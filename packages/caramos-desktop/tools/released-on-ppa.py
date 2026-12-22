@@ -16,6 +16,7 @@ Run with `python3 -I`; stdlib only.
 
 from __future__ import annotations
 
+import http.client
 import json
 import sys
 import urllib.error
@@ -43,8 +44,9 @@ def fetch(url: str) -> dict:
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             body = response.read()
-    except (urllib.error.URLError, OSError, ValueError) as error:
-        raise QueryError(f"{url}: {error}") from error
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as error:
+        # HTTPException: a connection closed in the middle of the answer (IncompleteRead) is not an OSError.
+        raise QueryError(f"{url}: {type(error).__name__}: {error}") from error
     try:
         page = json.loads(body)
     except (UnicodeDecodeError, ValueError) as error:

@@ -74,11 +74,12 @@ def update_changelog(
     version: str,
     timestamp: str,
     bullets: list[str],
+    path: Path,
 ) -> str:
     top = source.splitlines()[0] if source else ""
     expected_prefix = f"{package} ("
     if not top.startswith(expected_prefix):
-        raise RuntimeError(f"unexpected {package} changelog header: {top!r}")
+        raise RuntimeError(f"unexpected first line in {path}: {top!r}, not \"{expected_prefix}<version>) ...\"")
     header = f"{package} ({package_version}) noble; urgency=medium"
     if top == header:
         return source
@@ -125,6 +126,7 @@ def prepare(version: str, *, check: bool, timestamp: str | None = None) -> None:
             version,
             changelog_timestamp,
             [f"Release CaramOS {version}.", "Run all pending timestamp migrations by migration ID ledger."],
+            CHANGELOG,
         ),
         DESKTOP_CHANGELOG: update_changelog(
             original[DESKTOP_CHANGELOG],
@@ -133,6 +135,7 @@ def prepare(version: str, *, check: bool, timestamp: str | None = None) -> None:
             version,
             changelog_timestamp,
             [f"Release CaramOS {version}."],
+            DESKTOP_CHANGELOG,
         ),
     }
     # RELEASE_HISTORY from the stamped changelog: a malformed notes block raises here, before anything is written.

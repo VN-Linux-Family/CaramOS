@@ -3,7 +3,7 @@
 A machine of 1.x gets the changes to Cinnamon and Nemo from cinnamon_patches.restore(), a machine on packages from the
 patch files. Until the last machine is handed over the two must be the same, so this runs the real restore() on a copy
 of Mint's files (packages/caramos-desktop/tests/data/mint-22.3) and compares every file. The two patches of mintreport
-are not in restore(): the one-time migration v1_0_4 made those changes.
+are not in restore(): the one-time migrations v1_0_2 (the name) and v1_0_4 (the logo) made those changes.
 """
 
 from __future__ import annotations

@@ -1,0 +1,22 @@
+# The boot screen leaves the initrd; the theme leaves the boot menu with its files, and the name with the settings at the
+# purge. Nothing in here fails the script: a full /boot must not stop a removal. The machine then keeps the old picture
+# until its next kernel, and the log says why.
+menu=$DPKG_ROOT/boot/grub/grub.cfg
+case "$1" in
+    remove)
+        rm -f "$DPKG_ROOT/var/lib/caramos/boot-files" "$DPKG_ROOT/var/lib/caramos/boot-files.caramos-new" || true
+        rmdir "$DPKG_ROOT/var/lib/caramos" 2>/dev/null || true
+        # The settings still ask for the theme, but Debian's 00_header passes over one that is not there. In a purge the
+        # menu is written once, when the settings are gone too: that step follows at once.
+        want=$(dpkg-query -W -f '${db:Status-Want}' caramos-branding 2>/dev/null) || want=
+        if [ "$want" != purge ] && [ -f "$menu" ] && grep -q 'themes/caramos/theme\.txt' "$menu"; then
+            caramos_boot_menu || true
+        fi
+        caramos_boot_initrd || true
+        ;;
+    purge)
+        if [ -f "$menu" ]; then
+            caramos_boot_menu || true
+        fi
+        ;;
+esac

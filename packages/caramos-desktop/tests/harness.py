@@ -475,7 +475,7 @@ class FakeRoot:
         # dpkg reads ~/.dpkg.cfg, so the person's own file stays out; outside base, so writes there count.
         self.home = Path(tempfile.mkdtemp(prefix=f"{self.base.name}-home-", dir=self.base.parent))
         self._remove_home = weakref.finalize(self, shutil.rmtree, self.home, ignore_errors=True)
-        for folder in ("info", "updates", "triggers"):
+        for folder in ("info", "updates", "triggers", "alternatives"):
             (self.admindir / folder).mkdir(parents=True, exist_ok=True)
         for name in ("status", "available"):
             (self.admindir / name).touch()

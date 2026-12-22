@@ -1,0 +1,15 @@
+#!/bin/sh
+# caramos-branding was removed with a full /boot (post_install_caramos_boot): both commands were tried, their failure
+# stopped nothing, and the old boot menu is whole.
+set -e
+calls=/tmp/caramos-boot-calls
+fail() { echo "FAIL: $*" >&2; cat "${calls}" >&2; exit 1; }
+for name in update-grub update-initramfs; do
+  grep -q "^${name} \[\] " "${calls}" || fail "the removal did not run ${name}"
+done
+grep -q 'themes/caramos/theme\.txt' /boot/grub/grub.cfg || fail "a failed update-grub changed the boot menu"
+[ ! -e /var/lib/caramos/boot-files ] || fail "/var/lib/caramos/boot-files is left"
+audit=$(dpkg --audit)
+[ -z "${audit}" ] || fail "dpkg --audit: ${audit}"
+rm -f "${calls}"
+echo "Removed with a full /boot: both boot commands tried, no package half done."

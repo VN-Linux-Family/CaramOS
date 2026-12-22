@@ -226,6 +226,10 @@ The workflow mounts all of `${RUNNER_TEMP}`, which holds the bases, the reposito
 - `post_setup_caramos_sources` checks that the base's Mint and Lotus sources survive piuparts' setup:
   `apt-cache policy mint-meta-core fcitx5-lotus` in piuparts' chroot must still list `packages.linuxmint.com` and
   `fcitx5-lotus.pages.dev`.
+- `*_caramos_boot`: `caramos-branding`'s boot commands outside a fake root, with stand-ins for `update-grub` and
+  `update-initramfs` that `post_setup_caramos_boot` puts in their place, before piuparts takes its picture of the chroot.
+  `post_install_` makes each fail once, as on a full `/boot`, and leaves both failing, so that piuparts' own removal and
+  purge run that way; `post_remove_` and `post_purge_` check that no package is half done.
 - No pin in piuparts' chroot: no source but the local repository has a caramos package there.
 
 ## Cache

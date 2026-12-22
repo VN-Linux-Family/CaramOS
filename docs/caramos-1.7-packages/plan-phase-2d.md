@@ -132,7 +132,7 @@ Paths without a leading folder are under `packages/caramos-desktop/`.
 | `taskbar-room` | `/usr/share/cinnamon/js/ui/panel.js` (cinnamon-common) | `20261215100000.patched` | `4e916ffa30d0…` → `2c2d49ddf5ee…` | `83a0a8f0bb2d…` |
 | `nemo-menu-spaces` | `/usr/share/nemo/actions/change-background.nemo_action` (nemo-data) | `20261210120000.patched` | `cfcd631e8190…` → `92e949c6790e…` | `7b362f1375d3…` (`-U0`) |
 | `mintreport-look` (1) | `/usr/share/linuxmint/mintreport/mintreport.ui` (mintreport) | `v1_0_4`: `linuxmint-logo-filled-ring` → `caramos` | `30eda331…` → `0fd2dfac5192…` | `762525c66ad6…` (`-U0`) |
-| `mintreport-look` (2) | `/usr/lib/linuxmint/mintreport/app.py` (mintreport) | `v1_0_4`: `#86be43` → `shade(@theme_bg_color, 0.96)` | `dd775e7d…` → `c4dc2106aa40…` | `5597abf7f348…` (`-U0`) |
+| `mintreport-look` (2) | `/usr/lib/linuxmint/mintreport/app.py` (mintreport) | `v1_0_4`: `#86be43` → `shade(@theme_bg_color, 0.96)`; `v1_0_2`: `distribution = "Linux Mint"` → `"CaramOS"`, the name beside the version only (added 23/12/2026) | `dd775e7d…` → `95e8881b5b98…` | `72d985367c78…` (`-U0`) |
 
 `-U0` is chosen where one line is replaced among translations or markup: with three lines of context, any new translation next to it would stop the patch; without context, `patch` finds the line itself (checked, neighbours changed and a line added above). The order in the group `lunar` is `calendar.js`, then `applet.js`, which calls it.
 
@@ -230,11 +230,11 @@ The first two and the last are read from the 1.5.4 Cinnamon ISO; the third is `r
 
 ### Task 4: System Reports keeps CaramOS's logo on both editions (stream K, S)
 
-Not named in the split of 2c and 2d: `mintreport` is on both editions, so neither edition package can carry it, and design 4.4 keeps these two edits. The other texts of Mint's tools ("Linux Mint" → "CaramOS", v1_0_2) are not patched any more (2c's decision).
+Not named in the split of 2c and 2d: `mintreport` is on both editions, so neither edition package can carry it, and design 4.4 keeps these two edits. The other texts of Mint's tools ("Linux Mint" → "CaramOS", v1_0_2) are not patched any more (2c's decision), but for one line of `app.py` (23/12/2026): the first page writes the name beside `RELEASE` of `/etc/linuxmint/info`, which is CaramOS's version, so Mint's name there would say "Linux Mint 1.7.0", a release that does not exist.
 
 **Files:** Create: `debian/caramos-settings-common.d/60-mintreport.patches` (two lines, one group: `mintreport-look`), `tests/test_mintreport_look.py`.
 
-- [ ] **Step 1: Write the failing tests** (`caramos-settings-common`'s real .deb on both editions, a fake `mintreport` 1.6.0 from Task 1's data): `test_logo_and_colour`: both sha256 of Task 1; `test_1x_text_edit_goes`: `app.py` in form `d0557a7f` → Mint's file with the colour, so the report says `Linux Mint` (its own text) again; `test_trigger_changes_only_the_two_files`: `mintreport` 1.6.1 → patched again, and the seed fragment of `caramos-settings-common` does nothing on `triggered` (the ledger is byte for byte the same, exit 0).
+- [ ] **Step 1: Write the failing tests** (`caramos-settings-common`'s real .deb on both editions, a fake `mintreport` 1.6.0 from Task 1's data): `test_logo_and_colour`: both sha256 of Task 1; `test_operating_system_is_caramos`: the statements of the installed `app.py` say `CaramOS 1.7.0 - <edition> 64-bit`; `test_1x_other_text_edits_go`: `app.py` in form `d0557a7f` → Mint's file with the two lines of the patch, v1_0_2's other text is Mint's again; `test_trigger_changes_only_the_two_files`: `mintreport` 1.6.1 → patched again, and the seed fragment of `caramos-settings-common` does nothing on `triggered` (the ledger is byte for byte the same, exit 0).
 - [ ] **Step 2: Run and see them fail. Step 3: Add** the declaration. **Step 4: Run** the package's tests. **Step 5: Commit.** `[build] caramos-settings-common: CaramOS's logo in System Reports, kept through Mint's updates`.
 
 ### Task 5: The Start menu and two extras, vendored (stream S, L; TC-CIN-05, B-skel)

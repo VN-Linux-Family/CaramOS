@@ -3,3 +3,6 @@
 @@ -177 +177 @@
 -                background-color: #86be43;
 +                background-color: shade(@theme_bg_color, 0.96);
+@@ -364 +364 @@
+-        distribution = "Linux Mint"
++        distribution = "CaramOS"

@@ -5,7 +5,8 @@ the desktop only looks as if CaramOS had set nothing.
 
 A name counts when CaramOS's packages bring it (the built .deb files of this source and of caramos-ota, and the trees
 that caramos-artwork's debian/rules unpacks), when Linux Mint 22.3 has it on both editions
-(data/applications-22.3.tsv), or when a short list here says who brings it.
+(data/applications-22.3.tsv; one edition is enough for an entry hidden on that edition's desktop only), or when a
+short list here says who brings it.
 """
 
 from __future__ import annotations
@@ -105,7 +106,9 @@ class NamesTests(unittest.TestCase):
         shutil.copytree(ARTWORK / "files", cls.root, dirs_exist_ok=True, symlinks=True)
         lines = MINTS_ENTRIES.read_text(encoding="utf-8").splitlines()
         rows = [line.split("\t") for line in lines if not line.startswith("#")]
-        cls.entries = {name for name, _, editions in rows if set(editions.split(",")) == EDITIONS} | set(OTHER_ENTRIES)
+        cls.entries_of = {edition: {name for name, _, editions in rows if edition in editions.split(",")}
+                          | set(OTHER_ENTRIES) for edition in EDITIONS}
+        cls.entries = set.intersection(*cls.entries_of.values())
 
     def pointers(self, theme: str) -> bool:
         """Whether a theme of pointers has the arrow, in its own folder or through Inherits=."""
@@ -156,11 +159,12 @@ class NamesTests(unittest.TestCase):
         self.assertEqual(sorted(found - self.entries), [])
 
     def test_hidden_entries_hide_something(self) -> None:
-        for folder in ("cinnamon", "cinnamon2d", "xfce4"):
+        # A desktop's own folder may hide what only its edition has.
+        for folder, edition in (("cinnamon", "cinnamon"), ("cinnamon2d", "cinnamon"), ("xfce4", "xfce")):
             hidden = {path.name for path in (self.root / f"usr/share/{folder}/applications").iterdir()}
             with self.subTest(folder=folder):
                 self.assertTrue(hidden)
-                self.assertEqual(sorted(hidden - self.entries), [])
+                self.assertEqual(sorted(hidden - self.entries_of[edition]), [])
 
     def test_the_test_sees_a_wrong_name(self) -> None:
         for how, right, wrong in (

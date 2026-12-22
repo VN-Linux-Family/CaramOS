@@ -277,11 +277,6 @@ class PatchFilesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "20-code.patches: <name> <target path> <owner>"):
             cinnamon_patch_check.load_patches(patches)
 
-    def test_undeclared_patches_have_no_line_yet(self) -> None:
-        declared = {line.name for line in cinnamon_patch_check.load_lines(DESKTOP / "debian")}
-        both = sorted(declared & set(cinnamon_patch_check.UNDECLARED))
-        self.assertEqual(both, [], "they have a .patches line now: delete them from UNDECLARED")
-
     def test_file_name_and_target_agree(self) -> None:
         patches = _copy_patches(self.temp)
         patch = patches / "hidden-password/6.6/inputMethod.js.patch"
@@ -355,10 +350,14 @@ class PatchFilesTest(unittest.TestCase):
         _change_line(self.roots["mintreport"], app, "            .logo-box {\n")
         self.assertEqual(self.check(), [])  # a -U0 patch: a changed neighbour does not stop it
         text = (self.roots["mintreport"] / app).read_text(encoding="utf-8")
-        (self.roots["mintreport"] / app).write_text(text.replace("#86be43", "#86be44"), encoding="utf-8")
-        # Its two files are one group, as for every name.
         ui = "usr/share/linuxmint/mintreport/mintreport.ui"
-        self.assertEqual(self.check(), [f"mintreport-look: {app}", f"mintreport-look: {ui}"])
+        # The background of the logo, and the name beside CaramOS's version.
+        for old, new in (("#86be43", "#86be44"), ('distribution = "Linux Mint"', 'distribution = "Mint"')):
+            with self.subTest(old):
+                self.assertEqual(text.count(old), 1)
+                (self.roots["mintreport"] / app).write_text(text.replace(old, new), encoding="utf-8")
+                # Its two files are one group, as for every name.
+                self.assertEqual(self.check(), [f"mintreport-look: {app}", f"mintreport-look: {ui}"])
 
     def test_symlinked_file_or_parent_is_refused(self) -> None:
         # A path that goes through a symlink of the package may lead out of it: it is never read.

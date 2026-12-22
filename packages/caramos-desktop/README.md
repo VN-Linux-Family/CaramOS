@@ -22,6 +22,14 @@ version:
 | `caramos-settings-xfce` | Xfce defaults. |
 | `caramos-branding` | Name, boot splash, wallpapers, logos, fonts and themes. |
 
+## Xfce's defaults and what an administrator changed
+
+`caramos-settings-xfce` ships Xfce's defaults in `/usr/share/caramos/xfce`. The folder `/etc/xdg/caramos-xfce`, where
+CaramOS 1.x wrote them, stays in front of it while it exists. A changed xfconf file wins value by value (a value that the
+file does not name comes from the package, also one that a person removed from the file), and so does a login entry in
+`autostart/`, key by key: an own entry that should switch a hidden one on needs `Hidden=false`. `whiskermenu-1.rc` is read
+whole by Whisker, and the first file in the folder order wins.
+
 ## How content gets into a package
 
 An area is one task's share of a package: input method, boot screen, Cinnamon session. Its files are
@@ -87,6 +95,8 @@ copies each file of `lib/` whose functions a script uses into it, because a prei
 | `caramos_real PATH` | Where the path is on disk, `$DPKG_ROOT` included, a link followed inside the root. |
 | `caramos_copy FROM TO`, `caramos_settle TEMPORARY FINAL` | A copy, or a file the fragment wrote, that survives a power cut whole. Paths on disk. |
 | `caramos_md5 FILE`, `caramos_sha256 FILE` | The checksum of a file on disk. |
+| `caramos_boot_writable EVENT` | Status 1 and a log line with the way out when `/boot` is read-only: a preinst or prerm (`EVENT`: its `$1`) of a package with files there ends then, before dpkg leaves the package broken. |
+| `caramos_boot_menu`, `caramos_boot_initrd` | `update-grub` and `update-initramfs -u`, in a way that leaves the old menu or initrd when it fails: status 1 and a log line, for which a script must not fail. Slow: only when the menu or the boot screen changes. |
 | `caramos_login_text PATH FILE` | Whether FILE, on disk, holds a person's own text for `/etc/issue` or `/etc/issue.net` (`lib/identity.sh`). |
 | `caramos_divert_old FILE` | A free name next to FILE, on disk, for a file set aside: `<file>.dpkg-old`, or the first free `<file>.<n>.dpkg-old`. |
 

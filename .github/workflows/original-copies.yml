@@ -1,0 +1,87 @@
+# Every day: do CaramOS's reference copies still match the files Mint and Ubuntu ship (TC-ID-08,
+# tools/qa/original_copies_check.py)? CaramOS puts those originals back only when it has a copy with the md5 that dpkg
+# recorded; without one it only writes a log line on users' machines. A file without a copy opens an issue, or adds a
+# comment to the open one when the report is new. GitHub runs a schedule only from the default branch, so until 1.7.0 a
+# copy of this file lives on main and checks out caramos-1.7-packages.
+name: original copies
+
+on:
+  schedule:
+    - cron: "51 1 * * *"   # every day, 08:51 in Vietnam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    # A run takes under a minute (about 40 MB from the Mint mirror and Ubuntu's archive); a mirror that hangs must not
+    # hold the job for 6 hours.
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Exit 0: every file has its copy, 1: one or more do not, 2: a package could not be fetched or read (the run
+      # fails). python3 -I: standard library only; nothing from the downloads runs. No `apt-get update` before it: the
+      # tool fetches Ubuntu's lists itself, into a folder of its own, and does not look at the runner's.
+      - name: The reference copies against Mint's and Ubuntu's newest packages
+        id: check
+        run: |
+          set +e
+          python3 -I tools/qa/original_copies_check.py > report.txt 2>&1
+          status=$?
+          cat report.txt
+          echo "status=${status}" >> "${GITHUB_OUTPUT}"
+          [ "${status}" -le 1 ]
+
+      - name: Open or update the issue
+        if: steps.check.outputs.status == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title="Bản gốc của file Mint hoặc Ubuntu đã đổi, CaramOS cần bản tham chiếu mới"
+          # The same report as yesterday (nothing done yet) adds nothing to the issue.
+          marker="<!-- original-copies $(sha256sum report.txt | cut -c1-16) -->"
+          branch="$(git branch --show-current)"
+          {
+            echo "CaramOS giữ bản gốc của một số file của Mint và Ubuntu để trả lại chúng, và dựa vào nội dung của vài file khác. Hôm nay có file đã đổi:"
+            echo
+            echo '```'
+            cat report.txt
+            echo '```'
+            echo
+            echo "**Chưa sửa thì sao?** Trên máy đã nhận gói mới này, CaramOS không trả được file đó về bản gốc. Nó chỉ ghi một dòng log. Lần sau gói cập nhật, người tự gõ \`apt\` có thể bị hỏi giữ hay thay file."
+            echo
+            echo "**Dòng có \`no reference copy\`: thêm bản tham chiếu mới.**"
+            echo
+            echo "1. Tạo nhánh mới từ \`${branch:-main}\`, rồi chạy:"
+            echo "   \`\`\`"
+            echo "   python3 -I tools/qa/original_copies_check.py --add"
+            echo "   \`\`\`"
+            echo "   Lệnh tải lại gói, kiểm chữ ký, đọc file mới rồi ghi vào đúng các chỗ ở cuối báo cáo trên. Đừng sửa hay xóa bản cũ: máy chưa cập nhật vẫn cần nó."
+            echo "2. So file mới với bản cũ bằng \`git diff --no-index <bản cũ> <bản mới>\`. Có cài đặt mới nào đụng tới CaramOS thì nêu trong PR."
+            echo
+            echo "**Dòng khác:**"
+            echo
+            echo "- \`has the word mint\`: file mẫu cho tài khoản mới nay có chữ Mint. Xem dòng \`/etc/skel\` ở mục 4.1.1 của \`docs/caramos-1.7-packages/design.vi.md\`."
+            echo "- \`GRUB_DISTRIBUTOR\`: chép dòng mới vào \`debian/caramos-branding.d/20-boot.line-back\` và vào \`GRUB_LINE\` của công cụ."
+            echo "- \`new destination\` hoặc \`is gone\`: sửa danh sách logo trong \`20-caramos.overwrite\` của \`caramos-branding\` và \`LOGO_DESTINATIONS\` của công cụ."
+            echo "- \`not a file of this package any more\`: tìm gói nào giữ file đó, rồi sửa \`COPIES\` của công cụ và dòng khai báo của file trong \`debian/*.d/\`. Không gói nào giữ nữa thì bỏ cả hai."
+            echo
+            echo "Đọc thêm ở mục \"original-copies-check\" trong \`tools/qa/README.md\`. Sửa xong thì đóng issue này."
+            echo
+            echo "${marker}"
+          } > body.md
+          number="$(gh issue list --state open --search "\"${title}\" in:title" --json number,title \
+            --jq ".[] | select(.title == \"${title}\") | .number" | head -n 1)"
+          if [ -z "${number}" ]; then
+            gh issue create --title "${title}" --body-file body.md
+          elif gh issue view "${number}" --json body,comments --jq '.body, .comments[].body' | grep -qF "${marker}"; then
+            echo "Issue #${number} already has this report"
+          else
+            gh issue comment "${number}" --body-file body.md
+          fi

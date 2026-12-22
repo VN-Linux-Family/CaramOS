@@ -36,6 +36,8 @@ OTA_NEW_CODE = (
 )
 # PKG-12: this folder's own tests name the strings on purpose (fixtures, these checks), and dist/ holds build output.
 CODE_SCAN_SKIP_DIRS = ("tests", "dist", "__pycache__")
+# PKG-12: the reference copies are other packages' own files (Mint's os-release has UBUNTU_CODENAME=), not code.
+REFERENCE_COPIES = "payload/*/usr/share/caramos/originals/*"
 
 NETWORK_RE = re.compile(r"\b(?:curl|wget)\b|\bgit\s+clone\b")
 BUILD_TARGETS = ("build", "lp-build", "test")
@@ -301,7 +303,9 @@ def desktop_source_files(package_dir: Path) -> list[Path]:
     found = []
     for path in sorted(package_dir.rglob("*")):
         relative = path.relative_to(package_dir)
-        if path.is_file() and not path.is_symlink() and relative.parts[0] not in CODE_SCAN_SKIP_DIRS:
+        if relative.parts[0] in CODE_SCAN_SKIP_DIRS or fnmatch.fnmatchcase(relative.as_posix(), REFERENCE_COPIES):
+            continue
+        if path.is_file() and not path.is_symlink():
             found.append(path)
     return found
 
@@ -540,6 +544,11 @@ class Pkg12NegativeTests(TempFolderCase):
             with self.subTest(text=text):
                 path = self.write(f"f{index}", text)
                 self.assertEqual(len(pkg12_codename_reads([path], self.tmp)), 1)
+
+    def test_pkg12_reads_payload_programs_but_not_reference_copies(self) -> None:
+        program = self.write("payload/caramos-branding/usr/libexec/caramos/x", "grep UBUNTU_CODENAME /etc/os-release\n")
+        self.write("payload/caramos-branding/usr/share/caramos/originals/22.3/usr/lib/os-release", "UBUNTU_CODENAME=x\n")
+        self.assertEqual(desktop_source_files(self.tmp), [program])
 
     def test_pkg12_leaves_other_lsb_release_uses_alone(self) -> None:
         path = self.write("f", 'lsb_release_content(version, edition)\nlsb_release -d\nlsb_release -r\n')

@@ -23,10 +23,18 @@ pub struct Once {
 impl Once {
     /// Logs `message` unless it is the one logged last time.
     pub fn log(&mut self, message: &str) {
-        if self.last.as_deref() != Some(message) {
+        if self.is_new(message) {
             log!("{message}");
+        }
+    }
+
+    /// Whether `message` is another than the last one, and remembers it.
+    pub fn is_new(&mut self, message: &str) -> bool {
+        let new = self.last.as_deref() != Some(message);
+        if new {
             self.last = Some(message.to_string());
         }
+        new
     }
 
     /// Forgets the last message, logging `message` if there was one: "it works again".

@@ -1133,7 +1133,8 @@ class WorkflowTests(unittest.TestCase):
 
 # --- the real files --------------------------------------------------------------------------------------------
 
-# The lines that 2d will write (plan-phase-2d.md), with the file that the others call first.
+# The lines of debian/caramos-settings-cinnamon.d/20-code.patches, and those for mintreport that Task 4 of
+# plan-phase-2d.md writes. test_cinnamon_real_files.py tests the package itself.
 REAL_LINES = {
     "cinnamon-common": [
         ("running-dot", "/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js"),

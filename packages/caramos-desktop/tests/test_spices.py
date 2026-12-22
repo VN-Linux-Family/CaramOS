@@ -49,6 +49,11 @@ START_MENU_ON_MACHINES = {
     "5.8/utils.js": "5e3a81448c9a21a56334487fcee27ab81b1d04b857653f02dce6f8cca8cb3b0f",
     "5.8/caramosSearch.js": "86b9eb979d007a921f3774f958336c4fc4dddfafb9f8a789c904b0d3ed8390ba",
 }
+# What 1.6.0 changes after that (data/known-checksums.tsv, ota:1.6.0).
+START_MENU_SINCE_1_6_0 = {
+    "5.8/applet.js": "e94b1648486aa3a3ed9df0e2461219e413291da668ab8d00ff1ee3a5a8585cce",
+    "5.8/categoriesview.js": "cd61cd335e07e2b7e10f5f9a772aedc2a08679478ce0567be20e31f8d16a92ef",
+}
 # Cinnamon compares the md5 of this file with the one it kept in each account's settings of the Start menu.
 SETTINGS_ON_MACHINES = "f005719f497b604dded8d3dd6c027cf391c1df0a3ec19b51add3b6d63f4abdf6"
 # Upstream files that are not kept because nobody clearly allows passing them on or because nothing uses them
@@ -327,13 +332,19 @@ class SourceTest(unittest.TestCase):
                     self.assertFalse(path.exists() or path.is_symlink(), path)
 
     def test_start_menu_is_what_machines_run(self) -> None:
-        """The patches of the four migrations give the bytes that are on machines today."""
+        """The patches of the five migrations give the bytes that are on machines: 01 to 04 on 1.5.4, 07 too since
+        1.6.0."""
+        patches = spices.patch_files(SOURCE, START_MENU)
         with tempfile.TemporaryDirectory(prefix="caramos-spices-") as folder:
             spices.unpack(SOURCE, START_MENU, Path(folder))
-            for patch in spices.patch_files(SOURCE, START_MENU)[:4]:
+            for patch in patches[:4]:
                 spices.apply_patch(patch, Path(folder))
             found = {name: sha256(Path(folder, name)) for name in START_MENU_ON_MACHINES}
+            spices.apply_patch(patches[6], Path(folder))
+            names = START_MENU_ON_MACHINES | START_MENU_SINCE_1_6_0
+            since = {name: sha256(Path(folder, name)) for name in names}
         self.assertEqual(found, START_MENU_ON_MACHINES)
+        self.assertEqual(since, names)
 
     def test_translation_patches_change_only_where_texts_come_from(self) -> None:
         changed = {

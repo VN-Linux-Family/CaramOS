@@ -1,0 +1,13 @@
+#!/bin/sh
+# CaramOS (caramos-ota): the Bluetooth tray applet (~25 MiB) only on a computer with Bluetooth. The adapter can show
+# up a few seconds after an automatic login (btusb, firmware), so look once a second for up to 10 seconds.
+# A dongle plugged in later gets the applet at the next login.
+waited=0
+while :; do
+    for adapter in /sys/class/bluetooth/hci*; do
+        [ -e "$adapter" ] && exec blueman-applet "$@"
+    done
+    [ "$waited" -ge 10 ] && exit 0
+    waited=$((waited + 1))
+    sleep 1
+done

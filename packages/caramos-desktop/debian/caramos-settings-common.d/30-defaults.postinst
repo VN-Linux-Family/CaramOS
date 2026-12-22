@@ -1,0 +1,10 @@
+# /etc/dconf/profile/user names the database /etc/dconf/db/local. When it is not there yet, caramos-ota's service is asked
+# to make it at the next start, before anyone can log in. Not here: a running Cinnamon crashes under `dconf update`. A
+# package with a keyfile asks by itself (tools/maintscripts.py); on Xfce there is none.
+case "$1" in
+    configure)
+        if [ ! -e "$DPKG_ROOT/etc/dconf/db/local" ] && [ -d "$DPKG_ROOT/var/lib/caramos-ota" ]; then
+            echo 'dconf update' > "$DPKG_ROOT/var/lib/caramos-ota/dconf-update-pending"
+        fi
+        ;;
+esac

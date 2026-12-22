@@ -11,8 +11,9 @@ $HOME writes outside the fake root and the strace check sees it.
 dpkg still reads the host's /etc/dpkg/dpkg.cfg and /etc/dpkg/dpkg.cfg.d/, whatever --root and --admindir say, and no
 option or environment variable points it elsewhere (dpkg(1), FILES; dpkg 1.22.6). Their hooks (pre-invoke,
 post-invoke, status-logger) run during every fake-root call; dpkg_hook_commands lists them, and hook_processes sets
-their processes apart in the strace check. The third file dpkg reads, ~/.dpkg.cfg, is the one in FakeRoot's own
-HOME.
+their processes apart in the strace check. What needrestart's hook says on dpkg's stderr is left out of the result
+(NEEDRESTART_LINE_RE), so that a test can ask for an empty one. The third file dpkg reads, ~/.dpkg.cfg, is the one in
+FakeRoot's own HOME.
 
 FakeRoot(base, traced=True) runs every dpkg call under strace and fails it when dpkg, a maintainer script or one of
 their children wrote outside the fake root (TC-MS-19), whether the call itself succeeded or not. Relative paths count
@@ -152,6 +153,14 @@ NEW_NAME_ONLY = frozenset(("symlink", "symlinkat", "link", "linkat"))
 # needrestart's hook, as /etc/dpkg/dpkg.cfg.d/needrestart has it (needrestart 3.6-7ubuntu4.6, Ubuntu 24.04): the
 # host hook the tests stand in for.
 NEEDRESTART_HOOK = "(test -x /usr/lib/needrestart/dpkg-status && /usr/lib/needrestart/dpkg-status || cat > /dev/null)"
+# The program behind that hook, and what its mkdir and touch say on dpkg's stderr when they may not write in /run, as on
+# GitHub's runners, where the tests are not root.
+NEEDRESTART_PROGRAM = "/usr/lib/needrestart/dpkg-status"
+NEEDRESTART_LINE_RE = re.compile(
+    r"^(?:mkdir: cannot create directory '/run/needrestart'|touch: cannot touch '/run/needrestart/(?:unpacked|errored)')"
+    r": (?:Permission denied|No such file or directory)\n",
+    re.MULTILINE,
+)
 # Writes there are not files: dpkg and the scripts write to /dev/null.
 DEVICES = "/dev/"
 
@@ -301,6 +310,21 @@ def written_paths(trace: str, ignored: frozenset[str] = frozenset(), cwd: str = 
         found = call_paths(args, cwd_of(pid))
         paths += found[-1:] if call in NEW_NAME_ONLY else found
     return paths
+
+
+def without_mkdir_above(trace: str, root: Path) -> str:
+    """The trace without each mkdir of a folder that `root` lies in: that folder exists, so the call makes nothing.
+    systemd-tmpfiles --root tries every folder from / on down to the one it needs. It names them in full; a relative
+    name stays relative here and matches none, because this does not know the working directory of its process."""
+    above = {str(path) for path in root.parents}
+
+    def makes_nothing(line: str) -> bool:
+        entry = parse_line(line)
+        if entry is None or entry[1] not in ("mkdir", "mkdirat") or entry[3]:
+            return False
+        return above.issuperset(call_paths(entry[2], ""))
+
+    return "".join(line for line in trace.splitlines(keepends=True) if not makes_nothing(line))
 
 
 def ptrace_blocked() -> str | None:
@@ -759,6 +783,8 @@ class FakeRoot:
             ) from None
         finally:
             self._session = 0
+        if any(NEEDRESTART_PROGRAM in hook for hook in dpkg_hook_commands(self.home)):
+            stderr = NEEDRESTART_LINE_RE.sub("", stderr)
         return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
     def _environments(self) -> dict[int, dict[str, str]]:
@@ -831,7 +857,7 @@ class FakeRoot:
             result = self._run(command + self.argv(*args), env)
             self.trace = log.read_text(encoding="utf-8", errors="replace")
         hooks = hook_processes(self.trace, dpkg_hook_commands(self.home))
-        self.writes = written_paths(self.trace, hooks, cwd=str(self.base))
+        self.writes = written_paths(without_mkdir_above(self.trace, self.base), hooks, cwd=str(self.base))
         call = " ".join(args)
         if not self.writes:
             raise AssertionError(

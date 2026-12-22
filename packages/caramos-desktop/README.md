@@ -60,7 +60,7 @@ postrm). A test fails when a built package ships such a unit that its postinst d
 migration of caramos-ota diverted: the diversion changes hands, and no file moves. A package never ships a file at a path
 that one of its lines names.
 
-Two rules for a later version of a `.replace` line, and one for every diverted path:
+Two rules for a later version of a `.replace` line, and two for every diverted path:
 
 - **Ship the own file one version longer than its line.** dpkg deletes the files that the new version no longer has when
   it unpacks it, and the scripts take the link away only when it is configured. In between, and for as long as that
@@ -68,7 +68,11 @@ Two rules for a later version of a `.replace` line, and one for every diverted p
 - **A line that moves to another of our packages needs a new version of the receiving one** after the giving one has let
   go. Until then the receiving one logs `divert: <path> is already diverted by <the old package>, left alone`.
 - What a person puts at a hidden path or in the place of our link, or had at `<target path>.distrib`, goes to
-  `.dpkg-old` next to it, with the log line `divert: replaced <path>, which was not ours`.
+  `.dpkg-old` next to it, with the log line `divert: replaced <path>, which was not ours`. When something has that
+  name already, both stay: the new one gets the first free `<path>.<n>.dpkg-old`, and the line
+  `divert: kept <path> as <name>` says which. dpkg's own kept conffile comes back the same way after the removal.
+- No line names a path under `/etc/dconf/db/`: dconf compiles every file of such a folder, whatever its name, so a
+  file kept as `.dpkg-old`, `.distrib` or `.real` there would still apply. The tool refuses it.
 
 A fragment may call these functions of `lib/`; the tool writes the calls of all others from the lines above. The tool
 copies each file of `lib/` whose functions a script uses into it, because a preinst runs before its package is unpacked.

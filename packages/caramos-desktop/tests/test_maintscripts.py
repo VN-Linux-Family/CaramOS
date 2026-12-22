@@ -688,6 +688,24 @@ class BadLinesTests(SourceCase):
                 f"{d}/30-b.patches:1: ",
                 ("clock", "owner", "other", f"{d}/20-a.patches:1"),
             ),
+            "hidden keyfile of dconf": (
+                {"20-a.hide": "/etc/dconf/db/local.d/50-x owner\n"},
+                {},
+                f"{d}/20-a.hide:1: ",
+                ("/etc/dconf/db/local.d/50-x", "dconf reads every file"),
+            ),
+            "replaced keyfile of dconf": (
+                {"20-a.replace": "/etc/dconf/db/local.d/50-x owner /usr/share/x/50-x\n"},
+                {},
+                f"{d}/20-a.replace:1: ",
+                ("/etc/dconf/db/", "dconf reads every file"),
+            ),
+            "patched keyfile of dconf": (
+                {"20-a.patches": "clock /etc/dconf/db/local.d/b.js owner\n"},
+                {"clock/6.6/b.js.patch": "x\n"},
+                f"{d}/20-a.patches:1: ",
+                ("/etc/dconf/db/", "dconf reads every file"),
+            ),
             "owner with alternatives in .patches": (
                 {"20-a.patches": "clock /usr/x/b.js a|b\n"},
                 {"clock/6.6/b.js.patch": "x\n"},

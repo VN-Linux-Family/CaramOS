@@ -14,6 +14,7 @@ on:
       - packages/caramos-desktop/lib/divert.sh
       - packages/caramos-desktop/lib/originals.sh   # divert.sh asks it which file a person has fixed
       - packages/caramos-desktop/lib/patches.sh
+      - packages/caramos-desktop/tools/maintscripts.py   # writes the calls that the sweeps' packages run
       - packages/caramos-desktop/tests/fakepkg.py
       - packages/caramos-desktop/tests/harness.py
       - packages/caramos-desktop/tests/test_divert.py
@@ -25,6 +26,7 @@ on:
       - packages/caramos-desktop/lib/divert.sh
       - packages/caramos-desktop/lib/originals.sh
       - packages/caramos-desktop/lib/patches.sh
+      - packages/caramos-desktop/tools/maintscripts.py
       - packages/caramos-desktop/tests/fakepkg.py
       - packages/caramos-desktop/tests/harness.py
       - packages/caramos-desktop/tests/test_divert.py

@@ -45,6 +45,7 @@ CHECKSUMS = "data/known-checksums.tsv"
 OLD_DEFAULTS = "data/old-defaults.json"
 LEFTOVERS = "data/leftovers"
 PATCHES_DIR = "usr/share/caramos/patches"
+DCONF_DB = "/etc/dconf/db/"
 
 SCRIPTS = ("preinst", "postinst", "prerm", "postrm")
 # The kinds that name a file of another package, with their columns.
@@ -396,6 +397,15 @@ class _Package:
             return
         if not self._names_target(place, target) or not self._is_owner(place, owner):
             return
+        if target.startswith(DCONF_DB):
+            # A person's file there goes to .dpkg-old, and the original to .distrib or .real: dconf compiles every file
+            # of the folder, whatever its name, so their keys would still apply.
+            self.mistake(
+                place,
+                f"{target} is under {DCONF_DB}, where dconf reads every file whatever its name: ship a keyfile of"
+                " your own there instead",
+            )
+            return
         if kind == "replace":
             if not self._is_path(place, own_file):
                 return
@@ -604,7 +614,7 @@ class _Package:
         ]
         patches = self.diversions["patches"]
         flag = []
-        if any(target.startswith("/etc/dconf/db/") for target in adopted):
+        if any(target.startswith(DCONF_DB) for target in adopted):
             # caramos-ota's service then runs `dconf update` at the next start: under it a running Cinnamon crashes.
             state = '"$DPKG_ROOT/var/lib/caramos-ota'
             flag = [f"if [ -d {state}\" ]; then echo 'dconf update' > {state}/dconf-update-pending\"; fi"]

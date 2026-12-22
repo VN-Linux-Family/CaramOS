@@ -391,12 +391,16 @@ The ISO build becomes:
 4. Merge.
 5. Upload to the test PPA (`ppa:vietnamlinuxfamily/caram-os-test`) as `~testN` builds (4.8), caramos-desktop before caramos-ota, and check on VMs that use it. `caramos-artwork` goes first, with its own number, and only when it changed (22/12/2026).
 6. Tag, once the two ISO builds of `main` are green on the commit to tag: `ota-x.y.z.n` for a hotfix, `vx.y.z` for a release with an ISO, whose workflow builds the ISO from the packages (4.7). The ISO comes from a local repository of the freshly built `.deb` files, so it does not wait for the PPA. Same order as [release-process.md](../release-process.md) (1.7.x steps 8 and 9) and TC-REL-04 (review round 5: this list used to end with "build an ISO when needed").
-7. Upload to the PPA in the same order. No VM re-check afterwards (owner, 21/12): the same source was checked on VMs from the test PPA in step 5, and from phase 4a any release can be stopped on `/quan-tri`, on machines that run 1.7.0 or later. The upload command compares the source with the one tested and refuses when it differs (23/12/2026).
+7. Upload to the PPA in the same order. No VM re-check afterwards (owner, 21/12): the same source was checked on VMs from the test PPA in step 5, and from phase 4a any release can be stopped: on `/quan-tri` for machines that run 1.7.0 or later, and by taking caramos-ota off the PPA for all that have not updated yet (4.10). The upload command compares the source with the one tested and refuses when it differs (23/12/2026).
 8. Handover releases only: raise the rollout percentage, 5% → 25% → 100% (4.10).
+
+**Before caramos-ota goes to the main PPA** the command asks once more, and it goes only in the hours that the release plan names, so that people are there when machines take it; a fix that must not wait may go at any hour (23/12/2026).
 
 **What the commands do by themselves** (23/12/2026, `plan-phase-4a-release.md`). One command uploads the whole chain: the single packages with a new number, `caramos-artwork` when it changed, `caramos-desktop`, caramos-ota. Single packages go through the test PPA too. A package follows only when a machine could install the one before it: its source is Published, every build succeeded, and the PPA's `Packages` file offers every binary at that version. The source's status alone is not enough: on 22/12 it was `Published` for hours while its only build had not started. Between two uploads no machine loses a package or ends with half a set: `Depends` keep the set together, apt keeps it back when a dependency is not there yet, and the daily check goes only up to the installed release's list.
 
-**1.7.0 itself** reaches every machine in use within about a day and cannot be stopped there: caramos-ota below 1.7.0 has no gate. Once it is on the PPA, a 1.6.x hotfix cannot reach anybody any more, so the branch `caramos-1.6` lives only until then.
+**1.7.0 itself** reaches every machine in use within about a day. The 0% does not reach these machines, because caramos-ota below 1.7.0 has no gate. What stops it is taking caramos-ota 1.7.0 off the PPA, on the owner's word (4.10): machines that have not updated yet stay on 1.6.x and are well; those that have it need 1.7.0.1. While 1.7.0 is on the PPA a 1.6.x hotfix reaches nobody, so the branch `caramos-1.6` lives only until 1.7.0 has stood there for two days.
+
+**ISOs on R2:** the last two releases stay, so the site's button never leads to a deleted file, and going back to the old ISO is only a change of the site's release number, which changes last (23/12/2026).
 
 No migrations to write, no hook + migration duplicates, no manual RELEASE_HISTORY sync beyond the changelog (generated in phase 2, owner decision 21/12).
 
@@ -410,6 +414,7 @@ A12 and A13 need two changes in the `caramos-landing` repository (Cloudflare Pag
   - **Hotfixes (`x.y.z.n`) and other releases get no row** and reach every machine once Published. Only handover releases are phased, 5% → 25% → 100%. This does not cover the handover release itself, although 1.7.0.n has the form `x.y.z.n` (review round 5). A hotfix sent later has no row of its own, and the handover step inside it still follows H_handover's row (4.1.3, 4.5).
   - **The upload command creates the 5% row of a handover release** before it uploads anything, and stops if it cannot. It knows the handover release by `HANDOVER_RELEASE` in the handover migration (4.5): the release it uploads is the handover release when its version equals that constant. This is part of the phase 4a upload command, not an extra hand step, so a handover release never reaches the PPA without its row.
   - **A row at 0% stops any release,** the emergency stop. It does not reach every machine (22/12/2026): caramos-ota versions below 1.7.0 have no gate and take the newest one at once; a machine that already has the stopped caramos-ota keeps it and runs its migrations; a machine that never hears the 0% takes the release once its 14 days without an answer are over, which can be the day the release is published when its count was already running (4.1.3); a person who runs apt or Mint's Update Manager takes everything; and a half-installed package that stands alone takes the PPA's version along (4.1.3). A machine whose CaramOS set is broken, on the other hand, gets nothing else either while it waits for the fixed release. So a release stopped for good is also replaced on the PPA as soon as possible, by a fixed release with a new number. TC-ROL-08's procedure says all this.
+  - **The last means: caramos-ota of that release off the PPA** (23/12/2026), only for an S1 fault and only on the owner's word. `apt-get install caramos-ota` then answers "already the newest version", so every machine that has not taken it stays on what it has, whatever its version, also when it never hears the 0%. It is the only stop for 1.7.0 on machines below 1.7.0. The rule stays that a package is never deleted while machines have it, because apt needs the file there to repair a machine that was cut while it unpacked it; here that harms only the few that were cut in those minutes with just this caramos-ota: apt refuses every install on them until the fixed release repairs them (tried with the real apt). The `caramos-desktop` packages stay unless the fault is in them; then they go after caramos-ota. The number is used up; the fixed release has the next one.
   - This is safe because caramos-ota test builds never reach the main PPA: `make upload` refuses a version with a `~` (section 8). Until 1.7.0, `caramos-desktop`'s `~test` builds do go there (owner, 20/12), but no machine has a caramos-desktop package yet, and its release upload command refuses a `~` too (section 6, phase 4a item 3).
   - **How the upload command signs in** (23/12/2026): `POST /api/rollout` with a token of its own, which can do one thing: create a 5% row for a release that has none. It cannot change, raise, stop or delete a row. The contract is in `plan-phase-4a-release.md`, Task 5.
   - **The request** (22/12/2026): `GET /api/rollout?release=<release>`, with nothing about the computer in it. The answer is status 200 and JSON, `{"schema": 1, "release": "1.7.0.2", "percent": 5}`: it repeats the release asked, and `percent` is a whole number from 0 to 100. It is never cached (`Cache-Control: no-store`) and never a redirect; a failed D1 query is a 5xx, not a made-up number. The full contract and a program that checks a landing against it are in `plan-phase-4a-engine.md`.
@@ -515,14 +520,15 @@ Phase 2 is signed only after `main` has been merged in with caramos-ota 1.6.0 on
    - the `wait` codes (A13) and the cloned-lab fix of the stats id.
 2. The landing side (4.10), deployed and checked first.
 3. Release tooling (owner, 21/12):
-   - `caramos-desktop`'s `upload-test` moves to the test PPA. The release gate runs the whole chain there (TC-REL-04), and after 1.7.0 its main-PPA target refuses anyway, because a released caramos-desktop is there ([release-process.md](../release-process.md), 1.7.x step 5);
+   - `caramos-desktop`'s `upload-test` moves to the test PPA (plan 2e, Task 5, because it can start at once). The release gate runs the whole chain there (TC-REL-04), and after 1.7.0 its main-PPA target refuses anyway, because a released caramos-desktop is there ([release-process.md](../release-process.md), 1.7.x step 5);
    - `caramos-desktop` gets its release upload command, which refuses a version with a `~`, like caramos-ota's `make upload` (review round 5);
    - the upload command creates the 5% row of a handover release before it uploads, and stops if it cannot (4.10).
-4. The release gate, from the test PPA:
+4. The release gate, from the test PPA (`plan-phase-4a-release.md`, Task 10b; the rollout engine's part in `plan-phase-4a-engine.md`, Task 13):
    - caramos-ota 1.7.0 on the 1.x VM matrix, without a handover (M2, M3, A1, A8, REG);
    - the ISO built from packages (M5);
    - the conversion (M4);
-   - the real test machine.
+   - the real test machine;
+   - the way of almost everybody: a released 1.6.x takes 1.7.0 by its own daily check, restarts, and works (23/12/2026).
 5. Merge `caramos-1.7-packages` into `main` and release 1.7.0: tag, ISO, PPA. `caramos-convert` goes public only after the owner's OK.
 
 **Phase 4b: the handover (1.7.0.n)**
@@ -552,7 +558,8 @@ Phase 2 is signed only after `main` has been merged in with caramos-ota 1.6.0 on
 - **caramos-ota 1.7.0 reaches every machine at once** (the owner's release order, 20/12). It carries the new engine, and it is the first version with the rollout gate, so it cannot be phased. Mitigations:
   - the engine changes nothing in what migrations do; on a 1.x machine it only adds the rollout gate, leaves PPA packages to the OTA path and sends the new report codes (phase 4a checks this with REG and OTA-11);
   - the whole VM matrix runs on caramos-ota 1.7.0 from the test PPA before the release (phase 4a);
-  - a broken gate never blocks caramos-ota's own updates, so a broken engine is fixed by the next caramos-ota (4.1.3).
+  - a broken gate never blocks caramos-ota's own updates, so a broken engine is fixed by the next caramos-ota (4.1.3);
+  - taking caramos-ota 1.7.0 off the PPA stops the machines that have not updated yet (4.10, 23/12/2026).
 - **Cinnamon patches.** Divert + trigger still needs a patch per Cinnamon version. The daily check (4.4) makes a break visible before release instead of silent on machines.
 - **Reference copies of diverted originals.** Putting pristine content back depends on reference copies that match dpkg's recorded hashes. When Mint or Ubuntu changes one of those files, CaramOS needs a new reference copy. A check compares the copies with Mint's and Ubuntu's current packages. It runs once a day, like the Cinnamon patch check, and opens an issue when a copy no longer matches; it is a phase 2 task, with TC-ID-08 (review round 5). Until a new copy ships, the put-back step only logs and leaves that file as it is.
 - **Converted UEFI machines get a new boot entry.** "CaramOS" appears at the next `grub-install`. Fresh installs passed this on 2026-10-05, and a 2015 HP firmware once looped on Ubuntu's fallback loader with any distribution. The conversion is tested on UEFI VMs, and the first conversions on real laptops are watched.
@@ -592,7 +599,7 @@ Answers to review round 5 (21/12, `reviews/2026-12-21-duyet-vong-5.md`):
 **Choices taken for the owner on 22/12/2026**, under the rule of that day (take the clearly better option, ask once at the end). They stand unless the owner picks another:
 - **When the 14 days start** (4.1.3): at the first request without a usable answer after the last usable one, for caramos-ota itself across releases, and a release stopped at 0% stays stopped. The other option: the first time the machine saw the release.
 - **Opening the Update Center does not jump the queue** (4.5): its check and its update ask the gate like the daily check. The other option: let a person who opens it have the new caramos-ota at once.
-- **The emergency stop does not reach a machine that already has the new caramos-ota** (4.10). The other option: ask again just before the changes install. The handover asks again by itself in any case.
+- **The emergency stop does not reach a machine that already has the new caramos-ota** (4.10), neither the 0% nor the deletion from the PPA. The other option: ask again just before the changes install. The handover asks again by itself in any case.
 - **The engine is connected to the real landing only after the owner agrees**; until then it is built and tested against a fake server.
 
 ## 8a. Former open questions (answered above)

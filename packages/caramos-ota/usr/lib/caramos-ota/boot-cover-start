@@ -1,0 +1,14 @@
+#!/bin/sh
+# LightDM's display-setup-script (usr/share/lightdm/lightdm.conf.d/60-caramos-boot-cover.conf): the boot animation goes
+# on until the desktop or the login screen is drawn. LightDM waits for this script and gives the screen up when it
+# fails, so it starts the cover in the background and always succeeds. Only on a start with a boot animation, and only
+# with CaramOS's.
+frames=/usr/share/caramos-ota/boot-cover.z
+grep -qw splash /proc/cmdline 2>/dev/null || exit 0
+case "$(readlink -f /usr/share/plymouth/themes/default.plymouth 2>/dev/null)" in
+    */caramos-khe/*) ;;
+    *) exit 0 ;;
+esac
+[ -r "$frames" ] && [ -x /usr/lib/caramos-ota/boot-cover ] || exit 0
+setsid /usr/lib/caramos-ota/boot-cover "$frames" </dev/null >/dev/null 2>&1 &
+exit 0

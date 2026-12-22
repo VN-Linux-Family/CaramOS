@@ -946,6 +946,9 @@ body_look_quick_settings (void)
   g_assert_cmpint (card_index (card, "caramos-cc-quick-lunar"), ==, 12);
   g_assert_true (gtk_widget_get_visible (find_class (card, "caramos-cc-quick-date")));
   g_assert_cmpint (cc_card_popup_edge (CC_CARD_POPUP (popup)), ==, 8);
+  /* cc-icons-1: the quick settings' icons at the Cinnamon copy's sizes (quick/style.css: 20 and 16). */
+  g_assert_cmpint (gtk_image_get_pixel_size (GTK_IMAGE (find_class (card, "caramos-cc-tile-icon"))), ==, 20);
+  g_assert_cmpint (gtk_image_get_pixel_size (GTK_IMAGE (find_class (card, "caramos-cc-round-icon"))), ==, 16);
   /* The C locale: "16/12  7/11", no "âm", no time. */
   text = gtk_label_get_text (GTK_LABEL (clock_label));
   g_assert_nonnull (strchr (text, '/'));
@@ -968,6 +971,15 @@ body_look_quick_settings (void)
     g_object_set_data_full (G_OBJECT (window), "theme", theme, g_object_unref);
   }
 
+  /* "Kính kiểu macOS": the popup on the screen's edge, as the Cinnamon applet's; its padding is the gap (21/12). */
+  write_look ("tahoe-dark.json");
+  g_assert_true (WAIT (gtk_style_context_has_class (gtk_widget_get_style_context (GTK_WIDGET (popup)), "caramos-cc-tahoe")));
+  g_assert_cmpint (cc_card_popup_edge (CC_CARD_POPUP (popup)), ==, 0);
+  /* cc-icons-1: its icons drawn at Cinnamon's sizes (tahoe.css), not scaled: an icon theme draws another picture at
+   * 22 px (the settings button's switches, a gear at 16). */
+  g_assert_cmpint (gtk_image_get_pixel_size (GTK_IMAGE (find_class (card, "caramos-cc-round-icon"))), ==, 22);
+  g_assert_cmpint (gtk_image_get_pixel_size (GTK_IMAGE (find_class (card, "caramos-cc-tile-icon"))), ==, 18);
+
   write_look ("restore.json");
   g_assert_true (WAIT (!cc_look_active (cc_control_center_backends (box)->look)));
   g_assert_false (gtk_style_context_has_class (gtk_widget_get_style_context (GTK_WIDGET (popup)), "caramos-cc-quick"));
@@ -976,7 +988,10 @@ body_look_quick_settings (void)
   g_assert_cmpint (card_index (card, "caramos-cc-slider-row"), ==, 2);
   g_assert_cmpint (card_index (card, "caramos-cc-tile-title"), ==, 6);
   g_assert_false (gtk_widget_get_visible (find_class (card, "caramos-cc-quick-date")));
-  g_assert_cmpint (cc_card_popup_edge (CC_CARD_POPUP (popup)), ==, CC_POPUP_EDGE);
+  /* CaramOS's card on the screen's edge too, as the Cinnamon applet's (POPUP_EDGE_MARGIN 0; it was 4 px off). */
+  g_assert_cmpint (cc_card_popup_edge (CC_CARD_POPUP (popup)), ==, 0);
+  g_assert_cmpint (gtk_image_get_pixel_size (GTK_IMAGE (find_class (card, "caramos-cc-round-icon"))), ==, 15);
+  g_assert_cmpint (gtk_image_get_pixel_size (GTK_IMAGE (find_class (card, "caramos-cc-tile-icon"))), ==, 16);
   g_assert_nonnull (strchr (gtk_label_get_text (GTK_LABEL (clock_label)), ':'));
   g_assert_false (gtk_widget_get_visible (time));
   /* The classic clock: no date class, bold above that theme rule, as before. */

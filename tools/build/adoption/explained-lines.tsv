@@ -48,6 +48,11 @@
 *	20261215120000_start_menu_keeps_typing	/usr/bin/mint-remove-application: the Start menu's Uninstall keeps the input method	done
 *	20261215140000_hide_software_manager	Software Manager: out of the menu; the mintinstall command still opens it	done
 *-cinnamon	20261220120000_lunar_mark_orange	mùng 1 and rằm in orange in the calendar	done
+*-cinnamon	20261211160000_look_extension_for_everyone	CaramOS Looks' extension on for qa	done
+*-cinnamon	20261211160000_look_extension_for_everyone	CaramOS's Start logo turns on hover for every account (CaramOS Looks' extension)	done
+*	20261216100000_invite_to_new_look	qa invited to the new CaramOS look	done
+*-cinnamon	20261216100100_start_menu_caramos_first	put the CaramOS folder first in /usr/share/cinnamon/applets/Cinnamenu@json/5.8	done
+*-cinnamon	20261216100100_start_menu_caramos_first	/usr/share/cinnamon/applets/Cinnamenu@json/4.0 sorts its groups another way; leave it as it is	Cinnamon 6.6 never loads this folder, and the migration is for 5.8 only
 
 # --- What a migration before it had done.
 *-cinnamon	20261215220000_bluetooth_waits_flameshot_dbus	file unchanged: /usr/local/libexec/caramos-blueman-applet	20261215210000 has just written the same text

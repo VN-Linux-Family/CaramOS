@@ -70,7 +70,9 @@ class Clock(Gtk.Button):
         now = GLib.DateTime.new_now_local()
         self.label.set_text(time_label(now, self.time_language))
         text = f"{long_date(now, self.time_language)}\n{lunar.lunar_text(today(now), self.language)}"
-        self.set_tooltip_text(text)
+        self.tooltip = text
+        if not self.get_state_flags() & Gtk.StateFlags.CHECKED:  # the calendar is not open (set_open)
+            self.set_tooltip_text(text)
         self.get_accessible().set_name(text)
         # The next minute, a little after it starts.
         if self._timer:
@@ -105,16 +107,18 @@ class Clock(Gtk.Button):
 
         if open_:
             self.set_state_flags(Gtk.StateFlags.CHECKED, False)
+            self.set_has_tooltip(False)  # not on top of the calendar
         else:
             self.unset_state_flags(Gtk.StateFlags.CHECKED)
+            self.set_tooltip_text(self.tooltip)
 
-    def anchor(self) -> tuple[int, int]:
-        """(middle, top) of this button on the screen, for the calendar."""
+    def anchor(self) -> tuple[int, int, int]:
+        """(middle, top, bottom) of this button on the screen, for the calendar."""
 
         window = self.get_window()
         if window is None:
-            return (0, 0)
+            return (0, 0, 0)
         _ok, x, y = window.get_origin()
         allocation = self.get_allocation()
-        return (x + allocation.x + allocation.width // 2, y + allocation.y)
+        return (x + allocation.x + allocation.width // 2, y + allocation.y, y + allocation.y + allocation.height)
 

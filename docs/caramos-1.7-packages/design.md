@@ -5,7 +5,7 @@ Date: 2026-12-19, updated 2026-12-22. Status: owner's answers of 19/12, 20/12 an
 **Scope (owner, 20/12):** release 1.7.0 covers Mint 22 (Ubuntu noble) only. Mint 27 (Ubuntu 26.04 "resolute"), the conversion of Mint 27 machines and the 1.x → 2.0 upgrade are CaramOS 2.0's, on the `caramos-2.0` branch (`docs/caramos-2.0/`).
 
 Research behind this document (kept next to it):
-- `research/inventory.md`: every CaramOS customisation today, 219 rows, classified.
+- `research/inventory.md`: every CaramOS customisation today, 228 rows, classified.
 - `research/distro-research.md`: how Mint, Ubuntu, Pop!_OS, Zorin and elementary do it, with evidence from package contents, source code and local dpkg tests.
 - The Mint 27 audit of every migration moved to the `caramos-2.0` branch.
 
@@ -578,7 +578,7 @@ Answers to review round 5 (21/12, `reviews/2026-12-21-duyet-vong-5.md`):
   - from phase 4a, `caramos-desktop`'s `upload-test` targets the test PPA as well: after 1.7.0 its main-PPA target refuses (section 6, phase 4a item 3).
 - **No VM re-check after the main PPA in 1.7.x (B8).** As 4.9 says: the same source was checked on VMs from the test PPA first, and from phase 4a any release can be stopped on `/quan-tri` and a handover release reaches 5% of machines first. Once `RELEASE_HISTORY` is generated (phase 2), the 1.7.x list has 14 steps against 1.6.x's 15 ([release-process.md](../release-process.md)).
 - **Other packages' conffiles and `/etc/default/grub` (B5).** The new ISO puts CaramOS's settings in drop-ins and never edits those files; the handover installs the drop-in first, then puts the original back, so the machine behaves the same and apt stops asking. The GRUB name stays CaramOS. The table at the end of 4.1.1.
-- **`main` merged into the branch on a schedule (B9).** After every release on `main` and before every phase sign-off, by whoever runs the phase; first done on 21/12 (PR #276, with a CI check that every migration has an inventory row). Phase 2's sign-off waits for 1.6.0, because TC-PKG-04 needs a real caramos-ota 1.6.x on `main` (section 6).
+- **`main` merged into the branch on a schedule (B9).** After every release on `main` and before every phase sign-off, by whoever runs the phase; first done on 21/12 (PR #276, with a CI check that every migration has an inventory row), then on 23/12 with 1.6.0. Phase 2's sign-off waited for 1.6.0, because TC-PKG-04 needs a real caramos-ota 1.6.x on `main` (section 6).
 - **A release without a rollout row is at 100% (B7).** The landing answers 100 for it, so the machine sees a normal answer. Hotfixes (`x.y.z.n`) go straight to 100%; only handover releases go 5% → 25% → 100%, and the upload command creates the 5% row before the upload and stops if it cannot (4.10, 4.1.3). Clarified (review round 5): a later hotfix without a row still carries the handover step, and that step follows the handover release's own row (H_handover, 4.5), so the handover stays phased.
 - **No APT pin for the rebuilt packages (B10).** They stay as today: a newer Ubuntu or Mint version wins, and CI alerts so CaramOS rebuilds in time. The missing alerts are a phase 2 item (4.1.2, section 6).
 - **The 16 Tela-circle overlay logos are dropped.** They reach no machine today; `caramos-branding` does not ship them, so users see no change ([research/phase-2-notes.md](research/phase-2-notes.md), section 5).

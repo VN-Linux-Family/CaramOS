@@ -1,0 +1,8 @@
+/* Fluent's selected row in a list is see-through, alpha(currentColor, 0.1): Xfce's Appearance settings drew the theme
+   and icon set in use as a black bar. The same colours, solid: 10% of the text over the list's white (#2b2b2b dark). */
+treeview.view:selected {
+  background-color: @ROWSEL@;
+}
+.background:not(.csd) > notebook.frame scrolledwindow.frame treeview.view:selected {
+  background-color: @ROWSEL_NOTEBOOK@;
+}

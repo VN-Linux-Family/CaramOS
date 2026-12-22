@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "slot": "today",
+  "id": "today",
+  "name": {
+    "vi": "Hôm nay",
+    "en": "Today"
+  },
+  "description": {
+    "vi": "Trăng, thứ, ngày và ngày âm lịch ở đầu thanh; bấm để mở lịch",
+    "en": "The moon, weekday, date and lunar date at the start of the bar; click to open the calendar"
+  },
+  "hooks": [
+    "today"
+  ],
+  "css": "style.css",
+  "gtk": "gtk.css",
+  "options": [
+    {
+      "key": "moon",
+      "type": "switch",
+      "label": {
+        "vi": "Hình trăng",
+        "en": "Moon"
+      },
+      "description": {
+        "vi": "Trăng đêm nay, vẽ theo ngày âm lịch",
+        "en": "Tonight's moon, drawn from the lunar day"
+      },
+      "default": true,
+      "xfce": "today-2"
+    },
+    {
+      "key": "weekday",
+      "type": "choice",
+      "label": {
+        "vi": "Thứ",
+        "en": "Weekday"
+      },
+      "default": "full",
+      "choices": [
+        {
+          "value": "full",
+          "label": {
+            "vi": "Thứ Tư",
+            "en": "Wednesday"
+          }
+        },
+        {
+          "value": "short",
+          "label": {
+            "vi": "T4",
+            "en": "Wed"
+          }
+        }
+      ]
+    }
+  ],
+  "moved": {
+    "lunar": "clock"
+  },
+  "xfce": {
+    "css": "xfce.css"
+  }
+}

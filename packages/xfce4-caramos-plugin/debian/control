@@ -13,6 +13,7 @@ Build-Depends: debhelper-compat (= 13),
                libpulse-dev,
                libwnck-3-dev,
                libx11-dev,
+               libxi-dev,
                libxfce4panel-2.0-dev,
                libxfconf-0-dev,
                libxrandr-dev,
@@ -29,6 +30,7 @@ Package: xfce4-caramos-plugin
 Architecture: any
 Multi-Arch: same
 Depends: ${misc:Depends}, ${shlibs:Depends}, caramos-ota, xfce4-panel
+Recommends: xfdashboard
 Description: CaramOS Control Center, clock, launcher, app name and Show desktop strip for the Xfce panel
  The CaramOS Xfce taskbar shows the Control Center in its right island, as
  CaramOS Cinnamon does: the clock and calendar, the network, the volume and
@@ -49,3 +51,7 @@ Description: CaramOS Control Center, clock, launcher, app name and Show desktop 
  The app name is the name of the app in use, for the top bar of the macOS
  look of CaramOS Looks. The CaramOS clock is the Control Center's clock as a
  panel item of its own, which CaramOS Looks can put in the middle of the bar.
+ .
+ The hot corner (caramos-hot-corner) is CaramOS Looks' "Hot corner" on Xfce:
+ the pointer in the corner picked shows the desktop, or opens xfdashboard
+ with every window and the workspaces, as Cinnamon's hot corner does.

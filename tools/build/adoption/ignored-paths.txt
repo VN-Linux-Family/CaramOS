@@ -17,7 +17,6 @@
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/CREDITS	fetched: hook 0170-b
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/browserBookmarks.js	fetched: hook 0170-b
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/browserHistory.js	fetched: hook 0170-b
-/usr/share/cinnamon/applets/Cinnamenu@json/5.8/categoriesview.js	fetched: hook 0170-b
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/contextmenu.js	fetched: hook 0170-b
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/emoji.js	fetched: hook 0170-b
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/getFavicons.py	fetched: hook 0170-b
@@ -53,11 +52,14 @@
 /etc/systemd/system/multi-user.target.wants/caramos-ota-dconf-update.service	enables a unit of caramos-ota
 /etc/systemd/system/timers.target.wants/caramos-boot-success.timer	enables a unit of caramos-ota
 /etc/systemd/system/timers.target.wants/caramos-ota-check.timer	enables a unit of caramos-ota
+/etc/systemd/system/timers.target.wants/caramos-ota-system-update.timer	enables a unit of caramos-ota
 /etc/systemd/user/default.target.wants/caramos-ota-auto-update-notify.path	enables a unit of caramos-ota
+/etc/systemd/user/default.target.wants/caramos-ota-reboot-notice.path	enables a unit of caramos-ota
 /etc/systemd/user/pipewire-pulse.service.wants/caramos-sound-level.service	enables a unit of caramos-ota
 /etc/systemd/user/timers.target.wants/caramos-daily-wallpaper.timer	enables a unit of caramos-ota
 /etc/systemd/user/timers.target.wants/caramos-ota-notices.timer	enables a unit of caramos-ota
 /etc/systemd/user/timers.target.wants/caramos-templates.timer	enables a unit of caramos-ota
+/var/lib/flatpak/overrides/	caramos-ota's postinst (caramos_ota/opengl_apps.py), one file for each video app, and what the person sets there
 
 # --- Written by the build, with Mint's content
 /etc/apt/sources.list	Mint's content with a new time: scripts/customize.sh changes the mirror for the build and back

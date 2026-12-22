@@ -1,0 +1,253 @@
+{
+  "schema": 1,
+  "slot": "taskbar",
+  "id": "unity",
+  "name": {
+    "vi": "Thanh dọc Unity",
+    "en": "Unity launcher"
+  },
+  "description": {
+    "vi": "Thanh dọc bên trái, biểu tượng trên ô nền, mũi tên báo ứng dụng đang mở, như Ubuntu thời Unity",
+    "en": "A vertical bar on the left, icons on tiles, arrows mark open apps, as in Ubuntu's Unity days"
+  },
+  "layout": {
+    "panel": "left",
+    "left": [
+      "start",
+      "tasks"
+    ],
+    "right": [
+      "tray",
+      "printers",
+      "notifications",
+      "control-center",
+      "clock",
+      "launchers",
+      "help"
+    ]
+  },
+  "options": [
+    {
+      "key": "icon",
+      "type": "int",
+      "label": {
+        "vi": "Cỡ biểu tượng",
+        "en": "Icon size"
+      },
+      "default": 48,
+      "min": 32,
+      "max": 64,
+      "step": 4,
+      "unit": "px"
+    },
+    {
+      "key": "tile",
+      "type": "switch",
+      "label": {
+        "vi": "Ô nền sau biểu tượng",
+        "en": "Tile behind each icon"
+      },
+      "default": true
+    },
+    {
+      "key": "glass",
+      "type": "choice",
+      "label": {
+        "vi": "Viền sáng ở góc (như kính nổi)",
+        "en": "Corner highlight (3D glass edge)"
+      },
+      "default": "soft",
+      "choices": [
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        },
+        {
+          "value": "soft",
+          "label": {
+            "vi": "Nhẹ",
+            "en": "Soft"
+          }
+        },
+        {
+          "value": "strong",
+          "label": {
+            "vi": "Rõ",
+            "en": "Strong"
+          }
+        }
+      ],
+      "xfce": false
+    },
+    {
+      "key": "indicator",
+      "type": "choice",
+      "label": {
+        "vi": "Dấu ứng dụng đang mở",
+        "en": "Open app marker"
+      },
+      "default": "arrow",
+      "choices": [
+        {
+          "value": "arrow",
+          "label": {
+            "vi": "Mũi tên",
+            "en": "Arrows"
+          }
+        },
+        {
+          "value": "none",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        }
+      ]
+    },
+    {
+      "key": "transparency",
+      "type": "int",
+      "label": {
+        "vi": "Độ trong suốt",
+        "en": "Transparency"
+      },
+      "default": 18,
+      "min": 0,
+      "max": 100,
+      "unit": "%"
+    },
+    {
+      "key": "trash",
+      "type": "switch",
+      "label": {
+        "vi": "Thùng rác ở cuối thanh",
+        "en": "Trash at the end of the bar"
+      },
+      "default": true
+    },
+    {
+      "key": "color",
+      "type": "color",
+      "label": {
+        "vi": "Màu thanh",
+        "en": "Bar colour"
+      },
+      "default": {
+        "light": "#2f2e2b",
+        "dark": "#1d1c1a"
+      },
+      "swatches": true
+    },
+    {
+      "key": "active_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu nền ứng dụng đang dùng",
+        "en": "Behind the app in use"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": true,
+      "tone": {
+        "light": "#ffffff",
+        "dark": "#ffffff"
+      }
+    },
+    {
+      "key": "gap",
+      "type": "int",
+      "label": {
+        "vi": "Khoảng cách giữa biểu tượng",
+        "en": "Space between icons"
+      },
+      "default": 10,
+      "min": 6,
+      "max": 32,
+      "step": 2,
+      "unit": "px",
+      "advanced": true
+    },
+    {
+      "key": "autohide",
+      "type": "choice",
+      "label": {
+        "vi": "Tự ẩn",
+        "en": "Auto-hide"
+      },
+      "default": "false",
+      "advanced": true,
+      "choices": [
+        {
+          "value": "false",
+          "label": {
+            "vi": "Không",
+            "en": "None"
+          }
+        },
+        {
+          "value": "intel",
+          "label": {
+            "vi": "Khi cửa sổ chạm vào",
+            "en": "When a window touches it"
+          }
+        },
+        {
+          "value": "true",
+          "label": {
+            "vi": "Luôn ẩn",
+            "en": "Always"
+          }
+        }
+      ]
+    },
+    {
+      "key": "mark_color",
+      "type": "color",
+      "label": {
+        "vi": "Màu dấu ứng dụng đang dùng",
+        "en": "Mark of the app in use"
+      },
+      "default": "auto",
+      "auto": true,
+      "swatches": "marks",
+      "advanced": true
+    },
+    {
+      "key": "tasks",
+      "type": "switch",
+      "label": {
+        "vi": "Ứng dụng trên thanh",
+        "en": "Apps on the bar"
+      },
+      "default": true,
+      "advanced": true,
+      "off_hint": {
+        "vi": "Bấm phím Super để mở ứng dụng, Alt + Tab để đổi cửa sổ.",
+        "en": "Press the Super key to open apps, Alt + Tab to switch windows."
+      }
+    }
+  ],
+  "panel": {
+    "height": "icon + 16",
+    "zones": [
+      "icon",
+      "icon",
+      "icon",
+      16,
+      16,
+      16
+    ]
+  },
+  "css": "style.css",
+  "xfce": {
+    "background": "color",
+    "css": "xfce.css",
+    "dock": {
+      "indicator": "none",
+      "inactive_indicator": "none"
+    }
+  }
+}

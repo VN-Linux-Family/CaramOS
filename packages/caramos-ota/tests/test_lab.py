@@ -571,7 +571,7 @@ def lab_msgids() -> set[str]:
 
 
 class DesignTests(unittest.TestCase):
-    """The window looks like the rest of CaramOS (adw_style.py, like Customize): the system accent, sentences, pills only on
+    """The window looks like the rest of CaramOS (adw_style.py, like CaramOS Looks): the system accent, sentences, pills only on
     status pages."""
 
     def test_the_look_comes_from_caramos_style(self) -> None:

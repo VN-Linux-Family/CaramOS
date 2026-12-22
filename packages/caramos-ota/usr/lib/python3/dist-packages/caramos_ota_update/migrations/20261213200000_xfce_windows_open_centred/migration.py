@@ -5,7 +5,7 @@ centred (CaramOS's placement_mode "center"), or "smartly", where it covers the f
 desktop is the top left corner. Which one depends on the window's size: xfwm4 4.18 centres a window smaller than
 placement_ratio percent of the screen's free area and places larger ones smartly, and centres every window when the
 ratio is 100 or more (src/placement.c, clientInitPosition). With Mint's ratio 20, Mousepad, Thunar, the App Center
-and Customize all went to the top left corner. The xfwm4 channel's /general/placement_ratio becomes 100:
+and CaramOS Looks all went to the top left corner. The xfwm4 channel's /general/placement_ratio becomes 100:
 - in CaramOS's system default (/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml, which the Xfce
   session reads before Xfce's own), for accounts that never had it;
 - for each account where it is still 20 with the windows centred: that is the old default, not a choice. Another

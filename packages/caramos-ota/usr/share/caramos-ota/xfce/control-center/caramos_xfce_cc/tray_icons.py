@@ -7,7 +7,7 @@ Control Centers' caramos-tray-refresh with the island's text colour, the colour 
 tray also uses for symbolic icons: see that script for what it does. Lotus's V follows by itself (migration
 20261124170000_tray_icons_follow_theme).
 
-Customize (caramos-looks) turns a look light or dark and starts the panel again, this Control Center with it, which
+CaramOS Looks (caramos-looks) turns a look light or dark and starts the panel again, this Control Center with it, which
 then never saw the change: Update Manager's shield stayed dark on the dark top bar. So the theme last seen is kept for
 the session (in XDG_RUNTIME_DIR, gone once the user's last session ends), and a Control Center that starts in another
 theme than the one kept draws the icons again.
@@ -104,7 +104,7 @@ class TrayIcons:
         for prop in ("gtk-theme-name", "gtk-icon-theme-name"):
             self.settings.connect(f"notify::{prop}", self._on_changed)
         kept = load_seen(self.path)
-        if kept and kept != self.seen:  # started again in another theme (the panel, by Tùy biến): draw them again
+        if kept and kept != self.seen:  # started again in another theme (the panel, by CaramOS Looks): draw them again
             self.seen = kept
             self._on_changed()
         else:

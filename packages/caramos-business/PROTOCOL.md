@@ -413,7 +413,9 @@ Every section is optional, in any layer.
 
 Every system file the agent writes starts with a comment saying CaramOS Doanh nghiệp manages it, where the format
 allows one. The agent removes only what it made, and puts back what it changed when a section stops being managed or
-the machine leaves; what it changed is in `/var/lib/caramos-business/agent/managed.json` (0600).
+the machine leaves; what it changed is in `/var/lib/caramos-business/agent/managed.json` (0600). It is saved at the end
+of each round when it differs from the file on the disk, so a save that failed is tried again in the next round. A state
+that could not be read back is not saved. A section that cannot be put back is tried in every round and logged once.
 
 The daemon applies the system sections (browser, printers, power, apps, usb, firewall, wifi). The session parts apply
 the user's sections (wallpaper, folders, shares, screen_lock) from `effective.json` (see "Agent").
@@ -437,8 +439,18 @@ the user's sections (wallpaper, folders, shares, screen_lock) from `effective.js
     `managed.json` keeps what each of our keys held before. A key the company gives up, or all of them when the section
     goes away, gets that value back, or goes when it had none; the rest of the file is never touched. A file the agent
     made goes away when nothing else came into it (the empty `/etc/firefox/policies` folder stays). A file that is not
-    a JSON object of policies, or is a link, is left as it is, and the section reports `failed: Firefox: …`. States of
+    a JSON object of policies, or is a link, is left as it is, and the section reports `failed: Firefox: …`. So does a
+    file that other users cannot read (Firefox ignores it): our keys are in it, and its mode stays. States of
     0.4.2 and earlier, which hold the whole earlier file, are read for the earlier values of our keys only.
+
+    The order on the disk: `managed.json` with the earlier values (and, in `writing`, the values about to be written for
+    newly managed keys), then the policies file, then `managed.json` again, without `writing` and without the keys given
+    back. The policies file is not written when the first save fails. After a stop in between, a key in `writing` that
+    holds the company's value was written, and its recorded earlier value counts. If it holds anything else, that value is
+    the person's own, newer one: it counts as the earlier value instead of the recorded one.
+
+    A new file that a person puts in the place of the old one between two rounds counts as an edit: it gets our keys, and
+    in the end the old file's values of those keys. Only a file that is missing in a round starts afresh.
 
     Firefox shows its own first-run page on its first launch, not the homepage; `OverrideFirstRunPage` is not set.
   - **Chromium family:** `caramos-business.json` in the managed policy folder of each browser that is installed:
@@ -754,7 +766,9 @@ still holds.
      and remote help;
   4. waits up to 15 s for each running session part to write its status again with nothing applied, and prints whose
      part is back and whose is not yet; a user who is not logged in gets their part back at their next login;
-  5. exits 0 when every system part was put back, 1 otherwise (with the reasons on stderr).
+  5. exits 0 when every system part was put back, 1 otherwise (with the reasons on stderr). The helper then answers
+     with those lines in `not_put_back` (`leave`, and `prepare-image`, which runs it), and the window shows them: the
+     machine has left, and `managed.json` keeps what is still to be put back.
 
   Kept: the apps, the company's last wallpaper (the helper keeps the pictures), the empty `/etc/firefox/policies`
   folder, and the links in `~/.local/share/caramos-business/server` (they dangle). "Gỡ khỏi công ty" (every section

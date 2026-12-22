@@ -47,10 +47,13 @@ pub const CHROMIUM_FAMILY: [(&str, &[&str], &str); 5] = [
     ("Cốc Cốc", &["/opt/coccoc/browser/browser"], "/etc/opt/coccoc/policies/managed"),
 ];
 
+/// Writes managed.json now, in the middle of a section, instead of at the end of the round.
+pub type Save<'a> = &'a dyn Fn(&Managed) -> io::Result<()>;
+
 /// Applies the section, or puts things back when it is None. `now` decides the block during `block_hours`.
-pub fn apply(system: &System, browser: Option<&Browser>, managed: &mut Managed, now: &LocalTime) -> Result<(), String> {
+pub fn apply(system: &System, browser: Option<&Browser>, managed: &mut Managed, now: &LocalTime, save: Save) -> Result<(), String> {
     let mut errors = Vec::new();
-    if let Err(error) = firefox(system, browser, managed) {
+    if let Err(error) = firefox(system, browser, managed, save) {
         errors.push(format!("Firefox: {error}"));
     }
     if let Err(error) = chromium(system, browser, managed) {
@@ -99,6 +102,11 @@ pub struct FirefoxBefore {
     /// 0.4.2 and earlier.
     #[serde(default)]
     pub earlier: Option<BTreeMap<String, Option<Value>>>,
+    /// The newly managed keys, with the company's values that are about to be written: managed.json is saved with them
+    /// just before the file is written, and without them just after. A state that still has them comes from an agent
+    /// that was stopped in between (`settled`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub writing: BTreeMap<String, Value>,
     /// In the states of 0.4.2 and earlier, the whole file as it was. Now only a text that held no policies (an empty
     /// file, or one with a mistake that the old agent wrote over), put back when nothing else is left in the file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -106,6 +114,22 @@ pub struct FirefoxBefore {
 }
 
 impl FirefoxBefore {
+    /// The state once it is known which of the keys in `writing` reached the file, `document` now. A key that holds the
+    /// company's value was written, and its recorded earlier value counts. Any other value is the person's, whether the
+    /// company's never came into the file or they changed it since: that newer one counts. None when no key was written
+    /// at all: the file is as if the agent had never been there.
+    fn settled(mut self, document: &Value) -> Option<FirefoxBefore> {
+        let mut not_written = 0;
+        for (key, ours) in std::mem::take(&mut self.writing) {
+            let now = document["policies"].get(&key);
+            if now != Some(&ours) {
+                self.earlier.get_or_insert_default().insert(key, now.cloned());
+                not_written += 1;
+            }
+        }
+        (not_written == 0 || self.earlier.as_ref().is_some_and(|earlier| earlier.len() > not_written)).then_some(self)
+    }
+
     /// The state in today's form: of the old one's whole file only the earlier values of the agent's keys are taken,
     /// all of them, since it does not say which the company managed.
     fn in_new_form(mut self, system: &System) -> FirefoxBefore {
@@ -191,13 +215,20 @@ fn unchanged(path: &Path, before: Option<&Metadata>) -> io::Result<()> {
     }
 }
 
-fn firefox(system: &System, browser: Option<&Browser>, managed: &mut Managed) -> Result<(), String> {
+/// The order on the disk, so that the agent can be stopped at any moment (a power cut, a restart of the service)
+/// without losing a value of the person's: managed.json with the earlier values, then the policies file, then
+/// managed.json without the keys that were given back.
+fn firefox(system: &System, browser: Option<&Browser>, managed: &mut Managed, save: Save) -> Result<(), String> {
     if browser.is_none() && managed.firefox.is_none() {
         return Ok(());
     }
     let path = system.path(FIREFOX_POLICIES);
     let found = read_policies(&path)?;
-    let (mut document, mut before) = match (&found, managed.firefox.clone()) {
+    let state = match &found {
+        Some(file) => managed.firefox.clone().and_then(|before| before.settled(&file.document)),
+        None => None,
+    };
+    let (mut document, mut before) = match (&found, state) {
         (None, _) if browser.is_none() => {
             // Someone removed the file, and the company's keys with it.
             managed.firefox = None;
@@ -217,6 +248,9 @@ fn firefox(system: &System, browser: Option<&Browser>, managed: &mut Managed) ->
     let policies = document["policies"].as_object_mut().expect("parse_policies and distribution give an object");
     let wanted = browser.map(firefox_keys).unwrap_or_default();
     let mut earlier = before.earlier.take().unwrap_or_default();
+    // What managed.json holds while the file is written: also the keys that are being given back.
+    let mut recorded = earlier.clone();
+    let mut writing = BTreeMap::new();
     earlier.retain(|key, value| {
         if wanted.contains_key(key) {
             return true;
@@ -228,15 +262,29 @@ fn firefox(system: &System, browser: Option<&Browser>, managed: &mut Managed) ->
         false
     });
     for (key, value) in wanted {
-        let old = policies.insert(key.clone(), value);
-        earlier.entry(key).or_insert(old);
+        let old = policies.insert(key.clone(), value.clone());
+        if !earlier.contains_key(&key) {
+            earlier.insert(key.clone(), old.clone());
+            recorded.insert(key.clone(), old);
+            writing.insert(key, value);
+        }
+    }
+
+    let changed = found.as_ref().is_none_or(|file| file.document != document);
+    if changed && browser.is_some() {
+        let saved = FirefoxBefore { earlier: Some(recorded), writing, ..before.clone() };
+        let previous = managed.firefox.replace(saved);
+        if let Err(error) = save(managed) {
+            managed.firefox = previous;
+            return Err(format!("{FIREFOX_POLICIES}: not written: managed.json: {error}"));
+        }
     }
     before.earlier = Some(earlier);
 
     let metadata = found.as_ref().map(|file| &file.metadata);
     let written = if browser.is_none() && !before.existed && before.start.as_ref() == Some(&document) {
         unchanged(&path, metadata).and_then(|()| remove_if_present(&path)).map(|_| ())
-    } else if found.as_ref().is_some_and(|file| file.document == document) {
+    } else if !changed {
         Ok(())
     } else {
         let text = match &before.contents {
@@ -250,7 +298,28 @@ fn firefox(system: &System, browser: Option<&Browser>, managed: &mut Managed) ->
         write_policies(&path, text.as_bytes(), metadata)
     };
     written.map_err(|error| format!("{FIREFOX_POLICIES}: {error}"))?;
+    let person_text = before.contents.as_ref().is_some_and(|text| !text.trim().is_empty());
+    if browser.is_none() && person_text && document != json!({"policies": {}}) {
+        log!("{FIREFOX_POLICIES}: the text with a mistake in it that 0.4.2 or earlier wrote over is not put back: the file holds other policies now");
+    }
     managed.firefox = browser.is_some().then_some(before);
+    if changed {
+        // The round may still take long (`apps`). When this fails, the end of the round tries again and logs it.
+        let _ = save(managed);
+    }
+    if browser.is_some() {
+        read_by_everyone(&path)?;
+    }
+    Ok(())
+}
+
+/// Fails when the users of the machine cannot read the policies file: Firefox then ignores it. The mode is somebody's
+/// choice and stays.
+fn read_by_everyone(path: &Path) -> Result<(), String> {
+    let mode = fs::metadata(path).map_err(|error| format!("{FIREFOX_POLICIES}: {error}"))?.mode() & 0o7777;
+    if mode & 0o004 == 0 {
+        return Err(format!("{FIREFOX_POLICIES}: users cannot read it (mode {mode:04o}), so Firefox ignores it"));
+    }
     Ok(())
 }
 
@@ -398,6 +467,11 @@ mod tests {
         }
     }
 
+    /// For the tests that look at one run of the agent only.
+    fn no_save(_: &Managed) -> io::Result<()> {
+        Ok(())
+    }
+
     fn work_hours() -> Hours {
         Hours { days: vec![1, 2, 3, 4, 5, 6], ranges: vec![["08:00".into(), "12:00".into()], ["13:30".into(), "17:30".into()]] }
     }
@@ -458,7 +532,7 @@ mod tests {
         let mut managed = Managed::default();
         let now = LocalTime::from_unix(1_795_410_000 - 2 * 3600);
 
-        apply(&system, Some(&browser(Some(work_hours()))), &mut managed, &now).unwrap();
+        apply(&system, Some(&browser(Some(work_hours()))), &mut managed, &now, &no_save).unwrap();
         let firefox: Value = serde_json::from_str(&fs::read_to_string(system.path(FIREFOX_POLICIES)).unwrap()).unwrap();
         assert_eq!(firefox["policies"]["DisableAppUpdate"], true);
         assert_eq!(firefox["policies"]["Homepage"]["URL"], "https://amis.misa.vn");
@@ -468,7 +542,7 @@ mod tests {
         assert!(fs::read_to_string(system.path(HOSTS)).unwrap().contains("0.0.0.0 tiktok.com"));
         assert!(managed.firefox.as_ref().is_some_and(|before| !before.existed));
 
-        apply(&system, None, &mut managed, &now).unwrap();
+        apply(&system, None, &mut managed, &now, &no_save).unwrap();
         assert!(!system.path(FIREFOX_POLICIES).exists());
         assert!(!system.path("/etc/opt/coccoc/policies/managed/caramos-business.json").exists());
         assert_eq!(fs::read_to_string(system.path(HOSTS)).unwrap(), "127.0.0.1 localhost\n");
@@ -477,11 +551,11 @@ mod tests {
         // A policies file that was there before stays, without the company's keys.
         fs::create_dir_all(system.path("/etc/firefox/policies")).unwrap();
         fs::write(system.path(FIREFOX_POLICIES), r#"{"policies": {"BlockAboutConfig": true}}"#).unwrap();
-        apply(&system, Some(&browser(None)), &mut managed, &now).unwrap();
+        apply(&system, Some(&browser(None)), &mut managed, &now, &no_save).unwrap();
         let firefox: Value = serde_json::from_str(&fs::read_to_string(system.path(FIREFOX_POLICIES)).unwrap()).unwrap();
         assert_eq!(firefox["policies"]["BlockAboutConfig"], true);
         assert!(firefox["policies"].get("DisableAppUpdate").is_none());
-        apply(&system, None, &mut managed, &now).unwrap();
+        apply(&system, None, &mut managed, &now, &no_save).unwrap();
         assert_eq!(policies(&system), json!({"policies": {"BlockAboutConfig": true}}));
     }
 
@@ -502,7 +576,7 @@ mod tests {
     }
 
     fn round(system: &System, browser: Option<&Browser>, managed: &mut Managed) -> Result<(), String> {
-        apply(system, browser, managed, &LocalTime::from_unix(1_795_410_000))
+        apply(system, browser, managed, &LocalTime::from_unix(1_795_410_000), &no_save)
     }
 
     /// Someone else changes the file: an administrator, or CaramOS's own entries.
@@ -557,11 +631,11 @@ mod tests {
         let mut managed = Managed::default();
         // The byte order mark that some editors write, which Firefox accepts.
         put(&system, FIREFOX_POLICIES, "\u{feff}{\"policies\": {\"BlockAboutConfig\": true}}");
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o664)).unwrap();
         round(&system, Some(&browser(None)), &mut managed).unwrap();
         let text = fs::read_to_string(&path).unwrap();
         assert!(text.starts_with("\u{feff}{") && text.contains("BlockAboutConfig") && text.contains("amis.misa.vn"));
-        assert_eq!(fs::metadata(&path).unwrap().mode() & 0o7777, 0o640);
+        assert_eq!(fs::metadata(&path).unwrap().mode() & 0o7777, 0o664);
 
         // Another layout of the same content is no reason to write.
         let document: Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap();
@@ -732,6 +806,290 @@ mod tests {
             assert_eq!(fs::read_to_string(&path).unwrap(), "theirs");
         }
         assert_eq!(fs::read_dir(root.path()).unwrap().count(), 1, "no temporary file is left");
+
+        // A change of the same length, in the same file; the pause is for the clock of the file system.
+        let read = fs::symlink_metadata(&path).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        fs::write(&path, "THEIRS").unwrap();
+        let now = fs::symlink_metadata(&path).unwrap();
+        assert_eq!((now.ino(), now.size()), (read.ino(), read.size()));
+        assert!(write_policies(&path, b"ours", Some(&read)).unwrap_err().to_string().contains("changed"));
+        assert_eq!(fs::read_to_string(&path).unwrap(), "THEIRS");
+    }
+
+    /// What comes after a stop of the agent (a power cut, a restart of the service): only managed.json's state is left.
+    fn restarted(state: &Path) -> Managed {
+        Managed::load(state)
+    }
+
+    fn homepage(url: &str) -> Value {
+        json!({"URL": url})
+    }
+
+    /// Which of a round's saves reach the disk.
+    #[derive(Debug, Clone, Copy, PartialEq)]
+    enum Stop {
+        /// Stopped with the state saved and the file not written.
+        BeforeTheFile,
+        /// Stopped with the file written; nothing after that reached the disk.
+        AfterTheFile,
+        /// Stopped later in the round, in another section.
+        AfterTheSection,
+    }
+
+    /// One round that is stopped: what is on the disk then is all that is left.
+    fn stopped_round(system: &System, browser: Option<&Browser>, state: &Path, stop: Stop) {
+        let mut managed = restarted(state);
+        let saves = std::cell::Cell::new(0);
+        let save = |managed: &Managed| {
+            saves.set(saves.get() + 1);
+            match (stop, saves.get()) {
+                (Stop::BeforeTheFile, 1) => {
+                    managed.save(state)?;
+                    Err(io::Error::other("stopped"))
+                }
+                (Stop::AfterTheFile, 2) => Err(io::Error::other("stopped")),
+                _ => managed.save(state),
+            }
+        };
+        let result = apply(system, browser, &mut managed, &LocalTime::from_unix(1_795_410_000), &save);
+        assert_eq!(result.is_err(), stop == Stop::BeforeTheFile, "{result:?}");
+        assert_eq!(saves.get(), if stop == Stop::BeforeTheFile { 1 } else { 2 });
+    }
+
+    #[test]
+    fn firefox_a_stop_between_two_steps_loses_no_earlier_value() {
+        let dns_only = Browser { homepage: None, bookmarks: vec![], ..browser(None) };
+        let other_homepage = Browser { homepage: Some("https://new.example".into()), ..browser(None) };
+        let theirs = json!({"policies": {"BlockAboutConfig": true, "Homepage": homepage("https://old.example"), "DNSOverHTTPS": {"Enabled": true}}});
+        for managed_before in [false, true] {
+            for stop in [Stop::BeforeTheFile, Stop::AfterTheFile, Stop::AfterTheSection] {
+                for changed_meanwhile in [false, true] {
+                    // What follows the stop: the same settings, a new home page (stopped again), or the leave at once.
+                    for after in ["round", "another home page", "leave"] {
+                        let case = format!("{managed_before} {stop:?} {changed_meanwhile} {after}");
+                        let root = TempDir::new("firefox-stop");
+                        let system = system_in(&root);
+                        let state = root.path().join("state/managed.json");
+                        put(&system, FIREFOX_POLICIES, &theirs.to_string());
+                        if managed_before {
+                            let mut managed = Managed::default();
+                            apply(&system, Some(&dns_only), &mut managed, &LocalTime::from_unix(1_795_410_000), &|state_now| state_now.save(&state)).unwrap();
+                        }
+                        stopped_round(&system, Some(&browser(None)), &state, stop);
+                        let url = policies(&system)["policies"]["Homepage"]["URL"].clone();
+                        assert_eq!(url, if stop == Stop::BeforeTheFile { "https://old.example" } else { "https://amis.misa.vn" }, "{case}");
+
+                        let mut expected = theirs.clone();
+                        if changed_meanwhile {
+                            edit(&system, |policies| {
+                                policies.insert("Homepage".into(), homepage("https://newer.example"));
+                            });
+                            // Once the state without `writing` is on the disk the key is the company's, and an edit of
+                            // it is replaced like in any round.
+                            if stop != Stop::AfterTheSection {
+                                expected["policies"]["Homepage"] = homepage("https://newer.example");
+                            }
+                        }
+                        let mut managed = restarted(&state);
+                        if after == "round" {
+                            round(&system, Some(&browser(None)), &mut managed).unwrap();
+                            assert_eq!(policies(&system)["policies"]["Homepage"]["URL"], "https://amis.misa.vn", "{case}");
+                        } else if after == "another home page" {
+                            // A second stop must not take the company's first home page for the person's.
+                            stopped_round(&system, Some(&other_homepage), &state, Stop::BeforeTheFile);
+                            stopped_round(&system, Some(&other_homepage), &state, Stop::AfterTheFile);
+                            managed = restarted(&state);
+                            round(&system, Some(&other_homepage), &mut managed).unwrap();
+                            assert_eq!(policies(&system)["policies"]["Homepage"]["URL"], "https://new.example", "{case}");
+                        }
+                        round(&system, None, &mut managed).unwrap();
+                        assert_eq!(policies(&system), expected, "{case}");
+                        assert_eq!(managed.firefox, None);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn firefox_a_stop_at_the_first_write_of_a_missing_or_empty_file() {
+        for stop in [Stop::BeforeTheFile, Stop::AfterTheFile, Stop::AfterTheSection] {
+            for before in [None, Some(""), Some("{}")] {
+                let root = TempDir::new("firefox-stop-missing");
+                let system = system_in(&root);
+                let state = root.path().join("managed.json");
+                let path = system.path(FIREFOX_POLICIES);
+                put(&system, FIREFOX_DISTRIBUTION, r#"{"policies": {"DisableAppUpdate": true}}"#);
+                if let Some(text) = before {
+                    fs::write(&path, text).unwrap();
+                }
+                stopped_round(&system, Some(&browser(None)), &state, stop);
+                let mut managed = restarted(&state);
+                round(&system, None, &mut managed).unwrap();
+                match before {
+                    None => assert!(!path.exists(), "{stop:?}"),
+                    Some("") => assert_eq!(fs::read_to_string(&path).unwrap(), "", "{stop:?}"),
+                    Some(_) => assert!(policies(&system)["policies"].as_object().is_none_or(Map::is_empty), "{stop:?}"),
+                }
+            }
+        }
+
+        // The first write never came, and the person made the file meanwhile, by chance like Mint's: it is theirs.
+        let root = TempDir::new("firefox-stop-theirs");
+        let system = system_in(&root);
+        let state = root.path().join("managed.json");
+        let mint = r#"{"policies": {"DisableAppUpdate": true}}"#;
+        put(&system, FIREFOX_DISTRIBUTION, mint);
+        stopped_round(&system, Some(&browser(None)), &state, Stop::BeforeTheFile);
+        put(&system, FIREFOX_POLICIES, mint);
+        round(&system, None, &mut restarted(&state)).unwrap();
+        assert_eq!(fs::read_to_string(system.path(FIREFOX_POLICIES)).unwrap(), mint);
+    }
+
+    #[test]
+    fn firefox_a_key_given_back_leaves_the_state_after_the_file() {
+        let root = TempDir::new("firefox-give-back-stop");
+        let system = system_in(&root);
+        let state = root.path().join("managed.json");
+        let theirs = json!({"policies": {"Homepage": homepage("https://old.example")}});
+        let fewer = Browser { homepage: None, ..browser(None) };
+        for stop in [Stop::BeforeTheFile, Stop::AfterTheFile] {
+            let _ = fs::remove_file(&state);
+            put(&system, FIREFOX_POLICIES, &theirs.to_string());
+            stopped_round(&system, Some(&browser(None)), &state, Stop::AfterTheSection);
+            stopped_round(&system, Some(&fewer), &state, stop);
+            let mut managed = restarted(&state);
+            assert!(managed.firefox.as_ref().unwrap().earlier.as_ref().unwrap().contains_key("Homepage"), "{stop:?}: still to be given back");
+            round(&system, Some(&fewer), &mut managed).unwrap();
+            assert_eq!(policies(&system)["policies"]["Homepage"], homepage("https://old.example"));
+            assert!(!managed.firefox.as_ref().unwrap().earlier.as_ref().unwrap().contains_key("Homepage"));
+            round(&system, None, &mut managed).unwrap();
+            assert_eq!(policies(&system), theirs);
+        }
+    }
+
+    #[test]
+    fn firefox_is_not_written_when_the_state_cannot_be_saved() {
+        let root = TempDir::new("firefox-no-state");
+        let system = system_in(&root);
+        let state = root.path().join("managed.json");
+        fs::create_dir(&state).unwrap(); // a folder in its place: the save fails, for root too
+        let text = r#"{"policies": {"Homepage": {"URL": "https://old.example"}}}"#;
+        put(&system, FIREFOX_POLICIES, text);
+        let mut managed = Managed::default();
+        let now = LocalTime::from_unix(1_795_410_000);
+        let error = apply(&system, Some(&browser(None)), &mut managed, &now, &|managed| managed.save(&state)).unwrap_err();
+        assert!(error.contains("not written: managed.json"), "{error}");
+        assert_eq!(fs::read_to_string(system.path(FIREFOX_POLICIES)).unwrap(), text);
+        assert_eq!(managed.firefox, None);
+        assert!(managed.hosts, "the other parts of the section apply");
+        fs::remove_dir(&state).unwrap();
+        apply(&system, Some(&browser(None)), &mut managed, &now, &|managed| managed.save(&state)).unwrap();
+        assert_eq!(policies(&system)["policies"]["Homepage"]["URL"], "https://amis.misa.vn");
+        assert_eq!(Managed::load(&state).firefox, managed.firefox);
+    }
+
+    #[test]
+    fn firefox_values_that_could_not_be_read_back_are_not_written_over() {
+        let root = TempDir::new("firefox-deep");
+        let system = system_in(&root);
+        let state = root.path().join("managed.json");
+        let now = LocalTime::from_unix(1_795_410_000);
+        let mut refused = 0;
+        for depth in 118..=127 {
+            let text = format!(r#"{{"policies": {{"Homepage": {}{}}}}}"#, "[".repeat(depth), "]".repeat(depth));
+            put(&system, FIREFOX_POLICIES, &text);
+            fs::write(&state, r#"{"usb": ["/etc/udev/rules.d/x.rules"]}"#).unwrap();
+            let mut managed = Managed::load(&state);
+            let result = apply(&system, Some(&browser(None)), &mut managed, &now, &|managed| managed.save(&state));
+            assert_eq!(Managed::load(&state).usb, ["/etc/udev/rules.d/x.rules"], "{depth}: the other sections' state is lost");
+            if let Err(error) = result {
+                refused += 1;
+                assert!(error.chars().count() <= 120, "the health report cuts it: {error}");
+                assert_eq!(fs::read_to_string(system.path(FIREFOX_POLICIES)).unwrap(), text);
+            } else {
+                round(&system, None, &mut Managed::load(&state)).unwrap();
+                assert_eq!(policies(&system), serde_json::from_str::<Value>(&text).unwrap());
+            }
+        }
+        assert!((1..10).contains(&refused), "both cases were tried: {refused}");
+    }
+
+    #[test]
+    fn firefox_a_write_that_fails_while_the_company_leaves_keeps_the_state() {
+        let root = TempDir::new("firefox-leave-fails");
+        let system = system_in(&root);
+        let mut managed = Managed::default();
+        let theirs = json!({"policies": {"Homepage": homepage("https://old.example")}});
+        put(&system, FIREFOX_POLICIES, &theirs.to_string());
+        round(&system, Some(&browser(None)), &mut managed).unwrap();
+        let state = managed.firefox.clone();
+        // A folder where the temporary file goes: the write fails, for root too.
+        let temp = system.path(FIREFOX_POLICIES).with_file_name(format!(".policies.json.{}.tmp", std::process::id()));
+        fs::create_dir(&temp).unwrap();
+        assert!(round(&system, None, &mut managed).unwrap_err().starts_with("Firefox: "));
+        assert_eq!(managed.firefox, state);
+        assert_eq!(policies(&system)["policies"]["Homepage"]["URL"], "https://amis.misa.vn");
+        fs::remove_dir(&temp).unwrap();
+        round(&system, None, &mut managed).unwrap();
+        assert_eq!(policies(&system), theirs);
+    }
+
+    #[test]
+    fn firefox_an_entry_removed_since_an_old_state_stays_removed() {
+        // The old state's file held one entry more; an administrator removed all that was left beside the company's.
+        let root = TempDir::new("firefox-old-removed");
+        let system = system_in(&root);
+        put(&system, FIREFOX_POLICIES, r#"{"policies": {"DNSOverHTTPS": {"Enabled": false, "Locked": true}}}"#);
+        let old = json!({"firefox": {"existed": true, "contents": r#"{"policies": {"BlockAboutConfig": true}}"#}});
+        let mut managed: Managed = serde_json::from_value(old).unwrap();
+        round(&system, Some(&browser(None)), &mut managed).unwrap();
+        round(&system, None, &mut managed).unwrap();
+        assert_eq!(policies(&system), json!({"policies": {}}));
+    }
+
+    #[test]
+    fn firefox_keeps_the_owner_of_the_file() {
+        if crate::process::uid() != Some(0) {
+            eprintln!("skipped: only root can give a file to another user");
+            return;
+        }
+        let root = TempDir::new("firefox-owner");
+        let system = system_in(&root);
+        let path = system.path(FIREFOX_POLICIES);
+        let mut managed = Managed::default();
+        put(&system, FIREFOX_POLICIES, r#"{"policies": {"BlockAboutConfig": true}}"#);
+        std::os::unix::fs::chown(&path, Some(1234), Some(2345)).unwrap();
+        for browser in [Some(&browser(None)), None] {
+            let inode = fs::metadata(&path).unwrap().ino();
+            round(&system, browser, &mut managed).unwrap();
+            let file = fs::metadata(&path).unwrap();
+            assert_ne!(file.ino(), inode, "it was written");
+            assert_eq!((file.uid(), file.gid()), (1234, 2345));
+        }
+    }
+
+    #[test]
+    fn firefox_files_that_users_cannot_read_are_reported() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = TempDir::new("firefox-unreadable");
+        let system = system_in(&root);
+        let path = system.path(FIREFOX_POLICIES);
+        let mut managed = Managed::default();
+        put(&system, FIREFOX_POLICIES, "{}");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        for _ in 0..2 {
+            // Also in the rounds that write nothing.
+            let error = round(&system, Some(&browser(None)), &mut managed).unwrap_err();
+            assert!(error.contains("users cannot read it (mode 0600)") && error.chars().count() <= 120, "{error}");
+            assert_eq!(fs::metadata(&path).unwrap().mode() & 0o7777, 0o600, "the mode stays");
+            assert!(managed.firefox.is_some() && managed.hosts);
+        }
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+        round(&system, Some(&browser(None)), &mut managed).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+        round(&system, None, &mut managed).unwrap();
     }
 
     /// CaramOS merges its own entries into the same file (caramos-settings-common's firefox-policies): with either side

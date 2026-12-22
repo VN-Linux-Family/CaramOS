@@ -94,15 +94,16 @@ Tất cả nằm trong một gói nguồn `caramos-desktop`, trừ `caramos-artw
   - Nguồn PPA (`caramos-ppa.sources`) và keyring PPA không nằm ở đây: hai file này đã thuộc caramos-ota từ trước và vẫn thuộc caramos-ota.
   - Gói này tự khai `Depends: caramos-ota (>= H_seed)`, không chỉ trông vào gói meta, vì script postinst của nó gọi một hàm của caramos-ota (4.1.2). Như vậy dpkg luôn cấu hình caramos-ota trước.
 - **`caramos-settings-cinnamon`:**
-  - mặc định của Cinnamon, nằm ở `/usr/share/caramos/cinnamon/`;
+  - mặc định của Cinnamon: các khóa trong file mặc định gschema, một file dconf cho phím tắt (4.2), và `settings-override.json` cho applet. Sửa 22/12/2026: không cần thư mục `/usr/share/caramos/cinnamon/` nữa;
   - mỗi phiên Cinnamon đọc thư mục riêng của nó: `/etc/xdg/xdg-cinnamon` và `/usr/share/cinnamon` cho phiên thường, `/etc/xdg/xdg-cinnamon2d` và `/usr/share/cinnamon2d` cho phiên "Software Rendering" (cinnamon2d). Gói đặt file vào cả hai;
   - `/etc/xdg/xdg-cinnamon*` vẫn là thư mục thật. Trên máy 1.x, migration đã tạo các thư mục này và ghi file tự khởi động vào `autostart/` (ISO 1.5.4 Cinnamon đã có), mà dpkg không biến được thư mục thành symlink. Gói đặt các file tự khởi động của nó vào bên trong, dưới dạng file cấu hình, và nhận lại file cũ bằng checksum như các file `/etc` khác (4.5);
-  - Cinnamenu và các applet Task17, đóng sẵn vào gói;
+  - Cinnamenu và các applet Task17, đóng sẵn vào gói. Đổi 22/12/2026 (kế hoạch 2d): gồm Cinnamenu (giữ đúng thư mục và uuid như hôm nay), Thời tiết và Blur Overview. ISO mới không có tiện ích Hình nền động nữa: nó nặng 66 MB, mỗi bản CaramOS mới máy lại phải tải lại, và ảnh đi kèm không ghi giấy phép. Máy nào đang có thì vẫn giữ. Ba mục chuột phải của Nemo dùng ở cả hai bản nên nằm trong `caramos-settings-common`;
+  - bản dịch của các applet này đặt ở `/usr/share/locale` với tên riêng của CaramOS. Applet nào Cinnamon cũng tìm bản dịch theo uuid trong `~/.local/share/locale`, kể cả applet cài cho toàn máy (`appletManager.js`). Nếu chỉ chuyển file sang `/usr/share/locale` mà giữ tên uuid thì menu Start sẽ quay về tiếng Anh;
   - các bản vá Cinnamon còn lại.
-- **`caramos-settings-xfce`:** mặc định Xfce nằm ở `/usr/share/caramos/xfce`. Một file mới `62caramos-xfce-defaults` đưa thư mục này lên đầu đường tìm cấu hình.
+- **`caramos-settings-xfce`:** mặc định Xfce nằm ở `/usr/share/caramos/xfce`. Một file mới `62caramos-xfce-defaults` đưa thư mục này lên trước thư mục của Mint trong đường tìm cấu hình. Gói có panel, Whisker, Docklike, các mục tự khởi động, và chọn Nemo làm trình quản lý file. Sửa 22/12/2026: CaramOS không có hành động Thunar nào của riêng mình, chỉ ẩn Thunar khỏi menu.
   - Không dùng lại `/etc/xdg/caramos-xfce`, vì trên mọi máy Xfce đó là thư mục thật, không gói nào sở hữu. dpkg không biến được thư mục thành symlink, nên làm vậy là bàn giao lỗi.
   - Bước bàn giao xóa các file cũ trong đó có checksum đã biết.
-  - File `61caramos-xfce` cũ chạy trước `62`, nên thư mục của gói vẫn đứng đầu.
+  - Đổi 22/12/2026 (kế hoạch 2d): máy nào còn thư mục `/etc/xdg/caramos-xfce` thì thư mục đó vẫn đứng trước thư mục của gói. Sau bàn giao, trong đó chỉ còn những file có nội dung không nằm trong bảng checksum (4.5), tức là file người dùng đã sửa tay. xfconfd lấy từng giá trị ở thư mục đầu tiên có nó, nên nếu thư mục của gói đứng đầu, file mà quản trị phòng máy đã sửa vẫn nằm đó nhưng lặng lẽ mất tác dụng. Mặt trái: file của chính CaramOS mà bảng không biết cũng được giữ lại như vậy, và sẽ đè lên gói mãi. Vì vậy phải đọc các ISO Xfce (1.4.0 tới 1.5.4) vào bảng trước khi bàn giao máy Xfce. Từ 1.6.0, caramos-ota đặt một file vào thư mục này (`caramos-order.menu`), nên máy nào cũng có nó; ngoài ra không có gì khác. File `62` tự xếp đúng thứ tự cả hai thư mục, nên gói không còn kèm `61caramos-xfce`.
 - **`caramos-branding`:** Plymouth, tên và giao diện menu GRUB, hình nền, logo kèm file adjustments của Mint cho logo (`/usr/share/linuxmint/adjustments/20-caramos.overwrite`), css của màn đăng nhập, và tên hệ điều hành.
   - Từ giai đoạn 2, gói này `Depends: caramos-ota (>= H_seed)`, vì postinst của nó chạy phần ghi tên hệ điều hành của caramos-ota (4.1.1).
   - Gói cũng `Depends: caramos-settings-common` (22/12/2026), để dpkg cấu hình gói kia trước. Postinst của gói kia chỉ tạo sổ migration khi máy chưa có `/etc/caramos-release` (4.1.2), mà phần ghi tên hệ điều hành lại ghi đúng file đó. Tôi đã thử lại được lỗi này: cấu hình branding trước thì máy mới không bao giờ có sổ.
@@ -206,7 +207,7 @@ File mặc định gsettings không cần đổi: `zz_caramos` đứng sau `zz_c
   Không còn sửa thẳng file của gói khác sau lưng dpkg.
 - **Giá trị mặc định:**
   - Khóa nào có schema thì vào file mặc định gsettings.
-  - Phím tắt tùy chỉnh (`custom0..2`: phím chụp màn hình, phím clipboard) nằm ở những đường dẫn mà file mặc định gsettings **không đặt được** (đã kiểm). Các khóa này ở lại cơ sở dữ liệu dconf hệ thống, đi trong file mới `50-caramos-*` của gói.
+  - Phím tắt tùy chỉnh (`custom0..2`: phím chụp màn hình, phím clipboard) nằm ở những đường dẫn mà file mặc định gsettings **không đặt được** (đã kiểm). Các khóa này ở lại cơ sở dữ liệu dconf hệ thống, đi trong một file mới của `caramos-settings-cinnamon`, `01-caramos-shortcuts` (cả ba phím đều là của Cinnamon). Đổi 22/12/2026: trước đó tên là `50-caramos-*`. dconf lấy file có tên xếp sau cùng, nên file `50-` sẽ lặng lẽ đè lên file `02-` hay `03-` mà quản trị máy đã sửa.
   - Bước bàn giao xóa các file cũ `00–03` có checksum đã biết.
   - `dconf update` chỉ chạy khi không có phiên đăng nhập nào: trong lúc bàn giao (chạy lúc khởi động), hoặc ở lần khởi động sau.
 - **Cài đặt riêng của người dùng đã có:** dùng bộ chạy theo người dùng.
@@ -239,6 +240,8 @@ Hôm nay 42 migration ghi cài đặt theo người dùng: bố cục panel, gi�
 - **Không bao giờ tự đổi giao diện mới cho máy 1.x.** Máy cũ chỉ được mời.
 
 ### 4.4 Bản vá Cinnamon
+
+**Vá những gì** (sửa 22/12/2026, đã đối chiếu với file của Mint khi viết kế hoạch 2d). `caramos-settings-cinnamon` vá bảy file của `cinnamon-common` và file `change-background.nemo_action` của Nemo, mục này chỉ hiện trong phiên Cinnamon. Hai file của lịch âm vá cả hai, hoặc không vá file nào. Không có bản vá cho độ cao vùng rê chuột ở khay: nút khay của chính Cinnamon đã cao bằng panel (bản 6.6.4 trên ISO 1.5.4 cũng vậy, không phải từ 6.6.9 mới có), còn chỗ mà caramos-ota "sửa lại" vốn do hook 0170 viết vào. Hook đó còn giới hạn icon khay ở 16 px; lần Cinnamon cập nhật đầu tiên nào cũng xóa mất giới hạn này, và ISO mới không có nó nữa. mintreport có ở cả hai bản, nên hai bản vá của nó nằm trong `caramos-settings-common`. `caramos-settings-xfce` dùng cùng cách này cho ba file plugin của panel Xfce (`X-XFCE-Internal=true`) và ẩn file `goa.monitor` của gvfs; `caramos-settings-cinnamon` ẩn danh sách hình nền `linuxmint.xml` của Mint.
 
 - Cái gì chuyển được thành applet riêng thì chuyển.
 - Phần còn lại vá theo kiểu dpkg biết: file gốc của Cinnamon luôn được giữ riêng. Mỗi khi Cinnamon cập nhật, bản vá được dựng lại từ file gốc mới. Bản vá không khớp thì dùng file gốc, không bao giờ để màn hình đen.
@@ -538,7 +541,7 @@ Câu trả lời cho rà soát vòng 5 (21/12, `reviews/2026-12-21-duyet-vong-5.
 - Cách xếp file trong gói.
 - Tên các bước.
 - Định dạng công cụ so trạng thái.
-- Bản vá nào chuyển được thành applet.
+- Bản vá nào chuyển được thành applet. Đã chốt 22/12/2026 (kế hoạch 2d): 1.7.0 không chuyển bản nào. Bốn trong bảy file thuộc về các applet (danh sách cửa sổ, khay, lịch). Applet riêng thì có uuid khác, nên phải chuyển cả panel lẫn cài đặt applet của mọi tài khoản; CaramOS Looks cũng đang chép từ applet của Mint.
 - Thứ tự các mảng trong giai đoạn 2.
 - Đã chọn ở vòng soát 4 (20/12), còn đổi được khi làm:
   - tên file `Xsession.d` của bộ chạy: `97caramos-user-steps` (4.3);

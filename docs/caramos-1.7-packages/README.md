@@ -40,7 +40,7 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 |---|---|
 | `design.vi.md` | Bản thiết kế tiếng Việt, để đọc và duyệt. |
 | `design.md` | Bản thiết kế tiếng Anh, bản gốc kỹ thuật. Đã qua 5 vòng soát. |
-| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 190 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
+| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 193 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
 | `plan-phase-0-1.md` | Kế hoạch làm giai đoạn 0 và 1: 12 task, mỗi task một PR vào nhánh này. Viết bằng tiếng Anh cho người làm, có tóm tắt tiếng Việt ở đầu. |
 | `plan-phase-2.md` | Kế hoạch tổng của giai đoạn 2: chia làm 5 phần (2a tới 2e), thứ tự, phần nào phủ việc nào của thiết kế và test nào của cổng GĐ2, các việc cần anh quyết. |
 | `plan-phase-2a.md` | Kế hoạch đầy đủ của phần 2a (nền móng): caramos-ota cho máy dựng từ gói, số bản thử, CI, `RELEASE_HISTORY` tự tạo, cảnh báo bản mới, bản thử đầu tiên lên PPA thử. |

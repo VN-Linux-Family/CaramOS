@@ -117,7 +117,7 @@ Twelve tasks: harness/lint gaps; branch build stamping; seeding helper; identity
 | CIN-02..04, CIN-05 | 2d | 2e (VM) |
 | DEF-01, DEF-02, DEF-05 | 2d | 2e (VM) |
 | DEF-06 | 2d | 2e (VM) |
-| DEF-07, DEF-08 | 2c | 2e (VM) |
+| DEF-07..10, PKG-14 | 2c | 2e (VM; PKG-14 in CI) |
 | RUN-01, RUN-09, RUN-10, RUN-15 | 2b (runner, unit tests) | 2e (VM) |
 | ISO-01..09 | 2e | 2e |
 | OTA-05 | 2a Task 5 (the path) | 2e (VM, upload N+1) |
@@ -149,7 +149,7 @@ Decisions already made inside 2a (recorded in that plan):
 ## Phase-2 sign-off
 
 Phase 2 is signed when, in `qa-runs/phase-2.md` (written in 2e):
-- every test case of the GĐ2 row of qa.md section 6 has a pass with a link (CI run, VM log, screenshot): every P0 of PKG (PKG-13 included), MS (except MS-22), ID (except ID-05), CIN; PKG-12; DEF-01/02/05..08; RUN-01/09/10/15; every ISO; OTA-05; PERF-01; APP-01; REG on the new ISO; REL-05, and REL-01 re-run with the 1.7.x list shorter than the 1.6.x one;
+- every test case of the GĐ2 row of qa.md section 6 has a pass with a link (CI run, VM log, screenshot): every P0 of PKG (PKG-13 included), MS (except MS-22), ID (except ID-05), CIN; PKG-12; DEF-01/02/05..10; RUN-01/09/10/15; every ISO; OTA-05; PERF-01; APP-01; REG on the new ISO; REL-05, and REL-01 re-run with the 1.7.x list shorter than the 1.6.x one;
 - every P1 of the phase (PKG-12, ID-07, CIN-05, DEF-07, DEF-08, RUN-10, ISO-06, ISO-07, PERF-04) passes or the owner agreed to skip it;
 - `main` with caramos-ota 1.6.0 on it has been merged into the branch, and TC-PKG-04's `test_above_caramos_ota_1_6` reads ok against that real 1.6.x (owner, 21/12; phase-2-notes 9);
 - the owner gives their OK in the sign-off PR.

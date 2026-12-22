@@ -315,9 +315,10 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 
 - **TC-PKG-01** (P0 · CI · GĐ1) Dựng giống Launchpad trên noble.
   - Bước: chạy `launchpad-like-build.sh` với nguồn `caramos-desktop` và chroot noble.
-  - Mong đợi: dựng thành công, ra đủ 6 gói nhị phân, không truy cập mạng (chạy trong namespace không có mạng).
+  - Mong đợi: dựng thành công, ra đủ 6 gói nhị phân, không truy cập mạng (chạy trong namespace không có mạng). Từ GĐ2, làm y như vậy với nguồn `caramos-artwork` (1 gói), trong workflow riêng, chỉ chạy khi gói này đổi (22/12/2026).
 - **TC-PKG-03** (P0 · CI · GĐ1) lintian.
   - Mong đợi: không có lỗi (E:). Cảnh báo (W:) nào còn lại thì có override kèm lý do trong `debian/*.lintian-overrides`.
+  - Hai lỗi được phép có override kèm lý do (22/12/2026), vì thiết kế 4.1 cần đúng các đường dẫn đó: `package-contains-file-in-etc-skel` (khung thư mục nhà cho tài khoản mới) và `package-installs-apt-sources` (nguồn Lotus). Mọi lỗi khác, kể cả `file-in-usr-local`, thì phải sửa.
 - **TC-PKG-04** (P0 · CI · GĐ1) Thứ tự phiên bản.
   - Bước: `dpkg --compare-versions` cho các cặp: bản 1.6.x hiện tại của caramos-ota < bản 1.7.0; bản thử trên PPA thử (`1.7.0~test1`) < bản phát hành 1.7.0; 1.7.0 < bản bàn giao 1.7.0.n.
   - Mong đợi: đúng hết. Không gói nào mang hậu tố nền (`~24.04`).
@@ -326,15 +327,16 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: caramos-ota và `caramos-desktop` cùng lên `1.7.0`, mỗi changelog có một mục cho noble. Các gói PPA khác (caramos-business, các gói dựng lại) giữ số của chúng. Không sửa file nào ngoài changelog và file phiên bản. Từ GĐ4a: số phiên bản của từng gói PPA được ghi vào danh sách gói của bản đó trong caramos-ota (thiết kế 4.1.3). Danh sách này là file duy nhất script sửa thêm.
 - **TC-PKG-06** (P0 · CI · GĐ2) Gói meta và gói cấu hình chung.
   - Bước: đọc `Depends` / `Recommends`.
-  - Mong đợi: app nằm ở `Recommends`, không nằm ở `Depends`. Gói meta có `Depends: caramos-ota (>= 1.7.0~)` (mức sàn H_seed), và `caramos-settings-common` cũng tự có dòng đó. `caramos-branding` cũng vậy, vì postinst của nó chạy phần ghi tên hệ điều hành của caramos-ota (thiết kế 4.1.1, rà soát vòng 5). `dpkg --compare-versions 1.7.0~test1 ge 1.7.0~` đúng, nên bản thử trên PPA thử đạt mức sàn. Không có vòng phụ thuộc (kiểm bằng `apt-get -s install` trên chroot).
+  - Mong đợi: app nằm ở `Recommends`, không nằm ở `Depends`. Gói meta có `Depends: caramos-ota (>= 1.7.0~)` (mức sàn H_seed), và `caramos-settings-common` cũng tự có dòng đó. `caramos-branding` cũng vậy, vì postinst của nó chạy phần ghi tên hệ điều hành của caramos-ota (thiết kế 4.1.1, rà soát vòng 5). `caramos-branding` còn có `Depends: caramos-settings-common` và `caramos-artwork` (22/12/2026): cấu hình hai gói cùng lúc, gõ tên theo thứ tự nào thì `caramos-settings-common` cũng xong trước, và máy có sổ migration. Mọi app trong `config/packages*.txt` nằm ở `Recommends` của đúng gói meta. `dpkg --compare-versions 1.7.0~test1 ge 1.7.0~` đúng, nên bản thử trên PPA thử đạt mức sàn. Không có vòng phụ thuộc (kiểm bằng `apt-get -s install` trên chroot).
 - **TC-PKG-07** (P0 · CI · GĐ2) Không phụ thuộc mạng lúc dựng.
   - Bước: tìm trong `debian/rules` và script dựng các lệnh `curl`, `wget`, `git clone`.
-  - Mong đợi: không có. Font, theme và applet đều đã đóng sẵn vào gói, có file giấy phép trong `debian/copyright`.
+  - Mong đợi: không có. Font, theme và applet đều đã đóng sẵn vào gói, có file giấy phép trong `debian/copyright`. Kiểm cả hai gói nguồn, và cả các script trong `debian/build.d/` (22/12/2026). Nội dung Tela, Bibata, Be Vietnam Pro và Cinnamon-Delight giống từng byte bản trên ISO 1.5.4.
 - **TC-PKG-08** (P1 · tay · GĐ1) Tải bản thử lên PPA chính (đổi 20/12, anh quyết; trước là PPA thử, xem 2.7).
   - Bước: `make upload-test` tải bản `~test` của `caramos-desktop` lên PPA chính, lần đầu ở GĐ1, rồi mỗi khi có bản mới, tới 1.7.0.
   - Mong đợi: Launchpad dựng xong, gói Published, cài được trên VM. VM đã đọc PPA chính; từ GĐ2a nó thêm PPA thử làm nguồn thứ hai, để có caramos-ota đạt mức sàn `(>= 1.7.0~)` (2.7). Khi PPA chính đã có một `caramos-desktop` không có `~test`, lệnh từ chối và từ đó cần PPA thử.
 - **TC-PKG-09** (P0 · VM · GĐ2) Purge mọi gói CaramOS.
   - Mong đợi: `dpkg-divert --list` không còn mục nào của CaramOS, `os-release` là bản Mint gốc, máy khởi động và đăng nhập được như Mint thường.
+  - Thêm ngày 22/12/2026 (kế hoạch 2c): logo của Mint trở lại; các dịch vụ gói đã tắt sẵn được bật lại; không còn `gtk.css` của màn đăng nhập, không còn mục của CaramOS trong `policies.json` của Firefox (mục của người khác vẫn còn); nút Gỡ cài đặt trong menu Start chạy thẳng chương trình của Mint.
 - **TC-PKG-10** (P0 · CI · GĐ2) caramos-ota độc lập.
   - Mong đợi: `caramos-ota` không có `Depends` hay `Recommends` vào `caramos-desktop*`. Gỡ meta xong, `caramos-ota --check` vẫn chạy.
 - **TC-PKG-11** (P0 · CI · GĐ2) Không trùng file hay tên lệnh với caramos-ota.
@@ -345,6 +347,9 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-PKG-13** (P0 · CI · GĐ2) Bản thử của caramos-ota không bao giờ lên PPA chính (anh quyết 21/12).
   - Bước: job `ota` chạy `packages/caramos-ota/tests/test_upload_refuses_test_versions.py` và `test_upload_test.py`.
   - Mong đợi: `make upload` từ chối mọi số có `~`, ở changelog hay chỉ ở file `.changes`. `make upload-test N=<n>` chỉ tải lên `ppa:vietnamlinuxfamily/caram-os-test`, bỏ qua `PPA=` trên dòng lệnh và trong biến môi trường, và từ chối khi: N sai, số gốc lấy từ changelog của `caramos-desktop` có `~` hay không đọc được, file `.changes` không có `~test`, gói nguồn không phải caramos-ota, PPA thử chưa có, Launchpad không trả lời. Hai trường hợp cuối bị từ chối trước khi ký.
+- **TC-PKG-14** (P0 · CI · GĐ2) Hình chưa rõ nguồn không vào bản phát hành (22/12/2026).
+  - Bước: chạy `tools/unconfirmed_copyright.py` của `caramos-desktop`, rồi `make source` với một số không có `~test`.
+  - Mong đợi: khi `debian/copyright` còn mục `License: unconfirmed` (năm hình nền, tới khi anh cho biết nguồn), công cụ in từng đường dẫn và `make source` dừng. Bản thử `~test` vẫn dựng được. Hết mục đó thì `make source` chạy bình thường.
 
 ### 5.2 MS – Script của gói (chạy bằng ms-harness)
 
@@ -400,12 +405,14 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Điều kiện trước: gói giả `base-files` có `/etc/issue` là conffile; file trên đĩa đã bị sửa thành nội dung CaramOS (giống máy 1.x).
   - Bước: cài `caramos-branding`.
   - Mong đợi: `/etc/issue.distrib` có md5 đúng bằng md5 dpkg ghi trong Conffiles của gói giả; `/etc/issue` là symlink tới `/etc/caramos/identity/issue`. Nâng gói giả lên bản mới (conffile đổi) với dpkg không có `--force-confold`: không có câu hỏi nào. Lặp lại với một bản gốc mà không bản tham chiếu nào khớp: file giữ nguyên, có log, không lỗi.
-  - Lặp lại cho file của gói khác (thiết kế 4.1.1, bảng cuối; anh quyết 21/12): gói giả `mint-artwork` có `/etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf` đã bị sửa như hook 0100, và gói giả `systemd-zram-generator` có `zram-generator.conf` như migration v1_0_3 ghi. Sau khi cài `caramos-branding` và `caramos-settings-common`: file thêm vào của mỗi gói đã có trước khi file gốc được trả; file gốc có md5 đúng bằng md5 dpkg ghi; nâng gói giả lên bản có conffile mới thì không có câu hỏi. File có checksum không phải của CaramOS (người dùng đã sửa) thì giữ nguyên, có log.
+  - Lặp lại cho file của gói khác (thiết kế 4.1.1, bảng cuối; anh quyết 21/12): gói giả `mint-artwork` có `/etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf` đã bị sửa như hook 0100, gói giả `ubuntu-system-adjustments` có `50_linuxmint.cfg` như hook 0200, và gói giả `systemd-zram-generator` có `zram-generator.conf` như migration v1_0_3 ghi. Sau khi cài `caramos-branding` và `caramos-settings-common`: file thêm vào (`60_caramos.cfg`, `50-caramos.conf` của zram; riêng `99_linuxmint.conf` không có file thêm vào, 22/12/2026) đã có trước khi file gốc được trả; file gốc có md5 đúng bằng md5 dpkg ghi; nâng gói giả lên bản có conffile mới thì không có câu hỏi. File có checksum không phải của CaramOS (người dùng đã sửa) thì giữ nguyên, có log.
+  - `/etc/default/grub` (22/12/2026): chỉ dòng `GRUB_DISTRIBUTOR="CaramOS"` được đổi lại thành dòng của Mint. Thử với bốn nội dung: file của ISO 1.5.4 (md5 sau đó là `2dd326fda84206926add7d39ebbf6c24`), file của máy cài song song Windows (`GRUB_TIMEOUT=10`), file có `nomodeset`, file có tên do người dùng tự đặt (giữ nguyên hết).
 - **TC-MS-19** (P0 · CI · GĐ1) `$DPKG_ROOT`.
   - Mong đợi: mọi đường dẫn tuyệt đối trong script của gói đều đi qua `$DPKG_ROOT` (kiểm bằng script lint). Chạy cả bộ MS trong thư mục gốc giả không chạm file nào ngoài thư mục đó (kiểm bằng `strace -e trace=file` hoặc so mtime của `/etc` thật).
 - **TC-MS-20** (P0 · CI · GĐ2) Tên hệ điều hành khi giải nén `caramos-branding` bị ngắt.
   - Điều kiện trước: hai thư mục gốc giả, một giống máy 1.x (5 file nhận diện đã mang nội dung CaramOS), một giống máy Mint mới (file của Mint).
-  - Bước: cài `caramos-branding`, cho hủy ở từng thời điểm: sau preinst, giữa lúc giải nén, trước postinst (`QA_FAIL_AT`).
+  - Bước: cài `caramos-branding`, cho hủy ở từng thời điểm: sau preinst, giữa lúc giải nén, trước postinst (`QA_FAIL_AT`). Các symlink nhận diện do postinst đặt (22/12/2026), nên giết dpkg cả ở từng bước của postinst.
+  - Bước thêm (22/12/2026): giải nén `caramos-branding` và `caramos-settings-common`, rồi cấu hình cả hai, gõ tên theo cả hai thứ tự. Mong đợi: lần nào máy cũng có sổ migration ghi là tạo từ gói.
   - Mong đợi: ở mọi thời điểm, cả 5 đường dẫn đều đọc ra một file có nội dung, không có symlink nào trỏ vào chỗ trống, và `/etc/caramos/identity/*` có trước khi symlink xuất hiện. Sau `dpkg --configure -a` hoặc cài lại, nội dung là của CaramOS.
 - **TC-MS-21** (P0 · CI · GĐ2) Nguồn Lotus không bị trùng.
   - Điều kiện trước: chroot noble có `/etc/apt/sources.list.d/fcitx5-lotus.list` và `/etc/apt/keyrings/fcitx5-lotus.gpg` y như hook 0150 ghi.
@@ -440,8 +447,16 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: trên máy cài từ ISO mới, `XDG_CONFIG_DIRS` bắt đầu bằng `/usr/share/caramos/xfce`, rồi tới `/etc/xdg/xdg-xfce`. Trên máy 1.x đã bàn giao còn sót `/etc/xdg/caramos-xfce` (file đã sửa tay), thứ tự là `/usr/share/caramos/xfce`, `/etc/xdg/caramos-xfce`, `/etc/xdg/xdg-xfce`. Tài khoản mới nhận panel, Whisker và Thunar của CaramOS.
 - **TC-DEF-07** (P1 · VM · GĐ2) File `.desktop` thay thế.
   - Mong đợi: các mục menu CaramOS ẩn hoặc đổi tên vẫn đúng, đọc từ thư mục thay thế chứ không sửa file của gói khác (kiểm bằng `debsums` của gói gốc: không có file bị đổi).
+  - Các mục ẩn trên cả hai bản, đọc từ `/usr/share/{cinnamon,cinnamon2d,xfce4}/applications` (22/12/2026): Trình quản lý cập nhật, Trình quản lý phần mềm, Màn hình chào mừng của Mint, Fcitx 5, Fcitx 5 Migration Wizard, Keyboard layout viewer. Chương trình vẫn mở được bằng lệnh. Không file nào của CaramOS nằm trong `/usr/local`. Tệp vẫn hiện đúng icon trên thanh tác vụ, dù `nemo.desktop` của gói gốc không còn dòng `StartupWMClass`.
 - **TC-DEF-08** (P1 · VM · GĐ2) Logo theo cơ chế adjustments của Mint.
   - Mong đợi: logo CaramOS hiện trong mọi bộ icon. Sau khi chạy `mintsystem` lại, logo vẫn là của CaramOS.
+  - Đọc icon sau khi khởi động lại máy, không phải ngay sau khi cài (22/12/2026): hôm nay máy nào cũng mất icon `start-here` của CaramOS ở lần khởi động đầu. Kiểm `start-here.png` cỡ 48 của hicolor, Yaru và HighContrast.
+- **TC-DEF-09** (P0 · CI, VM · GĐ2) Dịch vụ tắt sẵn (22/12/2026, thiết kế 4.2).
+  - Mong đợi: máy cài từ ISO mới có `cups-browsed`, `kerneloops`, `fwupd-refresh.timer` tắt; `ModemManager` tắt trên Xfce, bật trên Cinnamon; `earlyoom` và dịch vụ Lotus bật. Gói gốc lên bản mới thì vẫn tắt. Người dùng bật lại một dịch vụ thì bản CaramOS sau không tắt nó.
+  - Ở GĐ4b: máy 1.x đã bật lại `cups-browsed` rồi mới bàn giao thì vẫn bật.
+- **TC-DEF-10** (P0 · VM · GĐ2) Màn đăng nhập (22/12/2026, thiết kế 4.1.1).
+  - Mong đợi: máy cài từ ISO mới không có `/etc/lightdm/slick-greeter.conf`, và màn đăng nhập giống ảnh chụp trên ISO cũ: hình nền Sage Mist, theme, font, con trỏ, tên các tài khoản đọc được, có nút quay lại cạnh danh sách phiên. `gtk.css` trong nhà của tài khoản `lightdm` là symlink tới `/usr/share/caramos/greeter/gtk.css`.
+  - Đổi hình nền trong phần cài đặt Màn đăng nhập của Mint: hình mới hiện ra, và cập nhật gói xong vẫn còn.
 
 ### 5.4 ID – Nhận diện
 
@@ -464,8 +479,8 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: `dpkg --verify base-files mint-info-<bản> ubuntu-system-adjustments` không báo file nào trong 6 file nhận diện và `50_linuxmint.cfg`. Chạy tay `apt install --reinstall base-files mint-info-<bản>` trong Terminal: không có câu hỏi nào, tên máy vẫn là CaramOS.
   - File của gói khác (thiết kế 4.1.1, bảng cuối; anh quyết 21/12):
     - `dpkg --verify mint-artwork bash systemd-zram-generator` không báo `99_linuxmint.conf`, `/etc/skel/.bashrc`, `/etc/skel/.profile` hay `zram-generator.conf`;
-    - `/etc/default/grub` có md5 khớp với md5 ucf ghi trong `/var/lib/ucf/hashfile`;
-    - các file thêm vào của CaramOS có mặt, và máy chạy y như trước bàn giao: màn đăng nhập cùng hình nền và theme, `zramctl` cùng cỡ và cách nén (so golden);
+    - `/etc/default/grub` có dòng `GRUB_DISTRIBUTOR` của Mint. Trên hai VM này (một hệ điều hành) md5 của file khớp với md5 ucf ghi trong `/var/lib/ucf/hashfile`; máy cài song song Windows thì không khớp, vì trình cài đặt đã đổi `GRUB_TIMEOUT` (22/12/2026);
+    - các file thêm vào của CaramOS có mặt (màn đăng nhập không có file nào như vậy, 22/12/2026), và máy chạy y như trước bàn giao: màn đăng nhập cùng hình nền và theme, `zramctl` cùng cỡ và cách nén (so golden);
     - `apt install --reinstall mint-artwork systemd-zram-generator`: không có câu hỏi nào;
     - trên một bản sao có `99_linuxmint.conf` đã sửa tay: file giữ nguyên, có log.
 - **TC-ID-06** (P0 · VM · GĐ2) GRUB.
@@ -474,7 +489,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Bước: giả lập caramos-ota có bảng ghi một bản Mint mới cho noble, chạy một lần ghi phiên bản.
   - Mong đợi: `/etc/linuxmint/info` và `/etc/lsb-release` mang mã mới. Không có file `.distrib` nào bị đọc (log).
 - **TC-ID-08** (P0 · CI hằng ngày · GĐ2) Bản tham chiếu của file gốc còn khớp với gói hiện tại của Mint và Ubuntu (rà soát vòng 5).
-  - Bước: mỗi ngày, tải bản mới nhất của base-files, `mint-info-cinnamon`, `mint-info-xfce`, `ubuntu-system-adjustments` và các gói ở bảng cuối 4.1.1 của thiết kế (mint-artwork, bash, systemd-zram-generator) cho noble, tính md5 của từng file được trả bản gốc, so với bản tham chiếu `caramos-branding` mang.
+  - Bước: mỗi ngày, tải bản mới nhất của base-files, `mint-info-cinnamon`, `mint-info-xfce`, `ubuntu-system-adjustments` và các gói ở bảng cuối 4.1.1 của thiết kế (mint-artwork, bash, systemd-zram-generator) cho noble, tính md5 của từng file được trả bản gốc, so với bản tham chiếu mà `caramos-branding` và `caramos-settings-common` mang. Kiểm thêm ba điều (22/12/2026): `.bashrc` và `.profile` của bash không có chữ `mint`; mẫu `/etc/default/grub` của `grub2-common` còn đúng dòng `GRUB_DISTRIBUTOR` mà gói đặt lại; file adjustments logo của `mint-artwork` còn đúng 17 đường dẫn đích.
   - Mong đợi: mọi file có một bản tham chiếu cùng md5. File nào không có thì lần chạy mở issue (hoặc thêm bình luận vào issue đang mở), kèm tên gói, số phiên bản và đường dẫn, như CIN-01. Không tải được gói thì lần chạy đỏ, không mở issue.
   - Tới 1.7.0, các bản tham chiếu chỉ có trên nhánh, còn lịch chạy hằng ngày chỉ chạy từ `main`. Nên workflow nằm trên `main` và lấy mã từ nhánh bằng `ref: caramos-1.7-packages`, còn bản trên nhánh không có `ref:`, đúng như CIN-01 ([research/phase-2-notes.md](research/phase-2-notes.md), mục 10).
 
@@ -817,7 +832,7 @@ Mỗi test chạy trên máy cài từ ISO 1.7.0 (GĐ4a) và trên máy đã bà
 - **TC-BOOT-05** (P0 · VM · GĐ4b) GRUB sau khi `/etc/default/grub` được trả bản gốc (thiết kế 4.1.1, bảng cuối; anh quyết 21/12).
   - Môi trường: một VM 1.x khởi động bằng BIOS (QA-C-154) và QA-C-DUAL (UEFI + Secure Boot).
   - Bước: bàn giao, chạy `update-grub`, khởi động lại.
-  - Mong đợi: `/etc/default/grub` là nội dung của Mint (ID-05), có `/etc/default/grub.d/60_caramos.cfg`. Menu GRUB ghi CaramOS, máy khởi động được ở cả hai VM. Trên QA-C-DUAL vẫn vào được Windows, và `efibootmgr` không có mục mới hay mục đổi tên.
+  - Mong đợi: `/etc/default/grub` có dòng `GRUB_DISTRIBUTOR` của Mint (ID-05), có `/etc/default/grub.d/60_caramos.cfg`. Trên QA-C-DUAL, các dòng khác, trong đó có `GRUB_TIMEOUT=10`, giữ nguyên như trước bàn giao (22/12/2026). Menu GRUB ghi CaramOS, máy khởi động được ở cả hai VM. Trên QA-C-DUAL vẫn vào được Windows, và `efibootmgr` không có mục mới hay mục đổi tên.
 
 ### 5.18 REL – Quy trình phát hành
 
@@ -862,7 +877,7 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 |---|---|---|
 | GĐ0 | Có `qa-golden` (3.1). Chụp golden thử chạy được trên hai VM của bản mới nhất: QA-C-160 và QA-X-160, hoặc hai VM 1.5.4 đang có nếu 1.6.0 chưa ra. Kiểm biến `XDG_*` trong phiên Cinnamon và cinnamon2d hiện tại (phần đầu của DEF-05), và ghi lại những gì máy 1.x đang có trong `/etc/xdg/xdg-cinnamon*`. PPA chính trả lời `200`; anh chưa tạo PPA thử (anh quyết 20/12, 2.7). | Có số liệu phân bố phiên bản thật. |
 | GĐ1 | Có `ms-harness` (3.2) chạy trong CI; PKG-01, PKG-03..05, PKG-08 (lần đầu lên PPA chính dưới dạng bản `~test`, 2.7), CIN-01, MS-19, REL-01; `pr-checks.yml` chạy cho PR vào `caramos-1.7-packages` | Gói gần rỗng nhưng dựng được, lint qua và lên được PPA chính dưới dạng bản thử. |
-| GĐ2 | Mọi P0 của PKG (kể cả PKG-13), MS (trừ MS-22), ID (trừ ID-05), CIN; PKG-12; DEF-01/02/05..08; RUN-01/09/10/15; mọi ISO; OTA-05; PERF-01; APP-01; REG (trên ISO mới); REL-05, và chạy lại REL-01 (danh sách 1.7.x phải ngắn hơn 1.6.x); mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | ISO mới chỉ tới người dùng ở 1.7.0 (GĐ4a). Chỉ ký khi đã merge vào nhánh một `main` có caramos-ota 1.6.0, vì PKG-04 cần bản 1.6.x thật (anh quyết 21/12). |
+| GĐ2 | Mọi P0 của PKG (kể cả PKG-13), MS (trừ MS-22), ID (trừ ID-05), CIN; PKG-12; DEF-01/02/05..10; RUN-01/09/10/15; mọi ISO; OTA-05; PERF-01; APP-01; REG (trên ISO mới); REL-05, và chạy lại REL-01 (danh sách 1.7.x phải ngắn hơn 1.6.x); mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | ISO mới chỉ tới người dùng ở 1.7.0 (GĐ4a). Chỉ ký khi đã merge vào nhánh một `main` có caramos-ota 1.6.0, vì PKG-04 cần bản 1.6.x thật (anh quyết 21/12). |
 | GĐ3 | Mọi P0 của CONV, MS-22, RUN-11, RUN-12, OTA-09, BOOT-04; mọi P1 của giai đoạn này qua hoặc có anh đồng ý bỏ qua | `caramos-convert` chưa công bố công khai trước khi anh duyệt. |
 | GĐ4a (phát hành 1.7.0) | Có `qa-report-sniff` và `qa-rollout-sim` (3.3, 3.4); REP-07, tức phía landing đã lên trước; mọi P0 của ROL và REP; OTA-01..03 (tới 1.7.0), OTA-05..07, OTA-09..11; MINT-01..06, LAB-01, LAB-02, LAB-04, APP-02..05, PERF-02 và REG-01..17 trên máy cài từ ISO 1.7.0 và trên máy 1.x đã lên caramos-ota 1.7.0; PERF-03 và REG-01..17 trên `caramos-real` (anh cho phép từng lần cài); REL-02, REL-04, và chạy lại REL-01; phần "Từ GĐ4a" của PKG-05; chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử; mọi P1 qua hoặc có anh đồng ý bỏ qua | Chỉ khi đó mới gộp nhánh vào `main` và gắn tag v1.7.0 (REL-04). |
 | GĐ4b trước 5% | Mọi P0 của HO; DEF-03/04; ID-05; RUN-02..08, RUN-13, RUN-14; OTA-01..04 (tới 1.7.0.n), OTA-06, OTA-07; phần bàn giao của ROL-07, ROL-11 và REP-01; HO-30 (bản sửa nóng giữa lúc phát dần); MINT-01..06, LAB-01..03, APP-02..05, BOOT-01..03, BOOT-05, PERF-02 và REG-01..17 trên máy đã bàn giao; REL-02; mọi P1 qua hoặc có anh đồng ý bỏ qua | Ở nấc 5% chạy A14, LAB-05 và PERF-03. |
@@ -882,7 +897,7 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 | M2 | HO-01, HO-15, HO-16, HO-18, HO-20, HO-21, HO-23..26, HO-28, HO-29, DEF-03, DEF-04, ID-05, MS-15, RUN-13, OTA-01..03, OTA-11, REG-01..17, BOOT-01..03, BOOT-05 |
 | M3 | HO-02, HO-04..14, HO-19, HO-22, HO-27, OTA-04..07, OTA-10, OTA-11, MS-04..06, MS-20, MS-21, RUN-15, PKG-04, PKG-13 |
 | M4 | CONV-01..09, CONV-11..15, RUN-11, RUN-12, MS-11, MS-22, ID-04, OTA-09, BOOT-04 |
-| M5 | ISO-01..09, PKG-07, HO-03, HO-20 (phần 1.6.x trong gói), ID-01..03, ID-06, DEF-01, DEF-02, DEF-05..08 |
+| M5 | ISO-01..09, PKG-07, PKG-14, HO-03, HO-20 (phần 1.6.x trong gói), ID-01..03, ID-06, DEF-01, DEF-02, DEF-05..10 |
 | A1 | OTA-01, OTA-02, HO-17, HO-21 |
 | A2 | RUN-01..09, RUN-14, HO-15, HO-16, APP-03 |
 | A3 | MINT-01..06, CIN-01..05, ID-05, ID-07, ID-08, MS-18 |

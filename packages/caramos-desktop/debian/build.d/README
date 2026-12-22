@@ -1,0 +1,13 @@
+Build steps: one executable per area, run by debian/rules before dh_install, in the byte order of the names.
+
+  debian/build.d/<NN>-<name>      no extension; <NN> two digits, the area's own number, as in debian/<binary>.d/
+
+A step runs in the package folder (the folder that holds debian/), with the environment of the build: no network, HOME
+is not a real folder, LC_ALL is C.UTF-8. It makes files for a package from what is in the source: it writes into
+debian/<binary>/ (the tree of that binary package) or into a folder of the source that payload/ or a recipe reads, and
+it fails (exit status other than 0) when it cannot. A file without the executable bit is not run, so a draft can sit
+here. Every file of this folder is read by TC-PKG-07 (the build fetches nothing), the README too.
+
+What a step needs at build time goes into Build-Depends in debian/control (gettext and patch are there already).
+Whatever a step makes that only one area uses belongs to that area; this folder is only the place to call it from.
+Several areas never edit debian/rules for this: they add a file here.

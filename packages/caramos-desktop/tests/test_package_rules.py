@@ -116,6 +116,12 @@ def pkg07_network(package_dir: Path) -> list[str]:
             script = package_dir / token
             if token != "debian/rules" and script.is_file() and not script.is_symlink():
                 texts[token] = script.read_text(encoding="utf-8", errors="replace")
+    # The build steps of every area: debian/rules runs them all, whatever the loop names.
+    steps = package_dir / "debian" / "build.d"
+    if steps.is_dir():
+        for step in sorted(steps.iterdir()):
+            if step.is_file() and not step.is_symlink():
+                texts[f"debian/build.d/{step.name}"] = step.read_text(encoding="utf-8", errors="replace")
     makefile = package_dir / "Makefile"
     if makefile.is_file():
         texts["Makefile (build, lp-build, test)"] = makefile_recipes(makefile.read_text(encoding="utf-8"), BUILD_TARGETS)
@@ -369,6 +375,14 @@ class Pkg07NegativeTests(TempFolderCase):
         self.write("debian/rules", "%:\n\tdh $@\noverride_dh_auto_build:\n\ttools/fetch-fonts.sh\n")
         self.write("tools/fetch-fonts.sh", "#!/bin/sh\nwget https://example.org/font.ttf\n")
         self.assertEqual(len(pkg07_network(self.tmp)), 1)
+
+    def test_pkg07_catches_curl_in_a_build_step(self) -> None:
+        self.write("debian/rules", "%:\n\tdh $@\nexecute_before_dh_install:\n\tfor s in debian/build.d/*; do $$s; done\n")
+        self.write("debian/build.d/20-fonts", "#!/bin/sh\ncurl -O https://example.org/font.ttf\n")
+        self.write("debian/build.d/README", "wget is how not to do it\n")
+        found = pkg07_network(self.tmp)
+        self.assertEqual(len(found), 2)
+        self.assertTrue(found[0].startswith("debian/build.d/20-fonts:2"), found)
 
     def test_pkg07_catches_a_vendored_file_without_a_stanza(self) -> None:
         require_tools("dpkg-deb")

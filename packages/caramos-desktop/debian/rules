@@ -13,3 +13,12 @@ execute_after_dh_install:
 # before dh_gencontrol, which reads its ${caramos:Depends}, and dh_md5sums.
 execute_after_dh_installdeb:
 	python3 -IB tools/maintscripts.py compose $(shell dh_listpackages)
+
+# An area that has to make files does it in an executable debian/build.d/<NN>-<name>, run here in the package folder.
+# The only recipe for this target: with a second one, make would run that one instead and only print a warning.
+execute_before_dh_install:
+	set -e; for step in debian/build.d/[0-9][0-9]-*; do [ ! -x "$$step" ] || "$$step"; done
+
+# No snippets: dh_installsystemd's look at the running machine's /run and call its systemctl, also in a fake root.
+# The unit of caramos-settings-common is enabled by its own fragment (35-input-method) and starts at the next boot.
+override_dh_installsystemd:

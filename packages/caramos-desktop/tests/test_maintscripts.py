@@ -921,7 +921,12 @@ class BuiltWithDebhelperTests(unittest.TestCase):
         (source / "lib").unlink()
         for folder in ("lib", "tools"):
             shutil.copytree(PACKAGE_DIR / folder, source / folder)
-        shutil.copy(PACKAGE_DIR / "debian/rules", source / "debian/rules")
+        # The real rules, but for the empty override of dh_installsystemd (no snippets, 2c Task 1): this test wants
+        # debhelper's part in the scripts, to see that ours keep it.
+        rules = (PACKAGE_DIR / "debian/rules").read_text(encoding="utf-8")
+        assert "\noverride_dh_installsystemd:\n" in rules
+        (source / "debian/rules").write_text(rules.replace("\noverride_dh_installsystemd:\n", "\n"), encoding="utf-8")
+        (source / "debian/rules").chmod(0o755)
         payload = source / "payload" / cls.PACKAGE
         for path, text in (
             ("usr/lib/systemd/system/caramos-x.service", UNIT),

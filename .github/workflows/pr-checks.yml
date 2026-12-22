@@ -120,6 +120,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          submodules: true  # the App Center's menu entry, which a new home's launcher must equal
       - name: Install build tools, and caramos-ota's build dependencies
         # make test builds a stamped caramos-ota .deb too (without its tests, which the ota job runs): the fake-root
         # tests unpack it first, because caramos-settings-common's postinst runs its caramos-package-helper.

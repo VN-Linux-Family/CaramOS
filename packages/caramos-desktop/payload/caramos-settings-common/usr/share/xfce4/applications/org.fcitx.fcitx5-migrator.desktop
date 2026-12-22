@@ -1,0 +1,8 @@
+[Desktop Entry]
+# CaramOS: hides /usr/share/applications/org.fcitx.fcitx5-migrator.desktop from the menu: it imports settings of Fcitx 4, which CaramOS never had.
+Type=Application
+Name=Fcitx 5 Migration Wizard
+Exec=fcitx5-migrator
+Icon=fcitx
+Categories=Settings;
+NoDisplay=true

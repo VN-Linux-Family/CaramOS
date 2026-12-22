@@ -172,9 +172,9 @@ fn fold(c: char) -> char {
 /// What the daemon changed on the system, so that it can put it back: `managed.json`, 0600 root.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Managed {
-    /// Set once the agent wrote Firefox's policies: what was there before.
+    /// Set once the agent wrote Firefox's policies: what its keys held before.
     #[serde(default)]
-    pub firefox: Option<Before>,
+    pub firefox: Option<browser::FirefoxBefore>,
     /// The Chromium-family policy files the agent wrote.
     #[serde(default)]
     pub chromium: Vec<String>,
@@ -245,17 +245,26 @@ pub struct PowerDay {
     pub warned_for: Option<u32>,
 }
 
+/// managed.json is never larger: a larger one is not read.
+const MAX_MANAGED: u64 = 4 * 1024 * 1024;
+
 impl Managed {
     pub fn load(path: &Path) -> Managed {
-        store::read_limited(path, 4 * 1024 * 1024)
+        store::read_limited(path, MAX_MANAGED)
             .ok()
             .and_then(|data| serde_json::from_slice(&data).ok())
             .unwrap_or_default()
     }
 
+    /// Writes managed.json when it differs. A state that `load` could not read back (a value nested too deeply, too
+    /// large) is an error and the file stays: it would lose what every section has to put back.
     pub fn save(&self, path: &Path) -> io::Result<()> {
         let mut data = serde_json::to_vec_pretty(self).map_err(io::Error::other)?;
         data.push(b'\n');
+        if data.len() as u64 > MAX_MANAGED {
+            return Err(io::Error::other("it would be too large"));
+        }
+        serde_json::from_slice::<Managed>(&data).map_err(|_| io::Error::other("a value is nested too deeply"))?;
         write_if_changed(path, &data, 0o600).map(|_| ())
     }
 }

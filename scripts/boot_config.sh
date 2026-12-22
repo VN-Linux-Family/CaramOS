@@ -94,7 +94,7 @@ step_boot_config() {
                 -e "s/Welcome to Linux Mint [0-9.]* 64-bit/Welcome to ${BRAND_NAME} ${BRAND_VERSION} 64-bit/gI" \
                 -e "s/Start Linux Mint in compatibility mode/Start ${BRAND_NAME} in compatibility mode/gI" \
                 -e "s/Start Linux Mint/Start ${BRAND_NAME}/gI" \
-                -e "s/Linux Mint [0-9.]* Cinnamon 64-bit/${BRAND_TITLE}/gI" \
+                -e "s/Linux Mint [0-9.]* [A-Za-z]* 64-bit/${BRAND_TITLE}/gI" \
                 -e "s/Linux Mint/${BRAND_NAME}/gI" \
                 -e "s/username=mint/username=${LIVE_USER}/gI" \
                 -e "s/hostname=mint/hostname=${LIVE_HOST}/gI" \
@@ -166,9 +166,9 @@ step_boot_config() {
 
         echo "$GRUB_FILES" | while IFS= read -r cfg; do
             sed -i \
-                -e "s/Start Linux Mint [0-9.]* Cinnamon 64-bit/Start ${BRAND_TITLE}/gI" \
+                -e "s/Start Linux Mint [0-9.]* [A-Za-z]* 64-bit/Start ${BRAND_TITLE}/gI" \
                 -e "s/Start Linux Mint/Start ${BRAND_NAME}/gI" \
-                -e "s/Linux Mint [0-9.]* Cinnamon 64-bit/${BRAND_TITLE}/gI" \
+                -e "s/Linux Mint [0-9.]* [A-Za-z]* 64-bit/${BRAND_TITLE}/gI" \
                 -e "s/Linux Mint/${BRAND_NAME}/gI" \
                 -e "s/username=mint/username=${LIVE_USER}/gI" \
                 -e "s/hostname=mint/hostname=${LIVE_HOST}/gI" \

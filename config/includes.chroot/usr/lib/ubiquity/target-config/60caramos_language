@@ -1,0 +1,42 @@
+#!/bin/sh
+# Fits the new system to a person who does not use Vietnamese (owner 2026-12-22). How Ubiquity runs this, and why the
+# messages go to stderr: 50caramos_root_label. By now the language, the time zone and the account are on /target
+# (plugininstall.py, configure_locale and configure_plugins come before run_target_config_hooks).
+#
+# - LANGUAGE=vi_VN:vi comes with the Cinnamon image and wins over the LANG the person chose: up to CaramOS 1.5.4, choosing
+#   English still gave a Vietnamese desktop. It goes when the language is not Vietnamese.
+# - The Vietnamese input method starts switched off (Ctrl+Shift turns it on) when the "CaramOS (English)" boot entry was
+#   chosen, or when neither the language nor the time zone is Vietnamese. English in Vietnam keeps it on: the Xfce edition
+#   is in English for school labs, and pupils type Vietnamese.
+
+TARGET=${CARAMOS_TARGET:-/target}
+CMDLINE=${CARAMOS_CMDLINE:-/proc/cmdline}
+. "${CARAMOS_LIB:-/usr/lib/caramos}/typing-off.sh"
+
+rm -f "$TARGET/usr/lib/ubiquity/target-config/60caramos_language"
+
+locale=$TARGET/etc/default/locale
+[ -f "$locale" ] || exit 0
+lang=$(sed -n 's/^LANG=//p' "$locale" | tr -d '"' | tail -n 1)
+case "$lang" in vi*|'') exit 0 ;; esac
+
+# The language the person chose, kept where the system reads it. On Mint /etc/default/locale is a link to
+# /etc/locale.conf, but the installer's localechooser-apply edits it with sed -i, which leaves a file in place of the link
+# and locale.conf as it was; the first start puts the link back (systemd-tmpfiles, L+), and LANGUAGE=vi_VN:vi with it.
+# So the chosen lines go into locale.conf, and the link back in its place.
+chosen=$(grep -v '^LANGUAGE="\{0,1\}vi' "$locale")
+if [ -e "$TARGET/etc/locale.conf" ]; then
+    printf '%s\n' "$chosen" > "$TARGET/etc/locale.conf"
+    ln -sfn ../locale.conf "$locale"
+else
+    printf '%s\n' "$chosen" > "$locale"
+fi
+echo "CaramOS: the language is $lang, without LANGUAGE=vi" >&2
+
+zone=$(cat "$TARGET/etc/timezone" 2>/dev/null)
+english=no
+grep -qw 'caramos\.language=en' "$CMDLINE" && english=yes
+case "$zone" in Asia/Ho_Chi_Minh|Asia/Saigon|Asia/Hanoi|'') [ "$english" = yes ] || exit 0 ;; esac
+typing_off "$TARGET"
+echo "CaramOS: Vietnamese typing starts off ($lang, $zone, English boot entry: $english)" >&2
+exit 0

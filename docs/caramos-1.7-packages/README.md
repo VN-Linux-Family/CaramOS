@@ -44,6 +44,7 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 | `plan-phase-0-1.md` | Kế hoạch làm giai đoạn 0 và 1: 12 task, mỗi task một PR vào nhánh này. Viết bằng tiếng Anh cho người làm, có tóm tắt tiếng Việt ở đầu. |
 | `plan-phase-2.md` | Kế hoạch tổng của giai đoạn 2: chia làm 5 phần (2a tới 2e), thứ tự, phần nào phủ việc nào của thiết kế và test nào của cổng GĐ2, các việc cần anh quyết. |
 | `plan-phase-2a.md` | Kế hoạch đầy đủ của phần 2a (nền móng): caramos-ota cho máy dựng từ gói, số bản thử, CI, `RELEASE_HISTORY` tự tạo, cảnh báo bản mới, bản thử đầu tiên lên PPA thử. |
+| `plan-phase-2c.md` | Kế hoạch đầy đủ của phần 2c: nội dung của `caramos-branding`, gói mới `caramos-artwork` (icon, font, con trỏ, theme) và `caramos-settings-common`. 14 việc, 5 việc làm ngay được, 6 việc chạy cùng lúc khi 2b xong phần đầu. Có danh sách chỗ ISO mới khác ISO cũ, và các việc đã chọn thay anh. |
 | `reviews/2026-12-20-duyet-vong-4.md` | Vòng soát 4 (20/12): các chỗ chưa ổn tìm ra, cách sửa, và câu trả lời của anh. Phần G là lần soát lại sau khi sửa. |
 | `reviews/2026-12-21-duyet-vong-5.md` | Vòng soát 5 (21/12): rà độc lập cả bộ tài liệu với code, 23 phát hiện. Câu trả lời của anh ghi ở mục 8 của thiết kế. |
 | `research/inventory.md` | Kiểm kê 219 mục tùy biến CaramOS hiện có (hook, overlay, migration, gói PPA), xếp theo loại. |
@@ -65,4 +66,4 @@ Hai bài về Mint 27 (`research/mint27-migrations-audit.md`, `research/mint27-k
 - **Giai đoạn 0:** đã ký. Biên bản `qa-runs/phase-0.md` (7/7 mục đạt), anh OK và merge PR #256 ngày 21/12.
 - **Giai đoạn 1:** đã ký. Biên bản `qa-runs/phase-1.md` (8 mục đạt, 2 mục đạt một phần), anh OK và merge PR #263 ngày 21/12. Anh đồng ý để lại sau hai phần thiếu: PKG-04 (so với bản 1.6.x thật của caramos-ota, khi có 1.6.0; `research/phase-2-notes.md` mục 9) và REL-01 (danh sách bước 1.7.x chưa ngắn hơn 1.6.x, M1 mục 2; phần tự tạo `RELEASE_HISTORY` làm ở giai đoạn 2).
 - **PPA thử:** anh đã tạo `ppa:vietnamlinuxfamily/caram-os-test` ngày 21/12. Phần 2a đã xong. Bản thử đầu tiên, số 3 (`1.7.0~test3-0caramos1`), lên ngày 21/12: `caramos-desktop` trên PPA chính, caramos-ota trên PPA thử. Cùng ngày, tôi cài thử và kiểm trên hai VM `caram2a` và `caramxfce2a`, cả hai đều qua. Biên bản ở `qa-runs/phase-2.md`, mục 2a.
-- **Giai đoạn 2:** đã có kế hoạch. `plan-phase-2.md` chia giai đoạn này thành 5 phần (2a tới 2e) và ghi các việc cần anh quyết; `plan-phase-2a.md` là kế hoạch đầy đủ của phần đầu.
+- **Giai đoạn 2:** đã có kế hoạch. `plan-phase-2.md` chia giai đoạn này thành 5 phần (2a tới 2e) và ghi các việc cần anh quyết; `plan-phase-2a.md` là kế hoạch đầy đủ của phần đầu, `plan-phase-2c.md` của phần 2c (22/12).

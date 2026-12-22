@@ -41,7 +41,7 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 |---|---|
 | `design.vi.md` | Bản thiết kế tiếng Việt, để đọc và duyệt. |
 | `design.md` | Bản thiết kế tiếng Anh, bản gốc kỹ thuật. Đã qua 5 vòng soát. |
-| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 194 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
+| `qa.md` | Tiêu chí nghiệm thu và bộ test QA: 197 test case, 17 test hồi quy, môi trường test, công cụ test, điều kiện xong từng giai đoạn, bảng truy vết. |
 | `plan-phase-0-1.md` | Kế hoạch làm giai đoạn 0 và 1: 12 task, mỗi task một PR vào nhánh này. Viết bằng tiếng Anh cho người làm, có tóm tắt tiếng Việt ở đầu. |
 | `plan-phase-2.md` | Kế hoạch tổng của giai đoạn 2: chia làm 5 phần (2a tới 2e), thứ tự, phần nào phủ việc nào của thiết kế và test nào của cổng GĐ2, các việc cần anh quyết. |
 | `plan-phase-2a.md` | Kế hoạch đầy đủ của phần 2a (nền móng): caramos-ota cho máy dựng từ gói, số bản thử, CI, `RELEASE_HISTORY` tự tạo, cảnh báo bản mới, bản thử đầu tiên lên PPA thử. |
@@ -49,6 +49,7 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 | `plan-phase-2c.md` | Kế hoạch đầy đủ của phần 2c: nội dung của `caramos-branding`, gói mới `caramos-artwork` (icon, font, con trỏ, theme) và `caramos-settings-common`. 14 việc; làm ngay được 2 việc trọn vẹn và phần đầu của 3 việc nữa, 5 việc chạy cùng lúc khi 2b có bảng checksum. Có danh sách chỗ ISO mới khác ISO cũ, và các việc đã chọn thay anh. |
 | `plan-phase-2d.md` | Kế hoạch đầy đủ của phần 2d (nội dung gói Cinnamon và gói Xfce): các chỗ sửa trong Cinnamon thành file vá, menu Start đóng sẵn vào gói, mặc định của hai bản. 12 việc, phần lớn chạy cùng lúc theo luồng, kèm bảng đối chiếu từng file và từng mặc định cũ, và danh sách những chỗ ISO mới khác ISO cũ. |
 | `plan-phase-2e.md` | Kế hoạch đầy đủ của phần 2e: dựng ISO bằng các gói thay cho cách cũ, so với ISO kiểu cũ, rồi chạy đủ bộ kiểm để ký giai đoạn 2. 16 việc, 7 việc làm ngay được; có bảng file nào ở lại, file nào bỏ, và ước lượng giờ máy ảo. |
+| `plan-phase-3.md` | Kế hoạch đầy đủ của giai đoạn 3: gói `caramos-convert` biến máy Linux Mint 22 thành CaramOS, và lệnh trả lại giao diện Mint kèm bộ gõ cũ. 14 việc. |
 | `plan-phase-4a-engine.md` | Kế hoạch phần máy móc bên trong caramos-ota của giai đoạn 4a: phát dần và dừng khẩn, kết quả "chờ" của migration, danh sách gói theo từng bản. 15 việc, 12 việc làm song song với 2b tới 2e được; nối vào trang CaramOS thật là việc cuối, chờ anh đồng ý. |
 | `plan-phase-4a-release.md` | Kế hoạch phần phát hành của giai đoạn 4a: các lệnh tải lên và gắn tag tự kiểm mọi thứ máy kiểm được, danh sách 12 bước, cách dừng khẩn, đợt kiểm trên máy trước khi phát hành, và thứ tự ngày gộp nhánh và ra 1.7.0, kèm cách quay lại ở từng lúc. 16 việc, 5 việc làm ngay được. |
 | `reviews/2026-12-20-duyet-vong-4.md` | Vòng soát 4 (20/12): các chỗ chưa ổn tìm ra, cách sửa, và câu trả lời của anh. Phần G là lần soát lại sau khi sửa. |

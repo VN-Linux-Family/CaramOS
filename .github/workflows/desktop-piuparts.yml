@@ -95,15 +95,16 @@ jobs:
           echo "out=$d/out" >> "${GITHUB_OUTPUT}"
       - name: What goes into the caramos-artwork .deb
         id: artwork-inputs
-        # debian/ (but content-history, which only the release tooling reads), files/, the tarballs of vendor/ and the
-        # build script, as git's tree of the commit under test lists them: the mode, the object id (for a link, its
-        # target) and the path of each file. hashFiles() would not do: it reads no modes and skips a link whose target is
-        # missing in the checkout, as the six Lotus tray links of files/ are (they point at fcitx5-lotus's icons). The
+        # debian/ (but content-history, which only the release tooling reads), files/, the tarballs of vendor/, the build
+        # script and .gitattributes (`git archive` obeys it), as git's tree of the commit under test lists them: the
+        # mode, the object id (for a link, its target) and the path of each file. hashFiles() would not do: it reads no
+        # modes and skips a link whose target is missing in the checkout, as the six Lotus tray links of files/ are
+        # (they point at fcitx5-lotus's icons). The
         # .deb is built from `git archive` of the same commit, so the key changes with everything that goes into it, and
         # with nothing else.
         run: |
-          git ls-tree -r --full-tree HEAD -- packages/caramos-artwork .github/scripts/launchpad-like-build.sh |
-            grep -E $'\t''(packages/caramos-artwork/(debian/|files/|vendor/[^/]+\.tar\.xz$)|\.github/scripts/launchpad-like-build\.sh$)' |
+          git ls-tree -r --full-tree HEAD -- .gitattributes packages/caramos-artwork .github/scripts/launchpad-like-build.sh |
+            grep -E $'\t''(\.gitattributes$|packages/caramos-artwork/(debian/|files/|vendor/[^/]+\.tar\.xz$)|\.github/scripts/launchpad-like-build\.sh$)' |
             grep -vF $'\t''packages/caramos-artwork/debian/content-history' > "${RUNNER_TEMP}/artwork-inputs.txt"
           wc -l < "${RUNNER_TEMP}/artwork-inputs.txt"
           grep -qF $'\t''packages/caramos-artwork/debian/changelog' "${RUNNER_TEMP}/artwork-inputs.txt"
@@ -260,7 +261,8 @@ jobs:
             # caramos-settings-common's), and no package owns it; whether purging every CaramOS package should remove it
             # is TC-PKG-09 (phase 2e).
             # --ignore= the two files of Lotus's apt source: the base has them before the test begins (piuparts-base.sh),
-            # and purging caramos-settings-common, which ships them from 1.7.0 on, takes them away (2c Task 9).
+            # and purging caramos-settings-common, which ships them from 1.7.0 on, takes them away (2c Task 9). Whether a
+            # purge should leave a machine without Lotus's updates is TC-PKG-09 too; Task 9 adds a check of its own.
             # --ignore=/var/log/caramos-ota/ and the files in it: caramos-ota's debian/postrm keeps its logs on purge on
             # purpose, for support; what purging every CaramOS package should leave is TC-PKG-09 too.
             # --warn-on-debsums-errors: the edition base already holds files Mint changed after dpkg installed them, so

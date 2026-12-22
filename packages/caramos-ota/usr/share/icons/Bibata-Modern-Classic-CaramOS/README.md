@@ -12,8 +12,10 @@ instead of morphing.
   Bibata Modern Classic 2.0.6 in the package `caramos-artwork` (`packages/caramos-artwork`), which `caramos-branding`
   depends on. Where that package is not installed, libXcursor goes on to the second name, `Bibata-Modern-Classic`, as
   before 1.7.0 (the 1.5.4 ISO put Bibata 2.0.6 there too), so a machine that gets this file first keeps its pointer.
-  Qt 6 programs read the line with xcb-util-cursor, which in Ubuntu 24.04 (0.1.4) tries only the last name: they keep
-  `Bibata-Modern-Classic` in every case, the same drawing as long as that folder holds Bibata 2.0.6.
+  Ubuntu 24.04's own GTK, Qt 5 and Qt 6 (6.4) programs all go through libXcursor. Programs that use xcb-util-cursor
+  themselves (0.1.4 in Ubuntu 24.04: rofi, polybar, i3, and programs that bring their own Qt 6.5 or later, such as
+  VirtualBox 7.2) try only the last name: they keep `Bibata-Modern-Classic`, the same drawing as long as that folder
+  holds Bibata 2.0.6.
 
 License: GNU General Public License v3.0, as Bibata Cursor (https://github.com/ful1e5/Bibata_Cursor/blob/main/LICENSE).
 Copyright: Abdulkaiz Khatri (Bibata Cursor); 2026 Vietnam Linux Family (the even busy cursors).

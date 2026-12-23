@@ -41,7 +41,7 @@ help:
 # fetch(file, sha256)
 define fetch
 mkdir -p $(BUILD)
-curl -fsSL -o '$(1).part' '$(LP_FILES)/$(notdir $(1))'
+curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o '$(1).part' '$(LP_FILES)/$(notdir $(1))'
 echo '$(2)  $(1).part' | sha256sum -c --quiet
 mv '$(1).part' '$(1)'
 endef

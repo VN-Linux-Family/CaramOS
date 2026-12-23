@@ -500,6 +500,8 @@ class LeftOutTests(InstallCase):
             "dpkg does not wait": (
                 "dpkg: error: dpkg database lock was locked by another process with pid 7\nNote: removing the lock file is "
                 "always wrong\nE: Sub-process /usr/bin/dpkg returned an error code (2)\n"),
+            "the postinst, after others": (
+                f"Setting up ca (1) ...\nSetting up vlc (2) ...\ncp: error writing 'x': No space left on device\n{failed}{end}"),
             "a file is not there": "E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n",
         }.items():
             with self.subTest(passes=passes):
@@ -511,6 +513,19 @@ class LeftOutTests(InstallCase):
                 "dpkg-deb: error: '/archives/vlc_2_all.deb' is not a Debian format archive\ndpkg: error processing archive "
                 f"/archives/vlc_2_all.deb (--unpack):\n dpkg-deb --control subprocess returned error exit status 2\n{end}"),
             "nothing is said": "",
+            # Lines of programs that a script or the person has started, while apt itself holds the lock: at every try.
+            "apt in the postinst": (
+                "Setting up vlc (2) ...\nE: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 7 (apt-get)\n"
+                f"E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is another process using it?\n{failed}{end}"),
+            "dpkg in the postinst": (
+                f"Setting up vlc (2) ...\ndpkg: error: dpkg frontend lock was locked by another process with pid 7\n{failed}{end}"),
+            "apt after the install": (
+                f"Setting up vlc (2) ...\n{failed}E: Unable to fetch some archives, maybe run apt-get update or try with "
+                "--fix-missing?\nE: Problem executing scripts DPkg::Post-Invoke 'x'\n"),
+            "apt before the install": (
+                "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 7 (apt-get)\n"
+                "E: Problem executing scripts DPkg::Pre-Invoke 'x'\n"),
+            "echo of another package": f"Setting up ca (1) ...\nca: echo: I/O error\nSetting up vlc (2) ...\nno\n{failed}{end}",
         }.items():
             with self.subTest(stays=stays):
                 self.assertNotRegex(install._reason(said), install.PASSING)
@@ -979,7 +994,8 @@ class RealLeftOutTests(RealCase):
     def test_without_the_apps(self) -> None:
         """One whose postinst fails, one whose preinst refuses, one that needs a package whose postinst fails, and one that is
         well."""
-        self.app("hw-probe", postinst="exit 3\n")
+        # An apt that it starts itself never gets the lock, and that is no reason to try again.
+        self.app("hw-probe", postinst='echo "E: Could not get lock /x. It is held by process 7 (apt-get)" >&2\nexit 3\n')
         self.app("fastfetch", preinst="exit 4\n")
         self.app("libcopyq", postinst="exit 5\n")
         self.app("copyq", "libcopyq")

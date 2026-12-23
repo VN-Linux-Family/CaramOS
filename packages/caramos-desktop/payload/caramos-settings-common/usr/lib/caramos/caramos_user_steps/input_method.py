@@ -115,6 +115,13 @@ def _has_ours(session: Session) -> bool:
     return _is_skels(session, session.home / XINPUTRC, XINPUTRC)
 
 
+def places(session: Session) -> list[Path]:
+    """Every file that take_over, keep_own and not_converted can write or remove (convert.places)."""
+    config = session.config_home
+    return [session.home / WORD, session.home / XINPUTRC, config / FCITX5 / PROFILE, config / ENVIRONMENT,
+            *(config / AUTOSTART / name for name in FCITX5_ENTRIES), *_login_entries(session)]
+
+
 def _named(session: Session, xinputrc: Path | None = None, fcitx5: Path | None = None) -> str:
     """The input method that the account's files name, in im-config's words; "" when they name none. With the two paths:
     what they named when these were saved."""
@@ -434,6 +441,12 @@ def give_back(session: Session, saved: Path, typed_with: str) -> bool:
                 entry.unlink(missing_ok=True)
         raise
     return True
+
+
+def places_back(session: Session, saved: Path) -> list[Path]:
+    """What give_back replaces beside the files of places(): all of Fcitx 5's folder, and the login entries of the copy
+    (restore.places)."""
+    return [target for _, target in _parts(session, saved)]
 
 
 def _parts(session: Session, saved: Path) -> list[tuple[Path, Path]]:

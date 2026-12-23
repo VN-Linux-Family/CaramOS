@@ -13,7 +13,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import homes, mint_upgrade, texts
+from . import homes, mint_upgrade, rehearse, texts
 from .offer import MINT, Offer, choose, input_methods
 from .view import Simulation, View, ViewError, whose
 
@@ -79,7 +79,8 @@ def look(view: View, edition: str, release: str, codename: str = mint_upgrade.CO
         release=release,
         upgrade_first=release != MINT,
         download_bytes=found.simulation.download_bytes,
-        disk_bytes=found.simulation.disk_bytes,
+        # The rehearsal unpacks everything once more, and its copy goes again before the real one begins.
+        disk_bytes=max(found.simulation.disk_bytes, found.copy_bytes),
         adds=found.simulation.installs,
         removes=found.simulation.removals,
         skipped=tuple(found.skipped),
@@ -112,6 +113,8 @@ class _Found:
     skipped: list[str]
     simulation: Simulation
     states: dict[str, tuple[str, str]]
+    # What the rehearsal's copy takes.
+    copy_bytes: int = 0
 
     def add(self, code: str, detail: str = "") -> None:
         self.problems.append(Problem(code, detail, code not in WARNINGS))
@@ -141,7 +144,8 @@ def _examine(view: View, edition: str, codename: str = "") -> _Found:
         found.add("dpkg-broken", broken)
     if room:
         _packages(view, edition, codename, found)
-        too_full = _too_full(root, found.simulation)
+        found.copy_bytes = rehearse.room(view, found.simulation)
+        too_full = _too_full(root, found.simulation, found.copy_bytes)
     for folder, needed, free in too_full:
         found.add("disk", f"{folder} {needed} {free}")
     _homes(root, edition, found)
@@ -261,8 +265,9 @@ def _needed(address: str, files: set[str]) -> bool:
     return bool(whose(address) or official or OFFICIAL_HOST.match(address))
 
 
-def _too_full(root: Path, simulation: Simulation) -> list[tuple[str, int, int]]:
-    """Each file system without enough room: its first folder, the bytes it needs, the bytes that are free."""
+def _too_full(root: Path, simulation: Simulation, copy_bytes: int = 0) -> list[tuple[str, int, int]]:
+    """Each file system without enough room: its first folder, the bytes it needs, the bytes that are free. `copy_bytes`:
+    what the copy of the rehearsal takes, below /var, and gives back before the real one begins."""
     # The boot splash changes, and a new initrd is written beside the old one before that goes.
     initrd = max((path.stat().st_size for path in (root / "boot").glob("initrd.img-*")), default=0)
     needs = {"/": 0, "/var": simulation.download_bytes, "/usr": max(0, simulation.disk_bytes)}
@@ -274,6 +279,10 @@ def _too_full(root: Path, simulation: Simulation) -> list[tuple[str, int, int]]:
     device, free = _file_system(root / "boot")
     first, before, _ = systems.get(device, ("/boot", 0, 0))
     systems[device] = (first, before + BOOT_SPARE + initrd, free)
+    # The greater of the two: the rehearsal's copy, or what is there at the end.
+    device, free = _file_system(root / "var")
+    first, before, _ = systems[device]
+    systems[device] = (first, max(before, SPARE + simulation.download_bytes + copy_bytes), free)
     return [(folder, needed, free) for folder, needed, free in systems.values() if free < needed]
 
 

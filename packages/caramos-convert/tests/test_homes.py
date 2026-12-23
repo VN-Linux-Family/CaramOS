@@ -433,6 +433,25 @@ class LookTests(HomesCase):
         with mock.patch("fcntl.ioctl", ioctl), mock.patch.object(homes, "_open_at", open_at):
             self.assertEqual(self.codes(), [("lan", "unseen", None)])
 
+    def test_closed_is_what_look_calls_unseen(self) -> None:
+        """The rehearsal leaves out the accounts that the window has named, and no other."""
+        def unseen(user: str) -> tuple[bool, bool]:
+            return (homes.closed(self.root, user, f"/home/{user}"),
+                    Finding(user, homes.UNSEEN, None) in self.look())
+
+        home = self.account()
+        self.assertEqual((False, False), unseen("lan"))
+        (self.root / "etc/fstab").write_text("//nas/lan /home/lan cifs noauto 0 0\n")
+        self.assertEqual((True, True), unseen("lan"))
+        (self.root / "etc/fstab").unlink()
+        os.symlink("/home/.ecryptfs/lan/.ecryptfs", home / ".ecryptfs")
+        os.symlink("/home/.ecryptfs/lan/.Private", home / ".Private")
+        self.assertEqual((False, False), unseen("lan"))
+        os.symlink("/usr/share/ecryptfs-utils/ecryptfs-mount-private.desktop", home / "Access-Your-Private-Data.desktop")
+        self.assertEqual((True, True), unseen("lan"))
+        # Something else that is wrong is no closed home.
+        self.assertFalse(homes.closed(self.root, "nobody", "/home/nobody"))
+
     def test_account_without_settings(self) -> None:
         """M4: the runner neither saves nor removes anything of an account without settings, so the folders of the copy
         are not asked of it."""

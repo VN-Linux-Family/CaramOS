@@ -17,7 +17,7 @@ caramos_convert_works() {
     stage=$(grep -o '"stage"[[:space:]]*:[[:space:]]*"[a-z]*"' "$DPKG_ROOT/run/caramos-convert/status.json" 2>/dev/null |
         head -n 1 | cut -d '"' -f 4)
     case "$stage" in
-        fetch | snapshot | mint | caramos | finish) return 0 ;;
+        fetch | rehearse | snapshot | mint | caramos | finish) return 0 ;;
     esac
     return 1
 }

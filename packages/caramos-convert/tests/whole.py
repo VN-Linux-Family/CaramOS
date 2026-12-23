@@ -8,7 +8,8 @@ PPA has the .deb files that `make test` built: `caramos-desktop` stamped as pr-c
 the real ones, and only these two (README.md, "Kiểm thử"):
 
 - caramos-ota (ota_standin.py): the files of the real .deb ($CARAMOS_OTA_DEB), but scripts that work below $DPKG_ROOT;
-- around the engine: systemd, logind, Plymouth, Timeshift and the window, as in engines.py.
+- around the engine: systemd, logind, Plymouth, Timeshift, the window and the rehearsal, as in engines.py. The rehearsal
+  needs real mounts: test_trial_whole.py has it with these same packages.
 
 apt runs under fakeroot, as in test_install.py's RealCase; dpkg gets `--force-not-root --force-script-chrootless`, so
 the maintainer scripts run outside a chroot with DPKG_ROOT set, as in the tests of caramos-desktop. Every package of ours
@@ -50,7 +51,7 @@ from fakepkg import failpoints, make_deb
 from harness import PATH
 from ota_standin import standin
 
-from caramos_convert import checks, cut, engine, mint_upgrade, person
+from caramos_convert import checks, cut, engine, mint_upgrade, person, rehearse
 from caramos_convert.view import View
 
 DESKTOP_DEBS, OTA_DEB, CONVERT_DEB = "CARAMOS_DESKTOP_DEBS", "CARAMOS_OTA_DEB", "CARAMOS_CONVERT_DEB"
@@ -233,9 +234,9 @@ class Whole(EngineComputer):
         (self.base / "bin").mkdir()
         for name, text in (("dpkg", DPKG), ("apt-get", APT_GET)):
             self.program(name, text)
-        for name in ("systemctl", "systemd-inhibit", "plymouth", "timeshift", "sync", "window"):
+        for name in ("systemctl", "systemd-inhibit", "plymouth", "timeshift", "sync", "window", "rehearse"):
             self.program(name, OTHERS)
-        self.plan(system_update=[], timeshift_fails=False, window_loads=0)
+        self.plan(system_update=[], timeshift_fails=False, window_loads=0, rehearsal=[], rehearsal_takes=0)
         self.window(window if window is not None else {"offer": [STARTED]})
         with open(self.root / "etc/apt/apt.conf.d/99test", "a", encoding="utf-8") as conf:
             conf.write(f'Dir::Bin::dpkg "{self.base}/bin/dpkg";\n')
@@ -419,6 +420,7 @@ class Whole(EngineComputer):
             unittest.mock.patch.object(person, "window_command", lambda *_: [str(self.base / "bin/window")]),
             unittest.mock.patch.object(checks, "_file_system", lambda _: (1, 10**12)),
             unittest.mock.patch.object(engine, "PAUSE", 0.05),
+            unittest.mock.patch.object(rehearse, "command", self.rehearsal),
         ):
             return engine.main(list(argv), root=self.root)
 

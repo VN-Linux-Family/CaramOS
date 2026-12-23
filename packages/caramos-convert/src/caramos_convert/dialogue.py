@@ -112,6 +112,10 @@ class Window:
             if answer is None or answer["answer"] == "later":
                 self._answers.put(answer)
 
+    def has(self, word: str) -> bool:
+        """Whether this answer is waiting. It stays there."""
+        return any(answer is not None and answer["answer"] == word for answer in tuple(self._answers.queue))
+
     def answer(self) -> dict | None:
         """The next one. None, from then on each time, when the window has closed."""
         answer = self._answers.get()
@@ -148,6 +152,10 @@ class Dialogue:
         """Have a window that needs no file of the package any more."""
         if self.open() and not self._window.loaded(READY_SECONDS):
             log.warning("the window is not ready")
+
+    def stop_asked(self) -> bool:
+        """Whether the person has pressed "Dừng lại" at the bar. Closing the window is no such answer: the work goes on."""
+        return self._window is not None and self._window.has("stop")
 
     def say(self, stage: str, message: Mapping) -> None:
         try:

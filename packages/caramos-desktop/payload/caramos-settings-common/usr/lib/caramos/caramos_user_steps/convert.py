@@ -44,7 +44,7 @@ from pathlib import Path
 
 from . import input_method
 from .session import LOOK_ACTIVE, USER_ONLY_PROFILE, XFCONF_FOLDER, Session
-from .stamp import ID_RE, locked, read_regular, remove, sync_folder, sync_tree, write_new
+from .stamp import ID_RE, locked, read_regular, remove, state_folder, sync_folder, sync_tree, write_new
 
 SAVED = "before-caramos"
 SAVED_IN = (".local", "share", "caramos")
@@ -120,6 +120,19 @@ def convert(session: Session, accounts_id: str, *, root: Path = Path("/"), deadl
     _no_mint_welcome(session)
     input_method.take_over(session)
     return keys is not None
+
+
+def places(session: Session) -> list[Path]:
+    """Every place that a conversion of this account can write in, as it is now: files, and folders that count with all
+    that is below them. caramos-convert tries the conversion on a copy of the computer first, and a path outside of these
+    that changed there keeps the real one from starting. So a new place that the conversion writes in belongs here too.
+    A link on the way is followed as the conversion follows it; a link that it removes counts as itself."""
+    config = session.config_home
+    folders = [config / DCONF_DATABASE.parent, config / XFCONF_FOLDER]
+    entries = [config / SPICES, config / PANEL, session.home.joinpath(*SAVED_IN), session.home / MINT_LOOK,
+               state_folder(session.home, session.environ), *input_method.places(session)]
+    return ([Path(os.path.realpath(folder)) for folder in folders]
+            + [Path(os.path.realpath(entry.parent), entry.name) for entry in entries])
 
 
 def _forget_mint_look(session: Session) -> None:

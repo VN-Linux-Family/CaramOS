@@ -7,9 +7,9 @@
  * Public License as published by the Free Software Foundation; either version 2 of the License, or (at your
  * option) any later version.
  *
- * The apps are fixtures/launcher/test.menu (names in Vietnamese, see test-launcher-model.c); nothing is started (a launch hook records the app). Keys
- * are sent to the window as the X server would send them while the launcher holds the keyboard. A display is needed
- * (Xvfb in `make check`); without one the program exits 77.
+ * The apps are fixtures/launcher/test.menu (names in Vietnamese, see test-launcher-model.c); nothing is started (a
+ * launch hook records the app) but in test_start. Keys are sent to the window as the X server would send them while the
+ * launcher holds the keyboard. A display is needed (Xvfb in `make check`); without one the program exits 77.
  */
 
 #include <garcon/garcon.h>
@@ -17,7 +17,10 @@
 #include <glib/gstdio.h>
 #include <math.h>
 #include <gtk/gtk.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "ln-button.h"
 #include "ln-window.h"
@@ -1396,6 +1399,56 @@ test_icons_before_opening (Fixture *f, gconstpointer data)
     }
 }
 
+/* An app that is really started is a child of the panel for as long as it runs: pkexec asks nobody for a password and
+ * ends with "Refusing to render service to dead parents" when the program that started it is gone, and so Software
+ * Sources (Exec=pkexec mintsources) never opened from the launcher. A child that has ended is collected. */
+static void
+test_start (Fixture *f, gconstpointer data)
+{
+  g_autofree char *dir = g_dir_make_tmp ("ln-start-XXXXXX", NULL);
+  g_autofree char *desktop = g_build_filename (dir, "start.desktop", NULL);
+  g_autofree char *script = g_build_filename (dir, "start.sh", NULL);
+  g_autofree char *said = g_build_filename (dir, "parent", NULL);
+  g_autofree char *entry = g_strdup_printf ("[Desktop Entry]\nType=Application\nName=Start\nExec=sh %s\n", script);
+  /* A little later, so that a program in between has ended if there is one. */
+  g_autofree char *lines = g_strdup_printf ("sleep 0.3; cut -d' ' -f4 /proc/$$/stat > %s.new; mv %s.new %s\n",
+                                            said, said, said);
+  g_autofree char *parent = NULL;
+  LnApp *app;
+  int left = -1;
+
+  g_assert_true (g_file_set_contents (desktop, entry, -1, NULL));
+  g_assert_true (g_file_set_contents (script, lines, -1, NULL));
+  ln_window_set_launch_hook (f->window, NULL, NULL);
+  ln_window_show (f->window, NULL, GDK_CURRENT_TIME);
+  flush ();
+  app = g_object_get_data (G_OBJECT (tile (f, 0)), "ln-app");
+  g_assert_nonnull (app);
+  g_free (app->path);
+  app->path = g_strdup (desktop);
+  gtk_button_clicked (GTK_BUTTON (tile (f, 0)));
+  for (int i = 0; i < 500 && !g_file_get_contents (said, &parent, NULL, NULL); i++)
+    {
+      flush ();
+      g_usleep (10000);
+    }
+  g_assert_nonnull (parent);
+  g_assert_cmpint (atoi (parent), ==, getpid ());
+  for (int i = 0; i < 300 && left != 0; i++)
+    {
+      siginfo_t info = { 0 };
+
+      flush ();
+      g_usleep (10000);
+      left = waitid (P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) == 0 ? 1 : 0;
+    }
+  g_assert_cmpint (left, ==, 0);
+  g_remove (said);
+  g_remove (script);
+  g_remove (desktop);
+  g_rmdir (dir);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1424,6 +1477,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
 #define ADD(path, func) g_test_add ("/launcher-window/" path, Fixture, NULL, setup, func, teardown)
   ADD ("home", test_home);
+  ADD ("start", test_start);
   ADD ("keys-and-folders", test_keys_and_folders);
   ADD ("search", test_search);
   ADD ("app-center", test_app_center);

@@ -7,6 +7,7 @@ import hashlib
 import logging
 import re
 import shutil
+import subprocess
 from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -53,6 +54,7 @@ class File:
     digest: str
 
 
+ON_A_DISK, COPIED = re.compile(r"(?<![\w/])file:(?=/)"), re.compile(r"(?<![\w/])copy:(?=/)")
 # apt cannot read the sources at all then, whatever address it names.
 UNREADABLE = re.compile(r"E: (?:Malformed|Conflicting values|Type '.*' is not known|The list of sources)")
 VERSION = re.compile(r" (?:\*\*\*|   ) (\S+) (-?\d+)\b")
@@ -122,6 +124,20 @@ class UpgradeView(View):
         for path in base._source_files(self.root / EXTRA):
             if path.suffix == ".sources" and base._only_root_writes(path) and base._only_root_writes(path.parent):
                 self._add(path.name, base._read(path))
+
+    # apt reads the packages of a source on a disk of this computer (`file:`) where they are, and gives up over them when it may
+    # not download. With `copy:` they come into the cache like all others. Outside of apt they keep their own address.
+    def _add(self, name: str, text: str) -> None:
+        super()._add(name, "\n".join(line if line.lstrip().startswith("#") else ON_A_DISK.sub("copy:", line)
+                                      for line in text.split("\n")))
+
+    def _run(self, command: list[str], folder: Path | None = None) -> subprocess.CompletedProcess[str]:
+        done = super()._run(command, folder)
+        done.stdout, done.stderr = (COPIED.sub("file:", words) for words in (done.stdout, done.stderr))
+        return done
+
+    def addresses(self) -> dict[str, set[str]]:
+        return {COPIED.sub("file:", address): files for address, files in super().addresses().items()}
 
     def _look(self, *args: str, program: str = "apt-get") -> list[str]:
         return [*WITH_US, *super()._look(*args, program=program)]

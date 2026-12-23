@@ -68,6 +68,15 @@ class FetchTests(FetchCase):
         self.assertEqual(self.fetch(), fetch.End())
         self.assertEqual(self.came(), [])
 
+    def test_a_source_on_a_disk_of_this_computer(self) -> None:
+        """It can be away at the start without a session, and so its packages come into the cache too."""
+        self.machine.on_a_disk("tool")
+        self.view, self.names, self.files = self.planned()
+        self.before = self.snapshot()
+        self.assertIn("tool", self.view.plan(self.names).upgrades)
+        self.assertEqual(self.fetch(), fetch.End())
+        self.assertIn("tool_2_all.deb", self.there())
+
     def test_another_program_may_install_meanwhile(self) -> None:
         """Half an hour of download: nobody else's apt has to wait for it, and it waits for nobody's."""
         with (self.machine.root / "var/lib/dpkg/lock-frontend").open("r+") as frontend, \

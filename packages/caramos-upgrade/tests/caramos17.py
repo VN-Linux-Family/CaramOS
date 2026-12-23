@@ -113,6 +113,15 @@ class Caramos17(Machine):
         done = view._run(["apt-get", "update"])
         assert done.returncode == 0, done.stdout + done.stderr
 
+    def on_a_disk(self, name: str) -> None:
+        """An installed package, and its next version in a source of the person's on a disk of this computer."""
+        folder = self.net.parent / "disk"
+        self.repositories["disk"] = Repository(folder, "file://mine", "stable")
+        self.repositories["disk"].add(name, "2")
+        self.source("disk.list", f"deb [trusted=yes] file:{folder}/mine stable main\n")
+        self.installed(name)
+        self.publish()
+
     def view(self) -> UpgradeView:
         return UpgradeView(self.root, self.root / WORK.relative_to("/"))
 

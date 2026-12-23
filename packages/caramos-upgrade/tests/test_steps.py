@@ -47,6 +47,12 @@ class StepsTests(unittest.TestCase):
         self.assertEqual(self.machine.upgrade(task)["code"], "")
         self.assertEqual(finish_look(self.machine, task), [])
 
+    def test_a_source_on_a_disk_of_this_computer(self) -> None:
+        self.machine.on_a_disk("tool")
+        said = self.machine.upgrade(self.machine.task())
+        self.assertEqual(said["code"], "", said["log"])
+        self.assertEqual(self.machine.view().versions()["tool"], "2")
+
     def test_a_script_that_works_the_second_time(self) -> None:
         self.scripted("[ -e $DPKG_ROOT/etc/once ] || { : > $DPKG_ROOT/etc/once; exit 3; }")
         said = self.machine.upgrade(self.machine.task())

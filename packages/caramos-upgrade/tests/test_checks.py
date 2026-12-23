@@ -219,6 +219,15 @@ class SourceTests(CheckCase):
         self.assertNotIn(FOREIGN, self.machine.view().addresses())
         self.assertIn(UBUNTU, self.machine.view().addresses())
 
+    def test_a_source_on_a_disk_that_is_away(self) -> None:
+        """With the address that the person gave it, not with ours."""
+        address = f"file:{self.tmp}/disk/mine"
+        self.machine.source("mine.list", f"deb [trusted=yes] {address} stable main\n")
+        result = self.examine()
+        self.assertEqual([(one.code, one.detail) for one in result.problems], [("foreign-src", address)])
+        self.assertEqual(result.off, [address])
+        self.assertNotIn(address, self.machine.view().addresses())
+
     def mirror(self, *suites: str) -> str:
         """Ubuntu's packages come from another server, as the person has chosen it in Mint's program."""
         self.machine.publish()

@@ -6,14 +6,18 @@
 # automatic updates is drained first.
 # Every login passes here, so an account that is up to date starts no process at all: the newest step number of this
 # desktop (the names of /usr/share/caramos/user-steps/NNNN-<all|desktop>-*.py) is compared with the person's stamp
-# (~/.local/state/caramos/user-steps), and the id of /var/lib/caramos/accounts.json with the stamp's "accounts" line,
+# (~/.local/state/caramos/user-steps), and the id of /var/lib/caramos/accounts.json with the stamp's "accounts" lines,
 # with the shell's own globbing and read only. Xsession runs under set -e: nothing here may fail or change $@.
+# While the computer is being converted from Linux Mint (the journal), and until its restart after that (the mark), no
+# account is touched. The conversion makes the mark before it removes the journal, so the journal is looked for first.
 # A runner that fails or hangs is stopped, and killed 5 seconds later if it ignores that; the login goes on.
 # Without the package (this file outlives a removal: it is a conffile) nothing happens.
 _caramos_us_runner=/usr/lib/caramos/user-steps
 _caramos_us_steps=/usr/share/caramos/user-steps
 _caramos_us_accounts=/var/lib/caramos/accounts.json
-if [ -x "$_caramos_us_runner" ]; then
+_caramos_us_journal=/var/lib/caramos/converting
+_caramos_us_mark=/run/caramos-convert/converted
+if [ ! -e "$_caramos_us_journal" ] && [ ! -e "$_caramos_us_mark" ] && [ -x "$_caramos_us_runner" ]; then
   case "${XDG_CURRENT_DESKTOP:-}:${DESKTOP_SESSION:-}" in
     *[Cc]innamon*) _caramos_us_desktop=cinnamon ;;
     *[Xx][Ff][Cc][Ee]*) _caramos_us_desktop=xfce ;;
@@ -32,8 +36,9 @@ if [ -x "$_caramos_us_runner" ]; then
         fi
       fi
     done
-    # The stamp: "<desktop> <number>[ <failed step> <tries>]" and "accounts <id>" (S8). A relative XDG_STATE_HOME
-    # does not count (XDG base directory specification), as in the runner.
+    # The stamp: "<desktop> <number>[ <failed step> <tries>]" and an "accounts <id>" line for each accounts.json that
+    # this account has been through (S8). A relative XDG_STATE_HOME does not count (XDG base directory specification),
+    # as in the runner.
     case "${XDG_STATE_HOME:-}" in
       /*) _caramos_us_stamp=$XDG_STATE_HOME/caramos/user-steps ;;
       *) _caramos_us_stamp=$HOME/.local/state/caramos/user-steps ;;
@@ -45,7 +50,7 @@ if [ -x "$_caramos_us_runner" ]; then
           if [ "$_caramos_us_key" = "$_caramos_us_desktop" ]; then
             _caramos_us_done=$_caramos_us_value
           elif [ "$_caramos_us_key" = accounts ]; then
-            _caramos_us_seen=$_caramos_us_value
+            _caramos_us_seen="$_caramos_us_seen $_caramos_us_value"
           fi
           _caramos_us_key=
         done 2>/dev/null <"$_caramos_us_stamp"; then :; fi
@@ -70,14 +75,17 @@ if [ -x "$_caramos_us_runner" ]; then
     _caramos_us_go=
     if [ -z "$_caramos_us_done" ] || [ "$_caramos_us_done" -lt "$_caramos_us_latest" ]; then
       _caramos_us_go=1
-    elif [ -n "$_caramos_us_id" ] && [ "$_caramos_us_id" != "$_caramos_us_seen" ]; then
-      _caramos_us_go=1
+    elif [ -n "$_caramos_us_id" ]; then
+      case "$_caramos_us_seen " in
+        *" $_caramos_us_id "*) ;;
+        *) _caramos_us_go=1 ;;
+      esac
     fi
     if [ -n "$_caramos_us_go" ]; then
       timeout -k 5 60 "$_caramos_us_runner" "$_caramos_us_desktop" </dev/null || true
     fi
   fi
 fi
-unset _caramos_us_runner _caramos_us_steps _caramos_us_accounts _caramos_us_desktop _caramos_us_latest \
-  _caramos_us_step _caramos_us_n _caramos_us_stamp _caramos_us_done _caramos_us_seen _caramos_us_key \
-  _caramos_us_value _caramos_us_rest _caramos_us_id _caramos_us_line _caramos_us_go
+unset _caramos_us_runner _caramos_us_steps _caramos_us_accounts _caramos_us_journal _caramos_us_mark \
+  _caramos_us_desktop _caramos_us_latest _caramos_us_step _caramos_us_n _caramos_us_stamp _caramos_us_done \
+  _caramos_us_seen _caramos_us_key _caramos_us_value _caramos_us_rest _caramos_us_id _caramos_us_line _caramos_us_go

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Convert to CaramOS: what is left to do
+Name[vi]=Chuyển sang CaramOS: việc còn dở
+Comment=Shows once a conversion that did not finish, or its result
+Comment[vi]=Báo việc chuyển máy còn dở, hoặc kết quả của lần chuyển trước
+Exec=caramos-convert --reminder
+Icon=system-software-update
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

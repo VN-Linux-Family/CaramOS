@@ -1,0 +1,11 @@
+#!/usr/bin/python3 -I
+"""caramos-convert: the text form of the conversion, its status, the menu entry and the reminder at login (cli.py)."""
+
+import sys
+
+# A compiled module in dist-packages would stay when the package goes: dpkg does not know it.
+sys.dont_write_bytecode = True
+
+from caramos_convert import cli  # noqa: E402
+
+sys.exit(cli.main(sys.argv[1:]))

@@ -31,7 +31,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from caramos_ota import auto_update, system_update
+from caramos_ota import auto_update, ppa_source, system_update
 from caramos_ota.i18n import _, ngettext
 
 from .constants import PKEXEC_COMMAND, STATE_FILE
@@ -89,6 +89,18 @@ def change_system(wanted: bool) -> bool:
     except (OSError, subprocess.SubprocessError):
         pass
     return system_update.is_enabled()
+
+
+def enable_source() -> bool:
+    """The button of ppa-disabled: caramos-enable-source-helper through pkexec, which asks for an administrator's
+    password. True when the helper turned the CaramOS update source on (or found it on) and started the check."""
+
+    try:
+        done = subprocess.run([PKEXEC_COMMAND, ppa_source.HELPER], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=HELPER_TIMEOUT, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
 
 
 def read_state(path: Path = STATE_FILE) -> dict[str, Any]:

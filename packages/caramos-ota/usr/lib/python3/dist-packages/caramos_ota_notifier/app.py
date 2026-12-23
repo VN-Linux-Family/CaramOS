@@ -373,7 +373,17 @@ class UpdateWindowController:
             on_system_toggle=self.toggle_system_update,
             note_detail=note_detail,
             on_help=self.help_with_wait(note, note_detail),
+            on_enable_source=self.enable_source,
         )
+
+    def enable_source(self, finish) -> None:
+        """The person clicked Turn the CaramOS update source on: pkexec asks for an administrator's password in a
+        thread of its own, then finish(done) in the main loop."""
+
+        def work() -> None:
+            self.GLib.idle_add(finish, auto_update_ui.enable_source())
+
+        threading.Thread(target=work, daemon=True).start()
 
     def help_with_wait(self, reason: str, detail: str):
         """Ask for help about an update that waits, where its words say to (/boot full or read-only); else None. The
@@ -565,7 +575,8 @@ class UpdateWindowController:
                 on_help = lambda: problem.ask_for_help(detail, self.update_info)   # noqa: E731
             self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
                                                         update_info=self.update_info, reason=reason,
-                                                        wait_detail=wait_detail))
+                                                        wait_detail=wait_detail,
+                                                        on_enable_source=self.enable_source))
         # The title stays the app's name, "Update Center": the page says how the update went.
         self.window.set_deletable(True)
         return False

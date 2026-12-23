@@ -972,7 +972,8 @@ class WaitingForYouTests(unittest.TestCase):
                          ui.result_texts(app.PENDING, UPDATE, can_ask_for_help=False, reason=system.DISK,
                                          detail="/ 740")[1])
         page = builder_source("build_result_page")
-        self.assertIn("_waiting_actions(Gtk, reason, wait_detail, centred=True)", page)
+        self.assertIn("_waiting_actions(Gtk, reason, wait_detail, on_enable_source=on_enable_source, centred=True)",
+                      page)
 
     def test_the_vietnamese_words(self) -> None:
         """With the compiled catalog: the plan's sentences, word for word."""

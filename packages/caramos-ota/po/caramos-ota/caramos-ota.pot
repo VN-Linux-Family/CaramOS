@@ -529,6 +529,25 @@ msgstr ""
 msgid "Try again"
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1002
+msgid "Still installing"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1002
+msgid ""
+"There is more to download and install than usual, so this takes a while."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1002
+msgid ""
+"This page shows the result as soon as it is done. If you close the window, "
+"the work goes on."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1002
+msgid "Please leave the computer on."
+msgstr ""
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:994
 msgid "Checking for updates…"
 msgstr ""
@@ -591,10 +610,6 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:169
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:208
 msgid "The pkexec command was not found."
-msgstr ""
-
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:206
-msgid "Checking for updates took too long."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:570

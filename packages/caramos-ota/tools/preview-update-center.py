@@ -13,6 +13,7 @@ usr/share/locale (a copy made for a VM) uses those.
     tools/preview-update-center.py progress         the update half done, with its log
     tools/preview-update-center.py done | failed | cancelled | busy | pending
     tools/preview-update-center.py none             nothing new
+    tools/preview-update-center.py still-installing a check that takes longer than five minutes
     tools/preview-update-center.py waited           the update an automatic update left for later (metered)
     tools/preview-update-center.py auto-updated     what an automatic update installed (auto-restart: with a restart)
     tools/preview-update-center.py auto-failed      the failure page of an automatic update
@@ -41,7 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"
 PO = ROOT / "po/caramos-ota/vi.po"
 PAGES = ("update", "security", "same-version", "version-only", "progress", "done", "failed", "cancelled", "busy", "pending",
-         "none", "waited", "auto-updated", "auto-restart", "auto-failed", "demo")
+         "none", "still-installing", "waited", "auto-updated", "auto-restart", "auto-failed", "demo")
 OUTCOMES = ("done", "failed", "cancelled", "busy")
 
 LOG_LINES = [
@@ -231,6 +232,8 @@ def main(argv: list[str] | None = None) -> int:
             progress.set_fraction(0.45)
             stage.set_text(app.stage_for_line("[INFO] Starting migration 20261120100300_external_monitor_brightness"))
             log_view.get_buffer().set_text("\n".join(log_text(update)))
+        elif args.page == "still-installing":
+            page = ui.build_still_installing_page(close)
         elif args.page == "none":
             page = ui.build_no_update_page({"current_version": "1.4.0", "latest_version": "1.4.0"}, close,
                                            auto_update=switch)

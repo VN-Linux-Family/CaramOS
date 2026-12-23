@@ -1001,6 +1001,17 @@ def build_checking_page(on_close):
                         [_button(Gtk, _("Close"), on_close, pill=True)])
 
 
+def build_still_installing_page(on_close):
+    """Build the page that takes the place of the one above after CHECK_TIMEOUT_SECONDS; the check goes on."""
+
+    Gtk, Adw, _glib = import_gtk()
+    return _status_page(Gtk, Adw, "", _("Still installing"), "\n".join((
+        _("There is more to download and install than usual, so this takes a while."),
+        _("This page shows the result as soon as it is done. If you close the window, the work goes on."),
+        _("Please leave the computer on."),
+    )), [_button(Gtk, _("Close"), on_close, pill=True)])
+
+
 def build_check_failed_page(outcome: str, detail: str, on_close, on_help=None, on_retry=None):
     """Build the page shown when the check for new versions did not work (outcome: OFFLINE, BUSY, APT_BUSY, CANCELLED or
     FAILED), with the check's output under Details."""

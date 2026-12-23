@@ -565,6 +565,26 @@ msgstr "Đóng"
 msgid "Try again"
 msgstr "Thử lại"
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1002
+msgid "Still installing"
+msgstr "Máy vẫn đang cài"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1002
+msgid ""
+"There is more to download and install than usual, so this takes a while."
+msgstr "Lần này có nhiều thứ phải tải và cài nên lâu hơn mọi khi."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1002
+msgid ""
+"This page shows the result as soon as it is done. If you close the window, "
+"the work goes on."
+msgstr ""
+"Xong là trang này báo ngay. Bạn đóng cửa sổ cũng được, máy vẫn cài tiếp."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1002
+msgid "Please leave the computer on."
+msgstr "Bạn đừng tắt máy nhé."
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:994
 msgid "Checking for updates…"
 msgstr "Đang kiểm tra bản cập nhật…"
@@ -630,10 +650,6 @@ msgstr "Quá thời gian chờ cập nhật (10 phút)."
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:208
 msgid "The pkexec command was not found."
 msgstr "Không tìm thấy lệnh pkexec."
-
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:206
-msgid "Checking for updates took too long."
-msgstr "Việc kiểm tra bản cập nhật mất quá lâu."
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:570
 msgid "Updated."

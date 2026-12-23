@@ -45,6 +45,7 @@ from .ui import (
     build_no_update_page,
     build_progress_page,
     build_result_page,
+    build_still_installing_page,
     build_update_page,
     build_update_window,
     import_gtk,
@@ -191,19 +192,21 @@ def check_outcome(return_code: int, output: str) -> str:
     return FAILED
 
 
-def run_check() -> tuple[str, str]:
+def run_check(on_slow=lambda: None) -> tuple[str, str]:
     """Run the daily check now, through pkexec without a password: (check_outcome, output).
 
-    A check that takes too long is left to finish on its own: it runs as root, so this window could not stop it, and
-    stopping it halfway could leave a package half installed.
+    A check that takes longer than CHECK_TIMEOUT_SECONDS is waited for all the same, after on_slow(): it runs as root,
+    so this window could not stop it, and stopping it halfway could leave a package half installed.
     """
 
     try:
         process = subprocess.Popen([PKEXEC_COMMAND, CHECK_HELPER], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, text=True, errors="replace")
-        output, _unused = process.communicate(timeout=CHECK_TIMEOUT_SECONDS)
-    except subprocess.TimeoutExpired:
-        return FAILED, _("Checking for updates took too long.")
+        try:
+            output, _unused = process.communicate(timeout=CHECK_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            on_slow()
+            output, _unused = process.communicate()
     except FileNotFoundError:
         return FAILED, _("The pkexec command was not found.")
     except Exception as exc:
@@ -332,8 +335,15 @@ class UpdateWindowController:
 
     def _do_check(self) -> None:
         before = engine_version()
-        outcome, output = run_check()
+        outcome, output = run_check(lambda: self.GLib.idle_add(self.on_check_slow))
         self.GLib.idle_add(self.on_check_done, outcome, output, engine_version() != before)
+
+    def on_check_slow(self) -> bool:
+        """The check takes long: say what the computer is doing. on_check_done() replaces the page when it ends."""
+
+        if self.checking:
+            self._show_page("still-installing", build_still_installing_page(self.close))
+        return False
 
     def on_check_done(self, outcome: str, output: str, engine_updated: bool = False) -> bool:
         """Show what the check found: the update, CaramOS up to date, or why it could not check."""

@@ -35,7 +35,7 @@ STOPPABLE = ("fetch", "rehearse")
 
 # The disk is full: so say apt, dpkg and most programs in the words of the system, and a script's own `echo` in those of
 # dash.
-FULL = re.compile(r"No space left on device|: I/O error$")
+FULL = re.compile(r"No space left on device|: I/O error$|You don't have enough free space in ")
 # The name of a package as dpkg writes it, with an architecture or without.
 PACKAGE = re.compile(r"[a-z0-9][a-z0-9+.-]*(:[a-z0-9-]+)?")
 
@@ -131,14 +131,15 @@ WORDS: dict[str, dict[str, str]] = {
         "half-body": "Máy vẫn dùng được. Bạn bấm Thử lại, hoặc khởi động lại, máy sẽ tự làm nốt.",
         "half-body-terminal": "Máy vẫn dùng được. Bạn chạy lại sudo caramos-convert, hoặc khởi động lại, máy sẽ tự "
                               "làm nốt.",
-        "half-stuck": "Máy vẫn dùng được, nhưng khởi động lại mấy lần rồi vẫn chưa làm nốt được. Bạn nối mạng rồi bấm "
-                      "Thử lại.",
-        "half-stuck-terminal": "Máy vẫn dùng được, nhưng khởi động lại mấy lần rồi vẫn chưa làm nốt được. Bạn nối mạng "
-                               "rồi chạy lại sudo caramos-convert.",
-        "full": "Ổ đĩa hết chỗ giữa chừng nên máy phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi bấm Thử lại.",
-        "full-terminal": "Ổ đĩa hết chỗ giữa chừng nên máy phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi "
+        "half-stuck": "Máy vẫn dùng được, nhưng khởi động lại mấy lần rồi vẫn chưa làm nốt được. Bạn nối mạng, xem ổ đĩa "
+                      "còn chỗ không, rồi bấm Thử lại.",
+        "half-stuck-terminal": "Máy vẫn dùng được, nhưng khởi động lại mấy lần rồi vẫn chưa làm nốt được. Bạn nối mạng, "
+                               "xem ổ đĩa còn chỗ không, rồi chạy lại sudo caramos-convert.",
+        "full": "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi "
+                "bấm Thử lại.",
+        "full-terminal": "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi "
                          "chạy lại sudo caramos-convert.",
-        "full-half": "Trong lúc đó máy vẫn dùng được.",
+        "full-half": "Máy vẫn dùng được.",
         "full-by-itself": "Có chỗ rồi thì khởi động lại, máy cũng tự làm nốt.",
         "retry": "Thử lại",
         "log-at": "Nhật ký nằm ở {path}.",
@@ -240,14 +241,14 @@ WORDS: dict[str, dict[str, str]] = {
         "half-body-terminal": "The computer still works. Run sudo caramos-convert again, or restart, and it finishes "
                               "on its own.",
         "half-stuck": "The computer still works, but several restarts could not finish the job. Connect to the "
-                      "internet, then press Try again.",
+                      "internet, check that the disk has room, then press Try again.",
         "half-stuck-terminal": "The computer still works, but several restarts could not finish the job. Connect to "
-                               "the internet, then run sudo caramos-convert again.",
+                               "the internet, check that the disk has room, then run sudo caramos-convert again.",
         "full": "The disk filled up, so the work had to stop. Delete files you do not need, empty the trash, then press "
                 "Try again.",
         "full-terminal": "The disk filled up, so the work had to stop. Delete files you do not need, empty the trash, then "
                          "run sudo caramos-convert again.",
-        "full-half": "The computer still works in the meantime.",
+        "full-half": "The computer still works.",
         "full-by-itself": "Once there is room, a restart finishes the job too.",
         "retry": "Try again",
         "log-at": "The log is in {path}.",

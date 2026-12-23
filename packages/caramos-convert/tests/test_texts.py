@@ -258,8 +258,8 @@ class CodeTests(unittest.TestCase):
         detail = "Unpacking caramos-artwork ...\ndpkg: error: failed to write (No space left on device)\nE: Sub-process"
         self.assertEqual(texts.result("vi", "half", detail), (
             "Chưa chuyển xong",
-            "Ổ đĩa hết chỗ giữa chừng nên máy phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi bấm Thử lại. "
-            "Trong lúc đó máy vẫn dùng được. Có chỗ rồi thì khởi động lại, máy cũng tự làm nốt."))
+            "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi bấm Thử lại. "
+            "Máy vẫn dùng được. Có chỗ rồi thì khởi động lại, máy cũng tự làm nốt."))
         stuck = texts.result("vi", "half", detail, by_itself=False)[1]
         self.assertIn("Ổ đĩa hết chỗ", stuck)
         self.assertNotIn("tự làm nốt", stuck)
@@ -270,6 +270,9 @@ class CodeTests(unittest.TestCase):
                     self.assertTrue(texts.result(lang, code, detail)[1].startswith(full))
                     self.assertNotIn(full, texts.result(lang, code, "E: Sub-process")[1])
                     self.assertIn(again, texts.result(lang, code, detail, terminal=True)[1])
+        # apt's own words before a download, and the start that gave up: it has no detail, so it names both reasons.
+        self.assertIn("Ổ đĩa hết chỗ", texts.result("vi", "fetch-failed", "E: You don't have enough free space in /var/")[1])
+        self.assertIn("xem ổ đĩa còn chỗ không", texts.result("vi", "half", by_itself=False)[1])
         # What stays of a computer that is Mint again is said too.
         self.assertIn("đã trở về chỗ cũ", texts.result("vi", "undone", detail)[1])
 

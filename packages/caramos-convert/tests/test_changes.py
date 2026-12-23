@@ -293,7 +293,8 @@ class SystemTests(LayerCase):
             self.on_the_copy(name)
         self.assertEqual([], self.not_allowed())
         for name in ("etc/passwd.mine", "etc/fstab", "etc/dconf/db/local.d/10-lab", "etc/crypttab", "etc/hosts",
-                     "boot/mine", "etc/default/grub"):
+                     "boot/mine", "etc/default/grub", "usr/share/applications/mine.desktop",
+                     "usr/share/plymouth/themes/mine/a.plymouth", "usr/libexec/mine/tool"):
             with self.subTest(name=name):
                 self.on_the_computer(name)
                 self.on_the_copy(name)

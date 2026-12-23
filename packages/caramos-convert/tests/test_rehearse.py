@@ -553,6 +553,13 @@ class LookTests(LookCase):
         self.logins["convert binh"] = {"/srv/family/photos.txt": None, "/home/lan/Documents/a.odt": "lost"}, {}
         self.assertEqual(["system /srv/family/photos.txt", "place lan /home/lan/Documents/a.odt"], self.look())
 
+    def test_a_name_that_is_no_utf_8(self) -> None:
+        """Its sentence has to reach the window: the engine ended there, and the window closed without a word."""
+        self.computer.write("/srv/anh\udce9.txt", "years")
+        self.computer.write("/home/lan/Documents/anh\udce9.txt", "years")
+        self.logins["convert binh"] = {"/srv/anh\udce9.txt": None, "/home/lan/Documents/anh\udce9.txt": None}, {}
+        self.assertEqual(["system /srv/anh\\xe9.txt", "place lan /home/lan/Documents/anh\\xe9.txt"], self.look())
+
     def test_the_way_back_touches_a_document(self) -> None:
         self.logins["back binh"] = {"/home/binh/Documents/thesis.odt": None}, {}
         self.assertEqual(["place binh /home/binh/Documents/thesis.odt"], self.look())

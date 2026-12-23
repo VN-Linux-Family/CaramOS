@@ -310,6 +310,18 @@ class StartTests(EngineCase):
                 self.assertEqual([result["code"] for result in computer.results()], [code, "converted"])
                 self.assertEqual(computer.story().count("window offer"), 1)
 
+    def test_a_second_failure_has_its_own_reason(self) -> None:
+        """The page takes its sentence from these lines: room made after a full disk must not be asked for again."""
+        for code, how in (("undone", {"fail": 6}), ("half", {"fail": 9, "leaves": {OTA: "install ok unpacked"}, "stuck": True})):
+            with self.subTest(code), unittest.mock.patch.object(engine, "LAST_LINES", collections.deque(maxlen=1000)):
+                computer = self.computer({"offer": [START], f"result:{code}": [RETRY, "close"]}, **how)
+                computer.run()
+                # Each line of the log has its time in front.
+                first, second = ({line for line in result["detail"].splitlines() if line[:2] == "20"}
+                                 for result in computer.results())
+                self.assertTrue(first and second)
+                self.assertEqual(set(), first & second)
+
     def test_retry_of_a_changed_machine_asks_again(self) -> None:
         computer = self.computer({"offer": [START, {"answer": "later"}], "result:undone": [RETRY]}, fail=3,
                                  leaves={"vlc": "install ok installed"})

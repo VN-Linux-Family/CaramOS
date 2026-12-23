@@ -270,6 +270,7 @@ class Engine:
     def _convert(self, found: Found, yes: str, snapshot: bool) -> Found | dict:
         """From the yes on. When the computer is not the one of the offer any more: what it is now, and nothing has
         changed."""
+        LAST_LINES.clear()   # of a try before: its reason (a full disk) may be gone, and the page must not name it again
         self.spans = ({"fetch": (0, 30), "rehearse": (30, 64), "mint": (64, 76), "caramos": (76, 98)} if found.upgrade else
                       {"fetch": (0, 35), "rehearse": (35, 70), "caramos": (70, 98)})
         self.done = 0
@@ -364,6 +365,7 @@ class Engine:
     def _go_on(self) -> dict:
         """A conversion that was cut, or that did not get through. The person is there and wants it, so the starts count
         from zero, and what is missing may come from the network."""
+        LAST_LINES.clear()   # as in _convert
         made = journal.read(self.root)
         made.starts = 0
         self._spans_of(made)

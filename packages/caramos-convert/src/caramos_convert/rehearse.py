@@ -43,7 +43,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, TYPE_CHECKING
 
-from . import accounts, changes, cut, finish, homes, install, login, mint_upgrade, support, trial
+from . import accounts, changes, cut, finish, homes, install, login, mint_upgrade, support, texts, trial
 from .finish import result
 from .mint_upgrade import MintUpgrade
 from .view import View, ViewError, _source_files, without_credentials
@@ -318,13 +318,13 @@ def _of_the_system(copy: Copy, everybody: list[Person], known: changes.Owners, m
     """What is lost outside of all homes, and how much has changed."""
     outside = (change for change in copy.changes() if not any(change.path.is_relative_to(person.home) for person in everybody))
     lost, counted = changes.of_the_system(outside, known, moved)
-    return [f"system {path}" for path in lost[:LINES]], counted
+    return [f"system {texts.printable(str(path))}" for path in lost[:LINES]], counted
 
 
 def _of_the_home(copy: Copy, person: Person, places: list[str]) -> tuple[list[str], list[changes.Change]]:
     """What has changed there outside of the places that the runner names, and all that has changed."""
     touched = [change for change in copy.changes(person.home) if change.path.is_relative_to(person.home)]
-    return [f"place {person.name} {path}" for path in changes.of_a_home(touched, places)[:LINES]], touched
+    return [f"place {person.name} {texts.printable(str(path))}" for path in changes.of_a_home(touched, places)[:LINES]], touched
 
 
 def _packages(copy: Copy, spec: dict, tell: Tell) -> dict:

@@ -727,6 +727,9 @@ class FakeNode:
             raise RuntimeError("the application went away")
         return self.name
 
+    def get_description(self) -> str:
+        return ""
+
     def get_role_name(self):
         return self.role
 
@@ -926,6 +929,22 @@ class DriveTest(unittest.TestCase):
         # Not even when a label list is extended with a word that opens them.
         with unittest.mock.patch.object(drive, "INSTALL_LABELS", (*drive.INSTALL_LABELS, "details")):
             self.assertEqual(drive.next_action(page, drive.State(), True), ("wait", None))
+
+    def test_adds_unikey_and_no_group(self) -> None:
+        group = self.E("push button", "Add", description="Add Group")
+        add = self.E("push button", "Add", description="Add", sensitive=False)
+        search = self.E("text", "", description="Search Input Method")
+        unikey = self.E("table cell", "Unikey")
+        long_list = [self.E("table cell", f"Bàn phím {n}") for n in range(9)]
+        apply_off = self.E("push button", "Apply", sensitive=False)
+        window = [group, add, search, apply_off]
+        self.assertEqual(drive.next_unikey_step([]), ("wait", None))
+        self.assertEqual(drive.next_unikey_step([*window, *long_list, unikey]), ("search", search))
+        self.assertEqual(drive.next_unikey_step([*window, unikey]), ("select", unikey))
+        add = self.E("push button", "Add", description="Add")
+        self.assertEqual(drive.next_unikey_step([group, add, search, apply_off, unikey]), ("press", add))
+        apply_ = self.E("push button", "Apply")
+        self.assertEqual(drive.next_unikey_step([group, search, apply_, unikey]), ("press", apply_))
 
     def test_install_then_password_then_end(self) -> None:
         state = drive.State()

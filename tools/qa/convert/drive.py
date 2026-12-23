@@ -70,6 +70,7 @@ class Element:
     showing: bool = True
     sensitive: bool = True
     window_button: bool = False
+    description: str = ""
     ref: object = field(default=None, compare=False, repr=False)
 
 
@@ -234,6 +235,7 @@ def _elements(Atspi, root, limit: int = 4000) -> list[Element]:
                     showing=states.contains(Atspi.StateType.SHOWING),
                     sensitive=states.contains(Atspi.StateType.SENSITIVE),
                     window_button=id(node) in title_bar,
+                    description=node.get_description() or "",
                     ref=node,
                 )
             )
@@ -403,6 +405,23 @@ def _click_through(Atspi, deb: Path, out: Path, password: str | None, timeout: i
     return shot
 
 
+def next_unikey_step(elements: list[Element]) -> tuple[str, Element | None]:
+    """The next thing to do in Fcitx 5's settings window. Two of its buttons are named "Add": the other one adds a group."""
+    shown = [e for e in elements if e.showing]
+    for e in shown:
+        if e.role in BUTTON_ROLES and e.sensitive and _label(e) in ("apply", "áp dụng"):
+            return "press", e
+    for e in shown:
+        if e.role in BUTTON_ROLES and e.sensitive and _label(e) == "add" and e.description == "Add":
+            return "press", e
+    rows = [e for e in shown if e.role == "table cell"]
+    unikey = [e for e in rows if e.name.strip().lower() == "unikey"]
+    search = [e for e in shown if e.role == "text" and e.description == "Search Input Method"]
+    if search and (not unikey or len(rows) > 5):  # further down the list a click would hit something else
+        return "search", search[0]
+    return ("select", unikey[0]) if unikey else ("wait", None)
+
+
 def fcitx5_add_unikey(out: Path, timeout: int) -> int:
     Atspi = _atspi()
     out.mkdir(parents=True, exist_ok=True)
@@ -415,22 +434,20 @@ def fcitx5_add_unikey(out: Path, timeout: int) -> int:
     while time.monotonic() < deadline:
         time.sleep(2)
         elements = [e for app in _apps(Atspi, ("fcitx5-config-qt", "fcitx5-configtool")) for e in _elements(Atspi, app)]
-        unikey = [e for e in elements if e.showing and e.name.strip().lower() == "unikey"]
-        add = [e for e in elements if e.showing and e.role in BUTTON_ROLES and _label(e) in ("add", "thêm", ">", "→")]
-        apply_ = [e for e in elements if e.showing and e.role in BUTTON_ROLES and _label(e) in ("apply", "ok", "áp dụng")]
         step += 1
         _picture(out / f"{step:02d}-fcitx5.png")
-        if unikey and add and step < 20:
-            unikey[0].ref.get_component_iface().grab_focus()
-            _press(Atspi, unikey[0])
-            _press(Atspi, add[0])
-            time.sleep(1)
-            for button in apply_:
-                _press(Atspi, button)
-            time.sleep(2)
-            if profile.exists() and "unikey" in profile.read_text().lower():
-                print(f"Unikey is in {profile}")
-                return 0
+        what, element = next_unikey_step(elements)
+        if what == "search":
+            element.ref.get_editable_text_iface().set_text_contents("unikey")
+        elif what == "select":
+            # A mouse click: Qt's list does not take its focus or its selection from AT-SPI.
+            box = element.ref.get_component_iface().get_extents(Atspi.CoordType.SCREEN)
+            Atspi.generate_mouse_event(box.x + min(20, box.width // 2), box.y + box.height // 2, "b1c")
+        elif what == "press":
+            _press(Atspi, element)
+        if profile.exists() and "unikey" in profile.read_text().lower():
+            print(f"Unikey is in {profile}")
+            return 0
     print(f"Unikey was not added; pictures in {out}", file=sys.stderr)
     return 1
 

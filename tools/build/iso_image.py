@@ -29,6 +29,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -175,7 +176,10 @@ def _resolve(root: Path, rel: str, follow_last: bool = True) -> Path:
 def _read_text(root: Path, rel: str) -> str | None:
     path = _resolve(root, rel)
     try:
-        return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else None
+        # Not is_file(): since Python 3.14 it says False for a file behind a folder that refuses, too.
+        return path.read_text(encoding="utf-8", errors="replace") if stat.S_ISREG(path.stat().st_mode) else None
+    except (FileNotFoundError, NotADirectoryError):
+        return None
     except OSError as error:  # a file that is there and cannot be read must not count as good
         raise IsoError(f"cannot read {path}: {error.strerror}") from error
 

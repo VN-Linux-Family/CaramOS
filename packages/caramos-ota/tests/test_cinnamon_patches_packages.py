@@ -263,7 +263,7 @@ class RunsOnPackagesTests(MachineTestCase):
         """The Update Center asks as the user: what they may not look at counts as not there, and never raises."""
 
         root = self.machine(ledger=SEEDED, marker=True)
-        real_stat = os.stat
+        real_stat, real_read = os.stat, Path.read_text
         for name, denied, expected in (("the ledger's", (LEDGER,), True), ("both", (LEDGER, MARKER), False)):
             hidden = {str(root / path) for path in denied}
 
@@ -272,7 +272,12 @@ class RunsOnPackagesTests(MachineTestCase):
                     raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
                 return real_stat(path, *args, **kwargs)
 
-            with self.subTest(folders=name), mock.patch.object(os, "stat", side_effect=stat):
+            def read(path: Path, *args: object, **kwargs: object) -> str:
+                os.stat(path)
+                return real_read(path, *args, **kwargs)
+
+            with self.subTest(folders=name), mock.patch.object(os, "stat", side_effect=stat), \
+                    mock.patch.object(Path, "read_text", autospec=True, side_effect=read):
                 self.assertIs(expected, seed.runs_on_packages(root=root))
 
     def test_the_settings_package_is_not_the_test(self) -> None:

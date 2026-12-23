@@ -15,7 +15,7 @@ from pathlib import Path
 from unittest import mock
 
 from caramos_ota import logging_utils
-from caramos_ota_update.ledger import load_ledger, save_ledger
+from caramos_ota_update.ledger import MigrationLedgerError, load_ledger, save_ledger
 
 LEDGER = {
     "schema": 1,
@@ -48,6 +48,17 @@ class SaveLedgerTests(unittest.TestCase):
         self.assertEqual(EXPECTED, self.path.read_text(encoding="utf-8"))
         self.assertEqual(LEDGER, load_ledger(self.path))
         self.assertEqual(["migrations.json"], os.listdir(self.path.parent))
+
+    def test_a_ledger_that_cannot_be_read_is_not_a_missing_one(self) -> None:
+        """A computer without a ledger is taken for a new one. Python 3.14's Path.exists() hides every error."""
+        self.assertIsNone(load_ledger(self.path))
+        save_ledger(LEDGER, self.path)
+        for error in (errno.EIO, errno.EACCES):
+            with self.subTest(error=errno.errorcode[error]), \
+                    mock.patch("os.stat", side_effect=OSError(error, os.strerror(error))), \
+                    mock.patch.object(Path, "read_text", side_effect=OSError(error, os.strerror(error))), \
+                    self.assertRaisesRegex(MigrationLedgerError, "cannot read migration ledger"):
+                load_ledger(self.path)
 
     def test_folder_without_fsync_is_no_failure(self) -> None:
         for error in (errno.EINVAL, errno.ENOTSUP, errno.EOPNOTSUPP):

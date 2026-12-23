@@ -300,7 +300,7 @@ def recomposed(deb: Path, package: str, folder: Path, later: str, *without: str,
             raise ValueError(f"{package} has {dropped} lines for {path}")
 
     def compose_again(tree: Path) -> None:
-        shutil.rmtree(tree / maintscripts.PATCHES_DIR)
+        shutil.rmtree(tree / maintscripts.PATCHES_DIR, ignore_errors=True)  # not every package has patches
         for name in (*SCRIPTS, "triggers"):
             (tree / "DEBIAN" / name).unlink(missing_ok=True)
         maintscripts.install(source, package, tree)

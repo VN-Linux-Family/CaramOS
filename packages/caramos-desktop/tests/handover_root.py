@@ -1039,8 +1039,8 @@ def system(root: HandoverRoot) -> dict[str, object]:
         path, _, recorded = line.strip().partition(" ")
         if recorded == "newconffile":
             # dpkg was killed between the file and its record, and says so until the package's next version. That does no
-            # harm while the file stays the same. A next version that changes it keeps the old content and lays its own
-            # beside it (.dpkg-dist), or dpkg asks: the cure belongs to the first later version that changes such a file.
+            # harm: that version's preinst knows the content from the installed postinst (lib/adopt.sh), so a changed
+            # file takes the place without a question or a .dpkg-dist, and one that a person deleted stays away.
             recorded = hashlib.md5(root.path(path).read_bytes()).hexdigest()
         conffiles.append(f"{path} {recorded}")
     ledger = root.path(f"{STATE}/migrations.json")

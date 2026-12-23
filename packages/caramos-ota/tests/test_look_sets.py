@@ -18,6 +18,7 @@ class LookSetsTests(unittest.TestCase):
         self.engine = Path(self.folder.name) / "engine.py"
         self.engine.write_text("")
         self.calls: list[list[str]] = []
+        self.enterContext(mock.patch.object(look_sets, "automatic_conditions", return_value=None))
 
     def tearDown(self) -> None:
         self.folder.cleanup()
@@ -42,6 +43,21 @@ class LookSetsTests(unittest.TestCase):
         self.engine.unlink()
         self.assertEqual([], look_sets.update_look_sets(self.engine, self.runner()))
         self.assertEqual([], self.calls)
+
+    def test_a_bad_moment_waits_unless_somebody_asked(self) -> None:
+        """On a phone's connection the sets of a look are not worth the person's money (M6 of the review of #475)."""
+
+        wait = mock.Mock(return_value=("metered", "the connection is metered"))
+        with mock.patch.object(look_sets, "automatic_conditions", wait), \
+                mock.patch.object(look_sets, "log_info") as info:
+            self.assertEqual([], look_sets.update_look_sets(self.engine, self.runner(out="icons/x\n"), by_hand=False))
+            self.assertEqual([], self.calls)
+            self.assertIn("metered", info.call_args.args[0])
+            self.assertEqual(["icons/x"], look_sets.update_look_sets(self.engine, self.runner(out="icons/x\n"),
+                                                                     by_hand=True))
+        wait.side_effect = RuntimeError("no systemd")     # never the end of the check
+        with mock.patch.object(look_sets, "automatic_conditions", wait), mock.patch.object(look_sets, "log_warn"):
+            self.assertEqual([], look_sets.update_look_sets(self.engine, self.runner(out="icons/x\n"), by_hand=False))
 
     def test_a_failure_is_logged_and_never_raised(self) -> None:
         with mock.patch.object(look_sets, "log_warn") as warn:

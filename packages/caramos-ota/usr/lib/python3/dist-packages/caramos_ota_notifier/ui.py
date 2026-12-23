@@ -395,7 +395,9 @@ def auto_updated_texts(result: dict[str, Any], *, can_restart: bool = False) -> 
         if can_restart:
             hint = " ".join((hint, _("Save your work first.")))
     else:
-        hint = _("Some changes show after you log in again.")
+        from .auto_update import after_update
+
+        hint = after_update(result)
     if result.get("waiting"):
         # Part of the update installed; the rest waits (caramos_ota.auto_update.install).
         return _("Part of the CaramOS update is installed"), _("The rest cannot install right now."), hint

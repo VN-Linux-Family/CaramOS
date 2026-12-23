@@ -301,6 +301,31 @@ class SystemTests(LayerCase):
                 self.assertEqual([f"/{name}"], self.not_allowed())
                 (self.upper / name).unlink()
 
+    def test_python_caches_of_a_program_in_libexec(self) -> None:
+        # Warpinator's postinst runs `py3compile -p warpinator /usr/libexec/warpinator`, its prerm py3clean: every Mint has
+        # these caches, no package lists them, and Mint's upgrade from 22.2 to 22.3 takes them away (seen 23/12).
+        for name in ("usr/libexec/warpinator/__pycache__/auth.cpython-312.pyc",
+                     "usr/libexec/warpinator/google/protobuf/__pycache__/__init__.cpython-312.pyc"):
+            self.on_the_computer(name)
+            self.gone(name)
+        self.assertEqual([], self.not_allowed())
+        for name in ("usr/libexec/warpinator/mine.py", "usr/libexec/__pycache__.txt"):
+            with self.subTest(name=name):
+                self.on_the_computer(name)
+                self.gone(name)
+                self.assertEqual([f"/{name}"], self.not_allowed())
+                (self.upper / name).unlink()
+
+    def test_the_plymouth_theme_that_a_postinst_writes(self) -> None:
+        # plymouth-theme-ubuntu-text's postinst writes it from ubuntu-text.plymouth.in with `lsb_release -rs`: Mint's upgrade
+        # to 22.3 writes it again (seen 23/12 on 22.2 Cinnamon).
+        self.on_the_computer("usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth")
+        self.on_the_copy("usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth")
+        self.assertEqual([], self.not_allowed())
+        self.on_the_computer("usr/share/plymouth/themes/mine/mine.plymouth")
+        self.on_the_copy("usr/share/plymouth/themes/mine/mine.plymouth")
+        self.assertEqual(["/usr/share/plymouth/themes/mine/mine.plymouth"], self.not_allowed())
+
     def test_every_change_is_counted(self) -> None:
         self.on_the_computer("usr/bin/vim.basic")
         self.gone("usr/bin/vim.basic")

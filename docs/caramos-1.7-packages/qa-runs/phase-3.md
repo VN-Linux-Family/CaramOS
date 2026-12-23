@@ -89,7 +89,7 @@ Cần chạy trên máy ảo trong cùng việc đó:
 - App Center về trong lần kiểm tra OTA đầu tiên, và biểu tượng trống của W7 mất đi.
 - Số phiên bản: bản thử vẫn ghi 1.6.0, bản thật phải ghi 1.7.0 ở `os-release`, màn đăng nhập và GRUB.
 - Một lần cập nhật OTA thật trên máy đã chuyển.
-- So lại với ISO phát hành, thêm bản Xfce. Các khóa ở mục "Comes with 3 T11b" của `golden-allow.txt`, nếu vẫn còn dòng nào, phải so cả giá trị.
+- So lại với ISO phát hành, thêm bản Xfce. Mục "Comes with 3 T11b" của `golden-allow.txt` đã bỏ trong 3 T11b, xem phần dưới.
 
 ### Chưa chạy
 
@@ -98,3 +98,46 @@ Cần chạy trên máy ảo trong cùng việc đó:
 - Khôi phục Timeshift từ cửa sổ trên desktop: chỉ thử từ màn hình chữ.
 - 22.0 Xfce, 22.1 Cinnamon và 22.2 Xfce.
 - Card đồ họa thật, Wi-Fi và máy in: máy ảo không có.
+
+## Lần chạy 23 và 24/12/2026 (Task 11b)
+
+### Chạy bằng gì
+
+- Bản dựng thử `1.7.0~test41` tới `~test45`, dựng từ một nhánh gộp cục bộ: nhánh của PR này, `caramos-1.7-packages` mới nhất (đã có #469 và #464), cộng #473 (lúc đó còn mở, nay đã gộp). Không có #473 thì không máy Mint nào chuyển được (F1 bên dưới).
+- Kho apt có ký trong phòng máy, đóng vai PPA thử như ở Task 11. Máy ảo 4 GB RAM, 2 CPU.
+- Máy cài từ ISO 1.7 chưa dựng lại được (đĩa gốc đang bị việc khác giữ), nên so với ảnh 25 và bản chụp `170c-iso23` của Task 11.
+
+### Kết quả
+
+| Máy | Việc | Kết quả |
+|---|---|---|
+| 22.3 Xfce | Chuyển, đăng nhập lần đầu | **Đạt.** Nền tối, lịch âm trên thanh tác vụ, màn chào của CaramOS, bước "Giao diện" hỏi "Chọn giao diện quen thuộc". Giống tài khoản đầu tiên của máy cài từ ISO, chỉ thiếu bước "Ứng dụng": App Center về trong lần kiểm tra hằng ngày (W7). |
+| 22.3 Xfce | Đăng nhập lần hai | **Đạt.** Không hỏi lại, giao diện giữ nguyên. |
+| 22.3 Xfce | Đăng nhập lần đầu bằng xrdp | **Đạt**, sau một lần hỏng vì máy chủ quá tải (F2). Phiên xrdp có `DESKTOP_SESSION=xfce`, tài khoản được chuyển, có thanh tác vụ của CaramOS, được hỏi giao diện ngay trong cửa sổ RDP. Tài khoản tạo sau khi chuyển, đăng nhập lần đầu bằng xrdp, cũng có giao diện tối và màn chào như máy cài từ ISO. W15 đã sửa. |
+| 22.3 Xfce | Lấy lại giao diện Mint | **Đạt.** Giao diện Mint, không hỏi, cả ở lần đăng nhập sau. Tài khoản trước đó không có bộ gõ vẫn gõ "Tiếng Việt" bằng Lotus. |
+| 22.3 Cinnamon, có tài khoản Bamboo và Unikey | Chuyển, đăng nhập lần đầu | **Đạt.** Được hỏi, nền tối, lịch âm. Những gì của người dùng mà việc chuyển vẫn giữ (Firefox mở PDF, mục tự chạy riêng) vẫn còn. |
+| 22.3 Cinnamon | Unikey sau khi lấy lại giao diện Mint (W17) | **Đạt.** Gõ "Tiếng Việt" bằng Unikey ở hai lần đăng nhập liền, `~/.config` không có gì mới của Lotus. W17 đã sửa, nay xem trên máy. |
+| 22.2 Cinnamon | Chuyển | **Đạt sau khi sửa F3.** Hai lần chạy thử trước bị từ chối. Chuyển xong được hỏi giao diện. 28 khóa của giao diện bằng đúng máy cài từ ISO, nên mục "Comes with 3 T11b" của `golden-allow.txt` được bỏ. |
+| 22.2 Cinnamon | W13 | **Đã rõ nguyên nhân.** Xem bên dưới. |
+
+### W13: vì sao Trình quản lý cập nhật che trang kết quả
+
+Không phải do gói `mintupdate` mới tự mở lại như Task 11 đoán. Không có tiến trình mới nào; cửa sổ là của `mintUpdate` chạy từ lúc đăng nhập (23:09:38, cha là systemd). Trên máy chưa bao giờ đi hết trang chào của Trình quản lý cập nhật (`show-welcome-page` vẫn là `true`), chương trình tự cấm cập nhật. Lần làm mới tự động đầu tiên đến sau `refresh-minutes` (10 phút), thấy đang bị cấm thì gọi `show_window()`. Lần này cửa sổ hiện lúc 23:19:42, đúng 10 phút sau khi đăng nhập, giữa lúc đang chạy thử trên bản sao, chưa đụng gì tới máy.
+
+Vì vậy `present()` một lần chỉ đủ khi trang kết quả đến sau mốc 10 phút đó (lần này kết quả đến lúc 23:54 và nằm trên, ảnh 13). Nếu chuyển xong trước mốc đó, thường gặp với 22.3 vì chỉ mất 2 phút, thì Trình quản lý cập nhật vẫn hiện ra sau và che nút "Khởi động lại", như ảnh 32 của Task 11. Trang báo chạy thử chưa ổn thì không bao giờ được đưa lên trước: lần này nó đến lúc 23:22, sau cửa sổ của Mint, mà vẫn nằm dưới (ảnh 15). Lỗi này không sửa ở đây, xem mục "Cần anh quyết" trong PR.
+
+### Lỗi tìm thấy
+
+| Số | Mức | Lỗi | Tình trạng |
+|---|---|---|---|
+| F3 | Nghiêm trọng | Chạy thử từ chối mọi máy Mint 22.0 tới 22.2: Mint nâng lên 22.3 thì xóa bộ nhớ đệm Python của Warpinator trong `/usr/libexec` và viết lại `ubuntu-text.plymouth`, mà không gói nào ghi tên hai loại tệp này | Đã sửa trong PR này, có test. Xem trên 22.2 Cinnamon: lần chạy thử thứ ba qua |
+| F1 | Nghiêm trọng | Khi đã có cả #469 và #464: chạy thử từ chối mọi tài khoản chưa tắt hẳn màn chào của Mint, vì `convert.places()` không ghi `~/.linuxmint/mintwelcome/norun.flag`. Ba test `PlacesTests` của nhánh chung đỏ vì lỗi này | Đã sửa trong #473, nay đã gộp. Dấu `first-run` của PR này cũng có trong `places()` |
+| F2 | Vừa | Máy quá tải: `timeout 60` dừng `user-steps` sau khi đã đóng dấu nhưng trước khi ghi dấu `first-run`. Tài khoản đó không được hỏi giao diện, và còn sót một tệp `.first-run.caramos-new-N` | Chưa sửa. Gặp một lần, lúc máy chủ chậm tới mức mỗi dòng log cách nhau 4 giây |
+
+Thấy thêm, không phải lỗi của gói: tài khoản do `seed-person.sh` tạo ngoài phiên có `user-dirs.locale` là C, nên mỗi lần đăng nhập Mint hỏi đổi tên thư mục sang tiếng Việt. Trên Cinnamon, màn chào mở thẳng vào bước "Giao diện" vì Driver Check đã kiểm tra lần đầu trước đó. Trên 22.2, 14 khóa trợ năng và `input-sources` có giá trị bằng mặc định do Cinnamon của Mint 22.2 ghi ra, người dùng không thấy khác gì.
+
+### Còn phải chạy lại lúc phát hành
+
+- So với ISO phát hành, cả bản Xfce, khi đĩa gốc `caramos17c/x` được thả ra.
+- Chuyển một máy 22.0 và 22.1 sau khi sửa F3.
+- Kho apt thật (PPA thử, PPA chính) với chìa thật.

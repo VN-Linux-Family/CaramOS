@@ -143,6 +143,10 @@ def autostart(hotplug: bool = False) -> int:
     71-caramos-capt-printers.rules asks for it when a Canon CAPT printer without a driver is plugged in.
     """
 
+    from caramos_ota import look_chooser
+
+    if not hotplug and look_chooser.before_conversion():
+        return 0
     # No UbuntuDrivers here: loading the APT cache at every login would cost a second or two.
     scanner = make_scanner()
     snapshot = scanner.snapshot()
@@ -154,8 +158,6 @@ def autostart(hotplug: bool = False) -> int:
         # CaramOS's welcome shows the first check as its step 1, then the look chooser (spec
         # 2026-12-20-first-login-welcome-design.md): wait for it, then read the state again. Saved by the welcome:
         # nothing more to show. Not saved (no welcome, it crashed, another desktop): this window, as before.
-        from caramos_ota import look_chooser
-
         look_chooser.wait(need_mark=False)
         previous = user_state.load(path)
         if previous.first_check_done:

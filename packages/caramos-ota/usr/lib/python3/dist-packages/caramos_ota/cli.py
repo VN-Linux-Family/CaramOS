@@ -387,9 +387,10 @@ def finish_outside_packages() -> None:
 
 def offer_what_is_left(*, unattended: bool) -> None:
     """After a run in which part of the update waits: state.json offers only what is left, detected again from what
-    the runner wrote there (this process holds an older copy). A run by hand also settles a failed automatic try:
-    it got past the failure, or the step that failed now waits, and the automatic update tries the rest again. An
-    automatic run records its own try (auto_update.install)."""
+    the runner wrote there (this process holds an older copy). A run by hand also settles a failed automatic try, also
+    one that a later check has only recorded as FAILED_BEFORE: it got past the failure, or the step that failed now
+    waits, and the automatic update tries the rest again. An automatic run records its own try (auto_update.install).
+    """
 
     try:
         state = load_state()
@@ -401,10 +402,10 @@ def offer_what_is_left(*, unattended: bool) -> None:
         auto_update.record_turn()   # this run wrote last_check too, as a check does
     last = state.get(auto_update.STATUS_KEY)
     left = state.get("available_update")
-    if unattended or not isinstance(last, dict) or last.get("outcome") != auto_update.FAILED:
+    if unattended or not isinstance(last, dict) or not auto_update.has_failed(last):
         return
     if isinstance(left, dict):
-        auto_update.record(auto_update.SKIPPED, left, *auto_update.pending_wait(state))
+        auto_update.record(auto_update.SKIPPED, left, *auto_update.pending_wait(state), step_failed=False)
         log_info("The failed automatic try is settled: part of the update waits")
 
 

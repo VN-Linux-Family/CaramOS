@@ -302,16 +302,27 @@ class RowsTest(unittest.TestCase):
                 self.assertEqual(row.base, rebuild_alerts.base_of(REPO / row.makefile))
         opensc = (REPO / "packages/opensc/Makefile").read_text(encoding="utf-8")
         self.assertIn(f"\nUBUNTU_VERSION := {rows['opensc'].base}\n", opensc)
-        # xfdesktop4's base is the top of its changelog without +caramosN, as its Makefile says too.
-        top = (REPO / "packages/xfdesktop4/debian/changelog").read_text(encoding="utf-8").splitlines()[0]
-        version = re.match(r"\S+ \((\S+)\)", top).group(1)
-        self.assertEqual(re.sub(r"\+caramos\d+$", "", version), rows["xfdesktop4"].base)
+        # Their base is the top of their changelog without +caramosN, as their Makefiles say too.
+        for name in ("xfdesktop4", "xfce4-panel"):
+            with self.subTest(name):
+                top = (REPO / f"packages/{name}/debian/changelog").read_text(encoding="utf-8").splitlines()[0]
+                version = re.match(r"\S+ \((\S+)\)", top).group(1)
+                self.assertEqual(re.sub(r"\+caramos\d+$", "", version), rows[name].base)
+
+    def test_the_next_ubuntu_update_of_the_panel_alerts(self) -> None:
+        row = {row.source: row for row in rebuild_alerts.alert_rows()}["xfce4-panel"]
+        for version, alerts in (("4.18.4-1build2", 0), (row.base, 0), ("4.18.4-1ubuntu0.2", 1)):
+            with self.subTest(version):
+                ubuntu = {"xfce4-panel": [_source(version, "Security")]}
+                self.assertEqual(len(rebuild_alerts.check([row], ubuntu=ubuntu, mint=_mint(), pins=PINS)), alerts)
+                # What the alert stands for: apt takes the higher version, so such an update replaces the rebuild.
+                self.assertEqual(rebuild_alerts._newer(version, f"{row.base}+caramos1"), bool(alerts))
 
     def test_veyon_row_follows_its_own_build(self) -> None:
         # The probe of 21/12/2026: noble carries veyon 4.7.5, below the 4.11 build CaramOS ships, so it gets a row whose
         # base is that build's version, not Ubuntu's (research/rebuild-alerts.md).
         rows = {row.source: row for row in rebuild_alerts.alert_rows()}
-        self.assertEqual(list(rows), ["opensc", "xfdesktop4", "veyon"])
+        self.assertEqual(list(rows), ["opensc", "xfdesktop4", "xfce4-panel", "veyon"])
         veyon = rows["veyon"]
         self.assertEqual(veyon.makefile, "packages/veyon/4.11/Makefile")
         top = (REPO / "packages/veyon/4.11/debian/changelog").read_text(encoding="utf-8").splitlines()[0]

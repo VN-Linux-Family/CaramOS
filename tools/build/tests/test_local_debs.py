@@ -110,6 +110,7 @@ class LocalDebsTests(unittest.TestCase):
         self.package("caramos-gtk-trim", "1.0.0", distribution="UNRELEASED")
         self.package("xfce4-docklike-plugin", "0.4.2-0caramos2")
         self.package("xfdesktop4", "4.18.1-1build3+caramos1", "xfdesktop4", "xfdesktop4-data")
+        self.package("xfce4-panel", "4.18.4-1ubuntu0.1+caramos1", "xfce4-panel", "libxfce4panel-2.0-4")
 
     # --- The small repository ---
 
@@ -166,7 +167,9 @@ class LocalDebsTests(unittest.TestCase):
                                          ("caramos-gtk-trim", "caramos-gtk-trim", "1.0.0"),
                                          ("xfce4-docklike-plugin", "xfce4-docklike-plugin", "0.4.2-0caramos2"),
                                          ("xfdesktop4", "xfdesktop4", "4.18.1-1build3+caramos1"),
-                                         ("xfdesktop4", "xfdesktop4-data", "4.18.1-1build3+caramos1")):
+                                         ("xfdesktop4", "xfdesktop4-data", "4.18.1-1build3+caramos1"),
+                                         ("xfce4-panel", "xfce4-panel", "4.18.4-1ubuntu0.1+caramos1"),
+                                         ("xfce4-panel", "libxfce4panel-2.0-4", "4.18.4-1ubuntu0.1+caramos1")):
             self.deb(self.packages / folder / "build", package, version)
 
     # --- Calls ---
@@ -229,7 +232,8 @@ class LocalDebsTests(unittest.TestCase):
                      "caramos-artwork_0.1_all.deb", *(f"{name}_1.7.0~test0-0caramos1_all.deb" for name in DESKTOP)])
     XFCE = ["xfce4-caramos-plugin_2.21.0_all.deb", "caramos-gtk-trim_1.0.0_all.deb",
             "xfce4-docklike-plugin_0.4.2-0caramos2_all.deb", "xfdesktop4_4.18.1-1build3+caramos1_all.deb",
-            "xfdesktop4-data_4.18.1-1build3+caramos1_all.deb"]
+            "xfdesktop4-data_4.18.1-1build3+caramos1_all.deb", "xfce4-panel_4.18.4-1ubuntu0.1+caramos1_all.deb",
+            "libxfce4panel-2.0-4_4.18.4-1ubuntu0.1+caramos1_all.deb"]
 
     def test_repository_holds_the_edition(self) -> None:
         self.xfce_debs()

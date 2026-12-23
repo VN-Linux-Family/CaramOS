@@ -1,0 +1,147 @@
+Origin: upstream, https://gitlab.xfce.org/xfce/xfce4-panel/-/commit/87d0bb94602021921cdb2692837714a24be7623a
+Author: Gael Bonithon <gael@xfce.org>
+Date: Fri, 22 Dec 2023 23:37:39 +0100
+Bug-Ubuntu: https://bugs.launchpad.net/ubuntu/+source/xfce4-panel/+bug/2064846
+Subject: [PATCH] Fix memory management of GTypeModules
+
+Finalizing a module containing types and/or interfaces implementations
+is no longer possible as of glib 2.79.0. See
+https://gitlab.gnome.org/GNOME/glib/-/merge_requests/3779
+
+(cherry picked from commit 823bb38136377ec7e8a640279a9d22585efb339f)
+---
+ panel/panel-module.c     | 37 ++++++++++++++++---------------------
+ wrapper/wrapper-module.c | 20 ++++++++++++++------
+ 2 files changed, 30 insertions(+), 27 deletions(-)
+
+diff --git a/panel/panel-module.c b/panel/panel-module.c
+index 02a7b2538..b0af8c992 100644
+--- a/panel/panel-module.c
++++ b/panel/panel-module.c
+@@ -43,7 +43,6 @@ typedef enum _PanelModuleUnique  PanelModuleUnique;
+ 
+ 
+ static void      panel_module_dispose          (GObject          *object);
+-static void      panel_module_finalize         (GObject          *object);
+ static gboolean  panel_module_load             (GTypeModule      *type_module);
+ static void      panel_module_unload           (GTypeModule      *type_module);
+ static void      panel_module_plugin_destroyed (gpointer          user_data,
+@@ -120,7 +119,6 @@ panel_module_class_init (PanelModuleClass *klass)
+ 
+   gobject_class = G_OBJECT_CLASS (klass);
+   gobject_class->dispose = panel_module_dispose;
+-  gobject_class->finalize = panel_module_finalize;
+ 
+   gtype_module_class = G_TYPE_MODULE_CLASS (klass);
+   gtype_module_class->load = panel_module_load;
+@@ -151,29 +149,26 @@ panel_module_init (PanelModule *module)
+ 
+ static void
+ panel_module_dispose (GObject *object)
+-{
+-  /* Do nothing to avoid problems with dispose in GTypeModule when
+-   * types are registered.
+-   *
+-   * For us this is not a problem since the modules are released when
+-   * everything is destroyed. So we really want that last unref before
+-   * closing the application. */
+-}
+-
+-
+-
+-static void
+-panel_module_finalize (GObject *object)
+ {
+   PanelModule *module = PANEL_MODULE (object);
+ 
+-  g_free (module->filename);
+-  g_free (module->display_name);
+-  g_free (module->comment);
+-  g_free (module->icon_name);
+-  g_free (module->api);
++  if (module->api != NULL)
++    {
++      g_free (module->filename);
++      g_free (module->display_name);
++      g_free (module->comment);
++      g_free (module->icon_name);
++      g_free (module->api);
++      module->api = NULL;
++      if (module->plugin_type != G_TYPE_NONE)
++        {
++          /* a module containing type implementations must exist forever */
++          g_object_ref (module);
++          return;
++        }
++    }
+ 
+-  (*G_OBJECT_CLASS (panel_module_parent_class)->finalize) (object);
++  G_OBJECT_CLASS (panel_module_parent_class)->dispose (object);
+ }
+ 
+ 
+diff --git a/wrapper/wrapper-module.c b/wrapper/wrapper-module.c
+index b08be16d1..bae922d36 100644
+--- a/wrapper/wrapper-module.c
++++ b/wrapper/wrapper-module.c
+@@ -45,8 +45,8 @@ struct _WrapperModule
+ {
+   GTypeModule __parent__;
+ 
+-  /* module library */
+   GModule *library;
++  GType plugin_type;
+ };
+ 
+ 
+@@ -74,7 +74,7 @@ wrapper_module_class_init (WrapperModuleClass *klass)
+ static void
+ wrapper_module_init (WrapperModule *module)
+ {
+-  /* foo */
++  module->plugin_type = G_TYPE_NONE;
+ }
+ 
+ 
+@@ -82,7 +82,16 @@ wrapper_module_init (WrapperModule *module)
+ static void
+ wrapper_module_dispose (GObject *object)
+ {
+-  /* do nothing */
++  WrapperModule *module = WRAPPER_MODULE (object);
++
++  if (module->plugin_type != G_TYPE_NONE)
++    {
++      /* a module containing type implementations must exist forever */
++      g_object_ref (module);
++      return;
++    }
++
++  G_OBJECT_CLASS (wrapper_module_parent_class)->dispose (object);
+ }
+ 
+ 
+@@ -128,7 +137,6 @@ wrapper_module_new_provider (WrapperModule  *module,
+   GtkWidget           *plugin = NULL;
+   PluginConstructFunc  construct_func;
+   PluginInitFunc       init_func;
+-  GType                type;
+ 
+   panel_return_val_if_fail (WRAPPER_IS_MODULE (module), NULL);
+   panel_return_val_if_fail (module->library != NULL, NULL);
+@@ -140,10 +148,10 @@ wrapper_module_new_provider (WrapperModule  *module,
+       (gpointer) &init_func) && init_func != NULL)
+     {
+       /* initialize the plugin */
+-      type = (init_func) (G_TYPE_MODULE (module), NULL);
++      module->plugin_type = (init_func) (G_TYPE_MODULE (module), NULL);
+ 
+       /* create the object */
+-      plugin = g_object_new (type,
++      plugin = g_object_new (module->plugin_type,
+                              "name", name,
+                              "unique-id", unique_id,
+                              "display-name", display_name,
+-- 
+GitLab
+

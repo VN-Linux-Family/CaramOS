@@ -117,7 +117,7 @@ CaramOS/
 │   ├── caramos-ota/                 # Update Center and tools; migrations for 1.x computers
 │   ├── xfce4-caramos-plugin/        # Xfce panel plugins
 │   ├── caramos-app-center/          # App Center (git submodule: VN-Linux-Family/CaramOS-app-center)
-│   └── ...                          # Other packages CaramOS rebuilds (fcitx5, xfdesktop4, fastfetch...)
+│   └── ...                          # Other packages CaramOS rebuilds (fcitx5, xfdesktop4, xfce4-panel, fastfetch...)
 ├── tools/build/                     # Image checks, local repository, test-build stamping, image-files.tsv
 ├── docs/                            # Release docs; docs/caramos-1.7-packages/ is the design of 1.7
 ├── assets/                          # Logo, banner, screenshots
@@ -165,6 +165,7 @@ The Xfce edition:
 ```bash
 make -C packages/xfce4-caramos-plugin deb    # on the host; it uses Docker
 make -C packages/caramos-gtk-trim deb        # only while this package is not on the PPA
+make -C packages/xfce4-panel deb             # only while this package is not on the PPA
 MINT_EDITION=xfce make build
 ```
 

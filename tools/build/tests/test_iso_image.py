@@ -83,6 +83,8 @@ def good_root(base: Path, edition: str = "cinnamon", version: str = "1.7.0") -> 
         stanzas += [
             stanza("xfdesktop4", "4.18.1-1build3+caramos1"),
             stanza("xfdesktop4-data", "4.18.1-1build3+caramos1"),
+            stanza("xfce4-panel", "4.18.4-1ubuntu0.1+caramos1"),
+            stanza("libxfce4panel-2.0-4", "4.18.4-1ubuntu0.1+caramos1"),
             stanza("xfce4-caramos-plugin", iso_image.plugin_version()),
             stanza("xfce4-docklike-plugin"),
         ]

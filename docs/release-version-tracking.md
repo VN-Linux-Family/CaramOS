@@ -71,9 +71,10 @@ Quy tắc:
 - **Không dùng đuôi `-0caramosN` (N từ 2 trở lên) cho thay đổi tới máy người dùng.** Đuôi này chỉ dành cho lần dựng lại gói khi Launchpad dựng hỏng mà nội dung trên máy không đổi.
   - Lý do: bản 1.5.2 đã lên PPA bảy lần (`1.5.2-0caramos1` tới `0caramos7`). Máy nào cũng ghi 1.5.2, và không ai biết máy đã nhận những bản sửa nào.
   - Từ 1.0.x tới 1.4.0, mỗi lần sửa đều có số mới, ví dụ 1.3.5 lên 1.3.6, 1.3.10 lên 1.3.11.
-- **`make -C packages/caramos-ota prepare-release VERSION=1.5.2.1`** làm hai việc qua `tools/prepare-release.py`, công cụ nhận số có 2 tới 4 phần:
+- **`make -C packages/caramos-ota prepare-release VERSION=1.5.2.1`** làm ba việc qua `tools/prepare-release.py`, công cụ nhận số có 2 tới 4 phần. Có một tệp không ghi được thì không tệp nào đổi:
   - ghi `PRODUCT_VERSION` trong `caramos_ota/release_metadata.py`;
-  - ghi mục changelog `1.5.2.1-0caramos1`; từ 1.7.0 ghi cả vào changelog của `caramos-desktop`.
+  - ghi mục changelog `1.5.2.1-0caramos1`; từ 1.7.0 ghi cả vào changelog của `caramos-desktop`;
+  - ghi danh sách gói lẻ của bản này, `caramos_ota/ppa_packages.json` (`tools/ppa-packages.py`), theo PPA chính và changelog của từng gói, nên cần mạng. Gói lẻ nào đã có trên PPA mà changelog còn `UNRELEASED` thì lệnh dừng, kể cả với bản sửa nóng ([packages/README.md](../packages/README.md)).
 - **Phía máy người dùng:**
   - Máy cập nhật xong thì `/etc/caramos-release` ghi `VERSION=1.5.2.1`, và thông báo hiện "CaramOS đã cập nhật lên 1.5.2.1".
   - dpkg xếp `1.5.2.1-0caramos1` sau mọi bản `1.5.2-0caramosN`.

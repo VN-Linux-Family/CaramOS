@@ -37,8 +37,10 @@ EXACT = {
     ("word", "offer-title"): "Chuyển máy này sang CaramOS",
     ("word", "offer-lead"): "Linux Mint trên máy sẽ thành CaramOS 1.7. Bạn không phải cài lại máy.",
     ("word", "snapshot"): "Tạo bản sao lưu bằng Timeshift trước khi đổi",
-    ("word", "no-timeshift"): "Máy chưa bật sao lưu Timeshift. Nếu không có bản sao lưu, muốn quay về Mint như cũ thì "
-                              "phải cài lại.",
+    # M1 of the review: in the words of way 3 of data/cach-quay-lai.txt (Task 6), not "phải cài lại".
+    ("word", "no-timeshift"): "Máy chưa bật sao lưu Timeshift. Không có bản sao lưu thì bạn vẫn đưa được cả máy về "
+                              "Linux Mint, kèm giao diện và bộ gõ cũ. Riêng bộ gõ fcitx5 và vài gói khác do CaramOS "
+                              "dựng lại thì vẫn ở trên máy cho tới khi Mint có bản mới hơn.",
     ("word", "open-timeshift"): "Mở Timeshift",
     ("word", "later"): "Để sau",
     ("word", "start"): "Bắt đầu",
@@ -73,8 +75,10 @@ def every_text(lang: str) -> list[str]:
              "removes": ["synaptic", "gdebi"], "download_bytes": 850_000_000, "disk_bytes": 2_900_000_000,
              "problems": [{"code": code, "detail": DETAILS.get(code, ""), "stops": True} for code in CODES["problem"]]}
     found = [texts.word(lang, key, command="x", path="/p", reason="r", stage="s", percent="1", names="n", it="i",
-                        download="d", space="s", size="z")
+                        download="d", space="s", size="z", release="22.1", name="n")
              for key in texts.WORDS[lang]]
+    found += texts.changes(lang, "offline\nheld: firefox\n+ a\n- b\nremoves: c")
+    found.append(texts.no_timeshift(lang, {"upgrade_first": True, "release": "22.1"}))
     found += [texts.flat(line) for line in texts.offer_lines(lang, offer)]
     for item in texts.offer_problems(lang, offer):
         for sentence, command, _ in item:
@@ -124,7 +128,7 @@ class CodeTests(unittest.TestCase):
                 self.assertEqual(found, words)
         results = {"stopped": "Máy vẫn là Linux Mint như cũ.",
                    "fetch-failed": "Chưa tải đủ, máy vẫn là Linux Mint như cũ. Phần đã tải được giữ lại.",
-                   "undone": "Chưa chuyển được, máy vẫn là Linux Mint. Các tệp của bạn đã trở về chỗ cũ. Vài phần mềm "
+                   "undone": "Chưa chuyển được, máy vẫn là Linux Mint. Các nguồn phần mềm của bạn đã trở về chỗ cũ. Vài phần mềm "
                              "vừa cài thêm có thể vẫn còn trên máy, bạn xem tên ở phần Chi tiết.",
                    "upgraded-only": "Máy đã lên Linux Mint 22.3 nhưng chưa chuyển sang CaramOS.",
                    "converted": "Máy đã là CaramOS", "half": "Chưa chuyển xong"}
@@ -222,6 +226,47 @@ class CodeTests(unittest.TestCase):
     def test_half_that_no_start_finishes(self) -> None:
         self.assertIn("máy sẽ tự làm nốt", texts.result("vi", "half")[1])
         self.assertNotIn("tự làm nốt", texts.result("vi", "half", by_itself=False)[1])
+
+
+    def test_changed_offer(self) -> None:
+        """M6 of the review: the difference that the engine sends after a yes, in words."""
+        detail = "offline\nheld: firefox\n+ caramos-extra\n- fcitx5\nremoves: gdebi\nsomething new"
+        for lang in texts.LANGUAGES:
+            for terminal in (True, False):
+                with self.subTest(lang=lang, terminal=terminal):
+                    title, body = texts.result(lang, "stopped", detail, changed=True, terminal=terminal)
+                    self.assertEqual(title, texts.RESULT_WORDS[lang]["stopped"][0])
+                    self.assertEqual(body, texts.word(lang, "new-offer" if terminal else "new-offer-window"))
+                    lines = texts.result_details("stopped", detail, lang=lang, changed=True, terminal=terminal)
+                    again = "" if terminal else "again-open"
+                    self.assertIn(texts.problem(lang, "offline", "", terminal=terminal, again=again)[0], lines)
+                    self.assertNotIn(texts.word(lang, "again"), lines)
+                    self.assertIn("sudo apt-mark unhold firefox", lines)
+                    self.assertIn(texts.problem(lang, "removes", "gdebi", terminal=terminal, again=again)[0], lines)
+                    self.assertIn("something new", lines)
+                    for raw in ("held:", "+ caramos", "- fcitx5", "removes:"):
+                        self.assertNotIn(raw, lines)
+        self.assertEqual(texts.result("vi", "stopped", "E: x"), ("Máy vẫn là Linux Mint như cũ.", ""))
+        self.assertEqual(texts.result_details("stopped", "E: x"), "E: x")
+
+    def test_no_timeshift_names_what_stays(self) -> None:
+        """M1 of the review: a computer below 22.3 also stays on 22.3."""
+        self.assertEqual(texts.no_timeshift("vi", {"release": "22.3"}), texts.word("vi", "no-timeshift"))
+        self.assertEqual(texts.no_timeshift("vi", {"upgrade_first": True, "release": "22.1"}),
+                         texts.word("vi", "no-timeshift") + " Máy cũng ở lại Linux Mint 22.3, không về lại Linux Mint "
+                                                            "22.1 được.")
+        self.assertIn("cannot return to 22.0", texts.no_timeshift("en", {"upgrade_first": True, "release": "22.0"}))
+
+    def test_terminal_answers(self) -> None:
+        """I3 of the review: the same words are a yes or a no in both languages."""
+        self.assertEqual(texts.answer("Có"), True)
+        self.assertEqual(texts.answer(" co\u0301 "), True)
+        for word in ("có", "co", "c", "y", "yes", "ok", "OK"):
+            self.assertIs(texts.answer(word), True, word)
+        for word in ("không", "khong", "k", "n", "no", "KHÔNG"):
+            self.assertIs(texts.answer(word), False, word)
+        for word in ("", "x", "cos", "nope", "có lẽ"):
+            self.assertIsNone(texts.answer(word), word)
 
 
 class LanguageTests(unittest.TestCase):

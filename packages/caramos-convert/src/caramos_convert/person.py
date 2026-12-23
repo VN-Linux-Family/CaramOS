@@ -22,6 +22,9 @@ KEEP = ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SES
         "XDG_DATA_DIRS", "LANG", "LANGUAGE", "LC_ALL", "HOME", "USER", "PATH")
 DEFAULT_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 GRAPHICAL = ("x11", "wayland")
+# The computer's language, for a person whose user manager does not answer (Debian's place; systemd reads it too).
+SYSTEM_LOCALE = Path("/etc/default/locale")
+LANGUAGE_NAMES = ("LANG", "LANGUAGE", "LC_ALL")
 
 
 @dataclass(frozen=True)
@@ -98,6 +101,11 @@ def environment(uid: int, name: str, *, display: str = "") -> dict[str, str]:
         home = entry.pw_dir
     except KeyError:
         home = f"/home/{name}"
+    if not any(values.get(key) for key in LANGUAGE_NAMES):
+        # Without it a Vietnamese computer would get the window in English (M2 of the review).
+        lang = system_lang() or os.environ.get("LANG", "")
+        if lang:
+            values["LANG"] = lang
     values.setdefault("HOME", home)
     values.setdefault("USER", name)
     values.setdefault("PATH", DEFAULT_PATH)
@@ -108,6 +116,16 @@ def environment(uid: int, name: str, *, display: str = "") -> dict[str, str]:
     if "XAUTHORITY" not in values and os.path.exists(os.path.join(values["HOME"], ".Xauthority")):
         values["XAUTHORITY"] = os.path.join(values["HOME"], ".Xauthority")
     return values
+
+
+def system_lang() -> str:
+    """LANG of /etc/default/locale, or an empty string."""
+    try:
+        text = SYSTEM_LOCALE.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    value = _properties(text).get("LANG", "").strip()
+    return value.strip('"\'')
 
 
 def scope_command(argv: list[str], *, user: bool = False) -> list[str]:

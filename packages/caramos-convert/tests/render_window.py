@@ -53,6 +53,8 @@ PAGES: list[tuple[str, list[dict], str | None]] = [
                      "by_itself": False}], None),
     ("undone", [{"type": "result", "ok": False, "code": "undone", "detail": "fcitx5\nplank", "way_back": ""}], None),
     ("stopped", [{"type": "result", "ok": False, "code": "stopped", "detail": "", "way_back": ""}], None),
+    ("stopped-changed", [{"type": "result", "ok": False, "code": "stopped", "changed": True, "way_back": "",
+                          "detail": "disk: / 4200000000 1700000000\n+ caramos-extra\nremoves: gdebi"}], "details"),
     ("refused", [{"type": "result", "ok": False, "code": "lmde", "way_back": "",
                   "detail": "Máy này chạy LMDE, bản Linux Mint dựa trên Debian, nên không chuyển thẳng sang CaramOS "
                             "được. Bạn có thể tải file ISO ở caramos.vietnamlinuxfamily.net để cài mới.\n"
@@ -101,7 +103,12 @@ def render(out: Path, size: str, theme: str) -> None:
                 controller.press("start")
             for message in messages[1:]:
                 controller.handle(message)
-            if press and press != "start":
+            if press == "details":
+                # Opened, so that the picture shows what is in it.
+                for child in controller.body.get_children():
+                    if isinstance(child, Gtk.Expander):
+                        child.set_expanded(True)
+            elif press and press != "start":
                 controller.press(press)
             pump(0.2)
             allocation = controller.window.get_allocation()

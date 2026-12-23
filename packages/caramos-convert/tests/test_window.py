@@ -507,5 +507,141 @@ class PageTests(WindowCase):
             self.assertLessEqual(y, controller.window.get_allocated_height())
 
 
+
+class FixRoundTests(WindowCase):
+    """The review of Task 3 (task-3-review.md): I1, I2, M1, M4, M6 and M7."""
+
+    def test_timeshift_ending_changes_only_the_offer(self) -> None:
+        """I1: "Mở Timeshift" looks again when Timeshift ends, and only while the offer is the open question."""
+        def open_and_end(controller) -> None:
+            with mock.patch.object(window, "TIMESHIFT", (sys.executable, "-c", "import time; time.sleep(0.3)")):
+                controller.press("timeshift")
+            return None
+
+        controller, sent = self.make()
+        controller.handle({**OFFER, "timeshift": "off"})
+        open_and_end(controller)
+        pump(1.5)
+        self.assertEqual(sent, [{"answer": "check"}])
+        self.assertEqual(controller.page, "looking")
+        with self.subTest("Timeshift ends during the work"):
+            controller, sent = self.make()
+            controller.handle({**OFFER, "timeshift": "off"})
+            open_and_end(controller)
+            controller.press("start")
+            controller.handle({"type": "progress", "stage": "caramos", "done": 5, "total": 10})
+            pump(1.5)
+            self.assertEqual(sent, [{"answer": "start", "snapshot": False}])
+            self.assertEqual(controller.page, "progress")
+            self.assertNotIn("later", controller.buttons)
+        with self.subTest("Timeshift ends after the result"):
+            controller, sent = self.make()
+            controller.handle({**OFFER, "timeshift": "off"})
+            open_and_end(controller)
+            controller.press("start")
+            controller.handle(CONVERTED)
+            pump(1.5)
+            self.assertEqual(sent, [{"answer": "start", "snapshot": False}])
+            self.assertEqual(controller.page, "converted")
+            self.assertEqual(set(controller.buttons), {"restart", "restart-later", "save-way-back"})
+
+    def test_retry_after_the_engine_has_gone(self) -> None:
+        """I2: with the engine gone, "Thử lại" hands over to the menu entry, as the reminder does, and shows no work
+        that nobody does."""
+        for code in ("half", "fetch-failed", "internal"):
+            with self.subTest(code=code):
+                self.ran.clear()
+                controller, sent = self.make()
+                controller.handle({"type": "result", "ok": False, "code": code, "detail": "", "way_back": ""})
+                controller.end_of_pipe()
+                self.assertFalse(controller.closed)
+                controller.press("retry")
+                self.assertEqual(sent, [])
+                self.assertEqual(self.ran, [list(window.RETRY)])
+                self.assertTrue(controller.closed)
+                self.assertFalse(controller.inhibited)
+                self.assertNotEqual(controller.page, "progress")
+        self.assertEqual(list(window.RETRY), ["/usr/bin/caramos-convert", "--window"])
+
+        with self.subTest("the answer cannot be written"):
+            self.ran.clear()
+
+            def broken(_answer: dict) -> None:
+                raise BrokenPipeError(32, "Broken pipe")
+
+            controller = window.Controller(env=VI, send=broken, home=self.home, run=self.ran.append)
+            self.addCleanup(controller.window.destroy)
+            controller.handle({"type": "result", "ok": False, "code": "fetch-failed", "detail": "", "way_back": ""})
+            controller.press("retry")
+            self.assertEqual(self.ran, [list(window.RETRY)])
+            self.assertTrue(controller.closed)
+            self.assertFalse(controller.inhibited)
+            self.assertNotEqual(controller.page, "progress")
+
+        with self.subTest("the real program, after its engine has gone"):
+            process = self.spawn(SRC / "window", {"CARAMOS_CONVERT_WINDOW_LOG": "1"})
+            self.assertEqual(self.read_line(process), {"type": "ready"})
+            self.tell(process, {"type": "result", "ok": False, "code": "half", "detail": "", "way_back": ""})
+            self.wait_for_page(process, "half")
+            process.stdin.close()
+            time.sleep(1.0)
+            self.assertIsNone(process.poll())
+
+    def test_no_timeshift_says_what_comes_back(self) -> None:
+        """M1: in the words of way 3 of the way back (Task 6), what somebody without a copy can and cannot get back."""
+        controller, _ = self.make()
+        controller.handle({**OFFER, "timeshift": "off"})
+        shown = self.shown(controller)
+        self.assertNotIn("thì phải cài lại", shown)
+        self.assertIn("vẫn đưa được cả máy về Linux Mint", shown)
+        self.assertIn("vài gói khác do CaramOS dựng lại", shown)
+        self.assertNotIn("Linux Mint 22.3, không về lại", shown)
+        controller.handle({**OFFER, "timeshift": "missing", "upgrade_first": True, "release": "22.1"})
+        self.assertIn("Máy cũng ở lại Linux Mint 22.3, không về lại Linux Mint 22.1 được.", self.shown(controller))
+
+    def test_offer_shows_that_it_scrolls(self) -> None:
+        """M4: a scroll bar that can be seen, and the problems that stop above everything else."""
+        controller, _ = self.make()
+        self.assertFalse(controller.scroll.get_overlay_scrolling())
+        controller.handle({**OFFER, "problems": [{"code": "held", "detail": "firefox", "stops": True},
+                                                 {"code": "battery", "detail": "20", "stops": False}]})
+        shown = self.shown(controller)
+        self.assertLess(shown.index("Cần xử lý trước khi chuyển"), shown.index("Vẫn giữ nguyên:"))
+        self.assertLess(shown.index("Vẫn giữ nguyên:"), shown.index("Bạn nên biết"))
+
+    def test_changed_offer_reads_as_words(self) -> None:
+        """M6: a `stopped` because the computer changed after the yes is said in words, never as raw lines."""
+        detail = "disk: /var 4200000000 1700000000\n+ caramos-extra\n- fcitx5\nremoves: gdebi"
+        controller, _ = self.make()
+        controller.handle({"type": "result", "ok": False, "code": "stopped", "detail": detail, "way_back": "",
+                           "changed": True})
+        shown = self.shown(controller)
+        self.assertIn("Máy vừa thay đổi so với lúc bạn đồng ý, nên chưa bắt đầu.", shown)
+        self.assertIn("Ổ chứa /var chỉ còn trống 1,7 GB, mà cần ít nhất 4,2 GB.", shown)
+        self.assertIn("caramos-extra", shown)
+        self.assertIn("Bạn dọn bớt rồi mở lại Chuyển sang CaramOS trong menu.", shown)
+        self.assertNotIn("Kiểm tra lại", shown)
+        for raw in ("disk:", "+ caramos", "- fcitx5", "removes:", "4200000000"):
+            self.assertNotIn(raw, shown)
+
+    def test_way_back_on_a_full_disk_leaves_no_file(self) -> None:
+        """M7: a write that fails takes its empty file away again, and the next try gets the same name."""
+        real = os.fdopen
+
+        def full(fd, *args, **kwargs):
+            stream = real(fd, *args, **kwargs)
+            stream.write = mock.Mock(side_effect=OSError(28, "No space left on device"))
+            return stream
+
+        controller, _ = self.make()
+        controller.handle(CONVERTED)
+        with mock.patch.object(window.os, "fdopen", side_effect=full):
+            controller.press("save-way-back")
+        self.assertEqual(list(self.home.iterdir()), [])
+        self.assertIn("Chưa lưu được: No space left on device", self.shown(controller))
+        controller.press("save-way-back")
+        self.assertEqual([path.name for path in self.home.iterdir()], ["Cách quay lại Linux Mint.txt"])
+
+
 if __name__ == "__main__":
     unittest.main()

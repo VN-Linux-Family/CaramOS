@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 import os
-import signal
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
@@ -38,6 +37,8 @@ ICONS = (ICON, "emblem-ok-symbolic", "dialog-warning-symbolic", "dialog-informat
 ANSWERS = ("start", "later", "check", "continue", "stop", "retry")
 MESSAGES = ("wait", "looking", "offer", "progress", "ask", "result")
 TIMESHIFT = ("timeshift-launcher",)
+# "Thử lại" when no engine hears it any more: the menu entry starts a new one (cli.PROGRAM), as the reminder does.
+RETRY = ("/usr/bin/caramos-convert", "--window")
 
 
 def log(text: str) -> None:
@@ -107,15 +108,20 @@ def free_name(folder: Path, stem: str, suffix: str = ".txt") -> Path:
 
 
 def save_way_back(home: Path, lang: str, text: str) -> Path:
-    """Write the way back into the home, as the person: never over a file that is there."""
+    """Write the way back into the home, as the person: never over a file that is there. A write that fails (a full
+    disk) takes its file away again, so that the next try gets the same name."""
     while True:
         path = free_name(home, texts.word(lang, "way-back-file"))
         try:
             fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
         except FileExistsError:
             continue
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            stream.write(text if text.endswith("\n") else text + "\n")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                stream.write(text if text.endswith("\n") else text + "\n")
+        except OSError:
+            path.unlink(missing_ok=True)
+            raise
         return path
 
 
@@ -161,6 +167,7 @@ class Controller:
         self.started = False
         self.finished = False  # a result came
         self.closed = False
+        self.engine_gone = False  # the pipe ended after a result: no engine hears an answer any more
         self.snapshot = True
         self.note = ""  # a line under a result: where the way back was saved
         self.inhibit_cookie = 0
@@ -196,6 +203,8 @@ class Controller:
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        # GTK's overlay bar is hidden until the pointer moves: on 1024x600 nothing would show that there is more.
+        self.scroll.set_overlay_scrolling(False)
         self.scroll.set_propagate_natural_height(True)
         self.scroll.set_max_content_height(self._max_height())
         self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
@@ -247,11 +256,14 @@ class Controller:
         return max(300, height - 180)
 
     # -- the pipe ------------------------------------------------------------------------------------------------
-    def send(self, answer: dict) -> None:
+    def send(self, answer: dict) -> bool:
+        """Whether the answer was written. A write into a pipe whose engine has gone comes back as EPIPE."""
         try:
             self.send_line(answer)
+            return True
         except OSError as error:
             log(f"could not answer: {error}")
+            return False
 
     def receive(self, line: bytes) -> None:
         message = parse(line)
@@ -275,10 +287,13 @@ class Controller:
             self.window.show_all()
 
     def end_of_pipe(self) -> None:
-        """Before a result: the engine was replaced, the window closes. After it, the page stays as it is."""
+        """Before a result: the engine was replaced, the window closes. After it, the page stays as it is, and
+        "Thử lại" starts a new engine through the menu entry (`_retry`)."""
         if not self.finished:
             log("the engine has gone before a result")
             self.quit()
+            return
+        self.engine_gone = True
 
     # -- actions -------------------------------------------------------------------------------------------------
     def _on_delete(self, *_args) -> bool:
@@ -325,16 +340,24 @@ class Controller:
             self.render()
 
     def _retry(self) -> None:
+        if self.on_retry is None and not self.engine_gone and self.send({"answer": "retry"}):
+            self.finished = False
+            self.started = True
+            self._inhibit()
+            self.message = {"type": "progress", "stage": "fetch", "done": 0, "total": 0}
+            self.render()
+            return
+        # The reminder, or an engine that has gone (replaced, or ended by `systemctl stop`): nobody would do the work
+        # that a progress page shows. The menu entry starts a new conversation, in a window of its own.
         if self.on_retry is not None:
             self.on_retry()
-            self.quit()
-            return
-        self.send({"answer": "retry"})
-        self.finished = False
-        self.started = True
-        self._inhibit()
-        self.message = {"type": "progress", "stage": "fetch", "done": 0, "total": 0}
-        self.render()
+        else:
+            self.engine_gone = True
+            try:
+                self.run(list(RETRY))
+            except OSError as error:
+                log(f"could not start {RETRY[0]}: {error}")
+        self.quit()
 
     def _restart(self) -> None:
         self.run(["systemctl", "reboot"])
@@ -357,7 +380,13 @@ class Controller:
         except OSError as error:
             log(f"could not open Timeshift: {error}")
             return
-        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, process.pid, lambda *_: self._check())
+        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, process.pid, lambda *_: self._timeshift_ended())
+
+    def _timeshift_ended(self) -> None:
+        """Look again, as Timeshift may be set up now; only while the offer is the open question. By then the person
+        may have said yes, or the result may be there."""
+        if self.page == "offer" and not self.closed:
+            self._check()
 
     def _copy(self, button: Gtk.Button, command: str) -> None:
         Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(command, -1)
@@ -441,9 +470,10 @@ class Controller:
             box.pack_start(text, False, False, 0)
         self.body.pack_start(box, False, False, 0)
 
-    def _details(self, text: str) -> None:
+    def _details(self, text: str, *, mono: bool = True) -> None:
+        """`mono`: the words of a program, as it wrote them; else sentences of ours."""
         expander = Gtk.Expander(label=texts.word(self.lang, "details"))
-        view = label(text=text, selectable=True, mono=True, small=True)
+        view = label(text=text, selectable=True, mono=mono, small=mono)
         view.set_margin_top(8)
         expander.add(view)
         self.body.pack_start(expander, False, False, 0)
@@ -489,14 +519,19 @@ class Controller:
         self.page = "offer"
         lang, offer = self.lang, self.message
         self._intro(texts.word(lang, "offer-title"), texts.word(lang, "offer-lead"))
-        for line in texts.offer_lines(lang, offer):
-            self.body.pack_start(label(runs_markup(line)), False, False, 0)
         stopping, notes = texts.offer_problems(lang, offer)
-        for heading, items in ((texts.word(lang, "problems"), stopping), (texts.word(lang, "notes"), notes)):
+
+        def problems(heading: str, items: list[tuple[str, str, str]]) -> None:
             if items:
                 self.body.pack_start(label(f"<b>{escape(heading)}</b>"), False, False, 0)
                 for sentence, command, details in items:
                     self._problem(sentence, command, details)
+
+        # What stops comes first: on a small screen it is what has to be seen.
+        problems(texts.word(lang, "problems"), stopping)
+        for line in texts.offer_lines(lang, offer):
+            self.body.pack_start(label(runs_markup(line)), False, False, 0)
+        problems(texts.word(lang, "notes"), notes)
         if not stopping:
             self._timeshift_row(str(offer.get("timeshift", "missing")))
         # With a problem that stops there is no "Để sau" to choose.
@@ -531,7 +566,7 @@ class Controller:
             self.buttons["snapshot"] = check
             return
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-        row.pack_start(label(text=texts.word(self.lang, "no-timeshift")), True, True, 0)
+        row.pack_start(label(text=texts.no_timeshift(self.lang, self.message)), True, True, 0)
         if state == "off":
             button = Gtk.Button(label=texts.word(self.lang, "open-timeshift"))
             button.set_valign(Gtk.Align.CENTER)
@@ -567,7 +602,8 @@ class Controller:
         lang, message = self.lang, self.message
         code, detail = str(message.get("code", "")), str(message.get("detail", ""))
         by_itself = message.get("by_itself") is not False
-        title, body = texts.result(lang, code, detail, by_itself=by_itself)
+        changed = message.get("changed") is True
+        title, body = texts.result(lang, code, detail, by_itself=by_itself, changed=changed)
         if message.get("ok") and code == "converted":
             self.page = "converted"
             self._status("emblem-ok-symbolic", title, body)
@@ -591,9 +627,9 @@ class Controller:
             if code not in texts.REFUSALS and (code != "stopped" or self.on_retry is not None):
                 self._button("retry", "retry", self._retry, suggested=True)
             self._button("close", "close", self.quit)
-        details = texts.result_details(code, detail)
+        details = texts.result_details(code, detail, lang=lang, changed=changed)
         if details:
-            self._details(details)
+            self._details(details, mono=not changed)
 
     def _page_later(self) -> None:
         self.page = "later"
@@ -629,7 +665,6 @@ def application() -> Gtk.Application:
 
 def main(argv: list[str] | None = None) -> int:
     """The window of the engine: the pipe on stdin and stdout."""
-    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     out = os.fdopen(os.dup(1), "w", encoding="utf-8")
     # Nothing of GTK's chatter may reach the pipe.
     os.dup2(2, 1)

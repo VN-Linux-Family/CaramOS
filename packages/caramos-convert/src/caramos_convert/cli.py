@@ -54,6 +54,10 @@ STARTS = 3
 CONVERTED, STOPPED, NOT_FINISHED, RUNNING = 0, 3, 4, 5
 # The stages in which the engine only looks and asks: a new start may replace it.
 ASKING = ("look", "ask")
+# How long the text form waits for the engine's lock. `lock_is_held` of a person (`--status`, the reminder) takes it for
+# a moment. The lock file can be opened by every account, so a stranger can hold it and delay a conversion: that is
+# accepted, it changes nothing on the computer, and root can see who holds it (M5 of the review).
+LOCK_WAIT = 2.0
 
 Look = Callable[[Path], dict]
 
@@ -187,7 +191,7 @@ def offer_text(lang: str, offer: Mapping, *, asks: bool = True) -> list[str]:
     if not stopping:
         state = offer.get("timeshift")
         if state != "ready":
-            lines += ["", texts.word(lang, "no-timeshift")]
+            lines += ["", texts.no_timeshift(lang, offer)]
     note = "later-note-terminal" if asks and not stopping else "still-same-note"
     lines += ["", texts.word(lang, note, command=texts.PURGE)]
     return lines
@@ -195,9 +199,11 @@ def offer_text(lang: str, offer: Mapping, *, asks: bool = True) -> list[str]:
 
 def result_text(lang: str, message: Mapping) -> list[str]:
     code, detail = str(message.get("code", "")), str(message.get("detail", ""))
-    title, body = texts.result(lang, code, detail, by_itself=message.get("by_itself") is not False, terminal=True)
+    changed = message.get("changed") is True
+    title, body = texts.result(lang, code, detail, by_itself=message.get("by_itself") is not False, terminal=True,
+                               changed=changed)
     lines = [title] + ([body] if body else [])
-    details = texts.result_details(code, detail)
+    details = texts.result_details(code, detail, lang=lang, changed=changed, terminal=True)
     if details:
         lines += ["", texts.word(lang, "details") + ":", details]
     if message.get("ok") and message.get("way_back"):
@@ -226,15 +232,20 @@ class Terminal:
             print(line, file=self.out, flush=True)
 
     def yes(self, key: str, default: bool) -> bool:
-        print(texts.word(self.lang, key), end="", file=self.out, flush=True)
-        answer = self.inp.readline()
-        if not answer:
-            self.say("")
-            return False
-        answer = answer.strip().lower()
-        if not answer:
-            return default
-        return answer in texts.word(self.lang, "yes-letters").split()
+        """A clear yes or no; Enter takes the default that the question shows; anything else is asked again. The end
+        of the input is a no: nothing starts on an answer that was not understood."""
+        while True:
+            print(texts.word(self.lang, key), end="", file=self.out, flush=True)
+            line = self.inp.readline()
+            if not line:
+                self.say("")
+                return False
+            if not line.strip():
+                return default
+            answer = texts.answer(line)
+            if answer is not None:
+                return answer
+            self.say(texts.word(self.lang, "answer-again"))
 
 
 def _engine_look(root: Path) -> dict:
@@ -309,7 +320,7 @@ def _ask(args: argparse.Namespace, *, root: Path, look: Look, terminal: Terminal
     """Look and ask under the engine's lock. None when answer.json holds a yes, else the exit status."""
     lang = terminal.lang
     status = read_status(root)
-    lock = take_lock(root)
+    lock = take_lock(root, wait=LOCK_WAIT)
     if lock is None:
         if args.yes and status and status.get("stage") in ASKING and unit_works(UNIT):
             # The unit that the postinst started only looks or asks: --yes replaces it.
@@ -484,10 +495,15 @@ def remind(*, root: Path, home: Path) -> int:
     if need is None:
         return CONVERTED
     kind, page, key = need
-    if kind == "result":
-        mark_seen(home, key)
     from caramos_convert import window  # GTK only when there is something to show
-    return window.show(page, on_retry=lambda: subprocess.Popen([PROGRAM, "--window"], start_new_session=True))
+    code = window.show(page, on_retry=lambda: subprocess.Popen([PROGRAM, "--window"], start_new_session=True))
+    # Seen once it was on the screen; a home that cannot be written means that it comes again at the next login.
+    if kind == "result" and code == 0:
+        try:
+            mark_seen(home, key)
+        except OSError:
+            pass
+    return code
 
 
 def _tell_on_screen(lang: str, lines: list[str]) -> None:

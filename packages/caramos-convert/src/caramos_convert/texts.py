@@ -10,6 +10,7 @@ problems (Task 2), the question (Task 6) and the results (Tasks 4a, 4b, 5) have 
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 
 LANGUAGES = ("vi", "en")
@@ -77,8 +78,11 @@ WORDS: dict[str, dict[str, str]] = {
         "about": "khoảng {size}",
         "under-1mb": "dưới 1 MB",
         "snapshot": "Tạo bản sao lưu bằng Timeshift trước khi đổi",
-        "no-timeshift": "Máy chưa bật sao lưu Timeshift. Nếu không có bản sao lưu, muốn quay về Mint như cũ "
-                        "thì phải cài lại.",
+        # Way 3 of data/cach-quay-lai.txt (Task 6): what comes back without a copy, and what does not.
+        "no-timeshift": "Máy chưa bật sao lưu Timeshift. Không có bản sao lưu thì bạn vẫn đưa được cả máy về Linux "
+                        "Mint, kèm giao diện và bộ gõ cũ. Riêng bộ gõ fcitx5 và vài gói khác do CaramOS dựng lại thì "
+                        "vẫn ở trên máy cho tới khi Mint có bản mới hơn.",
+        "no-timeshift-upgrade": "Máy cũng ở lại Linux Mint 22.3, không về lại Linux Mint {release} được.",
         "open-timeshift": "Mở Timeshift",
         "later-note": "Chọn “Để sau” thì máy không đổi gì. Muốn bỏ hẳn gói này: {command}",
         "later-note-terminal": "Trả lời k thì máy không đổi gì. Muốn bỏ hẳn gói này: {command}",
@@ -125,6 +129,7 @@ WORDS: dict[str, dict[str, str]] = {
         "open-elsewhere": "Chương trình này đang mở ở chỗ khác rồi. Bạn làm tiếp ở đó nhé.",
         "again": "bấm Kiểm tra lại",
         "again-terminal": "chạy lại sudo caramos-convert",
+        "again-open": "mở lại Chuyển sang CaramOS trong menu",
         "goes-on": "Lần chuyển trước còn dở, giờ máy làm nốt.",
         "terminal-go-on": "Mất kết nối cũng không sao, máy vẫn làm tiếp. Xem tới đâu: {command}",
         "ask-snapshot": "Tạo bản sao lưu bằng Timeshift trước khi đổi? [C/k] ",
@@ -136,8 +141,12 @@ WORDS: dict[str, dict[str, str]] = {
         "nothing-yet": "Máy chưa bắt đầu chuyển sang CaramOS.",
         "progress-line": "{stage}: {percent}%",
         "new-offer": "Máy vừa thay đổi so với lúc hỏi, nên chưa bắt đầu. Bạn chạy lại sudo caramos-convert để xem lại.",
+        "new-offer-window": "Máy vừa thay đổi so với lúc bạn đồng ý, nên chưa bắt đầu. Những gì khác đi nằm trong phần "
+                            "Chi tiết.",
+        "change-add": "Giờ cần cài thêm {name}.",
+        "change-drop": "Giờ không cần cài {name} nữa.",
         "need-root": "Cần quyền quản trị: chạy lại bằng sudo caramos-convert.",
-        "yes-letters": "c có y yes",
+        "answer-again": "Bạn gõ c (có) hoặc k (không) rồi nhấn Enter.",
     },
     "en": {
         "app": "Convert to CaramOS",
@@ -170,8 +179,10 @@ WORDS: dict[str, dict[str, str]] = {
         "about": "about {size}",
         "under-1mb": "under 1 MB",
         "snapshot": "Make a Timeshift backup first",
-        "no-timeshift": "Timeshift backups are not set up here. Without a backup, the only way back to this exact "
-                        "Mint is a reinstall.",
+        "no-timeshift": "Timeshift backups are not set up here. Without a snapshot you can still take the whole "
+                        "computer back to Linux Mint, with its old look and input method. Only fcitx5 and a few other "
+                        "packages that CaramOS rebuilt stay installed until Mint publishes newer versions.",
+        "no-timeshift-upgrade": "The computer also stays on Linux Mint 22.3 and cannot return to {release}.",
         "open-timeshift": "Open Timeshift",
         "later-note": "“Later” changes nothing. To remove this package for good: {command}",
         "later-note-terminal": "Answer n to leave the computer as it is. To remove this package for good: {command}",
@@ -216,6 +227,7 @@ WORDS: dict[str, dict[str, str]] = {
         "open-elsewhere": "This program is already open somewhere else. Please carry on there.",
         "again": "press Check again",
         "again-terminal": "run sudo caramos-convert again",
+        "again-open": "open Convert to CaramOS from the menu again",
         "goes-on": "An earlier conversion was not finished. It goes on now.",
         "terminal-go-on": "If the connection drops, the conversion goes on. To see how far it is: {command}",
         "ask-snapshot": "Make a Timeshift backup before the change? [Y/n] ",
@@ -228,8 +240,12 @@ WORDS: dict[str, dict[str, str]] = {
         "progress-line": "{stage}: {percent}%",
         "new-offer": "The computer changed since the question, so nothing started. Run sudo caramos-convert again to "
                      "see the new offer.",
+        "new-offer-window": "Something on this computer changed after you said yes, so the conversion did not start. "
+                            "Details shows what is different.",
+        "change-add": "{name} would now be installed as well.",
+        "change-drop": "{name} is no longer needed.",
         "need-root": "This needs an administrator: run sudo caramos-convert.",
-        "yes-letters": "y yes",
+        "answer-again": "Please type y (yes) or n (no), then press Enter.",
     },
 }
 
@@ -326,7 +342,7 @@ RESULT_WORDS = {
         "stopped": ("Máy vẫn là Linux Mint như cũ.", ""),
         "fetch-failed": ("Chưa tải đủ, máy vẫn là Linux Mint như cũ.", "Phần đã tải được giữ lại."),
         "undone": ("Chưa chuyển được, máy vẫn là Linux Mint.",
-                   "Các tệp của bạn đã trở về chỗ cũ. Vài phần mềm vừa cài thêm có thể vẫn còn trên máy, bạn xem tên ở "
+                   "Các nguồn phần mềm của bạn đã trở về chỗ cũ. Vài phần mềm vừa cài thêm có thể vẫn còn trên máy, bạn xem tên ở "
                    "phần Chi tiết."),
         "half": ("Chưa chuyển xong", ""),
         "upgraded-only": ("Máy đã lên Linux Mint 22.3 nhưng chưa chuyển sang CaramOS.", ""),
@@ -338,13 +354,28 @@ RESULT_WORDS = {
         "fetch-failed": ("The download did not finish; this is still the same Linux Mint.",
                          "What was downloaded is kept."),
         "undone": ("The computer was not converted; it is still Linux Mint.",
-                   "Your files are back where they were. Some of the software that was just installed may still be here; "
+                   "Your software sources are back where they were. Some of the software that was just installed may still be here; "
                    "Details has the names."),
         "half": ("The conversion is not finished", ""),
         "upgraded-only": ("This computer is on Linux Mint 22.3 now, but not on CaramOS yet.", ""),
         "internal": ("The program ran into an error; this is still the same Linux Mint.", ""),
     },
 }
+
+
+# The answers to a question in a terminal, whatever the language of the computer (I3 of the review).
+YES = ("có", "co", "c", "y", "yes", "ok")
+NO = ("không", "khong", "k", "n", "no")
+
+
+def answer(text: str) -> bool | None:
+    """True for a yes, False for a no, None for anything else, the empty answer included (it takes the default)."""
+    text = unicodedata.normalize("NFC", text.strip().lower())
+    if text in YES:
+        return True
+    if text in NO:
+        return False
+    return None
 
 
 def word(lang: str, key: str, **values: str) -> str:
@@ -399,16 +430,16 @@ def _variant(code: str, detail: str) -> str:
     return ""
 
 
-def problem(lang: str, code: str, detail: str, *, terminal: bool = False) -> tuple[str, str]:
+def problem(lang: str, code: str, detail: str, *, terminal: bool = False, again: str = "") -> tuple[str, str]:
     """(sentence, command to copy or "") of one problem; an unknown code gives its detail. `terminal`: nobody can press
-    a button there."""
+    a button there. `again`: the key of what to do instead of pressing "Kiểm tra lại", on a page without it."""
     if code not in PROBLEMS[lang]:
         return (detail or code, "")
     variant = _variant(code, detail)
     sentence = VARIANTS[lang][variant] if variant else PROBLEMS[lang][code]
     names = ", ".join(detail.split())
     values = {"names": names, "detail": detail, "file": detail, "line": "", "folder": "", "free": "", "needed": "",
-              "again": word(lang, "again-terminal" if terminal else "again")}
+              "again": word(lang, again or ("again-terminal" if terminal else "again"))}
     if code == "source-line":
         file, _, line = detail.rpartition(":")
         values.update(file=file or detail, line=line)
@@ -435,9 +466,11 @@ def refusal(lang: str, detail: str) -> str:
     return detail.strip()
 
 
-def result(lang: str, code: str, detail: str = "", *, by_itself: bool = True, terminal: bool = False) -> tuple[str, str]:
+def result(lang: str, code: str, detail: str = "", *, by_itself: bool = True, terminal: bool = False,
+           changed: bool = False) -> tuple[str, str]:
     """(title, body) of a result page. A refusal shows support.sh's words; `internal` the place of the log. `by_itself`:
-    a start of the computer still tries to finish a conversion that is `half`."""
+    a start of the computer still tries to finish a conversion that is `half`. `changed`: a `stopped` of the engine
+    because the offer is no more the one that somebody said yes to; its detail is the difference (changes())."""
     if code in REFUSALS:
         return (word(lang, "not-converted"), refusal(lang, detail))
     if code in PROBLEMS[lang]:
@@ -449,11 +482,39 @@ def result(lang: str, code: str, detail: str = "", *, by_itself: bool = True, te
         body = word(lang, "converted-body")
     elif code == "internal":
         body = word(lang, "log-at", path=LOG)
+    elif code == "stopped" and changed:
+        body = word(lang, "new-offer" if terminal else "new-offer-window")
     return (title, body)
 
 
-def result_details(code: str, detail: str) -> str:
-    """What goes under "Chi tiết": the detail of a result that does not show it as its reason, last 40 lines."""
+def changes(lang: str, detail: str, *, terminal: bool = False) -> list[str]:
+    """The difference of a changed offer in sentences. The engine (Task 4b, `_difference`) writes one line for each:
+    `<problem>` or `<problem>: <detail>` for a problem that stops now, `+ <name>` and `- <name>` for the packages, and
+    `removes: <name>`, which reads as the problem `removes`. A line of another kind stays as it is."""
+    lines = []
+    for line in detail.splitlines():
+        line = line.strip()
+        code, sep, rest = line.partition(": ")
+        if line in PROBLEMS[lang]:
+            code, rest = line, ""
+        if code in PROBLEMS[lang] and (sep or not rest):
+            # A result page has no "Kiểm tra lại".
+            sentence, command = problem(lang, code, rest, terminal=terminal, again="" if terminal else "again-open")
+            lines += [sentence] + ([f"    {command}"] if command else [])
+        elif line.startswith("+ "):
+            lines.append(word(lang, "change-add", name=line[2:]))
+        elif line.startswith("- "):
+            lines.append(word(lang, "change-drop", name=line[2:]))
+        elif line:
+            lines.append(line)
+    return lines
+
+
+def result_details(code: str, detail: str, *, lang: str = "en", changed: bool = False, terminal: bool = False) -> str:
+    """What goes under "Chi tiết": the detail of a result that does not show it as its reason, last 40 lines; the
+    difference of a changed offer in words."""
+    if code == "stopped" and changed:
+        return "\n".join(changes(lang, detail, terminal=terminal))
     if code in STOPPING:
         return problem_details(code, detail)
     if code in REFUSALS or code in NOT_STOPPING or not detail.strip():
@@ -494,6 +555,14 @@ def offer_problems(lang: str, offer: Mapping, *, terminal: bool = False) -> tupl
         sentence, command = problem(lang, code, detail, terminal=terminal)
         (stopping if item.get("stops") else notes).append((sentence, command, problem_details(code, detail)))
     return stopping, notes
+
+
+def no_timeshift(lang: str, offer: Mapping) -> str:
+    """The Timeshift row without a copy: what comes back without one, and that a computer below 22.3 stays on 22.3."""
+    text = word(lang, "no-timeshift")
+    if offer.get("upgrade_first"):
+        text += " " + word(lang, "no-timeshift-upgrade", release=str(offer.get("release") or ""))
+    return text
 
 
 def stops(offer: Mapping) -> bool:

@@ -30,6 +30,7 @@ OFFER = {"type": "offer", "edition": "cinnamon", "release": "22.3", "upgrade_fir
 CONVERTED = {"type": "result", "ok": True, "code": "converted", "detail": "", "way_back": "Cách quay lại\n"}
 HALF = {"type": "result", "ok": False, "code": "half", "detail": "E: dpkg was interrupted", "way_back": ""}
 VI = {"LANG": "vi_VN.UTF-8"}
+LOCK_WAIT = getattr(cli, "LOCK_WAIT", 0)
 
 
 class CliCase(unittest.TestCase):
@@ -60,6 +61,10 @@ class CliCase(unittest.TestCase):
         patcher = mock.patch.dict(os.environ, {"PATH": f"{self.bin}:{os.environ['PATH']}"})
         patcher.start()
         self.addCleanup(patcher.stop)
+        # A lock held by somebody else is waited for (M5); the tests that hold it for good need not wait so long.
+        waiting = mock.patch.object(cli, "LOCK_WAIT", 0.2)
+        waiting.start()
+        self.addCleanup(waiting.stop)
         self.looked = 0
 
     def stub(self, name: str, body: str) -> None:
@@ -440,6 +445,124 @@ class ReminderTests(CliCase):
         self.assertEqual(cli.reminder_needed(self.root, home)[1]["code"], "undone")
         result.write_text("not json", encoding="utf-8")
         self.assertIsNone(cli.reminder_needed(self.root, home))
+
+
+
+class FixRoundTests(CliCase):
+    """The review of Task 3 (task-3-review.md): I3, M1, M3, M5 and M6."""
+
+    def answers(self, answers: str, state: str = "ready") -> tuple[int, str, dict | None]:
+        (self.tmp / "answer-seen").unlink(missing_ok=True)
+        self.engine_says(CONVERTED)
+        code, out = self.run_cli([], {**OFFER, "timeshift": state}, answers=answers)
+        seen = self.tmp / "answer-seen"
+        return code, out, json.loads(seen.read_text(encoding="utf-8")) if seen.exists() else None
+
+    def test_answers_that_are_not_understood_are_asked_again(self) -> None:
+        """I3: a yes as people type it is a yes, a no is a no, and anything else is asked again."""
+        again = "Bạn gõ c (có) hoặc k (không) rồi nhấn Enter."
+        decomposed = "co\u0301"
+        for answers, snapshot in (("co\nok\n", True), ("c\ny\n", True), ("yes\nCÓ\n", True),
+                                  (f"{decomposed}\nc\n", True), ("\nc\n", True), ("khong\nc\n", False),
+                                  ("không\nc\n", False), ("k\nc\n", False), ("n\nc\n", False), ("NO\nc\n", False)):
+            with self.subTest(answers=answers):
+                code, out, answer = self.answers(answers)
+                self.assertEqual(code, cli.CONVERTED)
+                self.assertIs(answer["snapshot"], snapshot)
+                self.assertNotIn(again, out)
+        with self.subTest("asked again until it is clear"):
+            code, out, answer = self.answers("xyz\ncó lẽ\nc\nhmm\nc\n")
+            self.assertEqual(code, cli.CONVERTED)
+            self.assertIs(answer["snapshot"], True)
+            self.assertEqual(out.count(again), 3)
+            self.assertEqual(out.count("[C/k]"), 3)
+            self.assertEqual(out.count("[c/K]"), 2)
+        for answers in ("khong\n", "không\n", "k\n", "n\n", "no\n", "\n", "chắc vậy\n", "chắc vậy\n\n", ""):
+            with self.subTest(start=answers):
+                self.calls.write_text("", encoding="utf-8")
+                code, out, answer = self.answers(answers, "missing")
+                self.assertEqual(code, cli.NOT_FINISHED)
+                self.assertIsNone(answer)
+                self.assertNotIn("systemctl start", self.calls_text())
+                self.assertIn("Máy không đổi gì.", out)
+        with self.subTest("English"):
+            code, out = self.run_cli([], {**OFFER, "timeshift": "missing"}, answers="maybe\nno\n",
+                                     env={"LANG": "en_US.UTF-8"})
+            self.assertEqual(code, cli.NOT_FINISHED)
+            self.assertIn("Please type y (yes) or n (no), then press Enter.", out)
+
+    def test_no_timeshift_says_what_comes_back(self) -> None:
+        """M1: the terminal says the same as the window."""
+        out = self.run_cli(["--check"], {**OFFER, "upgrade_first": True, "release": "22.1"})[1]
+        self.assertNotIn("thì phải cài lại", out)
+        self.assertIn("Không có bản sao lưu thì bạn vẫn đưa được cả máy về Linux Mint", out)
+        self.assertIn("Máy cũng ở lại Linux Mint 22.3, không về lại Linux Mint 22.1 được.", out)
+
+    def test_reminder_notes_after_showing(self) -> None:
+        """M3: a result counts as seen once the window has shown it; a home that cannot be written stops nothing."""
+        home = self.tmp / "home"
+        home.mkdir()
+        result = self.root / cli.RESULT
+        result.parent.mkdir(parents=True)
+        result.write_text(json.dumps({"ok": False, "code": "undone", "detail": ""}), encoding="utf-8")
+        shown = []
+        fake = mock.Mock()
+        fake.show.side_effect = lambda page, **_: (shown.append(cli.reminder_needed(self.root, home) is not None), 0)[1]
+        with mock.patch.dict(sys.modules, {"caramos_convert.window": fake}), \
+                mock.patch("caramos_convert.window", fake, create=True):
+            self.assertEqual(cli.remind(root=self.root, home=home), 0)
+            self.assertEqual(shown, [True])
+            self.assertIsNone(cli.reminder_needed(self.root, home))
+            with self.subTest("the window could not open"):
+                result.write_text(json.dumps({"ok": False, "code": "internal", "detail": ""}), encoding="utf-8")
+                fake.show.side_effect = RuntimeError("no display")
+                with self.assertRaises(RuntimeError):
+                    cli.remind(root=self.root, home=home)
+                self.assertIsNotNone(cli.reminder_needed(self.root, home))
+            with self.subTest("a home that cannot be written"):
+                fake.show.side_effect = None
+                fake.show.return_value = 0
+                with mock.patch.object(cli, "mark_seen", side_effect=PermissionError(13, "Permission denied")):
+                    self.assertEqual(cli.remind(root=self.root, home=home), 0)
+                self.assertEqual(fake.show.call_count, 3)
+
+    def test_a_lock_held_for_a_moment_is_waited_for(self) -> None:
+        """M5: `lock_is_held` of somebody else takes the lock for a moment; that is no conversion that runs."""
+        (self.root / cli.RUN).mkdir(parents=True, exist_ok=True)
+        holder = subprocess.Popen([sys.executable, "-c", textwrap.dedent(f"""\
+            import fcntl, os, time
+            fd = os.open({str(self.root / cli.LOCK)!r}, os.O_RDWR | os.O_CREAT, 0o644)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            print("held", flush=True)
+            time.sleep(0.5)
+            """)], stdout=subprocess.PIPE)
+        self.addCleanup(holder.stdout.close)
+        self.addCleanup(holder.wait)
+        self.assertEqual(holder.stdout.readline(), b"held\n")
+        with mock.patch.object(cli, "LOCK_WAIT", LOCK_WAIT):
+            code, out = self.run_cli(["--check"])
+        self.assertEqual(code, cli.CONVERTED)
+        self.assertIn("Máy này chuyển sang CaramOS được.", out)
+        self.assertEqual(self.looked, 1)
+
+    def test_changed_offer_reads_as_words(self) -> None:
+        """M6: the engine stops a yes whose offer has changed; the terminal says so in words, not in raw lines."""
+        self.engine_says({"type": "result", "ok": False, "code": "stopped", "changed": True, "way_back": "",
+                          "detail": "disk: / 4200000000 1700000000\n+ caramos-extra\nheld: firefox"})
+        code, out = self.run_cli(["--yes"])
+        self.assertEqual(code, cli.NOT_FINISHED)
+        self.assertIn("Máy vừa thay đổi so với lúc hỏi, nên chưa bắt đầu. Bạn chạy lại sudo caramos-convert để xem lại.",
+                      out)
+        self.assertIn("Ổ chứa / chỉ còn trống 1,7 GB, mà cần ít nhất 4,2 GB.", out)
+        self.assertIn("sudo apt-mark unhold firefox", out)
+        self.assertNotIn("bấm", out)
+        for raw in ("disk:", "4200000000", "+ caramos-extra", "held:"):
+            self.assertNotIn(raw, out)
+        with self.subTest("a stop for another reason stays as it was"):
+            self.engine_says({"type": "result", "ok": False, "code": "stopped", "detail": "E: no device", "way_back": ""})
+            out = self.run_cli(["--yes"])[1]
+            self.assertIn("Máy vẫn là Linux Mint như cũ.", out)
+            self.assertNotIn("Máy vừa thay đổi", out)
 
 
 class EntryTests(unittest.TestCase):

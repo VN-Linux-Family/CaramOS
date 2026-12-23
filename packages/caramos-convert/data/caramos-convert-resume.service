@@ -6,7 +6,7 @@
 Description=Finish converting this Linux Mint computer to CaramOS
 Documentation=https://caramos.vietnamlinuxfamily.net
 ConditionPathExists=/var/lib/caramos/converting
-After=local-fs.target dbus.service
+After=local-fs.target dbus.service console-setup.service
 Before=display-manager.service systemd-user-sessions.service caramos-ota-boot-update.service
 
 [Service]

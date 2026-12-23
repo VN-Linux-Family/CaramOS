@@ -47,6 +47,9 @@ log = logging.getLogger("caramos_convert")
 LOG = Path("var/log/caramos-convert.log")
 # Of a failure in the middle, for "Chi tiết".
 LAST_LINES: collections.deque[str] = collections.deque(maxlen=40)
+# With so many characters in a line the message stays under the 64 KiB that the window takes (LINE_LIMIT), also when each
+# of them is written as \uXXXX.
+LINE_LENGTH = 250
 SYSTEM_UPDATE = "caramos-ota-system-update.service"
 # How often something is looked at again that another program has to end first.
 PAUSE = 2
@@ -61,6 +64,9 @@ ROUNDS = 5
 # So many starts of the computer try to finish a conversion. Then the reminder after the login offers "Thử lại".
 STARTS = 3
 WAIT, LOOKING = {"type": "wait"}, {"type": "looking"}
+# The font of Mint's console lacks most Vietnamese letters; console-setup-linux, which brings that one, has this one too.
+CONSOLE_FONT = "/usr/share/consolefonts/Vietnamese-Fixed16.psf.gz"
+GRUB_ENVIRONMENT = "/boot/grub/grubenv"
 # No letter with a hook above (ả, ể, ở…): Plymouth shows those as boxes.
 BOOT_WORDS = {
     "vi": {
@@ -316,7 +322,7 @@ class Engine:
             return None
         except (OSError, ViewError) as error:
             log.error("the download stopped: %s", error)
-            return result("fetch-failed", str(error))
+            return result("fetch-failed", short(str(error)))
 
     def _rehearse(self, found: Found) -> dict | None:
         """The stage `rehearse`. None to go on: the real conversion begins by itself."""
@@ -378,7 +384,7 @@ class Engine:
             log.exception("a try that cannot be counted would be made at every start")
             return cli.NOT_FINISHED
         words = BOOT_WORDS[_language(self.root)]
-        _boot_screen(words["working"])
+        _boot_screen(self.root, words["working"])
         guard = BootGuard(log.warning)
         guard.watch()
         try:
@@ -525,7 +531,12 @@ class Around(finish.Host):
             super().lists(root)
 
     def before_restart(self) -> None:
-        _boot_screen(BOOT_WORDS[_language(self.engine.root)]["done"])
+        root = self.engine.root
+        _boot_screen(root, BOOT_WORDS[_language(root)]["done"])
+        # caramos-ota tells GRUB of a good start once there is a desktop. This start has none, and GRUB would wait 30 seconds.
+        grub = root / GRUB_ENVIRONMENT[1:]
+        if grub.exists():
+            _quietly("grub-editenv", str(grub), "unset", "recordfail")
 
 
 @contextlib.contextmanager
@@ -577,14 +588,23 @@ def _language(root: Path) -> str:
     return texts.language({name: value.strip("\"'") for name, _, value in (line.partition("=") for line in lines)})
 
 
-def _boot_screen(text: str) -> None:
+def _boot_screen(root: Path, text: str) -> None:
     """Under the start-up animation; without Plymouth on the console, where the unit's output goes too."""
+    animated = _quietly("plymouth", "--ping")
+    font = root / CONSOLE_FONT[1:]
+    if not animated and font.exists():
+        _quietly("setfont", str(font))
     print(text, flush=True)
+    if animated:
+        _quietly("plymouth", "display-message", f"--text={text}")
+
+
+def _quietly(*command: str) -> bool:
     try:
-        subprocess.run(["plymouth", "display-message", f"--text={text}"], stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False)
+        return subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              timeout=5, check=False).returncode == 0
     except (OSError, subprocess.SubprocessError):
-        pass
+        return False
 
 
 # -- the start ----------------------------------------------------------------------------------------------------------
@@ -636,7 +656,12 @@ class Memory(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         lines = self.format(record).splitlines()
-        LAST_LINES.extend(lines if record.levelno > logging.INFO else lines[:1])
+        LAST_LINES.extend(short("\n".join(lines if record.levelno > logging.INFO else lines[:1])).splitlines())
+
+
+def short(text: str) -> str:
+    """What "Chi tiết" shows of it: apt says a line for each file that it did not get."""
+    return "\n".join(line[:LINE_LENGTH] for line in text.splitlines()[-LAST_LINES.maxlen:])
 
 
 def _asked_by(root: Path) -> int | None:

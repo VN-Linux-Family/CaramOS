@@ -8,9 +8,12 @@ import io
 import os
 import shutil
 import signal
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -154,6 +157,35 @@ class CliTests(unittest.TestCase):
                 code = cli.main(["--rehearse"], root=self.machine.root, env={}, stdout=said, euid=0, arch="amd64")
             self.assertEqual((code, said.getvalue().strip()), (cli.STOPPED, texts.word("en", "stopped")))
             self.assertTrue(stages.has_download(self.machine.view()))
+
+    def test_killed(self) -> None:
+        """However it ends, no apt goes on without it, and at the latest the next look clears the folder, also on a computer
+        that is refused."""
+        program = ("import sys; from pathlib import Path; from caramos_upgrade import cli;"
+                   " sys.exit(cli.main(['--check'], root=Path(sys.argv[1]), euid=0, arch='amd64'))")
+        method = self.tmp / "methods/http"
+        # A server that never answers.
+        method.write_text(f"#!/bin/sh\necho $PPID > {self.tmp}/apt\nexec sleep 60\n", encoding="utf-8")
+        for number, folder_goes in ((signal.SIGTERM, True), (signal.SIGHUP, True), (signal.SIGKILL, False)):
+            with self.subTest(number=number):
+                (self.tmp / "apt").unlink(missing_ok=True)
+                process = subprocess.Popen([sys.executable, "-B", "-c", program, str(self.machine.root)], stdout=subprocess.DEVNULL,
+                                           env={**os.environ, "PYTHONPATH": str(Path(cli.__file__).parents[1])}, stderr=subprocess.DEVNULL)
+                self.wait_for(lambda: (self.tmp / "apt").exists() and (self.tmp / "apt").read_text().strip())
+                apt = Path("/proc", (self.tmp / "apt").read_text().strip())
+                self.assertIn(b"apt-get", (apt / "cmdline").read_bytes())
+                process.send_signal(number)
+                process.wait(20)
+                self.wait_for(lambda: not apt.exists() or b"apt-get" not in (apt / "cmdline").read_bytes())
+                self.assertEqual(self.machine.view().work.exists(), not folder_goes)
+        self.assertEqual(self.machine.check(arch="arm64")[0], cli.CANNOT)
+        self.assertFalse(self.machine.view().work.exists())
+
+    def wait_for(self, what: Callable[[], object]) -> None:
+        end = time.monotonic() + 20
+        while not what():
+            self.assertLess(time.monotonic(), end, "it did not come to that")
+            time.sleep(0.05)
 
     def test_a_command_is_needed(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):

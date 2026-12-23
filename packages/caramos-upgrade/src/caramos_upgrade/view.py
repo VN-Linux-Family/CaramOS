@@ -33,6 +33,9 @@ UPGRADE = ("dist-upgrade", "-o", "APT::Get::Always-Include-Phased-Updates=true")
 # without trouble (upgrade-facts.md, 3a). The list of changes is whole.
 HARMLESS = re.compile(r"E: Conf Broken \S+")
 VEYON = re.compile(r"veyon-[a-z]+")
+# The kernel ends apt when this program ends, also when nothing here could do it any more. An apt that goes on alone would
+# hold the locks of the view, and the next look would find nothing.
+WITH_US = ("setpriv", "--pdeathsig", "KILL")
 # apt writes its cache of the computer's own lists only when it has a place for it.
 NO_CACHE = ("-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=")
 
@@ -119,6 +122,9 @@ class UpgradeView(View):
         for path in base._source_files(self.root / EXTRA):
             if path.suffix == ".sources" and base._only_root_writes(path) and base._only_root_writes(path.parent):
                 self._add(path.name, base._read(path))
+
+    def _look(self, *args: str, program: str = "apt-get") -> list[str]:
+        return [*WITH_US, *super()._look(*args, program=program)]
 
     def update(self) -> UpdateResult:
         result = super().update()

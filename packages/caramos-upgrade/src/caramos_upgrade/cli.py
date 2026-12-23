@@ -71,6 +71,8 @@ def go(root: Path, lang: str, out: TextIO, arch: str, until: str, metered: bool)
         say(texts.word(lang, "busy"))
         return RUNNING
     view = UpgradeView(root, root / WORK.relative_to("/"))
+    # What a look has left that was killed. The caller holds the lock.
+    _tidy(view)
     try:
         answer = support.ask(view, arch)
     except ViewError as error:
@@ -88,15 +90,19 @@ def go(root: Path, lang: str, out: TextIO, arch: str, until: str, metered: bool)
         say("", texts.word(lang, "stopped"))
         return STOPPED
     finally:
-        # A look leaves nothing, but it takes nothing away either that a download or a rehearsal has left.
-        if not (stages.has_download(view) or stages.last_report(view)):
-            view.forget()
+        _tidy(view)
     say(*written.lines(lang, report))
     if not report.looked_well:
         return CANNOT
     if report.end:
         return NOT_DOWNLOADED
     return FOUND if report.failed else CAN
+
+
+def _tidy(view: UpgradeView) -> None:
+    """A look leaves nothing, but it takes nothing away either that a download or a rehearsal has left."""
+    if not (stages.has_download(view) or stages.last_report(view)):
+        view.forget()
 
 
 @contextlib.contextmanager

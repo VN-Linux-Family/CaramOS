@@ -16,6 +16,7 @@
 /usr/lib/os-release	replace	/etc/caramos/identity/os-release	5
 /etc/{lsb-release,issue,issue.net}	replace	/etc/caramos/identity/{lsb-release,issue,issue.net}	5
 /etc/linuxmint/info	replace	/etc/caramos/identity/info	5
+/etc/caramos-release	nothing	no package ships it: caramos-ota's writer makes it on the machine, called by caramos-branding's postinst	5+
 /etc/default/grub	line-back	GRUB_DISTRIBUTOR	6
 /etc/default/grub.d/50_linuxmint.cfg	put-back	ubuntu-system-adjustments	6
 /etc/default/grub.d/60_caramos-theme.cfg	ship	same path	6
@@ -31,7 +32,7 @@
 /etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf	put-back	mint-artwork	7
 /var/lib/lightdm/.config/gtk-3.0/gtk.css	moved	/usr/share/caramos/greeter/gtk.css, linked by tmpfiles.d	7
 /usr/lib/tmpfiles.d/caramos-greeter.conf	ship	same path, new in 1.7: makes the link of the line above	7+
-/etc/lightdm/slick-greeter.conf	override	x.dm.slick-greeter	8
+/etc/lightdm/slick-greeter.conf	override	x.dm.slick-greeter, but for its font: that is in caramos-ota's zz_caramos-ota.gschema.override	8
 /usr/share/backgrounds/caramos	ship	same path, the five wallpapers and default.png	4
 /usr/share/backgrounds/caramos/0[1-5]-*	ship	same path	4
 /usr/share/backgrounds/caramos/default.png	ship	same path, a link to 03-sage-mist-2k.jpg on both editions	4
@@ -120,8 +121,8 @@
 /etc/{hostname,hosts,localtime,timezone,locale.gen,locale.conf}	2e	live image and installer	2e
 /etc/default/locale	2e	live image and installer	2e
 /usr/lib/caramos	2e	the folder of the two files below; caramos-settings-common has the runner of the user steps there	2e
-/usr/lib/caramos/{live-english,typing-off.sh}	2e	the live session in English	2e
-/{usr/lib/systemd/system,etc/systemd/system/multi-user.target.wants}/caramos-live-english.service	2e	the live session in English	2e
+/usr/lib/caramos/{live-english,typing-off.sh}	2e	the live session in English; the handover deletes what a 1.6.0 ISO left on the computer	2e
+/{usr/lib/systemd/system,etc/systemd/system/multi-user.target.wants}/caramos-live-english.service	2e	the live session in English; the handover deletes what a 1.6.0 ISO left on the computer	2e
 /usr/lib/ubiquity/target-config/{50caramos_root_label,60caramos_language}	2e	installer	2e
 /usr/share/applications/ubiquity.desktop	2e	installer	2e
 /usr/share/ubiquity-slideshow/**	2e	installer	2e

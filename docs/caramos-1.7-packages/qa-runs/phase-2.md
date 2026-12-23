@@ -243,8 +243,9 @@ Mỗi PR chạy `pr-checks.yml` trên commit đầu của PR; PR nào đụng t�
 | 12. Menu, Tệp, tài khoản mới | #360 | `cd38736e` | `6b79abd6` | [51123630567](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51123630567), piuparts [51123630826](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51123630826), bảng [51123630596](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51123630596) | 13/13 |
 | 13. Bản gốc của Mint và Ubuntu | #328 | `019c37f3` | `59f4db55` | [51030502847](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51030502847), piuparts [51030502130](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51030502130) | 12/12 |
 | 14b. Các điểm nhỏ còn lại | #365 | `bfd9ebf3` | `b658ca27` | [51149157014](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51149157014), piuparts [51149157206](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51149157206), sweeps [51149157038](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51149157038), bảng [51149156945](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51149156945) | 14/14 |
+| 14a. Không bỏ sót gì | #420 | `fe8cb67b` | xem PR | [51253071242](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253071242), piuparts [51253070626](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253070626), sweeps [51253070694](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253070694), bảng [51253070668](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253070668), apt [51253070614](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253070614) | 17/17 |
 
-Việc 14 còn lại là PR này. Link của nó điền khi PR có kết quả.
+Dòng 14a ghi lần chạy ở commit đem đi duyệt. Sau đó PR có thêm một commit sửa theo bài duyệt, chỉ đụng tới test, danh sách và tài liệu, không đổi gì trong gói; lần chạy của commit đó và commit merge xem ở PR #420.
 
 Từng test case và test chứng minh nó. Job `desktop-scripts` của `pr-checks.yml` chạy cả thư mục `packages/caramos-desktop/tests`, job `qa-tools` chạy `tools/qa/tests`. Cột PR ghi nơi test được viết; từ đó PR nào cũng chạy lại nó.
 
@@ -266,7 +267,7 @@ Từng test case và test chứng minh nó. Job `desktop-scripts` của `pr-chec
 | TC-DEF-10, phần CI | #359, #365 | `test_greeter.py`: link tới css của gói, css riêng của người dùng ở lại; tên các tài khoản đủ tương phản trên nền sáng và nền tối | |
 | TC-ID-01, 02, 03, phần CI | #355 | `test_identity.py`: 5 chuyển hướng, 5 link, nội dung của CaramOS; caramos-ota ghi bằng cách thay file, không ghi xuyên qua link | |
 | TC-ID-06, phần CI | #373 | `test_boot.py`: tên cuối cùng là CaramOS, `50_linuxmint.cfg` về đúng md5; `update-grub` hay `update-initramfs` hỏng thì menu và initrd cũ còn nguyên, gói vẫn cài xong | `efibootmgr` và máy UEFI ở 2e |
-| Đối chiếu đủ | PR này | `test_coverage_2c.py`: mỗi đường dẫn dùng chung trong `takeover-paths.txt` có đúng một dòng, mỗi dòng đúng với gói đã dựng, mỗi file của `caramos-branding`, `caramos-settings-common` và `caramos-artwork` có dòng, file cũ nằm trong danh sách xóa hoặc có lý do ở lại. 230 nội dung đọc từ ISO 1.5.4 và 1.6.0 (`forms-2c.tsv`) đều có trong bảng checksum; không luật nào của hai file `golden-allow-2c*.txt` che mất một file bị thiếu | dùng chung `coverage_tables.py` với test của 2d |
+| Đối chiếu đủ | #420 | `test_coverage_2c.py`: mỗi đường dẫn dùng chung trong `takeover-paths.txt` có đúng một dòng, mỗi dòng đúng với gói đã dựng, mỗi file của `caramos-branding`, `caramos-settings-common` và `caramos-artwork` có dòng, file cũ nằm trong danh sách xóa hoặc có lý do ở lại. 230 nội dung đọc từ ISO 1.5.4 và 1.6.0 (`forms-2c.tsv`) đều có trong bảng checksum; không luật nào của ba file `golden-allow-2c*.txt` che mất một file bị thiếu, kể cả file của `caramos-artwork` và file ở các dòng in đậm | dùng chung `coverage_tables.py` với test của 2d |
 
 ### So bản gốc mỗi ngày (TC-ID-08)
 
@@ -283,7 +284,7 @@ Tôi chạy tay đúng lệnh của workflow ngày 23/12/2026, 04:44 UTC, với 
 - **Bấm "Gỡ cài đặt"** trên một mục bị ẩn mà người dùng đã ghim: phải qua bước hỏi của CaramOS, không gỡ mất desktop.
 - **Cửa sổ chọn hình nền của Xfce:** xem nó hiện những hình nào. Bảy hình nền cũ không còn trong `/usr/share/backgrounds/caramos` của ISO mới (dòng 6 của "Golden differences").
 - **Tệp trên thanh tác vụ** có đúng icon không, vì `nemo.desktop` của Mint không còn dòng `StartupWMClass`.
-- **`golden-allow-2c.txt`:** gộp với các danh sách của 2d và 2e khi so ISO mới với ISO dựng theo cách cũ (TC-ISO-04). `golden-allow-2c-xfce.txt` chỉ gộp thêm khi so hai ISO Xfce. Các dòng in đậm của kế hoạch 2c không có luật: chúng đi cùng danh sách 2e gửi anh, và các file của chúng ghi thành chú thích ở cuối `golden-allow-2c.txt`.
+- **`golden-allow-2c.txt`:** gộp với các danh sách của 2d và 2e khi so ISO mới với ISO dựng theo cách cũ (TC-ISO-04). `golden-allow-2c-cinnamon.txt` chỉ gộp thêm khi so hai ISO Cinnamon, `golden-allow-2c-xfce.txt` khi so hai ISO Xfce: thứ gì vốn giống nhau trên hai ISO của một bản mà lại khác đi thì là lỗi. Các dòng in đậm của kế hoạch 2c không có luật: chúng đi cùng danh sách 2e gửi anh, và các file của chúng ghi thành chú thích ở cuối `golden-allow-2c.txt`.
 
 ## 2d: nội dung gói Cinnamon và gói Xfce
 

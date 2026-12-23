@@ -3,8 +3,8 @@ Description=CaramOS OTA check for updates
 After=network-online.target
 Wants=network-online.target
 # Automatic updates: when the check succeeds, install what it found unless they are off or something stops them
-# (caramos_ota.auto_update). The update needs the home folders this check cannot write (ProtectHome), so it is a unit
-# of its own.
+# (caramos_ota.auto_update). The update is a unit of its own: it comes back 15 minutes later when APT is busy, and runs at
+# a low priority.
 OnSuccess=caramos-ota-auto-update.service
 
 [Service]
@@ -27,8 +27,5 @@ TimeoutStopSec=15min
 # finish first (KillMode, TimeoutStopSec above); the repair of a power cut and the rollout gate have their own, shorter
 # limits inside (caramos_ota/cli.py).
 TimeoutStartSec=12h
-PrivateTmp=true
-ProtectHome=true
-LockPersonality=true
-RestrictRealtime=true
-SystemCallArchitectures=native
+# No sandbox: this check installs CaramOS's packages, and dpkg runs 32-bit programs too (Steam, Wine), which
+# SystemCallArchitectures=native would kill.

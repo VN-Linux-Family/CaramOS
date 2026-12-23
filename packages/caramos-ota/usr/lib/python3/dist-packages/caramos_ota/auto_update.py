@@ -8,10 +8,10 @@ The setting
     update to this version have them on.
 
 When an update installs
-    caramos-ota-check.timer runs caramos-ota-check.service once a day (`caramos-ota --check`, with ProtectHome, which
-    finds the update and writes it into state.json). When that check succeeds, its OnSuccess= starts UNIT, which runs
-    `caramos-ota --auto-upgrade` (run() below) as root without ProtectHome: migrations change the settings of each
-    user, as an update from the Update Center does. With automatic updates on and an update waiting, run() starts
+    caramos-ota-check.timer runs caramos-ota-check.service once a day (`caramos-ota --check`, which finds the update
+    and writes it into state.json). When that check succeeds, its OnSuccess= starts UNIT, which runs
+    `caramos-ota --auto-upgrade` (run() below) as root: migrations change the settings of each user, as an update from
+    the Update Center does. With automatic updates on and an update waiting, run() starts
     `caramos-ota --upgrade --yes --unattended`, the Update Center's own update, without questions (UNATTENDED_ENV: no
     debconf questions, dpkg keeps configuration files an administrator changed), at a low priority (see the unit),
     while a logind lock asks anyone who shuts the computer down to wait.

@@ -191,7 +191,20 @@ Những điều dễ sai khi sửa phần này:
   nhưng apt đọc từ thư mục, không ra mạng. `tests/computer.py` là máy giả nhẹ hơn, có apt và dpkg giả biết hỏng theo ý
   mình, cho những test phải cài hàng chục lần. `tests/engines.py` thêm vào đó một người dùng giả: mỗi khi cửa sổ nhận tin
   gì thì trả lời theo kịch bản của test. `tests/data/mint-upgrade-info/` là dữ liệu thật của Mint, chép nguyên từ gói
-  `mint-upgrade-info` 1.3.0.
+  `mint-upgrade-info` 1.3.0. Các file test chạy bốn file một lúc (`tools/run_tests.py` của `caramos-desktop`).
+- `tests/test_whole.py` chuyển cả một máy Mint giả thành CaramOS bằng apt, dpkg, `caramos-convert` và các gói
+  `caramos-desktop` thật, rồi so với một máy CaramOS được cài thẳng đúng những gói đó. `make test` tự dựng các gói này;
+  đã có sẵn thì đặt `CARAMOS_DESKTOP_DEBS` và `CARAMOS_OTA_DEB`. Ở đây chỉ có hai thứ là đồ thay thế
+  (`tests/whole.py`):
+  - `caramos-ota` có đủ file của gói thật, nhưng script cài đặt thì đơn giản hơn, vì script thật ghi thẳng vào máy đang
+    chạy test (`tests/ota_standin.py`);
+  - những gì ở quanh chương trình chuyển: systemd, Plymouth, Timeshift và cửa sổ.
+- `tests/test_cuts.py` cắt điện giữa lúc chuyển, tắt mạng, bật máy lại, rồi đòi máy phải giống hệt máy không bị cắt điện
+  và tài khoản chỉ được chuyển một lần, sau khi mọi thứ xong. Có ba chỗ cắt: trước mỗi lần chương trình ghi gì đó
+  (`cut.py`), trước mỗi lệnh trong script của các gói, và ngay lúc dpkg đang đổi tên file. `make test` chỉ cắt mỗi loại
+  vài chỗ. `make test-cuts` cắt gần như mọi chỗ (lúc dpkg giải nén hàng nghìn file thì lấy mẫu); `PART=1/4` chạy một
+  phần tư. GitHub chạy đủ bốn phần khi PR sửa những gì liên quan (`.github/workflows/convert-cuts.yml`). Thêm một chỗ
+  ghi trong code thì thêm tên của nó vào `cut.POINTS`; tên nào không được cắt lần nào thì test báo đỏ.
 - `make deb`: dựng trong container Ubuntu 24.04 và kiểm tra bằng lintian.
 
 Gói **không bao giờ** đưa lên PPA: máy Linux Mint chưa có PPA của CaramOS nên không ai thấy gói ở đó. Vì vậy Makefile

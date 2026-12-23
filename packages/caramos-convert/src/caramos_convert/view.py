@@ -16,17 +16,20 @@ would come by themselves:
 from __future__ import annotations
 
 import contextlib
+import glob
+import hashlib
 import logging
 import os
 import re
 import shlex
 import shutil
 import subprocess
+import tarfile
 import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import IO, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from .mint_upgrade import MintUpgrade
@@ -380,13 +383,41 @@ class View:
         return {name: version[0] for name, version in self._query("${Version}").items() if version}
 
     def without_checksum(self, names: list[str]) -> list[str]:
-        """Which of the packages have a configuration file for which dpkg's status still says `newconffile`, the word that
-        stands there while a package is unpacked."""
+        """Which of the packages have a configuration file whose checksum dpkg has not noted, because of a power cut right
+        after it had put the file in its place. Its status still says `newconffile`, or after an upgrade the checksum of
+        the older file, while the file is that of the package in the cache. A person's own file is neither."""
         form = r"${Package} ${Conffiles}\n"
         command = ["dpkg-query", f"--admindir={self.root / 'var/lib/dpkg'}", "--show", f"--showformat={form}", *names]
+        found, versions = [], None
         # `<package>  /etc/a <checksum>`, and a line for each further file, which begins with a space.
-        shown = re.split(r"\n(?! )", self._run(command).stdout)
-        return [lines.split()[0] for lines in shown if re.search(r" newconffile$", lines, re.MULTILINE)]
+        for lines in re.split(r"\n(?! )", self._run(command).stdout):
+            noted = dict(re.findall(r" (/.*) (newconffile|[0-9a-f]{32})$", lines, re.MULTILINE))
+            here = {path: _md5(self.root / path.lstrip("/")) for path in noted}
+            other = {path: here[path] for path in noted if here[path] not in ("", noted[path])}
+            if "newconffile" not in noted.values():
+                if not other:
+                    continue
+                versions = self.versions() if versions is None else versions
+                if not self._has_file_of(lines.split()[0], versions, other):
+                    continue
+            found.append(lines.split()[0])
+        return found
+
+    def _has_file_of(self, name: str, versions: dict[str, str], files: dict[str, str]) -> bool:
+        """Whether one of the files, each with its checksum, is as the installed version of the package brings it."""
+        package = self.work / "archives" / f"{name}_{versions.get(name, '').replace(':', '%3a')}"
+        for archive in package.parent.glob(f"{glob.escape(package.name)}_*.deb"):
+            with subprocess.Popen(["dpkg-deb", "--fsys-tarfile", str(archive)], stdin=subprocess.DEVNULL,
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
+                try:
+                    with tarfile.open(fileobj=process.stdout, mode="r|") as members:
+                        for member in members:
+                            wanted = files.get("/" + member.name.removeprefix("./"))
+                            if wanted and member.isfile() and _digest(members.extractfile(member)) == wanted:
+                                return True
+                except tarfile.TarError as error:
+                    log.warning("%s cannot be read: %s", archive.name, error)
+        return False
 
     def check(self) -> str:
         """Empty, or apt's words about packages that already miss what they depend on."""
@@ -566,3 +597,16 @@ def _without_ours(text: str, modern: bool) -> str:
         if kept:
             lines[stanza["uris"][0][0] - 1] = f"URIs: {' '.join(kept)}"
     return "\n".join(lines)
+
+
+def _md5(path: Path) -> str:
+    """As dpkg notes it for a configuration file. Empty without a file that can be read."""
+    try:
+        with open(path, "rb") as file:
+            return _digest(file)
+    except OSError:
+        return ""
+
+
+def _digest(file: IO[bytes]) -> str:
+    return hashlib.file_digest(file, lambda: hashlib.md5(usedforsecurity=False)).hexdigest()

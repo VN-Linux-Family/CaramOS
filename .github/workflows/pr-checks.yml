@@ -234,7 +234,8 @@ jobs:
   convert:
     name: caramos-convert .deb, and in a fake root without root
     runs-on: ubuntu-24.04
-    # The tests take about 7 minutes, the rest is apt; a test or an apt mirror that hangs must not hold it for 6 hours.
+    # A few minutes: four test files at once, and the packages of caramos-desktop and caramos-ota, which a whole
+    # conversion installs. A test or an apt mirror that hangs must not hold it for 6 hours.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -254,7 +255,7 @@ jobs:
           name: caramos-convert-deb
           path: packages/caramos-convert/build/caramos-convert_*.deb
           retention-days: 7
-      - name: Install build tools
+      - name: Install build tools, and caramos-ota's build dependencies
         if: ${{ !cancelled() }}
         # fakeroot, strace: the fake root of packages/caramos-desktop/tests. gpg: the fingerprint of Lotus's key.
         # gpg-agent: the key that signs the small apt repositories of the tests. python3-apt: Mint has it. GTK 3, its icons
@@ -264,6 +265,7 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot gpg \
             gpg-agent python3 python3-apt strace python3-gi gir1.2-gtk-3.0 adwaita-icon-theme librsvg2-common \
             fonts-dejavu-core xvfb
+          sudo apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/
       - name: Build the .deb, install and purge it in a fake root, the refusals (make test)
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
         if: ${{ !cancelled() }}   # also when dpkg-buildpackage failed, so one run shows both

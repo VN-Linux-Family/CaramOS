@@ -23,6 +23,8 @@ from harness import debs, ota_deb, require_strace, require_tools
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 SNIPPET = PACKAGE_DIR / "payload/caramos-settings-common/etc/X11/Xsession.d/97caramos-user-steps"
+# CaramOS Xfce's own bars (caramos-settings-xfce).
+XFCE_BARS = "/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
 ID = "0f2c1d6e-6a0b-4d5e-9a57-0d3c8f3f9b11"
 # The sample of S7, as the handover writes it (json.dumps(..., indent=1)).
 SAMPLE = {
@@ -359,7 +361,8 @@ class SnippetTests(SnippetCase):
 class OrderTests(unittest.TestCase):
     def test_ms15_order_and_override(self) -> None:
         """TC-MS-15: from the built packages, 97caramos-user-steps comes after caramos-ota's 96 hooks, caramos-ota's
-        hooks name nothing of caramos-desktop, and of two gschema overrides the zz_caramos one wins."""
+        hooks name nothing of caramos-desktop (but one file, below), and of two gschema overrides the zz_caramos one
+        wins."""
         require_tools("dpkg-deb", "glib-compile-schemas", "gsettings")
         common = [deb for deb in debs() if deb.name.startswith("caramos-settings-common_")]
         self.assertEqual(1, len(common))
@@ -377,7 +380,12 @@ class OrderTests(unittest.TestCase):
             for name in names:
                 self.assertLess(name.encode(), b"97caramos-user-steps", name)
             for hook in ota_hooks:
-                text = hook.read_text(encoding="utf-8")
+                text = "".join(line for line in hook.read_text(encoding="utf-8").splitlines(keepends=True)
+                               if not line.startswith("#"))
+                if hook.name == "97caramos-look-refresh":  # only asks whether this Xfce is CaramOS's own, once
+                    self.assertEqual(1, text.count(f"[ ! -e {XFCE_BARS} ]"))
+                    self.assertTrue((PACKAGE_DIR / f"payload/caramos-settings-xfce{XFCE_BARS}").is_file())
+                    text = text.replace(XFCE_BARS, "")
                 self.assertNotIn("caramos-settings-", text, hook.name)
                 self.assertNotIn("/usr/share/caramos/", text, hook.name)
             self.assertEqual(0o755, (tmp / "common/usr/lib/caramos/user-steps").stat().st_mode & 0o777)

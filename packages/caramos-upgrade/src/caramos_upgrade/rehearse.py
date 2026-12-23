@@ -1,0 +1,369 @@
+"""The rehearsal: the whole upgrade on a copy of this computer, before the real one may begin (design of the upgrade, stage
+`rehearse`). There is no way around it.
+
+The copy is that of caramos-convert (trial.py): overlays over the real file systems, without a network, a bus or a disk.
+What runs in it is what the computer will do: steps.py, then the checks of finish.py. And each account is read before and
+after (account.py). Then the copy is thrown away. Five processes:
+
+    run         starts the next one, passes on how far it is, and cleans up however it ends
+    supervise   in namespaces of its own: makes the copy, starts what happens in it, and judges
+    packages    in the copy: the upgrade
+    finish      in the copy, with the python of the new release: is it CaramOS 2, and whole?
+    account     in the copy, as each account
+
+What it has found is one line each. The first word is one of finish.CODES, or
+
+    room              the disk was full before the end, or nearly
+    copy WORDS        there is no copy: nothing could be tried
+    changed           the computer was never the same before and after (stages.py)
+    apt WORDS         the packages did not come through
+    grub WORDS        the menu of the boot could not be written
+    system PATH       a file that belongs to no package would be lost
+    place NAME PATH   the upgrade would write in the home of an account
+    account NAME WORDS   its settings cannot be read, or are not what they were
+
+These stop the upgrade. The person only has to know of these (NOTES):
+
+    closed NAME       nobody can look into this home before its owner logs in
+    lost-app NAME WORD, lost-program, lost-look, lost-applet, lost-setting, lost-session
+                      what this account has used, and will not find any more
+    rewritten PATH    a file that belongs to no package gets other content
+    kept PATH         a settings file of the system stays as the person has made it, and the new one lies beside it
+"""
+
+from __future__ import annotations
+
+import errno
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from caramos_convert import changes, homes, install, texts, trial
+from caramos_convert import rehearse as shared
+from caramos_convert.rehearse import PYTHON, Person, Tell
+from caramos_convert.trial import Copy
+from caramos_convert.view import View
+
+from . import account, cuts, finish, steps
+from .checks import HOMES
+from .view import WORK, UpgradeView
+
+log = logging.getLogger("caramos_upgrade")
+
+STOPS = (*finish.CODES, "room", "copy", "changed", "apt", "grub", "system", "place", "account")
+LOST = ("app", "program", "look", "applet", "setting", "session")
+NOTES = ("closed", *(f"lost-{what}" for what in LOST), "rewritten", "kept")
+FOLDER = WORK.relative_to("/") / "rehearsal"
+SRC = Path(__file__).resolve().parents[1]
+# -I leaves the folder of this package out of the path.
+PROGRAM = f"""\
+import sys
+sys.path.insert(0, {str(SRC)!r})
+from caramos_upgrade import rehearse
+rehearse.main(sys.argv[2:])
+"""
+LOGIN_SECONDS, FINISH_SECONDS = 300, 900
+# More lines of one kind help nobody.
+LINES = 20
+# Where the checks of finish.py end on the bar of 100.
+CHECKED = 90
+SESSIONS = ("usr/share/xsessions", "usr/share/wayland-sessions", "usr/local/share/xsessions")
+SESSION = re.compile(r"^(?:X?Session)=(\S+)", re.MULTILINE)
+KEPT = re.compile(r".+\.(?:dpkg-dist|ucf-dist)")
+
+
+@dataclass
+class Result:
+    """`lines` as above. `numbers`: how long the parts took in seconds, and the bytes: `written` by the copy, and `least`,
+    what was free on the disk at the worst moment."""
+
+    lines: list[str] = field(default_factory=list)
+    numbers: dict[str, int] = field(default_factory=dict)
+
+    @property
+    def stops(self) -> list[str]:
+        return [line for line in self.lines if line.split()[0] not in NOTES]
+
+
+@dataclass(frozen=True)
+class Task:
+    """What the look has found, and the rehearsal tries."""
+
+    names: list[str]
+    off: list[str]
+    before: finish.Before
+
+
+# -- outside -----------------------------------------------------------------------------------------------------------
+def run(view: UpgradeView, task: Task, *, say: Callable[[int, int], None]) -> Result:
+    """`say` gets how much is done of how much, at least twice a second; an exception from it ends the rehearsal."""
+    started = time.monotonic()
+    if not clean(view.root):
+        return Result(["copy an earlier one still stands"])
+    cuts.point("rehearsal", view.root)
+    folder = trial.make_folder(view.root, FOLDER)
+    try:
+        cuts.point("rehearsal", view.root)
+        spec = {"folder": str(folder), "names": task.names, "off": task.off, "before": task.before.words()}
+        said = shared._listen(spec, view.root, say, command, FOLDER)
+    except OSError as error:
+        log.exception("the rehearsal could not begin")
+        said = [f"copy {error}"]
+    finally:
+        clean(view.root)
+    result = Result()
+    for line in said:
+        word, _, rest = line.partition(" ")
+        if word == "measure":
+            name, _, number = rest.partition(" ")
+            result.numbers[name] = int(number)
+        else:
+            # The words of caramos-convert for an end without an answer.
+            result.lines.append(f"apt {rest}" if word == "step" else line)
+    log.info("the rehearsal took %.0f seconds, %s: %s", time.monotonic() - started, result.numbers, "; ".join(result.lines) or "all is well")
+    return result
+
+
+def clean(root: Path) -> bool:
+    """Whether nothing is left of a rehearsal that was cut."""
+    return trial.clean(root, name=FOLDER)
+
+
+def command() -> list[str]:
+    """What makes the copy."""
+    return [*trial.APART, *PYTHON, PROGRAM, "", "supervise"]
+
+
+# -- around the copy ---------------------------------------------------------------------------------------------------
+def main(words: list[str]) -> None:
+    """The program of the other four: one line of JSON from standard input, many to standard output."""
+    if words[0] == "account":
+        account.main(int(words[1]), words[2])
+        return
+    # Nothing else may write into it, whatever a module or a command prints.
+    out = open(os.dup(1), "w", encoding="utf-8")
+    os.dup2(2, 1)
+
+    def tell(**message: object) -> None:
+        out.write(json.dumps(message) + "\n")
+        out.flush()
+
+    handler = shared._ToTheEngine(tell)
+    for name in ("caramos_convert", "caramos_upgrade"):
+        logger = logging.getLogger(name)
+        logger.addHandler(handler)
+        logger.setLevel(logging.INFO)
+        logger.propagate = False
+    spec = json.loads(sys.stdin.readline())
+    if words[0] == "supervise":
+        tell(found=supervise(spec, tell))
+    elif words[0] == "packages":
+        tell(said=packages(Path(spec["root"]), spec, tell))
+    else:
+        tell(said=checked(Path(spec["root"]), spec))
+
+
+def supervise(spec: dict, tell: Tell) -> list[str]:
+    """Make the copy of this computer, upgrade it and look at it. Only in trial.APART."""
+    try:
+        everybody = shared.people(Path("/"))
+        started = time.monotonic()
+        copy = trial.build(Path(spec["folder"]), [person.home for person in everybody])
+        log.info("the copy stands: %s", ", ".join(str(layer.place) for layer in copy.layers))
+        return look(copy, spec, everybody, tell, started)
+    except trial.TrialError as error:
+        return [f"copy {error}"]
+    except Exception as error:
+        log.exception("the rehearsal stopped")
+        if isinstance(error, OSError) and error.errno == errno.ENOSPC:
+            return ["room"]
+        return [f"copy {type(error).__name__}: {error}"]
+
+
+class _Meter:
+    """How long each part takes, and how little room was left meanwhile."""
+
+    def __init__(self, folder: Path, tell: Tell, started: float) -> None:
+        self.folder, self.tell, self.last = folder, tell, started
+        self.first = self.least = shutil.disk_usage(folder).free
+        self.lines: list[str] = []
+
+    def __call__(self, **message: object) -> None:
+        self.look()
+        self.tell(**message)
+
+    def look(self) -> None:
+        self.least = min(self.least, shutil.disk_usage(self.folder).free)
+
+    def part(self, name: str) -> None:
+        now = time.monotonic()
+        self.lines.append(f"measure {name} {round(now - self.last)}")
+        self.last = now
+        self.look()
+
+    def end(self, written: int) -> list[str]:
+        return [*self.lines, f"measure written {written}", f"measure used {self.first - self.least}", f"measure least {self.least}"]
+
+
+def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell, started: float | None = None) -> list[str]:
+    """Upgrade the copy, and say what speaks against doing the same to the computer."""
+    meter = _Meter(Path(spec["folder"]), tell, time.monotonic() if started is None else started)
+    meter(done=1)
+    edition = spec["before"]["edition"]
+    closed = {person.uid: why for person in everybody if (why := shared.why_closed(copy, person))}
+    open_ones = [person for person in everybody if person.uid not in closed]
+    first = {person.uid: _account(copy, person, edition) for person in open_ones}
+    # Reading must not count as a change of the upgrade.
+    seen = {person.uid: {change.path for change in copy.changes(person.home)} for person in everybody}
+    meter.part("before")
+    computer, upgraded = View(copy.real), View(copy.root)
+    said = shared._packages(copy, spec, meter, PROGRAM)
+    meter.part("upgrade")
+    for call in trial.calls(copy.root):
+        log.info("the boot loader, in the copy only: %s", call)
+    if said["code"]:
+        log.error("the copy did not become CaramOS 2: %s\n%s", said["code"], said["detail"])
+        return [*_failed(upgraded, said), *meter.end(_written(copy))]
+    found = _finished(copy, spec)
+    meter(done=CHECKED)
+    meter.part("finish")
+    before, after = computer.versions(), upgraded.versions()
+    came = [name for name in {*before, *after} if before.get(name) != after.get(name)]
+    found += _system(copy, everybody, came)
+    for person in everybody:
+        touched = [change for change in copy.changes(person.home)
+                   if change.path.is_relative_to(person.home) and change.path not in seen[person.uid]]
+        found += [f"place {person.name} {texts.printable(str(path))}" for path in changes.of_a_home(touched, [])[:LINES]]
+    for number, person in enumerate(open_ones):
+        found += _compared(person, first[person.uid], _account(copy, person, edition))
+        meter(done=CHECKED + (100 - CHECKED) * (number + 1) // len(open_ones))
+    for person in everybody:
+        found += _session(copy, person)
+        if person.uid in closed:
+            log.warning("the account %s could not be read: %s", person.name, closed[person.uid])
+            found.append(f"closed {person.name}")
+    meter.part("accounts")
+    return [*dict.fromkeys(found), *meter.end(_written(copy))]
+
+
+def _failed(upgraded: View, said: dict) -> list[str]:
+    """Why the upgrade did not come to its end: the packages that are half there, or what apt said."""
+    if said["code"] == "apt":
+        states = upgraded.states()
+        broken = [name for name in sorted(install.unclean(states)) if states[name][1].startswith("half-")]
+        if broken:
+            return [f"package {name}" for name in broken[:LINES]]
+    if said["code"] == "room":
+        return ["room"]
+    code = said["code"] if said["code"] in steps.CODES else "apt"
+    return [f"{code} {shared._last_line(said['detail']) or said['code']}"]
+
+
+def _finished(copy: Copy, spec: dict) -> list[str]:
+    """finish.look(), in the copy and in a process of its own: by now its python is another one."""
+    order = copy.command(*PYTHON, PROGRAM, "", "finish")
+    try:
+        done = subprocess.run(order, env=copy.environment, input=json.dumps(spec | {"root": str(copy.inside)}) + "\n",
+                              stdout=subprocess.PIPE, text=True, errors="replace", timeout=FINISH_SECONDS, check=False)
+    except subprocess.TimeoutExpired:
+        return [f"dpkg the checks took longer than {FINISH_SECONDS} seconds"]
+    for line in done.stdout.splitlines():
+        message = json.loads(line)
+        if "log" in message:
+            log.info("%s", message["log"])
+        if "said" in message:
+            return message["said"]
+    return [f"dpkg the checks ended with {done.returncode}"]
+
+
+def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[str]:
+    known = changes.owners(copy.real, copy.root, came)
+    outside = [change for change in copy.changes() if not any(change.path.is_relative_to(person.home) for person in everybody)]
+    touched, counted = changes.of_the_system(outside, known, [f"/{trial.POLICY}", "/etc/apt/sources.list"])
+    log.info("the system: %s; packages: %s", shared._numbers(counted), len(came))
+    touched = [path for path in touched if not _is_usual(path)]
+    lost = [path for path in touched if not os.path.lexists(copy.root / path.relative_to("/"))]
+    kept = sorted(change.path for change in outside if change.kind == changes.ADDED and KEPT.fullmatch(change.path.name))
+    return [*(f"system {texts.printable(str(path))}" for path in lost[:LINES]),
+            *(f"rewritten {texts.printable(str(path))}" for path in [path for path in touched if path not in lost][:LINES]),
+            *(f"kept {texts.printable(str(path.with_suffix('')))}" for path in kept[:LINES])]
+
+
+# The sources go to the new release: that is what the upgrade is for.
+USUAL = re.compile(r"/etc/apt/sources\.list\.d/[^/]+\.(?:list|sources)")
+
+
+def _is_usual(path: Path) -> bool:
+    return USUAL.fullmatch(str(path)) is not None
+
+
+def _account(copy: Copy, person: Person, edition: str) -> dict:
+    order = copy.command("setpriv", "--no-new-privs", *PYTHON, PROGRAM, "", "account", str(person.uid), edition)
+    try:
+        done = subprocess.run(order, env=copy.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
+                              timeout=LOGIN_SECONDS, check=False)
+        said = json.loads(done.stdout.splitlines()[-1]) if done.stdout else {
+            "why": shared._last_line(done.stderr) or f"it ended with {done.returncode}"}
+    except subprocess.TimeoutExpired:
+        said = {"why": f"it took longer than {LOGIN_SECONDS} seconds"}
+    # Only the numbers: what an account has set is nobody's business.
+    log.info("the account %s: %s", person.name, said.get("why") or f"{len(said['settings'])} settings, {len(said['there'])} names")
+    return said
+
+
+def _compared(person: Person, before: dict, after: dict) -> list[str]:
+    if why := before.get("why") or after.get("why"):
+        return [f"account {person.name} {why}"]
+    changed, lost = account.compare(before, after)
+    found = [f"account {person.name} {len(changed)} settings are not what they were"] if changed else []
+    return found + [f"lost-{word.partition(' ')[0]} {person.name} {texts.printable(word.partition(' ')[2])}" for word in lost]
+
+
+def _session(copy: Copy, person: Person) -> list[str]:
+    """The kind of session that the account chose at its last login."""
+    for path in (copy.real / "var/lib/AccountsService/users" / person.name, copy.real / person.home.relative_to("/") / ".dmrc"):
+        try:
+            match = SESSION.search(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if match:
+            there = [any((root / folder / f"{match[1]}.desktop").exists() for folder in SESSIONS) for root in (copy.real, copy.root)]
+            return [f"lost-session {person.name} {texts.printable(match[1])}"] if there == [True, False] else []
+    return []
+
+
+def _written(copy: Copy) -> int:
+    """The bytes that the copy takes on the disk."""
+    return sum(path.lstat().st_blocks * 512 for layer in copy.layers for path in _walk(layer.upper))
+
+
+def _walk(folder: Path) -> Iterator[Path]:
+    for place, folders, files in os.walk(folder):
+        for name in (*folders, *files):
+            yield Path(place, name)
+
+
+# -- in the copy -------------------------------------------------------------------------------------------------------
+def _view(root: Path) -> UpgradeView:
+    return UpgradeView(root, root / WORK.relative_to("/"))
+
+
+def packages(root: Path, spec: dict, tell: Tell) -> dict:
+    """The upgrade itself, as the computer will do it."""
+    outcome = steps.run(_view(root), spec["names"], spec["off"], lambda percent: tell(done=percent))
+    return {"code": outcome.code, "detail": outcome.detail}
+
+
+def checked(root: Path, spec: dict) -> list[str]:
+    """finish.look(), and once more a look at every home by root: the look before the download has passed them all."""
+    before = finish.Before(**spec["before"])
+    found = finish.look(_view(root), before)
+    return found + [f"account {item.user} {item.code}" for item in homes.look(root, before.edition) if item.code in HOMES]

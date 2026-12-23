@@ -20,6 +20,8 @@ log = logging.getLogger("caramos_upgrade")
 
 WORK = Path("/var/cache/caramos-upgrade")
 SHARE = "usr/share/caramos-upgrade/apt"
+# The two files with our own sources, there and in /etc/apt/sources.list.d.
+OUR_FILES = ("caramos-ppa.sources", "fcitx5-lotus.list")
 # More sources, for a test computer that takes the packages from the test PPA.
 EXTRA = "etc/caramos-upgrade.d"
 # The keys that caramos-ota and caramos-settings-common have on every computer that may go.
@@ -76,7 +78,7 @@ class UpgradeView(View):
                 modern = path.suffix == ".sources"
                 text = base._without_ours(base._read(path), modern, self._left_out)
                 self._add("00-sources.list" if path == main else path.name, sources.mapped(text, modern))
-        for name in ("caramos-ppa.sources", "fcitx5-lotus.list"):
+        for name in OUR_FILES:
             text = base._read(self.root / SHARE / name)
             for key in KEYS:
                 text = text.replace(key, str(self.root / key.lstrip("/")))
@@ -162,6 +164,10 @@ class UpgradeView(View):
         """The upgrade itself, from the files that are here. It runs in environment()."""
         self._configure()
         return ["apt-get", "-c", str(self.work / "apt.conf"), *UPGRADE, "--no-download", "-y", *names]
+
+    def repair_command(self) -> list[str]:
+        """What is half there after a failed upgrade is made whole, from the same files."""
+        return ["apt-get", "-c", str(self.work / "apt.conf"), "-f", "install", "--no-download", "-y"]
 
     def forget(self) -> None:
         """All of it goes: the lists, the settings and the downloads."""

@@ -3,18 +3,48 @@
 
 from __future__ import annotations
 
+import functools
 import io
+import json
 import logging
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
-from aptrepo import FOREIGN, LOTUS, MINT, PPA, UBUNTU, Machine, Repository
+from aptrepo import FOREIGN, LOTUS, MINT, PPA, UBUNTU, Machine, Repository, workshop
+from fakepkg import make_deb
+from harness import PATH
 
-from caramos_upgrade import cli
+from caramos_convert.rehearse import PYTHON
+from caramos_upgrade import cli, finish, rehearse
 from caramos_upgrade.view import WORK, UpgradeView
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 NEW_LOTUS = "https://fcitx5-lotus.pages.dev/apt/resolute"
 OLD_BASE, NEW_BASE = "13ubuntu10mint22.3.0", "14ubuntu6mint27.0.2"
+KERNEL = "7.0.0-3-generic"
+# What the packages of the new release bring that finish.py looks at, by package. In /etc there are links to these.
+IDENTITY = {
+    "/usr/lib/os-release": 'NAME="CaramOS"\nID=caramos\nVERSION_CODENAME=adrien\nUBUNTU_CODENAME=resolute\n',
+    "/usr/share/caramos/lsb-release": "DISTRIB_ID=CaramOS\nDISTRIB_CODENAME=adrien\n",
+    "/usr/share/caramos/info": "RELEASE=27\nCODENAME=adrien\n",
+}
+FILES = {
+    "caramos-branding": IDENTITY,
+    f"linux-image-{KERNEL}": {f"/boot/vmlinuz-{KERNEL}": "kernel", f"/usr/lib/modules/{KERNEL}/modules.dep": "x",
+                              f"/usr/lib/modules/{KERNEL}/kernel/net/wifi.ko.zst": "x"},
+}
+# In the place of the programs that work on the boot of a whole computer. $BOOT_FAILS has the name of one that fails.
+PROGRAMS = {
+    "chroot": """\
+#!/bin/sh
+root=$1; shift
+case "$BOOT_FAILS" in "$1") echo "$1 says no"; exit 1;; "full") echo "No space left on device"; exit 1;; esac
+[ "$1" = update-grub ] || { echo "usr/lib/modules/$4/kernel" > "$root/boot/initrd.img-$4"; }
+""",
+    "lsinitramfs": '#!/bin/sh\ncat "$1"\n',
+}
 OURS = ("caramos-settings-common", "caramos-settings-{}", "caramos-desktop-{}", "caramos-branding", "caramos-ota")
 __all__ = ["FOREIGN", "LOTUS", "MINT", "NEW_BASE", "NEW_LOTUS", "OLD_BASE", "PPA", "Repository", "UBUNTU", "Caramos17"]
 
@@ -90,3 +120,72 @@ class Caramos17(Machine):
         said = io.StringIO()
         code = cli.main(["--check", *more], root=self.root, env={"LANG": lang}, stdout=said, euid=euid, arch=arch)
         return code, said.getvalue()
+
+    # -- a whole upgrade
+    def whole(self) -> Caramos17:
+        """With all that an upgrade needs to come to a good end: a kernel, the names of the release, a login. publish()
+        is done."""
+        ubuntu, ppa = self.new[UBUNTU], self.new[PPA]
+        ubuntu.add("linux-generic", "7.0", depends="linux-image-generic")
+        ubuntu.add("linux-image-generic", "7.0", depends=f"linux-image-{KERNEL}")
+        ubuntu.add(f"linux-image-{KERNEL}", "7.0", deb=_with_files(f"linux-image-{KERNEL}", "7.0"))
+        ppa.add("caramos-branding", "2.0.0", deb=_with_files("caramos-branding", "2.0.0"))
+        self.publish()
+        self.write("/etc/X11/default-display-manager", "/usr/sbin/lightdm\n")
+        self.write("/usr/sbin/lightdm", "")
+        for name, program in (("cinnamon", "cinnamon-session-cinnamon"), ("xfce", "startxfce4")):
+            self.write(f"/usr/share/xsessions/{name}.desktop", f"[Desktop Entry]\nName=x\nExec={program}\n")
+            self.write(f"/usr/bin/{program}", "")
+        for place, name in (("etc/lsb-release", "lsb-release"), ("etc/linuxmint/info", "info")):
+            (self.root / place).unlink(missing_ok=True)
+            (self.root / place).symlink_to(f"{'../' * place.count('/')}usr/share/caramos/{name}")
+            self.write(f"/usr/share/caramos/{name}", "CODENAME=zena\nDISTRIB_CODENAME=zena\n")
+        for name, text in PROGRAMS.items():
+            self.program(name, text)
+        return self
+
+    def program(self, name: str, text: str) -> None:
+        path = self.root.parent / "bin" / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        path.chmod(0o755)
+
+    def environment(self) -> dict[str, str]:
+        return {"PATH": f"{self.root.parent}/bin:{PATH}", "TMPDIR": str(self.root / "tmp"), "LC_ALL": "C.UTF-8"}
+
+    def task(self, view: UpgradeView | None = None) -> rehearse.Task:
+        """What the look finds here, with every file in the cache."""
+        view = view or self.view()
+        view.point_at_target()
+        view.update()
+        names, missing = view.wanted(self.edition)
+        assert not missing, missing
+        view.bring(names, 1, lambda *_: None)
+        return rehearse.Task(names, [], finish.Before.of(view, self.edition, view.plan(names)))
+
+    def twin(self, base: Path) -> Caramos17:
+        """A second computer that is the same, with servers of its own."""
+        shutil.copytree(self.root.parent, base, symlinks=True)
+        other = object.__new__(Caramos17)
+        other.__dict__.update(self.__dict__)
+        other.root, other.net, other.log = base / "root", base / "net", base / "requests"
+        for path in (other.root / "etc/apt/apt.conf.d/99test", *(base / "methods").iterdir()):
+            if not path.is_symlink():
+                path.write_text(path.read_text(encoding="utf-8").replace(str(self.root.parent), str(base)), encoding="utf-8")
+        return other
+
+    def upgrade(self, task: rehearse.Task, **variables: str) -> dict:
+        """The program of the rehearsal that upgrades, on this computer itself."""
+        spec = {"root": str(self.root), "names": task.names, "off": task.off, "before": task.before.words()}
+        done = subprocess.run(["fakeroot", sys.executable, *PYTHON[1:], rehearse.PROGRAM, "", "packages"], text=True,
+                              input=json.dumps(spec) + "\n", env=self.environment() | variables, capture_output=True, check=False)
+        said = [json.loads(line) for line in done.stdout.splitlines()]
+        assert said and "said" in said[-1], done.stderr
+        return said[-1]["said"] | {"log": "\n".join(one["log"] for one in said if "log" in one)}
+
+
+@functools.cache
+def _with_files(name: str, version: str) -> Path:
+    folder = workshop() / f"files-{name}"
+    folder.mkdir()
+    return make_deb(folder, name, FILES[name], version=version)

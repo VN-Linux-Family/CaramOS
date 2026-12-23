@@ -1,0 +1,194 @@
+# What may differ between a Linux Mint computer that caramos-convert made into CaramOS and one installed from a CaramOS ISO
+# (phase 3, Task 11). For: qa_golden.py diff CONVERTED FROM-THE-ISO --allow tools/qa/convert/golden-allow.txt
+# Compared on 23/12/2026: Linux Mint 22.3 Cinnamon, seeded with --input-method, against a 1.7 ISO, both at 1.7.0~test23.
+# Everything that is not here is a fault: mend it, or add a line with its reason.
+
+# The computer's own
+files:/etc/group  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/group-  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/passwd  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/passwd-  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/subgid  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/subgid-  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/subuid  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/subuid-  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/hostname  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/hosts  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/fstab  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/ssl/private/ssl-cert-snakeoil.key  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/mdadm/mdadm.conf  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/cups/subscriptions.conf  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/cups/subscriptions.conf.O  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/lightdm/lightdm.conf  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/locale.conf  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/caramconv-machine  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/.updated  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+files:/etc/ld.so.cache  # it belongs to the one computer: its name, disks, accounts, printers or certificates
+not-captured:boot:efibootmgr*  # both machines start by BIOS and have no such list
+boot:grub.cfg menuentry  # the ISO's packages carried another version number, which GRUB shows
+
+# The person's programs and sources stay (design 4.6); the ISO leaves some of Mint's programs out
+packages:drawing  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:git  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:git-man  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:hyphen-en-us  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:ibus-bamboo  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:fcitx5-unikey  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:fcitx5-frontend-all  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:iw  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:liberror-perl  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:libime*  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:libreoffice-*  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:libuno-*  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:mythes-en-us  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:python3-uno  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:rhythmbox*  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:thunderbird*  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:tlp  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:tlp-rdw  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:uno-libs-private  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:ure  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+packages:fonts-opensymbol  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+manual:drawing  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+manual:git  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+manual:hyphen-en-us  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+manual:ibus-bamboo  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+manual:fcitx5-config-qt  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+manual:fcitx5-unikey  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+manual:libreoffice-*  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+manual:mythes-en-us  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+manual:python3-uno  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+manual:rhythmbox*  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+manual:thunderbird*  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+manual:tlp  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+files:/etc/libreoffice/*  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+files:/etc/apparmor.d/*libreoffice*  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+files:/etc/bash_completion.d/git-prompt  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+files:/etc/mailcap  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+files:/usr/share/applications/com.github.maoschanz.drawing.desktop  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+files:/usr/share/applications/ibus-setup-Bamboo.desktop  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+files:/usr/share/applications/org.gnome.Rhythmbox3*.desktop  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+files:/usr/share/applications/libreoffice-*.desktop  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+files:/usr/share/applications/thunderbird.desktop  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+files:/usr/share/applications/mimeinfo.cache  # a program of Mint or of the person that the conversion does not take away; the ISO does not have it, or not all of it
+files:/etc/apt/keyrings/bamboo-engine-*  # the person's own sources, and the source of the test's repository
+files:/etc/apt/keyrings/git-core-*  # the person's own sources, and the source of the test's repository
+files:/etc/apt/keyrings/my-lotus.gpg  # the person's own sources, and the source of the test's repository
+files:/etc/apt/sources.list.d/bamboo-engine-*  # the person's own sources, and the source of the test's repository
+files:/etc/apt/sources.list.d/git-core-*  # the person's own sources, and the source of the test's repository
+files:/etc/apt/sources.list.d/t11.sources  # the person's own sources, and the source of the test's repository
+files:/etc/caramos-convert.d*  # the person's own sources, and the source of the test's repository
+files:/etc/rc?.d/*tlp  # the person has tlp: it stays, and power-profiles-daemon, which conflicts with it, is left out
+files:/etc/init.d/tlp  # the person has tlp: it stays, and power-profiles-daemon, which conflicts with it, is left out
+files:/etc/tlp*  # the person has tlp: it stays, and power-profiles-daemon, which conflicts with it, is left out
+files:/etc/systemd/system/multi-user.target.wants/tlp.service  # the person has tlp: it stays, and power-profiles-daemon, which conflicts with it, is left out
+files:/etc/systemd/system/systemd-rfkill.s*  # the person has tlp: it stays, and power-profiles-daemon, which conflicts with it, is left out
+services:tlp.service  # the person has tlp: it stays, and power-profiles-daemon, which conflicts with it, is left out
+packages:power-profiles-daemon  # the person has tlp: it stays, and power-profiles-daemon, which conflicts with it, is left out
+manual:power-profiles-daemon  # the person has tlp: it stays, and power-profiles-daemon, which conflicts with it, is left out
+services:power-profiles-daemon.service  # the person has tlp: it stays, and power-profiles-daemon, which conflicts with it, is left out
+
+# Updates of Ubuntu: the conversion installs, it does not update what is there
+packages:ca-certificates  # another state of Ubuntu's updates; the system update brings it
+packages:curl  # another state of Ubuntu's updates; the system update brings it
+packages:libcurl3t64-gnutls  # another state of Ubuntu's updates; the system update brings it
+packages:libcurl4t64  # another state of Ubuntu's updates; the system update brings it
+packages:liblzma5  # another state of Ubuntu's updates; the system update brings it
+packages:ubuntu-drivers-common  # another state of Ubuntu's updates; the system update brings it
+packages:wget  # another state of Ubuntu's updates; the system update brings it
+packages:xz-utils  # another state of Ubuntu's updates; the system update brings it
+packages:qt6-*  # another state of Ubuntu's updates; the system update brings it
+packages:libqt6*  # another state of Ubuntu's updates; the system update brings it
+files:/etc/ssl/certs/*  # another state of Ubuntu's updates; the system update brings it
+files:/etc/ca-certificates.conf*  # another state of Ubuntu's updates; the system update brings it
+packages:fcitx5  # the computer had Ubuntu's Fcitx 5 before; caramos-ota's own check brings CaramOS's build, usually within a day (qa-runs/phase-3.md, W14)
+packages:fcitx5-data  # the computer had Ubuntu's Fcitx 5 before; caramos-ota's own check brings CaramOS's build, usually within a day (qa-runs/phase-3.md, W14)
+packages:fcitx5-modules  # the computer had Ubuntu's Fcitx 5 before; caramos-ota's own check brings CaramOS's build, usually within a day (qa-runs/phase-3.md, W14)
+packages:libfcitx5config6  # the computer had Ubuntu's Fcitx 5 before; caramos-ota's own check brings CaramOS's build, usually within a day (qa-runs/phase-3.md, W14)
+packages:libfcitx5core7  # the computer had Ubuntu's Fcitx 5 before; caramos-ota's own check brings CaramOS's build, usually within a day (qa-runs/phase-3.md, W14)
+packages:libfcitx5utils2  # the computer had Ubuntu's Fcitx 5 before; caramos-ota's own check brings CaramOS's build, usually within a day (qa-runs/phase-3.md, W14)
+
+# App Center comes with caramos-ota's daily check; in the ISO it is there from the start
+packages:caramos-app-center  # App Center is in the ISO; a converted computer gets it from caramos-ota's first check
+manual:caramos-app-center  # App Center is in the ISO; a converted computer gets it from caramos-ota's first check
+files:/etc/caramos-app-center*  # App Center is in the ISO; a converted computer gets it from caramos-ota's first check
+files:/etc/xdg/autostart/caramos-app-center-first-run.desktop  # App Center is in the ISO; a converted computer gets it from caramos-ota's first check
+files:/usr/bin/caramos-app-center  # App Center is in the ISO; a converted computer gets it from caramos-ota's first check
+files:/usr/share/applications/caramos-app-center*.desktop  # App Center is in the ISO; a converted computer gets it from caramos-ota's first check
+files:/usr/share/icons/hicolor/*/apps/caramos-app-center.png  # App Center is in the ISO; a converted computer gets it from caramos-ota's first check
+files:/usr/share/caramos-app-center*  # App Center is in the ISO; a converted computer gets it from caramos-ota's first check
+manual:caramos-artwork  # the ISO's build names it; in a converted computer it comes as a dependency
+
+# Only the ISO: live session and installer
+files:/usr/lib/caramos/live-english  # part of the ISO's live session or installer, from config/
+files:/usr/lib/caramos/typing-off.*  # part of the ISO's live session or installer, from config/
+files:/usr/lib/systemd/system/caramos-live-english.service  # part of the ISO's live session or installer, from config/
+files:/etc/systemd/system/multi-user.target.wants/caramos-live-english.service  # part of the ISO's live session or installer, from config/
+services:caramos-live-english.service  # part of the ISO's live session or installer, from config/
+files:/usr/share/ubiquity-slideshow*  # part of the ISO's live session or installer, from config/
+files:/usr/share/icons/hicolor/*/apps/mintubiquity.png  # part of the ISO's live session or installer, from config/
+files:/usr/share/pixmaps/mintubiquity.png  # part of the ISO's live session or installer, from config/
+files:/etc/fwupd/fwupd.conf  # same content; the installed ISO has it readable for everyone
+files:/usr/*/__pycache__*  # Python's cache of a program that was opened on one of the two
+
+# Accounts
+dconf:ban2:*  # an account that only one of the two machines has
+files:ban2:*  # an account that only one of the two machines has
+stamp:ban2:*  # an account that only one of the two machines has
+dconf:gobamboo:*  # an account that only one of the two machines has
+files:gobamboo:*  # an account that only one of the two machines has
+stamp:gobamboo:*  # an account that only one of the two machines has
+dconf:gounikey:*  # an account that only one of the two machines has
+files:gounikey:*  # an account that only one of the two machines has
+stamp:gounikey:*  # an account that only one of the two machines has
+dconf:moi:*  # an account that only one of the two machines has
+files:moi:*  # an account that only one of the two machines has
+stamp:moi:*  # an account that only one of the two machines has
+files:/etc/systemd/system/multi-user.target.wants/fcitx5-lotus-server@*.service  # one unit for each account; the machines have other accounts
+stamp:caram:*  # a converted account has the id of its conversion and Xfce's step in it
+dconf:caram:/desktop/ibus/general/*  # written by a program that the person used in one of the two
+dconf:caram:/org/gnome/evolution-data-server/migrated  # written by a program that the person used in one of the two
+dconf:caram:/org/nemo/window-state/*  # written by a program that the person used in one of the two
+dconf:caram:/org/x/warpinator/preferences/connect-id  # written by a program that the person used in one of the two
+files:caram:~/.config/autostart  # the person's own: a login entry of theirs, a switched-off one, and the program that opens PDF files
+files:caram:~/.config/autostart/*  # the person's own: a login entry of theirs, a switched-off one, and the program that opens PDF files
+files:caram:~/.config/mimeapps.list  # the person's own: a login entry of theirs, a switched-off one, and the program that opens PDF files
+files:caram:~/.config/fcitx5/profile  # the same content; Fcitx wrote its comments into it
+
+# Comes with 3 T11b: the look of a converted account. It is to be asked "Chọn giao diện quen thuộc" too, and to start as the
+# first account of an ISO does (decided on 23/12/2026); T11b takes out the lines that it makes equal. Until then these lines
+# make the comparison blind: a rule allows its key with any value, so W4 come back (the panel where the person had it, or
+# without CaramOS's applets) would pass here. As long as they are here, compare these keys of the converted account with an
+# account of the ISO that was made without the mark ~/.config/caramos/look/first-run.
+dconf:caram:/org/cinnamon/desktop/background/picture-uri  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/desktop/interface/cursor-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/desktop/interface/gtk-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/desktop/interface/icon-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/desktop/wm/preferences/button-layout  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/desktop/wm/preferences/theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/desktop/wm/preferences/titlebar-font  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/enabled-applets  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/enabled-extensions  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/next-applet-id  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/panel-zone-icon-sizes  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/panel-zone-symbolic-icon-sizes  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/panel-zone-text-sizes  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/panels-autohide  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/panels-enabled  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/panels-height  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/cinnamon/theme/name  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/gnome/desktop/interface/color-scheme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/gnome/desktop/interface/cursor-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/gnome/desktop/interface/gtk-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/gnome/desktop/interface/icon-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/gnome/desktop/wm/preferences/theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/gnome/desktop/wm/preferences/titlebar-font  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+dconf:caram:/org/x/apps/portal/color-scheme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+files:caram:~/.config/cinnamon/spices/Cinnamenu@json/0.json  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+files:caram:~/.config/cinnamon/spices/calendar@cinnamon.org/7.json  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+files:caram:~/.config/cinnamon/spices/grouped-window-list@cinnamon.org/1.json  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+files:caram:~/.config/cinnamon/spices/cornerbar@cinnamon.org*  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
+
+# As blind, for what CaramOS sets in the file manager and the text editor: look at the values of these two by hand.
+dconf:caram:/org/nemo/preferences/*  # written by a program that the person used in one of the two
+dconf:caram:/org/x/editor/*  # written by a program that the person used in one of the two

@@ -18,7 +18,7 @@ caramos_convert_notify() {
         # Nothing of the environment of root goes to the process of the person. The text has letters that the C locale
         # does not know. No option that notify-send of Linux Mint 21 lacks.
         exec runuser -u "$name" -- env -i "PATH=$PATH" "DBUS_SESSION_BUS_ADDRESS=unix:path=$runtime/bus" \
-            LC_ALL=C.UTF-8 notify-send --icon=dialog-information CaramOS "$1"
+            LC_ALL=C.UTF-8 notify-send --urgency=critical --icon=dialog-information CaramOS "$1"
     ' notify "$1" >/dev/null 2>&1 </dev/null || true
 }
 

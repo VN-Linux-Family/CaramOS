@@ -458,7 +458,8 @@ def _back_plan(session: Session, saved: Path, typed_with: str) -> Plan:
     plan: Plan = [(entry, None) for entry in _login_entries(session) if entry.name not in names]
     plan += _own_plan(session)
     if typed_with == "fcitx5":
-        # Its own entry starts Fcitx again. That of CaramOS, which puts Lotus into the profile, stays hidden.
+        # Fcitx's own entry starts it again, that of CaramOS stays hidden. Both run caramos-fcitx5-lotus-enable, which
+        # reads the word `own` and then only starts Fcitx, without Lotus and its keys.
         own = session.config_home / AUTOSTART / FCITX5_ENTRIES[1]
         plan = [(path, content) for path, content in plan if path != own]
         if _bytes(own) == HIDDEN:
@@ -558,10 +559,10 @@ def _carry_out(plan: Plan) -> None:
             path.unlink(missing_ok=True)
             sync_folder(path.parent)
         else:
-            _write(path, content)
+            write(path, content)
 
 
-def _write(path: Path, content: bytes) -> None:
+def write(path: Path, content: bytes) -> None:
     """`content` at `path`, with the rights of the file that is there; a link is replaced, never written through."""
     make_folder(path.parent)
     try:
@@ -576,7 +577,7 @@ def _write_word(session: Session, word: str) -> None:
     """Always anew: 98caramos-input-method leaves the variables to the person's ~/.profile and ~/.xprofile when one of
     them is newer than this file. So it is never older than what they are now, also with a clock that runs behind."""
     path = session.home / WORD
-    _write(path, (word + "\n").encode("ascii"))
+    write(path, (word + "\n").encode("ascii"))
     newest = os.stat(path).st_mtime_ns
     for profile in PROFILES:
         try:

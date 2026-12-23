@@ -243,6 +243,23 @@ class CustomizePackagingTests(unittest.TestCase):
             self.assertTrue((conf / "motion.json").exists())
             self.assertEqual(mark, (conf / "motion-machine").read_text(encoding="utf-8"))
 
+    def test_nothing_before_the_restart_of_a_converted_computer(self) -> None:
+        """Seen on Mint 22.0: "CaramOS đã tắt hiệu ứng" at a login between the conversion and the restart."""
+        script = (ROOT / "usr/share/caramos-ota/look-system/caramos-look-login").read_text(encoding="utf-8")
+        for mark in ("/var/lib/caramos/converting", "/run/caramos-convert/converted"):
+            with self.subTest(mark=mark), tempfile.TemporaryDirectory() as home:
+                (Path(home) / "motion.py").write_text(f"open({str(Path(home) / 'ran')!r}, 'w')", encoding="utf-8")
+                file = Path(home) / "mark"
+                copy = Path(home) / "login"
+                self.assertIn(f" {mark} ", script)
+                copy.write_text(script.replace("look=/usr/share/caramos-ota/customize", f"look={home}", 1)
+                                .replace(mark, str(file)).replace("/usr/bin/python3", sys.executable), encoding="utf-8")
+                env = {"HOME": home, "PATH": "/usr/bin:/bin", "XDG_CURRENT_DESKTOP": ""}
+                for there in (True, False):
+                    file.touch() if there else file.unlink()
+                    subprocess.run(["sh", str(copy)], env=env, check=True)
+                    self.assertEqual(not there, (Path(home) / "ran").exists())
+
     def test_xfce_repairs_a_look_at_login(self) -> None:
         """On Xfce, session.py does what CaramOS Looks' extension does as Cinnamon starts (design 7.16), and only for an
         account with a look of CaramOS Looks or a change waiting for "Giữ"; the look for every account comes first."""

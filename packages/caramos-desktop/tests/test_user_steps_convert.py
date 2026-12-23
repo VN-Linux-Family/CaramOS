@@ -168,6 +168,10 @@ SHIPPED = {
     "/org/cinnamon/desktop/interface/icon-theme": "'Mint-Y'",
     "/org/cinnamon/sounds/login-enabled": "true",
     CUSTOM + "binding": "['<Super>x']",
+    # Of the panel that the applets above sit on: no CaramOS package has a value for these, Cinnamon's own applies.
+    "/org/cinnamon/panels-enabled": "['1:0:top']",
+    "/org/cinnamon/panels-autohide": "['1:true']",
+    "/org/cinnamon/panel-zone-text-sizes": "'[{\"panelId\": 1, \"left\": 14}]'",
 }
 OWN = {
     "/org/cinnamon/next-applet-id": "12",
@@ -296,7 +300,12 @@ class ConvertCase(test_user_steps.RunnerCase):
                 values[group + key] = value
         return values
 
+    def assert_no_mint_welcome(self) -> None:
+        """"Chào mừng bạn đến với Linux Mint" would open over CaramOS's welcome (seen on a converted Mint 22.3)."""
+        self.assertTrue((self.home / ".linuxmint/mintwelcome/norun.flag").is_file())
+
     def assert_converted(self) -> None:
+        self.assert_no_mint_welcome()
         self.assertEqual(OWN, self.user_dconf())
         self.assertFalse(os.path.lexists(self.home / ".config/cinnamon/spices"))
         self.assertFalse(os.path.lexists(self.home / ".config/xfce4/panel"))
@@ -355,6 +364,13 @@ class ConversionTests(ConvertCase):
                          (self.home / ".config/xfce4/xfconf/xfce-perchannel-xml/displays.xml").read_text())
         channels = [call[2] for call in self.fake_calls() if call[0] == "xfconf-query"]
         self.assertEqual(["xfce4-panel", "xsettings"], sorted(channels))
+
+    def test_mints_welcome_never_stops_a_conversion(self) -> None:
+        self.mint_account()
+        self.home_file(".linuxmint", "a file in the place of the folder")
+        self.login()
+        self.assertEqual(f"cinnamon 3\nxfce 4\naccounts {ID}\n", self.stamp())
+        self.assertEqual((self.home / ".linuxmint").read_text(), "a file in the place of the folder")
 
     def test_default_keys(self) -> None:
         with mock.patch.dict(os.environ, self.environ):
@@ -528,6 +544,7 @@ class ConversionTests(ConvertCase):
         # TC-CONV-11: nothing to save, so no copy; it has the new defaults already. An empty folder is no setting.
         (self.home / ".config/dconf").mkdir(parents=True)
         self.login()
+        self.assert_no_mint_welcome()
         self.assertEqual(f"cinnamon 3\nxfce 4\naccounts {ID}\n", self.stamp())
         self.assertEqual([], self.fake_calls())
         self.assertFalse(self.copies.joinpath("before-caramos").exists())

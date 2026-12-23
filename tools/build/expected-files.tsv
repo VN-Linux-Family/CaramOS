@@ -628,6 +628,8 @@ both	image	-	etc/xdg/autostart/caramos-theme.desktop	gone with caramos-theme-app
 both	image	-	usr/bin/caramos-theme-apply	gone; the gschema override has its values (2d, line 9)
 # Phase 3, Task 7
 both	image	content	etc/profile.d/caramos-fcitx5.sh	sets what it set, but not while the computer is being converted from Linux Mint, nor for an account that keeps its own input method
+# Phase 3, Task 11
+both	image	content	etc/xdg/autostart/org.fcitx.Fcitx5.desktop	starts Fcitx by CaramOS's program, as the other entry does: cinnamon-session runs only one of the two
 # xfce4-caramos-plugin and fcitx5 on Xfce
 xfce	image	content	usr/bin/caramos-hot-corner	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
 xfce	image	content	usr/bin/caramos-launcher	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet

@@ -69,7 +69,8 @@ with `gpgv` and `../keys/linuxmint-iso.gpg` in a new empty `GNUPGHOME`, add the 
 
 ## First run, in this order
 
-Run from step 1 to 9 on 23/12/2026 for `m223c`, `m223x` and `m220c`, without a hand on the machines.
+Run from step 1 to 9 on 23/12/2026 for `m223c`, `m223x` and `m220c`, without a hand on the machines, but for the
+download by hand in step 8, which nobody has done yet.
 `make-vm.sh --dry-run <command>` prints every step of a command without doing it.
 
 1. **The place on the disk.** Ask the controller; then `export CARAMCONV_DIR=/that/folder`. Check: at least 45 GB free
@@ -98,8 +99,8 @@ Run from step 1 to 9 on 23/12/2026 for `m223c`, `m223x` and `m220c`, without a h
    holds `sudo -n mintupdate-cli upgrade -y`, restart, then `make-vm.sh snapshot NAME updated`. Keep `clean` as well.
 6. **What the machine has.** `make-vm.sh push m223c` (copies this folder and `qa_golden.py` to `~/caramconv`), then
    `make-vm.sh depends m223c`: every `Pre-Depends` of `caramos-convert` (Task 1) that the machine does not have. On the
-   first machine of each release; a missing package goes to Task 1's owner before Task 11 starts (global-constraints:
-   22.0 to 22.2 were not read from their ISOs).
+   first machine of each release; a missing package goes to Task 1's owner. On 23/12/2026 nothing was missing on 22 to
+   22.3, Cinnamon and Xfce (22.1 and 22.2: read from the package lists of their ISOs).
 7. **The page.** Build Task 1's package (`make -C packages/caramos-convert deb`, `build/*.deb`), then
    `python3 tools/qa/convert/serve.py build "$CARAMCONV_DIR/page" --deb packages/caramos-convert/build/caramos-convert_1.0.0_all.deb --host 192.168.122.1`
    and, in a terminal of its own, `python3 tools/qa/convert/serve.py serve "$CARAMCONV_DIR/page"`. It serves on
@@ -127,7 +128,9 @@ Run from step 1 to 9 on 23/12/2026 for `m223c`, `m223x` and `m220c`, without a h
      stays grey, its Close too.
      (Ubuntu's own gdebi in a container opened its terminal by itself and showed them; Mint's does not.)
 9. **Back to clean.** `make-vm.sh reset m223c clean` (waits for ssh and sets the clock, because apt refuses repositories
-   "from the future"). `~/caramconv` is gone after it: `push` again before `drive` or `seed`. Or `make-vm.sh stop m223c` when you are done. Remove the VM lock.
+   "from the future"). `~/caramconv` is gone after it: `push` again before `drive` or `seed`. caramos-ota's own
+   timers stay on, a conversion has to live with them; `VM_KEEP_OTA_TIMER=0 make-vm.sh reset …` stops them, for a machine
+   that has CaramOS already. Or `make-vm.sh stop m223c` when you are done. Remove the VM lock.
 
 ## A person's machine (seed-person.sh)
 

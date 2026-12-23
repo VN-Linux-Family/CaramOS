@@ -18,8 +18,9 @@ import subprocess
 from pathlib import Path
 
 COMMENT = "Trước khi chuyển sang CaramOS"
-# O: on demand. --scripted: no question in the terminal, and no menu of devices.
-COMMAND = ("timeshift", "--create", "--comments", COMMENT, "--tags", "O", "--scripted")
+# Without --tags the copy is one "on demand". Timeshift 24.06 lists O for that in its help and refuses it.
+# --scripted: no question in the terminal, and no menu of devices.
+COMMAND = ("timeshift", "--create", "--comments", COMMENT, "--scripted")
 PROGRAM = Path("usr/bin/timeshift")
 SETTINGS = Path("etc/timeshift/timeshift.json")
 READY, OFF, MISSING = "ready", "off", "missing"

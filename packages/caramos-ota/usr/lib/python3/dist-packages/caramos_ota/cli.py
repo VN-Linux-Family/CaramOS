@@ -430,7 +430,7 @@ def update_own_apps(*, repair: bool = False, by_hand: bool = False) -> None:
         repair_unfinished(downloaded_only=False)
     with finishing_before_stopping("updating the CaramOS packages"):
         update_installed_own_apps(by_hand=by_hand)
-    update_look_sets()
+    update_look_sets(by_hand=by_hand)
 
 
 def finish_outside_packages() -> None:

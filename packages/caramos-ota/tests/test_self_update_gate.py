@@ -679,7 +679,8 @@ class WholeCheckTests(Computer):
                                            or (found, {})), \
                             mock.patch.object(cli, "update_installed_own_apps",
                                               side_effect=lambda **_options: steps.append("packages")), \
-                            mock.patch.object(cli, "update_look_sets", side_effect=lambda: steps.append("look sets")):
+                            mock.patch.object(cli, "update_look_sets",
+                                              side_effect=lambda **_options: steps.append("look sets")):
                         self.main(argv, own_apps=False,
                                   record=lambda name: (lambda *_a, **_k: steps.append(name)))
                     expected = [("repair", True), "verify repo", "apt update"]
@@ -791,7 +792,7 @@ for target, name, new in (
         (cli, "update_installed_app_center", lambda: None),
         (cli.os, "execv", lambda _path, arguments: restarts.append(arguments)),
         (cli, "finish_outside_packages", lambda: None), (cli, "update_installed_own_apps", lambda **_options: None),
-        (cli, "update_look_sets", lambda: None),
+        (cli, "update_look_sets", lambda **_options: None),
         (cli.zalo_update, "resume_in_background", lambda: None), (cli, "detect_updates", lambda *_: (None, [])),
         (auto_update, "SETTINGS_FILE", Path(folder, "none")), (auto_update, "live_session", lambda: False),
         (stats, "SETTINGS_FILE", Path(folder, "none")), (stats, "LAST_FILE", Path(folder, "stats.json")),

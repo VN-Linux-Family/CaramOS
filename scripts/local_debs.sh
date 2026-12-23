@@ -89,11 +89,13 @@ build_desktop_debs() {
     done
 }
 
-# Đúng khi $1 là gói caramos-artwork có phiên bản như trong changelog. Gói này không bao giờ mang số bản thử.
+# Đúng khi $1 là gói caramos-artwork còn nguyên vẹn, có phiên bản như trong changelog. Gói này không bao giờ mang số bản
+# thử. Tệp bị cụt (máy tắt đột ngột) vẫn đọc được tên và phiên bản, nên phải đọc hết phần nội dung.
 is_our_artwork() {
     local version
     version="$(dpkg-parsechangelog -l "$SCRIPT_DIR/packages/caramos-artwork/debian/changelog" -S Version)" || return
-    [ "$(dpkg-deb -f "$1" Package Version)" = "$(printf 'Package: caramos-artwork\nVersion: %s' "$version")" ]
+    [ "$(dpkg-deb -f "$1" Package Version)" = "$(printf 'Package: caramos-artwork\nVersion: %s' "$version")" ] &&
+        dpkg-deb --fsys-tarfile "$1" >/dev/null
 }
 
 take_given_artwork() {
@@ -102,7 +104,8 @@ take_given_artwork() {
     [ -f "$deb" ] ||
         error "CARAMOS_ARTWORK_DEB: không có tệp $deb. Trong Docker, hãy để tệp trong repo và ghi đường dẫn tính từ đó."
     is_our_artwork "$deb" ||
-        error "CARAMOS_ARTWORK_DEB: $deb không phải gói caramos-artwork có phiên bản như trong changelog của repo."
+        error "CARAMOS_ARTWORK_DEB: $deb không phải gói caramos-artwork nguyên vẹn, có phiên bản như trong changelog của repo."
+    info "  → Dùng $deb (CARAMOS_ARTWORK_DEB)"
     cp "$deb" "$debs/"
 }
 
@@ -156,7 +159,7 @@ take_xfce_debs() {
         for deb in "$source"/build/*.deb; do
             [ -f "$deb" ] || continue
             if [ "$(dpkg-deb -f "$deb" Version)" = "$version" ]; then
-                info "  → Dùng $deb"
+                info "  → Dùng $deb, bản $version, dựng lúc $(date -r "$deb" '+%H:%M %d/%m/%Y')"
                 cp "$deb" "$debs/" || return
                 found=yes
             else

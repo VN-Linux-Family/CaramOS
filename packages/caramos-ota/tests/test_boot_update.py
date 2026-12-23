@@ -6,7 +6,9 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -16,6 +18,7 @@ from unittest import mock
 from caramos_ota import auto_update, cli, handover, manifest, unfinished
 from caramos_ota.constants import EXIT_APT, EXIT_LATER, EXIT_PENDING, EXIT_REPO
 from caramos_ota.models import ReleaseInfo
+from caramos_ota_update import boot_guard
 from caramos_ota_update import cli as update_cli
 from caramos_ota_update import runner as runner_module
 from caramos_ota_update.registry import ANYTIME, NOBODY_LOGGED_IN, MigrationDescriptor
@@ -428,6 +431,48 @@ class TypingFirstTests(StateCase):
         cli.repair_unfinished.side_effect = hangs
         with self.assertRaises(KeyboardInterrupt):
             auto_update.first_repair()
+
+    def guards(self) -> list[threading.Thread]:
+        return [thread for thread in threading.enumerate() if thread.name == "caramos-ota-boot-guard"]
+
+    def test_the_guard_watches_during_the_repair(self) -> None:
+        # A package script's `systemctl start` of a unit after multi-user.target waits for this start itself: the
+        # guard lets it go, else nobody can log in until the time limit.
+        def repair(**_options):
+            seen.append(len(self.guards()))
+            if fails:
+                raise RuntimeError("dpkg")
+            return False, {}
+
+        for fails in (False, True):
+            with self.subTest(fails=fails):
+                self.start("battery 30%")
+                seen: list[int] = []
+                cli.repair_unfinished.side_effect = repair
+                auto_update.first_repair()
+                self.assertEqual([1], seen)
+                self.assertEqual([], self.guards())
+
+    def test_a_guard_that_fails_does_not_stop_the_repair(self) -> None:
+        stop = boot_guard.BootGuard.stop
+
+        def fails(name: str):
+            def call(guard, *_args, **_options) -> None:
+                if name == "stop":
+                    stop(guard)   # no thread stays for the other tests
+                raise RuntimeError(name)
+            return call
+
+        for name in ("__init__", "watch", "stop"):
+            with self.subTest(name=name), mock.patch.object(boot_guard.BootGuard, name, fails(name)):
+                self.start("battery 30%")
+                auto_update.first_repair()
+                self.assertIn("repair downloaded_only=True", self.events)
+                self.assertEqual(TYPING, login_finds(self.root))
+        with self.subTest("module"), mock.patch.dict(sys.modules, {"caramos_ota_update.boot_guard": None}):
+            self.start("battery 30%")
+            auto_update.first_repair()
+            self.assertIn("repair downloaded_only=True", self.events)
 
     def test_live_and_overlay_write_nothing(self) -> None:
         for name in ("live_session", "overlay_root"):

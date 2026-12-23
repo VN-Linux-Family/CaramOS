@@ -5,6 +5,7 @@ same cuts against the real apt and dpkg are in packages/caramos-desktop/tests/te
 
 from __future__ import annotations
 
+import errno
 import os
 import stat
 import subprocess
@@ -759,6 +760,58 @@ class PutBackTests(unittest.TestCase):
         self.assertEqual(sorted(TYPING), sorted(unfinished.put_back(self.root)))
         self.assertEqual(TYPING, login_finds(self.root))
         self.assertEqual([], self.leftovers())
+
+    def test_a_write_that_takes_only_a_part(self) -> None:
+        # On an almost full disk write() can take a part and say so: the copy is whole or it is not there. Half a one
+        # would look like a person's file to the package, which then deletes the whole one.
+        cut_in_the_unpack(self.root)
+        real = os.write
+        with mock.patch.object(unfinished.os, "write", side_effect=lambda fd, data: real(fd, data[:7])):
+            self.assertEqual(sorted(TYPING), sorted(unfinished.put_back(self.root)))
+        self.assertEqual(TYPING, login_finds(self.root))
+
+    def test_a_disk_that_fills_up_in_the_middle(self) -> None:
+        cut_in_the_unpack(self.root)
+        real = os.write
+        calls: list[int] = []
+
+        def write(fd: int, data) -> int:
+            """For each file: a part of it, then no room."""
+            calls.append(fd)
+            if len(calls) % 2 == 0:
+                raise OSError(errno.ENOSPC, "No space left on device")
+            return real(fd, data[:7])
+
+        with mock.patch.object(unfinished.os, "write", side_effect=write), \
+                mock.patch.object(unfinished.os, "fchown", side_effect=AssertionError("half a copy was finished")):
+            self.assertEqual([], unfinished.put_back(self.root))
+        self.assertEqual({}, login_finds(self.root))
+        self.assertEqual([], self.leftovers())
+        self.assertEqual(len(TYPING), sum(level == "warn" for level, _text in self.logged))
+        # The next start has room again.
+        self.assertEqual(sorted(TYPING), sorted(unfinished.put_back(self.root)))
+        self.assertEqual(TYPING, login_finds(self.root))
+
+    def test_a_file_system_without_hard_links(self) -> None:
+        for code in (errno.EPERM, errno.EOPNOTSUPP, errno.EMLINK):
+            with self.subTest(errno.errorcode[code]):
+                subprocess.run(["rm", "-rf", "--", str(self.root / "etc")], check=True)
+                cut_in_the_unpack(self.root)
+                theirs = self.on_disk("/etc/dconf/profile/user")
+
+                def link(_staging, target, code=code, theirs=theirs) -> None:
+                    if target == theirs:   # the package's own file comes at this moment
+                        target.write_text("the package's\n", encoding="utf-8")
+                    raise OSError(code, os.strerror(code))
+
+                with mock.patch.object(unfinished.os, "link", side_effect=link):
+                    self.assertEqual(sorted(set(TYPING) - {"/etc/dconf/profile/user"}),
+                                     sorted(unfinished.put_back(self.root)))
+                self.assertEqual("the package's\n", theirs.read_text(encoding="utf-8"))
+                theirs.unlink()
+                self.assertEqual({path: found for path, found in TYPING.items() if path != "/etc/dconf/profile/user"},
+                                 login_finds(self.root))
+                self.assertEqual([], self.leftovers())
 
     def test_a_path_that_fails_does_not_stop_the_others(self) -> None:
         cut_in_the_unpack(self.root)

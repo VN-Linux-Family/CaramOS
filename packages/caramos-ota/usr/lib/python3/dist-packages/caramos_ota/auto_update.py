@@ -1059,6 +1059,29 @@ def _put_back(when: str) -> None:
         log_warn(f"Update at start-up: set-aside files not put back {when} ({error or type(error).__name__})")
 
 
+def _guarded_repair() -> None:
+    """cli.repair_unfinished() with the files apt has, while the guard of install() at a start watches: a package's
+    script whose systemctl waits for this start itself is let go (caramos_ota_update.boot_guard). A guard that cannot
+    be loaded or started is a line in the log; the repair runs all the same."""
+
+    from .cli import repair_unfinished
+
+    guard = None
+    try:
+        from caramos_ota_update.boot_guard import BootGuard
+
+        watching = BootGuard(log_warn)
+        watching.watch()
+        guard = watching
+    except Exception as error:  # noqa: BLE001
+        log_warn(f"Update at start-up: the repair runs without its guard ({error or type(error).__name__})")
+    try:
+        repair_unfinished(downloaded_only=True)
+    finally:
+        if guard is not None:
+            guard.stop()
+
+
 def first_repair() -> None:
     """The first thing of every start (boot_run; design 4.5, H15). A cut inside the handover's install leaves files of
     the input method and of dconf at <file>.caramos-adopt only, and the login screen comes next. So: the set-aside
@@ -1085,9 +1108,7 @@ def first_repair() -> None:
             log_info("Update at start-up: another program is installing software; the repair waits for the next "
                      "start")
         else:
-            from .cli import repair_unfinished
-
-            repair_unfinished(downloaded_only=True)
+            _guarded_repair()
     except Exception as error:  # noqa: BLE001 - the login screen comes next whatever happened
         log_warn(f"Update at start-up: the handover was not repaired ({error or type(error).__name__})")
     _put_back("after the repair")

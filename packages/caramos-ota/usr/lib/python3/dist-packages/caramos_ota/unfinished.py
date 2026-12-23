@@ -208,7 +208,9 @@ def _copy(source: Path, target: Path) -> bool:
         try:
             try:
                 while chunk := os.read(reader, 1 << 16):
-                    os.write(fd, chunk)
+                    # On an almost full disk write() can take a part only, and the next call then fails.
+                    while chunk:
+                        chunk = chunk[os.write(fd, chunk):]
                 # The owner first: a change of owner drops the set-user-id bits.
                 os.fchown(fd, info.st_uid, info.st_gid)
                 os.fchmod(fd, stat.S_IMODE(info.st_mode))

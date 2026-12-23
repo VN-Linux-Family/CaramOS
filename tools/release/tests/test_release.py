@@ -143,8 +143,9 @@ class Case(base.Case):
         self.head = base.git(self.repo, "rev-parse", "HEAD")
         gh = self.github
         self.set_check_runs([base.check_run(name, number=index + 1) for index, name in enumerate(self.required())])
-        gh.answers[RUNS] = {"workflow_runs": [{"id": 7, "conclusion": "success", "html_url": "https://github.com/x/7",
-                                               "run_started_at": "2026-12-24T01:00:00Z"}]}
+        gh.answers[RUNS] = {"total_count": 1, "workflow_runs": [{
+            "id": 7, "conclusion": "success", "html_url": "https://github.com/x/7",
+            "run_started_at": "2026-12-24T01:00:00Z"}]}
         gh.answers["issues?state=open&per_page=100&page=1"] = []
         gh.answers["git/ref/heads/main"] = {"object": {"type": "commit", "sha": self.head}}
         gh.answers["git/ref/tags/v1.7.0"] = {"object": {"type": "commit", "sha": self.head}}
@@ -760,7 +761,9 @@ class Tag(Case):
             base.git(self.repo, "commit", "-q", "-m", "the App Center")
             base.git(self.repo, "tag", "v1.6.0")
         version = f"{number}-0caramos1"
+        listed = {**json.loads((self.repo / base.LIST).read_text(encoding="utf-8")), "release": number}
         self.commit_index({
+            base.LIST: json.dumps(listed, indent=2) + "\n",
             "packages/caramos-ota/debian/changelog": base.changelog("caramos-ota", version),
             "packages/caramos-desktop/debian/changelog": base.changelog("caramos-desktop", version), **(files or {})})
         self.number = number
@@ -923,6 +926,15 @@ class Tag(Case):
                     if name != "Build ISO xfce (dev)"]
             self.set_check_runs(runs + [base.check_run("Build ISO xfce (dev)", None, 99, "in_progress")])
 
+        def only_a_pull_request():
+            self.set_check_runs([base.check_run(name, number=index + 1, suite=base.PULL_REQUEST if name == "tools/qa tests"
+                                                else base.PUSH) for index, name in enumerate(self.required())])
+
+        def list_of_another_release():
+            listed = {**json.loads((self.repo / base.LIST).read_text(encoding="utf-8")), "release": "1.6.0"}
+            self.commit_index({base.LIST: json.dumps(listed)})
+            self.fresh_tag_world()
+
         def check_release():
             self.exits["check-release"] = 1
 
@@ -958,6 +970,8 @@ class Tag(Case):
                 base.git(self.repo, "remote", "set-url", "--add", "--push", "origin", address)
 
         for change, words in ((behind, ("e" * 40, "main")), (iso_running, ("Build ISO xfce (dev)", "in_progress")),
+                              (only_a_pull_request, ("tools/qa tests", "only checked as part of a pull request")),
+                              (list_of_another_release, ("check 8", "is the list of release 1.6.0", "1.7.0")),
                               (check_release, ("check-release",)), (tag_there, ("v1.7.0", "GitHub")),
                               (tag_here, ("v1.7.0", "this clone")), (other_kind, ("ota-1.7.0",)),
                               (html, ("landing", "404")), (app_between, (APP_COMMIT, "App Center")),
@@ -1239,13 +1253,13 @@ class ThisRepository(unittest.TestCase):
             launchpad.put(ppa.MAIN, source, version)
         for name in upload.STAMPED:
             launchpad.put(ppa.TEST, name, f"{target}~test1-0caramos1", commit=head)
-            shown = subprocess.run(["git", "-C", str(top), "show", f"{last}:packages/{name}/debian/changelog"],
-                                   capture_output=True, text=True)
-            if shown.returncode == 0:
-                launchpad.put(ppa.MAIN, name, upload._first_entry(shown.stdout, name)["version"])
+            shown = upload._git_show(top, last, f"packages/{name}/debian/changelog")
+            if shown is not None:
+                launchpad.put(ppa.MAIN, name, upload._first_entry(shown, name)["version"])
         for entry in packages(folder / "head"):
             launchpad.put(ppa.TEST, entry.source, entry.version, commit=head)
-        now = datetime.now(timezone.utc)
+        committed = datetime.fromisoformat(git("show", "-s", "--format=%cI", head).strip())
+        now = committed + timedelta(hours=1)  # the run of the patches began after HEAD, and before now
         names = [*upload.PR_CHECKS, *upload.ISO_BUILDS, *upload.PATH_FILTERED.values()]
 
         def github(path: str) -> object:
@@ -1258,9 +1272,12 @@ class ThisRepository(unittest.TestCase):
             if path.startswith(f"commits/{head}/check-runs"):
                 return {"total_count": len(names), "check_runs": [
                     base.check_run(name, number=index + 1) for index, name in enumerate(names)]}
+            if path.startswith(f"actions/runs?head_sha={head}&"):
+                return {"total_count": 1, "workflow_runs": [{"id": 1, "check_suite_id": base.PUSH, "event": "push"}]}
             if path == RUNS:
-                return {"workflow_runs": [{"id": 1, "conclusion": "success", "html_url": "",
-                                           "run_started_at": (now + timedelta(minutes=1)).isoformat()}]}
+                return {"total_count": 1, "workflow_runs": [{
+                    "id": 1, "conclusion": "success", "html_url": "",
+                    "run_started_at": (committed + timedelta(minutes=1)).isoformat()}]}
             if path.startswith("issues?state=open"):
                 return []
             raise AssertionError(f"no recorded answer for {path}")

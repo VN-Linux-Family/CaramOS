@@ -61,7 +61,8 @@ package and replaces it on users' machines; then rebuild this recipe on top of t
 ```
 make source   # fetch Ubuntu's source from Launchpad (SHA-256 pinned), add the patches, build build/*.dsc
 make deb      # build the .debs from that source package in ubuntu:24.04 (build/debs/); DEB_BUILD_EXTRA=nocheck by default
-make upload   # debsign -k ledungb11@gmail.com, then dput ppa:vietnamlinuxfamily/caram-os
+make upload-test  # HEAD to the test PPA: checks, builds, signs, sends (tools/release/README.md)
+make upload       # the same to the main PPA, after the test PPA; asks to type the version
 make clean    # remove build/
 ```
 

@@ -127,10 +127,11 @@ class Repository:
         self.uri, self.suite, self.signed, self.origin = uri, suite, signed, origin or uri.split("/")[2]
         self.stanzas: dict[tuple[str, str], str] = {}
 
-    def add(self, name: str, version: str = "1", *, depends: str = "", recommends: str = "", kib: int = 1,
+    def add(self, name: str, version: str = "1", *, depends: str = "", recommends: str = "", kib: int = 0,
             fields: str = "", deb: Path | None = None) -> None:
-        """A package, also a newer version of one that is there. `kib` is the installed size that apt is told, `deb` a file
-        that somebody else made, with the same name, version and depends."""
+        """A package, also a newer version of one that is there. `kib` is the installed size that apt is told. The file has
+        none, so apt takes the installed package for another build of the version, and installs it again each time. `deb`
+        is a file that somebody else made, with the same name, version and depends."""
         deb = deb or _deb(name, version, depends)
         pool = self.folder / "pool"
         pool.mkdir(parents=True, exist_ok=True)
@@ -138,7 +139,7 @@ class Repository:
         data = deb.read_bytes()
         self.stanzas[name, version] = "".join((
             f"Package: {name}\nVersion: {version}\nArchitecture: all\nMaintainer: test <test@example.org>\n",
-            f"Installed-Size: {kib}\n",
+            f"Installed-Size: {kib}\n" if kib else "",
             f"Depends: {depends}\n" if depends else "",
             f"Recommends: {recommends}\n" if recommends else "",
             fields,

@@ -44,7 +44,8 @@ To change something:
 ```sh
 make -C packages/caramos-artwork test         # the .deb into dist/, then tests/
 make -C packages/caramos-artwork lp-build     # HEAD built like Launchpad (no network) + lintian, .deb in dist/
-make -C packages/caramos-artwork upload-test  # HEAD to ppa:vietnamlinuxfamily/caram-os-test, never the main PPA
+make -C packages/caramos-artwork upload-test  # HEAD to the test PPA (tools/release/README.md)
+make -C packages/caramos-artwork upload       # HEAD to the main PPA, with CaramOS 1.7.0, before caramos-desktop
 ```
 
 `.github/workflows/artwork.yml` runs the build, lintian, the tests and the check of `content-history`, only for changes

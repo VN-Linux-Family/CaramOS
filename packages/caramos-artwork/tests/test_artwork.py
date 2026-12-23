@@ -202,14 +202,5 @@ class ArtworkTest(unittest.TestCase):
         self.assertIn("2023-07-30", stanzas["vendor/tela-circle.tar.xz"]["Comment"])
 
 
-class UploadTest(unittest.TestCase):
-    def test_upload_test_goes_to_the_test_ppa_only(self) -> None:
-        environment = {name: value for name, value in os.environ.items()
-                       if name not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL", "MAKEOVERRIDES")}
-        recipe = subprocess.run(["make", "-n", "--no-print-directory", "-C", PACKAGE_DIR, "upload-test"], check=True,
-                                capture_output=True, text=True, env=environment).stdout
-        self.assertEqual(re.findall(r"ppa:\S+", recipe), ["ppa:vietnamlinuxfamily/caram-os-test"])
-
-
 if __name__ == "__main__":
     unittest.main()

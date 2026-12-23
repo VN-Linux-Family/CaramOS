@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 
 PACKAGE := veyon
-PPA ?= ppa:vietnamlinuxfamily/caram-os
+TOP := $(abspath $(CURDIR)/../../..)
 GPG_KEY ?= ledungb11@gmail.com
 BUILD_IMAGE ?= ubuntu:24.04
 # `make deb` installs the build dependencies into this local image (with network), then builds the binary packages
@@ -39,7 +39,7 @@ APT_RETRY := apt_retry() { for try in 1 2 3; do apt-get update -qq && "$$@" && r
 # A test scenario that failed on such a download runs once more; any other failure stops the tests.
 MIRROR_ERRORS := Failed to fetch|Unable to fetch some archives|Hash Sum mismatch|Temporary failure resolving|Could not connect to
 
-.PHONY: help orig source deps-image deps-image-build deb test upload clean check-upstream bump test-tools
+.PHONY: help orig source deps-image deps-image-build deb test upload upload-test clean check-upstream bump test-tools
 
 help:
 	@printf '%s\n' 'veyon: Veyon $(UPSTREAM_VERSION) for Ubuntu 24.04 (CaramOS Phòng máy), packaging from Debian' '' \
@@ -47,7 +47,8 @@ help:
 	  '  make source      Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
 	  '  make deb         Build the .debs from that source package as Launchpad does (build/debs/)' \
 	  '  make test        Upgrade from Ubuntu 4.7.5 and from the PPA'"'"'s Veyon, fresh install, Phòng máy CLI' \
-	  '  make upload      Sign and upload the source package to $(PPA)' \
+	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
+	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
 	  '  make clean       Remove build/' '' \
 	  '  make check-upstream   Is there a newer stable Veyon release? (exit 1: yes)' \
 	  '  make bump [NEW=x.y.z] Move the recipe to that release (the newest without NEW): changelog, sha256 pin' \
@@ -142,11 +143,12 @@ test:
 	done
 	@echo 'all scenarios passed'
 
+# HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
 upload:
-	changes='$(BUILD)/$(PACKAGE)_$(VERSION)_source.changes'; \
-	  test -f "$$changes" || { echo 'Run: make source' >&2; exit 1; }; \
-	  gpg --verify "$$changes" >/dev/null 2>&1 || debsign -k'$(GPG_KEY)' "$$changes"; \
-	  dput '$(PPA)' "$$changes"
+	python3 -I '$(TOP)/tools/release/upload.py' veyon/4.11 --ppa main --key '$(GPG_KEY)'
+
+upload-test:
+	python3 -I '$(TOP)/tools/release/upload.py' veyon/4.11 --ppa test --n '$(N)' --key '$(GPG_KEY)'
 
 clean:
 	rm -rf $(BUILD)

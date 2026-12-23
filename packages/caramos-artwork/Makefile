@@ -5,14 +5,16 @@ PACKAGE := caramos-artwork
 TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
 
-.PHONY: help lp-build test upload-test clean
+.PHONY: help lp-build test source upload upload-test clean
 
 help:
 	@printf '%s\n' 'caramos-artwork: icons, font, pointer and theme of CaramOS (docs/caramos-1.7-packages/)' '' \
 	  '  make test         Build the .deb of this folder into dist/, then run tests/' \
 	  '                    (CARAMOS_ARTWORK_DEB=<file.deb> tests that one instead)' \
 	  '  make lp-build     Build the committed HEAD like Launchpad (no network), run lintian, .deb in dist/' \
-	  '  make upload-test  Sign HEAD and upload it to the test PPA, never the main one' \
+	  '  make source       Build the source package for the PPA (../*.dsc, ../*_source.changes)' \
+	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
+	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
 	  '  make clean        Remove dist/'
 
 # The source package of HEAD, as `git archive` gives it, built the way Launchpad's builder does.
@@ -34,20 +36,18 @@ test:
 	deb='$(DEB_GIVEN)' && if [ -z "$$deb" ]; then deb=$$(printf '%s\n' '$(CURDIR)'/dist/$(PACKAGE)_*_all.deb); fi && \
 	  CARAMOS_ARTWORK_DEB="$$deb" python3 -B -m unittest discover -s tests -v
 
-# HEAD with its own number: a version already there is refused by Launchpad, so changed content needs the next one,
-# which vendor.py check asks for. The main PPA gets the package with CaramOS 1.7.0, before caramos-desktop. The PPA is
-# written out, not taken from a variable, and dput reads only the system's /etc/dput.cf: a [ppa] stanza in the person's
-# own ~/.dput.cf would decide where "ppa:" uploads go.
-upload-test: export GPG_TTY ?= $(shell tty -s && tty)
+# dist/ is not part of the package: the copy that upload.py builds in has none.
+source:
+	$(if $(wildcard dist),$(error dist/ exists: run `make clean` first, so its .deb file stays out of the source package))
+	dpkg-buildpackage -S -us -uc -d
+
+# HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
+# With its own number, on the test PPA too: changed content needs the next one, which vendor.py check asks for.
+upload:
+	python3 -I '$(TOP)/tools/release/upload.py' caramos-artwork --ppa main --key '$(GPG_KEY)'
+
 upload-test:
-	tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
-	  git -C '$(TOP)' archive HEAD packages/$(PACKAGE) | tar -x -C "$$tree" && \
-	  cd "$$tree/packages/$(PACKAGE)" && \
-	  python3 -I -B tools/vendor.py check vendor && \
-	  dpkg-buildpackage -S -us -uc -d && \
-	  changes=$$(printf '%s\n' ../$(PACKAGE)_*_source.changes) && \
-	  debsign -k'$(GPG_KEY)' "$$changes" && \
-	  dput -c /etc/dput.cf ppa:vietnamlinuxfamily/caram-os-test "$$changes"
+	python3 -I '$(TOP)/tools/release/upload.py' caramos-artwork --ppa test --n '$(N)' --key '$(GPG_KEY)'
 
 clean:
 	rm -rf dist

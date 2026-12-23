@@ -65,6 +65,8 @@ ARTWORK_LIMIT = 50 * 1024 * 1024
 # The version of caramos-artwork whose pictures were compared with this computer's.
 ARTWORK_SEEN = STATE_DIR / "handover-artwork"
 ARTWORK_FOLDERS = ("usr/share/icons/", "usr/share/themes/", "usr/share/fonts/")
+# A part of a style sheet that a migration of 1.x wrote, between its two marks.
+OUR_PART = re.compile(rb"/\* (CARAMOS_\d{14}_\w+)_START \*/.*?/\* \1_END \*/", re.DOTALL)
 # In caramos-settings-common, and in each package with patches (packages/caramos-desktop/tools/maintscripts.py).
 CHECKSUMS = "usr/share/caramos/adoption/known-checksums.tsv"
 MANIFEST = "usr/share/caramos/patches/{package}/manifest"
@@ -684,7 +686,8 @@ def _keep_artwork(files: Files) -> None:
 def _changed_artwork(deb: Path) -> list[str]:
     """The paths, without their first /, of the package's pictures that are something else on this computer: another
     content (md5sums), another link, a link for a file or a file for a link. One that is not there, or is a folder,
-    does not count: dpkg takes nothing away."""
+    does not count: dpkg takes nothing away. Nor does what 1.x itself wrote in another way: a link to the same place
+    in other words (_leads_to), a style sheet without a part of ours (_lacks_only_ours)."""
 
     sums = {}
     for line in _members(deb, "--ctrl-tarfile", {"md5sums"}).get("md5sums", b"").decode("utf-8").splitlines():
@@ -692,7 +695,7 @@ def _changed_artwork(deb: Path) -> list[str]:
         sums[path] = md5
     changed = []
     with contextlib.closing(_entries(deb, "--fsys-tarfile")) as entries:
-        for path, item, _tar in entries:
+        for path, item, tar in entries:
             if not path.startswith(ARTWORK_FOLDERS) or item.isdir():
                 continue
             file = ROOT / path
@@ -701,10 +704,14 @@ def _changed_artwork(deb: Path) -> list[str]:
                 if not stat.S_ISREG(status.st_mode) and not stat.S_ISLNK(status.st_mode):
                     continue
                 if item.issym():
-                    same = stat.S_ISLNK(status.st_mode) and os.readlink(file) == item.linkname
+                    same = stat.S_ISLNK(status.st_mode) and \
+                        _leads_to(path, os.readlink(file)) == _leads_to(path, item.linkname)
                 else:
                     same = stat.S_ISREG(status.st_mode) and (item.islnk() or status.st_size == item.size) and \
                         hashlib.md5(file.read_bytes(), usedforsecurity=False).hexdigest() == sums.get(path)
+                    if not same and path.endswith(".css") and stat.S_ISREG(status.st_mode) and item.isreg():
+                        handle = tar.extractfile(item)
+                        same = handle is not None and _lacks_only_ours(file.read_bytes(), handle.read())
             except (FileNotFoundError, NotADirectoryError):
                 continue
             except OSError as error:
@@ -713,6 +720,21 @@ def _changed_artwork(deb: Path) -> list[str]:
             if not same:
                 changed.append(path)
     return sorted(changed)
+
+
+def _leads_to(path: str, link: str) -> str:
+    """The place a link at this path leads to. Tela's install script wrote "./x.svg" and 1.x gave Lotus's icons whole
+    paths; debhelper writes both the short way."""
+
+    return os.path.normpath(os.path.join("/", os.path.dirname(path), link))
+
+
+def _lacks_only_ours(here: bytes, shipped: bytes) -> bool:
+    """A style sheet on this computer differs from the package's only in the parts that migrations of 1.x added between
+    two marks of CaramOS, and lacks some of them (the one for Cinnamon's panel, on Xfce computers)."""
+
+    parts = [match[0] for match in OUR_PART.finditer(here)]
+    return OUR_PART.sub(b"", here).split() == OUR_PART.sub(b"", shipped).split() and all(x in shipped for x in parts)
 
 
 def _owned(paths: Iterable[str]) -> set[str]:

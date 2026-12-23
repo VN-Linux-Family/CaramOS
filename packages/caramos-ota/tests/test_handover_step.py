@@ -619,7 +619,7 @@ class Computer:
             finally:
                 self.output = output.getvalue()
 
-    def write_version(self, version: str) -> list[Path]:
+    def write_version(self, version: str, *, dry_run: bool = False) -> list[Path]:
         self.version = version
         return []
 
@@ -647,7 +647,7 @@ class Computer:
 
         state = self.state
         with self.here(at_start), mock.patch.dict(os.environ, {runner.DEADLINE_ENV: ""}):
-            plan = SimpleNamespace(migrations=registry.discover_migrations(), target_version=TARGET)
+            plan = registry.MigrationPlan(TARGET, TARGET, registry.discover_migrations())
             data = ota_state.load_state()
             data["available_update"] = {"release": TARGET, "packages": ["caramos-ota"],
                                         "migration_ids": [item.migration_id for item in plan.migrations]}

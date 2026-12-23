@@ -7,11 +7,14 @@
 # After 95dbus_update-activation-env, like 96caramos-login-actions: a daemon started through D-Bus from here gets
 # this session's environment. An xfconfd started earlier would not see /etc/xdg/caramos-xfce, and the Xfce panel
 # that starts next would drop every plugin it found without a type (both bars empty).
+# The same run puts back what a purge of CaramOS took out of the account's settings (~/.config/dconf/
+# user.caramos-removed), also of an account that never chose a look.
 # Any other login only runs shell tests; a step that hangs is stopped and the login goes on. (dash's -nt is false when
 # the second file is missing, hence the test for a look never refreshed.)
 CARAMOS_LOOK_MARK=/var/lib/caramos-ota/look-sources-changed
 CARAMOS_LOOK_DONE="$HOME/.local/share/caramos/look/refreshed"
-if [ -e "$HOME/.config/caramos/look/active.json" ] && [ -e "$CARAMOS_LOOK_MARK" ] && \
+if { [ -e "$HOME/.config/caramos/look/active.json" ] || [ -e "$HOME/.config/dconf/user.caramos-removed" ]; } && \
+    [ -e "$CARAMOS_LOOK_MARK" ] && \
     { [ ! -e "$CARAMOS_LOOK_DONE" ] || [ "$CARAMOS_LOOK_MARK" -nt "$CARAMOS_LOOK_DONE" ]; }; then
   timeout 30 python3 -I /usr/share/caramos-ota/customize/engine.py refresh </dev/null || true
 fi

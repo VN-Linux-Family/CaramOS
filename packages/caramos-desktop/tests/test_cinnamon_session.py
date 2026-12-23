@@ -703,7 +703,8 @@ class PackageTests(MachineCase):
         subprocess.run(["dpkg-deb", "-e", str(self.deb), str(control)], check=True)
         scripts = "\n".join((control / name).read_text(encoding="utf-8")
                             for name in ("preinst", "postinst", "prerm", "postrm"))
-        code = re.sub(r"(?m)^\s*#.*$|echo 'dconf update'", "", scripts)
+        # But for the database of a person's own, which 50-accounts.postrm writes as that person after the session.
+        code = re.sub(r"(?m)^\s*#.*$|echo 'dconf update'|dconf compile \"\$new/user\"", "", scripts)
         self.assertEqual(re.findall(r"\bdconf\s+(?:update|compile)|gsettings\s+set", code), [])
 
     def test_purge_in_both_orders(self) -> None:

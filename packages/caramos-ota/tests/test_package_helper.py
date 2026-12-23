@@ -293,13 +293,14 @@ class HelperTests(HelperTestCase):
         self.assertEqual(0, result.returncode, result.stderr)
         self.assert_seeded(self.root, by="caramos-convert")
 
-    def test_error_goes_to_stderr(self) -> None:
+    def test_a_damaged_ledger_is_a_warning(self) -> None:
+        # The postinst that seeds must not fail with it: the package would stay half-configured.
         (self.root / LEDGER).parent.mkdir(parents=True)
         (self.root / LEDGER).write_text("{not json", encoding="utf-8")
         result = self.run_helper("seed", "--root", str(self.root))
-        self.assertEqual(1, result.returncode)
-        self.assertEqual("", result.stdout)
-        self.assertIn("migrations.json", result.stderr)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("seed: ledger exists, nothing to do\n", result.stdout)
+        self.assertRegex(result.stderr, r"\AWarning: [^\n]*migrations\.json[^\n]*\n\Z")
         self.assertNotIn("Traceback", result.stderr)
         self.assertFalse((self.root / RELEASE).exists())
 

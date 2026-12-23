@@ -115,7 +115,7 @@ install_recommended() {
 }
 
 step_install_packages() {
-    local edition="$MINT_EDITION" others before
+    local edition="$MINT_EDITION" others before manual
     local -a ours=("caramos-desktop-$edition" "caramos-settings-$edition" caramos-settings-common caramos-branding
         caramos-artwork caramos-ota caramos-app-center)
 
@@ -140,8 +140,12 @@ step_install_packages() {
     fi
     install_recommended
 
-    # Gói cài theo tên thì apt không tự gỡ. fcitx5 vào ảnh như một gói đi kèm: gỡ Lotus thì bộ gõ cũng mất theo (H-1273).
-    chroot_apt apt-mark manual "${ours[@]}" fcitx5 && chroot_apt apt-mark auto caramos-artwork ||
+    # Gói cài theo tên thì apt không tự gỡ. Gỡ Lotus thì Fcitx không mất theo (H-1273). Gỡ một ứng dụng của Mint thì apt gỡ
+    # luôn mint-meta-<bản> và metapackage của CaramOS: những gì metapackage này cần, như bộ gõ, phải còn sau `apt autoremove`.
+    manual="$(python3 -I -B "$SCRIPT_DIR/tools/build/iso_image.py" manual "$WORK_DIR/squashfs" --edition "$edition")" ||
+        error "Không đọc được các gói mà caramos-desktop-$edition cần"
+    # shellcheck disable=SC2086 # mỗi dòng một tên gói
+    chroot_apt apt-mark manual "${ours[@]}" $manual && chroot_apt apt-mark auto caramos-artwork ||
         error "apt-mark lỗi"
 
     # Work tree đã có CaramOS từ lần dựng trước: gói mà bản cũ cần còn bản mới không cần thì gỡ, vì work tree mới không có nó.

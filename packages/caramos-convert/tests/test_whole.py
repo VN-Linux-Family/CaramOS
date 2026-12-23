@@ -10,6 +10,8 @@ import re
 import shlex
 import shutil
 import signal
+import subprocess
+import sys
 import types
 import unittest
 import unittest.mock
@@ -23,6 +25,8 @@ from whole import (ACCOUNTS, APP, COMMON, CONVERT, FLAG, FOUR, LEDGER, OTA, PART
 
 from caramos_convert import finish, install, locks, offer, support
 
+# It says what the build of the ISO marks as installed by hand.
+ISO_IMAGE = Path(__file__).resolve().parents[3] / "tools/build/iso_image.py"
 ASIDE = "var/lib/caramos/before-caramos"
 WAY_BACK = f"{ASIDE}/CACH-QUAY-LAI.txt"
 # What a person may have added: a second entry for Lotus and for CaramOS's PPA under other names (TC-MS-22), and a PPA of
@@ -81,7 +85,8 @@ class WholeCase(unittest.TestCase):
         left = [path.relative_to(computer.root).as_posix() for path in computer.root.rglob("*")
                 if re.search(r"\.dpkg-(dist|old|new|tmp|bak)$|\.ucf-", path.name)]
         self.assertEqual(left, [])
-        self.assertLessEqual({OTA, COMMON, "caramos-branding", f"caramos-settings-{computer.edition}"}, computer.manual())
+        self.assertLessEqual({OTA, COMMON, "caramos-branding", f"caramos-settings-{computer.edition}", "fcitx5-lotus"},
+                             computer.manual())
 
     def entries(self, computer: Whole) -> list[str]:
         """Every switched-on address of a source of the computer, once for each time it is there."""
@@ -100,8 +105,8 @@ class WholeCase(unittest.TestCase):
 
     def fresh(self, edition: str) -> Whole:
         """A CaramOS of that edition that got the same packages without a conversion, as the ISO build installs them
-        (design 4.7 step 3): the desktop package and by name what CaramOS's packages recommend, then the four marked
-        "manual"."""
+        (design 4.7 step 3): the desktop package and by name what CaramOS's packages recommend, then those marked "manual"
+        that the build marks."""
         computer = self.computer(edition=edition)
         view = computer.view
         with unittest.mock.patch.dict(os.environ, computer.environment, clear=True):
@@ -113,8 +118,10 @@ class WholeCase(unittest.TestCase):
             view.fetch(names, lambda *_: None)
             done = locks.run([*view.install_command(names), "--no-remove"], view.environment() | locks.UNATTENDED)
             self.assertEqual(done.returncode, 0, f"{done.stdout}{done.stderr}")
-            self.assertEqual(locks.run(["apt-mark", "-c", str(view.work / "apt.conf"), "manual",
-                                        *install._by_name(edition)], view.environment()).returncode, 0)
+            manual = subprocess.run([sys.executable, "-I", "-B", str(ISO_IMAGE), "manual", str(computer.root), "--edition", edition],
+                                    capture_output=True, text=True, check=True).stdout.split()
+            self.assertEqual(locks.run(["apt-mark", "-c", str(view.work / "apt.conf"), "manual", *manual],
+                                       view.environment()).returncode, 0)
         computer.dpkg_ok("--purge", CONVERT)
         self.assertFalse((computer.root / "var/cache/caramos-convert").exists())
         return computer

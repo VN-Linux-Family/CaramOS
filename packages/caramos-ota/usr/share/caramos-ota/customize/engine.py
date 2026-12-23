@@ -62,6 +62,7 @@ import re
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True  # `system` runs as root: usr/bin/caramos-ota says why
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import words  # noqa: E402
@@ -5319,6 +5320,12 @@ def refresh():
     copies and the stylesheets again, from the code installed now, so fixes reach looks applied before. Changes no
     setting and talks to no running desktop. Prints what it had to drop."""
     import apply
+    if desktop() == "xfce":
+        import xfce
+        try:
+            xfce.put_back_set_aside()
+        except (OSError, ValueError) as e:
+            print(f"the bars set aside at the removal stay there: {e!r}", file=sys.stderr)
     try:
         lost = apply.refresh_copies()
         extension_files()
@@ -5347,12 +5354,25 @@ def refresh():
                     apply.USER_GTK.write_text(apply.MARK + "\n" + gtk + plain)
                 if desktop() == "xfce":
                     refresh_layer(mods, sel, a)
+                refresh_glass(sel, a)
         for name in lost:
             print(f"dropped {name}", file=sys.stderr)
     finally:
         # Once per update, even when something failed: a login must not try again and again.
         apply.STATE.mkdir(parents=True, exist_ok=True)
         apply.REFRESHED.touch()
+
+
+def refresh_glass(sel, a):
+    """The Start menu's glass again (menu_glass): of the picture the look put on the desktop, of both halves of
+    CaramOS's own, and of every picture of CaramOS that has one: a look that left the wallpaper ("Xong" in the first-run
+    window) notes none. launcher.js and caramos-launcher take no copy older than its picture, and the wallpapers of a
+    package get a new time with every release: after the handover of CaramOS 1.x to the packages the menu was solid."""
+    import wallimg
+    pic = one_picture((a.get("set") or {}).get("wallpaper"))
+    had = [p for folder in OWN_WALLPAPER_DIRS for p in sorted(pathlib.Path(folder).glob("*"))
+           if (BUILD / "wall" / wallimg.glass_name(p)).exists()]
+    menu_glass(sel, [pic, own_wallpaper_in(pic, False), own_wallpaper_in(pic, True), *had])
 
 
 def refresh_layer(mods, sel, a):

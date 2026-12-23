@@ -6,7 +6,7 @@ Center's 10-minute limit, and a failed download would fail the migration, which 
 later update waiting behind it. schedule() writes the pin to PENDING_FILE and starts this module as the
 background unit caramos-zalo-update:
 
-    python3 -I -m caramos_ota_update.zalo_update
+    python3 -IB -m caramos_ota_update.zalo_update
 
 When the download fails (offline, GitHub unreachable, not enough disk space), the pin stays in PENDING_FILE
 and the daily check (caramos-ota --check) starts the unit again, until the pinned build is installed, Zalo is
@@ -200,7 +200,7 @@ def start_background(context: MigrationContext) -> bool:
         pass
     command = ["systemd-run", "--no-block", "--quiet", "--collect", f"--unit={UNIT}",
                "--description=CaramOS: update Zalo", "--property=Nice=10",
-               "/usr/bin/python3", "-I", "-m", "caramos_ota_update.zalo_update"]
+               "/usr/bin/python3", "-IB", "-m", "caramos_ota_update.zalo_update"]
     try:
         result = subprocess.run(command, check=False, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError) as exc:

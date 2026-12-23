@@ -79,8 +79,11 @@ caramos-ota --upgrade
    are whole. The files are usually still in apt's cache, so this works offline too.
 2. **Self-update.** caramos-ota updates before it does anything else with packages, and the rest of the check runs in the
    new version. A bug in any other module must not get in the way, so `cli.py` never imports `rollout`,
-   `release_packages`, `machine` or `unfinished` at module level.
-3. **The other packages** of the release that is now installed.
+   `release_packages`, `machine` or `unfinished` at module level. Somebody who holds it (`apt-mark hold caramos-ota`)
+   keeps it as it is: the check says so in one line and goes on, without an error.
+3. **The other packages,** by the list of the caramos-ota that is now installed. On a metered connection, a low battery or
+   a nearly full drive (`auto_update.conditions`) this step waits for the next check, and the log says
+   `CaramOS packages wait: metered (…)`. A check or an update that a person started does not wait.
 
 Switching automatic updates off does not stop the check. The switch only decides whether migrations install by
 themselves.

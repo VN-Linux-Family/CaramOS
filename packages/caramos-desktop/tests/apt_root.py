@@ -479,7 +479,8 @@ class Engine:
         self.root, self.log = root, log
 
     @contextlib.contextmanager
-    def running(self, *, repair_raises: bool = False, rollout_url: str = "", disk_full: str = "") -> Iterator[SimpleNamespace]:
+    def running(self, *, repair_raises: bool = False, rollout_url: str = "", disk_full: str = "",
+                metered: bool = False) -> Iterator[SimpleNamespace]:
         from caramos_ota import (apt, auto_update, cli, logging_utils, own_apps, release_packages, rollout, stats,
                                  unfinished)
 
@@ -496,6 +497,9 @@ class Engine:
                 (release_packages, "LIST_FILE", base / "usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"),
                 (rollout, "URL", ""), (rollout, "STATE_FILE", base / "tmp/rollout.json"),
                 (auto_update, "apt_busy", lambda *_args: False),
+                # Not those of the computer that runs the tests.
+                (auto_update, "metered", lambda: metered), (auto_update, "battery_low", lambda **_options: False),
+                (auto_update, "low_disk", list),
                 (unfinished, "is_root", lambda: True),
                 (logging_utils, "_log_file", self.log),
                 (cli, "update_installed_own_apps",
@@ -544,3 +548,14 @@ class Engine:
                     break
         logged = self.log.read_text(encoding="utf-8")[start:] if self.log.exists() else ""
         return codes, out.output.getvalue() + logged
+
+    def prepare_system_update(self) -> tuple[int | None, str]:
+        """What the background system update does before its plan (system_update.prepare): its exit code, None when the
+        run would go on, and what it logged."""
+
+        from caramos_ota import system_update
+
+        start = self.log.stat().st_size if self.log.exists() else 0
+        with self.running(), mock.patch.object(system_update, "INHIBIT", ()):   # there is no logind here
+            code = system_update.prepare()
+        return code, self.log.read_text(encoding="utf-8")[start:] if self.log.exists() else ""

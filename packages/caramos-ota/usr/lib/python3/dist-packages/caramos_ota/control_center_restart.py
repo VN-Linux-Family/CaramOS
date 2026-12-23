@@ -7,7 +7,7 @@ Updates install while people work since CaramOS 1.5, so a part loaded after an u
 drawn with the old style: the slim sound level of caramos-ota 1.5.2-0caramos6 (ticket H-1216) showed in the tall box of
 the one before, until the next login.
 
-postinst runs `python3 -I -m caramos_ota.control_center_restart --old-version <the version replaced>`. When the update
+postinst runs `python3 -IB -m caramos_ota.control_center_restart --old-version <the version replaced>`. When the update
 changed a file of the Control Center (the checksums dpkg keeps; preinst copies the old ones), each running Control
 Center gets SIGTERM, and the panel plugin starts the installed one three seconds later: only the clock and the Control
 Center button go away from the taskbar for that time. An update from a version before CaramOS 1.5.2.2 ends them

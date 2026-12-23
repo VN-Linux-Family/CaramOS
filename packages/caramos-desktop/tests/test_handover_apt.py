@@ -424,9 +424,8 @@ class CutTests(Case):
                     self.assertEqual([], root.missing_at_login, ran.end)
                     self.assertEqual([], root.autoremove, ran.end)
                     self.assertEqual(in_the_repair, "the repair of an earlier start never ended" in ran.text, ran.end)
-                    # The note of that repair stays: it is read again only if a handover is unfinished.
-                    wanted = {**WANTED["at a start"], "state": ["boot-repair-begun"] if in_the_repair else []}
-                    self.assertEqual("", differences(wanted, system(root)), ran.end)
+                    # The note of that repair goes with the handover's record.
+                    self.assertEqual("", differences(WANTED["at a start"], system(root)), ran.end)
         self.assertIn(True, seen)
 
     def test_a_file_that_the_repair_needs(self) -> None:

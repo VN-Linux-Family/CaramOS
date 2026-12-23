@@ -185,6 +185,31 @@ class NotificationTests(unittest.TestCase):
                           "Open the Update Center to see what went wrong and to ask for help.", "View details"),
                          notifier.notification_texts(result(system.FAILED)))
 
+    def test_a_login_after_the_update_is_not_asked_to_log_in_again(self) -> None:
+        """An update at a start (the handover to the packages) ends before the login screen comes."""
+
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: subprocess.run(["rm", "-r", str(tmp)], check=False))
+        ready = "It is ready to use. There is nothing more to do."
+        again = "Some changes show after you log in again."
+        done = result()
+        ended = datetime.fromisoformat(done["finished_at"]).timestamp()
+
+        def body(login: str | None, of: dict = done) -> tuple[str, str]:
+            (tmp / "c2").write_text("UID=1000\n" + (f"REALTIME={login}\n" if login is not None else ""))
+            with mock.patch.object(notifier, "SESSIONS", tmp), mock.patch.dict(os.environ, {"XDG_SESSION_ID": "c2"}):
+                return notifier.notification_texts(of)[1], ui.auto_updated_texts(of)[2]
+
+        self.assertEqual((ready, ready), body(str(int((ended + 5) * 1e6))))
+        self.assertEqual((again, again), body(str(int((ended - 5) * 1e6))))   # it ended in this open session
+        self.assertEqual(("Restart to finish.",) * 2, body(str(int((ended + 5) * 1e6)), result(restart=True)))
+        for unknown in (None, "", "soon"):
+            self.assertEqual((again, again), body(unknown), unknown)
+        self.assertEqual((again, again), body(str(int((ended + 5) * 1e6)), result(finished_at="soon")))
+        for number in ("", "../c2", "c9"):   # started by the user's systemd, a name that is no session, a session gone
+            with mock.patch.object(notifier, "SESSIONS", tmp), mock.patch.dict(os.environ, {"XDG_SESSION_ID": number}):
+                self.assertEqual(again, notifier.notification_texts(done)[1], number)
+
     def test_the_vietnamese_words_the_owner_asked_for(self) -> None:
         """With the compiled catalog: "CaramOS đã cập nhật lên X.Y.Z", "Xem có gì mới", "Khởi động lại để hoàn tất"."""
 

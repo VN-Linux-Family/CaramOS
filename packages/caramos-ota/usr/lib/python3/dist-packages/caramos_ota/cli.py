@@ -215,13 +215,27 @@ def self_update_gate(installed: str, *, repair: bool = False) -> tuple[str, bool
     return candidate, True, ""
 
 
+def ota_on_hold() -> bool:
+    """A hold on caramos-ota is someone's choice (a school lab frozen for its exams). dpkg's own state counts too:
+    apt-mark can fail."""
+
+    return "caramos-ota" in held_packages() or package_status("caramos-ota")[0].startswith("h")
+
+
 def self_update_waits(candidate: str, reason: str) -> None:
-    """The check of a computer whose turn for this caramos-ota has not come. What installing it did on the way is done
-    without it: a package that dpkg left unfinished is finished, or every later install would fail."""
+    """The check of a computer whose turn for this caramos-ota has not come, or where somebody holds it. What installing
+    it did on the way is done without it: a package that dpkg left unfinished is finished, or every later install would
+    fail."""
 
     release = gate("release_of", candidate, default=candidate)
     gate("remember_wait", release, reason, default=None)
-    print(f"CaramOS {release} goes out in stages; this computer waits ({reason}).")
+    if reason == auto_update.HELD:
+        held = (f"caramos-ota is on hold: CaramOS {release} waits, and the other CaramOS packages update only as far as "
+                "this version lists them")
+        log_info(held)
+        print(f"{held}. To let it in: sudo apt-mark unhold caramos-ota")
+    else:
+        print(f"CaramOS {release} goes out in stages; this computer waits ({reason}).")
     with finishing_before_stopping("finishing an unfinished install"):
         finish_interrupted_dpkg()
         repairs = repairable_packages()
@@ -289,9 +303,8 @@ def install_ota(decided: str, *, second_look: bool, together: dict[str, str] | N
     if decided and not second_look and offered not in ("", "(none)", decided):
         return offered
     if candidate not in ("", "(none)"):
-        if "caramos-ota" in held_packages() or package_status("caramos-ota")[0].startswith("h"):
-            # A hold is someone's choice (a school lab frozen for its exams), and dpkg would overrule it. dpkg's own
-            # state counts too: apt-mark can fail.
+        if ota_on_hold():
+            # Since the check asked (self_update_ota_if_needed). dpkg would overrule it.
             log_info("caramos-ota is on hold: it is not installed with dpkg alone")
         elif install_alone("caramos-ota", candidate):
             broken = ", ".join(broken_packages()) or "?"
@@ -324,6 +337,13 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str],
     print("Updating CaramOS OTA engine first...")
     log_info(f"OTA self-update before version: {installed or '(not installed)'}")
     decided, go, reason = self_update_gate(installed, repair=bool(together))
+    if go and decided and ota_on_hold():
+        go, reason = False, auto_update.HELD    # no error, and the other packages go on, as far as its list has them
+        if together:
+            broken = (f"Not completely installed, and only the caramos-ota that is held back repairs them: "
+                      f"{', '.join(sorted(together))}")
+            log_warn(broken)
+            print(f"Warning: {broken}")
     if not go:
         self_update_waits(decided, reason)
         return
@@ -363,19 +383,29 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str],
     os.execv("/usr/bin/caramos-ota", reexec_args)
 
 
-def update_own_apps(*, repair: bool = False) -> None:
+def started_by_hand(args: argparse.Namespace) -> bool:
+    """Whether somebody started this check or update, and not the timer or the automatic update. The Update Center
+    checks through pkexec, a terminal has sudo; the restart after a self-update keeps the environment."""
+
+    if selected_action(args) == "check":
+        return bool(os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID"))
+    return not args.unattended
+
+
+def update_own_apps(*, repair: bool = False, by_hand: bool = False) -> None:
     """Every installed package whose newer version comes from the CaramOS PPA updates with CaramOS (own_apps.py); so do
     CaramOS Looks' sets installed for every account (look_sets.py).
 
     Called after self_update_ota_if_needed, not inside it, so that it runs in the engine the self-update just
     installed: the one before 1.5.4 re-execs into it with --skip-self-update and has no such step, so the first check
     that brings 1.5.4 would otherwise leave the apps for the next day's check. repair: the repair at the start found
-    CaramOS packages broken, or could not look; it runs again first, where this caramos-ota's list counts."""
+    CaramOS packages broken, or could not look; it runs again first, where this caramos-ota's list counts. by_hand:
+    started_by_hand()."""
 
     if repair:
         repair_unfinished(downloaded_only=False)
     with finishing_before_stopping("updating the CaramOS packages"):
-        update_installed_own_apps()
+        update_installed_own_apps(by_hand=by_hand)
     update_look_sets()
 
 
@@ -844,7 +874,7 @@ def main(argv: list[str] | None = None) -> int:
             repair=broken,
         )
         finish_outside_packages()
-        update_own_apps(repair=broken)
+        update_own_apps(repair=broken, by_hand=started_by_hand(args))
         zalo_update.resume_in_background()
         state["last_check"] = now_iso()
         save_state(state)
@@ -882,7 +912,7 @@ def main(argv: list[str] | None = None) -> int:
                 repair=broken,
             )
             finish_outside_packages()
-            update_own_apps(repair=broken)
+            update_own_apps(repair=broken, by_hand=started_by_hand(args))
             zalo_update.resume_in_background()
             state["last_check"] = now_iso()
             save_state(state)

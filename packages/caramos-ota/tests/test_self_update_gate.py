@@ -8,6 +8,7 @@ version of caramos-ota at a time, as the CaramOS PPA."""
 from __future__ import annotations
 
 import contextlib
+import functools
 import io
 import json
 import os
@@ -21,7 +22,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import apt, auto_update, cli, rollout, stats, stopping
+from caramos_ota import apt, auto_update, cli, own_apps, rollout, stats, stopping
 from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY
 from fake_landing import FakeLanding
 
@@ -230,6 +231,57 @@ class SelfUpdateTests(Computer):
         up_to_date.assert_called_once_with()
         self.assertTrue(self.restarted)
         self.assertIn("nvidia-dkms-470", self.out.getvalue())
+
+
+class HeldTests(Computer):
+    """`apt-mark hold caramos-ota` is somebody's choice (a school lab frozen for its exams): caramos-ota stays, and the
+    check goes on, so that the other packages of the PPA still update. The check used to end here with an error,
+    every hour."""
+
+    def test_it_waits_and_the_check_goes_on(self) -> None:
+        # The last one: apt-mark showhold failed and named nothing.
+        for held, state in (({"caramos-ota"}, "hi"), ({"caramos-ota"}, "ii"), (set(), "hi")):
+            with self.subTest(held=held, state=state):
+                self.held, self.engine_state = held, state
+                self.decide(GO)
+                self.assertIsNone(self.update())
+                self.assertEqual(["finish dpkg", "App Center"], self.done)
+                self.assertEqual((RELEASE, "held"), rollout.waiting())
+                said = self.out.getvalue() + self.err.getvalue()
+                self.assertEqual(1, said.count("on hold"), said)
+                self.assertIn("sudo apt-mark unhold caramos-ota", said)
+                self.assertNotIn("in stages", said)
+                self.assertNotIn("up to date", said)
+
+    def test_also_when_the_next_version_would_repair_the_others(self) -> None:
+        self.held = {"caramos-ota"}
+        self.decide(GO)
+        with mock.patch.object(cli, "repair_unfinished", return_value=(True, {"caramos-settings-common": NEW})):
+            self.assertIsNone(self.update(repair=True))
+        self.assertEqual([], self.commands)
+        self.assertIn("Warning: Not completely installed, and only the caramos-ota that is held back repairs them: "
+                      "caramos-settings-common\n", self.out.getvalue())
+
+    def test_its_turn_has_not_come_either(self) -> None:
+        self.held = {"caramos-ota"}
+        self.decide(WAIT)
+        self.assertIsNone(self.update())
+        self.assertEqual((RELEASE, "rollout"), rollout.waiting())
+
+    def test_the_hold_ends(self) -> None:
+        self.held = {"caramos-ota"}
+        self.decide(GO, GO)
+        self.assertIsNone(self.update())
+        self.held = set()
+        self.assertIsNone(self.update())
+        self.assert_updated()
+        self.assertIsNone(rollout.waiting())
+
+    def test_nothing_newer(self) -> None:
+        self.held, self.offered = {"caramos-ota"}, OLD
+        self.assertIsNone(self.update())
+        self.assertNotIn("hold", self.out.getvalue())
+        self.assertIsNone(rollout.waiting())
 
 
 class WaitTests(Computer):
@@ -624,7 +676,7 @@ class WholeCheckTests(Computer):
                                            side_effect=lambda downloaded_only: steps.append(("repair", downloaded_only))
                                            or (found, {})), \
                             mock.patch.object(cli, "update_installed_own_apps",
-                                              side_effect=lambda: steps.append("packages")), \
+                                              side_effect=lambda **_options: steps.append("packages")), \
                             mock.patch.object(cli, "update_look_sets", side_effect=lambda: steps.append("look sets")):
                         self.main(argv, own_apps=False,
                                   record=lambda name: (lambda *_a, **_k: steps.append(name)))
@@ -636,6 +688,29 @@ class WholeCheckTests(Computer):
                     self.assertEqual(expected, steps)
         with mock.patch.object(cli, "repair_unfinished", side_effect=AssertionError("repaired")):
             self.main(["--dry-run"])
+
+    def test_a_bad_moment_holds_only_the_packages(self) -> None:
+        """A metered connection, a low battery, a full disk: the repair and caramos-ota's own update go on, or neither a
+        broken computer nor a broken caramos-ota would ever be mended."""
+
+        steps: list = []
+        self.before_install = lambda: steps.append("self-update")
+        self.decide(GO)
+        found = [own_apps.Upgrade("caramos-business", "0.4.2", "0.4.3")]
+        with mock.patch.object(auto_update, "metered", return_value=True), \
+                mock.patch.object(auto_update, "battery_low", return_value=True), \
+                mock.patch.object(auto_update, "low_disk", return_value=["/"]), \
+                mock.patch.object(cli, "repair_unfinished", side_effect=lambda downloaded_only:
+                                  steps.append(("repair", downloaded_only)) or (True, {})), \
+                mock.patch.object(own_apps, "log_info", steps.append), mock.patch.object(cli, "update_look_sets"), \
+                mock.patch.object(cli, "update_installed_own_apps", functools.partial(
+                    own_apps.update_installed_own_apps, is_root=lambda: True, find=lambda allowed: found,
+                    engine=lambda: NEW, install=mock.Mock(side_effect=AssertionError("installed")))):
+            for name in ("PKEXEC_UID", "SUDO_UID"):
+                os.environ.pop(name, None)
+            self.main(["--check"], own_apps=False)
+        self.assertEqual([("repair", True), ("repair", False), "self-update", ("repair", False),
+                          "CaramOS packages wait: metered (the connection is metered)"], steps)
 
     def test_the_update_center_and_the_timer_ask_the_same(self) -> None:
         for argv in (["--check"], ["--upgrade", "--yes"], ["--upgrade", "--yes", "--unattended"], []):
@@ -713,7 +788,7 @@ for target, name, new in (
         (cli, "finish_interrupted_dpkg", lambda: True), (cli, "repairable_packages", list),
         (cli, "update_installed_app_center", lambda: None),
         (cli.os, "execv", lambda _path, arguments: restarts.append(arguments)),
-        (cli, "finish_outside_packages", lambda: None), (cli, "update_installed_own_apps", lambda: None),
+        (cli, "finish_outside_packages", lambda: None), (cli, "update_installed_own_apps", lambda **_options: None),
         (cli, "update_look_sets", lambda: None),
         (cli.zalo_update, "resume_in_background", lambda: None), (cli, "detect_updates", lambda *_: (None, [])),
         (auto_update, "SETTINGS_FILE", Path(folder, "none")), (auto_update, "live_session", lambda: False),

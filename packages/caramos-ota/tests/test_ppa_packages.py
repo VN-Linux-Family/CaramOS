@@ -20,7 +20,8 @@ from pathlib import Path
 from unittest import mock
 
 import caramos_ota
-from caramos_ota import apt, cli, own_apps, release_packages, rollout
+from caramos_ota import apt, auto_update, cli, own_apps, release_packages, rollout
+from caramos_ota.diskspace import MIB, Shortage
 from caramos_ota.own_apps import Simulation, Upgrade
 from caramos_ota.rollout import Decision
 from fake_landing import FakeLanding
@@ -141,7 +142,8 @@ class Machine:
         options = {"install": self.install, "find": lambda allowed: self.upgrades, "is_root": lambda: True,
                    "auto": self.auto, "mark_auto": self.mark_auto, "simulate": self.simulate,
                    "ppa": lambda names: {name: self.ppa[name] for name in names if name in self.ppa},
-                   "engine": lambda: ENGINE, "went_in": lambda _name, _version: False, **replaced}
+                   "engine": lambda: ENGINE, "went_in": lambda _name, _version: False,
+                   "conditions": lambda: None, **replaced}
         with mock.patch.object(rollout, "decide", self.decide), \
                 mock.patch.object(release_packages, "load", self.load), \
                 mock.patch.object(own_apps, "version_gt", newer), \
@@ -891,6 +893,48 @@ class UpdateTests(unittest.TestCase):
         with mock.patch.object(own_apps, "run_command", return_value=mock.Mock(returncode=1, stdout="")):
             with self.assertRaises(OSError):
                 own_apps.auto_installed(["fcitx5"])
+
+
+class ConditionTests(unittest.TestCase):
+    """A check that nobody started downloads nothing on a metered connection, on a low battery or a full disk."""
+
+    WAITS = ((auto_update.METERED, {"metered": True}), (auto_update.BATTERY, {"battery_low": True}),
+             (auto_update.DISK, {"low_disk": [Shortage("/", 1536 * MIB, 512 * MIB)]}))
+
+    def update(self, machine: Machine, found: dict[str, object], **options: object) -> list[str]:
+        with contextlib.ExitStack() as stack:
+            for name, fine in (("metered", False), ("battery_low", False), ("low_disk", [])):
+                stack.enter_context(mock.patch.object(auto_update, name, return_value=found.get(name, fine)))
+            return machine.update(conditions=auto_update.conditions, **options)
+
+    def test_each_makes_the_packages_wait_until_the_next_check(self) -> None:
+        for reason, found in self.WAITS:
+            with self.subTest(reason=reason):
+                machine = Machine({"caramos-business": "0.4.3"})
+                self.assertEqual([], self.update(machine, found))
+                self.assertEqual([], machine.calls)
+                machine.decide.assert_not_called()
+                self.assertEqual(1, len(machine.logged), machine.logged)
+                self.assertRegex(machine.lines("info")[0], rf"^CaramOS packages wait: {reason} \(.+\)$")
+                self.assertEqual(["caramos-business"], self.update(machine, {}))
+
+    def test_somebody_who_started_it_does_not_wait(self) -> None:
+        for reason, found in self.WAITS:
+            with self.subTest(reason=reason):
+                machine = Machine({"caramos-business": "0.4.3"})
+                self.assertEqual(["caramos-business"], self.update(machine, found, by_hand=True))
+
+    def test_nothing_to_upgrade_is_no_wait(self) -> None:
+        conditions = mock.Mock(return_value=(auto_update.METERED, "x"))
+        machine = Machine({})
+        self.assertEqual([], machine.update(conditions=conditions))
+        conditions.assert_not_called()
+        self.assertEqual([], machine.logged)
+
+    def test_the_conditions_of_the_automatic_update_are_the_default(self) -> None:
+        with mock.patch.object(auto_update, "conditions", return_value=(auto_update.METERED, "made up")):
+            default = inspect.signature(own_apps.update_installed_own_apps).parameters["conditions"].default
+            self.assertEqual((auto_update.METERED, "made up"), default())
 
 
 class RealGateTests(unittest.TestCase):

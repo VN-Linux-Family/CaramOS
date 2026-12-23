@@ -8,7 +8,7 @@ of release 2 when dpkg was killed: in the preinst of one package of the set (QA_
 (1.7.0.2-0caramos2), or the next release (1.7.0.3), and the timer's `caramos-ota --check` runs once.
 
 Needs the built packages: $CARAMOS_DESKTOP_DEBS and $CARAMOS_OTA_DEB (`make test` gives both); skipped without them,
-failed in CI. `make test` runs seven of the states and the frozen Depends (few=... below); CARAMOS_SWEEPS=all runs them
+failed in CI. `make test` runs nine of the states and the frozen Depends (few=... below); CARAMOS_SWEEPS=all runs them
 all, about five minutes of processor time (.github/workflows/apt-repair.yml).
 """
 
@@ -496,22 +496,46 @@ class OtherStatesTests(Case):
                 world.remove(root)
 
     def test_caramos_ota_on_hold(self) -> None:
-        """A hold is someone's choice: caramos-ota stays at its version, with the set whole and with it cut."""
+        """A hold is someone's choice: caramos-ota stays at its version, and that is no error. The other packages go up as
+        far as its list allows: with a newer caramos-ota of the same release to all of it, cut before or not; with the
+        next release a whole set stays where it was."""
 
         world = self.world
-        for cut in pick((False, True), few=(True,)):
-            with self.subTest(cut=cut):
+        for cut, next_release in pick(((False, False), (False, True), (True, False), (True, True)),
+                                      few=((False, False), (True, False))):
+            with self.subTest(cut=cut, next_release=next_release):
                 root = self.cut(COMMON) if cut else self.computer()
                 root.command("apt-mark", "hold", OTA)
-                self.offer(True)
-                _codes, text = self.engine(root).check()
+                self.offer(next_release)
+                codes, text = self.engine(root).check()
+                self.assertEqual([0], codes, text)
                 states = root.states()
                 self.assertEqual(("hi", version(2)), states[OTA], text)
-                if cut:
-                    self.assertIn("caramos-ota is on hold: it is not installed with dpkg alone", text)
-                else:
-                    self.assertEqual({name: ("ii", version(1)) for name in SET}, {name: states[name] for name in SET})
+                self.assertEqual(1, text.count("sudo apt-mark unhold caramos-ota"), text)
+                if not next_release:
+                    self.assertEqual({name: ("ii", version(2)) for name in SET}, {name: states[name] for name in SET}, text)
+                    self.assertEqual({BUSINESS: ("ii", business_version(2)), FCITX[0]: ("ii", fcitx_version(2))},
+                                     {name: states[name] for name in (BUSINESS, FCITX[0])}, text)
+                    self.assertEqual(0, root.command("apt-get", "check", check=False).returncode)
+                elif not cut:
+                    self.assertEqual({name: ("ii", version(1)) for name in SET}, {name: states[name] for name in SET}, text)
                 world.remove(root)
+
+    def test_a_metered_connection(self) -> None:
+        """The packages wait for the next check; the repair of a cut set and caramos-ota's own update do not."""
+
+        root = self.cut(COMMON)
+        self.offer(False, COMMON)
+        codes, text = self.engine(root).check(metered=True)
+        self.assertEqual(0, codes[-1], text)
+        states = root.states()
+        self.assertEqual({OTA: ("ii", version(2, 2)), **{name: ("ii", version(2)) for name in SET}},
+                         {name: states[name] for name in (OTA, *SET)}, text)
+        self.assertEqual(("ii", business_version(1)), states[BUSINESS], text)
+        self.assertIn("CaramOS packages wait: metered (the connection is metered)", text)
+        codes, text = self.engine(root).check()
+        self.assertEqual([0], codes, text)
+        self.assertEqual(("ii", business_version(2)), root.states()[BUSINESS], text)
 
     def test_a_package_that_stands_alone(self) -> None:
         """caramos-business, cut while it went up, and cut while it went in the first time (its recorded version is
@@ -613,6 +637,51 @@ class OtherStatesTests(Case):
         self.assertEqual(0, codes[-1], text)
         self.assert_whole(root, 2, version(2, 2), before)
         self.assert_quiet_again(root)
+
+
+class SystemUpdateTests(Case):
+    """The background system update meets the cut set before the daily check does."""
+
+    def versions(self, root: AptRoot) -> dict[str, str]:
+        return {name: number for name, (_state, number) in root.states().items()}
+
+    @sweep
+    def test_it_repairs_the_set_of_the_installed_release(self) -> None:
+        for at in (COMMON, BETWEEN):
+            with self.subTest(at=at):
+                root = self.cut(at)
+                before = set(root.states())
+                self.offer(False, at)
+                code, text = self.engine(root).prepare_system_update()
+                self.assertIsNone(code, text)
+                self.assert_whole(root, 2, version(2), before)
+                self.world.remove(root)
+
+    @sweep
+    def test_it_leaves_the_next_release_to_the_check(self) -> None:
+        """The PPA has the next release only: apt's repair would bring it in, though its turn may not have come. The
+        run changes no version, says so in one line and has not failed, as often as it runs. The next check repairs the
+        set together with the new caramos-ota, and the run after that goes on."""
+
+        for at in (COMMON, BETWEEN):
+            with self.subTest(at=at):
+                root = self.cut(at)
+                before = set(root.states())
+                self.offer(True, at)
+                cut = self.versions(root)
+                for _day in range(2):
+                    code, text = self.engine(root).prepare_system_update()
+                    self.assertEqual(0, code, text)
+                    self.assertEqual(1, text.count("System update waits"), text)
+                    self.assertNotIn("[ERROR]", text)
+                    self.assertEqual(cut, self.versions(root), text)
+                codes, text = self.engine(root).check()
+                self.assertEqual(0, codes[-1], text)
+                self.assert_whole(root, 3, version(3), before)
+                code, text = self.engine(root).prepare_system_update()
+                self.assertIsNone(code, text)
+                self.assertNotIn("half installed", text)
+                self.world.remove(root)
 
 
 class FrozenDependsTests(unittest.TestCase):

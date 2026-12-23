@@ -21,7 +21,7 @@ from pathlib import Path
 from unittest import mock
 
 import fake_landing
-from caramos_ota import rollout
+from caramos_ota import auto_update, rollout
 from caramos_ota.constants import EXIT_APT, EXIT_OK
 from engine_world import DESKTOP, ENGINE, LIBRARY, Installed, Offer, World, deb
 
@@ -324,7 +324,7 @@ class RolloutTests(Chain):
         with self.subTest("caramos-ota"), self.computer() as world:
             world.apt.dpkg[ENGINE] = world.apt.dpkg[ENGINE]._replace(state="hi")
             world.release(R2, packages_of(R2))
-            self.assertEqual(EXIT_APT, world.check())
+            self.check(world, R1, waits=(R2, auto_update.HELD), asked=(R2,))
             self.assertEqual({deb(R1)}, world.versions(ENGINE))
             self.assertEqual(1, len(world.lines("caramos-ota is on hold")))
 

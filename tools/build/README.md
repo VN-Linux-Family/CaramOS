@@ -306,6 +306,7 @@ failed (one line `FAIL <check>: <what>` each), 2 a bad argument, a bad rule file
 
 ```bash
 python3 -I tools/build/iso_image.py recommended ROOT                  # what ours recommend and the image lacks
+python3 -I tools/build/iso_image.py manual ROOT --edition cinnamon    # what has to be marked as installed by hand
 python3 -I tools/build/iso_image.py manifest ROOT > filesystem.manifest
 python3 -I tools/build/iso_image.py check-root ROOT --edition cinnamon --version 1.7.0 --manifest-remove FILE
 python3 -I tools/build/iso_image.py check-medium build/custom ROOT --edition cinnamon
@@ -313,8 +314,8 @@ python3 -I tools/build/iso_image.py changes OLD.manifest NEW.manifest --edition 
 python3 -I tools/build/iso_image.py files OLD.iso NEW.iso --edition cinnamon
 ```
 
-ROOT is an unpacked image (`build/custom`), or any folder that has the files a command reads (`recommended` and
-`manifest` only need `var/lib/dpkg/status`). **Ours** is every package called `caramos-*` and `xfce4-caramos-plugin`,
+ROOT is an unpacked image (`build/custom`), or any folder that has the files a command reads (`recommended`,
+`manual` and `manifest` only need `var/lib/dpkg/status`). **Ours** is every package called `caramos-*` and `xfce4-caramos-plugin`,
 so a new line in any `.recommends` file needs no change here. `manifest` writes what `dpkg-query -W` would, in the
 order dpkg gives (by name, `:<arch>` only for `Multi-Arch: same`); `casper/filesystem.manifest` of Mint's ISO is Mint's
 and says nothing about the packages that the build added (up to 1.6.x, the hooks and migrations).

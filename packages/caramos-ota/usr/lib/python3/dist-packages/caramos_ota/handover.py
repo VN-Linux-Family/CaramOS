@@ -354,8 +354,10 @@ def begun_record() -> dict[str, Any] | None:
 
 
 def finished() -> None:
-    """Delete BEGUN; called after the done marker is written."""
+    """Delete BEGUN, and the note of a repair at a start that never ended (auto_update.BOOT_REPAIR); called after the
+    done marker is written: no later start looks at either."""
 
+    auto_update._forget_repair()
     try:
         BEGUN.unlink()
     except FileNotFoundError:

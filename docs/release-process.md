@@ -36,7 +36,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    - Ghi chú của 1.7.0 nói thêm: lần kiểm hằng ngày vẫn nâng các gói CaramOS dựng lại trên PPA, kể cả khi Tự động cập nhật đang tắt.
    - `prepare-release` dừng vì gói lẻ còn `UNRELEASED`: đổi chữ đó thành `noble`, và tăng số khi PPA đã có số ấy. `check-release` dừng vì hình chưa rõ nguồn: ghi nguồn vào `debian/copyright` của gói, hoặc thay hình (33 hình có tên trong `tools/unconfirmed_accepted.tsv` thì không dừng: chủ dự án đồng ý ngày 23/12/2026, sẽ thay sau; lệnh báo dòng nào trong đó đã thừa thì xóa dòng ấy). `make source` của caramos-ota và caramos-desktop cũng kiểm tra như vậy trước khi dựng gói nguồn của một bản phát hành.
 
-4. **Mở PR vào `main`, check xanh hết thì merge.**
+4. **Viết lại bảng adoption, rồi mở PR vào `main`, check xanh hết thì merge.** Bảng có ghi số của caramos-ota nên số mới là phải viết lại, nếu không PR sẽ đỏ. Commit số mới xong thì chạy `python3 -I tools/build/adoption/adoption_tables.py --write` (Docker, khoảng 15 tới 30 phút) và commit các file nó ghi. Gắn tag xong còn viết lại một lần nữa (bước 7).
 
 5. **Đưa cả bộ lên PPA thử.** HEAD phải là commit vừa merge:
 
@@ -153,8 +153,9 @@ Danh sách của 1.6.x có 15 bước, của 1.7.x có 14 bước ngày 21/12, n
 
 `caramos-convert` biến máy đang chạy Linux Mint 22.x thành CaramOS mà không cần cài lại. Người dùng tải một file từ trang CaramOS rồi mở lên. Gói này **không bao giờ lên PPA**: máy Mint chưa có PPA của CaramOS, nên để ở đó không ai thấy. Gói làm gì trên máy: [README của gói](../packages/caramos-convert/README.md).
 
-**Khi nào được đưa ra.** Phải đủ cả bốn điều, chưa đủ thì không đưa file hay trang nào lên:
+**Khi nào được đưa ra.** Phải đủ cả năm điều, chưa đủ thì không đưa file hay trang nào lên:
 - cổng GĐ3 đã đạt và đã ghi lại ([qa.md](caramos-1.7-packages/qa.md), mục 6);
+- workflow "caramos-convert, every cut" xanh ở đúng commit của tag: cắt điện ở mọi điểm của lần chuyển máy. Workflow này chỉ tự chạy khi có thay đổi đụng tới gói, nên trước khi phát hành phải tự xem;
 - CaramOS 1.7.0 đã Published trên PPA chính, vì máy Mint tải các gói từ đó;
 - chính file sắp phát đã chuyển xong một máy Mint 22.3 Cinnamon, với PPA chính chứ không phải PPA thử;
 - chủ dự án đồng ý.
@@ -175,7 +176,7 @@ Danh sách của 1.6.x có 15 bước, của 1.7.x có 14 bước ngày 21/12, n
 
    Chỉ phát đúng một file, `caramos-convert_<số phiên bản>_all.deb`; các file khác trong `build/` thì bỏ. Dựng một lần, thử trên máy Mint bằng file đó, rồi đưa chính file đó lên. Đừng dựng lại sau khi đã thử: công cụ dựng của Ubuntu có thể vừa đổi, và mã SHA-256 không còn khớp.
 
-3. **Đưa file và trang lên,** khi đã đủ bốn điều ở trên. File nằm ở đâu là việc của trang CaramOS (R2, như ISO), nhưng địa chỉ ở dòng `wget` phải kết thúc bằng đúng tên file, `/caramos-convert_<số phiên bản>_all.deb`, không có gì đứng sau, kể cả khi địa chỉ đó chuyển hướng sang chỗ khác. `wget` đặt tên file theo địa chỉ được gõ vào: với địa chỉ kiểu `/tai/linux-mint` nó lưu thành `linux-mint`, và hai dòng sau không tìm thấy file. Xong thì chép đúng ba dòng trên trang ra một máy Mint, chạy từng dòng, và so mã với mã ở bước 2 và mã ghi trên trang. Cả ba phải giống nhau.
+3. **Đưa file và trang lên,** khi đã đủ năm điều ở trên. File nằm ở đâu là việc của trang CaramOS (R2, như ISO), nhưng địa chỉ ở dòng `wget` phải kết thúc bằng đúng tên file, `/caramos-convert_<số phiên bản>_all.deb`, không có gì đứng sau, kể cả khi địa chỉ đó chuyển hướng sang chỗ khác. `wget` đặt tên file theo địa chỉ được gõ vào: với địa chỉ kiểu `/tai/linux-mint` nó lưu thành `linux-mint`, và hai dòng sau không tìm thấy file. Xong thì chép đúng ba dòng trên trang ra một máy Mint, chạy từng dòng, và so mã với mã ở bước 2 và mã ghi trên trang. Cả ba phải giống nhau.
 
 ### Lệnh cho người dùng terminal
 

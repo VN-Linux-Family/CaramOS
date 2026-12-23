@@ -1098,6 +1098,54 @@ class ArtworkTests(DownloadTestCase):
         self.assertEqual(READY, world.prepare(), world.log())
         self.assertFalse(world.aside.exists(), "dpkg leaves a folder where it is")
 
+    def test_the_same_link_in_other_words(self) -> None:
+        # 1.x took Tela as its install script wrote it ("./x.svg") and gave Lotus's icons whole paths; debhelper wrote
+        # both the short way into caramos-artwork: 100 links of every computer in use that nobody has changed.
+        folder = os.path.dirname(CHROME_LINK)
+        for link in (f"./{os.path.basename(CHROME)}", f"/{CHROME}", f"/{folder}/../{os.path.basename(folder)}/"
+                     f"{os.path.basename(CHROME)}"):
+            with self.subTest(link=link):
+                world = self.world()
+                world.pictures()
+                (world.root / CHROME_LINK).unlink()
+                (world.root / CHROME_LINK).symlink_to(link)
+                self.assertEqual(READY, world.prepare(), world.log())
+                self.assertFalse(world.aside.exists(), "it leads to the same picture")
+
+    def test_a_style_sheet_that_lacks_a_part_of_ours(self) -> None:
+        # Migrations of 1.x wrote parts into the theme, each between two marks of its own; the one for Cinnamon's panel
+        # is not on Xfce computers. A sheet that differs in that alone is CaramOS's own.
+        def part(number: int, rules: str) -> str:
+            name = f"CARAMOS_2026112010{number:04}_PART_{number}"
+            return f"/* {name}_START */\n{rules}\n/* {name}_END */\n"
+
+        shipped = f"css\n{part(1, 'a {}')}\n{part(2, 'b {}')}"
+        cases = [(f"css\n{part(2, 'b {}')}", False), ("css\n", False), (f"css\n{part(2, 'mine {}')}", True),
+                 (f"css, mine\n{part(2, 'b {}')}", True), (f"css\n{part(3, 'c {}')}", True)]
+        self.style_sheets(shipped, cases)
+
+    def test_a_style_sheet_that_lacks_a_file_of_ours(self) -> None:
+        # The GTK theme takes in two files of caramos-ota, each with a line that says so. The one for Xfce's panel is not
+        # on a computer that was installed with Cinnamon.
+        def taken(name: str, what: str) -> str:
+            return f'/* CaramOS{what} (caramos-ota). */\n@import url("file:///usr/share/caramos-ota/{name}.css");\n'
+
+        xfce, both = taken("xfce/panel-islands", " Xfce: the panel islands"), taken("gtk/round-menus", ": round menus, on both")
+        cases = [(f"css\n\n{both}", False), ("css\n", False), (f"css\n{xfce}", False), (f"css {{}}\n\n{both}", True),
+                 (f"css\n\n{both}@import url(\"mine.css\");\n", True)]
+        self.style_sheets(f"css\n\n{xfce}\n{both}", cases)
+
+    def style_sheets(self, shipped: str, cases: list[tuple[str, bool]]) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            deb = Path(folder) / apt.deb_file_name("caramos-artwork", ARTWORK)
+            make_deb(Path(folder), "caramos-artwork", ARTWORK, {**PICTURES, THEME: shipped.encode()}, LINKS)
+            for on_disk, mine in cases:
+                with self.subTest(on_disk=on_disk):
+                    world = self.world()
+                    world.pictures()
+                    world.write(THEME, on_disk.encode())
+                    self.assertEqual([THEME] if mine else [], world.call(handover_download._changed_artwork, deb))
+
     def test_two_names_of_one_file(self) -> None:
         world = self.world()
         world.pictures()

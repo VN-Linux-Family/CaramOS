@@ -241,6 +241,7 @@ class CustomizeTests(ScriptTests):
           call recommended || return
           [ -f recommends ] || return 0
           sed -n '1{{s/^-$//;p}}' recommends; sed -i 1d recommends ;;
+        *"iso_image.py manual ./build/squashfs --edition"*) call manual && printf '%s\\n' caramos-ota fcitx5-lotus ;;
         *"iso_image.py check-root"*) shift 3; call "$@" ;;
         *) command python3 "$@" ;;
       esac
@@ -299,7 +300,8 @@ class CustomizeTests(ScriptTests):
         order = [self.index(calls, pattern) for pattern in
                  (r"^mount ", r"dpkg --configure -a$", r"^build_local_debs cinnamon ./build/debs$", r"apt-get update --error-on=any$",
                   r"apt-get purge ", r"apt-get autoremove ", r"apt-get install .*--reinstall", r"apt-get install .*--only-upgrade",
-                  r"^recommended$", r"apt-mark manual ", r"apt-mark auto caramos-artwork$", r"^overlay$",
+                  r"^recommended$", r"^manual$", r"apt-mark manual .* fcitx5-lotus$",
+                  r"apt-mark auto caramos-artwork$", r"^overlay$",
                   *(rf"/tmp/{re.escape(name)}$" for name in hooks), r"dconf compile ", r"gtk-update-icon-cache ",
                   r"check-root ", r"apt-get clean$")]
         self.assertEqual(order, sorted(order), "\n".join(calls))

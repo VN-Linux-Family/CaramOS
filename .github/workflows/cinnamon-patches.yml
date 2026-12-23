@@ -56,7 +56,7 @@ jobs:
             echo '```'
             echo
             echo "Mỗi dòng \`<tên>: <đường dẫn>\` là một thay đổi không còn áp được. Sau khi máy người dùng nhận bản Cinnamon này của Mint, thay đổi đó bị bỏ qua mà không báo gì."
-            echo "Cách đọc và cách chạy lại: mục \"cinnamon-patch-check\" trong \`tools/qa/README.md\` của nhánh \`caramos-1.7-packages\`. Sửa xong thì đóng issue này."
+            echo "Cách đọc và cách chạy lại: mục \"cinnamon-patch-check\" trong \`tools/qa/README.md\`. Sửa xong thì đóng issue này."
             echo
             echo "${marker}"
           } > body.md

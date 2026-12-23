@@ -190,18 +190,28 @@ class SeedInFakeRootTests(unittest.TestCase):
         self.assertFalse(self.ledger.exists())
         self.assertFalse(self.release_file.exists())
 
+    def test_a_damaged_ledger_does_not_fail_configure(self) -> None:
+        # An empty file is what a power cut leaves: a ledger is there, so nothing is seeded, and the package goes in.
+        self.extract_ota()
+        self.ledger.parent.mkdir(parents=True, exist_ok=True)
+        self.ledger.write_text("", encoding="utf-8")
+        result = self.root.install(self.settings_common)
+        self.assertEqual(self.root.status(PACKAGE), "ii")
+        self.assertIn("seed: ledger exists, nothing to do", result.stdout)
+        self.assertIn("Warning: ", result.stderr)
+        self.assertEqual(self.ledger.read_text(encoding="utf-8"), "")
+
     def test_helper_failure_fails_configure(self) -> None:
-        # The helper is there but fails (a corrupt ledger it cannot read): set -e makes the postinst fail with it, so
+        # The helper is there but refuses (a ledger that is a symlink): set -e makes the postinst fail with it, so
         # the package stays half-configured and nothing is half-written.
         self.extract_ota()
         self.ledger.parent.mkdir(parents=True, exist_ok=True)
-        self.ledger.write_text("{", encoding="utf-8")
+        self.ledger.symlink_to("elsewhere.json")
         result = self.root.dpkg("--install", str(self.settings_common))
         output = result.stdout + result.stderr
         self.assertNotEqual(result.returncode, 0, output)
         self.assertIn("caramos-package-helper: seed:", output)
         self.assertEqual(self.root.status(PACKAGE), "iF")
-        self.assertEqual(self.ledger.read_text(encoding="utf-8"), "{")
         self.assertFalse(self.release_file.exists())
         self.assertEqual(sorted(path.name for path in self.ledger.parent.iterdir()), ["migrations.json"])
         self.assertFalse(any(path.name.startswith(".caramos-release") for path in self.release_file.parent.iterdir()))

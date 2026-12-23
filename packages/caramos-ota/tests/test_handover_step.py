@@ -58,13 +58,17 @@ SETTINGS, META = "caramos-settings-cinnamon", "caramos-desktop-cinnamon"
 # In the order in which dpkg unpacks and configures them.
 DEPENDS = {ARTWORK: (), COMMON: (ARTWORK,), BRANDING: (COMMON,), SETTINGS: (COMMON, BRANDING),
            META: (COMMON, BRANDING, SETTINGS)}
+# Vietnamese typing, which on some computers came in as a package that another one needs.
+LOTUS = "fcitx5-lotus"
+META_DEPENDS = f"mint-meta-cinnamon, {COMMON} (= {VERSION}), {SETTINGS} (= {VERSION}), {BRANDING} (= {VERSION}), " \
+    f"caramos-ota (>= {VERSION}~), {LOTUS}, not-there | {LOTUS} (>= 1)"
 OFFERED = {ARTWORK: "0.1", COMMON: VERSION, BRANDING: VERSION, SETTINGS: VERSION, META: VERSION}
 # A package of Mint with a file that CaramOS patches.
 CINNAMON, CINNAMON_VERSION, CINNAMON_NEXT = "cinnamon-common", "6.6.4+zena", "6.6.5+zena"
 PLUGIN = "xfce4-caramos-plugin"
 # A package of a source that somebody added.
 OLD_SOURCE = "from-an-old-source"
-MARKED = {COMMON, SETTINGS, BRANDING, "caramos-ota", META}
+MARKED = {COMMON, SETTINGS, BRANDING, "caramos-ota", META, LOTUS}
 # What apt is asked for: every package by name, in this order (handover.set_names).
 ASKED = [f"{META}={VERSION}", f"{COMMON}={VERSION}", f"{SETTINGS}={VERSION}", f"{BRANDING}={VERSION}", f"{ARTWORK}=0.1"]
 
@@ -151,10 +155,11 @@ class Computer:
         self.version = INSTALLED
         # name -> (${db:Status-Abbrev}, ${Version})
         self.dpkg = {"caramos-ota": ("ii ", ENGINE), "mint-info-cinnamon": ("ii ", "2025.12.15"),
-                     "cinnamon": ("ii ", CINNAMON_VERSION), CINNAMON: ("ii ", CINNAMON_VERSION)}
+                     "cinnamon": ("ii ", CINNAMON_VERSION), CINNAMON: ("ii ", CINNAMON_VERSION),
+                     "mint-meta-cinnamon": ("ii ", "2025.11.17"), LOTUS: ("ii ", "3.1.0")}
         self.offered = {**OFFERED, CINNAMON: CINNAMON_VERSION}
         self.manual: set[str] = set()       # what `apt-mark manual` marked
-        self.auto: set[str] = set()         # what has apt's mark of an automatic install
+        self.auto: set[str] = {LOTUS}       # what has apt's mark of an automatic install
         self.unmerged: set[str] = set()     # changed by a dpkg that has not ended: apt does not see these changes
         self.held: set[str] = set()
         self.sessions: list[str] | None = []
@@ -397,7 +402,8 @@ class Computer:
                 continue
             status, version = self.dpkg[name]
             for field, value in (("${binary:Package}", name), ("${Package}", name), ("${db:Status-Abbrev}", status),
-                                 ("${db:Status-Status}", STATUS[status[1]]), ("${Version}", version), ("\\t", "\t"),
+                                 ("${db:Status-Status}", STATUS[status[1]]), ("${Version}", version),
+                                 ("${Depends}", META_DEPENDS if name == META else ""), ("\\t", "\t"),
                                  ("\\n", "\n")):
                 form_of_this = form if field == "${binary:Package}" else form_of_this
                 form_of_this = form_of_this.replace(field, value)
@@ -618,6 +624,7 @@ class Computer:
             mock.patch("caramos_ota_update.boot_guard.BootGuard"),
             mock.patch.object(apt, "DPKG_UPDATES", root / "var/lib/dpkg/updates"),
             mock.patch.object(auto_update, "HANDOVER_BEGUN", state / "handover-begun"),
+            mock.patch.object(auto_update, "BOOT_REPAIR", state / "boot-repair-begun"),
             mock.patch.object(auto_update, "REBOOT_REQUIRED", self.run_folder / "reboot-required"),
             mock.patch.object(auto_update, "PROC_CMDLINE", root / "proc/cmdline"),
             mock.patch.object(auto_update, "PROC_MOUNTS", root / "proc/mounts"),
@@ -727,8 +734,7 @@ class Computer:
                         mock.patch.object(auto_update, "system_language", return_value="vi"),
                         mock.patch.object(auto_update, "RESULT_FILE", state / "auto-update.json"),
                         mock.patch.object(auto_update, "BOOT_FLAG", state / "boot-update-pending"),
-                        mock.patch.object(auto_update, "BOOT_GAVE_UP", state / "boot-update-gave-up"),
-                        mock.patch.object(auto_update, "BOOT_REPAIR", state / "boot-repair-begun")):
+                        mock.patch.object(auto_update, "BOOT_GAVE_UP", state / "boot-update-gave-up")):
                     stack.enter_context(patch)
                 return auto_update.boot_run() if at_start else auto_update.run()
 
@@ -999,7 +1005,8 @@ class WholeRunTests(StepTestCase):
                     if without_meta:
                         self.assertEqual([], installs)
                         self.assertNotIn(META, computer.dpkg)
-                        self.assertEqual(MARKED - {META}, computer.manual)
+                        # It took no metapackage in, so what it finds stays as it was marked.
+                        self.assertEqual(MARKED - {META, LOTUS}, computer.manual)
                         self.assertEqual({ARTWORK}, computer.auto)
                         self.assertTrue(computer.done)
                     else:
@@ -2066,6 +2073,21 @@ class RecordTests(StepTestCase):
         self.assertFalse(computer.begun)
         self.assertEqual([], [args for args in computer.commands if args[0].startswith("apt")])
         self.assert_done(computer)
+
+    def test_the_note_of_a_repair_that_hung_goes_with_the_record(self) -> None:
+        # Seen on a real machine (qa-runs/phase-4b-rest.md, N2): no start looks at it once the handover is done, so
+        # nothing else would delete it.
+        for by_hand in (False, True):
+            with self.subTest(by_hand=by_hand):
+                computer = self.prepared()
+                self.cut_at(computer, "before handover-done", at_start=True)
+                note = computer.state / "boot-repair-begun"
+                note.write_text(json.dumps({"engine": auto_update.TOOL_VERSION}), encoding="utf-8")
+                computer.dead = False
+                self.assertEqual(EXIT_OK, computer.update(manual=True) if by_hand else computer.update(at_start=True),
+                                 computer.output)
+                self.assert_done(computer)
+                self.assertFalse(note.exists())
 
     def cut_at(self, computer: Computer, point: str, **how: bool) -> None:
         real = computer.point

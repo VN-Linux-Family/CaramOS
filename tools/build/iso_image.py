@@ -8,6 +8,7 @@ or a file that cannot be read.
 Commands (see `--help` of each):
 
   recommended ROOT                       what the packages of ours recommend and the image lacks, one name a line
+  manual ROOT --edition E                what has to be marked as installed by hand, one name a line
   manifest ROOT                          the packages of ROOT in the format of casper/filesystem.manifest
   check-root ROOT --edition E --version V --manifest-remove FILE
   check-medium DIR ROOT --edition E      DIR is the medium (build/custom), ROOT its unpacked image
@@ -288,6 +289,15 @@ def recommended(root: Path) -> list[str]:
     return sorted(wanted)
 
 
+def stay_by_name(pkgs: dict[str, dict[str, str]], edition: str) -> list[str]:
+    """Our metapackage and what it needs, as dpkg has it on record (debian/control and *.depends of caramos-desktop). They
+    have to be marked "manual": who removes one app of Mint removes mint-meta-<edition> with it, and so our metapackage, and
+    the next `apt autoremove` would take what only that one needed, the Vietnamese typing too."""
+    meta = f"caramos-desktop-{edition}"
+    needs = [name for alternatives in relations(pkgs.get(meta, {}).get("Depends", "")) for name in alternatives]
+    return [name for name in dict.fromkeys([meta, *needs]) if name in pkgs and name != f"mint-meta-{edition}"]
+
+
 def manifest(root: Path) -> str:
     """The packages of ROOT as casper/filesystem.manifest: `<package>[:<arch>]<TAB><version>`, sorted by name."""
     rows = []
@@ -412,12 +422,10 @@ def _check_seed(root: Path, version: str) -> list[str]:
     return fails
 
 
-def _check_manual(root: Path, edition: str) -> list[str]:
+def _check_manual(root: Path, edition: str, pkgs: dict) -> list[str]:
     auto = {p.get("Package") for p in paragraphs(_read_text(root, "var/lib/apt/extended_states") or "")
             if p.get("Auto-Installed") == "1"}
-    names = (f"caramos-desktop-{edition}", f"caramos-settings-{edition}", "caramos-settings-common",
-             "caramos-branding", "caramos-ota", "fcitx5")
-    return [f"FAIL manual: {name} is marked automatic" for name in names if name in auto]
+    return [f"FAIL manual: {name} is marked automatic" for name in stay_by_name(pkgs, edition) if name in auto]
 
 
 def _check_paths(root: Path, edition: str) -> list[str]:
@@ -502,7 +510,7 @@ def check_root(root: Path, edition: str, version: str, manifest_remove: Path) ->
         *_check_removed(pkgs),
         *_check_installer(pkgs, manifest_remove),
         *_check_seed(root, version),
-        *_check_manual(root, edition),
+        *_check_manual(root, edition, pkgs),
         *_check_paths(root, edition),
         *_check_names(root, version),
     ]
@@ -1185,6 +1193,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("recommended", help="what our packages recommend and the image lacks")
     p.add_argument("root", type=Path)
+    p = sub.add_parser("manual", help="what has to be marked as installed by hand")
+    p.add_argument("root", type=Path)
+    p.add_argument("--edition", required=True, choices=EDITIONS)
     p = sub.add_parser("manifest", help="the manifest of an unpacked image")
     p.add_argument("root", type=Path)
     p = sub.add_parser("check-root", help="the checks of an unpacked image")
@@ -1216,6 +1227,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "recommended":
             for name in recommended(args.root):
+                print(name)
+            return 0
+        if args.command == "manual":
+            for name in stay_by_name(installed(args.root), args.edition):
                 print(name)
             return 0
         if args.command == "manifest":

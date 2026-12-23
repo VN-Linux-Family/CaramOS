@@ -262,7 +262,7 @@ tests), the data of caramos-desktop, this folder or what it reads.
 |---|---|
 | `packages/caramos-desktop/data/known-checksums.tsv` (S3) | `<path>\t<sha256>\t<sources>`: every content that a released ISO or a released update put at a path of takeover-paths.txt outside `BULK`, or of the leftovers lists. A link: of its target text |
 | `packages/caramos-desktop/data/old-defaults.json` (S4) | every setting value that CaramOS set: in the accounts' own files and in force on the system |
-| `packages/caramos-desktop/data/adoption-inputs.json` | the checksums of the migrations, the releases and the pack that the tables were written from |
+| `packages/caramos-desktop/data/adoption-inputs.json` | the checksums of the migrations, the number of caramos-ota, the releases and the pack that the tables were written from |
 | `tools/build/adoption/forms/` | `<path, with / as __>/<sha256[:8]>.patch`: a CaramOS form of another package's file as a diff against that package's original, but for those of `checksum-only.tsv`; `index.tsv` lists them, `README.md` says whose files and under which licence (from `holders.tsv` and `licences.tsv`) |
 | `tools/build/adoption/releases.json` | the releases in the history of `HEAD`, from git |
 
@@ -313,8 +313,9 @@ images has: S4 names no edition, and Mint's Xfce image has no Nemo and no Cinnam
   - spices: Cinnamenu's own defaults, `wikipedia-language` `"en"` and `enable-wikipedia-search` `false`.
 
 Nothing in these files comes from an installed machine: only from the seeds of released ISOs and from the released
-migrations run over them. A new release, a new or changed migration or a new seed makes `--check-inputs` fail until
-someone runs `--write` and commits the result; that one command is enough for each of them.
+migrations run over them. A new number of caramos-ota, a new release, a new or changed migration or a new seed makes
+`--check-inputs` fail until someone runs `--write` and commits the result; that one command is enough for each of them.
+A release therefore needs it twice: after the commit with the number, in the same pull request, and after its tag.
 
 The leftovers lists (`data/leftovers/`, phase 2d Task 12) may name a file only when it has a row in S3 (a folder ends
 in `/`), and never the boot settings of the machine, a path named in `debian/*.d/`, a file that caramos-ota ships, or one

@@ -14,6 +14,7 @@ migrations it never ran as done.
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -69,7 +70,8 @@ def seed_ledger(
     """Seed the ledger under `root`, then write its release file; return what was done.
 
     "seeded": both files written. "resumed": a seeded ledger was there without its release file (a seed cut between
-    the two writes), and the release file is written now. "ledger-exists": a ledger is there and nothing is written.
+    the two writes), and the release file is written now. "ledger-exists": a ledger is there and nothing is written, also
+    one that is damaged: the package that seeds still goes in, or apt would fail at every install from then on.
     "release-file-exists": no ledger but a release file (a 1.0.x machine), and nothing is written.
     Raises SeedPathError, before writing anything, when either path is a symlink or a symlink leads its folder out of
     `root`.
@@ -81,7 +83,11 @@ def seed_ledger(
     # included: it does not count as "no ledger"), nor sit in a folder that a symlink leads out of the root.
     for path in (ledger_path, release_path):
         _refuse_symlinked(root, path)
-    existing = load_ledger(ledger_path)
+    try:
+        existing = load_ledger(ledger_path)
+    except MigrationLedgerError as error:
+        print(f"Warning: {error}; it stays as it is", file=sys.stderr)
+        return LEDGER_EXISTS
     if existing is not None:
         if is_seeded(existing) and not os.path.lexists(release_path):
             # The version of the caramos-ota that runs now, not seeded["version"]: if caramos-ota was upgraded between

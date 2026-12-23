@@ -315,6 +315,22 @@ class SkipReasonTests(unittest.TestCase):
                 self.assertEqual(reason, self.reason())
                 getattr(self, check).return_value = self.checks[check]
 
+    def test_the_conditions_of_every_download_nobody_started(self) -> None:
+        """What the daily check asks before it installs CaramOS's packages (own_apps)."""
+
+        self.assertIsNone(auto_update.conditions())
+        for check, value, reason in (("low_disk", [Shortage("/", 1536 * MIB, 512 * MIB)], auto_update.DISK),
+                                     ("battery_low", True, auto_update.BATTERY), ("metered", True, auto_update.METERED)):
+            getattr(self, check).return_value = value    # the earlier ones stay: the order counts
+            self.assertEqual(reason, auto_update.conditions()[0])
+            self.assertEqual(auto_update.conditions(), auto_update.skip_reason(UPDATE, self.plan, {}))
+        self.assertEqual(auto_update.BATTERY, auto_update.conditions(offline=True)[0])
+        for check in ("live_session", "ota_busy", "apt_busy"):
+            getattr(self, check).assert_called()
+            getattr(self, check).reset_mock()
+            auto_update.conditions()
+            getattr(self, check).assert_not_called()
+
     def test_the_disk_detail_says_how_much_is_missing(self) -> None:
         self.low_disk.return_value = [Shortage("/", 1536 * MIB, 512 * MIB)]
         self.assertEqual((auto_update.DISK, "/: 512 MiB free, 1536 MiB needed"),
@@ -1873,7 +1889,6 @@ class PackagingTests(unittest.TestCase):
     def test_the_daily_check_starts_the_automatic_update(self) -> None:
         check = unit(ROOT / "lib/systemd/system/caramos-ota-check.service")
         self.assertEqual(["caramos-ota-auto-update.service"], check["OnSuccess"])
-        self.assertEqual(["true"], check["ProtectHome"])
         self.assertEqual(["/usr/bin/caramos-ota --check"], check["ExecStart"])
         # A shutdown during its install: SIGTERM to caramos-ota alone, which lets dpkg finish (stopping.py).
         self.assertEqual(["mixed"], check["KillMode"])
@@ -1888,6 +1903,20 @@ class PackagingTests(unittest.TestCase):
         postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
         self.assertIn("systemctl --no-block start caramos-ota-check.timer", postinst)
         self.assertNotRegex(postinst, r"systemctl (re)?start caramos-ota-check")
+
+    def test_no_unit_that_installs_packages_has_a_sandbox(self) -> None:
+        """The daily check installs CaramOS's packages too (own_apps). A 32-bit program in a script or a trigger of any
+        package of the same dpkg run (Steam, Wine) died under SystemCallArchitectures=native, at each check again; a
+        script writes where it has to, the home folders and the real /tmp too."""
+
+        units = [path for folder in ("lib", "usr/lib") for path in (ROOT / folder / "systemd/system").glob("*.service")
+                 if any("caramos-ota" in command for command in unit(path).get("ExecStart", []))]
+        self.assertLessEqual({f"caramos-ota-{name}.service" for name in ("check", "auto-update", "boot-update", "system-update")},
+                             {path.name for path in units})
+        for path in units:
+            with self.subTest(path.name):
+                self.assertEqual([], [key for key in unit(path) if re.match(
+                    r"(Private|Protect|Restrict|SystemCall|Lock|ReadOnly|Inaccessible|Capability|NoNew|MemoryDeny)", key)])
 
     def test_a_removal_stops_every_timer_that_the_postinst_starts(self) -> None:
         # A timer that is still on when its file goes stays behind as a failed unit until the next start.
@@ -1916,8 +1945,6 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(["exec"], service["Type"])   # systemd refuses RestartForceExitStatus for oneshot
         self.assertEqual([str(auto_update.EXIT_RETRY)], service["RestartForceExitStatus"])
         self.assertEqual(["mixed"], service["KillMode"])
-        self.assertNotIn("ProtectHome", service)
-        self.assertNotIn("SystemCallArchitectures", service)
         self.assertNotIn("WantedBy", service)
         rules = (ROOT / "debian/rules").read_text(encoding="utf-8")
         self.assertNotIn("caramos-ota-auto-update", rules)   # package upgrades neither enable nor start it

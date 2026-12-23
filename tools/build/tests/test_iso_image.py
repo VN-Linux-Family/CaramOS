@@ -59,7 +59,13 @@ def good_root(base: Path, edition: str = "cinnamon", version: str = "1.7.0") -> 
     """A root that passes every check of check_root, to be spoiled by one test at a time."""
     root = base / "root"
     stanzas = [
-        stanza(f"caramos-desktop-{edition}", Depends="caramos-settings-common"),
+        stanza(f"caramos-desktop-{edition}", Depends=f"caramos-settings-common, mint-meta-{edition}, "
+               f"caramos-settings-{edition} (= 1.0), caramos-branding (= 1.0), caramos-ota (>= 1.0~), fcitx5, fcitx5-lotus, "
+               "gone | im-config"),
+        stanza(f"mint-meta-{edition}"),
+        stanza("fcitx5"),
+        stanza("fcitx5-lotus"),
+        stanza("im-config"),
         stanza(f"caramos-settings-{edition}"),
         stanza("caramos-settings-common", Recommends="earlyoom"),
         stanza("caramos-branding"),
@@ -298,6 +304,24 @@ class CheckRootTests(Tmp):
         lines = only(check(root), "manual")
         self.assertEqual(len(lines), 1)
         self.assertIn("caramos-ota", lines[0])
+
+    def test_what_only_our_metapackage_needs_is_manual(self) -> None:
+        """Somebody removes an app of Mint, and apt takes mint-meta-<edition> and our metapackage along: whatever the
+        latter needs has to stay by itself. caramos-artwork is needed by packages that stay."""
+        for edition in iso_image.EDITIONS:
+            root = good_root(self.dir / edition, edition)
+            stay = [f"caramos-desktop-{edition}", "caramos-settings-common", f"caramos-settings-{edition}",
+                    "caramos-branding", "caramos-ota", "fcitx5", "fcitx5-lotus", "im-config"]
+            self.assertEqual(iso_image.stay_by_name(iso_image.installed(root), edition), stay)
+            shown = io.StringIO()
+            with contextlib.redirect_stdout(shown):
+                self.assertEqual(iso_image.main(["manual", str(root), "--edition", edition]), 0)
+            self.assertEqual(shown.getvalue().split(), stay)
+            write(root, "var/lib/apt/extended_states", "".join(
+                f"Package: {name}\nArchitecture: all\nAuto-Installed: 1\n\n"
+                for name in (*stay, f"mint-meta-{edition}", "caramos-artwork")))
+            self.assertEqual(only(check(root, edition), "manual"),
+                             [f"FAIL manual: {name} is marked automatic" for name in stay])
 
     def test_left_over_build_source_fails(self) -> None:
         root = good_root(self.dir)

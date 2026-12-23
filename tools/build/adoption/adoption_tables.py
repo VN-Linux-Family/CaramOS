@@ -502,6 +502,7 @@ def inputs(repo: Path, pack: Path, known: list[releases.Release]) -> dict[str, A
         "seeds_sha256": hashlib.sha256(pack.read_bytes()).hexdigest(),
         "seeds": [{"release": seed.release, "edition": seed.edition, "iso_bytes": seed.iso_bytes, "source": seed.source}
                   for _, seed in sorted(seeds.items())],
+        "branch": branch_label(repo),
         "releases": [release._asdict() for release in known],
         "migrations": migration_sums(repo / MIGRATIONS),
     }
@@ -510,6 +511,7 @@ def inputs(repo: Path, pack: Path, known: list[releases.Release]) -> dict[str, A
 def inputs_text(value: Mapping[str, Any]) -> str:
     lines = [f'"schema": {value["schema"]}', f'"seeds_sha256": {json.dumps(value["seeds_sha256"])}',
              '"seeds": [\n  ' + ",\n  ".join(json.dumps(seed) for seed in value["seeds"]) + "]",
+             f'"branch": {json.dumps(value["branch"])}',
              '"releases": [\n  ' + ",\n  ".join(json.dumps(each) for each in value["releases"]) + "]",
              '"migrations": {\n  ' + ",\n  ".join(f"{json.dumps(name)}: {json.dumps(sha)}"
                                                  for name, sha in value["migrations"].items()) + "}"]
@@ -521,6 +523,8 @@ def stale_inputs(written: Mapping[str, Any], now: Mapping[str, Any]) -> list[str
     found = []
     if written.get("seeds_sha256") != now["seeds_sha256"]:
         found.append(f"the pack of seeds changed: {iso_seed.PACK.name}")
+    if written.get("branch") != now["branch"]:
+        found.append(f"new number of caramos-ota: {now['branch']}, the tables have {written.get('branch')}")
     old, new = written.get("migrations", {}), now["migrations"]
     found += [f"new migration: {name}" for name in new if name not in old]
     found += [f"changed migration: {name}" for name in new if name in old and old[name] != new[name]]

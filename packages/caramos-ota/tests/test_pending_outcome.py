@@ -739,7 +739,8 @@ class EngineTests(RunnerTestCase):
         seen = []
         with mock.patch.object(cli, "installed_version", side_effect=["1.6.0-0caramos1", "1.7.0-0caramos1"]), \
                 mock.patch.object(cli, "self_update_gate", return_value=("1.7.0-0caramos1", True, "")), \
-                mock.patch.object(cli, "gate"), mock.patch.object(cli, "finish_interrupted_dpkg"), \
+                mock.patch.object(cli, "ota_on_hold", return_value=False), mock.patch.object(cli, "gate"), \
+                mock.patch.object(cli, "finish_interrupted_dpkg"), \
                 mock.patch.object(cli, "finishing_before_stopping", return_value=contextlib.nullcontext()), \
                 mock.patch.object(cli, "install_ota", return_value=""), mock.patch.object(cli, "log_info"), \
                 mock.patch.object(cli, "update_installed_app_center"), \

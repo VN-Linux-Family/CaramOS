@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import subprocess
 import unittest
 from pathlib import Path
@@ -182,6 +183,28 @@ class LoginTests(LoginCase):
                 path.unlink()
         subprocess.run([str(self.root / LOGIN_PROGRAM)], env=self.environ, check=True, timeout=60)
         self.assertEqual(["killall ibus-daemon", "fcitx5 -d --replace"], self.daemons())
+
+    def test_fcitx_own_login_entry_does_the_same(self) -> None:
+        """Seen on Mint 22.3: cinnamon-session ran this entry and not the other one. Before the restart it stopped the IBus
+        of an account that types with Bamboo; after it, the account had no defaults and Lotus was off."""
+        entry = (COMMON / "etc/xdg/autostart/org.fcitx.Fcitx5.desktop").read_text(encoding="utf-8")
+        line = re.search(r"^Exec=(.*)$", entry, re.MULTILINE)[1]
+        words = [word.replace("/usr/libexec/", f"{self.root}/usr/libexec/") for word in shlex.split(line)]
+        for relative in (JOURNAL, MARK):
+            with self.subTest(relative=relative):
+                path = self.put(relative)
+                before = tree(self.home)
+                subprocess.run(words, env=self.environ, check=True, timeout=60)
+                self.assertEqual([], self.daemons())
+                self.assertEqual(before, tree(self.home))
+                path.unlink()
+        subprocess.run(words, env=self.environ, check=True, timeout=60)
+        self.assertEqual(["killall ibus-daemon", "fcitx5 -d --replace"], self.daemons())
+        self.assertIn("ActiveByDefault=True", (self.home / ".config/fcitx5/config").read_text(encoding="utf-8"))
+        self.assertIn("lotus", (self.home / ".config/fcitx5/profile").read_text(encoding="utf-8"))
+        (self.root / LOGIN_PROGRAM).unlink()
+        subprocess.run(words, env=self.environ, check=True, timeout=60)
+        self.assertEqual(["fcitx5 -d --replace"], self.daemons()[2:])
 
     def test_own_input_method_until_the_restart(self) -> None:
         self.mint_account()

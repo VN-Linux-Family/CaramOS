@@ -32,7 +32,8 @@ Ubuntu 24.04 không có gói này; nó chỉ có từ Ubuntu 25.04 và Debian 13
 ```bash
 make deb      # dựng .deb trong container Ubuntu 24.04 (build/*.deb)
 make source   # gói nguồn cho PPA
-make upload   # ký và đưa lên ppa:vietnamlinuxfamily/caram-os
+make upload-test  # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/release/README.md)
+make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản
 ```
 
 Khi dựng ISO bản Xfce, `scripts/ota_bootstrap.sh` (`install_xfce_panel_plugins`) cài gói này sau caramos-ota. Nếu có sẵn

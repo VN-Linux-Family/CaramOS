@@ -332,7 +332,7 @@ Release mới là lúc duy nhất cung cấp product version:
 
 ```bash
 cd packages/caramos-ota
-make release VERSION=x.y.z
+make prepare-release VERSION=x.y.z
 ```
 
 Không hardcode target release vào manifest, docs test local, hoặc script validate.

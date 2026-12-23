@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
-"""Every check before a CaramOS package goes to a PPA that a program can make (plan-phase-4a-release.md, Task 4).
+"""The one way a CaramOS package goes to a PPA: every check a program can make, then build, sign, send
+(plan-phase-4a-release.md, Tasks 4 and 15). `make upload` and `make upload-test` of every package run it.
 
     upload.py FOLDER --ppa main|test [--n N] [--key KEY] [--check-only] [--known-patch-issue NUMBER]
 
-FOLDER is the package's folder below packages/ (`caramos-ota`, `veyon/4.11`). Exit 0: every check passed (with
---check-only), or the package is already on the test PPA as it is; 1: refused, with every reason; 2: no answer from
-Launchpad or GitHub, or the program broke. Building and sending come with Task 15: until then a call without
---check-only ends with exit 1, "not built yet".
+FOLDER is the package's folder below packages/ (`caramos-ota`, `veyon/4.11`). Exit 0: sent, every check passed (with
+--check-only), or the package is already on the test PPA as it is; 1: refused, with every reason, or a step failed;
+2: no answer from Launchpad or GitHub, or the program broke; 130: Ctrl-C. The main PPA always asks to type the version,
+after the checks and before anything is built.
+
+What is sent is HEAD, exported with `git archive` into a new folder below ~/.cache/caramos-release/ (Docker cannot see
+every /tmp), which is removed at the end. In that copy only, a test build of the two stamped packages gets its number
+(tools/build/stamp_test_build.py), and every build for the test PPA one line `* Commit: <sha>` in its newest changelog
+entry, from which check 9 later knows what was tested. Then `make source`, one .changes with the right source and
+version, debsign, and dput with the system's /etc/dput.cf only: a [ppa] stanza in a person's own ~/.dput.cf could send
+"ppa:" elsewhere.
 
 What is checked is the commit HEAD of the repository this file is in, never the working tree: the job is read from
 git, and the commands of checks 5 and 6 run in a tree exported with `git archive`. `--n N` is needed for the two
@@ -43,6 +51,7 @@ import http.client
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -72,6 +81,17 @@ PER_PAGE = 100
 MAX_PAGES = 30
 COMMAND_TIMEOUT = 1800  # seconds for checks 5 and 6
 
+CACHE = Path.home() / ".cache/caramos-release"
+DPUT_CONFIG = "/etc/dput.cf"
+# What make, debsign and dput get of the person's environment, and nothing else: `make upload-test N=3 VERSION=9` hands
+# its variables on (MAKEFLAGS and the environment), and there they win over those of the package's own Makefile.
+ENVIRONMENT = frozenset({
+    "PATH", "HOME", "USER", "LOGNAME", "TERM", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE", "LC_MESSAGES",
+    "GNUPGHOME", "XDG_RUNTIME_DIR", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS",
+    "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG", "DOCKER_CERT_PATH", "DOCKER_TLS_VERIFY",
+    "http_proxy", "https_proxy", "no_proxy", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"})
+
+OWN_FOLDERS = ("tools/release", "packages/caramos-ota/tools")  # where this program and what it imports lie
 STAMPED = ("caramos-ota", "caramos-desktop")
 # The two sources whose upstream number has a ~ (0.25.0~rc1-..., 0.2.1~git...): the only ~ on the main PPA.
 UPSTREAM_TILDE = ("opensc", "printer-driver-captdriver")
@@ -137,7 +157,7 @@ class NotConfirmed(Exception):
 
 
 class Refused(Exception):
-    """The job cannot even be read: exit 1."""
+    """The job cannot be read, or a step of building, signing or sending failed: exit 1."""
 
 
 @dataclass
@@ -150,6 +170,8 @@ class World:
     run: Callable[[list[str], Path], tuple[int, str]]
     now: Callable[[], datetime]
     ask: Callable[[str], str | None]  # None without a terminal
+    # (command, folder, environment) -> exit code, in the person's terminal: make, debsign, dput
+    do: Callable[[list[str], Path, dict[str, str]], int] | None = None
     answers: dict = field(default_factory=dict, repr=False)  # each address once per run
 
 
@@ -245,6 +267,17 @@ def _run_command(command: list[str], cwd: Path) -> tuple[int, str]:
     return result.returncode, result.stdout
 
 
+def _do_command(command: list[str], cwd: Path, environment: dict[str, str]) -> int:
+    """Its output goes to the person as it comes, and gpg may ask for the passphrase: no time limit."""
+
+    sys.stdout.flush()
+    try:
+        return subprocess.run(command, cwd=cwd, env=environment, check=False).returncode
+    except OSError as error:
+        print(f"{command[0]}: {error}", file=sys.stderr)
+        return 127
+
+
 def _ask_terminal(question: str) -> str | None:
     if not sys.stdin.isatty():
         return None
@@ -256,7 +289,7 @@ def _ask_terminal(question: str) -> str | None:
 
 def real_world(top: Path) -> World:
     return World(launchpad=ppa.fetch, github=_github_get, git=_git_in(top), run=_run_command,
-                 now=lambda: datetime.now(timezone.utc), ask=_ask_terminal)
+                 now=lambda: datetime.now(timezone.utc), ask=_ask_terminal, do=_do_command)
 
 
 def _github(world: World, path: str) -> object:
@@ -369,7 +402,7 @@ def read_job(top: Path, folder: str, ppa_name: str, n: str | None, *, launchpad:
     is none: a Makefile hands over --n '$(N)' whether N is set or not."""
 
     top = Path(top)
-    n = n or None
+    n = n or None  # `make upload-test` without N hands on --n ''
     if ppa_name not in ppa.TARGET:
         raise ValueError(f"not a CaramOS PPA: {ppa_name!r}")
     if not re.fullmatch(r"[a-z0-9][a-z0-9+.-]*(/[a-z0-9][a-z0-9+.~-]*)?", folder):
@@ -1048,14 +1081,166 @@ def already_there(job: Job, world: World) -> str | None:
     return text
 
 
+# ---- Building and sending -----------------------------------------------------------------------------------------
+
+def command_environment() -> dict[str, str]:
+    """ENVIRONMENT, and GPG_TTY, the terminal in which gpg asks for the passphrase, when there is one."""
+
+    environment = {name: value for name, value in os.environ.items() if name in ENVIRONMENT}
+    terminal = os.environ.get("GPG_TTY", "")
+    if not terminal.startswith("/"):  # `GPG_TTY=$(tty)` without a terminal is "not a tty"
+        try:
+            terminal = os.ttyname(0)
+        except OSError:
+            terminal = ""
+    if terminal:
+        environment["GPG_TTY"] = terminal
+    return environment
+
+
+def _step(world: World, command: list[str], cwd: Path, what: str) -> None:
+    code = world.do(command, cwd, command_environment())
+    if code != 0:
+        raise Refused(f"{what} failed: {command[0]} ended with exit code {code}")
+
+
+def mark(tree: Path, folder: str, sha: str) -> None:
+    """Say in the exported copy which commit a test build is made from: `  * Commit: <sha>` after the last bullet of the
+    newest entry of debian/changelog, or at the end of changelog-entry.txt (fcitx5, opensc, veyon: no debian/)."""
+
+    base = Path(tree) / "packages" / folder
+    path, line = base / "debian/changelog", f"  * Commit: {sha}"
+    if path.is_file():
+        lines = path.read_text(encoding="utf-8").split("\n")
+        end = next((number for number, text in enumerate(lines) if text.startswith(" -- ")), None)
+        if end is None:
+            raise Refused(f"packages/{folder}/debian/changelog: its first entry has no ' -- ' line")
+        entry, rest = lines[:end], [""] + lines[end:]
+    else:
+        path, rest = base / "changelog-entry.txt", [""]
+        if not path.is_file():
+            raise Refused(f"packages/{folder} has neither debian/changelog nor changelog-entry.txt: nowhere to say "
+                          "which commit was built")
+        entry = path.read_text(encoding="utf-8").split("\n")
+    if ppa.COMMIT_LINE.search("\n".join(entry)):
+        raise Refused(f"packages/{folder}/{path.relative_to(base)}: the newest entry has a line '* Commit:' already; "
+                      "only the copy of a test build gets one")
+    while entry and not entry[-1].strip():
+        entry.pop()
+    path.write_text("\n".join([*entry, line, *rest]), encoding="utf-8")
+
+
+def _the_changes_file(job: Job, packages: Path) -> Path:
+    """The one .changes that `make source` wrote, when it is the job's."""
+
+    found = sorted(packages.rglob("*_source.changes"))
+    if len(found) != 1:
+        raise Refused(f"make source of {job.folder} left {len(found) or 'no'} *_source.changes: "
+                      f"{', '.join(path.name for path in found) or 'nothing to send'}")
+    text = found[0].read_text(encoding="utf-8")
+    fields = dict(re.findall(r"^(Source|Version): *(\S+) *$", text, re.MULTILINE))
+    if (fields.get("Source"), fields.get("Version")) != (job.source, job.version):
+        raise Refused(f"{found[0].name} is {fields.get('Source')} {fields.get('Version')}, not {job.source} "
+                      f"{job.version}: not signed")
+    commits = ppa.COMMIT_LINE.findall(text)
+    if commits != ([job.commit] if job.ppa == ppa.TEST else []):
+        raise Refused(f"{found[0].name}: the lines '* Commit:' are {commits}; a build for the test PPA names the "
+                      f"commit {job.commit} once, one for the main PPA none: not signed")
+    return found[0]
+
+
+def build(job: Job, world: World, work: Path, *, key: str | None) -> Path:
+    """The signed .changes of job.commit. Everything it writes is below `work`, an empty folder, and stays there: the
+    caller sends it, perhaps hours later, and removes the folder. It asks no question of its own."""
+
+    if not key:
+        raise Refused("no key to sign with: --key (the Makefiles give GPG_KEY)")
+    archive, tree = Path(work) / "tree.tar", Path(work) / "tree"
+    world.git("archive", "--format=tar", "-o", str(archive), job.commit)
+    tree.mkdir()
+    _untar(archive, tree)
+    archive.unlink()
+    if job.ppa == ppa.TEST:
+        if job.folder in STAMPED:
+            # The whole repository is there: the list goes up to the numbers of all its packages, as check 8 read it.
+            # -B: its bytecode would lie in caramos-ota's folder, and go into the source package.
+            _step(world, ["python3", "-I", "-B", str(tree / "tools/build/stamp_test_build.py"), "--tree", str(tree),
+                          "--n", str(job.n)], tree, "the stamp of the test number")
+        mark(tree, job.folder, job.commit)
+    packages = tree / "packages"
+    _step(world, ["make", "--no-print-directory", "-C", str(packages / job.folder), "source"], tree,
+          f"the source package of {job.source} {job.version}")
+    changes = _the_changes_file(job, packages)
+    _step(world, ["debsign", f"-k{key}", str(changes)], changes.parent, f"the signature on {changes.name}")
+    return changes
+
+
+def send(job: Job, changes: Path, world: World) -> None:
+    """dput to the job's PPA; Refused when it did not go through."""
+
+    _step(world, ["dput", "-c", DPUT_CONFIG, ppa.TARGET[job.ppa], str(changes)], Path(changes).parent,
+          f"the upload of {job.source} {job.version} to {ppa.TARGET[job.ppa]}")
+
+
+def _note_sent(job: Job, cache: Path, now: datetime) -> None:
+    """The line that release.py looks for: Launchpad shows an upload only some minutes later."""
+
+    with open(cache / "sent", "a", encoding="utf-8") as notes:
+        notes.write(f"{ppa.TARGET[job.ppa]} {job.source} {job.version} "
+                    f"{now.astimezone(timezone.utc).isoformat(timespec='seconds')}\n")
+
+
+def program_as_committed(world: World, *, sends: bool) -> None:
+    """The job is read from HEAD, but this program and its two helpers run from the working tree: a forgotten change to
+    a check would go unnoticed. Refused before anything is sent; with --check-only a warning."""
+
+    changed = [line[3:] for line in world.git("status", "--porcelain", "--untracked-files=all", "--",
+                                              *OWN_FOLDERS).splitlines()]
+    if not changed:
+        return
+    text = f"the checks themselves differ from HEAD: {', '.join(changed)}"
+    if sends:
+        raise Refused(f"{text}. Commit or undo that first")
+    print(f"warning: {text}")
+
+
+def _say_what_is_left_out(job: Job, world: World) -> None:
+    changed = [line[3:] for line in world.git("status", "--porcelain", "--", f"packages/{job.folder}").splitlines()]
+    if changed:
+        more = f" and {len(changed) - 5} more" if len(changed) > 5 else ""
+        print(f"warning: left out, because commit {job.commit} does not have it: {', '.join(changed[:5])}{more}")
+
+
+def build_and_send(job: Job, world: World, key: str | None, cache: Path) -> None:
+    where = ppa.TARGET[job.ppa]
+    if not key:
+        raise Refused("no key to sign with: --key (the Makefiles give GPG_KEY)")
+    if job.ppa == ppa.MAIN:
+        confirm(world, f"{job.source} {job.version} goes to {where}: every computer that has the package, or is told "
+                       f"to install it, gets it within a day, and Launchpad never takes the number back.\n"
+                       f"Built from commit {job.commit}; every check passed.", job.version)
+    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix=f"{job.source}-", dir=cache))
+    try:
+        print(f"building {job.source} {job.version} from commit {job.commit}")
+        send(job, build(job, world, work, key=key), world)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+        if work.exists():  # a container that was cut leaves files of root
+            print(f"warning: {work} could not be removed: delete it by hand", file=sys.stderr)
+    print(f"sent {job.source} {job.version} to {where}. Launchpad builds it now; when computers can install it:\n"
+          f"  python3 -I tools/release/ppa.py {'main' if job.ppa == ppa.MAIN else 'test'} {job.source} {job.version}")
+    _note_sent(job, cache, world.now())
+
+
 # ---- The command line ----------------------------------------------------------------------------------------------
 
-def main(argv: list[str] | None = None, *, world: World | None = None, top: Path = TOP) -> int:
+def main(argv: list[str] | None = None, *, world: World | None = None, top: Path = TOP, cache: Path = CACHE) -> int:
     parser = argparse.ArgumentParser(prog="upload.py", description=__doc__.split("\n\n")[0])
     parser.add_argument("folder", help="the package's folder below packages/, e.g. caramos-ota or veyon/4.11")
     parser.add_argument("--ppa", required=True, choices=sorted(ppa.ON_COMMAND_LINE))
     parser.add_argument("--n", help="the test number: caramos-ota and caramos-desktop on the test PPA only")
-    parser.add_argument("--key", help="the signing key (Task 15)")
+    parser.add_argument("--key", help="the key debsign signs with; needed unless --check-only")
     parser.add_argument("--check-only", action="store_true", help="the checks only; nothing is built or sent")
     parser.add_argument("--known-patch-issue", metavar="NUMBER",
                         help="caramos-desktop: go on although this issue of the Cinnamon patches is open")
@@ -1064,11 +1249,29 @@ def main(argv: list[str] | None = None, *, world: World | None = None, top: Path
     archive = ppa.ON_COMMAND_LINE[args.ppa]
     try:
         job = read_job(top, args.folder, archive, args.n, launchpad=_launchpad(world))
+        program_as_committed(world, sends=not args.check_only)
         text = already_there(job, world)
         if text:
             print(text)
             return 0
+        _say_what_is_left_out(job, world)
         found = refusals(job, world, known_patch_issue=args.known_patch_issue)
+        if found:
+            print(f"{job.source} {job.version} does not go to {ppa.TARGET[archive]}:")
+            for refusal in found:
+                print(f"check {refusal.check}: {refusal.text}")
+            return 1
+        if args.check_only:
+            print(f"{job.source} {job.version} for {ppa.TARGET[archive]}: every check passed (HEAD {job.commit})")
+            return 0
+        build_and_send(job, world, args.key, cache)
+        return 0
+    except NotConfirmed as error:
+        print(f"upload.py: not confirmed: {error}. Nothing was built or sent", file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        print("upload.py: stopped by Ctrl-C", file=sys.stderr)
+        return 130
     except Refused as error:
         print(f"upload.py: refused: {error}", file=sys.stderr)
         return 1
@@ -1078,17 +1281,6 @@ def main(argv: list[str] | None = None, *, world: World | None = None, top: Path
     except Exception as error:  # a broken program never says "go on"
         print(f"upload.py: unexpected {type(error).__name__}: {error}", file=sys.stderr)
         return 2
-    if found:
-        print(f"{job.source} {job.version} does not go to {ppa.TARGET[archive]}:")
-        for refusal in found:
-            print(f"check {refusal.check}: {refusal.text}")
-        return 1
-    if args.check_only:
-        print(f"{job.source} {job.version} for {ppa.TARGET[archive]}: every check passed (HEAD {job.commit})")
-        return 0
-    print(f"{job.source} {job.version}: every check passed, but upload.py does not build or send yet "
-          "(not built yet; plan-phase-4a-release.md Task 15)")
-    return 1
 
 
 if __name__ == "__main__":

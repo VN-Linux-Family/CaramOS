@@ -378,7 +378,7 @@ con trỏ hay font (áp một kiểu của CaramOS Looks), module gọi `malloc_
 đã trả nếu nó nằm giữa heap; lệnh này trả phần đó cho máy. Đo trên máy ảo ngày 21/12: sau khi đăng nhập, bản Xfce dùng
 ít hơn 24 MiB và bản Cinnamon ít hơn 51 MiB; sau khi thử 12 kiểu trong một phiên, ít hơn 113 MiB (Xfce) và 152 MiB
 (Cinnamon). Test (`make -C src check`, trong `dpkg-buildpackage`) chạy trên Xvfb. Dựng: `make deb`. Đưa lên PPA:
-`make source upload`.
+`make upload-test`, rồi `make upload` ([tools/release/README.md](../tools/release/README.md)).
 
 ### `caramos-ky-so/`
 

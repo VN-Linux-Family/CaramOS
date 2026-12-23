@@ -90,7 +90,8 @@ make orig     # lấy upstream đúng commit, tạo orig tarball, kiểm SHA-256
 make deb      # build .deb trong container ubuntu:24.04 (Docker, không cần sudo) -> build/
 make test     # cupstestppd cho 5 PPD, rồi hỏi CUPS chọn PPD nào cho device ID của từng mẫu máy
 make source   # gói nguồn cho PPA -> build/*.dsc, build/*_source.changes
-make upload   # ký rồi dput lên ppa:vietnamlinuxfamily/caram-os
+make upload-test  # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/release/README.md)
+make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản
 make check-upstream   # upstream có gì mới so với lần duyệt trước (mục "Bảo trì")
 make bump             # nâng lên commit mới của upstream
 ```
@@ -226,7 +227,7 @@ tự hỏng theo upstream.
    - Giữ header DEP-3 (Description, Origin, Forwarded, Last-Update).
 4. `make deb test`.
 5. Thử bằng máy in ảo trong VM như mục trên: cắm máy, cài driver, in trang test.
-6. `make source upload`.
+6. `make upload`.
 7. Người dùng nhận bản mới qua Trình quản lý cập nhật như mọi gói từ PPA. Không cần phát hành `caramos-ota`, trừ khi
    danh sách mẫu máy thay đổi.
 8. `make record-upstream`, rồi commit.

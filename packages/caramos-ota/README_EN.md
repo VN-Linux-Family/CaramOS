@@ -386,8 +386,9 @@ make upload-release VERSION=x.y.z  # from the tag's commit: the main PPA
 8. Before the tag, check the test build from the test PPA on a VM. Nothing is checked on a VM after the main PPA: the
    same source was checked before.
 
-`make release` at the top of the repository only builds an ISO on this computer and uploads nothing. `make upload` in this
-folder sends caramos-ota alone; a release uses `make upload-release`, which sends the whole set in order.
+`make release` at the top of the repository stamps the version into the tree and builds an ISO on this computer; it
+uploads nothing. `make upload` in this folder sends caramos-ota alone; a release uses `make upload-release`, which sends
+the whole set in order.
 
 Product version only appears in the release command and published artifacts. Do not hardcode product version into schema 2 migrations or local validation.
 

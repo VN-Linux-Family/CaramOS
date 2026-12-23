@@ -393,7 +393,7 @@ make upload-release VERSION=x.y.z  # từ commit của tag: PPA chính
 
 8. Trước khi gắn tag, kiểm trên VM bằng bản thử từ PPA thử. Sau PPA chính không kiểm lại trên VM: cùng mã nguồn đã được kiểm.
 
-`make release` ở thư mục gốc chỉ dựng ISO trên máy này, không đưa gì lên PPA. `make upload` trong thư mục này chỉ gửi riêng caramos-ota; bản phát hành dùng `make upload-release`, gửi cả bộ đúng thứ tự.
+`make release` ở thư mục gốc đóng số vào cây rồi dựng ISO trên máy này, không đưa gì lên đâu. `make upload` trong thư mục này chỉ gửi riêng caramos-ota; bản phát hành dùng `make upload-release`, gửi cả bộ đúng thứ tự.
 
 Product version chỉ xuất hiện ở release command và artifact phát hành. Không hardcode product version vào migration schema 2 hoặc local validate.
 

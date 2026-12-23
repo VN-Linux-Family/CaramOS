@@ -64,7 +64,7 @@ Owner chốt ngày 2026-11-27: **mọi thay đổi tới máy người dùng đ�
 | Bản sửa nóng | `x.y.z.n`, ví dụ `1.5.2.1`, `1.5.2.2` | `1.5.2.1-0caramos1` | `make -C packages/caramos-ota prepare-release VERSION=1.5.2.1` | không dựng ISO, tag `ota-1.5.2.1` |
 | Sửa lỗi dựng gói, trên máy không đổi gì | giữ nguyên | tăng đuôi, ví dụ `1.5.2.1-0caramos2` | `make -C packages/caramos-ota prepare-rebuild PACKAGE=caramos-ota REASON='...'` (hay `PACKAGE=caramos-desktop`) | không, tag `ota-1.5.2.1-2` |
 
-Sau khi đóng số, bản nào cũng đi theo 12 bước của [release-process.md](release-process.md). `make release` ở thư mục gốc chỉ dựng ISO trên máy này, không phát hành gì.
+Sau khi đóng số, bản nào cũng đi theo 12 bước của [release-process.md](release-process.md). `make release` ở thư mục gốc đóng số vào cây rồi dựng ISO trên máy này, không đưa gì lên đâu.
 
 Quy tắc:
 

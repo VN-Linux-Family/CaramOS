@@ -8,7 +8,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
 
 1. **Sửa gói.** Cấu hình và giao diện nằm ở `packages/caramos-desktop/`. Icon, font, con trỏ và theme nằm ở `packages/caramos-artwork`. Gói lẻ (fcitx5, Veyon, plugin Xfce...) sửa trong thư mục của nó, mục changelog để `UNRELEASED`. Từ 1.7.0 tới khi bàn giao đạt 100%, mỗi thay đổi còn cần một migration có trường `superseded_by_package` ([MIGRATIONS.md](../packages/caramos-ota/MIGRATIONS.md)), vì máy 1.x vẫn chạy migration.
 
-2. **Test và dựng giống Launchpad.** `lp-build` dựng HEAD, nên commit trước rồi mới chạy.
+2. **Chạy test của gói bạn sửa.** caramos-ota: `cd packages/caramos-ota && PYTHONPATH=usr/lib/python3/dist-packages python3 -B -m unittest discover -s tests` (`make test` ở đó chạy trên VM). `caramos-desktop` còn dựng giống Launchpad bằng `lp-build`; lệnh này dựng HEAD, nên commit trước rồi mới chạy.
 
    ```bash
    make -C packages/caramos-desktop test
@@ -69,7 +69,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
 8. **Đưa cả bộ lên PPA chính,** từ commit của tag, không cần đợi PR bảng adoption:
 
    ```bash
-   git switch --detach vx.y.z    # hay ota-x.y.z.n
+   git fetch origin --tags && git switch --detach vx.y.z    # hay ota-x.y.z.n
    make -C packages/caramos-ota gpg-unlock
    make upload-release VERSION=x.y.z.n
    ```
@@ -94,20 +94,20 @@ Launchpad dựng hỏng `caramos-desktop` hay caramos-ota mà trên máy không 
 make -C packages/caramos-ota prepare-rebuild PACKAGE=caramos-desktop REASON='một dòng: vì sao dựng lại'
 ```
 
-Rồi làm bước 4 tới 8 với cùng số bản; `tag-release` tự đặt tag `ota-x.y.z-2`. Khi bảng adoption của bản đã vào `main`, các bảng đó là một thay đổi của `caramos-desktop`: dựng lại caramos-ota thì dựng lại cả `caramos-desktop`, chạy `prepare-rebuild` một lần cho mỗi gói. Gói khác dựng hỏng thì cần số mới.
+Rồi làm bước 4 tới 8 với cùng số bản; `tag-release` tự đặt tag `ota-<số bản>-2`. Khi bảng adoption của bản đã vào `main`, các bảng đó là một thay đổi của `caramos-desktop`: dựng lại caramos-ota thì dựng lại cả `caramos-desktop`, chạy `prepare-rebuild` một lần cho mỗi gói. Gói khác dựng hỏng thì cần số mới.
 
 ## Dừng khẩn
 
-Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy không khởi động, không đăng nhập được, mất dữ liệu, hay caramos-ota hỏng. Báo chủ dự án ngay. Mỗi cách dưới đây làm xong trong 5 phút.
+Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy không khởi động, không đăng nhập được, mất dữ liệu, hay caramos-ota hỏng. Báo chủ dự án ngay. Mỗi cách dưới đây làm xong trong 5 phút; cách 2 còn cần khoảng 20 phút mới có tác dụng, và máy kiểm tra trong lúc đó vẫn nhận bản lỗi.
 
-**Cách 1: đặt 0%.** Với mọi bản trừ chính 1.7.0, làm cách này trước, vì máy nghe nó ngay ở lần kiểm kế tiếp.
-1. Mở `https://caramos.vietnamlinuxfamily.net/quan-tri`, đặt bản đó về 0. Chưa có dòng của bản đó thì tạo dòng mới. Dừng bản bàn giao thì đặt 0 cho **đúng số của bản bàn giao**, kể cả khi đã có bản sửa nóng mới hơn.
+**Cách 1: đặt 0%.** Làm cách này trước: máy có caramos-ota từ 1.7.0 trở lên nghe nó ngay ở lần kiểm kế tiếp. Máy dưới 1.7.0 không nghe số này. Khi phần lớn máy còn ở dưới 1.7.0 (lúc 1.7.0 vừa ra, và bản sửa ngay sau một lần gỡ 1.7.0), số 0% gần như không chặn được ai: báo chủ dự án để làm cách 2 ngay. Với 1.7.0 cũng đặt 0%, cho những máy đã hỏi.
+1. Mở `https://caramos.vietnamlinuxfamily.net/quan-tri`, đặt số của bản (dạng `1.7.0.2`, không có `-0caramos1`) về 0. Chưa có dòng của bản đó thì tạo dòng mới. Dừng bản bàn giao thì đặt 0 cho **đúng số của bản bàn giao**, kể cả khi đã có bản sửa nóng mới hơn.
 2. Mở `https://caramos.vietnamlinuxfamily.net/api/rollout?release=<số>` và thấy 0.
 
-**Cách 2: gỡ caramos-ota khỏi PPA, chỉ khi chủ dự án bảo.** Cách này chặn mọi máy chưa nhận bản đó, ở bản nào cũng vậy, kể cả máy không nghe được số 0%. Với 1.7.0 đây là cách duy nhất, vì gần như mọi máy đang ở dưới 1.7.0. Người làm đăng nhập Launchpad bằng tài khoản được phép tải lên PPA này:
+**Cách 2: gỡ caramos-ota khỏi PPA, chỉ khi chủ dự án bảo.** Cách này chặn mọi máy chưa nhận bản đó, ở bản nào cũng vậy, kể cả máy không nghe được số 0%. Đây là cách duy nhất chặn được máy dưới 1.7.0. Người làm đăng nhập Launchpad bằng tài khoản được phép tải lên PPA này:
 1. mở `https://launchpad.net/~vietnamlinuxfamily/+archive/ubuntu/caram-os/+delete-packages`;
 2. tìm `caramos-ota`, đánh dấu dòng của bản này và không dòng nào khác, ghi lý do, bấm "Request Deletion";
-3. cứ hai phút chạy `python3 -I tools/release/ppa.py offers main caramos-ota` một lần, tới khi nó in "nothing". Theo Launchpad, việc này mất khoảng 20 phút;
+3. cứ hai phút chạy `python3 -I tools/release/ppa.py offers main caramos-ota` một lần, tới khi nó không còn in số của bản bị gỡ. Theo Launchpad, việc này mất khoảng 20 phút;
 4. chỉ khi lỗi nằm ở gói khác của bản: gỡ gói đó theo cách trên, **sau khi** caramos-ota đã hết, vì caramos-ota là gói kéo các gói kia về. `caramos-desktop` trước, rồi tới gói lẻ. Gói không có lỗi thì để nguyên: máy bị ngắt giữa chừng cần file của nó để tự sửa.
 
 | Máy | Tới khi có bản sửa | Sau đó |
@@ -117,7 +117,7 @@ Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy khô
 | bị ngắt đúng lúc đang giải nén caramos-ota này | apt từ chối mọi lần cài, kể cả bản vá bảo mật | lần kiểm kế tiếp tự sửa |
 | có người tự cài caramos-ota trên máy 1.x | apt không thấy gói nào trên PPA | như mọi khi |
 
-**Sau đó, cả hai cách:** ra bản sửa với số mới càng sớm càng tốt (1.7.0 thành **1.7.0.1**), qua PPA thử như mọi bản, thêm `ANY_HOUR=1` khi không chờ tới sáng được. Số đã gỡ không bao giờ được dùng lại. Không hoàn tác được việc gỡ; gỡ nhầm thì cũng sửa bằng số kế tiếp.
+**Sau đó, cả hai cách:** ra bản sửa với số mới càng sớm càng tốt (1.7.0 thành **1.7.0.1**), qua PPA thử như mọi bản, thêm `ANY_HOUR=1` khi không chờ tới sáng được. Bản có ISO mà landing đã trỏ tới: đặt ngay `VERSION` trong `server/release.js` của landing về bản cũ (PR, merge, `yarn deploy`), để nút tải không đưa ISO lỗi tới máy mới cài; ISO cũ vẫn còn trên R2, vì bản dựng của tag giữ ISO mà nút tải đang trỏ tới. Trang GitHub Release đánh dấu pre-release. Số đã gỡ không bao giờ được dùng lại. Không hoàn tác được việc gỡ; gỡ nhầm thì cũng sửa bằng số kế tiếp.
 
 **Những máy mà số 0% không tới được.** Việc gỡ caramos-ota tới được máy 1, 3, 4, 7 và 8.
 1. Máy có caramos-ota dưới 1.7.0: không có cổng tỷ lệ, lấy bản mới nhất ngay.
@@ -135,9 +135,8 @@ Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy khô
 |---|---|---|
 | Trước khi gắn tag | chưa máy nào | Sửa bằng PR vào `main`, rồi làm lại bước 5 và 6 |
 | Sau tag, trước khi caramos-ota lên PPA chính | ISO mới (bản có ISO); máy đang dùng có nhiều nhất là các gói lẻ | Số này đã mất: sửa ở số kế tiếp, kèm `ISO=1` nếu bản có ISO. Landing đã đổi `VERSION` thì đặt lại bản cũ; trang GitHub Release đánh dấu pre-release. Gói đã lên PPA để nguyên; gói lẻ có lỗi S1 của chính nó thì gỡ như caramos-ota |
-| caramos-ota đã lên PPA chính, lỗi S1 | máy bật lên từ lúc đó; máy còn lại trong khoảng một ngày | Dừng khẩn (ở trên). `VERSION` của landing về bản cũ trước tag kế tiếp, để ISO cũ ở lại R2. Rồi bản sửa số mới: `git revert` đúng thay đổi gây lỗi, không revert commit merge; qua PPA thử, `ANY_HOUR=1`, `ISO=1` nếu bản lỗi có ISO |
+| caramos-ota đã lên PPA chính, lỗi S1 | máy bật lên từ lúc đó; máy còn lại trong khoảng một ngày | Dừng khẩn (ở trên). `VERSION` của landing về bản cũ ngay, để không ai cài bản lỗi và ISO cũ ở lại R2. Rồi bản sửa số mới: `git revert` đúng thay đổi gây lỗi, không revert commit merge; qua PPA thử, `ANY_HOUR=1`, `ISO=1` nếu bản lỗi có ISO |
 | Như trên, lỗi S2 hay nhẹ hơn | như trên | Không gỡ gì: bản sửa số mới, qua PPA thử |
-| Cần báo cho mọi người | | Kênh thông báo trên `/quan-tri` tới mọi máy, cả máy bản cũ |
 
 ## Việc không bao giờ làm
 
@@ -147,4 +146,4 @@ Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy khô
 
 ## So với 1.6.x
 
-Danh sách của 1.6.x có 15 bước, của 1.7.x có 14 bước ngày 21/12, nay còn 12. Cả ba lần đếm cùng một cách (qa.md, M1 mục 2): mỗi bước là một việc bạn phải làm và kiểm được kết quả; lệnh chạy tay mà CI cũng chạy lại trên PR thì gộp vào bước đó; lần chờ nằm trong một lệnh thì thuộc bước của lệnh đó; bước chỉ có ở một loại bản vẫn được đếm. So với 1.6.x không còn năm bước: viết lại thay đổi thành migration, PR phát hành riêng, viết tay `RELEASE_HISTORY`, chờ Published (nay nằm trong lệnh tải lên), và kiểm lại trên VM sau PPA chính. Thêm hai bước: PPA thử (bước 5) và tăng tỷ lệ phát (bước 9). Từ 14 xuống 12 là hai bước chờ Published của danh sách ngày 21/12, nay nằm trong `upload-test` và `upload-release`. Con số 12 là của lúc sau bàn giao; trước đó, migration đánh dấu ở bước 1 là thêm một việc, như bước 2 của 1.6.x. Danh sách 1.6.x nằm ở [commit 7c128214](https://github.com/VN-Linux-Family/CaramOS/blob/7c128214/docs/release-process.md). Danh sách đó hết dùng từ khi caramos-ota 1.7.0 lên PPA: từ lúc ấy không phát hành 1.6.x được nữa.
+Danh sách của 1.6.x có 15 bước, của 1.7.x có 14 bước ngày 21/12, nay còn 12, đếm cùng một cách (qa.md, M1 mục 2): mỗi bước là một việc bạn phải làm và kiểm được kết quả; lần chờ nằm trong một lệnh thì thuộc bước của lệnh đó. Không còn: viết lại thay đổi thành migration, PR phát hành riêng, viết tay `RELEASE_HISTORY`, chờ Published (nay nằm trong `upload-test` và `upload-release`), kiểm lại trên VM sau PPA chính. Thêm: PPA thử (bước 5) và tăng tỷ lệ phát (bước 9). Danh sách 1.6.x nằm ở [commit 7c128214](https://github.com/VN-Linux-Family/CaramOS/blob/7c128214/docs/release-process.md); nó hết dùng từ khi caramos-ota 1.7.0 lên PPA, vì từ lúc ấy không phát hành 1.6.x được nữa.

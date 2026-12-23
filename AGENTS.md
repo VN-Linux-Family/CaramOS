@@ -47,7 +47,7 @@ Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, pa
 ### Build Local (Chỉ Ubuntu/Mint/Debian)
 
 - `make build` — Build dev đầy đủ (nén lz4, nhanh)
-- `make release` — Build release (nén xz, ISO nhỏ hơn). Chỉ dựng ISO trên máy này, không đưa gì lên PPA hay GitHub; cách phát hành ở [docs/release-process.md](docs/release-process.md)
+- `make release` — Build release (nén xz, ISO nhỏ hơn). Đóng số vào cây (`prepare-release`, `check-release`) rồi dựng ISO trên máy này, không đưa gì lên PPA hay GitHub; cách phát hành ở [docs/release-process.md](docs/release-process.md)
 - `make prepare` — Giải nén ISO ra build/ để sửa/test nhanh
 - `make quick` — Prepare nếu cần → dựng lại các gói → cài lại vào work tree → overlay + hooks → repack. Mất vài phút: sửa gói nào thì chạy lệnh này
 - `make overlay` — Chỉ copy `config/includes.chroot` vào rootfs; chạy tiếp `make repack` là cách nhanh hơn khi chỉ sửa một tệp của phiên chạy thử hay trình cài đặt. Lần đầu, khi chưa có work tree, thì `make quick`. Xóa hay đổi tên một tệp ở đó thì `make clean-work` rồi `make quick`, vì lệnh này không xóa tệp cũ khỏi work tree
@@ -61,7 +61,7 @@ Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, pa
 ### Build Docker (Mọi hệ điều hành)
 
 - `make docker-build` — Build dev trong Docker container
-- `make docker-release` — Build release trong Docker container, cũng chỉ dựng ISO
+- `make docker-release` — Build release trong Docker container, cũng đóng số rồi chỉ dựng ISO
 - `make docker-clean` — Clean build qua Docker
 
 ### Debug

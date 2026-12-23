@@ -79,6 +79,18 @@ def targets(makefile: Path) -> set[str]:
     return found
 
 
+VARIABLE_RE = re.compile(r"^([A-Z][A-Z0-9_]*)=")
+INLINE_VARIABLE_RE = re.compile(r"`([A-Z][A-Z0-9_]*)=[^`]*`")
+# Variables written inline beside a step, not in a code block (the root Makefile reads them).
+INLINE_VARIABLES = ("ANY_HOUR", "KNOWN_PATCH_ISSUE", "ISO")
+
+
+def reads(makefile: Path, variable: str) -> bool:
+    """Whether the Makefile uses the variable: $(NAME), ${NAME}, $(value NAME), $(origin NAME) or $(filter 1,$(NAME))."""
+    return re.search(r"(?:\$\(|\$\{|\((?:value|origin) )" + re.escape(variable) + r"[)}]",
+                     makefile.read_text(encoding="utf-8")) is not None
+
+
 def reported(output: str) -> set[str]:
     return {line.removesuffix(": source not confirmed") for line in output.splitlines()
             if line.endswith(": source not confirmed")}
@@ -118,12 +130,37 @@ class ReleaseStepsTests(unittest.TestCase):
                     self.assertTrue(makefile.is_file(), f"{folder} has no Makefile")
                     self.assertTrue(rest, "a make command without a target")
                     self.assertLessEqual(set(rest), targets(makefile), f"not a target of {folder}/Makefile")
+                    for word in words:
+                        variable = VARIABLE_RE.match(word)
+                        if variable:
+                            self.assertTrue(reads(makefile, variable[1]), f"{folder}/Makefile never reads {variable[1]}")
                     seen.update((folder, target) for target in rest)
         # The commands of a release are written out, not only described.
         for command in ((".", "upload-test"), (".", "tag-release"), (".", "upload-release"),
                         ("packages/caramos-ota", "prepare-release"), ("packages/caramos-ota", "check-release"),
                         ("packages/caramos-ota", "prepare-rebuild")):
             self.assertIn(command, seen)
+
+    def test_variables_beside_the_steps_are_read(self) -> None:
+        # `ANY_HOUR=1`, `KNOWN_PATCH_ISSUE=<số issue>`, `ISO=1` stand in the text, not in a code block, and go to the
+        # three release commands of the root Makefile: renaming one there must not leave the list green.
+        written = set(INLINE_VARIABLE_RE.findall(RELEASE_PROCESS.read_text(encoding="utf-8")))
+        self.assertLessEqual(set(INLINE_VARIABLES), written)
+        for variable in sorted(written):
+            with self.subTest(variable=variable):
+                self.assertTrue(reads(TOP / "Makefile", variable), f"the root Makefile never reads {variable}")
+
+    def test_the_stop_reaches_the_download_and_old_machines(self) -> None:
+        # Review of Task 8, I1 and I2: after an S1 fault the site's button must stop offering the ISO at once, and the 0%
+        # must say that machines below 1.7.0 never hear it.
+        text = RELEASE_PROCESS.read_text(encoding="utf-8")
+        stop = text[text.index("\n## Dừng khẩn"):]
+        stop = stop[: stop.index("\n## ", 1)]
+        way_1 = stop[stop.index("**Cách 1"): stop.index("**Cách 2")]
+        self.assertIn("dưới 1.7.0", way_1)
+        self.assertIn("1.7.0 cũng đặt 0%", way_1)
+        after = stop[stop.index("**Sau đó"):]
+        self.assertIn("server/release.js", after[: after.index("\n\n")])
 
     def test_targets_are_read_from_the_makefile(self) -> None:
         # The reader of the test above: a recipe line, a variable and a rule with a prerequisite.
@@ -132,6 +169,10 @@ class ReleaseStepsTests(unittest.TestCase):
             makefile.write_text("A := 1\nB ?= x:y\none two: three\n\techo a: b\nfour:\nfive: export X := 1\n",
                                 encoding="utf-8")
             self.assertEqual(targets(makefile), {"one", "two", "four", "five"})
+            makefile.write_text("a:\n\tx '$(N)' $(if $(filter 1,$(ANY)),y) ${B}\nexport R := $(value REASON)\n"
+                                "c: $(origin P)\nNOT := 1\n", encoding="utf-8")
+            self.assertEqual([name for name in ("N", "ANY", "B", "REASON", "P", "NOT", "AN") if reads(makefile, name)],
+                             ["N", "ANY", "B", "REASON", "P"])
         self.assertEqual(make_commands("make -C x a VERSION=1 && make b  # make c\necho make d\n"
                                        "make e REASON='two words: a'\n"),
                          [["-C", "x", "a", "VERSION=1"], ["b"], ["e", "REASON=two words: a"]])

@@ -676,6 +676,70 @@ class DiffTest(unittest.TestCase):
         )
 
 
+class AppletListTest(unittest.TestCase):
+    """org/cinnamon/enabled-applets is compared without the position field: Cinnamon renumbers the places of a zone
+    without gaps, but which applets stand there, in which order and with which instance, still counts."""
+
+    KEY = "/org/cinnamon/enabled-applets"
+    GAPS = ("['panel1:left:0:Cinnamenu@json:0', 'panel1:right:0:systray@cinnamon.org:2', "
+            "'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:7:caramos-help@caramos:8']")
+
+    def setUp(self) -> None:
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.a = self.tmp / "a"
+        self.b = self.tmp / "b"
+        write_meta(self.a)
+        write_meta(self.b)
+        write(self.a / "users/alice/dconf.ini", f"[org/cinnamon]\nenabled-applets={self.GAPS}\n")
+
+    def compare(self, after: str) -> list[Difference]:
+        write(self.b / "users/alice/dconf.ini", f"[org/cinnamon]\nenabled-applets={after}\n")
+        return qa_golden.diff(self.a, self.b, [])[0]
+
+    def test_places_counted_without_gaps_compare_equal(self) -> None:
+        self.assertEqual(self.compare(
+            "['panel1:left:0:Cinnamenu@json:0', 'panel1:right:0:systray@cinnamon.org:2', "
+            "'panel1:right:1:notifications@cinnamon.org:5', 'panel1:right:2:caramos-help@caramos:8']"), [])
+
+    def test_the_order_of_the_list_itself_does_not_count(self) -> None:
+        self.assertEqual(self.compare(
+            "['panel1:right:7:caramos-help@caramos:8', 'panel1:right:0:systray@cinnamon.org:2', "
+            "'panel1:left:0:Cinnamenu@json:0', 'panel1:right:3:notifications@cinnamon.org:5']"), [])
+
+    def test_a_lost_applet_is_reported_with_both_whole_values(self) -> None:
+        after = ("['panel1:left:0:Cinnamenu@json:0', 'panel1:right:0:systray@cinnamon.org:2', "
+                 "'panel1:right:1:notifications@cinnamon.org:5']")
+        self.assertEqual(self.compare(after), [Difference("dconf:alice", self.KEY, self.GAPS, after)])
+
+    def test_only_the_start_menu_left_is_reported(self) -> None:
+        self.assertEqual(len(self.compare("['panel1:left:0:Cinnamenu@json:0']")), 1)
+
+    def test_two_applets_that_change_places_are_reported(self) -> None:
+        self.assertEqual(len(self.compare(
+            "['panel1:left:0:Cinnamenu@json:0', 'panel1:right:0:notifications@cinnamon.org:5', "
+            "'panel1:right:1:systray@cinnamon.org:2', 'panel1:right:2:caramos-help@caramos:8']")), 1)
+
+    def test_another_instance_number_or_zone_is_reported(self) -> None:
+        for after in (
+            "['panel1:left:0:Cinnamenu@json:0', 'panel1:right:0:systray@cinnamon.org:2', "
+            "'panel1:right:1:notifications@cinnamon.org:6', 'panel1:right:2:caramos-help@caramos:8']",
+            "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:systray@cinnamon.org:2', "
+            "'panel1:right:1:notifications@cinnamon.org:5', 'panel1:right:2:caramos-help@caramos:8']",
+        ):
+            with self.subTest(after=after):
+                self.assertEqual(len(self.compare(after)), 1)
+
+    def test_a_value_that_is_not_a_list_of_applets_is_compared_as_it_is(self) -> None:
+        write(self.a / "users/alice/dconf.ini", "[org/cinnamon]\nenabled-applets=['odd:1']\n")
+        self.assertEqual(len(self.compare("['odd:2']")), 1)
+        self.assertEqual(self.compare("['odd:1']"), [])
+
+    def test_other_keys_keep_their_positions(self) -> None:
+        write(self.a / "users/alice/dconf.ini", "[org/cinnamon]\nenabled-desklets=['panel1:right:3:x@y:5']\n")
+        write(self.b / "users/alice/dconf.ini", "[org/cinnamon]\nenabled-desklets=['panel1:right:1:x@y:5']\n")
+        self.assertEqual(len(qa_golden.diff(self.a, self.b, [])[0]), 1)
+
+
 class NotCapturedTest(unittest.TestCase):
     """What a capture could not read is a difference of its own, also when neither side could read it."""
 

@@ -363,6 +363,11 @@ and says nothing about the packages that the build added (up to 1.6.x, the hooks
     <+|-|type|mode|owner|link|content|missing> TAB <path, ** at the end for a folder> TAB <reason>`. A line without a row
     fails, and so does a row that matches nothing. The label, the volume descriptor and the boot lines are the paths
     `volume-label`, `volume-info` and `el-torito` of the medium.
+  - *The number of the version* differs between any two releases in four records: `boot/grub/grub.cfg`,
+    `isolinux/live.cfg`, `volume-label` and the image's `etc/caramos-release`. `files` compares them with each ISO's own
+    `VERSION` of `etc/caramos-release` replaced by `@VERSION@`, so the number alone is no difference, and a lost title of
+    the boot menu ("CaramOS (English)"), a disc named "Linux Mint …" or another `NAME` still fails. They have no row: a
+    row matches by path alone and would allow any content. An ISO without `VERSION` in that file keeps all four.
   - *The rows of 1.7.0* are the differences from the reference ISO of 1.6.0's sources, in groups with a comment line: what
     a person sees, then the lines of 2c's and 2d's lists of differences (`golden-allow-*.txt`, "(2c, line 10)" names the
     line), the slides, caramos-ota's state and what is made anew in each build. When the reference is another release, the

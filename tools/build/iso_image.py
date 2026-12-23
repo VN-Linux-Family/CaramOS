@@ -83,6 +83,11 @@ ROW_KINDS = ("+", "-", "type", "mode", "owner", "link", "content", "missing")
 DPKG_INFO = "var/lib/dpkg/info/"
 DPKG_STATUS = "var/lib/dpkg/status"
 DPKG_DIVERSIONS = "var/lib/dpkg/diversions"
+# Where the number of the version stands. `files` compares these with each ISO's own VERSION of etc/caramos-release
+# taken out, so that two releases compare equal there and a lost title, disc name or system name still fails.
+RELEASE_FILE = "etc/caramos-release"
+NUMBERED_MEDIUM = ("boot/grub/grub.cfg", "isolinux/live.cfg")
+VERSION_PLACEHOLDER = "@VERSION@"
 
 
 class IsoError(Exception):
@@ -727,6 +732,7 @@ class Image:
         self.status = b""
         self.diversions = b""
         self.lists: dict[str, bytes] = {}
+        self.release = b""  # the content of etc/caramos-release, when it is a file
 
     def versions(self) -> dict[str, str]:
         stanzas = paragraphs(self.status.decode("utf-8", "replace"))
@@ -786,7 +792,7 @@ def parse_stream(stream: BinaryIO) -> Image:
         if size and place != position:
             raise IsoError(f"data at {place}, expected {position}")
         hasher = hashlib.sha256() if counts or wanted else None
-        keep = bytearray() if any(_dpkg_file(e[0]) for e in wanted) else None
+        keep = bytearray() if any(_dpkg_file(e[0]) or e[0] == RELEASE_FILE for e in wanted) else None
         left = size
         while left:
             chunk = stream.read(min(left, 1 << 20))
@@ -811,6 +817,8 @@ def parse_stream(stream: BinaryIO) -> Image:
                 image.diversions = bytes(keep)
             elif _dpkg_file(path):
                 image.lists[path[len(DPKG_INFO):-5].split(":")[0]] = bytes(keep)
+            elif path == RELEASE_FILE:
+                image.release = bytes(keep)
     for target, names in links.items():
         record = image.records.get(target) or held.get(target)
         for path in names:
@@ -896,6 +904,16 @@ class Medium:
                 self.system_area.append(f"partition {match[1]} status {match[2]} type {match[3]}")
                 if match[3] == "0xef":
                     self.partitions.append((int(match[4]), int(match[5])))
+
+    def read(self, path: str) -> bytes:
+        """The content of a file of the medium (outside the squashfs)."""
+        block, size = self.places[path]
+        with open(self.iso, "rb") as handle:
+            handle.seek(block * 2048)
+            data = handle.read(size)
+        if len(data) != size:
+            raise IsoError(f"{self.iso} is cut short")
+        return data
 
     def squashfs_offset(self) -> int:
         return self.places["casper/filesystem.squashfs"][0] * 2048
@@ -1079,6 +1097,35 @@ def _row_matches(pattern: str, path: str) -> bool:
     return path == pattern
 
 
+def release_version(release: bytes) -> str | None:
+    """VERSION of an etc/caramos-release, or None when it has none."""
+    match = re.search(rb'^VERSION="?([^"\n]+)"?\s*$', release, re.MULTILINE)
+    return match[1].decode("utf-8", "replace") if match else None
+
+
+def _without_number(data: bytes, version: str | None) -> bytes:
+    return data.replace(version.encode(), VERSION_PLACEHOLDER.encode()) if version else data
+
+
+def _only_the_number(difference: Difference, media: list["Medium"], images: list[Image]) -> bool:
+    """Whether a content difference of the boot menus, the disc name or etc/caramos-release is the number of the
+    version alone: equal once each side's own VERSION of etc/caramos-release is taken out. Needs that VERSION on both
+    sides; a side without it keeps every difference."""
+    area, kind, path, _ = difference
+    versions = [release_version(image.release) for image in images]
+    if kind != "content" or None in versions:
+        return False
+    if area == "medium" and path == "volume-label":
+        sides = [m.label.encode() for m in media]
+    elif area == "medium" and path in NUMBERED_MEDIUM:
+        sides = [m.read(path) for m in media]
+    elif area == "image" and path == RELEASE_FILE and all(image.release for image in images):
+        sides = [image.release for image in images]
+    else:
+        return False
+    return _without_number(sides[0], versions[0]) == _without_number(sides[1], versions[1])
+
+
 def file_changes(old_iso: Path, new_iso: Path, edition: str, expected: Path, show_explained: bool = False) -> list[str]:
     """Every difference between two ISOs that no row of the rule file and no package of dpkg explains. The last line
     counts what dpkg explained, by kind; with `show_explained` each of those paths comes first, with its package."""
@@ -1107,6 +1154,7 @@ def file_changes(old_iso: Path, new_iso: Path, edition: str, expected: Path, sho
     differences += _compare_records(old.records, new.records)
     differences, explained = _explain(differences, old, new)
     differences += _missing(new)
+    differences = [d for d in differences if not _only_the_number(d, media, [old, new])]
     out = [f"explained {kind} {path} {package}" for kind, path, package in explained] if show_explained else []
     for area, kind, path, detail in differences:
         matching = [r for r in rows if r[0] == area and r[1] == kind and _row_matches(r[2], path)]

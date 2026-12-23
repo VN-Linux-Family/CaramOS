@@ -497,3 +497,49 @@ Chạy ngày 23/12/2026 bằng qemu trên một máy dựng có KVM, trong conta
 ISO mới chậm hơn chưa tới 0,2 giây, giới hạn là chậm hơn 5 giây: đạt. Đồng hồ máy ảo có thể lệch khoảng 1 giây.
 
 Trước đó có ba lần bật xen kẽ, từng máy một: 1.6.0 46,3, 33,4, 48,2 giây; ISO mới 47,2, 40,2 giây, lần thứ ba của ISO mới không lấy được số. Các số này nhảy theo tải của máy (13 đến 31) nên không dùng để kết luận.
+
+### So máy cài từ ISO mới với máy cài từ 1.6.0 (Task 11, TC-ISO-04)
+
+Chạy ngày 23/12/2026 trên một máy dựng có KVM. Bốn máy ảo cài tự động, mỗi máy BIOS, 4 GB RAM, 4 CPU, ổ 40 GB, không có card mạng. Trên mỗi máy: đăng nhập tài khoản đầu, tạo tài khoản thứ hai rồi đăng nhập, chụp màn hình ở 1366x768 và 1920x1080, chạy `qa_golden.py capture` bằng root.
+
+- **Bên cũ: ISO 1.6.0 đã phát hành,** sha256 khớp bảng ở trên. Không cài từ bản mốc của Task 7, vì 1.6.0 là thứ người dùng đang có và danh sách gói của hai bản chỉ khác hai dòng. Hệ quả: những gì `caramos-ota` thay đổi trên nhánh sau 1.6.0 cũng hiện ra, mỗi chỗ có một luật ghi số PR.
+- **Bên mới: ISO nén `lz4`,** Cinnamon dựng ở `f836d1c9`, Xfce ở `d1ce33e9`. Hai commit này chưa có #445 và chưa có 1.6.0.1 (#456).
+
+| | Cinnamon | Xfce |
+|---|---|---|
+| `qa_golden.py diff` | mã thoát 0 | mã thoát 0 |
+| Chỗ khác, đều có luật | 1581 | 1149 |
+| File và thư mục được ghi, 1.6.0 rồi ISO mới | 8997, 8208 | 7692, 7361 |
+| RAM đang dùng sau khi đăng nhập khoảng 110 giây, 1.6.0 rồi ISO mới | 899 MiB, 897 MiB | 695 MiB, 675 MiB |
+| Dịch vụ lỗi trên máy mới | 0 | 0 |
+| `apt-get -s autoremove` trên máy mới | không gỡ gì | không gỡ gì |
+| Giá trị mặc định đọc bằng `gsettings` ở tài khoản chưa chọn gì (TC-DEF-01) | 48, đúng cả 48 | 35, đúng cả 35 |
+
+**Luật dùng để so.** Gộp `golden-allow-2c.txt`, `golden-allow-2d.txt`, `golden-allow-2e.txt`, các danh sách riêng của từng bản, rồi luật của những gói mới hơn vì ISO dựng sau (`iso_image.py changes … --rules`, không lưu trong repo). 15 luật về khóa dconf của Cinnamon nằm trong `golden-allow-2d.txt` nhờ #455. Sau khi #455 merge đã so lại bằng đúng các danh sách trên nhánh, kết quả vẫn là 0. Từ vòng sửa sau lần duyệt, `qa_golden.py diff` so `enabled-applets` của Cinnamon mà không tính số chỗ của từng applet: Cinnamon đánh số lại các chỗ ở bên phải cho liền nhau, còn mất một applet, đổi thứ tự hay đổi số instance thì vẫn báo. Luật cho khóa này ở danh sách chung bị bỏ, nên Cinnamon còn 1581 chỗ khác. Trên Xfce, 1.6.0 còn khóa này từ các file dconf cũ, máy mới không có: luật nằm trong `golden-allow-2e-xfce.txt`, cạnh `next-applet-id`.
+
+**Luật chỉ đúng cho cặp máy này,** không ghi vào danh sách. Lần so sau gặp lại thì xem theo cách dưới đây:
+
+- **Xfce, bảy ảnh màn hình khác nhau 0,57 đến 1,25 %.** Hai icon App Center và Tệp tin trên desktop đổi chỗ cho nhau. Bỏ cột icon ra thì các ảnh chỉ còn khác 0,02 đến 0,31 %. Desktop xếp icon theo thứ tự file được ghi lên ổ, và thứ tự đó tùy ổ của từng máy: 20 hệ thống file ext4 mới cho thứ tự này 12 lần, thứ tự kia 8 lần. Tạo hai file theo thứ tự ngược lại thì hai icon đổi chỗ. 1.6.0 cũng vậy.
+- **Xfce, `known-legacy-items` của khay ở tài khoản thứ hai** có thêm "networkmanager applet". Icon mạng của Mint hiện ra một thoáng rồi tự ẩn, khay có lúc kịp ghi tên nó. Khởi động lại nó 80 lần, nửa số lần lấy thiết lập từ schema, nửa từ dconf như 1.6.0: khay ghi tên nó một lần. Không ảnh nào có icon này.
+- **Cinnamon, ảnh 1920x1080 của tài khoản thứ hai.** Máy 1.6.0 được chụp 2 giây sau khi đổi độ phân giải, lúc hình nền chưa kịp vẽ lại. Ảnh của tài khoản đầu thì bằng nhau.
+
+**Nhìn bằng mắt** 25 cửa sổ trên Cinnamon và 35 trên Xfce, mở cùng một cách trên hai máy. Mọi chỗ khác đều nằm trong danh sách gửi anh ở PR của Task 11, có ảnh trước và sau. Hình nền, giao diện, bộ icon và con trỏ như 1.6.0 trên mọi ảnh.
+
+- **Dòng 1 của 2d không xảy ra:** icon kiểu cũ trong khay vẫn 16 px, không thành 18 px. File khay đúng là đã trở lại cỡ của Mint, nhưng extension `caramos-look@caramos` của CaramOS Looks giữ 16 px, cả ở "CaramOS cổ điển". Đo bằng một chương trình vẽ icon theo cỡ mà khay đưa: 16 với cả hai file.
+- **Chrome** (dòng 14 của 2c) chỉ thử bằng một file `.desktop` khai báo như Chrome, vì máy không có mạng. Việc cài Chrome thật từ App Center chưa thử.
+- **TC-CIN-05:** kính lúp của menu Start và mũi tên của Thời tiết thấy rõ trên giao diện sáng và giao diện tối.
+- **Mở cửa sổ Tệp tin thì taskbar hiện đúng icon Tệp tin** trên cả hai bản. Không cần thêm `nemo.desktop` vào các thư mục của việc 12 trong 2c.
+- **Phiên `cinnamon2d`** lên được, Trình quản lý cập nhật không còn trong khay.
+
+**ISO của nhánh sau khi có #445 và #456.** Hai ISO được dựng lại từ `d8e9f12c` và so file với ISO đã cài ở trên: ngoài file của các PR đã merge, chỉ có số phiên bản và changelog khác. `iso_image.py changes` và `files` so với 1.6.0 đều ra mã 0, sau khi thêm dòng còn thiếu cho `caramos-launcher` (#448) vào `expected-files.tsv`. Số phiên bản ở bốn chỗ (#456: menu GRUB, menu isolinux, tên đĩa, `/etc/caramos-release`) không có dòng: từ vòng sửa sau lần duyệt, `iso_image.py files` thay số `VERSION` của mỗi ISO bằng một chữ giữ chỗ rồi mới so bốn chỗ đó, nên mất mục "CaramOS (English)", tên đĩa thành "Linux Mint" hay sai `NAME` vẫn bị báo. Luật cho các file mới đã có trong danh sách của 2e, đọc từ ISO chứ chưa thấy trên máy cài. Các PR sau đó (#455, #458, #461, #462) chưa có trong ISO nào của lần so này.
+
+**Thời gian khởi động của Cinnamon: chưa kết luận được bằng giây.** Bật xen kẽ phiên chạy thử của ISO 1.6.0 và ISO `d8e9f12c` (cùng nén `xz`, 4 GB, 4 CPU), sáu cặp, lấy giây thứ mấy thì Cinnamon bắt đầu chạy. Máy dựng lúc đó có tải từ 9 đến 57.
+
+| Cặp | 1 | 2 | 3 | 4 | 5 | 6 | Trung vị |
+|---|---|---|---|---|---|---|---|
+| 1.6.0 (giây) | 33,3 | 19,3 | 16,9 | 45,9 | 25,7 | 21,8 | 23,7 |
+| ISO mới (giây) | 29,6 | 19,1 | 26,1 | 47,2 | 53,2 | 37,3 | 33,5 |
+
+Ở những lần chậm, mọi bước đều chậm theo cùng một mức, kể cả nhân Linux và `ldconfig.service` vốn giống nhau trên hai ISO. Vậy đó là do máy dựng bận. Chia cho thời gian của `ldconfig.service` trong cùng lần bật thì hai bên bằng nhau: trung vị 4,97 ở 1.6.0 và 4,67 ở ISO mới. Trên bốn máy đã cài, `systemd-analyze` báo Cinnamon 3,1 giây (1.6.0) và 3,9 giây (mới), Xfce 3,3 và 3,5 giây, mỗi máy đo một lần. Muốn có số chắc chắn cho Cinnamon thì đo trên máy thật hoặc lúc máy dựng rảnh; Xfce đã có số ở TC-ISO-09 phía trên.
+
+**Cho lần so sau:** hai ISO khác số phiên bản, như 1.6.0 với 1.6.0.1, sẽ báo thêm ba dòng: `/etc/caramos-release` hai lần (loại `files` và `identity`) và menu GRUB (loại `boot`). Đã thử bằng cách sửa số trong bản ghi của máy Xfce. Ba dòng này cố ý không có luật, vì luật cho chúng thì mất luôn tên CaramOS cũng không ai biết. Xem ba dòng đó bằng mắt: chỉ con số được khác.

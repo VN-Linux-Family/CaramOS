@@ -18,6 +18,12 @@ python3 -I tools/qa/file_owners.py CaramOS-1.5.4-cinnamon-amd64.iso docs/caramos
 python3 -I tools/qa/file_owners.py CaramOS-1.5.4-xfce-amd64.iso docs/caramos-1.7-packages/research/takeover-paths.txt
 ```
 
+Run once more at the end of phase 2c, on 2026-12-23, over the same 515 paths: no row differs, so this is the final
+table. What 1.x writes beyond this list, on these images, is only inside files of Mint: `mint-logo.plymouth` and the
+texts of Mint's tools (`/usr/{lib,share}/linuxmint/mint*`, 109 translations among them). No CaramOS package ships any
+of them; the rows of `packages/caramos-desktop/tests/data/coverage-2c.tsv` whose task ends in `+` say what happens to
+each.
+
 A path below a symlinked directory is looked up where the link leads (`Tela-circle-light/symbolic` is a link to
 `../Tela-circle/symbolic`), so its kind is that of the file there. dpkg's `/lib` and `/usr/lib` spellings both count.
 

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- The one action of caramos-convert: the program itself, called through pkexec from the menu or a terminal. -->
+<policyconfig>
+  <vendor>CaramOS</vendor>
+  <vendor_url>https://caramos.vietnamlinuxfamily.net</vendor_url>
+  <icon_name>system-software-update</icon_name>
+  <action id="com.caramos.convert">
+    <description>Convert this computer to CaramOS</description>
+    <description xml:lang="vi">Chuyển máy này sang CaramOS</description>
+    <message>Converting this computer to CaramOS needs an administrator's password.</message>
+    <message xml:lang="vi">Cần mật khẩu quản trị để chuyển máy này sang CaramOS.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/caramos-convert</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

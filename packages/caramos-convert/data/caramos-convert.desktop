@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Convert to CaramOS
+Name[vi]=Chuyển sang CaramOS
+Comment=Turn this Linux Mint into CaramOS; documents and apps stay
+Comment[vi]=Đổi Linux Mint trên máy này thành CaramOS, tài liệu và ứng dụng vẫn giữ nguyên
+Exec=caramos-convert --window
+Icon=system-software-update
+Terminal=false
+Categories=System;
+Keywords=CaramOS;Mint;convert;
+Keywords[vi]=CaramOS;Mint;chuyển;chuyen;
+StartupNotify=false

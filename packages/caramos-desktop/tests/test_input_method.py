@@ -55,7 +55,7 @@ BOOT_PROGRAM = "/usr/libexec/caramos/caramos-fcitx5-lotus-system-enable"
 UNIT = "caramos-fcitx5-lotus-system-enable.service"
 UNIT_FILE = f"/usr/lib/systemd/system/{UNIT}"
 
-# The brief's table; but for the two files that name a program and the two of CHANGED, what both 1.5.4 ISOs have.
+# The brief's table; but for the two files that name a program and the three of CHANGED, what both 1.5.4 ISOs have.
 SHA256 = {
     SOURCE: "4b95681019c827b0fa665e37db35e23fecd3caf52b043b2821eb316f1d4eac5d",
     KEY: "5920b30200a770e98260fd1b9dd7a7bcc9557f1fd8275fa630a4963ab5a0a9f2",
@@ -69,7 +69,7 @@ SHA256 = {
     AUTOSTART_LOTUS: "29090da4e05d95b7",
     CLASSICUI: "0b8e5cb4528cec5b30f046fc5232edf907a5e3e46808f45427b30e208102d2fb",
     LOGIN_PROGRAM: "80c7a43154cd3285dbeaf0bafa0d80f5f91f780e34d475ed79bc4ec24f99da31",
-    BOOT_PROGRAM: "0040760568ca57e99b1909e2fd4b2414362afdf6735ee1729aa7f15b9a13cdb0",
+    BOOT_PROGRAM: "31ce115aaf58703f",
     UNIT_FILE: "9d6af25d89ccbc11",
 }
 PROGRAMS = (LOGIN_PROGRAM, BOOT_PROGRAM)
@@ -93,6 +93,7 @@ OLD_TRACES = (OLD_LOGIN_PROGRAM, OLD_BOOT_PROGRAM, OLD_UNIT_FILE)
 CHANGED = {
     PROFILE: ("v1_0_9.configure_fcitx5", "PROFILE_CONFIG"),
     LOGIN_PROGRAM: ("20261105120000_keep_lotus_settings.migration", "LOGIN_HELPER_SCRIPT"),
+    BOOT_PROGRAM: ("20261130120100_lotus_server_without_reload.migration", "LOTUS_SYSTEM_HELPER_SCRIPT"),
 }
 OLD_PROFILE_SHA256 = "4533f8bf6b8bf0d3d26af50140a7f9e30326ed48ba28fa04f73928d5bfbc8bc0"
 WANTS = f"/etc/systemd/system/multi-user.target.wants/{UNIT}"
@@ -285,7 +286,7 @@ class FilesTests(unittest.TestCase):
                 self.assertTrue(sha256(shipped(path)).startswith(expected), sha256(shipped(path)))
 
     def test_contents_are_the_migrations(self) -> None:
-        """Every file is what 1.x writes, with only the two paths of the programs replaced. The two of CHANGED have
+        """Every file is what 1.x writes, with only the two paths of the programs replaced. The three of CHANGED have
         tests of their own."""
         defaults = migration("v1_0_9.configure_fcitx5")
         keep = migration("20261105120000_keep_lotus_settings.migration")
@@ -306,7 +307,6 @@ class FilesTests(unittest.TestCase):
             AUTOSTART_FCITX: written_by_hook(AUTOSTART_FCITX),
             AUTOSTART_LOTUS: written_by_hook(AUTOSTART_LOTUS).replace(OLD_LOGIN_PROGRAM, LOGIN_PROGRAM),
             CLASSICUI: migration("20261010120100_lighten_desktop_session.migration").FCITX_CLASSICUI_CONFIG,
-            BOOT_PROGRAM: migration("20261130120100_lotus_server_without_reload.migration").LOTUS_SYSTEM_HELPER_SCRIPT,
             UNIT_FILE: boot.SYSTEM_ENABLE_SERVICE_CONFIG.replace(OLD_BOOT_PROGRAM, BOOT_PROGRAM),
         }
         self.assertEqual(set(SHA256) - set(expected), {KEY, *CHANGED})
@@ -326,6 +326,22 @@ class FilesTests(unittest.TestCase):
             self.assertEqual(count, 1, part)
         before = re.sub(defaults, "", written_by_1x(LOGIN_PROGRAM), flags=re.MULTILINE | re.DOTALL)
         self.assertEqual(today, before)
+
+    def test_boot_program_is_that_of_1x(self) -> None:
+        """But for the record of the accounts it enabled, and the links of deleted accounts that it takes away (M7 of the
+        first Xfce trial of 1.7.0). What the new part does is tested in test_lotus_deleted_accounts.py."""
+        today = shipped(BOOT_PROGRAM).decode()
+        for part, instead in (
+            (r'^# The accounts whose server .*?^PASSWD="/etc/passwd"\n', ""),
+            (r"^enabled=\n", ""),
+            (r'^    if systemctl is-enabled --quiet "\$unit" 2>/dev/null; then\n.*?^    fi\n',
+             '    systemctl is-enabled --quiet "$unit" 2>/dev/null && continue\n'),
+            (r'^    if ! systemctl enable (.*?)\n(.*?\n)    else\n.*?^    fi\n', r"    if ! systemctl enable \1\n\2    fi\n"),
+            (r'^done < "\$PASSWD"\n.*', "done < /etc/passwd\n"),
+        ):
+            today, count = re.subn(part, instead, today, flags=re.MULTILINE | re.DOTALL)
+            self.assertEqual(count, 1, part)
+        self.assertEqual(today, written_by_1x(BOOT_PROGRAM))
 
     def test_profile_sets_what_1x_set(self) -> None:
         """The seven lines of 1.x with their comments, now under a condition."""

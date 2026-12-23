@@ -15,18 +15,20 @@ import cuts
 
 from caramos_convert import cut, journal
 from caramos_convert.journal import Journal, Move
+from caramos_convert.mint_upgrade import MintUpgrade
 
 IDENT = "0f2c1d6e-6a0b-4d5e-9a57-0d3c8f3f9b11"
 MOVE = Move("/etc/apt/sources.list.d/lotus.list", "before-caramos/apt/lotus.list", "own")
+UPGRADE = MintUpgrade("xia", "deb http://packages.linuxmint.com zena main\n", ("cinnamon",), before="0").record()
 # As the plan has it (plan-phase-3.md, Task 4a).
 FORM = {"schema": 1, "id": IDENT, "stage": "mint", "edition": "cinnamon", "names": ["caramos-desktop-cinnamon", "vlc"],
-        "starts": 2, "upgrade": {"codename": "xia"},
+        "starts": 2, "upgrade": UPGRADE,
         "moves": [{"from": "/etc/apt/sources.list.d/lotus.list", "to": "before-caramos/apt/lotus.list", "kind": "own"}]}
 
 
 def example() -> Journal:
     return Journal(id=IDENT, stage="mint", edition="cinnamon", names=["caramos-desktop-cinnamon", "vlc"], starts=2,
-                   upgrade={"codename": "xia"}, moves=[MOVE])
+                   upgrade=UPGRADE, moves=[MOVE])
 
 
 class JournalCase(unittest.TestCase):
@@ -106,6 +108,7 @@ class JournalTests(JournalCase):
                 json.dumps(FORM | change) for change in (
                     {"schema": 2}, {"id": ""}, {"id": 5}, {"stage": "look"}, {"edition": "mate"}, {"names": []},
                     {"names": "vlc"}, {"names": [1]}, {"starts": "2"}, {"starts": True}, {"upgrade": []}, {"moves": None},
+                    {"upgrade": None}, {"upgrade": {"codename": "xia"}}, {"upgrade": UPGRADE | {"new": 1}},
                     {"moves": [{"from": "/etc/x", "kind": "own"}]}, {"moves": [{"from": "x", "to": "y", "kind": "other"}]},
                     {"moves": [FORM["moves"][0] | {"to": "../../etc/passwd"}]}, {"moves": [FORM["moves"][0] | {"from": "x"}]},
                     {"moves": [FORM["moves"][0] | {"from": 5}]}, {"moves": [FORM["moves"][0] | {"kind": "other"}]},

@@ -25,11 +25,13 @@ from fakepkg import make_deb
 from harness import PATH, require_tools
 
 from caramos_convert import accounts, cut, install, journal, locks
+from caramos_convert.mint_upgrade import MintUpgrade
 from caramos_convert.view import OUR_FILES, View, ViewError
 
 STATE = "/var/lib/caramos"
 ASIDE = f"{STATE}/before-caramos"
 OFFICIAL = [f"{PARTS}/official-package-repositories.list", f"{PARTS}/official-source-repositories.list"]
+UPGRADE = MintUpgrade("xia", "deb http://packages.linuxmint.com zena main\n").record()
 HALF_THERE = {OTA: "install ok half-configured", COMMON: "install ok unpacked"}
 
 
@@ -87,9 +89,9 @@ class BeginTests(InstallCase):
     def test_mints_own_lists(self) -> None:
         """Only with an upgrade, and those that are there: the second one is of a person who wants the source code."""
         computer = self.computer(person=False)
-        self.assertEqual(self.moves(computer, {"codename": "xia"}), {OFFICIAL[0]: "mint"})
+        self.assertEqual(self.moves(computer, UPGRADE), {OFFICIAL[0]: "mint"})
         computer.write(OFFICIAL[1], "deb-src http://packages.linuxmint.com xia main\n")
-        self.assertEqual(self.moves(computer, {"codename": "xia"}), dict.fromkeys(OFFICIAL, "mint"))
+        self.assertEqual(self.moves(computer, UPGRADE), dict.fromkeys(OFFICIAL, "mint"))
 
     def test_leftovers_of_caramos_ota(self) -> None:
         for installed in ({}, {OTA: REMOVED}):
@@ -340,7 +342,7 @@ class FailureTests(InstallCase):
         zena = computer.read(OFFICIAL[0])
         for path in OFFICIAL:
             computer.write(path, "deb http://packages.linuxmint.com xia main\n")
-        made = install.begin(computer.view, NAMES, "cinnamon", computer.root, {"codename": "xia"})
+        made = install.begin(computer.view, NAMES, "cinnamon", computer.root, UPGRADE)
         install.sources.move(computer.root, made, {"mint"})
         computer.write(OFFICIAL[0], zena)
         self.assertEqual(computer.convert(), "upgraded-only")
@@ -354,7 +356,7 @@ class FailureTests(InstallCase):
         """The person has Mint's repository in a file of another name. "Nothing changed" would be wrong all the same."""
         computer = self.computer(fail=9)
         os.rename(computer.root / OFFICIAL[0][1:], computer.root / PARTS[1:] / "mint.list")
-        install.begin(computer.view, NAMES, "cinnamon", computer.root, {"codename": "xia"})
+        install.begin(computer.view, NAMES, "cinnamon", computer.root, UPGRADE)
         self.assertEqual(computer.convert(), "upgraded-only")
 
     def test_second_failure_with_packages_keeps_journal(self) -> None:
@@ -391,7 +393,7 @@ class FailureTests(InstallCase):
             made = install.begin(computer.view, NAMES, "cinnamon", computer.root)
             computer.write("/var/lib/dpkg/status", "what?\n")
             with unittest.mock.patch.dict(os.environ, computer.environment), \
-                 unittest.mock.patch.object(install, "_apt", return_value=False):
+                 unittest.mock.patch.object(install, "apt", return_value=False):
                 self.assertEqual(install.stage_caramos(computer.view, made, computer.root, computer.bar), "half")
         self.assertIsNotNone(journal.read(computer.root))
 

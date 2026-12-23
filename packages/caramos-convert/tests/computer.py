@@ -33,6 +33,8 @@ LOTUS_SOURCE, LOTUS_KEY = f"{PARTS}/fcitx5-lotus.list", "/etc/apt/keyrings/fcitx
 # What each package brings of the four files.
 FILES = {OTA: {PPA_SOURCE: "the PPA\n", PPA_KEY: "key of the PPA\n"},
          COMMON: {LOTUS_SOURCE: "Lotus\n", LOTUS_KEY: "key of Lotus\n"}}
+# Mint's own list.
+OFFICIAL = f"{PARTS}/official-package-repositories.list"
 RELEASE, LEDGER = "/etc/caramos-release", "/var/lib/caramos-ota/migrations.json"
 PERSONS = {
     f"{PARTS}/lotus.list": "deb [signed-by=/etc/apt/keyrings/lotus.gpg] https://fcitx5-lotus.pages.dev/apt/noble noble main\n",
@@ -49,13 +51,13 @@ base = os.environ["QA_COMPUTER"]
 root, status = f"{base}/root", f"{base}/root/var/lib/dpkg/status"
 with open(f"{base}/plan") as file:
     plan = json.load(file)
-packages = {}
+packages, versions = {}, {}
 with open(status) as file:
     for stanza in file.read().split("\\n\\n"):
         fields = dict(line.split(": ", 1) for line in stanza.splitlines())
         if fields:
-            packages[fields["Package"]] = fields["Status"]
-before = dict(packages)
+            packages[fields["Package"]], versions[fields["Package"]] = fields["Status"], fields["Version"]
+before, old = dict(packages), dict(versions)
 program, words, names, options, view = os.path.basename(sys.argv[0]), iter(sys.argv[1:]), [], {}, ""
 for word in words:
     if word in ("-c", "-o"):
@@ -95,9 +97,13 @@ def write(path, text):
 def put(name, state):
     for path, text in plan["files"].get(name, {}).items():
         missed = name in before and options.get("DPkg::Options::") != "--force-confmiss"
+        # As its older version had it, so nobody has changed it.
+        if there(path) and open(root + path).read() == plan["was"].get(path):
+            missed = False
+            os.unlink(root + path)
         if not path.startswith("/etc/") or not (there(path) or missed):
             write(path, text)
-    packages[name] = state
+    packages[name], versions[name] = state, plan["new"].get(name, versions.get(name, "1"))
     if name == "caramos-settings-common" and state == "install ok installed" and not there(plan["ledger"]):
         if not there(plan["release"]):
             write(plan["ledger"], plan["seeded"])
@@ -108,10 +114,16 @@ try:
         stage = json.load(file).get("stage")
 except (FileNotFoundError, ValueError):
     stage = None
-question = program == "apt-cache" or "check" in names or any(
+question = program == "apt-cache" or {"check", "download"} & set(names) or any(
     word in options for word in ("-s", "--print-uris", "--print-architecture", "--verify"))
-# What installing them would bring.
-coming = [name for name in [*names[1:], *plan["brings"]] if not packages.get(name, "").endswith(" installed")]
+# What installing them would bring, and what would go: `gdebi-`.
+goes = [name[:-1] for name in names[1:] if name.endswith("-")]
+goes += plan["replaced"] if "cinnamon" in names else []
+goes = [name for name in goes if packages.get(name, "").endswith(" installed")]
+names = [name for name in names if not name.endswith("-")]
+brings = plan["brings"] if any(name.startswith("caramos-") for name in names) else []
+coming = [name for name in [*names[1:], *brings] if not packages.get(name, "").endswith(" installed")]
+newer = [name for name in names[1:] if name not in coming and versions[name] != plan["new"].get(name, versions[name])]
 with open(f"{base}/calls", "a") as file:
     file.write(json.dumps({
         "command": [program, *sys.argv[1:]],
@@ -121,7 +133,7 @@ with open(f"{base}/calls", "a") as file:
         "stage": stage,
         "accounts": there("/var/lib/caramos/accounts.json"),
         "there": [path for path in plan["watched"] if there(path)],
-        "question": question,
+        "question": bool(question),
         "journal": there("/var/lib/caramos/converting"),
         "mark": there("/run/caramos-convert/converted"),
         "locked": held("/var/lib/caramos-ota/lock"),
@@ -130,12 +142,13 @@ with open(f"{base}/calls", "a") as file:
 code = 0
 if program == "apt-cache":
     for name in names[1:]:
-        print(f"Package: {name}\\nVersion: 1\\nRecommends: {', '.join(plan['recommends'].get(name, []))}\\n")
+        print(f"Package: {name}\\nVersion: {plan['new'].get(name, 1)}\\nRecommends: {', '.join(plan['recommends'].get(name, []))}\\n")
 elif "-s" in options:
     print("".join(f"Inst {name} (1 CaramOS [all])\\n" for name in coming), end="")
-    print("".join(f"Remv {name} [1]\\n" for name in plan["removes"]), end="")
+    print("".join(f"Inst {name} [1] (2 Mint [all])\\n" for name in newer), end="")
+    print("".join(f"Remv {name} [1]\\n" for name in [*plan["removes"], *goes]), end="")
 elif "--print-uris" in options:
-    for name in coming:
+    for name in [*coming, *newer]:
         if not os.path.exists(f"{view}/archives/{name}.deb"):
             print(f"'http://ppa.example/{name}.deb' {name}.deb 1000 MD5Sum:0")
     print("After this operation, 10.0 MB of additional disk space will be used.")
@@ -152,10 +165,13 @@ elif "--download-only" in options:
         print("E: Failed to fetch http://ppa.example/vlc.deb  Connection failed", file=sys.stderr)
         code = 100
     else:
-        for name in coming:
+        for name in [*coming, *newer]:
             open(f"{view}/archives/{name}.deb", "w").close()
         # What somebody else does to the computer while we download.
         packages.update(plan["meanwhile"])
+elif "download" in names:
+    import shutil
+    shutil.copy(f"{base}/{names[1]}.deb", ".")
 elif names == ["update"]:
     if not view:
         time.sleep(plan["slow_update"])
@@ -189,7 +205,10 @@ elif names == ["check"]:
 elif program == "apt-get" and "--fix-broken" not in options:
     percent = [0, 50.4, 97.6]
     time.sleep(plan["slow_install"])
-    if "--reinstall" not in options and plan["fail"]:
+    if "--no-remove" in options and goes:
+        percent, code = percent[:1], 100
+        print("E: Packages need to be removed but remove is disabled.", file=sys.stderr)
+    elif "--reinstall" not in options and plan["fail"]:
         plan["fail"] -= 1
         save()
         percent, code = percent[:2], 100
@@ -197,19 +216,21 @@ elif program == "apt-get" and "--fix-broken" not in options:
             put(name, state)
         print("E: Sub-process /usr/bin/dpkg returned an error code (1)", file=sys.stderr)
     else:
-        for name in names[1:] if "--reinstall" in options else [*names[1:], *plan["brings"]]:
-            if packages.get(name) != "install ok installed" or "--reinstall" in options:
+        for name in names[1:] if "--reinstall" in options else [*names[1:], *brings]:
+            if packages.get(name) != "install ok installed" or "--reinstall" in options or name in newer:
                 put(name, "install ok installed")
+        for name in goes:
+            del packages[name]
         for name, state in plan["again"].items() if "--reinstall" in options else ():
             packages[name], code = state, 100
     if "APT::Status-Fd" in options:
         with open(int(options["APT::Status-Fd"]), "w") as file:
             file.writelines(f"pmstatus:vlc:{number:.4f}:Unpacking\\n" for number in percent)
-if packages != before:
+if (packages, versions) != (before, old):
     with open(f"{status}.new", "w") as file:
         for name, state in packages.items():
             needs = f"Depends: {plan['depends'][name]}\\n" if name in plan["depends"] else ""
-            file.write(f"Package: {name}\\nStatus: {state}\\nArchitecture: all\\nVersion: 1\\n{needs}\\n")
+            file.write(f"Package: {name}\\nStatus: {state}\\nArchitecture: all\\nVersion: {versions.get(name, 1)}\\n{needs}\\n")
     os.replace(f"{status}.new", status)
 sys.exit(code)
 """
@@ -230,7 +251,7 @@ class Computer:
         machines.mint(self.root)
         self.write("/etc/passwd", "root:x:0:0::/root:/bin/sh\nlan:x:1000:1000:Lan:/home/lan:/bin/bash\n")
         (self.root / "home/lan").mkdir(parents=True)
-        self.write(f"{PARTS}/official-package-repositories.list", "deb http://packages.linuxmint.com zena main\n")
+        self.write(OFFICIAL, "deb http://packages.linuxmint.com zena main\n")
         for name in ("etc/apt/keyrings", "usr/share/keyrings", "var/cache", "var/lib/dpkg"):
             (self.root / name).mkdir(parents=True, exist_ok=True)
         (self.root / locks.DPKG_LOCK).touch(mode=0o640)
@@ -242,7 +263,8 @@ class Computer:
         self.watched = [*PERSONS, PPA_SOURCE, PPA_KEY, LOTUS_SOURCE, RELEASE, LEDGER]
         self.plan(fail=fail, leaves=leaves or {}, again=again or {}, stuck=stuck, mark=mark, files=FILES, brings=BRINGS,
                   unmet=False, release=RELEASE, ledger=LEDGER, watched=self.watched, seeded="seeded", depends={},
-                  recommends={}, removes=[], meanwhile={}, fetch=0, purge=0, slow_install=0, slow_update=0, slow_fetch=0)
+                  recommends={}, removes=[], new={}, was={}, replaced=[], meanwhile={}, fetch=0, purge=0, slow_install=0,
+                  slow_update=0, slow_fetch=0)
         (base / "bin").mkdir()
         for name in ("apt-get", "apt-mark", "apt-cache", "dpkg"):
             program = base / "bin" / name
@@ -265,11 +287,11 @@ class Computer:
         path.write_text(json.dumps(plan | changes), encoding="utf-8")
 
     def packages(self, states: dict[str, str], depends: dict[str, str] | None = None,
-                 provides: dict[str, str] | None = None) -> None:
+                 provides: dict[str, str] | None = None, versions: dict[str, str] | None = None) -> None:
         """dpkg's status, instead of the one that is there."""
         text = ""
         for name, state in states.items():
-            text += f"Package: {name}\nStatus: {state}\nArchitecture: all\nVersion: 1\n"
+            text += f"Package: {name}\nStatus: {state}\nArchitecture: all\nVersion: {(versions or {}).get(name, 1)}\n"
             for field, values in (("Depends", depends or {}), ("Provides", provides or {})):
                 text += f"{field}: {values[name]}\n" if name in values else ""
             text += "\n"
@@ -278,6 +300,10 @@ class Computer:
     def states(self) -> dict[str, str]:
         text = self.read("/var/lib/dpkg/status")
         return dict(re.findall(r"^Package: (.*)\nStatus: \S+ \S+ (.*)$", text, re.MULTILINE))
+
+    def versions(self) -> dict[str, str]:
+        text = self.read("/var/lib/dpkg/status")
+        return dict(re.findall(r"^Package: (.*)\nStatus: .*\nArchitecture: .*\nVersion: (.*)$", text, re.MULTILINE))
 
     def convert(self, edition: str = "cinnamon") -> str:
         """The stage as the engine calls it: with a new journal, or with the one that is there."""

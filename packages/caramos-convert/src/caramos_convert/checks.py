@@ -13,6 +13,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import mint_upgrade
 from .offer import MINT, Offer, choose, input_methods
 from .view import Simulation, View, ViewError, whose
 
@@ -45,7 +46,7 @@ class Problem:
     solver           apt's own words
     offline          empty, or `clock` when the reason is the clock of this computer, which is behind
     battery          the charge in percent
-    live, metered    empty
+    live, metered, mint-target  empty
     """
 
     code: str
@@ -61,11 +62,14 @@ def run_checks(view: View, edition: str, root: Path | None = None) -> list[Probl
     return _examine(view, edition).problems
 
 
-def look(view: View, edition: str, release: str, *, timeshift: str) -> tuple[Offer, list[str]]:
-    """The offer for this computer, and the packages to fetch and install when the person says yes: none when a problem
-    came before them. `edition` and `release` come from support.sh: `cinnamon`, `22.3`."""
+def look(view: View, edition: str, release: str, codename: str = mint_upgrade.CODENAME, *, timeshift: str
+         ) -> tuple[Offer, list[str]]:
+    """The offer for this computer, and CaramOS's packages to fetch and install when the person says yes: none when a
+    problem came before them. What else has to come first is in view.ahead, and its plan in view.upgrade. `edition`,
+    `release` and `codename` come from support.sh: `cinnamon`, `22.1`, `xia`."""
     view.release = release
-    found = _examine(view, edition)
+    mint_upgrade.use(view, None)
+    found = _examine(view, edition, "" if release == MINT else codename)
     offer = Offer(
         edition=edition,
         release=release,
@@ -109,7 +113,8 @@ class _Found:
         self.problems.append(Problem(code, detail, code not in WARNINGS))
 
 
-def _examine(view: View, edition: str) -> _Found:
+def _examine(view: View, edition: str, codename: str = "") -> _Found:
+    """`codename`: of a Mint that has to go to 22.3 first."""
     found = _Found([], [], [], Simulation(), {})
     root = view.root
     if _live(root):
@@ -131,7 +136,7 @@ def _examine(view: View, edition: str) -> _Found:
     if broken:
         found.add("dpkg-broken", broken)
     if room:
-        _packages(view, edition, found)
+        _packages(view, edition, codename, found)
         too_full = _too_full(root, found.simulation)
     for folder, needed, free in too_full:
         found.add("disk", f"{folder} {needed} {free}")
@@ -143,35 +148,55 @@ def _examine(view: View, edition: str) -> _Found:
     return found
 
 
-def _packages(view: View, edition: str, found: _Found) -> None:
-    """Whether the sources answer, and whether the packages can come from them."""
-    result = view.update()
+def _packages(view: View, edition: str, codename: str, found: _Found) -> None:
+    """Whether the sources answer, and whether the packages can come from them. An older Mint has its own sources read for
+    Mint's data only: what counts then are the new ones, so an old mirror that is gone hinders nobody who has the data."""
+    view.update()
+    error = ""
+    if codename and found.states:
+        try:
+            mint_upgrade.plan(view, codename)
+        except mint_upgrade.MintUpgradeError as other:
+            found.add(other.code)
+            return
+        except ViewError as words:
+            error = str(words)
+    result = view.updated
     if result.offline:
         found.add("offline", "clock" if result.clock else "")
         return
     for address in result.failed:
         found.add("source" if _needed(address, view.addresses()[address]) else "foreign-source", address)
-    if found.states:
+    if error:
+        if not _explained(found):
+            found.add("solver", error)
+    elif view.upgrade and not _explained(found) and not mint_upgrade.leads_to_target(view):
+        found.add("mint-target")
+    elif found.states:
         found.names, found.skipped, simulation = choose(view, edition)
-        found.simulation = view.with_sizes(simulation, found.names)
+        found.simulation = view.with_sizes(simulation, [*view.ahead, *found.names])
         _solution(view, edition, found)
 
 
+def _explained(found: _Found) -> bool:
+    """Whether something is in the list already whose consequence an error of apt is."""
+    return any(problem.code in ("source", "dpkg-broken") for problem in found.problems)
+
+
 def _solution(view: View, edition: str, found: _Found) -> None:
-    """What speaks against the packages that would come. When apt finds no way, and something is in the list already that
-    explains it, apt's words would only name the consequence."""
-    explained = any(problem.code in ("source", "dpkg-broken") for problem in found.problems)
+    """What speaks against the packages that would come."""
+    explained = _explained(found)
     simulation = found.simulation
     meta = f"mint-meta-{edition}"
     if meta in found.names:
-        alone = view.simulate([meta], sizes=False)
+        alone = view.simulate([*view.ahead, meta], sizes=False)
         if not set(alone.removals) <= set(view.allowed_removals) or alone.error and not explained:
             found.add("no-meta", meta)
             return
     held = {name for name, (want, _) in found.states.items() if want == "hold"}
     if simulation.error and held:
         # apt only says that something is held. What it would change without the holds are the names.
-        free = view.simulate(found.names, ignore_holds=True, sizes=False)
+        free = view.simulate([*view.ahead, *found.names], ignore_holds=True, sizes=False)
         simulation = simulation if free.error else free
     changed = [name for name in (*simulation.installs, *simulation.upgrades, *simulation.removals) if name in held]
     if changed:

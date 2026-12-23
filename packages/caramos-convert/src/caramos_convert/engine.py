@@ -5,7 +5,7 @@ at a start of the computer caramos-convert-resume.service, with --boot.
     ask       the person, in the window (dialogue.py). A yes from a terminal is in answer.json (cli.py)
     fetch     the packages, into the private cache
     snapshot  a Timeshift copy, when the person wants one
-    mint      a Mint 22.0 to 22.2 goes to 22.3 (Task 5)
+    mint      a Mint 22, 22.1 or 22.2 goes to 22.3, with Mint's own steps (mint_upgrade.py)
     caramos   the files in the way move aside, and the packages come (install.py)
     finish    the checks, and the end of this package (finish.py)
 
@@ -31,11 +31,12 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
-from . import checks, cli, dialogue, finish, install, journal, locks, stopping, texts, timeshift
+from . import checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, stopping, support, texts, timeshift
 from .boot_guard import BootGuard
 from .checks import Offer
 from .finish import CACHE, result
-from .journal import CARAMOS_STAGE, FINISH_STAGE, JOURNAL, MINT_STAGE, Journal
+from .journal import FINISH_STAGE, JOURNAL, MINT_STAGE, Journal
+from .mint_upgrade import MintUpgrade, MintUpgradeError
 from .offer import MINT
 from .view import View, ViewError
 
@@ -44,8 +45,6 @@ log = logging.getLogger("caramos_convert")
 LOG = Path("var/log/caramos-convert.log")
 # Of a failure in the middle, for "Chi tiết".
 LAST_LINES: collections.deque[str] = collections.deque(maxlen=40)
-_HERE = Path(__file__).resolve().parent
-SUPPORT = _HERE.parents[1] / "support/support.sh" if _HERE.parent.name == "src" else Path("/usr/lib/caramos-convert/support.sh")
 SYSTEM_UPDATE = "caramos-ota-system-update.service"
 # How often something is looked at again that another program has to end first.
 PAUSE = 2
@@ -74,7 +73,8 @@ INHIBITED = {"vi": "Máy đang chuyển sang CaramOS", "en": "This computer is b
 
 @dataclasses.dataclass
 class Found:
-    """What a look has found: the message for the person, and what the install needs beside it."""
+    """What a look has found: the message for the person, and what the install needs beside it. `upgrade` is the plan of
+    Mint's own upgrade, for the journal."""
 
     offer: dict
     names: list[str]
@@ -84,18 +84,6 @@ class Found:
     def fits(self, yes: str) -> bool:
         """Whether this is still the offer that somebody agreed to."""
         return cli.offer_digest(self.offer) == yes and not texts.stops(self.offer)
-
-
-# -- Mint's own upgrade: Task 5 brings it --------------------------------------------------------------------------------
-def plan_upgrade(view: View, codename: str) -> dict:
-    """The plan for the journal's `upgrade`, made before the offer, with view.allowed_removals set to what it removes."""
-    raise NotImplementedError(f"no upgrade from {codename} yet")
-
-
-def upgrade_mint(view: View, journal: Journal, root: Path, progress: Callable[[int, int], None]) -> str:
-    """The stage `mint`. Empty when the computer is on 22.3 now and the journal's stage is `caramos`, else the code of the
-    result: `half` with the journal still there, `undone` or `upgraded-only` without."""
-    raise NotImplementedError("the stage mint")
 
 
 # -- looking -----------------------------------------------------------------------------------------------------------
@@ -110,32 +98,25 @@ def examine(view: View, say: Callable[[Mapping], None]) -> Found | dict:
     """What this computer would become. A result instead when it is refused, or when a conversion was cut here already."""
     root = view.root
     try:
-        code, edition = _support(root, 'caramos_convert_support "$1" "$(dpkg --print-architecture)"').split()
+        code, edition = support.ask(root, 'caramos_convert_support "$1" "$(dpkg --print-architecture)"').split()
         if code != "ok":
-            return result(code, _support(root, f"caramos_convert_refusal {code}"))
+            return result(code, support.ask(root, f"caramos_convert_refusal {code}"))
         if edition == "-":
             return result("half")
-        release, codename = _support(root, 'caramos_convert_release "$1"').split()
+        release, codename = support.release(root)
         while True:
             if checks.busy(root):
                 say(WAIT)
                 while checks.busy(root):
                     time.sleep(PAUSE)
                 say(LOOKING)
-            upgrade = None if release == MINT else plan_upgrade(view, codename)
-            offer, names = checks.look(view, edition, release, timeshift=timeshift.state(root))
+            offer, names = checks.look(view, edition, release, codename, timeshift=timeshift.state(root))
             # What another program was installing meanwhile seemed to be broken.
             if not checks.busy(root):
-                return Found(_message(offer), names, edition, upgrade)
+                return Found(_message(offer), names, edition, view.upgrade.record() if view.upgrade else None)
     except Exception:
         log.exception("the look failed")
         return result("internal")
-
-
-def _support(root: Path, call: str) -> str:
-    """What a function of support.sh prints."""
-    command = ["sh", "-c", f'. "$0"; {call}', str(SUPPORT), "" if root == Path("/") else str(root)]
-    return subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, text=True, check=False).stdout.strip()
 
 
 def _message(offer: Offer) -> dict:
@@ -281,7 +262,7 @@ class Engine:
         self._progress("fetch", 0)
         try:
             with stopping.at_once():
-                self.view.fetch(install.wanted(found.names, found.edition), self._bar("fetch"))
+                mint_upgrade.fetch(self.view, install.wanted(found.names, found.edition), self._bar("fetch"))
         except (OSError, ViewError) as error:
             log.error("the download stopped: %s", error)
             return result("fetch-failed", str(error))
@@ -295,6 +276,13 @@ class Engine:
             if not isinstance(again, Found) or not again.fits(yes):
                 return again
             self._inhibit(held)
+            try:
+                # A newer version of something has come out since the download began.
+                if again.offer["download_bytes"]:
+                    with stopping.at_once():
+                        mint_upgrade.fetch(self.view, install.wanted(again.names, again.edition), self._bar("fetch"))
+            except (OSError, ViewError) as error:
+                return result("fetch-failed", str(error))
             try:
                 made = install.begin(self.view, again.names, again.edition, self.root, again.upgrade)
             except ViewError as error:
@@ -369,11 +357,10 @@ class Engine:
         """What the journal says is still to do. `held` ends right before the result is shown."""
         code = ""
         try:
-            self.view.release = self._release(made)
+            self.view.release = support.release(self.root)[0]
             if made.stage == MINT_STAGE:
                 self._progress("mint", self.done)
-                code = upgrade_mint(self.view, made, self.root, self._bar("mint"))
-                self.view.release = MINT
+                code = self._upgrade_mint(made)
             if not code and made.stage != FINISH_STAGE:
                 self._progress("caramos", self.done)
                 code = install.stage_caramos(self.view, made, self.root, self._bar("caramos"))
@@ -388,26 +375,34 @@ class Engine:
             return self._failed()
         return result(code, "" if code == "converted" else "\n".join(LAST_LINES))
 
+    def _upgrade_mint(self, made: Journal) -> str:
+        """The stage `mint`. Empty when the computer is on 22.3 now and the stage `caramos` can begin, else the code of the
+        result."""
+        try:
+            mint_upgrade.run(MintUpgrade.of(made.upgrade), self.view, made, self.root, self._bar("mint"))
+        except MintUpgradeError as error:
+            return error.code
+        return ""
+
     def _refresh(self, made: Journal) -> None:
         """Make the view anew and fetch what is missing: after a power cut its files can be empty, and no stage gets out of
         that by itself. Without a network the work goes on with what is there."""
-        self.view.release = self._release(made)
+        self.view.release = support.release(self.root)[0]
+        mint_upgrade.use(self.view, MintUpgrade.of(made.upgrade) if made.stage == MINT_STAGE else None)
         with stopping.at_once():
             try:
-                self.view.prepare(release=self.view.release)
-                self.view.update()
-                # Those of a journal that could not be read are found by the stage, from the lists.
+                if made.names or self.view.release == MINT:
+                    self.view.prepare(release=self.view.release)
+                    self.view.update()
+                else:
+                    mint_upgrade.again(self.view, made, self.root)
+                    self._spans_of(made)
+                # Those of another journal that could not be read are found by the stage, from the lists.
                 if made.names:
-                    self.view.fetch(install.wanted(made.names, made.edition), lambda *_: None)
-            except (OSError, ViewError) as error:
+                    mint_upgrade.fetch(self.view, install.wanted(made.names, made.edition), lambda *_: None)
+            except (OSError, ViewError, MintUpgradeError) as error:
                 log.warning("nothing new from the network: %s", error)
             self.view.sync()
-
-    def _release(self, made: Journal) -> str:
-        """Of the Mint that this is now. After the stage `mint` it is 22.3."""
-        if made.stage != MINT_STAGE:
-            return MINT
-        return _support(self.root, 'caramos_convert_release "$1"').partition(" ")[0]
 
     # --- what is held meanwhile
 

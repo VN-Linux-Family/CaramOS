@@ -5,8 +5,7 @@ CaramOS rồi mở lên. Thiết kế: mục 4.6 của [design.md](../../docs/ca
 các việc: [plan-phase-3.md](../../docs/caramos-1.7-packages/plan-phase-3.md).
 
 **Chưa phát hành, và chưa chuyển thử máy thật hay máy ảo nào.** Trong test, gói đi hết đường từ lúc hỏi tới lúc máy là
-CaramOS, kể cả khi mất điện giữa chừng. Mint 22, 22.1 và 22.2 thì chưa được: phần đưa máy lên 22.3 chưa có, nên người
-dùng chỉ thấy báo lỗi, còn máy không đổi gì.
+CaramOS, kể cả khi mất điện giữa chừng, và kể cả khi máy phải lên Linux Mint 22.3 trước.
 
 ## Máy nào chuyển được
 
@@ -40,8 +39,8 @@ phải một gói riêng; thiếu tên này thì apt báo lỗi trước khi ng�
 `/etc/os-release`, gỡ ra cũng không trả lại. Gặp máy như vậy, `support.sh` xem phiên bản của gói `base-files` để biết là
 Mint bản nào, và gói `mint-info-…` nào đang có để biết là Cinnamon hay Xfce.
 
-Khi Mint có bản 22.x mới, thêm bản đó vào `caramos_convert_answer` và `caramos_convert_release`, vào câu trả lời `mint-new` và vào `tests/machines.py`,
-rồi ra bản mới của gói này.
+Khi Mint có bản 22.x mới, thêm bản đó vào `caramos_convert_answer` và `caramos_convert_release`, vào câu trả lời
+`mint-new` và vào `tests/machines.py`, rồi ra bản mới của gói này.
 
 ## Xem trước khi hỏi
 
@@ -65,6 +64,28 @@ Những điều dễ sai khi sửa phần này:
 - Chương trình mà người dùng đặt để chạy trước mỗi lần cài thì apt chạy cả khi chỉ xem trước. `LOOK` tắt chúng cho mọi
   lệnh, trừ lệnh cài thật.
 
+## Lên Linux Mint 22.3 trước
+
+Các gói của CaramOS được làm cho Linux Mint 22.3, nên máy đang chạy 22, 22.1 hay 22.2 phải lên 22.3 trước.
+`mint_upgrade.py` làm đúng các bước nâng cấp của Mint, theo dữ liệu của chính Mint: gói `mint-upgrade-info` ghi sẵn danh
+sách kho mới, gói nào phải thêm, gói nào phải gỡ. Chương trình nâng cấp của Mint thì không gọi thẳng được: nó cần cửa sổ
+riêng, cần mạng giữa chừng, và bước nào lỗi thì nó lặng lẽ bỏ qua.
+
+- Kế hoạch được lập trước khi hỏi người dùng, rồi nằm luôn trong nhật ký chuyển đổi. Đừng lập lại giữa chừng: lúc đó máy
+  có thể đã tự nhận là 22.3, mà dữ liệu của Mint không có đường đi từ 22.3. Chỉ khi nhật ký hỏng, và máy chưa lên 22.3,
+  thì mới phải lập kế hoạch mới (`again`).
+- Mọi gói, của Mint lẫn của CaramOS, đều được tải về trước thay đổi đầu tiên.
+- Chỉ gỡ những gói người dùng đã được báo trước: gói trong danh sách `removals` của Mint, và phần cũ của chính những gói
+  đang nâng cấp, như `libcscreensaver0` mà Cinnamon 6.6 không cho ở chung. Gói nào một chương trình khác trên máy còn cần
+  thì ở lại. Kernel không đổi.
+- Danh sách kho cũ của Mint được cất vào `/var/lib/caramos/before-caramos/apt-mint/`, và chỉ được trả lại khi chưa gói nào
+  thay đổi. Sau đó thì không bao giờ: máy 22.3 mà dùng danh sách kho cũ sẽ hết nhận bản cập nhật, và apt không báo lỗi gì.
+- Đang dở giữa hai bản Mint thì kết quả là `half`: nhật ký ở lại để lần sau làm tiếp. Đã lên 22.3 mà không cài được
+  CaramOS thì là `upgraded-only`: máy là một máy Linux Mint 22.3 bình thường.
+
+Khi Mint ra bản mới hơn 22.3, `mint-upgrade-info` sẽ dẫn tới bản đó, và máy 22, 22.1, 22.2 dừng ngay ở bước xem trước
+(`mint-target`). Muốn chuyển tiếp được thì sửa `CODENAME`, `CINNAMON` và `NEEDED` ở đầu file.
+
 ## Cài các gói của CaramOS
 
 Người dùng đồng ý rồi thì máy mới bắt đầu đổi. Mất điện lúc nào cũng được: bật máy lên, gọi lại đúng hàm đó là làm tiếp.
@@ -85,8 +106,6 @@ Người dùng đồng ý rồi thì máy mới bắt đầu đổi. Mất đi�
 - **`undone` không có nghĩa là máy chưa đổi gì.** Gói của Ubuntu và của các kho khác đã vào máy trong lần cài đó thì ở lại:
   `dconf-cli`, `fcitx5`, Lotus, `vlc`… Tự gỡ gói đi rủi ro hơn nhiều so với để lại. File log `/var/log/caramos-convert.log`
   có một dòng `these packages came and stay` ghi tên từng gói.
-- Danh sách kho của bản Mint cũ (máy phải lên 22.3 trước) không bao giờ được trả lại, vì máy 22.3 dùng danh sách đó sẽ hết
-  nhận bản cập nhật mà không báo lỗi gì.
 - `locks.py` giữ khóa của `caramos-ota` để trung tâm cập nhật không chen vào giữa chừng, và là chỗ duy nhất gọi `dpkg`
   trực tiếp: `dpkg` không tự chờ khi chương trình khác đang cài, còn apt thì có.
 - `cut.py` đặt tên cho từng điểm ngay trước một lần ghi. Test cho tiến trình chết ở mọi điểm, chạy lại, rồi so với máy
@@ -160,12 +179,13 @@ Những điều dễ sai khi sửa phần này:
 
 - `make test`: dựng gói ngay trên máy rồi chạy test. Test cài và gỡ gói trong một hệ thống giả của
   `packages/caramos-desktop/tests`, nên chỉ chạy được trong bản checkout đầy đủ và không chạy bằng root. Cần
-  `debhelper`, `fakeroot`, `strace`, `gpg`, `gpg-agent`; test cửa sổ cần thêm `xvfb`, `python3-gi`, `gir1.2-gtk-3.0`,
-  `adwaita-icon-theme`, `librsvg2-common` (thiếu `xvfb` thì được bỏ qua, trừ trên GitHub). `tests/aptrepo.py` dựng kho
-  phần mềm nhỏ và một máy Mint giả cho apt thật chạy trên đó: địa chỉ kho là địa chỉ thật, nhưng apt đọc từ thư mục,
-  không ra mạng. `tests/computer.py` là máy giả nhẹ hơn, có apt và dpkg giả biết hỏng theo ý mình, cho những test phải
-  cài hàng chục lần. `tests/engines.py` thêm vào đó một người dùng giả: mỗi khi cửa sổ nhận tin gì thì trả lời theo kịch
-  bản của test.
+  `debhelper`, `fakeroot`, `strace`, `gpg`, `gpg-agent`, `python3-apt`; test cửa sổ cần thêm `xvfb`, `python3-gi`,
+  `gir1.2-gtk-3.0`, `adwaita-icon-theme`, `librsvg2-common` (thiếu `xvfb` thì được bỏ qua, trừ trên GitHub).
+  `tests/aptrepo.py` dựng kho phần mềm nhỏ và một máy Mint giả cho apt thật chạy trên đó: địa chỉ kho là địa chỉ thật,
+  nhưng apt đọc từ thư mục, không ra mạng. `tests/computer.py` là máy giả nhẹ hơn, có apt và dpkg giả biết hỏng theo ý
+  mình, cho những test phải cài hàng chục lần. `tests/engines.py` thêm vào đó một người dùng giả: mỗi khi cửa sổ nhận tin
+  gì thì trả lời theo kịch bản của test. `tests/data/mint-upgrade-info/` là dữ liệu thật của Mint, chép nguyên từ gói
+  `mint-upgrade-info` 1.3.0.
 - `make deb`: dựng trong container Ubuntu 24.04 và kiểm tra bằng lintian.
 
 Gói **không bao giờ** đưa lên PPA: máy Linux Mint chưa có PPA của CaramOS nên không ai thấy gói ở đó. Vì vậy Makefile

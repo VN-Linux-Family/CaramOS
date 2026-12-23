@@ -669,19 +669,35 @@ json.dump(values, open(store, "w"))
         _values, calls = self.run_script(dict(old))
         self.assertEqual([], calls)
 
+    def test_no_caramos_launcher_on_the_computer(self) -> None:
+        # xfce4-caramos-plugin is only recommended. Without it the default of 1.7.0, copied to a new account, runs a
+        # command that is not there: xfsettingsd showed an error window at every press of Super.
+        account = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "caramos-launcher"}
+        healed = {**account, "/commands/custom/<Alt>F1": "xfce4-popup-whiskermenu"}
+        values, calls = self.run_script(dict(account))
+        self.assertEqual((healed, self.XCAPE), (values, calls[-1]))
+        # Super given to a program of the user's own: Alt+F1 is healed all the same.
+        values, calls = self.run_script({**account, "/commands/custom/Super_L": "xfce4-appfinder"})
+        self.assertEqual({**healed, "/commands/custom/Super_L": "xfce4-appfinder"}, values)
+        self.assertEqual(["pkill"], [call[0] for call in calls])
+        # The system's defaults in use: a write would start shortcuts of the account's own.
+        system = {"/commands/default/<Alt>F1": "caramos-launcher"}
+        values, calls = self.run_script(dict(system))
+        self.assertEqual((system, self.XCAPE), (values, calls[-1]))
+
     def test_the_caramos_launcher_as_the_start_menu(self) -> None:
         # CaramOS Looks put the launcher on the panel (caramos-launcher --use launcher points Alt+F1 at it): xcape still
         # starts, or the Super key opens nothing (20/12).
         before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "caramos-launcher"}
-        values, calls = self.run_script(dict(before))
+        values, calls = self.run_script(dict(before), start="launcher")
         self.assertEqual(before, values)
         self.assertEqual(self.XCAPE, calls[-1])
         values, calls = self.run_script({"/commands/custom/override": "true",
                                          "/commands/custom/<Alt>F1": "caramos-launcher",
-                                         "/commands/custom/Super_L": "caramos-launcher"})
+                                         "/commands/custom/Super_L": "caramos-launcher"}, start="launcher")
         self.assertNotIn("/commands/custom/Super_L", values, "next to xcape, the menu would open and close at once")
         self.assertEqual(self.XCAPE, calls[-1])
-        values, calls = self.run_script({"/commands/default/<Alt>F1": "caramos-launcher"})
+        values, calls = self.run_script({"/commands/default/<Alt>F1": "caramos-launcher"}, start="whisker")
         self.assertEqual(self.XCAPE, calls[-1])
 
     def test_a_new_account_with_the_launcher_on_its_panel(self) -> None:

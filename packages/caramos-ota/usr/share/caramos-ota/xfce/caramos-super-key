@@ -9,7 +9,8 @@
 # have). At each login (/etc/xdg/autostart/caramos-xfce-super-key.desktop):
 # - Alt+F1 opens the Start menu where it still runs the applications menu or is not set;
 # - a Super_L shortcut that opens the Start menu goes: next to xcape, the menu would open and close at once;
-# - xcape starts.
+# - xcape starts, unless a Super_L shortcut of the user's own is left. This is looked at here only: Super given to a
+#   program during a session opens the program and the Start menu until the next login.
 # Someone who gave Alt+F1 to something else keeps it, and their Super_L shortcut, without xcape. Before the user's
 # first change of a shortcut Xfce uses the system defaults (commands/default), which CaramOS sets the same way
 # (migration 20261120100000, the ISO's xfce4-keyboard-shortcuts.xml).
@@ -71,6 +72,11 @@ start_menu_key() {
 
 # One xcape per user: two would send Alt+F1 twice, and the menu would open and close.
 pkill -u "$(id -u)" -x xcape 2>/dev/null
+# caramos-launcher is a command of xfce4-caramos-plugin, which is only recommended. Without it Alt+F1, copied from the
+# system's defaults, would bring up an error window at every press: Whisker's own command then.
+if [ "$(query -p '/commands/custom/<Alt>F1' 2>/dev/null)" = caramos-launcher ] && ! command -v caramos-launcher >/dev/null 2>&1; then
+    query -p '/commands/custom/<Alt>F1' -s "$MENU"
+fi
 # A Super_L shortcut that is still there is the user's own, and Xfce runs it for both Super keys: with xcape, one press
 # would open their program and the Start menu.
 [ -z "$(query -p /commands/custom/Super_L 2>/dev/null)" ] || exit 0

@@ -311,7 +311,8 @@ CaramOS Dev Build Modes:
   sudo ./build.sh --clean-cache    Xoá toàn bộ build cache/work tree
 
 Sửa một gói trong packages/: --quick, mất vài phút. Chỉ sửa một tệp trong config/includes.chroot: --overlay-only rồi
---repack-only. Bản Xfce: MINT_EDITION=xfce (qua sudo: sudo --preserve-env=MINT_EDITION), sau khi đã chạy
+--repack-only; lần đầu, hay sau khi xóa một tệp ở đó (chạy --clean-work trước), thì --quick.
+Bản Xfce: MINT_EDITION=xfce (qua sudo: sudo --preserve-env=MINT_EDITION), sau khi đã chạy
 make -C packages/xfce4-caramos-plugin deb trên máy mình. Để trống CARAMOS_TEST_N khi dựng thử.
 EOF
 }

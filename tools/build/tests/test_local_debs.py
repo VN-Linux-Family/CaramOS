@@ -577,6 +577,8 @@ class SameBuildEverywhereTests(unittest.TestCase):
         self.assertGreater(len(recipes), 10)
         for line in recipes:
             with self.subTest(recipe=line.strip()):
+                # Only a release in Docker sets two of them, to nothing (test_release_refuses_what_skips_a_check).
+                line = line.replace("\tCARAMOS_NOCHECK= CARAMOS_ISO_ANY= docker ", "\tdocker ") if "--release" in line else line
                 self.assertRegex(line, r"^\t(docker compose run --rm builder )?\$\(SUDO\) \./build\.sh( |$)")
 
     def test_make_hands_the_variables_over(self) -> None:
@@ -603,8 +605,9 @@ class SameBuildEverywhereTests(unittest.TestCase):
         # make refuses before it stamps: a refused release must not leave a stamped version behind in the tree.
         require_tools("make")
         with tempfile.TemporaryDirectory(prefix="caramos-release-") as name:
-            stamped = Path(name, "stamped")
-            for tool, script in (("sudo", 'shift\nexec "$@"'), ("docker", 'shift 4\nexec "$@"'),
+            stamped, given = Path(name, "stamped"), Path(name, "given")
+            note = f'echo "${{CARAMOS_NOCHECK-unset}}|${{CARAMOS_ISO_ANY-unset}}" > {given}'
+            for tool, script in (("sudo", 'shift\nexec "$@"'), ("docker", f'{note}\nshift 4\nexec "$@"'),
                                  ("stamp", f'echo "$*" >> {stamped}')):
                 stub = Path(name, tool)
                 stub.write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
@@ -627,6 +630,10 @@ class SameBuildEverywhereTests(unittest.TestCase):
                         self.assertFalse(stamped.exists(), result.stdout)
                         said = [line for line in result.stdout.splitlines() if "unset CARAMOS_NOCHECK CARAMOS_ISO_ANY" in line]
                         self.assertEqual(len(said), 1, result.stdout)
+            # Docker Compose takes a variable that is not set from a .env file, which make does not see. One that is set,
+            # also to nothing, wins over that file.
+            self.assertEqual(run([*make, "docker-release"]).returncode, 0)
+            self.assertEqual(given.read_text(encoding="utf-8"), "|\n")
             # A build for a test may use them.
             self.assertEqual(run([build, "--help"], CARAMOS_NOCHECK="1", CARAMOS_ISO_ANY="1").returncode, 0)
 

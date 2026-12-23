@@ -27,7 +27,7 @@ six of them, all with the same version:
 | `caramos-settings-common` | What both editions share: the defaults of a new account, the input method, memory and services, Firefox's policies, the menu, the steps that run once per account. |
 | `caramos-settings-cinnamon` | Cinnamon defaults: CaramOS's changes to Cinnamon and Nemo as patch files, the Start menu, Weather and Blur Overview, the session's login entries and shortcuts. |
 | `caramos-settings-xfce` | Xfce defaults: panel, Whisker menu, the dock and the tray inside the panel, shortcuts, Nemo as the file manager. |
-| `caramos-branding` | The system's name, the boot menu and the boot screen, the login screen, logos and wallpapers. |
+| `caramos-branding` | The system's name, the boot menu, the login screen, logos and wallpapers. It also chooses the boot screen: `caramos-khe`, whose files are in `packages/caramos-ota`, or this package's still one when that is missing. |
 
 The seventh, [`caramos-artwork`](../caramos-artwork/README.md), has the icons, the fonts, the pointer and the theme, more
 than 46,000 small files. It has a source and a version number of its own, so a release of CaramOS writes them again only

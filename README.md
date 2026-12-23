@@ -565,8 +565,9 @@ Sau lần build/prepare đầu tiên:
 - Sửa một gói (`packages/caramos-desktop`, `caramos-artwork`, `caramos-ota`...): `make quick`. Lệnh này dựng lại mọi
   gói, cài lại vào work tree và đóng ISO, thường mất vài phút. Lần đầu lâu hơn, vì `caramos-artwork` mất 5 tới 20 phút
   để dựng; sau đó bản `.deb` được giữ lại cho tới khi nguồn của nó đổi.
-- Chỉ sửa một tệp trong `config/includes.chroot/` (phiên chạy thử, trình cài đặt): `make overlay` rồi `make repack`,
-  nhanh hơn. `make overlay` không đụng tới các gói.
+- Chỉ sửa một tệp trong `config/includes.chroot/` (phiên chạy thử, trình cài đặt): khi đã có work tree từ `make quick`,
+  `make overlay` rồi `make repack` nhanh hơn. `make overlay` không đụng tới các gói, và không xóa gì: xóa hay đổi tên
+  một tệp ở đó thì `make clean-work` rồi `make quick`.
 
 ```bash
 make quick
@@ -587,7 +588,10 @@ make iso-only
 
 `make build` thì xóa `build/` khi xong: sau `make build` lại bắt đầu bằng `make quick`.
 
-Màn hình khởi động (Plymouth) nằm trong gói `caramos-branding` và trong initrd: sửa xong thì `make quick`.
+Màn hình khởi động (Plymouth) mà mọi người thấy là `caramos-khe`, nằm trong gói caramos-ota:
+`packages/caramos-ota/usr/share/plymouth/themes/caramos-khe/`. Gói `caramos-branding` chọn dùng nó, và có màn hình tĩnh
+`caramos` để dự phòng. Cả hai nằm trong initrd, nên sửa xong thì `make quick`. Trên máy đang dùng, chính
+`caramos-branding` dựng lại initrd, nên bản CaramOS đổi hình của `caramos-khe` phải có cả bản `caramos-branding` mới.
 
 Debug trong chroot:
 
@@ -654,10 +658,10 @@ Quy ước nhanh:
 | Muốn làm gì | Vị trí |
 |---|---|
 | Đổi một mặc định, theme, panel, tệp hệ thống | `packages/caramos-desktop/` (README của nó, mục "How content gets into a package"), rồi `make quick` |
-| Thêm ứng dụng vào ISO | `10-apps.recommends` của metapackage trong `packages/caramos-desktop/debian/caramos-desktop-*.d/` |
+| Thêm một ứng dụng có sẵn: vào ISO mới, và được cài cả trên máy đang chạy bằng gói ở lần cập nhật sau | `10-apps.recommends` của metapackage trong `packages/caramos-desktop/debian/caramos-desktop-*.d/` |
 | Đổi icon, font, theme | `packages/caramos-artwork/` |
 | Sửa trình cài đặt hay phiên chạy thử | `config/includes.chroot/` hoặc một hook, kèm một dòng trong `tools/build/image-files.tsv` |
-| Đưa thay đổi tới máy 1.x, tới khi bàn giao đạt 100% | thêm migration trong `packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/migrations/` ([docs/release-process.md](docs/release-process.md)) |
+| Đưa thay đổi tới máy 1.x, từ 1.7.0 tới khi bàn giao đạt 100% | thêm migration trong `packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/migrations/` ([docs/release-process.md](docs/release-process.md)) |
 | Phát triển/troubleshoot OTA | `packages/caramos-ota/` |
 | Sửa App Center | submodule `packages/caramos-app-center` (commit và push trong submodule trước) |
 | Sửa version ISO | `make release VERSION=x.y.z` (đóng dấu `scripts/config.sh`) |

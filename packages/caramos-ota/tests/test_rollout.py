@@ -309,6 +309,12 @@ class AskTests(Gate):
                               "accept": "application/json", "accept-encoding": "identity", "connection": "close"},
                              headers)
 
+    def test_the_address(self) -> None:
+        with mock.patch.dict(os.environ):
+            del os.environ[rollout.URL_ENV]
+            self.assertEqual("https://caramos.vietnamlinuxfamily.net/api/rollout", rollout.address())
+        self.assertEqual("https://caramos.vietnamlinuxfamily.net/api/rollout", rollout.URL)
+
     def test_not_connected_goes(self) -> None:
         answer = mock.Mock(side_effect=AssertionError("asked"))
         with mock.patch.dict(os.environ, {rollout.URL_ENV: ""}), mock.patch.object(rollout, "URL", ""):
@@ -421,8 +427,9 @@ class TableTests(Gate):
                 self.write(text)
                 broken(asker, "rollout.json is damaged", percent, group=0)
             self.fresh()
-            with mock.patch.object(rollout.tempfile, "mkstemp", side_effect=OSError(28, "No space left")):
-                broken(asker, "rollout.json cannot be written", percent, group=0)
+            if asker != SELF_UPDATE or percent is None:     # else the answer itself decides: test_a_full_disk
+                with mock.patch.object(rollout.tempfile, "mkstemp", side_effect=OSError(28, "No space left")):
+                    broken(asker, "rollout.json cannot be written", percent, group=0)
         broken(asker, "RuntimeError", RuntimeError("52:54:00:4a:00:01"), group=0)
 
     @each_asker
@@ -738,7 +745,7 @@ class FileTests(Gate):
         for failing in ("mkstemp", "replace"):
             holder = rollout.tempfile if failing == "mkstemp" else rollout.os
             with self.subTest(failing), mock.patch.object(holder, failing, side_effect=OSError(28, "No space left")):
-                self.expect(GO, SELF_UPDATE, 5, warns=True)
+                self.expect(WAIT, SELF_UPDATE, 5)
                 self.expect(GO, SELF_UPDATE, None, warns=True)
                 self.expect(UNREACHABLE, PACKAGES, 5, warns=True)
                 self.expect(GO, PACKAGES, 100)
@@ -747,6 +754,32 @@ class FileTests(Gate):
                 rollout.remember_wait(R, "rollout", state_file=self.path)
             self.assertEqual(before, self.path.read_text(encoding="utf-8"))
             self.assertEqual(["rollout.json"], [entry.name for entry in self.path.parent.iterdir()])
+
+    def test_a_full_disk(self) -> None:
+        """caramos-ota's own update has the site's answer in hand: only the memory of it is missing, so the computer
+        waits for its turn like any other, and the log says what was not written. A file that cannot be read stays an
+        error of the gate, and the packages and the handover start on a full disk only at 100%."""
+
+        with mock.patch.object(rollout.tempfile, "mkstemp", side_effect=OSError(28, "No space left")):
+            for percent, group, expected in ((1, 1, WAIT), (5, 5, WAIT), (5, 4, GO), (99, 99, WAIT), (99, 98, GO)):
+                with self.subTest(percent=percent, group=group):
+                    self.expect(expected, SELF_UPDATE, percent, group=group)
+                    self.assertEqual(["Rollout 1.7.0.2: the answer was not written down: rollout.json cannot be written "
+                                      "(OSError)"], self.warned)
+                    self.expect(GO, SELF_UPDATE, percent, group=group, manual=True)
+                    for asker in (PACKAGES, HANDOVER):
+                        self.expect(UNREACHABLE, asker, percent, group=0, warns=True)
+            self.expect(GO, SELF_UPDATE, 5, group=GateError("no group"), warns=True)
+            with mock.patch.object(rollout, "log_warn", side_effect=OSError(28, "No space left")):
+                self.assertFalse(self.decide(SELF_UPDATE, 5, group=50).go, "the log cannot be written either")
+            self.assertFalse(self.path.exists())
+            self.write("garbage")
+            self.expect(GO, SELF_UPDATE, 5, warns=True)
+        # The answer of now counts, not the higher one that the file still has.
+        self.fresh()
+        self.expect(GO, SELF_UPDATE, 100)
+        with mock.patch.object(rollout.tempfile, "mkstemp", side_effect=OSError(28, "No space left")):
+            self.expect(WAIT, SELF_UPDATE, 5, group=50)
 
     def test_a_log_that_cannot_be_written(self) -> None:
         """A full disk stops the log too: that is no error of the gate, and a stop still stops."""
@@ -777,7 +810,12 @@ class FileTests(Gate):
                 for asker in ASKERS:
                     self.expect(WAIT, asker, 0, group=0)
                     self.expect(GO, asker, 100)
-                    self.expect(GO if asker == SELF_UPDATE else UNREACHABLE, asker, 5, group=0, warns=True)
+                    # The site's answer is enough for caramos-ota's own update, when only the memory of it fails.
+                    self.expect(GO if asker == SELF_UPDATE else UNREACHABLE, asker, 5, group=0,
+                                warns=asker != SELF_UPDATE or name == "_load")
+                if name != "_load":
+                    self.fresh()
+                    self.expect(WAIT, SELF_UPDATE, 5, group=50)
 
     def test_an_answer_that_raises_does_not_open_a_stopped_release(self) -> None:
         self.expect(WAIT, SELF_UPDATE, 0)
@@ -1012,6 +1050,8 @@ class Computer:
             right = False                                        # a stop, whatever else is true
         elif said == 100:
             right = True
+        elif self.full and not self.broken and asker == SELF_UPDATE and said is not None:
+            right = self.group < said                            # the answer is in hand, though it is not written down
         elif self.broken or self.full:
             right = asker == SELF_UPDATE
             if said is not None and not self.full:

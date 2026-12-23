@@ -491,6 +491,18 @@ class BrokenGateTests(Computer):
             self.assertIsNone(self.update())
             self.assertEqual([], self.commands)
 
+    def test_a_full_disk_does_not_go_before_its_turn(self) -> None:
+        """5% and group 50, with no room to write the answer down: caramos-ota waits, and goes when its turn comes."""
+
+        with FakeLanding({RELEASE: 5}) as landing, \
+                mock.patch.object(rollout.tempfile, "mkstemp", side_effect=OSError(28, "No space left")):
+            os.environ[rollout.URL_ENV] = landing.rollout_url
+            self.assertIsNone(self.update())
+            self.assertEqual([], self.commands)
+            landing.rows[RELEASE] = 51
+            self.assertIsNone(self.update())
+            self.assert_updated()
+
 
 SET_NEXT = {"caramos-settings-common": "1.7.0.3-0caramos1", "caramos-desktop-cinnamon": "1.7.0.3-0caramos1",
             "libnew1": "2.0-1"}

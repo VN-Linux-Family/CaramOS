@@ -1,7 +1,8 @@
 # The handover from the migrations of CaramOS 1.x to the packages, against the real apt-get and dpkg: a 1.5.4 and a 1.6.0
 # computer of both editions, a power cut at every place, a start without a network after it, and what people did to their
 # computers (packages/caramos-desktop/tests/test_handover_apt.py). `make test` in pr-checks.yml runs one plain handover
-# for every pull request; the others run only when something that they test changes, and by hand before a release.
+# for every pull request; the others run only when something that they read changes (WorkflowTests there computes the
+# list and compares it with the paths), and by hand before a release.
 name: handover
 
 on:
@@ -9,88 +10,54 @@ on:
     branches: [main, caramos-1.7-packages]
     paths:
       - .github/workflows/handover.yml
-      - packages/caramos-desktop/Makefile   # make test-debs
-      - packages/caramos-desktop/data/known-checksums.tsv
-      - packages/caramos-desktop/data/leftovers/**
-      - packages/caramos-desktop/debian/**
-      - packages/caramos-desktop/lib/**
-      - packages/caramos-desktop/tools/maintscripts.py
-      - packages/caramos-desktop/tests/apt_root.py
-      - packages/caramos-desktop/tests/fakepkg.py
-      - packages/caramos-desktop/tests/handover_root.py
-      - packages/caramos-desktop/tests/harness.py
-      - packages/caramos-desktop/tests/realfiles.py
+      # Everything of it goes into the packages of the handover, or builds them, or is the test's computer.
+      - packages/caramos-desktop/**
+      - '!packages/caramos-desktop/tests/test_*.py'
       - packages/caramos-desktop/tests/test_handover_apt.py
-      - packages/caramos-ota/debian/control
-      - packages/caramos-ota/debian/install
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/apt.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/auto_update.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/cli.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/diskspace.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/handover.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/handover_download.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/own_apps.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_packages.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/rollout.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/unfinished.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/accounts_file.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/apt.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/cli.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/context.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/deferred.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/handover_step.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/leftovers.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/ledger.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/pending.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/registry.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/runner.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/seed.py
+      # What caramos-ota installs: the step and a start run in it, and a postinst runs its helper.
+      - packages/caramos-ota/debian/**
+      - packages/caramos-ota/etc/**
+      - packages/caramos-ota/lib/**
+      - packages/caramos-ota/usr/**
+      - packages/caramos-ota/tests/fake_landing.py
       - packages/xfce4-caramos-plugin/debian/changelog   # its version: caramos-settings-xfce breaks an older one
-      - tools/build/adoption/iso-seeds.tar.xz   # the files and the packages of the ISOs
-      - tools/build/adoption/seed_pack.py
+      # The stamp of the packages of the tests (make test-debs).
+      - packages/caramos-ota/tools/ppa-packages.py
+      - tools/build/stamp_test_build.py
+      # The files and the packages of the ISOs.
+      - tools/build/adoption/iso-seeds.tar.xz
+      - tools/build/adoption/*.py
+      # No case depends on these.
+      - '!**/*.md'
+      - '!**/debian/copyright'
+      - '!**/debian/copyright.d/**'
+      - '!**/*.lintian-overrides'
   push:
     branches: [main, caramos-1.7-packages]
     paths:
       - .github/workflows/handover.yml
-      - packages/caramos-desktop/Makefile   # make test-debs
-      - packages/caramos-desktop/data/known-checksums.tsv
-      - packages/caramos-desktop/data/leftovers/**
-      - packages/caramos-desktop/debian/**
-      - packages/caramos-desktop/lib/**
-      - packages/caramos-desktop/tools/maintscripts.py
-      - packages/caramos-desktop/tests/apt_root.py
-      - packages/caramos-desktop/tests/fakepkg.py
-      - packages/caramos-desktop/tests/handover_root.py
-      - packages/caramos-desktop/tests/harness.py
-      - packages/caramos-desktop/tests/realfiles.py
+      # Everything of it goes into the packages of the handover, or builds them, or is the test's computer.
+      - packages/caramos-desktop/**
+      - '!packages/caramos-desktop/tests/test_*.py'
       - packages/caramos-desktop/tests/test_handover_apt.py
-      - packages/caramos-ota/debian/control
-      - packages/caramos-ota/debian/install
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/apt.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/auto_update.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/cli.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/diskspace.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/handover.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/handover_download.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/own_apps.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_packages.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/rollout.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/unfinished.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/accounts_file.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/apt.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/cli.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/context.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/deferred.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/handover_step.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/leftovers.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/ledger.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/pending.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/registry.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/runner.py
-      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/seed.py
+      # What caramos-ota installs: the step and a start run in it, and a postinst runs its helper.
+      - packages/caramos-ota/debian/**
+      - packages/caramos-ota/etc/**
+      - packages/caramos-ota/lib/**
+      - packages/caramos-ota/usr/**
+      - packages/caramos-ota/tests/fake_landing.py
       - packages/xfce4-caramos-plugin/debian/changelog   # its version: caramos-settings-xfce breaks an older one
-      - tools/build/adoption/iso-seeds.tar.xz   # the files and the packages of the ISOs
-      - tools/build/adoption/seed_pack.py
+      # The stamp of the packages of the tests (make test-debs).
+      - packages/caramos-ota/tools/ppa-packages.py
+      - tools/build/stamp_test_build.py
+      # The files and the packages of the ISOs.
+      - tools/build/adoption/iso-seeds.tar.xz
+      - tools/build/adoption/*.py
+      # No case depends on these.
+      - '!**/*.md'
+      - '!**/debian/copyright'
+      - '!**/debian/copyright.d/**'
+      - '!**/*.lintian-overrides'
   workflow_dispatch:
 
 permissions:

@@ -730,11 +730,12 @@ class BootTests(HandoverTestCase):
             self.assertTrue(handover.boot_read_only(root))
         self.assertEqual([str(root / "boot")], asked)
 
-    def test_a_boot_without_hard_links_is_an_error(self) -> None:
+    def test_a_boot_without_hard_links_waits(self) -> None:
+        """With a code of its own: the statistics count these computers, and the person reads what to do."""
+
         computer = self.computer()
         computer.boot_without_links = True
-        with self.assertRaisesRegex(handover.HandoverError, "without hard links"):
-            computer.check()
+        self.assertEqual(handover.Wait("boot-fat", "/boot has no hard links"), computer.check())
         computer.boot_read_only = True      # that can pass
         self.assertEqual(handover.Wait("disk", "/boot read-only"), computer.check())
 

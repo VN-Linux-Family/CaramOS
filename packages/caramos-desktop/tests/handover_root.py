@@ -60,6 +60,15 @@ BRANDING, COMMON = "caramos-branding", "caramos-settings-common"
 PLUGIN = "xfce4-caramos-plugin"
 PLUGIN_VERSION = re.match(r"\S+ \((\S+)\)", (REPOSITORY / f"packages/{PLUGIN}/debian/changelog").read_text(
     encoding="utf-8"))[1]
+# Its Depends as shlibs wrote them for 2.21.0 (built in ubuntu:24.04): a library that the ISO has in an older version
+# would come along in the handover, and test_a_1_5_4_computer would name it.
+PLUGIN_DEPENDS = (
+    "libatk1.0-0t64 (>= 1.12.4), libc6 (>= 2.38), libcairo2 (>= 1.10.0), libgarcon-1-0 (>= 0.6.2), "
+    "libgdk-pixbuf-2.0-0 (>= 2.31.1), libglib2.0-0t64 (>= 2.79.0), libgtk-3-0t64 (>= 3.21.6), "
+    "libjson-glib-1.0-0 (>= 1.5.2), libnm0 (>= 1.24.0), libpango-1.0-0 (>= 1.14.0), "
+    "libpulse-mainloop-glib0 (>= 0.99.1), libpulse0 (>= 0.99.1), libwnck-3-0 (>= 43.0), libx11-6 (>= 2:1.2.99.901), "
+    "libxfce4panel-2.0-4 (>= 4.17.2), libxfconf-0-3 (>= 4.6.0), libxi6 (>= 2:1.2.99.4), libxrandr2 (>= 2:1.2.99.2), "
+    "caramos-ota, xfce4-panel")
 RELEASE = "1.7.0.2"      # HANDOVER_RELEASE of the step here; apt_root.version(2) is its packages'
 VERSION = version(2)
 FROM, LATER = "1.5.4", "1.6.0"      # the ISOs: every case starts from the first one, a few from the other
@@ -162,12 +171,12 @@ class HandoverPackages(Packages):
         return self.standin(ARTWORK, ARTWORK_VERSION, files)
 
     def plugin(self) -> Path:
-        """The real one is compiled: this one has the files that the ISO of 1.6.0 has of it."""
+        """The real one is compiled: this one has the files that the ISO of 1.6.0 has of it, and its Depends."""
 
         files = {path: (iso("xfce", LATER) / path.lstrip("/")).read_bytes()
                  for path, entry in seeds()[f"{LATER}-xfce"].files.items() if entry["owner"] == PLUGIN}
         assert files
-        return self.standin(PLUGIN, PLUGIN_VERSION, files)
+        return self.standin(PLUGIN, PLUGIN_VERSION, files, PLUGIN_DEPENDS)
 
     def standin(self, name: str, number: str, files: dict[str, object], depends: str = "") -> Path:
         key = ("standin", name, number, depends, *sorted(files))
@@ -447,6 +456,20 @@ fi
     @property
     def done(self) -> bool:
         return self.there(DONE)
+
+    def failures(self) -> list[str]:
+        """What tells the person at the login, or the statistics, that an update failed. Not boot-update-gave-up: it
+        stays after three starts, names that one update, and says nothing once the update is in."""
+
+        def read(name: str) -> dict[str, object]:
+            path = self.path(STATE, name)
+            return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+
+        last = read("state.json").get("auto_update") or {}
+        found = [f"state.json: {last}"] if last.get("outcome") == "failed" or last.get("failed") else []
+        if read("auto-update.json").get("outcome") == "failed":
+            found.append("auto-update.json says that the update failed")
+        return found
 
     @property
     def missing_at_login(self) -> list[str]:

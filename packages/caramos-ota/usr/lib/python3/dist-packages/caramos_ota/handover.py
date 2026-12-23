@@ -11,8 +11,8 @@ computer from the migrations to the caramos-desktop packages. Before anything ch
  5. the set (choose_set): every package of it by name (set_names), without `caramos-desktop-<edition>` when the
     metapackage would bring back an app somebody removed or cannot go in at all (H4); a held package that the set has
     to bring in or change → Wait("held", "<names>");
- 6. a read-only /boot → Wait("disk", "/boot read-only") (H18); one on which dpkg can replace no file is a
-    HandoverError (boot_without_links());
+ 6. a read-only /boot → Wait("disk", "/boot read-only") (H18); one on which dpkg can replace no file
+    (boot_without_links()) → Wait("boot-fat", "/boot has no hard links");
  7. room on the disks → Wait("disk", "<mount> <MiB>") (diskspace.detail).
 A Wait carries a code of auto_update.REASONS; its detail never leaves the computer. Every apt-get call here simulates,
 with --no-install-recommends: nothing is installed in this module, and nothing has changed when it raises.
@@ -65,9 +65,12 @@ ON, OFF, MISSING = "on", "off", "missing"
 ARTWORK = "caramos-artwork"
 COMMON = "caramos-settings-common"
 BRANDING = "caramos-branding"
+# caramos-settings-xfce breaks an old one, so the handover upgrades it; no package needs it.
+PLUGIN = "xfce4-caramos-plugin"
 NO_RECOMMENDS = ("--no-install-recommends",)
 ALLOW_HELD = ("--allow-change-held-packages",)
 BOOT_READ_ONLY = "/boot read-only"
+BOOT_NO_LINKS = "/boot has no hard links"
 
 # Written before apt starts and deleted after the done marker (Tasks 4, 5, 11). World-readable: the Update Center
 # runs as the person.
@@ -320,12 +323,6 @@ def boot_without_links(root: Path = Path("/")) -> bool:
     except OSError:      # no /boot, or a full one: that is not the question here
         pass
     return False
-
-
-def refuse_boot_without_links(root: Path = Path("/")) -> None:
-    if boot_without_links(root):
-        raise HandoverError("/boot is on a file system without hard links (FAT, as an EFI partition that is mounted "
-                            "at /boot): dpkg cannot replace the files of caramos-branding there")
 
 
 # Begun ----------------------------------------------------------------------------------------------------------
@@ -607,7 +604,10 @@ def check(step: Any, *, manual: bool) -> Set | Wait:
     if boot_read_only():
         log_info(f"Handover {release} waits: /boot is read-only")
         return Wait(auto_update.DISK, BOOT_READ_ONLY)
-    refuse_boot_without_links()
+    if boot_without_links():
+        log_info(f"Handover {release} waits: /boot is on a file system without hard links (FAT, as an EFI partition "
+                 "that is mounted at /boot): dpkg cannot replace the files of caramos-branding there")
+        return Wait(auto_update.BOOT_FAT, BOOT_NO_LINKS)
     shortages = room(chosen.installs)
     if shortages:
         log_info(f"Handover {release} waits: not enough room: {diskspace.detail(shortages)} MiB")

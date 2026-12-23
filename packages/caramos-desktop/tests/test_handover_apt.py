@@ -26,7 +26,8 @@ from pathlib import Path
 import fakepkg
 import handover_root
 import harness
-from apt_root import OTA, Engine, Repo, version
+import workflow_paths
+from apt_root import OTA, OTA_SOURCE, Engine, Repo, version
 from handover_root import (ARCHIVES, ARTWORK, BEGUN, BRANDING, CINNAMON, CINNAMON_NEWER, COMMON, DISTRIB, EDITIONS,
                            FROM, LATER, PLUGIN, RECORD, STATE, STEP, STEP_CUTS, TYPING, Cut, Day, HandoverRoot, Ran,
                            World, day_run, differences, meta, parts, places, prepare, record, settings, start, system,
@@ -35,7 +36,8 @@ from handover_root import (ARCHIVES, ARTWORK, BEGUN, BRANDING, CINNAMON, CINNAMO
 ALL_SWEEPS = os.environ.get("CARAMOS_SWEEPS") == "all"
 EVERY_CUT = os.environ.get("CARAMOS_CUTS") == "every"
 sweep = unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
-WORKFLOW = Path(__file__).resolve().parents[3] / ".github/workflows/handover.yml"
+TOP = workflow_paths.TOP
+WORKFLOW = TOP / ".github/workflows/handover.yml"
 
 NIGHT = Day(network=False)      # a start without a network
 AT_HOME = Day(sessions=("lan",), enabled=False)  # somebody presses "Cập nhật ngay"; automatic updates are off
@@ -84,6 +86,7 @@ def problems_of(root: HandoverRoot, *, without_meta: bool = False) -> list[str]:
     check = root.command("apt-get", "check", check=False)
     if check.returncode != 0:
         found.append(f"apt-get check: {check.stdout}{check.stderr}")
+    found += root.failures()
     automatic = set(root.command("apt-mark", "showauto").stdout.split())
     # As on the ISO: caramos-artwork alone. The panel's plugin was there before, and keeps the mark that it had.
     if (marked := automatic & {*wanted} - {PLUGIN}) != {ARTWORK}:
@@ -457,6 +460,30 @@ class CutTests(Case):
                     self.assert_handed_over(root, ran)
                     self.assertEqual("", differences(WANTED["at a start"], system(root)), ran.end)
 
+    def test_a_plugin_that_apt_took_away(self) -> None:
+        """The power goes in the unpack of the panel's plugin of Xfce, its file is damaged, and somebody installs an
+        app before the next check: apt takes the half-installed plugin away. Nothing needs it, but it was there: the
+        handover does not end without it. A start has no file of it, so it waits, and the next check brings it."""
+
+        cut = next(cut for cut in self.cuts("xfce", "at a start") if cut.label.startswith(f"in the unpack of {PLUGIN}"))
+        root = self.computer("xfce", prepared=True, points=True)
+        self.assertIs(True, root.run(prepare).value["ready"])
+        self.assertEqual(-9, root.run(start, NIGHT, cut=cut).code)
+        deb = next(root.path(ARCHIVES).glob(f"{PLUGIN}_*.deb"))
+        content = deb.read_bytes()
+        deb.write_bytes(content[:len(content) // 2].ljust(len(content), b"\0"))
+        self.assert_ended(root.run(start, NIGHT))
+        before = root.states().get(PLUGIN)
+        done = root.apt_get("install", "--reinstall", "gnome-calendar", check=False)
+        self.assertIsNone(root.states().get(PLUGIN), f"{before}: apt did not take it away: {done.stdout}{done.stderr}")
+        deb.unlink(missing_ok=True)
+        ran = root.run(start, NIGHT)
+        self.assert_ended(ran)
+        self.assertIn(f"Waiting: {STEP}: not-downloaded", ran.text, ran.end)
+        self.assertFalse(root.done, ran.end)
+        self.assertEqual([], typing(root), ran.end)
+        self.assert_handed_over(root, root.run(day_run, Day()))
+
     def test_a_package_that_the_install_does_not_name(self) -> None:
         """Somebody removed the Start menu's plugin of Xfce. caramos-settings-xfce needs it, so the handover brings it
         back, and mint-meta-xfce with it (design 4.5). The drive is full at its unpack, and dpkg goes on with the
@@ -672,13 +699,14 @@ class BootTests(Case):
 
     def test_a_boot_on_fat(self) -> None:
         """An EFI partition that somebody mounts at /boot. dpkg can replace no file there, so the handover does not
-        begin, and apt works as before."""
+        begin, says why, is no failed update, and apt works as before."""
 
         for work, how, prepared in ((start, {"network": False}, True), (update, {}, False)):
             root = self.computer(prepared=prepared)
             before = system(root)
             ran = root.run(work, Day(no_links=True, **how))
-            self.assertIn("/boot is on a file system without hard links", ran.text)
+            self.assertIn(f"Waiting: {STEP}: boot-fat", ran.text, ran.end)
+            self.assertEqual([], root.failures(), ran.end)
             self.assertEqual("", differences({**before, "state": 0}, {**system(root), "state": 0}), ran.end)
             root.apt_get("check")
 
@@ -944,17 +972,67 @@ class WorkflowTests(unittest.TestCase):
                                         check=False)
                 self.assertEqual(ends, result.returncode, result.stdout + result.stderr)
 
-    def test_the_workflow_runs_for_every_module_of_the_step(self) -> None:
-        """What the step loads and the test's computer replaces a path of: a change to one of them starts the
-        workflow, for a pull request and after its merge."""
+    def read_by_the_cases(self) -> set[str]:
+        """Every file of the repository that decides what the cases say: the modules of the tests and of caramos-ota
+        that they load, and everything of which the packages are made."""
 
-        text = WORKFLOW.read_text(encoding="utf-8")
-        for name in ("caramos_ota/handover", "caramos_ota/handover_download", "caramos_ota/unfinished",
-                     "caramos_ota/apt", "caramos_ota/own_apps", "caramos_ota/auto_update",
-                     "caramos_ota_update/handover_step", "caramos_ota_update/leftovers",
-                     "caramos_ota_update/accounts_file", "caramos_ota_update/runner", "caramos_ota_update/apt",
-                     "caramos_ota_update/seed"):
-            self.assertEqual(2, text.count(f"/dist-packages/{name}.py\n"), name)
+        ota = "packages/caramos-ota"
+        python = OTA_SOURCE / "usr/lib/python3/dist-packages"
+        helper = OTA_SOURCE / "usr/lib/caramos-ota/caramos-package-helper"      # the postinst scripts run it
+        step = [python / f"{name}.py" for name in (
+            "caramos_ota_update/handover_step", "caramos_ota_update/cli", "caramos_ota/cli", "caramos_ota/auto_update",
+            "caramos_ota/unfinished", "caramos_ota/handover_download")]
+        found = workflow_paths.imported([Path(__file__), OTA_SOURCE / "tests/fake_landing.py", helper, *step],
+                                        [Path(__file__).parent, TOP / "tools/build/adoption", python])
+        # What debian/install of caramos-ota names is in the package that the test's computer unpacks.
+        installed = {line.split()[0] for line in (OTA_SOURCE / "debian/install").read_text(
+            encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")}
+        found |= {name for name in workflow_paths.tracked(ota) if name.startswith(f"{ota}/debian/") or any(
+            name == f"{ota}/{path}" or name.startswith(f"{ota}/{path.rstrip('/')}/") for path in installed)}
+        found |= {name for name in workflow_paths.tracked("packages/caramos-desktop")
+                  if not name.startswith("packages/caramos-desktop/tests/test_")}
+        found |= {".github/workflows/handover.yml", "tools/build/adoption/iso-seeds.tar.xz",
+                  f"packages/{PLUGIN}/debian/changelog",
+                  # `make test-debs`: the stamp of the packages, and the list of the PPA that it writes.
+                  "tools/build/stamp_test_build.py", f"{ota}/tools/ppa-packages.py"}
+        return {name for name in found if not workflow_paths.NOT_READ.fullmatch(name)}
+
+    def test_the_workflow_runs_for_everything_that_the_cases_read(self) -> None:
+        """For a pull request and after its merge. The list is computed: a new import names itself."""
+
+        try:
+            found = self.read_by_the_cases()
+        except (OSError, subprocess.CalledProcessError) as error:
+            if os.environ.get("CI"):
+                raise
+            self.skipTest(f"not a git checkout: {error}")
+        ota = "packages/caramos-ota/usr/lib/python3/dist-packages"
+        for name in (f"{ota}/caramos_ota_update/desktop.py", f"{ota}/caramos_ota/manifest.py",
+                     f"{ota}/caramos_ota/apt.py", f"{ota}/caramos_ota_update/leftovers.py",
+                     f"{ota}/caramos_ota_update/seed.py", f"{ota}/caramos_ota/ppa_packages.json",
+                     "packages/caramos-ota/usr/lib/caramos-ota/caramos-package-helper",
+                     "packages/caramos-ota/tests/fake_landing.py", "packages/caramos-desktop/tests/apt_root.py",
+                     "packages/caramos-desktop/tests/realfiles.py", "packages/caramos-desktop/tools/maintscripts.py",
+                     "packages/caramos-desktop/data/own-files.tsv", "tools/build/adoption/seed_pack.py"):
+            self.assertIn(name, found, "the computed list has lost a part")
+        rules = workflow_paths.filters(WORKFLOW, "pull_request")
+        self.assertEqual(rules, workflow_paths.filters(WORKFLOW, "push"))
+        self.assertEqual([], sorted(name for name in found if not workflow_paths.matched(name, rules)))
+
+    def test_the_workflow_does_not_run_for_the_rest(self) -> None:
+        rules = workflow_paths.filters(WORKFLOW, "pull_request")
+        for name in ("packages/caramos-desktop/tests/test_defaults.py", "packages/caramos-desktop/README.md",
+                     "packages/caramos-ota/MIGRATIONS.md", "packages/caramos-ota/tests/test_stats.py",
+                     "packages/caramos-ota/debian/copyright", "docs/caramos-1.7-packages/design.md"):
+            with self.subTest(name=name):
+                self.assertFalse(workflow_paths.matched(name, rules))
+
+    def test_the_patterns_are_those_of_github(self) -> None:
+        rules = ["a/**", "!**/*.md", "a/b/x.md"]
+        for path, expected in (("a/b/c.py", True), ("a/c.md", False), ("a/b/x.md", True), ("b/c.py", False)):
+            with self.subTest(path=path):
+                self.assertEqual(expected, workflow_paths.matched(path, rules))
+        self.assertFalse(workflow_paths.matched("x/tests/sub/a.py", ["x/tests/*.py"]))
 
 
 if __name__ == "__main__":

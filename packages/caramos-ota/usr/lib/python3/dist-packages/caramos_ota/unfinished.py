@@ -12,7 +12,7 @@ they are still in /var/cache/apt/archives), and again in the new caramos-ota onc
 versions counts. It may
 - install, reinstall and upgrade packages of the PPA up to the version that the installed caramos-ota lists, with
   `apt-get --fix-broken install`, and bring in from Ubuntu or Mint what that needs, when `apt-get check` names no broken
-  package but CaramOS's;
+  package but CaramOS's. While a handover has begun it brings in what any broken package needs;
 - reinstall a package of the PPA that dpkg left half-installed while the dependencies are whole;
 - reinstall the App Center from its signed release (app_center.py), with dpkg alone, which works while apt refuses.
 It never removes a package, never changes caramos-ota or the App Center through apt, never goes above the list, never

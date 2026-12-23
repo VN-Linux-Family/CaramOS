@@ -794,7 +794,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 
 - **TC-REP-01** (P0 · VM · GĐ4a, 4b) Các trạng thái được báo đúng.
   - Bước: chạy qua các trạng thái "chờ" (GĐ4a: các mã của cổng phát dần; GĐ4b: từng lý do ở HO-04..11 và HO-27), "xong", và "lỗi" bằng cách cho preinst của gói thử thoát lỗi (biến `QA_FAIL_AT=preinst` trong gói thử).
-  - Mong đợi: báo cáo dùng trường `wait` đang có. Khi chờ, `wait` là mã lý do (`rollout`, `rollout-unreachable`, `not-published`, `not-downloaded`, `ppa-disabled`, `held`, `disk`, `apt-busy`, `overlayroot`, `in-use`...). Khi lỗi, `wait` là `failed`. Khi xong, không có `wait` và `version` là bản mới. Không có trường mới nào khác.
+  - Mong đợi: báo cáo dùng trường `wait` đang có. Khi chờ, `wait` là mã lý do (`rollout`, `rollout-unreachable`, `not-published`, `not-downloaded`, `ppa-disabled`, `held`, `boot-fat`, `disk`, `apt-busy`, `overlayroot`, `in-use`...). Khi lỗi, `wait` là `failed`. Khi xong, không có `wait` và `version` là bản mới. Không có trường mới nào khác.
 - **TC-REP-02** (P0 · VM · GĐ4a) Không có thông tin cá nhân.
   - Mong đợi: nội dung gửi đi chỉ có các trường đã liệt kê. Không có đường dẫn, tên người dùng, tên máy, IP nội bộ, log.
 - **TC-REP-03** (P0 · VM · GĐ4a) Dòng chữ trong `stats.conf` mô tả đúng những gì được gửi, kể cả các mã chờ mới.

@@ -230,7 +230,8 @@ def self_update_waits(candidate: str, reason: str) -> None:
     release = gate("release_of", candidate, default=candidate)
     gate("remember_wait", release, reason, default=None)
     if reason == auto_update.HELD:
-        held = f"caramos-ota is on hold: CaramOS {release} waits, the other CaramOS packages still update"
+        held = (f"caramos-ota is on hold: CaramOS {release} waits, and the other CaramOS packages update only as far as "
+                "this version lists them")
         log_info(held)
         print(f"{held}. To let it in: sudo apt-mark unhold caramos-ota")
     else:
@@ -337,7 +338,12 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str],
     log_info(f"OTA self-update before version: {installed or '(not installed)'}")
     decided, go, reason = self_update_gate(installed, repair=bool(together))
     if go and decided and ota_on_hold():
-        go, reason = False, auto_update.HELD    # no error, and the other packages of the PPA still update
+        go, reason = False, auto_update.HELD    # no error, and the other packages go on, as far as its list has them
+        if together:
+            broken = (f"Not completely installed, and only the caramos-ota that is held back repairs them: "
+                      f"{', '.join(sorted(together))}")
+            log_warn(broken)
+            print(f"Warning: {broken}")
     if not go:
         self_update_waits(decided, reason)
         return

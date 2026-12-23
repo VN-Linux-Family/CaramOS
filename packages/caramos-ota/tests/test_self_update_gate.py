@@ -259,6 +259,8 @@ class HeldTests(Computer):
         with mock.patch.object(cli, "repair_unfinished", return_value=(True, {"caramos-settings-common": NEW})):
             self.assertIsNone(self.update(repair=True))
         self.assertEqual([], self.commands)
+        self.assertIn("Warning: Not completely installed, and only the caramos-ota that is held back repairs them: "
+                      "caramos-settings-common\n", self.out.getvalue())
 
     def test_its_turn_has_not_come_either(self) -> None:
         self.held = {"caramos-ota"}

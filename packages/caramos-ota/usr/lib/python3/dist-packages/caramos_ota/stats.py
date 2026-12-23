@@ -24,7 +24,7 @@ What is sent
       was logged in, "battery", "gave-up", ...) or "failed". Computers that report an old version day after day (1.0.16
       on 2026-12-04) can then be told apart by the reason, which the counts could not show. From 1.7.0 also "rollout",
       "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled" and "held": a step of the update waits,
-      or caramos-ota itself does (its turn in the rollout has not come).
+      or caramos-ota itself does (its turn in the rollout has not come, or somebody holds it).
     Nothing else: no host name, user, network address or hardware. The site answers 204 (or 200).
 
 When

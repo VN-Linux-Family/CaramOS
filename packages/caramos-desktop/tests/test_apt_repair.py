@@ -8,7 +8,7 @@ of release 2 when dpkg was killed: in the preinst of one package of the set (QA_
 (1.7.0.2-0caramos2), or the next release (1.7.0.3), and the timer's `caramos-ota --check` runs once.
 
 Needs the built packages: $CARAMOS_DESKTOP_DEBS and $CARAMOS_OTA_DEB (`make test` gives both); skipped without them,
-failed in CI. `make test` runs seven of the states and the frozen Depends (few=... below); CARAMOS_SWEEPS=all runs them
+failed in CI. `make test` runs nine of the states and the frozen Depends (few=... below); CARAMOS_SWEEPS=all runs them
 all, about five minutes of processor time (.github/workflows/apt-repair.yml).
 """
 

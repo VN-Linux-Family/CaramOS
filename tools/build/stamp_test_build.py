@@ -10,13 +10,21 @@ today). A build with no upload uses N=0; `make upload-test` refuses N=0, so ~tes
 
 Stamping prepends one entry to each changelog and changes no existing byte. --auto takes N from CARAMOS_TEST_N
 (default 0) and stamps only while caramos-ota's newest real version is below <base>~, so it stops by itself once
-1.7.0 is released. Exit 0, or 2 on a bad N or a missing or bad changelog.
+1.7.0 is released. Exit 0, or 2 on a bad N, a missing or bad changelog, or a bad package list.
+
+A test build carries the package list of its own tree: when the tree has a real copy of caramos-ota's
+ppa_packages.json, every single package whose released changelog (in the repository it copies, or in the tree itself)
+is above its listed version, or not listed yet, goes in at that version; nothing goes down, and an UNRELEASED entry
+stays as it is. A package whose changelog is not there keeps its listed version, and so do fcitx5, opensc and veyon,
+whose binaries only the PPA's index names. A build that is not stamped (a release) keeps what git has.
 """
 
 from __future__ import annotations
 
 import argparse
 import email.utils
+import importlib.util
+import json
 import os
 import re
 import shutil
@@ -29,6 +37,9 @@ PACKAGES = ("caramos-ota", "caramos-desktop")
 OTA_CHANGELOG = "packages/caramos-ota/debian/changelog"
 DESKTOP_CHANGELOG = "packages/caramos-desktop/debian/changelog"
 NOT_COPIED = ("dist", "dist-testkit")
+PACKAGE_LIST = "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"
+# The one implementation of the list's numbers (raised, repository_versions), from this script's own repository.
+PPA_PACKAGES_TOOL = Path(__file__).resolve().parents[2] / "packages/caramos-ota/tools/ppa-packages.py"
 BULLET = "Test build from caramos-1.7-packages, not a release."
 ENV_N = "CARAMOS_TEST_N"
 
@@ -121,12 +132,45 @@ def _maintainer(changelog: Path) -> str:
     return match["maintainer"]
 
 
-def stamp_tree(tree: Path, n: int, *, auto: bool) -> dict[str, str]:
+def _ppa_packages():
+    spec = importlib.util.spec_from_file_location("ppa_packages_for_stamp", PPA_PACKAGES_TOOL)
+    if spec is None or spec.loader is None:
+        raise ValueError(f"cannot load {PPA_PACKAGES_TOOL}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def raised_list(tree: Path, top: Path) -> bytes | None:
+    """The new text of the tree's package list with the single packages of `top` raised, or None to leave it.
+
+    None when the tree has no real copy of the list (a build of caramos-desktop alone, whose caramos-ota folder holds
+    links into the repository) or when no number goes up."""
+    tree = Path(tree)
+    path = tree / PACKAGE_LIST
+    if not path.is_file() or path.resolve() != tree.resolve() / PACKAGE_LIST:
+        return None
+    tool = _ppa_packages()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        tool.rp.parse(data)
+        packages = tool.raised(data["packages"], tool.repository_versions(Path(top), {}))
+        if packages == data["packages"]:
+            return None
+        data["packages"] = packages
+        tool.rp.parse(data)
+    except (OSError, ValueError, RecursionError, tool.ToolError) as error:  # ReleasePackagesError is a ValueError
+        raise ValueError(f"cannot carry the package list into the test build: {error}") from error
+    return tool.render(data).encode("utf-8")
+
+
+def stamp_tree(tree: Path, n: int, *, auto: bool, top: Path | None = None) -> dict[str, str]:
     """Prepend a <base>~test<n>-0caramos1 entry to the two changelogs of `tree` that exist: package -> version.
 
     The desktop changelog must exist (it gives the base); with auto=True the caramos-ota one must too (it decides),
-    and while caramos-ota's newest real version is not below <base>~, nothing changes and the answer is {}. Every
-    check runs before the first write, so a refusal leaves both files as they were.
+    and while caramos-ota's newest real version is not below <base>~, nothing changes and the answer is {}. The
+    package list of the tree takes the single packages of `top` (default: the tree), see raised_list. Every check
+    runs before the first write, so a refusal leaves every file as it was.
     """
     tree = Path(tree)
     desktop = tree / DESKTOP_CHANGELOG
@@ -148,6 +192,7 @@ def stamp_tree(tree: Path, n: int, *, auto: bool) -> dict[str, str]:
         if named != package:
             raise ValueError(f"{_label(path)} is the changelog of {named}, not {package}")
         plan.append((package, path, _new_entry(package, version, _maintainer(path)).encode("utf-8")))
+    listing = raised_list(tree, tree if top is None else top)
     stamped = {}
     for package, path, entry in plan:
         old = path.read_bytes()
@@ -155,6 +200,12 @@ def stamp_tree(tree: Path, n: int, *, auto: bool) -> dict[str, str]:
         temporary.write_bytes(entry + old)
         os.replace(temporary, path)
         stamped[package] = version
+    if listing is not None:
+        path = tree / PACKAGE_LIST
+        temporary = path.with_name(path.name + ".stamp-test-build")
+        temporary.write_bytes(listing)
+        os.chmod(temporary, path.stat().st_mode & 0o7777)
+        os.replace(temporary, path)
     return stamped
 
 
@@ -245,7 +296,7 @@ def main(argv: list[str] | None = None) -> int:
         tree = args.tree
         if tree is None:
             tree = make_stamped_tree(args.repo, args.out, tuple(args.package))
-        stamped = stamp_tree(tree, n, auto=args.auto)
+        stamped = stamp_tree(tree, n, auto=args.auto, top=args.repo)
         if not stamped:
             ota = real_version(tree / OTA_CHANGELOG)
             print(f"not stamped: caramos-ota {ota} is not below {base_version(tree / DESKTOP_CHANGELOG)}~")

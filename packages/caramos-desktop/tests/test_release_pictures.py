@@ -100,6 +100,8 @@ class MakeTests(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
                 path.write_text(re.sub(r"^(License|Copyright): unconfirmed$", r"\1: GPL-3+", text,
                                        flags=re.MULTILINE), encoding="utf-8")
+        # check-release ends with ppa-packages.py --check: it reads this index, never the PPA.
+        (tree / "Packages").write_text("Package: fcitx5\nVersion: 1.0\nArchitecture: amd64\n", encoding="utf-8")
         for package, version in (("caramos-desktop", desktop_version), ("caramos-ota", ota_version)):
             if version:
                 changelog = tree / f"packages/{package}/debian/changelog"
@@ -117,7 +119,8 @@ class MakeTests(unittest.TestCase):
         tree = self.tree()
         for args in ([f"VERSION={RELEASE}"], []):
             with self.subTest(args=args):
-                result = self.make(tree, "packages/caramos-ota", "check-release", *args)
+                result = self.make(tree, "packages/caramos-ota", "check-release", *args,
+                                   f"PACKAGES_FILE={tree}/Packages")
                 output = result.stdout + result.stderr
                 self.assertNotEqual(result.returncode, 0, output)
                 self.assertEqual(reported(result.stdout), UNCONFIRMED, output)
@@ -126,7 +129,9 @@ class MakeTests(unittest.TestCase):
                 self.assertNotIn("prepare-release.py", output)
 
     def test_check_release_goes_on_when_confirmed(self) -> None:
-        result = self.make(self.tree(confirmed=True), "packages/caramos-ota", "check-release", f"VERSION={RELEASE}")
+        tree = self.tree(confirmed=True)
+        result = self.make(tree, "packages/caramos-ota", "check-release", f"VERSION={RELEASE}",
+                           f"PACKAGES_FILE={tree}/Packages")
         self.assertEqual(reported(result.stdout), set(), result.stdout + result.stderr)
         self.assertIn(f"./tools/prepare-release.py --check '{RELEASE}'", result.stdout)
 

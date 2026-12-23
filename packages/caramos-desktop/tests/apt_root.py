@@ -164,7 +164,7 @@ class Packages:
     def ppa_list(release: int) -> str:
         import json
 
-        return json.dumps({"schema": 1, "with_this_release": [*SET, *EDITION_ONLY],
+        return json.dumps({"schema": 1, "release": "1.7.0", "with_this_release": [*SET, *EDITION_ONLY],
                            "packages": {**{name: fcitx_version(release) for name in FCITX},
                                         BUSINESS: business_version(release)},
                            "may_remove": {}}, indent=1) + "\n"

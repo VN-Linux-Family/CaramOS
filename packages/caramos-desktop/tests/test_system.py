@@ -358,7 +358,7 @@ class ServiceTests(SystemCase):
         of `then` make of it. The copies are independent, so a few run at a time."""
         folder = tempfile.TemporaryDirectory(prefix="caramos-system-sweep-")
         self.addCleanup(folder.cleanup)
-        workers = min(4, len(os.sched_getaffinity(0)))
+        workers = harness.pool_workers(4)
         cuts: list[Cut] = []
         with ProcessPoolExecutor(workers) as pool:
             while not cuts or cuts[-1].killed:

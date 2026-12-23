@@ -609,7 +609,8 @@ class SimulationTests(ViewCase):
         self.machine.repositories[UBUNTU].add("needy", depends="nothere (>= 2)")
         self.machine.publish()
         error = self.view().simulate(["needy"]).error
-        self.assertRegex(error, r"^ needy : Depends: nothere \(>= 2\) but it is not installable\nE: Unable to correct problems")
+        self.assertRegex(error, r"^ needy : Depends: nothere \(>= 2\) but it is not installable\n"
+                                r"E: Unable to (correct problems|satisfy dependencies)")
 
     def test_sync_is_for_the_file_system_of_the_view(self) -> None:
         """os.sync() waits for every one, also for a network drive that does not answer. And nothing waits for ever: a

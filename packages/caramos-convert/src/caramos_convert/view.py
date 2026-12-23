@@ -538,7 +538,8 @@ def _words(result: subprocess.CompletedProcess[str]) -> str:
     """apt's own words about what went wrong."""
     text = result.stdout + result.stderr
     unmet = text.partition(UNMET)[2].partition("\nE: ")[0].splitlines()
-    errors = [line for line in text.splitlines() if line.startswith("E: ")]
+    # The solver of apt 3 gives its reasons on the indented lines below its error.
+    errors = re.findall(r"^E: .*(?:\n {3}.*)*", text, re.MULTILINE)
     said = [*(line for line in unmet if line.startswith(" ")), *errors] or [text.strip()]
     return without_credentials("\n".join(said)) or f"apt-get: {result.returncode}"
 

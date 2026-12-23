@@ -768,8 +768,13 @@ class BusyTests(RunTestCase):
     def test_busy_dpkg_repair_is_exit_75(self):
         self.packages(pkg("a", SECURITY))
         self.runner.on(("dpkg", "--audit"), (0, "half configured\n"))
-        self.runner.on(("--configure",), (2, "dpkg: error: dpkg frontend lock was locked by another process"))
-        self.assertEqual(su.run(), 75)
+        # The words of dpkg 1.22, then those of 1.23.
+        words = [f"dpkg: error: dpkg {lock} lock was locked by {holder} process with pid 7"
+                 for lock in ("frontend", "database") for holder in ("another", "/usr/bin/apt-get")]
+        self.runner.on(("--configure",), *((2, each) for each in words))
+        for each in words:
+            with self.subTest(each):
+                self.assertEqual(su.run(), 75)
 
     def test_ota_lock_of_another_run_is_exit_75(self):
         """An update that somebody started, or the conversion of a Linux Mint computer, installs packages between two of

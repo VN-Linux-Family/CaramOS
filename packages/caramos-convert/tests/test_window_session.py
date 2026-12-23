@@ -100,11 +100,42 @@ class InFront(base.WindowCase):
         left, top = window.get_position()
         self.assertEqual(left, 100)
         self.assertGreaterEqual(top, area.y)
-        self.assertLessEqual(top + window.get_size()[1], bottom)
+        # Where the button is on the screen: get_size() leaves the title bar out, and with it the last 47 pixels.
+        start = controller.buttons["start"]
+        button = start.get_allocation()
+        self.assertLessEqual(start.get_window().get_origin()[2] + button.y + button.height + base.window.MARGIN, bottom)
         # Only a new size moves it: the person may have put it over the edge.
         window.move(100, bottom - 50)
         base.pump()
         self.assertEqual(window.get_position()[1], bottom - 50)
+
+    def test_small_screens_scroll_and_keep_the_buttons(self) -> None:
+        """1024x600 with a panel, and 1366x768 at a scale of 2: the text scrolls, and the title bar, the text and the
+        buttons together are no higher than what the panel leaves."""
+        long = {**OFFER, "release": "22.1", "upgrade_first": True, "timeshift": "off",
+                "problems": [{"code": "battery", "detail": "34", "stops": False}]}
+        for height in (560, 344):
+            with self.subTest(height=height), mock.patch.object(
+                    base.window.Controller, "_area", return_value=mock.Mock(x=0, y=40, width=1024, height=height)):
+                controller, _ = self.make()
+                controller.handle(long)
+                base.pump()
+                self.assertLessEqual(controller.outer_height(), height)
+                bar = controller.scroll.get_vadjustment()
+                self.assertGreater(bar.get_upper(), bar.get_page_size())
+                self.assertGreater(bar.get_page_size(), 150)
+
+    def test_the_reminder_stays_in_front_of_what_opens_after_it(self) -> None:
+        """At the login Mint's welcome window opened on top of "Chưa chuyển xong", which was then only in the panel."""
+        with mock.patch.object(base.window, "application") as application, \
+                mock.patch.object(base.Gtk.Window, "set_keep_above") as above, \
+                mock.patch.object(base.window.GLib, "timeout_add_seconds") as later:
+            application.return_value.connect.side_effect = lambda _signal, activate: activate(None)
+            base.window.show({"type": "result", "ok": False, "code": "half", "detail": "", "way_back": ""})
+            self.assertEqual(above.call_args_list, [mock.call(True)])
+            # Only until the desktop has opened its own: the person can put another window over it.
+            later.call_args.args[1]()
+            self.assertEqual(above.call_args_list, [mock.call(True), mock.call(False)])
 
     def test_opens_where_the_desktop_puts_it(self) -> None:
         """Until the desktop has placed the window, GTK says it is at 0,0. With a panel at the top that is not a place on

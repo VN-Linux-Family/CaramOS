@@ -239,7 +239,7 @@ except OSError:
             self.assertRegex(log.output[0], rf"--configure -a: {code}\nhttps://example.org/deb\ndpkg: error$")
 
     def test_real_computer_has_no_root_option(self) -> None:
-        with unittest.mock.patch.object(locks, "run") as run, unittest.mock.patch.object(locks, "_frontend"):
+        with unittest.mock.patch.object(locks, "run") as run, unittest.mock.patch.object(locks, "frontend"):
             locks.dpkg(Path("/"), ["--audit"])
         self.assertEqual(run.call_args.args[0], ["dpkg", "--force-confdef", "--force-confold", "--audit"])
 

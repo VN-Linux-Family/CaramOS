@@ -2,8 +2,9 @@
 to answer.
 
 caramos-ota's lock keeps its checks and updates away: the package starts its timers when it is configured, and on a
-computer that has been on for a while they fire at once, between two of our steps. dpkg's lock is another one. apt waits
-for it by itself (DPkg::Lock::Timeout), so it is never held around apt; dpkg gives up at once, so dpkg() waits for it.
+computer that has been on for a while they fire at once, between two of our steps. dpkg's lock is another one, which apt
+and Update Manager take too. apt waits for it by itself (DPkg::Lock::Timeout), so it is never held around an apt that
+installs; dpkg gives up at once, so dpkg() waits for it.
 """
 
 from __future__ import annotations
@@ -89,7 +90,7 @@ def dpkg(root: Path, args: list[str], timeout: float = 600) -> subprocess.Comple
     where = [] if root == Path("/") else [f"--root={root}"]
     command = ["dpkg", *where, "--force-confdef", "--force-confold", *args]
     try:
-        with _frontend(root, timeout):
+        with frontend(root, timeout):
             return run(command, {**os.environ, **UNATTENDED, "DPKG_FRONTEND_LOCKED": "1"})
     except TimeoutError as error:
         log.error("%s: %s", " ".join(command), error)
@@ -98,12 +99,14 @@ def dpkg(root: Path, args: list[str], timeout: float = 600) -> subprocess.Comple
 
 def wait_for_dpkg(root: Path, timeout: float = 600) -> None:
     """Until no other program installs something. TimeoutError when one does so for longer than `timeout` seconds."""
-    with _frontend(root, timeout):
+    with frontend(root, timeout):
         pass
 
 
 @contextlib.contextmanager
-def _frontend(root: Path, timeout: float) -> Iterator[None]:
+def frontend(root: Path, timeout: float) -> Iterator[None]:
+    """Hold dpkg's lock. TimeoutError when another program has it for longer than `timeout` seconds. Nothing in this
+    process may open and close the file meanwhile, as checks.busy() does: the lock would be gone."""
     descriptor = os.open(root / DPKG_LOCK, os.O_RDWR | os.O_CREAT, 0o640)
     try:
         _wait(lambda: fcntl.lockf(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB), f"/{DPKG_LOCK}", timeout)

@@ -187,6 +187,8 @@ lần không xong thì nó thôi tự làm, người dùng đăng nhập vào s�
 Những điều dễ sai khi sửa phần này:
 
 - Chữ hiện trên màn hình khởi động (`BOOT_WORDS`) không được có dấu hỏi: Plymouth vẽ những chữ đó thành ô vuông.
+- Không có Plymouth thì câu đó chỉ có console. Font console của Mint thiếu phần lớn chữ Việt, nên engine đổi sang `Vietnamese-Fixed16` trước khi in.
+- Tin gửi cho cửa sổ không được quá 64 KB, cửa sổ bỏ cả tin dài hơn. "Chi tiết" vì vậy chỉ giữ 40 dòng, mỗi dòng 250 ký tự (`engine.short`).
 - Lúc gỡ gói thì các file Python của gói cũng mất. Mọi module phải được `import` ngay ở đầu `engine.py`.
 - Lúc đó file của dịch vụ cũng mất theo, nên `postrm` không được gọi `systemctl daemon-reload` khi dịch vụ còn chạy: systemd
   sẽ quay về giới hạn 90 giây mặc định rồi ngắt luôn lệnh `dpkg` đang gỡ gói.

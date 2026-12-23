@@ -31,6 +31,8 @@ MARGIN = 24
 ACCOUNTS = 3
 ACCOUNT_LINES_HEIGHT = 160
 LINE_LIMIT = 64 * 1024
+# So long after the login the reminder stays above what the desktop still opens.
+LOGIN_SECONDS = 30
 ICON = "system-software-update"
 # When the icon theme of the computer lacks one.
 INSTEAD = {ICON: "software-update-available-symbolic"}
@@ -223,7 +225,6 @@ class Controller:
         # GTK's overlay bar is hidden until the pointer moves: on 1024x600 nothing would show that there is more.
         self.scroll.set_overlay_scrolling(False)
         self.scroll.set_propagate_natural_height(True)
-        self.scroll.set_max_content_height(self._max_height())
         self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         for side in ("top", "bottom", "start", "end"):
             getattr(self.body, f"set_margin_{side}")(MARGIN)
@@ -263,14 +264,17 @@ class Controller:
         box.pack_start(image, False, False, 0)
 
     def _max_height(self) -> int:
-        screen = Gdk.Screen.get_default()
-        height = 768
-        if screen is not None:
-            display = screen.get_display()
-            monitor = display.get_primary_monitor() or display.get_monitor(0)
-            if monitor is not None:
-                height = monitor.get_workarea().height
-        return max(300, height - 180)
+        """What the title bar and the buttons of this page leave of the screen: more text than that scrolls."""
+        area = self._area()
+        if area is None:  # before the first showing
+            display = self.window.get_display()
+            area = (display.get_primary_monitor() or display.get_monitor(0)).get_workarea()
+        around = sum(box.get_preferred_height()[1] for box in (self.header, self.actions))
+        return max(100, area.height - around)
+
+    def outer_height(self) -> int:
+        """get_size() leaves out the title bar, which GTK draws here."""
+        return self.header.get_allocated_height() + self.window.get_size()[1]
 
     def _on_size(self, _window: Gtk.Window, _allocation: object) -> None:
         size = tuple(self.window.get_size())
@@ -290,7 +294,7 @@ class Controller:
         area = self._area()
         if area is not None:
             left, top = self.window.get_position()
-            highest = area.y + area.height - self.window.get_size()[1]
+            highest = area.y + area.height - self.outer_height()
             if top > max(area.y, highest):
                 self.window.move(left, max(area.y, highest))
         return GLib.SOURCE_REMOVE
@@ -558,6 +562,7 @@ class Controller:
             getattr(self, f"_page_{kind}")()
         self.body.show_all()
         self.actions.show_all()
+        self.scroll.set_max_content_height(self._max_height())
         self.window.resize(WIDTH, 1)
         if self.log_pages:
             log(f"page {self.page}")
@@ -790,6 +795,10 @@ def show(message: dict, *, on_retry: Callable[[], None] | None = None) -> int:
         controller = Controller(env=os.environ, send=lambda _answer: None, app=application, on_retry=on_retry)
         state["controller"] = controller
         controller.handle(message)
+        # Mint's welcome window opens at the login too, and later. Afterwards Xfce puts the window with the keyboard on top;
+        # to raise this one again would take the keyboard from somebody who types.
+        controller.window.set_keep_above(True)
+        GLib.timeout_add_seconds(LOGIN_SECONDS, lambda: controller.window.set_keep_above(False))
 
     app.connect("activate", activate)
     return app.run([sys.argv[0]])

@@ -12,6 +12,8 @@ import json
 import os
 import shutil
 import signal
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -27,7 +29,7 @@ from fakepkg import make_deb
 from harness import PATH
 from test_engine import RETRY, SNAPSHOT, EngineCase
 
-from caramos_convert import checks, cli, cut, engine, homes, rehearse, trial
+from caramos_convert import checks, cli, cut, engine, homes, locks, rehearse, trial
 from caramos_convert.changes import ADDED, CHANGED, REMOVED, Change
 from caramos_convert.view import View
 
@@ -147,11 +149,57 @@ class EngineTests(EngineCase):
             self.assertEqual(computer.run(), 0)
         self.assertEqual(computer.story().count("rehearse"), 2)
 
+    def install_of_somebody_else(self, computer: EngineComputer, seconds: float, *, writes: bool) -> None:
+        """Another dpkg at work from now on. It writes its status only at its end, and lets go of the lock then."""
+        program = ("import fcntl, os, sys, time\nlock = open(sys.argv[1], 'a')\nfcntl.lockf(lock, fcntl.LOCK_EX)\n"
+                   "print(flush=True)\ntime.sleep(float(sys.argv[3]))\n"
+                   "if sys.argv[4] == 'True': os.utime(sys.argv[2])\n")
+        other = subprocess.Popen([sys.executable, "-c", program, computer.root / locks.DPKG_LOCK,
+                                  computer.root / "var/lib/dpkg/status", str(seconds), str(writes)], stdout=subprocess.PIPE)
+        other.stdout.readline()
+
+    def test_an_install_begins_after_the_last_look(self) -> None:
+        """dpkg's status says nothing of it yet. The conversion waits for its end, sees another computer, and tries anew."""
+        computer = self.computer()
+        inhibit, begun = engine.Engine._inhibit, []
+
+        def meanwhile(*args: object) -> None:
+            inhibit(*args)
+            begun.append(args)
+            if len(begun) == 1:
+                self.install_of_somebody_else(computer, 1, writes=True)
+
+        with (unittest.mock.patch.object(engine.Engine, "_inhibit", meanwhile),
+              unittest.mock.patch.object(engine, "LOCK_SECONDS", 0.1)):
+            self.assertEqual(computer.run(), 0)
+        self.assert_twice(computer)
+        self.assertEqual(computer.story().count("window wait"), 1)
+        self.assert_converted(computer)
+
+    def test_an_install_that_goes_on_after_a_failure(self) -> None:
+        """What was half there may be the reason, so no package is blamed, and the next try waits for its end."""
+        computer = self.computer()
+        computer.plan(rehearsal=[["package vlc"]])
+        listen = rehearse._listen
+
+        def meanwhile(*args: object) -> list[str]:
+            found = listen(*args)
+            if found:
+                self.install_of_somebody_else(computer, 1, writes=False)
+            return found
+
+        with (unittest.mock.patch.object(rehearse, "_listen", meanwhile),
+              unittest.mock.patch.object(engine, "LOCK_SECONDS", 0.1)):
+            self.assertEqual(computer.run(), 0)
+        self.assert_twice(computer)
+        self.assertEqual(computer.story().count("window wait"), 1)
+
     def changes_of_somebody_else(self) -> dict[str, Callable[[EngineComputer], object]]:
         return {
             "a package": lambda computer: computer.packages(dict.fromkeys(computer.states(), INSTALLED) | {"mine": INSTALLED}),
             "an account": lambda computer: computer.write("/etc/passwd", computer.read("/etc/passwd") + "binh:x:1009:1009::/home/binh:/bin/sh\n"),
             "a source": lambda computer: computer.write("/etc/apt/sources.list.d/mine.list", "deb http://mine.example noble main\n"),
+            "a line of sources.list": lambda computer: computer.write("/etc/apt/sources.list", "deb http://mine.example noble main\n"),
         }
 
     def test_changed_while_a_good_one_ran(self) -> None:
@@ -504,6 +552,13 @@ class LookTests(LookCase):
         self.computer.write("/home/lan/Documents/a.odt", "years")
         self.logins["convert binh"] = {"/srv/family/photos.txt": None, "/home/lan/Documents/a.odt": "lost"}, {}
         self.assertEqual(["system /srv/family/photos.txt", "place lan /home/lan/Documents/a.odt"], self.look())
+
+    def test_a_name_that_is_no_utf_8(self) -> None:
+        """Its sentence has to reach the window: the engine ended there, and the window closed without a word."""
+        self.computer.write("/srv/anh\udce9.txt", "years")
+        self.computer.write("/home/lan/Documents/anh\udce9.txt", "years")
+        self.logins["convert binh"] = {"/srv/anh\udce9.txt": None, "/home/lan/Documents/anh\udce9.txt": None}, {}
+        self.assertEqual(["system /srv/anh\\xe9.txt", "place lan /home/lan/Documents/anh\\xe9.txt"], self.look())
 
     def test_the_way_back_touches_a_document(self) -> None:
         self.logins["back binh"] = {"/home/binh/Documents/thesis.odt": None}, {}

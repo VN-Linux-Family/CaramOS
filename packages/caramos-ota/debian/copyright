@@ -271,10 +271,10 @@ Comment: TEMPLATES holds three action files of https://github.com/linuxmint/cinn
 
 Files: usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261120100200_lunar_calendar/migration.py
        usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/lunar.py
-Copyright: unconfirmed
-License: unconfirmed
- The source of this calculation is not written down; it is being written anew. Both files were first committed on
- 2026-11-23, in commit 2c9b2908.
+Copyright: 2026 Vietnam Linux Family
+License: GPL-3+
+Comment: The lunar calendar in these files was written anew from the astronomy, because the source of the old
+ calculation was not recorded. tools/lunar in the repository makes their table and tests it.
 
 Files: po/xdg-desktop-portal-gtk/*
 Copyright: 2008-2019 Red Hat, Inc

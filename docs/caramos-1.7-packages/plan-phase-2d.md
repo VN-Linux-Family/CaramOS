@@ -125,7 +125,7 @@ Paths without a leading folder are under `packages/caramos-desktop/`.
 |---|---|---|---|---|
 | `running-dot` | `/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js` (cinnamon-common) | `20260803120000._build_app_group_with_running_dot` | `707ea08a…` → `413b18bfcd6f…` | `4270deb36495…` |
 | `wallpaper-collection` | `/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py` (cinnamon-common) | `20260804223346._patched_cinnamon_source` | `da48ffa6…` → `556020217a19…` | `9a1b52100928…` |
-| `lunar` (1) | `/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js` (cinnamon-common) | `20261120100200.patched` | `e7f77d90…` → `0364260d…` | `2b6d6e5c5fa5…` |
+| `lunar` (1) | `/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js` (cinnamon-common) | `20261120100200.patched` | `e7f77d90…` → `35e8fbac8b9a…` (until 23/12/2026 `0364260d…`) | `05f1738bdd98…` |
 | `lunar` (2) | `/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js` (cinnamon-common) | same | `1b2bff23…` → `b5942de451e7…` | `dbb4c4ebfae5…` |
 | `hidden-password` | `/usr/share/cinnamon/js/misc/inputMethod.js` (cinnamon-common) | `20261123120000.patched` | `4b830bca…` → `04875ca0aa40…` | `4a980855c531…` |
 | `tray-order` | `/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js` (cinnamon-common) | `20261124180000.patched` | `35978e3b…` → `093dcc0e…` | `0512eaeaeb33…` |
@@ -145,9 +145,12 @@ There is **no `tray-hover` patch**: on Mint's file caramos-ota's hover change is
 | Diff | sha256 of the form | Where |
 |---|---|---|
 | `tray-order/6.6/applet.js.1x-a0b92d13.patch` | `a0b92d130507…` | every 1.5.4 machine until its first Cinnamon update: the order patch, hook 0170's cap of 16 px and its centred icon |
-| `lunar/6.6/calendar.js.1x-a62b1b23.patch` | `a62b1b2387e8…` | 1.5.0 to 1.5.4.12: the lunar mark red |
-| `lunar/6.6/calendar.js.1x-93872e2a.patch` | `93872e2ac614…` | after migration 20261220120000: orange, the comment still says red |
+| none, see below | `a62b1b2387e8…` | `calendar.js`, 1.5.0 to 1.5.4.12: the lunar mark red |
+| none, see below | `93872e2ac614…` | `calendar.js` after migration 20261220120000: orange, the comment still says red |
+| none, see below | `0364260d50c9…` | `calendar.js` of 1.6.0 |
 | `mintreport-look/1.6/app.py.1x-d0557a7f.patch` | `d0557a7f…` | 1.5.4: the colour and v1_0_2's "CaramOS" for "Linux Mint" in two places |
+
+**The older calendars have no diff** (23/12/2026). The lunar calendar was written anew from the astronomy, because the source of the old calculation was not recorded, and no file of the tree holds the old one any more. `lunar/6.6/calendar.js.1x-blocks` lists the sha256 of the marked lines (`CARAMOS_LUNAR_START` to `END`) of each older form: when they match, the package takes the lines out, and the rest must be Mint's bytes, as after `patch -R`. `tools/build/tests/test_lunar_forms.py` makes the three forms out of git's history and checks that; the tests of the package use a calendar with made-up lines.
 
 A fifth changed file is no patch target: the window list's `settings-schema.json`, `2c0ca9ce7556…`, a whole-file copy from the overlay (Task 3 puts Mint's back).
 
@@ -201,9 +204,9 @@ The first two and the last are read from the 1.5.4 Cinnamon ISO; the third is `r
 | State | Files on disk |
 |---|---|
 | `new` | Mint's |
-| `iso-1.5.4` | today's patches: window list, backgrounds page, `applet.js` of the calendar, `inputMethod.js`; older forms: tray `a0b92d13`, `calendar.js` `a62b1b23`; `settings-schema.json` `2c0ca9ce`; Mint's: `panel.js`, Nemo action; `linuxmint.xml` missing |
+| `iso-1.5.4` | today's patches: window list, backgrounds page, `applet.js` of the calendar, `inputMethod.js`; older forms: tray `a0b92d13`, `calendar.js` `a62b1b23` (since 23/12/2026 one with made-up lunar lines); `settings-schema.json` `2c0ca9ce`; Mint's: `panel.js`, Nemo action; `linuxmint.xml` missing |
 | `ota-1.5.4.12` | the same with `panel.js` and the Nemo action patched |
-| `main` | the same with `calendar.js` `93872e2a` |
+| `main` (until 23/12/2026) | the same with `calendar.js` `93872e2a` |
 | `updated` | all eight exactly as today's patches leave them, `settings-schema.json` Mint's (a 1.x machine after a Cinnamon update) |
 | `unknown` | `iso-1.5.4` with one line of `calendar.js` changed by hand |
 

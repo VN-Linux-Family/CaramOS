@@ -6,6 +6,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import shutil
 import signal
 import tempfile
 import time
@@ -158,6 +159,34 @@ class CheckTests(FinishCase):
                               name: state}
                     computer.packages({key: value for key, value in states.items() if value}, DEPENDS)
                     self.assert_half(computer, name)
+
+    def test_half_there_whoever_it_is_from(self) -> None:
+        """Nothing needs vlc, and `apt-get check` is happy with a package that waits for its configuration."""
+        for name in ("vlc", "gimp"):
+            for state in ("install ok half-configured", "install ok triggers-pending", "install reinstreq half-installed"):
+                with self.subTest(name=name, state=state):
+                    computer = self.computer()
+                    states = dict.fromkeys(["mint-info-cinnamon", "caramos-convert", *CONVERTED, "cinnamon"], INSTALLED)
+                    computer.packages(states | {name: state}, DEPENDS)
+                    if "triggers-pending" in state:
+                        status = computer.read("/var/lib/dpkg/status")
+                        computer.write("/var/lib/dpkg/status", status.replace(state, f"{state}\nTriggers-Pending: /usr/x"))
+                    self.assert_half(computer, f"{name} is {'reinstreq' if 'reinstreq' in state else state.split()[2]}")
+
+    def test_app_that_was_left_out(self) -> None:
+        """It is not there, which is all right, and the result names it."""
+        computer = self.computer()
+        found = journal.read(computer.root)
+        found.names, found.left_out = [DESKTOP], {"vlc": "why"}
+        journal.write(computer.root, found)
+        states = dict.fromkeys(["mint-info-cinnamon", "caramos-convert", *CONVERTED, "cinnamon"], INSTALLED)
+        for state in (None, "deinstall ok config-files"):
+            computer.packages({key: value for key, value in (states | {"vlc": state}).items() if value}, DEPENDS)
+            twin = computer.copy()
+            code, host = self.finish(twin)
+            self.assertEqual((code, host.message["ok"], host.message["left_out"]), ("converted", True, ["vlc"]))
+            self.assertIsNone(twin.journal())
+            shutil.rmtree(twin.base)
 
     def test_a_held_package_is_whole(self) -> None:
         computer = self.computer()

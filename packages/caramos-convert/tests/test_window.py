@@ -517,6 +517,17 @@ class PageTests(WindowCase):
 class FixRoundTests(WindowCase):
     """The review of Task 3 (task-3-review.md): I1, I2, M1, M4, M6 and M7."""
 
+    def test_apps_that_were_left_out(self) -> None:
+        """One sentence on the page of a computer that is CaramOS: no other button, nothing that looks like an error."""
+        for apps in ([], ["hw-probe", "fastfetch"]):
+            controller, _ = self.make()
+            controller.handle({**CONVERTED, "left_out": apps})
+            self.assertEqual(controller.page, "converted")
+            self.assertEqual(set(controller.buttons), {"restart", "restart-later", "save-way-back"})
+            shown = [child.get_text() for child in controller.body.get_children() if isinstance(child, window.Gtk.Label)]
+            self.assertEqual([text for text in shown if "sudo apt install" in text],
+                             [texts.left_out(controller.lang, {"left_out": apps})] if apps else [])
+
     def test_timeshift_ending_changes_only_the_offer(self) -> None:
         """I1: "Mở Timeshift" looks again when Timeshift ends, and only while the offer is the open question."""
         def open_and_end(controller) -> None:

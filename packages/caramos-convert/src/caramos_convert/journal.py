@@ -44,8 +44,9 @@ class Move:
 @dataclass
 class Journal:
     """`id` is that of accounts.json, `names` are the packages to install, `starts` the starts of the computer that went on
-    with it, `upgrade` is the plan of Mint's own upgrade (None on 22.3), `moves` the files that move aside. Without `names`
-    it is what read() makes of a journal that cannot be read."""
+    with it, `upgrade` is the plan of Mint's own upgrade (None on 22.3), `moves` the files that move aside. `left_out` has
+    the recommended apps that could not be installed, each with the reason: they are not in `names` any more, so no later
+    try begins with them again. Without `names` it is what read() makes of a journal that cannot be read."""
 
     id: str
     stage: str
@@ -54,6 +55,7 @@ class Journal:
     starts: int = 0
     upgrade: dict | None = None
     moves: list[Move] = field(default_factory=list)
+    left_out: dict[str, str] = field(default_factory=dict)
 
 
 def read(root: Path) -> Journal | None:
@@ -82,7 +84,8 @@ def _parse(data: dict) -> Journal:
     from .sources import FOLDERS
 
     moves = [Move(move["from"], move["to"], move["kind"]) for move in data["moves"]]
-    found = Journal(data["id"], data["stage"], data["edition"], data["names"], data["starts"], data["upgrade"], moves)
+    found = Journal(data["id"], data["stage"], data["edition"], data["names"], data["starts"], data["upgrade"], moves,
+                    data["left_out"])
     if not (
         data["schema"] == SCHEMA
         and IDENT.fullmatch(found.id)
@@ -91,6 +94,7 @@ def _parse(data: dict) -> Journal:
         and isinstance(found.names, list) and found.names and all(isinstance(name, str) for name in found.names)
         and type(found.starts) is int
         and isinstance(found.upgrade, dict | None)
+        and isinstance(found.left_out, dict) and all(isinstance(why, str) for why in found.left_out.values())
         # A file of a kind that nobody knows would never move, and nobody would say so.
         and all(move.source.startswith("/") and ASIDE.fullmatch(move.to) and move.kind in FOLDERS for move in moves)
     ):
@@ -111,6 +115,7 @@ def write(root: Path, journal: Journal) -> None:
         "starts": journal.starts,
         "upgrade": journal.upgrade,
         "moves": [{"from": move.source, "to": move.to, "kind": move.kind} for move in journal.moves],
+        "left_out": journal.left_out,
     }
     cut.point("journal", root)
     replace_file(root / JOURNAL, json.dumps(data, indent=1) + "\n")

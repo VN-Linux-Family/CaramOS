@@ -109,6 +109,16 @@ Người dùng đồng ý rồi thì máy mới bắt đầu đổi. Mất đi�
   file đã cất được trả về chỗ cũ, giống từng byte. Có một trong các gói đó rồi thì là `half`: giữ nhật ký để lần sau làm
   tiếp. Các gói `caramos-…` khác không tính, vì một máy Mint có thể có sẵn, như App Center, hay `caramos-gtk-trim` còn lại
   sau khi gỡ CaramOS 1.6.
+- **Thiếu một ứng dụng đi kèm thì máy vẫn là đã chuyển xong.** Cài cả loạt hai lần không được thì `install.py` gỡ những gói
+  đang dở, cài riêng các gói CaramOS bắt buộc phải có, rồi thử từng ứng dụng một. Ứng dụng nào vẫn hỏng (`hw-probe`,
+  `fastfetch`…) thì bỏ qua: tên và lý do vào `left_out` của nhật ký chuyển đổi và vào một dòng `… is left out: …` của file
+  log, các lần chạy sau không thử lại nữa, trang cuối báo cho người dùng biết tên và lệnh để tự cài. Chỉ gỡ gói mới vào
+  máy trong lần chuyển này, không bao giờ gỡ thứ đã có từ trước; chính gói có từ trước bị dở thì kết quả vẫn là `half`.
+- `NO_APP` trong `install.py` ghi những gói bắt buộc. Trên bản Xfce có cả `xfce4-docklike-plugin`, `xfce4-caramos-plugin` và
+  `caramos-gtk-trim`: chúng chỉ nằm trong `Recommends` vì ngoài PPA không đâu có. Thêm một gói như vậy thì sửa cả ở đây,
+  test sẽ nhắc.
+- **Bản cập nhật sau không tự cài lại ứng dụng đã bỏ qua.** Khi nâng một gói, apt chỉ cài thêm những gì bản mới đề nghị lần
+  đầu, nên đừng hứa điều đó với người dùng.
 - **`undone` không có nghĩa là máy chưa đổi gì.** Gói của Ubuntu và của các kho khác đã vào máy trong lần cài đó thì ở lại:
   `dconf-cli`, `fcitx5`, Lotus, `vlc`… Tự gỡ gói đi rủi ro hơn nhiều so với để lại. File log `/var/log/caramos-convert.log`
   có một dòng `these packages came and stay` ghi tên từng gói.
@@ -132,7 +142,7 @@ một chương trình khác, chạy bằng tài khoản của người dùng. Ha
 - Bấm "Thử lại" thì danh sách gói được tải lại trước, thiếu file nào tải thêm file đó. Không có mạng thì cài bằng những
   gì đã có. Tải và cài luôn dùng chung một danh sách tên gói (`install.wanted`), vì lúc cài apt không được tải thêm.
 
-**Bước cuối** (`finish.py`) kiểm tra máy đã đúng là CaramOS chưa: đủ gói, bốn file nguồn và khóa đúng như trong gói, sổ
+**Bước cuối** (`finish.py`) kiểm tra máy đã đúng là CaramOS chưa: đủ gói, dpkg không còn gói nào dở dang, bốn file nguồn và khóa đúng như trong gói, sổ
 migration đã được đánh dấu, tên hệ thống đã đổi. Chưa đủ thì nhật ký ở lại để làm tiếp. Đủ rồi thì ghi đường quay về,
 xóa nhật ký, gỡ chính gói này, rồi mới báo cho người dùng. **Đừng gọi `dconf update` ở đây:** Cinnamon đang chạy sẽ thoát,
 người dùng mất phiên làm việc. Đã có `/var/lib/caramos-ota/dconf-update-pending`, lần khởi động sau sẽ làm.

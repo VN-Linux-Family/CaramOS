@@ -81,6 +81,14 @@ class TerminalTests(TogetherCase):
         self.assertIn(f"\n{title}\n{body}\n", said)
         self.assertIn(cli.WAY_BACK, said)
 
+    def test_app_that_was_left_out_is_named(self) -> None:
+        computer = self.computer(at_home=False)
+        computer.plan(bad={"vlc": ""})
+        code, said, _ = self.terminal(computer, "--yes")
+        self.assertEqual(code, cli.CONVERTED, said)
+        self.assertIn("\nRiêng vlc chưa cài được, lúc nào cần thì bạn mở terminal và chạy: sudo apt install vlc\n", said)
+        self.assertNotIn(texts.word("vi", "details"), said)
+
     def test_the_copy_that_the_answer_asks_for(self) -> None:
         """The snapshot flag of answer.json is what the engine does, from --yes and from typed answers alike."""
         for argv, typed, copy in ((["--yes"], "", True), (["--yes", "--no-snapshot"], "", False),

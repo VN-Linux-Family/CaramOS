@@ -76,7 +76,7 @@ def every_text(lang: str) -> list[str]:
     offer = {"input_methods": ["Bamboo (IBus)", "Unikey (Fcitx 5)"], "upgrade_first": True,
              "removes": ["synaptic", "gdebi"], "download_bytes": 850_000_000, "disk_bytes": 2_900_000_000,
              "problems": [{"code": code, "detail": DETAILS.get(code, ""), "stops": True} for code in CODES["problem"]]}
-    found = [texts.word(lang, key, command="x", path="/p", reason="r", stage="s", percent="1", names="n", it="i",
+    found = [texts.word(lang, key, command="x", path="/p", reason="r", stage="s", percent="1", names="n", it="i", packages="p",
                         download="d", space="s", size="z", release="22.1", name="n")
              for key in texts.WORDS[lang]]
     found += texts.changes(lang, "offline\nheld: firefox\n+ a\n- b\nremoves: c")
@@ -258,6 +258,17 @@ class CodeTests(unittest.TestCase):
                          texts.word("vi", "no-timeshift") + " Máy cũng ở lại Linux Mint 22.3, không về lại Linux Mint "
                                                             "22.1 được.")
         self.assertIn("cannot return to 22.0", texts.no_timeshift("en", {"upgrade_first": True, "release": "22.0"}))
+
+    def test_apps_that_were_left_out(self) -> None:
+        for message in ({}, {"left_out": []}, {"left_out": None}):
+            self.assertEqual(texts.left_out("vi", message), "")
+        message = {"left_out": ["hw-probe", "fastfetch"]}
+        self.assertEqual(texts.left_out("vi", message),
+                         "Riêng hw-probe và fastfetch chưa cài được, lúc nào cần thì bạn mở terminal và chạy: "
+                         "sudo apt install hw-probe fastfetch")
+        self.assertEqual(texts.left_out("en", message),
+                         "Everything is in place except hw-probe and fastfetch. To add what is missing later, open a "
+                         "terminal and run: sudo apt install hw-probe fastfetch")
 
     def test_terminal_answers(self) -> None:
         """I3 of the review: the same words are a yes or a no in both languages."""

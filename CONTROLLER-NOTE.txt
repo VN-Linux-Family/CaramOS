@@ -1,0 +1,1 @@
+From the controller, 23/12 16:39: PR #449 (3 T5, with sources.older_mint) is merged into caramos-1.7-packages (9116011b). Take the base in before your last test run.

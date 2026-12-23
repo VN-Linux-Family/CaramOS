@@ -121,7 +121,7 @@ question = program == "apt-cache" or {"check", "download"} & set(names) or any(
 # What installing them would bring, and what would go: `gdebi-`.
 goes = [name[:-1] for name in names[1:] if name.endswith("-")]
 goes += plan["replaced"] if "cinnamon" in names else []
-goes = [name for name in goes if packages.get(name, "").endswith(" installed")]
+goes = [name for name in goes if packages.get(name, " config-files").split()[-1] not in ("config-files", "not-installed")]
 names = [name for name in names if not name.endswith("-")]
 brings = plan["brings"] if any(name.startswith("caramos-") for name in names) else []
 coming = [name for name in [*names[1:], *brings] if not packages.get(name, "").endswith(" installed")]
@@ -145,6 +145,9 @@ code = 0
 if program == "apt-cache":
     for name in names[1:]:
         print(f"Package: {name}\\nVersion: {plan['new'].get(name, 1)}\\nRecommends: {', '.join(plan['recommends'].get(name, []))}\\n")
+elif "-s" in options and set(goes) & set(plan["needed"]) and brings:
+    print("E: Unable to correct problems, you have held broken packages.", file=sys.stderr)
+    code = 100
 elif "-s" in options:
     print("".join(f"Inst {name} (1 CaramOS [all])\\n" for name in coming), end="")
     print("".join(f"Inst {name} [1] (2 Mint [all])\\n" for name in newer), end="")
@@ -195,10 +198,20 @@ elif "--purge" in options:
         # Its postrm. The import takes as long as everything else here.
         import shutil
         shutil.rmtree(f"{root}/var/cache/caramos-convert", ignore_errors=True)
+elif program == "dpkg" and "--remove" in options:
+    for name in names:
+        if name in plan["stays"]:
+            print(f"dpkg: error processing package {name} (--remove):", file=sys.stderr)
+            code = 1
+        else:
+            packages[name] = "deinstall ok config-files"
 elif program == "dpkg" and not plan["stuck"]:
     for name, state in before.items():
         if state.split()[2] in ("unpacked", "half-configured"):
-            put(name, "install ok installed")
+            if name in plan["bad"]:
+                code = 1
+            else:
+                put(name, "install ok installed")
 elif program == "apt-mark":
     code = plan["mark"]
 elif names == ["check"]:
@@ -216,6 +229,18 @@ elif program == "apt-get" and "--fix-broken" not in options:
         percent, code = percent[:2], 100
         for name, state in plan["leaves"].items():
             put(name, state)
+        print("E: Sub-process /usr/bin/dpkg returned an error code (1)", file=sys.stderr)
+    elif bad := [name for name in plan["bad"] if packages.get(name) != "install ok installed"
+                 and (name in names or packages.get(name, "deinstall ok config-files") != "deinstall ok config-files")]:
+        # The preinst of the first one ends everything; a postinst that fails leaves the others alone. apt also tries to
+        # configure what is half there already and was not asked for.
+        refused = [name for name in bad if not plan["bad"][name]]
+        percent, code = percent[:2], 100
+        for name in [] if refused else [*names[1:], *brings]:
+            if packages.get(name) != "install ok installed":
+                put(name, plan["bad"].get(name) or "install ok installed")
+        name = (refused or bad)[0]
+        print(f"dpkg: error processing package {name} (--configure):\\n {name} says no", file=sys.stderr)
         print("E: Sub-process /usr/bin/dpkg returned an error code (1)", file=sys.stderr)
     else:
         for name in names[1:] if "--reinstall" in options else [*names[1:], *brings]:
@@ -241,7 +266,11 @@ sys.exit(code)
 class Computer:
     """`fail`: how many of the next installs fail. `leaves`: the packages that each of them leaves, with their status.
     `again`: the same for a --reinstall, which fails then. `stuck`: dpkg cannot configure them. `mark`: the exit status of
-    apt-mark."""
+    apt-mark.
+
+    In the plan: `bad` are packages that can never be installed, each with the status that a try leaves, or "" for one whose
+    preinst refuses, which ends the whole install. `stays`: those that dpkg cannot remove. `needed`: those without which
+    CaramOS cannot be."""
 
     def __init__(self, base: Path, *, person: bool = True, installed: dict[str, str] | None = None, fail: int = 0,
                  leaves: dict[str, str] | None = None, again: dict[str, str] | None = None, stuck: bool = False,
@@ -266,7 +295,7 @@ class Computer:
         self.plan(fail=fail, leaves=leaves or {}, again=again or {}, stuck=stuck, mark=mark, files=FILES, brings=BRINGS,
                   unmet=False, release=RELEASE, ledger=LEDGER, watched=self.watched, seeded="seeded", depends={},
                   recommends={}, removes=[], new={}, was={}, replaced=[], meanwhile={}, fetch=0, purge=0, slow_install=0,
-                  slow_update=0, slow_fetch=0)
+                  slow_update=0, slow_fetch=0, bad={}, stays=[], needed=["fcitx5", *BRINGS])
         (base / "bin").mkdir()
         for name in ("apt-get", "apt-mark", "apt-cache", "dpkg"):
             program = base / "bin" / name

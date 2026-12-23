@@ -22,7 +22,7 @@ from .journal import write as write_journal
 from .offer import MINT as MINT_RELEASE
 from .offer import packages
 from .sources import MINT, STATE
-from .view import CARAMOS, MINT_LISTS, OUR_FILES, OWN, View, ViewError
+from .view import CARAMOS, MINT_LISTS, OUR_FILES, OWN, View, ViewError, without_credentials
 
 log = logging.getLogger("caramos_convert")
 
@@ -45,6 +45,9 @@ GONE = ("config-files", "not-installed")
 # support.sh sees it too: the App Center, or what stays when somebody removes a CaramOS and nothing else (caramos-gtk-trim,
 # caramos-artwork).
 MAKES_CARAMOS = re.compile(r"caramos-(?:ota|branding|settings-.+|desktop-.+)")
+# What CaramOS cannot be without, of the names in the journal. The panel of the Xfce edition is only recommended because no
+# other server than CaramOS's PPA has it. Every other name is an app, and the computer is a CaramOS without it.
+NO_APP = re.compile(r"caramos-.+|mint-meta-.+|xfce4-(?:caramos|docklike)-plugin")
 # In the private cache: the names of the packages that begin() found, for the log.
 BEFORE = "packages-before"
 # What `dpkg --verify` says of a file with other bytes: `??5?????? c /etc/x`. The letter stands for a configuration file.
@@ -83,11 +86,12 @@ def stage_caramos(view: View, journal: Journal, root: Path, progress: Callable[[
     """Install the packages that the journal names. The caller holds locks.ota(). `progress` gets the percent of the
     install and 100; a second try begins at 0 again. The result:
 
-    converted      the packages are there. The journal stays, for the stage `finish`
+    converted      the packages are there, but for the apps in journal.left_out. The journal stays, for the stage `finish`
     undone         the computer is no CaramOS and has its files back. The journal is gone. Packages that came with the
                    install stay (fcitx5, Lotus, vlc): to take packages away is the greater risk
     upgraded-only  the same on a computer that Mint's own upgrade has brought to 22.3, which it stays
-    half           packages of CaramOS are there, but not everything. The journal stays: call this again
+    half           packages of CaramOS are there, but not all of them, or dpkg is in the middle of some package. The journal
+                   stays: call this again
     """
     if not journal.names and not begin_again(view, journal, root):
         return "half"
@@ -116,11 +120,20 @@ def repair(view: View, root: Path) -> bool:
         if broken:
             cut.point("before-repair", root)
             apt(view, broken, "--reinstall")
-        states = view.states()
+        return not unclean(view.states()) and not view.check()
     except (OSError, ViewError):
         log.exception("the repair stopped")
         return False
-    return all(state in ("installed", *GONE) for _, state in states.values()) and not view.check()
+
+
+def unclean(states: dict[str, tuple[str, str]]) -> list[str]:
+    """The packages that are neither there nor gone: dpkg stopped in the middle of them."""
+    return [name for name, (_, state) in states.items() if state not in ("installed", *GONE)]
+
+
+def is_app(name: str) -> bool:
+    """Whether CaramOS only recommends this one of the names in the journal."""
+    return not NO_APP.fullmatch(name)
 
 
 def wanted(names: list[str], edition: str) -> list[str]:
@@ -173,35 +186,103 @@ def renew(view: View, broken: Journal, root: Path) -> bool:
 
 
 def _install(view: View, journal: Journal, root: Path, progress: Callable[[int, int], None]) -> bool:
-    """Twice at most. The repair after the second time is for the packages of Ubuntu and Mint that came: they stay."""
+    """All together twice at most, then without the apps that keep it from getting through. The repair after the last time is
+    for the packages of Ubuntu and Mint that came: they stay."""
     names = wanted(journal.names, journal.edition)
     for _ in range(2):
-        cut.point("before-apt", root)
-        done = apt(view, names, bar=lambda percent: progress(percent, 100))
-        cut.point("after-apt", root)
-        if done:
+        if not _bring(view, names, root, lambda percent: progress(percent, 100)):
             return True
-        if repair(view, root):
-            # apt also fails when a program of the person does after the install (DPkg::Post-Invoke), and does so each time.
-            states = view.states()
-            if all(states.get(name, ("", ""))[1] == "installed" for name in names):
-                return True
-    return False
+    return _without_broken_apps(view, journal, root)
+
+
+def _bring(view: View, names: list[str], root: Path, bar: Callable[[int], None] | None = None) -> str:
+    """Install these, with a repair when that fails. Empty when each one is there and dpkg is clean, else the reason."""
+    cut.point("before-apt", root)
+    why = why_not(view, names, bar=bar)
+    cut.point("after-apt", root)
+    # apt also fails when a program of the person does after the install (DPkg::Post-Invoke), and does so each time.
+    return why if why and not (repair(view, root) and _are_installed(view, names)) else ""
+
+
+def _without_broken_apps(view: View, journal: Journal, root: Path) -> bool:
+    """After all of them together did not come: first what CaramOS cannot be without, then each app by itself. One that
+    cannot be installed goes from the names in the journal to `left_out`, so no later start tries it again. False when
+    something else is wrong, or when dpkg does not get clean."""
+    apps = [name for name in journal.names if is_app(name)]
+    needed = wanted([name for name in journal.names if name not in apps], journal.edition)
+    if not apps or not _take_out_broken(view, needed, root):
+        return False
+    if not _are_installed(view, needed) and _bring(view, needed, root):
+        return False
+    for name in apps:
+        why = "" if _are_installed(view, [name]) else _bring(view, [name], root)
+        if not why:
+            continue
+        if not _take_out_broken(view, needed, root):
+            return False
+        log.warning("%s is left out: %s", name, why)
+        journal.names = [other for other in journal.names if other != name]
+        journal.left_out[name] = why
+        write_journal(root, journal)
+    return True
+
+
+def _take_out_broken(view: View, needed: list[str], root: Path) -> bool:
+    """Remove the packages in the middle of which dpkg stopped, when they came with this conversion and CaramOS can be there
+    without them. All of them or none. Whether dpkg is clean then."""
+    broken = unclean(view.states())
+    if broken:
+        before = _names_before(view)
+        there = broken if before is None else [name for name in broken if name in before]
+        if there:
+            log.error("not taken out, because they were there before, or nobody knows: %s", " ".join(there))
+            return False
+        planned = view.simulate([*needed, *(f"{name}-" for name in broken)], sizes=False, options=["--fix-broken"])
+        if planned.error or not set(planned.removals) <= set(broken):
+            log.error("CaramOS cannot be without %s: %s", " ".join(broken), planned.error or " ".join(planned.removals))
+            return False
+        log.info("these packages stopped in the middle and are taken out: %s", " ".join(broken))
+        cut.point("before-removal", root)
+        # Not with --purge: a package that was removed before the conversion can have left settings of the person.
+        locks.dpkg(root, ["--force-remove-reinstreq", "--remove", *broken])
+    return not unclean(view.states()) and not view.check()
+
+
+def _are_installed(view: View, names: list[str]) -> bool:
+    states = view.states()
+    return all(states.get(name, ("", ""))[1] == "installed" for name in names)
 
 
 def apt(view: View, names: list[str], *options: str, bar: Callable[[int], None] | None = None) -> bool:
-    """Install from the cache. Only what Mint's own upgrade takes away may go (view.allowed_removals): the person agreed to
-    no other removal. apt knows "nothing" and "whatever it takes", so for some it is asked first."""
+    """why_not(), for those who need no reason."""
+    return not why_not(view, names, *options, bar=bar)
+
+
+def why_not(view: View, names: list[str], *options: str, bar: Callable[[int], None] | None = None) -> str:
+    """Install from the cache: empty, or in one line why it failed. Only what Mint's own upgrade takes away may go
+    (view.allowed_removals): the person agreed to no other removal. apt knows "nothing" and "whatever it takes", so for some
+    it is asked first."""
     command = view.install_command(names)
     if view.allowed_removals:
         planned = view.simulate(names, options=options, sizes=False)
         others = sorted(set(planned.removals) - set(view.allowed_removals))
         if planned.error or others:
-            log.error("apt is not called: %s", planned.error or f"it would remove {' '.join(others)}")
-            return False
+            why = planned.error or f"it would remove {' '.join(others)}"
+            log.error("apt is not called: %s", why)
+            return " ".join(why.split())
     else:
         command.append("--no-remove")
-    return locks.run([*command, *options], view.environment() | locks.UNATTENDED, bar).returncode == 0
+    result = locks.run([*command, *options], view.environment() | locks.UNATTENDED, bar)
+    return _reason(result.stdout + result.stderr) if result.returncode else ""
+
+
+def _reason(said: str) -> str:
+    """The first thing that went wrong. dpkg names the package in one line and the reason in the next one."""
+    lines = [line.strip() for line in said.splitlines()]
+    after = [lines[number + 1] for number, line in enumerate(lines[:-1]) if line.startswith("dpkg: error processing ")]
+    # Never empty, which would mean that all is well.
+    errors = [line for line in lines if line.startswith("E: ")]
+    return without_credentials(next(filter(None, [*after, *errors, "apt does not say why"])))
 
 
 def _bring_again(view: View, journal: Journal, root: Path) -> bool:
@@ -268,13 +349,20 @@ def take_back(root: Path, journal: Journal, kinds: set[str]) -> None:
 
 def _log_what_stays(view: View, states: dict[str, tuple[str, str]]) -> None:
     """The packages that came since begin()."""
-    try:
-        before = (view.work / BEFORE).read_text(encoding="utf-8").split()
-    except (OSError, ValueError) as error:
-        log.warning("nobody knows which packages came: %s", error)
+    before = _names_before(view)
+    if before is None:
         return
     came = sorted(name for name in states if name not in before and not _is_gone(states, name))
     log.info("these packages came and stay: %s", " ".join(came) or "none")
+
+
+def _names_before(view: View) -> set[str] | None:
+    """The packages that begin() found. None when that list is gone."""
+    try:
+        return set((view.work / BEFORE).read_text(encoding="utf-8").split())
+    except (OSError, ValueError) as error:
+        log.warning("nobody knows which packages came: %s", error)
+        return None
 
 
 def _is_gone(states: dict[str, tuple[str, str]], name: str) -> bool:

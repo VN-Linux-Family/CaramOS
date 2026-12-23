@@ -607,6 +607,9 @@ class Controller:
         if message.get("ok") and code == "converted":
             self.page = "converted"
             self._status("emblem-ok-symbolic", title, body)
+            missing = texts.left_out(lang, message)
+            if missing:
+                self.body.pack_start(self._centered(missing), False, False, 0)
             if self.note:
                 self.body.pack_start(self._centered(self.note), False, False, 0)
             self._button("restart", "restart", self._restart, suggested=True)

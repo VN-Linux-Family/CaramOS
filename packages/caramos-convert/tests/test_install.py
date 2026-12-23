@@ -18,7 +18,7 @@ import uuid
 from pathlib import Path
 
 import cuts
-from aptrepo import LOTUS, PPA, Machine, workshop
+from aptrepo import LOTUS, PPA, UBUNTU, Machine, workshop
 from computer import (BRINGS, COMMON, FILES, INSTALLED, LEDGER, LOTUS_KEY, NAMES, OTA, PARTS, PERSONS, PPA_KEY, PPA_SOURCE,
                       RELEASE, REMOVED, Computer)
 from fakepkg import make_deb
@@ -288,8 +288,7 @@ class FailureTests(InstallCase):
         self.assertEqual(computer.convert(), "converted")
         self.assert_converted(computer)
         self.assertEqual([call["names"] for call in computer.calls()].count(WHOLE), 1)
-        for states in ({"vlc": "install ok half-configured"}, {"fcitx5": "install ok half-configured"},
-                       {"caramos-desktop-cinnamon": REMOVED}, {"vlc": REMOVED}):
+        for states in ({"fcitx5": "install ok half-configured"}, {"caramos-desktop-cinnamon": REMOVED}):
             computer = self.computer(fail=9, leaves=there | states, stuck=True)
             self.assertEqual(computer.convert(), "half", states)
             self.assertIsNotNone(journal.read(computer.root))
@@ -436,6 +435,113 @@ class FailureTests(InstallCase):
             self.assertFalse(install.repair(computer.view, computer.root))
 
 
+class LeftOutTests(InstallCase):
+    """An app that CaramOS only recommends cannot be installed. Without it the computer is a CaramOS all the same."""
+
+    BROKEN = "install ok half-configured"
+
+    def assert_without(self, computer: Computer, *apps: str) -> None:
+        """Converted, dpkg is clean, and the journal has each of the apps with the reason."""
+        found = journal.read(computer.root)
+        self.assertEqual(found.left_out, {name: f"{name} says no" for name in apps})
+        self.assertFalse({*found.names} & {*apps})
+        states = computer.states()
+        self.assertLessEqual({states.get(name, "config-files") for name in apps}, {"config-files"})
+        self.assertLessEqual(set(states.values()), {"installed", "config-files"})
+        self.assertEqual({name: states.get(name) for name in [NAMES[0], *BRINGS]},
+                         dict.fromkeys([NAMES[0], *BRINGS], "installed"))
+        self.assertEqual((computer.read(LEDGER), computer.read(RELEASE)), ("seeded", "1.7.0"))
+
+    def test_app_that_fails_for_good(self) -> None:
+        """Whether its preinst refuses, which keeps CaramOS's packages from coming too, or its postinst fails."""
+        for state in ("", self.BROKEN, "install ok unpacked", "install reinstreq half-installed"):
+            with self.subTest(state=state):
+                computer = self.computer()
+                computer.plan(bad={"vlc": state})
+                with self.assertLogs("caramos_convert") as log:
+                    self.assertEqual(computer.convert(), "converted")
+                self.assert_without(computer, "vlc")
+                named = [record.getMessage() for record in log.records if "left out" in record.getMessage()]
+                self.assertEqual(named, ["vlc is left out: vlc says no"])
+                # As after a whole conversion.
+                self.assertEqual(computer.calls()[-1]["command"][-5:], ["manual", *by_name()])
+
+    def test_reason_in_one_line(self) -> None:
+        for said, why in (
+            ("Setting up x\ndpkg: error processing package x (--configure):\n no\ndpkg: error processing package y:\n z\nE: s", "no"),
+            ("E: first\nE: second\n", "E: first"), ("dpkg: error processing archive x:\n\nE: end", "E: end"),
+            ("E: https://lan:secret@example.org/x", "E: https://example.org/x"), ("", "apt does not say why"),
+        ):
+            self.assertEqual(install._reason(said), why)
+
+    def test_the_other_apps_come(self) -> None:
+        for first in ("", self.BROKEN):
+            with self.subTest(first=first), unittest.mock.patch.object(
+                    sys.modules[Computer.__module__], "NAMES", [NAMES[0], "hw-probe", "vlc", "fastfetch", "copyq"]):
+                computer = self.computer()
+                computer.plan(bad={"hw-probe": first, "fastfetch": self.BROKEN})
+                self.assertEqual(computer.convert(), "converted")
+                self.assert_without(computer, "hw-probe", "fastfetch")
+                self.assertEqual(journal.read(computer.root).names, [NAMES[0], "vlc", "copyq"])
+                self.assertEqual([computer.states()[name] for name in ("vlc", "copyq")], ["installed"] * 2)
+
+    def test_a_later_start_does_not_try_it_again(self) -> None:
+        computer = self.computer()
+        computer.plan(bad={"vlc": self.BROKEN})
+        computer.convert()
+        computer.calls()
+        self.assertEqual(computer.convert(), "converted")
+        self.assert_without(computer, "vlc")
+        self.assertEqual([call["names"] for call in computer.calls() if call["command"][0] == "apt-get"],
+                         [["install", NAMES[0], *by_name()]])
+
+    def test_nothing_that_was_there_goes(self) -> None:
+        """An older version of the app, or another program of the person that broke meanwhile. The same when nobody knows any
+        more what was there."""
+        for broken, installed in (("vlc", {"vlc": "install ok unpacked"}), ("gimp", {"gimp": self.BROKEN})):
+            computer = self.computer(installed=installed)
+            computer.plan(bad={broken: self.BROKEN})
+            self.assertEqual(computer.convert(), "half")
+            self.assertIn(computer.states()[broken], ("half-configured", "unpacked"))
+            self.assertFalse([call for call in computer.calls() if "--remove" in call["command"]])
+            self.assertEqual(journal.read(computer.root).left_out, {})
+        computer = self.computer()
+        computer.plan(bad={"vlc": self.BROKEN})
+        self.assertTrue(cuts.killed("after-apt:2", computer.convert))
+        (computer.view.work / install.BEFORE).unlink()
+        self.assertEqual(computer.convert(), "half")
+        self.assertFalse([call for call in computer.calls() if "--remove" in call["command"]])
+
+    def test_app_that_does_not_go_is_half(self) -> None:
+        """Its prerm fails too: dpkg is not clean."""
+        computer = self.computer()
+        computer.plan(bad={"vlc": self.BROKEN}, stays=["vlc"])
+        self.assertEqual(computer.convert(), "half")
+        self.assertEqual(journal.read(computer.root).names, NAMES)
+
+    def test_package_of_caramos_is_no_app(self) -> None:
+        """The panel of the Xfce edition is recommended only because it is on no other server than the PPA."""
+        for name in (NAMES[0], "mint-meta-cinnamon", "xfce4-docklike-plugin", "xfce4-caramos-plugin", "caramos-gtk-trim"):
+            with self.subTest(name=name), unittest.mock.patch.object(
+                    sys.modules[Computer.__module__], "NAMES", [NAMES[0], "vlc"] + [name] * (name != NAMES[0])):
+                computer = self.computer()
+                computer.plan(bad={name: self.BROKEN}, needed=["fcitx5", *BRINGS, name])
+                self.assertEqual(computer.convert(), "half")
+                self.assertEqual(computer.states()[name], "half-configured")
+                self.assertFalse([call for call in computer.calls() if "--remove" in call["command"]])
+                self.assertEqual(journal.read(computer.root).left_out, {})
+
+    def test_every_recommended_package_of_ours_is_known(self) -> None:
+        """What packages/ builds and CaramOS's packages recommend. fastfetch is an app of somebody else, built for noble."""
+        folder = Path(__file__).resolve().parents[2]
+        lines = [line for path in (folder / "caramos-desktop/debian").glob("*.d/*.recommends")
+                 for line in path.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
+        names = {re.match(r"[a-z0-9.+-]+", line)[0] for line in lines}
+        self.assertLessEqual({"hw-probe", "fastfetch", "earlyoom"}, names)
+        self.assertEqual({name for name in names if not install.is_app(name)},
+                         {name for name in names if (folder / name).is_dir()} - {"fastfetch"})
+
+
 class BrokenJournalTests(InstallCase):
     """journal.read() gives one without names. The packages may be half there, so the conversion goes on."""
 
@@ -494,9 +600,10 @@ class EveryCutTests(InstallCase):
     """The power goes out at each of the points, each time the stage comes past it. The next start does the stage again,
     and the computer is then as it is without a cut."""
 
-    def check(self, **how: object) -> set[str]:
+    def check(self, plan: dict | None = None, **how: object) -> set[str]:
         def computer() -> Computer:
             made = self.computer(**how)
+            made.plan(**plan or {})
             for path in (RELEASE, LEDGER, PPA_SOURCE) if OTA in how.get("installed", {}) else ():
                 made.write(path, "of 1.5\n")
             return made
@@ -527,6 +634,12 @@ class EveryCutTests(InstallCase):
     def test_removed_caramos_ota(self) -> None:
         self.assertIn("before-reinstall", self.check(installed={OTA: REMOVED}))
 
+    def test_app_that_fails_for_good(self) -> None:
+        for state in ("", LeftOutTests.BROKEN):
+            points = self.check(plan={"bad": {"vlc": state}})
+            self.assertLessEqual({"before-repair", "journal", "marked-manual"}, points)
+            self.assertEqual("before-removal" in points, bool(state))
+
 
 @functools.cache
 def real_package(name: str, version: str, depends: str = "", **scripts: str) -> Path:
@@ -539,6 +652,8 @@ def real_package(name: str, version: str, depends: str = "", **scripts: str) -> 
 
 class RealCase(unittest.TestCase):
     """A Mint for the real apt and dpkg, one for each class."""
+
+    NAMES = ["caramos-desktop-cinnamon", "vlc"]
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -576,7 +691,7 @@ class RealCase(unittest.TestCase):
         cls.view = cls.machine.view()
         cls.view.prepare(release="22.3")
         cls.view.update()
-        cls.names = ["caramos-desktop-cinnamon", "vlc"]
+        cls.names = cls.NAMES
         cls.view.fetch(cls.names, lambda done, whole: None)
         shutil.rmtree(cls.machine.net)
         return install.begin(cls.view, cls.names, "cinnamon", cls.root)
@@ -699,6 +814,69 @@ class RealFailureTests(RealCase):
                 self.assertEqual(install.stage_caramos(self.view, made, self.root, lambda done, whole: None), "converted")
                 self.assertEqual(install.changed_files(self.root), [])
                 self.assertEqual(status.read_text(encoding="utf-8").count("newconffile"), 0)
+
+
+class RealNeededTests(RealCase):
+    def test_what_caramos_needs_is_not_taken_out(self) -> None:
+        """An app and fcitx5, which the desktop package depends on, stop in the middle. apt itself says that CaramOS cannot
+        be without the second one."""
+        ubuntu = self.machine.repositories[UBUNTU]
+        for name in ("fcitx5", "vlc"):
+            ubuntu.add(name, "2", deb=real_package(name, "2", postinst="exit 3\n"))
+        ubuntu.publish()
+        made = self.begin()
+        with self.assertLogs("caramos_convert") as log:
+            self.assertEqual(install.stage_caramos(self.view, made, self.root, lambda done, whole: None), "half")
+        states = self.states()
+        self.assertEqual((states["fcitx5"], states["vlc"]), ("half-configured", "half-configured"))
+        self.assertEqual((made.names, made.left_out), (self.names, {}))
+        self.assertIn("CaramOS cannot be without", "\n".join(log.output))
+
+
+class RealLeftOutTests(RealCase):
+    """What the real apt and dpkg do about apps that cannot be installed."""
+
+    @classmethod
+    def app(cls, name: str, depends: str = "", **scripts: str) -> None:
+        ubuntu = cls.machine.repositories[UBUNTU]
+        ubuntu.add(name, "2", depends=depends, deb=real_package(name, "2", depends, **scripts))
+
+    def test_without_the_apps(self) -> None:
+        """One whose postinst fails, one whose preinst refuses, one that needs a package whose postinst fails, one whose file
+        is broken, and one that is well."""
+        self.app("hw-probe", postinst="exit 3\n")
+        self.app("fastfetch", preinst="exit 4\n")
+        self.app("libcopyq", postinst="exit 5\n")
+        self.app("copyq", "libcopyq")
+        self.app("pst-utils")
+        self.machine.repositories[UBUNTU].publish()
+        apps = ["hw-probe", "fastfetch", "copyq", "vlc", "pst-utils"]
+        with unittest.mock.patch.object(type(self), "NAMES", ["caramos-desktop-cinnamon", *apps]):
+            made = self.begin()
+        archive, = (self.view.work / "archives").glob("vlc_*.deb")
+        archive.unlink()
+        before = {name for name, state in self.states().items() if state == "installed"}
+        with self.assertLogs("caramos_convert") as log:
+            self.assertEqual(install.stage_caramos(self.view, made, self.root, lambda done, whole: None), "converted")
+        states = self.states()
+        self.assertLessEqual(set(states.values()), {"installed", "config-files"})
+        there = {name for name, state in states.items() if state == "installed"}
+        self.assertLessEqual({*before, *BRINGS, "caramos-desktop-cinnamon", "fcitx5-lotus", "pst-utils"}, there)
+        self.assertFalse(there & {"hw-probe", "fastfetch", "copyq", "libcopyq", "vlc"})
+        self.assertEqual(self.view.check(), "")
+        self.assertEqual(journal.read(self.root), made)
+        self.assertEqual(made.names, ["caramos-desktop-cinnamon", "pst-utils"])
+        self.assertEqual(list(made.left_out), ["hw-probe", "fastfetch", "copyq", "vlc"])
+        self.assertIn("hw-probe package post-installation script subprocess returned error exit status 3",
+                      made.left_out["hw-probe"])
+        self.assertIn("fastfetch package pre-installation script subprocess returned error exit status 4",
+                      made.left_out["fastfetch"])
+        self.assertIn("libcopyq package post-installation script", made.left_out["copyq"])
+        self.assertIn("Unable to fetch some archives", made.left_out["vlc"])
+        lines = [record.getMessage() for record in log.records if " is left out: " in record.getMessage()]
+        self.assertEqual(lines, [f"{name} is left out: {why}" for name, why in made.left_out.items()])
+        self.assertNotIn("\n", "".join(lines))
+        self.assertFalse({*by_name(), "caramos-desktop-cinnamon"} & self.automatic())
 
 
 if __name__ == "__main__":

@@ -21,9 +21,10 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
-SKEL_FILES = REPO / "config/includes.chroot/etc/skel/Desktop/nemo.desktop"
+SKEL_FILES = iso_1x.COMMON / "etc/skel/Desktop/nemo.desktop"
 MIGRATION_ID = "20261210180000_vietnamese_dates_and_files_icon"
 migration = importlib.import_module(f"caramos_ota_update.migrations.{MIGRATION_ID}.migration")
 # 10 December 2026, a Thursday, 17:33:05.
@@ -73,7 +74,6 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual({"%A, %B %-e, %Y", "%B %-e, %Y"}, set(messages("cinnamon")))
 
 
-@unittest.skipUnless(SKEL_FILES.is_file(), "the source package has no config/")
 class FilesIconTests(unittest.TestCase):
     def setUp(self) -> None:
         tmp = tempfile.TemporaryDirectory()

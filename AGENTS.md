@@ -139,7 +139,7 @@ make docker-build
 
 GitHub Actions chạy trên Ubuntu 24.04 runners:
 
-- `.github/workflows/pr-checks.yml` chạy cho mỗi PR, vài phút: test + migration (`make validate`) + gói `.deb` của caramos-ota dựng bằng root như lúc dựng ISO, gói nguồn caramos-ota dựng như Launchpad (`.github/scripts/launchpad-like-build.sh`: không có gi, `HOME=/sbuild-nonexistent`, `LC_ALL=C.UTF-8`), test App Center bằng root, gói `.deb` của caramos-business và caramos-ky-so, kiểm tra cú pháp các script dựng ISO. Mọi check của PR phải xanh mới được merge.
+- `.github/workflows/pr-checks.yml` chạy cho mỗi PR, vài phút: test + migration (`make validate`) + gói `.deb` của caramos-ota dựng bằng root như lúc dựng ISO, gói nguồn caramos-ota dựng như Launchpad (`.github/scripts/launchpad-like-build.sh`: không có gi, `HOME=/sbuild-nonexistent`, `LC_ALL=C.UTF-8`), test App Center bằng root, gói `.deb` của caramos-business, caramos-ky-so, caramos-gtk-trim và xfce4-caramos-plugin (gói nào PR không sửa thì bỏ qua, check vẫn xanh), kiểm tra cú pháp các script dựng ISO. Mọi check của PR phải xanh mới được merge.
 - `.github/workflows/build.yml` dựng hai ISO (Cinnamon, Xfce), mỗi bản khoảng 10 phút. Không chạy cho PR nữa: chạy khi push lên `main`, khi push tag `v*` (bản phát hành: R2, SourceForge, GitHub Release) và khi bấm Run workflow. Cần ISO của một PR thì bấm Run workflow trên nhánh của PR.
 - **Trước khi gắn tag phát hành (`v*` hay `ota-*`), hai bản dựng ISO mới nhất của `main` phải xanh, và phải là của đúng commit sẽ gắn tag.** Bản dựng ISO lỗi trên `main` chỉ hiện ở tab Actions, không chặn gì, nên phải tự xem:
   `gh run list -R VN-Linux-Family/CaramOS --workflow build.yml --branch main --event push -L 1 --json headSha,status,conclusion`

@@ -7,10 +7,13 @@ from __future__ import annotations
 import hashlib
 import posixpath
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
 from adoption import iso_seed, seed_pack
+
+from .support import require_tools
 
 REPO = Path(__file__).resolve().parents[3]
 DESKTOP = REPO / "packages/caramos-desktop"
@@ -26,7 +29,7 @@ COUNTS = {
     "20-boot.txt": (143, 0), "20-cinnamon-code.txt": (2, 0), "30-cinnamon-spices.txt": (93, 88),
     "30-defaults.txt": (2, 0), "30-greeter.txt": (1, 0), "35-input-method.txt": (3, 0),
     "40-cinnamon-session.txt": (11, 3), "40-system.txt": (1, 1), "40-xfce-defaults.txt": (22, 5),
-    "50-menu.txt": (29, 5),
+    "50-menu.txt": (29, 5), "60-live-session.txt": (4, 0),
 }
 
 # List -> the start of the sha256 of its paths, sorted, one per line.
@@ -36,6 +39,7 @@ PATHS = {
     "30-greeter.txt": "73e391400a9ff012", "35-input-method.txt": "8a8984cc0531e310",
     "40-cinnamon-session.txt": "e4f3961c37ebb695", "40-system.txt": "a2a94f971b2a701f",
     "40-xfce-defaults.txt": "c5bd792bd7993e2d", "50-menu.txt": "722cf85f29c138cc",
+    "60-live-session.txt": "4684fdbb12114f73",
 }
 
 
@@ -80,13 +84,32 @@ class KnownContentTests(unittest.TestCase):
         for name, start in (("xfce4-keyboard-shortcuts.xml", "375c47c78285"), ("xfwm4.xml", "637b80b852b9")):
             self.assertTrue([sha for sha in table[f"{channels}/{name}"] if sha.startswith(start)], name)
 
+    def test_the_live_session_of_1_6_0(self) -> None:
+        # What the overlay of the tag has (a link's blob is its target text). Both released ISOs have the four, no package
+        # owns one of them, and they lie where the list says: /lib is a link to usr/lib, so /lib/... would have no row,
+        # and the handover goes through no link.
+        require_tools("git")
+        expected = {path: subprocess.run(["git", "-C", str(REPO), "show", f"v1.6.0:config/includes.chroot{path}"],
+                                         check=True, capture_output=True).stdout
+                    for path in ("/etc/systemd/system/multi-user.target.wants/caramos-live-english.service",
+                                 "/usr/lib/systemd/system/caramos-live-english.service",
+                                 "/usr/lib/caramos/live-english", "/usr/lib/caramos/typing-off.sh")}
+        self.assertEqual(set(lists()["60-live-session.txt"]), set(expected))
+        table, seeds = rows(), seed_pack.load(iso_seed.PACK)
+        for path, content in expected.items():
+            sha = hashlib.sha256(content).hexdigest()
+            self.assertEqual(set(table.get(path, {})), {sha}, path)
+            self.assertLessEqual({"iso:1.6.0-cinnamon", "iso:1.6.0-xfce"}, set(table[path][sha].split(",")))
+            for key in ("1.6.0-cinnamon", "1.6.0-xfce"):
+                self.assertIsNone(seeds[key].files.get(path, {}).get("owner"), f"{key}: {path}")
+
 
 class ListTests(unittest.TestCase):
     def test_every_list_is_complete(self) -> None:
         found = {name: (sum(not path.endswith("/") for path in paths), sum(path.endswith("/") for path in paths))
                  for name, paths in lists().items()}
         self.assertEqual(found, COUNTS)
-        self.assertEqual(sum(files for files, _ in found.values()), 307)
+        self.assertEqual(sum(files for files, _ in found.values()), 311)
         # Not only as many paths, the same ones: a wrong path deletes a file on people's computers. When a list changes
         # on purpose, compare it with the plan and write the new value here.
         self.assertEqual({name: hashlib.sha256("\n".join(sorted(paths)).encode()).hexdigest()[:16]
@@ -108,6 +131,22 @@ class ListTests(unittest.TestCase):
         for line in programs:  # shipped with its reason, so the condition is on the computer too
             self.assertRegex(line, r"; only when no file under /etc/xdg.* "
                                    r"or an account's ~/\.config/autostart names this one$")
+
+    def test_every_path_has_its_condition(self) -> None:
+        # plan-phase-4b.md, Task 6: a line "# when: <word>" holds for the paths after it. Counted on 23/12/2026: 413
+        # lines, four of them in 60-live-session.txt.
+        found: dict[str, int] = {}
+        for file in sorted(LEFTOVERS.glob("*.txt")):
+            word = ""
+            for line in file.read_text(encoding="utf-8").splitlines():
+                if line.startswith("# when: "):
+                    word = line.removeprefix("# when: ")
+                elif line.startswith("/"):
+                    self.assertTrue(word, f"{file.name}: {line}")
+                    found[word] = found.get(word, 0) + 1
+        self.assertEqual(found, {"always": 187, "cinnamon": 192, "no-cinnamon": 3, "xfce": 27, "unnamed": 4})
+        self.assertEqual(sum(found.values()), len(listed()))
+        self.assertEqual(len(listed()), 413)
 
     def test_no_path_twice(self) -> None:
         paths = [path.rstrip("/") for path in listed()]

@@ -649,6 +649,13 @@ class SystemVersion:
         return [dependency for field in fields for dependency in self.relations.get(field, ())]
 
 
+# mark(), mark_its_source(), hurt() and FakeResolver below are libapt's rules written once more, after its depcache.cc.
+# No test here sees it when libapt changes them. They were compared with the real library (libapt 2.8.3, python3-apt
+# 2.7.7ubuntu5.3) on 22/12/2026, with 865 upgrades and one hold in each of 334 source packages (pull request #345).
+# With another libapt, or before a change of these rules, compare again, in an ubuntu:24.04 container with python3-apt
+# and an older computer's list of installed packages: `apt-mark hold` one package, then
+#   - everything that system_update_apt.build_packages() lets in goes in with one `apt-get -s install --no-remove`;
+#   - every upgrade that it says waits for the held package is refused when `apt-get -s install` gets it alone.
 class SystemPackage:
     """An installed package with version 2 waiting, and libapt's rules for marking it (pkgDepCache::MarkInstall)."""
 
@@ -808,7 +815,8 @@ class FakeConfig(dict):
 
 
 class FakeResolver:
-    """apt.ProblemResolver: resolve_by_keep() takes marks away until nothing is broken."""
+    """apt.ProblemResolver: resolve_by_keep() takes marks away until nothing is broken. (Compared with the real one:
+    see above SystemPackage.)"""
 
     def __init__(self, cache):
         self.cache = cache

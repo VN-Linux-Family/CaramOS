@@ -16,11 +16,10 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 migration = importlib.import_module("caramos_ota_update.migrations.20261105120000_keep_lotus_settings.migration")
 start_fcitx = importlib.import_module("caramos_ota_update.migrations.20261022120000_start_fcitx_at_login.migration")
-
-ROOT = Path(__file__).parents[1]
-REPO = ROOT.parents[1]
 
 CARAMOS_PROFILE = """[Groups/0]
 Name=Default
@@ -99,13 +98,9 @@ class ProfileTests(unittest.TestCase):
             self.assertIsNone(migration.reordered_profile(profile), profile[:40])
 
     def test_the_iso_ships_the_new_order(self) -> None:
-        if not (REPO / "config").is_dir():
-            self.skipTest("ISO tree is not in the source package")
-        shipped = (REPO / "config/includes.chroot/etc/skel/.config/fcitx5/profile").read_text(encoding="utf-8")
+        # Since 1.7.0 caramos-settings-common ships the profile and the login helper (its own tests).
+        shipped = (iso_1x.COMMON / "etc/skel/.config/fcitx5/profile").read_text(encoding="utf-8")
         self.assertEqual(NEW_PROFILE, shipped)
-        hook = (REPO / "config/hooks/live/0150-fcitx5-lotus.hook.chroot").read_text(encoding="utf-8")
-        self.assertIn(NEW_PROFILE, hook)
-        self.assertIn(migration.LOGIN_HELPER_SCRIPT, hook)
 
 
 @unittest.skipUnless(shutil.which("sh") and shutil.which("cp"), "sh and cp are needed")

@@ -245,12 +245,13 @@ class CandidateVersionTests(unittest.TestCase):
 
 
 class SelfUpdateTests(unittest.TestCase):
-    """Without a rollout (rollout.URL is empty): tests/test_self_update_gate.py has the ones that wait."""
+    """Without a rollout: tests/test_self_update_gate.py has the ones that wait."""
 
     def setUp(self) -> None:
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        for patcher in (mock.patch.object(rollout, "STATE_FILE", Path(folder.name) / "rollout.json"),
+        for patcher in (mock.patch.object(rollout, "URL", ""),
+                        mock.patch.object(rollout, "STATE_FILE", Path(folder.name) / "rollout.json"),
                         mock.patch.dict(apt.os.environ, {rollout.URL_ENV: ""})):
             patcher.start()
             self.addCleanup(patcher.stop)

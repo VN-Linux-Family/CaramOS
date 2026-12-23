@@ -1,6 +1,7 @@
 """Fake packages for the tests: make_deb (files and scripts as given), composed_deb (scripts made by the real
 tools/maintscripts.py with the real lib/) and failpoints (a copy that fails or is killed where a test says). Also
-whole_source and buildpackage: a small source package that dpkg-buildpackage builds.
+whole_source and buildpackage: a small source package that dpkg-buildpackage builds; and what can follow a real package:
+repacked and recomposed (its next version) and usurper (another package that takes all of its files).
 
 Paths in `files` are those of the installed system, with or without the first /. A content is text or bytes;
 ("target",) is a symlink, and (content, 0o755) a file with that mode instead of 0644.
@@ -14,6 +15,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
@@ -29,6 +31,7 @@ Content = str | bytes | tuple[str] | tuple[str | bytes, int]
 COUNTED = ("mv", "cp", "rm", "ln", "patch")
 COUNT_FILE = "caramos-qa-count"
 SCRIPTS = maintscripts.SCRIPTS
+DIVERTING = (".hide", ".replace", ".patches")  # the areas whose lines divert a file
 # In every script with failure points, and in every script that tools/maintscripts.py composed.
 FAILPOINT = "caramos_qa_point"
 COMPOSED = "caramos_event="
@@ -145,13 +148,20 @@ def write_source(
     patch_files: dict[str, str] | None = None,
     checksums: dict[str, list[str]] | None = None,
 ) -> None:
-    """The part of a source folder that tools/maintscripts.py reads: debian/<binary>.d/, patches/, data/ and lib/."""
+    """The part of a source folder that tools/maintscripts.py reads: debian/<binary>.d/, patches/, data/ and lib/. The
+    table of the own files gets its row for every .replace line."""
     (folder / "debian" / binary).mkdir(parents=True)
     write_files(folder / "debian" / f"{binary}.d", areas)
     write_files(folder / "patches", patch_files)
     rows = sorted((path, sha256) for path, known in (checksums or {}).items() for sha256 in known)
     table = "# test\n" + "".join(f"{path}\t{sha256}\tota:test\n" for path, sha256 in rows)
-    write_files(folder, {maintscripts.CHECKSUMS: table})
+    own_files = "# test\n"
+    for name, text in (areas or {}).items():
+        for line in text.splitlines() if name.endswith(".replace") else ():
+            columns = line.split()
+            if len(columns) > 2 and not line.startswith("#"):
+                own_files += "\t".join((binary, columns[0], columns[2], "-")) + "\n"
+    write_files(folder, {maintscripts.CHECKSUMS: table, maintscripts.OWN_FILES: own_files})
     (folder / "lib").symlink_to(LIB)
 
 
@@ -235,6 +245,76 @@ def composed_deb(
     substvars = (source / f"debian/{name}.substvars").read_text(encoding="utf-8")
     relations = dict(re.findall(r"^caramos:(\w+)=(.*)$", substvars, re.MULTILINE))
     return _build(tree, folder / f"{name}_{version}.deb", version, relations["Depends"], relations["Recommends"])
+
+
+def repacked(deb: Path, folder: Path, later: str, change: Callable[[Path], None] = lambda tree: None) -> Path:
+    """The same package in `folder`, `later` behind its version, after `change` was at work in its unpacked tree."""
+    tree = folder / f"{deb.stem}-tree"
+    subprocess.run(["dpkg-deb", "-R", str(deb), str(tree)], check=True)
+    change(tree)
+    control = tree / "DEBIAN/control"
+    text = control.read_text(encoding="utf-8")
+    control.write_text(re.sub(r"^(Version: .*)$", rf"\g<1>{later}", text, flags=re.MULTILINE), encoding="utf-8")
+    target = folder / deb.name
+    command = ["dpkg-deb", "--root-owner-group", "-Znone", "-b", str(tree), str(target)]
+    subprocess.run(command, check=True, capture_output=True)
+    shutil.rmtree(tree)
+    return target
+
+
+def add_points(tree: Path, points: str) -> None:
+    """`points` at the top of each script of an unpacked package."""
+    for name in SCRIPTS:
+        script = tree / "DEBIAN" / name
+        first, _, rest = script.read_text(encoding="utf-8").partition("\n")
+        script.write_text(f"{first}\n{points}{rest}", encoding="utf-8")
+
+
+def recomposed(deb: Path, package: str, folder: Path, later: str, *without: str, points: str = "") -> Path:
+    """repacked(), with the scripts composed again from the source: without the .hide, .replace and .patches lines of
+    these targets, and with `points`. For a package that debhelper adds nothing to."""
+    source = folder / "source"
+    (source / "debian").mkdir(parents=True)
+    for name in ("data", "lib", "debian/changelog", "debian/copyright.d"):
+        (source / name).symlink_to(PACKAGE_DIR / name)
+    shutil.copytree(PACKAGE_DIR / "patches", source / "patches")
+    shutil.copytree(PACKAGE_DIR / f"debian/{package}.d", source / f"debian/{package}.d")
+    areas = [file for file in (source / f"debian/{package}.d").iterdir() if file.suffix in DIVERTING]
+    for path in without:
+        dropped = 0
+        for area in areas:
+            text = area.read_text(encoding="utf-8")
+            for line in re.findall(rf"^(?:\S+ )?{re.escape(path)} .*\n", text, re.MULTILINE):
+                dropped += 1
+                area.write_text(text.replace(line, ""), encoding="utf-8")
+                if area.suffix == ".patches":
+                    for file in (source / "patches" / line.split()[0]).glob(f"*/{Path(path).name}.*"):
+                        file.unlink()
+        if dropped != 1:
+            raise ValueError(f"{package} has {dropped} lines for {path}")
+
+    def compose_again(tree: Path) -> None:
+        shutil.rmtree(tree / maintscripts.PATCHES_DIR)
+        for name in (*SCRIPTS, "triggers"):
+            (tree / "DEBIAN" / name).unlink(missing_ok=True)
+        maintscripts.install(source, package, tree)
+        add_points(tree, points)
+
+    return repacked(deb, folder, later, compose_again)
+
+
+def usurper(deb: Path, folder: Path) -> Path:
+    """qa-other, with the same files as `deb` and no scripts. When it is installed with --force-overwrite, the package
+    has no file left: dpkg lets it disappear, without a prerm, and tells its postrm so."""
+
+    def change(tree: Path) -> None:
+        for name in (*SCRIPTS, "triggers", "conffiles"):
+            (tree / "DEBIAN" / name).unlink(missing_ok=True)
+        control = tree / "DEBIAN/control"
+        text = control.read_text(encoding="utf-8")
+        control.write_text(re.sub(r"^Package: .*$", "Package: qa-other", text, flags=re.MULTILINE), encoding="utf-8")
+
+    return repacked(deb, folder, "", change)
 
 
 def failpoints(deb: Path, folder: Path) -> Path:

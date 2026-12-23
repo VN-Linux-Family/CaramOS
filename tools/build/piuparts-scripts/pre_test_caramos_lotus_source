@@ -1,0 +1,7 @@
+#!/bin/sh
+# piuparts runs this in its chroot before it installs anything (tools/build/README.md). The base has Lotus's source and
+# key already (piuparts-base.sh); post_purge_caramos_lotus_source puts these copies back. /tmp is outside piuparts' file
+# comparison.
+set -e
+mkdir /tmp/caramos-lotus-before
+cp -p /etc/apt/sources.list.d/fcitx5-lotus.list /etc/apt/keyrings/fcitx5-lotus.gpg /tmp/caramos-lotus-before/

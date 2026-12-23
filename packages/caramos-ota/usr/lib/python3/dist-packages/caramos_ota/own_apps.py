@@ -110,6 +110,8 @@ class Simulation:
     ok: bool
     installs: dict[str, str]
     removes: frozenset[str]
+    # Why apt-get refused, on one line (_apt_words): its unmet dependencies, then its errors. Empty when it did not.
+    words: str = ""
 
 
 def read_list(path: Path) -> str:
@@ -267,26 +269,34 @@ def _apt_words(stdout: str, stderr: str) -> str:
 
 
 def simulate(specs: list[str], *, reinstall: bool = False, downloaded_only: bool = False,
-             fix_broken: bool = False) -> Simulation:
+             fix_broken: bool = False, options: tuple[str, ...] = ()) -> Simulation:
     """What `apt-get install` of these packages (name=version) would do, changing nothing. reinstall, downloaded_only
     and fix_broken add --reinstall, --no-download and --fix-broken (then specs is empty), as apt.install_packages.
+    options: more of apt-get's own, before `--` (the handover's --no-install-recommends).
 
     Without --no-remove: with it, apt-get only says that something would have to go, not what. ok is false when
-    apt-get refuses (a version that is gone, a conflict, a held package that would change), and also when it prints a
-    line of a form this code does not know: what it would do is not known then."""
+    apt-get refuses (a version that is gone, a conflict, a held package that would change), and also when
+    read_simulation cannot read what it prints."""
 
     flags = [flag for flag, wanted in (("--reinstall", reinstall), ("--no-download", downloaded_only),
                                        ("--fix-broken", fix_broken)) if wanted]
-    result = run_command(["apt-get", "-s", "install", "--yes", *flags, *KEEP_UNNEEDED, "--", *specs], capture=True,
-                         allow_fail=True, env=english_environment())
-    refused = Simulation(False, {}, frozenset())
+    result = run_command(["apt-get", "-s", "install", "--yes", *flags, *KEEP_UNNEEDED, *options, "--", *specs],
+                         capture=True, allow_fail=True, env=english_environment())
     if result.returncode != 0:
-        log_info(f"apt-get -s install {' '.join(specs)}: exit code {result.returncode}: "
-                 f"{_apt_words(result.stdout or '', result.stderr or '')}")
-        return refused
+        words = _apt_words(result.stdout or "", result.stderr or "")
+        log_info(f"apt-get -s install {' '.join(specs)}: exit code {result.returncode}: {words}")
+        return Simulation(False, {}, frozenset(), words)
+    return read_simulation(result.stdout or "")
+
+
+def read_simulation(output: str) -> Simulation:
+    """What the Inst, Remv and Purg lines of an apt-get -s that ended well say (also of a remove or an autoremove:
+    handover_download.py). ok is false when one has a form this code does not know: what it would do is not known
+    then."""
+
     installs: dict[str, str] = {}
     removes: set[tuple[str, str]] = set()
-    for line in (result.stdout or "").split("\n"):
+    for line in output.split("\n"):
         if line.split(" ", 1)[0] not in SIMULATED_WORDS:
             continue
         install, removal = SIMULATED_INSTALL_RE.match(line), SIMULATED_REMOVAL_RE.match(line)
@@ -302,7 +312,8 @@ def simulate(specs: list[str], *, reinstall: bool = False, downloaded_only: bool
             removes.add(removal.groups(default=""))
         else:
             log_warn(f"apt-get -s printed a line that caramos-ota cannot read: {line}")
-            return refused
+            words = f"apt-get printed a line that cannot be read: {line}"
+            return Simulation(False, {}, frozenset(), words[:APT_WORDS_LENGTH])
     return Simulation(True, installs, frozenset(name for name, _foreign in removes))
 
 

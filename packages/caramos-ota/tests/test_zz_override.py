@@ -6,10 +6,12 @@ import configparser
 import unittest
 from pathlib import Path
 
+import iso_1x
+
 PACKAGE = Path(__file__).resolve().parents[1]
 OVERRIDE = PACKAGE / "usr/share/glib-2.0/schemas/zz_caramos-ota.gschema.override"
-# The ISO's own override, in the repository; absent in the package-only build (Launchpad), where those tests skip.
-ISO_OVERRIDE = PACKAGE.parents[1] / "config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override"
+# The last 1.x ISO's own override (tests/data/iso-1x).
+ISO_OVERRIDE = iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override"
 
 
 def read(path: Path) -> configparser.ConfigParser:
@@ -35,7 +37,6 @@ class ZzOverrideTests(unittest.TestCase):
         install = (PACKAGE / "debian/install").read_text(encoding="utf-8")
         self.assertIn(f"usr/share/glib-2.0/schemas/{OVERRIDE.name} usr/share/glib-2.0/schemas/", install)
 
-    @unittest.skipUnless(ISO_OVERRIDE.is_file(), "the repository's config/ is not here (package-only build)")
     def test_it_repeats_the_isos_values(self) -> None:
         # Only a copy of what 99_caramos says: change both together.
         override, iso = read(OVERRIDE), read(ISO_OVERRIDE)

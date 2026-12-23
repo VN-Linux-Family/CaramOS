@@ -23,14 +23,15 @@ import unittest.mock
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 XFCE_SHARE = ROOT / "usr/share/caramos-ota/xfce"
 CC_DIR = XFCE_SHARE / "control-center"
 PACKAGE = CC_DIR / "caramos_xfce_cc"
 LAUNCHER = XFCE_SHARE / "caramos-control-center"
 VOLUME = XFCE_SHARE / "caramos-volume"
-SHORTCUTS = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/" \
+SHORTCUTS = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/" \
     "xfce4-keyboard-shortcuts.xml"
 CINNAMON_APPLET = ROOT / "usr/share/caramos-ota/applets/caramos-control-center@caramos"
 STYLES = ROOT / "usr/share/cinnamon/styles.d/30_caramos.styles"
@@ -316,7 +317,6 @@ class SoundKeyTests(unittest.TestCase):
         self.assertIn('Gio.SimpleAction.new("osd", GLib.VariantType.new("s"))', app)
         self.assertIn('kind if kind in ("output", "input")', app)
 
-    @unittest.skipUnless(SHORTCUTS.is_file(), "the source package has no config/")
     def test_the_xfce_shortcuts_run_it(self) -> None:
         commands = ET.parse(SHORTCUTS).getroot().find("property[@name='commands']/property[@name='default']")
         values = {prop.get("name"): prop.get("value") for prop in commands}

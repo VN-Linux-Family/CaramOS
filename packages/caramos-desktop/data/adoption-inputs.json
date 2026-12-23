@@ -1,8 +1,10 @@
 {"schema": 1,
- "seeds_sha256": "13ef046c9cad5ad2ac205572849277df135f0cd8988ac0bcf4fe1f5f2e25ce0e",
+ "seeds_sha256": "5fd863e7ebb4525df96c5d5bdee975edc7f08ccb5cce624fb2485c3457fa0232",
  "seeds": [
   {"release": "1.5.4", "edition": "cinnamon", "iso_bytes": 2991894528, "source": "local"},
   {"release": "1.5.4", "edition": "xfce", "iso_bytes": 2874454016, "source": "local"},
+  {"release": "1.6.0", "edition": "cinnamon", "iso_bytes": 2991894528, "source": "local"},
+  {"release": "1.6.0", "edition": "xfce", "iso_bytes": 2877140992, "source": "local"},
   {"release": "mint22.3", "edition": "cinnamon", "iso_bytes": 3091660800, "source": "local"},
   {"release": "mint22.3", "edition": "xfce", "iso_bytes": 3033710592, "source": "local"}],
  "releases": [

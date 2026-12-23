@@ -1,9 +1,9 @@
 """The login snippet /etc/X11/Xsession.d/97caramos-user-steps (Task 10; TC-RUN-10, TC-RUN-15, TC-MS-15).
 
-Xsession(5) sources it with `set -e`. Each test runs a copy whose three paths (the runner, the steps folder,
-accounts.json) point into a temporary root, sourced by a small script under `sh -e` that sets arguments first and
-prints them afterwards. The runner is a stub that records its call: the snippet's only job is to decide whether to
-start it.
+Xsession(5) sources it with `set -e`. Each test runs a copy whose paths (the runner, the steps folder, accounts.json,
+the conversion's journal and mark) point into a temporary root, sourced by a small script under `sh -e` that sets
+arguments first and prints them afterwards. The runner is a stub that records its call: the snippet's only job is to
+decide whether to start it.
 """
 
 from __future__ import annotations
@@ -58,12 +58,12 @@ class SnippetCase(unittest.TestCase):
         self.out = self.tmp / "out"
         self.make_runner()
         text = SNIPPET.read_text(encoding="utf-8")
-        for name, path in (("runner", self.runner), ("steps", self.steps), ("accounts", self.accounts)):
-            line = {"runner": "_caramos_us_runner=/usr/lib/caramos/user-steps",
-                    "steps": "_caramos_us_steps=/usr/share/caramos/user-steps",
-                    "accounts": "_caramos_us_accounts=/var/lib/caramos/accounts.json"}[name]
-            self.assertEqual(1, text.count(line + "\n"), line)
-            text = text.replace(line + "\n", f"{line.split('=')[0]}={path}\n")
+        for name, path in (("runner", "usr/lib/caramos/user-steps"), ("steps", "usr/share/caramos/user-steps"),
+                           ("accounts", "var/lib/caramos/accounts.json"), ("journal", "var/lib/caramos/converting"),
+                           ("mark", "run/caramos-convert/converted")):
+            line = f"_caramos_us_{name}=/{path}\n"
+            self.assertEqual(1, text.count(line), line)
+            text = text.replace(line, f"_caramos_us_{name}={self.root / path}\n")
         self.snippet = self.tmp / "97caramos-user-steps"
         self.snippet.write_text(text, encoding="utf-8")
         self.wrapper = self.tmp / "wrapper.sh"
@@ -230,7 +230,7 @@ class SnippetTests(SnippetCase):
         self.stamp("cinnamon 1\naccounts 7d1b2a44-0000-4c3e-8f00-111122223333\n")
         self.login()
         self.assertEqual(["cinnamon"], self.runner_calls())
-        self.assertEqual(f"cinnamon 1\naccounts {ID}\n",
+        self.assertEqual(f"cinnamon 1\naccounts 7d1b2a44-0000-4c3e-8f00-111122223333\naccounts {ID}\n",
                          (self.home / ".local/state/caramos/user-steps").read_text(encoding="utf-8"))
         self.login()
         self.assertEqual([], self.runner_calls())
@@ -368,7 +368,7 @@ class OrderTests(unittest.TestCase):
             for name, deb in (("common", common[0]), ("ota", ota_deb())):
                 subprocess.run(["dpkg-deb", "-x", str(deb), str(tmp / name)], check=True)
             ours = sorted(p.name for p in (tmp / "common/etc/X11/Xsession.d").iterdir())
-            self.assertEqual(["60caramos-prime-gtk-visuals", "97caramos-user-steps"], ours)
+            self.assertEqual(["60caramos-prime-gtk-visuals", "97caramos-user-steps", "98caramos-input-method"], ours)
             ota_hooks = sorted((tmp / "ota/etc/X11/Xsession.d").iterdir())
             names = [p.name for p in ota_hooks]
             self.assertIn("96caramos-login-actions", names)

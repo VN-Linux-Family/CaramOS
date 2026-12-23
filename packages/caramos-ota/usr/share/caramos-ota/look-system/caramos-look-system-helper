@@ -15,6 +15,7 @@ gets the look at its next login (caramos-look-login).
 import os
 import sys
 
+sys.dont_write_bytecode = True  # as root: usr/bin/caramos-ota says why
 ENGINE = "/usr/share/caramos-ota/customize"
 
 

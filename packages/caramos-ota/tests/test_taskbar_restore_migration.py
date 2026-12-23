@@ -266,7 +266,7 @@ class TriggerTests(unittest.TestCase):
 
     def test_postinst_restores_the_changes_without_failing_the_update(self) -> None:
         postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
-        self.assertRegex(postinst, r"(?s)    triggered\)\n.*python3 -I -m caramos_ota_update\.cinnamon_patches \|\| true\n")
+        self.assertRegex(postinst, r"(?s)    triggered\)\n.*python3 -IB -m caramos_ota_update\.cinnamon_patches \|\| true\n")
 
     def test_an_upgrade_together_with_cinnamon_restores_the_changes_too(self) -> None:
         """Ticket H-1268: Mint's Update Manager upgraded Cinnamon 6.6.4 -> 6.6.9 and caramos-ota in one run. dpkg then
@@ -274,7 +274,7 @@ class TriggerTests(unittest.TestCase):
 
         postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
         configure = postinst.split("    configure)\n", 1)[1].split("        ;;\n", 1)[0]
-        self.assertIn("python3 -I -m caramos_ota_update.cinnamon_patches || true\n", configure)
+        self.assertIn("python3 -IB -m caramos_ota_update.cinnamon_patches || true\n", configure)
 
 
 if __name__ == "__main__":

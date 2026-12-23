@@ -20,7 +20,7 @@ An update of Cinnamon installs the original files again: after 6.6.4 -> 6.6.9 th
 to 48 px and spilled out of their dock (ticket H-1046). Migration 20261018120000 makes the changes again,
 and the dpkg trigger of this package (debian/triggers) runs this module after each later update:
 
-    python3 -I -m caramos_ota_update.cinnamon_patches
+    python3 -IB -m caramos_ota_update.cinnamon_patches
 
 Run that way, a change is made again only when the migration that first made it is in the ledger, so a
 computer that never had the CaramOS taskbar keeps Cinnamon as it is. Each change checks the code it edits

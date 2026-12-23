@@ -62,6 +62,7 @@ import re
 import subprocess
 import sys
 
+sys.dont_write_bytecode = True  # `system` runs as root: usr/bin/caramos-ota says why
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import words  # noqa: E402

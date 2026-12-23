@@ -32,10 +32,9 @@ case "$1" in
         ;;
 esac
 
-# Python byte code: Python writes __pycache__ next to caramos-ota's modules when root runs them without -B. Under
-# dist-packages it comes from this package's own postinst (its `python3 -I -m ...` calls) and from root services;
-# under /usr/share/caramos-ota, from the services and polkit helpers that run Driver Check and the lab.
-# caramos-package-helper runs with -IB and writes none. No package owns the byte code, so dpkg would leave it behind
+# Python byte code: Python writes __pycache__ next to caramos-ota's modules when root runs them without -B. The
+# package's own programs write none since 1.7.0 (usr/bin/caramos-ota says why); what is here comes from an older
+# caramos-ota or from a program that somebody ran with sudo. No package owns the byte code, so dpkg would leave it behind
 # on purge (piuparts, tools/build/README.md). Removed before each removal and upgrade, as dh_python3's py3clean would;
 # a missing folder or a symbolic link is skipped, and a failure here never stops either. One entry for each module
 # folder of debian/install under dist-packages, then caramos-ota's own folder, which holds every other one

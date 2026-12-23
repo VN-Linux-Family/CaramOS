@@ -141,7 +141,7 @@ class OpenGLAppsTests(unittest.TestCase):
     def test_postinst_runs_it(self) -> None:
         postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
         configure = postinst[postinst.index("configure)"):postinst.index(";;")]
-        self.assertIn("python3 -I -m caramos_ota.opengl_apps || true", configure)
+        self.assertIn("python3 -IB -m caramos_ota.opengl_apps || true", configure)
 
 
 class GLOffTests(unittest.TestCase):

@@ -6,6 +6,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import shutil
 import signal
 import tempfile
 import time
@@ -158,6 +159,59 @@ class CheckTests(FinishCase):
                               name: state}
                     computer.packages({key: value for key, value in states.items() if value}, DEPENDS)
                     self.assert_half(computer, name)
+
+    def test_half_there_whoever_it_is_from(self) -> None:
+        """Nothing needs vlc, and `apt-get check` is happy with a package that waits for its configuration."""
+        for name in ("vlc", "gimp"):
+            for state in ("install ok half-configured", "install ok triggers-pending", "install reinstreq half-installed"):
+                with self.subTest(name=name, state=state):
+                    computer = self.computer()
+                    states = dict.fromkeys(["mint-info-cinnamon", "caramos-convert", *CONVERTED, "cinnamon"], INSTALLED)
+                    computer.packages(states | {name: state}, DEPENDS)
+                    if "triggers-pending" in state:
+                        status = computer.read("/var/lib/dpkg/status")
+                        computer.write("/var/lib/dpkg/status", status.replace(state, f"{state}\nTriggers-Pending: /usr/x"))
+                    self.assert_half(computer, f"{name} is {'reinstreq' if 'reinstreq' in state else state.split()[2]}")
+
+    def test_app_that_was_left_out(self) -> None:
+        """It is not there, which is all right, and the result names it."""
+        computer = self.computer()
+        found = journal.read(computer.root)
+        found.names, found.left_out = [DESKTOP], {"vlc": "why"}
+        journal.write(computer.root, found)
+        states = dict.fromkeys(["mint-info-cinnamon", "caramos-convert", *CONVERTED, "cinnamon"], INSTALLED)
+        for state in (None, "deinstall ok config-files"):
+            computer.packages({key: value for key, value in (states | {"vlc": state}).items() if value}, DEPENDS)
+            twin = computer.copy()
+            code, host = self.finish(twin)
+            self.assertEqual((code, host.message["ok"], host.message["left_out"]), ("converted", True, ["vlc"]))
+            self.assertIsNone(twin.journal())
+            # The file that stays names it too: a start of the computer that finishes a conversion shows no page.
+            self.assertEqual(host.message["way_back"], twin.read(WAY_BACK))
+            self.assertEqual(twin.read(WAY_BACK).count("\n    sudo apt install vlc\n"), 2)
+            shutil.rmtree(twin.base)
+
+    def test_app_that_the_text_cannot_name(self) -> None:
+        """The conversion is over all the same, with the text that says how to go back."""
+        computer = self.computer()
+        found = journal.read(computer.root)
+        found.names, found.left_out = [DESKTOP], {"vlc": "why"}
+        journal.write(computer.root, found)
+        real = journal.replace_file
+
+        def full(path: Path, text: str, folder: int | None = 0o755) -> None:
+            if "sudo apt install vlc" in text:
+                journal.temporary(path).write_text(text[:100], encoding="utf-8")
+                raise OSError(28, "No space left on device")
+            real(path, text, folder=folder)
+
+        with unittest.mock.patch.object(journal, "replace_file", full):
+            code, host = self.finish(computer)
+        text = computer.read(WAY_BACK)
+        self.assertEqual((code, host.message["left_out"], host.message["way_back"]), ("converted", ["vlc"], text))
+        self.assertNotIn("sudo apt install", text)
+        self.assertIn("sudo apt purge 'caramos-*'", text)
+        self.assertEqual([path.name for path in (computer.root / WAY_BACK[1:]).parent.glob("*CACH*")], ["CACH-QUAY-LAI.txt"])
 
     def test_a_held_package_is_whole(self) -> None:
         computer = self.computer()

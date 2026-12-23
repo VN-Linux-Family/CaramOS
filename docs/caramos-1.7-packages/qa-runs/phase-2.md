@@ -443,3 +443,57 @@ Mọi so sánh của 2e ("ISO mới có mất gì so với cách dựng cũ khô
 
 - **So từng file bằng `iso_image.py files`, 1.6.0 với bản mốc, 23/12/2026:** trên mỗi ISO, phần ngoài squashfs (menu khởi động, nhãn ổ, vùng khởi động) giống hệt nhau. Trong hệ thống, Cinnamon có 9 dòng khác và Xfce có 10, dòng nào cũng là dấu của lần dựng: giờ dựng trong `etc/caramos-customized` và `etc/mdadm/mdadm.conf`, sổ và bản lưu của `caramos-ota` (tên có giờ), chỉ mục của `command-not-found`, và giờ sửa ghi bên trong hai ảnh PNG của slide trình cài đặt. Phần khác nhau do `caramos-ota` và plugin Xfce khác số bản thì công cụ tự giải thích được: 43 đường dẫn ở Cinnamon, 52 ở Xfce. Vậy cách dựng cũ trên nhánh vẫn cho ra đúng 1.6.0.
 - **File mà gói có ghi nhưng ISO không có**, giống nhau ở bản mốc và 1.6.0, đã có dòng giải thích trong `expected-files.tsv`: `etc/apparmor.d/disable` và `lib64.usr-is-merged` ở cả hai bản (ảnh gốc của Mint cũng không có), thêm `linuxmint.xml` của `mint-artwork` ở Cinnamon (cách dựng của CaramOS gỡ).
+
+### Khởi động, phiên chạy thử và trình cài đặt (Task 12)
+
+Chạy ngày 23/12/2026 bằng qemu trên một máy dựng có KVM, trong container, máy ảo không có card mạng, màn hình 1280x800. Các bước làm bằng phím và chuột, xem kết quả trên ảnh chụp màn hình.
+
+- **ISO mới:** hai bản nén `xz` dựng từ nhánh của Task 8 (Cinnamon ở `63398470`, Xfce ở `ee464db7`). Menu ghi "CaramOS 1.6.0" vì đó là số của nhánh lúc dựng.
+- **ISO để so:** 1.6.0 đã phát hành, sha256 khớp bảng ở trên. Bản mốc của Task 7 không dùng ở đây.
+
+| Ca | Cinnamon | Xfce |
+|---|---|---|
+| TC-ISO-02 BIOS, UEFI, UEFI có Secure Boot | Đạt | Đạt |
+| TC-ISO-02 "compatibility mode", "OEM install" | Đạt, như 1.6.0 | Đạt, như 1.6.0 |
+| TC-ISO-05 trình cài đặt | Đạt, trừ ô tên không gõ được tiếng Việt (đã sửa ở PR này) | Đạt |
+| TC-ISO-03 cài không có mạng | Đạt (UEFI có Secure Boot) | Đạt (BIOS) |
+| TC-ID-06 GRUB trên máy cài UEFI | **Không đạt**, lỗi mới so với 1.6.0 | Không thử, cùng gói `caramos-branding` |
+| TC-ISO-09 thời gian khởi động | Không thử | Đạt, chênh chưa tới 0,2 giây |
+
+**TC-ISO-02.**
+- Cả sáu lần đều có menu USB mang tên CaramOS, logo đứng yên rồi logo chuyển động, desktop, giờ Việt Nam (+07). Cinnamon vào bằng tiếng Việt, Xfce bằng tiếng Anh, như 1.6.0.
+- Secure Boot: `mokutil --sb-state` báo "SecureBoot enabled". Khi bật Secure Boot, chữ trong menu là font có sẵn của GRUB; 1.6.0 cũng vậy.
+- "Compatibility mode" vào tới desktop. Trên Xfce, hình nền lúc này là hình khác với khi khởi động thường; 1.6.0 cũng vậy.
+- "OEM install" mở trình cài đặt chế độ OEM, cùng cửa sổ và cùng chữ như 1.6.0.
+
+**TC-ISO-05.**
+- Mọi trang ghi CaramOS, không trang nào ghi Linux Mint. Trình cài đặt mang đúng số của bản dựng (`misc.py`: 1.6.0). Slide chạy bằng ngôn ngữ chọn ở trang đầu.
+- Ổ có Ubuntu gần đầy (phân vùng 39 GB, đã dùng 28 GB): trang "Cài CaramOS bên cạnh Ubuntu" báo cần dọn thêm khoảng 10 GB và khóa nút "Cài đặt ngay" (hook 0250).
+- "Thoát" hỏi lại một lần rồi về desktop. Chờ 20 giây không có cửa sổ báo lỗi.
+- Trên desktop, "Tiếng Việt" gõ được trong Firefox và trình soạn thảo, Ctrl+Shift tắt rồi bật lại được.
+- **Lỗi, đã sửa:** ô "Tên của bạn" trên Cinnamon ra "Nguyeenx Vawn Thuwr", Ctrl+Shift không có tác dụng. 1.6.0 cũng vậy, Xfce thì không. `im_switch.py` của Ubiquity xóa `GTK_IM_MODULE` mỗi lần đặt ngôn ngữ, GTK khi đó dùng bộ gõ `ibus` mà Cinnamon báo. Hook 0250 nay giữ bộ gõ của phiên. Chạy hook đó trong phiên chạy thử rồi mở trình cài đặt từ biểu tượng trên desktop thì gõ được "Nguyễn Văn Thử". **Chưa thử trên một ISO dựng có sẵn bản sửa.**
+- **"CaramOS (English)":** trên cả hai bản, mới vào thì gõ ra chữ thường, bấm Ctrl+Shift một lần thì gõ được "Tiếng Việt". Trên Xfce đã cài hẳn một máy từ mục này: trình cài đặt và slide bằng tiếng Anh, máy cài xong dùng tiếng Anh, bộ gõ tắt sẵn ở cả tài khoản đầu và tài khoản tạo sau.
+- Bật bằng Ctrl+Shift chỉ có tác dụng trong phiên đó, lần đăng nhập sau bộ gõ lại tắt sẵn. Muốn bật hẳn thì đổi trong cài đặt Fcitx; việc thay đổi này được giữ lại mới chỉ có test (`test_typing_off.py`), chưa thử trên máy.
+
+**TC-ISO-03.** Cả hai bản cài xong, khởi động lại vào máy đã cài, đăng nhập thấy desktop CaramOS, màn chào mừng rồi trang chọn ứng dụng của App Center (báo chưa có mạng). Danh sách `caramos-*` bằng danh sách trong ISO: 7 gói ở Cinnamon, 8 gói ở Xfce, cùng số. `ubiquity` đã được gỡ.
+
+**Cài UEFI có Secure Boot cạnh Ubuntu 24.04 (Cinnamon).** Menu khởi động có cả CaramOS và Ubuntu. Màn khởi động, màn đăng nhập và màn tắt máy đều của CaramOS.
+
+- **TC-ID-06 không đạt:** `efibootmgr` không có mục "CaramOS". GRUB cài vào `EFI/ubuntu`, đè lên bản của Ubuntu.
+- **Nguyên nhân:** `grub-install` đọc các file trong `/etc/default/grub.d` theo thứ tự của thư mục trên đĩa, không theo tên (thấy bằng `strace`). `50_linuxmint.cfg` bản gốc ghi `GRUB_DISTRIBUTOR="Ubuntu"`, `60_caramos.cfg` ghi "CaramOS", file nào đọc sau thì thắng. Thử trên 60 hệ thống file ext4 mới: "Ubuntu" thắng 32 lần. Vậy máy nào bị là do may rủi.
+- **1.6.0 không bị**, vì cả hai chỗ đều ghi "CaramOS". Đã cài 1.6.0 theo cùng cách: có mục "CaramOS" đứng đầu, mục "Ubuntu" còn nguyên.
+- **Cách sửa đề xuất cho `caramos-branding`:** chuyển hướng file của Mint sang một tên không có đuôi `.cfg` (`dpkg-divert --rename --divert /etc/default/grub.d/50_linuxmint.cfg.mint`). Đã thử tay trên máy vừa cài: cài lại `grub-efi-amd64-signed` tạo đúng một mục "CaramOS" đứng đầu; cài lại lần nữa và `update-grub` không thêm mục nào; `dpkg --verify` sạch. Máy 1.x được bàn giao cũng nhận `50_linuxmint.cfg` bản gốc nên có thể gặp cùng lỗi ở lần cập nhật GRUB sau đó; điều này suy từ mã, chưa thử.
+
+**TC-ISO-09 (Xfce, 2 GB, 2 CPU).** Tính từ lúc bật máy tới dòng đầu tiên thanh tác vụ ghi ra, gồm cả 10 giây chờ của menu. Thanh tác vụ không ghi vào journal, nên lấy dòng đầu trong `~/.xsession-errors`. Máy dựng còn chạy việc khác nên không lúc nào có tải dưới 4 như kế hoạch muốn. Vì vậy số liệu chính là các cặp bật cùng một lúc, hai ISO chịu cùng một tải.
+
+| Cặp | 1.6.0 (giây) | ISO mới (giây) | Tải của máy lúc bật |
+|---|---|---|---|
+| 1 | 46,6 | 46,5 | 35,2 |
+| 2 | 38,6 | 38,5 | 26,6 |
+| 3 | 32,1 | 32,5 | 13,6 |
+| 4 | 31,4 | 30,5 | 6,0 |
+| Trung vị | 35,4 | 35,5 | |
+
+ISO mới chậm hơn chưa tới 0,2 giây, giới hạn là chậm hơn 5 giây: đạt. Đồng hồ máy ảo có thể lệch khoảng 1 giây.
+
+Trước đó có ba lần bật xen kẽ, từng máy một: 1.6.0 46,3, 33,4, 48,2 giây; ISO mới 47,2, 40,2 giây, lần thứ ba của ISO mới không lấy được số. Các số này nhảy theo tải của máy (13 đến 31) nên không dùng để kết luận.

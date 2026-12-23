@@ -6,7 +6,7 @@ Name[vi]=Cài đặt CaramOS
 Comment=Install CaramOS permanently to your disk
 Comment[vi]=Cài đặt CaramOS vào ổ đĩa
 Keywords=ubiquity;installer;caramos;
-Exec=sudo --preserve-env=DBUS_SESSION_BUS_ADDRESS,XDG_DATA_DIRS,XDG_RUNTIME_DIR,GTK_THEME sh -c 'WEBKIT_DISABLE_COMPOSITING_MODE=1 ubiquity gtk_ui'
+Exec=sudo --preserve-env=DBUS_SESSION_BUS_ADDRESS,XDG_DATA_DIRS,XDG_RUNTIME_DIR,GTK_THEME,GTK_IM_MODULE,QT_IM_MODULE,XMODIFIERS sh -c 'WEBKIT_DISABLE_COMPOSITING_MODE=1 ubiquity gtk_ui'
 Icon=caramos-logo
 Terminal=false
 Categories=GTK;System;Settings;

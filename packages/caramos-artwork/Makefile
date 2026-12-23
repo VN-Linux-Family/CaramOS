@@ -4,6 +4,8 @@ SHELL := /usr/bin/env bash
 PACKAGE := caramos-artwork
 TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
+include $(TOP)/packages/series.mk
+VERSION := $(shell dpkg-parsechangelog -S Version)$(SERIES_SUFFIX)
 
 .PHONY: help lp-build test source upload upload-test clean
 
@@ -12,7 +14,7 @@ help:
 	  '  make test         Build the .deb of this folder into dist/, then run tests/' \
 	  '                    (CARAMOS_ARTWORK_DEB=<file.deb> tests that one instead)' \
 	  '  make lp-build     Build the committed HEAD like Launchpad (no network), run lintian, .deb in dist/' \
-	  '  make source       Build the source package for the PPA (../*.dsc, ../*_source.changes)' \
+	  '  make source       Build the source package for the PPA (../*.dsc, ../*_source.changes; another series: dist/)' \
 	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
 	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
 	  '  make clean        Remove dist/'
@@ -39,7 +41,14 @@ test:
 # dist/ is not part of the package: the copy that upload.py builds in has none.
 source:
 	$(if $(wildcard dist),$(error dist/ exists: run `make clean` first, so its .deb file stays out of the source package))
+ifeq ($(SERIES),noble)
 	dpkg-buildpackage -S -us -uc -d
+else
+	mkdir -p 'dist/$(SERIES)/$(PACKAGE)'
+	tar -c --exclude=./dist . | tar -x -C 'dist/$(SERIES)/$(PACKAGE)'
+	$(call stamp-series,dist/$(SERIES)/$(PACKAGE))
+	cd 'dist/$(SERIES)/$(PACKAGE)' && dpkg-buildpackage -S -us -uc -d
+endif
 
 # HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
 # With its own number, on the test PPA too: changed content needs the next one, which vendor.py check asks for.

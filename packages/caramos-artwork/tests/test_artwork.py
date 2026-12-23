@@ -143,12 +143,13 @@ class ArtworkTest(unittest.TestCase):
         self.assertEqual([name for name in self.shipped if name.endswith("icon-theme.cache")], [])
 
     def test_version_names_the_content(self) -> None:
-        self.assertRegex(self.version, r"^\d+\.\d+$")  # not the CaramOS number, never ~test
+        version = re.sub(r"\+26\.04\.\d+$", "", self.version)  # a build for resolute (packages/series.mk)
+        self.assertRegex(version, r"^\d+\.\d+$")  # not the CaramOS number, never ~test
         history = [line.split() for line in (PACKAGE_DIR / "debian/content-history").read_text().splitlines()]
         versions = [version for version, _ in history]
         self.assertEqual(len(versions), len(set(versions)), "a version stands twice")
         content = tree_sum.content_sum(self.root)
-        self.assertEqual(dict(history).get(self.version), content,
+        self.assertEqual(dict(history).get(version), content,
                          "a shipped byte or mode, the licence text, debian/control or debian/rules changed: give debian/changelog the next number and debian/content-history "
                          f"the line `<that number> {content}`")
 

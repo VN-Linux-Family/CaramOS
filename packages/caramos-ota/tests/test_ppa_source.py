@@ -377,6 +377,18 @@ class EnableTests(unittest.TestCase):
         self.assertEqual({"sources.list": b"deb http://archive.example.org/ubuntu noble main\n",
                           "sources.list.d/caramos-ppa.sources": stanza(OURS, "yes").encode()}, self.apt.asked[0])
 
+    def test_the_names_apt_reads(self) -> None:
+        """apt 2.8 reads a name with a colon, even one that begins with it, and skips names with ~ or +, or beginning
+        with a dot (tried with apt-get update --print-uris in a private folder): apt judges exactly those it reads."""
+
+        self.root.write("sources.list.d/caramos-ppa.sources", stanza(OURS, "no"))
+        for name in ("a:b.list", ":lead.list", "c:d.sources", "x~y.list", "a+b.list", ".hidden.list"):
+            self.root.write(f"sources.list.d/{name}", f"deb http://{name}.example.org/ubuntu noble main\n")
+        self.apt.refuses = lambda files: False
+        self.assertEqual(ppa_source.ENABLED, ppa_source.enable(self.root.path))
+        self.assertEqual(["sources.list.d/:lead.list", "sources.list.d/a:b.list", "sources.list.d/c:d.sources",
+                          "sources.list.d/caramos-ppa.sources"], sorted(self.apt.asked[0]))
+
     def test_what_apt_refuses_is_skipped(self) -> None:
         """The next commented line, the next stanza, the next file, then the shipped copy."""
 
@@ -740,6 +752,8 @@ class HelperTests(unittest.TestCase):
         self.assertEqual(0, code)
         self.assertIn("apt refuses", logged)
         self.assertNotIn("secret", logged)
+        # apt also reads the lists it stored at the last update (/var/lib/apt/lists): one damaged refuses the same way.
+        self.assertIn("/var/lib/apt/lists", logged)
 
     def test_an_error_starts_nothing(self) -> None:
         self.root.write("sources.list.d/caramos-ppa.sources", stanza(TEST_PPA))

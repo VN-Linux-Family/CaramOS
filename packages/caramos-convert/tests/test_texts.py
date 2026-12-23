@@ -16,7 +16,7 @@ from caramos_convert import texts  # noqa: E402
 # The plan's table of every code (Task 3), by kind. The refusals bring their words from support.sh.
 CODES = {
     "problem": ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk",
-                "solver", "mint-target", "foreign-source", "battery", "metered"),
+                "solver", "mint-target", "mint-mirror", "foreign-source", "battery", "metered"),
     "result": ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal"),
     "refusal": ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate",
                 "edition"),
@@ -64,6 +64,8 @@ EXACT = {
     ("word", "terminal-go-on"): "Mất kết nối cũng không sao, máy vẫn làm tiếp. Xem tới đâu: {command}",
     ("word", "later-note"): "Chọn “Để sau” thì máy không đổi gì. Muốn bỏ hẳn gói này: {command}",
     ("problem", "mint-target"): "Mint đã có bản mới hơn 22.3, CaramOS 1.7 chưa chuyển được máy lên bản đó.",
+    ("problem", "mint-mirror"): "Kho phần mềm mà máy đang dùng chưa có Linux Mint 22.3. Bạn mở Nguồn phần mềm, chọn kho "
+                                "khác rồi {again}.",
 }
 FORBIDDEN = ("vui lòng", "đỉnh", "!")
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F]")

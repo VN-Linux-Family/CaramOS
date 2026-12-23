@@ -8,8 +8,10 @@ and the mark are there, caramos-ota's lock is held, a shutdown is held back. Com
 from __future__ import annotations
 
 import contextlib
+import copy
 import json
 import os
+import shutil
 import signal
 import sys
 import time
@@ -19,9 +21,13 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import cuts
-from computer import BRINGS, FILES, INSTALLED, Computer
+import machines
+from aptrepo import OLDER, UPGRADE_INFO, upgrade_data
+from computer import BRINGS, FILES, INSTALLED, OFFICIAL, Computer
+from harness import PATH
 
-from caramos_convert import checks, cli, cut, engine, person
+from caramos_convert import checks, cli, cut, engine, mint_upgrade, person
+from caramos_convert.view import View
 
 UNIT, RESUME = "caramos-convert.service", "caramos-convert-resume.service"
 WAY_BACK = "/var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt"
@@ -71,9 +77,12 @@ def note(command, **more):
 
 if program == "systemctl" and args[0] == "is-active":
     states = plan["system_update"] or ["inactive"]
-    plan["system_update"] = states[1:]
-    with open(f"{base}/plan", "w") as file:
-        json.dump(plan, file)
+    if plan["system_update"]:
+        plan["system_update"] = states[1:]
+        # In one step: a window that begins at this moment reads it too, and would end with half of it.
+        with open(f"{base}/plan.new", "w") as file:
+            json.dump(plan, file)
+        os.replace(f"{base}/plan.new", f"{base}/plan")
     note(args, state=states[0])
     print(states[0])
     sys.exit(0 if states[0] == "active" else 3)
@@ -141,6 +150,15 @@ class EngineComputer(Computer):
             program.write_text(OTHERS, encoding="utf-8")
             program.chmod(0o755)
 
+    def copy(self) -> EngineComputer:
+        """The same computer once more, as it is now."""
+        twin = copy.copy(self)
+        twin.base = self.base.with_name(f"{self.base.name}-copy")
+        shutil.copytree(self.base, twin.base, symlinks=True)
+        twin.root, twin.view = twin.base / "root", View(twin.base / "root", twin.base / "root" / CACHE[1:])
+        twin.environment = self.environment | {"PATH": f"{twin.base}/bin:{PATH}", "QA_COMPUTER": str(twin.base)}
+        return twin
+
     def window(self, rules: dict[str, list]) -> None:
         (self.base / "window").write_text(json.dumps(rules), encoding="utf-8")
 
@@ -166,6 +184,8 @@ class EngineComputer(Computer):
             unittest.mock.patch.object(person, "window_command", lambda *_: [str(self.base / "bin/window")]),
             unittest.mock.patch.object(checks, "_file_system", lambda _: (1, 10**12)),
             unittest.mock.patch.object(engine, "PAUSE", 0.05),
+            # The stand-in for apt has no lists that the real one could read.
+            unittest.mock.patch.object(mint_upgrade, "_ask_apt", self.mints_upgrade),
         ):
             return engine.main(list(argv), root=self.root)
 
@@ -217,6 +237,12 @@ class EngineComputer(Computer):
                 raise AssertionError(f"it never came:\n{self.output()}\n{self.story()}")
             time.sleep(0.01)
 
+    def mints_upgrade(self, view: View, blacklist: list[str]) -> dict[str, list[str]]:
+        """What Mint's upgrade would bring here."""
+        plan, here = json.loads((self.base / "plan").read_text(encoding="utf-8")), self.versions()
+        newer = [name for name, version in plan["new"].items() if here.get(name, version) != version]
+        return {"upgrades": newer, "replaced": [name for name in plan["replaced"] if self.states().get(name) == "installed"]}
+
     # --- what was seen
 
     def output(self) -> str:
@@ -260,6 +286,30 @@ class EngineComputer(Computer):
     def journal(self) -> dict | None:
         text = self.read("/var/lib/caramos/converting")
         return json.loads(text) if text is not None else None
+
+
+class OlderMint(EngineComputer):
+    """A Linux Mint 22, 22.1 or 22.2 with what Mint's upgrade takes away: gdebi by its list, and libcscreensaver0, which the
+    new Cinnamon replaces."""
+
+    def __init__(self, base: Path, release: str = "22.1", **how: object) -> None:
+        how["installed"] = dict.fromkeys((*OLDER, "gdebi", "libcscreensaver0"), INSTALLED) | how.get("installed", {})
+        super().__init__(base, **how)
+        machines.mint(self.root, release)
+        before = {name: old for name, (old, _) in OLDER.items()} | {"base-files": machines.BASE_FILES[release]}
+        self.packages(dict.fromkeys(self.states(), INSTALLED) | how["installed"], versions=before)
+        self.new_list = (UPGRADE_INFO / Path(OFFICIAL).name).read_text(encoding="utf-8")
+        self.old_list = self.read(OFFICIAL).replace("zena", machines.RELEASES[release][0])
+        self.write(OFFICIAL, self.old_list)
+        shutil.copy(upgrade_data(self.new_list), base / "mint-upgrade-info.deb")
+        info, system = machines.texts("22.3")
+        self.plan(new={name: new for name, (_, new) in OLDER.items()}, replaced=["libcscreensaver0"],
+                  was={"/etc/linuxmint/info": self.read("/etc/linuxmint/info")},
+                  files=json.loads((base / "plan").read_text(encoding="utf-8"))["files"]
+                  | {"mint-info-cinnamon": {"/etc/linuxmint/info": info}, "base-files": {"/usr/lib/os-release": system}})
+        for path in mint_upgrade.GRUB:
+            self.write(str(path), f'#!/bin/sh\necho {path.name} >> "$QA_COMPUTER/grub"\n')
+            (self.root / str(path).lstrip("/")).chmod(0o755)
 
 
 def name_of(note: dict) -> str:

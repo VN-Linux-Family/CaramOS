@@ -235,7 +235,7 @@ make -C packages/caramos-desktop upload     # HEAD to the main PPA; asks to type
 make -C packages/caramos-desktop clean
 ```
 
-`lp-build` needs docker and builds the committed HEAD, not uncommitted changes. The PR check `desktop-launchpad`
+`lp-build` needs docker and builds the committed HEAD, not uncommitted changes. The PR check `launchpad`
 (`.github/workflows/pr-checks.yml`) runs the same build on every pull request.
 
 `source` refuses to run while `dist/` exists (`make clean` first): the source package is built from this folder, and
@@ -348,6 +348,7 @@ CARAMOS_SWEEPS=all CARAMOS_DESKTOP_DEBS=../dist CARAMOS_OTA_DEB=$(echo ../dist/o
 `make test` runs the test files side by side, one process per file (`tools/run_tests.py`: the longest files first, each
 file's output printed in one piece when it ends, then the failed files and the totals). `make test TEST_JOBS=1` runs
 them one after the other, `TEST_JOBS=<n>` sets how many at once; the default is the smaller of 4 and the number of cores.
+`make test TEST_PART=1/2` runs one half of the files and `2/2` the other, as the two PR checks `desktop-scripts` do.
 A file that runs longer than `TEST_FILE_TIMEOUT` seconds (default 1500) is ended and named in the log. One file alone: `cd tests && python3 -B -m unittest -v test_divert`, with the variables `make test` sets.
 
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path

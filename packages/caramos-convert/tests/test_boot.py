@@ -172,14 +172,6 @@ class BootTests(unittest.TestCase):
         self.assertEqual(computer.run("--boot"), 0)
         self.assertNotIn("install", computer.story())
 
-    def test_mint_stage_that_was_cut(self) -> None:
-        """Task 5 brings the stage. Until then such a journal can only be one of a newer package."""
-        computer = self.computer("before-apt")
-        computer.write("/var/lib/caramos/converting", json.dumps(
-            computer.journal() | {"stage": "mint", "upgrade": {"codename": "xia"}}))
-        self.assertEqual(computer.run("--boot"), 4)
-        self.assertEqual(computer.journal()["stage"], "mint")
-
     def test_the_guard_works_beside_a_boot_only(self) -> None:
         for argv, unit in ((["--boot"], [RESUME]), ([], [])):
             computer = self.computer("flag")

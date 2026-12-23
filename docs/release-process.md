@@ -2,7 +2,7 @@
 
 Tài liệu này dành cho người phát hành lần đầu. Mỗi bước có lệnh cần chạy và những điều bạn vẫn phải tự xem. Những gì lệnh tự kiểm thì nó in ra khi từ chối, nên không ghi lại ở đây. Ba lệnh lớn (`upload-test`, `tag-release`, `upload-release`) được giải thích trong [tools/release/README.md](../tools/release/README.md). Mọi lệnh chạy ở thư mục gốc của repo.
 
-Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` không có ISO và có tag `ota-x.y.z.n`; bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.n, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center).
+Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` không có ISO và có tag `ota-x.y.z.n`; bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.n, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint).
 
 ## Các bước (1.7.x)
 
@@ -119,7 +119,7 @@ Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy khô
 
 **Sau đó, cả hai cách:** ra bản sửa với số mới càng sớm càng tốt (1.7.0 thành **1.7.0.1**), qua PPA thử như mọi bản, thêm `ANY_HOUR=1` khi không chờ tới sáng được. Bản có ISO mà landing đã trỏ tới: đặt ngay `VERSION` trong `server/release.js` của landing về bản cũ (PR, merge, `yarn deploy`), để nút tải không đưa ISO lỗi tới máy mới cài; ISO cũ vẫn còn trên R2, vì bản dựng của tag giữ ISO mà nút tải đang trỏ tới. Trang GitHub Release đánh dấu pre-release. Số đã gỡ không bao giờ được dùng lại. Không hoàn tác được việc gỡ; gỡ nhầm thì cũng sửa bằng số kế tiếp.
 
-**Những máy mà số 0% không tới được.** Việc gỡ caramos-ota tới được máy 1, 3, 4, 7 và 8.
+**Những máy mà số 0% không tới được.** Việc gỡ caramos-ota tới được máy 1, 3, 4, 7, 8 và 9.
 1. Máy có caramos-ota dưới 1.7.0: không có cổng tỷ lệ, lấy bản mới nhất ngay.
 2. Máy đã có caramos-ota bị dừng: giữ nó và chạy migration của nó.
 3. Máy không bao giờ nghe được số 0%: lấy bản đó khi hết 14 ngày không có trả lời, có khi đúng hôm bản ra.
@@ -128,6 +128,7 @@ Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy khô
 6. Máy mà bộ gói CaramOS chỉ sửa được bằng bản sau: không cài được gì khác, kể cả bản vá bảo mật, tới khi có bản sửa.
 7. Máy nghe 0% rồi quên (`rollout.json` hỏng hay bị xóa, đĩa đầy đúng hôm đó): lấy bản đó khi trang CaramOS không trả lời; trang trả lời lại thì lệnh dừng lại có tác dụng.
 8. Máy có ổ đĩa đứng hơn 160 giây đúng lúc nghe số 0%.
+9. Máy Linux Mint đang chuyển sang CaramOS bằng `caramos-convert`: file này lấy thẳng bản mới nhất trên PPA và không hỏi tỷ lệ. Gỡ trang và file đó xuống ngay ([mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint)).
 
 ## Khi bản mới có lỗi
 
@@ -147,3 +148,76 @@ Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy khô
 ## So với 1.6.x
 
 Danh sách của 1.6.x có 15 bước, của 1.7.x có 14 bước ngày 21/12, nay còn 12, đếm cùng một cách (qa.md, M1 mục 2): mỗi bước là một việc bạn phải làm và kiểm được kết quả; lần chờ nằm trong một lệnh thì thuộc bước của lệnh đó. Không còn: viết lại thay đổi thành migration, PR phát hành riêng, viết tay `RELEASE_HISTORY`, chờ Published (nay nằm trong `upload-test` và `upload-release`), kiểm lại trên VM sau PPA chính. Thêm: PPA thử (bước 5) và tăng tỷ lệ phát (bước 9). Danh sách 1.6.x nằm ở [commit 7c128214](https://github.com/VN-Linux-Family/CaramOS/blob/7c128214/docs/release-process.md); nó hết dùng từ khi caramos-ota 1.7.0 lên PPA, vì từ lúc ấy không phát hành 1.6.x được nữa.
+
+## caramos-convert: file `.deb` cho máy Linux Mint
+
+`caramos-convert` biến máy đang chạy Linux Mint 22.x thành CaramOS mà không cần cài lại. Người dùng tải một file từ trang CaramOS rồi mở lên. Gói này **không bao giờ lên PPA**: máy Mint chưa có PPA của CaramOS, nên để ở đó không ai thấy. Gói làm gì trên máy: [README của gói](../packages/caramos-convert/README.md).
+
+**Khi nào được đưa ra.** Phải đủ cả bốn điều, chưa đủ thì không đưa file hay trang nào lên:
+- cổng GĐ3 đã đạt và đã ghi lại ([qa.md](caramos-1.7-packages/qa.md), mục 6);
+- CaramOS 1.7.0 đã Published trên PPA chính, vì máy Mint tải các gói từ đó;
+- chính file sắp phát đã chuyển xong một máy Mint 22.3 Cinnamon, với PPA chính chứ không phải PPA thử;
+- chủ dự án đồng ý.
+
+### Dựng file
+
+1. **Đóng số trước khi gắn tag.** Trong PR đóng số (bước 3 ở trên), đổi `UNRELEASED` ở đầu `packages/caramos-convert/debian/changelog` thành `noble`. Không công cụ nào nhắc việc này: `prepare-release` và `tag-release` bỏ qua gói, vì nó không lên PPA.
+
+2. **Dựng từ một clone sạch của tag.** `make deb` chép cả thư mục đang làm việc, nên dựng ở chỗ đang sửa dở thì file chưa commit cũng lọt vào gói. Cần `make`, `dpkg-dev` và Docker, mất vài phút:
+
+   ```bash
+   git clone --depth 1 --branch v1.7.0 https://github.com/VN-Linux-Family/CaramOS.git caramos-v1.7.0
+   cd caramos-v1.7.0
+   make -C packages/caramos-convert deb
+   cd packages/caramos-convert/build
+   sha256sum caramos-convert_<số phiên bản>_all.deb
+   ```
+
+   Chỉ phát đúng một file, `caramos-convert_<số phiên bản>_all.deb`; các file khác trong `build/` thì bỏ. Dựng một lần, thử trên máy Mint bằng file đó, rồi đưa chính file đó lên. Đừng dựng lại sau khi đã thử: công cụ dựng của Ubuntu có thể vừa đổi, và mã SHA-256 không còn khớp.
+
+3. **Đưa file và trang lên,** khi đã đủ bốn điều ở trên. File nằm ở đâu là việc của trang CaramOS (R2, như ISO), nhưng địa chỉ ở dòng `wget` phải kết thúc bằng đúng tên file, `/caramos-convert_<số phiên bản>_all.deb`, không có gì đứng sau, kể cả khi địa chỉ đó chuyển hướng sang chỗ khác. `wget` đặt tên file theo địa chỉ được gõ vào: với địa chỉ kiểu `/tai/linux-mint` nó lưu thành `linux-mint`, và hai dòng sau không tìm thấy file. Xong thì chép đúng ba dòng trên trang ra một máy Mint, chạy từng dòng, và so mã với mã ở bước 2 và mã ghi trên trang. Cả ba phải giống nhau.
+
+### Lệnh cho người dùng terminal
+
+Trang ghi đúng ba dòng, để người đọc thấy máy mình sắp làm gì:
+
+```bash
+wget <địa chỉ của file>
+sha256sum caramos-convert_<số phiên bản>_all.deb
+sudo apt install ./caramos-convert_<số phiên bản>_all.deb
+```
+
+Trang phải có một câu giữa dòng hai và dòng ba: chỉ làm tiếp khi mã hiện ra giống hệt mã trên trang. `sha256sum` chỉ in mã, không tự so, nên dán cả ba dòng một lượt là cài luôn mà chưa ai so.
+
+Không bao giờ viết kiểu `curl … | sudo bash`: người dùng không xem được thứ sắp chạy bằng quyền root, cũng không so được mã SHA-256.
+
+`install-caramos-ota.sh` ở đầu repo **không** dùng cho máy Mint, chỉ dành cho máy CaramOS cũ. Máy Mint đã chạy file đó thì `caramos-convert` từ chối.
+
+### Khi nào phải ra bản mới
+
+- **Mint có bản 22.x mới.** File cũ từ chối bản đó và bảo người dùng xem trang đã có gói mới hơn chưa. Máy 22, 22.1 và 22.2 cũng dừng theo, vì dữ liệu của Mint lúc đó dẫn chúng lên bản mới; file cũ chỉ còn chuyển được máy 22.3. Trang phải ghi rõ điều này ngay hôm đó. README của gói ghi rõ phải sửa những chỗ nào.
+- **Khóa hay địa chỉ của PPA CaramOS đổi, hoặc của kho Lotus đổi.** File cũ mang khóa cũ nên không đọc được kho nữa. Gỡ file cũ khỏi trang ngay, đừng chờ bản mới.
+- **Sửa lỗi của chính gói.**
+
+CaramOS ra bản mới mà không có gì ở trên thì để nguyên file: nó luôn cài bản CaramOS mới nhất trên PPA.
+
+**Khi một bản CaramOS bị dừng khẩn thì gỡ trang và file này xuống ngay.** `caramos-convert` lấy thẳng bản mới nhất trên PPA và không hỏi tỷ lệ phát, nên đặt 0% không chặn được: máy Mint nào chuyển đúng lúc đó sẽ nhận bản lỗi. Đưa trang và file trở lại khi bản sửa đã Published. File mà ai đó đã tải về từ trước thì chỉ dừng được bằng cách gỡ gói khỏi PPA (cách 2 của [Dừng khẩn](#dừng-khẩn)).
+
+Bản mới có số riêng trong changelog của gói, dựng từ tag của bản CaramOS chứa nó, và đi lại đủ ba bước trên. Trang chỉ để một file, bản mới thay bản cũ.
+
+### Trang CaramOS phải có gì
+
+Trang tên "Đang dùng Linux Mint?". Trang này làm ở repo landing, không làm ở đây. **Chưa có lời đồng ý của chủ dự án thì không trang nào khác dẫn tới nó.**
+
+- **Máy nào chuyển được:** Linux Mint 22, 22.1, 22.2, 22.3, bản Cinnamon hoặc Xfce. Máy nào không và vì sao: theo bảng trong README của gói. Người đó nên làm gì: câu chữ hai thứ tiếng có sẵn trong hàm `caramos_convert_refusal` của `packages/caramos-convert/support/support.sh`. Phần này phải đủ, vì khi gói từ chối, thông báo nói lý do chỉ hiện khoảng 5 giây; sau đó người dùng phải tìm trong khay thông báo (mới thấy trên bản Cinnamon) hoặc bấm "Chi tiết" ở cửa sổ cài gói.
+- **Cần tải bao nhiêu, cần trống bao nhiêu:** lấy số đo trên máy thật ở GĐ3. Ghi riêng cho Mint 22, 22.1 và 22.2, vì các máy này phải lên 22.3 trước nên tải nhiều hơn hẳn. Kể luôn những gói của Mint mà ba bản đó mất khi lên 22.3 (như `synaptic`, `gdebi`, `apturl`): đó là việc của chính bản nâng cấp Mint, và chương trình cũng báo trước khi hỏi.
+- **File, mã SHA-256 của nó, và ba dòng lệnh ở trên.** Người mở file bằng chuột sẽ gặp Captain, riêng Mint 22 là GDebi. Người cài qua ssh thì gõ thêm `sudo caramos-convert` để được hỏi ngay trong terminal.
+- **Nguyên văn hướng dẫn quay lại Linux Mint,** cả tiếng Việt lẫn tiếng Anh. Người có máy không lên màn hình chính, hay đã khôi phục bản sao Timeshift, không còn file nào trên máy để đọc. Đừng chép thẳng `data/cach-quay-lai.txt`, vì đó là bản mẫu, còn các dòng đánh dấu như `@MOVES@`. Lấy chữ bằng lệnh này, chạy trong clone ở bước 2:
+
+  ```bash
+  PYTHONPATH=packages/caramos-convert/src python3 -B -c 'from caramos_convert import way_back; print(way_back.text([]), end="")'
+  ```
+
+  Chữ này không có bước trả lại kho phần mềm riêng của từng máy. Trang thêm một câu ở cách 3: nếu máy còn file `/var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt` thì làm theo file đó, vì lệnh cho đúng máy của bạn nằm trong đó.
+
+App Center không phải làm gì: máy Mint không có App Center, còn trên CaramOS thì gói bị từ chối. caramos-ota cũng không phải làm thêm gì.

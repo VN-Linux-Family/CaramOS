@@ -18,7 +18,7 @@
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
 | GĐ2 | 88 | 41 | 5 | 26 | 2 | 19 | 40 trên 78 |
-| GĐ3 | 25 | 12 | 10 | 12 | 1 | 0 | 12 trên 19 |
+| GĐ3 | 25 | 19 | 10 | 5 | 1 | 0 | 5 trên 19 |
 | GĐ4a | 71 | 24 | 20 | 13 | 0 | 34 | 39 trên 61 |
 | GĐ4b | 91 | 57 | 57 | 23 | 1 | 10 | 27 trên 79 |
 
@@ -249,7 +249,7 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 | Case | Mức | Kết quả | Bằng chứng | Bản dựng, commit | Còn thiếu |
 |---|---|---|---|---|---|
 | MS-22 | P0 | đạt | `packages/caramos-convert/tests/`, job "caramos-convert .deb, and in a fake root without root" | `e25c0f46` | quét mọi chỗ ngắt: xanh ở `3199b3d6`, đang chạy trên `e25c0f46` |
-| RUN-11 | P0 | đạt một phần | nhật ký thử `caramos-convert`, 23/12, 16:53, 17:06; `test_user_steps_converting.py` | `~test17` | tài liệu còn nguyên, đã thấy trên máy; đồng hồ chạy chậm và thư mục nhà đã chuyển một lần trước đó mới có CI |
+| RUN-11 | P0 | **đạt** | nhật ký thử `caramos-convert`, 23/12, 16:53, 17:06; `test_user_steps_converting.py`; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | – |
 | RUN-12 | P1 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả" | `~test29` | – |
 | OTA-09 | P0 | đạt một phần | nhật ký thử `caramos-convert`, 23/12, 16:59 | `~test17` lên `~test18` | caramos-ota đã lên bản sau, các gói cấu hình thì chưa vì hai bản thử cùng số phát hành; chưa chạy theo tỷ lệ |
 | CONV-01 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; nhật ký thử `caramos-convert`, 23/12, 21:30 tới 22:58 | `~test29`; có chạy thử trước: `~test31` tới `~test39` | – |
@@ -258,17 +258,17 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 | CONV-04 | P0 | đạt một phần | [phase-3.md](phase-3.md), "Kết quả"; `test_support.py`, `test_package.py` | `~test29` | mới từ chối đúng trên MATE; LMDE, Mint 21, Mint 27 mới có CI |
 | CONV-05 | P0 | đạt, chạy lại | nhật ký thử `caramos-convert`, 23/12, 16:53 | `~test17` | – |
 | CONV-06 | P1 | đạt, chạy lại | nhật ký thử `caramos-convert`, 23/12, 15:52, 16:53, 17:07 | `~test12`, `~test17` | – |
-| CONV-07 | P0 | đạt một phần | nhật ký thử `caramos-convert`, 23/12, 16:53 | `~test17` | Software Sources và Driver Manager còn trên máy nhưng chưa mở; mintupgrade chưa cài nên chưa kiểm |
+| CONV-07 | P0 | **đạt** | nhật ký thử `caramos-convert`, 23/12, 16:53; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | trên Xfce chỉ đạt với bản sửa F2 (`xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3) |
 | CONV-08 | P1 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; nhật ký thử `caramos-convert`, 23/12, 16:58 | `~test17` | – |
 | CONV-09 | P1 | **trượt**, chạy lại | nhật ký thử `caramos-convert`, lỗi X9 và lượt D, 22:46 | nhánh chung sau #464 | rút mạng lúc tải thì cửa sổ đứng mãi ở "Đang tải phần mềm". Có bản sửa thì qua; bản sửa chưa merge |
-| CONV-11 | P0 | đạt một phần | nhật ký thử `caramos-convert`, 23/12, 15:52, 19:23; `test_user_steps_convert.py` | `~test12`, `~test23` | đã thấy đủ các phần của bản sao, và tài khoản chưa đăng nhập thì không có bản sao; chưa xem chủ sở hữu và thứ tự ghi trên máy |
-| CONV-12 | P0 | đạt một phần | nhật ký thử `caramos-convert`, 23/12, 16:53, 17:28 | `~test17` | `dist-upgrade` không gỡ gì, đã thấy trên máy; còn script đọc `Depends` của `mint-meta` để kiểm `Conflicts` |
-| CONV-13 | P0 | đạt một phần | [phase-3.md](phase-3.md), "Kết quả" | `~test29` | tài khoản không có quyền quản trị bấm "Khởi động lại"; máy đã bật hơn 20 phút |
+| CONV-11 | P0 | **đạt** | nhật ký thử `caramos-convert`, 23/12, 15:52, 19:23; `test_user_steps_convert.py`; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | – |
+| CONV-12 | P0 | **đạt** | nhật ký thử `caramos-convert`, 23/12, 16:53, 17:28; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | – |
+| CONV-13 | P0 | **đạt** | [phase-3.md](phase-3.md), "Kết quả"; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | mới xem trên Cinnamon |
 | CONV-14 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; nhật ký thử `caramos-convert`, 23/12, 17:03 | `~test17` | – |
 | CONV-15 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; nhật ký thử `caramos-convert`, 23/12, 18:31, 18:42 | `~test23` | – |
 | CONV-16 | P1 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả" | `~test29` | – |
-| CONV-17 | P0 | đạt một phần | nhật ký thử `caramos-convert`, 23/12, 21:30 tới 22:36 | bản thử của nhánh | bộ gõ tiếng Trung (ibus-libpinyin); Bamboo, Unikey và máy không có bộ gõ đã qua |
-| CONV-18 | P0 | đạt một phần, chạy lại | nhật ký thử `caramos-convert`, 23/12, lượt Z | `~test39` | Xfce hai tài khoản, Mint 22.0, từ USB, có người dùng apt ở giữa; phép đếm phần hệ thống đúng khi có bản sửa X3 |
+| CONV-17 | P0 | **đạt** | nhật ký thử `caramos-convert`, 23/12, 21:30 tới 22:36; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | biểu tượng của IBus: F1, F4 trong biên bản |
+| CONV-18 | P0 | **đạt** | nhật ký thử `caramos-convert`, 23/12, lượt Z; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | – |
 | CONV-19 | P0 | đạt một phần | nhật ký thử `caramos-convert`, 22:53 và 23:09 | `~test31` | gói cài lỗi và thư mục liên kết ra ngoài: đã qua trên máy; các trường hợp còn lại mới có CI |
 | CONV-20 | P1 | đạt, chạy lại | nhật ký thử `caramos-convert`, 23/12 | `~test31`, `~test37` | – |
 | CONV-21 | P0 | đạt một phần | `test_homes.py`; nhật ký thử `caramos-convert`, 23:09 | `e25c0f46` | mới thấy một loại lỗi trên máy |

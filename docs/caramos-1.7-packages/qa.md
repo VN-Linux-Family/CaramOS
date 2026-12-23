@@ -348,7 +348,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-PKG-09** (P0 · VM · GĐ2) Purge mọi gói CaramOS.
   - Mong đợi: các file Cinnamon mà CaramOS từng vá là bản của Mint, kể cả sau khi trigger của caramos-ota đã chạy (thiết kế 4.4, 22/12/2026), trừ file còn ở dạng vá chưa biết trên máy 1.x (MS-10); `dpkg-divert --list` không còn mục nào của CaramOS, `os-release` là bản Mint gốc, máy khởi động và đăng nhập được như Mint thường.
   - Thêm ngày 22/12/2026 (kế hoạch 2c): logo của Mint trở lại; các dịch vụ gói đã tắt sẵn được bật lại; không còn `gtk.css` của màn đăng nhập, không còn mục của CaramOS trong `policies.json` của Firefox (mục của người khác vẫn còn); nút Gỡ cài đặt trong menu Start chạy thẳng chương trình của Mint; menu GRUB được ghi lại, không còn theme và tên CaramOS, và màn hình khởi động là của Mint. Cài lại các gói sau khi gỡ thì mọi thứ trở lại như lần cài đầu.
-  - Thêm ngày 23/12/2026 (kế hoạch 2e): trên máy chạy bằng gói (được tạo bằng gói, hoặc đã bàn giao từ 1.x), `/etc/caramos-release` và `/var/lib/caramos/handover-done` cũng mất theo, để lần cài sau tạo lại sổ migration. `/var/log/caramos-ota` thì ở lại, để hỗ trợ còn xem được.
+  - Thêm ngày 23/12/2026 (kế hoạch 2e): trên máy chạy bằng gói (được tạo bằng gói, hoặc đã bàn giao từ 1.x), `/etc/caramos-release` và `/var/lib/caramos/handover-done` cũng mất theo, để lần cài sau tạo lại sổ migration. Máy 1.x chưa bàn giao thì giữ cả `/etc/caramos-release` lẫn sổ migration, và lần kiểm đầu tiên sau khi cài lại chạy được. Gỡ xong, `systemctl --failed` không có thêm dịch vụ nào của CaramOS. `/var/log/caramos-ota` thì ở lại, để hỗ trợ còn xem được.
 - **TC-PKG-10** (P0 · CI · GĐ2) caramos-ota độc lập.
   - Mong đợi: `caramos-ota` không có `Depends` hay `Recommends` vào `caramos-desktop*`. Gỡ meta xong, `caramos-ota --check` vẫn chạy.
 - **TC-PKG-11** (P0 · CI · GĐ2) Không trùng file hay tên lệnh với caramos-ota.
@@ -845,9 +845,9 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Bước: làm đúng từng dòng trong `/var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt`.
   - Mong đợi: có bản sao lưu thì máy khởi động vào Mint 22.3, tài khoản có lại giao diện cũ, tài liệu còn nguyên. Không có bản sao lưu thì sau khi gỡ các gói CaramOS, máy vẫn khởi động và đăng nhập được, `/etc/os-release` là của Mint, nguồn phần mềm của người dùng về chỗ cũ, không còn nguồn PPA của CaramOS, `apt update` không báo lỗi. Máy đi từ 22.0 hoặc 22.1 vẫn dùng kho `zena` của Mint 22.3 và vẫn nhận được bản cập nhật. Sau khi khôi phục Timeshift, bản hướng dẫn đã lưu trong thư mục của người dùng vẫn mở được.
 - **TC-CONV-17** (P0 · VM · GĐ3) Tài khoản đã có bộ gõ tiếng Việt khác (thêm 23/12/2026).
-  - Môi trường: một bản sao của QA-M223-C có hai tài khoản: một dùng ibus-bamboo (`~/.xinputrc`, `GTK_IM_MODULE=ibus` trong `~/.profile`), một dùng fcitx5-unikey.
+  - Môi trường: một bản sao của QA-M223-C có hai tài khoản: một dùng ibus-bamboo (`~/.xinputrc`, `GTK_IM_MODULE=ibus` trong `~/.profile`), một dùng fcitx5-unikey. Thêm tài khoản thứ ba gõ tiếng Trung bằng ibus-libpinyin.
   - Bước: gõ "Tiếng Việt" kiểu Telex trong app GTK, app Qt, Chrome và Terminal: trước khi chuyển, sau khi chuyển, và sau khi chạy `caramos-restore-mint-look`.
-  - Mong đợi: cửa sổ nêu tên cả hai bộ gõ trước khi bấm "Bắt đầu". Sau khi chuyển, cả hai tài khoản gõ được bằng Lotus ở cả bốn nơi. Sau khi trả lại giao diện Mint, mỗi tài khoản gõ được bằng bộ gõ cũ của mình, và Fcitx của CaramOS không tự chạy lại. `~/.profile` không đổi một byte nào trong suốt quá trình.
+  - Mong đợi: cửa sổ nêu tên cả hai bộ gõ trước khi bấm "Bắt đầu". Sau khi chuyển, cả hai tài khoản gõ được bằng Lotus ở cả bốn nơi. Sau khi trả lại giao diện Mint, mỗi tài khoản gõ được bằng bộ gõ cũ của mình, và Fcitx của CaramOS không tự chạy lại. `~/.profile` không đổi một byte nào trong suốt quá trình. Tài khoản thứ ba vẫn gõ được tiếng Trung bằng ibus ngay từ lần đăng nhập đầu sau khi chuyển, và Fcitx không chạy ở tài khoản đó.
 
 ### 5.12 ISO – Dựng ISO
 

@@ -6,5 +6,5 @@ package-installs-apt-sources [etc/apt/sources.list.d/fcitx5-lotus.list]
 package-contains-file-in-etc-skel [etc/skel/.config/environment.d/*]
 package-contains-file-in-etc-skel [etc/skel/.config/fcitx5/*]
 package-contains-file-in-etc-skel [etc/skel/.xinputrc]
-# Read by the login shell and the display manager, never run; its bytes stay those of 1.x, with their #! line.
+# Read by the login shell and the display manager, never run; it keeps the #! line that it has had since 1.x.
 script-not-executable [etc/profile.d/caramos-fcitx5.sh]

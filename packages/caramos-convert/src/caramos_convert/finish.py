@@ -71,6 +71,7 @@ def run(journal: Journal, root: Path, *, boot: bool, host: Host | None = None) -
         if not boot:
             _try(host.load)
         text = _leave_behind(journal, root)
+        _try(lambda: _without_downloads(root))
         cut.point("journal-removed", root)
         journal_file.remove(root)
     except (OSError, ViewError):
@@ -213,6 +214,15 @@ def _leave_behind(journal: Journal, root: Path) -> str:
     (root / MARK).parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     (root / MARK).touch()
     return text
+
+
+def _without_downloads(root: Path) -> None:
+    """The packages in the private cache (archives/, and Mint's data for its upgrade), more than a gigabyte from 22.1. The
+    purge takes the whole cache, but after a cut right before it nothing of ours would come back. So they go while the
+    journal is there, and a cut in between finds them gone at the next start, which does this again. The lists and the
+    settings of the cache stay for the checks."""
+    for path in (root / CACHE).rglob("*.deb"):
+        path.unlink(missing_ok=True)
 
 
 def _update(root: Path) -> None:

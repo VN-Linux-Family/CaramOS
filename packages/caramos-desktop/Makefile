@@ -10,6 +10,8 @@ GPG_KEY ?= ledungb11@gmail.com
 # them one after the other.
 # TEST_FILE_TIMEOUT: seconds one test file may run before the runner ends it and names it (below the job's own limit).
 TEST_FILE_TIMEOUT ?= 1500
+# TEST_DEBS_DIR: where `make test-debs` puts the .deb files; emptied first. caramos-convert's `make test` gives its own.
+TEST_DEBS_DIR ?= $(CURDIR)/dist
 # TEST_PART: K/N runs only part K of N of the test files, for N runners side by side (pr-checks.yml: 1/2 and 2/2).
 TEST_PART ?= 1/1
 TEST_JOBS ?= $(shell n=$$(nproc); echo $$((n < 4 ? n : 4)))
@@ -20,7 +22,7 @@ help:
 	@printf '%s\n' 'caramos-desktop: the CaramOS desktop packages (docs/caramos-1.7-packages/)' '' \
 	  '  make lp-build  Build the committed HEAD like Launchpad (no network), run lintian, .deb files in dist/' \
 	  '  make build     Build the .deb files from this folder (../*.deb)' \
-	  '  make test-debs Build the .deb files that the tests install into dist/, caramos-ota into dist/ota/' \
+	  '  make test-debs Build the .deb files that the tests install into dist/ (TEST_DEBS_DIR), caramos-ota into dist/ota/' \
 	  '  make test      Build the .deb files into dist/, then run tests/ (fake-root install, DPKG_ROOT lint), TEST_JOBS files at once (default min(4, cores)); TEST_PART=1/2 runs one half of the files' \
 	  '  make source    Build the source package for the PPA (../*.dsc, ../*_source.changes)' \
 	  '  make upload    Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
@@ -49,7 +51,8 @@ build:
 OTA_DEB_GIVEN := $(strip $(CARAMOS_OTA_DEB))
 
 test-debs:
-	rm -rf dist && mkdir dist
+	$(if $(filter /%,$(TEST_DEBS_DIR)),,$(error TEST_DEBS_DIR must be an absolute path))
+	rm -rf '$(TEST_DEBS_DIR)' && mkdir -p '$(TEST_DEBS_DIR)'
 	tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
 	  python3 -I '$(TOP)/tools/build/stamp_test_build.py' --repo '$(TOP)' --out "$$tree" --package $(PACKAGE) \
 	    $(if $(OTA_DEB_GIVEN),,--package caramos-ota) --auto && \
@@ -57,11 +60,11 @@ test-debs:
 	  version=$$(dpkg-parsechangelog -S Version) && \
 	  dpkg-buildpackage -us -uc -b && \
 	  for f in $(foreach b,$(BINARIES),../$(b)_$${version}_all.deb) ../$(PACKAGE)_$${version}_*.buildinfo \
-	    ../$(PACKAGE)_$${version}_*.changes; do if [ -e "$$f" ]; then mv "$$f" '$(CURDIR)/dist/'; fi; done \
+	    ../$(PACKAGE)_$${version}_*.changes; do if [ -e "$$f" ]; then mv "$$f" '$(TEST_DEBS_DIR)/'; fi; done \
 	  $(if $(OTA_DEB_GIVEN),,&& cd "$$tree/packages/caramos-ota" && \
 	    ota_version=$$(dpkg-parsechangelog -S Version) && \
 	    DEB_BUILD_OPTIONS=nocheck dpkg-buildpackage -us -uc -b && \
-	    mkdir '$(CURDIR)/dist/ota' && mv "../caramos-ota_$${ota_version}_all.deb" '$(CURDIR)/dist/ota/')
+	    mkdir '$(TEST_DEBS_DIR)/ota' && mv "../caramos-ota_$${ota_version}_all.deb" '$(TEST_DEBS_DIR)/ota/')
 
 test: test-debs
 	ota_deb='$(OTA_DEB_GIVEN)' && \

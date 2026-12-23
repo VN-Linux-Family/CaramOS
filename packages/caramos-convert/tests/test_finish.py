@@ -330,6 +330,24 @@ class EndTests(FinishCase):
             self.finish(computer)
         self.assertEqual(seen, [True, True, True])
 
+    def test_downloads_go_before_the_journal(self) -> None:
+        """More than a gigabyte from 22.1. After a cut at the purge nothing of ours would ever come back to them, so they go
+        while the journal is still there, and the next start would see to them."""
+        computer = self.computer()
+        archives = computer.root / finish.CACHE / "archives"
+        # The engine's fetch, which this computer did not need, and Mint's data for the way from 22.1.
+        for path in ("archives/vlc_1_all.deb", "archives/partial/fcitx5_1_all.deb",
+                     "mint-upgrade-info/mint-upgrade-info_1.3.0_all.deb"):
+            (archives.parent / path).parent.mkdir(parents=True, exist_ok=True)
+            (archives.parent / path).write_bytes(b"!<arch>\n")
+        seen = []
+        first = journal.remove
+        with unittest.mock.patch.object(finish.journal_file, "remove", side_effect=lambda root: (
+                seen.append((sorted(archives.parent.rglob("*.deb")), archives.is_dir())), first(root))):
+            self.assertEqual(self.finish(computer)[0], "converted")
+        # The folders stay until the purge, for the checks of another try.
+        self.assertEqual(seen, [([], True)])
+
     def another_program(self, computer: EngineComputer) -> None:
         """Hold dpkg's lock for a moment, then write down whether the journal is there. In a process of its own: the lock is
         one of a process."""
@@ -433,6 +451,9 @@ class EndTests(FinishCase):
                 self.assertTrue(computer.cut(point))
                 self.assertEqual(computer.journal() is not None, unfinished)
                 self.assertEqual(computer.states()[DESKTOP], "installed")
+                # Nothing finishes after the journal: what was downloaded is gone before it.
+                self.assertEqual(list((computer.root / finish.CACHE).rglob("*.deb")) == [],
+                                 point not in ("flag", "way-back", "converted-mark"), point)
                 computer.forget()
                 self.assertEqual(computer.run("--boot"), 0)
                 self.assertIsNone(computer.journal())

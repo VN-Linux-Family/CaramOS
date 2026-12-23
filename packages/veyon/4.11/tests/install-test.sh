@@ -1,11 +1,11 @@
 #!/bin/bash
-# Install and upgrade test of the veyon packages, run by `make test` in a fresh ubuntu:24.04 container:
+# Install and upgrade test of the veyon packages, run by `make test` in a fresh container of the series:
 #   /debs         the .debs of `make deb`, served as a local APT repository (as the PPA will serve them)
 #   /tests        this folder
 #   /caramos-ota  the caramos-ota source tree (Phòng máy's code, for lab_cli_check.py)
 #
-#   install-test.sh fresh        install on plain noble (main + universe, no PPA): the dependencies resolve
-#   install-test.sh from-ubuntu  Ubuntu's 4.7.5 set up as Phòng máy does, then the upgrade the OTA migration runs
+#   install-test.sh fresh        install on plain Ubuntu (main + universe, no PPA): the dependencies resolve
+#   install-test.sh from-ubuntu  Ubuntu's Veyon (noble 4.7.5, resolute 4.9.7) set up as Phòng máy does, then the upgrade the OTA migration runs
 #   install-test.sh from-ppa     the same from the Veyon the CaramOS PPA has now (4.7.5+repack1-1ubuntu5+caramos1
 #                                until 4.11.5 is published there), the PPA enabled
 # The version under test is the second argument (the recipe's), so a newer Veyon (tools/upstream.py bump) is tested
@@ -20,6 +20,7 @@ PACKAGES=(libveyon-core veyon-plugins veyon-service veyon-master veyon-configura
 PPA_URL=https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu
 PPA_KEY=FE19170D8BF3174F9AFC3249CDAC57D9EB35115D
 ROOM="Phòng máy 1"
+SUITE=$(. /etc/os-release; echo "$VERSION_CODENAME")
 
 step() { printf '\n--- %s\n' "$*"; }
 ok() { printf 'ok   %s\n' "$*"; }
@@ -42,14 +43,14 @@ caramos_ppa() {
 	cat > /etc/apt/sources.list.d/caramos-ppa.sources <<-EOF
 	Types: deb
 	URIs: $PPA_URL
-	Suites: noble
+	Suites: $SUITE
 	Components: main
 	Signed-By: /etc/apt/keyrings/caramos-ppa.asc
 	EOF
 	apt-get update -qq
 }
 
-# The configuration a Phòng máy teacher's computer had with Veyon 4.7.5 (caramos_lab.helper.veyon_teacher).
+# The configuration a Phòng máy teacher's computer had with the older Veyon (caramos_lab.helper.veyon_teacher).
 old_lab_setup() {
 	veyon-cli authkeys create giaovien
 	veyon-cli authkeys setaccessgroup giaovien/private cogiao
@@ -187,7 +188,7 @@ useradd --create-home cogiao
 case "$scenario" in
 fresh)
 	local_repo
-	step "install veyon-service veyon-master veyon-configurator on plain noble"
+	step "install veyon-service veyon-master veyon-configurator on plain $SUITE"
 	"${APT[@]}" install --no-install-recommends veyon-service veyon-master veyon-configurator 2>&1 | tail -3
 	apt-cache policy "${PACKAGES[@]}" | grep -E '^[a-z]|Installed|Candidate'
 	check_packages
@@ -210,13 +211,15 @@ from-ubuntu | from-ppa)
 		"${APT[@]}" install --no-install-recommends veyon-service="$old" veyon-master="$old" \
 			veyon-configurator="$old" libveyon-core="$old" veyon-plugins="$old" libqca-qt5-2-plugins >/dev/null
 	else
-		step "Veyon 4.7.5 from Ubuntu 24.04, as Phòng máy installs it (teacher)"
-		"${APT[@]}" install --no-install-recommends veyon-service veyon-master veyon-configurator \
-			libqca-qt5-2-plugins >/dev/null
+		step "Veyon from Ubuntu $SUITE, as Phòng máy installs it (teacher)"
+		# The RSA plugin of the Qt that this Veyon is built with.
+		qca=libqca-qt5-2-plugins
+		! apt-cache depends libveyon-core | grep -q libqca-qt6 || qca=libqca-qt6-plugins
+		"${APT[@]}" install --no-install-recommends veyon-service veyon-master veyon-configurator "$qca" >/dev/null
 		old=$(installed_version libveyon-core)
 	fi
 	echo "installed: libveyon-core $(installed_version libveyon-core)"
-	[ "$(stat -c %a /usr/bin/veyon-auth-helper)" = 4755 ] && ok "4.7.5: veyon-auth-helper is setuid (statoverride)"
+	[ "$(stat -c %a /usr/bin/veyon-auth-helper)" = 4755 ] && ok "$old: veyon-auth-helper is setuid (statoverride)"
 	ls -l /lib/systemd/system/veyon.service
 	old_lab_setup
 	local_repo

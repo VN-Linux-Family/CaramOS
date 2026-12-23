@@ -35,19 +35,23 @@ done
 kill -0 "$helper" 2> /dev/null || { cat /tmp/auth-helper.log; fail "veyon-auth-helper exited"; }
 ok "veyon-auth-helper owns io.veyon.AuthHelper (the bus policy lets root own it)"
 
+# The password as Veyon sends it, byte by byte. GVariant's b'...' has a zero byte at its end, and resolute's build refuses
+# a password with one.
+bytes() { printf '[byte %s]' "$(printf '%s' "$1" | od -An -v -tu1 | tr -s ' \n' ',' | sed 's/^,//; s/,$//')"; }
+
 call() {
 	gdbus call --system --dest io.veyon.AuthHelper --object-path /io/veyon/AuthHelper \
-		--method io.veyon.AuthHelper.Authenticate "$1" "$2" 2>&1
+		--method io.veyon.AuthHelper.Authenticate "'$1'" "$(bytes "$2")" 2>&1
 }
 
-answer=$(call "'hocsinh'" "b'Matkhau-123'")
+answer=$(call hocsinh Matkhau-123)
 [ "$answer" = "(true,)" ] || fail "right password: $answer"
 ok "the right password is accepted (PAM service login)"
-answer=$(call "'hocsinh'" "b'sai-mat-khau'")
+answer=$(call hocsinh sai-mat-khau)
 [ "$answer" = "(false,)" ] || fail "wrong password: $answer"
 ok "a wrong password is refused"
 answer=$(runuser -u hocsinh -- gdbus call --system --dest io.veyon.AuthHelper --object-path /io/veyon/AuthHelper \
-	--method io.veyon.AuthHelper.Authenticate "'hocsinh'" "b'Matkhau-123'" 2>&1 || true)
+	--method io.veyon.AuthHelper.Authenticate "'hocsinh'" "$(bytes Matkhau-123)" 2>&1 || true)
 grep -q 'AccessDenied' <<< "$answer" || fail "a user may call the helper: $answer"
 ok "a non-root caller is refused by the bus policy"
 kill "$helper" 2> /dev/null || true

@@ -1,0 +1,23 @@
+# Goes on with a conversion that was cut: the power went, or the computer was shut down in the middle. The package ships the
+# link in multi-user.target.wants, so there is nothing to enable, and the condition keeps every other start as it was. It
+# works from the files that are here already, before anybody can log in, and restarts the computer when it is through. A
+# start that does not get through ends, and the login comes; after three the reminder at the login offers another try.
+[Unit]
+Description=Finish converting this Linux Mint computer to CaramOS
+Documentation=https://caramos.vietnamlinuxfamily.net
+ConditionPathExists=/var/lib/caramos/converting
+After=local-fs.target dbus.service
+Before=display-manager.service systemd-user-sessions.service caramos-ota-boot-update.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/caramos-convert/engine --boot
+# The line for the boot screen, also where there is no Plymouth. The log goes to the journal alone.
+StandardOutput=journal+console
+StandardError=journal
+# The exit codes of caramos-convert for "not finished": nothing here is broken.
+SuccessExitStatus=3 4 5
+# A shutdown meanwhile: only the engine gets the signal, and lets a running dpkg end.
+KillMode=mixed
+TimeoutStartSec=infinity
+TimeoutStopSec=15min

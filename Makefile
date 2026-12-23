@@ -1,4 +1,4 @@
-.PHONY: build release clean clean-work clean-cache prepare boot-only overlay customize-only shell repack iso-only quick debug-iso docker-build docker-release docker-clean help
+.PHONY: build release clean clean-work clean-cache prepare boot-only overlay customize-only shell repack iso-only quick debug-iso docker-build docker-release docker-clean help upload-test tag-release upload-release
 
 # Những biến người dựng có thể đặt, ví dụ `MINT_EDITION=xfce make build`. sudo bỏ mọi biến không có tên ở đây;
 # docker-compose.yml có cùng danh sách, nên dựng trong Docker hay ngoài Docker đều như nhau. CARAMOS_ARTWORK_DEB là
@@ -48,6 +48,20 @@ quick:
 	@echo "CaramOS Quick — prepare nếu cần, overlay + repack"
 	$(SUDO) ./build.sh --quick $(ISO)
 
+# A release (tools/release/README.md). The program checks every variable, asks before anything goes to people, and works
+# on the last commit. The signing key is the one of packages/caramos-ota/Makefile.
+RELEASE_TOOL := python3 -I tools/release/release.py
+GPG_KEY ?= $(shell sed -n 's/^GPG_KEY ?= *//p' packages/caramos-ota/Makefile)
+
+upload-test:
+	$(RELEASE_TOOL) upload --ppa test --n '$(N)' --key '$(GPG_KEY)' $(if $(KNOWN_PATCH_ISSUE),--known-patch-issue '$(KNOWN_PATCH_ISSUE)')
+
+tag-release:
+	$(RELEASE_TOOL) tag '$(VERSION)' $(if $(ISO),--iso '$(ISO)')
+
+upload-release:
+	$(RELEASE_TOOL) upload --ppa main --version '$(VERSION)' --key '$(GPG_KEY)' $(if $(filter 1,$(ANY_HOUR)),--any-hour) $(if $(KNOWN_PATCH_ISSUE),--known-patch-issue '$(KNOWN_PATCH_ISSUE)')
+
 debug-iso:
 	@echo "CaramOS Debug ISO — kiểm tra boot menu/Plymouth"
 	bash ./scripts/debug_iso.sh $(or $(ISO),CaramOS-0.1-cinnamon-amd64.iso)
@@ -91,6 +105,11 @@ help:
 	@echo "  make docker-release       — Release build trong Docker"
 	@echo "  make docker-clean         — Xoá build bằng Docker"
 	@echo "  Yêu cầu: Docker + docker compose"
+	@echo ""
+	@echo "--- Phát hành (tools/release/README.md) ---"
+	@echo "  make upload-test N=<n>    — Đưa cả bộ gói lên PPA thử, theo thứ tự"
+	@echo "  make tag-release VERSION=x [ISO=1] — Kiểm tra rồi gắn tag cho bản phát hành"
+	@echo "  make upload-release VERSION=x [ANY_HOUR=1] — Đưa cả bộ gói lên PPA chính, hỏi lại trước caramos-ota"
 	@echo ""
 	@echo "Tham số bổ sung (cho cả 2 loại):"
 	@echo "  make [target] ISO=file.iso — Build từ ISO có sẵn"

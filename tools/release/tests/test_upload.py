@@ -183,8 +183,9 @@ def stanza(package: str, version: str, source: str) -> str:
 class Launchpad:
     """Both PPAs, built from what a test puts on them: sources, their builds, the index and the .changes."""
 
-    def __init__(self, binaries: dict[str, tuple[str, ...]]):
+    def __init__(self, binaries: dict[str, tuple[str, ...]], others: tuple[str, ...] = ("unrelated",)):
         self.binaries = binaries
+        self.others = others  # packages in both indexes that no test speaks of
         self.entries: dict[tuple[str, str], list[dict]] = {}
         self.asked: list[str] = []
         self.dead = False
@@ -205,7 +206,7 @@ class Launchpad:
             for entry in entries:
                 if entry["offered"]:
                     stanzas += [stanza(name, entry["version"], source) for name in self.binaries[source]]
-        stanzas.append(stanza("unrelated", "1.0", "unrelated"))
+        stanzas += [stanza(name, "1.0", name) for name in self.others]
         return gzip.compress("\n".join(stanzas).encode())
 
     def __call__(self, url: str) -> bytes:
@@ -953,6 +954,62 @@ class TestMain(Case):
         self.github.answers["git/ref/tags/ota-1.7.0-2"] = {"object": {"type": "commit", "sha": self.head}}
         self.assert_good()
 
+    def rebuild(self, folder: str, files: dict[str, str]) -> None:
+        """packages/<folder> built again as -0caramos2 on a commit after v1.7.0, with these other changes."""
+        self.folder = folder
+        release = self.head
+        path = f"packages/{folder}/debian/changelog"
+        change(self.repo, {path: changelog(folder, "1.7.0-0caramos2") + (self.repo / path).read_text(), **files})
+        self.set_up_world()
+        self.github.answers["git/ref/tags/v1.7.0"] = {"object": {"type": "commit", "sha": release}}
+        self.github.answers["git/ref/tags/ota-1.7.0-2"] = {"object": {"type": "commit", "sha": self.head}}
+        self.launchpad.put(ppa.TEST, folder, "1.7.0~test4-0caramos1", commit=self.head)
+
+    def test_a_rebuild_changes_nothing_but_its_changelog(self):
+        self.rebuild("caramos-desktop", {})
+        self.assert_good()
+        self.setUp()
+        self.rebuild("caramos-desktop", {"packages/caramos-desktop/payload/file": "another\n",
+                                         "packages/caramos-desktop/README.md": "words\n"})
+        self.assert_one(12, "payload/file", "README.md", "v1.7.0", "1.7.0.1")
+        # caramos-ota's number is in constants.py too, and nothing else of that file may change.
+        self.setUp()
+        change(self.repo, {OTA_LIB + "constants.py": 'TOOL_VERSION = "1.7.0-0caramos1"\nTIMEOUT = 1\n'})
+        self.set_up_world()
+        self.rebuild("caramos-ota", {OTA_LIB + "constants.py": 'TOOL_VERSION = "1.7.0-0caramos2"\nTIMEOUT = 1\n'})
+        self.assert_good()
+        self.setUp()
+        change(self.repo, {OTA_LIB + "constants.py": 'TOOL_VERSION = "1.7.0-0caramos1"\nTIMEOUT = 1\n'})
+        self.set_up_world()
+        self.rebuild("caramos-ota", {OTA_LIB + "constants.py": 'TOOL_VERSION = "1.7.0-0caramos2"\nTIMEOUT = 9\n'})
+        self.assert_one(12, "constants.py")
+
+    def test_a_rebuild_after_the_tables_of_its_release(self):
+        """The adoption tables of a release come into main right after its tag, and without them `tools/qa tests` is red
+        on every later commit, a rebuild's too (check 4). They are the one difference that a rebuild may have."""
+
+        data = "packages/caramos-desktop/data/"
+        tables = {data + name: "x\n" for name in ("adoption-inputs.json", "known-checksums.tsv", "old-defaults.json")}
+        self.rebuild("caramos-desktop", tables)
+        self.assert_good()
+        for name in ("own-files.tsv", "leftovers/20-boot.txt", "leftovers/old-defaults.json"):
+            with self.subTest(name):
+                self.setUp()
+                self.rebuild("caramos-desktop", {**tables, data + name: "x\n"})
+                self.assertNotIn("known-checksums.tsv", self.assert_one(12, data + name, "v1.7.0", "1.7.0.1").text)
+        self.setUp()
+        self.rebuild("caramos-ota", {"packages/caramos-ota/data/old-defaults.json": "x\n"})
+        self.assert_one(12, "packages/caramos-ota/data/old-defaults.json")
+
+    def test_a_rebuild_whose_release_is_not_known(self):
+        self.rebuild("caramos-desktop", {})
+        self.github.answers["git/ref/tags/v1.7.0"] = None
+        self.assert_one(12, "v1.7.0", "no tag")
+        self.github.answers["git/ref/tags/v1.7.0"] = {"object": {"type": "commit", "sha": "a" * 40}}
+        self.assert_one(12, "git fetch origin")
+        self.github.answers["git/ref/tags/ota-1.7.0"] = {"object": {"type": "commit", "sha": "b" * 40}}
+        self.assert_one(12, "two tags")
+
     def test_red_run_two_commits_ago(self):
         before = self.head
         runs_before = [check_run(name, number=index + 1) for index, name in enumerate(self.required())]
@@ -1656,6 +1713,14 @@ class ThisRepository(unittest.TestCase):
             if path.exists():
                 by_hand = re.search(r"^  workflow_dispatch:", path.read_text(encoding="utf-8"), re.MULTILINE)
                 self.assertEqual(file in upload.BY_HAND, bool(by_hand), file)
+
+    def test_the_tables_are_those_that_the_tool_writes(self):
+        text = (TOP / "tools/build/adoption/adoption_tables.py").read_text(encoding="utf-8")
+        folder = re.search(r'^DATA = Path\("([^"]+)"\)$', text, re.MULTILINE)[1]
+        names = re.findall(r'^\w+ = DATA / "([^"]+)"$', text, re.MULTILINE)
+        self.assertEqual(upload.TABLES, {f"{folder}/{name}" for name in names})
+        for name in upload.TABLES:
+            self.assertTrue((TOP / name).is_file(), name)
 
     def test_the_packages_with_a_tilde_from_upstream(self):
         with_a_tilde = {folder.source for folder in ppa._list_tool.package_folders(TOP) if "~" in folder.version}

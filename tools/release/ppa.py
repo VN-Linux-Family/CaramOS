@@ -30,6 +30,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple
 
@@ -222,13 +223,34 @@ def _check_source(source: str, version: str | None = None) -> None:
         raise ValueError(f"not a version: {version!r}")
 
 
+def _sources_url(ppa: str, source: str) -> str:
+    _check_source(source)
+    return (f"{_archive(ppa)}?ws.op=getPublishedSources&source_name={urllib.parse.quote(source, safe='')}"
+            f"&exact_match=true&ws.size={PAGE_SIZE}")
+
+
+def published_at(ppa: str, source: str, version: str, get: Fetch = fetch) -> datetime | None:
+    """When Launchpad published the entry that stands for this version; None when it gives no date, or has no entry."""
+
+    entry = _entry_of(sources(ppa, source, get), version)
+    url = _sources_url(ppa, source)
+    for raw in _collection(get, url, _archive(ppa)) if entry else ():
+        if raw.get("self_link") == entry.link and raw.get("date_published") is not None:
+            try:
+                date = datetime.fromisoformat(raw["date_published"])
+            except (TypeError, ValueError) as error:
+                raise PpaError(f"{url}: not a date: {raw['date_published']!r}") from error
+            if date.tzinfo is None:
+                raise PpaError(f"{url}: a date without a time zone: {raw['date_published']!r}")
+            return date
+    return None
+
+
 def sources(ppa: str, source: str, get: Fetch = fetch) -> list[Entry]:
     """Every entry of `source` on that PPA, whatever its status, in Launchpad's order (newest first)."""
 
     archive = _archive(ppa)
-    _check_source(source)
-    url = (f"{archive}?ws.op=getPublishedSources&source_name={urllib.parse.quote(source, safe='')}"
-           f"&exact_match=true&ws.size={PAGE_SIZE}")
+    url = _sources_url(ppa, source)
     link = re.compile(re.escape(archive) + r"/\+sourcepub/[0-9]+")
     result = []
     for entry in _collection(get, url, archive):

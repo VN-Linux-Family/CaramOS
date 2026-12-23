@@ -397,10 +397,13 @@ class SimulateTests(unittest.TestCase):
                             ("unmet-dependencies", "caramos-settings-common : Depends: caramos-branding "
                                                    "(= 1.7.0-0caramos1)")):
             with self.subTest(case=case):
-                self.assertEqual(Simulation(False, {}, frozenset()), self.simulated(case))
+                simulation = self.simulated(case)
+                self.assertEqual((False, {}, frozenset()), (simulation.ok, simulation.installs, simulation.removes))
                 self.assertEqual(1, len(self.log), "one line")
                 self.assertIn(words, self.log[0])
                 self.assertNotIn("\n", self.log[0])
+                self.assertIn(words, simulation.words, "the same words for the caller (plan 4b Task 1)")
+                self.assertTrue(self.log[0].endswith(simulation.words))
 
     def test_the_native_version_counts_when_the_architectures_differ(self) -> None:
         for lines in (["Inst opensc [1] (3 P:1/n [amd64])", "Inst opensc:i386 [1] (2 U:1/n [i386])"],
@@ -427,7 +430,8 @@ class SimulateTests(unittest.TestCase):
                     mock.patch.object(own_apps, "run_command",
                                       return_value=mock.Mock(returncode=0, stdout=f"Inst fcitx5 (1 x)\n{line}\n",
                                                              stderr="")):
-                self.assertEqual(Simulation(False, {}, frozenset()), own_apps.simulate(["fcitx5=1"]))
+                self.assertEqual(Simulation(False, {}, frozenset(), f"apt-get printed a line that cannot be read: {line}"),
+                                 own_apps.simulate(["fcitx5=1"]))
                 self.assertIn(line, log_warn.call_args.args[0])
 
     def test_the_command(self) -> None:

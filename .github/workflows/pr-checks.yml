@@ -1,12 +1,12 @@
 name: PR checks
 
 # The fast checks every pull request needs (a few minutes): the caramos-ota tests and migrations, its .deb built as
-# root the way the ISO build makes it, the same package built the way Launchpad's PPA builder does, the caramos-desktop
-# packages built that way too and checked with lintian, then installed and purged in a fake root without root, the App
-# Center tests as root, the caramos-business and caramos-ky-so .debs, the tools/qa, tools/build, tools/lunar and
-# tools/release tests, and a syntax check of the build scripts. The check of every CaramOS change to Cinnamon's files
-# against Mint's newest Cinnamon (CIN-01) runs once a day from main's cinnamon-patches.yml, not here: a Mint mirror
-# outage turned every pull request red (owner, 21/12).
+# root the way the ISO build makes it, the same package built the way Launchpad's PPA builder does, the
+# caramos-desktop packages built that way too and checked with lintian, then installed and purged in a fake root
+# without root, the App Center tests as root, the .debs of the other packages that the pull request changes, the
+# tools/qa, tools/build, tools/lunar and tools/release tests, and a syntax check of the build scripts. The check of
+# every CaramOS change to Cinnamon's files against Mint's newest Cinnamon (CIN-01) runs once a day from main's
+# cinnamon-patches.yml, not here: a Mint mirror outage turned every pull request red (owner, 21/12).
 # The two ISO builds (build.yml, about 10 minutes each) run after the merge, on main, and on every release tag. Before
 # a release tag, the latest ISO builds of main must be green (AGENTS.md, CI/CD).
 # The checks also run for pull requests into, and pushes to, caramos-1.7-packages, the long-lived 1.7.0 branch
@@ -117,9 +117,8 @@ jobs:
   desktop-scripts:
     name: caramos-desktop packages in a fake root, without root
     runs-on: ubuntu-24.04
-    # The test files run four at once (tools/run_tests.py, TEST_JOBS). On a 12-core host with some other load the tests
-    # took 9 minutes that way against 23 one after the other; the job was 17 minutes on GitHub's runners one after the
-    # other. The number of the 4-core runner is not measured yet: correct this line after the first run.
+    # The test files run four at once (tools/run_tests.py, TEST_JOBS). On GitHub's 4-core runner the tests took 11
+    # minutes that way and the whole job 14, against 24 and 26 one after the other (23/12/2026).
     # A test or an apt mirror that hangs must not hold the job for 6 hours.
     timeout-minutes: 35
     steps:
@@ -167,7 +166,27 @@ jobs:
         package: [caramos-business, caramos-gtk-trim, caramos-ky-so, xfce4-caramos-plugin]
     steps:
       - uses: actions/checkout@v7
+        with:
+          # For the next step: the pull request's merge commit and its first parent, the branch it goes into.
+          fetch-depth: 2
+      - name: Does this pull request change ${{ matrix.package }}?
+        id: change
+        # These four packages take 24 minutes of runner time together and most pull requests touch none of them. What
+        # this job does reads nothing outside their own folder. A pull request that changes neither the folder nor
+        # this file ends here, green; a push to main or caramos-1.7-packages always builds all four. A git error
+        # builds too.
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
+              git diff --quiet HEAD^1 HEAD -- "packages/$PACKAGE" .github/workflows/pr-checks.yml; then
+            echo "Not built: this pull request changes nothing in packages/$PACKAGE." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo build=no >> "$GITHUB_OUTPUT"
+          else
+            echo build=yes >> "$GITHUB_OUTPUT"
+          fi
       - name: Install build dependencies
+        if: steps.change.outputs.build == 'yes'
         working-directory: packages/${{ matrix.package }}
         run: |
           make tree
@@ -175,20 +194,22 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends build-essential dpkg-dev fakeroot
           sudo apt-get build-dep -y -qq --no-install-recommends ./build/${{ matrix.package }}-*/
       - name: Install pulseaudio for the plugin's sound tests (not a build dependency)
-        if: matrix.package == 'xfce4-caramos-plugin'
+        if: steps.change.outputs.build == 'yes' && matrix.package == 'xfce4-caramos-plugin'
         run: sudo apt-get install -y -qq --no-install-recommends pulseaudio pulseaudio-utils
       - name: Build the .deb (runs its tests)
+        if: steps.change.outputs.build == 'yes'
         working-directory: packages/${{ matrix.package }}
         run: |
           cd build/${{ matrix.package }}-*/
           dpkg-buildpackage -us -uc -b
       - name: Run the plugin's tests again under AddressSanitizer
-        if: matrix.package == 'xfce4-caramos-plugin'
+        if: steps.change.outputs.build == 'yes' && matrix.package == 'xfce4-caramos-plugin'
         working-directory: packages/${{ matrix.package }}
         run: |
           cd build/${{ matrix.package }}-*/
           make -C src check-asan
       - uses: actions/upload-artifact@v5
+        if: steps.change.outputs.build == 'yes'
         with:
           name: ${{ matrix.package }}-deb
           path: packages/${{ matrix.package }}/build/${{ matrix.package }}_*.deb

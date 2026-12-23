@@ -7,6 +7,7 @@ chroot, mount and the package builds.
 
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 import shutil
@@ -26,10 +27,42 @@ HOOKS = REPO / "config/hooks/live"
 UBIQUITY = Path(__file__).resolve().parent / "data/ubiquity-22.3"
 
 
+# What config/ has, one file or folder per line, and why: a new file there needs a line, or it belongs into a package.
+FILES = REPO / "tools/build/image-files.tsv"
+
+
 def hook(number: str) -> str:
     """The text of the hook with this number."""
     (path,) = HOOKS.glob(f"{number}-*.hook.chroot")
     return path.read_text(encoding="utf-8")
+
+
+class ConfigTests(unittest.TestCase):
+    def test_every_config_file_has_a_reason(self) -> None:
+        # A file that comes with a merge of main and has no line here fails: on 1.7.0 it would only be in new ISOs, not on
+        # the computers that are updated or converted.
+        rows = [line.split("\t") for line in FILES.read_text(encoding="utf-8").splitlines()
+                if line.strip() and not line.startswith("#")]
+        self.assertEqual([row for row in rows if len(row) != 2 or not all(part.strip() for part in row)], [])
+        files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "config"], cwd=REPO,
+                               text=True, capture_output=True, check=True).stdout.split("\0")[:-1]
+        files = [name.removeprefix("config/") for name in files if os.path.lexists(REPO / name)]
+        used = []
+        for name in files:
+            matching = [path for path, _ in rows
+                        if (name.startswith(path[:-2]) if path.endswith("/**") else fnmatch.fnmatchcase(name, path))]
+            self.assertEqual(len(matching), 1, f"config/{name}: {matching or 'no line in ' + FILES.name}")
+            used += matching
+        self.assertEqual(sorted({path for path, _ in rows} - set(used)), [], "lines without a file")
+        self.assertEqual(len(rows), len({path for path, _ in rows}))
+
+    def test_the_overlay_of_one_edition_is_gone(self) -> None:
+        self.assertFalse((REPO / "config/includes.chroot.xfce").exists())
+
+    def test_the_live_system_is_called_caramos(self) -> None:
+        # hook 0200 used to write the name; the installer writes the one that the person chooses.
+        name = (REPO / "config/includes.chroot/etc/hostname").read_text(encoding="utf-8")
+        self.assertEqual(name, "caramos\n")
 
 
 class HookTests(unittest.TestCase):

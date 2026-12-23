@@ -10,6 +10,8 @@ from unittest.mock import patch
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 MIGRATION_PATH = (
     Path(__file__).parents[1]
     / "usr/lib/python3/dist-packages/caramos_ota_update/migrations"
@@ -88,12 +90,13 @@ class RunTests(unittest.TestCase):
         migration.run(MigrationContext(dry_run=True))
         self.assertEqual(INSTALLED_VI, self.locale_conf.read_text(encoding="utf-8"))
 
+    def test_the_last_1x_iso_no_longer_forces_lc_all(self) -> None:
+        self.assertNotIn("LC_ALL=", (iso_1x.COMMON / "etc/default/locale").read_text(encoding="utf-8"))
+
     @unittest.skipUnless((Path(__file__).parents[3] / "config").is_dir(), "ISO tree is not in the source package")
-    def test_iso_build_hook_and_overlay_no_longer_force_lc_all(self) -> None:
-        repo = Path(__file__).parents[3]
-        hook = (repo / "config/hooks/live/0100-caramos-setup.hook.chroot").read_text(encoding="utf-8")
-        overlay = (repo / "config/includes.chroot/etc/default/locale").read_text(encoding="utf-8")
-        self.assertNotIn("LC_ALL=", overlay)
+    def test_iso_build_hook_no_longer_forces_lc_all(self) -> None:
+        # Hook 0100 still writes /etc/default/locale of each edition (CaramOS 1.7.0).
+        hook = (Path(__file__).parents[3] / "config/hooks/live/0100-caramos-setup.hook.chroot").read_text(encoding="utf-8")
         self.assertNotRegex(hook, r"(?m)^LC_ALL=")
 
 

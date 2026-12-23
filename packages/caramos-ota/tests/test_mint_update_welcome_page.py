@@ -13,10 +13,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 OVERRIDE = ROOT / "usr/share/glib-2.0/schemas/60_caramos-ota.gschema.override"
-ISO_OVERRIDE = REPO / "config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override"
+ISO_OVERRIDE = iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override"
 SCHEMA = "com.linuxmint.updates"
 
 # mintupdate's schema for the key: its default shows the page.
@@ -31,7 +32,8 @@ SCHEMA_XML = f"""<?xml version="1.0" encoding="UTF-8"?>
 
 def parser(path: Path) -> configparser.ConfigParser:
     config = configparser.ConfigParser(interpolation=None, strict=False)
-    config.read(path, encoding="utf-8")
+    if not config.read(path, encoding="utf-8"):
+        raise FileNotFoundError(path)
     return config
 
 
@@ -41,7 +43,6 @@ class MintUpdateWelcomePageTests(unittest.TestCase):
         self.assertIn(f"{OVERRIDE.relative_to(ROOT)} usr/share/glib-2.0/schemas/",
                       (ROOT / "debian/install").read_text(encoding="utf-8"))
 
-    @unittest.skipUnless(ISO_OVERRIDE.exists(), "the source package has no config/")
     def test_the_iso_does_not_take_it_back(self) -> None:
         # 99_caramos sorts after 60_caramos-ota, so a value there would win.
         self.assertNotIn(SCHEMA, parser(ISO_OVERRIDE))

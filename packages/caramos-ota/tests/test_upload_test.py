@@ -230,9 +230,12 @@ class RecipeTests(unittest.TestCase):
         self.assertEqual(calls[-1], f"dput -c /etc/dput.cf {TEST_PPA} ../caramos-ota_1.7.0~test12-0caramos1_source.changes")
 
     def test_base_comes_from_the_caramos_desktop_changelog(self) -> None:
-        result, calls = self.run_recipe("N=1", fixture=Fixture(self.folder / "f", desktop_version="1.7.2-0caramos1"))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(calls[-1], f"dput -c /etc/dput.cf {TEST_PPA} ../caramos-ota_1.7.2~test1-0caramos1_source.changes")
+        for version in ("1.7.2-0caramos1", "1.7.2-0caramos2"):  # the second: caramos-desktop was built again
+            with self.subTest(version):
+                result, calls = self.run_recipe("N=1", fixture=Fixture(self.folder / version, desktop_version=version))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(calls[-1],
+                                 f"dput -c /etc/dput.cf {TEST_PPA} ../caramos-ota_1.7.2~test1-0caramos1_source.changes")
 
     def test_ppa_on_the_command_line_is_ignored(self) -> None:
         fixture = Fixture(self.folder / "f")
@@ -279,7 +282,7 @@ class RecipeTests(unittest.TestCase):
         self.assert_refused(result, calls, ["python3"], "Error: the 1.7 version 1.7.0~rc1 in packages/caramos-desktop")
 
     def test_refuses_an_unreadable_base(self) -> None:
-        for name, version in (("missing", None), ("other-revision", "1.7.0-0caramos2"), ("not-a-number", "next-0caramos1")):
+        for name, version in (("missing", None), ("other-revision", "1.7.0-0ubuntu1"), ("not-a-number", "next-0caramos1")):
             with self.subTest(name=name):
                 fixture = Fixture(self.folder / name, desktop_version=version)
                 result, calls = self.run_recipe("N=1", fixture=fixture)

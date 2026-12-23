@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
 import re
 import shutil
 import struct
@@ -56,7 +57,8 @@ OLD_PICTURES = ("wallpaper.jpg", "wallpaper2.png", "default.jpg", "caramos-wallp
                 "caramos-light.png", "elegant-lotus-drawing-stockcake.jpg")
 # The files nobody has confirmed the source of today: the five wallpapers, in caramos-branding and in caramos-ota's
 # migration 20260804223346, the screenshots of CaramOS Looks that show two of them, eight of its pictures for the Start
-# button, the logos of other companies and the background in the installer's slides, and the USB boot menu's background.
+# button, the background of the installer's slides (caramos-ota's copy and the ISO's), and the USB boot menu's
+# background.
 OTA_WALLPAPERS = ("usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/"
                   "payload")
 PREVIEWS = tuple(f"usr/share/caramos-ota/customize/previews/{folder}{look}-{half}.jpg" for folder in ("", "xfce/")
@@ -64,15 +66,13 @@ PREVIEWS = tuple(f"usr/share/caramos-ota/customize/previews/{folder}{look}-{half
 START_BUTTONS = tuple(f"usr/share/caramos-ota/customize/start/{name}" for name in (
     "glass-1.png", "glass-2.png", "glass-3.png", "square-1.svg", "square-2.svg", "square-3.svg", "square-dark-1.svg",
     "square-dark-2.svg"))
-SLIDES = tuple(f"usr/share/caramos-ota/slideshow/slides/{name}" for name in (
-    "icons-app/Facebook_Logo_(2019).png", "icons-app/Icon_of_Zalo.svg.png", "icons-app/github.png",
-    "icons-app/google-chrome-web-browser-logo-computer-icons-chrome.jpg", "icons-app/onlyoffice.png",
-    "icons-app/wps.png", "icons-app/splash.png", "screenshots/bg.png", "screenshots/splash.png"))
+SLIDES = ("usr/share/caramos-ota/slideshow/slides/screenshots/bg.png",)
 UNCONFIRMED = {
     *(f"packages/caramos-desktop/debian/copyright.d/40-pictures: {BACKGROUNDS}/caramos/{name}" for name in WALLPAPERS),
     *(f"packages/caramos-ota/debian/copyright: {OTA_WALLPAPERS}/{name}" for name in WALLPAPERS),
     *(f"packages/caramos-ota/debian/copyright: {name}" for name in (*PREVIEWS, *START_BUTTONS, *SLIDES)),
     "assets/grub/copyright: background.png",
+    "config/copyright: screenshots/bg.png",
 }
 OTA = TOP / "packages/caramos-ota"
 # A file that says whose work a folder holds. credits.json is CaramOS Looks' list.
@@ -80,12 +80,67 @@ NOTE_RE = re.compile(r"(?:credits|copying|licen[cs]e|notice|authors)(?:[-.](?!py
 
 
 def default_copyright(top: Path = TOP) -> list[str]:
-    """What the tool reads without arguments: every package's copyright file and copyright.d stanzas, and the USB
-    boot menu's. Not the submodules': they have a repository and releases of their own."""
+    """What the tool reads without arguments: every package's copyright file and copyright.d stanzas, the USB boot
+    menu's and the installer slides'. Not the submodules': they have a repository and releases of their own."""
     names = [path for pattern in ("packages/*/debian/copyright", "packages/*/*/debian/copyright",
                                   "packages/*/debian/copyright.d/[0-9][0-9]-*") for path in top.glob(pattern)
              if not path.is_relative_to(top / "packages/caramos-app-center")]
-    return sorted(path.relative_to(top).as_posix() for path in names) + ["assets/grub/copyright"]
+    return sorted(path.relative_to(top).as_posix() for path in names) + ["assets/grub/copyright", "config/copyright"]
+
+
+# The installer's slides: the ISO's copy, whose pictures config/copyright records (paths relative to the folder), and
+# caramos-ota's, which its debian/copyright records.
+SLIDESHOW = TOP / "config/includes.chroot/usr/share/ubiquity-slideshow/slides"
+OTA_SLIDESHOW = TOP / "packages/caramos-ota/usr/share/caramos-ota/slideshow/slides"
+GRUB = TOP / "assets/grub"
+PICTURE_RE = re.compile(r".*\.(?:png|jpe?g|svg|gif|webp|bmp|ico|xpm|tga)", re.IGNORECASE)
+# The overlay's other pictures, which plan-phase-2e Task 8 takes out of config/ (they are in caramos-branding and
+# caramos-artwork now): until then they have no stanza in config/copyright. Task 8 empties this list.
+OVERLAY_PICTURES_LEAVING = tuple(f"config/includes.chroot/usr/share/{folder}/" for folder in (
+    "backgrounds", "icons", "pixmaps", "themes"))
+# A picture named in a slide: src="..." of the html, url(...) of the css.
+PICTURE_REF_RE = re.compile(r"""(?:src\s*=\s*["']|url\(\s*["']?)([^"')\s]+)""")
+
+
+def files_fields(text: str) -> list[list[str]]:
+    """The patterns of each Files: field of a DEP-5 text, in order."""
+    return [field.split() for field in re.findall(r"^Files:(.*(?:\n[ \t].*)*)", text, re.MULTILINE | re.IGNORECASE)]
+
+
+def stanza_problems(folder: Path, copyright_file: Path, wildcards: bool) -> list[str]:
+    """What is wrong with the record of the pictures in folder: a picture whose stanza is no stanza of its own (none,
+    or only "Files: *", or with wildcards=False any pattern with a * or ?), a path named in two stanzas, and a path
+    named that is not there."""
+    text = copyright_file.read_text(encoding="utf-8")
+    problems = []
+    for picture in sorted(path for path in folder.rglob("*") if path.is_file() and PICTURE_RE.fullmatch(path.name)):
+        name = picture.relative_to(folder).as_posix()
+        pattern = stanza_of(text, name)
+        if pattern is None or pattern == "*" or (not wildcards and any(char in pattern for char in "*?")):
+            problems.append(f"{name}: no stanza of its own")
+    named = [pattern for field in files_fields(text) for pattern in field if not any(char in pattern for char in "*?")]
+    problems += sorted(f"{name}: named twice" for name in set(named) if named.count(name) > 1)
+    problems += [f"{name}: named, but not there" for name in named if not (folder / name).is_file()]
+    if not wildcards:
+        problems += [f"{pattern}: a wildcard" for field in files_fields(text) for pattern in field
+                     if any(char in pattern for char in "*?")]
+    return problems
+
+
+def slide_pictures(folder: Path) -> tuple[set[str], set[str]]:
+    """(the pictures in a copy of the slides, the pictures its html and css name), as paths relative to folder. The
+    English slides in en/ have <base href="../">, so their paths are relative to the folder as well."""
+    pictures = {path.relative_to(folder).as_posix() for path in folder.rglob("*")
+                if path.is_file() and PICTURE_RE.fullmatch(path.name)}
+    named = set()
+    for page in sorted(folder.rglob("*")):
+        if page.suffix not in (".html", ".css"):
+            continue
+        base = page.parent if page.suffix == ".css" else folder
+        for ref in PICTURE_REF_RE.findall(page.read_text(encoding="utf-8")):
+            if PICTURE_RE.fullmatch(ref.rsplit("/", 1)[-1]):
+                named.add(Path(os.path.relpath(os.path.normpath(base / ref), folder)).as_posix())
+    return pictures, named
 
 
 def sha256(path: Path) -> str:
@@ -111,8 +166,8 @@ def glob_regex(pattern: str) -> re.Pattern[str]:
 def stanza_of(text: str, path: str) -> str | None:
     """The pattern of a DEP-5 text that decides about path: the last one that matches (its * crosses a /)."""
     found = None
-    for field in re.findall(r"^Files:(.*(?:\n[ \t].*)*)", text, re.MULTILINE):
-        for pattern in field.split():
+    for patterns in files_fields(text):
+        for pattern in patterns:
             regex = "".join({"*": ".*", "?": "."}.get(char, re.escape(char)) for char in pattern)
             if re.fullmatch(regex, path, re.DOTALL):
                 found = pattern
@@ -378,6 +433,68 @@ class CreditsTests(unittest.TestCase):
                     (theme / note).write_text("by y\n", encoding="utf-8")
                     (theme / "gtk-3.0/gtk.css").write_text("", encoding="utf-8")
                     self.assertEqual(without_stanza(package), missing)
+
+
+class SlideshowTests(unittest.TestCase):
+    """The installer's slides (TC-PKG-14): every picture has a source written down, and every one is shown."""
+
+    def test_slideshow_pictures_have_a_stanza(self) -> None:
+        self.assertEqual(stanza_problems(SLIDESHOW, TOP / "config/copyright", wildcards=False), [])
+        self.assertEqual(stanza_problems(GRUB, GRUB / "copyright", wildcards=True), [])
+        # Every picture under config/ is one of the slides', or one of those that Task 8 takes out.
+        stray = sorted(path.relative_to(TOP).as_posix() for path in (TOP / "config").rglob("*")
+                       if path.is_file() and PICTURE_RE.fullmatch(path.name) and not path.is_relative_to(SLIDESHOW)
+                       and not path.relative_to(TOP).as_posix().startswith(OVERLAY_PICTURES_LEAVING))
+        self.assertEqual(stray, [])
+
+    def test_a_picture_without_a_stanza_fails(self) -> None:
+        tmp = tempfile.TemporaryDirectory(prefix="caramos-slides-")
+        self.addCleanup(tmp.cleanup)
+        folder = Path(tmp.name) / "slides"
+        shutil.copytree(SLIDESHOW, folder)
+        record = Path(tmp.name) / "copyright"
+        text = (TOP / "config/copyright").read_text(encoding="utf-8")
+        record.write_text(text, encoding="utf-8")
+        self.assertEqual(stanza_problems(folder, record, wildcards=False), [])
+        (folder / "icons-app/new.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(stanza_problems(folder, record, wildcards=False), ["icons-app/new.png: no stanza of its own"])
+        for pattern in ("*", "icons-app/*", "icons-app/new.pn?"):
+            with self.subTest(pattern=pattern):
+                record.write_text(f"{text}\nFiles: {pattern}\nCopyright: me\nLicense: GPL-3+\n", encoding="utf-8")
+                self.assertIn("icons-app/new.png: no stanza of its own", stanza_problems(folder, record, False))
+        # Named twice, and named but gone.
+        (folder / "icons-app/new.png").unlink()
+        record.write_text(f"{text}\nFiles: screenshots/bg.png\n gone.png\nCopyright: me\nLicense: GPL-3+\n",
+                          encoding="utf-8")
+        self.assertEqual(stanza_problems(folder, record, wildcards=False),
+                         ["screenshots/bg.png: named twice", "gone.png: named, but not there"])
+        # In assets/grub a pattern may decide, but not "Files: *".
+        grub = Path(tmp.name) / "grub"
+        shutil.copytree(GRUB, grub)
+        (grub / "new.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        self.assertEqual(stanza_problems(grub, grub / "copyright", wildcards=True), ["new.png: no stanza of its own"])
+
+    def test_no_unused_slide_picture(self) -> None:
+        # Both copies: the ISO's and caramos-ota's. A picture no slide shows has no business on the ISO, and a slide
+        # that names a picture that is not there shows a broken image.
+        for folder in (SLIDESHOW, OTA_SLIDESHOW):
+            with self.subTest(folder=folder.relative_to(TOP).as_posix()):
+                pictures, named = slide_pictures(folder)
+                self.assertEqual(sorted(pictures - named), [], "pictures that no slide shows")
+                self.assertEqual(sorted(named - pictures), [], "pictures that a slide names but are not there")
+
+    def test_no_logo_of_another_company(self) -> None:
+        # Row 40 of the owner's table (23/12/2026): the slides name other companies' apps and sites in plain text.
+        for folder in (SLIDESHOW, OTA_SLIDESHOW):
+            with self.subTest(folder=folder.relative_to(TOP).as_posix()):
+                self.assertEqual(slide_pictures(folder)[0], {"icons-app/caramos-logo.png",
+                                                             "icons-app/fcitx-lotus-README.svg", "screenshots/bg.png",
+                                                             "screenshots/caramos-logo.png"})
+
+    def test_both_copies_show_the_same_pictures(self) -> None:
+        for name in sorted(slide_pictures(SLIDESHOW)[0]):
+            with self.subTest(name=name):
+                self.assertEqual(sha256(SLIDESHOW / name), sha256(OTA_SLIDESHOW / name))
 
 
 class UnconfirmedTests(unittest.TestCase):

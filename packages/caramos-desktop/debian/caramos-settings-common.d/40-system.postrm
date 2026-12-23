@@ -7,6 +7,11 @@
 # not done, and an install brings back what was before it: the units off, as on a new system, or as the person set them.
 # So before the first unit goes on, "# removing" takes the place of "# done" in the list, and a unit that is on, which
 # only a person can have done, leaves it. The list goes last; an install after that is a first one.
+#
+# /var/lib/caramos/handover-done and accounts.json, which the handover from 1.x writes, stay in this package's removal
+# and purge, so the folder is only taken when it is empty. Only caramos-ota's `postrm purge` deletes the mark, whichever
+# package is purged first: it is how that script knows the computer runs on packages and takes /etc/caramos-release
+# with it (TC-PKG-09). accounts.json stays for good: which accounts are older than the packages is still true later.
 
 # caramos_system_unit VERB UNIT: deb-systemd-helper does it. What fails is in the log, and the removal goes on.
 caramos_system_unit() {

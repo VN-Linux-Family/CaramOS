@@ -146,7 +146,7 @@ So when there is neither a ledger nor `/etc/caramos-release` (changed in the pha
 
 `caramos-settings-common` therefore `Depends: caramos-ota (>= H_seed)` (4.1).
 
-**A complete removal forgets it all** (23/12/2026). On a computer that runs on packages, whether it was built from them or handed over from 1.x (4.5), `postrm purge` of caramos-ota deletes `/etc/caramos-release` and the handover's mark `/var/lib/caramos/handover-done` before it deletes the ledger. Without that, CaramOS installed again finds a release file and no ledger, is not seeded and runs every old migration. On a 1.x computer that was not handed over the release file stays, as today.
+**A complete removal forgets it all** (23/12/2026). On a computer that runs on packages, whether it was built from them or handed over from 1.x (4.5), `postrm purge` of caramos-ota deletes `/etc/caramos-release` and the handover's mark `/var/lib/caramos/handover-done` before it deletes the ledger. Without that, CaramOS installed again finds a release file and no ledger, is not seeded and runs every old migration. On a 1.x computer that was not handed over the release file and the ledger both stay: what the migrations did is still there, and with the release file alone caramos-ota installed again refused every later check (seen on a real 1.6.0 computer).
 
 On package-built images `ota_bootstrap.sh` no longer runs migrations. The gates M4 and M5 include "`caramos-ota --check` succeeds and the Update Center opens".
 

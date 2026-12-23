@@ -1,0 +1,36 @@
+"""The installer's slides are in two places: the ISO overlay (config/includes.chroot) and this package. The ISO build
+copies the overlay first, then migration 1.0.6 copies the package's slides over it, so an older copy here wins: CaramOS
+1.6.0 showed the Vietnamese slides to people who installed in English (2026-12-23)."""
+
+import filecmp
+import unittest
+from pathlib import Path
+
+PACKAGE = Path(__file__).resolve().parents[1]
+SLIDES = PACKAGE / "usr/share/caramos-ota/slideshow"
+OVERLAY = PACKAGE.parents[1] / "config/includes.chroot/usr/share/ubiquity-slideshow"
+
+
+def files(root):
+    return {str(path.relative_to(root)) for path in root.rglob("*") if path.is_file()}
+
+
+class InstallerSlidesTest(unittest.TestCase):
+    @unittest.skipUnless(OVERLAY.is_dir(), "the ISO overlay is not in the source package")
+    def test_the_package_has_the_same_slides_as_the_iso_overlay(self):
+        self.assertEqual(files(OVERLAY), files(SLIDES))
+        _same, different, errors = filecmp.cmpfiles(OVERLAY, SLIDES, files(OVERLAY), shallow=False)
+        self.assertEqual([], different + errors)
+
+    def test_english_installs_get_the_english_slides(self):
+        index = (SLIDES / "slides/index.html").read_text(encoding="utf-8")
+        self.assertIn("locale=vi", index)
+        for name in ("welcome", "apps", "windows_apps", "updates", "community"):
+            self.assertIn(f'"en/{name}.html"', index)
+            self.assertTrue((SLIDES / f"slides/en/{name}.html").is_file(), name)
+        # Ubiquity sends #locale=vi only when this folder is there.
+        self.assertTrue((SLIDES / "slides/l10n/vi").is_dir())
+
+
+if __name__ == "__main__":
+    unittest.main()

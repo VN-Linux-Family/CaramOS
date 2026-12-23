@@ -689,6 +689,7 @@ Every path of `research/takeover-paths.txt` outside 2d's area, and the paths tha
 /usr/share/glib-2.0/schemas/zz_caramos.gschema.override	ship	same path, new in 1.7: joined from the fragments in gschema/	8+
 /etc/dconf/profile/user	ship	same path	8
 /etc/apt/{keyrings/fcitx5-lotus.gpg,sources.list.d/fcitx5-lotus.list}	ship	same path	9
+/etc/X11/Xsession.d/98caramos-input-method	ship	same path, new in 1.7: the input method of an account converted from Linux Mint	9+
 /etc/profile.d/caramos-fcitx5.sh	ship	same path	9
 /etc/skel/.config/environment.d/90-fcitx5-lotus.conf	ship	same path	9
 /etc/skel/.config/fcitx5/{config,profile,conf/lotus.conf}	ship	same path	9
@@ -837,7 +838,7 @@ What differs on the new ISO from an ISO built from `main` the old way (TC-ISO-04
 14. New homes have no empty `.config/cinnamon`, `.icons`, `.themes`; the translations of "Create a desktop shortcut" are in `/usr/share/locale`; of the three actions of Files, the `po` folders, the `.nemo_action.in` files and the second copies of the `.nemo_action` files are gone (nothing reads them); of "Create a desktop shortcut", `text.py` looks for the translations in the new place, and `aui.py` and `helpers.py` are no longer executable; the App Center's launcher has its own icon. The list of default apps names Firefox, Celluloid and the text editor as they are called; **installing Chrome no longer makes it the browser of every new account** (Task 12).
 15. `/var/lib/caramos/` has three small state files (`boot-files`, `firefox-policies`, `units-switched-off`). On Xfce the system's dconf database is there and empty.
 16. `/etc/caramos-customized` is gone. `dpkg -S` names a CaramOS package for the Lotus source, the fonts, the icons and the theme.
-17. New, for machines in use and for the packages' own work: `/etc/X11/Xsession.d/97caramos-user-steps` with its runner, the folders `adoption`, `firefox` and `user-steps` in `/usr/share/caramos`, `20-caramos.overwrite` of Mint's logo program, and in each home the state file of the user steps.
+17. New, for machines in use and for the packages' own work: `/etc/X11/Xsession.d/97caramos-user-steps` with its runner, `/etc/X11/Xsession.d/98caramos-input-method` (phase 3, Task 7: the input method of an account converted from Linux Mint), the folders `adoption`, `firefox` and `user-steps` in `/usr/share/caramos`, `20-caramos.overwrite` of Mint's logo program, and in each home the state file of the user steps.
 
 Seen on a real computer that came from 1.5.4.12 (22/12/2026), and no part of this comparison: `dpkg --verify` has one new line, `missing /usr/share/cinnamon-background-properties/linuxmint.xml.distrib`. CaramOS 1.x deleted that file of Mint there, and now it is missing under the name that the diversion of `caramos-settings-cinnamon` gives it. Nobody misses it: it lists Mint's wallpapers, and the package hides that list. A new ISO has the file.
 

@@ -1,0 +1,19 @@
+Description: CaramOS's wallpaper for a workspace without a setting of its own
+ CaramOS sets its wallpaper in xfconf in the form of xfdesktop 4.18. 4.20
+ turns that into its new form once, at the first start of an account, and
+ can miss it: then the built-in picture shows, which was Mint's.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: not-needed
+Last-Update: 2026-12-24
+---
+--- a/debian/rules
++++ b/debian/rules
+@@ -9,7 +9,7 @@
+ override_dh_auto_configure:
+ 	dh_auto_configure -- --enable-thunarx \
+ 		--docdir=\$${prefix}/share/doc/xfdesktop4-data \
+-		--with-default-backdrop-filename=/usr/share/backgrounds/linuxmint/default_background.jpg
++		--with-default-backdrop-filename=/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg
+
+ override_dh_install:
+ 	dh_install

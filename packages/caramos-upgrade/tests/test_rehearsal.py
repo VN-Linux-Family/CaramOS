@@ -174,6 +174,13 @@ class RunTests(unittest.TestCase):
     def folder(self) -> Path:
         return self.machine.root / rehearse.FOLDER
 
+    def test_a_file_with_two_names(self) -> None:
+        (self.tmp / "upper").mkdir()
+        (self.tmp / "upper/one").write_bytes(b"x" * 8192)
+        os.link(self.tmp / "upper/one", self.tmp / "upper/two")
+        copy = mock.Mock(layers=[mock.Mock(upper=self.tmp / "upper")])
+        self.assertEqual(rehearse._written(copy), (self.tmp / "upper/one").stat().st_blocks * 512)
+
     def test_what_comes_back(self) -> None:
         said = []
         result = self.run_it(["kept /etc/a", "measure upgrade 12", "measure written 34"], lambda *how: said.append(how))

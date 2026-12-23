@@ -33,6 +33,9 @@ CGROUP = re.compile(r"(?<!\S)(systemd\.unified_cgroup_hierarchy=(?:0|no|n|false|
 # As Mint's tool counts it for /boot: the new kernel, and two initrds, because the old one is written anew as well. The
 # sizes are those of a computer that has neither yet.
 KERNEL_BYTES, INITRD_BYTES = 16 * MIB, 175 * MIB
+# How much more a whole upgrade takes on the disk than its packages say, in percent: each of 300,000 files ends in a block
+# that is not full, and the programs of the packages write caches. It was 11 on a fresh CaramOS 1.7 (2026-12-24).
+MORE = 15
 LAB = Path("var/lib/caramos-ota/lab/state.json")
 VEYON_KEYS = Path("etc/veyon/keys")
 # What has to stay whatever apt thinks of it, beside Mint's own list.
@@ -125,7 +128,7 @@ def examine(view: UpgradeView, edition: str) -> Found:
     if room and states:
         _packages(view, edition, states, found)
         copy = 0 if found.timeshift == timeshift.READY and _timeshift_has_room(root) else _system_bytes(root)
-        too_full = _too_full(root, found.simulation, rehearse.room(view, found.simulation), copy)
+        too_full = _too_full(root, found.simulation, _rehearsal_bytes(view, found.simulation), copy)
     for folder, needed, free in too_full:
         found.add(*(("boot", f"{needed} {free}") if folder == "/boot" else ("disk", f"{folder} {needed} {free}")))
     charge = base._battery(root)
@@ -337,6 +340,10 @@ def _closed_homes(root: Path) -> list[str]:
 
 
 # -- the room -----------------------------------------------------------------------------------------------------------
+def _rehearsal_bytes(view: UpgradeView, simulation: Simulation) -> int:
+    return rehearse.room(view, simulation) * (100 + MORE) // 100
+
+
 def _too_full(root: Path, simulation: Simulation, rehearsal: int, copy: int) -> list[tuple[str, int, int]]:
     """Each file system without enough room: its first folder, the bytes it needs, the bytes that are free.
 

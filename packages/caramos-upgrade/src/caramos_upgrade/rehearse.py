@@ -341,8 +341,10 @@ def _session(copy: Copy, person: Person) -> list[str]:
 
 
 def _written(copy: Copy) -> int:
-    """The bytes that the copy takes on the disk."""
-    return sum(path.lstat().st_blocks * 512 for layer in copy.layers for path in _walk(layer.upper))
+    """The bytes that the copy takes on the disk. A file with two names is there once."""
+    files = {(found.st_dev, found.st_ino): found.st_blocks for layer in copy.layers for path in _walk(layer.upper)
+             for found in [path.lstat()]}
+    return sum(files.values()) * 512
 
 
 def _walk(folder: Path) -> Iterator[Path]:

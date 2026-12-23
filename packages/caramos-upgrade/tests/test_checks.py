@@ -590,6 +590,13 @@ class RoomTests(CheckCase):
         self.assertEqual(checks._too_full(self.machine.root, plan, 20 * GIB, 0), [("/", checks.SPARE + 23 * GIB, 0)])
         self.assertEqual(checks._too_full(self.machine.root, plan, GIB, 7 * GIB), [("/", checks.SPARE + 12 * GIB + boot, 0)])
 
+    def test_more_than_the_packages_say(self) -> None:
+        """A whole upgrade took 8.4 GB on a real computer where its packages say 7.6 GB."""
+        with mock.patch.object(checks.rehearse, "room", return_value=7587792813), \
+                mock.patch.object(checks, "_too_full", return_value=[]) as asked:
+            self.found()
+        self.assertGreater(asked.call_args.args[2], 8417841152)
+
     def test_boot(self) -> None:
         self.disks(10**12, boot=300 * MIB)
         self.assertEqual(self.found(), [("boot", f"{(16 + 2 * 175) * MIB} {300 * MIB}")])

@@ -17,6 +17,8 @@ install` of all the CaramOS packages it has stands for it: 1.x takes the newest 
 After every update the whole list of installed packages is compared (assert_computer): nothing removed, nothing new,
 the set at one version, every package finished, `apt-get check` and `dpkg --audit` content.
 
+OLD also shows apt's marks in a handover that was cut or that failed: `apt autoremove` takes no package of the set away.
+
 Needs the built packages, as test_apt_repair.py does. The states run only with CARAMOS_SWEEPS=all: `make test` skips
 them, .github/workflows/apt-repair.yml runs them. FloorTests, which reads the built packages, runs in both.
 """
@@ -29,6 +31,8 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import harness
 from apt_root import (ARTWORK, BUSINESS, EDITION_ONLY, FCITX, LINUX_MINT_INFO, OTA, PPA_PATH, SET, UBUNTU_PATH,
@@ -356,6 +360,73 @@ class HalfReleaseTests(unittest.TestCase):
         for machine, changed in ((BUILT, {**self.taken(BUILT, COMPLETE), **rebuilt}), (FRESH, rebuilt)):
             with self.subTest(machine=machine):
                 self.assert_updated(DAILY, machine, changed)
+
+    # --- the handover of a 1.x computer --------------------------------------------------------------------------
+
+    def test_no_autoremove_takes_a_begun_handover_away(self) -> None:
+        """apt unpacks caramos-artwork first and the metapackage last. dpkg dies at one of them, or three preinsts fail
+        (a full drive), in the install that the handover's step makes: apt has marked none of the packages as
+        automatically installed, so `apt-get autoremove` takes none, after that, after the repair and until the step
+        ends. Then caramos-artwork alone is marked, as on the ISO. What is in dpkg's journal only, apt-mark does not
+        see, and the log says so."""
+
+        world, release = self.world, "1.7.0.2"
+        packages = {ARTWORK, *SET}
+        mint = [name_of(deb) for deb in world.packages.ubuntu(needed_by=SET) if name_of(deb) != ARTWORK]
+        for how, where in (("kill", (ARTWORK,)), ("kill", (SETTINGS,)), ("kill", (META,)),
+                           ("preinst", (BRANDING, SETTINGS, META))):
+            with self.subTest(how=how, where=where):
+                made = world.packages
+                new = {name_of(deb): deb for deb in world.release(2)}
+                new.update({name: made.empty(name, artwork_version(2), kill=True) if name == ARTWORK else
+                            made.caramos(name, 2, kill=True) for name in where})
+                world.ppa.publish([*new.values()])
+                root = self.computer(OLD)
+                root.apt_get("update")
+                root.apt_get("install", OTA, *mint)     # everything of Mint is there, as on an installed computer
+                engine = Engine(root, root.base.parent / f"{root.base.name}.log")
+                with engine.running():
+                    from caramos_ota import apt, auto_update, handover, own_apps, unfinished
+                    from caramos_ota_update import handover_step
+
+                    context = SimpleNamespace(log=lambda _line: None, run_command=lambda args, **options:
+                                              apt.run_command(list(args), capture=True, **options))
+
+                    def install() -> bool:
+                        chosen = handover.choose_set(release, "cinnamon")
+                        handover.begin(release, asked=chosen.asked, reinstall=(), without_meta=chosen.without_meta)
+                        return apt.install_packages(list(chosen.asked), no_remove=True, options=handover_step._options())
+
+                    with mock.patch.object(handover, "BEGUN", root.base / "var/lib/caramos-ota/handover-begun"):
+                        with mock.patch.dict(os.environ, QA_FAIL_AT=how):
+                            self.assertFalse(install())
+                        self.assert_the_set_is_kept(root)
+                        journal = root.journal()
+                        self.assertEqual(how == "kill", bool(journal))
+                        with mock.patch.object(own_apps, "log_warn"), \
+                                mock.patch.object(auto_update, "log_warn") as warned:
+                            auto_update.keep_handover_packages()
+                        self.assertEqual(how == "kill", "apt does not see what dpkg has not finished" in
+                                         " ".join(call.args[0] for call in warned.call_args_list))
+                        unfinished.repair(downloaded_only=False)
+                        self.assert_the_set_is_kept(root)
+                        self.assertTrue(install(), root.states())
+                        self.assert_the_set_is_kept(root)
+                        handover_step._keep_the_packages(context, "cinnamon")
+                self.assertEqual({name: "ii" for name in packages},
+                                 {name: state for name, (state, _version) in root.states().items() if name in packages})
+                self.assert_the_set_is_kept(root, automatic={ARTWORK})
+                self.assert_content(root)
+                world.remove(root)
+
+    def assert_the_set_is_kept(self, root: AptRoot, automatic: set[str] = frozenset()) -> None:
+        """apt has the automatic mark for these packages of the set alone, and autoremove takes none. (A real apt does
+        nothing at all while dpkg's journal is there; the one here takes no lock, and so does not look.)"""
+
+        marked = set(root.command("apt-mark", "showauto").stdout.split())
+        self.assertEqual(set(automatic), marked & {ARTWORK, *SET})
+        plan = root.apt_get("-s", "autoremove").stdout
+        self.assertEqual([], [line for line in plan.splitlines() if line.startswith("Remv caramos-")])
 
     # --- the emergency stop ----------------------------------------------------------------------------------------
 

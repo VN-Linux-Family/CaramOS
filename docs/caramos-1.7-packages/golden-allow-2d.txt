@@ -45,6 +45,25 @@ files:/etc/dconf/db/local.d/01-caramos-shortcuts  # 9: the three shortcuts of th
 files:/etc/dconf/db/local  # 9: compiled from the keyfiles above (and 2c's 00-caramos-theme)
 files:/usr/bin/caramos-theme-apply  # 9: gone; the gschema override has its values
 files:/etc/xdg/autostart/caramos-theme.desktop  # 9: gone with caramos-theme-apply
+# `dconf dump` of an account shows the values of the system's database too. When it is compiled without the old
+# keyfiles (on a new ISO, and on a computer in use at the handover's `dconf update`), these keys leave it; vm-cin1
+# saw them go on 23/12/2026, and every value read the same from the schema afterwards. A wrong default shows only
+# in the screenshots.
+dconf:*:/org/cinnamon/app-menu-icon-name  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/system-icon  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/favorite-apps  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/panels-height  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/panel-scale-text-icons  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/panel-zone-icon-sizes  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/panel-zone-symbolic-icon-sizes  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/panel-zone-text-sizes  # 9: from the old keyfiles; the schema's own default is the same
+dconf:*:/org/cinnamon/desktop/interface/clock-show-date  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/desktop/interface/clock-use-24h  # 9: from the old keyfiles; the schema's own default is the same
+dconf:*:/org/cinnamon/desktop/wm/preferences/theme  # 9: from the old keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/applets/grouped-window-list/group-apps  # 9: from the old keyfiles; gone; no schema has this key and nothing read it
+dconf:*:/org/cinnamon/applets/grouped-window-list/number-display  # 9: from the old keyfiles; gone; no schema has this key and nothing read it
+dconf:*:/org/cinnamon/applets/grouped-window-list/pinned-apps  # 9: from the old keyfiles; gone; no schema has this key and nothing read it
+dconf:*:/org/cinnamon/applets/grouped-window-list/title-display  # 9: from the old keyfiles; gone; no schema has this key and nothing read it
 
 # 10. Xfce's defaults have a folder of their package. /etc/xdg/caramos-xfce stays, with caramos-ota's order of the menu.
 files:/etc/xdg/caramos-xfce/autostart  # 10: empty without the file below
@@ -100,6 +119,8 @@ files:/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js.caramos-hover-b
 # No rules, because a person sees them. The records of the bold lines, for 2e's list to the owner:
 #  1. files:/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js
 #  2. files:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/{settings-schema,settings-override}.json
+#     and files:*:~/.config/cinnamon/spices/grouped-window-list@cinnamon.org/1.json: Cinnamon writes each account's
+#     settings anew for the new schema and keeps their values; the new options are what a person sees
 #  3. files:/usr/share/cinnamon/extensions/cinnamon-dynamic-wallpaper@TobiZog, the folder and everything below it
 #  5. files:/etc/xdg/xdg-cinnamon2d/autostart/{mintupdate,org.gnome.Evolution-alarm-notify,print-applet}.desktop
 #  6. files:/usr/share/cinnamon/applets/weather@mockturtl/: 3.8/{AlertsWindow.py,LogSaver.py,weather-applet.js}, eight

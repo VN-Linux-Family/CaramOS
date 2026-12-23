@@ -1120,7 +1120,7 @@ class PayloadTests(SourceCase):
         for value in words.values():
             found[value] = found.get(value, 0) + 1
         self.assertEqual(found, {
-            "20-boot always": 143, "20-cinnamon-code always": 2, "30-cinnamon-spices cinnamon": 181,
+            "20-boot always": 144, "20-cinnamon-code always": 2, "30-cinnamon-spices cinnamon": 181,
             "30-defaults always": 2, "30-greeter always": 1, "35-input-method always": 1, "35-input-method unnamed": 2,
             "40-cinnamon-session cinnamon": 11, "40-cinnamon-session no-cinnamon": 3, "40-system always": 2,
             "40-xfce-defaults xfce": 27, "50-menu always": 32, "50-menu unnamed": 2,

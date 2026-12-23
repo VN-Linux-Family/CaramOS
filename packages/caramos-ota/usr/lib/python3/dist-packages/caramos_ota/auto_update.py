@@ -1447,7 +1447,12 @@ def first_repair() -> bool:
     No count limits the repair, so BOOT_REPAIR is on the disk while it runs: one that never ended (a script that hangs
     until the unit's time is over, 55 minutes, a power cut, or a repair still running when cli.repair_unfinished gave
     up waiting) is left out at the next starts. The step repairs as well, and its tries are counted. False when the
-    repair was left out for that, or did not end now: the step of this start leaves its own repair out too."""
+    repair was left out for that, or did not end now: the step of this start leaves its own repair out too.
+
+    While a handover has begun, the packages of its set that are on the disk are marked as manually installed
+    (keep_handover_packages): after the repair, which puts the automatic marks back, and also when it does not repair
+    (the battery, apt busy, a repair left out by its note) or there is nothing to repair. Not while a repair that did
+    not end still runs: it would put its marks back after these; the next start, which leaves it out, marks them."""
 
     try:
         if live_session() or overlay_root():
@@ -1459,12 +1464,17 @@ def first_repair() -> bool:
     try:
         if not handover_unfinished():
             _forget_repair()
+            if handover_begun():
+                # The marks of an earlier start can be lost: an apt-get that ran meanwhile writes its own when it ends.
+                keep_handover_packages()
             return True
         if _repair_never_ended():
             log_warn("Update at start-up: the repair of an earlier start never ended; left out")
+            keep_handover_packages()
             return False
         if battery_low(minimum=REPAIR_BATTERY):
             log_info(f"Update at start-up: the handover is unfinished; not repaired on battery under {REPAIR_BATTERY}%")
+            keep_handover_packages()
             return True
         log_info("Update at start-up: the handover is unfinished; repairing it with the files apt has")
         boot_message(boot_screen(system_language(), "handover"))
@@ -1485,7 +1495,49 @@ def first_repair() -> bool:
     except Exception as error:  # noqa: BLE001 - the login screen comes next whatever happened
         log_warn(f"Update at start-up: the handover was not repaired ({error or type(error).__name__})")
     _put_back("after the repair")
+    if ended:
+        keep_handover_packages()
     return ended
+
+
+def keep_handover_packages() -> None:
+    """apt-mark manual for those packages of the begun handover's set that are on the disk: caramos-settings-common,
+    the edition's settings package, caramos-branding, caramos-ota and the edition's metapackage, the marks that the
+    step sets at its end (design 4.1). The second guard: the step's install names every package, so apt marks none as
+    automatically installed (handover.set_names). A handover that an older caramos-ota began, or somebody with apt,
+    has such marks, and a cut before the metapackage, which apt unpacks last, leaves nothing that needs the packages:
+    any `apt autoremove` would take them away, a person's own or Mint Update's too. caramos-artwork, which is unpacked
+    first, only while caramos-settings-common, which needs it, is not installed; the step's end marks it as automatic.
+
+    apt-mark cannot mark what a killed dpkg left in its journal, and the log says so then: those marks come at the next
+    start or weekly cleanup after dpkg has finished. Never raises."""
+
+    try:
+        handover = _load_handover()
+        try:
+            editions: tuple[str, ...] = (handover.edition(),)
+        except Exception as error:  # noqa: BLE001 - those of both editions that are there
+            log_warn(f"Handover: {error or type(error).__name__}; marking the packages of both editions")
+            editions = handover.EDITIONS
+        names = [handover.COMMON, handover.BRANDING, "caramos-ota",
+                 *(f"caramos-{kind}-{edition}" for edition in editions for kind in ("settings", "desktop"))]
+        states = handover._states([*names, handover.ARTWORK])
+        if states.get(handover.COMMON, ("",))[0].strip()[1:] != "i":
+            names.append(handover.ARTWORK)
+        present = sorted(name for name in names if handover._present(states.get(name)))
+        if not present:
+            return
+        from .own_apps import mark_manual
+
+        marked = mark_manual(present)
+        if marked:
+            log_info(f"Handover: {', '.join(sorted(marked))} marked as manually installed, so that no autoremove "
+                     "takes them before the handover ends")
+        if len(marked) < len(present):
+            log_warn(f"Handover: {', '.join(name for name in present if name not in marked)} could not be marked as "
+                     "manually installed now: apt does not see what dpkg has not finished")
+    except Exception as error:  # noqa: BLE001 - the next start marks them again
+        log_warn(f"Handover: the packages were not marked as manually installed ({error or type(error).__name__})")
 
 
 def boot_run() -> int:

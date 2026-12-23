@@ -151,10 +151,12 @@ class EngineComputer(Computer):
             program.chmod(0o755)
 
     def copy(self) -> EngineComputer:
-        """The same computer once more, as it is now."""
+        """The same computer once more, as it is now. No program is at work in the copy: the file of the stand-in for
+        systemd-inhibit stays out, and it can go away at any moment after a cut."""
         twin = copy.copy(self)
         twin.base = self.base.with_name(f"{self.base.name}-copy")
-        shutil.copytree(self.base, twin.base, symlinks=True)
+        shutil.copytree(self.base, twin.base, symlinks=True, ignore=lambda folder, names: [
+            name for name in names if Path(folder) == self.base and name.startswith("inhibited-")])
         twin.root, twin.view = twin.base / "root", View(twin.base / "root", twin.base / "root" / CACHE[1:])
         twin.environment = self.environment | {"PATH": f"{twin.base}/bin:{PATH}", "QA_COMPUTER": str(twin.base)}
         return twin

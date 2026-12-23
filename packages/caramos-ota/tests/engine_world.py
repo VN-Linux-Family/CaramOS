@@ -577,8 +577,8 @@ class World:
         yield stats, "place", lambda root=None: place(root or self.root)
         yield seed, "runs_on_packages", lambda ledger=None, root=None: on_packages(ledger, self._here(root))
         yield machine, "permanent_mac", lambda *_args: "" if self.bucket is None else MAC
-        # The network. rollout.URL: the real site, once caramos-ota is connected to it. What urllib remembers of this
-        # computer's proxy is left behind too: one on 127.0.0.1 would let a request out.
+        # The network. rollout.URL is the real site. What urllib remembers of this computer's proxy is left behind too:
+        # one on 127.0.0.1 would let a request out.
         yield rollout, "URL", ""
         yield rollout, "_opener", functools.cache(rollout._opener.__wrapped__)
         yield urllib.request, "_opener", None

@@ -107,11 +107,14 @@ A computer whose CaramOS packages are broken, and which only the new release can
 like any other.
 
 The question comes up twice in a check: for caramos-ota's own update, and for the packages that belong to the installed
-release. When the gate itself fails on a computer (no way to work out the group, no room on the disk to write),
-caramos-ota still updates itself and the other packages wait. The one exception is a release at 0%, which holds
-caramos-ota too. A damaged state file spoils a single question: the one about the packages, later in the same check,
-already has a new file and is decided as usual. `rollout.URL` holds the address; while it is empty, nobody is asked and
-every release installs at once.
+release. When the gate itself fails on a computer (no way to work out the group, for example), caramos-ota still updates
+itself and the other packages wait. The one exception is a release at 0%, which holds caramos-ota too. On a full disk the
+answer cannot be saved: caramos-ota still goes by the answer it just got, and the other packages wait until there is room.
+A damaged state file spoils a single question: the one about the packages, later in the same check, already has a new file
+and is decided as usual.
+
+`rollout.URL` holds the address, on the CaramOS site. If it were empty, nobody would be asked and every release would
+install at once, so from 1.7.0 on a test keeps such a caramos-ota from being built.
 
 A rollout only holds back caramos-ota's own path. `apt upgrade` in a terminal and Linux Mint's Update Manager install
 whatever the PPA has.

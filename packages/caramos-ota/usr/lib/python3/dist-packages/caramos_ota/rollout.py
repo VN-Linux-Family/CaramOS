@@ -16,7 +16,8 @@ The rules, the first that fits:
  5. manual is set: go. This computer does not wait for its turn, only for a stop: the person asked for the update, or a
     broken CaramOS set needs that release to be repaired.
  6. Something is broken on the computer (the version, the state file, anything unforeseen): caramos-ota's own update
-    goes, because it may bring the fix; the others wait.
+    goes, because it may bring the fix; the others wait. A full disk is no such error for the self-update when the
+    site has just answered: only the memory of the answer is missing, and rules 10 to 12 decide by the answer.
  7. No usable answer, and the last one was 100: go.
  8. No usable answer for 14 days: go.
  9. Never a usable answer: wait.
@@ -79,7 +80,7 @@ from .auto_update import ROLLOUT, ROLLOUT_UNREACHABLE
 from .constants import STATE_DIR
 from .logging_utils import log_info, log_warn
 
-URL = ""                                         # empty: not connected to the CaramOS site yet, every release goes
+URL = "https://caramos.vietnamlinuxfamily.net/api/rollout"      # empty: nobody is asked, and every release goes
 URL_ENV = "CARAMOS_OTA_ROLLOUT_URL"              # test computers: another address
 BUCKET_ENV = "CARAMOS_OTA_ROLLOUT_BUCKET"        # test computers: this bucket, 0 to 99
 STATE_FILE = STATE_DIR / "rollout.json"
@@ -393,7 +394,10 @@ def _decide(release: str, asker: str, manual: bool, answer: Callable[[str], int 
             _note(state, release, percent, asker, now)
             _save(path, state)
         except Exception as error:   # noqa: BLE001
-            broken = error
+            if asker == SELF_UPDATE and percent not in (None, STOPPED, EVERYONE):
+                _tell(log_warn, f"Rollout {release}: the answer was not written down: {_name(error)}")
+            else:
+                broken = error
 
     decision = None
     if percent == EVERYONE:
@@ -411,8 +415,8 @@ def _decide(release: str, asker: str, manual: bool, answer: Callable[[str], int 
     if broken:
         raise broken
 
-    record = state["releases"][release]
     if percent is None:
+        record = state["releases"][release]
         if last == EVERYONE:
             return Decision(True, why="no usable answer, and by the last one it is out for every computer (100%)")
         if asker == PACKAGES and record.get("let_through"):

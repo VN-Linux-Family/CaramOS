@@ -33,6 +33,14 @@ When it waits (skip_reason)
     the next daily check tries again (when APT is busy, 15 minutes later). At a start BOOT_FLAG is removed: it counts
     starts, so each would show the update screen, and three that only waited would give the update up.
 
+    The step that hands the computer over to the packages (caramos_ota.handover) is asked before a start is promised:
+    run() lets it put everything on the disk (handover_download.prepare), after the conditions above, except that a
+    full disk is asked again once the step has made room. A step that waits or has an error does not hold the other
+    changes. When it is the only one left, its reason is recorded and nothing runs, or its error is told, once per
+    release. After its installation has begun (handover.begun), nothing else of the plan runs before its end, and a
+    failure does not keep the next check from trying it again. With automatic updates off nothing is fetched; a step
+    that waits for its turn is recorded at every check (record_turn), so that the login does not offer it yet.
+
 Open desktops
     A migration that would change what someone sees on an open desktop (the panel rebuilt, the wallpaper, Fcitx
     restarted, `dconf update`, which Cinnamon 6.6 does not survive) has "unattended": "nobody-logged-in" in its
@@ -69,6 +77,7 @@ Telling the users
 
 from __future__ import annotations
 
+import copy
 import fcntl
 import json
 import os
@@ -86,7 +95,7 @@ from typing import Any
 
 from .constants import (EXIT_APT, EXIT_APT_BUSY, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_PENDING, EXIT_REPO,
                         LOCK_FILE, STATE_DIR)
-from .diskspace import MIB, Needs, Shortage, shortages
+from .diskspace import MIB, Needs, Shortage, detail as diskspace_detail, shortages
 from .logging_utils import log_error, log_info, log_warn, now_iso
 
 SETTINGS_FILE = Path("/etc/caramos-ota/auto-update.conf")
@@ -167,6 +176,8 @@ HELD = "held"
 REASONS = (LIVE, OVERLAY, METERED, BATTERY, DISK, APT_BUSY, OTA_BUSY, FAILED_BEFORE, IN_USE, NO_NETWORK, TIME_LIMIT,
            GAVE_UP, ROLLOUT, ROLLOUT_UNREACHABLE, NOT_PUBLISHED, NOT_DOWNLOADED, PPA_DISABLED, HELD)
 RETRY = frozenset({APT_BUSY, OTA_BUSY})
+# Waiting for its turn in the rollout, or for packages that are not ready: over by itself.
+WAITS_ITS_TURN = frozenset({ROLLOUT, ROLLOUT_UNREACHABLE, NOT_PUBLISHED, NOT_DOWNLOADED})
 
 # How a try ended (state.json and RESULT_FILE).
 SKIPPED = "skipped"
@@ -502,20 +513,39 @@ def wait_for_apt(seconds: int = APT_WAIT_SECONDS, busy: Callable[[], bool] | Non
     return True
 
 
-def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *,
-                at_start: bool = False) -> tuple[str, str] | None:
+def failed_before(update: dict[str, Any], plan, state: dict[str, Any], step: Any = None) -> bool:
+    """The last automatic try of this update failed.
+
+    An update of which only the handover's step is left has failed once its release has: the try that failed had the
+    changes beside it in its key, and they have installed since. That holds for the whole release, also after the
+    checks in between that only recorded FAILED_BEFORE: its error is told once."""
+
+    last = state.get(STATUS_KEY)
+    if not isinstance(last, dict):
+        return False
+    if last.get("outcome") == FAILED and last.get("update") == update_key(update):
+        return True
+    if step is None or any(item is not step for item in plan.migrations):
+        return False
+    failed = last.get("outcome") == FAILED or \
+        (last.get("outcome") == SKIPPED and last.get("reason") == FAILED_BEFORE)
+    return failed and last.get("release") == (update.get("release") or update.get("to_version"))
+
+
+def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start: bool = False,
+                begun: bool = False, step: Any = None) -> tuple[str, str] | None:
     """(reason, detail for the log) when the update must wait; None when it can install now.
 
     at_start: the update at a start, before anyone can log in, so open desktops do not count, and APT gets a minute to
-    finish what Ubuntu's apt-daily started.
+    finish what Ubuntu's apt-daily started. step: the handover's step when it is in the update (failed_before).
+    begun: its installation has begun, so it is tried again whatever became of the last try.
     """
 
     if live_session():
         return LIVE, "running from the live USB"
     if overlay_root():
         return OVERLAY, "/ is an overlay (overlayroot)"
-    last = state.get(STATUS_KEY)
-    if isinstance(last, dict) and last.get("outcome") == FAILED and last.get("update") == update_key(update):
+    if not begun and failed_before(update, plan, state, step):
         return FAILED_BEFORE, "the last automatic try of this update failed; the Update Center offers it"
     if ota_busy():
         return OTA_BUSY, "another caramos-ota run holds the lock"
@@ -541,15 +571,24 @@ def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *,
 # The try -----------------------------------------------------------------------------------------
 
 
-def record(outcome: str, update: dict[str, Any], reason: str = "") -> None:
-    """The last automatic try in state.json: the Update Center says why an update waited."""
+def record(outcome: str, update: dict[str, Any], reason: str = "", detail: str = "") -> None:
+    """The last automatic try in state.json: the Update Center says why an update waited.
+
+    detail: what it words the reason with, in the forms of caramos_ota.handover ("/ 740", "/boot read-only", the names
+    of held packages). It stays on this computer: the daily count sends the reason only (caramos_ota.stats)."""
 
     from .state import load_state, save_state
 
     state = load_state()
     state[STATUS_KEY] = {"at": now_iso(), "outcome": outcome, "reason": reason, "update": update_key(update),
-                         "release": update.get("release") or update.get("to_version")}
+                         "release": update.get("release") or update.get("to_version"), "detail": detail}
     save_state(state)
+
+
+def recorded_detail(reason: str) -> str:
+    """The detail that record() keeps for a reason of skip_reason(): the drive and the MiB that it lacks now."""
+
+    return diskspace_detail(low_disk()) if reason == DISK else ""
 
 
 def pending_reason() -> str:
@@ -797,7 +836,18 @@ def read_result(path: Path | None = None) -> dict[str, Any] | None:
 
 
 def _waiting_update(at_start: bool):
-    """(state, update, release_info, plan) of the update waiting to be installed, or None (logged) when none is."""
+    """(state, update, release_info, plan) of the update waiting to be installed, or None (logged) when none is or
+    automatic updates are off."""
+
+    who = "Update at start-up" if at_start else "Automatic update"
+    if not is_enabled():
+        log_info(f"{who}: off ({SETTINGS_FILE}); the Update Center asks first")
+        return None
+    return _update_left(who)
+
+
+def _update_left(who: str):
+    """_waiting_update() whatever the switch says."""
 
     from caramos_ota_update.registry import version_lt
 
@@ -805,10 +855,6 @@ def _waiting_update(at_start: bool):
     from .release import detect_caramos
     from .state import load_state
 
-    who = "Update at start-up" if at_start else "Automatic update"
-    if not is_enabled():
-        log_info(f"{who}: off ({SETTINGS_FILE}); the Update Center asks first")
-        return None
     state = load_state()
     update = state.get("available_update")
     if not isinstance(update, dict) or not update.get("packages"):
@@ -899,8 +945,10 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
     if code == EXIT_PENDING:
         # The other steps ran and one waits: neither a failure nor a finished update. The try is recorded for what
         # state.json offers now (the engine detected it again), so that the Update Center finds why it waits.
-        reason = pending_reason()
-        record(SKIPPED, _offered_now() or update, reason)
+        from .state import load_state
+
+        reason, detail = pending_wait(load_state())
+        record(SKIPPED, _offered_now() or update, reason, detail)
         clear_boot_flag()
         retry = reason in RETRY and not at_start
         log_info(f"{who} to {update.get('release')}: part of it waits ({reason or 'no reason known'}); "
@@ -925,7 +973,9 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
     outcome = DONE if code == 0 else FAILED
     result = _result(outcome, code, output, update, plan, release_info, started_at,
                      restart=restart_after is not None and restart_after != restart_before)
-    write_result(result)
+    # A handover that has begun is tried at every check: its failure is told once per release.
+    if not (outcome == FAILED and _handover_step(plan)[1] and _told_already(result)):
+        write_result(result)
     record(outcome, update)
     # Installed or failed: no start has anything left to try (a failure waits for the Update Center).
     clear_boot_flag()
@@ -939,14 +989,119 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
     return code if 0 < code < 256 and code != EXIT_RETRY else EXIT_ERROR
 
 
+# The handover's step in an update ----------------------------------------------------------------
+
+
+def _handover_step(plan) -> tuple[Any, bool]:
+    """(the handover's step in the plan or None, whether its installation has begun on this computer). Its modules are
+    imported here: when they cannot be, the update goes as one without the step, and the step asks for itself in it."""
+
+    try:
+        from . import handover, handover_download   # noqa: F401 - run() needs the second one
+
+        step = handover.step_in(plan)
+        return step, step is not None and handover.begun()
+    except Exception as error:   # noqa: BLE001 - a broken module never stops the other changes
+        log_warn(f"Automatic update: the handover cannot be asked ({type(error).__name__}: {error})")
+        return None, False
+
+
+def without(plan, step):
+    """The plan without that migration."""
+
+    others = copy.copy(plan)
+    vars(others)["migrations"] = [item for item in plan.migrations if item is not step]   # a frozen dataclass
+    return others
+
+
+def _told_already(result: dict[str, Any]) -> bool:
+    """The last result that the users were told is a failure of the same release."""
+
+    told = read_result()
+    return told is not None and told.get("outcome") == FAILED and told.get("to_version") == result["to_version"]
+
+
+def _step_waits(update: dict[str, Any], reason: str, detail: str) -> int:
+    """Only the handover's step is left, or may run, and it waits: nothing starts, now or at the next start."""
+
+    record(SKIPPED, update, reason, detail)
+    clear_boot_flag()
+    retry = reason in RETRY
+    log_info(f"Automatic update to {update.get('release')} waits: {reason} ({detail or 'the handover'}); "
+             + ("trying again in 15 minutes" if retry else "the next daily check tries again"))
+    print(f"Automatic update waits: {reason}")
+    return EXIT_RETRY if retry else EXIT_OK
+
+
+def _step_failed(update: dict[str, Any], plan, release_info, error: str) -> int:
+    """Only the handover's step is left, or may run, and this computer cannot do it: the users are told as after an
+    update that failed, once per release, and no start is used up for it."""
+
+    result = _result(FAILED, EXIT_ERROR, error, update, plan, release_info, now_iso(), restart=False)
+    if not _told_already(result):
+        write_result(result)
+    record(FAILED, update)
+    clear_boot_flag()
+    log_error(f"Automatic update to {result['to_version']} failed before it began: {error}")
+    return EXIT_ERROR
+
+
+def record_turn() -> None:
+    """With automatic updates off: when only the handover's step is left and it waits for its turn (WAITS_ITS_TURN),
+    record that, so that the login does not offer it yet. Nothing is downloaded. Any other answer records nothing: the
+    login offers the update as every other.
+
+    Called by all that writes last_check: the automatic update after the daily check, `caramos-ota --check` itself,
+    which the Update Center runs when somebody opens it, and an update by hand of which a part waits. Each writes a new `at`, also when nothing has changed: the login trusts the
+    record only while no later check has left it as it was (caramos_ota_notifier.auto_update). Never raises."""
+
+    if is_enabled():
+        return
+    try:
+        if live_session() or overlay_root():
+            return
+        left = _update_left("Automatic update")
+        if left is None:
+            return
+        _state, update, _release_info, plan = left
+        step = _handover_step(plan)[0]
+        if step is None or without(plan, step).migrations:
+            return
+        from . import handover
+
+        answer = handover.check(step, manual=False)
+        if isinstance(answer, handover.Wait) and answer.reason in WAITS_ITS_TURN:
+            record(SKIPPED, update, answer.reason, answer.detail)
+            log_info(f"Update to {update.get('release')}: not offered at the login yet, it waits: {answer.reason}")
+    except Exception as error:   # noqa: BLE001 - the check goes on; the login offers the update
+        log_warn(f"Whether the update waits for its turn: {type(error).__name__}: {error}")
+
+
 def run() -> int:
     """`caramos-ota --auto-upgrade` (UNIT, after each successful daily check; root, init_log done)."""
 
     waiting = _waiting_update(at_start=False)
     if waiting is None:
+        record_turn()
         return EXIT_OK
     state, update, release_info, plan = waiting
-    reason = skip_reason(update, plan, state)
+    step, begun = _handover_step(plan)
+    reason = skip_reason(update, plan, state, begun=begun, step=step)
+    if step is not None and (reason is None or reason[0] in (IN_USE, DISK)):
+        from . import handover_download
+
+        ready = handover_download.prepare(step)
+        others = without(plan, step)
+        alone = begun or not others.migrations
+        # Asked again: the step may have made room, and its download can take long enough for somebody to log in.
+        rest = plan if ready.ready or alone else others
+        reason = skip_reason(update, rest, state, begun=begun, step=step)
+        code = reason[0] if reason is not None else None
+        if alone and not ready.ready:
+            if ready.error and code in (None, IN_USE):
+                return _step_failed(update, plan, release_info, ready.error)
+            if not ready.error and code in (None, IN_USE, DISK):
+                return _step_waits(update, ready.reason, ready.detail)
     if reason is not None:
         code, detail = reason
         later = "trying again in 15 minutes" if code in RETRY else "the Update Center offers it at the next login"
@@ -955,7 +1110,7 @@ def run() -> int:
                 later = "it installs at the next start, before the login screen"
             else:
                 code = GAVE_UP   # starts did not finish it before: the Update Center says so
-        record(SKIPPED, update, code)
+        record(SKIPPED, update, code, recorded_detail(code))
         retry = code in RETRY
         log_info(f"Automatic update to {update.get('release')} waits: {code} ({detail}); {later}")
         print(f"Automatic update waits: {detail}")
@@ -982,7 +1137,7 @@ def boot_run() -> int:
     reason = skip_reason(update, plan, state, at_start=True)
     if reason is not None:
         code, detail = reason
-        record(SKIPPED, update, code)
+        record(SKIPPED, update, code, recorded_detail(code))
         if code in (LIVE, OVERLAY, FAILED_BEFORE):
             clear_boot_flag()
         log_info(f"Update at start-up to {update.get('release')} waits: {code} ({detail})")

@@ -13,12 +13,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import auto_update, cli, manifest
+from caramos_ota import auto_update, cli, handover, handover_download, manifest
 from caramos_ota.constants import EXIT_APT, EXIT_LATER, EXIT_PENDING, EXIT_REPO
+from caramos_ota.diskspace import MIB, Shortage
 from caramos_ota.models import ReleaseInfo
 from caramos_ota_update import cli as update_cli
 from caramos_ota_update import runner as runner_module
-from caramos_ota_update.registry import ANYTIME, NOBODY_LOGGED_IN, MigrationDescriptor
+from caramos_ota_update.registry import ANYTIME, NOBODY_LOGGED_IN, MigrationDescriptor, MigrationPlan
 from caramos_ota_update.runner import DEADLINE_ENV, MigrationRunner, MigrationsLeftForLater
 
 ROOT = Path(__file__).parents[1]
@@ -131,6 +132,74 @@ class LeaveForStartTests(StateCase):
         with mock.patch.object(auto_update, "run_upgrade", return_value=(0, "Update complete.\n")):
             self.assertEqual(0, auto_update.run())
         self.assertIsNone(self.flag())
+
+
+class HandoverFlagTests(StateCase):
+    """What the handover's step leaves for the next start (plan 4b, Task 3)."""
+
+    STEP = "20270101120000_hand_over_to_packages"
+
+    def setUp(self) -> None:
+        super().setUp()
+        # Somebody works on the computer: what changes open desktops waits, at a start nothing does.
+        auto_update.skip_reason.side_effect = lambda _update, _plan, _state, *, at_start=False, **_more: \
+            None if at_start else (auto_update.IN_USE, "x")
+        for patcher in (mock.patch.object(handover, "begun", return_value=False),
+                        mock.patch.object(handover_download, "prepare",
+                                          return_value=handover_download.Readiness(False, auto_update.ROLLOUT, "5%"))):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def offer(self, *ids: str) -> None:
+        migrations = plan(*ids).migrations
+        manifest.resolve_update_plan.return_value = MigrationPlan("1.3.3", "1.7.0.1", migrations)
+        self.state["available_update"] = dict(UPDATE, release="1.7.0.1", migration_ids=list(ids))
+
+    def test_old_migrations_and_a_waiting_step(self) -> None:
+        old = UPDATE["migration_ids"][0]
+        self.offer(old, self.STEP)
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual(0, self.flag()["tries"])      # left for the old migration
+        self.assertEqual((auto_update.SKIPPED, auto_update.IN_USE), (self.last_try()["outcome"],
+                                                                      self.last_try()["reason"]))
+
+        def upgrade(*_arguments, **_more):
+            self.offer(self.STEP)
+            self.state["transactions"] = [{"id": "t", "status": "pending", "pending": [
+                {"id": self.STEP, "reason": auto_update.ROLLOUT, "detail": "5%"}]}]
+            return EXIT_PENDING, ""
+
+        with mock.patch.object(auto_update, "run_upgrade", side_effect=upgrade) as started:
+            self.assertEqual(0, auto_update.boot_run())
+            self.assertIsNone(self.flag())
+            # Only the step is left: no more starts, whatever the checks find.
+            for _day in range(3):
+                self.assertEqual(0, auto_update.run())
+                self.assertIsNone(self.flag())
+                self.messages.clear()
+                self.assertEqual(0, auto_update.boot_run())
+                self.assertEqual([], self.messages)
+                self.assertEqual((auto_update.ROLLOUT, "5%"), (self.last_try()["reason"], self.last_try()["detail"]))
+        started.assert_called_once()
+        self.assertFalse((self.tmp / "boot-update-gave-up").exists())
+
+    def test_a_prepared_step_is_left_for_the_start(self) -> None:
+        self.offer(self.STEP)
+        handover_download.prepare.return_value = handover_download.Readiness(True)
+        self.assertEqual(0, auto_update.run())
+        with mock.patch.object(auto_update, "run_upgrade", return_value=(0, "")) as started:
+            self.assertEqual(0, auto_update.boot_run())
+        started.assert_called_once()
+        self.assertIsNone(self.flag())
+
+    def test_a_full_disk_at_a_start_says_how_much(self) -> None:
+        self.offer(self.STEP)
+        self.leave_flag(update=self.state["available_update"])
+        auto_update.skip_reason.side_effect = None
+        auto_update.skip_reason.return_value = (auto_update.DISK, "x")
+        with mock.patch.object(auto_update, "low_disk", return_value=[Shortage("/", need=740 * MIB, free=0)]):
+            self.assertEqual(0, auto_update.boot_run())
+        self.assertEqual((auto_update.DISK, "/ 740"), (self.last_try()["reason"], self.last_try()["detail"]))
 
 
 class BootRunTests(StateCase):

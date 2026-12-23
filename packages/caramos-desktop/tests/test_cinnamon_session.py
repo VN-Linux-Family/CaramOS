@@ -587,7 +587,8 @@ class PackageTests(MachineCase):
 
     def test_deleted_entries(self) -> None:
         root = self.machine(LATEST)
-        self.delete(root, *STAY_DELETED, *COME_BACK)
+        # One entry of the package stays: with not one there, nobody deleted a part (test_purged_and_installed_again).
+        self.delete(root, *STAY_DELETED, *COME_BACK[:-1])
         output = root.install(*UNATTENDED, self.deb).stdout
         self.assertEqual(self.there(root, STAY_DELETED), [])
         self.assertEqual(self.there(root, COME_BACK), COME_BACK)
@@ -630,6 +631,53 @@ class PackageTests(MachineCase):
                     root.write(HANDOVER_DONE, "")
                 root.install(*UNATTENDED, self.deb)
                 self.assertEqual(self.there(root, paths), paths)
+
+    def test_purged_and_installed_again(self) -> None:
+        # vm-cin1, finding 2: the purge takes every entry away and leaves caramos-ota's ledger, which still names the
+        # migrations. Nobody deleted anything: all come back, as after the first install (TC-PKG-09). So they do where
+        # a person deleted every one of them: that cannot be told from a purge.
+        paths = STAY_DELETED + COME_BACK
+        for case in ("purged", "a person deleted every entry"):
+            with self.subTest(case):
+                root = self.machine(LATEST)
+                if case == "purged":
+                    root.install(*UNATTENDED, self.deb)
+                    root.purge(PACKAGE)
+                    self.assertEqual(self.there(root, paths), [])
+                    self.assertTrue((root.base / LEDGER.lstrip("/")).exists())
+                else:
+                    self.delete(root, *STATES[LATEST][0])
+                output = root.install(*UNATTENDED, self.deb).stdout
+                self.assertEqual(root.status(PACKAGE), "ii")
+                self.assertEqual(self.there(root, paths), paths)
+                self.assertOurEntries(root)
+                self.assertNotIn("stays deleted", output)
+                self.assertFalse((root.base / LIST.lstrip("/")).exists())
+
+    def test_cinnamon_on_an_xfce_computer(self) -> None:
+        # The migrations for both editions wrote their three entries there, the one for Cinnamon alone is recorded and
+        # wrote nothing: nobody deleted its five files. A deletion of one of the three is still one.
+        for deleted in ([], [f"{SESSIONS[0]}/{PRINT}"], [f"{SESSIONS[0]}/{MINTUPDATE}"]):
+            with self.subTest(deleted=deleted):
+                root = self.machine(LATEST)
+                of_both = STATES["1.5.4.12"][0]
+                self.delete(root, *(path for path in STATES[LATEST][0] if path not in of_both), *deleted)
+                output = root.install(*UNATTENDED, self.deb).stdout
+                self.assertEqual(self.there(root, STAY_DELETED + COME_BACK),
+                                 [path for path in STAY_DELETED + COME_BACK if path not in deleted])
+                self.assertEqual(re.findall(r"^session: (.*) stays deleted$", output, re.MULTILINE), deleted)
+
+    def test_a_deletion_after_a_purge_stays_one(self) -> None:
+        # Purged, installed again, and then a person deletes one entry: from then on dpkg knows it by itself.
+        root = self.machine(LATEST)
+        root.install(*UNATTENDED, self.deb)
+        root.purge(PACKAGE)
+        root.install(*UNATTENDED, self.deb)
+        mine = STAY_DELETED[0]
+        self.delete(root, mine)
+        for deb in (self.deb, self.next_version()):
+            root.install(*UNATTENDED, deb)
+            self.assertEqual(self.there(root, [mine]), [])
 
     # --- dconf -------------------------------------------------------------------------------------------------------
 

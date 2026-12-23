@@ -1,13 +1,18 @@
+xfce4-caramos-plugin (2.21.1) noble; urgency=medium
+
+  * Launcher: Software Sources, the login window's settings and the other apps
+    that ask for the administrator's password themselves (Exec=pkexec) open.
+    Nothing happened when somebody pressed them: the launcher started them
+    through a process that ends at once, and pkexec refuses to work then.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 04:40:00 +0700
+
 xfce4-caramos-plugin (2.21.0) noble; urgency=medium
 
   * Launcher: the icons of its home view are read in time before the first
     opening after a login or a change of look, which is more than twice as
     fast now. They were read before too, but in a way that GTK could not use
     again, so the first opening read each of them once more.
-  * Launcher: Software Sources, the login window's settings and the other apps
-    that ask for the administrator's password themselves (Exec=pkexec) open.
-    Nothing happened when somebody pressed them: the launcher started them
-    through a process that ends at once, and pkexec refuses to work then.
   * caramos-launcher --use: the panel it restarts finds CaramOS's Xfce defaults in
     /usr/share/caramos/xfce too, in the order /etc/xdg/caramos-xfce,
     /usr/share/caramos/xfce, the rest (each only where it exists); machines

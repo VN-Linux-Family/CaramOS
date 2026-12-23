@@ -547,14 +547,14 @@ def wait_for_apt(seconds: int = APT_WAIT_SECONDS, busy: Callable[[], bool] | Non
 def failed_before(update: dict[str, Any], plan, state: dict[str, Any], step: Any = None) -> bool:
     """The last automatic try of this update failed.
 
-    When only the handover's step is left, only a failure of the step itself counts (record's step_failed), and it
+    When only the handover's step is left (_alone_in), only a failure of the step itself counts (record's step_failed), and it
     counts for the whole release: the try in which it failed can have had other changes in its key, which have
     installed since. A failure of another change, of the network or of the preparation does not end the handover."""
 
     last = state.get(STATUS_KEY)
     if not isinstance(last, dict):
         return False
-    if step is not None and all(item is step for item in plan.migrations):
+    if step is not None and _alone_in(plan, step):
         return last.get("step_failed") is True and last.get("release") == _release(update)
     return last.get("outcome") == FAILED and last.get("update") == update_key(update)
 

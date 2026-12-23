@@ -948,6 +948,20 @@ class HandoverRunTests(unittest.TestCase):
         self.assertEqual(2, self.upgrade.call_count)
         self.assertEqual("1.7.0.2", self.result()["to_version"])
 
+    def test_a_migration_for_the_other_edition_does_not_bring_the_failed_step_back(self) -> None:
+        """It is only recorded as done here, so the step is alone all the same."""
+
+        self.offer(STEP, HOTFIX)
+        self.plan.migrations[1].desktops = ("xfce",)
+        self.installs(code=1, failed=STEP)
+        with mock.patch("caramos_ota_update.desktop.current_desktop", return_value="cinnamon"):
+            self.assertEqual(1, auto_update.run())
+            for check in range(4):
+                with self.subTest(check=check):
+                    self.assertEqual(0, auto_update.run())
+                    self.assertEqual((auto_update.SKIPPED, auto_update.FAILED_BEFORE, ""), self.last_try())
+        self.upgrade.assert_called_once_with()
+
     def test_a_failure_of_the_step_counts_for_its_release_only(self) -> None:
         self.installs(code=1, failed=STEP)
         self.assertEqual(1, auto_update.run())

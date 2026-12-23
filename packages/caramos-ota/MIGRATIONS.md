@@ -218,8 +218,10 @@ Sau đó:
 
 Bước chuyển máy sang các gói (`…_hand_over_to_packages`) có đường riêng lúc khởi động, vì các gói của nó đã được tải về
 từ hôm trước. Khi chỉ còn bước này, hoặc khi nó đã bắt đầu mà bị cắt ngang, `boot_run()` chạy riêng nó, không cần mạng:
-`caramos-ota --upgrade --yes --unattended --offline`, rồi `caramos-ota-update --only <ID>`. Nếu nó đã bắt đầu thì các
-migration khác chỉ chạy sau khi nó xong. Không migration nào khác dùng `--offline`.
+`caramos-ota --upgrade --yes --unattended --offline`, rồi `caramos-ota-update --only <ID>`. Migration không có gì để làm
+trên máy này (của bản kia, hoặc của gói không được cài) thì không tính là còn lại; migration của bản kia được `--only`
+ghi luôn là đã xong. Nếu bước đó đã bắt đầu thì các migration khác chỉ chạy sau khi nó xong. Không migration nào khác dùng
+`--offline`.
 
 Hai trường hợp riêng, hiện chỉ bước bàn giao sang gói (`caramos_ota_update/handover_step.py`) dùng:
 

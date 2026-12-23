@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Enable Fcitx5 Lotus
+Name[vi]=Kích hoạt Fcitx5 Lotus
+Comment=Prepare Lotus input method for this live session
+Comment[vi]=Chuẩn bị bộ gõ Lotus cho phiên live này
+Exec=/usr/libexec/caramos/caramos-fcitx5-lotus-enable
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Phase=InputMethods
+X-GNOME-Provides=inputmethod
+X-GNOME-Autostart-Notify=false
+OnlyShowIn=X-Cinnamon;GNOME;MATE;XFCE;LXQt;KDE;

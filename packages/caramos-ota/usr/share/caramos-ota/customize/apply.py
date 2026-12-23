@@ -2653,7 +2653,9 @@ def user_gtk4(theme):
 # database, so that Cinnamon starts from Linux Mint's desktop. They are in this key file, and the look's copies of applets
 # and its gtk.css next to their places, with the same ending.
 SET_ASIDE = HOME / ".config/dconf/user.caramos-removed"
-OF_BARS = re.compile(r"panels-|panel-zone-")
+OF_BARS = re.compile(r"panels-|panel-zone-|enabled-applets$")
+MIRRORED = ("gtk-theme", "icon-theme", "cursor-theme", "font-name", "theme", "titlebar-font")
+CINNAMON_SCHEMA = pathlib.Path("/usr/share/glib-2.0/schemas/org.cinnamon.gschema.xml")
 
 
 def dconf_values(text):
@@ -2666,6 +2668,24 @@ def dconf_values(text):
             key, value = line.split("=", 1)
             out[folder, key] = value
     return out
+
+
+def set_since(own, folder, key):
+    """Whether the person has set the key on Mint's desktop. Cinnamon writes some by itself at its first login: its own
+    bars, as the schema has them but with a number at each applet, and for GNOME's programs a copy of the themes and
+    fonts in use, which are the person's when Cinnamon's own keys have them."""
+    if folder == "org/cinnamon" and OF_BARS.match(key):
+        bars = re.findall(r"'([^']*)'", own.get((folder, "enabled-applets"), ""))
+        try:
+            schema = CINNAMON_SCHEMA.read_text(encoding="utf-8")
+        except OSError:
+            schema = ""
+        default = re.search(r'<key name="enabled-applets".*?<default>(.*?)</default>', schema, re.S)
+        mint = re.findall(r"'([^']*)'", default[1]) if default else []
+        return bool(bars) and [re.sub(r":\d+$", "", bar) for bar in bars] != mint
+    if folder.startswith("org/gnome/") and key in MIRRORED:
+        folder = folder.replace("gnome", "cinnamon", 1)
+    return (folder, key) in own
 
 
 def put_back_set_aside():
@@ -2692,7 +2712,7 @@ def put_back_set_aside():
             names += [name for name in re.findall(r"'([^']*)'", value)
                       if name not in names and (APPLETS[1].with_name("extensions") / name).is_dir()]
             value = "[" + ", ".join(f"'{name}'" for name in names) + "]"
-        elif now is not None or (OF_BARS.match(key) and ("org/cinnamon", "enabled-applets") in own):
+        elif set_since(own, folder, key):
             continue
         text += f"[{folder}]\n{key}={value}\n"
     subprocess.run(["dconf", "load", "/"], input=text, text=True, check=True)

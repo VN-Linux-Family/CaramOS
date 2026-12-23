@@ -543,3 +543,162 @@ Chạy ngày 23/12/2026 trên một máy dựng có KVM. Bốn máy ảo cài t�
 Ở những lần chậm, mọi bước đều chậm theo cùng một mức, kể cả nhân Linux và `ldconfig.service` vốn giống nhau trên hai ISO. Vậy đó là do máy dựng bận. Chia cho thời gian của `ldconfig.service` trong cùng lần bật thì hai bên bằng nhau: trung vị 4,97 ở 1.6.0 và 4,67 ở ISO mới. Trên bốn máy đã cài, `systemd-analyze` báo Cinnamon 3,1 giây (1.6.0) và 3,9 giây (mới), Xfce 3,3 và 3,5 giây, mỗi máy đo một lần. Muốn có số chắc chắn cho Cinnamon thì đo trên máy thật hoặc lúc máy dựng rảnh; Xfce đã có số ở TC-ISO-09 phía trên.
 
 **Cho lần so sau:** hai ISO khác số phiên bản, như 1.6.0 với 1.6.0.1, sẽ báo thêm ba dòng: `/etc/caramos-release` hai lần (loại `files` và `identity`) và menu GRUB (loại `boot`). Đã thử bằng cách sửa số trong bản ghi của máy Xfce. Ba dòng này cố ý không có luật, vì luật cho chúng thì mất luôn tên CaramOS cũng không ai biết. Xem ba dòng đó bằng mắt: chỉ con số được khác.
+
+**Thêm ngày 24/12/2026, cho lần so trên ISO của commit chốt (Task 16).** Đối chiếu code đã merge sau `f836d1c9` và `d1ce33e9` với bản ghi của hai máy ở trên: lần so sau sẽ báo thêm đúng 13 file, giống nhau ở hai bản. Cả 13 luật đã vào `golden-allow-2e.txt`. 11 luật ghi số PR (#469, #478, #479), hai luật của CaramOS Looks ghi số commit (`4e779c41`) vì thay đổi đó chưa có PR. `expected-files.tsv` thêm một dòng cho `ubi-timezone.py` của trình cài đặt (hook 0250 vừa sửa file này). File này bớt mười dòng của `xfce4-caramos-plugin`: gói lên 2.21.1 thì số phiên bản đã giải thích các file đó, giữ dòng lại thì lần so của bản Xfce báo lỗi. Các luật này đọc từ code, chưa thấy trên máy cài. Sửa thử bản ghi cũ theo code mới rồi so: mã 0 ở cả hai bản.
+
+### Tập một bản sửa nóng theo danh sách 1.7.x (TC-REL-01, Task 16 bước 3)
+
+Ngày 24/12/2026, giờ Việt Nam, trong một clone nháp của nhánh. Trước hết giả như 1.7.0 đã ra. Rồi làm bản sửa nóng 1.7.0.1: màn hình bản Xfce tối sau 20 phút thay vì 15, gồm một file mặc định, một migration có `superseded_by_package` và test của nó. Không push, không tải gì lên, không dùng khóa ký thật. Launchpad, GitHub, trang CaramOS, `dput`, `git push` và khóa ký là bản giả; `make source` và mọi phép kiểm khác là thật.
+
+| Bước | Lệnh chạy | Kết quả |
+|---|---|---|
+| 1. Sửa gói | dưới 1 giây (thay đổi viết sẵn) | Commit được. Thiếu tên migration trong test và trong `inventory.md` (lỗi 1) |
+| 2. Chạy test | 322 giây trên máy mạnh; chia hai nửa chạy cùng lúc: 238 giây | 1515 test, 1 lỗi (lỗi 2), sửa xong thì không còn lỗi. `lp-build` không chạy: container của nó không giới hạn bộ nhớ, và job "dựng như Launchpad" của PR làm đúng việc này |
+| 3. Đóng số, ghi chú | 2 giây | `prepare-release`, `release-history`, `check-release` đều qua |
+| 4. Bảng adoption, PR | bảng: 33 phút trên laptop đang bận (`--jobs 2`), mã 0; `--check-inputs`: 2 giây | Không mở PR |
+| 5. PPA thử | 26 giây, cộng 33 phút chờ giả | `caramos-desktop` rồi `caramos-ota`, không hỏi câu nào |
+| 6. Kiểm trên VM | | Không làm: việc này không được dùng máy ảo |
+| 7. Gắn tag | 4 giây | Một câu hỏi (gõ lại số). Tag `ota-1.7.0.1` chỉ có trong clone nháp |
+| 8. PPA chính, `--check-only` | 2 giây | "Nothing stands in the way", không gửi gì |
+| 9, 10 | | Không áp dụng cho bản sửa nóng |
+| 11, 12. Landing, ghi chú | | Không làm: hai bước này đưa nội dung ra ngoài |
+
+**Số bước.** Cả danh sách: 12, so với 15 của 1.6.x. Bản sửa nóng thường: 10, so với 14. Danh sách 1.7.x ngắn hơn, M1 mục 2 đạt. Đếm từng bước ở [gates.md](gates.md), "Đếm bước phát hành".
+
+**Thời gian của người, từ đầu tới lúc gói nằm trên PPA thử: ước 15 phút, chưa đo.** Đọc phần đầu và bước 1 tới 5 hết khoảng 5 phút (807 chữ, 150 chữ một phút). Gõ lệnh và sửa file mặc định khoảng 3 phút. Viết ghi chú hai thứ tiếng và mở PR khoảng 7 phút. Thay đổi nào còn cần migration cho máy 1.x thì thêm khoảng 10 tới 15 phút, tức sát mức 30 phút của M1 mục 4. Người thật bấm giờ khi tải cả bộ lên PPA thử (GĐ4a, Task 10b). Danh sách 1.6.x chưa ai bấm giờ, nên chỉ so được số bước, không so được số phút.
+
+**Lỗi tìm ra, đã sửa trong PR này:**
+
+1. **Bước 1 không nói migration mới còn phải ghi tên ở đâu.** Làm đúng theo trang thì check của PR đỏ ở `test_migration_registry`, `test_migration_runner`, `test_migration_desktops` và `test_inventory_migrations`. Nay bước 1 và "Checklist migration mới" trong `MIGRATIONS.md` ghi đủ.
+2. **Bản sửa nóng đầu tiên sau 1.7.0 sẽ có PR đỏ.** `test_identity.py` ghi cứng số 1.7.0.1 làm "số khác với số của gói". Khi gói mang đúng số đó thì không file nào phải viết lại, và test báo lỗi. Test nay dùng số 99.0.
+3. **Bước 4 không nói cách biết bảng adoption có phải viết lại không.** `adoption_tables.py --check-inputs` trả lời trong vài giây, không cần Docker. Nay có trong trang.
+
+### Bảng ký GĐ2 (Task 16)
+
+Điền lúc 24/12/2026, 05:00 giờ Việt Nam. **Chưa ký được.** Trong 88 case của hàng GĐ2 ([qa.md](../qa.md), mục 6), 61 case đạt, 10 case đạt nhưng phải làm lại trên commit chốt, 17 case còn chờ. Commit chốt chưa có: controller điền số và lần chạy của nó.
+
+- **Link CI** là của `3a4588e81`. Có commit chốt thì chạy `t16-links.py <commit> --refs` (ở `~/caramos-dev/caramos-1.7/plan-2e/`, ngoài repo) rồi thay cụm link ở cuối bảng.
+- **"Máy C", "máy X"** là máy Cinnamon và Xfce cài từ ISO dựng ở `49ec0e42` (~test11), do job 2e-13b chạy các Task 13 tới 15. Biên bản của job đó chưa vào repo. Các dòng này đọc từ báo cáo của job lúc 04:58, khi job còn đang chạy.
+- **"Đạt, làm lại":** kết quả đã đạt, nhưng code liên quan đổi sau `49ec0e42`, nên theo bước 1 của Task 16 phải chạy lại trên commit chốt.
+- **"Chờ":** cột cuối ghi chờ gì.
+
+| Case | Mức | Kết quả | Bằng chứng | Còn chờ, ghi chú |
+|---|---|---|---|---|
+| PKG-01 | P0 | đạt | [dựng như Launchpad][ci-nguồn] | – |
+| PKG-03 | P0 | đạt | [dựng như Launchpad][ci-nguồn] | – |
+| PKG-04 | P0 | đạt | [gói 2/2][ci-gói-2], `test_above_caramos_ota_1_6` báo `ok` | – |
+| PKG-06 | P0 | đạt | [gói 1/2][ci-gói-1], [piuparts][ci-piuparts] | – |
+| PKG-07 | P0 | đạt | [gói 2/2][ci-gói-2], [dựng như Launchpad][ci-nguồn] | – |
+| PKG-09 | P0 | **chờ** | lúc phiên đang mở: đạt ([phase-4b-rest.md](phase-4b-rest.md), mục b); F7 đã sửa và đã thử trên máy | nhóm g13 của job 2e-13b, trên máy cài từ ISO |
+| PKG-10 | P0 | **chờ** | phần CI đạt: [gói 2/2][ci-gói-2] | nhóm g13 của job 2e-13b: gỡ gói tổng rồi chạy `caramos-ota --check` trên máy cài từ ISO |
+| PKG-11 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| PKG-12 | P1 | đạt | [gói 2/2][ci-gói-2] | – |
+| PKG-13 | P0 | đạt | [tools/release][ci-tools] | – |
+| PKG-14 | P0 | đạt | [gói 1/2][ci-gói-1], [caramos-ota][ci-ota] | 33 hình anh đã đồng ý ngày 23/12, sẽ thay sau |
+| MS-01 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| MS-02 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| MS-03 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| MS-04 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| MS-05 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| MS-06 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| MS-07 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| MS-08 | P0 | đạt | [gói 1/2][ci-gói-1], [gói 2/2][ci-gói-2] | – |
+| MS-09 | P0 | đạt | [gói 1/2][ci-gói-1], [gói 2/2][ci-gói-2] | – |
+| MS-10 | P0 | đạt | [gói 1/2][ci-gói-1], [gói 2/2][ci-gói-2], [cắt ngang dpkg][ci-cắt] | – |
+| MS-11 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| MS-12 | P0 | đạt | [gói 2/2][ci-gói-2]; máy C, X (cùng ISO-08) | – |
+| MS-13 | P0 | đạt | [gói 2/2][ci-gói-2], [caramos-ota][ci-ota] | – |
+| MS-14 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| MS-15 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| MS-16 | P0 | đạt | [tools][ci-tools], [viết lại mọi bảng][ci-bảng] | thêm ISO 1.7.0 vào bảng sau khi gắn tag |
+| MS-17 | P0 | đạt | [piuparts][ci-piuparts] | – |
+| MS-18 | P0 | đạt | [gói 1/2][ci-gói-1], [gói 2/2][ci-gói-2] | – |
+| MS-19 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| MS-20 | P0 | đạt | [gói 1/2][ci-gói-1], [gói 2/2][ci-gói-2], [cắt ngang dpkg][ci-cắt] | – |
+| MS-21 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
+| DEF-01 | P0 | đạt | máy C, X: 48 và 21 khóa, khóa nào cũng thắng; [Task 11](#so-máy-cài-từ-iso-mới-với-máy-cài-từ-160-task-11-tc-iso-04) | – |
+| DEF-02 | P0 | đạt, làm lại | máy C, lần thứ ba | nhóm g07, vì `4e779c41` sửa CaramOS Looks trên máy có Xfce cạnh Cinnamon. Hai lần đầu hỏng do phòng thử; lần đạt dùng `xfdesktop4` của Ubuntu, chưa phải bản trên PPA của CaramOS |
+| DEF-05 | P0 | đạt, làm lại | máy C, cả phiên Software Rendering | nhóm g03, vì #469 sửa mục tự chạy của Fcitx |
+| DEF-06 | P0 | đạt | máy X | – |
+| DEF-07 | P1 | đạt | máy C, X | – |
+| DEF-08 | P1 | đạt | máy C, X | – |
+| DEF-09 | P0 | đạt | máy C, X, trước và sau khi khởi động lại; [gói 1/2][ci-gói-1] | – |
+| DEF-10 | P0 | đạt | máy C, X | – |
+| ID-01 | P0 | đạt | máy C, X | – |
+| ID-02 | P0 | đạt | máy C, X | đúng là 6 chuyển hướng, không phải 5: thêm file GRUB của ID-06 |
+| ID-03 | P0 | đạt | máy C, X | – |
+| ID-04 | P0 | đạt | máy C | – |
+| ID-06 | P0 | **chờ** | trượt ở `63398470` ([Task 12](#khởi-động-phiên-chạy-thử-và-trình-cài-đặt-task-12)), đã sửa ở #462 | cài lại cạnh Ubuntu, UEFI, từ ISO có bản sửa. Chưa job nào nhận việc này |
+| ID-07 | P1 | đạt | máy C, X | – |
+| ID-08 | P0 | **chờ** | chạy tay 23/12, mã 0 ([So bản gốc mỗi ngày](#so-bản-gốc-mỗi-ngày-tc-id-08)) | `original-copies.yml` chưa có trên `main` nên chưa từng chạy hằng ngày; cần một PR nhỏ vào `main` |
+| CIN-01 | P0 | đạt | [lần chạy 23/12][ngày-bản-vá] | lúc ký phải có lần chạy mới, không quá một ngày |
+| CIN-02 | P0 | đạt | máy C: nút, chấm, số cửa sổ, khay, tên hình nền; ô mật khẩu chỉ hiện dấu chấm (H-1200) | – |
+| CIN-03 | P0 | **chờ** | máy C: 10 file vá là của CaramOS | cập nhật Cinnamon rồi xem lại, nhóm g11 của job 2e-13b |
+| CIN-04 | P0 | **chờ** | mới có CI: [gói 1/2][ci-gói-1] | nhóm g11 của job 2e-13b |
+| CIN-05 | P1 | đạt | máy C: kính lúp trên nền sáng và nền tối, "Tất cả ứng dụng", ba link tiếng Việt; Thời tiết: [Task 11](#so-máy-cài-từ-iso-mới-với-máy-cài-từ-160-task-11-tc-iso-04) | – |
+| RUN-01 | P0 | đạt, làm lại | máy C, X, ba tài khoản mỗi máy | nhóm g03, vì #479 sửa bộ chạy theo tài khoản |
+| RUN-09 | P0 | đạt, làm lại | máy C, X | nhóm g03, cùng lý do |
+| RUN-10 | P1 | đạt, làm lại | máy C, X: 0 tới 2 mili giây, không gọi Python | nhóm g03, cùng lý do |
+| RUN-15 | P0 | đạt, làm lại | máy C, X | nhóm g10, vì #478 sửa phần cập nhật |
+| OTA-05 | P0 | đạt, làm lại | máy C, X, năm gói từ ~test11 lên ~test12, từ trang giả của phòng thử | nhóm g10, vì #478 sửa phần cập nhật |
+| ISO-01 | P0 | đạt | [Cinnamon][ci-iso-c], [Xfce][ci-iso-x] | – |
+| ISO-02 | P0 | đạt | [Task 12](#khởi-động-phiên-chạy-thử-và-trình-cài-đặt-task-12) | – |
+| ISO-03 | P0 | đạt | [Task 12](#khởi-động-phiên-chạy-thử-và-trình-cài-đặt-task-12) | – |
+| ISO-04 | P0 | **chờ** | đạt ở `f836d1c9` và `d1ce33e9`: [Task 11](#so-máy-cài-từ-iso-mới-với-máy-cài-từ-160-task-11-tc-iso-04) | làm lại trên ISO của commit chốt |
+| ISO-05 | P0 | **chờ** | [Task 12](#khởi-động-phiên-chạy-thử-và-trình-cài-đặt-task-12); ô "Tên của bạn" gõ được tiếng Việt trên cả hai bản (ISO ở `49ec0e42`) | bản cài bằng tiếng Anh, nhóm g05; và trang múi giờ có mạng trên ISO của commit chốt, vì hook 0250 vừa đổi |
+| ISO-06 | P1 | đạt | [Cinnamon][ci-iso-c], [Xfce][ci-iso-x], bước kiểm ảnh | – |
+| ISO-07 | P1 | đạt | Cinnamon 2.904.163.613 byte (nhỏ hơn 1.6.0 2,9 %), Xfce 2.857.047.154 byte (nhỏ hơn 0,7 %) | cỡ của file nén trên GitHub, gần bằng cỡ ISO |
+| ISO-08 | P0 | **chờ** | đạt ở `49ec0e42`: máy C, X, 99 migration đã có gói thay, không bước nào chạy | làm lại trên ISO của commit chốt |
+| ISO-09 | P2 | đạt | Xfce: [Task 12](#khởi-động-phiên-chạy-thử-và-trình-cài-đặt-task-12) | Cinnamon chờ job 2e-13b; P2, không chặn ký |
+| APP-01 | P0 | đạt | [App Center][ci-app-center] | – |
+| PERF-01 | P0 | **chờ** | đo một lần trên máy 4 GB: không tăng (Task 11) | máy 2 GB, ba lần mỗi ISO, nhóm g09 của job 2e-13b |
+| PERF-04 | P1 | **chờ** | – | nhóm g09 của job 2e-13b |
+| REL-01 | P0 | **chờ** | danh sách ngắn hơn và lần tập bản sửa nóng ở trên | thời gian của người ở lần tải thật lên PPA thử, dưới 30 phút (GĐ4a, Task 10b) |
+| REL-05 | P0 | đạt | [caramos-ota][ci-ota], [tools][ci-tools] | – |
+| REG-01 | P0 | đạt, làm lại | máy C, X: khay, Terminal, Firefox, LibreOffice | nhóm g08, vì #469 sửa mục tự chạy của Fcitx |
+| REG-02 | P0 | **chờ** | máy C, X: mở được, kiểm được, báo đã mới nhất | thông báo có bản mới, nhóm g10 |
+| REG-03 | P0 | đạt, làm lại | biên bản `vm-xfce1`, phần C (máy 1.6.0 đổi sang gói) | xem lại trên máy X, vì #479 sửa chiều cao của Control Center |
+| REG-04 | P0 | đạt | biên bản `vm-cin1` và `vm-xfce1`, phần C | – |
+| REG-05 | P0 | **chờ** | Cinnamon: biên bản `vm-cin1` | Xfce: lần bấm Super+V đầu tiên chỉ hiện thông báo bật lịch sử, chưa thấy danh sách |
+| REG-06 | P0 | đạt, làm lại | biên bản `vm-cin1` và `vm-xfce1`, phần C | xem lại trên máy X, vì `xfce4-caramos-plugin` 2.21.1 đổi cách menu Start mở ứng dụng |
+| REG-07 | P0 | **chờ** | – | đã chụp hai lần, chưa thấy menu chuột phải trong ảnh |
+| REG-08 | P0 | đạt | máy C, X | – |
+| REG-09 | P0 | đạt | máy C, X: mở bằng LibreOffice | – |
+| REG-10 | P0 | **chờ** | máy C: tối ở phút 15, khóa theo cài đặt ở phút 25; máy X: **trượt**, tối ở phút 10, khóa ở phút 25 | Xfce đã sửa (`72a91f03`), thử tay trên máy X ra đúng 15 và 30 phút. Làm lại trên ISO của commit chốt |
+| REG-11 | P0 | đạt | máy C, X | – |
+| REG-12 | P0 | đạt | máy C, X | – |
+| REG-13 | P0 | **chờ** | – | xem lại ảnh của tài khoản mới, cả hai bản |
+| REG-14 | P0 | đạt | máy C, X, từ trang giả của phòng thử | – |
+| REG-15 | P0 | đạt | máy C, X | – |
+| REG-16 | P0 | đạt | máy C | – |
+| REG-17 | P0 | đạt | máy C | chữ dưới biểu tượng desktop đọc được nhưng độ tương phản yếu trên hình nền Sage Mist, nên nhìn lại trên màn hình thật |
+
+[ci-nguồn]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905/job/158913028235
+[ci-gói-1]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905/job/158913028590
+[ci-gói-2]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905/job/158913028345
+[ci-ota]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905/job/158913028361
+[ci-tools]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905/job/158913028263
+[ci-piuparts]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427940289/job/158913028207
+[ci-cắt]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939935/job/158913026554
+[ci-bảng]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939949/job/158913026518
+[ci-app-center]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905/job/158913144648
+[ci-iso-c]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51434560318/job/158935894586
+[ci-iso-x]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51434560318/job/158935895138
+[ngày-bản-vá]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427997479
+[ngày-dựng-lại]: https://github.com/VN-Linux-Family/CaramOS/actions/runs/51279383560
+
+**Việc phải làm trước khi ký,** ngoài những gì job 2e-13b đang chạy:
+
+1. Chốt commit, dựng hai ISO nén `xz`, chạy lại `t16-links.py`.
+2. Làm lại ISO-04 và ISO-08 trên hai ISO đó, rồi các case "đạt, làm lại", REG-10 trên Xfce và trang múi giờ của ISO-05.
+3. ID-06: chưa job nào nhận. Cài cạnh Ubuntu trên máy ảo UEFI, khoảng một giờ.
+4. ID-08: đưa `original-copies.yml` lên `main` bằng một PR nhỏ, rồi có một lần chạy hằng ngày xanh.
+5. Đưa biên bản của job 2e-13b vào repo và sửa các dòng "chờ" ở trên theo nó.
+
+#### Cần anh quyết: P1 chưa đạt
+
+P1 chưa đạt thì anh đồng ý mới được bỏ qua. Trong chín case P1 của hàng này (PKG-12, ID-07, CIN-05, DEF-07, DEF-08, RUN-10, ISO-06, ISO-07, PERF-04), tám case đã đạt nên không cần hỏi (RUN-10 còn làm lại trên commit chốt). Còn một:
+
+| Câu hỏi | Các cách | Tôi khuyên | Nếu anh chọn khác |
+|---|---|---|---|
+| **PERF-04.** Lần đăng nhập đầu tiên của một tài khoản mới có chậm hơn 1.6.0 quá 1 giây không? Chưa đo xong. Nếu chậm hơn, người dùng thấy màn hình chờ lâu hơn một chút, đúng một lần cho mỗi tài khoản. Phần do CaramOS thêm vào đo được 0 tới 2 mili giây | a) đợi số đo rồi mới ký; b) ký luôn, đo sau | **a.** Máy ảo đang chạy sẵn, số đo có trong cùng đợt. Đo ra dưới 1 giây thì câu hỏi này bỏ. Đo ra quá 1 giây thì tôi hỏi lại, kèm con số | b: ký sớm hơn, nhưng nếu máy chậm đi thật thì tới 1.7.0 mới biết |

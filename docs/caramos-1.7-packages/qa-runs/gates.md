@@ -224,7 +224,7 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 | APP-01 | P0 | đạt | job "caramos-app-center tests", [run 51361943208](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51361943208) | `bcec6c39` | job đang chờ trên `e25c0f46` |
 | PERF-01 | P0 | đạt một phần | [phase-2.md](phase-2.md), "So máy cài từ ISO mới…" | `f836d1c9` / `d1ce33e9` | mới đo một lần, máy 4 GB (899→897 và 695→675 MiB); case đòi máy 2 GB, ba lần |
 | PERF-04 | P1 | **chưa chạy** | không có | – | đo lần đăng nhập đầu của tài khoản mới |
-| REL-01 | P0 | đạt một phần | mục "Đếm bước phát hành" ở trên; [phase-4a-release.md](phase-4a-release.md) | `e25c0f46` | danh sách đã ngắn hơn; còn bấm giờ lần tải lên PPA thử (dưới 30 phút công người) |
+| REL-01 | P0 | đạt một phần | mục "Đếm bước phát hành" ở trên; [phase-4a-release.md](phase-4a-release.md); [phase-2.md](phase-2.md), "Tập một bản sửa nóng theo danh sách 1.7.x" | `e25c0f46` | danh sách đã ngắn hơn; còn bấm giờ lần tải lên PPA thử (dưới 30 phút công người) |
 | REL-05 | P0 | đạt | `packages/caramos-ota/tests/`: `test_release_history.py` và các test cùng tên | `e25c0f46` | – |
 | REG-01 | P0 | **chưa chạy** | không có | – | chưa chạy trên máy cài từ ISO mới |
 | REG-02 | P0 | **chưa chạy** | không có | – | chưa chạy trên máy cài từ ISO mới |

@@ -10,6 +10,9 @@ BUILD := build
 TREE := $(BUILD)/$(PACKAGE)-$(VERSION)
 DEB := $(BUILD)/$(PACKAGE)_$(VERSION)_all.deb
 UID_GID := $(shell id -u):$(shell id -g)
+# The conversion of an account, as caramos-settings-common installs it: homes.py looks at its places before the yes.
+# In this folder it is a link (src/caramos_convert/runner), in the package a copy.
+RUNNER := $(abspath $(CURDIR)/../caramos-desktop/payload/caramos-settings-common/usr/lib/caramos/caramos_user_steps)
 # The fake root and the fake packages (harness.py, fakepkg.py), which a built source tree does not have.
 DESKTOP_TESTS := $(abspath $(CURDIR)/../caramos-desktop/tests)
 
@@ -42,6 +45,8 @@ tree:
 	rm -rf '$(TREE)'
 	mkdir -p '$(TREE)'
 	cp -a apt data debian src support '$(TREE)/'
+	rm '$(TREE)/src/caramos_convert/runner'
+	cp -a '$(RUNNER)' '$(TREE)/src/caramos_convert/runner'
 	# Python leaves them when a module was tried from here; in the package they would be files of nobody's making.
 	find '$(TREE)' -name __pycache__ -prune -exec rm -r {} +
 

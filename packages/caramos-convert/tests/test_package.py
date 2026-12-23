@@ -238,6 +238,9 @@ class InstallTests(PackageCase):
                 AUTOSTART,
                 *(f"/usr/lib/python3/dist-packages/caramos_convert/{path.name}"
                   for path in (PACKAGE_DIR / "src/caramos_convert").glob("*.py")),
+                # The runner's own code, a copy (homes.py, Task 15).
+                *(f"/usr/lib/python3/dist-packages/caramos_convert/runner/{path.name}"
+                  for path in (PACKAGE_DIR / "src/caramos_convert/runner").glob("*.py")),
                 f"/usr/lib/systemd/system/{UNIT}",
                 f"/usr/lib/systemd/system/{RESUME_UNIT}",
                 f"/usr/lib/systemd/system/multi-user.target.wants/{RESUME_UNIT}",

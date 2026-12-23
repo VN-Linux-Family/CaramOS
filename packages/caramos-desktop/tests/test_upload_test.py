@@ -1,24 +1,20 @@
-"""`make upload-test` uploads caramos-desktop test builds to the main PPA, and only while that is safe (PKG-08, qa 2.7).
+"""`make upload-test` uploads caramos-desktop test builds to the test PPA only (PKG-08, PKG-13, qa 2.7).
 
-Owner decision 20/12: no test PPA yet. Test builds of caramos-desktop go to ppa:vietnamlinuxfamily/caram-os while no
-released caramos-desktop (a version without ~test) is there, so no machine has one to upgrade. The recipe refuses any
-other source, and tools/released-on-ppa.py refuses, before signing, once a released version is there or when
-Launchpad does not answer.
+Test builds of caramos-desktop go to ppa:vietnamlinuxfamily/caram-os-test, as caramos-ota's do (plan-phase-2e.md
+Task 5; until then they went to the main PPA, owner decision 20/12, when there was no test PPA). The PPA is written out
+in the recipe: neither PPA= on the command line nor in the environment changes it. The recipe refuses any other source,
+and before signing caramos-ota's tools/test-ppa-exists.py must find the test PPA on Launchpad: a PPA that does not exist
+or a Launchpad that does not answer stops it.
 
 The Makefile checks run `make -n`: make prints the recipe without running it. RecipeRunTests runs the recipe for real
 with a PATH that holds stand-ins for dpkg-buildpackage, python3, debsign and dput and only the real tools the recipe
-needs, so nothing is built, signed or uploaded. The python3 stand-in runs the real tools/build/stamp_test_build.py, the
-one stamping implementation of every branch build, and answers for the PPA check itself. The helper's tests replace
-urlopen: no test uses the network.
+needs, so nothing is built, signed or uploaded, and no key is read. The python3 stand-in runs the real
+tools/build/stamp_test_build.py, the one stamping implementation of every branch build, and answers for the PPA check
+itself: no test uses the network. caramos-ota's tests/test_upload_test.py tests test-ppa-exists.py.
 """
 
 from __future__ import annotations
 
-import contextlib
-import http.client
-import importlib.util
-import io
-import json
 import os
 import re
 import shlex
@@ -27,20 +23,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
-import urllib.error
 from pathlib import Path
-from unittest import mock
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
-HELPER = PACKAGE_DIR / "tools" / "released-on-ppa.py"
-STAMP = PACKAGE_DIR.parents[1] / "tools" / "build" / "stamp_test_build.py"
+TOP = PACKAGE_DIR.parents[1]
+PPA_CHECK = TOP / "packages" / "caramos-ota" / "tools" / "test-ppa-exists.py"
+STAMP = TOP / "tools" / "build" / "stamp_test_build.py"
 STAMP_CALL = f"python3 -I '{STAMP}' --tree \"$tree\" --n "
-MAIN_PPA = "ppa:vietnamlinuxfamily/caram-os"
-TEST_PPA_NAME = "caram-os-test"
-QUERY = (
-    "https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/caram-os"
-    "?ws.op=getPublishedSources&source_name=caramos-desktop&exact_match=true"
-)
+TEST_PPA = "ppa:vietnamlinuxfamily/caram-os-test"
+# The main PPA first: test builds must never reach it.
+OTHER_PPAS = ("ppa:vietnamlinuxfamily/caram-os", "ppa:example/other")
 NO_MAKE = "make is not installed"
 # The only real tools on the PATH of RecipeRunTests: debsign and dput can never be the real ones.
 REAL_TOOLS = ("bash", "git", "tar", "mktemp", "rm", "sed", "cat", "tty")
@@ -87,15 +79,14 @@ class UploadTestTests(unittest.TestCase):
         self.assertIn("N=", result.stderr)
         self.assertNotIn("dput", result.stdout)
 
-    def assert_main_ppa_only(self, result: subprocess.CompletedProcess[str]) -> None:
+    def assert_test_ppa_only(self, result: subprocess.CompletedProcess[str]) -> None:
         self.assertEqual(result.returncode, 0, result.stderr)
         uploads = command_arguments(result.stdout, "dput")
         self.assertEqual(len(uploads), 1, result.stdout)
         # dput -c <config> <host> <changes>: the host is the PPA. Only the system's config: a [ppa] stanza in the
         # person's own ~/.dput.cf would decide where "ppa:..." goes.
-        self.assertEqual(uploads[0][:3], ["-c", "/etc/dput.cf", MAIN_PPA], uploads[0])
+        self.assertEqual(uploads[0][:3], ["-c", "/etc/dput.cf", TEST_PPA], uploads[0])
         self.assertEqual(len(uploads[0]), 4, uploads[0])
-        self.assertNotIn(TEST_PPA_NAME, result.stdout)
 
     def test_refuses_without_n(self) -> None:
         self.assert_refused()
@@ -105,16 +96,18 @@ class UploadTestTests(unittest.TestCase):
             with self.subTest(N=value):
                 self.assert_refused(f"N={value}")
 
-    def test_uploads_to_main_ppa(self) -> None:
+    def test_uploads_to_the_test_ppa(self) -> None:
         result = make_dry_run("N=1")
-        self.assert_main_ppa_only(result)
+        self.assert_test_ppa_only(result)
         # The version is stamped by the tool, with the N of the command line.
         self.assertIn(STAMP_CALL + "'1'", result.stdout)
 
     def test_ppa_variable_is_ignored(self) -> None:
-        env = dict(os.environ, PPA="ppa:vietnamlinuxfamily/" + TEST_PPA_NAME)
-        self.assert_main_ppa_only(make_dry_run("N=1", env=env))
-        self.assert_main_ppa_only(make_dry_run("N=1", "PPA=ppa:example/other", env=env))
+        for other in OTHER_PPAS:
+            with self.subTest(PPA=other):
+                env = dict(os.environ, PPA=other)
+                self.assert_test_ppa_only(make_dry_run("N=1", env=env))
+                self.assert_test_ppa_only(make_dry_run("N=1", f"PPA={other}", env=env))
 
     def test_checks_come_before_signing(self) -> None:
         output = make_dry_run("N=1").stdout
@@ -123,20 +116,22 @@ class UploadTestTests(unittest.TestCase):
         self.assertLess(line_index(output, STAMP_CALL), line_index(output, "dpkg-buildpackage -S"))
         self.assertLess(line_index(output, "*'~test1-0caramos1'"), sign)
         self.assertLess(line_index(output, "!= caramos-desktop ]]"), sign)
-        self.assertLess(line_index(output, f"python3 -I '{HELPER}'"), sign)
-        self.assertIn(f"if ! python3 -I '{HELPER}'; then", output)
+        self.assertLess(line_index(output, f"python3 -I '{PPA_CHECK}'"), sign)
+        self.assertNotIn("released-on-ppa", output)
 
     def test_source_name_is_written_out(self) -> None:
         # PACKAGE set on the command line changes the archived folder, not the source the recipe accepts.
         output = make_dry_run("N=1", "PACKAGE=caramos-ota").stdout
         self.assertIn('[[ "$source" != caramos-desktop ]]', output)
-        self.assertEqual(command_arguments(output, "dput")[0][2], MAIN_PPA)
+        self.assertEqual(command_arguments(output, "dput")[0][2], TEST_PPA)
 
     def test_help_says_uncommitted_changes_are_left_out(self) -> None:
         result = subprocess.run(["make", "--no-print-directory", "-C", str(PACKAGE_DIR), "help"],
                                 capture_output=True, text=True, check=True)
         text = " ".join(result.stdout.split("make upload-test", 1)[1].split("make clean", 1)[0].split())
         self.assertIn("uncommitted changes are left out", text)
+        self.assertIn(TEST_PPA, text)
+        self.assertNotIn("main PPA", text)
 
 
 STAND_IN = """#!/bin/bash
@@ -191,9 +186,10 @@ class RecipeRunTests(unittest.TestCase):
             self.assertEqual(shutil.which(tool, path=self.path), str(stand_ins / tool))
 
     def run_recipe(self, source: str = "caramos-desktop", helper_exit: int = 0, version: str = "",
-                   stdin: int = subprocess.DEVNULL,
-                   extra_env: dict[str, str] | None = None) -> tuple[int, str, list[str]]:
-        """The recipe with N=3; version: what the .changes file says instead of the stamped version."""
+                   stdin: int = subprocess.DEVNULL, extra_env: dict[str, str] | None = None,
+                   make_args: tuple[str, ...] = ()) -> tuple[int, str, list[str]]:
+        """The recipe with N=3; version: what the .changes file says instead of the stamped version; helper_exit: the
+        answer of the PPA check."""
         env = {
             name: value
             for name, value in os.environ.items()
@@ -209,7 +205,7 @@ class RecipeRunTests(unittest.TestCase):
             **(extra_env or {}),
         )
         result = subprocess.run(
-            [shutil.which("make"), "--no-print-directory", "-s", "-C", str(PACKAGE_DIR), "upload-test", "N=3"],
+            [shutil.which("make"), "--no-print-directory", "-s", "-C", str(PACKAGE_DIR), "upload-test", "N=3", *make_args],
             stdin=stdin,
             capture_output=True,
             text=True,
@@ -219,27 +215,39 @@ class RecipeRunTests(unittest.TestCase):
         calls = self.log.read_text().splitlines() if self.log.exists() else []
         return result.returncode, result.stderr, calls
 
-    def test_uploads_when_the_helper_allows(self) -> None:
-        code, stderr, calls = self.run_recipe()
+    def assert_uploaded_to_the_test_ppa(self, code: int, stderr: str, calls: list[str]) -> None:
         self.assertEqual(code, 0, stderr)
         self.assertEqual([call.split()[0] for call in calls],
                          ["python3", "dpkg-buildpackage", "python3", "debsign", "dput"])
         self.assertRegex(calls[0], rf"^python3 -I {re.escape(str(STAMP))} --tree /\S+ --n 3$")
-        self.assertEqual(calls[2], f"python3 -I {HELPER}")
+        self.assertEqual(calls[2], f"python3 -I {PPA_CHECK}")
         base = re.escape(changelog_base())
+        # The dput stand-in records its arguments: the system's config, the test PPA, this N's .changes, nothing else.
         self.assertRegex(
             calls[4],
-            rf"^dput -c /etc/dput\.cf ppa:vietnamlinuxfamily/caram-os \.\./caramos-desktop_{base}~test3-0caramos1_",
+            rf"^dput -c /etc/dput\.cf {re.escape(TEST_PPA)} \.\./caramos-desktop_{base}~test3-0caramos1_source\.changes$",
         )
 
-    def test_refuses_when_released_or_unknown(self) -> None:
-        for helper_exit in (1, 2):
+    def test_goes_to_the_test_ppa_only(self) -> None:
+        # The main PPA, the one place a test build must never reach, in the environment and on the command line. Two
+        # real runs keep the test short; UploadTestTests.test_ppa_variable_is_ignored tries more values with `make -n`.
+        main_ppa = OTHER_PPAS[0]
+        for env, args in (({"PPA": main_ppa}, ()), (None, (f"PPA={main_ppa}",))):
+            with self.subTest(env=env, args=args):
+                self.log.unlink(missing_ok=True)
+                self.assert_uploaded_to_the_test_ppa(*self.run_recipe(extra_env=env, make_args=args))
+
+    def test_no_answer_from_launchpad_refuses(self) -> None:
+        # test-ppa-exists.py: 1 = the test PPA does not exist, 2 = no answer; anything but 0 refuses (fail closed).
+        for helper_exit, reason in ((1, "does not exist yet"), (2, "did not answer"), (3, "did not answer")):
             with self.subTest(helper_exit=helper_exit):
                 self.log.unlink(missing_ok=True)
                 code, stderr, calls = self.run_recipe(helper_exit=helper_exit)
                 self.assertNotEqual(code, 0)
-                self.assertIn("test PPA", stderr)
+                self.assertIn(reason, stderr)
+                self.assertIn(TEST_PPA, stderr)
                 self.assertEqual([call.split()[0] for call in calls], ["python3", "dpkg-buildpackage", "python3"])
+                self.assertEqual(calls[2], f"python3 -I {PPA_CHECK}")
 
     def test_refuses_another_test_number(self) -> None:
         # The .changes must be the build this N asked for, not any test build, nor N as the start of a longer number.
@@ -271,160 +279,8 @@ class RecipeRunTests(unittest.TestCase):
     def test_refuses_another_source(self) -> None:
         code, stderr, calls = self.run_recipe(source="caramos-ota")
         self.assertNotEqual(code, 0)
-        self.assertIn("only caramos-desktop", stderr)
+        self.assertIn("is the source caramos-ota, not caramos-desktop", stderr)
         self.assertEqual([call.split()[0] for call in calls], ["python3", "dpkg-buildpackage"])
-
-
-# --- tools/released-on-ppa.py -----------------------------------------------------------------------------------
-
-
-def load_helper():
-    spec = importlib.util.spec_from_file_location("released_on_ppa", HELPER)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-class FakeResponse:
-    def __init__(self, body: bytes) -> None:
-        self.body = body
-
-    def __enter__(self) -> FakeResponse:
-        return self
-
-    def __exit__(self, *exc: object) -> None:
-        return None
-
-    def read(self) -> bytes:
-        return self.body
-
-
-def entry(version: str) -> dict:
-    return {"source_package_name": "caramos-desktop", "source_package_version": version, "status": "Published"}
-
-
-def page(*versions: str, next_link: str | None = None) -> bytes:
-    answer: dict = {"start": 0, "total_size": len(versions), "entries": [entry(v) for v in versions]}
-    if next_link is not None:
-        answer["next_collection_link"] = next_link
-    return json.dumps(answer).encode()
-
-
-class ReleasedOnPpaTests(unittest.TestCase):
-    def setUp(self) -> None:
-        self.helper = load_helper()
-        self.requested: list[str] = []
-
-    def run_helper(self, answers: dict[str, object] | object) -> tuple[int, str]:
-        """answers: the answer to every URL, or one answer (bytes or an exception) for the first URL."""
-
-        def urlopen(request, timeout=None):
-            url = request.full_url
-            self.requested.append(url)
-            answer = answers.get(url, answers.get(None)) if isinstance(answers, dict) else answers
-            if isinstance(answer, BaseException):
-                raise answer
-            if answer is None:
-                raise AssertionError(f"unexpected URL {url}")
-            return FakeResponse(answer)
-
-        stderr = io.StringIO()
-        with mock.patch.object(self.helper.urllib.request, "urlopen", urlopen), contextlib.redirect_stderr(stderr):
-            code = self.helper.main()
-        return code, stderr.getvalue()
-
-    def test_query(self) -> None:
-        self.run_helper(page())
-        self.assertEqual(len(self.requested), 1)
-        self.assertTrue(self.requested[0].startswith(QUERY + "&"), self.requested[0])
-        self.assertIn("ws.size=300", self.requested[0])
-        self.assertNotIn("status", self.requested[0])
-
-    def test_nothing_published_is_allowed(self) -> None:
-        code, stderr = self.run_helper(page())
-        self.assertEqual(code, 0, stderr)
-        self.assertIn("(none)", stderr)
-
-    def test_only_test_versions_are_allowed(self) -> None:
-        code, stderr = self.run_helper(page("1.7.0~test2-0caramos1", "1.7.0~test1-0caramos1"))
-        self.assertEqual(code, 0, stderr)
-        self.assertIn("1.7.0~test2-0caramos1 1.7.0~test1-0caramos1", stderr)
-
-    def test_a_released_version_is_refused(self) -> None:
-        code, stderr = self.run_helper(page("1.7.0~test1-0caramos1", "1.7.0-0caramos1"))
-        self.assertEqual(code, 1, stderr)
-        self.assertIn("released caramos-desktop on the main PPA: 1.7.0-0caramos1", stderr)
-
-    def test_a_failed_query_is_refused(self) -> None:
-        url = QUERY + "&ws.size=300"
-        for error in (
-            urllib.error.HTTPError(url, 503, "Service Unavailable", {}, None),
-            urllib.error.HTTPError(url, 404, "Not Found", {}, None),
-            urllib.error.URLError("Name or service not known"),
-            TimeoutError("timed out"),
-            http.client.RemoteDisconnected("Remote end closed connection without response"),
-            http.client.BadStatusLine("x"),
-        ):
-            with self.subTest(error=error):
-                code, stderr = self.run_helper(error)
-                self.assertEqual(code, 2, stderr)
-                self.assertIn("could not ask Launchpad", stderr)
-
-    def test_an_answer_cut_short_is_refused(self) -> None:
-        # The connection closes in the middle of the body: read() raises, not urlopen().
-        response = FakeResponse(b"")
-        response.read = mock.Mock(side_effect=http.client.IncompleteRead(b'{"entries"', 100))
-        stderr = io.StringIO()
-        with mock.patch.object(self.helper.urllib.request, "urlopen", return_value=response), \
-                contextlib.redirect_stderr(stderr):
-            self.assertEqual(self.helper.main(), 2)
-        self.assertRegex(stderr.getvalue(), r"^released-on-ppa: could not ask Launchpad: .*IncompleteRead")
-
-    def test_an_answer_that_does_not_parse_is_refused(self) -> None:
-        for body in (
-            b"<html>502 Bad Gateway</html>",
-            b"\xff\xfe",
-            b"[]",
-            b'{"total_size": 0}',
-            b'{"entries": {}}',
-            b'{"entries": ["1.7.0-0caramos1"]}',
-            b'{"entries": [{"status": "Published"}]}',
-            b'{"entries": [{"source_package_version": 170}]}',
-            json.dumps({"entries": [dict(entry("1.0"), source_package_name="caramos-ota")]}).encode(),
-            page("1.7.0~test1-0caramos1", next_link="https://example.com/next"),
-            page("1.7.0~test1-0caramos1", next_link=""),
-        ):
-            with self.subTest(body=body):
-                code, stderr = self.run_helper(body)
-                self.assertEqual(code, 2, stderr)
-
-    def test_every_page_is_read(self) -> None:
-        second = QUERY + "&ws.size=300&memo=300&ws.start=300"
-        third = QUERY + "&ws.size=300&memo=600&ws.start=600"
-        code, stderr = self.run_helper(
-            {
-                None: page("1.7.0~test3-0caramos1", next_link=second),
-                second: page("1.7.0~test2-0caramos1", next_link=third),
-                third: page("1.7.0-0caramos1"),
-            }
-        )
-        self.assertEqual(code, 1, stderr)
-        self.assertEqual(self.requested[1:], [second, third])
-        self.assertIn("1.7.0~test3-0caramos1 1.7.0~test2-0caramos1 1.7.0-0caramos1", stderr)
-
-    def test_pages_without_a_released_version_are_allowed(self) -> None:
-        second = QUERY + "&ws.size=300&memo=300&ws.start=300"
-        code, stderr = self.run_helper(
-            {None: page("1.7.0~test2-0caramos1", next_link=second), second: page("1.7.0~test1-0caramos1")}
-        )
-        self.assertEqual(code, 0, stderr)
-        self.assertEqual(len(self.requested), 2)
-
-    def test_endless_pages_are_refused(self) -> None:
-        loop = QUERY + "&ws.size=300&memo=300&ws.start=300"
-        code, stderr = self.run_helper({None: page("1.7.0~test1-0caramos1", next_link=loop)})
-        self.assertEqual(code, 2, stderr)
-        self.assertEqual(len(self.requested), self.helper.MAX_PAGES)
 
 
 if __name__ == "__main__":

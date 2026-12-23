@@ -311,6 +311,7 @@ jobs:
       - name: Delete the ISOs that R2 no longer needs
         if: steps.r2.outputs.iso != ''
         continue-on-error: true
+        timeout-minutes: 5  # an answer that never comes must not use up the job's own time
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}

@@ -55,6 +55,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           sparse-checkout: tools/release
+          persist-credentials: false
 
       - name: Take the ISO from the tag's build
         if: inputs.build_run != ''

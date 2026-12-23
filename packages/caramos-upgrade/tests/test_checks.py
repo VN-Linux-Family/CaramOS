@@ -194,6 +194,19 @@ class SourceTests(CheckCase):
         self.assertEqual(result.off, [FOREIGN])
         self.assertTrue(result.simulation.upgrades)
 
+    def test_the_old_release_in_the_address(self) -> None:
+        for name, suite in (("24.04/prod", "noble"), ("xUbuntu_24.04", "stable")):
+            uri = f"{FOREIGN}/{name}"
+            with self.subTest(uri=uri):
+                self.machine.source("mine.list", f"deb [trusted=yes] {uri} {suite} main\n")
+                self.machine.repository(uri, suite)
+                expected = [("old-address", uri)] if suite == "stable" else [("foreign-src", uri), ("old-address", uri)]
+                self.assertEqual(self.found(), expected)
+
+    def test_begun_by_hand(self) -> None:
+        self.machine.source("other.list", f"deb [trusted=yes] {UBUNTU} resolute main\n# deb {MINT} adrien main\n")
+        self.assertEqual(self.found(), [("mixed", UBUNTU)])
+
     def foreign(self, new: bool) -> None:
         self.machine.source("mine.list", f"deb [trusted=yes] {FOREIGN} noble main\n")
         self.machine.repository(FOREIGN, "noble").add("tool")
@@ -232,7 +245,7 @@ class PackageTests(CheckCase):
 
     def test_held(self) -> None:
         self.machine.installed("fcitx5", status="hold ok installed")
-        self.assertEqual(self.found(), [("held", "fcitx5")])
+        self.assertEqual(self.found(), [("held", "fcitx5"), ("behind", "fcitx5-lotus")])
 
     def test_held_without_a_new_version(self) -> None:
         self.machine.installed("dconf-cli", "2", status="hold ok installed")
@@ -323,6 +336,34 @@ class PackageTests(CheckCase):
         self.machine.new[MINT].add("cinnamon", "28", fields="Conflicts: caramos-ky-so, nemo\n")
         [(code, names)] = self.found()
         self.assertEqual((code, set(names.split())), ("removes", {"caramos-ky-so", "nemo"}))
+
+    def test_the_input_method_is_pinned(self) -> None:
+        """No hold of dpkg's, and apt says nothing: fcitx5 stays, and the new Lotus with it."""
+        self.machine.write("/etc/apt/preferences.d/mine", "Package: fcitx5\nPin: version 1\nPin-Priority: 1001\n")
+        [(code, names)] = self.found()
+        self.assertEqual((code, set(names.split())), ("behind", {"fcitx5", "fcitx5-lotus"}))
+
+    def test_a_package_of_ours_that_is_not_there_yet(self) -> None:
+        self.machine.installed("caramos-ky-so")
+        for name in checks.FOR_THE_WAY:
+            self.machine.installed(name)
+        self.assertEqual(self.found(), [("behind", "caramos-ky-so")])
+
+    def test_newer_than_what_the_new_release_has(self) -> None:
+        """From a source that somebody has switched off since."""
+        self.machine.installed("tool", "5")
+        self.machine.new[UBUNTU].add("tool", "4")
+        self.machine.installed("same", "4")
+        self.machine.new[UBUNTU].add("same", "4")
+        self.assertEqual(self.found(), [("stays", "tool")])
+
+    def test_a_newer_one_that_nobody_wants(self) -> None:
+        """Mint has its own browser, and Ubuntu's number is higher: that is as it should be."""
+        self.machine.write("/etc/apt/preferences.d/mint", "Package: *\nPin: release o=linuxmint\nPin-Priority: 750\n")
+        self.machine.installed("browser", "1")
+        self.machine.new[MINT].add("browser", "1")
+        self.machine.new[UBUNTU].add("browser", "9")
+        self.assertEqual(self.found(), [])
 
     def test_veyon_stays(self) -> None:
         """apt would take it away with its old libraries, because nothing needs it."""

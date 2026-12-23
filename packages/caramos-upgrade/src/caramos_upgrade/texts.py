@@ -141,6 +141,13 @@ PROBLEMS = {
         "lists": "Máy chưa đọc được danh sách kho phần mềm. Bạn sửa theo lời báo dưới đây rồi {again}.",
         "foreign-src": "Kho {detail} mà bạn tự thêm chưa có gói cho bản mới, hoặc đang không đọc được. Khi nâng, kho này "
                        "sẽ được tắt đi.",
+        "old-address": "Địa chỉ kho {detail} có ghi tên bản cũ. Có thể hãng đã mở địa chỉ khác cho Ubuntu 26.04, bạn xem lại "
+                       "hướng dẫn trên trang của họ.",
+        "mixed": "Kho {detail} trên máy đã trỏ sang bản mới, tức là có người đang nâng dở bằng tay. Bạn mở Góp ý & hỗ trợ và nhắn "
+                 "cho bọn mình để được giúp.",
+        "behind": "Các gói này không lên được bản cho CaramOS 2: {names}. Thường là do máy đang ghim bản cũ trong "
+                  "/etc/apt/preferences.d, hoặc kho chưa có bản mới. Bạn xem lại rồi {again}.",
+        "stays": "Các gói này ở lại bản đang có, vì bản trong kho mới thấp hơn hoặc đang bị ghim: {names}.",
         "foreign-pkg": "Các gói lấy từ kho {address} chưa có bản cho CaramOS 2: {names}. Bạn gỡ các gói này, hoặc chờ kho "
                        "ra bản mới rồi {again}.",
         "local-pkg": "Không kho nào có các gói này, thường là gói bạn tự cài từ file: {names}. Khi nâng, các gói này vẫn ở lại "
@@ -180,6 +187,14 @@ PROBLEMS = {
         "lists": "The list of repositories cannot be read. Repair what apt names below, then {again}.",
         "foreign-src": "The repository {detail}, which you added, has nothing for the new release yet, or does not answer. "
                        "The upgrade switches it off.",
+        "old-address": "The address {detail} names the old release. The vendor may have another one for Ubuntu 26.04; please "
+                       "look at the instructions on their site.",
+        "mixed": "The repository {detail} on this computer is that of the new release already: somebody has begun the upgrade by "
+                 "hand. Open Feedback & Help and write to us, and we will help you.",
+        "behind": "These packages do not get their version for CaramOS 2: {names}. Either this computer pins the old one in "
+                  "/etc/apt/preferences.d, or the repository does not have the new one yet. Look into that, then {again}.",
+        "stays": "These packages stay at the version that is here, because the new repositories have an older one or because "
+                 "they are pinned: {names}.",
         "foreign-pkg": "These packages from {address} do not exist for CaramOS 2 yet: {names}. Remove them, or wait for "
                        "the repository, then {again}.",
         "local-pkg": "No repository has these packages, which were installed from a file: {names}. They are not upgraded, "

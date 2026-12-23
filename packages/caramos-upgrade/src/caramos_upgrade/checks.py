@@ -14,13 +14,13 @@ from pathlib import Path
 from caramos_convert import accounts, homes, rehearse, texts, timeshift
 from caramos_convert import checks as base
 from caramos_convert.checks import LOW_BATTERY, MIB, SPARE, Problem
-from caramos_convert.view import Simulation, ViewError, whose
+from caramos_convert.view import Simulation, ViewError, _read, _source_files, whose
 
-from . import dkms, mint
+from . import dkms, mint, sources
 from .view import Known, UpgradeView
 
 # With one of these the person may go on. Every other code stops.
-NOTES = ("foreign-src", "local-pkg", "encrypted-home", "battery", "metered")
+NOTES = ("foreign-src", "old-address", "local-pkg", "stays", "encrypted-home", "battery", "metered")
 # The last series of NVIDIA's driver that 26.04 does not have any more; 535 and newer are there.
 NVIDIA_GONE = 470
 # The packages that bring the driver itself. Its libraries alone can be left over from an older one.
@@ -34,6 +34,8 @@ LAB = Path("var/lib/caramos-ota/lab/state.json")
 VEYON_KEYS = Path("etc/veyon/keys")
 # What has to stay whatever apt thinks of it, beside Mint's own list.
 OURS = re.compile(r"caramos-.*|fcitx5|fcitx5-lotus|xfce4-caramos-plugin|veyon-.*|opensc(?:-pkcs11)?|printer-driver-captdriver|fastfetch")
+# These two are for the way itself: no CaramOS 2 has them.
+FOR_THE_WAY = ("caramos-upgrade", "caramos-convert")
 # What homes.py says of an account that stops here too: nobody could change a setting of such an account at its first login on
 # CaramOS 2, or its files cannot be read. The other codes are about the copy of the old look, which only caramos-convert makes.
 HOMES = (homes.FOREIGN_OWNER, homes.NOT_A_FOLDER, homes.READ_ONLY, homes.LOCKED, homes.NOT_WRITABLE, homes.UNREADABLE)
@@ -49,9 +51,9 @@ COPY_LEAVES_OUT = ("home", "swapfile", "swap.img", "timeshift", "tmp", "lost+fou
 class Found:
     """`detail` of a problem, by code, is what its text needs:
 
-    dpkg-broken, held, removes, missing, local-pkg   names of packages, one space between them
+    dpkg-broken, held, removes, missing, behind, local-pkg, stays   names of packages, one space between them
     foreign-pkg      <address> <names>, one problem for each source
-    source, foreign-src   the address, without user name and password, one problem for each
+    source, foreign-src, old-address, mixed   the address, without user name and password, one problem for each
     disk             <folder> <bytes needed> <bytes free>, one for each file system
     boot             <bytes needed> <bytes free>
     file-system      <folder> <kind>
@@ -131,6 +133,8 @@ def examine(view: UpgradeView, edition: str) -> Found:
 
 # -- the packages -------------------------------------------------------------------------------------------------------
 def _packages(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], found: Found) -> None:
+    for address in _new_already(view.root):
+        found.add("mixed", address)
     result = view.update()
     if result.offline:
         found.add("offline", "clock" if result.clock else "")
@@ -145,6 +149,9 @@ def _packages(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]
         else:
             found.off.append(address)
             found.add("foreign-src", address)
+    for address in known:
+        if not whose(address) and sources.names_the_old_release(address):
+            found.add("old-address", address)
     if found.has("source"):
         # Everything that comes from there would seem to be missing, and nothing below would be true.
         return
@@ -178,6 +185,27 @@ def _packages(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]
             or BOOT.fullmatch(name) or name in left or name in chosen)]
     if lost:
         found.add("removes", " ".join(lost))
+    # What apt leaves at the version of the old release although there is another one: a pin of the person's, or a newer
+    # version from a source that is gone.
+    stay = [name for name in here if name in then and name not in held and name not in FOR_THE_WAY
+            and name not in found.simulation.upgrades and name not in found.simulation.removals]
+    old = [name for name in stay if then[name].left_behind() or OURS.fullmatch(name) and not then[name].addresses]
+    behind = [name for name in old if OURS.fullmatch(name) or name in important]
+    if behind:
+        found.add("behind", " ".join(behind))
+    if len(old) > len(behind):
+        found.add("stays", " ".join(name for name in old if name not in behind))
+
+
+def _new_already(root: Path) -> list[str]:
+    """Mint's and Ubuntu's servers where the computer's own sources give the new release: somebody has begun by hand, and what
+    this computer is nobody can tell from its packages any more."""
+    found = []
+    for path in (root / "etc/apt/sources.list", *_source_files(root / "etc/apt/sources.list.d")):
+        if path.is_file():
+            found += [address for address in sources.of_the_new_release(_read(path), path.suffix == ".sources")
+                      if base.OFFICIAL_HOST.match(address)]
+    return list(dict.fromkeys(found))
 
 
 def _chosen(root: Path, names: Iterable[str]) -> set[str]:
@@ -211,15 +239,15 @@ def _without_target(view: UpgradeView, here: Iterable[str], then: dict[str, Know
     if not alone:
         return set()
     now = view.known(here, here=True)
-    files, sources = [], {}
+    files, foreign = [], {}
     for name in alone:
         addresses = now[name].addresses if name in now else frozenset()
         if not addresses:
             files.append(name)
         elif not any(whose(address) or base.OFFICIAL_HOST.match(address) or address in _official(view)
                      for address in addresses):
-            sources.setdefault(min(addresses), []).append(name)
-    for address, names in sorted(sources.items()):
+            foreign.setdefault(min(addresses), []).append(name)
+    for address, names in sorted(foreign.items()):
         found.add("foreign-pkg", f"{address} {' '.join(names)}")
     # A computer whose own lists were never read, or were cleared, has no source for anything: that says nothing.
     if files and any(one.addresses for one in now.values()):

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from caramos17 import FOREIGN, MINT, NEW_LOTUS, PPA, UBUNTU, Caramos17
 
-from caramos_upgrade.sources import mapped, of_the_old_release, suite, switched
+from caramos_upgrade.sources import mapped, names_the_old_release, of_the_new_release, of_the_old_release, suite, switched
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 
@@ -53,6 +53,16 @@ class SuiteTests(unittest.TestCase):
             "URIs: https://a\nSuites: resolute\n"))
         self.assertEqual((of_the_old_release(text, True), of_the_old_release(new, True)),
                          (["https://a", "https://b", "https://b", "https://a", "https://b"], []))
+
+    def test_of_the_new_release(self) -> None:
+        for text, modern in (("deb [a=b] https://a/ resolute-updates main\n# deb https://b resolute main\ndeb https://c resolutely x\n", False),
+                             ("URIs: https://a\nSuites: noble adrien\n\nEnabled: no\nURIs: https://b\nSuites: resolute\n", True)):
+            self.assertEqual(of_the_new_release(text, modern), ["https://a"])
+
+    def test_the_old_release_in_an_address(self) -> None:
+        for address, there in (("https://x.org/ubuntu/24.04/prod", True), ("https://x.org/repo/noble", True), ("https://noble.org/x", False),
+                               ("https://x.org/a/124.04", False), ("https://x.org/22.3.1", False), ("https://x.org/nobles", False)):
+            self.assertEqual(names_the_old_release(address), there, address)
 
     def test_deb822(self) -> None:
         text = ("Types: deb\nURIs: http://noble.example.org/noble\nSuites: noble  noble-updates\n noble-security\n"

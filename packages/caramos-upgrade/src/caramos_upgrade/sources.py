@@ -14,6 +14,24 @@ from . import mint
 ONE_LINE = re.compile(r"(\s*deb(?:-src)?\s+(?:\[[^\]]*\]\s*)?[^\s#]+\s+)([^\s#]+)")
 
 
+# The old release in the address itself, where nothing can be mapped: only the vendor knows the new one.
+IN_ADDRESS = re.compile(r"(?<![a-z0-9.])(?:noble|zena|24\.04|22\.3)(?![a-z0-9]|\.\d)")
+
+
+def names_the_old_release(address: str) -> bool:
+    return IN_ADDRESS.search(address.partition("://")[2].partition("/")[2]) is not None
+
+
+def of_the_new_release(text: str, modern: bool) -> list[str]:
+    """The addresses that are switched on and give a suite of the release that the computer has yet to go to."""
+    new = re.compile(rf"(?:{'|'.join(mint.table()['to'].values())})(?![a-z0-9])")
+    if not modern:
+        return [_address(line) for line in text.split("\n") if (match := ONE_LINE.match(line)) and new.match(match[2])]
+    return [without_credentials(entry.uri).rstrip("/") for stanza in _stanzas(text) if _switched_on(stanza)
+            and any(new.match(word) for _, value in stanza.get("suites", []) for word in value.split())
+            for entry in _uris(stanza)]
+
+
 def suite(name: str) -> str:
     """`noble-updates` becomes `resolute-updates`. A name without one of the two codenames (`stable`, `./`) stays: such a
     source is for every release."""

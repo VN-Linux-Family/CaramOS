@@ -79,11 +79,15 @@ tên đó.
 | `held` | gói bị giữ ở bản cũ | dừng |
 | `missing` | kho chưa có gói mà việc nâng không thể thiếu | dừng |
 | `removes` | nâng thì mất gói quan trọng của Mint, bộ khởi động GRUB, gói của CaramOS, hoặc phần mềm người dùng tự cài | dừng |
+| `behind` | gói quan trọng của Mint, gói của CaramOS hoặc bộ gõ không lên được bản mới, ví dụ vì bị ghim | dừng |
+| `mixed` | kho Mint hay Ubuntu trên máy đã trỏ sang bản mới, có người đang nâng dở bằng tay | dừng |
 | `solver` | apt không tìm được cách nâng | dừng |
 | `disk`, `boot` | thiếu chỗ | dừng |
 | `dkms` | driver dựng riêng cho máy (DKMS) mà không ai mang tới bản cho nhân mới | dừng |
 | `home` | thư mục riêng của một tài khoản không đọc hay ghi được, hoặc thuộc về người khác | dừng |
 | `foreign-src` | kho người dùng tự thêm chưa có bản mới, khi nâng sẽ được tắt | báo |
+| `old-address` | địa chỉ kho có ghi tên bản cũ, nên không tự đổi được | báo |
+| `stays` | gói khác ở lại bản đang có, vì bị ghim hoặc bản trong kho mới thấp hơn | báo |
 | `local-pkg` | gói cài từ file, ở lại bản cũ | báo |
 | `encrypted-home` | thư mục riêng đang khóa vì mã hóa | báo |
 | `battery`, `metered` | pin yếu, mạng tính tiền theo dung lượng | báo |

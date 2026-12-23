@@ -255,11 +255,14 @@ def use_start_button(start):
     """caramos-launcher --use: the Start plugin made `start` (it restarts the panel only if that changes it) and Alt+F1
     pointed at it, if Alt+F1 runs one of the two."""
     if start:
+        before = panel_pid()
         try:
             subprocess.run([LAUNCHER, "--use", "launcher" if start == LAUNCHER else "whisker"], capture_output=True,
                            timeout=30)
         except (OSError, subprocess.TimeoutExpired):
             pass
+        if before and panel_pid() != before:  # it started the panel itself, not start_panel()
+            panel_above_soon()
 
 
 def whisker_launcher(whisker, view, opacity):
@@ -1325,25 +1328,51 @@ def panel_above_soon():
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 
-def middle_docks(windows, screen_width):
-    """The panels in the middle of an edge, shorter than it, of [(window id, x, width)]: the see-through panel of the
-    apps over a bar (engine.xfce_layout), the middle island, the dock."""
-    return [i for i, x, width in windows
-            if 0 < width < screen_width - 20 and abs(x + width / 2 - screen_width / 2) <= 2]
+# engine.xfce_layout's bar along a whole edge and the see-through panel in its middle: their snap positions.
+MIDDLE_OF = {"p=12": "p=10", "p=11": "p=9"}
+# Seconds keep_middle_above() waits at most. It ends as soon as the panels are there, so a long limit costs a login
+# nothing: 20 s were too few for a slow disk that starts the whole desktop at once, and two minutes only end the wait
+# for a panel that never comes (its monitor is not there).
+ABOVE_WAIT = 120.0
 
 
-def keep_middle_above(wait=20.0):
+def over_bars(read=None):
+    """How many panels lie over a bar, in the middle of its edge: the ones xfce_layout gives "struts": False (the apps
+    of the CaramOS and Windows looks, a clock in the middle). read: as panels_now()'s; the login step asks with
+    xml_channel()'s .get."""
+    read = read or (lambda prop: get(PANEL, prop))
+    at = [str(read(f"/panels/panel-{n}/position")).split(";")[0] for n in read("/panels") or []]
+    return sum(at.count(middle) for bar, middle in MIDDLE_OF.items() if bar in at)
+
+
+def middle_docks(windows):
+    """Of xfce4-panel's windows, [(window id, x, y, width, height)], those that lie over a wider one (over_bars). Told
+    by the bar, not by the screen: with two monitors a bar is as wide as one of them (container, 23/12)."""
+    return [i for i, x, y, w, h in windows
+            if any(w < bw and bx <= x and x + w <= bx + bw and y < by + bh and by < y + h
+                   for _i, bx, by, bw, bh in windows)]
+
+
+def keep_middle_above(count=None, wait=ABOVE_WAIT):
     """Owner 19/12 (the Windows look): xfwm4 raises a panel that is clicked, so the bar's panel came over the apps'
-    see-through one in its middle and they showed pale through it. The panels in the middle stay above
-    (_NET_WM_STATE_ABOVE). Waits up to `wait` s for xfce4-panel's windows; the number of panels it set."""
+    see-through one in its middle: they showed pale through it and took no click. The panels over a bar stay above
+    (_NET_WM_STATE_ABOVE). Waits up to `wait` s until xfce4-panel has its `count` of them (over_bars()) and xfwm4 has
+    put them above, and ends then, at once when there are none; how many it put above.
+    A window keeps it through another resolution, another monitor and another xfwm4. A panel that something else than
+    start_panel() starts again (xfce4-session after a crash, `xfce4-panel -r`) has new windows without it until the next
+    login or look: nothing here notices, only a process that stays or a plugin inside the panel could."""
+    count = over_bars() if count is None else count
+    if not count:
+        return 0
     try:
         import gi
+        gi.require_version("Gdk", "3.0")
         gi.require_version("Gtk", "3.0")
         gi.require_version("Wnck", "3.0")
-        from gi.repository import Gtk, Wnck
+        from gi.repository import Gdk, Gtk, Wnck
     except (ImportError, ValueError):
         return 0
-    screen = Wnck.Screen.get_default()
+    screen = Wnck.Screen.get_default() if Gdk.Display.get_default() else None
     if screen is None:
         return 0
     end = time.monotonic() + wait
@@ -1354,15 +1383,14 @@ def keep_middle_above(wait=20.0):
         docks = {w.get_xid(): w for w in screen.get_windows()
                  if w.get_window_type() == Wnck.WindowType.DOCK
                  and (w.get_class_instance_name() or w.get_class_group_name() or "").lower() == PANEL}
-        full = any(w.get_geometry()[2] >= screen.get_width() - 20 for w in docks.values())
-        middle = middle_docks([(i, *w.get_geometry()[0:3:2]) for i, w in docks.items()], screen.get_width())
-        if middle and full:
-            for i in middle:
-                if not docks[i].is_above():
-                    docks[i].make_above()
-            while Gtk.events_pending():
-                Gtk.main_iteration()
+        middle = middle_docks([(i, *w.get_geometry()) for i, w in docks.items()])
+        below = [i for i in middle if not docks[i].is_above()]
+        if len(middle) >= count and not below:
             return len(middle)
+        for i in below:
+            docks[i].make_above()
+        while Gtk.events_pending():
+            Gtk.main_iteration()
         time.sleep(0.5)
     return 0
 

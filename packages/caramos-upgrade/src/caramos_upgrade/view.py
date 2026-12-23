@@ -1,0 +1,111 @@
+"""apt's private view (caramos_convert.view) with the sources of the new release: Linux Mint 27 and Ubuntu 26.04, and
+CaramOS's PPA and Lotus for them. The computer's own sources, lists and downloads stay as they are."""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from caramos_convert import view as base
+from caramos_convert.view import Simulation, View, whose, without_credentials
+
+from . import mint, sources
+
+log = logging.getLogger("caramos_upgrade")
+
+WORK = Path("/var/cache/caramos-upgrade")
+SHARE = "usr/share/caramos-upgrade/apt"
+# More sources, for a test computer that takes the packages from the test PPA.
+EXTRA = "etc/caramos-upgrade.d"
+# The keys that caramos-ota and caramos-settings-common have on every computer that may go.
+KEYS = ("/usr/share/keyrings/caramos-archive-keyring.gpg", "/etc/apt/keyrings/fcitx5-lotus.gpg")
+# As Mint's tool does it, with what the new versions recommend. Ubuntu gives an update to a part of the computers first;
+# a new release from the middle of that would be one that nobody has tried.
+UPGRADE = ("dist-upgrade", "-o", "APT::Get::Always-Include-Phased-Updates=true")
+# The apt of 24.04 says this in a simulation of the change to the coreutils and the sudo of 26.04, and then does it
+# without trouble (upgrade-facts.md, 3a). The list of changes is whole.
+HARMLESS = re.compile(r"E: Conf Broken \S+")
+# apt writes its cache of the computer's own lists only when it has a place for it.
+NO_CACHE = ("-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=")
+
+
+@dataclass(frozen=True)
+class Known:
+    """What apt knows of an installed package: the version that is here, the one that would come, and the addresses of
+    the sources that have any version of it."""
+
+    installed: str
+    candidate: str
+    addresses: frozenset[str]
+
+
+@dataclass
+class UpgradeView(View):
+    work: Path = WORK
+    # The addresses that are left out, because they have nothing for the new release.
+    off: Collection[str] = field(default=(), init=False)
+
+    def point_at_target(self, off: Collection[str] = ()) -> None:
+        """Make the sources of the view anew, without the addresses in `off`."""
+        self.off = off
+        self._configure()
+        for old in self.sources.iterdir():
+            old.unlink()
+        main = self.root / "etc/apt/sources.list"
+        for path in [main, *base._source_files(self.root / "etc/apt/sources.list.d")]:
+            if path.is_file():
+                modern = path.suffix == ".sources"
+                text = base._without_ours(base._read(path), modern, self._left_out)
+                self._add("00-sources.list" if path == main else path.name, sources.mapped(text, modern))
+        for name in ("caramos-ppa.sources", "fcitx5-lotus.list"):
+            text = base._read(self.root / SHARE / name)
+            for key in KEYS:
+                text = text.replace(key, str(self.root / key.lstrip("/")))
+            self._add(name, text)
+        for path in base._source_files(self.root / EXTRA):
+            if path.suffix == ".sources" and base._only_root_writes(path) and base._only_root_writes(path.parent):
+                self._add(path.name, base._read(path))
+
+    def _left_out(self, uri: str) -> bool:
+        return bool(whose(uri)) or without_credentials(uri).rstrip("/") in self.off
+
+    def wanted(self, edition: str) -> tuple[list[str], list[str]]:
+        """What apt gets besides `dist-upgrade`, for Mint's upgrade and for CaramOS (`gdebi-`: one that goes), and the
+        names that no source has although the upgrade cannot do without them."""
+        needed = [f"caramos-desktop-{edition}", f"mint-meta-{edition}", *mint.table()["kernel"]]
+        extras = ["mint-meta-codecs", *mint.additions(edition)]
+        known = self.candidates([*needed, *extras])
+        if absent := [name for name in extras if name not in known]:
+            log.warning("no source has these additions of Mint's: %s", " ".join(absent))
+        states = self.states()
+        goes = [f"{name}-" for name in mint.removals(edition) if states.get(name, ("", ""))[1] == "installed"]
+        return ([name for name in [*needed, *extras] if name in known] + goes,
+                [name for name in needed if name not in known])
+
+    def plan(self, names: Sequence[str]) -> Simulation:
+        """What the whole upgrade would do. The sizes are what is still to come and what the disk loses."""
+        result = self._apt("-s", *UPGRADE, *base.NO_LOCK, *names)
+        errors = [line for line in result.stderr.splitlines() if line.startswith("E: ")]
+        if result.returncode != 0 and not (errors and all(map(HARMLESS.fullmatch, errors))):
+            return Simulation(error=base._words(result))
+        return self.with_sizes(base._changes(result.stdout), list(names), UPGRADE)
+
+    def known(self, names: Collection[str], *, here: bool = False) -> dict[str, Known]:
+        """apt's answer for each of the installed packages. `here`: from the computer's own sources and lists, as they
+        were read last, and not from those of the new release."""
+        command = ["apt-cache", *NO_CACHE] if here else self._look(program="apt-cache")
+        found: dict[str, Known] = {}
+        name, versions, addresses = "", ["", ""], set()
+        for line in [*self._run([*command, "policy", *names]).stdout.splitlines(), "end:"]:
+            if line and not line[0].isspace():
+                if name:
+                    found[name] = Known(*versions, frozenset(addresses))
+                name, versions, addresses = line.removesuffix(":"), ["", ""], set()
+            elif match := re.match(r"  (Installed|Candidate): (\S+)", line):
+                versions[match[1] == "Candidate"] = match[2]
+            elif match := re.match(r"\s+-?\d+ ([a-z][a-z0-9+.-]*:\S+) ", line):
+                addresses.add(without_credentials(match[1]).rstrip("/"))
+        return found

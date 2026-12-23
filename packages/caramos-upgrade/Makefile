@@ -1,0 +1,59 @@
+SHELL := /usr/bin/env bash
+.SHELLFLAGS := -euo pipefail -c
+
+PACKAGE := caramos-upgrade
+BUILD_IMAGE ?= ubuntu:24.04
+
+# A native package: its source is this folder. The build happens in a copy under build/, so this folder stays clean.
+VERSION := $(shell dpkg-parsechangelog -S Version)
+BUILD := build
+TREE := $(BUILD)/$(PACKAGE)-$(VERSION)
+DEB := $(BUILD)/$(PACKAGE)_$(VERSION)_all.deb
+UID_GID := $(shell id -u):$(shell id -g)
+CONVERT := $(abspath $(CURDIR)/../caramos-convert)
+DESKTOP := $(abspath $(CURDIR)/../caramos-desktop)
+TEST_FILE_TIMEOUT ?= 600
+
+.PHONY: help tree test-deb test deb check-mint-data clean
+
+help:
+	@printf '%s\n' 'caramos-upgrade: takes a CaramOS 1.x computer to CaramOS 2.x' '' \
+	  '  make test             Build the .deb on this machine, then run tests/ (needs the two packages beside it)' \
+	  '  make deb              Build the .deb in an Ubuntu 24.04 container and check it with lintian (build/*.deb)' \
+	  '  make check-mint-data  Compare data/mint-27.json with the mintupgrade that Mint offers today' \
+	  '  make clean            Remove build/'
+
+# src/caramos_convert is a link to the modules of caramos-convert, which has one more link in it. The package gets files:
+# a source tree on Launchpad has nothing beside it.
+tree:
+	rm -rf '$(TREE)'
+	mkdir -p '$(TREE)'
+	cp -a apt data debian '$(TREE)/'
+	cp -rL --preserve=mode,timestamps src '$(TREE)/src'
+	find '$(TREE)' -name __pycache__ -prune -exec rm -r {} +
+
+test-deb: tree
+	cd '$(TREE)' && dpkg-checkbuilddeps && DEB_RULES_REQUIRES_ROOT=no debian/rules binary
+
+# The tests take the small apt repositories and the made-up computer of caramos-convert's.
+test: test-deb
+	CARAMOS_UPGRADE_DEB='$(CURDIR)/$(DEB)' PYTHONPATH='$(CURDIR)/src:$(CONVERT)/tests:$(DESKTOP)/tests' \
+	  python3 -B '$(DESKTOP)/tools/run_tests.py' --file-timeout $(TEST_FILE_TIMEOUT)
+
+deb: tree
+	docker run --rm --memory 2g -v '$(CURDIR)/$(BUILD):/build' $(BUILD_IMAGE) bash -euo pipefail -c '\
+	  trap "chown -R $(UID_GID) /build" EXIT; \
+	  export DEBIAN_FRONTEND=noninteractive; \
+	  apt-get update -qq; \
+	  apt-get install -y -qq --no-install-recommends build-essential devscripts equivs fakeroot lintian >/dev/null; \
+	  cd /tmp && mk-build-deps -i -r -t "apt-get -y -qq --no-install-recommends" \
+	    "/build/$(PACKAGE)-$(VERSION)/debian/control" >/dev/null; \
+	  cd "/build/$(PACKAGE)-$(VERSION)" && dpkg-buildpackage -b -us -uc; \
+	  lintian --allow-root --display-info --fail-on error,warning "/$(DEB)"'
+	@ls -l '$(DEB)'
+
+check-mint-data:
+	python3 -I tools/mint_data.py check
+
+clean:
+	rm -rf $(BUILD)

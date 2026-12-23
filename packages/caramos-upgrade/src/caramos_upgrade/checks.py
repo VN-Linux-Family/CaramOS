@@ -1,0 +1,273 @@
+"""What speaks against the upgrade of this computer, all of it at once, and what the person should know (design of the
+upgrade, section 3). Everything here only reads: the one place that is written is the folder of the view."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from caramos_convert import accounts, homes, rehearse, texts, timeshift
+from caramos_convert import checks as base
+from caramos_convert.checks import LOW_BATTERY, MIB, SPARE, Problem
+from caramos_convert.view import Simulation, ViewError, whose
+
+from . import mint
+from .view import Known, UpgradeView
+
+# With one of these the person may go on. Every other code stops.
+NOTES = ("foreign-src", "local-pkg", "encrypted-home", "battery", "metered")
+# The last series of NVIDIA's driver that 26.04 does not have any more; 535 and newer are there.
+NVIDIA_GONE = 470
+# The packages that bring the driver itself. Its libraries alone can be left over from an older one.
+NVIDIA = re.compile(r"(?:nvidia-(?:driver|dkms|kernel-source|headless)|linux-modules-nvidia)-(?:no-dkms-)?(\d+)\b.*")
+NVIDIA_LOADED = re.compile(r"Kernel Module.*?\s(\d+)\.\d")
+CGROUP = re.compile(r"(?<!\S)(systemd\.unified_cgroup_hierarchy=(?:0|no|n|false|f|off))(?!\S)", re.IGNORECASE)
+# As Mint's tool counts it for /boot: the new kernel, and two initrds, because the old one is written anew as well. The
+# sizes are those of a computer that has neither yet.
+KERNEL_BYTES, INITRD_BYTES = 16 * MIB, 175 * MIB
+LAB = Path("var/lib/caramos-ota/lab/state.json")
+VEYON_KEYS = Path("etc/veyon/keys")
+# What has to stay whatever apt thinks of it, beside Mint's own list.
+OURS = re.compile(r"caramos-.*|fcitx5|fcitx5-lotus|xfce4-caramos-plugin")
+# What starts the computer. Not grub-common: in 26.04 grub2-common has its files, and Mint takes the empty one away.
+BOOT = re.compile(r"grub-pc|grub-efi-amd64(?:-signed)?|grub2-common|shim-signed")
+# What the copy of the system before the upgrade leaves out. It can be made again, no package has files in it, or it is a
+# world of its own that the upgrade does not touch.
+COPY_LEAVES_OUT = ("home", "swapfile", "swap.img", "timeshift", "tmp", "lost+found", "var/tmp", "var/cache", "var/lib/caramos-upgrade",
+                   "var/lib/flatpak", "var/lib/docker", "var/lib/libvirt/images", "var/lib/snapd")
+
+
+@dataclass
+class Found:
+    """`detail` of a problem, by code, is what its text needs:
+
+    dpkg-broken, held, removes, missing, local-pkg   names of packages, one space between them
+    foreign-pkg      <address> <names>, one problem for each source
+    source, foreign-src   the address, without user name and password, one problem for each
+    disk             <folder> <bytes needed> <bytes free>, one for each file system
+    boot             <bytes needed> <bytes free>
+    file-system      <folder> <kind>
+    nvidia470        the series of the driver
+    cgroup1          the word on the kernel's command line, or empty when only its effect is seen
+    veyon-lab        `teacher`, `student`, or empty when nobody can tell
+    encrypted-home   accounts, one space between them
+    battery          percent
+    offline          empty, or `clock`
+    solver           apt's own words
+    """
+
+    problems: list[Problem] = field(default_factory=list)
+    simulation: Simulation = field(default_factory=Simulation)
+    # The addresses of the sources that have nothing for the new release, and are left out.
+    off: list[str] = field(default_factory=list)
+    timeshift: str = ""
+
+    def add(self, code: str, detail: str = "") -> None:
+        self.problems.append(Problem(code, detail, code not in NOTES))
+
+    @property
+    def stops(self) -> bool:
+        return any(problem.stops for problem in self.problems)
+
+    def has(self, *codes: str) -> bool:
+        return any(problem.code in codes for problem in self.problems)
+
+
+def examine(view: UpgradeView, edition: str) -> Found:
+    """Look at the computer of the view. Reads the sources of the new release over the network, unless the disk is too
+    full for that. dpkg must not be at work meanwhile (caramos_convert.checks.busy)."""
+    root, found = view.root, Found(timeshift=timeshift.state(view.root))
+    if base._live(root):
+        found.add("live")
+    else:
+        for detail in base._not_copied(root):
+            found.add("file-system", detail)
+    if (word := _cgroup1(root)) is not None:
+        found.add("cgroup1", word)
+    if (role := _lab(root)) is not None:
+        found.add("veyon-lab", role)
+    if closed := _closed_homes(root):
+        found.add("encrypted-home", " ".join(closed))
+    # The lists of the new release alone take some 300 MB: where there is no room in any case they are not read.
+    too_full = _too_full(root, Simulation(), 0, 0)
+    room = not any(folder != "/boot" for folder, _, _ in too_full)
+    if room:
+        view.point_at_target()
+    try:
+        states = view.states()
+        broken = base._broken(root, states, view.check() if room else "")
+    except ViewError as error:
+        states, broken = {}, str(error)
+    if broken:
+        found.add("dpkg-broken", broken)
+    if (series := _nvidia(root, states)) is not None:
+        found.add("nvidia470", str(series))
+    if room and states:
+        _packages(view, edition, states, found)
+        copy = 0 if found.timeshift == timeshift.READY else _system_bytes(root)
+        too_full = _too_full(root, found.simulation, rehearse.room(view, found.simulation), copy)
+    for folder, needed, free in too_full:
+        found.add(*(("boot", f"{needed} {free}") if folder == "/boot" else ("disk", f"{folder} {needed} {free}")))
+    charge = base._battery(root)
+    if charge is not None and charge < LOW_BATTERY:
+        found.add("battery", str(charge))
+    if base._metered(root):
+        found.add("metered")
+    return found
+
+
+# -- the packages -------------------------------------------------------------------------------------------------------
+def _packages(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], found: Found) -> None:
+    result = view.update()
+    if result.offline:
+        found.add("offline", "clock" if result.clock else "")
+        return
+    known = view.addresses()
+    for address in result.failed:
+        if base._needed(address, known[address]):
+            found.add("source", address)
+        else:
+            found.off.append(address)
+            found.add("foreign-src", address)
+    if found.has("source"):
+        # Everything that comes from there would seem to be missing, and nothing below would be true.
+        return
+    if found.off:
+        view.point_at_target(found.off)
+    here = [name for name, (_, state) in states.items() if state == "installed"]
+    then = view.known(here)
+    held = [name for name in here if states[name][0] == "hold" and name in then
+            and then[name].candidate not in ("(none)", then[name].installed)]
+    if held:
+        found.add("held", " ".join(held))
+    left = _without_target(view, here, then, found)
+    names, missing = view.wanted(edition)
+    if missing:
+        found.add("missing", " ".join(missing))
+        return
+    found.simulation = view.plan(names)
+    if found.simulation.error:
+        # A package that is held or half there is the reason, and is named already.
+        if not found.has("held", "dpkg-broken"):
+            found.add("solver", found.simulation.error)
+        return
+    important = {*mint.table()["important"], f"mint-meta-{edition}"} - set(mint.removals(edition))
+    lost = [name for name in found.simulation.removals if name in important or OURS.fullmatch(name)
+            or BOOT.fullmatch(name) or name in left]
+    if lost:
+        found.add("removes", " ".join(lost))
+
+
+def _without_target(view: UpgradeView, here: Iterable[str], then: dict[str, Known], found: Found) -> set[str]:
+    """The packages of the person that no source of the new release has. One that came from a source stops, because its
+    next version would never come, or only for the old release. One that somebody installed from a file stays as it is:
+    these are the names that come back. What Mint or Ubuntu had and dropped is no matter of the person's."""
+    alone = [name for name in here if name in then and not then[name].addresses
+             and not OURS.fullmatch(name) and not name.startswith("linux-")]
+    if not alone:
+        return set()
+    now = view.known(here, here=True)
+    files, sources = [], {}
+    for name in alone:
+        addresses = now[name].addresses if name in now else frozenset()
+        if not addresses:
+            files.append(name)
+        elif not any(whose(address) or base.OFFICIAL_HOST.match(address) or address in _official(view)
+                     for address in addresses):
+            sources.setdefault(min(addresses), []).append(name)
+    for address, names in sorted(sources.items()):
+        found.add("foreign-pkg", f"{address} {' '.join(names)}")
+    # A computer whose own lists were never read, or were cleared, has no source for anything: that says nothing.
+    if files and any(one.addresses for one in now.values()):
+        found.add("local-pkg", " ".join(files))
+    return set(files)
+
+
+def _official(view: UpgradeView) -> set[str]:
+    """The mirrors that the person chose for Mint and Ubuntu."""
+    return {address for address, files in view.addresses().items()
+            if any(name.startswith(base.OFFICIAL_FILE) for name in files)}
+
+
+# -- the computer -------------------------------------------------------------------------------------------------------
+def _cgroup1(root: Path) -> str | None:
+    """systemd 259 does not start with version 1 of the control groups. What counts is the next start, so the settings of
+    GRUB count too."""
+    places = [root / "proc/cmdline", root / "etc/default/grub", *sorted((root / "etc/default/grub.d").glob("*.cfg"))]
+    for place in places:
+        for line in base._word(place).splitlines():
+            if not line.lstrip().startswith("#") and (match := CGROUP.search(re.sub("[\"']", " ", line))):
+                return match[1]
+    kind = homes._mounts(root).get("/sys/fs/cgroup")
+    return "" if kind is not None and kind != "cgroup2" else None
+
+
+def _nvidia(root: Path, states: dict[str, tuple[str, str]]) -> int | None:
+    """The series of a driver of NVIDIA's that the new release does not have: from a package, or from NVIDIA's own
+    installer, whose module only the kernel knows."""
+    series = [int(match[1]) for name, (_, state) in states.items()
+              if state == "installed" and (match := NVIDIA.fullmatch(name))]
+    if loaded := NVIDIA_LOADED.search(base._word(root / "proc/driver/nvidia/version")):
+        series.append(int(loaded[1]))
+    return min((number for number in series if number <= NVIDIA_GONE), default=None)
+
+
+def _lab(root: Path) -> str | None:
+    """The part of this computer in a school lab with Veyon, or None. Set up by CaramOS's lab program, or by hand: then
+    the keys tell."""
+    try:
+        state = json.loads((root / LAB).read_text(encoding="utf-8"))
+        if state.get("backend") == "veyon" and state.get("role") in ("teacher", "student"):
+            return state["role"]
+    except (OSError, ValueError, AttributeError):
+        pass
+    for role, folder in (("teacher", "private"), ("student", "public")):
+        if any((root / VEYON_KEYS / folder).glob("*/key")):
+            return role
+    return None
+
+
+def _closed_homes(root: Path) -> list[str]:
+    try:
+        people = accounts.people_at_home(root)
+    except FileNotFoundError:
+        return []
+    return [texts.printable(user) for _, (user, home, _) in sorted(people.items()) if homes.closed(root, user, home)]
+
+
+# -- the room -----------------------------------------------------------------------------------------------------------
+def _too_full(root: Path, simulation: Simulation, rehearsal: int, copy: int) -> list[tuple[str, int, int]]:
+    """Each file system without enough room: its first folder, the bytes it needs, the bytes that are free.
+
+    The files that were downloaded stay to the end. Beside them there is first the copy of the rehearsal, which goes
+    again, and then the copy of the system (`copy`) with what the new packages take more: the greater one counts."""
+    download, growth = simulation.download_bytes, max(0, simulation.disk_bytes)
+    initrd = max((path.stat().st_size for path in (root / "boot").glob("initrd.img-*") if not path.is_symlink()),
+                 default=INITRD_BYTES)
+    kernel = max((path.stat().st_size for path in (root / "boot").glob("vmlinuz-*") if not path.is_symlink()),
+                 default=KERNEL_BYTES)
+    boot = kernel + 2 * initrd
+    # Folder -> bytes while the rehearsal runs, and while the upgrade does.
+    needs = {"/": (SPARE, SPARE), "/usr": (0, growth), "/var": (download + rehearsal, download + copy), "/boot": (0, boot)}
+    systems: dict[int, tuple[str, int, int, int]] = {}
+    for folder, (first, then) in needs.items():
+        device, free = base._file_system(root / folder[1:])
+        name, before, after, _ = systems.get(device, (folder, 0, 0, 0))
+        systems[device] = (name, before + first, after + then, free)
+    return [(name, max(before, after), free) for name, before, after, free in systems.values() if free < max(before, after)]
+
+
+def _system_bytes(root: Path) -> int:
+    """What a copy of the system takes. `du` stays on the file system of /, as the copy does."""
+    command = ["du", "--summarize", "--one-file-system", "--block-size=1",
+               *(f"--exclude={root / name}" for name in COPY_LEAVES_OUT), str(root)]
+    # A file that goes away meanwhile is an error for du, and the sum is there all the same.
+    done = subprocess.run(command, env={**os.environ, "LC_ALL": "C.UTF-8"}, stdin=subprocess.DEVNULL, capture_output=True,
+                          text=True, errors="replace", check=False)
+    size = done.stdout.split("\t")[0]
+    return int(size) if size.isdigit() else 0

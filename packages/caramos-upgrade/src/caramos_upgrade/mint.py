@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 _HERE = Path(__file__).resolve().parent
-TABLE = (_HERE.parents[1] / "data" if _HERE.parent.name == "src" else Path("/usr/share/caramos-upgrade")) / "mint-27.json"
+TABLE = (_HERE.parents[1] / "data" if _HERE.parent.name == "src" else _HERE.parents[2] / "share/caramos-upgrade") / "mint-27.json"
 
 
 @functools.cache

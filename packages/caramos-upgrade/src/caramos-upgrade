@@ -1,0 +1,11 @@
+#!/usr/bin/python3 -IB
+"""caramos-upgrade (caramos_upgrade/cli.py). Its modules are in a folder of their own, those shared with caramos-convert
+too: both packages can be on one computer."""
+
+import sys
+
+sys.path.insert(0, "/usr/lib/caramos-upgrade")
+
+from caramos_upgrade import cli  # noqa: E402
+
+sys.exit(cli.main(sys.argv[1:]))

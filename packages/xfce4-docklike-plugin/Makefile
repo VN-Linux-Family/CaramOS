@@ -4,7 +4,24 @@ SHELL := /usr/bin/env bash
 PACKAGE := xfce4-docklike-plugin
 TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
-BUILD_IMAGE ?= ubuntu:24.04
+include $(TOP)/packages/series.mk
+
+.PHONY: help upload upload-test clean
+
+help:
+	@printf '%s\n' 'xfce4-docklike-plugin: the middle island (pinned and running apps) of the CaramOS Xfce taskbar' '' \
+	  '  make orig     Download the pinned upstream tarball (build/*.orig.tar.bz2)' \
+	  '  make source   Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
+	  '  make deb      Build the .deb in a container (build/*.deb)' \
+	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
+	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
+	  '  make clean    Remove build/'
+
+ifneq ($(SERIES),noble)
+# Resolute has this package itself: its source, with our patch.
+include series/$(SERIES)/recipe.mk
+include $(TOP)/packages/ubuntu-source.mk
+else
 
 # The upstream release tarball, pinned by its checksum. Its hand-written sources (src/) are the same as the git tag
 # xfce4-docklike-plugin-0.4.2 on gitlab.xfce.org, whose archive has the SHA-256 that FreeBSD ports recorded
@@ -14,21 +31,12 @@ ORIG_SHA256 := b6a40b976a78f2abb1bec057c48d45bfb317e00b12e05a7dfcbea4d183f8db71
 
 VERSION := $(shell dpkg-parsechangelog -S Version)
 UPSTREAM_VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/-[^-]*$$//')
-BUILD := build
+BUILD := $(SERIES_BUILD_DIR)
 ORIG := $(BUILD)/$(PACKAGE)_$(UPSTREAM_VERSION).orig.tar.bz2
 TREE := $(BUILD)/$(PACKAGE)-$(UPSTREAM_VERSION)
 UID_GID := $(shell id -u):$(shell id -g)
 
-.PHONY: help orig tree source deb upload upload-test clean
-
-help:
-	@printf '%s\n' 'xfce4-docklike-plugin: the middle island (pinned and running apps) of the CaramOS Xfce taskbar' '' \
-	  '  make orig     Download the pinned upstream tarball (build/*.orig.tar.bz2)' \
-	  '  make source   Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
-	  '  make deb      Build the .deb in an Ubuntu 24.04 container (build/*.deb)' \
-	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
-	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
-	  '  make clean    Remove build/'
+.PHONY: orig tree source deb
 
 orig: $(ORIG)
 
@@ -57,6 +65,8 @@ deb: tree
 	    "/build/$(PACKAGE)-$(UPSTREAM_VERSION)/debian/control" >/dev/null; \
 	  cd "/build/$(PACKAGE)-$(UPSTREAM_VERSION)" && dpkg-buildpackage -b -us -uc'
 	@ls -1 $(BUILD)/$(PACKAGE)_$(VERSION)_*.deb
+
+endif
 
 # HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
 upload:

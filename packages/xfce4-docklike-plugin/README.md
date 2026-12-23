@@ -27,6 +27,12 @@ Ubuntu 24.04 không có gói này; nó chỉ có từ Ubuntu 25.04 và Debian 13
   khi ứng dụng thay đổi, và đọc lại bộ biểu tượng khi không thấy biểu tượng của một nút. Upstream (đến tháng
   12/2026) chưa sửa chỗ này.
 
+## CaramOS 2.x (resolute)
+
+Ubuntu 26.04 có sẵn docklike 0.5.1, nhưng lỗi biểu tượng xám vẫn còn. Gói cho resolute vì vậy là gói của Ubuntu
+(`0.5.1-2`) cộng bản vá đã chuyển sang 0.5.1, trong `series/resolute/`. Dựng bằng `make source SERIES=resolute`, số
+`0.5.1-2caramos1`.
+
 ## Dùng
 
 ```bash

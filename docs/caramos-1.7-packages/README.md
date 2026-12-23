@@ -30,9 +30,7 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 
   Check `test_main_entries_kept` (`tools/qa/tests/test_release_history_main.py`, job `qa-tools`) báo đỏ PR merge nếu một mục của `main` bị mất hay bị đổi. Nó đọc `main` ở commit nhánh merge lần cuối (`git merge-base`), nên một bản sửa nóng mới ra trên `main` không làm đỏ PR khác của nhánh.
 - **Bản dựng từ nhánh là bản thử:** mọi bản dựng từ nhánh (ISO, CI, VM) tự đóng số `<gốc>~test<N>-0caramos1` cho caramos-ota và `caramos-desktop` trong một bản sao, bằng [`tools/build/stamp_test_build.py`](../../tools/build/README.md). Changelog trong repo không đổi. Bản dựng không tải lên dùng N=0, và `upload-test` từ chối N=0.
-- **Khi gộp 1.7.0 vào `main`:**
-  - Giữ override lintian `odd-historical-debian-changelog-version` của `caramos-desktop` (việc 2 của giai đoạn 2a). Lintian đưa cảnh báo này cho mọi changelog có từ hai mục trở lên, nên bản nào sau 1.7.0 cũng cần nó (`tools/build/README.md`). Việc đóng số bản thử tự dừng: `stamp_test_build.py --auto` không đóng số nữa khi caramos-ota đã tới 1.7.0.
-  - Xóa `tools/qa/tests/test_release_history_main.py`, `packages/caramos-ota/tests/test_release_history_hand_written.py` và bản đóng băng `packages/caramos-ota/tests/data/release_history_hand_written.py` (việc 10). Từ đó `main` không còn `RELEASE_HISTORY` viết tay để so.
+- **Khi gộp 1.7.0 vào `main`:** làm theo Task 11 của `plan-phase-4a-release.md`; `tools/qa/tests/test_ready_for_main.py` (job `qa-tools`) cho biết còn thiếu gì. Phần kiểm workflow chạy ở mọi PR. Phần còn lại chỉ chạy khi changelog của caramos-ota đã tới 1.7.0, nên PR đóng số 1.7.0 đỏ cho tới khi xong hết.
 - **`caramos-2.0`:** tách từ nhánh này ngày 20/12, giữ bài khảo sát Mint 27 và các phần thiết kế đã cắt khỏi 1.7.0. Chưa làm gì thêm trên đó cho tới khi xong 1.7.0.
 
 ## Tài liệu

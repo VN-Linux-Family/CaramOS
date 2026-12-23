@@ -7,7 +7,7 @@ name: adoption tables
 
 on:
   pull_request:
-    branches: [caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages]
     # The whole package: a replay installs it by its debian/install, runs its postinst and names it by its changelog.
     paths:
       - "packages/caramos-ota/**"
@@ -19,7 +19,7 @@ on:
       - "docs/caramos-1.7-packages/research/takeover-paths.txt"
       - ".github/workflows/adoption-tables.yml"
   push:
-    branches: [caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages]
     paths:
       - "packages/caramos-ota/**"
       - "!packages/caramos-ota/tests/**"
@@ -29,6 +29,8 @@ on:
       - "tools/build/tests/test_adoption_*.py"
       - "docs/caramos-1.7-packages/research/takeover-paths.txt"
       - ".github/workflows/adoption-tables.yml"
+  # Started by hand on a release commit that no push of these paths reached (plan-phase-4a-release.md, Task 4).
+  workflow_dispatch:
 
 permissions:
   contents: read

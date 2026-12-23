@@ -4718,8 +4718,8 @@ def repair():
     except (OSError, ValueError, KeyError, TypeError):
         return False
     # Bars set aside when CaramOS was removed: the theme, icons and pointer of that time went with them (Mint's are in
-    # use), so the look sets every part again.
-    hand = () if desktop() == "xfce" and reason == xfce.SET_ASIDE else HAND
+    # use), so the look sets them again, but for what the person has picked since.
+    hand = xfce.picked_since_removal() if desktop() == "xfce" and reason == xfce.SET_ASIDE else HAND
     run(chosen, variant, a.get("pins"), a.get("restore", False), preset_id=a.get("preset"), keep=False, partial=True,
         hand=hand)
     if check()[0]:

@@ -2,8 +2,8 @@
 trial of 1.7.0, qa.md A4 and TC-PKG-09: "the computer starts and logs in like plain Mint").
 
 debian/caramos-settings-xfce.d/50-accounts.postrm sets the account's files aside that cannot stand without our files:
-xfce4-panel.xml with a plugin of ours or a bar that holds a plugin the file does not name, xsettings.xml with a theme
-layer of CaramOS Looks, and the look's own gtk.css. It runs as the account. Here the accounts come from a getent that
+xfce4-panel.xml with a plugin of ours or a bar that borrows from our defaults, the theme names of an xsettings.xml with
+a theme layer of CaramOS Looks, and the look's own gtk.css. It runs as the account. Here the accounts come from a getent that
 reads a file of the test, runuser runs the command as the test's own user and writes down whom it was asked for, and
 systemd-run writes down what it was given. All of them stand before the system's in PATH.
 """
@@ -11,6 +11,7 @@ systemd-run writes down what it was given. All of them stand before the system's
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import socket
 import stat
@@ -19,6 +20,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+from xml.etree import ElementTree
 
 import harness
 from harness import FakeRoot, debs, require_tools
@@ -26,6 +28,9 @@ from harness import FakeRoot, debs, require_tools
 PACKAGE = "caramos-settings-xfce"
 FRAGMENT = Path(__file__).resolve().parents[1] / "debian/caramos-settings-xfce.d/50-accounts.postrm"
 CHANNELS = ".config/xfce4/xfconf/xfce-perchannel-xml"
+# Panel files as xfconfd 4.18 wrote them over CaramOS's defaults (and Mint's behind them) in a container of noble: it
+# writes every property of the defaults too, as <property name="..." type="empty"/>.
+XFCONFD = Path(__file__).resolve().parent / "data/xfconfd"
 MARK = "/* caramos-look-preview */"
 
 # The panel of an account that got CaramOS's look: only what the look changed (vm-xfce1, I2).
@@ -103,6 +108,19 @@ LAYER_SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
   </property>
 </channel>
 """
+# With what the person chose besides: the size of the text, the font.
+SIZED_SETTINGS = LAYER_SETTINGS.replace("  </property>\n</channel>", """    <property name="CursorBlink" type="empty"/>
+  </property>
+  <property name="Xft" type="empty">
+    <property name="DPI" type="int" value="144"/>
+  </property>
+  <property name="Gtk" type="empty">
+    <property name="CursorThemeName" type="string" value="Bibata-Modern-Classic"/>
+    <property name="FontName" type="string" value="Noto Sans 12"/>
+  </property>
+</channel>""")
+# The rest of a file of the look's: its theme, icons and pointer are gone, everything else is there.
+THEMES = re.compile(r'    <property name="(?:Theme|IconTheme|CursorTheme)Name" [^\n]*\n')
 OWN_SETTINGS = LAYER_SETTINGS.replace("caramos-look-a", "Mint-Y-Dark")
 LOOK_CSS = f"{MARK}\n#XfcePanelWindowWrapper {{ background-image: none; }}\n"
 OWN_CSS = "menu { border-radius: 0; }\n"
@@ -186,6 +204,7 @@ class PurgeTests(RemovalCase):
         moved = {f"{CHANNELS}/xfce4-panel.xml", f"{CHANNELS}/xsettings.xml", ".config/gtk-3.0/gtk.css",
                  ".config/gtk-4.0/gtk.css"}
         expected = {(f"{name}.caramos-removed" if name in moved else name): text for name, text in before.items()}
+        expected[f"{CHANNELS}/xsettings.xml"] = THEMES.sub("", LAYER_SETTINGS)
         self.assertEqual(self.files(home), expected)
         self.assertEqual(self.asked_for(), ["lan"])
         self.assertIn("xfce: lan starts from Mint's panel and theme", result.stdout)
@@ -195,6 +214,87 @@ class PurgeTests(RemovalCase):
         home = self.account("khach", 1002, {f"{CHANNELS}/xfce4-panel.xml": BORROWED_PANEL})
         self.purge()
         self.assertEqual(self.files(home), {f"{CHANNELS}/xfce4-panel.xml.caramos-removed": BORROWED_PANEL})
+
+    def test_bars_that_borrow_as_xfconfd_writes_them(self) -> None:
+        """A clock put next to our tray and Control Center (their plugins are in the file, but empty), and the middle
+        bar taken away (the right one holds what our defaults say, and nothing in Mint's)."""
+        texts = {name: (XFCONFD / f"{name}.xml").read_text(encoding="utf-8")
+                 for name in ("bar-with-a-clock", "without-the-middle-bar")}
+        homes = {name: self.account(f"khach{uid}", uid, {f"{CHANNELS}/xfce4-panel.xml": text})
+                 for uid, (name, text) in enumerate(texts.items(), 1002)}
+        self.purge()
+        for name, home in homes.items():
+            with self.subTest(name):
+                self.assertEqual(self.files(home), {f"{CHANNELS}/xfce4-panel.xml.caramos-removed": texts[name]})
+
+    def test_one_bar_of_the_persons_own_over_our_defaults_stays(self) -> None:
+        """Every plugin of the only bar in use has its value; what the defaults say of the other bars does not count."""
+        text = (XFCONFD / "without-the-middle-bar.xml").read_text(encoding="utf-8")
+        for old, new in (
+            ('    <value type="int" value="3"/>\n', ""),
+            ('      <property name="plugin-ids" type="empty"/>\n', '''      <property name="plugin-ids" type="array">
+        <value type="int" value="20"/>
+        <value type="int" value="21"/>
+      </property>\n'''),
+            ('  <property name="plugins" type="empty">\n', '''  <property name="plugins" type="empty">
+    <property name="plugin-20" type="string" value="applicationsmenu"/>
+    <property name="plugin-21" type="string" value="tasklist"/>\n'''),
+        ):
+            self.assertIn(old, text)
+            text = text.replace(old, new, 1)
+        home = self.account("caram", 1000, {f"{CHANNELS}/xfce4-panel.xml": text})
+        self.purge()
+        self.assertEqual(self.files(home), {f"{CHANNELS}/xfce4-panel.xml": text})
+
+    def test_text_size_and_font_stay(self) -> None:
+        home = self.account("lan", 1001, {f"{CHANNELS}/xsettings.xml": SIZED_SETTINGS})
+        (home / CHANNELS / "xsettings.xml").chmod(0o600)
+        self.purge()
+        left = THEMES.sub("", SIZED_SETTINGS)
+        self.assertEqual(self.files(home), {f"{CHANNELS}/xsettings.xml": left,
+                                            f"{CHANNELS}/xsettings.xml.caramos-removed": SIZED_SETTINGS})
+        self.assertIn('name="DPI" type="int" value="144"', left)
+        self.assertNotIn("ThemeName", left)
+        ElementTree.fromstring(left)
+        self.assertEqual((home / CHANNELS / "xsettings.xml").stat().st_mode & 0o777, 0o600)
+
+    def test_settings_that_cannot_be_taken_apart_go_whole(self) -> None:
+        """A theme line that is not written as xfconfd does: the file goes, a half of it never stays."""
+        text = LAYER_SETTINGS.replace('value="caramos-look-a"/>', 'value="caramos-look-a"></property>')
+        home = self.account("lan", 1001, {f"{CHANNELS}/xsettings.xml": text})
+        self.purge()
+        self.assertEqual(self.files(home), {f"{CHANNELS}/xsettings.xml.caramos-removed": text})
+
+    def cinnamon(self, status: str) -> None:
+        """caramos-settings-cinnamon in dpkg's list, with this status."""
+        path = self.root.base / harness.ADMINDIR / "status"
+        path.write_text(path.read_text(encoding="utf-8") + "\nPackage: caramos-settings-cinnamon\n"
+                        f"Status: {status}\nMaintainer: x <x@example.invalid>\nArchitecture: all\nVersion: 1\n"
+                        "Description: x\n", encoding="utf-8")
+
+    def test_gtk_css_stays_for_cinnamon(self) -> None:
+        """Both desktops read ~/.config/gtk-*/gtk.css, and the look writes the same file for both."""
+        for status, stays in (("install ok installed", True), ("install ok unpacked", True),
+                              ("purge ok config-files", False)):
+            with self.subTest(status):
+                name = status.split()[-1].replace("-", "")
+                home = self.new_look(name, 1001 + len(self.asked_for()))
+                self.root.install(self.deb)
+                self.cinnamon(status)
+                self.root.purge(PACKAGE)
+                files = self.files(home)
+                for css in (".config/gtk-3.0/gtk.css", ".config/gtk-4.0/gtk.css"):
+                    self.assertEqual(files.get(css if stays else f"{css}.caramos-removed"), LOOK_CSS)
+                self.assertIn(f"{CHANNELS}/xfce4-panel.xml.caramos-removed", files)
+                self.drop_cinnamon()
+                shutil.rmtree(home)
+                self.passwd.write_text("", encoding="utf-8")
+
+    def drop_cinnamon(self) -> None:
+        path = self.root.base / harness.ADMINDIR / "status"
+        stanzas = path.read_text(encoding="utf-8").split("\n\n")
+        path.write_text("\n\n".join(s for s in stanzas if "Package: caramos-settings-cinnamon\n" not in s + "\n"),
+                        encoding="utf-8")
 
     def test_what_stands_alone_stays(self) -> None:
         own = self.account("caram", 1000, {f"{CHANNELS}/xfce4-panel.xml": OWN_PANEL,
@@ -243,6 +343,7 @@ class PurgeTests(RemovalCase):
             "xfce4-panel.xml.caramos-removed": "from an earlier purge\n",
             "xfce4-panel.xml.caramos-removed.1": "and one before it\n",
             "xfce4-panel.xml.caramos-removed.2": LOOK_PANEL,
+            "xsettings.xml": THEMES.sub("", LAYER_SETTINGS),
             # the same bytes: the copy that is there already is this one
             "xsettings.xml.caramos-removed": LAYER_SETTINGS})
 
@@ -272,6 +373,28 @@ class PurgeTests(RemovalCase):
         result = self.purge()  # FakeRoot._checked: dpkg ended well
         self.assertIn("xfce: the Xfce settings of lan could not be looked at (exit status 1)", result.stdout)
         self.assertEqual(self.files(home), before)
+
+    def test_a_file_that_cannot_be_renamed_is_in_the_log(self) -> None:
+        home = self.new_look()
+        folder = home / ".config/gtk-3.0"
+        folder.chmod(0o555)
+        self.addCleanup(folder.chmod, 0o755)
+        result = self.purge()
+        self.assertIn("xfce: not every old file of lan could be set aside", result.stdout)
+        self.assertEqual((folder / "gtk.css").read_text(encoding="utf-8"), LOOK_CSS)
+        self.assertIn(f"{CHANNELS}/xfce4-panel.xml.caramos-removed", self.files(home))
+
+    def test_an_account_that_does_not_answer(self) -> None:
+        """Everything that runs as an account ends after half a minute, so nothing holds the purge."""
+        self.new_look()
+        limits = self.tmp / "timeout.log"
+        self.stub("timeout", f'echo "$*" | head -n 1 >> {limits}\nexit 124\n')
+        result = self.purge()
+        self.assertIn("xfce: the Xfce settings of lan could not be looked at (exit status 124)", result.stdout)
+        self.assertTrue(limits.read_text(encoding="utf-8").startswith("-k 5 30 runuser -u lan -- "))
+        calls = [line for line in FRAGMENT.read_text(encoding="utf-8").splitlines()
+                 if "runuser -u" in line and not line.startswith("#")]
+        self.assertTrue(calls and all("timeout -k 5 30 runuser -u" in line for line in calls), calls)
 
     def test_needs_no_file_of_a_package(self) -> None:
         """caramos-ota, caramos-settings-common and the rest may be purged in the same run, before this package."""
@@ -309,7 +432,8 @@ class OpenSessionTests(RemovalCase):
         self.bus(1001)
         self.purge()
         argv, settings = self.started_with()
-        self.assertEqual(argv[:4], ["--user", "--quiet", "--collect", "--unit=caramos-xfce-after-removal"])
+        self.assertEqual(argv[:5], ["--user", "--quiet", "--collect", "--no-block",
+                                    "--unit=caramos-xfce-after-removal"])
         self.assertEqual(argv[-1], "true")
         for wanted in ("RemainAfterExit=yes", "Before=dbus.service", "ExecStop=-sh -c ${CARAMOS_PROGRAM}"):
             self.assertIn(wanted, argv)
@@ -320,15 +444,48 @@ class OpenSessionTests(RemovalCase):
         # xfconfd of the open session writes its copy at the logout; the stop of the unit then sets it aside too.
         (home / CHANNELS / "xfce4-panel.xml").write_text(LOOK_PANEL + "<!-- at the logout -->\n", encoding="utf-8")
         (home / CHANNELS / "xsettings.xml").write_text(LAYER_SETTINGS, encoding="utf-8")
-        stop = subprocess.run(["sh", "-c", settings["CARAMOS_PROGRAM"]], check=False,
-                              env={"PATH": os.environ["PATH"], "CARAMOS_XFCONF": settings["CARAMOS_XFCONF"],
-                                   "CARAMOS_CONFIG": settings["CARAMOS_CONFIG"]})
-        self.assertEqual(stop.returncode, 10)
+        self.assertEqual(self.stop(settings), 10)
         self.assertEqual(self.files(home / CHANNELS), {
             "xfce4-desktop.xml": "<channel name=\"xfce4-desktop\"/>\n",
             "xfce4-panel.xml.caramos-removed": LOOK_PANEL,
             "xfce4-panel.xml.caramos-removed.1": LOOK_PANEL + "<!-- at the logout -->\n",
+            "xsettings.xml": THEMES.sub("", LAYER_SETTINGS),
             "xsettings.xml.caramos-removed": LAYER_SETTINGS})
+
+    def stop(self, settings: dict[str, str]) -> int:
+        """The unit's ExecStop, with what systemd-run was given and nothing else."""
+        return subprocess.run(["sh", "-c", settings["CARAMOS_PROGRAM"]], check=False,
+                              env={"PATH": os.environ["PATH"], **{k: v for k, v in settings.items()
+                                                                  if k != "CARAMOS_PROGRAM"}}).returncode
+
+    def test_installed_again_in_the_open_session(self) -> None:
+        """The packages are back before the logout: the session's files are the look's again, and stay."""
+        home = self.new_look()
+        self.bus(1001)
+        self.purge()
+        _, settings = self.started_with()
+        self.root.install(self.deb)
+        (home / CHANNELS / "xfce4-panel.xml").write_text(LOOK_PANEL, encoding="utf-8")
+        (home / CHANNELS / "xsettings.xml").write_text(LAYER_SETTINGS, encoding="utf-8")
+        (home / ".config/gtk-3.0/gtk.css").write_text(LOOK_CSS, encoding="utf-8")
+        before = self.files(home)
+        for state in ("installed", "removed, its settings kept"):
+            with self.subTest(state):
+                self.assertEqual((self.stop(settings), self.files(home)), (0, before))
+            self.root.dpkg("--remove", PACKAGE)
+        self.root.purge(PACKAGE)  # a second purge in that session: the unit of the first one is still there
+        (home / CHANNELS / "xfce4-panel.xml").write_text(LOOK_PANEL + "<!-- later -->\n", encoding="utf-8")
+        self.assertEqual(self.stop(settings), 10)
+        self.assertFalse((home / CHANNELS / "xfce4-panel.xml").exists())
+
+    def test_a_second_purge_in_one_session(self) -> None:
+        """systemd-run refuses a name that is in use; the unit that is there does the work."""
+        self.new_look()
+        self.bus(1001)
+        self.stub("systemd-run", "exit 1\n")
+        self.stub("systemctl", '[ "$*" = "--user --quiet is-active caramos-xfce-after-removal.service" ]\n')
+        result = self.purge()
+        self.assertNotIn("nothing could be set up", result.stdout)
 
     def test_an_account_without_our_files_gets_no_unit(self) -> None:
         self.account("caram", 1000, {f"{CHANNELS}/xfce4-panel.xml": OWN_PANEL})
@@ -340,6 +497,7 @@ class OpenSessionTests(RemovalCase):
         self.new_look()
         self.bus(1001)
         self.stub("systemd-run", "exit 1\n")
+        self.stub("systemctl", "exit 3\n")
         result = self.purge()
         self.assertIn("xfce: lan is logged in, and nothing could be set up", result.stdout)
 

@@ -66,7 +66,7 @@ SHA256 = {
     AUTOSTART_LOTUS: "29090da4e05d95b7",
     CLASSICUI: "0b8e5cb4528cec5b30f046fc5232edf907a5e3e46808f45427b30e208102d2fb",
     LOGIN_PROGRAM: "80c7a43154cd3285dbeaf0bafa0d80f5f91f780e34d475ed79bc4ec24f99da31",
-    BOOT_PROGRAM: "31ce115aaf58703f",
+    BOOT_PROGRAM: "73394b4a320c4985",
     UNIT_FILE: "9d6af25d89ccbc11",
 }
 PROGRAMS = (LOGIN_PROGRAM, BOOT_PROGRAM)
@@ -322,8 +322,9 @@ class FilesTests(unittest.TestCase):
         first Xfce trial of 1.7.0). What the new part does is tested in test_lotus_deleted_accounts.py."""
         today = shipped(BOOT_PROGRAM).decode()
         for part, instead in (
-            (r'^# The accounts whose server .*?^PASSWD="/etc/passwd"\n', ""),
-            (r"^enabled=\n", ""),
+            (r'^# The accounts whose server .*?^NSSWITCH="/etc/nsswitch\.conf"\n', ""),
+            (r"^enabled=\nlisted=\n", ""),
+            (r'^    listed="\$listed\$user\n"\n', ""),
             (r'^    if systemctl is-enabled --quiet "\$unit" 2>/dev/null; then\n.*?^    fi\n',
              '    systemctl is-enabled --quiet "$unit" 2>/dev/null && continue\n'),
             (r'^    if ! systemctl enable (.*?)\n(.*?\n)    else\n.*?^    fi\n', r"    if ! systemctl enable \1\n\2    fi\n"),

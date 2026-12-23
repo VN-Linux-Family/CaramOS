@@ -5,6 +5,10 @@ when the look was put on, full<width>-strip-<name>.png (engine.xfce_strips, wall
 the bar had a gap with two round ends at the old width. The login step (customize/session.py) now makes the picture
 again at the screen's width when they differ, and the Control Center of xfce4-caramos-plugin runs the same step when
 the screen changes in a session (`session.py strip-width`).
+
+The package is built without Pillow (Launchpad, the ISO build), so only RestretchTests needs it; the others take a
+picture of the new width that is there already. RestretchTests runs where Pillow is installed, as on a developer's
+computer, and in caramos-looks (tests/test_xfce_strip_width.py), whose checks have it.
 """
 
 from __future__ import annotations
@@ -17,6 +21,11 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+try:
+    from PIL import Image
+except ImportError:  # the package's build
+    Image = None
+
 from test_customize_packaging import APP, vendored
 
 CHANNELS = "xfce4/xfconf/xfce-perchannel-xml"
@@ -27,7 +36,6 @@ EDGE, HEIGHT = 18, 48
 def strip_picture(width: int):
     """What wallimg.strip's stretched() makes: two ends of EDGE px with a pattern of their own, the middle column
     repeated between them."""
-    from PIL import Image
     pic = Image.new("RGBA", (width, HEIGHT), (20, 30, 40, 200))
     for x in range(EDGE):
         for y in range(HEIGHT):
@@ -63,7 +71,8 @@ class StripCase(unittest.TestCase):
         self.wall = self.tmp / "home/.config/caramos/look/build/wall"
         self.wall.mkdir(parents=True)
         self.old = self.wall / f"full1280-{NAME}"
-        strip_picture(1280).save(self.old)
+        for width in (1280, 1920):  # restretch() takes a picture that is there
+            (self.wall / f"full{width}-{NAME}").write_bytes(b"a picture")
         self.xfce, self.wallimg = vendored("xfce"), vendored("wallimg")
         self.put = mock.patch.object(self.xfce, "put").start()
         self.addCleanup(mock.patch.stopall)
@@ -74,13 +83,18 @@ class StripCase(unittest.TestCase):
         return mock.patch.object(self.xfce, "screen_width", return_value=value).start()
 
 
+@unittest.skipIf(Image is None, "Pillow is not installed")
 class RestretchTests(StripCase):
+    def setUp(self) -> None:
+        super().setUp()
+        (self.wall / f"full1920-{NAME}").unlink()
+        strip_picture(1280).save(self.old)
+
     def test_as_the_strip_would_be_made_at_that_width(self) -> None:
         for width in (1920, 1366, 800):
             with self.subTest(width=width):
                 new = self.wallimg.restretch(self.old, width)
                 self.assertEqual(new, self.wall / f"full{width}-{NAME}")
-                from PIL import Image
                 with Image.open(new) as made:
                     self.assertEqual(made.convert("RGBA").tobytes(), strip_picture(width).tobytes())
 

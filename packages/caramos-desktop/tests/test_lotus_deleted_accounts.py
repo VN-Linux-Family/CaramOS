@@ -3,8 +3,10 @@
 After `deluser mai` and a restart, `systemctl --failed` showed fcitx5-lotus-server@mai.service at every start:
 /usr/libexec/caramos/caramos-fcitx5-lotus-system-enable enables the server of every account and nobody took the link
 away. Now it keeps a record of the accounts it enabled and, for a name of that record that is gone, takes away the link
-to Lotus' template. Never a link of its own making only, never when the accounts could not be read, and never for a
-name that getent still finds or cannot answer for (a network account whose directory is away just now).
+to Lotus' template. Never a link that somebody else made, never when the accounts could not be read, and never for a
+name that may be an account of a directory server: getent says "not found" (2) for those too while the server is away
+(tried on noble with nss_sss without sssd and nss_ldapd without nslcd), so its answer counts only where
+/etc/nsswitch.conf names nothing but the computer's own files.
 
 The program runs from a copy whose system paths point into a folder; systemctl and getent are stand-ins in front of PATH.
 """
@@ -33,7 +35,7 @@ case $1 in
     *) exit 9 ;;
 esac
 """
-# getent: the status of a file named after the account (0 found, 2 not found, 3 directory away), 2 without one.
+# getent: the status of a file named after the account (0 found), 2 without one: not found, or its directory is away.
 GETENT = r"""#!/bin/sh
 [ "$1" = passwd ] || exit 9
 if [ -f "$ROOT/getent/$2" ]; then exit "$(cat "$ROOT/getent/$2")"; fi
@@ -55,13 +57,16 @@ class DeletedAccountsTests(unittest.TestCase):
         self.wants = self.units / "multi-user.target.wants"
         self.record = self.root / "var/lib/caramos/lotus-server-accounts"
         self.passwd = self.root / "etc/passwd"
+        self.nsswitch = self.root / "etc/nsswitch.conf"
         self.log = self.root / "log"
+        self.sources("files systemd")
         text = PROGRAM.read_text(encoding="utf-8")
         for old, new in (
             ('TEMPLATE_UNIT="/lib/systemd/system/fcitx5-lotus-server@.service"', f'TEMPLATE_UNIT="{self.root}/template"'),
             ('RECORD="/var/lib/caramos/lotus-server-accounts"', f'RECORD="{self.record}"'),
             ('UNITS="/etc/systemd/system"', f'UNITS="{self.units}"'),
             ('PASSWD="/etc/passwd"', f'PASSWD="{self.passwd}"'),
+            ('NSSWITCH="/etc/nsswitch.conf"', f'NSSWITCH="{self.nsswitch}"'),
             ('[ -d "$home" ]', f'[ -d "{self.root}$home" ]'),
         ):
             self.assertEqual(text.count(old), 1, old)
@@ -73,6 +78,14 @@ class DeletedAccountsTests(unittest.TestCase):
             **os.environ, "PATH": f"{stubs}:{os.environ['PATH']}", "ROOT": str(self.root), "UNITS": str(self.units),
             "TEMPLATE": TEMPLATE, "LOG": str(self.log),
         }  # fmt: skip
+
+    def sources(self, words: str) -> None:
+        """Where the computer's accounts come from (noble's own line has files and systemd)."""
+        self.nsswitch.parent.mkdir(parents=True, exist_ok=True)
+        self.nsswitch.write_text(f"# passwd: sss\npasswd:         {words}\ngroup: files sss\n", encoding="utf-8")
+
+    def recorded(self) -> list[str]:
+        return self.record.read_text(encoding="utf-8").splitlines()
 
     def accounts(self, *names: str) -> None:
         self.passwd.parent.mkdir(parents=True, exist_ok=True)
@@ -99,12 +112,12 @@ class DeletedAccountsTests(unittest.TestCase):
         self.accounts("caram", "mai")
         self.boot()
         self.assertEqual(self.linked(), ["fcitx5-lotus-server@caram.service", "fcitx5-lotus-server@mai.service"])
-        self.assertEqual(self.record.read_text(encoding="utf-8"), "caram\nmai\n")
+        self.assertEqual(self.recorded(), ["caram local", "mai local"])
         self.accounts("caram")  # deluser mai
         self.log.unlink()
         result = self.boot()
         self.assertEqual(self.linked(), ["fcitx5-lotus-server@caram.service"])
-        self.assertEqual(self.record.read_text(encoding="utf-8"), "caram\n")
+        self.assertEqual(self.recorded(), ["caram local"])
         # The start of that boot was queued already: it is taken back.
         self.assertEqual(self.started_and_stopped(), ["stop fcitx5-lotus-server@mai.service"])
         self.assertIn("mai no longer exists", result.stdout)
@@ -118,7 +131,7 @@ class DeletedAccountsTests(unittest.TestCase):
         for name in ("caram", "mai"):
             (self.wants / f"fcitx5-lotus-server@{name}.service").symlink_to(TEMPLATE)
         self.boot()
-        self.assertEqual(self.record.read_text(encoding="utf-8"), "caram\nmai\n")
+        self.assertEqual(self.recorded(), ["caram local", "mai local"])
         self.assertEqual(self.started_and_stopped(), [])
 
     def test_a_link_it_did_not_make_stays(self) -> None:
@@ -126,7 +139,7 @@ class DeletedAccountsTests(unittest.TestCase):
         self.accounts("caram")
         self.boot()
         self.wants.joinpath("fcitx5-lotus-server@old.service").symlink_to(TEMPLATE)
-        self.record.write_text("caram\nmai\n", encoding="utf-8")
+        self.record.write_text("caram local\nmai local\n", encoding="utf-8")
         own = self.units / "fcitx5-lotus-server@mai.service"
         own.write_text("[Service]\n", encoding="utf-8")
         self.wants.joinpath("fcitx5-lotus-server@mai.service").symlink_to(own)
@@ -135,7 +148,7 @@ class DeletedAccountsTests(unittest.TestCase):
             self.linked(),
             ["fcitx5-lotus-server@caram.service", "fcitx5-lotus-server@mai.service", "fcitx5-lotus-server@old.service"],
         )
-        self.assertEqual(self.record.read_text(encoding="utf-8"), "caram\n")
+        self.assertEqual(self.recorded(), ["caram local"])
         self.assertNotIn("stop fcitx5-lotus-server@mai.service", self.started_and_stopped())
 
     def test_accounts_that_cannot_be_read(self) -> None:
@@ -152,34 +165,62 @@ class DeletedAccountsTests(unittest.TestCase):
                     result = subprocess.run([str(self.program)], env=self.env, capture_output=True, text=True)
                     self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(self.linked(), ["fcitx5-lotus-server@caram.service"])
-                self.assertEqual(self.record.read_text(encoding="utf-8"), "caram\n")
+                self.assertEqual(self.recorded(), ["caram local"])
 
-    def test_a_network_account_out_of_reach_keeps_its_link(self) -> None:
-        """Only getent's "not found" (2) counts; a name it finds, or a directory that does not answer (3), stays."""
-        self.accounts("caram", "an", "binh")
+    def test_a_directory_server_out_of_reach(self) -> None:
+        """A computer whose accounts moved from /etc/passwd to a directory server that is away at this start."""
+        self.accounts("caram", "an")
         self.boot()
         self.accounts("caram")
+        both = ["fcitx5-lotus-server@an.service", "fcitx5-lotus-server@caram.service"]
+        for words in ("files systemd sss", "files ldap", "files winbind systemd", "sss files", "compat",
+                      "files [NOTFOUND=return] nis", "* files", ""):
+            with self.subTest(words):
+                self.sources(words)
+                self.boot()
+                self.assertEqual((self.linked(), self.recorded()), (both, ["an local", "caram local"]))
+        self.nsswitch.unlink()
+        self.boot()
+        self.assertEqual((self.linked(), self.recorded()), (both, ["an local", "caram local"]))
+        self.sources("files  # sss")  # the computer's own files only: now the list is complete
+        self.boot()
+        self.assertEqual((self.linked(), self.recorded()), (both[1:], ["caram local"]))
+
+    def test_an_account_once_seen_on_a_directory_server(self) -> None:
+        """getent found it outside /etc/passwd: from then on its link is never taken away, whatever the lists say."""
+        self.accounts("caram", "an")
+        self.boot()
+        self.accounts("caram")
+        self.sources("files sss")
         (self.root / "getent/an").write_text("0", encoding="utf-8")
-        (self.root / "getent/binh").write_text("3", encoding="utf-8")
         self.boot()
-        self.assertEqual(
-            self.linked(),
-            ["fcitx5-lotus-server@an.service", "fcitx5-lotus-server@binh.service", "fcitx5-lotus-server@caram.service"],
-        )
-        self.assertEqual(self.record.read_text(encoding="utf-8"), "an\nbinh\ncaram\n")
-        (self.root / "getent/binh").write_text("2", encoding="utf-8")
+        self.assertEqual(self.recorded(), ["an network", "caram local"])
+        (self.root / "getent/an").unlink()
+        self.sources("files")
         self.boot()
-        self.assertNotIn("fcitx5-lotus-server@binh.service", self.linked())
-        self.assertEqual(self.record.read_text(encoding="utf-8"), "an\ncaram\n")
+        self.assertEqual(self.linked(), ["fcitx5-lotus-server@an.service", "fcitx5-lotus-server@caram.service"])
+        self.assertEqual(self.recorded(), ["an network", "caram local"])
+        self.accounts("caram", "an")  # and back in /etc/passwd
+        self.boot()
+        self.assertEqual(self.recorded(), ["an local", "caram local"])
+
+    def test_an_account_that_is_there_but_gets_no_server(self) -> None:
+        """Its home is not mounted, or it may not log in: /etc/passwd has it, so it was not deleted."""
+        self.accounts("caram", "mai")
+        self.boot()
+        (self.root / "home/mai").rmdir()
+        self.boot()
+        self.assertEqual(self.linked(), ["fcitx5-lotus-server@caram.service", "fcitx5-lotus-server@mai.service"])
+        self.assertEqual(self.recorded(), ["caram local", "mai local"])
 
     def test_a_record_with_strange_lines(self) -> None:
-        """A line that cannot be an account name names no file."""
+        """A line that cannot be an account name names no file; one without its kind takes no link away."""
         self.accounts("caram")
         self.boot()
-        self.record.write_text("caram\n\n../caram\n.hidden\n", encoding="utf-8")
+        self.record.write_text("caram local\n\n../caram local\n.hidden local\n* local\nodd\n", encoding="utf-8")
         self.boot()
         self.assertEqual(self.linked(), ["fcitx5-lotus-server@caram.service"])
-        self.assertEqual(self.record.read_text(encoding="utf-8"), "caram\n")
+        self.assertEqual(self.recorded(), ["caram local", "odd"])
 
 
 if __name__ == "__main__":

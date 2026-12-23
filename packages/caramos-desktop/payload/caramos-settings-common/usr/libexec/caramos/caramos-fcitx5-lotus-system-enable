@@ -2,16 +2,21 @@
 set -eu
 
 TEMPLATE_UNIT="/lib/systemd/system/fcitx5-lotus-server@.service"
-# The accounts whose server this program enabled, one name a line, so that it takes away only links of its own.
+# The accounts whose server this program enabled, one a line, so that it takes away only links of its own: the name,
+# and "local" (it was in /etc/passwd) or "network" (since then it was found somewhere else).
 RECORD="/var/lib/caramos/lotus-server-accounts"
 UNITS="/etc/systemd/system"
 PASSWD="/etc/passwd"
+NSSWITCH="/etc/nsswitch.conf"
 
 [ -f "$TEMPLATE_UNIT" ] || [ -f "/etc/systemd/system/fcitx5-lotus-server@.service" ] || exit 0
 command -v systemctl >/dev/null 2>&1 || exit 0
 
 enabled=
+listed=
 while IFS=: read -r user _ uid _ _ home shell; do
+    listed="$listed$user
+"
     [ "$uid" -ge 1000 ] 2>/dev/null || continue
     [ "$uid" -lt 60000 ] 2>/dev/null || continue
     [ -d "$home" ] || continue
@@ -26,7 +31,7 @@ while IFS=: read -r user _ uid _ _ home shell; do
     unit="fcitx5-lotus-server@${user}.service"
     # multi-user.target starts an enabled server.
     if systemctl is-enabled --quiet "$unit" 2>/dev/null; then
-        enabled="$enabled$user
+        enabled="$enabled$user local
 "
         continue
     fi
@@ -36,29 +41,54 @@ while IFS=: read -r user _ uid _ _ home shell; do
     if ! systemctl enable --no-reload "$unit" >/dev/null 2>&1; then
         echo "caramos-fcitx5-lotus-system-enable: failed to enable service for ${user}" >&2
     else
-        enabled="$enabled$user
+        enabled="$enabled$user local
 "
     fi
     systemctl start --no-block "$unit" >/dev/null 2>&1 || true
 done < "$PASSWD"
 
 # A deleted account leaves its link, and its server fails at every start. Only what the record holds is looked at, and
-# only when the accounts could be read: an empty list is not "everybody is gone". A name that getent still finds (an
-# account of the network, or one that a slow directory answers for) keeps its link; only getent's "no such key" (2)
-# counts, an unreachable directory gives another status.
+# only when the accounts could be read: an empty list is not "everybody is gone". getent says "not found" (2) also for
+# an account of a directory server that does not answer, as at a start without the network. So a link goes only when
+# the computer's own files are all there is (no other source on the passwd line of nsswitch.conf), and never for an
+# account that was once found outside /etc/passwd.
 [ -n "$enabled" ] || exit 0
+complete=
+sources=$(sed -n 's/#.*//; s/^passwd://p' "$NSSWITCH" 2>/dev/null) || sources=
+set -f
+for source in $sources; do
+    case $source in
+        files) complete=yes ;;
+        systemd) ;;
+        *)
+            complete=
+            break
+            ;;
+    esac
+done
+set +f
 kept=
 if [ -f "$RECORD" ]; then
-    while IFS= read -r user; do
+    while read -r user kind _; do
         case $user in '' | */* | .*) continue ;; esac
         case "
 $enabled" in *"
-$user
+$user local
 "*) continue ;; esac
+        case "
+$listed" in *"
+$user
+"*)
+            kept="$kept$user${kind:+ $kind}
+"
+            continue
+            ;;
+        esac
         status=0
         getent passwd "$user" >/dev/null 2>&1 || status=$?
-        if [ "$status" -ne 2 ]; then
-            kept="$kept$user
+        [ "$status" -ne 0 ] || kind=network
+        if [ "$status" -ne 2 ] || [ "$kind" != local ] || [ -z "$complete" ]; then
+            kept="$kept$user${kind:+ $kind}
 "
             continue
         fi

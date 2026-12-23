@@ -1787,13 +1787,14 @@ def compositing():
     return xml_channel("xfwm4").get("/general/use_compositing", "true") != "false"
 
 
-def xml_channel(channel):
-    """{property: value} of a channel as xfconfd reads it when a session starts: the account's file over the
-    system's (XDG_CONFIG_DIRS), each property on its own; arrays as lists of strings. Asks nothing of xfconfd: quick,
-    for the login step (design 7.16: 50 ms when there is nothing to do)."""
+def config_home():
+    return pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+
+
+def xml_values(folder, channel):
+    """{property: value} of one file of a channel, in a folder of XDG_CONFIG_DIRS; arrays as lists of strings. What
+    xfconfd writes as type="empty" has no value of its own. OSError or ParseError when it cannot be read."""
     import xml.etree.ElementTree as ET
-    home = os.environ.get("XDG_CONFIG_HOME") or str(HOME / ".config")
-    dirs = [home] + [d for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]
     out = {}
 
     def walk(node, path):
@@ -1804,44 +1805,136 @@ def xml_channel(channel):
             elif prop.get("type") != "empty" and prop.get("value") is not None:
                 out[p] = prop.get("value")
             walk(prop, p)
-    for d in reversed(dirs):  # the account's file last: its properties win
+    walk(ET.parse(pathlib.Path(folder) / "xfce4/xfconf/xfce-perchannel-xml" / f"{channel}.xml").getroot(), "")
+    return out
+
+
+def xml_defaults(channel):
+    """{property: value} of the system's files of a channel (XDG_CONFIG_DIRS), the first folder's before the next's."""
+    out = {}
+    for d in reversed([d for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]):
         try:
-            root = ET.parse(pathlib.Path(d) / "xfce4/xfconf/xfce-perchannel-xml" / f"{channel}.xml").getroot()
-        except (OSError, ET.ParseError):
+            out.update(xml_values(d, channel))
+        except (OSError, SyntaxError):  # ElementTree.ParseError is a SyntaxError
             continue
-        walk(root, "")
+    return out
+
+
+def xml_channel(channel):
+    """{property: value} of a channel as xfconfd reads it when a session starts: the account's file over the
+    system's (XDG_CONFIG_DIRS), each property on its own; arrays as lists of strings. Asks nothing of xfconfd: quick,
+    for the login step (design 7.16: 50 ms when there is nothing to do)."""
+    out = xml_defaults(channel)
+    try:
+        out.update(xml_values(config_home(), channel))
+    except (OSError, SyntaxError):
+        pass
     return out
 
 
 # A purge of CaramOS's Xfce settings (caramos-settings-xfce, debian/caramos-settings-xfce.d/50-accounts.postrm of
 # caramos-desktop) moves an account's panel file that needs CaramOS's files to <file>.caramos-removed: Xfce then starts
-# from Linux Mint's bars. When the packages come back, the bars are CaramOS's defaults, not the look's.
+# from Linux Mint's bars, and xfce4-panel writes a file of its own at the first login. When the packages come back, the
+# bars are CaramOS's defaults, not the look's, unless somebody changed Mint's.
 SET_ASIDE = "set aside when CaramOS was removed"
+MINT_XDG = "/usr/share/mint-artwork/xfce"  # what /etc/xdg/xdg-xfce leads to
+APPS = pathlib.Path("/usr/share/applications")
+# What Mint's plugins write by themselves: the icons the tray saw, the players, the programs opened last (Whisker).
+PLUGIN_NOTES = re.compile(r"/plugins/plugin-\d+/(?:known-items|known-legacy-items|known-players|recent)")
+LAUNCHER_ITEMS = re.compile(r"/plugins/plugin-(\d+)/items")
 
 
 def set_aside_at_removal():
-    """Whether the account's panel file was set aside after the look in use was put on (its active.json), and nothing
-    has written one since: the rename changes the file's ctime, a look writes active.json again."""
-    config = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
-    panel = config / "xfce4/xfconf/xfce-perchannel-xml" / f"{PANEL}.xml"
-    if os.path.lexists(panel):
-        return False
+    """Whether the account's panel file was set aside after the look in use was put on (its active.json): the rename
+    changes the file's ctime, a look writes active.json again."""
     try:
-        aside = [p.lstat().st_ctime for p in panel.parent.glob(f"{PANEL}.xml.caramos-removed*")]
-        active = (config / "caramos/look/active.json").stat().st_mtime
+        aside = [p.lstat().st_ctime for p in (config_home() / "xfce4/xfconf/xfce-perchannel-xml").glob(
+            f"{PANEL}.xml.caramos-removed*")]
+        active = (config_home() / "caramos/look/active.json").stat().st_mtime
     except OSError:
         return False
     return bool(aside) and max(aside) >= active
 
 
+def only_missing(now, default, there):
+    """Whether a list is the default one but for things that are not installed (there(thing)): xfce4-panel leaves
+    those out by itself."""
+    return now is not None and now == [d for d in default if d in now] and not any(there(d) for d in default if d not in now)
+
+
+def launcher_sources(plugin, items):
+    """The programs behind a launcher's items: xfce4-panel makes a numbered copy of each entry and notes its source."""
+    out = []
+    for item in items:
+        try:
+            text = (config_home() / "xfce4/panel" / f"launcher-{plugin}" /
+                    pathlib.PurePath(item).name).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None
+        m = re.search(r"^X-XFCE-Source=file://(.+)$", text, re.MULTILINE)
+        out.append(pathlib.PurePath(m.group(1)).name if m else None)
+    return out
+
+
+def written_by_the_panel(prop, value, defaults):
+    """Whether a value of the account's panel file is what xfce4-panel writes by itself over these defaults: the same
+    value, or a list without what is not installed; a launcher's items are then copies of the default's programs."""
+    default = defaults.get(prop)
+    if value == default:
+        return True
+    if not isinstance(value, list) or not isinstance(default, list):
+        return False
+    launcher = LAUNCHER_ITEMS.fullmatch(prop)
+    if launcher:
+        # A path of its own (CaramOS's Feedback & Help) or the name of an entry in APPS.
+        programs = {pathlib.PurePath(d).name: APPS / d for d in default}
+        return only_missing(launcher_sources(launcher.group(1), value), list(programs), lambda d: programs[d].is_file())
+    return prop.endswith("/plugin-ids") and only_missing(
+        value, default, lambda i: (PLUGINS / f"{defaults.get(f'/plugins/plugin-{i}')}.desktop").is_file())
+
+
+def bars_untouched():
+    """Whether nobody changed the account's bars: no panel file, or one with nothing but what xfce4-panel wrote by
+    itself, on Linux Mint's bars or since then on CaramOS's. False when it cannot tell: a person's bars are never
+    written over."""
+    file = config_home() / "xfce4/xfconf/xfce-perchannel-xml" / f"{PANEL}.xml"
+    if not os.path.lexists(file):
+        return True
+    if file.is_symlink():
+        return False
+    try:
+        own, mint = xml_values(config_home(), PANEL), xml_values(MINT_XDG, PANEL)
+    except (OSError, SyntaxError):
+        return False
+    ours = xml_defaults(PANEL)
+    return all(PLUGIN_NOTES.fullmatch(prop) or written_by_the_panel(prop, value, mint) or
+               written_by_the_panel(prop, value, ours) for prop, value in own.items())
+
+
+def picked_since_removal():
+    """The parts (engine.HAND) that may be the person's own choice since the bars were set aside. The removal took the
+    names of the look's icons and pointer out of the account's settings, so one that is there again was picked; it left
+    the wallpaper, so another one than the look's was picked too."""
+    try:
+        own = xml_values(config_home(), "xsettings")
+    except (OSError, SyntaxError):
+        own = {}
+    return ("wallpaper", *(part for part, prop in (("icons", "/Net/IconThemeName"), ("cursor", "/Gtk/CursorThemeName"))
+                           if own.get(prop)))
+
+
 def bars_broken(values=None):
     """Why the bars are broken, or None: no bar, no Start, no dock or window list, or a plugin that is not installed,
-    or the bars set aside when CaramOS was removed (SET_ASIDE). Anything else is the person's own change. values:
-    xml_channel("xfce4-panel") instead of asking xfconfd. -> (reason, the bars as they are, for put_bars_back())."""
+    or the bars set aside when CaramOS was removed (SET_ASIDE) and nobody made others since. Anything else is the
+    person's own change. values: xml_channel("xfce4-panel") instead of asking xfconfd. -> (reason, the bars as they
+    are, for put_bars_back())."""
     now = panels_now(values.get if values is not None else None)
     before = {"panels": {str(n): ids for n, ids in now.items()}}
     if set_aside_at_removal():
-        return SET_ASIDE, before
+        if bars_untouched():
+            return SET_ASIDE, before
+        if any(now.values()):  # the person's bars since the removal, whatever they hold
+            return None, before
     if not any(now.values()):
         return "no bar", before
     types = plugin_types(values)

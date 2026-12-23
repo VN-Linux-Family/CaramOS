@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import ast
 import hashlib
+import json
 import os
 import posixpath
 import re
@@ -23,7 +24,6 @@ import subprocess
 import sys
 import tempfile
 import urllib.parse
-import urllib.request
 from bisect import bisect_left
 from collections.abc import Iterable, Iterator
 from pathlib import Path
@@ -35,7 +35,7 @@ for folder in (HERE.parent, HERE.parents[1] / "qa"):
         sys.path.insert(0, str(folder))  # python3 -I leaves the script's own directory out of sys.path
 
 import file_owners  # noqa: E402
-from adoption import seed_pack  # noqa: E402
+from adoption import http_range, seed_pack  # noqa: E402
 from adoption.seed_pack import SeedError  # noqa: E402
 
 REPO = HERE.parents[2]
@@ -108,6 +108,7 @@ STDERR_LINES = 6
 
 SOURCEFORGE = "https://downloads.sourceforge.net/project/caramos"
 RANGE_IMAGE = "caramos-iso-range"
+IMAGE_SECONDS = 5400  # the most for one image: the survey read 46 MB of 1.0.1 in 13 minutes
 
 
 class Entry(NamedTuple):
@@ -351,29 +352,17 @@ def extract(image: Path, out: Path, paths: list[str]) -> None:
 # --- reading an image over HTTP ---------------------------------------------------------------------------------
 
 
-def probe(url: str) -> tuple[str, int]:
-    """Ask for one byte: where the address ends after its redirects, and the size of the file there."""
-    request = urllib.request.Request(url, headers={"Range": "bytes=0-0", "User-Agent": "iso-seed/1"})
-    try:
-        with urllib.request.urlopen(request, timeout=60) as answer:
-            total = re.fullmatch(r"bytes 0-0/(\d+)", answer.headers.get("Content-Range", ""))
-            if answer.status != 206 or not total:
-                raise SeedError(f"{url}: the server does not serve ranges, every read would bring the whole file")
-            return answer.geturl(), int(total[1])
-    except OSError as error:
-        raise SeedError(f"{url}: {error}") from error
-
-
-def extract_remote(url: str, out: Path, paths: list[str]) -> int:
-    """extract() for an ISO on a server with range requests, in the container of range/. Returns the bytes fetched."""
+def extract_remote(iso: http_range.File, out: Path, paths: list[str], seconds: float) -> int:
+    """extract() for the ISO that http_range.find() found, in the container of range/, which ends by itself after so many
+    seconds. Returns the bytes fetched, with the one that find() asked for."""
     if out.exists() and any(out.iterdir()):
         raise SeedError(f"{out} is not empty")
-    address, _ = probe(url)
     out.mkdir(parents=True, exist_ok=True)
     _run(["docker", "build", "--quiet", "--tag", RANGE_IMAGE, str(HERE / "range")], RANGE_IMAGE)
-    local = urllib.parse.urlsplit(address).hostname in ("127.0.0.1", "localhost")
+    local = urllib.parse.urlsplit(iso.address).hostname in ("127.0.0.1", "localhost")
     with tempfile.TemporaryDirectory(prefix="iso-seed-") as work:
         Path(work, "paths").write_text("".join(f"{path}\n" for path in paths), encoding="utf-8")
+        Path(work, "iso.json").write_text(json.dumps(iso._asdict()), encoding="utf-8")
         report = _run([
             "docker", "run", "--rm", "--init", "--network", "host" if local else "bridge", "--memory", "2g",
             "--label", f"{RANGE_IMAGE}={os.getpid()}",
@@ -381,9 +370,10 @@ def extract_remote(url: str, out: Path, paths: list[str]) -> int:
             "--device", "/dev/fuse", "--cap-add", "SYS_ADMIN", "--security-opt", "apparmor=unconfined",
             "--volume", f"{HERE.parents[1]}:/tools:ro", "--volume", f"{work}:/work:ro",
             "--volume", f"{out.resolve()}:/out", RANGE_IMAGE,
-            "/tools/build/adoption/range/extract.sh", address, str(os.getuid()), str(os.getgid()),
-        ], url)
-    return 1 + int(report.split()[-1])  # and the byte probe() asked for
+            "timeout", "--kill-after=10", f"{seconds:.0f}",
+            "/tools/build/adoption/range/extract.sh", str(os.getuid()), str(os.getgid()),
+        ], iso.address)
+    return 1 + int(report.split()[-1])
 
 
 # --- describing what was read -----------------------------------------------------------------------------------
@@ -404,6 +394,11 @@ def _packages(admindir: Path) -> tuple[dict[str, str], dict[tuple[str, str], str
         for path, md5 in re.findall(r"^ (/.+) ([0-9a-f]{32})(?: [a-z-]+)*$", stanza, re.MULTILINE):
             conffiles[fields["Package"], path] = md5
     return versions, conffiles
+
+
+def installed(tree: Path) -> dict[str, str]:
+    """Package -> version, by dpkg's records in a folder that extract() filled."""
+    return _packages(tree / ADMINDIR[1:])[0]
 
 
 def _md5sums(file: Path) -> dict[str, str]:
@@ -475,7 +470,7 @@ def make_seed(tree: Path, paths: Iterable[str], *, release: str, edition: str, i
     return seed_pack.Seed(
         release=release, edition=edition, iso_bytes=iso_bytes, source=source, fetched_bytes=fetched_bytes,
         files=index, links=dict(sorted(links.items())), dirs=sorted((named & folders | empty) - {"/", ""}),
-        packages=dict(sorted(_packages(tree / ADMINDIR[1:])[0].items())),
+        packages=dict(sorted(installed(tree).items())),
     )
 
 
@@ -577,7 +572,9 @@ def _command(args: argparse.Namespace) -> int:
             about |= {"iso_bytes": args.iso.stat().st_size, "source": "local"}
         else:
             url = f"{args.base_url}/v{args.release}/CaramOS-{args.release}-{args.edition}-amd64.iso"
-            about |= {"iso_bytes": probe(url)[1], "source": url, "fetched_bytes": extract_remote(url, tree, paths)}
+            iso = http_range.find(url)
+            about |= {"iso_bytes": iso.size, "source": url,
+                      "fetched_bytes": extract_remote(iso, tree, paths, IMAGE_SECONDS)}
         print(_store(args.pack, tree, paths, **about))
     return 0
 

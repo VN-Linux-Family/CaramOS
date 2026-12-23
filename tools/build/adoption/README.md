@@ -16,6 +16,7 @@ each released ISO, on which every released migration is then run again. Nothing 
 | `holders.tsv` | the copyright and the source of each package whose files the diffs of `forms/` hold lines of |
 | `ignored-paths.txt` | files that no package owns and that need no owner, each with the reason |
 | `range/` | the container that reads an ISO on a web server through HTTP ranges |
+| `http_range.py` | finds a file on a web server and reads parts of it, and checks every answer; the container reads through it. Standard library only |
 | `releases.py`, `releases.json` | every released caramos-ota in the history of `HEAD`, with its commit |
 | `replay.py`, `replay_inside.py`, `Dockerfile` | the replay: the releases over a seed, in a container |
 | `explained-lines.tsv` | what migrations say that they left out, each with the reason why that is right |
@@ -123,11 +124,21 @@ Wi-Fi password, a password hash, or somebody's home folder (three upstream files
 
 ## Reading an ISO on a server
 
-`extract_remote()` asks for one byte first: it follows the redirects, learns the size, and refuses a server without
-range requests, which would send the whole ISO for every read. Then nbdkit's curl plugin and nbdfuse show the ISO as a
-file inside the container, and the same `extract()` runs on it, as your own user. The container gets `/dev/fuse`,
-`SYS_ADMIN` and no AppArmor profile, because Docker's refuses every mount. A read that fails is tried again every 5 seconds,
-30 times; one that brings nothing more counts as failed after 10 minutes.
+`http_range.find()` asks for one byte first: it follows the redirects, learns the size and the marks of the file (ETag,
+Last-Modified), and refuses a server without range requests, which would send the whole ISO for every read, and one that
+names neither mark. A redirect may lead to any host, as mirrors need it, but never from https to http. This happens once:
+`extract_remote()` gets what was found and follows no redirect any more.
+
+In the container nbdkit's curl plugin and nbdfuse show the ISO as a file, and the same `extract()` runs on it, as your own
+user. Between nbdkit and the server stands `http_range.py`. It reads each part whole before it hands a byte on, and takes
+only an answer with status 206, the range that was asked for, that many bytes, and the size and the marks of the file that
+was found. **This matters because nothing behind it would notice:** squashfs has no checksum over what it stores
+uncompressed, nor with lz4. Any other answer is asked for again every 5 seconds, for 5 minutes; an answer has one minute
+to be complete. When the size or a mark is another one, the server has another file there, and the read ends at once. The
+reason is the last thing in the message.
+
+The container gets `/dev/fuse`, `SYS_ADMIN` and no AppArmor profile, because Docker's refuses every mount. It ends by
+itself after 90 minutes (`IMAGE_SECONDS`), whatever became of the program that started it.
 
 `CARAMOS_RANGE_TEST=1` runs the tests of this; with `CARAMOS_RANGE_ISO=<file>` they use a real ISO:
 
@@ -136,10 +147,10 @@ CARAMOS_RANGE_TEST=1 CARAMOS_RANGE_ISO=$PWD/CaramOS-1.5.4-cinnamon-amd64.iso \
     python3 -B -m unittest discover -s tools/build/tests -t tools/build -p 'test_adoption*' -k remote_equals -v
 ```
 
-Measured on 22/12/2026 with the 1.5.4 Cinnamon ISO (2,991,894,528 bytes) behind such a server on 127.0.0.1: the two
-trees were equal, and **35,848,193 bytes** were fetched in 476 requests. On 23/12/2026 with the two 1.6.0 ISOs, and answers
-that broke off on the way: equal seeds, 37 to 41 MB each. So about 1.2 GB for the 30 older ISOs, more where the squashfs has
-blocks of 1 MiB (46 MB and not yet at the end for 1.0.1).
+Measured on 23/12/2026 with the 1.5.4 Cinnamon ISO and the two of 1.6.0 behind such a server on 127.0.0.1, all three at a
+time: the seeds were equal to those read from the files, **37 to 41 MB** each were fetched in about 530 requests, in 19
+seconds. So about 1.2 GB for the 30 older ISOs, more where the squashfs has blocks of 1 MiB (46 MB and not yet at the end for
+1.0.1).
 
 ## The replay
 
@@ -351,12 +362,19 @@ What it does:
   stops there.
 - The Xfce images, then the others, the older ones first.
 - It refuses an image whose size is not the one in the table or whose volume is not `CaramOS` (up to 1.5.2) or
-  `CaramOS <release> <Edition>`, before it reads more; and one whose `/etc/caramos-release` names another release. The
-  first releases have no such file.
-- A read that breaks for longer than the container waits starts again after a minute, four times in all. One image that
-  does not come stops no other: it is named at the end, and the exit status is 1.
-- What was read stays in the folder of `--kept`, about 110 MB for each image, so 3.4 GB. All images are read with the list
-  of paths of the first run in that folder; paths that came later are printed.
+  `CaramOS <release> <Edition>`, before it reads more; and afterwards one whose `/etc/caramos-release` or whose version of
+  caramos-ota, by dpkg's records, is of another release. The first releases have no such file; then it says so. 1.0.1 is
+  older than caramos-ota too: it is known by its size alone, which no other image has.
+- A read that breaks for longer than the container waits starts again after a minute, four times in all, and all of it
+  within 90 minutes. One image that does not come stops no other: it is named with the reason, and the exit status is 1.
+- What was read stays in the folder of `--kept`, about 110 MB for each image, so 3.4 GB. It starts only with 150 MB free for
+  each image that is not there yet (4.65 GB for all), and a disk that gets full stops the run. All images are read with the
+  list of paths of the first run in that folder; paths that came later are printed.
+- **One run at a time has the folder;** a second one ends with exit status 2 and asks no server. Ctrl+C, `kill` or a closed
+  terminal ends the containers too, during the control as well, before the program ends.
+
+How long: in the survey one image alone took more than 13 minutes. At that speed, four at a time, all 30 take about two
+hours. Nobody has measured it with SourceForge.
 
 Afterwards: give each content that `add` names its row in `licences.tsv` (the copyright files of packages that only older
 ISOs have), and put the seeds in once more with `--again`, which asks no server. Then `adoption_tables.py --write`,

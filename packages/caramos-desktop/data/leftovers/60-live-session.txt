@@ -1,0 +1,9 @@
+# The English live session of the 1.6.0 ISOs: what "CaramOS (English)" in the start menu of the USB stick runs. Both
+# editions have the four, and an installation from one of these ISOs keeps them, where they do nothing. No update ever
+# wrote them. Not the folder /usr/lib/caramos: caramos-settings-common has files in it too.
+
+# when: always
+/etc/systemd/system/multi-user.target.wants/caramos-live-english.service  # the link that starts the unit below
+/usr/lib/systemd/system/caramos-live-english.service  # only for the live session of a 1.6.0 ISO
+/usr/lib/caramos/live-english  # what the unit runs
+/usr/lib/caramos/typing-off.sh  # what live-english puts into the session

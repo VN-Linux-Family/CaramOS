@@ -46,18 +46,19 @@ Máy vào thẳng CaramOS và người dùng không thấy gì lạ. Nhưng `apt
 | X2. Sau khi gộp #469 và #464, lần chạy thử từ chối mọi máy: `norun.flag` của màn hình chào Mint không nằm trong danh sách chỗ được đổi | Chặn phát hành | Đã chữa ở #473 (`convert.py`, một dòng) |
 | X4. Mint 22.1 bị chạy thử từ chối vì ba loại tệp do chương trình của Mint tự ghi: `__pycache__` trong `/usr/libexec`, `mimeapps.list`, `ubuntu-text.plymouth` | Chặn phát hành | Đã chữa ở PR này. Cần chạy thử thêm trên 22.0 và 22.2 |
 | X9. Mất mạng khi đang tải thì cửa sổ đứng mãi ở "Đang tải phần mềm", không có "Thử lại". Lỗi của apt dài 239 KB, còn cửa sổ bỏ mọi tin quá 64 KB | Cao | Đã chữa ở PR này, đã thấy đúng trên máy: sau 31 giây hiện "Chưa tải đủ, máy vẫn là Linux Mint như cũ. Phần đã tải được giữ lại.", cắm cáp rồi bấm "Thử lại" là chuyển xong |
-| X1. Màn hình 1280x800 trên Mint 22.1 Xfce: nút "Bắt đầu" nằm một nửa dưới mép màn hình | Cao | Chưa chữa (`window.py`) |
+| X1. Màn hình 1280x800 trên Mint 22.1 Xfce: nút "Bắt đầu" nằm một nửa dưới mép màn hình | Cao | Đã chữa ở PR này. Cửa sổ có được đẩy lên, nhưng thiếu 47 px: GTK không tính thanh tiêu đề vào chiều cao cửa sổ. Phần chữ nay chỉ cao tới mức còn đủ chỗ cho thanh tiêu đề và hàng nút, dài hơn thì cuộn. Đã xem ở 1024x600, 1280x800, 1366x768, cả chữ to và tỉ lệ 2, với trình quản lý cửa sổ của Xfce và của Cinnamon (Muffin) trong container, và một lần trên máy ảo 22.1 Xfce 1280x800: hai nút hiện trọn |
 | X3. Lần chạy thử đi qua cả bản sao của chính nó, tốn thêm hơn 2 phút | Vừa | Đã chữa ở PR này: 3 phút 24 giây còn 1 phút 22 giây |
 | X6. Không có Plymouth thì câu báo trên màn hình khởi động mất chữ: "hoàn t♦t vi♦c cài đ♦t" | Vừa | Đã chữa ở PR này: đổi sang font console có đủ chữ Việt, đã thấy đúng trên máy |
 | X7. Lần tự khởi động lại đứng 30 giây ở menu GRUB, vì CaramOS chỉ báo "khởi động tốt" khi đã vào desktop | Vừa | Đã chữa ở PR này: 43 giây còn 7 giây |
-| X11. Đầy ổ đĩa khi đang cài: cửa sổ không nói là hết chỗ, chỉ mục "Chi tiết" mới có "No space left on device" | Vừa | Chưa chữa. Lần chạy thử đã có sẵn câu cho trường hợp này |
-| X5. Câu "Xong. Máy sẽ tự tắt rồi bật lại một lần…" chỉ hiện khoảng 2 giây | Nhỏ | Chưa chữa |
-| X8. Khi chuyển chưa xong, màn hình chào của Mint che cửa sổ "Chưa chuyển xong" lúc đăng nhập | Nhỏ | Chưa chữa |
-| X10. Trang báo thiếu chỗ vẫn ghi "Cần tải dưới 1 MB, cần trống dưới 1 MB" | Nhỏ | Chưa chữa |
+| X11. Đầy ổ đĩa khi đang cài: cửa sổ không nói là hết chỗ, chỉ mục "Chi tiết" mới có "No space left on device" | Vừa | Đã chữa ở PR này: "Ổ đĩa hết chỗ giữa chừng nên máy phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi bấm Thử lại." Cửa sổ nhắc lúc đăng nhập và lệnh trong terminal cũng nói vậy. Mới thử bằng test và ảnh chụp cửa sổ, chưa làm đầy ổ đĩa trên máy ảo lần nữa |
+| X5. Câu "Xong. Máy sẽ tự tắt rồi bật lại một lần…" chỉ hiện khoảng 2 giây | Nhỏ | Đã chữa ở PR này: câu ở lại thêm 5 giây rồi máy mới khởi động lại. Chưa xem lại trên máy |
+| X8. Khi chuyển chưa xong, màn hình chào của Mint che cửa sổ "Chưa chuyển xong" lúc đăng nhập | Nhỏ | Đã chữa ở PR này: cửa sổ nằm trên cùng trong 30 giây đầu. Sau đó, trên Xfce, cửa sổ đang nhận bàn phím có thể nằm đè lên. Đã thử trong container với một cửa sổ mở sau, chưa xem lại trên máy |
+| X10. Trang báo thiếu chỗ vẫn ghi "Cần tải dưới 1 MB, cần trống dưới 1 MB" | Nhỏ | Đã chữa ở PR này: chưa tính được dung lượng thì không ghi câu đó |
 
 ### Còn phải chạy lại lúc phát hành
 
 - Mất mạng và rút điện khi đang tải từ PPA thật, với đường truyền thật (ở đây là kho ký tạm trong phòng thử).
 - Rút điện ở `mint` khi kho của Mint đã có bản mới hơn lúc thử.
 - Một lượt trên máy thật có đĩa quay: thời gian tới câu báo đầu tiên, và font của console với card đồ họa thật.
+- Làm đầy ổ đĩa khi đang cài (F2) và xem câu báo hết chỗ; xem câu "Xong. Máy sẽ tự tắt rồi bật lại một lần…" có đủ lâu để đọc không.
 - Chạy thử không bị từ chối trên Mint 22.0, 22.1, 22.2, cả hai bản, với gói đã phát hành.

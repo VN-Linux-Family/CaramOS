@@ -642,6 +642,9 @@ xfce	image	content	usr/share/doc/xfce4-caramos-plugin/copyright	version 2.21.0 a
 # Vietnamese typing that starts switched off (Task 8 of phase 2e)
 both	image	content	usr/lib/caramos/typing-off.sh	changes the homes of the accounts, no longer a conffile of caramos-settings-common
 both	image	+	usr/lib/caramos/typing-off.xsession	the same for an account that is made later, at its first login
+# Vietnamese typing in the installer (Task 12 of phase 2e)
+both	image	content	usr/lib/ubiquity/ubiquity/im_switch.py	the installer keeps the session's input method, so a name can be typed in Vietnamese on Cinnamon too
+both	image	content	usr/share/applications/ubiquity.desktop	the input method's three variables pass sudo, for the same reason
 # The installer's slides (Task 9 of phase 2e)
 both	image	content	usr/lib/ubiquity/ubiquity/misc.py	the installer names the version that is built; 1.6.0's ISO still said 1.0.1 here
 both	image	-	usr/share/caramos-ota/slideshow/slides/icons-app/Facebook_Logo_(2019).png	caramos-ota's copy of a picture that no slide shows any more

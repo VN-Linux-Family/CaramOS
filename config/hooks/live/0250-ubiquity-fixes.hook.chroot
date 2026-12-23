@@ -153,3 +153,34 @@ for name, (old, new) in PATCHES.items():
         sys.exit(f"[LỖI] {path.name} khác bản đã biết, không sửa được")
 PY
 python3 -m py_compile "$WIDGETS" "$PARTMAN"
+
+# Gõ tiếng Việt trong trình cài đặt (ô "Tên của bạn"): mỗi lần đặt ngôn ngữ, im_switch.py tìm cấu hình bộ gõ kiểu cũ
+# của Ubuntu (/etc/X11/xinit/xinput.d/<ngôn ngữ>). Không có tệp đó thì nó xoá luôn GTK_IM_MODULE của phiên. GTK khi đó
+# dùng tên mà Cinnamon báo là "ibus", không ai chạy, nên gõ ra "Nguyeenx". Sửa: không có cấu hình thì giữ bộ gõ của
+# phiên. Ba biến đi qua sudo nhờ --preserve-env trong ubiquity.desktop.
+IM_SWITCH=/usr/lib/ubiquity/ubiquity/im_switch.py
+python3 - "$IM_SWITCH" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: the session's input method"
+old = '''    cfg = read_config()
+
+'''
+new = f'''    cfg = read_config()
+    {marker} stays when there is no configuration for this language.
+    if not cfg:
+        return
+
+'''
+if marker in source:
+    print("[OK] im_switch.py đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    print("[OK] im_switch.py: trình cài đặt giữ bộ gõ của phiên")
+else:
+    sys.exit("[LỖI] im_switch.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$IM_SWITCH"

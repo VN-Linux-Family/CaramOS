@@ -4,8 +4,9 @@
 # black desktop and a panel without a Start button. Those values go, each by itself: a theme that the person picked
 # stays while the look's icons go. With an applet of ours the whole panel goes, its layout and its sizes, for they were
 # made for each other. What CaramOS Looks downloaded for a look has our name too (caramos-...) and is no good without the
-# rest of it; a picture from there stays. So does a Tela-circle or Cinnamon-Delight that the person has in the home. The look's own copies of Mint's applets, which would run instead of Mint's,
-# and its gtk.css are set aside as well; the gtk.css stays while caramos-settings-xfce is installed.
+# rest of it; a picture from there stays. So does a Tela-circle or Cinnamon-Delight that the person has in the home. The
+# look's own copies of Mint's applets, which would run instead of Mint's, and its gtk.css are set aside as well; the gtk.css
+# stays while caramos-settings-xfce is installed.
 #
 # Nothing of it is lost: the values are in ~/.config/dconf/user.caramos-removed, a key file for `dconf load /`, the
 # copies in ~/.local/share/cinnamon/applets.caramos-removed. CaramOS Looks puts them back when CaramOS is installed again

@@ -46,9 +46,8 @@ Commands on CaramOS test machine:
   ./tools/caramos-ota-testkit.sh release-deb
   sudo ./tools/ship-ota-to-vm.sh
 
-  # PPA source upload build
-  ./tools/caramos-ota-testkit.sh build-source
-  dput ppa:vietnamlinuxfamily/caram-os ../caramos-ota_<version>_source.changes
+  # Upload to a PPA: checks, builds HEAD, signs and sends (tools/release/README.md)
+  make upload-test N=<n>
 
   # CaramOS VM
   cd /tmp && tar -xzf caramos-ota-source-testkit.tar.gz

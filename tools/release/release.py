@@ -25,7 +25,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import dataclasses
-import fcntl
 import functools
 import http.client
 import json
@@ -48,6 +47,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves th
 import ppa  # noqa: E402
 import upload  # noqa: E402
 from ppa import State  # noqa: E402
+from upload import JUST_SENT, SentFile, only_one_run  # noqa: E402
 
 TOP = Path(__file__).resolve().parents[2]
 CACHE = Path.home() / ".cache/caramos-release"
@@ -70,7 +70,6 @@ LOOK = timedelta(minutes=2)       # between two looks at Launchpad
 # The index is read by its plain address; apt goes by InRelease and by-hash, and Launchpad's servers keep a copy of
 # those for up to 270 seconds. A computer may see a package that much later than ppa.look.
 SETTLE = timedelta(minutes=5)
-JUST_SENT = timedelta(minutes=15)  # ABSENT for this long after a dput says nothing yet
 NOT_ACCEPTED = timedelta(minutes=60)
 SILENCE = timedelta(minutes=30)    # no answer from Launchpad for this long ends the wait
 
@@ -214,59 +213,6 @@ class _Checks(upload._Checks):
             order = ppa.compare_versions(self.coming[name], version)
             return order == 0 or (order > 0 and not self.main)
         return {name: version for name, version in super().listed().items() if not comes(name, version)}
-
-
-class SentFile:
-    """`<ppa> <source> <version> <time>`, one line for each dput. Launchpad shows an upload some minutes later."""
-
-    def __init__(self, path: Path):
-        self.path = path
-
-    def _lines(self) -> list[str]:
-        try:
-            return self.path.read_text(encoding="utf-8", errors="replace").splitlines()
-        except FileNotFoundError:
-            return []
-
-    def _key(self, job: upload.Job) -> list[str]:
-        return [ppa.TARGET[job.ppa], job.source, job.version]
-
-    def when(self, job: upload.Job) -> datetime | None:
-        """The last dput of this version; a line that is not one of ours is passed over."""
-
-        for line in reversed(self._lines()):
-            words = line.split()
-            if len(words) == 4 and words[:3] == self._key(job):
-                with contextlib.suppress(ValueError):
-                    when = datetime.fromisoformat(words[3])
-                    if when.tzinfo:
-                        return when
-        return None
-
-    def add(self, job: upload.Job, now: datetime) -> None:
-        line = " ".join([*self._key(job), now.astimezone(timezone.utc).isoformat(timespec="seconds")])
-        self._write([*self._lines(), line])
-
-    def remove(self, job: upload.Job) -> None:
-        self._write([line for line in self._lines() if line.split()[:3] != self._key(job)])
-
-    def _write(self, lines: list[str]) -> None:
-        temporary = self.path.with_name(self.path.name + ".new")
-        temporary.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
-        temporary.replace(self.path)
-
-
-@contextlib.contextmanager
-def only_one_run(cache: Path) -> Iterator[None]:
-    """Two chains at once would each send what Launchpad does not show yet."""
-
-    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with open(cache / "lock", "w", encoding="utf-8") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise Stopped(f"another upload is running on this computer ({cache / 'lock'} is held): wait for it") from None
-        yield
 
 
 def _once(function: Callable) -> Callable:

@@ -3,7 +3,6 @@ SHELL := /usr/bin/env bash
 
 PACKAGE := caramos-ota
 TOP := $(abspath $(CURDIR)/../..)
-PPA ?=ppa:vietnamlinuxfamily/caram-os
 GPG_KEY ?= ledungb11@gmail.com
 GPG_TTY ?= $(shell tty 2>/dev/null || true)
 export GPG_TTY
@@ -22,16 +21,10 @@ export BASE VM_DOMAIN VM_SNAPSHOT REMOTE_USER REMOTE_HOST REMOTE_PORT
 TEST_RELEASE_FROM ?= $(BASE)
 TEST_RELEASE_TARGET ?= $(shell PYTHONPATH=usr/lib/python3/dist-packages python3 -c 'from caramos_ota.release_metadata import PRODUCT_VERSION; print(PRODUCT_VERSION)' 2>/dev/null || printf 'dev')
 VERSION ?=
-# upload-test N=<n>: the number of the test upload, a positive integer without a leading zero. Checked with make's
-# own functions, so that `make -n upload-test` refuses a wrong N too.
-TEST_N = $(strip $(N))
-TEST_N_NO_0_TO_4 = $(subst 4,,$(subst 3,,$(subst 2,,$(subst 1,,$(subst 0,,$(TEST_N))))))
-TEST_N_NON_DIGITS = $(subst 9,,$(subst 8,,$(subst 7,,$(subst 6,,$(subst 5,,$(TEST_N_NO_0_TO_4))))))
-TEST_N_VALID = $(and $(filter 1,$(words $(TEST_N))),$(if $(filter 0%,$(TEST_N)),,y),$(if $(TEST_N_NON_DIGITS),,y))
 
 VM_E2E_ENV = TEST_RELEASE_FROM='$(TEST_RELEASE_FROM)' TEST_RELEASE_TARGET='$(TEST_RELEASE_TARGET)'
 
-.PHONY: help clean compile validate build release-deb source release-source ship sync test test-cli test-notifier smoke inspect status prepare-release prepare-rebuild check-release release-history setup-gpg gpg-unlock upload upload-test release
+.PHONY: help clean compile validate build release-deb source release-source ship sync test test-cli test-notifier smoke inspect status prepare-release prepare-rebuild check-release release-history setup-gpg gpg-unlock upload upload-test
 .PHONY: vm-create vm-bootstrap vm-setup vm-snapshot vm-reset vm-status vm-ssh vm-logs vm-shot vm-e2e
 
 help:
@@ -47,12 +40,11 @@ help:
 	@printf '%s\n' '  make test            Run VM CLI E2E after ship'
 	@printf '%s\n' '  make test-notifier   Prepare state and launch notifier in VM desktop'
 	@printf '%s\n' '  make source          Build source package for PPA upload'
-	@printf '%s\n' '  make upload          Upload latest source changes to Launchpad PPA (refuses ~ test versions)'
-	@printf '%s\n' '  make upload-test N=<n>  Sign HEAD as <1.7 version>~test<n>-0caramos1, upload it to the test PPA only'
-	@printf '%s\n' '                       (the last commit: uncommitted changes are left out)'
+	@printf '%s\n' '  make upload          Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)'
+	@printf '%s\n' '  make upload-test N=<n>  The same as <1.7 version>~test<n>-0caramos1 to the test PPA (caram-os-test),'
+	@printf '%s\n' '                       after caramos-desktop with the same N. Uncommitted changes are left out'
 	@printf '%s\n' '  make release-history Regenerate RELEASE_HISTORY from the Release notes in debian/changelog'
 	@printf '%s\n' '  make setup-gpg       Configure local GPG agent/pinentry for release signing'
-	@printf '%s\n' '  make release VERSION=x  Stamp version, test, build, sign, and upload'
 	@printf '%s\n' "  make prepare-rebuild PACKAGE=caramos-ota|caramos-desktop REASON='why, one line'"
 	@printf '%s\n' '                       One more build of the same release (-0caramos2), when Launchpad could not build it'
 	@printf '%s\n' ''
@@ -69,7 +61,6 @@ help:
 	@printf '%s\n' '  make vm-ssh          Open a shell in the VM'
 	@printf '%s\n' ''
 	@printf '%s\n' 'Variables:'
-	@printf '%s\n' '  PPA=$(PPA)'
 	@printf '%s\n' '  GPG_KEY=$(GPG_KEY)'
 	@printf '%s\n' '  GPG_TTY=$(GPG_TTY)'
 	@printf '%s\n' '  BASE=$(BASE) VM_DOMAIN=$(VM_DOMAIN) VM_SNAPSHOT=$(VM_SNAPSHOT)'
@@ -219,7 +210,7 @@ setup-gpg:
 	  fi
 	@gpgconf --kill gpg-agent || true
 	@echo '[OK] GPG agent configured. Open a new terminal or run: source ~/.zshrc'
-	@echo 'Then run: make release'
+	@echo 'Before an upload: make gpg-unlock'
 
 # gpg asks for the passphrase itself in this terminal (loopback) instead of through a pinentry, which
 # never reaches the user in a VS Code / SSH terminal and times out. gpg-agent caches it for debsign.
@@ -232,81 +223,9 @@ gpg-unlock:
 	  echo '[OK] GPG signing key is unlocked: $(GPG_KEY)'; \
 	fi
 
+# HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
 upload:
-	@version="$$(dpkg-parsechangelog -S Version)"; \
-	  changes="../$(PACKAGE)_$${version}_source.changes"; \
-	  if [[ "$$version" == *'~'* ]]; then \
-	    echo "Error: caramos-ota $$version is a test build (it has a ~): test builds never go to $(PPA)." >&2; \
-	    exit 1; \
-	  fi; \
-	  if [[ ! -f "$$changes" ]]; then \
-	    echo "Error: source .changes not found for $$version. Run: make source"; \
-	    exit 1; \
-	  fi; \
-	  changes_version="$$(sed -n '/^Version: /{s///p;q}' "$$changes")"; \
-	  if [[ "$$changes_version" != "$$version" ]]; then \
-	    echo "Error: the .changes file says Version: $$changes_version, the changelog says $$version. Run: make source" >&2; \
-	    exit 1; \
-	  fi; \
-	  if ! gpg --verify "$$changes" >/dev/null 2>&1; then \
-	    echo "Signing $$changes with $(GPG_KEY)"; \
-	    debsign -k'$(GPG_KEY)' "$$changes"; \
-	  fi; \
-	  echo "Uploading $$changes to $(PPA)"; \
-	  dput '$(PPA)' "$$changes"
+	python3 -I '$(TOP)/tools/release/upload.py' caramos-ota --ppa main --key '$(GPG_KEY)'
 
-# HEAD, as `git archive` gives it, uploaded as <v>~test<N>-0caramos1 to the test PPA (round-5 review B1, owner
-# decision 21/12). caramos-ota is on every machine and updates itself from the main PPA every day; a ~test version
-# sorts above every 1.5.x/1.6.x, so on the main PPA a test build would reach almost every machine within a day and
-# could not be taken back. Hence a PPA of its own, written out literally in the dput line: not $(PPA) or any variable
-# that the command line or the environment can change, and dput reads only the system's /etc/dput.cf, because a [ppa]
-# stanza in the person's own ~/.dput.cf would decide where "ppa:" uploads go. <v> is the 1.7 version of
-# packages/caramos-desktop/debian/changelog at HEAD, which the archive takes too. The version changes only in the
-# copy: test versions are never stamped or committed (prepare-release.py refuses a ~). tools/build/stamp_test_build.py
-# stamps it, the one stamping implementation of every branch build (tools/build/README.md): it prepends a ~test entry,
-# and refuses (exit 2) a base that has a ~ or cannot be read. Before signing, the .changes must be a ~test build of
-# the source caramos-ota, and tools/test-ppa-exists.py must find the test PPA on Launchpad (the owner creates it first).
 upload-test:
-	$(if $(TEST_N_VALID),,$(error Usage: make upload-test N=<n> with <n> a positive integer: version <v>~test<n>-0caramos1))
-	@tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
-	  desktop=$$(git -C '$(TOP)' ls-tree --name-only HEAD packages/caramos-desktop/debian/changelog) && \
-	  git -C '$(TOP)' archive HEAD packages/caramos-ota $$desktop | tar -x -C "$$tree" && \
-	  stamped=$$(python3 -I '$(TOP)/tools/build/stamp_test_build.py' --tree "$$tree" --n '$(TEST_N)') && \
-	  printf '%s\n' "$$stamped" && \
-	  version=$$(sed -n 's/^caramos-ota //p' <<<"$$stamped") && \
-	  if [[ "$$version" != *'~test$(TEST_N)-0caramos1' ]]; then \
-	    echo "Error: could not stamp ~test$(TEST_N) on the copy of debian/changelog" >&2; exit 1; fi && \
-	  cd "$$tree/packages/caramos-ota" && \
-	  echo "Building caramos-ota $$version (a copy of HEAD) for ppa:vietnamlinuxfamily/caram-os-test" && \
-	  dpkg-buildpackage -S -us -uc -d && \
-	  changes="../caramos-ota_$${version}_source.changes" && \
-	  if [[ ! -f "$$changes" ]]; then echo "Error: dpkg-buildpackage wrote no $$changes" >&2; exit 1; fi && \
-	  changes_version=$$(sed -n 's/^Version: //p' "$$changes") && \
-	  if [[ "$$changes_version" != *~test* ]]; then \
-	    echo "Error: $$changes is version $$changes_version, without ~test: only test builds go here" >&2; exit 1; fi && \
-	  source=$$(sed -n 's/^Source: //p' "$$changes") && \
-	  if [[ "$$source" != caramos-ota ]]; then \
-	    echo "Error: $$changes is the source $$source, not caramos-ota" >&2; exit 1; fi && \
-	  if python3 -I '$(CURDIR)/tools/test-ppa-exists.py'; then ppa=0; else ppa=$$?; fi && \
-	  if [[ "$$ppa" == 1 ]]; then \
-	    echo 'Error: ppa:vietnamlinuxfamily/caram-os-test does not exist yet: the owner creates it first' >&2; exit 1; fi && \
-	  if [[ "$$ppa" != 0 ]]; then \
-	    echo 'Error: Launchpad did not answer about ppa:vietnamlinuxfamily/caram-os-test: try again later' >&2; \
-	    exit 1; fi && \
-	  echo "Signing $$changes with $(GPG_KEY)" && \
-	  debsign -k'$(GPG_KEY)' "$$changes" && \
-	  echo "Uploading $$changes to ppa:vietnamlinuxfamily/caram-os-test" && \
-	  dput -c /etc/dput.cf ppa:vietnamlinuxfamily/caram-os-test "$$changes"
-
-release:
-	python3 -I '$(TOP)/tools/unconfirmed_copyright.py'
-	@test -n '$(VERSION)' || { echo 'Usage: make release VERSION=1.0.17' >&2; exit 2; }
-	./tools/prepare-release.py '$(VERSION)'
-	./tools/prepare-release.py --check '$(VERSION)'
-	$(MAKE) compile
-	$(MAKE) validate
-	PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=usr/lib/python3/dist-packages python3 -m unittest discover -s tests -v
-	$(MAKE) build
-	$(MAKE) source
-	$(MAKE) gpg-unlock
-	$(MAKE) upload
+	python3 -I '$(TOP)/tools/release/upload.py' caramos-ota --ppa test --n '$(N)' --key '$(GPG_KEY)'

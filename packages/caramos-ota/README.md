@@ -34,7 +34,7 @@
    của người đó (`caramos_ota_update/deferred.py`), để migration vẫn là `"anytime"`. Xem `caramos_ota/auto_update.py`
    và `MIGRATIONS.md`. Cùng bước đăng nhập ấy cho người được LightDM đăng nhập tự động một chùm chìa khoá không mật khẩu
    làm mặc định (`caramos_ota_update/autologin_keyring.py`), để Zalo, Lark giữ đăng nhập.
-10. Local `make compile`, `make validate`, `make build` không cần `VERSION`. Chỉ `make release VERSION=x.y.z` nhận product version.
+10. Local `make compile`, `make validate`, `make build` không cần `VERSION`. Chỉ `make prepare-release VERSION=x.y.z` nhận product version.
 
 ---
 
@@ -382,11 +382,11 @@ Kỳ vọng chung:
 4. Chạy local compile/validate/build không truyền `VERSION`.
 5. Test VM bằng ledger flow.
 6. Maintainer chọn product version tại thời điểm release.
-7. Chạy release package bằng:
+7. Đóng số trên nhánh phát hành, rồi làm tiếp theo [docs/release-process.md](../../docs/release-process.md):
 
 ```bash
 cd packages/caramos-ota
-make release VERSION=x.y.z
+make prepare-release VERSION=x.y.z
 ```
 
 8. Sau khi PPA publish, test install/upgrade từ VM hoặc máy cũ.
@@ -467,7 +467,7 @@ Nếu cần rollback thật, mỗi migration phải có `rollback(context)` riê
 - [ ] `caramos-ota --check` không chạy migration, không cài gói CaramOS mới, không nâng gói quá số trong danh sách của bản.
 - [ ] `caramos-ota-update --dry-run` không sửa hệ thống.
 - [ ] Migration lỗi thì fail closed, không đoán target.
-- [ ] Release thật dùng `make release VERSION=x.y.z`.
+- [ ] Release thật đóng số bằng `make prepare-release VERSION=x.y.z` và lên PPA bằng `make upload` từ commit của tag.
 
 ---
 
@@ -493,4 +493,4 @@ PPA/APT
   = nguồn package thật
 ```
 
-Muốn phát hành OTA mới thì thêm timestamp migration schema 2, test local/VM không truyền version, rồi maintainer chạy `make release VERSION=x.y.z` khi đóng product release.
+Muốn phát hành OTA mới thì thêm timestamp migration schema 2, test local/VM không truyền version, rồi maintainer chạy `make prepare-release VERSION=x.y.z` khi đóng product release.

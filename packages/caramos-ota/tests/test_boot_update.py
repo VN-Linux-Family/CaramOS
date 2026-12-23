@@ -1622,16 +1622,21 @@ class HandoverStateTests(unittest.TestCase):
         self.assertEqual(handover.BEGUN, auto_update.HANDOVER_BEGUN)
 
     def test_a_handover_that_ended_takes_its_record_away(self) -> None:
+        """And what the preparation left, the downloaded files among it: the runner only records the step then."""
+
         begun, done = self.tmp / "handover-begun", self.tmp / "done"
         with mock.patch.object(handover, "BEGUN", begun), \
+                mock.patch.object(handover_download, "forget", side_effect=lambda: self.assertTrue(begun.exists())), \
                 mock.patch("caramos_ota_update.seed.runs_on_packages", side_effect=lambda: done.exists()):
             self.assertFalse(auto_update.finish_ended_handover())
             begun.write_text("{}", encoding="utf-8")
             self.assertFalse(auto_update.finish_ended_handover())
             self.assertTrue(begun.exists())
+            handover_download.forget.assert_not_called()
             done.touch()
             self.assertTrue(auto_update.finish_ended_handover())
             self.assertFalse(begun.exists())
+            handover_download.forget.assert_called_once()
 
 
 class BootRunHandoverTests(StateCase):

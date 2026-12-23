@@ -1,3 +1,11 @@
+caramos-ota (1.6.0.1-0caramos2) noble; urgency=high
+
+  * Rebuild of 1.6.0.1: Launchpad could not build 0caramos1. The test of the
+    CaramOS Looks key ran gpg without a home folder of its own, and there is
+    none on Launchpad. Nothing changes on a computer.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 18:15:48 +0700
+
 caramos-ota (1.6.0.1-0caramos1) noble; urgency=high
 
   * CaramOS 1.6.0.1: fixes for faults of 1.6.0, no migration, no new ISO.

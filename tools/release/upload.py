@@ -144,6 +144,7 @@ PATH_FILTERED = {
     "artwork.yml": "caramos-artwork source package, built like Launchpad + lintian, and its tests",
     "adoption-tables.yml": "tables",
     "diversion-sweeps.yml": "dpkg cut short at every command, all sweeps",
+    "handover.yml": "the handover against the real apt and dpkg, all cases",
 }
 # The workflows with `workflow_dispatch`, which `gh workflow run` can start.
 BY_HAND = frozenset({"pr-checks.yml", "build.yml", *PATH_FILTERED})
@@ -863,8 +864,8 @@ class _Checks:
         if self.main:
             code, output = self.world.run(["python3", "-I", "tools/unconfirmed_copyright.py"], self.tree())
             if code != 0:
-                self.refuse(5, f"tools/unconfirmed_copyright.py exits {code}: a picture whose source is not "
-                               f"confirmed is in the release\n{_tail(output)}")
+                self.refuse(5, f"tools/unconfirmed_copyright.py exits {code}: the source of a picture in the "
+                               f"release is neither confirmed nor accepted, or the check has an error\n{_tail(output)}")
         if job.source == "caramos-artwork":
             folder = self.tree() / "packages" / job.folder
             code, output = self.world.run(["python3", "-I", "tools/vendor.py", "check", "vendor"], folder)

@@ -9,6 +9,7 @@ apt, reads this computer's dpkg or reaches a network.
 
 from __future__ import annotations
 
+import errno
 import functools
 import json
 import math
@@ -138,6 +139,7 @@ class Computer:
         self.decide = mock.Mock(return_value=Decision(True))
         self.shortages: list[diskspace.Shortage] = []
         self.boot_read_only = False
+        self.boot_without_links = False
         self.dpkg_cannot_tell: set[str] = set()
         self.commands: list[list[str]] = []
         self.logged: list[str] = []
@@ -219,6 +221,7 @@ class Computer:
             mock.patch.object(handover, "source_state", functools.partial(handover.source_state, root=root)),
             mock.patch.object(handover, "begun", functools.partial(handover.begun, root=root)),
             mock.patch.object(handover, "boot_read_only", lambda root=root: self.boot_read_only),
+            mock.patch.object(handover, "boot_without_links", lambda root=root: self.boot_without_links),
             mock.patch.object(handover, "room", lambda installs, **_: list(self.shortages)),
             mock.patch.object(handover, "log_info", self.logged.append),
             mock.patch.object(handover, "log_warn", self.logged.append),
@@ -726,6 +729,29 @@ class BootTests(HandoverTestCase):
         with mock.patch.object(handover.os, "access", access):
             self.assertTrue(handover.boot_read_only(root))
         self.assertEqual([str(root / "boot")], asked)
+
+    def test_a_boot_without_hard_links_waits(self) -> None:
+        """With a code of its own: the statistics count these computers, and the person reads what to do."""
+
+        computer = self.computer()
+        computer.boot_without_links = True
+        self.assertEqual(handover.Wait("boot-fat", "/boot has no hard links"), computer.check())
+        computer.boot_read_only = True      # that can pass
+        self.assertEqual(handover.Wait("disk", "/boot read-only"), computer.check())
+
+    def test_boot_without_links(self) -> None:
+        root = self.tmp / "root"
+        self.assertFalse(handover.boot_without_links(root), "no /boot at all")
+        boot = root / "boot"
+        boot.mkdir(parents=True)
+        self.assertFalse(handover.boot_without_links(root))
+        for number, answer in ((errno.EPERM, True), (errno.EOPNOTSUPP, True), (errno.ENOSPC, False)):
+            with self.subTest(error=errno.errorcode[number]), \
+                    mock.patch.object(handover.os, "link", side_effect=OSError(number, os.strerror(number))):
+                self.assertEqual(answer, handover.boot_without_links(root))
+        with mock.patch.object(handover.tempfile, "mkdtemp", side_effect=OSError(errno.EPERM, "chattr +i")):
+            self.assertFalse(handover.boot_without_links(root))
+        self.assertEqual([], list(boot.iterdir()))
 
 
 class RowTests(HandoverTestCase):

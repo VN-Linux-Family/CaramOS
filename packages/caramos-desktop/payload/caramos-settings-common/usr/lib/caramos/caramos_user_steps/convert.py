@@ -130,7 +130,7 @@ def places(session: Session) -> list[Path]:
     config = session.config_home
     folders = [config / DCONF_DATABASE.parent, config / XFCONF_FOLDER]
     entries = [config / SPICES, config / PANEL, session.home.joinpath(*SAVED_IN), session.home / MINT_LOOK,
-               state_folder(session.home, session.environ), *input_method.places(session)]
+               session.home / NO_MINT_WELCOME, state_folder(session.home, session.environ), *input_method.places(session)]
     return ([Path(os.path.realpath(folder)) for folder in folders]
             + [Path(os.path.realpath(entry.parent), entry.name) for entry in entries])
 

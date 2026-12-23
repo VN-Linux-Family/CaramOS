@@ -24,8 +24,8 @@ import os
 import re
 import shutil
 import signal
+import subprocess
 import sys
-import time
 import traceback
 import types
 import unittest
@@ -39,7 +39,7 @@ from aptrepo import UBUNTU
 from fakepkg import make_deb
 from harness import pool_workers
 from test_whole import CARAMOS, PERSONS_LOTUS
-from whole import CACHE, CONVERT, FLAG, MARK, STARTED, Whole, differences, fresh_folder, ours
+from whole import CACHE, CONVERT, FLAG, MARK, STARTED, Whole, differences, fresh_folder, ours, processes
 
 from caramos_convert import cut, engine, finish, locks
 
@@ -209,22 +209,23 @@ def as_before(before: dict, after: dict) -> list[str]:
 
 
 class TooLong(Exception):
-    pass
-
-
-def _too_long(*_: object) -> None:
-    raise TooLong
+    """With what ran at that moment (whole.processes)."""
 
 
 def try_cut(folder: Path, name: str, given: dict, where: str | int) -> dict:
     """Cut there, and go on until the computer is through: what was wrong, in words. At most TRY_LIMIT seconds."""
-    previous = signal.signal(signal.SIGALRM, _too_long)
+    base = (folder_of(folder, name) / re.sub("[ :]", "-", str(where))).resolve()
+
+    def too_long(*_: object) -> None:
+        # Here, where nothing has been ended yet.
+        raise TooLong("what runs:\n" + "\n".join(processes(base, os.getpid())))
+
+    previous = signal.signal(signal.SIGALRM, too_long)
     signal.alarm(TRY_LIMIT)
     try:
         return _try_cut(folder, name, given, where)
     except TooLong:
-        hung = "".join(traceback.format_exc().splitlines(keepends=True)[-12:])
-        base = (folder_of(folder, name) / re.sub("[ :]", "-", str(where))).resolve()
+        hung = traceback.format_exc()
         # The engine, a fork in a process group of its own, and what it started.
         with contextlib.suppress(OSError, ValueError):
             os.killpg(int((base / "engine").read_text(encoding="ascii")), signal.SIGKILL)
@@ -396,17 +397,29 @@ class CutTests(unittest.TestCase):
 
 class LimitTests(unittest.TestCase):
     def test_a_cut_that_hangs_is_named(self) -> None:
+        """With the whole way to the call that waits, and what runs of the computer: here a program that somebody started
+        and left, which holds the pipe that the call reads."""
+        folder = fresh_folder(self.addCleanup, "caramos-convert-cuts-")
+        base = (folder_of(folder, "22.3") / "journal-1").resolve()
+
         def hangs(*_: object) -> dict:
-            time.sleep(30)
+            subprocess.run(["sh", "-c", "sleep 30 &"], env=os.environ | {"QA_COMPUTER": str(base)}, capture_output=True,
+                           check=False)
             return {}
 
-        folder = fresh_folder(self.addCleanup, "caramos-convert-cuts-")
         with unittest.mock.patch.object(sys.modules[__name__], "_try_cut", hangs), \
                 unittest.mock.patch.object(sys.modules[__name__], "TRY_LIMIT", 1):
             found = try_cut(folder, "22.3", {}, "journal:1")
         self.assertEqual((found["scenario"], found["where"], found["killed"]), ("22.3", "journal:1", False))
-        self.assertIn("not through after 1 s", found["wrong"][0])
-        self.assertIn("in hangs", found["wrong"][0])
+        words, = found["wrong"]
+        self.assertIn("not through after 1 s", words)
+        for where in ("in try_cut", "in hangs", "in communicate"):
+            self.assertIn(where, words)
+        held = re.search(r"^ *\d+ S \S+ sleep 30, pipes 1=(pipe:\[\d+\]) 2=pipe:\[\d+\]$", words, re.MULTILINE)
+        self.assertIsNotNone(held, words)
+        # The other end, at the one who waits.
+        self.assertRegex(words, rf"(?m)^{os.getpid()} .* \d+={re.escape(held[1])}")
+        self.assertEqual(processes(base), [])
 
 
 class NothingUnpackedTests(unittest.TestCase):

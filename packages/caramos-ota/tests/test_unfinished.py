@@ -474,6 +474,20 @@ class SetTests(Machine):
         self.assertEqual((True, {}), self.repair())
         self.assertIn("install", [step[0] for step in self.changes()])
 
+    def test_in_a_begun_handover_mints_package_is_ours_to_repair(self) -> None:
+        """The handover brings mint-meta-xfce back with the plugin that caramos-settings-xfce needs; the plugin's
+        unpack failed. Nobody else would bring it in, and apt refuses every install until it is there."""
+
+        self.cut("iU", "caramos-settings-common")
+        self.dpkg["mint-meta-xfce"] = ("iU", "2025.12.15")
+        self.check = check_output("caramos-desktop-cinnamon : Depends: caramos-settings-common (= 1)",
+                                  "mint-meta-xfce : Depends: xfce4-whiskermenu-plugin")
+        self.fix = Simulation(True, {**self.fix.installs, "xfce4-whiskermenu-plugin": "2.8.3"}, frozenset())
+        for begun in (False, True):
+            with self.subTest(begun=begun), mock.patch.object(auto_update, "handover_begun", lambda: begun):
+                self.assertEqual((True, {}), self.repair())
+                self.assertEqual(begun, "install" in [step[0] for step in self.changes()], self.logged)
+
     def test_it_waits_for_the_next_release(self) -> None:
         """The PPA offers the next release: above the list; with caramos-ota and the PPA free it is fine, so its
         packages go in with caramos-ota's next version, a new Ubuntu dependency too, but not caramos-ota itself."""

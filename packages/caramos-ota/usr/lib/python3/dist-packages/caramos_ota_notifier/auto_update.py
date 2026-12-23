@@ -433,7 +433,7 @@ CLOCK_AHEAD = timedelta(days=1)
 # Update Center opened at every login, also for somebody who had locked a version on purpose (plan 4b, Task 8). The
 # week belongs to what the person has to do (_to_do), not to the update: a newer version behind the same hold is no
 # news, another held package is; and a day on which the battery was the reason does not start it anew.
-WAITS_FOR_YOU = frozenset({auto_update.DISK, auto_update.PPA_DISABLED, auto_update.HELD})
+WAITS_FOR_YOU = frozenset({auto_update.DISK, auto_update.PPA_DISABLED, auto_update.HELD, auto_update.BOOT_FAT})
 WAITING_NOTICE_DAYS = 3
 WAITING_FOR_YOU_DAYS = 7
 LOGIN_SILENT = "silent"
@@ -603,6 +603,8 @@ def _for_you_sentence(reason: str, detail: str) -> str:
                         "installing.", len(names)) % ", ".join(names)
     if reason == auto_update.PPA_DISABLED:
         return ui.waiting_text(reason)
+    if reason == auto_update.BOOT_FAT:
+        return _("The boot partition (/boot) of this computer is formatted as FAT, so this update cannot be installed.")
     return ""
 
 

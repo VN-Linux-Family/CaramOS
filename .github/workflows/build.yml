@@ -73,10 +73,10 @@ jobs:
           # packages/caramos-app-center is the VN-Linux-Family/CaramOS-app-center repository.
           submodules: true
 
-      # A release tag builds no ISO, and so uploads nothing, while a picture's source is not confirmed (TC-PKG-14):
-      # for whoever left out `check-release` (docs/release-process.md). It fails as well when a copyright file it
+      # A release tag builds no ISO, and so uploads nothing, while a picture's source is neither confirmed nor accepted
+      # (TC-PKG-14): for whoever left out `check-release` (docs/release-process.md). It fails as well when a file it
       # reads is missing or unreadable (tools/unconfirmed_copyright.py).
-      - name: No release with a picture whose source is not confirmed
+      - name: No release with a picture whose source is neither confirmed nor accepted
         if: startsWith(github.ref, 'refs/tags/v')
         run: python3 -I tools/unconfirmed_copyright.py
 

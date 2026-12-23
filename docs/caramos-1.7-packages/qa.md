@@ -362,7 +362,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-PKG-14** (P0 · CI · GĐ2) Hình chưa rõ nguồn không vào bản phát hành (22/12/2026).
   - Vì sao: ISO phát hành dựng từ tag, trước khi có gì lên PPA, và không gọi `make source`. Chỉ kiểm ở `make source` thì hình đã ra công chúng rồi mới bị chặn.
   - Bước: chạy `tools/unconfirmed_copyright.py` của `caramos-desktop`. Rồi làm theo các bước phát hành 1.7.x trong `docs/release-process.md` với một số không có `~test`: `check-release`; bước kiểm trong `build.yml` của tag `v*`; `make source`.
-  - Mong đợi: khi còn mục `License: unconfirmed` (năm hình nền, hình hoa sen của menu khởi động từ USB trong `assets/grub/`, và từ 23/12/2026 thêm hình nền slideshow của trình cài đặt, tới khi anh cho biết nguồn), công cụ in mỗi hình một dòng và thoát với mã 1. Cả ba chỗ đều dừng; chỗ đầu nằm trước bước gắn tag, và trong `build.yml` bước kiểm đứng trước bước dựng ISO và mọi bước tải lên. Bản thử `~test`, ISO của nhánh và CI của PR vẫn dựng được. Hết các mục đó thì cả ba chạy bình thường.
+  - Mong đợi: khi còn mục `License: unconfirmed` (năm hình nền, hình hoa sen của menu khởi động từ USB trong `assets/grub/`, và từ 23/12/2026 thêm hình nền slideshow của trình cài đặt, tới khi anh cho biết nguồn), công cụ in mỗi hình một dòng và thoát với mã 1. Cả ba chỗ đều dừng; chỗ đầu nằm trước bước gắn tag, và trong `build.yml` bước kiểm đứng trước bước dựng ISO và mọi bước tải lên. Bản thử `~test`, ISO của nhánh và CI của PR vẫn dựng được. Hết các mục đó thì cả ba chạy bình thường. Từ 23/12/2026, 33 hình có tên trong `tools/unconfirmed_accepted.tsv` vẫn được in ra nhưng không dừng bản phát hành nữa (chủ dự án đồng ý, sẽ thay sau); hình khác chưa rõ nguồn thì vẫn dừng.
 
 ### 5.2 MS – Script của gói (chạy bằng ms-harness)
 
@@ -794,7 +794,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 
 - **TC-REP-01** (P0 · VM · GĐ4a, 4b) Các trạng thái được báo đúng.
   - Bước: chạy qua các trạng thái "chờ" (GĐ4a: các mã của cổng phát dần; GĐ4b: từng lý do ở HO-04..11 và HO-27), "xong", và "lỗi" bằng cách cho preinst của gói thử thoát lỗi (biến `QA_FAIL_AT=preinst` trong gói thử).
-  - Mong đợi: báo cáo dùng trường `wait` đang có. Khi chờ, `wait` là mã lý do (`rollout`, `rollout-unreachable`, `not-published`, `not-downloaded`, `ppa-disabled`, `held`, `disk`, `apt-busy`, `overlayroot`, `in-use`...). Khi lỗi, `wait` là `failed`. Khi xong, không có `wait` và `version` là bản mới. Không có trường mới nào khác.
+  - Mong đợi: báo cáo dùng trường `wait` đang có. Khi chờ, `wait` là mã lý do (`rollout`, `rollout-unreachable`, `not-published`, `not-downloaded`, `ppa-disabled`, `held`, `boot-fat`, `disk`, `apt-busy`, `overlayroot`, `in-use`...). Khi lỗi, `wait` là `failed`. Khi xong, không có `wait` và `version` là bản mới. Không có trường mới nào khác.
 - **TC-REP-02** (P0 · VM · GĐ4a) Không có thông tin cá nhân.
   - Mong đợi: nội dung gửi đi chỉ có các trường đã liệt kê. Không có đường dẫn, tên người dùng, tên máy, IP nội bộ, log.
 - **TC-REP-03** (P0 · VM · GĐ4a) Dòng chữ trong `stats.conf` mô tả đúng những gì được gửi, kể cả các mã chờ mới.

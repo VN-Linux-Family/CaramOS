@@ -2,7 +2,8 @@
 (TC-PKG-14; plan-phase-2c.md, Task 4).
 
 PayloadTests read payload/caramos-branding/; DebTests read the built caramos-branding .deb and install it in a fake root;
-UnconfirmedTests run tools/unconfirmed_copyright.py on the repository's copyright files and on copies of them;
+UnconfirmedTests run tools/unconfirmed_copyright.py on the repository's copyright files and on copies of them, with its
+list of the pictures the owner accepted (tools/unconfirmed_accepted.tsv);
 CreditsTests look for folders of caramos-ota with a CREDITS or COPYING and no stanza of their own.
 """
 
@@ -28,6 +29,7 @@ PACKAGE_DIR = Path(__file__).resolve().parents[1]
 TOP = PACKAGE_DIR.parents[1]
 PAYLOAD = PACKAGE_DIR / "payload/caramos-branding"
 TOOL = TOP / "tools/unconfirmed_copyright.py"
+ACCEPTED = TOP / "tools/unconfirmed_accepted.tsv"
 MINT_LOGOS = Path(__file__).resolve().parent / "data/15-mint-logos.overwrite"
 ADJUSTMENTS = "usr/share/linuxmint/adjustments"
 OURS = "20-caramos.overwrite"
@@ -74,6 +76,8 @@ UNCONFIRMED = {
     "assets/grub/copyright: background.png",
     "config/copyright: screenshots/bg.png",
 }
+NOT_CONFIRMED = ": source not confirmed"
+TAKEN = f"{NOT_CONFIRMED}, accepted until it is replaced"
 OTA = TOP / "packages/caramos-ota"
 # A file that says whose work a folder holds. credits.json is CaramOS Looks' list.
 NOTE_RE = re.compile(r"(?:credits|copying|licen[cs]e|notice|authors)(?:[-.](?!py$).*)?", re.IGNORECASE)
@@ -183,6 +187,17 @@ def without_stanza(package: Path) -> list[str]:
         if folder not in missing and not all((stanza_of(text, name) or "").startswith(f"{folder}/") for name in files):
             missing.append(folder)
     return missing
+
+
+def accepted_entries(text: str) -> list[str]:
+    """The lines of the list of accepted pictures that name one."""
+    return [line for line in text.splitlines() if not line.startswith("#")]
+
+
+def without_entries(path: Path) -> None:
+    """Leave only the comment lines of a copy of the list: nothing is accepted."""
+    path.write_text("".join(line for line in path.read_text(encoding="utf-8").splitlines(True)
+                            if line.startswith("#")), encoding="utf-8")
 
 
 def run_tool(*args: str, cwd: Path | None = None, tool: Path = TOOL) -> subprocess.CompletedProcess[str]:
@@ -510,9 +525,128 @@ class UnconfirmedTests(unittest.TestCase):
         return result.stdout.splitlines()
 
     def test_unconfirmed_is_reported(self) -> None:
+        # Every one is printed, and the owner accepted them all (23/12/2026): no release stops for them.
         result = run_tool(cwd=Path("/"))
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertEqual(sorted(self.lines(result)), sorted(f"{entry}: source not confirmed" for entry in UNCONFIRMED))
+        self.assertEqual((result.returncode, result.stderr), (0, ""), result.stdout)
+        self.assertEqual(sorted(self.lines(result)), sorted(f"{entry}{TAKEN}" for entry in UNCONFIRMED))
+
+    def test_the_list_says_who_decided(self) -> None:
+        text = ACCEPTED.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("# "))
+        comments = " ".join(line.lstrip("# ") for line in text.splitlines() if line.startswith("#"))
+        self.assertIn("the owner of the project, 23/12/2026: released as they are, to be replaced later", comments)
+        self.assertEqual(sorted(line.replace("\t", ": ") for line in accepted_entries(text)), sorted(UNCONFIRMED))
+
+    def test_a_picture_that_is_not_accepted_stops(self) -> None:
+        # Each line of the list lets one picture pass and no other.
+        tree, tool = self.tree()
+        accepted = tree / "tools" / ACCEPTED.name
+        text = accepted.read_text(encoding="utf-8")
+        for line in accepted_entries(text):
+            with self.subTest(line=line):
+                accepted.write_text(text.replace(f"{line}\n", ""), encoding="utf-8")
+                result = run_tool(tool=tool)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                entry = line.replace("\t", ": ")
+                stopping = [found for found in self.lines(result) if not found.endswith(TAKEN)]
+                self.assertEqual(stopping, [f"{entry}{NOT_CONFIRMED}"])
+                self.assertEqual(self.lines(result)[-1], stopping[0])  # last: the end of a long output is what is read
+                self.assertEqual(len(self.lines(result)), len(UNCONFIRMED))
+                self.assertIn("Error: 1 pictures or files", result.stderr)
+        without_entries(accepted)
+        result = run_tool(tool=tool)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertEqual(sorted(self.lines(result)), sorted(f"{entry}{NOT_CONFIRMED}" for entry in UNCONFIRMED))
+
+    def test_a_name_counts_only_in_its_own_file(self) -> None:
+        # The same path in another copyright file, and one that only begins or ends like an accepted one.
+        tree, tool = self.tree()
+        record = tree / "assets/grub/copyright"
+        text = record.read_text(encoding="utf-8")
+        for path in ("screenshots/bg.png", "background.png.bak", "x/background.png", "Background.png", "*.png"):
+            with self.subTest(path=path):
+                record.write_text(f"{text}\nFiles: {path}\nCopyright: unconfirmed\nLicense: unconfirmed\n",
+                                  encoding="utf-8")
+                result = run_tool(tool=tool)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn(f"assets/grub/copyright: {path}{NOT_CONFIRMED}", self.lines(result))
+
+    def test_a_line_that_is_not_needed_any_more(self) -> None:
+        tree, tool = self.tree()
+        accepted = tree / "tools" / ACCEPTED.name
+        text = accepted.read_text(encoding="utf-8")
+        number = text.splitlines().index("config/copyright\tscreenshots/bg.png") + 1
+        record = tree / "config/copyright"
+        before = record.read_text(encoding="utf-8")
+        for change, after in (
+                ("it got a source", re.sub(r"^(License|Copyright): unconfirmed$", r"\1: GPL-3+", before,
+                                           flags=re.MULTILINE)),
+                ("it was renamed", before.replace("Files: screenshots/bg.png", "Files: screenshots/new.png"))):
+            with self.subTest(change=change):
+                self.assertNotEqual(after, before)
+                record.write_text(after, encoding="utf-8")
+                result = run_tool(tool=tool)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertIn(f"Error: tools/{ACCEPTED.name}: line {number}: config/copyright: screenshots/bg.png",
+                              result.stderr)
+                self.assertIn("delete this line", result.stderr)
+                self.assertEqual(result.stderr.count("delete this line"), 1)
+                # With FILE arguments the other files are not read: nothing is known about their lines.
+                self.assertEqual(run_tool(str(tree / "assets/grub/copyright"), tool=tool).returncode, 0)
+        record.write_text(before, encoding="utf-8")
+        self.assertEqual(run_tool(tool=tool).returncode, 0)
+        # A file that cannot be read says nothing about its pictures: no line is called needless.
+        record.write_text("nothing\n", encoding="utf-8")
+        result = run_tool(tool=tool)
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("delete this line", result.stderr)
+
+    def test_the_list_must_be_there_and_exact(self) -> None:
+        tree, tool = self.tree()
+        accepted = tree / "tools" / ACCEPTED.name
+        good = accepted.read_bytes()
+        confirmed = str(self.copy("Files: a.png\nCopyright: me\nLicense: GPL-3+\n"))
+        entry = b"config/copyright\tscreenshots/bg.png\n"
+        self.assertIn(entry, good)
+        for problem, data in (
+                ("missing", None), ("not UTF-8", good + b"# \xff\n"), ("a byte order mark", b"\xef\xbb\xbf" + good),
+                ("twice", good + entry), ("an empty line", good + b"\n"),
+                ("no tab", good + b"config/copyright a.png\n"),
+                ("one field", good + b"config/copyright\n"), ("no path", good + b"config/copyright\t\n"),
+                ("no file", good + b"\ta.png\n"), ("three fields", good + b"config/copyright\ta.png\twhy\n"),
+                ("a space", good + b"config/copyright\ta.png \n"), ("a carriage return", good.replace(b"\n", b"\r\n")),
+                ("a pattern", good + b"config/copyright\tscreenshots/*\n"),
+                ("a pattern", good + b"config/copyright\tscreenshots/bg.pn?\n"),
+                ("a pattern", good + b"config/*\tscreenshots/bg.png\n")):
+            with self.subTest(problem=problem, data=data and data[-50:]):
+                accepted.unlink(missing_ok=True)
+                if data is not None:
+                    accepted.write_bytes(data)
+                # With FILE arguments as well, also when nothing in them is unconfirmed.
+                for args in ((), (confirmed,)):
+                    result = run_tool(*args, tool=tool)
+                    self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                    self.assertIn(f"Error: tools/{ACCEPTED.name}: ", result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    self.assertNotIn("delete this line", result.stderr)
+        accepted.unlink()
+        accepted.mkdir()  # a folder is no file
+        self.assertEqual(run_tool(tool=tool).returncode, 2)
+
+    def test_accepted_with_file_arguments(self) -> None:
+        # The repository's own file counts as itself however it is written; one of the same name elsewhere does not.
+        for name, cwd in (("config/copyright", TOP), (str(TOP / "config/copyright"), Path("/")),
+                          ("../config/copyright", TOP / "tools")):
+            with self.subTest(name=name):
+                result = run_tool(name, cwd=cwd)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.lines(result), [f"{name}: screenshots/bg.png{TAKEN}"])
+        elsewhere = self.copy("").parent
+        (elsewhere / "config").mkdir()
+        shutil.copy2(TOP / "config/copyright", elsewhere / "config/copyright")
+        result = run_tool("config/copyright", cwd=elsewhere)
+        self.assertEqual((result.returncode, self.lines(result)),
+                         (1, [f"config/copyright: screenshots/bg.png{NOT_CONFIRMED}"]))
 
     def test_copies_with_a_licence_pass(self) -> None:
         tmp = tempfile.TemporaryDirectory(prefix="caramos-unconfirmed-")
@@ -657,9 +791,7 @@ class UnconfirmedTests(unittest.TestCase):
     def test_repository_files_parse(self) -> None:
         # Every copyright file the tool reads is one it can vouch for: the only output is the list of reports.
         result = run_tool()
-        self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertNotIn("Error: packages", result.stderr)
-        self.assertNotIn("Error: assets", result.stderr)
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
 
     def test_caramos_ota_ships_the_same_wallpapers(self) -> None:
         for name, checksum in WALLPAPERS.items():
@@ -667,12 +799,13 @@ class UnconfirmedTests(unittest.TestCase):
                 self.assertEqual(sha256(TOP / "packages/caramos-ota" / OTA_WALLPAPERS / name), checksum)
 
     def tree(self) -> tuple[Path, Path]:
-        """A copy of the tool and of every file it reads; (top, tool)."""
+        """A copy of the tool, its list and every copyright file it reads; (top, tool)."""
         tmp = tempfile.TemporaryDirectory(prefix="caramos-unconfirmed-tree-")
         self.addCleanup(tmp.cleanup)
         tree = Path(tmp.name)
         (tree / "tools").mkdir()
         shutil.copy2(TOOL, tree / "tools")
+        shutil.copy2(ACCEPTED, tree / "tools")
         for name in default_copyright():
             (tree / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(TOP / name, tree / name)
@@ -681,7 +814,7 @@ class UnconfirmedTests(unittest.TestCase):
     def test_default_files_must_be_there(self) -> None:
         tree, tool = self.tree()
         self.assertEqual(default_copyright(tree), default_copyright())
-        self.assertEqual(run_tool(tool=tool).returncode, 1)
+        self.assertEqual(run_tool(tool=tool).returncode, 0)
         # A stanza file of copyright.d is found by its name; the copyright files must be there.
         for name in (name for name in default_copyright() if "/copyright.d/" not in name):
             with self.subTest(missing=name):
@@ -722,8 +855,10 @@ class UnconfirmedTests(unittest.TestCase):
         self.assertIn("packages/new-package/debian/copyright.d/10-x: y.png: source not confirmed",
                       self.lines(run_tool(tool=tool)))
         # A folder of patches over somebody else's source (fcitx5, opensc) has no debian/ and is not read.
+        shutil.rmtree(stanzas)
+        self.assertEqual(run_tool(tool=tool).returncode, 0)
         (tree / "packages/patches-only").mkdir()
-        self.assertEqual(run_tool(tool=tool).returncode, 1)
+        self.assertEqual(run_tool(tool=tool).returncode, 0)
 
     def test_the_answer_does_not_depend_on_the_submodule(self) -> None:
         # The ISO build of a tag checks the App Center's submodule out, a plain clone does not: a licence name that this

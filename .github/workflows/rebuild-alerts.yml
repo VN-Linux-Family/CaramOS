@@ -56,7 +56,7 @@ jobs:
             echo "Mỗi dòng là một bản sẽ đè bản vá của CaramOS trên máy. Dòng \"pinned at 700\" là bản trong \`upstream\` của Mint: bản đó thắng dù số bản thấp hơn."
             echo "Dòng \"proposed, machines never use it\" chỉ để biết trước, máy không lấy từ đó."
             echo "Dựng lại gói trên bản mới đó (hoặc bỏ gói), theo README của gói trong \`packages/\`, đưa lên PPA, rồi đóng issue này."
-            echo "Cách đọc và cách chạy lại: mục \"rebuild-alerts\" trong \`tools/qa/README.md\` của nhánh \`caramos-1.7-packages\`."
+            echo "Cách đọc và cách chạy lại: mục \"rebuild-alerts\" trong \`tools/qa/README.md\`."
             echo
             echo "${marker}"
           } > body.md

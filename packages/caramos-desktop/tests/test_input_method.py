@@ -1,7 +1,7 @@
 """The input method (plan-phase-2c Task 9): Fcitx 5 and Lotus from caramos-settings-common, one Lotus source on a machine
 (TC-MS-21), and the unit that turns the Lotus server on for every account.
 
-FilesTests compares the payload with the constants of caramos-ota's migrations, hook 0150 and the overlay; two of the
+FilesTests compares the payload with the constants of caramos-ota's migrations and the files of the 1.x ISOs; two of the
 files have more since then, for a computer that is being converted from Linux Mint (plan-phase-3 Task 7). What they do
 is tested in test_user_steps_converting.py and test_user_steps_input_method.py. The others
 install packages whose scripts tools/maintscripts.py composed from the real area files
@@ -33,10 +33,7 @@ from harness import KILLED, UNATTENDED, FakeRoot, debs, ota_deb, require_tools
 PACKAGE = "caramos-settings-common"
 PAYLOAD = PACKAGE_DIR / "payload" / PACKAGE
 AREA = PACKAGE_DIR / "debian" / f"{PACKAGE}.d"
-REPO = PACKAGE_DIR.parents[1]
 OTA_PACKAGES = PACKAGE_DIR.parent / "caramos-ota/usr/lib/python3/dist-packages"
-HOOK = REPO / "config/hooks/live/0150-fcitx5-lotus.hook.chroot"
-OVERLAY = REPO / "config/includes.chroot"
 
 SOURCE = "/etc/apt/sources.list.d/fcitx5-lotus.list"
 KEY = "/etc/apt/keyrings/fcitx5-lotus.gpg"
@@ -285,31 +282,24 @@ class FilesTests(unittest.TestCase):
                 self.assertTrue(sha256(shipped(path)).startswith(expected), sha256(shipped(path)))
 
     def test_contents_are_the_migrations(self) -> None:
-        """Every file is what 1.x writes, with only the two paths of the programs replaced. The two of CHANGED have
-        tests of their own."""
+        """Every file that a migration writes on 1.x is what it writes, with only the paths of the programs replaced. The
+        two of CHANGED have tests of their own; the others came with the 1.x ISO:
+        test_the_old_files_of_these_tests_are_the_isos."""
         defaults = migration("v1_0_9.configure_fcitx5")
         keep = migration("20261105120000_keep_lotus_settings.migration")
-        hook = HOOK.read_text(encoding="utf-8")
-
-        def written_by_hook(path: str) -> str:
-            return re.search(rf"^cat > {re.escape(path)} <<'(\w+)'\n(.*?)^\1$", hook, re.MULTILINE | re.DOTALL)[2]
-
-        source_line = re.search(r"^printf '(deb .*)\\n' ", hook, re.MULTILINE)[1]
         boot = migration("20261006090100_fix_lotus_boot_deadlock.migration")
         expected = {
-            SOURCE: source_line.replace("%s", "noble") + "\n",
             SKEL_ENVIRONMENT: defaults.ENVIRONMENT_CONFIG,
             SKEL_CONFIG: defaults.FCITX5_CONFIG,
             SKEL_LOTUS: defaults.LOTUS_CONFIG,
             SKEL_PROFILE: keep.reordered_profile(defaults.FCITX5_PROFILE_CONFIG),
-            SKEL_XINPUTRC: (OVERLAY / "etc/skel/.xinputrc").read_text(encoding="utf-8"),
-            AUTOSTART_FCITX: written_by_hook(AUTOSTART_FCITX),
-            AUTOSTART_LOTUS: written_by_hook(AUTOSTART_LOTUS).replace(OLD_LOGIN_PROGRAM, LOGIN_PROGRAM),
             CLASSICUI: migration("20261010120100_lighten_desktop_session.migration").FCITX_CLASSICUI_CONFIG,
             BOOT_PROGRAM: migration("20261130120100_lotus_server_without_reload.migration").LOTUS_SYSTEM_HELPER_SCRIPT,
             UNIT_FILE: boot.SYSTEM_ENABLE_SERVICE_CONFIG.replace(OLD_BOOT_PROGRAM, BOOT_PROGRAM),
         }
-        self.assertEqual(set(SHA256) - set(expected), {KEY, *CHANGED})
+        from_the_iso = set(SHA256) - set(expected) - set(CHANGED)
+        self.assertEqual(from_the_iso, {SOURCE, KEY, SKEL_XINPUTRC, AUTOSTART_FCITX, AUTOSTART_LOTUS})
+        self.assertLessEqual(from_the_iso, set(CONFFILES))  # which that test compares
         for path, text in expected.items():
             with self.subTest(path=path):
                 self.assertEqual(shipped(path).decode("utf-8"), text)
@@ -786,21 +776,21 @@ class DeletedTests(InputMethodCase):
             self.assertEqual(os.readlink(entry), "/dev/null")
 
     def test_typing_that_an_english_install_starts_off_stays_off(self) -> None:
-        """From 1.6.0 on the installer switches Vietnamese typing off for new accounts too, when the system is in English
-        and not in Vietnam (/usr/lib/caramos/typing-off.sh). It changes a file that is this package's now: never back."""
+        """The installer of CaramOS 1.6.0 switched Vietnamese typing off for new accounts too, when the system was in
+        English and not in Vietnam. It changed the file of /etc/skel, which is this package's now: never back on. (The
+        1.7.0 ISO leaves that file alone, tests/test_typing_off.py.)"""
         new = input_method_deb(self.folder, "6", {SKEL_CONFIG: shipped(SKEL_CONFIG) + b"# new\n"})
         table = CHECKSUMS.read_text(encoding="utf-8")
+        # What /usr/lib/caramos/typing-off.sh of 1.6.0 did.
+        off = re.sub(r"^ActiveByDefault=.*", "ActiveByDefault=False", shipped(SKEL_CONFIG).decode(), flags=re.MULTILINE)
+        self.assertNotEqual(off.encode(), shipped(SKEL_CONFIG))
+        self.assertNotIn(sha256(off.encode()), table, "the first install would take it for an old default")
         for old in (True, False):
             with self.subTest(old=old):
                 root = self.old_root() if old else self.new_root()
                 if not old:
                     root.install(self.first)
-                script = '. "$1"; typing_off "$2"'
-                library = OVERLAY / "usr/lib/caramos/typing-off.sh"
-                subprocess.run(["sh", "-c", script, "sh", str(library), str(root.base)], check=True)
-                off = shipped(SKEL_CONFIG).decode().replace("ActiveByDefault=True", "ActiveByDefault=False")
-                self.assertEqual(root.read(SKEL_CONFIG), off)
-                self.assertNotIn(sha256(off.encode()), table, "the first install would take it for an old default")
+                root.write(SKEL_CONFIG, off)
                 for deb in (self.first, new):
                     result = root.dpkg("--install", *root.UNATTENDED, str(deb))
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

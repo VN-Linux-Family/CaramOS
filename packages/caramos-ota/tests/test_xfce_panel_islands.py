@@ -1,7 +1,7 @@
 """CaramOS Xfce: the taskbar is the three islands of CaramOS Cinnamon, one Xfce panel each.
 
-The look lives in CSS that the themes import (usr/share/caramos-ota/xfce), and it depends on the panel layout of the
-ISO (the last 1.x ISO's in tests/data/iso-1x/xfce; caramos-settings-xfce's since 1.7.0): the three panels are clear and 48 px high, every island is drawn by the plugins in
+The look lives in CSS that the themes import (usr/share/caramos-ota/xfce), and it depends on the panel layout that new
+machines get from caramos-settings-xfce: the three panels are clear and 48 px high, every island is drawn by the plugins in
 it, and the CSS names those plugins by their ids. In the right island, the CaramOS Control Center (the
 xfce4-caramos-plugin package, a socket for caramos-ota's Control Center) shows the clock, the network, the sound and
 the battery, as on Cinnamon: no clock, sound or battery plugin, and nm-applet keeps running without its icon. The
@@ -26,7 +26,7 @@ HELP = XFCE_SHARE / "caramos-help-panel.desktop"
 CONTROL_CENTER = XFCE_SHARE / "caramos-control-center"
 CLOCK = XFCE_SHARE / "control-center/caramos_xfce_cc/clock.py"
 DARK_THEME = ROOT / "usr/share/themes/Cinnamon-Delight-Dark/gtk-3.0/gtk.css"
-XFCE = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4"
+XFCE = REPO / "packages/caramos-desktop/payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4"
 PANEL_XML = XFCE / "xfconf/xfce-perchannel-xml/xfce4-panel.xml"
 DOCKLIKE_RC = XFCE / "panel/docklike.rc"
 PLUGIN = REPO / "packages/xfce4-caramos-plugin"
@@ -97,6 +97,7 @@ class HelpButtonTests(unittest.TestCase):
             self.assertEqual(app[key], entry[key], key)
 
 
+@unittest.skipUnless(XFCE.is_dir(), "caramos-ota's source package alone has no caramos-desktop")
 class PanelLayoutTests(unittest.TestCase):
     def setUp(self) -> None:
         root = ET.parse(PANEL_XML).getroot()

@@ -162,15 +162,15 @@ install_gum() {
     fi
 }
 
-# Đúng khi tệp $1 là ISO gốc của Mint (MINT_ISO_SHA256 trong config.sh), hoặc khi người chạy tắt kiểm tra. ISO_SHA256 giữ
-# giá trị vừa tính, cho wrong_iso.
+# Đúng khi tệp $1 là ISO gốc của Mint (MINT_ISO_SHA256 trong config.sh), hoặc khi người chạy nhận một ISO khác. ISO_SHA256
+# giữ giá trị vừa tính, cho wrong_iso, cho cache (extract.sh) và cho check_work_tree.
 is_mint_iso() {
-    if [ "${CARAMOS_ISO_ANY:-}" = 1 ]; then
-        warn "CARAMOS_ISO_ANY=1: không kiểm tra SHA-256 của $1. Mỗi lần đổi sang ISO khác, hãy chạy make clean-cache trước, vì build dùng lại bản đã giải nén trong $WORK_DIR/cache."
-        return 0
-    fi
     info "Kiểm tra SHA-256 của $1..."
     ISO_SHA256=$(sha256sum < "$1" | cut -d' ' -f1)
+    if [ "${CARAMOS_ISO_ANY:-}" = 1 ] && [ -n "$ISO_SHA256" ]; then
+        warn "CARAMOS_ISO_ANY=1: nhận $1 mà không so với ISO gốc của Mint. SHA-256 của tệp: $ISO_SHA256."
+        return 0
+    fi
     [ -n "$MINT_ISO_SHA256" ] && [ "$ISO_SHA256" = "$MINT_ISO_SHA256" ]
 }
 
@@ -227,26 +227,41 @@ resolve_iso() {
         wrong_iso "$MINT_ISO" "Tệp vẫn được giữ nguyên. Hãy tải lại ISO, hoặc xóa tệp này để script tự tải. Nếu muốn thử một bản Mint khác: sudo CARAMOS_ISO_ANY=1 ./build.sh /đường/dẫn/tới.iso"
 }
 
+# Dừng khi work tree chưa làm xong, là của phiên bản khác hoặc lấy từ một ISO khác. Mọi lệnh dùng lại work tree đi qua đây
+# trước khi sửa gì trong đó.
+check_work_tree() {
+    local edition iso
+    edition="$(cat "$WORK_DIR/edition" 2>/dev/null)" && iso="$(cat "$WORK_DIR/source-iso" 2>/dev/null)" ||
+        error "Work tree trong $WORK_DIR chưa làm xong, hoặc do một bản build.sh cũ hơn tạo ra. Chạy make clean-work rồi chạy lại."
+    [ "$edition" = "$MINT_EDITION" ] ||
+        error "Work tree trong $WORK_DIR là của bản ${edition^}, còn lần này dựng bản ${MINT_EDITION^}. Chạy make clean-work trước."
+    [ "$iso" = "$ISO_SHA256" ] ||
+        error "Work tree trong $WORK_DIR lấy từ một ISO khác, không phải $MINT_ISO. Chạy make clean-work trước."
+}
+
 ensure_work_tree() {
     if [ ! -d "$WORK_DIR/squashfs" ] || [ ! -d "$WORK_DIR/custom" ]; then
         warn "Chưa có work tree. Đang prepare trước..."
         step_extract
     fi
+    check_work_tree
 }
 
 mount_chroot() {
+    local root="$WORK_DIR/squashfs"
     ensure_work_tree
 
-    mountpoint -q "$WORK_DIR/squashfs/dev" || mount --bind /dev "$WORK_DIR/squashfs/dev"
-    mountpoint -q "$WORK_DIR/squashfs/dev/pts" || mount --bind /dev/pts "$WORK_DIR/squashfs/dev/pts"
-    mountpoint -q "$WORK_DIR/squashfs/proc" || mount -t proc proc "$WORK_DIR/squashfs/proc"
-    mountpoint -q "$WORK_DIR/squashfs/sys" || mount -t sysfs sysfs "$WORK_DIR/squashfs/sys"
+    { mountpoint -q "$root/dev" || mount --bind /dev "$root/dev"; } &&
+        { mountpoint -q "$root/dev/pts" || mount --bind /dev/pts "$root/dev/pts"; } &&
+        { mountpoint -q "$root/proc" || mount -t proc proc "$root/proc"; } &&
+        { mountpoint -q "$root/sys" || mount -t sysfs sysfs "$root/sys"; } ||
+        error "Không mount được /dev, /proc hay /sys vào $root"
 
     # Mint/Ubuntu thường để /etc/resolv.conf là symlink tới systemd-resolved.
     # Trong chroot symlink này có thể dangling, cp sẽ lỗi "not writing through
     # dangling symlink". Xoá link trước rồi copy file thật từ host vào.
-    rm -f "$WORK_DIR/squashfs/etc/resolv.conf"
-    cp /etc/resolv.conf "$WORK_DIR/squashfs/etc/resolv.conf"
+    rm -f "$root/etc/resolv.conf" && cp /etc/resolv.conf "$root/etc/resolv.conf" ||
+        error "Không chép được /etc/resolv.conf vào $root"
 }
 
 umount_chroot() {
@@ -257,16 +272,28 @@ umount_chroot() {
     umount "$WORK_DIR/squashfs/dev"     2>/dev/null || umount -lf "$WORK_DIR/squashfs/dev"     2>/dev/null || true
 }
 
+# Dừng khi còn thứ gì đang mount trong rootfs, trước khi xóa trong đó: /dev ở đó là /dev của máy đang dựng.
+refuse_mounted_rootfs() {
+    local mounted
+    mounted="$(findmnt -lno TARGET | grep -F "$(realpath -m "$WORK_DIR/squashfs")/")" || return 0
+    error "Vẫn còn mount trong $WORK_DIR/squashfs, dừng lại để bảo vệ máy này. Gỡ ra rồi chạy lại: sudo umount -l ${mounted//$'\n'/ }"
+}
+
 safe_remove_work_dirs() {
     sync 2>/dev/null || true
     umount_chroot
     umount "$WORK_DIR/mnt" 2>/dev/null || true
+    refuse_mounted_rootfs
 
-    if grep -q " $WORK_DIR/squashfs/" /proc/mounts 2>/dev/null; then
-        error "Vẫn còn mount trong $WORK_DIR/squashfs — bỏ qua xoá để bảo vệ host. Chạy: sudo umount -Rlf $WORK_DIR/squashfs"
-    fi
+    # edition và customized (customize.sh) đi trước: xóa giữa chừng thì phần còn lại không giống một work tree dùng được.
+    rm -rf "$WORK_DIR/edition" "$WORK_DIR/customized" "$WORK_DIR/source-iso" "$WORK_DIR/debs" \
+        "$WORK_DIR/squashfs" "$WORK_DIR/custom" "$WORK_DIR/mnt" ||
+        error "Không xóa hết được work tree trong $WORK_DIR, xem lỗi ở trên."
+}
 
-    rm -rf "$WORK_DIR/squashfs" "$WORK_DIR/custom" "$WORK_DIR/mnt" 2>/dev/null || true
+# Bản đã giải nén của ISO Mint, của mọi phiên bản (extract.sh).
+remove_cache() {
+    rm -rf "$WORK_DIR"/cache "$WORK_DIR"/cache[-_.]*
 }
 
 print_dev_help() {
@@ -274,12 +301,12 @@ print_dev_help() {
 CaramOS Dev Build Modes:
   sudo ./build.sh --prepare        Tạo build/squashfs + build/custom, giữ để sửa nhanh
   sudo ./build.sh --boot-only      Chỉ áp dụng boot config/branding
-  sudo ./build.sh --overlay-only   Chỉ copy config/includes.chroot vào rootfs
-  sudo ./build.sh --customize-only Chạy apt/packages + overlay + hooks trên rootfs hiện có
+  sudo ./build.sh --overlay-only   Chỉ copy config/includes.chroot (tệp của ISO, không thuộc gói nào) vào rootfs
+  sudo ./build.sh --customize-only Dựng và cài các gói CaramOS + overlay + hooks trên rootfs hiện có
   sudo ./build.sh --shell          Vào chroot build/squashfs để test/sửa thủ công
   sudo ./build.sh --repack-only    Đóng lại filesystem.squashfs + ISO, giữ work tree
   sudo ./build.sh --iso-only       Chỉ tạo lại ISO từ build/custom
-  sudo ./build.sh --quick          Prepare nếu cần → overlay-only → repack-only
+  sudo ./build.sh --quick          Prepare nếu cần → boot-only → customize-only → repack-only
   sudo ./build.sh --clean-work     Xoá work tree, giữ cache
   sudo ./build.sh --clean-cache    Xoá toàn bộ build cache/work tree
 EOF

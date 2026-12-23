@@ -9,17 +9,14 @@
 # có ActiveState và ubiquity gọi .get_string() trên None. Cửa sổ lỗi còn mở thì ubiquity vẫn giữ khoá
 # debconf, nên cài phần mềm khác trong phiên live cũng hỏng: "config.dat is locked by another process"
 # (ticket H-1041). Sửa: không có ActiveState (hoặc không tạo được proxy) thì bỏ qua, chỉ mất tiếng báo.
-# Bản ubiquity khác (đã sửa hoặc đổi code) thì để nguyên, không làm hỏng build.
+# Gặp một bản ubiquity khác (đã sửa hoặc đổi code) thì dừng build: xem lại từng chỗ sửa dưới đây với bản mới, cập nhật
+# cả tools/build/tests/data/ubiquity-22.3.
 
 set -e
 
 MISC=/usr/lib/ubiquity/ubiquity/misc.py
 
 echo "[CaramOS] === SỬA LỖI TRÌNH CÀI ĐẶT ==="
-if [ ! -f "$MISC" ]; then
-    echo "[CaramOS] Không có $MISC, bỏ qua"
-    exit 0
-fi
 
 python3 - "$MISC" <<'PY'
 import sys
@@ -57,7 +54,7 @@ elif source.count(old) == 1:
     path.write_text(source.replace(old, new, 1), encoding="utf-8")
     print("[OK] ubiquity misc.py: không còn dừng khi thiếu ActiveState của sound.target")
 else:
-    print("[WARN] ubiquity misc.py khác bản đã biết, để nguyên")
+    sys.exit("[LỖI] ubiquity misc.py khác bản đã biết, không sửa được")
 PY
 python3 -m py_compile "$MISC"
 
@@ -70,7 +67,6 @@ python3 -m py_compile "$MISC"
 # khoá nút "Cài đặt ngay" cho tới khi người dùng bấm Lùi hoặc chọn ổ khác đủ chỗ.
 WIDGETS=/usr/lib/ubiquity/ubiquity/gtkwidgets.py
 PARTMAN=/usr/lib/ubiquity/plugins/ubi-partman.py
-if [ -f "$WIDGETS" ] && [ -f "$PARTMAN" ]; then
 python3 - "$WIDGETS" "$PARTMAN" <<'PY'
 import sys
 from pathlib import Path
@@ -154,7 +150,6 @@ for name, (old, new) in PATCHES.items():
         path.write_text(source.replace(old, new, 1), encoding="utf-8")
         print(f"[OK] {path.name}: trang cài bên cạnh báo rõ khi thiếu chỗ")
     else:
-        print(f"[WARN] {path.name} khác bản đã biết, để nguyên")
+        sys.exit(f"[LỖI] {path.name} khác bản đã biết, không sửa được")
 PY
 python3 -m py_compile "$WIDGETS" "$PARTMAN"
-fi

@@ -32,7 +32,8 @@ RELEASE = "1.7.0.2"
 VERSION = "1.7.0.2-0caramos1"
 ARTWORK = "0.1"
 META = f"caramos-desktop-cinnamon={VERSION}"
-ASKED = (META,)
+ASKED = (META, f"caramos-settings-common={VERSION}", f"caramos-settings-cinnamon={VERSION}",
+         f"caramos-branding={VERSION}", f"caramos-artwork={ARTWORK}")
 # A dependency that the computer does not have, with an epoch.
 EXTRA = "mint-extra"
 EXTRA_VERSION = "2:1.4-1"
@@ -394,7 +395,7 @@ class PrepareTests(DownloadTestCase):
         self.assertIn("--no-remove", first)
         self.assertIn("Dpkg::Options::=--force-confold", first)
         self.assertNotIn("--reinstall", first)
-        self.assertEqual([META], first[first.index("--") + 1:])
+        self.assertEqual(list(ASKED), first[first.index("--") + 1:])
         self.assertIn("--reinstall", second)
         self.assertIn("--no-install-recommends", second)
         self.assertEqual([f"cinnamon-common={CINNAMON}"], second[second.index("--") + 1:])
@@ -507,7 +508,7 @@ class PrepareTests(DownloadTestCase):
                           "sha256", "later", "complete"}, set(state))
         self.assertEqual({name: hashlib.sha256((self.ppa / name).read_bytes()).hexdigest()
                           for name, _size in state["files"]}, state["sha256"])
-        self.assertEqual((1, RELEASE, "cinnamon", [META], [], False),
+        self.assertEqual((1, RELEASE, "cinnamon", list(ASKED), [], False),
                          tuple(state[key] for key in ("schema", "release", "edition", "asked", "reinstall",
                                                       "without_meta")))
         self.assertRegex(state["at"], r"^\d{4}-\d\d-\d\dT")
@@ -601,8 +602,7 @@ class PrepareTests(DownloadTestCase):
         self.assertFalse([args for args in world.commands if args[:2] == ["dpkg", "--verify"]])
 
     def test_another_set_is_downloaded(self) -> None:
-        plain = tuple(f"{name}={VERSION}" for name in ("caramos-settings-common", "caramos-settings-cinnamon",
-                                                       "caramos-branding"))
+        plain = ASKED[1:]
         world = self.prepared()
         world.answers = [handover.Set("cinnamon", plain, INSTALLS, True)]
         self.assertEqual(READY, world.prepare())

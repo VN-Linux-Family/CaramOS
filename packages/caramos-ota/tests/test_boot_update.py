@@ -15,7 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import auto_update, cli, handover, handover_download, manifest, unfinished
+from caramos_ota import auto_update, cli, handover, handover_download, manifest, own_apps, unfinished
 from caramos_ota.constants import EXIT_APT, EXIT_LATER, EXIT_PENDING, EXIT_REPO
 from caramos_ota.diskspace import MIB, Shortage
 from caramos_ota.models import ReleaseInfo
@@ -32,6 +32,11 @@ ROOT = Path(__file__).parents[1]
 UPDATE = {"release": "1.5.2.1", "current_version": "1.3.3",
           "migration_ids": ["20261105120000_keep_lotus_settings", "20261126200100_xfce_notifications_bottom_right"],
           "packages": [{"name": "Bộ gõ giữ cài đặt của bạn"}]}
+
+
+# The real ones, before any test patches them.
+REAL_UNFINISHED, REAL_BEGUN = auto_update.handover_unfinished, auto_update.handover_begun
+REAL_KEEP = auto_update.keep_handover_packages
 
 
 def plan(*ids: str) -> SimpleNamespace:
@@ -87,6 +92,8 @@ class StateCase(unittest.TestCase):
             mock.patch.object(auto_update, "handover_begun", return_value=False),
             mock.patch.object(auto_update, "finish_ended_handover", return_value=False),
             mock.patch.object(cli, "repair_unfinished", side_effect=AssertionError("nothing to repair")),
+            # It asks dpkg and runs apt-mark (HandoverMarkTests).
+            mock.patch.object(auto_update, "keep_handover_packages"),
         ]
         for patcher in patches:
             patcher.start()
@@ -569,11 +576,13 @@ class TypingFirstTests(StateCase):
     def test_nothing_unfinished_is_silent(self) -> None:
         self.start("battery 30%")
         auto_update.handover_unfinished.return_value = False
+        auto_update.handover_begun.return_value = False     # with a begun handover the marks come (HandoverMarkTests)
         with mock.patch("subprocess.run", side_effect=AssertionError("a command ran")), \
                 mock.patch("subprocess.Popen", side_effect=AssertionError("a command ran")):
             auto_update.first_repair()
         self.assertEqual([], self.events)
         self.assertEqual([], self.messages)
+        auto_update.keep_handover_packages.assert_not_called()
         # The files come back all the same: a hand-made `apt install` may have been cut.
         self.assertEqual(TYPING, login_finds(self.root))
 
@@ -597,6 +606,263 @@ class TypingFirstTests(StateCase):
         cli.repair_unfinished.side_effect = removes_a_copy
         auto_update.first_repair()
         self.assertEqual(TYPING, login_finds(self.root))
+
+
+class Dpkg:
+    """dpkg-query and apt-mark as the real ones answer, over a few packages: name -> [status, version, auto]. journal:
+    the packages whose changes a killed dpkg left in its journal. dpkg-query reads that, apt-mark does not (2.8.3): it
+    marks nothing, ends with 0, and neither showauto nor showmanual names such a package."""
+
+    def __init__(self) -> None:
+        self.packages: dict[str, list] = {}
+        self.journal: set[str] = set()
+        self.commands: list[list[str]] = []
+        self.mark_fails: tuple[int, str] | None = None
+
+    def run(self, args: list[str], *, capture: bool = False, allow_fail: bool = False, env=None, cwd=None):
+        self.commands.append(list(args))
+        if args[0] == "dpkg-query" and args[1] == "-W":
+            known = [name for name in args[3:] if name in self.packages]
+            out = "".join(f"{name}|{self.packages[name][0]}|{self.packages[name][1]}\n" for name in known)
+            return subprocess.CompletedProcess(args, 0 if len(known) == len(args) - 3 else 1, out, "")
+        seen = [name for name in args[2:] if name in self.packages and name not in self.journal]
+        if args[0] == "apt-mark" and args[1] in ("showauto", "showmanual"):
+            out = "".join(f"{name}\n" for name in seen if self.packages[name][2] == (args[1] == "showauto"))
+            return subprocess.CompletedProcess(args, 0, out, "")
+        if args[0] == "apt-mark" and args[1] in ("auto", "manual"):
+            if self.mark_fails:
+                return subprocess.CompletedProcess(args, self.mark_fails[0], "", self.mark_fails[1])
+            missing = [name for name in args[2:] if name not in self.packages]
+            if missing:
+                return subprocess.CompletedProcess(args, 100, "", f"E: Unable to locate package {missing[0]}\n")
+            for name in seen:
+                self.packages[name][2] = args[1] == "auto"
+            out = "".join(f"{name} can not be marked as it is not installed.\n" for name in args[2:]
+                          if name not in seen)
+            return subprocess.CompletedProcess(args, 0, out, "")
+        raise AssertionError(f"not modelled: {args}")
+
+    def auto(self) -> set[str]:
+        return {name for name, (_status, _version, auto) in self.packages.items() if auto}
+
+    def marked_manual(self) -> list[list[str]]:
+        return [command[2:] for command in self.commands if command[:2] == ["apt-mark", "manual"]]
+
+
+class HandoverMarkTests(StateCase):
+    """apt unpacks caramos-desktop-<edition> last. A cut before it leaves the other packages of the handover marked as
+    automatically installed with nothing that needs them, the repair puts those marks back, and any autoremove takes
+    CaramOS away (vm-cin1, finding 1): first_repair() marks them as manually installed, with the real functions of
+    caramos-ota over a model of dpkg and apt-mark. The step's own install names every package, so apt gives none of
+    them an automatic mark: this is the guard for a handover that began in another way."""
+
+    VERSION = "1.7.0-0caramos1"
+    # The cut of vm-cin1 (G, cut 2): settings-cinnamon half-installed, branding and common unpacked.
+    CUT = {"caramos-artwork": "iU ", "caramos-settings-common": "iU ", "caramos-branding": "iU ",
+           "caramos-settings-cinnamon": "iH "}
+    SET = ["caramos-branding", "caramos-ota", "caramos-settings-cinnamon", "caramos-settings-common"]
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.dpkg = Dpkg()
+        self.repairs = 0
+        self.repair_ends = True
+        for patcher in (
+                mock.patch.object(auto_update, "handover_unfinished", REAL_UNFINISHED),
+                mock.patch.object(auto_update, "handover_begun", REAL_BEGUN),
+                mock.patch.object(auto_update, "keep_handover_packages", REAL_KEEP),
+                mock.patch.object(handover, "BEGUN", self.tmp / "handover-begun"),
+                mock.patch.object(handover.seed, "runs_on_packages", return_value=False),
+                mock.patch.object(handover, "edition", return_value="cinnamon"),
+                mock.patch.object(handover, "run_command", self.dpkg.run),
+                mock.patch.object(own_apps, "run_command", self.dpkg.run),
+                mock.patch.object(own_apps, "log_warn"),
+                mock.patch.object(own_apps, "log_info"),
+                mock.patch.object(auto_update, "log_info"),
+                mock.patch.object(auto_update, "log_warn"),
+                mock.patch.object(auto_update, "battery_low", return_value=False),
+                mock.patch.object(auto_update, "wait_for_apt", return_value=True),
+                mock.patch.object(auto_update, "_guarded_repair", side_effect=self.repair)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        (self.tmp / "root").mkdir()
+
+    def cut(self, without_meta: bool = False) -> None:
+        """caramos-ota 1.7.0 installed by hand earlier; the handover's install, which named the metapackage alone, cut
+        before it. dpkg was killed: its journal is there."""
+
+        self.dpkg.packages = {"caramos-ota": ["ii ", self.VERSION, False]}
+        self.dpkg.packages.update({name: [status, self.VERSION, True] for name, status in self.CUT.items()})
+        self.dpkg.journal = set(self.CUT)
+        names = [name for name in self.SET if name != "caramos-ota"] if without_meta else ["caramos-desktop-cinnamon"]
+        handover.begin("1.7.0", asked=[f"{name}={self.VERSION}" for name in names], reinstall=[],
+                       without_meta=without_meta)
+
+    def told(self, level: str) -> list[str]:
+        """What the log says about the marks."""
+
+        return [call.args[0] for call in getattr(auto_update, f"log_{level}").call_args_list
+                if "marked as manually installed" in call.args[0]]
+
+    def repair(self) -> bool:
+        """What unfinished.repair() does with each package: dpkg finishes it, and the automatic marks it had come back
+        (own_apps.mark_auto), the last thing of the repair."""
+
+        self.repairs += 1
+        self.dpkg.journal.clear()
+        was_auto = sorted(own_apps.auto_installed(list(self.CUT)))
+        for name in self.CUT:
+            self.dpkg.packages[name][0] = "ii "
+        own_apps.mark_auto(was_auto)
+        return self.repair_ends
+
+    def test_a_cut_before_the_metapackage_is_kept_after_the_repair(self) -> None:
+        self.cut()
+        self.assertTrue(auto_update.first_repair())
+        self.assertEqual(1, self.repairs)
+        self.assertEqual([self.SET], self.dpkg.marked_manual())   # the metapackage is not there: not named
+        # caramos-artwork stays automatic: the others need it.
+        self.assertEqual({"caramos-artwork"}, self.dpkg.auto())
+        # The repair's own marks came first: the manual ones are the last word.
+        marks = [command[1] for command in self.dpkg.commands
+                 if command[0] == "apt-mark" and not command[1].startswith("show")]
+        self.assertEqual(["auto", "manual"], marks)
+        self.assertEqual([], self.told("warn"))
+
+    def test_the_login_screens_files_come_back_before_the_marks(self) -> None:
+        # The next cut may come between the two: without the files nobody types Vietnamese at the login.
+        self.cut()
+        order = []
+        with mock.patch.object(auto_update, "_put_back", side_effect=lambda when: order.append(when)), \
+                mock.patch.object(auto_update, "keep_handover_packages", side_effect=lambda: order.append("the marks")):
+            auto_update.first_repair()
+        self.assertEqual(["after the repair", "the marks"], order[-2:])
+
+    def test_a_repair_left_out_by_its_note(self) -> None:
+        # The repair of the start before had begun with dpkg, which merged its journal, and never ended.
+        self.cut()
+        self.dpkg.journal.clear()
+        (self.tmp / "boot-repair-begun").write_text(json.dumps({"engine": auto_update.TOOL_VERSION}), encoding="utf-8")
+        auto_update.first_repair()
+        self.assertEqual(0, self.repairs)
+        self.assertEqual([["caramos-artwork", *self.SET]], self.dpkg.marked_manual())
+        self.assertEqual(set(), self.dpkg.auto())
+
+    def test_what_apt_mark_cannot_mark_is_said(self) -> None:
+        """On a low battery and while apt is busy nothing finishes what the killed dpkg left. apt-mark ends with 0 and
+        has marked nothing: the log names those packages, and the next start or weekly cleanup marks them."""
+
+        for case in ("battery", "apt busy"):
+            for name in ("log_info", "log_warn"):
+                getattr(auto_update, name).reset_mock()
+            with self.subTest(case=case):
+                self.cut()
+                with mock.patch.object(auto_update, "battery_low", return_value=case == "battery"), \
+                        mock.patch.object(auto_update, "wait_for_apt", return_value=case != "apt busy"):
+                    auto_update.first_repair()
+                self.assertEqual(set(self.CUT), self.dpkg.auto())
+                said, warned = self.told("info"), self.told("warn")
+                self.assertEqual(1, len(said))
+                self.assertIn("caramos-ota marked as", said[0])
+                self.assertNotIn("caramos-settings-common", said[0])
+                self.assertEqual(1, len(warned))
+                self.assertIn("caramos-branding, caramos-settings-cinnamon, caramos-settings-common could not be",
+                              warned[0])
+                self.assertNotIn("caramos-ota", warned[0])
+                # dpkg finishes them in the daytime (the background update, a person); then the weekly cleanup.
+                self.repair()
+                auto_update.keep_handover_packages()
+                self.assertEqual({"caramos-artwork"}, self.dpkg.auto())
+
+    def test_the_pictures_alone(self) -> None:
+        """caramos-artwork is unpacked first. While caramos-settings-common is not installed nothing needs it."""
+
+        for common in (None, "iU ", "iHR"):
+            with self.subTest(common=common):
+                self.cut()
+                self.dpkg.journal.clear()
+                for name in self.CUT:
+                    if name != "caramos-artwork":
+                        del self.dpkg.packages[name]
+                self.dpkg.packages["caramos-artwork"][0] = "ii "
+                if common:
+                    self.dpkg.packages["caramos-settings-common"] = [common, self.VERSION, True]
+                auto_update.keep_handover_packages()
+                self.assertEqual(set(), self.dpkg.auto())
+
+    def test_not_while_a_repair_that_did_not_end_still_runs(self) -> None:
+        # Its thread would put the automatic marks back after these. The next start leaves it out and marks them.
+        self.cut()
+        self.repair_ends = False
+        with mock.patch.object(auto_update, "_note_repair",
+                               side_effect=lambda: (self.tmp / "boot-repair-begun").write_text(
+                                   json.dumps({"engine": auto_update.TOOL_VERSION}), encoding="utf-8")):
+            self.assertFalse(auto_update.first_repair())
+        self.assertEqual([], self.dpkg.marked_manual())
+        for name in self.CUT:
+            self.dpkg.packages[name][0] = "iU "      # the thread was stopped with the unit
+        self.assertFalse(auto_update.first_repair())
+        self.assertEqual(1, self.repairs)
+        self.assertEqual([["caramos-artwork", *self.SET]], self.dpkg.marked_manual())   # common is not configured
+
+    def test_marks_that_were_lost_come_back_at_the_next_start(self) -> None:
+        # apt-mark takes no lock: an apt-get that ran meanwhile wrote its own marks when it ended. Nothing is
+        # unfinished now (a set without the metapackage), the record is still there: the step waited.
+        self.cut(without_meta=True)
+        auto_update.first_repair()
+        for name in ("caramos-branding", "caramos-settings-cinnamon", "caramos-settings-common"):
+            self.dpkg.packages[name][2] = True
+        self.dpkg.commands.clear()
+        auto_update.first_repair()
+        self.assertEqual(1, self.repairs)
+        self.assertEqual([self.SET], self.dpkg.marked_manual())
+        self.assertEqual({"caramos-artwork"}, self.dpkg.auto())
+
+    def test_with_the_metapackage_it_is_named_too(self) -> None:
+        self.cut()
+        self.dpkg.packages["caramos-desktop-cinnamon"] = ["iU ", self.VERSION, False]
+        auto_update.first_repair()
+        self.assertEqual([sorted([*self.SET, "caramos-desktop-cinnamon"])], self.dpkg.marked_manual())
+
+    def test_no_handover_no_marks(self) -> None:
+        # A 1.x computer that only waits for an update: the packages are not there, nothing has begun.
+        self.dpkg.packages = {"caramos-ota": ["ii ", "1.6.0-0caramos1", False]}
+        auto_update.first_repair()
+        self.assertEqual([], self.dpkg.marked_manual())
+        # Handed over: the end of the handover set the marks it wants, and they stay as they are.
+        self.cut()
+        for name in self.CUT:
+            self.dpkg.packages[name] = ["ii ", self.VERSION, name == "caramos-artwork"]
+        self.dpkg.commands.clear()
+        with mock.patch.object(handover.seed, "runs_on_packages", return_value=True):
+            auto_update.first_repair()
+        self.assertEqual([], self.dpkg.marked_manual())
+
+    def test_a_failing_apt_mark_or_edition_never_stops_the_start(self) -> None:
+        self.cut()
+        self.dpkg.mark_fails = (100, "E: Write error - write (28: No space left on device)\n")
+        self.assertTrue(auto_update.first_repair())
+        self.assertTrue(any("No space left" in str(call) for call in own_apps.log_warn.call_args_list))
+        self.dpkg.mark_fails = None
+        with mock.patch.object(handover, "edition", side_effect=handover.HandoverError("LMDE")):
+            auto_update.first_repair()
+        # The packages of both editions that are there: those of Cinnamon.
+        self.assertEqual(self.SET, self.dpkg.marked_manual()[-1])
+
+    def test_marks_that_apt_mark_does_not_tell(self) -> None:
+        self.cut()
+        self.dpkg.journal.clear()
+        real = self.dpkg.run
+
+        def silent(args: list[str], **options):
+            if args[:2] == ["apt-mark", "showmanual"]:
+                return subprocess.CompletedProcess(args, 100, "", "E: something\n")
+            return real(args, **options)
+
+        with mock.patch.object(own_apps, "run_command", silent):
+            auto_update.keep_handover_packages()
+        self.assertEqual([], self.told("info"))
+        self.assertEqual(1, len(self.told("warn")))
 
 
 class RepairNoteTests(StateCase):
@@ -1379,7 +1645,9 @@ class BootRunHandoverTests(StateCase):
 
     def test_an_ended_handover_ends_the_start(self) -> None:
         auto_update.finish_ended_handover.return_value = True
-        with mock.patch.object(auto_update, "run_upgrade") as upgrade:
+        # first_repair() asks it for its marks (HandoverMarkTests); after it, nothing does.
+        with mock.patch.object(auto_update, "run_upgrade") as upgrade, \
+                mock.patch.object(auto_update, "first_repair", return_value=True):
             self.assertEqual(0, auto_update.boot_run())
         upgrade.assert_not_called()
         auto_update.finish_ended_handover.assert_called_once()

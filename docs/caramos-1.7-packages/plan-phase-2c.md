@@ -292,11 +292,10 @@ The sums were taken from the 1.5.4 ISOs, so equal sums mean "what machines have 
 | `…/{bullet,entry,lock}.png` | the overlay's, one 8 × 8 picture | `a54ddc4b657b5217…` |
 
 ```sh
-# CaramOS: the name in the boot menu, and of the folder on the EFI partition (/EFI/caramos). Read after Mint's
-# 50_linuxmint.cfg, which says "Ubuntu". To use another name, add a file that sorts after this one, then run:
-# sudo update-grub
 GRUB_DISTRIBUTOR="CaramOS"
+GRUB_DISABLE_OS_PROBER=false
 ```
+- **Changed 23/12/2026:** `20-boot.hide` keeps Mint's `50_linuxmint.cfg` at `50_linuxmint.cfg.distrib`, where GRUB does not read it, and `60_caramos.cfg` has Mint's other setting too. Until then both files set the name, and `grub-install`, which does not read them in the order of their names, took "Ubuntu" on about half of all computers (found by Task 12 of phase 2e). The package's file has the full comments.
 - **Not covered by the state file below:** it knows the six pictures only. Whoever changes `60_caramos.cfg`, `60_caramos-theme.cfg` or the menu's theme in a later version adds that file to the check, with `update-grub` behind it; otherwise the change waits for the next kernel.
 - `20-boot.originals`: `/etc/default/grub.d/50_linuxmint.cfg ubuntu-system-adjustments`. `20-boot.line-back`, one line: `/etc/default/grub`, `GRUB_DISTRIBUTOR="CaramOS"`, and Mint's ``GRUB_DISTRIBUTOR=`( . /etc/os-release; echo ${NAME:-Ubuntu} ) 2>/dev/null || echo Ubuntu` ``. Only that line: a dual-boot machine's `GRUB_TIMEOUT=10` and a person's `nomodeset` stay.
 - `20-boot.depends`: `plymouth-theme-spinner` (it owns the `two-step` module and brings the label module).
@@ -353,7 +352,7 @@ fi
 - [ ] **Step 2: Run and see them fail. Step 3: Implement. Step 4: Run** the tests, `lp-build`; `desktop-piuparts` green.
 - [ ] **Step 5: Commit.** `[build] caramos-branding: boot menu and boot screen from the package, GRUB's own files back as Mint wrote them (TC-ID-06)`.
 
-**For 1.x machines.** Old files: `20-boot.txt` in 2d's Task 12: the frames and pictures this package no longer ships, in the Plymouth folder (3.6 MB that every initrd carries; the dangling link `default.png` there stays) and in `/usr/share/backgrounds/caramos/` (`animation-*`, `throbber-*`, `bullet.png`, `entry.png`, `lock.png`, `plymouth-logo.png`, `splash.png`, `watermark.png`). 4b runs `update-initramfs -u` after deleting them.
+**For 1.x machines.** Old files: `20-boot.txt` in 2d's Task 12: the frames and pictures this package no longer ships, in the Plymouth folder (3.6 MB that every initrd carries; the dangling link `default.png` there goes too since 23/12/2026, vm-cin1 finding 5) and in `/usr/share/backgrounds/caramos/` (`animation-*`, `throbber-*`, `bullet.png`, `entry.png`, `lock.png`, `plymouth-logo.png`, `splash.png`, `watermark.png`). 4b runs `update-initramfs -u` after deleting them.
 
 ### Task 7: The login screen (stream B, S; TC-DEF-10, TC-MS-18)
 
@@ -646,9 +645,9 @@ Every path of `research/takeover-paths.txt` outside 2d's area, and the paths tha
 /etc/linuxmint/info	replace	/etc/caramos/identity/info	5
 /etc/caramos-release	nothing	no package ships it: caramos-ota's writer makes it on the machine, called by caramos-branding's postinst	5+
 /etc/default/grub	line-back	GRUB_DISTRIBUTOR	6
-/etc/default/grub.d/50_linuxmint.cfg	put-back	ubuntu-system-adjustments	6
+/etc/default/grub.d/50_linuxmint.cfg	put-back	ubuntu-system-adjustments, hidden at 50_linuxmint.cfg.distrib	6
 /etc/default/grub.d/60_caramos-theme.cfg	ship	same path	6
-/etc/default/grub.d/60_caramos.cfg	ship	same path, new in 1.7: the name in the boot menu	6+
+/etc/default/grub.d/60_caramos.cfg	ship	same path, new in 1.7: the name in the boot menu, and Mint's setting for os-prober	6+
 /boot/grub/themes/caramos/**	ship	same path	6
 /usr/share/plymouth/themes	drop	hook 0200 changed one word of mint-logo.plymouth's description	6
 /usr/share/plymouth/themes/mint-logo/mint-logo.plymouth	drop	the same word	6+
@@ -853,7 +852,7 @@ The services switched off, the menu's contents and every other default setting a
 - **`20-caramos.overwrite` and the trigger on `/usr/share/icons` are branding's**, next to the logos they are about, not common's.
 - **No preset file for the services:** Debian's `deb-systemd-helper` does not read presets, and the image's own packages have already enabled the units.
 - **State files decide what a script does once, not `$2`.** dpkg gives `configure` an empty version only the very first time; after a removal it gives the old one, and then a version test skips what the removal has undone. `lt-nl`, which an earlier text used, is wrong even for the first time.
-- **A person's settings count, not only their file.** Where CaramOS adds a drop-in next to a file of another package, the test looks at the values in force (zram, Task 10). The name in the boot menu is the one exception, on purpose: `60_caramos.cfg` sets it whatever the files before it say. A name in `/etc/default/grub` never counted, because Mint's `50_linuxmint.cfg` comes after it; a name somebody wrote into that file of Mint's stays there and stops counting. A condition ("only when the name is still Ubuntu") would keep it, but then the first change of that word by Mint would rename the boot entry and the EFI folder of every machine. The comment in our file says where an own name goes.
+- **A person's settings count, not only their file.** Where CaramOS adds a drop-in next to a file of another package, the test looks at the values in force (zram, Task 10). The name in the boot menu is the one exception, on purpose: `60_caramos.cfg` sets it whatever the files before it say. A name in `/etc/default/grub` never counted, because Mint's `50_linuxmint.cfg` comes after it; a name somebody wrote into that file of Mint's stays there and stops counting (the file is hidden from GRUB since 23/12/2026). A condition ("only when the name is still Ubuntu") would keep it, but then the first change of that word by Mint would rename the boot entry and the EFI folder of every machine. The comment in our file says that an own name goes into our file itself, not into a second one.
 - **The dconf profile stays common** although only the Cinnamon package ships a keyfile: labs may have their own in `local.d`, on Xfce too.
 - **`caramos-artwork` is not stamped `~test`.** Its number names its content, so a VM installed from a branch ISO and the release have the same package. 4.8's rule keeps covering caramos-ota and `caramos-desktop`.
 - **`nemo.desktop` is not shadowed for `StartupWMClass=Nemo`:** Cinnamon's window list and Docklike find Files by its window name. 2e looks at it on a VM; if the icon is missing there, a seventh entry in Task 12's folders brings it back.

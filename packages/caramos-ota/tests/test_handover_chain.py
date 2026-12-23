@@ -197,6 +197,8 @@ class ChainApt(Apt):
             for name in rest[1:]:
                 self.dpkg[name] = self.dpkg[name]._replace(auto=False)
             return 0, "", ""
+        if program == "apt-mark" and rest[0] == "showmanual":
+            return 0, "".join(f"{name}\n" for name in rest[1:] if name in self.dpkg and not self.dpkg[name].auto), ""
         if program in ("dconf", "glib-compile-schemas", "systemctl", "update-initramfs"):
             self.did.append((" ".join([program, *rest]),))
             return 0, "", ""
@@ -462,7 +464,8 @@ class HandoverChain(unittest.TestCase):
         self.assertTrue(world.done, log)
         self.assertEqual({deb(release)}, world.versions(BRANDING, COMMON, SETTINGS, META), log)
         self.assertEqual(ARTWORK_VERSION, world.version(ARTWORK))
-        self.assertEqual([], [name for name in (BRANDING, COMMON, SETTINGS, META, ENGINE) if world.apt.dpkg[name].auto])
+        self.assertEqual([ARTWORK], [name for name in (BRANDING, COMMON, SETTINGS, META, ENGINE, ARTWORK)
+                                     if world.apt.dpkg[name].auto])
         self.assertFalse((world.root / OLD_ENTRY).exists(), log)
         accounts = json.loads((world.root / accounts_file.ACCOUNTS).read_text(encoding="utf-8"))
         self.assertEqual({"1000": {"user": "lan", "mode": "handover"}}, accounts["accounts"])

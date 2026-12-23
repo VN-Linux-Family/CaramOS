@@ -33,6 +33,9 @@ INVENTORY = DOCS / "research/inventory.md"
 # The rules for 2e's comparison of the old and the new ISO: for both editions, and joined with them for Xfce alone.
 GOLDEN_ALLOW = DOCS / "golden-allow-2d.txt"
 GOLDEN_ALLOW_XFCE = DOCS / "golden-allow-2d-xfce.txt"
+# The rules that only a computer in use needs, before and after the packages (plan-phase-4b.md, Task 15): never
+# joined for the ISOs, so test_golden_rules_hide_no_file_that_stays does not read it.
+GOLDEN_ALLOW_IN_USE = DOCS / "golden-in-use-2d.txt"
 SPICES = PACKAGE_DIR / "vendor/spices/sources.json"
 ARTWORK_FILES = PACKAGE_DIR.parent / "caramos-artwork/files"
 
@@ -196,7 +199,8 @@ class TableTests(unittest.TestCase):
         # wallpaper or theme on the new ISO shows only on the screenshots, which 2e looks at.
         kinds = ("files:/", "diversions:/", "dconf:*:/", "files:*:~/", "xfconf:*:/")
         seen = []
-        for path, kept in ((GOLDEN_ALLOW, KEPT_RECORDS + KEPT_ON_CINNAMON), (GOLDEN_ALLOW_XFCE, KEPT_RECORDS)):
+        for path, kept in ((GOLDEN_ALLOW, KEPT_RECORDS + KEPT_ON_CINNAMON), (GOLDEN_ALLOW_XFCE, KEPT_RECORDS),
+                           (GOLDEN_ALLOW_IN_USE, KEPT_RECORDS + KEPT_ON_CINNAMON)):
             patterns = golden_patterns(path)
             self.assertTrue(patterns)
             seen += patterns

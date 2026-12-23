@@ -1,8 +1,8 @@
 """The step that hands a CaramOS 1.x computer over to the packages (design 4.5).
 
-A timestamp migration whose id ends with handover.STEP calls run(). It installs caramos-desktop-<edition>, which the
-automatic update downloaded the day before (caramos_ota.handover_download), and then does what only the handover
-needs:
+A timestamp migration whose id ends with handover.STEP calls run(). It installs caramos-desktop-<edition> and the
+packages of CaramOS that it needs, each by name (handover.set_names), which the automatic update downloaded the day
+before (caramos_ota.handover_download), and then does what only the handover needs:
  1. a computer that runs on the packages already is left alone;
  2. not in a live session and not under overlayroot;
  3. the edition; a handover that was cut is repaired first (caramos_ota.unfinished);
@@ -13,7 +13,7 @@ needs:
     update), a /boot that cannot be written;
  6. the record that the handover has begun (handover.begin), the install, the mark by which CaramOS Looks copies the
     system's applets again, the reinstall of packages whose files CaramOS does not know, after which dpkg is asked
-    once more whether everything is whole, the marks of apt that keep the packages from being taken away as unneeded;
+    once more whether everything is whole, apt's marks as on a computer from the ISO;
  7. the old files of CaramOS 1.x go (leftovers);
  8. `dconf update`, at the next start when somebody is logged in;
  9. accounts.json, the done marker, and what the preparation left is deleted.
@@ -38,7 +38,8 @@ from pathlib import Path
 from typing import Any
 
 from caramos_ota import auto_update
-from caramos_ota.apt import CONFIGURED_ENV, english_environment, install_packages, repair_dpkg, run_command
+from caramos_ota.apt import (CONFIGURED_ENV, english_environment, finish_interrupted_dpkg, install_packages,
+                             repair_dpkg, run_command)
 from caramos_ota.logging_utils import log_warn, now_iso
 
 from . import accounts_file, deferred, leftovers, registry, runner, seed
@@ -297,10 +298,9 @@ def _rest(release: str, edition: str) -> _Work:
 
     from caramos_ota import handover, handover_download
 
-    parts, meta = _names(edition)
-    states = handover._states([*parts, meta], ROOT)
     without_meta = (handover.begun_record() or {}).get("without_meta") is True
-    names = parts if without_meta else (meta,)
+    names = handover.set_names(edition, without_meta=without_meta)
+    states = handover._states(names, ROOT)
     return _Work(tuple(f"{name}={states[name][1]}" for name in names if name in states),
                  _to_reinstall(handover_download.ready_files(_step(release))), {}, without_meta)
 
@@ -407,20 +407,30 @@ def _from_apts_files(context, release: str, edition: str) -> _Work:
 
 
 def _recorded_set(edition: str) -> tuple[tuple[str, ...], bool]:
-    """The packages that the begun handover was to install, at the versions that apt's lists offer now, and whether the
-    metapackage is left out; ((), False) without a record or when a package is not offered."""
+    """The set that the begun handover was to install, at the versions that apt's lists offer now, and whether the
+    metapackage is left out; ((), False) without a record or when a package is not offered. The record says no more than
+    with or without the metapackage: that of an older caramos-ota names the metapackage alone, or not caramos-artwork.
+    A caramos-artwork that is in keeps its version: it has versions of its own, the others need no newer one, and a
+    start has no file of it."""
 
     from caramos_ota import handover, own_apps
 
     parts, meta = _names(edition)
-    names = [name for name in _recorded(handover.begun_record() or {}, "asked") if name in (*parts, meta)]
-    try:
-        offered = own_apps.ppa_candidates(names) if names else {}
-    except OSError:      # apt has no list of the PPA
-        offered = {}
-    if not names or not all(name in offered for name in names):
+    recorded = _recorded(handover.begun_record() or {}, "asked")
+    if not recorded.keys() & {*parts, meta}:
         return (), False
-    return tuple(f"{name}={offered[name]}" for name in names), meta not in names
+    without_meta = meta not in recorded
+    names = handover.set_names(edition, without_meta=without_meta)
+    try:
+        offered = own_apps.ppa_candidates(names)
+    except OSError:      # apt has no list of the PPA
+        return (), False
+    artwork = handover._states([handover.ARTWORK], ROOT).get(handover.ARTWORK)
+    if _is_installed(artwork):
+        offered[handover.ARTWORK] = artwork[1]
+    if not all(name in offered for name in names):
+        return (), False
+    return tuple(f"{name}={offered[name]}" for name in names), without_meta
 
 
 def _has_file(name: str, version: str) -> bool:
@@ -611,16 +621,24 @@ def _half_done(names: Iterable[str]) -> list[str]:
 
 
 def _keep_the_packages(context, edition: str) -> None:
-    """Without the mark of a manual install the next `apt autoremove` could take the packages away."""
+    """apt's marks as on a computer from the ISO (design 4.1). The packages of CaramOS as installed by somebody: without
+    that mark the next `apt autoremove` could take them away. The install named them, so they have it already, but not
+    those of a handover that an older caramos-ota began. caramos-artwork, which the others need, as brought in by them:
+    until here it counts as somebody's too, so a cut before this line costs nothing, and the next start comes here
+    again, also when the repair finished the packages. It is no reason to fail."""
 
-    from caramos_ota import handover
+    from caramos_ota import handover, own_apps
 
+    # A dpkg that was killed after its last package leaves its journal, and apt-mark does not read that: it would mark
+    # nothing and end with 0.
+    finish_interrupted_dpkg()
     parts, meta = _names(edition)
     names = [*parts, "caramos-ota"]
     if _is_installed(handover._states([meta], ROOT).get(meta)):
         names.append(meta)
     done = _run(context, "apt-mark", "manual", *names)
     if done.returncode == 0:
+        own_apps.mark_auto([handover.ARTWORK])
         return
     words = " ".join((done.stderr or "").split())
     if any(text in words for text in NO_SPACE_WORDS):

@@ -288,6 +288,7 @@ class _Package:
         self.overrides: list[str] = []
         self.fragments: dict[str, list[tuple[str, str]]] = {script: [] for script in SCRIPTS}
         self.named: dict[str, Place] = {}
+        self.kinds: dict[str, set[str]] = {}
         self.libraries = {path.name: self._read(path) for path in sorted((package_dir / "lib").glob("*.sh"))}
         self.functions = {name for text in self.libraries.values() for name in DEFINITION_RE.findall(text)}
 
@@ -361,7 +362,7 @@ class _Package:
             columns = line.split()
             if len(columns) != 2:
                 self._malformed(kind, place, line)
-            elif self._names_target(place, columns[0]) and self._is_owner(place, columns[1]):
+            elif self._names_target(place, columns[0], kind) and self._is_owner(place, columns[1]):
                 self.originals.append(Original(columns[0], columns[1], place))
         elif kind == "line-back":
             columns = line.split("\t")
@@ -369,7 +370,7 @@ class _Package:
                 self._malformed(kind, place, line)
             elif columns[1] == columns[2]:
                 self.mistake(place, "the line now and the line to write are the same: take this one out")
-            elif self._names_target(place, columns[0]):
+            elif self._names_target(place, columns[0], kind):
                 self.lines_back.append(LineBack(columns[0], columns[1], columns[2], place))
         elif kind in self.relations:
             relation = line.strip()
@@ -415,7 +416,7 @@ class _Package:
         if kind == "patches" and "|" in owner:
             self.mistake(place, f"name one package, not {owner}: the owner's version chooses the series of the patch")
             return
-        if not self._names_target(place, target) or not self._is_owner(place, owner):
+        if not self._names_target(place, target, kind) or not self._is_owner(place, owner):
             return
         if target.startswith(DCONF_DB):
             # A person's file there goes to .dpkg-old, and the original to .distrib or .real: dconf compiles every file
@@ -449,14 +450,18 @@ class _Package:
         )
         return False
 
-    def _names_target(self, place: Place, target: str) -> bool:
+    def _names_target(self, place: Place, target: str, kind: str) -> bool:
         if not self._is_path(place, target):
             return False
-        if target in self.named:
+        # A file that is hidden can have been changed by CaramOS too: then its original goes back at the hidden name.
+        kinds = self.kinds.setdefault(target, set())
+        both = kind not in kinds and kinds | {kind} == {"hide", "originals"}
+        kinds.add(kind)
+        if target in self.named and not both:
             self.mistake(
                 place,
                 f"{target} is named at {self.named[target]} already: a target has one line in all the files of a"
-                " package, so take one of the two out",
+                " package (only .hide and .originals can both have it), so take one of the two out",
             )
             return False
         self.named[target] = place

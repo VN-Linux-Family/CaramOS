@@ -1,47 +1,52 @@
 .PHONY: build release clean clean-work clean-cache prepare boot-only overlay customize-only shell repack iso-only quick debug-iso docker-build docker-release docker-clean help upload-test tag-release upload-release
 
+# Những biến người dựng có thể đặt, ví dụ `MINT_EDITION=xfce make build`. sudo bỏ mọi biến không có tên ở đây;
+# docker-compose.yml có cùng danh sách, nên dựng trong Docker hay ngoài Docker đều như nhau. CARAMOS_ARTWORK_DEB là
+# đường dẫn tính từ thư mục này.
+SUDO := sudo --preserve-env=MINT_EDITION,CARAMOS_TEST_N,CARAMOS_ARTWORK_DEB,CARAMOS_NOCHECK,CARAMOS_ISO_ANY
+
 build:
 	@echo "CaramOS Build — Dev mode (lz4, nhanh)"
-	sudo ./build.sh $(ISO)
+	$(SUDO) ./build.sh $(ISO)
 
 release:
 	@test -n "$(VERSION)" || { echo "Usage: make release VERSION=1.0.17" >&2; exit 2; }
 	@echo "CaramOS Build — Release $(VERSION) (xz, nhỏ)"
 	$(MAKE) -C packages/caramos-ota prepare-release VERSION='$(VERSION)'
 	$(MAKE) -C packages/caramos-ota check-release VERSION='$(VERSION)'
-	sudo ./build.sh --release $(ISO)
+	$(SUDO) ./build.sh --release $(ISO)
 
 prepare:
 	@echo "CaramOS Prepare — tạo work tree để sửa/test nhanh"
-	sudo ./build.sh --prepare $(ISO)
+	$(SUDO) ./build.sh --prepare $(ISO)
 
 boot-only:
 	@echo "CaramOS Boot Config — chỉ áp dụng boot branding/debug"
-	sudo ./build.sh --boot-only $(ISO)
+	$(SUDO) ./build.sh --boot-only $(ISO)
 
 overlay:
 	@echo "CaramOS Overlay — copy includes.chroot vào rootfs"
-	sudo ./build.sh --overlay-only $(ISO)
+	$(SUDO) ./build.sh --overlay-only $(ISO)
 
 customize-only:
 	@echo "CaramOS Customize — chạy packages + overlay + hooks"
-	sudo ./build.sh --customize-only $(ISO)
+	$(SUDO) ./build.sh --customize-only $(ISO)
 
 shell:
 	@echo "CaramOS Shell — vào chroot build/squashfs"
-	sudo ./build.sh --shell $(ISO)
+	$(SUDO) ./build.sh --shell $(ISO)
 
 repack:
 	@echo "CaramOS Repack — tạo lại squashfs + ISO, giữ work tree"
-	sudo ./build.sh --repack-only $(ISO)
+	$(SUDO) ./build.sh --repack-only $(ISO)
 
 iso-only:
 	@echo "CaramOS ISO Only — chỉ tạo lại ISO từ build/custom"
-	sudo ./build.sh --iso-only $(ISO)
+	$(SUDO) ./build.sh --iso-only $(ISO)
 
 quick:
 	@echo "CaramOS Quick — prepare nếu cần, overlay + repack"
-	sudo ./build.sh --quick $(ISO)
+	$(SUDO) ./build.sh --quick $(ISO)
 
 # A release (tools/release/README.md). The program checks every variable, asks before anything goes to people, and works
 # on the last commit. The signing key is the one of packages/caramos-ota/Makefile.
@@ -62,13 +67,13 @@ debug-iso:
 	bash ./scripts/debug_iso.sh $(or $(ISO),CaramOS-0.1-cinnamon-amd64.iso)
 
 clean:
-	sudo ./build.sh --clean
+	$(SUDO) ./build.sh --clean
 
 clean-work:
-	sudo ./build.sh --clean-work
+	$(SUDO) ./build.sh --clean-work
 
 clean-cache:
-	sudo ./build.sh --clean-cache
+	$(SUDO) ./build.sh --clean-cache
 
 help:
 	@echo "CaramOS Build System (ISO Remaster)"
@@ -111,15 +116,15 @@ help:
 
 docker-build:
 	@echo "CaramOS Build — Docker Dev mode (lz4, nhanh)"
-	docker compose run --rm builder sudo ./build.sh $(ISO)
+	docker compose run --rm builder $(SUDO) ./build.sh $(ISO)
 
 docker-release:
 	@test -n "$(VERSION)" || { echo "Usage: make docker-release VERSION=1.0.17" >&2; exit 2; }
 	@echo "CaramOS Build — Docker Release $(VERSION) (xz, nhỏ)"
 	$(MAKE) -C packages/caramos-ota prepare-release VERSION='$(VERSION)'
 	$(MAKE) -C packages/caramos-ota check-release VERSION='$(VERSION)'
-	docker compose run --rm builder sudo ./build.sh --release $(ISO)
+	docker compose run --rm builder $(SUDO) ./build.sh --release $(ISO)
 
 docker-clean:
 	@echo "CaramOS Build — Docker Clean dọn dẹp"
-	docker compose run --rm builder sudo ./build.sh --clean
+	docker compose run --rm builder $(SUDO) ./build.sh --clean

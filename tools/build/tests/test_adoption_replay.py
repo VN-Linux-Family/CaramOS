@@ -1232,6 +1232,24 @@ class StopTests(TempDirTestCase):
         self.assertEqual(sum(line.startswith("stopped") for line in self.log()), 1)
 
 
+class ImageTests(TempDirTestCase):
+    """What the Dockerfile copies, without Docker."""
+
+    def test_every_module_that_the_replay_imports_is_copied(self) -> None:
+        text = (replay.HERE / "Dockerfile").read_text(encoding="utf-8").replace("\\\n", " ")
+        for line in text.splitlines():
+            if line.startswith("COPY "):
+                *sources, folder = line.split()[1:]
+                there = self.work / folder.strip("/")
+                there.mkdir(parents=True, exist_ok=True)
+                for source in sources:
+                    shutil.copy(replay.HERE.parents[1] / source, there)
+        entry = json.loads(text.partition("ENTRYPOINT ")[2])
+        result = subprocess.run([sys.executable, *entry[1:-1], f"{self.work}{entry[-1]}", "--help"],
+                                capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"})
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+
+
 class DockerTests(TempDirTestCase):
     """The container, with a small machine and the real engine of this checkout."""
 

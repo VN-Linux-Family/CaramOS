@@ -44,21 +44,21 @@ caramos_adopt_preinst() {
     caramos_log "adopt: kept user file $path"
 }
 
-# caramos_adopt_postinst PATH: dpkg has put the package's file in its place by now.
+# caramos_adopt_postinst PATH SHA256: dpkg has put the package's file in its place by now; SHA256 is its content. What
+# dpkg records of it does not count here: dpkg notes the checksum after it has moved the file, and after a cut in
+# between it never does (it says `newconffile` until the package's next version).
 caramos_adopt_postinst() {
-    local file md5 recorded
+    local file sha256
     file=$DPKG_ROOT$1
     # After a cut between the unpack and this script, caramos-ota put a copy of the old file at PATH before the login
     # screen (its unfinished.put_back). dpkg took the copy for a person's file and kept it: while nobody has changed
     # it since, the package's file takes its place. Whoever configures the package, apt of a person included.
-    # dpkg leaves no .dpkg-dist when the old content is the package's: one that dpkg does not record is an older one.
+    # dpkg leaves no .dpkg-dist when the old content is the package's: one with another content is an older one.
     if [ -f "$file.dpkg-dist" ] && [ ! -L "$file.dpkg-dist" ] && [ -f "$file" ] && [ ! -L "$file" ] &&
         [ -f "$file.caramos-adopt" ] && [ ! -L "$file.caramos-adopt" ] &&
         cmp -s -- "$file" "$file.caramos-adopt" && ! caramos_fixed "$file"; then
-        caramos_adopt_ask || return
-        recorded=$(caramos_adopt_recorded "$1") || return
-        md5=$(caramos_md5 "$file.dpkg-dist") || caramos_adopt_unreadable "$1.dpkg-dist" || return
-        if [ "own $md5" = "$recorded" ]; then
+        sha256=$(caramos_sha256 "$file.dpkg-dist") || caramos_adopt_unreadable "$1.dpkg-dist" || return
+        if [ "$sha256" = "$2" ]; then
             # The copy's rights count below: a person may have closed it since.
             cp --attributes-only --preserve=mode,ownership -T -- "$file" "$file.caramos-adopt" || return
             mv -f -T -- "$file.dpkg-dist" "$file" || return
@@ -71,11 +71,9 @@ caramos_adopt_postinst() {
             caramos_adopt_put_back "$1" || return
         else
             if [ -f "$file" ] && [ ! -L "$file" ]; then
-                caramos_adopt_ask || return
-                recorded=$(caramos_adopt_recorded "$1") || return
-                md5=$(caramos_md5 "$file") || caramos_adopt_unreadable "$1" || return
+                sha256=$(caramos_sha256 "$file") || caramos_adopt_unreadable "$1" || return
                 # Another content is a file that a person made after a kill, with rights of its own.
-                if [ "own $md5" = "$recorded" ]; then
+                if [ "$sha256" = "$2" ]; then
                     # dpkg gives the next version of a configuration file the rights of the installed one, but it could
                     # not see this one. A person may have closed it: chmod 600 switches an autostart entry off. Only
                     # what would let others change CaramOS's content goes: root runs some of these files.

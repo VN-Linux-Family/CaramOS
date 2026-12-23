@@ -39,6 +39,10 @@ def sha256(content: str) -> str:
     return hashlib.sha256(content.encode()).hexdigest()
 
 
+# What the postinst of a package calls that ships NEW at CONF.
+TAKEN_OVER = f"caramos_adopt_postinst {CONF} {sha256(NEW)}"
+
+
 def keyfile(value: str) -> str:
     return f"[a]\nkey='{value}'\n"
 
@@ -657,6 +661,31 @@ class PutBackTests(RootCase):
                     self.assertEqual((root.read(path), self.mode(root, path)), (self.new[path], 0o600))
                     self.assertEqual(self.beside(root, path), {})
 
+    def test_a_cut_between_the_file_and_its_record(self) -> None:
+        # dpkg gives its version the name .dpkg-dist and notes the checksum after that. Cut in between, it never notes
+        # it: its next run finds no .dpkg-new and takes the file for done. Both the copy that caramos-ota put back and
+        # a file of the same content as the package's end as without the cut.
+        for path in (CONF, KEYS):
+            with self.subTest(path=path):
+                root, package = self.cut(path, "unpacked")
+                file = root.base / path.lstrip("/")
+                file.with_name(f"{file.name}.dpkg-new").rename(file.with_name(f"{file.name}.dpkg-dist"))
+                self.finish(root, path, "unpacked")
+                status = (root.admindir / "status").read_text(encoding="utf-8")
+                self.assertIn(f" {path} newconffile\n", status, "dpkg notes the checksum after all")
+                self.assertEqual(root.status(package), "ii")
+                self.assertEqual((root.read(path), self.beside(root, path)), (self.new[path], {}))
+                self.assertEqual(self.mode(root, path), 0o640)
+        with self.subTest("an older .dpkg-dist"):
+            root = self.new_root()
+            root.write(CONF, NEW)
+            root.write(f"{CONF}.dpkg-dist", "stale\n")
+            self.assert_succeeded(root.dpkg("--unpack", str(self.debs_of[CONF])))
+            self.assertEqual(self.put_back(root.base), [CONF])
+            (root.base / f"{CONF}.dpkg-new".lstrip("/")).unlink()
+            self.finish(root, CONF, "unpacked")
+            self.assertEqual((root.read(CONF), self.beside(root)), (NEW, {".dpkg-dist": "stale\n"}))
+
     def test_an_older_version_of_dpkg_next_to_it_never_takes_its_place(self) -> None:
         # The old content is the package's own, so dpkg leaves no .dpkg-dist: the one that lies there is an older one.
         for how in ("not cut", "unpacked", "half-installed"):
@@ -788,31 +817,39 @@ class FunctionTests(RootCase):
         self.root.write("/etc/a b", OLD)
         self.assertEqual(self.preinst("/etc/a b"), "adopt: took over /etc/a b\n")
         self.record("/etc/a b", NEW)
-        self.assertEqual(self.sh('caramos_adopt_postinst "/etc/a b"'), "")
+        self.assertEqual(self.sh('caramos_adopt_postinst "$@"', "/etc/a b", sha256(NEW)), "")
         self.assertEqual((self.root.read("/etc/a b"), self.beside(self.root, "/etc/a b")), (NEW, {}))
 
-    def test_only_the_own_record_counts_in_the_postinst(self) -> None:
-        # Another package's says nothing about the file that dpkg has just put there.
+    def test_no_record_counts_in_the_postinst(self) -> None:
+        # Another package's says nothing about the file that dpkg has just put there, and after a cut there is none of
+        # ours. A file with another content than the package's is a person's, with rights of its own.
+        self.record_of_another(CONF)
+        for content, mode in ((NEW, 0o600), (MINE, 0o644)):
+            with self.subTest(content=content):
+                self.root.write(CONF, content)
+                self.root.write(f"{CONF}.caramos-adopt", OLD, mode=0o600)
+                self.sh(TAKEN_OVER)
+                self.assertEqual(self.root.read(CONF), content)
+                self.assertEqual((self.mode(self.root), self.beside(self.root)), (mode, {}))
+
+    def test_the_own_record_counts_in_the_preinst(self) -> None:
+        # The preinst leaves a file with a record of ours to dpkg, whatever another package's says.
         self.record(CONF, NEW)
         self.record_of_another(CONF)
-        self.root.write(f"{CONF}.caramos-adopt", OLD, mode=0o600)
-        self.sh(f"caramos_adopt_postinst {CONF}")
-        self.assertEqual((self.mode(self.root), self.beside(self.root)), (0o600, {}))
-        # And the preinst leaves a file with a record of ours to dpkg.
         self.root.write(CONF, MINE)
         self.assertEqual(self.preinst(), "")
 
     def test_owner_stays(self) -> None:
         self.record(CONF, NEW)
         self.root.write(f"{CONF}.caramos-adopt", OLD, mode=0o640)
-        code = f'chown 12:34 "$1.caramos-adopt"\ncaramos_adopt_postinst {CONF}\nstat -c "%a %u:%g" "$1"'
+        code = f'chown 12:34 "$1.caramos-adopt"\n{TAKEN_OVER}\nstat -c "%a %u:%g" "$1"'
         self.assertEqual(self.sh(code, str(self.on_disk(CONF)), fakeroot=True), "640 12:34\n")
 
     def test_rights_to_change_it_do_not_stay(self) -> None:
         # The content is CaramOS's again, and root runs what lies in /etc/profile.d.
         self.record(CONF, NEW)
         self.root.write(f"{CONF}.caramos-adopt", OLD, mode=0o6776)
-        self.sh(f"caramos_adopt_postinst {CONF}")
+        self.sh(TAKEN_OVER)
         self.assertEqual((self.root.read(CONF), oct(self.mode(self.root))), (NEW, "0o754"))
 
     def test_new_file_is_on_the_disk_first(self) -> None:
@@ -822,7 +859,7 @@ class FunctionTests(RootCase):
         seen = self.root.home / "seen"
         note = 'echo "{0} $*" >> "%s"\nexec {1} "$@"' % seen
         path = self.programs(**{name: note.format(name, shutil.which(name)) for name in ("sync", "rm")})
-        self.sh(f"caramos_adopt_postinst {CONF}", path=path)
+        self.sh(TAKEN_OVER, path=path)
         conf = self.on_disk(CONF)
         ran = seen.read_text(encoding="utf-8").splitlines()
         self.assertEqual(ran, [f"sync -- {conf} {conf.parent}", f"rm -f -- {conf}.caramos-adopt"])
@@ -834,11 +871,11 @@ class FunctionTests(RootCase):
         return [
             ("install", f"caramos_adopt_preinst {TAKEN} {sha256(OLD)}", {TAKEN: OLD}, {f"{TAKEN}.caramos-adopt": OLD}),
             ("install", f"caramos_adopt_preinst {THEIRS} {sha256(OLD)}", {THEIRS: OLD}, {THEIRS: OLD}),
-            ("configure", f"caramos_adopt_postinst {CONF}", {CONF: NEW, old: OLD}, {CONF: NEW}),
-            ("configure", f"caramos_adopt_postinst {CONF}", {old: OLD}, {CONF: OLD}),
+            ("configure", TAKEN_OVER, {CONF: NEW, old: OLD}, {CONF: NEW}),
+            ("configure", TAKEN_OVER, {old: OLD}, {CONF: OLD}),
             # caramos-ota put a copy back before dpkg configured the package.
-            ("configure", f"caramos_adopt_postinst {CONF}", {CONF: OLD, old: OLD, dist: NEW}, {CONF: NEW}),
-            ("configure", f"caramos_adopt_postinst {KEYS}", {f"{KEYS}.dpkg-dist": NEW}, {aside: NEW}),
+            ("configure", TAKEN_OVER, {CONF: OLD, old: OLD, dist: NEW}, {CONF: NEW}),
+            ("configure", f"caramos_adopt_postinst {KEYS} {sha256(NEW)}", {f"{KEYS}.dpkg-dist": NEW}, {aside: NEW}),
             ("abort-install", f"caramos_adopt_postrm {CONF}", {old: OLD}, {CONF: OLD}),
             ("remove", f"caramos_adopt_postrm {CONF}", {CONF: NEW, old: OLD}, {CONF: NEW}),
             # The second one is what a kill left of a copy.
@@ -855,12 +892,13 @@ class FunctionTests(RootCase):
         self.record(CONF, NEW)
         self.record_of_another(THEIRS)
         take, leave, replace, back, give_way, aside, abort, remove, purge = self.changes()
+        dist = f"{CONF}.dpkg-dist"
         after_copy = f'case $3 in *.caramos-new) exec {shutil.which("rm")} "$@" ;; esac\nexit 1'
         for name, programs, cases in (
-            ("dpkg's record not read", {"dpkg-query": "exit 2"}, (take, replace, give_way)),
-            ("dpkg's record not read, awk", {"awk": "exit 2"}, (take, replace, give_way)),
-            ("file not read, sha256", {"sha256sum": "exit 1"}, (take,)),
-            ("file not read, md5", {"md5sum": "exit 1"}, (leave, replace)),
+            ("dpkg's record not read", {"dpkg-query": "exit 2"}, (take,)),
+            ("dpkg's record not read, awk", {"awk": "exit 2"}, (take,)),
+            ("file not read, sha256", {"sha256sum": "exit 1"}, (take, replace, give_way)),
+            ("file not read, md5", {"md5sum": "exit 1"}, (leave,)),
             ("rights or copy", {"cp": "exit 1"}, (replace, give_way, aside)),
             ("rights to change it", {"chmod": "exit 1"}, (replace,)),
             ("half a copy", {"cp": 'for to; do :; done\nprintf n > "$to"\nexit 1'}, (aside,)),
@@ -884,7 +922,8 @@ class FunctionTests(RootCase):
                         self.assertNotEqual(result.returncode, 0)
                         self.assertEqual(result.stdout, "")
                         if name.startswith("file not read"):
-                            self.assertEqual(result.stderr, f"adopt: cannot read {call.split()[1]}\n")
+                            unread = dist if dist in before else call.split()[1]
+                            self.assertEqual(result.stderr, f"adopt: cannot read {unread}\n")
                         if not name.startswith("folder left"):
                             self.assertLessEqual(before.items(), self.files().items())
                         self.sh(call, event=event)
@@ -903,7 +942,7 @@ class FunctionTests(RootCase):
                 for file, content in ((CONF, OLD), (f"{CONF}.dpkg-dist", NEW), (f"{CONF}.caramos-adopt", OLD)):
                     self.root.write(file, content)
                 before = identity(on_disk)
-                self.assertEqual(self.sh(f"caramos_adopt_postinst {CONF}", path=self.programs(mv=refuses, **fixed)), "")
+                self.assertEqual(self.sh(TAKEN_OVER, path=self.programs(mv=refuses, **fixed)), "")
                 self.assertEqual(identity(on_disk), before)
                 self.assertEqual(self.files(), {CONF: OLD, f"{CONF}.dpkg-dist": NEW})
 
@@ -913,7 +952,7 @@ class FunctionTests(RootCase):
         kept_keys = f"{KEYS}.dpkg-old"
         for file, content, call in (
             (CONF, OLD, f"caramos_adopt_preinst {CONF} {sha256(OLD)}"),
-            (kept_keys, MINE, f"caramos_adopt_postinst {KEYS}"),
+            (kept_keys, MINE, f"caramos_adopt_postinst {KEYS} {sha256(NEW)}"),
         ):
             on_disk = self.on_disk(file)
             lsattr = 'for f; do case $f in {}) echo "----{}----e--- $f" ;; /*) echo "---------e--- $f" ;; esac; done'

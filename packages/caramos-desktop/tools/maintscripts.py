@@ -730,7 +730,7 @@ class _Package:
             *self._debhelper_part("preinst"),
         ]
         postinst = [
-            *_on("configure", (f"caramos_adopt_postinst {_words(path)}" for path in adopted)),
+            *_on("configure", (f"caramos_adopt_postinst {_words(path, self._shipped(path))}" for path in adopted)),
             # Also without a line: an older version may have had one.
             *_on(
                 "configure|abort-remove",
@@ -810,8 +810,12 @@ class _Package:
         for path in sorted((self.tree / "etc").rglob("*")):
             if path.is_file() and not path.is_symlink():
                 target = "/" + path.relative_to(self.tree).as_posix()
-                adopted[target] = sorted({*self._known(target), _sha256(path)})
+                adopted[target] = sorted({*self._known(target), self._shipped(target)})
         return adopted
+
+    def _shipped(self, target: str) -> str:
+        """The content that the package ships there."""
+        return _sha256(self.tree / target.removeprefix("/"))
 
     @staticmethod
     def _line_back(line: LineBack) -> str:

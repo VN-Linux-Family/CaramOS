@@ -56,6 +56,8 @@
 
 # --- What a migration before it had done.
 *-cinnamon	20261215220000_bluetooth_waits_flameshot_dbus	file unchanged: /usr/local/libexec/caramos-blueman-applet	20261215210000 has just written the same text
+*-cinnamon	20261220120000_lunar_mark_orange	the calendar has no red lunar mark	the postinst of 1.7.0 has just put today's lunar calendar in, whose mark is orange
+*-cinnamon	20261220120000_lunar_mark_orange	changed nothing	the line above	the calendar has no red lunar mark
 
 # --- The postinst. Since 1.5.4.11 it makes CaramOS's changes to Cinnamon's files again, on both editions.
 *	the postinst	caramos-nemo-menu: Nemo keeps its own menus (Nemo is not installed)	a seed has no libraries, so not libnemo-extension either; the menus go into /var/lib/caramos-ota, which stays caramos-ota's

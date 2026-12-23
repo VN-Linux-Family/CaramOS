@@ -6,6 +6,12 @@ Files: *
 Copyright: 2026, Vietnam Linux Family <developer@vietnamlinuxfamily.net>
 License: GPL-2.0+
 
+Files: src/control-center/cc-lunar-table.c
+       src/control-center/cc-lunar-table.h
+       tests/fixtures/lunar-months.tsv
+Copyright: 2026, Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+License: GPL-3+
+
 License: GPL-2.0+
  This package is free software; you can redistribute it and/or modify
  it under the terms of the GNU General Public License as published by
@@ -19,3 +25,17 @@ License: GPL-2.0+
  .
  On Debian systems, the complete text of the GNU General Public License
  version 2 can be found in "/usr/share/common-licenses/GPL-2".
+
+License: GPL-3+
+ This package is free software; you can redistribute it and/or modify
+ it under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 3 of the License, or
+ (at your option) any later version.
+ .
+ This package is distributed in the hope that it will be useful,
+ but WITHOUT ANY WARRANTY; without even the implied warranty of
+ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ GNU General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU General Public License
+ version 3 can be found in "/usr/share/common-licenses/GPL-3".

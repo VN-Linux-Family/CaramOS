@@ -646,6 +646,26 @@ class PackTests(TempDirTestCase):
             # An empty file is nobody's work.
             self.assertEqual(blobs, {f"blobs/{sha256(text)}" for text in ("own\n", "")})
 
+    def test_a_content_known_by_its_checksum_stays_out(self) -> None:
+        # Nor is its package named as one without a licence, or the seed as one to extract again.
+        allow_every_content(self)
+        only = self.work / "checksum-only.tsv"
+        only.write_text(f"# <path> <sha256> <release> <migration> <reason>\n/etc/a\t{sha256('old')}\t1.5.0 m\twhy\n"
+                        f"/etc/b\t{sha256('older')}\t-\twhy\n")
+        self.assertEqual(seed_pack.read_checksum_only(only), {
+            sha256("old"): ("/etc/a", sha256("old"), "1.5.0", "m"), sha256("older"): ("/etc/b", sha256("older"), "", "")})
+        tree = self.tree("one", {"etc/a": "old", "etc/b": "older", "etc/c": "today's"})
+        with mock.patch.object(seed_pack, "CHECKSUM_ONLY", only):
+            added = seed_pack.add(self.pack, self.seed(tree), tree)
+        self.assertEqual((added.unknown, added.lacking), ([], {}))
+        self.assertEqual(seed_pack.unpack(self.pack, "1.0-cinnamon", self.work / "out"), ["/etc/a", "/etc/b"])
+        for line in ("/etc/a\told\t-\twhy", f"/etc/a\t{sha256('old')}\t1.5.0\twhy", f"/etc/a\t{sha256('old')}\t-",
+                     f"etc/a\t{sha256('old')}\t-\twhy", f"/etc/a\t{sha256('old')}\t\twhy",
+                     f"/etc/a\t{sha256('old')}\t-\twhy\n/etc/b\t{sha256('old')}\t-\twhy"):
+            with self.subTest(line=line), self.assertRaisesRegex(ValueError, "checksum-only.tsv, line [12]: not <path>"):
+                only.write_text(line)
+                seed_pack.read_checksum_only(only)
+
     def test_what_only_a_pattern_let_in_is_named(self) -> None:
         # Such a row speaks for files that nobody has looked at yet: an older ISO can have others.
         allow_every_content(self, "/etc/open/*\tMIT\tsomebody\n/etc/open/known\tMIT\tsomebody\n")
@@ -1085,14 +1105,21 @@ class CommittedPackTests(unittest.TestCase):
         kept = {name[len("blobs/"):] for name in self.members if name != "index.json"}
         self.assertEqual(kept - allowed, set())
 
+    def test_no_content_that_is_known_by_its_checksum(self) -> None:
+        only = seed_pack.read_checksum_only(seed_pack.CHECKSUM_ONLY)
+        self.assertTrue(only)
+        self.assertEqual({f"blobs/{checksum}" for checksum in only} & set(self.members), set())
+
     def test_what_the_replay_reads_has_its_content(self) -> None:
         # A row that licences.tsv lacks must not turn a file that migrations wrote into a stand-in.
         listed = iso_seed.file_owners.read_paths(iso_seed.TAKEOVER)
         named = {path for path in listed if path.startswith(("/etc/", "/usr/local/", "/usr/share/cinnamon/"))}
         named |= {"/var/lib/caramos-ota/migrations.json", "/var/lib/caramos-ota/state.json"}
+        only = seed_pack.read_checksum_only(seed_pack.CHECKSUM_ONLY)
         for key in ("1.5.4-cinnamon", "1.5.4-xfce"):
             files = self.seeds[key].files
-            missing = {path for path in named & set(files) if f"blobs/{files[path]['sha256']}" not in self.members}
+            missing = {path for path in named & set(files) if f"blobs/{files[path]['sha256']}" not in self.members
+                       and files[path]["sha256"] not in only}  # the replay makes those again
             self.assertEqual({path for path in missing if not path.endswith(".png")}, set(), key)
 
     def test_no_picture(self) -> None:

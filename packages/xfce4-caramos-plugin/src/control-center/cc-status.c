@@ -156,7 +156,7 @@ cc_clock_texts (GDateTime *now, const char *format, CcClockLunar lunar, const ch
       *time = cc_time_label (now, time_language);
     }
   g_free (clean);
-  *lunar_text = lunar == CC_CLOCK_LUNAR_NONE ? NULL : lunar_words (date, lunar, language);
+  *lunar_text = lunar == CC_CLOCK_LUNAR_NONE || date.day == 0 ? NULL : lunar_words (date, lunar, language);
   *mark = lunar != CC_CLOCK_LUNAR_NONE && cc_lunar_marked (date);
 }
 

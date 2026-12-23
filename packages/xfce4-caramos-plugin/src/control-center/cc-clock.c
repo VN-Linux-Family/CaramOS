@@ -80,7 +80,7 @@ cc_clock_update (CcClock *clock)
   char *label = cc_time_label (now, clock->time_language);
   char *date = cc_long_date (now, clock->time_language);
   char *lunar = cc_lunar_text (today, clock->language);
-  char *text = g_strdup_printf ("%s\n%s", date, lunar);
+  char *text = g_strjoin (*lunar != '\0' ? "\n" : "", date, lunar, NULL);
   AtkObject *accessible = gtk_widget_get_accessible (GTK_WIDGET (clock));
   const char *format = g_value_get_string (&clock->settings[PROP_FORMAT]);
   guint lunar_kind = cc_status_word (CC_CLOCK_LUNAR_WORDS, g_value_get_string (&clock->settings[PROP_LUNAR]));

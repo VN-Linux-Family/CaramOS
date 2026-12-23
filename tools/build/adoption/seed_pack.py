@@ -3,7 +3,7 @@
 The same seeds give the same bytes, in whatever order and whenever they were added: names sorted, no times, no owners.
 A content is stored once, however many seeds hold it. Large files, pictures and programs keep their checksum only:
 a migration asks whether they are there, and never reads them. So does every file for which licences.tsv names no
-licence, because the pack lies in a public repository.
+licence, because the pack lies in a public repository, and every content that checksum-only.tsv names.
 
 Needs only the standard library, and nothing else of this folder, so that the replay can use it inside its container.
 """
@@ -17,6 +17,7 @@ import io
 import json
 import lzma
 import os
+import re
 import tarfile
 import tempfile
 from collections.abc import Collection, Iterator
@@ -28,6 +29,7 @@ from typing import NamedTuple
 INDEX = "index.json"
 BLOBS = "blobs/"
 LICENCES = Path(__file__).with_name("licences.tsv")
+CHECKSUM_ONLY = Path(__file__).with_name("checksum-only.tsv")
 MAX_CONTENT = 1 << 20
 WITHOUT_CONTENT = (".png", ".jpg", ".jpeg", ".svg", ".gif", ".ico", ".gresource")
 ELF = b"\x7fELF"
@@ -73,6 +75,16 @@ class Added(NamedTuple):
     lacking: dict[str, list[str]]
 
 
+class ChecksumOnly(NamedTuple):
+    """A content that the repository keeps only the checksum of. `release` and `migration`: what makes it again out of
+    the file that dpkg records, both "" when no released migration makes it at once."""
+
+    path: str
+    sha256: str
+    release: str
+    migration: str
+
+
 def as_json(seed: Seed) -> dict[str, object]:
     return asdict(seed)
 
@@ -93,6 +105,22 @@ def read_licences(file: Path) -> dict[str, str]:
             raise ValueError(f"{file.name}, line {number}: {what} a second time")
         licences[what] = columns[0]
     return licences
+
+
+def read_checksum_only(file: Path) -> dict[str, ChecksumOnly]:
+    """checksum-only.tsv: sha256 -> its row."""
+    found = {}
+    for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        columns = line.split("\t")
+        source = ["", ""] if columns[2:3] == ["-"] else "".join(columns[2:3]).split(" ")
+        if len(columns) != 4 or not columns[0].startswith("/") or not re.fullmatch(r"[0-9a-f]{64}", columns[1]) \
+                or len(source) != 2 or not columns[3].strip() or columns[1] in found:
+            raise ValueError(f"{file.name}, line {number}: not <path>TAB<sha256>TAB<release> <migration>, or -, "
+                             f"TAB<reason>, or a checksum a second time: {line}")
+        found[columns[1]] = ChecksumOnly(columns[0], columns[1], *source)
+    return found
 
 
 def _row(path: str, owner: str | None, licences: dict[str, str]) -> str | None:
@@ -225,7 +253,7 @@ def add(pack: Path, seed: Seed, tree: Path) -> Added:
         barred = {
             entry["sha256"] for each in seeds.values() for path, entry in each.files.items()
             if licence(path, entry["owner"], licences) == "-"
-        } - {EMPTY}
+        } - {EMPTY} | set(read_checksum_only(CHECKSUM_ONLY))
         # What only a replaced seed held goes, so that the pack does not depend on its history.
         needed = {
             entry["sha256"] for each in seeds.values() for path, entry in each.files.items()

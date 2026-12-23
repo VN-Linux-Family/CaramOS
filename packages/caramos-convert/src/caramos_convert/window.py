@@ -182,7 +182,7 @@ class Controller:
         self.finished = False  # a result came
         self.closed = False
         self.asked = False  # the offer was shown once
-        self.told = False  # so was "Máy đã là CaramOS"
+        self.told = False  # so was the result
         self.engine_gone = False  # the pipe ended after a result: no engine hears an answer any more
         self.snapshot = True
         self.stopping = False  # "Dừng lại" was pressed at the bar, and the engine has not said so yet
@@ -338,9 +338,10 @@ class Controller:
             # it. Only this once: later the person may be typing somewhere else.
             self.asked = True
             self.window.present()
-        if kind == "result" and message.get("ok") and message.get("code") == "converted" and not self.told:
-            # Mint's Update Manager can open during the conversion and hides the button that restarts (Task 11, W13). No
-            # button of this page is the default one, so a key that the person is typing presses nothing.
+        if kind == "result" and not self.told:
+            # Mint's Update Manager opens by itself ten minutes after the login when nobody ever set it up, and hides the
+            # button that restarts, or what is wrong (Task 11, W13). No button of these pages is the default one, so a key
+            # that the person is typing presses nothing.
             self.told = True
             self.window.present()
 
@@ -405,7 +406,7 @@ class Controller:
 
     def _retry(self) -> None:
         if self.on_retry is None and not self.engine_gone and self.send({"answer": "retry"}):
-            self.finished = False
+            self.finished = self.told = False
             self.started = True
             self._inhibit()
             self.message = {"type": "progress", "stage": "fetch", "done": 0, "total": 0}

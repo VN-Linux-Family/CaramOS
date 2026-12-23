@@ -141,3 +141,39 @@ Thấy thêm, không phải lỗi của gói: tài khoản do `seed-person.sh` t
 - So với ISO phát hành, cả bản Xfce, khi đĩa gốc `caramos17c/x` được thả ra.
 - Chuyển một máy 22.0 và 22.1 sau khi sửa F3.
 - Kho apt thật (PPA thử, PPA chính) với chìa thật.
+
+## Lần chạy 24/12/2026: Mint 22.0 và 22.1 (Task 13m, TC-CONV-03)
+
+### Chạy bằng gì
+
+- Bản dựng thử `1.7.0~test61` từ `d737ae6f8` và `~test62` từ `504a9733b`, là nhánh gộp đi vào bản phát hành. `caramos-convert` dựng từ cùng hai commit đó. `caramos-artwork` 0.1, `caramos-gtk-trim` và `xfce4-caramos-plugin` 2.21.0 lấy lại từ Task 11.
+- Kho apt có ký trong phòng máy, đóng vai PPA thử. Máy ảo 4 GB RAM, 2 CPU, máy chủ chạy nhiều việc khác cùng lúc.
+- `seed-person.sh` cho mỗi máy một người dùng đã chỉnh giao diện, có app, PPA, Flatpak và tài liệu riêng, thêm một tài khoản chưa đăng nhập lần nào.
+
+### Kết quả
+
+Cả bốn lần, chạy thử đều qua ngay lần đầu và không có lỗi nào phải sửa.
+
+| Máy | Bản | Kết quả | Tải / cần trống | Tải về | Chạy thử | Lên 22.3 | Cài CaramOS | Cả quá trình |
+|---|---|---|---|---|---|---|---|---|
+| 22.0 Cinnamon, như lúc vừa cài | `~test61` | **Đạt** | 650 MB / 2,4 GB | 1 phút 8 giây | 3 phút 30 giây | 2 phút 28 giây | 1 phút 1 giây | 8 phút 14 giây |
+| 22.0 Cinnamon, đã cập nhật hết | `~test61` | **Đạt** | 400 MB / 1,7 GB | 39 giây | 3 phút 53 giây | 2 phút 21 giây | 1 phút 9 giây | 8 phút 9 giây |
+| 22.1 Xfce, như lúc vừa cài | `~test61` | **Đạt** | 470 MB / 2,0 GB | 1 phút 8 giây | 3 phút 43 giây | 1 phút 35 giây | 1 phút 42 giây | 8 phút 13 giây |
+| 22.0 Cinnamon, như lúc vừa cài | `~test62` | **Đạt** | 650 MB / 2,4 GB | 1 phút 8 giây | 5 phút 28 giây | 5 phút 24 giây | 1 phút 23 giây | 13 phút 28 giây, máy chủ quá tải |
+
+"Cả quá trình" tính từ lúc bấm "Bắt đầu" tới "Máy đã là CaramOS".
+
+- Trước khi bấm "Bắt đầu", cửa sổ nói máy sẽ lên Linux Mint 22.3 trước, kèm dung lượng tải. Trên 22.0, cửa sổ còn nêu tên những gói mà bản nâng cấp của Mint gỡ: `apturl`, `apturl-common`, `caribou`, `gdebi`, `gdebi-core`, `libcscreensaver0`, `synaptic`. Trên 22.1 Xfce không gỡ gói nào.
+- Sau khi chuyển: kho Mint là `zena`, Cinnamon 6.6.9 trên máy Cinnamon, `dpkg --audit` rỗng, `apt-get check` không báo lỗi, `dist-upgrade` không gỡ gói nào, các gói `mint-meta-*`, LibreOffice, Thunderbird, git từ PPA riêng và Flatseal vẫn còn, tài liệu của hai tài khoản không đổi. `caramos-convert` đã bị gỡ hẳn.
+- "Khởi động lại" có tác dụng ngay, không hỏi mật khẩu, cả bốn lần.
+- Lần đăng nhập đầu của cả hai tài khoản: có giao diện CaramOS, được hỏi "Chọn giao diện quen thuộc", gõ được "Tiếng Việt" trong xed và terminal, có mạng và biểu tượng âm thanh. Người dùng chính đăng nhập lần hai thì không bị hỏi lại.
+- W13: ở lần chạy đầu trên 22.0, trang "Máy đã là CaramOS" nằm trước cửa sổ của Trình quản lý cập nhật.
+
+Thấy thêm, không phải lỗi của gói: trên 22.1 Xfce, bấm "Khởi động lại" bằng AT-SPI trong lúc màn hình đang khóa thì máy đòi mật khẩu, vì phiên lúc đó không hoạt động. Mở khóa rồi bấm lại, máy khởi động lại ngay.
+
+### Chưa chạy
+
+- 22.0 Xfce: phòng máy không có đĩa gốc lẫn ISO.
+- 22.1 Cinnamon, 22.2 Xfce, và 22.1 đã cập nhật hết.
+- 22.1 Xfce với `~test62`. Từ `d737ae6f8` tới `504a9733b`, phần chạy thử chỉ cho qua thêm hai loại tệp. Những chỗ đổi ở bước đăng nhập (`caramos_user_steps`, các tệp trong `Xsession.d`) mới xem trên 22.0 Cinnamon.
+- So với máy cài từ ISO (`qa_golden.py`).

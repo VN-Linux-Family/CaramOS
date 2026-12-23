@@ -32,7 +32,6 @@ Thời gian là ước chừng công của một người trên một máy, khô
 
 | Case | Cách rẻ nhất | Mất | Cần bản cuối? |
 |---|---|---|---|
-| CONV-03 (GĐ3) | Merge bản sửa, rồi chuyển Mint 22.0, 22.1, 22.2, mỗi bản một máy ảo | 3 giờ | Sửa ngay, chạy trên bản cuối |
 | HO-32 (GĐ4b) | Merge #476, chạy lại trường hợp ổ đầy, cộng hai phần còn thiếu, trên máy ảo | 2 giờ | Không, chỉ cần có #476 |
 | PKG-09 (GĐ2) | Merge #476. Riêng màn hình đen trên Cinnamon (F7): sửa, hoặc chủ dự án đồng ý và sửa dòng trong qa.md | 1 giờ, chưa kể sửa F7 | Không |
 | ID-06 (GĐ2) | Cài cạnh Ubuntu trên máy ảo UEFI từ ISO mới | 1 giờ | Không |
@@ -256,7 +255,7 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 | OTA-09 | P0 | đạt một phần | nhật ký thử `caramos-convert`, 23/12, 16:59 | `~test17` lên `~test18` | caramos-ota đã lên bản sau, các gói cấu hình thì chưa vì hai bản thử cùng số phát hành; chưa chạy theo tỷ lệ |
 | CONV-01 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; nhật ký thử `caramos-convert`, 23/12, 21:30 tới 22:58 | `~test29`; có chạy thử trước: `~test31` tới `~test39` | – |
 | CONV-02 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; nhật ký thử `caramos-convert`, 23/12, 15:45 tới 17:06, 21:30 | `~test29`; có chạy thử trước: bản thử của nhánh | chưa so với máy Xfce cài từ ISO |
-| CONV-03 | P0 | **trượt**, chạy lại | nhật ký thử `caramos-convert`, lỗi X4, 23/12 | nhánh chung sau #464 | bước chạy thử từ chối Mint 22.1, và 22.0, 22.2 có Warpinator cũng vướng cùng chỗ. Bản sửa chưa merge; với bản sửa mới có 22.1 Xfce qua. Trước khi có bước chạy thử, cả ba bản đều qua ở `~test29` |
+| CONV-03 | P0 | **đạt** | [phase-3.md](phase-3.md), "Mint 22.0 và 22.1 (Task 13m)" và Task 11b (22.2) | `504a9733b` | 22.0 và 22.2 Cinnamon, 22.1 Xfce; chạy thử qua ngay lần đầu. Chưa có: 22.0 Xfce, 22.1 Cinnamon, 22.2 Xfce |
 | CONV-04 | P0 | đạt một phần | [phase-3.md](phase-3.md), "Kết quả"; `test_support.py`, `test_package.py` | `~test29` | mới từ chối đúng trên MATE; LMDE, Mint 21, Mint 27 mới có CI |
 | CONV-05 | P0 | đạt, chạy lại | nhật ký thử `caramos-convert`, 23/12, 16:53 | `~test17` | – |
 | CONV-06 | P1 | đạt, chạy lại | nhật ký thử `caramos-convert`, 23/12, 15:52, 16:53, 17:07 | `~test12`, `~test17` | – |

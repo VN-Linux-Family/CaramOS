@@ -155,40 +155,6 @@ files:caram:~/.config/autostart/*  # the person's own: a login entry of theirs, 
 files:caram:~/.config/mimeapps.list  # the person's own: a login entry of theirs, a switched-off one, and the program that opens PDF files
 files:caram:~/.config/fcitx5/profile  # the same content; Fcitx wrote its comments into it
 
-# Comes with 3 T11b: the look of a converted account. It is to be asked "Chọn giao diện quen thuộc" too, and to start as the
-# first account of an ISO does (decided on 23/12/2026); T11b takes out the lines that it makes equal. Until then these lines
-# make the comparison blind: a rule allows its key with any value, so W4 come back (the panel where the person had it, or
-# without CaramOS's applets) would pass here. As long as they are here, compare these keys of the converted account with an
-# account of the ISO that was made without the mark ~/.config/caramos/look/first-run.
-dconf:caram:/org/cinnamon/desktop/background/picture-uri  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/desktop/interface/cursor-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/desktop/interface/gtk-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/desktop/interface/icon-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/desktop/wm/preferences/button-layout  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/desktop/wm/preferences/theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/desktop/wm/preferences/titlebar-font  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/enabled-applets  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/enabled-extensions  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/next-applet-id  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/panel-zone-icon-sizes  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/panel-zone-symbolic-icon-sizes  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/panel-zone-text-sizes  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/panels-autohide  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/panels-enabled  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/panels-height  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/cinnamon/theme/name  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/gnome/desktop/interface/color-scheme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/gnome/desktop/interface/cursor-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/gnome/desktop/interface/gtk-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/gnome/desktop/interface/icon-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/gnome/desktop/wm/preferences/theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/gnome/desktop/wm/preferences/titlebar-font  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/org/x/apps/portal/color-scheme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-files:caram:~/.config/cinnamon/spices/Cinnamenu@json/0.json  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-files:caram:~/.config/cinnamon/spices/calendar@cinnamon.org/7.json  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-files:caram:~/.config/cinnamon/spices/grouped-window-list@cinnamon.org/1.json  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-files:caram:~/.config/cinnamon/spices/cornerbar@cinnamon.org*  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-
 # As blind, for what CaramOS sets in the file manager and the text editor: look at the values of these two by hand.
 dconf:caram:/org/nemo/preferences/*  # written by a program that the person used in one of the two
 dconf:caram:/org/x/editor/*  # written by a program that the person used in one of the two

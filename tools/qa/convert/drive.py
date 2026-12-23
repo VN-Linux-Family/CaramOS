@@ -200,7 +200,7 @@ def _atspi():
 def _elements(Atspi, root, limit: int = 4000) -> list[Element]:
     out: list[Element] = []
     stack = [root]
-    title_bar: set[int] = set()  # ids of nodes that are still on the stack, so none is used twice
+    title_bar: set[int] = set()  # ids of nodes that the stack or `out` keeps alive
     while stack and len(out) < limit:
         node = stack.pop()
         try:

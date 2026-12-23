@@ -46,7 +46,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    make upload-test N=<n>
    ```
 
-   - Lệnh chờ tới khi máy cài được cả bộ, có khi vài giờ. Bị ngắt thì chạy lại đúng lệnh đó.
+   - Lệnh chờ tới khi máy cài được cả bộ, có khi vài giờ. Bị ngắt thì chạy lại đúng lệnh đó. Lệnh tự gửi mọi gói với `urgency=high`, vì Launchpad dựng loại này trước: ngày 23/12/2026 gói `medium` phải chờ 12 tới 19 giờ, gói `high` được dựng ngay.
    - `N` lớn hơn mọi số thử đã dùng cho số gốc này. Với 1.7.0 là từ 4 trở lên: PPA chính còn `caramos-desktop 1.7.0~test3`.
    - Lệnh từ chối vì issue "Bản vá Cinnamon không còn áp được..." đang mở: sửa bản vá trước. Chỉ khi đã đọc issue và chắc nó không chạm tới bản này, mới chạy lại với `KNOWN_PATCH_ISSUE=<số issue>`.
 

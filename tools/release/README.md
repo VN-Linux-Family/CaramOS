@@ -131,8 +131,9 @@ answer from Launchpad or GitHub; 130: Ctrl-C or a closed terminal. The checks ar
 
 When every check has passed, and on the main PPA the version is typed, the repository at HEAD is exported to a new folder
 below `~/.cache/caramos-release/`. There `make source` runs, the one `*_source.changes` is compared with the source and
-version that were checked, `debsign` signs it, Launchpad is asked once more whether the number is still free, and
-`dput -c /etc/dput.cf` sends it. The folder is removed at the end, also after a failure or when the terminal is closed.
+version that were checked and gets `Urgency: high` (Launchpad begins such a build at once, the others waited 12 to 19
+hours in December 2026; the changelog keeps its own word), `debsign` signs it, Launchpad is asked once more whether the
+number is still free, and `dput -c /etc/dput.cf` sends it. The folder is removed at the end, also after a failure or when the terminal is closed.
 `make source` gets only a few variables of the environment, so `PPA=`, `VERSION=` or `N=` on the
 command line cannot change a build.
 

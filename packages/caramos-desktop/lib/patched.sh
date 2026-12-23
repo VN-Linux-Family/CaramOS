@@ -217,18 +217,17 @@ caramos_patched_remember() {
     lines=$(caramos_patched_lines) || return
     records=$(printf '%s ' ${3:-}) || return
     new=$(printf '%s\n' "$lines" | LC_ALL=C awk -v name="$1" -v state="${2:-}" -v records="$records" '
-        function own(    i, field) {
+        BEGIN {
+            count = split(records, record, " ")
             for (i = 1; i <= count; i++) {
                 split(record[i], field, "|")
-                print name, state, field[1], field[2]
+                own = own name " " state " " field[1] " " field[2] "\n"
             }
-            count = 0
         }
-        BEGIN { count = split(records, record, " ") }
         !NF || $1 "" == name "" { next }
-        $1 "" > name "" { own() }
+        $1 "" > name "" { printf "%s", own; own = "" }
         { print }
-        END { own() }
+        END { printf "%s", own }
     ') || return
     if [ "$new" = "$lines" ]; then
         return 0

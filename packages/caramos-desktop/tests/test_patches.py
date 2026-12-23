@@ -1134,6 +1134,12 @@ class NextVersionTests(PatchCase):
         self.ok(root.dpkg("--remove", "ours"))
         self.assertMissing(root, "/var/lib/caramos")
 
+    def test_a_name_that_went_back_leaves_the_record(self) -> None:
+        # Left there, it would go back once more at every later configure, with whatever is ours at its paths by then.
+        root = self.patched()
+        root.install(self.next("drops the name"))
+        self.assertRecord(root, f"big-icons patched {A} .real")
+
     def assertRecord(self, root: FakeRoot, *lines: str) -> None:
         text = "".join(f"{line}\n" for line in lines)
         self.assertEqual(root.read(RECORD), f"{md5(text)}\n{text}")

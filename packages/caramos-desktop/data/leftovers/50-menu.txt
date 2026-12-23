@@ -2,8 +2,10 @@
 # names the old wrapper; so may an account's own copy in ~/.config/autostart, which Xfce's Session and Startup makes.
 # Each of the two wrappers goes last, after the files of all lists, and only when none of these names it any more.
 
+# when: unnamed
 /usr/local/libexec/caramos-blueman-applet  # in /usr/libexec/caramos; only when no file under /etc/xdg or an account's ~/.config/autostart names this one
 /usr/local/libexec/caramos-evolution-alarm-notify  # in /usr/libexec/caramos; only when no file under /etc/xdg or an account's ~/.config/autostart names this one
+# when: always
 /usr/local/libexec/  # made for the two wrappers
 
 /usr/local/share/applications/mintupdate.desktop  # an entry that hides the program in the menu; in /usr/share/{cinnamon,cinnamon2d,xfce4}/applications

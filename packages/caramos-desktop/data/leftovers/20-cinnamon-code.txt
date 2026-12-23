@@ -1,5 +1,6 @@
 # What migration 20260803120000 left next to two of Cinnamon's files that it changed (2d Task 3). The folders are
 # Cinnamon's.
 
+# when: always
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js.caramos-running-dot-backup  # a copy of appGroup.js from before the change; nothing reads it
 /usr/share/cinnamon/applets/systray@cinnamon.org/applet.js.caramos-hover-backup  # a copy of applet.js from before the change; nothing reads it

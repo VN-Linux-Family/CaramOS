@@ -4,6 +4,7 @@
 # The catalogs of cinnamon-dynamic-wallpaper@TobiZog stay, for a new account on a machine that uses it: they keep the
 # folders of their 14 languages.
 
+# when: cinnamon
 /etc/skel/.local/share/locale/ar/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
 /etc/skel/.local/share/locale/bg/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale
 /etc/skel/.local/share/locale/bn/LC_MESSAGES/Cinnamenu@json.mo  # in /usr/share/locale

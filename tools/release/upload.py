@@ -74,6 +74,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves this folder out
 
 import ppa  # noqa: E402
+import rollout_row  # noqa: E402
 
 TOP = Path(__file__).resolve().parents[2]
 REPOSITORY = "VN-Linux-Family/CaramOS"
@@ -1248,6 +1249,27 @@ def send(job: Job, changes: Path, world: World) -> None:
           f"the upload of {job.source} {job.version} to {ppa.TARGET[job.ppa]}")
 
 
+def row_before_dput(job: Job, tree: Path) -> None:
+    """Task 5: before a package of a handover release goes to the main PPA, its 5% row is there (rollout_row.py).
+    Every time, whatever the folder: the row may have been stopped since the last dput. `tree` is job.commit's."""
+
+    if job.ppa != ppa.MAIN:
+        return
+    try:
+        handover = rollout_row.handover_release(tree)
+        if handover is None:
+            return
+        ota = _first_entry((Path(tree) / OTA_CHANGELOG).read_text(encoding="utf-8"), OTA_CHANGELOG)["version"]
+        match = REVISION_RE.match(ota)
+        if not match or match["release"] != handover:
+            return  # another release, a hotfix after the handover too: no row
+        revision = REVISION_RE.match(job.version)
+        rollout_row.ensure_row(handover, rollout_row.TOKEN_FILE, rollout_row.landing_from_environment(),
+                               rebuild=bool(revision) and int(revision["k"]) >= 2)
+    except (rollout_row.RowError, OSError) as error:
+        raise Refused(f"{job.source} {job.version} is not sent: {error}") from None
+
+
 class SentFile:
     """`<ppa> <source> <version> <time>`, one line for each dput. Launchpad shows an upload some minutes later."""
 
@@ -1388,6 +1410,7 @@ def build_and_send(job: Job, world: World, key: str | None, cache: Path) -> None
             print(f"building {job.source} {job.version} from commit {job.commit}")
             changes = build(job, world, work, key=key)
             _still_free(job, world)
+            row_before_dput(job, work / "tree")  # a handover release: its 5% row first
             # The line comes first: after a Ctrl-C in the middle of a dput nobody knows whether it arrived.
             sent.add(job, world.now())
             try:

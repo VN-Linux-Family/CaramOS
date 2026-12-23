@@ -465,6 +465,7 @@ class _Upload:
             raise Stopped(f"{job.source} {job.version} is refused now; nothing after it was sent")
         if self.main and job.folder == OTA:
             self.within_hours()  # its build may have waited until the evening for the passphrase
+        upload.row_before_dput(job, self.chain.tree)  # a handover release: its 5% row before every dput
         # The line comes first: when the power goes in the middle of a dput, nobody knows whether it arrived.
         self.chain.sent.add(job, self.world.now())
         try:
@@ -608,6 +609,7 @@ def upload_chain(top: Path, archive: str, n: str | None, version: str | None, ou
         raise upload.Refused(f"the test PPA takes --n N (make upload-test N=<n>), a whole number from 1 up: {n!r}")
     if archive == ppa.MAIN and (n is not None or not RELEASE_RE.fullmatch(version or "")):
         raise upload.Refused(f"the main PPA takes --version x.y.z or x.y.z.n (make upload-release VERSION=x): {version!r}")
+    upload.program_as_committed(outside.world, sends=not check_only)  # before the first question
     with only_one_run(outside.cache), _exported(top, outside.world) as (head, tree):
         run = Chain(top, head, tree, archive, n, outside, known_patch_issue)
         run.print_table(f"To {run.where}, in this order (HEAD {head}):")
@@ -815,6 +817,7 @@ def tag_findings(top: Path, version: str, iso: bool, outside: Outside) -> tuple[
 
 
 def make_tag(top: Path, version: str, iso: bool, outside: Outside) -> int:
+    upload.program_as_committed(outside.world, sends=True)  # its checks decide the tag
     found, name, percent, head = tag_findings(top, version, iso, outside)
     if found:
         print(f"HEAD {head} does not become {name}:")

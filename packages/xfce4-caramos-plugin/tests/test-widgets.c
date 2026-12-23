@@ -378,6 +378,27 @@ test_popup_top_follows_the_panel (void)
   gtk_widget_destroy (GTK_WIDGET (popup));
 }
 
+/* Higher than the room above the panel (the Control Center with "Nguồn" open is some 900 px high): its top stays on the
+ * screen, where the opened part's heading and its first rows are. */
+static void
+test_popup_top_stays_on_the_screen (void)
+{
+  CcCardPopup *popup = cc_card_popup_new ("Test");
+  GdkRectangle screen = { 0, 0, 1366, 768 };
+  GdkRectangle below = { 0, 1080, 1366, 768 };
+  GdkRectangle bottom = { 1200, 728, 60, 40 };
+
+  cc_card_popup_set_margins (popup, 4, 6);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, 900), ==, 6);
+  g_assert_cmpint (cc_card_popup_top (popup, &below, 900), ==, 1080 + 6);
+  cc_card_popup_show (popup, &bottom, GDK_CURRENT_TIME);
+  cc_card_popup_hide (popup);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, 900), ==, 6);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, 728 - 6 - 6), ==, 6);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, 700), ==, 728 - 6 - 700);
+  gtk_widget_destroy (GTK_WIDGET (popup));
+}
+
 static GPtrArray *spawned;
 
 static gboolean
@@ -557,6 +578,7 @@ main (int argc, char **argv)
   g_test_add_func ("/widgets/tile-long-subtitle-keeps-width", test_tile_long_subtitle_keeps_width);
   g_test_add_func ("/widgets/popup-left-clamps-to-edge", test_popup_left_clamps_to_edge);
   g_test_add_func ("/widgets/popup-top-follows-the-panel", test_popup_top_follows_the_panel);
+  g_test_add_func ("/widgets/popup-top-stays-on-the-screen", test_popup_top_stays_on_the_screen);
   g_test_add_func ("/widgets/sound-keys-forwarded", test_sound_keys_forwarded);
   g_test_add_func ("/widgets/style-load-reloads-one-provider", test_style_load_reloads_one_provider);
   g_test_add_func ("/widgets/dark-is-per-window", test_dark_is_per_window);

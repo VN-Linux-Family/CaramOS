@@ -73,11 +73,14 @@ cc_card_popup_top (CcCardPopup *popup, const GdkRectangle *area, int height)
   CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
 
   if (!priv->has_anchor)
-    return area->y + area->height - 48 + priv->edge - priv->gap - height;
+    return MAX (area->y + priv->gap, area->y + area->height - 48 + priv->edge - priv->gap - height);
   /* A button on a panel at the top (a look's top bar, the clock in its middle): the card opens below it. */
   if (priv->anchor.y + priv->anchor.height / 2 < area->y + area->height / 2)
     return priv->anchor.y + priv->anchor.height + priv->gap;
-  return priv->anchor.y - priv->gap - height;
+  /* A card higher than the room above the panel (the Control Center with the network or the power part open, on a
+   * laptop's 768 or 800 lines) keeps its top on the screen and goes over the panel: the opened part's heading and first
+   * rows are at the top, the date at the bottom. */
+  return MAX (area->y + priv->gap, priv->anchor.y - priv->gap - height);
 }
 
 /* The card's bottom just above the right island, or its top just under a button at the top of the screen. */

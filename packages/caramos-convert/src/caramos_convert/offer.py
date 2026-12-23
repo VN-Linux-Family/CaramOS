@@ -51,8 +51,9 @@ def packages(view: View, edition: str) -> tuple[list[str], list[str]]:
 
 
 def choose(view: View, edition: str) -> tuple[list[str], list[str], Simulation]:
-    """What packages() says, and what apt would do with these names, still without the sizes (View.with_sizes). On a real
-    Mint every simulation takes seconds, so nobody has to ask for the same one again."""
+    """What packages() says, and what apt would do with these names and with what is ahead of them (View.ahead), still
+    without the sizes (View.with_sizes). On a real Mint every simulation takes seconds, so nobody has to ask for the same
+    one again."""
     states = view.states()
     here = {name for name, (_, state) in states.items() if state == "installed"}
     held = {name for name, (want, _) in states.items() if want == "hold"}
@@ -66,15 +67,16 @@ def choose(view: View, edition: str) -> tuple[list[str], list[str], Simulation]:
         elif name not in here:
             # Naming a package goes over the person's hold. One that is installed and held is simply there already.
             skipped.append(name)
-    whole = view.simulate([*base, *wanted], sizes=False)
+    ahead = view.ahead
+    whole = view.simulate([*ahead, *base, *wanted], sizes=False)
     if not whole.error and set(whole.removals) <= set(view.allowed_removals):
         return [*base, *wanted], skipped, whole
-    ground = view.simulate(base, sizes=False)
+    ground = view.simulate([*ahead, *base], sizes=False)
     if ground.error:
         return base, skipped, ground
     names, last = list(base), ground
     for name in wanted:
-        tried = view.simulate([*names, name], sizes=False)
+        tried = view.simulate([*ahead, *names, name], sizes=False)
         if tried.error or not set(tried.removals) <= {*ground.removals, *view.allowed_removals}:
             skipped.append(name)
         else:

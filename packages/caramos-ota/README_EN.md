@@ -374,14 +374,21 @@ Expected behavior:
 4. Run local compile/validate/build without `VERSION`.
 5. Test the ledger flow in a VM.
 6. The maintainer chooses product version at release time.
-7. Build and upload the release package with:
+7. Stamp the number on the change's own branch, then follow the 12 steps of `docs/release-process.md` (in Vietnamese):
 
 ```bash
-cd packages/caramos-ota
-make prepare-release VERSION=x.y.z   # then docs/release-process.md
+make -C packages/caramos-ota prepare-release VERSION=x.y.z
+make upload-test N=<n>             # at the top of the repository, once the pull request is merged: the test PPA
+make tag-release VERSION=x.y.z     # the tag, when the project owner says so
+make upload-release VERSION=x.y.z  # from the tag's commit: the main PPA
 ```
 
-8. After PPA publication, test install/upgrade from an old VM or machine.
+8. Before the tag, check the test build from the test PPA on a VM. Nothing is checked on a VM after the main PPA: the
+   same source was checked before.
+
+`make release` at the top of the repository stamps the version into the tree and builds an ISO on this computer; it
+uploads nothing. `make upload` in this folder sends caramos-ota alone; a release uses `make upload-release`, which sends
+the whole set in order.
 
 Product version only appears in the release command and published artifacts. Do not hardcode product version into schema 2 migrations or local validation.
 
@@ -458,7 +465,7 @@ If true rollback is required, each migration needs its own tested `rollback(cont
 - [ ] `caramos-ota --check` runs no migration, installs no new CaramOS package and takes no package beyond the release's list.
 - [ ] `caramos-ota-update --dry-run` does not mutate the system.
 - [ ] Migration failure fails closed and never guesses a target.
-- [ ] Real release uses `make prepare-release VERSION=x.y.z`.
+- [ ] Real release uses `make prepare-release VERSION=x.y.z`, and `make upload-release VERSION=x.y.z` at the top of the repository, from the tag's commit.
 
 ---
 

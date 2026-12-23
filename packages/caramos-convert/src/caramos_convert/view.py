@@ -20,11 +20,16 @@ import logging
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .mint_upgrade import MintUpgrade
 
 log = logging.getLogger("caramos_convert")
 
@@ -38,6 +43,9 @@ OUR_FILES = {
     Path("/etc/apt/sources.list.d/fcitx5-lotus.list"): OWN,
     Path("/etc/apt/keyrings/fcitx5-lotus.gpg"): OWN,
 }
+# Mint's own lists. Its program for the point upgrade writes the first anew and deletes the second.
+MINT_LISTS = (Path("/etc/apt/sources.list.d/official-package-repositories.list"),
+              Path("/etc/apt/sources.list.d/official-source-repositories.list"))
 SHARE = "usr/share/caramos-convert/apt"
 # More sources, for a test computer that takes the packages from the test PPA.
 EXTRA = "etc/caramos-convert.d"
@@ -45,7 +53,9 @@ EXTRA = "etc/caramos-convert.d"
 # apt reads it after the computer's own settings, so these win. Every update of a list, every simulation and the install
 # itself goes through it. The cleared index targets are pictures and descriptions for Software Manager and the like: more
 # to download than the lists themselves, and a mirror that has a broken one would stop the conversion for nothing. With
-# `quiet` at 2 apt would not say how much room the packages take.
+# `quiet` at 2 apt would not say how much room the packages take. A list whose source is not there any more stays: below
+# 22.3 every look reads two sets of sources, those of the computer and Mint's new ones, and somebody with a mirror of Ubuntu
+# would download all of both lists each time.
 CONFIG = """\
 Dir::Etc::SourceList "/dev/null";
 Dir::Etc::SourceParts "{work}/sources.list.d";
@@ -68,6 +78,7 @@ Dir::Log::Planner "{work}/eipp.log.xz";
 #clear Acquire::IndexTargets::deb::DEP-11-icons-large-hidpi;
 #clear Acquire::IndexTargets::deb::CNF;
 #clear Acquire::IndexTargets::deb::Contents-deb;
+APT::Get::List-Cleanup "false";
 APT::Keep-Downloaded-Packages "true";
 APT::Get::AutomaticRemove "false";
 APT::Install-Suggests "false";
@@ -159,12 +170,23 @@ class View:
     work: Path = Path("/var/cache/caramos-convert")
     # Of Linux Mint, as prepare() was told.
     release: str = field(default="", init=False)
-    # What Mint's own upgrade to 22.3 takes away (plan-phase-3.md, Task 5). Nothing else may go.
+    # Mint's own upgrade to 22.3, for as long as it is still to come (mint_upgrade.py). The view has Mint's new list then, and
+    # not the lists of the computer.
+    upgrade: MintUpgrade | None = field(default=None, init=False)
+    # What that upgrade takes away. Nothing else may go.
     allowed_removals: tuple[str, ...] = field(default=(), init=False)
+    # What came of the last update().
+    updated: UpdateResult = field(default_factory=lambda: UpdateResult([], False), init=False)
 
     @property
     def sources(self) -> Path:
         return self.work / "sources.list.d"
+
+    @property
+    def ahead(self) -> list[str]:
+        """What apt gets before the names of CaramOS's packages when it is asked about the whole conversion: all of Mint's
+        upgrade that is still to come."""
+        return self.upgrade.arguments if self.upgrade else []
 
     def prepare(self, *, release: str) -> list[Aside]:
         """Make the sources of the view, and say which files of the computer are in the way of CaramOS's own."""
@@ -178,6 +200,8 @@ class View:
             if not path.is_file():
                 continue
             place = Path("/") / path.relative_to(self.root)
+            if self.upgrade and place in MINT_LISTS:
+                continue
             text, modern = _read(path), path.suffix == ".sources"
             entries = _entries(text, modern)
             ours = [entry for entry in entries if whose(entry.uri)]
@@ -199,6 +223,8 @@ class View:
         named = {aside.path for aside in asides}
         asides += [Aside(place, kind, None) for place, kind in kinds.items()
                    if place not in named and os.path.lexists(self.root / place.relative_to("/"))]
+        if self.upgrade:
+            self._add(MINT_LISTS[0].name, self.upgrade.sources)
         self._add_ours()
         return asides
 
@@ -220,7 +246,8 @@ class View:
                 failed += [address for address in near[:1] if address not in failed]
         servers = [address for address in known if address.partition(":")[0] not in LOCAL]
         offline = bool(servers) and set(servers) <= set(failed)
-        return UpdateResult(failed, offline, clock=any(" is not valid yet " in line for line in lines))
+        self.updated = UpdateResult(failed, offline, clock=any(" is not valid yet " in line for line in lines))
+        return self.updated
 
     def addresses(self) -> dict[str, set[str]]:
         """The address of each source of the view, without credentials and the / at its end, the longest first, and the
@@ -231,11 +258,11 @@ class View:
                 found.setdefault(without_credentials(entry.uri).rstrip("/"), set()).add(path.name)
         return dict(sorted(found.items(), key=lambda item: -len(item[0])))
 
-    def simulate(self, names: list[str], *, purge: bool = False, ignore_holds: bool = False,
-                 sizes: bool = True) -> Simulation:
-        """What installing (or purging) the packages would do, without the packages that they only recommend. Without
-        `sizes` it takes half the time, and both are 0: with_sizes() can still find them."""
-        command = (*(("purge",) if purge else INSTALL), *(("--ignore-hold",) if ignore_holds else ()))
+    def simulate(self, names: list[str], *, purge: bool = False, ignore_holds: bool = False, sizes: bool = True,
+                 options: Sequence[str] = ()) -> Simulation:
+        """What installing (or purging) the packages would do, without the packages that they only recommend. `gdebi-` is
+        one to remove. Without `sizes` it takes half the time, and both are 0: with_sizes() can still find them."""
+        command = (*(("purge",) if purge else INSTALL), *(("--ignore-hold",) if ignore_holds else ()), *options)
         result = self._apt("-s", *command, *names)
         if result.returncode != 0:
             return Simulation(error=_words(result))
@@ -316,6 +343,20 @@ class View:
         self._configure()
         return ["apt-get", "-c", str(self.work / "apt.conf"), *INSTALL, "--no-download", "-y", *names]
 
+    def unpack(self, name: str) -> Path:
+        """The files of the version of a package that apt would install, in a folder of the view. Nothing is installed, and
+        none of its programs runs."""
+        folder = self.work / name
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        result = self._run(self._look("download", name), folder)
+        packages = list(folder.glob("*.deb"))
+        if result.returncode == 0 and packages:
+            result = self._run(["dpkg-deb", "--extract", str(packages[0]), str(folder / "files")])
+        if result.returncode != 0 or not packages:
+            raise ViewError(_words(result))
+        return folder / "files"
+
     def candidates(self, names: list[str]) -> dict[str, dict[str, str]]:
         """The fields of the version that apt would install, for each of the packages that it knows."""
         shown = self._run(self._look("show", "--no-all-versions", *names, program="apt-cache"))
@@ -329,18 +370,14 @@ class View:
     def states(self) -> dict[str, tuple[str, str]]:
         """What dpkg says of each package: what the person wants (`install`, `hold`) and what it is (`installed`, or
         `reinstreq` when dpkg itself asks for the package again). Named as apt names them."""
-        # The \n is for dpkg-query to read, so that the command is one line of the log.
-        form = r"${Package} ${Architecture} ${db:Status-Want} ${db:Status-Status} ${db:Status-Eflag}\n"
-        command = ["dpkg-query", f"--admindir={self.root / 'var/lib/dpkg'}", "--show", f"--showformat={form}"]
-        result = self._run(command)
-        if result.returncode != 0:
-            raise ViewError(without_credentials(result.stderr.strip()))
         found = {}
-        for line in result.stdout.splitlines():
-            name, *architecture, want, state, flag = line.split()
-            other = architecture not in ([], ["all"], ["amd64"])
-            found[f"{name}:{architecture[0]}" if other else name] = (want, state if flag == "ok" else flag)
+        for name, (want, state, flag) in self._query("${db:Status-Want} ${db:Status-Status} ${db:Status-Eflag}").items():
+            found[name] = (want, state if flag == "ok" else flag)
         return found
+
+    def versions(self) -> dict[str, str]:
+        """The version of each package that dpkg has files of, also when it is only half there."""
+        return {name: version[0] for name, version in self._query("${Version}").items() if version}
 
     def without_checksum(self, names: list[str]) -> list[str]:
         """Which of the packages have a configuration file for which dpkg's status still says `newconffile`, the word that
@@ -372,9 +409,23 @@ class View:
     def _apt(self, *args: str) -> subprocess.CompletedProcess[str]:
         return self._run(self._look(*args))
 
-    def _run(self, command: list[str]) -> subprocess.CompletedProcess[str]:
+    def _query(self, fields: str) -> dict[str, list[str]]:
+        """What dpkg has in these fields for each package."""
+        # The \n is for dpkg-query to read, so that the command is one line of the log.
+        form = rf"${{Package}} ${{Architecture}} {fields}\n"
+        result = self._run(["dpkg-query", f"--admindir={self.root / 'var/lib/dpkg'}", "--show", f"--showformat={form}"])
+        if result.returncode != 0:
+            raise ViewError(without_credentials(result.stderr.strip()))
+        found = {}
+        for line in result.stdout.splitlines():
+            name, architecture, values = [*line.split(" ", 2), "", ""][:3]
+            other = architecture not in ("", "all", "amd64")
+            found[f"{name}:{architecture}" if other else name] = values.split()
+        return found
+
+    def _run(self, command: list[str], folder: Path | None = None) -> subprocess.CompletedProcess[str]:
         result = subprocess.run(command, env=self.environment(), stdin=subprocess.DEVNULL, capture_output=True,
-                                encoding="utf-8", errors="replace", check=False)
+                                encoding="utf-8", errors="replace", check=False, cwd=folder)
         _note(result)
         return result
 

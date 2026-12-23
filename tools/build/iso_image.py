@@ -478,8 +478,12 @@ def _check_names(root: Path, version: str) -> list[str]:
         return ["FAIL names: misc.py of Ubiquity cannot be read"]
     last = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
     code = ast.unparse(last["get_release"]) if "get_release" in last else ""
-    if "'CaramOS'" not in code or f"version='{version}'" not in code:
-        return [f"FAIL names: misc.py of Ubiquity does not end in our get_release with version='{version}'"]
+    if "'CaramOS'" not in code:
+        return ["FAIL names: misc.py of Ubiquity does not end in our get_release, which hook 0200 writes"]
+    found = re.search(r"version='([^']*)'", code)
+    if not found or found[1] != version:
+        return [f"FAIL names: the installer calls itself CaramOS {found[1] if found else 'without a version'}, the packages are "
+                f"{version}. Hook 0200 writes CARAMOS_VERSION of scripts/config.sh there; caramos-ota has PRODUCT_VERSION"]
     return []
 
 

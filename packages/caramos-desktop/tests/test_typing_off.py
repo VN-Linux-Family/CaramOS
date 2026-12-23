@@ -119,19 +119,45 @@ class TypingOffTests(unittest.TestCase):
 
     def test_a_persons_own_file_stays(self) -> None:
         self.installed_in("en_US.UTF-8")
-        for name, content in (("ann", ON.replace(b"DefaultPageSize=5", b"DefaultPageSize=9")), ("ben", None)):
-            with self.subTest(name=name):
-                home = self.account(name)
-                if content is None:
-                    (home / CONFIG).unlink()
-                else:
-                    (home / CONFIG).write_bytes(content)
+        home = self.account("ann")
+        own = ON.replace(b"DefaultPageSize=5", b"DefaultPageSize=9")
+        (home / CONFIG).write_bytes(own)
+        self.login(home)
+        self.assertEqual((home / CONFIG).read_bytes(), own)
+        self.assertTrue((home / MARK).is_file())  # and never looks again
+        (home / CONFIG).write_bytes(ON)
+        self.login(home)
+        self.assertEqual((home / CONFIG).read_bytes(), ON)
+
+    def test_a_home_without_the_config_starts_with_typing_off(self) -> None:
+        """A home that was not made from /etc/skel (on a server, or brought along from another computer). The autostart
+        entry caramos-fcitx5-lotus-enable gives it the package's config, with typing on, unless there is one by then."""
+        self.installed_in("en_US.UTF-8")
+        bare = self.root.base / "home/ann"
+        bare.mkdir()
+        profile = self.account("ben")  # used Fcitx elsewhere, without a config of its own
+        (profile / CONFIG).unlink()
+        (profile / ".config/fcitx5/profile").write_text("[Groups/0]\nName=Mine\n", encoding="utf-8")
+        (profile / ".config/fcitx5/config.new").write_text("mine", encoding="utf-8")
+        for home in (bare, profile):
+            with self.subTest(home=home.name):
                 self.login(home)
-                self.assertEqual((home / CONFIG).read_bytes() if (home / CONFIG).exists() else None, content)
-                self.assertTrue((home / MARK).is_file())  # and never looks again
-                (home / CONFIG).write_bytes(ON)
-                self.login(home)
-                self.assertEqual((home / CONFIG).read_bytes(), ON)
+                self.assertEqual((home / CONFIG).read_bytes(), OFF)
+                self.assertEqual(sorted(path.name for path in (home / ".config/fcitx5").iterdir() if "config" in path.name),
+                                 ["config", "config.new"] if home == profile else ["config"])
+                self.assertTrue((home / MARK).is_file())
+        self.assertEqual((profile / ".config/fcitx5/profile").read_text(encoding="utf-8"), "[Groups/0]\nName=Mine\n")
+        self.assertEqual((profile / ".config/fcitx5/config.new").read_text(encoding="utf-8"), "mine")
+        self.skel_has(ON)
+
+    def test_a_link_that_leads_nowhere_now_stays(self) -> None:
+        # As for the autostart entry: a person's own file, on a disk that is not there today.
+        self.installed_in("en_US.UTF-8")
+        home = self.account("ann")
+        (home / CONFIG).unlink()
+        (home / CONFIG).symlink_to("/media/ann/dotfiles/config")
+        self.login(home)
+        self.assertEqual(os.readlink(home / CONFIG), "/media/ann/dotfiles/config")
 
     def test_a_home_that_cannot_be_written_logs_in(self) -> None:
         self.installed_in("en_US.UTF-8")

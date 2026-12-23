@@ -17,7 +17,7 @@ from caramos_convert import texts  # noqa: E402
 CODES = {
     "problem": ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk",
                 "solver", "mint-target", "mint-mirror", "foreign-source", "battery", "metered"),
-    "result": ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal"),
+    "result": ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal", "rehearsal"),
     "refusal": ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate",
                 "edition"),
 }
@@ -148,7 +148,11 @@ class CodeTests(unittest.TestCase):
             "Sẽ đổi: giao diện của mọi tài khoản trên máy (thanh tác vụ, menu, hình nền, phím tắt), bộ gõ tiếng Việt, "
             "và cách máy nhận bản cập nhật. Cài đặt giao diện cũ được cất lại, sau này lấy ra được.",
             "Cần tải khoảng 850 MB, cần trống khoảng 2,9 GB. Xong thì máy cần khởi động lại.",
+            "Chạy thử trước: tải xong, máy làm thử cả việc chuyển trên một bản sao, với mọi tài khoản. Ổn thì máy tự "
+            "chuyển thật, không hỏi lại. Chưa ổn thì máy dừng ở đó và vẫn là Linux Mint như cũ.",
         ])
+        stops = {"problems": [{"code": "removes", "detail": "vlc", "stops": True}]}
+        self.assertEqual(len(texts.offer_lines("vi", offer | stops)), 3)
         upgrade = [texts.flat(line) for line in texts.offer_lines(
             "vi", {**offer, "upgrade_first": True, "removes": ["synaptic", "gdebi"]})]
         self.assertEqual(upgrade[2:4], [
@@ -157,6 +161,21 @@ class CodeTests(unittest.TestCase):
             "Bản nâng cấp này gỡ: synaptic, gdebi.",
         ])
         self.assertTrue(upgrade[4].startswith("Cần tải"))
+
+    def test_what_a_rehearsal_found(self) -> None:
+        detail = "package vlc\naccount an it is outside\nsystem /etc/my file"
+        self.assertEqual(texts.result("vi", "rehearsal", detail), (
+            "Chạy thử chưa ổn, máy vẫn là Linux Mint như cũ.",
+            "Phần mềm vlc cài không xong. Tài khoản an chưa đổi được giao diện và bộ gõ. Việc chuyển sẽ làm mất hoặc đổi "
+            "/etc/my file, một file không thuộc phần mềm nào. Xử lý xong, bạn bấm Kiểm tra lại."))
+        self.assertIn("run sudo caramos-convert again", texts.result("en", "rehearsal", detail, terminal=True)[1])
+        many = "\n".join(f"place an /home/an/{number}" for number in range(9))
+        self.assertIn("Còn 6 điều nữa", texts.result("vi", "rehearsal", many)[1])
+        self.assertEqual(texts.result_details("rehearsal", many), many)
+        for lang in texts.LANGUAGES:
+            for kind in ("package", "account", "way-back", "place", "system", "copy", "room", "step"):
+                self.assertNotIn("{", texts.rehearsal(lang, f"{kind} a b c"))
+        self.assertEqual(set(texts.REHEARSAL["vi"]), set(texts.REHEARSAL["en"]))
 
     def test_input_method_line(self) -> None:
         offer = {"download_bytes": 1, "disk_bytes": 1}

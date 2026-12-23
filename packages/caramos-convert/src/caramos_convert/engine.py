@@ -4,6 +4,7 @@ at a start of the computer caramos-convert-resume.service, with --boot.
     look      what this computer is, and what a conversion would do; nothing changes
     ask       the person, in the window (dialogue.py). A yes from a terminal is in answer.json (cli.py)
     fetch     the packages, into the private cache
+    rehearse  all that follows, on a copy that is thrown away. Nothing begins until it went well (rehearse.py)
     snapshot  a Timeshift copy, when the person wants one
     mint      a Mint 22, 22.1 or 22.2 goes to 22.3, with Mint's own steps (mint_upgrade.py)
     caramos   the files in the way move aside, and the packages come (install.py)
@@ -31,7 +32,8 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
-from . import checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, sources, stopping, support, texts, timeshift
+from . import (checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, rehearse, sources, stopping, support,
+               texts, timeshift)
 from .boot_guard import BootGuard
 from .checks import Offer
 from .finish import CACHE, result
@@ -53,6 +55,8 @@ LOCK_SECONDS = 2
 # At a start nobody can log in meanwhile.
 BOOT_LOCK_SECONDS = 60
 INHIBITOR_SECONDS = 10
+# So often the download and the rehearsal are done again when something newer has come out meanwhile.
+ROUNDS = 5
 # So many starts of the computer try to finish a conversion. Then the reminder after the login offers "Thử lại".
 STARTS = 3
 WAIT, LOOKING = {"type": "wait"}, {"type": "looking"}
@@ -137,8 +141,10 @@ def _difference(old: Mapping, new: Mapping) -> str:
 
 # -- the engine ---------------------------------------------------------------------------------------------------------
 class Engine:
-    def __init__(self, root: Path, *, boot: bool, asked_by: int | None, answer: dict | None = None) -> None:
-        self.root, self.boot, self.answer = root, boot, answer
+    def __init__(self, root: Path, *, boot: bool, asked_by: int | None, answer: dict | None = None,
+                 rehearsal: bool = False) -> None:
+        """`rehearsal`: this one works in the copy (rehearse.packages), where there is no network."""
+        self.root, self.boot, self.answer, self.rehearsal = root, boot, answer, rehearsal
         self.view = View(root, root / CACHE)
         self.talk = dialogue.Dialogue(root, asked_by, silent=boot or answer is not None)
         self.stage, self.done, self.spans = "look", 0, {}
@@ -255,40 +261,62 @@ class Engine:
     def _convert(self, found: Found, yes: str, snapshot: bool) -> Found | dict:
         """From the yes on. When the computer is not the one of the offer any more: what it is now, and nothing has
         changed."""
-        upgrade = found.upgrade is not None
-        self.spans = {"fetch": (0, 45), "mint": (45, 65), "caramos": (65, 98)} if upgrade else {
-            "fetch": (0, 55), "caramos": (55, 98)}
+        self.spans = ({"fetch": (0, 30), "rehearse": (30, 64), "mint": (64, 76), "caramos": (76, 98)} if found.upgrade else
+                      {"fetch": (0, 35), "rehearse": (35, 70), "caramos": (70, 98)})
         self.done = 0
-        self._progress("fetch", 0)
+        for _ in range(ROUNDS):
+            try:
+                stopped = self._download(found) or self._rehearse(found)
+            except StopAsked:
+                log.info("asked to stop, and nothing has changed")
+                return result("stopped")
+            if not stopped and snapshot and not self.copied:
+                stopped = self._copy()
+            if stopped:
+                return stopped
+            with contextlib.ExitStack() as held:
+                self._lock(held)
+                again = self._look(quiet=True)
+                if not isinstance(again, Found) or not again.fits(yes):
+                    return again
+                # A newer version of something has come out since the download began: nobody has tried that one.
+                if again.offer["download_bytes"]:
+                    found = again
+                    continue
+                self._inhibit(held)
+                try:
+                    made = install.begin(self.view, again.names, again.edition, self.root, again.upgrade)
+                except ViewError as error:
+                    log.error("it cannot begin: %s", error)
+                    return self._look(quiet=True)
+                return self._stages(made, held)
+        return result("fetch-failed", "every time something newer has come out")
+
+    def _download(self, found: Found) -> dict | None:
+        """The stage `fetch`. None to go on."""
+        self._progress("fetch", self.done)
         try:
             with stopping.at_once():
-                mint_upgrade.fetch(self.view, install.wanted(found.names, found.edition), self._bar("fetch"))
+                mint_upgrade.fetch(self.view, install.wanted(found.names, found.edition), self._stoppable(self._bar("fetch")))
+            return None
         except (OSError, ViewError) as error:
             log.error("the download stopped: %s", error)
             return result("fetch-failed", str(error))
-        if snapshot and not self.copied:
-            stopped = self._copy()
-            if stopped:
-                return stopped
-        with contextlib.ExitStack() as held:
-            self._lock(held)
-            again = self._look(quiet=True)
-            if not isinstance(again, Found) or not again.fits(yes):
-                return again
-            self._inhibit(held)
-            try:
-                # A newer version of something has come out since the download began.
-                if again.offer["download_bytes"]:
-                    with stopping.at_once():
-                        mint_upgrade.fetch(self.view, install.wanted(again.names, again.edition), self._bar("fetch"))
-            except (OSError, ViewError) as error:
-                return result("fetch-failed", str(error))
-            try:
-                made = install.begin(self.view, again.names, again.edition, self.root, again.upgrade)
-            except ViewError as error:
-                log.error("it cannot begin: %s", error)
-                return self._look(quiet=True)
-            return self._stages(made, held)
+
+    def _rehearse(self, found: Found) -> dict | None:
+        """The stage `rehearse`. None to go on: the real conversion begins by itself."""
+        self._progress("rehearse", self.done)
+        with stopping.at_once():
+            return rehearse.run(self.view, found, say=self._stoppable(self._bar("rehearse")))
+
+    def _stoppable(self, bar: Callable[[int, int], None]) -> Callable[[int, int], None]:
+        """The person can stop as long as nothing has changed."""
+        def show(done: int, whole: int) -> None:
+            if self.talk.stop_asked():
+                raise StopAsked
+            bar(done, whole)
+
+        return show
 
     def _copy(self) -> dict | None:
         """The stage `snapshot`. None to go on."""
@@ -458,6 +486,10 @@ class Engine:
             self.talk.say(stage, message)
 
 
+class StopAsked(Exception):
+    """The person has pressed "Dừng lại"."""
+
+
 class Around(finish.Host):
     """What finish.run() finds around it."""
 
@@ -472,6 +504,10 @@ class Around(finish.Host):
 
     def show(self, message: dict) -> None:
         self.engine.talk.say("finish", message)
+
+    def lists(self, root: Path) -> None:
+        if not self.engine.rehearsal:
+            super().lists(root)
 
     def before_restart(self) -> None:
         _boot_screen(BOOT_WORDS[_language(self.engine.root)]["done"])
@@ -551,6 +587,8 @@ def main(argv: list[str], *, root: Path) -> int:
     try:
         start_log(root)
         stopping.listen()
+        # Of one that was cut: before anything looks at the disk.
+        rehearse.clean(root)
         engine = Engine(root, boot=boot, asked_by=_asked_by(root), answer=None if boot else _answer(root))
         return engine.at_the_start() if boot else engine.run()
     except stopping.Stopped:

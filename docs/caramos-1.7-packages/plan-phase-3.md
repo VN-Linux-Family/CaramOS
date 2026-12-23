@@ -2,12 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. The streams of "Parallel streams" run at the same time, each in its own worktree.
 
-**Tóm tắt cho anh.** Phần này làm gói `caramos-convert`: người đang dùng Linux Mint 22 tải một file về, bấm mở, nhập mật khẩu một lần, máy của họ thành CaramOS. Có 14 việc.
+**Tóm tắt cho anh.** Phần này làm gói `caramos-convert`: người đang dùng Linux Mint 22 tải một file về, bấm mở, nhập mật khẩu một lần, máy của họ thành CaramOS. Có 15 việc.
 
 - **Chưa bấm "Bắt đầu" thì máy chưa đổi gì.** Bấm mở file xong, một cửa sổ hiện ra: máy sẽ đổi những gì, giữ lại những gì, phải tải bao nhiêu, lấy lại Mint bằng cách nào.
 - **Giữ nguyên** tài liệu, app đang có, kho phần mềm riêng và Flatpak. Giao diện của mọi tài khoản đổi sang CaramOS, cài đặt cũ được cất lại.
 - **Bộ gõ tiếng Việt cũng đổi sang Lotus.** Máy đang dùng Bamboo hay Unikey thì cửa sổ nói rõ trước khi đổi.
 - **Kiểm trước, tải đủ, rồi mới cài.** Mất mạng lúc đang tải thì máy vẫn là Mint như cũ. Mất điện lúc đang cài thì lần bật sau máy tự làm nốt, không cần mạng, rồi tự khởi động lại một lần.
+- **Chạy thử trước, rồi mới làm thật.** Tải xong, chương trình làm trọn việc chuyển trên một bản sao của chính máy đó. Có gì không ổn thì dừng, nói rõ vướng ở đâu, máy vẫn là Mint như cũ. Ổn hết thì máy tự chuyển thật.
 - **Mint 22, 22.1, 22.2** được nâng lên 22.3 trước, theo đúng các bước của Mint, nên phải tải nhiều hơn. Mint MATE, LMDE, Mint 21 và Mint 27 bị từ chối, máy không đổi gì.
 - **Quay lại:** có lệnh trả giao diện Mint cho từng tài khoản, bộ gõ cũ cũng trở lại. Muốn cả máy về như cũ thì dùng bản sao lưu Timeshift, chương trình sẽ hỏi để tạo trước khi đổi.
 
@@ -65,6 +66,7 @@ This plan's PR makes these changes in `design.md`, `design.vi.md` and `qa.md`.
 | — | The runner waits while `/var/lib/caramos/converting` exists, and then until the computer was restarted (4.3) | Review Focus 1. The packages are made for a restart: before it, dconf's keyfiles and the Lotus server are not in use |
 | — | A conversion that the boot unit finished ends in one automatic restart, before the login; after three starts without success the login comes and the person gets "Thử lại" (4.6) | Nobody is there to press "Khởi động lại" |
 | The person's own input method was not mentioned | Lotus takes over at the first login after the restart, and the window says so when it finds another one. The saved copy holds it, and `caramos-restore-mint-look` brings it back (4.3, 4.6) | Review Focus 6 |
+| The computer itself was the first place where the packages and the accounts were converted; the simulation of apt ran no maintainer script and looked at no account | The whole conversion runs on a copy that is thrown away first, always, and only when all of it is well does the real one begin, by itself (4.6; TC-CONV-18 to 20; Task 14) | The owner, 23/12/2026: "the core always does a dry run first, whatever window is in front of it". A postinst that fails or an account that cannot be converted was found when the computer had already changed |
 
 ## Facts checked on 22 and 23/12/2026
 
@@ -129,6 +131,7 @@ Read in Mint 22.3's Cinnamon ISO, in Mint's repositories, or tried on noble (apt
 | `src/caramos_convert/journal.py`, `sources.py`, `accounts.py`, `locks.py`, `install.py`, `cut.py` | the journal; moving files aside; `accounts.json`; the locks; the stage `caramos` with its undo; the named points where a test cuts | 4a |
 | `src/caramos_convert/engine.py`, `dialogue.py`, `stopping.py`, `finish.py`, `boot_guard.py` | the order of everything; the engine's end of the pipe; what SIGTERM means; the stage `finish`; the watch at the boot | 4b |
 | `src/caramos_convert/mint_upgrade.py` | 22.0 to 22.2 → 22.3 | 5 |
+| `src/caramos_convert/rehearse.py`, `trial.py`, `changes.py`, `login.py` | the stage `rehearse` and its verdict; the copy that is thrown away; what was written in it; the login of one account in it | 14 |
 | `src/caramos_convert/timeshift.py`, `way_back.py`, `data/cach-quay-lai.txt` | the restore point; the way back in words | 6 |
 | `data/{caramos-convert.service,caramos-convert-resume.service,caramos-convert.desktop,caramos-convert-autostart.desktop,com.caramos.convert.policy}` | units, menu entry, reminder after a failure, one polkit action | 1, 3, 4b |
 
@@ -138,7 +141,7 @@ In `packages/caramos-desktop/payload/caramos-settings-common/`: `usr/lib/caramos
 
 | Stream | Tasks, in order | Owns | Waits for |
 |---|---|---|---|
-| **P, package and engine** | 1, 2, 4a, 4b, 5, 9 | `packages/caramos-convert/` except the files of U and T; the job and the workflow; `caramos_ota/system_update.py` (the plan of 4a's engine changes `system_update_plan.py` and `system_update_apt.py`, not this file) | 1: nothing (Lotus's two files come from hook 0150 until 2c Task 9 is in). 2: Task 1. 4a: Task 2. 4b: Tasks 3, 4a, 6. 5: Task 4b. 9: Tasks 5, 7 |
+| **P, package and engine** | 1, 2, 4a, 4b, 5, 9, 14 | `packages/caramos-convert/` except the files of U and T; the job and the workflow; `caramos_ota/system_update.py` (the plan of 4a's engine changes `system_update_plan.py` and `system_update_apt.py`, not this file) | 1: nothing (Lotus's two files come from hook 0150 until 2c Task 9 is in). 2: Task 1. 4a: Task 2. 4b: Tasks 3, 4a, 6. 5: Task 4b. 9: Tasks 5, 7. 14: Tasks 5, 8 |
 | **U, window** | 3 | `texts.py`, `window.py`, `cli.py`, `person.py`, the desktop files and the policy, their tests | Task 1 |
 | **T, way back** | 6 | `timeshift.py`, `way_back.py`, `data/cach-quay-lai.txt`, their tests | Task 1 |
 | **R, runner** | 7, 8 | the files in `caramos-settings-common` named above, `tests/test_user_steps_{converting,input_method,restore}.py` | 7: 2b Task 11, 2c Task 9. 8: Task 7, 2d Task 7 |
@@ -154,6 +157,7 @@ Every task refers to these stages by name.
 | `look` | support check; private view: sources, `update`, simulation; checks; the offer | nothing changed; the unit is not started again |
 | `ask` | the window: "Bắt đầu" or "Để sau" | the same |
 | `fetch` | every `.deb` into the private cache | the same; the files are kept and used again |
+| `rehearse` | everything from `mint` on, and every account, on a copy that is thrown away (Task 14) | the same; the next start deletes the copy |
 | `snapshot` | Timeshift, when wanted | the same |
 | `mint` | journal written; Mint's point upgrade (only below 22.3) | the boot unit finishes this stage; then Mint 22.3 with a journal that says "caramos" |
 | `caramos` | sources, release file and ledger moved, `accounts.json`, the packages, `apt-mark manual` | the boot unit finishes it |
@@ -557,7 +561,7 @@ def give_back(session: Session, saved: Path, root: Path) -> None     # Task 8
 - [ ] **Step 1: Write the test** `test_only_own_domains`, `test_every_iso_is_pinned`, `test_no_real_server_in_serve`. **Step 2: Implement; make** `caramconv-m223c` and convert nothing yet: Captain opens the package of Task 1, the window or the refusal appears.
 - [ ] **Step 3: Commit.** `[build] QA: Mint machines for the conversion runs (qa.md 2.3)`.
 
-### Task 11: The supported machines (stream V, size L; VMs; TC-CONV-01 to 03, 05 to 08, 11 to 17, TC-RUN-11, 12, TC-OTA-09)
+### Task 11: The supported machines (stream V, size L; VMs; TC-CONV-01 to 03, 05 to 08, 11 to 20, TC-RUN-11, 12, TC-OTA-09)
 
 **Files:** Modify: `docs/caramos-1.7-packages/qa-runs/phase-3.md` (new), `tools/qa/convert/golden-allow.txt`
 
@@ -601,6 +605,31 @@ Order, one machine at a time:
 - [ ] **Step 4: Owner's OK.** The gate GĐ3 of qa.md 6 is recorded, 1.7.0 is Published on the PPA, and one last run of Task 11's run 1 used the real PPA. Then the controller asks the owner. **Nothing below happens without a yes.**
 - [ ] **Step 5:** The file and the page go up. The file is fetched back from the public address and its sha256 compared.
 
+### Task 14: The rehearsal: the whole conversion on a copy first (stream P, size L; TC-CONV-18, 19, 20)
+
+The owner, 23/12/2026: "the core always does a dry run first, whatever window is in front of it: check all the settings and the data of the present users, all of it as a trial, and only when everything is well begin for real."
+
+**Files:**
+- Create: `packages/caramos-convert/src/caramos_convert/{rehearse,trial,changes,login}.py`, `tests/test_{rehearse,trial,changes,login}.py`
+- Modify: `engine.py`, `finish.py`, `checks.py`, `cut.py`, `dialogue.py`, `texts.py`, `window.py`, `debian/postinst`; `convert.py` and `input_method.py` of the runner (each gets `places()`); `.github/workflows/pr-checks.yml`
+
+**Interfaces:**
+- Produces: `rehearse.run(view, found, *, say) -> dict | None`: None when all is well, else a result with the code `rehearsal` and one line for each thing found. `rehearse.room(view, simulation) -> int`: the bytes that the copy may need. `rehearse.clean(root) -> bool`.
+- Consumes: the stages of the engine as they are, with the root of the copy; the runner and `caramos-restore-mint-look` as the packages in the copy bring them; `convert.places(session)`, which names every place that a conversion writes to.
+
+**Decisions:**
+- **Nothing leaves it out,** and nothing in the messages, the command line or the environment is read for it (`test_always_before_the_journal`).
+- **An overlay, not a copy of the files.** It costs only what is written. `volatile`: no sync, because it is thrown away.
+- **The folder is deleted only when no process has a mount in it,** and `rm` never goes into another file system. As long as the copy stands, a path in there could lead to the real files.
+- **The places in a home come from the runner,** not from a list here: a step that writes somewhere new and does not say so makes the rehearsal fail.
+- **Something was installed meanwhile:** what lies under an overlay may not change, so a rehearsal that failed then says nothing and runs once more.
+- **A button "Dừng lại" at the download and the rehearsal.** Closing the window goes on meaning "go on without me", as before.
+
+- [x] **Step 1: Write the tests:** the ones named in the brief, in the four test files; those that mount are behind `CARAMOS_CONVERT_TRIAL=1` and root, and run in this package's CI job.
+- [x] **Step 2: Implement.** `make -C packages/caramos-convert test` → pass.
+- [ ] **Step 3: On a VM (with Task 11, runs 1, 2 and 4):** the three cases; minutes and MB of the rehearsal into `qa-runs/phase-3.md`; correct the parts of the bar (`rehearse.COPY_STANDS` and the two beside it, `spans` in the engine) and `rehearse.STATE_BYTES` when they are off by more than a third.
+- [ ] **Step 4: Commit.** `[build] caramos-convert: the whole conversion runs on a copy first`.
+
 ---
 
 ## Coverage
@@ -616,6 +645,7 @@ Order, one machine at a time:
 | 4.6 22.0 to 22.2 first; TC-CONV-03 | 5, 9, 11 |
 | 4.6 removals, `mint-meta`; TC-CONV-05, 12 | 2, 9, 11 |
 | 4.6 other PPAs, Flatpak, Mint's tools; TC-CONV-06, 07 | 2, 9, 11 |
+| 4.6 the rehearsal; TC-CONV-18, 19, 20 (new) | 14, 11 |
 | 4.6 restart, no `dconf update`; TC-CONV-01 | 3, 4b, 7, 11 |
 | 4.1 manual marks, edition before apt; 4.1.1, 4.1.2 seed and identity | 1, 4a, 4b, 9 |
 | 4.1.3 unfinished sets | 4a, 9, 12 |
@@ -670,7 +700,7 @@ Order, one machine at a time:
 
 ## Cần anh quyết
 
-Cả năm mục đã làm theo phương án tôi chọn, không ai phải chờ. Anh chọn khác thì sửa theo cột cuối.
+Cả sáu mục đã làm theo phương án tôi chọn, không ai phải chờ. Anh chọn khác thì sửa theo cột cuối.
 
 | Việc | Các cách | Đã chọn, vì sao | Nếu anh chọn khác |
 |---|---|---|---|
@@ -679,3 +709,4 @@ Cả năm mục đã làm theo phương án tôi chọn, không ai phải chờ.
 | **3. Máy chủ tải phần mềm khi lên Mint 22.3** | **A.** Về mặc định, như bản nâng cấp của Mint. **B.** Giữ máy chủ người dùng đã chọn. | **A.** Máy chủ tự chọn có thể chưa có bản 22.3. File cũ được cất lại, và cửa sổ có báo trước. | **B:** thử máy chủ cũ trước, không được mới về mặc định (việc 5). |
 | **4. App CaramOS khuyên dùng** (chụp màn hình Flameshot, CopyQ...) | **A.** Cài thêm cho máy Mint. **B.** Chỉ cài phần bắt buộc. | **A.** Để máy giống CaramOS cài từ ISO, đúng ý "đổi là đổi". App nào không cài được thì bỏ qua, không dừng cả việc chuyển. | **B:** bớt danh sách ở việc 2, tải nhẹ hơn. |
 | **5. Máy đang gõ tiếng Việt bằng bộ gõ khác** (Bamboo, Unikey) | **A.** Đổi sang Lotus, cửa sổ nói rõ trước khi bấm. Lấy lại giao diện Mint thì bộ gõ cũ cũng trở lại. **B.** Giữ bộ gõ đang dùng, không bật Lotus. **C.** Hỏi từng người. | **A.** Đổi sang CaramOS là đổi cả bộ gõ, mọi máy giống nhau thì dễ hỗ trợ. Bộ gõ cũ vẫn nằm trong máy, không bị gỡ. | **B:** tài khoản đã có bộ gõ thì không đụng tới (việc 7), bỏ dòng báo trong cửa sổ. **C:** thêm một câu hỏi ở lần đăng nhập đầu. |
+| **6. Đóng cửa sổ lúc đang tải hay đang chạy thử** | **A.** Máy vẫn làm tiếp, xong thì cửa sổ mở lại. Muốn dừng thì có nút "Dừng lại". **B.** Đóng cửa sổ cũng là dừng. | **A.** Lúc đang cài cũng vậy, nên cả quá trình chỉ có một cách hiểu. Ai lỡ tay đóng cửa sổ thì không phải làm lại từ đầu. | **B:** đổi một chỗ trong `dialogue.py`, và sửa câu ghi dưới thanh tiến trình. |

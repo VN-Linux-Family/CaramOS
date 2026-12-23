@@ -193,6 +193,45 @@ class PipeTests(WindowCase):
         self.assertTrue(controller.closed)
         self.assertFalse(controller.inhibited)
 
+    def test_stop_while_nothing_has_changed(self) -> None:
+        """At the download and the rehearsal. The bar moves twice a second there, and a click must not get lost in that."""
+        controller, sent = self.make()
+        controller.handle(OFFER)
+        controller.press("start")
+        for stage in ("fetch", "rehearse"):
+            controller.handle({"type": "progress", "stage": stage, "done": 1, "total": 100})
+            self.assertIn("stop", controller.buttons, stage)
+        self.assertIn("Đang chạy thử trên một bản sao, máy của bạn chưa bị đổi gì", self.shown(controller))
+        button = controller.buttons["stop"]
+        controller.handle({"type": "progress", "stage": "rehearse", "done": 40, "total": 100})
+        self.assertIs(controller.buttons["stop"], button)
+        self.assertAlmostEqual(controller.bar.get_fraction(), 0.4)
+        controller.press("stop")
+        self.assertEqual(sent, [{"answer": "start", "snapshot": True}, {"answer": "stop"}])
+        controller.handle({"type": "progress", "stage": "rehearse", "done": 41, "total": 100})
+        self.assertFalse(controller.buttons["stop"].get_sensitive())
+        self.assertEqual(controller.page, "progress")
+        controller.handle({"type": "result", "ok": False, "code": "stopped", "detail": "", "way_back": ""})
+        self.assertEqual(controller.page, "failed")
+
+    def test_no_stop_once_the_computer_changes(self) -> None:
+        controller, _ = self.make()
+        controller.handle(OFFER)
+        controller.press("start")
+        for stage in ("snapshot", "mint", "caramos", "finish"):
+            controller.handle({"type": "progress", "stage": stage, "done": 80, "total": 100})
+            self.assertNotIn("stop", controller.buttons, stage)
+
+    def test_a_rehearsal_that_failed(self) -> None:
+        """TC-CONV-19: what it was about, and the button that looks again."""
+        controller, sent = self.make()
+        controller.handle({"type": "result", "ok": False, "code": "rehearsal", "detail": "package vlc\naccount an x", "way_back": ""})
+        shown = self.shown(controller)
+        self.assertIn("vlc", shown)
+        self.assertEqual("Kiểm tra lại", controller.buttons["retry"].get_label())
+        controller.press("retry")
+        self.assertEqual(sent, [{"answer": "retry"}])
+
     def test_inhibitor_until_the_result(self) -> None:
         controller, _ = self.make()
         controller.handle(OFFER)

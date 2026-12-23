@@ -399,10 +399,10 @@ class StageTests(StageCase):
         computer = self.computer()
         self.assertEqual(computer.run(), 0)
         self.assertEqual([word for word in computer.story() if word.startswith("window")], [
-            "window opens", "window ready", "window looking", "window offer", "window progress:fetch", "window progress:mint",
-            "window progress:caramos", "window progress:finish", "window result:converted"])
+            "window opens", "window ready", "window looking", "window offer", "window progress:fetch", "window progress:rehearse",
+            "window progress:mint", "window progress:caramos", "window progress:finish", "window result:converted"])
         self.assertEqual([word for word in computer.story() if not word.startswith(("window", "systemd"))],
-                         ["look", "look", "fetch", "fetch", "look", "look", "install", "install", "install", "apt-mark -c",
+                         ["look", "look", "fetch", "fetch", "rehearse", "look", "look", "install", "install", "install", "apt-mark -c",
                           "purge", "update"])
         upgrade, removal, caramos = (computer.note("install", number) for number in range(3))
         self.assertEqual(sorted(upgrade["names"][1:]), sorted([*OLDER, *ADDITIONS]))
@@ -426,7 +426,7 @@ class StageTests(StageCase):
         seen = [note["message"] for note in computer.notes() if note.get("message", {}).get("type") == "progress"]
         done = [message["done"] for message in seen]
         self.assertEqual(done, sorted(done))
-        self.assertEqual(self.bar_of_mint(computer), 65)
+        self.assertEqual(self.bar_of_mint(computer), 76)
 
     def test_mirror_file_kept_aside(self) -> None:
         """With a mirror that the person has chosen, and the sources of the source code."""

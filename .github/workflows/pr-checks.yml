@@ -269,6 +269,13 @@ jobs:
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
         if: ${{ !cancelled() }}   # also when dpkg-buildpackage failed, so one run shows both
         run: make -C packages/caramos-convert test
+      - name: The copy that the rehearsal is made on, with real mounts and namespaces, as root
+        # An overlay over the runner's own /, which is thrown away with the runner. Never on somebody's computer.
+        if: ${{ !cancelled() }}
+        working-directory: packages/caramos-convert
+        run: >-
+          sudo env CARAMOS_CONVERT_TRIAL=1 PYTHONPATH=src:../caramos-desktop/tests
+          python3 -B -m unittest discover -s tests -p test_trial.py -v
 
   # Also runs the tests of tools/build (the stamping of branch builds), whose test_stamped_tree_mirrors_repo checks the
   # stamped tree against this checkout, so a new top-level folder cannot be left out of it.

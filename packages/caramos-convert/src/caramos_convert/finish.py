@@ -49,6 +49,10 @@ class Host:
     def before_restart(self) -> None:
         """At a start: the last words on the boot screen."""
 
+    def lists(self, root: Path) -> None:
+        """Have the computer know its new sources."""
+        _update(root)
+
 
 def run(journal: Journal, root: Path, *, boot: bool, host: Host | None = None) -> str:
     """`converted`, or `half` with the journal still there and the reason as the last line of the log."""
@@ -87,7 +91,7 @@ def run(journal: Journal, root: Path, *, boot: bool, host: Host | None = None) -
     try:
         # A restart is worth more than the lists, which caramos-ota renews at its next check.
         with stopping.at_once():
-            _try(lambda: _update(root))
+            _try(lambda: host.lists(root))
     except stopping.Stopped:
         log.info("the computer restarts, or the unit was stopped: no update of the lists")
     return "converted"

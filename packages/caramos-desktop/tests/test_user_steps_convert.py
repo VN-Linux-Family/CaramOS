@@ -325,6 +325,77 @@ class ConvertCase(test_user_steps.RunnerCase):
         return [call for call in self.fake_calls() if "reset" in call or "-r" in call]
 
 
+class PlacesTests(ConvertCase):
+    """places(): what the rehearsal of caramos-convert holds against every path that a conversion changed."""
+
+    OF_THE_PERSON = ("Documents/thesis.odt", "Pictures/a.jpg", "Desktop/list.txt", ".mozilla/firefox/x/logins.json",
+                     ".config/google-chrome/Default/Login Data", ".thunderbird/x/Mail/Inbox", ".ssh/id_ed25519",
+                     ".gnupg/private-keys-v1.d/a.key", ".local/share/keyrings/login.keyring", ".config/autostart/mine.desktop",
+                     ".local/share/cinnamon/applets/mine@me/applet.js", ".profile", ".bashrc")
+
+    def changed_by_a_login(self) -> list[Path]:
+        def paths() -> dict[Path, tuple]:
+            found = {}
+            for path in self.home.rglob("*"):
+                state = path.lstat()
+                if not path.is_dir() or path.is_symlink():
+                    found[path] = (state.st_ino, state.st_mtime_ns)
+            return found
+
+        before = paths()
+        self.login()
+        after = paths()
+        return sorted(path for path in before.keys() | after.keys() if before.get(path) != after.get(path))
+
+    def assert_inside(self, changed: list[Path], places: list[Path]) -> None:
+        self.assertTrue(changed)
+        for path in changed:
+            self.assertTrue(any(path == place or path.is_relative_to(place) for place in places), path)
+
+    def account(self) -> None:
+        self.mint_account()
+        for name in self.OF_THE_PERSON:
+            self.home_file(name, "[Desktop Entry]\nType=Application\nExec=mine\n")
+        self.system_file("etc/skel/.xinputrc", "run_im fcitx5\n")
+        self.home_file(".xinputrc", "run_im ibus\n")
+        self.home_file(".config/fcitx5/profile", "[Groups/0]\nName=Default\nDefaultIM=unikey\n\n[Groups/0/Items/0]\nName=unikey\n")
+        self.home_file(".config/autostart/ibus.desktop", "[Desktop Entry]\nExec=ibus-daemon -drx\n")
+        self.home_file(".config/caramos/mint-look", "x")
+
+    def test_hold_all_that_a_conversion_changes(self) -> None:
+        self.account()
+        places = convert_module.places(self.session())
+        changed = self.changed_by_a_login()
+        self.assert_converted()
+        self.assertIn(self.home / ".config/autostart/ibus.desktop", changed)
+        self.assertIn(self.home / ".config/fcitx5/profile", changed)
+        self.assert_inside(changed, places)
+
+    def test_hold_what_an_own_input_method_needs(self) -> None:
+        self.account()
+        self.home_file(".xinputrc", "run_im uim\n")
+        places = convert_module.places(self.session())
+        changed = self.changed_by_a_login()
+        self.assertIn(self.home / ".config/autostart/org.fcitx.Fcitx5.desktop", changed)
+        self.assert_inside(changed, places)
+
+    def test_nothing_of_the_person_is_in_them(self) -> None:
+        self.account()
+        places = convert_module.places(self.session())
+        for name in (*self.OF_THE_PERSON, "", ".config", ".local", ".local/share", ".config/autostart"):
+            path = self.home / name
+            self.assertFalse(any(path == place or path.is_relative_to(place) for place in places), name)
+
+    def test_follow_a_config_folder_that_is_a_link(self) -> None:
+        self.account()
+        (self.home / "dotfiles").mkdir()
+        os.rename(self.home / ".config", self.home / "dotfiles/config")
+        (self.home / ".config").symlink_to("dotfiles/config")
+        places = convert_module.places(self.session())
+        self.assert_inside(self.changed_by_a_login(), places)
+        self.assertFalse(any((self.home / "dotfiles").is_relative_to(place) for place in places))
+
+
 class ConversionTests(ConvertCase):
     def test_saves_then_applies(self) -> None:
         self.mint_account()

@@ -863,9 +863,12 @@ def apply(look, orig):
         set_wallpaper(look["bg"])
     else:
         own = dict(orig.get("wallpapers", {}))
-        if not live() and own:  # the screens xfdesktop makes at its first start: the account's picture there too
-            first = next((v for v in own.values() if v), None)
-            own.update({p: first for p in first_backdrops() if p not in own})
+        first = next((v for v in own.values() if v), None)
+        if first:
+            # Screens that came after orig was kept get the account's picture too: those xfdesktop makes at its first
+            # start, and in a new account all of them (its orig is from before the desktop: the system's monitor0 to 2;
+            # Windows and back to CaramOS left the Windows picture, 23/12), a monitor plugged in later.
+            own.update({p: first for p in (wallpapers() if live() else first_backdrops()) if p not in own})
         for prop, picture in own.items():
             # CaramOS's own wallpaper in the look's half, as on Cinnamon (engine.own_half_uri): CaramOS cổ điển and
             # every look that keeps the account's wallpaper ("caramos"), the CaramOS look's dark half too.
@@ -1347,9 +1350,10 @@ def over_bars(read=None):
 
 def middle_docks(windows):
     """Of xfce4-panel's windows, [(window id, x, y, width, height)], those that lie over a wider one (over_bars). Told
-    by the bar, not by the screen: with two monitors a bar is as wide as one of them (container, 23/12)."""
+    by the bar, not by the screen: with two monitors a bar is as wide as one of them (container, 23/12). A panel along
+    the side of the screen only touches the bar's end: half its height is not in the bar."""
     return [i for i, x, y, w, h in windows
-            if any(w < bw and bx <= x and x + w <= bx + bw and y < by + bh and by < y + h
+            if any(w < bw and bx <= x and x + w <= bx + bw and by <= y + h / 2 < by + bh
                    for _i, bx, by, bw, bh in windows)]
 
 

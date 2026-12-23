@@ -1,3 +1,30 @@
+caramos-ota (1.6.0.1-0caramos1) noble; urgency=high
+
+  * CaramOS 1.6.0.1: fixes for faults of 1.6.0, no migration, no new ISO.
+    urgency=high: both Xfce faults meet every new account of 1.6.0.
+    - Xfce: after a normal login the first click on Start brought the bar
+      over the panel of the apps, which went dim and dead. session.py keeps
+      that panel above at every login (caramos-looks#386, #433).
+    - Xfce: the Windows key and Alt+F1 opened nothing in a new account:
+      Alt+F1 still ran Whisker's command on a panel without Whisker.
+      caramos-super-key points it at the launcher on the panel, for the
+      accounts made since 1.6.0 too (#432).
+    - Xfce: a new account that tried another look and went back to CaramOS
+      kept the other look's wallpaper: orig-xfce.json, saved before the
+      first desktop, does not know the real screen (caramos-looks#388).
+    - Xfce: the hot corner picked in CaramOS Looks runs again after every
+      login (caramos-looks#386).
+    - Cinnamon: open windows take new corners and borders at once
+      (caramos-looks#385); the Start menu's first opening after a change of
+      look is two to three times faster (caramos-looks#384).
+    - PrtSc at a scale of 200 %: the picture has the screen's size, without
+      the black part (#398).
+    - Super+V: CopyQ's search box speaks Vietnamese (#392).
+    - The installer's slides in English for an English installation (#388);
+      they come with the next ISO.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 15:02:46 +0700
+
 caramos-ota (1.6.0-0caramos1) noble; urgency=medium
 
   * CaramOS 1.6.0: CaramOS Looks, as a beta (#131).

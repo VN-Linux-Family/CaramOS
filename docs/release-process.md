@@ -140,7 +140,7 @@ Ngày 20/12/2026 (GĐ1) đã có:
 - `make -C packages/caramos-desktop upload-test N=<n>`.
 
 Ba điều cần biết trước:
-- **Trước 1.7.0 (GĐ1 tới GĐ4a)** chỉ làm bước 1, 2, rồi 4 tới 7, với PR vào nhánh `caramos-1.7-packages`. Không gắn tag, không gì lên PPA chính ngoài bản thử `caramos-desktop` (anh quyết 20/12), và 1.6.x vẫn phát hành từ `main` theo cách cũ.
+- **Trước 1.7.0 (GĐ1 tới GĐ4a)** chỉ làm bước 1, 2, rồi 4 tới 7, với PR vào nhánh `caramos-1.7-packages`. Không gắn tag, không gì lên PPA chính, và 1.6.x vẫn phát hành từ `main` theo cách cũ.
   - **Bỏ bước 3.** Merge một commit đã đóng số vào nhánh sẽ đặt số của bản phát hành lên nhánh trước khi phát hành: số đó được ghi vào changelog của caramos-ota và vào `CARAMOS_VERSION` trong `scripts/config.sh`, nên ISO dựng từ nhánh cũng mang số đó.
   - Bản thử không cần đóng số trên nhánh: `upload-test N=<n>` lấy số gốc `1.7.0` từ `packages/caramos-desktop/debian/changelog` và tự đóng `~test<n>` trong bản sao. Đây là luật chung cho mọi bản dựng từ nhánh (ISO, CI, VM): đóng số `<gốc>~test<N>-0caramos1` cho caramos-ota và `caramos-desktop` trong một bản sao, không bao giờ commit, và ISO dùng cùng N với lần tải lên đi kèm (thiết kế 4.8, rà soát vòng 5). `scripts/ota_bootstrap.sh` và các job CI làm theo luật này từ GĐ2.
   - Từ GĐ2a, mọi bản dựng từ nhánh tự đóng số bằng một công cụ duy nhất, [`tools/build/stamp_test_build.py`](../tools/build/README.md): hai lệnh `upload-test`, `scripts/ota_bootstrap.sh` (ISO), `make -C packages/caramos-desktop test` và các job CI `ota`, `ota-launchpad`, `desktop-launchpad` đều gọi nó. Bản dựng không tải lên dùng N=0 (`1.7.0~test0-0caramos1`); ISO đi cùng một lần tải lên thì đặt `CARAMOS_TEST_N=<n>`.
@@ -202,36 +202,38 @@ Ba điều cần biết trước:
 
 ### Thử trên PPA thử
 
-Ngày 20/12 anh quyết, cho `caramos-desktop`: chưa cần PPA thử. Tới 1.7.0, bản thử của gói này lên PPA chính `ppa:vietnamlinuxfamily/caram-os`. Việc này an toàn vì chưa máy nào có gói `caramos-desktop`, nên apt không kéo bản thử về máy người dùng.
+Ngày 20/12 anh quyết, cho `caramos-desktop`: chưa cần PPA thử. Tới 1.7.0, bản thử của gói này lên PPA chính `ppa:vietnamlinuxfamily/caram-os`. Việc này an toàn vì chưa máy nào có gói `caramos-desktop`, nên apt không kéo bản thử về máy người dùng. Ngày 23/12 cách này thôi dùng (đoạn dưới).
 
-Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, nên bản thử của nó chỉ lên PPA thử `ppa:vietnamlinuxfamily/caram-os-test`, và anh đã tạo PPA đó ngày 21/12, trước bản thử caramos-ota đầu tiên của GĐ2. Từ GĐ4a, bản thử `caramos-desktop` cũng lên PPA thử (bước 5).
+Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, nên bản thử của nó chỉ lên PPA thử `ppa:vietnamlinuxfamily/caram-os-test`, và anh đã tạo PPA đó ngày 21/12, trước bản thử caramos-ota đầu tiên của GĐ2. Từ 23/12 (kế hoạch GĐ2e, việc 5), bản thử `caramos-desktop` cũng chỉ lên PPA thử (bước 5).
 
-5. **Tải bản thử lên,** khi HEAD là commit vừa merge. Tới GĐ4a, bản thử `caramos-desktop` lên PPA chính:
+5. **Tải bản thử lên PPA thử,** khi HEAD là commit vừa merge. `caramos-desktop` lên trước, cùng số N với caramos-ota:
 
    ```bash
    make -C packages/caramos-ota gpg-unlock
    make -C packages/caramos-desktop upload-test N=<n>
    ```
 
-   - `upload-test` lấy HEAD bằng `git archive` và đổi số trong bản sao thành `x.y.z.n~test<n>-0caramos1`. Số thử không bao giờ được commit. Sau đó lệnh dựng gói nguồn, ký, và `dput -c /etc/dput.cf ppa:vietnamlinuxfamily/caram-os`. Có `-c` thì `dput` chỉ đọc cấu hình của hệ thống, nên file `~/.dput.cf` của người chạy không đổi được nơi nhận.
+   - **`<n>` phải lớn hơn mọi số thử đã dùng cho cùng số gốc, trên cả PPA thử lẫn PPA chính.** Với 1.7.0 là từ 4 trở lên: PPA chính còn `caramos-desktop 1.7.0~test3` của ngày 21/12, và VM ở bước 7 đọc cả hai PPA, nên bản thử số nhỏ hơn bị bản cũ đó che mất, còn số 3 thì trùng số mà khác nội dung.
+   - `upload-test` lấy HEAD bằng `git archive` và đổi số trong bản sao thành `<gốc>~test<n>-0caramos1`. Số thử không bao giờ được commit. Sau đó lệnh dựng gói nguồn, ký, và `dput -c /etc/dput.cf ppa:vietnamlinuxfamily/caram-os-test`. Có `-c` thì `dput` chỉ đọc cấu hình của hệ thống, nên file `~/.dput.cf` của người chạy không đổi được nơi nhận.
    - Tên PPA ghi cứng trong lệnh, không lấy từ biến. Lệnh từ chối file `.changes` nào không mang đúng số `~test<n>-0caramos1` của lần chạy này, hoặc không phải gói nguồn `caramos-desktop`.
-   - Trước khi ký, `tools/released-on-ppa.py` hỏi API của Launchpad mọi bản `caramos-desktop` trên PPA chính. Có một bản không có `~test`, hoặc Launchpad không trả lời, thì lệnh từ chối: lúc đó phải có PPA thử.
+   - Trước khi ký, `packages/caramos-ota/tools/test-ppa-exists.py` hỏi API của Launchpad xem PPA thử có chưa. Chưa có, hoặc Launchpad không trả lời, thì lệnh từ chối. Đặt `PPA=` trên dòng lệnh hay trong biến môi trường cũng không đổi được nơi nhận.
    - Bản thử caramos-ota chỉ lên PPA thử (anh quyết 21/12): `make -C packages/caramos-ota upload-test N=<n>`. Lệnh đổi số trong bản sao thành `<bản 1.7>~test<n>-0caramos1` và chỉ tải lên `ppa:vietnamlinuxfamily/caram-os-test`, ghi cứng trong lệnh. PPA thử chưa có thì lệnh từ chối trước khi ký (anh đã tạo PPA thử ngày 21/12).
    - Chạy lệnh đó khi bản thử `caramos-desktop` cùng số đã Published (chờ như bước 6). Hôm nay người làm tự xem trạng thái này; từ GĐ4a, script tải lên tự kiểm trước khi tải caramos-ota (TC-REL-02).
-   - **Từ GĐ4a (anh quyết 21/12),** `upload-test` của `caramos-desktop` tải lên PPA thử. Cổng GĐ4a chạy cả chuỗi trên PPA thử (TC-REL-04), và sau 1.7.0 lệnh hiện tại sẽ từ chối, vì PPA chính đã có `caramos-desktop` thật. Đổi lệnh này là việc của GĐ4a (thiết kế mục 6).
+   - Từ 20/12 tới 23/12 lệnh này tải bản thử `caramos-desktop` lên PPA chính (anh quyết 20/12, khi chưa có PPA thử). Từ GĐ4a, một lệnh tải lên chung cho mọi gói thay nó (TC-REL-04).
 
-6. **Chờ Published.** Tới GĐ4a, bản thử `caramos-desktop` nằm trên PPA chính:
+6. **Chờ Published.** Bản thử nằm trên PPA thử:
 
    ```bash
-   curl -s 'https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/caram-os?ws.op=getPublishedSources&source_name=caramos-desktop&exact_match=true'
+   curl -s 'https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/caram-os-test?ws.op=getPublishedSources&source_name=caramos-desktop&exact_match=true'
    ```
 
-   Trạng thái phải là `Published`. Launchpad có thể mất vài giờ. Gói trên PPA thử thì thay `caram-os` bằng `caram-os-test` trong địa chỉ, và `caramos-desktop` bằng tên gói cần xem.
+   Trạng thái phải là `Published`. Launchpad có thể mất vài giờ. Gói khác thì thay `caramos-desktop` bằng tên gói cần xem; gói trên PPA chính thì thay `caram-os-test` bằng `caram-os` trong địa chỉ.
 
 7. **Kiểm trên VM có PPA thử.**
-   - VM cài từ bản mới nhất, thêm PPA thử làm nguồn thứ hai, rồi cài hoặc nâng các gói. Bản thử `caramos-desktop` trên PPA chính cũng cần nguồn này: từ GĐ2a, các gói của nó phụ thuộc `caramos-ota (>= 1.7.0~)`, mà tới 1.7.0, chỉ bản thử caramos-ota trên PPA thử đạt mức sàn đó.
+   - VM cài từ bản mới nhất, thêm PPA thử làm nguồn thứ hai, rồi cài hoặc nâng các gói.
    - Lệnh trong VM chạy bằng file script copy vào (`packages/caramos-ota/tools/vm-dev.sh run <script>`), không gõ qua ssh.
-   - TC-PKG-08 (qa.md) mong đợi: Launchpad dựng xong, gói Published, cài được trên VM. Tới 1.7.0 đó là bản thử `caramos-desktop` trên PPA chính (anh quyết 20/12).
+   - TC-PKG-08 (qa.md) mong đợi: Launchpad dựng xong, gói Published, cài được trên VM.
+   - Lần nào cũng xem `apt-cache policy caramos-desktop caramos-ota` trên VM: bản đang cài phải là `~test<n>` của lần này, lấy từ `caram-os-test`.
    - Lần cài đầu, theo [plan-phase-0-1.md](caramos-1.7-packages/plan-phase-0-1.md) (Task 10, Step 7), kiểm thêm: các gói ở bản `~test<n>`, `dpkg --audit` không báo gì, `caramos-ota --check` vẫn chạy được.
    - Và kiểm chính thay đổi ở bước 1 đã có trên VM.
 
@@ -243,7 +245,7 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
 
 9. **Tải lên PPA chính, cùng thứ tự với PPA thử** (GĐ4a). `caramos-desktop` lên trước, chờ Published, rồi tới caramos-ota.
     - caramos-ota vẫn lên như bước 10 của 1.6.x: `make -C packages/caramos-ota source`, `gpg-unlock`, rồi `upload`, trong clone sạch của tag.
-    - `caramos-desktop` hôm nay chưa có lệnh tải bản thật lên PPA chính, chỉ có `upload-test` cho bản thử. Từ GĐ0 tới hết GĐ3 chỉ bản thử `~test` của `caramos-desktop` lên PPA chính (anh quyết 20/12). Lần đầu một bản thật lên PPA chính là bản phát hành 1.7.0 (GĐ4a, TC-REL-04).
+    - `caramos-desktop` hôm nay chưa có lệnh tải bản thật lên PPA chính, chỉ có `upload-test` cho bản thử. Chỉ từ 20/12 tới 23/12, bản thử `~test` của `caramos-desktop` từng lên PPA chính (anh quyết 20/12). Lần đầu một bản thật lên PPA chính là bản phát hành 1.7.0 (GĐ4a, TC-REL-04).
     - **Bản bàn giao (từ GĐ4a, anh quyết 21/12):** lệnh tải lên tạo dòng 5% của bản đó trên `/quan-tri` trước khi tải gì lên, không tạo được thì dừng. Việc này nằm trong lệnh, không thêm bước tay. Lệnh nhận ra bản bàn giao nhờ hằng số `HANDOVER_RELEASE` trong migration bàn giao: số của bản đang tải lên bằng số đó (thiết kế 4.5). Bản khác không cần dòng: không có dòng là 100%.
     - Bản sửa nóng ra sau bản bàn giao không có dòng riêng, nhưng bước bàn giao nằm trong nó vẫn theo dòng của bản bàn giao (rà soát vòng 5). Nên tỷ lệ đang đặt cho bản bàn giao vẫn giữ nguyên tác dụng sau mỗi bản sửa nóng.
 

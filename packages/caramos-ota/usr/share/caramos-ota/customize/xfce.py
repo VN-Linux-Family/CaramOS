@@ -11,7 +11,7 @@ The engine composes a look the same way on both desktops; this file writes it fo
   title font, the shadow; xfce4-desktop: the wallpaper of every monitor and workspace; Whisker (plugin 1 of the
   panel): the Start button's logo and the menu's view; Nemo, as on Cinnamon.
 - CaramOS's own look uses no layer: the theme of CaramOS's style (light or dark, as Control Center's dark mode
-  sets it) and the account's settings back to CaramOS's defaults (/etc/xdg/caramos-xfce), except the wallpaper,
+  sets it) and the account's settings back to CaramOS's defaults (CARAMOS_XDG), except the wallpaper,
   which goes back to the one from before the first look.
 
 Every value goes through xfconf-query, so the running desktop takes it at once, as Xfce's own settings do.
@@ -460,7 +460,7 @@ def save_orig():
     # Nemo's menu bar and side pane (apply.NEMO_LOOK): no look on Xfce changed them before this key came.
     import apply as cinnamon
     orig.setdefault("nemo-look", {f"{s} {k}": gget(s, k) for s, k, _v in cinnamon.NEMO_LOOK})
-    orig.setdefault("pins", (read_rc(DOCKLIKE) or read_rc(DOCKLIKE_DEFAULTS)).get("pinned"))
+    orig.setdefault("pins", (read_rc(DOCKLIKE) or docklike_defaults()).get("pinned"))
     ORIG.parent.mkdir(parents=True, exist_ok=True)
     ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1), encoding="utf-8")
     return orig
@@ -965,7 +965,6 @@ def caramos_look(own, dark):
 
 PANEL = "xfce4-panel"
 DOCKLIKE = HOME / ".config/xfce4/panel/docklike-2.rc"
-DOCKLIKE_DEFAULTS = pathlib.Path("/etc/xdg/caramos-xfce/xfce4/panel/docklike.rc")
 DOCKLIKE_KEYS = ("iconSize", "forceIconSize", "indicatorStyle", "inactiveIndicatorStyle", "indicatorOrientation",
                  "indicatorColorFromTheme", "indicatorColor", "inactiveColor")
 # docklike's indicatorStyle: 0 Bars (the button's width), 1 Dots, 2 Rectangles (a short bar), 3 Ciliora, 4 Circles, 5 None.
@@ -1368,19 +1367,36 @@ def keep_middle_above(wait=20.0):
     return 0
 
 
-CARAMOS_XDG = "/etc/xdg/caramos-xfce"  # CaramOS's Xfce defaults: the panels, the menu's favourites, the dock's pins
+# CaramOS's Xfce defaults: the panels, the menu's favourites, the dock's pins. CaramOS 1.x has them in the first folder,
+# the package caramos-settings-xfce (1.7.0) in the second. The first one goes first where it exists, file by file, as in
+# the session (/etc/X11/Xsession.d/62caramos-xfce-defaults): beside the package it holds what the administrator changed.
+CARAMOS_XDG = ("/etc/xdg/caramos-xfce", "/usr/share/caramos/xfce")
 
 
 def panel_env(environ=None):
     """The environment xfce4-panel starts in: ours, with CaramOS's Xfce defaults first in XDG_CONFIG_DIRS when they
     are missing from it (engine.py run from a terminal, over ssh, by a service). Without them the Start menu reads
     Xfce's own favourites, which CaramOS hides, drops every one it cannot show and saves the empty list for good:
-    Favourites stays empty after every later login."""
+    Favourites stays empty after every later login. A session from before the package came has the first folder only:
+    the second goes right after it."""
     env = dict(os.environ if environ is None else environ)
-    dirs = [d for d in env.get("XDG_CONFIG_DIRS", "/etc/xdg").split(":") if d]
-    if CARAMOS_XDG not in dirs and os.path.isdir(CARAMOS_XDG):
-        env["XDG_CONFIG_DIRS"] = ":".join([CARAMOS_XDG] + dirs)
+    dirs = [d for d in (env.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]
+    at, missing = 0, False
+    for folder in CARAMOS_XDG:
+        if folder in dirs:
+            at = dirs.index(folder) + 1
+        elif os.path.isdir(folder):
+            dirs.insert(at, folder)
+            at, missing = at + 1, True
+    if missing:
+        env["XDG_CONFIG_DIRS"] = ":".join(dirs)
     return env
+
+
+def docklike_defaults():
+    """CaramOS's docklike.rc, as a new account's dock finds it: the first folder that has the file."""
+    files = (pathlib.Path(folder, "xfce4/panel/docklike.rc") for folder in CARAMOS_XDG)
+    return next((read_rc(f) for f in files if f.is_file()), {})
 
 
 def read_rc(path):
@@ -1404,9 +1420,9 @@ def write_rc(path, values):
 def docklike_values(dock):
     """The account's docklike settings with the look's on top (dock: {"icon", "indicator", "pins", "vertical", "top"}), or
     CaramOS's own (dock None) with the account's pins kept."""
-    mine = read_rc(DOCKLIKE) or read_rc(DOCKLIKE_DEFAULTS)
+    mine = read_rc(DOCKLIKE) or docklike_defaults()
     if dock is None:
-        ours = read_rc(DOCKLIKE_DEFAULTS)
+        ours = docklike_defaults()
         new = {k: v for k, v in mine.items() if k not in DOCKLIKE_KEYS}
         new.update({k: v for k, v in ours.items() if k in DOCKLIKE_KEYS})
         return new

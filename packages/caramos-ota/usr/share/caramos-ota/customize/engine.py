@@ -4228,7 +4228,7 @@ def xfce_quick(pins):
     names = xfce_pins(pins)
     if names is None:
         import xfce
-        rc = xfce.read_rc(xfce.DOCKLIKE) or xfce.read_rc(xfce.DOCKLIKE_DEFAULTS)
+        rc = xfce.read_rc(xfce.DOCKLIKE) or xfce.docklike_defaults()
         names = [p if p.endswith(".desktop") else f"{p}.desktop" for p in rc.get("pinned", "").split(";") if p.strip()]
     out = []
     for name in names:

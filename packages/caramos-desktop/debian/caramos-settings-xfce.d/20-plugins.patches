@@ -1,6 +1,7 @@
 # The Start menu, the dock and the tray run inside the panel, not in a process of about 10 MB each. Migration
-# 20261214100000 diverted the same three files on 1.x machines and wrote copies of its own at their paths. The packages'
-# files go to .distrib: the panel reads every *.desktop of this folder and nothing else.
+# 20261214100000 diverted the same three files on 1.x machines and wrote copies of its own at their paths; a computer
+# installed from the 1.6.0 ISO has no such diversion for the dock. The packages' files go to .distrib: the panel reads
+# every *.desktop of this folder and nothing else.
 whiskermenu-in-panel /usr/share/xfce4/panel/plugins/whiskermenu.desktop xfce4-whiskermenu-plugin local:.distrib
 docklike-in-panel /usr/share/xfce4/panel/plugins/docklike.desktop xfce4-docklike-plugin local:.distrib
 systray-in-panel /usr/share/xfce4/panel/plugins/systray.desktop xfce4-panel local:.distrib

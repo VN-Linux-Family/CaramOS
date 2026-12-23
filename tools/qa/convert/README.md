@@ -111,7 +111,8 @@ Run from step 1 to 9 on 23/12/2026 for `m223c`, `m223x` and `m220c`, without a h
    - **The refusal as a person sees it** (a machine whose `/etc/linuxmint/info` says MATE; `reset` afterwards). The
      window of Captain and of gdebi says only "Hoạt động gói thất bại. Việc cài đặt hoặc gỡ bỏ một gói phần mềm đã thất
      bại.": the preinst's words are behind "Chi tiết". What a person reads is the preinst's notification, which leaves
-     the screen after some seconds. The program's own window stays grey after the error window is closed.
+     the screen after about five seconds. After the error window is closed, gdebi can be used again; Captain's window
+     stays grey, its Close too.
 9. **Back to clean.** `make-vm.sh reset m223c clean` (it also sets the clock, which a snapshot turns back), or `make-vm.sh stop m223c` when you are done. Remove the VM lock.
 
 ## A person's machine (seed-person.sh)

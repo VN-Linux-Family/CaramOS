@@ -556,7 +556,8 @@ both	image	type	usr/lib/os-release	a link into /etc/caramos/identity; Ubuntu's o
 both	image	+	usr/lib/os-release.distrib	a link into /etc/caramos/identity; Ubuntu's own file is beside it (2c, line 7)
 # Phase 2c, line 8
 both	image	content	etc/default/grub	Ubuntu's line for the name is back (2c, line 8)
-both	image	content	etc/default/grub.d/50_linuxmint.cfg	Mint's file again (2c, line 8)
+both	image	-	etc/default/grub.d/50_linuxmint.cfg	Mint's file, hidden from GRUB: only one file may set the name in the boot menu (2c, line 8)
+both	image	+	etc/default/grub.d/50_linuxmint.cfg.distrib	Mint's file, with Mint's text again (2c, line 8)
 both	image	content	etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf	Mint's file again; no program of either edition reads it (2c, line 8)
 both	image	content	etc/systemd/zram-generator.conf	the package's file again; the values are in /usr/lib/systemd/zram-generator.conf.d (2c, line 8)
 both	image	content	usr/share/applications/nemo.desktop	Nemo's file again, without CaramOS's StartupWMClass (2c, line 8)

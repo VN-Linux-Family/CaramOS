@@ -85,8 +85,11 @@ identity:/usr/lib/os-release  # 7: a link into /etc/caramos/identity
 # 8. Files of Mint and Ubuntu as their packages have them.
 files:/etc/default/grub  # 8: Ubuntu's line for the name is back
 identity:/etc/default/grub  # 8: Ubuntu's line for the name is back
-files:/etc/default/grub.d/50_linuxmint.cfg  # 8: Mint's file again
-identity:/etc/default/grub.d/50_linuxmint.cfg  # 8: Mint's file again
+diversions:/etc/default/grub.d/50_linuxmint.cfg  # 8: diverted by caramos-branding
+files:/etc/default/grub.d/50_linuxmint.cfg  # 8: Mint's file, no longer where GRUB reads it: only one file may set the name
+identity:/etc/default/grub.d/50_linuxmint.cfg  # 8: the same
+files:/etc/default/grub.d/50_linuxmint.cfg.distrib  # 8: Mint's file, with Mint's text again
+identity:/etc/default/grub.d/50_linuxmint.cfg.distrib  # 8: the same
 files:/etc/default/grub.d/60_caramos.cfg  # 8: new: CaramOS's name in the boot menu
 identity:/etc/default/grub.d/60_caramos.cfg  # 8: new: CaramOS's name in the boot menu
 files:/etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf  # 8: Mint's file again; no program of either edition reads it

@@ -257,6 +257,58 @@ caramos_put_back {CONF} owner .distrib
         self.assert_succeeded(root.dpkg("--install", str(self.owner_2)))
         self.assertEqual((root.read(f"{CONF}.distrib"), root.read(CONF)), (MINT_2, "ours\n"))
 
+    @classmethod
+    def hiding(cls, name: str = "h", version: str = "1") -> Path:
+        areas = {"20-o.hide": f"{CONF} owner\n", "20-o.originals": f"{CONF} owner\n"}
+        return cls.ours(name, version=version, areas=areas)
+
+    def test_hidden_original(self) -> None:
+        # Both lines for one file: at the hidden name, CaramOS's content becomes the owner's, and a person's stays.
+        first, second = self.hiding(), self.hiding(version="2")
+        for content, log, after in (
+            (OLD, [f"original: put back {CONF}"], MINT),
+            (MINT, [], MINT),
+            (MINE, [f"original: kept user file {CONF}"], MINE),
+        ):
+            with self.subTest(content=content):
+                root = self.new_root(self.owner_1, traced=True)
+                root.write(CONF, content)
+                self.assertEqual(said(root.install(first)), log)
+                self.assertFalse((root.base / CONF.lstrip("/")).exists())
+                self.assertEqual(root.read(f"{CONF}.distrib"), after)
+                root.install(second)
+                self.assertEqual(root.read(f"{CONF}.distrib"), after)
+                self.assert_succeeded(root.dpkg("--purge", "h"))
+                self.assertEqual(root.read(CONF), after)
+                self.assert_nothing_beside(root)
+
+    def test_hidden_original_killed_anywhere(self) -> None:
+        # At every moment CaramOS's content or the owner's is there whole; the owner's is never in use.
+        deb = failpoints(self.hiding("cuthidden"), self.debs)
+        for kill_at in itertools.count(1):
+            with self.subTest(kill_at=kill_at):
+                roots = [self.new_root(self.owner_1), self.new_root(self.owner_1)]
+                for root in roots:
+                    root.write(CONF, OLD)
+                    result = root.dpkg("--install", str(deb), kill_at=kill_at)
+                    used, hidden = (root.base / f"{CONF}{suffix}".lstrip("/") for suffix in ("", ".distrib"))
+                    if used.exists():
+                        self.assertEqual(used.read_text(encoding="utf-8"), OLD)
+                    else:
+                        self.assertIn(hidden.read_text(encoding="utf-8"), (OLD, MINT))
+                again, purged = roots
+                self.assert_succeeded(again.dpkg("--configure", "-a"))
+                self.assert_succeeded(again.dpkg("--install", str(deb)))
+                self.assertFalse((again.base / CONF.lstrip("/")).exists())
+                self.assertEqual(again.read(f"{CONF}.distrib"), MINT)
+                self.assert_succeeded(purged.dpkg("--purge", "cuthidden"))
+                self.assertIn(purged.read(CONF), (OLD, MINT))
+                self.assert_nothing_beside(purged)
+            if result.returncode != KILLED:
+                self.assert_succeeded(result)
+                break
+        self.assertGreater(kill_at, 5)
+
     def with_line_back(self, name: str, version: str = "1") -> Path:
         areas = {"20-o.originals": f"{CONF} owner\n", "20-o.line-back": f"{GRUB}\t{GRUB_NOW}\t{GRUB_BACK}\n"}
         return self.ours(name, version=version, areas=areas)

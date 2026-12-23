@@ -5,22 +5,26 @@
 
 # caramos_put_back PATH OWNER SUFFIX SHA256...: give OWNER's file its original content, the reference copy with the md5
 # that dpkg records. dpkg then no longer takes the file for edited, and asks nobody about it at OWNER's next update.
-# SUFFIX is `-` for a file in use: only a content that CaramOS wrote (SHA256...) goes back. Otherwise it is what a
-# diversion of this package added to the name of PATH: nobody reads that file, so whatever is there goes back. Without
-# such a diversion the file is somebody else's.
+# SUFFIX is `-` for a file in use: only a content that CaramOS wrote (SHA256...) goes back. It is the same for one that
+# a .hide line of this package keeps out of use, at the name the diversion gives it: a person's stays there, and comes
+# back when the package goes. Otherwise SUFFIX is what a diversion of this package added to the name of PATH: nobody
+# reads that file, so whatever is there goes back. Without such a diversion the file is somebody else's.
 caramos_put_back() {
-    local path owner suffix by file recorded md5 sha256 replace copy
+    local path owner suffix by file diverted recorded md5 sha256 replace copy
     path=$1
     owner=$2
     suffix=${3#-}
     shift 3
-    if [ -n "$suffix" ]; then
-        by=$(dpkg-divert --listpackage "$path") || return
-        if [ -z "$by" ] || [ "$by" != "$DPKG_MAINTSCRIPT_PACKAGE" ]; then
+    diverted=$path$suffix
+    by=$(dpkg-divert --listpackage "$path") || return
+    if [ -z "$by" ] || [ "$by" != "$DPKG_MAINTSCRIPT_PACKAGE" ]; then
+        if [ -n "$suffix" ]; then
             return 0
         fi
+    elif [ -z "$suffix" ]; then
+        diverted=$(dpkg-divert --truename "$path") || return
     fi
-    file=$DPKG_ROOT$path$suffix
+    file=$DPKG_ROOT$diverted
     rm -f -- "$file.caramos-new" || return
     if [ ! -e "$file" ] && [ ! -L "$file" ]; then
         return 0

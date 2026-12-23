@@ -24,10 +24,6 @@ fi
 CARAMOS_VERSION="1.6.0"
 CARAMOS_CODENAME="Official Release"
 
-# Version metadata ban đầu ghi vào rootfs trước khi chạy OTA bootstrap.
-# Giữ 1.0.1 để build ISO luôn chạy đầy đủ migration chain 1.0.1 → latest.
-CARAMOS_MIGRATION_BASE_VERSION="1.0.1"
-
 # Tên ISO (OUTPUT_ISO) không đặt ở đây: name_output_iso (repack.sh) lấy theo phiên bản caramos-ota trong ảnh.
 WORK_DIR="./build"
 # Nén mặc định: lz4 (nhanh cho dev). --release sẽ đổi sang xz (nhỏ, nén lâu)

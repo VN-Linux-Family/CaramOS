@@ -8,7 +8,7 @@
 #   sudo ./build.sh --release                 # Release build (xz, nhỏ)
 #   sudo ./build.sh /path/to/mint.iso         # Dùng ISO có sẵn
 #   sudo ./build.sh --clean                   # Dọn build cũ
-#   sudo ./build.sh --quick                   # Overlay + repack nhanh
+#   sudo ./build.sh --quick                   # Dựng lại gói, cài vào work tree có sẵn, đóng ISO
 #   sudo ./build.sh --shell                   # Vào chroot để test/sửa
 # ============================================================
 set -e
@@ -20,8 +20,10 @@ source "$SCRIPT_DIR/scripts/extract.sh"
 # Cấu hình debug boot: xoá quiet/splash, đổi tên distro, tắt plymouth
 source "$SCRIPT_DIR/scripts/boot_config.sh"
 source "$SCRIPT_DIR/scripts/overlay.sh"
-source "$SCRIPT_DIR/scripts/customize.sh"
 source "$SCRIPT_DIR/scripts/ota_bootstrap.sh"
+source "$SCRIPT_DIR/scripts/local_debs.sh"
+source "$SCRIPT_DIR/scripts/packages.sh"
+source "$SCRIPT_DIR/scripts/customize.sh"
 source "$SCRIPT_DIR/scripts/chroot_shell.sh"
 source "$SCRIPT_DIR/scripts/repack.sh"
 
@@ -64,7 +66,8 @@ case "$MODE" in
     clean)
         info "Dọn dẹp build..."
         safe_remove_work_dirs
-        rm -rf "$WORK_DIR/cache" "$WORK_DIR/cache_iso" CaramOS-*.iso linuxmint-*.iso.part ./*.log
+        remove_cache
+        rm -rf CaramOS-*.iso linuxmint-*.iso.part ./*.log
         ok "Đã dọn xong. (Mint ISO giữ lại)"
         exit 0
         ;;
@@ -77,7 +80,7 @@ case "$MODE" in
     clean-cache)
         info "Dọn toàn bộ build cache/work tree..."
         safe_remove_work_dirs
-        rm -rf "$WORK_DIR/cache" "$WORK_DIR/cache_iso"
+        remove_cache
         ok "Đã xoá cache/work tree."
         exit 0
         ;;
@@ -103,19 +106,12 @@ cleanup_on_fail() {
     fi
 }
 trap cleanup_on_fail EXIT
+# Ctrl+C trong lúc apt chạy: apt và dpkg làm nốt gói đang dở rồi trả về 0, nên không có dòng này thì bash coi như không có
+# gì và dựng tiếp tới hết. Có nó, bản dựng dừng ngay sau lệnh đang chạy và dọn mount.
+trap 'exit 130' INT
 
 # --- ISO input ---
 resolve_iso "$ISO_ARG"
-
-validate_customized_rootfs() {
-    [ -f "$WORK_DIR/squashfs/etc/caramos-customized" ] || return 1
-
-    if [ "${MINT_EDITION:-cinnamon}" = xfce ]; then
-        chroot "$WORK_DIR/squashfs" /bin/bash -c "test -f /etc/dconf/db/local && test -f /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml && test -f /etc/xdg/caramos-xfce/xfce4/panel/docklike.rc && test -f /usr/share/xfce4/panel/plugins/docklike.desktop && test -f /usr/share/caramos-ota/xfce/panel-islands.css && test -f /usr/share/caramos-ota/xfce/caramos-help-panel.desktop && test -x /usr/share/caramos-ota/xfce/caramos-control-center && test -f /usr/share/xfce4/panel/plugins/caramos-control-center.desktop && test -f /usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg && grep -q panel-islands.css /usr/share/themes/Cinnamon-Delight/gtk-3.0/gtk.css && command -v nemo >/dev/null && test -f /usr/share/plymouth/themes/caramos/caramos.plymouth"
-        return
-    fi
-    chroot "$WORK_DIR/squashfs" /bin/bash -c "test -f /etc/dconf/db/local && test -f /etc/xdg/autostart/caramos-theme.desktop && test -f /etc/xdg/autostart/plank.desktop && test -d /etc/skel/.config/plank/dock1 && test -d /usr/share/cinnamon/applets/Cinnamenu@json && find /usr/share/cinnamon/applets/Cinnamenu@json -name settings-schema.json -print -quit | grep -q . && test -f /usr/share/plymouth/themes/caramos/caramos.plymouth"
-}
 
 # --- Header ---
 print_header
@@ -157,13 +153,9 @@ case "$MODE" in
     quick)
         ensure_work_tree
         step_boot_config
-        if ! validate_customized_rootfs; then
-            warn "Work tree chưa customize đầy đủ hoặc marker cũ không hợp lệ. Chạy customize trước khi repack."
-            rm -f "$WORK_DIR/squashfs/etc/caramos-customized" 2>/dev/null || true
-            step_customize
-        else
-            step_overlay
-        fi
+        # Đủ mọi bước như make build, chỉ bỏ giải nén ISO Mint và các test chạy lúc dựng gói.
+        CARAMOS_NOCHECK=1
+        step_customize
         step_repack
         ;;
     *)

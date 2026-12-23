@@ -5,11 +5,16 @@
 # đường dẫn tính từ thư mục này.
 SUDO := sudo --preserve-env=MINT_EDITION,CARAMOS_TEST_N,CARAMOS_ARTWORK_DEB,CARAMOS_NOCHECK,CARAMOS_ISO_ANY
 
+# Một bản phát hành qua đủ các bước kiểm tra. build.sh --release cũng từ chối, nhưng lúc đó số phiên bản đã được ghi vào
+# cây mã nguồn; nên make hỏi trước khi ghi.
+RELEASE_CHECK := test -z "$(CARAMOS_NOCHECK)$(CARAMOS_ISO_ANY)" || { echo "Bản phát hành phải qua đủ các bước kiểm tra. Hãy bỏ hai biến này rồi chạy lại: unset CARAMOS_NOCHECK CARAMOS_ISO_ANY" >&2; exit 2; }
+
 build:
 	@echo "CaramOS Build — Dev mode (lz4, nhanh)"
 	$(SUDO) ./build.sh $(ISO)
 
 release:
+	@$(RELEASE_CHECK)
 	@test -n "$(VERSION)" || { echo "Usage: make release VERSION=1.0.17" >&2; exit 2; }
 	@echo "CaramOS Build — Release $(VERSION) (xz, nhỏ)"
 	$(MAKE) -C packages/caramos-ota prepare-release VERSION='$(VERSION)'
@@ -25,11 +30,11 @@ boot-only:
 	$(SUDO) ./build.sh --boot-only $(ISO)
 
 overlay:
-	@echo "CaramOS Overlay — copy includes.chroot vào rootfs"
+	@echo "CaramOS Overlay — copy các tệp chỉ dùng cho ISO vào rootfs"
 	$(SUDO) ./build.sh --overlay-only $(ISO)
 
 customize-only:
-	@echo "CaramOS Customize — chạy packages + overlay + hooks"
+	@echo "CaramOS Customize — dựng và cài các gói + overlay + hooks"
 	$(SUDO) ./build.sh --customize-only $(ISO)
 
 shell:
@@ -45,7 +50,7 @@ iso-only:
 	$(SUDO) ./build.sh --iso-only $(ISO)
 
 quick:
-	@echo "CaramOS Quick — prepare nếu cần, overlay + repack"
+	@echo "CaramOS Quick — dựng lại gói, cài vào work tree có sẵn, đóng ISO"
 	$(SUDO) ./build.sh --quick $(ISO)
 
 # A release (tools/release/README.md). The program checks every variable, asks before anything goes to people, and works
@@ -76,29 +81,29 @@ clean-cache:
 	$(SUDO) ./build.sh --clean-cache
 
 help:
-	@echo "CaramOS Build System (ISO Remaster)"
+	@echo "CaramOS Build System (ISO Remaster từ các gói .deb của CaramOS)"
 	@echo ""
 	@echo "--- Local Build (Chỉ Ubuntu/Mint/Debian) ---"
-	@echo "  make build                — Full dev build (lz4), giống hành vi cũ"
-	@echo "  make release VERSION=x    — Stamp product version rồi build release ISO"
+	@echo "  make build                — Dựng đầy đủ bản dev (lz4), xong thì xoá build/"
+	@echo "  make release VERSION=x    — Đóng số phiên bản rồi dựng ISO phát hành (xz)"
 	@echo "  make clean                — Xoá build/cache/output ISO (giữ Mint ISO)"
-	@echo "  Yêu cầu: sudo apt install squashfs-tools xorriso rsync wget curl isolinux gettext"
+	@echo "  build.sh tự cài công cụ còn thiếu (squashfs-tools, xorriso, debhelper...)"
 	@echo ""
-	@echo "--- Fast Iteration ---"
+	@echo "--- Sửa và thử nhanh ---"
 	@echo "  make prepare              — Tạo build/squashfs + build/custom để sửa nhanh"
-	@echo "  make overlay              — Chỉ copy config/includes.chroot vào rootfs"
-	@echo "  make quick                — Prepare nếu cần → overlay → repack squashfs + ISO"
+	@echo "  make quick                — Prepare nếu cần → dựng và cài lại mọi gói → overlay, hooks → repack (vài phút)"
+	@echo "  make overlay              — Chỉ copy config/includes.chroot (tệp của ISO, không thuộc gói nào)"
 	@echo "  make repack               — Repack squashfs + ISO từ work tree hiện có"
 	@echo "  make iso-only             — Chỉ tạo lại ISO, dùng khi sửa build/custom/boot"
 	@echo "  make shell                — Vào chroot build/squashfs để test/sửa thủ công"
 	@echo "  make boot-only            — Chỉ áp dụng boot config/branding"
-	@echo "  make customize-only       — Chạy packages + overlay + hooks"
+	@echo "  make customize-only       — Dựng và cài các gói CaramOS + overlay + hooks, không repack"
 	@echo "  make clean-work           — Xoá work tree, giữ cache extract"
 	@echo "  make clean-cache          — Xoá cache extract/work tree"
 	@echo "  make debug-iso            — In trạng thái boot menu/Plymouth để debug"
 	@echo ""
-	@echo "Workflow nhanh: make build/customize-only lần đầu → test ISO → sửa config/includes.chroot → make quick"
-	@echo "Lưu ý: make quick sẽ tự chạy customize nếu work tree chưa có marker /etc/caramos-customized"
+	@echo "Sửa một gói trong packages/ (mặc định, panel, theme, ứng dụng của ISO): make quick"
+	@echo "Chỉ sửa một tệp trong config/includes.chroot (phiên chạy thử, trình cài đặt): make overlay rồi make repack"
 	@echo ""
 	@echo "--- Docker Build (Mọi distro/macOS/Windows) ---"
 	@echo "  make docker-build         — Dev build trong Docker"
@@ -112,13 +117,17 @@ help:
 	@echo "  make upload-release VERSION=x [ANY_HOUR=1] — Đưa cả bộ gói lên PPA chính, hỏi lại trước caramos-ota"
 	@echo ""
 	@echo "Tham số bổ sung (cho cả 2 loại):"
-	@echo "  make [target] ISO=file.iso — Build từ ISO có sẵn"
+	@echo "  make [target] ISO=file.iso — Build từ ISO Mint có sẵn (phải đúng SHA-256 trong scripts/config.sh)"
+	@echo "  MINT_EDITION=xfce make [target] — Bản Xfce; trước đó chạy trên máy mình (cần Docker):"
+	@echo "      make -C packages/xfce4-caramos-plugin deb, và make -C packages/caramos-gtk-trim deb khi gói này chưa phát hành"
+	@echo "  CARAMOS_TEST_N: để trống. Bản dựng từ nhánh tự đóng số thử ~test0; số khác chỉ cho ISO đi cùng một lần tải lên PPA thử"
 
 docker-build:
 	@echo "CaramOS Build — Docker Dev mode (lz4, nhanh)"
 	docker compose run --rm builder $(SUDO) ./build.sh $(ISO)
 
 docker-release:
+	@$(RELEASE_CHECK)
 	@test -n "$(VERSION)" || { echo "Usage: make docker-release VERSION=1.0.17" >&2; exit 2; }
 	@echo "CaramOS Build — Docker Release $(VERSION) (xz, nhỏ)"
 	$(MAKE) -C packages/caramos-ota prepare-release VERSION='$(VERSION)'

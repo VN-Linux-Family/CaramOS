@@ -363,30 +363,30 @@ Máy đã cài CaramOS không cần cài lại ISO.
 ## Dành cho nhà phát triển
 
 > [!NOTE]
-> Không code trực tiếp các thay đổi hệ thống vào `config/hooks/live/` nếu thay đổi đó cần đến được máy
-> người dùng đã cài. Hãy viết migration trong `packages/caramos-ota`. Xem hướng dẫn phát triển OTA:
-> [packages/caramos-ota/README.md](packages/caramos-ota/README.md).
+> Từ 1.7.0, CaramOS là các gói `.deb`. Muốn đổi một thứ trên máy (mặc định, giao diện, panel, bộ gõ), sửa gói trong
+> `packages/caramos-desktop/`: cùng một gói vừa vào ISO mới, vừa tới máy đang dùng qua OTA. Xem
+> [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Công nghệ sử dụng
 
 | Thành phần | Công nghệ / vai trò hiện tại |
 |---|---|
-| **Base ISO** | Linux Mint 22.3 Cinnamon 64-bit |
+| **Base ISO** | Linux Mint 22.3 Cinnamon và Xfce 64-bit |
 | **Ubuntu base** | Ubuntu 24.04 LTS / noble |
-| **Desktop** | Cinnamon + LightDM theo Linux Mint base |
-| **Build method** | ISO remaster: extract → customize → OTA bootstrap → repack |
-| **Build scripts** | Bash + Makefile, tách module trong `scripts/` |
-| **OTA** | `caramos-ota`: timestamp migrations chạy theo ledger, phát hành qua PPA `ppa:vietnamlinuxfamily/caram-os` |
+| **Desktop** | Cinnamon hoặc Xfce, LightDM theo Linux Mint base |
+| **Các gói CaramOS** | `caramos-desktop` (sáu gói: hai metapackage, cấu hình chung, Cinnamon, Xfce, tên hệ thống) và `caramos-artwork` (icon, font, theme), trên PPA `ppa:vietnamlinuxfamily/caram-os` |
+| **Build method** | ISO remaster: giải nén → dựng và cài các gói CaramOS → tệp riêng của ISO → đóng gói lại |
+| **Build scripts** | Bash + Makefile, tách module trong `scripts/`; kiểm ảnh bằng `tools/build/iso_image.py` |
+| **OTA** | `caramos-ota`: nâng các gói CaramOS từ PPA, phát dần theo tỷ lệ; máy 1.x chưa bàn giao vẫn chạy migration theo ledger |
 | **Update Center** | `caramos-ota-notifier` + `pkexec caramos-ota --upgrade --yes` |
 | **App Center** | `caramos-app-center` (Python, GTK4, libadwaita), repo riêng, phát hành bằng GitHub Release có chữ ký |
 | **Kiểm tra driver, Góp ý & hỗ trợ** | `caramos-driver-check`, `caramos-help` (GTK4, libadwaita) và applet Cinnamon `caramos-help@caramos`, trong gói `caramos-ota` |
-| **Control Center** | Applet Cinnamon `caramos-control-center@caramos` |
-| **Legacy hooks** | `config/hooks/live/` chỉ dùng cho bootstrap/build-time nền tảng, không là nơi phát triển feature OTA mới |
-| **Overlay** | `config/includes.chroot/` chứa file nền cần có trong ISO/rootfs |
+| **Control Center** | Applet Cinnamon `caramos-control-center@caramos`; trên Xfce là plugin trong `xfce4-caramos-plugin` |
+| **Tệp riêng của ISO** | `config/includes.chroot/` và 4 hook trong `config/hooks/live/`: phiên chạy thử và trình cài đặt, mỗi tệp một dòng lý do trong `tools/build/image-files.tsv` |
 | **Compression** | SquashFS `lz4` cho dev, `xz` cho release |
 | **Theme / Icon / Cursor** | Cinnamon Delight, Tela Circle, Bibata |
 | **Font / Input** | Be Vietnam Pro, Fcitx5 + Lotus |
-| **Apps có sẵn** | Firefox; còn lại cài qua App Center (Flathub, kho Ubuntu hay gói tải về) |
+| **Apps có sẵn** | Firefox và những ứng dụng trong `10-apps.recommends` của metapackage; còn lại cài qua App Center (Flathub, kho Ubuntu hay gói tải về) |
 
 ### Cấu trúc dự án
 
@@ -395,29 +395,35 @@ Máy đã cài CaramOS không cần cài lại ISO.
 ├── build.sh                         # Script build chính
 ├── Makefile                         # Target build/dev/release/debug
 ├── scripts/                         # Module build ISO
-│   ├── config.sh                    # Version ISO, base migration version, mirror, output
-│   ├── utils.sh                     # Log, deps, download ISO, mount helpers
+│   ├── config.sh                    # Version, ISO Mint và SHA-256, mirror
+│   ├── utils.sh                     # Log, công cụ build, tải và kiểm ISO, mount helpers
 │   ├── extract.sh                   # Mount ISO + rsync + unsquashfs
-│   ├── customize.sh                 # Chroot + packages + overlay + hooks + OTA bootstrap
-│   ├── ota_bootstrap.sh             # Build caramos-ota, App Center .deb và chạy migration vào ISO rootfs
+│   ├── customize.sh                 # Chroot: gói → overlay → hooks → kiểm ảnh
+│   ├── local_debs.sh                # Dựng các gói .deb thành kho apt cục bộ
+│   ├── ota_bootstrap.sh             # Dựng .deb của caramos-ota và App Center
+│   ├── packages.sh                  # Cài các gói vào ảnh, gỡ ứng dụng Mint không dùng
+│   ├── overlay.sh                   # Copy config/includes.chroot vào rootfs
 │   ├── repack.sh                    # mksquashfs + xorriso
 │   ├── boot_config.sh               # Boot menu + Plymouth branding
-│   ├── overlay.sh                   # Copy config/includes.chroot vào rootfs
 │   ├── chroot_shell.sh              # Debug chroot
 │   └── debug_iso.sh                 # Kiểm tra ISO/boot branding
-├── config/                          # Lớp bootstrap ISO/rootfs
-│   ├── packages.txt                 # Packages nền cài thêm khi build ISO
-│   ├── hooks/live/                  # Hook build-time legacy, hạn chế thêm logic mới
-│   └── includes.chroot/             # Overlay copy trực tiếp vào rootfs trước OTA bootstrap
+├── config/                          # Chỉ những gì ISO cần mà máy đã cài không cần
+│   ├── hooks/live/                  # 4 hook: ngôn ngữ, tên trình cài đặt, sửa Ubiquity, initramfs
+│   ├── includes.chroot/             # Tệp của phiên chạy thử và trình cài đặt
+│   └── copyright                    # Nguồn và giấy phép của hình trong trình cài đặt
 ├── packages/                        # Debian packages do CaramOS duy trì
-│   ├── caramos-ota/                 # Trung tâm cập nhật, migration, Control Center, Kiểm tra driver, Góp ý & hỗ trợ
+│   ├── caramos-desktop/             # Sáu gói của CaramOS (README: cách đưa nội dung vào gói)
+│   ├── caramos-artwork/             # Icon, font, con trỏ, theme
+│   ├── caramos-ota/                 # Trung tâm cập nhật, Control Center, Kiểm tra driver, Góp ý & hỗ trợ
 │   │   ├── debian/changelog         # Version package OTA publish qua PPA
 │   │   ├── usr/bin/                 # caramos-ota, notifier, update runner, caramos-driver-check, caramos-help
 │   │   └── usr/lib/python3/dist-packages/caramos_ota_update/migrations/
 │   │       ├── v1_0_2 … v1_0_12/    # Migration legacy (đóng băng)
-│   │       └── YYYYMMDDHHMMSS_slug/ # Timestamp migration (từ 1.0.13)
+│   │       └── YYYYMMDDHHMMSS_slug/ # Timestamp migration cho máy 1.x
+│   ├── xfce4-caramos-plugin/        # Plugin Xfce của CaramOS
 │   └── caramos-app-center/          # Git submodule VN-Linux-Family/CaramOS-app-center
-├── docs/                            # Tài liệu vận hành/release tracking
+├── tools/build/                     # Kiểm ảnh, kho cục bộ, đóng số bản thử, image-files.tsv
+├── docs/                            # Tài liệu vận hành/release tracking, thiết kế 1.7
 ├── assets/                          # Logo, banner, ảnh chụp màn hình
 ├── Dockerfile                       # Docker builder
 └── docker-compose.yml               # Docker build entrypoint
@@ -425,11 +431,6 @@ Máy đã cài CaramOS không cần cài lại ISO.
 
 Landing page [caramos.vietnamlinuxfamily.net](https://caramos.vietnamlinuxfamily.net) nằm ở repo riêng
 [VN-Linux-Family/caramos-landing](https://github.com/VN-Linux-Family/caramos-landing).
-
-> [!IMPORTANT]
-> `config/hooks/live/` không còn là nơi chính để phát triển cập nhật hệ thống.
-> Nếu thay đổi cần áp dụng cho máy người dùng đã cài CaramOS, hãy viết migration
-> trong `packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/migrations/`.
 
 ### Version & release model
 
@@ -440,29 +441,29 @@ CARAMOS_VERSION="1.5.2"
 ```
 
 `make release VERSION=x.y.z` đóng dấu version này cùng lúc vào `scripts/config.sh`, metadata release và
-`debian/changelog` của `caramos-ota`. Version được dùng cho:
+`debian/changelog` của `caramos-ota` và `caramos-desktop`. Version được dùng cho:
 
 - tên ISO: `CaramOS-<version>-cinnamon-amd64.iso`
 - nhãn ổ của ISO và USB cài đặt: `CaramOS <version> Cinnamon` (phân vùng hệ thống của máy đã cài tên là `CaramOS`)
 - boot menu/boot branding
 - `/etc/os-release`, `/etc/lsb-release`, `/etc/linuxmint/info`
 - `neofetch` / `fastfetch`
-- GitHub Release và package `caramos-ota` trên PPA
+- GitHub Release và các gói CaramOS trên PPA
 
 Khi release, Git tag phải khớp version trong source: version `1.5.2` thì tag là `v1.5.2`. Nếu tag
 không khớp, GitHub Actions dừng trước khi build.
 
 ### Cập nhật OTA
 
-CaramOS dùng mô hình **OTA-first**. ISO mới vẫn được phát hành, còn máy đã cài từ bản cũ nâng lên bản mới
-nhất bằng chuỗi migration đã review:
+ISO mới vẫn được phát hành, còn máy đã cài nhận bản mới qua Trung tâm cập nhật, không phải cài lại:
 
 ```text
 systemd timer (mỗi ngày; kiểm tra lỗi thì 1 giờ sau chạy lại)
   └── caramos-ota --check
       ├── cập nhật package caramos-ota nếu PPA có bản mới
+      ├── nâng các gói CaramOS có bản mới trên PPA, khi máy nằm trong tỷ lệ phát của bản đó
       ├── cập nhật App Center từ GitHub Release (đã kiểm tra chữ ký)
-      ├── resolve migration chưa chạy theo ledger
+      ├── máy 1.x chưa bàn giao: resolve migration chưa chạy theo ledger
       ├── ghi /var/lib/caramos-ota/state.json
       └── thành công: caramos-ota-auto-update.service (Tự động cập nhật, bật sẵn)
           └── caramos-ota --auto-upgrade, khi manifest của từng migration cho phép chạy lúc đó
@@ -477,27 +478,23 @@ Update Center (người dùng tự mở)
 Nguyên tắc chính:
 
 - Lần kiểm tra chỉ chuẩn bị state, không tự mở GUI.
+- Thay đổi trên máy nằm trong các gói. Máy cài từ ISO 1.x được bàn giao sang gói ở bản 1.7.0.n, phát dần
+  5% → 25% → 100%; tới khi xong, thay đổi nào cần tới máy 1.x thì có thêm một migration đánh dấu
+  `superseded_by_package` ([CONTRIBUTING.md](CONTRIBUTING.md#máy-đang-dùng-1x-và-migration)).
 - Migration chạy khi user xác nhận, khi admin chạy CLI, hoặc qua Tự động cập nhật (user tắt được trong Trung tâm cập
   nhật; migration làm thay đổi desktop đang mở thì chờ tới lúc không ai đăng nhập).
-- Logic thay đổi hệ thống nằm trong `packages/caramos-ota`, không nhét vào hook.
-- Thay đổi sau release được viết thành timestamp migration (`YYYYMMDDHHMMSS_slug/`), không gắn version.
-- ISO build cũng dùng chính chuỗi migration này để đưa rootfs lên bản mới nhất.
 
 Xem chi tiết: [packages/caramos-ota/README.md](packages/caramos-ota/README.md).
 
 ### Build ISO local
 
-Khi build ISO, CaramOS không chỉ copy overlay/hook rồi đóng gói lại. Build flow tự build package
-`caramos-ota` và App Center, cài vào rootfs và chạy toàn bộ chuỗi OTA migration từ
-`CARAMOS_MIGRATION_BASE_VERSION` tới bản mới nhất trước khi repack ISO.
+Bản dựng giải nén ISO Linux Mint, dựng các gói `.deb` của CaramOS từ mã nguồn trong `packages/`, cài chúng vào
+rootfs như apt cài trên máy thật, chép vài tệp chỉ ISO cần, rồi đóng gói lại. ISO dựng ra có đúng những gói mà máy
+đang dùng nhận qua OTA.
 
-Nói ngắn gọn: **ISO build ra đã là bản mới nhất**, còn OTA là đường nâng cấp cho máy đã cài từ ISO cũ.
-
-Cài dependency build trên Ubuntu/Mint/Debian:
+`build.sh` tự cài công cụ build khi máy còn thiếu. Cần thêm App Center:
 
 ```bash
-sudo apt update
-sudo apt install squashfs-tools xorriso rsync wget curl isolinux syslinux-common syslinux-utils gettext build-essential debhelper
 git submodule update --init
 ```
 
@@ -513,19 +510,31 @@ Build release local, nén `xz` để ISO nhỏ hơn:
 make release VERSION=x.y.z
 ```
 
-Build từ ISO Mint có sẵn:
+Build từ ISO Mint có sẵn (phải đúng SHA-256 trong `scripts/config.sh`):
 
 ```bash
 make build ISO=linuxmint-22.3-cinnamon-64bit.iso
 ```
 
+Bản Xfce cần dựng trước các gói Xfce chưa lên PPA, trên máy mình (lệnh dùng Docker). Thiếu gói nào thì bản dựng
+dừng và in đúng lệnh:
+
+```bash
+make -C packages/xfce4-caramos-plugin deb
+make -C packages/caramos-gtk-trim deb        # khi gói này chưa phát hành
+MINT_EDITION=xfce make build
+```
+
+Không cần đặt `CARAMOS_TEST_N`: bản dựng từ nhánh tự đóng số thử `~test0` cho caramos-ota và `caramos-desktop`.
+
 Trong quá trình `customize`, script sẽ chạy:
 
 ```text
-extract base ISO
-  → install packages + overlay + build-time hooks
-  → build/install bundled caramos-ota + caramos-app-center
-  → caramos-ota-update --from "$CARAMOS_MIGRATION_BASE_VERSION" --target latest
+extract base ISO (kiểm SHA-256)
+  → dựng caramos-ota, caramos-desktop, caramos-artwork, App Center (+ gói Xfce) thành kho apt cục bộ
+  → gỡ ứng dụng Mint không dùng, cài caramos-desktop-<bản> và các gói nó khuyên dùng
+  → copy config/includes.chroot, chạy hooks
+  → kiểm ảnh (tools/build/iso_image.py check-root)
   → repack squashfs + ISO
 ```
 
@@ -536,9 +545,9 @@ extract base ISO
 | `make build` | Build dev đầy đủ, nén `lz4` |
 | `make release VERSION=x.y.z` | Đóng dấu version và build release, nén `xz` |
 | `make prepare` | Bung ISO/rootfs ra `build/` để sửa nhanh |
-| `make customize-only` | Chạy packages, overlay và hooks trong rootfs |
+| `make customize-only` | Dựng và cài các gói, overlay và hooks trong rootfs, không repack |
 | `make overlay` | Chỉ copy `config/includes.chroot` vào rootfs |
-| `make quick` | Prepare nếu cần, overlay, repack squashfs và ISO |
+| `make quick` | Prepare nếu cần, dựng và cài lại các gói, overlay, hooks, repack squashfs và ISO |
 | `make repack` | Đóng gói lại squashfs và ISO từ work tree hiện có |
 | `make iso-only` | Chỉ tạo lại ISO từ `build/custom` |
 | `make boot-only` | Chỉ áp dụng boot menu, GRUB và Plymouth branding |
@@ -553,12 +562,13 @@ extract base ISO
 
 Sau lần build/prepare đầu tiên:
 
-- Nếu sửa file bootstrap ISO như wallpaper, asset hoặc overlay nền: dùng `make overlay` rồi `make quick`.
-- Nếu sửa package/migration OTA: build/test trong [packages/caramos-ota](packages/caramos-ota/) trước, sau đó chạy `make customize-only` hoặc build lại ISO để OTA bootstrap áp dụng migration vào rootfs.
-- Không thêm feature mới vào hook chỉ để cập nhật máy user đã cài; hãy viết OTA migration.
+- Sửa một gói (`packages/caramos-desktop`, `caramos-artwork`, `caramos-ota`...): `make quick`. Lệnh này dựng lại mọi
+  gói, cài lại vào work tree và đóng ISO, thường mất vài phút. Lần đầu lâu hơn, vì `caramos-artwork` mất 5 tới 20 phút
+  để dựng; sau đó bản `.deb` được giữ lại cho tới khi nguồn của nó đổi.
+- Chỉ sửa một tệp trong `config/includes.chroot/` (phiên chạy thử, trình cài đặt): `make overlay` rồi `make repack`,
+  nhanh hơn. `make overlay` không đụng tới các gói.
 
 ```bash
-make customize-only
 make quick
 ```
 
@@ -577,7 +587,7 @@ make iso-only
 
 `make build` thì xóa `build/` khi xong: sau `make build` lại bắt đầu bằng `make quick`.
 
-Nếu sửa Plymouth thì chạy `make build`, vì theme nằm trong hệ thống và initrd chứ không nằm cùng boot menu.
+Màn hình khởi động (Plymouth) nằm trong gói `caramos-branding` và trong initrd: sửa xong thì `make quick`.
 
 Debug trong chroot:
 
@@ -627,6 +637,9 @@ make -C packages/caramos-ota source
 make -C packages/caramos-ota gpg-unlock upload
 ```
 
+Từ 1.7.0, các gói `caramos-desktop` lên PPA trước caramos-ota; đủ các bước, theo đúng thứ tự, ở
+[docs/release-process.md](docs/release-process.md).
+
 GitHub Release có `SHA256SUMS` và link tải ISO trên SourceForge (ISO lớn hơn giới hạn tệp đính kèm của
 GitHub). App Center có version và quy trình release riêng, xem
 [VN-Linux-Family/CaramOS-app-center](https://github.com/VN-Linux-Family/CaramOS-app-center). ISO đóng gói App
@@ -634,19 +647,19 @@ Center từ submodule: khi App Center có bản mới, phát hành nó và commi
 
 ### Đóng góp
 
-Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết thêm về kiến trúc OTA-first, quy trình build/test và
-hướng dẫn đóng góp.
+Xem [CONTRIBUTING.md](CONTRIBUTING.md) để biết thêm về các gói, quy trình build/test và hướng dẫn đóng góp.
 
 Quy ước nhanh:
 
-| Task | Vị trí |
+| Muốn làm gì | Vị trí |
 |---|---|
-| Cập nhật máy user đã cài | `packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/migrations/` |
+| Đổi một mặc định, theme, panel, tệp hệ thống | `packages/caramos-desktop/` (README của nó, mục "How content gets into a package"), rồi `make quick` |
+| Thêm ứng dụng vào ISO | `10-apps.recommends` của metapackage trong `packages/caramos-desktop/debian/caramos-desktop-*.d/` |
+| Đổi icon, font, theme | `packages/caramos-artwork/` |
+| Sửa trình cài đặt hay phiên chạy thử | `config/includes.chroot/` hoặc một hook, kèm một dòng trong `tools/build/image-files.tsv` |
+| Đưa thay đổi tới máy 1.x, tới khi bàn giao đạt 100% | thêm migration trong `packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/migrations/` ([docs/release-process.md](docs/release-process.md)) |
 | Phát triển/troubleshoot OTA | `packages/caramos-ota/` |
 | Sửa App Center | submodule `packages/caramos-app-center` (commit và push trong submodule trước) |
-| Thêm package nền cho ISO mới | `config/packages.txt` |
-| Sửa overlay nền của ISO | `config/includes.chroot/` |
-| Hook build-time bắt buộc | `config/hooks/live/` — hạn chế, không dùng thay OTA migration |
 | Sửa version ISO | `make release VERSION=x.y.z` (đóng dấu `scripts/config.sh`) |
 | Theo dõi chỗ cần bump version | `docs/release-version-tracking.md` |
 | Sửa landing page | repo [VN-Linux-Family/caramos-landing](https://github.com/VN-Linux-Family/caramos-landing) |

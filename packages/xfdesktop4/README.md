@@ -37,10 +37,9 @@ make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ l
 make ubuntu-diff  # so debian/ với của Ubuntu
 ```
 
-Khi dựng ISO bản Xfce, `scripts/ota_bootstrap.sh` (`install_xfce_panel_plugins`) cài `xfdesktop4` và
-`xfdesktop4-data` sau caramos-ota: có sẵn `build/*.deb` thì cài bản đó, không thì lấy từ PPA. Bản dựng dừng lại nếu
-gói vẫn là bản của Ubuntu (kiểm tra ở `ota_bootstrap.sh` và `customize.sh`), vì vậy phải đưa gói lên PPA trước khi
-gắn tag. Máy đã cài thì nhận bản mới qua lần kiểm tra cập nhật hằng ngày của caramos-ota (`caramos_ota/own_apps.py`
+Khi dựng ISO bản Xfce, `scripts/packages.sh` cài `xfdesktop4` và `xfdesktop4-data` sau các gói của CaramOS: có sẵn
+`build/*.deb` thì cài bản đó, không thì lấy từ PPA. Bản dựng dừng lại nếu gói vẫn là bản của Ubuntu
+(`tools/build/iso_image.py check-root`), vì vậy phải đưa gói lên PPA trước khi gắn tag. Máy đã cài thì nhận bản mới qua lần kiểm tra cập nhật hằng ngày của caramos-ota (`caramos_ota/own_apps.py`
 nâng gói đã cài lên đúng số ghi trong danh sách gói của bản CaramOS đang cài và không cài gói chưa có, nên bản Cinnamon
 không bị đụng tới), kể cả khi tắt tự cài bản vá hệ thống. Danh sách đó được viết lại mỗi lần phát hành CaramOS, nên
 bản mới của gói tới máy cùng bản CaramOS kế tiếp: sửa gói thì để mục changelog ở `UNRELEASED` cho tới lúc đó (mục 9

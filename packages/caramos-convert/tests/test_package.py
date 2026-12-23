@@ -302,17 +302,9 @@ class InstallTests(PackageCase):
         ):
             self.assertEqual((copies / copy).read_bytes(), shipped.read_bytes(), copy)
         payload = PACKAGES / "caramos-desktop/payload/caramos-settings-common/etc/apt"
-        source = payload / "sources.list.d/fcitx5-lotus.list"
-        key = payload / "keyrings/fcitx5-lotus.gpg"
-        self.assertEqual(source.exists(), key.exists())
-        if key.exists():
-            self.assertEqual((copies / "fcitx5-lotus.list").read_bytes(), source.read_bytes())
-            self.assertEqual((copies / "fcitx5-lotus.gpg").read_bytes(), key.read_bytes())
-        else:
-            hook = (PACKAGES.parent / "config/hooks/live/0150-fcitx5-lotus.hook.chroot").read_text(encoding="utf-8")
-            line = re.search(r"^printf '(deb .*)\\n' .* > /etc/apt/sources\.list\.d/fcitx5-lotus\.list$", hook, re.MULTILINE)
-            self.assertEqual((copies / "fcitx5-lotus.list").read_text(encoding="utf-8"),
-                             line[1].replace("%s", machines.RELEASES["22.3"][1]) + "\n")
+        for copy, shipped in (("fcitx5-lotus.list", payload / "sources.list.d/fcitx5-lotus.list"),
+                              ("fcitx5-lotus.gpg", payload / "keyrings/fcitx5-lotus.gpg")):
+            self.assertEqual((copies / copy).read_bytes(), shipped.read_bytes(), copy)
         self.assertEqual(self.fingerprints(copies / "fcitx5-lotus.gpg"), [LOTUS_KEY])
         shipped_in_deb = self.tmp / "deb"
         subprocess.run(["dpkg-deb", "-x", str(self.deb), str(shipped_in_deb)], check=True)

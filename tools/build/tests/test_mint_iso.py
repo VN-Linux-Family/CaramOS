@@ -44,10 +44,9 @@ class ScriptTests(unittest.TestCase):
 
     def bash(self, script: str, *args: str, edition: str = "cinnamon", **env: str) -> subprocess.CompletedProcess[str]:
         """SCRIPT in the test's folder, with `set -e` and the sources of build.sh; stderr goes into stdout."""
+        sources = re.findall(r'^source "\$SCRIPT_DIR/(scripts/\w+\.sh)"$', (REPO / "build.sh").read_text("utf-8"), re.M)
         head = "\n".join(["set -e", f"SCRIPT_DIR={shlex.quote(str(self.folder))}",
-                          *(f"source {shlex.quote(str(REPO / 'scripts' / name))}"
-                            for name in ("config.sh", "utils.sh", "repack.sh")),
-                          "HAS_GUM=false", ""])
+                          *(f"source {shlex.quote(str(REPO / name))}" for name in sources), "HAS_GUM=false", ""])
         return subprocess.run(["bash", "-c", head + script, "bash", *args], cwd=self.folder, text=True, check=False,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                               env={"PATH": os.environ["PATH"], "LC_ALL": "C.UTF-8", "MINT_EDITION": edition, **env})
@@ -194,9 +193,10 @@ class IsoNameTests(ScriptTests):
     # a line, as mksquashfs does.
     TOOLS = """
     umount_chroot() { :; }
-    mksquashfs() { printf '%s\\n' "$@" > "$SCRIPT_DIR/mksquashfs.args"; echo sfs > "$2"; }
+    mksquashfs() { printf '%s\\n' "$@" > "$SCRIPT_DIR/mksquashfs.args"; printf 'hsqs\\0\\0\\0\\0\\0\\0\\0\\0\\0\\0\\2\\0' > "$2"; }
     xorriso() { printf '%s\\n' "$@" > "$SCRIPT_DIR/xorriso.args"; }
     ISOHYBRID_MBR="$SCRIPT_DIR/isohdpfx.bin"
+    ISO_SHA256=its-hash
     """
 
     @classmethod
@@ -206,11 +206,15 @@ class IsoNameTests(ScriptTests):
     def setUp(self) -> None:
         super().setUp()
         (self.folder / "isohdpfx.bin").write_bytes(b"MBR")
-        for name in ("squashfs/boot/initrd.img-6.14", "custom/casper/initrd.lz", "custom/casper/filesystem.squashfs",
-                     "custom/isolinux/isolinux.bin"):
+        (self.folder / "tools").symlink_to(REPO / "tools")
+        for name in ("squashfs/boot/initrd.img-6.14", "custom/casper/initrd.lz", "custom/isolinux/isolinux.bin",
+                     "customized"):
             path = self.folder / "build" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("x\n", encoding="utf-8")
+        (self.folder / "build/edition").write_text("cinnamon\n", encoding="utf-8")
+        (self.folder / "build/source-iso").write_text("its-hash\n", encoding="utf-8")
+        (self.folder / "build/custom/casper/filesystem.manifest-remove").write_text("ubiquity\n", encoding="utf-8")
         self.image("1.7.0~test0-0caramos1")
 
     def image(self, version: str | None) -> None:
@@ -242,7 +246,7 @@ class IsoNameTests(ScriptTests):
     def test_every_way_to_an_iso_names_it(self) -> None:
         # make build, make quick and make repack end in step_repack; make iso-only is step_repack_iso alone.
         self.image("1.7.0~test3-0caramos1")
-        for step in ("step_repack", "step_repack_iso"):
+        for step in ("step_repack", "step_repack_iso"):  # the second packs what the first one left
             with self.subTest(step=step):
                 result = self.bash(f'{self.TOOLS}\nCARAMOS_VERSION=1.7.0\n{step}\necho "OUTPUT_ISO=$OUTPUT_ISO"')
                 self.assertEqual(result.returncode, 0, result.stdout)
@@ -268,7 +272,6 @@ class IsoNameTests(ScriptTests):
 
     def test_no_iso_without_the_system(self) -> None:
         # extract.sh leaves Mint's squashfs out of build/custom, so there is none after `make customize-only`.
-        (self.folder / "build/custom/casper/filesystem.squashfs").unlink()
         result = self.bash(f"{self.TOOLS}\nstep_repack_iso\necho went on")
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertNotIn("went on", result.stdout)
@@ -282,6 +285,7 @@ class IsoNameTests(ScriptTests):
     def test_no_iso_that_a_usb_stick_cannot_boot(self) -> None:
         # Without the MBR code of package isolinux, a BIOS computer does not start from a USB stick with this ISO.
         (self.folder / "isohdpfx.bin").unlink()
+        (self.folder / "build/custom/casper/filesystem.squashfs").touch()
         for step in ("step_repack", "step_repack_iso"):
             with self.subTest(step=step):
                 result = self.bash(f"{self.TOOLS}\n{step}\necho went on")
@@ -312,6 +316,30 @@ class IsoNameTests(ScriptTests):
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertNotIn("went on", result.stdout)
                 self.assertRegex(result.stdout.splitlines()[-1], r"ERROR.*apt install .*\bisolinux\b")
+
+    def test_unfinished_image_stops(self) -> None:
+        # What step_customize leaves when one of its steps fails (test_image_files.py).
+        (self.folder / "build/customized").unlink()
+        for step in ("step_repack", "step_repack_squashfs", "step_repack_iso"):
+            with self.subTest(step=step):
+                result = self.bash(f"{self.TOOLS}\n{step}\necho went on")
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertNotIn("went on", result.stdout)
+                self.assertIn("make customize-only", result.stdout)
+                self.assertEqual(sorted(self.folder.glob("*.args")), [])
+
+    def test_medium_is_checked_before_the_iso(self) -> None:
+        self.assertEqual(self.bash(f"{self.TOOLS}\nstep_repack").returncode, 0)
+        medium = self.folder / "build/custom"
+        self.assertEqual((medium / "casper/filesystem.manifest").read_text("utf-8"), "caramos-ota\t1.7.0~test0-0caramos1\n")
+        # `make iso-only` after the image got another package: the manifest is the one of the image before.
+        (self.folder / "xorriso.args").unlink()
+        self.image("1.7.0~test1-0caramos1")
+        result = self.bash(f"{self.TOOLS}\nstep_repack_iso\necho went on")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertNotIn("went on", result.stdout)
+        self.assertRegex(result.stdout, r"FAIL medium: .*filesystem\.manifest(.|\n)*make repack")
+        self.assertFalse((self.folder / "xorriso.args").exists())
 
     def test_block_size_is_128k(self) -> None:
         result = self.bash(f"{self.TOOLS}\nstep_repack")

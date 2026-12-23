@@ -42,6 +42,7 @@ from . import auto_update, diskspace, own_apps, release_packages, rollout
 from .apt import candidate_version, english_environment, run_command
 from .constants import PPA_PATTERN, STATE_DIR
 from .logging_utils import log_info, log_warn
+from .ppa_source import READ_BY_APT
 
 # The end of the handover migration's id; its migration.py holds HANDOVER_RELEASE.
 STEP = "_hand_over_to_packages"
@@ -236,7 +237,7 @@ def edition(root: Path = Path("/")) -> str:
 def _list_on(text: str) -> bool:
     """A one-line source file: an enabled `deb` line of the PPA."""
 
-    for line in text.splitlines():
+    for line in text.split("\n"):
         words = line.split()
         if words and words[0] == "deb" and ADDRESS.search(line):
             return True
@@ -244,12 +245,13 @@ def _list_on(text: str) -> bool:
 
 
 def _stanzas_on(text: str) -> bool:
-    """A deb822 source file: a stanza of type deb with the PPA's address that is not switched off."""
+    """A deb822 source file: a stanza of type deb with the PPA's address that is not switched off. Only an empty line
+    ends a stanza, as for apt (2.8.4); a line with a space does not."""
 
-    for stanza in re.split(r"\n[ \t]*\n", text):
+    for stanza in re.split(r"\n\r?\n", text):
         fields: dict[str, str] = {}
         key = ""
-        for line in stanza.splitlines():
+        for line in stanza.split("\n"):
             if line.startswith("#"):
                 continue
             if line[:1] in (" ", "\t") and key:
@@ -283,10 +285,9 @@ def source_state(root: Path = Path("/")) -> str:
         if not ADDRESS.search(text):
             continue
         found = True
-        if path.name == "sources.list" or path.name.endswith(".list"):
-            if _list_on(text):
-                return ON
-        elif path.name.endswith(".sources") and _stanzas_on(text):
+        if path != files[0] and READ_BY_APT.fullmatch(path.name) is None:
+            continue
+        if _stanzas_on(text) if path.name.endswith(".sources") else _list_on(text):
             return ON
     return OFF if found else MISSING
 

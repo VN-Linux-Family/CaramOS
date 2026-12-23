@@ -146,11 +146,13 @@ jobs:
             exit 1
           fi
 
-      # scripts/ota_bootstrap.sh takes this .deb instead of the PPA's. Launchpad can take hours to build a new version,
+      # scripts/local_debs.sh takes these .deb files instead of the PPA's. Launchpad can take hours to build a new version,
       # and the ISO must have the one of this commit (it stops on an older one).
-      - name: Build the Xfce panel plugin
+      - name: Build the packages of the Xfce edition that change with it
         if: matrix.edition == 'xfce'
-        run: make -C packages/xfce4-caramos-plugin deb
+        run: |
+          make -C packages/xfce4-caramos-plugin deb
+          make -C packages/caramos-gtk-trim deb
 
       - name: The caramos-artwork .deb of this commit
         id: artwork

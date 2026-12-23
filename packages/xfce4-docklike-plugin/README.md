@@ -36,11 +36,12 @@ make upload-test  # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/r
 make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản
 ```
 
-Khi dựng ISO bản Xfce, `scripts/ota_bootstrap.sh` (`install_xfce_panel_plugins`) cài gói này sau caramos-ota. Nếu có sẵn
+Khi dựng ISO bản Xfce, `scripts/packages.sh` cài gói này sau các gói của CaramOS. Nếu có sẵn
 `build/*.deb` thì cài bản đó, để dựng thử trước khi gói lên PPA; nếu không thì cài từ PPA. Vì vậy, khi phát hành bản
 đầu tiên có Xfce, phải đưa gói lên PPA trước khi gắn tag.
 
-Cấu hình mặc định (ứng dụng ghim, chấm báo) nằm ở
-`config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/panel/docklike.rc` (từ 1.7.0 còn có ở
-`/usr/share/caramos/xfce/xfce4/panel/docklike.rc`, gói `caramos-settings-xfce`). Hình đảo nằm ở
+Cấu hình mặc định (ứng dụng ghim, chấm báo) nằm ở `/usr/share/caramos/xfce/xfce4/panel/docklike.rc` của gói
+`caramos-settings-xfce`, trong repo là
+`packages/caramos-desktop/payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4/panel/docklike.rc`. Máy cài từ ISO
+1.x còn bản cũ ở `/etc/xdg/caramos-xfce/xfce4/panel/docklike.rc`, và bản đó đứng trước. Hình đảo nằm ở
 `packages/caramos-ota/usr/share/caramos-ota/xfce/panel-islands.css`.

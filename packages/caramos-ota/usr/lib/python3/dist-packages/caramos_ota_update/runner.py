@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import os
 import sys
@@ -116,8 +117,9 @@ class MigrationRunner:
         except Exception as exc:
             raise MigrationRunnerError(str(exc)) from exc
 
-    def run(self, *, current_version: str, target_version: str) -> None:
-        """Run all pending migrations through target.
+    def run(self, *, current_version: str, target_version: str, only: str | None = None) -> None:
+        """Run all pending migrations through target, or the one with the id `only`: the version of CaramOS then rises
+        only when nothing else is left, else the transaction ends as one that was stopped before the others.
 
         A failure stops the plan; so does the time limit (MigrationsLeftForLater). A migration that waits does not: the
         others run, and MigrationsPending says at the end which ones wait.
@@ -139,7 +141,14 @@ class MigrationRunner:
         except Exception as exc:
             raise MigrationRunnerError(str(exc)) from exc
 
-        needs_release_finalization = version_lt(current_version, plan.target_version)
+        left_out = 0
+        if only is not None:
+            chosen = [item for item in plan.migrations if item.migration_id == only]
+            if not chosen:
+                raise MigrationRunnerError(f"{only or 'an empty id'} is not a migration that is left to run")
+            left_out = len(plan.migrations) - len(chosen)
+            plan = dataclasses.replace(plan, migrations=chosen)
+        needs_release_finalization = not left_out and version_lt(current_version, plan.target_version)
         if not plan.migrations and not needs_release_finalization:
             self.context.log(f"CaramOS has no pending migrations through {plan.target_version}")
             return
@@ -186,6 +195,11 @@ class MigrationRunner:
         if waiting:
             mark_transaction_pending(transaction_id=transaction_id, pending=waiting)
             raise MigrationsPending(waiting)
+        if left_out:
+            message = f"only {only} was asked for; {left_out} migration(s) left for the next run"
+            self.context.log(message)
+            mark_transaction_stopped(transaction_id=transaction_id, message=message)
+            return
         if version_lt(cursor, plan.target_version):
             self.context.update_release_file(plan.target_version)
         mark_transaction_success(transaction_id=transaction_id, installed_version=plan.target_version)

@@ -64,7 +64,8 @@ def mark_transaction_success(*, transaction_id: str, installed_version: str) -> 
 
 
 def mark_transaction_stopped(*, transaction_id: str, message: str) -> None:
-    """Stopped at a time limit between two migrations: those that ran stay done, the others run next time."""
+    """Stopped between two migrations, at a time limit or because only one was asked for: those that ran stay done,
+    the others run next time."""
 
     state = load_state()
     transaction = _selected_transaction(state, transaction_id)

@@ -36,6 +36,8 @@ FIRST = "20270101100000_first"
 SECOND = "20270101110000_second"
 THIRD = "20270101120000_third"
 LEGACY = "v1_6_1"
+# The handover's step goes by the end of its id (caramos_ota.handover.STEP).
+HANDOVER = "20270101130000_hand_over_to_packages"
 
 WORKS = "pass"
 FAILS = 'raise RuntimeError("the disk said no")'
@@ -105,12 +107,12 @@ class RunnerTestCase(unittest.TestCase):
         for migration_id, body in ((FIRST, first), (SECOND, second), (THIRD, third)):
             self.migration(migration_id, body)
 
-    def update(self, target: str = TARGET) -> int:
+    def update(self, target: str = TARGET, *more: str) -> int:
         """caramos-ota-update to `target`: its exit code; what it printed is in self.output."""
 
         output = io.StringIO()
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-            code = update_cli.main(["--from", self.version, "--to", target, "--lock-fd", "9"])
+            code = update_cli.main(["--from", self.version, "--to", target, "--lock-fd", "9", *more])
         self.output = output.getvalue()
         return code
 
@@ -313,6 +315,53 @@ class PendingOutcomeTests(RunnerTestCase):
         self.assertNotIn("pending", self.transaction())
 
 
+class OnlyTests(RunnerTestCase):
+    """`caramos-ota-update --only <id>`: one migration of the plan (plan 4b, Task 5)."""
+
+    def test_only_leaves_the_version(self) -> None:
+        self.three()
+        self.assertEqual(EXIT_OK, self.update(TARGET, "--only", SECOND))
+        self.assertEqual([SECOND], self.ran())
+        self.assertEqual([SECOND], self.done())
+        self.assertEqual(INSTALLED, self.version)
+        # No success of the update: `caramos-ota --status` would name a version that is not installed.
+        self.assertEqual(("stopped", [SECOND], [SECOND]), tuple(
+            self.transaction()[key] for key in ("status", "planned_migrations", "completed_migrations")))
+        self.assertIsNone(ota_state.load_state()["installed_release"])
+        # The others run with the next update, and the version rises with the last of them.
+        self.assertEqual(EXIT_OK, self.update(TARGET, "--only", FIRST))
+        self.assertEqual(INSTALLED, self.version)
+        self.assertEqual(EXIT_OK, self.update(TARGET, "--only", THIRD))
+        self.assertEqual(([FIRST, THIRD], TARGET), (self.ran(), self.version))
+        self.assertEqual("success", self.transaction()["status"])
+
+    def test_only_that_waits_or_fails(self) -> None:
+        for body, code, status in ((waits("disk"), EXIT_PENDING, "pending"), (FAILS, EXIT_ERROR, "failed")):
+            with self.subTest(status=status):
+                self.three(second=body)
+                self.assertEqual(code, self.update(TARGET, "--only", SECOND))
+                self.assertEqual([SECOND], self.ran())
+                self.assertEqual((status, INSTALLED), (self.transaction()["status"], self.version))
+
+    def test_only_what_the_plan_has(self) -> None:
+        self.three()
+        self.assertEqual(EXIT_OK, self.update(TARGET, "--only", FIRST))
+        self.ran()
+        for name in (FIRST, "20270101999999_unknown", ""):   # done, unknown, and an empty name is no "everything"
+            with self.subTest(name=name):
+                self.assertEqual(EXIT_ERROR, self.update(TARGET, "--only", name))
+                self.assertEqual([], self.ran())
+        self.assertEqual(INSTALLED, self.version)
+
+    def test_only_and_a_dry_run(self) -> None:
+        self.three()
+        with mock.patch("caramos_ota_update.context.MigrationContext.update_release_file") as release_file:
+            self.assertEqual(EXIT_OK, self.update(TARGET, "--only", SECOND, "--dry-run"))
+        release_file.assert_not_called()
+        self.assertEqual([], self.ran())
+        self.assertEqual(INSTALLED, self.version)
+
+
 # The real functions: EngineTests.setUp patches both.
 REAL_SELF_UPDATE = cli.self_update_ota_if_needed
 REAL_RUN = subprocess.run
@@ -360,7 +409,8 @@ class EngineTests(RunnerTestCase):
             return REAL_RUN(command, **options)
         self.calls.append(command)
         self.assertEqual("/usr/bin/caramos-ota-update", command[0])
-        return types.SimpleNamespace(returncode=self.update(command[command.index("--target") + 1]))
+        only = command[command.index("--only"):][:2] if "--only" in command else []
+        return types.SimpleNamespace(returncode=self.update(command[command.index("--target") + 1], *only))
 
     def engine(self, *arguments: str) -> int:
         """`caramos-ota <arguments>`: its exit code."""
@@ -416,6 +466,70 @@ class EngineTests(RunnerTestCase):
                 self.assertNotIn("Update complete", self.engine_output)
                 self.assertEqual([], self.errors)
                 self.assertEqual([SECOND], self.offer())
+
+    # What needs a network, or belongs to a check: a start with the handover's step alone does none of it.
+    REACHES_OUT = ("verify_repo", "apt_update", "self_update_ota_if_needed", "finish_outside_packages",
+                   "update_own_apps")
+
+    def offline(self, *arguments: str) -> int:
+        """`caramos-ota --upgrade --yes --unattended --offline` where nothing that reaches out may be called."""
+
+        with contextlib.ExitStack() as stack:
+            for name in self.REACHES_OUT:
+                stack.enter_context(mock.patch.object(cli, name, side_effect=AssertionError(name)))
+            stack.enter_context(mock.patch.object(cli.zalo_update, "resume_in_background",
+                                                  side_effect=AssertionError("zalo_update")))
+            stack.enter_context(mock.patch.object(cli.stats, "run_from_check", side_effect=AssertionError("stats")))
+            return self.engine(*(arguments or ("--upgrade", "--yes", "--unattended", "--offline")))
+
+    def test_offline_reaches_nothing(self) -> None:
+        self.three()
+        self.migration(HANDOVER, WORKS)
+        self.assertEqual(EXIT_OK, self.offline(), self.engine_output + self.output)
+        cli.repair_unfinished.assert_called_once_with(downloaded_only=True)
+        self.assertEqual([HANDOVER], self.ran())
+        self.assertEqual([["/usr/bin/caramos-ota-update", "--target", TARGET, "--unattended", "--lock-fd", "9",
+                           "--only", HANDOVER]], self.calls)
+        # The others are offered, not the step, and nobody reads of a version that is not installed.
+        self.assertEqual([FIRST, SECOND, THIRD], self.offer())
+        self.assertEqual(INSTALLED, self.version)
+        self.assertNotIn(f"now on version {TARGET}", self.engine_output)
+        # No check ran: the login trusts what the last one found (caramos_ota_notifier.auto_update).
+        self.assertIsNone(ota_state.load_state()["last_check"])
+
+    def test_offline_with_nothing_else_left(self) -> None:
+        self.migration(HANDOVER, WORKS)
+        self.assertEqual(EXIT_OK, self.offline(), self.engine_output + self.output)
+        self.assertEqual(TARGET, self.version)
+        self.assertIsNone(self.offer())
+        self.assertIn(f"now on version {TARGET}", self.engine_output)
+
+    def test_offline_and_the_step_waits_or_fails(self) -> None:
+        for body, code in ((waits("disk", "/ 740"), EXIT_PENDING), (FAILS, EXIT_ERROR)):
+            with self.subTest(code=code):
+                shutil.rmtree(self.tmp / "state", ignore_errors=True)
+                self.migration(FIRST, WORKS)
+                self.migration(HANDOVER, body)
+                self.assertEqual(code, self.offline())
+                self.assertEqual([HANDOVER], self.ran())
+        self.assertEqual(INSTALLED, self.version)
+
+    def test_offline_is_for_the_step_at_a_start(self) -> None:
+        self.three()
+        self.migration(HANDOVER, WORKS)
+        whole = ("--upgrade", "--yes", "--unattended", "--offline")
+        for left_out in ("--upgrade", "--yes", "--unattended"):
+            with self.subTest(left_out=left_out):
+                self.assertEqual(EXIT_ERROR, self.offline(*(item for item in whole if item != left_out)))
+        for more in ("--dry-run", "--check"):
+            with self.subTest(more=more):
+                self.assertEqual(EXIT_ERROR, self.offline(*whole, more))
+        cli.acquire_lock.assert_not_called()
+        # Without the step in the plan.
+        shutil.rmtree(self.migrations / HANDOVER)
+        self.assertEqual(EXIT_ERROR, self.offline())
+        self.assertEqual([], self.ran())
+        self.assertNotIn("--offline", cli.build_parser().format_help())
 
     def window(self) -> tuple[str, list[str]]:
         """Update in the Update Center of this version: how the update ended for it, and its command."""

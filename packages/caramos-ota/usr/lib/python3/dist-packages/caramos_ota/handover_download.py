@@ -51,6 +51,7 @@ from . import auto_update, diskspace, handover, own_apps
 from .apt import apt_get, english_environment, lock_held, noninteractive_environment, package_status, run_command
 from .constants import NONINTERACTIVE_ENV, STATE_DIR
 from .logging_utils import log_error, log_info, log_warn, now_iso
+from .stopping import finishing_before_stopping
 
 ROOT = Path("/")
 ARCHIVES = auto_update.APT_ARCHIVES
@@ -136,7 +137,8 @@ class _Damaged(Exception):
 
 
 def prepare(step: Any, *, manual: bool = False) -> Readiness:
-    """Put everything for the handover on the disk; whether it is there now. Never raises."""
+    """Put everything for the handover on the disk; whether it is there now. Never raises, but for the SystemExit of a
+    shutdown that waited for the removal of old kernels."""
 
     try:
         return _prepare(step, manual)
@@ -290,8 +292,10 @@ def _remove_old_kernels() -> bool:
         return False
     log_info(f"Handover: making room: removing the old kernels {' '.join(names)}")
     # No waiting for another program's lock: what that one installs was not part of the simulation.
-    result = run_command(apt_get("remove", "--yes", *own_apps.KEEP_UNNEEDED, *own_apps.DO_NOT_WAIT, "--", *names),
-                         allow_fail=True, env=noninteractive_environment())
+    # A shutdown waits for this one: dpkg cut in the middle fails every install after it. A download may end at once.
+    with finishing_before_stopping("removing old kernels"):
+        result = run_command(apt_get("remove", "--yes", *own_apps.KEEP_UNNEEDED, *own_apps.DO_NOT_WAIT, "--", *names),
+                             allow_fail=True, env=noninteractive_environment())
     if result.returncode != 0:
         # They can be gone all the same: apt-get fails too when another package cannot be configured.
         log_warn(f"Handover: removing the old kernels ended with exit code {result.returncode}")

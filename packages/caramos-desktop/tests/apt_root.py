@@ -4,9 +4,10 @@ self-update, against them (caramos_ota.unfinished, caramos_ota.cli; design 4.1.3
 AptRoot is a folder with dpkg's database and apt's own folders, and an APT_CONFIG file that points apt there. A folder
 next to it holds the commands caramos-ota runs, first in PATH: `dpkg` (--root, --force-not-root,
 --force-script-chrootless) and `dpkg-query` (--admindir) on the root; `apt-get`, `apt-mark` and `apt-cache` with the
-root's APT_CONFIG. apt-get, dpkg and apt-mark run under fakeroot. Before every apt call the wrappers remove pkgcache.bin
-and srcpkgcache.bin: apt compares whole seconds and trusts a cache of the same second. With Debug::NoLocking apt does
-not notice dpkg's journal: the tests assert that the code finished it.
+root's APT_CONFIG. apt-get, dpkg and apt-mark run under fakeroot, which ends only when every process they started has
+(UNDER_FAKEROOT; harness.py says why). Before every apt call the wrappers remove pkgcache.bin and srcpkgcache.bin: apt
+compares whole seconds and trusts a cache of the same second. With Debug::NoLocking apt does not notice dpkg's journal:
+the tests assert that the code finished it.
 
 Packages makes the packages: the six real .deb files of caramos-desktop ($CARAMOS_DESKTOP_DEBS) and the caramos-ota of
 $CARAMOS_OTA_DEB, taken apart and packed again as releases 1, 2 and 3 (Version and every `(= version)` changed;
@@ -298,9 +299,14 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
 # as one on a full disk fails (ENOSPC). Only dpkg: apt's own cache would make apt stop before dpkg starts.
 DISK_FULL = "QA_DISK_FULL"
 
+# Runs a command under fakeroot and ends with its exit status, but not before every process it started has closed its
+# standard error, a status-logger of the host's dpkg (needrestart's on GitHub's runners) among them. Standard error, and
+# not harness.py's descriptor 8: apt closes every descriptor above 2 in the dpkg it starts, dpkg the logger's output.
+UNDER_FAKEROOT = """exec fakeroot -- bash -c 'set -o pipefail; { "$@" 2>&1 >&3 3>&- | cat >&2 3>&-; } 3>&1' bash"""
+
 WRAPPERS = {
     "dpkg": """#!/bin/sh
-if [ -z "${{FAKEROOTKEY:-}}" ]; then exec fakeroot -- "$0" "$@"; fi
+if [ -z "${{FAKEROOTKEY:-}}" ]; then {under_fakeroot} "$0" "$@"; fi
 if [ -n "${{QA_DISK_FULL:-}}" ]; then trap '' XFSZ; ulimit -f "$QA_DISK_FULL"; fi
 exec /usr/bin/dpkg --root={root} --admindir={root}/var/lib/dpkg --force-not-root --force-script-chrootless \\
     --log={root}/var/log/dpkg.log --path-include='*' "$@"
@@ -314,7 +320,7 @@ for _command in ("apt-get", "apt-mark", "apt-cache"):
 export APT_CONFIG={{root}}/etc/apt/test.conf
 rm -f {{root}}/var/cache/apt/pkgcache.bin {{root}}/var/cache/apt/srcpkgcache.bin
 """ + ("exec /usr/bin/apt-cache \"$@\"\n" if _command == "apt-cache" else
-       f'if [ -z "${{{{FAKEROOTKEY:-}}}}" ]; then exec fakeroot -- /usr/bin/{_command} "$@"; fi\n'
+       f'if [ -z "${{{{FAKEROOTKEY:-}}}}" ]; then {{under_fakeroot}} /usr/bin/{_command} "$@"; fi\n'
        f'exec /usr/bin/{_command} "$@"\n')
 
 APT_CONF = """Dir "{root}/";
@@ -364,7 +370,7 @@ class AptRoot:
         self.bin.mkdir(exist_ok=True)
         for name, text in WRAPPERS.items():
             path = self.bin / name
-            path.write_text(text.format(root=self.base), encoding="utf-8")
+            path.write_text(text.format(root=self.base, under_fakeroot=UNDER_FAKEROOT), encoding="utf-8")
             path.chmod(0o755)
         (self.base / "etc/apt/test.conf").write_text(APT_CONF.format(root=self.base, bin=self.bin, nowhere=NOWHERE),
                                                       encoding="utf-8")

@@ -31,6 +31,7 @@ from unittest import mock
 import harness
 from apt_root import (APP_CENTER, BUSINESS, FCITX, OTA, PKEXEC, POLKIT, PPA_PATH, SET, UBUNTU_PATH,
                       AptRoot, Engine, Packages, Repo, business_version, fake_landing, fcitx_version, run, version)
+from fakepkg import make_deb
 
 BRANDING, COMMON, SETTINGS, META = SET
 BETWEEN = "between two packages"
@@ -248,6 +249,27 @@ class Case(unittest.TestCase):
             return result.returncode != 0 or trial.states()[OTA] != ("ii", wanted)
         finally:
             self.world.remove(trial)
+
+
+class HostHookTests(unittest.TestCase):
+    def test_a_hook_that_outlives_dpkg_is_waited_for(self) -> None:
+        """dpkg does not wait for a status-logger of the host. One that starts a program after fakeroot has ended waits
+        for ever, and the call with it (harness.py): here the hook of GitHub's runners, slowed down."""
+
+        harness.require_tools("dpkg", "apt-get", "fakeroot")
+        with tempfile.TemporaryDirectory(prefix="caramos-apt-hook-") as folder:
+            root = AptRoot(Path(folder) / "root")
+            deb = make_deb(Path(folder), "hooked")
+            for number, call in enumerate((("dpkg", "--configure", "-a"), ("dpkg", "--install", "/nowhere.deb"),
+                                           ("apt-get", "install", str(deb)))):
+                with self.subTest(call=call):
+                    late = root.base / f"tmp/late{number}"
+                    (root.base / "home/.dpkg.cfg").write_text(
+                        "status-logger=exec python3 -c 'import sys, time, os; sys.stdin.buffer.read(); time.sleep(1); "
+                        f"os.execv(\"/bin/sh\", [\"sh\", \"-c\", \"touch {late}\"])'\n", encoding="utf-8")
+                    result = root.command(*call, check=False)
+                    self.assertEqual(result.returncode != 0, "/nowhere.deb" in call, result.stdout + result.stderr)
+                    self.assertTrue(late.exists(), result.stdout + result.stderr)
 
 
 class TenCutsTests(Case):

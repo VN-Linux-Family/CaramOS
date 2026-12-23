@@ -28,8 +28,10 @@ STOPPING = ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", 
 NOT_STOPPING = ("foreign-source", "battery", "metered", "home-unseen")
 TIMESHIFT = ("ready", "off", "missing")
 QUESTIONS = ("snapshot-failed",)
-RESULTS = ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal")
-STAGES = ("look", "ask", "fetch", "snapshot", "mint", "caramos", "finish")
+RESULTS = ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal", "rehearsal")
+STAGES = ("look", "ask", "fetch", "rehearse", "snapshot", "mint", "caramos", "finish")
+# The person can stop in these: nothing of the computer has changed.
+STOPPABLE = ("fetch", "rehearse")
 
 # The name of a package as dpkg writes it, with an architecture or without.
 PACKAGE = re.compile(r"[a-z0-9][a-z0-9+.-]*(:[a-z0-9-]+)?")
@@ -63,6 +65,9 @@ WORDS: dict[str, dict[str, str]] = {
         "changes-bold": "Sẽ đổi:",
         "changes": " giao diện của mọi tài khoản trên máy (thanh tác vụ, menu, hình nền, phím tắt), bộ gõ tiếng Việt, "
                    "và cách máy nhận bản cập nhật. Cài đặt giao diện cũ được cất lại, sau này lấy ra được.",
+        "trial-bold": "Chạy thử trước:",
+        "trial": " tải xong, máy làm thử cả việc chuyển trên một bản sao, với mọi tài khoản. Ổn thì máy tự chuyển "
+                 "thật, không hỏi lại. Chưa ổn thì máy dừng ở đó và vẫn là Linux Mint như cũ.",
         "im-bold": "Bộ gõ:",
         # Not "every account": one that also types another language keeps its own input method (Task 7).
         "im": " máy đang có {names}. Sau khi chuyển, các tài khoản gõ tiếng Việt bằng Lotus thay cho {it}. Tài khoản "
@@ -167,6 +172,9 @@ WORDS: dict[str, dict[str, str]] = {
         "changes-bold": "Changes:",
         "changes": " the look of every account here (panel, menu, wallpaper, keyboard shortcuts), Vietnamese typing, "
                    "and the way updates arrive. The old look settings are put aside, so you can bring them back.",
+        "trial-bold": "A trial run comes first:",
+        "trial": " once everything is downloaded, the whole change is tried on a copy, for every account. If all is "
+                 "well, the real one starts by itself. If not, it ends there and you keep Linux Mint as it is.",
         "im-bold": "Typing:",
         "im": " this computer has {names}. After the change, Vietnamese is typed with Lotus instead. An account that "
               "also types another language, such as Chinese, keeps the input method it has. Nothing of {names} is "
@@ -260,6 +268,7 @@ STAGE_WORDS = {
         "look": "Đang xem máy này",
         "ask": "Đang chờ bạn trả lời",
         "fetch": "Đang tải phần mềm",
+        "rehearse": "Đang chạy thử trên một bản sao, máy của bạn chưa bị đổi gì",
         "snapshot": "Đang tạo bản sao lưu Timeshift",
         "mint": "Đang nâng cấp lên Linux Mint 22.3",
         "caramos": "Đang cài CaramOS",
@@ -269,6 +278,7 @@ STAGE_WORDS = {
         "look": "Looking at this computer",
         "ask": "Waiting for an answer",
         "fetch": "Downloading",
+        "rehearse": "Trying everything on a copy first; your computer is still unchanged",
         "snapshot": "Making the Timeshift backup",
         "mint": "Upgrading to Linux Mint 22.3",
         "caramos": "Installing CaramOS",
@@ -499,6 +509,7 @@ RESULT_WORDS = {
         "half": ("Chưa chuyển xong", ""),
         "upgraded-only": ("Máy đã lên Linux Mint 22.3 nhưng chưa chuyển sang CaramOS.", ""),
         "internal": ("Chương trình gặp lỗi, máy vẫn là Linux Mint như cũ.", ""),
+        "rehearsal": ("Chạy thử chưa ổn, máy vẫn là Linux Mint như cũ.", ""),
     },
     "en": {
         "converted": ("This computer is CaramOS now", ""),
@@ -511,8 +522,42 @@ RESULT_WORDS = {
         "half": ("The conversion is not finished", ""),
         "upgraded-only": ("This computer is on Linux Mint 22.3 now, but not on CaramOS yet.", ""),
         "internal": ("The program ran into an error; this is still the same Linux Mint.", ""),
+        "rehearsal": ("The trial run found a problem; this is still the same Linux Mint.", ""),
     },
 }
+
+# What a rehearsal has found (rehearse.py): the first word of a line, then a name, then a path or the program's own words,
+# which are under "Chi tiết".
+REHEARSAL = {
+    "vi": {
+        "package": "Phần mềm {name} cài không xong.",
+        "account": "Tài khoản {name} chưa đổi được giao diện và bộ gõ.",
+        "way-back": "Tài khoản {name} đổi được, nhưng chưa trả lại được giao diện Mint.",
+        "place": "Việc chuyển sẽ động vào {rest} của tài khoản {name}.",
+        "system": "Việc chuyển sẽ làm mất hoặc đổi {name}, một file không thuộc phần mềm nào.",
+        "copy": "Máy chưa tạo được bản sao để chạy thử.",
+        "room": "Ổ đĩa gần hết chỗ giữa lúc chạy thử.",
+        "changed": "Phần mềm hoặc tài khoản trên máy cứ thay đổi trong lúc chạy thử. Bạn chờ các việc cài đặt khác xong đã.",
+        "step": "Việc cài CaramOS dừng giữa chừng.",
+        "more": "Còn {count} điều nữa nằm trong phần Chi tiết.",
+        "then": "Xử lý xong, bạn {again}.",
+    },
+    "en": {
+        "package": "The package {name} does not install.",
+        "account": "The account {name} cannot get the new look and input method.",
+        "way-back": "The account {name} can be converted, but not brought back to the Mint look.",
+        "place": "The conversion would touch {rest}, which belongs to the account {name}.",
+        "system": "The conversion would lose or change {name}, a file that no package owns.",
+        "copy": "The copy for the trial run could not be made.",
+        "room": "The disk was nearly full during the trial run.",
+        "changed": "Software or accounts on this computer kept changing during the trial run. Let other installations finish first.",
+        "step": "The installation of CaramOS stopped halfway.",
+        "more": "Details has {count} more.",
+        "then": "Once that is settled, {again}.",
+    },
+}
+# So many of them have a place on the page.
+FINDINGS = 3
 
 
 # The answers to a question in a terminal, whatever the language of the computer (I3 of the review).
@@ -638,9 +683,28 @@ def result(lang: str, code: str, detail: str = "", *, by_itself: bool = True, te
         body = word(lang, "converted-body")
     elif code == "internal":
         body = word(lang, "log-at", path=LOG)
+    elif code == "rehearsal":
+        body = rehearsal(lang, detail, terminal=terminal)
     elif code == "stopped" and changed:
         body = word(lang, "new-offer" if terminal else "new-offer-window")
     return (title, body)
+
+
+def rehearsal(lang: str, detail: str, *, terminal: bool = False) -> str:
+    """What the rehearsal has found, in sentences: each once, and the first few."""
+    found = []
+    for line in detail.splitlines():
+        kind, _, rest = line.partition(" ")
+        name, _, more = rest.partition(" ")
+        form = REHEARSAL[lang].get(kind) if kind not in ("more", "then") else None
+        # A path may have a space in it, and is all that such a line has.
+        found.append(form.format(name=rest if kind == "system" else name, rest=more) if form else line)
+    found = list(dict.fromkeys(found))
+    said = found[:FINDINGS]
+    if len(found) > FINDINGS:
+        said.append(REHEARSAL[lang]["more"].format(count=len(found) - FINDINGS))
+    said.append(REHEARSAL[lang]["then"].format(again=word(lang, "again-terminal" if terminal else "again")))
+    return " ".join(said)
 
 
 def left_out(lang: str, message: Mapping) -> tuple[str, str]:
@@ -707,6 +771,8 @@ def offer_lines(lang: str, offer: Mapping) -> list[Line]:
         (word(lang, "space-bold"), True),
         (word(lang, "space", space=size(lang, int(offer.get("disk_bytes") or 0))), False),
     ])
+    if not stops(offer):
+        lines.append([(word(lang, "trial-bold"), True), (word(lang, "trial"), False)])
     return lines
 
 

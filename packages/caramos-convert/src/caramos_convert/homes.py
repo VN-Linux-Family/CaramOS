@@ -150,6 +150,22 @@ def look(root: Path, edition: str = "") -> list[Finding]:
     return found
 
 
+def closed(root: Path, user: str, home: str) -> bool:
+    """Whether nobody but its owner, logged in, can read this home now: what look() calls `unseen` for the home as a whole.
+    `home` as /etc/passwd writes it. The rehearsal asks too (rehearse.py), so that both leave out the same accounts."""
+    account = _Account(root, -1, user, home, set(), _mounts(root), channels=False)
+    try:
+        account.open()
+    except _Unseen:
+        return True
+    except OSError:
+        # Something else is wrong with it: the login says what.
+        return False
+    finally:
+        account.close()
+    return False
+
+
 class _Out(Exception):
     """A link leads out of the home. `where`: the link, relative to the home."""
 
@@ -214,23 +230,29 @@ class _Account:
             self.found, self.room = [Finding(self.user, UNSEEN, None)], None
         return self.found
 
-    def _look(self) -> None:
-        path = self.root / self.home.lstrip("/")
+    def open(self) -> None:
+        """The descriptor of the home. _Unseen when nobody can read it now, OSError when something else is wrong."""
         if self._expects_a_mount():
             raise _Unseen
         try:
-            self.real = os.path.realpath(path)
+            self.real = os.path.realpath(self.root / self.home.lstrip("/"))
             self.fd = _open(self.real, directory=True, follow=True)
-        except NotADirectoryError:
-            self.add(NOT_A_FOLDER, PurePosixPath("."), folder=True)
-            return
         except OSError as error:
             if error.errno in UNSEEN_ERRORS:
                 raise _Unseen from None
-            self.add(UNREADABLE, PurePosixPath("."), folder=True)
-            return
+            raise
         if self._ecryptfs_locked() or _fscrypt_locked(self.fd):
             raise _Unseen
+
+    def _look(self) -> None:
+        try:
+            self.open()
+        except NotADirectoryError:
+            self.add(NOT_A_FOLDER, PurePosixPath("."), folder=True)
+            return
+        except OSError:
+            self.add(UNREADABLE, PurePosixPath("."), folder=True)
+            return
         home = os.fstat(self.fd)
         if home.st_uid != self.uid:
             self.add(FOREIGN_OWNER, PurePosixPath("."), folder=True)

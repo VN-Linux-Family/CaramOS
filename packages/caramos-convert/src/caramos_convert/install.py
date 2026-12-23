@@ -7,6 +7,7 @@ the disk and in dpkg's status.
 
 from __future__ import annotations
 
+import itertools
 import logging
 import os
 import re
@@ -56,8 +57,12 @@ TO_COME, END = "packages-to-come", "# end"
 # Nothing is wrong with the app, and another try can help: another program installs something, the file is not in the cache,
 # or the disk is full. Of that apt, dpkg and most programs speak in the words of the system, and a script's own `echo` in
 # those of dash.
+FULL = re.compile(r"No space left on device|: I/O error$")
 PASSING = re.compile(rf"{locks.HELD.pattern}|E: Could not get lock |lock was locked by another process"
-                     r"|E: Unable to fetch some archives|No space left on device|: I/O error$")
+                     rf"|E: Unable to fetch some archives|{FULL.pattern}")
+# With each of these dpkg turns to a package: what follows is said by this one's scripts.
+TURNS = re.compile(r"\(Reading database |Selecting previously |Preparing to unpack |Unpacking |Setting up |Removing |Purging "
+                   r"|Processing triggers ")
 # What `dpkg --verify` says of a file with other bytes: `??5?????? c /etc/x`. The letter stands for a configuration file.
 OTHER_BYTES = re.compile(r"^\S{9} +(?:[a-z] )?(/\S+)", re.MULTILINE)
 
@@ -123,7 +128,8 @@ def repair(view: View, root: Path) -> bool:
     each one is there completely and has what it depends on."""
     try:
         cut.point("before-repair", root)
-        held = locks.HELD.search(locks.dpkg(root, ["--configure", "-a"]).stderr)
+        # Only what locks.dpkg itself says: a script that calls apt gets no lock either, each time.
+        held = locks.OURS in locks.dpkg(root, ["--configure", "-a"]).stderr
         cut.point("before-repair", root)
         # Who has waited for the lock in vain does not wait for it again.
         held = held or locks.HELD.search(why_not(view, [], "--fix-broken"))
@@ -293,18 +299,36 @@ def why_not(view: View, names: list[str], *options: str, bar: Callable[[int], No
             return " ".join(why.split())
     else:
         command.append("--no-remove")
-    result = locks.run([*command, *options], view.environment() | locks.UNATTENDED, bar)
-    return _reason(result.stdout + result.stderr) if result.returncode else ""
+    result = locks.run([*command, *options], view.environment() | locks.UNATTENDED, bar, together=True)
+    return _reason(result.stdout) if result.returncode else ""
 
 
 def _reason(said: str) -> str:
-    """The first thing that went wrong, but before that what passes: dpkg only says that a script failed, and the script
-    itself has said "No space left on device". dpkg names the package in one line and the reason in the next one."""
+    """The first thing that went wrong, but before that what passes. dpkg names the package in one line and the reason in the
+    next one, and of a script it only says that it failed: the script itself has said "No space left on device".
+
+    A line counts as passing only when it is apt's or dpkg's own, or of the package that failed. Every program that a script
+    or the person's settings of apt start can say the same, and an apt in there gets no lock at any try."""
     lines = [line.strip() for line in said.splitlines()]
-    passing = [line for line in lines if PASSING.search(line)]
-    after = [lines[number + 1] for number, line in enumerate(lines[:-1]) if line.startswith("dpkg: error processing ")]
+    passing, after, errors = [], [], []
+    # The lines since dpkg has turned to this package. apt's own trouble with a lock or a file comes before the first one.
+    block: list[str] = []
+    begun = any(line.startswith("E: Problem executing scripts ") for line in lines)
+    for line, following in itertools.zip_longest(lines, lines[1:], fillvalue=""):
+        if TURNS.match(line):
+            begun, block = True, []
+        elif line.startswith("dpkg: error processing "):
+            passing += filter(FULL.search, [*block, following])
+            after.append(following)
+            begun, block = True, []
+        else:
+            block.append(line)
+            if line.startswith(("E: ", "dpkg: ")):
+                passing += filter(FULL.search, [line, following])
+                passing += [line] if not begun and PASSING.search(line) else []
+            if line.startswith("E: ") and not PASSING.search(line):
+                errors.append(line)
     # Never empty, which would mean that all is well.
-    errors = [line for line in lines if line.startswith("E: ")]
     return without_credentials(next(filter(None, [*passing, *after, *errors, "apt does not say why"])))
 
 

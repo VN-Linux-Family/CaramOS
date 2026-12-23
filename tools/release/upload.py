@@ -14,8 +14,8 @@ What is sent is HEAD, exported with `git archive` into a new folder below ~/.cac
 every /tmp), which is removed at the end. In that copy only, a test build of the two stamped packages gets its number
 (tools/build/stamp_test_build.py), and every build for the test PPA one line `* Commit: <sha>` in its newest changelog
 entry, from which check 9 later knows what was tested. Then `make source`, one .changes with the right source and
-version, debsign, the 5% row when the release is a handover (main PPA, rollout_row.py), and dput with the system's
-/etc/dput.cf only: a [ppa] stanza in a person's own ~/.dput.cf could send "ppa:" elsewhere.
+version, `Urgency: high` in it, debsign, the 5% row when the release is a handover (main PPA, rollout_row.py), and dput
+with the system's /etc/dput.cf only: a [ppa] stanza in a person's own ~/.dput.cf could send "ppa:" elsewhere.
 
 What is checked is the commit HEAD of the repository this file is in, never the working tree: the job is read from
 git, and the commands of checks 5 and 6 run in a tree exported with `git archive`. `--n N` is needed for the two
@@ -144,6 +144,7 @@ PATH_FILTERED = {
     "artwork.yml": "caramos-artwork source package, built like Launchpad + lintian, and its tests",
     "adoption-tables.yml": "tables",
     "diversion-sweeps.yml": "dpkg cut short at every command, all sweeps",
+    "handover.yml": "the handover against the real apt and dpkg, all cases",
 }
 # The workflows with `workflow_dispatch`, which `gh workflow run` can start.
 BY_HAND = frozenset({"pr-checks.yml", "build.yml", *PATH_FILTERED})
@@ -863,8 +864,8 @@ class _Checks:
         if self.main:
             code, output = self.world.run(["python3", "-I", "tools/unconfirmed_copyright.py"], self.tree())
             if code != 0:
-                self.refuse(5, f"tools/unconfirmed_copyright.py exits {code}: a picture whose source is not "
-                               f"confirmed is in the release\n{_tail(output)}")
+                self.refuse(5, f"tools/unconfirmed_copyright.py exits {code}: the source of a picture in the "
+                               f"release is neither confirmed nor accepted, or the check has an error\n{_tail(output)}")
         if job.source == "caramos-artwork":
             folder = self.tree() / "packages" / job.folder
             code, output = self.world.run(["python3", "-I", "tools/vendor.py", "check", "vendor"], folder)
@@ -1218,6 +1219,17 @@ def _the_changes_file(job: Job, packages: Path) -> Path:
     return found[0]
 
 
+def urgent(changes: Path) -> None:
+    """`Urgency: high` in the .changes, where Launchpad reads it. Its builders have more work than they can do, and the
+    urgency decides who waits: on 23/12/2026 a build of "high" began within a minute, those of "medium" (what our
+    changelogs say) after 12 and 19 hours. The source package and its changelog stay as they are."""
+
+    text, times = re.subn(r"(?mi)^Urgency:.*$", "Urgency: high", changes.read_text(encoding="utf-8"))
+    if times != 1:
+        raise Refused(f"{changes.name} has {times or 'no'} lines 'Urgency:': not signed")
+    changes.write_text(text, encoding="utf-8")
+
+
 def build(job: Job, world: World, work: Path, *, key: str | None) -> Path:
     """The signed .changes of job.commit. Everything it writes is below `work`, an empty folder, and stays there: the
     caller sends it, perhaps hours later, and removes the folder. It asks no question of its own."""
@@ -1240,6 +1252,7 @@ def build(job: Job, world: World, work: Path, *, key: str | None) -> Path:
     _step(world, ["make", "--no-print-directory", "-C", str(packages / job.folder), "source"], tree,
           f"the source package of {job.source} {job.version}")
     changes = _the_changes_file(job, packages)
+    urgent(changes)
     _step(world, ["debsign", f"-k{key}", str(changes)], changes.parent, f"the signature on {changes.name}")
     return changes
 

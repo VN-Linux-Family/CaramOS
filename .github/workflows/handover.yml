@@ -1,0 +1,105 @@
+# The handover from the migrations of CaramOS 1.x to the packages, against the real apt-get and dpkg: a 1.5.4 and a 1.6.0
+# computer of both editions, a power cut at every place, a start without a network after it, and what people did to their
+# computers (packages/caramos-desktop/tests/test_handover_apt.py). `make test` in pr-checks.yml runs one plain handover
+# for every pull request; the others run only when something that they read changes (WorkflowTests there computes the
+# list and compares it with the paths), and by hand before a release.
+name: handover
+
+on:
+  pull_request:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - .github/workflows/handover.yml
+      # Everything of it goes into the packages of the handover, or builds them, or is the test's computer.
+      - packages/caramos-desktop/**
+      - '!packages/caramos-desktop/tests/test_*.py'
+      - packages/caramos-desktop/tests/test_handover_apt.py
+      # What caramos-ota installs: the step and a start run in it, and a postinst runs its helper.
+      - packages/caramos-ota/debian/**
+      - packages/caramos-ota/etc/**
+      - packages/caramos-ota/lib/**
+      - packages/caramos-ota/usr/**
+      - packages/caramos-ota/tests/fake_landing.py
+      - packages/xfce4-caramos-plugin/debian/changelog   # its version: caramos-settings-xfce breaks an older one
+      # The stamp of the packages of the tests (make test-debs).
+      - packages/caramos-ota/tools/ppa-packages.py
+      - tools/build/stamp_test_build.py
+      # The files and the packages of the ISOs.
+      - tools/build/adoption/iso-seeds.tar.xz
+      - tools/build/adoption/*.py
+      # No case depends on these.
+      - '!**/*.md'
+      - '!**/debian/copyright'
+      - '!**/debian/copyright.d/**'
+      - '!**/*.lintian-overrides'
+  push:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - .github/workflows/handover.yml
+      # Everything of it goes into the packages of the handover, or builds them, or is the test's computer.
+      - packages/caramos-desktop/**
+      - '!packages/caramos-desktop/tests/test_*.py'
+      - packages/caramos-desktop/tests/test_handover_apt.py
+      # What caramos-ota installs: the step and a start run in it, and a postinst runs its helper.
+      - packages/caramos-ota/debian/**
+      - packages/caramos-ota/etc/**
+      - packages/caramos-ota/lib/**
+      - packages/caramos-ota/usr/**
+      - packages/caramos-ota/tests/fake_landing.py
+      - packages/xfce4-caramos-plugin/debian/changelog   # its version: caramos-settings-xfce breaks an older one
+      # The stamp of the packages of the tests (make test-debs).
+      - packages/caramos-ota/tools/ppa-packages.py
+      - tools/build/stamp_test_build.py
+      # The files and the packages of the ISOs.
+      - tools/build/adoption/iso-seeds.tar.xz
+      - tools/build/adoption/*.py
+      # No case depends on these.
+      - '!**/*.md'
+      - '!**/debian/copyright'
+      - '!**/debian/copyright.d/**'
+      - '!**/*.lintian-overrides'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the run of the previous one.
+concurrency:
+  group: handover-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cases:
+    name: the handover against the real apt and dpkg, all cases
+    runs-on: ubuntu-24.04
+    # On four cores the cases take about a quarter of an hour, the packages a few minutes.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools, and caramos-ota's build dependencies
+        # As in apt-repair.yml, and `locales`, whose source of vi_VN the tests compile: the computers speak Vietnamese.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace \
+            patch dconf-cli dconf-gsettings-backend libglib2.0-bin dbus locales xfconf libxfconf-0-3
+          sudo apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/ ./packages/caramos-desktop/
+      - name: Build the packages (make test-debs)
+        run: make -C packages/caramos-desktop test-debs
+      - name: All cases
+        # As the runner user, without sudo. Nothing here may need the network: apt's requests to any other host than
+        # 127.0.0.1 are refused (tests/apt_root.py).
+        working-directory: packages/caramos-desktop/tests
+        env:
+          CARAMOS_SWEEPS: all
+          CARAMOS_DESKTOP_DEBS: ../dist
+        shell: bash
+        # unittest is content with skipped tests ("OK (skipped=1)"). Here a skipped case is a mistake, for example in
+        # CARAMOS_SWEEPS.
+        run: |
+          CARAMOS_OTA_DEB=$(printf '%s\n' ../dist/ota/caramos-ota_*_all.deb)
+          export CARAMOS_OTA_DEB
+          python3 -B -m unittest -v test_handover_apt 2>&1 | tee "$RUNNER_TEMP/handover.log"
+          if ! grep -qx OK "$RUNNER_TEMP/handover.log"; then
+            echo '::error::a case was skipped: all of them have to run here'
+            exit 1
+          fi

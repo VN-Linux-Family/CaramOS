@@ -32,7 +32,8 @@ MADE = b"caramos-convert\n"
 # dpkg's own exit status for trouble such as a lock that somebody holds.
 DPKG_TROUBLE = 2
 # What apt says when it has waited for dpkg's lock in vain, and what dpkg() below says then.
-HELD = re.compile(r"is another process using it\?|another program holds /")
+OURS = "another program holds /"
+HELD = re.compile(rf"is another process using it\?|{OURS}")
 # As caramos-ota does it (system_update.COMMAND_ENV): no question of debconf, ucf or apt-listchanges, no restart of a
 # service by needrestart. The words are English, for the log.
 UNATTENDED = {
@@ -123,13 +124,14 @@ def _wait(take: Callable[[], None], name: str, timeout: float) -> None:
         time.sleep(0.2)
 
 
-def run(command: list[str], environment: dict[str, str], bar: Callable[[int], None] | None = None
+def run(command: list[str], environment: dict[str, str], bar: Callable[[int], None] | None = None, *, together: bool = False
         ) -> subprocess.CompletedProcess[str]:
     """Run a command of dpkg or apt to its end, and log it with everything it said. `bar` gets the percent that apt has
     done of an install. Stopped, before it begins, when this program has been asked to end.
 
     The output goes into files: a pipe would stay open for as long as a server runs that a package has started. They are in
-    the memory: on a full disk nobody would hear that it is full."""
+    the memory: on a full disk nobody would hear that it is full. `together`: all of it is in `stdout`, in the order in which
+    it was said."""
     stopping.check()
     form = {"mode": "w+", "encoding": "utf-8", "errors": "replace"}
     with open(os.memfd_create("out"), **form) as out, open(os.memfd_create("err"), **form) as err:
@@ -138,7 +140,7 @@ def run(command: list[str], environment: dict[str, str], bar: Callable[[int], No
             command = [*command, "-o", f"APT::Status-Fd={writer}"]
         with open(reader, encoding="utf-8", errors="replace") as status:
             try:
-                process = subprocess.Popen(command, env=environment, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                process = subprocess.Popen(command, env=environment, stdin=subprocess.DEVNULL, stdout=out, stderr=out if together else err,
                                            pass_fds=() if bar is None else (writer,))
             finally:
                 os.close(writer)

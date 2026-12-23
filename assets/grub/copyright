@@ -40,8 +40,8 @@ License: unconfirmed
  `git show v1.5.4:config/includes.chroot/usr/share/backgrounds/caramos/elegant-lotus-drawing-stockcake.jpg`.
  background.png was first committed on 2026-12-02 by mrd9999 in commit 17108757.
  .
- tools/unconfirmed_copyright.py stops every release while a stanza says "unconfirmed". Once the source is known,
- its holder and licence replace both lines above, and this text goes.
+ The project releases this picture as it is until it is replaced (tools/unconfirmed_accepted.tsv, 23/12/2026). Once the
+ source is known, its holder and licence replace both lines above, and this text goes.
 
 License: Bitstream-Vera
  Permission is hereby granted, free of charge, to any person obtaining a copy

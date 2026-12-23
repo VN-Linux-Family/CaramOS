@@ -183,6 +183,7 @@ class Controller:
         self.told = False  # so was "Máy đã là CaramOS"
         self.engine_gone = False  # the pipe ended after a result: no engine hears an answer any more
         self.snapshot = True
+        self.stopping = False  # "Dừng lại" was pressed at the bar, and the engine has not said so yet
         self.note = ""  # a line under a result: where the way back was saved
         self.inhibit_cookie = 0
         self.inhibited = False
@@ -320,8 +321,12 @@ class Controller:
             self._uninhibit()
         if kind in ("progress", "ask"):
             self.started = True
-        self.message = message
-        self.render()
+        before, self.message = self.message, message
+        if self._same_bar(before):
+            self._show_bar()
+        else:
+            self.stopping = False
+            self.render()
         if not self.window.get_visible() and not self.closed:
             self.window.show_all()
         if kind == "offer" and not self.asked:
@@ -387,6 +392,12 @@ class Controller:
         elif answer == "continue":
             self.message = {"type": "progress", "stage": "snapshot", "done": 0, "total": 0}
             self.render()
+
+    def _stop(self) -> None:
+        """At the bar, while nothing has changed yet. The engine answers in a moment."""
+        self.stopping = True
+        self.buttons["stop"].set_sensitive(False)
+        self.send({"answer": "stop"})
 
     def _retry(self) -> None:
         if self.on_retry is None and not self.engine_gone and self.send({"answer": "retry"}):
@@ -465,7 +476,7 @@ class Controller:
 
     # -- pages ---------------------------------------------------------------------------------------------------
     def _pulse(self, bar: Gtk.ProgressBar) -> bool:
-        if self.page != "progress" or bar is not self.bar:
+        if self.page != "progress" or bar is not self.bar or int(self.message.get("total") or 0) > 0:
             self.pulse = 0
             return False
         bar.pulse()
@@ -646,18 +657,28 @@ class Controller:
         self.page = "progress"
         lang, message = self.lang, self.message
         self._intro(texts.word(lang, "progress-title"))
-        bar = Gtk.ProgressBar()
-        total, done = int(message.get("total") or 0), int(message.get("done") or 0)
-        if total > 0:
-            bar.set_fraction(min(1.0, max(0.0, done / total)))
-        else:
-            bar.pulse()
-            self.pulse = GLib.timeout_add(150, self._pulse, bar)
-        self.body.pack_start(bar, False, False, 0)
-        words = texts.stage(lang, str(message.get("stage", "")))
-        self.body.pack_start(label(text=words), False, False, 0)
+        self.bar = Gtk.ProgressBar()
+        self._show_bar()
+        self.body.pack_start(self.bar, False, False, 0)
+        stage = str(message.get("stage", ""))
+        self.body.pack_start(label(text=texts.stage(lang, stage)), False, False, 0)
         self.body.pack_start(label(text=texts.word(lang, "progress-close"), dim=True), False, False, 0)
-        self.bar = bar
+        if stage in texts.STOPPABLE:
+            self._button("stop", "stop", self._stop).set_sensitive(not self.stopping)
+
+    def _same_bar(self, before: dict) -> bool:
+        """Whether only the bar has moved. The page stays then: a new button would lose the click on the old one."""
+        return (self.page == "progress" and self.bar is not None
+                and before.get("type") == self.message["type"] == "progress"
+                and before.get("stage") == self.message.get("stage"))
+
+    def _show_bar(self) -> None:
+        total, done = int(self.message.get("total") or 0), int(self.message.get("done") or 0)
+        if total > 0:
+            self.bar.set_fraction(min(1.0, max(0.0, done / total)))
+        elif not self.pulse:
+            self.bar.pulse()
+            self.pulse = GLib.timeout_add(150, self._pulse, self.bar)
 
     def _page_ask(self) -> None:
         self.page = "ask"
@@ -698,7 +719,7 @@ class Controller:
             self._status("dialog-information-symbolic" if code == "stopped" else "dialog-error-symbolic", title, body)
             # The engine ends after `stopped`, and no try changes a refusal.
             if code not in texts.REFUSALS and (code != "stopped" or self.on_retry is not None):
-                self._button("retry", "retry", self._retry, suggested=True)
+                self._button("retry", "check" if code == "rehearsal" else "retry", self._retry, suggested=True)
             self._button("close", "close", self.quit)
         details = texts.result_details(code, detail, lang=lang, changed=changed)
         if details:

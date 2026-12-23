@@ -584,7 +584,7 @@ class LoginChoiceTests(unittest.TestCase):
     def test_every_reason_is_sorted(self) -> None:
         needs_user = set(system.REASONS) - notifier.TRIES_AGAIN_BY_ITSELF - notifier.WAITS_ITS_TURN
         self.assertEqual({system.LIVE, system.OVERLAY, system.DISK, system.FAILED_BEFORE, system.GAVE_UP,
-                          system.PPA_DISABLED, system.HELD}, needs_user)
+                          system.PPA_DISABLED, system.HELD, system.BOOT_FAT}, needs_user)
 
     def test_waiting_its_turn_says_nothing_for_weeks(self) -> None:
         self.assertEqual({system.ROLLOUT, system.ROLLOUT_UNREACHABLE, system.NOT_PUBLISHED, system.NOT_DOWNLOADED},
@@ -725,6 +725,18 @@ class WaitingForYouTests(unittest.TestCase):
             self.assertTrue(ui.needs_help(system.DISK, detail))
         self.assertFalse(ui.needs_help(system.HELD, "/boot read-only"))
         self.assertFalse(ui.needs_help(system.DISK, "/ 740"))
+
+    def test_a_boot_on_fat_has_its_own_words(self) -> None:
+        """Not those of a failed update, nor of a full disk: the person cannot do anything alone."""
+
+        self.assertEqual("The boot partition (/boot) of this computer is formatted as FAT, so this update cannot be "
+                         "installed. Click Ask for help and we will sort it out with you.",
+                         ui.waiting_text(system.BOOT_FAT, "/boot has no hard links"))
+        self.assertTrue(ui.needs_help(system.BOOT_FAT, ""))
+        self.assertEqual("The boot partition (/boot) of this computer is formatted as FAT, so this update cannot be "
+                         "installed.", notifier.waiting_notice_texts(UPDATE, system.BOOT_FAT)[1])
+        self.assertEqual([notifier.LOGIN_NOTICE, notifier.LOGIN_SILENT, notifier.LOGIN_NOTICE],
+                         self.logins((0, system.BOOT_FAT, ""), (2, system.BOOT_FAT, ""), (7, system.BOOT_FAT, "")))
 
     def test_packages_from_detail_are_names(self) -> None:
         general = "Some software is held at its old version (apt-mark hold), so this update cannot install."
@@ -995,7 +1007,8 @@ class WaitingForYouTests(unittest.TestCase):
                 "    ui.waiting_text('disk', '/boot read-only'), ui.waiting_text('ppa-disabled'),\n"
                 "    ui.waiting_text('held', w), ui.unhold_command(w), ui.waiting_text('held', 'dconf-cli ' + w),\n"
                 "    list(n.waiting_notice_texts({'release': '1.7.0'}, 'held', w)), ui._('Ask for help'),\n"
-                "    ui._('Copy the command')]))\n")
+                "    ui._('Copy the command'), ui.waiting_text('boot-fat'),\n"
+                "    n.waiting_notice_texts({'release': '1.7.0'}, 'boot-fat')[1]]))\n")
         env = dict(os.environ, PYTHONPATH=str(DIST), CARAMOS_OTA_LOCALEDIR=str(tmp), LANGUAGE="vi", LANG="vi_VN.UTF-8")
         run = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60)
         self.assertEqual(0, run.returncode, run.stderr)
@@ -1019,6 +1032,9 @@ class WaitingForYouTests(unittest.TestCase):
              "bản cập nhật chưa cài được.", "Xem cách làm"],
             "Nhờ giúp đỡ",
             "Chép lệnh",
+            "Phân vùng khởi động (/boot) của máy này có định dạng FAT nên bản cập nhật chưa cài được. Bạn bấm Nhờ giúp "
+            "đỡ để bọn mình hỗ trợ nhé.",
+            "Phân vùng khởi động (/boot) của máy này có định dạng FAT nên bản cập nhật chưa cài được.",
         ], texts)
 
 

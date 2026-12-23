@@ -154,6 +154,7 @@ def _make_repo(folder: Path, ota: str) -> Path:
         "packages/veyon/4.11/debian/control": control("veyon", *VEYON_BINARIES),
         "packages/veyon/4.11/Makefile": "VERSION := 4.11.7\nsource:\n\techo source\n",
         "tools/unconfirmed_copyright.py": "raise SystemExit(0)\n",
+        "tools/unconfirmed_accepted.tsv": "# who decided\n",
     }
     repo = folder / "repo"
     for name, text in files.items():
@@ -1052,17 +1053,20 @@ class TestMain(Case):
         self.assertNotEqual(cwd, self.repo)
 
     def test_the_copyright_tool_runs_in_the_exported_tree(self):
+        # With its list of accepted pictures, both as they are committed.
         (self.repo / "tools/unconfirmed_copyright.py").write_text("raise SystemExit(1)\n")  # not committed
+        (self.repo / "tools/unconfirmed_accepted.tsv").write_text("a\tb\n")  # nor this
         seen: list[str] = []
 
         def run(command, cwd):
             if "unconfirmed" in " ".join(command):
-                seen.append((Path(cwd) / "tools/unconfirmed_copyright.py").read_text())
+                seen.extend((Path(cwd) / "tools" / name).read_text()
+                            for name in ("unconfirmed_copyright.py", "unconfirmed_accepted.tsv"))
             return 0, ""
         self.world = upload.World(launchpad=self.launchpad, github=self.github, git=self._git, run=run,
                                   now=lambda: NOW, ask=self._ask)
         self.assert_good()
-        self.assertEqual(seen, ["raise SystemExit(0)\n"])
+        self.assertEqual(seen, ["raise SystemExit(0)\n", "# who decided\n"])
 
     def test_ota_needs_the_desktop_of_its_release(self):
         self.launchpad.entries[(ppa.MAIN, "caramos-desktop")] = []
@@ -1232,10 +1236,11 @@ class Sending:
                 return self.codes["make"]
             entry = text.split("\n -- ")[0]
             source, version = re.match(r"(\S+) \((\S+)\)", entry).groups()
+            urgency = self.fields.get("Urgency", "Urgency: medium\n")
             for number in range(self.how_many):
                 changes = out / f"{source}_{version}{'.' * number}_source.changes"
                 changes.write_text(f"Format: 1.8\nSource: {self.fields.get('Source', source)}\n"
-                                   f"Version: {self.fields.get('Version', version)}\nChanges:\n"
+                                   f"Version: {self.fields.get('Version', version)}\n{urgency}Changes:\n"
                                    + "".join(f" {line or '.'}\n" for line in entry.splitlines()))
             return 0
         if program == "dput":
@@ -1297,6 +1302,9 @@ class SendStamped(Sending, Case):
         self.assertEqual((self.repo / "packages/caramos-desktop/debian/changelog").read_bytes(), before)
         # What ppa.tested_commit reads back from Launchpad, once.
         self.assertEqual(ppa.COMMIT_LINE.findall(self.sent[0]), [self.head])
+        # Launchpad starts an urgent build at once and lets the others wait for hours; the changelog says what it said.
+        self.assertEqual(re.findall(r"^Urgency:.*$", self.sent[0], re.MULTILINE), ["Urgency: high"])
+        self.assertIn("urgency=medium", self.copy["changelog"].splitlines()[0])
         # release.py reads this line: it does not send again what Launchpad does not show yet.
         self.assertEqual((self.cache / "sent").read_text(), "ppa:vietnamlinuxfamily/caram-os-test caramos-desktop "
                          "1.7.0~test3-0caramos1 2026-12-23T12:00:00+00:00\n")
@@ -1401,6 +1409,21 @@ class SendSingle(Sending, TestPpaSingle):
                 self.did.clear()
                 self.fields, self.how_many = fields, how_many
                 self.assert_stopped(["make"], word)
+
+    def test_the_urgency_that_launchpad_reads(self):
+        for given in ("Urgency: low\n", "Urgency: high\n", "urgency: medium\n"):
+            with self.subTest(given):
+                self.sent.clear()
+                shutil.rmtree(self.cache, ignore_errors=True)  # else: this number was sent a moment ago
+                self.fields = {"Urgency": given}
+                self.send_it()
+                self.assertEqual(re.findall(r"^urgency:.*$", self.sent[0], re.MULTILINE | re.IGNORECASE), ["Urgency: high"])
+        for given in ("", "Urgency: low\nUrgency: high\n"):
+            with self.subTest(given):
+                self.did.clear()
+                shutil.rmtree(self.cache, ignore_errors=True)
+                self.fields = {"Urgency": given}
+                self.assert_stopped(["make"], "Urgency")
 
     def test_a_build_that_loses_the_mark_is_not_signed(self):
         with mock.patch.object(upload, "mark"):
@@ -1586,6 +1609,7 @@ class SendToMain(Sending, Case):
         self.assertEqual(len(self.questions), 1)
         self.assertIn("0.1.2", self.questions[0])
         self.assertNotIn("Commit:", self.sent[0])
+        self.assertEqual(re.findall(r"^Urgency:.*$", self.sent[0], re.MULTILINE), ["Urgency: high"])
 
     def test_a_commit_line_never_goes_there(self):
         self.answer = "0.1.2"
@@ -1878,7 +1902,7 @@ class ThisRepository(unittest.TestCase):
             if (workflows / file).exists():
                 self.assertEqual(jobs_of(workflows / file), [name], file)
         self.assertEqual(set(upload.PATH_FILTERED), {"desktop-piuparts.yml", "apt-repair.yml", "artwork.yml",
-                                                     "adoption-tables.yml", "diversion-sweeps.yml"})
+                                                     "adoption-tables.yml", "diversion-sweeps.yml", "handover.yml"})
         for file in set(upload.PATH_FILTERED) | {"pr-checks.yml", "build.yml"}:
             path = workflows / file
             if path.exists():

@@ -372,8 +372,10 @@ class CustomizePackagingTests(unittest.TestCase):
     def test_the_release_key_is_the_caramos_looks_one(self) -> None:
         if not shutil.which("gpg"):
             self.skipTest("no gpg")
-        shown = subprocess.run(["gpg", "--show-keys", "--with-colons", str(APP / "caramos-looks-release.gpg")],
-                               capture_output=True, text=True).stdout
+        # A home of its own: gpg makes ~/.gnupg first, and Launchpad builds with a HOME that does not exist.
+        with tempfile.TemporaryDirectory() as home:
+            shown = subprocess.run(["gpg", "--homedir", home, "--show-keys", "--with-colons",
+                                    str(APP / "caramos-looks-release.gpg")], capture_output=True, text=True).stdout
         fpr = [line.split(":")[9] for line in shown.splitlines() if line.startswith("fpr")]
         self.assertEqual(["1DDC6F35C3303CA826E5CD7D4AC2F8D289108178"], fpr)
 

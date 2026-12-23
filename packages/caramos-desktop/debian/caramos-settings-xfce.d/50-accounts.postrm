@@ -13,9 +13,10 @@
 # Only at a purge: a removal keeps the configuration, and the next install finds the account as it was. Root writes
 # nothing in a home: the work runs as the account (runuser, as caramos-ota's migrations did), which may follow its own
 # links. An account whose home is not there (not mounted, encrypted while its owner is logged out) is passed over. An
-# earlier copy is kept: the file takes the first free `.caramos-removed.<n>`, and only a copy that is the same byte
-# for byte makes it go without a new name. Nothing here can make the purge fail, nor hold it: what runs as an account
-# ends after 30 seconds.
+# earlier copy is kept: the file takes the first free `.caramos-removed.<n>`, or the place of a copy that is the same
+# byte for byte. It is renamed there too, not deleted: that gives it the time of this purge (ctime), by which CaramOS
+# Looks knows that the look is to come back (set_aside_at_removal() in caramos-ota's customize/xfce.py). Nothing here can
+# make the purge fail, nor hold it: what runs as an account ends after 30 seconds.
 #
 # An open session keeps its panel, theme and menus until it ends: xfconfd holds the account's settings in memory and
 # writes them again when they change, at the latest when it ends. So an account with an open session also gets the same
@@ -41,7 +42,7 @@ aside() {
     n=0
     while [ -e "$to" ] || [ -L "$to" ]; do
         if [ -f "$to" ] && [ ! -L "$to" ] && cmp -s -- "$1" "$to"; then
-            if rm -f -- "$1"; then moved=yes; else failed=yes; fi
+            if mv -f -T -- "$1" "$to"; then moved=yes; else failed=yes; fi
             return
         fi
         n=$((n + 1))
@@ -148,10 +149,9 @@ PROGRAM
         fi
         config=$DPKG_ROOT$home/.config
         xfconf=$config/xfce4/xfconf/xfce-perchannel-xml
-        dpkg=$DPKG_ROOT/var/lib/dpkg
         status=0
         timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "CARAMOS_XFCONF=$xfconf" "CARAMOS_CONFIG=$config" \
-            "CARAMOS_DPKG=$dpkg" CARAMOS_WHEN=now sh -c "$program" < /dev/null || status=$?
+            "CARAMOS_DPKG=$DPKG_ADMINDIR" CARAMOS_WHEN=now sh -c "$program" < /dev/null || status=$?
         case $status in
             0) continue ;;
             10) caramos_log "xfce: $name starts from Mint's panel and theme; the old files end in .caramos-removed" ;;
@@ -161,20 +161,18 @@ PROGRAM
                 continue
                 ;;
         esac
+        # The unit that an earlier purge in this session made is still there (its file goes with it): it does the work.
         bus=$DPKG_ROOT/run/user/$uid/bus
-        if [ -S "$bus" ]; then
-            # systemd-run refuses the name when an earlier purge in this session made the unit: that one does the work.
+        unit=caramos-xfce-after-removal
+        if [ -S "$bus" ] && [ ! -e "$DPKG_ROOT/run/user/$uid/systemd/transient/$unit.service" ]; then
             # shellcheck disable=SC2016 # systemd puts in ${CARAMOS_PROGRAM}, as one word.
             timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "XDG_RUNTIME_DIR=$DPKG_ROOT/run/user/$uid" \
                 "DBUS_SESSION_BUS_ADDRESS=unix:path=$bus" systemd-run --user --quiet --collect --no-block \
-                --unit=caramos-xfce-after-removal --setenv="CARAMOS_PROGRAM=$program" \
+                --unit="$unit" --setenv="CARAMOS_PROGRAM=$program" \
                 --setenv="CARAMOS_XFCONF=$xfconf" --setenv="CARAMOS_CONFIG=$config" \
-                --setenv="CARAMOS_DPKG=$dpkg" --setenv=CARAMOS_WHEN=later \
+                --setenv="CARAMOS_DPKG=$DPKG_ADMINDIR" --setenv=CARAMOS_WHEN=later \
                 -p RemainAfterExit=yes -p Before=dbus.service -p 'ExecStop=-sh -c ${CARAMOS_PROGRAM}' \
                 true < /dev/null > /dev/null 2>&1 ||
-                timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "XDG_RUNTIME_DIR=$DPKG_ROOT/run/user/$uid" \
-                    "DBUS_SESSION_BUS_ADDRESS=unix:path=$bus" systemctl --user --quiet is-active \
-                    caramos-xfce-after-removal.service < /dev/null > /dev/null 2>&1 ||
                 caramos_log "xfce: $name is logged in, and nothing could be set up to do the same again when that session ends"
         fi
     done || true

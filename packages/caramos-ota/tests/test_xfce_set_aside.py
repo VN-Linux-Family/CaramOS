@@ -31,10 +31,23 @@ MINT_PLUGINS = {1: "whiskermenu", 2: "showdesktop", 3: "launcher", 4: "launcher"
                 7: "separator", 8: "systray", 9: "notification-plugin", 10: "xapp-status-plugin",
                 11: "power-manager-plugin", 12: "pulseaudio", 13: "clock", 14: "separator"}
 MINT_LAUNCHERS = {3: "firefox", 4: "xfce4-terminal", 5: "thunar"}
+# The favourites of Mint's menu (mint-artwork 1.9.3, xfce4/panel/whiskermenu-1.rc), and those that CaramOS has: without
+# Thunderbird and Rhythmbox (scripts/packages.sh), xed under that name, and with the Software Manager hidden.
+MINT_FAVOURITES = ("firefox", "thunderbird", "pix", "org.gnome.Rhythmbox3", "org.gnome.Calculator", "xed", "mintinstall",
+                   "xfce4-taskmanager")
+SHOWN_FAVOURITES = ("firefox", "pix", "org.gnome.Calculator", "xfce4-taskmanager")
+MENU = '<property name="plugin-1" type="empty"/>'
 
 
 def ids(numbers) -> str:
     return "".join(f'<value type="int" value="{n}"/>' for n in numbers)
+
+
+def favourites(names) -> tuple[str, str]:
+    """The change of the panel file when Whisker has written its favourites."""
+    values = "".join(f'<value type="string" value="{name}.desktop"/>' for name in names)
+    return MENU, (f'<property name="plugin-1" type="empty"><property name="favorites" type="array">{values}</property>'
+                  "</property>")
 
 
 def mint_panel() -> str:
@@ -54,6 +67,7 @@ DEFAULT_PANEL = """<?xml version="1.0" encoding="UTF-8"?>
   <property name="panels" type="array">
     <value type="int" value="1"/>
     <property name="panel-1" type="empty">
+      <property name="size" type="uint" value="48"/>
       <property name="plugin-ids" type="array">
         <value type="int" value="1"/>
         <value type="int" value="2"/>
@@ -79,13 +93,19 @@ class SetAsideCase(unittest.TestCase):
         mint = self.tmp / "mint"
         (mint / CHANNELS).mkdir(parents=True)
         (mint / CHANNELS / "xfce4-panel.xml").write_text(mint_panel(), encoding="utf-8")
-        self.plugins, self.apps = self.tmp / "plugins", self.tmp / "applications"
-        self.plugins.mkdir()
-        self.apps.mkdir()
+        (mint / "xfce4/panel").mkdir()
+        (mint / "xfce4/panel/whiskermenu-1.rc").write_text(
+            "item-icon-size=2\nfavorites=" + ",".join(f"{name}.desktop" for name in MINT_FAVOURITES) + "\n",
+            encoding="utf-8")
+        data = self.tmp / "share"
+        self.plugins, self.apps, self.hiding = self.tmp / "plugins", data / "applications", self.tmp / "hides/applications"
+        for folder in (self.plugins, self.apps, self.hiding):
+            folder.mkdir(parents=True)
         for name in {"docklike", *MINT_PLUGINS.values()}:
             (self.plugins / f"{name}.desktop").write_text("[Xfce Panel]\n", encoding="utf-8")
-        for name in MINT_LAUNCHERS.values():
+        for name in {*MINT_LAUNCHERS.values(), *SHOWN_FAVOURITES, "mintinstall"}:
             (self.apps / f"{name}.desktop").write_text("[Desktop Entry]\n", encoding="utf-8")
+        (self.hiding / "mintinstall.desktop").write_text("[Desktop Entry]\nNoDisplay=true\n", encoding="utf-8")
         (self.config / CHANNELS).mkdir(parents=True)
         (self.config / "caramos/look").mkdir(parents=True)
         self.active = self.config / "caramos/look/active.json"
@@ -95,7 +115,8 @@ class SetAsideCase(unittest.TestCase):
             patch = mock.patch.object(self.xfce, name, value, create=True)
             patch.start()
             self.addCleanup(patch.stop)
-        environment = mock.patch.dict(os.environ, {"HOME": str(self.home), "XDG_CONFIG_DIRS": f"{self.system}:{mint}"})
+        environment = mock.patch.dict(os.environ, {"HOME": str(self.home), "XDG_CONFIG_DIRS": f"{self.system}:{mint}",
+                                                   "XDG_DATA_DIRS": f"{self.hiding.parent}:{data}"})
         environment.start()
         self.addCleanup(environment.stop)
         os.environ.pop("XDG_CONFIG_HOME", None)
@@ -155,7 +176,7 @@ class BarsTests(SetAsideCase):
 
     def test_what_the_panel_writes_by_itself(self) -> None:
         """The tray's list of icons it saw, the players, the programs opened last, a plugin or a program that is not
-        installed, a value equal to the default."""
+        installed, a value equal to Mint's default, or to CaramOS's: that one changes nothing on CaramOS's bars."""
         tray = '<property name="show-frame" type="empty"/>'
         ids_empty = '<property name="plugin-ids" type="empty"/>'
         (self.plugins / "xapp-status-plugin.desktop").unlink()
@@ -163,11 +184,11 @@ class BarsTests(SetAsideCase):
         for name, change in (
             ("tray", (tray, tray + '<property name="known-legacy-items" type="array">'
                                    '<value type="string" value="networkmanager applet"/></property>')),
-            ("menu", ('<property name="plugin-1" type="empty"/>',
-                      '<property name="plugin-1" type="empty"><property name="recent" type="array">'
-                      '<value type="string" value="nemo.desktop"/></property></property>')),
+            ("menu", (MENU, '<property name="plugin-1" type="empty"><property name="recent" type="array">'
+                            '<value type="string" value="nemo.desktop"/></property></property>')),
             ("plugin gone", (ids_empty, f'<property name="plugin-ids" type="array">{ids(without)}</property>')),
             ("same size", ('<property name="size" type="empty"/>', '<property name="size" type="uint" value="32"/>')),
+            ("CaramOS's size", ('<property name="size" type="empty"/>', '<property name="size" type="uint" value="48"/>')),
         ):
             with self.subTest(name):
                 self.set_aside()
@@ -182,6 +203,28 @@ class BarsTests(SetAsideCase):
             self.mint_login()
             (self.apps / "thunar.desktop").unlink()
             self.assertEqual(self.reason(), self.xfce.SET_ASIDE)
+
+    def test_a_click_on_mints_start_button(self) -> None:
+        """Whisker then writes Mint's favourites without those it cannot show: not installed, or hidden by CaramOS."""
+        self.set_aside()
+        self.mint_login(favourites(SHOWN_FAVOURITES))
+        self.assertEqual(self.reason(), self.xfce.SET_ASIDE)
+        # Hidden since CaramOS is back: Mint's menu still had the Software Manager.
+        self.mint_login(favourites([name for name in MINT_FAVOURITES if name in {*SHOWN_FAVOURITES, "mintinstall"}]))
+        self.assertEqual(self.reason(), self.xfce.SET_ASIDE)
+        with mock.patch.object(self.xfce, "reset") as reset:
+            self.xfce.drop_favourites()
+        reset.assert_called_once_with(self.xfce.PANEL, "/plugins/plugin-1/favorites")
+        # The Software Manager can be shown, and is not there: somebody took it out.
+        (self.hiding / "mintinstall.desktop").unlink()
+        self.mint_login(favourites(SHOWN_FAVOURITES))
+        self.assertIsNone(self.reason())
+        (self.home / ".local/share/applications").mkdir(parents=True)  # hidden by the person: Whisker drops it too
+        (self.home / ".local/share/applications/mintinstall.desktop").write_text("[Desktop Entry]\nHidden = true\n",
+                                                                                 encoding="utf-8")
+        self.assertEqual(self.reason(), self.xfce.SET_ASIDE)
+        (Path(self.xfce.MINT_XDG) / "xfce4/panel/whiskermenu-1.rc").unlink()  # nothing to compare with
+        self.assertIsNone(self.reason())
 
     def test_what_the_panel_writes_on_caramos_bars(self) -> None:
         """xfconfd writes five seconds after a change, so on a slow computer the login step may find what the panel
@@ -210,21 +253,37 @@ class BarsTests(SetAsideCase):
         """Anything a person changed on Mint's bar, or that may be a person's: no part of the panel is touched."""
         ids_empty = '<property name="plugin-ids" type="empty"/>'
         order = [2, 1, *MINT_IDS[2:]]
-        for name, change in (
+        own = '<property name="plugin-15" type="string" value="clock"/>'
+        for name, *changes in (
             ("height", ('<property name="size" type="empty"/>', '<property name="size" type="uint" value="40"/>')),
             ("a plugin taken out", (ids_empty, f'<property name="plugin-ids" type="array">{ids(MINT_IDS[:-1])}</property>')),
             ("another order", (ids_empty, f'<property name="plugin-ids" type="array">{ids(order)}</property>')),
-            ("a plugin added", (ids_empty, f'<property name="plugin-ids" type="array">{ids([*MINT_IDS, 15])}</property>')),
-            ("pinned in the menu", ('<property name="plugin-1" type="empty"/>',
-                                    '<property name="plugin-1" type="empty"><property name="favorites" type="array">'
-                                    '<value type="string" value="nemo.desktop"/></property></property>')),
+            ("a plugin added", (ids_empty, f'<property name="plugin-ids" type="array">{ids([*MINT_IDS, 15])}</property>'),
+             ('<property name="plugin-14" type="empty"/>', f'<property name="plugin-14" type="empty"/>{own}')),
+            ("pinned in the menu", favourites([*SHOWN_FAVOURITES, "nemo"])),
+            ("taken out of the menu", favourites([name for name in SHOWN_FAVOURITES if name != "pix"])),
+            ("another order in the menu", favourites(reversed(SHOWN_FAVOURITES))),
+            ("fewer last programs in the menu",
+             (MENU, '<property name="plugin-1" type="empty"><property name="recent-items-max" type="int" value="3"/>'
+                    "</property>")),
             ("a launcher emptied", ('<value type="string" value="17980150811.desktop"/>', "")),
             ("a launcher of another program", ("17980150811", "17980150812")),
         ):
             with self.subTest(name):
                 self.set_aside()
-                self.mint_login(change)
+                self.mint_login(*changes)
                 self.assertIsNone(self.reason())
+
+    def test_a_persons_bar_that_cannot_work_is_repaired(self) -> None:
+        """Mint's numbers mean other plugins once CaramOS is back, so a bar with another list can come out without a
+        Start button. That is mended as at any other time, with a notice and Hoàn tác."""
+        for name, numbers, reason in (("no Start", MINT_IDS[1:], "no Start"),
+                                      ("nobody knows 99", [*MINT_IDS, 99], "a plugin that is not installed")):
+            with self.subTest(name):
+                self.set_aside()
+                self.mint_login(('<property name="plugin-ids" type="empty"/>',
+                                 f'<property name="plugin-ids" type="array">{ids(numbers)}</property>'))
+                self.assertEqual(self.reason(), reason)
 
     def test_bars_that_cannot_be_told_apart_stay(self) -> None:
         self.set_aside()
@@ -280,6 +339,7 @@ class LoginTests(SetAsideCase):
         self.assertEqual(execv.call_args.args[1][-2:], [str(APP / "engine.py"), "session"])
 
     def test_the_engine_puts_on_every_part(self) -> None:
+        self.set_aside()
         engine = vendored("engine")
         calls = []
         with mock.patch.object(engine, "ACTIVE", self.active), \
@@ -288,12 +348,19 @@ class LoginTests(SetAsideCase):
                 mock.patch.object(engine, "desktop", return_value="xfce"), \
                 mock.patch.dict("sys.modules", {"xfce": self.xfce}), \
                 mock.patch.object(engine.subprocess, "Popen"), \
+                mock.patch.object(self.xfce, "reset", side_effect=lambda *a: calls.append(a)), \
                 mock.patch.object(engine, "run", side_effect=lambda *a, **k: calls.append(k)):
             # xfconfd is not asked here: the first answer is the login's, the second the one after the repair.
             with mock.patch.object(self.xfce, "bars_broken", side_effect=[(self.xfce.SET_ASIDE, {}), (None, {})]):
                 self.assertTrue(engine.repair())
             # The wallpaper was not set aside: another one now is somebody's choice.
-            self.assertEqual(calls[-1]["hand"], ("wallpaper",))
+            self.assertEqual([call["hand"] for call in calls], [("wallpaper",)])
+            # Whisker's list of Mint's favourites goes first, so the look's menu has CaramOS's.
+            self.mint_login(favourites(SHOWN_FAVOURITES))
+            with mock.patch.object(self.xfce, "bars_broken", side_effect=[(self.xfce.SET_ASIDE, {}), (None, {})]):
+                self.assertTrue(engine.repair())
+            self.assertEqual(calls[1], (self.xfce.PANEL, "/plugins/plugin-1/favorites"))
+            self.assertEqual((len(calls), calls[2]["hand"]), (3, ("wallpaper",)))
             # Icons picked on Mint's desktop since the removal: the account's file has them.
             (self.config / CHANNELS / "xsettings.xml").write_text(
                 '<channel name="xsettings" version="1.0"><property name="Net" type="empty">'
@@ -303,7 +370,13 @@ class LoginTests(SetAsideCase):
             with mock.patch.object(self.xfce, "bars_broken", side_effect=[(self.xfce.SET_ASIDE, {}), (None, {})]):
                 self.assertTrue(engine.repair())
             self.assertEqual(calls[-1]["hand"], ("wallpaper", "icons"))
-            # A bar broken some other way keeps what somebody changed by hand.
+            # A person's bar that cannot work, on Mint's list of favourites: the list stays, the look's pointer comes back.
+            count = len(calls)
+            with mock.patch.object(self.xfce, "bars_broken", side_effect=[("no Start", {}), (None, {})]):
+                self.assertTrue(engine.repair())
+            self.assertEqual([call["hand"] for call in calls[count:]], [("wallpaper", "icons")])
+            # Bars that broke with the look in use: everything that somebody changed by hand stays.
+            os.utime(self.active, (time.time() + 5, time.time() + 5))
             with mock.patch.object(self.xfce, "bars_broken", side_effect=[("no Start", {}), (None, {})]):
                 self.assertTrue(engine.repair())
             self.assertEqual(calls[-1]["hand"], engine.HAND)

@@ -1842,6 +1842,7 @@ APPS = pathlib.Path("/usr/share/applications")
 # What Mint's plugins write by themselves: the icons the tray saw, the players, the programs opened last (Whisker).
 PLUGIN_NOTES = re.compile(r"/plugins/plugin-\d+/(?:known-items|known-legacy-items|known-players|recent)")
 LAUNCHER_ITEMS = re.compile(r"/plugins/plugin-(\d+)/items")
+FAVOURITES = re.compile(r"/plugins/plugin-(\d+)/favorites")
 
 
 def set_aside_at_removal():
@@ -1893,6 +1894,34 @@ def written_by_the_panel(prop, value, defaults):
         value, default, lambda i: (PLUGINS / f"{defaults.get(f'/plugins/plugin-{i}')}.desktop").is_file())
 
 
+def program_shown(entry):
+    """Whether the menus show a program: its first entry in XDG's folders counts, and CaramOS hides some of Mint's
+    programs with an entry of its own in an earlier folder."""
+    data = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    for folder in (HOME / ".local/share", *(pathlib.Path(d) for d in data.split(":") if d)):
+        try:
+            text = (folder / "applications" / entry).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        return not re.search(r"^(?:NoDisplay|Hidden)\s*=\s*true\s*$", text, re.MULTILINE | re.IGNORECASE)
+    return False
+
+
+def favourites_of_mint(prop, value):
+    """Whether these are the favourites of Mint's menu but for programs it cannot show: when Whisker opens, it writes
+    the list without those by itself. CaramOS's image has no Thunderbird and no Rhythmbox, so the first click on Mint's
+    Start button does it."""
+    m = FAVOURITES.fullmatch(prop)
+    if not m or not isinstance(value, list):
+        return False
+    try:
+        rc = (pathlib.Path(MINT_XDG) / f"xfce4/panel/whiskermenu-{m.group(1)}.rc").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    line = re.search(r"^favorites=(.*)$", rc, re.MULTILINE)
+    return bool(line) and only_missing(value, line.group(1).split(","), program_shown)
+
+
 def bars_untouched():
     """Whether nobody changed the account's bars: no panel file, or one with nothing but what xfce4-panel wrote by
     itself, on Linux Mint's bars or since then on CaramOS's. False when it cannot tell: a person's bars are never
@@ -1907,8 +1936,21 @@ def bars_untouched():
     except (OSError, SyntaxError):
         return False
     ours = xml_defaults(PANEL)
-    return all(PLUGIN_NOTES.fullmatch(prop) or written_by_the_panel(prop, value, mint) or
-               written_by_the_panel(prop, value, ours) for prop, value in own.items())
+    return all(PLUGIN_NOTES.fullmatch(prop) or favourites_of_mint(prop, value) or
+               written_by_the_panel(prop, value, mint) or written_by_the_panel(prop, value, ours)
+               for prop, value in own.items())
+
+
+def drop_favourites():
+    """The favourites that Whisker wrote on Mint's bars go before the look comes back (bars_untouched()): the look's
+    Start menu has CaramOS's again."""
+    try:
+        own = xml_values(config_home(), PANEL)
+    except (OSError, SyntaxError):
+        return
+    for prop in own:
+        if FAVOURITES.fullmatch(prop):
+            reset(PANEL, prop)
 
 
 def picked_since_removal():
@@ -1925,16 +1967,13 @@ def picked_since_removal():
 
 def bars_broken(values=None):
     """Why the bars are broken, or None: no bar, no Start, no dock or window list, or a plugin that is not installed,
-    or the bars set aside when CaramOS was removed (SET_ASIDE) and nobody made others since. Anything else is the
+    or the bars set aside when CaramOS was removed (SET_ASIDE) and nobody changed Mint's since. Anything else is the
     person's own change. values: xml_channel("xfce4-panel") instead of asking xfconfd. -> (reason, the bars as they
     are, for put_bars_back())."""
     now = panels_now(values.get if values is not None else None)
     before = {"panels": {str(n): ids for n, ids in now.items()}}
-    if set_aside_at_removal():
-        if bars_untouched():
-            return SET_ASIDE, before
-        if any(now.values()):  # the person's bars since the removal, whatever they hold
-            return None, before
+    if set_aside_at_removal() and bars_untouched():
+        return SET_ASIDE, before
     if not any(now.values()):
         return "no bar", before
     types = plugin_types(values)

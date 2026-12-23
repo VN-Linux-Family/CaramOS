@@ -347,6 +347,19 @@ class PurgeTests(RemovalCase):
             # the same bytes: the copy that is there already is this one
             "xsettings.xml.caramos-removed": LAYER_SETTINGS})
 
+    def test_a_copy_that_is_the_same_gets_the_time_of_this_purge(self) -> None:
+        """CaramOS Looks builds the look again when a copy is newer than the look (customize/xfce.py,
+        set_aside_at_removal()): also after a second purge, when xfconfd had written the same file again."""
+        home = self.new_look()
+        copy = home / CHANNELS / "xfce4-panel.xml.caramos-removed"
+        copy.write_text(LOOK_PANEL, encoding="utf-8")
+        file = (home / CHANNELS / "xfce4-panel.xml").stat()
+        before = copy.stat().st_ctime_ns
+        self.purge()
+        self.assertEqual([path.name for path in home.rglob("xfce4-panel.xml*")], [copy.name])
+        self.assertEqual(copy.stat().st_ino, file.st_ino)
+        self.assertGreater(copy.stat().st_ctime_ns, before)
+
     def test_remove_and_upgrade_change_nothing(self) -> None:
         home = self.new_look()
         before = self.files(home)
@@ -479,13 +492,17 @@ class OpenSessionTests(RemovalCase):
         self.assertFalse((home / CHANNELS / "xfce4-panel.xml").exists())
 
     def test_a_second_purge_in_one_session(self) -> None:
-        """systemd-run refuses a name that is in use; the unit that is there does the work."""
+        """The unit of the first purge is still there, as systemd's own file says: it does the work, and systemd-run,
+        which would refuse a name that is in use, is not asked again."""
         self.new_look()
         self.bus(1001)
-        self.stub("systemd-run", "exit 1\n")
-        self.stub("systemctl", '[ "$*" = "--user --quiet is-active caramos-xfce-after-removal.service" ]\n')
+        units = self.root.base / "run/user/1001/systemd/transient"
+        units.mkdir(parents=True)
+        (units / "caramos-xfce-after-removal.service").write_text("[Service]\n", encoding="utf-8")
         result = self.purge()
+        self.assertIn("xfce: lan starts from Mint's panel and theme", result.stdout)
         self.assertNotIn("nothing could be set up", result.stdout)
+        self.assertFalse(self.started.exists())
 
     def test_an_account_without_our_files_gets_no_unit(self) -> None:
         self.account("caram", 1000, {f"{CHANNELS}/xfce4-panel.xml": OWN_PANEL})
@@ -497,7 +514,6 @@ class OpenSessionTests(RemovalCase):
         self.new_look()
         self.bus(1001)
         self.stub("systemd-run", "exit 1\n")
-        self.stub("systemctl", "exit 3\n")
         result = self.purge()
         self.assertIn("xfce: lan is logged in, and nothing could be set up", result.stdout)
 

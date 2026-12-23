@@ -187,6 +187,11 @@ BOOT_UNIT = "caramos-ota-boot-update.service"
 BOOT_FLAG = STATE_DIR / "boot-update-pending"
 BOOT_GAVE_UP = STATE_DIR / "boot-update-gave-up"
 BOOT_TRIES = 3
+# handover.BEGUN, for when that module cannot be loaded: the unit starts while it is there too.
+HANDOVER_BEGUN = STATE_DIR / "handover-begun"
+# Under this level on battery, a start does not repair a handover that a cut left (first_repair): the files that it set
+# aside come back all the same.
+REPAIR_BATTERY = 10
 BOOT_MINUTES = 15            # no migration starts later; the unit's TimeoutStartSec is the last resort
 NETWORK_WAIT_SECONDS = 30       # wired and saved Wi-Fi connect within 5 to 15 seconds of a start
 APT_WAIT_SECONDS = 60        # Ubuntu's apt-daily may refresh its lists right after the computer starts
@@ -204,6 +209,7 @@ BOOT_TEXTS = {
         "once": "Việc này diễn ra một lần duy nhất trên máy dùng CaramOS cũ. Xong lần này, bạn sẽ không gặp lại màn "
                 "hình này nữa.",
         "done": "Đã cập nhật xong CaramOS.",
+        "handover": "Đang cập nhật CaramOS. Có máy mất 10 phút. Đừng tắt máy.",
     },
     "en": {
         "preparing": "Getting ready to update CaramOS. Do not turn off the computer.",
@@ -211,6 +217,7 @@ BOOT_TEXTS = {
         "once": "This happens only once, on computers with an older CaramOS. When it is done, you will not see this "
                 "screen again.",
         "done": "CaramOS is up to date.",
+        "handover": "Updating CaramOS. On some computers this takes 10 minutes. Do not turn it off.",
     },
 }
 
@@ -963,12 +970,163 @@ def run() -> int:
     return install(update, plan, release_info)
 
 
-def boot_run() -> int:
-    """`caramos-ota --boot-update` (BOOT_UNIT, at a start while BOOT_FLAG is there, before anyone can log in)."""
+# A handover cut at a start ------------------------------------------------------------------------
 
+
+def _load_handover():
+    """caramos_ota.handover, loaded inside the call: a broken one must not stop the self-update that brings its fix."""
+
+    from . import handover
+
+    return handover
+
+
+def handover_begun() -> bool:
+    """handover.begun(); when that module cannot be loaded or fails, whether its record (HANDOVER_BEGUN) is there."""
+
+    try:
+        return bool(_load_handover().begun())
+    except Exception as error:  # noqa: BLE001 - the record alone answers then
+        log_warn(f"Handover: cannot tell whether it has begun ({error or type(error).__name__}); its record answers")
+        return os.path.lexists(HANDOVER_BEGUN)
+
+
+def handover_unfinished() -> bool:
+    """A handover has begun and dpkg has not configured all of its packages: one of caramos-desktop's packages of this
+    release or caramos-artwork is unfinished, or a package that the begun record asked for is not there. Only the names
+    of the record count: an older record keeps the specs of its own release. True when dpkg cannot tell. Never
+    raises."""
+
+    try:
+        handover = _load_handover()
+    except Exception as error:  # noqa: BLE001
+        log_warn(f"Handover: its module cannot be loaded ({error or type(error).__name__}); its record answers")
+        return os.path.lexists(HANDOVER_BEGUN)
+    try:
+        if not handover.begun():
+            return False
+        asked = set()
+        record = handover.begun_record()
+        specs = record.get("asked") if isinstance(record, dict) else None
+        if isinstance(specs, list):
+            from .release_packages import valid_name
+
+            asked = {spec.partition("=")[0] for spec in specs
+                     if isinstance(spec, str) and valid_name(spec.partition("=")[0])}
+        try:
+            names = set(handover.release_packages.load().with_this_release)
+        except Exception as error:  # noqa: BLE001 - the names that handover.begun() uses then
+            log_warn(f"Handover: {error or type(error).__name__}; looking at the caramos-desktop packages by name")
+            names = {handover.COMMON, handover.BRANDING, *(f"caramos-{kind}-{name}" for kind in ("desktop", "settings")
+                                                            for name in handover.EDITIONS)}
+        states = handover._states([*names, *asked, handover.ARTWORK])
+        if any(handover._unfinished(status) for status in states.values()):
+            return True
+        return any(not handover._present(states.get(name)) for name in asked)
+    except Exception as error:  # noqa: BLE001 - a repair that finds nothing costs seconds
+        log_warn(f"Handover: cannot tell which packages are unfinished ({error or type(error).__name__})")
+        return True
+
+
+def finish_ended_handover() -> bool:
+    """The handover's record is still there though its done marker is (a cut right after the marker): delete it, so
+    that the unit no longer starts for it. True when it did."""
+
+    try:
+        handover = _load_handover()
+        if not os.path.lexists(handover.BEGUN):
+            return False
+        from caramos_ota_update import seed
+
+        if not seed.runs_on_packages():
+            return False
+        handover.finished()
+    except Exception as error:  # noqa: BLE001
+        log_warn(f"Handover: its record was not removed ({error or type(error).__name__})")
+        return False
+    log_info("Handover: done; its record of the begun install is removed")
+    return True
+
+
+def _put_back(when: str) -> None:
+    """unfinished.put_back(), without asking whether apt is busy: the login screen comes next."""
+
+    try:
+        from . import unfinished
+
+        unfinished.put_back(unfinished.ROOT)
+    except Exception as error:  # noqa: BLE001
+        log_warn(f"Update at start-up: set-aside files not put back {when} ({error or type(error).__name__})")
+
+
+def _guarded_repair() -> None:
+    """cli.repair_unfinished() with the files apt has, while the guard of install() at a start watches: a package's
+    script whose systemctl waits for this start itself is let go (caramos_ota_update.boot_guard). A guard that cannot
+    be loaded or started is a line in the log; the repair runs all the same."""
+
+    from .cli import repair_unfinished
+
+    guard = None
+    try:
+        from caramos_ota_update.boot_guard import BootGuard
+
+        watching = BootGuard(log_warn)
+        watching.watch()
+        guard = watching
+    except Exception as error:  # noqa: BLE001
+        log_warn(f"Update at start-up: the repair runs without its guard ({error or type(error).__name__})")
+    try:
+        repair_unfinished(downloaded_only=True)
+    finally:
+        if guard is not None:
+            guard.stop()
+
+
+def first_repair() -> None:
+    """The first thing of every start (boot_run; design 4.5, H15). A cut inside the handover's install leaves files of
+    the input method and of dconf at <file>.caramos-adopt only, and the login screen comes next. So: the set-aside
+    files get a copy under their own names; then, when a handover has begun, dpkg has not configured all of its
+    packages and the battery is not under REPAIR_BATTERY %, the repair with the files apt has (no network), and the
+    copies once more for what it left missing. Nothing in a live session or under overlayroot. It asks nothing else:
+    not the setting, the flag, the count of tries, the room, the network or the last failure. Never raises."""
+
+    try:
+        if live_session() or overlay_root():
+            return
+    except Exception as error:  # noqa: BLE001
+        log_warn(f"Update at start-up: {error or type(error).__name__}")
+    _put_back("before the repair")
+    try:
+        if not handover_unfinished():
+            return
+        if battery_low(minimum=REPAIR_BATTERY):
+            log_info(f"Update at start-up: the handover is unfinished; not repaired on battery under {REPAIR_BATTERY}%")
+            return
+        log_info("Update at start-up: the handover is unfinished; repairing it with the files apt has")
+        boot_message(boot_screen(system_language(), "handover"))
+        if not wait_for_apt():
+            log_info("Update at start-up: another program is installing software; the repair waits for the next "
+                     "start")
+        else:
+            _guarded_repair()
+    except Exception as error:  # noqa: BLE001 - the login screen comes next whatever happened
+        log_warn(f"Update at start-up: the handover was not repaired ({error or type(error).__name__})")
+    _put_back("after the repair")
+
+
+def boot_run() -> int:
+    """`caramos-ota --boot-update` (BOOT_UNIT, at a start while BOOT_FLAG or the handover's record is there, before
+    anyone can log in). first_repair() first, whatever comes after it."""
+
+    first_repair()
     flag = read_boot_flag()
+    if flag is None:
+        if finish_ended_handover() or not handover_begun():
+            clear_boot_flag()
+            return EXIT_OK
+        flag = {}   # the unit started for the handover's record: no start has counted yet
     waiting = _waiting_update(at_start=True)
-    if flag is None or waiting is None:
+    if waiting is None:
         clear_boot_flag()
         return EXIT_OK
     state, update, release_info, plan = waiting

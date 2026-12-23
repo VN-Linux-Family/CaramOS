@@ -4,9 +4,14 @@
 # file then; this runs only while it is there, before the login screen and before any other login
 # (systemd-user-sessions), with a line under the start-up animation. No migration starts after 15 minutes: the rest
 # runs at the next start, and after three starts the Update Center offers what is left.
+# It also runs while the handover to the packages has begun and not ended (/var/lib/caramos-ota/handover-begun): after
+# a power cut inside that install, the files of the input method that the packages set aside get their names back
+# before the login screen, and the install is repaired from the files apt has (auto_update.first_repair).
 [Unit]
 Description=CaramOS: install the update that waited for nobody to be logged in
-ConditionPathExists=/var/lib/caramos-ota/boot-update-pending
+# Either file ("|"); the kernel's command line always.
+ConditionPathExists=|/var/lib/caramos-ota/boot-update-pending
+ConditionPathExists=|/var/lib/caramos-ota/handover-begun
 ConditionKernelCommandLine=!boot=casper
 # NetworkManager has started (systemd-user-sessions waits for network.target anyway, so a start without the flag
 # waits for nothing more). The daily check and the automatic update wait for this one, and so does the `dconf update`

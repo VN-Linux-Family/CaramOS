@@ -66,10 +66,18 @@ At the next start (boot_run)
     and BOOT_UNIT runs `caramos-ota --boot-update` at the next start, after NetworkManager starts and before the login
     screen or any other login (systemd-user-sessions): nobody can be logged in. A line under the start-up animation
     says "Đang cập nhật CaramOS … Đừng tắt máy" with the steps done (Plymouth's two-step theme). Network within
-    NETWORK_WAIT_SECONDS or nothing; no migration starts after BOOT_MINUTES (caramos_ota_update.runner.DEADLINE_ENV),
-    the rest runs at the next start; after BOOT_TRIES starts without the update finished, the Update Center offers it
-    and starts leave it alone (BOOT_GAVE_UP). The other reasons to wait count at the start too (a metered connection,
-    the battery, ...), except open desktops.
+    NETWORK_WAIT_SECONDS or nothing; no migration starts later than BOOT_MINUTES after the start began
+    (caramos_ota_update.runner.DEADLINE_ENV), the rest runs at the next start; after BOOT_TRIES starts without the
+    update finished, the Update Center offers it and starts leave it alone (BOOT_GAVE_UP). The other reasons to wait
+    count at the start too (a metered connection, the battery, ...), except open desktops.
+
+    The handover's step needs no network: its packages were downloaded in the daytime. So when it is all that is left,
+    a start installs it alone from those files (`--offline`), or says nothing when they are gone. When its installation
+    has begun, a cut left the computer between two worlds: first_repair() comes first, then the step alone, held by
+    little (skip_reason's begun) and also with automatic updates off; the other changes only when it has ended. One
+    limit, BOOT_MINUTES, holds for all of a start, the repair included, and one start is one try, also when the step
+    waited after the message; a daily check in between keeps the count. After BOOT_TRIES of them a start does
+    first_repair() only; the daily check goes on trying.
 
 Telling the users
     The result goes to RESULT_FILE, which everyone can read. Each user's caramos-ota-auto-update-notify.path (a
@@ -89,6 +97,7 @@ import signal
 import struct
 import subprocess
 import tempfile
+import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -97,7 +106,7 @@ from pathlib import Path
 from typing import Any
 
 from .constants import (EXIT_APT, EXIT_APT_BUSY, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_PENDING, EXIT_REPO,
-                        LOCK_FILE, STATE_DIR)
+                        LOCK_FILE, STATE_DIR, TOOL_VERSION)
 from .diskspace import MIB, Needs, Shortage, detail as diskspace_detail, shortages
 from .logging_utils import log_error, log_info, log_warn, now_iso
 
@@ -201,6 +210,12 @@ BOOT_UNIT = "caramos-ota-boot-update.service"
 BOOT_FLAG = STATE_DIR / "boot-update-pending"
 BOOT_GAVE_UP = STATE_DIR / "boot-update-gave-up"
 BOOT_TRIES = 3
+# While first_repair() repairs: {"engine": this caramos-ota, "at": ...}. Still there at the next start: that repair
+# never ended.
+BOOT_REPAIR = STATE_DIR / "boot-repair-begun"
+# Given to the handover's step at a start whose first repair was left out or did not end in its time: the step
+# (cli.do_offline_step) does not start the same repair again.
+NO_REPAIR_ENV = "CARAMOS_OTA_NO_REPAIR"
 # handover.BEGUN, for when that module cannot be loaded: the unit starts while it is there too.
 HANDOVER_BEGUN = STATE_DIR / "handover-begun"
 # Under this level on battery, a start does not repair a handover that a cut left (first_repair): the files that it set
@@ -208,6 +223,8 @@ HANDOVER_BEGUN = STATE_DIR / "handover-begun"
 REPAIR_BATTERY = 10
 BOOT_MINUTES = 15            # no migration starts later; the unit's TimeoutStartSec is the last resort
 NETWORK_WAIT_SECONDS = 30       # wired and saved Wi-Fi connect within 5 to 15 seconds of a start
+# The handover's step installs without a network; with one it can hear that the rollout was stopped since the last check.
+ROLLOUT_WAIT_SECONDS = 10
 APT_WAIT_SECONDS = 60        # Ubuntu's apt-daily may refresh its lists right after the computer starts
 PROGRESS_SECONDS = 2
 PLYMOUTH = "plymouth"
@@ -551,12 +568,14 @@ def has_failed(last: dict[str, Any]) -> bool:
 
 
 def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start: bool = False,
-                begun: bool = False, step: Any = None) -> tuple[str, str] | None:
+                begun: bool = False, step: Any = None, offline: bool = False) -> tuple[str, str] | None:
     """(reason, detail for the log) when the update must wait; None when it can install now.
 
     at_start: the update at a start, before anyone can log in, so open desktops do not count, and APT gets a minute to
     finish what Ubuntu's apt-daily started. step: the handover's step when it is in the update (failed_before).
-    begun: its installation has begun, so it is tried again whatever became of the last try.
+    begun: its installation has begun, so it is tried again whatever became of the last try; at a start only what makes
+    it impossible counts then, and a battery under REPAIR_BATTERY %. offline: nothing is downloaded, so a metered
+    connection does not count.
     """
 
     if live_session():
@@ -569,7 +588,9 @@ def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start
         return OTA_BUSY, "another caramos-ota run holds the lock"
     if apt_busy() and not (at_start and wait_for_apt()):
         return APT_BUSY, "APT or dpkg is busy"
-    if metered():
+    if begun and at_start:
+        return (BATTERY, f"on battery under {REPAIR_BATTERY}%") if battery_low(minimum=REPAIR_BATTERY) else None
+    if not offline and metered():
         return METERED, "the connection is metered"
     if battery_low():
         return BATTERY, f"on battery under {MIN_BATTERY}%"
@@ -667,8 +688,9 @@ def reboot_marker(path: Path | None = None) -> str | None:
 
 def run_upgrade(language: str | None = None, *, environment_extra: dict[str, str] | None = None,
                 progress: Callable[[], None] | None = None,
-                guard: Callable[[], object] | None = None) -> tuple[int, str]:
+                guard: Callable[[], object] | None = None, offline: bool = False) -> tuple[int, str]:
     """`caramos-ota --upgrade --yes --unattended` while a logind lock delays shutting down: (exit code, output).
+    offline: with --offline, the handover's step alone, without a network.
 
     environment_extra goes to the update (the time limit of the update at a start); progress, when given, is called
     every PROGRESS_SECONDS while it runs, and guard with it (the update at a start: caramos_ota_update.boot_guard).
@@ -687,7 +709,7 @@ def run_upgrade(language: str | None = None, *, environment_extra: dict[str, str
     environment = dict(os.environ)
     environment.update(UNATTENDED_ENV)
     environment.update(environment_extra or {})
-    command = [OTA_COMMAND, "--upgrade", "--yes", "--unattended"]
+    command = [OTA_COMMAND, "--upgrade", "--yes", "--unattended", *(["--offline"] if offline else [])]
     try:
         if progress is None:
             result = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -760,16 +782,38 @@ def clear_boot_flag(path: Path | None = None) -> None:
         log_warn(f"Update at start-up: cannot remove {path or BOOT_FLAG} ({exc})")
 
 
-def leave_for_start(update: dict[str, Any]) -> bool:
-    """An update that waited for open desktops installs at the next start (BOOT_FLAG); False when starts gave this
-    update up before (BOOT_GAVE_UP)."""
+def _is_for(noted: dict[str, Any] | None, update: dict[str, Any], begun: bool) -> bool:
+    """BOOT_FLAG or BOOT_GAVE_UP is about this update. For a handover that has begun its release decides: once the
+    changes beside the step have installed, a check finds the same handover under another key."""
 
+    known = str((noted or {}).get("update") or "")
     key = update_key(update)
-    gave_up = _read_json(BOOT_GAVE_UP)
-    if gave_up is not None and gave_up.get("update") == key:
-        return False
+    return known == key or (begun and known.partition(":")[0] == key.partition(":")[0])
+
+
+def _tries(update: dict[str, Any], begun: bool) -> int:
+    """How many starts began installing this update."""
+
     flag = read_boot_flag()
-    tries = int(flag.get("tries") or 0) if flag is not None and flag.get("update") == key else 0
+    return int((flag or {}).get("tries") or 0) if _is_for(flag, update, begun) else 0
+
+
+def _keep_count_or_clear() -> None:
+    """After a try that did not end the update: while a handover has begun, BOOT_FLAG keeps the count of starts, also
+    when the step waits or its preparation fails (a full disk, a held package, /boot read-only), so that after
+    BOOT_TRIES starts the later ones do the repair only. Otherwise nothing is left for a start."""
+
+    if not handover_begun():
+        clear_boot_flag()
+
+
+def leave_for_start(update: dict[str, Any], *, begun: bool = False) -> bool:
+    """An update that waited for open desktops installs at the next start (BOOT_FLAG); False when starts gave this
+    update up before (BOOT_GAVE_UP). begun: it is a handover whose installation has begun (_is_for)."""
+
+    if _is_for(_read_json(BOOT_GAVE_UP), update, begun):
+        return False
+    tries = _tries(update, begun)
     try:
         write_boot_flag(update, tries)
     except OSError as exc:
@@ -869,10 +913,16 @@ def read_result(path: Path | None = None) -> dict[str, Any] | None:
 
 def _waiting_update(at_start: bool):
     """(state, update, release_info, plan) of the update waiting to be installed, or None (logged) when none is or
-    automatic updates are off."""
+    automatic updates are off. At a start a handover that has begun counts all the same, for its step alone: half a
+    handover is finished, whoever started it."""
 
     who = "Update at start-up" if at_start else "Automatic update"
     if not is_enabled():
+        if at_start and handover_begun():
+            left = _update_left(who)
+            if left is not None and _handover_step(left[3])[1]:
+                log_info(f"{who}: off ({SETTINGS_FILE}), but the handover has begun: finishing it")
+                return left
         log_info(f"{who}: off ({SETTINGS_FILE}); the Update Center asks first")
         return None
     return _update_left(who)
@@ -933,14 +983,19 @@ def _result(outcome: str, code: int, output: str, update: dict[str, Any], plan, 
     return result
 
 
-def install(update: dict[str, Any], plan, release_info, *, at_start: bool = False) -> int:
-    """Install the waiting update (run(), boot_run()): the result for the users, the try in state.json."""
+def install(update: dict[str, Any], plan, release_info, *, at_start: bool = False, offline: bool = False,
+            limit: float | None = None, repair: bool = True) -> int:
+    """Install the waiting update (run(), boot_run()): the result for the users, the try in state.json.
+
+    At a start: offline, the handover's step alone, without a network; limit, when the time of this start is over
+    (time.monotonic(): the network may set the clock meanwhile), else BOOT_MINUTES from now; repair: False when the
+    first repair of this start was left out or did not end (NO_REPAIR_ENV)."""
 
     from .state import load_state
 
     who = "Update at start-up" if at_start else "Automatic update"
-    log_info(f"{who}: installing CaramOS {update.get('release')} "
-             f"({len(plan.migrations)} change(s), from {release_info.version})")
+    what = "the handover alone" if offline else f"{len(plan.migrations)} change(s)"
+    log_info(f"{who}: installing CaramOS {update.get('release')} ({what}, from {release_info.version})")
     record(RUNNING, update)
     transaction_before = _newest_transaction(load_state()).get("id")
     restart_before = reboot_marker()
@@ -955,9 +1010,14 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
             from caramos_ota_update.runner import DEADLINE_ENV
 
             ids = [item.migration_id for item in plan.migrations]
-            limit = str(int(time.time()) + BOOT_MINUTES * 60)
-            code, output = run_upgrade(language, environment_extra={DEADLINE_ENV: limit},
-                                       progress=boot_progress(ids, language), guard=BootGuard(log_warn).check)
+            left = BOOT_MINUTES * 60 if limit is None else limit - time.monotonic()
+            extra = {DEADLINE_ENV: str(int(time.time() + left))}
+            if offline and not repair:
+                extra[NO_REPAIR_ENV] = "1"
+            # The step alone has no steps to count: the line that boot_run() showed stays.
+            code, output = run_upgrade(language, environment_extra=extra,
+                                       progress=(lambda: None) if offline else boot_progress(ids, language),
+                                       guard=BootGuard(log_warn).check, offline=offline)
         else:
             code, output = run_upgrade()
     finally:
@@ -977,30 +1037,41 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
             return EXIT_OK
         log_info("Automatic update waits: another program is installing software; trying again in 15 minutes")
         return EXIT_RETRY
+
+    def tell_restart() -> None:
+        # What did install needs a restart (a kernel, a library in use): the users are told, as part of an update.
+        restart_after = reboot_marker()
+        if restart_after is not None and restart_after != restart_before:
+            write_result(_result(DONE, code, output, update, plan, release_info, started_at, restart=True,
+                                 waiting=True))
+            log_info(f"{who}: what installed needs a restart; the users are told")
+
     if code == EXIT_PENDING:
         # The other steps ran and one waits: neither a failure nor a finished update. The try is recorded for what
         # state.json offers now (the engine detected it again), so that the Update Center finds why it waits.
         reason, detail = pending_wait(load_state())
         record(SKIPPED, _offered_now() or update, reason, detail, step_failed=False)
-        clear_boot_flag()
+        _keep_count_or_clear()
         retry = reason in RETRY and not at_start
         log_info(f"{who} to {update.get('release')}: part of it waits ({reason or 'no reason known'}); "
                  + ("trying again in 15 minutes" if retry else "the next daily check tries again"))
-        restart_after = reboot_marker()
-        if restart_after is not None and restart_after != restart_before:
-            # What did install needs a restart (a kernel, a library in use): the users are told, as part of an update.
-            write_result(_result(DONE, code, output, update, plan, release_info, started_at, restart=True,
-                                 waiting=True))
-            log_info(f"{who}: what installed needs a restart; the users are told")
+        tell_restart()
         return EXIT_RETRY if retry else EXIT_OK
     if at_start and code == EXIT_LATER:
         record(SKIPPED, update, TIME_LIMIT)
         log_info(f"{who}: the time limit came first ({BOOT_MINUTES} minutes); the rest runs at the next start")
         return EXIT_OK
-    if at_start and code in (EXIT_REPO, EXIT_APT):
+    if at_start and not offline and code in (EXIT_REPO, EXIT_APT):
         # Before any migration ran: the CaramOS PPA or APT could not be reached in time.
         record(SKIPPED, update, NO_NETWORK)
         log_info(f"{who}: APT could not refresh (exit code {code}); the next start tries again")
+        return EXIT_OK
+    if offline and code == EXIT_OK and _offered_now() is not None:
+        # The handover's step is done and other changes are left: CaramOS still has its old version.
+        record(DONE, update, step_failed=False)
+        clear_boot_flag()
+        tell_restart()
+        log_info(f"{who}: the handover is done; other changes of CaramOS {update.get('release')} are left")
         return EXIT_OK
     restart_after = reboot_marker()
     outcome = DONE if code == 0 else FAILED
@@ -1009,8 +1080,10 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
     failure = _handover_failure(plan, transaction_before) if outcome == FAILED else ""
     _tell(result, failure)
     record(outcome, update, step_failed=True if failure == STEP_ITSELF else None)
-    # Installed or failed: no start has anything left to try (a failure waits for the Update Center).
-    clear_boot_flag()
+    # Installed or failed: no start has anything left to try (a failure waits for the Update Center). A handover that
+    # has begun is tried again: its flag keeps the count of starts.
+    if outcome == DONE or not handover_begun():
+        clear_boot_flag()
     if outcome == DONE:
         if at_start:
             boot_message(boot_text(language, "done"))
@@ -1087,10 +1160,11 @@ def _tell(result: dict[str, Any], failure: str = "") -> None:
 
 
 def _step_waits(update: dict[str, Any], reason: str, detail: str) -> int:
-    """Only the handover's step is left, or may run, and it waits: nothing starts, now or at the next start."""
+    """Only the handover's step is left, or may run, and it waits: nothing starts, now or at the next start (a begun
+    one keeps its count of starts: _keep_count_or_clear)."""
 
     record(SKIPPED, update, reason, detail)
-    clear_boot_flag()
+    _keep_count_or_clear()
     retry = reason in RETRY
     log_info(f"Automatic update to {update.get('release')} waits: {reason} ({detail or 'the handover'}); "
              + ("trying again in 15 minutes" if retry else "the next daily check tries again"))
@@ -1100,12 +1174,13 @@ def _step_waits(update: dict[str, Any], reason: str, detail: str) -> int:
 
 def _step_failed(update: dict[str, Any], plan, release_info, error: str) -> int:
     """Only the handover's step is left, or may run, and preparing it had an error: the users are told as after an
-    update that failed, once per release, and no start is used up for it. The next check asks again."""
+    update that failed, once per release, and no start is used up for it (a begun one keeps the count it has:
+    _keep_count_or_clear). The next check asks again."""
 
     result = _result(FAILED, EXIT_ERROR, error, update, plan, release_info, now_iso(), restart=False)
     _tell(result, PASSING)
     record(FAILED, update)
-    clear_boot_flag()
+    _keep_count_or_clear()
     log_error(f"Automatic update to {result['to_version']} failed before it began: {error}")
     return EXIT_ERROR
 
@@ -1171,7 +1246,7 @@ def run() -> int:
         code, detail = reason
         later = "trying again in 15 minutes" if code in RETRY else "the Update Center offers it at the next login"
         if code == IN_USE:
-            if leave_for_start(update):
+            if leave_for_start(update, begun=begun):
                 later = "it installs at the next start, before the login screen"
             else:
                 code = GAVE_UP   # starts did not finish it before: the Update Center says so
@@ -1272,12 +1347,52 @@ def _put_back(when: str) -> None:
         log_warn(f"Update at start-up: set-aside files not put back {when} ({error or type(error).__name__})")
 
 
-def _guarded_repair() -> None:
+def handover_done() -> bool:
+    """The handover has ended on this computer: its marker is written."""
+
+    try:
+        from caramos_ota_update import seed
+
+        return seed.runs_on_packages()
+    except Exception as error:  # noqa: BLE001 - then nothing runs after the step at this start
+        log_warn(f"Handover: cannot tell whether it is done ({error or type(error).__name__})")
+        return False
+
+
+def _repair_never_ended() -> bool:
+    """The repair of an earlier start was cut or hangs: its note is still there. A note of another caramos-ota does
+    not count: the newer one may have brought what was wrong."""
+
+    return (_read_json(BOOT_REPAIR) or {}).get("engine") == TOOL_VERSION
+
+
+def _note_repair() -> None:
+    """Write BOOT_REPAIR, synced to the disk. When that fails the repair runs all the same: the login needs it."""
+
+    try:
+        from caramos_ota_update.ledger import replace_file
+
+        BOOT_REPAIR.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+        replace_file(BOOT_REPAIR, (json.dumps({"engine": TOOL_VERSION, "at": now_iso()}) + "\n").encode("utf-8"),
+                     ".tmp")
+    except Exception as error:  # noqa: BLE001
+        log_warn(f"Update at start-up: cannot write {BOOT_REPAIR} ({error or type(error).__name__})")
+
+
+def _forget_repair() -> None:
+    try:
+        BOOT_REPAIR.unlink(missing_ok=True)
+    except OSError as error:
+        log_warn(f"Update at start-up: cannot remove {BOOT_REPAIR} ({error})")
+
+
+def _guarded_repair() -> bool:
     """cli.repair_unfinished() with the files apt has, while the guard of install() at a start watches: a package's
     script whose systemctl waits for this start itself is let go (caramos_ota_update.boot_guard). A guard that cannot
-    be loaded or started is a line in the log; the repair runs all the same."""
+    be loaded or started is a line in the log; the repair runs all the same. False when the repair did not end in its
+    time (cli.REPAIR_SECONDS): its thread still runs."""
 
-    from .cli import repair_unfinished
+    from .cli import REPAIR_THREAD, repair_unfinished
 
     guard = None
     try:
@@ -1293,80 +1408,172 @@ def _guarded_repair() -> None:
     finally:
         if guard is not None:
             guard.stop()
+    return not any(thread.name == REPAIR_THREAD and thread.is_alive() for thread in threading.enumerate())
 
 
-def first_repair() -> None:
+def first_repair() -> bool:
     """The first thing of every start (boot_run; design 4.5, H15). A cut inside the handover's install leaves files of
     the input method and of dconf at <file>.caramos-adopt only, and the login screen comes next. So: the set-aside
     files get a copy under their own names; then, when a handover has begun, dpkg has not configured all of its
     packages and the battery is not under REPAIR_BATTERY %, the repair with the files apt has (no network), and the
     copies once more for what it left missing. Nothing in a live session or under overlayroot. It asks nothing else:
-    not the setting, the flag, the count of tries, the room, the network or the last failure. Never raises."""
+    not the setting, the flag, the count of tries, the room, the network or the last failure. Never raises.
+
+    No count limits the repair, so BOOT_REPAIR is on the disk while it runs: one that never ended (a script that hangs
+    until the unit's time is over, 55 minutes, a power cut, or a repair still running when cli.repair_unfinished gave
+    up waiting) is left out at the next starts. The step repairs as well, and its tries are counted. False when the
+    repair was left out for that, or did not end now: the step of this start leaves its own repair out too."""
 
     try:
         if live_session() or overlay_root():
-            return
+            return True
     except Exception as error:  # noqa: BLE001
         log_warn(f"Update at start-up: {error or type(error).__name__}")
     _put_back("before the repair")
+    ended = True
     try:
         if not handover_unfinished():
-            return
+            _forget_repair()
+            return True
+        if _repair_never_ended():
+            log_warn("Update at start-up: the repair of an earlier start never ended; left out")
+            return False
         if battery_low(minimum=REPAIR_BATTERY):
             log_info(f"Update at start-up: the handover is unfinished; not repaired on battery under {REPAIR_BATTERY}%")
-            return
+            return True
         log_info("Update at start-up: the handover is unfinished; repairing it with the files apt has")
         boot_message(boot_screen(system_language(), "handover"))
         if not wait_for_apt():
             log_info("Update at start-up: another program is installing software; the repair waits for the next "
                      "start")
         else:
-            _guarded_repair()
+            _note_repair()
+            try:
+                ended = _guarded_repair()
+            except (Exception, SystemExit):
+                _forget_repair()
+                raise
+            if ended:
+                _forget_repair()
+            else:
+                log_warn("Update at start-up: the repair did not end in its time; left out until another caramos-ota")
     except Exception as error:  # noqa: BLE001 - the login screen comes next whatever happened
         log_warn(f"Update at start-up: the handover was not repaired ({error or type(error).__name__})")
     _put_back("after the repair")
+    return ended
 
 
 def boot_run() -> int:
     """`caramos-ota --boot-update` (BOOT_UNIT, at a start while BOOT_FLAG or the handover's record is there, before
     anyone can log in). first_repair() first, whatever comes after it."""
 
-    first_repair()
-    flag = read_boot_flag()
-    if flag is None:
-        if finish_ended_handover() or not handover_begun():
-            clear_boot_flag()
-            return EXIT_OK
-        flag = {}   # the unit started for the handover's record: no start has counted yet
+    limit = time.monotonic() + BOOT_MINUTES * 60
+    repaired = first_repair()
+    if read_boot_flag() is None and (finish_ended_handover() or not handover_begun()):
+        clear_boot_flag()
+        return EXIT_OK
     waiting = _waiting_update(at_start=True)
     if waiting is None:
         clear_boot_flag()
         return EXIT_OK
     state, update, release_info, plan = waiting
-    tries = int(flag.get("tries") or 0) if flag.get("update") == update_key(update) else 0
+    step, begun = _handover_step(plan)
+    if _is_for(_read_json(BOOT_GAVE_UP), update, begun):
+        # The unit still starts for the handover's record. What the last check recorded stays.
+        clear_boot_flag()
+        log_info(f"Update at start-up: earlier starts gave CaramOS {update.get('release')} up; the daily check goes on")
+        return EXIT_OK
+    tries = _tries(update, begun)
     if tries >= BOOT_TRIES:
         record(SKIPPED, update, GAVE_UP)
         give_up_at_start(update)
         log_info(f"Update at start-up: {tries} starts did not finish CaramOS {update.get('release')}; "
                  "the Update Center offers it")
         return EXIT_OK
-    reason = skip_reason(update, plan, state, at_start=True)
-    if reason is not None:
-        code, detail = reason
-        record(SKIPPED, update, code, recorded_detail(code))
-        if code in (LIVE, OVERLAY, FAILED_BEFORE):
-            clear_boot_flag()
-        log_info(f"Update at start-up to {update.get('release')} waits: {code} ({detail})")
+    if step is None or not (begun or _alone_in(plan, step)):
+        return _start_with_network(state, update, release_info, plan, tries, limit)
+    code = _start_with_step(state, update, release_info, plan, step, begun, tries, limit, repaired)
+    if not handover_done() or not is_enabled():
+        return code
+    # The step has ended: what is left of the update is another one, with tries of its own.
+    left = _update_left("Update at start-up")
+    if left is None or not leave_for_start(left[1]):
+        return code
+    state, update, release_info, plan = left
+    return _start_with_network(state, update, release_info, plan, _tries(update, False), limit)
+
+
+def _alone_in(plan, step) -> bool:
+    """The step is all that is left of the plan."""
+
+    return all(item is step for item in plan.migrations)
+
+
+def _held_at_start(state: dict[str, Any], update: dict[str, Any], plan, limit: float, **asked: Any) -> bool:
+    """Whether this start leaves the update for later, with the reason recorded. asked: for skip_reason()."""
+
+    reason = skip_reason(update, plan, state, at_start=True, **asked)
+    if reason is None and time.monotonic() >= limit:
+        reason = TIME_LIMIT, f"the {BOOT_MINUTES} minutes of this start are over"
+    if reason is None:
+        return False
+    code, detail = reason
+    record(SKIPPED, update, code, recorded_detail(code))
+    if code in (LIVE, OVERLAY, FAILED_BEFORE):
+        clear_boot_flag()
+    log_info(f"Update at start-up to {update.get('release')} waits: {code} ({detail})")
+    return True
+
+
+def _start_with_network(state: dict[str, Any], update: dict[str, Any], release_info, plan, tries: int,
+                        limit: float) -> int:
+    """The whole update at a start: `caramos-ota --upgrade` first refreshes APT and updates caramos-ota."""
+
+    if _held_at_start(state, update, plan, limit):
         return EXIT_OK
-    language = system_language()
-    boot_message(boot_screen(language, "preparing"))
+    boot_message(boot_screen(system_language(), "preparing"))
     # Counted before anything that could hang or lose power.
     write_boot_flag(update, tries + 1)
     if not wait_for_network():
         record(SKIPPED, update, NO_NETWORK)
         log_info(f"Update at start-up: no network within {NETWORK_WAIT_SECONDS} seconds; the next start tries again")
         return EXIT_OK
-    return install(update, plan, release_info, at_start=True)
+    return install(update, plan, release_info, at_start=True, limit=limit)
+
+
+def _start_with_step(state: dict[str, Any], update: dict[str, Any], release_info, plan, step: Any, begun: bool,
+                     tries: int, limit: float, repaired: bool = True) -> int:
+    """The handover's step alone at a start, without a network. repaired: what first_repair() answered."""
+
+    # One that has not begun waits for a network first: the time for that must be left too, or the step would get a
+    # time limit that is over and the try would count with nothing done.
+    if _held_at_start(state, update, plan, limit - (0 if begun else ROLLOUT_WAIT_SECONDS), begun=begun, step=step,
+                      offline=True):
+        return EXIT_OK
+    if not begun and not _is_ready(step):
+        # Before anything shows on the screen: the login comes as at every start.
+        record(SKIPPED, update, NOT_DOWNLOADED)
+        clear_boot_flag()
+        log_info("Update at start-up: the handover's packages are not all on the disk; the next check downloads them")
+        return EXIT_OK
+    boot_message(boot_screen(system_language(), "handover"))
+    # Counted before anything that could hang or lose power.
+    write_boot_flag(update, tries + 1)
+    if not begun:
+        wait_for_network(ROLLOUT_WAIT_SECONDS)   # whatever it says
+    return install(update, plan, release_info, at_start=True, offline=True, limit=limit, repair=repaired)
+
+
+def _is_ready(step: Any) -> bool:
+    """Everything that the handover installs is on the disk (handover_download.ready_files)."""
+
+    try:
+        from . import handover_download
+
+        return handover_download.ready_files(step) is not None
+    except Exception as error:  # noqa: BLE001 - the login screen comes next
+        log_warn(f"Handover: cannot tell whether its packages are on the disk ({error or type(error).__name__})")
+        return False
 
 
 def status_lines(state: dict[str, Any]) -> list[str]:

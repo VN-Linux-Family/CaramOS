@@ -527,11 +527,14 @@ class EnableTests(unittest.TestCase):
                 path.unlink()
 
     def test_an_entry_for_another_architecture_stays_off(self) -> None:
-        """Re-review of Task 9: an entry that apt reads for other architectures only would come on and bring nothing (the
-        PPA builds amd64 and all), and the next click would say that all is well. The shipped source is written."""
+        """Re-review of Task 9: an entry that apt reads for other architectures only would come on and bring nothing
+        (the PPA builds amd64 and all), and the next click would say that all is well. The shipped source is written.
+        apt reads commas as well as spaces between the architectures of a deb822 field."""
 
         for text in (stanza(OURS, "no") + "Architectures: arm64\n", stanza(OURS, "no") + "Architectures: i386 arm64\n",
-                     stanza(OURS, "no") + "Architectures-Remove: amd64\n"):
+                     stanza(OURS, "no") + "Architectures: arm64,i386\n",
+                     stanza(OURS, "no") + "Architectures-Remove: amd64\n",
+                     stanza(OURS, "no") + "Architectures-Remove: i386,amd64\n"):
             with self.subTest(text=text):
                 path = self.root.write("sources.list.d/x.sources", text)
                 self.assertEqual(ppa_source.WRITTEN, ppa_source.enable(self.root.path))
@@ -549,6 +552,8 @@ class EnableTests(unittest.TestCase):
                 path.unlink()
         # amd64 among them, or only added to: it comes on.
         for text in (stanza(OURS, "no") + "Architectures: amd64\n", stanza(OURS, "no") + "Architectures: i386 amd64\n",
+                     stanza(OURS, "no") + "Architectures: i386,amd64\n",
+                     stanza(OURS, "no") + "Architectures: i386, amd64\n",
                      stanza(OURS, "no") + "Architectures-Add: arm64\n"):
             with self.subTest(text=text):
                 path = self.root.write("sources.list.d/x.sources", text)

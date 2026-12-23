@@ -493,6 +493,15 @@ class HandoverCleanupTests(RunTestCase):
         su.run()
         self.assertEqual([], self.calls()[0])
 
+    def test_a_shutdown_while_the_kernels_go(self):
+        """finishing_before_stopping raises SystemExit once apt-get is done; this update finishes and saves its state."""
+        self.handover.begin("1.7.0", asked=["caramos-desktop-cinnamon=1.7.0-0caramos1"], reinstall=[],
+                            without_meta=False)
+        self.kernels.side_effect = SystemExit(143)
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(1, len(self.calls()[1]))
+        self.assertIn("last_run", self.state())
+
     def test_after_the_handover_the_cleanup_comes_at_once(self):
         self.handover.begin("1.7.0", asked=["caramos-desktop-cinnamon=1.7.0-0caramos1"], reinstall=[],
                             without_meta=False)

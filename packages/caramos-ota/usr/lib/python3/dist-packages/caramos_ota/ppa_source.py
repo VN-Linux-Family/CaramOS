@@ -8,10 +8,10 @@ enable(root) looks at the files apt reads, /etc/apt/sources.list and sources.lis
    PPA> ...` becomes `deb <the PPA> ...`. The address is compared as a whole, up to the next `/`, space or end: the
    test PPA's (caram-os-test) begins with it and stays as it is (handover.source_state() has the same rule). Only an
    entry that can work comes on: with the suite and the components of the package's own source, a key (Signed-By)
-   that is there, and amd64 among its architectures when it names some. Every other byte of the file stays; deb-src, other archives and a stanza that names another archive
-   besides the PPA are left alone. The file keeps its mode and owner. One entry only, the package's own file first,
-   then deb822 files, then one-line files: two enabled entries of one archive with different Signed-By stop apt for
-   every archive.
+   that is there, and amd64 among its architectures when it names some. Every other byte of the file stays; deb-src,
+   other archives and a stanza that names another archive besides the PPA are left alone. The file keeps its mode and
+   owner. One entry only, the package's own file first, then deb822 files, then one-line files: two enabled entries of
+   one archive with different Signed-By stop apt for every archive.
 3. Else the package's own source, the copy SHIPPED that debian/rules makes of etc/apt/sources.list.d/caramos-ppa.sources,
    is written at TARGET (a file renamed *.disabled, which apt does not read, stays beside it) → WRITTEN. A link there
    is replaced, never followed. A file there is replaced only when it names no other archive than the PPA (switched
@@ -36,7 +36,7 @@ import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
 from .constants import PPA_PATTERN
@@ -151,6 +151,12 @@ def _words(fields: Fields, name: str) -> list[str]:
     return fields.get(name, ("", []))[0].split()
 
 
+def _architectures(fields: Fields, name: str) -> list[str]:
+    """apt takes commas in these two fields too (`Architectures: i386,amd64`), other than in Suites."""
+
+    return fields.get(name, ("", []))[0].replace(",", " ").split()
+
+
 def _enabled(fields: Fields) -> bool:
     return fields.get("enabled", ("yes", []))[0].lower() not in NO
 
@@ -176,7 +182,7 @@ class _Shipped:
         self.components = set(_words(fields, "components"))
 
     def works(self, suites: list[str], components: list[str], signed_by: str,
-              architectures: list[str] = (), removed: list[str] = ()) -> bool:
+              architectures: Sequence[str] = (), removed: Sequence[str] = ()) -> bool:
         """An entry with these can bring the updates. Else it would come on, bring nothing, and the next click would
         say that all is well. architectures: what the entry names (none: all of the computer's); removed: what it
         takes away from them."""
@@ -222,8 +228,8 @@ def _switched_on(path: Path, text: str, shipped: _Shipped) -> Iterator[str]:
             uris = _words(fields, "uris")
             if "deb" not in _words(fields, "types") or not uris or not all(map(ours, uris)) or _enabled(fields) or \
                     not shipped.works(_words(fields, "suites"), _words(fields, "components"),
-                                      fields.get("signed-by", ("", []))[0], _words(fields, "architectures"),
-                                      _words(fields, "architectures-remove")):
+                                      fields.get("signed-by", ("", []))[0], _architectures(fields, "architectures"),
+                                      _architectures(fields, "architectures-remove")):
                 continue
             new = list(lines)
             for index in fields["enabled"][1]:

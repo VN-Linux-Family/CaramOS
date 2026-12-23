@@ -31,7 +31,7 @@ Once a week (CLEANUP_DAYS)
     before apt unpacked the metapackage leaves the others marked as automatically installed with nothing that needs
     them, and autoremove would take CaramOS away. The Flatpak part runs then, and the old kernels that autoremove names
     go when nothing else goes with them (handover_download._remove_old_kernels), as new ones keep coming; the cleanup
-    counts as not done.
+    counts as not done, so the next day's run looks again.
     They are marked as manually installed again instead (auto_update.keep_handover_packages): the start can have found
     apt busy, and an apt-get that ran then writes its own marks over those of the start.
 
@@ -439,6 +439,9 @@ def cleanup(state: dict[str, Any]) -> None:
             from . import handover_download
 
             handover_download._remove_old_kernels(who="System update")
+        except SystemExit:
+            # A shutdown asked meanwhile, and apt-get is done (stopping.py). This update finishes first, as in run().
+            log_warn("System update: asked to stop; finishing first")
         except Exception as error:  # noqa: BLE001 - the rest of the cleanup goes on
             log_warn(f"System update: the old kernels cannot be removed ({error or type(error).__name__})")
     else:

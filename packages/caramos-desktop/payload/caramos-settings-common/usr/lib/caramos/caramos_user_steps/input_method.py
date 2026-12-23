@@ -9,12 +9,12 @@ Who types another language keeps their own input method: Lotus types Vietnamese 
 by side, so there the Vietnamese ones become Lotus and every other stays. IBus and the like cannot run beside Fcitx, so
 an account whose IBus has an engine for another language, or that uses an input method made for one, goes on as before
 (keep_own). So does an account that is not converted and types with IBus, whatever the language: nothing else of it
-changed (not_converted).
+changed. When that cannot be, it types with Lotus (not_converted).
 
-~/.config/caramos/input-method holds one word. `caramos`: Lotus took over; at login 98caramos-input-method repeats
-CaramOS's variables after the lines of ~/.profile and ~/.xprofile, two files that are only read here. `own`: the
-person's own input method; /etc/profile.d/caramos-fcitx5.sh sets nothing then. No file: an account that CaramOS made,
-or one that was never asked.
+~/.config/caramos/input-method holds one word. `caramos`: Lotus took over, or had to; at login
+98caramos-input-method repeats CaramOS's variables after the lines of ~/.profile and ~/.xprofile, two files that are
+only read here. `own`: the person's own input method; /etc/profile.d/caramos-fcitx5.sh sets nothing then. No file: an
+account that CaramOS made, or one that was never asked.
 
 Every change is worked out from what is there now (_plan), and the word is written last: a run that was cut is repeated
 and does only what is left.
@@ -47,6 +47,7 @@ ENVIRONMENT = Path("environment.d/90-fcitx5-lotus.conf")
 MAX_FILE_BYTES = 64 * 1024 * 1024
 
 # The login entries that start Fcitx (/etc/xdg/autostart); an entry of the same name in the home folder replaces them.
+FCITX = ("fcitx", "fcitx5")
 FCITX5_ENTRIES = ("caramos-fcitx5-lotus-enable.desktop", "org.fcitx.Fcitx5.desktop")
 HIDDEN = b"""[Desktop Entry]
 # CaramOS: this account types with its own input method (~/.config/caramos/input-method), so this entry does nothing.
@@ -112,14 +113,20 @@ def _named(session: Session) -> str:
         names = [match[1] for line in _lines(session.home / XINPUTRC) if (match := RUN_IM_RE.match(line))]
         if names and names[-1] not in NO_ANSWER:
             return _fcitx(session, names[-1])
-    names = [name for profile in PROFILES for line in _lines(session.home / profile)
-             for name in VARIABLE_RE.findall(line)]
-    if names and names[-1] not in NO_ANSWER:
-        return _fcitx(session, names[-1])
+    variable = _variable(session)
+    if variable and variable not in NO_ANSWER:
+        return _fcitx(session, variable)
     lines = _lines(session.config_home / FCITX5 / PROFILE)
     if any(not name.startswith("keyboard-") for _, name in _items(_sections(lines))):
         return "fcitx5"
     return ""
+
+
+def _variable(session: Session) -> str:
+    """What the account's own lines set GTK_IM_MODULE to; "" without one. It wins over what im-config was told."""
+    names = [name for profile in PROFILES for line in _lines(session.home / profile)
+             for name in VARIABLE_RE.findall(line)]
+    return names[-1] if names else ""
 
 
 def _fcitx(session: Session, name: str) -> str:
@@ -135,8 +142,9 @@ def _ibus_types_another_language(session: Session) -> bool:
 
 def _types_another_language(session: Session, name: str) -> bool:
     """Whether the account types another language with something that cannot run beside Fcitx 5. Without a name in the
-    files im-config takes IBus when it is installed, and Cinnamon starts it for the layouts of its own list."""
-    return name in OTHER_LANGUAGES or (name in ("", "ibus") and _ibus_types_another_language(session))
+    files im-config takes IBus when it is installed, and Cinnamon starts it for the layouts of its own list. Programs
+    also reach IBus by another way, such as xim."""
+    return name in OTHER_LANGUAGES or (name not in FCITX and _ibus_types_another_language(session))
 
 
 def _login_entries(session: Session) -> list[Path]:
@@ -336,10 +344,27 @@ def take_over(session: Session) -> None:
 
 def not_converted(session: Session) -> None:
     """The account stays as Linux Mint made it, so its IBus stays too. One without an input method of its own, or with
-    Fcitx, types with Lotus and with what its Fcitx 5 has, as every other account does."""
-    if _keeps_own(session) or (_named(session) == "ibus" and not _has_ours(session)):
-        _check(session, _own_plan(session))
-        keep_own(session)
+    Fcitx, types with Lotus and with what its Fcitx 5 has, as every other account does.
+
+    Unless keep_own hides it, CaramOS's login entry stops IBus and starts Fcitx. So an account that cannot keep its own
+    gets the word `caramos` when programs would ask for another one: because of a line in ~/.profile or ~/.xprofile, or
+    because an earlier try wrote `own` and a later one was cut after it had replaced ~/.xinputrc."""
+    variable = _variable(session)
+    if variable not in FCITX:
+        try:
+            # The files first: dconf can hang on a computer where the conversion had no time left.
+            if (_named(session) == "ibus" and not _has_ours(session)) or _keeps_own(session):
+                _check(session, _own_plan(session))
+                keep_own(session)
+                return
+        except Exception as error:  # noqa: BLE001 - whatever it was, the account needs an input method that works
+            session.log(f"convert: the account's own input method cannot stay: {type(error).__name__}: {error}")
+    if variable in ("", *FCITX) and _lines(session.home / WORD) != [OWN]:
+        return
+    plan = _hidden(session)
+    _check(session, plan)
+    _carry_out(plan)
+    _write_word(session, TAKEN_OVER)
 
 
 def _keeps_own(session: Session) -> bool:
@@ -355,7 +380,14 @@ def keep_own(session: Session) -> None:
 def check(session: Session) -> None:
     """Whether take_over can do all it has to: RuntimeError when the home is not this account's, or when a place it
     writes in is outside the home or cannot be written in. Changes nothing."""
-    _check(session, _own_plan(session) if _keeps_own(session) else _plan(session))
+    if _keeps_own(session):
+        _check(session, _own_plan(session))
+        return
+    plan = _plan(session)
+    profile = session.config_home / FCITX5 / PROFILE
+    if _bytes(profile) is None:
+        plan.append((profile, None))  # the login program puts the one with Lotus there
+    _check(session, plan)
 
 
 def _check(session: Session, plan: Plan) -> None:
@@ -372,7 +404,9 @@ def _check(session: Session, plan: Plan) -> None:
 
 
 def _plan(session: Session) -> Plan:
-    """What Lotus needs that is not so yet: (file, new content, or None to remove it), in order."""
+    """What Lotus needs that is not so yet: (file, new content, or None to remove it), in order. ~/.xinputrc comes
+    before the login entries: a run that is cut after it, and never repeated, ends with Lotus (not_converted). The other
+    way round the account would count as one with IBus, which nothing starts any more."""
     plan: Plan = []
     config, skel = session.config_home, session.root / SKEL
     profile = config / FCITX5 / PROFILE
@@ -381,13 +415,17 @@ def _plan(session: Session) -> Plan:
         new = _taken_over(old) or _bytes(skel / ".config" / FCITX5 / PROFILE) or old
         if new != old:
             plan.append((profile, new))
-    plan += [(entry, None) for entry in _login_entries(session)]
-    plan += [(config / AUTOSTART / name, None) for name in FCITX5_ENTRIES
-             if _bytes(config / AUTOSTART / name) == HIDDEN]
     xinputrc = _bytes(skel / XINPUTRC)
     if xinputrc is not None and _bytes(session.home / XINPUTRC) != xinputrc:
         plan.append((session.home / XINPUTRC, xinputrc))
-    return plan
+    plan += [(entry, None) for entry in _login_entries(session)]
+    return plan + _hidden(session)
+
+
+def _hidden(session: Session) -> Plan:
+    """The login entries that start Fcitx, no longer hidden."""
+    folder = session.config_home / AUTOSTART
+    return [(folder / name, None) for name in FCITX5_ENTRIES if _bytes(folder / name) == HIDDEN]
 
 
 def _own_plan(session: Session) -> Plan:

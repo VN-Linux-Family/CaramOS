@@ -21,11 +21,13 @@ from pathlib import Path
 from unittest import mock
 
 from harness import require_tools
+from test_input_method import written_by_1x
 from test_user_steps import COMMON, ID, LIBRARY, UID
 from test_user_steps_convert import ConvertCase, tree
 
 from caramos_user_steps import input_method
 from caramos_user_steps import main as main_module
+from caramos_user_steps import session as session_module
 
 IM_CONFIG = Path(__file__).resolve().parent / "data/im-config"
 PROFILE_D = "etc/profile.d/caramos-fcitx5.sh"
@@ -130,8 +132,11 @@ class LoginCase(ConvertCase):
 
     def system_copy(self, source: Path, relative: str) -> None:
         """A file of the system with its absolute paths in the test's root."""
-        text = re.sub(r"(?<![\w.}/-])/(etc|usr|var|run)/", rf"{self.root}/\1/", source.read_text(encoding="utf-8"))
+        text = self.in_root(source.read_text(encoding="utf-8"))
         self.system_file(relative, text).chmod(source.stat().st_mode & 0o755)
+
+    def in_root(self, text: str) -> str:
+        return re.sub(r"(?<![\w.}/-])/(etc|usr|var|run)/", rf"{self.root}/\1/", text)
 
     @staticmethod
     def program(path: Path, text: str) -> Path:
@@ -175,7 +180,50 @@ class LoginCase(ConvertCase):
                 found[path.name] = "" if "Hidden=true" in text or exec_line is None else exec_line[1]
         return {name: line for name, line in found.items() if line}
 
+    def login_program(self) -> None:
+        """The program of CaramOS's login entry."""
+        subprocess.run([str(self.root / LOGIN_PROGRAM)], env=self.environ, stdin=subprocess.DEVNULL,
+                       capture_output=True, check=True, timeout=60)
+
+    def types_with(self, shell: tuple[str, ...] = SHELLS[0]) -> str:
+        """A login with its entries. Returns the input method that programs ask, "fcitx" or "ibus". It has to run, and
+        Fcitx has to have Lotus.
+        An entry of the person for IBus counts as started before CaramOS's, which stops it."""
+        asked = self.display_manager_login(shell).get("GTK_IM_MODULE", "")
+        entries = self.login_entries()
+        started = self.daemons() + [line for line in entries.values() if line.startswith("ibus-daemon")]
+        if ENTRIES[0] in entries:
+            Path(self.environ["DAEMONS"]).unlink(missing_ok=True)
+            self.login_program()
+            started += self.daemons()
+        elif ENTRIES[1] in entries:
+            started.append(entries[ENTRIES[1]])
+        running = set()
+        for command in started:
+            if command == "killall ibus-daemon":
+                running.discard("ibus")
+            elif command.startswith(("ibus-daemon", "fcitx5")):
+                running.add("ibus" if command.startswith("ibus") else "fcitx")
+        self.assertIn(asked.removesuffix("5"), running, "programs ask an input method that does not run")
+        if asked != "ibus":
+            self.assertIn("Name=lotus\n", self.profile.read_text(encoding="utf-8"))
+        return asked.removesuffix("5")
+
+    def lock(self, name: str) -> None:
+        (self.home / name).mkdir(parents=True, exist_ok=True)
+        (self.home / name).chmod(0o500)
+
+    def lead_out(self, name: str) -> None:
+        elsewhere = self.tmp / "elsewhere"
+        shutil.rmtree(elsewhere, ignore_errors=True)
+        (self.home / name).mkdir(parents=True, exist_ok=True)
+        (self.home / name).rename(elsewhere)
+        (self.home / name).symlink_to(elsewhere)
+
     def fresh_home(self) -> None:
+        for folder in (self.home, *self.home.rglob("*")):
+            if folder.is_dir() and not folder.is_symlink():
+                folder.chmod(0o700)
         shutil.rmtree(self.home)
         self.home.mkdir()
         self.state.unlink(missing_ok=True)
@@ -436,6 +484,13 @@ class OwnInputMethodTests(LoginCase):
                 self.assertEqual(name if keeps else "fcitx", variables["GTK_IM_MODULE"])
                 self.assertEqual("other", self.info()["input_method"])
 
+    def test_chinese_with_ibus_and_a_line_for_xim(self) -> None:
+        self.mint_account()
+        self.engines("libpinyin")
+        self.home_file(".profile", "export GTK_IM_MODULE=xim\n")
+        self.assertEqual("xim", self.display_manager_login()["GTK_IM_MODULE"])
+        self.assert_own()
+
     def test_chinese_with_fcitx5(self) -> None:
         # Fcitx 5 has both: Lotus is added, and the key that switched to Chinese still does.
         self.mint_account()
@@ -469,6 +524,91 @@ class OwnInputMethodTests(LoginCase):
         self.stamp_path.unlink()
         self.assertEqual(CARAMOS, self.display_manager_login())
         self.assert_lotus()
+
+    def test_not_converted_has_one_input_method_that_works(self) -> None:
+        # CaramOS's login entry stops IBus and starts Fcitx unless `own` hides it. So either the word says who types,
+        # or programs ask Fcitx anyway.
+        def home_of_1x() -> None:
+            shutil.copytree(COMMON / "etc/skel", self.home, dirs_exist_ok=True)
+            self.environ["FAKE_FAIL_IN"] = "dump"
+
+        def variables_of_fcitx() -> None:
+            # They win over what im-config was told, on Linux Mint too.
+            self.home_file(".profile", IBUS_LINES.replace("ibus", "fcitx5"))
+            self.environ["FAKE_FAIL_IN"] = "dump"
+
+        def no_dconf() -> None:
+            self.home_file(".xinputrc", XINPUTRC.format("xim"))
+            self.environ["FAKE_FAIL_IN"] = "read"
+
+        homes = {
+            "the login entries cannot be written": (lambda: self.lock(".config/autostart"), "fcitx"),
+            "the login entries are elsewhere": (lambda: self.lead_out(".config/autostart"), "fcitx"),
+            "the same without a line in ~/.profile":
+                (lambda: (self.lock(".config/autostart"), self.home_file(".profile", MINTS_PROFILE)), "fcitx"),
+            "a home of CaramOS 1.x": (home_of_1x, "fcitx"),
+            "lines for Fcitx 5 in ~/.profile": (variables_of_fcitx, "fcitx"),
+            "dconf does not answer": (no_dconf, "fcitx"),
+            "no profile of Fcitx 5, and no place for one": (lambda: self.lock(".config/fcitx5"), "ibus"),
+        }
+        for name, (change, expected) in homes.items():
+            with self.subTest(name):
+                self.fresh_home()
+                self.ibus_person()
+                self.environ.pop("FAKE_FAIL_IN", None)
+                change()
+                asked = [self.types_with(shell) for shell in (*SHELLS, *SHELLS[:2])]
+                self.assertEqual([expected] * 5, asked)
+                self.assertIn(f"accounts {ID}\n", self.stamp() or "", "given up")
+                self.assertFalse(self.saved.exists())
+        self.fresh_home()
+
+    def test_third_try_cut_anywhere(self) -> None:
+        # The tries before it failed, or were cut too and left no word. Afterwards nobody tries again.
+        real_write, real_unlink, real_take_over = input_method.write_file, Path.unlink, input_method.take_over
+        for earlier, lines in ((None, IBUS_LINES), ("own", IBUS_LINES), ("own", MINTS_PROFILE)):
+            cuts, at = 0, 0
+            while cuts == at:
+                at += 1
+                self.fresh_home()
+                self.ibus_person()
+                self.home_file(".profile", lines)
+                if lines == IBUS_LINES:
+                    self.home_file(".config/fcitx5/profile", fcitx5_profile("keyboard-us", "unikey"))
+                if earlier:
+                    input_method.not_converted(self.session())
+                    self.assert_own()
+                self.write_stamp(f"convert {ID} 2\n")
+                count = [0]
+
+                def cut(real, *args, **kwargs):
+                    count[0] += 1
+                    if count[0] >= at:
+                        raise KeyboardInterrupt
+                    return real(*args, **kwargs)
+
+                def take_over(session) -> None:
+                    with (mock.patch.object(input_method, "write_file", lambda *a, **k: cut(real_write, *a, **k)),
+                          mock.patch.object(Path, "unlink", lambda *a, **k: cut(real_unlink, *a, **k))):
+                        real_take_over(session)
+
+                with mock.patch.object(input_method, "take_over", take_over):
+                    try:
+                        self.login()
+                    except KeyboardInterrupt:
+                        cuts += 1
+                for login in range(2):
+                    with self.subTest(earlier=earlier, lines=lines, at=at, login=login):
+                        self.types_with()
+            # The profile, ~/.xinputrc, the entry for IBus, the two hidden ones, the word.
+            self.assertEqual((lines == IBUS_LINES) + 1 + 1 + (2 if earlier else 0) + 1, cuts)
+
+    def test_the_files_answer_before_dconf(self) -> None:
+        # The time of the runner may be over: a dconf that hangs would take the rest.
+        self.ibus_person()
+        with mock.patch.object(session_module.Session, "dconf_read", side_effect=AssertionError("asked")):
+            input_method.not_converted(self.session())
+        self.assert_own()
 
     def test_every_way_that_ends_without_a_conversion(self) -> None:
         no_lock = mock.patch("fcntl.flock", side_effect=OSError(errno.ENOLCK, "No locks available"))
@@ -620,12 +760,16 @@ class SaveTests(LoginCase):
     def test_places_that_cannot_be_changed(self) -> None:
         # Outside the home, or not to be written in: nothing is reset, and nothing is written there.
         elsewhere = self.tmp / "elsewhere"
-        for name in (".config/fcitx5", ".config/autostart", ".config/caramos"):
+        for name in (".config/fcitx5", ".config/autostart", ".config/caramos", "a new .config/fcitx5"):
             for locked in (False, True):
                 with self.subTest(name=name, locked=locked):
                     self.fresh_home()
                     self.ibus_person()
-                    self.home_file(".config/fcitx5/profile", fcitx5_profile("keyboard-us", "unikey"))
+                    if name.startswith("a new "):
+                        # The login program would find no place for the profile with Lotus.
+                        name = name.removeprefix("a new ")
+                    else:
+                        self.home_file(".config/fcitx5/profile", fcitx5_profile("keyboard-us", "unikey"))
                     folder = self.home / name
                     folder.mkdir(exist_ok=True)
                     if locked:
@@ -641,6 +785,100 @@ class SaveTests(LoginCase):
                     self.assertFalse(self.copies.exists())
                     if locked:
                         folder.chmod(0o700)
+
+
+    def test_a_place_that_needs_no_change(self) -> None:
+        self.ibus_person()
+        self.home_file(".config/fcitx5/profile", fcitx5_profile("keyboard-us", "lotus"))
+        self.lock(".config/fcitx5")
+        self.assertEqual("fcitx", self.types_with())
+        self.assertEqual("caramos\n", self.word())
+        self.assertIn("user-steps: converted", self.log_lines())
+
+
+class LoginProgramTests(LoginCase):
+    """caramos-fcitx5-lotus-enable, which every account of every CaramOS starts at login."""
+
+    FILES = (".config/fcitx5/config", ".config/fcitx5/profile", ".config/fcitx5/conf/lotus.conf",
+             ".config/environment.d/90-fcitx5-lotus.conf")
+
+    def ours(self) -> dict[str, bytes]:
+        return {name: (COMMON / "etc/skel" / name).read_bytes() for name in self.FILES}
+
+    def there(self) -> dict[str, bytes]:
+        """Every file below ~/.config, also one with a temporary name."""
+        config = self.home / ".config"
+        return {str(path.relative_to(self.home)): path.read_bytes() for path in config.rglob("*") if path.is_file()}
+
+    def run_program(self) -> list[str]:
+        Path(self.environ["DAEMONS"]).unlink(missing_ok=True)
+        self.login_program()
+        return self.daemons()
+
+    def test_does_what_that_of_1x_does(self) -> None:
+        old = self.program(self.tmp / "old", self.in_root(written_by_1x("/" + LOGIN_PROGRAM)))
+
+        def link() -> None:
+            self.home_file("dotfiles/profile", "mine\n")
+            (self.home / ".config/fcitx5").mkdir(parents=True)
+            (self.home / ".config/fcitx5/profile").symlink_to("../../dotfiles/profile")
+
+        homes = {
+            "a new home": lambda: None,
+            "a new account": lambda: shutil.copytree(COMMON / "etc/skel", self.home, dirs_exist_ok=True),
+            "a profile of the person": lambda: self.home_file(".config/fcitx5/profile", "mine\n"),
+            "a link": link,
+            "no defaults": lambda: shutil.rmtree(self.root / "etc/skel"),
+        }
+        for running in (1, 0):
+            self.program(self.bin / "pgrep", f"#!/bin/sh\nexit {running}\n")
+            for name, prepare in homes.items():
+                with self.subTest(name, running=not running):
+                    results = []
+                    for program in (old, self.root / LOGIN_PROGRAM):
+                        shutil.copytree(COMMON / "etc/skel", self.root / "etc/skel", dirs_exist_ok=True)
+                        self.fresh_home()
+                        prepare()
+                        Path(self.environ["DAEMONS"]).unlink(missing_ok=True)
+                        done = subprocess.run([str(program)], env=self.environ, stdin=subprocess.DEVNULL, text=True,
+                                              capture_output=True, timeout=60)
+                        results.append((done.returncode, done.stdout, done.stderr, self.daemons(), tree(self.home)))
+                    self.assertEqual(results[0], results[1])
+                    self.assertEqual(0, results[0][0])
+
+    def test_no_room_for_a_file(self) -> None:
+        # cp leaves what fitted. At the next login that would count as the person's own.
+        for name, stub in (("cp", 'for last; do :; done\nprintf half >"$last"\nexit 1\n'), ("mv", "exit 1\n")):
+            with self.subTest(name):
+                self.fresh_home()
+                self.program(self.bin / name, "#!/bin/sh\n" + stub)
+                self.assertEqual(["killall ibus-daemon", "fcitx5 -d"], self.run_program())
+                self.assertEqual({}, self.there())
+                (self.bin / name).unlink()
+                self.assertEqual(["killall ibus-daemon", "fcitx5 -d --replace"], self.run_program())
+                self.assertEqual(self.ours(), self.there())
+
+    def test_folder_that_cannot_be_written_in(self) -> None:
+        for name, added in ((".config/fcitx5", 1), (".config/fcitx5/conf", 3), (".config/environment.d", 3),
+                            (".config", 0)):
+            with self.subTest(name=name):
+                self.fresh_home()
+                (self.home / name).mkdir(parents=True)
+                (self.home / name).chmod(0o500)
+                self.assertEqual(["killall ibus-daemon", "fcitx5 -d --replace" if added else "fcitx5 -d"],
+                                 self.run_program())
+                self.assertEqual(added, len(self.there()))
+        self.fresh_home()
+
+    def test_link_that_leads_nowhere_stays(self) -> None:
+        # Dotfiles on a disk that is not there yet.
+        (self.home / ".config/fcitx5").mkdir(parents=True)
+        link = self.home / ".config/fcitx5/profile"
+        link.symlink_to("/nonexistent/profile")
+        self.assertEqual(["killall ibus-daemon", "fcitx5 -d --replace"], self.run_program())
+        self.assertEqual("/nonexistent/profile", os.readlink(link))
+        self.assertEqual({name: text for name, text in self.ours().items() if name != ".config/fcitx5/profile"},
+                         self.there())
 
 
 class ProfileTests(unittest.TestCase):

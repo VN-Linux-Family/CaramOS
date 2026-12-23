@@ -68,7 +68,7 @@ SHA256 = {
     AUTOSTART_FCITX: "ed4e0cdf14610690000fc862f858976924b8ffbfc675c7ce9f3943b4d5c522e8",
     AUTOSTART_LOTUS: "29090da4e05d95b7",
     CLASSICUI: "0b8e5cb4528cec5b30f046fc5232edf907a5e3e46808f45427b30e208102d2fb",
-    LOGIN_PROGRAM: "10af7c2cd4ed42898a6e4cbc8daea20de9d0db5379f6c97668ac10e794af378a",
+    LOGIN_PROGRAM: "80c7a43154cd3285dbeaf0bafa0d80f5f91f780e34d475ed79bc4ec24f99da31",
     BOOT_PROGRAM: "0040760568ca57e99b1909e2fd4b2414362afdf6735ee1729aa7f15b9a13cdb0",
     UNIT_FILE: "9d6af25d89ccbc11",
 }
@@ -285,8 +285,8 @@ class FilesTests(unittest.TestCase):
                 self.assertTrue(sha256(shipped(path)).startswith(expected), sha256(shipped(path)))
 
     def test_contents_are_the_migrations(self) -> None:
-        """Every file is what 1.x writes, with only the two paths of the programs replaced; the two of CHANGED have
-        a part more."""
+        """Every file is what 1.x writes, with only the two paths of the programs replaced. The two of CHANGED have
+        tests of their own."""
         defaults = migration("v1_0_9.configure_fcitx5")
         keep = migration("20261105120000_keep_lotus_settings.migration")
         hook = HOOK.read_text(encoding="utf-8")
@@ -306,19 +306,26 @@ class FilesTests(unittest.TestCase):
             AUTOSTART_FCITX: written_by_hook(AUTOSTART_FCITX),
             AUTOSTART_LOTUS: written_by_hook(AUTOSTART_LOTUS).replace(OLD_LOGIN_PROGRAM, LOGIN_PROGRAM),
             CLASSICUI: migration("20261010120100_lighten_desktop_session.migration").FCITX_CLASSICUI_CONFIG,
-            LOGIN_PROGRAM: keep.LOGIN_HELPER_SCRIPT.replace("set -eu\n", "set -eu\n\n" + self.login_programs_part(), 1),
             BOOT_PROGRAM: migration("20261130120100_lotus_server_without_reload.migration").LOTUS_SYSTEM_HELPER_SCRIPT,
             UNIT_FILE: boot.SYSTEM_ENABLE_SERVICE_CONFIG.replace(OLD_BOOT_PROGRAM, BOOT_PROGRAM),
         }
-        self.assertEqual(set(SHA256) - set(expected), {KEY, PROFILE})
+        self.assertEqual(set(SHA256) - set(expected), {KEY, *CHANGED})
         for path, text in expected.items():
             with self.subTest(path=path):
                 self.assertEqual(shipped(path).decode("utf-8"), text)
 
-    @staticmethod
-    def login_programs_part() -> str:
-        """What the login program does before anything else: nothing while the computer is being converted."""
-        return re.search(r"^# While the computer is .*?^fi\n", shipped(LOGIN_PROGRAM).decode(), re.M | re.S)[0]
+    def test_login_program_is_that_of_1x(self) -> None:
+        """But for three parts: it does nothing while the computer is being converted, a folder that cannot be made does
+        not end it, and it copies a default under another name first. That it does the same where nothing fails is
+        tested in test_user_steps_input_method.py (LoginProgramTests)."""
+        today = shipped(LOGIN_PROGRAM).decode()
+        defaults = r"^# The CaramOS defaults, .*?^\}\n"
+        for part, instead in ((r"^# While the computer is .*?^fi\n\n", ""), (defaults, ""),
+                              (r"^# IBus is stopped, .*?\n(mkdir -p [^\n]*) \|\| true$", r"\1")):
+            today, count = re.subn(part, instead, today, flags=re.MULTILINE | re.DOTALL)
+            self.assertEqual(count, 1, part)
+        before = re.sub(defaults, "", written_by_1x(LOGIN_PROGRAM), flags=re.MULTILINE | re.DOTALL)
+        self.assertEqual(today, before)
 
     def test_profile_sets_what_1x_set(self) -> None:
         """The seven lines of 1.x with their comments, now under a condition."""

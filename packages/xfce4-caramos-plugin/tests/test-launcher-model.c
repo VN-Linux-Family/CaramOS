@@ -419,6 +419,12 @@ test_names_wanted (void)
   g_setenv ("LANGUAGE", "C", TRUE);
 }
 
+static gboolean
+one_of (const char *name, const char *first, const char *second)
+{
+  return g_str_equal (name, first) || g_str_equal (name, second);
+}
+
 /* In a Vietnamese session an app or a folder without a Name[vi] takes CaramOS's name, and the search finds it by
  * either name; one with its own Name[vi] keeps it; outside Vietnamese nothing changes. */
 static void
@@ -437,9 +443,10 @@ test_names_vietnamese (void)
   model = load_vi ();
   g_assert_cmpstr (ln_model_lookup (model, "xfce-display-settings.desktop")->name, ==, "Màn hình");
   g_assert_cmpstr (folder_of (model, "xfce-settings")->name, ==, "Cài đặt");
-  /* Its own Name[vi] wins (garcon shows it in a Vietnamese locale; the tests have none, so the English). */
-  g_assert_cmpstr (ln_model_lookup (model, "xfce-keyboard-settings.desktop")->name, ==, "Keyboard");
-  g_assert_cmpstr (folder_of (model, "xfce-office")->name, ==, "Office");
+  /* Its own Name[vi] wins. garcon 4.18 shows it in a Vietnamese locale only, and the tests have none, so the English;
+   * garcon 4.20 goes by LANGUAGE. */
+  g_assert_true (one_of (ln_model_lookup (model, "xfce-keyboard-settings.desktop")->name, "Keyboard", "Phím và phím tắt"));
+  g_assert_true (one_of (folder_of (model, "xfce-office")->name, "Office", "Văn phòng của CaramOS"));
   /* A Name[vi] that only repeats the English one is none. */
   g_assert_cmpstr (ln_model_lookup (model, "xfce-backdrop-settings.desktop")->name, ==, "Màn hình nền");
   /* A brand keeps its name and gains Vietnamese words. */

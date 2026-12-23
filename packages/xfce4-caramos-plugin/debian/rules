@@ -20,5 +20,10 @@ endif
 override_dh_auto_install:
 	$(MAKE) -C src install DESTDIR=$(CURDIR)/debian/xfce4-caramos-plugin
 
+# usr/bin/caramos-hot-corner is a program, so the packages of two architectures cannot be installed together. Noble's
+# package says since its first version that they can; from resolute on it no longer does.
+override_dh_gencontrol:
+	dh_gencontrol $(if $(filter noble,$(DEB_DISTRIBUTION)),,-- -UMulti-Arch)
+
 override_dh_auto_clean:
 	$(MAKE) -C src clean

@@ -10,10 +10,10 @@ RUN apt-get update -qq \
         python3 dconf-cli dconf-gsettings-backend libglib2.0-bin dbus xfconf libxfconf-0-3 gettext patch \
     && rm -rf /var/lib/apt/lists/*
 
-# The same folders as in the repository.
+# The same folders as in the repository, and every module that one of these imports (test_adoption_replay.py).
 COPY qa/file_owners.py /replay/tools/qa/
-COPY build/adoption/__init__.py build/adoption/iso_seed.py build/adoption/seed_pack.py build/adoption/observe.py \
-    build/adoption/replay_inside.py /replay/tools/build/adoption/
+COPY build/adoption/__init__.py build/adoption/http_range.py build/adoption/iso_seed.py build/adoption/seed_pack.py \
+    build/adoption/observe.py build/adoption/replay_inside.py /replay/tools/build/adoption/
 
 ENV LC_ALL=C.UTF-8 PYTHONDONTWRITEBYTECODE=1
 ENTRYPOINT ["python3", "-I", "/replay/tools/build/adoption/replay_inside.py"]

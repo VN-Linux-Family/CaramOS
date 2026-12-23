@@ -19,10 +19,10 @@ import unittest
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from fakepkg import PACKAGE_DIR, failpoints, make_deb
+from fakepkg import PACKAGE_DIR, failpoints, make_deb, recomposed, usurper
 from harness import FAIL_AT, KILLED, UNATTENDED, FakeRoot, debs, ota_deb
 from realfiles import PATCHES, PRISTINE_XFCE, XFCE, apply_patch
-from test_divert import DivertCase, Snapshot, copy_of, differences, dpkg_divert, snapshot
+from test_divert import DivertCase, Snapshot, copy_of, differences, dpkg_divert, frozen_points, snapshot
 from test_seed_in_fakeroot import deb_of
 
 PACKAGE = "caramos-settings-xfce"
@@ -393,6 +393,63 @@ class PluginTests(XfceCase):
         purge = ("--purge", "--force-remove-reinstreq", PACKAGE)
         clean = self.machine("new")
         self.sweep(root, purge, (snapshot(clean), clean.diversions()), {"purged again": (purge,)})
+
+
+class LaterVersionTests(XfceCase):
+    """What lib/patched.sh and lib/divert.sh do when a later version of the package has other lines, and when a removal
+    meets what a person did (the same on the files of Cinnamon: test_cinnamon_real_files.py). Here the patched files'
+    originals are at .distrib, where a migration had put them, not at .real."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.start = self.machine("ota-1.5.4.12")
+        self.install(self.start)
+
+    def next(self, later: str, *without: str, points: str = "") -> Path:
+        return recomposed(self.ours_deb, PACKAGE, self.folder("next"), later, *without, points=points)
+
+    def recorded(self, root: FakeRoot) -> list[str]:
+        sum_, _, text = root.read(f"/var/lib/caramos/patches/{PACKAGE}").partition("\n")
+        self.assertEqual(sum_, md5(text.encode()))
+        return text.splitlines()
+
+    def test_lines_dropped_and_back(self) -> None:
+        # Every name in alphabetical order.
+        lines = sorted(f"{ITEMS[path].patch} patched {path} .distrib" for path in PLUGINS)
+        self.assertEqual(self.recorded(self.start), lines)
+        root = self.copy(self.start)
+        self.install(root, self.next("+2", WHISKER, GOA))
+        for path in (WHISKER, GOA):
+            self.assertEqual(self.content(root, path), CONTENTS[path], path)
+            self.assertMissing(root, f"{path}.distrib")
+        self.assertEqual(root.diversions(), {path: OURS[path] for path in (DOCKLIKE, TRAY)})
+        self.assertEqual(self.recorded(root), [line for line in lines if WHISKER not in line])
+        self.install(root)  # the downgrade
+        self.assertInside(root)
+        self.assertEqual(self.recorded(root), lines)
+
+    def test_removed_with_a_frozen_original(self) -> None:
+        clean = self.machine("new")
+        for path in (TRAY, GOA):
+            with self.subTest(path):
+                root = self.copy(self.start)
+                self.install(root, self.next("+2", points=frozen_points(f"{path}.distrib")))
+                self.assertInside(root)
+                result = self.ok(root.dpkg("--purge", PACKAGE))
+                self.assertIn(f"divert: {path}.distrib cannot be changed, left alone\n", result.stdout)
+                self.assertEqual(self.content(root, f"{path}.distrib"), CONTENTS[path])
+                (root.base / f"{path}.distrib".lstrip("/")).unlink()
+                self.assertSame(root, clean)
+
+    def test_all_files_taken_by_another_package(self) -> None:
+        root = self.copy(self.start)
+        self.ok(root.dpkg("--force-overwrite", "--install", str(usurper(self.ours_deb, self.folder("debs")))))
+        self.assertNotIn(root.status(PACKAGE), ("ii", "iU"))
+        self.assertEqual(root.diversions(), {})
+        for path in PATHS:
+            self.assertEqual(self.content(root, path), CONTENTS[path], path)
+            self.assertMissing(root, f"{path}.distrib")
+        self.assertMissing(root, "/var/lib/caramos")
 
 
 def cut_and_repair(

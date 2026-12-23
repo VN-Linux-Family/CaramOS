@@ -100,10 +100,10 @@ def failing_points() -> str:
     return text + 'sync() { caramos_qa_point || return 1; command sync "$@"; }\n'
 
 
-def frozen_points(path: str, *, folder: bool = False, mounted: bool = False) -> str:
+def frozen_points(path: str, *, folder: bool = False, mounted: bool = False, broken: bool = False) -> str:
     """fakepkg.FAILPOINTS on a machine where a person made sure that the file at the path stays: chattr +i on it, or on
     its folder, or something mounted over it. (Nobody but root can do that.) lsattr and mountpoint say so, and no
-    command changes it."""
+    command changes it. `broken`: nobody wanted that, the disk fails there."""
     if folder:
         # Nothing in it can go or come; rm -f of a file that is not there is no failure.
         path = path.rpartition("/")[0]
@@ -116,7 +116,10 @@ def frozen_points(path: str, *, folder: bool = False, mounted: bool = False) -> 
     text = (
         "caramos_qa_frozen() {\n"
         "    qa_name=$1; shift\n"
-        '    [ "$qa_name" != cp ] || while [ $# -gt 1 ]; do shift; done\n'  # cp may read it
+        '    [ "$qa_name" != cp ] || while [ $# -gt 1 ]; do shift; done\n'  # cp may read it, and patch too
+        '    [ "$qa_name" != patch ] || for qa_file; do\n'
+        '        case "$qa_file" in --output=*) set -- "${qa_file#--output=}" ;; esac\n'
+        "    done\n"
         '    for qa_file; do case "$qa_file" in REFUSED esac; done\n'
         "    return 1\n"
         "}\n"
@@ -124,7 +127,7 @@ def frozen_points(path: str, *, folder: bool = False, mounted: bool = False) -> 
     if mounted:
         text += 'mountpoint() { for qa_file; do :; done; [ "$qa_file" = MARKED ]; }\n'
         text += "lsattr() { :; }\n"
-    else:
+    elif not broken:
         text += "lsattr() {\n"
         text += '    for qa_file; do case "$qa_file" in\n'
         text += '        MARKED) echo "----i---------e------- $qa_file" ;;\n'
@@ -140,22 +143,43 @@ def frozen_points(path: str, *, folder: bool = False, mounted: bool = False) -> 
 
 
 class DivertCase(unittest.TestCase):
-    """A folder for .debs and roots, with short names for what these tests build."""
+    """A folder for .debs and roots, with short names for what these tests build. The same package, and a new root with
+    the same packages, are made once per class (`once`): most tests begin with one of a few."""
 
     maxDiff = None
+    # In memory where that is possible: the library syncs every file it writes. Not the traced roots: the strace check
+    # takes everything below /dev for devices.
+    MEMORY = "/dev/shm" if os.access("/dev/shm", os.W_OK) else None
+    made: dict[object, tuple[Path, object]]
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        cls.made = {}
 
     def setUp(self) -> None:
         require_tools("fakeroot")
-        # In memory where that is possible: the library syncs every file it writes. Not the traced roots: the strace
-        # check takes everything below /dev for devices.
-        memory = "/dev/shm" if os.access("/dev/shm", os.W_OK) else None
-        self.tmp, self.traced = (self.temporary(folder) for folder in (memory, None))
+        self.tmp, self.traced = (self.temporary(parent, self.addCleanup) for parent in (self.MEMORY, None))
         self.count = 0
 
-    def temporary(self, parent: str | None) -> Path:
+    @staticmethod
+    def temporary(parent: str | None, cleanup: Callable[..., object]) -> Path:
         tmp = tempfile.TemporaryDirectory(prefix="caramos-desktop-divert-", dir=parent)
-        self.addCleanup(tmp.cleanup)
+        cleanup(tmp.cleanup)
         return Path(tmp.name)
+
+    def once(self, key: object, make: Callable[[Path], object]) -> object:
+        """What `make(folder)` returned when a test of this class asked for `key` first. Nobody may change it."""
+        if key not in self.made:
+            folder = self.temporary(self.MEMORY, self.addClassCleanup)
+            self.made[key] = (folder, make(folder))
+        return self.made[key][1]
+
+    def deb(self, make: Callable[[Path], Path], *key: object) -> Path:
+        """The package that `make` builds in a folder; `key` is all that it depends on."""
+        deb = self.once(repr(key), make)
+        assert isinstance(deb, Path)
+        return deb
 
     def folder(self, name: str) -> Path:
         self.count += 1
@@ -164,19 +188,28 @@ class DivertCase(unittest.TestCase):
         return folder
 
     def root(self, *installed: Path, traced: bool = False) -> FakeRoot:
-        root = FakeRoot(self.traced / "root" if traced else self.folder("root"), traced=traced)
-        self.addCleanup(root.close)
-        root.mint()
-        if installed:
-            root.install(*installed)
-        return root
+        def make(base: Path, cleanup: Callable[..., object]) -> FakeRoot:
+            root = FakeRoot(base, traced=traced)
+            cleanup(root.close)
+            root.mint()
+            if installed:
+                root.install(*installed)
+            return root
+
+        folders = {folder for folder, _ in self.made.values()}
+        if installed and not traced and all(deb.parent in folders for deb in installed):
+            root = self.once(installed, lambda folder: make(folder / "root", self.addClassCleanup))
+            assert isinstance(root, FakeRoot)
+            return self.copy(root)
+        return make(self.traced / "root" if traced else self.folder("root"), self.addCleanup)
 
     def copy(self, root: FakeRoot) -> FakeRoot:
         self.count += 1
         return copy_of(root.base, self.tmp / f"root{self.count}")
 
     def owner(self, version: str = "1", files: dict[str, Content] | None = None, name: str = "owner") -> Path:
-        return make_deb(self.folder("debs"), name, files or owner_files(version), version=version)
+        files = files or owner_files(version)
+        return self.deb(lambda folder: make_deb(folder, name, files, version=version), name, files, version)
 
     def ours(
         self,
@@ -188,12 +221,15 @@ class DivertCase(unittest.TestCase):
         points: str = fakepkg.FAILPOINTS,
     ) -> Path:
         """Our package with failure points. `hide` and `replace` are the lines; own files are at /usr/lib/ours/."""
-        folder = self.folder("debs")
         areas = {f"20-x.{kind}": text + "\n" for kind, text in (("hide", hide), ("replace", replace)) if text}
         if files is None:
             files = {f"{OWN}/{name}": (f"own {name}\n", 0o755) for name in ("tool", "id")}
-        with mock.patch.object(fakepkg, "FAILPOINTS", points):
-            return failpoints(composed_deb(folder, "ours", files, version=version, areas=areas), folder)
+
+        def make(folder: Path) -> Path:
+            with mock.patch.object(fakepkg, "FAILPOINTS", points):
+                return failpoints(composed_deb(folder, "ours", files, version=version, areas=areas), folder)
+
+        return self.deb(make, "ours", version, areas, files, points)
 
     def ok(self, result: subprocess.CompletedProcess[str]) -> subprocess.CompletedProcess[str]:
         self.assertEqual(result.returncode, 0, f"{result.stdout}{result.stderr}")
@@ -602,6 +638,16 @@ class FrozenFileTests(DivertCase):
                     expected.write(TOOL, "somebody's\n")
                     self.assertSame(root, expected)
 
+    def test_edited_original_next_to_a_frozen_file(self) -> None:
+        # The administrator edited the owner's file at its diverted name too: that work is not in any package.
+        root = self.root(self.owner("1"), self.ours("1", **self.LINES["hide"]))
+        root.write(TOOL, "somebody's\n")
+        root.write(f"{TOOL}.distrib", "tool 1, edited\n")
+        root.install(self.ours("2", points=frozen_points(TOOL), **self.LINES["hide"]))
+        self.assertIn(self.LOG, self.ok(root.dpkg("--purge", "ours")).stdout)
+        self.assertEqual((root.read(TOOL), root.read(f"{TOOL}.distrib")), ("somebody's\n", "tool 1, edited\n"))
+        self.assertEqual(root.diversions(), {})
+
     def test_folder_frozen_since(self) -> None:
         # Nothing in the folder can change, so both files stay where they are. The diversion goes all the same: else the
         # owner's updates would go to the diverted name for ever.
@@ -611,10 +657,76 @@ class FrozenFileTests(DivertCase):
             deb = self.ours(version, points=frozen_points(TOOL, folder=True), **self.LINES["replace"])
             self.assertIn(self.LOG, root.install(deb).stdout)
             self.assertSame(root, before)
+        # Not even what a cut run left there goes.
+        root.write(f"{TOOL}.caramos-new", "cut off\n")
         self.assertIn(self.LOG, self.ok(root.dpkg("--purge", "ours")).stdout)
         self.assertEqual(root.diversions(), {})
         self.assertLink(root, TOOL, "../lib/ours/tool")
         self.assertEqual(root.read(f"{TOOL}.distrib"), "tool 1\n")
+
+    def test_original_frozen_since(self) -> None:
+        # The path gets a copy, and what is locked stays where it is. A script that fails would stop apt at every try.
+        lines = {"hide": f"{TOOL} owner", "replace": f"{CONFFILE} owner {OWN}/id"}
+        for path, own, text in ((TOOL, "", "tool 1\n"), (CONFFILE, "", "id 1\n"), (HIDDEN, "patched\n", "a 1\n")):
+            for how in ({}, {"mounted": True}):
+                with self.subTest(path, how=how):
+                    root = self.root(self.owner("1"), self.ours("1", **lines))
+                    if own:
+                        dpkg_divert(root, "--package", "ours", "--rename", "--divert", f"{path}.real", "--add", path)
+                        root.write(path, own)
+                    name = root.diversions()[path][0]
+                    # Not through a new version of ours: it would give the patched path back, which no line names.
+                    self.ok(root.dpkg("--unpack", str(self.ours("2", points=frozen_points(name, **how), **lines))))
+                    result = self.ok(root.dpkg("--purge", "ours"))
+                    self.assertEqual(result.stdout.count(f"divert: {name} cannot be changed, left alone\n"), 1)
+                    expected = self.root(self.owner("1"))
+                    self.assertEqual(snapshot(root)[path], snapshot(expected)[path])
+                    expected.write(name, text, snapshot(expected)[path][1])
+                    self.assertSame(root, expected)
+
+    def test_somebodys_frozen_file_at_the_diverted_name(self) -> None:
+        # It was there before our package, and nothing can take its name: the path is left alone, as one that is locked.
+        for name, lines in self.LINES.items():
+            if name == "local":
+                continue
+            with self.subTest(line=name):
+                root = self.root(self.owner("1"))
+                root.write(f"{TOOL}.distrib", "somebody's\n")
+                before = self.copy(root)
+                for version in "12":
+                    result = root.install(self.ours(version, points=frozen_points(f"{TOOL}.distrib"), **lines))
+                    log = f"divert: {TOOL}.distrib cannot be changed, left alone\n"
+                    self.assertEqual(result.stdout.count(log), 1)
+                    self.assertEqual(root.diversions(), {})
+                    self.assertEqual(root.read(TOOL), "tool 1\n")
+                self.ok(root.dpkg("--purge", "ours"))
+                self.assertSame(root, before)
+
+    def test_folder_after_a_cut_removal(self) -> None:
+        # The diversion is gone and a folder at the diverted name, while our link is still at the path: nothing can go
+        # back.
+        root = self.root(self.owner("1"), self.ours(**self.LINES["replace"]))
+        dpkg_divert(root, "--package", "ours", "--no-rename", "--remove", TOOL)
+        (root.base / f"{TOOL}.distrib".lstrip("/")).unlink()
+        root.write(f"{TOOL}.distrib/inside", "in a folder\n")
+        self.ok(root.dpkg("--purge", "ours"))
+        self.assertEqual(root.read(f"{TOOL}.distrib/inside"), "in a folder\n")
+
+    def test_frozen_after_a_cut_removal(self) -> None:
+        # The diversion is gone and the original still at its diverted name, when a person puts a file of their own at
+        # the path and locks it. Nothing says any more whose the other one is: it stays.
+        for name, lines in self.LINES.items():
+            with self.subTest(line=name):
+                root = self.root(self.owner("1"))
+                if name == "local":
+                    old_local_diversion(root, TOOL, "old wrapper\n")
+                root.install(self.ours("1", **lines))
+                self.ok(root.dpkg("--unpack", str(self.ours("2", points=frozen_points(TOOL), **lines))))
+                dpkg_divert(root, "--package", "ours", "--no-rename", "--remove", TOOL)
+                (root.base / TOOL.lstrip("/")).unlink(missing_ok=True)
+                root.write(TOOL, "somebody's\n")
+                self.ok(root.dpkg("--purge", "ours"))
+                self.assertEqual((root.read(TOOL), root.read(f"{TOOL}.distrib")), ("somebody's\n", "tool 1\n"))
 
 
 class PersonsFileTests(DivertCase):
@@ -770,6 +882,24 @@ class PersonsFileTests(DivertCase):
                 self.ok(root.dpkg("--purge", "ours"))
                 self.assertEqual(root.read(HIDDEN), "a 1\n")
 
+    def test_folder_at_the_diverted_name(self) -> None:
+        # Nothing can go back, so the owner's next update brings the file, and the folder stays. A link to our own file
+        # goes all the same: that file goes too.
+        lines = {"hide": f"{HIDDEN} owner", "replace": f"{TOOL} owner {OWN}/tool"}
+        for action in ("--remove", "--purge"):
+            with self.subTest(action=action):
+                root = self.root(self.owner("1"), self.ours(**lines))
+                for path in (HIDDEN, TOOL):
+                    (root.base / f"{path}.distrib".lstrip("/")).unlink()
+                    root.write(f"{path}.distrib/inside", "in a folder\n")
+                result = self.ok(root.dpkg(action, "ours"))
+                expected = self.root(self.owner("1"))
+                for path in (HIDDEN, TOOL):
+                    self.assertIn(f"divert: {path}.distrib cannot be changed, left alone\n", result.stdout)
+                    (expected.base / path.lstrip("/")).unlink()
+                    expected.write(f"{path}.distrib/inside", "in a folder\n")
+                self.assertSame(root, expected)
+
     def test_owners_kept_conffile_comes_back(self) -> None:
         # dpkg kept an older version of the conffile; later a person puts a file in the place of our link (sed -i).
         root = self.root(self.owner("1"))
@@ -917,6 +1047,32 @@ class RemovalTests(DivertCase):
                 self.ok(root.dpkg(action, "ours"))
                 self.assertSame(root, self.root(self.owner("1")))
 
+    def test_all_files_taken_by_another_package(self) -> None:
+        # dpkg then calls the package disappeared: no prerm runs, and the postrm is told `disappear`. When it is killed
+        # there, the next call finishes it.
+        lines = {"hide": f"{HIDDEN} owner", "replace": f"{CONFFILE} owner {OWN}/id"}
+        start = self.root(self.owner("1"), self.ours(points=fakepkg.FAILPOINTS, **lines))
+        listed = (start.admindir / "info/ours.list").read_text(encoding="utf-8").splitlines()
+        files = {path: "taken\n" for path in listed if (start.base / path.lstrip("/")).is_file()}
+        self.assertGreater(len(files), 3)
+        call = ("--force-overwrite", "--install", str(self.owner("1", files, "other")))
+        killed = 0
+        while True:
+            root = self.copy(start)
+            result = root.dpkg(*call, kill_at=killed + 1)
+            if result.returncode == KILLED:
+                killed += 1
+                self.ok(root.dpkg(*call))
+            else:
+                self.assertIn("disappear", self.ok(result).stdout)
+            with self.subTest(killed_at=killed if result.returncode == KILLED else None):
+                self.assertEqual(root.diversions(), {})
+                self.assertEqual((root.read(HIDDEN), root.read(CONFFILE)), ("a 1\n", "id 1\n"))
+                self.assertMissing(root, f"{HIDDEN}.distrib", f"{CONFFILE}.distrib")
+            if result.returncode != KILLED:
+                break
+        self.assertGreater(killed, 5)
+
 
 class WaitingConffileTests(DivertCase):
     """The owner is unpacked with a new conffile, and not configured yet."""
@@ -980,7 +1136,7 @@ class ConditionTests(DivertCase):
     """The functions called behind `||`, where sh ignores `set -e`, as lib/patches.sh may: a command that fails and is
     missed is the function's failure, and the file that the owner shipped is still there."""
 
-    COMMON = "".join(f'. "{LIB}/{name}.sh"; ' for name in ("common", "originals", "divert"))
+    COMMON = "".join(f'. "{LIB}/{name}.sh"; ' for name in ("common", "divert"))
     COMMON += "caramos_event=remove; status=0; "
     HELD = f"--package ours --rename --divert {TOOL}.distrib --add {TOOL}"
     LOCAL = f"--local --rename --divert {TOOL}.distrib --add {TOOL}"

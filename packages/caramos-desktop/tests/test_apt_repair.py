@@ -527,6 +527,19 @@ class OtherStatesTests(Case):
                     self.assertEqual(before, states, text)
                 self.world.remove(root)
 
+    def test_two_publications_within_one_second(self) -> None:
+        """apt asks for a list with If-Modified-Since, in whole seconds: a list published twice within one second must
+        not get a 304 the second time (Repo.publish gives every publication its own modification time)."""
+
+        world = self.world
+        releases = {release: world.release(release) for release in (1, 2, 3)}
+        with self.served() as root:
+            for release, debs in releases.items():
+                world.ppa.publish(debs)
+                root.apt_get("update")
+                policy = root.command("apt-cache", "policy", SET[0]).stdout
+                self.assertIn(f"Candidate: {version(release)}", policy)
+
     @sweep
     def test_a_clock_that_is_wrong(self) -> None:
         """The computer's clock is years behind: apt takes no new list ("not valid yet"). The cut set is repaired

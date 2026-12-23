@@ -136,6 +136,26 @@ path that stands in a variable or a list, because there it cannot tell a target 
 An installed script says where each part comes from: `# debian/<binary>.d/10-identity.replace:1, 2` stands above the
 calls made from those lines, `# lib/<name>.sh` above the functions of a library.
 
+### What a package needs from caramos-ota or caramos-artwork
+
+A package that uses something new of caramos-ota or `caramos-artwork` raises its floor to the version that brings it,
+for example `caramos-ota (>= 1.7.0.1~)`. The PPA gets `caramos-desktop` before caramos-ota, hours apart, and a person
+with `apt` then gets it first; with the floor the six packages wait for caramos-ota.
+
+**The same floor goes into `caramos-settings-common`**, which all the others need at their own version. With the floor
+in `caramos-branding` alone, `apt-get dist-upgrade` takes the new `caramos-settings-common` and removes
+`caramos-branding` and the metapackage. `tests/test_half_release.py` (`FloorTests`, in `make test`) is red when
+`caramos-settings-common` lacks a floor that another package has.
+
+The test knows the two floors of the table. A floor on another package of the PPA (`fcitx5`, `caramos-business`) in one
+package alone has the same effect: `apt-get dist-upgrade` removes the metapackage until that version is there. So it goes
+into `caramos-settings-common` as well, or it stays out.
+
+| Floor on | Where it is written |
+|---|---|
+| caramos-ota | `debian/control`, in every stanza that has it |
+| `caramos-artwork` | `debian/caramos-branding.d/50-artwork.depends` and `debian/caramos-settings-common.d/50-artwork.depends` |
+
 ### What the scripts do, in this order
 
 | Script | `$1` | Runs |
@@ -253,13 +273,18 @@ but 127.0.0.1 are refused). Which part runs where:
 | `make test`, the PR check `desktop-scripts`, on every pull request | seven states: the set cut in `caramos-settings-common` (the PPA then has the next release) and between two packages (the same release); the meta cut, with a repair that fails; `pkexec` new and its library old; caramos-ota on hold, with the set cut; `caramos-business` cut in its first install; no network. And caramos-ota's frozen `Depends` |
 | the workflow `apt-repair.yml`, when caramos-ota's update code, the libraries or these tests change, and by hand (`workflow_dispatch`) before each release | all of them, about 45 states, with `CARAMOS_SWEEPS=all`; it fails when one is skipped |
 
-To run all of them here (about five minutes of processor time):
+`tests/test_half_release.py` uses the same system for the hours in which only a part of a release is on the PPA: after
+each upload of the chain it updates a 1.x computer, one of each edition built from packages and one from the new ISO,
+by the daily check, `apt-get upgrade` and `apt-get dist-upgrade`, and compares every installed package. It runs in
+`apt-repair.yml` only; `make test` runs just its check of the floors.
+
+To run all of both here (about nine minutes of processor time):
 
 ```sh
 make -C packages/caramos-desktop test-debs
 cd packages/caramos-desktop/tests
 CARAMOS_SWEEPS=all CARAMOS_DESKTOP_DEBS=../dist CARAMOS_OTA_DEB=$(echo ../dist/ota/*.deb) \
-  python3 -B -m unittest -v test_apt_repair
+  python3 -B -m unittest -v test_apt_repair test_half_release
 ```
 
 `make test` runs the test files side by side, one process per file (`tools/run_tests.py`: the longest files first, each

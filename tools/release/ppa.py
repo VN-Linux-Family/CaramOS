@@ -103,10 +103,20 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None  # a 3xx stays an answer of its own: fetch decides where to go
 
 
+def _headers(url: str) -> dict[str, str]:
+    """Launchpad's API stands behind two caches that keep an answer for half an hour: a package was Published and Pending
+    in turn (24/12/2026). no-cache gets the state of now. The index is asked for as a computer's apt asks for it."""
+
+    headers = {"User-Agent": USER_AGENT}
+    if urllib.parse.urlsplit(url).hostname != urllib.parse.urlsplit(INDEX).hostname:
+        headers["Cache-Control"] = "no-cache"
+    return headers
+
+
 def _open_once(url: str) -> tuple[int, str | None, bytes]:
     """One GET: (status, Location, body). Network trouble is an OSError or http.client.HTTPException."""
 
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    request = urllib.request.Request(url, headers=_headers(url))
     deadline = time.monotonic() + TIMEOUT
     try:
         response = urllib.request.build_opener(_NoRedirect).open(request, timeout=TIMEOUT)

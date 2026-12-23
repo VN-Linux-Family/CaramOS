@@ -1,0 +1,129 @@
+{
+ "source": {
+  "package": "mintupgrade",
+  "version": "2026.12.22.1",
+  "sha256": "28d044377a27a71e092c242e7f51dd6b774fc3abf34a6c71e615d615173642c3",
+  "steps_sha256": "0a8e72697992da1591945e7d5c6c8642b498204bd8217b3e88187c27aac71444"
+ },
+ "from": {
+  "mint": "zena",
+  "ubuntu": "noble"
+ },
+ "to": {
+  "mint": "adrien",
+  "ubuntu": "resolute"
+ },
+ "keyrings": {
+  "mint": "/etc/apt/trusted.gpg.d/linuxmint-keyring.gpg",
+  "ubuntu": "/usr/share/keyrings/ubuntu-archive-keyring.gpg",
+  "dbgsym": "/usr/share/keyrings/ubuntu-dbgsym-keyring.gpg"
+ },
+ "important": [
+  "caja",
+  "cinnamon",
+  "cinnamon-control-center",
+  "cinnamon-session",
+  "cinnamon-settings-daemon",
+  "cjs",
+  "debian-system-adjustments",
+  "lightdm",
+  "marco",
+  "mate-panel",
+  "mate-settings-daemon",
+  "metacity",
+  "mint-meta-cinnamon",
+  "mint-meta-mate",
+  "mint-meta-xfce",
+  "mintdrivers",
+  "mintinstall",
+  "mintsources",
+  "mintsystem",
+  "mintupdate",
+  "nemo",
+  "nemo-preview",
+  "onboard",
+  "pix",
+  "plymouth",
+  "slick-greeter",
+  "ubuntu-system-adjustments",
+  "xed",
+  "xfce4-xapp-status-plugin",
+  "xfwm4",
+  "xreader",
+  "xviewer"
+ ],
+ "kernel": [
+  "linux-generic"
+ ],
+ "pre_removals": [],
+ "orphans_to_keep": [],
+ "must_be_absent": [
+  "ippusbxd"
+ ],
+ "must_be_present": [
+  "os-prober"
+ ],
+ "additions": {
+  "all": [
+   "breeze-icon-theme",
+   "clockenstein-calendar",
+   "clockenstein-clocks",
+   "clockenstein-notification-agent",
+   "fastfetch",
+   "fonts-liberation-sans-narrow",
+   "heif-thumbnailer",
+   "iw",
+   "libheif-plugin-aomenc",
+   "qt6-gtk-platformtheme",
+   "sysstat",
+   "thin-provisioning-tools",
+   "tree",
+   "xenity",
+   "xepub"
+  ],
+  "cinnamon": [
+   "libdecor-0-plugin-1-gtk",
+   "superlight",
+   "unfold",
+   "velocitty"
+  ],
+  "xfce": [
+   "labwc",
+   "mate-polkit",
+   "unfold",
+   "xfce-polkit"
+  ]
+ },
+ "removals": {
+  "all": [
+   "aptdaemon",
+   "aptdaemon-data",
+   "gnome-calendar",
+   "gnome-online-accounts-gtk",
+   "grub-common",
+   "isc-dhcp-client",
+   "isc-dhcp-common",
+   "policykit-1-gnome",
+   "python3-aptdaemon",
+   "python3-aptdaemon.gtk3widgets",
+   "xserver-xorg-video-vmware"
+  ],
+  "cinnamon": [
+   "baobab",
+   "cinnamon-screensaver",
+   "file-roller",
+   "gnome-power-manager",
+   "gnome-screenshot",
+   "gnome-system-monitor",
+   "gnome-terminal",
+   "nemo-fileroller",
+   "yelp"
+  ],
+  "xfce": [
+   "baobab",
+   "file-roller",
+   "mugshot",
+   "yelp"
+  ]
+ }
+}

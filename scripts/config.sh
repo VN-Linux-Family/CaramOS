@@ -3,7 +3,7 @@
 
 MINT_VERSION="22.3"
 # Phiên bản Mint làm nền: cinnamon (mặc định) hoặc xfce (bản nhẹ cho máy 2 GB, phòng máy). Ví dụ:
-#   MINT_EDITION=xfce sudo ./build.sh --release
+#   MINT_EDITION=xfce make build
 MINT_EDITION="${MINT_EDITION:-cinnamon}"
 MINT_ARCH="64bit"
 MINT_ISO_NAME="linuxmint-${MINT_VERSION}-${MINT_EDITION}-${MINT_ARCH}.iso"
@@ -23,10 +23,6 @@ fi
 # CaramOS product version. `make release VERSION=x` stamps this value.
 CARAMOS_VERSION="1.6.0"
 CARAMOS_CODENAME="Official Release"
-
-# Version metadata ban đầu ghi vào rootfs trước khi chạy OTA bootstrap.
-# Giữ 1.0.1 để build ISO luôn chạy đầy đủ migration chain 1.0.1 → latest.
-CARAMOS_MIGRATION_BASE_VERSION="1.0.1"
 
 # Tên ISO (OUTPUT_ISO) không đặt ở đây: name_output_iso (repack.sh) lấy theo phiên bản caramos-ota trong ảnh.
 WORK_DIR="./build"

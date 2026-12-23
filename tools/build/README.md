@@ -8,9 +8,9 @@ the same base, and a stamped build is always `-0caramos1`. A build with no uploa
 ISO) uses N=0, and `make upload-test` of both packages refuses N=0, so `~test0` can never be uploaded.
 
 `stamp_test_build.py` is the one stamping implementation: the two `upload-test` targets, `scripts/ota_bootstrap.sh`
-(`build_caramos_ota_deb`), `make -C packages/caramos-desktop test` and the jobs `ota`, `ota-launchpad` and
-`desktop-launchpad` of `.github/workflows/pr-checks.yml` all call it. Python 3.12, standard library only; `--auto`
-also needs `dpkg` (`dpkg --compare-versions`).
+(`build_caramos_ota_deb`), `scripts/local_debs.sh` (`build_local_debs`), `make -C packages/caramos-desktop test` and the
+jobs `ota`, `ota-launchpad` and `desktop-launchpad` of `.github/workflows/pr-checks.yml` all call it. Python 3.12,
+standard library only; `--auto` also needs `dpkg` (`dpkg --compare-versions`).
 
 ## Use
 
@@ -82,18 +82,17 @@ whole dependency set with `apt-get -s install`, from a local repository of the p
 pull requests into, and pushes to, `caramos-1.7-packages` that change `packages/caramos-desktop/**`,
 `packages/caramos-ota/**`, `tools/build/**` or the workflow itself, or what the run reads besides: Mint's key
 (`tools/qa/keys/**`) and what its build steps call (`.github/actions/artwork-deb`,
-`.github/scripts/launchpad-like-build.sh`, `scripts/config.sh`, `scripts/utils.sh`, `scripts/ota_bootstrap.sh`).
-caramos-ota's tests also read `config/` and the App Center submodule; those stay out, as `pr-checks.yml` runs the tests
-on every pull request. Other pull requests get
+`.github/scripts/launchpad-like-build.sh`, `scripts/{config,utils,ota_bootstrap,local_debs}.sh`). Other pull requests get
 no entry at all, because a skipped job would block the merge gate. Its one job, `caramos-desktop dependencies and
 piuparts install/purge (Cinnamon, Xfce)`, is an extra required check on the package pull requests. It is its own
 workflow, not a job of `pr-checks.yml`, so the few-minute PR checks stay as they are (design 4.9 step 3).
 
 The steps:
 
-1. caramos-ota and the six caramos-desktop `.deb` files, stamped `<base>~test0-0caramos1`, built exactly as the jobs
-   `ota` and `desktop-launchpad` of `pr-checks.yml` build them (lintian stays in `pr-checks.yml`).
-2. `local_repo.py write` puts the seven files in a local repository.
+1. The `.deb` of caramos-artwork, from the Actions cache or built (`.github/actions/artwork-deb`).
+2. `build_local_debs cinnamon <repository> --without-app-center` (below) makes the local repository: caramos-ota and the
+   six caramos-desktop packages, stamped `<base>~test0-0caramos1`, and that caramos-artwork. With `CARAMOS_NOCHECK=1`:
+   caramos-ota's tests, lintian and the builds as on Launchpad are the jobs of `pr-checks.yml`.
 3. The bases, from the cache or built by `piuparts-base.sh` (below).
 4. TC-PKG-06, in the unpacked plain base (`sudo chroot`, the repository bind-mounted at its own path, its
    `sources_line` and `pin_text` added): `apt-get -s install caramos-desktop-<edition>` exits 0, its plan installs the
@@ -102,6 +101,39 @@ The steps:
 5. TC-MS-17, piuparts in each edition base (below). After the purge, `dpkg-divert --list` must show no CaramOS
    diversion: piuparts fails on any diversion the purge left, and `post_purge_caramos_diversions` prints the list and
    names a CaramOS one.
+
+## build_local_debs: the packages of an ISO
+
+`scripts/local_debs.sh`, which any builder can run: a workstation, Docker, GitHub; without root.
+
+```bash
+. scripts/config.sh; . scripts/utils.sh; . scripts/ota_bootstrap.sh; . scripts/local_debs.sh
+build_local_debs <cinnamon|xfce> OUT [--without-app-center]
+```
+
+`OUT` (new or empty) becomes a repository of `local_repo.py write` with caramos-ota, the six of `caramos-desktop`,
+caramos-artwork, the App Center and, for `xfce`, the `.deb` files that lie in `build/` of `xfce4-caramos-plugin`,
+`caramos-gtk-trim`, `xfce4-docklike-plugin` and `xfdesktop4`. Nothing below `packages/` changes but two folders that git ignores,
+`caramos-ota/dist-testkit/` and `caramos-artwork/dist/`. When a build fails there is no `OUT` (an
+`OUT` that existed stays, empty). After `sudo` both folders belong to the person who owns the package's folder, and a
+folder that cannot be written stops the build: the `.deb` of an earlier build has the same name.
+
+- **caramos-artwork** takes 5 to 20 minutes, so its `.deb` stays in `packages/caramos-artwork/dist/` with
+  `inputs.sha256`, the hash of what it was built from: type, mode, path, link target and content of `debian/` (less
+  `content-history`), `files/` and `vendor/*.tar.xz`. The next build takes it again while that hash is the same.
+  `CARAMOS_ARTWORK_DEB` names a `.deb` to use instead, relative to the top of the repository (Docker sees nothing else);
+  another package, another version than the changelog's or a cut-off file stops the build. A cut-off `.deb` in `dist/` is
+  built again.
+- **The four packages of the Xfce edition** need many `-dev` packages and are not built here: `make -C packages/<name> deb` does it in a
+  container. A released one comes from the PPA when there is no `.deb`. One whose changelog says `UNRELEASED` is not on the
+  PPA, so without a `.deb` of that version the build stops. A `.deb` of another version is left out with a warning: the
+  pin of the local repository would put an old one before the PPA's. One that goes in is named with its version and the
+  date of the file: the version stays the same while the sources change, so compare the date.
+- **`CARAMOS_NOCHECK=1`** builds everything with `DEB_BUILD_OPTIONS=nocheck`. caramos-desktop is always built that way.
+  `build.sh --release` refuses it, and `CARAMOS_ISO_ANY` too.
+- `make build` and `make docker-build` pass the same five variables into `build.sh`: `MINT_EDITION`, `CARAMOS_TEST_N`,
+  `CARAMOS_ARTWORK_DEB`, `CARAMOS_NOCHECK`, `CARAMOS_ISO_ANY`. `sudo` and Docker drop every other one; the lists are in
+  `Makefile` (`SUDO`) and `docker-compose.yml`, and `tests/test_local_debs.py` holds them equal.
 
 ## local_repo.py
 
@@ -319,9 +351,8 @@ and says nothing about the packages that hooks and migrations added.
   - *Missing:* every path that a package of the **second** image lists and the image lacks (unless it is diverted or
     below a left-out folder) is a difference of kind `missing`: a file of a new package that no ISO has shows in no
     other difference. A path that the first ISO had and a list still names gives two lines, `-` and `missing`, and
-    needs two rows. Each needs a row like the others (three rows exist: `apparmor`'s
-    `etc/apparmor.d/disable` and `libc6`'s `lib64.usr-is-merged`, which Mint's own image lacks too, and
-    `mint-artwork`'s `linuxmint.xml`, which CaramOS's build removes).
+    needs two rows. Each needs a row like the others (two rows exist: `apparmor`'s
+    `etc/apparmor.d/disable` and `libc6`'s `lib64.usr-is-merged`, which Mint's own image lacks too).
   - *Also compared on the medium:* folders and links (with their target), what a USB stick starts from: the MBR
     code (the first 432 bytes, pseudo path `mbr-code`), xorriso's summary with number, status and type of each MBR
     partition (`system-area`; not its options and `cyl-align-*`, which follow from the size of the ISO alone, so a row for
@@ -332,10 +363,14 @@ and says nothing about the packages that hooks and migrations added.
     <+|-|type|mode|owner|link|content|missing> TAB <path, ** at the end for a folder> TAB <reason>`. A line without a row
     fails, and so does a row that matches nothing. The label, the volume descriptor and the boot lines are the paths
     `volume-label`, `volume-info` and `el-torito` of the medium.
-  - *Real run, 23/12/2026:* the released 1.6.0 Cinnamon ISO against the reference ISO built from the same sources
-    (iso/reference of the 1.7.0 work), with the three rows above: 9 lines on Cinnamon, 10 on Xfce, all build stamps (`etc/caramos-customized`, `etc/mdadm/mdadm.conf`,
-    the ownership backup of caramos-ota named by its time, `migrations.json`, `state.json`, the command-not-found
-    index and the `tIME` chunk of two PNGs of the installer's slides).
+  - *The rows of 1.7.0* are the differences from the reference ISO of 1.6.0's sources, in groups with a comment line: what
+    a person sees, then the lines of 2c's and 2d's lists of differences (`golden-allow-*.txt`, "(2c, line 10)" names the
+    line), the slides, caramos-ota's state and what is made anew in each build. When the reference is another release, the
+    rows that then match nothing go.
+  - *Real run, 23/12/2026,* before those rows: the released 1.6.0 Cinnamon ISO against the reference built from the same
+    sources: 9 lines on Cinnamon, 10 on Xfce, all build stamps (`etc/caramos-customized`, `etc/mdadm/mdadm.conf`, the
+    ownership backup of caramos-ota named by its time, `migrations.json`, `state.json`, the command-not-found index and
+    the `tIME` chunk of two PNGs of the installer's slides).
 
 ## Times
 

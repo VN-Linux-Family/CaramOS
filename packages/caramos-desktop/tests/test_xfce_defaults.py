@@ -28,7 +28,6 @@ from harness import FakeRoot, debs, require_tools
 from test_defaults import DATA, rows
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
-OVERLAY = PACKAGE_DIR.parents[1] / "config/includes.chroot.xfce"
 SESSION_DATA = DATA / "xfce-session"
 PACKAGE = "caramos-settings-xfce"
 
@@ -39,8 +38,8 @@ CHANNELS = "xfce4/xfconf/xfce-perchannel-xml"
 SNIPPET = "/etc/X11/Xsession.d/62caramos-xfce-defaults"
 FALLBACK = "/etc/xdg/xfce4/panel/whiskermenu-1.rc"
 
-# Path below OURS -> sha256: the overlay's files (the first group, compared with it while it exists), and what the
-# migrations of caramos-ota wrote on 1.x machines (the 1.5.4 Xfce ISO; mintupdate.desktop: 20261213170000).
+# Path below OURS -> sha256: the files of the ISO overlay of 1.x, below OLD there, and what the migrations of
+# caramos-ota wrote on 1.x machines (the 1.5.4 Xfce ISO; mintupdate.desktop: 20261213170000).
 FROM_OVERLAY = {
     f"{CHANNELS}/xfce4-desktop.xml": "c49b5521a0433d491c1ea425788e6bafd8527e232c3c66af9e365acc1d95580a",
     f"{CHANNELS}/xfce4-keyboard-shortcuts.xml": "de86cbf20d7abb05b7d180f7ae90579074c5af1ab9a2cd679e2b27974f94edc7",
@@ -70,15 +69,11 @@ WRAPPED = {
         "caramos-evolution-alarm-notify", "0fd587fd07d2c33b93e657a4d0f810bacd019833242008b62cb0f7aa22aaeb6d"),
 }
 LINKS = {"xfce4/panel/default.xml": "../xfconf/xfce-perchannel-xml/xfce4-panel.xml"}
-# Path of the package -> (its path in the overlay, sha256).
+# The overlay's other files, by their path in the package (thunar.desktop was in /usr/local/share/applications).
 ELSEWHERE = {
-    FALLBACK: (FALLBACK, "6536cc47a2c2910e07ea10584d4e855efbadc668f244aea9bafcaf95d01187c1"),
-    "/usr/share/xfce4/helpers/nemo.desktop": (
-        "/usr/share/xfce4/helpers/nemo.desktop",
-        "f8b50eeb8db958575e2742f296f42974f2622d60206acfbd8e21117461f6390b"),
-    "/usr/share/xfce4/applications/thunar.desktop": (
-        "/usr/local/share/applications/thunar.desktop",
-        "1a4f70dd3f82e92b9cf75ebb07835b17e4e9f1d16d6fd6cc0829f05f164a0265"),
+    FALLBACK: "6536cc47a2c2910e07ea10584d4e855efbadc668f244aea9bafcaf95d01187c1",
+    "/usr/share/xfce4/helpers/nemo.desktop": "f8b50eeb8db958575e2742f296f42974f2622d60206acfbd8e21117461f6390b",
+    "/usr/share/xfce4/applications/thunar.desktop": "1a4f70dd3f82e92b9cf75ebb07835b17e4e9f1d16d6fd6cc0829f05f164a0265",
 }
 
 NEMO_ACTION = "/usr/share/nemo/actions/change-background.nemo_action"
@@ -129,24 +124,7 @@ class XfceCase(unittest.TestCase):
 
 
 class FilesTests(XfceCase):
-    def test_equal_to_the_overlay(self) -> None:
-        if not OVERLAY.is_dir():
-            self.skipTest("2e deleted the overlay")
-        old = files_below(OVERLAY / OLD[1:])
-        self.assertEqual(sorted(old), sorted([*FROM_OVERLAY, *LINKS]))
-        for name, path in old.items():
-            with self.subTest(name):
-                ours = self.tree / OURS[1:] / name
-                self.assertEqual(ours.is_symlink(), path.is_symlink())
-                if path.is_symlink():
-                    self.assertEqual(os.readlink(ours), os.readlink(path))
-                else:
-                    self.assertEqual(ours.read_bytes(), path.read_bytes())
-        for name, (path, _) in ELSEWHERE.items():
-            with self.subTest(name):
-                self.assertEqual((self.tree / name[1:]).read_bytes(), (OVERLAY / path[1:]).read_bytes())
-
-    def test_the_rest_by_checksum(self) -> None:
+    def test_files_by_checksum(self) -> None:
         wanted = {**FROM_OVERLAY, **FROM_MIGRATIONS}
         found = files_below(self.tree / OURS[1:])
         self.assertEqual(sorted(found), sorted([*wanted, *WRAPPED, *LINKS]))
@@ -156,7 +134,7 @@ class FilesTests(XfceCase):
         for name, expected in wanted.items():
             with self.subTest(name):
                 self.assertEqual(sha256(found[name].read_bytes()), expected)
-        for name, (_, expected) in ELSEWHERE.items():
+        for name, expected in ELSEWHERE.items():
             with self.subTest(name):
                 self.assertEqual(sha256((self.tree / name[1:]).read_bytes()), expected)
         for path in files_below(self.tree).values():

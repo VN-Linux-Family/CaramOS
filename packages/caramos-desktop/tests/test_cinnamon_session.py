@@ -17,7 +17,6 @@ import hashlib
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import tempfile
@@ -36,7 +35,6 @@ PACKAGE, COMMON = "caramos-settings-cinnamon", "caramos-settings-common"
 PAYLOAD = PACKAGE_DIR / "payload" / PACKAGE
 AREAS = PACKAGE_DIR / "debian" / f"{PACKAGE}.d"
 OLD = PACKAGE_DIR / "tests/data/session-1.x"
-OVERLAY = REPOSITORY / "config/includes.chroot"
 STEP = PACKAGE_DIR / "payload" / COMMON / "usr/share/caramos/user-steps/0001-cinnamon-wallpaper-collection.py"
 
 SESSIONS = ("/etc/xdg/xdg-cinnamon/autostart", "/etc/xdg/xdg-cinnamon2d/autostart")
@@ -114,18 +112,6 @@ def keys_of(entry: bytes) -> dict[str, str]:
     """key -> value of a desktop entry's [Desktop Entry]."""
     group = entry.decode().split("[Desktop Entry]\n", 1)[1].split("\n[", 1)[0]
     return dict(line.split("=", 1) for line in group.splitlines() if "=" in line and not line.startswith("#"))
-
-
-def groups_of(keyfile: str) -> dict[tuple[str, str], str]:
-    """(group, key) -> value, as text."""
-    found, group = {}, ""
-    for line in keyfile.splitlines():
-        if line.startswith("["):
-            group = line.strip("[]")
-        elif line and not line.startswith("#"):
-            key, _, value = line.partition("=")
-            found[group, key] = value
-    return found
 
 
 # --- Cinnamon's js/ui/settings.js --------------------------------------------------------------------------------
@@ -393,68 +379,6 @@ class ShortcutTests(DconfCase):
         known = {tuple(line.split("\t")[:2]) for line in table if not line.startswith("#")}
         for path in OLD.glob("0*"):
             self.assertIn((f"/etc/dconf/db/local.d/{path.name}", sha256(path.read_bytes())), known)
-
-
-@unittest.skipUnless(OVERLAY.is_dir(), "phase 2e has deleted the overlay")
-class OverlayTests(unittest.TestCase):
-    """Nothing that the overlay sets for the Cinnamon session was forgotten."""
-
-    def overlay(self, path: str) -> str:
-        file = OVERLAY / path
-        if not file.exists():
-            self.skipTest(f"phase 2e has deleted {path}")
-        return file.read_text(encoding="utf-8")
-
-    def joined(self) -> dict[tuple[str, str], str]:
-        fragments = sorted((PACKAGE_DIR / "gschema").glob("*.override"))
-        return groups_of("\n".join(path.read_text(encoding="utf-8") for path in fragments))
-
-    def test_theme_script_is_covered(self) -> None:
-        # The script and its login entry are not shipped: each value that it sets is a default now.
-        text = self.overlay("usr/bin/caramos-theme-apply")
-        wallpaper = re.search(r"^WALLPAPER_URI='(.*)'$", text, re.MULTILINE)[1]
-        joined = self.joined()
-        mint = {
-            ("org.nemo.desktop", "computer-icon-visible"): "false",
-            ("org.nemo.desktop", "home-icon-visible"): "false",
-            ("org.nemo.desktop", "network-icon-visible"): "false",
-            ("org.cinnamon.desktop.wm.preferences", "button-layout"): ":minimize,maximize,close",
-        }
-        found = 0
-        for line in text.splitlines():
-            if not line.startswith("gsettings set "):
-                continue
-            schema, key, value = shlex.split(line.replace("$WALLPAPER_URI", wallpaper))[2:5]
-            with self.subTest(schema=schema, key=key):
-                ours_or_mints = joined.get((schema, key), mint.get((schema, key), "")).strip("'")
-                self.assertEqual(ours_or_mints, value)
-            found += 1
-        self.assertEqual(found, text.count("gsettings set"))
-        self.assertGreater(found, 10)
-
-    def test_shortcuts_equal_the_overlay(self) -> None:
-        overlay = {}
-        for name in ("02-caramos-screenshot-keys", "03-caramos-clipboard-key"):
-            overlay |= groups_of(self.overlay(f"etc/dconf/db/local.d/{name}"))
-        self.assertEqual(groups_of(shipped(SHORTCUTS).decode()), overlay)
-        self.assertEqual(len(overlay), 9)
-
-    def test_panel_equals_the_overlay(self) -> None:
-        # The last keyfile that names a key wins; the pinned apps are the applet's own setting now.
-        overlay = {}
-        for name in ("00-caramos-theme", "01-caramos-task17-panel"):
-            overlay |= groups_of(self.overlay(f"etc/dconf/db/local.d/{name}"))
-        joined = self.joined()
-        mint = {"panels-enabled": "['1:0:bottom']", "panels-autohide": "['1:false']",
-                "panel-zone-text-sizes": '\'[{"panelId": 1, "left":0.0, "center":0.0, "right":0.0}]\''}
-        looked_at = 0
-        for (group, key), value in overlay.items():
-            if group != "org/cinnamon" or key in ("app-menu-icon-name", "system-icon"):  # the logo is 20-common's
-                continue
-            with self.subTest(key):
-                self.assertEqual(joined.get(("org.cinnamon", key), mint.get(key)), value)
-            looked_at += 1
-        self.assertEqual(looked_at, 10)
 
 
 # --- the step for accounts ---------------------------------------------------------------------------------------

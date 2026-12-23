@@ -41,10 +41,11 @@ from .constants import (EXIT_APT, EXIT_CANCEL, EXIT_ERROR, EXIT_LATER, EXIT_LOCK
                         TOOL_VERSION)
 from .errors import OtaError
 from .logging_utils import current_log_file, init_log, log_error, log_info, log_warn, now_iso
-from .manifest import validate_package_name
+from .manifest import resolve_update_plan, validate_package_name
 from .models import Manifest, ReleaseInfo, UpdatePackage
 from .privilege import acquire_lock, current_lock_fd, require_root
 from .release import detect_caramos
+from . import repo
 from .repo import verify_repo
 from .stopping import finishing_before_stopping
 from .state import (
@@ -386,10 +387,11 @@ def finish_outside_packages() -> None:
 
 
 def offer_what_is_left(*, unattended: bool) -> None:
-    """After a run in which part of the update waits: state.json offers only what is left, detected again from what
-    the runner wrote there (this process holds an older copy). A run by hand also settles a failed automatic try:
-    it got past the failure, or the step that failed now waits, and the automatic update tries the rest again. An
-    automatic run records its own try (auto_update.install)."""
+    """After a run in which part of the update waits or was left out: state.json offers only what is left, detected
+    again from what the runner wrote there (this process holds an older copy). A run by hand also settles a failed
+    automatic try, also one that a later check has only recorded as FAILED_BEFORE: it got past the failure, or the step
+    that failed now waits, and the automatic update tries the rest again. An automatic run records its own try
+    (auto_update.install)."""
 
     try:
         state = load_state()
@@ -397,18 +399,20 @@ def offer_what_is_left(*, unattended: bool) -> None:
     except (Exception, SystemExit) as exc:   # noqa: BLE001 - the run itself is over; the next check detects again
         log_warn(f"Could not detect what is left of the update: {exc}")
         return
+    if not unattended:
+        auto_update.record_turn()   # this run wrote last_check too, as a check does
     last = state.get(auto_update.STATUS_KEY)
     left = state.get("available_update")
-    if unattended or not isinstance(last, dict) or last.get("outcome") != auto_update.FAILED:
+    if unattended or not isinstance(last, dict) or not auto_update.has_failed(last):
         return
     if isinstance(left, dict):
-        auto_update.record(auto_update.SKIPPED, left, auto_update.pending_reason())
+        auto_update.record(auto_update.SKIPPED, left, *auto_update.pending_wait(state), step_failed=False)
         log_info("The failed automatic try is settled: part of the update waits")
 
 
 def run_migration_update(target_version: str, *, dry_run: bool, unattended: bool = False,
-                         old_parent: bool = False, knows_pending: bool = False) -> None:
-    """Invoke caramos-ota-update for the target CaramOS version.
+                         old_parent: bool = False, knows_pending: bool = False, only: str = "") -> None:
+    """Invoke caramos-ota-update for the target CaramOS version (only: for this one migration).
 
     When part of the update waits, the exit code is EXIT_PENDING only for a caller that knows it. An automatic update
     does, unless old_parent: this engine was restarted after its self-update by one before 1.7. That one hears
@@ -426,6 +430,8 @@ def run_migration_update(target_version: str, *, dry_run: bool, unattended: bool
         lock_fd = current_lock_fd()
         command.extend(["--lock-fd", str(lock_fd)])
         run_options["pass_fds"] = (lock_fd,)
+    if only:
+        command.extend(["--only", only])
     log_info("Running updater: " + " ".join(command))
     result = subprocess.run(command, **run_options)
     if result.returncode == EXIT_LATER:
@@ -487,6 +493,54 @@ def do_upgrade(
                          knows_pending=knows_pending)
     print("\nUpdate complete.")
     print(f"CaramOS is now on version {target_version}.")
+
+
+def do_offline_step(release_info: ReleaseInfo) -> None:
+    """`--upgrade --yes --unattended --offline`: the handover's step alone, without a network, at a start before anyone
+    can log in (auto_update.boot_run). What a cut left is repaired with the files apt has, then the step runs. Nothing
+    asks the PPA, updates caramos-ota or an app, or counts as a check; the other changes of the plan stay offered.
+    The start's own repair was left out or did not end (auto_update.NO_REPAIR_ENV): the same is not started again."""
+
+    if os.environ.get(auto_update.NO_REPAIR_ENV) == "1":
+        log_warn("--offline: the repair of this start did not end; the step configures what it needs itself")
+    else:
+        repair_unfinished(downloaded_only=True)
+    plan = resolve_update_plan(release_info)
+    # Here: nothing that this module loads at its start may need the handover's module.
+    from . import handover
+
+    step = handover.step_in(plan)
+    if step is None:
+        print("Error: --offline is only for the handover to the CaramOS packages, which this update does not have.")
+        log_error("--offline: the handover's step is not in the update")
+        raise SystemExit(EXIT_ERROR)
+    run_migration_update(plan.target_version, dry_run=False, unattended=True, only=step.migration_id)
+    if len(plan.migrations) == 1:
+        print("\nUpdate complete.")
+        print(f"CaramOS is now on version {plan.target_version}.")
+        return
+    print("\nThis part of the update is complete.")
+    offer_what_is_left(unattended=True)
+
+
+def note_missing_source(state: dict[str, Any]) -> None:
+    """H9 of plan 4b: with the CaramOS PPA's source gone, verify_repo() ends the check before any step could say why
+    the waiting update does not come. Record it as the wait ppa-disabled first, so that the Update Center shows it with
+    its button (caramos_ota.ppa_source). Not without the keyring: verify_repo() stops on that, and the button would not
+    help. A source switched off is still listed: the step says so itself (plan 4b Task 1)."""
+
+    update = state.get("available_update")
+    if not isinstance(update, dict) or not update.get("packages"):
+        return
+    try:
+        if not repo.keyring_present() or repo.ppa_listed():
+            return
+        auto_update.record(auto_update.SKIPPED, update, auto_update.PPA_DISABLED)
+    except Exception as error:   # a note before the check: it never changes how the check ends
+        log_warn(f"The wait for a missing CaramOS source was not recorded: {error}")
+        return
+    log_info(f"The update to {update.get('release')} waits: the source of the CaramOS PPA is gone "
+             f"({auto_update.PPA_DISABLED})")
 
 
 def do_status(release_info: ReleaseInfo, state: dict[str, Any]) -> None:
@@ -686,6 +740,8 @@ Exit codes:
     )
     # The update an automatic update runs: no questions, open desktops change from their next login.
     parser.add_argument("--unattended", action="store_true", help=argparse.SUPPRESS)
+    # With --upgrade --yes --unattended: the handover's step alone, without a network (do_offline_step).
+    parser.add_argument("--offline", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(KNOWS_PENDING, action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--skip-self-update",
@@ -717,6 +773,10 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     action = selected_action(args)
+
+    if args.offline and (action != "upgrade" or args.dry_run or not (args.yes and args.unattended)):
+        print("Error: --offline goes only with --upgrade --yes --unattended.")
+        raise SystemExit(EXIT_ERROR)
 
     require_root()
     if action == "auto_update":
@@ -772,6 +832,7 @@ def main(argv: list[str] | None = None) -> int:
         stats.run_from_check(release_info.version)
         # What a power cut left unfinished, with the files apt already has: apt_update needs the network.
         broken = repair_unfinished(downloaded_only=True)[0]
+        note_missing_source(state)
         verify_repo()
         apt_update()
         self_update_ota_if_needed(
@@ -785,11 +846,17 @@ def main(argv: list[str] | None = None) -> int:
         state["last_check"] = now_iso()
         save_state(state)
         _, updates = detect_updates(release_info, state)
+        if updates and not args.dry_run:
+            # After last_check: a check that leaves the record of a wait for its turn as it was has ended the wait.
+            auto_update.record_turn()
         print()
         if updates:
             print(f"{len(updates)} update(s) available. Run 'sudo {TOOL_NAME}' to install.")
         else:
             print("No CaramOS OTA updates are available.")
+    elif args.offline:
+        banner()
+        do_offline_step(release_info)
     else:
         banner()
         broken = False if args.dry_run else repair_unfinished(downloaded_only=True)[0]

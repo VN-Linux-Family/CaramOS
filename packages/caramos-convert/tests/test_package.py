@@ -25,6 +25,7 @@ SUPPORT = PACKAGE_DIR / "support/support.sh"
 DEB_VARIABLE = "CARAMOS_CONVERT_DEB"
 NAME = "caramos-convert"
 UNIT = "caramos-convert.service"
+AUTOSTART = "/etc/xdg/autostart/caramos-convert-autostart.desktop"
 JOURNAL = "/var/lib/caramos/converting"
 STATUS_JSON = "/run/caramos-convert/status.json"
 ASKED_BY = "/run/caramos-convert/asked-by"
@@ -217,7 +218,8 @@ class InstallTests(PackageCase):
                 database = {path for path in new if path.startswith(f"/var/lib/dpkg/info/{NAME}.")}
                 self.assertEqual(new - database, set(self.files()))
                 self.assertLessEqual(new - database, set(listed))
-                self.assertEqual([path for path in new if path.startswith("/etc/")], [])
+                # The one file in /etc is the reminder at login (Task 3): no source, no key, nothing of apt's.
+                self.assertEqual([path for path in new if path.startswith("/etc/")], [AUTOSTART])
 
     def test_files_of_the_package(self) -> None:
         folder = "/usr/share/caramos-convert/apt/"
@@ -229,10 +231,16 @@ class InstallTests(PackageCase):
                                              "fcitx5-lotus.list", "fcitx5-lotus.gpg")),
                 "/usr/lib/caramos-convert/engine",
                 "/usr/lib/caramos-convert/support.sh",
+                "/usr/lib/caramos-convert/window",
+                "/usr/bin/caramos-convert",
+                "/usr/share/applications/caramos-convert.desktop",
+                "/usr/share/polkit-1/actions/com.caramos.convert.policy",
+                AUTOSTART,
                 *(f"/usr/lib/python3/dist-packages/caramos_convert/{path.name}"
                   for path in (PACKAGE_DIR / "src/caramos_convert").glob("*.py")),
                 f"/usr/lib/systemd/system/{UNIT}",
                 f"/usr/share/lintian/overrides/{NAME}",
+                "/usr/share/caramos-convert/cach-quay-lai.txt",
             ]),
         )
         self.assertLess(self.deb.stat().st_size, 200_000)
@@ -301,17 +309,9 @@ class InstallTests(PackageCase):
         ):
             self.assertEqual((copies / copy).read_bytes(), shipped.read_bytes(), copy)
         payload = PACKAGES / "caramos-desktop/payload/caramos-settings-common/etc/apt"
-        source = payload / "sources.list.d/fcitx5-lotus.list"
-        key = payload / "keyrings/fcitx5-lotus.gpg"
-        self.assertEqual(source.exists(), key.exists())
-        if key.exists():
-            self.assertEqual((copies / "fcitx5-lotus.list").read_bytes(), source.read_bytes())
-            self.assertEqual((copies / "fcitx5-lotus.gpg").read_bytes(), key.read_bytes())
-        else:
-            hook = (PACKAGES.parent / "config/hooks/live/0150-fcitx5-lotus.hook.chroot").read_text(encoding="utf-8")
-            line = re.search(r"^printf '(deb .*)\\n' .* > /etc/apt/sources\.list\.d/fcitx5-lotus\.list$", hook, re.MULTILINE)
-            self.assertEqual((copies / "fcitx5-lotus.list").read_text(encoding="utf-8"),
-                             line[1].replace("%s", machines.RELEASES["22.3"][1]) + "\n")
+        for copy, shipped in (("fcitx5-lotus.list", payload / "sources.list.d/fcitx5-lotus.list"),
+                              ("fcitx5-lotus.gpg", payload / "keyrings/fcitx5-lotus.gpg")):
+            self.assertEqual((copies / copy).read_bytes(), shipped.read_bytes(), copy)
         self.assertEqual(self.fingerprints(copies / "fcitx5-lotus.gpg"), [LOTUS_KEY])
         shipped_in_deb = self.tmp / "deb"
         subprocess.run(["dpkg-deb", "-x", str(self.deb), str(shipped_in_deb)], check=True)

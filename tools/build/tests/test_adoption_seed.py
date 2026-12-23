@@ -28,7 +28,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
 
-from adoption import iso_seed, seed_pack
+from adoption import http_range, iso_seed, seed_pack
 
 from .support import require_tools
 
@@ -894,13 +894,13 @@ class CommandTests(ImageTestCase):
         # Without a server here: which address is read, and what the index says about it.
         pack, image, asked = self.work / "seeds.tar.xz", self.image(), []
 
-        def extract_remote(url: str, out: Path, paths: list[str]) -> int:
-            asked.append(url)
+        def extract_remote(iso: http_range.File, out: Path, paths: list[str], seconds: float) -> int:
+            asked.append(iso.address)
             iso_seed.extract(image, out, paths)
             return 123
 
-        with mock.patch.multiple(iso_seed, history_tree=lambda repo, out: self.work, extract_remote=extract_remote,
-                                 probe=lambda url: (url, 456)):
+        with mock.patch.multiple(iso_seed, history_tree=lambda repo, out: self.work, extract_remote=extract_remote), \
+                mock.patch.object(http_range, "find", lambda url: http_range.File(url, 456, "x", "")):
             status, _, err = self.main("fetch", "--release", "1.4.0", "--edition", "xfce", "--pack", str(pack),
                                        "--base-url", "http://127.0.0.1:1/isos")
         self.assertEqual((status, err), (0, ""))
@@ -982,6 +982,7 @@ class RangeHandler(http.server.BaseHTTPRequestHandler):
         first, last = (int(asked[1]), int(asked[2] or size - 1)) if asked else (0, size - 1)
         last = min(last, size - 1)
         self.send_response(206 if asked else 200)
+        self.send_header("ETag", '"the-only-one"')
         if self.server.ranges:
             self.send_header("Accept-Ranges", "bytes")
         if asked:
@@ -1019,20 +1020,12 @@ range_test = unittest.skipUnless(
 
 
 class RemoteTests(ImageTestCase):
-    def test_probe_follows_the_redirect(self) -> None:
-        file = self.work / "file.iso"
-        file.write_bytes(b"0123456789")
-        with serve(file) as server:
-            url, size = iso_seed.probe(server.url)
-            self.assertEqual((url, size), (server.url.replace("/project/", "/mirror/"), 10))
-            self.assertLessEqual(server.sent, 1)
-
     def test_a_server_without_ranges_is_refused(self) -> None:
         # It would send the whole ISO for every read.
         file = self.work / "file.iso"
         file.write_bytes(b"0123456789")
         with serve(file, ranges=False) as server, self.assertRaisesRegex(iso_seed.SeedError, "range"):
-            iso_seed.probe(server.url)
+            http_range.find(server.url)
 
     @range_test
     def test_remote_equals_local(self) -> None:
@@ -1045,14 +1038,13 @@ class RemoteTests(ImageTestCase):
         iso_seed.extract(image, self.out, paths)
         remote = self.work / "remote"
         with serve(image, busy=3) as server:
-            fetched = iso_seed.extract_remote(server.url, remote, paths)
+            fetched = iso_seed.extract_remote(http_range.find(server.url), remote, paths, 3000)
             sent, requests = server.sent, server.requests
         self.assertEqual(snapshot(remote), snapshot(self.out))
         self.assertEqual({path.lstat().st_uid for path in remote.rglob("*")}, {os.getuid()})
         print(f"\n{image.name}: {fetched} bytes fetched in {requests} requests, of {image.stat().st_size}")
         self.assertGreater(requests, 3)
-        # nbdkit's curl plugin (1.36) asks for one byte more than it hands on, each time.
-        self.assertAlmostEqual(fetched, sent, delta=requests)
+        self.assertEqual(fetched, sent)
 
     @range_test
     def test_a_failed_remote_read_is_an_error(self) -> None:
@@ -1060,7 +1052,7 @@ class RemoteTests(ImageTestCase):
         file = self.work / "file.iso"
         file.write_bytes(b"not an ISO" * 1000)
         with serve(file) as server, self.assertRaisesRegex(iso_seed.SeedError, "filesystem.squashfs"):
-            iso_seed.extract_remote(server.url, self.work / "remote", ["/etc/default/"])
+            iso_seed.extract_remote(http_range.find(server.url), self.work / "remote", ["/etc/default/"], 600)
 
 
 class CommittedPackTests(unittest.TestCase):

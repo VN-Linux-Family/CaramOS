@@ -7,6 +7,7 @@ import importlib.util
 import os
 import sys
 import time
+from dataclasses import dataclass, field
 from types import ModuleType
 
 from caramos_ota.constants import STATE_DIR
@@ -76,6 +77,27 @@ def waits(error: Exception) -> bool:
     return isinstance(error, getattr(sys.modules.get(f"{__package__}.pending"), "MigrationPending", ()))
 
 
+def refused(error: Exception) -> bool:
+    """The error of a migration that cannot run on this computer and changed nothing: a MigrationRefused."""
+
+    return isinstance(error, getattr(sys.modules.get(f"{__package__}.pending"), "MigrationRefused", ()))
+
+
+@dataclass
+class _Outcome:
+    """What became of the plan so far, also when an error ends it."""
+
+    # The release the legacy migrations reached.
+    cursor: str
+    # Migrations that ran to their end: not one that waits, is refused, is done by a package or is for the other
+    # edition.
+    ran: list[str] = field(default_factory=list)
+    # The id, the reason and the detail of those that wait.
+    waiting: list[dict[str, str]] = field(default_factory=list)
+    # (id, text) of those that are refused.
+    refused: list[tuple[str, str]] = field(default_factory=list)
+
+
 def deadline(environ: dict[str, str] | None = None) -> float | None:
     """DEADLINE_ENV as a time, or None without it (every update but the one at start-up) or with a broken value."""
 
@@ -122,7 +144,8 @@ class MigrationRunner:
         only when nothing else is left, else the transaction ends as one that was stopped before the others.
 
         A failure stops the plan; so does the time limit (MigrationsLeftForLater). A migration that waits does not: the
-        others run, and MigrationsPending says at the end which ones wait.
+        others run, and MigrationsPending says at the end which ones wait. One that is refused does not either: the
+        others run, and at the end the run is a failed one.
         """
 
         descriptors = self.discover()
@@ -173,7 +196,7 @@ class MigrationRunner:
             target_version=plan.target_version,
             migration_ids=[item.migration_id for item in plan.migrations],
         )
-        cursor = current_version
+        outcome = _Outcome(current_version)
         limit = deadline()
         desktop = current_desktop()
         # At a start, before anyone can log in: a systemctl of a migration that waits for the start itself is let go
@@ -185,30 +208,35 @@ class MigrationRunner:
             guard = BootGuard(log_info)
             guard.watch()
         try:
-            cursor, waiting = self._run_plan(plan, transaction_id, ledger, cursor, limit, desktop)
+            self._run_plan(plan, transaction_id, ledger, limit, desktop, outcome)
         finally:
             if guard is not None:
                 guard.stop()
-            if plan.migrations:
+            # Each time the looks are copied again costs everybody with one up to 30 seconds at the login: not after
+            # a try in which nothing changed.
+            if outcome.ran:
                 look_sources_changed()
 
-        if waiting:
-            mark_transaction_pending(transaction_id=transaction_id, pending=waiting)
-            raise MigrationsPending(waiting)
+        if outcome.refused:
+            migration_id, message = outcome.refused[0]
+            mark_transaction_failed(transaction_id=transaction_id, migration_id=migration_id, message=message)
+            raise MigrationRunnerError(message)
+        if outcome.waiting:
+            mark_transaction_pending(transaction_id=transaction_id, pending=outcome.waiting)
+            raise MigrationsPending(outcome.waiting)
         if left_out:
             message = f"only {only} was asked for; {left_out} migration(s) left for the next run"
             self.context.log(message)
             mark_transaction_stopped(transaction_id=transaction_id, message=message)
             return
-        if version_lt(cursor, plan.target_version):
+        if version_lt(outcome.cursor, plan.target_version):
             self.context.update_release_file(plan.target_version)
         mark_transaction_success(transaction_id=transaction_id, installed_version=plan.target_version)
 
-    def _run_plan(self, plan: MigrationPlan, transaction_id: str, ledger, cursor: str, limit: float | None,
-                  desktop: str) -> tuple[str, list[dict[str, str]]]:
-        """Each migration of the plan in turn (run()): the release the legacy ones reached, and the ones that wait."""
+    def _run_plan(self, plan: MigrationPlan, transaction_id: str, ledger, limit: float | None, desktop: str,
+                  outcome: _Outcome) -> None:
+        """Each migration of the plan in turn (run()); what became of them is noted in `outcome`."""
 
-        waiting: list[dict[str, str]] = []
         for index, migration in enumerate(plan.migrations):
             # Asked before each one: the handover may be a step of this plan, and the packages do what comes after it.
             superseded = superseded_here(migration, ledger)
@@ -230,16 +258,27 @@ class MigrationRunner:
                     log_info(f"Skipping migration {migration.migration_id}: {migration.superseded_by} does it")
                     mark_applied(ledger, migration, source=SEED_SOURCE)
                 else:
-                    self._run_one(migration)
+                    if self._run_one(migration):
+                        outcome.ran.append(migration.migration_id)
                     if migration.legacy and migration.release is not None:
                         self.context.update_release_file(migration.release)
-                        cursor = migration.release
+                        outcome.cursor = migration.release
                     mark_applied(ledger, migration)
                 mark_migration_complete(transaction_id=transaction_id, migration_id=migration.migration_id)
             except Exception as exc:
+                # Neither of these two goes into the ledger, so that the next update runs it again.
                 if waits(exc):
-                    # Not in the ledger, so that the next update runs it again.
-                    waiting.append({"id": migration.migration_id, "reason": exc.reason, "detail": exc.detail})
+                    outcome.waiting.append({"id": migration.migration_id, "reason": exc.reason,
+                                            "detail": exc.detail})
+                    if getattr(exc, "ends_plan", False):
+                        left = len(plan.migrations) - index - 1
+                        self.context.log(f"Nothing runs after {migration.migration_id} until it is done; {left} "
+                                         "migration(s) left for the next run")
+                        return
+                    continue
+                if refused(exc):
+                    outcome.refused.append((migration.migration_id,
+                                            f"migration {migration.migration_id} was refused: {exc}"))
                     continue
                 mark_transaction_failed(
                     transaction_id=transaction_id,
@@ -247,21 +286,23 @@ class MigrationRunner:
                     message=str(exc),
                 )
                 raise
-        return cursor, waiting
 
-    def _run_one(self, migration: MigrationDescriptor) -> None:
+    def _run_one(self, migration: MigrationDescriptor) -> bool:
+        """Whether it ran: False for one that is for the other edition."""
+
         desktop = current_desktop()
         if not applies(migration.desktops, desktop):
             # Recorded as done: it has nothing to change on this edition, now or later.
             log_info(f"Skipping migration {migration.migration_id}: only for {', '.join(migration.desktops)} "
                      f"(this computer: {desktop})")
-            return
+            return False
         log_info(f"Starting migration {migration.migration_id}: {migration.description}")
         try:
             module = self._load_module(migration)
             self._validate_module(module, migration)
             getattr(module, "run")(self.context)
             log_info(f"Finished migration {migration.migration_id}")
+            return True
         except MigrationRunnerError:
             raise
         except Exception as exc:
@@ -272,6 +313,14 @@ class MigrationRunner:
                     log_error(message)
                     raise MigrationRunnerError(message) from exc
                 log_info(f"Migration {migration.migration_id} waits: {exc}")
+                raise
+            if refused(exc):
+                if migration.legacy:
+                    message = (f"migration {migration.migration_id} failed: a legacy migration cannot be left out "
+                               f"({exc})")
+                    log_error(message)
+                    raise MigrationRunnerError(message) from exc
+                log_error(f"Migration {migration.migration_id} was refused: {exc}")
                 raise
             log_error(f"Migration {migration.migration_id} failed: {exc}")
             raise MigrationRunnerError(f"migration {migration.migration_id} failed: {exc}") from exc

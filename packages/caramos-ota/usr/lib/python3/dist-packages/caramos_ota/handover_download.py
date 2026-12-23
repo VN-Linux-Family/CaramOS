@@ -487,11 +487,12 @@ def ready_files(step: Any) -> Prepared | None:
 
 
 def _is_installed(spec: str) -> bool:
-    """That version of the package is installed ("i" of any desired state: a hold keeps the same version)."""
+    """That version of the package is installed ("i" of any desired state: a hold keeps the same version), or was cut in
+    its reinstall: then its file is needed all the more, and nothing else fetches it again."""
 
     name, _, version = spec.partition("=")
     status, installed = package_status(name)
-    return status[1:2] == "i" and installed == version
+    return (status[1:2] == "i" or handover._unfinished((status, installed))) and installed == version
 
 
 def forget() -> None:

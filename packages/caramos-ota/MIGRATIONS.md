@@ -192,10 +192,12 @@ Trung tâm cập nhật có sẵn câu giải thích cho từng mã, và báo c�
 | `disk` | Ổ đĩa không đủ chỗ. |
 | `apt-busy`, `ota-busy` | APT, dpkg hoặc một lần chạy caramos-ota khác đang bận. |
 | `overlayroot` | Ổ hệ thống đang bị đóng băng. |
+| `live` | Đang chạy từ USB cài đặt. |
+| `in-use` | Có người đang mở máy làm việc, nên chờ lần khởi động sau. |
 
-Tham số thứ hai, `detail`, nói rõ hơn cho người đọc nhật ký. Nó chỉ nằm trong nhật ký và `state.json`, không hiện ra
-màn hình. Nhật ký được gửi kèm khi người dùng nhờ giúp đỡ, nên không ghi vào đó machine-id, địa chỉ MAC hay nhóm phát
-dần của máy.
+Tham số thứ hai, `detail`, nói rõ hơn cho người đọc nhật ký. Nó nằm trong nhật ký và `state.json`. Với vài mã, Trung
+tâm cập nhật dùng nó trong câu giải thích trên máy, ví dụ tên ổ đĩa đang thiếu chỗ. Báo cáo hằng ngày không gửi nó.
+Nhật ký được gửi kèm khi người dùng nhờ giúp đỡ, nên không ghi vào đó machine-id, địa chỉ MAC hay nhóm phát dần của máy.
 
 Sau đó:
 
@@ -218,6 +220,18 @@ Bước chuyển máy sang các gói (`…_hand_over_to_packages`) có đường
 từ hôm trước. Khi chỉ còn bước này, hoặc khi nó đã bắt đầu mà bị cắt ngang, `boot_run()` chạy riêng nó, không cần mạng:
 `caramos-ota --upgrade --yes --unattended --offline`, rồi `caramos-ota-update --only <ID>`. Nếu nó đã bắt đầu thì các
 migration khác chỉ chạy sau khi nó xong. Không migration nào khác dùng `--offline`.
+
+Hai trường hợp riêng, hiện chỉ bước bàn giao sang gói (`caramos_ota_update/handover_step.py`) dùng:
+
+- **Từ chối.** Máy này không làm được bước đó và chưa có gì bị đổi: raise `MigrationRefused` cùng lý do. Các migration
+  sau vẫn chạy và được ghi vào ledger như sau một bước chờ, nhưng lần cập nhật kết thúc là lỗi, kèm lý do đó. Khi đã
+  đổi thứ gì rồi thì để lỗi bình thường, runner dừng ngay ở đó.
+- **Chờ khi đã làm dở.** Đặt `ends_plan = True` trên `MigrationPending` thì không migration nào sau bước đó chạy, cho
+  tới khi nó xong.
+
+Dấu báo CaramOS Looks chép lại các applet của hệ thống (`look-sources-changed`) chỉ được đặt khi có ít nhất một
+migration chạy xong. Một lần chạy mà bước nào cũng chờ hoặc bị từ chối thì không đặt, vì việc chép lại làm lần đăng nhập
+sau chậm tới 30 giây.
 
 ## Kiểu người dùng chọn trong CaramOS Looks
 

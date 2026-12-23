@@ -2,6 +2,7 @@
 # the CaramOS packages whole again, and can always install caramos-ota's own next version
 # (packages/caramos-desktop/tests/test_apt_repair.py). `make test` in pr-checks.yml runs seven of these states for every
 # pull request; all of them (about 45) run only when something that they test changes, and by hand before a release.
+# The sources that the Update Center's button turns on, judged by the real apt (caramos-ota's tests/test_ppa_source_apt.py).
 # And what computers get while only a part of a release is on the PPA (tests/test_half_release.py), which runs only here.
 name: apt repair
 
@@ -23,13 +24,18 @@ on:
       - packages/caramos-desktop/tests/test_half_release.py
       - packages/caramos-ota/debian/control
       - packages/caramos-ota/debian/install
+      - packages/caramos-ota/etc/apt/sources.list.d/caramos-ppa.sources
       - packages/caramos-ota/tests/fake_landing.py
+      - packages/caramos-ota/tests/test_ppa_source.py
+      - packages/caramos-ota/tests/test_ppa_source_apt.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/app_center.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/apt.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/auto_update.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/cli.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/handover.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/own_apps.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_source.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_packages.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/rollout.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/stopping.py
@@ -51,13 +57,18 @@ on:
       - packages/caramos-desktop/tests/test_half_release.py
       - packages/caramos-ota/debian/control
       - packages/caramos-ota/debian/install
+      - packages/caramos-ota/etc/apt/sources.list.d/caramos-ppa.sources
       - packages/caramos-ota/tests/fake_landing.py
+      - packages/caramos-ota/tests/test_ppa_source.py
+      - packages/caramos-ota/tests/test_ppa_source_apt.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/app_center.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/apt.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/auto_update.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/cli.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/handover.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/own_apps.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_source.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_packages.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/rollout.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/stopping.py
@@ -81,6 +92,19 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      - name: The button that turns the update source on never stops apt
+        # Some seconds, and nothing to install: apt-get lists what it would read, from a private folder.
+        working-directory: packages/caramos-ota/tests
+        env:
+          CARAMOS_REAL_APT: '1'
+          PYTHONPATH: ../usr/lib/python3/dist-packages
+        shell: bash
+        run: |
+          python3 -B -m unittest -v test_ppa_source_apt 2>&1 | tee "$RUNNER_TEMP/ppa-source.log"
+          if ! grep -qx OK "$RUNNER_TEMP/ppa-source.log"; then
+            echo '::error::a case was skipped: all of them have to run here'
+            exit 1
+          fi
       - name: Install build tools, and caramos-ota's build dependencies
         # The tools of the job desktop-scripts in pr-checks.yml, where the same scripts run in a fake root.
         run: |

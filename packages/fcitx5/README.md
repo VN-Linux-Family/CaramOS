@@ -59,6 +59,13 @@ Bằng chứng trên máy ảo: lúc Cinnamon đứng, `xprop -root` cũng treo;
 `caramos-xsettings-ungrab-at-once.patch` (DEP-3) thêm `xcb_flush(conn_)` ngay sau hai lệnh `xcb_ungrab_server()` của
 `XCBUI` (`refreshManager()` và `readXSettings()`), nên X server được nhả trước khi việc khác chạy.
 
+## CaramOS 2.x (resolute)
+
+fcitx5 5.1.19 của Ubuntu 26.04 vẫn còn cả hai lỗi, nên hai bản vá được giữ và áp nguyên vẹn. Phần riêng nằm ở
+`series/resolute/recipe.mk`; dựng bằng `make source SERIES=resolute`, số `5.1.19-1caramos1`. Bản cập nhật bảo mật của
+Ubuntu (`5.1.19-1ubuntu0.1`) xếp trên số này và thay gói; khi đó làm lại như mục "Khi Ubuntu cập nhật fcitx5".
+`tools/ubuntu-check.py` hiện chỉ theo dõi noble.
+
 ## Dựng và đưa lên PPA
 
 ```

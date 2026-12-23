@@ -375,7 +375,8 @@ def extract_remote(url: str, out: Path, paths: list[str]) -> int:
     with tempfile.TemporaryDirectory(prefix="iso-seed-") as work:
         Path(work, "paths").write_text("".join(f"{path}\n" for path in paths), encoding="utf-8")
         report = _run([
-            "docker", "run", "--rm", "--network", "host" if local else "bridge",
+            "docker", "run", "--rm", "--init", "--network", "host" if local else "bridge", "--memory", "2g",
+            "--label", f"{RANGE_IMAGE}={os.getpid()}",
             # For nbdfuse to mount; Docker's AppArmor profile refuses every mount.
             "--device", "/dev/fuse", "--cap-add", "SYS_ADMIN", "--security-opt", "apparmor=unconfined",
             "--volume", f"{HERE.parents[1]}:/tools:ro", "--volume", f"{work}:/work:ro",

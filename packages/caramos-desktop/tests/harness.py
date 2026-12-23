@@ -154,10 +154,11 @@ NEW_NAME_ONLY = frozenset(("symlink", "symlinkat", "link", "linkat"))
 # host hook the tests stand in for.
 NEEDRESTART_HOOK = "(test -x /usr/lib/needrestart/dpkg-status && /usr/lib/needrestart/dpkg-status || cat > /dev/null)"
 # The program behind that hook, and what its mkdir and touch say on dpkg's stderr when they may not write in /run, as on
-# GitHub's runners, where the tests are not root.
+# GitHub's runners, where the tests are not root. In a UTF-8 locale mkdir's quotes are typographic ones.
 NEEDRESTART_PROGRAM = "/usr/lib/needrestart/dpkg-status"
 NEEDRESTART_LINE_RE = re.compile(
-    r"^(?:mkdir: cannot create directory '/run/needrestart'|touch: cannot touch '/run/needrestart/(?:unpacked|errored)')"
+    r"^(?:mkdir: cannot create directory ['‘]/run/needrestart['’]"
+    r"|touch: cannot touch ['‘]/run/needrestart/(?:unpacked|errored)['’])"
     r": (?:Permission denied|No such file or directory)\n",
     re.MULTILINE,
 )

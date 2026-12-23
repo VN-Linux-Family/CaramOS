@@ -19,6 +19,8 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext, MigrationContextError
 
+import iso_1x
+
 ROOT = Path(__file__).parents[1]
 HELPER = ROOT / "usr/share/caramos-ota/control-center/caramos-ddc"
 APPLET_JS = ROOT / "usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js"
@@ -236,10 +238,8 @@ class MigrationTests(unittest.TestCase):
         self.assertNotIn("desktops", manifest)
         self.assertEqual(len(manifest["release_notes_vi"]), len(manifest["release_notes_en"]))
 
-    @unittest.skipUnless((ROOT.parents[1] / "config").is_dir(), "ISO tree is not in the source package")
     def test_iso_installs_ddcutil(self) -> None:
-        packages = (ROOT.parents[1] / "config/packages.txt").read_text(encoding="utf-8").split()
-        self.assertIn("ddcutil", packages)
+        self.assertIn("ddcutil", iso_1x.packages("cinnamon"))
 
 
 if __name__ == "__main__":

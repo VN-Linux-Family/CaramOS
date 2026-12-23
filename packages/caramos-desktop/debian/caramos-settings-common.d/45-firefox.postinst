@@ -11,6 +11,11 @@
 # and what is taken out stays out. So the merge waits until dpkg has configured 0.4.3, which starts the new agent, or
 # the package is gone; 45-firefox.triggers then runs this again. No Breaks instead: where no 0.4.3 is offered, or
 # caramos-business is held, a Breaks takes caramos-business away or holds CaramOS's packages back for ever.
+# Other areas have triggers too (mintreport's files): one that does not name caramos-business is not for this file.
+case "$1 $2" in
+    "triggered "*caramos-business*) ;;
+    triggered*) exit 0 ;;
+esac
 case "$1" in
     configure | abort-remove | triggered)
         business=$(dpkg-query -W -f '${db:Status-Status} ${Version}' caramos-business 2>/dev/null) || business=
@@ -24,9 +29,12 @@ case "$1" in
                 ;;
             *)
                 # Unpacked, and configured after us: its files came before we could be told. Ask for our trigger, which
-                # dpkg handles when everything of the call is configured.
+                # dpkg handles when everything of the call is configured. A package that is not configured by then has
+                # failed: no second trigger (dpkg would go round in circles), the line says why the entries are missing.
                 if [ "$1" != triggered ]; then
                     dpkg-trigger --no-await /usr/lib/caramos-business/caramos-business-agent || true
+                else
+                    caramos_log "firefox: CaramOS's entries wait until caramos-business is configured"
                 fi
                 exit 0
                 ;;

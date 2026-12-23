@@ -1,0 +1,152 @@
+# CaramOS - System-wide desktop defaults
+# Applied to all users. Users can still override from Settings.
+
+[x.dm.slick-greeter]
+theme-name='Cinnamon-Delight'
+icon-theme-name='Tela-circle-light'
+font-name='Be Vietnam Pro 11'
+background='/usr/share/backgrounds/caramos/default.png'
+draw-user-backgrounds=false
+cursor-theme-name='Bibata-Modern-Classic-CaramOS'
+cursor-theme-size=24
+
+[org.blueman.general]
+plugin-list=['!ShowConnected', '!StatusIcon']
+
+[org.cinnamon]
+panel-scale-text-icons=true
+workspace-expo-view-as-grid=true
+app-menu-icon-name='/usr/share/pixmaps/caramos-logo.png'
+system-icon='/usr/share/pixmaps/caramos-logo.png'
+panels-enabled=['1:0:bottom']
+panels-autohide=['1:false']
+panels-height=['1:32']
+panel-zone-icon-sizes='[{"panelId": 1, "left": 20, "center": 20, "right": 20}]'
+panel-zone-symbolic-icon-sizes='[{"panelId": 1, "left": 20, "center": 20, "right": 20}]'
+favorite-apps=@as []
+
+[org.cinnamon.theme]
+name='Cinnamon-Delight'
+
+[org.cinnamon.desktop.interface]
+gtk-key-theme='Default'
+gtk-theme='Cinnamon-Delight'
+icon-theme='Tela-circle-light'
+cursor-theme='Bibata-Modern-Classic-CaramOS'
+font-name='Be Vietnam Pro 10'
+menus-have-icons=true
+clock-show-date=true
+clock-use-24h=true
+
+[org.cinnamon.desktop.wm.preferences]
+theme='Cinnamon-Delight'
+titlebar-font='Be Vietnam Pro Bold 10'
+titlebar-uses-system-font=false
+button-layout=':minimize,maximize,close'
+
+[org.cinnamon.desktop.background]
+primary-color='#080706'
+secondary-color='#20120a'
+color-shading-type='solid'
+picture-uri='file:///usr/share/backgrounds/caramos/default.png'
+picture-options='zoom'
+
+[org.gnome.desktop.interface]
+gtk-theme='Cinnamon-Delight'
+icon-theme='Tela-circle-light'
+cursor-theme='Bibata-Modern-Classic-CaramOS'
+font-name='Be Vietnam Pro 10'
+document-font-name='Be Vietnam Pro 10'
+monospace-font-name='DejaVu Sans Mono 10'
+
+[org.gnome.desktop.wm.preferences]
+theme='Cinnamon-Delight'
+titlebar-font='Be Vietnam Pro Bold 10'
+titlebar-uses-system-font=false
+button-layout=':minimize,maximize,close'
+
+[org.gnome.desktop.background]
+primary-color='#080706'
+secondary-color='#20120a'
+color-shading-type='solid'
+picture-uri='file:///usr/share/backgrounds/caramos/default.png'
+picture-options='zoom'
+show-desktop-icons=false
+
+[org.mate.interface]
+gtk-theme='Cinnamon-Delight'
+icon-theme='Tela-circle-light'
+font-name='Be Vietnam Pro 10'
+
+[org.mate.background]
+picture-filename='/usr/share/backgrounds/caramos/default.png'
+picture-options='zoom'
+primary-color='#080706'
+secondary-color='#20120a'
+
+[org.nemo.desktop]
+computer-icon-visible=false
+home-icon-visible=false
+trash-icon-visible=true
+network-icon-visible=false
+volumes-visible=true
+font='Be Vietnam Pro 10'
+
+[org.nemo.preferences]
+show-hidden-files=false
+default-folder-viewer='icon-view'
+thumbnail-limit=34359738368
+
+# The left pane of Files is a folder tree that opens out like Windows Explorer's (the Tin học lesson "cây thư mục").
+# New installs only: computers updated from an older CaramOS keep their pane (the tree button at the bottom left).
+[org.nemo.window-state]
+side-pane-view='tree'
+
+[org.cinnamon.desktop.peripherals.touchpad]
+tap-to-click=true
+natural-scroll=true
+
+[org.cinnamon.settings-daemon.plugins.power]
+sleep-inactive-ac-timeout=0
+sleep-inactive-battery-timeout=900
+lid-close-ac-action='nothing'
+lid-close-battery-action='suspend'
+
+# The screensaver starts after 15 minutes without use (Cinnamon's idle-delay) and locks 10 minutes later: locked after
+# 25 minutes. Cinnamon's Screensaver settings offer 5, 10 or 30 minutes for the delay (migration 20261125130000).
+[org.cinnamon.desktop.screensaver]
+lock-enabled=true
+lock-delay=uint32 600
+font-date='Be Vietnam Pro 24'
+font-message='Be Vietnam Pro 14'
+font-time='Be Vietnam Pro 64'
+
+[org.cinnamon.desktop.default-applications.terminal]
+exec='gnome-terminal'
+
+# Super+Shift+S starts Flameshot's capture and Print Screen copies the whole screen to the clipboard
+# (caramos-print-screen), not Cinnamon's screenshots: two custom shortcuts, custom0 and custom1. Their keys and
+# commands are in /etc/dconf/db/local.d/02-caramos-screenshot-keys: custom shortcuts live at relocatable paths, which
+# an override cannot reach (GLib reads [schema:X] as a desktop name X).
+[org.cinnamon.desktop.keybindings.media-keys]
+screenshot=@as []
+screenshot-clip=@as []
+window-screenshot=@as []
+window-screenshot-clip=@as []
+area-screenshot=@as []
+area-screenshot-clip=@as []
+# Super+L locks the screen, as on Windows, and Ctrl+Alt+L (Cinnamon's own).
+screensaver=['<Control><Alt>l', '<Super>l', 'XF86ScreenSaver']
+
+# custom2: Super+V shows the clipboard history (caramos-clipboard, with CopyQ), from
+# /etc/dconf/db/local.d/03-caramos-clipboard-key.
+[org.cinnamon.desktop.keybindings]
+custom-list=['custom0', 'custom1', 'custom2']
+# Super+L opened Looking Glass, Cinnamon's debugger: Alt+F2 then lg still does.
+looking-glass-keybinding=@as []
+
+# The Xfce edition: light-locker locks the screen 15 minutes after the power manager blanks it (after 15 minutes, in
+# /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml): after half an hour without use.
+# Its own 5 seconds made people think CaramOS logged them out. Locking when the computer goes to sleep stays as it is.
+[apps.light-locker]
+lock-after-screensaver=uint32 900

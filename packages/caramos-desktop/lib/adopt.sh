@@ -33,7 +33,7 @@ caramos_adopt_preinst() {
         sha256=$(caramos_sha256 "$file") || caramos_adopt_unreadable "$path" || return
         case " $* " in
             *" $sha256 "*)
-                if ! caramos_adopt_fixed "$file"; then
+                if ! caramos_fixed "$file"; then
                     mv -f -T -- "$file" "$file.caramos-adopt" || return
                     caramos_log "adopt: took over $path"
                     return 0
@@ -134,7 +134,7 @@ caramos_adopt_set_aside() {
         if [ ! -e "$file" ] && [ ! -L "$file" ]; then
             continue
         fi
-        if caramos_adopt_fixed "$file"; then
+        if caramos_fixed "$file"; then
             caramos_log "adopt: kept user file $1.$kind"
             continue
         fi
@@ -184,14 +184,4 @@ caramos_adopt_recorded() {
         }
         END { if (own != "") { print "own " own } else if (other != "") { print "other " other } }
     '
-}
-
-# caramos_adopt_fixed FILE, on disk: whether no rename can replace FILE because a person wanted it so: it or its folder
-# has the attribute i or a (chattr), or something is mounted over it. That is no failure, which would stop apt at every
-# try. A full or a read-only disk is one.
-caramos_adopt_fixed() {
-    if [ ! -L "$1" ] && mountpoint -q -- "$1"; then
-        return 0
-    fi
-    lsattr -d -- "$1" "$(dirname -- "$1")/." 2>/dev/null | grep -q '^[^ ]*[ai]' # /. follows a folder that is a link
 }

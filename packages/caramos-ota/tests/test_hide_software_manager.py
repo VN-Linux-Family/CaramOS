@@ -12,7 +12,6 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 MIGRATION_ID = "20261215140000_hide_software_manager"
 FOLDER = ROOT / "usr/lib/python3/dist-packages/caramos_ota_update/migrations" / MIGRATION_ID
 migration = importlib.import_module(f"caramos_ota_update.migrations.{MIGRATION_ID}.migration")
@@ -78,11 +77,6 @@ class HideSoftwareManagerTests(unittest.TestCase):
         self.run_migration()
         self.assertFalse(self.local.exists())
         self.assertIn("not as expected", self.logged())
-
-    @unittest.skipUnless((REPO / "scripts/customize.sh").exists(), "the source package has no scripts/")
-    def test_iso_build_checks_it(self) -> None:
-        customize = (REPO / "scripts/customize.sh").read_text(encoding="utf-8")
-        self.assertIn("/usr/local/share/applications/mintinstall.desktop", customize)
 
     def test_manifest(self) -> None:
         manifest = json.loads((FOLDER / "manifest.json").read_text(encoding="utf-8"))

@@ -27,12 +27,12 @@ import json
 import os
 import subprocess
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from caramos_ota import auto_update, system_update
-from caramos_ota.i18n import _
+from caramos_ota.i18n import _, ngettext
 
 from .constants import PKEXEC_COMMAND, STATE_FILE
 
@@ -112,19 +112,40 @@ def superseded(failed_at: Any, state: dict[str, Any]) -> bool:
         return False
 
 
-def waiting_reason(update_info: dict[str, Any] | None, state: dict[str, Any] | None = None) -> str:
-    """Why automatic updates did not install this update (auto_update.REASONS); "" when they are off or did not try."""
+def waiting(update_info: dict[str, Any] | None, state: dict[str, Any] | None = None, *,
+            now: datetime | None = None) -> tuple[str, str]:
+    """(reason, detail): why automatic updates did not install this update (auto_update.REASONS), and the detail that
+    the Update Center words it with (plan 4b Task 3: the drive and MB of disk, the packages of held; "" before it).
+    ("", "") when they did not try. With automatic updates off only a wait for its turn (WAITS_ITS_TURN) is answered,
+    while its record stands (_turn_record_stands): the check records it there so that the login opens nothing for it
+    (H14 of plan 4b)."""
 
-    if not update_info or not enabled():
-        return ""
+    if not update_info:
+        return "", ""
+    switched_on = enabled()
     state = read_state() if state is None else state
     last = state.get(auto_update.STATUS_KEY)
     if not isinstance(last, dict) or last.get("update") != auto_update.update_key(update_info):
-        return ""
+        return "", ""
+    if not switched_on:
+        reason = str(last.get("reason") or "")
+        its_turn = last.get("outcome") == auto_update.SKIPPED and reason in WAITS_ITS_TURN and \
+            _turn_record_stands(last.get("at"), state.get("last_check"), now)
+        return (reason, "") if its_turn else ("", "")
     if last.get("outcome") == auto_update.FAILED:
-        return "" if superseded(last.get("at"), state) else auto_update.FAILED_BEFORE
+        return ("", "") if superseded(last.get("at"), state) else (auto_update.FAILED_BEFORE, "")
     reason = str(last.get("reason") or "")
-    return reason if last.get("outcome") == auto_update.SKIPPED and reason in auto_update.REASONS else ""
+    if last.get("outcome") != auto_update.SKIPPED or reason not in auto_update.REASONS:
+        return "", ""
+    detail = last.get("detail")
+    return reason, detail if isinstance(detail, str) else ""
+
+
+def waiting_reason(update_info: dict[str, Any] | None, state: dict[str, Any] | None = None, *,
+                   now: datetime | None = None) -> str:
+    """Why automatic updates did not install this update (auto_update.REASONS); "" when they did not try (waiting())."""
+
+    return waiting(update_info, state, now=now)[0]
 
 
 def service_running(run=subprocess.run) -> bool:
@@ -223,6 +244,9 @@ def notification_texts(result: dict[str, Any]) -> tuple[str, str, str]:
     if result.get("outcome") == auto_update.FAILED:
         return (_("CaramOS could not update itself"),
                 _("Open the Update Center to see what went wrong and to ask for help."), _("View details"))
+    if result.get("waiting"):
+        # Part of the update installed and needs a restart; the rest waits (caramos_ota.auto_update.install).
+        return _("Part of the CaramOS update is installed"), _("Restart the computer to use it."), _("See what's new")
     target, current = str(result.get("to_version") or ""), str(result.get("from_version") or "")
     title = _("CaramOS updated to %s") % target if target and target != current else _("CaramOS was updated")
     body = _("Restart to finish.") if result.get("restart") else _("Some changes show after you log in again.")
@@ -357,22 +381,36 @@ def at_login() -> dict[str, Any] | None:
 
 # With automatic updates on, an update that waits for one of these reasons installs by itself later (15 minutes later,
 # at the next daily check, or at the next start), so the login says nothing about it at first. After
-# WAITING_NOTICE_DAYS a notification says it still waits, once a day at most. The other reasons need the user (the last
-# try failed, the starts gave up, the disk is full): the Update Center opens on the update, as when automatic updates
-# are off. Up to 1.5.2.7 it opened for every reason, so a laptop whose Wi-Fi came up after the start-up update had
-# given up saw the Update Center at each login, automatic updates on.
+# WAITING_NOTICE_DAYS a notification says it still waits, once a day at most. The reasons of WAITS_FOR_YOU get a
+# notification of their own. The other reasons need the user (the last try failed, the starts gave up): the Update
+# Center opens on the update, as when automatic updates are off. Up to 1.5.2.7 it opened for every reason, so a laptop
+# whose Wi-Fi came up after the start-up update had given up saw the Update Center at each login, automatic updates on.
 TRIES_AGAIN_BY_ITSELF = frozenset({auto_update.METERED, auto_update.BATTERY, auto_update.APT_BUSY,
                                    auto_update.OTA_BUSY, auto_update.IN_USE, auto_update.NO_NETWORK,
                                    auto_update.TIME_LIMIT})
 # Waiting for its turn in the rollout, or for packages that are not ready: also by itself, and never worth a notice.
 WAITS_ITS_TURN = frozenset({auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE, auto_update.NOT_PUBLISHED,
                             auto_update.NOT_DOWNLOADED})
+# With automatic updates off, such a wait counts until a check that ended more than this after it (_turn_record_stands).
+TURN_RECORD_LAG = timedelta(hours=3)
+# A moment further ahead than this lies in the future. Less is a clock that was ahead when it was written: Windows on
+# the same computer leaves it in local time, seven hours ahead in Vietnam, until the network sets it.
+CLOCK_AHEAD = timedelta(days=1)
+# These wait for the person: room on the disk, the CaramOS source switched on, a hold lifted. A notification at the
+# first login after the wait began, then one every WAITING_FOR_YOU_DAYS at most, never the window: up to 1.7.0 the
+# Update Center opened at every login, also for somebody who had locked a version on purpose (plan 4b, Task 8). The
+# week belongs to what the person has to do (_to_do), not to the update: a newer version behind the same hold is no
+# news, another held package is; and a day on which the battery was the reason does not start it anew.
+WAITS_FOR_YOU = frozenset({auto_update.DISK, auto_update.PPA_DISABLED, auto_update.HELD})
 WAITING_NOTICE_DAYS = 3
+WAITING_FOR_YOU_DAYS = 7
 LOGIN_SILENT = "silent"
 LOGIN_NOTICE = "notice"
 LOGIN_WINDOW = "window"
 WAITING_SINCE = "waiting-since:"
 WAITING_NOTICE = "waiting-notice"
+# "waiting-for-you:<reason> <what to do>" (_to_do): when the last notice that said so was shown.
+WAITING_FOR_YOU = "waiting-for-you:"
 
 
 def _when(text: str | None) -> datetime | None:
@@ -383,16 +421,58 @@ def _when(text: str | None) -> datetime | None:
     return moment if moment.tzinfo else moment.astimezone()
 
 
-def _remember(changes: dict[str, str], keep_prefix: str, path: Path | None = None) -> None:
-    """Write changes into this user's seen file; WAITING_SINCE entries of other updates are dropped."""
+def _days_since(text: Any, now: datetime | None = None) -> float:
+    """Days from a written moment to now; infinity when it cannot be read or lies in the future (a clock that was
+    wrong): what it dates then counts as old, so it silences nothing."""
+
+    moment = _when(text)
+    days = -1.0 if moment is None else ((now or datetime.now().astimezone()) - moment).total_seconds() / 86400
+    return days if days >= 0 else float("inf")
+
+
+def _turn_record_stands(at: Any, last_check: Any, now: datetime | None = None) -> bool:
+    """With automatic updates off, a wait for its turn that was recorded at `at` still holds: no check since then has
+    left the record as it was.
+
+    The daily check writes last_check into the same state.json, and then the record: plan 4b Task 3 writes it anew, with
+    a new `at`, at every daily check while the wait lasts, and nothing once the turn has come. So a last_check more than
+    TURN_RECORD_LAG newer than `at` found the turn. The days since do not count: after a weekend or a holiday the record
+    of the last day the computer was on is the newest there is, and the login comes before the check. (The check of an
+    Update Center that somebody opens writes last_check only: when it runs later than that after the daily one, the
+    next login offers the update too.)
+
+    False when one of the two is missing, cannot be read, or lies in the future (CLOCK_AHEAD): the update is then
+    offered as any other."""
+
+    recorded, checked = _when(at), _when(last_check)
+    if recorded is None or checked is None:
+        return False
+    now = now or datetime.now().astimezone()
+    return recorded - now <= CLOCK_AHEAD and checked - recorded <= TURN_RECORD_LAG
+
+
+def _told_lately(seen: dict[str, str], now: datetime) -> bool:
+    """A notice of the last WAITING_FOR_YOU_DAYS said what the person has to do about an update that waits."""
+
+    return any(key.startswith(WAITING_FOR_YOU) and _days_since(value, now) < WAITING_FOR_YOU_DAYS
+               for key, value in seen.items())
+
+
+def _remember(changes: dict[str, str], since_key: str, now: datetime, path: Path | None = None) -> None:
+    """Write changes into this user's seen file. Dropped there: the WAITING_SINCE entries of other updates than
+    since_key's, and the WAITING_FOR_YOU entries whose week is over, whatever update waits now."""
+
+    def stays(key: str, value: str) -> bool:
+        if key.startswith(WAITING_FOR_YOU):
+            return _days_since(value, now) < WAITING_FOR_YOU_DAYS
+        return key == since_key or not key.startswith(WAITING_SINCE)
 
     path = path or seen_file()
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path.with_name(path.name + ".lock"), "w", encoding="utf-8") as lock:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
-            seen = {key: value for key, value in load_seen(path).items()
-                    if not key.startswith(WAITING_SINCE) or key.startswith(keep_prefix)}
+            seen = {key: value for key, value in load_seen(path).items() if stays(key, value)}
             seen.update(changes)
             staging = path.with_name(f".{path.name}.{os.getpid()}")
             staging.write_text(json.dumps(seen, indent=2) + "\n", encoding="utf-8")
@@ -411,36 +491,99 @@ def login_choice(update_info: dict[str, Any], state: dict[str, Any] | None = Non
 
     if auto_update.live_session() or auto_update.overlay_root():
         return LOGIN_SILENT
+    now = now or datetime.now().astimezone()
     if not enabled():
-        return LOGIN_WINDOW
+        # The update is offered when it is its turn, as every update with the switch off (H14 of plan 4b).
+        return LOGIN_SILENT if waiting_reason(update_info, state, now=now) in WAITS_ITS_TURN else LOGIN_WINDOW
     if service_running():
         return LOGIN_SILENT   # installing it now; its notification comes when it is done
     state = read_state() if state is None else state
-    reason = waiting_reason(update_info, state)
+    reason, detail = waiting(update_info, state, now=now)
     if reason in WAITS_ITS_TURN:
         return LOGIN_SILENT
+    since_key = WAITING_SINCE + auto_update.update_key(update_info)
+    if reason in WAITS_FOR_YOU:
+        return _notice_for_you(reason, detail, since_key, now, path)
     if reason and reason not in TRIES_AGAIN_BY_ITSELF:
         return LOGIN_WINDOW
-    now = now or datetime.now().astimezone()
-    since_key = WAITING_SINCE + auto_update.update_key(update_info)
     seen = load_seen(path)
     since = _when(seen.get(since_key))
     last_notice = _when(seen.get(WAITING_NOTICE))
     changes = {} if since else {since_key: now.isoformat()}
     since = since or now
+    # Not in the week after a notice of WAITS_FOR_YOU: "it installs by itself when the computer can" is not true while
+    # a hold is behind today's battery or missing network.
     due = (now - since).total_seconds() >= WAITING_NOTICE_DAYS * 86400 and \
-        (last_notice is None or (now - last_notice).total_seconds() >= 86400)
+        (last_notice is None or (now - last_notice).total_seconds() >= 86400) and not _told_lately(seen, now)
     if due:
         changes[WAITING_NOTICE] = now.isoformat()
     if changes or any(key.startswith(WAITING_SINCE) and key != since_key for key in seen):
-        _remember(changes, since_key, path)
+        _remember(changes, since_key, now, path)
     return LOGIN_NOTICE if due else LOGIN_SILENT
 
 
-def waiting_notice_texts(update_info: dict[str, Any]) -> tuple[str, str, str]:
-    """(title, body, button) of the notification for an update that has waited for days."""
+def _to_do(reason: str, detail: str) -> list[str]:
+    """What the person has to do about a wait of WAITS_FOR_YOU, an entry each: the packages to unlock, the drive to
+    make room on (without the MB, which change at every check), a read-only /boot. [""] when the detail names none."""
+
+    from . import ui
+
+    if reason == auto_update.HELD:
+        return ui.held_packages(detail) or [""]
+    if reason == auto_update.DISK:
+        if ui.boot_problem(reason, detail) == "read-only":
+            return [ui.BOOT_READ_ONLY]
+        shortage = ui.disk_shortage(detail)
+        return [shortage[0]] if shortage else [""]
+    return [""]
+
+
+def _notice_for_you(reason: str, detail: str, since_key: str, now: datetime, path: Path | None) -> str:
+    """LOGIN_NOTICE when the wait has something to do that no notice said in the last WAITING_FOR_YOU_DAYS; else
+    LOGIN_SILENT. The count of a wait that ends by itself (since_key) stays."""
+
+    seen = load_seen(path)
+    keys = [f"{WAITING_FOR_YOU}{reason} {what}".rstrip() for what in _to_do(reason, detail)]
+    if all(_days_since(seen.get(key), now) < WAITING_FOR_YOU_DAYS for key in keys):
+        return LOGIN_SILENT
+    _remember(dict.fromkeys(keys, now.isoformat()), since_key, now, path)
+    return LOGIN_NOTICE
+
+
+def _for_you_sentence(reason: str, detail: str) -> str:
+    """The first sentence of a wait for the person, for its notification ("" for another reason)."""
+
+    from . import ui
+
+    if reason == auto_update.DISK:
+        problem = ui.boot_problem(reason, detail)
+        if problem == "read-only":
+            return _("The boot partition (/boot) is read-only, so this update cannot be installed.")
+        if problem == "full":
+            return _("The boot partition (/boot) is too full for this update.")
+        return _("The disk is too full for this update.")
+    if reason == auto_update.HELD:
+        names = ui.held_packages(detail)
+        if not names:
+            return ui.waiting_text(reason)
+        return ngettext("%s is locked to its current version on this computer, which keeps the update from "
+                        "installing.",
+                        "%s are locked to their current versions on this computer, which keeps the update from "
+                        "installing.", len(names)) % ", ".join(names)
+    if reason == auto_update.PPA_DISABLED:
+        return ui.waiting_text(reason)
+    return ""
+
+
+def waiting_notice_texts(update_info: dict[str, Any], reason: str = "", detail: str = "") -> tuple[str, str, str]:
+    """(title, body, button) of the notification for an update that waits: for the person (WAITS_FOR_YOU), what it
+    waits for; else that it has waited for days and installs by itself."""
 
     target = str(update_info.get("release") or update_info.get("to_version") or "")
+    sentence = _for_you_sentence(reason, detail)
+    if sentence:
+        title = _("CaramOS %s cannot install yet") % target if target else _("A CaramOS update cannot install yet")
+        return title, sentence, _("See what to do")
     title = _("CaramOS %s is waiting to install") % target if target else _("A CaramOS update is waiting to install")
     body = _("It installs by itself when the computer can, for example at the next start with a network. Click Update "
              "now to install it now.")
@@ -457,7 +600,7 @@ def open_update_window() -> None:
 
 
 def notify_waiting(update_info: dict[str, Any]) -> int:
-    title, body, button = waiting_notice_texts(update_info)
+    title, body, button = waiting_notice_texts(update_info, *waiting(update_info))
     show_notification(title, body, button, open_update_window)
     return 0
 

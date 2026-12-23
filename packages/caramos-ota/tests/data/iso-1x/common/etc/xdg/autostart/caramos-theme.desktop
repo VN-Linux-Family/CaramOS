@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=CaramOS Theme Applier
+Comment=Apply custom themes on first boot
+Exec=/usr/bin/caramos-theme-apply
+# The session reads this path from ~/.config ($XDG_CONFIG_HOME): ~/.config/caramos-theme-applied, the marker
+# caramos-theme-apply writes, so the setup runs at an account's first login only.
+AutostartCondition=unless-exists caramos-theme-applied
+X-GNOME-Autostart-Phase=Desktop
+NoDisplay=true
+# Cinnamon only: it writes Cinnamon settings. The Xfce edition gets its theme from /etc/xdg/caramos-xfce.
+OnlyShowIn=X-Cinnamon;

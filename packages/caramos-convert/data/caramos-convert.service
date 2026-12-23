@@ -1,0 +1,13 @@
+# Started by the postinst of caramos-convert and by its menu entry, never at boot. It works for as long as a download, an
+# upgrade of Linux Mint and an install take, so nothing limits its time. When it is stopped, only the engine gets the
+# signal (mixed) and has 15 minutes to let a running dpkg end.
+[Unit]
+Description=Convert this Linux Mint computer to CaramOS
+Documentation=https://caramos.vietnamlinuxfamily.net
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/caramos-convert/engine
+KillMode=mixed
+TimeoutStartSec=infinity
+TimeoutStopSec=15min

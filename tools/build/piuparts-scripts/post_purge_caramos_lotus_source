@@ -1,0 +1,13 @@
+#!/bin/sh
+# Fails when purging caramos-settings-common left Lotus's source or key, which it owns, or a file next to them such as
+# *.dpkg-old. Then puts back what the base had (pre_test_caramos_lotus_source), which piuparts compares with next.
+set -e
+left=$(find /etc/apt/sources.list.d /etc/apt/keyrings -name '*fcitx5-lotus*')
+if [ -n "${left}" ]; then
+  echo "FAIL: Lotus's apt source left after purge:" >&2
+  echo "${left}" >&2
+  exit 1
+fi
+cp -p /tmp/caramos-lotus-before/fcitx5-lotus.list /etc/apt/sources.list.d/
+cp -p /tmp/caramos-lotus-before/fcitx5-lotus.gpg /etc/apt/keyrings/
+echo "Lotus's apt source and key went with the purge."

@@ -9,6 +9,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import types
@@ -16,9 +17,12 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota import auto_update
+from caramos_ota import auto_update, cli, manifest
 from caramos_ota import state as ota_state
-from caramos_ota.constants import EXIT_ERROR, EXIT_LATER, EXIT_OK, EXIT_PENDING
+from caramos_ota.constants import EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_PENDING, TOOL_VERSION
+from caramos_ota.models import ReleaseInfo
+from caramos_ota_notifier import app
+from caramos_ota_notifier import auto_update as notifier
 from caramos_ota_update import cli as update_cli
 from caramos_ota_update import ledger, registry
 from caramos_ota_update import runner as runner_module
@@ -41,7 +45,9 @@ def waits(reason: str, detail: str = "") -> str:
     return f"raise MigrationPending({reason!r}, {detail!r})"
 
 
-class PendingOutcomeTests(unittest.TestCase):
+class RunnerTestCase(unittest.TestCase):
+    """The real runner over migrations of a temporary folder."""
+
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
@@ -72,7 +78,7 @@ class PendingOutcomeTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def write_version(self, version: str) -> list[Path]:
+    def write_version(self, version: str, *, dry_run: bool = False) -> list[Path]:
         self.version = version
         return []
 
@@ -126,6 +132,8 @@ class PendingOutcomeTests(unittest.TestCase):
     def transaction(self) -> dict:
         return self.history()[-1]
 
+
+class PendingOutcomeTests(RunnerTestCase):
     def test_without_its_module_a_migration_that_would_wait_fails(self) -> None:
         """The runner does not load caramos_ota_update.pending, or a broken one would stop the engine that brings its
         fix. A migration that needs it then fails, as up to 1.6, and the next update tries it again."""
@@ -303,6 +311,210 @@ class PendingOutcomeTests(unittest.TestCase):
         self.assertEqual(TARGET, self.version)
         self.assertEqual("success", self.transaction()["status"])
         self.assertNotIn("pending", self.transaction())
+
+
+# The real functions: EngineTests.setUp patches both.
+REAL_SELF_UPDATE = cli.self_update_ota_if_needed
+REAL_RUN = subprocess.run
+
+
+class EngineTests(RunnerTestCase):
+    """`caramos-ota --upgrade` around the same runner (design 4.5, plan 4b Task 10): a part that waits is not a failure
+    anywhere, and an engine or a window that does not know exit code 11 never hears it."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.calls: list[list[str]] = []
+        patches = [
+            mock.patch.object(manifest, "discover_migrations",
+                              side_effect=lambda: registry.discover_migrations(self.migrations)),
+            mock.patch.object(manifest, "PRODUCT_VERSION", TARGET),
+            mock.patch.object(cli, "require_root"),
+            mock.patch.object(cli, "init_log"),
+            mock.patch.object(cli, "acquire_lock"),
+            mock.patch.object(cli, "current_lock_fd", return_value=9),
+            mock.patch.object(cli, "detect_caramos", side_effect=lambda: ReleaseInfo(
+                name="CaramOS", version=self.version, codename="noble", channel="stable")),
+            mock.patch.object(cli, "banner"),
+            mock.patch.object(cli, "repair_unfinished", return_value=(False, {})),
+            mock.patch.object(cli, "verify_repo"),
+            mock.patch.object(cli, "apt_update"),
+            mock.patch.object(cli, "self_update_ota_if_needed"),
+            mock.patch.object(cli, "finish_outside_packages"),
+            mock.patch.object(cli, "update_own_apps"),
+            mock.patch.object(cli.zalo_update, "resume_in_background"),
+            mock.patch.object(cli.subprocess, "run", side_effect=self.runner),
+        ]
+        for patcher in patches:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        environment = mock.patch.dict(os.environ)
+        environment.start()
+        self.addCleanup(environment.stop)
+        os.environ.pop(cli.PARENT_ENV, None)
+
+    def runner(self, command: list[str], **options):
+        """/usr/bin/caramos-ota-update, run here by the real runner; versions are compared by dpkg."""
+
+        if command[:2] == ["dpkg", "--compare-versions"]:
+            return REAL_RUN(command, **options)
+        self.calls.append(command)
+        self.assertEqual("/usr/bin/caramos-ota-update", command[0])
+        return types.SimpleNamespace(returncode=self.update(command[command.index("--target") + 1]))
+
+    def engine(self, *arguments: str) -> int:
+        """`caramos-ota <arguments>`: its exit code."""
+
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            try:
+                code = cli.main(list(arguments))
+            except SystemExit as stopped:
+                code = stopped.code
+        self.engine_output = output.getvalue()
+        return code
+
+    def offer(self) -> list[str] | None:
+        """The migrations that state.json offers, read from the disk."""
+
+        offered = json.loads(ota_state.STATE_FILE.read_text(encoding="utf-8")).get("available_update")
+        return offered["migration_ids"] if offered else None
+
+    def test_an_old_engine_hears_no_failure(self) -> None:
+        # Restarted by an engine before 1.7 after its self-update: it does not set CARAMOS_OTA_PARENT. Its automatic
+        # update knows 7 as "another run is busy" and tries again. A window of 1.6.0 knows no 11 and would say "Could
+        # not update"; one that is open since before the self-update starts the new engine directly, so only a window
+        # that says --knows-pending hears 11. The others end well: the next check offers the rest again.
+        restarted, knows, unattended = "--skip-self-update", "--knows-pending", "--unattended"
+        for arguments, parent, code in (
+                # An automatic update.
+                ((unattended,), None, EXIT_PENDING),
+                ((restarted, unattended), "1.7.0", EXIT_PENDING),
+                ((restarted, unattended), None, EXIT_LOCK),
+                # A window of 1.7: its engine, and the newer engine that this one restarts into.
+                ((knows,), None, EXIT_PENDING),
+                ((restarted, knows), "1.7.0", EXIT_PENDING),
+                # A window up to 1.6 and a person in a terminal: the same two, and restarted by an old engine.
+                ((), None, EXIT_OK),
+                ((restarted,), "1.7.0", EXIT_OK),
+                ((restarted,), None, EXIT_OK),
+                # An engine before 1.7 never passes the argument on; if one did, its window would still be an old one.
+                ((restarted, knows), None, EXIT_OK)):
+            with self.subTest(arguments=arguments, parent=parent):
+                shutil.rmtree(self.tmp / "state", ignore_errors=True)
+                self.ran()
+                if parent is None:
+                    os.environ.pop(cli.PARENT_ENV, None)
+                else:
+                    os.environ[cli.PARENT_ENV] = parent
+                self.three(second=waits("disk"))
+                self.assertEqual(code, self.engine("--upgrade", "--yes", *arguments))
+                self.assertEqual([FIRST, SECOND, THIRD], self.ran())
+                # Whatever the code, who reads the output reads that a part waits, and which one.
+                self.assertIn("Part of this update waits", self.engine_output)
+                self.assertIn(f"Waiting: {SECOND}: disk\n", self.output)
+                self.assertNotIn("Update complete", self.engine_output)
+                self.assertEqual([], self.errors)
+                self.assertEqual([SECOND], self.offer())
+
+    def window(self) -> tuple[str, list[str]]:
+        """Update in the Update Center of this version: how the update ended for it, and its command."""
+
+        commands = []
+
+        def pkexec(command, **_options):
+            commands.append(command)
+            code = self.engine(*command[2:])
+            return mock.Mock(stdout=iter(self.engine_output.splitlines(True)), wait=mock.Mock(return_value=code))
+
+        # The window's own subprocess module: the engine here needs the real one for dpkg.
+        stand_in = types.SimpleNamespace(Popen=pkexec, PIPE=subprocess.PIPE, STDOUT=subprocess.STDOUT,
+                                         TimeoutExpired=subprocess.TimeoutExpired)
+        with mock.patch.object(app, "subprocess", stand_in):
+            outcome, _detail = app.run_upgrade_stream(lambda _line: None)
+        return outcome, commands[0]
+
+    def test_the_window_of_this_version_hears_that_a_part_waits(self) -> None:
+        self.three(second=waits("disk"))
+        outcome, command = self.window()
+        self.assertEqual(app.PENDING, outcome)
+        self.assertEqual(["pkexec", "/usr/bin/caramos-ota", "--upgrade", "--yes", "--knows-pending"], command)
+        # The engine after the self-update is told the same, and answers the same.
+        restart = cli.self_update_ota_if_needed.call_args.kwargs["reexec_args"]
+        self.assertEqual(["caramos-ota", "--upgrade", "--yes", "--skip-self-update", "--knows-pending"], restart)
+        os.environ[cli.PARENT_ENV] = TOOL_VERSION
+        self.assertEqual(EXIT_PENDING, self.engine(*restart[1:]))
+        # Only who passed it gets it passed on.
+        for arguments in (["--upgrade", "--yes"], ["--upgrade", "--yes", "--unattended"]):
+            self.engine(*arguments)
+            self.assertNotIn("--knows-pending", cli.self_update_ota_if_needed.call_args.kwargs["reexec_args"])
+        self.assertNotIn("--knows-pending", cli.build_parser().format_help())
+
+    def test_the_engine_tells_the_one_it_starts(self) -> None:
+        # The self-update restarts into the new engine with CARAMOS_OTA_PARENT: the new one knows that 11 is heard.
+        seen = []
+        with mock.patch.object(cli, "installed_version", side_effect=["1.6.0-0caramos1", "1.7.0-0caramos1"]), \
+                mock.patch.object(cli, "self_update_gate", return_value=("1.7.0-0caramos1", True, "")), \
+                mock.patch.object(cli, "gate"), mock.patch.object(cli, "finish_interrupted_dpkg"), \
+                mock.patch.object(cli, "finishing_before_stopping", return_value=contextlib.nullcontext()), \
+                mock.patch.object(cli, "install_ota", return_value=""), mock.patch.object(cli, "log_info"), \
+                mock.patch.object(cli, "update_installed_app_center"), \
+                mock.patch.object(cli.os, "execv", side_effect=lambda path, argv: seen.append(
+                    (path, argv, os.environ.get(cli.PARENT_ENV)))), \
+                contextlib.redirect_stdout(io.StringIO()):
+            REAL_SELF_UPDATE(skip_self_update=False,
+                             reexec_args=["caramos-ota", "--upgrade", "--skip-self-update"])
+        self.assertEqual([("/usr/bin/caramos-ota", ["caramos-ota", "--upgrade", "--skip-self-update"], TOOL_VERSION)],
+                         seen)
+
+    def test_finished_steps_leave_the_offer(self) -> None:
+        self.three(second=waits("disk"))
+        self.assertEqual(EXIT_PENDING, self.engine("--upgrade", "--yes", "--knows-pending"))
+        self.assertEqual([FIRST, THIRD], self.done())
+        self.assertEqual([SECOND], self.offer())
+        # The next run offers and runs only what is left.
+        self.three()
+        self.ran()
+        self.assertEqual(EXIT_OK, self.engine("--upgrade", "--yes"))
+        self.assertEqual([SECOND], self.ran())
+        self.assertIsNone(self.offer())
+        self.assertEqual(TARGET, self.version)
+
+    def test_an_earlier_failure_is_settled(self) -> None:
+        # The automatic try failed at the update's one step; at "Update now" the step waits for room.
+        self.migration(FIRST, FAILS)
+        self.assertEqual(EXIT_ERROR, self.engine("--upgrade", "--yes", "--unattended"))
+        failed_update = json.loads(ota_state.STATE_FILE.read_text(encoding="utf-8"))["available_update"]
+        earlier = "2026-12-23T08:00:00+07:00"
+        failure = {"schema": 1, "id": "20261223080000-abcd1234", "outcome": auto_update.FAILED, "exit_code": 1,
+                   "started_at": earlier, "finished_at": earlier, "from_version": INSTALLED, "to_version": TARGET,
+                   "restart": False, "update": failed_update, "update_key": auto_update.update_key(failed_update),
+                   "output": "Error: Migration update failed.\n"}
+        auto_update.write_result(failure, self.tmp / "auto-update.json")
+        auto_update.record(auto_update.FAILED, failed_update)
+        self.errors.clear()
+
+        self.migration(FIRST, waits("disk"))
+        self.assertEqual(EXIT_PENDING, self.engine("--upgrade", "--yes", "--knows-pending"))
+
+        state = ota_state.load_state()
+        offered = state["available_update"]
+        # The login opens no failure page,
+        with mock.patch.object(auto_update, "RESULT_FILE", self.tmp / "auto-update.json"), \
+                mock.patch.object(notifier, "read_state", side_effect=ota_state.load_state), \
+                mock.patch.object(notifier, "load_seen", return_value={}), \
+                mock.patch.object(notifier, "mark", return_value=True), \
+                mock.patch.object(notifier, "enabled", return_value=True):
+            self.assertIsNone(notifier.at_login())
+            self.assertNotEqual(auto_update.FAILED_BEFORE, notifier.waiting_reason(offered, state))
+        # and the automatic updates try the rest again: the failure no longer holds them.
+        checks = {"live_session": False, "overlay_root": False, "ota_busy": False, "apt_busy": False,
+                  "metered": False, "battery_low": False, "low_disk": []}
+        with mock.patch.multiple(auto_update, **{name: mock.Mock(return_value=value)
+                                                 for name, value in checks.items()}):
+            self.assertIsNone(auto_update.skip_reason(offered, types.SimpleNamespace(migrations=[]), state))
+        self.assertEqual((auto_update.SKIPPED, auto_update.DISK, auto_update.update_key(offered)),
+                         tuple(state[auto_update.STATUS_KEY][key] for key in ("outcome", "reason", "update")))
 
 
 if __name__ == "__main__":

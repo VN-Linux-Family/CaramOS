@@ -1,0 +1,62 @@
+# CaramOS 1.7, phase 2d: the rules that are true for the Xfce image alone. 2e (plan-phase-2e.md, Task 11) joins this file
+# with golden-allow-2d.txt and the others when it compares the two Xfce ISOs, and leaves it out for Cinnamon: there each of
+# these records is a fault, or the same on both ISOs. Format and numbers as in golden-allow-2d.txt.
+
+# 8. A new home on Xfce: nothing of Cinnamon's, and no link to a catalog of its applets.
+files:/etc/skel/.config/autostart  # 8: empty without flameshot.desktop
+files:/etc/skel/.local/share/locale  # 8: the three links are of caramos-settings-cinnamon
+files:*:~/.config/autostart  # 8: empty without flameshot.desktop
+files:*:~/.config/cinnamon/spices  # 8: empty without the sound menu's settings; Cinnamon makes its own
+files:*:~/.config/cinnamon/spices/sound@cinnamon.org  # 8: empty without the sound menu's settings
+
+# 9. The system's dconf keyfile of Xfce.
+files:/etc/dconf/db/local.d/03-caramos-xfce-nm-applet  # 9: the network icon on Xfce is in the gschema override
+
+# 10. Xfce's defaults have a folder of their package. /etc/xdg/caramos-xfce itself stays, with caramos-ota's
+# menus/applications-merged/caramos-order.menu, which orders the groups of the Whisker menu.
+files:/etc/xdg/caramos-xfce/autostart/blueman.desktop  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/autostart/mintreport.desktop  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/autostart/org.fcitx.Fcitx5.desktop  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/autostart/org.gnome.Evolution-alarm-notify.desktop  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/autostart/print-applet.desktop  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/autostart/xiccd.desktop  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce-mimeapps.list  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/helpers.rc  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/panel  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/panel/default.xml  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/panel/docklike.rc  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/xfconf  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-notifyd.xml  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml  # 10: moved to /usr/share/caramos/xfce
+files:/usr/share/caramos/xfce  # 10: where /etc/xdg/caramos-xfce was
+files:/usr/share/caramos/xfce/*  # 10: where /etc/xdg/caramos-xfce was
+files:/etc/X11/Xsession.d/61caramos-xfce  # 10: replaced by 62caramos-xfce-defaults
+files:/etc/X11/Xsession.d/62caramos-xfce-defaults  # 10: puts /usr/share/caramos/xfce into XDG_CONFIG_DIRS
+files:/usr/local/share/applications/thunar.desktop  # 10: moved to /usr/share/xfce4/applications
+# Cinnamon's files on the Xfce image, from migrations without an edition limit and from the overlay. Its third login entry,
+# org.gnome.Evolution-alarm-notify.desktop, has its rule in golden-allow-2d.txt.
+files:/etc/xdg/xdg-cinnamon  # 10: only Cinnamon's session reads it
+files:/etc/xdg/xdg-cinnamon/autostart  # 10: only Cinnamon's session reads it
+files:/etc/xdg/xdg-cinnamon/autostart/mintupdate.desktop  # 10: a login entry of Cinnamon's session
+files:/etc/xdg/xdg-cinnamon/autostart/print-applet.desktop  # 10: a login entry of Cinnamon's session
+files:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org  # 10: the folder of the stray file below
+files:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json  # 10: a stray file of the overlay
+
+# 11. The packages' diversions instead of LOCAL ones, and the plugins' files. The owners' files at *.desktop.distrib and
+# goa.monitor.distrib are the same on both images, but for Docklike's, which the 1.6.0 image does not divert.
+diversions:/usr/share/xfce4/panel/plugins/whiskermenu.desktop  # 11: patch whiskermenu-in-panel, was LOCAL
+diversions:/usr/share/xfce4/panel/plugins/docklike.desktop  # 11: patch docklike-in-panel; the 1.6.0 image has no diversion
+diversions:/usr/share/xfce4/panel/plugins/systray.desktop  # 11: patch systray-in-panel, was LOCAL
+diversions:/usr/share/gvfs/remote-volume-monitors/goa.monitor  # 11: hidden on Xfce, was LOCAL
+files:/usr/share/xfce4/panel/plugins/whiskermenu.desktop  # 11: inside the panel as before, without 1.x's comment
+files:/usr/share/xfce4/panel/plugins/docklike.desktop  # 11: inside the panel, which the 1.6.0 image had lost
+files:/usr/share/xfce4/panel/plugins/systray.desktop  # 11: inside the panel as before, without 1.x's comment
+files:/usr/share/xfce4/panel/plugins/docklike.desktop.distrib  # 11: the plugin's own file, at the package's diversion

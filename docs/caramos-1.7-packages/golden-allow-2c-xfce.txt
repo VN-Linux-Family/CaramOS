@@ -1,0 +1,18 @@
+# CaramOS 1.7, phase 2c: the rules that are true for the Xfce image alone. 2e (plan-phase-2e.md, Task 11) joins this
+# file with golden-allow-2c.txt and the others when it compares the two Xfce ISOs, and leaves it out for Cinnamon: there
+# each of these records is the same on both ISOs, so a difference is a fault. Format and numbers as in
+# golden-allow-2c.txt.
+
+# 6. Both editions have the same layout now: the five wallpapers in backgrounds/caramos, links in backgrounds/CaramOS.
+files:/usr/share/backgrounds/caramos/01-paper-dawn-2k.jpg  # 6: the wallpaper is here on both editions now; it was in ../CaramOS
+files:/usr/share/backgrounds/caramos/02-indigo-night-2k.jpg  # 6: the wallpaper is here on both editions now; it was in ../CaramOS
+files:/usr/share/backgrounds/caramos/03-sage-mist-2k.jpg  # 6: the wallpaper is here on both editions now; it was in ../CaramOS
+files:/usr/share/backgrounds/caramos/04-terracotta-cutout-2k.jpg  # 6: the wallpaper is here on both editions now; it was in ../CaramOS
+files:/usr/share/backgrounds/caramos/05-glass-aurora-2k.jpg  # 6: the wallpaper is here on both editions now; it was in ../CaramOS
+files:/usr/share/backgrounds/caramos/default.png  # 6: a link to 03-sage-mist-2k.jpg, on both editions now
+
+# 10. Nothing of CaramOS in /usr/local.
+files:/usr/local/share/applications/mimeinfo.cache  # 10: made from the entries that were in the folder
+
+# 12. One copy of Cinnamon Delight for both editions: Cinnamon's.
+files:/usr/share/themes/Cinnamon-Delight/cinnamon/cinnamon.css  # 12: with the dock block, which only Cinnamon reads

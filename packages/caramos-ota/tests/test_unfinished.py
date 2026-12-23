@@ -69,8 +69,13 @@ def listing(packages: dict[str, tuple[str, str]]) -> str:
 
 
 def newer(left: str, right: str) -> bool:
-    return [int(part) for part in left.replace("-0caramos", ".").split(".")] > \
-        [int(part) for part in right.replace("-0caramos", ".").split(".")]
+    """dpkg's order for the numbers in these tests: 1.7.0.2-0caramos2 < 1.7.0.2+ (a limit) < 1.7.0.3-0caramos1."""
+
+    def key(version: str) -> tuple[list[int], bool, int]:
+        number, _, revision = version.partition("-0caramos")
+        return [int(part) for part in number.removesuffix("+").split(".")], number.endswith("+"), int(revision or 0)
+
+    return key(left) > key(right)
 
 
 class Machine(unittest.TestCase):
@@ -273,6 +278,19 @@ class SetTests(Machine):
                     self.assertEqual((True, {}), self.repair())
                     self.assertEqual(["dpkg --configure -a"], self.changes()[:1])
                     self.assertEqual({name: ("ii", NEW) for name in SET}, {name: self.dpkg[name] for name in SET})
+
+    def test_the_set_was_built_again_since(self) -> None:
+        """The PPA has -0caramos2 of the installed release now: the repair takes the whole set there."""
+
+        rebuilt = NEW.replace("-0caramos1", "-0caramos2")
+        self.cut("iHR", "caramos-settings-common")
+        self.offered = {name: rebuilt for name in SET}
+        self.fix = Simulation(True, dict.fromkeys(SET, rebuilt), frozenset())
+        self.after_fix = lambda: self.dpkg.update({name: ("ii", rebuilt) for name in SET})
+        self.assertEqual((True, {}), self.repair())
+        self.assertIn("install", [step[0] for step in self.changes()])
+        self.assertEqual([], self.warnings())
+        self.assertEqual({name: ("ii", rebuilt) for name in SET}, {name: self.dpkg[name] for name in SET})
 
     def test_dpkg_configure_is_enough_sometimes(self) -> None:
         self.dpkg.update({name: ("ii", NEW) for name in SET})

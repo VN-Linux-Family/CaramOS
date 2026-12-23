@@ -1,0 +1,49 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Comment: The pictures of the installer's slides (Ubiquity), which the ISO build copies from
+ config/includes.chroot/usr/share/ubiquity-slideshow/slides/: the paths below are relative to that folder. The
+ Vietnamese slides and the English ones in en/ (since 1.6.0) show the same pictures. Every picture there has a stanza of
+ its own (packages/caramos-desktop/tests/test_pictures.py), and tools/unconfirmed_copyright.py reads this file: a
+ picture whose source is "unconfirmed" stops every release. caramos-ota ships the same pictures in
+ usr/share/caramos-ota/slideshow/slides/ and records them in its debian/copyright.
+ .
+ The slides name the apps and the sites of other companies (Facebook, Zalo, GitHub, Google Chrome, ONLYOFFICE, WPS
+ Office) in plain text only. Their logos, which nobody had recorded a source or licence for, were taken out of the
+ slides in 1.7.0.
+
+Files: icons-app/caramos-logo.png
+       screenshots/caramos-logo.png
+Copyright: 2026 Vietnam Linux Family
+License: GPL-3+
+Comment: The CaramOS logo (assets/Logo/CaramOS_only_icon.svg). Both files were first committed on 2026-06-26 by MrD,
+ in commit 35d3a2b8.
+
+Files: icons-app/fcitx-lotus-README.svg
+Copyright: 2022 CSSlayer <wengxt@gmail.com>
+           2025 Vo Ngo Hoang Thanh <thanhpy2009@gmail.com>
+           2026 Nguyen Hoang Ky <nhktmdzhg@gmail.com>
+License: GPL-3+
+Comment: The logo of Lotus, https://github.com/LotusInputMethod/fcitx5-lotus: the same drawing as fcitx-lotus.svg of its
+ package fcitx5-lotus. The holders and the licence are those of "Files: *" in that package's copyright file.
+
+Files: screenshots/bg.png
+Copyright: unconfirmed
+License: unconfirmed
+ The background of every slide (link/slideshow.css). Its metadata (C2PA, signed by Google) says that it was made with
+ a generative model of Google. Who made it for CaramOS, and under which licence it may be shared, is not written
+ down. bg.png was first committed on 2026-06-26 by MrD, in commit 35d3a2b8.
+ .
+ tools/unconfirmed_copyright.py stops every release while a stanza says "unconfirmed". Once the source is known,
+ its holder and licence replace both lines above, and this text goes.
+
+License: GPL-3+
+ This program is free software: you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation, either version 3 of the License, or (at your option) any later
+ version.
+ .
+ This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ .
+ On Debian systems, the complete text of the GNU General Public License version
+ 3 can be found in /usr/share/common-licenses/GPL-3.

@@ -7,17 +7,24 @@ light behind it, and the logo at the top. The theme crops it to fill screens of 
 flower stay inside the middle 4:3 part (x 240-1680). Needs only Pillow; the .png files are committed, so ISO
 builds do not run this.
 
-usage: python3 make-background.py
+usage: python3 make-background.py LOTUS
+
+LOTUS is the drawing of the lotus. 1.7.0 no longer has it in the overlay; take it from the tag v1.5.4:
+
+  git show v1.5.4:config/includes.chroot/usr/share/backgrounds/caramos/elegant-lotus-drawing-stockcake.jpg > lotus.jpg
+  python3 assets/grub/make-background.py lotus.jpg
+
+Its source is not confirmed (assets/grub/copyright, background.png).
 """
 import math
 import random
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageOps
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
-LOTUS = REPO / 'config/includes.chroot/usr/share/backgrounds/caramos/elegant-lotus-drawing-stockcake.jpg'
 LOGO = REPO / 'assets/Horizontal Lockup/caramost-lockup.png'
 W, H = 1920, 1080
 ORANGE = (246, 166, 35)
@@ -35,13 +42,13 @@ def light(cx, cy, rx, ry, strength, power):
     return mask.resize((W, H), Image.BICUBIC)
 
 
-def background():
+def background(lotus):
     img = Image.new('RGB', (W, H), (11, 13, 18))
     img = Image.composite(Image.new('RGB', (W, H), (52, 30, 14)), img, light(1400, 760, 1250, 900, 1.0, 1.7))
     img = Image.composite(Image.new('RGB', (W, H), (150, 78, 20)), img, light(1430, 800, 560, 430, 0.42, 2.0))
 
     # The drawing is dark ink on paper: its lines become the mask of a gold layer, the paper drops out.
-    drawing = Image.open(LOTUS).convert('L').crop((0, 120, 1370, 816))
+    drawing = Image.open(lotus).convert('L').crop((0, 120, 1370, 816))
     ink = ImageOps.invert(drawing).point(lambda v: 0 if v < 22 else min(255, int((v - 22) * 2.2)))
     ink = ink.resize((int(ink.width * 0.8), int(ink.height * 0.8)), Image.LANCZOS)
     mask = Image.new('L', (W, H), 0)
@@ -68,5 +75,8 @@ def selection():
     Image.new('RGBA', (4, 8), ORANGE + (255,)).save(HERE / 'select_w.png', optimize=True)
 
 
-background()
-selection()
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    background(Path(sys.argv[1]))
+    selection()

@@ -308,9 +308,15 @@ when one is skipped. `tests/test_identity.py` does the same with the built `cara
 every kill the files with the system's name are read. Three of its sweeps are in `make test`; the others need the
 packages first (`make test-debs`).
 
-`tests/test_machinery.py` walks the whole way once: both editions installed, upgraded to the next test build and purged,
-and a computer of 1.x (the files of the 1.5.4 images, from `tools/build/adoption/iso-seeds.tar.xz`) through an
-installation, an update of every owner, an upgrade, a removal and a purge. At the end every file is its owner's newest.
+`tests/test_machinery.py` walks the whole way once. The real packages of each edition are installed and purged, and
+installed, upgraded to the next test build (the same packages with a new version number) and purged. A computer of 1.x,
+Cinnamon and Xfce, goes through an installation, an update of every owner, an upgrade, a removal and a purge; at the end
+every file is its owner's newest. This walk has a small package of its own in the place of ours: its scripts are
+composed by the real `tools/maintscripts.py` from the real `lib/`, its patches only add a comment line. The owners are
+fake packages with the real files of Mint 22.3, and Docklike's, which Mint does not have, from the 1.5.4 image. What 1.x
+left there comes from the 1.5.4 images too (`tools/build/adoption/iso-seeds.tar.xz`), but for two things that the test
+makes up: the 1.x copies of the three Xfce plugin files, and the old lunar `calendar.js`, of which the repository has
+only the checksum.
 
 A dpkg call of these tests ends after 300 seconds, and so does the test. On a disk that other jobs keep busy an honest
 call can take that long, because every file is synced: set `TMPDIR` to a folder in memory, or raise the limit with

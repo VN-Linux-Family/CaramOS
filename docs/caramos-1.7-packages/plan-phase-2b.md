@@ -10,7 +10,7 @@
 - **Bảng nhận dạng file cũ:** một công cụ chạy lại mọi bản cập nhật cũ, bắt đầu từ từng ISO đã phát hành, rồi ghi ra danh sách "file này CaramOS từng ghi những nội dung nào" và "cài đặt này từng có những giá trị mặc định nào".
 - **Bộ chạy theo từng tài khoản:** lúc đăng nhập, nó chỉ sửa giá trị nào còn là mặc định cũ của CaramOS. Cái gì người dùng tự chọn thì để yên.
 
-Các việc chia làm 4 luồng chạy cùng lúc, sau một việc chuẩn bị ngắn. Không việc nào tới máy người dùng, và không việc nào cần VM. Hai việc cần anh xem ở mục "Cần anh quyết" cuối file; tôi đã chọn sẵn phương án và làm theo, chỉ bước đọc ISO cũ từ SourceForge là chờ anh đồng ý.
+Các việc chia làm 4 luồng chạy cùng lúc, sau một việc chuẩn bị ngắn. Không việc nào tới máy người dùng, và không việc nào cần VM. Hai việc cần anh xem ở mục "Cần anh quyết" cuối file; tôi đã chọn sẵn phương án và làm theo, chỉ bước đọc ISO cũ từ SourceForge là chờ anh đồng ý (anh đồng ý chiều 23/12/2026).
 
 **Goal:** the shared maintainer-script and per-user machinery that 2c and 2d call: adoption of old files by checksum, the edition guard, divert + trigger patches, generated checksum and old-default tables, and the per-user step runner.
 
@@ -431,7 +431,7 @@ With `look=True` (the value belongs to the look) the `follow_*` functions change
 - Create: `tests/test_patches.py`
 
 **Interfaces:**
-- The manifest the build tool installs, `/usr/share/caramos/patches/<binary>/manifest`, one line per target in the order of the areas: `<name>TAB<target path>TAB<owner>TAB<suffix>TAB<local or empty>`; the patches next to it as `<name>/<series>/<file name>.patch` and `<file name>.1x-<id>.patch`.
+- The manifest the build tool installs, `/usr/share/caramos/patches/<binary>/manifest`, one line per target in the order of the areas: `<name>TAB<target path>TAB<owner>TAB<suffix>TAB<local or empty>TAB<md5 of the name's patches>` (the last column since Task 12); the patches next to it as `<name>/<series>/<file name>.patch` and `<file name>.1x-<id>.patch`.
 - `caramos_patches_apply`, for each name (a group of one or more targets), in a subshell whose failure is logged and goes no further:
   1. `caramos_divert` each target. **A target this package does not hold afterwards is never touched,** and its group is not patched;
   2. no diverted file (the owner is not installed): remove the target, the group is not patched, no log line;

@@ -223,7 +223,7 @@ Lúc viết (00:00 UTC ngày 22/12), chưa tới giờ chạy theo lịch đầu
 
 Ghi ngày 23/12/2026, ở việc 12 của [plan-phase-2b.md](../plan-phase-2b.md). Phần 2b không có VM nào: mọi thứ dưới đây chạy trong CI, trên thư mục gốc giả và trên gói `.deb` thật dựng từ nhánh. Phần cần VM để lại cho 2e, ở cuối mục.
 
-**Còn một việc chưa xong: nửa sau của việc 9,** đọc 30 ISO cũ (1.0.1 tới 1.5.3.1) từ SourceForge. Công cụ đã xong ở #424, việc tải chờ anh đồng ý. Vì vậy TC-MS-16 mới đạt một phần, và chưa ký được.
+**Còn một việc chưa xong: nửa sau của việc 9,** đọc 30 ISO cũ (1.0.1 tới 1.5.3.1) từ SourceForge. Công cụ đã xong ở #424. Anh đã đồng ý, việc đọc đang chạy từ chiều 23/12. Bảng checksum chưa có phần này, nên TC-MS-16 mới đạt một phần và chưa ký được.
 
 ### CI của các việc 1–13
 
@@ -240,7 +240,7 @@ Mỗi PR chạy `pr-checks.yml` trên commit đầu của PR, kèm `desktop-piup
 | 7. Chạy lại mọi bản caramos-ota cũ trên mẫu | #338 | `85bbd572` | `29451e47` | [51047002323](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51047002323), piuparts [51047002542](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51047002542) | 12/12 |
 | 8. Bảng checksum và danh sách mặc định cũ | #351 | `5cac52ec` | `37205aad` | [51088741129](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51088741129), piuparts [51088741104](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51088741104), bảng [51088741150](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51088741150) | 13/13 |
 | 9, nửa đầu. Thêm hai ISO 1.6.0 | #422 | `ebe0b2a8` | `2c5cbb89` | [51253815410](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253815410), piuparts [51253815327](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253815327), bảng [51253815307](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253815307) | 15/15 |
-| 9, phần tải. Công cụ đọc 30 ISO cũ theo từng đoạn, chưa chạy với SourceForge | #424 | `15471ef6` | `6ca804b4` | [51271661732](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51271661732), piuparts [51271661856](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51271661856), bảng [51271661704](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51271661704) | 15/15 |
+| 9, phần tải. Công cụ đọc 30 ISO cũ theo từng đoạn, PR này mới thử với máy chủ giả | #424 | `15471ef6` | `6ca804b4` | [51271661732](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51271661732), piuparts [51271661856](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51271661856), bảng [51271661704](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51271661704) | 15/15 |
 | 10. Bộ chạy theo tài khoản | #342 | `1a8deff5` | `d3becf53` | [51094402142](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51094402142), piuparts [51094401990](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51094401990) | 12/12 |
 | 11. Chế độ chuyển tài khoản Mint | #370 | `afdb72e6` | `8e5fa4f0` | [51184418891](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51184418891), piuparts [51184419055](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51184419055) | 12/12 |
 | 12, nửa đầu. Việc còn lại của các thư viện | #394 | `f07c71aa` | `8d3f3675` | [51238453542](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51238453542), piuparts [51238453617](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51238453617), sweeps [51238453547](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51238453547), bảng [51238453714](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51238453714), apt repair [51238453746](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51238453746) | 15/15 |
@@ -272,7 +272,8 @@ Job `desktop-scripts` của `pr-checks.yml` chạy cả thư mục `packages/car
 | TC-RUN-10, phần CI | đạt | `test_user_steps_snippet.py`: `test_up_to_date_login_starts_nothing`, `test_up_to_date_login_forks_nothing` | không chạy tiến trình nào; số ms đo trên VM |
 | TC-RUN-14, phần CI | đạt | `test_user_steps.py`: `test_old_home_not_listed`, `test_old_home_not_listed_when_the_handover_was_cut`, `test_old_login_actions_count_too` | |
 | TC-RUN-15, phần CI | đạt | `test_user_steps_snippet.py`: `test_password_login_runs_new_step` | |
-| Cả bộ máy cùng lúc | đạt | `test_machinery.py`: hai bản cài, nâng lên bản thử kế tiếp rồi purge; máy 1.x Cinnamon và Xfce đi hết đường cài, chủ file cập nhật, nâng cấp, gỡ, purge | file thật của ISO 1.5.4 và Mint 22.3. Cuối đường mọi file đúng từng byte bản mới nhất của chủ nó, không còn chuyển hướng hay file phụ. Nội dung lịch âm cũ là bản thay thế, vì repo chỉ giữ checksum của nó |
+| Cả bộ máy cùng lúc | đạt | `test_machinery.py`: `test_both_editions_install_and_purge`, `test_upgrade_to_next_test_build` | gói thật của từng bản Cinnamon và Xfce, hai lượt riêng: cài rồi purge; cài, nâng lên bản thử kế tiếp (cùng nội dung, số phiên bản mới) rồi purge. Purge xong chỉ còn phần của caramos-ota và của hệ thống |
+| Máy 1.x đi hết đường | đạt, với gói giả | `test_machinery.py`: `test_walk_1x_cinnamon`, `test_walk_1x_xfce` | cài, chủ file cập nhật, nâng cấp, gỡ, purge. Cuối đường mọi file đúng từng byte bản mới nhất của chủ nó, không còn chuyển hướng hay file phụ. Gói cài vào là một gói nhỏ chỉ để thử: script do công cụ thật ghép từ thư viện thật, bản vá chỉ thêm một dòng ghi chú. Chủ của các file cũng là gói giả, mang file thật của Mint 22.3 (Docklike lấy từ ISO 1.5.4). File của 1.x lấy từ ISO 1.5.4, trừ hai chỗ test tự đặt ra: bản riêng của ba file plugin Xfce, và lịch âm cũ, vì repo chỉ giữ checksum của nó |
 
 ### Để lại cho 2e
 

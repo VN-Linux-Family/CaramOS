@@ -148,12 +148,7 @@ class RealPackagesTests(MachineryCase):
                 root = self.fake_root(edition)
                 root.install(*(self.debs[package] for package in packages))
                 self.assertEqual({package: root.status(package) for package in packages}, dict.fromkeys(packages, "ii"))
-                root.purge(*packages)
-                self.assertEqual([root.status(package) for package in packages], [""] * len(packages))
-                left = [path for path in root.leftovers() if path != DCONF_FLAG]
-                self.assertEqual(
-                    left, sorted({*self.ota_files, *SEED_OUTPUTS, *MINT_FILES, *ALTERNATIVES, *SYSTEMD_FOLDERS})
-                )
+                self.purge(root, packages)
 
     def test_real_table_adopts(self) -> None:
         """The 1.5.4 Cinnamon image's own 00-caramos-theme is in the real table: taken over, nothing kept beside it.
@@ -195,6 +190,14 @@ class RealPackagesTests(MachineryCase):
                 for path in TABLES:
                     shipped = (PACKAGE_DIR / "data" / Path(path).name).read_bytes()
                     self.assertEqual((root.base / path).read_bytes(), shipped, path)
+                self.purge(root, packages)
+
+    def purge(self, root: FakeRoot, packages: tuple[str, ...]) -> None:
+        """Purge them all: nothing of theirs is left."""
+        root.purge(*packages)
+        self.assertEqual([root.status(package) for package in packages], [""] * len(packages))
+        left = [path for path in root.leftovers() if path != DCONF_FLAG]
+        self.assertEqual(left, sorted({*self.ota_files, *SEED_OUTPUTS, *MINT_FILES, *ALTERNATIVES, *SYSTEMD_FOLDERS}))
 
     def next_build(self, deb: Path, folder: Path) -> Path:
         """The same package as the next test build: every `1.7.0~test0-0caramos1` of its control file becomes

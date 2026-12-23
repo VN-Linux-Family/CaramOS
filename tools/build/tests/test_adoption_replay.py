@@ -296,6 +296,25 @@ class ReleasesTests(TempDirTestCase):
         with self.assertRaisesRegex(ValueError, "1.7.0 is tagged twice"):
             releases.from_git(beside.folder)
 
+    def test_a_rebuilds_tag_alone_stops(self) -> None:
+        """ota-1.7.0-2 is the first tag of its version: right for caramos-ota built again after 1.7.0, and nothing
+        else. The commit of a release would be a wrong one, without a word."""
+
+        cases = {
+            "the release has no tag": [("1.7.0-0caramos1", "ota-1.7.0-2")],
+            "of another release": [("1.7.0-0caramos1", "v1.7.0"), ("1.7.0.1-0caramos1", "ota-1.7.0-2")],
+            "caramos-ota built again, the release has no tag": [("1.7.0-0caramos1", ""), ("1.7.0-0caramos2", "ota-1.7.0-2")],
+            "caramos-ota built again, of another release": [("1.7.0-0caramos1", "v1.7.0"), ("1.7.0.1-0caramos1", "ota-1.7.0.1"),
+                                                            ("1.7.0.1-0caramos2", "ota-1.7.0-2")],
+        }
+        for name, commits in cases.items():
+            with self.subTest(name):
+                repository = Repository(self.work / name.replace(" ", "-"))
+                for version, tag in commits:
+                    repository.commit(version, tag=tag)
+                with self.assertRaisesRegex(ValueError, "ota-1.7.0-2 at [0-9a-f]{40} is the tag of a rebuild"):
+                    releases.from_git(repository.folder)
+
     def test_a_release_that_head_does_not_have_is_named(self) -> None:
         # main's releases come into a branch by merges; without one, a release is not in the list.
         self.repository.commit("1.0-0caramos1", tag="v1.0")

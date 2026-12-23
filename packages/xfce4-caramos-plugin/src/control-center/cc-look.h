@@ -83,6 +83,11 @@ int cc_look_popup_gap (CcLook *self);
  * g_strfreev. */
 char **cc_look_variant_argv (CcLook *self, gboolean dark);
 
+/* The command that makes the strip of the look's bars again at the screen's width, when the screen has another one now:
+ * python3 -I <session.py> strip-width (CaramOS Looks' xfce.strips_to_screen). NULL without a look in use. Free with
+ * g_strfreev. */
+char **cc_look_strip_width_argv (CcLook *self);
+
 /* Runs that command in a session of its own (a look that moves the bars restarts xfce4-panel, and this plugin with
  * it). While it runs, cc_look_pending is TRUE and cc_look_dark answers the half asked for; when it ends the record is
  * read again and "changed" is emitted. FALSE, and nothing changes, when it could not start or one already runs. */

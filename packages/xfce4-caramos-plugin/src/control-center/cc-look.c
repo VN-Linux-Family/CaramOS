@@ -351,6 +351,21 @@ cc_look_variant_argv (CcLook *self, gboolean dark)
   return argv;
 }
 
+char **
+cc_look_strip_width_argv (CcLook *self)
+{
+  char **argv;
+
+  if (!self->active)
+    return NULL;
+  argv = g_new0 (char *, 5);
+  argv[0] = g_strdup ("python3");
+  argv[1] = g_strdup ("-I");
+  argv[2] = g_build_filename (self->looks_dir, "session.py", NULL);
+  argv[3] = g_strdup ("strip-width");
+  return argv;
+}
+
 static void
 child_setup (gpointer data)
 {

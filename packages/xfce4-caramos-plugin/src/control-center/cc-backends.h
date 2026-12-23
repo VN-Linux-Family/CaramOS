@@ -16,6 +16,8 @@
 #ifndef CC_BACKENDS_H
 #define CC_BACKENDS_H
 
+#include <gtk/gtk.h>
+
 #include "cc-appearance.h"
 #include "cc-audio.h"
 #include "cc-bluetooth.h"
@@ -54,6 +56,8 @@ typedef struct
    * start, long before anyone opens the power menu, which reads it when it opens). */
   CcSessionState session_state;
   GCancellable *session_cancellable;
+  GdkScreen *screen; /* heard for a new size: the look's strip follows it (cc-backends.c) */
+  guint screen_timeout;
 } CcBackends;
 
 CcBackends *cc_backends_new (void);

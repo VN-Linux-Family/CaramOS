@@ -292,6 +292,42 @@ def strip(svg, width, edge):
     return {"full": out.pop("full", None) or _last_full(name), **out}
 
 
+def restretch(full, width):
+    """The whole strip strip() made (its "full", full<old width>-<name>), made again at width px from that picture
+    alone: its ends kept, the column in its middle repeated between them, as strip() lays them out. For a screen that
+    has another width now (xfce.strips_to_screen). -> the new picture, full<width>-<name> next to it, or None when it
+    cannot be made."""
+    full = pathlib.Path(full)
+    if not full.name.startswith("full") or "-" not in full.name or not width:
+        return None
+    out = full.with_name(f"full{int(width)}-{full.name.split('-', 1)[1]}")
+    if out.is_file():
+        return out
+    try:
+        from PIL import Image
+        with Image.open(full) as opened:
+            img = opened.convert("RGBA")
+        w, h = img.size
+        middle = img.crop((w // 2, 0, w // 2 + 1, h))
+        same = middle.tobytes()
+        left, right = w // 2, w // 2 + 1  # the middle's columns: [left, right)
+        while left > 0 and img.crop((left - 1, 0, left, h)).tobytes() == same:
+            left -= 1
+        while right < w and img.crop((right, 0, right + 1, h)).tobytes() == same:
+            right += 1
+        ends = (left, w - right)
+        if int(width) <= sum(ends):
+            return None
+        pic = Image.new("RGBA", (int(width), h), (0, 0, 0, 0))
+        pic.paste(middle.resize((int(width) - sum(ends), h), Image.NEAREST), (ends[0], 0))
+        pic.paste(img.crop((0, 0, left, h)), (0, 0))
+        pic.paste(img.crop((right, 0, w, h)), (int(width) - ends[1], 0))
+        _save(pic, out, "PNG")
+    except (ImportError, OSError, ValueError):
+        return None
+    return out
+
+
 def _last_full(name):
     """The whole strip made last for name, at the width of the screen then (no display now: before the desktop)."""
     made = sorted(CACHE.glob(f"full*-{name}"), key=lambda f: f.stat().st_mtime)

@@ -1,10 +1,10 @@
-#!/bin/sh
-# What caramos-convert.service runs. This one stands in for the engine of plan-phase-3.md, Task 4b: it writes the answer
-# of the support check to the journal of the system and changes nothing. A folder as argument is read instead of this
-# computer (tests).
-set -e
+#!/usr/bin/python3 -IB
+"""What caramos-convert.service and caramos-convert-resume.service run (caramos_convert/engine.py). Without -B Python would
+leave compiled modules in dist-packages, which dpkg does not know and would not remove at the end."""
 
-here=$(dirname "$0")
-. "$here/support.sh"
-answer=$(caramos_convert_support "${1:-}" "$(dpkg --print-architecture)") || true
-echo "support: $answer"
+import sys
+from pathlib import Path
+
+from caramos_convert import engine
+
+sys.exit(engine.main(sys.argv[1:], root=Path("/")))

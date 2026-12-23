@@ -238,7 +238,7 @@ class StampTests(TreeTestCase):
         self.assertEqual(self.ota.read_text(encoding="utf-8"), self.ota_text)
 
     def test_cli_n_stamps_without_dpkg(self) -> None:
-        # upload-test runs the tool with a PATH that has no dpkg: --n never asks dpkg.
+        # --n never asks dpkg; only --auto compares versions.
         result = self.run_tool("--tree", str(self.tree), "--n", "2", env={"PATH": "/nonexistent"})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.splitlines(),
@@ -442,23 +442,6 @@ class PackageListTests(TreeTestCase):
                 result = self.run_tool("--tree", str(repo), "--n", "1")
                 self.assertEqual(result.returncode, 2, result.stdout)
                 self.assertEqual(((repo / OTA).read_bytes(), (repo / LIST).read_bytes()), before)
-
-
-class UploadTestGuardTests(unittest.TestCase):
-    def setUp(self) -> None:
-        require_tools("make")
-
-    def test_upload_test_refuses_n0(self) -> None:
-        # ~test0 is the number of builds that are never uploaded: neither upload-test takes it, not even with -n.
-        for package in ("caramos-ota", "caramos-desktop"):
-            with self.subTest(package=package):
-                result = subprocess.run(
-                    ["make", "-n", "--no-print-directory", "-C", str(REPO / "packages" / package), "upload-test", "N=0"],
-                    capture_output=True, text=True, env=clean_env(), check=False,
-                )
-                self.assertNotEqual(result.returncode, 0, result.stdout)
-                self.assertIn("Usage: make upload-test N=<n>", result.stderr)
-                self.assertNotIn("dput", result.stdout)
 
 
 if __name__ == "__main__":

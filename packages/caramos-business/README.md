@@ -36,7 +36,8 @@ agent/build.sh     # dựng và test phần Rust trong container Ubuntu 24.04 (r
 make pot           # sau khi đổi chữ trong giao diện: cập nhật po/, rồi dịch po/vi.po
 make deb           # dựng .deb trong container
 make source        # gói nguồn cho PPA
-make upload        # ký và đưa lên ppa:vietnamlinuxfamily/caram-os
+make upload-test   # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/release/README.md)
+make upload        # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản
 ```
 
 Launchpad dựng gói không có mạng, nên mọi crate của Rust nằm sẵn trong `agent/vendor`.

@@ -56,7 +56,7 @@ sys.path.insert(0, str(OTA_SOURCE / "usr/lib/python3/dist-packages"))
 
 def fake_landing() -> object:
     """caramos-ota's tests/fake_landing.py, loaded from its file: the folder of caramos-ota's tests is not put in
-    sys.path, where its test modules would hide the ones of the same name here (test_upload_test)."""
+    sys.path, where its test modules would hide the ones of the same name here."""
 
     name = "caramos_ota_tests_fake_landing"
     if name not in sys.modules:

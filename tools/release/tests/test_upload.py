@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -294,9 +295,11 @@ class Case(unittest.TestCase):
         self.exits: dict[str, int] = {}
         self.answer: str | None = None
         self.questions: list[str] = []
+        self.cache = self.tmp / "cache"
+        self.did: list[tuple[list[str], Path, dict[str, str]]] = []  # what builds, signs and sends
         self.world = upload.World(
             launchpad=self.launchpad, github=self.github, git=self._git, run=self._run,
-            now=lambda: NOW, ask=self._ask)
+            now=lambda: NOW, ask=self._ask, do=self._do)
         lp = self.launchpad
         # The main PPA as machines have it today.
         lp.put(ppa.MAIN, "caramos-ota", "1.6.0-0caramos1")
@@ -320,6 +323,10 @@ class Case(unittest.TestCase):
             if any(word in part for part in command):
                 return code, f"{word} said no"
         return 0, ""
+
+    def _do(self, command: list[str], cwd: Path, environment: dict[str, str]) -> int:
+        self.did.append((command, Path(cwd), environment))
+        return 0
 
     def _ask(self, question: str) -> str | None:
         self.questions.append(question)
@@ -417,7 +424,7 @@ class Case(unittest.TestCase):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = upload.main([self.folder, "--ppa", "main" if self.archive == ppa.MAIN else "test",
                                 *(["--n", self.n] if self.n is not None else []), *args],
-                               world=self.world, top=self.repo)
+                               world=self.world, top=self.repo, cache=self.cache)
         return code, out.getvalue()
 
 
@@ -430,11 +437,6 @@ class TestPpaDesktop(Case):
         self.assertEqual(job.commit, self.head)
         self.assert_good()
         self.assertEqual(self.main("--check-only"), (0, self.main("--check-only")[1]))
-
-    def test_without_check_only_not_built_yet(self):
-        code, out = self.main()
-        self.assertEqual(code, 1)
-        self.assertIn("not built yet", out)
 
     def test_read_from_head_not_the_working_tree(self):
         (self.repo / "packages/caramos-desktop/debian/changelog").write_text(
@@ -671,6 +673,9 @@ class TestPpaDesktop(Case):
         refusals = self.refusals()
         self.assertEqual([refusal.check for refusal in refusals], [11, 11])
         self.assertIn("#42", " ".join(refusal.text for refusal in refusals))
+        # `make upload-test` of the package cannot hand it on, so the text has the whole command.
+        self.assertIn("python3 -I tools/release/upload.py caramos-desktop --ppa test --n 3 --key KEY "
+                      "--known-patch-issue 42", refusals[1].text)
         self.assertEqual(self.questions, [])
         # The way round: the issue's number typed.
         self.answer = "42"
@@ -1158,6 +1163,535 @@ class TestMain(Case):
         self.github.answers[runs]["workflow_runs"][0]["conclusion"] = "failure"
         self.assert_one(11)
 
+
+# ---- building, signing, sending --------------------------------------------------------------------------------
+
+KEY = "someone@example.invalid"
+BULLETS = """\
+caramos-ky-so (0.1.2) noble; urgency=medium
+
+  * The first change.
+  * The second one, whose text goes on
+    in a second line:
+    - and has a point of its own.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 08:00:00 +0000
+
+"""
+
+
+STAMP_FILES = ("tools/build/stamp_test_build.py", "packages/caramos-ota/tools/ppa-packages.py",
+               OTA_LIB + "release_packages.py")
+
+
+def with_the_stamp(repo: Path) -> dict[str, str]:
+    """What a stamped build needs in the repository: the real stamp, and a list that the engine's own rules accept."""
+
+    files = {name: (TOP / name).read_text(encoding="utf-8") for name in STAMP_FILES}
+    packages = json.loads((repo / LIST).read_text(encoding="utf-8"))["packages"]
+    files[LIST] = json.dumps({"schema": 1, "release": "1.7.0", "with_this_release": sorted(DESKTOP_BINARIES),
+                              "may_remove": {}, "packages": packages})
+    return files
+
+
+class Sending:
+    """build and send with stand-ins: `make source` writes the .changes that dpkg-buildpackage would write from the
+    changelog of the exported copy, the stamp of the copy is the real program, debsign and dput only take notes."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.codes: dict[str, int] = {}          # the exit code of make, debsign or dput
+        self.fields: dict[str, str] = {}         # another Source or Version in the .changes
+        self.how_many = 1                        # .changes files
+        self.sent: list[str] = []                # the text of each .changes that dput was given
+        self.copy: dict[str, str] = {}           # files of the copy when `make source` ran
+
+    def _do(self, command: list[str], cwd: Path, environment: dict[str, str]) -> int:
+        super()._do(command, cwd, environment)
+        program = command[0]
+        if program == "python3":
+            return subprocess.run(command, cwd=cwd, env=environment, capture_output=True, check=False).returncode
+        if program == "make":
+            folder = Path(command[command.index("-C") + 1])
+            path = folder / "debian/changelog"
+            if path.exists():
+                text, out = path.read_text(), folder.parent
+            else:
+                words = subprocess.run(["make", "-s", "--no-print-directory", "-C", str(folder), "print-version"],
+                                       capture_output=True, text=True, check=True).stdout.split()
+                text = (f"{words[0]} ({words[1]}) noble; urgency=medium\n\n"
+                        f"{(folder / 'changelog-entry.txt').read_text()}\n -- A <a@example.invalid>  now\n")
+                out = folder / "build"
+                out.mkdir()
+            tree = folder.parents[len(Path(self.folder).parts)]
+            self.copy = {"changelog": text, "list": (tree / LIST).read_text(),
+                         "bytecode": " ".join(str(path) for path in tree.rglob("__pycache__"))}
+            if self.codes.get("make"):
+                return self.codes["make"]
+            entry = text.split("\n -- ")[0]
+            source, version = re.match(r"(\S+) \((\S+)\)", entry).groups()
+            for number in range(self.how_many):
+                changes = out / f"{source}_{version}{'.' * number}_source.changes"
+                changes.write_text(f"Format: 1.8\nSource: {self.fields.get('Source', source)}\n"
+                                   f"Version: {self.fields.get('Version', version)}\nChanges:\n"
+                                   + "".join(f" {line or '.'}\n" for line in entry.splitlines()))
+            return 0
+        if program == "dput":
+            self.sent.append(Path(command[-1]).read_text())
+        return self.codes.get(program, 0)
+
+    def programs(self) -> list[str]:
+        return [command[0] for command, _, _ in self.did]
+
+    def send_it(self, *args: str) -> str:
+        code, out = self.main("--key", KEY, *args)
+        self.assertEqual(code, 0, out)
+        self.assert_nothing_left()
+        return out
+
+    def assert_stopped(self, programs: list[str], *words: str) -> str:
+        code, out = self.main("--key", KEY)
+        self.assertEqual(code, 1, out)
+        self.assertEqual(self.programs(), programs, out)
+        for word in words:
+            self.assertIn(word, out)
+        self.assert_nothing_left()
+        self.assertEqual(self.sent_lines(), [])
+        return out
+
+    def sent_lines(self) -> list[str]:
+        file = self.cache / "sent"
+        return file.read_text().splitlines() if file.exists() else []
+
+    def assert_nothing_left(self) -> None:
+        left = [path.name for path in self.cache.iterdir() if path.is_dir()] if self.cache.exists() else []
+        self.assertEqual(left, [])
+        self.assertEqual(git(self.repo, "status", "--porcelain"), "")
+
+
+class SendStamped(Sending, Case):
+    """caramos-desktop to the test PPA."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        change(self.repo, with_the_stamp(self.repo))
+        self.set_up_world()
+
+    def test_all_good_is_sent(self):
+        before = (self.repo / "packages/caramos-desktop/debian/changelog").read_bytes()
+        out = self.send_it()
+        self.assertEqual(self.programs(), ["python3", "make", "debsign", "dput"])
+        stamp, make, debsign, dput = [command for command, _, _ in self.did]
+        tree = Path(make[make.index("-C") + 1]).parents[1]
+        self.assertTrue(tree.is_relative_to(self.cache), tree)
+        self.assertEqual(stamp, ["python3", "-I", "-B", str(tree / "tools/build/stamp_test_build.py"), "--tree",
+                                 str(tree), "--n", "3"])
+        self.assertEqual(make, ["make", "--no-print-directory", "-C", str(tree / "packages/caramos-desktop"), "source"])
+        changes = str(tree / "packages/caramos-desktop_1.7.0~test3-0caramos1_source.changes")
+        self.assertEqual(debsign, ["debsign", f"-k{KEY}", changes])
+        self.assertEqual(dput, ["dput", "-c", "/etc/dput.cf", "ppa:vietnamlinuxfamily/caram-os-test", changes])
+        self.assertEqual(self.questions, [])
+        self.assertIn("caramos-desktop 1.7.0~test3-0caramos1", out)
+        self.assertEqual((self.repo / "packages/caramos-desktop/debian/changelog").read_bytes(), before)
+        # What ppa.tested_commit reads back from Launchpad, once.
+        self.assertEqual(ppa.COMMIT_LINE.findall(self.sent[0]), [self.head])
+        # release.py reads this line: it does not send again what Launchpad does not show yet.
+        self.assertEqual((self.cache / "sent").read_text(), "ppa:vietnamlinuxfamily/caram-os-test caramos-desktop "
+                         "1.7.0~test3-0caramos1 2026-12-23T12:00:00+00:00\n")
+
+    def test_the_list_of_the_copy_is_the_one_that_was_checked(self):
+        # The stamp raises the list to what the commit's own packages say, in the copy only.
+        change(self.repo, {"packages/caramos-ky-so/debian/changelog": changelog("caramos-ky-so", "0.1.2")})
+        self.set_up_world()
+        self.launchpad.put(ppa.TEST, "caramos-ky-so", "0.1.2")
+        self.send_it()
+        self.assertEqual(json.loads(self.copy["list"])["packages"]["caramos-ky-so"], "0.1.2")
+        self.assertEqual(self.copy["bytecode"], "")
+        self.assertEqual(json.loads((self.repo / LIST).read_text())["packages"]["caramos-ky-so"], "0.1.1")
+
+    def test_a_refusal_builds_nothing(self):
+        self.launchpad.put(ppa.TEST, "caramos-desktop", "1.7.0~test3-0caramos1")
+        self.assert_stopped([], "check 2")
+        self.assertFalse(self.cache.exists())
+
+    def test_check_only_builds_nothing(self):
+        code, out = self.main("--check-only")
+        self.assertEqual((code, self.did), (0, []), out)
+        self.assertFalse(self.cache.exists())
+
+    def test_without_a_key_nothing_is_built(self):
+        for args in ((), ("--key", "")):
+            code, out = self.main(*args)
+            self.assertEqual((code, self.did), (1, []), out)
+            self.assertIn("--key", out)
+
+    def test_a_stamp_that_fails(self):
+        change(self.repo, {"tools/build/stamp_test_build.py": "raise SystemExit(2)\n"})
+        self.set_up_world()
+        self.assert_stopped(["python3"], "stamp")
+
+    def test_what_is_not_committed(self):
+        path = self.repo / "packages/caramos-desktop/debian/changelog"
+        before = path.read_text()
+        path.write_text(before.replace("A change.", "Not committed."))
+        code, out = self.main("--key", KEY)
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"left out.*packages/caramos-desktop/debian/changelog")
+        self.assertNotIn("Not committed.", self.copy["changelog"])
+
+    def test_the_commit_of_the_job_not_of_the_moment(self):
+        # release.py builds minutes after it read the job, sends hours later, and removes the folder itself.
+        job, head = self.job(), self.head
+        newer = changelog("caramos-desktop", "1.7.1-0caramos1")
+        change(self.repo, {"packages/caramos-desktop/debian/changelog": newer})
+        work = self.tmp / "work"
+        work.mkdir()
+        with contextlib.redirect_stdout(io.StringIO()):
+            changes = upload.build(job, self.world, work, key=KEY)
+        self.assertTrue(changes.is_relative_to(work))
+        self.assertEqual(changes.name, "caramos-desktop_1.7.0~test3-0caramos1_source.changes")
+        self.assertEqual(ppa.COMMIT_LINE.findall(changes.read_text()), [head])
+        self.assertEqual(self.programs(), ["python3", "make", "debsign"])
+        self.assertEqual(self.questions, [])
+        self.codes["dput"] = 1
+        with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(upload.Refused, "dput"):
+            upload.send(job, changes, self.world)
+        self.assertTrue(changes.exists())
+
+    def test_the_environment_of_the_build(self):
+        """What `make upload-test N=3 VERSION=9 PPA=x` hands on would win over the variables of a package's Makefile."""
+        given = {"MAKEFLAGS": " -- N=3 VERSION=9", "MAKELEVEL": "1", "VERSION": "9", "PPA": "ppa:example/other",
+                 "DEB_BUILD_OPTIONS": "nocheck", "DOCKER_HOST": "unix:///run/docker.sock", "GPG_TTY": "not a tty"}
+        with mock.patch.dict(os.environ, given):
+            self.send_it()
+            for _, _, environment in self.did:
+                self.assertEqual(set(environment) & set(given), {"DOCKER_HOST"})
+                self.assertEqual(environment["PATH"], os.environ["PATH"])
+        with mock.patch.dict(os.environ, GPG_TTY="/dev/pts/999"):
+            self.assertEqual(upload.command_environment()["GPG_TTY"], "/dev/pts/999")
+
+
+class SendSingle(Sending, TestPpaSingle):
+    """caramos-ky-so to the test PPA."""
+
+    def test_all_good_is_sent(self):
+        self.send_it()
+        self.assertEqual(self.programs(), ["make", "debsign", "dput"])
+        self.assertEqual(ppa.COMMIT_LINE.findall(self.sent[0]), [self.head])
+
+    def test_an_empty_n_is_none(self):
+        # `make upload-test` without N hands on --n ''.
+        self.n = ""
+        self.send_it()
+        self.n = "3"
+        self.assertIn("--n 3", self.main("--key", KEY)[1])
+
+    def test_already_there_is_not_sent_again(self):
+        self.launchpad.put(ppa.TEST, "caramos-ky-so", "0.1.2", commit=self.head)
+        code, out = self.main("--key", KEY)
+        self.assertEqual((code, self.did), (0, []), out)
+
+    def test_another_changes_file_is_not_signed(self):
+        for name, fields, how_many, word in (
+                ("version", {"Version": "0.1.3"}, 1, "0.1.3"), ("source", {"Source": "caramos-ota"}, 1, "caramos-ota"),
+                ("none", {}, 0, "no *_source.changes"), ("two", {}, 2, "2 *_source.changes")):
+            with self.subTest(name):
+                self.did.clear()
+                self.fields, self.how_many = fields, how_many
+                self.assert_stopped(["make"], word)
+
+    def test_a_build_that_loses_the_mark_is_not_signed(self):
+        with mock.patch.object(upload, "mark"):
+            self.assert_stopped(["make"], "Commit:")
+
+    def test_a_step_that_fails(self):
+        for program, programs in (("make", ["make"]), ("debsign", ["make", "debsign"]),
+                                  ("dput", ["make", "debsign", "dput"])):
+            with self.subTest(program):
+                self.did.clear()
+                self.codes = {program: 1}
+                self.assert_stopped(programs, program)
+
+    def test_a_broken_program_leaves_nothing(self):
+        for error, code in ((RuntimeError("broken"), 2), (KeyboardInterrupt(), 130)):
+            with self.subTest(code=code), mock.patch.object(upload, "mark", side_effect=error):
+                self.assertEqual(self.main("--key", KEY)[0], code)
+                self.assertEqual(self.did, [])
+                self.assert_nothing_left()
+
+
+class SendOnce(Sending, TestPpaSingle):
+    """The same number is not sent twice, by whichever of the two programs, and nothing signed stays behind."""
+
+    LINE = "ppa:vietnamlinuxfamily/caram-os-test caramos-ky-so 0.1.2 2026-12-23T12:00:00+00:00"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.clock = NOW
+        self.world.now = lambda: self.clock
+        self.at: dict[str, object] = {}  # program -> what happens when it has run
+        self.lines_at_dput: list[str] = []
+
+    def _do(self, command: list[str], cwd: Path, environment: dict[str, str]) -> int:
+        code = super()._do(command, cwd, environment)
+        if command[0] == "dput":
+            self.lines_at_dput = self.sent_lines()
+        if happens := self.at.get(command[0]):
+            happens()
+        return code
+
+    def refused(self, *words: str) -> str:
+        self.did.clear()
+        self.world.answers.clear()
+        code, out = self.main("--key", KEY)
+        self.assertEqual((code, self.did), (1, []), out)
+        for word in words:
+            self.assertIn(word, out)
+        self.assert_nothing_left()
+        return out
+
+    def test_twice_before_launchpad_shows_it(self):
+        self.send_it()
+        self.assertEqual(self.lines_at_dput, [self.LINE])
+        self.clock += timedelta(minutes=14, seconds=59)
+        self.refused("caramos-ky-so 0.1.2", "15 minutes")
+        self.clock += timedelta(seconds=1)  # Launchpad never took it: the same number may go again
+        self.world.answers.clear()
+        self.send_it()
+        self.assertEqual(len(self.sent), 2)
+
+    def test_other_content_under_the_same_number(self):
+        self.send_it()
+        change(self.repo, {"packages/caramos-ky-so/payload/ky.py": "print('changed')\n"})
+        self.set_up_world()
+        self.refused("caramos-ky-so 0.1.2", "15 minutes")
+
+    def test_another_number_is_not_held_up(self):
+        self.send_it()
+        change(self.repo, {"packages/caramos-ky-so/debian/changelog": changelog("caramos-ky-so", "0.1.3")})
+        self.set_up_world()
+        self.send_it()
+        self.assertEqual([line.split()[2] for line in self.sent_lines()], ["0.1.2", "0.1.3"])
+
+    def test_one_program_at_a_time(self):
+        with upload.only_one_run(self.cache):  # as release.py holds it
+            self.refused("another upload", str(self.cache / "lock"))
+        self.at["make"] = lambda: self.assertRaises(upload.Refused, upload.only_one_run(self.cache).__enter__)
+        self.send_it()
+        with upload.only_one_run(self.cache):  # free again
+            pass
+
+    def test_ctrl_c_in_dput(self):
+        """Nobody knows whether it arrived: the line stays, and the next run does not send."""
+
+        def cut() -> None:
+            raise KeyboardInterrupt
+        self.at["dput"] = cut
+        self.assertEqual(self.main("--key", KEY)[0], 130)
+        self.assert_nothing_left()
+        self.assertEqual(self.sent_lines(), [self.LINE])
+        self.at.clear()
+        self.refused("15 minutes")
+
+    def test_a_file_that_cannot_be_written(self):
+        (self.cache / "sent.new").mkdir(parents=True)
+        code, out = self.main("--key", KEY)
+        self.assertEqual((code, self.programs()), (2, ["make", "debsign"]), out)
+        self.assertNotIn("sent caramos-ky-so", out)
+
+    def test_a_closed_terminal_leaves_nothing_signed(self):
+        for number in (signal.SIGHUP, signal.SIGTERM):
+            with self.subTest(number.name):
+                before = signal.getsignal(number)
+                reached = []
+
+                def end(number=number, reached=reached) -> None:
+                    # Without the handler of upload.py the signal would end this test run.
+                    if signal.getsignal(number) is not signal.SIG_DFL:
+                        os.kill(os.getpid(), number)
+                    reached.append(number)
+
+                def remove(*args, remove=shutil.rmtree, end=end, **options) -> None:
+                    end(reached=[])  # the shell and make send it once more, while the folder is removed
+                    remove(*args, **options)
+                self.did.clear()
+                self.at["debsign"] = end
+                with mock.patch.object(shutil, "rmtree", remove):
+                    code, out = self.main("--key", KEY)
+                self.assertEqual((code, reached, self.programs()), (130, [], ["make", "debsign"]), out)
+                self.assert_nothing_left()
+                self.assertEqual(self.sent_lines(), [])
+                self.assertEqual(signal.getsignal(number), before)
+
+    def test_an_ignored_signal_stays_ignored(self):  # nohup
+        before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        self.addCleanup(signal.signal, signal.SIGHUP, before)
+        self.at["debsign"] = lambda: os.kill(os.getpid(), signal.SIGHUP)
+        self.send_it()
+
+    def test_launchpad_is_asked_again_before_dput(self):
+        """The question, a Docker build and gpg's question can take hours."""
+
+        def put(commit: str | None, version: str = "0.1.2") -> None:
+            self.launchpad.put(ppa.TEST, "caramos-ky-so", version, commit=commit)
+        for name, happens, code, word in (
+                ("the same", lambda: put(self.head), 1, "already there"),
+                ("other content", lambda: put("1" * 40), 1, "needs a new number"),
+                ("a higher one", lambda: put(self.head, "0.1.3"), 1, "not higher"),
+                ("no answer", lambda: setattr(self.launchpad, "dead", True), 2, "no answer")):
+            with self.subTest(name):
+                self.launchpad.entries[(ppa.TEST, "caramos-ky-so")] = []
+                self.world.answers.clear()
+                self.did.clear()
+                self.at["debsign"] = happens
+                got, out = self.main("--key", KEY)
+                self.assertEqual((got, self.programs()), (code, ["make", "debsign"]), out)
+                self.assertIn(word, out)
+                self.assert_nothing_left()
+                self.assertEqual(self.sent_lines(), [])
+
+
+class SendWithoutDebian(Sending, Case):
+    """fcitx5: Ubuntu's source and patches, no debian/ in the folder."""
+
+    folder = "fcitx5"
+    n = None
+
+    def test_all_good_is_sent(self):
+        self.send_it()
+        changes = self.did[-1][0][-1]
+        self.assertIn("/packages/fcitx5/build/fcitx5_5.1.7-1build3+caramos2_source.changes", changes)
+        self.assertEqual(ppa.COMMIT_LINE.findall(self.sent[0]), [self.head])
+
+
+class SendToMain(Sending, Case):
+    archive = ppa.MAIN
+    folder = "caramos-ky-so"
+    n = None
+    ota = "1.7.0-0caramos1"
+
+    def setUp(self) -> None:
+        super().setUp()
+        change(self.repo, {"packages/caramos-ky-so/debian/changelog": changelog("caramos-ky-so", "0.1.2")})
+        self.launchpad.entries[(ppa.TEST, "caramos-ky-so")] = []
+        self.set_up_world()
+
+    def test_all_good_is_sent(self):
+        self.answer = "0.1.2"
+        self.send_it()
+        self.assertEqual(self.programs(), ["make", "debsign", "dput"])
+        self.assertEqual(self.did[-1][0][:4], ["dput", "-c", "/etc/dput.cf", "ppa:vietnamlinuxfamily/caram-os"])
+        self.assertEqual(len(self.questions), 1)
+        self.assertIn("0.1.2", self.questions[0])
+        self.assertNotIn("Commit:", self.sent[0])
+
+    def test_a_commit_line_never_goes_there(self):
+        self.answer = "0.1.2"
+        path = "packages/caramos-ky-so/debian/changelog"
+        text = changelog("caramos-ky-so", "0.1.2").replace("A change.", f"A change.\n  * Commit: {self.head}")
+        change(self.repo, {path: text})
+        self.launchpad.entries[(ppa.TEST, "caramos-ky-so")] = []
+        self.set_up_world()
+        self.assertIn("* Commit: ", (self.repo / path).read_text())
+        self.assert_stopped(["make"], "'* Commit:'", "main PPA none", "not signed")
+
+    def test_the_question_holds_the_lock(self):
+        def ask(question: str) -> str:
+            self.assertRaises(upload.Refused, upload.only_one_run(self.cache).__enter__)
+            return "0.1.2"
+        self.world.ask = ask
+        self.send_it()
+
+    def test_twice_asks_nothing(self):
+        self.answer = "0.1.2"
+        self.send_it()
+        self.questions.clear()
+        code, out = self.main("--key", KEY)
+        self.assertEqual((code, self.questions, len(self.sent)), (1, [], 1), out)
+
+    def test_main_needs_the_number_typed(self):
+        for answer in (None, "", "y", "0.1.1", "0.1.2 now"):
+            with self.subTest(answer=answer):
+                self.answer = answer
+                self.assert_stopped([], "0.1.2")
+
+    def test_a_changed_program_sends_nothing(self):
+        """The checks run from the working tree: a forgotten change in them would go unnoticed (review of Task 4)."""
+
+        self.answer = "0.1.2"
+        committed = ("tools/release/upload.py", "packages/caramos-ota/tools/ppa-packages.py",
+                     OTA_LIB + "release_packages.py")  # ppa-packages.py loads it: the rules of check 8 and of versions
+        change(self.repo, {name: "# a check\n" for name in (*committed, "tools/release/README.md")})
+        self.set_up_world()
+        for name in (*committed, "tools/release/new.py"):
+            with self.subTest(name=name):
+                path = self.repo / name
+                before = path.read_text() if path.exists() else None
+                path.write_text("# another check\n")
+                code, out = self.main("--key", KEY)
+                self.assertEqual((code, self.questions, self.did), (1, [], []), out)
+                self.assertIn(name, out)
+                code, out = self.main("--check-only")
+                self.assertEqual(code, 0, out)
+                self.assertIn("warning: ", out)
+                self.assertIn(name, out)
+                path.unlink() if before is None else path.write_text(before)
+        self.send_it()
+
+    def test_without_a_key_it_asks_nothing(self):
+        self.answer = "0.1.2"
+        for args in ((), ("--key", "")):
+            with self.subTest(args=args):
+                code, out = self.main(*args)
+                self.assertEqual((code, self.questions, self.did), (1, [], []), out)
+                self.assertIn("no key to sign with", out)
+
+    def test_a_refusal_asks_nothing(self):
+        self.answer = "0.1.2"
+        self.github.answers["git/ref/tags/v1.7.0"] = None
+        self.assert_stopped([], "check 3")
+        self.assertEqual(self.questions, [])
+        code, out = self.main("--check-only")
+        self.assertEqual((code, self.questions), (1, []), out)
+
+
+class Mark(unittest.TestCase):
+    SHA = "0123456789abcdef0123456789abcdef01234567"
+
+    def marked(self, name: str, text: str) -> str:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "packages/x" / name
+            path.parent.mkdir(parents=True)
+            path.write_text(text, encoding="utf-8")
+            upload.mark(Path(folder), "x", self.SHA)
+            return path.read_text(encoding="utf-8")
+
+    def test_the_mark(self):
+        line = f"  * Commit: {self.SHA}\n"
+        older = changelog("caramos-ky-so", "0.1.1")
+        point = "    - and has a point of its own.\n"
+        self.assertEqual(self.marked("debian/changelog", BULLETS + older),
+                         (BULLETS + older).replace(point, point + line))
+        stamped = changelog("caramos-ota", "1.7.0~test3-0caramos1") + "\n"
+        self.assertEqual(self.marked("debian/changelog", stamped + BULLETS),
+                         stamped.replace("  * A change.\n", "  * A change.\n" + line) + BULLETS)
+        for text in ("  * The tray.\n    - more\n", "  * The tray.\n    - more", "  * The tray.\n    - more\n\n"):
+            self.assertEqual(self.marked("changelog-entry.txt", text), "  * The tray.\n    - more\n" + line)
+
+    def test_a_second_mark_is_refused(self):
+        # ppa.py refuses a .changes with two such lines, so nobody could say what was tested.
+        old = f"  * Commit: {'a' * 40}\n"
+        for name, text in (("debian/changelog", BULLETS.replace("  * The second", old + "  * The second")),
+                           ("changelog-entry.txt", old)):
+            with self.subTest(name), self.assertRaisesRegex(upload.Refused, "Commit:"):
+                self.marked(name, text)
+        # One in an older entry says nothing about this one.
+        self.assertIn(self.SHA, self.marked("debian/changelog", BULLETS + BULLETS.replace("  * The first", old)))
+
+    def test_nothing_to_mark(self):
+        for name, text in (("Makefile", "x:\n"), ("debian/changelog", "x (1) noble; urgency=medium\n\n  * A.\n")):
+            with self.subTest(name), self.assertRaises(upload.Refused):
+                self.marked(name, text)
 
 # ---- source_lines and source_changed ---------------------------------------------------------------------------
 

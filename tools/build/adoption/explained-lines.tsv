@@ -6,7 +6,8 @@
 # with * for any characters in all but the reason. Seeds: 1.5.4-xfce, *-cinnamon, * for all. Who: the id of a migration,
 # "the postinst", or "the whole update" when it refused to begin. Needs: a line that the same migration must have said
 # in the same update, or the row does not hold, also one that needs no row itself (run: ...). A row for "changed
-# nothing" always names the line that says why nothing changed.
+# nothing" always names the line that says why nothing changed, or "said nothing" when the migration printed nothing and
+# ran no command.
 #
 # Write a row only after you know that the line is right on every such machine. If the seed lacks a file that machines
 # have, add the path to SEED_FILES (iso_seed.py) and the seeds again. Do not make a row wider than its reason: a * in
@@ -73,3 +74,187 @@
 *-xfce	the postinst	no Cinnamon *; nothing to change	there is no Cinnamon
 *-xfce	the postinst	warning: * target is not a regular file: /usr/share/cinnamon/applets/*	there is no Cinnamon
 *-xfce	the postinst	warning: /usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py is not a regular file; the collection keeps its name	there is no Cinnamon
+
+# ===== The images of 1.0.1 to 1.5.3.1 (read on 23/12/2026) =====
+
+# --- The migrations of 1.0.2 to 1.0.12 (v1_0_12 today, 1_0_11_to_1_0_12 in the releases of then). Only the images
+# of 1.0.x lack them.
+1.0.*-cinnamon	*1_0_*	set CaramOS system version to 1.0.*	the version goes into the identity files after the migration, so the change counts for the next one
+1.0.1-cinnamon	1_0_4_to_1_0_5	version metadata already up to date: 1.0.5	the migration has just written it itself
+1.0.1-cinnamon	*1_0_6	installed CaramOS Ubiquity slideshow assets	done
+1.0.1-cinnamon	*1_0_6	patched ubiquity translation catalogs: 0	a seed has no catalogs, and the migration changes none of the 55 in Mint 22.3 (tried)
+1.0.1-cinnamon	*1_0_8	pinned Software Manager to default desktop skeleton	done
+1.0.1-cinnamon	*1_0_9	installed stable Fcitx5 Lotus defaults	done
+1.0.1-cinnamon	*1_0_9	removed Fcitx5 experimental helpers	done
+1.0.1-cinnamon	*1_0_9	updated Fcitx5 Lotus defaults for user: qa	done
+1.0.1-cinnamon	*1_0_9	no live session found for user qa; Fcitx refresh deferred until login	a replay has no open session
+1.0.1-cinnamon	*1_0_9	Fcitx was restarted for live sessions when possible; logout/login may still be needed for already-running applications to inherit environment changes	the same
+1.0.*-cinnamon	*1_0_11	installed OTA migration fixes for systems using custom usernames	it changes the version alone; the fixes are in the programs of the package
+1.0.*-cinnamon	*1_0_11	changed nothing	the line above; the version is written after the migration	installed OTA migration fixes for systems using custom usernames
+1.0.*-cinnamon	*1_0_12	enabled system service: caramos-fcitx5-lotus-system-enable.service	done
+1.0.*-cinnamon	*1_0_12	Fcitx5 Lotus system service enablement moved out of desktop login	done
+1.0.*-cinnamon	the whole update	failed: missing migration path from 1.0.12 to 1.0.13; no migration starts at 1.0.12	1.0.13 was never published; the next release goes on from here
+1.0.*-cinnamon	the postinst	no CaramOS migration ledger: Cinnamon stays as it is	1.0.12 and older kept no ledger; the migrations after the postinst change Cinnamon
+
+# --- What a stand-in, or a folder that no seed has, changes: the real machine is named in the reason.
+1.0.*-cinnamon	20260805111120_update_taskbar_pins_cleanup_desktop	read a stand-in: /etc/skel/Desktop/wps-office-prometheus.desktop	WPS Office's entry, of which the pack keeps a checksum only; on a machine the migration knows it and takes it away
+1.0.*-cinnamon	20260805111120_update_taskbar_pins_cleanup_desktop	kept custom desktop launcher: */Desktop/wps-office-prometheus.desktop	the same
+1.0.*-cinnamon	20261005110000_update_zalo_appimage	read a stand-in: /usr/local/bin/Zalo.AppImage	a program of 200 MB, never in the pack; its checksum on the images is the one that the migration knows as 26.5.10
+1.0.*-cinnamon	20261005110000_update_zalo_appimage	/usr/local/bin/Zalo.AppImage (sha256 *) is not a CaramOS build; leaving it as it is	the same; a machine downloads 26.10.10, whose checksum the 1.0.18 image has
+1.0.*-cinnamon	20261005110000_update_zalo_appimage	changed nothing	the line above	/usr/local/bin/Zalo.AppImage (sha256 *) is not a CaramOS build; leaving it as it is
+1.0.*-cinnamon	20261018120100_update_zalo_native_calls	read a stand-in: /usr/local/bin/Zalo.AppImage	as in 20261005110000
+1.0.*-cinnamon	20261018120100_update_zalo_native_calls	/usr/local/bin/Zalo.AppImage (sha256 *) is not a CaramOS build; leaving it as it is	the same; the App Center is what updates Zalo now, and no package takes the file
+1.0.*-cinnamon	20261018120100_update_zalo_native_calls	changed nothing	the line above	/usr/local/bin/Zalo.AppImage (sha256 *) is not a CaramOS build; leaving it as it is
+1.3.*-cinnamon	20261018120100_update_zalo_native_calls	Zalo is not installed; nothing to do	no image since 1.3.0 has it
+1.3.*-cinnamon	20261018120100_update_zalo_native_calls	changed nothing	the line above	Zalo is not installed; nothing to do
+1.0.*-cinnamon	20261117100000_lotus_source_amd64_only	read a stand-in: /etc/apt/sources.list.d/google-chrome.sources	Google's file, read to look for Lotus's address, which is not in it
+*-cinnamon	20261016220000_translate_cinnamon_spices	exit 1: /usr/bin/msgfmt -c -o /tmp/*/cinnamon-dynamic-wallpaper@TobiZog.*.mo /usr/share/cinnamon/extensions/cinnamon-dynamic-wallpaper@TobiZog/po/*.po	a catalog of cinnamon-dynamic-wallpaper@TobiZog, of which the pack keeps checksums only; on a machine msgfmt compiles it, and what comes out is on every image since 1.3.1, made from the same files
+*-cinnamon	20261016220000_translate_cinnamon_spices	skip /usr/share/cinnamon/extensions/cinnamon-dynamic-wallpaper@TobiZog/po/*.po: msgfmt failed: /usr/share/cinnamon/extensions/cinnamon-dynamic-wallpaper@TobiZog/po/*.po:1: keyword "caramos" unknown	the same
+*-cinnamon	20261016220000_translate_cinnamon_spices	/usr/share/cinnamon/extensions/cinnamon-dynamic-wallpaper@TobiZog/po/*.po:1:8: syntax err*	the same, cut after 200 characters
+*-cinnamon	20261016220000_translate_cinnamon_spices	/us*	the rest of the same line, cut
+*	20261124170000_tray_icons_follow_theme	Lotus's tray icons: nothing to link (no Tela-circle-light/-dark, no Lotus, or done before)	a seed has no icon themes, and no table has files of them
+*	20261124170000_tray_icons_follow_theme	changed nothing	the line above	Lotus's tray icons: nothing to link (no Tela-circle-light/-dark, no Lotus, or done before)
+1.0.*-cinnamon	20261010120000_remove_unused_icon_colours	changed nothing	a seed has no icon themes; on a machine it takes away folders of Tela-circle, and writes none	said nothing
+*-cinnamon	20261118090000_files_new_menu	caramos-nemo-menu: * (Nemo is not installed)	a seed has no libraries, so not libnemo-extension either; the menus go into /var/lib/caramos-ota
+*-cinnamon	20261118090000_files_new_menu	changed nothing	the line above	caramos-nemo-menu: Nemo keeps its own menus (Nemo is not installed)
+*-cinnamon	20261124120000_desktop_icon_labels	caramos-nemo-menu: * (Nemo is not installed)	the same
+*-cinnamon	20261124120000_desktop_icon_labels	changed nothing	the line above	caramos-nemo-menu: the names under the desktop icons keep Nemo's own shadow (Nemo is not installed)
+1.0.*-cinnamon	20261005190000_install_grub_theme	skip update-grub: no /boot/grub/grub.cfg (ISO build); the installer's update-grub applies the theme	update-grub writes grub.cfg, which is nobody's to take over; the theme and its setting are written (lines above)
+
+# --- The container is no running system: systemd is not there, nobody is logged in, and there is no network.
+1.0.*-cinnamon	20261006090100_fix_lotus_boot_deadlock	systemd is not running (ISO build); the fixed service runs at first boot	it would start the service, and writes no file for it
+1.0.*-cinnamon	20261006090100_fix_lotus_boot_deadlock	remove /etc/systemd/system/multi-user.target.wants/fcitx5-lotus-server@runner.service: user 'runner' does not exist (leaked from the ISO build machine)	done
+*-cinnamon	20261022120000_start_fcitx_at_login	systemd is not running (ISO build); Fcitx starts at each login	it would start Fcitx in open sessions, and writes no file for it
+*	20261120100300_external_monitor_brightness	no running system (a chroot?): i2c-dev loads at the next boot	it would load the module at once, and writes no file for it
+1.0.*-cinnamon	20261009120000_add_app_center_launcher	install caramos-app-center from its latest GitHub release	it cannot be downloaded here. Its launcher on the Desktop is the entry of the App Center, which has had two contents up to 1.4.4, both on the images since 1.3.0
+1.0.*-cinnamon	20261009120000_add_app_center_launcher	exit 1: dpkg-query -W '-f=${Version}' caramos-app-center	the question before the line above
+1.0.*-cinnamon	20261009120000_add_app_center_launcher	could not install caramos-app-center: cannot download *; no Desktop launcher	the same
+1.0.*-cinnamon	20261009120000_add_app_center_launcher	changed nothing	the same	could not install caramos-app-center: cannot download *; no Desktop launcher
+1.0.*-cinnamon	20261218100000_app_center_desktop_icon	/usr/share/applications/caramos-app-center.desktop is missing; nothing to do	the App Center could not be downloaded (20261009120000); its entry with the new icon is on the 1.6.0 images
+1.0.*-cinnamon	20261218100000_app_center_desktop_icon	changed nothing	the line above	/usr/share/applications/caramos-app-center.desktop is missing; nothing to do
+*-cinnamon	20261117100200_daily_wallpaper	changed nothing	it only starts the timer of the daily wallpaper in open sessions	said nothing
+*	20261122100100_administrative_templates	changed nothing	it only starts the service of the templates in open sessions	said nothing
+*	20261123100000_automatic_updates	changed nothing	it only starts the watcher of the update notice in open sessions	said nothing
+
+# --- Packages: a migration that only installs one. apt-get is a stub, and no file of CaramOS's changes.
+1.0.*-cinnamon	20260808090000_restore_power_profiles_daemon	changed nothing	it only installs a package and switches its unit on	run: systemctl enable power-profiles-daemon.service
+1.0.*-cinnamon	20261010120100_lighten_desktop_session	earlyoom is not installed	apt brings it with caramos-ota, which a replay does not do; the settings that the migration writes for it are on every image since 1.3.0
+1.0.*-cinnamon	20261012120000_add_driver_check	changed nothing	it only installs hw-probe	run: apt-get *install * -- hw-probe
+1.3.*-cinnamon	20261120100000_clipboard_history	exit 1: dpkg-query -W '-f=${db:Status-Abbrev}' copyq*	the question before it installs CopyQ, which the images from 1.3.0 to 1.4.0 lack
+1.4.0-*	20261120100000_clipboard_history	exit 1: dpkg-query -W '-f=${db:Status-Abbrev}' copyq*	the question before it installs CopyQ, which the images from 1.3.0 to 1.4.0 lack
+1.0.*-cinnamon	20261120100000_clipboard_history	copyq, copyq-plugins installed	CopyQ is on the images of 1.0.x
+1.0.*-cinnamon	20261120100000_clipboard_history	/usr/share/glib-2.0/schemas/99_caramos.gschema.override: no CaramOS custom-list without custom2; left alone	the list of the 1.0.x images has custom2 already
+*	20261120100300_external_monitor_brightness	exit 1: dpkg-query -W '-f=${db:Status-Abbrev}' ddcutil	the question before it installs the package
+*	20261120100300_external_monitor_brightness	changed nothing	it only installs a package	run: apt-get *install * -- ddcutil
+*	20261122100000_carlito_font	exit 1: dpkg-query -W '-f=${db:Status-Abbrev}' fonts-crosextra-carlito	the question before it installs the package
+*	20261122100000_carlito_font	changed nothing	it only installs a package	run: apt-get *install * -- fonts-crosextra-carlito
+*	20261122100200_windows_migration_tools	exit 1: dpkg-query -W '-f=${db:Status-Abbrev}' pst-utils	the question before it installs the package
+*	20261122100200_windows_migration_tools	changed nothing	it only installs a package	run: apt-get *install * -- pst-utils
+*	20261124130000_install_fastfetch	exit 1: dpkg-query -W '-f=${db:Status-Abbrev}' fastfetch	the question before it installs the package
+*	20261124130000_install_fastfetch	changed nothing	it only installs a package	run: apt-get *install * -- fastfetch
+*-cinnamon	20261125090000_fcitx5_tray_shows_input_method	warning: fcitx5-modules is 5.1.7-1build3, older than 5.1.7-1build3+caramos1; the CaramOS PPA may not have it yet	apt-get is a stub, so the version stays that of the ISO
+*-cinnamon	20261125090000_fcitx5_tray_shows_input_method	changed nothing	it only upgrades packages	warning: fcitx5-modules is 5.1.7-1build3, older than 5.1.7-1build3+caramos1; the CaramOS PPA may not have it yet
+
+# --- What is not on any image: Computer Lab, an automatic login, an account's files in /etc or /usr.
+*	20261125120100_veyon_lock_and_demo_show	libveyon-core is not installed (no Veyon here); nothing to change	Veyon is on no ISO: only Computer Lab installs it
+*	20261125120100_veyon_lock_and_demo_show	exit 1: dpkg-query -W '-f=${db:Status-Abbrev}${Version}' libveyon-core	the question behind the line above
+*	20261125120100_veyon_lock_and_demo_show	changed nothing	it only upgrades the Veyon that is there	libveyon-core is not installed (no Veyon here); nothing to change
+*	20261130120000_computer_lab_demo_main_screen	veyon-master is not installed (not a teacher's computer); nothing to change	Veyon is on no ISO: only Computer Lab installs it
+*	20261130120000_computer_lab_demo_main_screen	exit 1: dpkg-query -W '-f=${db:Status-Abbrev}${Version}' veyon-master	the question behind the line above
+*	20261130120000_computer_lab_demo_main_screen	changed nothing	the line above	veyon-master is not installed (not a teacher's computer); nothing to change
+*	20261125120000_computer_lab_stays_connected	not a computer of a Phòng máy lab: nothing to change	no image is one
+*	20261125120000_computer_lab_stays_connected	changed nothing	the line above	not a computer of a Phòng máy lab: nothing to change
+*	20261125130100_autologin_keyring	LightDM logs nobody in automatically: nothing changes	no image logs anybody in; it would change a keyring, never a file of CaramOS
+*	20261125130100_autologin_keyring	changed nothing	the line above	LightDM logs nobody in automatically: nothing changes
+1.0.*-cinnamon	20261003210000_fix_system_file_ownership	scanned /etc, /usr in *s	it looks for files that a person owns, and changes the owner alone
+1.0.*-cinnamon	20261003210000_fix_system_file_ownership	no system path is owned by a regular user account; nothing to change	the seed does not say who owned a file; the content stays
+1.0.*-cinnamon	20261003210000_fix_system_file_ownership	changed nothing	the line above	no system path is owned by a regular user account; nothing to change
+*	20261120100600_round_menus	no /usr/share/themes/Cinnamon-Delight/gtk-3.0/gtk.css; nothing to change	no image has that file; the theme is of Cinnamon alone
+*-cinnamon	20261120100700_windows_shortcuts	no /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml: not the Xfce edition	a file of the Xfce edition
+
+# --- qa follows the defaults that the migration has just written, so there is nothing to change in the account.
+1.0.*-cinnamon	20260715090258_install_control_center	kept existing Control Center panel layout for user: qa	the default, which the migration has just written, has it, and qa has none of its own
+1.0.*-cinnamon	20261012180000_add_help_applet	Feedback & Help is already on the panel of qa	the default, which the migration has just written, has it, and qa has none of its own
+*-cinnamon	20261112100000_screenshot_shortcuts	custom* of qa is set ('flameshot gui', [*]): leave it as it is	the default, which the migration has just written, has it, and qa has none of its own
+*-cinnamon	20261124100000_show_desktop_button	Show desktop is on the panel of qa already, or it has no Feedback & Help	the default, which the migration has just written, has it, and qa has none of its own
+*-cinnamon	20261124100200_print_screen_to_clipboard	Print Screen of qa does not run Flameshot's capture: left as it is	the default, which the migration has just written, has it, and qa has none of its own
+*-cinnamon	20261018120000_restore_taskbar_after_cinnamon_update	the middle panel icons of qa are already 32 px	the default, which the migration has just written, has it, and qa has none of its own
+1.0.*-cinnamon	20261018120000_restore_taskbar_after_cinnamon_update	qa picked their own panel icon sizes; leave them as they are	the theme script of 1.0.1 to 1.0.12 gave each account a size at a login that no migration knows: 'maxSize': 24, later 'right': 18; both are in old-defaults.json
+
+# --- What was done, by lines that name no file, or one that is written through a link.
+1.0.*-cinnamon	20260715090258_install_control_center	installed Cinnamon applet: /usr/share/cinnamon/applets/caramos-control-center@caramos	the applet is a file of caramos-ota since 1.0.18, so nothing changes where the package has just put it
+1.0.*-cinnamon	20260715090258_install_control_center	disabled redundant Blueman tray icon for user: qa	done
+1.0.*-cinnamon	20260803120000_apply_three_dock_taskbar	three dock shells apply after next Cinnamon login	done
+1.0.*-cinnamon	20260803120000_apply_three_dock_taskbar	running dot applies after next Cinnamon login	done
+1.0.*-cinnamon	20260804223346_change_default_wallpaper	activate default wallpaper: /usr/share/backgrounds/caramos/default.png -> 03-sage-mist-2k.jpg	done; the line names the link before the arrow
+1.0.*-cinnamon	20260804223346_change_default_wallpaper	* Cinnamon Backgrounds*	done
+1.0.*-cinnamon	20260804223346_change_default_wallpaper	CaramOS wallpaper collection is active for desktop and login-screen consumers	done
+1.0.*-cinnamon	20261004120000_fix_mint_base_codename	/etc/*: set *CODENAME=zena	done; /etc/os-release is a link to the file of base-files, which changes
+1.0.*-cinnamon	20261004120000_fix_mint_base_codename	/etc/*: *CODENAME already zena	today's v1_0_5 writes zena at once
+1.0.*-cinnamon	20261004120000_fix_mint_base_codename	changed nothing	the line above	/etc/*: *CODENAME already zena
+1.0.*-cinnamon	20261006090000_fix_forced_locale	/etc/locale.conf: replace LC_ALL=vi_VN.UTF-8 (applies at next login)	done
+*-cinnamon	20261022120000_start_fcitx_at_login	write /usr/local/bin/caramos-fcitx5-lotus-enable: start Fcitx when it is not running	done
+*-cinnamon	20261105120100_search_menu_while_composing	let the search of /usr/share/cinnamon/applets/Cinnamenu@json/* see the input method's composition	done
+*-cinnamon	20261105120200_start_menu_file_search_without_freeze	keep the file search of /usr/share/cinnamon/applets/Cinnamenu@json/* from freezing the desktop	done
+*-cinnamon	20261111090000_start_menu_ctrl_scroll_icon_size	let Ctrl + mouse wheel resize the icons of /usr/share/cinnamon/applets/Cinnamenu@json/*	done
+*-cinnamon	20261203100000_start_menu_search	make the Start Menu of /usr/share/cinnamon/applets/Cinnamenu@json/5.8 search the CaramOS way	done
+*-cinnamon	20261117100100_nemo_actions_in_menu	/home/qa: 21 action translations added, 0 failed	the same files as in /etc/skel, in the account
+*-cinnamon	20261016220000_translate_cinnamon_spices	add 95 translations of * to /etc/skel/.local/share/locale	done
+*-cinnamon	20261016220000_translate_cinnamon_spices	add 95 translations of * to /home/qa/.local/share/locale	the same files, in the account
+*-cinnamon	20261117100100_nemo_actions_in_menu	/etc/skel: 21 action translations added, 0 failed	done
+*-cinnamon	20261120100000_clipboard_history	<Super>v shows the clipboard history for qa (custom2)	done
+*-cinnamon	20261018120000_restore_taskbar_after_cinnamon_update	show lunar dates in the calendar: calendar.js, applet.js	done
+*-cinnamon	20261120100200_lunar_calendar	show lunar dates in the calendar: calendar.js, applet.js	done
+*-cinnamon	20261124140000_show_trash_on_desktop	the Trash is on the desktop of qa	done
+*	20261125130000_lock_screen_later	the screen locks 10 minutes after Cinnamon's screensaver starts and 15 minutes after Xfce blanks it, from each user's next login; accounts with a setting of their own keep it	done
+*	20261125130200_online_accounts_sign_in	Firefox opens the Online Accounts sign-in links without asking (from the next start of Firefox)	done
+*	20261125130300_apps_site_install_links	Firefox opens caramos-app links from apps.vietnamlinuxfamily.net without asking	done
+*	20261130120100_lotus_server_without_reload	write /usr/local/sbin/caramos-fcitx5-lotus-system-enable: a new user's Lotus server starts without reloading systemd	done
+
+# --- An older Start menu. Cinnamon 6.6 loads the folder 5.8 alone; 3.2 and 4.0 stay as they are.
+*-cinnamon	20261105120200_start_menu_file_search_without_freeze	/usr/share/cinnamon/applets/Cinnamenu@json/3.2 has another Cinnamenu file search; leave it as it is	never loaded
+*-cinnamon	20261203100000_start_menu_search	/usr/share/cinnamon/applets/Cinnamenu@json/3.2 is another Cinnamenu version; leave it as it is	never loaded
+*-cinnamon	20261203100000_start_menu_search	/usr/share/cinnamon/applets/Cinnamenu@json/4.0 is another Cinnamenu version; leave it as it is	never loaded
+1.0.*-cinnamon	20261216100100_start_menu_caramos_first	/usr/share/cinnamon/applets/Cinnamenu@json/5.8 sorts its groups another way; leave it as it is	the Cinnamenu of the images up to 1.3.3, which no update replaces, sorts them elsewhere
+1.0.*-cinnamon	20261216100100_start_menu_caramos_first	changed nothing	the line above	/usr/share/cinnamon/applets/Cinnamenu@json/5.8 sorts its groups another way; leave it as it is
+1.3.0-cinnamon	20261216100100_start_menu_caramos_first	/usr/share/cinnamon/applets/Cinnamenu@json/5.8 sorts its groups another way; leave it as it is	the Cinnamenu of the images up to 1.3.3, which no update replaces, sorts them elsewhere
+1.3.0-cinnamon	20261216100100_start_menu_caramos_first	changed nothing	the line above	/usr/share/cinnamon/applets/Cinnamenu@json/5.8 sorts its groups another way; leave it as it is
+1.3.1-cinnamon	20261216100100_start_menu_caramos_first	/usr/share/cinnamon/applets/Cinnamenu@json/5.8 sorts its groups another way; leave it as it is	the Cinnamenu of the images up to 1.3.3, which no update replaces, sorts them elsewhere
+1.3.1-cinnamon	20261216100100_start_menu_caramos_first	changed nothing	the line above	/usr/share/cinnamon/applets/Cinnamenu@json/5.8 sorts its groups another way; leave it as it is
+1.3.2-cinnamon	20261216100100_start_menu_caramos_first	/usr/share/cinnamon/applets/Cinnamenu@json/5.8 sorts its groups another way; leave it as it is	the Cinnamenu of the images up to 1.3.3, which no update replaces, sorts them elsewhere
+1.3.2-cinnamon	20261216100100_start_menu_caramos_first	changed nothing	the line above	/usr/share/cinnamon/applets/Cinnamenu@json/5.8 sorts its groups another way; leave it as it is
+1.3.3-cinnamon	20261216100100_start_menu_caramos_first	/usr/share/cinnamon/applets/Cinnamenu@json/5.8 sorts its groups another way; leave it as it is	the Cinnamenu of the images up to 1.3.3, which no update replaces, sorts them elsewhere
+1.3.3-cinnamon	20261216100100_start_menu_caramos_first	changed nothing	the line above	/usr/share/cinnamon/applets/Cinnamenu@json/5.8 sorts its groups another way; leave it as it is
+
+# --- What cinnamon_patches made before: the postinst, or 20261018120000 in an update that skips releases.
+*-cinnamon	20261018120000_restore_taskbar_after_cinnamon_update	running dot already installed: /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js	the change is there: the postinst, or 20260803120000
+*-cinnamon	20261018120000_restore_taskbar_after_cinnamon_update	right-dock tray hover already installed: /usr/share/cinnamon/applets/systray@cinnamon.org/applet.js	the same
+*-cinnamon	20261018120000_restore_taskbar_after_cinnamon_update	CaramOS wallpaper collection already named in /usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py	the change is there: the postinst, or 20260804223346
+*-cinnamon	20261120100200_lunar_calendar	the calendar shows lunar dates already	20261018120000 has just made the change, with all the others
+*-cinnamon	20261120100200_lunar_calendar	changed nothing	the line above	the calendar shows lunar dates already
+*-cinnamon	20261123120000_hidden_password_typing	Cinnamon's password boxes are marked as passwords already	20261018120000 has just made the change, with all the others
+*-cinnamon	20261123120000_hidden_password_typing	changed nothing	the line above	Cinnamon's password boxes are marked as passwords already
+*-cinnamon	20261124180000_tray_icons_keep_their_place	the tray icons have their fixed order already	20261018120000 has just made the change, with all the others
+*-cinnamon	20261124180000_tray_icons_keep_their_place	changed nothing	the line above	the tray icons have their fixed order already
+*-cinnamon	20261210120000_nemo_menu_spaces	the desktop's background item has its space already: /usr/share/nemo/actions/change-background.nemo_action	20261018120000 has just made the change, with all the others
+*-cinnamon	20261210120000_nemo_menu_spaces	changed nothing	the line above	the desktop's background item has its space already: /usr/share/nemo/actions/change-background.nemo_action
+*-cinnamon	20261215100000_taskbar_apps_keep_their_room	the apps' island of the taskbar keeps its room already	20261018120000 has just made the change, with all the others
+*-cinnamon	20261215100000_taskbar_apps_keep_their_room	changed nothing	the line above	the apps' island of the taskbar keeps its room already
+
+# --- The Xfce images of 1.4.0 to 1.5.2.
+1.4.0-xfce	20261120100000_clipboard_history	exit 1: dpkg-query -W '-f=${db:Status-Abbrev}' xcape	the question before it installs xcape, which this image lacks
+1.4.0-xfce	20261120100100_taskbar_alignment	/usr/share/themes/Cinnamon-Delight/cinnamon/cinnamon.css: no CaramOS middle island painted on the zone; left alone	the island is Cinnamon's; Xfce has its own taskbar
+1.4.0-xfce	20261120100100_taskbar_alignment	changed nothing	the line above	/usr/share/themes/Cinnamon-Delight/cinnamon/cinnamon.css: no CaramOS middle island painted on the zone; left alone
+*-xfce	20261120100400_xfce_lunar_clock	Xfce panels of qa: still the defaults	qa has no file of its own, and follows the default that the migration has just written
+*-xfce	20261120100500_xfce_round_menus	the CaramOS menu of qa: still the defaults	qa has no file of its own, and follows the default that the migration has just written
+*-xfce	20261125130000_lock_screen_later	light-locker of qa: the system's default	qa has no file of its own, and follows the default that the migration has just written
+*-xfce	20261126200100_xfce_notifications_bottom_right	notifications of qa: the system default, at the bottom right	qa has no file of its own, and follows the default that the migration has just written
+*-xfce	20261124100000_show_desktop_button	Xfce panels of qa: still the defaults	qa has no file of its own, and follows the default that the migration has just written
+*-xfce	20261120100000_clipboard_history	<Super>v shows the clipboard history for qa	done
+*-xfce	20261120100700_windows_shortcuts	<Super>l runs xflock4 for qa	done
+*-xfce	20261120100700_windows_shortcuts	<Primary><Alt>Delete runs xfce4-session-logout for qa	done
+*-xfce	20261124100100_xfce_super_d_super_e	<Super>* runs * for qa	done
+*-xfce	20261124100200_print_screen_to_clipboard	Print Screen copies the screen to the clipboard for qa	done
+*-xfce	20261124100300_xfce_event_sounds	libcanberra-gtk3-module, libcanberra-pulse, sound-theme-freedesktop installed	the packages are on the image already, so apt is not asked
+*-xfce	20261124140000_show_trash_on_desktop	the Trash shows on the desktop of qa from the next login	done
+*-xfce	20261203110000_xfce_panel_first_start	link /etc/xdg/caramos-xfce/xfce4/panel/default.xml to CaramOS's panel layout (../xfconf/xfce-perchannel-xml/xfce4-panel.xml)	done

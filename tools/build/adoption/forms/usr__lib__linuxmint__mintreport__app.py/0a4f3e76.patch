@@ -1,0 +1,20 @@
+--- a/usr/lib/linuxmint/mintreport/app.py
++++ b/usr/lib/linuxmint/mintreport/app.py
+@@ -361,7 +361,7 @@
+ 
+         with open("/etc/linuxmint/info") as f:
+             config = dict([line.strip().split("=") for line in f])
+-        distribution = "Linux Mint"
++        distribution = "CaramOS"
+         if os.path.exists("/usr/share/doc/debian-system-adjustments/copyright"):
+             distribution = "LMDE"
+         release = config['RELEASE']
+@@ -704,7 +704,7 @@
+         os.chdir(UNPACK_DIR)
+         subprocess.call(["coredumpctl", "dump", report.pid, "-o", "CoreDump"])
+ 
+-        # Add info about the Linux Mint release
++        # Add info about the CaramOS release
+         if os.path.exists("/etc/linuxmint/info"):
+             shutil.copyfile("/etc/linuxmint/info", "LinuxMintInfo")
+ 

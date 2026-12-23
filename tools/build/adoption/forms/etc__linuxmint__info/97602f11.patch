@@ -1,0 +1,19 @@
+--- a/etc/linuxmint/info
++++ b/etc/linuxmint/info
+@@ -1,10 +1,10 @@
+-RELEASE=22.3
++RELEASE=1.0.11
+ CODENAME=zena
+ EDITION="Cinnamon"
+-DESCRIPTION="Linux Mint 22.3 Zena"
++DESCRIPTION="CaramOS 1.0.11 Cinnamon"
+ DESKTOP=Gnome
+ TOOLKIT=GTK
+-NEW_FEATURES_URL=https://www.linuxmint.com/rel_zena_whatsnew.php
+-RELEASE_NOTES_URL=https://www.linuxmint.com/rel_zena.php
+-USER_GUIDE_URL=https://www.linuxmint.com/documentation.php
+-GRUB_TITLE=Linux Mint 22.3 Cinnamon
++NEW_FEATURES_URL=https://caramos.org/
++RELEASE_NOTES_URL=https://caramos.org/
++USER_GUIDE_URL=https://caramos.org/
++GRUB_TITLE=CaramOS 1.0.11 Cinnamon

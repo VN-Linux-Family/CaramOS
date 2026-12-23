@@ -400,6 +400,15 @@ class ObserveTests(TempDirTestCase):
             "/usr/share/cinnamon/applets/weather@mockturtl/po/vi.po": sha256("po\n"),
         })
 
+    def test_a_relative_root(self) -> None:
+        write(self.work, {"etc/folder/deep/file": "deep\n", "etc/one.conf": "one\n"})
+        with contextlib.chdir(self.work.parent):
+            for root in (Path(self.work.name), self.work):
+                self.assertEqual(sorted(observe.system_state(["/etc/folder", "/etc/one.conf"], [], root=root)),
+                                 ["/etc/folder/deep/file", "/etc/one.conf"], root)
+        with contextlib.chdir(self.work):
+            self.assertEqual(sorted(observe.system_state(["/etc/folder"], [], root=Path("."))), ["/etc/folder/deep/file"])
+
     def test_leftover_in_a_bulk_folder_is_read(self) -> None:
         # Never its content: the pack has none of a picture. The state has the checksum that the seed's index has.
         picture = "/usr/share/plymouth/themes/caramos/animation-0002.png"
@@ -606,7 +615,7 @@ class ReplayTests(TempDirTestCase):
                    mock.patch.multiple(iso_seed, TAKEOVER=self.work / "takeover", LEFTOVERS=self.work / "leftovers",
                                        IGNORED=self.work / "ignored"),
                    mock.patch.object(replay, "EXPLAINED", self.work / "explained"),
-                   mock.patch.multiple(replay, build_image=lambda: None, run_container=self.run_here)]
+                   mock.patch.multiple(replay, build_image=lambda: "image", run_container=self.run_here)]
         for patch in patches:
             patch.start()
             self.addCleanup(patch.stop)
@@ -630,7 +639,8 @@ class ReplayTests(TempDirTestCase):
         seed = iso_seed.make_seed(tree, [], release=release, edition="cinnamon", iso_bytes=1, source="local")
         seed_pack.add(self.pack, seed, tree)
 
-    def run_here(self, name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers) -> None:
+    def run_here(self, name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers,
+                 image: str) -> None:
         """What the container does, without its accounts and stubs, below a folder."""
         root = self.work / f"root-{name}"
         shutil.rmtree(root, ignore_errors=True)
@@ -877,6 +887,18 @@ class ReplayTests(TempDirTestCase):
         self.assertNotIn(": a: ", printed)
         self.assertIn("1.1: unexplained: b: changed nothing\n", printed)
 
+    def test_a_row_may_need_that_nothing_was_said(self) -> None:
+        # For a migration that only acts in an open session, and prints nothing without one. Once it says why it does
+        # nothing, or runs a command, the row is over.
+        self.release("1.1", {"a": runs("pass"), "b": says("no timer file"), "c": runs("print('run: true')")})
+        self.explain("*\t*\tno timer file\tfor this test",
+                     "*\t*\tchanged nothing\tit only acts in an open session\tsaid nothing")
+        status, result, printed = self.replay()
+        self.assertEqual((status, printed.splitlines()), (1, [
+            "1.0-cinnamon-each: 1.1: unexplained: b: changed nothing",
+            "1.0-cinnamon-each: 1.1: unexplained: c: changed nothing"]))
+        self.assertEqual(result["states"][1]["lines"]["a"], {"changed nothing": "it only acts in an open session"})
+
     def test_done_needs_a_change_of_the_path_it_names(self) -> None:
         self.release("1.1", {
             "a": writes("/etc/known.conf", "x\n") + "    context.log('/etc/known.conf: out of the menu')\n",
@@ -949,6 +971,16 @@ class ReplayTests(TempDirTestCase):
             status, result, _ = self.replay()
         self.assertEqual((status, result["states"][1]["migrations"]["b"]),
                          (1, "skipped: only for cinnamon (this computer: xfce) | changed nothing"))
+
+    def test_two_changes_within_one_tick_of_the_clock_are_two(self) -> None:
+        """The same length, and the kernel's clock for files stands still for some milliseconds."""
+        file = self.work / "tree/etc/known.conf"
+        write(self.work, {"tree/etc/known.conf": "0"})
+        watch = replay_inside.Watch(self.work / "tree", ("etc",))
+        for number in range(1, 200):
+            file.write_text(f"{number % 10}")
+            self.assertEqual(watch.changed(), {"/etc/known.conf": sha256(f"{number % 10}")}, number)
+        self.assertEqual(watch.changed(), {})
 
     def test_what_a_command_says_and_its_failure_are_lines(self) -> None:
         change = "Path(ROOT, 'etc/known.conf').write_text(str(context)); "
@@ -1053,6 +1085,24 @@ class ReplayTests(TempDirTestCase):
                          [sha256(f"[Desktop Entry]\n{old}\n"), sha256(f"[Desktop Entry]\n{new}\n")])
         self.assertEqual(set(states[2]["changed"]), {"/etc/known.conf", "/etc/caramos-release"})
 
+    def test_what_a_package_brings_that_apt_would_upgrade(self) -> None:
+        """apt-get is a stub: the file that the migration waits for is put there, on the edition with the package."""
+        (migration, (older, brought)), = replay_inside.BROUGHT.items()
+        asks = f"import os\ndef run(context):\n    root = os.environ['FAKE_ROOT']\n" \
+               f"    there = os.path.exists(root + {brought!r})\n" \
+               f"    open(root + '/etc/known.conf', 'w').write(str(there))\n"
+        self.release("1.1", {"a": asks})
+        self.release("1.2", {"a": asks, migration: asks})
+        self.repository.commit("1.3-0caramos1", {})
+        for has_it, files in ((False, {}), (True, {older[1:]: "[Xfce Panel]\n"})):
+            with self.subTest(has_it):
+                self.add_seed(files)
+                (self.out / "1.0-cinnamon-each.json").unlink(missing_ok=True)
+                states = self.replay()[1]["states"]
+                self.assertEqual([state["system"]["/etc/known.conf"] for state in states[1:3]],
+                                 [sha256("False"), sha256(str(has_it))])
+                self.assertEqual(set(states[2]["changed"]) - {"/etc/known.conf"}, {"/etc/caramos-release"})
+
     def test_a_new_account_has_the_new_skeleton(self) -> None:
         self.release("1.1", {"a": writes("/etc/skel/.config/app.rc", "a=2\n")})
         (self.work / "takeover").write_text("/etc/skel/.config/app.rc\n")
@@ -1086,7 +1136,8 @@ class ReplayTests(TempDirTestCase):
     def test_the_failure_is_reported_not_what_it_stopped(self) -> None:
         # The container that failed ends first, but its replay reads its log afterwards: the one that it stopped is done
         # before it. Under load on 22/12/2026, the replay reported the stopped one's exit 143 instead.
-        def run(name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers) -> None:
+        def run(name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers,
+                image: str) -> None:
             if name.endswith("-each"):
                 time.sleep(0.3)  # the other one is at work by now
                 status = containers.run(["sh", "-c", "exit 9"])
@@ -1105,7 +1156,8 @@ class ReplayTests(TempDirTestCase):
     def test_the_stopped_one_first_while_others_wait_in_the_queue(self) -> None:
         # As above, with replays still in the queue: those that the failure takes out of it never begin, and the replay
         # waited for them. On a busy runner (23/12/2026) StopTests.test_a_failure_does_not_wait_for_the_others hung so.
-        def run(name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers) -> None:
+        def run(name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers,
+                image: str) -> None:
             if name == "1.0-cinnamon-each":
                 time.sleep(0.3)  # the other one is at work by now
                 status = containers.run(["sh", "-c", "exit 9"])
@@ -1157,7 +1209,8 @@ class ReplayTests(TempDirTestCase):
         # that moment stopped nothing, and the replay went on for as long as its containers did.
         at_work, ended = threading.Event(), []
 
-        def run(name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers) -> None:
+        def run(name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers,
+                image: str) -> None:
             threading.Timer(0.3, at_work.set).start()
             try:
                 ended.append(containers.run(["sleep", "3"]))
@@ -1270,7 +1323,40 @@ class StopTests(TempDirTestCase):
 
 
 class ImageTests(TempDirTestCase):
-    """What the Dockerfile copies, without Docker."""
+    """What the Dockerfile copies, and which image runs, without Docker."""
+
+    def test_only_the_image_of_this_checkout_runs(self) -> None:
+        """On 23/12/2026 another worktree built its own under the same name in the middle of a replay. Its id is no way
+        out: Docker deletes an image that loses its name."""
+        docker, log = self.work / "bin/docker", self.work / "log"
+        write(self.work, {"bin/docker": '#!/bin/sh\necho "$*" >> "$LOG"\n'})
+        docker.chmod(0o755)
+        with mock.patch.dict(os.environ, PATH=f"{docker.parent}:{os.environ['PATH']}", LOG=str(log)):
+            image = replay.build_image()
+            replay.run_container("x-each", self.work / "pack", self.work, self.work, replay.Containers(), image)
+        build, run = log.read_text().splitlines()
+        self.assertIn(f" --tag {image} ", build)
+        self.assertIn(f" --label {replay.IMAGE} ", build)  # `docker image prune` in the README finds the old ones by it
+        self.assertIn(f" {image} --pack ", run)
+
+    def test_every_file_in_the_image_changes_its_name(self) -> None:
+        tools, names = self.work / "tools", set()
+        text = (replay.HERE / "Dockerfile").read_text(encoding="utf-8").replace("\\\n", " ")
+        files = ["build/adoption/Dockerfile", *(source for line in text.splitlines() if line.startswith("COPY ")
+                                                for source in line.split()[1:-1])]
+        self.assertGreater(len(files), 6)
+        write(tools, {file: "" for file in files})
+        shutil.copy(replay.HERE / "Dockerfile", tools / files[0])
+        with mock.patch.object(replay, "HERE", tools / "build/adoption"):
+            names.add(replay.image_name())
+            self.assertEqual({replay.image_name()}, names)
+            for file in files:
+                with (tools / file).open("a", encoding="utf-8") as content:
+                    content.write("# another\n")
+                names.add(replay.image_name())
+        self.assertEqual(len(names), len(files) + 1)
+        for name in names:
+            self.assertRegex(name, f"^{replay.IMAGE}:[0-9a-f]{{16}}$")
 
     def test_every_module_that_the_replay_imports_is_copied(self) -> None:
         text = (replay.HERE / "Dockerfile").read_text(encoding="utf-8").replace("\\\n", " ")

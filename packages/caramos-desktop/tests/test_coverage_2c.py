@@ -64,9 +64,14 @@ NOT_SHIPPED = {
 STAYS = {
     "/etc/caramos-customized":
         "a build stamp that nobody reads, it stays on machines in use (2d Task 12, \"Not listed\")",
+    "/etc/skel/Desktop/{google-chrome,mintinstall,wps-office-prometheus,zalo}.desktop":
+        "on the images up to 1.0.20: migration 20260805111120 takes three of them away. It leaves Chrome's, like "
+        "Chrome itself on these machines",
     "/etc/skel/{.icons,.themes}/.gitkeep": "empty, and the folders of a new home that they keep do no harm",
     "/etc/systemd/system/multi-user.target.wants/caramos-fcitx5-lotus-system-enable.service":
         "caramos-settings-common points the link at the unit in /usr/lib (35-input-method.postinst)",
+    "/usr/{local/bin/Zalo.AppImage,share/applications/zalo.desktop}":
+        "a program that people use, on machines that began with 1.0.x: it stays there, and the App Center installs it on others",
     "/usr/share/applications/nemo.desktop": "nemo-data's path: Nemo's next update brings its own file back",
     "/usr/share/{caramos,pixmaps}/.gitkeep": "empty, in folders that stay",
     "/var/lib/lightdm/.config/gtk-3.0/gtk.css":
@@ -241,8 +246,8 @@ class TableTests(unittest.TestCase):
                 self.assertEqual(used, not row[3].endswith("+"), "no listed path matches" if not used else "drop the +")
 
     def test_every_known_path_has_a_row(self) -> None:
-        # takeover-paths.txt names some folders only; the table of known contents has what the 1.5.4 ISOs really hold, and
-        # what caramos-ota wrote until today.
+        # takeover-paths.txt names some folders only; the table of known contents has what the ISOs before 1.7.0 really
+        # hold, and what caramos-ota wrote until today.
         rows = [(matcher(row[0]), row[0]) for row in table()]
         old = sorted(path for path in known_paths() if in_area(path))
         self.assertGreater(len(old), 250)

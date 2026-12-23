@@ -2,6 +2,9 @@
 
 Only these may be replaced in a person's account: a value that is not in the lists is the person's. A missing or
 broken file makes every answer False, so nothing changes.
+
+A person can have chosen a listed value too. No step may follow the dconf key /org/nemo/desktop/trash-icon-visible, of
+which both values are listed, nor a file of ~/.config/autostart: tools/build/adoption/README.md, "What S4 cannot tell".
 """
 
 from __future__ import annotations

@@ -22,7 +22,10 @@
   "false"
  ],
  "/org/cinnamon/applets/grouped-window-list/pinned-apps": [
+  "['cinnamon-settings.desktop', 'wps-office-prometheus.desktop', 'google-chrome.desktop', 'mintinstall.desktop']",
   "['firefox.desktop', 'nemo.desktop', 'caramos-app-center.desktop', 'cinnamon-settings.desktop']",
+  "['google-chrome.desktop', 'wps-office-prometheus.desktop', 'cinnamon-settings.desktop']",
+  "['google-chrome.desktop', 'wps-office-prometheus.desktop', 'zalo.desktop', 'mintinstall.desktop', 'cinnamon-settings.desktop']",
   "['mintinstall.desktop', 'cinnamon-settings.desktop']"
  ],
  "/org/cinnamon/applets/grouped-window-list/title-display": [
@@ -66,9 +69,11 @@
   "['Print']"
  ],
  "/org/cinnamon/desktop/keybindings/custom-keybindings/custom1/command": [
-  "'caramos-print-screen'"
+  "'caramos-print-screen'",
+  "'flameshot gui'"
  ],
  "/org/cinnamon/desktop/keybindings/custom-keybindings/custom1/name": [
+  "'Flameshot Print'",
   "'Screenshot to clipboard'"
  ],
  "/org/cinnamon/desktop/keybindings/custom-keybindings/custom2/binding": [
@@ -81,7 +86,8 @@
   "'CopyQ'"
  ],
  "/org/cinnamon/desktop/keybindings/custom-list": [
-  "['custom0', 'custom1', 'custom2']"
+  "['custom0', 'custom1', 'custom2']",
+  "['custom0', 'custom1']"
  ],
  "/org/cinnamon/desktop/keybindings/looking-glass-keybinding": [
   "@as []"
@@ -117,6 +123,7 @@
   "'Be Vietnam Pro 64'"
  ],
  "/org/cinnamon/desktop/screensaver/lock-delay": [
+  "uint32 300",
   "uint32 600"
  ],
  "/org/cinnamon/desktop/wm/preferences/button-layout": [
@@ -129,10 +136,19 @@
   "'Be Vietnam Pro Bold 10'"
  ],
  "/org/cinnamon/enabled-applets": [
+  "['panel1:left:0:Cinnamenu@json', 'panel1:left:1:grouped-window-list@cinnamon.org', 'panel1:right:0:weather@mockturtl', 'panel1:right:1:systray@cinnamon.org', 'panel1:right:2:notifications@cinnamon.org', 'panel1:right:3:power@cinnamon.org', 'panel1:right:4:calendar@cinnamon.org']",
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:caramos-printers@caramos:10', 'panel1:right:2:network@cinnamon.org:3', 'panel1:right:3:sound@cinnamon.org:4', 'panel1:right:4:notifications@cinnamon.org:5', 'panel1:right:5:power@cinnamon.org:6', 'panel1:right:6:calendar@cinnamon.org:7', 'panel1:right:7:caramos-help@caramos:8', 'panel1:right:8:cornerbar@cinnamon.org:9']",
   "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:caramos-printers@caramos:10', 'panel1:right:2:notifications@cinnamon.org:5', 'panel1:right:3:calendar@cinnamon.org:7', 'panel1:right:4:caramos-control-center@caramos:0', 'panel1:right:5:caramos-help@caramos:8', 'panel1:right:6:cornerbar@cinnamon.org:9']",
   "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:caramos-printers@caramos:10', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:5:calendar@cinnamon.org:7', 'panel1:right:6:caramos-control-center@caramos:0', 'panel1:right:7:caramos-help@caramos:8', 'panel1:right:8:cornerbar@cinnamon.org:9']",
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:network@cinnamon.org:3', 'panel1:right:2:sound@cinnamon.org:4', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:4:power@cinnamon.org:6', 'panel1:right:5:calendar@cinnamon.org:7', 'panel1:right:6:caramos-help@caramos:8', 'panel1:right:7:cornerbar@cinnamon.org:9']",
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:network@cinnamon.org:3', 'panel1:right:2:sound@cinnamon.org:4', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:4:power@cinnamon.org:6', 'panel1:right:5:calendar@cinnamon.org:7', 'panel1:right:6:caramos-help@caramos:8']",
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:network@cinnamon.org:3', 'panel1:right:2:sound@cinnamon.org:4', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:4:power@cinnamon.org:6', 'panel1:right:5:calendar@cinnamon.org:7']",
   "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:notifications@cinnamon.org:5', 'panel1:right:2:calendar@cinnamon.org:7', 'panel1:right:3:caramos-control-center@caramos:0', 'panel1:right:4:caramos-help@caramos:8', 'panel1:right:5:cornerbar@cinnamon.org:9']",
-  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:5:calendar@cinnamon.org:7', 'panel1:right:6:caramos-control-center@caramos:0', 'panel1:right:7:caramos-help@caramos:8', 'panel1:right:8:cornerbar@cinnamon.org:9']"
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:notifications@cinnamon.org:5', 'panel1:right:2:calendar@cinnamon.org:7', 'panel1:right:3:caramos-control-center@caramos:0', 'panel1:right:4:caramos-help@caramos:8']",
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:5:calendar@cinnamon.org:7', 'panel1:right:6:caramos-control-center@caramos:0', 'panel1:right:7:caramos-help@caramos:8', 'panel1:right:8:cornerbar@cinnamon.org:9']",
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:5:calendar@cinnamon.org:7', 'panel1:right:6:caramos-control-center@caramos:0', 'panel1:right:7:caramos-help@caramos:8']",
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:5:calendar@cinnamon.org:7', 'panel1:right:6:caramos-control-center@caramos:0']",
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:left:1:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:network@cinnamon.org:3', 'panel1:right:2:sound@cinnamon.org:4', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:4:power@cinnamon.org:6', 'panel1:right:5:calendar@cinnamon.org:7']"
  ],
  "/org/cinnamon/enabled-extensions": [
   "['caramos-look@caramos']"
@@ -147,12 +163,23 @@
   "false"
  ],
  "/org/cinnamon/panel-zone-icon-sizes": [
-  "'[{\"panelId\": 1, \"left\": 32, \"center\": 32, \"right\": 18}]'"
+  "'[{\"panelId\": 1, \"left\": 32, \"center\": 32, \"right\": 18}]'",
+  "'[{\"panelId\": 1, \"left\": 32, \"right\": 18}]'",
+  "'[{\"panelId\": 1, \"maxSize\": 18}]'",
+  "'[{\"panelId\": 1, \"maxSize\": 24}]'",
+  "'[{\"panelId\": 1, \"right\": 18}]'"
  ],
  "/org/cinnamon/panel-zone-symbolic-icon-sizes": [
   "'[{\"panelId\": 1, \"left\": 20, \"center\": 20, \"right\": 16}]'"
  ],
+ "/org/cinnamon/panels-autohide": [
+  "['1:false']"
+ ],
+ "/org/cinnamon/panels-enabled": [
+  "['1:0:bottom']"
+ ],
  "/org/cinnamon/panels-height": [
+  "['1:32']",
   "['1:48']"
  ],
  "/org/cinnamon/settings-daemon/plugins/power/lid-close-ac-action": [
@@ -220,6 +247,7 @@
   "false"
  ],
  "/org/nemo/desktop/trash-icon-visible": [
+  "false",
   "true"
  ],
  "/org/nemo/desktop/volumes-visible": [
@@ -354,6 +382,10 @@
    [
     "string",
     "caramos-print-screen"
+   ],
+   [
+    "string",
+    "flameshot gui"
    ]
   ],
   "/commands/custom/XF86AudioLowerVolume": [
@@ -426,6 +458,10 @@
    [
     "string",
     "caramos-print-screen"
+   ],
+   [
+    "string",
+    "flameshot gui"
    ]
   ],
   "/commands/default/XF86AudioLowerVolume": [
@@ -702,6 +738,27 @@
      ],
      [
       "int",
+      "4"
+     ],
+     [
+      "int",
+      "5"
+     ],
+     [
+      "int",
+      "6"
+     ]
+    ]
+   ],
+   [
+    "array",
+    [
+     [
+      "int",
+      "3"
+     ],
+     [
+      "int",
       "5"
      ],
      [
@@ -711,6 +768,23 @@
      [
       "int",
       "15"
+     ]
+    ]
+   ],
+   [
+    "array",
+    [
+     [
+      "int",
+      "3"
+     ],
+     [
+      "int",
+      "5"
+     ],
+     [
+      "int",
+      "6"
      ]
     ]
    ]
@@ -790,6 +864,36 @@
    [
     "bool",
     "true"
+   ]
+  ],
+  "/plugins/plugin-4": [
+   [
+    "string",
+    "clock"
+   ]
+  ],
+  "/plugins/plugin-4/digital-layout": [
+   [
+    "uint",
+    "3"
+   ]
+  ],
+  "/plugins/plugin-4/digital-time-font": [
+   [
+    "string",
+    "Be Vietnam Pro Bold 10"
+   ]
+  ],
+  "/plugins/plugin-4/digital-time-format": [
+   [
+    "string",
+    "%A %H:%M, %e %B"
+   ]
+  ],
+  "/plugins/plugin-4/mode": [
+   [
+    "uint",
+    "2"
    ]
   ],
   "/plugins/plugin-5": [
@@ -948,6 +1052,9 @@
   "enable-web-history-search": [
    "false"
   ],
+  "enable-wikipedia-search": [
+   "false"
+  ],
   "folder-categories": [
    "[]"
   ],
@@ -1028,6 +1135,9 @@
   ],
   "web-suggestions": [
    "false"
+  ],
+  "wikipedia-language": [
+   "\"en\""
   ]
  },
  "blur-overview@nailfarmer.nailfarmer.com": {
@@ -1052,7 +1162,9 @@
    "true"
   ],
   "pinned-apps": [
-   "[\"firefox.desktop\", \"nemo.desktop\", \"caramos-app-center.desktop\", \"cinnamon-settings.desktop\"]"
+   "[\"firefox.desktop\", \"nemo.desktop\", \"caramos-app-center.desktop\", \"cinnamon-settings.desktop\"]",
+   "[\"google-chrome.desktop\", \"wps-office-prometheus.desktop\", \"cinnamon-settings.desktop\"]",
+   "[\"google-chrome.desktop\", \"wps-office-prometheus.desktop\", \"zalo.desktop\", \"mintinstall.desktop\", \"cinnamon-settings.desktop\"]"
   ]
  },
  "sound@cinnamon.org": {
@@ -1239,6 +1351,12 @@
    "application/pdf": [
     "xreader.desktop"
    ],
+   "application/x-tar": [
+    "nemo.desktop"
+   ],
+   "application/zip": [
+    "nemo.desktop"
+   ],
    "audio/mpeg": [
     "celluloid.desktop"
    ],
@@ -1354,11 +1472,17 @@
  }
 },
  "files": {
+ ".config/autostart/copyq.desktop": [
+  "b2e65efc4ec2e62a2dca1a046b7bd4979a173efe1852b788be0c9723c50c0f70"
+ ],
  ".config/autostart/flameshot.desktop": [
   "3748f12367c0905f6569e3c9d6fc8f3f84259a36edd5d00fd1f81e4809012ec9",
   "3b5535ce1d55f75bbe492201df38c0148c9482d302de21c039c995f9255d444f",
+  "540cccff8e48735597eea418a53e9c8f876cc5da18da1224ceb1522a0b16dac9",
   "94b24e01f2ba8c1890ba21441c80415ef00017fe604d319df806ab2ac0d47f03",
-  "e6859ef1fdc7297b307425b1bbba5a8a71fe543a9767abd7a8c00a881920c4fe"
+  "e12d334b742b18c70f5ff9b1b2690f568f6c9f3058f3feb24636cdb342fd7c85",
+  "e6859ef1fdc7297b307425b1bbba5a8a71fe543a9767abd7a8c00a881920c4fe",
+  "f0c60866b6292eb029aafaf40f8c7582921dc45d5268f012981f60872f05220d"
  ],
  ".config/autostart/mintreport.desktop": [
   "acfeba10bdb5b7f4b38c3d6a6046d7edcebc2ea586210ce72d9c883a932d8975"
@@ -1377,7 +1501,8 @@
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  ],
  ".config/environment.d/90-fcitx5-lotus.conf": [
-  "4575fe69f8f7efe16c5dc3bdf6d4dc7edd4be14adc110c98f02bed2842a56a89"
+  "4575fe69f8f7efe16c5dc3bdf6d4dc7edd4be14adc110c98f02bed2842a56a89",
+  "dd2c56c84568558ef7073b018fe3bde9dde3c7af773eb9614eb1e9e8f02a76d8"
  ],
  ".config/fcitx5/conf/lotus.conf": [
   "fc0153998e087a1ab93b7e5dc73c1b2035c1c909da6cec83d78fcea80b8eb00e"
@@ -1386,9 +1511,12 @@
   "dfef1ddbb74ff9f72be19bd99efc2eff22e130041b8d531d473bc2ba3af4f622"
  ],
  ".config/fcitx5/profile": [
+  "865bd128520b437efe60aef4962de562d528585f0d1e19477eee13e4a024071d",
   "e1f8848e8310e4b90a771c5acfae76c0b2116e7adf16c5560e37d35d9ad57b09"
  ],
  ".config/mimeapps.list": [
+  "0c0b3e7eaefc048377c1e275cccd31f61d441e162d83fa306e08d879aab6e1cf",
+  "310bb27736b31693bab2949e4aa8be687610fea2da9feb362fbc2c0df4674b8d",
   "5e5798b64963c0732872836714e7a169f8afadabc82b191a003ceae22a8a56d7"
  ],
  ".icons/.gitkeep": [
@@ -1398,6 +1526,7 @@
   "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
  ],
  ".local/share/locale/ar/LC_MESSAGES/Cinnamenu@json.mo": [
+  "6ead7b89ac3f480262d08814959aff811001dc7313965b17ed27fc4f2d2aa148",
   "fddc7d47d4b16185e567cf4a04c6fbcb1c0ef592ca9b05ebaf5883aa74a819a4"
  ],
  ".local/share/locale/ar/LC_MESSAGES/weather@mockturtl.mo": [
@@ -1407,7 +1536,8 @@
   "44a120fa87485e776757c3244bd2ede98f9f0d6bff64ef08200d9b985b19461a"
  ],
  ".local/share/locale/bg/LC_MESSAGES/Cinnamenu@json.mo": [
-  "05a743693da89858eb04110f28478a44471ad182d0748bcee27d89199b13e0dc"
+  "05a743693da89858eb04110f28478a44471ad182d0748bcee27d89199b13e0dc",
+  "193f7499a1e7085564be29e7ef8cc7f57eca0c47002a05baca13e48a86847f0c"
  ],
  ".local/share/locale/bg/LC_MESSAGES/weather@mockturtl.mo": [
   "f0f6b414c91b4c1121dc24d1593f34c5904c43f6685532ef755309a2e9105f22"
@@ -1416,10 +1546,12 @@
   "011d8f97a39754f281040d726b583236727992da51eba09a4ec1cd615caf4c4e"
  ],
  ".local/share/locale/bn/LC_MESSAGES/Cinnamenu@json.mo": [
-  "3a3fc58d014937c15b7565f3e7dca5c779f04e42f79ba22ba7dcc0618dfcaf4c"
+  "3a3fc58d014937c15b7565f3e7dca5c779f04e42f79ba22ba7dcc0618dfcaf4c",
+  "52046423745c7c162d0194941c2d442d49058583edb3a615278627af773d08a3"
  ],
  ".local/share/locale/ca/LC_MESSAGES/Cinnamenu@json.mo": [
-  "648a26f6d2c88e8eabcc996a2d73786dff4d2841f6d3e0709f8736f8cdeea29f"
+  "648a26f6d2c88e8eabcc996a2d73786dff4d2841f6d3e0709f8736f8cdeea29f",
+  "a2e4b7d368245c4ba663ba879cdca140fd4c9d30b28e2ce41e4d1ed0f3ba7485"
  ],
  ".local/share/locale/ca/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
   "79b409340f613d224b9b38f0219f2c6ac42d5aa3ba8282e541319e6ef6835fe1"
@@ -1434,7 +1566,8 @@
   "ab0fcb9b513624a5aa9b0973d936b959f7ceb3507d39c3209177b9607aa45f27"
  ],
  ".local/share/locale/cs/LC_MESSAGES/Cinnamenu@json.mo": [
-  "10c406e8fcc229604c08bc224011e5941096eb48a96c985346032ba814cee5f4"
+  "10c406e8fcc229604c08bc224011e5941096eb48a96c985346032ba814cee5f4",
+  "68484922e5b902bdc4a92e958c75508f0096b43ae889ab4fb4470782e8582f3e"
  ],
  ".local/share/locale/cs/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
   "5c9795f544a6a801b5c8df9e59fa60d8f0570e1208a21a4793ef8fd1e027c23f"
@@ -1444,7 +1577,8 @@
  ],
  ".local/share/locale/da/LC_MESSAGES/Cinnamenu@json.mo": [
   "afa2e4d32e85bd8ba9c939fef3a4703a1b10f592f2541ed3acde3d16eb653c61",
-  "c2071e764e0e1e5066ce95021e01bf114fe6e9902bc9bb64a8d7628eb3d229d2"
+  "c2071e764e0e1e5066ce95021e01bf114fe6e9902bc9bb64a8d7628eb3d229d2",
+  "cf9e1cb3dd4217fa5c98908ad21ee2558fdd07a14e9d7e7f05c602db3a3656f1"
  ],
  ".local/share/locale/da/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
   "8f7f75c9f7f6c1ad6315ea796232ccb99b1ee453922353da3746238ae700573b"
@@ -1456,10 +1590,13 @@
   "ce89c1730d442fbd67a868351d146f4007e20af470f2fc6fc7afb13b667f2901"
  ],
  ".local/share/locale/da/LC_MESSAGES/weather@mockturtl.mo": [
+  "345ea842a6088af635e78f90c5f2b5a2540d9e85799da8006bd872d87538c008",
   "427bf9765f120adc9c32d4378c25398c545ab12c1c539218bb48db9e36ff4335"
  ],
  ".local/share/locale/de/LC_MESSAGES/Cinnamenu@json.mo": [
-  "16d2728bc0fef3dae201617de0928a00502865ae09fb13b8ec3464b645eff478"
+  "16d2728bc0fef3dae201617de0928a00502865ae09fb13b8ec3464b645eff478",
+  "4c903e4ddaab433d69e5bf69b6bdce09e4336f1f6674ace37475d1d650a36741",
+  "cb6d051d15b92dd4da6f851f4b995a5bbe5967500c61f998ffe34d8429cdb85d"
  ],
  ".local/share/locale/de/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
   "8153ce386457a2bf123d3ae888f666dc7085defb417c6549b2f33257321f3d70"
@@ -1474,13 +1611,17 @@
   "aa0eec10de15bcb84b5e92805029a5bc525fe1d656e7348b7ef1ec308f00106a"
  ],
  ".local/share/locale/el/LC_MESSAGES/Cinnamenu@json.mo": [
-  "3e1f3ba28823e19bb98f59e9a7044257b04a59df0979287ec3a05726a37092c1"
+  "3e1f3ba28823e19bb98f59e9a7044257b04a59df0979287ec3a05726a37092c1",
+  "7411b5d889d30b82d8e11d15806c3d4d4ca501a80bae83ef28c47452a9857cff",
+  "9409d7738cf02b3706faa861f2d41a84badb288de6dccd877214128a5869fab5"
  ],
  ".local/share/locale/el/LC_MESSAGES/weather@mockturtl.mo": [
+  "7abdccb35c1c08696826baac300d99d7ed6919e29edf73402ed8621f8db8fc10",
   "cd825937d29576daad1f90e60f828a10dd713bbafa0e90a0692274c451b408ef"
  ],
  ".local/share/locale/es/LC_MESSAGES/Cinnamenu@json.mo": [
-  "4bbb6ef9628416d0c029293dbe6d704392ebad13b6096ce6c5a369339c675432"
+  "4bbb6ef9628416d0c029293dbe6d704392ebad13b6096ce6c5a369339c675432",
+  "e426499d34235e2fdd4e17b2bb6d77b3e010ac53c6a9e4378e49f9ac8671fe7b"
  ],
  ".local/share/locale/es/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
   "56fa4329a131cefacce492a67bc4a331d50a17fe70e4f58e0982a788886ace2d"
@@ -1495,10 +1636,12 @@
   "cdcc5e3b943ed0672cba3689bc58958f5381294e64eb1af03853d7384de5df99"
  ],
  ".local/share/locale/et/LC_MESSAGES/Cinnamenu@json.mo": [
+  "b7aa82cd24d1a0ffc864e0477f956eb944c23cf39312d0469d3e53d31d9b52e0",
   "f0fe323c427db507989e5e34d30615bb985d7f1759a41bf10ebf855b36ea7575"
  ],
  ".local/share/locale/eu/LC_MESSAGES/Cinnamenu@json.mo": [
-  "b6cbb3d78bea973abb641bf24ff3dce6c01a7d1c8fe3bd4c9154798aa3f9b545"
+  "b6cbb3d78bea973abb641bf24ff3dce6c01a7d1c8fe3bd4c9154798aa3f9b545",
+  "e139109c30c1ad0f61888749f3a57187cfc03973e612865f5d9a864f2850aa56"
  ],
  ".local/share/locale/eu/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
   "8a6896aec93ff8d523fad047f5472bd59875d5ebfbf230999cd67e94960656f0"
@@ -1513,9 +1656,11 @@
   "48ff4ea764f5b1a202fd617c0acb26633fff5dce6b7c0641d7af489e630ec7d7"
  ],
  ".local/share/locale/fa/LC_MESSAGES/Cinnamenu@json.mo": [
-  "1e909321dbcbb2d7d4a07815e3cd41b098e686b50bc4ba9c43d0d770af6c8597"
+  "1e909321dbcbb2d7d4a07815e3cd41b098e686b50bc4ba9c43d0d770af6c8597",
+  "fdbb48b80f29b1e94c4184c84f4270ee3a9ba8ad2d7aee973fd05a2a9b35dc73"
  ],
  ".local/share/locale/fi/LC_MESSAGES/Cinnamenu@json.mo": [
+  "4e6d79eac2fdb975f6f58e696e382d4fd2a27bfc954a5059891b18e008a340b5",
   "754ca55c2780ab418ab45e102812e4fc8935d3305ccd447a49a26b18e29fcc8a"
  ],
  ".local/share/locale/fi/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
@@ -1528,9 +1673,11 @@
   "28af4b7cdbb6e7b4a869556faeb8f86495006073d5dde92c55b140113ace1832"
  ],
  ".local/share/locale/fi/LC_MESSAGES/weather@mockturtl.mo": [
-  "a16c0dcc81b27513fd633b8352ada1a0d9dbd1e5ffb2177c54bf5d5299427650"
+  "a16c0dcc81b27513fd633b8352ada1a0d9dbd1e5ffb2177c54bf5d5299427650",
+  "fa75eaaa19c6d5b22ab074dce17b8d2b7de8dd158cf34b5f5a5fc64fbda3affa"
  ],
  ".local/share/locale/fr/LC_MESSAGES/Cinnamenu@json.mo": [
+  "39bec1e1092da5ea6f0d17f48246f9b5932a2fe45e7e69628226ea66579e7678",
   "8afa9c282766e82e060d4d5d36fc5e64de911d599dad94b191f9d588c3ee7417"
  ],
  ".local/share/locale/fr/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
@@ -1546,15 +1693,18 @@
   "8f026d19f0c68c2f5dcbc63b70cd85222bcce5d6e52a30663c899cc60913c502"
  ],
  ".local/share/locale/he/LC_MESSAGES/Cinnamenu@json.mo": [
+  "91e0045c679ab5fd6623d7783838ef89bd5d6c6d7f75e278ffb269d87984975d",
   "fc9be7cb21369832aa5759bad90e1b27a4f7f1258668067c79f26aad275e9918"
  ],
  ".local/share/locale/he/LC_MESSAGES/weather@mockturtl.mo": [
   "0f0ad3eaf73c77b9cde275b1e45697b50f54699dce780a9466718e96375e53a5"
  ],
  ".local/share/locale/hi/LC_MESSAGES/Cinnamenu@json.mo": [
+  "651b5d9f78f6023110340d0d2afb1c77453b5053305c471f6fd5ad76a49a69b0",
   "66c3abf790727f037ae75172ab841aee4faefb2157d343ab32ceede0b8dcac01"
  ],
  ".local/share/locale/hr/LC_MESSAGES/Cinnamenu@json.mo": [
+  "a23b9acb380c7db8084ba0c324fcb1751ad96d8c9f633a0e4057253504bddb11",
   "f8dbc2055ee1b1d2c9d2f355039756cc2487c9565c9f28e92397423f39e02ba3"
  ],
  ".local/share/locale/hr/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
@@ -1564,6 +1714,7 @@
   "05b46f3813ecf763fea2e3770d0efe98f6f04280194e60b085333736a5251de3"
  ],
  ".local/share/locale/hu/LC_MESSAGES/Cinnamenu@json.mo": [
+  "85a518167107f4a9fe991682f979e552d3e76f2abc632a8c6ac69736ec422fe9",
   "86d7ab00b7e4760171ee84cd628e8f6c113afc2c1bc5c6fc43ee182f1af05986"
  ],
  ".local/share/locale/hu/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
@@ -1579,18 +1730,21 @@
   "e2c20f6a76d64bd51b23e17272bea0ab9008a183dfd3cac9aac21ef6a859b140"
  ],
  ".local/share/locale/id/LC_MESSAGES/Cinnamenu@json.mo": [
-  "704190db019b5379f3f672bc868e8c005493dd76ce617fcec0eff5d519f03242"
+  "704190db019b5379f3f672bc868e8c005493dd76ce617fcec0eff5d519f03242",
+  "f08d6201db9059f8d4d897ad7a30953af3fd771bd61d8d751a917ffe5d5ab630"
  ],
  ".local/share/locale/id/LC_MESSAGES/weather@mockturtl.mo": [
   "24823a30638b287ee8762bb7dd7d99f2a50a47465bed7412ab869e9dc0fe8611"
  ],
  ".local/share/locale/is/LC_MESSAGES/Cinnamenu@json.mo": [
+  "19dc254c829fd6e06affeff158cca0374ce9a8c2d1c99a9a5aee5c17ac1610d6",
   "912b64883f79775c54181406896d5dda0a90dcb01560181bfc1e887ee3088ca1"
  ],
  ".local/share/locale/is/LC_MESSAGES/weather@mockturtl.mo": [
   "af35dfdcc5687f156ea5a1a4ff95f9b52e133c1dc442cf88f523170166e46049"
  ],
  ".local/share/locale/it/LC_MESSAGES/Cinnamenu@json.mo": [
+  "42f924285c3d2fd0579f1a102444c19ada703ecc972ffb8cf22129c86c8ee402",
   "a5442d3a51217e28da849631102d4148e6ebe2efd219947083df6cadaf92d884"
  ],
  ".local/share/locale/it/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
@@ -1606,6 +1760,7 @@
   "9c578cdbb473973e55cfbcb2edddc04aff02abd67463aa71320d31b440471261"
  ],
  ".local/share/locale/ja/LC_MESSAGES/Cinnamenu@json.mo": [
+  "ae67abcec24b38f44eac670825ef7733a8c6b01580f00163f7807150fe816141",
   "da2d33e79a8cdee75ec566de4152447bce64ec7f30c8a8eb7607c78a0efec6f0"
  ],
  ".local/share/locale/ja/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
@@ -1618,25 +1773,29 @@
   "16c370c707d2264c393f9c0414a0dec439ee645347fab5a1fef5e8dca32645a6"
  ],
  ".local/share/locale/lt/LC_MESSAGES/Cinnamenu@json.mo": [
-  "b7ac8bec6644eff7fcdab2ba0193aabb8f62c6ae7490ce1140dbd5786e48aabd"
+  "b7ac8bec6644eff7fcdab2ba0193aabb8f62c6ae7490ce1140dbd5786e48aabd",
+  "ea919ff7b30a6512dd5bdf4aeb868c2df25cdcb2f3a9d10dd8e20811914cdc77"
  ],
  ".local/share/locale/lt/LC_MESSAGES/weather@mockturtl.mo": [
   "1c3485405b416145c84b5089d4fe2d5452372eff18688a57e12e7dd5d0b8c22b"
  ],
  ".local/share/locale/lv/LC_MESSAGES/Cinnamenu@json.mo": [
-  "2393848e0068f16d1fc7a31588a539d44852b2780dba83eba1f10667fcc7c819"
+  "2393848e0068f16d1fc7a31588a539d44852b2780dba83eba1f10667fcc7c819",
+  "e45582fd0dbba14fa05198d397493a5294c2b1bdb63917f424fb2e7ebcb1a4a3"
  ],
  ".local/share/locale/lv/LC_MESSAGES/weather@mockturtl.mo": [
   "3f89b23ef261e6685cc411c5c0031533df9caf84ff977de4bd529728a8884711"
  ],
  ".local/share/locale/nb/LC_MESSAGES/Cinnamenu@json.mo": [
-  "2713148ae5b6e896acfbd8a485aee48e5daeaad8d885796455b05724da5d1821"
+  "2713148ae5b6e896acfbd8a485aee48e5daeaad8d885796455b05724da5d1821",
+  "4230192390d37d1cf3effd8f4d637abaefa57da8a3e0c3bfe54b829cf625624c"
  ],
  ".local/share/locale/nb/LC_MESSAGES/weather@mockturtl.mo": [
   "2074ec17676dcd4d0fb33177641b1180875df4f98ac87f7a9375717261baf9f7"
  ],
  ".local/share/locale/nl/LC_MESSAGES/Cinnamenu@json.mo": [
-  "c42fbad6177d222c8c73155a42c0e0b0db1265c8b40ca38f31232f0053be361d"
+  "c42fbad6177d222c8c73155a42c0e0b0db1265c8b40ca38f31232f0053be361d",
+  "daad3c98e9fe2dd48cc0a1fe51347c37337f8aea0126e4604143abecab232a0b"
  ],
  ".local/share/locale/nl/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
   "60646ce653cb16eca15471e2c697482ba0bf0546f0aeb465863c268b853949cc"
@@ -1654,12 +1813,14 @@
   "3f943fcdf88f69b644d43b4ddeea3ad3ec613aef5ed4f9622847f48178a9afe0"
  ],
  ".local/share/locale/pl/LC_MESSAGES/Cinnamenu@json.mo": [
+  "d573865e95224bca2ad0765b1515bdbed2e1c4d5a6b96dc6f94396dc9ecb68c2",
   "f274b3b2e8070c4a8a1f5245e66fc12651151680b96ef9dbf7bf332df3a77936"
  ],
  ".local/share/locale/pl/LC_MESSAGES/weather@mockturtl.mo": [
   "eb3aef311ce53197f19a948f72b683d0c4268f4702b08b18cf1efb3c6beb67dc"
  ],
  ".local/share/locale/pt/LC_MESSAGES/Cinnamenu@json.mo": [
+  "133a1376980333b2fc9e32306dcb5c94662f01dc71959f76dfe97028ebf1aac7",
   "3f9d323540f1444a8a897203f5704253b28a4ceb01a4bd947ef07373380d517e"
  ],
  ".local/share/locale/pt/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
@@ -1669,6 +1830,7 @@
   "e1e3406a54763debdddc7816495034d11aa68549e1678eebd2794df00c607a63"
  ],
  ".local/share/locale/pt_BR/LC_MESSAGES/Cinnamenu@json.mo": [
+  "61ccbf3527711439bbd0434a7903527f3ea61c482036a7ea4346ece216c0d721",
   "6b4c5350be4e06d2ecb3b03306c072b3a3648c06014298390746bf7885c316ce"
  ],
  ".local/share/locale/pt_BR/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
@@ -1681,6 +1843,7 @@
   "afdf7e391636f021d495758eae06ddc7e15545c340d38a662a83808a31334edd"
  ],
  ".local/share/locale/ro/LC_MESSAGES/Cinnamenu@json.mo": [
+  "a8a885cb205cbb142ed53df9d066d466f63d9bcc5a6103137e2d50a3ffb4d005",
   "b423b1fa8636aa51f7dbb47ba794e787c69b6fb3b6936428e5915bd26c9d80dc"
  ],
  ".local/share/locale/ro/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
@@ -1690,7 +1853,8 @@
   "b87dce22be30cf93881c2ff3f7c6bcffc3a66cb7ebb526d3531c8fbf5611ef14"
  ],
  ".local/share/locale/ru/LC_MESSAGES/Cinnamenu@json.mo": [
-  "a85db5a85e53408eb46310aa72ad4a9b24e5199ee4a9d0b70f4b6aca53255d60"
+  "a85db5a85e53408eb46310aa72ad4a9b24e5199ee4a9d0b70f4b6aca53255d60",
+  "ff30b864c0a82b74ed08c0dc31d4bdae4276ceb041c418d4bf3a70a3d63fb465"
  ],
  ".local/share/locale/ru/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
   "3ae63655b6e1e1594c0d4d933b5de7ba3e073861bc40e4120dfb4d0a61f168c3"
@@ -1705,6 +1869,7 @@
   "b8537390a207667c037684046d4a4d45d27b709471a7b85d7298130918aa70c3"
  ],
  ".local/share/locale/sk/LC_MESSAGES/Cinnamenu@json.mo": [
+  "56d1dbda094e050ae27fffd1c146fdc6ea89f21750052733871f12624d03b00b",
   "915f8c56a02b9495c29cfa4dcf89ff2af6c368d9f0d0c2e04905b0e33b2261e3"
  ],
  ".local/share/locale/sk/LC_MESSAGES/weather@mockturtl.mo": [
@@ -1714,22 +1879,26 @@
   "291e46d7206621761bd8e2f80ec800f25250d8bdc4f6d370a7a73d57eb5dd366"
  ],
  ".local/share/locale/sr/LC_MESSAGES/Cinnamenu@json.mo": [
+  "57b4ee6e5f988d7f58e5abd44a857a270e6c0ff76ae7a54c39f62b59dd184938",
   "d26cbc70e91f197e55073e45835062a265ef69f8cdf5af9d22e567ef5abb3dfc"
  ],
  ".local/share/locale/sr/LC_MESSAGES/weather@mockturtl.mo": [
   "f0535e1f48bd66138d6ca7361b4bbcc47cfbff649cafb10826fa332826c1f1c2"
  ],
  ".local/share/locale/sv/LC_MESSAGES/Cinnamenu@json.mo": [
-  "0ca6e8229dc705e62179e79727ae32df09759d279eb90f04477f097bdae1b4d0"
+  "0ca6e8229dc705e62179e79727ae32df09759d279eb90f04477f097bdae1b4d0",
+  "e5a9172053922648abca3f3cb5f475e356fe1749e35f7e149241cda7760256bf"
  ],
  ".local/share/locale/sv/LC_MESSAGES/weather@mockturtl.mo": [
   "254888f05c3110b8333a5d2edf6a01f98a70ff37203e96b5e50192e654b29346"
  ],
  ".local/share/locale/sw/LC_MESSAGES/Cinnamenu@json.mo": [
-  "0603430b1e6caa5a635d819d04979fcd04496dd272aa0d0853ea8ec82665b8ff"
+  "0603430b1e6caa5a635d819d04979fcd04496dd272aa0d0853ea8ec82665b8ff",
+  "e28ba8630f0077f4d5bbce0976db9b6c5c94f0c63b793092442ed1a8648baaa1"
  ],
  ".local/share/locale/tr/LC_MESSAGES/Cinnamenu@json.mo": [
-  "5b0fa4981e219af230b19c54c7ad365fc1b5e488f4fa2215960f3f5a1ea66da2"
+  "5b0fa4981e219af230b19c54c7ad365fc1b5e488f4fa2215960f3f5a1ea66da2",
+  "bce95123d09af96c2fdd74e9d07da2360c0dc5ec4a5775dd8cdd5c85e375998c"
  ],
  ".local/share/locale/tr/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
   "9f11e4ffa1806765400fbcc3ea882f595bb6d5e1aed636b1063c92011632ca8f"
@@ -1741,6 +1910,7 @@
   "acc540dd805a18af2134133247ca048ffa7cac2c8de2cc8592fa066bbfd0cb1d"
  ],
  ".local/share/locale/uk/LC_MESSAGES/Cinnamenu@json.mo": [
+  "05905a222216beba6537129dd2c6fd9e5c00b447b2a9e77f8701ce587e10cd3e",
   "c807418f6413ecdb5bcad5d2a3f26da5f8b7ac32c6391288ad98c0fbda32879a"
  ],
  ".local/share/locale/uk/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo": [
@@ -1750,9 +1920,11 @@
   "90c9e452b6eeb15c890ec89e80e4614a42e86854fd5328c08ef91f64cd10d3c9"
  ],
  ".local/share/locale/ur/LC_MESSAGES/Cinnamenu@json.mo": [
-  "36624225446bb844545fbd9114554632a277dfc40fd3ab9362049f92514bebbc"
+  "36624225446bb844545fbd9114554632a277dfc40fd3ab9362049f92514bebbc",
+  "f46bd171a66740227848621c55a19042cf32ca29e8af92ef06923815fa384b8e"
  ],
  ".local/share/locale/vi/LC_MESSAGES/Cinnamenu@json.mo": [
+  "3472958c0a99fcefcf6fef5d13c4b541b40554fba0bedf3e06e151ea64d2abde",
   "eb8b6cc586dfcacd61b9334d466d6b1e8d16bfe86706820acb7d9482ecfff2d7"
  ],
  ".local/share/locale/vi/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
@@ -1768,6 +1940,7 @@
   "e93e4ac776977b1013c721e9ba73f7979f6b17465ba1fbbcf6559268c76eff6e"
  ],
  ".local/share/locale/zh_CN/LC_MESSAGES/Cinnamenu@json.mo": [
+  "05d204f3a95ee59ee5c6605de561d1b284905861e2e7df14501b5564ba0fe97c",
   "7ed4b83c5e59e089a987c06f93cc92b1dda832ad6bbbedd0adf4e31071e0b2e5"
  ],
  ".local/share/locale/zh_CN/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
@@ -1783,6 +1956,7 @@
   "4963c6ca694002c8ce9eecb74466b27f58ffc48a4ae92fef06723b2c50d8d703"
  ],
  ".local/share/locale/zh_TW/LC_MESSAGES/Cinnamenu@json.mo": [
+  "8ba3f27621f6899e8759ffe32540538fe22104db63257ff298cc0016a133a63e",
   "92062b1fafc10d3ef7a273fd701613cb66f5e2ae985c6cb01b495a0542528e51"
  ],
  ".local/share/locale/zh_TW/LC_MESSAGES/cinnamon-dynamic-wallpaper@TobiZog.mo": [
@@ -1805,5 +1979,17 @@
  "Desktop/nemo.desktop": [
   "62e0c1e2f8605c3603c95a86d6061bb15a857990b26fc969561556a1045e4b54",
   "ac51300154e0ac9607ff61b6572f2c9a5ecfdf962d65f837fb29fc3b0e15391c"
+ ],
+ "Desktop/zalo.desktop": [
+  "bb80c9a132b5452a4d02467d680c0199ce76d989edf194640be129d8b4e5071c"
+ ],
+ "模板/WPS文字文档.wps": [
+  "48d2db81e61ea7564752e4e34e8ea9ebba4ed01ad94cbcd83df419a5f65b5272"
+ ],
+ "模板/WPS演示文稿.dps": [
+  "a8b99aabdd135690740d9d3247d899a3026670ed101cdcb409b43893b58d760a"
+ ],
+ "模板/WPS表格工作表.et": [
+  "68fc87bfdb24ed86024a23398b79e5836dde000bd7554d656249446ce1f3019f"
  ]
 }}

@@ -8,35 +8,42 @@ from pathlib import Path
 from .constants import EXIT_REPO, KEYRING_FILE, PPA_PATTERN
 from .logging_utils import log_error, log_info, print_ok
 
+SOURCES_LIST = Path("/etc/apt/sources.list")
+SOURCES_DIR = Path("/etc/apt/sources.list.d")
+
+
+def keyring_present() -> bool:
+    return KEYRING_FILE.is_file() and os.access(KEYRING_FILE, os.R_OK)
+
+
+def ppa_listed() -> bool:
+    """A file of APT's sources names the CaramOS PPA (its text only: a source switched off counts too)."""
+
+    sources: list[Path] = []
+    if SOURCES_DIR.is_dir():
+        sources.extend(p for p in SOURCES_DIR.iterdir() if p.is_file())
+    if SOURCES_LIST.is_file():
+        sources.append(SOURCES_LIST)
+    for source in sources:
+        try:
+            if PPA_PATTERN in source.read_text(encoding="utf-8", errors="ignore"):
+                return True
+        except OSError:
+            continue
+    return False
+
 
 def verify_repo() -> None:
     """Verify that the CaramOS keyring and PPA source are present."""
 
-    if not KEYRING_FILE.is_file() or not os.access(KEYRING_FILE, os.R_OK):
+    if not keyring_present():
         print("Error: CaramOS keyring not found.")
         print(f"Missing: {KEYRING_FILE}")
         print("\nThe keyring should be pre-installed in the CaramOS ISO.")
         log_error(f"Keyring not found: {KEYRING_FILE}")
         raise SystemExit(EXIT_REPO)
 
-    sources: list[Path] = []
-    sources_dir = Path("/etc/apt/sources.list.d")
-    if sources_dir.is_dir():
-        sources.extend(p for p in sources_dir.iterdir() if p.is_file())
-    main_sources = Path("/etc/apt/sources.list")
-    if main_sources.is_file():
-        sources.append(main_sources)
-
-    found = False
-    for source in sources:
-        try:
-            if PPA_PATTERN in source.read_text(encoding="utf-8", errors="ignore"):
-                found = True
-                break
-        except OSError:
-            continue
-
-    if not found:
+    if not ppa_listed():
         print("Error: CaramOS repository not found.")
         print("The CaramOS PPA should be pre-configured in /etc/apt/sources.list.d/.")
         print("\nExpected repository:")

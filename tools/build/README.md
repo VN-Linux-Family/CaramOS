@@ -317,7 +317,7 @@ ROOT is an unpacked image (`build/custom`), or any folder that has the files a c
 `manifest` only need `var/lib/dpkg/status`). **Ours** is every package called `caramos-*` and `xfce4-caramos-plugin`,
 so a new line in any `.recommends` file needs no change here. `manifest` writes what `dpkg-query -W` would, in the
 order dpkg gives (by name, `:<arch>` only for `Multi-Arch: same`); `casper/filesystem.manifest` of Mint's ISO is Mint's
-and says nothing about the packages that hooks and migrations added.
+and says nothing about the packages that the build added (up to 1.6.x, the hooks and migrations).
 
 - **`changes`** compares two manifests (a name is taken without its `:<arch>` when only one architecture of it is in the
   manifest, as the rows and `qa_golden.py` name packages) with `expected-packages.tsv`: `<both|cinnamon|xfce> TAB <+|-|<> TAB <package>

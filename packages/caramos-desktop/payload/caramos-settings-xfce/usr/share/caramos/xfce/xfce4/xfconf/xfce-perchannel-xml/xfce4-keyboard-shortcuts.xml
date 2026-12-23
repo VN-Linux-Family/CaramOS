@@ -8,12 +8,14 @@
      clipboard history (caramos-clipboard, with CopyQ), as Win+V does on Windows. Super+E opens the file manager of
      Default Applications (Files), not Thunar, and Super+D shows the desktop (the window manager's, beside
      Ctrl+Alt+D). Alt+F1 opens the Start menu, and so does Super pressed alone: xcape sends Alt+F1 then
-     (caramos-super-key). A Super_L shortcut would also run at the start of every Super+<key> shortcut. -->
+     (caramos-super-key). A Super_L shortcut would also run at the start of every Super+<key> shortcut.
+     caramos-launcher opens the menu that the panel has: CaramOS Looks' launcher, or Whisker, whose own command
+     (xfce4-popup-whiskermenu) opens nothing with the launcher on the panel. -->
 
 <channel name="xfce4-keyboard-shortcuts" version="1.0">
   <property name="commands" type="empty">
     <property name="default" type="empty">
-      <property name="&lt;Alt&gt;F1" type="string" value="xfce4-popup-whiskermenu"/>
+      <property name="&lt;Alt&gt;F1" type="string" value="caramos-launcher"/>
       <property name="&lt;Alt&gt;F3" type="string" value="xfce4-appfinder"/>
       <property name="&lt;Alt&gt;F2" type="string" value="xfce4-appfinder --collapsed"/>
       <property name="&lt;Primary&gt;&lt;Alt&gt;Delete" type="string" value="xfce4-session-logout"/>

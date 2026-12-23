@@ -27,7 +27,8 @@ class ExtractTests(ScriptTests):
     TOOLS = """
     umount() { :; }
     sync() { :; }
-    findmnt() { [ ! -f mounts ] || cat mounts; }
+    # The real one escapes letters with accents in any other locale.
+    findmnt() { [ "$LC_ALL" = C.UTF-8 ] || return 2; [ ! -f mounts ] || cat mounts; }
     rsync() { cp -r build/mnt/. "${!#}"; }
     mount() { mkdir -p "${!#}/casper"; cp "${@:$#-1:1}" "${!#}/casper/filesystem.squashfs"; }
     unsquashfs() { echo unsquashfs >> calls; mkdir "$2"; cp "$3" "$2/system"; }
@@ -132,9 +133,21 @@ class ExtractTests(ScriptTests):
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertNotIn("went on", result.stdout)
                 self.assertTrue((dev / "null").exists())
-                self.assertIn(f"umount -l {dev.resolve()}", result.stdout)
+                self.assertIn(f"umount -l '{dev.resolve()}'", result.stdout)
         (self.folder / "mounts").write_text("/\n/home/somebody/build/squashfs/dev\n", encoding="utf-8")
         self.assertPassed(self.extract())
+
+    def test_nothing_is_deleted_when_the_mounts_cannot_be_read(self) -> None:
+        self.assertPassed(self.extract())
+        for command in ("findmnt", "realpath"):
+            for step in ("safe_remove_work_dirs", "safe_remove_work_dirs || true", "clean_virtual_dirs"):
+                with self.subTest(command=command, step=step):
+                    result = self.extract(before=f"{command}() {{ echo it is broken >&2; return 2; }}",
+                                          step=f"{step}\necho went on")
+                    self.assertNotEqual(result.returncode, 0, result.stdout)
+                    self.assertNotIn("went on", result.stdout)
+                    self.assertIn("ERROR", result.stdout)
+                    self.assertEqual(self.read("squashfs/system"), MINT)
 
     def test_old_tree_that_stays_stops(self) -> None:
         # cp would put the new system into a folder of the old one.

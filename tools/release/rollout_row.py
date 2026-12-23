@@ -16,8 +16,14 @@ The contract with the landing (server/rollout.js of the landing's repository):
 
 The token can only make a 5% row for a release that has none: it cannot change, raise, stop or delete one. The person
 who uploads keeps it in ~/.config/caramos-release/rollout-token, mode 600; it is never printed, logged or put on a
-command line. A rebuild (Debian revision 2 or higher) makes no row: its release had one before its first upload, and a
-new one would narrow a release that is open to all. It only asks GET, stops at 0, and goes on at any other number.
+command line.
+
+Once a handover release is out, no row is made: it had one before its first upload, and a new one would narrow a
+release that is open to all. What is sent then, a rebuild (-0caramos2) or a single package, only asks GET, stops at 0,
+and goes on at any other number. Out means that the main PPA has ever had caramos-ota of this release, also one that is
+superseded or deleted now. upload.py asks Launchpad each time, and stops when it does not answer. The Debian revision of
+the package does not say it: when the first run stopped at the row, -0caramos2 is the first upload. Nor does GET, which
+answers 100 for a release without a row.
 
 CARAMOS_RELEASE_LANDING may name a made-up site for tests, only as http://127.0.0.1:<port>. No redirect is followed.
 Standard library only; run with python3 -I.
@@ -93,7 +99,10 @@ def handover_release(tree: Path) -> str | None:
     """HANDOVER_RELEASE of the one migration.py of caramos-ota that sets it at its top level; None when none does."""
 
     found = []
-    for path in sorted((Path(tree) / MIGRATIONS).glob("*/migration.py")):
+    paths = sorted((Path(tree) / MIGRATIONS).glob("*/migration.py"))
+    if not paths:  # the folder has moved: no release would ever be a handover again
+        raise RowError(f"no migration.py below {MIGRATIONS}: nobody can say whether this is a handover release")
+    for path in paths:
         sets, value = _constant(path)
         if sets:
             found.append((path, value))
@@ -226,24 +235,24 @@ def _stopped(release: str) -> RowError:
                     f"HANDOVER_RELEASE is that number (design 4.5); nothing of {release} goes out")
 
 
-def ensure_row(release: str, token_file: Path, landing: str = LANDING, *, rebuild: bool = False,
+def ensure_row(release: str, token_file: Path, landing: str = LANDING, *, released: bool = False,
                sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic) -> None:
     """Returns when computers may be sent this release's packages; RowError(text) else.
 
-    First upload: the row is made at 5%, or is there at 5% from an earlier run; then GET must say 5 within WAIT
-    seconds. 0 (stopped) and any other number (open to more than 5% already) stop it. A rebuild makes no row: GET only,
-    0 stops it, any other number lets it go."""
+    Not released (caramos-ota of it was never on the main PPA): the row is made at 5%, or is there at 5% from an earlier
+    run; then GET must say 5 within WAIT seconds. 0 (stopped) and any other number (open to more than 5% already) stop
+    it. Released: no row is made, GET only, 0 stops it, any other number lets it go."""
 
     if not RELEASE.fullmatch(release) or "~" in release:
         raise RowError(f"{release!r} is no release number of the main PPA")
     if landing != LANDING and not LOCAL_LANDING.fullmatch(landing):
         raise RowError(f"{landing!r} is not the CaramOS site")
     token = read_token(Path(token_file))
-    if rebuild:
+    if released:
         percent = _get(landing, release)
         if percent == 0:
             raise _stopped(release)
-        print(f"{release} is open to {percent}% of the computers; a rebuild makes no row and goes to them")
+        print(f"{release} is out already, open to {percent}% of the computers ({landing}): no row is made")
         return
     status, answer = _request(landing, "POST", ROLLOUT, token, {"schema": 1, "release": release, "percent": PERCENT})
     percent = _percent(answer, release)
@@ -260,9 +269,9 @@ def ensure_row(release: str, token_file: Path, landing: str = LANDING, *, rebuil
         if percent != PERCENT:
             raise RowError(f"{release} is open to {percent}% of the computers already, not {PERCENT}%: a handover "
                            f"goes to {PERCENT}% first. Nothing of it goes out while its row says {percent}%")
-        print(f"the row of {release} is there at {PERCENT}% already")
+        print(f"the row of {release} is there at {PERCENT}% already ({landing})")
         return
-    print(f"the row of {release} was made at {PERCENT}% (/quan-tri, \"lệnh tải lên\")")
+    print(f"the row of {release} was made at {PERCENT}% ({landing}/quan-tri, \"lệnh tải lên\")")
     end, last = clock() + WAIT, ""
     while True:
         try:

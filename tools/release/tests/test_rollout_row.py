@@ -11,7 +11,9 @@ import contextlib
 import dataclasses
 import importlib.util
 import io
+import itertools
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -54,10 +56,12 @@ def step_text(release_number: str) -> str:
 
 @contextlib.contextmanager
 def site(rows: dict[str, int] | None = None, *, token: str | None = TOKEN, token_file: Path | None = None):
-    """The made-up site, named by CARAMOS_RELEASE_LANDING, and the token file that upload.py reads."""
+    """The made-up site, named by CARAMOS_RELEASE_LANDING, and the token file that upload.py reads. The proxy that is
+    set answers nobody: a site on 127.0.0.1 is asked without it."""
 
     with FakeLanding(rows) as landing, \
-            mock.patch.dict(os.environ, {rollout_row.ENVIRONMENT: landing.url}), \
+            mock.patch.dict(os.environ, {rollout_row.ENVIRONMENT: landing.url, "no_proxy": "",
+                                         "http_proxy": "http://127.0.0.1:9"}), \
             mock.patch.object(rollout_row, "TIMEOUT", 0.5), mock.patch.object(rollout_row, "POLL", 0.01):
         landing.token = token
         if token_file is not None:
@@ -93,10 +97,17 @@ class HandoverRelease(Folder):
     def test_1_7_0_makes_no_row(self):
         self.assertIsNone(rollout_row.handover_release(TOP), "1.7.0 has no handover")
 
+    def test_where_the_migrations_are(self):
+        """With another folder no release would ever be a handover, and nobody would notice."""
+
+        self.assertTrue(list((TOP / rollout_row.MIGRATIONS).glob("*/migration.py")), "the migrations have moved")
+        for tree in (self.tmp / "nothing", self.tree("1.7.1-0caramos1", {})):
+            with self.subTest(tree=tree.name), self.assertRaisesRegex(rollout_row.RowError, "no migration.py below"):
+                rollout_row.handover_release(tree)
+
     def test_reading_the_constant(self):
         other = "def run(context):\n    pass\n"
         self.assertIsNone(rollout_row.handover_release(self.tree("1.7.0-0caramos1", {"20270101_x": other})))
-        self.assertIsNone(rollout_row.handover_release(self.tmp / "nothing"))
         for text, wanted in ((step_text("1.7.1"), "1.7.1"),
                              ('HANDOVER_RELEASE: str = "1.7.1.2"\n', "1.7.1.2"),
                              ('HANDOVER_RELEASE = "1.7.1"\nraise SystemExit(9)\n', "1.7.1"),
@@ -152,16 +163,16 @@ class EnsureRow(Folder):
                     self.ensure(landing)
                 self.assertEqual((landing.created, landing.rows["1.7.1"]), ([], percent))
 
-    def test_a_rebuild_during_a_rollout(self):
+    def test_after_the_release(self):
         for rows in ({"1.7.1": 5}, {"1.7.1": 25}, {"1.7.1": 100}, {}):
             with self.subTest(rows=rows), site(dict(rows)) as landing:
-                self.ensure(landing, rebuild=True)
+                self.ensure(landing, released=True)
                 self.assertEqual(([r.path for r in landing.requests], landing.created),
                                  ([f"{rollout_row.ROLLOUT}?release=1.7.1"], []), "GET only, never a POST")
                 self.assertNotIn("authorization", landing.requests[0].headers, "the token stays home")
-                self.assertEqual(landing.rows, rows, "a rebuild never makes a row")
+                self.assertEqual(landing.rows, rows, "no row is made any more")
         with site({"1.7.1": 0}) as landing, self.assertRaisesRegex(rollout_row.RowError, "stopped"):
-            self.ensure(landing, rebuild=True)
+            self.ensure(landing, released=True)
 
     def test_wrong_token(self):
         with site(token="another-token-of-the-deployment-0123456789") as landing:
@@ -198,26 +209,31 @@ class EnsureRow(Folder):
                     with self.assertRaisesRegex(rollout_row.RowError, words):
                         self.ensure(landing)
                     with self.assertRaisesRegex(rollout_row.RowError, words):
-                        self.ensure(landing, rebuild=True)
+                        self.ensure(landing, released=True)
                     self.assertEqual(landing.requests, [], "nothing is asked without a good token file")
+        self.setUp()
+        with mock.patch.object(os, "geteuid", return_value=os.geteuid() + 1):
+            with self.assertRaisesRegex(rollout_row.RowError, "another user"):
+                rollout_row.read_token(self.token_file)
 
     def test_the_site_breaks(self):
-        for mode in ("error", "silent", "html", "not-found", "redirect", "big"):
-            with self.subTest(mode=mode), site() as landing:
+        for mode, released in itertools.product(("error", "silent", "html", "not-found", "redirect", "big", "missing",
+                                                 "wrong-type", "other-release"), (False, True)):
+            with self.subTest(mode=mode, released=released), site({"1.7.1": 5}) as landing:
                 landing.mode = mode
                 with self.assertRaises(rollout_row.RowError):
-                    self.ensure(landing)
+                    self.ensure(landing, released=released)
                 self.assertNotIn(rollout_row.ROLLOUT.replace("rollout", "moved"), [r.path for r in landing.requests])
                 self.assertFalse([r for r in landing.requests if r.path.startswith("/moved")], "no redirect followed")
                 self.assertEqual(landing.created, [])
 
     def test_a_redirect_is_not_followed(self):
         # The made-up site's /moved answers well: a client that follows the redirect would go on.
-        for rebuild in (False, True):
-            with self.subTest(rebuild=rebuild), site({"1.7.1": 5}) as landing:
+        for released in (False, True):
+            with self.subTest(released=released), site({"1.7.1": 5}) as landing:
                 landing.mode = "redirect"
                 with self.assertRaisesRegex(rollout_row.RowError, "redirect"):
-                    self.ensure(landing, rebuild=rebuild)
+                    self.ensure(landing, released=released)
                 self.assertFalse([r for r in landing.requests if r.path.startswith("/moved")])
 
     def test_answers_outside_the_contract(self):
@@ -230,6 +246,14 @@ class EnsureRow(Folder):
                 words = "not at 5%" if answer.get("percent") == 25 else "outside the contract"
                 with self.assertRaisesRegex(rollout_row.RowError, words):
                     self.ensure(landing)
+
+    def test_the_site_is_the_one_computers_ask(self):
+        self.assertEqual(release.LANDING, rollout_row.LANDING + rollout_row.ROLLOUT)
+        for name, path in (("stats.py", "/api/active"), ("rollout.py", rollout_row.ROLLOUT)):
+            text = (TOP / base.OTA_LIB / name).read_text(encoding="utf-8")
+            url = re.search(r'^URL = "(.*?)"', text, re.MULTILINE)[1]
+            if url or name != "rollout.py":  # rollout.URL is empty until caramos-ota is connected to the site
+                self.assertEqual(url, rollout_row.LANDING + path, name)
 
     def test_only_the_site_or_127_0_0_1(self):
         for given in ("http://127.0.0.1:8017", "http://127.0.0.1:1"):
@@ -256,10 +280,18 @@ class BeforeDput(Folder):
     def job(self, archive: str = ppa.MAIN, version: str = "1.7.1-0caramos1", folder: str = "caramos-ota") -> upload.Job:
         return upload.Job(folder, folder, version, frozenset({folder}), archive, None, "a" * 40)
 
-    def before(self, job: upload.Job, tree: Path) -> str:
-        with site(token_file=self.token_file) as landing, contextlib.redirect_stdout(io.StringIO()):
-            self.landing = landing
-            upload.row_before_dput(job, tree)
+    def world(self, *entries: tuple[str, dict]) -> upload.World:
+        """A world whose main PPA has had these versions of caramos-ota: (version, what else Launchpad says)."""
+
+        launchpad = base.Launchpad({"caramos-ota": ("caramos-ota",)})
+        for version, facts in (("1.6.0-0caramos1", {}), *entries):
+            launchpad.put(ppa.MAIN, "caramos-ota", version, **facts)
+        return upload.World(launchpad=launchpad, github=None, git=None, run=None, now=None, ask=None)
+
+    def before(self, job: upload.Job, tree: Path, *entries: tuple[str, dict]):
+        with site(token_file=self.token_file) as landing, contextlib.redirect_stdout(io.StringIO()) as out:
+            self.landing, self.out = landing, out
+            upload.row_before_dput(job, tree, self.world(*entries))
         return landing
 
     def test_the_handover(self):
@@ -277,18 +309,59 @@ class BeforeDput(Folder):
     def test_a_hotfix_after_the_handover_makes_no_row(self):
         tree = self.tree("1.7.1.1-0caramos1", {STEP: step_text("1.7.1")})
         self.assertEqual(self.before(self.job(version="1.7.1.1-0caramos1"), tree).requests, [])
+        self.assertIn("no 5% row is made: the handover release is 1.7.1, this is caramos-ota 1.7.1.1-0caramos1",
+                      self.out.getvalue())
+
+    def test_a_number_left_from_a_trial(self):
+        for ota in ("1.7.1-0caramos1", "1.7.1~test3-0caramos1"):
+            tree = self.tree(ota, {STEP: step_text("1.7.1~test3")})
+            with self.subTest(ota=ota), self.assertRaisesRegex(upload.Refused, "HANDOVER_RELEASE is 1.7.1~test3, left"):
+                self.before(self.job(), tree)
+            self.assertEqual(self.landing.requests, [])
+            self.assertEqual(self.before(self.job(ppa.TEST, "1.7.1~test3-0caramos1"), tree).requests, [])
 
     def test_a_fixed_handover_has_its_own_row(self):
         tree = self.tree("1.7.1.1-0caramos1", {STEP: step_text("1.7.1.1")})
         with site({"1.7.1": 0}, token_file=self.token_file) as landing, contextlib.redirect_stdout(io.StringIO()):
-            upload.row_before_dput(self.job(version="1.7.1.1-0caramos1"), tree)
+            upload.row_before_dput(self.job(version="1.7.1.1-0caramos1"), tree, self.world(("1.7.1-0caramos1", {})))
             self.assertEqual((landing.created, landing.rows), (["1.7.1.1"], {"1.7.1": 0, "1.7.1.1": 5}))
 
-    def test_a_rebuild_asks_only(self):
+    def test_whether_the_release_is_out(self):
+        """Launchpad says it: caramos-ota of the release was on the main PPA, whatever became of it. The revision of
+        the package does not."""
+
         tree = self.tree("1.7.1-0caramos1", {STEP: step_text("1.7.1")})
-        landing = self.before(self.job(version="1.7.1-0caramos2"), tree)
-        self.assertEqual((landing.created, [r.path for r in landing.requests]),
-                         ([], [f"{rollout_row.ROLLOUT}?release=1.7.1"]))
+        jobs = (self.job(version="1.7.1-0caramos2"), self.job(folder="caramos-ky-so", version="0.1.2"))
+        out = [("1.7.1-0caramos1", {})] + [("1.7.1-0caramos1", {"status": status})
+                                           for status in ("Superseded", "Deleted", "Obsolete", "Pending")]
+        never = [("1.7.0-0caramos1", {}), ("1.7.1~test3-0caramos1", {}), ("1.7.1.1-0caramos1", {"status": "Deleted"})]
+        for job in jobs:
+            for entry, wanted in [(entry, []) for entry in out] + [(entry, ["1.7.1"]) for entry in never]:
+                with self.subTest(job=job.version, entry=entry):
+                    landing = self.before(job, tree, entry)
+                    self.assertEqual(landing.created, wanted)
+                    self.assertEqual(bool(posts(landing)), bool(wanted), "GET only once it is out")
+
+    def test_launchpad_does_not_answer(self):
+        tree = self.tree("1.7.1-0caramos1", {STEP: step_text("1.7.1")})
+        for version in ("1.7.1-0caramos1", "1.7.1-0caramos2"):
+            world = self.world()
+            world.launchpad.dead = True
+            with self.subTest(version=version), site({"1.7.1": 5}, token_file=self.token_file) as landing:
+                with self.assertRaises(ppa.PpaError):
+                    upload.row_before_dput(self.job(version=version), tree, world)
+                self.assertEqual(landing.requests, [], "nobody guesses")
+
+    def test_launchpad_is_asked_anew(self):
+        """The answers of the checks may be hours old by now: gpg waited for a passphrase."""
+
+        tree, world = self.tree("1.7.1-0caramos1", {STEP: step_text("1.7.1")}), self.world()
+        with site(token_file=self.token_file) as landing, contextlib.redirect_stdout(io.StringIO()):
+            upload.row_before_dput(self.job(), tree, world)
+            world.launchpad.put(ppa.MAIN, "caramos-ota", "1.7.1-0caramos1")
+            landing.rows["1.7.1"] = 25
+            upload.row_before_dput(self.job(version="1.7.1-0caramos2"), tree, world)
+            self.assertEqual((landing.created, landing.rows), (["1.7.1"], {"1.7.1": 25}))
 
     def test_a_refusal_names_the_package(self):
         tree = self.tree("1.7.1-0caramos1", {STEP: step_text("1.7.1")})
@@ -305,6 +378,7 @@ class Upload(base.Sending, base.Case):
     n = None
     ota = "1.7.0-0caramos1"
     ky_so = "0.1.2"
+    out: tuple[str, ...] = ()  # the builds of caramos-ota 1.7.0 that the main PPA has had
 
     def setUp(self) -> None:
         super().setUp()
@@ -313,6 +387,8 @@ class Upload(base.Sending, base.Case):
         self.launchpad.entries[(ppa.TEST, "caramos-ky-so")] = []
         self.set_up_world()
         self.launchpad.put(ppa.TEST, "caramos-ky-so", self.ky_so, commit=self.head)
+        for version in self.out:
+            self.launchpad.put(ppa.MAIN, "caramos-ota", version)
         self.answer = self.ky_so
         self.token_file = self.tmp / "rollout-token"
         self.token_file.write_text(TOKEN + "\n")
@@ -410,6 +486,16 @@ class Upload(base.Sending, base.Case):
             self.assertNotIn(TOKEN[:12], str(caught.exception))
             self.assertNotIn(TOKEN[:12], repr(caught.exception.__cause__) + repr(caught.exception.__context__))
 
+    def test_launchpad_falls_silent_before_the_row(self):
+        def dead(*_):
+            self.launchpad.dead = True
+        with mock.patch.object(upload, "_still_free", dead):
+            code, out = self.run_with({"1.7.0": 5})
+        self.assertEqual((code, self.programs()), (2, ["make", "debsign"]), out)
+        self.assertEqual((self.sent, self.landing.requests), ([], []))
+        self.assertIn("no answer", out)
+        self.assert_nothing_left()
+
     def test_check_only_makes_no_row(self):
         with site(token_file=self.token_file) as landing:
             code, out = self.main("--check-only")
@@ -420,6 +506,7 @@ class Rebuild(Upload):
     """caramos-ky-so built again while its handover release is out."""
 
     ky_so = "0.1.2-0caramos2"
+    out = ("1.7.0-0caramos1",)
 
     def test_a_rebuild_during_a_rollout(self):
         for rows in ({"1.7.0": 5}, {"1.7.0": 25}, {"1.7.0": 100}, {}):  # {}: the row deleted after 100%
@@ -462,6 +549,49 @@ class Chain(test_release.Case):
         self.assertEqual(seen, [(PLUGIN, ["1.7.0"]), ("caramos-artwork", ["1.7.0"]), ("caramos-desktop", ["1.7.0"]),
                                 ("caramos-ota", ["1.7.0"])])
         self.assertEqual(len(posts(landing)), 4, "asked before every dput")
+
+    def rebuild_both(self) -> None:
+        """v1.7.0 is tagged and its adoption tables are in main, so caramos-ota and caramos-desktop go up together."""
+
+        released = self.head
+        base.git(self.repo, "tag", "v1.7.0")
+        paths = {folder: f"packages/{folder}/debian/changelog" for folder in ("caramos-ota", "caramos-desktop")}
+        base.change(self.repo, {**{path: base.changelog(folder, "1.7.0-0caramos2") + (self.repo / path).read_text()
+                                   for folder, path in paths.items()}, **test_release.Tag.TABLES})
+        self.fresh_world()
+        self.github.answers["git/ref/tags/v1.7.0"] = {"object": {"type": "commit", "sha": released}}
+        self.github.answers["git/ref/tags/ota-1.7.0-2"] = {"object": {"type": "commit", "sha": self.head}}
+        self.launchpad.put(ppa.MAIN, "caramos-artwork", "0.1")
+
+    def test_a_rebuild_that_is_the_first_upload_gets_the_row(self):
+        self.rebuild_both()  # nothing of 1.7.0 was ever sent: the first run stopped at the row
+        with site(token_file=self.token_file) as landing:
+            code, out = self.upload()
+        self.assertEqual((code, landing.created, landing.rows), (0, ["1.7.0"], {"1.7.0": 5}), out)
+
+    def test_a_rebuild_before_caramos_ota_was_ever_out(self):
+        self.rebuild_both()
+        self.launchpad.put(ppa.MAIN, "caramos-desktop", "1.7.0-0caramos1", build="Failed to build")
+        with site({"1.7.0": 100}, token_file=self.token_file):
+            code, out = self.upload()
+        self.assertEqual((code, self.sent), (1, []), out)
+        self.assertIn("100%", out)
+
+    def test_a_single_package_with_a_revision_of_its_own(self):
+        dock = "xfce4-docklike-plugin"
+        base.change(self.repo, {f"packages/{dock}/debian/changelog": base.changelog(dock, "0.4.2-0caramos3"),
+                                f"packages/{dock}/debian/control": base.control(dock, dock)})
+        self.launchpad.binaries[dock] = (dock,)
+        self.fresh_world()
+        self.launchpad.put(ppa.MAIN, dock, "0.4.2-0caramos2")
+        self.launchpad.put(ppa.TEST, dock, "0.4.2-0caramos3", commit=self.head)
+        rows = []
+        send = self._send
+        self._send = lambda job, changes, world: (rows.append((job.source, dict(landing.rows))),
+                                                  send(job, changes, world))[1]
+        with site(token_file=self.token_file) as landing:
+            code, out = self.upload()
+        self.assertEqual((code, rows[0]), (0, (dock, {"1.7.0": 5})), out)
 
     def test_a_row_stopped_on_the_way(self):
         def stop_after_desktop(job, changes, world):

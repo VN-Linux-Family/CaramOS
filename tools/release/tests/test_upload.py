@@ -24,6 +24,7 @@ from pathlib import Path
 from unittest import mock
 
 import ppa
+import rollout_row
 import upload
 
 TOP = Path(__file__).resolve().parents[3]
@@ -131,6 +132,7 @@ def _make_repo(folder: Path, ota: str) -> Path:
         OTA_LIB + "constants.py": "VERSION = 1\n",
         OTA_LIB + "release_metadata.py": "RELEASE = '1.7.0'\n",
         OTA_LIB + "release_history.py": "HISTORY = []\n",
+        f"{rollout_row.MIGRATIONS}/20261201090000_a_step/migration.py": "def run(context):\n    pass\n",
         "packages/caramos-ota/payload/step.sh": "echo step\n",
         "packages/caramos-ota/README.md": "caramos-ota\n",
         "packages/caramos-desktop/debian/changelog": changelog("caramos-desktop", "1.7.0-0caramos1"),

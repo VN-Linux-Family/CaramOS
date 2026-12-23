@@ -9,15 +9,16 @@ upload sends the whole chain, one group after the other, and waits until a compu
 sends the next: the single packages whose number is not on the main PPA yet, caramos-artwork when its number is not on
 this PPA, caramos-desktop, caramos-ota. Every check of upload.py is made for every package before the first one is
 built, and again before each is sent. On the main PPA it asks to type the number twice: at the start, and before
-caramos-ota, which reaches every computer and goes only within HOURS. Launchpad is the state: the same command run
-again goes on where the last one stopped, and sends nothing twice. Both commands work on the commit HEAD.
+caramos-ota, which reaches every computer and goes only within HOURS. Before each dput there, the 5% row of a handover
+release is on the site (rollout_row.py). Launchpad is the state: the same command run again goes on where the last one
+stopped, and sends nothing twice. Both commands work on the commit HEAD.
 
 tag makes the checks that can be made before the tag is there, asks to type the number, then tags HEAD and pushes the
 tag: v1.7.0; ota-1.7.0.1, or v1.7.0.1 with --iso 1; ota-1.7.0-2 for a package built again (upload.py, check 3).
 
-Exit 0: done (with --check-only: nothing stands in the way); 1: refused or stopped, with the reasons; 2: no answer from
-Launchpad or GitHub, or the program broke; 130: Ctrl-C. Run with python3 -I; standard library only. The tests replace
-Outside: tests/test_release.py.
+Exit 0: done (with --check-only: nothing stands in the way); 1: refused or stopped, with the reasons, also when the site
+does not confirm that row or does not answer; 2: no answer from Launchpad or GitHub, or the program broke; 130: Ctrl-C.
+Run with python3 -I; standard library only. The tests replace Outside: tests/test_release.py.
 """
 
 from __future__ import annotations
@@ -45,6 +46,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves this folder out
 
 import ppa  # noqa: E402
+import rollout_row  # noqa: E402
 import upload  # noqa: E402
 from ppa import State  # noqa: E402
 from upload import JUST_SENT, SentFile, only_one_run  # noqa: E402
@@ -58,7 +60,7 @@ APP_CENTER = "packages/caramos-app-center"
 APP_CENTER_GITHUB = "https://api.github.com/repos/VN-Linux-Family/CaramOS-app-center/"
 ORIGIN_RE = re.compile(r"(git@github\.com:|(ssh://git@|https://)github\.com/)" + re.escape(upload.REPOSITORY)
                        + r"(\.git)?/?")
-LANDING = "https://caramos.vietnamlinuxfamily.net/api/rollout"
+LANDING = rollout_row.LANDING + rollout_row.ROLLOUT
 LANDING_TIMEOUT, LANDING_BYTES = 10, 4096  # as caramos-ota reads it
 
 # caramos-ota goes to the main PPA from Monday to Thursday, 8:00 to 12:00 in Vietnam. Computers take it 10 to 20 minutes
@@ -465,7 +467,7 @@ class _Upload:
             raise Stopped(f"{job.source} {job.version} is refused now; nothing after it was sent")
         if self.main and job.folder == OTA:
             self.within_hours()  # its build may have waited until the evening for the passphrase
-        upload.row_before_dput(job, self.chain.tree)  # a handover release: its 5% row before every dput
+        upload.row_before_dput(job, self.chain.tree, self.world)  # a handover release: its 5% row before every dput
         # The line comes first: when the power goes in the middle of a dput, nobody knows whether it arrived.
         self.chain.sent.add(job, self.world.now())
         try:

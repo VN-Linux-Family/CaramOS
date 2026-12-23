@@ -31,6 +31,28 @@ Created control file: /run/timeshift/1234/backup/timeshift-btrfs/snapshots/{NAME
 BTRFS Snapshot saved successfully (0s)
 Tagged snapshot '{NAME}': ondemand
 """
+DASHES = "-" * 78 + "\n"
+# The end of a copy whose rsync failed. The exit status is 0.
+RSYNC_FAILED = f"""Creating new snapshot...(RSYNC)
+Saving to device: /dev/sda2, mounted at path: /run/timeshift/1234/backup
+Syncing files with rsync...
+{DASHES}E: rsync returned an error
+E: Failed to create new snapshot
+Failed to create snapshot
+{DASHES}"""
+# It looks at the room twice, before and after it removed old copies.
+DISK_FULL = """E: Not enough disk space (< 1.0 GB)
+E: Select another device or free up some space
+
+""" * 2 + "Failed to create snapshot\n" + DASHES
+# Timeshift 25.12.4 of Mint in a container without a disk, as it was.
+NO_DEVICE = """E: Error opening directory '/dev/mapper': No such file or directory
+First run mode (config file not found)
+Selected default snapshot type: RSYNC
+E: Error opening directory '/dev/mapper': No such file or directory
+
+Snapshot device not selected
+"""
 
 
 class StateTest(unittest.TestCase):
@@ -121,10 +143,20 @@ class CreateTest(unittest.TestCase):
     def test_failure_is_an_error(self) -> None:
         cases = (
             ("exit 1", RSYNC_OUTPUT.replace("Tagged", "Not tagged") + "E: Failed to create new snapshot\n", 1,
-             "E: Failed to create new snapshot"),
+             "Failed to create new snapshot"),
+            ("rsync failed, exit 0", RSYNC_FAILED, 0,
+             "rsync returned an error; Failed to create new snapshot; Failed to create snapshot"),
+            ("no room, exit 0", DISK_FULL, 0,
+             "Not enough disk space (< 1.0 GB); Select another device or free up some space; "
+             "Failed to create snapshot"),
+            ("the reason after a harmless error", NO_DEVICE, 1,
+             "Error opening directory '/dev/mapper': No such file or directory; Snapshot device not selected"),
+            ("no error, then dashes", "Selected snapshot device is not mounted\n" + DASHES, 0,
+             "Selected snapshot device is not mounted"),
             ("exit 0 without a snapshot", "Selected snapshot device is not mounted\nScheduled snapshots are disabled\n",
              0, "Scheduled snapshots are disabled"),
-            ("message on stderr", "Creating new snapshot...(RSYNC)\n", 1, "E: Not enough disk space"),
+            ("message on stderr", "Creating new snapshot...(RSYNC)\n", 1, "Not enough disk space"),
+            ("only dashes", DASHES, 0, "timeshift made no copy (exit status 0)"),
             ("nothing at all", "", 0, ""),
         )
         for name, output, status, last in cases:
@@ -137,6 +169,22 @@ class CreateTest(unittest.TestCase):
                     self.assertEqual(str(raised.exception), last)
                 else:
                     self.assertTrue(str(raised.exception))
+
+    def test_progress_is_not_logged(self) -> None:
+        progress = "".join(f"{part:6.2f}% complete (00:01:02 remaining)\r" for part in (0.5, 12.34, 99.99))
+        head, tail = RSYNC_OUTPUT.split("Created control file", 1)
+        for output, works in ((f"{head}{progress}{' ' * 80}\rCreated control file{tail}", True), (progress, False)):
+            with self.subTest(works=works):
+                self.stub(output)
+                with self.assertLogs(self.log, logging.INFO) as logged:
+                    self.log.info("so that there is a line")
+                    if works:
+                        timeshift.create(self.log)
+                    else:
+                        with self.assertRaisesRegex(timeshift.TimeshiftError, "made no copy"):
+                            timeshift.create(self.log)
+                self.assertNotIn("complete", "\n".join(logged.output))
+                self.assertEqual(works, any("Syncing files with rsync" in line for line in logged.output))
 
     def test_missing_program_is_an_error(self) -> None:
         with unittest.mock.patch.dict(os.environ, {"PATH": str(self.folder / "bin")}):

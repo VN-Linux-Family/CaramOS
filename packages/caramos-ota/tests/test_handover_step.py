@@ -162,6 +162,8 @@ class Computer:
         self.auto: set[str] = {LOTUS}       # what has apt's mark of an automatic install
         self.unmerged: set[str] = set()     # changed by a dpkg that has not ended: apt does not see these changes
         self.held: set[str] = set()
+        # A package that is not CaramOS's stands half installed (a power cut in the middle of the system's update).
+        self.foreign_broken = False
         self.sessions: list[str] | None = []
         self.busy = lambda: False
         self.online = True
@@ -454,6 +456,9 @@ class Computer:
     def apt_get(self, args: list[str], named: list[str]) -> tuple[int, str, str]:
         if self.dpkg[CINNAMON][0] == "iHR" and CINNAMON not in self.offered and "clean" not in args:
             return 100, "", f"E: The package {CINNAMON} needs to be reinstalled, but I can't find an archive for it.\n"
+        if self.foreign_broken and "clean" not in args:
+            return 100, "", " accountsservice : Depends: libaccountsservice0 (= 23.13.9-2ubuntu6.1)\n" \
+                            "E: Unmet dependencies. Try 'apt --fix-broken install' with no packages\n"
         if "check" in args:
             broken = self.broken()
             return (100 if broken else 0), "".join(f" {name} : Depends: something\n" for name in broken), ""
@@ -1247,6 +1252,19 @@ class WaitTests(StepTestCase):
         self.assertEqual(EXIT_PENDING, computer.update(at_start=True), computer.output)
         self.assertEqual({"id": STEP, "reason": "held", "detail": ARTWORK}, computer.transaction()["pending"][0])
         self.assertFalse(computer.begun)
+
+    def test_another_package_is_half_installed_at_a_start(self) -> None:
+        """The power went in the middle of the background system update, and dpkg could not finish it at the start: that
+        is no failure of the handover. A failure would end it for this release (auto_update.failed_before), also after
+        the next system update has repaired the packages."""
+
+        computer = self.prepared()
+        computer.foreign_broken = True
+        self.assert_waits(computer, "not-downloaded", at_start=True)
+        self.assertIn("accountsservice", computer.transaction()["pending"][0]["detail"])
+        computer.foreign_broken = False
+        self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
+        self.assert_done(computer)
 
     def test_more_is_needed_than_was_downloaded(self) -> None:
         """An old computer: a migration of the same start removed what the packages need."""

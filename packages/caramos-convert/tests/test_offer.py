@@ -11,7 +11,7 @@ from unittest import mock
 
 from aptrepo import PPA, UBUNTU, Machine
 
-from caramos_convert import checks
+from caramos_convert import checks, rehearse
 from caramos_convert.checks import look
 from caramos_convert.offer import INPUT_METHODS, input_methods, packages
 from caramos_convert.view import View
@@ -145,7 +145,8 @@ class LookTests(OfferCase):
         self.assertIn("fcitx5-lotus", offer.adds)
         self.assertEqual((offer.removes, offer.skipped), ((), ()))
         simulation = view.simulate(names)
-        self.assertEqual((offer.download_bytes, offer.disk_bytes), (simulation.download_bytes, simulation.disk_bytes))
+        self.assertEqual((offer.download_bytes, offer.disk_bytes),
+                         (simulation.download_bytes, max(simulation.disk_bytes, rehearse.room(view, simulation))))
         self.assertGreater(offer.download_bytes, 0)
         # It goes through the pipe to the window as one line of JSON.
         self.assertEqual(json.loads(json.dumps(asdict(offer)))["adds"], list(offer.adds))

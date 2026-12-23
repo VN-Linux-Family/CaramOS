@@ -76,10 +76,10 @@ License: unconfirmed
  names an author or a licence. caramos-branding ships the same five pictures
  (packages/caramos-desktop/debian/copyright.d/40-pictures).
  .
- tools/unconfirmed_copyright.py stops every release (make check-release, make
- source of caramos-ota and caramos-desktop, the ISO build of a tag) while a
- stanza says "unconfirmed". Once the source is known, its holder and licence
- replace both lines above, and this text goes.
+ The project releases every picture that this file calls "unconfirmed" as it is
+ until it is replaced (tools/unconfirmed_accepted.tsv, 23/12/2026). Once the
+ source is known, its holder and licence replace both lines above, and this text
+ goes.
 
 Files: usr/share/themes/caramos-dark/*
        usr/share/themes/caramos-light/*

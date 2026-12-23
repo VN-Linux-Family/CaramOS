@@ -53,6 +53,7 @@ PAGES: list[tuple[str, list[dict], str | None]] = [
                                "hs03:link-out:/home/hs03/.config"])},
         {"code": "home-unseen", "detail": "thao", "stops": False}]}], None),
     ("progress", [OFFER, {"type": "progress", "stage": "caramos", "done": 612, "total": 1000}], "start"),
+    ("rehearse", [OFFER, {"type": "progress", "stage": "rehearse", "done": 412, "total": 1000}], "start"),
     ("ask", [OFFER, {"type": "ask", "code": "snapshot-failed"}], "start"),
     ("converted", [{"type": "result", "ok": True, "code": "converted", "detail": "", "way_back": "x"}], None),
     ("converted-saved", [{"type": "result", "ok": True, "code": "converted", "detail": "", "way_back": "x"}],
@@ -61,6 +62,8 @@ PAGES: list[tuple[str, list[dict], str | None]] = [
                              "left_out": ["hw-probe", "fastfetch"]}], None),
     ("later", [{"type": "result", "ok": True, "code": "converted", "detail": "", "way_back": "x"}], "restart-later"),
     ("fetch-failed", [{"type": "result", "ok": False, "code": "fetch-failed", "detail": "", "way_back": ""}], None),
+    ("rehearsal", [{"type": "result", "ok": False, "code": "rehearsal", "way_back": "",
+                    "detail": "package caramos-artwork\nplace lan /home/lan/Documents/thesis.odt"}], None),
     ("half", [{"type": "result", "ok": False, "code": "half", "way_back": "",
                "detail": "Unpacking caramos-artwork (1.7.0) ...\ndpkg: error processing archive caramos-artwork\n"
                          "E: Sub-process /usr/bin/dpkg returned an error code (1)"}], None),

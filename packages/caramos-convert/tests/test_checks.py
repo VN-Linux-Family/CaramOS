@@ -14,7 +14,7 @@ from unittest import mock
 
 from aptrepo import FOREIGN, LOTUS, MINT, OFFICIAL, PPA, UBUNTU, Machine
 
-from caramos_convert import checks
+from caramos_convert import checks, rehearse
 from caramos_convert.checks import MIB, Problem, busy, run_checks
 from caramos_convert.view import Simulation
 
@@ -244,8 +244,19 @@ class DiskTests(CheckCase):
         [(code, detail)] = self.found()
         folder, needed, free = detail.split()
         self.assertEqual((code, folder, int(free)), ("disk", "/", 1024 * MIB))
-        # The desktop 20 MiB, fcitx5 10, vlc, copyq, earlyoom and dconf-cli 2 each: test_view has the exact sum.
-        self.assertAlmostEqual(int(needed), (1024 + 38) * MIB, delta=MIB)
+        # The desktop 20 MiB, fcitx5 10, vlc, copyq, earlyoom and dconf-cli 2 each: test_view has the exact sum. The copy
+        # of the rehearsal has the same once, and the databases that are written anew.
+        self.assertAlmostEqual(int(needed), 1024 * MIB + 38 * MIB + rehearse.STATE_BYTES, delta=MIB)
+
+    def test_what_the_copy_takes(self) -> None:
+        self.machine.write("/boot/initrd.img-6.8.0-51-generic", b"x" * MIB)
+        (self.machine.root / "boot/initrd.img").symlink_to("initrd.img-6.8.0-51-generic")
+        view = self.machine.view()
+        view.prepare(release="22.3")
+        view.update()
+        self.assertEqual(rehearse.room(view, Simulation(installs=("vlc", "fcitx5"))),
+                         (2048 + 10240) * 1024 + MIB + rehearse.STATE_BYTES)
+        self.assertEqual(rehearse.room(view, Simulation()), 0)
 
 
 class ComputerTests(unittest.TestCase):
@@ -281,6 +292,18 @@ class ComputerTests(unittest.TestCase):
     def disks(self, systems: dict[str, tuple[int, int]]) -> Callable[[Path], tuple[int, int]]:
         """Folder -> number of its file system, free bytes; every other folder is on that of /."""
         return lambda path: systems.get(f"/{path.relative_to(self.root)}", systems["/."])
+
+    def test_room_counts_the_copy(self) -> None:
+        """The copy is below /var and goes again before the real one begins: the greater of the two counts."""
+        boot = {"/boot": (9, 10**12)}
+        with mock.patch.object(checks, "_file_system", self.disks({"/.": (1, 10**12), "/var": (2, 1500 * MIB)} | boot)):
+            much, little = Simulation(download_bytes=100 * MIB, disk_bytes=900 * MIB), Simulation(download_bytes=100 * MIB)
+            self.assertEqual(checks._too_full(self.root, much, 376 * MIB), [])
+            self.assertEqual(checks._too_full(self.root, much, 377 * MIB), [("/var", 1501 * MIB, 1500 * MIB)])
+        one = {"/.": (1, 2100 * MIB)} | boot
+        with mock.patch.object(checks, "_file_system", self.disks(one)):
+            self.assertEqual(checks._too_full(self.root, much, 900 * MIB), [])
+            self.assertEqual(checks._too_full(self.root, little, 1000 * MIB), [("/", 2124 * MIB, 2100 * MIB)])
 
     def full(self, systems: dict[str, tuple[int, int]], download: int, disk: int) -> list[tuple[str, int, int]]:
         with mock.patch.object(checks, "_file_system", self.disks(systems)):

@@ -308,7 +308,7 @@ def source_text(outcome: str, *, can_ask_for_help: bool) -> str:
 def needs_help(reason: str, detail: str) -> bool:
     """The words of this wait ask the person to click Ask for help."""
 
-    return bool(boot_problem(reason, detail))
+    return reason == system_auto_update.BOOT_FAT or bool(boot_problem(reason, detail))
 
 
 def _held_text(detail: str) -> str:
@@ -375,6 +375,9 @@ def waiting_text(reason: str, detail: str = "") -> str:
                                            "versions cannot arrive."),
         system_auto_update.HELD: _("Some software is held at its old version (apt-mark hold), so this update "
                                    "cannot install."),
+        system_auto_update.BOOT_FAT: _("The boot partition (/boot) of this computer is formatted as FAT, so this "
+                                       "update cannot be installed. Click Ask for help and we will sort it out with "
+                                       "you."),
         system_auto_update.OVERLAY: _("The system drive is frozen, so the computer does not update by itself."),
     }
     return texts.get(reason, "")

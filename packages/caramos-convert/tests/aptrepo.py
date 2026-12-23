@@ -113,6 +113,13 @@ def _deb(name: str, version: str, depends: str) -> Path:
 
 
 @functools.cache
+def _size(deb: Path) -> str:
+    """The installed size that the file says, in KiB. Empty when it says none."""
+    return subprocess.run(["dpkg-deb", "--field", str(deb), "Installed-Size"], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+@functools.cache
 def upgrade_data(sources: str, target: str = "zena") -> Path:
     """Mint's package mint-upgrade-info as 1.3.0 is: one folder for three releases, with this text as the new list."""
     names = {name: (UPGRADE_INFO / name).read_text(encoding="utf-8") for name in ("info", "additions", "removals", "blacklist")}
@@ -151,10 +158,12 @@ class Repository:
 
     def add(self, name: str, version: str = "1", *, depends: str = "", recommends: str = "", kib: int = 0,
             fields: str = "", deb: Path | None = None, component: str = "main") -> None:
-        """A package, also a newer version of one that is there. `kib` is the installed size that apt is told. The file has
-        none, so apt takes the installed package for another build of the version, and installs it again each time. `deb`
-        is a file that somebody else made, with the same name, version and depends."""
+        """A package, also a newer version of one that is there. `kib` is the installed size that apt is told instead of
+        the one in the file. apt takes the installed package for another build of the version then, and installs it again
+        each time: dpkg unpacks it over itself, and calls its postrm. `deb` is a file that somebody else made, with the
+        same name, version and depends."""
         deb = deb or _deb(name, version, depends)
+        size = kib or _size(deb)
         pool = self.folder / "pool"
         pool.mkdir(parents=True, exist_ok=True)
         shutil.copy(deb, pool / f"{name}_{version}_all.deb")
@@ -162,7 +171,7 @@ class Repository:
         self.components[name, version] = component
         self.stanzas[name, version] = "".join((
             f"Package: {name}\nVersion: {version}\nArchitecture: all\nMaintainer: test <test@example.org>\n",
-            f"Installed-Size: {kib}\n" if kib else "",
+            f"Installed-Size: {size}\n" if size else "",
             f"Depends: {depends}\n" if depends else "",
             f"Recommends: {recommends}\n" if recommends else "",
             fields,

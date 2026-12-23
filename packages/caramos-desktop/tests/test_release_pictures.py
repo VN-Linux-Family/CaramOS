@@ -1,5 +1,5 @@
-"""No release while the source of a picture is not confirmed (TC-PKG-14; plan-phase-2c.md, Task 4): following the
-release steps of docs/release-process.md cannot get past tools/unconfirmed_copyright.py.
+"""No release while the source of a picture is neither confirmed nor accepted (TC-PKG-14; plan-phase-2c.md, Task 4):
+following the release steps of docs/release-process.md cannot get past tools/unconfirmed_copyright.py.
 
 A release is public in two ways, the ISO and the PPA. The tool runs as the first command of caramos-ota's
 `check-release` (step 3 of the list, before the pull request; `make release` and `make docker-release` of the
@@ -10,9 +10,9 @@ wallpapers, unless the version has a ~ (step 8; for a hotfix the only stop besid
 The list itself is checked here too: every `make` command in a code block of the document is a target of the Makefile
 it names, so that a person who copies a line never runs a command that is gone (plan-phase-4a-release.md, Task 8).
 
-The make tests run in a copy of the files they need, taken from the working tree (in CI that is the commit), and
-write a licence into the copy's entries where they need one: they stay as they are on the day the sources are
-confirmed.
+The make tests run in a copy of the files they need, taken from the working tree (in CI that is the commit). Where
+they need a picture that stops, they take the entries out of the copy's tools/unconfirmed_accepted.tsv; where they need
+none without a source, they write a licence into the copy's stanzas as well.
 """
 
 from __future__ import annotations
@@ -25,17 +25,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_pictures import UNCONFIRMED, default_copyright
+from test_pictures import NOT_CONFIRMED, TAKEN, UNCONFIRMED, default_copyright, without_entries
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 TOP = PACKAGE_DIR.parents[1]
 TOOL = "tools/unconfirmed_copyright.py"
+ACCEPTED = "tools/unconfirmed_accepted.tsv"
 RELEASE_PROCESS = TOP / "docs/release-process.md"
 BUILD = TOP / ".github/workflows/build.yml"
-# What the make targets of the test read: the tool, every copyright file it reads, and the two Makefiles with what
-# they run.
-COPIED = (TOOL, "packages/caramos-ota/Makefile", "packages/caramos-ota/debian/changelog", "packages/caramos-desktop",
-          *default_copyright())
+# What the make targets of the test read: the tool, its list, every copyright file it reads, and the two Makefiles with
+# what they run.
+COPIED = (TOOL, ACCEPTED, "packages/caramos-ota/Makefile", "packages/caramos-ota/debian/changelog",
+          "packages/caramos-desktop", *default_copyright())
 RELEASE = "9.9.9"
 STEP_RE = re.compile(r"^(\d+)\. ")
 # The heading of the list of steps, and of the section that phase 3 adds on top of the 150 lines.
@@ -91,9 +92,9 @@ def reads(makefile: Path, variable: str) -> bool:
                      makefile.read_text(encoding="utf-8")) is not None
 
 
-def reported(output: str) -> set[str]:
-    return {line.removesuffix(": source not confirmed") for line in output.splitlines()
-            if line.endswith(": source not confirmed")}
+def reported(output: str, ending: str = NOT_CONFIRMED) -> set[str]:
+    """The pictures that the tool's output calls unconfirmed (they stop a release) or, with TAKEN, accepted."""
+    return {line.removesuffix(ending) for line in output.splitlines() if line.endswith(ending)}
 
 
 class ReleaseStepsTests(unittest.TestCase):
@@ -207,8 +208,8 @@ class ReleaseStepsTests(unittest.TestCase):
 
 
 class MakeTests(unittest.TestCase):
-    def tree(self, *, confirmed: bool = False, desktop_version: str | None = None,
-             ota_version: str | None = None) -> Path:
+    def tree(self, *, accepted: bool = True, confirmed: bool = False,
+             desktop_version: str | None = None, ota_version: str | None = None) -> Path:
         tmp = tempfile.TemporaryDirectory(prefix="caramos-release-pictures-")
         self.addCleanup(tmp.cleanup)
         tree = Path(tmp.name)
@@ -221,6 +222,9 @@ class MakeTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target, follow_symlinks=False)
         self.assertTrue((tree / TOOL).is_file())
+        self.assertTrue((tree / ACCEPTED).is_file())
+        if confirmed or not accepted:
+            without_entries(tree / ACCEPTED)
         if confirmed:
             for name in default_copyright(tree):
                 path = tree / name
@@ -243,7 +247,7 @@ class MakeTests(unittest.TestCase):
                                                            "HOME": str(tree)})
 
     def test_check_release_stops_first(self) -> None:
-        tree = self.tree()
+        tree = self.tree(accepted=False)
         for args in ([f"VERSION={RELEASE}"], []):
             with self.subTest(args=args):
                 result = self.make(tree, "packages/caramos-ota", "check-release", *args,
@@ -255,6 +259,14 @@ class MakeTests(unittest.TestCase):
                 self.assertNotIn("Usage", output)
                 self.assertNotIn("prepare-release.py", output)
 
+    def test_check_release_goes_on_when_accepted(self) -> None:
+        tree = self.tree()
+        result = self.make(tree, "packages/caramos-ota", "check-release", f"VERSION={RELEASE}",
+                           f"PACKAGES_FILE={tree}/Packages")
+        output = result.stdout + result.stderr
+        self.assertEqual((reported(result.stdout), reported(result.stdout, TAKEN)), (set(), UNCONFIRMED), output)
+        self.assertIn(f"./tools/prepare-release.py --check '{RELEASE}'", result.stdout)
+
     def test_check_release_goes_on_when_confirmed(self) -> None:
         tree = self.tree(confirmed=True)
         result = self.make(tree, "packages/caramos-ota", "check-release", f"VERSION={RELEASE}",
@@ -263,19 +275,22 @@ class MakeTests(unittest.TestCase):
         self.assertIn(f"./tools/prepare-release.py --check '{RELEASE}'", result.stdout)
 
     def test_source_stops(self) -> None:
-        tree = self.tree(desktop_version=f"{RELEASE}-0caramos1")
+        tree = self.tree(accepted=False, desktop_version=f"{RELEASE}-0caramos1")
         result = self.make(tree, "packages/caramos-desktop", "source")
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(reported(result.stdout), UNCONFIRMED, result.stdout + result.stderr)
         self.assertEqual(sorted((tree / "packages").glob("*.dsc")), [])
 
-    def test_source_goes_on_when_confirmed(self) -> None:
-        tree = self.tree(confirmed=True, desktop_version=f"{RELEASE}-0caramos1")
-        result = self.make(tree, "packages/caramos-desktop", "source")
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn(TOOL, result.stdout)
-        self.assertEqual([path.name for path in (tree / "packages").glob("*.dsc")],
-                         [f"caramos-desktop_{RELEASE}-0caramos1.dsc"])
+    def test_source_goes_on_when_accepted_or_confirmed(self) -> None:
+        for confirmed in (False, True):
+            with self.subTest(confirmed=confirmed):
+                tree = self.tree(confirmed=confirmed, desktop_version=f"{RELEASE}-0caramos1")
+                result = self.make(tree, "packages/caramos-desktop", "source")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(TOOL, result.stdout)
+                self.assertEqual(reported(result.stdout, TAKEN), set() if confirmed else UNCONFIRMED)
+                self.assertEqual([path.name for path in (tree / "packages").glob("*.dsc")],
+                                 [f"caramos-desktop_{RELEASE}-0caramos1.dsc"])
 
     def test_test_versions_do_not_run_it(self) -> None:
         test = self.make(self.tree(desktop_version=f"{RELEASE}~test1-0caramos1"), "packages/caramos-desktop", "-n",

@@ -73,9 +73,9 @@ test: test-debs
 
 # The source package of this folder: dist/ (the .deb files of `make test` and `make lp-build`) must not end up in it,
 # and no tar-ignore pattern can name only this dist/ (an unanchored one drops every folder named dist).
-# A release (a version without ~test) is not built while a picture's source is not confirmed (TC-PKG-14). The version
-# is read when the recipe is expanded, so `make -n source` shows whether the check runs; a version that cannot be read
-# counts as a release.
+# A release (a version without ~test) is not built while a picture's source is neither confirmed nor accepted
+# (TC-PKG-14, tools/unconfirmed_accepted.tsv). The version is read when the recipe is expanded, so
+# `make -n source` shows whether the check runs; a version that cannot be read counts as a release.
 CHANGELOG_VERSION = $(shell dpkg-parsechangelog -S Version 2>/dev/null)
 
 source:

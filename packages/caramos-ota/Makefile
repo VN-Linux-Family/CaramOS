@@ -79,9 +79,9 @@ validate:
 build release-deb: clean compile validate
 	./tools/caramos-ota-testkit.sh build-deb
 
-# A release (a version without ~) is not built while a picture's source is not confirmed (TC-PKG-14). The version
-# is read when the recipe is expanded, so `make -n source` shows whether the check runs; a version that cannot be read
-# counts as a release.
+# A release (a version without ~) is not built while a picture's source is neither confirmed nor accepted
+# (TC-PKG-14, tools/unconfirmed_accepted.tsv). The version is read when the recipe is expanded, so
+# `make -n source` shows whether the check runs; a version that cannot be read counts as a release.
 CHANGELOG_VERSION = $(shell dpkg-parsechangelog -S Version 2>/dev/null)
 
 source release-source: clean compile validate
@@ -167,7 +167,8 @@ prepare-rebuild:
 	$(if $(and $(filter 1,$(words $(REBUILD_PACKAGE))),$(strip $(value REASON))),,$(error Usage: make prepare-rebuild PACKAGE=caramos-ota|caramos-desktop REASON='why, one line'))
 	./tools/prepare-release.py --rebuild '$(REBUILD_PACKAGE)' --reason="$$REBUILD_REASON"
 
-# The first command: no release while a picture's source is not confirmed (TC-PKG-14), before any version is looked at.
+# The first command: no release while a picture's source is neither confirmed nor accepted (TC-PKG-14,
+# tools/unconfirmed_accepted.tsv), before any version is looked at.
 # The repository's `make release` and `make docker-release` run this target too. Any build of the release passes
 # (1.7.0-0caramos2 is one of 1.7.0), and prepare-release.py --check wants the same number in caramos-desktop.
 check-release:

@@ -107,7 +107,7 @@ class ContractTests(Contract):
             landing_contract.main([preview, "1.7.0.2", "5"])
             self.assertNotIn("/api/active", str(fetch.call_args_list))
             landing_contract.main([preview, "1.7.0.2", "5", "--reports", "--own-database"])
-            self.assertEqual(6, str(fetch.call_args_list).count("/api/active"))
+            self.assertEqual(7, str(fetch.call_args_list).count("/api/active"))
 
     def test_the_help_says_to_look_at_the_database_first(self) -> None:
         with redirect_stdout(io.StringIO()) as said, self.assertRaises(SystemExit):
@@ -128,7 +128,8 @@ class ContractTests(Contract):
         """The check and the made-up site stand alone (the author of the real one runs them), so they repeat these."""
 
         self.assertEqual((auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE, auto_update.NOT_PUBLISHED,
-                          auto_update.NOT_DOWNLOADED, auto_update.PPA_DISABLED, auto_update.HELD),
+                          auto_update.NOT_DOWNLOADED, auto_update.PPA_DISABLED, auto_update.HELD,
+                          auto_update.BOOT_FAT),
                          landing_contract.CODES)
         self.assertEqual(stats.ACCEPTED, landing_contract.ACCEPTED)
         self.assertEqual(rollout.MAX_BYTES, landing_contract.MAX_BYTES)

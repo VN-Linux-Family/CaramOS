@@ -127,6 +127,7 @@ Những việc này chỉ làm khi bản phát hành có chúng, và làm giốn
 - **`make release` không phải là cách làm thật.**
   - Tài liệu ghi `make release VERSION=...`: AGENTS.md ghi "`make release VERSION=1.5.2.1` ... và không dựng ISO", còn [release-version-tracking.md](release-version-tracking.md) ghi `cd packages/caramos-ota` rồi `make release VERSION=x.y.z`.
   - Ở thư mục gốc, `make release` đóng số rồi dựng ISO ngay trên máy bằng `sudo ./build.sh --release`, trái với "không dựng ISO".
+  - `make release` và `make docker-release` từ chối chạy khi còn `CARAMOS_NOCHECK` hay `CARAMOS_ISO_ANY` (hai biến của bản dựng thử), trước khi đóng số. Trước đây chỉ `build.sh --release` từ chối, lúc số đã được ghi vào cây mã nguồn.
   - Trong `packages/caramos-ota`, `make release` làm một mạch: đóng số, test, dựng gói, mở khóa chìa ký, tải lên PPA. Nó chạy từ cây làm việc, trước khi có PR phát hành và tag.
   - Cách làm thật tách ra thành các bước 6 tới 10 ở trên. Lý do: commit phát hành phải qua PR có check, hai bản dựng ISO của `main` phải xanh trước khi gắn tag, và gói nguồn phải dựng từ clone sạch.
 - **`RELEASE_HISTORY` không có trong tài liệu cũ.** [release-version-tracking.md](release-version-tracking.md) chỉ kể hai việc của `tools/prepare-release.py`: ghi `PRODUCT_VERSION` và ghi mục changelog. Thật ra nó còn ghi `scripts/config.sh` và `constants.py`. Tài liệu đó cũng không nhắc tới bước 7.
@@ -144,11 +145,11 @@ Ngày 20/12/2026 (GĐ1) đã có:
 Ba điều cần biết trước:
 - **Trước 1.7.0 (GĐ1 tới GĐ4a)** chỉ làm bước 1, 2, rồi 4 tới 7, với PR vào nhánh `caramos-1.7-packages`. Không gắn tag, không gì lên PPA chính, và 1.6.x vẫn phát hành từ `main` theo cách cũ.
   - **Bỏ bước 3.** Merge một commit đã đóng số vào nhánh sẽ đặt số của bản phát hành lên nhánh trước khi phát hành: số đó được ghi vào changelog của caramos-ota và vào `CARAMOS_VERSION` trong `scripts/config.sh`, nên ISO dựng từ nhánh cũng mang số đó.
-  - Bản thử không cần đóng số trên nhánh: `upload-test N=<n>` lấy số gốc `1.7.0` từ `packages/caramos-desktop/debian/changelog` và tự đóng `~test<n>` trong bản sao. Đây là luật chung cho mọi bản dựng từ nhánh (ISO, CI, VM): đóng số `<gốc>~test<N>-0caramos1` cho caramos-ota và `caramos-desktop` trong một bản sao, không bao giờ commit, và ISO dùng cùng N với lần tải lên đi kèm (thiết kế 4.8, rà soát vòng 5). `scripts/ota_bootstrap.sh` và các job CI làm theo luật này từ GĐ2.
-  - Từ GĐ2a, mọi bản dựng từ nhánh tự đóng số bằng một công cụ duy nhất, [`tools/build/stamp_test_build.py`](../tools/build/README.md): hai lệnh `upload-test`, `scripts/ota_bootstrap.sh` (ISO), `make -C packages/caramos-desktop test` và các job CI `ota`, `ota-launchpad`, `desktop-launchpad` đều gọi nó. Bản dựng không tải lên dùng N=0 (`1.7.0~test0-0caramos1`); ISO đi cùng một lần tải lên thì đặt `CARAMOS_TEST_N=<n>`.
+  - Bản thử không cần đóng số trên nhánh: `upload-test N=<n>` lấy số gốc `1.7.0` từ `packages/caramos-desktop/debian/changelog` và tự đóng `~test<n>` trong bản sao. Đây là luật chung cho mọi bản dựng từ nhánh (ISO, CI, VM): đóng số `<gốc>~test<N>-0caramos1` cho caramos-ota và `caramos-desktop` trong một bản sao, không bao giờ commit, và ISO dùng cùng N với lần tải lên đi kèm (thiết kế 4.8, rà soát vòng 5). Bản dựng ISO (`scripts/local_debs.sh`, `scripts/ota_bootstrap.sh`) và các job CI làm theo luật này từ GĐ2.
+  - Từ GĐ2a, mọi bản dựng từ nhánh tự đóng số bằng một công cụ duy nhất, [`tools/build/stamp_test_build.py`](../tools/build/README.md): hai lệnh `upload-test`, bản dựng ISO (`scripts/ota_bootstrap.sh` cho caramos-ota, `scripts/local_debs.sh` cho `caramos-desktop`), `make -C packages/caramos-desktop test` và các job CI `ota`, `ota-launchpad`, `desktop-launchpad` đều gọi nó. Bản dựng không tải lên dùng N=0 (`1.7.0~test0-0caramos1`); ISO đi cùng một lần tải lên thì đặt `CARAMOS_TEST_N=<n>`; ISO dựng thử trên máy mình thì để trống biến này.
   - Muốn thử cả bước đóng số thì làm trên một nhánh nháp, mở PR để chạy check rồi đóng PR, không bao giờ merge.
 - **Từ 1.7.0 tới khi bàn giao đạt 100% (GĐ4b),** máy 1.x vẫn chạy migration. Vì vậy mỗi thay đổi còn phải viết thêm một migration đánh dấu "superseded by package", giống bước 2 của 1.6.x (thiết kế 4.5 và mục 6). Danh sách dưới đây là danh sách sau khi bàn giao xong.
-- **Ở GĐ1 các gói chưa mang file mặc định nào.** GĐ2 mới chuyển cấu hình vào gói.
+- **Từ GĐ2e, ISO dựng từ chính các gói này** (`scripts/packages.sh`), nên thử một thay đổi trong ISO chỉ cần `make quick`. `config/` chỉ còn tệp của phiên chạy thử và trình cài đặt; mỗi tệp có một dòng lý do trong `tools/build/image-files.tsv`.
 
 ### Làm thay đổi
 
@@ -244,7 +245,7 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
 
 8. **Chờ hai bản dựng ISO của `main` xanh, rồi gắn tag.** Giống bước 9 của 1.6.x: kiểm bằng `gh run list`, rồi gắn `ota-x.y.z.n` cho bản sửa nóng hoặc `vx.y.z` cho bản có ISO.
    - Thiết kế 4.9 và TC-REL-04 cũng gắn tag trước khi tải lên PPA chính, như hôm nay (rà soát vòng 5 sửa 4.9 cho khớp; trước đó 4.9 để "dựng ISO khi cần" ở cuối). Thứ tự này được, vì ISO dựng từ các `.deb` vừa build trong một kho cục bộ, không chờ PPA (thiết kế 4.7).
-   - Từ GĐ2, ISO được dựng từ gói thay vì từ hook và overlay.
+   - Từ GĐ2e, ISO được dựng từ gói thay vì từ hook và overlay: `scripts/local_debs.sh` dựng các gói từ commit của tag, không lấy từ PPA, nên dựng được trước khi tải lên.
    - Bản dựng ISO của tag `v*` cũng chạy phép kiểm nguồn hình như `check-release` ở bước 3, trước mọi việc khác. Ai quên bước 3 thì bản dựng dừng ở đây, chưa có gì được tải lên.
 
 9. **Tải lên PPA chính, cùng thứ tự với PPA thử** (GĐ4a). `caramos-desktop` lên trước, chờ Published, rồi tới caramos-ota.

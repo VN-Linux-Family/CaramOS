@@ -581,9 +581,10 @@ Vì vậy, khi phát hành bản đầu tiên có Xfce, phải đưa gói lên P
 
 ## Cấu hình liên quan
 
-- Vị trí trên thanh tác vụ:
-  `config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml` (plugin-5); từ 1.7.0 các
-  mặc định Xfce của CaramOS còn nằm ở `/usr/share/caramos/xfce/` (gói `caramos-settings-xfce`), cùng cấu trúc thư mục.
+- Vị trí trên thanh tác vụ: `xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml` (plugin-5) trong
+  `/usr/share/caramos/xfce/`, thư mục mặc định Xfce của gói `caramos-settings-xfce` (trong repo:
+  `packages/caramos-desktop/payload/caramos-settings-xfce/usr/share/caramos/xfce/`). Máy cài từ ISO 1.x còn các tệp cũ
+  cùng cấu trúc ở `/etc/xdg/caramos-xfce/`.
   `caramos-launcher --use` khởi động lại thanh tác vụ với cả hai thư mục ở đầu `XDG_CONFIG_DIRS`: `/etc/xdg/caramos-xfce`,
   rồi `/usr/share/caramos/xfce`, rồi phần còn lại (mỗi thư mục chỉ khi nó có).
 - Hình dáng nút trong đảo phải: `#caramos-cc-indicator` trong
@@ -591,7 +592,8 @@ Vì vậy, khi phát hành bản đầu tiên có Xfce, phải đưa gói lên P
 - Phím âm lượng chạy `caramos-volume` (đổi âm lượng bằng `wpctl`, rồi nhờ Control Center hiện mức âm lượng):
   `xfce4-keyboard-shortcuts.xml` cùng thư mục với `xfce4-panel.xml`.
 - nm-applet vẫn chạy để hỏi mật khẩu Wi-Fi và VPN, nhưng ẩn biểu tượng, vì mạng đã hiện trên nút Control Center:
-  `config/includes.chroot.xfce/etc/dconf/db/local.d/03-caramos-xfce-nm-applet`.
+  `show-applet=false` trong phần `[org.gnome.nm-applet:XFCE]` của `packages/caramos-desktop/gschema/60-xfce.override`,
+  gộp vào gschema override của `caramos-settings-common`.
 
 Test: `tests/` của gói này (C), và `packages/caramos-ota/tests/test_xfce_panel_islands.py`.
 

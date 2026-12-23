@@ -822,4 +822,4 @@ sudo apt update
 apt-cache policy caramos-ota
 ```
 
-ISO build dùng `CARAMOS_VERSION=1.5.1` cho tên ISO, và `CARAMOS_MIGRATION_BASE_VERSION=1.0.1` để OTA bootstrap chạy đủ migration chain trong rootfs. Sau đó build dừng nếu Start Menu (Cinnamenu tải từ cinnamon-spices lúc build) thiếu bản vá của CaramOS.
+ISO build dùng `CARAMOS_VERSION` cho tên ISO. Từ 1.7.0, ISO không chạy migration nữa: nó dựng và cài các gói của CaramOS (`scripts/packages.sh`), rồi `tools/build/iso_image.py check-root` dừng bản dựng khi ảnh thiếu gói, sai phiên bản hay thiếu tệp cần có (Start Menu đã vá nằm trong gói `caramos-settings-cinnamon`).

@@ -133,7 +133,11 @@ class FilesTests(XfceCase):
             self.assertTrue(found[name].is_file())
         for name, expected in wanted.items():
             with self.subTest(name):
-                self.assertEqual(sha256(found[name].read_bytes()), expected)
+                self.assertEqual(sha256(found[name].read_bytes()), expected,
+                                 f"{OURS}/{name} is no longer what 1.x had. A default changed on purpose: write its new "
+                                 f"checksum above. It reaches new accounts; an account that exists keeps its own copy "
+                                 f"unless a user step changes it, and on a computer installed from 1.x {OLD} stands in "
+                                 f"front of it while it is there (README.md).")
         for name, expected in ELSEWHERE.items():
             with self.subTest(name):
                 self.assertEqual(sha256((self.tree / name[1:]).read_bytes()), expected)

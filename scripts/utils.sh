@@ -306,8 +306,12 @@ CaramOS Dev Build Modes:
   sudo ./build.sh --shell          Vào chroot build/squashfs để test/sửa thủ công
   sudo ./build.sh --repack-only    Đóng lại filesystem.squashfs + ISO, giữ work tree
   sudo ./build.sh --iso-only       Chỉ tạo lại ISO từ build/custom
-  sudo ./build.sh --quick          Prepare nếu cần → boot-only → customize-only → repack-only
+  sudo ./build.sh --quick          Prepare nếu cần → boot-only → customize-only (không chạy test của gói) → repack-only
   sudo ./build.sh --clean-work     Xoá work tree, giữ cache
   sudo ./build.sh --clean-cache    Xoá toàn bộ build cache/work tree
+
+Sửa một gói trong packages/: --quick, mất vài phút. Chỉ sửa một tệp trong config/includes.chroot: --overlay-only rồi
+--repack-only. Bản Xfce: MINT_EDITION=xfce (qua sudo: sudo --preserve-env=MINT_EDITION), sau khi đã chạy
+make -C packages/xfce4-caramos-plugin deb trên máy mình. Để trống CARAMOS_TEST_N khi dựng thử.
 EOF
 }

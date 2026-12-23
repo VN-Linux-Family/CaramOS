@@ -62,7 +62,7 @@ Bốn lượt gói thử, số như bản thử thật (`1.7.0~test<N>-0caramos1
 | TC-OTA-05 | Xfce, bộ gói cài từ kho | đạt, phần của bộ phát dần | Log của lần kiểm ghi `Updating CaramOS packages: … caramos-settings-common …901… → …902…`, đúng theo tỷ lệ. Còn phải làm trên máy cài từ ISO dựng bằng gói |
 | TC-OTA-06 | cả hai | đạt, phần của bộ phát dần | Trong lúc bản mới còn chờ, cập nhật nền vẫn chạy: hai lần đầu đổi hơn 400 gói Ubuntu và Mint trên mỗi máy. Còn phải làm trên máy cài từ ISO dựng bằng gói |
 | TC-OTA-07 | Cinnamon | đạt | Mười migration thật chạy xong, migration thử trả về "chờ" thì chờ. Ba lần kiểm: phiên bản giữ 1.5.4.12, không có `failed-before`, không có thông báo nào trên màn hình đang mở. Đăng nhập lại cũng không hiện trang lỗi. Đối chứng: cho migration đó báo lỗi thì có đúng một thông báo "CaramOS không tự cập nhật được" |
-| TC-OTA-12 | Xfce | đạt | Xem ngay dưới |
+| TC-OTA-12 | Xfce, bộ gói cài từ kho | đạt trên máy này | Xem ngay dưới. qa.md đòi máy cài từ ISO 1.7.0, nên còn phải làm lại trên máy đó |
 
 **TC-OTA-12, mất điện lúc đang nâng** (`virsh destroy`):
 
@@ -124,7 +124,7 @@ Những thứ chỉ PPA thật và trang thật mới cho thấy:
 - Khoảng giữa hai lần Published: `caramos-desktop` đã ra mà caramos-ota chưa ra. Ở đây mỗi lượt đổi trọn trong một lúc.
 - Trang thật trả tỷ lệ qua https, kể cả cho bản không có dòng (TC-REP-07), và việc đổi tỷ lệ trên `/quan-tri`. Trong commit này địa chỉ hỏi tỷ lệ còn để trống, chỉ biến môi trường của unit bật nó.
 - Gỡ một bản khỏi PPA khi dừng khẩn (cách 2 của TC-ROL-08).
-- TC-OTA-05 và TC-OTA-06 trên máy cài từ ISO dựng bằng gói.
+- TC-OTA-05, TC-OTA-06 và TC-OTA-12 trên máy cài từ ISO dựng bằng gói. TC-OTA-12 thì đủ trường hợp (1) và (3): chỗ khác nhau giữa hai loại máy là sổ của caramos-ota và danh sách gói, không phải cách sửa.
 - TC-ROL-15, TC-OTA-10, và TC-ROL-06 nếu có card USB.
 
 **Khi nào phải chạy lại các case ở trên:** theo Task 10b của [plan-phase-4a-release.md](../plan-phase-4a-release.md), khi một file quyết định case đó đổi sau commit `e7585444`. Tới `81a23ddf`, trong danh sách ấy chỉ `cli.py` và `runner.py` đổi (#446). Cả hai chỗ đổi đều nằm ở đường chạy riêng của bước bàn giao (`--offline`, `only=`), không case nào ở đây đi qua. `auto_update.py`, file quyết định TC-OTA-07, cũng chỉ đổi ở phần của bước bàn giao.

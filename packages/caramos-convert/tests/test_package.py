@@ -231,6 +231,7 @@ class InstallTests(PackageCase):
                 "/usr/lib/caramos-convert/support.sh",
                 f"/usr/lib/systemd/system/{UNIT}",
                 f"/usr/share/lintian/overrides/{NAME}",
+                "/usr/share/caramos-convert/cach-quay-lai.txt",
             ]),
         )
         self.assertLess(self.deb.stat().st_size, 200_000)

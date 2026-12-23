@@ -274,9 +274,16 @@ umount_chroot() {
 
 # Dừng khi còn thứ gì đang mount trong rootfs, trước khi xóa trong đó: /dev ở đó là /dev của máy đang dựng.
 refuse_mounted_rootfs() {
-    local mounted
-    mounted="$(findmnt -lno TARGET | grep -F "$(realpath -m "$WORK_DIR/squashfs")/")" || return 0
-    error "Vẫn còn mount trong $WORK_DIR/squashfs, dừng lại để bảo vệ máy này. Gỡ ra rồi chạy lại: sudo umount -l ${mounted//$'\n'/ }"
+    local root targets target
+    local -a mounted=()
+    # findmnt chỉ in nguyên chữ có dấu (~/Tài liệu) trong locale UTF-8; ở locale C nó in \xc3..., không khớp với $root.
+    root="$(realpath -m "$WORK_DIR/squashfs")" && targets="$(LC_ALL=C.UTF-8 findmnt -lno TARGET)" ||
+        error "Không đọc được danh sách mount của máy này (findmnt), nên không biết trong $WORK_DIR/squashfs còn mount gì không. Dừng lại, chưa xóa gì."
+    while IFS= read -r target; do
+        [[ "$target" != "$root"/* ]] || mounted+=("$target")
+    done <<<"$targets"
+    [ "${#mounted[@]}" -eq 0 ] ||
+        error "Vẫn còn mount trong $WORK_DIR/squashfs, dừng lại để bảo vệ máy này. Gỡ ra rồi chạy lại: sudo umount -l ${mounted[*]@Q}"
 }
 
 safe_remove_work_dirs() {

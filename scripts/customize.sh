@@ -62,3 +62,23 @@ step_customize() {
     : > "$WORK_DIR/customized" || error "Không ghi được $WORK_DIR/customized"
     ok "Ảnh đã được tùy biến đầy đủ."
 }
+
+# make overlay: chỉ chép config/includes.chroot vào ảnh đã tùy biến, để make repack đóng gói được ngay mà không phải dựng và
+# cài lại các gói. Ảnh vẫn qua bước hoàn tất và bước kiểm tra, mất vài giây. Chép dở hay kiểm tra lỗi thì mất dấu
+# build/customized, và repack.sh từ chối.
+step_overlay_only() {
+    local customized=false
+    ensure_work_tree
+    [ ! -f "$WORK_DIR/customized" ] || customized=true
+    # filesystem.squashfs chưa có tệp vừa sửa: xóa để make iso-only không đóng nó vào ISO mới.
+    rm -f "$WORK_DIR/customized" "$WORK_DIR/custom/casper/filesystem.squashfs" ||
+        error "Không xóa được dấu của lần dựng trước trong $WORK_DIR"
+    step_overlay
+    if [ "$customized" = false ]; then
+        warn "Đã chép tệp, nhưng ảnh trong $WORK_DIR/squashfs chưa tùy biến xong nên chưa đóng gói được. Chạy make quick để làm đủ các bước."
+        return 0
+    fi
+    step_image_finish
+    check_image
+    : > "$WORK_DIR/customized" || error "Không ghi được $WORK_DIR/customized"
+}

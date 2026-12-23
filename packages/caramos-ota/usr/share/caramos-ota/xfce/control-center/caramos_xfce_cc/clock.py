@@ -69,7 +69,7 @@ class Clock(Gtk.Button):
     def update(self) -> None:
         now = GLib.DateTime.new_now_local()
         self.label.set_text(time_label(now, self.time_language))
-        text = f"{long_date(now, self.time_language)}\n{lunar.lunar_text(today(now), self.language)}"
+        text = f"{long_date(now, self.time_language)}\n{lunar.lunar_text(today(now), self.language)}".rstrip("\n")
         self.tooltip = text
         if not self.get_state_flags() & Gtk.StateFlags.CHECKED:  # the calendar is not open (set_open)
             self.set_tooltip_text(text)

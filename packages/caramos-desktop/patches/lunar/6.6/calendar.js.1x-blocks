@@ -1,0 +1,7 @@
+# The older forms of calendar.js that CaramOS 1.x left on machines: Cinnamon's own file with other lunar blocks than
+# today's. Only checksums are kept: the packages need to recognise these blocks, not to have their text.
+# <SHA-256 of the lines from each CARAMOS_LUNAR_START to its CARAMOS_LUNAR_END, all together>  <where it is found>
+# OLDER_BLOCKS of caramos-ota's migration 20261120100200_lunar_calendar has the same three.
+633f4fd1eaba2f3515245d300cb859aad0f05ae14e03d8657db2885df258ab5f  1.5.0 to 1.5.4.12: the lunar mark is red
+532bfb8dbccb993aab19c8ae8f68c1d8bec6315cb6f78fe7ca982a3fe3f44055  after migration 20261220120000 on the red one
+22af2fd72d0b5da888a64a9abd25e263a9f191e5657e4975fc364f2b546640e1  1.6.0

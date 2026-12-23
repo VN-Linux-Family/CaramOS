@@ -11,6 +11,7 @@ each released ISO, on which every released migration is then run again. Nothing 
 | `seed_pack.py` | the pack: `add`, `load`, `unpack`. Standard library only, and nothing else of this folder, so that it runs inside the container of the replay |
 | `iso-seeds.tar.xz` | the seeds: `index.json` and `blobs/<sha256>` |
 | `licences.tsv` | whose content the pack may hold, and under which licence |
+| `checksum-only.tsv` | contents that CaramOS wrote and that nothing here keeps a copy of |
 | `holders.tsv` | the copyright and the source of each package whose files the diffs of `forms/` hold lines of |
 | `ignored-paths.txt` | files that no package owns and that need no owner, each with the reason |
 | `range/` | the container that reads an ISO on a web server through HTTP ranges |
@@ -94,6 +95,15 @@ pack is committed. A row with `-` keeps a content out, also where the same bytes
 A content that stayed out is not in the pack, so a new row does not bring it back by itself: `add` names the seeds that
 lack a content they may have now, and those have to be extracted again. So settle the rows for a set of ISOs before you
 delete what was fetched.
+
+**`checksum-only.tsv`** names contents that CaramOS itself wrote and of which the repository keeps only the checksum,
+neither in the pack nor in `forms/`: Cinnamon's `calendar.js` with the lunar calendar that CaramOS had before 1.7.0. The
+calculation was written anew; the source of the old one was not recorded. `add` leaves these contents out, whatever
+`licences.tsv` says. When a seed has one, the replay makes it again out of git's history: `patched()` of the migration, as
+the release of that row had it, on the file that dpkg records. It stops when the result has another checksum. So S3 and
+the index of the forms have these contents like any other. `test_lunar_forms.py` makes all of them, and sees that the
+migration and the package know them.
+
 The contents are configuration, menu entries, settings schemas and scripts of Ubuntu's and Mint's packages under the
 licence of each (full notices: `/usr/share/doc/<package>/copyright` of the version in the index), CaramOS's own files
 (GPL-3+), Cinnamenu and Blur Overview (GPL-3), the texts of the weather applet (MIT), three Nemo actions (GPL-2) and the
@@ -188,7 +198,8 @@ The result, `{"schema": 1, "seed", "states": [...], "texts": {path: {sha256: tex
 | `unlisted` | the paths nobody knows about |
 
 `texts` has the contents of other packages' files that a release changed, to write the diffs from. What was made from a
-stand-in is in neither: its checksum would be nobody's.
+stand-in is in neither: its checksum would be nobody's. A result lies in a temporary folder and is never committed, so it
+may have the text of a content of `checksum-only.tsv`.
 
 What a replay does not see:
 
@@ -229,7 +240,7 @@ tests), the data of caramos-desktop, this folder or what it reads.
 | `packages/caramos-desktop/data/known-checksums.tsv` (S3) | `<path>\t<sha256>\t<sources>`: every content that a released ISO or a released update put at a path of takeover-paths.txt outside `BULK`, or of the leftovers lists. A link: of its target text |
 | `packages/caramos-desktop/data/old-defaults.json` (S4) | every setting value that CaramOS set: in the accounts' own files and in force on the system |
 | `packages/caramos-desktop/data/adoption-inputs.json` | the checksums of the migrations, the releases and the pack that the tables were written from |
-| `tools/build/adoption/forms/` | `<path, with / as __>/<sha256[:8]>.patch`: a CaramOS form of another package's file as a diff against that package's original; `index.tsv` lists them, `README.md` says whose files and under which licence (from `holders.tsv` and `licences.tsv`) |
+| `tools/build/adoption/forms/` | `<path, with / as __>/<sha256[:8]>.patch`: a CaramOS form of another package's file as a diff against that package's original, but for those of `checksum-only.tsv`; `index.tsv` lists them, `README.md` says whose files and under which licence (from `holders.tsv` and `licences.tsv`) |
 | `tools/build/adoption/releases.json` | the releases in the history of `HEAD`, from git |
 
 What goes into S3:
@@ -268,12 +279,12 @@ in a list without a row is a gap of the generator: give the path its row, never 
 
 | Seed | Files | of them owned by a package | with their content | Links | Packages | Source |
 |---|---|---|---|---|---|---|
-| `1.5.4-cinnamon` | 1,508 | 864 | 1,206 | 141 | 2,066 | local ISO |
+| `1.5.4-cinnamon` | 1,508 | 864 | 1,205 | 141 | 2,066 | local ISO |
 | `1.5.4-xfce` | 1,223 | 869 | 1,007 | 132 | 2,042 | local ISO |
 | `mint22.3-cinnamon` | 837 | 820 | 758 | 124 | 2,005 | local ISO |
 | `mint22.3-xfce` | 821 | 805 | 764 | 121 | 1,965 | local ISO |
 
-2,236,320 bytes for the four, about 1.86 million of them for the first one; the second CaramOS edition added 0.28 million,
+2,235,880 bytes for the four, about 1.86 million of them for the first one; the second CaramOS edition added 0.28 million,
 Mint's two 0.09 million. Over 10 MB in all, stop and trim `SEED_DIRS` (`test_small_enough_for_git`).
 
 The 30 released ISOs that are not in it yet, with the size that the 2b plan's survey recorded on 22/12/2026. A fetched

@@ -135,8 +135,9 @@ typedef enum
 /* What the clock button says under clock-format and clock-lunar, NOW in the language of TIME_LANGUAGE (the dates)
  * and LANGUAGE (the words). *TIME: FORMAT's text, or cc_time_label's when FORMAT is NULL, empty, longer than 40
  * characters or not a format g_date_time_format takes (line breaks are left out of it). *LUNAR: NULL for
- * CC_CLOCK_LUNAR_NONE, else "8/11 âm" (short) or "mùng 8 tháng 11" (long; "8/11", "day 8 of month 11" in other
- * languages). *MARK: the lunar day is mùng 1 or rằm. Free *TIME and *LUNAR with g_free. */
+ * CC_CLOCK_LUNAR_NONE and for a day without a lunar date (cc_lunar_date), else "8/11 âm" (short) or "mùng 8 tháng 11"
+ * (long; "8/11", "day 8 of month 11" in other languages). *MARK: the lunar day is mùng 1 or rằm. Free *TIME and *LUNAR
+ * with g_free. */
 void cc_clock_texts (GDateTime *now, const char *format, CcClockLunar lunar, const char *language,
                      const char *time_language, char **time, char **lunar_text, gboolean *mark);
 

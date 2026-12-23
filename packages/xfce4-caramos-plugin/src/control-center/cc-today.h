@@ -40,7 +40,8 @@ extern const char *const CC_TODAY_WEEKDAY_WORDS[];
 
 /* The two lines for NOW: DAY "Thứ Tư, 16/12" (Vietnamese, LANGUAGE starts with "vi") or "Wednesday, 16 Dec"; LUNAR
  * "8/11 âm lịch", "Mùng 1 tháng Giêng", "Rằm tháng Chạp" or "Lunar month 11, day 8"... WEEKDAY is the setting's word
- * (NULL or unknown: full). LUNAR_DAY (may be NULL) gets the lunar day, 1-30. Free the strings with g_free. */
+ * (NULL or unknown: full). LUNAR_DAY (may be NULL) gets the lunar day, 1-30. A day without a lunar date
+ * (cc_lunar_date) has "" and 0. Free the strings with g_free. */
 void cc_today_texts (GDateTime *now, const char *weekday, const char *language, char **day, char **lunar,
                      int *lunar_day);
 

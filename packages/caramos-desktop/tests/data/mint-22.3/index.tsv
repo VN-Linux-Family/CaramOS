@@ -5,7 +5,7 @@
 # path	package	version	md5	patch	sha256 after the patch
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js	cinnamon-common	6.6.4+zena	dd3203496b4d0edac4a39ada118b83a8	running-dot	413b18bfcd6fa2e116414f7b1cb3e575f44db22df6b912927fa804611774a6e6
 /usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py	cinnamon-common	6.6.4+zena	37f2c14a2dc2c49946f66d1247eb2776	wallpaper-collection	556020217a19cad14b6c2bb8fdd035958d34a66641bb77ef546e71f85d0db98a
-/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js	cinnamon-common	6.6.4+zena	5670c3b3ed23530f4689a202f3d750e0	lunar	0364260d50c9fb549fbcac6e22f09e422c098448c883c6d84ed7252e2003a03b
+/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js	cinnamon-common	6.6.4+zena	5670c3b3ed23530f4689a202f3d750e0	lunar	35e8fbac8b9a799e470f479836d648fd52cd7cd4ccad1197945f94f0f8c2cf52
 /usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js	cinnamon-common	6.6.4+zena	13d3c6237041adcaca6f8b4b4ed4be2f	lunar	b5942de451e7c71b7ef88eba09a5d16d0a694fc9bbc283ef0a1998a74cec1e26
 /usr/share/cinnamon/js/misc/inputMethod.js	cinnamon-common	6.6.4+zena	f487670bb38cbe8601e988bbc20ca1c1	hidden-password	04875ca0aa40141b67f64867dcd9319537a69077fa10ba2efdd45530900f7651
 /usr/share/cinnamon/applets/systray@cinnamon.org/applet.js	cinnamon-common	6.6.4+zena	4159a55a3012a908d8098d3f40729327	tray-order	093dcc0e902d2f1fb5ecf1a2f358c2d185b02fbc138d79aefaf91c5733581581

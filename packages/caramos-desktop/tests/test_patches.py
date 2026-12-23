@@ -106,6 +106,22 @@ def former() -> dict[str, str]:
 RED = {"clock/6.6/b.js.1x-red.patch": diff(owner_text("b"), patched_text("b", owner_text("b"), function=OLD_FUNCTION))}
 
 
+# Another older form, of which only the checksum of its marked lines is kept: a block after a line, with an empty line
+# before it and one in it, and a block without them.
+BLOCKS = (
+    "// CARAMOS_CLOCK_START: older\nfunction clockText() { return 'red'; }\n\n// CARAMOS_CLOCK_END\n",
+    "    // CARAMOS_CLOCK_START\n    old();\n    // CARAMOS_CLOCK_END\n",
+)
+BLOCKS_SHA256 = hashlib.sha256("".join(BLOCKS).encode()).hexdigest()
+LISTED = {"clock/6.6/b.js.1x-blocks": f"# the older forms of b.js\n{'0' * 64}  another\n{BLOCKS_SHA256}  the red one\n"}
+
+
+def with_blocks(text: str) -> str:
+    """b.js with BLOCKS, as a 1.x machine has it."""
+    text = text.replace("// b line 10\n", f"// b line 10\n\n{BLOCKS[0]}")
+    return text.replace("// b line 20\n", f"// b line 20\n{BLOCKS[1]}")
+
+
 def failing_commands() -> str:
     """failing_points() of test_divert, with patch failing as on a full or read-only disk: exit status 2. (1 is patch's
     own "it does not fit", which the library answers with the owner's files, as it should.)"""
@@ -505,6 +521,40 @@ class FormerFormTests(PatchCase):
         self.ok(purged.dpkg("--purge", "ours"))
         expected = self.machine(former())
         self.assertSame(purged, expected)
+
+    def test_a_form_known_by_its_checksum_is_undone_first(self) -> None:
+        # The owner's file has two empty lines one after the other, and one at its end: they stay.
+        text = owner_text("b").replace("// b line 5\n", "// b line 5\n\n\n") + "\n"
+        root = self.root(self.owner_deb(files=owner_files() | {B: (text, 0o644)}))
+        for target, content in (former() | {B: with_blocks(text)}).items():
+            root.write(target, content)
+        purged = self.copy(root)
+        result = root.install(self.ours(patch_files=patches() | LISTED, points=watching_points()))
+        self.assertNeverBroken(root)
+        self.assertNotIn("waiting", result.stdout)
+        self.assertPatched(root, a=owner_text("a"), b=text, c=owner_text("c"))
+        self.assertEqual(self.temporaries(root), [])
+        self.ok(purged.dpkg("--unpack", str(self.ours(patch_files=patches() | LISTED))))
+        self.ok(purged.dpkg("--purge", "ours"))
+        self.assertEqual(purged.read(B), with_blocks(text))
+
+    def test_an_edited_form_known_by_its_checksum_waits(self) -> None:
+        whole = with_blocks(owner_text("b"))
+        listed = patches() | LISTED
+        cases = {
+            "a line outside the blocks": (whole.replace("// b line 3\n", "// b line 3, by hand\n"), listed),
+            "a line in a block": (whole.replace("old();", "mine();"), listed),
+            "a block that does not end": (whole.replace(BLOCKS[1], BLOCKS[1].rpartition("    //")[0]), listed),
+            "no block": (owner_text("b").replace("// b line 3\n", "// b line 3, by hand\n"), listed),
+            "a checksum of nobody's": (whole, patches() | {"clock/6.6/b.js.1x-blocks": f"{'0' * 64}  another\n"}),
+        }
+        for name, (text, patch_files) in cases.items():
+            with self.subTest(name):
+                root = self.machine(former() | {B: text})
+                result = root.install(self.ours(patch_files=patch_files))
+                self.assertIn(f"patch: waiting for clock, {B} was edited before\n", result.stdout)
+                self.assertEqual((root.read(B), root.read(C)), (text, former()[C]))
+                self.assertEqual(self.temporaries(root), [])
 
     def test_unknown_form_waits(self) -> None:
         # One line of b.js edited by hand: in an older form of CaramOS's, or in the owner's file, where the patch would
@@ -1076,6 +1126,16 @@ class KilledAnywhereTests(PatchCase):
         self.sweep(("--install", "OURS"), make, patch_files=patches() | RED)
 
     @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_install_over_a_form_known_by_its_checksum(self) -> None:
+        def make(ours: Path) -> FakeRoot:
+            root = self.root(self.owner_deb())
+            for target, text in (former() | {B: with_blocks(owner_text("b"))}).items():
+                root.write(target, text)
+            return root
+
+        self.sweep(("--install", "OURS"), make, patch_files=patches() | LISTED)
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
     def test_owners_update(self) -> None:
         self.sweep(("--install", str(self.update())), self.installed)
 
@@ -1168,8 +1228,11 @@ class RealFilesTests(PatchCase):
         lines = "".join(f"{name} {path} {package}\n" for package, rows in REAL_LINES.items() for name, path in rows)
         files = {
             path.relative_to(realfiles.PATCHES).as_posix(): path.read_text(encoding="utf-8")
-            for path in realfiles.PATCHES.glob("*/*/*.patch")
+            for pattern in ("*.patch", "*.1x-blocks")
+            for path in realfiles.PATCHES.glob(f"*/*/{pattern}")
         }
+        # Nobody keeps the older calendars of 1.x, so the machines below have one that the tests made.
+        files["lunar/6.6/calendar.js.1x-blocks"] += f"{realfiles.STAND_IN_SHA256}  a stand-in\n"
         return self.ours(lines=lines, patch_files=files)
 
     def test_real_patches_on_real_files(self) -> None:
@@ -1183,12 +1246,13 @@ class RealFilesTests(PatchCase):
             return {forms[i].path: realfiles.form_bytes(forms[i]) for i in ids}
 
         window, backgrounds, calendar, applet, password, tray, panel, nemo, ui, app = today
-        iso = patched(window, backgrounds, applet, password) | form("a0b92d13", "a62b1b23", "d0557a7f")
+        older_calendar = {calendar: realfiles.with_blocks(today[calendar].file.read_bytes())}
+        iso = patched(window, backgrounds, applet, password) | form("a0b92d13", "d0557a7f") | older_calendar
         machines: dict[str, dict[str, bytes]] = {
             "Mint 22.3": {},
             "1.5.4 ISO": iso,
             "1.5.4.12": iso | patched(panel, nemo),
-            "lunar mark orange": patched(applet) | form("93872e2a"),
+            "only the calendar": patched(applet) | older_calendar,
             "every file as today": patched(*today),
         }
         ours = self.ours_real()

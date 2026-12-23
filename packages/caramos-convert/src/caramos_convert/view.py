@@ -96,6 +96,7 @@ DPkg::Options {{ "--force-confdef"; "--force-confold"; }};
 LOOK = """\
 #clear APT::Install::Pre-Invoke;
 #clear AptCli::Hooks::Install;
+#clear AptCli::Hooks::Upgrade;
 """
 INSTALL = ("install", "--no-install-recommends")
 # A slow disk needs a minute for a whole download.

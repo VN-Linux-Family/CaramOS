@@ -332,6 +332,20 @@ class PackageTests(CheckCase):
         self.assertEqual([(one.code, one.detail) for one in found.problems], [("dpkg-broken", "dpkg-query: error")])
 
 
+class HookTests(CheckCase):
+    def test_no_program_of_the_computer_runs(self) -> None:
+        """What /etc/apt/apt.conf.d wants to be started around an install, an upgrade or a new list: a look is none."""
+        mark = self.tmp / "ran"
+        names = ("AptCli::Hooks::Install", "AptCli::Hooks::Upgrade", "AptCli::Hooks::Search", "APT::Install::Pre-Invoke",
+                 "APT::Update::Pre-Invoke", "APT::Update::Post-Invoke", "APT::Update::Post-Invoke-Success", "DPkg::Pre-Invoke",
+                 "DPkg::Post-Invoke", "DPkg::Pre-Install-Pkgs")
+        self.machine.write("/etc/apt/apt.conf.d/50hooks", "".join(f'{name} {{ "echo {name} >> {mark}"; }};\n' for name in names))
+        self.assertEqual(self.found(), [])
+        view = self.machine.view()
+        view.files(view.wanted("cinnamon")[0])
+        self.assertFalse(mark.exists(), mark.read_text(encoding="utf-8") if mark.exists() else "")
+
+
 class RoomTests(CheckCase):
     def test_too_full_for_the_lists(self) -> None:
         self.disks(10 * MIB)

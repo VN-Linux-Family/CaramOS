@@ -623,6 +623,8 @@ both	image	-	etc/dconf/db/local.d/03-caramos-clipboard-key	joined into 01-caramo
 xfce	image	-	etc/dconf/db/local.d/03-caramos-xfce-nm-applet	the network icon on Xfce is in the gschema override (2d, line 9)
 both	image	-	etc/xdg/autostart/caramos-theme.desktop	gone with caramos-theme-apply (2d, line 9)
 both	image	-	usr/bin/caramos-theme-apply	gone; the gschema override has its values (2d, line 9)
+# Phase 3, Task 7
+both	image	content	etc/profile.d/caramos-fcitx5.sh	sets what it set, but not while the computer is being converted from Linux Mint, nor for an account that keeps its own input method
 # xfce4-caramos-plugin and fcitx5 on Xfce
 xfce	image	content	usr/bin/caramos-hot-corner	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
 xfce	image	content	usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libcaramos-appname.so	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet

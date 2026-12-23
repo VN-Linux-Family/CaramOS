@@ -69,7 +69,7 @@ class ChangedPackagesTests(unittest.TestCase):
                 self.assertEqual(EVERYTHING, self.run_script("pull_request")[0])
 
     def test_a_push_and_a_run_by_hand_build_everything(self) -> None:
-        self.merge_of("README.md")
+        self.merge_of("docs/x.md")
         for event in ("push", "workflow_dispatch"):
             with self.subTest(event=event):
                 self.assertEqual((EVERYTHING, "", ""), self.run_script(event))

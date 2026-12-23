@@ -24,6 +24,14 @@ program, so the whole dialog was English. Its `vi.po` is a whole catalog, merged
 `xdg-desktop-portal-gtk.pot`, made from upstream's sources of the version Ubuntu ships (1.15.1): xgettext over the
 `.c` and `.ui` files of upstream's `po/POTFILES.in`.
 
+`copyq` holds the words of the Super+V list that CopyQ itself draws ("Type to search", `<IMAGE>`, "(3 lines)"). CopyQ
+is a Qt program and version 7.1 has no Vietnamese, so its `vi.po` is compiled to a Qt catalog
+(`usr/share/caramos-ota/copyq/translations/copyq_vi.qm`, `msgfmt --qt`), and
+`etc/X11/Xsession.d/86caramos-clipboard-words` gives CopyQ that folder (`COPYQ_TRANSLATION_PREFIX`). `msgctxt` is the
+class in CopyQ's sources. Not in `/usr/share/copyq/translations`: a later CopyQ brings a `copyq_vi.qm` of its own there,
+and dpkg would refuse to install it over ours. Upstream's catalog is not taken over whole, because it renames
+"&clipboard", the tab that keeps the history: the history kept so far would no longer show.
+
 `tools/caramos-ota-testkit.sh compile` (run by the package build) compiles every `po/<domain>/<lang>.po` to
 `usr/share/locale/<lang>/LC_MESSAGES/<domain>.mo`, which `debian/install` ships. Build dependency: `gettext`.
 

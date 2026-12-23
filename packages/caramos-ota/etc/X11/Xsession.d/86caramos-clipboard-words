@@ -1,0 +1,10 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS: CopyQ, which keeps and draws the Super+V list, has no Vietnamese: "Type to search" stood over the list on a
+# Vietnamese computer. CaramOS's small catalog of that list's words (po/copyq in caramos-ota) lies in this folder, and
+# CopyQ takes it in at its start when the session is in Vietnamese; every other language stays CopyQ's own. A folder
+# set before (in /etc/environment, say) stays.
+
+if [ -z "${COPYQ_TRANSLATION_PREFIX+set}" ]; then
+  COPYQ_TRANSLATION_PREFIX=/usr/share/caramos-ota/copyq/translations
+  export COPYQ_TRANSLATION_PREFIX
+fi

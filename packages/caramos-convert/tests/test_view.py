@@ -573,6 +573,22 @@ class SimulationTests(ViewCase):
         self.assertEqual((purge.installs, set(purge.removals)), ((), {"cinnamon", "mint-meta-cinnamon"}))
         self.assertLess(view.simulate(["old-player"], purge=True).disk_bytes, -4_000_000)
 
+    def test_installed_package_does_not_come_again(self) -> None:
+        """apt takes a package with another installed size for another build of the version. So the stand-in of a server
+        (aptrepo.py) has to say the size that the file says, as a real one does."""
+        control = self.tmp / "app/DEBIAN/control"
+        control.parent.mkdir(parents=True)
+        control.write_text("Package: app\nVersion: 1\nArchitecture: all\nMaintainer: x <x@example.org>\nInstalled-Size: 7\n"
+                           "Description: x\n", encoding="utf-8")
+        deb = self.tmp / "app.deb"
+        subprocess.run(["dpkg-deb", "--root-owner-group", "--build", str(control.parents[1]), str(deb)], check=True,
+                       capture_output=True)
+        self.machine.repositories[UBUNTU].add("app", deb=deb)
+        self.machine.publish()
+        self.machine.installed("app", fields="Installed-Size: 7\n")
+        simulation = self.view().simulate(["app"])
+        self.assertEqual((simulation.installs, simulation.upgrades, simulation.error), ((), (), ""))
+
     def test_candidate_is_what_would_come(self) -> None:
         """The person's pins count, so it is not always the newest."""
         self.machine.repositories[MINT].add("vlc", "3", fields="Homepage: https://mint\n")

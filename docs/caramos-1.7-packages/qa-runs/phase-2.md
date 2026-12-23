@@ -223,7 +223,7 @@ Lúc viết (00:00 UTC ngày 22/12), chưa tới giờ chạy theo lịch đầu
 
 Ghi ngày 23/12/2026, ở việc 12 của [plan-phase-2b.md](../plan-phase-2b.md). Phần 2b không có VM nào: mọi thứ dưới đây chạy trong CI, trên thư mục gốc giả và trên gói `.deb` thật dựng từ nhánh. Phần cần VM để lại cho 2e, ở cuối mục.
 
-**Còn một việc chưa xong: nửa sau của việc 9,** đọc 30 ISO cũ (1.0.1 tới 1.5.3.1) từ SourceForge. Công cụ đã xong ở #424. Anh đã đồng ý, việc đọc đang chạy từ chiều 23/12. Bảng checksum chưa có phần này, nên TC-MS-16 mới đạt một phần và chưa ký được.
+**Việc 9 đã xong phần cuối ngày 23/12:** đã đọc đủ 30 ISO cũ, từ 1.0.1 tới 1.5.3.1. Bảng checksum giờ có mọi ISO CaramOS đã phát hành, tới 1.6.0. Khi có ISO 1.7.0 thì thêm ISO đó vào bảng.
 
 ### CI của các việc 1–13
 
@@ -244,10 +244,11 @@ Mỗi PR chạy `pr-checks.yml` trên commit đầu của PR, kèm `desktop-piup
 | 10. Bộ chạy theo tài khoản | #342 | `1a8deff5` | `d3becf53` | [51094402142](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51094402142), piuparts [51094401990](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51094401990) | 12/12 |
 | 11. Chế độ chuyển tài khoản Mint | #370 | `afdb72e6` | `8e5fa4f0` | [51184418891](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51184418891), piuparts [51184419055](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51184419055) | 12/12 |
 | 12, nửa đầu. Việc còn lại của các thư viện | #394 | `f07c71aa` | `8d3f3675` | [51238453542](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51238453542), piuparts [51238453617](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51238453617), sweeps [51238453547](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51238453547), bảng [51238453714](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51238453714), apt repair [51238453746](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51238453746) | 15/15 |
+| 12, nửa sau. Biên bản này và tài liệu cho người làm tiếp | #439 | `17748288` | `c9505b81` | [51305148666](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51305148666), piuparts [51305148369](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51305148369), sweeps [51305148349](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51305148349), bảng [51305148466](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51305148466), apt repair [51305148401](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51305148401) | 12/12 |
 | 13. Bản vá tự áp lại sau mỗi lần Mint cập nhật | #352 | `fac12af7` | `4cfbed9d` | [51102016393](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51102016393), piuparts [51102016409](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51102016409), sweeps [51102016445](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51102016445) | 13/13 |
 | Test chạy bốn file cùng lúc | #396 | `49287e75` | `b874c571` | [51232944435](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51232944435), piuparts [51232944326](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51232944326), sweeps [51232944405](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51232944405), apt repair [51232944389](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51232944389) | 14/14 |
 
-Nửa sau của việc 12 là PR này. Link của nó điền khi PR có kết quả.
+Phần cuối của việc 9, bảng checksum từ các ISO cũ, là PR [#468](https://github.com/VN-Linux-Family/CaramOS/pull/468), cũng là PR ghi dòng này. Kết quả các lần chạy nằm ở mục Checks của PR.
 
 ### Từng test case và test chứng minh nó
 
@@ -266,7 +267,7 @@ Job `desktop-scripts` của `pr-checks.yml` chạy cả thư mục `packages/car
 | TC-MS-10 | đạt, với gói giả | `test_patches.py`: `test_ms10_remove_and_purge`; `test_divert.py`: lớp `RemovalTests`; các lớp `KilledAnywhereTests` | giết dpkg trước từng lệnh: `make test` chạy một phần, `diversion sweeps` chạy đủ |
 | TC-MS-11 | đạt | `test_edition_guard.py`, trên gói thật và file `info` thật của Mint 22.3 và CaramOS | luật sau khi duyệt #357 |
 | TC-MS-15 | đạt | `test_user_steps_snippet.py`: `test_ms15_order_and_override` | phần chạy thật trên máy: REG-16, REG-17, LAB-02 |
-| TC-MS-16 | **một phần** | `tools/build/tests/test_adoption_tables.py`: các test `test_ms16_*`, `test_adoption_inputs_current`; `test_lunar_forms.py`; `adoption tables` dựng lại cả bảng | mới có ISO 1.5.4 và 1.6.0 (hai bản mỗi số) và mọi bản caramos-ota; còn thiếu 30 ISO cũ, và ISO 1.7.0 khi có |
+| TC-MS-16 | đạt với mọi ISO đã phát hành | `tools/build/tests/test_adoption_tables.py`: các test `test_ms16_*`, `test_adoption_inputs_current`; `test_lunar_forms.py`; `adoption tables` dựng lại cả bảng | 34 ISO, từ 1.0.1 tới 1.6.0, và mọi bản caramos-ota. ISO 1.7.0 thêm vào khi có |
 | TC-RUN-01, phần CI | đạt | `test_user_steps.py`: `test_new_account_is_stamped`, `test_new_account_after_96_wrote_dconf` | |
 | TC-RUN-09, phần CI | đạt | `test_user_steps.py`: `test_no_dconf_update`, và lệnh `dconf` giả kiểm mọi lần gọi trong các test khác | |
 | TC-RUN-10, phần CI | đạt | `test_user_steps_snippet.py`: `test_up_to_date_login_starts_nothing`, `test_up_to_date_login_forks_nothing` | không chạy tiến trình nào; số ms đo trên VM |
@@ -278,8 +279,7 @@ Job `desktop-scripts` của `pr-checks.yml` chạy cả thư mục `packages/car
 ### Để lại cho 2e
 
 - **TC-RUN-01, 09, 10, 15 trên VM** cài từ ISO dựng từ gói: tài khoản mới, kể cả trên VM không có driver đồ họa; theo dõi `dconf update` suốt lúc đăng nhập; đo thời gian của `97caramos-user-steps`, mức cần đạt là dưới 200 ms; một bản thử có thêm bước mới.
-- **Cổng MS trên gói của ISO đó,** và TC-MS-16 sau khi đủ 30 ISO cũ.
-- **Ký giai đoạn 2** cần nửa sau của việc 9.
+- **Cổng MS trên gói của ISO đó,** và TC-MS-16 với ISO đó.
 
 ### Để lại cho 4b
 

@@ -6,12 +6,13 @@
 # keeps the content out, for the files of packages too.
 # <package>TAB<licence>, for the files of a package: the licence that its /usr/share/doc/<package>/copyright gives for
 # the source as a whole, or all it gives when there is none for the whole; read on 22/12/2026 in the 1.5.4 and Mint
-# 22.3 images, on 23/12/2026 in the 1.6.0 ones.
+# 22.3 images, on 23/12/2026 in the 1.6.0 and the older ones.
 #
 # Looked at and left out: firefox and thunderbird (Mint's builds have no copyright file), ubiquity-slideshow-mint (its
 # file names no licence), amd64-microcode and intel-microcode (partly not free), the extension
 # cinnamon-dynamic-wallpaper@TobiZog, mint-meta-codecs.desktop, Mint's mimeapps.list and /etc/default/alsa (nothing
-# says).
+# says). In the 1.0.x images also what came with Google Chrome, WPS Office (its Desktop entry and templates) and
+# ttf-mscorefonts-installer (contrib): not free, or nothing says.
 
 /etc/skel/.local/share/ice/*	-	a Firefox profile that Mint ships, with ids and times of the person who made it
 /boot/grub/themes/caramos/*	GPL-3+	CaramOS (LICENSE of this repository)
@@ -49,7 +50,9 @@
 /etc/skel/.themes/.gitkeep	GPL-3+	CaramOS
 /etc/skel/.xinputrc	GPL-3+	CaramOS
 /etc/skel/Desktop/caramos-app-center.desktop	GPL-3+	CaramOS
+/etc/skel/Desktop/mintinstall.desktop	GPL-2+	the entry of mintinstall, copied by migration v1_0_8
 /etc/skel/Desktop/nemo.desktop	GPL-2+	Nemo's entry, changed by CaramOS
+/etc/skel/Desktop/zalo.desktop	GPL-3+	CaramOS (hook 0300 up to 1.0.20), not Zalo's own
 /etc/systemd/system/caramos-*	GPL-3+	CaramOS
 /etc/systemd/system/earlyoom.service.d/caramos.conf	GPL-3+	CaramOS
 /etc/timezone	GPL-3+	CaramOS
@@ -79,6 +82,7 @@
 /usr/local/share/applications/thunar.desktop	GPL-2+	Thunar's entry, changed by CaramOS
 /usr/local/share/dbus-1/services/org.flameshot.Flameshot.service	GPL-3+	the service of flameshot, changed by CaramOS
 /usr/share/applications/mimeinfo.cache	index	made by update-desktop-database from the entries beside it
+/usr/share/applications/zalo.desktop	GPL-3+	CaramOS (hook 0300 up to 1.0.20), not Zalo's own
 /usr/share/caramos/*	GPL-3+	CaramOS
 /usr/share/cinnamon-background-properties/caramos.xml	GPL-3+	CaramOS
 /usr/share/cinnamon/applets/Cinnamenu@json/*	GPL-3	fredcw, jaszhix (plan-phase-2d.md, Task 5)

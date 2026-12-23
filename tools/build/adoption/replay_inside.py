@@ -24,6 +24,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import traceback
 import xml.etree.ElementTree as ElementTree
 from collections.abc import Collection, Iterable, Iterator
@@ -49,6 +50,8 @@ TIME = re.compile(r"^\d{4}-\d\d-\d\dT[0-9:.]+(?:Z|[+-]\d\d:\d\d) ")
 NOT_HERE = re.compile(r"^Skipping migration \S+: (?P<why>.*)$")
 # A line of the program's own: what a migration did to the watched files and to the account.
 NOTHING = "changed nothing"
+# What a row for NOTHING may need when the migration did not print a word and ran no command (it is never printed).
+SILENT = "said nothing"
 # The reason, in the list of explained lines, for one that only says what was done. It needs a change.
 DONE = "done"
 # What debian/rules builds and a tree from git does not have: the catalogs of caramos-ota's own programs.
@@ -70,6 +73,13 @@ PATH_IN_A_LINE = re.compile(r"(?:^|\s)(/[^\s]+?)[:;,.]*(?=\s|$)")
 BESIDE = {
     "20261218100000_app_center_desktop_icon": (  # the App Center since 1.4.0 (13/12/2026)
         "/usr/share/applications/caramos-app-center.desktop", "Icon=caramos-logo", "Icon=caramos-app-center"),
+}
+# What the upgrade of a package brings that a migration asks apt for, apt-get being a stub, where the migration looks for
+# the file and does the rest of its work only then: migration -> a file of the older package, the new file.
+BROUGHT = {
+    "20261124100000_show_desktop_button": (  # xfce4-caramos-plugin 1.1.0; 1.4.0 and 1.5.0 Xfce have an older one
+        "/usr/share/xfce4/panel/plugins/caramos-control-center.desktop",
+        "/usr/share/xfce4/panel/plugins/caramos-show-desktop.desktop"),
 }
 # Docker's own mounts, which nobody can replace, and none of which a migration writes.
 MOUNTED = ("/etc/hostname", "/etc/hosts", "/etc/resolv.conf")
@@ -95,7 +105,7 @@ class Row(NamedTuple):
     """An explained line: in the replay of which seeds, of which migration, which line, and why it is right. The first
     three with * for any characters. `needs`: a line that the same migration must have said in the same update, also one
     that needs no explanation itself (`run: ...`), or the row does not hold; "" for none. A row for `changed nothing`
-    always has one: the line that says why nothing changed."""
+    always has one: the line that says why nothing changed, or SILENT."""
 
     seeds: str
     who: str
@@ -122,27 +132,43 @@ class Watch:
     def __init__(self, root: Path, folders: Collection[str] = WATCHED,
                  leave: Collection[str] = ("__pycache__",)) -> None:
         self.root, self.folders, self.leave = root, folders, leave
-        self.seen: dict[str, tuple[tuple[int, ...], str]] = {}
+        self.seen: dict[str, tuple[tuple[int, ...] | None, str]] = {}
         self.changed()
 
     def changed(self) -> dict[str, str | None]:
         """Path -> checksum of each file and link that is new or has another content now; None for one that is gone."""
         before, now = self.seen, {}
-        for top in self.folders:
-            for folder, below, files in os.walk(self.root / top):
-                below[:] = [name for name in below if name not in self.leave]
-                for name in (*files, *below):
-                    path = Path(folder, name)
-                    info = path.lstat()
-                    if not (stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode)):
+        # After every migration, over some 14,000 files: text and scandir(), because a Path for each took half the time
+        # of a replay.
+        root = f"{self.root}".rstrip("/")
+        # The kernel's clock for files goes in steps of up to 10 ms, so a file changed just now may change again and look
+        # the same: its signs are not believed at the next look.
+        settled = time.time_ns() - 20_000_000
+        folders = [f"{root}/{top}" for top in self.folders]
+        while folders:
+            try:
+                entries = list(os.scandir(folders.pop()))
+            except OSError:  # not there, or no folder any more
+                continue
+            for entry in entries:
+                if entry.is_dir():
+                    if entry.name in self.leave:
                         continue
-                    signs = (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
-                    known = before.get(str(path))
-                    now[str(path)] = known if known and known[0] == signs else (signs, observe.checksum(path))
+                    if not entry.is_symlink():
+                        folders.append(entry.path)
+                        continue
+                info = entry.stat(follow_symlinks=False)
+                if not (stat.S_ISREG(info.st_mode) or stat.S_ISLNK(info.st_mode)):
+                    continue
+                signs = (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                path = entry.path[len(root):]
+                known = before.get(path)
+                now[path] = known if known and known[0] == signs else (
+                    signs if info.st_ctime_ns < settled else None, observe.checksum(Path(entry.path)))
         self.seen = now
         found: dict[str, str | None] = {path: None for path in before if path not in now}
         found |= {path: seen[1] for path, seen in now.items() if path not in before or before[path][1] != seen[1]}
-        return {f"/{Path(path).relative_to(self.root)}": content for path, content in sorted(found.items())}
+        return dict(sorted(found.items()))
 
 
 # --- what is said -------------------------------------------------------------------------------------------------
@@ -482,6 +508,9 @@ class Replay:
             if any(f"/{migration}/" in each for each in files) and (self.root / path[1:]).is_file():
                 lines = (self.root / path[1:]).read_text(encoding="utf-8").split("\n")
                 (self.root / path[1:]).write_text("\n".join(new if line == old else line for line in lines))
+        for migration, (older, brought) in BROUGHT.items():
+            if any(f"/{migration}/" in each for each in files) and (self.root / older[1:]).is_file():
+                (self.root / brought[1:]).touch()
         compile_schemas(self.root)
         self.watch.changed()  # all of this is no migration's work, nor what the last login wrote
         self.home.changed()
@@ -566,7 +595,7 @@ class Replay:
             log_info(message)
 
         def keep(who: str, said: list[str], changed: Collection[str]) -> None:
-            ran.heard[who] = list(dict.fromkeys(said))
+            ran.heard[who] = [SILENT] if said == [NOTHING] else list(dict.fromkeys(said))
             lines = [line for line in dict.fromkeys(said) if not is_applied(line, changed, self.root)]
             if lines:
                 ran.lines[who] = lines

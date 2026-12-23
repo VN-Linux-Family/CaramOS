@@ -1108,6 +1108,8 @@ class CommittedPackTests(unittest.TestCase):
         listed = iso_seed.file_owners.read_paths(iso_seed.TAKEOVER)
         named = {path for path in listed if path.startswith(("/etc/", "/usr/local/", "/usr/share/cinnamon/"))}
         named |= {"/var/lib/caramos-ota/migrations.json", "/var/lib/caramos-ota/state.json"}
+        # A program of 200 MB on the images of 1.0.x; explained-lines.tsv says what the replay makes of the stand-in.
+        named -= {"/usr/local/bin/Zalo.AppImage"}
         only = seed_pack.read_checksum_only(seed_pack.CHECKSUM_ONLY)
         for key in (key for key in self.seeds if not key.startswith("mint")):
             files = self.seeds[key].files

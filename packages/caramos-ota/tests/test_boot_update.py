@@ -6,20 +6,24 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import auto_update, cli, manifest
+from caramos_ota import auto_update, cli, handover, manifest, unfinished
 from caramos_ota.constants import EXIT_APT, EXIT_LATER, EXIT_PENDING, EXIT_REPO
 from caramos_ota.models import ReleaseInfo
+from caramos_ota_update import boot_guard
 from caramos_ota_update import cli as update_cli
 from caramos_ota_update import runner as runner_module
 from caramos_ota_update.registry import ANYTIME, NOBODY_LOGGED_IN, MigrationDescriptor
 from caramos_ota_update.runner import DEADLINE_ENV, MigrationRunner, MigrationsLeftForLater
+from test_unfinished import TYPING, cut_in_the_unpack, login_finds
 
 ROOT = Path(__file__).parents[1]
 
@@ -70,6 +74,14 @@ class StateCase(unittest.TestCase):
             mock.patch.object(auto_update, "log_warn"),
             mock.patch.object(auto_update, "log_error"),
             mock.patch("builtins.print"),
+            # Task 4's part of a start: nothing set aside, no handover begun (TypingFirstTests changes that).
+            mock.patch.object(auto_update, "live_session", return_value=False),
+            mock.patch.object(auto_update, "overlay_root", return_value=False),
+            mock.patch.object(unfinished, "ROOT", self.tmp / "root"),
+            mock.patch.object(auto_update, "handover_unfinished", return_value=False),
+            mock.patch.object(auto_update, "handover_begun", return_value=False),
+            mock.patch.object(auto_update, "finish_ended_handover", return_value=False),
+            mock.patch.object(cli, "repair_unfinished", side_effect=AssertionError("nothing to repair")),
         ]
         for patcher in patches:
             patcher.start()
@@ -279,6 +291,355 @@ class BootRunTests(StateCase):
                 auto_update.clear_boot_flag()
 
 
+def power(folder: Path, level: int | None) -> None:
+    """A laptop on battery at `level` percent; None: on mains."""
+
+    battery = folder / "BAT0"
+    battery.mkdir(parents=True, exist_ok=True)
+    values = {"type": "Battery", "scope": "System", "status": "Discharging" if level is not None else "Charging",
+              "capacity": str(level if level is not None else 100)}
+    for name, value in values.items():
+        (battery / name).write_text(f"{value}\n", encoding="utf-8")
+
+
+class TypingFirstTests(StateCase):
+    """A cut inside the handover's install left the files of the input method at <file>.caramos-adopt only (H15).
+    Whatever holds the update at this start, the login that follows finds them (TC-HO-32)."""
+
+    # name -> what is different at this start. Each one holds the update or part of it.
+    CASES = ("battery 30%", "battery 5%", "no room", "another migration, no network", "the last try failed",
+             "three starts used up", "automatic updates off", "apt busy", "apt's files gone", "a repair that raises",
+             "a repair that ends in an error", "no flag, only the handover")
+    # The repair itself waits here: under REPAIR_BATTERY, and while another program installs.
+    REPAIR_WAITS = ("battery 5%", "apt busy")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.root = self.tmp / "root"
+        self.events: list[str] = []
+        self.supply = self.tmp / "power_supply"
+        write_flag = auto_update.write_boot_flag
+        for patcher in (
+                mock.patch.object(auto_update, "handover_unfinished", return_value=True),
+                mock.patch.object(auto_update, "handover_begun", return_value=True),
+                mock.patch.object(auto_update, "POWER_SUPPLY", self.supply),
+                mock.patch.object(auto_update, "apt_busy", return_value=False),
+                mock.patch.object(auto_update, "wait_for_apt", side_effect=lambda: not auto_update.apt_busy()),
+                mock.patch.object(cli, "repair_unfinished", side_effect=self.repair),
+                mock.patch.object(auto_update, "write_boot_flag",
+                                  side_effect=lambda *a, **k: self.events.append("count") or write_flag(*a, **k)),
+                mock.patch.object(auto_update, "run_upgrade", side_effect=self.upgrade)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        auto_update.skip_reason.side_effect = self.skip
+        auto_update.wait_for_network.side_effect = self.network
+        self.repair_result: object = (False, {})
+        self.skip_result = None
+        self.has_network = True
+        self.upgrade_result = (0, "Update complete.\n")
+
+    def repair(self, *, downloaded_only: bool) -> tuple[bool, dict[str, str]]:
+        self.events.append(f"repair downloaded_only={downloaded_only}")
+        if isinstance(self.repair_result, BaseException):
+            raise self.repair_result
+        return self.repair_result
+
+    def skip(self, *_args, **_kwargs):
+        self.events.append("skip_reason")
+        return self.skip_result
+
+    def network(self, *_args, **_kwargs) -> bool:
+        self.events.append("network")
+        return self.has_network
+
+    def upgrade(self, *_args, **_kwargs):
+        self.events.append("upgrade")
+        return self.upgrade_result
+
+    def start(self, case: str) -> None:
+        """The computer starts after the cut, with `case`."""
+
+        subprocess.run(["rm", "-rf", "--", str(self.root), str(self.supply)], check=True)
+        cut_in_the_unpack(self.root)
+        power(self.supply, None)
+        auto_update.clear_boot_flag()
+        (self.tmp / "boot-update-gave-up").unlink(missing_ok=True)
+        auto_update.is_enabled.return_value = True
+        auto_update.apt_busy.return_value = False
+        self.state["available_update"] = dict(UPDATE)
+        self.state.pop(auto_update.STATUS_KEY, None)
+        self.repair_result, self.skip_result, self.has_network = (False, {}), None, True
+        self.upgrade_result = (0, "Update complete.\n")
+        self.messages.clear()
+        if case != "no flag, only the handover":
+            self.leave_flag()
+        if case == "battery 30%":
+            power(self.supply, 30)
+            self.skip_result = (auto_update.BATTERY, "on battery under 50%")
+        elif case == "battery 5%":
+            power(self.supply, 5)
+            self.skip_result = (auto_update.BATTERY, "on battery under 50%")
+        elif case == "no room":
+            self.skip_result = (auto_update.DISK, "/: 12 MiB free, 256 MiB needed")
+        elif case == "another migration, no network":
+            self.has_network = False
+        elif case == "the last try failed":
+            self.skip_result = (auto_update.FAILED_BEFORE, "the last automatic try of this update failed")
+        elif case == "three starts used up":
+            self.leave_flag(tries=auto_update.BOOT_TRIES)
+        elif case == "automatic updates off":
+            auto_update.is_enabled.return_value = False
+        elif case == "apt busy":
+            auto_update.apt_busy.return_value = True
+            self.skip_result = (auto_update.APT_BUSY, "APT or dpkg is busy")
+        elif case == "apt's files gone":
+            self.repair_result = (True, {})
+            self.upgrade_result = (EXIT_APT, "E: Unable to fetch some archives")
+        elif case == "a repair that raises":
+            self.repair_result = RuntimeError("broken module")
+        elif case == "a repair that ends in an error":
+            self.repair_result = (False, {})
+            self.upgrade_result = (1, "Error: Migration update failed.")
+        self.events.clear()
+
+    def test_typing_is_there_whatever_holds_the_step(self) -> None:
+        for case in self.CASES:
+            with self.subTest(case=case):
+                self.start(case)
+                auto_update.boot_run()
+                self.assertEqual(TYPING, login_finds(self.root))
+
+    def test_the_repair_runs_first(self) -> None:
+        for case in self.CASES:
+            with self.subTest(case=case):
+                self.start(case)
+                auto_update.boot_run()
+                if case in self.REPAIR_WAITS:
+                    self.assertNotIn("repair downloaded_only=True", self.events)
+                    continue
+                self.assertEqual("repair downloaded_only=True", self.events[0], self.events)
+                self.assertEqual(auto_update.boot_screen("vi", "handover"), self.messages[0])
+
+    def test_the_files_are_back_before_the_repair_begins(self) -> None:
+        # A repair that never ends (the unit's time limit stops it) or loses power leaves the files in place.
+        self.start("battery 30%")
+
+        def hangs(**_options):
+            self.assertEqual(TYPING, login_finds(self.root))
+            raise KeyboardInterrupt
+
+        cli.repair_unfinished.side_effect = hangs
+        with self.assertRaises(KeyboardInterrupt):
+            auto_update.first_repair()
+
+    def guards(self) -> list[threading.Thread]:
+        return [thread for thread in threading.enumerate() if thread.name == "caramos-ota-boot-guard"]
+
+    def test_the_guard_watches_during_the_repair(self) -> None:
+        # A package script's `systemctl start` of a unit after multi-user.target waits for this start itself: the
+        # guard lets it go, else nobody can log in until the time limit.
+        def repair(**_options):
+            seen.append(len(self.guards()))
+            if fails:
+                raise RuntimeError("dpkg")
+            return False, {}
+
+        for fails in (False, True):
+            with self.subTest(fails=fails):
+                self.start("battery 30%")
+                seen: list[int] = []
+                cli.repair_unfinished.side_effect = repair
+                auto_update.first_repair()
+                self.assertEqual([1], seen)
+                self.assertEqual([], self.guards())
+
+    def test_a_guard_that_fails_does_not_stop_the_repair(self) -> None:
+        stop = boot_guard.BootGuard.stop
+
+        def fails(name: str):
+            def call(guard, *_args, **_options) -> None:
+                if name == "stop":
+                    stop(guard)   # no thread stays for the other tests
+                raise RuntimeError(name)
+            return call
+
+        for name in ("__init__", "watch", "stop"):
+            with self.subTest(name=name), mock.patch.object(boot_guard.BootGuard, name, fails(name)):
+                self.start("battery 30%")
+                auto_update.first_repair()
+                self.assertIn("repair downloaded_only=True", self.events)
+                self.assertEqual(TYPING, login_finds(self.root))
+        with self.subTest("module"), mock.patch.dict(sys.modules, {"caramos_ota_update.boot_guard": None}):
+            self.start("battery 30%")
+            auto_update.first_repair()
+            self.assertIn("repair downloaded_only=True", self.events)
+
+    def test_live_and_overlay_write_nothing(self) -> None:
+        for name in ("live_session", "overlay_root"):
+            with self.subTest(name=name), mock.patch.object(auto_update, name, return_value=True):
+                self.start("battery 30%")
+                auto_update.first_repair()
+                self.assertEqual({}, login_finds(self.root))
+                self.assertEqual([], self.events)
+                self.assertEqual([], self.messages)
+
+    def test_nothing_unfinished_is_silent(self) -> None:
+        self.start("battery 30%")
+        auto_update.handover_unfinished.return_value = False
+        with mock.patch("subprocess.run", side_effect=AssertionError("a command ran")), \
+                mock.patch("subprocess.Popen", side_effect=AssertionError("a command ran")):
+            auto_update.first_repair()
+        self.assertEqual([], self.events)
+        self.assertEqual([], self.messages)
+        # The files come back all the same: a hand-made `apt install` may have been cut.
+        self.assertEqual(TYPING, login_finds(self.root))
+
+    def test_it_never_raises(self) -> None:
+        self.start("battery 30%")
+        for name in ("handover_unfinished", "live_session", "battery_low", "boot_message", "wait_for_apt"):
+            with self.subTest(name=name), mock.patch.object(auto_update, name, side_effect=RuntimeError(name)):
+                auto_update.first_repair()
+        with mock.patch.object(unfinished, "put_back", side_effect=RuntimeError("put_back")):
+            auto_update.first_repair()
+
+    def test_the_files_come_back_again_after_the_repair(self) -> None:
+        # The repair may end in a postrm that puts a file back, or remove nothing: what is still missing after it
+        # gets its copy too.
+        self.start("battery 30%")
+
+        def removes_a_copy(**_options):
+            (self.root / "etc/dconf/profile/user").unlink()
+            return False, {}
+
+        cli.repair_unfinished.side_effect = removes_a_copy
+        auto_update.first_repair()
+        self.assertEqual(TYPING, login_finds(self.root))
+
+
+class HandoverStateTests(unittest.TestCase):
+    """Whether a handover has begun and which of its packages dpkg has not configured."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: subprocess.run(["rm", "-r", str(self.tmp)], check=False))
+        self.dpkg: dict[str, tuple[str, str]] = {}
+        self.record: object = {"schema": 1, "release": "1.7.0.2", "without_meta": False,
+                               "asked": ["caramos-desktop-cinnamon=1.7.0.2-0caramos1"], "reinstall": []}
+        for patcher in (
+                mock.patch.object(handover, "begun", return_value=True),
+                mock.patch.object(handover, "begun_record", side_effect=lambda: self.record),
+                mock.patch.object(handover, "_states", side_effect=lambda names, root=Path("/"): {
+                    name: self.dpkg[name] for name in names if name in self.dpkg}),
+                mock.patch.object(handover.release_packages, "load", return_value=SimpleNamespace(
+                    with_this_release=frozenset({"caramos-settings-common", "caramos-settings-cinnamon",
+                                                 "caramos-settings-xfce", "caramos-branding",
+                                                 "caramos-desktop-cinnamon", "caramos-desktop-xfce"}))),
+                mock.patch.object(auto_update, "log_warn")):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def installed(self, **states: str) -> None:
+        names = ("caramos-settings-common", "caramos-settings-cinnamon", "caramos-branding",
+                 "caramos-desktop-cinnamon", "caramos-artwork")
+        self.dpkg = {name: (states.get(name.replace("-", "_"), "ii"), "1.7.0.2-0caramos1") for name in names}
+
+    def test_all_configured_is_not_unfinished(self) -> None:
+        self.installed()
+        self.assertFalse(auto_update.handover_unfinished())
+
+    def test_one_package_not_configured(self) -> None:
+        for name in ("caramos_artwork", "caramos_settings_common", "caramos_desktop_cinnamon"):
+            for abbreviation in ("iU", "iHR", "iF", "iW"):
+                with self.subTest(name=name, state=abbreviation):
+                    self.installed(**{name: abbreviation})
+                    self.assertTrue(auto_update.handover_unfinished())
+
+    def test_a_package_asked_for_and_not_there(self) -> None:
+        self.installed()
+        del self.dpkg["caramos-desktop-cinnamon"]
+        self.assertTrue(auto_update.handover_unfinished())
+        self.dpkg["caramos-desktop-cinnamon"] = ("un", "")
+        self.assertTrue(auto_update.handover_unfinished())
+
+    def test_the_other_edition_does_not_count(self) -> None:
+        self.installed()
+        self.dpkg["caramos-settings-xfce"] = ("un", "")
+        self.assertFalse(auto_update.handover_unfinished())
+
+    def test_a_record_of_another_form(self) -> None:
+        # An old or broken record: its names are not trusted, the packages dpkg left unfinished still count.
+        for record in (None, {"schema": 1}, {"schema": 1, "asked": "caramos-desktop-cinnamon"},
+                       {"schema": 1, "asked": [3, None, "-x", "caramos-desktop-cinnamon=1.7.0.1-0caramos1"]}):
+            with self.subTest(record=record):
+                self.record = record
+                self.installed()
+                del self.dpkg["caramos-desktop-cinnamon"]
+                self.assertEqual(isinstance(record, dict) and isinstance(record.get("asked"), list),
+                                 auto_update.handover_unfinished())
+                self.installed(caramos_settings_common="iU")
+                self.assertTrue(auto_update.handover_unfinished())
+
+    def test_not_begun(self) -> None:
+        handover.begun.return_value = False
+        self.installed(caramos_settings_common="iU")
+        self.assertFalse(auto_update.handover_unfinished())
+
+    def test_dpkg_cannot_tell(self) -> None:
+        with mock.patch.object(handover, "_states", side_effect=OSError("dpkg-query failed")):
+            self.assertTrue(auto_update.handover_unfinished())
+
+    def test_without_the_module_the_file_answers(self) -> None:
+        begun = self.tmp / "handover-begun"
+        with mock.patch.object(auto_update, "HANDOVER_BEGUN", begun), \
+                mock.patch.object(auto_update, "_load_handover", side_effect=ImportError("broken")):
+            self.assertFalse(auto_update.handover_begun())
+            self.assertFalse(auto_update.handover_unfinished())
+            begun.write_text("{}", encoding="utf-8")
+            self.assertTrue(auto_update.handover_begun())
+            self.assertTrue(auto_update.handover_unfinished())
+
+    def test_the_file_is_the_handovers(self) -> None:
+        self.assertEqual(handover.BEGUN, auto_update.HANDOVER_BEGUN)
+
+    def test_a_handover_that_ended_takes_its_record_away(self) -> None:
+        begun, done = self.tmp / "handover-begun", self.tmp / "done"
+        with mock.patch.object(handover, "BEGUN", begun), \
+                mock.patch("caramos_ota_update.seed.runs_on_packages", side_effect=lambda: done.exists()):
+            self.assertFalse(auto_update.finish_ended_handover())
+            begun.write_text("{}", encoding="utf-8")
+            self.assertFalse(auto_update.finish_ended_handover())
+            self.assertTrue(begun.exists())
+            done.touch()
+            self.assertTrue(auto_update.finish_ended_handover())
+            self.assertFalse(begun.exists())
+
+
+class BootRunHandoverTests(StateCase):
+    """The unit also starts for the handover's record alone."""
+
+    def test_a_begun_handover_goes_on_without_a_flag(self) -> None:
+        auto_update.handover_begun.return_value = True
+        with mock.patch.object(auto_update, "run_upgrade", return_value=(0, "")) as upgrade:
+            self.assertEqual(0, auto_update.boot_run())
+        upgrade.assert_called_once()
+
+    def test_an_ended_handover_ends_the_start(self) -> None:
+        auto_update.finish_ended_handover.return_value = True
+        with mock.patch.object(auto_update, "run_upgrade") as upgrade:
+            self.assertEqual(0, auto_update.boot_run())
+        upgrade.assert_not_called()
+        auto_update.finish_ended_handover.assert_called_once()
+        auto_update.handover_begun.assert_not_called()
+
+    def test_first_of_all_the_repair(self) -> None:
+        order = []
+        with mock.patch.object(auto_update, "first_repair", side_effect=lambda: order.append("first_repair")), \
+                mock.patch.object(auto_update, "read_boot_flag", side_effect=lambda *a: order.append("flag")), \
+                mock.patch.object(auto_update, "_waiting_update", side_effect=lambda **k: order.append("waiting")):
+            auto_update.boot_run()
+        self.assertEqual("first_repair", order[0])
+
+
 class StartConditionTests(unittest.TestCase):
     def test_open_desktops_do_not_count_at_a_start_and_apt_gets_a_minute(self) -> None:
         checks = {"live_session": False, "overlay_root": False, "ota_busy": False, "metered": False,
@@ -484,7 +845,6 @@ class CliTests(unittest.TestCase):
 class PackagingTests(unittest.TestCase):
     def test_the_unit_runs_before_anyone_can_log_in(self) -> None:
         service = unit(ROOT / "lib/systemd/system/caramos-ota-boot-update.service")
-        self.assertEqual([str(auto_update.BOOT_FLAG)], service["ConditionPathExists"])
         self.assertEqual(["!boot=casper"], service["ConditionKernelCommandLine"])
         self.assertEqual(["/usr/bin/caramos-ota --boot-update"], service["ExecStart"])
         before = " ".join(service["Before"]).split()
@@ -498,6 +858,14 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(["multi-user.target"], service["WantedBy"])
         minutes = int(service["TimeoutStartSec"][0].removesuffix("min"))
         self.assertGreater(minutes, auto_update.BOOT_MINUTES + 15)
+
+    def test_the_unit_starts_for_either_file(self) -> None:
+        # systemd: of the conditions with "|" one must hold, each of the others must.
+        service = unit(ROOT / "lib/systemd/system/caramos-ota-boot-update.service")
+        self.assertEqual([f"|{auto_update.BOOT_FLAG}", f"|{handover.BEGUN}"], service["ConditionPathExists"])
+        self.assertEqual(["/var/lib/caramos-ota/boot-update-pending", "/var/lib/caramos-ota/handover-begun"],
+                         [str(auto_update.BOOT_FLAG), str(handover.BEGUN)])
+        self.assertEqual(["!boot=casper"], service["ConditionKernelCommandLine"])
 
     def test_the_package_enables_it_and_never_starts_or_stops_it(self) -> None:
         rules = (ROOT / "debian/rules").read_text(encoding="utf-8")

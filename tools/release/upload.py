@@ -1,0 +1,1095 @@
+#!/usr/bin/env python3
+"""Every check before a CaramOS package goes to a PPA that a program can make (plan-phase-4a-release.md, Task 4).
+
+    upload.py FOLDER --ppa main|test [--n N] [--key KEY] [--check-only] [--known-patch-issue NUMBER]
+
+FOLDER is the package's folder below packages/ (`caramos-ota`, `veyon/4.11`). Exit 0: every check passed (with
+--check-only), or the package is already on the test PPA as it is; 1: refused, with every reason; 2: no answer from
+Launchpad or GitHub, or the program broke. Building and sending come with Task 15: until then a call without
+--check-only ends with exit 1, "not built yet".
+
+What is checked is the commit HEAD of the repository this file is in, never the working tree: the job is read from
+git, and the commands of checks 5 and 6 run in a tree exported with `git archive`. `--n N` is needed for the two
+stamped packages, caramos-ota and caramos-desktop, on the test PPA (their version is `<base>~test<N>-0caramos1`) and
+refused for every other upload. The checks, T: test PPA, M: main PPA (the table of the plan, Task 4):
+
+   1  T M  the version: no ~ on M (only opensc and captdriver may carry the one of their upstream number, never a
+           ~test); a stamped T is ~test<N> of this run, N from 1 without a leading zero; the first changelog entry is
+           not UNRELEASED
+   2  T M  the version is higher than every version of this source on that PPA, whatever its status
+   3  T M  HEAD is on GitHub: T on caramos-1.7-packages or main; M what the release's tag points to
+   4  T M  every required check run on HEAD ended with success (the last run of a name counts); T: also every
+           path-filtered one that ever ran on it. The runs of a pull request do not count: they checked its merge
+   5    M  tools/unconfirmed_copyright.py exits 0 in the exported tree
+   6  T M  caramos-artwork: tools/vendor.py check vendor exits 0 in the exported tree
+   7  T M  caramos-desktop needs caramos-artwork of this tree PUBLISHED; caramos-ota needs caramos-desktop of its
+           release (T: the same ~test<N>) PUBLISHED, on the same PPA
+   8  T M  caramos-desktop and caramos-ota: every package of the list is PUBLISHED at its version; M: the list is
+           that of this release
+   9    M  the test PPA has this source PUBLISHED, and its tested commit has the same source as HEAD
+  10  T    an unstamped package already on the test PPA at this version: "already there" when unchanged, else refused
+  11  T M  caramos-desktop: the daily check of the Cinnamon patches is green, younger than 24 hours and newer than
+           HEAD, and no issue of it is open; --known-patch-issue is the one way round, for an issue typed by its number
+
+GitHub is read without a login (60 requests an hour), so every address is asked once per run. Run with python3 -I;
+standard library only. The tests replace World: tests/test_upload.py.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import http.client
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves this folder out
+
+import ppa  # noqa: E402
+
+TOP = Path(__file__).resolve().parents[2]
+REPOSITORY = "VN-Linux-Family/CaramOS"
+GITHUB = f"https://api.github.com/repos/{REPOSITORY}/"
+USER_AGENT = "caramos-release-upload/1"
+TIMEOUT = 30
+MAX_BYTES = 20 * 1024 * 1024
+TRIES = 2
+PAUSE = 5
+PER_PAGE = 100
+MAX_PAGES = 30
+COMMAND_TIMEOUT = 1800  # seconds for checks 5 and 6
+
+STAMPED = ("caramos-ota", "caramos-desktop")
+# The two sources whose upstream number has a ~ (0.25.0~rc1-..., 0.2.1~git...): the only ~ on the main PPA.
+UPSTREAM_TILDE = ("opensc", "printer-driver-captdriver")
+OTA_CHANGELOG = "packages/caramos-ota/debian/changelog"
+DESKTOP_CHANGELOG = "packages/caramos-desktop/debian/changelog"
+PACKAGE_LIST = "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"
+TEST_BRANCHES = ("caramos-1.7-packages", "main")
+MAIN_BRANCH = "main"
+
+# The check runs that must be green, by the names GitHub gives them (test_required_names_are_in_the_workflows reads
+# the workflows). PR_CHECKS: every job of pr-checks.yml, the matrix included.
+PR_CHECKS = (
+    "caramos-ota tests + .deb (as root, like the ISO build)",
+    "caramos-ota source package, built like Launchpad",
+    "caramos-desktop source package, built like Launchpad + lintian",
+    "caramos-desktop packages in a fake root, without root",
+    "App Center tests as root (like the ISO build)",
+    "caramos-business .deb",
+    "caramos-convert .deb",
+    "caramos-gtk-trim .deb",
+    "caramos-ky-so .deb",
+    "xfce4-caramos-plugin .deb",
+    "caramos-convert in a fake root, without root",
+    "tools/qa tests",
+    "Build scripts syntax",
+)
+ISO_BUILDS = ("Build ISO cinnamon (dev)", "Build ISO xfce (dev)")
+# The workflows that run only when a commit touches their paths: file -> the name of its one job.
+PATH_FILTERED = {
+    "desktop-piuparts.yml": "caramos-desktop dependencies and piuparts install/purge (Cinnamon, Xfce)",
+    "apt-repair.yml": "real apt after a power cut, all cases",
+    "artwork.yml": "caramos-artwork source package, built like Launchpad + lintian, and its tests",
+    "adoption-tables.yml": "tables",
+    "diversion-sweeps.yml": "dpkg cut short at every command, all sweeps",
+}
+# The workflows with `workflow_dispatch`, which `gh workflow run` can start.
+BY_HAND = frozenset({"pr-checks.yml", "build.yml", *PATH_FILTERED})
+WORKFLOW_OF = {**{name: "pr-checks.yml" for name in PR_CHECKS}, **{name: "build.yml" for name in ISO_BUILDS},
+               **{name: file for file, name in PATH_FILTERED.items()}}
+GOOD_CONCLUSIONS = ("success", "neutral", "skipped", "cancelled")  # anything else that ended is a failure
+
+PATCH_WORKFLOW = "cinnamon-patches.yml"
+PATCH_ISSUE_TITLE = "Bản vá Cinnamon không còn áp được lên Cinnamon mới của Mint"
+PATCH_MAX_AGE = timedelta(hours=24)
+
+N_RE = re.compile(r"[1-9][0-9]*")
+REVISION_RE = re.compile(r"^(?P<release>.+)-0caramos(?P<k>[1-9][0-9]*)$")
+ENTRY_RE = re.compile(r"(?P<source>[a-z0-9][a-z0-9+.-]*) \((?P<version>[^()\s]+)\) (?P<distributions>[^;]+);")
+
+
+# ---- What the program talks to ---------------------------------------------------------------------------------
+
+class NoAnswer(Exception):
+    """GitHub gave no usable answer: exit 2, never "not there"."""
+
+
+class GitFailed(Exception):
+    """A git command ended with an error."""
+
+
+class NotConfirmed(Exception):
+    """The number was not typed, or there is no terminal: exit 1."""
+
+
+class Refused(Exception):
+    """The job cannot even be read: exit 1."""
+
+
+@dataclass
+class World:
+    """Everything the checks ask outside the repository's files; every function is replaced in the tests."""
+
+    launchpad: ppa.Fetch
+    github: Callable[[str], object]  # GET of GITHUB + path; None for 404 and 422 (not there)
+    git: Callable[..., str]           # git in the repository; GitFailed on an error
+    run: Callable[[list[str], Path], tuple[int, str]]
+    now: Callable[[], datetime]
+    ask: Callable[[str], str | None]  # None without a terminal
+    answers: dict = field(default_factory=dict, repr=False)  # each address once per run
+
+
+class Job(NamedTuple):
+    folder: str              # below packages/
+    source: str
+    version: str             # for a stamped test build <base>~test<N>-0caramos1
+    binaries: frozenset[str]
+    ppa: str                 # ppa.MAIN or ppa.TEST
+    n: str | None            # --n as typed
+    commit: str              # HEAD
+
+
+class Refusal(NamedTuple):
+    check: int
+    text: str
+
+
+def _github_get(path: str, *, sleep: Callable[[float], None] = time.sleep) -> object:
+    """One anonymous GET of the CaramOS repository's API; None for 404. No redirect is followed."""
+
+    url = GITHUB + path
+    problem = ""
+    for attempt in range(TRIES):
+        request = urllib.request.Request(url, headers={
+            "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": USER_AGENT})
+        try:
+            opener = urllib.request.build_opener(_NoRedirect)
+            with opener.open(request, timeout=TIMEOUT) as response:
+                deadline = time.monotonic() + TIMEOUT
+                chunks, size = [], 0
+                while chunk := response.read1(64 * 1024):
+                    size += len(chunk)
+                    if size > MAX_BYTES or time.monotonic() > deadline:
+                        raise NoAnswer(f"{url}: an answer larger than {MAX_BYTES} bytes or slower than {TIMEOUT} s")
+                    chunks.append(chunk)
+            try:
+                return json.loads(b"".join(chunks).decode("utf-8"))
+            except (UnicodeDecodeError, ValueError) as error:
+                raise NoAnswer(f"{url}: the answer is not JSON ({error})") from error
+        except urllib.error.HTTPError as error:
+            with error:
+                if error.code in (404, 422):  # 422: "No commit found for SHA"
+                    return None
+                if error.code in (403, 429) and error.headers.get("X-RateLimit-Remaining") == "0":
+                    reset = error.headers.get("X-RateLimit-Reset", "")
+                    when = datetime.fromtimestamp(int(reset), timezone.utc).isoformat() if reset.isdigit() else "later"
+                    raise NoAnswer(f"GitHub allows 60 requests an hour without a login; try again after {when}") \
+                        from error
+                if error.code < 500:
+                    raise NoAnswer(f"{url}: HTTP {error.code}") from error
+                problem = f"HTTP {error.code}"
+        except (OSError, http.client.HTTPException, ValueError) as error:
+            problem = f"{type(error).__name__}: {error}"
+        if attempt + 1 < TRIES:
+            sleep(PAUSE)
+    raise NoAnswer(f"{url}: no answer after {TRIES} tries ({problem})")
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+        raise NoAnswer(f"{req.full_url}: a redirect to {newurl}, not followed")
+
+
+def _git_process(top: Path, *args: str) -> subprocess.CompletedProcess:
+    """Every git call of this program. Neither git's environment (GIT_DIR) nor a replacement object (`git replace`)
+    may put other content under the commit id that was checked."""
+
+    environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    environment["GIT_NO_REPLACE_OBJECTS"] = "1"
+    return subprocess.run(["git", "-C", str(top), *args], capture_output=True, text=True, check=False,
+                          env=environment)
+
+
+def _git_in(top: Path) -> Callable[..., str]:
+    def run_git(*args: str) -> str:
+        try:
+            result = _git_process(top, *args)
+        except OSError as error:
+            raise GitFailed(f"git {' '.join(args)}: {error}") from error
+        if result.returncode != 0:
+            raise GitFailed(f"git {' '.join(args)}: {result.stderr.strip()[:300]}")
+        return result.stdout
+    return run_git
+
+
+def _run_command(command: list[str], cwd: Path) -> tuple[int, str]:
+    try:
+        result = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                timeout=COMMAND_TIMEOUT, check=False)
+    except (OSError, subprocess.SubprocessError) as error:
+        return 127, f"{type(error).__name__}: {error}"
+    return result.returncode, result.stdout
+
+
+def _ask_terminal(question: str) -> str | None:
+    if not sys.stdin.isatty():
+        return None
+    try:
+        return input(question)
+    except EOFError:
+        return None
+
+
+def real_world(top: Path) -> World:
+    return World(launchpad=ppa.fetch, github=_github_get, git=_git_in(top), run=_run_command,
+                 now=lambda: datetime.now(timezone.utc), ask=_ask_terminal)
+
+
+def _github(world: World, path: str) -> object:
+    key = ("github", path)
+    if key not in world.answers:
+        world.answers[key] = world.github(path)
+    return world.answers[key]
+
+
+def _launchpad(world: World) -> ppa.Fetch:
+    def get(url: str) -> bytes:
+        key = ("launchpad", url)
+        if key not in world.answers:
+            world.answers[key] = world.launchpad(url)
+        return world.answers[key]
+    return get
+
+
+def _pages(world: World, path: str, key: str | None = None) -> list[dict] | None:
+    """Every entry of a GitHub list, 100 a page, every page. `key`: the list inside an object (check_runs), whose
+    total_count must be what was read. None when GitHub does not know the thing (404 or 422 on the first page)."""
+
+    entries: list[dict] = []
+    separator = "&" if "?" in path else "?"
+    for number in range(1, MAX_PAGES + 1):
+        answer = _github(world, f"{path}{separator}per_page={PER_PAGE}&page={number}")
+        if answer is None and number == 1:
+            return None
+        total = None
+        if key is not None:
+            if not isinstance(answer, dict) or not isinstance(answer.get(key), list):
+                raise NoAnswer(f"{path}: the answer has no list {key!r}")
+            total = _total_count(path, answer)
+            answer = answer[key]
+        if not isinstance(answer, list) or not all(isinstance(entry, dict) for entry in answer):
+            raise NoAnswer(f"{path}: the answer is not a list of objects")
+        entries += answer
+        if len(answer) < PER_PAGE or (total is not None and len(entries) >= total):
+            if total is not None and len(entries) != total:
+                raise NoAnswer(f"{path}: {len(entries)} entries read, GitHub's total_count is {total}")
+            return entries
+    raise NoAnswer(f"{path}: more than {MAX_PAGES} pages")
+
+
+def _total_count(path: str, answer: dict) -> int:
+    total = answer.get("total_count")
+    if type(total) is not int:
+        raise NoAnswer(f"{path}: total_count is not a number: {total!r}")
+    return total
+
+
+def confirm(world: World, facts: str, number: str) -> None:
+    """Print the facts and ask to type `number`. Anything else, or no terminal, is NotConfirmed (exit 1)."""
+
+    print(facts)
+    answer = world.ask(f"Type {number} to go on, anything else stops: ")
+    if answer is None:
+        raise NotConfirmed(f"no terminal to type {number} in")
+    if answer.strip() != number:
+        raise NotConfirmed(f"{answer.strip()!r} is not {number}")
+
+
+# ---- The job ---------------------------------------------------------------------------------------------------
+
+def _git_show(top: Path, commit: str, path: str) -> str | None:
+    result = _git_process(top, "show", f"{commit}:{path}")
+    return result.stdout if result.returncode == 0 else None
+
+
+def _first_entry(text: str | None, label: str) -> re.Match:
+    match = ENTRY_RE.match(text or "")
+    if not match or not ppa.valid_version(match["version"]):
+        raise Refused(f"{label} does not start with a changelog entry")
+    return match
+
+
+def _real_version(text: str, label: str) -> str:
+    """The version of the first entry that is not a test build."""
+
+    for match in ENTRY_RE.finditer(text):
+        if match.start() == 0 or text[match.start() - 1] == "\n":
+            if "~test" not in match["version"]:
+                return match["version"]
+    raise Refused(f"{label} has no entry that is not a test build")
+
+
+def _export(top: Path, commit: str, paths: list[str], into: Path) -> None:
+    with tempfile.TemporaryDirectory(prefix="caramos-upload-archive-") as folder:
+        archive = Path(folder) / "tree.tar"
+        result = _git_process(top, "archive", "--format=tar", "-o", str(archive), commit, "--", *paths)
+        if result.returncode != 0:
+            raise Refused(f"git archive {commit} {' '.join(paths)}: {result.stderr.strip()[:300]}")
+        _untar(archive, into)
+
+
+def _untar(archive: Path, into: Path) -> None:
+    """Unpack an archive that `git archive` made of this repository (tar is much quicker than tarfile)."""
+
+    result = subprocess.run(["tar", "-x", "--no-same-owner", "-f", str(archive), "-C", str(into)],
+                            capture_output=True, text=True, check=False)
+    if result.returncode != 0:
+        raise Refused(f"cannot unpack the exported tree: {result.stderr.strip()[:300]}")
+
+
+def read_job(top: Path, folder: str, ppa_name: str, n: str | None, *, launchpad: ppa.Fetch = ppa.fetch) -> Job:
+    """The upload of packages/<folder> at HEAD, never the working tree. Refused when it cannot be read.
+
+    A folder without debian/changelog (fcitx5, opensc, veyon) says its source and version with `make print-version`
+    (run in an export of the folder); its binaries are those the main PPA's index names for that source. An empty `n`
+    is none: a Makefile hands over --n '$(N)' whether N is set or not."""
+
+    top = Path(top)
+    n = n or None
+    if ppa_name not in ppa.TARGET:
+        raise ValueError(f"not a CaramOS PPA: {ppa_name!r}")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9+.-]*(/[a-z0-9][a-z0-9+.~-]*)?", folder):
+        raise Refused(f"{folder!r} is not a package folder below packages/")
+    result = _git_process(top, "rev-parse", "--verify", "HEAD^{commit}")
+    commit = result.stdout.strip()
+    if result.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise Refused(f"{top} has no commit HEAD")
+    if f"packages/{folder}" in ppa._list_tool._submodules(top):
+        raise Refused(f"packages/{folder} is a submodule: it is released from its own repository")
+    base = f"packages/{folder}"
+    changelog = _git_show(top, commit, f"{base}/debian/changelog")
+    if changelog is not None:
+        entry = _first_entry(changelog, f"{base}/debian/changelog")
+        source, version = entry["source"], entry["version"]
+        control = _git_show(top, commit, f"{base}/debian/control") or ""
+        binaries = frozenset(re.findall(r"^Package:[ \t]*(\S+)[ \t]*$", control, re.MULTILINE))
+        if not binaries or not all(ppa.valid_name(name) for name in binaries):
+            raise Refused(f"{base}/debian/control names no binary package")
+    else:
+        if _git_show(top, commit, f"{base}/Makefile") is None:
+            raise Refused(f"{base} has neither debian/changelog nor a Makefile at HEAD")
+        with tempfile.TemporaryDirectory(prefix="caramos-upload-folder-") as tree:
+            _export(top, commit, [base], Path(tree))
+            try:
+                made = ppa._list_tool._made_folder(Path(tree), Path(tree) / base)
+            except ppa._list_tool.ToolError as error:
+                raise Refused(str(error)) from error
+        source, version = made.source, made.version
+        binaries = frozenset(name for name, (_, of) in ppa.index(ppa.MAIN, launchpad).items() if of == source)
+    if source in ppa._list_tool.NOT_ON_THE_PPA:
+        raise Refused(f"{source} is never on a PPA: it is given to people as a file")
+    if folder in STAMPED and ppa_name == ppa.TEST and n is not None and N_RE.fullmatch(n):
+        desktop = _git_show(top, commit, DESKTOP_CHANGELOG)
+        real = _real_version(desktop or "", DESKTOP_CHANGELOG)
+        match = REVISION_RE.match(real)
+        if not match or "~" in match["release"]:
+            raise Refused(f"{DESKTOP_CHANGELOG}: cannot read the release number from {real}")
+        version = f"{match['release']}~test{n}-0caramos1"
+    return Job(folder, source, version, binaries, ppa_name, n, commit)
+
+
+# ---- source_changed ----------------------------------------------------------------------------------------------
+
+def _logical_lines(text: str) -> list[list[str]]:
+    """The Makefile's lines, a line that ends with a backslash together with the lines it continues to."""
+
+    groups: list[list[str]] = []
+    current: list[str] = []
+    for line in text.splitlines():
+        current.append(line)
+        if not line.endswith("\\"):
+            groups.append(current)
+            current = []
+    if current:
+        groups.append(current)
+    return groups
+
+
+ASSIGNMENT_RE = re.compile(r"^(?:override\s+|export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?::::?=|:=|\?=|\+=|!=|=)")
+RULE_RE = re.compile(r"^([^\t#=:][^=:]*?)\s*::?(?!=)(.*)$")
+
+
+def _counts(name: str) -> bool:
+    return (name in ("VERSION", "PATCHES") or name.startswith(("UBUNTU_", "UPSTREAM_", "ORIG"))
+            or "SHA256" in name)
+
+
+def source_lines(text: str) -> list[str]:
+    """The lines of a Makefile that make the source: the assignments of VERSION, PATCHES, UBUNTU_*, UPSTREAM_*, ORIG*
+    and of names with SHA256 in them, continuation lines included; and the rule `source` with every rule of this file
+    that it needs, their recipes included. Another `upload` or a new `print-version` changes nothing here."""
+
+    assignments: list[str] = []
+    rules: dict[str, tuple[list[str], list[str]]] = {}  # target -> (lines, prerequisites)
+    order: list[str] = []
+    groups = _logical_lines(text)
+    index = 0
+    while index < len(groups):
+        group = groups[index]
+        index += 1
+        first = group[0]
+        assignment = ASSIGNMENT_RE.match(first)
+        if assignment:
+            if _counts(assignment[1]):
+                assignments += group
+            continue
+        rule = RULE_RE.match(first)
+        if not rule or first.startswith((".PHONY", "\t")):
+            continue
+        lines = list(group)
+        while index < len(groups) and (groups[index][0].startswith("\t") or not groups[index][0].strip()):
+            if groups[index][0].strip():
+                lines += groups[index]
+            index += 1
+        joined = " ".join(part.rstrip("\\") for part in group)
+        targets_part, _, prerequisites = RULE_RE.match(joined).group(1, 0, 2)
+        needs = [word for word in prerequisites.split(";")[0].split() if word != "|"]
+        for target in targets_part.split():
+            if target not in rules:
+                rules[target] = (lines, needs)
+                order.append(target)
+    wanted: list[str] = []
+    queue = ["source"] if "source" in rules else []
+    while queue:
+        target = queue.pop(0)
+        if target in wanted or target not in rules:
+            continue
+        wanted.append(target)
+        queue += rules[target][1]
+    kept: list[str] = []
+    seen_blocks: list[int] = []
+    for target in order:
+        if target in wanted and id(rules[target][0]) not in seen_blocks:
+            seen_blocks.append(id(rules[target][0]))
+            kept += rules[target][0]
+    return assignments + kept
+
+
+def _second_packages(world: World, folder: str, commits: tuple[str, ...]) -> set[str]:
+    """The subfolders of packages/<folder> that are packages of their own (a debian/changelog), at either commit."""
+
+    found: set[str] = set()
+    for commit in commits:
+        listing = world.git("ls-tree", "-r", "--name-only", commit, "--", f"packages/{folder}/")
+        for path in listing.splitlines():
+            parts = path.split("/")
+            # packages/<folder...>/<sub>/debian/changelog
+            depth = len(f"packages/{folder}".split("/"))
+            if len(parts) == depth + 3 and parts[-2:] == ["debian", "changelog"]:
+                found.add("/".join(parts[:depth + 1]) + "/")
+    return found
+
+
+def source_changed(world: World, folder: str, a: str, b: str) -> list[str]:
+    """The files of packages/<folder> that differ between commits a and b and can change what machines get."""
+
+    base = f"packages/{folder}"
+    names = [line for line in world.git("diff", "--name-only", "--no-renames", a, b, "--", base + "/").splitlines()
+             if line]
+    others = _second_packages(world, folder, (a, b))
+    changed = []
+    for path in names:
+        inside = path[len(base) + 1:]
+        if any(path.startswith(other) for other in others):
+            continue
+        if re.fullmatch(r"README[^/]*\.md", inside) or inside.startswith("tests/"):  # a README further down may ship
+            continue
+        if inside == "Makefile":
+            try:
+                before = world.git("show", f"{a}:{path}")
+                after = world.git("show", f"{b}:{path}")
+            except GitFailed:
+                changed.append(path)  # it came or went
+                continue
+            if source_lines(before) == source_lines(after):
+                continue
+        changed.append(path)
+    return changed
+
+
+def _tail(output: str, lines: int = 40) -> str:
+    return "\n".join(output.strip().splitlines()[-lines:])
+
+
+# ---- The checks --------------------------------------------------------------------------------------------------
+
+class _Checks:
+    """One run of every check of one job; every answer is kept in world.answers."""
+
+    def __init__(self, job: Job, world: World, stack: contextlib.ExitStack, known_patch_issue: str | None):
+        self.job, self.world, self.stack = job, world, stack
+        self.known_patch_issue = known_patch_issue
+        self.get = _launchpad(world)
+        self.main = job.ppa == ppa.MAIN
+        self.stamped = job.folder in STAMPED
+        self.where = ppa.TARGET[job.ppa]
+        self.refusals: list[Refusal] = []
+        self.warnings: list[str] = []
+        self._tree: Path | None = None
+        self.branch = MAIN_BRANCH if self.main else TEST_BRANCHES[0]
+
+    def refuse(self, check: int, text: str) -> None:
+        self.refusals.append(Refusal(check, text))
+
+    def show(self, path: str) -> str | None:
+        try:
+            return self.world.git("show", f"{self.job.commit}:{path}")
+        except GitFailed:
+            return None
+
+    def tree(self) -> Path:
+        """The whole repository at HEAD, exported once."""
+
+        if self._tree is None:
+            folder = Path(self.stack.enter_context(tempfile.TemporaryDirectory(prefix="caramos-upload-tree-")))
+            archive = folder / "tree.tar"
+            self.world.git("archive", "--format=tar", "-o", str(archive), self.job.commit)
+            tree = folder / "tree"
+            tree.mkdir()
+            _untar(archive, tree)
+            archive.unlink()
+            self._tree = tree
+        return self._tree
+
+    def in_clone(self, commit: str) -> bool:
+        try:
+            self.world.git("cat-file", "-e", f"{commit}^{{commit}}")
+        except GitFailed:
+            return False
+        return True
+
+    # ---- 1 ----
+    def check_version(self) -> None:
+        job = self.job
+        if self.stamped and not self.main:
+            if job.n is None:
+                self.refuse(1, f"{job.source} goes to the test PPA with --n N, the test number of this run")
+            elif not N_RE.fullmatch(job.n):
+                self.refuse(1, f"--n {job.n!r}: a whole number from 1 up, without a leading zero")
+            elif not re.fullmatch(r".+~test" + re.escape(job.n) + r"-0caramos1", job.version):
+                self.refuse(1, f"{job.version} is not ~test{job.n} of this run")
+        elif job.n is not None:
+            why = ("the main PPA takes no test number" if self.main
+                   else f"{job.source} goes to the test PPA with its own number")
+            self.refuse(1, f"--n {job.n}: {why}")
+        if self.main and "~test" in job.version:
+            self.refuse(1, f"{job.version} is a test build: it never goes to the main PPA")
+        elif self.main and "~" in (job.version.rpartition("-")[2] if job.source in UPSTREAM_TILDE else job.version):
+            self.refuse(1, f"{job.version} has a ~: no such number of {job.source} goes to the main PPA (only the "
+                           f"upstream number of {' and '.join(UPSTREAM_TILDE)} may have one)")
+        paths = [f"packages/{job.folder}/debian/changelog"]
+        if self.stamped and not self.main and DESKTOP_CHANGELOG not in paths:
+            paths.append(DESKTOP_CHANGELOG)  # it gives the stamped number
+        for path in paths:
+            match = ENTRY_RE.match(self.show(path) or "")  # a folder without debian/ has no such mark
+            if match and "UNRELEASED" in match["distributions"].split():
+                self.refuse(1, f"{path}: the first entry is UNRELEASED; the release gives it its number")
+
+    # ---- 2 and 10 ----
+    def entries(self, archive: str, source: str) -> list[ppa.Entry]:
+        return ppa.sources(archive, source, self.get)
+
+    def check_higher(self) -> None:
+        job = self.job
+        entries = self.entries(job.ppa, job.source)
+        if not self.main and not self.stamped and any(entry.version == job.version for entry in entries):
+            return  # check 10 answers for this number
+        higher = [entry for entry in entries if ppa.compare_versions(entry.version, job.version) >= 0]
+        if higher:
+            listed = ", ".join(f"{entry.version} ({entry.status})" for entry in higher)
+            self.refuse(2, f"{job.source} {job.version} is not higher than what {self.where} has had: {listed}. "
+                           "Launchpad never takes a number twice, also after a deletion")
+
+    def already(self) -> tuple[str | None, str | None]:
+        """Check 10: (the "already there" text, a refusal text)."""
+
+        job = self.job
+        if self.main or self.stamped:
+            return None, None
+        if not any(entry.version == job.version for entry in self.entries(job.ppa, job.source)):
+            return None, None
+        state, text = ppa.look(job.ppa, job.source, job.version, job.binaries, self.get)
+        if state is ppa.State.FAILED:
+            return None, f"{text}: give {job.source} a new number"
+        tested = ppa.tested_commit(job.ppa, job.source, job.version, self.get)
+        reason = self.differs(tested, check_folder_only=False)
+        if reason:
+            return None, f"{job.source} {job.version} is on {self.where} already, built from other content: " \
+                         f"{reason}. It needs a new number"
+        return f"{job.source} {job.version} is already there on {self.where} ({state.name}: {text}); " \
+               "nothing to send", None
+
+    def differs(self, tested: str | None, *, check_folder_only: bool) -> str | None:
+        """Why the source at `tested` is not the source at HEAD, or None."""
+
+        job = self.job
+        if tested is None:
+            return "its .changes has no line '* Commit:', so nobody knows what was tested (fail closed)"
+        if not self.in_clone(tested):
+            return f"the tested commit {tested} is not in this clone: git fetch origin {tested}"
+        if check_folder_only:
+            names = [line for line in self.world.git("diff", "--name-only", "--no-renames", tested, job.commit, "--",
+                                                     f"packages/{job.folder}/").splitlines() if line]
+        else:
+            names = source_changed(self.world, job.folder, tested, job.commit)
+        if names:
+            return f"tested at {tested}, these files differ at HEAD: {', '.join(names)}"
+        return None
+
+    # ---- 3 ----
+    def tag_commit(self, tag: str) -> str | None:
+        answer = _github(self.world, f"git/ref/tags/{urllib.parse.quote(tag, safe='')}")
+        for _ in range(3):
+            if answer is None:
+                return None
+            if not isinstance(answer, dict) or not isinstance(answer.get("object"), dict):
+                raise NoAnswer(f"git/ref/tags/{tag}: not a reference: {answer!r}"[:300])
+            target = answer["object"]
+            sha = target.get("sha")
+            if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+                raise NoAnswer(f"git/ref/tags/{tag}: no commit id")
+            if target.get("type") == "commit":
+                return sha
+            if target.get("type") != "tag":
+                return None
+            answer = _github(self.world, f"git/tags/{sha}")
+        raise NoAnswer(f"git/ref/tags/{tag}: a tag of a tag of a tag")
+
+    def release_and_tags(self) -> tuple[str | None, list[str]]:
+        ota = _first_entry(self.show(OTA_CHANGELOG), OTA_CHANGELOG)["version"]
+        match = REVISION_RE.match(ota)
+        if not match or "~" in match["release"]:
+            return None, []
+        release, k = match["release"], int(match["k"])
+        desktop = self.show(DESKTOP_CHANGELOG)
+        if desktop is not None:
+            other = REVISION_RE.match(_first_entry(desktop, DESKTOP_CHANGELOG)["version"])
+            if other:
+                k = max(k, int(other["k"]))
+        if k >= 2:
+            return release, [f"ota-{release}-{k}"]
+        return release, [f"v{release}", f"ota-{release}"]
+
+    def check_on_github(self) -> None:
+        job = self.job
+        if not self.main:
+            for branch in TEST_BRANCHES:
+                answer = _github(self.world, f"compare/{branch}...{job.commit}")
+                if answer is not None and not isinstance(answer, dict):
+                    raise NoAnswer(f"compare/{branch}...{job.commit}: not a comparison")
+                if answer is not None and answer.get("status") in ("identical", "behind"):
+                    self.branch = branch
+                    return
+            self.refuse(3, f"HEAD {job.commit} is on neither {' nor '.join(TEST_BRANCHES)} on GitHub: push it "
+                           "through a pull request first")
+            return
+        try:
+            release, tags = self.release_and_tags()
+        except Refused as error:
+            self.refuse(3, str(error))
+            return
+        if release is None:
+            self.refuse(3, f"{OTA_CHANGELOG}: no release number in its version")
+            return
+        seen = []
+        for tag in tags:
+            commit = self.tag_commit(tag)
+            if commit == job.commit:
+                return
+            seen.append(f"{tag} -> {commit}" if commit else f"{tag}: no such tag")
+        self.refuse(3, f"HEAD {job.commit} is not what the release's tag on GitHub points to ({'; '.join(seen)}). "
+                       "The tag comes first, and the upload is made from its commit")
+
+    # ---- 4 ----
+    def suite_events(self) -> dict[int, str]:
+        """Check suite -> what started its workflow run on HEAD (push, workflow_dispatch, pull_request)."""
+
+        path = f"actions/runs?head_sha={self.job.commit}"
+        events: dict[int, str] = {}
+        runs = _pages(self.world, path, "workflow_runs")
+        if runs is None:
+            raise NoAnswer(f"{path}: not there, although the commit is")
+        for run in runs:
+            suite, event = run.get("check_suite_id"), run.get("event")
+            if type(suite) is not int or not isinstance(event, str):
+                raise NoAnswer(f"{path}: a workflow run without a check suite or an event")
+            events[suite] = event
+        return events
+
+    def check_runs(self) -> None:
+        job = self.job
+        runs = _pages(self.world, f"commits/{job.commit}/check-runs?filter=all", "check_runs")
+        if runs is None:
+            self.refuse(4, f"GitHub does not know HEAD {job.commit}, so it has no check runs: push it through a "
+                           "pull request first")
+            return
+        events = self.suite_events()
+        last: dict[str, dict] = {}
+        of_a_pull_request: set[str] = set()
+        for run in runs:
+            name, number, suite = run.get("name"), run.get("id"), run.get("check_suite")
+            suite = suite.get("id") if isinstance(suite, dict) else None
+            if not isinstance(name, str) or type(number) is not int or type(suite) is not int:
+                raise NoAnswer(f"commits/{job.commit}/check-runs: a check run without a name, an id or a check suite")
+            if suite not in events and name in WORKFLOW_OF:
+                raise NoAnswer(f"commits/{job.commit}/check-runs: {name} belongs to no workflow run that GitHub lists")
+            if events.get(suite) == "pull_request":
+                of_a_pull_request.add(name)
+                continue
+            if name not in last or number > last[name]["id"]:
+                last[name] = run
+        required = list(PR_CHECKS)
+        if self.main:
+            required += list(ISO_BUILDS) + list(PATH_FILTERED.values())
+        else:  # one that never ran on HEAD is let through; one that did has to be green, not running again or skipped
+            required += [name for name in PATH_FILTERED.values() if name in last]
+        problems = []
+        for name in required:
+            run = last.get(name)
+            if run is None and name in of_a_pull_request:
+                problems.append((name, "only checked as part of a pull request, which is its merge with the base and "
+                                       "not this commit"))
+            elif run is None:
+                problems.append((name, "no run on this commit"))
+            elif run.get("status") != "completed":
+                problems.append((name, f"still {run.get('status')}"))
+            elif run.get("conclusion") != "success":
+                problems.append((name, f"{run.get('conclusion')}, {run.get('html_url')}"))
+        for name, run in sorted(last.items()):
+            if name in required or run.get("status") != "completed" or run.get("conclusion") in GOOD_CONCLUSIONS:
+                continue
+            self.warnings.append(f"check 4: {name}: {run.get('conclusion')}, {run.get('html_url')} "
+                                 "(not a required check)")
+        if not problems:
+            return
+        lines = [f"  {name}: {why}" for name, why in problems]
+        commands = []
+        for file in dict.fromkeys(WORKFLOW_OF[name] for name, _ in problems):
+            if file in BY_HAND:
+                commands.append(f"  gh workflow run {file} -R {REPOSITORY} --ref {self.branch}")
+            else:
+                commands.append(f"  .github/workflows/{file} cannot be started by hand: a commit on {self.branch} "
+                                "that touches its paths starts it")
+        self.refuse(4, f"check runs on HEAD {job.commit} that are not green:\n" + "\n".join(lines)
+                    + "\nStart them on HEAD, wait, and run this again. They run on the tip of "
+                    f"{self.branch}: when HEAD is not the tip, upload from the tip.\n" + "\n".join(commands))
+
+    # ---- 5 and 6 ----
+    def check_commands(self) -> None:
+        job = self.job
+        if self.main:
+            code, output = self.world.run(["python3", "-I", "tools/unconfirmed_copyright.py"], self.tree())
+            if code != 0:
+                self.refuse(5, f"tools/unconfirmed_copyright.py exits {code}: a picture whose source is not "
+                               f"confirmed is in the release\n{_tail(output)}")
+        if job.source == "caramos-artwork":
+            folder = self.tree() / "packages" / job.folder
+            code, output = self.world.run(["python3", "-I", "tools/vendor.py", "check", "vendor"], folder)
+            if code != 0:
+                self.refuse(6, f"caramos-artwork: tools/vendor.py check vendor exits {code}: its content changed "
+                               f"without a new number in debian/content-history\n{_tail(output)}")
+
+    # ---- 7 ----
+    def binaries_of(self, folder: str) -> frozenset[str]:
+        control = self.show(f"packages/{folder}/debian/control") or ""
+        return frozenset(re.findall(r"^Package:[ \t]*(\S+)[ \t]*$", control, re.MULTILINE))
+
+    def needs_published(self, source: str, version: str, folder: str) -> None:
+        state, text = ppa.look(self.job.ppa, source, version, self.binaries_of(folder), self.get)
+        if state is not ppa.State.PUBLISHED:
+            self.refuse(7, f"{self.job.source} needs {source} {version} PUBLISHED on {self.where} first, "
+                           f"so that no machine gets it without what it depends on: {state.name}: {text}")
+
+    def check_order(self) -> None:
+        job = self.job
+        if job.source == "caramos-desktop":
+            artwork = self.show("packages/caramos-artwork/debian/changelog")
+            if artwork is None:
+                self.refuse(7, "packages/caramos-artwork/debian/changelog is not in HEAD")
+                return
+            self.needs_published("caramos-artwork", _first_entry(artwork, "caramos-artwork")["version"],
+                                 "caramos-artwork")
+        elif job.source == "caramos-ota":
+            if self.main:
+                desktop = _first_entry(self.show(DESKTOP_CHANGELOG), DESKTOP_CHANGELOG)["version"]
+                mine, theirs = REVISION_RE.match(job.version), REVISION_RE.match(desktop)
+                if not mine or not theirs or mine["release"] != theirs["release"]:
+                    self.refuse(7, f"caramos-ota {job.version} and caramos-desktop {desktop} are not of one "
+                                   "release number")
+                    return
+            else:
+                desktop = job.version  # the same ~test<N>
+            self.needs_published("caramos-desktop", desktop, "caramos-desktop")
+
+    # ---- 8 ----
+    def listed(self) -> dict[str, str]:
+        text = self.show(PACKAGE_LIST)
+        try:
+            listed = ppa._list_tool.rp.parse(json.loads(text or ""))
+        except (ValueError, RecursionError, ppa._list_tool.rp.ReleasePackagesError) as error:
+            raise Refused(f"{PACKAGE_LIST} at HEAD: {error}") from error
+        packages = dict(listed.versions)
+        if not packages:
+            raise Refused(f"{PACKAGE_LIST} at HEAD names no package")
+        if self.main and listed.release != (release := self.release_and_tags()[0]):
+            raise Refused(f"{PACKAGE_LIST} at HEAD is the list of release {listed.release}, and caramos-ota's "
+                          f"changelog is at {release or 'no release number'}")
+        if self.main:
+            return packages
+        tool = ppa._list_tool
+        try:
+            return tool.raised(packages, tool.repository_versions(self.tree(), {}))
+        except tool.ToolError as error:
+            raise Refused(f"the list as the stamp writes it: {error}") from error
+
+    def check_list(self) -> None:
+        job = self.job
+        if job.source not in STAMPED:
+            return
+        try:
+            packages = self.listed()
+        except Refused as error:
+            self.refuse(8, str(error))
+            return
+        main = ppa.index(ppa.MAIN, self.get)
+        test = ppa.index(ppa.TEST, self.get) if not self.main else {}
+        missing = []
+        for name, version in sorted(packages.items()):
+            offered = main.get(name, (None,))[0]
+            if self.main:
+                if offered != version:
+                    missing.append(f"{name} {version} (the main PPA offers {offered or 'nothing'})")
+                continue
+            if any(number is not None and ppa.compare_versions(number, version) >= 0
+                   for number in (offered, test.get(name, (None,))[0])):
+                continue
+            missing.append(f"{name} {version} (main: {offered or 'nothing'}, test: "
+                           f"{test.get(name, (None,))[0] or 'nothing'})")
+        if missing:
+            where = "the main PPA" if self.main else "the main or the test PPA"
+            self.refuse(8, f"the release's list names packages that machines are not offered on {where} yet; "
+                           "they go up first: " + "; ".join(missing))
+
+    # ---- 9 ----
+    def check_tested(self) -> None:
+        job = self.job
+        if not self.main:
+            return
+        if not job.binaries:
+            self.refuse(9, f"the main PPA's index names no binary of {job.source}, and packages/{job.folder} names "
+                           "none itself: nobody can say whether all of them were built and tested")
+            return
+        if self.stamped:
+            match = REVISION_RE.match(job.version)
+            if not match:
+                self.refuse(9, f"{job.version}: no release number to look for on the test PPA")
+                return
+            pattern = re.compile(re.escape(match["release"]) + r"~test([1-9][0-9]*)-0caramos1")
+            numbers = [(int(found[1]), entry.version) for entry in self.entries(ppa.TEST, job.source)
+                       if (found := pattern.fullmatch(entry.version))]
+            if not numbers:
+                self.refuse(9, f"{job.source} {match['release']} was never on {ppa.TARGET[ppa.TEST]}: "
+                               "every upload goes through the test PPA first")
+                return
+            tested_version = max(numbers)[1]
+        else:
+            tested_version = job.version
+        state, text = ppa.look(ppa.TEST, job.source, tested_version, job.binaries, self.get)
+        if state is not ppa.State.PUBLISHED:
+            self.refuse(9, f"{job.source} {tested_version} is not PUBLISHED on {ppa.TARGET[ppa.TEST]}, so it was "
+                           f"not tested: {state.name}: {text}")
+            return
+        tested = ppa.tested_commit(ppa.TEST, job.source, tested_version, self.get)
+        reason = self.differs(tested, check_folder_only=self.stamped)
+        if reason:
+            self.refuse(9, f"{job.source}: what goes to the main PPA is not what was tested as {tested_version}: "
+                           f"{reason}")
+
+    # ---- 11 ----
+    def check_patches(self) -> None:
+        job = self.job
+        if job.source != "caramos-desktop":
+            return
+        command = f"gh workflow run {PATCH_WORKFLOW} -R {REPOSITORY} --ref {MAIN_BRANCH}"
+        answer = _github(self.world, f"actions/workflows/{PATCH_WORKFLOW}/runs?status=completed&per_page=100&page=1")
+        runs = answer.get("workflow_runs") if isinstance(answer, dict) else None
+        if not isinstance(runs, list) or not all(isinstance(run, dict) for run in runs):
+            raise NoAnswer(f"the runs of {PATCH_WORKFLOW}: not a list")
+        if len(runs) != min(_total_count(PATCH_WORKFLOW, answer), PER_PAGE):  # the newest page is enough, but whole
+            raise NoAnswer(f"the runs of {PATCH_WORKFLOW}: {len(runs)} read, total_count is {answer['total_count']}")
+        newest = max(runs, key=lambda run: (str(run.get("run_started_at")), run.get("id") or 0), default=None)
+        now = self.world.now()
+        committed = datetime.fromisoformat(self.world.git("show", "-s", "--format=%cI", job.commit).strip())
+        problems = []
+        started = None
+        if newest is None:
+            problems.append(f"{PATCH_WORKFLOW} has no finished run")
+        else:
+            try:
+                started = datetime.fromisoformat(str(newest.get("run_started_at")).replace("Z", "+00:00"))
+            except ValueError as error:
+                raise NoAnswer(f"the newest run of {PATCH_WORKFLOW}: no start time") from error
+            if started > now:
+                raise NoAnswer(f"the newest run of {PATCH_WORKFLOW} began {started.isoformat()}, later than now "
+                               f"({now.isoformat()}): is this computer's clock right?")
+            if now - started > PATCH_MAX_AGE:
+                problems.append(f"its newest finished run began {started.isoformat()}, more than 24 hours ago")
+        known = self.known_patch_issue
+        # A typed issue stands in for a red run, not for one that was stopped before it tried the patches.
+        if newest is not None and newest.get("conclusion") not in (("success",) if known is None
+                                                                   else ("success", "failure")):
+            problems.append(f"its newest finished run is {newest.get('conclusion')}: {newest.get('html_url')}")
+        if known is None:
+            if started is not None and started <= committed:
+                problems.append(f"its newest finished run began {started.isoformat()}, before HEAD was committed "
+                                f"({committed.isoformat()})")
+        if problems:
+            self.refuse(11, f"the Cinnamon patches against Mint's newest Cinnamon (CIN-01): {'; '.join(problems)}. "
+                            f"Start a run: {command}")
+        issues = _pages(self.world, "issues?state=open")
+        if issues is None:
+            raise NoAnswer("issues?state=open: this repository always has a list of issues")
+        open_issues = [issue for issue in issues
+                       if issue.get("title") == PATCH_ISSUE_TITLE and "pull_request" not in issue]
+        if known is None:
+            for issue in open_issues:
+                self.refuse(11, f"issue #{issue.get('number')} '{PATCH_ISSUE_TITLE}' is open: "
+                                f"{issue.get('html_url')}. Fix the patches, or, on the day a fix has to go out, "
+                                f"--known-patch-issue {issue.get('number')}")
+            return
+        others = [issue for issue in open_issues if str(issue.get("number")) != known]
+        for issue in others:
+            self.refuse(11, f"issue #{issue.get('number')} '{PATCH_ISSUE_TITLE}' is open too: {issue.get('html_url')}")
+        if not re.fullmatch(r"[1-9][0-9]*", known):
+            self.refuse(11, f"--known-patch-issue {known!r} is not an issue number")
+            return
+        issue = _github(self.world, f"issues/{known}")
+        if not isinstance(issue, dict) or issue.get("title") != PATCH_ISSUE_TITLE or issue.get("state") != "open":
+            self.refuse(11, f"--known-patch-issue {known}: not an open issue '{PATCH_ISSUE_TITLE}'")
+            return
+        if problems:
+            return
+        if self.refusals:
+            self.refuse(11, f"--known-patch-issue {known} is asked only when every other check passes")
+            return
+        facts = (f"Issue #{known}: {issue.get('title')}\n{issue.get('html_url')}\n"
+                 f"The newest finished run of {PATCH_WORKFLOW} began {started.isoformat()}, conclusion: "
+                 f"{newest.get('conclusion')}.\n")
+        if newest.get("conclusion") != "success":
+            facts += "CaramOS's patches are not known to apply to Mint's newest Cinnamon.\n"
+        if started <= committed:
+            facts += (f"That run began before HEAD was committed ({committed.isoformat()}): nobody has tried the "
+                      "patches of this commit.\n")
+        facts += f"{job.source} {job.version} goes to {self.where} although this issue is open."
+        try:
+            confirm(self.world, facts, known)
+        except NotConfirmed as error:
+            self.refuse(11, f"--known-patch-issue {known} not confirmed: {error}")
+
+    def run(self) -> None:
+        self.check_version()
+        _, refusal = self.already()
+        if refusal:
+            self.refuse(10, refusal)
+        self.check_higher()
+        self.check_on_github()
+        self.check_runs()
+        self.check_commands()
+        self.check_order()
+        self.check_list()
+        self.check_tested()
+        self.check_patches()  # last: it may ask to type a number
+        self.refusals.sort(key=lambda refusal: refusal.check)
+
+
+def refusals(job: Job, world: World, *, known_patch_issue: str | None = None) -> list[Refusal]:
+    """Every reason not to upload this job, in the order of the checks; warnings are printed and refuse nothing."""
+
+    with contextlib.ExitStack() as stack:
+        checks = _Checks(job, world, stack, known_patch_issue)
+        checks.run()
+    for warning in checks.warnings:
+        print(f"warning: {warning}")
+    return checks.refusals
+
+
+def already_there(job: Job, world: World) -> str | None:
+    """Check 10: the text "already there" when an unstamped package is on the test PPA at this version, unchanged.
+    None with a test number, which no such package takes: check 1 says so."""
+
+    if job.n is not None:
+        return None
+    with contextlib.ExitStack() as stack:
+        text, _ = _Checks(job, world, stack, None).already()
+    return text
+
+
+# ---- The command line ----------------------------------------------------------------------------------------------
+
+def main(argv: list[str] | None = None, *, world: World | None = None, top: Path = TOP) -> int:
+    parser = argparse.ArgumentParser(prog="upload.py", description=__doc__.split("\n\n")[0])
+    parser.add_argument("folder", help="the package's folder below packages/, e.g. caramos-ota or veyon/4.11")
+    parser.add_argument("--ppa", required=True, choices=sorted(ppa.ON_COMMAND_LINE))
+    parser.add_argument("--n", help="the test number: caramos-ota and caramos-desktop on the test PPA only")
+    parser.add_argument("--key", help="the signing key (Task 15)")
+    parser.add_argument("--check-only", action="store_true", help="the checks only; nothing is built or sent")
+    parser.add_argument("--known-patch-issue", metavar="NUMBER",
+                        help="caramos-desktop: go on although this issue of the Cinnamon patches is open")
+    args = parser.parse_args(argv)
+    world = world or real_world(top)
+    archive = ppa.ON_COMMAND_LINE[args.ppa]
+    try:
+        job = read_job(top, args.folder, archive, args.n, launchpad=_launchpad(world))
+        text = already_there(job, world)
+        if text:
+            print(text)
+            return 0
+        found = refusals(job, world, known_patch_issue=args.known_patch_issue)
+    except Refused as error:
+        print(f"upload.py: refused: {error}", file=sys.stderr)
+        return 1
+    except (ppa.PpaError, NoAnswer) as error:
+        print(f"upload.py: no answer: {error}", file=sys.stderr)
+        return 2
+    except Exception as error:  # a broken program never says "go on"
+        print(f"upload.py: unexpected {type(error).__name__}: {error}", file=sys.stderr)
+        return 2
+    if found:
+        print(f"{job.source} {job.version} does not go to {ppa.TARGET[archive]}:")
+        for refusal in found:
+            print(f"check {refusal.check}: {refusal.text}")
+        return 1
+    if args.check_only:
+        print(f"{job.source} {job.version} for {ppa.TARGET[archive]}: every check passed (HEAD {job.commit})")
+        return 0
+    print(f"{job.source} {job.version}: every check passed, but upload.py does not build or send yet "
+          "(not built yet; plan-phase-4a-release.md Task 15)")
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

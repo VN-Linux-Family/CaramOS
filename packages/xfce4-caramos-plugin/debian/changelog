@@ -1,4 +1,4 @@
-xfce4-caramos-plugin (2.21.0) UNRELEASED; urgency=medium
+xfce4-caramos-plugin (2.21.0) noble; urgency=medium
 
   * Launcher: the icons of its home view are read in time before the first
     opening after a login or a change of look, which is more than twice as
@@ -19,7 +19,7 @@ xfce4-caramos-plugin (2.21.0) UNRELEASED; urgency=medium
     look gets its strip again at the new width (session.py strip-width of
     CaramOS Looks), a second after the last change.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 01:45:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 21:00:00 +0700
 
 xfce4-caramos-plugin (2.20.0) noble; urgency=medium
 

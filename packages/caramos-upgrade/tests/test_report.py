@@ -1,0 +1,88 @@
+"""report.py: what a person reads, in both languages, for every way in which the stages can end."""
+
+from __future__ import annotations
+
+import re
+import unittest
+
+from caramos_upgrade import rehearse, report, texts
+from caramos_upgrade.stages import Report
+
+NUMBERS = {"before": 5, "upgrade": 900, "finish": 60, "accounts": 10, "written": 9_000_000_000, "used": 9_100_000_000, "least": 1}
+
+
+def text(lang: str, **values: object) -> str:
+    return "\n".join(report.lines(lang, Report(**{"upgrades": 10, "installs": 5, "download": 2_650_000_000,
+                                                  "growth": 3_000_000_000, **values})))
+
+
+class ReportTests(unittest.TestCase):
+    def assert_readable(self, said: str) -> None:
+        self.assertNotRegex(said, r"[{}]|None|  [.,]")
+
+    def test_well(self) -> None:
+        said = text("vi", stage="rehearse", numbers=NUMBERS)
+        self.assert_readable(said)
+        self.assertIn("mất 16 phút, dùng tạm khoảng 9,0 GB", said)
+        self.assertTrue(said.endswith("Phần nâng thật chưa có trong bản này."), said)
+        self.assertNotIn("Từng tài khoản", said)
+
+    def test_what_accounts_lose(self) -> None:
+        lines = ["closed binh", "lost-app lan a.desktop", "lost-app lan b.desktop", "lost-setting lan /x", "lost-setting lan /y",
+                 "lost-look an Old Theme"]
+        said = text("vi", stage="rehearse", numbers=NUMBERS, lines=lines)
+        self.assertIn("- lan sẽ không còn: ứng dụng a.desktop và b.desktop; 2 cài đặt mà bản mới không dùng nữa.\n", said)
+        self.assertIn("- an sẽ không còn: giao diện Old Theme.\n", said)
+        self.assertIn("- binh: thư mục riêng đang khóa", said)
+        self.assertIn("Chạy thử ổn.", said)
+
+    def test_every_code(self) -> None:
+        for lang in ("vi", "en"):
+            for code in texts.FOUND[lang]:
+                with self.subTest(lang=lang, code=code):
+                    said = text(lang, stage="rehearse", numbers=NUMBERS, lines=[f"{code} one two", f"{code} three four"])
+                    self.assert_readable(said)
+                    stops = code in rehearse.STOPS
+                    self.assertEqual(texts.word(lang, "not-ready") in said, stops)
+                    self.assertEqual(texts.word(lang, "ready") in said, not stops)
+                    if code not in ("room", "changed"):
+                        self.assertIn("four", said)
+
+    def test_the_words_of_a_program(self) -> None:
+        said = text("en", stage="rehearse", lines=["apt E: it broke", "package vlc", "package mpv", "account lan dconf: damaged"])
+        self.assertIn("- The new packages stopped installing halfway.\n    In apt's own words:\n    E: it broke\n", said)
+        self.assertIn("- The new version of vlc, mpv does not install.\n", said)
+        self.assertIn("    lan: dconf: damaged\n", said)
+        self.assertNotIn("The whole upgrade was tried out", said)
+
+    def test_the_download(self) -> None:
+        for lang in ("vi", "en"):
+            for code, sentence in texts.ENDS[lang].items():
+                said = text(lang, stage="fetch", end=[code, "apt says no"])
+                self.assert_readable(said)
+                self.assertIn(sentence, said)
+                self.assertEqual("apt says no" in said, code == "fetch-failed")
+                self.assertTrue(said.endswith(texts.word(lang, "kept")))
+            self.assertIn(texts.word(lang, "downloaded"), text(lang, stage="fetch"))
+
+    def test_only_a_look(self) -> None:
+        said = text("vi", problems=[["held", "vlc", True], ["battery", "20", False]])
+        self.assertIn("Cần xử lý trước khi nâng:\n- ", said)
+        self.assertIn("Bạn nên biết:\n- Pin còn 20%.", said)
+        self.assertTrue(said.endswith("Máy này chưa lên CaramOS 2 được.\nĐây mới là xem thử, máy chưa đổi gì."))
+        # Asked for a rehearsal, and it did not come to that.
+        self.assertIn("chưa lên CaramOS 2 được", text("vi", stage="look", problems=[["held", "vlc", True]]))
+
+    def test_an_earlier_one(self) -> None:
+        given = Report(stage="fetch", time=1_800_000_000)
+        self.assertRegex(report.headed("vi", given)[0], r"^Lúc \d\d:\d\d \d\d/\d\d/2027$")
+        self.assertRegex(report.headed("en", given)[0], r"^On 2027-\d\d-\d\d \d\d:\d\d$")
+
+    def test_nothing_of_a_name_makes_a_line(self) -> None:
+        said = text("vi", stage="rehearse", lines=["closed a\x1b[2Jb"])
+        self.assertIn("a\\x1b[2Jb", said)
+        self.assertFalse(re.search(r"\x1b", said))
+
+
+if __name__ == "__main__":
+    unittest.main()

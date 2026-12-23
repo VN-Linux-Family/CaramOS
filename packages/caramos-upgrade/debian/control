@@ -10,12 +10,17 @@ Homepage: https://caramos.vietnamlinuxfamily.net
 Package: caramos-upgrade
 Architecture: all
 Depends: ${misc:Depends},
-         python3
+         dconf-cli,
+         python3,
+         python3-gi,
+         util-linux
 Description: take this CaramOS 1.x computer to CaramOS 2.x
  CaramOS 2 stands on Linux Mint 27 and Ubuntu 26.04, CaramOS 1.7 on Linux Mint
  22.3 and Ubuntu 24.04. This package looks at a computer with CaramOS 1.7,
  Cinnamon or Xfce, and says whether it can go there, how much is downloaded,
  what comes and goes, and what is in the way.
  .
- Installing it changes nothing, and `caramos-upgrade --check` only looks. The
+ Installing it changes nothing, and `caramos-upgrade --check` only looks.
+ `caramos-upgrade --rehearse` downloads the new release and tries the whole
+ upgrade out on a copy of the computer, which is thrown away afterwards. The
  upgrade itself is not in this version yet.

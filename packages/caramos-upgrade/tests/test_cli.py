@@ -5,8 +5,11 @@ from __future__ import annotations
 import contextlib
 import fcntl
 import io
+import os
 import shutil
+import signal
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -14,7 +17,7 @@ from unittest import mock
 from caramos17 import FOREIGN, PPA, Caramos17
 
 from caramos_convert.view import ViewError
-from caramos_upgrade import checks, cli, support
+from caramos_upgrade import checks, cli, stages, support, texts
 
 
 class CliTests(unittest.TestCase):
@@ -80,7 +83,7 @@ class CliTests(unittest.TestCase):
     def test_not_root(self) -> None:
         code, text = self.check_changes_nothing(euid=1000)
         self.assertEqual(code, cli.CANNOT)
-        self.assertIn("sudo caramos-upgrade --check", text)
+        self.assertIn("sudo", text)
 
     def test_running_already(self) -> None:
         lock = self.machine.root / cli.LOCK
@@ -98,7 +101,61 @@ class CliTests(unittest.TestCase):
             self.machine.check()
         self.assertFalse(self.machine.view().work.exists())
 
-    def test_only_the_check_is_there(self) -> None:
+    def test_the_commands(self) -> None:
+        """Each has a stage of its own to go to, and there is none for the upgrade yet."""
+        for word, until in (("--check", "look"), ("--download", "fetch"), ("--rehearse", "rehearse")):
+            for more, metered in (((), False), (("--even-metered",), True)):
+                with mock.patch.object(cli, "go", return_value=0) as go:
+                    cli.main([word, *more], root=self.machine.root, euid=0, arch="amd64")
+                self.assertEqual(go.call_args.args[-2:], (until, metered))
+        for words in (["--upgrade"], ["--check", "--rehearse"]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                cli.main(words, root=self.machine.root, euid=0)
+
+    def run_with(self, report: stages.Report, word: str = "--rehearse") -> tuple[int, str]:
+        said = io.StringIO()
+        with mock.patch.object(stages, "run", return_value=report):
+            code = cli.main([word], root=self.machine.root, env={"LANG": "vi_VN.UTF-8"}, stdout=said, euid=0, arch="amd64")
+        return code, said.getvalue()
+
+    def test_exit_codes_and_the_last_report(self) -> None:
+        self.assertEqual(self.report()[0], cli.CANNOT)
+        ways = ((stages.Report("look", problems=[["held", "a", True]]), cli.CANNOT),
+                (stages.Report("fetch", end=["fetch-offline", ""]), cli.NOT_DOWNLOADED),
+                (stages.Report("rehearse", lines=["package vlc"]), cli.FOUND),
+                (stages.Report("rehearse", lines=["closed lan"]), cli.CAN))
+        for report, wanted in ways:
+            with self.subTest(wanted=wanted):
+                code, text = self.run_with(report)
+                self.assertEqual(code, wanted, text)
+                self.assertEqual(self.report()[0], cli.CAN)
+                self.assertEqual(self.report()[1].split("\n", 1)[1], text)
+        path = self.machine.view().work / "report.json"
+        self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+        # A look afterwards leaves it there.
+        self.machine.check()
+        self.assertTrue(path.exists())
+
+    def report(self) -> tuple[int, str]:
+        said = io.StringIO()
+        code = cli.main(["--report"], root=self.machine.root, env={"LANG": "vi_VN.UTF-8"}, stdout=said, euid=0)
+        return code, said.getvalue()
+
+    def test_stopped(self) -> None:
+        """Ctrl+C, and a shutdown: both end in one line, and what was downloaded stays."""
+        def ended(*_: object, **how: object) -> None:
+            os.kill(os.getpid(), number)
+            time.sleep(5)
+
+        for number in (signal.SIGINT, signal.SIGTERM):
+            self.machine.write("/var/cache/caramos-upgrade/archives/a.deb", "x")
+            with mock.patch.object(stages, "run", ended):
+                said = io.StringIO()
+                code = cli.main(["--rehearse"], root=self.machine.root, env={}, stdout=said, euid=0, arch="amd64")
+            self.assertEqual((code, said.getvalue().strip()), (cli.STOPPED, texts.word("en", "stopped")))
+            self.assertTrue(stages.has_download(self.machine.view()))
+
+    def test_a_command_is_needed(self) -> None:
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             cli.main([], root=self.machine.root, euid=0)
 

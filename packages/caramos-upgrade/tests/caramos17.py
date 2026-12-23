@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import copy
 import functools
 import io
 import json
@@ -169,6 +170,12 @@ class Caramos17(Machine):
         other = object.__new__(Caramos17)
         other.__dict__.update(self.__dict__)
         other.root, other.net, other.log = base / "root", base / "net", base / "requests"
+        other.repositories = {}
+        for key, one in self.repositories.items():
+            other.repositories[key] = copy.copy(one)
+            other.repositories[key].folder = other.net / one.folder.relative_to(self.net)
+            other.repositories[key].stanzas, other.repositories[key].components = dict(one.stanzas), dict(one.components)
+        other.new = {uri: other.repositories[f"{uri} new"] for uri in self.new}
         for path in (other.root / "etc/apt/apt.conf.d/99test", *(base / "methods").iterdir()):
             if not path.is_symlink():
                 path.write_text(path.read_text(encoding="utf-8").replace(str(self.root.parent), str(base)), encoding="utf-8")

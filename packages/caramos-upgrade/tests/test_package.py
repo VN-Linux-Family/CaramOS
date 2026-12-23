@@ -42,6 +42,7 @@ class PackageTests(unittest.TestCase):
     def test_files(self) -> None:
         outside = {name for name in self.files if not name.startswith((f"{LIBRARY}/", "usr/share/doc/", "usr/share/lintian/"))}
         self.assertEqual(outside, {"usr/bin/caramos-upgrade", "usr/share/caramos-upgrade/mint-27.json",
+                                   "usr/lib/tmpfiles.d/caramos-upgrade.conf",
                                    "usr/share/caramos-upgrade/apt/caramos-ppa.sources",
                                    "usr/share/caramos-upgrade/apt/fcitx5-lotus.list"})
         self.assertEqual([name for name in self.files if (self.root / name).is_symlink()], [])
@@ -68,6 +69,14 @@ class PackageTests(unittest.TestCase):
         said = self.python(f"import sys; sys.path.insert(0, {str(self.root / LIBRARY)!r}); from caramos_upgrade import mint;"
                            " print(mint.table()['source']['version'])")
         self.assertRegex(said, r"^\d{4}\.")
+
+    def test_what_it_leaves(self) -> None:
+        """The start of the computer takes away the copy of a rehearsal that was cut, and a purge the whole folder."""
+        rule = (self.root / "usr/lib/tmpfiles.d/caramos-upgrade.conf").read_text(encoding="utf-8").splitlines()[-1]
+        self.assertEqual(rule.split()[:2], ["R!", "/var/cache/caramos-upgrade/rehearsal"])
+        control = subprocess.run(["dpkg-deb", "--ctrl-tarfile", str(self.deb)], capture_output=True, check=True).stdout
+        script = subprocess.run(["tar", "-xO", "./postrm"], input=control, capture_output=True, check=True).stdout.decode()
+        self.assertIn("rm -rf /var/cache/caramos-upgrade", script)
 
     def test_beside_caramos_convert(self) -> None:
         """Both can be on one computer: no file has the same place."""

@@ -9,10 +9,9 @@ from caramos_convert.texts import joined, plain_size, size
 WORDS = {
     "vi": {
         "title": "Nâng máy này lên CaramOS 2",
-        "looking": "Đang xem máy này, có thể mất vài phút…",
         "busy": "Máy đang cài phần mềm khác. Bạn chờ xong rồi thử lại.",
         "open-elsewhere": "Lệnh này đang chạy ở chỗ khác rồi. Bạn chờ bên đó xong nhé.",
-        "need-root": "Cần quyền quản trị: chạy lại bằng sudo caramos-upgrade --check.",
+        "need-root": "Cần quyền quản trị: thêm sudo vào trước lệnh rồi chạy lại.",
         "again": "chạy lại sudo caramos-upgrade --check",
         "plan": "{upgrades} gói lên bản mới, {installs} gói cài thêm, {removals} gói gỡ đi.",
         "download": "Cần tải {download}. Nâng xong, hệ thống chiếm thêm {growth}.",
@@ -26,13 +25,29 @@ WORDS = {
         "can": "Máy này lên CaramOS 2 được.",
         "cannot": "Máy này chưa lên CaramOS 2 được.",
         "unchanged": "Đây mới là xem thử, máy chưa đổi gì.",
+        "stage-look": "Đang xem máy này…",
+        "stage-fetch": "Đang tải phần mềm của bản mới…",
+        "stage-rehearse": "Đang chạy thử việc nâng cấp trên một bản sao của máy. Bạn cứ dùng máy như thường…",
+        "stopped": "Đã dừng. Máy chưa đổi gì, phần đã tải được giữ lại cho lần sau.",
+        "no-report": "Máy này chưa chạy thử lần nào. Bạn chạy sudo caramos-upgrade --rehearse.",
+        "when": "Lúc {time}",
+        "downloaded": "Đã tải đủ phần mềm của bản mới.",
+        "not-downloaded": "Chưa tải đủ, nên máy chưa chạy thử được.",
+        "kept": "Máy chưa đổi gì. Phần đã tải được giữ lại cho lần sau.",
+        "tried": "Đã chạy thử trọn việc nâng cấp trên một bản sao của máy: mất {minutes} phút, dùng tạm {written} trên ổ đĩa.",
+        "found": "Chạy thử thấy có chỗ chưa ổn:",
+        "accounts": "Từng tài khoản:",
+        "ready": "Chạy thử ổn. Máy này sẵn sàng lên CaramOS 2.",
+        "not-ready": "Chạy thử chưa ổn, nên máy chưa nâng.",
+        "later": "Phần nâng thật chưa có trong bản này.",
+        "losing": "{name} sẽ không còn: {things}.",
+        "closed": "{name}: thư mục riêng đang khóa vì được mã hóa, nên chưa xem được. Dữ liệu vẫn để nguyên.",
     },
     "en": {
         "title": "Upgrade this computer to CaramOS 2",
-        "looking": "Looking at this computer. This can take a few minutes…",
         "busy": "Other software is being installed. Wait for it to finish, then try again.",
         "open-elsewhere": "This command is already running somewhere else. Please let that one finish.",
-        "need-root": "This needs an administrator: run sudo caramos-upgrade --check.",
+        "need-root": "This needs an administrator: put sudo before the command and run it again.",
         "again": "run sudo caramos-upgrade --check again",
         "plan": "Packages: {upgrades} upgraded, {installs} new, {removals} removed.",
         "download": "Download: {download}. The system takes {growth} more afterwards.",
@@ -46,6 +61,24 @@ WORDS = {
         "can": "This computer can go to CaramOS 2.",
         "cannot": "This computer cannot go to CaramOS 2 yet.",
         "unchanged": "This was only a look; nothing has been changed.",
+        "stage-look": "Looking at this computer…",
+        "stage-fetch": "Downloading the software of the new release…",
+        "stage-rehearse": "Trying the upgrade out on a copy of this computer. You can go on working…",
+        "stopped": "Stopped. Nothing has been changed, and what was downloaded is kept for the next time.",
+        "no-report": "The upgrade has not been tried out here yet. Run sudo caramos-upgrade --rehearse.",
+        "when": "On {time}",
+        "downloaded": "All the software of the new release is here.",
+        "not-downloaded": "The download is not complete, so nothing could be tried out yet.",
+        "kept": "Nothing has been changed. What was downloaded is kept for the next time.",
+        "tried": "The whole upgrade was tried out on a copy of this computer. It took {minutes} min and {written} of disk space "
+                 "for that time.",
+        "found": "The trial run found this:",
+        "accounts": "For each account:",
+        "ready": "The trial run went well. This computer is ready for CaramOS 2.",
+        "not-ready": "The trial run did not go well, so the upgrade does not start.",
+        "later": "This version cannot do the real upgrade yet.",
+        "losing": "{name} will no longer have: {things}.",
+        "closed": "{name}: the home folder is encrypted and closed now, so nobody could look at it. The data stays as it is.",
     },
 }
 
@@ -160,6 +193,93 @@ PROBLEMS = {
         "battery": "The battery is at {detail}%. Please plug in the charger before the upgrade.",
         "metered": "This network is metered, and the upgrade downloads a lot.",
     },
+}
+
+# How a download can end before all is here (fetch.py).
+ENDS = {
+    "vi": {
+        "fetch-metered": "Máy đang dùng mạng tính tiền theo dung lượng nên chưa tải gì. Bạn đổi sang mạng khác, hoặc thêm "
+                         "--even-metered để vẫn tải.",
+        "fetch-offline": "Mất mạng giữa lúc tải. Bạn xem lại mạng rồi chạy lại lệnh này, máy tải tiếp phần còn thiếu.",
+        "fetch-room": "Ổ đĩa gần đầy nên máy ngừng tải. Bạn dọn bớt rồi chạy lại lệnh này.",
+        "fetch-renewed": "Kho phần mềm vừa thay gói mới đúng lúc máy đang tải. Lát nữa bạn chạy lại lệnh này.",
+        "fetch-damaged": "Có file tải về bị hỏng, tải lại vẫn hỏng. Bạn thử mạng khác rồi chạy lại lệnh này.",
+        "fetch-failed": "Chưa tải được phần mềm của bản mới. Lát nữa bạn chạy lại lệnh này.",
+    },
+    "en": {
+        "fetch-metered": "This network is metered, so nothing was downloaded. Use another network, or add --even-metered to "
+                         "download all the same.",
+        "fetch-offline": "The network went away during the download. Check it and run this command again: only the rest is "
+                         "downloaded.",
+        "fetch-room": "The disk is nearly full, so the download stopped. Make room, then run this command again.",
+        "fetch-renewed": "A repository got newer packages during the download. Run this command again a little later.",
+        "fetch-damaged": "Some files arrived damaged, also at the second try. Use another network, then run this command again.",
+        "fetch-failed": "The software of the new release could not be downloaded. Run this command again later.",
+    },
+}
+
+# What the rehearsal found (rehearse.py). {names} are all the lines of one kind; the words of a program come below it.
+FOUND = {
+    "vi": {
+        "package": "Bản mới của {names} cài không xong.",
+        "apt": "Việc cài các gói mới dừng giữa chừng.",
+        "dpkg": "Cài xong nhưng còn gói chưa ổn.",
+        "depends": "Cài xong nhưng có gói thiếu phần nó cần.",
+        "removed": "Nâng xong thì mất {names}, dù lúc xem máy chưa thấy.",
+        "missing": "Nâng xong thì thiếu {names}.",
+        "unwanted": "Nâng xong vẫn còn {names}, là gói phải gỡ đi.",
+        "caramos": "Các gói của CaramOS 2 chưa vào đủ.",
+        "typing": "Bộ gõ tiếng Việt chưa lên bản dành cho CaramOS 2, nâng lúc này có thể không gõ được tiếng Việt.",
+        "login": "Nâng xong có thể không đăng nhập được.",
+        "identity": "Nâng xong, hệ thống vẫn ghi tên bản cũ trong {names}.",
+        "source": "Nâng xong, có kho phần mềm vẫn là của bản cũ: {names}.",
+        "initrd": "Nhân Linux mới chưa khởi động được.",
+        "module": "Driver {names} không chạy được với nhân Linux mới, thiết bị dùng driver này sẽ ngừng chạy.",
+        "grub": "Chưa ghi được menu khởi động.",
+        "room": "Ổ đĩa gần đầy giữa lúc chạy thử. Bạn dọn bớt rồi chạy lại.",
+        "copy": "Chưa tạo được bản sao của máy để chạy thử.",
+        "changed": "Phần mềm trên máy cứ thay đổi trong lúc chạy thử. Bạn chờ các việc cài đặt khác xong rồi chạy lại.",
+        "system": "Nâng cấp sẽ làm mất file không thuộc phần mềm nào: {names}.",
+        "place": "Nâng cấp sẽ động vào thư mục riêng của tài khoản: {names}.",
+        "account": "Có tài khoản không giữ được cài đặt:",
+        "rewritten": "Các file này sẽ có nội dung mới: {names}.",
+        "kept": "Các file cài đặt mà bạn đã sửa được giữ nguyên: {names}. Bản mới của từng file nằm ngay bên cạnh.",
+    },
+    "en": {
+        "package": "The new version of {names} does not install.",
+        "apt": "The new packages stopped installing halfway.",
+        "dpkg": "Everything was installed, and some packages are still not in order.",
+        "depends": "Everything was installed, and a package lacks something that it needs.",
+        "removed": "The upgrade takes {names} away, which the first look did not say.",
+        "missing": "After the upgrade {names} would be missing.",
+        "unwanted": "After the upgrade {names} would still be here, and should not be.",
+        "caramos": "The packages of CaramOS 2 did not all arrive.",
+        "typing": "The Vietnamese input method did not get its version for CaramOS 2, so typing Vietnamese could fail.",
+        "login": "After the upgrade nobody might be able to log in.",
+        "identity": "After the upgrade the system would still carry the old name in {names}.",
+        "source": "After the upgrade these repositories would still be those of the old release: {names}.",
+        "initrd": "The new Linux kernel could not start.",
+        "module": "{names} did not build for the new Linux kernel. The devices that need it would stop working.",
+        "grub": "The boot menu could not be written.",
+        "room": "The disk was nearly full during the trial run. Make room, then run this again.",
+        "copy": "No copy of this computer could be made for the trial run.",
+        "changed": "The software here kept changing during the trial run. Wait for other installs to finish, then run this again.",
+        "system": "The upgrade would lose files that belong to no package: {names}.",
+        "place": "The upgrade would write in somebody's home folder: {names}.",
+        "account": "Some accounts would not keep their settings:",
+        "rewritten": "These files get new content: {names}.",
+        "kept": "The settings files that you changed stay as they are: {names}. The new version of each lies beside it.",
+    },
+}
+
+# What an account loses, in one list.
+LOSSES = {
+    "vi": {"app": "ứng dụng {names}", "program": "chương trình {names}", "look": "giao diện {names}",
+           "applet": "tiện ích {names} của Cinnamon", "setting": "{count} cài đặt mà bản mới không dùng nữa",
+           "session": "kiểu đăng nhập {names}"},
+    "en": {"app": "the apps {names}", "program": "the programs {names}", "look": "the themes {names}",
+           "applet": "the Cinnamon add-ons {names}", "setting": "{count} settings that the new release does not use",
+           "session": "the session {names}"},
 }
 
 # The same codes when `detail` is another than usual.

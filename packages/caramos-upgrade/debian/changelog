@@ -3,5 +3,9 @@ caramos-upgrade (0.1.0) UNRELEASED; urgency=medium
   * First version: `caramos-upgrade --check` says whether a CaramOS 1.7
     computer can go to CaramOS 2, from the package sources of the new release
     and without a change to the computer.
+  * `--download` has all that the upgrade needs on the disk, and goes on after
+    a lost network or a power cut. `--rehearse` tries the whole upgrade out on
+    a copy of the computer, looks at the copy as at an upgraded computer, and
+    names what each account would lose. `--report` says it once more.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 03:00:00 +0700

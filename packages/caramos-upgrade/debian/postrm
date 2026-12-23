@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = purge ]; then
+	# The lists, the downloads and the last report. No copy of a rehearsal stands: its program is gone with the package.
+	rm -rf /var/cache/caramos-upgrade
+fi
+
+#DEBHELPER#

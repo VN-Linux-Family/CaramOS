@@ -109,8 +109,8 @@ def run(view: UpgradeView, task: Task, *, say: Callable[[int, int], None]) -> Re
     if not clean(view.root):
         return Result(["copy an earlier one still stands"])
     cuts.point("rehearsal", view.root)
-    folder = trial.make_folder(view.root, FOLDER)
     try:
+        folder = trial.make_folder(view.root, FOLDER)
         cuts.point("rehearsal", view.root)
         spec = {"folder": str(folder), "names": task.names, "off": task.off, "before": task.before.words()}
         said = shared._listen(spec, view.root, say, command, FOLDER)

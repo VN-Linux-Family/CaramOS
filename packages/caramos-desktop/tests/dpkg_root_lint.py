@@ -54,6 +54,7 @@ TARGET_PATH_FUNCTIONS = (
     "caramos_hide",
     "caramos_replace",
     "caramos_diversions_keep",
+    "caramos_patched_changed",
     "caramos_undivert_all",
     "caramos_patches_release",
 )

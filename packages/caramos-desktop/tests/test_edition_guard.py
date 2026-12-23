@@ -240,6 +240,21 @@ class ComposedTests(GuardTestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertEqual(root.status("caramos-qa-xfce"), "ii")
 
+    def test_near_misses_refused(self) -> None:
+        # A line that only holds the word EDITION= names nothing, and another edition's name may begin like ours.
+        nothing = "/etc/linuxmint/info names no edition"
+        for line, text in (
+            ('#EDITION="Xfce"', nothing),
+            ("OLD_EDITION=Xfce", nothing),
+            ("EDITION_ID=Xfce", nothing),
+            ('EDITION="Xfce Edge"', 'says EDITION="Xfce Edge"'),
+            ('EDITION="My Xfce"', 'says EDITION="My Xfce"'),
+        ):
+            with self.subTest(line=line):
+                root = self.fake_root()
+                root.write(INFO, info(line))
+                self.assert_refused(root, self.install(root), "caramos-qa-xfce", text)
+
     def test_unquoted_edition(self) -> None:
         root = self.fake_root()
         root.write(INFO, info("EDITION=Cinnamon"))

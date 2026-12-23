@@ -3,7 +3,8 @@ CaramOS dependencies in a fake root whose owners are built from tests/data/mint-
 whose files migrations of 1.x changed in place.
 
 What a cut or a failed call leaves is tested in test_patches.py and test_divert.py, on small packages with the same
-library. A computer is built once per test process and copied for each test: most of the time here is dpkg's.
+library; here, each thing that a later version or a removal can meet comes once. A computer is built once per test
+process and copied for each test: most of the time here is dpkg's.
 """
 
 from __future__ import annotations
@@ -17,13 +18,13 @@ import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from collections.abc import Callable
 from pathlib import Path
 
-from fakepkg import make_deb
+from fakepkg import make_deb, recomposed, repacked, usurper
 from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_strace
 from realfiles import FORMS, PRISTINE, STAND_IN_SHA256, apply_patch, form_bytes, with_blocks
-from test_divert import copy_of
+from test_divert import copy_of, frozen_points
+from test_patches import watching_points
 from test_seed_in_fakeroot import deb_of
 
 PACKAGE = "caramos-settings-cinnamon"
@@ -154,33 +155,27 @@ class CinnamonCase(unittest.TestCase):
         return [cls.owner(package, version, contents) for package, version in NEXT.items()], contents
 
     @classmethod
-    def changed(cls, deb: Path, path: str, change: Callable[[str], str]) -> Path:
-        """A copy of the package with one file changed."""
-        folder = cls.subfolder("changed")
-        subprocess.run(["dpkg-deb", "-R", str(deb), str(folder / "tree")], check=True)
-        file = folder / "tree" / path
-        file.write_text(change(file.read_text(encoding="utf-8")), encoding="utf-8")
-        target = folder / deb.name
-        command = ["dpkg-deb", "--root-owner-group", "-Znone", "-b", str(folder / "tree"), str(target)]
-        subprocess.run(command, check=True, capture_output=True)
-        shutil.rmtree(folder / "tree")
-        return target
-
-    @classmethod
     def knowing_the_stand_in(cls, deb: Path) -> Path:
         """Our package with the checksum of the calendar that the machines of these tests have added to its list of
         older calendars. tools/build/tests/test_lunar_forms.py tests the list itself."""
         path = f"usr/share/caramos/patches/{PACKAGE}/lunar/6.6/calendar.js.1x-blocks"
-        return cls.changed(deb, path, lambda text: f"{text}{STAND_IN_SHA256}  a stand-in\n")
+
+        def add(tree: Path) -> None:
+            with (tree / path).open("a", encoding="utf-8") as file:
+                file.write(f"{STAND_IN_SHA256}  a stand-in\n")
+
+        return repacked(deb, cls.subfolder("changed"), "", add)
 
     @classmethod
     def next_ours(cls) -> list[Path]:
         """Our package and the one it depends on in exactly that version, one version later."""
-        def later(control: str) -> str:
-            version = re.search(r"^Version: (.*)$", control, re.MULTILINE)[1]
-            return control.replace(version, f"{version}+next")
+        return [repacked(deb, cls.subfolder("next"), "+next") for deb in (cls.common, cls.ours)]
 
-        return [cls.changed(deb, "DEBIAN/control", later) for deb in (cls.common, cls.ours)]
+    @classmethod
+    def composed(cls, later: str, *without: str, points: str = "") -> list[Path]:
+        """next_ours() without the patches of these targets, and with `points` at the top of each script."""
+        ours = recomposed(cls.ours, PACKAGE, cls.subfolder("next"), later, *without, points=points)
+        return [repacked(cls.common, cls.subfolder("next"), later), ours]
 
     # --- computers ------------------------------------------------------------------------------------------------
 
@@ -405,6 +400,123 @@ class RealFilesTests(CinnamonCase):
         ).stdout
         for name in names:
             self.assertIn(f" .{name}\n", listed)
+
+
+class LaterVersionTests(CinnamonCase):
+    """What lib/patched.sh and lib/divert.sh do when a later version of our package has other lines, and when a removal
+    meets what a person did, each once with the real lines."""
+
+    LUNAR = (CALENDAR, CALENDAR_APPLET)
+    WATCH = watching_points(CALENDAR_APPLET, "Calendar.caramosLunarText", CALENDAR, "function caramosLunarText")
+    RECORD = f"/var/lib/caramos/patches/{PACKAGE}"
+
+    def assertRecord(self, root: FakeRoot, *but: str) -> None:
+        """Every name in alphabetical order, with its files in the order in which they are written."""
+        sum_, _, text = root.read(self.RECORD).partition("\n")
+        self.assertEqual(sum_, md5(text.encode()))
+        expected = [
+            f"{name} patched {path} .real"
+            for name in sorted(NAMES)
+            for path in (self.LUNAR if name == "lunar" else [path for path in TARGETS if TARGETS[path].patch == name])
+            if path not in but
+        ]
+        self.assertEqual(text.splitlines(), expected)
+
+    def assertNeverBroken(self, root: FakeRoot) -> None:
+        looks, broken = (root.base / "tmp" / name for name in ("caramos-qa-looks", "caramos-qa-broken"))
+        self.assertTrue(looks.exists(), "no script had the watch")
+        looks.unlink()
+        self.assertFalse(broken.exists(), broken.read_text(encoding="utf-8") if broken.exists() else "")
+
+    def assertOwners(self, root: FakeRoot, *paths: str) -> None:
+        """Mint's file at the path, and nothing next to it."""
+        for path in paths:
+            self.assertEqual(self.content(root, path), CONTENTS[path], path)
+            self.assertFalse((root.base / f"{path}.real".lstrip("/")).exists(), path)
+            self.assertNotIn(path, root.diversions())
+
+    def test_record(self) -> None:
+        # An older form that a person edited is not touched, so the record says nothing of the calendar.
+        for state, but in (("new", ()), ("iso-1.5.4", ()), ("unknown", self.LUNAR)):
+            with self.subTest(state):
+                self.assertRecord(self.installed(state)[0], *but)
+
+    def test_lines_dropped_and_back(self) -> None:
+        # The three ways to drop something of the lunar calendar, and a downgrade after each. Without the callee the
+        # watch sees nothing useful: today's patch of the applet calls it, so nobody would release that as it is here.
+        lines = {"both": self.LUNAR, "the caller": (CALENDAR_APPLET,), "the callee": (CALENDAR,)}
+        first = self.composed("", points=self.WATCH)
+        for name, dropped in lines.items():
+            with self.subTest(name):
+                root, _ = self.installed("new")
+                output = self.install(root, *self.composed("+2", *dropped, points=self.WATCH))
+                self.assertNotIn("waiting", output)
+                self.assertPatched(root, None, *dropped)
+                self.assertOwners(root, *dropped)
+                self.assertRecord(root, *dropped)
+                if name != "the callee":
+                    self.assertNeverBroken(root)
+                self.assertEqual(root.dpkg("--install", *map(str, first)).returncode, 0)
+                self.assertPatched(root)
+                self.assertRecord(root)
+                if name != "the callee":
+                    self.assertNeverBroken(root)
+                root.purge(PACKAGE)
+                self.assertOwners(root, *TARGETS)
+                self.assertFalse((root.base / self.RECORD.lstrip("/")).exists())
+
+    def test_removed_with_a_frozen_or_foreign_diverted_file(self) -> None:
+        for path in (CALENDAR, NEMO, MINT_XML):
+            diverted = self.once("new", "6.6.4+zena", "ours").diversions()[path][0]
+            for how in ("frozen", "a folder"):
+                with self.subTest(path, how=how):
+                    root, _ = self.installed("new")
+                    if how == "frozen":
+                        root.dpkg("--unpack", *map(str, self.composed("+2", points=frozen_points(diverted))))
+                    else:
+                        (root.base / diverted.lstrip("/")).unlink()
+                        root.write(f"{diverted}/inside", "in a folder\n")
+                    result = root.dpkg("--purge", PACKAGE)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn(f"divert: {diverted} cannot be changed, left alone\n", result.stdout)
+                    self.assertEqual(self.diverted(root), {})
+                    if how == "frozen":
+                        self.assertOwners(root, *(other for other in TARGETS if other != path))
+                        self.assertEqual(self.content(root, path), CONTENTS[path])
+                        self.assertEqual(self.content(root, diverted), CONTENTS[path])
+                        continue
+                    # Nothing can go back, and what belongs together stays together until the owner's next update.
+                    name = TARGETS[path].patch if path in TARGETS else None
+                    group = [other for other, item in TARGETS.items() if item.patch == name]
+                    self.assertOwners(root, *(other for other in TARGETS if other not in group))
+                    for other in group:
+                        self.assertEqual(self.content(root, other), patched(other), other)
+                    self.assertEqual(root.read(f"{diverted}/inside"), "in a folder\n")
+
+    def test_a_file_that_cannot_be_read(self) -> None:
+        # The window list's settings, which an old overlay changed: a disk that does not give them stops the
+        # installation, and its log names the file. The next try goes on.
+        root = self.mine("iso-1.5.4", "6.6.4+zena")
+        schema = root.base / SCHEMA.lstrip("/")
+        schema.chmod(0)
+        result = root.dpkg("--install", *UNATTENDED, str(self.ours))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.stderr.count(f"original: cannot read {SCHEMA}\n"), 1, result.stderr)
+        schema.chmod(0o644)
+        self.assertEqual(root.dpkg("--configure", "-a").returncode, 0)
+        self.assertPatched(root)
+        self.assertEqual(self.content(root, SCHEMA), CONTENTS[SCHEMA])
+
+    def test_all_files_taken_by_another_package(self) -> None:
+        # dpkg removes it without a prerm, and tells its postrm so: Mint's files come back all the same.
+        root, _ = self.installed("new")
+        result = root.dpkg("--force-overwrite", "--install", str(usurper(self.ours, self.subfolder("next"))))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn(root.status(PACKAGE), ("ii", "iU"))
+        self.assertOwners(root, *TARGETS)
+        self.assertEqual(self.diverted(root), {})
+        self.assertEqual(self.content(root, MINT_XML), CONTENTS[MINT_XML])
+        self.assertFalse((root.base / self.RECORD.lstrip("/")).exists())
 
 
 # caramos-ota's module, taken from its .deb in the fake root, with every function that changes a file replaced by one

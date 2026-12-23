@@ -143,8 +143,14 @@ def rows_of_plan(plan: Path, *headers: str) -> list[list[list[str]]]:
 
 
 def hidden_by(pattern: str, records: Iterable[str]) -> list[str]:
-    """The records that a rule of the golden comparison allows, matched as qa_golden.find_rule does."""
-    return [record for record in records if fnmatch.fnmatchcase(record, pattern)]
+    """The records that a rule of the golden comparison allows, matched as qa_golden.find_rule does. A record that ends
+    in /** stands for a folder and everything below it."""
+    def allows(record: str) -> bool:
+        folder = folder_of(record)
+        return fnmatch.fnmatchcase(folder, pattern) or folder != record and (
+            pattern.startswith(folder + "/") or fnmatch.fnmatchcase(folder + "/x", pattern))
+
+    return [record for record in records if allows(record)]
 
 
 def load_qa_golden() -> ModuleType:

@@ -35,8 +35,9 @@ COVERAGE = PACKAGE_DIR / "tests/data/coverage-2c.tsv"
 FORMS = PACKAGE_DIR / "tests/data/forms-2c.tsv"
 PLAN = DOCS / "plan-phase-2c.md"
 ARTWORK = PACKAGE_DIR.parent / "caramos-artwork"
-# The rules for 2e's comparison of the old and the new ISO: for both editions, and joined with them for Xfce alone.
+# The rules for 2e's comparison of the old and the new ISO: for both editions, and joined with them for one edition alone.
 GOLDEN_ALLOW = DOCS / "golden-allow-2c.txt"
+GOLDEN_ALLOW_CINNAMON = DOCS / "golden-allow-2c-cinnamon.txt"
 GOLDEN_ALLOW_XFCE = DOCS / "golden-allow-2c-xfce.txt"
 
 HEADERS = ("path",)
@@ -68,13 +69,20 @@ STAYS = {
     "/var/lib/lightdm/.config/gtk-3.0/gtk.css":
         "caramos-branding puts its link there at once, instead of a content of 1.x (30-greeter.postinst)",
 }
+# Paths of `2e` rows that are in data/leftovers/ all the same (60-live-session.txt), named one by one: the live medium needs
+# them, a computer that was installed from a 1.6.0 ISO has them for nothing.
+LIVE_SESSION = {"/etc/systemd/system/multi-user.target.wants/caramos-live-english.service",
+                "/usr/lib/caramos/live-english", "/usr/lib/caramos/typing-off.sh",
+                "/usr/lib/systemd/system/caramos-live-english.service"}
 # Files of the three packages that need no row: what every package has, and the tools of 2b's Tasks 7, 8 and 11.
 EXPLAINED = ("/usr/share/doc/**", "/usr/share/lintian/**", "/usr/lib/caramos/**",
              "/usr/share/caramos/{originals,adoption,user-steps,patches}/**", "/etc/X11/Xsession.d/97caramos-user-steps")
 
 # Records of the golden comparison (`kind:key`, tools/qa/README.md, section 5) that are the same on the old and the new
-# ISO, or that a person sees: a rule that matches one of them can hide a loss.
-KEPT_RECORDS = (
+# ISO, or that a person sees: a rule that matches one of them can hide a loss. The second kind are the bold lines of
+# "Golden differences" in the plan, with their numbers here; all their records are named. `/**` at the end: the folder and
+# everything below it.
+KEPT_RECORDS = tuple(record for text in (
     "dconf:lan:/org/cinnamon/desktop/interface/icon-theme",
     "diversions:/usr/bin/x",
     "files:/boot/grub/themes/caramos/theme.txt",
@@ -83,33 +91,42 @@ KEPT_RECORDS = (
     "files:/etc/default/locale",
     "files:/etc/dconf/profile/user",
     "files:/etc/firefox/policies/policies.json",
+    "files:/etc/profile.d/caramos-fetch.sh",  # line 3
     "files:/etc/skel/.config/mimeapps.list",  # line 14: installing Chrome no longer makes it everybody's browser
     "files:/etc/skel/Desktop/nemo.desktop",
     "files:/etc/systemd/system/multi-user.target.wants/earlyoom.service",
     "files:/etc/xdg/autostart/org.fcitx.Fcitx5.desktop",
     "files:/usr/lib/caramos/live-english",
-    "files:/usr/lib/linuxmint/mintUpdate/mintUpdate.py",  # line 2: Mint's own tools say Linux Mint again
+    # line 2: Mint's own tools say Linux Mint again
+    "files:/usr/lib/linuxmint/{mintSources/mintSources,mintUpdate/mintUpdate,mintUpdate/rel_upgrade}.py",
+    "files:/usr/lib/linuxmint/{mintdrivers/mintdrivers,mintwelcome/mintwelcome}.py",
     "files:/usr/local/bin/neofetch",  # line 3
     "files:/usr/share/applications/firefox.desktop",
     "files:/usr/share/backgrounds/caramos",
-    "files:/usr/share/backgrounds/caramos/wallpaper.jpg",  # line 6: Xfce's window for the wallpaper shows it
-    "files:/usr/share/caramos/ascii-logo.txt",  # line 3
+    # line 6: Xfce's window for the wallpaper shows them
+    "files:/usr/share/backgrounds/caramos/{caramos-dark,caramos-light,caramos-wallpaper,wallpaper2}.png",
+    "files:/usr/share/backgrounds/caramos/{default,elegant-lotus-drawing-stockcake,wallpaper}.jpg",
+    "files:/usr/share/caramos/{ascii-logo.txt,ascii-logo-color.ansi}",  # line 3
     "files:/usr/share/caramos/greeter/gtk.css",  # line 9: the names of the other accounts
-    "files:/usr/share/cinnamon/applications/mintwelcome.desktop",  # line 2
-    "files:/usr/share/icons/Bibata-Modern-Classic/cursors/left_ptr",  # line 4
-    "files:/usr/share/icons/Cinnamon-Delight-Icons",  # line 4
+    "files:/usr/share/{cinnamon,cinnamon2d}/applications/mintwelcome.desktop",  # line 2
+    "files:/usr/share/icons/{Bibata-Modern-Classic,Cinnamon-Delight-Icons}/**",  # line 4
     "files:/usr/share/icons/Tela-circle",
     "files:/usr/share/icons/Tela-circle/scalable/apps/start-here.svg",
     "files:/usr/share/icons/Tela-circle/scalable/places",
     "files:/usr/share/icons/hicolor/48x48/apps/caramos-app-center.png",
-    "files:/usr/share/icons/hicolor/48x48/places/start-here.png",  # line 1: CaramOS's logo stays
     "files:/usr/share/icons/hicolor/512x512/apps/caramos-logo.png",
-    "files:/usr/share/linuxmint/locale/vi/LC_MESSAGES/mintwelcome.mo",  # line 2
+    # line 1: CaramOS's logo stays
+    "files:/usr/share/icons/hicolor/{16x16,22x22,24x24,32x32,48x48}/places/start-here.png",
+    "files:/usr/share/icons/hicolor/scalable/places/start-here.svg",
+    # line 2
+    "files:/usr/share/linuxmint/{mintchat/mintchat,mintdrivers/main,mintupdate/main,mintwelcome/mintwelcome}.ui",
+    "files:/usr/share/linuxmint/{locale,mintreport/reports}/**",
     "files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux.nemo_action",
     "files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux/copy-pah.sh",
     "files:/usr/share/pixmaps/caramos-logo.png",
     "files:/usr/share/plymouth/themes/caramos/animation-0001.png",
     "files:/usr/share/plymouth/themes/caramos/throbber-0001.png",
+    "files:/usr/share/themes/CaramOS-Light/**",  # line 4
     "files:/usr/share/themes/CaramOS-Light/cinnamon/cinnamon.css",  # line 4
     "files:/usr/share/themes/Cinnamon-Delight/index.theme",
     "files:/var/lib/lightdm/.config/gtk-3.0",
@@ -118,13 +135,26 @@ KEPT_RECORDS = (
     "identity:/etc/caramos-release",
     "identity:/etc/default/grub.d/60_caramos-theme.cfg",
     "services:cups-browsed.service",
-)
-# The same for Cinnamon, on top: what only the Xfce image loses or changes has its rule in GOLDEN_ALLOW_XFCE.
+) for record in expand(text))
+# The same on one edition only, on top: the rules of these records are in the other edition's list.
 KEPT_ON_CINNAMON = (
-    "files:/usr/share/backgrounds/caramos/03-sage-mist-2k.jpg",
+    *expand("files:/usr/share/backgrounds/caramos/{01-paper-dawn,02-indigo-night,03-sage-mist,04-terracotta-cutout,"
+            "05-glass-aurora}-2k.jpg"),
     "files:/usr/share/backgrounds/caramos/default.png",
     "files:/usr/share/themes/Cinnamon-Delight/cinnamon/cinnamon.css",
 )
+KEPT_ON_XFCE = (
+    "files:/usr/share/backgrounds/CaramOS",
+    "files:/usr/share/themes/Cinnamon-Delight/gtk-3.0/gtk.css",
+)
+# The files of caramos-artwork that differ from those of the 1.6.0 ISOs, as records, by the list with their rules.
+ARTWORK_CHANGED = {
+    GOLDEN_ALLOW: (  # links with the same targets, written relative
+        *expand("files:/usr/share/icons/Tela-circle/symbolic/status/fcitx-lotus{,-emoji,-off}-default.svg"),
+        *expand("files:/usr/share/icons/Tela-circle-dark/symbolic/status/fcitx-lotus{,-emoji,-off}-default-black.svg")),
+    GOLDEN_ALLOW_CINNAMON: ("files:/usr/share/themes/Cinnamon-Delight/gtk-3.0/gtk.css",),
+    GOLDEN_ALLOW_XFCE: ("files:/usr/share/themes/Cinnamon-Delight/cinnamon/cinnamon.css",),
+}
 # Shipped with the content of 1.x, but not executable any more, so their records differ all the same.
 MODE_CHANGED = {"files:/usr/share/nemo/actions/create-desktop-shortcut@anaximeno/aui.py",
                 "files:/usr/share/nemo/actions/create-desktop-shortcut@anaximeno/helpers.py"}
@@ -239,18 +269,21 @@ class TableTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue(why, "1.7 replaces it, but it is in no list of data/leftovers/ and not in STAYS")
         self.assertEqual(sorted(set(STAYS) - used), [], "patterns of STAYS that no old path needs")
+        self.assertEqual(sorted(LIVE_SESSION - listed), [], "paths of LIVE_SESSION that no list has")
         for row in table():
             if row[1] not in ("moved", "override", "drop", "ship"):
-                rx = matcher(row[0])
+                rx, allowed = matcher(row[0]), LIVE_SESSION if row[1] == "2e" else set()
                 with self.subTest(row=row[0]):
-                    self.assertEqual([one for one in sorted(listed) if rx.fullmatch(one)], [],
+                    self.assertEqual([one for one in sorted(listed - allowed) if rx.fullmatch(one)], [],
                                      f"a path of a `{row[1]}` row is in data/leftovers/: the handover would delete it")
 
     def test_golden_allow_file_is_valid(self) -> None:
-        # 2e's Task 11 joins GOLDEN_ALLOW for both editions and GOLDEN_ALLOW_XFCE for Xfce alone.
+        # 2e's Task 11 joins GOLDEN_ALLOW for both editions, each of the other two for its edition alone.
         kinds = ("files:/", "identity:/", "diversions:/", "stamp:*:~/")
         seen = []
-        for path, kept in ((GOLDEN_ALLOW, KEPT_RECORDS + KEPT_ON_CINNAMON), (GOLDEN_ALLOW_XFCE, KEPT_RECORDS)):
+        for path, kept in ((GOLDEN_ALLOW, KEPT_RECORDS + KEPT_ON_CINNAMON + KEPT_ON_XFCE),
+                           (GOLDEN_ALLOW_CINNAMON, KEPT_RECORDS + KEPT_ON_CINNAMON),
+                           (GOLDEN_ALLOW_XFCE, KEPT_RECORDS + KEPT_ON_XFCE)):
             patterns = golden_patterns(path)
             self.assertTrue(patterns)
             seen += patterns
@@ -273,7 +306,12 @@ class TableTests(unittest.TestCase):
                         "files:/usr/share/cinnamon/applications/*", "files:/usr/share/icons/Tela-circle*",
                         "files:/usr/share/icons/hicolor/*/apps/caramos-logo.png",
                         "files:/usr/share/nemo/actions/*.nemo_action", "files:/usr/share/pixmaps/*",
-                        "files:/usr/share/plymouth/themes/caramos/*", "files:/usr/share/themes/*/cinnamon.css"):
+                        "files:/usr/share/plymouth/themes/caramos/*", "files:/usr/share/themes/*/cinnamon.css",
+                        # Of the bold lines, one file each.
+                        "files:/etc/profile.d/caramos-fetch.sh", "files:/usr/share/backgrounds/caramos/wallpaper2.png",
+                        "files:/usr/share/icons/Bibata-Modern-Classic/index.theme",
+                        "files:/usr/share/icons/Cinnamon-Delight-Icons/scalable/apps", "files:/usr/share/themes/CaramOS-Light",
+                        "files:/usr/share/linuxmint/locale/fr/LC_MESSAGES/mintwelcome.mo"):
             with self.subTest(pattern=pattern):
                 self.assertTrue(hidden_by(pattern, KEPT_RECORDS))
 
@@ -407,6 +445,10 @@ class BuiltPackagesTests(unittest.TestCase):
         return used
 
     def test_rows_are_true(self) -> None:
+        """Each row against the packages, by its kind. Two things only a person can tell: `drop`, `keep`, `nothing` and
+        `2e` all mean here that no package ships the path (test_old_paths_are_listed tells the first two apart, for a path
+        of data/known-checksums.tsv), and an `override` row whose third field names a schema of the joined override passes
+        for any path that no package ships, also where `drop` would be right."""
         used = set()
         for row in self.rows:
             with self.subTest(row=row[0], how=row[1]):
@@ -459,15 +501,35 @@ class BuiltPackagesTests(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     self.check(row)
 
+    def staying(self) -> set[str]:
+        """The files of 2c's three packages and of caramos-ota that are the same on the old and the new ISO, as records,
+        and the eight files of ARTWORK_CHANGED."""
+        artwork = {f"files:{path}" for path in self.packages["caramos-artwork"].files()}
+        return artwork | unchanged_records((self.debs[name] for name in ("caramos-settings-common", "caramos-branding")),
+                                           self.debs["caramos-ota"]) - MODE_CHANGED
+
     def test_golden_rules_hide_no_file_that_stays(self) -> None:
-        common, xfce = golden_patterns(GOLDEN_ALLOW), golden_patterns(GOLDEN_ALLOW_XFCE)
-        stays = unchanged_records((self.debs[name] for name in ("caramos-settings-common", "caramos-branding")),
-                                  self.debs["caramos-ota"])
+        stays = self.staying()
         self.assertIn("files:/usr/share/pixmaps/caramos-logo.png", stays)
         self.assertIn("files:/etc/xdg/fcitx5/conf/classicui.conf", stays)
-        for rule in common + xfce:
+        for path, changed in ARTWORK_CHANGED.items():
+            rules = golden_patterns(path)
+            self.assertEqual([record for record in changed if record not in rules or record not in stays], [],
+                             f"{path.name} has no rule for them, or caramos-artwork no such file")
+            for rule in rules:
+                with self.subTest(file=path.name, rule=rule):
+                    self.assertEqual(hidden_by(rule, stays - set(changed)), [],
+                                     "the rule would hide the loss of these files")
+
+    def test_a_golden_rule_for_a_file_that_stays_is_seen(self) -> None:
+        stays = self.staying()
+        for rule in ("files:/usr/share/fonts/truetype/be-vietnam-pro/*",
+                     "files:/usr/share/themes/Cinnamon-Delight/gtk-4.0/gtk.css",
+                     "files:/usr/share/themes/Cinnamon-Delight/gtk-3.0/thumbnail.png",
+                     "files:/usr/share/icons/Bibata-Modern-Classic-CaramOS/index.theme",
+                     "files:/usr/share/pixmaps/caramos.png"):
             with self.subTest(rule=rule):
-                self.assertEqual(hidden_by(rule, stays - MODE_CHANGED), [], "the rule would hide the loss of these files")
+                self.assertTrue(hidden_by(rule, stays))
 
     def test_nothing_unexplained(self) -> None:
         explained = [matcher(pattern) for pattern in EXPLAINED]

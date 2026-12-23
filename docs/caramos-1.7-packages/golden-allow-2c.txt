@@ -2,8 +2,9 @@
 # (TC-ISO-04), on both editions, and nobody sees on the screen. Rules for single records, grouped by the line of "Golden
 # differences" in plan-phase-2c.md that they belong to; the format is that of tools/qa/README.md, section 5.
 #
-# 2e (plan-phase-2e.md, Task 11) joins this file with golden-allow-2d.txt and its own list for both editions, and
-# golden-allow-2c-xfce.txt with them for Xfce alone: what is the same on both Cinnamon ISOs must not be allowed there.
+# 2e (plan-phase-2e.md, Task 11) joins this file with golden-allow-2d.txt and its own list for both editions, and with
+# golden-allow-2c-cinnamon.txt for Cinnamon alone and golden-allow-2c-xfce.txt for Xfce alone: what is the same on both ISOs
+# of an edition must not be allowed there.
 #
 # The list comes from a comparison of the 1.6.0 ISOs with Mint's files and the built packages (23/12/2026), so it names
 # what really differs. A rule allows every change of its record, its loss too: tests/test_coverage_2c.py of
@@ -15,12 +16,15 @@
 # `dpkg --verify` is no part of the comparison. There one line is new, and harmless: "missing
 # /usr/share/cinnamon-background-properties/linuxmint.xml.distrib" of mint-artwork, on machines that come from 1.x,
 # which deleted that list of Mint's wallpapers; the package hides it anyway. A new ISO has the file.
+#
+# A real computer with Cinnamon 1.6.0 that had come there by updates was compared before and after the packages
+# (23/12/2026): of what 2c changes, one record more than on the ISOs, the folder files:/usr/lib/caramos. It is new there,
+# because only the 1.6.0 ISOs have the live session in English that is in it. It has no rule here: both ISOs have it.
 
 # 2. The one file of line 2 with no text that a person sees otherwise.
 files:/usr/lib/linuxmint/mintreport/app.py  # 2: one comment differs; System Reports says CaramOS on both images
 
 # 6. The folder of the boot screen has six pictures instead of 78, the folder of the wallpapers has no boot pictures.
-files:/usr/share/backgrounds/CaramOS  # 6: the names that some settings have: links into ../caramos on both editions
 files:/usr/share/backgrounds/CaramOS/01-paper-dawn-2k.jpg  # 6: the names that some settings have: links into ../caramos on both editions
 files:/usr/share/backgrounds/CaramOS/02-indigo-night-2k.jpg  # 6: the names that some settings have: links into ../caramos on both editions
 files:/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg  # 6: the names that some settings have: links into ../caramos on both editions
@@ -93,7 +97,7 @@ files:/usr/share/plymouth/themes/mint-logo/mint-logo.plymouth  # 8: Mint's file 
 
 # 9. The defaults in one gschema override, and the login screen's style behind a link.
 files:/etc/dconf/db/local.d/00-caramos-theme  # 9: gone; the same values come from zz_caramos.gschema.override
-files:/etc/lightdm/slick-greeter.conf  # 9: gone; the same values come from zz_caramos.gschema.override
+files:/etc/lightdm/slick-greeter.conf  # 9: gone; the same values come from zz_caramos.gschema.override, the font from caramos-ota's zz_caramos-ota.gschema.override
 files:/usr/share/caramos/greeter  # 9: the folder of the login screen's style
 files:/usr/share/glib-2.0/schemas/99_caramos.gschema.override  # 9: gone, replaced by zz_caramos.gschema.override
 files:/usr/share/glib-2.0/schemas/zz_caramos.gschema.override  # 9: new: every default value of CaramOS
@@ -164,8 +168,6 @@ files:/usr/share/icons/Tela-circle/symbolic/status/fcitx-lotus-off-default.svg  
 
 # 12. One copy of Cinnamon Delight for both editions.
 files:/usr/share/themes/Cinnamon-Delight/README.md  # 12: nobody needs it in the theme
-files:/usr/share/themes/Cinnamon-Delight/cinnamon/cinnamon.css.caramos-dock-shell-backup  # 12: an old copy of cinnamon.css that nothing reads
-files:/usr/share/themes/Cinnamon-Delight/gtk-3.0/gtk.css  # 12: one import more, for the Xfce panel; the same as before on Xfce
 
 # 13. CaramOS's logo drawn at each size, and one file with links to it instead of copies. Its pictures at
 # places/start-here in 16, 22, 24, 32, 48 and scalable are line 1; 512x512/apps/caramos-logo.png is caramos-ota's and

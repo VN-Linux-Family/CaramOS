@@ -22,7 +22,8 @@ job; no machine, no network).
 - **Only `caramconv-*`.** `make-vm.sh` turns a name into `caramconv-<name>` and refuses anything else
   (`test_only_own_domains`). Never use `virsh` by hand on another domain, not `caram2a`, not another session's VM.
 - **One at a time.** `make-vm.sh start`, `reset`, `create` and `base` refuse while another `caramconv-*` runs, or when
-  the host has less than 5 GiB of memory available besides (`CARAMCONV_MIN_AVAILABLE_MB`). Take the VM lock of
+  the host has less than 5 GiB of memory available besides (`CARAMCONV_MIN_AVAILABLE_MB`). A host with room for more
+  says so with `CARAMCONV_MAX_RUNNING=2`. Take the VM lock of
   `parallel-rules.md` rule 6 before you start one and remove it when you stop it.
 - **The disk.** `CARAMCONV_DIR` holds `iso/` and `disks/`. It has no default: the controller names the place before the
   first download. About 30 GB of ISOs pass through it, one at a time, each removed when its base disk is made; the base

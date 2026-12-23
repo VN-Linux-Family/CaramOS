@@ -110,6 +110,7 @@ class Stubs:
             LC_ALL="C.UTF-8",
         )
         env.pop("CARAMCONV_DRY_RUN", None)
+        env.pop("CARAMCONV_MAX_RUNNING", None)
         env.update(extra)
         return env
 
@@ -203,6 +204,18 @@ class OnlyOwnDomainsTest(unittest.TestCase):
         started = make_vm(self.stubs, "start", "m223c", STUB_ACTIVE="caram2a\\n")
         self.assertEqual(started.returncode, 0, started.stderr)
         self.assertIn(["virsh", "-c", "qemu:///system", "start", "caramconv-m223c"], self.stubs.calls())
+
+    def test_a_host_with_room_may_say_two(self) -> None:
+        one = {"STUB_ACTIVE": "caramconv-m221x\\nother-vm\\n", "CARAMCONV_MAX_RUNNING": "2"}
+        allowed = make_vm(self.stubs, "start", "m223c", **one)
+        self.assertEqual(allowed.returncode, 0, allowed.stderr)
+        self.assertIn(["virsh", "-c", "qemu:///system", "start", "caramconv-m223c"], self.stubs.calls())
+        two = dict(one, STUB_ACTIVE="caramconv-m221x\\ncaramconv-m220c\\n")
+        refused = make_vm(self.stubs, "start", "m223c", **two)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("caramconv-m220c", refused.stderr)
+        nonsense = make_vm(self.stubs, "start", "m223c", **dict(one, CARAMCONV_MAX_RUNNING="many"))
+        self.assertNotEqual(nonsense.returncode, 0)
 
     def test_no_start_when_virsh_does_not_answer(self) -> None:
         result = make_vm(self.stubs, "start", "m223c", STUB_LIST_RC="1")

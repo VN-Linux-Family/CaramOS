@@ -20,6 +20,8 @@ VM_CPUS=2
 VM_DISK_GB=30
 # A machine is started only when the host has this much memory available besides (MiB). The host is short of memory.
 MIN_AVAILABLE_MB="${CARAMCONV_MIN_AVAILABLE_MB:-5120}"
+# How many caramconv-* may run at once. 1 is for a computer that somebody works on; a host with room for more says so.
+MAX_RUNNING="${CARAMCONV_MAX_RUNNING:-1}"
 # The account that the unattended install makes (preseed.cfg) and the live session's own account.
 USER_NAME=caram
 USER_PASSWORD=caram123
@@ -246,14 +248,18 @@ check_memory() {
     die "only $((kb / 1024)) MiB of memory available; a machine needs ${VM_MEMORY_MB} MiB and the host keeps the rest (CARAMCONV_MIN_AVAILABLE_MB=${MIN_AVAILABLE_MB})"
 }
 
-# One of ours at a time: refused while another caramconv-* runs. Other people's domains are not looked at by name.
+# One of ours at a time (or MAX_RUNNING): refused while that many other caramconv-* run. Other people's domains are not
+# looked at by name.
 check_alone() {
   local domain="$1" other active
+  local -a running=()
+  [[ "${MAX_RUNNING}" =~ ^[1-9]$ ]] || die "CARAMCONV_MAX_RUNNING is not a number from 1 to 9: ${MAX_RUNNING}"
   active="$(active_domains)" || die "virsh does not say which machines run (${VIRSH_URI})"
   while IFS= read -r other; do
-    [[ "${other}" == "${PREFIX}"* && "${other}" != "${domain}" ]] &&
-      die "${other} is running; one machine at a time. Stop it first: make-vm.sh stop ${other#"${PREFIX}"}"
+    [[ "${other}" == "${PREFIX}"* && "${other}" != "${domain}" ]] && running+=("${other}")
   done <<<"${active}"
+  ((${#running[@]} < MAX_RUNNING)) ||
+    die "${running[*]} is running; ${MAX_RUNNING} at a time. Stop it first: make-vm.sh stop ${running[0]#"${PREFIX}"}"
   return 0
 }
 

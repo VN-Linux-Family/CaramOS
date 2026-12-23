@@ -70,6 +70,41 @@ class InFront(base.WindowCase):
             controller.handle(CONVERTED)
             self.assertEqual(present.call_count, 1)
 
+    def test_question_stays_on_the_screen(self) -> None:
+        """The window opens small, in the middle, and grows downwards when the question comes. Cinnamon moves it up by
+        itself, Xfce does not: on 1280x800 half of the buttons were below the edge (Task 11, W16)."""
+        controller, _ = self.make()
+        controller.handle({"type": "looking"})
+        base.pump()
+        window = controller.window
+        monitor = window.get_display().get_monitor_at_window(window.get_window())
+        area = monitor.get_workarea()
+        bottom = area.y + area.height
+        window.move(100, bottom - window.get_size()[1])
+        base.pump()
+        controller.handle(OFFER)
+        base.pump()
+        left, top = window.get_position()
+        self.assertEqual(left, 100)
+        self.assertGreaterEqual(top, area.y)
+        self.assertLessEqual(top + window.get_size()[1], bottom)
+        # Only a new size moves it: the person may have put it over the edge.
+        window.move(100, bottom - 50)
+        base.pump()
+        self.assertEqual(window.get_position()[1], bottom - 50)
+
+    def test_opens_where_the_desktop_puts_it(self) -> None:
+        """Until the desktop has placed the window, GTK says it is at 0,0. With a panel at the top that is not a place on
+        the free part of the screen, and a move before the first showing takes the middle of the screen away."""
+        area = mock.Mock(x=0, y=40, width=1366, height=728)
+        with mock.patch.object(base.window.Controller, "_area", return_value=area), \
+                mock.patch.object(base.Gtk.Window, "get_position", return_value=(0, 0)), \
+                mock.patch.object(base.Gtk.Window, "move") as move:
+            controller, _ = self.make()
+            controller.handle({"type": "looking"})
+            base.pump()
+            self.assertEqual(move.call_args_list, [])
+
 
 if __name__ == "__main__":
     unittest.main()

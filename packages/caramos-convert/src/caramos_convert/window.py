@@ -196,6 +196,8 @@ class Controller:
         self.window.set_position(Gtk.WindowPosition.CENTER)
         self.window.set_icon_name(ICON)
         self.window.connect("delete-event", self._on_delete)
+        self.size: tuple[int, int] | None = None
+        self.window.connect("size-allocate", self._on_size)
         self.icons = self._load_icons()
 
         self.header = Gtk.HeaderBar(show_close_button=True)
@@ -267,6 +269,29 @@ class Controller:
             if monitor is not None:
                 height = monitor.get_workarea().height
         return max(300, height - 180)
+
+    def _on_size(self, _window: Gtk.Window, _allocation: object) -> None:
+        size = tuple(self.window.get_size())
+        if size != self.size:
+            self.size = size
+            GLib.idle_add(self._keep_on_screen)
+
+    def _area(self) -> Gdk.Rectangle | None:
+        """The part of the window's monitor that no panel covers."""
+        surface = self.window.get_window()
+        return surface and self.window.get_display().get_monitor_at_window(surface).get_workarea()
+
+    def _keep_on_screen(self) -> bool:
+        """The window opens small, in the middle of the screen, and grows downwards with the question. Xfce leaves it
+        where it is, and the buttons end up below the edge. Nothing else moves it: before the desktop has placed it, its
+        position is 0,0, which may be under a panel."""
+        area = self._area()
+        if area is not None:
+            left, top = self.window.get_position()
+            highest = area.y + area.height - self.window.get_size()[1]
+            if top > max(area.y, highest):
+                self.window.move(left, max(area.y, highest))
+        return GLib.SOURCE_REMOVE
 
     # -- the pipe ------------------------------------------------------------------------------------------------
     def send(self, answer: dict) -> bool:

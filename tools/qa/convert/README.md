@@ -27,7 +27,7 @@ job; no machine, no network).
   `parallel-rules.md` rule 6 before you start one and remove it when you stop it.
 - **The disk.** `CARAMCONV_DIR` holds `iso/` and `disks/`. It has no default: the controller names the place before the
   first download. About 30 GB of ISOs pass through it, one at a time, each removed when its base disk is made; the base
-  disks stay (5 to 12 GB each), the overlays grow with each run. libvirt (`qemu:///system`) must be able to read the
+  disks stay (13 to 14 GB each), the overlays grow with each run. libvirt (`qemu:///system`) must be able to read the
   folder: `namei -m "$CARAMCONV_DIR/disks"` shows `x` for others on every folder above it.
 - Commands inside a machine go through script files (`make-vm.sh run`, `seed`, `drive`), never through an ssh command
   line (`packages/caramos-ota/VM_DEV_WORKFLOW.md`).
@@ -63,7 +63,7 @@ with `gpgv` and `../keys/linuxmint-iso.gpg` in a new empty `GNUPGHOME`, add the 
 
 ## First run, in this order
 
-Nothing of this has run yet: the job that wrote these tools started no machine (the host was short of memory).
+Run from step 1 to 9 on 23/12/2026 for `m223c`, `m223x` and `m220c`, without a hand on the machines.
 `make-vm.sh --dry-run <command>` prints every step of a command without doing it.
 
 1. **The place on the disk.** Ask the controller; then `export CARAMCONV_DIR=/that/folder`. Check: at least 45 GB free
@@ -71,7 +71,7 @@ Nothing of this has run yet: the job that wrote these tools started no machine (
    `virt-install --version` works, the host has an ssh key (`~/.ssh/id_ed25519.pub`).
 2. **The ISO.** `tools/qa/convert/make-vm.sh fetch m223c` (3.1 GB; the download is removed when its sha256 differs; another
    mirror: `CARAMCONV_MIRROR=https://…/linuxmint`).
-3. **The base disk.** `make-vm.sh base m223c` (30 to 60 minutes). It makes `disks/base-m223c.qcow2` (30 GB, thin) with
+3. **The base disk.** `make-vm.sh base m223c` (16 to 19 minutes on the i9, two at a time). It makes `disks/base-m223c.qcow2` (30 GB, thin) with
    a domain `caramconv-base-m223c`, boots the ISO, types the host's ssh key into the live session (vm-dev.sh
    `bootstrap`: the desktop must be there; keep the VM window closed), installs with `preseed.cfg`, then in the
    installed system again the key, passwordless sudo and the guest agent (`setup`), writes `/etc/caramconv-machine`,
@@ -79,10 +79,10 @@ Nothing of this has run yet: the job that wrote these tools started no machine (
    (`virt-viewer -c qemu:///system caramconv-base-m223c`), then `make-vm.sh delete base-m223c`, remove
    `disks/base-m223c.qcow2` and start again.
    - Nothing tells the host when the desktop is there, so each `bootstrap` (and the snapshot of `create`) waits
-     180 seconds after the start; `bootstrap` tries twice. On a slow disk: `CARAMCONV_BOOT_WAIT=300`.
-   - Not tried yet on Mint's own ISO (it was on CaramOS's ISO, which is Mint's with the same ubiquity): Mint's first
-     start shows the Welcome window over the desktop. The bootstrap opens a terminal with Ctrl+Alt+T, which works above
-     it; if the key does not arrive, close the Welcome window in the viewer and run the step again with
+     180 seconds after the start; `bootstrap` tries twice. On a slow disk: `CARAMCONV_BOOT_WAIT=300`; on the i9 the
+     desktop is there after 30 to 60 seconds and 75 is enough.
+   - Mint's first start shows the Welcome window over the desktop. The bootstrap opens a terminal with Ctrl+Alt+T,
+     which works above it; if the key does not arrive, close the Welcome window in the viewer and run the step again with
      `VM_DOMAIN=caramconv-base-m223c REMOTE_USER=caram VM_SUDO_PROMPT=1 packages/caramos-ota/tools/vm-dev.sh bootstrap`.
    - On the first ISO of each release, write down how long it took and the size of the base disk in the report.
 4. **The ISO goes.** `make-vm.sh delete-iso m223c`.
@@ -104,13 +104,15 @@ Nothing of this has run yet: the job that wrote these tools started no machine (
    drive.py downloads the file into `~/Downloads`, opens it with the machine's program, clicks the install button,
    types the password and takes a picture of each page until the end, never opening "details". Copy the pictures back
    with `make-vm.sh run m223c` and a script that tars them to stdout, as `tools/qa/README.md` does for captures.
-   Expected on Mint 22.3 Cinnamon: Captain opens the package; Task 1's package then shows its window, or its refusal.
-   - **The refusal as a person sees it.** On the first machine with Captain (22.2 or 22.3) and the first with gdebi
-     (22.0 or 22.1, `drive.py handler` says which), open the package on a machine it refuses (or one where `/etc/
-     linuxmint/info` says MATE, in a copy) and keep the picture of the page with the refusal, details closed. It settles
-     the row "To be checked in Task 10" of global-constraints.md: whether the preinst's words appear only under
-     "details".
-9. **Back to clean.** `make-vm.sh reset m223c clean`, or `make-vm.sh stop m223c` when you are done. Remove the VM lock.
+   The last line says `end` and whether the package is installed; `pages.json` has both, with the texts of each page.
+   Mint 22 opens the package with gdebi, 22.1 to 22.3 with Captain (22.1's ISO has Captain already). Both work through
+   aptkit: the same password window, the same progress window, the same error window. Captain ends on a page of its
+   own, gdebi on its first page with "Reinstall Package".
+   - **The refusal as a person sees it** (a machine whose `/etc/linuxmint/info` says MATE; `reset` afterwards). The
+     window of Captain and of gdebi says only "Hoạt động gói thất bại. Việc cài đặt hoặc gỡ bỏ một gói phần mềm đã thất
+     bại.": the preinst's words are behind "Chi tiết". What a person reads is the preinst's notification, which leaves
+     the screen after some seconds. The program's own window stays grey after the error window is closed.
+9. **Back to clean.** `make-vm.sh reset m223c clean` (it also sets the clock, which a snapshot turns back), or `make-vm.sh stop m223c` when you are done. Remove the VM lock.
 
 ## A person's machine (seed-person.sh)
 

@@ -426,6 +426,24 @@ class VersionTests(HandoverTestCase):
                 self.assertEqual(handover.Wait("not-published", name), computer.choose())
                 self.assertEqual([], computer.simulations(), "nothing is simulated before the versions are right")
 
+    def test_a_held_engine_says_so_when_only_a_newer_one_lists_the_set(self) -> None:
+        """"Not ready to download, tries again tomorrow" would be read every day for ever (M4 of the review of #475)."""
+
+        newer_set = {"caramos-settings-common": "1.7.0.3-0caramos1", "caramos-artwork": "1.1-0caramos1"}
+        for name, offered in newer_set.items():
+            for held, state, candidate, wait in (
+                    ({"caramos-ota"}, "hi", "1.7.0.3-0caramos1", handover.Wait("held", "caramos-ota")),
+                    (set(), "hi", "1.7.0.3-0caramos1", handover.Wait("held", "caramos-ota")),   # apt-mark failed
+                    ({"caramos-ota"}, "hi", VERSION, handover.Wait("not-published", name)),    # unlocking brings nothing
+                    (set(), "ii", "1.7.0.3-0caramos1", handover.Wait("not-published", name))):
+                with self.subTest(name=name, held=held, state=state, candidate=candidate):
+                    computer = self.computer()
+                    computer.ppa[name] = offered
+                    computer.held, computer.candidates["caramos-ota"] = held, candidate
+                    computer.dpkg["caramos-ota"] = (state, VERSION)
+                    self.assertEqual(wait, computer.choose())
+
+    def test_an_engine_that_lists_no_artwork(self) -> None:
         computer = self.computer()
         computer.packages = release_list(artwork=None)
         self.assertEqual(handover.Wait("not-published", "caramos-artwork"), computer.choose(),

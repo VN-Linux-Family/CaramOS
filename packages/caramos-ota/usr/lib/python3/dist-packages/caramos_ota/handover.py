@@ -63,6 +63,7 @@ ADDRESS = re.compile(re.escape(PPA_PATTERN) + r"(?=/|\s|$)")
 NO = frozenset({"no", "false", "without", "off", "disable", "0"})
 ON, OFF, MISSING = "on", "off", "missing"
 
+ENGINE = "caramos-ota"
 ARTWORK = "caramos-artwork"
 COMMON = "caramos-settings-common"
 BRANDING = "caramos-branding"
@@ -428,6 +429,22 @@ def _not_published(release: str, name: str, why: str) -> Wait:
     return Wait(auto_update.NOT_PUBLISHED, name)
 
 
+def _not_listed(release: str, name: str, why: str, engine: str) -> Wait:
+    """The PPA has a version that this caramos-ota does not list: a newer caramos-ota does. Where somebody holds
+    caramos-ota, that one never comes by itself, so the wait is theirs to end and not the next check's."""
+
+    newer = candidate_version(ENGINE)
+    if newer not in ("", "(none)") and own_apps.version_gt(newer, engine):
+        try:
+            on_hold = ENGINE in own_apps.held_packages() or _states([ENGINE])[ENGINE][0].startswith("h")
+        except (OSError, KeyError):
+            on_hold = False
+        if on_hold:
+            log_info(f"Handover {release} waits: {name} {why}, and {ENGINE} is on hold")
+            return Wait(auto_update.HELD, ENGINE)
+    return _not_published(release, name, why)
+
+
 def _held_that_matter(specs: list[str]) -> list[str] | None:
     """The held packages without which the set cannot go in, sorted; None when no hold explains the refusal.
 
@@ -499,13 +516,13 @@ def choose_set(release: str, edition: str) -> Set | Wait:
         if own_apps.version_gt(release, _release_of(version)):
             return _not_published(release, name, f"{version} is on the PPA, older than {release}")
         if limit is None or own_apps.version_gt(version, limit):
-            return _not_published(release, name, f"{version} is on the PPA; this caramos-ota lists {limit}")
+            return _not_listed(release, name, f"{version} is on the PPA; this caramos-ota lists {limit}", engine)
     artwork = offered.get(ARTWORK)
     artwork_limit = release_packages.listed(packages, ARTWORK, engine)
     if not artwork:
         return _not_published(release, ARTWORK, "is not on the PPA")
     if artwork_limit is None or own_apps.version_gt(artwork, artwork_limit):
-        return _not_published(release, ARTWORK, f"{artwork} is on the PPA; this caramos-ota lists {artwork_limit}")
+        return _not_listed(release, ARTWORK, f"{artwork} is on the PPA; this caramos-ota lists {artwork_limit}", engine)
 
     with_meta = [f"{name}={offered[name]}" for name in set_names(edition, without_meta=False)]
     alone = [f"{name}={offered[name]}" for name in set_names(edition, without_meta=True)]

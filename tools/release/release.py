@@ -50,7 +50,7 @@ import ppa  # noqa: E402
 import rollout_row  # noqa: E402
 import upload  # noqa: E402
 from ppa import State  # noqa: E402
-from upload import JUST_SENT, SentFile, only_one_run  # noqa: E402
+from sent import JUST_SENT, SentFile, only_one_run  # noqa: E402
 
 TOP = Path(__file__).resolve().parents[2]
 CACHE = Path.home() / ".cache/caramos-release"

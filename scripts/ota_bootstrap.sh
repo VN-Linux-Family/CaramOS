@@ -20,7 +20,8 @@ build_caramos_ota_deb() {
 
     tree="$(mktemp -d)" || error "Không tạo được thư mục tạm để dựng caramos-ota"
     info "  → Đóng số bản thử cho caramos-ota trong bản sao $tree..." >&2
-    if ! python3 -I "$stamp_tool" --repo "$SCRIPT_DIR" --out "$tree" --package caramos-ota --auto >&2; then
+    # -B: không để lại __pycache__ (của root, khi chạy bằng sudo) trong packages/caramos-ota.
+    if ! python3 -I -B "$stamp_tool" --repo "$SCRIPT_DIR" --out "$tree" --package caramos-ota --auto >&2; then
         rm -rf "$tree"
         error "Không đóng số được bản thử của caramos-ota (tools/build/stamp_test_build.py)"
     fi

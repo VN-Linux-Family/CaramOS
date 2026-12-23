@@ -4,6 +4,7 @@ stand-ins."""
 from __future__ import annotations
 
 import fcntl
+import gzip
 import json
 import os
 import shutil
@@ -399,6 +400,19 @@ class PackageTests(CheckCase):
         result = self.examine()
         self.assertEqual(set(result.simulation.removals), set(names))
         self.assertEqual([(one.code, one.detail) for one in result.problems], [("removes", "tool wine32:i386")])
+
+    def test_removes_what_came_with_the_system(self) -> None:
+        """On a computer that was installed from a medium apt has no mark for any package of it."""
+        for name in ("dmraid", "tool"):
+            self.machine.installed(name)
+            self.machine.new[UBUNTU].add(name)
+        self.machine.new[MINT].add("cinnamon", "28", fields="Conflicts: dmraid, tool\n")
+        self.assertEqual({word for code, names in self.found() if code == "removes" for word in names.split()}, {"dmraid", "tool"})
+        for text, left in ((b"Package: base\nStatus: x\n\nPackage: dmraid\n", "tool"), (b"", "dmraid tool")):
+            data = gzip.compress(text) if text else b"\x1f\x8b broken"
+            self.machine.write("/var/log/installer/initial-status.gz", data)
+            with self.subTest(left=left):
+                self.assertEqual({word for code, names in self.found() if code == "removes" for word in names.split()}, set(left.split()))
 
     def test_what_mint_takes_away(self) -> None:
         """Its own lists are no surprise, whoever has asked for the package."""

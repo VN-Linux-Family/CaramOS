@@ -3,10 +3,12 @@ upgrade, section 3). Everything here only reads: the one place that is written i
 
 from __future__ import annotations
 
+import gzip
 import json
 import os
 import re
 import subprocess
+import zlib
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,6 +43,8 @@ FOR_THE_WAY = ("caramos-upgrade", "caramos-convert")
 # CaramOS 2, or its files cannot be read. The other codes are about the copy of the old look, which only caramos-convert makes.
 HOMES = (homes.FOREIGN_OWNER, homes.NOT_A_FOLDER, homes.READ_ONLY, homes.LOCKED, homes.NOT_WRITABLE, homes.UNREADABLE)
 # What starts the computer. Not grub-common: in 26.04 grub2-common has its files, and Mint takes the empty one away.
+# What was on the computer when it was installed, as dpkg's status then.
+MEDIUM = Path("var/log/installer/initial-status.gz")
 BOOT = re.compile(r"grub-pc|grub-efi-amd64(?:-signed)?|grub2-common|shim-signed")
 # What the copy of the system before the upgrade leaves out. It can be made again, no package has files in it, or it is a
 # world of its own that the upgrade does not touch.
@@ -210,8 +214,10 @@ def _new_already(root: Path) -> list[str]:
 
 
 def _chosen(root: Path, names: Iterable[str]) -> set[str]:
-    """Those that somebody has asked for, and that no other package has brought. Not a library, whose name changes with its
-    version: what needed the old one is among the others."""
+    """Those that somebody has asked for: no other package has brought them, and they did not come with the system. The
+    installer gives no package of the medium apt's mark, so its own list of them counts too. Not a library, whose name
+    changes with its version: what needed the old one is among the others."""
+    with_the_system = _of_the_medium(root)
     marks = base._word(root / "var/lib/apt/extended_states")
     brought = set()
     for stanza in marks.split("\n\n"):
@@ -219,7 +225,15 @@ def _chosen(root: Path, names: Iterable[str]) -> set[str]:
         if fields.get("Auto-Installed") == "1":
             name, architecture = fields.get("Package", ""), fields.get("Architecture", "")
             brought.add(name if architecture in ("", "all", "amd64") else f"{name}:{architecture}")
-    return {name for name in names if name not in brought and not name.startswith("lib")}
+    return {name for name in names if name not in brought | with_the_system and not name.startswith("lib")}
+
+
+def _of_the_medium(root: Path) -> set[str]:
+    try:
+        with gzip.open(root / MEDIUM, "rt", encoding="utf-8", errors="replace") as text:
+            return {line.split()[1] for line in text if line.startswith("Package: ")}
+    except (OSError, EOFError, zlib.error):
+        return set()
 
 
 def _replaced(view: UpgradeView, simulation: Simulation) -> set[str]:

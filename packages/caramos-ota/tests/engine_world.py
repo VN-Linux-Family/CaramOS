@@ -685,9 +685,10 @@ class World:
         return self._run(["--auto-upgrade"])
 
     def start(self, network: bool = True, battery: int = 100) -> int | None:
-        """The computer starts: /run is empty, caramos-ota-dconf-update.service runs when its flag is there, then
-        caramos-ota-boot-update.service (`caramos-ota --boot-update`, one run of auto_update.boot_run()) when one of
-        its conditions holds (unit_ran). The exit code, 0 when the unit did not run; None: the power went.
+        """The computer starts: /run is empty, caramos-ota-boot-update.service (`caramos-ota --boot-update`, one run of
+        auto_update.boot_run()) runs when one of its conditions holds (unit_ran), then, as its Before= says,
+        caramos-ota-dconf-update.service when its flag is there. The exit code, 0 when the boot update did not run;
+        None: the power went.
 
         network: whether a connection comes up, to the PPA and the site alike. battery: its level in percent, on
         battery; 100: on mains power."""
@@ -703,12 +704,16 @@ class World:
                 for file, text in files.items():
                     (supplies / name / file).write_text(f"{text}\n", encoding="ascii")
         self.screen = []
-        if deferred.DCONF_FLAG.exists():
+        self.unit_ran = any(os.path.lexists(path) for path in (auto_update.BOOT_FLAG, auto_update.HANDOVER_BEGUN))
+        code = self._boot_update(network) if self.unit_ran else EXIT_OK
+        if code is not None and deferred.DCONF_FLAG.exists():
             self.apt.did.append(("dconf update",))
             deferred.DCONF_FLAG.unlink()
-        self.unit_ran = any(os.path.lexists(path) for path in (auto_update.BOOT_FLAG, auto_update.HANDOVER_BEGUN))
-        if not self.unit_ran:
-            return EXIT_OK
+        return code
+
+    def _boot_update(self, network: bool) -> int | None:
+        """`caramos-ota --boot-update`, with or without a connection."""
+
         answers = self.network, self.site_answers, self.apt.ppa_answers
         self.network = self.apt.ppa_answers = network
         self.site_answers = network and answers[1]

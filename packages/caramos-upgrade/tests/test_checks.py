@@ -392,6 +392,39 @@ class PackageTests(CheckCase):
         [(local, _), (code, names)] = self.found()
         self.assertEqual((local, code, set(names.split())), ("local-pkg", "removes", {"from-a-file", "libfrom-a-file"}))
 
+    def test_a_library_that_mint_has_for_one_architecture_alone(self) -> None:
+        """GTK 3 of Mint 27, on a computer with Wine or Steam. The version that both have comes, and nothing stays behind."""
+        view = self.machine.view()
+        self.machine.write("/etc/apt/apt.conf.d/98i386", 'APT::Architectures { "amd64"; "i386"; };\n')
+        self.machine.write("/var/lib/dpkg/arch", "amd64\ni386\n")
+        kinds = {name: f"Source: gtk+3.0\nArchitecture: {kind}\nMulti-Arch: same\n"
+                 for name, kind in (("libgtk", "amd64"), ("libgtk:i386", "i386"), ("libgail", "amd64"))}
+        status = self.machine.root / "var/lib/dpkg/status"
+        text = status.read_text(encoding="utf-8")
+        for name, fields in kinds.items():
+            text += (f"Package: {name.partition(':')[0]}\nStatus: install ok installed\nMaintainer: x <x@example.org>\nVersion: 1\n"
+                     f"{fields}Description: x\n\n")
+        status.write_text(text, encoding="utf-8")
+        for name in ("libgtk", "libgtk:i386", "libgail"):
+            for end in ("list", "md5sums"):
+                self.machine.write(f"/var/lib/dpkg/info/{name if 'i386' in name else f'{name}:amd64'}.{end}", "")
+        ubuntu, mint = self.machine.new[UBUNTU], self.machine.new[MINT]
+        for source, version in ((ubuntu, "2"), (mint, "2+mint")):
+            for name, fields in kinds.items():
+                if source is ubuntu or "i386" not in name:
+                    plain = name.partition(":")[0]
+                    source.add(plain, version, depends=f"libgtk (= {version})" if plain == "libgail" else "")
+                    # Repository makes packages for all architectures.
+                    source.stanzas[f"{name} {plain}", version] = source.stanzas.pop((plain, version)).replace(
+                        "Architecture: all\n", fields.partition("\n")[2])
+                    source.components[f"{name} {plain}", version] = "main"
+        self.machine.publish()
+        result = self.examine()
+        self.assertEqual([(one.code, one.detail) for one in result.problems], [])
+        self.assertEqual(result.simulation.removals, ())
+        names, _ = self.machine.view().wanted("cinnamon")
+        self.assertEqual({name for name in names if "=" in name}, {"libgtk=2", "libgtk:i386=2", "libgail=2"})
+
     def test_removes_what_the_person_has_chosen(self) -> None:
         """Mint and Ubuntu have it, in a version that does not fit. What came with something else goes without a word, and so
         does what has another name now."""

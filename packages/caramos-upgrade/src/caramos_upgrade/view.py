@@ -33,6 +33,8 @@ UPGRADE = ("dist-upgrade", "-o", "APT::Get::Always-Include-Phased-Updates=true")
 # The apt of 24.04 says this in a simulation of the change to the coreutils and the sudo of 26.04, and then does it
 # without trouble (upgrade-facts.md, 3a). The list of changes is whole. Of any other package it is a real fault.
 HARMLESS = re.compile(r"E: Conf Broken (?:coreutils-from-uutils|sudo-common)(?::[a-z0-9]+)?")
+# The other architecture that programs on a computer can have.
+OTHER = "i386"
 VEYON = re.compile(r"veyon-[a-z]+")
 # The kernel ends apt when this program ends, also when nothing here could do it any more. An apt that goes on alone would
 # hold the locks of the view, and the next look would find nothing.
@@ -167,8 +169,27 @@ class UpgradeView(View):
         if absent := [name for name in extras if name not in known]:
             log.warning("no source has these additions of Mint's: %s", " ".join(absent))
         goes = [f"{name}-" for name in (*mint.removals(edition), *table["must_be_absent"]) if name in here]
-        return ([name for name in [*needed, *extras] if name in known] + goes,
+        return ([name for name in [*needed, *extras] if name in known] + self._for_both(here) + goes,
                 [name for name in needed if name not in known] + self._too_old(edition))
+
+    def _for_both(self, here: list[str]) -> list[str]:
+        """Mint has a GTK 3 of its own, for amd64 alone. A computer with programs for i386 too, such as Wine or Steam, needs
+        the same version of a library for both, and apt would leave all of GTK 3 at the one of the old release. What the
+        other source has for both is asked for by its number (`name=version`), with all that was built together with it."""
+        pairs = [name for name in here if f"{name}:{OTHER}" in here]
+        known = self.known([*pairs, *(f"{name}:{OTHER}" for name in pairs)]) if pairs else {}
+        chosen: dict[str, str] = {}
+        built = {name: words[0] for name, words in self._query("${source:Package}").items() if words} if pairs else {}
+        for name in pairs:
+            one, other = known.get(name), known.get(f"{name}:{OTHER}")
+            if not one or not other or one.candidate == other.candidate:
+                continue
+            there = {offer.version for offer in other.offers if offer.addresses and offer.priority >= USUAL}
+            if both := [offer.version for offer in one.offers if offer.version in there and offer.addresses]:
+                chosen[built[name]] = both[0]
+        family = self.known([name for name in here if built.get(name) in chosen]) if chosen else {}
+        return [f"{name}={version}" for name, one in family.items() for version in [chosen[built[name]]]
+                if any(offer.addresses for offer in one.offers if offer.version == version)]
 
     def _too_old(self, edition: str) -> list[str]:
         """The packages that say which release this is, where a source has them and in the version of the old one."""

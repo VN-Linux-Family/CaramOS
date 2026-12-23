@@ -95,6 +95,9 @@ tên đó.
 
 Veyon có trên máy thì được gọi tên khi tính, để apt nâng chứ không gỡ.
 
+Máy có phần mềm 32-bit (Wine, Steam) thì mỗi thư viện phải cùng số phiên bản ở cả hai loại. Mint 27 tự dựng GTK 3 chỉ cho
+64-bit, nên trên máy như vậy, `view.py` chọn bản GTK 3 của Ubuntu, bản có đủ cả hai. Không làm vậy thì cả bộ GTK 3 ở lại bản cũ.
+
 Tên và địa chỉ kho của người dùng chỉ hiện trên màn hình, không ghi vào file nào. Mật khẩu trong địa chỉ kho không hiện.
 
 ## Kho của bản mới

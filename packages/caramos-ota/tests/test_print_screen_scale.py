@@ -19,7 +19,8 @@ from pathlib import Path
 
 HELPER = Path(__file__).resolve().parents[1] / "usr/bin/caramos-print-screen"
 TOOLS = ("Xvfb", "xsettingsd", "xsetroot")
-GTK = "import gi; gi.require_version('Gtk', '3.0'); from gi.repository import Gdk"
+# GDK's version too: with GTK 4 installed, gi takes GDK 4, which has no root window.
+GTK = "import gi; gi.require_version('Gtk', '3.0'); gi.require_version('Gdk', '3.0'); from gi.repository import Gdk"
 # Size, and the colour in the four corners, of what the program's capture() returns.
 TAKE = """
 import json, runpy, sys

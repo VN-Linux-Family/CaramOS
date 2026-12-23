@@ -1009,14 +1009,16 @@ class PayloadTests(SourceCase):
         leftovers = folder / "data/leftovers"
         leftovers.mkdir()
         (leftovers / "README").write_text("how\n", encoding="utf-8")
-        (leftovers / "30-b.txt").write_text("/etc/b  # moved to /usr\n", encoding="utf-8")
-        text = "# the boot screen\n\n/etc/a/x  # gone\n/etc/a/  # empty then"
+        (leftovers / "30-b.txt").write_text("# when: xfce\n/etc/b  # moved to /usr\n", encoding="utf-8")
+        text = "# the boot screen\n# when: always\n\n/etc/a/x  # gone\n# when: unnamed\n/etc/a/  # empty then"
         (leftovers / "20-a.txt").write_text(text, encoding="utf-8")
         maintscripts.payload(folder, self.BINARY, self.tree(folder))
         shipped = self.tree(folder) / "usr/share/caramos/adoption"
+        # The conditions go with the paths, and each list says where it begins (plan-phase-4b.md, Task 6).
         self.assertEqual(
             (shipped / "leftovers.txt").read_text(encoding="utf-8"),
-            "/etc/a/x  # gone\n/etc/a/  # empty then\n/etc/b  # moved to /usr\n",
+            "# list: 20-a\n# when: always\n/etc/a/x  # gone\n# when: unnamed\n/etc/a/  # empty then\n"
+            "# list: 30-b\n# when: xfce\n/etc/b  # moved to /usr\n",
         )
         for name in ("known-checksums.tsv", "old-defaults.json"):
             self.assertEqual((shipped / name).read_bytes(), (folder / "data" / name).read_bytes())
@@ -1037,6 +1039,8 @@ class PayloadTests(SourceCase):
             ("20-a.txt", "etc/a  # x\n", "<target path>"),
             ("a.txt", "/etc/a  # x\n", "<NN>-<area>.txt"),
         ):
+            if name != "a.txt":
+                text = f"# when: always\n{text}"
             with self.subTest(text=text):
                 (folder / "data/old-defaults.json").write_text("{}\n", encoding="utf-8")
                 for path in leftovers.iterdir():
@@ -1044,8 +1048,66 @@ class PayloadTests(SourceCase):
                 (leftovers / name).write_text(text, encoding="utf-8")
                 with self.assertRaises(maintscripts.MaintscriptError) as caught:
                     maintscripts.payload(folder, self.BINARY, self.tree(folder))
-                self.assertTrue(str(caught.exception).startswith(f"data/leftovers/{name}:1: "), caught.exception)
+                line = 1 if name == "a.txt" else 2
+                self.assertTrue(str(caught.exception).startswith(f"data/leftovers/{name}:{line}: "), caught.exception)
                 self.assertIn(says, str(caught.exception))
+
+    def test_a_list_without_a_condition_is_refused(self) -> None:
+        # Read without its condition, a line of a second desktop's list would take that desktop's files away.
+        folder = self.source({}, checksums={"/etc/a": [SHA_X]})
+        (folder / "data/old-defaults.json").write_text("{}\n", encoding="utf-8")
+        leftovers = folder / "data/leftovers"
+        leftovers.mkdir()
+        for text, line, says in (
+            ("/etc/a  # x\n", 1, "# when: <word>"),
+            ("# the old files\n\n/etc/a  # x\n# when: always\n", 3, "# when: <word>"),
+            ("# when: sometimes\n/etc/a  # x\n", 1, "sometimes"),
+            ("# when:always\n/etc/a  # x\n", 1, "# when: <word>"),
+            ("# when: always xfce\n/etc/a  # x\n", 1, "# when: <word>"),
+            ("# when: always\n# list: 20-b\n/etc/a  # x\n", 2, "# list:"),
+        ):
+            with self.subTest(text=text):
+                (leftovers / "20-a.txt").write_text(text, encoding="utf-8")
+                with self.assertRaises(maintscripts.MaintscriptError) as caught:
+                    maintscripts.payload(folder, self.BINARY, self.tree(folder))
+                self.assertTrue(str(caught.exception).startswith(f"data/leftovers/20-a.txt:{line}: "),
+                                caught.exception)
+                self.assertIn(says, str(caught.exception))
+        # A comment that only mentions the word is a comment.
+        (leftovers / "20-a.txt").write_text("# when the boot screen changed\n# when: always\n/etc/a  # x\n",
+                                            encoding="utf-8")
+        maintscripts.payload(folder, self.BINARY, self.tree(folder))
+
+    def test_the_conditions_are_shipped(self) -> None:
+        # The real lists, as caramos-settings-common ships them: every path with the condition that the plan gives its
+        # list (plan-phase-4b.md, Task 6, the table of words).
+        shipped = maintscripts._leftovers(PACKAGE_DIR)
+        words: dict[str, str] = {}
+        area = word = ""
+        for text in shipped.splitlines():
+            if text.startswith("# list: "):
+                area, word = text.removeprefix("# list: "), ""
+            elif text.startswith("# when: "):
+                word = text.removeprefix("# when: ")
+            else:
+                self.assertTrue(area and word, text)
+                words[text.split("  #")[0]] = f"{area} {word}"
+        found: dict[str, int] = {}
+        for value in words.values():
+            found[value] = found.get(value, 0) + 1
+        self.assertEqual(found, {
+            "20-boot always": 143, "20-cinnamon-code always": 2, "30-cinnamon-spices cinnamon": 181,
+            "30-defaults always": 2, "30-greeter always": 1, "35-input-method always": 1, "35-input-method unnamed": 2,
+            "40-cinnamon-session cinnamon": 11, "40-cinnamon-session no-cinnamon": 3, "40-system always": 2,
+            "40-xfce-defaults xfce": 27, "50-menu always": 32, "50-menu unnamed": 2,
+        })
+        autostart = "/etc/xdg/xdg-cinnamon/autostart"
+        self.assertEqual(sorted(path for path, value in words.items() if value.endswith(" no-cinnamon")), [
+            f"{autostart}/mintupdate.desktop", f"{autostart}/org.gnome.Evolution-alarm-notify.desktop",
+            f"{autostart}/print-applet.desktop"])
+        self.assertEqual(sorted(path for path, value in words.items() if value.endswith(" unnamed")), [
+            "/usr/local/bin/caramos-fcitx5-lotus-enable", "/usr/local/libexec/caramos-blueman-applet",
+            "/usr/local/libexec/caramos-evolution-alarm-notify", "/usr/local/sbin/caramos-fcitx5-lotus-system-enable"])
 
 
 class BuiltWithDebhelperTests(unittest.TestCase):

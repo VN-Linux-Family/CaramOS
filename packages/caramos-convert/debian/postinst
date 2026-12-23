@@ -1,0 +1,58 @@
+#!/bin/sh
+# Starts caramos-convert.service. dpkg holds its lock while this runs, so the script itself installs nothing (design 4.6).
+set -e
+
+# caramos_convert_works: whether the unit is past the question to the person, and a restart would cut a conversion.
+# While it works a oneshot unit is "activating", not "active".
+caramos_convert_works() {
+    local stage
+    case "$(systemctl is-active caramos-convert.service 2>/dev/null)" in
+        active | activating) ;;
+        *) return 1 ;;
+    esac
+    if [ -e "$DPKG_ROOT/var/lib/caramos/converting" ]; then
+        return 0
+    fi
+    # The first "stage" is the message's own.
+    stage=$(grep -o '"stage"[[:space:]]*:[[:space:]]*"[a-z]*"' "$DPKG_ROOT/run/caramos-convert/status.json" 2>/dev/null |
+        head -n 1 | cut -d '"' -f 4)
+    case "$stage" in
+        fetch | snapshot | mint | caramos | finish) return 0 ;;
+    esac
+    return 1
+}
+
+# caramos_convert_asked_by: leave the number of the account that opened the package for the engine, which shows its
+# window to nobody else. Without one, as with an installer that is a service, an old number must not stay. Root (0) is
+# nobody who sits in front of the computer: sudo sets that number in a shell of root.
+caramos_convert_asked_by() {
+    local uid
+    install -d -m 0755 "$DPKG_ROOT/run/caramos-convert"
+    for uid in "${PKEXEC_UID:-}" "${SUDO_UID:-}"; do
+        case "$uid" in
+            '' | 0 | *[!0-9]*) ;;
+            *)
+                printf '%s\n' "$uid" > "$DPKG_ROOT/run/caramos-convert/asked-by"
+                return 0
+                ;;
+        esac
+    done
+    rm -f -- "$DPKG_ROOT/run/caramos-convert/asked-by"
+}
+
+# Nothing in a fake root or an image ($DPKG_ROOT), whose systemd would be this computer's, nor without a running systemd.
+if [ "$1" = configure ] && [ -z "${DPKG_ROOT:-}" ] && [ -d "$DPKG_ROOT/run/systemd/system" ]; then
+    caramos_convert_asked_by
+    systemctl daemon-reload || true
+    if caramos_convert_works; then
+        # Does nothing to a unit that runs, and starts it if it has ended since.
+        systemctl --no-block start caramos-convert.service || true
+    else
+        # A window that only asks is replaced by a new one.
+        systemctl --no-block restart caramos-convert.service || true
+    fi
+fi
+
+#DEBHELPER#
+
+exit 0

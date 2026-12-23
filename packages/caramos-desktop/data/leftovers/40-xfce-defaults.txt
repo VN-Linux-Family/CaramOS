@@ -6,6 +6,7 @@
 # next to an edited xfce4-panel.xml it still has to lead there.
 # /etc/xdg/caramos-xfce itself is not listed: caramos-ota 1.6.0 puts menus/applications-merged/caramos-order.menu there.
 
+# when: xfce
 /etc/xdg/caramos-xfce/xfce4/panel/default.xml  # a link; in /usr/share/caramos/xfce; the old folder stands in front of it
 
 /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml  # in /usr/share/caramos/xfce; the old folder stands in front of it

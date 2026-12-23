@@ -9,7 +9,7 @@ name: caramos-desktop piuparts
 # skipped job would block the merge gate. tools/build/README.md describes the bases and the checks.
 on:
   pull_request:
-    branches: [caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages]
     paths:
       - 'packages/caramos-desktop/**'
       - 'packages/caramos-ota/**'
@@ -24,7 +24,7 @@ on:
       - 'scripts/utils.sh'
       - 'scripts/ota_bootstrap.sh'
   push:
-    branches: [caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages]
     paths:
       - 'packages/caramos-desktop/**'
       - 'packages/caramos-ota/**'
@@ -38,6 +38,8 @@ on:
       - 'scripts/config.sh'
       - 'scripts/utils.sh'
       - 'scripts/ota_bootstrap.sh'
+  # Started by hand on a release commit that no push of these paths reached (plan-phase-4a-release.md, Task 4).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -143,8 +145,8 @@ jobs:
           done
           ls -l "${BASES}"
           exit "${status}"
-      - name: Save the bases for the week (pushes to caramos-1.7-packages only)
-        # A pull request's cache is its own and 1.2 GB (tools/build/README.md): only the branch's run saves, and every
+      - name: Save the bases for the week (pushes only)
+        # A pull request's cache is its own and 1.2 GB (tools/build/README.md): only a push's run saves, and every
         # pull request reads that one.
         if: github.event_name == 'push' && steps.bases.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5

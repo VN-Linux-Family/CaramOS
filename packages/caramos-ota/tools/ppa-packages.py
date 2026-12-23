@@ -406,8 +406,8 @@ def build(release: str, index: Index, overrides: dict[str, str], list_file: Path
 
     folders = package_folders(top)
     stopping = _unreleased(folders, index.sources)
-    problems = [f"{path}: its changelog entry is UNRELEASED, but the PPA has the package: give it its number"
-                for path in stopping]
+    problems = [f"{path}: its changelog entry is UNRELEASED, but the PPA has the package: change UNRELEASED to noble, "
+                "and raise the number if the PPA has it already" for path in stopping]
     for folder in folders:
         if not folder.released and folder.path not in stopping:
             say(f"left out {folder.path}: UNRELEASED and never on the PPA")
@@ -415,7 +415,8 @@ def build(release: str, index: Index, overrides: dict[str, str], list_file: Path
     for name, version in sorted(repository.items()):
         if name in index.versions and compare_versions(version, index.versions[name]) < 0:
             problems.append(f"{name}: the repository has {version}, the PPA has {index.versions[name]}, which is not "
-                            "in git")
+                            "in git: bring that upload into git, with this number or a higher one (the changelog "
+                            "entry, or VERSION in the Makefile of fcitx5, opensc and veyon), then run this again")
     if problems:
         raise Stop("\n".join(problems))
 

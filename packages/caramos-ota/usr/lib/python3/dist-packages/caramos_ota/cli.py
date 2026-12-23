@@ -37,7 +37,8 @@ from . import auto_update, stats, system_update
 from .app_center import update_installed_app_center
 from .look_sets import update_look_sets
 from .own_apps import auto_installed, held_packages, mark_auto, update_installed_own_apps
-from .constants import EXIT_APT, EXIT_CANCEL, EXIT_ERROR, EXIT_LATER, EXIT_OK, EXIT_PENDING, TOOL_NAME, TOOL_VERSION
+from .constants import (EXIT_APT, EXIT_CANCEL, EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_PENDING, TOOL_NAME,
+                        TOOL_VERSION)
 from .errors import OtaError
 from .logging_utils import current_log_file, init_log, log_error, log_info, log_warn, now_iso
 from .manifest import validate_package_name
@@ -54,6 +55,13 @@ from .state import (
     state_field,
     update_transaction_status,
 )
+
+# Set by this engine for the engine it restarts into after its self-update (self_update_ota_if_needed): the version it
+# was. An engine before 1.7 does not set it, and neither its automatic update nor its Update Center knows exit code 11.
+PARENT_ENV = "CARAMOS_OTA_PARENT"
+# Hidden argument of an Update Center from 1.7 on: it knows exit code 11 (EXIT_PENDING). A window of 1.6.0 that is open
+# since before the self-update starts this engine directly, without it (run_migration_update).
+KNOWS_PENDING = "--knows-pending"
 
 
 def banner() -> None:
@@ -348,6 +356,8 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str],
     # everything printed before the restart (a broken package's warning too) was lost.
     sys.stdout.flush()
     sys.stderr.flush()
+    # The new engine may end with EXIT_PENDING only for a caller that knows it (run_migration_update).
+    os.environ[PARENT_ENV] = TOOL_VERSION
     os.execv("/usr/bin/caramos-ota", reexec_args)
 
 
@@ -375,8 +385,36 @@ def finish_outside_packages() -> None:
         mend_package_scripts()
 
 
-def run_migration_update(target_version: str, *, dry_run: bool, unattended: bool = False) -> None:
-    """Invoke caramos-ota-update for the target CaramOS version."""
+def offer_what_is_left(*, unattended: bool) -> None:
+    """After a run in which part of the update waits: state.json offers only what is left, detected again from what
+    the runner wrote there (this process holds an older copy). A run by hand also settles a failed automatic try:
+    it got past the failure, or the step that failed now waits, and the automatic update tries the rest again. An
+    automatic run records its own try (auto_update.install)."""
+
+    try:
+        state = load_state()
+        detect_updates(detect_caramos(), state)
+    except (Exception, SystemExit) as exc:   # noqa: BLE001 - the run itself is over; the next check detects again
+        log_warn(f"Could not detect what is left of the update: {exc}")
+        return
+    last = state.get(auto_update.STATUS_KEY)
+    left = state.get("available_update")
+    if unattended or not isinstance(last, dict) or last.get("outcome") != auto_update.FAILED:
+        return
+    if isinstance(left, dict):
+        auto_update.record(auto_update.SKIPPED, left, auto_update.pending_reason())
+        log_info("The failed automatic try is settled: part of the update waits")
+
+
+def run_migration_update(target_version: str, *, dry_run: bool, unattended: bool = False,
+                         old_parent: bool = False, knows_pending: bool = False) -> None:
+    """Invoke caramos-ota-update for the target CaramOS version.
+
+    When part of the update waits, the exit code is EXIT_PENDING only for a caller that knows it. An automatic update
+    does, unless old_parent: this engine was restarted after its self-update by one before 1.7. That one hears
+    EXIT_LOCK instead ("another run is busy", tried again in 15 minutes by the new engine). A run by hand hears
+    EXIT_PENDING only with knows_pending (KNOWS_PENDING) and without old_parent, else EXIT_OK: an Update Center up to
+    1.6 would say "Could not update". The next check offers what is left."""
 
     command = ["/usr/bin/caramos-ota-update", "--target", target_version]
     run_options: dict[str, Any] = {"check": False, "text": True}
@@ -396,10 +434,26 @@ def run_migration_update(target_version: str, *, dry_run: bool, unattended: bool
         print("The rest of the update runs at the next start.")
         raise SystemExit(EXIT_LATER)
     if result.returncode == EXIT_PENDING:
-        # A step waits (rollout, packages not ready): not a failure; the next check runs it again.
-        log_info("caramos-ota-update: part of the update waits; the next check tries again")
-        print("Part of this update waits; CaramOS tries again by itself.")
-        raise SystemExit(EXIT_PENDING)
+        # A step waits: not a failure; the next check runs it again. Whether it then goes depends on why: a hold or a
+        # switched-off source waits for the person, so the reason is said, never a promise (plan 4b, Task 8).
+        try:
+            reason = auto_update.pending_reason()
+        except Exception as exc:   # the words only: the exit code stays EXIT_PENDING whatever state.json holds
+            log_warn(f"Could not read why the update waits: {exc}")
+            reason = ""
+        log_info(f"caramos-ota-update: part of the update waits ({reason or 'no reason known'}); "
+                 "the next check tries again")
+        print(f"Part of this update waits: {reason}." if reason else "Part of this update waits.")
+        offer_what_is_left(unattended=unattended)
+        code = EXIT_PENDING
+        if old_parent:
+            code = EXIT_LOCK if unattended else EXIT_OK
+            log_info(f"Started by an engine before 1.7 ({PARENT_ENV} is not set): exit code {code} instead of "
+                     f"{EXIT_PENDING}")
+        elif not unattended and not knows_pending:
+            code = EXIT_OK
+            log_info(f"Started without {KNOWS_PENDING}: exit code {code} instead of {EXIT_PENDING}")
+        raise SystemExit(code)
     if result.returncode != 0:
         log_error(f"caramos-ota-update failed with exit code {result.returncode}")
         print("Error: Migration update failed.")
@@ -412,8 +466,10 @@ def do_upgrade(
     updates: list[UpdatePackage],
     auto_yes: bool,
     unattended: bool = False,
+    old_parent: bool = False,
+    knows_pending: bool = False,
 ) -> None:
-    """Run the migration-driven OTA upgrade."""
+    """Run the migration-driven OTA upgrade (old_parent, knows_pending: run_migration_update)."""
 
     target_version = manifest.release
     print(f"CaramOS target version: {target_version}")
@@ -427,7 +483,8 @@ def do_upgrade(
             log_info("User cancelled update")
             raise SystemExit(EXIT_CANCEL)
 
-    run_migration_update(target_version, dry_run=False, unattended=unattended)
+    run_migration_update(target_version, dry_run=False, unattended=unattended, old_parent=old_parent,
+                         knows_pending=knows_pending)
     print("\nUpdate complete.")
     print(f"CaramOS is now on version {target_version}.")
 
@@ -580,7 +637,8 @@ Exit codes:
   8  User cancelled
   9  Time limit of the update at start-up: the rest runs at the next start
   10 APT or dpkg is busy with another program
-  11 Part of the update waits (not its turn yet, packages not ready): the next check tries again""",
+  11 Part of an automatic update waits (not its turn yet, packages not ready): the next check tries again.
+     An update started by hand prints that and ends with 0""",
     )
     parser.add_argument("--check", action="store_true", help="Check for updates only (do not install)")
     parser.add_argument("--upgrade", action="store_true", help="Explicitly upgrade (same as default)")
@@ -628,6 +686,7 @@ Exit codes:
     )
     # The update an automatic update runs: no questions, open desktops change from their next login.
     parser.add_argument("--unattended", action="store_true", help=argparse.SUPPRESS)
+    parser.add_argument(KNOWS_PENDING, action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--skip-self-update",
         action="store_true",
@@ -745,6 +804,8 @@ def main(argv: list[str] | None = None) -> int:
                 reexec_args = ["caramos-ota", "--upgrade", "--skip-self-update"]
             if args.unattended:
                 reexec_args.append("--unattended")
+            if args.knows_pending:
+                reexec_args.append(KNOWS_PENDING)
             self_update_ota_if_needed(
                 skip_self_update=args.skip_self_update,
                 reexec_args=reexec_args,
@@ -767,7 +828,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\n(dry-run: would run /usr/bin/caramos-ota-update --target {manifest.release} --dry-run)")
             run_migration_update(manifest.release, dry_run=True)
         elif updates:
-            do_upgrade(manifest, updates, args.yes, unattended=args.unattended)
+            do_upgrade(manifest, updates, args.yes, unattended=args.unattended,
+                       old_parent=args.skip_self_update and not os.environ.get(PARENT_ENV),
+                       knows_pending=args.knows_pending)
         else:
             print("No CaramOS OTA updates are available.")
 

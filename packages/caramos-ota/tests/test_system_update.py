@@ -635,5 +635,26 @@ class PlanArgumentTests(unittest.TestCase):
         self.assertEqual(runner.calls, [[*su.INHIBIT, *command(Plan(install=["x", "y"]))]])
 
 
+class UnitFileTests(unittest.TestCase):
+    """The unit that runs it."""
+
+    UNIT = Path(__file__).resolve().parents[1] / "lib/systemd/system/caramos-ota-system-update.service"
+
+    def values(self, key):
+        lines = self.UNIT.read_text(encoding="utf-8").splitlines()
+        return [line.split("=", 1)[1].strip() for line in lines if line.startswith(f"{key}=")]
+
+    def test_a_restart_in_the_middle_of_network_managers_upgrade_does_not_wait_for_itself(self):
+        # The preinst of network-manager stops NetworkManager-wait-online.service. After the target of that service,
+        # systemd keeps its stop back until this unit has ended, and this unit waits for the preinst: 15 minutes of
+        # logo, then SIGKILL, and dpkg with a broken network-manager and everything unpacked before it.
+        for key in ("After", "Requires", "BindsTo", "PartOf"):
+            self.assertNotIn("network-online.target", " ".join(self.values(key)).split(), key)
+
+    def test_it_still_waits_for_the_network_when_it_starts(self):
+        self.assertEqual(["-/usr/bin/systemctl start network-online.target"], self.values("ExecStartPre"))
+        self.assertEqual([], self.values("Wants"), "a start that nothing waits for")
+
+
 if __name__ == "__main__":
     unittest.main()

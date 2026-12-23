@@ -4,8 +4,9 @@
 # service itself, and package upgrades never start it. The runner wraps only its apt-get install in systemd-inhibit.
 [Unit]
 Description=CaramOS system updates
-After=network-online.target
-Wants=network-online.target
+# No After=network-online.target: it would come before the network's services when the computer goes off, and they
+# would wait for it. The preinst of network-manager stops NetworkManager-wait-online.service, so a restart in the
+# middle of that upgrade waited for itself: 15 minutes, then dpkg was killed. ExecStartPre waits for the network.
 # APT or dpkg busy, or another program holds the CaramOS update lock (exit code 75): an update of CaramOS, or
 # caramos-convert while it turns a Linux Mint into CaramOS. Tried again 15 minutes later, at most 4 more times; then
 # the next day's timer tries again.
@@ -15,6 +16,7 @@ StartLimitBurst=5
 [Service]
 # Not oneshot: systemd allows RestartForceExitStatus only for the other types, and nothing waits for this unit.
 Type=exec
+ExecStartPre=-/usr/bin/systemctl start network-online.target
 ExecStart=/usr/bin/caramos-ota --system-update
 RestartForceExitStatus=75
 RestartSec=15min

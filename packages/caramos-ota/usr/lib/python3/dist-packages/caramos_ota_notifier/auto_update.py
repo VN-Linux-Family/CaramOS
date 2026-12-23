@@ -27,7 +27,7 @@ import json
 import os
 import subprocess
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -116,9 +116,9 @@ def waiting(update_info: dict[str, Any] | None, state: dict[str, Any] | None = N
             now: datetime | None = None) -> tuple[str, str]:
     """(reason, detail): why automatic updates did not install this update (auto_update.REASONS), and the detail that
     the Update Center words it with (plan 4b Task 3: the drive and MB of disk, the packages of held; "" before it).
-    ("", "") when they did not try. With automatic updates off only a wait for its turn (WAITS_ITS_TURN) is answered:
-    the check records it there so that the login opens nothing for it (H14 of plan 4b). It records nothing once the
-    turn has come, so there a record older than TURN_RECORD_DAYS is not answered."""
+    ("", "") when they did not try. With automatic updates off only a wait for its turn (WAITS_ITS_TURN) is answered,
+    while its record stands (_turn_record_stands): the check records it there so that the login opens nothing for it
+    (H14 of plan 4b)."""
 
     if not update_info:
         return "", ""
@@ -130,7 +130,7 @@ def waiting(update_info: dict[str, Any] | None, state: dict[str, Any] | None = N
     if not switched_on:
         reason = str(last.get("reason") or "")
         its_turn = last.get("outcome") == auto_update.SKIPPED and reason in WAITS_ITS_TURN and \
-            _days_since(last.get("at"), now) <= TURN_RECORD_DAYS
+            _turn_record_stands(last.get("at"), state.get("last_check"), now)
         return (reason, "") if its_turn else ("", "")
     if last.get("outcome") == auto_update.FAILED:
         return ("", "") if superseded(last.get("at"), state) else (auto_update.FAILED_BEFORE, "")
@@ -388,9 +388,11 @@ TRIES_AGAIN_BY_ITSELF = frozenset({auto_update.METERED, auto_update.BATTERY, aut
 # Waiting for its turn in the rollout, or for packages that are not ready: also by itself, and never worth a notice.
 WAITS_ITS_TURN = frozenset({auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE, auto_update.NOT_PUBLISHED,
                             auto_update.NOT_DOWNLOADED})
-# With automatic updates off, the check records such a wait every day while it lasts and nothing when the turn has
-# come: an older record says nothing about today.
-TURN_RECORD_DAYS = 2
+# With automatic updates off, such a wait counts until a check that ended more than this after it (_turn_record_stands).
+TURN_RECORD_LAG = timedelta(hours=3)
+# A moment further ahead than this lies in the future. Less is a clock that was ahead when it was written: Windows on
+# the same computer leaves it in local time, seven hours ahead in Vietnam, until the network sets it.
+CLOCK_AHEAD = timedelta(days=1)
 # These wait for the person: room on the disk, the CaramOS source switched on, a hold lifted. A notification at the
 # first login after the wait began, then one every WAITING_FOR_YOU_DAYS at most, never the window: up to 1.7.0 the
 # Update Center opened at every login, also for somebody who had locked a version on purpose (plan 4b, Task 8). The
@@ -423,6 +425,34 @@ def _days_since(text: Any, now: datetime | None = None) -> float:
     moment = _when(text)
     days = -1.0 if moment is None else ((now or datetime.now().astimezone()) - moment).total_seconds() / 86400
     return days if days >= 0 else float("inf")
+
+
+def _turn_record_stands(at: Any, last_check: Any, now: datetime | None = None) -> bool:
+    """With automatic updates off, a wait for its turn that was recorded at `at` still holds: no check since then has
+    left the record as it was.
+
+    The daily check writes last_check into the same state.json, and then the record: plan 4b Task 3 writes it anew, with
+    a new `at`, at every daily check while the wait lasts, and nothing once the turn has come. So a last_check more than
+    TURN_RECORD_LAG newer than `at` found the turn. The days since do not count: after a weekend or a holiday the record
+    of the last day the computer was on is the newest there is, and the login comes before the check. (The check of an
+    Update Center that somebody opens writes last_check only: when it runs later than that after the daily one, the
+    next login offers the update too.)
+
+    False when one of the two is missing, cannot be read, or lies in the future (CLOCK_AHEAD): the update is then
+    offered as any other."""
+
+    recorded, checked = _when(at), _when(last_check)
+    if recorded is None or checked is None:
+        return False
+    now = now or datetime.now().astimezone()
+    return recorded - now <= CLOCK_AHEAD and checked - recorded <= TURN_RECORD_LAG
+
+
+def _told_lately(seen: dict[str, str], now: datetime) -> bool:
+    """A notice of the last WAITING_FOR_YOU_DAYS said what the person has to do about an update that waits."""
+
+    return any(key.startswith(WAITING_FOR_YOU) and _days_since(value, now) < WAITING_FOR_YOU_DAYS
+               for key, value in seen.items())
 
 
 def _remember(changes: dict[str, str], since_key: str, now: datetime, path: Path | None = None) -> None:
@@ -478,8 +508,10 @@ def login_choice(update_info: dict[str, Any], state: dict[str, Any] | None = Non
     last_notice = _when(seen.get(WAITING_NOTICE))
     changes = {} if since else {since_key: now.isoformat()}
     since = since or now
+    # Not in the week after a notice of WAITS_FOR_YOU: "it installs by itself when the computer can" is not true while
+    # a hold is behind today's battery or missing network.
     due = (now - since).total_seconds() >= WAITING_NOTICE_DAYS * 86400 and \
-        (last_notice is None or (now - last_notice).total_seconds() >= 86400)
+        (last_notice is None or (now - last_notice).total_seconds() >= 86400) and not _told_lately(seen, now)
     if due:
         changes[WAITING_NOTICE] = now.isoformat()
     if changes or any(key.startswith(WAITING_SINCE) and key != since_key for key in seen):

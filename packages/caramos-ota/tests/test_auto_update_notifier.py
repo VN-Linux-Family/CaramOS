@@ -651,11 +651,12 @@ class WaitingForYouTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def state(self, reason: str, detail: str | None = None, update: dict = UPDATE, at: object = NOW.isoformat()) -> dict:
+    def state(self, reason: str, detail: str | None = None, update: dict = UPDATE, at: object = NOW.isoformat(),
+              last_check: object = NOW.isoformat()) -> dict:
         last = {"at": at, "outcome": system.SKIPPED, "reason": reason, "update": system.update_key(update)}
         if detail is not None:
             last["detail"] = detail
-        return {system.STATUS_KEY: last}
+        return {"last_check": last_check, system.STATUS_KEY: last}
 
     def choose(self, state: dict, now: datetime = NOW, update: dict = UPDATE) -> str:
         return notifier.login_choice(update, state, now=now, path=self.seen)
@@ -754,11 +755,11 @@ class WaitingForYouTests(unittest.TestCase):
                 self.assertEqual(notifier.LOGIN_NOTICE, self.choose(state, NOW + timedelta(days=7)))
                 self.assertEqual(notifier.LOGIN_SILENT, self.choose(state, NOW + timedelta(days=8)))
                 self.assertEqual(notifier.LOGIN_NOTICE, self.choose(state, NOW + timedelta(days=14, hours=1)))
-        # The three-day count of an update that waits by itself is not touched.
-        self.seen.unlink(missing_ok=True)
-        self.choose(self.state(system.METERED))
-        self.choose(self.state(system.HELD, self.WHISKER), NOW + timedelta(days=1))
-        self.assertEqual(notifier.LOGIN_NOTICE, self.choose(self.state(system.METERED), NOW + timedelta(days=3)))
+        # The three-day count of an update that waits by itself is not touched: it goes on from the first day, and its
+        # notice comes as soon as the week of the hold's is over.
+        self.assertEqual([notifier.LOGIN_SILENT, notifier.LOGIN_NOTICE, notifier.LOGIN_SILENT, notifier.LOGIN_NOTICE],
+                         self.logins((0, system.METERED, ""), (1, system.HELD, self.WHISKER), (4, system.METERED, ""),
+                                     (8, system.METERED, "")))
 
     def logins(self, *steps: tuple) -> list[str]:
         """What the logins of a new account show: (day, reason, detail[, update]) each."""
@@ -786,6 +787,28 @@ class WaitingForYouTests(unittest.TestCase):
         # A login that opens the window (three starts gave up) does not forget either.
         self.assertEqual([notice, notifier.LOGIN_WINDOW, silent], self.logins(
             (0, system.HELD, self.WHISKER), (1, system.GAVE_UP, ""), (2, system.HELD, self.WHISKER)))
+
+    def test_a_hold_and_the_battery_in_turn_give_one_notice_a_week_of_each_kind(self) -> None:
+        # "Installs by itself when the computer can" is untrue while a hold is behind the battery: it is not said in the
+        # week after a notice of what waits for the person.
+        for reason, detail in ((system.HELD, self.WHISKER), (system.DISK, "/boot 12"), (system.PPA_DISABLED, "")):
+            for between in (system.BATTERY, ""):
+                with self.subTest(reason=reason, between=between):
+                    shown = self.logins(*((day, between, "") if day % 2 else (day, reason, detail) for day in range(22)))
+                    self.assertNotIn(notifier.LOGIN_WINDOW, shown)
+                    days = [day for day, choice in enumerate(shown) if choice == notifier.LOGIN_NOTICE]
+                    self.assertEqual([0, 8, 16], [day for day in days if not day % 2])
+                    self.assertEqual([7, 15], [day for day in days if day % 2])
+        # The hold is lifted and the battery stays: its own notice is back after that week, once a day as before.
+        self.assertEqual([notifier.LOGIN_NOTICE] + [notifier.LOGIN_SILENT] * 6 + [notifier.LOGIN_NOTICE] * 2,
+                         self.logins((0, system.HELD, self.WHISKER), *((day, system.BATTERY, "") for day in range(1, 9))))
+        # A date that cannot be, or cannot be read, silences this notice as little as the other.
+        for written in ((NOW + timedelta(days=400)).isoformat(), "yesterday", ""):
+            with self.subTest(written=written):
+                self.seen.write_text(json.dumps({
+                    f"{notifier.WAITING_FOR_YOU}held {self.WHISKER}": written,
+                    notifier.WAITING_SINCE + system.update_key(UPDATE): (NOW - timedelta(days=4)).isoformat()}))
+                self.assertEqual(notifier.LOGIN_NOTICE, self.choose(self.state(system.BATTERY)))
 
     def test_a_newer_update_with_the_same_wait_is_no_new_wait(self) -> None:
         newer = dict(UPDATE, release="1.4.2", migration_ids=["20261201100000_hotfix"])
@@ -848,28 +871,52 @@ class WaitingForYouTests(unittest.TestCase):
             self.assertEqual(notifier.LOGIN_WINDOW, self.choose(failed))
         self.assertFalse(self.seen.exists())
 
-    def test_switched_off_only_a_fresh_wait_for_its_turn_is_silent(self) -> None:
-        # The check records the wait every day while it lasts, and nothing when the turn has come: an old record says
-        # nothing about today, and the update is offered as any other with the switch off.
-        utc = (NOW - timedelta(days=1)).astimezone(timezone.utc)
+    def test_switched_off_the_wait_for_its_turn_holds_until_a_later_check(self) -> None:
+        # The check writes last_check, then the wait, anew every day while it lasts, and nothing when the turn has come:
+        # a check that is later than the record found the turn, and the update is offered as any other with the switch
+        # off. How long the computer was off does not count.
+        friday, monday = NOW - timedelta(days=3, hours=3, minutes=40), NOW - timedelta(hours=4)
+        self.assertEqual(["Fri 08:20", "Mon 08:00"], [day.strftime("%a %H:%M") for day in (friday, monday)])
+        silent, window = notifier.LOGIN_SILENT, notifier.LOGIN_WINDOW
+        seconds, minutes, hours = timedelta(seconds=5), timedelta(minutes=20), timedelta(hours=7)
         with mock.patch.object(notifier, "enabled", return_value=False):
-            for at, expected in (((NOW - timedelta(hours=1)).isoformat(), notifier.LOGIN_SILENT),
-                                 ((NOW - timedelta(days=2)).isoformat(), notifier.LOGIN_SILENT),
-                                 (utc.isoformat(), notifier.LOGIN_SILENT),
-                                 ((NOW - timedelta(days=2, minutes=1)).isoformat(), notifier.LOGIN_WINDOW),
-                                 ((NOW - timedelta(days=60)).isoformat(), notifier.LOGIN_WINDOW),
-                                 ((NOW + timedelta(minutes=1)).isoformat(), notifier.LOGIN_WINDOW),
-                                 ((NOW + timedelta(days=400)).isoformat(), notifier.LOGIN_WINDOW),
-                                 ("last Monday", notifier.LOGIN_WINDOW), ("", notifier.LOGIN_WINDOW),
-                                 (None, notifier.LOGIN_WINDOW), (1766480000, notifier.LOGIN_WINDOW)):
-                with self.subTest(at=at):
-                    self.assertEqual(expected, self.choose(self.state(system.ROLLOUT, at=at)))
+            for name, last_check, at, login, expected in (
+                    ("the same day", friday, friday + seconds, friday + timedelta(hours=2), silent),
+                    ("off at the weekend", friday, friday + seconds, monday, silent),
+                    ("ten days off", friday, friday + seconds, friday + timedelta(days=10), silent),
+                    ("Monday's check found the turn", monday + minutes, friday + seconds, monday + 2 * minutes, window),
+                    ("and the login after it", monday + minutes, friday + seconds, monday + timedelta(days=1), window),
+                    ("still waiting on Monday", monday + minutes, monday + minutes + seconds, monday + 2 * minutes, silent),
+                    ("the turn came the next day", friday + timedelta(days=1), friday, friday + timedelta(days=2), window),
+                    ("a second check soon after", friday + timedelta(hours=3), friday, monday, silent),
+                    ("a check long after", friday + timedelta(hours=3, minutes=1), friday, monday, window),
+                    # Windows on the same computer leaves the clock in local time, seven hours ahead until the network
+                    # sets it: at the login, or while the check wrote.
+                    ("a clock seven hours ahead", friday, friday + seconds, friday + minutes + hours, silent),
+                    ("and set right since", friday + hours, friday + hours + seconds, friday + minutes, silent)):
+                with self.subTest(name):
+                    state = self.state(system.ROLLOUT, at=at.isoformat(), last_check=last_check.isoformat())
+                    self.assertEqual(expected, self.choose(state, login))
+                    self.assertEqual(system.ROLLOUT if expected == silent else "",
+                                     notifier.waiting_reason(UPDATE, state, now=login))
+            # Another time zone is the same moment.
+            utc = friday.astimezone(timezone.utc).isoformat()
+            self.assertEqual(silent, self.choose(self.state(system.ROLLOUT, at=friday.isoformat(), last_check=utc), monday))
+            self.assertEqual(silent, self.choose(self.state(system.ROLLOUT, at=utc, last_check=friday.isoformat()), monday))
+            # A record or a last check that is missing, unreadable or in the future says nothing about today.
+            for wrong in ("last Monday", "", None, 1766480000, (NOW + timedelta(days=400)).isoformat(),
+                          (NOW + timedelta(days=1, minutes=1)).isoformat()):
+                for which in (("at",), ("last_check",), ("at", "last_check")):
+                    with self.subTest(wrong=wrong, which=which):
+                        self.assertEqual(window, self.choose(self.state(system.ROLLOUT, **dict.fromkeys(which, wrong))))
+            without = self.state(system.ROLLOUT)
+            del without["last_check"]
+            self.assertEqual(window, self.choose(without))
             without = self.state(system.ROLLOUT)
             del without[system.STATUS_KEY]["at"]
-            self.assertEqual(notifier.LOGIN_WINDOW, self.choose(without))
+            self.assertEqual(window, self.choose(without))
         # With automatic updates on the turn's record keeps its silence, whatever its age: the check goes on by itself.
-        self.assertEqual(notifier.LOGIN_SILENT,
-                         self.choose(self.state(system.ROLLOUT, at=(NOW - timedelta(days=60)).isoformat())))
+        self.assertEqual(silent, self.choose(self.state(system.ROLLOUT, at=(NOW - timedelta(days=60)).isoformat())))
 
     def test_the_notice_says_what_waits(self) -> None:
         title, body, button = notifier.waiting_notice_texts(UPDATE, system.HELD, self.WHISKER)

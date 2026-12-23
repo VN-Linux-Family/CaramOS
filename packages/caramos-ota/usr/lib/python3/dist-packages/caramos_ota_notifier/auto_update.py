@@ -244,6 +244,9 @@ def notification_texts(result: dict[str, Any]) -> tuple[str, str, str]:
     if result.get("outcome") == auto_update.FAILED:
         return (_("CaramOS could not update itself"),
                 _("Open the Update Center to see what went wrong and to ask for help."), _("View details"))
+    if result.get("waiting"):
+        # Part of the update installed and needs a restart; the rest waits (caramos_ota.auto_update.install).
+        return _("Part of the CaramOS update is installed"), _("Restart the computer to use it."), _("See what's new")
     target, current = str(result.get("to_version") or ""), str(result.get("from_version") or "")
     title = _("CaramOS updated to %s") % target if target and target != current else _("CaramOS was updated")
     body = _("Restart to finish.") if result.get("restart") else _("Some changes show after you log in again.")

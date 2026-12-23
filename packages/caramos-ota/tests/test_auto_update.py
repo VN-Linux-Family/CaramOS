@@ -20,6 +20,8 @@ from xml.etree import ElementTree
 from caramos_ota import auto_update, cli
 from caramos_ota.constants import EXIT_PENDING
 from caramos_ota.diskspace import MIB, Shortage
+from caramos_ota_notifier import auto_update as notifier
+from caramos_ota_notifier import ui as notifier_ui
 from caramos_ota_update import cli as update_cli
 from caramos_ota_update.registry import (
     ANYTIME,
@@ -491,6 +493,67 @@ class RunTests(unittest.TestCase):
                                                                        self.last_try()["reason"]))
         self.assertFalse((self.tmp / "auto-update.json").exists())
 
+    def test_a_restart_is_told_though_a_part_waits(self) -> None:
+        # The first steps installed a new kernel, the last one waits for room on the disk: the restart is told, as
+        # part of an update that is installed, not as an update that is done or failed.
+        self.state["transactions"] = [waiting_transaction(auto_update.DISK)]
+
+        def upgrade():
+            (self.tmp / "reboot-required").write_text("*** System restart required ***\n", encoding="utf-8")
+            return EXIT_PENDING, "Part of this update waits: disk.\n"
+
+        with mock.patch.object(auto_update, "run_upgrade", side_effect=upgrade):
+            self.assertEqual(0, auto_update.run())
+        result = json.loads((self.tmp / "auto-update.json").read_text(encoding="utf-8"))
+        self.assertEqual((auto_update.DONE, True, True, EXIT_PENDING),
+                         (result["outcome"], result["waiting"], result["restart"], result["exit_code"]))
+        self.assertEqual(auto_update.update_key(UPDATE), result["update_key"])
+        # The update still waits, and says why.
+        self.assertEqual((auto_update.SKIPPED, auto_update.DISK), (self.last_try()["outcome"], self.last_try()["reason"]))
+        auto_update.log_error.assert_not_called()
+
+        title, body, button = notifier.notification_texts(result)
+        self.assertEqual("Part of the CaramOS update is installed. Restart the computer to use it.", f"{title}. {body}")
+        self.assertEqual("See what's new", button)
+        self.assertEqual(title, notifier_ui.auto_updated_texts(result)[0])
+        if subprocess.run(["which", "msgfmt"], capture_output=True).returncode == 0:
+            catalog = self.tmp / "locale/vi/LC_MESSAGES"
+            catalog.mkdir(parents=True)
+            subprocess.run(["msgfmt", "-o", str(catalog / "caramos-ota.mo"), str(ROOT / "po/caramos-ota/vi.po")],
+                           check=True)
+            code = ("import json, sys\n"
+                    "from caramos_ota_notifier import auto_update as n\n"
+                    "print(json.dumps(n.notification_texts(json.loads(sys.argv[1]))))\n")
+            env = dict(os.environ, PYTHONPATH=str(DIST), CARAMOS_OTA_LOCALEDIR=str(self.tmp / "locale"), LANGUAGE="vi",
+                       LANG="vi_VN.UTF-8")
+            run = subprocess.run([sys.executable, "-c", code, json.dumps(result)], env=env, capture_output=True,
+                                 text=True, timeout=60)
+            self.assertEqual(0, run.returncode, run.stderr)
+            title, body, _button = json.loads(run.stdout)
+            self.assertEqual("CaramOS đã cài một phần bản cập nhật. Bạn khởi động lại máy để dùng nhé.",
+                             f"{title}. {body}")
+
+        # Without a new restart nothing is told: the update page says why the rest waits.
+        (self.tmp / "auto-update.json").unlink()
+        with mock.patch.object(auto_update, "run_upgrade", return_value=(EXIT_PENDING, "")):
+            self.assertEqual(0, auto_update.run())
+        self.assertFalse((self.tmp / "auto-update.json").exists())
+
+    def test_what_is_left_is_the_update_that_waits(self) -> None:
+        # The run left only its last step: the try is recorded for what state.json offers now, so that the Update
+        # Center finds why it waits.
+        left = dict(UPDATE, migration_ids=["20270101120000_third"])
+        self.state["transactions"] = [waiting_transaction(auto_update.ROLLOUT)]
+
+        def upgrade():
+            self.state["available_update"] = left
+            return EXIT_PENDING, ""
+
+        with mock.patch.object(auto_update, "run_upgrade", side_effect=upgrade):
+            self.assertEqual(0, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.ROLLOUT, auto_update.update_key(left)),
+                         tuple(self.last_try()[key] for key in ("outcome", "reason", "update")))
+
     def test_the_reason_is_the_first_waiting_step_of_the_newest_update(self) -> None:
         waits, done = waiting_transaction(auto_update.HELD, auto_update.DISK), {"id": "u", "status": "success"}
         for transactions, reason in (([done, waits], auto_update.HELD), ([waits, done], ""), ([], ""),
@@ -597,6 +660,8 @@ class CliTests(unittest.TestCase):
         self.assertFalse(auto_update.RETRY & set(codes))
 
     def test_a_waiting_step_is_no_failure(self) -> None:
+        # What is left is offered again in state.json; not this computer's (tests/test_pending_outcome.py has that).
+        self.enterContext(mock.patch.object(cli, "offer_what_is_left"))
         with mock.patch.object(cli, "current_lock_fd", return_value=9), \
                 mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
                 mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error") as log_error, \
@@ -636,6 +701,7 @@ class CliTests(unittest.TestCase):
         updates = [SimpleNamespace(name="x", current_version="", available_version="1.4.1")]
         # Why it waits is read from state.json; not this computer's.
         self.enterContext(mock.patch.object(cli.auto_update, "pending_reason", return_value="held"))
+        self.enterContext(mock.patch.object(cli, "offer_what_is_left"))
         with mock.patch.object(cli, "require_root"), mock.patch.object(cli, "init_log"), \
                 mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "log_info"), \
                 mock.patch.object(cli, "log_error") as log_error, \

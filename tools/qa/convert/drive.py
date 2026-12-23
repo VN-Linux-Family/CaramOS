@@ -43,8 +43,9 @@ DEB_TYPE = "application/vnd.debian.binary-package"
 # and left alone: its picture says which label to add.
 INSTALL_LABELS = ("install", "install package", "reinstall", "reinstall package", "cài đặt", "cài đặt gói", "cài đặt lại",
                   "cài lại gói")
-AUTH_LABELS = ("authenticate", "xác thực", "ok", "đồng ý")
 DETAILS_LABELS = ("details", "show details", "terminal", "chi tiết", "xem chi tiết", "thiết bị đầu cuối")
+# Beside one of these, a "Close" is the title bar's own and says nothing about the page.
+TITLE_BAR_LABELS = ("minimize", "maximize", "restore", "thu nhỏ", "phóng to", "phục hồi")
 END_LABELS = ("close", "đóng", "quit", "thoát", "launch", "chạy", "mở")
 
 PASSWORD_ROLE = "password text"
@@ -68,6 +69,7 @@ class Element:
     name: str
     showing: bool = True
     sensitive: bool = True
+    window_button: bool = False
     ref: object = field(default=None, compare=False, repr=False)
 
 
@@ -75,11 +77,19 @@ class Element:
 class State:
     clicked_install: bool = False
     typed_password: bool = False
-    pressed_auth: bool = False
+    clicked_label: str = ""
+    worked: bool = False  # a progress bar was seen after the click
 
 
 def _label(element: Element) -> str:
     return re.sub(r"[_….]", "", element.name).strip().lower()
+
+
+def in_title_bar(name: str, siblings: list[str]) -> bool:
+    """Whether the button NAME among SIBLINGS (their names) is one of a window's title bar."""
+
+    names = {n.strip().lower() for n in siblings}
+    return name.strip().lower() in (*TITLE_BAR_LABELS, "close", "đóng") and bool(names.intersection(TITLE_BAR_LABELS))
 
 
 def is_details(element: Element) -> bool:
@@ -89,25 +99,33 @@ def is_details(element: Element) -> bool:
 def next_action(elements: list[Element], state: State, have_password: bool) -> tuple[str, Element | None]:
     """What a person does next on this page: ("click", button), ("password", field), ("done", None) or ("wait", None).
 
-    A "details" expander or button is never chosen, whatever the page holds.
+    A "details" expander or button is never chosen, whatever the page holds. The password goes off with Return, so no
+    button is looked for: Cinnamon's password window never says that its button can be pressed.
     """
 
     visible = [e for e in elements if e.showing and e.sensitive and not is_details(e)]
-    buttons = [e for e in visible if e.role in BUTTON_ROLES]
+    buttons = [e for e in visible if e.role in BUTTON_ROLES and not e.window_button]
     if have_password and not state.typed_password:
         for e in visible:
             if e.role == PASSWORD_ROLE:
                 return "password", e
-    if state.typed_password and not state.pressed_auth:
-        for e in buttons:
-            if _label(e) in AUTH_LABELS:
-                return "click", e
     if not state.clicked_install:
         for e in buttons:
             if _label(e) in INSTALL_LABELS:
                 return "click", e
         return "wait", None
+    # gdebi has no last page: its button can be pressed again, and says "Reinstall Package" when it did not before.
+    again = [_label(e) for e in buttons if _label(e) in INSTALL_LABELS]
+    if again and (state.worked or again[0] != state.clicked_label) and state.clicked_label:
+        return "done", None
     if any(_label(e) in END_LABELS for e in buttons) and not any(_label(e) in INSTALL_LABELS for e in buttons):
+        return "done", None
+    # Captain's page after a successful install has no button at all. While it works, its first page stays there, grey,
+    # with the install button, under a window with a progress bar.
+    shown = [e for e in elements if e.showing]
+    works = any(e.role in ("progress bar", PASSWORD_ROLE) or (e.role in BUTTON_ROLES and _label(e) in INSTALL_LABELS)
+                for e in shown)
+    if not works and any(e.role == "frame" for e in visible):
         return "done", None
     return "wait", None
 
@@ -189,20 +207,25 @@ def _atspi():
 def _elements(Atspi, root, limit: int = 4000) -> list[Element]:
     out: list[Element] = []
     stack = [root]
+    title_bar: set[int] = set()  # ids of nodes that the stack or `out` keeps alive
     while stack and len(out) < limit:
         node = stack.pop()
         try:
             states = node.get_state_set()
+            children = [node.get_child_at_index(i) for i in range(node.get_child_count())]
+            names = [c.get_name() or "" for c in children if c is not None and c.get_role_name() in BUTTON_ROLES]
+            title_bar.update(id(c) for c in children if c is not None and in_title_bar(c.get_name() or "", names))
             out.append(
                 Element(
                     role=node.get_role_name(),
                     name=node.get_name() or "",
                     showing=states.contains(Atspi.StateType.SHOWING),
                     sensitive=states.contains(Atspi.StateType.SENSITIVE),
+                    window_button=id(node) in title_bar,
                     ref=node,
                 )
             )
-            stack.extend(node.get_child_at_index(i) for i in reversed(range(node.get_child_count())))
+            stack.extend(c for c in reversed(children) if c is not None)
         except Exception:  # an accessible that went away while it was read
             continue
     return out
@@ -255,6 +278,7 @@ def _type_password(Atspi, element: Element, password: str) -> None:
     time.sleep(0.3)
     Atspi.generate_keyboard_event(0, password, Atspi.KeySynthType.STRING)
     time.sleep(0.2)
+    Atspi.generate_keyboard_event(0xFF0D, None, Atspi.KeySynthType.SYM)  # Return
 
 
 def _download(url: str) -> Path:
@@ -329,8 +353,9 @@ def _click_through(Atspi, deb: Path, out: Path, password: str | None, timeout: i
     opened = False
     deadline = time.monotonic() + timeout
     result = "timeout"
+    finished = False
     while time.monotonic() < deadline:
-        time.sleep(2)
+        time.sleep(1)  # the notification of a refusal stays for a few seconds only
         opened = opened or bool(_apps(Atspi, windows))
         elements = [e for app in _apps(Atspi, (*windows, *PASSWORD_APPS)) for e in _elements(Atspi, app)]
         texts = [(e.role, e.name) for e in elements if e.showing and e.name]
@@ -340,6 +365,7 @@ def _click_through(Atspi, deb: Path, out: Path, password: str | None, timeout: i
             picture = out / f"{shot:02d}-page.png"
             _picture(picture)
             record["pages"].append({"picture": picture.name, "texts": texts})
+        state.worked |= state.clicked_install and any(e.role == "progress bar" and e.showing for e in elements)
         what, element = next_action(elements, state, password is not None)
         if what == "password":
             _type_password(Atspi, element, password)
@@ -348,12 +374,13 @@ def _click_through(Atspi, deb: Path, out: Path, password: str | None, timeout: i
             label = _label(element)
             if label in INSTALL_LABELS:
                 state.clicked_install = True
-            elif label in AUTH_LABELS:
-                state.pressed_auth = True
+                state.clicked_label = label
             _press(Atspi, element)
-        elif what == "done":
+        # Twice in a row: between two of its windows a program can look finished.
+        if what == "done" and finished:
             result = "end"
             break
+        finished = what == "done"
     shot += 1
     _picture(out / f"{shot:02d}-last.png")
     if result == "timeout" and not opened:

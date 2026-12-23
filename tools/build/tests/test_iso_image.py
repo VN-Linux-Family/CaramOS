@@ -336,7 +336,13 @@ class CheckRootTests(Tmp):
     def test_names(self) -> None:
         root = good_root(self.dir)
         write(root, "usr/lib/ubiquity/ubiquity/misc.py", GET_RELEASE.format(v="1.6.0"))
-        self.assertEqual(len(only(check(root), "names")), 1)
+        (line,) = only(check(root), "names")
+        for word in ("1.6.0", "1.7.0", "CARAMOS_VERSION", "scripts/config.sh"):  # both numbers, and where the wrong one is from
+            self.assertIn(word, line)
+        write(root, "usr/lib/ubiquity/ubiquity/misc.py", "def get_release():\n    return ReleaseInfo(name='Linux Mint', version='22.3')\n")
+        (line,) = only(check(root), "names")
+        self.assertIn("0200", line)
+        self.assertNotIn("config.sh", line)
 
     # ---- fix round 1 -------------------------------------------------------------------------------------
 

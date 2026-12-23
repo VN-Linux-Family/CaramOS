@@ -133,7 +133,7 @@ case "$MODE" in
         ;;
     overlay-only)
         ensure_work_tree
-        step_overlay
+        step_overlay_only
         ;;
     customize-only)
         ensure_work_tree

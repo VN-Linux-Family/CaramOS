@@ -18,7 +18,7 @@ the working tree; a line names what is not committed. `python3 -I tools/release/
 
 | Command | What it does |
 |---|---|
-| `make upload-test N=<n>` | the whole chain to the test PPA, caramos-ota and caramos-desktop as `<x>~test<n>` |
+| `make upload-test N=<n> [TOGETHER=1]` | the whole chain to the test PPA, caramos-ota and caramos-desktop as `<x>~test<n>` |
 | `make tag-release VERSION=x [ISO=1]` | checks, asks, then tags `main`'s newest commit and pushes the tag: `v1.7.0`; `ota-1.7.0.1`, or `v1.7.0.1` with `ISO=1`; `ota-1.7.0-2` for a rebuild |
 | `make upload-release VERSION=x [ANY_HOUR=1]` | the whole chain to the main PPA, from the tag's commit (`git switch --detach v1.7.0`) |
 
@@ -26,7 +26,9 @@ the working tree; a line names what is not committed. `python3 -I tools/release/
 is not on this PPA; `caramos-desktop`; `caramos-ota`. A group is sent only when a computer could install the one before
 it (`PUBLISHED` below, and five minutes more, because apt may be served an older index for 270 seconds). Every check
 is made for all packages before the first is built, and again before each is sent. Everything is built and signed at
-the start.
+the start. `TOGETHER=1`, on the test PPA only, sends all groups in that order without a wait between them and then waits
+once for all: Launchpad's publisher may take two hours for each group. The order protects computers in use, and only
+machines of ours install from the test PPA; the main PPA refuses the option.
 
 **Two questions on the main PPA,** each answered by typing the number: at the start, and before `caramos-ota`, which goes
 to every computer. That one goes only from Monday to Thursday, 8:00 to 12:00 in Vietnam; `ANY_HOUR=1` lifts the hours for
@@ -43,7 +45,7 @@ minutes later.
 | "Launchpad did not take it" | an hour after `dput` nothing is there; Launchpad wrote an e-mail to the owner of the key |
 | "no builder has taken it" | 24 hours in the queue; builds have begun 20 hours after the upload. Nothing is wrong with the package |
 | "waits for a package" | one hour in "Dependency wait" |
-| "does not offer every binary" | two hours after the build a binary is still missing from the index |
+| "does not offer every binary" | eight hours after the build a binary is still missing from the index; publishing took more than two in December 2026 |
 | "from other content" | the test PPA has this `N` from another commit: take the next `N` |
 | no answer (exit 2) | Launchpad was silent for 30 minutes, or it or GitHub did not answer at the start |
 

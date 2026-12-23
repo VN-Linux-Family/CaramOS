@@ -292,6 +292,68 @@ class Order(Case):
                                      (ppa.TEST, "caramos-ota", "1.7.0~test4-0caramos1")])
         self.assertEqual(self.questions, [], "the test PPA asks nothing, at any hour")
 
+    def test_together_on_the_test_ppa(self):
+        """All at once, in the same order, then one wait: only machines of ours install from there."""
+
+        self.add_plugin()
+        self.launchpad.entries[(ppa.TEST, PLUGIN)] = []
+        self.launchpad.entries[(ppa.TEST, "caramos-artwork")] = []
+        at: list[datetime] = []
+        send = self._send
+
+        def noted(job, changes, world):
+            at.append(self.clock[0])
+            send(job, changes, world)
+        self._send = noted
+        code, out = self.upload_test("--together", "--check-only")
+        self.assertEqual((code, self.sent), (0, []), out)
+        start = self.clock[0]
+        code, out = self.upload_test("--together")
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.sent, [(ppa.TEST, PLUGIN, "2.21.0"), (ppa.TEST, "caramos-artwork", "0.1"),
+                                     (ppa.TEST, "caramos-desktop", "1.7.0~test4-0caramos1"),
+                                     (ppa.TEST, "caramos-ota", "1.7.0~test4-0caramos1")])
+        self.assertEqual(at, [start] * 4, "nobody waited between them")
+        self.assertLess(self.clock[0] - start, timedelta(minutes=20))
+        table = out[out.rindex("On ppa:"):]
+        for name in (PLUGIN, "caramos-artwork", "caramos-desktop", "caramos-ota"):
+            self.assertRegex(table, rf"{name} +\S+ +PUBLISHED")
+        self.assertEqual((self.upload_test("--together")[0], self.upload_test()[0], len(self.sent)), (0, 0, 4))
+
+    def test_together_goes_on_after_a_stop(self):
+        for again in (("--together",), ()):
+            with self.subTest(again):
+                self.setUp()
+                self.cut_at = "caramos-ota"
+                code, out = self.upload_test("--together")
+                self.assertEqual((code, self.sources()), (130, ["caramos-desktop", "caramos-ota"]), out)
+                code, out = self.upload_test(*again)
+                self.assertEqual((code, len(self.sent)), (0, 2), out)
+        self.setUp()
+        self.launchpad.course["caramos-desktop"] = "fails"
+        code, out = self.upload_test("--together")
+        self.assertEqual((code, self.sources()), (1, ["caramos-desktop", "caramos-ota"]), out)
+        self.assertIn("N=5", out)
+
+    def test_together_leaves_out_no_check_but_the_order(self):
+        # Green at the start, red when the packages are built and the first one is about to be sent.
+        build = self._build
+
+        def built(job, world, work):
+            self.set_check_runs([base.check_run("tools/qa tests", "failure", 900)])
+            return build(job, world, work)
+        self._build = built
+        code, out = self.upload_test("--together")
+        self.assertEqual((code, self.built, self.sent), (1, ["caramos-desktop", "caramos-ota"], []), out)
+        self.assertIn("check 4", out)
+        self.assertNotIn("check 7", out)
+
+    def test_together_never_on_the_main_ppa(self):
+        for more in ((), ("--check-only",), ("--any-hour",)):
+            code, out = self.upload("--together", *more)
+            self.assertEqual((code, self.built, self.sent, self.launchpad.asked), (1, [], [], []), out)
+            self.assertIn("--together", out)
+
     def test_the_arguments(self):
         for args in (("--ppa", "test"), ("--ppa", "test", "--n", "0"), ("--ppa", "test", "--n", "01"),
                      ("--ppa", "test", "--n", "x"), ("--ppa", "test", "--n", ""), ("--ppa", "main"),
@@ -311,7 +373,7 @@ class Order(Case):
         # `make upload-release VERSION=1.7.0` puts VERSION into MAKEFLAGS and the environment: `make source` of fcitx5
         # would build its own source as 1.7.0.
         environment = {"MAKEFLAGS": "-- VERSION=1.7.0", "MAKELEVEL": "1", "VERSION": "1.7.0", "N": "4", "ISO": "1",
-                       "PPA": "ppa:somebody/else", "PATH": "/bin", "GPG_TTY": "/dev/pts/1"}
+                       "TOGETHER": "1", "PPA": "ppa:somebody/else", "PATH": "/bin", "GPG_TTY": "/dev/pts/1"}
         with mock.patch.dict(os.environ, environment, clear=True):
             release.clean_environment()
             self.assertEqual(dict(os.environ), {"PATH": "/bin", "GPG_TTY": "/dev/pts/1"})
@@ -406,7 +468,7 @@ class Stops(Case):
 
         for course, hours, words in (("no builder", 24, "no builder has taken it"),
                                      ("dependency", 1, "waits for a package that this PPA does not have"),
-                                     ("one binary for ever", 2, "caramos-settings-xfce")):
+                                     ("one binary for ever", 8, "caramos-settings-xfce")):
             with self.subTest(course):
                 self.setUp()
                 self.launchpad.course["caramos-desktop"] = course
@@ -422,6 +484,36 @@ class Stops(Case):
                 self.assertIn("the same command", last)
                 self.assertIn("/+build/" if course != "one binary for ever" else "debian/control", last)
                 self.assertLess(abs((self.clock[0] - start) - timedelta(hours=hours)), timedelta(minutes=50))
+
+    def test_a_slow_publisher(self):
+        """23 December 2026: more than two hours from the build to the index."""
+
+        real = self.launchpad.after
+        self.launchpad.after = lambda minutes, what: real(minutes + 180 if minutes > 9 else minutes, what)
+        code, out = self.upload_test()
+        self.assertEqual((code, self.sources()), (0, ["caramos-desktop", "caramos-ota"]), out)
+
+    def test_launchpad_answers_with_an_older_state_now_and_then(self):
+        """Its servers are not all as new as each other: Pending, a build, Pending again, for hours."""
+
+        self.launchpad.course["caramos-desktop"] = "no builder"
+        seen = 0
+        launchpad = self.launchpad
+
+        def flicker(url: str) -> bytes:
+            nonlocal seen
+            for entry in launchpad.entries[(ppa.TEST, "caramos-desktop")][:1]:
+                seen += 1
+                if entry["version"].startswith("1.7.0~test4") and entry["status"] in ("Published", "Pending"):
+                    entry["status"] = "Pending" if seen // 7 % 2 else "Published"
+            return launchpad(url)
+        self.world = dataclasses.replace(self.world, launchpad=flicker)
+        start = self.clock[0]
+        code, out = self.upload_test()
+        self.assertEqual(code, 1, out)
+        self.assertIn("no builder has taken it", out[out.rindex("release.py:"):])
+        self.assertGreater(self.clock[0] - start, timedelta(hours=23))
+        self.assertLess(out.count("not Published yet"), 3, "one line for one state")
 
     def test_no_answer_while_waiting(self):
         self.launchpad.silent = (THURSDAY + timedelta(minutes=2), THURSDAY + timedelta(minutes=25))

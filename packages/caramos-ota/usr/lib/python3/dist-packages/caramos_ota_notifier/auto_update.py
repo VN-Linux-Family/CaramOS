@@ -42,6 +42,8 @@ ICON = "caramos-update-center"
 # flower when it cannot be read.
 ICON_FILE = Path("/usr/share/icons/hicolor/64x64/apps/caramos-update-center.png")
 LOGO_FILE = Path("/usr/share/pixmaps/caramos-logo.png")
+# What logind keeps of each open session, readable by everyone.
+SESSIONS = Path("/run/systemd/sessions")
 IMAGE_SIZE = 64
 DESKTOP_ENTRY = "caramos-update-center"
 MAX_AGE_DAYS = 14
@@ -271,6 +273,29 @@ def pending(result: dict[str, Any] | None, state: dict[str, Any], seen: dict[str
 # The notification --------------------------------------------------------------------------------
 
 
+def after_update(result: dict[str, Any]) -> str:
+    """When the user has what an update without a restart brought. An update at a start (the handover to the packages)
+    ends before anyone logs in, so there is nothing left that a new login would show; up to 1.6.0 it was asked for."""
+
+    if _logged_in_after(result):
+        return _("It is ready to use. There is nothing more to do.")
+    return _("Some changes show after you log in again.")
+
+
+def _logged_in_after(result: dict[str, Any]) -> bool:
+    """Whether this session began after the update ended. False when logind's record of the session does not say."""
+
+    number = os.environ.get("XDG_SESSION_ID", "")
+    if not number.isalnum():
+        return False
+    try:
+        lines = (SESSIONS / number).read_text(encoding="utf-8", errors="replace").splitlines()
+        began = next(int(line.partition("=")[2]) for line in lines if line.startswith("REALTIME="))   # microseconds
+        return datetime.fromisoformat(str(result.get("finished_at"))).timestamp() <= began / 1e6
+    except (OSError, ValueError, StopIteration):
+        return False
+
+
 def notification_texts(result: dict[str, Any]) -> tuple[str, str, str]:
     """(title, body, button) of the notification for a result."""
 
@@ -282,7 +307,7 @@ def notification_texts(result: dict[str, Any]) -> tuple[str, str, str]:
         return _("Part of the CaramOS update is installed"), _("Restart the computer to use it."), _("See what's new")
     target, current = str(result.get("to_version") or ""), str(result.get("from_version") or "")
     title = _("CaramOS updated to %s") % target if target and target != current else _("CaramOS was updated")
-    body = _("Restart to finish.") if result.get("restart") else _("Some changes show after you log in again.")
+    body = _("Restart to finish.") if result.get("restart") else after_update(result)
     return title, body, _("See what's new")
 
 

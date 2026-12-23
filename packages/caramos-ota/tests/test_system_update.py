@@ -12,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from caramos_ota import auto_update  # noqa: E402
+from caramos_ota import own_apps, release_packages  # noqa: E402
 from caramos_ota import system_update as su  # noqa: E402
 from caramos_ota.system_update_plan import Pkg, Plan  # noqa: E402
 
@@ -306,27 +307,208 @@ class AptUpdateErrorTests(RunTestCase):
         self.assertTrue(self.runner.with_arg("install"))
 
 
+AUDIT = "The following packages are in a mess due to serious problems during installation: foo\n"
+
+
 class DpkgRepairTests(RunTestCase):
-    def test_half_configured_dpkg_is_repaired_before_the_install(self):
+    """What a killed dpkg left, before the plan. apt's simulation and the list of the PPA are given here; the real ones
+    are in caramos-desktop's test_apt_repair.py."""
+
+    REPAIR = [*su.INHIBIT, *su.APT_GET, *su.REPAIR_OPTIONS, "--fix-broken", "install", "--no-remove", "-y"]
+
+    def setUp(self):
+        super().setUp()
         self.packages(pkg("a", SECURITY))
-        self.runner.on(("dpkg", "--audit"), (0, "The following packages are only half configured: foo\n"))
+        self.simulated = []
+        self.answer = own_apps.Simulation(True, {"foo": "2"}, frozenset())
+        self.ppa = {}
+        listed = release_packages.ReleasePackages(frozenset({"caramos-branding"}), {"fcitx5": "2"}, {}, "1.7.0")
+        for name, value in (("simulate", self.simulate), ("ppa_package_names", lambda: set(self.ppa)),
+                            ("ppa_candidates", lambda names: {n: self.ppa[n] for n in names if n in self.ppa}),
+                            ("installed_engine", lambda: "1.7.0-0caramos1")):
+            self.enterContext(patch.object(own_apps, name, value))
+        self.enterContext(patch.object(release_packages, "load", lambda: listed))
+
+    def simulate(self, specs, **options):
+        self.simulated.append((specs, options))
+        return self.answer
+
+    def audits(self, *outputs):
+        self.runner.on(("dpkg", "--audit"), *[(0, output) for output in outputs])
+
+    def broken(self):
+        self.runner.on(("check",), (100, "E: Unmet dependencies. Try 'apt --fix-broken install' with no packages"))
+
+    def repairs(self):
+        return [call for call in self.runner.calls if "--fix-broken" in call]
+
+    def assert_waits(self, reason):
+        """Refused: nothing is installed, not the plan either (apt would bring the refused packages along), one line
+        in the log says why, and the run has not failed."""
+
+        self.logs.clear()
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([], self.runner.installs())
+        lines = [line for line in self.logs if "System update waits" in line]
+        self.assertEqual(1, len(lines), self.logs)
+        self.assertIn(reason, lines[0])
+        self.assertEqual([], [line for line in self.logs if line.startswith("error")])
+        self.assertEqual(0, self.state()["failures"])
+        self.assertNotIn("last_phase", self.state())
+
+    def test_half_configured_dpkg_is_repaired_before_the_install(self):
+        self.audits("The following packages are only half configured: foo\n", "")
         self.assertEqual(su.run(), 0)
         names = [call[0] for call in self.runner.calls]
         self.assertNotIn("apt-get", names[:names.index("nmcli")] if "nmcli" in names else [])
         self.assertLess(self.runner.calls.index(["dpkg", *su.DPKG_CONFIGURE[1:]]), names.index("systemd-inhibit"))
 
     def test_clean_dpkg_is_left_alone(self):
-        self.packages(pkg("a", SECURITY))
         su.run()
         self.assertEqual(self.runner.with_arg("--configure"), [])
+        self.assertEqual([], self.simulated)
 
-    def test_failed_repair_stops_the_run(self):
-        self.packages(pkg("a", SECURITY))
-        self.runner.on(("dpkg", "--audit"), (0, "half configured\n"))
+    def test_a_package_that_never_configures_stops_the_run(self):
+        # Its postinst always fails: apt has nothing to install for it.
+        self.answer = own_apps.Simulation(True, {}, frozenset())
+        self.audits(AUDIT)
         self.runner.on(("--configure",), (1, "dpkg: error"))
         self.assertEqual(su.run(), 1)
         self.assertEqual(self.runner.installs(), [])
         self.assertEqual(self.state()["failures"], 1)
+        self.assertTrue(self.logged("error: "))
+
+    def test_a_package_that_a_killed_dpkg_left_half_installed_is_put_right_before_the_plan(self):
+        # dpkg --configure -a ends well and leaves it; apt then refuses every install, those of CaramOS too.
+        self.audits("network-manager must be reinstalled\n")
+        self.broken()
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([self.REPAIR], self.repairs())
+        self.assertLess(self.runner.calls.index(["dpkg", *su.DPKG_CONFIGURE[1:]]),
+                        self.runner.calls.index(self.REPAIR))
+        self.assertEqual(self.runner.installs()[-1], ["a"])
+        self.assertEqual(2, len(self.runner.with_arg("--no-remove")))
+
+    def test_the_repair_runs_though_dpkg_configure_failed(self):
+        """A package unpacked new whose library is still old or half installed: dpkg cannot configure it before the
+        repair, which is the way out of it."""
+
+        for check in (100, 0):   # 0 when apt has an archive for the half-installed library: it plans that first
+            with self.subTest(check=check):
+                self.runner.calls.clear()
+                self.runner.rules.clear()
+                self.audits(AUDIT, AUDIT, "")
+                self.runner.on(("--configure",), (1, "dpkg: dependency problems prevent configuration of user"))
+                self.runner.on(("check",), (check, ""))
+                self.assertEqual(su.run(), 0)
+                self.assertEqual([self.REPAIR], self.repairs())
+                self.assertEqual(self.runner.installs()[-1], ["a"])
+
+    def test_the_run_stops_when_the_repair_did_not_help_dpkg(self):
+        self.audits(AUDIT)
+        self.runner.on(("--configure",), (1, "dpkg: error"))
+        self.assertEqual(su.run(), 1)
+        self.assertEqual([self.REPAIR], self.repairs())
+        self.assertEqual(1, len(self.runner.with_arg("install")))
+
+    def test_a_half_installed_package_that_nothing_needs(self):
+        # dpkg --configure -a and apt-get check both end well.
+        self.audits("foo must be reinstalled\n")
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([self.REPAIR], self.repairs())
+
+    def test_two_versions_side_by_side_are_put_right_though_dpkg_says_nothing(self):
+        # The daily check has run dpkg --configure -a before this run.
+        self.broken()
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([self.REPAIR], self.repairs())
+        self.assertEqual(self.runner.installs()[-1], ["a"])
+
+    def test_apt_is_not_asked_to_repair_what_is_whole(self):
+        self.audits("half configured\n", "")
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([], self.repairs())
+        self.assertEqual([], self.simulated)
+
+    def test_a_repair_with_nothing_to_install_does_not_run(self):
+        # dpkg --audit also names packages that lack a file of its database, for ever.
+        self.answer = own_apps.Simulation(True, {}, frozenset())
+        self.audits("missing the md5sums control file\n")
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([], self.repairs())
+        self.assertEqual(self.runner.installs(), [["a"]])
+
+    def test_a_repair_that_apt_cannot_do_leaves_the_run_as_it_was(self):
+        self.answer = own_apps.Simulation(False, {}, frozenset(), "E: foreign needs to be reinstalled")
+        self.audits("foreign must be reinstalled\n")
+        self.broken()
+        self.assertEqual(su.run(), 0)
+        self.assertTrue(self.logged("foreign needs to be reinstalled"))
+        self.assertEqual([], self.repairs())
+        self.assertEqual(self.runner.installs(), [["a"]])
+
+    def test_a_repair_that_fails_is_logged(self):
+        self.broken()
+        self.runner.on(("--fix-broken",), (100, "E: Sub-process /usr/bin/dpkg returned an error code (1)"))
+        self.assertEqual(su.run(), 0)
+        self.assertTrue(self.logged("--fix-broken install failed"))
+
+    def test_what_is_simulated_is_what_runs(self):
+        self.broken()
+        su.run()
+        self.assertEqual([([], {"fix_broken": True, "options": ("--no-install-recommends",)})], self.simulated)
+        self.assertIn("--no-install-recommends", self.REPAIR)
+        for option in (*own_apps.KEEP_UNNEEDED, *own_apps.DO_NOT_WAIT):
+            self.assertIn(option, self.REPAIR)
+        # apt takes the last of two: this one does not wait for dpkg's lock.
+        self.assertGreater(self.REPAIR.index("DPkg::Lock::Timeout=0"), self.REPAIR.index("DPkg::Lock::Timeout=600"))
+
+    def test_another_program_began_after_the_simulation(self):
+        self.broken()
+        self.runner.on(("--fix-broken",), (100, BUSY))
+        self.assertEqual(su.run(), su.EXIT_RETRY)
+
+    def test_the_repair_never_goes_above_the_release_of_the_installed_caramos_ota(self):
+        """The archive has the next release already, whose turn has not come or which was stopped."""
+
+        self.broken()
+        for name, version, reason in (("caramos-branding", "1.7.0.1-0caramos1", "lists 1.7.0+"),
+                                      ("fcitx5", "3", "lists 2"), ("veyon", "1", "does not list"),
+                                      ("caramos-ota", "1.7.0.1-0caramos1", "it would bring in caramos-ota")):
+            with self.subTest(name=name):
+                self.ppa = {name: version}
+                self.answer = own_apps.Simulation(True, {"foo": "2", name: version}, frozenset())
+                self.assert_waits(reason)
+
+    def test_a_refusal_after_dpkg_configure_failed_is_no_failure_either(self):
+        self.audits(AUDIT)
+        self.runner.on(("--configure",), (1, "dpkg: dependency problems"))
+        self.ppa = {"fcitx5": "3"}
+        self.answer = own_apps.Simulation(True, {"fcitx5": "3"}, frozenset())
+        self.assert_waits("lists 2")
+
+    def test_caramos_packages_of_the_installed_release_are_repaired(self):
+        self.broken()
+        self.ppa = {"caramos-branding": "1.7.0-0caramos2", "fcitx5": "2"}
+        self.answer = own_apps.Simulation(True, dict(self.ppa), frozenset())
+        self.assertEqual(su.run(), 0)
+        self.assertEqual([self.REPAIR], self.repairs())
+
+    def test_the_repair_removes_nothing(self):
+        self.broken()
+        self.answer = own_apps.Simulation(True, {}, frozenset({"by-hand"}))
+        self.assert_waits("it would remove by-hand")
+
+    def test_a_list_that_cannot_be_read_lets_nothing_in(self):
+        self.broken()
+        with patch.object(own_apps, "ppa_package_names", side_effect=OSError("could not read the APT list")):
+            self.assert_waits("could not read the APT list")
+
+    def test_without_a_list_of_the_ppa_ubuntus_packages_are_repaired(self):
+        self.broken()
+        with patch.object(own_apps, "ppa_candidates", side_effect=OSError("no package list")):
+            self.assertEqual(su.run(), 0)
+        self.assertEqual([self.REPAIR], self.repairs())
 
 
 class AutoMarkTests(RunTestCase):
@@ -633,6 +815,30 @@ class PlanArgumentTests(unittest.TestCase):
         with patch.object(su, "run_command", FakeRunner()) as runner, patch.object(su, "log_warn"):
             su._install(["x", "y"])
         self.assertEqual(runner.calls, [[*su.INHIBIT, *command(Plan(install=["x", "y"]))]])
+
+
+class UnitFileTests(unittest.TestCase):
+    """The unit that runs it."""
+
+    UNIT = Path(__file__).resolve().parents[1] / "lib/systemd/system/caramos-ota-system-update.service"
+
+    def values(self, key):
+        lines = self.UNIT.read_text(encoding="utf-8").splitlines()
+        return [line.split("=", 1)[1].strip() for line in lines if line.startswith(f"{key}=")]
+
+    def test_a_restart_in_the_middle_of_network_managers_upgrade_does_not_wait_for_itself(self):
+        # The preinst of network-manager stops NetworkManager-wait-online.service. After the target of that service,
+        # systemd keeps its stop back until this unit has ended, and this unit waits for the preinst: 15 minutes of
+        # logo, then SIGKILL, and dpkg with a broken network-manager and everything unpacked before it. (Units before
+        # sysinit.target or basic.target, which plymouth's preinst stops, are kept back all the same.)
+        for key in ("After", "Requires", "BindsTo", "PartOf"):
+            self.assertNotIn("network-online.target", " ".join(self.values(key)).split(), key)
+
+    def test_it_still_waits_for_the_network_when_it_starts(self):
+        self.assertEqual(["-/usr/bin/systemctl start network-online.target"], self.values("ExecStartPre"))
+        self.assertEqual([], self.values("Wants"), "a start that nothing waits for")
+        # The wait counts as the start of the unit, which systemd ends after 90 seconds by default, as a failure.
+        self.assertEqual(["5min"], self.values("TimeoutStartSec"))
 
 
 if __name__ == "__main__":

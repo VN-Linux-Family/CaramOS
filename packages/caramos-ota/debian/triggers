@@ -11,6 +11,9 @@ interest-noawait /usr/share/cinnamon/js/ui
 # Cinnamenu is in caramos-settings-cinnamon since 1.7.0. On 1.x it is no package's: the ISO puts it in and CaramOS's
 # migrations change it, and the migration runner leaves the same mark.
 interest-noawait /usr/share/cinnamon/applets/Cinnamenu@json
+# CaramOS's wallpapers (caramos-branding): the looks' Start menu lies on a blurred copy that must not be older than the
+# picture. The same mark makes it again.
+interest-noawait /usr/share/backgrounds/CaramOS
 # Nemo's menus live in libnemo-extension: after a Nemo update, postinst writes the "Mới > Thư mục" menus again
 # from the new library (/usr/share/caramos-ota/nemo-menu/caramos-nemo-menu).
 interest-noawait /usr/lib/x86_64-linux-gnu/libnemo-extension.so.1

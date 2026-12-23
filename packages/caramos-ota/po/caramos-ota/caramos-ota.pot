@@ -67,9 +67,12 @@ msgid "CaramOS was updated"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:196
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:395
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:285
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:282
 msgid "Some changes show after you log in again."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:281
+msgid "It is ready to use. There is nothing more to do."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:198

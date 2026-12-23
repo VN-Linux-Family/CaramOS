@@ -639,6 +639,51 @@ class OtherStatesTests(Case):
         self.assert_quiet_again(root)
 
 
+class SystemUpdateTests(Case):
+    """The background system update meets the cut set before the daily check does."""
+
+    def versions(self, root: AptRoot) -> dict[str, str]:
+        return {name: number for name, (_state, number) in root.states().items()}
+
+    @sweep
+    def test_it_repairs_the_set_of_the_installed_release(self) -> None:
+        for at in (COMMON, BETWEEN):
+            with self.subTest(at=at):
+                root = self.cut(at)
+                before = set(root.states())
+                self.offer(False, at)
+                code, text = self.engine(root).prepare_system_update()
+                self.assertIsNone(code, text)
+                self.assert_whole(root, 2, version(2), before)
+                self.world.remove(root)
+
+    @sweep
+    def test_it_leaves_the_next_release_to_the_check(self) -> None:
+        """The PPA has the next release only: apt's repair would bring it in, though its turn may not have come. The
+        run changes no version, says so in one line and has not failed, as often as it runs. The next check repairs the
+        set together with the new caramos-ota, and the run after that goes on."""
+
+        for at in (COMMON, BETWEEN):
+            with self.subTest(at=at):
+                root = self.cut(at)
+                before = set(root.states())
+                self.offer(True, at)
+                cut = self.versions(root)
+                for _day in range(2):
+                    code, text = self.engine(root).prepare_system_update()
+                    self.assertEqual(0, code, text)
+                    self.assertEqual(1, text.count("System update waits"), text)
+                    self.assertNotIn("[ERROR]", text)
+                    self.assertEqual(cut, self.versions(root), text)
+                codes, text = self.engine(root).check()
+                self.assertEqual(0, codes[-1], text)
+                self.assert_whole(root, 3, version(3), before)
+                code, text = self.engine(root).prepare_system_update()
+                self.assertIsNone(code, text)
+                self.assertNotIn("half installed", text)
+                self.world.remove(root)
+
+
 class FrozenDependsTests(unittest.TestCase):
     def test_depends_are_frozen(self) -> None:
         """The built caramos-ota: Depends as in 1.7.0, and no Pre-Depends, Breaks or Conflicts."""

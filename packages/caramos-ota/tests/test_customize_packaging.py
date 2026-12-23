@@ -454,6 +454,64 @@ class LookRefreshTests(unittest.TestCase):
         return subprocess.run(["sh", "-c", 'set -e; . "$1"; echo "login goes on"', "sh", str(script)],
                               capture_output=True, text=True, env={"HOME": str(home), "PATH": "/usr/bin:/bin"})
 
+    def refresh_with(self, wallpaper: str, start_menu: str = "launcher", had: tuple[str, ...] = ()) -> list[str]:
+        """engine.py refresh for a person whose look put `wallpaper` on the desktop ("": it left the picture that was
+        there, as "Xong" in the first-run window does), with a glass (the blurred wallpaper under the Start menu) of
+        the pictures `had` -> the names of the pictures whose glass it asks wallimg for."""
+        script = """
+import json, pathlib, sys
+sys.path.insert(0, sys.argv[1])
+import engine, wallimg
+walls = pathlib.Path.home() / "walls"
+walls.mkdir()
+for name in ("own.jpg", engine.OWN_DAY[0], engine.OWN_NIGHT):
+    (walls / name).touch()
+engine.OWN_WALLPAPER_DIRS = (str(walls),)
+asked = []
+wallimg.glass = lambda path: asked.append(pathlib.Path(path).name)
+glasses = engine.BUILD / "wall"
+glasses.mkdir(parents=True)
+for name in json.loads(sys.argv[4]):
+    (glasses / wallimg.glass_name(walls / name)).touch()
+modules = engine.load_preset("caramos-dark")["modules"]
+modules["start-menu"] = {"use": sys.argv[3]}
+engine.ACTIVE.write_text(json.dumps({"schema": 1, "restore": False, "variant": "dark", "modules": modules,
+                                     "set": {"wallpaper": (walls / sys.argv[2]).as_uri() if sys.argv[2] else None}}))
+engine.refresh()
+print(json.dumps(asked))
+"""
+        with tempfile.TemporaryDirectory() as home:
+            out = subprocess.run([sys.executable, "-B", "-c", script, str(APP), wallpaper, start_menu,
+                                  json.dumps(had)],
+                                 capture_output=True, text=True,
+                                 env={"HOME": home, "PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8", "TMPDIR": home,
+                                      "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent",
+                                      "XDG_CURRENT_DESKTOP": "X-Cinnamon"})
+        self.assertEqual(0, out.returncode, out.stderr)
+        return json.loads(out.stdout.splitlines()[-1])
+
+    def test_the_start_menu_keeps_its_glass(self) -> None:
+        """The launchers take no blurred copy older than the picture, and a package brings CaramOS's wallpapers with a
+        new time: after the handover the Start menu was solid until the look was chosen again."""
+        night, day = "02-indigo-night-2k.jpg", "03-sage-mist-2k.jpg"
+        self.assertEqual([night, day], self.refresh_with(night), "both halves: the Control Center swaps them")
+        self.assertEqual(["own.jpg"], self.refresh_with("own.jpg"))
+        self.assertEqual([], self.refresh_with(night, "cinnamenu"), "no launcher, no glass")
+
+    def test_the_glass_of_a_look_that_left_the_wallpaper(self) -> None:
+        """"Xong" in the first-run window of 1.6.0 changes no wallpaper and notes none: the pictures of CaramOS that had
+        a glass get it again (seen on a handed-over 1.6.0 computer), the others cost the login nothing."""
+        night, day = "02-indigo-night-2k.jpg", "03-sage-mist-2k.jpg"
+        self.assertEqual([night, day], sorted(self.refresh_with("", had=(night, day))))
+        self.assertEqual([night], self.refresh_with("", had=(night,)))
+        self.assertEqual([], self.refresh_with(""))
+        self.assertEqual([], self.refresh_with("", "cinnamenu", had=(night, day)), "no launcher, no glass")
+
+    def test_new_wallpapers_leave_the_mark(self) -> None:
+        """caramos-branding can be upgraded after caramos-ota, and a login may come between the two."""
+        triggers = (ROOT / "debian/triggers").read_text(encoding="utf-8")
+        self.assertIn("interest-noawait /usr/share/backgrounds/CaramOS\n", triggers)
+
     def test_the_login_refreshes_only_after_an_update(self) -> None:
         import os
         import tempfile

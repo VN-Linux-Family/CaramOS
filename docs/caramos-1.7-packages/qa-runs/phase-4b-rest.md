@@ -1,8 +1,40 @@
 # Kết quả QA giai đoạn 4b, phần còn lại cho máy thật
 
-Ngày 23/12/2026, giờ Việt Nam, 18:20 tới 22:00. Đây là các case của [qa.md](../qa.md) mà các lần rà soát để lại cho máy thật. Chúng chạy trên hai máy ảo của máy laptop, mỗi lúc một máy. Những gì Task 16 của GĐ4b đã có trong `phase-4b.md` (bản ghi của Task 16) thì không chạy lại ở đây. Không sửa gì trong sản phẩm. Thấy lỗi nào thì ghi lại ngay lúc thấy: mức độ, cách thấy lại, file, cách sửa đề xuất.
+Ngày 23/12/2026, giờ Việt Nam, 18:20 tới 22:00. Đây là các case của [qa.md](../qa.md) mà các lần rà soát để lại cho máy thật. Chúng chạy trên hai máy ảo của máy laptop, mỗi lúc một máy. Những gì Task 16 của GĐ4b đã có trong `phase-4b.md` (bản ghi của Task 16) thì không chạy lại ở đây. Trong lúc chạy không sửa gì trong sản phẩm. Thấy lỗi nào thì ghi lại ngay lúc thấy: mức độ, cách thấy lại, file, cách sửa đề xuất. Các bản sửa làm sau đó, tối cùng ngày, xem mục [Sau đợt chạy](#sau-đợt-chạy-lỗi-nào-đã-sửa-lỗi-nào-còn).
 
 **Kết quả: 11 case đạt, 2 case trượt:** case a (F2, F3) và ổ đầy cả phần của root (F5). Tổng cộng có 7 lỗi (F1 đến F7) và 2 điểm nhỏ (N1, N2). Hai lỗi nặng của gói Xfce là F2 và F3, cả hai nằm ở đường gỡ rồi cài lại của #445. Lỗi nặng thứ ba là F5: ổ đầy và mất điện lúc bàn giao để lại một file `.pyc` hỏng, rồi file đó chặn bàn giao mãi mãi.
+
+**Sau đợt chạy:** F1, F2, F3, F5, F6 và N2 đã sửa, mỗi lỗi có test. F4, F7 và N1 để lại như giới hạn đã biết.
+
+## Sau đợt chạy: lỗi nào đã sửa, lỗi nào còn
+
+| Lỗi | Tình trạng | Test giữ nó |
+|---|---|---|
+| F1 | đã sửa | `caramos-ota/tests/test_xfce_set_aside.py`: `test_only_when_caramos_is_back` |
+| F2 | đã sửa | `caramos-desktop/tests/test_xfce_removal.py`: `test_the_unit_waits_for_the_session_not_for_systemd`, `test_the_xfconfd_of_the_session_ends_first` |
+| F3 | đã sửa | `caramos-ota/tests/test_xfce_set_aside.py`: lớp `PutBackTests` |
+| F4 | còn, giới hạn đã biết | không |
+| F5 | đã sửa | `caramos-ota/tests/test_byte_code.py` |
+| F6 | đã sửa | `caramos-ota/tests/test_boot_update.py`: lớp `FullDriveTests` |
+| F7 | còn, giới hạn đã biết | không |
+| N1 | còn, không phải code của CaramOS | không |
+| N2 | đã sửa | `caramos-ota/tests/test_handover_step.py`: `test_the_note_of_a_repair_that_hung_goes_with_the_record` |
+
+Mỗi test trên đều đỏ với code cũ và xanh với code mới.
+
+**Chạy lại trên `caramxfce2a`, 22:37 tới 22:56,** với gói dựng từ nhánh này (`1.7.0~test931`, không tải lên đâu), lan dùng giao diện mới và đang đăng nhập. Cả năm thứ tự đều đạt:
+
+| Thứ tự | Kết quả |
+|---|---|
+| gỡ hết, đăng xuất, đăng nhập | panel của Mint, đủ nút Start, khay và đồng hồ. Agent của geoclue vẫn giữ phiên cũ ở `closing`, nhưng xfconfd cũ đã tắt |
+| rồi bấm nút Start của Mint, cài lại, đăng xuất, đăng nhập | giao diện như trước khi gỡ: dock, ngày, ngày âm, giờ, mạng, âm lượng, icon và font. Không có thông báo "bị hỏng" |
+| gỡ rồi cài lại ngay trong một phiên, đăng xuất, đăng nhập | như trước khi gỡ |
+| gỡ, khởi động lại, cài lại, khởi động lại, đăng nhập | như trước khi gỡ |
+| chỉ gỡ `caramos-settings-xfce`, đăng xuất, đăng nhập; rồi cài lại riêng gói đó | lần đầu là panel của Mint, không có thông báo nào; sau khi cài lại là giao diện như cũ |
+
+Trên máy đó còn 182 file `.pyc` từ những lần root chạy trước đó, phần lớn là lần nâng cấp của bản 1.6.0. Sau một lần chạy `caramos-ota-check` và `caramos-ota-boot-update` của bản mới thì còn 0.
+
+**Case ổ đầy (F5, F6) chưa chạy lại trên máy ảo.** Thay vào đó, `caramos-ota-update` chạy bằng root trong container trên một ổ tmpfs đầy thật, chừa lại 8 tới 240 KB. Với code cũ, chừa 8 và 20 KB thì các lần chạy sau đều báo "marshal data too short", dù ổ đã trống lại. Với code mới thì không file `.pyc` nào được ghi, và lần nào cũng chạy được.
 
 ## Máy, gói, kho
 
@@ -56,6 +88,7 @@ Kho có các cây sau:
 - **Nguyên nhân:** `xfce.bars_broken()` trả `SET_ASIDE` mỗi khi còn file đã cất, không xét xem CaramOS có được cài lại không.
 - **File:** `packages/caramos-ota/usr/share/caramos-ota/customize/xfce.py`, `engine.py` (đoạn sửa ở khoảng dòng 4725).
 - **Đề xuất:** chỉ coi là `SET_ASIDE` khi `caramos-settings-xfce` đã được cài lại. Trường hợp đó dùng một câu riêng như "CaramOS đã trả lại giao diện bạn chọn", không dùng chữ "bị hỏng".
+- **Đã sửa:** chỉ coi là `SET_ASIDE` khi có file mặc định của `caramos-settings-xfce` (`/usr/share/caramos/xfce/…/xfce4-panel.xml`). Ai chỉ gỡ gói đó thì giữ panel của Mint. Không cần câu riêng nữa, vì khi cài lại thì file cũ về chỗ trước khi phiên mở (F3).
 
 ### F2 (nặng, Xfce, mục I2 của #445 lúc đăng xuất): gỡ khi phiên đang mở, rồi đăng xuất và đăng nhập lại thì thanh tác vụ lại hỏng như I2
 
@@ -69,6 +102,7 @@ Thanh tác vụ chỉ còn một dải tối với bốn nút ở giữa, không
   - Gắn unit với phiên thay vì với trình quản lý, hoặc theo dõi `xfce4-panel.xml`.
 
   Kèm theo nên có một test với phiên còn sót tiến trình lúc đăng xuất. Trong lúc chờ sửa, hướng dẫn gỡ có thể dặn "khởi động lại máy sau khi gỡ".
+- **Đã sửa:** unit tạm giờ đợi `xfce4-session` của tài khoản kết thúc, không đợi trình quản lý unit nữa. Khi phiên hết, nó tắt xfconfd (để xfconfd ghi nốt những gì còn nhớ), cất file như lượt đầu, rồi tắt nốt xfconfd nào vừa được gọi dậy. Lần đăng nhập sau có một xfconfd mới, đọc file của Mint. Khởi động lại máy thì `systemd --user` dừng unit và việc đó vẫn được làm, như trước.
 
 ### F3 (nặng, Xfce, đường quay lại của #445): gỡ rồi cài lại CaramOS thì tài khoản không có lại thanh tác vụ như cũ
 
@@ -79,6 +113,9 @@ Thanh tác vụ chỉ còn một dải tối với bốn nút ở giữa, không
 - **Cách thấy lại:** như F2, rồi cài lại bằng `apt-get install caramos-desktop-xfce`.
 - **File:** `customize/engine.py` (bước sửa lúc đăng nhập), `customize/xfce.py`, `caramos-settings-xfce.d/50-accounts.postrm`.
 - **Đề xuất:** khi gặp `SET_ASIDE`, đặt lại file `xfce4-panel.xml.caramos-removed*` mới nhất nào còn nhắc tới plugin của CaramOS, và xóa các mục `plugin-N` mà giao diện không tự ghi. Thêm test cho tài khoản đang giữ giá trị plugin-1 tới 15 của Mint.
+- **Đã sửa:** khi các gói trở lại, bước làm mới giao diện trước lúc phiên mở (`Xsession.d/97caramos-look-refresh`) đặt lại chính các file đã cất: thanh tác vụ, `gtk.css`, và tên theme, icon, con trỏ trong `xsettings.xml`. Trước đó nó tắt xfconfd còn sót của phiên cũ. Vì vậy không còn phải dựng lại thanh tác vụ trong phiên, là chỗ làm mất Control Center.
+  - Nếu người dùng đã sửa panel của Mint thì panel của họ ở lại. Theme, icon, con trỏ hay `gtk.css` mà họ đã tự chọn sau khi gỡ cũng vậy.
+  - `caramos-ota` có thêm một trigger ở `/usr/share/caramos/xfce`, nên chỉ cài lại `caramos-settings-xfce` cũng đủ.
 
 ### F4 (nhẹ, cả hai bản): trong phiên đang mở lúc gỡ, mọi chữ biến thành ô vuông
 
@@ -88,6 +125,7 @@ Bị cả menu, thanh bên của trình quản lý file, ô tìm của menu Star
 - **Nguyên nhân:** font của phiên là "Be Vietnam Pro 10", font này đi theo caramos-artwork. Các chương trình GTK đang chạy không tự đổi sang font khác.
 - **File:** `caramos-settings-xfce.d/50-accounts.postrm`. Bên Cinnamon không có bước nào chạy bằng tài khoản đang đăng nhập.
 - **Đề xuất:** với tài khoản đang đăng nhập, đặt `/Gtk/FontName` (Xfce) hoặc `org.cinnamon.desktop.interface font-name` (Cinnamon) về font mặc định của Mint, nếu font đang dùng là của caramos-artwork. Hoặc chấp nhận lỗi này và dặn trong hướng dẫn gỡ.
+- **Giới hạn đã biết của 1.7.0:** gỡ các gói CaramOS trên một máy CaramOS là việc hiếm. Đăng xuất rồi đăng nhập lại là hết trên Xfce (đã thấy lại lúc 22:45). Trên Cinnamon, font của tài khoản vẫn mang tên cũ, nhưng chương trình mở sau khi gỡ tự lấy font khác, nên chữ đọc được.
 
 ### F5 (nặng, thấy trên Xfce, Cinnamon chạy cùng code): sau khi cắt điện lúc bàn giao rồi khởi động trên ổ đầy, một file `.pyc` bị cụt chặn bàn giao mãi mãi
 
@@ -105,12 +143,18 @@ Lỗi còn nguyên cả khi ổ đã có chỗ trống lại, cả khi bấm t�
 - **Bằng chứng:** chỉ xóa hai file `.pyc` đó thì cùng lệnh trên chạy tiếp tới "Waiting: in-use".
 - **File:** các unit chạy bằng root của caramos-ota, trong đó có `caramos-ota-boot-update.service`; `debian/postinst`, `debian/prerm`.
 - **Đề xuất:** chạy các dịch vụ root với `PYTHONDONTWRITEBYTECODE=1` (helper pkexec và các lệnh `python3 -I -m` của postinst thì thêm `-B`). Hoặc dịch sẵn các module một lần trong postinst (`py3compile -p caramos-ota`) và giữ bước dọn của prerm. Cách nào cũng nên kèm một test: có một file `.pyc` cụt cạnh `leftovers.py` thì `caramos-ota-update` vẫn phải chạy được.
+- **Đã sửa:** không chương trình nào của caramos-ota chạy bằng root còn ghi `.pyc`: `caramos-ota`, `caramos-ota-update`, các helper gọi qua pkexec, `engine.py system` và các lệnh `python3` trong script của gói. Ngoài ra `caramos-ota` và `caramos-ota-update` xóa mọi `__pycache__` của gói trước khi nạp module đầu tiên, nên máy đã có file cụt cũng tự qua được.
+  - Không đặt biến môi trường trong unit, vì `python3 -I` bỏ qua `PYTHONDONTWRITEBYTECODE`, và người chạy bằng `sudo` không đi qua unit. Không dùng `py3compile` lúc cài, vì nó ghi file theo đúng cách bị lỗi ở trên.
+  - Cái giá: mỗi lần chạy, Python dịch lại mã nguồn, thêm 9 tới 40 mili giây trên máy laptop.
+  - Các gói khác: chương trình root của caramos-desktop và caramos-convert vốn đã chạy với `-B`. **caramos-business còn lỗi này** (`caramos-business-helper`, `caramos-business-server`); gói đó phát hành riêng nên không sửa ở đây.
+  - **Còn một giới hạn:** máy ở 1.6.0 trở về trước mà đã có sẵn file cụt thì có thể không tự nhận được 1.7.0, vì bản cũ hỏng ngay lúc bắt đầu kiểm tra. `sudo apt update && sudo apt upgrade` đưa caramos-ota lên bản mới, sau đó máy tự chạy tiếp.
 
 ### F6 (nhẹ): trên ổ đầy, bước cập nhật lúc khởi động kết thúc bằng traceback của Python
 
 `write_result` (`auto_update.py`, dòng 916) gặp `OSError: [Errno 28]`, nên unit lỗi mà log không có dòng nào của nó, và file `state.json.tmp` bị để lại.
 
 - **Đề xuất:** bắt `OSError` trong `write_result`, ghi một dòng "ổ đầy, không ghi được kết quả", rồi xóa file `.tmp`.
+- **Đã sửa:** không ghi được kết quả hay `state.json` thì journal có một câu nói rõ file nào và vì sao, việc cập nhật đi tiếp tới hết, và không để lại file `.tmp`. Nếu ngay cả `boot-update-pending` cũng không ghi được số lần thử thì lần khởi động đó chưa cài gì, để lần sau làm: lần thử không được đếm có thể lặp mãi.
 
 ### F7 (nhẹ, Cinnamon, mở rộng lỗi 4 của vm-cin1): sau khi gỡ, tài khoản dùng giao diện mới đăng nhập vào một màn hình đen, không có nút Start
 
@@ -118,16 +162,26 @@ Icon là Mint-Y, panel vẫn nhắc tới applet của CaramOS. Trong dconf củ
 
 - **Cách thấy lại:** máy Cinnamon có gói 921, lan đang đăng nhập. Chạy `tools/purgeall.sh cinnamon`, đăng xuất, đăng nhập lại.
 - **Đề xuất:** làm cho Cinnamon như #445 đã làm cho Xfce. Lúc purge, với tài khoản nào có giá trị trỏ tới theme, icon, font, hình nền hay applet của các gói CaramOS thì `dconf reset` các khóa đó. Hoặc ghi vào TC-PKG-09 rằng tài khoản như vậy giữ giao diện hỏng, và đó là chủ ý.
+- **Giới hạn đã biết của 1.7.0.** Sửa lỗi này không gọn được như trên Xfce:
+  - Xfce giữ cài đặt trong file, nên cất file đi rồi đặt lại là đủ. Cinnamon giữ trong dconf, nên phải đọc và ghi từng khóa bằng tài khoản đó, qua D-Bus của phiên đang mở hoặc một D-Bus riêng: theme, icon, con trỏ, font, hình nền, extension, applet và các khóa của panel.
+  - Phải lưu giá trị cũ ở đâu đó và trả lại lúc cài lại. Nếu chỉ xóa thì mất luôn điều hôm nay vẫn đúng: khóa còn nguyên trong dconf nên cài lại thì giao diện có chỗ để trở về.
+  - Đổi theme và applet trong lúc Cinnamon đang chạy thì panel dựng lại ngay trước mắt người dùng.
+
+  Như vậy vượt xa khoảng 60 dòng, và cần một đợt thử riêng trên máy thật.
+  - **Người dùng thấy gì:** màn hình nền đen, panel không có nút Start, icon Mint-Y. Cửa sổ, chương trình, file và gõ tiếng Việt vẫn dùng được. Khởi động lại máy không hết.
+  - **Cách gỡ:** cài lại các gói CaramOS. Hoặc về giao diện của Mint bằng cách mở Terminal (Ctrl+Alt+T), chạy `dconf reset -f /org/cinnamon/`, rồi đăng xuất và đăng nhập lại. Lệnh này đưa mọi cài đặt của Cinnamon về mặc định, cả những gì người dùng tự chỉnh. Cả hai cách chưa được thử trong đợt này.
 
 ### N1 (điểm nhỏ, không phải code của CaramOS): câu polkit dưới tiêu đề cửa sổ mật khẩu dịch chưa hay
 
 Câu đó là "Một ứng dụng là cố gắng thực hiện một hành động đòi hỏi các đặc quyền…". Đây là bản dịch tiếng Việt của Ubuntu cho polkit.
 
 - **Đề xuất:** để nguyên cho 1.7.0. Sau đó gửi bản dịch tốt hơn cho nhóm dịch của Ubuntu, ví dụ "Ứng dụng này cần quyền quản trị. Bạn hãy nhập mật khẩu để tiếp tục."
+- **Để nguyên,** như đề xuất.
 
 ### N2 (điểm nhỏ): sau một lần sửa bị treo, file `/var/lib/caramos-ota/boot-repair-begun` nằm lại cả khi bàn giao đã xong
 
 - **Đề xuất:** gọi `_forget_repair()` ngay ở lần khởi động ghi dấu bàn giao xong (`auto_update.py`).
+- **Đã sửa:** file đó được xóa cùng lúc với bản ghi bàn giao (`handover.finished()`), dù bàn giao xong ở lần khởi động hay từ Trung tâm cập nhật.
 
 ## Chi tiết từng case
 

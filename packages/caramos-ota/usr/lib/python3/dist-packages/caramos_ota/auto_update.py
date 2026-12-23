@@ -20,12 +20,13 @@ When it waits (skip_reason)
     On the live USB; when / is an overlay (CaramOS Doanh nghiệp's frozen shared computers); on a metered connection
     (NetworkManager); on battery under MIN_BATTERY percent; when the disks lack room (caramos_ota.diskspace, Driver
     Check's check); when APT or dpkg is busy, or another caramos-ota run holds the lock (an update started in the
-    Update Center): then systemd tries again 15 minutes later (EXIT_RETRY, see the unit); when the last automatic try of
-    the same update failed; when the update changes open desktops and someone is logged in to one (below). Nothing
-    else happens then. At the next login the Update Center opens on the update, with its Update button and why it
-    waited, only when the user must act (the last try failed, the starts gave up, the disk is full); for the reasons
-    that pass by themselves the login says nothing, and a notification after three days (caramos_ota_notifier,
-    since 1.5.2.8). On the live USB and a frozen drive nothing opens by itself.
+    Update Center): then systemd tries again 15 minutes later (EXIT_RETRY, see the unit); when the last automatic try
+    that ran of the same update failed, however many checks skipped it since and why, until a run by hand gets past it
+    (cli.offer_what_is_left) or another update comes (record's failed); when the update changes open desktops and
+    someone is logged in to one (below). Nothing else happens then. At the next login the Update Center opens on the
+    update, with its Update button and why it waited, only when the user must act (the last try failed, the starts gave
+    up, the disk is full); for the reasons that pass by themselves the login says nothing, and a notification after
+    three days (caramos_ota_notifier, since 1.5.2.8). On the live USB and a frozen drive nothing opens by itself.
 
     A step of the update can wait too, for a reason only it knows (caramos_ota_update.pending: its turn in the rollout
     has not come, its packages are not published yet). The other steps install, the update ends with EXIT_PENDING, and
@@ -556,15 +557,26 @@ def failed_before(update: dict[str, Any], plan, state: dict[str, Any], step: Any
         return False
     if step is not None and _alone_in(plan, step):
         return last.get("step_failed") is True and last.get("release") == _release(update)
-    return last.get("outcome") == FAILED and last.get("update") == update_key(update)
+    return failed_try(last) and last.get("update") == update_key(update)
+
+
+def failed_try(last: Any) -> bool:
+    """A record of the last automatic try (state[STATUS_KEY]) says that the last try that ran of its update failed,
+    whatever the checks since have skipped it for (record's failed). A record of a released version has no such field:
+    the failure itself, or the check after it (SKIPPED for FAILED_BEFORE), says so."""
+
+    if not isinstance(last, dict):
+        return False
+    if "failed" in last:
+        return last["failed"] is True
+    return last.get("outcome") == FAILED or (last.get("outcome") == SKIPPED and last.get("reason") == FAILED_BEFORE)
 
 
 def has_failed(last: dict[str, Any]) -> bool:
     """A record of the last automatic try (state[STATUS_KEY]) says that this update, or the handover's step in it,
     failed: a run by hand that gets past it settles that (cli.offer_what_is_left)."""
 
-    return (last.get("outcome") == FAILED or last.get("step_failed") is True
-            or (last.get("outcome") == SKIPPED and last.get("reason") == FAILED_BEFORE))
+    return failed_try(last) or last.get("step_failed") is True
 
 
 def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start: bool = False,
@@ -611,24 +623,32 @@ def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start
 
 
 def record(outcome: str, update: dict[str, Any], reason: str = "", detail: str = "", *,
-           step_failed: bool | None = None) -> None:
+           step_failed: bool | None = None, failed: bool | None = None) -> None:
     """The last automatic try in state.json: the Update Center says why an update waited.
 
     detail: what it words the reason with, in the forms of caramos_ota.handover ("/ 740", "/boot read-only", the names
     of held packages). It stays on this computer: the daily count sends the reason only (caramos_ota.stats).
 
     step_failed: whether the handover's step itself has failed in this release (failed_before). None: as the record
-    before this one says for the same release, so that a check in between does not forget it."""
+    before this one says for the same release, so that a check in between does not forget it.
+
+    failed: whether the last try that ran of this update failed (failed_before); a run by hand that gets past it says
+    False (cli.offer_what_is_left). None: True for FAILED, False for DONE, else as the record before this one says for
+    the same update, so that no skip in between, whatever its reason, forgets it."""
 
     from .state import load_state, save_state
 
     state = load_state()
     release = _release(update)
+    key = update_key(update)
+    last = state.get(STATUS_KEY)
     if step_failed is None:
-        last = state.get(STATUS_KEY)
         step_failed = isinstance(last, dict) and last.get("release") == release and last.get("step_failed") is True
-    state[STATUS_KEY] = {"at": now_iso(), "outcome": outcome, "reason": reason, "update": update_key(update),
-                         "release": release, "detail": detail, "step_failed": step_failed}
+    if failed is None:
+        failed = outcome == FAILED or (outcome != DONE and isinstance(last, dict) and last.get("update") == key
+                                       and failed_try(last))
+    state[STATUS_KEY] = {"at": now_iso(), "outcome": outcome, "reason": reason, "update": key,
+                         "release": release, "detail": detail, "step_failed": step_failed, "failed": failed}
     save_state(state)
 
 
@@ -996,7 +1016,7 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
     who = "Update at start-up" if at_start else "Automatic update"
     what = "the handover alone" if offline else f"{len(plan.migrations)} change(s)"
     log_info(f"{who}: installing CaramOS {update.get('release')} ({what}, from {release_info.version})")
-    record(RUNNING, update)
+    record(RUNNING, update, failed=False)    # a try that starts is decided by its own end, not by a failure before it
     transaction_before = _newest_transaction(load_state()).get("id")
     restart_before = reboot_marker()
     started_at = now_iso()
@@ -1050,7 +1070,7 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
         # The other steps ran and one waits: neither a failure nor a finished update. The try is recorded for what
         # state.json offers now (the engine detected it again), so that the Update Center finds why it waits.
         reason, detail = pending_wait(load_state())
-        record(SKIPPED, _offered_now() or update, reason, detail, step_failed=False)
+        record(SKIPPED, _offered_now() or update, reason, detail, step_failed=False, failed=False)
         _keep_count_or_clear()
         retry = reason in RETRY and not at_start
         log_info(f"{who} to {update.get('release')}: part of it waits ({reason or 'no reason known'}); "
@@ -1165,9 +1185,10 @@ def _tell(result: dict[str, Any], failure: str = "") -> None:
 
 def _step_waits(update: dict[str, Any], reason: str, detail: str) -> int:
     """Only the handover's step is left, or may run, and it waits: nothing starts, now or at the next start (a begun
-    one keeps its count of starts: _keep_count_or_clear)."""
+    one keeps its count of starts: _keep_count_or_clear). Nothing failed in this try: an error before it was a passing
+    one, as the step that failed itself is not asked again (failed_before)."""
 
-    record(SKIPPED, update, reason, detail)
+    record(SKIPPED, update, reason, detail, failed=False)
     _keep_count_or_clear()
     retry = reason in RETRY
     log_info(f"Automatic update to {update.get('release')} waits: {reason} ({detail or 'the handover'}); "
@@ -1426,7 +1447,12 @@ def first_repair() -> bool:
     No count limits the repair, so BOOT_REPAIR is on the disk while it runs: one that never ended (a script that hangs
     until the unit's time is over, 55 minutes, a power cut, or a repair still running when cli.repair_unfinished gave
     up waiting) is left out at the next starts. The step repairs as well, and its tries are counted. False when the
-    repair was left out for that, or did not end now: the step of this start leaves its own repair out too."""
+    repair was left out for that, or did not end now: the step of this start leaves its own repair out too.
+
+    While a handover has begun, the packages of its set that are on the disk are marked as manually installed
+    (keep_handover_packages): after the repair, which puts the automatic marks back, and also when it does not repair
+    (the battery, apt busy, a repair left out by its note) or there is nothing to repair. Not while a repair that did
+    not end still runs: it would put its marks back after these; the next start, which leaves it out, marks them."""
 
     try:
         if live_session() or overlay_root():
@@ -1438,12 +1464,17 @@ def first_repair() -> bool:
     try:
         if not handover_unfinished():
             _forget_repair()
+            if handover_begun():
+                # The marks of an earlier start can be lost: an apt-get that ran meanwhile writes its own when it ends.
+                keep_handover_packages()
             return True
         if _repair_never_ended():
             log_warn("Update at start-up: the repair of an earlier start never ended; left out")
+            keep_handover_packages()
             return False
         if battery_low(minimum=REPAIR_BATTERY):
             log_info(f"Update at start-up: the handover is unfinished; not repaired on battery under {REPAIR_BATTERY}%")
+            keep_handover_packages()
             return True
         log_info("Update at start-up: the handover is unfinished; repairing it with the files apt has")
         boot_message(boot_screen(system_language(), "handover"))
@@ -1464,7 +1495,49 @@ def first_repair() -> bool:
     except Exception as error:  # noqa: BLE001 - the login screen comes next whatever happened
         log_warn(f"Update at start-up: the handover was not repaired ({error or type(error).__name__})")
     _put_back("after the repair")
+    if ended:
+        keep_handover_packages()
     return ended
+
+
+def keep_handover_packages() -> None:
+    """apt-mark manual for those packages of the begun handover's set that are on the disk: caramos-settings-common,
+    the edition's settings package, caramos-branding, caramos-ota and the edition's metapackage, the marks that the
+    step sets at its end (design 4.1). The second guard: the step's install names every package, so apt marks none as
+    automatically installed (handover.set_names). A handover that an older caramos-ota began, or somebody with apt,
+    has such marks, and a cut before the metapackage, which apt unpacks last, leaves nothing that needs the packages:
+    any `apt autoremove` would take them away, a person's own or Mint Update's too. caramos-artwork, which is unpacked
+    first, only while caramos-settings-common, which needs it, is not installed; the step's end marks it as automatic.
+
+    apt-mark cannot mark what a killed dpkg left in its journal, and the log says so then: those marks come at the next
+    start or weekly cleanup after dpkg has finished. Never raises."""
+
+    try:
+        handover = _load_handover()
+        try:
+            editions: tuple[str, ...] = (handover.edition(),)
+        except Exception as error:  # noqa: BLE001 - those of both editions that are there
+            log_warn(f"Handover: {error or type(error).__name__}; marking the packages of both editions")
+            editions = handover.EDITIONS
+        names = [handover.COMMON, handover.BRANDING, "caramos-ota",
+                 *(f"caramos-{kind}-{edition}" for edition in editions for kind in ("settings", "desktop"))]
+        states = handover._states([*names, handover.ARTWORK])
+        if states.get(handover.COMMON, ("",))[0].strip()[1:] != "i":
+            names.append(handover.ARTWORK)
+        present = sorted(name for name in names if handover._present(states.get(name)))
+        if not present:
+            return
+        from .own_apps import mark_manual
+
+        marked = mark_manual(present)
+        if marked:
+            log_info(f"Handover: {', '.join(sorted(marked))} marked as manually installed, so that no autoremove "
+                     "takes them before the handover ends")
+        if len(marked) < len(present):
+            log_warn(f"Handover: {', '.join(name for name in present if name not in marked)} could not be marked as "
+                     "manually installed now: apt does not see what dpkg has not finished")
+    except Exception as error:  # noqa: BLE001 - the next start marks them again
+        log_warn(f"Handover: the packages were not marked as manually installed ({error or type(error).__name__})")
 
 
 def boot_run() -> int:

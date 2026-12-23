@@ -10,24 +10,50 @@
 # The ledger of caramos-ota tells a deleted file from one that was never there: the migration that wrote it has a record
 # with its own manifest. A system made from packages has no such record (the seed names no manifest). After the handover
 # the ledger tells nothing any more, because the handover itself deletes these files on a computer without Cinnamon.
-# Two rare states count as "deleted" although nobody deleted anything, both only before the handover: a migration for
-# Cinnamon alone is recorded in the same way on an Xfce computer that got Cinnamon later, and so are all of them after a
-# purge of this package. The programs then start as they do on 1.x.
+# Two states are no deletion either, though files are missing that a recorded migration writes:
+# - The ledger outlives a purge of this package, which takes every login entry away. When not one of them is there,
+#   nobody deleted a part of them.
+# - On an Xfce computer that got Cinnamon later, the migration for Cinnamon alone is recorded and wrote nothing. When
+#   not one of its five files is there, nobody deleted a part of them.
+# So a person who deleted all of them gets them back: that cannot be told from these two.
 #
 # After a kill the same runs once more: an old file can then be at <path>.caramos-adopt only, and is not deleted.
+
+# caramos_session_here PATH...: whether one of them is there, or its old file, which the adoption has just set aside.
+caramos_session_here() {
+    local path
+    for path in "$@"; do
+        if [ -e "$DPKG_ROOT/$path" ] || [ -L "$DPKG_ROOT/$path" ] || [ -e "$DPKG_ROOT/$path.caramos-adopt" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 case "$1" in
     install | upgrade)
         ledger=$DPKG_ROOT/var/lib/caramos-ota/migrations.json
         list=$DPKG_ROOT/var/lib/caramos/session-deleted
+        entries=etc/xdg/xdg-cinnamon/autostart
+        entries_2d=etc/xdg/xdg-cinnamon2d/autostart
+        # The two migrations for both editions, and the one for Cinnamon alone.
+        both_editions="$entries/org.gnome.Evolution-alarm-notify.desktop $entries/print-applet.desktop
+            $entries/mintupdate.desktop"
+        cinnamon_alone="$entries/blueman.desktop $entries/cinnamon-killer-daemon.desktop
+            $entries_2d/blueman.desktop $entries_2d/cinnamon-killer-daemon.desktop
+            etc/skel/.config/autostart/mintreport.desktop"
         for entry in 20261010120100:etc/xdg/xdg-cinnamon/autostart/print-applet.desktop \
             20261213170000:etc/xdg/xdg-cinnamon/autostart/mintupdate.desktop \
             20261215210000:etc/xdg/xdg-cinnamon/autostart/cinnamon-killer-daemon.desktop \
             20261215210000:etc/xdg/xdg-cinnamon2d/autostart/cinnamon-killer-daemon.desktop \
             20261215210000:etc/skel/.config/autostart/mintreport.desktop; do
             path=${entry#*:}
-            file=$DPKG_ROOT/$path
-            if [ -e "$DPKG_ROOT/var/lib/caramos/handover-done" ] || [ -e "$file" ] || [ -L "$file" ] ||
-                [ -e "$file.caramos-adopt" ] ||
+            case "$path" in
+                */print-applet.desktop | */mintupdate.desktop) written="$both_editions $cinnamon_alone" ;;
+                *) written=$cinnamon_alone ;;
+            esac
+            if [ -e "$DPKG_ROOT/var/lib/caramos/handover-done" ] || caramos_session_here "$path" ||
+                ! caramos_session_here $written ||
                 ! grep -qs "\"source\": \"[^\"]*/${entry%%:*}_[^/\"]*/manifest\.json\"" -- "$ledger"; then
                 continue
             fi

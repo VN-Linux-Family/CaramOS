@@ -375,7 +375,7 @@ class XfceWalkTests(WalkCase):
         replace = [f"{path} {name} {OWN_IDENTITY}/{Path(path).name}" for path, name in IDENTITY.items()]
         areas = {
             "10-walk.patches": "\n".join(patches) + "\n",
-            "10-walk.hide": f"{GOA} gvfs-backends local:.distrib\n",
+            "10-walk.hide": f"{GOA} gvfs-backends local:.distrib\n{GRUB_CFG} ubuntu-system-adjustments\n",
             "10-walk.replace": "\n".join(replace) + "\n",
             "10-walk.originals": f"{GRUB_CFG} ubuntu-system-adjustments\n",
             "10-walk.line-back": f"{GRUB}\t{GRUB_LINE}\t{MINT_GRUB_LINE}\n",
@@ -399,9 +399,10 @@ class XfceWalkTests(WalkCase):
             self.assertEqual(os.readlink(root.base / path.lstrip("/")), os.path.relpath(
                 f"{OWN_IDENTITY}/{Path(path).name}", os.path.dirname(path)), path)
             self.assertEqual(self.content(root, f"{path}.distrib"), contents[path], path)
-        self.assertEqual(self.content(root, GRUB_CFG), contents[GRUB_CFG])
+        self.assertIsNone(self.content(root, GRUB_CFG))
+        self.assertEqual(self.content(root, f"{GRUB_CFG}.distrib"), contents[GRUB_CFG])
         self.assertEqual(self.content(root, GRUB), seed_file("mint22.3-xfce", GRUB))
-        package = {path: (f"{path}.distrib", self.PACKAGE) for path in (*PLUGINS, GOA, *IDENTITY)}
+        package = {path: (f"{path}.distrib", self.PACKAGE) for path in (*PLUGINS, GOA, GRUB_CFG, *IDENTITY)}
         self.assertEqual(root.diversions(), package)
 
     def test_walk_1x_xfce(self) -> None:

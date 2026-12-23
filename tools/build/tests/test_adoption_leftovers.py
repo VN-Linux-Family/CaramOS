@@ -26,7 +26,7 @@ CATALOGS = "/etc/skel/.local/share/locale"
 XFCE = "/etc/xdg/caramos-xfce"
 # List -> its files and links, its folders.
 COUNTS = {
-    "20-boot.txt": (143, 0), "20-cinnamon-code.txt": (2, 0), "30-cinnamon-spices.txt": (93, 88),
+    "20-boot.txt": (144, 0), "20-cinnamon-code.txt": (2, 0), "30-cinnamon-spices.txt": (93, 88),
     "30-defaults.txt": (2, 0), "30-greeter.txt": (1, 0), "35-input-method.txt": (3, 0),
     "40-cinnamon-session.txt": (11, 3), "40-system.txt": (1, 1), "40-xfce-defaults.txt": (22, 5),
     "50-menu.txt": (29, 5), "60-live-session.txt": (4, 0),
@@ -34,7 +34,7 @@ COUNTS = {
 
 # List -> the start of the sha256 of its paths, sorted, one per line.
 PATHS = {
-    "20-boot.txt": "b1635355e3bee13e", "20-cinnamon-code.txt": "b08f4bd66e8ed162",
+    "20-boot.txt": "4ceebb0c58bf87c5", "20-cinnamon-code.txt": "b08f4bd66e8ed162",
     "30-cinnamon-spices.txt": "bdb2e9ae3d47729c", "30-defaults.txt": "04b003a60dc0bf61",
     "30-greeter.txt": "73e391400a9ff012", "35-input-method.txt": "8a8984cc0531e310",
     "40-cinnamon-session.txt": "e4f3961c37ebb695", "40-system.txt": "a2a94f971b2a701f",
@@ -62,6 +62,17 @@ def rows() -> dict[str, dict[str, str]]:
 
 
 class KnownContentTests(unittest.TestCase):
+    def test_the_link_of_the_boot_screen(self) -> None:
+        # Hook 0900 copied /usr/share/backgrounds/caramos/*.png into the folder of the boot screen with cp -a, the link
+        # default.png too, which leads nowhere there; no package owns it (vm-cin1, finding 5). Its target on all four
+        # ISOs: sha256 of "wallpaper.jpg", without a newline.
+        self.assertIn(f"{PLYMOUTH}/default.png", lists()["20-boot.txt"])
+        known = rows().get(f"{PLYMOUTH}/default.png", {})
+        self.assertEqual(set(known), {hashlib.sha256(b"wallpaper.jpg").hexdigest()})
+        for sources in known.values():
+            self.assertLessEqual({"iso:1.5.4-cinnamon", "iso:1.5.4-xfce", "iso:1.6.0-cinnamon", "iso:1.6.0-xfce"},
+                                 set(sources.split(",")))
+
     def test_boot_pictures_have_their_checksum(self) -> None:
         table = rows()
         for folder in (PLYMOUTH, BACKGROUNDS):  # one file of 19,051 bytes in both, on both 1.5.4 ISOs
@@ -109,7 +120,7 @@ class ListTests(unittest.TestCase):
         found = {name: (sum(not path.endswith("/") for path in paths), sum(path.endswith("/") for path in paths))
                  for name, paths in lists().items()}
         self.assertEqual(found, COUNTS)
-        self.assertEqual(sum(files for files, _ in found.values()), 311)
+        self.assertEqual(sum(files for files, _ in found.values()), 312)
         # Not only as many paths, the same ones: a wrong path deletes a file on people's computers. When a list changes
         # on purpose, compare it with the plan and write the new value here.
         self.assertEqual({name: hashlib.sha256("\n".join(sorted(paths)).encode()).hexdigest()[:16]
@@ -133,8 +144,8 @@ class ListTests(unittest.TestCase):
                                    r"or an account's ~/\.config/autostart names this one$")
 
     def test_every_path_has_its_condition(self) -> None:
-        # plan-phase-4b.md, Task 6: a line "# when: <word>" holds for the paths after it. Counted on 23/12/2026: 413
-        # lines, four of them in 60-live-session.txt.
+        # plan-phase-4b.md, Task 6: a line "# when: <word>" holds for the paths after it. Counted on 23/12/2026: 414
+        # lines, four of them in 60-live-session.txt; the link default.png of the boot screen (vm-cin1, finding 5) is the last.
         found: dict[str, int] = {}
         for file in sorted(LEFTOVERS.glob("*.txt")):
             word = ""
@@ -144,9 +155,9 @@ class ListTests(unittest.TestCase):
                 elif line.startswith("/"):
                     self.assertTrue(word, f"{file.name}: {line}")
                     found[word] = found.get(word, 0) + 1
-        self.assertEqual(found, {"always": 187, "cinnamon": 192, "no-cinnamon": 3, "xfce": 27, "unnamed": 4})
+        self.assertEqual(found, {"always": 188, "cinnamon": 192, "no-cinnamon": 3, "xfce": 27, "unnamed": 4})
         self.assertEqual(sum(found.values()), len(listed()))
-        self.assertEqual(len(listed()), 413)
+        self.assertEqual(len(listed()), 414)
 
     def test_no_path_twice(self) -> None:
         paths = [path.rstrip("/") for path in listed()]

@@ -1,1 +1,2 @@
+# 1.x wrote its name into it. Hidden first (20-boot.hide), so that GRUB never reads "Ubuntu" on the way.
 /etc/default/grub.d/50_linuxmint.cfg ubuntu-system-adjustments

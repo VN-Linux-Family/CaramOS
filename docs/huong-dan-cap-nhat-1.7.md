@@ -29,7 +29,18 @@ Một phần của bản mới cài ở lần bật máy tiếp theo, trước m
 
 Máy trong phòng máy mà cứ khởi động lại là mất hết thay đổi thì bạn sang thẳng mục 5. Làm theo mục này trên máy đó thì khởi động lại cũng mất.
 
-Với các máy khác, nhiều khả năng nguồn cập nhật của CaramOS đang tắt, nên máy không biết là đã có bản mới. Nếu trong cửa sổ có nút **Bật lại nguồn cập nhật CaramOS** thì bạn chỉ cần bấm nút đó. Không có nút thì bạn bật lại như sau, chừng hai phút là xong:
+Với các máy khác, nhiều khả năng nguồn cập nhật của CaramOS đang tắt, nên máy không biết là đã có bản mới. Nếu trong cửa sổ có nút **Bật lại nguồn cập nhật CaramOS** thì bạn chỉ cần bấm nút đó. Máy hỏi mật khẩu quản trị, rồi báo kết quả ngay trong cửa sổ:
+
+| Bạn thấy | Bạn làm |
+|---|---|
+| **Đã bật lại nguồn cập nhật CaramOS. Máy đang tìm bản mới, bạn cứ đóng cửa sổ này nhé.** | Xong rồi, bạn đóng cửa sổ được. |
+| **Đã bật lại nguồn cập nhật CaramOS. Máy sẽ tự tìm bản mới trong lần kiểm tra hằng ngày tới.** | Xong rồi, bạn không cần làm gì thêm. |
+| **Chưa có mật khẩu quản trị nên nguồn cập nhật vẫn tắt. Bạn bấm nút để nhập lại nhé.** | Bấm lại nút rồi nhập mật khẩu của một tài khoản quản trị. |
+| **Không mở được ô nhập mật khẩu. Bạn đăng xuất rồi đăng nhập lại, sau đó bấm nút này lần nữa.** | Bạn làm theo đúng câu đó. |
+| **Máy chưa bật lại được nguồn cập nhật. Bạn bấm Nhờ giúp đỡ để bọn mình hỗ trợ nhé.** | Bấm **Nhờ giúp đỡ**, hoặc tự bật bằng tay theo các bước dưới đây. |
+| **Máy chưa bật lại được nguồn cập nhật. Bạn thử lại sau nhé.** | Thử lại sau, hoặc tự bật bằng tay theo các bước dưới đây. |
+
+Không có nút thì bạn bật lại như sau, chừng hai phút là xong:
 
 1. Mở Menu, gõ `Nguồn Phần mềm` rồi mở chương trình đó. Máy hỏi mật khẩu thì bạn nhập mật khẩu vẫn dùng để đăng nhập.
 2. Bấm **PPA** ở cột bên trái.

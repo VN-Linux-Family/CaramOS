@@ -1,0 +1,38 @@
+# CaramOS 1.7, phase 2e: the rules that are true for the Xfce image alone. The comparison of the two Xfce ISOs joins this file
+# with golden-allow-2e.txt and leaves it out for the other edition: there each of these records is the same on both ISOs, or on
+# neither, so a difference is a fault. Format and numbers as in golden-allow-2e.txt.
+
+# 1. Packages: the rows of tools/build/expected-packages.tsv, and the marks "installed by name" that follow from them.
+packages:caramos-settings-xfce  # new: the settings of this edition
+packages:caramos-desktop-xfce  # new: the metapackage that brings the apps of this edition
+packages:caramos-gtk-trim  # new: GTK 3 programs give back the memory they freed
+packages:xfdashboard-plugins  # gone: more plugins of xfdashboard, which CaramOS does not switch on
+manual:caramos-desktop-xfce  # new, installed by name
+manual:caramos-gtk-trim  # new, installed by name
+manual:caramos-settings-xfce  # new, installed by name
+manual:xfdashboard  # a CaramOS package recommends it, and the ISO's build installs those by name
+
+# 3. What changed in caramos-ota, in the files of the ISO and in the App Center after 1.6.0, with the pull request.
+files:/etc/X11/Xsession.d/91caramos-trim  # of the package caramos-gtk-trim: GTK 3 programs give back the memory they freed
+files:/usr/bin/caramos-hot-corner  # xfce4-caramos-plugin 2.21.0, built anew from the same source
+files:/usr/bin/caramos-launcher  # #406 and #393: xfce4-caramos-plugin 2.21.0, the first opening of the Start menu is faster
+xfconf:*:/xfce4-keyboard-shortcuts/commands/custom/<Alt>F1  # #448: Alt+F1 opens the Start menu that the bar has
+
+# 4. What the packages and the new way of building write in another way.
+dconf:*:/org/gnome/desktop/interface/cursor-theme  # from the old dconf keyfiles; the same value from the gschema override now
+dconf:*:/org/gnome/desktop/interface/font-name  # from the old dconf keyfiles; the same value from the gschema override now
+dconf:*:/org/gnome/desktop/interface/gtk-theme  # from the old dconf keyfiles; the same value from the gschema override now
+dconf:*:/org/gnome/desktop/interface/icon-theme  # from the old dconf keyfiles; the same value from the gschema override now
+dconf:*:/org/gnome/desktop/wm/preferences/theme  # from the old dconf keyfiles; the same value from the gschema override now
+dconf:*:/org/gnome/nm-applet/show-applet  # from the old dconf keyfiles; the same value from the gschema override now
+dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/binding  # from the old dconf keyfiles; shortcuts of Cinnamon, which this image does not have
+dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/command  # from the old dconf keyfiles; shortcuts of Cinnamon, which this image does not have
+dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/name  # from the old dconf keyfiles; shortcuts of Cinnamon, which this image does not have
+dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom1/binding  # from the old dconf keyfiles; shortcuts of Cinnamon, which this image does not have
+dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom1/command  # from the old dconf keyfiles; shortcuts of Cinnamon, which this image does not have
+dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom1/name  # from the old dconf keyfiles; shortcuts of Cinnamon, which this image does not have
+dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom2/binding  # from the old dconf keyfiles; shortcuts of Cinnamon, which this image does not have
+dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom2/command  # from the old dconf keyfiles; shortcuts of Cinnamon, which this image does not have
+dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom2/name  # from the old dconf keyfiles; shortcuts of Cinnamon, which this image does not have
+dconf:*:/org/cinnamon/next-applet-id  # from the old dconf keyfiles; a counter of Cinnamon, which this image does not have
+dconf:*:/org/cinnamon/enabled-applets  # from the old dconf keyfiles; the panel of Cinnamon, which this image does not have

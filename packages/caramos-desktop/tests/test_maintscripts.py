@@ -386,6 +386,18 @@ class ComposeTests(SourceCase):
                 self.assertEqual((result.returncode, result.stderr), (0, ""))
                 self.assertEqual((state / "dconf-update-pending").exists(), left)
 
+    def test_hidden_and_put_back(self) -> None:
+        # The one pair of kinds that a target can have, in whatever order the files come: hidden first, so that the
+        # owner's text is never in use, not for a moment.
+        for areas in (
+            {"20-a.hide": "/etc/x oo\n", "20-a.originals": "/etc/x oo\n"},
+            {"20-a.originals": "/etc/x oo\n", "30-b.hide": "/etc/x oo\n"},
+        ):
+            with self.subTest(areas=sorted(areas)):
+                postinst = self.compose(self.source(areas))["postinst"]
+                calls = re.findall(r"^\s*(caramos_\w+ /etc/x .*)$", postinst, re.MULTILINE)
+                self.assertEqual(calls, ["caramos_hide /etc/x oo ''", "caramos_put_back /etc/x oo -"])
+
     def test_origin_of_every_part(self) -> None:
         # Somebody who reads an installed script finds the line of the source without a search.
         areas = {
@@ -818,10 +830,16 @@ class BadLinesTests(SourceCase):
                 ("a|b", "one package"),
             ),
             "target in two kinds": (
-                {"20-a.hide": "/usr/x owner\n", "30-b.originals": "/etc/y owner\n/usr/x owner\n"},
+                {"20-a.hide": "/usr/x owner\n", "30-b.replace": "/etc/y owner /z\n/usr/x owner /z\n"},
+                {},
+                f"{d}/30-b.replace:2: ",
+                ("/usr/x", f"{d}/20-a.hide:1"),
+            ),
+            "target of .hide and twice of .originals": (
+                {"20-a.hide": "/usr/x owner\n", "30-b.originals": "/usr/x owner\n/usr/x owner\n"},
                 {},
                 f"{d}/30-b.originals:2: ",
-                ("/usr/x", f"{d}/20-a.hide:1"),
+                ("/usr/x", f"{d}/30-b.originals:1"),
             ),
             "relative target": ({"20-a.hide": "usr/x owner\n"}, {}, f"{d}/20-a.hide:1: ", ("usr/x", "absolute path")),
             "target with DPKG_ROOT": (
@@ -1102,7 +1120,7 @@ class PayloadTests(SourceCase):
         for value in words.values():
             found[value] = found.get(value, 0) + 1
         self.assertEqual(found, {
-            "20-boot always": 143, "20-cinnamon-code always": 2, "30-cinnamon-spices cinnamon": 181,
+            "20-boot always": 144, "20-cinnamon-code always": 2, "30-cinnamon-spices cinnamon": 181,
             "30-defaults always": 2, "30-greeter always": 1, "35-input-method always": 1, "35-input-method unnamed": 2,
             "40-cinnamon-session cinnamon": 11, "40-cinnamon-session no-cinnamon": 3, "40-system always": 2,
             "40-xfce-defaults xfce": 27, "50-menu always": 32, "50-menu unnamed": 2,

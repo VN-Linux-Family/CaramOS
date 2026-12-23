@@ -8,9 +8,9 @@ computer from the migrations to the caramos-desktop packages. Before anything ch
     (begun()) is finished whatever the row says (H13);
  4. the versions on the PPA: not there yet, older than HANDOVER_RELEASE or newer than this caramos-ota lists →
     Wait("not-published", <package>);
- 5. the set (choose_set): `caramos-desktop-<edition>`, or the three real packages without it when the metapackage
-    would bring back an app somebody removed or cannot go in at all (H4); a held package that the set has to bring in
-    or change → Wait("held", "<names>");
+ 5. the set (choose_set): every package of it by name (set_names), without `caramos-desktop-<edition>` when the
+    metapackage would bring back an app somebody removed or cannot go in at all (H4); a held package that the set has
+    to bring in or change → Wait("held", "<names>");
  6. a read-only /boot → Wait("disk", "/boot read-only") (H18);
  7. room on the disks → Wait("disk", "<mount> <MiB>") (diskspace.detail).
 A Wait carries a code of auto_update.REASONS; its detail never leaves the computer. Every apt-get call here simulates,
@@ -92,8 +92,9 @@ class Wait:
 
 @dataclass(frozen=True)
 class Set:
-    """What the handover installs. asked: name=version for apt-get; installs: what apt would put in or change, by
-    name, only what is still missing; without_meta: the three real packages without caramos-desktop-<edition>."""
+    """What the handover installs. asked: name=version for apt-get, of every package of set_names(); installs: what apt
+    would put in or change, by name, only what is still missing; without_meta: the set without
+    caramos-desktop-<edition>."""
 
     edition: str
     asked: tuple[str, ...]
@@ -364,6 +365,18 @@ def begun(root: Path = Path("/")) -> bool:
 # The set --------------------------------------------------------------------------------------------------------
 
 
+def set_names(edition: str, *, without_meta: bool) -> tuple[str, ...]:
+    """The packages that apt is asked for, in every simulation, download and install of the handover. Each by name, not
+    the metapackage alone: what only a dependency brings in gets the mark of an automatic install before dpkg starts.
+    apt unpacks caramos-artwork first and the metapackage last, so after a cut, or a script that failed, nothing would
+    need the packages that are in, and any `apt autoremove` would take them away, with the icons, the pointer and the
+    settings of 1.x that they took over (vm-cin1, finding 1). caramos-artwork gets its automatic mark at the end
+    (handover_step._keep_the_packages)."""
+
+    names = (COMMON, f"caramos-settings-{edition}", BRANDING, ARTWORK)
+    return names if without_meta else (f"caramos-desktop-{edition}", *names)
+
+
 def _release_of(version: str) -> str:
     """1.7.0.2-0caramos1 and 1.7.0.2~test3-0caramos1 are of the release 1.7.0.2."""
 
@@ -378,10 +391,14 @@ def _not_published(release: str, name: str, why: str) -> Wait:
 def _held_that_matter(specs: list[str]) -> list[str] | None:
     """The held packages without which the set cannot go in, sorted; None when no hold explains the refusal.
 
-    Every held package whose candidate is another version than the installed one (one that is not installed too) is
-    named with --allow-change-held-packages; one without a candidate is left out, naming it makes apt refuse it all.
-    When that works, each is dropped in turn and kept only when apt refuses without it."""
+    A package of the specs that would change is one of them: apt refuses to change it, and with
+    --allow-change-held-packages the specs alone let it in. Every other held package whose candidate is another
+    version than the installed one (one that is not installed too) is named with --allow-change-held-packages; one
+    without a candidate is left out, naming it makes apt refuse it all. When that works, each is dropped in turn and
+    kept only when apt refuses without it."""
 
+    asked = dict(spec.split("=", 1) for spec in specs)
+    ours: set[str] = set()
     named: dict[str, str] = {}
     held = sorted(own_apps.held_packages())
     try:
@@ -389,13 +406,17 @@ def _held_that_matter(specs: list[str]) -> list[str] | None:
     except OSError as error:
         raise HandoverError(str(error)) from error
     for name in held:
+        installed = states[name][1] if _present(states.get(name)) else ""
+        if name in asked:
+            if asked[name] != installed:
+                ours.add(name)
+            continue
         candidate = candidate_version(name)
         if not candidate or candidate == "(none)":
             continue
-        installed = states[name][1] if _present(states.get(name)) else ""
         if candidate != installed:
             named[name] = candidate
-    if not named:
+    if not ours and not named:
         return None
 
     def works(chosen: dict[str, str]) -> bool:
@@ -410,7 +431,7 @@ def _held_that_matter(specs: list[str]) -> list[str] | None:
         if works(rest):
             needed = rest
     # Only together do they matter (none alone): all of them are named.
-    return sorted(needed or named)
+    return sorted({*ours, *needed} or named)
 
 
 def choose_set(release: str, edition: str) -> Set | Wait:
@@ -446,8 +467,8 @@ def choose_set(release: str, edition: str) -> Set | Wait:
     if artwork_limit is None or own_apps.version_gt(artwork, artwork_limit):
         return _not_published(release, ARTWORK, f"{artwork} is on the PPA; this caramos-ota lists {artwork_limit}")
 
-    with_meta = [f"{meta}={offered[meta]}"]
-    alone = [f"{name}={offered[name]}" for name in parts]
+    with_meta = [f"{name}={offered[name]}" for name in set_names(edition, without_meta=False)]
+    alone = [f"{name}={offered[name]}" for name in set_names(edition, without_meta=True)]
     full = own_apps.simulate(with_meta, options=NO_RECOMMENDS)
     plain = own_apps.simulate(alone, options=NO_RECOMMENDS)
     if full.ok and plain.ok:

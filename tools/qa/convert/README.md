@@ -22,11 +22,12 @@ job; no machine, no network).
 - **Only `caramconv-*`.** `make-vm.sh` turns a name into `caramconv-<name>` and refuses anything else
   (`test_only_own_domains`). Never use `virsh` by hand on another domain, not `caram2a`, not another session's VM.
 - **One at a time.** `make-vm.sh start`, `reset`, `create` and `base` refuse while another `caramconv-*` runs, or when
-  the host has less than 5 GiB of memory available besides (`CARAMCONV_MIN_AVAILABLE_MB`). Take the VM lock of
+  the host has less than 5 GiB of memory available besides (`CARAMCONV_MIN_AVAILABLE_MB`). A host with room for more
+  says so with `CARAMCONV_MAX_RUNNING=2`. Take the VM lock of
   `parallel-rules.md` rule 6 before you start one and remove it when you stop it.
 - **The disk.** `CARAMCONV_DIR` holds `iso/` and `disks/`. It has no default: the controller names the place before the
   first download. About 30 GB of ISOs pass through it, one at a time, each removed when its base disk is made; the base
-  disks stay (5 to 12 GB each), the overlays grow with each run. libvirt (`qemu:///system`) must be able to read the
+  disks stay (13 to 14 GB each), the overlays grow with each run. libvirt (`qemu:///system`) must be able to read the
   folder: `namei -m "$CARAMCONV_DIR/disks"` shows `x` for others on every folder above it.
 - **Two runs at once** are kept apart by locks in `CARAMCONV_DIR` (`.lock-…`): one `make-vm.sh` at a time per machine
   and per download, and a machine that one of them works on counts as running, also while it is off between two steps.
@@ -68,7 +69,7 @@ with `gpgv` and `../keys/linuxmint-iso.gpg` in a new empty `GNUPGHOME`, add the 
 
 ## First run, in this order
 
-Nothing of this has run yet: the job that wrote these tools started no machine (the host was short of memory).
+Run from step 1 to 9 on 23/12/2026 for `m223c`, `m223x` and `m220c`, without a hand on the machines.
 `make-vm.sh --dry-run <command>` prints every step of a command without doing it.
 
 1. **The place on the disk.** Ask the controller; then `export CARAMCONV_DIR=/that/folder`. Check: at least 45 GB free
@@ -76,7 +77,7 @@ Nothing of this has run yet: the job that wrote these tools started no machine (
    `virt-install --version` works, the host has an ssh key (`~/.ssh/id_ed25519.pub`).
 2. **The ISO.** `tools/qa/convert/make-vm.sh fetch m223c` (3.1 GB; the download is removed when its sha256 differs; another
    mirror: `CARAMCONV_MIRROR=https://…/linuxmint`).
-3. **The base disk.** `make-vm.sh base m223c` (30 to 60 minutes). It makes `disks/base-m223c.qcow2` (30 GB, thin) with
+3. **The base disk.** `make-vm.sh base m223c` (16 to 19 minutes on the i9, two at a time). It makes `disks/base-m223c.qcow2` (30 GB, thin) with
    a domain `caramconv-base-m223c`, boots the ISO, types the host's ssh key into the live session (vm-dev.sh
    `bootstrap`: the desktop must be there; keep the VM window closed), installs with `preseed.cfg`, then in the
    installed system again the key, passwordless sudo and the guest agent (`setup`), writes `/etc/caramconv-machine`,
@@ -84,10 +85,10 @@ Nothing of this has run yet: the job that wrote these tools started no machine (
    done, so `create` never takes half an install. If a step fails, look at the screen
    (`virt-viewer -c qemu:///system caramconv-base-m223c`), then `make-vm.sh delete base-m223c` and start again.
    - Nothing tells the host when the desktop is there, so each `bootstrap` (and the snapshot of `create`) waits
-     180 seconds after the start; `bootstrap` tries twice. On a slow disk: `CARAMCONV_BOOT_WAIT=300`.
-   - Not tried yet on Mint's own ISO (it was on CaramOS's ISO, which is Mint's with the same ubiquity): Mint's first
-     start shows the Welcome window over the desktop. The bootstrap opens a terminal with Ctrl+Alt+T, which works above
-     it; if the key does not arrive, close the Welcome window in the viewer and run the step again with
+     180 seconds after the start; `bootstrap` tries twice. On a slow disk: `CARAMCONV_BOOT_WAIT=300`; on the i9 the
+     desktop is there after 30 to 60 seconds and 75 is enough.
+   - Mint's first start shows the Welcome window over the desktop. The bootstrap opens a terminal with Ctrl+Alt+T,
+     which works above it; if the key does not arrive, close the Welcome window in the viewer and run the step again with
      `REMOTE_HOST= REMOTE_PORT=22 VM_DOMAIN=caramconv-base-m223c REMOTE_USER=caram VM_SUDO_PROMPT=1 packages/caramos-ota/tools/vm-dev.sh bootstrap`.
    - On the first ISO of each release, write down how long it took and the size of the base disk in the report.
 4. **The ISO goes.** `make-vm.sh delete-iso m223c`.
@@ -116,13 +117,15 @@ Nothing of this has run yet: the job that wrote these tools started no machine (
    - **By hand, once per edition:** drive.py fetches the file itself, into `~/Downloads`. A person opens
      `http://192.168.122.1:8471/` in the machine's Firefox, clicks the link and opens the file from Firefox's list; on a
      Vietnamese machine it lands in "Tải về". Do that in the viewer and keep the pictures.
-   Expected on Mint 22.3 Cinnamon: Captain opens the package; Task 1's package then shows its window, or its refusal.
-   - **The refusal as a person sees it.** On the first machine with Captain (22.2 or 22.3) and the first with gdebi
-     (22.0 or 22.1, `drive.py handler` says which), open the package on a machine it refuses (or one where `/etc/
-     linuxmint/info` says MATE, in a copy) and keep the picture of the page with the refusal, details closed. With the
-     real programs in a container (plan-phase-3.md, "Facts checked"), Captain said only "Hoạt động gói thất bại" and hid
-     the preinst's words behind "Chi tiết"; gdebi opened its terminal by itself and showed them. The pictures on a Mint
-     machine confirm it.
+   Mint 22 opens the package with gdebi, 22.1 to 22.3 with Captain (22.1's ISO has Captain already). Both work through
+   aptkit: the same password window, the same progress window, the same error window. Captain ends on a page of its
+   own, gdebi on its first page with "Reinstall Package".
+   - **The refusal as a person sees it** (a machine whose `/etc/linuxmint/info` says MATE; `reset` afterwards). The
+     window of Captain and of gdebi says only "Hoạt động gói thất bại. Việc cài đặt hoặc gỡ bỏ một gói phần mềm đã thất
+     bại.": the preinst's words are behind "Chi tiết". What a person reads is the preinst's notification, which leaves
+     the screen after about five seconds. After the error window is closed, gdebi can be used again; Captain's window
+     stays grey, its Close too.
+     (Ubuntu's own gdebi in a container opened its terminal by itself and showed them; Mint's does not.)
 9. **Back to clean.** `make-vm.sh reset m223c clean` (waits for ssh and sets the clock, because apt refuses repositories
    "from the future"). `~/caramconv` is gone after it: `push` again before `drive` or `seed`. Or `make-vm.sh stop m223c` when you are done. Remove the VM lock.
 

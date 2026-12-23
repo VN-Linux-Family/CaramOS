@@ -572,6 +572,13 @@ class WorkTests(EngineCase):
         self.assertEqual(computer.journal()["stage"], "caramos")
         computer.forget()
 
+    def test_copy_of_a_computer_has_no_program_at_work(self) -> None:
+        """The stand-in for systemd-inhibit goes on for a moment after a cut, and takes its file away at any time."""
+        computer = self.computer()
+        (computer.base / "inhibited-1").touch()
+        names = [{path.name for path in base.iterdir()} for base in (computer.base, computer.copy().base)]
+        self.assertEqual(names[0] - names[1], {"inhibited-1"})
+
     def test_open_again_after_a_cut(self) -> None:
         """The menu entry or "Thử lại" of the reminder: no question any more, only the work and its result."""
         computer = self.computer()

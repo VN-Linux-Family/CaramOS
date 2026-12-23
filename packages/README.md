@@ -399,8 +399,8 @@ trong `Makefile`) thêm một bản vá để menu chuột phải có **New ▸ 
 sách Tin học: "Folder" rồi các mẫu tài liệu và "Empty File" trong một menu con "New". `debian/` là của Ubuntu cộng
 bản vá và một mục changelog (`make ubuntu-diff`). ISO bản Xfce cài nó cùng hai plugin thanh tác vụ (dừng dựng nếu
 thiếu, nên phải lên PPA trước khi gắn tag); máy đã cài nhận bản mới qua lần kiểm tra hằng ngày của caramos-ota
-(`caramos_ota/own_apps.py` nâng mọi gói đã cài có bản mới hơn trên PPA CaramOS). Khi Ubuntu ra bản xfdesktop4 mới
-hơn, phải dựng lại gói trên bản đó.
+(`caramos_ota/own_apps.py` nâng gói đã cài lên đúng số ghi trong danh sách gói của bản CaramOS đang cài, nên bản mới
+tới máy cùng bản CaramOS kế tiếp; xem mục 9). Khi Ubuntu ra bản xfdesktop4 mới hơn, phải dựng lại gói trên bản đó.
 
 Tài liệu chi tiết:
 
@@ -653,6 +653,25 @@ Package CaramOS nên dùng suffix rõ ràng:
 - `0caramos1`: Debian packaging revision dành cho CaramOS.
 
 Khi upload PPA, version mới phải lớn hơn version cũ theo Debian version comparison.
+
+### Sửa một gói lẻ giữa hai bản phát hành
+
+Từ CaramOS 1.7.0, máy chỉ nâng một gói lẻ của CaramOS (fcitx5, Veyon, xfce4-caramos-plugin, caramos-business...) lên
+đúng số ghi trong danh sách gói của bản CaramOS đang cài (`caramos_ota/ppa_packages.json`). Danh sách này do
+`make -C packages/caramos-ota prepare-release VERSION=x` viết lại mỗi lần phát hành, theo số ở đầu changelog của từng
+gói. Vì vậy bản mới của một gói lẻ tới máy người dùng cùng bản CaramOS kế tiếp, không sớm hơn.
+
+- Gói có `debian/changelog`: thêm mục changelog với `UNRELEASED` thay cho `noble` và để nguyên như thế trong pull
+  request. Người chuẩn bị bản phát hành sẽ đổi thành `noble` và cho gói số của nó. Đặt số riêng ngay trong pull
+  request thì test `test_the_list_matches_the_changelogs` (`tools/qa/tests/test_ppa_package_list.py`) báo đỏ.
+- Gói đã có trên PPA mà còn mục `UNRELEASED` thì `prepare-release` và `check-release` dừng và nêu tên thư mục: thay
+  đổi đó sẽ bị bỏ lại trên mọi máy nếu cứ phát hành. Gói chưa từng lên PPA (`caramos-gtk-trim`) chỉ được nhắc tên và
+  không vào danh sách.
+- `fcitx5/`, `opensc/` và `veyon/` không có `debian/` (gói nguồn của Ubuntu cộng bản vá) nên không có dấu
+  `UNRELEASED`: sửa thì giữ nguyên `VERSION` trong `Makefile`. Người chuẩn bị bản phát hành nâng `VERSION`; trước đó
+  bước gắn tag không cho qua. `make print-version` của ba thư mục này in số đang dùng.
+- Số trên PPA mà cao hơn số trong git thì `prepare-release` dừng và in cả hai số: ai đó đã đưa lên một bản không có
+  trong git.
 
 ---
 

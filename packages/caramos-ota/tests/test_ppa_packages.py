@@ -75,7 +75,8 @@ def find(names: set[str], status: dict[str, tuple[str, str]], candidates: dict[s
 
 def release(versions: dict[str, str], may_remove: dict[str, str] | None = None,
             with_this_release: tuple[str, ...] = ()) -> release_packages.ReleasePackages:
-    return release_packages.parse({"schema": 1, "with_this_release": list(with_this_release), "packages": versions,
+    return release_packages.parse({"schema": 1, "release": "1.7.0", "with_this_release": list(with_this_release),
+                                   "packages": versions,
                                    "may_remove": may_remove or {}})
 
 

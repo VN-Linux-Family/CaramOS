@@ -26,9 +26,13 @@ PACKAGE_NAME = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
 # A colon is only allowed after a numeric epoch, and a revision (after the last hyphen) is never empty.
 PACKAGE_VERSION = re.compile(r"^(?:[0-9]+:[0-9][A-Za-z0-9.+~:-]*|[0-9][A-Za-z0-9.+~-]*)(?<!-)$")
 TEST_BUILD = "~test"
+# The CaramOS number the list was written for: what tools/prepare-release.py takes (its VERSION_RE; a test keeps the
+# two the same). caramos-ota's tests compare it with the package's own number, so an old list cannot be built into a
+# new release (review R2).
+RELEASE = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){1,3}")
 
 NEVER_LISTED = frozenset({"caramos-ota", "caramos-app-center"})
-KEYS = frozenset({"schema", "with_this_release", "packages", "may_remove"})
+KEYS = frozenset({"schema", "release", "with_this_release", "packages", "may_remove"})
 
 
 class ReleasePackagesError(ValueError):
@@ -40,6 +44,7 @@ class ReleasePackages:
     with_this_release: frozenset[str]
     versions: Mapping[str, str]
     may_remove: Mapping[str, str]
+    release: str
 
 
 def valid_name(name: object) -> bool:
@@ -64,6 +69,9 @@ def parse(data: object) -> ReleasePackages:
     schema = data["schema"]
     if type(schema) is not int or schema != SCHEMA:
         raise ReleasePackagesError(f"unknown schema {schema!r}")
+    release = data["release"]
+    if not isinstance(release, str) or not RELEASE.fullmatch(release):
+        raise ReleasePackagesError(f"release {release!r} is not a CaramOS release number")
 
     desktop = data["with_this_release"]
     if not isinstance(desktop, list) or not all(valid_name(name) for name in desktop):
@@ -97,7 +105,8 @@ def parse(data: object) -> ReleasePackages:
         if not isinstance(needed_by, str) or (needed_by not in packages and needed_by not in desktop):
             raise ReleasePackagesError(f"may_remove: {needed_by!r}, needed for {name}, is not listed")
 
-    return ReleasePackages(frozenset(desktop), MappingProxyType(dict(packages)), MappingProxyType(dict(may_remove)))
+    return ReleasePackages(frozenset(desktop), MappingProxyType(dict(packages)), MappingProxyType(dict(may_remove)),
+                           release)
 
 
 def load(path: Path | None = None) -> ReleasePackages:

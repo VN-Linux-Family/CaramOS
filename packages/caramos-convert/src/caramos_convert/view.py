@@ -269,14 +269,7 @@ class View:
         result = self._apt("-s", *command, *names)
         if result.returncode != 0:
             return Simulation(error=_words(result))
-        installs, upgrades, removals = [], [], []
-        for line in result.stdout.splitlines():
-            action, name, *rest = [*line.split(), "", ""][:3]
-            if action == "Inst":
-                (upgrades if rest[0].startswith("[") else installs).append(name)
-            elif action in ("Remv", "Purg") and name not in removals:
-                removals.append(name)
-        simulation = Simulation(tuple(installs), tuple(upgrades), tuple(removals))
+        simulation = _changes(result.stdout)
         return self.with_sizes(simulation, names, command) if sizes else simulation
 
     def with_sizes(self, simulation: Simulation, names: list[str], command: Sequence[str] = INSTALL) -> Simulation:
@@ -527,6 +520,18 @@ def without_credentials(text: str) -> str:
     return CREDENTIALS.sub("", text)
 
 
+def _changes(output: str) -> Simulation:
+    """What the lines of `apt-get -s` say, without the sizes."""
+    installs, upgrades, removals = [], [], []
+    for line in output.splitlines():
+        action, name, *rest = [*line.split(), "", ""][:3]
+        if action == "Inst":
+            (upgrades if rest[0].startswith("[") else installs).append(name)
+        elif action in ("Remv", "Purg") and name not in removals:
+            removals.append(name)
+    return Simulation(tuple(installs), tuple(upgrades), tuple(removals))
+
+
 def _note(result: subprocess.CompletedProcess[str]) -> None:
     """The command, how it ended and what went wrong, for the log."""
     errors = [line for line in (result.stdout + result.stderr).splitlines() if re.match(r"[EW]: |Err:|dpkg-query: ", line)]
@@ -595,17 +600,18 @@ def _uris(stanza: Stanza) -> list[Entry]:
     return [Entry(number, word) for number, value in stanza.get("uris", []) for word in value.split()]
 
 
-def _without_ours(text: str, modern: bool) -> str:
-    """The same sources without CaramOS's PPA and Lotus: apt refuses to read one repository twice with two keys."""
+def _without_ours(text: str, modern: bool, drop: Callable[[str], object] = whose) -> str:
+    """The same sources without CaramOS's PPA and Lotus: apt refuses to read one repository twice with two keys. `drop`:
+    caramos-upgrade leaves out more addresses."""
     lines = text.split("\n")
     if not modern:
         for entry in _entries(text, modern):
-            if whose(entry.uri):
+            if drop(entry.uri):
                 lines[entry.line - 1] = ""
         return "\n".join(lines)
     for stanza in _stanzas(text):
         entries = _uris(stanza)
-        kept = [entry.uri for entry in entries if not whose(entry.uri)]
+        kept = [entry.uri for entry in entries if not drop(entry.uri)]
         if len(kept) == len(entries):
             continue
         # A comment and not an empty line, which would end the stanza.

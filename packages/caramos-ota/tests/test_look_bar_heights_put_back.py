@@ -15,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from test_customize_packaging import APP, vendored
 from test_look_bar_heights import ONE_BAR, Cinnamon
@@ -145,10 +146,39 @@ class PutBackTests(unittest.TestCase):
         self.assertEqual(self.bars(mac), self.login(now))
 
     def test_a_broken_record_in_the_history(self) -> None:
-        mac = self.look("mac-light")
+        """Those before the one that explains the bars: CaramOS's own looks do not (they are looked at first)."""
+        mac, own = self.look("mac-light"), self.look("caramos", pad=15)
         self.use(mac)
-        self.had({"modules": 5, "variant": "light"}, [], {"restore": True})
-        self.assertEqual(self.bars(mac), self.login(self.crooked(mac, ONE_BAR)))
+        self.had({"modules": 5, "variant": "light"}, [], {"restore": True}, own)
+        self.assertEqual(self.bars(mac), self.login(self.crooked(mac, self.bars(own))))
+
+    def test_a_write_that_fails_is_tried_again_after_the_next_update(self) -> None:
+        mac = self.look("mac-dark")
+        self.use(mac)
+        crooked = self.crooked(mac, ONE_BAR)
+        shim = self.home / "bin/dconf"
+        shim.parent.mkdir()
+        shim.write_text(f'#!/bin/sh\n[ "$1" != load ] || exit 1\nexec {shutil.which("dconf")} "$@"\n', encoding="utf-8")
+        shim.chmod(0o755)
+        with mock.patch.dict(os.environ, PATH=f"{shim.parent}:{os.environ['PATH']}"):
+            self.assertEqual(crooked, self.login(crooked))
+        self.assertIn("the heights of the look's bars stay as they are", self.said)
+        self.assertEqual(self.bars(mac), self.login())
+
+    def test_bars_that_a_purge_set_aside(self) -> None:
+        """Looked at once they are back (apply.put_back_set_aside), not at a login on Mint's desktop in between."""
+        mac = self.look("mac-dark")
+        self.use(mac)
+        aside, applets = self.home / ".config/dconf/user.caramos-removed", self.home / "applets"
+        aside.parent.mkdir(parents=True)
+        aside.write_text("[org/cinnamon]\n" + "".join(f"{k}={v}\n" for k, v in self.crooked(mac, ONE_BAR).items()),
+                         encoding="utf-8")
+        away = RUN.replace("    engine.refresh()", f"    apply.APPLETS = (apply.APPLETS[0], pathlib.Path({str(applets)!r}))\n"
+                                                   "    engine.refresh()")
+        with mock.patch.dict(globals(), RUN=away):
+            self.assertEqual({"panels-height": ["1:40"]}, self.login({"panels-height": ["1:40"]}))
+            (applets / "Cinnamenu@json").mkdir(parents=True)
+            self.assertEqual(self.bars(mac), self.login())
 
     def test_the_persons_own_stay(self) -> None:
         mac = self.look("mac-dark")

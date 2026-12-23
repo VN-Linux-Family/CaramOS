@@ -5352,7 +5352,7 @@ def heights_again():
     its own over them (cinnamon_wrote()). The macOS look's Dock stood a third below the edge of the screen and never
     hid, until the next change of look."""
     import apply
-    if apply.HEIGHTS_SEEN.exists():
+    if apply.HEIGHTS_SEEN.exists() or apply.SET_ASIDE.is_file():  # set aside: these bars are not the look's yet
         return
     a = json.loads(ACTIVE.read_text(encoding="utf-8")) if ACTIVE.exists() else OWN
     if not a.get("restore"):

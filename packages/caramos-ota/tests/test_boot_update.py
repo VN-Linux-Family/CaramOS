@@ -71,6 +71,7 @@ class StateCase(unittest.TestCase):
             mock.patch.object(auto_update, "REBOOT_REQUIRED", self.tmp / "reboot-required"),
             mock.patch.object(auto_update, "BOOT_FLAG", self.tmp / "boot-update-pending"),
             mock.patch.object(auto_update, "BOOT_GAVE_UP", self.tmp / "boot-update-gave-up"),
+            mock.patch.object(auto_update, "BOOT_REPAIR", self.tmp / "boot-repair-begun"),
             mock.patch.object(auto_update, "log_info"),
             mock.patch.object(auto_update, "log_warn"),
             mock.patch.object(auto_update, "log_error"),
@@ -199,7 +200,8 @@ class HandoverFlagTests(StateCase):
         self.offer(self.STEP)
         handover_download.prepare.return_value = handover_download.Readiness(True)
         self.assertEqual(0, auto_update.run())
-        with mock.patch.object(auto_update, "run_upgrade", return_value=(0, "")) as started:
+        with mock.patch.object(auto_update, "run_upgrade", return_value=(0, "")) as started, \
+                mock.patch.object(handover_download, "ready_files", return_value=object()):
             self.assertEqual(0, auto_update.boot_run())
         started.assert_called_once()
         self.assertIsNone(self.flag())
@@ -238,7 +240,8 @@ class BootRunTests(StateCase):
         self.leave_flag()
         calls = []
 
-        def upgrade(language, environment_extra=None, progress=None, guard=None):
+        def upgrade(language, environment_extra=None, progress=None, guard=None, offline=False):
+            self.assertFalse(offline)
             calls.append((language, environment_extra, progress, guard))
             return 0, "Update complete.\n"
 
@@ -358,6 +361,14 @@ class BootRunTests(StateCase):
                     self.assertEqual(0, self.flag()["tries"])   # nothing began: not a try
                 self.assertEqual(reason, self.last_try()["reason"])
                 auto_update.clear_boot_flag()
+
+
+# StateCase patches it.
+REAL_SKIP_REASON = auto_update.skip_reason
+
+
+class PowerCut(BaseException):
+    """The computer goes off: nothing after this point of the start runs."""
 
 
 def power(folder: Path, level: int | None) -> None:
@@ -585,6 +596,659 @@ class TypingFirstTests(StateCase):
         self.assertEqual(TYPING, login_finds(self.root))
 
 
+class RepairNoteTests(StateCase):
+    """A repair before the login that never ended is left out at the next start: one that hangs would cost its 55
+    minutes at every start (plan 4b, Task 5)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.note = self.tmp / "boot-repair-begun"
+        self.repairs = 0
+        self.outcome: BaseException | None = None
+        auto_update.handover_unfinished.return_value = True
+        for patcher in (mock.patch.object(auto_update, "battery_low", return_value=False),
+                        mock.patch.object(auto_update, "wait_for_apt", return_value=True)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        cli.repair_unfinished.side_effect = self.repair
+
+    def repair(self, *, downloaded_only: bool) -> tuple[bool, dict[str, str]]:
+        self.assertTrue(self.note.exists())   # before the first repair, not after
+        self.repairs += 1
+        if self.outcome is not None:
+            raise self.outcome
+        return False, {}
+
+    def start(self, outcome: BaseException | None = None) -> None:
+        self.outcome = outcome
+        cut_in_the_unpack(self.tmp / "root")
+        try:
+            auto_update.first_repair()
+        except PowerCut:
+            pass
+        self.assertEqual(TYPING, login_finds(self.tmp / "root"))
+        subprocess.run(["rm", "-r", "--", str(self.tmp / "root")], check=True)
+
+    def test_a_repair_that_ended_leaves_no_note(self) -> None:
+        # Well, badly, and stopped by a shutdown that waited for its end (cli.repair_unfinished: SystemExit).
+        for number, outcome in enumerate((None, RuntimeError("dpkg")), start=1):
+            with self.subTest(outcome=outcome):
+                self.start(outcome)
+                self.assertFalse(self.note.exists())
+                self.assertEqual(number, self.repairs)
+        with self.assertRaises(SystemExit):
+            self.start(SystemExit(143))
+        self.assertFalse(self.note.exists())
+
+    def test_a_repair_that_never_ended_is_left_out(self) -> None:
+        self.start(PowerCut())
+        self.assertTrue(self.note.exists())
+        self.messages.clear()
+        for _start in range(2):
+            self.start()
+            self.assertEqual(1, self.repairs)
+            self.assertEqual([], self.messages)
+
+    def test_a_new_caramos_ota_tries_again(self) -> None:
+        self.start(PowerCut())
+        with mock.patch.object(auto_update, "TOOL_VERSION", "99.0-0caramos1"):
+            self.start()
+        self.assertEqual(2, self.repairs)
+        self.assertFalse(self.note.exists())
+
+    def test_a_whole_set_needs_no_note(self) -> None:
+        self.start(PowerCut())
+        auto_update.handover_unfinished.return_value = False
+        self.start()
+        self.assertFalse(self.note.exists())
+
+    def test_no_note_without_a_repair(self) -> None:
+        for name, value in (("battery_low", True), ("wait_for_apt", False)):
+            with self.subTest(name=name), mock.patch.object(auto_update, name, return_value=value):
+                self.start()
+                self.assertFalse(self.note.exists())
+        self.assertEqual(0, self.repairs)
+
+    def test_a_note_that_cannot_be_read_or_written(self) -> None:
+        self.note.write_text("{", encoding="utf-8")
+        self.start()
+        self.assertEqual(1, self.repairs)
+        # A full disk: the repair may be what makes the login work.
+        cli.repair_unfinished.side_effect = lambda **_options: setattr(self, "repairs", self.repairs + 1) or (False, {})
+        with mock.patch("caramos_ota_update.ledger.replace_file", side_effect=OSError(28, "No space left on device")):
+            self.start()
+        self.assertEqual(2, self.repairs)
+
+
+class HandoverStartTests(StateCase):
+    """What a start does with the handover's step: before anything else and without a network when it has begun, from
+    the prepared files when it is all that is left, with the other changes otherwise (plan 4b, Task 5)."""
+
+    STEP = "20270101120000_hand_over_to_packages"
+    HOTFIX = "20270201120000_hotfix"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.supply = self.tmp / "power_supply"
+        self.events: list[str] = []
+        self.limits: list[float] = []
+        self.environments: list[dict[str, str]] = []
+        self.clock = 5000.0
+        self.repair_minutes = 0
+        self.begun = self.done = False
+        self.ready = self.network = True
+        # What becomes of the step and of the other changes: an exit code, or what is raised.
+        self.step_ends: object = 0
+        self.rest_ends: object = 0
+        power(self.supply, None)
+        auto_update.skip_reason.side_effect = REAL_SKIP_REASON
+        auto_update.wait_for_network.side_effect = self.nm_online
+        auto_update.boot_message.side_effect = lambda text: self.events.append("message") or self.messages.append(text)
+        auto_update.handover_begun.side_effect = lambda: self.begun
+        auto_update.handover_unfinished.side_effect = lambda: self.begun
+        cli.repair_unfinished.side_effect = self.repair
+        manifest.resolve_update_plan.side_effect = lambda *_a, **_k: MigrationPlan(
+            "1.6.0", self.state["target"], plan(*self.state["left"]).migrations)
+        clock = SimpleNamespace(monotonic=lambda: self.clock, time=lambda: 1_800_000_000 + self.clock, sleep=time.sleep)
+        for patcher in (
+                mock.patch.object(auto_update, "time", clock),
+                mock.patch.object(auto_update, "POWER_SUPPLY", self.supply),
+                mock.patch.object(auto_update, "ota_busy", return_value=False),
+                mock.patch.object(auto_update, "apt_busy", return_value=False),
+                mock.patch.object(auto_update, "wait_for_apt", side_effect=lambda: not auto_update.apt_busy()),
+                mock.patch.object(auto_update, "metered", return_value=False),
+                mock.patch.object(auto_update, "low_disk", return_value=[]),
+                mock.patch.object(auto_update, "desktop_sessions", return_value=["caram"]),
+                mock.patch.object(auto_update, "run_upgrade", side_effect=self.upgrade),
+                mock.patch.object(handover, "begun", side_effect=lambda: self.begun),
+                mock.patch("caramos_ota_update.seed.runs_on_packages", side_effect=lambda *_a, **_k: self.done),
+                mock.patch.object(handover_download, "ready_files",
+                                  side_effect=lambda _step: object() if self.ready else None),
+                mock.patch.object(handover_download, "prepare",
+                                  side_effect=lambda _step: handover_download.Readiness(True))):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def offer(self, *ids: str, release: str = "1.7.0.1") -> None:
+        """The daily check found these changes."""
+
+        self.state.update(left=list(ids), target=release)
+        self.detect()
+
+    def detect(self) -> None:
+        ids = self.state["left"]
+        self.state["available_update"] = {"release": self.state["target"], "current_version": "1.6.0",
+                                          "migration_ids": list(ids), "packages": [{"name": ids[0]}]} if ids else None
+
+    def repair(self, *, downloaded_only: bool) -> tuple[bool, dict[str, str]]:
+        self.events.append("repair")
+        self.clock += 60 * self.repair_minutes
+        return False, {}
+
+    def nm_online(self, seconds: int = auto_update.NETWORK_WAIT_SECONDS) -> bool:
+        self.events.append(f"network {seconds}")
+        return self.network
+
+    def upgrade(self, _language=None, *, environment_extra=None, progress=None, guard=None, offline=False):
+        """`caramos-ota --upgrade`: the step alone, or everything."""
+
+        self.events.append("step" if offline else "the rest")
+        if offline:
+            progress()   # no count of steps: the line on the screen stays
+        self.limits.append(float((environment_extra or {}).get(DEADLINE_ENV, 0)))
+        self.environments.append(dict(environment_extra or {}))
+        ends = self.step_ends if offline else self.rest_ends
+        if offline and self.begun is False and (ends == 0 or isinstance(ends, BaseException) or ends == 1):
+            self.begun = True
+        if isinstance(ends, BaseException):
+            raise ends
+        if ends == EXIT_PENDING:
+            self.state["transactions"] = [{"id": "t", "status": "pending", "pending": [
+                {"id": self.STEP, "reason": auto_update.DISK, "detail": "/ 740"}]}]
+        if ends == 0:
+            if offline or self.STEP in self.state["left"]:
+                self.begun, self.done = False, True
+            self.state["left"] = [item for item in self.state["left"] if offline and item != self.STEP]
+            self.detect()
+        return ends, "output\n"
+
+    def start(self) -> list[str]:
+        """One start of the computer: what it did, in order."""
+
+        self.events.clear()
+        self.messages.clear()
+        self.limits.clear()
+        self.environments.clear()
+        try:
+            auto_update.boot_run()
+        except PowerCut:
+            pass
+        return list(self.events)
+
+    def reason(self) -> str:
+        return self.last_try()["reason"]
+
+    # Prepared, and nothing else to do --------------------------------------------------------------------------------
+
+    def prepared(self) -> None:
+        self.offer(self.STEP)
+        self.leave_flag(update=self.state["available_update"])
+
+    def test_a_prepared_start_works_without_network(self) -> None:
+        # TC-HO-24. The ten seconds give the step a chance to hear that the rollout was stopped.
+        self.prepared()
+        self.network = False
+        self.assertEqual(["message", "network 10", "step", "message"], self.start())
+        self.assertEqual([auto_update.boot_screen("vi", "handover"), auto_update.BOOT_TEXTS["vi"]["done"]],
+                         self.messages)
+        self.assertEqual((auto_update.DONE, "1.7.0.1"), (self.result()["outcome"], self.result()["to_version"]))
+        self.assertEqual(auto_update.DONE, self.last_try()["outcome"])
+        self.assertIsNone(self.flag())
+
+    def test_missing_files_do_not_hold_the_login_screen(self) -> None:
+        # TC-HO-27.
+        self.prepared()
+        self.ready = False
+        self.assertEqual([], self.start())
+        self.assertEqual((auto_update.SKIPPED, auto_update.NOT_DOWNLOADED), (self.last_try()["outcome"], self.reason()))
+        self.assertIsNone(self.flag())
+        # The question itself breaks: the same, and the start goes on.
+        self.prepared()
+        with mock.patch.object(handover_download, "ready_files", side_effect=OSError("Input/output error")):
+            self.assertEqual([], self.start())
+        self.assertEqual(auto_update.NOT_DOWNLOADED, self.reason())
+
+    def test_not_begun_on_battery_waits(self) -> None:
+        self.prepared()
+        power(self.supply, 30)
+        self.assertEqual([], self.start())
+        self.assertEqual(auto_update.BATTERY, self.reason())
+        self.assertEqual(0, self.flag()["tries"])
+
+    def test_a_metered_connection_does_not_matter_offline(self) -> None:
+        auto_update.metered.return_value = True
+        self.prepared()
+        self.assertIn("step", self.start())
+        # With another change it does: that one needs apt's lists.
+        self.done = False
+        self.offer(self.HOTFIX, self.STEP)
+        self.leave_flag(update=self.state["available_update"])
+        self.assertEqual([], self.start())
+        self.assertEqual(auto_update.METERED, self.reason())
+
+    def test_a_failed_step_is_not_tried_again_before_it_began(self) -> None:
+        self.prepared()
+        self.state[auto_update.STATUS_KEY] = {"outcome": auto_update.FAILED, "release": "1.7.0.1", "step_failed": True,
+                                              "update": f"1.7.0.1:{self.HOTFIX},{self.STEP}"}
+        self.assertEqual([], self.start())
+        self.assertEqual(auto_update.FAILED_BEFORE, self.reason())
+        self.assertIsNone(self.flag())
+
+    def test_the_step_waits_at_the_start(self) -> None:
+        self.prepared()
+        self.step_ends = EXIT_PENDING
+        self.assertEqual(["message", "network 10", "step"], self.start())
+        self.assertEqual((auto_update.DISK, "/ 740"), (self.reason(), self.last_try()["detail"]))
+        self.assertIsNone(self.flag())
+
+    def test_other_changes_take_the_old_path(self) -> None:
+        self.offer(self.HOTFIX, self.STEP)
+        self.leave_flag(update=self.state["available_update"])
+        self.ready = False   # the step asks for itself at the end of that update
+        self.assertEqual(["message", "network 30", "the rest", "message"], self.start())
+        self.assertEqual(auto_update.boot_screen("vi", "preparing"), self.messages[0])
+
+    def test_switched_off_and_not_begun_drops_the_flag(self) -> None:
+        self.prepared()
+        auto_update.is_enabled.return_value = False
+        self.assertEqual([], self.start())
+        self.assertIsNone(self.flag())
+        self.assertNotIn(auto_update.STATUS_KEY, self.state)
+
+    # Begun -----------------------------------------------------------------------------------------------------------
+
+    def cut(self, *others: str) -> None:
+        """The power went in the middle of the step's install, in a start or in an update by hand (no flag)."""
+
+        self.begun, self.done = True, False
+        self.offer(*others, self.STEP)
+        auto_update.clear_boot_flag()
+
+    def test_begun_goes_first_and_alone(self) -> None:
+        self.cut(self.HOTFIX)
+        self.network = False
+        self.assertEqual(["message", "repair", "message", "step", "message", "network 30"], self.start())
+        self.assertEqual(auto_update.boot_screen("vi", "handover"), self.messages[1])
+        self.assertEqual([self.HOTFIX], self.state["left"])
+        self.assertEqual((auto_update.NO_NETWORK, f"1.7.0.1:{self.HOTFIX}"), (self.reason(), self.last_try()["update"]))
+        # The version has not risen, and nobody is told that it has.
+        self.assertFalse((self.tmp / "auto-update.json").exists())
+        self.assertNotIn(auto_update.BOOT_TEXTS["vi"]["done"], self.messages)
+        # The next start brings the other change: the unit starts for its flag.
+        self.assertEqual(1, self.flag()["tries"])
+        self.network = True
+        self.assertEqual(["message", "network 30", "the rest", "message"], self.start())
+        self.assertEqual(auto_update.DONE, self.result()["outcome"])
+
+    def test_begun_and_a_network(self) -> None:
+        self.cut(self.HOTFIX)
+        self.assertEqual(["message", "repair", "message", "step", "message", "network 30", "the rest", "message"],
+                         self.start())
+        self.assertEqual([], self.state["left"])
+        self.assertEqual(auto_update.DONE, self.result()["outcome"])
+        self.assertIsNone(self.flag())
+
+    def test_begun_is_held_by_little(self) -> None:
+        self.cut()
+        power(self.supply, 30)
+        auto_update.metered.return_value = True
+        auto_update.low_disk.return_value = [Shortage("/", need=740 * MIB, free=0)]
+        self.state[auto_update.STATUS_KEY] = {"outcome": auto_update.FAILED, "release": "1.7.0.1", "step_failed": True,
+                                              "update": auto_update.update_key(self.state["available_update"])}
+        self.assertIn("step", self.start())
+        self.assertTrue(self.done)
+
+        def low() -> None:
+            power(self.supply, 5)
+
+        def busy() -> None:
+            auto_update.apt_busy.return_value = True
+
+        def ota_busy() -> None:
+            auto_update.apt_busy.return_value = False
+            auto_update.ota_busy.return_value = True
+
+        for holds, reason in ((low, auto_update.BATTERY), (busy, auto_update.APT_BUSY),
+                              (ota_busy, auto_update.OTA_BUSY)):
+            with self.subTest(reason=reason):
+                self.cut(self.HOTFIX)
+                power(self.supply, 30)
+                holds()
+                self.assertNotIn("step", self.start())
+                self.assertNotIn("the rest", self.events)
+                self.assertEqual(reason, self.reason())
+
+    def test_begun_and_the_others_need_more(self) -> None:
+        # The step ends at 30%; the hotfix asks what every update asks, and is left for a later start.
+        self.cut(self.HOTFIX)
+        power(self.supply, 30)
+        self.assertEqual("step", self.start()[-1])
+        self.assertEqual(auto_update.BATTERY, self.reason())
+        self.assertEqual(0, self.flag()["tries"])
+
+    def test_begun_and_waiting_holds_the_others(self) -> None:
+        self.cut(self.HOTFIX)
+        for ends in (EXIT_PENDING, EXIT_LATER, 1):
+            with self.subTest(ends=ends):
+                self.step_ends = ends
+                self.assertEqual("step", self.start()[-1])
+                self.assertEqual([self.HOTFIX, self.STEP], self.state["left"])
+        # An end without the marker is no end.
+        self.step_ends = 0
+        with mock.patch.object(auto_update, "handover_done", return_value=False):
+            self.assertNotIn("the rest", self.start())
+
+    def test_begun_and_switched_off_is_finished(self) -> None:
+        # A cut in an update by hand.
+        auto_update.is_enabled.return_value = False
+        self.cut(self.HOTFIX)
+        self.assertEqual(["message", "repair", "message", "step"], self.start())
+        self.assertEqual([self.HOTFIX], self.state["left"])
+        self.assertIsNone(self.flag())
+        self.assertEqual([], self.start())
+
+    def test_the_daytime_leaves_it_when_switched_off(self) -> None:
+        self.cut()
+        auto_update.is_enabled.return_value = False
+        auto_update.desktop_sessions.return_value = []
+        with mock.patch.object(auto_update, "record_turn"):
+            self.assertEqual(0, auto_update.run())
+        self.assertEqual([], self.events)
+
+    def test_switched_off_and_only_a_record_of_a_begun_handover(self) -> None:
+        # The update has no step: nothing in it was begun, so nothing installs without being asked for.
+        auto_update.is_enabled.return_value = False
+        self.begun = True
+        self.offer(self.HOTFIX)
+        self.assertEqual(["message", "repair"], self.start())
+        self.assertEqual([self.HOTFIX], self.state["left"])
+
+    def test_begun_and_the_prepared_files_are_gone(self) -> None:
+        # The packages may all be in already, and the step knows what is left.
+        self.cut()
+        self.ready = False
+        self.assertIn("step", self.start())
+        self.assertTrue(self.done)
+
+    # The count of tries ----------------------------------------------------------------------------------------------
+
+    def test_three_tries_then_only_the_repair(self) -> None:
+        for name, ends in (("cut off", PowerCut()), ("failed", 1)):
+            with self.subTest(name=name):
+                self.cut(self.HOTFIX)
+                (self.tmp / "boot-update-gave-up").unlink(missing_ok=True)
+                self.step_ends = ends
+                for number in range(1, 4):
+                    self.assertIn("step", self.start(), number)
+                    self.assertEqual(number, self.flag()["tries"])
+                for _start in range(2):
+                    self.assertEqual(["message", "repair"], self.start())
+                    self.assertIsNone(self.flag())
+                    self.assertEqual(auto_update.GAVE_UP, self.reason())
+                # Not for a new release.
+                self.offer(self.HOTFIX, self.STEP, release="1.7.0.2")
+                self.assertIn("step", self.start())
+                self.assertEqual(1, self.flag()["tries"])
+
+    def test_what_a_later_start_leaves_alone(self) -> None:
+        # The daily check goes on trying; a start does not write over what it found.
+        self.cut()
+        auto_update.give_up_at_start(self.state["available_update"])
+        auto_update.record(auto_update.SKIPPED, self.state["available_update"], auto_update.NOT_DOWNLOADED)
+        self.start()
+        self.assertEqual(auto_update.NOT_DOWNLOADED, self.reason())
+
+    def test_the_count_goes_by_the_release_once_begun(self) -> None:
+        # The step begins at the end of an update with other changes and fails. The daily check then finds the step
+        # alone, under another key: the same handover, so not three more starts.
+        self.cut(self.HOTFIX)
+        self.leave_flag(tries=2, update=self.state["available_update"])
+        self.offer(self.STEP)
+        self.step_ends = 1
+        self.start()
+        self.assertEqual(3, self.flag()["tries"])
+        self.start()
+        self.offer(self.HOTFIX, self.STEP)
+        self.assertEqual(["message", "repair"], self.start())
+        # Nor does an open desktop in the daytime promise a start that would not come.
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual(auto_update.GAVE_UP, self.reason())
+
+    def test_a_failure_in_the_daytime_keeps_the_count(self) -> None:
+        self.cut()
+        self.step_ends = 1
+        self.start()
+        self.start()
+        auto_update.desktop_sessions.return_value = []
+        self.rest_ends = 1
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(2, self.flag()["tries"])
+
+    def test_a_failure_that_changed_nothing_waits_for_the_person(self) -> None:
+        self.prepared()
+
+        def refused(*_arguments, **_options):
+            return 1, "Error"
+
+        auto_update.run_upgrade.side_effect = refused
+        self.start()
+        self.assertFalse(self.begun)
+        self.assertIsNone(self.flag())
+
+    def test_a_step_that_waits_at_every_start_gives_up(self) -> None:
+        # A full disk, a held package, a read-only /boot: the step's own checks, after the message. Such a start is a
+        # try too, or the screen would come back at every start for as long as the disk stays full.
+        self.cut()
+        self.step_ends = EXIT_PENDING
+        for number in range(1, 4):
+            self.assertEqual("step", self.start()[-1], number)
+            self.assertEqual((auto_update.DISK, number), (self.reason(), self.flag()["tries"]))
+        self.assertEqual(["message", "repair"], self.start())
+        self.assertEqual(auto_update.GAVE_UP, self.reason())
+        # The room is made: the daily check goes on with it, and nothing of the release is held after its end.
+        auto_update.desktop_sessions.return_value = []
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual(["the rest"], self.events[-1:])
+        self.assertTrue(self.done)
+        self.assertIsNone(self.flag())
+        self.offer(self.HOTFIX)
+        self.assertTrue(auto_update.leave_for_start(self.state["available_update"]))
+        self.assertEqual(0, self.flag()["tries"])
+
+    def test_the_end_of_a_wait_clears_the_count(self) -> None:
+        self.cut()
+        self.step_ends = EXIT_PENDING
+        self.start()
+        self.start()
+        self.assertEqual(2, self.flag()["tries"])
+        auto_update.desktop_sessions.return_value = []
+        self.assertEqual(0, auto_update.run())
+        self.assertTrue(self.done)
+        self.assertIsNone(self.flag())
+
+    def test_a_daily_check_between_failing_starts_keeps_the_count(self) -> None:
+        # The step fails at each start, and the daily check in between finds it not ready (a full disk after an apt
+        # error), or cannot prepare it, or installs it with nobody logged in and it waits: still three starts.
+        def full(_step):
+            return handover_download.Readiness(False, auto_update.DISK, "/ 740")
+
+        def broken(_step):
+            return handover_download.Readiness(False, error="E: Write error (28: No space left on device)")
+
+        for name in ("waits", "fails", "waits after it ran"):
+            with self.subTest(name=name):
+                self.cut()
+                (self.tmp / "boot-update-gave-up").unlink(missing_ok=True)
+                for number in range(1, 4):
+                    self.step_ends = 1
+                    self.assertEqual("step", self.start()[-1], number)
+                    self.assertEqual(number, self.flag()["tries"])
+                    self.events.clear()
+                    if name == "waits":
+                        with mock.patch.object(handover_download, "prepare", side_effect=full):
+                            self.assertEqual(0, auto_update.run())
+                        self.assertEqual(auto_update.DISK, self.reason())
+                    elif name == "fails":
+                        with mock.patch.object(handover_download, "prepare", side_effect=broken):
+                            self.assertEqual(auto_update.EXIT_ERROR, auto_update.run())
+                    else:
+                        self.rest_ends = EXIT_PENDING
+                        auto_update.desktop_sessions.return_value = []
+                        self.assertEqual(0, auto_update.run())
+                        auto_update.desktop_sessions.return_value = ["caram"]
+                        self.assertEqual(["the rest"], self.events)
+                    self.assertTrue(self.begun)
+                    self.assertEqual(number, self.flag()["tries"])
+                self.assertEqual(["message", "repair"], self.start())
+                self.assertEqual(auto_update.GAVE_UP, self.reason())
+
+    def test_a_step_that_ends_after_a_failure_is_no_failure(self) -> None:
+        # The step failed at an earlier try of the release and ends now, with other changes left: a run by hand later
+        # has no failure to settle (cli.offer_what_is_left).
+        self.cut(self.HOTFIX)
+        self.network = False
+        self.state[auto_update.STATUS_KEY] = {"outcome": auto_update.FAILED, "release": "1.7.0.1", "step_failed": True,
+                                              "update": auto_update.update_key(self.state["available_update"])}
+        self.assertIn("step", self.start())
+        self.assertTrue(self.done)
+        self.assertEqual(auto_update.NO_NETWORK, self.reason())
+        self.assertIs(False, self.last_try()["step_failed"])
+        self.assertFalse(auto_update.has_failed(self.last_try()))
+
+    def test_the_rest_takes_the_count_it_was_left_with(self) -> None:
+        self.cut(self.HOTFIX)
+        self.network = False
+
+        def counted_before(update, **_options):
+            auto_update.write_boot_flag(update, 2)
+            return True
+
+        with mock.patch.object(auto_update, "leave_for_start", side_effect=counted_before):
+            self.start()
+        self.assertEqual((f"1.7.0.1:{self.HOTFIX}", 3), (self.flag()["update"], self.flag()["tries"]))
+
+    # A repair that never ended ---------------------------------------------------------------------------------------
+
+    def test_a_repair_that_never_ended_is_not_run_again_by_the_step(self) -> None:
+        self.cut()
+        (self.tmp / "boot-repair-begun").write_text(json.dumps({"engine": auto_update.TOOL_VERSION}), encoding="utf-8")
+        self.assertEqual(["message", "step", "message"], self.start())
+        self.assertEqual("1", self.environments[0].get(auto_update.NO_REPAIR_ENV))
+        # The note stays, so the next start leaves it out as well; a repair that ended (here without the note): the
+        # step repairs as well.
+        self.assertTrue((self.tmp / "boot-repair-begun").exists())
+        (self.tmp / "boot-repair-begun").unlink()
+        self.cut()
+        self.assertEqual(["message", "repair", "message", "step", "message"], self.start())
+        self.assertNotIn(auto_update.NO_REPAIR_ENV, self.environments[0])
+
+    def test_a_repair_that_runs_out_of_time_is_not_run_again_by_the_step(self) -> None:
+        # cli.repair_unfinished gave up waiting for it (REPAIR_SECONDS): its thread still runs, and so does dpkg.
+        stop = threading.Event()
+        self.addCleanup(stop.set)
+
+        def hangs(*, downloaded_only: bool):
+            self.events.append("repair")
+            threading.Thread(target=stop.wait, name=cli.REPAIR_THREAD, daemon=True).start()
+            return False, {}
+
+        cli.repair_unfinished.side_effect = hangs
+        self.cut()
+        self.assertEqual(["message", "repair", "message", "step", "message"], self.start())
+        self.assertEqual("1", self.environments[0].get(auto_update.NO_REPAIR_ENV))
+        # It never ended: the next start leaves it out as well.
+        self.assertTrue((self.tmp / "boot-repair-begun").exists())
+
+    def test_too_little_time_left_for_the_network(self) -> None:
+        # A step that has not begun waits ten seconds for a network first: with less time left, nothing begins.
+        self.prepared()
+
+        def slow() -> None:
+            self.clock += 15 * 60 - 5
+
+        with mock.patch.object(auto_update, "first_repair", side_effect=slow):
+            self.assertEqual([], self.start())
+        self.assertEqual(auto_update.TIME_LIMIT, self.reason())
+        self.assertEqual(0, self.flag()["tries"])
+
+    # One time limit --------------------------------------------------------------------------------------------------
+
+    def test_one_limit_for_the_start(self) -> None:
+        self.cut(self.HOTFIX)
+        self.repair_minutes = 9
+        begins = 1_800_000_000 + self.clock
+        self.start()
+        self.assertEqual([begins + 900, begins + 900], self.limits)
+        self.assertEqual(6 * 60, self.limits[0] - auto_update.time.time())
+
+        for others in ((), (self.HOTFIX,)):
+            with self.subTest(others=others):
+                self.cut(*others)
+                self.repair_minutes = 16
+                self.assertEqual(["message", "repair"], self.start())
+                self.assertEqual(auto_update.TIME_LIMIT, self.reason())
+        # Nothing began: no try is used up.
+        self.assertIsNone(self.flag())
+
+    def test_the_step_uses_the_time_up(self) -> None:
+        self.cut(self.HOTFIX)
+
+        def slow(*arguments, **options):
+            self.clock += 16 * 60
+            return self.upgrade(*arguments, **options)
+
+        auto_update.run_upgrade.side_effect = slow
+        self.assertEqual("step", self.start()[-1])
+        self.assertEqual(auto_update.TIME_LIMIT, self.reason())
+        self.assertEqual(0, self.flag()["tries"])   # for the other change, at the next start
+
+    def test_a_clock_that_is_set_meanwhile(self) -> None:
+        # A computer whose clock battery is dead starts in the past, and the network sets it: the time that is left
+        # stays what it was.
+        self.cut()
+
+        def repair(**_options):
+            self.clock += 60
+            auto_update.time.time = lambda: 1_900_000_000 + self.clock
+            return False, {}
+
+        cli.repair_unfinished.side_effect = repair
+        self.start()
+        self.assertEqual([1_900_000_000 + self.clock + 14 * 60], self.limits)
+
+    # Other ends ------------------------------------------------------------------------------------------------------
+
+    def test_an_apt_error_offline_is_no_missing_network(self) -> None:
+        self.cut()
+        self.step_ends = EXIT_APT
+        self.start()
+        self.assertEqual(auto_update.FAILED, self.last_try()["outcome"])
+        self.assertEqual(1, self.flag()["tries"])
+
+    def test_a_restart_that_the_step_needs_is_told(self) -> None:
+        self.cut(self.HOTFIX)
+        self.network = False
+
+        def upgrade(*arguments, **options):
+            (self.tmp / "reboot-required").touch()
+            return self.upgrade(*arguments, **options)
+
+        auto_update.run_upgrade.side_effect = upgrade
+        self.start()
+        self.assertEqual((auto_update.DONE, True, True), tuple(self.result()[key] for key in ("outcome", "waiting",
+                                                                                              "restart")))
+
+
 class HandoverStateTests(unittest.TestCase):
     """Whether a handover has begun and which of its packages dpkg has not configured."""
 
@@ -746,7 +1410,7 @@ class StartScreenTests(unittest.TestCase):
                          auto_update.boot_screen("vi", "preparing"))
         self.assertIn("only once", auto_update.boot_screen("en", "progress", done=1, total=2))
 
-    def test_no_letter_the_start_up_font_cannot_draw(self) -> None:
+    def test_boot_texts_have_no_hook(self) -> None:
         # The initramfs's Ubuntu font has no combining hook above (U+0309): "chỉ", "để", "bản" showed boxes on the
         # VM's start-up screen. Letters with the other marks are drawn from the letter and its combining mark.
         import unicodedata
@@ -756,6 +1420,8 @@ class StartScreenTests(unittest.TestCase):
                 with self.subTest(language=language, key=key):
                     hooked = [ch for ch in unicodedata.normalize("NFD", text) if ch == "\u0309"]
                     self.assertEqual([], hooked, text)
+        self.assertEqual("Đang cập nhật CaramOS. Có máy mất 10 phút. Đừng tắt máy.",
+                         auto_update.BOOT_TEXTS["vi"]["handover"])
 
     def test_texts_in_both_languages(self) -> None:
         self.assertEqual("Đang cập nhật CaramOS: xong 3/12 bước. Đừng tắt máy.",
@@ -813,6 +1479,11 @@ class StartScreenTests(unittest.TestCase):
         self.assertEqual("123", popen.env[DEADLINE_ENV])
         self.assertEqual("noninteractive", popen.env["DEBIAN_FRONTEND"])
         self.assertEqual(3, progress.call_count)
+        child.poll.side_effect = [0]
+        with mock.patch.object(auto_update.subprocess, "Popen", side_effect=popen), \
+                mock.patch.object(auto_update.os, "killpg"), mock.patch.object(auto_update.time, "sleep"):
+            auto_update.run_upgrade("vi", progress=progress, offline=True)
+        self.assertEqual(["/usr/bin/caramos-ota", "--upgrade", "--yes", "--unattended", "--offline"], popen.command)
 
 
 class RunnerTimeLimitTests(unittest.TestCase):
@@ -925,8 +1596,13 @@ class PackagingTests(unittest.TestCase):
         self.assertEqual(["oneshot"], service["Type"])
         self.assertEqual(["mixed"], service["KillMode"])
         self.assertEqual(["multi-user.target"], service["WantedBy"])
+
+    def test_the_unit_waits_long_enough(self) -> None:
+        # The limit of the whole start, and the longest thing that can have begun just before it: caramos-artwork takes
+        # 415 s to unpack at 120 IOPS, 517 s over the same files.
+        service = unit(ROOT / "lib/systemd/system/caramos-ota-boot-update.service")
         minutes = int(service["TimeoutStartSec"][0].removesuffix("min"))
-        self.assertGreater(minutes, auto_update.BOOT_MINUTES + 15)
+        self.assertGreaterEqual(minutes, auto_update.BOOT_MINUTES + 20)
 
     def test_the_unit_starts_for_either_file(self) -> None:
         # systemd: of the conditions with "|" one must hold, each of the others must.

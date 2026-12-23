@@ -355,7 +355,7 @@ Workflow không commit và không đưa gì lên PPA. Khi có issue báo dựng 
 
 1. `make -C packages/veyon/4.11 bump NEW=x.y.z`, rồi commit.
 2. Thử trên phòng máy ảo, gồm máy giáo viên và máy học sinh cài từ bản CaramOS mới nhất: khóa màn hình, chiếu màn hình, tin nhắn, máy cập nhật lệch nhau.
-3. `make -C packages/veyon/4.11 source upload`, rồi chờ Launchpad dựng xong.
+3. Gói lên PPA cùng bản CaramOS kế tiếp: `make upload-test N=<n>` rồi `make upload-release VERSION=x` ở thư mục gốc gửi nó trước caramos-ota ([docs/release-process.md](../docs/release-process.md)).
 4. Thêm một migration mới trong `caramos-ota` gọi `upgrade_to(context, VERSION)` của `20261126120000_computer_lab_veyon_4_11`, như `20261205100000_computer_lab_veyon_4_11_6`, để máy Phòng máy tự lên bản này, rồi phát hành `caramos-ota`. Không có migration thì bản mới chỉ hiện trong Trình quản lý cập nhật.
 
 Issue báo không qua sẽ ghi bước bị dừng và phần cuối nhật ký. Sửa gói xong thì chạy lại workflow bằng tay (Run workflow, nhập version). Trên máy mình, `make check-upstream` làm đúng bước kiểm tra đó.
@@ -378,7 +378,7 @@ con trỏ hay font (áp một kiểu của CaramOS Looks), module gọi `malloc_
 đã trả nếu nó nằm giữa heap; lệnh này trả phần đó cho máy. Đo trên máy ảo ngày 21/12: sau khi đăng nhập, bản Xfce dùng
 ít hơn 24 MiB và bản Cinnamon ít hơn 51 MiB; sau khi thử 12 kiểu trong một phiên, ít hơn 113 MiB (Xfce) và 152 MiB
 (Cinnamon). Test (`make -C src check`, trong `dpkg-buildpackage`) chạy trên Xvfb. Dựng: `make deb`. Đưa lên PPA:
-`make source upload`.
+`make upload-test`, rồi `make upload` ([tools/release/README.md](../tools/release/README.md)).
 
 ### `caramos-ky-so/`
 
@@ -403,7 +403,7 @@ Hai plugin thanh tác vụ của bản Xfce, đóng gói cho PPA:
 - Docklike là đảo giữa (ứng dụng ghim và đang chạy). Ubuntu 24.04 không có gói này.
 - `xfce4-caramos-plugin` giữ chỗ cho Control Center của `caramos-ota` trong đảo phải.
 
-Khi dựng ISO bản Xfce, `scripts/ota_bootstrap.sh` cài cả hai: có `build/*.deb` thì cài bản đó, không có thì lấy từ PPA.
+Khi dựng ISO bản Xfce, `scripts/packages.sh` cài cả hai: có `build/*.deb` thì cài bản đó, không có thì lấy từ PPA.
 Vì vậy phải đưa hai gói lên PPA trước khi gắn tag bản phát hành đầu tiên có Xfce.
 
 Tài liệu chi tiết:
@@ -488,11 +488,7 @@ dpkg-buildpackage -us -uc -b
 
 ### Bước 4: Upload PPA
 
-Upload `caramos-ota` mới lên:
-
-```text
-ppa:vietnamlinuxfamily/caram-os
-```
+Đây là cách của 1.0.x, giữ lại để đọc. Từ 1.7.0, `caramos-ota` lên `ppa:vietnamlinuxfamily/caram-os` cùng cả bộ gói của bản, theo 12 bước của [docs/release-process.md](../docs/release-process.md).
 
 ### Bước 5: Cập nhật migration index
 
@@ -785,34 +781,23 @@ Chuỗi migration được đóng gói trong `caramos-ota` 1.5.2:
                                                        ghi "desktops" chỉ chạy trên bản đó (cinnamon hoặc xfce)
 ```
 
-Quy trình release (chi tiết trong [README gốc](../README.md#quy-trình-release)). ISO đóng gói App Center từ
-submodule, nên App Center được phát hành và trỏ submodule trước khi tag CaramOS:
+Quy trình release của 1.5.2 có ở lịch sử git. Từ 1.7.0 làm theo 12 bước của
+[docs/release-process.md](../docs/release-process.md). App Center vẫn được phát hành và trỏ submodule trước, vì ISO đóng
+gói App Center từ submodule. Mọi gói của bản (gói lẻ có số mới, `caramos-artwork`, `caramos-desktop`, rồi caramos-ota)
+lên PPA bằng một lệnh, đúng thứ tự; không còn `make source upload` từng gói:
 
 ```bash
 # 1. App Center (khi có thay đổi): commit trong submodule rồi tag
-make -C packages/caramos-app-center release VERSION=0.4.2
-git -C packages/caramos-app-center push origin HEAD v0.4.2
+make -C packages/caramos-app-center release VERSION=x
+git -C packages/caramos-app-center push origin HEAD vx
 
-# 2. CaramOS: đóng dấu version, commit (kèm con trỏ submodule mới), tag
-# Plugin Xfce và fastfetch lên PPA TRƯỚC khi tag (CI dựng ISO cài chúng từ PPA), khi chúng thay đổi
-# (plugin: 1.4.0 lần đầu, 1.1.0 ở 1.5.1; fastfetch: 1.5.1 lần đầu)
-make -C packages/xfce4-docklike-plugin source upload
-make -C packages/xfce4-caramos-plugin source upload
-make -C packages/fastfetch source upload
-make -C packages/caramos-ota prepare-release VERSION=1.5.2
-git commit -am "[build] Release 1.5.2" && git push origin main
-git tag -a v1.5.2 -m "CaramOS 1.5.2" && git push origin v1.5.2   # CI: ISO hai bản, R2, SourceForge, GitHub Release
+# 2. CaramOS: đóng số trong nhánh của thay đổi, PR, merge
+make -C packages/caramos-ota prepare-release VERSION=x.y.z
 
-# 3. caramos-ota lên PPA, và caramos-business khi gói này thay đổi (1.5.0: lần đầu)
-# veyon lên PPA và build xong TRƯỚC caramos-ota khi gói này thay đổi (1.5.2: lần đầu; 4.11.5 từ 1.5.2-0caramos4; 4.11.6 từ 1.5.4.4; 4.11.7 trước bản caramos-ota có migration 20261212120000):
-# migration nâng cấp nó
-make -C packages/veyon/4.11 source upload
-make -C packages/caramos-ota source
-make -C packages/caramos-ota gpg-unlock upload
-make -C packages/caramos-business source upload
-
-# 4. printer-driver-captdriver, khi gói này thay đổi (1.3.7: lần đầu)
-make -C packages/printer-driver-captdriver source upload
+# 3. Ở thư mục gốc: PPA thử, kiểm trên VM, gắn tag, PPA chính
+make upload-test N=<n>
+make tag-release VERSION=x.y.z
+make upload-release VERSION=x.y.z
 ```
 
 Sau khi PPA publish, kiểm tra candidate:
@@ -822,4 +807,4 @@ sudo apt update
 apt-cache policy caramos-ota
 ```
 
-ISO build dùng `CARAMOS_VERSION=1.5.1` cho tên ISO, và `CARAMOS_MIGRATION_BASE_VERSION=1.0.1` để OTA bootstrap chạy đủ migration chain trong rootfs. Sau đó build dừng nếu Start Menu (Cinnamenu tải từ cinnamon-spices lúc build) thiếu bản vá của CaramOS.
+ISO build dùng `CARAMOS_VERSION` cho tên ISO. Từ 1.7.0, ISO không chạy migration nữa: nó dựng và cài các gói của CaramOS (`scripts/packages.sh`), rồi `tools/build/iso_image.py check-root` dừng bản dựng khi ảnh thiếu gói, sai phiên bản hay thiếu tệp cần có (Start Menu đã vá nằm trong gói `caramos-settings-cinnamon`).

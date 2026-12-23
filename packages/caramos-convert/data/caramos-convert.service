@@ -8,6 +8,8 @@ Documentation=https://caramos.vietnamlinuxfamily.net
 [Service]
 Type=oneshot
 ExecStart=/usr/lib/caramos-convert/engine
+# "Để sau", a computer that is refused, a second start: the exit codes of caramos-convert, and no failure of the unit.
+SuccessExitStatus=3 4 5
 KillMode=mixed
 TimeoutStartSec=infinity
 TimeoutStopSec=15min

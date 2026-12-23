@@ -22,7 +22,6 @@ from .support import require_tools
 REPO = Path(__file__).resolve().parents[3]
 DESKTOP = ("caramos-desktop-cinnamon", "caramos-desktop-xfce", "caramos-settings-common", "caramos-settings-cinnamon",
            "caramos-settings-xfce", "caramos-branding")
-XFCE_FOLDERS = ("xfce4-caramos-plugin", "xfce4-docklike-plugin", "xfdesktop4")
 # What a person may set for a build. Every way into build.sh passes these on, and nothing else.
 VARIABLES = {"MINT_EDITION", "CARAMOS_TEST_N", "CARAMOS_ARTWORK_DEB", "CARAMOS_NOCHECK", "CARAMOS_ISO_ANY"}
 # To build the packages, and to run their tests.
@@ -108,6 +107,7 @@ class LocalDebsTests(unittest.TestCase):
         self.write("caramos-artwork/vendor/tela.tar.xz", "a tarball\n")
         self.write("caramos-artwork/vendor/SOURCES.tsv", "tela\n")
         self.package("xfce4-caramos-plugin", "2.21.0", distribution="UNRELEASED")
+        self.package("caramos-gtk-trim", "1.0.0", distribution="UNRELEASED")
         self.package("xfce4-docklike-plugin", "0.4.2-0caramos2")
         self.package("xfdesktop4", "4.18.1-1build3+caramos1", "xfdesktop4", "xfdesktop4-data")
 
@@ -163,6 +163,7 @@ class LocalDebsTests(unittest.TestCase):
 
     def xfce_debs(self) -> None:
         for folder, package, version in (("xfce4-caramos-plugin", "xfce4-caramos-plugin", "2.21.0"),
+                                         ("caramos-gtk-trim", "caramos-gtk-trim", "1.0.0"),
                                          ("xfce4-docklike-plugin", "xfce4-docklike-plugin", "0.4.2-0caramos2"),
                                          ("xfdesktop4", "xfdesktop4", "4.18.1-1build3+caramos1"),
                                          ("xfdesktop4", "xfdesktop4-data", "4.18.1-1build3+caramos1")):
@@ -226,8 +227,9 @@ class LocalDebsTests(unittest.TestCase):
 
     COMMON = sorted(["caramos-ota_1.7.0~test0-0caramos1_all.deb", "caramos-app-center_1.5.0_all.deb",
                      "caramos-artwork_0.1_all.deb", *(f"{name}_1.7.0~test0-0caramos1_all.deb" for name in DESKTOP)])
-    XFCE = ["xfce4-caramos-plugin_2.21.0_all.deb", "xfce4-docklike-plugin_0.4.2-0caramos2_all.deb",
-            "xfdesktop4_4.18.1-1build3+caramos1_all.deb", "xfdesktop4-data_4.18.1-1build3+caramos1_all.deb"]
+    XFCE = ["xfce4-caramos-plugin_2.21.0_all.deb", "caramos-gtk-trim_1.0.0_all.deb",
+            "xfce4-docklike-plugin_0.4.2-0caramos2_all.deb", "xfdesktop4_4.18.1-1build3+caramos1_all.deb",
+            "xfdesktop4-data_4.18.1-1build3+caramos1_all.deb"]
 
     def test_repository_holds_the_edition(self) -> None:
         self.xfce_debs()
@@ -400,13 +402,15 @@ class LocalDebsTests(unittest.TestCase):
 
     # --- The Xfce packages ---
 
-    def test_unreleased_plugin_without_deb_stops(self) -> None:
-        self.assertIn("make -C packages/xfce4-caramos-plugin deb", self.refused("xfce", str(self.out)))
-        self.deb(self.packages / "xfce4-caramos-plugin/build", "xfce4-caramos-plugin", "2.20.0")
-        self.assertIn("make -C packages/xfce4-caramos-plugin deb", self.refused("xfce", str(self.out)))
-        self.assertEqual(self.built(), self.COMMON)  # Cinnamon does not need it
-        self.deb(self.packages / "xfce4-caramos-plugin/build", "xfce4-caramos-plugin", "2.21.0")
-        self.assertEqual(self.built("xfce", str(self.out)), sorted([*self.COMMON, self.XFCE[0]]))
+    def test_unreleased_package_without_deb_stops(self) -> None:
+        for name, version in (("xfce4-caramos-plugin", "2.21.0"), ("caramos-gtk-trim", "1.0.0")):
+            with self.subTest(package=name):
+                self.assertIn(f"make -C packages/{name} deb", self.refused("xfce", str(self.out)))
+                self.deb(self.packages / name / "build", name, "0.9")
+                self.assertIn(f"make -C packages/{name} deb", self.refused("xfce", str(self.out)))
+                self.assertEqual(self.built(), self.COMMON)  # Cinnamon does not need it
+                self.deb(self.packages / name / "build", name, version)
+        self.assertEqual(self.built("xfce", str(self.out)), sorted([*self.COMMON, *self.XFCE[:2]]))
 
     def test_ready_made_deb_is_named_with_version_and_date(self) -> None:
         # Its version stays the same while its sources change: the date tells an old one.
@@ -417,13 +421,15 @@ class LocalDebsTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertRegex(result.stdout, rf"(?m)^.*{re.escape(str(deb))}.* 2\.21\.0\b.*30/11/2026")
 
-    def test_released_plugin_comes_from_the_ppa(self) -> None:
-        self.package("xfce4-caramos-plugin", "2.21.0")
+    def test_released_package_comes_from_the_ppa(self) -> None:
+        for name, version in (("xfce4-caramos-plugin", "2.21.0"), ("caramos-gtk-trim", "1.0.0")):
+            self.package(name, version)
         self.assertEqual(self.built("xfce", str(self.out)), self.COMMON)
 
-    def test_old_deb_of_a_released_plugin_stays_out(self) -> None:
+    def test_old_deb_of_a_released_package_stays_out(self) -> None:
         # The local repository wins over every PPA: an old .deb in it would take the place of the released one.
-        self.package("xfce4-caramos-plugin", "2.21.0")
+        for name, version in (("xfce4-caramos-plugin", "2.21.0"), ("caramos-gtk-trim", "1.0.0")):
+            self.package(name, version)
         old = self.deb(self.packages / "xfce4-caramos-plugin/build", "xfce4-caramos-plugin", "2.20.0")
         result = self.build("xfce", str(self.out))
         self.assertEqual(result.returncode, 0, result.stdout)
@@ -571,6 +577,8 @@ class SameBuildEverywhereTests(unittest.TestCase):
         self.assertGreater(len(recipes), 10)
         for line in recipes:
             with self.subTest(recipe=line.strip()):
+                # Only a release in Docker sets two of them, to nothing (test_release_refuses_what_skips_a_check).
+                line = line.replace("\tCARAMOS_NOCHECK= CARAMOS_ISO_ANY= docker ", "\tdocker ") if "--release" in line else line
                 self.assertRegex(line, r"^\t(docker compose run --rm builder )?\$\(SUDO\) \./build\.sh( |$)")
 
     def test_make_hands_the_variables_over(self) -> None:
@@ -593,14 +601,18 @@ class SameBuildEverywhereTests(unittest.TestCase):
 
     def test_release_refuses_what_skips_a_check(self) -> None:
         # Exported for a quick build in the same shell, they would go into a release without a word. --help ends
-        # build.sh before it does anything; MAKE=true leaves out the stamping of the release.
+        # build.sh before it does anything; MAKE= a stand-in that notes the stamping of the release instead of doing it.
+        # make refuses before it stamps: a refused release must not leave a stamped version behind in the tree.
         require_tools("make")
         with tempfile.TemporaryDirectory(prefix="caramos-release-") as name:
-            for tool, script in (("sudo", 'shift\nexec "$@"'), ("docker", 'shift 4\nexec "$@"')):
+            stamped, given = Path(name, "stamped"), Path(name, "given")
+            note = f'echo "${{CARAMOS_NOCHECK-unset}}|${{CARAMOS_ISO_ANY-unset}}" > {given}'
+            for tool, script in (("sudo", 'shift\nexec "$@"'), ("docker", f'{note}\nshift 4\nexec "$@"'),
+                                 ("stamp", f'echo "$*" >> {stamped}')):
                 stub = Path(name, tool)
                 stub.write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
                 stub.chmod(0o755)
-            make = ["make", "--no-print-directory", "-C", str(REPO), "MAKE=true", "VERSION=1.7.0", "ISO=--help"]
+            make = ["make", "--no-print-directory", "-C", str(REPO), f"MAKE={name}/stamp", "VERSION=1.7.0", "ISO=--help"]
             build = str(REPO / "build.sh")
 
             def run(command: list[str], **env: str) -> subprocess.CompletedProcess[str]:
@@ -612,16 +624,33 @@ class SameBuildEverywhereTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout)
                 for variable in ("CARAMOS_NOCHECK", "CARAMOS_ISO_ANY"):
                     with self.subTest(command=command[-2:], variable=variable):
+                        stamped.unlink(missing_ok=True)
                         result = run(command, **{variable: "1"})
                         self.assertNotEqual(result.returncode, 0, result.stdout)
+                        self.assertFalse(stamped.exists(), result.stdout)
                         said = [line for line in result.stdout.splitlines() if "unset CARAMOS_NOCHECK CARAMOS_ISO_ANY" in line]
                         self.assertEqual(len(said), 1, result.stdout)
+            # Docker Compose takes a variable that is not set from a .env file, which make does not see. One that is set,
+            # also to nothing, wins over that file.
+            self.assertEqual(run([*make, "docker-release"]).returncode, 0)
+            self.assertEqual(given.read_text(encoding="utf-8"), "|\n")
             # A build for a test may use them.
             self.assertEqual(run([build, "--help"], CARAMOS_NOCHECK="1", CARAMOS_ISO_ANY="1").returncode, 0)
 
     def test_docker_image_has_the_build_tools(self) -> None:
         dockerfile = (REPO / "Dockerfile").read_text(encoding="utf-8")
         self.assertLessEqual(BUILD_TOOLS, set(re.findall(r"^ {8}([a-z0-9.+-]+) \\$", dockerfile, re.MULTILINE)))
+
+    def test_workflow_builds_what_the_ppa_does_not_have(self) -> None:
+        # build_local_debs stops without a .deb of a package that is UNRELEASED, on GitHub as anywhere else.
+        script = (REPO / "scripts/local_debs.sh").read_text(encoding="utf-8")
+        names = re.search(r"^ +for name in (xfce4-caramos-plugin .*); do$", script, re.MULTILINE)[1].split()
+        workflow = (REPO / ".github/workflows/build.yml").read_text(encoding="utf-8")
+        for name in names:
+            changelog = (REPO / "packages" / name / "debian/changelog").read_text(encoding="utf-8")
+            if changelog.splitlines()[0].split(";")[0].endswith(" UNRELEASED"):
+                with self.subTest(package=name):
+                    self.assertIn(f" make -C packages/{name} deb\n", workflow)
 
     def test_piuparts_runs_when_its_scripts_change(self) -> None:
         workflow = (REPO / ".github/workflows/desktop-piuparts.yml").read_text(encoding="utf-8")

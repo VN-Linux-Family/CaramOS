@@ -14,9 +14,10 @@ import errno
 import fcntl
 import os
 import re
+import shutil
 import stat
 import struct
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,6 +25,8 @@ STATE_FOLDER = "caramos"
 STAMP_NAME = "user-steps"
 LOG_NAME = "user-steps.log"
 LOCK_NAME = "user-steps.lock"
+# The request for Linux Mint's look (restore.py). Always in ~/.local/state, where the login snippets look for it.
+REQUEST = Path(".local/state") / STATE_FOLDER / "restore-mint-look"
 WORD_RE = re.compile(r"^[a-z][a-z0-9]*$")
 NUMBER_RE = re.compile(r"^[0-9]{1,9}$")
 ID_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z-]{0,63}$")
@@ -142,6 +145,22 @@ def sync_folder(folder: Path) -> None:
         os.close(descriptor)
 
 
+def sync_tree(path: Path, check_time: Callable[[], None] = lambda: None) -> None:
+    """A new file, or a folder with all it holds, before it gets its name. A link has nothing to sync."""
+    mode = os.lstat(path).st_mode
+    if stat.S_ISDIR(mode):
+        for name in sorted(os.listdir(path)):
+            sync_tree(path / name, check_time)
+        sync_folder(path)
+    elif stat.S_ISREG(mode):
+        check_time()
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+
+
 def locked(path: Path) -> bool:
     """Whether `chattr +i` or `+a` keeps this file or folder. A link has no such flags, nor has every file system."""
     try:
@@ -205,6 +224,45 @@ def write_file(path: Path, data: bytes, mode: int = 0o600) -> None:
         _unlink(temporary)
         raise
     sync_folder(path.parent)
+
+
+def make_folder(folder: Path) -> None:
+    if not folder.is_dir():
+        make_folder(folder.parent)
+        os.mkdir(folder, 0o700)
+        sync_folder(folder.parent)
+
+
+def remove(path: Path) -> None:
+    """A folder with all it holds, a file, or a link itself; nothing when there is nothing."""
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
+
+
+def swap(source: Path, target: Path, copy: Callable[[Path, Path], None]) -> None:
+    """What is at `source` (a file, a link or a folder) is at `target` instead of what was there: copied next to it,
+    synced, then renamed. Without a source nothing is at `target`."""
+    if not os.path.lexists(source):
+        if os.path.lexists(target):
+            remove(target)
+            sync_folder(target.parent)
+        return
+    new = target.with_name(f".{target.name}.caramos-new-0")
+    remove(new)
+    make_folder(target.parent)
+    try:
+        copy(source, new)
+        sync_tree(new)
+        if os.path.isdir(target) or os.path.isdir(new):
+            remove(target)
+        os.rename(new, target)
+    except BaseException:
+        shutil.rmtree(new, ignore_errors=True)
+        _unlink(new)
+        raise
+    sync_folder(target.parent)
 
 
 def write_stamp(path: Path, stamp: Stamp) -> None:

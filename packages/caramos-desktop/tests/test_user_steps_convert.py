@@ -72,6 +72,22 @@ if command == "dump":
 elif command == "read":
     if args[0] in user:
         print(user[args[0]])
+elif command == "load":
+    assert args == ["/"] and profile == "user-only.dconf-profile", (args, profile)
+    group, loaded = "", {}
+    for line in sys.stdin:
+        line = line.rstrip("\n")
+        if line.startswith("["):
+            group = "/" if line == "[/]" else "/" + line[1:-1] + "/"
+        elif line:
+            key, value = line.split("=", 1)
+            loaded[group + key] = value
+    if "invalid" in loaded.values():
+        sys.exit(1)
+    user.update(loaded)
+    with open(state + ".new", "w") as stream:
+        json.dump(data, stream)
+    os.rename(state + ".new", state)
 elif command == "reset":
     if args[-1] in os.environ.get("FAKE_LOCKED", "").split(","):
         sys.exit(1)
@@ -431,6 +447,24 @@ class ConversionTests(ConvertCase):
         self.write_stamp(f"cinnamon 2\naccounts {OTHER_ID}\n")
         self.login()
         self.assertEqual(f"cinnamon 2\nxfce 0\naccounts {OTHER_ID}\naccounts {ID}\n", self.stamp())
+
+    def test_given_up_with_a_look_on_the_screen(self) -> None:
+        # Its settings are as old as its CaramOS, so every step since then runs, as after a conversion that worked.
+        for case, desktop, change, expected in (
+                ("cinnamon", "cinnamon", {}, "cinnamon 0\nxfce 0\n"),
+                ("xfce", "xfce", {}, "cinnamon 0\nxfce 0\n"),
+                ("dconf cannot say it", "cinnamon", {}, "cinnamon 0\nxfce 0\n"),
+                ("CaramOS's own look", "cinnamon", {"restore": True}, "cinnamon 3\nxfce 4\n")):
+            with self.subTest(case):
+                self.look_account(desktop, **change)
+                self.write_stamp(f"convert {ID} 3\n")
+                if case == "dconf cannot say it":
+                    self.environ["FAKE_FAIL_IN"] = "read"
+                self.login(desktop)
+                self.environ.pop("FAKE_FAIL_IN", None)
+                self.assertEqual(f"{expected}accounts {ID}\nconvert {ID} 3\n", self.stamp())
+                shutil.rmtree(self.home)
+                self.home.mkdir()
 
     def test_look_that_is_not_on_the_screen(self) -> None:
         record = self.home / ".config/caramos/look/active.json"

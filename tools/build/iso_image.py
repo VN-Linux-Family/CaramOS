@@ -51,6 +51,8 @@ UBIQUITY_REMOVES = (
     "lilo",
 )
 UNWANTED = ("rhythmbox", "thunderbird", "hexchat", "drawing", "hypnotix")
+# caramos-ota's order of the Xfce menu's groups, on both editions; the only file left in this folder of 1.x.
+XFCE_MENU_ORDER = "etc/xdg/caramos-xfce/menus/applications-merged/caramos-order.menu"
 # Packages whose files move on between two builds although the version of dpkg may be the same one.
 MOVING_PACKAGES = ("caramos-ota", "caramos-app-center")
 
@@ -439,10 +441,15 @@ def _check_paths(root: Path, edition: str) -> list[str]:
         fails.append(f"FAIL paths: {default} is not there")
     elif _resolve(root, default) != _resolve(root, target) or not _resolve(root, target).is_file():
         fails.append(f"FAIL paths: {default} does not lead to {target}")
-    for rel in ("etc/caramos-customized", "etc/xdg/caramos-xfce", "etc/apt/apt.conf.d/99caramos-build-retries",
-                "tmp/caramos-local"):
+    for rel in ("etc/caramos-customized", "etc/apt/apt.conf.d/99caramos-build-retries", "tmp/caramos-local"):
         if _lexists(root, rel):
             fails.append(f"FAIL paths: {rel} is there")
+    # The Xfce defaults of 1.x, which the overlay wrote there, are in /usr/share/caramos/xfce now.
+    for here, _, files in _walk(_resolve(root, "etc/xdg/caramos-xfce")):
+        for name in sorted(files):
+            rel = (Path(here) / name).relative_to(top).as_posix()
+            if rel != XFCE_MENU_ORDER:
+                fails.append(f"FAIL paths: {rel} is there")
     for folder in ("etc/apt", "var/lib/apt/lists"):
         for here, dirs, files in _walk(_resolve(root, folder)):
             for name in sorted([*dirs, *files]):
@@ -471,8 +478,12 @@ def _check_names(root: Path, version: str) -> list[str]:
         return ["FAIL names: misc.py of Ubiquity cannot be read"]
     last = {n.name: n for n in tree.body if isinstance(n, ast.FunctionDef)}
     code = ast.unparse(last["get_release"]) if "get_release" in last else ""
-    if "'CaramOS'" not in code or f"version='{version}'" not in code:
-        return [f"FAIL names: misc.py of Ubiquity does not end in our get_release with version='{version}'"]
+    if "'CaramOS'" not in code:
+        return ["FAIL names: misc.py of Ubiquity does not end in our get_release, which hook 0200 writes"]
+    found = re.search(r"version='([^']*)'", code)
+    if not found or found[1] != version:
+        return [f"FAIL names: the installer calls itself CaramOS {found[1] if found else 'without a version'}, the packages are "
+                f"{version}. Hook 0200 writes CARAMOS_VERSION of scripts/config.sh there; caramos-ota has PRODUCT_VERSION"]
     return []
 
 

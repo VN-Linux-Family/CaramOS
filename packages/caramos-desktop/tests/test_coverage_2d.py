@@ -356,16 +356,17 @@ class BuiltPackagesTests(unittest.TestCase):
                     self.assertEqual(hidden_by(rule, stays), [], "the rule would hide the loss of these files")
 
     def test_xfce_panel_plugins_are_required(self) -> None:
-        # The panel's layout names the three plugins. Whisker is Ubuntu's; the dock and CaramOS's own plugin are only on
-        # the CaramOS PPA, where a Depends would break CI's check of the dependencies.
+        # The panel's layout names the three plugins. Whisker is Ubuntu's; the dock, CaramOS's own plugin and
+        # caramos-gtk-trim are only on the CaramOS PPA, where a Depends would break CI's check of the dependencies.
         relations = {}
         for field in ("Depends", "Recommends"):
             text = subprocess.run(["dpkg-deb", "-f", str(self.files["caramos-settings-xfce"]), field],
                                   capture_output=True, text=True, check=True).stdout
             relations[field] = {name.strip().split()[0] for name in text.split(",") if name.strip()}
         self.assertIn("xfce4-whiskermenu-plugin", relations["Depends"])
-        self.assertLessEqual({"xfce4-docklike-plugin", "xfce4-caramos-plugin"}, relations["Recommends"])
-        self.assertFalse({"xfce4-docklike-plugin", "xfce4-caramos-plugin"} & relations["Depends"])
+        ppa_only = {"xfce4-docklike-plugin", "xfce4-caramos-plugin", "caramos-gtk-trim"}
+        self.assertLessEqual(ppa_only, relations["Recommends"])
+        self.assertFalse(ppa_only & relations["Depends"])
 
     def test_nothing_unexplained(self) -> None:
         sources = json.loads(SPICES.read_text(encoding="utf-8"))

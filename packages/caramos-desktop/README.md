@@ -1,8 +1,11 @@
 # caramos-desktop
 
-The CaramOS desktop as Debian packages, from CaramOS 1.7.0 on. Its files and settings come today from the ISO overlay
-(`config/includes.chroot/`), the build hooks (`config/hooks/live/`) and caramos-ota's migrations; these packages take
-them over, so a machine becomes CaramOS by installing one package and stays CaramOS through ordinary upgrades.
+The CaramOS desktop as Debian packages, from CaramOS 1.7.0 on. Up to 1.6.x its files and settings came from the ISO
+overlay (`config/includes.chroot/`), the build hooks (`config/hooks/live/`) and caramos-ota's migrations; these packages
+have taken them over, so a machine becomes CaramOS by installing one package and stays CaramOS through ordinary
+upgrades. The ISO is built by installing them (`scripts/packages.sh`); `config/` keeps only what the live session and
+the installer need. After a change here, `make quick` at the top of the repository builds them again, installs them
+into the work tree of the ISO and packs a new ISO.
 
 The design, the plan and the tests are in [docs/caramos-1.7-packages/](../../docs/caramos-1.7-packages/).
 
@@ -24,7 +27,7 @@ six of them, all with the same version:
 | `caramos-settings-common` | What both editions share: the defaults of a new account, the input method, memory and services, Firefox's policies, the menu, the steps that run once per account. |
 | `caramos-settings-cinnamon` | Cinnamon defaults: CaramOS's changes to Cinnamon and Nemo as patch files, the Start menu, Weather and Blur Overview, the session's login entries and shortcuts. |
 | `caramos-settings-xfce` | Xfce defaults: panel, Whisker menu, the dock and the tray inside the panel, shortcuts, Nemo as the file manager. |
-| `caramos-branding` | The system's name, the boot menu and the boot screen, the login screen, logos and wallpapers. |
+| `caramos-branding` | The system's name, the boot menu, the login screen, logos and wallpapers. It also chooses the boot screen: `caramos-khe`, whose files are in `packages/caramos-ota`, or this package's still one when that is missing. |
 
 The seventh, [`caramos-artwork`](../caramos-artwork/README.md), has the icons, the fonts, the pointer and the theme, more
 than 46,000 small files. It has a source and a version number of its own, so a release of CaramOS writes them again only
@@ -39,7 +42,7 @@ The areas both editions share, each with its fragments in `debian/<binary>.d/`:
 | | `30-greeter` | the style of the login screen |
 | | `40-pictures` | logos, wallpapers, and `20-caramos.overwrite`, which keeps CaramOS's logo in every icon theme |
 | | `50-artwork` | the dependency on `caramos-artwork` |
-| `caramos-settings-common` | `10-seed`, `20-user-steps` | the ledger of migrations on a new machine, and what runs once per account |
+| `caramos-settings-common` | `10-seed`, `20-user-steps` | the ledger of migrations on a new machine, what runs once per account, and `caramos-restore-mint-look`, which gives an account of a converted computer Linux Mint's look back |
 | | `30-defaults` | `gschema/20-common.override`, the dconf profile, `/etc/skel` |
 | | `35-input-method` | Fcitx 5 and Lotus: the package source with its key, the login entry, the unit |
 | | `40-system` | zram, `earlyoom`, and the units that CaramOS switches off once: three, on Xfce four |
@@ -55,6 +58,13 @@ CaramOS 1.x wrote them, stays in front of it while it exists. A changed xfconf f
 file does not name comes from the package, also one that a person removed from the file), and so does a login entry in
 `autostart/`, key by key: an own entry that should switch a hidden one on needs `Hidden=false`. `whiskermenu-1.rc` is read
 whole by Whisker, and the first file in the folder order wins.
+
+The panel is `payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml`.
+The settings of CaramOS's own plugins in it, such as the clock's `clock-format` under `plugin-5` (the Control Center),
+are in [packages/xfce4-caramos-plugin/README.md](../xfce4-caramos-plugin/README.md). These files still have the bytes
+of 1.x, and `tests/test_xfce_defaults.py` holds their checksums: a default changed on purpose gets its new checksum
+there. A default reaches new accounts, the live session's among them; an account that exists keeps its own copy unless
+a per-user step changes it (the table below).
 
 ## How content gets into a package
 
@@ -74,7 +84,7 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | Put an own file in the place of another package's | `<area>.replace`: `<target path> <owner> <path of the own file> [local:.distrib]`; ship the own file at a path of its own, which stays the same in every later version, and add a row for it to `data/own-files.tsv` (the build prints the row when it is missing) | The original moves to `<target path>.distrib` and gets its owner's content back; the target becomes a relative link to the own file. If the own file does not exist, nothing changes. |
 | Put another package's original back | `<area>.originals`: `<target path> <owner>`, and reference copies at `/usr/share/caramos/originals/<Mint release>/<target path>` | Done by the postinst, when the drop-ins that replace the edit are in place. |
 | Take back one line CaramOS wrote into a file that a person or the installer may have edited | `<area>.line-back`: `<target path>TAB<the line now>TAB<the line to write>` | Only on the first install, and only when the file has exactly one such line. |
-| Fix a value in existing accounts | `payload/caramos-settings-common/usr/share/caramos/user-steps/<NNNN>-<scope>-<name>.py`, `<scope>` one of `all`, `cinnamon`, `xfce`; the number unique in the whole source | Run once per account. Every step ships in `caramos-settings-common`, so that a machine with both desktops runs both. One of its first 20 lines is `# migration: <id>`, the migration of `caramos-ota` that has made the same change in **every** account of a 1.x computer, or `# migration: none` when there is none, when it changed only some accounts, or when its manifest has `desktops` (the other desktop records it as done without running it). The handover to the packages reads it: in the accounts of such a computer the steps run from the first one whose migration did not run there, or that says `none`. |
+| Fix a value in existing accounts | `payload/caramos-settings-common/usr/share/caramos/user-steps/<NNNN>-<scope>-<name>.py`, `<scope>` one of `all`, `cinnamon`, `xfce`; the number unique in the whole source | Run once per account. Every step ships in `caramos-settings-common`, so that a machine with both desktops runs both. One of its first 20 lines is `# migration: <id>`, the migration of `caramos-ota` that has made the same change in **every** account of a 1.x computer, or `# migration: none` when there is none, when it changed only some accounts, or when its manifest has `desktops` (the other desktop records it as done without running it). The handover to the packages reads it: in the accounts of such a computer the steps run from the first one whose migration did not run there, or that says `none`. A step that lets a value follow a new default leaves an account with the file `~/.config/caramos/mint-look` alone: that account has Linux Mint's look back (`caramos-restore-mint-look`), Mint's defaults are written there as its own values, and some of them equal an old CaramOS default, so `follow_dconf` and the like would bring CaramOS's look back piece by piece. |
 | Own script code | `<area>.preinst`, `.postinst`, `.prerm`, `.postrm`: plain sh, `$1` and `$2` as dpkg gives them, no `#!` line | Each fragment runs in a subshell of its own, so its variables and an `exit 0` stay inside; a failed command fails the script. It does nothing for an argument it does not know: a package with a patch or a trigger also gets `triggered`. |
 | A dependency | `<area>.depends`, `<area>.recommends`: one relation per line | Joined into `${caramos:Depends}` and `${caramos:Recommends}`, which every stanza of `debian/control` holds. |
 | A trigger, a lintian override | `<area>.triggers`, `<area>.lintian-overrides` | Added to what debhelper wrote. |
@@ -220,7 +230,8 @@ make -C packages/caramos-desktop build      # .deb files from this folder (dpkg-
 make -C packages/caramos-desktop test-debs  # .deb files into dist/, caramos-ota's into dist/ota/
 make -C packages/caramos-desktop test       # the same, then the tests in tests/
 make -C packages/caramos-desktop source     # source package for the PPA (dpkg-buildpackage -S -us -uc -d)
-make -C packages/caramos-desktop upload-test N=4  # HEAD as <v>~test4-0caramos1 to the test PPA (docs/release-process.md)
+make -C packages/caramos-desktop upload-test N=4  # HEAD as <v>~test4-0caramos1 to the test PPA
+make -C packages/caramos-desktop upload     # HEAD to the main PPA; asks to type the version
 make -C packages/caramos-desktop clean
 ```
 
@@ -231,13 +242,9 @@ make -C packages/caramos-desktop clean
 the .deb files in `dist/` must not end up in it. `lp-build` and `upload-test` build from a `git archive` copy of HEAD,
 which has no `dist/`.
 
-`upload-test` sends test builds of `caramos-desktop` to the test PPA, `ppa:vietnamlinuxfamily/caram-os-test`, as
-caramos-ota's `upload-test` does with its own (until phase 2e they went to the main PPA, owner decision 20/12, when
-there was no test PPA). The PPA is written out in the recipe: `PPA=` on the command line or in the environment
-changes nothing. The recipe uploads no source but `caramos-desktop`, and only the `.changes` of exactly this N. Before
-signing, caramos-ota's `tools/test-ppa-exists.py` asks Launchpad's API whether the test PPA exists; when it does not,
-or Launchpad does not answer, the upload is refused. N must be higher than every test N used on either PPA: the main
-PPA still has 1.7.0~test3, which would hide a lower one on a VM that reads both.
+`upload-test` and `upload` are those of every package: `tools/release/upload.py` checks, builds, signs and sends HEAD
+(`tools/release/README.md`). N must be higher than every test N used on either PPA: the main PPA still has 1.7.0~test3,
+which would hide a lower one on a VM that reads both.
 
 `test` installs and purges the six packages in a fake root with `fakeroot dpkg --root`, without root
 (`tests/harness.py`), checks under strace that no dpkg call writes outside it and that the purge leaves no file,

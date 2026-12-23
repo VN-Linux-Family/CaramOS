@@ -6,7 +6,7 @@ two seconds.
     tools/khe-frames.py [BASE.png [OUT_DIR]] [--check]
 
 BASE.png: the logo frame of the still theme "caramos" (240 x 240, the word CaramOS under the circle), whose word is
-kept; by default the ISO's config/includes.chroot/usr/share/backgrounds/caramos/animation-0001.png. OUT_DIR: by
+kept; by default the one of package caramos-branding (packages/caramos-desktop/payload/caramos-branding). OUT_DIR: by
 default usr/share/plymouth/themes/caramos-khe of this package.
 
 Writes throbber-0001.png ... throbber-0060.png (Plymouth's two-step loops the throbber over 2 s and redraws it 30 times
@@ -100,8 +100,8 @@ def on_black(im):
 def main(argv):
     here = Path(__file__).resolve().parent.parent
     paths = [a for a in argv if not a.startswith("--")]
-    base = Image.open(paths[0] if paths else here.parent.parent / "config/includes.chroot/usr/share/backgrounds"
-                      / "caramos/animation-0001.png").convert("RGBA")
+    base = Image.open(paths[0] if paths else here.parent / "caramos-desktop/payload/caramos-branding/usr/share/plymouth"
+                      / "themes/caramos/animation-0001.png").convert("RGBA")
     out = Path(paths[1]) if len(paths) > 1 else here / "usr/share/plymouth/themes/caramos-khe"
     if "--check" in argv:
         full = logo([1.0] * 5, base)

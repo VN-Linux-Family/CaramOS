@@ -640,10 +640,11 @@ class Computer:
         questions. `caramos-ota --upgrade` in between is left out: the runner is called at once."""
 
         def run_upgrade(language: str | None = None, *, environment_extra: dict[str, str] | None = None,
-                        progress: object = None, guard: object = None) -> tuple[int, str]:
+                        progress: object = None, guard: object = None, offline: bool = False) -> tuple[int, str]:
             self.runs += 1
             with mock.patch.dict(os.environ, environment_extra or {}):
-                return update_cli.main(["--from", self.version, "--to", TARGET, "--lock-fd", "9", "--unattended"]), ""
+                return update_cli.main(["--from", self.version, "--to", TARGET, "--lock-fd", "9", "--unattended",
+                                        *(["--only", STEP] if offline else [])]), ""
 
         state = self.state
         with self.here(at_start), mock.patch.dict(os.environ, {runner.DEADLINE_ENV: ""}):
@@ -665,7 +666,8 @@ class Computer:
                         mock.patch.object(auto_update, "system_language", return_value="vi"),
                         mock.patch.object(auto_update, "RESULT_FILE", state / "auto-update.json"),
                         mock.patch.object(auto_update, "BOOT_FLAG", state / "boot-update-pending"),
-                        mock.patch.object(auto_update, "BOOT_GAVE_UP", state / "boot-update-gave-up")):
+                        mock.patch.object(auto_update, "BOOT_GAVE_UP", state / "boot-update-gave-up"),
+                        mock.patch.object(auto_update, "BOOT_REPAIR", state / "boot-repair-begun")):
                     stack.enter_context(patch)
                 return auto_update.boot_run() if at_start else auto_update.run()
 
@@ -1925,14 +1927,8 @@ class RecordTests(StepTestCase):
                     self.assertTrue(computer.begun, computer.log())
                     self.assertFalse(computer.done)
                     computer.fails.clear()
-                    if first == EXIT_ERROR:
-                        # Until skip_reason() leaves a begun handover out of this (Tasks 3 and 5), it says no here.
-                        data = json.loads((computer.state / "state.json").read_text(encoding="utf-8"))
-                        self.assertEqual(auto_update.FAILED, data.pop(auto_update.STATUS_KEY)["outcome"])
-                        (computer.state / "state.json").write_text(json.dumps(data), encoding="utf-8")
                     if at_start:
                         computer.power_on()
-                        computer.online = True      # boot_run() asks for it; the step downloads nothing all the same
                     self.assertEqual(EXIT_OK, computer.automatic(at_start=at_start), computer.output + computer.log())
                     self.assertEqual(2, computer.runs, computer.log())
                     self.assert_done(computer)

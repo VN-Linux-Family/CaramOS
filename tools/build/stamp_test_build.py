@@ -3,7 +3,7 @@
 
 Every build from caramos-1.7-packages is a test build: an ISO, a CI job or a VM build stamps the version in a copy,
 never in the working tree and never in a commit. <base> is the version of caramos-desktop's newest real entry (1.7.0
-today). A build with no upload uses N=0; `make upload-test` refuses N=0, so ~test0 can never be uploaded.
+today). A build with no upload uses N=0; tools/release/upload.py refuses N=0, so ~test0 can never be uploaded.
 
   stamp_test_build.py --tree DIR (--n N | --auto)
   stamp_test_build.py --repo DIR --out DIR --package caramos-ota [--package caramos-desktop] (--n N | --auto)

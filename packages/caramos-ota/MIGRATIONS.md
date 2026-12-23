@@ -216,6 +216,11 @@ Sau đó:
 - Nếu bước đó chạy lúc khởi động thì cờ `boot-update-pending` được xóa. Cờ này đếm số lần khởi động: để lại thì lần khởi
   động nào cũng hiện màn hình cập nhật, và sau ba lần máy sẽ thôi không tự cập nhật bản đó nữa.
 
+Bước chuyển máy sang các gói (`…_hand_over_to_packages`) có đường riêng lúc khởi động, vì các gói của nó đã được tải về
+từ hôm trước. Khi chỉ còn bước này, hoặc khi nó đã bắt đầu mà bị cắt ngang, `boot_run()` chạy riêng nó, không cần mạng:
+`caramos-ota --upgrade --yes --unattended --offline`, rồi `caramos-ota-update --only <ID>`. Nếu nó đã bắt đầu thì các
+migration khác chỉ chạy sau khi nó xong. Không migration nào khác dùng `--offline`.
+
 Hai trường hợp riêng, hiện chỉ bước bàn giao sang gói (`caramos_ota_update/handover_step.py`) dùng:
 
 - **Từ chối.** Máy này không làm được bước đó và chưa có gì bị đổi: raise `MigrationRefused` cùng lý do. Các migration
@@ -346,7 +351,7 @@ Release mới là lúc duy nhất cung cấp product version:
 
 ```bash
 cd packages/caramos-ota
-make release VERSION=x.y.z
+make prepare-release VERSION=x.y.z
 ```
 
 Không hardcode target release vào manifest, docs test local, hoặc script validate.

@@ -22,8 +22,9 @@ import zipfile
 from pathlib import Path
 from unittest import mock
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 MENU_SCRIPT = ROOT / "usr/share/caramos-ota/nemo-menu/caramos-nemo-menu"
 TEMPLATES_SCRIPT = ROOT / "usr/share/caramos-ota/nemo-menu/caramos-templates"
 TEMPLATES = ROOT / "usr/share/caramos-ota/templates"
@@ -518,9 +519,8 @@ class PackagingTests(unittest.TestCase):
             lines = (ROOT / "usr/lib/systemd/user" / unit).read_text(encoding="utf-8").splitlines()
             self.assertEqual(expected, [line for line in lines if line.startswith("ConditionPathExists=")], unit)
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "the source package has no config/")
     def test_new_installs_get_the_folder_tree(self) -> None:
-        override = REPO / "config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override"
+        override = iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override"
         parser = configparser.ConfigParser(interpolation=None, strict=False)
         parser.read(override, encoding="utf-8")
         self.assertEqual("'tree'", parser["org.nemo.window-state"]["side-pane-view"])

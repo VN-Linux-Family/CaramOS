@@ -275,6 +275,15 @@ packages/
 ├── caram-os-demo/
 │   ├── debian/
 │   └── ...
+├── caramos-convert/
+│   ├── README.md
+│   ├── Makefile
+│   ├── apt/
+│   ├── data/
+│   ├── debian/
+│   ├── src/
+│   ├── support/
+│   └── tests/
 ├── caramos-gtk-trim/
 │   ├── Makefile
 │   ├── data/
@@ -350,6 +359,16 @@ Workflow không commit và không đưa gì lên PPA. Khi có issue báo dựng 
 4. Thêm một migration mới trong `caramos-ota` gọi `upgrade_to(context, VERSION)` của `20261126120000_computer_lab_veyon_4_11`, như `20261205100000_computer_lab_veyon_4_11_6`, để máy Phòng máy tự lên bản này, rồi phát hành `caramos-ota`. Không có migration thì bản mới chỉ hiện trong Trình quản lý cập nhật.
 
 Issue báo không qua sẽ ghi bước bị dừng và phần cuối nhật ký. Sửa gói xong thì chạy lại workflow bằng tay (Run workflow, nhập version). Trên máy mình, `make check-upstream` làm đúng bước kiểm tra đó.
+
+### `caramos-convert/`
+
+Biến máy Linux Mint 22.x (Cinnamon hoặc Xfce) thành CaramOS mà không cần cài lại máy, từ CaramOS 1.7.0. Người dùng tải
+file `.deb` từ trang CaramOS; gói không lên PPA, vì máy Mint chưa có PPA của CaramOS. Máy không chuyển được thì gói từ
+chối trước khi ghi bất cứ thứ gì. Đang làm, chưa phát hành. Test: `make test`; dựng: `make deb`.
+
+Tài liệu chi tiết:
+
+- [caramos-convert/README.md](./caramos-convert/README.md)
 
 ### `caramos-gtk-trim/`
 
@@ -592,7 +611,7 @@ sudo caramos-ota-update --target 1.0.2 --dry-run
 
 Kỳ vọng:
 
-- `--check` không cài package.
+- `--check` không chạy migration, không cài gói CaramOS mới; caramos-ota và các gói CaramOS đã có trên máy thì có nâng.
 - `--dry-run` không sửa hệ thống.
 - Nếu không phải CaramOS, fail closed.
 - Nếu migration index lỗi, fail closed và log rõ lỗi.
@@ -671,7 +690,8 @@ gói. Vì vậy bản mới của một gói lẻ tới máy người dùng cùn
   `UNRELEASED`: sửa thì giữ nguyên `VERSION` trong `Makefile`. Người chuẩn bị bản phát hành nâng `VERSION`; trước đó
   bước gắn tag không cho qua. `make print-version` của ba thư mục này in số đang dùng.
 - Số trên PPA mà cao hơn số trong git thì `prepare-release` dừng và in cả hai số: ai đó đã đưa lên một bản không có
-  trong git.
+  trong git. Đưa bản đó vào git trước, với đúng số ấy hoặc số cao hơn (mục changelog; `VERSION` trong `Makefile` với
+  `fcitx5/`, `opensc/` và `veyon/`), rồi chạy lại `prepare-release`.
 
 ---
 
@@ -684,7 +704,7 @@ gói. Vì vậy bản mới của một gói lẻ tới máy người dùng cùn
 - Không tự thêm PPA trong OTA; PPA/keyring phải đến từ ISO.
 - Không tải `.deb` thủ công từ manifest.
 - Không chạy script từ Internet.
-- Không auto-install từ systemd timer.
+- Lần kiểm hằng ngày chỉ động tới những gì đã có trên máy: caramos-ota, App Center, các gói CaramOS, bộ giao diện của CaramOS Looks, bản cập nhật Zalo đang chờ và WPS Office cài dở. Migration đi đường riêng (mục 2 của [caramos-ota/README.md](./caramos-ota/README.md)).
 - Luôn test trong VM/snapshot trước khi release.
 
 ---
@@ -698,7 +718,7 @@ gói. Vì vậy bản mới của một gói lẻ tới máy người dùng cùn
 - [ ] `dpkg-buildpackage -us -uc -b` pass.
 - [ ] `.deb` chứa `caramos-ota`, `caramos-ota-notifier`, `caramos-ota-update`.
 - [ ] Cài local `.deb` trong VM pass.
-- [ ] `caramos-ota --check` không tự cài package.
+- [ ] `caramos-ota --check` không chạy migration, không cài gói CaramOS mới, không nâng gói quá số trong danh sách của bản.
 - [ ] `caramos-ota-update --dry-run` không sửa hệ thống.
 - [ ] Migration metadata `release` trỏ tới version có migration tương ứng.
 - [ ] Offline/migration-local manifest vẫn parse được.

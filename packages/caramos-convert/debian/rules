@@ -1,0 +1,19 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+# Every test needs the fake root of packages/caramos-desktop/tests, which this source tree does not have: `make test`
+# runs them in a checkout, against the built package.
+override_dh_auto_test:
+
+# The preinst runs before the package is unpacked, so the support check is put into it.
+override_dh_installdeb:
+	dh_installdeb -DSUPPORT=@support/support.sh
+
+# Debian's dpkg reads zstd, Ubuntu's default, only since 1.21.18: the refusal has to reach LMDE 5 too.
+override_dh_builddeb:
+	dh_builddeb -- -Zxz
+
+# No snippets: they would stop the unit when the package goes, and it is the unit that removes the package at the end.
+# The unit has nothing to enable, and the postinst starts it.
+override_dh_installsystemd:

@@ -1,8 +1,9 @@
 # Every way to cut a dpkg call short while CaramOS's packages divert files of other packages
-# (packages/caramos-desktop/lib/divert.sh) and patch them (lib/patches.sh): dpkg killed before each command, and each
-# command failing, for every call that dpkg can make of the scripts, with what a person or the next update may do after
-# it. `make test` in pr-checks.yml runs ten of these sweeps for every pull request (seven of test_divert, three of
-# test_patches); all of them take too long for that, so they run only when something that they test changes.
+# (packages/caramos-desktop/lib/divert.sh), patch them (lib/patches.sh) and give them back (lib/patched.sh): dpkg killed
+# before each command, and each command failing, for every call that dpkg can make of the scripts, with what a person or
+# the next update may do after it. `make test` in pr-checks.yml runs ten of these sweeps for every pull request (seven
+# of test_divert, three of test_patches); all of them take too long for that, so they run only when something that they
+# test changes.
 # The same for the name of the system, which caramos-branding diverts (test_identity, with the built packages): three of
 # its sweeps run for every pull request.
 name: diversion sweeps
@@ -14,7 +15,8 @@ on:
       - .github/workflows/diversion-sweeps.yml
       - packages/caramos-desktop/lib/common.sh
       - packages/caramos-desktop/lib/divert.sh
-      - packages/caramos-desktop/lib/originals.sh   # divert.sh asks it which file a person has fixed
+      - packages/caramos-desktop/lib/originals.sh   # the scripts of a .replace line call it
+      - packages/caramos-desktop/lib/patched.sh
       - packages/caramos-desktop/lib/patches.sh
       - packages/caramos-desktop/tools/maintscripts.py   # writes the calls that the sweeps' packages run
       - packages/caramos-desktop/tests/fakepkg.py
@@ -37,6 +39,7 @@ on:
       - packages/caramos-desktop/lib/common.sh
       - packages/caramos-desktop/lib/divert.sh
       - packages/caramos-desktop/lib/originals.sh
+      - packages/caramos-desktop/lib/patched.sh
       - packages/caramos-desktop/lib/patches.sh
       - packages/caramos-desktop/tools/maintscripts.py
       - packages/caramos-desktop/tests/fakepkg.py

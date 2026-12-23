@@ -67,7 +67,7 @@ def run_script(text: str, *args: str, **env: str) -> subprocess.CompletedProcess
         script.flush()
         return subprocess.run(
             ["sh", script.name, *args],
-            env={"PATH": os.environ["PATH"], "DPKG_ROOT": "", **env},
+            env={"PATH": os.environ["PATH"], "DPKG_ROOT": "", "DPKG_MAINTSCRIPT_PACKAGE": "p", **env},
             capture_output=True,
             text=True,
             check=False,
@@ -129,6 +129,8 @@ RECORDING_LIB = {
             "caramos_line_back",
             "caramos_patches_apply",
             "caramos_patches_release",
+            "caramos_patched_changed",
+            "caramos_patched_withdraw",
         )
     )
 }
@@ -188,9 +190,12 @@ class ComposeTests(SourceCase):
         scripts = self.compose(self.everything())
         self.assertEqual(sorted(scripts), sorted(SCRIPTS))
 
-        keep = "caramos_diversions_keep /usr/share/h1 /usr/share/h2 /etc/r1 /usr/share/x/b.js /usr/share/x/c.js"
+        targets = "/usr/share/h1 /usr/share/h2 /etc/r1 /usr/share/x/b.js /usr/share/x/c.js"
         diversions = [
-            keep,
+            # What an older version had goes back before anything of this one is made: first the patched files, which
+            # are recorded in their order.
+            f"caramos_patched_changed {targets}",
+            f"caramos_diversions_keep {targets}",
             "caramos_hide /usr/share/h1 owner-h ",
             "caramos_hide /usr/share/h2 owner-h local",
             "caramos_replace /etc/r1 owner-1|owner-2 /etc/own/r1 ",
@@ -218,7 +223,8 @@ class ComposeTests(SourceCase):
         adopt_postrm = ["caramos_adopt_postrm /etc/a", "caramos_adopt_postrm /etc/dconf/db/local.d/50-x"]
         originals = [f"caramos_put_back /etc/o1 owner-o - {SHA_X}"]
         patches = ["caramos_patches_apply "]
-        release = "caramos_patches_release clock /usr/share/x/b.js /usr/share/x/c.js"
+        # With the record of the patched files, and for a computer without it.
+        release = ["caramos_patched_withdraw ", "caramos_patches_release clock /usr/share/x/b.js /usr/share/x/c.js"]
 
         def fragments(script: str, *args: str) -> list[str]:
             event = f"{args[0]} {args[1] if len(args) > 1 else ''}"
@@ -257,20 +263,17 @@ class ComposeTests(SourceCase):
                 ("postinst", (event, "x"), [*patches, *before("postinst", event, "x")])
                 for event in ("triggered", "abort-deconfigure", "abort-upgrade")
             ],
-            ("prerm", ("remove",), [*after("prerm", "remove"), release, undivert]),
+            ("prerm", ("remove",), [*after("prerm", "remove"), *release, undivert]),
             *[
                 ("prerm", (event, "2"), after("prerm", event, "2"))
                 for event in ("upgrade", "failed-upgrade", "deconfigure")
             ],
             *[
-                ("postrm", (event,), [*after("postrm", event), *adopt_postrm, release, undivert])
-                for event in ("remove", "purge", "abort-install")
+                ("postrm", args, [*after("postrm", *args), *adopt_postrm, *release, undivert])
+                for args in (("remove",), ("purge",), ("abort-install",), ("disappear", "other", "2"))
             ],
             ("postrm", ("abort-upgrade", "2"), [*after("postrm", "abort-upgrade", "2"), *adopt_postrm]),
-            *[
-                ("postrm", (event, "2"), after("postrm", event, "2"))
-                for event in ("upgrade", "failed-upgrade", "disappear")
-            ],
+            *[("postrm", (event, "2"), after("postrm", event, "2")) for event in ("upgrade", "failed-upgrade")],
         ]
         for script, args, expected in table:
             with self.subTest(script=script, args=args):
@@ -288,12 +291,14 @@ class ComposeTests(SourceCase):
             ("caramos_edition_guard", "preinst", ("install",)),
             ("caramos_adopt_preinst", "preinst", ("upgrade", "1")),
             ("caramos_adopt_postinst", "postinst", ("configure",)),
+            ("caramos_patched_changed", "postinst", ("configure",)),
             ("caramos_diversions_keep", "postinst", ("configure",)),
             ("caramos_hide", "postinst", ("configure",)),
             ("caramos_replace", "postinst", ("configure",)),
             ("caramos_put_back", "postinst", ("configure",)),
             ("caramos_line_back", "postinst", ("configure",)),
             ("caramos_patches_apply", "postinst", ("triggered", "x")),
+            ("caramos_patched_withdraw", "prerm", ("remove",)),
             ("caramos_patches_release", "prerm", ("remove",)),
             ("caramos_patches_release", "postrm", ("purge",)),
             ("caramos_undivert_all", "prerm", ("remove",)),
@@ -319,7 +324,13 @@ class ComposeTests(SourceCase):
         # The .caramos-new of an originals or line-back target: a kill between the copy and the rename leaves it.
         scripts = self.compose(self.everything())
         root = self.tmp / "root"
-        for event, gone in (("remove", True), ("purge", True), ("abort-install", True), ("abort-upgrade", False)):
+        for event, gone in (
+            ("remove", True),
+            ("purge", True),
+            ("disappear", True),
+            ("abort-install", True),
+            ("abort-upgrade", False),
+        ):
             with self.subTest(event=event):
                 left = [self.write(f"root/etc/{name}.caramos-new", "") for name in ("o1", "default/g")]
                 self.write("root/etc/o1", "the owner's")
@@ -338,6 +349,7 @@ class ComposeTests(SourceCase):
             ("postinst", ("triggered", "x"), False),
             ("postrm", ("remove",), True),
             ("postrm", ("purge",), True),
+            ("postrm", ("disappear", "other", "2"), True),
             ("postrm", ("upgrade", "2"), False),
         ):
             with self.subTest(script=script, args=args):
@@ -422,13 +434,60 @@ class ComposeTests(SourceCase):
                 result = run_script(script, "configure")
                 self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
 
+    def test_own_file_shipped_one_version_longer_than_its_line(self) -> None:
+        # dpkg deletes the files that version 2 no longer has when it unpacks it; the link to one of them goes only when
+        # version 2 is configured.
+        line = {"20-a.replace": "/etc/issue base-files /usr/lib/p/issue\n"}
+        table = "data/own-files.tsv"
+
+        def mistakes(row: str | None, *, areas: dict[str, str], shipped: bool, version: str = "1.7.1") -> str:
+            folder = self.source(areas, shipped={"/usr/lib/p/issue": "own"} if shipped else {})
+            changelog = f"p ({version}) noble; urgency=medium\n\n  * x\n"
+            (folder / "debian/changelog").write_text(changelog, encoding="utf-8")
+            (folder / table).unlink()
+            if row is not None:
+                (folder / table).write_text(f"# x\n{row}", encoding="utf-8")
+            try:
+                self.compose(folder)
+            except maintscripts.MaintscriptError as error:
+                return str(error)
+            return ""
+
+        row = "p\t/etc/issue\t/usr/lib/p/issue\t{}\n".format
+        self.assertEqual(mistakes(row("-"), areas=line, shipped=True), "")
+        # The next version without the line: the table remembers it.
+        said = mistakes(row("-"), areas={}, shipped=True, version="1.7.1~test2-0caramos1")
+        self.assertRegex(said, rf"^{table}:2: no \.replace line puts /usr/lib/p/issue at /etc/issue.* write 1\.7\.1 in")
+        for version in ("1.7.1", "1.7.1~test2-0caramos1", "1.7.1-0caramos2"):
+            self.assertEqual(mistakes(row("1.7.1"), areas={}, shipped=True, version=version), "")
+            said = mistakes(row("1.7.1"), areas={}, shipped=False, version=version)
+            self.assertRegex(said, rf"^{table}:2: ship /usr/lib/p/issue in 1\.7\.1 too: ")
+        for version in ("1.7.1.1", "1.7.2-0caramos1"):
+            self.assertEqual(mistakes(row("1.7.1"), areas={}, shipped=False, version=version), "")
+        # A new line, another own file in a line, and rows that are not right.
+        new = f"debian/p.d/20-a.replace:1: add this row to {table}, with tabs: p /etc/issue /usr/lib/p/issue -"
+        self.assertEqual(mistakes("", areas=line, shipped=True), new)
+        said = mistakes(row("-").replace("lib/p/", "lib/p/old-"), areas=line, shipped=True).splitlines()
+        self.assertEqual([said[0].partition(": no .replace line")[0], *said[1:]], [f"{table}:2", new])
+        self.assertIn("has the line: write -", mistakes(row("1.7.1"), areas=line, shipped=True))
+        self.assertIn("write <package>TAB", mistakes(row("-") + "p /etc/issue /x -\n", areas=line, shipped=True))
+        self.assertIn("the table is missing", mistakes(None, areas=line, shipped=True))
+        self.assertEqual(mistakes(None, areas={}, shipped=True), "")
+        # One that a script makes, such as /etc/caramos/identity/issue: dpkg never deletes it.
+        self.assertEqual(mistakes(None, areas=line, shipped=False), "")
+        self.assertEqual(mistakes("", areas=line, shipped=False), "")
+        # Another package's row.
+        self.assertEqual(mistakes("q" + row("-")[1:], areas={}, shipped=False), "")
+
     def test_old_diversions_undone_without_a_line(self) -> None:
         # Version 2 declares no diversion any more: what version 1 diverted must still go, at the upgrade and at the
         # removal, so every package has these calls.
         scripts = self.compose(self.source({}, lib=RECORDING_LIB))
-        self.assertEqual(run_script(scripts["postinst"], "configure", "1").stdout, "caramos_diversions_keep \n")
-        self.assertEqual(run_script(scripts["prerm"], "remove").stdout, "caramos_undivert_all \n")
-        self.assertEqual(run_script(scripts["postrm"], "purge").stdout, "caramos_undivert_all \n")
+        changed = "caramos_patched_changed \ncaramos_diversions_keep \n"
+        gone = "caramos_patched_withdraw \ncaramos_undivert_all \n"
+        self.assertEqual(run_script(scripts["postinst"], "configure", "1").stdout, changed)
+        self.assertEqual(run_script(scripts["prerm"], "remove").stdout, gone)
+        self.assertEqual(run_script(scripts["postrm"], "purge").stdout, gone)
 
     def test_fragment_runs_in_its_own_shell(self) -> None:
         first = 'x=from-a\nif [ "$1" = configure ]; then echo a; exit 0; fi\necho not-reached'
@@ -472,13 +531,13 @@ class ComposeTests(SourceCase):
         real = {path.name: defined(path.read_text(encoding="utf-8")) for path in LIB.glob("*.sh")}
         scripts = self.compose(self.source({}))
         self.assertTrue(real["edition.sh"] <= defined(scripts["preinst"]))
-        for name in ("adopt.sh", "divert.sh", "originals.sh", "patches.sh"):
+        for name in ("adopt.sh", "divert.sh", "originals.sh", "patched.sh", "patches.sh"):
             self.assertFalse(real[name] & defined(scripts["preinst"]), name)
-        for name in ("adopt.sh", "edition.sh", "patches.sh"):
+        for name in ("adopt.sh", "edition.sh", "originals.sh", "patches.sh"):
             self.assertFalse(real[name] & defined(scripts["postinst"]), name)
-        # Diversions are in every other script, and divert.sh needs a function of originals.sh.
+        # What an older version diverted or patched can go back in every other script.
         for script in ("postinst", "prerm", "postrm"):
-            self.assertTrue(real["divert.sh"] | real["originals.sh"] <= defined(scripts[script]), script)
+            self.assertTrue(real["divert.sh"] | real["patched.sh"] <= defined(scripts[script]), script)
         # A function that a fragment calls.
         scripts = self.compose(self.source({"20-a.preinst": "caramos_put_back /etc/x owner - \n"}))
         self.assertTrue(real["originals.sh"] <= defined(scripts["preinst"]))
@@ -950,14 +1009,16 @@ class PayloadTests(SourceCase):
         leftovers = folder / "data/leftovers"
         leftovers.mkdir()
         (leftovers / "README").write_text("how\n", encoding="utf-8")
-        (leftovers / "30-b.txt").write_text("/etc/b  # moved to /usr\n", encoding="utf-8")
-        text = "# the boot screen\n\n/etc/a/x  # gone\n/etc/a/  # empty then"
+        (leftovers / "30-b.txt").write_text("# when: xfce\n/etc/b  # moved to /usr\n", encoding="utf-8")
+        text = "# the boot screen\n# when: always\n\n/etc/a/x  # gone\n# when: unnamed\n/etc/a/  # empty then"
         (leftovers / "20-a.txt").write_text(text, encoding="utf-8")
         maintscripts.payload(folder, self.BINARY, self.tree(folder))
         shipped = self.tree(folder) / "usr/share/caramos/adoption"
+        # The conditions go with the paths, and each list says where it begins (plan-phase-4b.md, Task 6).
         self.assertEqual(
             (shipped / "leftovers.txt").read_text(encoding="utf-8"),
-            "/etc/a/x  # gone\n/etc/a/  # empty then\n/etc/b  # moved to /usr\n",
+            "# list: 20-a\n# when: always\n/etc/a/x  # gone\n# when: unnamed\n/etc/a/  # empty then\n"
+            "# list: 30-b\n# when: xfce\n/etc/b  # moved to /usr\n",
         )
         for name in ("known-checksums.tsv", "old-defaults.json"):
             self.assertEqual((shipped / name).read_bytes(), (folder / "data" / name).read_bytes())
@@ -978,6 +1039,8 @@ class PayloadTests(SourceCase):
             ("20-a.txt", "etc/a  # x\n", "<target path>"),
             ("a.txt", "/etc/a  # x\n", "<NN>-<area>.txt"),
         ):
+            if name != "a.txt":
+                text = f"# when: always\n{text}"
             with self.subTest(text=text):
                 (folder / "data/old-defaults.json").write_text("{}\n", encoding="utf-8")
                 for path in leftovers.iterdir():
@@ -985,8 +1048,67 @@ class PayloadTests(SourceCase):
                 (leftovers / name).write_text(text, encoding="utf-8")
                 with self.assertRaises(maintscripts.MaintscriptError) as caught:
                     maintscripts.payload(folder, self.BINARY, self.tree(folder))
-                self.assertTrue(str(caught.exception).startswith(f"data/leftovers/{name}:1: "), caught.exception)
+                line = 1 if name == "a.txt" else 2
+                self.assertTrue(str(caught.exception).startswith(f"data/leftovers/{name}:{line}: "), caught.exception)
                 self.assertIn(says, str(caught.exception))
+
+    def test_a_list_without_a_condition_is_refused(self) -> None:
+        # Read without its condition, a line of a second desktop's list would take that desktop's files away.
+        folder = self.source({}, checksums={"/etc/a": [SHA_X]})
+        (folder / "data/old-defaults.json").write_text("{}\n", encoding="utf-8")
+        leftovers = folder / "data/leftovers"
+        leftovers.mkdir()
+        for text, line, says in (
+            ("/etc/a  # x\n", 1, "# when: <word>"),
+            ("# the old files\n\n/etc/a  # x\n# when: always\n", 3, "# when: <word>"),
+            ("# when: sometimes\n/etc/a  # x\n", 1, "sometimes"),
+            ("# when:always\n/etc/a  # x\n", 1, "# when: <word>"),
+            ("# when: always xfce\n/etc/a  # x\n", 1, "# when: <word>"),
+            ("# when: always\n# list: 20-b\n/etc/a  # x\n", 2, "# list:"),
+        ):
+            with self.subTest(text=text):
+                (leftovers / "20-a.txt").write_text(text, encoding="utf-8")
+                with self.assertRaises(maintscripts.MaintscriptError) as caught:
+                    maintscripts.payload(folder, self.BINARY, self.tree(folder))
+                self.assertTrue(str(caught.exception).startswith(f"data/leftovers/20-a.txt:{line}: "),
+                                caught.exception)
+                self.assertIn(says, str(caught.exception))
+        # A comment that only mentions the word is a comment.
+        (leftovers / "20-a.txt").write_text("# when the boot screen changed\n# when: always\n/etc/a  # x\n",
+                                            encoding="utf-8")
+        maintscripts.payload(folder, self.BINARY, self.tree(folder))
+
+    def test_the_conditions_are_shipped(self) -> None:
+        # The real lists, as caramos-settings-common ships them: every path with the condition that the plan gives its
+        # list (plan-phase-4b.md, Task 6, the table of words).
+        shipped = maintscripts._leftovers(PACKAGE_DIR)
+        words: dict[str, str] = {}
+        area = word = ""
+        for text in shipped.splitlines():
+            if text.startswith("# list: "):
+                area, word = text.removeprefix("# list: "), ""
+            elif text.startswith("# when: "):
+                word = text.removeprefix("# when: ")
+            else:
+                self.assertTrue(area and word, text)
+                words[text.split("  #")[0]] = f"{area} {word}"
+        found: dict[str, int] = {}
+        for value in words.values():
+            found[value] = found.get(value, 0) + 1
+        self.assertEqual(found, {
+            "20-boot always": 143, "20-cinnamon-code always": 2, "30-cinnamon-spices cinnamon": 181,
+            "30-defaults always": 2, "30-greeter always": 1, "35-input-method always": 1, "35-input-method unnamed": 2,
+            "40-cinnamon-session cinnamon": 11, "40-cinnamon-session no-cinnamon": 3, "40-system always": 2,
+            "40-xfce-defaults xfce": 27, "50-menu always": 32, "50-menu unnamed": 2,
+            "60-live-session always": 4,
+        })
+        autostart = "/etc/xdg/xdg-cinnamon/autostart"
+        self.assertEqual(sorted(path for path, value in words.items() if value.endswith(" no-cinnamon")), [
+            f"{autostart}/mintupdate.desktop", f"{autostart}/org.gnome.Evolution-alarm-notify.desktop",
+            f"{autostart}/print-applet.desktop"])
+        self.assertEqual(sorted(path for path, value in words.items() if value.endswith(" unnamed")), [
+            "/usr/local/bin/caramos-fcitx5-lotus-enable", "/usr/local/libexec/caramos-blueman-applet",
+            "/usr/local/libexec/caramos-evolution-alarm-notify", "/usr/local/sbin/caramos-fcitx5-lotus-system-enable"])
 
 
 class BuiltWithDebhelperTests(unittest.TestCase):

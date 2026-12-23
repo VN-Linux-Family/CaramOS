@@ -3,10 +3,11 @@ name: PR checks
 # The fast checks every pull request needs (a few minutes): the caramos-ota tests and migrations, its .deb built as
 # root the way the ISO build makes it, the same package built the way Launchpad's PPA builder does, the
 # caramos-desktop packages built that way too and checked with lintian, then installed and purged in a fake root
-# without root, the App Center tests as root, the .debs of the other packages that the pull request changes, the
-# tools/qa, tools/build, tools/lunar and tools/release tests, and a syntax check of the build scripts. The check of
-# every CaramOS change to Cinnamon's files against Mint's newest Cinnamon (CIN-01) runs once a day from main's
-# cinnamon-patches.yml, not here: a Mint mirror outage turned every pull request red (owner, 21/12).
+# without root, the App Center tests as root, the .debs of the other packages that the pull request changes,
+# caramos-convert's tests in a fake root, the tools/qa, tools/build, tools/lunar and tools/release tests, and a syntax
+# check of the build scripts. The check of every CaramOS change to Cinnamon's files against Mint's newest Cinnamon
+# (CIN-01) runs once a day from main's cinnamon-patches.yml, not here: a Mint mirror outage turned every pull request
+# red (owner, 21/12).
 # The two ISO builds (build.yml, about 10 minutes each) run after the merge, on main, and on every release tag. Before
 # a release tag, the latest ISO builds of main must be green (AGENTS.md, CI/CD).
 # The checks also run for pull requests into, and pushes to, caramos-1.7-packages, the long-lived 1.7.0 branch
@@ -163,7 +164,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [caramos-business, caramos-gtk-trim, caramos-ky-so, xfce4-caramos-plugin]
+        package: [caramos-business, caramos-convert, caramos-gtk-trim, caramos-ky-so, xfce4-caramos-plugin]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -171,9 +172,9 @@ jobs:
           fetch-depth: 2
       - name: Does this pull request change ${{ matrix.package }}?
         id: change
-        # These four packages take 24 minutes of runner time together and most pull requests touch none of them. What
+        # These packages take 24 minutes of runner time together and most pull requests touch none of them. What
         # this job does reads nothing outside their own folder. A pull request that changes neither the folder nor
-        # this file ends here, green; a push to main or caramos-1.7-packages always builds all four. A git error
+        # this file ends here, green; a push to main or caramos-1.7-packages always builds them all. A git error
         # builds too.
         env:
           PACKAGE: ${{ matrix.package }}
@@ -214,6 +215,24 @@ jobs:
           name: ${{ matrix.package }}-deb
           path: packages/${{ matrix.package }}/build/${{ matrix.package }}_*.deb
           retention-days: 7
+
+  convert:
+    name: caramos-convert in a fake root, without root
+    runs-on: ubuntu-24.04
+    # The tests take under a minute, the rest is apt; a test or an apt mirror that hangs must not hold it for 6 hours.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools
+        # fakeroot, strace: the fake root of packages/caramos-desktop/tests. gpg: the fingerprint of Lotus's key.
+        # gpg-agent: the key that signs the small apt repositories of the tests.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot gpg \
+            gpg-agent python3 strace
+      - name: Build the .deb, install and purge it in a fake root, the refusals (make test)
+        # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
+        run: make -C packages/caramos-convert test
 
   # Also runs the tests of tools/build (the stamping of branch builds), whose test_stamped_tree_mirrors_repo checks the
   # stamped tree against this checkout, so a new top-level folder cannot be left out of it.

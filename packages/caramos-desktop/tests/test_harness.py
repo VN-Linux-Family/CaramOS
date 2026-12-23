@@ -688,12 +688,14 @@ class NeedrestartLinesTests(unittest.TestCase):
 
     HOOK_LINES = (
         "mkdir: cannot create directory '/run/needrestart': Permission denied",
+        "mkdir: cannot create directory ‘/run/needrestart’: Permission denied",
         "touch: cannot touch '/run/needrestart/unpacked': Permission denied",
         "touch: cannot touch '/run/needrestart/errored': No such file or directory",
     )
     OTHER_LINES = (
         "touch: cannot touch '/run/needrestart.conf': Permission denied",
         "touch: cannot touch '/run/other/unpacked': Permission denied",
+        "mkdir: cannot create directory ‘/run/needrestart.d’: Permission denied",
         "rm: cannot remove '/run/needrestart/unpacked': Permission denied",
         "p: touch: cannot touch '/run/needrestart/unpacked': Permission denied",
     )

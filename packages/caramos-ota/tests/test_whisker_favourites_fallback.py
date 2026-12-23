@@ -12,11 +12,12 @@ from pathlib import Path
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 MIGRATION_ID = "20261210200000_whisker_favourites_fallback"
 migration = importlib.import_module(f"caramos_ota_update.migrations.{MIGRATION_ID}.migration")
-REPO = Path(__file__).resolve().parents[3]
-CARAMOS_RC = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc"
-ISO_FALLBACK = REPO / "config/includes.chroot.xfce/etc/xdg/xfce4/panel/whiskermenu-1.rc"
+CARAMOS_RC = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc"
+ISO_FALLBACK = iso_1x.XFCE / "etc/xdg/xfce4/panel/whiskermenu-1.rc"
 
 
 def rc_value(text: str, key: str) -> str | None:
@@ -38,7 +39,6 @@ class WhiskerFavouritesTests(unittest.TestCase):
     def run_it(self, dry_run: bool = False) -> None:
         migration.run(MigrationContext(dry_run=dry_run), self.target)
 
-    @unittest.skipUnless(CARAMOS_RC.is_file(), "the source package has no config/")
     def test_the_list_is_caramos_own(self) -> None:
         caramos = CARAMOS_RC.read_text(encoding="utf-8")
         self.assertEqual(rc_value(caramos, "favorites"), ",".join(migration.FAVORITES))

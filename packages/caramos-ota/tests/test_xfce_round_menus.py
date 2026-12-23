@@ -15,9 +15,11 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).parents[1]
 XFCE_SHARE = ROOT / "usr/share/caramos-ota/xfce"
-WHISKER_RC = ROOT.parents[1] / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc"
+WHISKER_RC = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc"
 migration = importlib.import_module("caramos_ota_update.migrations.20261120100500_xfce_round_menus.migration")
 
 # The menu's defaults in CaramOS 1.4.0.
@@ -81,9 +83,8 @@ class DefaultsTests(unittest.TestCase):
         self.assertTrue(new.startswith(WHISKER_1_4_0))
         self.assertIn("\nmenu-opacity=99\n", new)
         self.assertEqual(new, migration.defaults_with_opacity(new), "once")
-        if WHISKER_RC.is_file():  # the source package has no config/
-            # Then sort-categories=false (migration 20261216100200_whisker_caramos_first, its own test).
-            self.assertTrue(WHISKER_RC.read_text(encoding="utf-8").startswith(new))
+        # Then sort-categories=false (migration 20261216100200_whisker_caramos_first, its own test).
+        self.assertTrue(WHISKER_RC.read_text(encoding="utf-8").startswith(new))
 
     def test_an_opacity_under_100_stays(self) -> None:
         self.assertEqual("a=1\nmenu-opacity=80\n", migration.defaults_with_opacity("a=1\nmenu-opacity=80\n"))

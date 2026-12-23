@@ -1,0 +1,20 @@
+#!/bin/sh
+# Leaves /var/lib/caramos/before-caramos (the way back) and /var/log/caramos-convert.log: they are for the time after
+# this package.
+set -e
+
+case "$1" in
+    remove | purge)
+        # The unit file is gone. Not in a fake root or an image, whose systemd would be this computer's.
+        if [ -z "${DPKG_ROOT:-}" ] && [ -d "$DPKG_ROOT/run/systemd/system" ]; then
+            systemctl daemon-reload || true
+        fi
+        ;;
+esac
+if [ "$1" = purge ]; then
+    rm -rf -- "$DPKG_ROOT/var/cache/caramos-convert"
+fi
+
+#DEBHELPER#
+
+exit 0

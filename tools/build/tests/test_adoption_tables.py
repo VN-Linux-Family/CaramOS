@@ -563,18 +563,26 @@ class LeftoverTests(unittest.TestCase):
         self.assertEqual(adoption_tables.committed_leftover_mistakes(), [])
 
 
+# The releases whose ISOs have a seed in the pack.
+ISO_RELEASES = ("1.5.4", "1.6.0")
+
+
 class MS16Tests(unittest.TestCase):
     """TC-MS-16 on the committed files, with values that do not come from the generator."""
 
     def test_ms16_lotus_source(self) -> None:
-        hook = (REPO / "config/hooks/live/0150-fcitx5-lotus.hook.chroot").read_text()
-        line = re.search(r"^printf '([^']+)' \"\$CODENAME\" \"\$CODENAME\" > /etc/apt/sources.list.d/fcitx5-lotus.list$",
-                         hook, re.MULTILINE)
-        codename = re.search(r"^\s+CODENAME=(\w+)$", hook, re.MULTILINE)
-        self.assertTrue(line and codename)
-        content = line[1].replace("\\n", "\n") % (codename[1], codename[1])
-        self.assertIn("arch=amd64", content)
-        self.assertIn(sha256(content), table_rows()["/etc/apt/sources.list.d/fcitx5-lotus.list"])
+        # The hook of each ISO that has a seed: 1.7.0 no longer has it, its line comes with caramos-settings-common.
+        require_tools("git")
+        for release in ISO_RELEASES:
+            with self.subTest(release=release):
+                hook = git("show", f"v{release}:config/hooks/live/0150-fcitx5-lotus.hook.chroot").decode()
+                line = re.search(r"^printf '([^']+)' \"\$CODENAME\" \"\$CODENAME\" > "
+                                 r"/etc/apt/sources.list.d/fcitx5-lotus.list$", hook, re.MULTILINE)
+                codename = re.search(r"^\s+CODENAME=(\w+)$", hook, re.MULTILINE)
+                self.assertTrue(line and codename)
+                content = line[1].replace("\\n", "\n") % (codename[1], codename[1])
+                self.assertIn("arch=amd64", content)
+                self.assertIn(sha256(content), table_rows()["/etc/apt/sources.list.d/fcitx5-lotus.list"])
 
     def test_ms16_overlay_files(self) -> None:
         require_tools("git")
@@ -582,19 +590,21 @@ class MS16Tests(unittest.TestCase):
             (line.split("#", 1)[0].strip(), line.split("#", 1)[1].strip()) for line in
             (REPO / "docs/caramos-1.7-packages/research/takeover-paths.txt").read_text().splitlines()
             if line.startswith("/etc") and "#" in line) if comment == "overlay"}
-        checked, rows = 0, table_rows()
-        for overlay in ("config/includes.chroot", "config/includes.chroot.xfce"):
-            for entry in git("ls-tree", "-r", "-z", f"v1.5.4:{overlay}").decode().split("\0"):
+        checked, rows = dict.fromkeys(ISO_RELEASES, 0), table_rows()
+        for release, overlay in ((release, overlay) for release in ISO_RELEASES
+                                 for overlay in ("config/includes.chroot", "config/includes.chroot.xfce")):
+            for entry in git("ls-tree", "-r", "-z", f"v{release}:{overlay}").decode().split("\0"):
                 if not entry:
                     continue
                 mode, _, blob, name = entry.split(None, 3)
                 if f"/{name}" not in only_overlay:
                     continue
                 content = git("cat-file", "blob", blob)  # a link's blob is its target text, as S3 wants
-                with self.subTest(path=f"/{name}", overlay=overlay):
+                with self.subTest(path=f"/{name}", overlay=overlay, release=release):
                     self.assertIn(sha256(content), rows.get(f"/{name}", set()))
-                checked += 1
-        self.assertGreaterEqual(checked, 8)  # 8 on 22/12/2026: the overlay files under /etc that nothing else writes
+                checked[release] += 1
+        for release, count in checked.items():  # 8 in each: the overlay files under /etc that nothing else writes
+            self.assertGreaterEqual(count, 8, release)
 
     def test_ms16_migration_values(self) -> None:
         dconf = json.loads(DEFAULTS.read_text())["dconf"]

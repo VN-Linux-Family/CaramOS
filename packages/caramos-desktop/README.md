@@ -6,21 +6,47 @@ them over, so a machine becomes CaramOS by installing one package and stays Cara
 
 The design, the plan and the tests are in [docs/caramos-1.7-packages/](../../docs/caramos-1.7-packages/).
 
-The packages build and pass lintian, and phase 2 fills them; "How content gets into a package" below says how.
+The content of phase 2 is complete; "How content gets into a package" below says how to add more. Two tables have a row
+for everything of 1.x that the packages take over: `tests/data/coverage-2c.tsv` for the paths of both editions (phase
+2c), and `tests/data/coverage-2d.tsv` for the paths and the per-user defaults of Cinnamon and Xfce (phase 2d).
+`tests/test_coverage_2c.py` and `tests/test_coverage_2d.py` check each row against the built packages, and each file of
+the packages against the rows, so a new file needs a row. `tests/coverage_tables.py` is what both use.
 
 ## Packages
 
-One native source package, `caramos-desktop` (`Architecture: all`), builds six binary packages, all with the same
-version:
+CaramOS's desktop is seven packages from two sources. This one, `caramos-desktop` (native, `Architecture: all`), builds
+six of them, all with the same version:
 
 | Package | What it is |
 | --- | --- |
 | `caramos-desktop-cinnamon` | Metapackage that turns Linux Mint Cinnamon into CaramOS Cinnamon. |
 | `caramos-desktop-xfce` | Metapackage that turns Linux Mint Xfce into CaramOS Xfce. |
-| `caramos-settings-common` | System files CaramOS owns on both editions. |
-| `caramos-settings-cinnamon` | Cinnamon defaults. |
-| `caramos-settings-xfce` | Xfce defaults. |
-| `caramos-branding` | Name, boot splash, wallpapers, logos, fonts and themes. |
+| `caramos-settings-common` | What both editions share: the defaults of a new account, the input method, memory and services, Firefox's policies, the menu, the steps that run once per account. |
+| `caramos-settings-cinnamon` | Cinnamon defaults: CaramOS's changes to Cinnamon and Nemo as patch files, the Start menu, Weather and Blur Overview, the session's login entries and shortcuts. |
+| `caramos-settings-xfce` | Xfce defaults: panel, Whisker menu, the dock and the tray inside the panel, shortcuts, Nemo as the file manager. |
+| `caramos-branding` | The system's name, the boot menu and the boot screen, the login screen, logos and wallpapers. |
+
+The seventh, [`caramos-artwork`](../caramos-artwork/README.md), has the icons, the fonts, the pointer and the theme, more
+than 46,000 small files. It has a source and a version number of its own, so a release of CaramOS writes them again only
+when they change; `caramos-branding` depends on it.
+
+The areas both editions share, each with its fragments in `debian/<binary>.d/`:
+
+| Package | Area | What it has |
+| --- | --- | --- |
+| `caramos-branding` | `10-identity` | `os-release`, `lsb-release`, `issue`, `issue.net` and Mint's `info` as links into `/etc/caramos/identity/`, which caramos-ota writes |
+| | `20-boot` | `60_caramos.cfg` for the boot menu, the boot screen, and Mint's own files put back |
+| | `30-greeter` | the style of the login screen |
+| | `40-pictures` | logos, wallpapers, and `20-caramos.overwrite`, which keeps CaramOS's logo in every icon theme |
+| | `50-artwork` | the dependency on `caramos-artwork` |
+| `caramos-settings-common` | `10-seed`, `20-user-steps` | the ledger of migrations on a new machine, and what runs once per account |
+| | `30-defaults` | `gschema/20-common.override`, the dconf profile, `/etc/skel` |
+| | `35-input-method` | Fcitx 5 and Lotus: the package source with its key, the login entry, the unit |
+| | `40-system` | zram, `earlyoom`, and the units that CaramOS switches off once: three, on Xfce four |
+| | `45-firefox` | CaramOS's entries in Firefox's policies, next to those of others |
+| | `50-menu` | entries hidden from the menu, the default apps, the actions of Files, the question before "Uninstall" |
+| | `60-mintreport` | the patch of Mint's System Reports |
+| `caramos-desktop-cinnamon`, `caramos-desktop-xfce` | `10-apps`, `10-input-method` | the apps of each edition, as `Recommends`, and the input method |
 
 ## Xfce's defaults and what an administrator changed
 
@@ -48,7 +74,7 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | Put an own file in the place of another package's | `<area>.replace`: `<target path> <owner> <path of the own file> [local:.distrib]`; ship the own file at a path of its own, which stays the same in every later version | The original moves to `<target path>.distrib` and gets its owner's content back; the target becomes a relative link to the own file. If the own file does not exist, nothing changes. |
 | Put another package's original back | `<area>.originals`: `<target path> <owner>`, and reference copies at `/usr/share/caramos/originals/<Mint release>/<target path>` | Done by the postinst, when the drop-ins that replace the edit are in place. |
 | Take back one line CaramOS wrote into a file that a person or the installer may have edited | `<area>.line-back`: `<target path>TAB<the line now>TAB<the line to write>` | Only on the first install, and only when the file has exactly one such line. |
-| Fix a value in existing accounts | `payload/caramos-settings-common/usr/share/caramos/user-steps/<NNNN>-<scope>-<name>.py`, `<scope>` one of `all`, `cinnamon`, `xfce`; the number unique in the whole source | Run once per account. Every step ships in `caramos-settings-common`, so that a machine with both desktops runs both. |
+| Fix a value in existing accounts | `payload/caramos-settings-common/usr/share/caramos/user-steps/<NNNN>-<scope>-<name>.py`, `<scope>` one of `all`, `cinnamon`, `xfce`; the number unique in the whole source | Run once per account. Every step ships in `caramos-settings-common`, so that a machine with both desktops runs both. One of its first 20 lines is `# migration: <id>`, the migration of `caramos-ota` that has made the same change in **every** account of a 1.x computer, or `# migration: none` when there is none, when it changed only some accounts, or when its manifest has `desktops` (the other desktop records it as done without running it). The handover to the packages reads it: in the accounts of such a computer the steps run from the first one whose migration did not run there, or that says `none`. |
 | Own script code | `<area>.preinst`, `.postinst`, `.prerm`, `.postrm`: plain sh, `$1` and `$2` as dpkg gives them, no `#!` line | Each fragment runs in a subshell of its own, so its variables and an `exit 0` stay inside; a failed command fails the script. It does nothing for an argument it does not know: a package with a patch or a trigger also gets `triggered`. |
 | A dependency | `<area>.depends`, `<area>.recommends`: one relation per line | Joined into `${caramos:Depends}` and `${caramos:Recommends}`, which every stanza of `debian/control` holds. |
 | A trigger, a lintian override | `<area>.triggers`, `<area>.lintian-overrides` | Added to what debhelper wrote. |
@@ -109,6 +135,26 @@ path that stands in a variable or a list, because there it cannot tell a target 
 
 An installed script says where each part comes from: `# debian/<binary>.d/10-identity.replace:1, 2` stands above the
 calls made from those lines, `# lib/<name>.sh` above the functions of a library.
+
+### What a package needs from caramos-ota or caramos-artwork
+
+A package that uses something new of caramos-ota or `caramos-artwork` raises its floor to the version that brings it,
+for example `caramos-ota (>= 1.7.0.1~)`. The PPA gets `caramos-desktop` before caramos-ota, hours apart, and a person
+with `apt` then gets it first; with the floor the six packages wait for caramos-ota.
+
+**The same floor goes into `caramos-settings-common`**, which all the others need at their own version. With the floor
+in `caramos-branding` alone, `apt-get dist-upgrade` takes the new `caramos-settings-common` and removes
+`caramos-branding` and the metapackage. `tests/test_half_release.py` (`FloorTests`, in `make test`) is red when
+`caramos-settings-common` lacks a floor that another package has.
+
+The test knows the two floors of the table. A floor on another package of the PPA (`fcitx5`, `caramos-business`) in one
+package alone has the same effect: `apt-get dist-upgrade` removes the metapackage until that version is there. So it goes
+into `caramos-settings-common` as well, or it stays out.
+
+| Floor on | Where it is written |
+|---|---|
+| caramos-ota | `debian/control`, in every stanza that has it |
+| `caramos-artwork` | `debian/caramos-branding.d/50-artwork.depends` and `debian/caramos-settings-common.d/50-artwork.depends` |
 
 ### What the scripts do, in this order
 
@@ -227,13 +273,18 @@ but 127.0.0.1 are refused). Which part runs where:
 | `make test`, the PR check `desktop-scripts`, on every pull request | seven states: the set cut in `caramos-settings-common` (the PPA then has the next release) and between two packages (the same release); the meta cut, with a repair that fails; `pkexec` new and its library old; caramos-ota on hold, with the set cut; `caramos-business` cut in its first install; no network. And caramos-ota's frozen `Depends` |
 | the workflow `apt-repair.yml`, when caramos-ota's update code, the libraries or these tests change, and by hand (`workflow_dispatch`) before each release | all of them, about 45 states, with `CARAMOS_SWEEPS=all`; it fails when one is skipped |
 
-To run all of them here (about five minutes of processor time):
+`tests/test_half_release.py` uses the same system for the hours in which only a part of a release is on the PPA: after
+each upload of the chain it updates a 1.x computer, one of each edition built from packages and one from the new ISO,
+by the daily check, `apt-get upgrade` and `apt-get dist-upgrade`, and compares every installed package. It runs in
+`apt-repair.yml` only; `make test` runs just its check of the floors.
+
+To run all of both here (about nine minutes of processor time):
 
 ```sh
 make -C packages/caramos-desktop test-debs
 cd packages/caramos-desktop/tests
 CARAMOS_SWEEPS=all CARAMOS_DESKTOP_DEBS=../dist CARAMOS_OTA_DEB=$(echo ../dist/ota/*.deb) \
-  python3 -B -m unittest -v test_apt_repair
+  python3 -B -m unittest -v test_apt_repair test_half_release
 ```
 
 `make test` runs the test files side by side, one process per file (`tools/run_tests.py`: the longest files first, each

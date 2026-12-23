@@ -45,7 +45,8 @@ ENV_N = "CARAMOS_TEST_N"
 
 HEADER_RE = re.compile(r"^(?P<package>[a-z0-9][a-z0-9.+-]*) \((?P<version>[^()\s]+)\)( |$)", re.MULTILINE)
 TRAILER_RE = re.compile(r"^ -- (?P<maintainer>.+?>)  \S", re.MULTILINE)
-BASE_RE = re.compile(r"^(?P<base>\d+(?:\.\d+)+)-0caramos1$")
+# caramos-desktop may have been built again (-0caramos2, docs/release-version-tracking.md): the base stays.
+BASE_RE = re.compile(r"^(?P<base>\d+(?:\.\d+)+)-0caramos[1-9][0-9]*$")
 N_RE = re.compile(r"^(0|[1-9][0-9]*)$")
 
 
@@ -87,18 +88,19 @@ def real_version(changelog: Path) -> str:
 
 
 def base_version(desktop_changelog: Path) -> str:
-    """<base> of <base>-0caramos1, the first entry of caramos-desktop's changelog that is not a test entry."""
+    """<base> of <base>-0caramos<R>, the first entry of caramos-desktop's changelog that is not a test entry."""
     label = _label(desktop_changelog)
     try:
         version = real_version(desktop_changelog)
     except ValueError as error:
-        raise ValueError(f"cannot read the 1.7 version from {label} (<v>-0caramos1 on its first entry): {error}") \
+        raise ValueError(f"cannot read the 1.7 version from {label} (<v>-0caramos<R> on its first entry): {error}") \
             from error
     if "~" in version:
-        raise ValueError(f"the 1.7 version {version.removesuffix('-0caramos1')} in {label} already has a ~")
+        raise ValueError(f"the 1.7 version {version.partition('-')[0]} in {label} already has a ~")
     match = BASE_RE.fullmatch(version)
     if not match:
-        raise ValueError(f"cannot read the 1.7 version from {label} (<v>-0caramos1 on its first entry, not {version})")
+        raise ValueError(f"cannot read the 1.7 version from {label} (<v>-0caramos<R> on its first entry, not "
+                         f"{version})")
     return match["base"]
 
 

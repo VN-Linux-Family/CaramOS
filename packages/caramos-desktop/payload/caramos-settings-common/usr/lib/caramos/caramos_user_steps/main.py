@@ -71,8 +71,8 @@ def main(argv: list[str], *, root: Path = Path("/"), environ: Mapping[str, str] 
 
 
 def home_older(home: Path, root: Path, environ: Mapping[str, str]) -> bool:
-    """Whether the home holds CaramOS state dated before the handover's done marker (or the seeding): dconf's user
-    database or caramos-ota's queue of login actions, found where dconf (GLib) and caramos-ota look for them."""
+    """Whether the home holds CaramOS state dated before the handover or the seeding (accounts.reference_date): dconf's
+    user database or caramos-ota's queue of login actions, found where dconf (GLib) and caramos-ota look for them."""
     reference = reference_date(root)
     if reference is None:
         return False

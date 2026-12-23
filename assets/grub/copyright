@@ -12,6 +12,13 @@ License: GPL-3+
 Comment: The CaramOS logo in the middle of a black screen. packages/caramos-ota/tools/khe-frames.py makes it: it is the
  first frame of the boot screen caramos-khe, pixel for pixel.
 
+Files: select_c.png
+       select_w.png
+Copyright: 2026 Vietnam Linux Family
+License: GPL-3+
+Comment: The band behind the chosen entry of the menu and its left edge: plain orange, which make-background.py draws.
+ Both were first committed on 2026-12-02 by mrd9999 in commit 17108757.
+
 Files: *.pf2
 Copyright: 2003 Bitstream, Inc.
            2006 Tavmjong Bah (the glyphs from the Arev fonts, in DejaVu Sans and DejaVu Sans Bold)
@@ -27,10 +34,11 @@ Comment: DejaVu Sans, DejaVu Sans Bold and DejaVu Sans Mono, https://dejavu-font
 Files: background.png
 Copyright: unconfirmed
 License: unconfirmed
- Nobody has confirmed yet the source of this picture. make-background.py draws it from
- config/includes.chroot/usr/share/backgrounds/caramos/elegant-lotus-drawing-stockcake.jpg, whose name points to
- StockCake; no licence text or author was written down for that file. background.png was first committed on
- 2026-12-02 by mrd9999 in commit 17108757.
+ Nobody has confirmed yet the source of this picture. make-background.py draws it from the lotus drawing
+ elegant-lotus-drawing-stockcake.jpg, whose name points to StockCake; no licence text or author was written down for
+ that file. 1.7.0 no longer has it in the overlay; it is
+ `git show v1.5.4:config/includes.chroot/usr/share/backgrounds/caramos/elegant-lotus-drawing-stockcake.jpg`.
+ background.png was first committed on 2026-12-02 by mrd9999 in commit 17108757.
  .
  tools/unconfirmed_copyright.py stops every release while a stanza says "unconfirmed". Once the source is known,
  its holder and licence replace both lines above, and this text goes.

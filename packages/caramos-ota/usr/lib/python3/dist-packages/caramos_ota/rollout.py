@@ -41,11 +41,13 @@ without an answer and is then right again, because the times stored meanwhile ar
 same.
 
 The state file (STATE_FILE) remembers this:
-    {"schema": 1, "self_update_unanswered_since": 1766457600,
-     "releases": {"1.7.0.2": {"asked": 1766371200, "percent": 5, "unanswered_since": 1766457600, "let_through": true}},
-     "waiting": {"release": "1.7.0.2", "reason": "rollout"}}
+    {"schema": 1, "self_update_unanswered_since": 1767776400,
+     "releases": {"1.7.0.2": {"asked": 1767603600, "unanswered_since": 1766394000, "let_through": true},
+                  "1.7.0.3": {"asked": 1767776400, "percent": 5, "unanswered_since": 1767776400}},
+     "waiting": {"release": "1.7.0.3", "reason": "rollout"}}
 "percent" is the last usable answer, "waiting" what the self-update waits for (the daily count, caramos-ota --status). A
-file that is not of this form is moved to rollout.json.corrupt and counts as broken once; the next check starts afresh.
+file that is not of this form is moved to rollout.json.corrupt and counts as broken once: the next question has a new
+one.
 
 Never sent, logged or saved: the bucket, the machine-id and the address of the network card. The request names the
 release and nothing else.

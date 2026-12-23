@@ -387,9 +387,10 @@ def finish_outside_packages() -> None:
 
 def offer_what_is_left(*, unattended: bool) -> None:
     """After a run in which part of the update waits: state.json offers only what is left, detected again from what
-    the runner wrote there (this process holds an older copy). A run by hand also settles a failed automatic try:
-    it got past the failure, or the step that failed now waits, and the automatic update tries the rest again. An
-    automatic run records its own try (auto_update.install)."""
+    the runner wrote there (this process holds an older copy). A run by hand also settles a failed automatic try, also
+    one that a later check has only recorded as FAILED_BEFORE: it got past the failure, or the step that failed now
+    waits, and the automatic update tries the rest again. An automatic run records its own try (auto_update.install).
+    """
 
     try:
         state = load_state()
@@ -397,12 +398,14 @@ def offer_what_is_left(*, unattended: bool) -> None:
     except (Exception, SystemExit) as exc:   # noqa: BLE001 - the run itself is over; the next check detects again
         log_warn(f"Could not detect what is left of the update: {exc}")
         return
+    if not unattended:
+        auto_update.record_turn()   # this run wrote last_check too, as a check does
     last = state.get(auto_update.STATUS_KEY)
     left = state.get("available_update")
-    if unattended or not isinstance(last, dict) or last.get("outcome") != auto_update.FAILED:
+    if unattended or not isinstance(last, dict) or not auto_update.has_failed(last):
         return
     if isinstance(left, dict):
-        auto_update.record(auto_update.SKIPPED, left, auto_update.pending_reason())
+        auto_update.record(auto_update.SKIPPED, left, *auto_update.pending_wait(state), step_failed=False)
         log_info("The failed automatic try is settled: part of the update waits")
 
 
@@ -785,6 +788,9 @@ def main(argv: list[str] | None = None) -> int:
         state["last_check"] = now_iso()
         save_state(state)
         _, updates = detect_updates(release_info, state)
+        if updates and not args.dry_run:
+            # After last_check: a check that leaves the record of a wait for its turn as it was has ended the wait.
+            auto_update.record_turn()
         print()
         if updates:
             print(f"{len(updates)} update(s) available. Run 'sudo {TOOL_NAME}' to install.")

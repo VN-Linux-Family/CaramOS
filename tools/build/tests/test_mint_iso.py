@@ -296,6 +296,7 @@ class IsoNameTests(ScriptTests):
         script = """
         preseed_noninteractive_packages() { :; }
         command() { return 0; }
+        python3() { return 0; }
         APT_GET=(echo apt-get)
         ISOHYBRID_MBR="$SCRIPT_DIR/isohdpfx.bin"
         install_deps

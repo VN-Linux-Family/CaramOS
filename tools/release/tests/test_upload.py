@@ -1509,11 +1509,15 @@ class SendOnce(Sending, TestPpaSingle):
                     # Without the handler of upload.py the signal would end this test run.
                     if signal.getsignal(number) is not signal.SIG_DFL:
                         os.kill(os.getpid(), number)
-                        os.kill(os.getpid(), number)  # the shell sends it too
                     reached.append(number)
+
+                def remove(*args, remove=shutil.rmtree, end=end, **options) -> None:
+                    end(reached=[])  # the shell and make send it once more, while the folder is removed
+                    remove(*args, **options)
                 self.did.clear()
                 self.at["debsign"] = end
-                code, out = self.main("--key", KEY)
+                with mock.patch.object(shutil, "rmtree", remove):
+                    code, out = self.main("--key", KEY)
                 self.assertEqual((code, reached, self.programs()), (130, [], ["make", "debsign"]), out)
                 self.assert_nothing_left()
                 self.assertEqual(self.sent_lines(), [])

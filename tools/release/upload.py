@@ -1033,12 +1033,13 @@ class _Checks:
                        if issue.get("title") == PATCH_ISSUE_TITLE and "pull_request" not in issue]
         if known is None:
             for issue in open_issues:
-                self.refuse(11, f"issue #{issue.get('number')} '{PATCH_ISSUE_TITLE}' is open: "
-                                f"{issue.get('html_url')}. Fix the patches, or, on the day a fix has to go out: for the "
-                                f"whole chain KNOWN_PATCH_ISSUE={issue.get('number')} after the make command at the top "
-                                "of the repository; for this package alone, whose make command does not know it, "
-                                f"python3 -I tools/release/upload.py {job.folder} --ppa {'main' if self.main else 'test'}"
-                                f"{f' --n {job.n}' if job.n else ''} --key KEY --known-patch-issue {issue.get('number')}")
+                number = issue.get("number")
+                alone = (f"python3 -I tools/release/upload.py {job.folder} --ppa {'main' if self.main else 'test'}"
+                         f"{f' --n {job.n}' if job.n else ''} --key KEY --known-patch-issue {number}")
+                self.refuse(11, f"issue #{number} '{PATCH_ISSUE_TITLE}' is open: {issue.get('html_url')}. Fix the "
+                                f"patches, or, on the day a fix has to go out: KNOWN_PATCH_ISSUE={number} after the make "
+                                "command of the whole chain, at the top of the repository; for this package alone, whose "
+                                f"make command does not know it: {alone}")
             return
         others = [issue for issue in open_issues if str(issue.get("number")) != known]
         for issue in others:

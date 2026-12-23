@@ -9,6 +9,10 @@
 # - On Xfce, what CaramOS Looks' extension does as Cinnamon starts (design 7.16): a big change left without "Giữ" goes
 #   back, and a look's bars that broke are built again (session.py, which reads xfconf's files and loads the engine
 #   only when there is something to do). An account that never used a look of CaramOS Looks costs two tests of a file.
+# Not between the conversion of a Linux Mint computer and its restart (caramos-convert): the desktop is still the person's.
+if [ -e /var/lib/caramos/converting ] || [ -e /run/caramos-convert/converted ]; then
+    exit 0
+fi
 look=/usr/share/caramos-ota/customize
 mark=$(
     {

@@ -5,7 +5,10 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import json
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -40,6 +43,31 @@ VERSION_FILES = {
     "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_metadata.py": 'PRODUCT_VERSION = "1.6.0"\n',
     "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py": 'TOOL_VERSION = "1.6.0-0caramos1"\n',
 }
+LIST = "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"
+DESKTOP_BINARIES = ["caramos-branding", "caramos-desktop-cinnamon", "caramos-desktop-xfce", "caramos-settings-cinnamon",
+                    "caramos-settings-common", "caramos-settings-xfce"]
+
+
+def ppa_list(release: str, packages: dict[str, str]) -> str:
+    return json.dumps({"schema": 1, "release": release, "with_this_release": DESKTOP_BINARIES, "packages": packages,
+                       "may_remove": {}}, indent=2, sort_keys=True) + "\n"
+
+
+def packages_index(*entries: tuple[str, str]) -> str:
+    return "\n".join(f"Package: {name}\nVersion: {version}\nArchitecture: amd64\n" for name, version in entries)
+
+
+def single_package(root: Path, folder: str, version: str) -> None:
+    """packages/<folder> of a CaramOS package that is not caramos-ota or caramos-desktop, released at `version`."""
+    debian = root / "packages" / folder / "debian"
+    debian.mkdir(parents=True, exist_ok=True)
+    (debian / "changelog").write_text(f"{folder} ({version}) noble; urgency=medium\n\n  * Entry.\n\n"
+                                      " -- Test <test@example.com>  Wed, 05 Aug 2026 00:00:00 +0700\n",
+                                      encoding="utf-8")
+    (debian / "control").write_text(f"Source: {folder}\n\nPackage: {folder}\nArchitecture: all\n", encoding="utf-8")
+
+
+VERSION_FILES[LIST] = ppa_list("1.6.0", {"caramos-business": "0.4.2", "fcitx5": "5.1.7-1build3+caramos2"})
 OTHER_FILES = {
     "packages/caramos-ota/debian/control": "Source: caramos-ota\n",
     "packages/caramos-desktop/debian/control": "Source: caramos-desktop\n",
@@ -48,6 +76,9 @@ OTHER_FILES = {
     "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_history.py": (
         prepare_release.release_history.render_module([])
     ),
+    # What the main PPA has: prepare-release reads it, never the network, in these tests.
+    "Packages": packages_index(("caramos-business", "0.4.2"), ("fcitx5", "5.1.7-1build3+caramos2"),
+                               ("caramos-ota", "1.6.0-0caramos1")),
 }
 
 
@@ -70,9 +101,17 @@ def patch_release_paths(root: Path) -> contextlib.ExitStack:
         ("RELEASE_METADATA", ota / "usr/lib/python3/dist-packages/caramos_ota/release_metadata.py"),
         ("CONSTANTS", ota / "usr/lib/python3/dist-packages/caramos_ota/constants.py"),
         ("RELEASE_HISTORY_MODULE", ota / "usr/lib/python3/dist-packages/caramos_ota/release_history.py"),
+        ("LIST_FILE", root / LIST),
     ):
         stack.enter_context(mock.patch.object(prepare_release, name, path))
+    stack.enter_context(offline(root / "Packages"))
     return stack
+
+
+def offline(packages: Path) -> contextlib.AbstractContextManager:
+    """The index from `packages` unless the call names a file of its own; never the PPA."""
+    return mock.patch.object(prepare_release, "read_index",
+                             lambda packages_file=None: Path(packages_file or packages).read_bytes())
 
 
 def snapshot(root: Path) -> dict[str, bytes]:
@@ -154,6 +193,9 @@ class PrepareReleaseTests(unittest.TestCase):
             history.write_text(prepare_release.release_history.render_module([]), encoding="utf-8")
             migration.write_text('{"schema": 2}\n', encoding="utf-8")
             migration_before = migration.read_bytes()
+            listing = root / LIST
+            listing.write_text(ppa_list("1.0.16", {"fcitx5": "1.0"}), encoding="utf-8")
+            (root / "Packages").write_text(packages_index(("fcitx5", "1.0")), encoding="utf-8")
 
             with (
                 mock.patch.object(prepare_release, "ROOT", root),
@@ -164,6 +206,8 @@ class PrepareReleaseTests(unittest.TestCase):
                 mock.patch.object(prepare_release, "RELEASE_METADATA", release_metadata),
                 mock.patch.object(prepare_release, "CONSTANTS", constants),
                 mock.patch.object(prepare_release, "RELEASE_HISTORY_MODULE", history),
+                mock.patch.object(prepare_release, "LIST_FILE", listing),
+                offline(root / "Packages"),
             ):
                 prepare_release.prepare("1.0.17", check=False)
                 prepare_release.prepare("1.0.17", check=True)
@@ -173,6 +217,7 @@ class PrepareReleaseTests(unittest.TestCase):
             self.assertIn('TOOL_VERSION = "1.0.17-0caramos1"', constants.read_text(encoding="utf-8"))
             self.assertTrue(changelog.read_text(encoding="utf-8").startswith("caramos-ota (1.0.17-0caramos1)"))
             self.assertEqual(migration_before, migration.read_bytes())
+            self.assertEqual(json.loads(listing.read_text(encoding="utf-8"))["release"], "1.0.17")
 
     def test_check_fails_when_metadata_is_not_stamped(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -303,6 +348,86 @@ class PrepareReleaseTests(unittest.TestCase):
             self.assertEqual(set(before), set(after))
             changed = {path for path in after if after[path] != before[path]}
             self.assertEqual(set(VERSION_FILES), changed)
+
+    # ---- The package list (review R2, TC-PKG-05) ----------------------------------------------------------------
+
+    def test_the_list_is_written_with_the_release(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            write_release_tree(root)
+            single_package(root, "caramos-business", "0.4.3")
+            single_package(root, "caramos-artwork", "0.1")
+            others = {path: path.read_bytes() for path in (root / "packages").glob("*/debian/changelog")
+                      if path.parts[-3] not in ("caramos-ota", "caramos-desktop")}
+            with patch_release_paths(root):
+                prepare_release.prepare("1.7.0", check=False)
+            written = json.loads((root / LIST).read_text(encoding="utf-8"))
+            self.assertEqual(written["release"], "1.7.0")
+            self.assertEqual(written["packages"], {"caramos-artwork": "0.1", "caramos-business": "0.4.3",
+                                                   "fcitx5": "5.1.7-1build3+caramos2"})
+            self.assertEqual((root / LIST).read_text(encoding="utf-8"), ppa_list("1.7.0", written["packages"]))
+            self.assertEqual(len(others), 2)
+            for path, content in others.items():
+                self.assertEqual(path.read_bytes(), content, "a single package keeps its own changelog")
+
+    def test_no_index_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            write_release_tree(root)
+            before = snapshot(root)
+            for packages in (root / "missing", root / "packages"):
+                with self.subTest(packages.name), patch_release_paths(root), \
+                        contextlib.redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(prepare_release.main(["1.7.0", "--packages-file", str(packages)]), 2)
+                self.assertIn("prepare-release", err.getvalue())
+                self.assertEqual(snapshot(root), before, "all six other files and the list as before")
+
+    def test_a_stop_of_the_list_writes_nothing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            write_release_tree(root)
+            single_package(root, "caramos-business", "0.4.1")  # the PPA has 0.4.2: not in git
+            before = snapshot(root)
+            with patch_release_paths(root), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(prepare_release.main(["1.7.0"]), 1)
+            self.assertIn("0.4.1", err.getvalue())
+            self.assertIn("0.4.2", err.getvalue())
+            self.assertEqual(snapshot(root), before)
+
+    def test_check_refuses_an_old_list(self) -> None:
+        """make check-release runs ppa-packages.py --check --release after prepare-release.py --check."""
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            write_release_tree(root)
+            single_package(root, "caramos-business", "0.4.3")
+            with patch_release_paths(root):
+                prepare_release.prepare("1.7.0", check=False)
+            tool = ROOT / "tools/ppa-packages.py"
+
+            def check(release: str) -> subprocess.CompletedProcess[str]:
+                return subprocess.run([sys.executable, "-I", str(tool), "--check", "--release", release,
+                                       "--packages-file", str(root / "Packages"), "--list-file", str(root / LIST),
+                                       "--top", str(root)], capture_output=True, text=True, check=False)
+
+            self.assertEqual(check("1.7.0").returncode, 0, check("1.7.0").stderr)
+            single_package(root, "caramos-business", "0.4.4")
+            behind = check("1.7.0")
+            self.assertEqual(behind.returncode, 1)
+            self.assertIn("caramos-business: listed as 0.4.3, the release has 0.4.4", behind.stdout)
+            single_package(root, "caramos-business", "0.4.3")
+            only_release = check("1.7.0.1")
+            self.assertEqual(only_release.returncode, 1)
+            self.assertEqual(only_release.stdout, "release: 1.7.0 -> 1.7.0.1\n")
+
+    def test_check_release_runs_the_list_check(self) -> None:
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        target = re.search(r"^check-release:\n((?:\t.*\n)+)", makefile, re.MULTILINE)[1].splitlines()
+        stamped = [index for index, line in enumerate(target) if "prepare-release.py --check" in line]
+        listed = [index for index, line in enumerate(target) if "ppa-packages.py" in line]
+        self.assertEqual(len(listed), 1, target)
+        self.assertIn("--check --release '$(VERSION)'", target[listed[0]])
+        self.assertLess(stamped[0], listed[0])
 
 
 if __name__ == "__main__":

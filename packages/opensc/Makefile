@@ -33,7 +33,7 @@ UID_GID := $(shell id -u):$(shell id -g)
 # DEB_BUILD_EXTRA= (empty) runs upstream's tests too; Launchpad runs them anyway.
 DEB_BUILD_EXTRA ?= nocheck
 
-.PHONY: help fetch source deb upload clean
+.PHONY: help print-version fetch source deb upload clean
 
 help:
 	@printf '%s\n' 'opensc: Ubuntu 24.04 OpenSC that reads Vietnamese CA tokens (ePass2003 ENTERSAFE-ESPK) and reports PIN tries' '' \
@@ -41,7 +41,12 @@ help:
 	  '  make source      Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
 	  '  make deb         Build the .debs from that source package in an Ubuntu 24.04 container (build/debs/)' \
 	  '  make upload      Sign and upload the source package to $(PPA)' \
+	  '  make print-version  The source and its version, for the release'"'"'s package list (one line)' \
 	  '  make clean       Remove build/'
+
+# One line, `<source> <version>`: caramos-ota's tools/ppa-packages.py lists this version in a release.
+print-version:
+	@printf '%s %s\n' '$(PACKAGE)' '$(VERSION)'
 
 fetch:
 	mkdir -p $(UBUNTU)

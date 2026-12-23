@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""Atomically stamp CaramOS product and package release metadata."""
+"""Atomically stamp CaramOS product and package release metadata, and write the release's package list.
+
+    prepare-release.py VERSION [--packages-file FILE]
+    prepare-release.py --check VERSION
+
+The list (caramos_ota/ppa_packages.json, tools/ppa-packages.py) is written with the other files, all or nothing; it
+names VERSION. FILE is a Packages index instead of the main PPA's, for tests. `--check` compares the stamped files
+only; `make check-release` checks the list after it. Exit 0; 1 when the repository stops the list (an UNRELEASED
+change of a package that machines have, or the PPA ahead of git); 2 when the index or the list cannot be read.
+"""
 
 from __future__ import annotations
 
@@ -33,6 +42,17 @@ _SPEC = importlib.util.spec_from_file_location("release_history_tool", PKG_DIR /
 assert _SPEC and _SPEC.loader
 release_history = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(release_history)
+
+_PPA_SPEC = importlib.util.spec_from_file_location("ppa_packages_tool", PKG_DIR / "tools/ppa-packages.py")
+assert _PPA_SPEC and _PPA_SPEC.loader
+ppa_packages = importlib.util.module_from_spec(_PPA_SPEC)
+_PPA_SPEC.loader.exec_module(ppa_packages)
+LIST_FILE = ppa_packages.LIST_FILE
+
+
+def read_index(packages_file: Path | None = None) -> bytes:
+    """The main PPA's Packages index, or `packages_file`."""
+    return Path(packages_file).read_bytes() if packages_file else ppa_packages.fetch()
 
 
 def replace_once(source: str, pattern: str, replacement: str, path: Path) -> str:
@@ -103,7 +123,7 @@ def atomic_write(path: Path, content: str) -> None:
     temp.replace(path)
 
 
-def prepare(version: str, *, check: bool, timestamp: str | None = None) -> None:
+def prepare(version: str, *, check: bool, timestamp: str | None = None, packages_file: Path | None = None) -> None:
     if not VERSION_RE.fullmatch(version):
         raise ValueError(f"invalid CaramOS release version: {version!r}")
 
@@ -142,6 +162,12 @@ def prepare(version: str, *, check: bool, timestamp: str | None = None) -> None:
     }
     # RELEASE_HISTORY from the stamped changelog: a malformed notes block raises here, before anything is written.
     updated[RELEASE_HISTORY_MODULE] = release_history.render_module(release_history.parse_entries(updated[CHANGELOG]))
+    if not check:
+        # The list of this release, from the index and the repository, before anything is written (review R2). The
+        # single packages keep their own changelogs: the list takes the number at the top of each (TC-PKG-05).
+        original[LIST_FILE] = LIST_FILE.read_text(encoding="utf-8")
+        index = ppa_packages.parse_index(read_index(packages_file))
+        updated[LIST_FILE] = ppa_packages.render(ppa_packages.build(version, index, {}, LIST_FILE, ROOT))
 
     if check:
         mismatched = [str(path.relative_to(ROOT)) for path in updated if updated[path] != original[path]]
@@ -166,15 +192,26 @@ def prepare(version: str, *, check: bool, timestamp: str | None = None) -> None:
         print(f"  {path.relative_to(ROOT)}")
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("version")
     parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
+    parser.add_argument("--packages-file", type=Path, help="a Packages or Packages.gz file instead of the main PPA")
+    args = parser.parse_args(argv)
+    if args.check and args.packages_file:
+        parser.error("--check compares the stamped files only: make check-release checks the list")
     try:
-        prepare(args.version, check=args.check)
+        prepare(args.version, check=args.check, packages_file=args.packages_file)
     except release_history.MalformedNotes as error:
         print(f"prepare-release: {CHANGELOG}: {error}", file=sys.stderr)
+        return 2
+    except ppa_packages.Stop as error:
+        for line in str(error).splitlines():
+            print(f"prepare-release: {line}", file=sys.stderr)
+        print("prepare-release: nothing written", file=sys.stderr)
+        return 1
+    except (ppa_packages.ToolError, ppa_packages.rp.ReleasePackagesError, OSError) as error:
+        print(f"prepare-release: the package list: {error}; nothing written", file=sys.stderr)
         return 2
     return 0
 

@@ -269,13 +269,14 @@ def _simulated(*arguments: str) -> own_apps.Simulation:
     return own_apps.read_simulation(result.stdout or "")
 
 
-def _remove_old_kernels() -> bool:
+def _remove_old_kernels(who: str = "Handover") -> bool:
     """Remove the kernels that autoremove names, never the running one; nothing when anything else would go or come
-    with them. Whether apt-get was told to."""
+    with them. Whether apt-get was told to. `who` begins the log lines: the system update calls it too, while a
+    handover has begun and its autoremove waits (caramos_ota.system_update.cleanup)."""
 
     unneeded = _simulated("autoremove", "--yes")
     if not unneeded.ok:
-        log_warn("Handover: apt-get autoremove cannot say which kernels are not needed")
+        log_warn(f"{who}: apt-get autoremove cannot say which kernels are not needed")
         return False
     running = KERNEL_RELEASE.match(os.uname().release)
     names = []
@@ -288,9 +289,9 @@ def _remove_old_kernels() -> bool:
     change = _simulated("remove", "--yes", *own_apps.KEEP_UNNEEDED, "--", *names)
     if not change.ok or change.installs or change.removes != set(names):
         also = " ".join(sorted({*change.installs, *change.removes} - set(names)))
-        log_info(f"Handover: the old kernels stay, removing {' '.join(names)} would change more: {also or 'unknown'}")
+        log_info(f"{who}: the old kernels stay, removing {' '.join(names)} would change more: {also or 'unknown'}")
         return False
-    log_info(f"Handover: making room: removing the old kernels {' '.join(names)}")
+    log_info(f"{who}: making room: removing the old kernels {' '.join(names)}")
     # No waiting for another program's lock: what that one installs was not part of the simulation.
     # A shutdown waits for this one: dpkg cut in the middle fails every install after it. A download may end at once.
     with finishing_before_stopping("removing old kernels"):
@@ -298,7 +299,7 @@ def _remove_old_kernels() -> bool:
                              allow_fail=True, env=noninteractive_environment())
     if result.returncode != 0:
         # They can be gone all the same: apt-get fails too when another package cannot be configured.
-        log_warn(f"Handover: removing the old kernels ended with exit code {result.returncode}")
+        log_warn(f"{who}: removing the old kernels ended with exit code {result.returncode}")
     return True
 
 

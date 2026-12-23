@@ -379,7 +379,7 @@ Mỗi PR chạy `pr-checks.yml` trên commit đầu của PR; PR nào đụng t�
 | 11. Những gì 1.6.0 thêm | #393 | `9061a5a5` | `cc1e193b` | [51229599903](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51229599903), piuparts [51229599807](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51229599807), bảng [51229599780](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51229599780) | 13/13 |
 | 12. Danh sách tệp cũ được xóa | #353 | `aee8c059` | `e0bc4fd2` | [51105804076](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105804076), piuparts [51105804077](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105804077), bảng [51105803933](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105803933) | 13/13 |
 
-Việc 10 là PR này. Link của nó điền khi PR có kết quả.
+Việc 10 là [#414](https://github.com/VN-Linux-Family/CaramOS/pull/414), merge vào `caramos-1.7-packages` ngày 23/12/2026 (`5fb4fa1c`).
 
 Từng test case và test chứng minh nó. Job `desktop-scripts` của `pr-checks.yml` chạy cả thư mục `packages/caramos-desktop/tests`, job `qa-tools` chạy `tools/qa/tests`.
 

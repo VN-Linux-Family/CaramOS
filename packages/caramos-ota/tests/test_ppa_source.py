@@ -279,6 +279,27 @@ class EnableTests(unittest.TestCase):
         self.assertEqual(ppa_source.NOTHING, ppa_source.enable(self.root.path))
         self.assertFalse(self.root.target.exists())
 
+    def test_a_link_to_a_file_with_another_archive_stays(self) -> None:
+        """Re-review of Task 9: the link in the package's place is replaced, so apt would no longer read another archive
+        that the file it points to names. Refused as for a file there; nothing changes."""
+
+        outside = self.root.path / "outside.sources"
+        outside.write_text(stanza(OURS, "no") + "\n" + stanza("http://archive.example.org/ubuntu"), encoding="utf-8")
+        self.root.target.symlink_to(outside)
+        before = self.root.snapshot()
+        with self.assertRaises(ppa_source.SourceError):
+            ppa_source.enable(self.root.path)
+        self.assertEqual(before, self.root.snapshot())
+        self.assertEqual(stanza(OURS, "no") + "\n" + stanza("http://archive.example.org/ubuntu"),
+                         outside.read_text(encoding="utf-8"))
+        # A link that points nowhere, or to a folder, is still replaced.
+        for make in (lambda: None, lambda: (self.root.path / "folder").mkdir()):
+            self.root.target.unlink()
+            make()
+            self.root.target.symlink_to(self.root.path / ("folder" if (self.root.path / "folder").exists() else "gone"))
+            self.assertEqual(ppa_source.WRITTEN, ppa_source.enable(self.root.path))
+            self.assertFalse(self.root.target.is_symlink())
+
     def test_a_stanza_with_other_addresses_too(self) -> None:
         """A stanza that names another archive besides the CaramOS PPA is not switched on (that would switch the other
         on too): the shipped file is written instead, when its place holds nothing else."""
@@ -503,6 +524,49 @@ class EnableTests(unittest.TestCase):
                 self.assertEqual(ppa_source.WRITTEN, ppa_source.enable(self.root.path))
                 self.assertEqual(line.encode(), path.read_bytes())
                 self.root.target.unlink()
+                path.unlink()
+
+    def test_an_entry_for_another_architecture_stays_off(self) -> None:
+        """Re-review of Task 9: an entry that apt reads for other architectures only would come on and bring nothing
+        (the PPA builds amd64 and all), and the next click would say that all is well. The shipped source is written.
+        apt reads commas as well as spaces between the architectures of a deb822 field."""
+
+        for text in (stanza(OURS, "no") + "Architectures: arm64\n", stanza(OURS, "no") + "Architectures: i386 arm64\n",
+                     stanza(OURS, "no") + "Architectures: arm64,i386\n",
+                     stanza(OURS, "no") + "Architectures-Remove: amd64\n",
+                     stanza(OURS, "no") + "Architectures-Remove: i386,amd64\n"):
+            with self.subTest(text=text):
+                path = self.root.write("sources.list.d/x.sources", text)
+                self.assertEqual(ppa_source.WRITTEN, ppa_source.enable(self.root.path))
+                self.assertEqual(text.encode(), path.read_bytes())
+                self.root.target.unlink()
+                path.unlink()
+        for line in (f"#deb [arch=arm64 signed-by={KEYRING}] {OURS} noble main\n",
+                     f"#deb [arch=i386,arm64 signed-by={KEYRING}] {OURS} noble main\n",
+                     f"#deb [arch-=amd64 signed-by={KEYRING}] {OURS} noble main\n"):
+            with self.subTest(line=line):
+                path = self.root.write("sources.list.d/x.list", line)
+                self.assertEqual(ppa_source.WRITTEN, ppa_source.enable(self.root.path))
+                self.assertEqual(line.encode(), path.read_bytes())
+                self.root.target.unlink()
+                path.unlink()
+        # amd64 among them, or only added to: it comes on.
+        for text in (stanza(OURS, "no") + "Architectures: amd64\n", stanza(OURS, "no") + "Architectures: i386 amd64\n",
+                     stanza(OURS, "no") + "Architectures: i386,amd64\n",
+                     stanza(OURS, "no") + "Architectures: i386, amd64\n",
+                     stanza(OURS, "no") + "Architectures-Add: arm64\n"):
+            with self.subTest(text=text):
+                path = self.root.write("sources.list.d/x.sources", text)
+                self.assertEqual(ppa_source.ENABLED, ppa_source.enable(self.root.path))
+                self.assertEqual(text.replace("Enabled: no", "Enabled: yes").encode(), path.read_bytes())
+                path.unlink()
+        for line in (f"deb [arch=amd64 signed-by={KEYRING}] {OURS} noble main\n",
+                     f"deb [arch=i386,amd64 signed-by={KEYRING}] {OURS} noble main\n",
+                     f"deb [arch+=arm64 signed-by={KEYRING}] {OURS} noble main\n"):
+            with self.subTest(line=line):
+                path = self.root.write("sources.list.d/x.list", "#" + line)
+                self.assertEqual(ppa_source.ENABLED, ppa_source.enable(self.root.path))
+                self.assertEqual(line.encode(), path.read_bytes())
                 path.unlink()
 
     def test_an_embedded_key_is_a_key(self) -> None:

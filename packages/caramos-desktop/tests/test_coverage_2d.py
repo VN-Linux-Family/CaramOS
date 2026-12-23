@@ -366,6 +366,16 @@ class BuiltPackagesTests(unittest.TestCase):
         self.assertIn("xfce4-whiskermenu-plugin", relations["Depends"])
         self.assertLessEqual({"xfce4-docklike-plugin", "xfce4-caramos-plugin"}, relations["Recommends"])
         self.assertFalse({"xfce4-docklike-plugin", "xfce4-caramos-plugin"} & relations["Depends"])
+        # caramos-launcher of 2.20 knows only /etc/xdg/caramos-xfce, which a new computer does not have: `--use whisker`
+        # gave Mint's menu (M2 of the first Xfce trial). An update that leaves 2.20 beside this package upgrades it.
+        breaks = subprocess.run(["dpkg-deb", "-f", str(self.files["caramos-settings-xfce"]), "Breaks"],
+                                capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(breaks, "xfce4-caramos-plugin (<< 2.21)")
+        # The plugin of this repository, which the ISO installs (scripts/ota_bootstrap.sh) and the release lists in
+        # caramos-ota's ppa_packages.json, satisfies it.
+        changelog = Path(__file__).resolve().parents[2] / "xfce4-caramos-plugin/debian/changelog"
+        plugin = changelog.read_text(encoding="utf-8").split("(", 1)[1].split(")", 1)[0]
+        self.assertEqual(subprocess.run(["dpkg", "--compare-versions", plugin, "ge", "2.21"]).returncode, 0, plugin)
 
     def test_nothing_unexplained(self) -> None:
         sources = json.loads(SPICES.read_text(encoding="utf-8"))

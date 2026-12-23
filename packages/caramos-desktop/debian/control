@@ -73,6 +73,7 @@ Depends: ${misc:Depends},
  caramos-settings-common (= ${binary:Version}),
  ${caramos:Depends}
 Recommends: ${caramos:Recommends}
+Breaks: xfce4-caramos-plugin (<< 2.21)
 Description: CaramOS default settings for Xfce
  The Xfce defaults of CaramOS: panel layout, menu and desktop settings
  for the Xfce edition.

@@ -76,6 +76,7 @@ APP_CENTER = "caramos-app-center"
 # Another set of the PPA whose packages depend on each other with (= version), as fcitx5 with its library.
 FCITX = ("fcitx5", "libfcitx5core7")
 BUSINESS = "caramos-business"
+ARTWORK = "caramos-artwork"
 # caramos-ota's dependency that Ubuntu ties to its library with (= version), and updates often.
 PKEXEC, POLKIT = "pkexec", "libpolkit-agent-1-0"
 UBUNTU_VERSION = "99"
@@ -88,7 +89,7 @@ LINUX_MINT_INFO = 'RELEASE=22.3\nCODENAME=zena\nEDITION="Cinnamon"\nDESCRIPTION=
 
 
 def version(release: int, revision: int = 1) -> str:
-    """The version of caramos-ota and of the set in release n; revision 2 is a hotfix of caramos-ota alone."""
+    """The version of caramos-ota and of the set in release n; revision 2: one of the two built again."""
 
     return f"1.7.0.{release}-0caramos{revision}"
 
@@ -99,6 +100,10 @@ def fcitx_version(release: int) -> str:
 
 def business_version(release: int) -> str:
     return f"0.5.{release}"
+
+
+def artwork_version(release: int) -> str:
+    return f"0.{release}"
 
 
 def run(command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
@@ -137,7 +142,7 @@ class Packages:
         text = control.read_text(encoding="utf-8")
         old = re.search(r"^Version: (.*)$", text, re.MULTILINE)[1]
         text = re.sub(r"^Version: .*$", f"Version: {new}", text, flags=re.MULTILINE)
-        text = text.replace(f"(= {old})", f"(= {version(release)})")
+        text = text.replace(f"(= {old})", f"(= {new})")
         if needs:
             text = re.sub(r"^(Depends: .*)$", rf"\1, {needs}", text, count=1, flags=re.MULTILINE)
         control.write_text(text, encoding="utf-8")
@@ -167,7 +172,7 @@ class Packages:
 
         return json.dumps({"schema": 1, "release": "1.7.0", "with_this_release": [*SET, *EDITION_ONLY],
                            "packages": {**{name: fcitx_version(release) for name in FCITX},
-                                        BUSINESS: business_version(release)},
+                                        ARTWORK: artwork_version(release), BUSINESS: business_version(release)},
                            "may_remove": {}}, indent=1) + "\n"
 
     @staticmethod
@@ -213,20 +218,24 @@ class Packages:
     def business(self, release: int, *, kill: bool = False) -> Path:
         return self.empty(BUSINESS, business_version(release), kill=kill)
 
+    def artwork(self, release: int) -> Path:
+        return self.empty(ARTWORK, artwork_version(release))
+
     def app_center(self, number: str = "1.4.3") -> Path:
         return self.empty(APP_CENTER, number)
 
-    def ubuntu(self, *, pkexec: int = 1) -> list[Path]:
-        """What the real packages need from Ubuntu or Mint, empty; pkexec and its library in the version `pkexec`."""
+    def ubuntu(self, *, pkexec: int = 1, needed_by: tuple[str, ...] = SET) -> list[Path]:
+        """What the real packages `needed_by` and caramos-ota need from Ubuntu or Mint, empty (caramos-artwork too);
+        pkexec and its library in the version `pkexec`."""
 
         names: set[str] = set()
-        for deb in [*(self.real[name] for name in (*SET, OTA))]:
+        for deb in [*(self.real[name] for name in (*needed_by, OTA))]:
             fields = run(["dpkg-deb", "--showformat=${Pre-Depends}, ${Depends}", "-W", str(deb)]).stdout
             for clause in fields.split(","):
                 first = clause.split("|")[0].strip()
                 if first:
                     names.add(re.split(r"[\s:(]", first, maxsplit=1)[0])
-        names -= {*SET, OTA, *FCITX, PKEXEC, POLKIT}
+        names -= {*needed_by, OTA, *FCITX, PKEXEC, POLKIT}
         debs = [self.empty(name, UBUNTU_VERSION) for name in sorted(names)]
         debs.append(self.empty(POLKIT, str(pkexec)))
         debs.append(self.empty(PKEXEC, str(pkexec), f"{POLKIT} (= {pkexec})"))
@@ -467,7 +476,7 @@ class Engine:
                 (apt, "APT_SOURCES_DIR", base / "etc/apt/sources.list.d"),
                 (own_apps, "APT_LISTS_DIR", base / "var/lib/apt/lists"),
                 (release_packages, "LIST_FILE", base / "usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"),
-                (rollout, "STATE_FILE", base / "tmp/rollout.json"),
+                (rollout, "URL", ""), (rollout, "STATE_FILE", base / "tmp/rollout.json"),
                 (auto_update, "apt_busy", lambda *_args: False),
                 (unfinished, "is_root", lambda: True),
                 (logging_utils, "_log_file", self.log),

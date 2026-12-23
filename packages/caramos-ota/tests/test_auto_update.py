@@ -7,6 +7,7 @@ import fcntl
 import importlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -932,6 +933,14 @@ class PackagingTests(unittest.TestCase):
         postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
         self.assertIn("systemctl --no-block start caramos-ota-check.timer", postinst)
         self.assertNotRegex(postinst, r"systemctl (re)?start caramos-ota-check")
+
+    def test_a_removal_stops_every_timer_that_the_postinst_starts(self) -> None:
+        # A timer that is still on when its file goes stays behind as a failed unit until the next start.
+        started = re.findall(r"systemctl --no-block start (\S+)", (ROOT / "debian/postinst").read_text(encoding="utf-8"))
+        self.assertEqual(["caramos-ota-check.timer", "caramos-ota-system-update.timer"], started)
+        self.assertIn(f"for timer in {' '.join(started)}; do\n                systemctl stop \"$timer\" || true\n"
+                      "                systemctl disable \"$timer\" || true\n",
+                      (ROOT / "debian/prerm").read_text(encoding="utf-8"))
 
     def test_the_check_runs_every_day_and_soon_after_each_start(self) -> None:
         # CaramOS 1.5.2.3: a computer that is never on at midnight, or one just installed from an older ISO, checks

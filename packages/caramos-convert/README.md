@@ -4,8 +4,9 @@ Gói biến máy đang chạy Linux Mint 22.x thành CaramOS, không cần cài 
 CaramOS rồi mở lên. Thiết kế: mục 4.6 của [design.md](../../docs/caramos-1.7-packages/design.md); kế hoạch và thứ tự
 các việc: [plan-phase-3.md](../../docs/caramos-1.7-packages/plan-phase-3.md).
 
-**Mới có phần vỏ:** gói nhận hay từ chối máy và khởi động `caramos-convert.service`. Chương trình mà dịch vụ này chạy
-(`src/engine`) hiện chỉ ghi kết quả kiểm tra vào nhật ký hệ thống rồi kết thúc, chưa chuyển gì. Gói chưa phát hành.
+**Chưa chuyển được máy nào:** gói đã biết nhận hay từ chối máy, tính được cần tải những gì và xem trước máy có vướng gì
+không (`src/caramos_convert/`), nhưng chương trình mà `caramos-convert.service` chạy (`src/engine`) hiện chỉ ghi kết quả
+nhận máy vào nhật ký hệ thống rồi kết thúc. Gói chưa phát hành.
 
 ## Máy nào chuyển được
 
@@ -42,12 +43,35 @@ Mint bản nào, và gói `mint-info-…` nào đang có để biết là Cinnam
 Khi Mint có bản 22.x mới, thêm bản đó vào `caramos_convert_answer` và `caramos_convert_release`, vào câu trả lời `mint-new` và vào `tests/machines.py`,
 rồi ra bản mới của gói này.
 
+## Xem trước khi hỏi
+
+Trước khi người dùng đồng ý, máy không đổi gì ngoài thư mục `/var/cache/caramos-convert`:
+
+- `view.py` cho apt đọc các nguồn phần mềm của máy cùng với nguồn của CaramOS và Lotus, nhưng danh sách gói và file tải
+  về đều nằm trong thư mục đó. Nó cũng nói file nguồn hay khóa nào của máy phải cất đi vì trùng với file của CaramOS. File
+  còn chứa kho khác thì không cất: người dùng được chỉ đúng dòng để tự sửa.
+- `offer.py` chọn gói để cài: gói `caramos-desktop-…` và những ứng dụng mà các gói của CaramOS đề nghị. Ứng dụng nào không
+  cài được, hoặc sẽ làm mất chương trình khác, thì bỏ qua.
+- `checks.py` tìm mọi thứ cản việc chuyển trong một lượt: gói cài dở, gói bị giữ, chương trình sẽ mất, kho không trả lời,
+  ổ đĩa thiếu chỗ, pin yếu… Chỉ nói ra, không tự sửa. Riêng danh sách gói đã chiếm khoảng 320 MB, nên chỗ trống được hỏi
+  trước tiên: máy sắp đầy ổ thì dừng ở đó, không tải gì về.
+
+Những điều dễ sai khi sửa phần này:
+
+- `apt-get --assume-no` **vẫn cài thật** khi lệnh không kéo theo gói nào khác, nên dung lượng được hỏi bằng `--print-uris`.
+- Khi mọi gói trong lệnh đã có sẵn, chính `--print-uris` lại ghi vào `/var/lib/apt/extended_states` của máy. Lúc đó
+  `with_sizes` không hỏi nữa.
+- Sau mỗi `apt-get update`, máy tự chạy thêm vài chương trình ghi ra ngoài thư mục trên: `CONFIG` trong `view.py` tắt đi.
+- Chương trình mà người dùng đặt để chạy trước mỗi lần cài thì apt chạy cả khi chỉ xem trước. `LOOK` tắt chúng cho mọi
+  lệnh, trừ lệnh cài thật.
+
 ## Trong gói có gì
 
 - `apt/`: bản sao nguồn và khóa của PPA CaramOS (từ `caramos-ota`) và của kho Lotus (từ `caramos-settings-common`),
   cài vào `/usr/share/caramos-convert/apt/`. Gói không đặt gì vào `/etc/apt`: mở gói chưa phải là đồng ý chuyển, và
   người chọn "Để sau" không được nhận gói của CaramOS qua Trình quản lý cập nhật. Đổi khóa hay địa chỉ ở hai gói kia
   thì chép lại vào đây; test báo đỏ khi hai bên lệch nhau.
+- `src/caramos_convert/`: phần Python, cài vào `/usr/lib/python3/dist-packages/`.
 - `debian/postinst`: ghi lại ai đã mở gói (root thì không tính là ai), rồi khởi động dịch vụ. Dịch vụ đang chuyển dở thì để yên.
 - `debian/prerm`: không cho gỡ gói khi còn file `/var/lib/caramos/converting`, vì không còn gói thì không ai làm nốt
   được. Lúc chuyển xong, chương trình xóa file đó rồi mới gỡ gói.
@@ -58,7 +82,8 @@ rồi ra bản mới của gói này.
 
 - `make test`: dựng gói ngay trên máy rồi chạy test. Test cài và gỡ gói trong một hệ thống giả của
   `packages/caramos-desktop/tests`, nên chỉ chạy được trong bản checkout đầy đủ và không chạy bằng root. Cần
-  `debhelper`, `fakeroot`, `strace`, `gpg`.
+  `debhelper`, `fakeroot`, `strace`, `gpg`, `gpg-agent`. `tests/aptrepo.py` dựng kho phần mềm nhỏ và một máy Mint giả cho
+  apt thật chạy trên đó: địa chỉ kho là địa chỉ thật, nhưng apt đọc từ thư mục, không ra mạng.
 - `make deb`: dựng trong container Ubuntu 24.04 và kiểm tra bằng lintian.
 
 Gói **không bao giờ** đưa lên PPA: máy Linux Mint chưa có PPA của CaramOS nên không ai thấy gói ở đó. Vì vậy Makefile

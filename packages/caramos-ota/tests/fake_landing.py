@@ -17,10 +17,13 @@ percentage by changing the file; while it cannot be read, the site answers 500. 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import os
 import re
 import sys
 import threading
+from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -49,6 +52,23 @@ MODES = (
 )
 BIG_BYTES = 5 * 1000 * 1000
 SLOW_SECONDS = 2
+
+
+@contextlib.contextmanager
+def no_proxy() -> Iterator[None]:
+    """Requests to 127.0.0.1 go there, whatever proxy the environment names: a computer that builds packages may have
+    one. urllib reads the variable at each request."""
+
+    before = os.environ.get("no_proxy")
+    given = before or os.environ.get("NO_PROXY")
+    os.environ["no_proxy"] = f"{given},127.0.0.1" if given else "127.0.0.1"
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop("no_proxy", None)
+        else:
+            os.environ["no_proxy"] = before
 
 
 class Request(NamedTuple):
@@ -168,6 +188,8 @@ class FakeLanding:
         self.reports.append(report)
 
     def __enter__(self) -> FakeLanding:
+        self._direct = no_proxy()
+        self._direct.__enter__()
         self._server = _Server(0, self)
         self.url = f"http://127.0.0.1:{self._server.server_address[1]}"
         self.rollout_url = self.url + ROLLOUT
@@ -181,6 +203,7 @@ class FakeLanding:
         self._server.shutdown()
         self._server.server_close()
         self._thread.join()
+        self._direct.__exit__(None, None, None)
 
 
 class LandingOfFiles:

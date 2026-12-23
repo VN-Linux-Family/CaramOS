@@ -122,7 +122,8 @@ def _make_repo(folder: Path, ota: str) -> Path:
     files = {
         "packages/caramos-ota/debian/changelog": changelog("caramos-ota", ota),
         "packages/caramos-ota/debian/control": control("caramos-ota", "caramos-ota"),
-        LIST: json.dumps({"release": "1.7.0", "packages": {
+        LIST: json.dumps({"schema": 1, "release": "1.7.0", "may_remove": {},
+                          "with_this_release": list(DESKTOP_BINARIES), "packages": {
             "caramos-ky-so": "0.1.1", "fcitx5": "5.1.7-1build3+caramos2", "fcitx5-data": "5.1.7-1build3+caramos2",
             "libveyon-core": "4.11.7+repack1-0caramos1", "veyon-master": "4.11.7+repack1-0caramos1",
             "veyon-service": "4.11.7+repack1-0caramos1"}}, indent=2) + "\n",
@@ -262,8 +263,12 @@ class GitHub:
         return self.answers[path]
 
 
-def check_run(name: str, conclusion: str | None = "success", number: int = 1, status: str = "completed") -> dict:
-    return {"id": number, "name": name, "status": status, "conclusion": conclusion,
+PUSH, PULL_REQUEST = 501, 502  # the check suites of this commit: its push run, and that of its pull request
+
+
+def check_run(name: str, conclusion: str | None = "success", number: int = 1, status: str = "completed",
+              suite: int = PUSH) -> dict:
+    return {"id": number, "name": name, "status": status, "conclusion": conclusion, "check_suite": {"id": suite},
             "html_url": f"https://github.com/VN-Linux-Family/CaramOS/runs/{number}"}
 
 
@@ -334,6 +339,9 @@ class Case(unittest.TestCase):
             chunk = runs[(page - 1) * 100:page * 100]
             self.github.answers[f"commits/{sha}/check-runs?filter=all&per_page=100&page={page}"] = {
                 "total_count": len(runs), "check_runs": chunk}
+        self.github.answers[f"actions/runs?head_sha={sha}&per_page=100&page=1"] = {
+            "total_count": 2, "workflow_runs": [{"id": 1, "check_suite_id": PUSH, "event": "push"},
+                                                {"id": 2, "check_suite_id": PULL_REQUEST, "event": "pull_request"}]}
 
     def set_up_world(self) -> None:
         gh, lp = self.github, self.launchpad
@@ -342,8 +350,9 @@ class Case(unittest.TestCase):
         gh.answers[f"compare/main...{self.head}"] = {"status": "diverged"}
         self.set_check_runs([check_run(name, number=index + 1) for index, name in enumerate(self.required())])
         gh.answers["actions/workflows/cinnamon-patches.yml/runs?status=completed&per_page=100&page=1"] = {
-            "workflow_runs": [{"id": 7, "conclusion": "success", "run_started_at": "2026-12-23T09:00:00Z",
-                               "html_url": "https://github.com/VN-Linux-Family/CaramOS/actions/runs/7"}]}
+            "total_count": 1, "workflow_runs": [{
+                "id": 7, "conclusion": "success", "run_started_at": "2026-12-23T09:00:00Z",
+                "html_url": "https://github.com/VN-Linux-Family/CaramOS/actions/runs/7"}]}
         gh.answers["issues?state=open&per_page=100&page=1"] = [
             {"number": 12, "title": "Another issue", "html_url": "https://github.com/x/12"}]
         if self.archive == ppa.MAIN:
@@ -361,6 +370,17 @@ class Case(unittest.TestCase):
             lp.put(ppa.TEST, "caramos-desktop", "1.7.0~test2-0caramos1", commit=self.head)
             if self.folder == "caramos-ota":
                 lp.put(ppa.TEST, "caramos-desktop", "1.7.0~test3-0caramos1", commit=self.head)
+
+    def break_the_list(self, *changes: dict) -> None:
+        """Each change of ppa_packages.json (a value None takes the key out) is refused by check 8."""
+
+        for change_ in changes:
+            with self.subTest(change=change_):
+                self.setUp()
+                data = {**json.loads((self.repo / LIST).read_text()), **change_}
+                change(self.repo, {LIST: json.dumps({key: value for key, value in data.items() if value is not None})})
+                self.set_up_world()
+                self.assert_one(8, "ppa_packages.json")
 
     # ---- running ----
 
@@ -384,6 +404,13 @@ class Case(unittest.TestCase):
         for word in words:
             self.assertIn(word, result[0].text)
         return result[0]
+
+    def assert_no_answer(self, *words: str) -> None:
+        self.world.answers.clear()
+        code, out = self.main("--check-only")
+        self.assertEqual(code, 2, out)
+        for word in ("no answer", *words):
+            self.assertIn(word, out)
 
     def main(self, *args: str) -> tuple[int, str]:
         out = io.StringIO()
@@ -415,7 +442,7 @@ class TestPpaDesktop(Case):
         self.assertEqual(self.job().version, "1.7.0~test3-0caramos1")
 
     def test_the_number(self):
-        for n in (None, "0", "01", "x", "-1", "3 "):
+        for n in (None, "", "0", "01", "x", "-1", "3 "):
             with self.subTest(n=n):
                 self.n = n
                 self.assert_one(1, "--n")
@@ -474,6 +501,83 @@ class TestPpaDesktop(Case):
         runs = [check_run(name, number=index + 1) for index, name in enumerate(self.required())]
         self.set_check_runs(runs + [check_run(upload.PATH_FILTERED["apt-repair.yml"], "failure", 900)])
         self.assert_one(4, "real apt after a power cut")
+
+    def test_a_path_filtered_job_that_is_not_done_refuses_the_test_ppa(self):
+        """Started again, cancelled or skipped after a red run, or still in its first run: nobody knows that it is
+        green. Only a job that never ran on this commit is let through."""
+
+        name = upload.PATH_FILTERED["apt-repair.yml"]
+        runs = [check_run(required, number=index + 1) for index, required in enumerate(self.required())]
+        red = check_run(name, "failure", 900)
+        for label, after in (("running again", [red, check_run(name, None, 901, "in_progress")]),
+                             ("cancelled after red", [red, check_run(name, "cancelled", 901)]),
+                             ("skipped after red", [red, check_run(name, "skipped", 901)]),
+                             ("the first run still goes", [check_run(name, None, 901, "queued")])):
+            with self.subTest(label):
+                self.set_check_runs(runs + after)
+                self.assert_one(4, name, "gh workflow run apt-repair.yml")
+        self.set_check_runs(runs + [red, check_run(name, "success", 901)])
+        self.assert_good()
+
+    def test_the_checks_of_a_pull_request_are_not_checks_of_this_commit(self):
+        """They ran on its merge with the base, and there a job may end green without building anything."""
+
+        names = self.required()
+        self.set_check_runs([check_run(name, number=index + 1, suite=PULL_REQUEST)
+                             for index, name in enumerate(names)])
+        refusal = self.assert_one(4, "gh workflow run pr-checks.yml")
+        for name in names:
+            self.assertEqual(refusal.text.count(f"  {name}: only checked as part of a pull request"), 1, refusal.text)
+        # A later run of the pull request hides nothing, red or green.
+        push = [check_run(name, number=index + 1) for index, name in enumerate(names)]
+        self.set_check_runs(push[:-1] + [check_run(names[-1], "failure", 500),
+                                         check_run(names[-1], "success", 501, suite=PULL_REQUEST)])
+        self.assert_one(4, names[-1], "failure")
+        self.set_check_runs(push + [check_run(names[-1], "failure", 501, suite=PULL_REQUEST),
+                                    check_run(upload.PATH_FILTERED["apt-repair.yml"], "failure", 502,
+                                              suite=PULL_REQUEST)])
+        self.assert_good()
+
+    def test_a_check_run_that_belongs_to_no_known_run_is_no_answer(self):
+        names = self.required()
+        runs = [check_run(name, number=index + 1) for index, name in enumerate(names)]
+        address = f"actions/runs?head_sha={self.head}&per_page=100&page=1"
+        no_suite = {key: value for key, value in runs[0].items() if key != "check_suite"}
+        for label, first in (("no suite", no_suite), ("a suite without an id", dict(runs[0], check_suite={})),
+                             ("a suite of no run", dict(runs[0], check_suite={"id": 999}))):
+            with self.subTest(label):
+                self.set_check_runs([first, *runs[1:]])
+                self.assert_no_answer(names[0] if "of no run" in label else "check-runs")
+        for label, answer in (("not there", None), ("a run without an event", {
+                "total_count": 1, "workflow_runs": [{"id": 1, "check_suite_id": PUSH}]})):
+            with self.subTest(label):
+                self.set_check_runs(runs)
+                self.github.answers[address] = answer
+                self.assert_no_answer("actions/runs")
+        self.set_check_runs(runs + [{**no_suite, "name": "another app", "id": 900}])
+        self.assert_no_answer("check-runs")
+        # A check of another program, which no list here names, has no workflow run: at most a warning.
+        self.set_check_runs(runs + [dict(check_run("another app", "failure", 900), check_suite={"id": 999})])
+        self.assert_good()
+        self.assertIn("another app", self.printed)
+
+    def test_a_short_list_is_no_answer(self):
+        """GitHub counts more entries than it gave: the missing ones may be the red ones."""
+
+        checks = f"commits/{self.head}/check-runs?filter=all&per_page=100&page=1"
+        patches = "actions/workflows/cinnamon-patches.yml/runs?status=completed&per_page=100&page=1"
+        for address in (checks, f"actions/runs?head_sha={self.head}&per_page=100&page=1", patches):
+            for total in (60, None, "11", True):
+                with self.subTest(address=address, total=total):
+                    good = self.github.answers[address]
+                    self.github.answers[address] = dict(good, total_count=total)
+                    self.assert_no_answer("total_count")
+                    self.github.answers[address] = good
+        self.assert_good()
+
+    def test_an_issue_list_that_is_not_there_is_no_answer(self):
+        self.github.answers["issues?state=open&per_page=100&page=1"] = None
+        self.assert_no_answer("issues")
 
     def test_an_alert_is_a_warning(self):
         runs = [check_run(name, number=index + 1) for index, name in enumerate(self.required())]
@@ -543,16 +647,16 @@ class TestPpaDesktop(Case):
                                ("25 hours old", good, NOW + timedelta(hours=22)),
                                ("older than the commit", dict(good, run_started_at="2026-12-23T07:59:00Z"), NOW)):
             with self.subTest(name=name):
-                self.github.answers[runs] = {"workflow_runs": [run]}
+                self.github.answers[runs] = {"total_count": 1, "workflow_runs": [run]}
                 self.world = upload.World(launchpad=self.launchpad, github=self.github, git=self._git,
                                           run=self._run, now=lambda now=now: now, ask=self._ask)
                 self.assert_one(11, "gh workflow run cinnamon-patches.yml")
         # 23 hours and 59 minutes: still good.
-        self.github.answers[runs] = {"workflow_runs": [good]}
+        self.github.answers[runs] = {"total_count": 1, "workflow_runs": [good]}
         self.world = upload.World(launchpad=self.launchpad, github=self.github, git=self._git, run=self._run,
                                   now=lambda: NOW + timedelta(hours=20, minutes=59), ask=self._ask)
         self.assert_good()
-        self.github.answers[runs] = {"workflow_runs": []}
+        self.github.answers[runs] = {"total_count": 0, "workflow_runs": []}
         self.world = upload.World(launchpad=self.launchpad, github=self.github, git=self._git,
                                   run=self._run, now=lambda: NOW, ask=self._ask)
         self.assert_one(11, "gh workflow run cinnamon-patches.yml")
@@ -583,6 +687,42 @@ class TestPpaDesktop(Case):
         self.github.answers[runs]["workflow_runs"][0]["run_started_at"] = "2026-12-22T11:00:00Z"
         self.assert_one(11, "24 hours", known_patch_issue="42")
 
+    def test_what_is_confirmed_is_true(self):
+        """The person who types the number reads what the newest run says, and whether it saw this commit."""
+
+        runs = "actions/workflows/cinnamon-patches.yml/runs?status=completed&per_page=100&page=1"
+        issue = {"number": 42, "title": PATCH_TITLE, "state": "open",
+                 "html_url": "https://github.com/VN-Linux-Family/CaramOS/issues/42"}
+        self.github.answers["issues?state=open&per_page=100&page=1"].append(issue)
+        self.github.answers["issues/42"] = issue
+        run = self.github.answers[runs]["workflow_runs"][0]
+        self.answer = "42"
+        nobody, unknown = "nobody has tried the patches of this commit", "not known to apply"
+        for conclusion, began, said, unsaid in (
+                ("failure", "2026-12-23T09:00:00Z", [unknown], [nobody]),
+                ("failure", "2026-12-23T07:00:00Z", [unknown, nobody], []),
+                ("success", "2026-12-23T07:00:00Z", [nobody], [unknown]),
+                ("success", "2026-12-23T09:00:00Z", [], [unknown, nobody])):
+            with self.subTest(conclusion=conclusion, began=began):
+                run.update(conclusion=conclusion, run_started_at=began)
+                self.assert_good(known_patch_issue="42")
+                for words in [conclusion, *said]:
+                    self.assertIn(words, self.printed)
+                for words in unsaid:
+                    self.assertNotIn(words, self.printed)
+        # A run that did not try the patches says nothing, and no typed number stands in for it.
+        self.questions.clear()
+        for conclusion in ("cancelled", "startup_failure", "timed_out", None):
+            with self.subTest(conclusion=conclusion):
+                run.update(conclusion=conclusion)
+                self.assert_one(11, str(conclusion), "gh workflow run cinnamon-patches.yml", known_patch_issue="42")
+        self.assertEqual(self.questions, [])
+
+    def test_a_patch_run_from_the_future_is_no_answer(self):
+        runs = "actions/workflows/cinnamon-patches.yml/runs?status=completed&per_page=100&page=1"
+        self.github.answers[runs]["workflow_runs"][0]["run_started_at"] = "2026-12-23T12:00:01Z"
+        self.assert_no_answer("later than now")
+
     def test_a_known_issue_that_is_not_the_open_one(self):
         self.github.answers["issues/43"] = {"number": 43, "title": "Something else", "state": "open",
                                             "html_url": "https://github.com/VN-Linux-Family/CaramOS/issues/43"}
@@ -608,7 +748,7 @@ class TestPpaDesktop(Case):
         self.launchpad.entries[(ppa.MAIN, "caramos-ky-so")] = []
         self.launchpad.put(ppa.TEST, "caramos-desktop", "1.7.0~test9-0caramos1")
         self.github.answers["actions/workflows/cinnamon-patches.yml/runs?status=completed&per_page=100&page=1"] = {
-            "workflow_runs": []}
+            "total_count": 0, "workflow_runs": []}
         checks = sorted({refusal.check for refusal in self.refusals()})
         self.assertEqual(checks, [1, 2, 3, 4, 7, 8, 11])
         code, out = self.main("--check-only")
@@ -638,6 +778,9 @@ class TestPpaOta(Case):
     def test_n_for_a_single_package_is_refused(self):
         self.folder, self.n = "caramos-ky-so", "3"
         self.assert_one(1, "--n")
+
+    def test_the_list_must_be_a_list(self):
+        self.break_the_list({"release": None}, {"schema": 2}, {"packages": {}})
 
 
 class TestPpaSingle(Case):
@@ -671,6 +814,20 @@ class TestPpaSingle(Case):
         self.launchpad.put(ppa.TEST, "caramos-ky-so", "0.1.2", commit=tested)
         self.assertIsNone(upload.already_there(self.job(), self.world))
         self.assert_one(10, "new number", "payload/ky.py")
+
+    def test_already_there_does_not_hide_a_test_number(self):
+        self.launchpad.put(ppa.TEST, "caramos-ky-so", "0.1.2", commit=self.head)
+        self.n = "3"
+        code, out = self.main("--check-only")
+        self.assertEqual(code, 1, out)
+        self.assertIn("check 1: --n 3", out)
+
+    def test_an_empty_n_is_no_n(self):
+        """`make upload` of a single package hands over --n '$(N)' with N empty (Task 15)."""
+
+        self.n = ""
+        self.assertIsNone(self.job().n)
+        self.assert_good()
 
     def test_already_there_without_a_commit_line(self):
         self.launchpad.put(ppa.TEST, "caramos-ky-so", "0.1.2", commit=None)
@@ -724,12 +881,31 @@ class TestMain(Case):
         change(self.repo, {"packages/caramos-ota/debian/changelog": changelog("caramos-ota", "1.7.0~rc1-0caramos1")})
         self.set_up_world()
         self.assertIn(1, [refusal.check for refusal in self.refusals()])
-        # Of a single package, a ~test is refused; an upstream ~ (opensc 0.25.0~rc1) is its own number.
-        self.setUp()
-        self.folder = "caramos-ky-so"
-        change(self.repo, {"packages/caramos-ky-so/debian/changelog": changelog("caramos-ky-so", "0.1.2~test1")})
-        self.set_up_world()
-        self.assertIn(1, [refusal.check for refusal in self.refusals()])
+
+    def test_a_tilde_of_a_single_package(self):
+        """Only opensc and captdriver may carry one, and only the one that comes from upstream."""
+
+        for name, version, good in (
+                ("caramos-ky-so", "0.1.2~test1", False), ("caramos-ky-so", "0.1.3~rc1", False),
+                ("caramos-ky-so", "0.1.3~rc1-0caramos1", False),
+                ("opensc", "0.25.0~rc1-1ubuntu0.2+caramos1", True),
+                ("opensc", "0.25.0~rc1-1ubuntu0.2+caramos2~1", False),
+                ("opensc", "0.25.0~test1-1", False),
+                ("printer-driver-captdriver", "0.2.1~git20260813.f2d2da8-0caramos1", True),
+                ("printer-driver-captdriver", "0.2.1~git20260813.f2d2da8", False)):
+            with self.subTest(name=name, version=version):
+                self.setUp()
+                self.folder = name
+                self.launchpad.binaries[name] = (name,)
+                change(self.repo, {f"packages/{name}/debian/changelog": changelog(name, version),
+                                   f"packages/{name}/debian/control": control(name, name)})
+                self.set_up_world()
+                self.launchpad.entries[(ppa.TEST, name)] = []
+                self.launchpad.put(ppa.TEST, name, version, commit=self.head)
+                if good:
+                    self.assert_good()
+                else:
+                    self.assert_one(1, version)
 
     def test_n_is_refused_for_main(self):
         self.n = "3"
@@ -894,6 +1070,23 @@ class TestMain(Case):
         self.launchpad.put(ppa.MAIN, "caramos-ky-so", "0.1.3")
         self.assert_one(8, "caramos-ky-so", "0.1.3")
 
+    def test_the_list_is_that_of_this_release(self):
+        self.break_the_list({"release": "1.6.0"}, {"release": "1.7.0.1"}, {"release": None}, {"packages": {}},
+                            {"packages": None})
+
+    def test_a_folder_whose_binaries_nobody_names(self):
+        """A source that the main PPA never had, in a folder without debian/: with no names, one binary of several
+        would be enough for "published"."""
+
+        self.folder = "newcomer"
+        self.launchpad.binaries["newcomer"] = ("newcomer", "newcomer-data")
+        change(self.repo, {"packages/newcomer/Makefile": VEYON_MAKEFILE.replace("PACKAGE := veyon",
+                                                                                "PACKAGE := newcomer")})
+        self.set_up_world()
+        self.launchpad.put(ppa.TEST, "newcomer", "4.7.5+repack1-1ubuntu5+caramos1", commit=self.head)
+        self.assertEqual(self.job().binaries, frozenset())
+        self.assert_one(9, "newcomer", "names no binary")
+
     def test_not_through_the_test_ppa(self):
         self.launchpad.entries[(ppa.TEST, "caramos-ota")] = []
         self.assert_one(9, "caramos-ota")
@@ -1048,9 +1241,53 @@ class SourceChanged(unittest.TestCase):
                                                         "packages/caramos-ky-so/README.vi.md": "x\n",
                                                         "packages/caramos-ky-so/tests/test_ky.py": "x\n"}), [])
 
+    def test_a_readme_deeper_in_the_package_counts(self):
+        """Machines may get it, and a vendored crate builds its README.md into its documentation."""
+
+        name = "packages/caramos-ky-so/usr/share/caramos/README.md"
+        self.assertEqual(self.changed("caramos-ky-so", {name: "x\n"}), [name])
+
     def test_a_makefile_that_comes_or_goes(self):
         self.assertEqual(self.changed("caramos-ky-so", {"packages/caramos-ky-so/Makefile": "source:\n\techo\n"}),
                          ["packages/caramos-ky-so/Makefile"])
+
+
+class LocalGitSettings(unittest.TestCase):
+    """The commit's own content is read, whatever git's environment and replacement objects on this computer say."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="caramos-upload-test-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.repo = make_repo(self.tmp, "1.6.0-0caramos1")
+        self.head = git(self.repo, "rev-parse", "HEAD")
+
+    def read(self) -> tuple[object, ...]:
+        path = "packages/caramos-ky-so/debian/changelog"
+        out = self.tmp / "out"
+        out.mkdir()
+        upload._export(self.repo, "HEAD", [path], out)
+        exported = (out / path).read_text()
+        shutil.rmtree(out)
+        job = upload.read_job(self.repo, "caramos-ky-so", ppa.TEST, None)
+        return job.version, job.commit, exported, upload._git_in(self.repo)("show", f"{self.head}:{path}")
+
+    def test_a_replaced_file(self):
+        before = self.read()
+        path = "packages/caramos-ky-so/debian/changelog"
+        other = self.tmp / "other"
+        other.write_text(changelog("caramos-ky-so", "9.9.9"))
+        git(self.repo, "replace", git(self.repo, "rev-parse", f"HEAD:{path}"),
+            git(self.repo, "hash-object", "-w", str(other)))
+        self.assertIn("9.9.9", git(self.repo, "show", f"HEAD:{path}"))  # what plain git says now
+        self.assertEqual(self.read(), before)
+
+    def test_another_repository_in_the_environment(self):
+        before = self.read()
+        (self.tmp / "second").mkdir()
+        other = make_repo(self.tmp / "second", "1.6.0-0caramos1")
+        change(other, {"packages/caramos-ky-so/debian/changelog": changelog("caramos-ky-so", "9.9.9")})
+        with mock.patch.dict(os.environ, {"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)}):
+            self.assertEqual(self.read(), before)
 
 
 # ---- this repository --------------------------------------------------------------------------------------------
@@ -1113,6 +1350,10 @@ class ThisRepository(unittest.TestCase):
         self.assertEqual(upload.TABLES, {f"{folder}/{name}" for name in names})
         for name in upload.TABLES:
             self.assertTrue((TOP / name).is_file(), name)
+
+    def test_the_packages_with_a_tilde_from_upstream(self):
+        with_a_tilde = {folder.source for folder in ppa._list_tool.package_folders(TOP) if "~" in folder.version}
+        self.assertEqual(with_a_tilde, set(upload.UPSTREAM_TILDE))
 
     def test_the_patch_issue_title(self):
         text = (TOP / ".github/workflows/cinnamon-patches.yml").read_text(encoding="utf-8")

@@ -194,7 +194,6 @@ docker run --rm --privileged \
   --extra-repo="${sources}" \
   --no-upgrade-test \
   --scriptsdir="${PWD}/tools/build/piuparts-scripts" \
-  --ignore=/etc/caramos-release \
   --ignore=/var/log/caramos-ota/ \
   --ignore-regex='/var/log/caramos-ota/.*' \
   --ignore=/var/log/mintsystem.log \
@@ -205,13 +204,12 @@ docker run --rm --privileged \
 
 The workflow mounts all of `${RUNNER_TEMP}`, which holds the bases, the repository and the logs, with one `-v`.
 
-- `--ignore=/etc/caramos-release`: caramos-ota's helper writes it (it is caramos-ota's file, not
-  `caramos-settings-common`'s), and no package owns it. `/var/lib/caramos-ota/` goes with caramos-ota's own purge.
-  Whether purging every CaramOS package should remove `/etc/caramos-release` too is TC-PKG-09 (phase 2e).
+- `/etc/caramos-release` is not ignored: caramos-ota's helper writes it when `caramos-settings-common` seeds, and
+  caramos-ota's `postrm purge` takes it again, with `/var/lib/caramos-ota/`, on a computer that runs on packages
+  (TC-PKG-09).
 - `--ignore=/var/log/caramos-ota/` and `--ignore-regex='/var/log/caramos-ota/.*'` (piuparts matches the folder by its
   exact name with the trailing `/`, and a pattern against the whole path, so the logs in it need the second):
-  caramos-ota's `debian/postrm` keeps its logs on purge on purpose, for support. What purging every CaramOS package
-  should leave goes with TC-PKG-09 in phase 2e, like `/etc/caramos-release`.
+  caramos-ota's `debian/postrm` keeps its logs on purge on purpose, for support (TC-PKG-09).
 - `--ignore=/var/log/mintsystem.log`: Mint's own log, no package's file. Mint's `mint-adjust.py` writes it anew at every
   run, and `caramos-branding`'s trigger on `/usr/share/icons` runs that program; piuparts sees it only when the size
   changes.

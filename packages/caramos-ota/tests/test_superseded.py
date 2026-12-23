@@ -107,7 +107,7 @@ class SupersededTestCase(unittest.TestCase):
     def catalog(self) -> list[MigrationDescriptor]:
         return registry.discover_migrations(self.migrations)
 
-    def write_version(self, version: str) -> list[Path]:
+    def write_version(self, version: str, *, dry_run: bool = False) -> list[Path]:
         self.version = version
         return []
 

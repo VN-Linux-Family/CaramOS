@@ -172,9 +172,9 @@ jobs:
           fetch-depth: 2
       - name: Does this pull request change ${{ matrix.package }}?
         id: change
-        # These four packages take 24 minutes of runner time together and most pull requests touch none of them. What
+        # These packages take 24 minutes of runner time together and most pull requests touch none of them. What
         # this job does reads nothing outside their own folder. A pull request that changes neither the folder nor
-        # this file ends here, green; a push to main or caramos-1.7-packages always builds all four. A git error
+        # this file ends here, green; a push to main or caramos-1.7-packages always builds them all. A git error
         # builds too.
         env:
           PACKAGE: ${{ matrix.package }}
@@ -225,10 +225,11 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install build tools
         # fakeroot, strace: the fake root of packages/caramos-desktop/tests. gpg: the fingerprint of Lotus's key.
+        # gpg-agent: the key that signs the small apt repositories of the tests.
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot gpg \
-            python3 strace
+            gpg-agent python3 strace
       - name: Build the .deb, install and purge it in a fake root, the refusals (make test)
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
         run: make -C packages/caramos-convert test

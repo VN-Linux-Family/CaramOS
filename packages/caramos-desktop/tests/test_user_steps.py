@@ -860,6 +860,37 @@ class StepTests(RunnerCase):
                     self.assertNotIn(number, numbers, f"{path.name} and {numbers.get(number)}")
                     numbers[number] = path.name
 
+    def test_every_step_names_its_migration_or_none(self) -> None:
+        # The handover of a 1.x computer (caramos_ota_update/accounts_file.py) reads this line to see which steps the
+        # accounts there do not need. A step without it, or with a name that no migration has, would run again in all
+        # of them, and so would every step after it.
+        migrations = PACKAGE_DIR.parent / "caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/migrations"
+        steps = [path for path in sorted(STEPS_FOLDER.iterdir()) if path.suffix == ".py"]
+        self.assertTrue(steps)
+        for path in steps:
+            with self.subTest(step=path.name):
+                head = path.read_text(encoding="utf-8").splitlines()[:20]
+                named = [line.removeprefix("# migration: ") for line in head if line.startswith("# migration:")]
+                self.assertEqual(1, len(named),
+                                 "one of the first 20 lines is `# migration: <id>` or `# migration: none`")
+                if named != ["none"]:
+                    self.assertRegex(named[0], r"^[a-z0-9_]+$")
+                    self.assertTrue((migrations / named[0] / "manifest.json").is_file(), f"no migration {named[0]}")
+
+    def test_no_step_touches_looks(self) -> None:
+        # CaramOS Looks (plan 4b, H17): the switch of its extension and the look that a person or the administrator
+        # chose are nobody's old default, although old-defaults.json has a value for the first. A step that "corrects"
+        # it would switch Looks off.
+        listed = json.loads((PACKAGE_DIR / "data/old-defaults.json").read_text(encoding="utf-8"))["dconf"]
+        self.assertIn("/org/cinnamon/enabled-extensions", listed)
+        files = [path for path in sorted(STEPS_FOLDER.rglob("*")) if path.is_file()]
+        self.assertTrue(files)
+        for path in files:
+            text = path.read_text(encoding="utf-8")
+            for word in ("enabled-extensions", ".config/caramos/look", "/etc/caramos/look"):
+                with self.subTest(file=path.name, word=word):
+                    self.assertNotIn(word, text)
+
     def test_find_steps_and_latest(self) -> None:
         self.add_step(9, "all")
         self.add_step(10, "xfce")

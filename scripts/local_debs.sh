@@ -76,7 +76,7 @@ build_local_debs() (
 build_desktop_debs() {
     local tree="$work/desktop" package version
     info "  → Dựng các gói của caramos-desktop..."
-    python3 -I "$SCRIPT_DIR/tools/build/stamp_test_build.py" --repo "$SCRIPT_DIR" --out "$tree" \
+    python3 -I -B "$SCRIPT_DIR/tools/build/stamp_test_build.py" --repo "$SCRIPT_DIR" --out "$tree" \
         --package caramos-desktop --auto ||
         error "Không đóng số được bản thử của caramos-desktop (tools/build/stamp_test_build.py)"
     (cd "$tree/packages/caramos-desktop" &&

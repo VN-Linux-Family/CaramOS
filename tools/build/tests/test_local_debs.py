@@ -94,6 +94,10 @@ class LocalDebsTests(unittest.TestCase):
 
         self.package("caramos-ota", "1.6.0-0caramos1")
         self.script(self.packages / "caramos-ota/tools/caramos-ota-testkit.sh", TESTKIT)
+        # The list of the PPA's packages and the tool that raises it in the stamped copy.
+        for name in ("tools/ppa-packages.py", "usr/lib/python3/dist-packages/caramos_ota/release_packages.py",
+                     "usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"):
+            self.copy(f"packages/caramos-ota/{name}")
         self.package("caramos-desktop", "1.7.0-0caramos1", *DESKTOP)
         self.package("caramos-app-center", "1.5.0")
         self.write("caramos-app-center/Makefile", APP_CENTER_MAKEFILE)

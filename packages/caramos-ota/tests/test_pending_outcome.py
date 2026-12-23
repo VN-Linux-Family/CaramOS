@@ -21,6 +21,7 @@ from caramos_ota import auto_update, cli, manifest
 from caramos_ota import state as ota_state
 from caramos_ota.constants import EXIT_ERROR, EXIT_LATER, EXIT_LOCK, EXIT_OK, EXIT_PENDING, TOOL_VERSION
 from caramos_ota.models import ReleaseInfo
+from caramos_ota_notifier import app
 from caramos_ota_notifier import auto_update as notifier
 from caramos_ota_update import cli as update_cli
 from caramos_ota_update import ledger, registry
@@ -312,7 +313,7 @@ class PendingOutcomeTests(RunnerTestCase):
         self.assertNotIn("pending", self.transaction())
 
 
-# EngineTests replaces them.
+# The real functions: EngineTests.setUp patches both.
 REAL_SELF_UPDATE = cli.self_update_ota_if_needed
 REAL_RUN = subprocess.run
 
@@ -381,15 +382,24 @@ class EngineTests(RunnerTestCase):
 
     def test_an_old_engine_hears_no_failure(self) -> None:
         # Restarted by an engine before 1.7 after its self-update: it does not set CARAMOS_OTA_PARENT. Its automatic
-        # update knows 7 as "another run is busy" and tries again; its window knows no 11 and would say "Could not
-        # update", so a run without --unattended ends well: the rest is offered again by the next check.
+        # update knows 7 as "another run is busy" and tries again. A window of 1.6.0 knows no 11 and would say "Could
+        # not update"; one that is open since before the self-update starts the new engine directly, so only a window
+        # that says --knows-pending hears 11. The others end well: the next check offers the rest again.
+        restarted, knows, unattended = "--skip-self-update", "--knows-pending", "--unattended"
         for arguments, parent, code in (
-                (("--skip-self-update", "--unattended"), None, EXIT_LOCK),
-                (("--skip-self-update",), None, EXIT_OK),
-                (("--skip-self-update", "--unattended"), "1.7.0", EXIT_PENDING),
-                (("--skip-self-update",), "1.7.0", EXIT_PENDING),
-                (("--unattended",), None, EXIT_PENDING),
-                ((), None, EXIT_PENDING)):
+                # An automatic update.
+                ((unattended,), None, EXIT_PENDING),
+                ((restarted, unattended), "1.7.0", EXIT_PENDING),
+                ((restarted, unattended), None, EXIT_LOCK),
+                # A window of 1.7: its engine, and the newer engine that this one restarts into.
+                ((knows,), None, EXIT_PENDING),
+                ((restarted, knows), "1.7.0", EXIT_PENDING),
+                # A window up to 1.6 and a person in a terminal: the same two, and restarted by an old engine.
+                ((), None, EXIT_OK),
+                ((restarted,), "1.7.0", EXIT_OK),
+                ((restarted,), None, EXIT_OK),
+                # An engine before 1.7 never passes the argument on; if one did, its window would still be an old one.
+                ((restarted, knows), None, EXIT_OK)):
             with self.subTest(arguments=arguments, parent=parent):
                 shutil.rmtree(self.tmp / "state", ignore_errors=True)
                 self.ran()
@@ -400,9 +410,45 @@ class EngineTests(RunnerTestCase):
                 self.three(second=waits("disk"))
                 self.assertEqual(code, self.engine("--upgrade", "--yes", *arguments))
                 self.assertEqual([FIRST, SECOND, THIRD], self.ran())
+                # Whatever the code, who reads the output reads that a part waits, and which one.
                 self.assertIn("Part of this update waits", self.engine_output)
+                self.assertIn(f"Waiting: {SECOND}: disk\n", self.output)
                 self.assertNotIn("Update complete", self.engine_output)
                 self.assertEqual([], self.errors)
+                self.assertEqual([SECOND], self.offer())
+
+    def window(self) -> tuple[str, list[str]]:
+        """Update in the Update Center of this version: how the update ended for it, and its command."""
+
+        commands = []
+
+        def pkexec(command, **_options):
+            commands.append(command)
+            code = self.engine(*command[2:])
+            return mock.Mock(stdout=iter(self.engine_output.splitlines(True)), wait=mock.Mock(return_value=code))
+
+        # The window's own subprocess module: the engine here needs the real one for dpkg.
+        stand_in = types.SimpleNamespace(Popen=pkexec, PIPE=subprocess.PIPE, STDOUT=subprocess.STDOUT,
+                                         TimeoutExpired=subprocess.TimeoutExpired)
+        with mock.patch.object(app, "subprocess", stand_in):
+            outcome, _detail = app.run_upgrade_stream(lambda _line: None)
+        return outcome, commands[0]
+
+    def test_the_window_of_this_version_hears_that_a_part_waits(self) -> None:
+        self.three(second=waits("disk"))
+        outcome, command = self.window()
+        self.assertEqual(app.PENDING, outcome)
+        self.assertEqual(["pkexec", "/usr/bin/caramos-ota", "--upgrade", "--yes", "--knows-pending"], command)
+        # The engine after the self-update is told the same, and answers the same.
+        restart = cli.self_update_ota_if_needed.call_args.kwargs["reexec_args"]
+        self.assertEqual(["caramos-ota", "--upgrade", "--yes", "--skip-self-update", "--knows-pending"], restart)
+        os.environ[cli.PARENT_ENV] = TOOL_VERSION
+        self.assertEqual(EXIT_PENDING, self.engine(*restart[1:]))
+        # Only who passed it gets it passed on.
+        for arguments in (["--upgrade", "--yes"], ["--upgrade", "--yes", "--unattended"]):
+            self.engine(*arguments)
+            self.assertNotIn("--knows-pending", cli.self_update_ota_if_needed.call_args.kwargs["reexec_args"])
+        self.assertNotIn("--knows-pending", cli.build_parser().format_help())
 
     def test_the_engine_tells_the_one_it_starts(self) -> None:
         # The self-update restarts into the new engine with CARAMOS_OTA_PARENT: the new one knows that 11 is heard.
@@ -417,13 +463,13 @@ class EngineTests(RunnerTestCase):
                     (path, argv, os.environ.get(cli.PARENT_ENV)))), \
                 contextlib.redirect_stdout(io.StringIO()):
             REAL_SELF_UPDATE(skip_self_update=False,
-                                          reexec_args=["caramos-ota", "--upgrade", "--skip-self-update"])
+                             reexec_args=["caramos-ota", "--upgrade", "--skip-self-update"])
         self.assertEqual([("/usr/bin/caramos-ota", ["caramos-ota", "--upgrade", "--skip-self-update"], TOOL_VERSION)],
                          seen)
 
     def test_finished_steps_leave_the_offer(self) -> None:
         self.three(second=waits("disk"))
-        self.assertEqual(EXIT_PENDING, self.engine("--upgrade", "--yes"))
+        self.assertEqual(EXIT_PENDING, self.engine("--upgrade", "--yes", "--knows-pending"))
         self.assertEqual([FIRST, THIRD], self.done())
         self.assertEqual([SECOND], self.offer())
         # The next run offers and runs only what is left.
@@ -449,7 +495,7 @@ class EngineTests(RunnerTestCase):
         self.errors.clear()
 
         self.migration(FIRST, waits("disk"))
-        self.assertEqual(EXIT_PENDING, self.engine("--upgrade", "--yes"))
+        self.assertEqual(EXIT_PENDING, self.engine("--upgrade", "--yes", "--knows-pending"))
 
         state = ota_state.load_state()
         offered = state["available_update"]

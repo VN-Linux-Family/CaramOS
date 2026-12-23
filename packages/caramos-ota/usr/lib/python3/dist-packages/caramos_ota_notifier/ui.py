@@ -282,7 +282,8 @@ def auto_updated_texts(result: dict[str, Any], *, can_restart: bool = False) -> 
     """
 
     if result.get("restart"):
-        hint = _("Restart to finish.")
+        # With a part that waits, a restart does not finish the update: the notification's words.
+        hint = _("Restart the computer to use it.") if result.get("waiting") else _("Restart to finish.")
         if can_restart:
             hint = " ".join((hint, _("Save your work first.")))
     else:

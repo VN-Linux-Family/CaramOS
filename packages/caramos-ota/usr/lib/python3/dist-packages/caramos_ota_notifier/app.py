@@ -130,8 +130,9 @@ def run_upgrade_stream(on_line) -> tuple[str, str]:
     output: list[str] = []
     process: subprocess.Popen[str] | None = None
     try:
+        # --knows-pending: UPDATE_PENDING has a page here; without it the engine ends with 0 (caramos_ota.cli).
         process = subprocess.Popen(
-            [PKEXEC_COMMAND, OTA_COMMAND, "--upgrade", "--yes"],
+            [PKEXEC_COMMAND, OTA_COMMAND, "--upgrade", "--yes", "--knows-pending"],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,

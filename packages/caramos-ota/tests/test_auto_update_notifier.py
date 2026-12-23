@@ -361,6 +361,13 @@ class PageTests(unittest.TestCase):
                          ui.auto_updated_texts(result(restart=True), can_restart=True)[2])
         self.assertEqual("Some changes show after you log in again.",
                          ui.auto_updated_texts(result(), can_restart=True)[2])
+        # A part waits: a restart does not finish the update, it brings what is installed (the notification's words).
+        waiting = result(restart=True, waiting=True)
+        self.assertEqual(("Part of the CaramOS update is installed", "The rest cannot install right now.",
+                          "Restart the computer to use it."), ui.auto_updated_texts(waiting))
+        self.assertEqual(notifier.notification_texts(waiting)[1], ui.auto_updated_texts(waiting)[2])
+        self.assertEqual("Restart the computer to use it. Save your work first.",
+                         ui.auto_updated_texts(waiting, can_restart=True)[2])
 
     def test_restart_only_when_a_restart_finishes_it(self) -> None:
         page = builder_source("build_auto_updated_page")

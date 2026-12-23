@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-ota\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 01:39+0700\n"
+"POT-Creation-Date: 2026-12-23 10:56+0700\n"
 "PO-Revision-Date: 2026-10-12 00:00+0700\n"
 "Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
 "Language-Team: Vietnamese <developer@vietnamlinuxfamily.net>\n"
@@ -14,92 +14,92 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:139
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:140
 #, python-format
 msgid "You are using %s."
 msgstr "Bạn đang dùng %s."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:142
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:143
 #, python-format
 msgid "This update has %d change for the version you have."
 msgid_plural "This update has %d changes for the version you have."
 msgstr[0] "Bản cập nhật này có %d thay đổi cho phiên bản bạn đang dùng."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:147
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:148
 #, python-format
 msgid "An update for CaramOS %s"
 msgstr "Bản cập nhật cho CaramOS %s"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:148
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:149
 msgid "A new CaramOS update is available"
 msgstr "CaramOS có bản cập nhật mới"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:164
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:165
 msgid "Size"
 msgstr "Dung lượng"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:167
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:168
 msgid "Update channel"
 msgstr "Kênh cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:174
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:175
 #, python-format
 msgid "Updating to CaramOS %s"
 msgstr "Đang cập nhật lên CaramOS %s"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:175
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:176
 msgid "Updating CaramOS"
 msgstr "Đang cập nhật CaramOS"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:181
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:182
 #, python-format
 msgid "Updated to CaramOS %s"
 msgstr "Đã cập nhật lên CaramOS %s"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:182
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:227
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:183
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:251
 msgid "CaramOS was updated"
 msgstr "Đã cập nhật CaramOS"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:192
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:289
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:228
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:195
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:377
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:252
 msgid "Some changes show after you log in again."
 msgstr "Một số thay đổi sẽ hiện ra sau khi bạn đăng nhập lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:194
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:318
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:197
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:409
 msgid "The password window did not open"
 msgstr "Không mở được ô nhập mật khẩu"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:195
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:319
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:198
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:410
 msgid "This session cannot ask for the administrator password right now."
 msgstr "Phiên đăng nhập này đang không hỏi được mật khẩu quản trị."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:196
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:320
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:199
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:411
 msgid "Log out and log in again, then click Try again."
 msgstr "Bạn đăng xuất rồi đăng nhập lại, sau đó bấm Thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:199
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:202
 msgid "Not updated yet"
 msgstr "Chưa cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:200
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:203
 msgid "Updating needs the password of an administrator account."
 msgstr "Cập nhật cần mật khẩu của tài khoản quản trị."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:201
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:204
 msgid "Click Try again and type it when asked."
 msgstr "Bấm Thử lại rồi nhập mật khẩu khi được hỏi."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:204
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:300
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:207
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:391
 msgid "Another update is running"
 msgstr "Đang có một lần cập nhật khác"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:205
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:208
 msgid ""
 "CaramOS is already updating, in another Update Center window or in the "
 "background."
@@ -107,17 +107,17 @@ msgstr ""
 "CaramOS đang được cập nhật ở một cửa sổ Trung tâm cập nhật khác hoặc chạy "
 "ngầm."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:206
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:209
 msgid "Wait until it finishes, then click Try again."
 msgstr "Đợi lần đó xong rồi bấm Thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:209
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:306
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:212
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:397
 msgid "Another program is installing software"
 msgstr "Một chương trình khác đang cài phần mềm"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:210
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:307
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:213
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:398
 msgid ""
 "Another program, such as the App Center or Update Manager, is installing "
 "software on this computer."
@@ -125,55 +125,57 @@ msgstr ""
 "Một chương trình khác, như App Center hay Trình quản lý cập nhật, đang cài "
 "phần mềm trên máy."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:211
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:308
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:214
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:399
 msgid "When it has finished, click Try again."
 msgstr "Khi chương trình đó cài xong, bấm Thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:215
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:220
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:221
 msgid "Part of this update has to wait"
 msgstr "Còn một phần chưa cài được"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:216
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:222
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:380
 msgid "The rest cannot install right now."
 msgstr "Phần còn lại lúc này chưa cài được."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:217
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:223
 msgid "Open Details to see why."
 msgstr "Bấm Chi tiết để xem lý do."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:219
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:225
 msgid "Click Ask for help to ask VNLF, with this update's log attached."
 msgstr "Bấm Nhờ giúp đỡ để hỏi VNLF, kèm nhật ký của lần cập nhật này."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:220
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:328
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:226
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:419
 msgid "Open the Update Center again later to try once more."
 msgstr "Hãy mở lại Trung tâm cập nhật sau để thử lần nữa."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:221
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:227
 msgid "Could not update"
 msgstr "Chưa cập nhật được"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:221
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:227
 msgid "The update stopped because of an error."
 msgstr "Bản cập nhật gặp lỗi nên đã dừng lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:227
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:233
 msgid "Automatic updates"
 msgstr "Tự động cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:227
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:233
 msgid ""
 "New versions of CaramOS install by themselves, and you are told when they "
 "are done."
 msgstr "Bản CaramOS mới tự cài khi có, xong sẽ báo cho bạn."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:234
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:240
 msgid "Install system fixes automatically"
 msgstr "Tự cài bản vá hệ thống"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:235
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:241
 msgid ""
 "Security and bug fixes for Ubuntu, Firefox and the kernel, installed in the "
 "background while the computer is plugged in."
@@ -181,32 +183,71 @@ msgstr ""
 "Bản vá bảo mật và bản sửa lỗi của Ubuntu, Firefox, kernel. Cài ở nền khi máy "
 "cắm sạc."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:244
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:300
+#, python-format
+msgid ""
+"%s is locked to its current version on this computer, which keeps the update "
+"from installing. To unlock it, run this in a terminal:"
+msgid_plural ""
+"%s are locked to their current versions on this computer, which keeps the "
+"update from installing. To unlock them, run this in a terminal:"
+msgstr[0] ""
+"Phiên bản của %s đang bị khóa trên máy này, nên bản cập nhật chưa cài được. "
+"Muốn mở khóa, bạn mở Terminal rồi chạy lệnh dưới đây."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:309
+msgid ""
+"The boot partition (/boot) is read-only, so this update cannot be installed. "
+"Click Ask for help and we will sort it out with you."
+msgstr ""
+"Phân vùng khởi động (/boot) đang bị khóa ghi nên bản cập nhật chưa cài được. "
+"Bạn bấm Nhờ giúp đỡ để bọn mình hỗ trợ nhé."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:312
+msgid ""
+"The boot partition (/boot) is too full for this update. Click Ask for help "
+"and we will sort it out with you."
+msgstr ""
+"Phân vùng khởi động (/boot) còn quá ít chỗ nên bản cập nhật chưa cài được. "
+"Bạn bấm Nhờ giúp đỡ để bọn mình hỗ trợ nhé."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:317
+#, python-format
+msgid ""
+"This update needs about %s MB more free space. Try emptying the Trash and "
+"your Downloads folder; the update then installs by itself after the next "
+"check."
+msgstr ""
+"Ổ đĩa sắp đầy nên bản cập nhật chưa cài được. Bạn xóa bớt khoảng %s MB là "
+"được, chẳng hạn trong thư mục Tải về và Thùng rác. Lần kiểm tra sau máy sẽ "
+"tự cài."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:331
 msgid "It did not update by itself this time: the connection is metered."
 msgstr "Lần này máy chưa tự cập nhật vì đang dùng mạng tính theo dung lượng."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:245
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:332
 msgid ""
 "It did not update by itself this time: the battery is low and the charger is "
 "not plugged in."
 msgstr "Lần này máy chưa tự cập nhật vì pin yếu và chưa cắm sạc."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:247
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:334
 msgid "It did not update by itself this time: the disk is almost full."
 msgstr "Lần này máy chưa tự cập nhật vì ổ đĩa sắp đầy."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:248
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:335
 msgid ""
 "It did not update by itself this time: another program was installing "
 "software."
 msgstr ""
 "Lần này máy chưa tự cập nhật vì một chương trình khác đang cài phần mềm."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:250
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:337
 msgid "It did not update by itself this time: another update was running."
 msgstr "Lần này máy chưa tự cập nhật vì đang có một lần cập nhật khác chạy."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:251
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:338
 msgid ""
 "This update changes the desktop, so it installs by itself at the next start, "
 "before the login screen. This happens only once. Click Update to install it "
@@ -216,7 +257,7 @@ msgstr ""
 "động tới, trước màn hình đăng nhập. Việc này chỉ có một lần. Bấm Cập nhật để "
 "cài ngay."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:254
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:341
 msgid ""
 "It did not update by itself at the start: there was no network, or the "
 "CaramOS servers could not be reached. It tries again at the next start."
@@ -224,7 +265,7 @@ msgstr ""
 "Lần này máy chưa tự cập nhật lúc khởi động vì chưa có mạng hoặc chưa kết nối "
 "được tới máy chủ CaramOS. Máy sẽ thử lại ở lần khởi động tới."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:256
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:343
 msgid ""
 "Part of this update installed at the start; the rest installs at the next "
 "start. Click Update to finish it now."
@@ -232,28 +273,28 @@ msgstr ""
 "Máy đã cài được một phần bản cập nhật lúc khởi động, phần còn lại sẽ cài ở "
 "lần khởi động tới. Bấm Cập nhật để cài nốt ngay."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:258
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:345
 msgid ""
 "The last three starts did not finish this update. Click Update to install it."
 msgstr ""
 "Ba lần khởi động gần đây máy vẫn chưa cài xong bản cập nhật này. Bấm Cập "
 "nhật để cài."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:259
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:346
 msgid "The last automatic try did not work. Click Update to try again."
 msgstr "Lần tự cập nhật trước không thành công. Bấm Cập nhật để thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:260
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:347
 msgid "The computer runs from a USB stick, so it does not update by itself."
 msgstr "Máy đang chạy từ USB nên không tự cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:261
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:348
 msgid ""
 "This version goes out to groups of computers in turn. Yours updates by "
 "itself when its turn comes."
 msgstr "Bản này được gửi tới từng nhóm máy. Tới lượt thì máy bạn tự cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:263
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:350
 msgid ""
 "Your computer could not ask the CaramOS site whether its turn has come. It "
 "asks again tomorrow."
@@ -261,75 +302,85 @@ msgstr ""
 "Máy chưa hỏi được trang CaramOS xem đã tới lượt mình chưa. Ngày mai máy tự "
 "hỏi lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:265
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:352
 msgid ""
 "This version is not ready to download yet. Your computer tries again "
 "tomorrow."
 msgstr "Bản này chưa sẵn sàng để tải. Ngày mai máy tự thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:267
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:354
 msgid ""
 "This version is not fully downloaded yet. The next check goes on with it."
 msgstr "Máy chưa tải xong bản này. Lần kiểm sau máy tải tiếp."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:269
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:356
 msgid ""
-"The CaramOS software source is turned off on this computer, so it cannot get "
-"new versions."
+"The CaramOS update source is turned off on this computer, so new versions "
+"cannot arrive."
 msgstr ""
-"Nguồn cập nhật của CaramOS đang bị tắt trên máy này, nên máy không lấy được "
+"Nguồn cập nhật của CaramOS đang tắt trên máy này, nên máy không nhận được "
 "bản mới."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:271
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:358
 msgid ""
 "Some software is held at its old version (apt-mark hold), so this update "
 "cannot install."
 msgstr ""
 "Có phần mềm đang bị giữ ở bản cũ (apt-mark hold), nên máy chưa cập nhật được."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:273
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:360
 msgid "The system drive is frozen, so the computer does not update by itself."
 msgstr "Ổ hệ thống đang được đóng băng nên máy không tự cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:285
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:228
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:373
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:249
+msgid "Restart the computer to use it."
+msgstr "Bạn khởi động lại máy để dùng nhé."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:373
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:252
 msgid "Restart to finish."
 msgstr "Khởi động lại để hoàn tất."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:287
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:375
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:175
 msgid "Save your work first."
 msgstr "Hãy lưu công việc đang làm trước."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:290
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:380
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:249
+msgid "Part of the CaramOS update is installed"
+msgstr "CaramOS đã cài một phần bản cập nhật"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:381
 msgid "CaramOS installed this update by itself."
 msgstr "CaramOS đã tự cài bản cập nhật này."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:301
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:392
 msgid ""
 "CaramOS is already checking or updating, in another window or in the "
 "background."
 msgstr "CaramOS đang kiểm tra hoặc cập nhật ở một cửa sổ khác hoặc chạy ngầm."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:302
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:393
 msgid "Wait a moment, then click Try again."
 msgstr "Đợi một lát rồi bấm Thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:311
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:323
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:329
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:402
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:414
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:420
 msgid "Could not check for updates"
 msgstr "Chưa kiểm tra được bản cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:312
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:403
 msgid "The computer could not reach the CaramOS update server."
 msgstr "Máy chưa kết nối được tới máy chủ cập nhật của CaramOS."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:313
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:404
 msgid "Check the internet connection, then click Try again."
 msgstr "Bạn kiểm tra kết nối mạng rồi bấm Thử lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:314
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:405
 msgid ""
 "On a company network, ask its administrator to allow the CaramOS update "
 "server: its address is under Details."
@@ -337,99 +388,56 @@ msgstr ""
 "Nếu dùng mạng công ty, nhờ người quản trị mạng cho phép máy chủ cập nhật của "
 "CaramOS; địa chỉ có trong phần Chi tiết."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:324
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:415
 msgid "This account may not check for updates on this computer."
 msgstr "Tài khoản này không có quyền kiểm tra bản cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:325
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:416
 msgid "Ask the computer's administrator to open the Update Center."
 msgstr "Nhờ người quản trị máy mở Trung tâm cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:327
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:418
 msgid "Click Ask for help to ask VNLF, with the check's log attached."
 msgstr "Bấm Nhờ giúp đỡ để hỏi VNLF, kèm nhật ký của lần kiểm tra này."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:329
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:420
 msgid "Checking stopped because of an error."
 msgstr "Việc kiểm tra gặp lỗi nên đã dừng lại."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:334
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:425
 #, python-format
 msgid "You are using the latest version, %s."
 msgstr "Bạn đang dùng bản mới nhất, %s."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:334
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:425
 msgid "You are using the latest version."
 msgstr "Bạn đang dùng bản mới nhất."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:335
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:426
 msgid "The computer checks for new versions every day."
 msgstr "Máy tự kiểm tra bản mới mỗi ngày."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:406
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:421
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:497
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:512
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/common.py:331
 #: usr/share/caramos-ota/lab/caramos_lab/app.py:346
 msgid "Details"
 msgstr "Chi tiết"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:647
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:649
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:594
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:286
-msgid "Update Center"
-msgstr "Trung tâm cập nhật"
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:735
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:741
+msgid "Copy the command"
+msgstr "Chép lệnh"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:664
-msgid "Security update"
-msgstr "Bản cập nhật bảo mật"
-
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:664
-msgid "It fixes a security problem. Update soon."
-msgstr "Bản này vá một lỗi bảo mật. Nên cập nhật sớm."
-
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:670
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:782
-msgid "What's new"
-msgstr "Có gì mới"
-
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:672
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:786
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:174
-msgid "Later"
-msgstr "Để sau"
-
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:673
-msgid "Update"
-msgstr "Cập nhật"
-
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:677
-msgid "You can keep using the computer while it updates."
-msgstr "Máy vẫn dùng bình thường trong lúc cập nhật."
-
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:700
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:445
-msgid "Getting ready…"
-msgstr "Đang chuẩn bị…"
-
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:705
-msgid "Do not turn off the computer until it finishes."
-msgstr "Đừng tắt máy cho tới khi xong."
-
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:725
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:740
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:749
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:764
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:789
-#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:74
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help_window.py:92
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help_window.py:95
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:117
-msgid "Close"
-msgstr "Đóng"
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:698
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:136
+msgid "Copied"
+msgstr "Đã sao chép"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:727
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:751
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:746
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:888
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:921
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:174
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:77
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:81
@@ -440,8 +448,63 @@ msgstr "Đóng"
 msgid "Ask for help"
 msgstr "Nhờ giúp đỡ"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:729
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:753
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:804
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:806
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:618
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:310
+msgid "Update Center"
+msgstr "Trung tâm cập nhật"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:821
+msgid "Security update"
+msgstr "Bản cập nhật bảo mật"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:821
+msgid "It fixes a security problem. Update soon."
+msgstr "Bản này vá một lỗi bảo mật. Nên cập nhật sớm."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:827
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:952
+msgid "What's new"
+msgstr "Có gì mới"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:831
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:956
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:174
+msgid "Later"
+msgstr "Để sau"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:832
+msgid "Update"
+msgstr "Cập nhật"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:836
+msgid "You can keep using the computer while it updates."
+msgstr "Máy vẫn dùng bình thường trong lúc cập nhật."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:859
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:460
+msgid "Getting ready…"
+msgstr "Đang chuẩn bị…"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:864
+msgid "Do not turn off the computer until it finishes."
+msgstr "Đừng tắt máy cho tới khi xong."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:886
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:910
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:919
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:934
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:959
+#: usr/lib/python3/dist-packages/caramos_ota_audit/ui.py:74
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help_window.py:92
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help_window.py:95
+#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/results.py:117
+msgid "Close"
+msgstr "Đóng"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:890
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:923
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:590
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:617
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:690
@@ -450,97 +513,97 @@ msgstr "Nhờ giúp đỡ"
 msgid "Try again"
 msgstr "Thử lại"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:738
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:908
 msgid "Checking for updates…"
 msgstr "Đang kiểm tra bản cập nhật…"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:739
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:909
 msgid "The Update Center is asking the CaramOS update server for new versions."
 msgstr ""
 "Trung tâm cập nhật đang hỏi máy chủ cập nhật của CaramOS xem có phiên bản "
 "mới không."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:763
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:933
 msgid "CaramOS is up to date"
 msgstr "CaramOS đã được cập nhật"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:787
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:957
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/analysis.py:171
 msgid "Restart"
 msgstr "Khởi động lại"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:81
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:83
 msgid "Waiting for another program that is installing software…"
 msgstr "Đang đợi một chương trình khác cài phần mềm xong…"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:83
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:85
 msgid "Downloading the list of software…"
 msgstr "Đang tải danh sách phần mềm…"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:85
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:87
 msgid "Checking the update source…"
 msgstr "Đang kiểm tra nguồn cập nhật…"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:87
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:89
 msgid "Preparing the changes…"
 msgstr "Đang chuẩn bị các thay đổi…"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:89
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:91
 msgid "Applying the changes…"
 msgstr "Đang áp dụng các thay đổi…"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:91
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:93
 msgid "Saving the new version number…"
 msgstr "Đang lưu số phiên bản mới…"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:93
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:95
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/install.py:21
 msgid "Finishing…"
 msgstr "Đang hoàn tất…"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:95
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:97
 msgid "The update ran into an error."
 msgstr "Đã gặp lỗi khi cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:96
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:98
 msgid "Updating…"
 msgstr "Đang cập nhật…"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:158
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:163
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:161
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:166
 msgid "The update timed out (10 minutes)."
 msgstr "Quá thời gian chờ cập nhật (10 phút)."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:165
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:204
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:168
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:207
 msgid "The pkexec command was not found."
 msgstr "Không tìm thấy lệnh pkexec."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:202
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:205
 msgid "Checking for updates took too long."
 msgstr "Việc kiểm tra bản cập nhật mất quá lâu."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:533
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:548
 msgid "Updated."
 msgstr "Đã cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:533
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:548
 msgid "Not updated."
 msgstr "Chưa cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:533
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:548
 msgid "Another update is running."
 msgstr "Đang có một lần cập nhật khác."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:534
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:549
 msgid "Another program is installing software."
 msgstr "Một chương trình khác đang cài phần mềm."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:535
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:550
 msgid "Not everything could be installed yet."
 msgstr "Còn phần chưa cài được."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:536
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/app.py:551
 msgid "Could not update."
 msgstr "Chưa cập nhật được."
 
@@ -579,38 +642,78 @@ msgstr "Trung tâm cập nhật không cài được bản cập nhật “%s”
 msgid "The Update Center could not install the update."
 msgstr "Trung tâm cập nhật không cài được bản cập nhật."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:224
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:245
 msgid "CaramOS could not update itself"
 msgstr "CaramOS không tự cập nhật được"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:225
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:246
 msgid "Open the Update Center to see what went wrong and to ask for help."
 msgstr "Mở Trung tâm cập nhật để xem lỗi và nhờ giúp đỡ."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:225
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:246
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/notify.py:45
 msgid "View details"
 msgstr "Xem chi tiết"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:227
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:249
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:253
+msgid "See what's new"
+msgstr "Xem có gì mới"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:251
 #, python-format
 msgid "CaramOS updated to %s"
 msgstr "CaramOS đã cập nhật lên %s"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:229
-msgid "See what's new"
-msgstr "Xem có gì mới"
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:561
+msgid ""
+"The boot partition (/boot) is read-only, so this update cannot be installed."
+msgstr ""
+"Phân vùng khởi động (/boot) đang bị khóa ghi nên bản cập nhật chưa cài được."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:444
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:563
+msgid "The boot partition (/boot) is too full for this update."
+msgstr ""
+"Phân vùng khởi động (/boot) còn quá ít chỗ nên bản cập nhật chưa cài được."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:564
+msgid "The disk is too full for this update."
+msgstr "Ổ đĩa sắp đầy nên bản cập nhật chưa cài được."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:569
+#, python-format
+msgid ""
+"%s is locked to its current version on this computer, which keeps the update "
+"from installing."
+msgid_plural ""
+"%s are locked to their current versions on this computer, which keeps the "
+"update from installing."
+msgstr[0] ""
+"Phiên bản của %s đang bị khóa trên máy này, nên bản cập nhật chưa cài được."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:585
+#, python-format
+msgid "CaramOS %s cannot install yet"
+msgstr "CaramOS %s chưa cài được"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:585
+msgid "A CaramOS update cannot install yet"
+msgstr "Bản cập nhật CaramOS chưa cài được"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:586
+msgid "See what to do"
+msgstr "Xem cách làm"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:587
 #, python-format
 msgid "CaramOS %s is waiting to install"
 msgstr "CaramOS %s đang chờ cài"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:444
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:587
 msgid "A CaramOS update is waiting to install"
 msgstr "Có bản cập nhật CaramOS đang chờ cài"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:445
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:588
 msgid ""
 "It installs by itself when the computer can, for example at the next start "
 "with a network. Click Update now to install it now."
@@ -618,7 +721,7 @@ msgstr ""
 "Bản này tự cài khi máy cài được, ví dụ ở lần bật máy sau khi có mạng. Bấm "
 "Cập nhật ngay để cài luôn."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:447
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/auto_update.py:590
 msgid "Update now"
 msgstr "Cập nhật ngay"
 
@@ -2481,11 +2584,6 @@ msgstr "Mở thư mục ảnh và video"
 msgid "Not sent"
 msgstr "Chưa gửi được"
 
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:698
-#: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:136
-msgid "Copied"
-msgstr "Đã sao chép"
-
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/help.py:725
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:99
 #: usr/share/caramos-ota/driver-check/caramos_driver_check/ui/report.py:115
@@ -4345,14 +4443,6 @@ msgstr "Dấu trang từ Windows"
 msgid "Bookmarks"
 msgstr "Dấu trang"
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/reboot_notice.py:30
-msgid "System updates installed"
-msgstr "Đã cài bản cập nhật hệ thống"
-
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/reboot_notice.py:31
-msgid "Restart the computer when convenient to use the new kernel."
-msgstr "Khởi động lại máy khi tiện để dùng kernel mới."
-
 #: usr/share/caramos-ota/applets/caramos-help@caramos/applet.js:175
 msgid "See which drivers this computer is missing"
 msgstr "Xem máy còn thiếu driver nào"
@@ -4367,3 +4457,11 @@ msgstr "Xem tất cả %d yêu cầu"
 msgid "%d print job is waiting. Click to see it or cancel it."
 msgid_plural "%d print jobs are waiting. Click to see them or cancel them."
 msgstr[0] "Có %d lệnh in đang chờ. Bấm để xem hoặc hủy lệnh in."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/reboot_notice.py:30
+msgid "System updates installed"
+msgstr "Đã cài bản cập nhật hệ thống"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/reboot_notice.py:31
+msgid "Restart the computer when convenient to use the new kernel."
+msgstr "Khởi động lại máy khi tiện để dùng kernel mới."

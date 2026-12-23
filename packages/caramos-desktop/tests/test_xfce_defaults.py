@@ -253,8 +253,11 @@ class SessionCase(XfceCase):
         session gets, then what is left of the caller's arguments."""
         lines = [before, "set -- 'first one' second", *(f". '{path}'" for path in files),
                  "sh -c 'printf \"%s\\n\" \"${XDG_CONFIG_DIRS-unset}\"'", 'printf "%s\\n" "$#" "$1" "$2"']
+        shell = shell or ("sh", "-e")
+        if shell[0] == "bash":  # no /etc/bash.bashrc, which may print or wait on the computer that runs the tests
+            shell = ("bash", "--norc", "--noprofile", *shell[1:])
         return subprocess.run(
-            [*(shell or ("sh", "-e")), "-c", "\n".join(lines)],
+            [*shell, "-c", "\n".join(lines)],
             env={"PATH": "/usr/bin:/bin", **variables}, capture_output=True, text=True, check=False,
         )
 

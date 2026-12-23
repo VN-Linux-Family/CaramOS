@@ -17,6 +17,8 @@ on:
       - 'packages/caramos-artwork/**'
       - '.github/workflows/artwork.yml'
       - '.github/scripts/launchpad-like-build.sh'
+  # Started by hand on a release commit that no push of these paths reached (plan-phase-4a-release.md, Task 4).
+  workflow_dispatch:
 
 permissions:
   contents: read

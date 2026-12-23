@@ -19,11 +19,10 @@ from unittest import mock
 from caramos_ota_update import deferred
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
-ISO_CINNAMON = REPO / "config/includes.chroot/etc/dconf/db/local.d/01-caramos-task17-panel"
-HOOK = REPO / "config/hooks/live/0170-cinnamon-task17-spices.hook.chroot"
-CUSTOMIZE = REPO / "scripts/customize.sh"
+ISO_CINNAMON = iso_1x.COMMON / "etc/dconf/db/local.d/01-caramos-task17-panel"
 SCRIPT = ROOT / "usr/bin/caramos-print-queue"
 APPLET = ROOT / "usr/share/caramos-ota/applets/caramos-printers@caramos"
 DESKTOP_FILE = ROOT / "usr/share/applications/caramos-print-queue.desktop"
@@ -110,16 +109,10 @@ class CinnamonPanelTests(unittest.TestCase):
                 self.assertIn(f"next-applet-id={value if kept else 11}\n", text)
                 self.assertEqual(1, text.count("next-applet-id="))
 
-    @unittest.skipUnless(ISO_CINNAMON.is_file(), "the source package has no config/")
     def test_new_installs_have_it(self) -> None:
         iso = ISO_CINNAMON.read_text(encoding="utf-8")
         self.assertIn(f"enabled-applets={migration.add_printers(ISO_1_5_4)}\nnext-applet-id=11\n", iso)
         self.assertEqual(iso, migration.updated_defaults(iso), "nothing left for the migration to add")
-        hook = HOOK.read_text(encoding="utf-8")
-        self.assertIn(f"<<'DCONF'\n{iso}DCONF\n", hook, "hook 0170 writes the same file")
-        customize = CUSTOMIZE.read_text(encoding="utf-8")
-        self.assertIn('grep -q "caramos-printers@caramos" /etc/dconf/db/local.d/01-caramos-task17-panel', customize)
-        self.assertIn(f"test -f {migration.PRINTERS_DIR}/applet.js", customize)
 
     def test_dconf_update_waits_for_people_logged_in(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

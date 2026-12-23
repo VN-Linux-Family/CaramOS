@@ -14,11 +14,12 @@ from xml.etree import ElementTree
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 ORDER = ROOT / "etc/xdg/caramos-xfce/menus/applications-merged/caramos-order.menu"
 LOOKS_XFCE = ROOT / "usr/share/caramos-ota/customize/xfce.py"
-ISO_RC = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc"
+ISO_RC = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/panel/whiskermenu-1.rc"
 MIGRATION_ID = "20261216100200_whisker_caramos_first"
 migration = importlib.import_module(f"caramos_ota_update.migrations.{MIGRATION_ID}.migration")
 
@@ -45,7 +46,6 @@ class OrderTests(unittest.TestCase):
         self.assertIn("etc/xdg/caramos-xfce/menus/applications-merged/caramos-order.menu "
                       "etc/xdg/caramos-xfce/menus/applications-merged/", install)
 
-    @unittest.skipUnless(ISO_RC.is_file(), "caramos-ota's source package alone has no ISO files")
     def test_the_iso_turns_sorting_by_name_off(self) -> None:
         lines = [line.strip() for line in ISO_RC.read_text(encoding="utf-8").splitlines()]
         self.assertIn("sort-categories=false", lines)
@@ -83,7 +83,6 @@ class MigrationTests(unittest.TestCase):
             self.run_migration(MigrationContext(unattended=True))
             self.assertEqual(text, self.rc.read_text(encoding="utf-8"))
 
-    @unittest.skipUnless(ISO_RC.is_file(), "caramos-ota's source package alone has no ISO files")
     def test_the_iso_file_is_what_the_migration_makes_and_is_left(self) -> None:
         text = ISO_RC.read_text(encoding="utf-8")
         self.assertTrue(text.endswith(migration.TEXT))

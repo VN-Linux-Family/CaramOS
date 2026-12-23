@@ -31,7 +31,7 @@ TEST_N_VALID = $(and $(filter 1,$(words $(TEST_N))),$(if $(filter 0%,$(TEST_N)),
 
 VM_E2E_ENV = TEST_RELEASE_FROM='$(TEST_RELEASE_FROM)' TEST_RELEASE_TARGET='$(TEST_RELEASE_TARGET)'
 
-.PHONY: help clean compile validate build release-deb source release-source ship sync test test-cli test-notifier smoke inspect status prepare-release check-release release-history setup-gpg gpg-unlock upload upload-test release
+.PHONY: help clean compile validate build release-deb source release-source ship sync test test-cli test-notifier smoke inspect status prepare-release prepare-rebuild check-release release-history setup-gpg gpg-unlock upload upload-test release
 .PHONY: vm-create vm-bootstrap vm-setup vm-snapshot vm-reset vm-status vm-ssh vm-logs vm-shot vm-e2e
 
 help:
@@ -53,6 +53,8 @@ help:
 	@printf '%s\n' '  make release-history Regenerate RELEASE_HISTORY from the Release notes in debian/changelog'
 	@printf '%s\n' '  make setup-gpg       Configure local GPG agent/pinentry for release signing'
 	@printf '%s\n' '  make release VERSION=x  Stamp version, test, build, sign, and upload'
+	@printf '%s\n' "  make prepare-rebuild PACKAGE=caramos-ota|caramos-desktop REASON='why, one line'"
+	@printf '%s\n' '                       One more build of the same release (-0caramos2), when Launchpad could not build it'
 	@printf '%s\n' ''
 	@printf '%s\n' 'Dev VM (libvirt golden VM + snapshot, see VM_DEV_WORKFLOW.md):'
 	@printf '%s\n' '  make vm-create       One-time: create the libvirt VM from the CaramOS $(BASE) ISO'
@@ -163,13 +165,25 @@ prepare-release:
 	@test -n '$(VERSION)' || { echo 'Usage: make prepare-release VERSION=1.0.17' >&2; exit 2; }
 	./tools/prepare-release.py '$(VERSION)'$(if $(PACKAGES_FILE), --packages-file '$(PACKAGES_FILE)')
 
+# One more build of a package of the release, when Launchpad could not build it and nothing changes on computers
+# (docs/release-version-tracking.md): a changelog entry with the next revision and REASON as its line. PACKAGE is a
+# variable of this file too, so only the one of the command line counts. REASON goes through the environment, never
+# through make or the shell: it may hold quotes and $.
+REBUILD_PACKAGE = $(and $(filter line,$(origin PACKAGE)),$(filter caramos-ota caramos-desktop,$(PACKAGE)))
+
+prepare-rebuild: export REBUILD_REASON := $(value REASON)
+prepare-rebuild:
+	$(if $(and $(filter 1,$(words $(REBUILD_PACKAGE))),$(strip $(value REASON))),,$(error Usage: make prepare-rebuild PACKAGE=caramos-ota|caramos-desktop REASON='why, one line'))
+	./tools/prepare-release.py --rebuild '$(REBUILD_PACKAGE)' --reason="$$REBUILD_REASON"
+
 # The first command: no release while a picture's source is not confirmed (TC-PKG-14), before any version is looked at.
-# The repository's `make release` and `make docker-release` run this target too.
+# The repository's `make release` and `make docker-release` run this target too. Any build of the release passes
+# (1.7.0-0caramos2 is one of 1.7.0), and prepare-release.py --check wants the same number in caramos-desktop.
 check-release:
 	python3 -I '$(TOP)/tools/unconfirmed_copyright.py'
 	@test -n '$(VERSION)' || { echo 'Usage: make check-release VERSION=1.0.17' >&2; exit 2; }
 	./tools/prepare-release.py --check '$(VERSION)'
-	@version="$$(dpkg-parsechangelog -S Version)"; test "$$version" = '$(VERSION)-0caramos1' || { echo "Error: changelog version $$version does not match $(VERSION)-0caramos1" >&2; exit 1; }
+	@version="$$(dpkg-parsechangelog -S Version)"; [[ "$${version%-0caramos*}" == '$(VERSION)' && "$$version" == *-0caramos[1-9]* ]] || { echo "Error: changelog version $$version is not a build of $(VERSION)" >&2; exit 1; }
 	python3 -I ./tools/ppa-packages.py --check --release '$(VERSION)'$(if $(PACKAGES_FILE), --packages-file '$(PACKAGES_FILE)')
 
 # caramos_ota/release_history.py from the "Release notes" blocks of debian/changelog (tools/release-history.py).

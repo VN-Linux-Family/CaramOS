@@ -603,7 +603,7 @@ class WorkflowTests(unittest.TestCase):
     def test_step_fails_when_a_case_is_skipped(self) -> None:
         text = WORKFLOW.read_text(encoding="utf-8")
         step = text.split("        run: |\n")[-1]
-        self.assertIn("python3 -B -m unittest -v test_apt_repair 2>&1", step)
+        self.assertIn("python3 -B -m unittest -v test_apt_repair test_half_release 2>&1", step)
         self.assertIn("          CARAMOS_SWEEPS: all\n", text)
         self.assertIn("        shell: bash\n", text)  # which GitHub runs with pipefail
         for last, status, ends in (("OK", 0, 0), ("OK (skipped=1)", 0, 1), ("FAILED (failures=1)", 1, 1), ("", 0, 1)):

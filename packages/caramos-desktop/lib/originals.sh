@@ -33,19 +33,24 @@ caramos_put_back() {
     # Whether what is there may go. Not a link in use, nor a folder: a person made it.
     replace=no
     if [ -f "$file" ] && [ ! -L "$file" ]; then
-        md5=$(caramos_md5 "$file") || return
-        if [ "$md5" = "$recorded" ]; then
-            return 0
+        if md5=$(caramos_md5 "$file"); then
+            if [ "$md5" = "$recorded" ]; then
+                return 0
+            fi
+        elif [ -z "$suffix" ]; then # else it goes back, whatever a damaged disk left of it
+            caramos_original_unreadable "$path" || return
         fi
-        sha256=$(caramos_sha256 "$file") || return
-        case " $* " in
-            *" $sha256 "*) replace=yes ;;
-        esac
+        if [ -z "$suffix" ]; then
+            sha256=$(caramos_sha256 "$file") || caramos_original_unreadable "$path" || return
+            case " $* " in
+                *" $sha256 "*) replace=yes ;;
+            esac
+        fi
     fi
     if [ -n "$suffix" ] && { [ -f "$file" ] || [ -L "$file" ]; }; then
         replace=yes
     fi
-    if [ "$replace" = no ] || caramos_original_fixed "$file"; then
+    if [ "$replace" = no ] || caramos_fixed "$file"; then
         caramos_log "original: kept user file $path"
         return 0
     fi
@@ -53,7 +58,7 @@ caramos_put_back() {
         if [ ! -f "$copy" ]; then
             continue
         fi
-        md5=$(caramos_md5 "$copy") || return
+        md5=$(caramos_md5 "$copy") || caramos_original_unreadable "${copy#"$DPKG_ROOT"}" || return
         if [ "$md5" != "$recorded" ]; then
             continue
         fi
@@ -79,12 +84,12 @@ caramos_line_back() {
     fi
     # LC_ALL=C and -a: the file may hold bytes that are no text in the language of the system. grep exits 1 when there
     # is no such line, and 2 when it could not read the file.
-    number=$(LC_ALL=C grep -naxF -e "$2" -- "$file") || [ "$?" = 1 ] || return
+    number=$(LC_ALL=C grep -naxF -e "$2" -- "$file") || [ "$?" = 1 ] || caramos_original_unreadable "$1" || return
     number=$(printf '%s\n' "$number" | cut -d : -f 1) || return
     case "$number" in
         '' | *[!0-9]*) return 0 ;; # none, or one number per line: several
     esac
-    if caramos_original_fixed "$file"; then
+    if caramos_fixed "$file"; then
         caramos_log "original: kept user file $1"
         return 0
     fi
@@ -97,12 +102,8 @@ caramos_line_back() {
     caramos_log "original: put back one line of $1"
 }
 
-# caramos_original_fixed FILE, on disk: whether no rename can replace FILE because a person wanted it so: it or its
-# folder has the attribute i or a (chattr), or something is mounted over it. That is no failure, which would stop apt at
-# every try. A full or a read-only disk is one.
-caramos_original_fixed() {
-    if [ ! -L "$1" ] && mountpoint -q -- "$1"; then
-        return 0
-    fi
-    lsattr -d -- "$1" "$(dirname -- "$1")/." 2>/dev/null | grep -q '^[^ ]*[ai]' # /. follows a folder that is a link
+# caramos_original_unreadable PATH: say which file it is, because md5sum and sha256sum do not, and fail.
+caramos_original_unreadable() {
+    caramos_log "original: cannot read $1" >&2
+    return 1
 }

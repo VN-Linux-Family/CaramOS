@@ -5,7 +5,7 @@ command that changes a file, and with each such command failing.
 The owner stands for cinnamon-common: a.js has the patch big-icons; b.js and c.js are the group clock, in which c.js
 calls a function that the patch adds to b.js. The desktop must never have the patched c.js next to a b.js without it.
 
-`make test` runs three of the nine sweeps, and watches single calls at every moment (watching_points).
+`make test` runs three of the fourteen sweeps, and watches single calls at every moment (watching_points).
 CARAMOS_SWEEPS=all runs them all (diversion-sweeps.yml): set it after a change of lib/patches.sh or lib/divert.sh.
 """
 
@@ -32,7 +32,8 @@ from test_divert import PURGE, DivertCase, copy_of, dpkg_divert, failing_points,
 
 ALL_SWEEPS = os.environ.get("CARAMOS_SWEEPS") == "all"
 OWNER = "cinnamon-common"
-JS = "/usr/share/cinnamon/js"
+# In this folder dpkg lists the diversion of b.js before that of c.js, so its order is the wrong one for the way back.
+JS = "/usr/share/cinnamon/js/ui"
 A, B, C = f"{JS}/a.js", f"{JS}/b.js", f"{JS}/c.js"
 TARGETS = (A, B, C)
 LINES = f"big-icons {A} {OWNER}\nclock {B} {OWNER}\nclock {C} {OWNER}\n"
@@ -43,6 +44,9 @@ CONFIGURE = ("--configure", "-a")
 SIZE, BIG = "let size = 16;\n", "let size = 24;\n"
 FUNCTION = "function clockText() { return 'lunar'; }\n"
 OLD_FUNCTION = "function clockText() { return 'red'; }\n"  # an older form on 1.x machines
+RENAMED_FUNCTION = "function lunarText() { return 'lunar'; }\n"  # what the old c.js does not find
+OWN_CALL = "label.text = `${date} lunar`;\n"  # needs nothing of b.js
+RECORD = "/var/lib/caramos/patches/ours"
 CALL, PATCHED_CALL = "label.text = date;\n", "label.text = clockText();\n"
 NEW_TOP = "// 6.6.9\n"
 NEWER_TOP = "// 6.8.0\n"
@@ -83,6 +87,27 @@ def patches(series: str = "6.6", *, size: str = BIG) -> dict[str, str]:
 def three_patches() -> dict[str, str]:
     """The patch files of THREE_LINES."""
     return {f"clock/{path.partition('/')[2]}": text for path, text in patches().items()}
+
+
+def next_versions() -> dict[str, dict[str, object]]:
+    """What a later version of our package can do to the lines of the clock, as keywords of PatchCase.ours()."""
+    big = f"big-icons {A} {OWNER}\n"
+    b, c = owner_text("b"), owner_text("c")
+    renamed = {"clock/6.6/b.js.patch": diff(b, patched_text("b", b, function=RENAMED_FUNCTION))}
+    alone = {"clock/6.6/c.js.patch": diff(c, c.replace(CALL, OWN_CALL))}
+    icons = {path: text for path, text in patches().items() if path.startswith("big-icons/")}
+    moon = {path.replace("clock/", "moon/"): text for path, text in patches().items()}
+    local = LINES.replace(f"{B} {OWNER}", f"{B} {OWNER} local:.distrib").replace(
+        f"{C} {OWNER}", f"{C} {OWNER} local:.distrib"
+    )
+    return {
+        "drops the name": {"lines": big, "patch_files": icons},
+        "drops the callee": {"lines": f"{big}clock {C} {OWNER}\n", "patch_files": icons | alone},
+        "drops the caller": {"lines": f"{big}clock {B} {OWNER}\n", "patch_files": icons | renamed},
+        "changes the suffix": {"lines": local},
+        "changes the name": {"lines": LINES.replace("clock", "moon"), "patch_files": moon},
+        "has no patches": {"lines": ""},
+    }
 
 
 def owner_files(
@@ -141,9 +166,11 @@ def failing_from_a_command_on() -> str:
     return text.replace(old, '[ "$qa_count" -ge "$QA_KILL_AT" ] || return 0') + 'rm() { command rm "$@"; }\n'
 
 
-def watching_points() -> str:
-    """fakepkg.FAILPOINTS, and before every command that changes a file a look at the clock group: a c.js that calls
-    clockText() next to a b.js without it, at the targets or at their diverted names, is a line in the file
+def watching_points(
+    caller: str = C, call: str = "clockText()", callee: str = B, function: str = "function clockText"
+) -> str:
+    """fakepkg.FAILPOINTS, and before every command that changes a file a look at two files, the clock group's: a c.js
+    that calls clockText() next to a b.js without it, at the targets or at their diverted names, is a line in the file
     caramos-qa-broken. What a sweep finds in many calls, for one order of writes, in a single one."""
     old = "caramos_qa_point() {\n"
     if old not in fakepkg.FAILPOINTS:
@@ -153,16 +180,29 @@ def watching_points() -> str:
         f"""{old}\
     echo look >> "$TMPDIR/caramos-qa-looks"
     for qa_name in "" .real; do
-        if grep -qs 'clockText()' "$DPKG_ROOT{C}$qa_name" && ! grep -qs 'function clockText' "$DPKG_ROOT{B}$qa_name"
-        then echo "c.js$qa_name calls what b.js$qa_name lacks" >> "$TMPDIR/caramos-qa-broken"; fi
+        if grep -qs '{call}' "$DPKG_ROOT{caller}$qa_name" && ! grep -qs '{function}' "$DPKG_ROOT{callee}$qa_name"
+        then echo "{Path(caller).name}$qa_name calls what {Path(callee).name} lacks" >> "$TMPDIR/caramos-qa-broken"; fi
     done
 """,
     )
 
 
-def frozen_too(path: str) -> str:
+def recorded_points() -> str:
+    """watching_points(), and a line also for every moment in which a file of the clock is patched and the record does
+    not say so."""
+    old = '    echo look >> "$TMPDIR/caramos-qa-looks"\n'
+    return watching_points().replace(
+        old,
+        f"""{old}\
+    if grep -qs clockText "$DPKG_ROOT{B}" "$DPKG_ROOT{C}" && ! grep -qs '^clock patched' "$DPKG_ROOT{RECORD}"
+    then echo "the record does not say that the clock is patched" >> "$TMPDIR/caramos-qa-broken"; fi
+""",
+    )
+
+
+def frozen_too(path: str, **how: bool) -> str:
     """What frozen_points() of test_divert adds to the points of any kind: also to those with which commands fail."""
-    text = frozen_points(path).removeprefix(fakepkg.FAILPOINTS)
+    text = frozen_points(path, **how).removeprefix(fakepkg.FAILPOINTS)
     return text.replace("caramos_qa_point;", "caramos_qa_point || return 1;")
 
 
@@ -189,7 +229,8 @@ class PatchCase(DivertCase):
     def owner_deb(
         self, version: str = "6.6.4+zena", files: dict[str, Content] | None = None, name: str = OWNER
     ) -> Path:
-        return make_deb(self.folder("debs"), name, files or owner_files(), version=version)
+        files = files or owner_files()
+        return self.deb(lambda folder: make_deb(folder, name, files, version=version), name, files, version)
 
     def update(self, **kwargs: object) -> Path:
         """The owner's next version; by default it adds a line at the top of each file, and the patches still fit."""
@@ -203,11 +244,16 @@ class PatchCase(DivertCase):
         patch_files: dict[str, str] | None = None,
         points: str = fakepkg.FAILPOINTS,
     ) -> Path:
-        folder = self.folder("debs")
         areas = {"20-x.patches": lines} if lines else {}
-        with mock.patch.object(fakepkg, "FAILPOINTS", points):
-            deb = composed_deb(folder, "ours", {}, version=version, areas=areas, patch_files=patch_files or patches())
-            return failpoints(deb, folder)
+        files = patch_files or patches()
+
+        def make(folder: Path) -> Path:
+            with mock.patch.object(fakepkg, "FAILPOINTS", points):
+                return failpoints(
+                    composed_deb(folder, "ours", {}, version=version, areas=areas, patch_files=files), folder
+                )
+
+        return self.deb(make, "ours", version, areas, files, points)
 
     def assertPatched(self, root: FakeRoot, **owner: str) -> None:
         """Every target is the patched form of the owner's file that is diverted to .real."""
@@ -869,6 +915,77 @@ class RemovalTests(PatchCase):
                 self.assertStayedPatched(root, before)
                 self.assertIn(f"patch: waiting for clock, {path}.real is damaged\n", result.stdout)
 
+    def test_removed_with_a_folder_at_a_diverted_name(self) -> None:
+        # Nothing to give back for it either.
+        for path in (B, C):
+            with self.subTest(path):
+                root = self.root(self.owner_deb(), self.ours(points=watching_points()))
+                before = (root.read(B), root.read(C))
+                (root.base / f"{path}.real".lstrip("/")).unlink()
+                root.write(f"{path}.real/notes.txt", "a file of Lan\n")
+                result = self.ok(root.dpkg("--purge", "ours"))
+                self.assertIn(f"patch: waiting for clock, {path}.real is damaged\n", result.stdout)
+                self.assertEqual(root.read(f"{path}.real/notes.txt"), "a file of Lan\n")
+                shutil.rmtree(root.base / f"{path}.real".lstrip("/"))
+                self.assertStayedPatched(root, before)
+
+    def test_removed_while_a_diverted_file_is_frozen(self) -> None:
+        # The target gets a copy of it, and it stays where it is.
+        for path in (B, C):
+            for call in ("--remove", "--purge"):
+                with self.subTest(path, call=call):
+                    root = self.root(self.owner_deb(), self.ours())
+                    root.install(self.ours("2", points=watching_points() + frozen_too(f"{path}.real")))
+                    self.assertPatched(root)
+                    result = self.ok(root.dpkg(call, "ours"))
+                    self.assertNeverBroken(root)
+                    self.assertIn(f"divert: {path}.real cannot be changed, left alone\n", result.stdout)
+                    self.assertNotIn("patch:", result.stdout)
+                    (root.base / f"{path}.real".lstrip("/")).unlink()
+                    self.assertSame(root, self.root(self.owner_deb()))
+
+    def test_removed_while_a_damaged_diverted_file_is_frozen(self) -> None:
+        # Nothing whole can go back, and nobody can delete the rest of it: the group stays patched, and dpkg goes on.
+        # The same when it is the other one that is frozen: its original must not come back alone.
+        for path, frozen in ((B, B), (C, C), (B, C), (C, B)):
+            with self.subTest(path, frozen=frozen):
+                root = self.root(self.owner_deb(), self.ours())
+                before = (root.read(B), root.read(C))
+                root.install(self.ours("2", points=watching_points() + frozen_too(f"{frozen}.real")))
+                self.assertPatched(root)
+                root.write(f"{path}.real", "")
+                original = root.read(f"{frozen}.real")
+                result = self.ok(root.dpkg("--purge", "ours"))
+                self.assertIn(f"patch: waiting for clock, {path}.real is damaged\n", result.stdout)
+                self.assertEqual(root.read(f"{frozen}.real"), original)
+                (root.base / f"{frozen}.real".lstrip("/")).unlink()
+                self.assertStayedPatched(root, before)
+
+    def test_removed_with_a_frozen_file_and_a_damaged_one(self) -> None:
+        # The diverted file next to the locked one goes, whatever is in it: this package made that name.
+        for text in ("", "cut o"):
+            with self.subTest(text):
+                root = self.root(self.owner_deb(), self.ours())
+                before = (root.read(B), root.read(C))
+                root.install(self.ours("2", points=watching_points() + frozen_too(C)))
+                root.write(f"{C}.real", text)
+                self.ok(root.dpkg("--purge", "ours"))
+                self.assertStayedPatched(root, before)
+
+    def test_backup_of_a_person_next_to_a_frozen_file(self) -> None:
+        # Lan kept Mint's c.js as c.js.real, edited c.js and locked it, all before our package came. The package never
+        # diverts that file, so nothing at that name is ours: neither Mint's content nor another one.
+        for text in (owner_text("c"), "Lan's own\n"):
+            with self.subTest(text[:9]):
+                root = self.root(self.owner_deb())
+                root.write(C, "edited by Lan\n")
+                root.write(f"{C}.real", text)
+                before = snapshot(root)
+                root.install(self.ours(points=frozen_points(C)))
+                self.assertEqual(set(root.diversions()), {A})
+                self.ok(root.dpkg("--purge", "ours"))
+                self.assertSame(root, before)
+
     def test_removal_goes_on_after_a_cut(self) -> None:
         # c.js has gone back to its owner, but its diversion is still there: the original is not missing.
         root = self.root(self.owner_deb(), self.ours())
@@ -885,13 +1002,286 @@ class RemovalTests(PatchCase):
         self.assertSame(root, self.root(self.owner_deb()))
 
 
+class NextVersionTests(PatchCase):
+    """A later version of our package with other lines, or an older one: the files of the version before go back in the
+    order that /var/lib/caramos/patches/ours holds, before anything of the new one is written."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.first = self.ours("1", points=watching_points())
+        self.start = self.root(self.owner_deb(), self.first)
+
+    def patched(self) -> FakeRoot:
+        """Both names patched, by version 1."""
+        return self.copy(self.start)
+
+    def next(self, change: str, version: str = "2", points: str = "") -> Path:
+        points = watching_points() + points
+        return self.ours(version, points=points, **next_versions()[change])  # type: ignore[arg-type]
+
+    def test_never_a_caller_without_its_callee(self) -> None:
+        self.assertPatched(self.start)
+        for change in next_versions():
+            with self.subTest(change):
+                root, ours = self.patched(), self.next(change)
+                result = root.install(ours)
+                self.assertNeverBroken(root)
+                self.assertNotIn("waiting", result.stdout)
+                self.assertNotIn("divert:", result.stdout)
+                self.assertSame(root, self.root(self.owner_deb(), ours))
+                # And back: a downgrade.
+                self.ok(root.dpkg("--install", str(self.first)))
+                self.assertNeverBroken(root)
+                self.assertSame(root, self.start)
+
+    def test_downgrade_that_splits_a_name(self) -> None:
+        # The newer version had the three files in one name, the older one has a.js in another.
+        root = self.root(self.owner_deb(), self.three("2"))
+        self.ok(root.dpkg("--install", str(self.first)))
+        self.assertNeverBroken(root)
+        self.assertSame(root, self.start)
+
+    def test_removed_before_the_new_version_is_configured(self) -> None:
+        # The new scripts know nothing of the clock, and the manifest that did is gone.
+        root = self.patched()
+        self.ok(root.dpkg("--unpack", str(self.next("drops the name"))))
+        self.ok(root.dpkg("--purge", "ours"))
+        self.assertNeverBroken(root)
+        self.assertSame(root, self.root(self.owner_deb()))
+
+    def test_without_a_record_as_before(self) -> None:
+        # The first version that has no record, a file that somebody deleted, or one that is not whole: the files go
+        # back all the same, in dpkg's order. At a removal the scripts know the lines themselves.
+        ours = self.next("drops the name")
+        updated, removed = self.root(self.owner_deb(), ours), self.root(self.owner_deb())
+        whole_record = self.start.read(RECORD)
+        b, c = (f"clock patched {target} .real\n" for target in (B, C))
+        self.assertIn(b + c, whole_record)
+        for name, text in (
+            ("gone", None),
+            ("empty", ""),
+            ("half", whole_record[: len(whole_record) // 2]),
+            ("edited", whole_record.replace("clock", "moon")),
+            ("in another order", whole_record.replace(b + c, c + b)),
+            ("another file", "clock patched\n"),
+        ):
+            with self.subTest(name):
+                root = self.patched()
+                if text is None:
+                    shutil.rmtree(root.base / "var/lib/caramos")
+                else:
+                    root.write(RECORD, text)
+                gone = self.copy(root)
+                root.install(ours)
+                self.assertSame(root, updated)
+                self.ok(gone.dpkg("--purge", "ours"))
+                self.assertNeverBroken(gone)
+                self.assertSame(gone, removed)
+
+    def test_a_file_that_the_disk_does_not_change(self) -> None:
+        # c.js cannot go back, and no person wanted that: the script fails, and b.js does not go back alone either. The
+        # next version finishes it, on a disk that works again.
+        broken = frozen_too(C, broken=True)
+        same, dropped, changed = (
+            self.ours("2", points=watching_points() + broken),
+            *(self.next(change, points=broken) for change in ("drops the name", "changes the name")),
+        )
+        purge = ("--purge", "ours")
+        for name, change, before_it, call in (
+            ("dropped", "drops the name", (), ("--install", str(dropped))),
+            ("changed", "changes the name", (), ("--install", str(changed))),
+            ("removed", None, ("--install", str(same)), purge),
+            ("removed before version 2 is configured", None, ("--unpack", str(dropped)), purge),
+        ):
+            with self.subTest(name):
+                root = self.patched()
+                before = (root.read(B), root.read(C))
+                if before_it:
+                    self.ok(root.dpkg(*before_it))
+                self.assertNotEqual(root.dpkg(*call).returncode, 0)
+                self.assertNeverBroken(root)
+                self.assertEqual((root.read(B), root.read(C)), before)
+                ours = self.next(change, "3") if change else self.ours("3", points=watching_points())
+                root.install(ours)
+                self.assertNeverBroken(root)
+                self.assertSame(root, self.root(self.owner_deb(), ours))
+
+    def test_recorded_before_anything_is_patched(self) -> None:
+        # From the first patched file to the last, whatever is cut: the next run has to know.
+        root = self.root(self.owner_deb(files=owner_files(edits={"b": 9})), self.ours(points=recorded_points()))
+        self.ok(root.dpkg("--install", str(self.owner_deb("6.6.9+zena"))))
+        self.assertPatched(root)
+        self.assertNeverBroken(root)
+        # And back: until the last one is its owner's again.
+        self.ok(root.dpkg("--install", str(self.owner_deb("6.8.0+zena", owner_files(edits={"b": 9})))))
+        self.assertRecord(root, f"big-icons patched {A} .real", *(f"clock upstream {path} .real" for path in (B, C)))
+        self.assertNeverBroken(root)
+
+    def test_what_the_record_says(self) -> None:
+        root = self.patched()
+        clock = [f"clock patched {target} .real" for target in (B, C)]
+        icons = f"big-icons patched {A} .real"
+        self.assertRecord(root, icons, *clock)
+        inode = (root.base / RECORD.lstrip("/")).stat().st_ino
+        self.ok(root.dpkg("--install", str(self.update())))
+        self.assertEqual((root.base / RECORD.lstrip("/")).stat().st_ino, inode, "written without a change")
+        self.ok(root.dpkg("--install", str(self.owner_deb("6.8.0+zena", owner_files(edits={"b": 9})))))
+        self.assertRecord(root, icons, *(line.replace("patched", "upstream") for line in clock))
+        self.ok(root.dpkg("--install", str(self.owner_deb("6.9.0+zena"))))
+        self.assertRecord(root, icons, *clock)
+        for path, mode in ((RECORD, 0o644), (RECORD.rpartition("/")[0], 0o755), ("/var/lib/caramos", 0o755)):
+            self.assertEqual((root.base / path.lstrip("/")).stat().st_mode & 0o7777, mode, path)
+        self.ok(root.dpkg("--remove", "ours"))
+        self.assertMissing(root, "/var/lib/caramos")
+
+    def test_a_name_that_went_back_leaves_the_record(self) -> None:
+        # Left there, it would go back once more at every later configure, with whatever is ours at its paths by then.
+        root = self.patched()
+        root.install(self.next("drops the name"))
+        self.assertRecord(root, f"big-icons patched {A} .real")
+
+    def assertRecord(self, root: FakeRoot, *lines: str) -> None:
+        text = "".join(f"{line}\n" for line in lines)
+        self.assertEqual(root.read(RECORD), f"{md5(text)}\n{text}")
+
+    def test_another_package_has_its_own_record(self) -> None:
+        # caramos-settings-cinnamon and caramos-settings-common can both have patches.
+        root = self.patched()
+        root.write("/var/lib/caramos/patches/other", "of another package\n")
+        self.ok(root.dpkg("--purge", "ours"))
+        self.assertMissing(root, RECORD)
+        self.assertEqual(root.read("/var/lib/caramos/patches/other"), "of another package\n")
+
+    def test_a_damaged_file_when_the_name_is_dropped(self) -> None:
+        # Like a removal: both stay patched, without a diversion, and the owner's next update brings both.
+        ours, update = self.next("drops the name"), self.update()
+        updated = self.root(update, ours)
+        for path in (B, C):
+            with self.subTest(path):
+                root = self.patched()
+                before = (root.read(B), root.read(C))
+                root.write(f"{path}.real", "")
+                result = root.install(ours)
+                self.assertNeverBroken(root)
+                self.assertIn(f"patch: waiting for clock, {path}.real is damaged\n", result.stdout)
+                self.assertEqual((root.read(B), root.read(C)), before)
+                self.assertEqual(root.diversions(), {A: (f"{A}.real", "ours")})
+                self.assertMissing(root, f"{B}.real", f"{C}.real")
+                self.ok(root.dpkg("--install", str(update)))
+                self.assertSame(root, updated)
+
+    def test_a_damaged_file_of_a_name_that_changes(self) -> None:
+        # The new version wants one of the two: it gets it when the owner's next update has made both whole.
+        before, diversions, update = snapshot(self.start), self.start.diversions(), self.update()
+        kept = (B, C, RECORD)
+        for change in ("drops the callee", "drops the caller", "changes the name"):
+            ours = self.next(change)
+            updated = self.root(update, ours)
+            for path in (B, C):
+                with self.subTest(change, path=path):
+                    root = self.patched()
+                    root.write(f"{path}.real", "")
+                    result = root.install(ours)
+                    self.assertIn(f"patch: waiting for clock, {path}.real is damaged\n", result.stdout)
+                    self.assertNotIn("applied clock", result.stdout)
+                    self.assertNotIn("applied moon", result.stdout)
+                    after = snapshot(root)
+                    self.assertEqual({name: after[name] for name in kept}, {name: before[name] for name in kept})
+                    self.assertEqual(root.diversions(), diversions)
+                    self.ok(root.dpkg("--install", str(update)))
+                    self.assertNeverBroken(root)
+                    self.assertSame(root, updated)
+
+    def test_a_frozen_file_of_a_name_that_changes(self) -> None:
+        ours = self.next("drops the callee", "3")
+        updated = self.root(self.owner_deb("6.8.0+zena", owner_files(top=NEWER_TOP)), ours)
+        for path in (B, C):
+            with self.subTest(path):
+                root = self.patched()
+                before, diversions = (root.read(B), root.read(C)), root.diversions()
+                result = root.install(self.next("drops the callee", points=frozen_too(path)))
+                self.assertIn(f"patch: clock stays patched, {path} cannot be changed\n", result.stdout)
+                for _, texts in self.owners_updates(root):
+                    self.assertEqual((root.read(B), root.read(C)), before)
+                    self.assertEqual(root.diversions(), diversions)
+                    self.assertEqual(root.read(A), patched_text("a", texts["a"]))
+                self.assertNeverBroken(root)
+                root.install(ours)  # unlocked
+                self.assertNeverBroken(root)
+                self.assertSame(root, updated)
+
+    def test_a_held_file_is_neither_hidden_nor_replaced(self) -> None:
+        # The new version wants the path for something else, and gets it when it is configured after the owner's update.
+        root = self.patched()
+        before = (root.read(B), root.read(C))
+        root.write(f"{B}.real", "")
+        areas = {"20-x.hide": f"{C} {OWNER}\n", "20-x.replace": f"{B} {OWNER} /usr/lib/ours/b.js\n"}
+        own = {"/usr/lib/ours/b.js": "own\n"}
+        new = [composed_deb(self.folder("debs"), "ours", own, version=version, areas=areas) for version in ("2", "3")]
+        result = root.install(new[0])
+        self.assertIn(f"patch: waiting for clock, {B}.real is damaged\n", result.stdout)
+        self.assertEqual((root.read(B), root.read(C)), before)
+        self.ok(root.dpkg("--install", str(self.update())))
+        self.assertEqual((root.read(B), root.read(C)), before)
+        root.install(new[1])
+        self.assertSame(root, self.root(self.update(), new[1]))
+
+    def test_an_old_name_that_cannot_go_back_now(self) -> None:
+        # The first try fails (the disk is full); the script fails, and the next run goes on from there.
+        root = self.patched()
+        full = 'mv() { if [ -e "$TMPDIR/full" ]; then return 1; fi; command mv "$@"; }\n'
+        ours = self.next("drops the callee", points=full)
+        root.write("/tmp/full", "")
+        result = root.dpkg("--install", str(ours))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("patch: clock failed, its files stay as they are\n", result.stdout)
+        self.assertWhole(root)
+        (root.base / "tmp/full").unlink()
+        self.ok(root.dpkg("--configure", "-a"))
+        self.assertSame(root, self.root(self.owner_deb(), ours))
+
+    def test_damaged_while_skipped(self) -> None:
+        # The clock did not fit, so what is at the targets is the owner's: a damaged diverted file holds nothing up.
+        owner = self.owner_deb(files=owner_files(edits={"b": 9}))
+        for change in ("changes the name", "drops the callee"):
+            with self.subTest(change):
+                root, ours = self.root(owner, self.first), self.next(change)
+                root.write(f"{C}.real", "")
+                result = root.install(ours)
+                self.assertNotIn("patch: waiting", result.stdout)
+                self.assertNeverBroken(root)
+                self.assertSame(root, self.root(owner, ours))
+
+    def test_frozen_while_skipped(self) -> None:
+        # The clock did not fit when a person froze c.js: it is an old file of its owner's and calls nothing. So b.js
+        # follows its owner; next to a c.js that was frozen while it was patched, b.js stays (test_frozen_file).
+        # The same when a failure brought the owner's files, and when the update of b.js is damaged.
+        for path, other in ((B, C), (C, B)):
+            for how in ("skipped", "failed", "damaged"):
+                with self.subTest(path, how=how):
+                    skipped = owner_files() if how == "failed" else owner_files(edits={"b": 9})
+                    points = MISSING_PATCH if how == "failed" else ""
+                    ours = self.ours("1", points=frozen_points("/nowhere") + points)
+                    root = self.root(self.owner_deb(files=skipped), ours)
+                    self.ok(root.dpkg("--unpack", "--no-triggers", str(self.update())))
+                    if how == "damaged":
+                        root.write(f"{other}.real", "")
+                    result = root.install(self.ours("3", points=frozen_points(path)))
+                    self.assertNotIn("patch: waiting", result.stdout)
+                    self.assertEqual(root.read(path), skipped[path][0])
+                    expected = skipped if how == "damaged" else owner_files(top=NEW_TOP)
+                    self.assertEqual(root.read(other), expected[other][0])
+                    diverted = {A: (f"{A}.real", "ours"), path: (f"{path}.real", "ours")}
+                    self.assertEqual(root.diversions(), diverted)
+
+
 class ConditionTests(PatchCase):
     """caramos_patches_apply behind `||`, where sh ignores `set -e` also in the subshell of a group: with each command
     failing in turn, alone or with all that follow it, nothing is half written, and the line says what was done."""
 
     def run_apply(self, root: FakeRoot, number: int, points: str, output: Path | None = None) -> tuple[str, bool]:
         """With an `output` the call stands alone, as in a composed script, and prints there."""
-        libs = "".join(f'. "{LIB}/{name}.sh"; ' for name in ("common", "originals", "divert", "patches"))
+        libs = "".join(f'. "{LIB}/{name}.sh"; ' for name in ("common", "divert", "patched", "patches"))
         call = "caramos_patches_apply" if output else "caramos_patches_apply || exit 9"
         code = f"set -e\n{points}{libs}\ncaramos_event=triggered\n{call}\n"
         env = root.env(kill_at=number) | {
@@ -1049,7 +1439,8 @@ def cut_and_go_on(start: Path, call: tuple[str, ...], number: int, base: Path, f
     if done.returncode != 0:
         problems.append(f"{where}, purged: exit status {done.returncode}: {done.stdout}{done.stderr}")
     problems += [f"{where}, purged: {problem}" for problem in whole(files)]
-    problems += [f"{where}, purged: {path} is left" for path in files if path.endswith(".real") or ".caramos-" in path]
+    left = [path for path in files if path.endswith(".real") or ".caramos-" in path or path.startswith(f"{RECORD}")]
+    problems += [f"{where}, purged: {path} is left" for path in left]
     if ours := [path for path, (_, by) in purged.diversions().items() if by == "ours"]:
         problems.append(f"{where}, purged: {ours} still diverted")
     shutil.rmtree(purged.base)
@@ -1076,17 +1467,19 @@ class KilledAnywhereTests(PatchCase):
         make: Callable[[Path], FakeRoot],
         *args: str,
         points: str = "",
+        kinds: tuple[bool, ...] = (False, True),
         **ours_kwargs: object,
     ) -> None:
         """`make(ours)` gives the computer before the call; OURS in the call stands for our package. `points` comes
-        after the failure points of its scripts; the rest is for ours()."""
+        after the failure points of its scripts; `kinds` is False for the kills and True for the failing commands; the
+        rest is for ours()."""
         folder = self.folder("sweep")
         # At most four: each dpkg call under fakeroot takes memory, and the job has 4 GB.
         workers = pool_workers(4)
         problems: list[str] = []
         counts = []
         with ProcessPoolExecutor(workers) as pool:
-            for failing in (False, True):
+            for failing in kinds:
                 own_points = (failing_commands() if failing else fakepkg.FAILPOINTS) + points
                 ours = self.ours(*args, points=own_points, **ours_kwargs)  # type: ignore[arg-type]
                 start = make(ours)
@@ -1161,6 +1554,37 @@ class KilledAnywhereTests(PatchCase):
             return root
 
         self.sweep(("--remove", "ours"), make, "2", points=frozen_too(C))
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_remove_with_a_damaged_file(self) -> None:
+        # The damaged one keeps its diversion to the end: a run that goes on after a cut has to see it. (After a command
+        # that fails dpkg takes the removal back, and that repairs the file with the patch: another end than here.)
+        def make(ours: Path) -> FakeRoot:
+            root = self.installed(ours)
+            root.write(f"{C}.real", "")
+            return root
+
+        self.sweep(("--remove", "ours"), make, kinds=(False,))
+
+    def next_version(self, change: str) -> None:
+        kwargs = next_versions()[change]
+        self.sweep(("--install", "OURS"), lambda ours: self.installed(self.ours()), "2", **kwargs)
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_next_version_drops_the_name(self) -> None:
+        self.next_version("drops the name")
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_next_version_drops_the_callee(self) -> None:
+        self.next_version("drops the callee")
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_next_version_drops_the_caller(self) -> None:
+        self.next_version("drops the caller")
+
+    @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
+    def test_downgrade_that_splits_a_name(self) -> None:
+        self.sweep(("--install", "OURS"), lambda ours: self.root(self.owner_deb(), self.three("2")), "1")
 
     @unittest.skipUnless(ALL_SWEEPS, "CARAMOS_SWEEPS=all")
     def test_remove(self) -> None:

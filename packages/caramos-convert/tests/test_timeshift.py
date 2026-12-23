@@ -134,8 +134,7 @@ class CreateTest(unittest.TestCase):
                     with self.assertLogs(self.log, logging.INFO) as logged:
                         timeshift.create(self.log)
                 words = self.calls.read_text(encoding="utf-8").splitlines()
-                self.assertEqual(words[:-1], ["--create", "--comments", "Trước khi chuyển sang CaramOS", "--tags", "O",
-                                              "--scripted"])
+                self.assertEqual(words[:-1], ["--create", "--comments", "Trước khi chuyển sang CaramOS", "--scripted"])
                 # Timeshift's words in English, which the name is read from.
                 self.assertEqual(words[-1], "LC_ALL=C.UTF-8 LANGUAGE=unset")
                 self.assertTrue(any(NAME in line for line in logged.output), logged.output)

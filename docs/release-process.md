@@ -140,7 +140,7 @@ Ngày 20/12/2026 (GĐ1) đã có:
 - `make -C packages/caramos-desktop upload-test N=<n>`.
 
 Ba điều cần biết trước:
-- **Trước 1.7.0 (GĐ1 tới GĐ4a)** chỉ làm bước 1, 2, rồi 4 tới 7, với PR vào nhánh `caramos-1.7-packages`. Không gắn tag, không gì lên PPA chính (từ 20/12 tới 23/12 bản thử `caramos-desktop` lên đó, anh quyết 20/12), và 1.6.x vẫn phát hành từ `main` theo cách cũ.
+- **Trước 1.7.0 (GĐ1 tới GĐ4a)** chỉ làm bước 1, 2, rồi 4 tới 7, với PR vào nhánh `caramos-1.7-packages`. Không gắn tag, không gì lên PPA chính, và 1.6.x vẫn phát hành từ `main` theo cách cũ.
   - **Bỏ bước 3.** Merge một commit đã đóng số vào nhánh sẽ đặt số của bản phát hành lên nhánh trước khi phát hành: số đó được ghi vào changelog của caramos-ota và vào `CARAMOS_VERSION` trong `scripts/config.sh`, nên ISO dựng từ nhánh cũng mang số đó.
   - Bản thử không cần đóng số trên nhánh: `upload-test N=<n>` lấy số gốc `1.7.0` từ `packages/caramos-desktop/debian/changelog` và tự đóng `~test<n>` trong bản sao. Đây là luật chung cho mọi bản dựng từ nhánh (ISO, CI, VM): đóng số `<gốc>~test<N>-0caramos1` cho caramos-ota và `caramos-desktop` trong một bản sao, không bao giờ commit, và ISO dùng cùng N với lần tải lên đi kèm (thiết kế 4.8, rà soát vòng 5). `scripts/ota_bootstrap.sh` và các job CI làm theo luật này từ GĐ2.
   - Từ GĐ2a, mọi bản dựng từ nhánh tự đóng số bằng một công cụ duy nhất, [`tools/build/stamp_test_build.py`](../tools/build/README.md): hai lệnh `upload-test`, `scripts/ota_bootstrap.sh` (ISO), `make -C packages/caramos-desktop test` và các job CI `ota`, `ota-launchpad`, `desktop-launchpad` đều gọi nó. Bản dựng không tải lên dùng N=0 (`1.7.0~test0-0caramos1`); ISO đi cùng một lần tải lên thì đặt `CARAMOS_TEST_N=<n>`.
@@ -213,7 +213,8 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
    make -C packages/caramos-desktop upload-test N=<n>
    ```
 
-   - `upload-test` lấy HEAD bằng `git archive` và đổi số trong bản sao thành `x.y.z.n~test<n>-0caramos1`. Số thử không bao giờ được commit. Sau đó lệnh dựng gói nguồn, ký, và `dput -c /etc/dput.cf ppa:vietnamlinuxfamily/caram-os-test`. Có `-c` thì `dput` chỉ đọc cấu hình của hệ thống, nên file `~/.dput.cf` của người chạy không đổi được nơi nhận.
+   - **`<n>` phải lớn hơn mọi số thử đã dùng cho cùng số gốc, trên cả PPA thử lẫn PPA chính.** Với 1.7.0 là từ 4 trở lên: PPA chính còn `caramos-desktop 1.7.0~test3` của ngày 21/12, và VM ở bước 7 đọc cả hai PPA, nên bản thử số nhỏ hơn bị bản cũ đó che mất, còn số 3 thì trùng số mà khác nội dung.
+   - `upload-test` lấy HEAD bằng `git archive` và đổi số trong bản sao thành `<gốc>~test<n>-0caramos1`. Số thử không bao giờ được commit. Sau đó lệnh dựng gói nguồn, ký, và `dput -c /etc/dput.cf ppa:vietnamlinuxfamily/caram-os-test`. Có `-c` thì `dput` chỉ đọc cấu hình của hệ thống, nên file `~/.dput.cf` của người chạy không đổi được nơi nhận.
    - Tên PPA ghi cứng trong lệnh, không lấy từ biến. Lệnh từ chối file `.changes` nào không mang đúng số `~test<n>-0caramos1` của lần chạy này, hoặc không phải gói nguồn `caramos-desktop`.
    - Trước khi ký, `packages/caramos-ota/tools/test-ppa-exists.py` hỏi API của Launchpad xem PPA thử có chưa. Chưa có, hoặc Launchpad không trả lời, thì lệnh từ chối. Đặt `PPA=` trên dòng lệnh hay trong biến môi trường cũng không đổi được nơi nhận.
    - Bản thử caramos-ota chỉ lên PPA thử (anh quyết 21/12): `make -C packages/caramos-ota upload-test N=<n>`. Lệnh đổi số trong bản sao thành `<bản 1.7>~test<n>-0caramos1` và chỉ tải lên `ppa:vietnamlinuxfamily/caram-os-test`, ghi cứng trong lệnh. PPA thử chưa có thì lệnh từ chối trước khi ký (anh đã tạo PPA thử ngày 21/12).
@@ -232,6 +233,7 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
    - VM cài từ bản mới nhất, thêm PPA thử làm nguồn thứ hai, rồi cài hoặc nâng các gói.
    - Lệnh trong VM chạy bằng file script copy vào (`packages/caramos-ota/tools/vm-dev.sh run <script>`), không gõ qua ssh.
    - TC-PKG-08 (qa.md) mong đợi: Launchpad dựng xong, gói Published, cài được trên VM.
+   - Lần nào cũng xem `apt-cache policy caramos-desktop caramos-ota` trên VM: bản đang cài phải là `~test<n>` của lần này, lấy từ `caram-os-test`.
    - Lần cài đầu, theo [plan-phase-0-1.md](caramos-1.7-packages/plan-phase-0-1.md) (Task 10, Step 7), kiểm thêm: các gói ở bản `~test<n>`, `dpkg --audit` không báo gì, `caramos-ota --check` vẫn chạy được.
    - Và kiểm chính thay đổi ở bước 1 đã có trên VM.
 

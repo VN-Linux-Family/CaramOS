@@ -143,7 +143,7 @@ make -C packages/caramos-desktop build      # .deb files from this folder (dpkg-
 make -C packages/caramos-desktop test-debs  # .deb files into dist/, caramos-ota's into dist/ota/
 make -C packages/caramos-desktop test       # the same, then the tests in tests/
 make -C packages/caramos-desktop source     # source package for the PPA (dpkg-buildpackage -S -us -uc -d)
-make -C packages/caramos-desktop upload-test N=1  # HEAD as <v>~test1-0caramos1 to the test PPA (docs/release-process.md)
+make -C packages/caramos-desktop upload-test N=4  # HEAD as <v>~test4-0caramos1 to the test PPA (docs/release-process.md)
 make -C packages/caramos-desktop clean
 ```
 
@@ -159,7 +159,8 @@ caramos-ota's `upload-test` does with its own (until phase 2e they went to the m
 there was no test PPA). The PPA is written out in the recipe: `PPA=` on the command line or in the environment
 changes nothing. The recipe uploads no source but `caramos-desktop`, and only the `.changes` of exactly this N. Before
 signing, caramos-ota's `tools/test-ppa-exists.py` asks Launchpad's API whether the test PPA exists; when it does not,
-or Launchpad does not answer, the upload is refused.
+or Launchpad does not answer, the upload is refused. N must be higher than every test N used on either PPA: the main
+PPA still has 1.7.0~test3, which would hide a lower one on a VM that reads both.
 
 `test` installs and purges the six packages in a fake root with `fakeroot dpkg --root`, without root
 (`tests/harness.py`), checks under strace that no dpkg call writes outside it and that the purge leaves no file,

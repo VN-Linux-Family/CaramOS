@@ -6,24 +6,47 @@ them over, so a machine becomes CaramOS by installing one package and stays Cara
 
 The design, the plan and the tests are in [docs/caramos-1.7-packages/](../../docs/caramos-1.7-packages/).
 
-The packages build and pass lintian, and phase 2 fills them; "How content gets into a package" below says how. The
-Cinnamon and Xfce content is complete (phase 2d): `tests/data/coverage-2d.tsv` has a row for every path and per-user
-default of 1.x that the two settings packages take over, and `tests/test_coverage_2d.py` checks each row against the
-built packages.
+The content of phase 2 is complete; "How content gets into a package" below says how to add more. Two tables have a row
+for everything of 1.x that the packages take over: `tests/data/coverage-2c.tsv` for the paths of both editions (phase
+2c), and `tests/data/coverage-2d.tsv` for the paths and the per-user defaults of Cinnamon and Xfce (phase 2d).
+`tests/test_coverage_2c.py` and `tests/test_coverage_2d.py` check each row against the built packages, and each file of
+the packages against the rows, so a new file needs a row. `tests/coverage_tables.py` is what both use.
 
 ## Packages
 
-One native source package, `caramos-desktop` (`Architecture: all`), builds six binary packages, all with the same
-version:
+CaramOS's desktop is seven packages from two sources. This one, `caramos-desktop` (native, `Architecture: all`), builds
+six of them, all with the same version:
 
 | Package | What it is |
 | --- | --- |
 | `caramos-desktop-cinnamon` | Metapackage that turns Linux Mint Cinnamon into CaramOS Cinnamon. |
 | `caramos-desktop-xfce` | Metapackage that turns Linux Mint Xfce into CaramOS Xfce. |
-| `caramos-settings-common` | System files CaramOS owns on both editions. |
+| `caramos-settings-common` | What both editions share: the defaults of a new account, the input method, memory and services, Firefox's policies, the menu, the steps that run once per account. |
 | `caramos-settings-cinnamon` | Cinnamon defaults: CaramOS's changes to Cinnamon and Nemo as patch files, the Start menu, Weather and Blur Overview, the session's login entries and shortcuts. |
 | `caramos-settings-xfce` | Xfce defaults: panel, Whisker menu, the dock and the tray inside the panel, shortcuts, Nemo as the file manager. |
-| `caramos-branding` | Name, boot splash, wallpapers, logos, fonts and themes. |
+| `caramos-branding` | The system's name, the boot menu and the boot screen, the login screen, logos and wallpapers. |
+
+The seventh, [`caramos-artwork`](../caramos-artwork/README.md), has the icons, the fonts, the pointer and the theme, more
+than 46,000 small files. It has a source and a version number of its own, so a release of CaramOS writes them again only
+when they change; `caramos-branding` depends on it.
+
+The areas both editions share, each with its fragments in `debian/<binary>.d/`:
+
+| Package | Area | What it has |
+| --- | --- | --- |
+| `caramos-branding` | `10-identity` | `os-release`, `lsb-release`, `issue`, `issue.net` and Mint's `info` as links into `/etc/caramos/identity/`, which caramos-ota writes |
+| | `20-boot` | `60_caramos.cfg` for the boot menu, the boot screen, and Mint's own files put back |
+| | `30-greeter` | the style of the login screen |
+| | `40-pictures` | logos, wallpapers, and `20-caramos.overwrite`, which keeps CaramOS's logo in every icon theme |
+| | `50-artwork` | the dependency on `caramos-artwork` |
+| `caramos-settings-common` | `10-seed`, `20-user-steps` | the ledger of migrations on a new machine, and what runs once per account |
+| | `30-defaults` | `gschema/20-common.override`, the dconf profile, `/etc/skel` |
+| | `35-input-method` | Fcitx 5 and Lotus: the package source with its key, the login entry, the unit |
+| | `40-system` | zram, `earlyoom`, and the units that CaramOS switches off once: three, on Xfce four |
+| | `45-firefox` | CaramOS's entries in Firefox's policies, next to those of others |
+| | `50-menu` | entries hidden from the menu, the default apps, the actions of Files, the question before "Uninstall" |
+| | `60-mintreport` | the patch of Mint's System Reports |
+| `caramos-desktop-cinnamon`, `caramos-desktop-xfce` | `10-apps`, `10-input-method` | the apps of each edition, as `Recommends`, and the input method |
 
 ## Xfce's defaults and what an administrator changed
 

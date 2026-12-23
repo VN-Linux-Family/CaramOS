@@ -11,52 +11,32 @@ settings-override.json of any of Mint's applets, count as explained. A new file 
 takeover-paths.txt; until 2e deletes the overlay, tools/build/adoption/iso_seed.py finds it on the next ISO. And the
 third column of the second block is read by people only.
 
-Row syntax: `{a,b}` stands for either (nested and empty alternatives too), `*` for anything within one folder level,
-`/**` at the end for a folder and everything below it. A task that ends in `+` marks a path that takeover-paths.txt
-lacks.
+The syntax of the rows, and what both coverage tests share, is in coverage_tables.py.
 """
 
 from __future__ import annotations
 
-import fnmatch
-import hashlib
-import io
 import json
 import re
 import subprocess
-import sys
-import tarfile
 import unittest
-from collections.abc import Iterable, Iterator
 from pathlib import Path
-from types import ModuleType
 
+from coverage_tables import (AREA_2D, DOCS, Deb, PACKAGE_DIR, expand, explained_by, folder_of, golden_patterns,
+                             golden_rule_fault, hidden_by, known_on_1_5_4, leftover_paths, matcher, rows_of_plan,
+                             takeover_paths, tsv_blocks, unchanged_records)
 from harness import debs, ota_deb, require_tools
 
-PACKAGE_DIR = Path(__file__).resolve().parents[1]
-REPO = PACKAGE_DIR.parents[1]
-DOCS = REPO / "docs/caramos-1.7-packages"
 COVERAGE = PACKAGE_DIR / "tests/data/coverage-2d.tsv"
 PLAN = DOCS / "plan-phase-2d.md"
-TAKEOVER = DOCS / "research/takeover-paths.txt"
 INVENTORY = DOCS / "research/inventory.md"
 # The rules for 2e's comparison of the old and the new ISO: for both editions, and joined with them for Xfce alone.
 GOLDEN_ALLOW = DOCS / "golden-allow-2d.txt"
 GOLDEN_ALLOW_XFCE = DOCS / "golden-allow-2d-xfce.txt"
-LEFTOVERS = PACKAGE_DIR / "data/leftovers"
-CHECKSUMS = PACKAGE_DIR / "data/known-checksums.tsv"
 SPICES = PACKAGE_DIR / "vendor/spices/sources.json"
 ARTWORK_FILES = PACKAGE_DIR.parent / "caramos-artwork/files"
-QA_TOOLS = REPO / "tools/qa"
 
-# The paths of takeover-paths.txt that are 2d's; the rest are 2c's (plan-phase-2c.md, Task 14). The same text as the
-# plan's `AREA`: test_plan_has_the_same_table compares them.
-AREA = (
-    r"^/etc/(X11/Xsession\.d/61|dconf/db/local\.d/(01|02|03|90)|skel/\.(config/(autostart|cinnamon)|local/share/locale)"
-    r"|xdg/(autostart/caramos-theme|caramos-xfce|xdg-cinnamon|xfce4))|^/usr/(bin/caramos-theme-apply"
-    r"|lib/linuxmint/mintreport|local/share/applications/thunar|share/(cinnamon|gnome-background-properties|gvfs"
-    r"|linuxmint/mintreport|nemo/actions/change-background|xfce4))"
-)
+HEADERS = ("path", "migration")
 KINDS = {"ship", "moved", "patch", "hide", "override", "dconf", "applet", "drop", "2c"}
 # How a row says that 1.7 needs nothing for it.
 REPLACED = {"moved", "drop", "override", "dconf", "applet"}
@@ -67,7 +47,6 @@ PACKAGE_OF_TASK = {
     "4": "caramos-settings-common", "7": "caramos-settings-xfce", "8": "caramos-settings-xfce",
 }
 SETTINGS = ("caramos-settings-cinnamon", "caramos-settings-xfce")
-ISO_1_5_4 = {"iso:1.5.4-cinnamon", "iso:1.5.4-xfce"}
 # Old paths of rows that replace them, on a 1.5.4 ISO, that the handover deliberately leaves where they are: they are in
 # no list of data/leftovers/ (2d Task 12's report, note 3), no package ships them or puts the owner's file back.
 # Pattern (row syntax) -> why.
@@ -123,68 +102,14 @@ KEPT_ON_CINNAMON = (
 )
 
 
-def expand(pattern: str) -> list[str]:
-    """Every text that a pattern with {a,b} stands for, nested braces too; `/**` stays as it is."""
-    start = pattern.find("{")
-    if start < 0:
-        return [pattern]
-    depth, parts, begin = 0, [], start + 1
-    for at in range(start, len(pattern)):
-        char = pattern[at]
-        if char == "{":
-            depth += 1
-        elif char == "}":
-            depth -= 1
-            if depth == 0:
-                parts.append(pattern[begin:at])
-                end = at
-                break
-        elif char == "," and depth == 1:
-            parts.append(pattern[begin:at])
-            begin = at + 1
-    else:
-        raise ValueError(f"unbalanced braces in {pattern}")
-    head, tail = pattern[:start], pattern[end + 1:]
-    return [text for part in parts for text in expand(head + part + tail)]
+def table() -> list[list[list[str]]]:
+    """The two blocks of the table: the rows of paths, and those of migrations."""
+    return tsv_blocks(COVERAGE.read_text(encoding="utf-8"), *HEADERS)
 
 
-def folder_of(text: str) -> str:
-    """A pattern's text without its `/**`."""
-    return text.removesuffix("/**")
-
-
-def matcher(pattern: str) -> re.Pattern[str]:
-    """The pattern as a regular expression on whole paths: braces, `*` within one folder level, `/**` at the end for
-    the folder and everything below it."""
-    texts = [re.escape(folder_of(text)).replace(r"\*", "[^/]*") + ("(/.*)?" if text.endswith("/**") else "")
-             for text in expand(pattern)]
-    return re.compile("(?:" + "|".join(texts) + ")")
-
-
-def tsv_blocks(text: str) -> tuple[list[list[str]], list[list[str]]]:
-    """The two blocks of the table: rows after the header `# path...`, then after `# migration...`."""
-    blocks: dict[str, list[list[str]]] = {"path": [], "migration": []}
-    current = None
-    for number, line in enumerate(text.splitlines(), start=1):
-        if line.startswith("# path\t") or line.startswith("# migration\t"):
-            current = line[2:].partition("\t")[0]
-        elif line and not line.startswith("#"):
-            fields = line.split("\t")
-            if current is None or len(fields) != 4 or not all(fields):
-                raise ValueError(f"line {number}: four fields after a header, tab-separated: {line!r}")
-            blocks[current].append(fields)
-    return blocks["path"], blocks["migration"]
-
-
-def table() -> tuple[list[list[str]], list[list[str]]]:
-    return tsv_blocks(COVERAGE.read_text(encoding="utf-8"))
-
-
-def takeover_paths() -> list[str]:
+def listed_paths() -> list[str]:
     """The paths of takeover-paths.txt in 2d's area."""
-    lines = TAKEOVER.read_text(encoding="utf-8").splitlines()
-    paths = [line.split("  #")[0].strip() for line in lines if line.startswith("/")]
-    return [path for path in paths if re.search(AREA, path)]
+    return [path for path in takeover_paths() if re.search(AREA_2D, path)]
 
 
 def per_user_migrations() -> set[str]:
@@ -194,84 +119,10 @@ def per_user_migrations() -> set[str]:
     return {match[1].split("_")[0] if match[1][0] == "2" else match[1] for match in found if set("DE") & set(match[2])}
 
 
-def known_contents() -> Iterator[tuple[str, str, set[str]]]:
-    """The table of known contents: path, sha256 (of a link: of its target), where 1.x had it."""
-    for line in CHECKSUMS.read_text(encoding="utf-8").splitlines():
-        if line and not line.startswith("#"):
-            path, digest, sources = line.split("\t")
-            yield path, digest, set(sources.split(","))
-
-
-def known_on_1_5_4() -> set[str]:
-    """The paths that a 1.5.4 ISO has, of the table of known contents."""
-    return {path for path, _, sources in known_contents() if ISO_1_5_4 & sources}
-
-
-def leftover_paths() -> set[str]:
-    paths = set()
-    for file in sorted(LEFTOVERS.glob("*.txt")):
-        for line in file.read_text(encoding="utf-8").splitlines():
-            if line.startswith("/"):
-                paths.add(line.split("  #")[0].strip())
-    return paths
-
-
 def targets(row: list[str]) -> list[str]:
     """The target paths of a row: its third field, braces expanded; `same path` is the path of the first field."""
     path, _, target, _ = row
     return [folder_of(text) for text in expand(path if target == "same path" else target)]
-
-
-def explained_by(table: dict[str, str], path: str) -> list[str]:
-    """The patterns (row syntax) of STAYS, NO_ROW or NOT_AT_TARGET that match the path."""
-    return [pattern for pattern in table if matcher(pattern).fullmatch(path)]
-
-
-def hidden_by(pattern: str, records: Iterable[str]) -> list[str]:
-    """The records that a rule of the golden comparison allows, matched as qa_golden.find_rule does."""
-    return [record for record in records if fnmatch.fnmatchcase(record, pattern)]
-
-
-def load_qa_golden() -> ModuleType:
-    sys.path.insert(0, str(QA_TOOLS))
-    try:
-        import qa_golden
-    finally:
-        sys.path.remove(str(QA_TOOLS))
-    return qa_golden
-
-
-class Deb:
-    """The members of a built .deb and its maintainer scripts, read without unpacking it."""
-
-    def __init__(self, deb: Path) -> None:
-        data = subprocess.run(["dpkg-deb", "--fsys-tarfile", str(deb)], capture_output=True, check=True).stdout
-        control = subprocess.run(["dpkg-deb", "--ctrl-tarfile", str(deb)], capture_output=True, check=True).stdout
-        self.tar = tarfile.open(fileobj=io.BytesIO(data))
-        self.members = {"/" + member.name.removeprefix("./").rstrip("/"): member for member in self.tar.getmembers()}
-        self.members.pop("/", None)
-        with tarfile.open(fileobj=io.BytesIO(control)) as scripts:
-            self.scripts = {member.name.removeprefix("./"): scripts.extractfile(member).read().decode()
-                            for member in scripts.getmembers() if member.isfile()}
-
-    def has(self, path: str) -> bool:
-        return path in self.members
-
-    def has_below(self, path: str) -> bool:
-        return any(name == path or name.startswith(path + "/") for name in self.members)
-
-    def read(self, path: str) -> str:
-        return self.tar.extractfile(self.members[path]).read().decode()
-
-    def files(self) -> list[str]:
-        """Its files and links, not its folders."""
-        return sorted(name for name, member in self.members.items() if not member.isdir())
-
-    def digest(self, path: str) -> str:
-        """The sha256 of a file, or of a link's target, as the table of known contents has it."""
-        member = self.members[path]
-        data = member.linkname.encode() if member.issym() else self.tar.extractfile(member).read()
-        return hashlib.sha256(data).hexdigest()
 
 
 class TableTests(unittest.TestCase):
@@ -283,7 +134,7 @@ class TableTests(unittest.TestCase):
         paths, _ = table()
         self.assertTrue(paths)
         rows = [(matcher(row[0]), row) for row in paths]
-        listed = takeover_paths()
+        listed = listed_paths()
         self.assertGreater(len(listed), 90)
         for path in listed:
             hits = [row[0] for rx, row in rows if rx.fullmatch(path)]
@@ -300,7 +151,7 @@ class TableTests(unittest.TestCase):
         # takeover-paths.txt names some folders only; the table of known contents has what the ISOs really hold.
         rows = [matcher(row[0]) for row in table()[0]]
         used = set()
-        for path in sorted(path for path in known_on_1_5_4() if re.search(AREA, path)):
+        for path in sorted(path for path in known_on_1_5_4() if re.search(AREA_2D, path)):
             if any(rx.fullmatch(path) for rx in rows):
                 continue
             without = explained_by(NO_ROW, path)
@@ -319,12 +170,9 @@ class TableTests(unittest.TestCase):
 
     def test_plan_has_the_same_table(self) -> None:
         # The plan's reviewer check reads the plan; a row corrected here is corrected there too.
-        plan = PLAN.read_text(encoding="utf-8")
-        self.assertEqual(re.search(r"`AREA` = `(.+?)`\n", plan)[1], AREA)
-        blocks = ["".join(line + "\n" for line in block.splitlines() if not line.startswith("#") or "\t" in line)
-                  for block in re.findall(r"```tsv\n(.*?)```", plan, re.S)]
+        self.assertEqual(re.search(r"`AREA` = `(.+?)`\n", PLAN.read_text(encoding="utf-8"))[1], AREA_2D)
         both = "a row changed in tests/data/coverage-2d.tsv or in the plan's section \"Coverage\" is changed in both"
-        for name, in_plan, in_table in zip(("paths", "migrations"), tsv_blocks("".join(blocks)), table()):
+        for name, in_plan, in_table in zip(("paths", "migrations"), rows_of_plan(PLAN, *HEADERS), table()):
             in_plan, in_table = (["\t".join(row) for row in rows] for rows in (in_plan, in_table))
             with self.subTest(block=name):
                 self.assertEqual([row for row in in_plan if row not in in_table], [], f"only in the plan: {both}")
@@ -346,22 +194,15 @@ class TableTests(unittest.TestCase):
         # 2e's Task 11 joins GOLDEN_ALLOW for both editions and GOLDEN_ALLOW_XFCE for Xfce alone. The rules allow some
         # keys of every account: with difference 8 of the plan its theme, icons and wallpaper leave dconf. So a wrong
         # wallpaper or theme on the new ISO shows only on the screenshots, which 2e looks at.
-        qa_golden = load_qa_golden()
         kinds = ("files:/", "diversions:/", "dconf:*:/", "files:*:~/", "xfconf:*:/")
         seen = []
         for path, kept in ((GOLDEN_ALLOW, KEPT_RECORDS + KEPT_ON_CINNAMON), (GOLDEN_ALLOW_XFCE, KEPT_RECORDS)):
-            rules = qa_golden.load_allow(path)
-            self.assertTrue(rules)
-            seen += [rule.pattern for rule in rules]
-            for rule in rules:
-                with self.subTest(file=path.name, rule=rule.pattern):
-                    self.assertTrue(rule.pattern.startswith(kinds), "a kind of tools/qa/README.md, section 5")
-                    self.assertEqual(hidden_by(rule.pattern, kept), [], "a rule wide enough to hide a loss")
-                    if rule.pattern.startswith("files:"):
-                        key = rule.pattern.removeprefix("files:").removeprefix("*:")
-                        trees = qa_golden.USER_TREES if key.startswith("~") else qa_golden.SYSTEM_TREES
-                        captured = any(fnmatch.fnmatchcase(key, tree + end) for tree in trees for end in ("", "/*"))
-                        self.assertTrue(captured, "qa_golden.py does not capture this path: the rule can never match")
+            patterns = golden_patterns(path)
+            self.assertTrue(patterns)
+            seen += patterns
+            for pattern in patterns:
+                with self.subTest(file=path.name, rule=pattern):
+                    self.assertEqual(golden_rule_fault(pattern, kinds, kept), "")
         self.assertEqual(sorted({pattern for pattern in seen if seen.count(pattern) > 1}), [], "rules in both lists")
 
     def test_a_wide_golden_rule_is_seen(self) -> None:
@@ -502,18 +343,13 @@ class BuiltPackagesTests(unittest.TestCase):
     def test_golden_rules_hide_no_file_that_stays(self) -> None:
         # A file that a package ships with a content of 1.x, or that caramos-ota ships, is the same on the old and the
         # new ISO: when it is missing there, the comparison has to say so.
-        qa_golden = load_qa_golden()
-        known = {(path, digest) for path, digest, _ in known_contents()}
-        common = [rule.pattern for rule in qa_golden.load_allow(GOLDEN_ALLOW)]
-        xfce = [rule.pattern for rule in qa_golden.load_allow(GOLDEN_ALLOW_XFCE)]
+        common, xfce = golden_patterns(GOLDEN_ALLOW), golden_patterns(GOLDEN_ALLOW_XFCE)
         for edition, rules, example in (
             ("cinnamon", common, "files:/etc/xdg/xdg-cinnamon/autostart/mintupdate.desktop"),
             ("xfce", common + xfce, "files:/etc/xdg/caramos-xfce/menus/applications-merged/caramos-order.menu"),
         ):
-            stays = {f"files:{path}" for path in self.debs["caramos-ota"].files()}
-            for name in ("caramos-settings-common", "caramos-branding", f"caramos-settings-{edition}"):
-                deb = self.debs[name]
-                stays |= {f"files:{path}" for path in deb.files() if (path, deb.digest(path)) in known}
+            names = ("caramos-settings-common", "caramos-branding", f"caramos-settings-{edition}")
+            stays = unchanged_records((self.debs[name] for name in names), self.debs["caramos-ota"])
             self.assertIn(example, stays)
             for rule in rules:
                 with self.subTest(edition=edition, rule=rule):

@@ -216,14 +216,13 @@ jobs:
           status=0
           for edition in cinnamon xfce; do
             echo "::group::piuparts caramos-desktop-${edition}"
-            # --ignore=/etc/caramos-release: caramos-ota's helper writes it (it is caramos-ota's file, not
-            # caramos-settings-common's), and no package owns it; whether purging every CaramOS package should remove it
-            # is TC-PKG-09 (phase 2e).
+            # /etc/caramos-release is not ignored: caramos-ota's helper writes it when caramos-settings-common seeds, and
+            # caramos-ota's postrm purge takes it again on a computer that runs on packages, as this one (TC-PKG-09).
             # --ignore= the two files of Lotus's apt source: the base has them before the test begins (piuparts-base.sh),
             # and purging caramos-settings-common, which ships them from 1.7.0 on, takes them away (2c Task 9). Whether a
             # purge should leave a machine without Lotus's updates is TC-PKG-09 too; Task 9 adds a check of its own.
             # --ignore=/var/log/caramos-ota/ and the files in it: caramos-ota's debian/postrm keeps its logs on purge on
-            # purpose, for support; what purging every CaramOS package should leave is TC-PKG-09 too.
+            # purpose, for support (TC-PKG-09).
             # --ignore=/var/log/mintsystem.log: Mint's own log, which its mint-adjust.py writes anew at every run, and
             # caramos-branding's trigger runs it (2c Task 4).
             # --warn-on-debsums-errors: the edition base already holds files Mint changed after dpkg installed them, so
@@ -239,7 +238,6 @@ jobs:
                 --extra-repo="${sources}" \
                 --no-upgrade-test \
                 --scriptsdir="${GITHUB_WORKSPACE}/tools/build/piuparts-scripts" \
-                --ignore=/etc/caramos-release \
                 --ignore=/etc/apt/sources.list.d/fcitx5-lotus.list \
                 --ignore=/etc/apt/keyrings/fcitx5-lotus.gpg \
                 --ignore=/var/log/caramos-ota/ \

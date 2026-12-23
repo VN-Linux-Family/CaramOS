@@ -148,6 +148,11 @@ var Launcher = class Launcher {
             this.pool = null;
             this._prepareSoon();
         });
+        // A new look or icon theme: styles and icons again before the next opening. St tells a closed menu's outermost
+        // widget only, so the first opening read all the others again (some 170, icons too) and held its first frame.
+        this._styleId = Main.uiGroup.connect('style-changed', () => {
+            if (!this.isOpen) this._warmSoon();
+        });
         this._prepareSoon();
     }
 
@@ -166,7 +171,9 @@ var Launcher = class Launcher {
     // styled every widget and looked up every icon (the folders' small ones too) at once and took 2 s on a computer
     // without a graphics driver. Icons load when their style is set, mapped or not.
     _warmSoon() {
-        if (this._warmId || !this.bubble) return;
+        if (this._warmId) GLib.source_remove(this._warmId);   // from the top: a look came meanwhile
+        this._warmId = 0;
+        if (!this.actor) return;
         const todo = [];
         const walk = a => {
             if (a instanceof St.Widget) todo.push(a);
@@ -386,7 +393,7 @@ var Launcher = class Launcher {
                 if (actor.ensure_style) actor.ensure_style();
                 if (!(actor instanceof St.Button)) actor.get_children().forEach(styled);
             };
-            styled(this.panel);
+            styled(this.bubble);
             const [, natural] = this.panel.get_preferred_height(this._width);
             height = Math.min(this._maxHeight, Math.max(Math.ceil(natural), px(MIN_HEIGHT)));
         }
@@ -1148,6 +1155,8 @@ var Launcher = class Launcher {
         }
         if (this._appsId) Cinnamon.AppSystem.get_default().disconnect(this._appsId);
         this._appsId = 0;
+        if (this._styleId) Main.uiGroup.disconnect(this._styleId);
+        this._styleId = 0;
         if (this.actor) this.actor.destroy();
         this.actor = null;
         this.body = null;

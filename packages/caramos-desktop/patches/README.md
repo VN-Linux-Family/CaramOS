@@ -50,6 +50,7 @@ Copyright holders, as each package's `/usr/share/doc/<package>/copyright` names 
 - **`xfce4-docklike-plugin`**, <https://gitlab.xfce.org/panel-plugins/xfce4-docklike-plugin>: 2019-2023, Nicolas Szabo;
   2020-2023, David Keogh; 2003-2023, The Xfce development team.
 - **`xfce4-panel`**, <https://gitlab.xfce.org/xfce/xfce4-panel>, whose copyright file has no `Files: *`; the
-  holders of `plugins/systray/systray.c` are 2005-2007, Jasper Huijsmans; 2007-2010, Nick Schermer.
+  holders of `plugins/systray/systray.c` are 2005-2007, Jasper Huijsmans; 2007-2010, Nick Schermer; those of
+  `sn-*.c` beside it 2012-2013, Andrzej Radecki; 2017, Viktor Odintsev.
 - **`gvfs-backends`**, <https://gitlab.gnome.org/GNOME/gvfs>: 2002-2003, CodeFactory AB; 2001-2004 and 2006-2007, Red
   Hat, Inc; 2007, David Zeuthen.

@@ -115,7 +115,7 @@ install_recommended() {
 }
 
 step_install_packages() {
-    local edition="$MINT_EDITION" others
+    local edition="$MINT_EDITION" others before
     local -a ours=("caramos-desktop-$edition" "caramos-settings-$edition" caramos-settings-common caramos-branding
         caramos-artwork caramos-ota caramos-app-center)
 
@@ -124,6 +124,7 @@ step_install_packages() {
     build_local_debs "$edition" "$WORK_DIR/debs" || error "Chưa dựng được các gói của CaramOS, xem lỗi ở trên."
 
     add_apt_sources
+    before="$(installed_packages)" || error "Không đọc được danh sách gói của ảnh"
     remove_mint_apps
 
     info "  → Cài CaramOS..."
@@ -142,6 +143,11 @@ step_install_packages() {
     # Gói cài theo tên thì apt không tự gỡ. fcitx5 vào ảnh như một gói đi kèm: gỡ Lotus thì bộ gõ cũng mất theo (H-1273).
     chroot_apt apt-mark manual "${ours[@]}" fcitx5 && chroot_apt apt-mark auto caramos-artwork ||
         error "apt-mark lỗi"
+
+    # Work tree đã có CaramOS từ lần dựng trước: gói mà bản cũ cần còn bản mới không cần thì gỡ, vì work tree mới không có nó.
+    if [[ $'\n'"$before"$'\n' == *$'\ncaramos-ota\n'* ]]; then
+        chroot_apt apt-get autoremove -y || error "apt-get autoremove lỗi"
+    fi
     ok "Đã cài các gói của CaramOS."
 }
 
@@ -170,5 +176,5 @@ check_image() {
         error "Không đọc được PRODUCT_VERSION trong release_metadata.py của caramos-ota"
     python3 -I -B "$SCRIPT_DIR/tools/build/iso_image.py" check-root "$WORK_DIR/squashfs" --edition "$MINT_EDITION" \
         --version "$version" --manifest-remove "$WORK_DIR/custom/casper/filesystem.manifest-remove" ||
-        error "Ảnh chưa đúng là CaramOS $version, xem các dòng FAIL ở trên. Sửa gói hoặc hook rồi chạy lại make quick. Nếu lỗi do lần chạy trước để lại trong $WORK_DIR, chạy make clean-work trước."
+        error "Ảnh chưa đúng là CaramOS $version, xem các dòng FAIL ở trên. Sửa đúng chỗ các dòng đó nêu rồi chạy lại make quick. Nếu lỗi do lần chạy trước để lại trong $WORK_DIR, chạy make clean-work trước."
 }

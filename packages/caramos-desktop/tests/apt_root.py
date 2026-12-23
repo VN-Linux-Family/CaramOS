@@ -5,7 +5,7 @@ AptRoot is a folder with dpkg's database and apt's own folders, and an APT_CONFI
 next to it holds the commands caramos-ota runs, first in PATH: `dpkg` (--root, --force-not-root,
 --force-script-chrootless) and `dpkg-query` (--admindir) on the root; `apt-get`, `apt-mark` and `apt-cache` with the
 root's APT_CONFIG. apt-get, dpkg and apt-mark run under fakeroot, which ends only when every process they started has
-closed its standard error (UNDER_FAKEROOT; harness.py says why). Before every apt call the wrappers remove pkgcache.bin
+closed its standard error (harness.UNDER_FAKEROOT, which says why). Before every apt call the wrappers remove pkgcache.bin
 and srcpkgcache.bin: apt compares whole seconds and trusts a cache of the same second. With Debug::NoLocking apt does
 not notice dpkg's journal: the tests assert that the code finished it.
 
@@ -49,6 +49,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from fakepkg import failpoints, make_deb
+from harness import UNDER_FAKEROOT
 
 OTA_SOURCE = Path(__file__).resolve().parents[2] / "caramos-ota"
 sys.path.insert(0, str(OTA_SOURCE / "usr/lib/python3/dist-packages"))
@@ -319,12 +320,6 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
 # A full disk for dpkg: no file it writes may grow above $QA_DISK_FULL blocks of 512 bytes; such a write fails (EFBIG),
 # as one on a full disk fails (ENOSPC). Only dpkg: apt's own cache would make apt stop before dpkg starts.
 DISK_FULL = "QA_DISK_FULL"
-
-# Runs a command under fakeroot and ends with its exit status, but not before every process it started has closed its
-# standard error, a status-logger of the host's dpkg (needrestart's on GitHub's runners) among them. Standard error, and
-# not harness.py's descriptor 8: apt closes every descriptor above 2 in the dpkg it starts, dpkg the logger's output.
-# bash for its pipefail: the exit status is the command's, not cat's.
-UNDER_FAKEROOT = """exec fakeroot -- bash -c 'set -o pipefail; { "$@" 2>&1 >&3 3>&- | cat >&2 3>&-; } 3>&1' bash"""
 
 # Seconds that one command of AptRoot may take.
 CALL_LIMIT = 600

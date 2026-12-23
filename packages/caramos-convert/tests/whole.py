@@ -23,6 +23,7 @@ the person who runs the tests, so that no `dconf` of a maintainer script can rea
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import functools
 import hashlib
@@ -47,7 +48,7 @@ from aptrepo import LOTUS, MINT, OFFICIAL, OLD_MINT, PPA, UBUNTU, Machine, Repos
 from computer import ACCOUNT
 from engines import OTHERS, EngineComputer
 from fakepkg import failpoints, make_deb
-from harness import PATH
+from harness import PATH, UNDER_FAKEROOT
 from ota_standin import standin
 
 from caramos_convert import checks, cut, engine, mint_upgrade, person
@@ -99,6 +100,8 @@ DPKG = """\
 # (QA_KILL_RENAME) has killed it, the power goes out for the whole computer: the engine and everything it started.
 # QA_KILL_RENAME="--configure 2 15": the 15th rename of the second call that configures. Each call of a kind has its number
 # and an output of strace of its own.
+# Outside apt it has a fakeroot of its own, which waits for everything that dpkg has started (harness.UNDER_FAKEROOT): a
+# test reads what dpkg says, up to the end.
 trace=
 for word in "$@"; do
     case $word in
@@ -115,9 +118,11 @@ done
 if [ -n "${FAKEROOTKEY:-}" ]; then
     $trace /usr/bin/dpkg "$@"
 else
-    ulimit -n 1024
-    fakeroot $trace /usr/bin/dpkg --force-not-root --force-script-chrootless --path-include='*' \
-        --log="$QA_COMPUTER/root/var/log/dpkg.log" "$@"
+    (
+        ulimit -n 1024
+        UNDER_FAKEROOT $trace /usr/bin/dpkg --force-not-root --force-script-chrootless --path-include='*' \
+            --log="$QA_COMPUTER/root/var/log/dpkg.log" "$@"
+    )
 fi
 status=$?
 if [ "$status" = 137 ] && [ -n "${QA_KILL_AT:-}${QA_KILL_RENAME:-}" ]; then
@@ -126,7 +131,7 @@ if [ "$status" = 137 ] && [ -n "${QA_KILL_AT:-}${QA_KILL_RENAME:-}" ]; then
     kill -9 0
 fi
 exit "$status"
-"""
+""".replace(" UNDER_FAKEROOT ", f" {UNDER_FAKEROOT} ")
 APT_GET = '#!/bin/sh\nulimit -n 1024\nexec fakeroot /usr/bin/apt-get "$@"\n'
 # The runner of caramos-settings-common (design 4.3), as it is in the root: what it decides for one account at a login,
 # and what it writes into that account's stamp then. Nothing when it is not installed or cannot be loaded.
@@ -456,18 +461,9 @@ class Whole(EngineComputer):
 
     def end_leftovers(self) -> None:
         """What a power cut would have ended too: a server of fakeroot (faked) after a kill, which leaves its process
-        group. Found by the variable that every process of this computer has, never by its command line."""
-        mine = f"QA_COMPUTER={self.base}".encode()
+        group."""
         for _ in range(50):
-            found = []
-            for entry in Path("/proc").iterdir():
-                if not entry.name.isdigit() or int(entry.name) == os.getpid():
-                    continue
-                try:
-                    if mine in (entry / "environ").read_bytes().split(b"\0"):
-                        found.append(int(entry.name))
-                except OSError:
-                    continue
+            found = running(self.base)
             if not found:
                 return
             for pid in found:
@@ -561,6 +557,50 @@ class Whole(EngineComputer):
         stanzas = sorted(stanza.strip() for stanza in status.split("\n\n")
                          if stanza.strip() and not re.search(r"^Status: \w+ ok not-installed$", stanza, re.MULTILINE))
         return {"files": files, "status": stanzas, "diversions": self.read("/var/lib/dpkg/diversions")}
+
+
+def running(base: Path) -> list[int]:
+    """The processes of the computer in that folder, without this one: found by the variable that each of them has, never
+    by its command line."""
+    mine, found = f"QA_COMPUTER={base}".encode(), []
+    for entry in Path("/proc").iterdir():
+        if entry.name.isdigit() and int(entry.name) != os.getpid():
+            with contextlib.suppress(OSError):
+                if mine in (entry / "environ").read_bytes().split(b"\0"):
+                    found.append(int(entry.name))
+    return found
+
+
+def processes(base: Path, *others: int) -> list[str]:
+    """What runs of that computer, and the processes `others`, for a failure that one can read, children below their
+    parents: number, state, the function of the kernel that it waits in, command line, and its pipes. Who waits for the
+    end of a pipe waits for everybody who has the same one."""
+    rows: dict[int, tuple[int, str]] = {}
+    for pid in {*running(base), *others}:
+        folder = Path("/proc", str(pid))
+        # One that has ended meanwhile has none of these files.
+        with contextlib.suppress(OSError):
+            state, parent = (folder / "stat").read_text(encoding="utf-8", errors="replace").rpartition(")")[2].split()[:2]
+            words = os.fsdecode((folder / "cmdline").read_bytes()).replace("\0", " ").strip()
+            rows[pid] = int(parent), (f"{pid} {state} {(folder / 'wchan').read_text(encoding='ascii') or '-'} {words[:300]},"
+                                      f" pipes {_pipes(folder / 'fd') or '-'}")
+
+    def below(parent: int, depth: int) -> list[str]:
+        return [line for pid in sorted(rows) if rows[pid][0] == parent
+                for line in ("  " * depth + rows[pid][1], *below(pid, depth + 1))]
+
+    tops = sorted({parent for parent, _ in rows.values() if parent not in rows})
+    return [line for parent in tops for line in below(parent, 0)]
+
+
+def _pipes(folder: Path) -> str:
+    """`1=pipe:[123] 2=pipe:[124]`"""
+    found = {}
+    for entry in folder.iterdir():
+        # The descriptor with which this process reads its own folder is closed by now.
+        with contextlib.suppress(OSError):
+            found[int(entry.name)] = os.readlink(entry)
+    return " ".join(f"{number}={what}" for number, what in sorted(found.items()) if what.startswith("pipe:"))
 
 
 def differences(one: dict, other: dict) -> list[str]:

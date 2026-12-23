@@ -328,6 +328,39 @@ class DpkgRepairTests(RunTestCase):
         self.assertEqual(self.runner.installs(), [])
         self.assertEqual(self.state()["failures"], 1)
 
+    def test_a_package_that_a_killed_dpkg_left_half_installed_is_put_right_before_the_plan(self):
+        # dpkg --configure -a ends well and leaves it; apt then refuses every install, those of CaramOS too.
+        self.packages(pkg("a", SECURITY))
+        self.runner.on(("dpkg", "--audit"), (0, "network-manager must be reinstalled\n"))
+        self.runner.on(("check",), (100, "E: Unmet dependencies. Try 'apt --fix-broken install' with no packages"))
+        self.assertEqual(su.run(), 0)
+        repair = [call for call in self.runner.calls if "--fix-broken" in call]
+        self.assertEqual([[*su.INHIBIT, *su.APT_GET, "--fix-broken", "install", "--no-remove", "-y"]], repair)
+        self.assertLess(self.runner.calls.index(["dpkg", *su.DPKG_CONFIGURE[1:]]), self.runner.calls.index(repair[0]))
+        self.assertEqual(self.runner.installs(), [[], ["a"]])
+
+    def test_two_versions_side_by_side_are_put_right_though_dpkg_says_nothing(self):
+        # The daily check has run dpkg --configure -a before this run.
+        self.packages(pkg("a", SECURITY))
+        self.runner.on(("check",), (100, "E: Unmet dependencies."))
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.installs(), [[], ["a"]])
+
+    def test_apt_is_not_asked_to_repair_what_is_whole(self):
+        self.packages(pkg("a", SECURITY))
+        self.runner.on(("dpkg", "--audit"), (0, "half configured\n"))
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.with_arg("--fix-broken"), [])
+
+    def test_a_repair_that_apt_cannot_do_leaves_the_run_as_it_was(self):
+        self.packages(pkg("a", SECURITY))
+        self.runner.on(("dpkg", "--audit"), (0, "foreign must be reinstalled\n"))
+        self.runner.on(("check",), (100, "E: Unmet dependencies."))
+        self.runner.on(("--fix-broken",), (100, "E: Packages need to be removed but remove is disabled."))
+        self.assertEqual(su.run(), 0)
+        self.assertTrue(self.logged("--fix-broken install failed"))
+        self.assertEqual(self.runner.installs()[-1], ["a"])
+
 
 class AutoMarkTests(RunTestCase):
     def test_auto_marks_are_restored_after_the_install(self):

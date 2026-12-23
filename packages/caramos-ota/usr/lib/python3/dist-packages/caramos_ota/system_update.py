@@ -18,8 +18,9 @@ Phases
     the rest a part at a time. When the phase of this run has nothing to install, the other one is tried.
 
 The run
-    apt-get update; dpkg --configure -a when dpkg --audit reports a package half configured; the plan; apt-get install
-    of the plan (the only step behind systemd-inhibit: shutdown and sleep wait, nothing else does). apt-get install
+    apt-get update; dpkg --configure -a when dpkg --audit reports a package half configured; apt-get --fix-broken
+    install when apt-get check finds one broken; the plan; apt-get install of the plan (behind
+    systemd-inhibit, as that repair: shutdown and sleep wait, nothing else does). apt-get install
     marks the packages it is given as manually installed, and an upgrade must not change that: the auto marks that
     the packages had are put back afterwards (apt-mark auto), or autoremove would never again find what they pulled
     in. When the install ends with exit code 100 (a conflict in the set, a package that does not unpack), the list is
@@ -400,8 +401,8 @@ def write_reboot_notice(plan: Plan, installed: list[str], release: str | None, p
 
 
 def prepare() -> int | None:
-    """apt-get update, and dpkg --configure -a when dpkg is left half configured: None when both are fine, else
-    the exit code of the run."""
+    """apt-get update, and what puts right a dpkg that was cut off: None when both are fine, else the exit code of the
+    run."""
 
     code, output = _step([*APT_GET, "update"], "apt-get update")
     if code != 0:
@@ -417,7 +418,23 @@ def prepare() -> int | None:
         if code != 0:
             log_error(f"System update: dpkg --configure -a failed (exit code {code}): {_tail(output)}")
             return EXIT_ERROR
+    _fix_broken()
     return None
+
+
+def _fix_broken() -> None:
+    """A dpkg killed in the middle of a package (a power cut, a shutdown that waited too long) leaves it half-installed
+    and others in two versions. dpkg --configure -a ends well and leaves them, and apt refuses every install from then
+    on, those of CaramOS too, until --fix-broken has run. It removes nothing: what cannot be repaired so stays."""
+
+    code, _output = _step([*APT_GET, "check"], "apt-get check")
+    if code == 0:
+        return
+    log_warn("System update: packages are left half installed; running apt-get --fix-broken install first")
+    code, output = _step([*INHIBIT, *APT_GET, "--fix-broken", "install", "--no-remove", "-y"],
+                         "apt-get --fix-broken install")
+    if code != 0:
+        log_error(f"System update: apt-get --fix-broken install failed (exit code {code}): {_tail(output)}")
 
 
 def cleanup_due(state: dict[str, Any]) -> bool:

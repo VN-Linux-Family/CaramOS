@@ -1828,9 +1828,15 @@ class LocalGitSettings(unittest.TestCase):
 
 def jobs_of(path: Path) -> list[str]:
     """The check run names of a workflow's jobs: `name:` or the key, with the values of its matrix and both sides of
-    an `a && 'x' || 'y'` expression."""
+    an `a && 'x' || 'y'` expression. A matrix that changed-packages.sh writes is read from it, as on a push."""
 
     text = path.read_text(encoding="utf-8")
+    written = "${{ fromJSON(needs.scripts.outputs.packages) }}"
+    if written in text:
+        packages = json.loads(subprocess.run([TOP / ".github/scripts/changed-packages.sh"], check=True, text=True,
+                                             stdout=subprocess.PIPE, env={"PATH": os.environ["PATH"],
+                                                                          "GITHUB_EVENT_NAME": "push"}).stdout)
+        text = text.replace(written, f"[{', '.join(packages)}]")
     body = text.split("\njobs:\n", 1)[1]
     names: list[str] = []
     for block in re.split(r"\n(?=  [A-Za-z0-9_-]+:\s*$)", "\n" + body, flags=re.MULTILINE):

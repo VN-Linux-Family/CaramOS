@@ -74,7 +74,7 @@ Những việc này chỉ làm khi bản phát hành có chúng, và làm giốn
    Hai lệnh sau là phần kiểm, chạy trên commit của nhánh phát hành:
    - `check-release` kiểm bốn chỗ trên đã đúng số, và changelog đúng là `x.y.z.n-0caramos1`.
    - `launchpad-like-build.sh` dựng gói nguồn trong container `ubuntu:24.04`, giống máy dựng của Launchpad: không có `python3-gi`, `HOME=/sbuild-nonexistent`, `LANG` và `LC_ALL` là `C.UTF-8`, dựng trong một thư mục sâu. Mỗi điều kiện này đã từng làm hỏng một bản dựng trên PPA. Trên `main`, container của script này vẫn có mạng; bản không có mạng nằm trên nhánh `caramos-1.7-packages` từ ngày 20/12.
-   - Job `ota-launchpad` của PR checks chạy đúng bản dựng này trên PR phát hành, và PR phải xanh mới merge được, tức là trước khi gắn tag. Chạy tay chỉ để thấy lỗi sớm hơn. Trước ngày 13/12 chưa có job này, nên có lần lỗi chỉ lộ ra sau khi đã gắn tag (bản 1.5.4.4, ngày 5/12).
+   - Job `launchpad` của PR checks chạy đúng bản dựng này trên PR phát hành, và PR phải xanh mới merge được, tức là trước khi gắn tag. Chạy tay chỉ để thấy lỗi sớm hơn. Trước ngày 13/12 chưa có job này, nên có lần lỗi chỉ lộ ra sau khi đã gắn tag (bản 1.5.4.4, ngày 5/12).
 
 7. **Thêm mục `RELEASE_HISTORY` bằng tay.** Mục mới nằm trên cùng của `RELEASE_HISTORY` trong `packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_metadata.py`. Mỗi mục gồm số phiên bản, tiêu đề và các dòng ghi chú, viết cả tiếng Việt lẫn tiếng Anh.
    - Trung tâm cập nhật hiện mỗi mục thành một dòng.
@@ -146,7 +146,7 @@ Ba điều cần biết trước:
 - **Trước 1.7.0 (GĐ1 tới GĐ4a)** chỉ làm bước 1, 2, rồi 4 tới 7, với PR vào nhánh `caramos-1.7-packages`. Không gắn tag, không gì lên PPA chính, và 1.6.x vẫn phát hành từ `main` theo cách cũ.
   - **Bỏ bước 3.** Merge một commit đã đóng số vào nhánh sẽ đặt số của bản phát hành lên nhánh trước khi phát hành: số đó được ghi vào changelog của caramos-ota và vào `CARAMOS_VERSION` trong `scripts/config.sh`, nên ISO dựng từ nhánh cũng mang số đó.
   - Bản thử không cần đóng số trên nhánh: `upload-test N=<n>` lấy số gốc `1.7.0` từ `packages/caramos-desktop/debian/changelog` và tự đóng `~test<n>` trong bản sao. Đây là luật chung cho mọi bản dựng từ nhánh (ISO, CI, VM): đóng số `<gốc>~test<N>-0caramos1` cho caramos-ota và `caramos-desktop` trong một bản sao, không bao giờ commit, và ISO dùng cùng N với lần tải lên đi kèm (thiết kế 4.8, rà soát vòng 5). Bản dựng ISO (`scripts/local_debs.sh`, `scripts/ota_bootstrap.sh`) và các job CI làm theo luật này từ GĐ2.
-  - Từ GĐ2a, mọi bản dựng từ nhánh tự đóng số bằng một công cụ duy nhất, [`tools/build/stamp_test_build.py`](../tools/build/README.md): hai lệnh `upload-test`, bản dựng ISO (`scripts/ota_bootstrap.sh` cho caramos-ota, `scripts/local_debs.sh` cho `caramos-desktop`), `make -C packages/caramos-desktop test` và các job CI `ota`, `ota-launchpad`, `desktop-launchpad` đều gọi nó. Bản dựng không tải lên dùng N=0 (`1.7.0~test0-0caramos1`); ISO đi cùng một lần tải lên thì đặt `CARAMOS_TEST_N=<n>`; ISO dựng thử trên máy mình thì để trống biến này.
+  - Từ GĐ2a, mọi bản dựng từ nhánh tự đóng số bằng một công cụ duy nhất, [`tools/build/stamp_test_build.py`](../tools/build/README.md): hai lệnh `upload-test`, bản dựng ISO (`scripts/ota_bootstrap.sh` cho caramos-ota, `scripts/local_debs.sh` cho `caramos-desktop`), `make -C packages/caramos-desktop test` và các job CI `ota`, `launchpad`, `launchpad` đều gọi nó. Bản dựng không tải lên dùng N=0 (`1.7.0~test0-0caramos1`); ISO đi cùng một lần tải lên thì đặt `CARAMOS_TEST_N=<n>`; ISO dựng thử trên máy mình thì để trống biến này.
   - Muốn thử cả bước đóng số thì làm trên một nhánh nháp, mở PR để chạy check rồi đóng PR, không bao giờ merge.
 - **Từ 1.7.0 tới khi bàn giao đạt 100% (GĐ4b),** máy 1.x vẫn chạy migration. Vì vậy mỗi thay đổi còn phải viết thêm một migration đánh dấu "superseded by package", giống bước 2 của 1.6.x (thiết kế 4.5 và mục 6). Danh sách dưới đây là danh sách sau khi bàn giao xong.
 - **Từ GĐ2e, ISO dựng từ chính các gói này** (`scripts/packages.sh`), nên thử một thay đổi trong ISO chỉ cần `make quick`. `config/` chỉ còn tệp của phiên chạy thử và trình cài đặt; mỗi tệp có một dòng lý do trong `tools/build/image-files.tsv`.
@@ -192,9 +192,8 @@ Ba điều cần biết trước:
 
 4. **Mở PR, check xanh hết thì merge.** Từ 1.7.0, PR vào `main`. CI (`pr-checks.yml`) chạy:
    - test của caramos-ota;
-   - gói nguồn caramos-ota dựng giống Launchpad (`ota-launchpad`);
-   - gói nguồn `caramos-desktop` dựng giống Launchpad, không có mạng, cộng lintian (`desktop-launchpad`);
-   - cài và gỡ trong fake root (`desktop-scripts`);
+   - gói nguồn caramos-ota và gói nguồn `caramos-desktop` dựng giống Launchpad, không có mạng, `caramos-desktop` cộng lintian (`launchpad`);
+   - cài và gỡ trong fake root, chia hai nửa chạy song song (`desktop-scripts`);
    - test của `tools/qa` (`qa-tools`).
 
    piuparts, có trong danh sách CI của thiết kế 4.9, sẽ có từ GĐ2 (TC-MS-17).

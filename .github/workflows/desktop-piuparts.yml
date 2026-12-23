@@ -46,9 +46,10 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same pull request, or a newer merge into caramos-1.7-packages, takes the place of the run before.
 concurrency:
   group: desktop-piuparts-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/caramos-1.7-packages' }}
 
 jobs:
   piuparts:

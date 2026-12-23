@@ -67,12 +67,18 @@ LOOK_BACK = "Bạn đăng xuất rồi đăng nhập lại, giao diện Mint s�
 # What Mint's own overrides say, as `gsettings list-recursively` prints it.
 MINTS = """org.cinnamon enabled-applets ['panel1:left:0:menu@cinnamon.org:0', 'mint']
 org.cinnamon next-applet-id 30
+org.cinnamon panel-zone-text-sizes '[]'
+org.cinnamon panels-autohide ['1:false']
+org.cinnamon panels-enabled ['1:0:bottom']
 org.cinnamon.desktop.interface gtk-theme 'Mint-Y-Aqua'
 org.cinnamon.desktop.interface icon-theme 'Mint-Y-Sand'
 org.cinnamon.sounds login-enabled true
 """
 MINTS_DEFAULTS = {
     "/org/cinnamon/enabled-applets": "['panel1:left:0:menu@cinnamon.org:0', 'mint']",
+    "/org/cinnamon/panel-zone-text-sizes": "'[]'",
+    "/org/cinnamon/panels-autohide": "['1:false']",
+    "/org/cinnamon/panels-enabled": "['1:0:bottom']",
     "/org/cinnamon/desktop/interface/gtk-theme": "'Mint-Y-Aqua'",
     "/org/cinnamon/desktop/interface/icon-theme": "'Mint-Y-Sand'",
     "/org/cinnamon/sounds/login-enabled": "true",
@@ -103,8 +109,8 @@ def contents(folder: Path, *without: str) -> dict[str, tuple]:
 
 
 class RestoreCase(LoginCase):
-    # What stays in a home beside what it had on Mint.
-    LEFT = (".local", ".config/caramos", ".config/dconf")
+    # What stays in a home beside what it had on Mint. The computer is still CaramOS, so Mint's welcome stays away.
+    LEFT = (".local", ".config/caramos", ".config/dconf", ".linuxmint")
 
     def setUp(self) -> None:
         super().setUp()

@@ -9,6 +9,9 @@ after a change without "Giữ" and for broken bars.
 The logins here run the real session.py, with stubs beside it that write their names down: "session" is the engine
 started for its session step, "gi" is the wait for the panel's windows, which begins with loading GTK. The stub says
 that there is no GTK, so the wait ends there; the wait itself is tested on a desktop made of plain objects.
+
+"Góc nóng" had the same fault: only engine.session() started xfce4-caramos-plugin's caramos-hot-corner again, so the
+corner that was picked did nothing after the next login. Its program is a stub here too, which writes its arguments down.
 """
 
 from __future__ import annotations
@@ -36,6 +39,7 @@ WINDOWS = {1: ("12", 100, [TRAY]), 2: ("10", 1, [START, DOCK])}
 ISLANDS = {1: ("8", 1, [START]), 2: ("10", 1, [DOCK]), 3: ("4", 1, [TRAY])}  # Hyprland, the old look
 MAC = {1: ("10", 1, [DOCK]), 2: ("11", 100, [START, TRAY])}  # the dock at the bottom, the bar on top
 CLOCK = {1: ("11", 100, [START, TRAY]), 2: ("9", 1, [TRAY]), 3: ("8", 1, [DOCK])}  # the clock in the middle on top
+CORNER = "caramos-hot-corner --place top-left --action scale"  # what a login starts for "top-left scale"
 
 
 def values(panels: dict) -> dict:
@@ -80,7 +84,9 @@ class LoginTests(unittest.TestCase):
         (self.look / "session.py").write_bytes((APP / "session.py").read_bytes())
         xfce = (APP / "xfce.py").read_text(encoding="utf-8")
         self.assertEqual(1, xfce.count(PLUGINS))
-        (self.look / "xfce.py").write_text(xfce.replace(PLUGINS, repr(str(plugins))), encoding="utf-8")
+        # A program that session.py leaves behind is waited for here, so that what it writes is there in its place.
+        (self.look / "xfce.py").write_text(xfce.replace(PLUGINS, repr(str(plugins)))
+                                           + "\n\nstart_detached = subprocess.check_call\n", encoding="utf-8")
         self.stub("motion", "'motion'", quiet=True)
         self.stub("engine", "' '.join(sys.argv[1:]) if __name__ == '__main__' else 'engine loaded'")
         for name in ("apply", "download"):
@@ -100,6 +106,30 @@ class LoginTests(unittest.TestCase):
             file.write_text(channel(panels), encoding="utf-8")
         for mark in marks:
             (self.conf / mark).write_text("{}", encoding="utf-8")
+
+    def xfconfd(self, panels: dict) -> None:
+        """What xfconfd answers about the bars."""
+        (self.look / "apply.py").write_text("SKIP_SAME = False\n")  # xfce.query() looks at it
+        lines = {p: [f"Value is an array with {len(v)} items:", "", *v] if isinstance(v, list) else [v]
+                 for p, v in values(panels).items()}
+        query = self.home / "bin/xfconf-query"
+        query.parent.mkdir(exist_ok=True)
+        query.write_text(f"#!{sys.executable}\nimport sys\n"
+                         f"assert sys.argv[1:4] == ['-c', 'xfce4-panel', '-p'], sys.argv\n"
+                         f"print('\\n'.join({lines!r}[sys.argv[4]]))\n")
+        query.chmod(0o755)
+
+    def corner(self, kept: str | None = "top-left scale\n", program: bool = True) -> None:
+        """"Góc nóng" as xfce.write_hot_corner() leaves it, and xfce4-caramos-plugin's program."""
+        if kept is not None:
+            file = self.home / ".local/share/caramos/look/hot-corner"
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(kept, encoding="utf-8")
+        if program:
+            file = self.home / "bin/caramos-hot-corner"
+            file.parent.mkdir(exist_ok=True)
+            file.write_text(f'#!/bin/sh\necho "caramos-hot-corner $*" >> "{self.ran}"\n', encoding="utf-8")
+            file.chmod(0o755)
 
     def login(self, desktop: str = "XFCE") -> list[str]:
         """The whole login step, caramos-look-login: what it started."""
@@ -128,16 +158,7 @@ class LoginTests(unittest.TestCase):
         """engine.first_login() puts the look on right before that session. xfconfd writes its files 5 s after a
         change: they still have the old look's islands, and only xfconfd itself knows the new bars."""
         self.account(ISLANDS, "active.json", "first-look")
-        (self.look / "apply.py").write_text("SKIP_SAME = False\n")  # xfce.query() looks at it
-        now = values(BAR)
-        lines = {p: [f"Value is an array with {len(v)} items:", "", *v] if isinstance(v, list) else [v]
-                 for p, v in now.items()}
-        query = self.home / "bin/xfconf-query"
-        query.parent.mkdir()
-        query.write_text(f"#!{sys.executable}\nimport sys\n"
-                         f"assert sys.argv[1:4] == ['-c', 'xfce4-panel', '-p'], sys.argv\n"
-                         f"print('\\n'.join({lines!r}[sys.argv[4]]))\n")
-        query.chmod(0o755)
+        self.xfconfd(BAR)
         self.assertEqual(["gi"], self.login())
         (self.conf / "first-look").unlink()  # the chooser is done; every later login reads the files
         self.assertEqual([], self.login())
@@ -175,6 +196,75 @@ class LoginTests(unittest.TestCase):
         self.assertEqual(["gi"], self.login())
         self.account(ISLANDS)
         self.assertEqual([], self.login())
+
+    def test_the_hot_corner_starts_at_every_login(self) -> None:
+        """Once, whatever the bars are, and before the wait for the panel, which can take its time."""
+        self.corner()
+        for name, panels, then in (("Hyprland", ISLANDS, []), ("macOS", MAC, []), ("CaramOS", BAR, ["gi"])):
+            with self.subTest(look=name):
+                self.account(panels, "active.json")
+                self.assertEqual([CORNER, *then], self.login())
+        self.account({**BAR, 2: ("10", 1, [TRAY])}, "repair-off")
+        self.assertEqual([CORNER, "gi"], self.login())
+
+    def test_the_hot_corner_of_a_look_from_before_the_desktop(self) -> None:
+        """engine.first_login(): nothing to start yet, but the file is there for the session that comes."""
+        self.corner(None)
+        self.assertEqual([], self.started([sys.executable, "-IB", "-c", f"""if True:
+            import sys
+            sys.path.insert(0, {str(APP)!r})
+            import apply, xfce
+            apply.LIVE = False
+            xfce.write_hot_corner(["top-left", "scale"])"""]))
+        self.account(ISLANDS, "active.json", "first-look")
+        self.xfconfd(BAR)
+        self.assertEqual([CORNER, "gi"], self.login())
+
+    def test_no_hot_corner_starts_nothing(self) -> None:
+        """An account without one reads no more than that: no other part of CaramOS Looks is loaded to find out."""
+        self.account(ISLANDS, "active.json")
+        self.corner(None)
+        self.assertEqual([], self.login())
+        for kept in ("", "top-left\n"):  # a full disk
+            self.corner(kept)
+            self.assertEqual([], self.login())
+        self.corner()
+        self.assertEqual([], self.login("X-Cinnamon"))
+        (self.home / "bin/caramos-hot-corner").unlink()  # a plugin older than it, or taken away
+        self.assertEqual([], self.login())
+
+    def test_the_engine_starts_the_hot_corner_by_itself(self) -> None:
+        """engine.session() does it once the bars are back: session.py leaves it to it."""
+        self.corner()
+        self.account({**BAR, 2: ("10", 1, [TRAY])}, "active.json")
+        self.assertEqual(["session"], self.login())
+        self.account(ISLANDS, "pending")
+        self.assertEqual(["session"], self.login())
+
+
+class HotCornerTests(unittest.TestCase):
+    def test_once_after_a_look_was_put_on(self) -> None:
+        """engine.session() with bars to repair: the look starts the corner, and session_start() comes milliseconds
+        later. caramos-hot-corner ends the one before it by its pid file, but two that start together do not see each
+        other: both stay, and each move into the corner hides the windows and brings them back."""
+        xfce = vendored("xfce")
+        with tempfile.TemporaryDirectory(prefix="caramos-dock-above-") as directory:
+            kept = Path(directory) / "look/hot-corner"
+
+            def started(*steps) -> list[list[str]]:
+                """What a new process that does these steps starts."""
+                with mock.patch.object(xfce, "HOT_CORNER_SET", kept), mock.patch.object(xfce, "live", lambda: True), \
+                        mock.patch.object(xfce, "HOT_CORNER_RUNS", False, create=True), \
+                        mock.patch.object(xfce.shutil, "which", lambda name: name), \
+                        mock.patch.object(xfce, "start_detached") as start:
+                    for name, *corner in steps:
+                        getattr(xfce, name)(*corner)
+                return [call.args[0] for call in start.call_args_list]
+            self.assertEqual([CORNER.split()], started(("write_hot_corner", ["top-left", "scale"]), ("session_start",)))
+            self.assertEqual([CORNER.split()], started(("session_start",)))  # the next login
+            other = ["caramos-hot-corner", "--place", "top-right", "--action", "expo"]  # CaramOS Looks, look after look
+            self.assertEqual([CORNER.split(), other], started(("write_hot_corner", ["top-left", "scale"]),
+                                                              ("write_hot_corner", ["top-right", "expo"])))
 
 
 class OverBarsTests(unittest.TestCase):

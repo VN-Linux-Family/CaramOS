@@ -1145,12 +1145,8 @@ def write_start_hidden(hidden, start):
 
 
 HOT_CORNER = "caramos-hot-corner"  # xfce4-caramos-plugin's (hot-corner-1)
-
-
-def hot_corner_set():
-    """Where the corner the look picked is kept for the next login (session_start)."""
-    import apply as cinnamon
-    return cinnamon.STATE / "hot-corner"
+HOT_CORNER_SET = STATE / "hot-corner"  # the corner the look picked, kept for the next login (session_start)
+HOT_CORNER_RUNS = False  # this process has started it already
 
 
 def start_detached(argv):
@@ -1162,8 +1158,9 @@ def write_hot_corner(corner):
     """"Góc nóng" (Cửa sổ): corner [place, action] (engine.hot_corner_xfce) runs caramos-hot-corner for it now (a new
     one stops the one before) and at each login after (session_start); None stops the one running and keeps none.
     Nothing without the program (a plugin older than hot-corner-1)."""
+    global HOT_CORNER_RUNS
     program = shutil.which(HOT_CORNER)
-    kept = hot_corner_set()
+    kept = HOT_CORNER_SET
     if program is None:
         return
     if corner:
@@ -1171,19 +1168,22 @@ def write_hot_corner(corner):
         kept.write_text(" ".join(corner) + "\n", encoding="utf-8")
         if live():
             start_detached([program, "--place", corner[0], "--action", corner[1]])
+            HOT_CORNER_RUNS = True
     elif kept.exists():
         kept.unlink()
         subprocess.run([program, "--stop"], capture_output=True, timeout=10, check=False)
 
 
 def session_start():
-    """At login (engine.session): the corner kept by write_hot_corner, if any."""
+    """At login (session.py, and engine.session where that has something to do): the corner kept by write_hot_corner,
+    if any. Not after a look that engine.session has just put on: write_hot_corner() started it then, and of two that
+    start at the same moment both stay."""
     program = shutil.which(HOT_CORNER)
     try:
-        place, action = hot_corner_set().read_text(encoding="utf-8").split()
+        place, action = HOT_CORNER_SET.read_text(encoding="utf-8").split()
     except (OSError, ValueError):
         return
-    if program:
+    if program and not HOT_CORNER_RUNS:
         start_detached([program, "--place", place, "--action", action])
 
 

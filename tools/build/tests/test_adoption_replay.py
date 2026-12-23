@@ -18,6 +18,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tarfile
 import tempfile
 import textwrap
 import threading
@@ -558,6 +559,7 @@ class ReplayTests(TempDirTestCase):
         plan = json.loads((trees / f"{name}.json").read_text())
         seed_pack.unpack(pack, plan["seed"], root)
         shutil.copytree(root / "etc/skel", root / "home")
+        replay_inside.make_again(root, pack, plan, trees)
         with mock.patch.dict(os.environ, FAKE_ROOT=str(root)), no_log():
             result = replay_inside.replay(root, pack, plan, trees, account=observe.Account(root / "home"))
         (out / f"{name}.json").write_text(json.dumps(result, sort_keys=True))
@@ -642,6 +644,54 @@ class ReplayTests(TempDirTestCase):
             "/usr/share/good/patched.js": {sha256("patched\n"): "patched\n"},
             "/usr/share/good/other.js": {sha256("other, patched\n"): "other, patched\n"},
         })
+
+    def only_a_checksum(self, form: str) -> None:
+        """A seed whose patched.js is a form that a migration of its release made out of the package's own file. The
+        pack has that file in Mint's seed, and of the form only the checksum."""
+        path = "/usr/share/good/patched.js"
+        (self.work / "checksum-only").write_text(f"{path}\t{sha256(form)}\t1.0 a\tthese tests\n")
+        patch = mock.patch.object(seed_pack, "CHECKSUM_ONLY", self.work / "checksum-only")
+        patch.start()
+        self.addCleanup(patch.stop)
+        record = {"var/lib/dpkg/info/good.md5sums":
+                  f"{hashlib.md5(b'original').hexdigest()}  usr/share/good/patched.js\n"}
+        for release, text in (("1.0", form), ("mint22.3", "original")):
+            self.add_seed({"usr/share/good/patched.js": text, **record}, release=release)
+        with tarfile.open(self.pack) as archive:
+            self.assertNotIn(f"blobs/{sha256(form)}", archive.getnames())
+        self.release("1.0", {"a": """
+            def patched(name, text):
+                return f"{name}: {text}, patched"
+        """})
+
+    def test_a_form_known_by_its_checksum_is_made_again(self) -> None:
+        old, new = "patched.js: original, patched", "original, new"
+        self.only_a_checksum(old)
+        self.release("1.1", {"b": f"""
+            import os
+            from pathlib import Path
+            def run(context):
+                path = Path(os.environ["FAKE_ROOT"], "usr/share/good/patched.js")
+                if path.read_text() == {old!r}:
+                    path.write_text({new!r})
+        """})
+        for chain, last in (("each", "1.1"), ("jump", "branch")):
+            with self.subTest(chain):
+                status, result, printed = self.replay(chain)
+                self.assertEqual((status, printed), (0, ""))
+                self.assertEqual([(state["release"], state["system"]["/usr/share/good/patched.js"])
+                                  for state in result["states"][:2]], [("", sha256(old)), (last, sha256(new))])
+                # The text is there while the tables are made, and nowhere afterwards.
+                self.assertEqual(result["texts"], {"/usr/share/good/patched.js": {sha256(new): new}})
+
+    def test_a_form_that_cannot_be_made_again_stops_the_replay(self) -> None:
+        self.only_a_checksum("another content")
+        self.release("1.1", {})
+        with self.assertRaisesRegex(RuntimeError, "patched.js: a of 1.0 does not make"):
+            self.replay()
+        seed = seed_pack.load(self.pack)["1.0-cinnamon"]
+        with self.assertRaisesRegex(replay.ReplayError, "patched.js: checksum-only names no release"):
+            replay.plan(seed, "each", [releases.Release("1.1", "x")])
 
     def test_the_releases_own_files_are_its_own(self) -> None:
         files = {"usr/share/caramos/tool": "tool 1\n", "usr/share/caramos/gone": "x\n"}

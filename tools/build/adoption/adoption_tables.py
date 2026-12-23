@@ -57,6 +57,7 @@ PICTURES = (".png", ".jpg", ".jpeg", ".svg", ".gif", ".ico")
 MADE_AT_LOGIN = (("spices",), ("xfconf", replay_inside.SHORTCUTS))
 PARTS = ("dconf", "xfconf", "spices", "ini", "files")
 NO_ORIGINAL = "no original here"
+CHECKSUM_ONLY = "checksum only"
 CHECKSUMS_HEADER = """\
 # Every content that CaramOS is known to have written to a file outside a package: ISOs and migrations before 1.7.0.
 # <target path> TAB <sha256 of the content, or of a symlink's target text> TAB <sources: iso:<release>-<edition>, ota:<release>>
@@ -66,8 +67,9 @@ CHECKSUMS_HEADER = """\
 """
 INDEX_HEADER = """\
 # Every form of another package's file that the replay found (tools/build/adoption/adoption_tables.py; README.md here).
-# <target path> TAB <owner> TAB <sha256 of the form> TAB <sources> TAB <the diff from the owner's file, or "no original here">
+# <target path> TAB <owner> TAB <sha256 of the form> TAB <sources> TAB <the diff from the owner's file, or one of these>
 # "no original here": the pack of seeds has no copy of the file that dpkg records for that owner, so there is no diff.
+# "checksum only": nothing in this repository keeps the text of this form (../checksum-only.tsv).
 """
 
 
@@ -129,6 +131,7 @@ class Known:
     def __init__(self, seeds: Mapping[str, seed_pack.Seed], blobs: Mapping[str, bytes] | None,
                  trees: Mapping[str, bytes] | None) -> None:
         self.seeds, self.blobs, self.trees = seeds, blobs or {}, trees or {}
+        self.checksum_only = seed_pack.read_checksum_only(seed_pack.CHECKSUM_ONLY)
         self.indexed = {entry["sha256"] for seed in seeds.values() for entry in seed.files.values()}
         # A link's content is its target text (S3); a link in a release's tree is a blob of that text already.
         self.indexed |= {hashlib.sha256(os.fsencode(target)).hexdigest() for seed in seeds.values()
@@ -156,7 +159,7 @@ class Known:
         if (path, sha) in self.mint_links:
             return True
         entry = seed.files.get(path) or {}
-        if not entry.get("owner") or not entry.get("recorded_md5"):
+        if not entry.get("owner") or not entry.get("recorded_md5") or sha in self.checksum_only:
             return False
         text = self.text(sha, result, path)
         if text is not None:
@@ -387,8 +390,8 @@ def build_forms(observations: list[Path], seeds: Mapping[str, seed_pack.Seed], *
         originals = sorted((key, other.files[path]["sha256"]) for key, other in seeds.items() if path in other.files
                            and other.files[path]["sha256"] in known.blobs and hashlib.md5(
                                known.blobs[other.files[path]["sha256"]], usedforsecurity=False).hexdigest() in form["md5"])
-        name = NO_ORIGINAL
-        if originals:
+        name = CHECKSUM_ONLY if sha in known.checksum_only else NO_ORIGINAL
+        if originals and name != CHECKSUM_ONLY:
             licence = seed_pack.licence(path, sorted(form["owners"])[0], licences)
             if licence in (None, "-"):
                 raise TableError(f"{path}: the pack holds the file of {owner}, but licences.tsv names no licence")
@@ -419,7 +422,8 @@ def _forms_readme(owners: Mapping[str, tuple[str, set[str]]]) -> str:
         "**Whose files they are.** Each diff holds lines of the package's own file, which the pack of seeds keeps",
         " under the\nlicence that `../licences.tsv` names for that package. The copyright below is that of",
         " `../holders.tsv`, taken from the\npackage's own copyright file. A diff is written only where the pack holds that",
-        " file; for every other form `index.tsv`\nsays `no original here`.\n",
+        " file; for every other form `index.tsv`\nsays `no original here`. It says `checksum only` where nothing in this",
+        " repository keeps the text of a form\n(`../checksum-only.tsv`).\n",
         "\n",
         "| Package | Copyright | Licence | Source | Files |\n",
         "|---|---|---|---|---|\n",

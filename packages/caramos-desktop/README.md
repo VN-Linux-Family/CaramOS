@@ -43,7 +43,7 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | Ship a file | `payload/<binary>/<target path>` | Installed as it is, with its mode. |
 | Take over an old file in `/etc` | Nothing more: ship the file at its old path | Every regular file a package ships under `/etc` is adopted: a content CaramOS once wrote (`data/known-checksums.tsv`) is replaced, any other stays, with a log line. |
 | Patch another package's file | `<area>.patches`: `<name> <target path> <owner> [local:.distrib]`, and `patches/<name>/<series>/<file name>.patch`, `<series>` the major.minor of the owner's version (`6.6`) | The original moves to `<target path>.real` (or keeps the `.distrib` of an old local diversion), and the patched file is built again at every update of the owner. Lines with the same `<name>` are applied together or not at all and have one owner, without alternatives; list first the file that the others call. `Depends: patch` and the triggers are added by the tool. |
-| Undo older forms of a patch on 1.x machines | Next to the patch: `<file name>.1x-<id>.patch`, a diff from the owner's file to the form found | The file goes back to the owner's bytes, checked against dpkg's record, before it is patched. |
+| Undo older forms of a patch on 1.x machines | Next to the patch: `<file name>.1x-<id>.patch`, a diff from the owner's file to the form found; or `<file name>.1x-blocks`, one line `<sha256>  <where it is found>` for each form whose changes are all lines from a `CARAMOS_<WORD>_START` to a `CARAMOS_<WORD>_END`, the checksum being that of those lines | The file goes back to the owner's bytes, checked against dpkg's record, before it is patched. |
 | Make another package's file disappear | `<area>.hide`: `<target path> <owner> [local:.distrib]` | Moved to `<target path>.distrib`, with nothing in its place, also after the owner's updates. |
 | Put an own file in the place of another package's | `<area>.replace`: `<target path> <owner> <path of the own file> [local:.distrib]`; ship the own file at a path of its own, which stays the same in every later version | The original moves to `<target path>.distrib` and gets its owner's content back; the target becomes a relative link to the own file. If the own file does not exist, nothing changes. |
 | Put another package's original back | `<area>.originals`: `<target path> <owner>`, and reference copies at `/usr/share/caramos/originals/<Mint release>/<target path>` | Done by the postinst, when the drop-ins that replace the edit are in place. |
@@ -183,10 +183,11 @@ an error, so a forgotten `failpoints` never gives a green test. No released scri
 
 `lib/patches.sh` applies a name's patches at `configure` and whenever the owner's files change (a trigger on the
 diverted names): the owner's series first, then older ones, newest first; a file that 1.x edited goes back to the owner's
-bytes through the name's patches or `.1x-` diffs taken back, else the name waits (`patch: waiting for <name>, ...`). The
-files of a name are written in the order of the lines and given back in the reverse order. Only `patch`'s exit status 0
-with some content counts; 1 means "does not fit", and the owner's files are used (`patch: skipped <name>, using
-upstream`), as they are when the owner ships one of them as a link or no longer at all. dpkg always goes on, whatever
+bytes through the name's patches or `.1x-` diffs taken back, or without its marked lines when their checksum is in
+`.1x-blocks`, else the name waits (`patch: waiting for <name>, ...`). The files of a name are written in the order of the
+lines and given back in the reverse order. Only `patch`'s exit status 0 with some content counts; 1 means "does not fit",
+and the owner's files are used (`patch: skipped <name>, using upstream`), as they are when the owner ships one of them as
+a link or no longer at all. dpkg always goes on, whatever
 happens to a name:
 
 - **Something fails** (a full disk, no `patch`): the owner's files are tried once (`patch: <name> failed, using

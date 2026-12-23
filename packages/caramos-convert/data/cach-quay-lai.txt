@@ -1,0 +1,199 @@
+CÁCH QUAY LẠI LINUX MINT
+
+Bạn chép tệp này ra chỗ khác trước khi làm cách 2, ví dụ vào USB hay thư mục nhà. Khôi phục bản sao lưu Timeshift sẽ xóa thư mục /var/lib/caramos, và tệp này nằm trong đó.
+
+Có ba cách. Cách 1 chỉ đổi giao diện của một tài khoản. Cách 2 và cách 3 đưa cả máy về Linux Mint.
+
+
+1. Chỉ lấy lại giao diện và bộ gõ cũ
+
+Mở Terminal trong tài khoản muốn đổi rồi gõ:
+
+    caramos-restore-mint-look
+
+Sau đó đăng xuất và đăng nhập lại. Giao diện Mint và bộ gõ bạn dùng trước đây sẽ trở lại. Các tài khoản khác vẫn giữ giao diện CaramOS.
+
+
+2. Đưa cả máy về như cũ bằng bản sao lưu Timeshift
+
+Cách này dùng được nếu lúc chuyển sang CaramOS bạn đã chọn tạo bản sao lưu Timeshift.
+
+- Trước hết, làm cách 1 trong từng tài khoản của máy.
+- Mở Timeshift trong menu, chọn bản sao lưu có ghi chú "Trước khi chuyển sang CaramOS" rồi bấm Khôi phục. Nếu không vào được màn hình chính, bạn bấm Ctrl+Alt+F3, đăng nhập ở màn hình chữ, gõ lệnh dưới đây rồi chọn bản sao lưu đó:
+
+    sudo timeshift --restore
+
+Timeshift không đụng tới thư mục nhà, nên tài liệu và cài đặt của bạn vẫn còn nguyên. Khôi phục xong, máy khởi động lại vào Linux Mint.
+
+
+3. Đưa cả máy về Linux Mint khi không có bản sao lưu
+
+- Trước hết, làm cách 1 trong từng tài khoản của máy.
+- Gỡ các gói của CaramOS:
+
+    sudo apt purge 'caramos-*'
+
+@IF_OWN@
+- Trả lại chỗ cũ những nguồn phần mềm của bạn mà CaramOS đã cất đi lúc chuyển:
+
+@MOVES@
+
+@END_OWN@
+- Tải lại danh sách phần mềm:
+
+    sudo apt update
+
+Có hai điều bạn nên biết. Bộ gõ fcitx5 và vài gói khác do CaramOS dựng lại vẫn ở trên máy cho tới khi Mint có bản mới hơn, và vẫn dùng bình thường. Máy nào trước đây là Linux Mint 22, 22.1 hay 22.2 thì giờ ở lại Linux Mint 22.3. Bạn đừng đặt lại danh sách nguồn cũ của Mint, nếu không máy sẽ không nhận được bản cập nhật nào nữa.
+
+
+Nếu bạn đã làm cách 2 mà chưa làm cách 1
+
+Khi đó thư mục nhà vẫn giữ cài đặt của CaramOS, còn cài đặt cũ của bạn nằm trong ~/.local/share/caramos/before-caramos. Bạn làm các bước dưới đây cho từng tài khoản, lúc tài khoản đó chưa đăng nhập vào màn hình chính: bấm Ctrl+Alt+F3, đăng nhập bằng tài khoản đó rồi gõ lần lượt từng lệnh. Bước nào ghi "nếu có" thì bạn xem trong thư mục trên có mục đó không.
+
+Lấy lại cài đặt giao diện:
+
+    dconf load / < ~/.local/share/caramos/before-caramos/dconf.ini
+
+Nếu có thư mục spices (máy Cinnamon):
+
+    rm -rf ~/.config/cinnamon/spices
+    cp -a ~/.local/share/caramos/before-caramos/spices ~/.config/cinnamon/spices
+
+Nếu có thư mục panel (máy Xfce):
+
+    rm -rf ~/.config/xfce4/panel
+    cp -a ~/.local/share/caramos/before-caramos/panel ~/.config/xfce4/panel
+
+Nếu có thư mục xfconf (máy Xfce):
+
+    mkdir -p ~/.config/xfce4/xfconf/xfce-perchannel-xml
+    cp -a ~/.local/share/caramos/before-caramos/xfconf/. ~/.config/xfce4/xfconf/xfce-perchannel-xml/
+
+Tắt Lotus, bộ gõ mà CaramOS đặt cho bạn:
+
+    rm -f ~/.config/environment.d/90-fcitx5-lotus.conf ~/.config/caramos/input-method
+
+Nếu có tệp input-method/xinputrc:
+
+    cp ~/.local/share/caramos/before-caramos/input-method/xinputrc ~/.xinputrc
+
+Nếu không có tệp đó:
+
+    rm -f ~/.xinputrc
+
+Nếu có thư mục input-method/fcitx5:
+
+    rm -rf ~/.config/fcitx5
+    cp -a ~/.local/share/caramos/before-caramos/input-method/fcitx5 ~/.config/fcitx5
+
+Nếu không có thư mục đó:
+
+    rm -rf ~/.config/fcitx5
+
+Nếu có thư mục input-method/autostart:
+
+    mkdir -p ~/.config/autostart
+    cp -a ~/.local/share/caramos/before-caramos/input-method/autostart/. ~/.config/autostart/
+
+Xong thì gõ exit, bấm Ctrl+Alt+F7 để về màn hình đăng nhập và đăng nhập như mọi khi.
+
+
+
+GOING BACK TO LINUX MINT
+
+Before you use way 2, copy this file somewhere safe, such as a USB stick or your home folder. Restoring a Timeshift snapshot deletes /var/lib/caramos, and this file lives there.
+
+There are three ways back. Way 1 changes the look of a single account. Ways 2 and 3 take the whole computer back to Linux Mint.
+
+
+1. Just the old look and input method
+
+Open a terminal in the account you want to change and run:
+
+    caramos-restore-mint-look
+
+Then log out and log back in. You get the Mint look back, along with the input method you used before. Other accounts keep the CaramOS look.
+
+
+2. The whole computer, from your Timeshift snapshot
+
+This works if you chose to make a Timeshift snapshot when you switched to CaramOS.
+
+- Start with way 1, in every account on the computer.
+- Open Timeshift from the menu, select the snapshot whose comment is "Trước khi chuyển sang CaramOS" ("before switching to CaramOS") and click Restore. If the desktop will not start, press Ctrl+Alt+F3, log in on the text screen, run the command below and pick that snapshot:
+
+    sudo timeshift --restore
+
+Timeshift leaves home folders alone, so your files and settings stay as they are. When the restore is done, the computer restarts into Linux Mint.
+
+
+3. The whole computer, without a snapshot
+
+- Start with way 1, in every account on the computer.
+- Remove the CaramOS packages:
+
+    sudo apt purge 'caramos-*'
+
+@IF_OWN@
+- Move your own software sources, which CaramOS set aside during the switch, back where they were:
+
+@MOVES@
+
+@END_OWN@
+- Refresh the package lists:
+
+    sudo apt update
+
+Two things to keep in mind. fcitx5 and a few other packages that CaramOS rebuilt stay installed until Mint publishes newer versions, and they keep working. A computer that came from Linux Mint 22, 22.1 or 22.2 is now on Linux Mint 22.3 and stays there. Do not put the old Mint package list back: the computer would stop getting updates.
+
+
+If you used way 2 without doing way 1 first
+
+Your home folder still holds the CaramOS settings, and your old ones are in ~/.local/share/caramos/before-caramos. Go through the steps below for each account while it is not logged in to the desktop: press Ctrl+Alt+F3, log in as that account and run the commands one at a time. Where a step says "if there is", check that folder first.
+
+Bring back the desktop settings:
+
+    dconf load / < ~/.local/share/caramos/before-caramos/dconf.ini
+
+If there is a spices folder (Cinnamon):
+
+    rm -rf ~/.config/cinnamon/spices
+    cp -a ~/.local/share/caramos/before-caramos/spices ~/.config/cinnamon/spices
+
+If there is a panel folder (Xfce):
+
+    rm -rf ~/.config/xfce4/panel
+    cp -a ~/.local/share/caramos/before-caramos/panel ~/.config/xfce4/panel
+
+If there is an xfconf folder (Xfce):
+
+    mkdir -p ~/.config/xfce4/xfconf/xfce-perchannel-xml
+    cp -a ~/.local/share/caramos/before-caramos/xfconf/. ~/.config/xfce4/xfconf/xfce-perchannel-xml/
+
+Turn off Lotus, the input method CaramOS set up for you:
+
+    rm -f ~/.config/environment.d/90-fcitx5-lotus.conf ~/.config/caramos/input-method
+
+If there is an input-method/xinputrc file:
+
+    cp ~/.local/share/caramos/before-caramos/input-method/xinputrc ~/.xinputrc
+
+If there is not:
+
+    rm -f ~/.xinputrc
+
+If there is an input-method/fcitx5 folder:
+
+    rm -rf ~/.config/fcitx5
+    cp -a ~/.local/share/caramos/before-caramos/input-method/fcitx5 ~/.config/fcitx5
+
+If there is not:
+
+    rm -rf ~/.config/fcitx5
+
+If there is an input-method/autostart folder:
+
+    mkdir -p ~/.config/autostart
+    cp -a ~/.local/share/caramos/before-caramos/input-method/autostart/. ~/.config/autostart/
+
+When you are done, type exit, press Ctrl+Alt+F7 to get back to the login screen and log in as usual.

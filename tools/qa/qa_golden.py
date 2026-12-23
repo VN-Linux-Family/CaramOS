@@ -841,6 +841,38 @@ def find_rule(difference: Difference, allow: Iterable[AllowRule]) -> AllowRule |
     return next((rule for rule in allow if fnmatch.fnmatchcase(subject, rule.pattern)), None)
 
 
+ENABLED_APPLETS = "/org/cinnamon/enabled-applets"
+_APPLET_RE = re.compile(r"([^:']+):([^:']+):(\d+):([^:']+):(\d+)")
+
+
+def _applets_without_places(value: str) -> str:
+    """enabled-applets with the position field taken out, sorted by panel, zone and position: Cinnamon counts the
+    places of a zone again without gaps (`right:3` becomes `right:1`), which changes nothing on the panel. The panel,
+    zone, order, uuid and instance still count. A value that is not such a list comes back as it is."""
+    body = value.strip()
+    if body.startswith("@as "):
+        body = body[4:].strip()
+    if not (body.startswith("[") and body.endswith("]")):
+        return value
+    items = re.findall(r"'([^']*)'", body)
+    if re.sub(r"'[^']*'", "", body[1:-1]).replace(",", "").strip():
+        return value
+    applets = [_APPLET_RE.fullmatch(item) for item in items]
+    if not all(applets):
+        return value
+    ordered = sorted(applets, key=lambda match: (match[1], match[2], int(match[3])))
+    return "[" + ", ".join(f"{m[1]}:{m[2]}:{m[4]}:{m[5]}" for m in ordered) + "]"
+
+
+def _same(kind: str, key: str, before: str | None, after: str | None) -> bool:
+    """Whether two values of a record count as equal; only enabled-applets is compared without its places."""
+    if before == after:
+        return True
+    if before is None or after is None or not (kind.startswith("dconf:") and key == ENABLED_APPLETS):
+        return False
+    return _applets_without_places(before) == _applets_without_places(after)
+
+
 def diff(a: Path, b: Path, allow: list[AllowRule]) -> tuple[list[Difference], list[Difference]]:
     """Differences between captures a and b: (not allowed, allowed), each sorted by kind and key. CaptureError when
     one is not a whole capture or not of this script's format."""
@@ -855,7 +887,7 @@ def diff(a: Path, b: Path, allow: list[AllowRule]) -> tuple[list[Difference], li
     differences = [
         Difference(kind, key, before.get((kind, key)), after.get((kind, key)))
         for kind, key in sorted(before.keys() | after.keys())
-        if before.get((kind, key)) != after.get((kind, key))
+        if not _same(kind, key, before.get((kind, key)), after.get((kind, key)))
     ]
     differences += _not_captured(before, after)
     differences += _shot_differences(before_shots, after_shots)

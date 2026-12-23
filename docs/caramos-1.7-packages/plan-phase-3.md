@@ -6,6 +6,7 @@
 
 - **Chưa bấm "Bắt đầu" thì máy chưa đổi gì.** Bấm mở file xong, một cửa sổ hiện ra: máy sẽ đổi những gì, giữ lại những gì, phải tải bao nhiêu, lấy lại Mint bằng cách nào.
 - **Giữ nguyên** tài liệu, app đang có, kho phần mềm riêng và Flatpak. Giao diện của mọi tài khoản đổi sang CaramOS, cài đặt cũ được cất lại.
+- **Mọi tài khoản trên máy được xem trước khi hỏi.** Tệp bị khóa, ổ hết chỗ, thư mục không thuộc về tài khoản: cửa sổ nêu tên tài khoản và chỗ vướng, sửa xong mới cho bắt đầu.
 - **Bộ gõ tiếng Việt cũng đổi sang Lotus.** Máy đang dùng Bamboo hay Unikey thì cửa sổ nói rõ trước khi đổi.
 - **Kiểm trước, tải đủ, rồi mới cài.** Mất mạng lúc đang tải thì máy vẫn là Mint như cũ. Mất điện lúc đang cài thì lần bật sau máy tự làm nốt, không cần mạng, rồi tự khởi động lại một lần.
 - **Chạy thử trước, rồi mới làm thật.** Tải xong, chương trình làm trọn việc chuyển trên một bản sao của chính máy đó. Có gì không ổn thì dừng, nói rõ vướng ở đâu, máy vẫn là Mint như cũ. Ổn hết thì máy tự chuyển thật.
@@ -630,6 +631,23 @@ The owner, 23/12/2026: "the core always does a dry run first, whatever window is
 - [ ] **Step 3: On a VM (with Task 11, runs 1, 2 and 4):** the three cases; minutes and MB of the rehearsal into `qa-runs/phase-3.md`; correct the parts of the bar (`rehearse.COPY_STANDS` and the two beside it, `spans` in the engine) and `rehearse.STATE_BYTES` when they are off by more than a third.
 - [ ] **Step 4: Commit.** `[build] caramos-convert: the whole conversion runs on a copy first`.
 
+### Task 15: Every account is looked at before the yes (stream P, size M; TC-CONV-21; added 23/12/2026)
+
+The owner, 23/12/2026: before the conversion begins, all settings and data of the present users are checked. Task 14 rehearses the whole conversion after the download; this is the quick look before the question, so that nobody downloads a gigabyte to learn something that is known at once.
+
+**Files:**
+- Create: `packages/caramos-convert/src/caramos_convert/homes.py`, `tests/test_homes.py`; the link `src/caramos_convert/runner` to the runner's package `caramos_user_steps` of `caramos-settings-common`, copied in by `make tree`, so the package carries the runner's own code.
+- Modify: `checks.py` (the problems `home` and `home-unseen`), `accounts.py` (`people_at_home`: the list of `_people` with each home), `texts.py`, `window.py` and `cli.py` (a problem that names accounts: its lead, then one line for each account, set in), `Makefile`; in the runner, `convert.py` names its table (`REMOVED`) instead of writing it twice. Tests: `test_texts.py`, `computer.py` (the account is the tester's uid, so its home is its own).
+
+**Interfaces:** `homes.look(root, edition="") -> list[homes.Finding]`, `Finding(user, code, path, inside=(), many=False)` (`inside`/`many`: what is locked below a removed tree, for the command only); the codes are `homes.CODES`, `unseen` the one that does not stop. `checks` turns them into `home` (stops; detail `<user>:<code>:<path>` for each, then `:<locked path>` each or `:*`, `texts.home_detail`) and `home-unseen` (does not stop; the names). Task 14 uses the same list of accounts and the same rule for a home that cannot be read.
+
+**What is asked of each account,** by root and only by reading (`dir_fd`, `O_NOFOLLOW`, `O_NOATIME`; a link on the way is followed by hand while it stays inside the home, a place that is itself a link is judged as the runner judges it: by its folder, not followed): the home belongs to it and is a folder on a writable file system; the places of the runner's table (`REMOVED`, the files of the input method, `xfconf` channels on Xfce, the login entries that start another input method, the folders of the copy) lie inside the home, the account can write in their folders, nothing of them is locked; the file system, and the account's quota, has room for the copy. ecryptfs or fscrypt of somebody who is logged out, and a home that fstab, pam_mount or systemd-homed mounts at the login: `unseen`. A finding names a place of the table, never a file inside it nor a folder that a link leads through; the log has the code and that place only. The command `sudo chattr -i -a` names only what is locked: the place, a folder of the way (without `-R`), or up to three locked files inside a removed tree; with more, `-R` on that tree. The fix round of the review (I1-I3, M1-M7) is in plan-3/task-15-report.md.
+
+- [x] **Step 1: Tests first** (`test_all_well`, `test_locked_file_named`, `test_folder_is_a_link_out`, `test_no_room`, `test_foreign_owner`, `test_encrypted_logged_out_does_not_stop`, `test_reads_only`, `test_same_table_as_the_runner`, `test_two_accounts_one_bad`, `test_texts_both_languages`, `test_no_names_of_other_files_in_the_log`), seen red by undoing each part.
+- [x] **Step 2: `homes.py`, the problems, the texts, the window.** Pictures of the window with a stop that names two accounts and a `home-unseen` line, light and dark, 100 % and 200 %.
+- [x] **Step 3: Docs and commit.** design 4.6 (both languages), qa.md TC-CONV-21. `[build] caramos-convert: every account is looked at before the yes`.
+- [ ] **Step 4 (Task 11/12 lab runs):** TC-CONV-21 on a VM: a file locked with `chattr +i`, an ecryptfs home whose owner is logged out, a disk that is nearly full.
+
 ---
 
 ## Coverage
@@ -659,6 +677,7 @@ The owner, 23/12/2026: "the core always does a dry run first, whatever window is
 | Risk "UEFI boot entry", TC-BOOT-04 | 12 |
 | M4 items 1 to 6 | 11, 12 |
 | Gate GĐ3, going public | 13 |
+| 4.6 every account looked at before the yes; TC-CONV-21 (new) | 15, 11/12 lab runs |
 
 **What can be tested where.** Fake root and CI: the support table, the view and the checks, the journal, the order, every cut between two commands and at every write of our own, who owns which file, the runner, the environment that the login scripts give. Only on a VM: Captain and the password, the window in a real session, the boot unit before the login and its restart, the window that outlives its service, caramos-ota's timers, typing with an input method, real apt with real downloads, Cinnamon and xfconfd reading the restored settings, encrypted homes, Secure Boot, the golden comparison.
 

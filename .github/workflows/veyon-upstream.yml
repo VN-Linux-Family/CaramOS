@@ -75,8 +75,10 @@ jobs:
           VERSION: ${{ steps.check.outputs.version }}
           EVENT: ${{ github.event_name }}
         run: |
+          # A gh that fails must stop this step: no answer would read as "not reported", and a second issue is made.
+          set -o pipefail
           number="$(gh issue list --state all --search "\"Veyon ${VERSION}\" in:title" --json number,title \
-            --jq ".[] | select(.title | startswith(\"Veyon ${VERSION}:\")) | .number" | head -n 1)"
+            --jq "[.[] | select(.title | startswith(\"Veyon ${VERSION}:\")) | .number][0] // empty")"
           echo "number=${number}" >> "${GITHUB_OUTPUT}"
           if [ "${EVENT}" = schedule ] && [ -n "${number}" ]; then
             echo "Issue #${number} reports Veyon ${VERSION} already"

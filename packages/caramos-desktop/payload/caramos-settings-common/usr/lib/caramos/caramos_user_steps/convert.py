@@ -62,6 +62,10 @@ SCHEMAS = Path("usr/share/glib-2.0/schemas")
 KEYFILES = "/etc/dconf/db/local.d"
 CHANNEL_DEFAULTS = Path("usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml")
 PACKAGES = ("caramos-settings-common", "caramos-settings-cinnamon", "caramos-settings-xfce", "caramos-branding")
+# Below the config home: what the conversion saves and then resets or removes; with them the xfconf channels that
+# DefaultKeys names, in XFCONF_FOLDER. caramos-convert ships this module and looks at the same places in every home
+# before the person says yes (its homes.py; test_same_table_as_the_runner there).
+REMOVED = (DCONF_DATABASE, SPICES, PANEL)
 # A settings file is a few kilobytes. A bigger one than this fails the save: it is never saved cut short.
 MAX_FILE_BYTES = 64 * 1024 * 1024
 
@@ -211,7 +215,7 @@ def _check_places(session: Session) -> None:
     home = Path(os.path.realpath(session.home))
     if os.stat(home).st_uid != session.uid:
         raise ConversionError(f"{session.home} does not belong to this account, its settings stay as they are")
-    for relative in (DCONF_DATABASE, SPICES, PANEL, XFCONF_FOLDER / "channel"):
+    for relative in (*REMOVED, XFCONF_FOLDER / "channel"):
         folder = (session.config_home / relative).parent
         if not Path(os.path.realpath(folder)).is_relative_to(home):
             raise ConversionError(f"{folder} is outside the home folder, its settings stay as they are")
@@ -221,7 +225,7 @@ def _check_removable(session: Session, channels: list[str], *others: Path) -> No
     """Whether everything that _apply removes, and dconf's database, which each reset replaces, can be: that takes the
     right to write in the folder it is in, and in every folder below it that holds something, and no lock (chattr) on
     any of it. Only asked, not tried."""
-    for relative in (DCONF_DATABASE, SPICES, PANEL, *others, *(XFCONF_FOLDER / f"{name}.xml" for name in channels)):
+    for relative in (*REMOVED, *others, *(XFCONF_FOLDER / f"{name}.xml" for name in channels)):
         path = session.config_home / relative
         if not os.path.lexists(path):
             continue

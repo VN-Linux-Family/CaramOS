@@ -77,10 +77,16 @@ PRINT_VERSION_TIMEOUT = 60
 
 
 def _load_release_packages():
+    # No __pycache__ in the package folder: dh_install would ship it in the .deb, and `python3 -I` ignores
+    # PYTHONDONTWRITEBYTECODE.
     spec = importlib.util.spec_from_file_location("caramos_ota_release_packages", PACKAGE_DIR / "release_packages.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module  # dataclasses looks the module up here
-    spec.loader.exec_module(module)
+    writes, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = writes
     return module
 
 

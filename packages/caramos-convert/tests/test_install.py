@@ -19,8 +19,8 @@ from pathlib import Path
 
 import cuts
 from aptrepo import LOTUS, PPA, UBUNTU, Machine, workshop
-from computer import (BRINGS, COMMON, FILES, INSTALLED, LEDGER, LOTUS_KEY, NAMES, OTA, PARTS, PERSONS, PPA_KEY, PPA_SOURCE,
-                      RELEASE, REMOVED, Computer)
+from computer import (ACCOUNT, BRINGS, COMMON, FILES, INSTALLED, LEDGER, LOTUS_KEY, NAMES, OTA, PARTS, PERSONS, PPA_KEY,
+                      PPA_SOURCE, RELEASE, REMOVED, Computer)
 from fakepkg import make_deb
 from harness import PATH, require_tools
 
@@ -812,7 +812,8 @@ class RealCase(unittest.TestCase):
         cls.machine = machine = Machine(cls.tmp).with_caramos()
         cls.root = machine.root
         machine.installed("mint-info-cinnamon")
-        machine.write("/etc/passwd", "lan:x:1000:1000:Lan:/home/lan:/bin/bash\n")
+        # The one who runs the tests, so that its home belongs to it (homes.py looks).
+        machine.write("/etc/passwd", f"lan:x:{ACCOUNT}:{ACCOUNT}:Lan:/home/lan:/bin/bash\n")
         (cls.root / "home/lan").mkdir(parents=True)
         cls.programs()
         helper = Path(__file__).resolve().parents[2] / "caramos-ota/usr/lib/caramos-ota/caramos-package-helper"

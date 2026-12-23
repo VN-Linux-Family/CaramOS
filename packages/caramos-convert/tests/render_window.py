@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Pictures of every page of the window, for the pull request (plan-phase-3.md, Task 3).
 
-    python3 tests/render_window.py --out DIR [--sizes 1280x800,1920x1080]
+    python3 tests/render_window.py --out DIR [--sizes 1280x800,1920x1080] [--scales 1,2] [--pages offer,offer-accounts]
 
 Each screen size and theme gets an Xvfb and a process of its own. Every page is drawn in Vietnamese and in English,
-centred on a grey screen: DIR/<size>-<lang>-<theme>-<page>.png. Needs Xvfb, GTK 3 and its icons. The theme is GTK's own
+centred on a grey screen: DIR/<size>-<lang>-<theme>-<page>.png; at a scale above 1 (GDK_SCALE) the size gets `@<scale>x`. Needs Xvfb, GTK 3 and its icons. The theme is GTK's own
 (Adwaita), not Mint's.
 """
 
@@ -39,6 +39,19 @@ PAGES: list[tuple[str, list[dict], str | None]] = [
                          "problems": [{"code": "held", "detail": "firefox thunderbird", "stops": True},
                                       {"code": "source-line", "detail": "/etc/apt/sources.list:12", "stops": True},
                                       {"code": "disk", "detail": "/ 4200000000 1700000000", "stops": True}]}], None),
+    # Task 15: a stop that names two accounts, and a home that nobody can read now.
+    ("offer-accounts", [{**OFFER, "problems": [
+        {"code": "home", "stops": True,
+         "detail": "lan:locked:/home/lan/.config/dconf/user minh:not-writable:/home/minh/.config/cinnamon/spices/"},
+        {"code": "home-unseen", "detail": "thao", "stops": False}]}], None),
+    # Task 15, M7: ten accounts in a school lab; their lines scroll in a list of their own.
+    ("offer-accounts-10", [{**OFFER, "problems": [
+        {"code": "home", "stops": True,
+         "detail": " ".join([f"hs{number:02}:locked:/home/hs{number:02}/.config/dconf/user" for number in range(1, 9)]
+                            + ["hs09:not-writable:/home/hs09/.config/cinnamon/spices/",
+                               "hs10:locked:/home/hs10/.config/cinnamon/spices/:*",
+                               "hs03:link-out:/home/hs03/.config"])},
+        {"code": "home-unseen", "detail": "thao", "stops": False}]}], None),
     ("progress", [OFFER, {"type": "progress", "stage": "caramos", "done": 612, "total": 1000}], "start"),
     ("rehearse", [OFFER, {"type": "progress", "stage": "rehearse", "done": 412, "total": 1000}], "start"),
     ("ask", [OFFER, {"type": "ask", "code": "snapshot-failed"}], "start"),
@@ -82,7 +95,7 @@ def xvfb(size: str) -> tuple[subprocess.Popen, str]:
     return process, ":" + number.decode().strip()
 
 
-def render(out: Path, size: str, theme: str) -> None:
+def render(out: Path, size: str, theme: str, scale: str = "1", pages: str = "") -> None:
     """In a child with DISPLAY and GTK_THEME set: every page of one screen size in one theme."""
     sys.path.insert(0, str(SRC))
     from caramos_convert import window  # first: it asks for GTK 3
@@ -101,6 +114,8 @@ def render(out: Path, size: str, theme: str) -> None:
     for lang in ("vi", "en"):
         env = {"LANG": "vi_VN.UTF-8" if lang == "vi" else "en_US.UTF-8", "HOME": str(home)}
         for name, messages, press in PAGES:
+            if pages and name not in pages.split(","):
+                continue
             controller = window.Controller(env=env, send=lambda _answer: None, home=home, run=lambda _argv: None)
             for message in messages[:1]:
                 controller.handle(message)
@@ -117,7 +132,9 @@ def render(out: Path, size: str, theme: str) -> None:
                 controller.press(press)
             pump(0.2)
             allocation = controller.window.get_allocation()
-            controller.window.move((width - allocation.width) // 2, (height - allocation.height) // 2)
+            # Logical pixels: at a scale above 1 the screen is smaller by that much.
+            wide, high = width // int(scale), height // int(scale)
+            controller.window.move((wide - allocation.width) // 2, (high - allocation.height) // 2)
             pump(0.2)
             gdk_window = controller.window.get_window()
             shot = Gdk.pixbuf_get_from_window(gdk_window, 0, 0, gdk_window.get_width(), gdk_window.get_height())
@@ -126,7 +143,13 @@ def render(out: Path, size: str, theme: str) -> None:
             x, y = (width - shot.get_width()) // 2, (height - shot.get_height()) // 2
             shot.copy_area(0, 0, min(shot.get_width(), width), min(shot.get_height(), height), screen,
                            max(x, 0), max(y, 0))
-            screen.savev(str(out / f"{size}-{lang}-{theme}-{name}.png"), "png", [], [])
+            if scale != "1":
+                # At a scale above 1 a window gives only part of itself: the whole screen, as the person sees it.
+                pump(0.3)
+                root = Gdk.get_default_root_window()
+                screen = Gdk.pixbuf_get_from_window(root, 0, 0, root.get_width(), root.get_height())
+            label = size if scale == "1" else f"{size}@{scale}x"
+            screen.savev(str(out / f"{label}-{lang}-{theme}-{name}.png"), "png", [], [])
             controller.window.destroy()
             pump(0.05)
     shutil.rmtree(home, ignore_errors=True)
@@ -136,21 +159,26 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--sizes", default="1280x800,1920x1080")
-    parser.add_argument("--one", nargs=2, help=argparse.SUPPRESS)
+    parser.add_argument("--scales", default="1")
+    parser.add_argument("--pages", default="")
+    parser.add_argument("--one", nargs=3, help=argparse.SUPPRESS)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     if args.one:
-        render(args.out, *args.one)
+        render(args.out, *args.one, pages=args.pages)
         return 0
     servers, children = [], []
     try:
         for size in args.sizes.split(","):
-            for theme, name in (("light", "Adwaita"), ("dark", "Adwaita:dark")):
-                server, display = xvfb(size)
-                servers.append(server)
-                children.append(subprocess.Popen(
-                    [sys.executable, __file__, "--out", str(args.out), "--one", size, theme],
-                    env={**os.environ, "DISPLAY": display, "NO_AT_BRIDGE": "1", "GTK_THEME": name}))
+            for scale in args.scales.split(","):
+                for theme, name in (("light", "Adwaita"), ("dark", "Adwaita:dark")):
+                    server, display = xvfb(size)
+                    servers.append(server)
+                    children.append(subprocess.Popen(
+                        [sys.executable, __file__, "--out", str(args.out), "--pages", args.pages, "--one", size, theme,
+                         scale],
+                        env={**os.environ, "DISPLAY": display, "NO_AT_BRIDGE": "1", "GTK_THEME": name,
+                             "GDK_SCALE": scale}))
         failed = [child.wait() for child in children]
     finally:
         for server in servers:

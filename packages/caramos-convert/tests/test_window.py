@@ -676,6 +676,37 @@ class FixRoundTests(WindowCase):
         self.assertLess(shown.index("Cần xử lý trước khi chuyển"), shown.index("Vẫn giữ nguyên:"))
         self.assertLess(shown.index("Vẫn giữ nguyên:"), shown.index("Bạn nên biết"))
 
+    def test_many_accounts_scroll_in_their_own_list(self) -> None:
+        """Task 15, M7: up to three accounts their lines stand in the page; with more, the lines scroll in a list of
+        their own, so that the command and its button stay near the lead."""
+        def offer(count: int) -> dict:
+            detail = texts.home_detail([(f"user{number}", code, f"/home/user{number}/.config/dconf/user")
+                                        for number in range(count) for code in ("locked", "unreadable")])
+            return {**OFFER, "problems": [{"code": "home", "detail": detail, "stops": True}]}
+
+        def inner(widget) -> list:
+            found = []
+            if isinstance(widget, Gtk.ScrolledWindow) and widget is not controller.scroll:
+                found.append(widget)
+            if isinstance(widget, Gtk.Container):
+                for child in widget.get_children():
+                    found += inner(child)
+            return found
+
+        controller, _ = self.make()
+        controller.handle(offer(3))
+        self.assertEqual(inner(controller.window.get_child()), [])
+        self.assertIn("user2: tệp /home/user2/.config/dconf/user đang bị khóa.", self.shown(controller))
+        controller.handle(offer(10))
+        lists = inner(controller.window.get_child())
+        self.assertEqual(len(lists), 1)
+        shown = "\n".join(words(lists[0]))
+        self.assertIn("user0: tệp", shown)
+        self.assertIn("user9: tệp", shown)
+        pump(0.2)
+        self.assertLess(lists[0].get_allocated_height(), 20 * 10)
+        self.assertGreaterEqual(lists[0].get_allocated_height(), window.ACCOUNT_LINES_HEIGHT)
+
     def test_changed_offer_reads_as_words(self) -> None:
         """M6: a `stopped` because the computer changed after the yes is said in words, never as raw lines."""
         detail = "disk: /var 4200000000 1700000000\n+ caramos-extra\n- fcitx5\nremoves: gdebi"

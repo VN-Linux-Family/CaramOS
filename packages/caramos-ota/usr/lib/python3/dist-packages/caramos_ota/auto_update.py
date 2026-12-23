@@ -649,7 +649,10 @@ def record(outcome: str, update: dict[str, Any], reason: str = "", detail: str =
                                        and failed_try(last))
     state[STATUS_KEY] = {"at": now_iso(), "outcome": outcome, "reason": reason, "update": key,
                          "release": release, "detail": detail, "step_failed": step_failed, "failed": failed}
-    save_state(state)
+    try:
+        save_state(state)
+    except OSError as exc:   # a full drive: the update goes on, and ends, without this note
+        log_warn(f"Automatic update: this try is not in state.json ({exc})")
 
 
 def recorded_detail(reason: str) -> str:
@@ -772,12 +775,12 @@ def _read_json(path: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
-def _write_json(path: Path, data: dict[str, Any]) -> None:
+def _write_json(path: Path, data: dict[str, Any], indent: int | None = None) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, staging = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(data, handle)
+            json.dump(data, handle, indent=indent, ensure_ascii=False)
             handle.write("\n")
         os.chmod(staging, 0o644)
         os.replace(staging, path)
@@ -793,6 +796,18 @@ def read_boot_flag(path: Path | None = None) -> dict[str, Any] | None:
 def write_boot_flag(update: dict[str, Any], tries: int, path: Path | None = None) -> None:
     _write_json(path or BOOT_FLAG, {"update": update_key(update), "release": update.get("release") or "",
                                     "tries": tries, "at": now_iso()})
+
+
+def _count_start(update: dict[str, Any], tries: int) -> bool:
+    """One more start that begins installing this update, written before anything that could hang or lose power. False
+    when that cannot be written (a full drive, where nothing installs either): such a start would never be counted."""
+
+    try:
+        write_boot_flag(update, tries + 1)
+    except OSError as exc:
+        log_warn(f"Update at start-up to {update.get('release')} waits: {BOOT_FLAG} cannot be written ({exc})")
+        return False
+    return True
 
 
 def clear_boot_flag(path: Path | None = None) -> None:
@@ -907,20 +922,14 @@ def boot_progress(ids: list[str], language: str) -> Callable[[], None]:
 
 
 def write_result(result: dict[str, Any], path: Path | None = None) -> None:
-    """The result for the users' notifiers, renamed into place (their path units see the new file)."""
+    """The result for the users' notifiers, renamed into place (their path units see the new file). Without room for it
+    on the drive nobody is told, and the update ends as it would have."""
 
     path = path or RESULT_FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, staging = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(result, handle, indent=2, ensure_ascii=False)
-            handle.write("\n")
-        os.chmod(staging, 0o644)
-        os.replace(staging, path)
-    except BaseException:
-        Path(staging).unlink(missing_ok=True)
-        raise
+        _write_json(path, result, indent=2)
+    except OSError as exc:
+        log_warn(f"Automatic update: {path} cannot be written ({exc}); the users are not told")
 
 
 def read_result(path: Path | None = None) -> dict[str, Any] | None:
@@ -1609,8 +1618,8 @@ def _start_with_network(state: dict[str, Any], update: dict[str, Any], release_i
     if _held_at_start(state, update, plan, limit):
         return EXIT_OK
     boot_message(boot_screen(system_language(), "preparing"))
-    # Counted before anything that could hang or lose power.
-    write_boot_flag(update, tries + 1)
+    if not _count_start(update, tries):
+        return EXIT_OK
     if not wait_for_network():
         record(SKIPPED, update, NO_NETWORK)
         log_info(f"Update at start-up: no network within {NETWORK_WAIT_SECONDS} seconds; the next start tries again")
@@ -1634,8 +1643,8 @@ def _start_with_step(state: dict[str, Any], update: dict[str, Any], release_info
         log_info("Update at start-up: the handover's packages are not all on the disk; the next check downloads them")
         return EXIT_OK
     boot_message(boot_screen(system_language(), "handover"))
-    # Counted before anything that could hang or lose power.
-    write_boot_flag(update, tries + 1)
+    if not _count_start(update, tries):
+        return EXIT_OK
     if not begun:
         wait_for_network(ROLLOUT_WAIT_SECONDS)   # whatever it says
     return install(update, plan, release_info, at_start=True, offline=True, limit=limit, repair=repaired)

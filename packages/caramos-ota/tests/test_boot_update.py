@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import resource
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from caramos_ota import auto_update, cli, handover, handover_download, manifest, own_apps, unfinished
+from caramos_ota import state as ota_state
 from caramos_ota.constants import EXIT_APT, EXIT_LATER, EXIT_PENDING, EXIT_REPO
 from caramos_ota.diskspace import MIB, Shortage
 from caramos_ota.models import ReleaseInfo
@@ -37,6 +39,7 @@ UPDATE = {"release": "1.5.2.1", "current_version": "1.3.3",
 # The real ones, before any test patches them.
 REAL_UNFINISHED, REAL_BEGUN = auto_update.handover_unfinished, auto_update.handover_begun
 REAL_KEEP = auto_update.keep_handover_packages
+REAL_LOAD, REAL_SAVE = ota_state.load_state, ota_state.save_state
 
 
 def plan(*ids: str) -> SimpleNamespace:
@@ -113,6 +116,68 @@ class StateCase(unittest.TestCase):
 
     def result(self) -> dict:
         return json.loads((self.tmp / "auto-update.json").read_text(encoding="utf-8"))
+
+
+class FullDriveTests(StateCase):
+    """Not one byte more fits on the drive: files can be made and stay empty, as on ext4. The start goes on without its
+    notes and says so, where it ended with a traceback of write_result() (qa-runs/phase-4b-rest.md, F6)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        for patcher in (mock.patch("caramos_ota.state.STATE_DIR", self.tmp),
+                        mock.patch("caramos_ota.state.STATE_FILE", self.tmp / "state.json"),
+                        mock.patch("caramos_ota.state.load_state", REAL_LOAD),
+                        mock.patch("caramos_ota.state.save_state", REAL_SAVE)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        REAL_SAVE(self.state)
+        self.leave_flag(tries=1)
+        self.limits = resource.getrlimit(resource.RLIMIT_FSIZE)
+        self.addCleanup(self.make_room)
+
+    def fill(self) -> None:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (0, self.limits[1]))
+
+    def make_room(self) -> None:
+        resource.setrlimit(resource.RLIMIT_FSIZE, self.limits)
+
+    def files(self) -> dict[str, bytes]:
+        return {path.name: path.read_bytes() for path in self.tmp.iterdir()}
+
+    def said(self, level: str) -> str:
+        return "\n".join(str(call.args[0]) for call in getattr(auto_update, level).call_args_list)
+
+    def test_full_before_the_start(self) -> None:
+        before = self.files()
+        self.fill()
+        with mock.patch.object(auto_update, "run_upgrade") as upgrade:
+            self.assertEqual(0, auto_update.boot_run())
+        upgrade.assert_not_called()   # a start that cannot be counted could hang at every start
+        self.assertEqual(before, self.files())
+        self.assertIn("waits: ", self.said("log_warn"))
+        self.make_room()
+        with mock.patch.object(auto_update, "run_upgrade", return_value=(0, "")) as upgrade:
+            self.assertEqual(0, auto_update.boot_run())
+        upgrade.assert_called_once()
+        self.assertEqual(auto_update.DONE, self.result()["outcome"])
+
+    def test_full_during_the_update(self) -> None:
+        for code in (1, 0):
+            with self.subTest(code=code):
+                self.make_room()
+                self.leave_flag(tries=1)
+
+                def upgrade(*_arguments, code=code, **_options):
+                    self.fill()
+                    return code, "No space left on device"
+
+                with mock.patch.object(auto_update, "run_upgrade", side_effect=upgrade):
+                    self.assertEqual(code, auto_update.boot_run())
+                self.assertEqual({"state.json"}, set(self.files()))   # no result, no flag, no piece of a file
+                self.assertEqual(auto_update.RUNNING, REAL_LOAD()[auto_update.STATUS_KEY]["outcome"])
+                self.assertIn("auto-update.json cannot be written", self.said("log_warn"))
+                self.assertIn("not in state.json", self.said("log_warn"))
+        self.assertIn("Update at start-up to 1.5.2.1 failed (exit code 1)", self.said("log_error"))
 
 
 class LeaveForStartTests(StateCase):

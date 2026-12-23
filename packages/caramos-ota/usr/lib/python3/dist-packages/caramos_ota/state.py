@@ -76,10 +76,14 @@ def save_state(state: dict[str, Any]) -> None:
     state = _upgrade_state(state)
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     temp_file = STATE_FILE.with_suffix(".json.tmp")
-    with temp_file.open("w", encoding="utf-8") as handle:
-        json.dump(state, handle, indent=2, ensure_ascii=False)
-        handle.write("\n")
-    os.replace(temp_file, STATE_FILE)
+    try:
+        with temp_file.open("w", encoding="utf-8") as handle:
+            json.dump(state, handle, indent=2, ensure_ascii=False)
+            handle.write("\n")
+        os.replace(temp_file, STATE_FILE)
+    except OSError:   # a full drive: no piece of it stays
+        temp_file.unlink(missing_ok=True)
+        raise
     os.chmod(STATE_FILE, 0o644)
 
 

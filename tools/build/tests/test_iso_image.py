@@ -308,6 +308,18 @@ class CheckRootTests(Tmp):
         self.assertEqual(len(lines), 3, lines)
         self.assertTrue(any("caramos-local" in line for line in lines))
 
+    def test_the_old_xfce_defaults_are_gone_but_the_menu_order_stays(self) -> None:
+        # caramos-ota's own file is there on both editions, and 62caramos-xfce-defaults reads the folder for it.
+        order = "etc/xdg/caramos-xfce/menus/applications-merged/caramos-order.menu"
+        for edition in ("cinnamon", "xfce"):
+            root = good_root(self.dir / edition, edition)
+            write(root, order, "<Menu/>\n")
+            self.assertEqual(only(check(root, edition), "paths"), [])
+            write(root, "etc/xdg/caramos-xfce/xfce4/panel/docklike.rc", "")
+            write(root, "etc/xdg/caramos-xfce/xfce-mimeapps.list", "")
+            lines = only(check(root, edition), "paths")
+            self.assertEqual(len(lines), 2, lines)
+
     def test_paths_are_read_inside_the_root(self) -> None:
         root = good_root(self.dir)
         # default.plymouth leads out of ROOT to a host path that does not hold the theme: still inside it

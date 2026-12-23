@@ -51,6 +51,8 @@ UBIQUITY_REMOVES = (
     "lilo",
 )
 UNWANTED = ("rhythmbox", "thunderbird", "hexchat", "drawing", "hypnotix")
+# caramos-ota's order of the Xfce menu's groups, on both editions; the only file left in this folder of 1.x.
+XFCE_MENU_ORDER = "etc/xdg/caramos-xfce/menus/applications-merged/caramos-order.menu"
 # Packages whose files move on between two builds although the version of dpkg may be the same one.
 MOVING_PACKAGES = ("caramos-ota", "caramos-app-center")
 
@@ -439,10 +441,15 @@ def _check_paths(root: Path, edition: str) -> list[str]:
         fails.append(f"FAIL paths: {default} is not there")
     elif _resolve(root, default) != _resolve(root, target) or not _resolve(root, target).is_file():
         fails.append(f"FAIL paths: {default} does not lead to {target}")
-    for rel in ("etc/caramos-customized", "etc/xdg/caramos-xfce", "etc/apt/apt.conf.d/99caramos-build-retries",
-                "tmp/caramos-local"):
+    for rel in ("etc/caramos-customized", "etc/apt/apt.conf.d/99caramos-build-retries", "tmp/caramos-local"):
         if _lexists(root, rel):
             fails.append(f"FAIL paths: {rel} is there")
+    # The Xfce defaults of 1.x, which the overlay wrote there, are in /usr/share/caramos/xfce now.
+    for here, _, files in _walk(_resolve(root, "etc/xdg/caramos-xfce")):
+        for name in sorted(files):
+            rel = (Path(here) / name).relative_to(top).as_posix()
+            if rel != XFCE_MENU_ORDER:
+                fails.append(f"FAIL paths: {rel} is there")
     for folder in ("etc/apt", "var/lib/apt/lists"):
         for here, dirs, files in _walk(_resolve(root, folder)):
             for name in sorted([*dirs, *files]):

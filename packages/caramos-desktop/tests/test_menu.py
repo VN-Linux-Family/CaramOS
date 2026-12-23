@@ -12,6 +12,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -21,6 +22,7 @@ from pathlib import Path
 
 from fakepkg import make_deb
 from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_tools
+from test_divert import frozen_points
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 APP_CENTER = PACKAGE_DIR.parent / "caramos-app-center"
@@ -274,6 +276,33 @@ class UninstallTests(DebCase):
         self.assertFalse((root.base / UNINSTALL[1:]).is_symlink())
         self.assertEqual(root.read(UNINSTALL), MINTS_PROGRAM)
         self.assertFalse(os.path.lexists(root.base / f"{UNINSTALL}.distrib"[1:]))
+
+    def test_removed_when_mints_program_cannot_come_back(self) -> None:
+        """Somebody locked it (chattr +i), or has a folder there: the removal ends all the same, with nothing of ours
+        at Mint's path."""
+        for case in ("locked", "a folder"):
+            with self.subTest(case=case):
+                root = self.root()
+                root.install(self.deb)
+                diverted = root.base / f"{UNINSTALL}.distrib"[1:]
+                if case == "locked":
+                    for script in ("prerm", "postrm"):
+                        path = root.admindir / f"info/{PACKAGE}.{script}"
+                        first, _, rest = path.read_text(encoding="utf-8").partition("\n")
+                        path.write_text(f"{first}\n{frozen_points(f'{UNINSTALL}.distrib')}{rest}", encoding="utf-8")
+                else:
+                    diverted.unlink()
+                    root.write(f"{UNINSTALL}.distrib/inside", "in a folder\n")
+                result = root.dpkg("--purge", PACKAGE)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(f"divert: {UNINSTALL}.distrib cannot be changed, left alone\n", result.stdout)
+                self.assertEqual(root.diversions(), {})
+                if case == "locked":
+                    self.assertEqual((root.read(UNINSTALL), diverted.read_text(encoding="utf-8")), (MINTS_PROGRAM,) * 2)
+                else:
+                    self.assertFalse(os.path.lexists(root.base / UNINSTALL[1:]))
+                    self.assertEqual(root.read(f"{UNINSTALL}.distrib/inside"), "in a folder\n")
+                shutil.rmtree(root.base)
 
 
 class ProgramTests(DebCase):

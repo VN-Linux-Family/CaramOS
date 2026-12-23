@@ -1,6 +1,6 @@
 # Diversions of files of other packages, undone on removal (design 4.4). tools/maintscripts.py writes the calls of
 # caramos_hide, caramos_replace, caramos_diversions_keep and caramos_undivert_all; lib/patches.sh uses caramos_divert,
-# caramos_undivert and caramos_divert_damaged. It needs lib/originals.sh (caramos_original_fixed).
+# lib/patched.sh caramos_undivert, and both several of its questions.
 #
 # PATH is a target path, and its diverted name is PATH and SUFFIX. A script can be killed before any command here, and
 # the next one goes on from there, because of this order: the owner's file is whole at its diverted name before the
@@ -11,6 +11,10 @@
 # file for a link to it, or nothing for a hidden file and when nobody knows. Any other file is somebody's. It stays, or
 # goes to .dpkg-old next to it, with a log line (caramos_divert_aside). Only a `patched` file is always taken for ours:
 # what a person changed in it since is gone, without a line, when it is built again or goes back to its owner.
+#
+# What stands at the diverted name of a diversion of ours is the owner's, and nothing but the diversion says so. So it
+# is moved or deleted before the diversion goes; after that only a second copy of the file at PATH is ours to delete.
+# A person can have locked it (caramos_fixed), or put a folder there: it stays, with a log line, and no script fails.
 #
 # Every step that can fail says `|| return`: in a function that is called behind `if`, `!`, && or ||, and in all that it
 # calls, sh ignores `set -e`.
@@ -50,12 +54,13 @@ caramos_replace() {
     fi
 }
 
-# caramos_diversions_keep PATH...: undo this package's other diversions, which an older version made.
+# caramos_diversions_keep PATH...: undo this package's other diversions, which an older version made. Its patched files
+# have gone back before, but for those that lib/patched.sh holds.
 caramos_diversions_keep() {
     local path paths
     paths=$(caramos_divert_list) || return
     for path in $paths; do
-        case " $* " in
+        case " $* ${caramos_patched_held:-} " in
             *" $path "*) ;;
             *) caramos_undivert "$path" "" || return ;;
         esac
@@ -74,9 +79,9 @@ caramos_undivert_all() {
             "")
                 # Only on a removal. When an installation is refused (abort-install) or long after the removal (purge) a
                 # file of that name is somebody else's.
-                if [ "$caramos_event" = remove ]; then
-                    caramos_divert_finish "$1" "$2" "$3" "$4" "$5" || return
-                fi
+                case "$caramos_event" in
+                    remove | disappear) caramos_divert_finish "$1" "$2" "$3" "$4" "$5" || return ;;
+                esac
                 ;;
         esac
         shift 5
@@ -142,9 +147,10 @@ caramos_divert() {
 
 # caramos_undivert PATH OURS: give PATH back to its owner, when this package diverts it. The original goes back in the
 # place of what is ours. A file of somebody goes to .dpkg-old for it, but only for what the owner shipped: when the
-# diverted file was changed too, both stay where they are.
+# diverted file was changed too, both stay where they are. OURS can also be `stays`: the patched file at PATH stays,
+# because another one of its group has to (lib/patched.sh). Its original goes, and comes with the owner's next update.
 caramos_undivert() {
-    local by diverted file ours owners recorded
+    local by diverted file left ours owners recorded stays
     by=$(dpkg-divert --listpackage "$1") || return
     if [ "$by" != "$DPKG_MAINTSCRIPT_PACKAGE" ]; then
         return 0
@@ -152,17 +158,34 @@ caramos_undivert() {
     file=$DPKG_ROOT$1
     diverted=$(dpkg-divert --truename "$1") || return
     ours=$2
-    case "$diverted" in
-        *.real) ours=patched ;; # what the build tool gives to patches, and to nothing else
+    stays=
+    if [ "$ours" = stays ]; then
+        stays=yes
+    fi
+    case "$ours|$diverted" in
+        stays\|* | *.real) ours=patched ;; # .real is what the build tool gives to patches, and to nothing else
     esac
     diverted=$DPKG_ROOT$diverted
     owners=$(caramos_divert_owners "$1") || return
     recorded=$(caramos_recorded_md5 "$owners" "$1") || return
     caramos_divert_tidy "$file" "$diverted" || return
-    if caramos_original_fixed "$file"; then
+    left=
+    if caramos_divert_folder "$diverted" || { caramos_divert_there "$diverted" && caramos_fixed "$diverted"; }; then
+        left=yes
+        caramos_log "divert: ${diverted#"$DPKG_ROOT"} cannot be changed, left alone"
+    fi
+    if caramos_fixed "$file"; then
         caramos_log "divert: $1 cannot be changed, left alone"
+        if [ -z "$left" ] && { [ "$ours" = patched ] || caramos_divert_is "$diverted" "$recorded"; }; then
+            rm -f -- "$diverted" || return
+        fi
     else
-        if ! caramos_divert_there "$diverted"; then
+        if [ -n "$stays" ] && [ -z "$left" ] && caramos_divert_plain "$file"; then
+            rm -f -- "$diverted" || return
+        fi
+        if [ -n "$stays" ] && caramos_divert_plain "$file" && [ -n "$owners" ]; then
+            : # nothing goes back
+        elif caramos_divert_folder "$diverted" || ! caramos_divert_there "$diverted"; then
             # A link of ours goes, and a patched file whose owner is gone. Any other is the original, or somebody's.
             if caramos_divert_ours "$1" "$ours" && { [ -L "$file" ] || [ -z "$owners" ]; }; then
                 rm -f -- "$file" || return
@@ -173,14 +196,16 @@ caramos_undivert() {
         elif ! caramos_divert_there "$file" || caramos_divert_ours "$1" "$ours"; then
             if caramos_divert_broken "$diverted" "$file" "$recorded"; then
                 caramos_log "divert: ${diverted#"$DPKG_ROOT"} is damaged, $1 stays as it is"
-                rm -f -- "$diverted" || return
+                if [ -z "$left" ]; then
+                    rm -f -- "$diverted" || return
+                fi
             else
-                caramos_divert_back "$1" "$diverted" "$owners" || return
+                caramos_divert_back "$1" "$diverted" "$owners" "$left" || return
             fi
         elif ! caramos_divert_same "$diverted" "$file"; then
             if caramos_divert_is "$diverted" "$recorded"; then
                 caramos_divert_aside "$1" || return
-                caramos_divert_back "$1" "$diverted" "$owners" || return
+                caramos_divert_back "$1" "$diverted" "$owners" "$left" || return
             else
                 caramos_log "divert: $1 stays as it is, and ${diverted#"$DPKG_ROOT"} next to it"
             fi
@@ -189,9 +214,9 @@ caramos_undivert() {
         caramos_divert_kept "$diverted" "$file" back || return
     fi
     dpkg-divert --quiet --package "$DPKG_MAINTSCRIPT_PACKAGE" --no-rename --remove "$1" || return
-    if ! caramos_original_fixed "$diverted"; then
+    if ! caramos_fixed "$diverted"; then
         rm -f -- "$diverted.dpkg-new" || return
-        if caramos_divert_same "$diverted" "$file" || caramos_divert_is "$diverted" "$recorded"; then
+        if caramos_divert_same "$diverted" "$file"; then
             rm -f -- "$diverted" || return
         fi
     fi
@@ -210,7 +235,8 @@ caramos_divert_damaged() {
 # caramos_divert_allowed PATH SUFFIX LOCAL: may this package divert PATH and change it? Not when somebody else diverts
 # it; only when LOCAL is `local`, a local diversion to exactly PATH and SUFFIX is a migration's. (.distrib is also
 # dpkg-divert's own default name, so one that no line declares is an administrator's.) And not when a person made sure
-# that the file stays as it is: such a file must not stop every later run of dpkg.
+# that the file stays as it is, or one of their own at the diverted name: such a file must not stop every later run of
+# dpkg.
 caramos_divert_allowed() {
     local by diverted
     by=$(dpkg-divert --listpackage "$1") || return 2
@@ -224,8 +250,12 @@ caramos_divert_allowed() {
             fi
             ;;
     esac
-    if caramos_original_fixed "$DPKG_ROOT$1"; then
+    if caramos_fixed "$DPKG_ROOT$1"; then
         caramos_log "divert: $1 cannot be changed, left alone"
+        return 1
+    fi
+    if [ -z "$by" ] && caramos_divert_there "$DPKG_ROOT$1$2" && caramos_fixed "$DPKG_ROOT$1$2"; then
+        caramos_log "divert: $1$2 cannot be changed, left alone"
         return 1
     fi
 }
@@ -234,13 +264,16 @@ caramos_divert_allowed() {
 # after it that the caller may not replace.
 caramos_divert_original() {
     local by diverted file name
+    case " ${caramos_patched_held:-} " in
+        *" $1 "*) return 1 ;; # with a log line of lib/patched.sh
+    esac
     file=$DPKG_ROOT$1
     diverted=$file.distrib
     by=$(dpkg-divert --listpackage "$1") || return 2
     name=$(dpkg-divert --truename "$1") || return 2
     if [ "$by" = "$DPKG_MAINTSCRIPT_PACKAGE" ] && [ "$name" = "$1.distrib" ] &&
         ! caramos_divert_there "$diverted" && caramos_divert_there "$file" && ! caramos_divert_ours "$1" "$4" &&
-        ! caramos_original_fixed "$file"; then
+        ! caramos_fixed "$file"; then
         # It came there while there was no original: it is one now, and comes back at the removal.
         caramos_copy "$file" "$diverted" || return 2
     fi
@@ -278,11 +311,14 @@ caramos_divert_add() {
     dpkg-divert --quiet --package "$DPKG_MAINTSCRIPT_PACKAGE" --no-rename --divert "$1$2" --add "$1"
 }
 
-# caramos_divert_back PATH DIVERTED OWNERS, DIVERTED on disk: the original to PATH, over what is there.
+# caramos_divert_back PATH DIVERTED OWNERS LEFT, DIVERTED on disk: the original to PATH, over what is there. LEFT: it
+# cannot be moved nor linked, so PATH gets a copy.
 caramos_divert_back() {
     local file
     file=$DPKG_ROOT$1
-    if caramos_divert_plain "$2" && [ -n "$3" ] && [ "${1#/etc/}" = "$1" ]; then
+    if [ -n "$4" ]; then
+        caramos_copy "$2" "$file" || return
+    elif caramos_divert_plain "$2" && [ -n "$3" ] && [ "${1#/etc/}" = "$1" ]; then
         caramos_settle "$2" "$file" || return
     elif ! caramos_divert_same "$2" "$file"; then
         # These keep the diverted name too until the diversion is gone. A conffile that is not there while its owner is
@@ -301,21 +337,14 @@ caramos_divert_finish() {
     local diverted file recorded
     file=$DPKG_ROOT$1
     diverted=$file$2
-    if caramos_original_fixed "$diverted"; then
+    if caramos_fixed "$diverted"; then
         return 0
     fi
     rm -f -- "$diverted.dpkg-new" || return
-    if ! caramos_divert_there "$diverted"; then
+    if ! caramos_divert_there "$diverted" || caramos_divert_folder "$diverted" || caramos_fixed "$file"; then
         return 0
     fi
     recorded=$(caramos_recorded_md5 "$3" "$1") || return
-    if caramos_original_fixed "$file"; then
-        # Next to a patched file that a person froze: caramos_undivert deletes it only after the diversion.
-        if [ "$5" = patched ] && caramos_divert_is "$diverted" "$recorded"; then
-            rm -f -- "$diverted" || return
-        fi
-        return 0
-    fi
     if caramos_divert_same "$diverted" "$file"; then
         rm -f -- "$diverted" || return
     elif [ -L "$file" ] && caramos_divert_ours "$1" "$5"; then
@@ -463,9 +492,10 @@ caramos_divert_rmdir() {
 }
 
 # caramos_divert_tidy FILE DIVERTED, both on disk: delete what a cut run left next to them. By name: migrations left
-# backups that are called *.caramos-*-backup.
+# backups that are called *.caramos-*-backup. In a folder that a person locked since, it stays too.
 caramos_divert_tidy() {
-    rm -f -- "$1.caramos-new" "$1.caramos-out" "$1.caramos-orig" "$2.caramos-new" "$2.caramos-out" "$2.caramos-orig"
+    rm -f -- "$1.caramos-new" "$1.caramos-out" "$1.caramos-orig" "$2.caramos-new" "$2.caramos-out" "$2.caramos-orig" ||
+        caramos_fixed "$1.caramos-new"
 }
 
 # caramos_divert_broken DIVERTED FILE MD5, both on disk: the same question. It is broken when it is neither what dpkg
@@ -482,10 +512,14 @@ caramos_divert_broken() {
 }
 
 # Questions about files on disk. A link counts as itself: it is not followed, and one that leads nowhere is there.
-# caramos_divert_there FILE; caramos_divert_plain FILE: a regular file; caramos_divert_is FILE MD5: a regular file with
-# this checksum, and there is one; caramos_divert_same FILE FILE: both are there and equal
+# caramos_divert_there FILE; caramos_divert_folder FILE: a folder; caramos_divert_plain FILE: a regular file;
+# caramos_divert_is FILE MD5: a regular file with this checksum, and there is one; caramos_divert_same FILE FILE: both
+# are there and equal
 caramos_divert_there() {
     [ -e "$1" ] || [ -L "$1" ]
+}
+caramos_divert_folder() {
+    [ -d "$1" ] && [ ! -L "$1" ]
 }
 caramos_divert_plain() {
     [ -f "$1" ] && [ ! -L "$1" ]

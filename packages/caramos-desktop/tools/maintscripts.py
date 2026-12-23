@@ -43,6 +43,7 @@ ADOPTION_PACKAGE = "caramos-settings-common"
 ADOPTION_DIR = "usr/share/caramos/adoption"
 CHECKSUMS = "data/known-checksums.tsv"
 OLD_DEFAULTS = "data/old-defaults.json"
+OWN_FILES = "data/own-files.tsv"
 LEFTOVERS = "data/leftovers"
 PATCHES_DIR = "usr/share/caramos/patches"
 DCONF_DB = "/etc/dconf/db/"
@@ -78,6 +79,8 @@ LEFTOVER_RE = re.compile(r"(?P<path>/\S.*?)  # *(?P<reason>\S.*)")
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
 # How the name of a list of older forms ends (lib/patches.sh, caramos_patches_unblock).
 BLOCKS = ".1x-blocks"
+# The version of a release out of the one in debian/changelog: 1.7.0 of 1.7.0~test3-0caramos1.
+RELEASE_RE = re.compile(r"\S+ \((?P<release>[^()\s~-]+)[^()\s]*\) ")
 SHELL_ERROR_RE = re.compile(r": (?:line )?(?P<line>[0-9]+): (?P<message>.*)")
 # What lintian looks for (its check maintainer-scripts/diversion).
 LOCAL_DIVERSION_RE = re.compile(r"\bdpkg-divert\s[^\n]*--local\b")
@@ -111,6 +114,8 @@ DECLARED_FUNCTIONS = {
     "caramos_replace": "write the line in <area>.replace",
     "caramos_patches_apply": "write the line in <area>.patches",
     "caramos_patches_release": "write the line in <area>.patches",
+    "caramos_patched_changed": "every package has it already",
+    "caramos_patched_withdraw": "every package has it already",
     "caramos_adopt_preinst": "ship the file at its old path under /etc, nothing more",
     "caramos_adopt_postinst": "ship the file at its old path under /etc, nothing more",
     "caramos_adopt_postrm": "ship the file at its old path under /etc, nothing more",
@@ -290,6 +295,7 @@ class _Package:
         self._refuse_whole_scripts()
         self._read_areas()
         self._check_shipped()
+        self._check_own_files()
         self.checksums = self._read_checksums()
         self.copyright = self._read_copyright()
         if self.mistakes:
@@ -591,6 +597,64 @@ class _Package:
                     " a path of its own, and name both in <area>.replace",
                 )
 
+    def _check_own_files(self) -> None:
+        """An own file stays one version longer than its .replace line. dpkg deletes the files that a new version no
+        longer has when it unpacks it, and the scripts take the link away only when it is configured: in between, the
+        link of a file that went together with its line would lead nowhere. The table says which lines there were. An
+        own file that a script makes needs no row: dpkg never deletes it."""
+
+        def ships(own_file: str) -> bool:
+            return os.path.lexists(self.tree / own_file.lstrip("/"))
+
+        if not (self.package_dir / OWN_FILES).is_file():
+            if any(ships(line.own_file) for line in self.diversions["replace"]):
+                self.mistake(Place(OWN_FILES), "the table is missing: write a row for every .replace line")
+            return
+        lines = {(line.target, line.own_file): line for line in self.diversions["replace"]}
+        rows = set()
+        for number, row in _lines(self._read(self.package_dir / OWN_FILES)):
+            place = Place(OWN_FILES, number)
+            columns = row.split("\t")
+            if len(columns) != 4 or not columns[1].startswith("/") or not columns[2].startswith("/") or not columns[3]:
+                self.mistake(
+                    place,
+                    f"write <package>TAB<target path>TAB<path of the own file>TAB<- or the version without the line>,"
+                    f" not {row!r}",
+                )
+                continue
+            binary, target, own_file, dropped = columns
+            if binary != self.binary:
+                continue
+            rows.add((target, own_file))
+            if (target, own_file) in lines:
+                if dropped != "-":
+                    self.mistake(place, f"{lines[target, own_file].place} has the line: write - in the last column")
+            elif dropped == "-":
+                self.mistake(
+                    place,
+                    f"no .replace line puts {own_file} at {target} any more: ship it in this version all the same,"
+                    f" because the link leads to it until the scripts of this version have run, and write"
+                    f" {self._release() or 'this version'} in the last column",
+                )
+            elif dropped == self._release() and not ships(own_file):
+                self.mistake(
+                    place,
+                    f"ship {own_file} in {dropped} too: it is the first version without the line, and the link leads to"
+                    " it until the scripts of this version have run. The next version can leave it out",
+                )
+        for (target, own_file), line in lines.items():
+            if (target, own_file) not in rows and ships(own_file):
+                self.mistake(
+                    line.place,
+                    f"add this row to {OWN_FILES}, with tabs: {self.binary} {target} {own_file} -",
+                )
+
+    def _release(self) -> str:
+        """The version of debian/changelog, without what a test build or a build for the PPA adds to it."""
+        path = self.package_dir / "debian/changelog"
+        match = RELEASE_RE.match(path.read_text(encoding="utf-8")) if path.is_file() else None
+        return match["release"] if match else ""
+
     def _read_checksums(self) -> dict[str, list[str]]:
         """Target path -> every content CaramOS is known to have written there."""
         table: dict[str, list[str]] = {}
@@ -631,7 +695,9 @@ class _Package:
         patches = self.diversions["patches"]
         groups = {line.group: [other.target for other in patches if other.group == line.group] for line in patches}
         undivert = [
-            # A patched file whose diverted one is damaged stays, and so do the others of its group (lib/patches.sh).
+            # The patched files, in the order in which they were patched; then those of the lines below, for a computer
+            # without the record (lib/patched.sh). One whose diverted file is damaged stays, with all of its name.
+            "caramos_patched_withdraw",
             *_origins(line.place for line in patches),
             *(f"caramos_patches_release {_words(group, *targets)}" for group, targets in groups.items()),
             *_origins(line.place for line in reversed(declared)),
@@ -655,6 +721,7 @@ class _Package:
             *_on(
                 "configure|abort-remove",
                 [
+                    " ".join(["caramos_patched_changed", *(_words(line.target) for line in declared)]),
                     " ".join(["caramos_diversions_keep", *(_words(line.target) for line in declared)]),
                     *_calls(
                         (line.place, f"caramos_hide {_words(line.target, line.owner, line.local_argument)}")
@@ -701,14 +768,16 @@ class _Package:
         postrm = [
             *self._debhelper_part("postrm"),
             # Before the fragments: one takes it back when nothing is left to compile.
-            *_on("remove|purge", flag),
+            *_on("remove|purge|disappear", flag),
             *self._fragments("postrm"),
             *_on(
-                "remove|purge|abort-install|abort-upgrade", (f"caramos_adopt_postrm {_words(path)}" for path in adopted)
+                "remove|purge|disappear|abort-install|abort-upgrade",
+                (f"caramos_adopt_postrm {_words(path)}" for path in adopted),
             ),
-            # The diversions once more: dpkg runs no prerm for a package that was never configured.
+            # The diversions once more: dpkg runs no prerm for a package that was never configured, nor for one that
+            # disappears because another package has taken all of its files.
             *_on(
-                "remove|purge|abort-install",
+                "remove|purge|disappear|abort-install",
                 [
                     *_calls(
                         (line.place, f'rm -f -- "$DPKG_ROOT{line.target}.caramos-new"')

@@ -114,7 +114,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/piuparts-bases
           # A new week builds new bases (Ubuntu's, Mint's and Lotus's packages move); so does a change to what they hold.
-          key: piuparts-bases-${{ steps.week.outputs.week }}-${{ hashFiles('tools/build/piuparts-base.sh', 'tools/build/official-package-repositories.pref', 'tools/qa/keys/linuxmint-archive.gpg') }}
+          key: piuparts-bases-${{ steps.week.outputs.week }}-${{ hashFiles('tools/build/piuparts-base.sh', 'tools/build/official-package-repositories.pref', 'tools/qa/keys/linuxmint-archive.gpg', 'packages/caramos-desktop/payload/caramos-settings-common/etc/apt/**') }}
       - name: Build the plain base and the two edition bases
         if: steps.bases.outputs.cache-hit != 'true'
         run: |
@@ -219,9 +219,6 @@ jobs:
             # --ignore=/etc/caramos-release: caramos-ota's helper writes it (it is caramos-ota's file, not
             # caramos-settings-common's), and no package owns it; whether purging every CaramOS package should remove it
             # is TC-PKG-09 (phase 2e).
-            # --ignore= the two files of Lotus's apt source: the base has them before the test begins (piuparts-base.sh),
-            # and purging caramos-settings-common, which ships them from 1.7.0 on, takes them away (2c Task 9). Whether a
-            # purge should leave a machine without Lotus's updates is TC-PKG-09 too; Task 9 adds a check of its own.
             # --ignore=/var/log/caramos-ota/ and the files in it: caramos-ota's debian/postrm keeps its logs on purge on
             # purpose, for support; what purging every CaramOS package should leave is TC-PKG-09 too.
             # --ignore=/var/log/mintsystem.log: Mint's own log, which its mint-adjust.py writes anew at every run, and
@@ -240,8 +237,6 @@ jobs:
                 --no-upgrade-test \
                 --scriptsdir="${GITHUB_WORKSPACE}/tools/build/piuparts-scripts" \
                 --ignore=/etc/caramos-release \
-                --ignore=/etc/apt/sources.list.d/fcitx5-lotus.list \
-                --ignore=/etc/apt/keyrings/fcitx5-lotus.gpg \
                 --ignore=/var/log/caramos-ota/ \
                 --ignore-regex='/var/log/caramos-ota/.*' \
                 --ignore=/var/log/mintsystem.log \

@@ -4,9 +4,10 @@ set -e
 case "$1" in
     remove|deconfigure)
         # Stop and disable the two timers that the postinst starts: one that runs on without its file is a failed unit.
+        # --no-block, as the postinst starts them: the stop of a timer waits for its service, which may be what runs dpkg.
         if command -v systemctl >/dev/null 2>&1; then
             for timer in caramos-ota-check.timer caramos-ota-system-update.timer; do
-                systemctl stop "$timer" || true
+                systemctl --no-block stop "$timer" || true
                 systemctl disable "$timer" || true
             done
         fi

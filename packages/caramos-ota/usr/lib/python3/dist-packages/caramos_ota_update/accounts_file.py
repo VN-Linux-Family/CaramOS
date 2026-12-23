@@ -10,7 +10,9 @@ home, which is older than the done marker, or than accounts.json as long as the 
 /var/lib/caramos/handover-done is written last, by a call of its own: from then on the packages look after the computer
 (seed.runs_on_packages). A handover that is cut before it writes accounts.json again, with a new id.
 
-Both files are for everybody to read, and nothing is read or written in a home folder.
+Both files are for everybody to read, and nothing is read or written in a home folder. Each has the time `now` that it
+was written with, also as the file's own time, by which the runner goes: the step gives another one than the clock's
+when that runs behind.
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from datetime import datetime
 from itertools import islice
 from pathlib import Path
 from typing import Any
@@ -138,17 +141,17 @@ def write(root: Path, *, ledger: dict[str, Any] | None, now: str) -> None:
         "recorded_at": now,
         "baseline": baseline(root / STEPS, ledger),
         "accounts": {str(uid): {"user": user, "mode": MODE} for uid, user in sorted(accounts(root).items())},
-    })
+    }, now)
 
 
 def write_done(root: Path, *, release: str, now: str) -> None:
     """Write the done marker, the last thing the handover to `release` does. The runner takes the time of the file for
     the time of the handover."""
 
-    _write(root / HANDOVER_DONE, {"schema": 1, "release": release, "at": now})
+    _write(root / HANDOVER_DONE, {"schema": 1, "release": release, "at": now}, now)
 
 
-def _write(path: Path, data: dict[str, Any]) -> None:
+def _write(path: Path, data: dict[str, Any], now: str) -> None:
     """Replace the file atomically and durably (ledger.replace_file), 0644, in a folder that everybody can enter: an
     account that cannot read accounts.json waits for its steps at every login."""
 
@@ -158,4 +161,5 @@ def _write(path: Path, data: dict[str, Any]) -> None:
     folder.chmod(0o755)
     if new:
         fsync_directory(folder.parent)
-    replace_file(path, (json.dumps(data, indent=1) + "\n").encode("ascii"), TEMPORARY)
+    replace_file(path, (json.dumps(data, indent=1) + "\n").encode("ascii"), TEMPORARY,
+                 datetime.fromisoformat(now).timestamp())

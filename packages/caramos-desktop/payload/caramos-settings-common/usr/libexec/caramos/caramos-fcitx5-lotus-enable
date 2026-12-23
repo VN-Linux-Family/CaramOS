@@ -1,6 +1,12 @@
 #!/bin/sh
 set -eu
 
+# While the computer is being converted from Linux Mint, and until its restart, the person types with what they had.
+# In this order: the conversion makes the mark before it removes the journal.
+if [ -e /var/lib/caramos/converting ] || [ -e /run/caramos-convert/converted ]; then
+    exit 0
+fi
+
 # Avoid competing input method daemons.
 killall ibus-daemon >/dev/null 2>&1 || ibus exit >/dev/null 2>&1 || true
 

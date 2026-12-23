@@ -1,7 +1,9 @@
 """The input method (plan-phase-2c Task 9): Fcitx 5 and Lotus from caramos-settings-common, one Lotus source on a machine
 (TC-MS-21), and the unit that turns the Lotus server on for every account.
 
-FilesTests compares the payload with the constants of caramos-ota's migrations, hook 0150 and the overlay. The others
+FilesTests compares the payload with the constants of caramos-ota's migrations, hook 0150 and the overlay; two of the
+files have more since then, for a computer that is being converted from Linux Mint (plan-phase-3 Task 7). What they do
+is tested in test_user_steps_converting.py and test_user_steps_input_method.py. The others
 install packages whose scripts tools/maintscripts.py composed from the real area files
 (debian/caramos-settings-common.d/35-input-method.*) and payload, or the built package (RealPackageTests, `make test`).
 Nothing here touches the systemd or the apt of this machine: deb-systemd-helper works in $DPKG_ROOT, systemctl gets it as
@@ -18,6 +20,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -52,11 +55,11 @@ BOOT_PROGRAM = "/usr/libexec/caramos/caramos-fcitx5-lotus-system-enable"
 UNIT = "caramos-fcitx5-lotus-system-enable.service"
 UNIT_FILE = f"/usr/lib/systemd/system/{UNIT}"
 
-# The brief's table; but for the two files that name a program, what both 1.5.4 ISOs have.
+# The brief's table; but for the two files that name a program and the two of CHANGED, what both 1.5.4 ISOs have.
 SHA256 = {
     SOURCE: "4b95681019c827b0fa665e37db35e23fecd3caf52b043b2821eb316f1d4eac5d",
     KEY: "5920b30200a770e98260fd1b9dd7a7bcc9557f1fd8275fa630a4963ab5a0a9f2",
-    PROFILE: "4533f8bf6b8bf0d3d26af50140a7f9e30326ed48ba28fa04f73928d5bfbc8bc0",
+    PROFILE: "8d5fd9d4d272520efedd942405677503ab8d0241c2078ca0b8b6a61a406535ed",
     SKEL_ENVIRONMENT: "4575fe69f8f7efe16c5dc3bdf6d4dc7edd4be14adc110c98f02bed2842a56a89",
     SKEL_CONFIG: "dfef1ddbb74ff9f72be19bd99efc2eff22e130041b8d531d473bc2ba3af4f622",
     SKEL_LOTUS: "fc0153998e087a1ab93b7e5dc73c1b2035c1c909da6cec83d78fcea80b8eb00e",
@@ -65,7 +68,7 @@ SHA256 = {
     AUTOSTART_FCITX: "ed4e0cdf14610690000fc862f858976924b8ffbfc675c7ce9f3943b4d5c522e8",
     AUTOSTART_LOTUS: "29090da4e05d95b7",
     CLASSICUI: "0b8e5cb4528cec5b30f046fc5232edf907a5e3e46808f45427b30e208102d2fb",
-    LOGIN_PROGRAM: "563dbebe9ab88328ae8635cb9bbb213f17a5bb0a55ac500ce4395ddd102ab1b4",
+    LOGIN_PROGRAM: "10af7c2cd4ed42898a6e4cbc8daea20de9d0db5379f6c97668ac10e794af378a",
     BOOT_PROGRAM: "0040760568ca57e99b1909e2fd4b2414362afdf6735ee1729aa7f15b9a13cdb0",
     UNIT_FILE: "9d6af25d89ccbc11",
 }
@@ -86,6 +89,12 @@ OLD_UNIT_FILE = f"/etc/systemd/system/{UNIT}"
 OLD_UNIT_SHA256 = "ae0f7a7206b9fdc98809741b61c413817f07bc096f8ea3acd363d4a7be75b001"
 OLD_AUTOSTART_SHA256 = "43ea2a562e915557feab0a6480af334c0de5e4ef88e0eed87b48b539c692035c"
 OLD_TRACES = (OLD_LOGIN_PROGRAM, OLD_BOOT_PROGRAM, OLD_UNIT_FILE)
+# The files that are more than 1.x's, and what 1.x has: (migration, its constant).
+CHANGED = {
+    PROFILE: ("v1_0_9.configure_fcitx5", "PROFILE_CONFIG"),
+    LOGIN_PROGRAM: ("20261105120000_keep_lotus_settings.migration", "LOGIN_HELPER_SCRIPT"),
+}
+OLD_PROFILE_SHA256 = "4533f8bf6b8bf0d3d26af50140a7f9e30326ed48ba28fa04f73928d5bfbc8bc0"
 WANTS = f"/etc/systemd/system/multi-user.target.wants/{UNIT}"
 RELATIVE_LINK = f"../{UNIT}"  # what migration v1_0_12 made, on both ISOs
 LINKS_OF_1X = (RELATIVE_LINK, OLD_UNIT_FILE)  # and what `systemctl enable` of a person makes
@@ -136,9 +145,16 @@ def migration(name: str):
         return importlib.import_module(f"caramos_ota_update.migrations.{name}")
 
 
+def written_by_1x(path: str) -> str:
+    module, constant = CHANGED[path]
+    return getattr(migration(module), constant)
+
+
 def old_text(path: str) -> bytes:
-    """What a 1.x machine has at an old path: the file of today with the programs where they were."""
+    """What a 1.x machine has at an old path: the file of today with the programs where they were, or what 1.x wrote."""
     today = {OLD_LOGIN_PROGRAM: LOGIN_PROGRAM, OLD_BOOT_PROGRAM: BOOT_PROGRAM, OLD_UNIT_FILE: UNIT_FILE}
+    if today.get(path, path) in CHANGED:
+        return written_by_1x(today.get(path, path)).encode("utf-8")
     text = shipped(today.get(path, path)).decode("utf-8", "surrogateescape")
     text = text.replace(LOGIN_PROGRAM, OLD_LOGIN_PROGRAM) if path == AUTOSTART_LOTUS else text
     text = text.replace(BOOT_PROGRAM, OLD_BOOT_PROGRAM) if path == OLD_UNIT_FILE else text
@@ -166,7 +182,7 @@ def input_method_deb(folder: Path, version: str = "1", changed: dict[str, bytes]
     files |= {path: (content, 0o644) for path, content in (changed or {}).items()}
     areas = {name: text for kind in ("preinst", "postinst", "prerm", "postrm") for name, text in area(kind).items()}
     checksums = {path: [SHA256[path]] for path in CONFFILES if path != AUTOSTART_LOTUS}
-    checksums[AUTOSTART_LOTUS] = [OLD_AUTOSTART_SHA256]
+    checksums |= {AUTOSTART_LOTUS: [OLD_AUTOSTART_SHA256], PROFILE: [OLD_PROFILE_SHA256]}
     return composed_deb(folder, PACKAGE, files, version=version, areas=areas, checksums=checksums)
 
 
@@ -269,7 +285,8 @@ class FilesTests(unittest.TestCase):
                 self.assertTrue(sha256(shipped(path)).startswith(expected), sha256(shipped(path)))
 
     def test_contents_are_the_migrations(self) -> None:
-        """Every file is what 1.x writes, with only the two paths of the programs replaced."""
+        """Every file is what 1.x writes, with only the two paths of the programs replaced; the two of CHANGED have
+        a part more."""
         defaults = migration("v1_0_9.configure_fcitx5")
         keep = migration("20261105120000_keep_lotus_settings.migration")
         hook = HOOK.read_text(encoding="utf-8")
@@ -281,7 +298,6 @@ class FilesTests(unittest.TestCase):
         boot = migration("20261006090100_fix_lotus_boot_deadlock.migration")
         expected = {
             SOURCE: source_line.replace("%s", "noble") + "\n",
-            PROFILE: defaults.PROFILE_CONFIG,
             SKEL_ENVIRONMENT: defaults.ENVIRONMENT_CONFIG,
             SKEL_CONFIG: defaults.FCITX5_CONFIG,
             SKEL_LOTUS: defaults.LOTUS_CONFIG,
@@ -290,14 +306,24 @@ class FilesTests(unittest.TestCase):
             AUTOSTART_FCITX: written_by_hook(AUTOSTART_FCITX),
             AUTOSTART_LOTUS: written_by_hook(AUTOSTART_LOTUS).replace(OLD_LOGIN_PROGRAM, LOGIN_PROGRAM),
             CLASSICUI: migration("20261010120100_lighten_desktop_session.migration").FCITX_CLASSICUI_CONFIG,
-            LOGIN_PROGRAM: keep.LOGIN_HELPER_SCRIPT,
+            LOGIN_PROGRAM: keep.LOGIN_HELPER_SCRIPT.replace("set -eu\n", "set -eu\n\n" + self.login_programs_part(), 1),
             BOOT_PROGRAM: migration("20261130120100_lotus_server_without_reload.migration").LOTUS_SYSTEM_HELPER_SCRIPT,
             UNIT_FILE: boot.SYSTEM_ENABLE_SERVICE_CONFIG.replace(OLD_BOOT_PROGRAM, BOOT_PROGRAM),
         }
-        self.assertEqual(set(SHA256) - set(expected), {KEY})
+        self.assertEqual(set(SHA256) - set(expected), {KEY, PROFILE})
         for path, text in expected.items():
             with self.subTest(path=path):
                 self.assertEqual(shipped(path).decode("utf-8"), text)
+
+    @staticmethod
+    def login_programs_part() -> str:
+        """What the login program does before anything else: nothing while the computer is being converted."""
+        return re.search(r"^# While the computer is .*?^fi\n", shipped(LOGIN_PROGRAM).decode(), re.M | re.S)[0]
+
+    def test_profile_sets_what_1x_set(self) -> None:
+        """The seven lines of 1.x with their comments, now under a condition."""
+        part = re.search(r"; then\n(  export .*?)  # Not exported", shipped(PROFILE).decode(), re.S)[1]
+        self.assertEqual("#!/bin/sh\n" + textwrap.dedent(part), written_by_1x(PROFILE))
 
     def test_the_old_files_of_these_tests_are_the_isos(self) -> None:
         known = known_checksums()

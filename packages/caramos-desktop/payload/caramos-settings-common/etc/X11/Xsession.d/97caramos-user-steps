@@ -13,12 +13,17 @@
 # An account that asked for Linux Mint's look (caramos-restore-mint-look) gets it from the runner too, also when it is
 # up to date.
 # A runner that fails or hangs is stopped, and killed 5 seconds later if it ignores that; the login goes on.
+# A conversion leaves CaramOS Looks' mark of a new account (~/.config/caramos/look/first-run, first_look.py) in an
+# account that it gave CaramOS's new defaults. caramos-ota's 97caramos-look-first-login, which puts CaramOS's look on
+# a new account before the desktop starts, has run before the runner: it runs once more, so that the account starts as
+# the first account of a computer installed from the ISO does.
 # Without the package (this file outlives a removal: it is a conffile) nothing happens.
 _caramos_us_runner=/usr/lib/caramos/user-steps
 _caramos_us_steps=/usr/share/caramos/user-steps
 _caramos_us_accounts=/var/lib/caramos/accounts.json
 _caramos_us_journal=/var/lib/caramos/converting
 _caramos_us_mark=/run/caramos-convert/converted
+_caramos_us_look=/etc/X11/Xsession.d/97caramos-look-first-login
 if [ ! -e "$_caramos_us_journal" ] && [ ! -e "$_caramos_us_mark" ] && [ -x "$_caramos_us_runner" ]; then
   case "${XDG_CURRENT_DESKTOP:-}:${DESKTOP_SESSION:-}" in
     *[Cc]innamon*) _caramos_us_desktop=cinnamon ;;
@@ -86,10 +91,19 @@ if [ ! -e "$_caramos_us_journal" ] && [ ! -e "$_caramos_us_mark" ] && [ -x "$_ca
       esac
     fi
     if [ -n "$_caramos_us_go" ]; then
+      _caramos_us_asked=
+      if [ -e "${HOME-}/.config/caramos/look/first-run" ]; then
+        _caramos_us_asked=1
+      fi
       timeout -k 5 60 "$_caramos_us_runner" "$_caramos_us_desktop" </dev/null || true
+      if [ -z "$_caramos_us_asked" ] && [ -e "${HOME-}/.config/caramos/look/first-run" ] && \
+          [ -r "$_caramos_us_look" ]; then
+        . "$_caramos_us_look"
+      fi
     fi
   fi
 fi
-unset _caramos_us_runner _caramos_us_steps _caramos_us_accounts _caramos_us_journal _caramos_us_mark \
-  _caramos_us_desktop _caramos_us_latest _caramos_us_step _caramos_us_n _caramos_us_stamp _caramos_us_done \
-  _caramos_us_seen _caramos_us_key _caramos_us_value _caramos_us_rest _caramos_us_id _caramos_us_line _caramos_us_go
+unset _caramos_us_runner _caramos_us_steps _caramos_us_accounts _caramos_us_journal _caramos_us_mark _caramos_us_look \
+  _caramos_us_asked _caramos_us_desktop _caramos_us_latest _caramos_us_step _caramos_us_n _caramos_us_stamp \
+  _caramos_us_done _caramos_us_seen _caramos_us_key _caramos_us_value _caramos_us_rest _caramos_us_id _caramos_us_line \
+  _caramos_us_go

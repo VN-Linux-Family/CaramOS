@@ -417,7 +417,8 @@ class _Run:
 
         Two conversions at once would take each other's half copy for a finished one and reset what is in none. So a
         home that cannot be locked is not converted: the try counts, and the account stays as Mint made it. In every
-        case without a conversion the account goes on typing as it did (input_method.not_converted)."""
+        case without a conversion the account goes on typing as it did (input_method.not_converted). One that got
+        CaramOS's new defaults is asked to pick a look, as a new account is (first_look.py)."""
         tries = stamp.convert[1] if stamp.convert is not None and stamp.convert[0] == accounts.id else 0
         given_up, reset = tries >= MAX_TRIES, False
         if given_up:
@@ -454,6 +455,12 @@ class _Run:
         self._end_conversion(stamp, accounts.id, at_latest=at_latest, reset=reset)
         if not given_up:
             self.log("user-steps: converted")
+        if reset:
+            # After the stamp: a mark before it would put the look on at the next login, and a try after that would
+            # reset it again.
+            from .first_look import invite
+
+            invite(session, self.root)
 
     def _shows_a_look(self, session: Session) -> bool:
         """Also when that cannot be told, for then ~/.config/caramos/look/active.json at least names a look."""

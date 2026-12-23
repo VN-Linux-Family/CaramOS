@@ -1,0 +1,72 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS: the name of the desktop for a session that was started without one. LightDM sets DESKTOP_SESSION; xrdp's
+# startwm.sh runs /etc/X11/Xsession with neither DESKTOP_SESSION nor XDG_CURRENT_DESKTOP, and then the snippets that
+# follow do not know the desktop: 97caramos-user-steps does not convert or update the account, 62caramos-xfce-defaults
+# leaves Xfce's own panel, caramos-ota's 97caramos-look-first-login puts no look on a new account.
+# Only when both are empty, it sets DESKTOP_SESSION as LightDM would (cinnamon, xfce), from what the session is going
+# to start: 50x11-common_determine-startup has put that into $STARTUP. That is x-session-manager (the program its link
+# leads to), the person's ~/.xsession or ~/.Xsession (the first line that names a desktop, or ~/.Xclients when it runs
+# that), or a program a display manager named. Before 60x11-common_xdg_path, which adds the folders of the desktop.
+# Any other desktop, and every session that has a name already, gets nothing. Xsession runs under set -e: nothing here
+# may fail, and only shell builtins run, but for one readlink.
+_caramos_ds_manager=/usr/bin/x-session-manager
+if [ -z "${DESKTOP_SESSION:-}" ] && [ -z "${XDG_CURRENT_DESKTOP:-}" ] && [ -n "${STARTUP:-}" ]; then
+  _caramos_ds_name=
+  _caramos_ds_file=
+  case $STARTUP in
+    x-session-manager | "$_caramos_ds_manager")
+      _caramos_ds_name=$(readlink -f "$_caramos_ds_manager" 2>/dev/null) || _caramos_ds_name= ;;
+    *' '*)
+      # "sh ~/.xsession" (a script that cannot be run by itself), or a program with its arguments.
+      _caramos_ds_file=${STARTUP##* } ;;
+    *)
+      _caramos_ds_file=$STARTUP ;;
+  esac
+  if [ -n "$_caramos_ds_file" ]; then
+    case $_caramos_ds_file in
+      "${HOME:-/nonexistent}"/*)
+        # The person's own script: its lines, comments left out, at most 200 of them and of ~/.Xclients.
+        _caramos_ds_count=0
+        _caramos_ds_more=
+        for _caramos_ds_read in "$_caramos_ds_file" next; do
+          if [ "$_caramos_ds_read" = next ]; then
+            [ -n "$_caramos_ds_more" ] || break
+            _caramos_ds_read=$HOME/.Xclients
+          fi
+          if [ -f "$_caramos_ds_read" ] && [ -r "$_caramos_ds_read" ]; then
+            if while IFS= read -r _caramos_ds_line || [ -n "$_caramos_ds_line" ]; do
+                _caramos_ds_count=$((_caramos_ds_count + 1))
+                [ "$_caramos_ds_count" -le 200 ] || break
+                case $_caramos_ds_line in
+                  '#'* | *[[:space:]]'#'*) _caramos_ds_line=${_caramos_ds_line%%#*} ;;
+                esac
+                case $_caramos_ds_line in
+                  *cinnamon*)
+                    _caramos_ds_name=cinnamon
+                    break ;;
+                  *xfce*)
+                    _caramos_ds_name=xfce
+                    break ;;
+                  *.Xclients*) _caramos_ds_more=1 ;;
+                esac
+                _caramos_ds_line=
+              done 2>/dev/null <"$_caramos_ds_read"; then :; fi
+          fi
+          [ -z "$_caramos_ds_name" ] || break
+        done
+        ;;
+      *)
+        _caramos_ds_name=$STARTUP ;;
+    esac
+  fi
+  case ${_caramos_ds_name##*/} in
+    *cinnamon*)
+      DESKTOP_SESSION=cinnamon
+      export DESKTOP_SESSION ;;
+    *xfce*)
+      DESKTOP_SESSION=xfce
+      export DESKTOP_SESSION ;;
+  esac
+fi
+unset _caramos_ds_manager _caramos_ds_name _caramos_ds_file _caramos_ds_count _caramos_ds_more _caramos_ds_read \
+  _caramos_ds_line

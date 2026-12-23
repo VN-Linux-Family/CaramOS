@@ -25,7 +25,8 @@ itself is never written through a link. Links inside the saved folders are saved
 A home kept from an earlier CaramOS can show a look of CaramOS Looks; since 1.6.0 every new account has one. Such an
 account is saved, but nothing is reset: its panel, its theme and the stylesheet that Looks' extension loads belong
 together, and a reset would take away only the first two. The steps bring it up to date from the next login on. Like
-them, the conversion never writes in ~/.config/caramos/look.
+them, the conversion never writes in ~/.config/caramos/look. Only the runner does, after it: the mark of a new account,
+which asks for a look (first_look.py).
 """
 
 from __future__ import annotations
@@ -42,7 +43,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from . import input_method
+from . import first_look, input_method
 from .session import LOOK_ACTIVE, USER_ONLY_PROFILE, XFCONF_FOLDER, Session
 from .stamp import ID_RE, locked, read_regular, remove, state_folder, sync_folder, sync_tree, write_new
 
@@ -130,7 +131,8 @@ def places(session: Session) -> list[Path]:
     config = session.config_home
     folders = [config / DCONF_DATABASE.parent, config / XFCONF_FOLDER]
     entries = [config / SPICES, config / PANEL, session.home.joinpath(*SAVED_IN), session.home / MINT_LOOK,
-               session.home / NO_MINT_WELCOME, state_folder(session.home, session.environ), *input_method.places(session)]
+               session.home / NO_MINT_WELCOME, state_folder(session.home, session.environ), *input_method.places(session),
+               *first_look.places(session)]
     return ([Path(os.path.realpath(folder)) for folder in folders]
             + [Path(os.path.realpath(entry.parent), entry.name) for entry in entries])
 

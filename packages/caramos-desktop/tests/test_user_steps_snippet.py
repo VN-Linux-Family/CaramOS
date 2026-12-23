@@ -368,8 +368,8 @@ class OrderTests(unittest.TestCase):
             for name, deb in (("common", common[0]), ("ota", ota_deb())):
                 subprocess.run(["dpkg-deb", "-x", str(deb), str(tmp / name)], check=True)
             ours = sorted(p.name for p in (tmp / "common/etc/X11/Xsession.d").iterdir())
-            self.assertEqual(["60caramos-prime-gtk-visuals", "69caramos-restore-input-method", "97caramos-user-steps",
-                              "98caramos-input-method"], ours)
+            self.assertEqual(["55caramos-desktop-session", "60caramos-prime-gtk-visuals", "69caramos-restore-input-method",
+                              "97caramos-user-steps", "98caramos-input-method"], ours)
             ota_hooks = sorted((tmp / "ota/etc/X11/Xsession.d").iterdir())
             names = [p.name for p in ota_hooks]
             self.assertIn("96caramos-login-actions", names)

@@ -24,7 +24,7 @@ from fakepkg import make_deb, recomposed, repacked, usurper
 from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_strace
 from realfiles import FORMS, PRISTINE, STAND_IN_SHA256, apply_patch, form_bytes, with_blocks
 from test_divert import copy_of, frozen_points
-from test_patches import watching_points
+from test_patches import watching_points, without_patches_sums
 from test_seed_in_fakeroot import deb_of
 
 PACKAGE = "caramos-settings-cinnamon"
@@ -414,6 +414,7 @@ class LaterVersionTests(CinnamonCase):
         """Every name in alphabetical order, with its files in the order in which they are written."""
         sum_, _, text = root.read(self.RECORD).partition("\n")
         self.assertEqual(sum_, md5(text.encode()))
+        text = without_patches_sums(text)
         expected = [
             f"{name} patched {path} .real"
             for name in sorted(NAMES)

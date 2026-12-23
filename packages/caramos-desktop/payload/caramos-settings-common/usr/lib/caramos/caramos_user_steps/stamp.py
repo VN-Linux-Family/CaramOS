@@ -11,9 +11,11 @@ make a converted account look unconverted.
 from __future__ import annotations
 
 import errno
+import fcntl
 import os
 import re
 import stat
+import struct
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -28,6 +30,9 @@ ID_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z-]{0,63}$")
 # The temporary file of write_file: .<name>.caramos-new-<process>.
 TEMPORARY_RE = re.compile(r"^\..+\.caramos-new-[0-9]+$")
 MAX_BYTES = 64 * 1024
+# ioctl_iflags(2): what `chattr +i` and `chattr +a` set. Such a file cannot be deleted, whatever its folder allows.
+FS_IOC_GETFLAGS = 0x80086601
+LOCKED_FLAGS = 0x10 | 0x20
 
 
 @dataclass(frozen=True)
@@ -137,9 +142,25 @@ def sync_folder(folder: Path) -> None:
         os.close(descriptor)
 
 
-def write_new(path: Path, data: bytes, mode: int = 0o600) -> None:
+def locked(path: Path) -> bool:
+    """Whether `chattr +i` or `+a` keeps this file or folder. A link has no such flags, nor has every file system."""
+    try:
+        descriptor = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError:
+        return False  # a link or a socket; what cannot be read stops the save
+    try:
+        # The kernel writes an int, though the number of the call says long.
+        flags = fcntl.ioctl(descriptor, FS_IOC_GETFLAGS, bytes(8))
+        return bool(struct.unpack_from("i", flags)[0] & LOCKED_FLAGS)
+    except OSError:
+        return False
+    finally:
+        os.close(descriptor)
+
+
+def write_new(path: Path, data: bytes, mode: int = 0o600, *, sync: bool = True) -> None:
     """`data` in a new file at `path`, synced (its folder is not), made with `mode` and never wider than 0600 while it is
-    written. On an error nothing is left of it."""
+    written. On an error nothing is left of it. With `sync=False` the caller syncs it before anything relies on it."""
     descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
     try:
         try:
@@ -148,7 +169,8 @@ def write_new(path: Path, data: bytes, mode: int = 0o600) -> None:
                 view = view[os.write(descriptor, view):]
             if mode != 0o600:
                 os.fchmod(descriptor, mode)
-            os.fsync(descriptor)
+            if sync:
+                os.fsync(descriptor)
         finally:
             os.close(descriptor)
     except BaseException:

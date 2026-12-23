@@ -8,7 +8,7 @@
    0600. An account that never logged in has nothing to save and gets no copy.
 2. Reset what CaramOS ships a default for, so that the default applies, and remove the two folders. What CaramOS says
    nothing about stays. Without a finished copy this part never starts, nor when something is in a folder that the
-   account cannot write in: a conversion that cannot be finished changes nothing.
+   account cannot write in, or was locked with chattr: a conversion that cannot be finished changes nothing.
 3. Lotus takes the place of the person's own input method, unless they type another language (input_method.py).
 
 Whose copy it is, the id of accounts.json tells, never a time. A finished copy with this id is kept as it is: a second
@@ -16,6 +16,7 @@ run, after a first one that was cut, finds settings that are half reset. A copy 
 Between two tries the person works in the account and may set something, which the next try resets. So each try saves
 again; what is in none of this conversion's copies yet is kept as `before-caramos.<id>` (`.1`, `.2` when that name is
 taken) before anything is reset. That is at most one more copy for each try after the first, and the tries end (main.py).
+The new copy is compared before it is synced: on a slow disk the sync takes the time that the resets need.
 
 Links: ~/.config may be a link to another folder of the home (dotfiles). When it leads out of the home, the account is
 not converted: its settings may belong to another system too, and nothing outside the home is ever changed. The copy
@@ -29,6 +30,7 @@ them, the conversion never writes in ~/.config/caramos/look.
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import shutil
@@ -42,7 +44,7 @@ from pathlib import Path
 
 from . import input_method
 from .session import LOOK_ACTIVE, USER_ONLY_PROFILE, XFCONF_FOLDER, Session
-from .stamp import ID_RE, read_regular, sync_folder, write_new
+from .stamp import ID_RE, locked, read_regular, sync_folder, write_new
 
 SAVED = "before-caramos"
 SAVED_IN = (".local", "share", "caramos")
@@ -196,17 +198,24 @@ def _check_places(session: Session) -> None:
 
 def _check_removable(session: Session, keys: DefaultKeys) -> None:
     """Whether everything that _apply removes, and dconf's database, which each reset replaces, can be: that takes the
-    right to write in the folder it is in, and in every folder below it that holds something. Only asked, not tried."""
+    right to write in the folder it is in, and in every folder below it that holds something, and no lock (chattr) on
+    any of it. Only asked, not tried."""
     for relative in (DCONF_DATABASE, SPICES, PANEL, *(XFCONF_FOLDER / f"{channel}.xml" for channel in keys.channels)):
         path = session.config_home / relative
         if not os.path.lexists(path):
             continue
-        folders = [path.parent]
+        folders, entries = [path.parent], [path.parent, path]
         if path.is_dir() and not path.is_symlink():
-            folders += [Path(folder) for folder, below, files in os.walk(path, onerror=_raise) if below or files]
+            for folder, below, files in os.walk(path, onerror=_raise):
+                if below or files:
+                    folders.append(Path(folder))
+                entries += [Path(folder, name) for name in below + files]
         for folder in folders:
             if not os.access(folder, os.W_OK | os.X_OK):
                 raise ConversionError(f"{folder} cannot be written in, the account's settings stay as they are")
+        for entry in entries:
+            if locked(entry):
+                raise ConversionError(f"{entry} is locked (chattr), the account's settings stay as they are")
 
 
 def _raise(error: OSError) -> None:
@@ -225,9 +234,9 @@ def _save(session: Session, accounts_id: str, root: Path, check_time: Callable[[
     os.mkdir(temporary, 0o700)
     try:
         config = session.config_home
-        write_new(temporary / DUMP, _dump(session, root).encode("utf-8", "surrogateescape"))
+        write_new(temporary / DUMP, _dump(session, root).encode("utf-8", "surrogateescape"), sync=False)
         if (config / DCONF_DATABASE).exists():
-            write_new(temporary / DATABASE, _content(config / DCONF_DATABASE, follow=True))
+            write_new(temporary / DATABASE, _content(config / DCONF_DATABASE, follow=True), sync=False)
         _save_channels(config / XFCONF_FOLDER, temporary / "xfconf", check_time)
         for source, name in ((SPICES, "spices"), (PANEL, "panel")):
             if os.path.lexists(config / source):
@@ -241,13 +250,12 @@ def _save(session: Session, accounts_id: str, root: Path, check_time: Callable[[
             "desktop": session.desktop,
             "input_method": types_with,
         }
-        write_new(temporary / INFO, (json.dumps(info, indent=1) + "\n").encode("utf-8"))
-        # With everything made in it. The files and the folders in it are synced already.
-        sync_folder(temporary)
+        write_new(temporary / INFO, (json.dumps(info, indent=1) + "\n").encode("utf-8"), sync=False)
         if any(_holds(copy, temporary) for copy in copies):
             target = None
             shutil.rmtree(temporary)
         else:
+            _sync_tree(temporary, check_time)
             target = _free(saved, accounts_id) if copies else saved
             if target == saved and os.path.lexists(saved):
                 _move_aside(session, saved)
@@ -261,6 +269,23 @@ def _save(session: Session, accounts_id: str, root: Path, check_time: Callable[[
         session.log("convert: the settings are saved already")
     else:
         session.log(f"convert: saved the settings in ~/{'/'.join(SAVED_IN)}/{target.name}")
+
+
+def _sync_tree(folder: Path, check_time: Callable[[], None]) -> None:
+    """Every file and folder of the new copy, before it gets its name."""
+    for name in sorted(os.listdir(folder)):
+        path = folder / name
+        mode = os.lstat(path).st_mode
+        if stat.S_ISDIR(mode):
+            _sync_tree(path, check_time)
+        elif stat.S_ISREG(mode):
+            check_time()
+            descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+            try:
+                os.fsync(descriptor)
+            finally:
+                os.close(descriptor)
+    sync_folder(folder)
 
 
 def _holds(copy: Path, new: Path) -> bool:
@@ -311,13 +336,19 @@ def _own_folder(home: Path) -> Path:
 
 
 def _saved_id(saved: Path) -> str | None:
-    """The id in info.json of a copy; None when there is no copy, or none that says which one it is."""
+    """The id in info.json of a copy; None when there is no copy, or none that says which one it is. A disk or a server
+    that does not give the file is an error, which ends this try: a finished copy must not pass for a foreign one."""
     if saved.is_symlink():
         return None
     try:
         info = json.loads(read_regular(saved / INFO, 1 << 16, follow=False))
-    except (OSError, ValueError):
+    except ValueError:
         return None
+    except OSError as error:
+        # Not there, a link or a socket; without a number: read_regular's, for a folder or a FIFO.
+        if error.errno in (None, errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ENXIO):
+            return None
+        raise
     ident = info.get("id") if isinstance(info, dict) else None
     return ident if isinstance(ident, str) and ID_RE.match(ident) else None
 
@@ -367,8 +398,7 @@ def _save_channels(source: Path, target: Path, check_time: Callable[[], None]) -
         check_time()
         # A channel file that is a link is saved with its content: xfconfd may write through it.
         if (source / name).exists():
-            write_new(target / name, _content(source / name, follow=True))
-    sync_folder(target)
+            write_new(target / name, _content(source / name, follow=True), sync=False)
 
 
 def _copy(source: Path, target: Path, check_time: Callable[[], None]) -> None:
@@ -381,9 +411,8 @@ def _copy(source: Path, target: Path, check_time: Callable[[], None]) -> None:
         os.mkdir(target, 0o700)
         for name in sorted(os.listdir(source)):
             _copy(source / name, target / name, check_time)
-        sync_folder(target)
     elif stat.S_ISREG(mode):
-        write_new(target, _content(source, follow=False))
+        write_new(target, _content(source, follow=False), sync=False)
 
 
 def _content(path: Path, *, follow: bool) -> bytes:
@@ -423,7 +452,11 @@ def _apply(session: Session, keys: DefaultKeys, root: Path, check_time: Callable
             refused.append(channel)
             continue
         # xfconfd does this too, at once or seconds later: a power cut before that would bring Mint's values back.
-        file.unlink(missing_ok=True)
+        try:
+            file.unlink(missing_ok=True)
+        except OSError:
+            refused.append(channel)
+            continue
         sync_folder(file.parent)
     if refused:
         # Before the folders: they go once, in the run that finishes, and not again after each further try.

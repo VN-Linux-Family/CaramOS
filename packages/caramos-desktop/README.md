@@ -71,7 +71,7 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | Patch another package's file | `<area>.patches`: `<name> <target path> <owner> [local:.distrib]`, and `patches/<name>/<series>/<file name>.patch`, `<series>` the major.minor of the owner's version (`6.6`) | The original moves to `<target path>.real` (or keeps the `.distrib` of an old local diversion), and the patched file is built again at every update of the owner. Lines with the same `<name>` are applied together or not at all and have one owner, without alternatives; list first the file that the others call. `Depends: patch` and the triggers are added by the tool. |
 | Undo older forms of a patch on 1.x machines | Next to the patch: `<file name>.1x-<id>.patch`, a diff from the owner's file to the form found; or `<file name>.1x-blocks`, one line `<sha256>  <where it is found>` for each form whose changes are all lines from a `CARAMOS_<WORD>_START` to a `CARAMOS_<WORD>_END`, the checksum being that of those lines | The file goes back to the owner's bytes, checked against dpkg's record, before it is patched. |
 | Make another package's file disappear | `<area>.hide`: `<target path> <owner> [local:.distrib]` | Moved to `<target path>.distrib`, with nothing in its place, also after the owner's updates. |
-| Put an own file in the place of another package's | `<area>.replace`: `<target path> <owner> <path of the own file> [local:.distrib]`; ship the own file at a path of its own, which stays the same in every later version | The original moves to `<target path>.distrib` and gets its owner's content back; the target becomes a relative link to the own file. If the own file does not exist, nothing changes. |
+| Put an own file in the place of another package's | `<area>.replace`: `<target path> <owner> <path of the own file> [local:.distrib]`; ship the own file at a path of its own, which stays the same in every later version, and add a row for it to `data/own-files.tsv` (the build prints the row when it is missing) | The original moves to `<target path>.distrib` and gets its owner's content back; the target becomes a relative link to the own file. If the own file does not exist, nothing changes. |
 | Put another package's original back | `<area>.originals`: `<target path> <owner>`, and reference copies at `/usr/share/caramos/originals/<Mint release>/<target path>` | Done by the postinst, when the drop-ins that replace the edit are in place. |
 | Take back one line CaramOS wrote into a file that a person or the installer may have edited | `<area>.line-back`: `<target path>TAB<the line now>TAB<the line to write>` | Only on the first install, and only when the file has exactly one such line. |
 | Fix a value in existing accounts | `payload/caramos-settings-common/usr/share/caramos/user-steps/<NNNN>-<scope>-<name>.py`, `<scope>` one of `all`, `cinnamon`, `xfce`; the number unique in the whole source | Run once per account. Every step ships in `caramos-settings-common`, so that a machine with both desktops runs both. One of its first 20 lines is `# migration: <id>`, the migration of `caramos-ota` that has made the same change in **every** account of a 1.x computer, or `# migration: none` when there is none, when it changed only some accounts, or when its manifest has `desktops` (the other desktop records it as done without running it). The handover to the packages reads it: in the accounts of such a computer the steps run from the first one whose migration did not run there, or that says `none`. |
@@ -81,6 +81,34 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | A default of a setting with a schema (`gsettings`) | `gschema/<NN>-<name>.override`: `[schema]` or `[schema:DESKTOP]`, then `key=value`; and a row for each key and each desktop where it changes something in `tests/data/effective-defaults/<NN>-<name>.tsv` | `tools/join_schemas.py` joins the fragments into `zz_caramos.gschema.override` of `caramos-settings-common`, which wins over Mint's. A key that two fragments set stops the build, and `tests/test_names_exist.py` is red when a theme, picture, font, logo or program that a fragment names does not exist. When a Linux Mint account is converted, each key counts as shipped on every desktop, also one in a `[schema:DESKTOP]` group: the person's own value is saved and reset there too. |
 | Vendored files | `debian/copyright.d/<NN>-<area>`: DEP-5 stanzas | Added to the `copyright` file of every binary package. |
 | Say which old files may be deleted | `data/leftovers/<NN>-<area>.txt`: `<target path>`, two spaces, `#` and the reason | [data/leftovers/README](data/leftovers/README). |
+
+Four examples, all in the source today:
+
+- **A file in `/etc`.** `payload/caramos-settings-common/etc/dconf/profile/user` is all there is to write. On a computer
+  of 1.x the file is there already: with a content that `data/known-checksums.tsv` has for this path it is replaced
+  (`adopt: took over /etc/dconf/profile/user`), else it stays (`adopt: kept user file ...`). When CaramOS once wrote a
+  content that has no row, `tools/build/adoption/adoption_tables.py --write` adds it; nobody writes rows by hand.
+- **A patch.** The order of the icons in Cinnamon's tray: the line
+  `tray-order /usr/share/cinnamon/applets/systray@cinnamon.org/applet.js cinnamon-common` in
+  `debian/caramos-settings-cinnamon.d/20-code.patches`, and `patches/tray-order/6.6/applet.js.patch`, a unified diff from
+  the file of Cinnamon 6.6 to ours. Next to it `applet.js.1x-a0b92d13.patch` leads back from what 1.x left there. For
+  Cinnamon 6.8 add `patches/tray-order/6.8/applet.js.patch`, only when the one of 6.6 no longer fits.
+- **A `replace` line.** The Start menu's "Uninstall" asks first:
+  `/usr/bin/mint-remove-application mint-common /usr/libexec/caramos/mint-remove-application local:.distrib` in
+  `debian/caramos-settings-common.d/50-menu.replace`, the program at
+  `payload/caramos-settings-common/usr/libexec/caramos/mint-remove-application`, and its row in `data/own-files.tsv`.
+  `local:.distrib`, because a migration of 1.x had diverted the path. Linux Mint's program stays at
+  `/usr/bin/mint-remove-application.distrib`, where ours calls it.
+- **A step.** `payload/caramos-settings-common/usr/share/caramos/user-steps/0001-cinnamon-wallpaper-collection.py`: the
+  line `# migration: none`, and `def run(session)`, which changes one value, and only while it is still Linux Mint's.
+  The next step is `0002-...`. `session` is described in S9 of `plan-phase-2b.md`; for a value that CaramOS itself had
+  set, `session.follow_dconf(path)` is the whole step.
+
+**The input method's old programs are listed twice.** When `data/known-checksums.tsv` gets a new row for
+`/usr/local/bin/caramos-fcitx5-lotus-enable` or `/usr/local/sbin/caramos-fcitx5-lotus-system-enable` (an older ISO was
+read), its checksum also goes into `login_known` or `boot_known` in
+`debian/caramos-settings-common.d/35-input-method.preinst`. Without it a program that CaramOS wrote counts as one that a
+person changed. `tests/test_input_method.py` is red until both have it.
 
 A file that has to be made at build time comes from a build step: an executable `debian/build.d/<NN>-<name>` that
 `debian/rules` runs in the package folder, before `dh_install`, in the order of the names. It writes into
@@ -98,9 +126,11 @@ that one of its lines names.
 
 Two rules for a later version of a `.replace` line, and two for every diverted path:
 
-- **Ship the own file one version longer than its line.** dpkg deletes the files that the new version no longer has when
+- **Ship the own file for as long as its row stands in `data/own-files.tsv`,** also when the line has gone: write the
+  first version without the line in the row's last column. dpkg deletes the files that the new version no longer has when
   it unpacks it, and the scripts take the link away only when it is configured. In between, and for as long as that
-  fails, the link of a file that went together with its line leads nowhere.
+  fails, the link would lead nowhere; and a computer that was off for weeks skips versions. The row and the file go
+  together, when no computer has a version with the line any more. The build stops when a row or its file is missing.
 - **A line that moves to another of our packages needs a new version of the receiving one** after the giving one has let
   go. Until then the receiving one logs `divert: <path> is already diverted by <the old package>, left alone`.
 - What a person puts at a hidden path or in the place of our link, or had at `<target path>.distrib`, goes to
@@ -164,16 +194,17 @@ into `caramos-settings-common` as well, or it stays out.
 | | `install`, `upgrade` | adoption of each shipped `/etc` file |
 | | any | the fragments, then debhelper's part |
 | postinst | `configure` | the end of the adoption |
-| | `configure`, `abort-remove` | undoing diversions that no line names any more, then `.hide` and `.replace` |
+| | `configure`, `abort-remove` | giving back the patched files of each name whose lines or patches this version changed or dropped; undoing diversions that no line names any more; then `.hide` and `.replace` |
 | | `configure` | `.originals`, `.line-back`, the dconf flag |
 | | `configure`, `triggered`, `abort-remove`, `abort-deconfigure`, `abort-upgrade` | `.patches` |
 | | any | the fragments, then debhelper's part |
 | prerm | any | debhelper's part, then the fragments |
-| | `remove` | for each `.patches` name, keeping its files together when one of them has to stay patched; undoing every diversion, the last line first |
+| | `remove` | giving the files of each `.patches` name back together, or keeping them together when one has to stay patched; undoing every diversion, the last line first |
 | postrm | any | debhelper's part |
-| | `remove`, `purge` | the dconf flag |
+| | `remove`, `purge`, `disappear` | the dconf flag |
+| | `disappear` | what the last row does: another package has taken all files of this one, and dpkg ran no prerm |
 | | any | the fragments |
-| | `remove`, `purge`, `abort-install`, `abort-upgrade` | putting an adopted file back that was not replaced |
+| | `remove`, `purge`, `disappear`, `abort-install`, `abort-upgrade` | putting an adopted file back that was not replaced |
 | | `remove`, `purge`, `abort-install` | deleting the `.caramos-new` that a kill can leave next to a target of `.originals` or `.line-back`; the diversions once more: dpkg runs no prerm for a package that was never configured |
 
 The dconf flag, for a package with files under `/etc/dconf/db/`, asks caramos-ota's service to run `dconf update` at the
@@ -246,23 +277,37 @@ happens to a name:
   a patched file that is frozen they stay patched, all of the same old version, also when our package is removed
   (`patch: <name> stays patched, <path> cannot be changed`). When the person has taken the lock away, or the other
   diversion is gone, nothing happens by itself: the name is tried again when one of our triggers fires, at the next
-  update of an owner whose files are still diverted, or at our own next version.
+  update of an owner whose files are still diverted, or at our own next version. A file that was locked while the
+  owners' files were in use does not hold the others.
 - **A diverted file is damaged**, by a power cut, or somebody deleted it before our package was removed (`patch: waiting
   for <name>, <file> is damaged`): all files of the name keep their content, also when our package is removed, because
   one that goes back alone could leave the others calling what it no longer has. The owner's next update brings clean
-  files.
+  files. With a folder in the place of the diverted file the line is `patch: <name> stays patched, <file> is a folder`.
+- **A new version of ours drops or changes the name** (other lines, or other patches: the record in
+  `/var/lib/caramos/patches/<package>` has the md5 of a name's patches): its files go back to their owner first, all of
+  them, then the new version starts. When one of them is damaged or frozen, the whole name waits as above. It then goes
+  back at the owner's next update; but when the new version has no `.patches` line for any file of that owner, dpkg does
+  not tell us of the update, and the old patched files stay next to the owner's newer ones until our own next version.
 
 A patched file is ours: what a person changes in it does not last. It is gone, without a log line, when the owner's or
 our next update builds the file again, or when our package is removed. An edit made before our package came is kept, and
 the name waits.
 
-`tests/test_divert.py` and `tests/test_patches.py` kill dpkg before every command of `lib/divert.sh` and
-`lib/patches.sh` that changes a file, and let each of them fail, over installs, updates and removals: 18 and 9 such
-sweeps. `make test` runs seven and three of them. `CARAMOS_SWEEPS=all` runs them all, which takes more than half an hour
+`tests/test_divert.py` and `tests/test_patches.py` kill dpkg before every command of `lib/divert.sh`,
+`lib/patches.sh` and `lib/patched.sh` that changes a file, and let each of them fail, over installs, updates and
+removals. `make test` runs a third of these sweeps. `CARAMOS_SWEEPS=all` runs them all, which takes more than half an hour
 of processor time; the workflow `diversion-sweeps.yml` does that when the libraries or their tests change, and fails
 when one is skipped. `tests/test_identity.py` does the same with the built `caramos-branding` and `caramos-ota`: after
 every kill the files with the system's name are read. Three of its sweeps are in `make test`; the others need the
 packages first (`make test-debs`).
+
+`tests/test_machinery.py` walks the whole way once: both editions installed, upgraded to the next test build and purged,
+and a computer of 1.x (the files of the 1.5.4 images, from `tools/build/adoption/iso-seeds.tar.xz`) through an
+installation, an update of every owner, an upgrade, a removal and a purge. At the end every file is its owner's newest.
+
+A dpkg call of these tests ends after 300 seconds, and so does the test. On a disk that other jobs keep busy an honest
+call can take that long, because every file is synced: set `TMPDIR` to a folder in memory, or raise the limit with
+`CARAMOS_CALL_LIMIT=<seconds>`. A script that leaves a process running fails its call too.
 
 `tests/test_apt_repair.py` runs caramos-ota's daily check against the real `apt-get` and dpkg on a computer whose power
 went off in the middle of an install, without root and without network (`tests/apt_root.py`: apt's requests to any host

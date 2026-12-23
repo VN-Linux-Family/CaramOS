@@ -287,6 +287,7 @@ class DesktopToTheTestPpa(Recipe):
         # gpg asks for the passphrase on $GPG_TTY; without it: "Inappropriate ioctl for device".
         self.assert_sent(*self.run_make("upload-test", "N=3", typed=""), TEST_PPA, self.changes)
         self.assertEqual((self.notes / "debsign.gpg-tty").read_text(), self.terminal)
+        (self.home / ".cache/caramos-release/sent").unlink()  # else: this number was sent a moment ago
         self.assert_sent(*self.run_make("upload-test", "N=3"), TEST_PPA, self.changes)
         self.assertEqual((self.notes / "debsign.gpg-tty").read_text(), "unset")
 

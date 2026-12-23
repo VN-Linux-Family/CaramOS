@@ -115,7 +115,7 @@ def superseded(failed_at: Any, state: dict[str, Any]) -> bool:
 def waiting(update_info: dict[str, Any] | None, state: dict[str, Any] | None = None, *,
             now: datetime | None = None) -> tuple[str, str]:
     """(reason, detail): why automatic updates did not install this update (auto_update.REASONS), and the detail that
-    the Update Center words it with (plan 4b Task 3: the drive and MB of disk, the packages of held; "" before it).
+    the Update Center words it with (the drive and MB of disk, the packages of held; "" when there is none).
     ("", "") when they did not try. With automatic updates off only a wait for its turn (WAITS_ITS_TURN) is answered,
     while its record stands (_turn_record_stands): the check records it there so that the login opens nothing for it
     (H14 of plan 4b)."""
@@ -389,8 +389,7 @@ TRIES_AGAIN_BY_ITSELF = frozenset({auto_update.METERED, auto_update.BATTERY, aut
                                    auto_update.OTA_BUSY, auto_update.IN_USE, auto_update.NO_NETWORK,
                                    auto_update.TIME_LIMIT})
 # Waiting for its turn in the rollout, or for packages that are not ready: also by itself, and never worth a notice.
-WAITS_ITS_TURN = frozenset({auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE, auto_update.NOT_PUBLISHED,
-                            auto_update.NOT_DOWNLOADED})
+WAITS_ITS_TURN = auto_update.WAITS_ITS_TURN
 # With automatic updates off, such a wait counts until a check that ended more than this after it (_turn_record_stands).
 TURN_RECORD_LAG = timedelta(hours=3)
 # A moment further ahead than this lies in the future. Less is a clock that was ahead when it was written: Windows on
@@ -434,12 +433,11 @@ def _turn_record_stands(at: Any, last_check: Any, now: datetime | None = None) -
     """With automatic updates off, a wait for its turn that was recorded at `at` still holds: no check since then has
     left the record as it was.
 
-    The daily check writes last_check into the same state.json, and then the record: plan 4b Task 3 writes it anew, with
-    a new `at`, at every daily check while the wait lasts, and nothing once the turn has come. So a last_check more than
-    TURN_RECORD_LAG newer than `at` found the turn. The days since do not count: after a weekend or a holiday the record
-    of the last day the computer was on is the newest there is, and the login comes before the check. (The check of an
-    Update Center that somebody opens writes last_check only: when it runs later than that after the daily one, the
-    next login offers the update too.)
+    Every check writes last_check into the same state.json, and then the record: auto_update.record_turn() writes it
+    anew, with a new `at`, at every check while the wait lasts, also at that of an Update Center that somebody opens,
+    and nothing once the turn has come. So a last_check more than TURN_RECORD_LAG newer than `at` found the turn. The
+    days since do not count: after a weekend or a holiday the record of the last day the computer was on is the newest
+    there is, and the login comes before the check.
 
     False when one of the two is missing, cannot be read, or lies in the future (CLOCK_AHEAD): the update is then
     offered as any other."""

@@ -83,6 +83,15 @@ class ReadTests(LayerCase):
         self.gone("home/a/Documents")
         self.assertEqual({f"/home/a/Documents{more}": REMOVED for more in ("", "/x", "/x/thesis.odt")}, self.kinds())
 
+    def test_the_copy_is_not_looked_for_in_a_folder_that_is_gone(self) -> None:
+        """The purge takes the cache away, and the copy of the whole computer stands in it."""
+        self.on_the_computer("var/cache/caramos-convert/archives/a.deb")
+        self.on_the_computer("var/cache/caramos-convert/rehearsal/stage/copy/usr/bin/a")
+        self.gone("var/cache/caramos-convert")
+        layer = Layer(Path("/"), self.lower, self.upper, Path("/var/cache/caramos-convert/rehearsal"))
+        self.assertEqual({f"/var/cache/caramos-convert{more}": REMOVED for more in ("", "/archives", "/archives/a.deb")},
+                         {str(change.path): change.kind for change in changes.read(layer)})
+
     def test_a_folder_that_was_made_anew_hides_the_old_one(self) -> None:
         self.on_the_computer("home/a/panel/old")
         self.on_the_computer("home/a/panel/both")
@@ -277,7 +286,9 @@ class SystemTests(LayerCase):
         for name in ("etc/ld.so.cache", "etc/passwd", "etc/passwd-", "boot/initrd.img-6.8.0-51-generic", "boot/grub/grub.cfg",
                      "usr/share/icons/Mint-Y/icon-theme.cache", "var/log/dpkg.log", "var/cache/ldconfig/aux-cache",
                      "etc/systemd/system/multi-user.target.wants/a.service", "etc/dconf/db/local",
-                     "var/lib/dkms/nvidia/580/6.8.0/x86_64/log/make.log", "usr/lib/python3/dist-packages/a/__pycache__/b.pyc"):
+                     "var/lib/dkms/nvidia/580/6.8.0/x86_64/log/make.log", "usr/lib/python3/dist-packages/a/__pycache__/b.pyc",
+                     "usr/libexec/warpinator/google/__pycache__/c.pyc", "usr/share/applications/mimeapps.list",
+                     "usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth"):
             self.on_the_computer(name)
             self.on_the_copy(name)
         self.assertEqual([], self.not_allowed())

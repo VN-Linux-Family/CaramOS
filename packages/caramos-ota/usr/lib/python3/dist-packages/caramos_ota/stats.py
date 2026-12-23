@@ -11,7 +11,8 @@ What is sent
       machine-id nor the address can be read back from the id alone, and neither is sent, logged or saved. Someone who
       has both the id and the machine-id finds the address by trying, so the machine-id must never be sent anywhere,
       help requests included;
-    - version is the CaramOS version, edition the desktop;
+    - version is the CaramOS version, edition the desktop; while a handover to the packages has begun and not ended, the
+      version before it (version_to_count), so that nobody takes it for a computer that has been handed over;
     - setting (from 1.5.4.1) says where the computer is used: "school" in a Computer Lab (caramos-lab's state, role
       "teacher" or "student"), "business" in CaramOS Business (/etc/caramos-business/role, "admin" or "employee"),
       "home" otherwise, with no role;
@@ -120,6 +121,7 @@ SENT = "sent"
 FAILED = "failed"
 NO_ID = "no-machine-id"
 OTHER_DESKTOP = "other-desktop"
+HANDING_OVER = "handing-over"   # a handover was cut, and nobody knows the version before it
 
 Post = Callable[[str, bytes, float], int]
 
@@ -272,6 +274,25 @@ def waiting(version: str, path: Path | None = None, rollout_file: Path | None = 
     return _last_try(version, path) or _turn(version, rollout_file)
 
 
+def version_to_count(version: str, root: Path | None = None) -> str:
+    """The version to report. caramos-branding writes the new number into /etc/caramos-release in the middle of the
+    handover: until the step has ended, the computer counts at the version before, which the record of the handover
+    keeps (handover.begin). "" when the record does not say it."""
+
+    from .notices import version_key
+
+    try:
+        from .handover import begun, begun_record
+
+        root = root or Path("/")
+        if not begun(root):
+            return version
+        before = (begun_record(root) or {}).get("from")
+    except Exception:   # noqa: BLE001 - a broken module does not take the computer out of the count
+        return version
+    return before if isinstance(before, str) and version_key(before) is not None else ""
+
+
 def _last_try(version: str, path: Path | None) -> str | None:
     """The reason of the last automatic try (auto_update.record), or "failed", while the version it was for is newer
     than this computer's."""
@@ -401,6 +422,10 @@ def daily(version: str, edition: str, *, now: datetime | None = None, sender: Po
     except Exception:   # noqa: BLE001 - without the card's address the computer still counts, by its machine-id
         card = ""
     computer = f"{identity}:{card}"
+    version = version_to_count(version, root)
+    if not version:
+        log_info("Daily count: a handover has begun here and not ended; counted once it has")
+        return HANDING_OVER
     try:
         where = place(root)
     except Exception:   # noqa: BLE001 - a file that cannot be read never stops the count

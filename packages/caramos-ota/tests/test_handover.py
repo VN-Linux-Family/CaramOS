@@ -838,6 +838,26 @@ class BegunTests(HandoverTestCase):
             path.write_text('{"schema": 2}', encoding="utf-8")
             self.assertIsNone(handover.begun_record())
 
+    def test_the_record_keeps_the_version_before(self) -> None:
+        """caramos-branding writes the new number into /etc/caramos-release long before the handover ends: the daily
+        count takes the one before from here (stats.version_to_count)."""
+
+        begun, release = self.tmp / "state" / "handover-begun", self.tmp / "caramos-release"
+
+        def begin(number: str = RELEASE) -> object:
+            handover.begin(number, asked=(), reinstall=(), without_meta=False)
+            return handover.begun_record()["from"]
+
+        with mock.patch.object(handover, "BEGUN", begun), mock.patch.object(handover, "RELEASE_FILE", release):
+            self.assertEqual("", begin(), "no release file")
+            begun.unlink()
+            release.write_text('NAME="CaramOS"\nVERSION="1.6.0.1"\n', encoding="utf-8")
+            self.assertEqual("1.6.0.1", begin())
+            release.write_text(f'NAME="CaramOS"\nVERSION="{RELEASE}"\n', encoding="utf-8")
+            self.assertEqual("1.6.0.1", begin("1.7.0.9"), "begun again after a cut: the first one stays")
+            begun.write_text("{", encoding="utf-8")
+            self.assertEqual("", begin(), "the file has the new number by now, and nobody knows the old one")
+
     def test_a_record_that_cannot_be_read_is_begun(self) -> None:
         computer = self.computer()
         computer.write("var/lib/caramos-ota/handover-begun", "\x00not json")

@@ -43,8 +43,9 @@ from caramos_ota_update.version_metadata import ubuntu_codename
 
 from . import auto_update, diskspace, own_apps, release_packages, rollout
 from .apt import candidate_version, english_environment, run_command
-from .constants import PPA_PATTERN, STATE_DIR
+from .constants import PPA_PATTERN, RELEASE_FILE, STATE_DIR
 from .logging_utils import log_info, log_warn
+from .notices import version_key
 from .ppa_source import READ_BY_APT
 
 # The end of the handover migration's id; its migration.py holds HANDOVER_RELEASE.
@@ -335,17 +336,30 @@ def _under(root: Path, path: Path) -> Path:
 def begin(release: str, *, asked: Iterable[str], reinstall: Iterable[str], without_meta: bool) -> None:
     """Write BEGUN (0644, schema 1) before apt starts: a temporary file, fsync, rename, fsync of the folder."""
 
-    record = {"schema": BEGUN_SCHEMA, "release": release, "asked": list(asked), "reinstall": list(reinstall),
-              "without_meta": bool(without_meta)}
+    record = {"schema": BEGUN_SCHEMA, "release": release, "from": _version_before(release),
+              "asked": list(asked), "reinstall": list(reinstall), "without_meta": bool(without_meta)}
     BEGUN.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     replace_file(BEGUN, (json.dumps(record, sort_keys=True) + "\n").encode("utf-8"), ".tmp")
 
 
-def begun_record() -> dict[str, Any] | None:
+def _version_before(release: str) -> str:
+    """The CaramOS version that this computer was at before its handover began, for the daily count (stats.py): from
+    the middle of the install on, /etc/caramos-release says the new one. "" when nobody knows it any more."""
+
+    record = begun_record()
+    if record is not None:
+        before = record.get("from")
+        return before if isinstance(before, str) else ""
+    version = (_values(Path("/"), RELEASE_FILE.relative_to("/"), "VERSION") or [""])[-1]
+    key, new = version_key(version), version_key(release.partition("~")[0])
+    return version if key is not None and new is not None and key < new else ""
+
+
+def begun_record(root: Path = Path("/")) -> dict[str, Any] | None:
     """What begin() wrote; None when BEGUN is not there or cannot be read."""
 
     try:
-        record = json.loads(BEGUN.read_text(encoding="utf-8"))
+        record = json.loads(_under(root, BEGUN).read_text(encoding="utf-8"))
     except (OSError, ValueError, RecursionError):
         return None
     if not isinstance(record, dict) or record.get("schema") != BEGUN_SCHEMA:

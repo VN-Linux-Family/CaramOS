@@ -206,6 +206,46 @@ class CountTests(Folder):
         with mock.patch.dict("sys.modules", {"caramos_ota.rollout": None}):
             self.assertIsNone(self.held(held))
 
+    def begun(self, text: str) -> None:
+        """A handover that has begun and not ended: its record (handover.begin)."""
+
+        path = self.root / "var/lib/caramos-ota/handover-begun"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def test_a_handover_that_was_cut_counts_at_the_version_before(self) -> None:
+        """caramos-branding has written the new number into /etc/caramos-release, but the step has not ended (R23)."""
+
+        self.begun(json.dumps({"schema": 1, "release": "1.5.2", "from": "1.5.1"}))
+        self.last_try(outcome="failed", reason="", release="1.5.2")
+        sender = Sender()
+        self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
+        self.assertEqual(("1.5.1", "failed"), (sender.calls[0][1]["version"], sender.calls[0][1].get("wait")))
+
+        done = self.root / "var/lib/caramos/handover-done"
+        done.parent.mkdir(parents=True)
+        done.write_text("", encoding="utf-8")
+        self.last.unlink()
+        self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
+        self.assertEqual("1.5.2", sender.calls[1][1]["version"], "the step has ended")
+
+    def test_a_handover_whose_version_before_is_unknown_is_not_counted(self) -> None:
+        for text in ("{", json.dumps({"schema": 1, "release": "1.5.2"}),
+                     *(json.dumps({"schema": 1, "from": value}) for value in ("", "x", 7, None))):
+            with self.subTest(text=text):
+                self.begun(text)
+                sender = Sender()
+                self.assertEqual(stats.HANDING_OVER, self.daily(sender, self.NOW))
+                self.assertEqual([], sender.calls)
+                self.assertFalse(self.last.exists(), "the next check counts it")
+
+    def test_a_broken_handover_module_does_not_stop_the_count(self) -> None:
+        self.begun("{")
+        sender = Sender()
+        with mock.patch.dict("sys.modules", {"caramos_ota.handover": None}):
+            self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
+        self.assertEqual("1.5.2", sender.calls[0][1]["version"])
+
     def test_the_reasons_are_the_automatic_updates(self) -> None:
         from caramos_ota import auto_update
 

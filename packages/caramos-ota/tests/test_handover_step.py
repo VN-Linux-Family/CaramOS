@@ -189,7 +189,8 @@ class Computer:
     def first_day(self) -> "Computer":
         """The files of the computer as CaramOS 1.x left it."""
 
-        for path, data in {APPLET: EDITED, "etc/passwd": PASSWD.encode(), "etc/os-release": OS_RELEASE.encode(),
+        for path, data in {APPLET: EDITED, "etc/passwd": PASSWD.encode(),
+                           "etc/caramos-release": f'NAME="CaramOS"\nVERSION="{INSTALLED}"\n'.encode(), "etc/os-release": OS_RELEASE.encode(),
                            "etc/linuxmint/info": MINT_INFO.format(edition="Cinnamon").encode(),
                            "etc/apt/sources.list.d/caramos.list": PPA_LINE.encode(),
                            "proc/cmdline": b"BOOT_IMAGE=/boot/vmlinuz quiet splash\n",
@@ -642,6 +643,7 @@ class Computer:
             mock.patch.object(unfinished, "ROOT", root),
             mock.patch.object(unfinished, "is_root", lambda: True),
             mock.patch.object(handover, "BEGUN", state / "handover-begun"),
+            mock.patch.object(handover, "RELEASE_FILE", self.root / "etc/caramos-release"),
             mock.patch.object(handover, "_under", lambda _root, path: Path(path)),
             mock.patch.object(handover, "edition", lambda _root=None: edition(root)),
             mock.patch.object(handover, "source_state", lambda _root=None: source(root)),
@@ -2011,7 +2013,7 @@ class RecordTests(StepTestCase):
         computer.breaks = [f"in the configuration of {COMMON}"] * 5
         computer.update(at_start=True)
         record = json.loads((computer.state / "handover-begun").read_text(encoding="utf-8"))
-        self.assertEqual({"schema": 1, "release": RELEASE, "asked": ASKED,
+        self.assertEqual({"schema": 1, "release": RELEASE, "from": INSTALLED, "asked": ASKED,
                           "reinstall": [f"{CINNAMON}={CINNAMON_VERSION}"], "without_meta": False}, record)
         # A record of the same release stays; one of another release, or without what is reinstalled now, does not.
         for other, kept in (({}, True), ({"release": "1.7.0.1"}, False), ({"reinstall": []}, False)):

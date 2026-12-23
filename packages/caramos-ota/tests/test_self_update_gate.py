@@ -818,9 +818,11 @@ class StartTests(unittest.TestCase):
                   "system_update_plan")),
               "caramos_ota_update", *(f"caramos_ota_update.{name}" for name in (
                   "context", "desktop", "ledger", "registry", "runner", "state", "version_metadata", "zalo_update"))}
-    # The newer ones that the engine uses, broken one by one below. The first four are here from the start, also while
-    # one does not exist yet.
-    IN_A_THREAD = ("caramos_ota.rollout", "caramos_ota.machine", "caramos_ota.unfinished")
+    # The newer ones that the engine uses, broken one by one below. They are here from the start, also
+    # while one does not exist yet.
+    IN_A_THREAD = ("caramos_ota.rollout", "caramos_ota.machine", "caramos_ota.unfinished",
+                   # The daily count asks whether a handover has begun (stats.version_to_count).
+                   "caramos_ota.handover", "caramos_ota.ppa_source", "caramos_ota_update.seed")
     AFTER_THE_START = ("caramos_ota.release_packages",)
     IN_THE_RUNNER = ("caramos_ota.release_history", "caramos_ota_update.pending")
     NEW = (*IN_A_THREAD, *AFTER_THE_START, *IN_THE_RUNNER)

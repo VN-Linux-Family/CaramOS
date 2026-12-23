@@ -283,6 +283,8 @@ Hôm nay 42 migration ghi cài đặt theo người dùng: bố cục panel, gi�
 
 Rồi bước bàn giao chạy nốt một mình, không cần mạng. Các thay đổi khác của bản cập nhật đi đường thường lệ sau đó. Khởi động ba lần mà vẫn chưa xong thì Update Center mời người dùng cập nhật, còn các file bộ gõ vẫn được chép lại ở mỗi lần khởi động.
 
+File đó còn giữ số phiên bản trước lúc bàn giao (23/12/2026). `caramos-branding` ghi số mới vào `/etc/caramos-release` ngay giữa lúc cài, nên khi bàn giao chưa xong, phần đếm máy hằng ngày báo số cũ lấy từ file này, kèm lý do chưa xong. File không cho biết số cũ thì hôm đó không đếm máy này.
+
 **Các bước:**
 1. **Đã xong thì thoát.** Bước bàn giao thoát ngay khi máy được dựng bằng gói (sổ ghi máy được tạo bằng gói, 4.1.2), hoặc khi đã có dấu xong `/var/lib/caramos/handover-done`. Bước 5 ghi dấu này sau cùng.
    - Không dựa vào việc máy đã có gói cấu hình chung: bàn giao bị ngắt sau bước 3 thì máy đã có gói nhưng chưa làm bước 4 và 5. Máy đó sẽ không bao giờ xóa các file dconf cũ (giá trị trong đó thắng mặc định mới), cũng không ghi danh sách tài khoản.

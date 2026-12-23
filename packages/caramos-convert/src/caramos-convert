@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -I
+"""caramos-convert: the text form of the conversion, its status, the menu entry and the reminder at login (cli.py)."""
+
+import sys
+
+sys.path.insert(0, "/usr/lib/caramos-convert")
+
+from caramos_convert import cli  # noqa: E402
+
+sys.exit(cli.main(sys.argv[1:]))

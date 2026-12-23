@@ -1,0 +1,350 @@
+"""caramos-convert in a terminal, its exit codes, a second start and the reminder (plan-phase-3.md, Task 3; TC-CONV-13).
+
+The engine's look is a stand-in that returns an offer; `systemctl` and `pkexec` are stand-ins on PATH. The stand-in
+`systemctl start` plays the engine: it notes what answer.json said and whether the lock was free, and writes the
+result into status.json."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import textwrap
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SRC = Path(__file__).resolve().parents[1] / "src"
+sys.path.insert(0, str(SRC))
+
+from caramos_convert import cli  # noqa: E402
+
+OFFER = {"type": "offer", "edition": "cinnamon", "release": "22.3", "upgrade_first": False,
+         "download_bytes": 850_000_000, "disk_bytes": 2_900_000_000, "adds": ["caramos-desktop-cinnamon", "fcitx5"],
+         "removes": [], "skipped": [], "input_methods": [], "problems": [], "timeshift": "missing"}
+CONVERTED = {"type": "result", "ok": True, "code": "converted", "detail": "", "way_back": "Cách quay lại\n"}
+HALF = {"type": "result", "ok": False, "code": "half", "detail": "E: dpkg was interrupted", "way_back": ""}
+VI = {"LANG": "vi_VN.UTF-8"}
+
+
+class CliCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="cli-"))
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.root = self.tmp / "root"
+        self.root.mkdir()
+        self.bin = self.tmp / "bin"
+        self.bin.mkdir()
+        self.calls = self.tmp / "calls"
+        self.calls.touch()
+        lock = self.root / cli.LOCK
+        self.stub("systemctl", f"""
+            echo "systemctl $*" >> {self.calls}
+            case "$1" in
+              is-active) state=$(cat {self.tmp}/unit-state 2>/dev/null || echo inactive); echo "$state"
+                         [ "$state" = active ] && exit 0; exit 3 ;;
+              stop) [ -e {self.tmp}/holder.pid ] && kill "$(cat {self.tmp}/holder.pid)"; exit 0 ;;
+              start)
+                cp {self.root}/{cli.ANSWER} {self.tmp}/answer-seen 2>/dev/null || true
+                if flock -n {lock} true; then echo free > {self.tmp}/lock-seen; else echo held > {self.tmp}/lock-seen; fi
+                [ -e {self.tmp}/engine-result ] && cp {self.tmp}/engine-result {self.root}/{cli.STATUS}
+                exit 0 ;;
+            esac
+        """)
+        self.stub("pkexec", f"""echo "pkexec $*" >> {self.calls}; exit 7""")
+        patcher = mock.patch.dict(os.environ, {"PATH": f"{self.bin}:{os.environ['PATH']}"})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.looked = 0
+
+    def stub(self, name: str, body: str) -> None:
+        path = self.bin / name
+        path.write_text("#!/bin/sh\n" + textwrap.dedent(body), encoding="utf-8")
+        path.chmod(0o755)
+
+    def engine_says(self, message: dict) -> None:
+        (self.tmp / "engine-result").write_text(cli.status_text("finish", message), encoding="utf-8")
+
+    def look(self, offer: dict):
+        def look(root: Path) -> dict:
+            self.looked += 1
+            self.assertEqual(root, self.root)
+            status = cli.read_status(root)
+            self.assertEqual(list(status)[:1], ["stage"])
+            self.assertEqual(status["stage"], "look")
+            return dict(offer)
+        return look
+
+    def run_cli(self, argv: list[str], offer: dict | None = OFFER, *, answers: str = "", env: dict | None = None,
+                euid: int = 0) -> tuple[int, str]:
+        out = io.StringIO()
+        code = cli.main(argv, root=self.root, look=self.look(offer) if offer is not None else None, euid=euid,
+                        env={**VI, **(env or {})}, stdin=io.StringIO(answers), stdout=out)
+        return code, out.getvalue()
+
+    def calls_text(self) -> str:
+        return self.calls.read_text(encoding="utf-8")
+
+    def hold_lock(self) -> subprocess.Popen:
+        (self.root / cli.RUN).mkdir(parents=True, exist_ok=True)
+        holder = subprocess.Popen([sys.executable, "-c", textwrap.dedent(f"""\
+            import fcntl, os, sys, time
+            fd = os.open({str(self.root / cli.LOCK)!r}, os.O_RDWR | os.O_CREAT, 0o644)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            open({str(self.tmp / 'holder.pid')!r}, "w").write(str(os.getpid()))
+            print("held", flush=True)
+            time.sleep(120)
+            """)], stdout=subprocess.PIPE)
+        self.assertEqual(holder.stdout.readline(), b"held\n")
+        self.addCleanup(holder.stdout.close)
+        self.addCleanup(holder.wait)
+        self.addCleanup(holder.kill)
+        return holder
+
+    def status(self, stage: str, message: dict) -> None:
+        cli.write_status(self.root, stage, message)
+
+
+class ExitCodeTests(CliCase):
+    def test_refused_computer(self) -> None:
+        refusal = {"type": "result", "ok": False, "code": "lmde",
+                   "detail": "Máy này chạy LMDE, bản Linux Mint dựa trên Debian.\nThis computer runs LMDE."}
+        code, out = self.run_cli([], refusal)
+        self.assertEqual(code, cli.STOPPED)
+        self.assertIn("Máy này chạy LMDE, bản Linux Mint dựa trên Debian.", out)
+        self.assertNotIn("This computer runs LMDE", out)
+        self.assertFalse((self.root / cli.STATUS).exists())
+        self.assertNotIn("start", self.calls_text())
+
+    def test_check_on_a_computer_that_cannot_convert(self) -> None:
+        offer = {**OFFER, "problems": [{"code": "held", "detail": "firefox", "stops": True},
+                                       {"code": "battery", "detail": "37", "stops": False}]}
+        for argv in (["--check"], ["--yes"], []):
+            with self.subTest(argv=argv):
+                code, out = self.run_cli(argv, offer, answers="c\n")
+                self.assertEqual(code, cli.STOPPED)
+                self.assertIn("sudo apt-mark unhold firefox", out)
+                self.assertIn("Pin còn 37%.", out)
+                self.assertNotIn("Bắt đầu chuyển", out)
+                self.assertFalse((self.root / cli.ANSWER).exists())
+                self.assertFalse((self.root / cli.STATUS).exists())
+        self.assertNotIn("systemctl start", self.calls_text())
+
+    def test_check_that_can_convert(self) -> None:
+        cli.write_status(self.root, "fetch", {"type": "result", "ok": False, "code": "fetch-failed", "detail": ""})
+        before = (self.root / cli.STATUS).read_bytes()
+        code, out = self.run_cli(["--check"])
+        self.assertEqual(code, cli.CONVERTED)
+        self.assertIn("Máy này chuyển sang CaramOS được.", out)
+        self.assertIn("Cần tải khoảng 850 MB, cần trống khoảng 2,9 GB.", out)
+        self.assertEqual((self.root / cli.STATUS).read_bytes(), before)
+        self.assertFalse((self.root / cli.ANSWER).exists())
+        self.assertEqual(self.calls_text(), "")
+
+    def test_result_codes(self) -> None:
+        for result, expected in ((CONVERTED, cli.CONVERTED), (HALF, cli.NOT_FINISHED),
+                                 ({**HALF, "code": "fetch-failed"}, cli.NOT_FINISHED),
+                                 ({**HALF, "code": "held", "detail": "x"}, cli.STOPPED)):
+            with self.subTest(code=result["code"]):
+                self.engine_says(result)
+                self.assertEqual(self.run_cli(["--yes"])[0], expected)
+                self.assertEqual(cli.main(["--status"], root=self.root, euid=1000, env=VI, stdout=io.StringIO()),
+                                 expected)
+
+    def test_later_in_a_terminal(self) -> None:
+        code, out = self.run_cli([], answers="\n")
+        self.assertEqual(code, cli.NOT_FINISHED)
+        self.assertIn("Máy không đổi gì.", out)
+        self.assertFalse((self.root / cli.ANSWER).exists())
+        self.assertFalse((self.root / cli.STATUS).exists())
+        self.assertNotIn("start", self.calls_text())
+        code, _ = self.run_cli([], answers="")  # the end of input is no yes
+        self.assertEqual(code, cli.NOT_FINISHED)
+
+    def test_normal_user_goes_through_pkexec(self) -> None:
+        for argv in ([], ["--yes"], ["--check"], ["--window"]):
+            with self.subTest(argv=argv):
+                self.calls.write_text("", encoding="utf-8")
+                code, _ = self.run_cli(argv, None, euid=1000)
+                self.assertEqual(code, 7)
+                self.assertEqual(self.calls_text(), " ".join(["pkexec", cli.PROGRAM, *argv]) + "\n")
+        self.calls.write_text("", encoding="utf-8")
+        self.assertEqual(self.run_cli(["--status"], None, euid=1000)[0], cli.NOT_FINISHED)
+        self.assertEqual(self.calls_text(), "")
+
+
+class TerminalYesTests(CliCase):
+    def test_yes_in_a_terminal_starts_the_unit(self) -> None:
+        self.engine_says(CONVERTED)
+        code, out = self.run_cli([], answers="c\n")
+        self.assertEqual(code, cli.CONVERTED)
+        self.assertEqual(self.looked, 1)
+        answer = json.loads((self.tmp / "answer-seen").read_text(encoding="utf-8"))
+        self.assertEqual(answer, {"answer": "start", "snapshot": False, "offer": cli.offer_digest(OFFER)})
+        self.assertEqual((self.tmp / "lock-seen").read_text(encoding="utf-8"), "free\n")
+        self.assertIn("systemctl start caramos-convert.service", self.calls_text())
+        self.assertFalse((self.root / cli.ANSWER).exists())
+        go_on = "Mất kết nối cũng không sao, máy vẫn làm tiếp. Xem tới đâu: caramos-convert --status"
+        self.assertIn(go_on, out)
+        self.assertLess(out.index("Linux Mint trên máy sẽ thành CaramOS 1.7."), out.index(go_on))
+        self.assertIn("Máy đã là CaramOS", out)
+        self.assertIn(cli.WAY_BACK, out)
+        for stage in ("engine", "install", "view", "offer", "checks"):
+            self.assertNotIn(f"caramos_convert.{stage}", sys.modules)
+
+    def test_answer_file_is_for_root_only(self) -> None:
+        self.stub("systemctl", f"""stat -c %a {self.root}/{cli.ANSWER} > {self.tmp}/mode; exit 0""")
+        self.run_cli(["--yes"])
+        self.assertEqual((self.tmp / "mode").read_text(encoding="utf-8"), "600\n")
+        self.assertEqual(oct((self.root / cli.RUN).stat().st_mode & 0o777), "0o755")
+
+    def test_digest_covers_what_was_said_yes_to(self) -> None:
+        digest = cli.offer_digest(OFFER)
+        self.assertEqual(digest, cli.offer_digest({**OFFER, "download_bytes": 1, "problems": [{"code": "battery"}]}))
+        self.assertEqual(digest, cli.offer_digest({**OFFER, "adds": list(reversed(OFFER["adds"]))}))
+        for key, value in (("edition", "xfce"), ("release", "22.1"), ("upgrade_first", True), ("adds", ["x"]),
+                           ("removes", ["gdebi"])):
+            with self.subTest(key=key):
+                self.assertNotEqual(digest, cli.offer_digest({**OFFER, key: value}))
+
+    def test_yes_and_timeshift(self) -> None:
+        cases = (("ready", [], "c\nc\n", True), ("ready", ["--no-snapshot"], "c\n", False),
+                 ("ready", [], "k\nc\n", False), ("off", [], "c\n", False), ("missing", [], "c\n", False))
+        for state, extra, answers, snapshot in cases:
+            for argv in (["--yes", *extra], extra):
+                with self.subTest(state=state, argv=argv):
+                    self.engine_says(CONVERTED)
+                    code, _ = self.run_cli(argv, {**OFFER, "timeshift": state}, answers=answers)
+                    self.assertEqual(code, cli.CONVERTED)
+                    answer = json.loads((self.tmp / "answer-seen").read_text(encoding="utf-8"))
+                    wanted = state == "ready" and not extra if "--yes" in argv else snapshot
+                    self.assertIs(answer["snapshot"], wanted)
+        with self.subTest("the copy failed"):
+            self.engine_says({"type": "result", "ok": False, "code": "stopped", "detail": "snapshot-failed"})
+            self.assertEqual(self.run_cli(["--yes"], {**OFFER, "timeshift": "ready"})[0], cli.NOT_FINISHED)
+
+    def test_engine_found_another_offer(self) -> None:
+        (self.tmp / "engine-result").write_text(cli.status_text("ask", {**OFFER, "removes": ["x"]}), encoding="utf-8")
+        code, out = self.run_cli(["--yes"])
+        self.assertEqual(code, cli.NOT_FINISHED)
+        self.assertIn("Máy vừa thay đổi so với lúc hỏi", out)
+
+    def test_yes_replaces_a_unit_that_only_asks(self) -> None:
+        for stage in ("look", "ask"):
+            with self.subTest(stage=stage):
+                self.calls.write_text("", encoding="utf-8")
+                self.hold_lock()
+                self.status(stage, OFFER if stage == "ask" else {"type": "looking"})
+                (self.tmp / "unit-state").write_text("activating\n", encoding="utf-8")
+                self.engine_says(CONVERTED)
+                code, _ = self.run_cli(["--yes"])
+                self.assertEqual(code, cli.CONVERTED)
+                calls = self.calls_text()
+                self.assertLess(calls.index("systemctl stop caramos-convert.service"),
+                                calls.index("systemctl start caramos-convert.service"))
+        with self.subTest("a conversion that works"):
+            self.calls.write_text("", encoding="utf-8")
+            self.hold_lock()
+            self.status("fetch", {"type": "progress", "done": 1, "total": 9})
+            code, out = self.run_cli(["--yes"])
+            self.assertEqual(code, cli.RUNNING)
+            self.assertNotIn("stop", self.calls_text())
+            self.assertEqual(self.looked, 2)
+
+    def test_status_line_has_its_own_stage_first(self) -> None:
+        line = cli.status_text("fetch", {"type": "progress", "stage": "fetch", "done": 1, "total": 2})
+        self.assertTrue(line.startswith('{"stage": "fetch"'))
+        self.assertEqual(json.loads(line)["done"], 1)
+        self.assertTrue(cli.status_text("ask", OFFER).startswith('{"stage": "ask", "type": "offer"'))
+
+
+class SecondStartTests(CliCase):
+    def test_second_start_reads_once_and_ends(self) -> None:
+        self.hold_lock()
+        cases = (("fetch", {"type": "progress", "done": 3, "total": 10},
+                  "Máy đang chuyển sang CaramOS. Xong thì màn hình sẽ báo.\nĐang tải phần mềm.\n"),
+                 ("caramos", {"type": "progress", "done": 3, "total": 10},
+                  "Máy đang chuyển sang CaramOS. Xong thì màn hình sẽ báo.\nĐang cài CaramOS.\n"),
+                 ("ask", OFFER, "Chương trình này đang mở ở chỗ khác rồi. Bạn làm tiếp ở đó nhé.\n"),
+                 ("look", {"type": "looking"}, "Chương trình này đang mở ở chỗ khác rồi. Bạn làm tiếp ở đó nhé.\n"))
+        for stage, message, words in cases:
+            for argv in ([], ["--window"], ["--check"]):
+                with self.subTest(stage=stage, argv=argv):
+                    self.status(stage, message)
+                    code, out = self.run_cli(argv)
+                    self.assertEqual(code, cli.RUNNING)
+                    self.assertEqual(out, words)
+        self.assertEqual(self.looked, 0)
+        self.assertNotIn("start", self.calls_text())
+        self.assertNotIn("restart", self.calls_text())
+
+    def test_window_starts_the_unit_for_who_asked(self) -> None:
+        code, _ = self.run_cli(["--window"], None, env={"PKEXEC_UID": "1000"})
+        self.assertEqual(code, cli.CONVERTED)
+        self.assertEqual(self.calls_text(), "systemctl --no-block restart caramos-convert.service\n")
+        self.assertEqual((self.root / cli.ASKED_BY).read_text(encoding="utf-8"), "1000\n")
+        self.run_cli(["--window"], None, env={"PKEXEC_UID": "0"})
+        self.assertFalse((self.root / cli.ASKED_BY).exists())
+
+    def test_status_while_it_works(self) -> None:
+        self.hold_lock()
+        self.status("fetch", {"type": "progress", "done": 3, "total": 10})
+        out = io.StringIO()
+        self.assertEqual(cli.main(["--status"], root=self.root, euid=1000, env=VI, stdout=out), cli.RUNNING)
+        self.assertIn("Đang tải phần mềm.", out.getvalue())
+        self.assertIn("30%", out.getvalue())
+
+
+class ReminderTests(CliCase):
+    def test_reminder_leaves_without_a_journal(self) -> None:
+        home = self.tmp / "home"
+        home.mkdir()
+        script = textwrap.dedent(f"""\
+            import sys, time
+            sys.path.insert(0, {str(SRC)!r})
+            from pathlib import Path
+            from caramos_convert import cli
+            start = time.monotonic()
+            code = cli.main(["--reminder"], root=Path({str(self.root)!r}), env={{"HOME": {str(home)!r}}})
+            print(code, "gi" in sys.modules, round(time.monotonic() - start))
+            """)
+        done = subprocess.run([sys.executable, "-I", "-c", script], capture_output=True, text=True, timeout=60,
+                              env={"PATH": os.environ["PATH"]})
+        self.assertEqual(done.stdout, "0 False 0\n", done.stderr)
+        self.assertEqual(list(home.iterdir()), [])
+
+    def test_what_the_reminder_shows(self) -> None:
+        home = self.tmp / "home"
+        self.assertIsNone(cli.reminder_needed(self.root, home))
+        journal = self.root / cli.JOURNAL
+        journal.parent.mkdir(parents=True)
+        journal.write_text("{}", encoding="utf-8")
+        kind, page, _ = cli.reminder_needed(self.root, home)
+        self.assertEqual((kind, page["code"]), ("retry", "half"))
+        self.assertEqual(cli.reminder_needed(self.root, home), cli.reminder_needed(self.root, home))
+        with self.subTest("an engine works: its own window is there"):
+            self.hold_lock()
+            self.assertIsNone(cli.reminder_needed(self.root, home))
+
+    def test_a_result_is_shown_once(self) -> None:
+        home = self.tmp / "home"
+        result = self.root / cli.RESULT
+        result.parent.mkdir(parents=True)
+        result.write_text(json.dumps({"ok": False, "code": "upgraded-only", "detail": ""}), encoding="utf-8")
+        kind, page, key = cli.reminder_needed(self.root, home)
+        self.assertEqual((kind, page["type"], page["code"]), ("result", "result", "upgraded-only"))
+        cli.mark_seen(home, key)
+        self.assertIsNone(cli.reminder_needed(self.root, home))
+        result.write_text(json.dumps({"ok": False, "code": "undone", "detail": ""}), encoding="utf-8")
+        self.assertEqual(cli.reminder_needed(self.root, home)[1]["code"], "undone")
+        result.write_text("not json", encoding="utf-8")
+        self.assertIsNone(cli.reminder_needed(self.root, home))
+
+
+if __name__ == "__main__":
+    unittest.main()

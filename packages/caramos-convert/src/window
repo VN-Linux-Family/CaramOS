@@ -1,0 +1,12 @@
+#!/usr/bin/python3 -I
+"""The window of caramos-convert, started by its engine as the person (person.open_window). The pipe is stdin and
+stdout. Run with python3 -I, so the folder of this file is put on the path by hand."""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+
+from caramos_convert import window  # noqa: E402
+
+sys.exit(window.main(sys.argv[1:]))

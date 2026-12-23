@@ -254,6 +254,21 @@ class Look(unittest.TestCase):
         self.assertIs(state, ppa.State.PUBLISHED)
 
 
+class PublishedAt(unittest.TestCase):
+    def test_since_when(self):
+        world = plugin_world()
+        entry = dict(source_entry("2.20.0", "Published", 19246880), date_published="2026-12-22T13:57:12.345678+00:00")
+        world.answers[sources_url(PLUGIN)] = page([entry, source_entry("2.0.0", "Superseded", 1)])
+        since = ppa.published_at(ppa.MAIN, PLUGIN, "2.20.0", world)
+        self.assertEqual(since.isoformat(timespec="minutes"), "2026-12-22T13:57+00:00")
+        self.assertIsNone(ppa.published_at(ppa.MAIN, PLUGIN, "2.0.0", world), "no date in the answer")
+        self.assertIsNone(ppa.published_at(ppa.MAIN, PLUGIN, "9.9", world), "no such version")
+        for odd in (7, "yesterday", "2026-12-22T13:57:12"):  # not a date, or one without a time zone
+            world.answers[sources_url(PLUGIN)] = page([dict(entry, date_published=odd)])
+            with self.subTest(odd), self.assertRaises(ppa.PpaError):
+                ppa.published_at(ppa.MAIN, PLUGIN, "2.20.0", world)
+
+
 class Pages(unittest.TestCase):
     def test_every_page_is_read(self):
         second = sources_url(PLUGIN) + "&ws.start=1"

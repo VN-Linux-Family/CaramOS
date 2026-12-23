@@ -10,6 +10,52 @@ python3 -B -m unittest discover -s tools/release/tests -t tools/release -v
 
 The job `tools/qa tests` of `.github/workflows/pr-checks.yml` runs them on every pull request.
 
+## A release, three commands
+
+At the top of the repository; `release.py` checks the variables. Everything is done from the last commit, never from
+the working tree. `python3 -I tools/release/release.py upload --ppa main --version X --check-only` (or `--ppa test --n N`)
+shows the chain and every reason against it, and sends nothing.
+
+| Command | What it does |
+|---|---|
+| `make upload-test N=<n>` | the whole chain to the test PPA, caramos-ota and caramos-desktop as `<x>~test<n>` |
+| `make tag-release VERSION=x [ISO=1]` | checks, asks, then tags `main`'s newest commit and pushes the tag: `v1.7.0`; `ota-1.7.0.1`, or `v1.7.0.1` with `ISO=1`; `ota-1.7.0-2` for a rebuild |
+| `make upload-release VERSION=x [ANY_HOUR=1]` | the whole chain to the main PPA, from the tag's commit (`git switch --detach v1.7.0`) |
+
+**The chain:** single packages whose number is not on the main PPA yet, all together; `caramos-artwork`, when its number
+is not on this PPA; `caramos-desktop`; `caramos-ota`. A group is sent only when a computer could install the one before
+it (`PUBLISHED` below, and five minutes more, because apt may be served an older index for 270 seconds). Every check
+is made for all packages before the first is built, and again before each is sent. Everything is built and signed at
+the start.
+
+**Two questions on the main PPA,** each answered by typing the number: at the start, and before `caramos-ota`, which goes
+to every computer. That one goes only from Monday to Thursday, 8:00 to 12:00 in Vietnam; `ANY_HOUR=1` lifts the hours for
+a fix that must not wait, never the question. The hours limit when it is sent: a build that waits half a day arrives at
+night. A person looks at the calendar: not on the day before a holiday.
+
+**It stopped, or was stopped (Ctrl-C):** the same command again. Launchpad is the state, and what is there or on its way
+is not sent twice. `~/.cache/caramos-release/sent` has a line for every upload, because Launchpad shows one only some
+minutes later.
+
+| It ends with | Because |
+|---|---|
+| a failed build | the text has its page and what comes next: `prepare-rebuild` for caramos-desktop and caramos-ota, a new number for the others, the next `N` on the test PPA |
+| "Launchpad did not take it" | an hour after `dput` nothing is there; Launchpad wrote an e-mail to the owner of the key |
+| "no builder has taken it" | 24 hours in the queue; builds have begun 20 hours after the upload. Nothing is wrong with the package |
+| "waits for a package" | one hour in "Dependency wait" |
+| "does not offer every binary" | two hours after the build a binary is still missing from the index |
+| no answer (exit 2) | Launchpad was silent for 30 minutes |
+
+**A rebuild** (`make -C packages/caramos-ota prepare-rebuild`) reaches computers without a new number, so it may differ from
+its release's tag only in `debian/changelog` and, for caramos-ota, in `TOOL_VERSION` (check 12). Anything else that came
+into the folder since then, also the release's adoption tables in `packages/caramos-desktop/data`, needs a release of its
+own.
+
+`tag-release` also refuses when a package was changed under a number that the main PPA has had, when a package that
+computers have is `UNRELEASED`, when the App Center's commit is no release of its repository, and when the landing does
+not answer `GET /api/rollout?release=x` as agreed. What 1.7.0 still lacks stands in `OPEN` in `tests/test_release.py`; the
+pull request that settles one takes it out there.
+
 ## ppa.py: what a PPA really offers
 
 ```bash
@@ -44,6 +90,7 @@ In a program, after putting `tools/release` first in `sys.path` (`-I` leaves it 
 - `sources(ppa, source)`: every `Entry(version, status, link)`.
 - `index(ppa)`: binary → (version, source), amd64 and `all`.
 - `look(ppa, source, version, binaries)`: `(State, text)`; the text says what it waits for.
+- `published_at(ppa, source, version)`: when Launchpad published it, or `None`.
 - `tested_commit(ppa, source, version)`: the 40 hex digits of the line `* Commit: <sha>` in the `.changes` file of
   that upload, `None` without such a line, `PpaError` for two of them.
 - `fetch(url)`: the only way to the network: https, Launchpad's four hosts only (also after a redirect), 30 seconds,

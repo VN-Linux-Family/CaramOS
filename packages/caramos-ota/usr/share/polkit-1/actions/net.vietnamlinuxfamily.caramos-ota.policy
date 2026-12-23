@@ -109,4 +109,20 @@
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/share/caramos-ota/look-system/caramos-look-system-helper</annotate>
   </action>
+  <!-- The Update Center's button "Turn the CaramOS update source on", on the page of the wait ppa-disabled (plan 4b
+       Task 9): the helper takes no arguments, switches the CaramOS PPA's source on or writes the package's copy back,
+       and starts the daily check. It changes APT's sources, so an administrator's password every time. -->
+  <action id="net.vietnamlinuxfamily.caramos-ota.enable-source">
+    <description>Turn the CaramOS update source on</description>
+    <description xml:lang="vi">Bật lại nguồn cập nhật CaramOS</description>
+    <message>Authentication is required to turn the CaramOS update source on</message>
+    <message xml:lang="vi">Cần xác thực để bật lại nguồn cập nhật CaramOS</message>
+    <icon_name>system-software-update</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/share/caramos-ota/source/caramos-enable-source-helper</annotate>
+  </action>
 </policyconfig>

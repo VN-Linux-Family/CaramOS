@@ -85,7 +85,7 @@ class RunnerTestCase(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def write_version(self, version: str) -> list[Path]:
+    def write_version(self, version: str, *, dry_run: bool = False) -> list[Path]:
         self.version = version
         return []
 

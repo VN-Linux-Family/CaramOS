@@ -20,7 +20,8 @@ build_caramos_ota_deb() {
 
     tree="$(mktemp -d)" || error "Không tạo được thư mục tạm để dựng caramos-ota"
     info "  → Đóng số bản thử cho caramos-ota trong bản sao $tree..." >&2
-    if ! python3 -I "$stamp_tool" --repo "$SCRIPT_DIR" --out "$tree" --package caramos-ota --auto >&2; then
+    # -B: không để lại __pycache__ (của root, khi chạy bằng sudo) trong packages/caramos-ota.
+    if ! python3 -I -B "$stamp_tool" --repo "$SCRIPT_DIR" --out "$tree" --package caramos-ota --auto >&2; then
         rm -rf "$tree"
         error "Không đóng số được bản thử của caramos-ota (tools/build/stamp_test_build.py)"
     fi
@@ -37,10 +38,14 @@ build_caramos_ota_deb() {
         error "Build caramos-ota .deb thất bại: không tìm thấy file trong $tree/packages/caramos-ota/dist-testkit"
     fi
 
-    mkdir -p "$dist_dir"
-    rm -f "$dist_dir"/caramos-ota_*.deb
-    cp -f "$deb" "$dist_dir/"
+    # Không chép được thì phải dừng: .deb của lần dựng trước có cùng tên và sẽ bị dùng thay.
+    if ! { mkdir -p "$dist_dir" && rm -f "$dist_dir"/caramos-ota_*.deb && cp -f "$deb" "$dist_dir/"; }; then
+        rm -rf "$tree"
+        error "Không ghi được vào $dist_dir. Nếu thư mục này thuộc về root sau một lần dựng bằng sudo, hãy chạy: sudo chown -R --reference='$ota_dir' '$dist_dir'"
+    fi
     rm -rf "$tree"
+    # Dựng bằng sudo thì trả lại cho người dựng, để lần sau không có sudo vẫn ghi được.
+    [ "$(id -u)" != 0 ] || chown --reference="$ota_dir" "$dist_dir" "$dist_dir/${deb##*/}" || true
     printf '%s\n' "$dist_dir/${deb##*/}"
 }
 

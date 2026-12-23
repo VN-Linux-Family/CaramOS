@@ -131,13 +131,18 @@ class RealPackagesTests(GuardTestCase):
                     self.assertEqual(root.status(package), "ii")
 
     def test_real_info_files(self) -> None:
-        # Mint 22.3 and CaramOS 1.5.4 (whose caramos-ota rewrote the file), each edition: its own packages install,
-        # the other edition's are refused.
+        # Every image in the pack of seeds, Mint's and CaramOS's (whose caramos-ota rewrote the file), each edition: its
+        # own packages install, the other edition's are refused. The guard reads nothing but the EDITION lines, so one
+        # image is tried for all that have the same ones.
         infos = seed_infos()
-        self.assertEqual(
-            sorted(infos), ["1.5.4-cinnamon", "1.5.4-xfce", "mint22.3-cinnamon", "mint22.3-xfce"], "seeds changed"
-        )
+        self.assertLessEqual({"1.5.4-cinnamon", "1.5.4-xfce", "mint22.3-cinnamon", "mint22.3-xfce"}, set(infos))
+        different = {}
         for key, text in infos.items():
+            lines = tuple(line for line in text.splitlines() if "EDITION" in line)
+            different.setdefault((key.rpartition("-")[2], key.startswith("mint"), lines), key)
+        self.assertGreaterEqual(len(different), 4)
+        for key in different.values():
+            text = infos[key]
             edition = "Xfce" if key.endswith("-xfce") else "Cinnamon"
             other = "Cinnamon" if edition == "Xfce" else "Xfce"
             for package in (*SHARED, *EDITION_PACKAGES[edition]):

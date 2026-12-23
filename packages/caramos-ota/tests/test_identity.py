@@ -244,9 +244,30 @@ class UnchangeableFileTests(IdentityTestCase):
                     for other in others:
                         self.assertIn(VERSION, (self.root / other).read_text(encoding="utf-8"))
                     self.assertEqual(1, len(stderr.getvalue().splitlines()), stderr.getvalue())
-                    line = (f"[WARN] identity: {self.root / relative} "
+                    # The file itself, not base-files' link to it: that is what a person has to look at.
+                    line = (f"[WARN] identity: {self.root / IDENTITY_FILES[name]} "
                             f"cannot be changed ({os.strerror(error)}), left as it is")
                     self.assertIn(line, stderr.getvalue())
+
+    def test_up_to_date_is_said_only_when_it_is_true(self) -> None:
+        from caramos_ota_update.context import MigrationContext
+
+        def write_here(version: str, **options) -> list[Path]:
+            return write_identity(version, root=self.root, edition="Cinnamon", **options)
+
+        def said() -> list[str]:
+            context, lines = MigrationContext(), []
+            with mock.patch.object(context, "log", lines.append), contextlib.redirect_stderr(io.StringIO()), \
+                    mock.patch("caramos_ota_update.context.write_version_metadata", write_here):
+                context.update_release_file(VERSION)
+            return lines[1:]
+
+        write(self.root / "etc/issue", "mine\n")
+        with self.refusing("etc/issue", errno.EPERM):
+            self.assertIn(f"updated version metadata: {self.root / 'etc/os-release'}", said())
+            self.assertEqual([], said())  # every other file is right by now, and the warning has named this one
+        self.assertEqual([f"updated version metadata: {self.root / 'etc/issue'}"], said())
+        self.assertEqual([f"version metadata already up to date: {VERSION}"], said())
 
     def test_a_folder_that_cannot_be_made(self) -> None:
         subprocess.run(["rm", "-rf", str(self.root / "etc/linuxmint")], check=True)

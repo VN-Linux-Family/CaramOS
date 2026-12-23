@@ -476,7 +476,7 @@ class Engine:
                 (apt, "APT_SOURCES_DIR", base / "etc/apt/sources.list.d"),
                 (own_apps, "APT_LISTS_DIR", base / "var/lib/apt/lists"),
                 (release_packages, "LIST_FILE", base / "usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"),
-                (rollout, "STATE_FILE", base / "tmp/rollout.json"),
+                (rollout, "URL", ""), (rollout, "STATE_FILE", base / "tmp/rollout.json"),
                 (auto_update, "apt_busy", lambda *_args: False),
                 (unfinished, "is_root", lambda: True),
                 (logging_utils, "_log_file", self.log),

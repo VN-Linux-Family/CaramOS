@@ -1,0 +1,130 @@
+# What 1.7 does with every path that CaramOS 1.x puts on both editions (docs/caramos-1.7-packages/plan-phase-2c.md, section
+# "Coverage"; the plan has the same rows, tests/test_coverage_2c.py compares them). Tab-separated. The paths of Cinnamon and
+# Xfce alone are in coverage-2d.tsv.
+# path: `{a,b}` stands for either, `*` for anything within one folder level, `/**` at the end for a folder and everything
+# below it. `+` after the task: research/takeover-paths.txt lacks the path; most of these are files that only 1.7 has.
+# target: paths, a schema, a key, a unit or a package, then, after a comma and a space, a note for people.
+# how: ship (a CaramOS package ships it at the same path), moved (a package ships the target, none the old path), replace
+# (a package diverts it and links the target there), put-back (the owner's file comes back), line-back (one line of it),
+# override (the schemas in zz_caramos.gschema.override), alternative (registered with update-alternatives), service (units
+# switched off), merge (CaramOS's entries go into a file that is not only CaramOS's), ota (caramos-ota ships it), 2e (a
+# step of the ISO build), keep (not on the new ISO, stays on machines in use), drop (nobody needs it), nothing (no package
+# touches it).
+
+# path	how	target in 1.7, or why not	task
+/etc/os-release	nothing	base-files' own link to /usr/lib/os-release	5
+/usr/lib/os-release	replace	/etc/caramos/identity/os-release	5
+/etc/{lsb-release,issue,issue.net}	replace	/etc/caramos/identity/{lsb-release,issue,issue.net}	5
+/etc/linuxmint/info	replace	/etc/caramos/identity/info	5
+/etc/caramos-release	nothing	no package ships it: caramos-ota's writer makes it on the machine, called by caramos-branding's postinst	5+
+/etc/default/grub	line-back	GRUB_DISTRIBUTOR	6
+/etc/default/grub.d/50_linuxmint.cfg	put-back	ubuntu-system-adjustments	6
+/etc/default/grub.d/60_caramos-theme.cfg	ship	same path	6
+/etc/default/grub.d/60_caramos.cfg	ship	same path, new in 1.7: the name in the boot menu	6+
+/boot/grub/themes/caramos/**	ship	same path	6
+/usr/share/plymouth/themes	drop	hook 0200 changed one word of mint-logo.plymouth's description	6
+/usr/share/plymouth/themes/mint-logo/mint-logo.plymouth	drop	the same word	6+
+/usr/share/plymouth/themes/caramos/**	ship	same path, six files; the rest is deleted	6
+/usr/share/plymouth/themes/caramos-khe/**	ota	same path, new in 1.6.0	6+
+/usr/share/plymouth/themes/default.plymouth	alternative	/usr/share/plymouth/themes/caramos/caramos.plymouth, priority 300	6
+/etc/alternatives/default.plymouth	alternative	/usr/share/plymouth/themes/caramos/caramos.plymouth, priority 300	6
+/usr/share/backgrounds/caramos/{animation-*,throbber-*,bullet.png,entry.png,lock.png,plymouth-logo.png,splash.png,watermark.png}	moved	/usr/share/plymouth/themes/caramos/{animation-0001,throbber-0001,bullet,entry,lock}.png, five of them	6
+/etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf	put-back	mint-artwork	7
+/var/lib/lightdm/.config/gtk-3.0/gtk.css	moved	/usr/share/caramos/greeter/gtk.css, linked by tmpfiles.d	7
+/usr/lib/tmpfiles.d/caramos-greeter.conf	ship	same path, new in 1.7: makes the link of the line above	7+
+/etc/lightdm/slick-greeter.conf	override	x.dm.slick-greeter, but for its font: that is in caramos-ota's zz_caramos-ota.gschema.override	8
+/usr/share/backgrounds/caramos	ship	same path, the five wallpapers and default.png	4
+/usr/share/backgrounds/caramos/0[1-5]-*	ship	same path	4
+/usr/share/backgrounds/caramos/default.png	ship	same path, a link to 03-sage-mist-2k.jpg on both editions	4
+/usr/share/backgrounds/caramos/{caramos-dark.png,caramos-light.png,caramos-wallpaper.png,default.jpg,elegant-lotus-drawing-stockcake.jpg,wallpaper.jpg,wallpaper2.png}	keep	not on the new ISO; machines in use keep them	4
+/usr/share/backgrounds/CaramOS/**	ship	same path, five links into ../caramos	4
+/usr/share/icons/hicolor/*/{apps,places}/{caramos-logo,caramos-logo-symbolic,linuxmint-logo-ring-symbolic,start-here}.{png,svg}	ship	same path, but for two that come another way	4
+/usr/share/icons/hicolor/*/apps/mintubiquity.png	2e	live medium only	2e
+/usr/share/linuxmint/adjustments/20-caramos.overwrite	ship	same path, new in 1.7: CaramOS's logo over Mint's in every icon theme	4+
+/etc/apparmor.d/abstractions/base.d/caramos-branding	ship	same path, new in 1.7: programs may read the linked identity files	5+
+/usr/lib/tmpfiles.d/caramos-branding.conf	ship	same path, new in 1.7: Mint's text at the end of the links when /etc comes back alone	5+
+/usr/share/pixmaps/{caramos-lockup,caramos-logo-full,caramos-logo-symbolic,caramos,linuxmint-logo-ring-symbolic,start-here}.png	ship	same path	4
+/usr/share/pixmaps/caramos-logo.png	ota	same path	4
+/usr/share/pixmaps/mintubiquity.png	2e	live medium only	2e
+/usr/share/icons/Tela-circle/{scalable,symbolic}/{apps,places}/*	drop	owner, 21/12: they never reached a machine	2
+/usr/share/icons/{Tela-circle,Tela-circle-light,Tela-circle-dark}	ship	same path, caramos-artwork	2
+/usr/share/icons/{Tela-circle-light,Tela-circle-dark}/symbolic/status/fcitx-lotus-*	ship	same path, caramos-artwork; the light ones land in Tela-circle, where the folder link leads	2
+/usr/share/icons/Bibata-Modern-Classic	moved	/usr/share/icons/Bibata-Modern-Classic-CaramOS-base, caramos-artwork	2, 3
+/usr/share/icons/Cinnamon-Delight-Icons	keep	not on the new ISO; machines in use keep it	2
+/usr/share/fonts/truetype/be-vietnam-pro	ship	same path, caramos-artwork	2
+/usr/share/themes/Cinnamon-Delight	ship	same path, caramos-artwork	2
+/usr/share/themes/Cinnamon-Delight/{gtk-3.0/gtk.css,cinnamon/cinnamon.css}	ship	same path, caramos-artwork: one copy for both editions	2
+/usr/share/themes/CaramOS-Light/**	keep	not on the new ISO; machines in use keep it	2
+/usr/share/glib-2.0/schemas/99_caramos.gschema.override	override	{apps.light-locker,org.blueman.general,org.cinnamon,org.cinnamon.desktop.background,org.cinnamon.desktop.interface,org.cinnamon.desktop.wm.preferences,org.cinnamon.theme,org.gnome.desktop.background,org.gnome.desktop.interface,org.gnome.desktop.wm.preferences,org.mate.background,org.mate.interface,org.nemo.window-state,x.dm.slick-greeter}, what else it set is 2d's or was never in force	8
+/usr/share/glib-2.0/schemas/mint-artwork.gschema.override	nothing	no longer edited; zz_caramos wins	8
+/etc/dconf/db/local.d/00-caramos-theme	override	{org.cinnamon,org.cinnamon.theme,org.cinnamon.desktop.interface,org.cinnamon.desktop.wm.preferences,org.gnome.desktop.interface,org.gnome.desktop.wm.preferences}, its values are the schemas' defaults now	8
+/usr/share/glib-2.0/schemas/zz_caramos.gschema.override	ship	same path, new in 1.7: joined from the fragments in gschema/	8+
+/etc/dconf/profile/user	ship	same path	8
+/etc/apt/{keyrings/fcitx5-lotus.gpg,sources.list.d/fcitx5-lotus.list}	ship	same path	9
+/etc/X11/Xsession.d/98caramos-input-method	ship	same path, new in 1.7: the input method of an account converted from Linux Mint	9+
+/etc/profile.d/caramos-fcitx5.sh	ship	same path	9
+/etc/skel/.config/environment.d/90-fcitx5-lotus.conf	ship	same path	9
+/etc/skel/.config/fcitx5/{config,profile,conf/lotus.conf}	ship	same path	9
+/etc/skel/.xinputrc	ship	same path	9
+/etc/xdg/autostart/{org.fcitx.Fcitx5,caramos-fcitx5-lotus-enable}.desktop	ship	same path	9
+/etc/xdg/fcitx5/conf/classicui.conf	ship	same path	9
+/usr/local/bin/caramos-fcitx5-lotus-enable	moved	/usr/libexec/caramos/caramos-fcitx5-lotus-enable	9
+/usr/local/sbin/caramos-fcitx5-lotus-system-enable	moved	/usr/libexec/caramos/caramos-fcitx5-lotus-system-enable	9
+/etc/systemd/system/{caramos-fcitx5-lotus-system-enable.service,multi-user.target.wants/caramos-fcitx5-lotus-system-enable.service}	moved	/usr/lib/systemd/system/caramos-fcitx5-lotus-system-enable.service	9
+/etc/systemd/system/fcitx5-lotus-server@.service	drop	nothing ever wrote it	9
+/etc/xdg/autostart/{ibus,ibus-daemon,caramos-fcitx5-state-sync}.desktop	drop	on no image	9
+/etc/xdg/autostart-disabled/**	drop	on no image	9
+/usr/local/bin/{caramos-fcitx5-debug,caramos-fcitx5-state-sync,caramos-fcitx5-switch}	drop	v1_0_9 only deletes them	9
+/etc/systemd/zram-generator.conf	put-back	systemd-zram-generator	10
+/usr/lib/systemd/zram-generator.conf.d/00-caramos.conf	ship	same path, new in 1.7: CaramOS's values of the line above	10+
+/etc/systemd/system/earlyoom.service.d/caramos.conf	moved	/usr/lib/systemd/system/earlyoom.service.d/caramos.conf	10
+/etc/systemd/system/*.wants	service	{cups-browsed.service,kerneloops.service,fwupd-refresh.timer,ModemManager.service}, the last on Xfce	10+
+/etc/firefox/policies/policies.json	merge	/usr/share/caramos/firefox/policies.json, three entries	11
+/usr/libexec/caramos/firefox-policies	ship	same path, new in 1.7: merges and takes back the entries	11+
+/usr/share/caramos/firefox/policies.json	ship	same path, new in 1.7: the entries	11+
+/usr/bin/mint-remove-application{,.distrib}	replace	/usr/libexec/caramos/mint-remove-application	12
+/usr/local/share/applications/{mintupdate,mintinstall,org.fcitx.Fcitx5,org.fcitx.fcitx5-migrator,kbd-layout-viewer5}.desktop	moved	/usr/share/{cinnamon,cinnamon2d,xfce4}/applications/{mintupdate,mintinstall,org.fcitx.Fcitx5,org.fcitx.fcitx5-migrator,kbd-layout-viewer5}.desktop	12
+/usr/share/{cinnamon,cinnamon2d}/applications/**	ship	same path, six hidden entries	12
+/usr/share/cinnamon2d	ship	same path, the folder of the line above	12
+/usr/share/xfce4/applications/mintwelcome.desktop	ship	same path, new in 1.7: the sixth hidden entry on Xfce	12+
+/usr/local/libexec/{caramos-blueman-applet,caramos-evolution-alarm-notify}	moved	/usr/libexec/caramos/{caramos-blueman-applet,caramos-evolution-alarm-notify}	12
+/usr/local/share/dbus-1/services/org.flameshot.Flameshot.service	drop	no other place for it; about 2 MiB while Flameshot runs	12
+/usr/share/nemo/actions/{copy-path-to-clipboard@claudiux,create-desktop-shortcut@anaximeno,send-with-kdeconnect@rcalixte}/**	ship	same path, without their sources of translations	12
+/usr/share/nemo/actions/{copy-path-to-clipboard@claudiux,create-desktop-shortcut@anaximeno,send-with-kdeconnect@rcalixte}.nemo_action	ship	same path	12
+/usr/share/locale/*/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo	ship	same path, new in 1.7: every new home had them	12+
+/usr/share/applications/nemo.desktop	drop	Cinnamon and Xfce match the window by its name	12
+/etc/skel/Desktop	ship	same path, two launchers	12
+/etc/skel/Desktop/{nemo,caramos-app-center}.desktop	ship	same path	12
+/etc/skel/Desktop/mintinstall.desktop	drop	on no 1.5.4 ISO any more	12
+/etc/skel/.config/mimeapps.list	ship	same path	12
+/etc/skel/.linuxmint/mintwelcome/norun.flag	ship	same path	12
+/etc/X11/Xsession.d/60caramos-prime-gtk-visuals	ship	same path	12
+/etc/skel/{.icons,.themes}/.gitkeep	drop	empty	12
+/etc/skel/.config/dconf/user	drop	the hook only deletes it	12
+/etc/skel/{.bashrc,.profile}	nothing	never changed	12
+/usr/share/linuxmint	nothing	Mint's texts stay Mint's; 2d patches mintreport's logo and the name in its system row	12
+/usr/share/linuxmint/locale/*/LC_MESSAGES/mintwelcome.mo	nothing	Mint's texts stay Mint's	12+
+/usr/share/linuxmint/{mintchat,mintdrivers,mintsources,mintupdate,mintwelcome}/**	nothing	Mint's texts stay Mint's	12+
+/usr/lib/linuxmint	nothing	Mint's texts stay Mint's	12
+/usr/lib/linuxmint/{mintdrivers,mintSources,mintUpdate,mintwelcome,mintreport}/*.py	nothing	Mint's texts stay Mint's, but for 2d's two lines in mintreport's app.py	12+
+/etc/xdg/autostart/mintWelcome.desktop	drop	no such file on Mint 22.3	12
+/etc/profile.d/caramos-fetch.sh	keep	not on the new ISO; machines in use keep it	12
+/usr/local/bin/neofetch	keep	not on the new ISO; machines in use keep it	12
+/usr/share/caramos	ship	same path, CaramOS's own files; neofetch's logo is not one of them any more	12
+/usr/share/caramos/{ascii-logo-color.ansi,ascii-logo.txt}	keep	neofetch's logo, on machines in use	12
+/usr/local/bin/Zalo.AppImage	drop	the App Center installs Zalo	12
+/usr/share/applications/zalo.desktop	drop	the App Center installs Zalo	12
+/usr/share/distro-info/{ubuntu,debian}.csv	drop	the sed changes nothing on 22.3	12
+/etc/caramos-customized	drop	a build stamp nobody reads	12
+/usr/share/{backgrounds/caramos,caramos,pixmaps}/.gitkeep	drop	empty	4
+/etc/veyon/keys	nothing	no package touches it: caramos-ota's Phòng máy makes the keys on the machine	12
+/etc/caramos-app-center/**	2e	in a package it would open the app picker on every handed-over machine	2e
+/etc/{hostname,hosts,localtime,timezone,locale.gen,locale.conf}	2e	live image and installer	2e
+/etc/default/locale	2e	live image and installer	2e
+/usr/lib/caramos	2e	the folder of the two files below; caramos-settings-common has the runner of the user steps there	2e
+/usr/lib/caramos/{live-english,typing-off.sh}	2e	the live session in English; the handover deletes what a 1.6.0 ISO left on the computer	2e
+/{usr/lib/systemd/system,etc/systemd/system/multi-user.target.wants}/caramos-live-english.service	2e	the live session in English; the handover deletes what a 1.6.0 ISO left on the computer	2e
+/usr/lib/ubiquity/target-config/{50caramos_root_label,60caramos_language}	2e	installer	2e
+/usr/share/applications/ubiquity.desktop	2e	installer	2e
+/usr/share/ubiquity-slideshow/**	2e	installer	2e
+/usr/share/{package-data-downloads,package-data-downloads.disabled}	2e	empty on Mint 22.3	2e

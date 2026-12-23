@@ -3,7 +3,7 @@
 
 MINT_VERSION="22.3"
 # Phiên bản Mint làm nền: cinnamon (mặc định) hoặc xfce (bản nhẹ cho máy 2 GB, phòng máy). Ví dụ:
-#   MINT_EDITION=xfce sudo ./build.sh --release
+#   MINT_EDITION=xfce make build
 MINT_EDITION="${MINT_EDITION:-cinnamon}"
 MINT_ARCH="64bit"
 MINT_ISO_NAME="linuxmint-${MINT_VERSION}-${MINT_EDITION}-${MINT_ARCH}.iso"

@@ -15,15 +15,18 @@ import hashlib
 import json
 import os
 import re
+import signal
 import subprocess
+import sys
 import tarfile
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import apt, auto_update, handover, handover_download, own_apps
+from caramos_ota import apt, auto_update, handover, handover_download, own_apps, stopping
 
 RELEASE = "1.7.0.2"
 VERSION = "1.7.0.2-0caramos1"
@@ -902,6 +905,47 @@ class RoomTests(DownloadTestCase):
         world.call(handover_download.make_room)
         self.assertEqual([], world.real("remove"))
         self.assertIn("linux-image-unsigned", world.log())
+
+    def test_a_shutdown_does_not_cut_the_removal(self) -> None:
+        # The unit has KillMode=mixed: SIGTERM goes to caramos-ota alone, and what is left when it ends is killed. So
+        # apt-get must have ended first. The real prepare() and run_command(), with a stand-in for apt-get.
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: subprocess.run(["rm", "-r", str(folder)], check=False))
+        (folder / "bin").mkdir()
+        apt_get = folder / "bin/apt-get"
+        apt_get.write_text(f"""#!/bin/sh
+case " $* " in
+*" -s "*) echo "Remv linux-image-1.0.0-1-generic [1.0]" ;;
+*" remove "*) : > "{folder}/begun"; sleep 1; : > "{folder}/ended" ;;
+esac
+""", encoding="utf-8")
+        apt_get.chmod(0o755)
+        (folder / "migration.py").write_text(f'HANDOVER_RELEASE = "{RELEASE}"\n', encoding="utf-8")
+        program = """if True:
+            import sys
+            from types import SimpleNamespace
+            from caramos_ota import handover, handover_download
+            handover.check = lambda step, *, manual: handover.Wait("disk", "/ 740")
+            handover.begun = lambda: False
+            handover_download.prepare(SimpleNamespace(migration_id="x_hand_over_to_packages", module_path=sys.argv[1]))
+            """
+        child = subprocess.Popen([sys.executable, "-c", program, str(folder / "migration.py")],
+                                 env={**os.environ, "PATH": f"{folder / 'bin'}:{os.environ['PATH']}",
+                                      "PYTHONPATH": os.pathsep.join(path for path in sys.path if path)},
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(child.stderr.close)
+        self.addCleanup(child.wait)
+        self.addCleanup(child.kill)
+        limit = time.monotonic() + 60
+        while not (folder / "begun").exists():
+            self.assertIsNone(child.poll(), "it ended before the removal")
+            self.assertLess(time.monotonic(), limit)
+            time.sleep(0.01)
+        child.send_signal(signal.SIGTERM)
+        # Not communicate(): the stand-in would hold the pipe open and hide who ended first.
+        child.wait(timeout=60)
+        self.assertTrue((folder / "ended").exists(), "caramos-ota ended in the middle of the removal")
+        self.assertEqual(stopping.EXIT_STOPPED, child.returncode, child.stderr.read())
 
 
 class FormsTests(DownloadTestCase):

@@ -33,7 +33,7 @@ test-deb: tree
 	cd '$(TREE)' && dpkg-checkbuilddeps && DEB_RULES_REQUIRES_ROOT=no debian/rules binary
 
 test: test-deb
-	CARAMOS_CONVERT_DEB='$(CURDIR)/$(DEB)' PYTHONPATH='$(DESKTOP_TESTS)' python3 -B -m unittest discover -s tests -v
+	CARAMOS_CONVERT_DEB='$(CURDIR)/$(DEB)' PYTHONPATH='$(CURDIR)/src:$(DESKTOP_TESTS)' python3 -B -m unittest discover -s tests -v
 
 deb: tree
 	docker run --rm --memory 2g -v '$(CURDIR)/$(BUILD):/build' $(BUILD_IMAGE) bash -euo pipefail -c '\

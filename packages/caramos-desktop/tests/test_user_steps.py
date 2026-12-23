@@ -425,7 +425,9 @@ class DecisionTests(RunnerCase):
                 self.login()
                 self.assertEqual(converts, bool(convert.calls))
                 if converts:
-                    self.assertEqual(f"cinnamon 1\nxfce 1\naccounts {ID}\n", self.stamp())
+                    # An id that the stamp has stays in it.
+                    earlier = f"accounts {OTHER_ID}\n" if OTHER_ID in (stamp or "") else ""
+                    self.assertEqual(f"cinnamon 1\nxfce 1\n{earlier}accounts {ID}\n", self.stamp())
                 else:
                     self.assertEqual(f"cinnamon 1\naccounts {ID}\n", self.stamp())
 
@@ -524,11 +526,12 @@ class DecisionTests(RunnerCase):
         module = types.ModuleType("caramos_user_steps.convert")
         module.calls = []
 
-        def convert(session: Session, accounts_id: str, *, root: Path, deadline: float) -> None:
+        def convert(session: Session, accounts_id: str, *, root: Path, deadline: float) -> bool:
             module.calls.append(accounts_id)
             if fail:
                 raise RuntimeError("cut")
             session.dconf_reset("/org/test/key")
+            return True
 
         module.convert = convert
         # Put the real module back afterwards: popping it would make the next import load a second copy of convert.py,

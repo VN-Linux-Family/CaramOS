@@ -219,6 +219,73 @@ Lúc viết (00:00 UTC ngày 22/12), chưa tới giờ chạy theo lịch đầu
 - **Hai VM** `caram2a` và `caramxfce2a`, ở snapshot `first-login`, dùng tiếp cho 2b–2e. Xóa khi ký xong 2e.
 - **TC-OTA-11** không thuộc GĐ2. Nó chạy ở 4a, trên máy 1.x thật.
 
+## 2c: tên hệ thống, logo, icon, theme và cấu hình chung
+
+Ghi ngày 23/12/2026, ở việc 14 của [plan-phase-2c.md](../plan-phase-2c.md). Phần 2c không có VM nào: mọi thứ dưới đây chạy trong CI, trên gói `.deb` thật dựng từ nhánh. Phần cần VM để lại cho 2e, ở cuối mục.
+
+### CI của các việc 1–14
+
+Mỗi PR chạy `pr-checks.yml` trên commit đầu của PR; PR nào đụng tới gói thì chạy thêm `desktop-piuparts.yml`, đụng tới chuyển hướng thì chạy `diversion sweeps`, đổi bảng checksum thì chạy `adoption tables`, đổi thư viện script thì chạy `apt repair`. PR của `caramos-artwork` chạy workflow riêng của gói đó. Tôi đọc link bằng `gh api repos/VN-Linux-Family/CaramOS/pulls/<n>` và `gh api repos/VN-Linux-Family/CaramOS/actions/runs?head_sha=<sha>`. Mọi PR vào `caramos-1.7-packages`, check nào cũng xanh.
+
+| Việc | PR | Commit đầu PR | Merge | Lần chạy | Check xanh |
+|---|---|---|---|---|---|
+| 1. Thứ tự cấu hình, ứng dụng đi kèm, bước dựng | #335 | `02d978b2` | `7adff402` | [51033302075](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51033302075), piuparts [51033302640](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51033302640) | 12/12 |
+| 2. Gói `caramos-artwork` | #337 | `a6874dbb` | `27bc3310` | [51047726355](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51047726355), artwork [51047726563](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51047726563) | 12/12 |
+| 3. Con trỏ lấy hình từ `caramos-artwork` | #347 | `646c6ce4` | `f263be18` | [51059042481](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51059042481), piuparts [51059042456](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51059042456) | 12/12 |
+| 4. Logo, hình nền, chặn hình chưa rõ nguồn | #341 | `c18c2059` | `75d596bc` | [51092269827](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51092269827), piuparts [51092269858](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51092269858) | 12/12 |
+| 5. Tên hệ thống | #355 | `7a5d538a` | `6035a590` | [51167832737](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51167832737), piuparts [51167832709](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51167832709), sweeps [51167832689](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51167832689), bảng [51167832723](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51167832723) | 14/14 |
+| 6. Menu khởi động, màn hình khởi động | #373 | `c83c293e` | `f667fc04` | [51188042694](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51188042694), piuparts [51188042793](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51188042793), sweeps [51188044916](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51188044916), bảng [51188042809](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51188042809), apt [51188042920](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51188042920) | 15/15 |
+| 7. Màn đăng nhập | #359 | `c05e845e` | `a41768a0` | [51125388934](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51125388934), piuparts [51125388770](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51125388770), sweeps [51125388838](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51125388838) | 13/13 |
+| 8. Mặc định của tài khoản mới | #356 | `07ef7d34` | `1dd85384` | [51120022787](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51120022787), piuparts [51120022770](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51120022770) | 12/12 |
+| 9. Bộ gõ, nguồn Lotus | #383 | `a99ce9c9` | `b7d237ed` | [51239657866](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51239657866), piuparts [51239657999](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51239657999), apt [51239657861](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51239657861) | 13/13 |
+| 10. zram, `earlyoom`, dịch vụ tắt sẵn | #361 | `d0153963` | `6d2e1efa` | [51132243787](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51132243787), piuparts [51132243609](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51132243609), sweeps [51132243592](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51132243592) | 13/13 |
+| 11. Firefox | #348 | `d2436862` | `419a01b3` | [51083091003](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51083091003), piuparts [51083091095](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51083091095) | 12/12 |
+| 12. Menu, Tệp, tài khoản mới | #360 | `cd38736e` | `6b79abd6` | [51123630567](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51123630567), piuparts [51123630826](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51123630826), bảng [51123630596](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51123630596) | 13/13 |
+| 13. Bản gốc của Mint và Ubuntu | #328 | `019c37f3` | `59f4db55` | [51030502847](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51030502847), piuparts [51030502130](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51030502130) | 12/12 |
+| 14b. Các điểm nhỏ còn lại | #365 | `bfd9ebf3` | `b658ca27` | [51149157014](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51149157014), piuparts [51149157206](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51149157206), sweeps [51149157038](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51149157038), bảng [51149156945](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51149156945) | 14/14 |
+| 14a. Không bỏ sót gì | #420 | `fe8cb67b` | xem PR | [51253071242](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253071242), piuparts [51253070626](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253070626), sweeps [51253070694](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253070694), bảng [51253070668](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253070668), apt [51253070614](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51253070614) | 17/17 |
+
+Dòng 14a ghi lần chạy ở commit đem đi duyệt. Sau đó PR có thêm một commit sửa theo bài duyệt, chỉ đụng tới test, danh sách và tài liệu, không đổi gì trong gói; lần chạy của commit đó và commit merge xem ở PR #420.
+
+Từng test case và test chứng minh nó. Job `desktop-scripts` của `pr-checks.yml` chạy cả thư mục `packages/caramos-desktop/tests`, job `qa-tools` chạy `tools/qa/tests`. Cột PR ghi nơi test được viết; từ đó PR nào cũng chạy lại nó.
+
+| Test | PR | Test | Ghi chú |
+|---|---|---|---|
+| TC-PKG-06 | #335, #361 | `test_order_and_apps.py`: ứng dụng nằm ở `Recommends`, `caramos-branding` cần `caramos-settings-common` và `caramos-artwork`, gõ tên hai gói theo thứ tự nào thì gói chung cũng được cấu hình trước. `desktop-piuparts.yml` chạy `apt-get -s install` cho từng gói meta: đủ gói, không có vòng phụ thuộc | |
+| TC-PKG-07 | #335, #337, #341 | `test_package_rules.py`: không `curl`, `wget`, `git clone` trong `debian/rules`, `debian/build.d/` và mọi script chúng gọi; file mang theo nào cũng có giấy phép. `caramos-artwork/tests/test_artwork.py`: Tela, Bibata, Be Vietnam Pro, Cinnamon-Delight giống từng byte bản trên ISO 1.5.4 | job `desktop-launchpad` còn dựng gói khi không có mạng |
+| TC-PKG-11 | có từ 2a | `test_package_rules.py`: không file nào, lệnh nào trùng với gói caramos-ota thật; xanh ở mọi PR của 2c | |
+| TC-PKG-14 | #341 | `test_pictures.py`, `test_release_pictures.py`: `check-release`, bản dựng ISO của tag `v*` và `make source` đều dừng khi còn hình chưa rõ nguồn, bản thử thì không | hôm nay công cụ báo 33 file, nên chưa phát hành được: sáu hình ở mục 6, cuối `plan-phase-2c.md`; các bản sao và ảnh chụp có những hình đó; hình nền của các slide trong trình cài đặt; và tám hình quả khế của nút Start từ bản 1.6.0 |
+| TC-MS-18 | #355, #373, #359, #361 | `test_identity.py`, `test_boot.py`, `test_greeter.py`, `test_system.py`: file của Mint trở lại đúng md5 dpkg ghi, gói gốc lên bản mới thì không có câu hỏi, file người dùng đã sửa thì giữ nguyên. zram chạy thật trên thư mục gốc giả, với từng kiểu cài đặt của người dùng | `/etc/default/grub` thử với bốn nội dung |
+| TC-MS-20 | #355 | `test_identity.py`, lớp `EveryMomentTests`: giết dpkg trước từng lệnh, trên máy 1.x và máy Mint mới; lúc nào cả 5 đường dẫn cũng đọc ra nội dung | bản quét đủ chạy trong `diversion sweeps` |
+| TC-MS-21 | #383 | `test_input_method.py`: hai file của hook 0150 về tay gói, không có `.dpkg-dist`; `apt-get` đọc nguồn thì thấy một nguồn Lotus, không lỗi `Signed-By`. Nguồn Lotus người dùng tự thêm vẫn là nguồn duy nhất | `apt-get update --print-uris`, không mở kết nối nào |
+| TC-ID-08 | #328, #360 | `tools/qa/tests/test_original_copies_check.py`: bản gốc đổi thì báo, không tải được thì đỏ mà không mở issue | lần chạy thật: xem dưới |
+| TC-DEF-01, phần CI | #356 | `test_defaults.py`: từng khóa có đúng giá trị CaramOS khi override của Mint cũng có mặt; Xfce không in cảnh báo dconf | đọc `gsettings` trên VM ở 2e |
+| TC-DEF-02, phần CI | #356 | `test_defaults.py`: mục `:X-Cinnamon` và `:XFCE`, giá trị của từng phiên | |
+| TC-DEF-07, phần CI | #360 | `test_menu.py`: sáu mục ẩn trong cả ba thư mục, chương trình vẫn mở được bằng lệnh, không file nào trong `/usr/local` | |
+| TC-DEF-08, phần CI | #341 | `test_pictures.py`: `20-caramos.overwrite` có đúng 17 đường dẫn đích của Mint và đứng sau file của Mint; chạy chương trình của Mint thì logo là của CaramOS, gỡ gói thì logo Mint trở lại | |
+| TC-DEF-09, phần CI | #361 | `test_system.py`: bốn dịch vụ tắt trên máy mới, máy 1.x không bị đụng tới, người dùng bật lại thì bản sau không tắt, gỡ gói thì bật lại | |
+| TC-DEF-10, phần CI | #359, #365 | `test_greeter.py`: link tới css của gói, css riêng của người dùng ở lại; tên các tài khoản đủ tương phản trên nền sáng và nền tối | |
+| TC-ID-01, 02, 03, phần CI | #355 | `test_identity.py`: 5 chuyển hướng, 5 link, nội dung của CaramOS; caramos-ota ghi bằng cách thay file, không ghi xuyên qua link | |
+| TC-ID-06, phần CI | #373 | `test_boot.py`: tên cuối cùng là CaramOS, `50_linuxmint.cfg` về đúng md5; `update-grub` hay `update-initramfs` hỏng thì menu và initrd cũ còn nguyên, gói vẫn cài xong | `efibootmgr` và máy UEFI ở 2e |
+| Đối chiếu đủ | #420 | `test_coverage_2c.py`: mỗi đường dẫn dùng chung trong `takeover-paths.txt` có đúng một dòng, mỗi dòng đúng với gói đã dựng, mỗi file của `caramos-branding`, `caramos-settings-common` và `caramos-artwork` có dòng, file cũ nằm trong danh sách xóa hoặc có lý do ở lại. 230 nội dung đọc từ ISO 1.5.4 và 1.6.0 (`forms-2c.tsv`) đều có trong bảng checksum; không luật nào của ba file `golden-allow-2c*.txt` che mất một file bị thiếu, kể cả file của `caramos-artwork` và file ở các dòng in đậm | dùng chung `coverage_tables.py` với test của 2d |
+
+### So bản gốc mỗi ngày (TC-ID-08)
+
+Chưa có lần chạy hằng ngày nào: GitHub chỉ chạy lịch từ `main`, mà `original-copies.yml` mới có trên nhánh. PR đưa nó vào `main` nằm trong lượt duyệt cuối của anh; nếu không, nó vào `main` cùng 1.7.
+
+Tôi chạy tay đúng lệnh của workflow ngày 23/12/2026, 04:44 UTC, với kho thật của Mint (ký ngày 22/12) và Ubuntu: thoát mã 0, "11 files have their reference copy and 6 are as expected". Trong đó có `base-files 13ubuntu10mint22.3.0`, `ubuntu-system-adjustments 2025.12.16-zena`, `mint-artwork 1.9.3`, `systemd-zram-generator 1.1.2-3` và `grub2-common 2.12-1ubuntu7.3`.
+
+### Để lại cho 2e
+
+- **TC-DEF-01, 02, 07, 08, 09, 10 trên VM,** cả hai bản. Riêng DEF-08 đọc icon sau khi khởi động lại máy; DEF-09 xem bốn dịch vụ sau lần khởi động đầu của máy cài từ ISO.
+- **TC-ID-01, 02, 03, 04, 06 trên VM,** thêm một máy UEFI và một máy cài song song hệ điều hành khác: `/etc/default/grub` của hai loại máy này mới chỉ tính bằng test. TC-PKG-09: gỡ sạch mọi gói CaramOS, rồi cài lại.
+- **Gõ tiếng Việt trong phiên thật,** cả hai bản, trên máy nâng từ 1.x và máy cài mới.
+- **Nhìn bằng mắt:** màn hình khởi động và lúc tắt máy; màn đăng nhập, gồm tên các tài khoản khác trên nền sáng và nền tối; khóa phiên Xfce rồi mở lại; hộp hỏi mật khẩu của máy mã hóa ổ đĩa.
+- **Bấm "Gỡ cài đặt"** trên một mục bị ẩn mà người dùng đã ghim: phải qua bước hỏi của CaramOS, không gỡ mất desktop.
+- **Cửa sổ chọn hình nền của Xfce:** xem nó hiện những hình nào. Bảy hình nền cũ không còn trong `/usr/share/backgrounds/caramos` của ISO mới (dòng 6 của "Golden differences").
+- **Tệp trên thanh tác vụ** có đúng icon không, vì `nemo.desktop` của Mint không còn dòng `StartupWMClass`.
+- **`golden-allow-2c.txt`:** gộp với các danh sách của 2d và 2e khi so ISO mới với ISO dựng theo cách cũ (TC-ISO-04). `golden-allow-2c-cinnamon.txt` chỉ gộp thêm khi so hai ISO Cinnamon, `golden-allow-2c-xfce.txt` khi so hai ISO Xfce: thứ gì vốn giống nhau trên hai ISO của một bản mà lại khác đi thì là lỗi. Các dòng in đậm của kế hoạch 2c không có luật: chúng đi cùng danh sách 2e gửi anh, và các file của chúng ghi thành chú thích ở cuối `golden-allow-2c.txt`.
+
 ## 2d: nội dung gói Cinnamon và gói Xfce
 
 Ghi ngày 23/12/2026, ở việc 10 của [plan-phase-2d.md](../plan-phase-2d.md). Phần 2d không có VM nào: mọi thứ dưới đây chạy trong CI, trên gói `.deb` thật dựng từ nhánh. Phần cần VM để lại cho 2e, ở cuối mục.

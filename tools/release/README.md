@@ -10,6 +10,59 @@ python3 -B -m unittest discover -s tools/release/tests -t tools/release -v
 
 The job `tools/qa tests` of `.github/workflows/pr-checks.yml` runs them on every pull request.
 
+## A release, three commands
+
+At the top of the repository; `release.py` checks the variables. Everything is done from the last commit, never from
+the working tree; a line names what is not committed. `python3 -I tools/release/release.py upload --ppa main --version X
+--check-only` (or `--ppa test --n N --check-only`) shows the chain and every reason against it, and sends nothing.
+
+| Command | What it does |
+|---|---|
+| `make upload-test N=<n>` | the whole chain to the test PPA, caramos-ota and caramos-desktop as `<x>~test<n>` |
+| `make tag-release VERSION=x [ISO=1]` | checks, asks, then tags `main`'s newest commit and pushes the tag: `v1.7.0`; `ota-1.7.0.1`, or `v1.7.0.1` with `ISO=1`; `ota-1.7.0-2` for a rebuild |
+| `make upload-release VERSION=x [ANY_HOUR=1]` | the whole chain to the main PPA, from the tag's commit (`git switch --detach v1.7.0`) |
+
+**The chain:** single packages whose number is not on the main PPA yet, all together; `caramos-artwork`, when its number
+is not on this PPA; `caramos-desktop`; `caramos-ota`. A group is sent only when a computer could install the one before
+it (`PUBLISHED` below, and five minutes more, because apt may be served an older index for 270 seconds). Every check
+is made for all packages before the first is built, and again before each is sent. Everything is built and signed at
+the start.
+
+**Two questions on the main PPA,** each answered by typing the number: at the start, and before `caramos-ota`, which goes
+to every computer. That one goes only from Monday to Thursday, 8:00 to 12:00 in Vietnam; `ANY_HOUR=1` lifts the hours for
+a fix that must not wait, never the question. The hours limit when it is sent: a build that waits half a day arrives at
+night. A person looks at the calendar: not on the day before a holiday.
+
+**It stopped, or was stopped (Ctrl-C):** the same command again. Launchpad is the state, and what is there or on its way
+is not sent twice. `~/.cache/caramos-release/sent` has a line for every upload, because Launchpad shows one only some
+minutes later.
+
+| It ends with | Because |
+|---|---|
+| a failed build | the text has its page and what comes next: `prepare-rebuild` for caramos-desktop and caramos-ota, a new number for the others, the next `N` on the test PPA |
+| "Launchpad did not take it" | an hour after `dput` nothing is there; Launchpad wrote an e-mail to the owner of the key |
+| "no builder has taken it" | 24 hours in the queue; builds have begun 20 hours after the upload. Nothing is wrong with the package |
+| "waits for a package" | one hour in "Dependency wait" |
+| "does not offer every binary" | two hours after the build a binary is still missing from the index |
+| "from other content" | the test PPA has this `N` from another commit: take the next `N` |
+| no answer (exit 2) | Launchpad was silent for 30 minutes, or it or GitHub did not answer at the start |
+
+A trial says with "warning" what it leaves out: a package that has changed while its number is on the PPA already. It
+needs a new number, and `tag-release` refuses it.
+
+**A rebuild** (`make -C packages/caramos-ota prepare-rebuild`) reaches computers without a new number, so it may differ
+from its release's tag only in `debian/changelog`; caramos-ota also in `TOOL_VERSION`; caramos-desktop also in the three
+files that `tools/build/adoption/adoption_tables.py --write` makes in its `data/` (check 12). These adoption tables of
+the release come into `main` right after the tag, and every commit without them is red: start a rebuild from a `main`
+that has them. They are a change of caramos-desktop, so from then on caramos-ota is built again together with it,
+`prepare-rebuild` once for each. Anything else that came into the folder needs a release of its own.
+
+`tag-release` also refuses when a package was changed under a number that the main PPA has had or that the last release's
+tag has (its ISOs are public hours before the PPA has the packages), when a package that computers have is
+`UNRELEASED`, when the App Center's commit is no release of its repository, and when the landing does not answer
+`GET /api/rollout?release=x` as agreed. What 1.7.0 still lacks stands in `OPEN` in `tests/test_release.py`; the pull
+request that settles one takes it out there.
+
 ## ppa.py: what a PPA really offers
 
 ```bash
@@ -44,12 +97,56 @@ In a program, after putting `tools/release` first in `sys.path` (`-I` leaves it 
 - `sources(ppa, source)`: every `Entry(version, status, link)`.
 - `index(ppa)`: binary → (version, source), amd64 and `all`.
 - `look(ppa, source, version, binaries)`: `(State, text)`; the text says what it waits for.
+- `published_at(ppa, source, version)`: when Launchpad published it, or `None`.
 - `tested_commit(ppa, source, version)`: the 40 hex digits of the line `* Commit: <sha>` in the `.changes` file of
   that upload, `None` without such a line, `PpaError` for two of them.
 - `fetch(url)`: the only way to the network: https, Launchpad's four hosts only (also after a redirect), 30 seconds,
   20 MB, two tries.
 
 `unpack` and `compare_versions` come from `packages/caramos-ota/tools/ppa-packages.py`, loaded by path.
+
+## upload.py: one package to a PPA
+
+Every package folder has the same two commands, and no other program of the repository runs `dput`:
+
+```bash
+make -C packages/caramos-ota gpg-unlock                 # once: gpg-agent then keeps the passphrase for debsign
+make -C packages/<folder> upload-test [N=<n>]           # to the test PPA; N for caramos-ota and caramos-desktop only
+make -C packages/<folder> upload                        # to the main PPA; asks to type the version
+python3 -I tools/release/upload.py <folder> --ppa main|test [--n N] --check-only    # the checks, nothing is sent
+```
+
+Exit 0: sent, or already on the test PPA with the same content; 1: refused, with every reason, or a step failed; 2: no
+answer from Launchpad or GitHub; 130: Ctrl-C or a closed terminal. The checks are listed at the top of the file. What they ask for:
+
+- **What is sent is the commit HEAD,** already merged on GitHub with green checks, never the working tree. A warning
+  names what is not committed in that folder. The checks do run from the working tree, so nothing is sent while
+  `tools/release`, `packages/caramos-ota/tools` or caramos-ota's `release_packages.py`, which they load, differ from HEAD.
+- **The test PPA first.** `upload` refuses a package that is not on the test PPA, or whose source has changed since.
+- **An order:** `caramos-artwork`, `caramos-desktop`, then `caramos-ota`, each only when computers can install the one
+  before it (`PUBLISHED` above).
+- **A number is used once.** A package whose content changed needs a new one, also on the test PPA. Only `caramos-ota` and
+  `caramos-desktop` get a test number, `<x>~test<N>-0caramos1`, in the copy that is built. An entry marked `UNRELEASED`
+  is never sent.
+
+When every check has passed, and on the main PPA the version is typed, the repository at HEAD is exported to a new folder
+below `~/.cache/caramos-release/`. There `make source` runs, the one `*_source.changes` is compared with the source and
+version that were checked, `debsign` signs it, Launchpad is asked once more whether the number is still free, and
+`dput -c /etc/dput.cf` sends it. The folder is removed at the end, also after a failure or when the terminal is closed.
+`make source` gets only a few variables of the environment, so `PPA=`, `VERSION=` or `N=` on the
+command line cannot change a build.
+
+**Not twice:** Launchpad shows an upload only some minutes later. So `upload.py` and `release.py` hold one lock,
+`~/.cache/caramos-release/lock`: only one of them sends at a time on a computer. Each writes the upload into `sent` beside
+it before `dput` starts, and `upload.py` refuses a number that has a line there less than 15 minutes old. The line goes
+away when `dput` fails. It stays after Ctrl-C, because then nobody knows whether the upload arrived: look with `ppa.py`,
+and run the command again after those 15 minutes when nothing is there.
+
+A build for the test PPA has one line more in its changelog, `* Commit: <sha>`. It is never committed. It is how `upload`
+finds out later what was tested, so a package that was sent to the test PPA in another way does not pass.
+
+In a program: `build(job, world, work, *, key)` gives the signed `.changes` and leaves its files in `work`;
+`send(job, changes, world)` raises `Refused` when `dput` fails.
 
 ## r2_keep.py: which old ISOs may leave R2
 

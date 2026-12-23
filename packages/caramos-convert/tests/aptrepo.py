@@ -91,7 +91,7 @@ for line in sys.stdin:
 
 
 @functools.cache
-def _workshop() -> Path:
+def workshop() -> Path:
     """One folder for all tests of this process, for what is slow to make and always the same."""
     folder = Path(tempfile.mkdtemp(prefix="caramos-convert-repo-"))
     atexit.register(shutil.rmtree, folder, ignore_errors=True)
@@ -100,13 +100,13 @@ def _workshop() -> Path:
 
 @functools.cache
 def _deb(name: str, version: str, depends: str) -> Path:
-    return make_deb(_workshop(), name, {f"/usr/share/qa/{name}": f"{name} {version}\n"}, version=version, depends=depends)
+    return make_deb(workshop(), name, {f"/usr/share/qa/{name}": f"{name} {version}\n"}, version=version, depends=depends)
 
 
 @functools.cache
 def signing_key() -> Path:
     """The public key that signs the repositories of CaramOS and Lotus; its folder is a GNUPGHOME with the secret one."""
-    home = _workshop() / "gpg"
+    home = workshop() / "gpg"
     home.mkdir(mode=0o700)
     atexit.register(subprocess.run, ["gpgconf", "--homedir", str(home), "--kill", "all"], capture_output=True)
     _gpg(home, "--passphrase", "", "--quick-gen-key", "Test <test@example.org>", "ed25519", "sign", "never")
@@ -127,17 +127,19 @@ class Repository:
         self.uri, self.suite, self.signed, self.origin = uri, suite, signed, origin or uri.split("/")[2]
         self.stanzas: dict[tuple[str, str], str] = {}
 
-    def add(self, name: str, version: str = "1", *, depends: str = "", recommends: str = "", kib: int = 1,
-            fields: str = "") -> None:
-        """A package, also a newer version of one that is there. `kib` is the installed size that apt is told."""
-        deb = _deb(name, version, depends)
+    def add(self, name: str, version: str = "1", *, depends: str = "", recommends: str = "", kib: int = 0,
+            fields: str = "", deb: Path | None = None) -> None:
+        """A package, also a newer version of one that is there. `kib` is the installed size that apt is told. The file has
+        none, so apt takes the installed package for another build of the version, and installs it again each time. `deb`
+        is a file that somebody else made, with the same name, version and depends."""
+        deb = deb or _deb(name, version, depends)
         pool = self.folder / "pool"
         pool.mkdir(parents=True, exist_ok=True)
         shutil.copy(deb, pool / f"{name}_{version}_all.deb")
         data = deb.read_bytes()
         self.stanzas[name, version] = "".join((
             f"Package: {name}\nVersion: {version}\nArchitecture: all\nMaintainer: test <test@example.org>\n",
-            f"Installed-Size: {kib}\n",
+            f"Installed-Size: {kib}\n" if kib else "",
             f"Depends: {depends}\n" if depends else "",
             f"Recommends: {recommends}\n" if recommends else "",
             fields,

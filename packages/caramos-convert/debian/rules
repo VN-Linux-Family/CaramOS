@@ -15,5 +15,9 @@ override_dh_builddeb:
 	dh_builddeb -- -Zxz
 
 # No snippets: they would stop the unit when the package goes, and it is the unit that removes the package at the end.
-# The unit has nothing to enable, and the postinst starts it.
+# The unit has nothing to enable, and the postinst starts it. That of a start after a cut is there through this link.
 override_dh_installsystemd:
+
+override_dh_link:
+	dh_link usr/lib/systemd/system/caramos-convert-resume.service \
+	  usr/lib/systemd/system/multi-user.target.wants/caramos-convert-resume.service

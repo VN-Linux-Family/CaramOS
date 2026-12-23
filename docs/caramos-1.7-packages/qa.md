@@ -611,7 +611,8 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-HO-07b** (P0 · VM · GĐ4b) Thiếu chỗ, dọn không đủ (QA-DISK với file lớn trong thư mục người dùng).
   - Mong đợi: "chờ", lý do `disk`. Update Center báo rõ cần giải phóng bao nhiêu MB. Xóa file đi thì lần kiểm sau bàn giao xong.
   - Riêng `/boot` nằm ở phân vùng riêng, còn trống hơn 32 MB nhưng không đủ cho một initrd (22/12/2026): bàn giao xong, không báo lỗi, không gói nào dở dang, log ghi nguyên nhân, máy khởi động lại bình thường bằng initrd cũ.
-  - `/boot` ở phân vùng riêng và chỉ đọc (`mount -o remount,ro /boot`, thêm `ro` vào `/etc/fstab`; 23/12/2026): "chờ", lý do `disk`, Update Center nói `/boot` đang bị khóa ghi và mời bấm "Nhờ hỗ trợ". Không gói nào được cài, không báo lỗi. Cho ghi lại thì lần kiểm sau bàn giao xong.
+  - `/boot` ở phân vùng riêng và chỉ đọc (`mount -o remount,ro /boot`, thêm `ro` vào `/etc/fstab`; 23/12/2026): "chờ", lý do `disk`, Update Center nói `/boot` đang bị khóa ghi và mời bấm "Nhờ giúp đỡ". Không gói nào được cài, không báo lỗi. Cho ghi lại thì lần kiểm sau bàn giao xong.
+  - Ổ đầy đúng lúc bàn giao cài lại `cinnamon-common` (máy có file lịch của Cinnamon đã bị sửa tay; 23/12/2026): `dpkg -l` không còn gói nào của CaramOS dở dang, và các file cũ của CaramOS 1.x trong `/etc/dconf/db/local.d` đã được dọn. Máy chưa làm xong được thì chưa có `/var/lib/caramos/handover-done`, vẫn đăng nhập bình thường, và lần kiểm sau làm tiếp.
 - **TC-HO-08** (P0 · VM · GĐ4b) PPA bị tắt (QA-PPA-OFF).
   - Mong đợi (máy đã có bản caramos-ota mới, rồi PPA mới bị tắt): "chờ", lý do `ppa-disabled`. Update Center có thông báo và nút "Bật lại nguồn cập nhật CaramOS". Bấm nút, nhập mật khẩu, thì nguồn được bật, lần kiểm sau bàn giao xong.
   - Thêm (23/12/2026): trên một bản sao khác, xóa hẳn file nguồn của PPA. Kết quả phải giống hệt.
@@ -845,9 +846,9 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Bước: làm đúng từng dòng trong `/var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt`.
   - Mong đợi: có bản sao lưu thì máy khởi động vào Mint 22.3, tài khoản có lại giao diện cũ, tài liệu còn nguyên. Không có bản sao lưu thì sau khi gỡ các gói CaramOS, máy vẫn khởi động và đăng nhập được, `/etc/os-release` là của Mint, nguồn phần mềm của người dùng về chỗ cũ, không còn nguồn PPA của CaramOS, `apt update` không báo lỗi. Máy đi từ 22.0 hoặc 22.1 vẫn dùng kho `zena` của Mint 22.3 và vẫn nhận được bản cập nhật. Sau khi khôi phục Timeshift, bản hướng dẫn đã lưu trong thư mục của người dùng vẫn mở được.
 - **TC-CONV-17** (P0 · VM · GĐ3) Tài khoản đã có bộ gõ tiếng Việt khác (thêm 23/12/2026).
-  - Môi trường: một bản sao của QA-M223-C có hai tài khoản: một dùng ibus-bamboo (`~/.xinputrc`, `GTK_IM_MODULE=ibus` trong `~/.profile`), một dùng fcitx5-unikey. Thêm tài khoản thứ ba gõ tiếng Trung bằng ibus-libpinyin.
+  - Môi trường: một bản sao của QA-M223-C có hai tài khoản: một dùng ibus-bamboo (`~/.xinputrc`, `GTK_IM_MODULE=ibus` trong `~/.profile`), một dùng fcitx5-unikey. Thêm tài khoản thứ ba gõ tiếng Trung bằng ibus-libpinyin, và tài khoản thứ tư chưa cài thêm bộ gõ nào.
   - Bước: gõ "Tiếng Việt" kiểu Telex trong app GTK, app Qt, Chrome và Terminal: trước khi chuyển, sau khi chuyển, và sau khi chạy `caramos-restore-mint-look`.
-  - Mong đợi: cửa sổ nêu tên cả hai bộ gõ trước khi bấm "Bắt đầu". Sau khi chuyển, cả hai tài khoản gõ được bằng Lotus ở cả bốn nơi. Sau khi trả lại giao diện Mint, mỗi tài khoản gõ được bằng bộ gõ cũ của mình, và Fcitx của CaramOS không tự chạy lại. `~/.profile` không đổi một byte nào trong suốt quá trình. Tài khoản thứ ba vẫn gõ được tiếng Trung bằng ibus ngay từ lần đăng nhập đầu sau khi chuyển, và Fcitx không chạy ở tài khoản đó.
+  - Mong đợi: cửa sổ nêu tên cả hai bộ gõ trước khi bấm "Bắt đầu". Sau khi chuyển, cả hai tài khoản gõ được bằng Lotus ở cả bốn nơi. Sau khi trả lại giao diện Mint, mỗi tài khoản gõ được bằng bộ gõ cũ của mình, và Fcitx của CaramOS không tự chạy lại. `~/.profile` không đổi một byte nào trong suốt quá trình. Tài khoản thứ ba vẫn gõ được tiếng Trung bằng ibus ngay từ lần đăng nhập đầu sau khi chuyển, và Fcitx không chạy ở tài khoản đó. Tài khoản thứ tư gõ được bằng Lotus sau khi chuyển, và vẫn gõ được bằng Lotus sau khi trả lại giao diện Mint.
 
 ### 5.12 ISO – Dựng ISO
 

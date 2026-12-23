@@ -1,5 +1,12 @@
 apt/* usr/share/caramos-convert/apt/
 data/caramos-convert.service usr/lib/systemd/system/
+data/caramos-convert-resume.service usr/lib/systemd/system/
+data/cach-quay-lai.txt usr/share/caramos-convert/
 src/caramos_convert usr/lib/python3/dist-packages/
 src/engine usr/lib/caramos-convert/
 support/support.sh usr/lib/caramos-convert/
+src/window usr/lib/caramos-convert/
+src/caramos-convert usr/bin/
+data/caramos-convert.desktop usr/share/applications/
+data/caramos-convert-autostart.desktop etc/xdg/autostart/
+data/com.caramos.convert.policy usr/share/polkit-1/actions/

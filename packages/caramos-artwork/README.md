@@ -2,8 +2,8 @@
 
 The pictures both editions of CaramOS use, as one Debian package, from CaramOS 1.7.0 on: the Tela circle icons, the font
 Be Vietnam Pro, the drawings behind the CaramOS pointer (Bibata Modern Classic 2.0.6) and the theme Cinnamon-Delight.
-Until then the ISO build downloads them (`config/hooks/live/0100` and `0170`). It changes no setting and has no script of
-its own; `caramos-branding` depends on it.
+Up to 1.6.x the ISO build downloaded them (hooks 0100 and 0170, gone since); the ISO now installs this package. It
+changes no setting and has no script of its own; `caramos-branding` depends on it.
 
 It has a source package of its own because it is more than 46,000 small files: as part of `caramos-desktop` every
 CaramOS release would write all of them again on every machine.
@@ -44,7 +44,8 @@ To change something:
 ```sh
 make -C packages/caramos-artwork test         # the .deb into dist/, then tests/
 make -C packages/caramos-artwork lp-build     # HEAD built like Launchpad (no network) + lintian, .deb in dist/
-make -C packages/caramos-artwork upload-test  # HEAD to ppa:vietnamlinuxfamily/caram-os-test, never the main PPA
+make -C packages/caramos-artwork upload-test  # HEAD to the test PPA (tools/release/README.md)
+make -C packages/caramos-artwork upload       # HEAD to the main PPA, with CaramOS 1.7.0, before caramos-desktop
 ```
 
 `.github/workflows/artwork.yml` runs the build, lintian, the tests and the check of `content-history`, only for changes

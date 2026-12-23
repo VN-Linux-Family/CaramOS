@@ -274,9 +274,16 @@ umount_chroot() {
 
 # Dừng khi còn thứ gì đang mount trong rootfs, trước khi xóa trong đó: /dev ở đó là /dev của máy đang dựng.
 refuse_mounted_rootfs() {
-    local mounted
-    mounted="$(findmnt -lno TARGET | grep -F "$(realpath -m "$WORK_DIR/squashfs")/")" || return 0
-    error "Vẫn còn mount trong $WORK_DIR/squashfs, dừng lại để bảo vệ máy này. Gỡ ra rồi chạy lại: sudo umount -l ${mounted//$'\n'/ }"
+    local root targets target
+    local -a mounted=()
+    # findmnt chỉ in nguyên chữ có dấu (~/Tài liệu) trong locale UTF-8; ở locale C nó in \xc3..., không khớp với $root.
+    root="$(realpath -m "$WORK_DIR/squashfs")" && targets="$(LC_ALL=C.UTF-8 findmnt -lno TARGET)" ||
+        error "Không đọc được danh sách mount của máy này (findmnt), nên không biết trong $WORK_DIR/squashfs còn mount gì không. Dừng lại, chưa xóa gì."
+    while IFS= read -r target; do
+        [[ "$target" != "$root"/* ]] || mounted+=("$target")
+    done <<<"$targets"
+    [ "${#mounted[@]}" -eq 0 ] ||
+        error "Vẫn còn mount trong $WORK_DIR/squashfs, dừng lại để bảo vệ máy này. Gỡ ra rồi chạy lại: sudo umount -l ${mounted[*]@Q}"
 }
 
 safe_remove_work_dirs() {
@@ -306,8 +313,13 @@ CaramOS Dev Build Modes:
   sudo ./build.sh --shell          Vào chroot build/squashfs để test/sửa thủ công
   sudo ./build.sh --repack-only    Đóng lại filesystem.squashfs + ISO, giữ work tree
   sudo ./build.sh --iso-only       Chỉ tạo lại ISO từ build/custom
-  sudo ./build.sh --quick          Prepare nếu cần → boot-only → customize-only → repack-only
+  sudo ./build.sh --quick          Prepare nếu cần → boot-only → customize-only (không chạy test của gói) → repack-only
   sudo ./build.sh --clean-work     Xoá work tree, giữ cache
   sudo ./build.sh --clean-cache    Xoá toàn bộ build cache/work tree
+
+Sửa một gói trong packages/: --quick, mất vài phút. Chỉ sửa một tệp trong config/includes.chroot: --overlay-only rồi
+--repack-only; lần đầu, hay sau khi xóa một tệp ở đó (chạy --clean-work trước), thì --quick.
+Bản Xfce: MINT_EDITION=xfce (qua sudo: sudo --preserve-env=MINT_EDITION), sau khi đã chạy
+make -C packages/xfce4-caramos-plugin deb trên máy mình. Để trống CARAMOS_TEST_N khi dựng thử.
 EOF
 }

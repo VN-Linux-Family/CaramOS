@@ -276,6 +276,8 @@ files:/etc/X11/Xsession.d/98caramos-input-method  # 17: the input method of an a
 files:/usr/lib/caramos/caramos_user_steps  # 17: the runner of the user steps
 files:/usr/lib/caramos/caramos_user_steps/*  # 17: the runner of the user steps
 files:/usr/lib/caramos/user-steps  # 17: the runner of the user steps
+files:/etc/X11/Xsession.d/69caramos-restore-input-method  # 17: Linux Mint's look back for a converted account
+files:/usr/bin/caramos-restore-mint-look  # 17: Linux Mint's look back for a converted account
 files:/usr/share/caramos/adoption  # 17: what the packages know of CaramOS 1.x's files
 files:/usr/share/caramos/adoption/*  # 17: what the packages know of CaramOS 1.x's files
 files:/usr/share/caramos/firefox  # 17: the entries that go into Firefox's policies

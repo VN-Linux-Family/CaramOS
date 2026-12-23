@@ -1,0 +1,17 @@
+#!/usr/bin/python3 -IB
+"""Gives this account the Linux Mint desktop back that it had before the computer became CaramOS
+(/usr/lib/caramos/caramos_user_steps/restore.py). The next login does it."""
+
+import os
+import sys
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../lib/caramos"))
+
+from caramos_user_steps.restore import command  # noqa: E402
+
+if __name__ == "__main__":
+    try:
+        sys.exit(command(sys.argv[1:]))
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)

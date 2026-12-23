@@ -85,6 +85,8 @@ esac
 """,
     "pgrep": "#!/bin/sh\nexit 1\n",
 }
+# im-config asks it for the language; that of the test need not be installed.
+LOCALE = "#!/bin/sh\necho \"LC_CTYPE=${LC_ALL:-${LC_CTYPE:-$LANG}}\"\n"
 STARTED = "#!/bin/sh\nprintf '%s\\n' \"${0##*/} $*\" >>\"$DAEMONS\"\n"
 
 XINPUTRC = "# im-config(8) generated on Mon, 07 Dec 2026 10:11:12 +0700\nrun_im {}\n# im-config signature: 0123  -\n"
@@ -466,6 +468,51 @@ class OwnInputMethodTests(LoginCase):
         self.assertEqual(IBUS, self.display_manager_login())
         self.assert_own()
         self.assertFalse((self.home / ".xinputrc").exists())
+
+    def test_chinese_locale_and_nothing_chosen(self) -> None:
+        # im-config prefers Fcitx 5 for these languages as soon as it is installed; on Mint it took IBus.
+        self.program(self.bin / "locale", LOCALE)
+        for environ, xinputrc in (({"LANG": "zh_CN.UTF-8"}, True),
+                                  ({"LANG": "zh_CN.UTF-8", "LC_ALL": "C.UTF-8"}, False),
+                                  ({"LANG": "ja_JP.UTF-8"}, False)):
+            with self.subTest(environ=environ), mock.patch.dict(self.environ, environ):
+                self.fresh_home()
+                self.mint_account()
+                self.engines("libpinyin")
+                for login in ("the one that converts", "the next one"):
+                    self.assertEqual("ibus", self.types_with(), login)
+                    self.assert_own()
+                self.assertEqual(xinputrc, (self.home / ".xinputrc").exists())
+                self.assertEqual("none", self.info()["input_method"])
+        # Not by a login: Python replaces an LC_CTYPE that is not installed, as it may be where this runs.
+        self.fresh_home()
+        self.mint_account()
+        session = self.session()
+        rules = self.root / "etc/default/im-config"
+        for environ, text, expected in (
+            ({"LANG": "en_US.UTF-8", "LC_CTYPE": "zh_TW"}, None, True),
+            ({"LC_CTYPE": "ko_KR", "LANG": "zh_CN"}, None, False),
+            ({}, None, False), ({"LANG": "zh_CN"}, "IM_CONFIG_DEFAULT_MODE=auto\n", False), ({}, "", False),
+            ({"LANG": "zh_CN"}, "IM_CONFIG_PREFERRED_RULE=zh_CN,ibus\n", False),
+        ):
+            with self.subTest(environ=environ, text=text):
+                if text is not None:
+                    rules.write_text(text, encoding="utf-8")
+                session.environ = environ
+                self.assertEqual(expected, input_method._im_config_would_change(session))
+        self.system_copy(IM_CONFIG / "etc/default/im-config", "etc/default/im-config")
+        # A file of the person's stays, and so does its answer.
+        with mock.patch.dict(self.environ, {"LANG": "zh_CN.UTF-8"}):
+            self.fresh_home()
+            self.ibus_person("libpinyin")
+            self.display_manager_login()
+            self.assertEqual(XINPUTRC.format("ibus"), self.xinputrc)
+            self.fresh_home()
+            self.mint_account()
+            self.engines("libpinyin")
+            self.home_file(".xinputrc", XINPUTRC.format("auto"))
+            self.display_manager_login()
+            self.assertEqual(XINPUTRC.format("auto"), self.xinputrc)
 
     def test_layouts_in_cinnamons_list_are_no_language(self) -> None:
         self.mint_account()

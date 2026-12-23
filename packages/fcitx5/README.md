@@ -64,7 +64,8 @@ Bằng chứng trên máy ảo: lúc Cinnamon đứng, `xprop -root` cũng treo;
 ```
 make source   # nguồn của Ubuntu 5.1.7-1build3 + bản vá → build/*.dsc, build/*_source.changes (Docker ubuntu:24.04)
 make deb      # các gói .deb từ nguồn đó, để thử trên máy ảo → build/debs/
-make upload   # ký (debsign) và đưa lên ppa:vietnamlinuxfamily/caram-os
+make upload-test  # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/release/README.md)
+make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản
 ```
 
 `libclassicui.so` nằm trong gói `fcitx5-modules`.
@@ -81,7 +82,7 @@ cùng các migration; `scripts/customize.sh` dừng build nếu `fcitx5-modules`
 
 Bản cập nhật của Ubuntu (`5.1.7-1ubuntu0.x`) xếp trên `5.1.7-1build3+caramos2`, nên apt sẽ thay gói này bằng gói của
 Ubuntu và hai lỗi trên quay lại. Khi đó dựng lại gói này trên bản của Ubuntu: sửa `UBUNTU_VERSION` và `VERSION` trong
-`Makefile`, kiểm tra các bản vá còn áp được, `make source upload`, rồi đổi `FIXED_VERSION` của migration trong một migration
+`Makefile`, kiểm tra các bản vá còn áp được, `make upload`, rồi đổi `FIXED_VERSION` của migration trong một migration
 mới.
 
 Mỗi thứ Hai, workflow `.github/workflows/fcitx5-ubuntu.yml` chạy `tools/ubuntu-check.py`: Ubuntu có fcitx5 mới hơn `UBUNTU_VERSION` thì nó mở issue "fcitx5 của Ubuntu có bản mới".

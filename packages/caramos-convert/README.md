@@ -4,9 +4,9 @@ Gói biến máy đang chạy Linux Mint 22.x thành CaramOS, không cần cài 
 CaramOS rồi mở lên. Thiết kế: mục 4.6 của [design.md](../../docs/caramos-1.7-packages/design.md); kế hoạch và thứ tự
 các việc: [plan-phase-3.md](../../docs/caramos-1.7-packages/plan-phase-3.md).
 
-**Chưa chuyển được máy nào:** gói đã biết nhận hay từ chối máy, tính được cần tải những gì và xem trước máy có vướng gì
-không (`src/caramos_convert/`), nhưng chương trình mà `caramos-convert.service` chạy (`src/engine`) hiện chỉ ghi kết quả
-nhận máy vào nhật ký hệ thống rồi kết thúc. Gói chưa phát hành.
+**Chưa phát hành, và chưa chuyển thử máy thật hay máy ảo nào.** Trong test, gói đi hết đường từ lúc hỏi tới lúc máy là
+CaramOS, kể cả khi mất điện giữa chừng. Mint 22, 22.1 và 22.2 thì chưa được: phần đưa máy lên 22.3 chưa có, nên người
+dùng chỉ thấy báo lỗi, còn máy không đổi gì.
 
 ## Máy nào chuyển được
 
@@ -65,6 +65,82 @@ Những điều dễ sai khi sửa phần này:
 - Chương trình mà người dùng đặt để chạy trước mỗi lần cài thì apt chạy cả khi chỉ xem trước. `LOOK` tắt chúng cho mọi
   lệnh, trừ lệnh cài thật.
 
+## Cài các gói của CaramOS
+
+Người dùng đồng ý rồi thì máy mới bắt đầu đổi. Mất điện lúc nào cũng được: bật máy lên, gọi lại đúng hàm đó là làm tiếp.
+
+- `journal.py` ghi nhật ký chuyển đổi `/var/lib/caramos/converting`: đang ở bước nào, cài những gói nào, file nào phải
+  cất đi. File này có trước thay đổi đầu tiên và chỉ mất khi mọi việc đã xong, nên chương trình khác chỉ cần xem nó có
+  tồn tại không là biết máy đang chuyển dở. File hỏng thì vẫn tính là đang chuyển dở.
+- `sources.py` cất các file bị trùng vào `/var/lib/caramos/before-caramos/`, và trả về đúng chỗ khi không cài được. Danh
+  sách file được lập **một lần duy nhất**, lúc bắt đầu. Đừng lập lại sau khi mất điện: lúc đó file nằm ở chỗ cũ có thể đã
+  là file của CaramOS.
+- `accounts.py` ghi `/var/lib/caramos/accounts.json`: những tài khoản có từ trước, để lần đăng nhập tới mỗi tài khoản được
+  đổi sang giao diện CaramOS. File phải có trước khi cài gói.
+- `install.py` làm cả bước này: cất file, ghi tài khoản, cài gói. Lỗi thì sửa rồi thử thêm một lần. Vẫn không được mà máy
+  chưa có `caramos-ota`, `caramos-branding`, `caramos-settings-…` hay `caramos-desktop-…` nào thì kết quả là `undone`: mọi
+  file đã cất được trả về chỗ cũ, giống từng byte. Có một trong các gói đó rồi thì là `half`: giữ nhật ký để lần sau làm
+  tiếp. Các gói `caramos-…` khác không tính, vì một máy Mint có thể có sẵn, như App Center, hay `caramos-gtk-trim` còn lại
+  sau khi gỡ CaramOS 1.6.
+- **`undone` không có nghĩa là máy chưa đổi gì.** Gói của Ubuntu và của các kho khác đã vào máy trong lần cài đó thì ở lại:
+  `dconf-cli`, `fcitx5`, Lotus, `vlc`… Tự gỡ gói đi rủi ro hơn nhiều so với để lại. File log `/var/log/caramos-convert.log`
+  có một dòng `these packages came and stay` ghi tên từng gói.
+- Danh sách kho của bản Mint cũ (máy phải lên 22.3 trước) không bao giờ được trả lại, vì máy 22.3 dùng danh sách đó sẽ hết
+  nhận bản cập nhật mà không báo lỗi gì.
+- `locks.py` giữ khóa của `caramos-ota` để trung tâm cập nhật không chen vào giữa chừng, và là chỗ duy nhất gọi `dpkg`
+  trực tiếp: `dpkg` không tự chờ khi chương trình khác đang cài, còn apt thì có.
+- `cut.py` đặt tên cho từng điểm ngay trước một lần ghi. Test cho tiến trình chết ở mọi điểm, chạy lại, rồi so với máy
+  không bị cắt. Trên máy thật các điểm này không làm gì. Thêm chỗ ghi mới thì thêm điểm mới.
+
+## Chương trình chuyển đổi
+
+`engine.py` nối các phần trên lại với nhau: xem máy, hỏi, tải, sao lưu bằng Timeshift, cài, kiểm tra. Nó luôn chạy trong
+`caramos-convert.service`, không chạy trong terminal, nên đóng terminal hay rớt ssh thì việc cài vẫn đi tiếp. Cửa sổ là
+một chương trình khác, chạy bằng tài khoản của người dùng. Hai bên nói chuyện qua một đường ống, mỗi dòng là một JSON
+(`dialogue.py`). Cửa sổ bị đóng hay bị treo cũng không cản việc cài.
+
+- Tải xong thì xem lại máy một lần nữa. Khác với lúc người dùng đồng ý thì hỏi lại, không tự cài.
+- Từ lúc ghi nhật ký chuyển đổi tới lúc gỡ gói, chương trình giữ khóa của `caramos-ota` và không cho máy tắt, ngủ hay
+  ngủ khi gập máy.
+- Bị yêu cầu dừng (`stopping.py`): đang hỏi hay đang tải thì dừng ngay. Đang cài thì đợi lệnh `apt` hoặc `dpkg` đó chạy
+  xong rồi mới dừng, vì ngắt `dpkg` giữa chừng sẽ làm hỏng mọi lần cài sau.
+- Bấm "Thử lại" thì danh sách gói được tải lại trước, thiếu file nào tải thêm file đó. Không có mạng thì cài bằng những
+  gì đã có. Tải và cài luôn dùng chung một danh sách tên gói (`install.wanted`), vì lúc cài apt không được tải thêm.
+
+**Bước cuối** (`finish.py`) kiểm tra máy đã đúng là CaramOS chưa: đủ gói, bốn file nguồn và khóa đúng như trong gói, sổ
+migration đã được đánh dấu, tên hệ thống đã đổi. Chưa đủ thì nhật ký ở lại để làm tiếp. Đủ rồi thì ghi đường quay về,
+xóa nhật ký, gỡ chính gói này, rồi mới báo cho người dùng. **Đừng gọi `dconf update` ở đây:** Cinnamon đang chạy sẽ thoát,
+người dùng mất phiên làm việc. Đã có `/var/lib/caramos-ota/dconf-update-pending`, lần khởi động sau sẽ làm.
+
+**Mất điện giữa chừng:** `caramos-convert-resume.service` chạy trước màn hình đăng nhập, chỉ khi còn nhật ký chuyển đổi.
+Nó cài nốt bằng những gì đã tải, không cần mạng, rồi khởi động lại máy một lần. Không xong thì vẫn cho đăng nhập. Sau ba
+lần không xong thì nó thôi tự làm, người dùng đăng nhập vào sẽ thấy lời nhắc có nút "Thử lại".
+
+Những điều dễ sai khi sửa phần này:
+
+- Chữ hiện trên màn hình khởi động (`BOOT_WORDS`) không được có dấu hỏi: Plymouth vẽ những chữ đó thành ô vuông.
+- Lúc gỡ gói thì các file Python của gói cũng mất. Mọi module phải được `import` ngay ở đầu `engine.py`.
+- Lúc đó file của dịch vụ cũng mất theo, nên `postrm` không được gọi `systemctl daemon-reload` khi dịch vụ còn chạy: systemd
+  sẽ quay về giới hạn 90 giây mặc định rồi ngắt luôn lệnh `dpkg` đang gỡ gói.
+- Từ lúc xóa nhật ký tới lúc gỡ xong gói, mất điện là không ai làm nốt. Việc gì có thể lâu thì làm trước khi xóa nhật ký.
+- `boot_guard.py` là bản sao của file cùng tên trong `caramos-ota`, chỉ khác tên dịch vụ. Sửa một bên thì sửa luôn bên kia.
+- Kết quả `undone` nghĩa là các file của người dùng đã về chỗ cũ, **không** có nghĩa là máy y như trước: vài gói của Ubuntu
+  và của Lotus có thể đã được cài và ở lại. Nhật ký ghi tên các gói đó.
+
+## Cửa sổ và lệnh trong terminal
+
+- `texts.py` giữ mọi câu chữ, tiếng Việt và tiếng Anh viết riêng. Mỗi mã lỗi có một câu; terminal không có nút nên câu ở
+  đó bảo chạy lại lệnh thay vì bấm nút.
+- `window.py` là cửa sổ, chạy bằng tài khoản của người đang ngồi trước máy. Nó nhận tin và gửi câu trả lời qua một ống,
+  mỗi dòng một JSON. Mọi thứ nó cần được nạp trước dòng `ready`, vì lúc chuyển xong thì gói đã bị gỡ mà trang cuối vẫn
+  phải hiện ra.
+- `person.py` tìm người đang ngồi trước máy và mở cửa sổ trong một scope riêng của systemd, để cửa sổ còn lại khi dịch vụ
+  kết thúc.
+- `cli.py` là lệnh `caramos-convert`: hỏi trong terminal, `--check`, `--yes`, `--status`, mục trong menu (`--window`) và
+  lời nhắc lúc đăng nhập (`--reminder`). Trả lời đồng ý trong terminal thì việc chuyển vẫn do dịch vụ làm, nên mất kết
+  nối ssh không làm hỏng máy.
+- `tests/render_window.py --out THƯ_MỤC` chụp mọi trang của cửa sổ. Sửa chữ hay giao diện thì chụp lại và xem từng ảnh.
+
 ## Trong gói có gì
 
 - `apt/`: bản sao nguồn và khóa của PPA CaramOS (từ `caramos-ota`) và của kho Lotus (từ `caramos-settings-common`),
@@ -72,6 +148,8 @@ Những điều dễ sai khi sửa phần này:
   người chọn "Để sau" không được nhận gói của CaramOS qua Trình quản lý cập nhật. Đổi khóa hay địa chỉ ở hai gói kia
   thì chép lại vào đây; test báo đỏ khi hai bên lệch nhau.
 - `src/caramos_convert/`: phần Python, cài vào `/usr/lib/python3/dist-packages/`.
+- `src/engine`: lệnh mà hai dịch vụ chạy; `src/window`: cửa sổ; `src/caramos-convert`: lệnh cho terminal.
+- `data/caramos-convert-resume.service`: được bật sẵn bằng một liên kết nằm trong gói, nên không có bước `enable`.
 - `debian/postinst`: ghi lại ai đã mở gói (root thì không tính là ai), rồi khởi động dịch vụ. Dịch vụ đang chuyển dở thì để yên.
 - `debian/prerm`: không cho gỡ gói khi còn file `/var/lib/caramos/converting`, vì không còn gói thì không ai làm nốt
   được. Lúc chuyển xong, chương trình xóa file đó rồi mới gỡ gói.
@@ -82,8 +160,12 @@ Những điều dễ sai khi sửa phần này:
 
 - `make test`: dựng gói ngay trên máy rồi chạy test. Test cài và gỡ gói trong một hệ thống giả của
   `packages/caramos-desktop/tests`, nên chỉ chạy được trong bản checkout đầy đủ và không chạy bằng root. Cần
-  `debhelper`, `fakeroot`, `strace`, `gpg`, `gpg-agent`. `tests/aptrepo.py` dựng kho phần mềm nhỏ và một máy Mint giả cho
-  apt thật chạy trên đó: địa chỉ kho là địa chỉ thật, nhưng apt đọc từ thư mục, không ra mạng.
+  `debhelper`, `fakeroot`, `strace`, `gpg`, `gpg-agent`; test cửa sổ cần thêm `xvfb`, `python3-gi`, `gir1.2-gtk-3.0`,
+  `adwaita-icon-theme`, `librsvg2-common` (thiếu `xvfb` thì được bỏ qua, trừ trên GitHub). `tests/aptrepo.py` dựng kho
+  phần mềm nhỏ và một máy Mint giả cho apt thật chạy trên đó: địa chỉ kho là địa chỉ thật, nhưng apt đọc từ thư mục,
+  không ra mạng. `tests/computer.py` là máy giả nhẹ hơn, có apt và dpkg giả biết hỏng theo ý mình, cho những test phải
+  cài hàng chục lần. `tests/engines.py` thêm vào đó một người dùng giả: mỗi khi cửa sổ nhận tin gì thì trả lời theo kịch
+  bản của test.
 - `make deb`: dựng trong container Ubuntu 24.04 và kiểm tra bằng lintian.
 
 Gói **không bao giờ** đưa lên PPA: máy Linux Mint chưa có PPA của CaramOS nên không ai thấy gói ở đó. Vì vậy Makefile

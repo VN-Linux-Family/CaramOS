@@ -102,10 +102,11 @@ def fsync_directory(path: Path) -> None:
         os.close(fd)
 
 
-def replace_file(path: Path, data: bytes, suffix: str) -> None:
+def replace_file(path: Path, data: bytes, suffix: str, mtime: float | None = None) -> None:
     """Replace `path` atomically and durably: a temporary file in the same folder (`.<name><suffix>`, opened by
     open_temporary), mode 0644 and synced, renamed over `path` (a symlink there is replaced, never followed), then the
-    folder synced. On any failure the temporary file is removed and the old file stays. The folder must exist.
+    folder synced. On any failure the temporary file is removed and the old file stays. The folder must exist. mtime:
+    the time that the file gets, in seconds; without it, now.
 
     The seed's /etc/caramos-release and the identity writer's files (caramos_ota_update.seed, .identity) use it."""
 
@@ -116,6 +117,8 @@ def replace_file(path: Path, data: bytes, suffix: str) -> None:
             handle.write(data)
             handle.flush()
             os.fchmod(handle.fileno(), 0o644)
+            if mtime is not None:
+                os.utime(handle.fileno(), (mtime, mtime))
             os.fsync(handle.fileno())
         os.replace(temp, path)
         fsync_directory(path.parent)

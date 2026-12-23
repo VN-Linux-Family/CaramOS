@@ -2,7 +2,7 @@
 
 Tài liệu này ghi lại nơi còn cần product version và nơi không được hardcode version sau khi OTA chuyển sang **schema 2 timestamp migrations**.
 
-> Quy ước hiện tại: timestamp migration không có product version. Version sản phẩm chỉ được truyền khi maintainer đóng release bằng `make release VERSION=x.y.z`.
+> Quy ước hiện tại: timestamp migration không có product version. Version sản phẩm chỉ được truyền khi maintainer đóng release bằng `make prepare-release VERSION=x.y.z` trong `packages/caramos-ota`.
 
 ## Model OTA hiện tại
 
@@ -49,7 +49,7 @@ Chỉ maintainer chọn product version tại thời điểm release:
 
 ```bash
 cd packages/caramos-ota
-make release VERSION=x.y.z
+make prepare-release VERSION=x.y.z
 ```
 
 `VERSION=x.y.z` dùng cho package/release artifact. Nó không biến timestamp migration thành version migration.
@@ -61,17 +61,17 @@ Owner chốt ngày 2026-11-27: **mọi thay đổi tới máy người dùng đ�
 | Loại | Số CaramOS | Gói caramos-ota | Cách làm | ISO |
 |---|---|---|---|---|
 | Bản phát hành | `x.y.z`, ví dụ `1.5.2` | `1.5.2-0caramos1` | `make release VERSION=1.5.2` | dựng ISO, tag `v1.5.2` |
-| Bản sửa nóng | `x.y.z.n`, ví dụ `1.5.2.1`, `1.5.2.2` | `1.5.2.1-0caramos1` | `make release VERSION=1.5.2.1` | không dựng ISO, tag `ota-1.5.2.1` |
-| Sửa lỗi dựng gói, trên máy không đổi gì | giữ nguyên | tăng đuôi, ví dụ `1.5.2.1-0caramos2` | thêm mục changelog bằng tay, rồi `make source` và `make upload` | không |
+| Bản sửa nóng | `x.y.z.n`, ví dụ `1.5.2.1`, `1.5.2.2` | `1.5.2.1-0caramos1` | `make -C packages/caramos-ota prepare-release VERSION=1.5.2.1` | không dựng ISO, tag `ota-1.5.2.1` |
+| Sửa lỗi dựng gói, trên máy không đổi gì | giữ nguyên | tăng đuôi, ví dụ `1.5.2.1-0caramos2` | thêm mục changelog bằng tay, rồi `make upload` | không |
 
 Quy tắc:
 
 - **Không dùng đuôi `-0caramosN` (N từ 2 trở lên) cho thay đổi tới máy người dùng.** Đuôi này chỉ dành cho lần dựng lại gói khi Launchpad dựng hỏng mà nội dung trên máy không đổi.
   - Lý do: bản 1.5.2 đã lên PPA bảy lần (`1.5.2-0caramos1` tới `0caramos7`). Máy nào cũng ghi 1.5.2, và không ai biết máy đã nhận những bản sửa nào.
   - Từ 1.0.x tới 1.4.0, mỗi lần sửa đều có số mới, ví dụ 1.3.5 lên 1.3.6, 1.3.10 lên 1.3.11.
-- **`make release VERSION=1.5.2.1`** làm hai việc qua `tools/prepare-release.py`, công cụ nhận số có 2 tới 4 phần:
+- **`make -C packages/caramos-ota prepare-release VERSION=1.5.2.1`** làm hai việc qua `tools/prepare-release.py`, công cụ nhận số có 2 tới 4 phần:
   - ghi `PRODUCT_VERSION` trong `caramos_ota/release_metadata.py`;
-  - ghi mục changelog `1.5.2.1-0caramos1`.
+  - ghi mục changelog `1.5.2.1-0caramos1`; từ 1.7.0 ghi cả vào changelog của `caramos-desktop`.
 - **Phía máy người dùng:**
   - Máy cập nhật xong thì `/etc/caramos-release` ghi `VERSION=1.5.2.1`, và thông báo hiện "CaramOS đã cập nhật lên 1.5.2.1".
   - dpkg xếp `1.5.2.1-0caramos1` sau mọi bản `1.5.2-0caramosN`.
@@ -89,17 +89,18 @@ Quy tắc:
 |---|---|
 | `README.md` | current version user-facing, ISO name nếu có phát hành ISO |
 | `README_EN.md` | current version user-facing, ISO name nếu có phát hành ISO |
-| `packages/caramos-ota/README.md` | đảm bảo local build không yêu cầu version; release dùng `make release VERSION=x.y.z` |
+| `packages/caramos-ota/README.md` | đảm bảo local build không yêu cầu version; release dùng `make prepare-release VERSION=x.y.z` |
 | `packages/caramos-ota/README_EN.md` | giống bản tiếng Việt |
 | `packages/caramos-ota/MIGRATIONS.md` | schema 2 + ledger rules vẫn đúng |
 | `packages/caramos-ota/VM_TEST_CHECKLIST.md` | không còn target release stale trong ví dụ test mới |
-| `CONTRIBUTING.md` | contributor workflow vẫn hướng về timestamp migration |
+| `CONTRIBUTING.md`, `CONTRIBUTING_EN.md` | sửa ở gói; migration chỉ cho máy 1.x tới khi bàn giao đạt 100% |
 
 ## Version cần giữ nguyên
 
+Từ 1.7.0, ISO dựng từ các gói và không chạy migration nữa, nên `scripts/config.sh` không còn `CARAMOS_MIGRATION_BASE_VERSION`.
+
 | File/vị trí | Version | Lý do giữ |
 |---|---|---|
-| `scripts/config.sh` | `CARAMOS_MIGRATION_BASE_VERSION="1.0.1"` | base bootstrap lịch sử cho ISO/rootfs |
 | `install-caramos-ota.sh` | fallback `1.0.1` nếu có | bootstrap cho máy từ ISO Open Beta đầu tiên |
 | legacy migrations `v1_0_2..v1_0_12` | version lịch sử | compatibility frozen |
 

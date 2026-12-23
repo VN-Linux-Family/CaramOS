@@ -5,9 +5,9 @@ An ISO, a CI job or a VM build made from `caramos-1.7-packages` stamps `<base>~t
 `docs/caramos-1.7-packages/design.md`). `<base>` is the release number of the newest real entry of
 `packages/caramos-desktop/debian/changelog` (`1.7.0` today), whatever its revision: a rebuild (`1.7.0-0caramos2`) has
 the same base, and a stamped build is always `-0caramos1`. A build with no upload (a pull request's CI run, a local
-ISO) uses N=0, and `make upload-test` of both packages refuses N=0, so `~test0` can never be uploaded.
+ISO) uses N=0, and `tools/release/upload.py` refuses N=0, so `~test0` can never be uploaded.
 
-`stamp_test_build.py` is the one stamping implementation: the two `upload-test` targets, `scripts/ota_bootstrap.sh`
+`stamp_test_build.py` is the one stamping implementation: `tools/release/upload.py`, `scripts/ota_bootstrap.sh`
 (`build_caramos_ota_deb`), `scripts/local_debs.sh` (`build_local_debs`), `make -C packages/caramos-desktop test` and the
 jobs `ota`, `ota-launchpad` and `desktop-launchpad` of `.github/workflows/pr-checks.yml` all call it. Python 3.12,
 standard library only; `--auto` also needs `dpkg` (`dpkg --compare-versions`).
@@ -15,7 +15,7 @@ standard library only; `--auto` also needs `dpkg` (`dpkg --compare-versions`).
 ## Use
 
 ```bash
-# Stamp a tree in place (an archive copy, as upload-test makes it):
+# Stamp a tree in place (an archive copy, as upload.py makes it):
 python3 -I tools/build/stamp_test_build.py --tree DIR (--n N | --auto)
 # Make the stamped tree first, then stamp it:
 python3 -I tools/build/stamp_test_build.py --repo DIR --out DIR --package caramos-ota [--package caramos-desktop] (--n N | --auto)
@@ -50,7 +50,7 @@ top-level folder cannot be left out.
   with its release notes) and break the generated `RELEASE_HISTORY` and every test that reads the newest real number.
   `read_version` gives the first entry's version, `real_version` the first one without `~test`, and `base_version`
   reads the base from the first entry that is not a test entry, so a stamped tree still gives the right numbers.
-- **Stamping changes only the two changelogs,** as `upload-test` did before. `PRODUCT_VERSION`, `TOOL_VERSION` and
+- **Stamping changes only the two changelogs** and the package list. `PRODUCT_VERSION`, `TOOL_VERSION` and
   `scripts/config.sh` keep the branch's numbers.
 - **lintian:** on the stamped `caramos-desktop` source, lintian reports `odd-historical-debian-changelog-version` for
   the `1.7.0-0caramos1` entry below the `~test` one, and `launchpad-like-build.sh` runs `--fail-on error,warning`.
@@ -317,7 +317,7 @@ ROOT is an unpacked image (`build/custom`), or any folder that has the files a c
 `manifest` only need `var/lib/dpkg/status`). **Ours** is every package called `caramos-*` and `xfce4-caramos-plugin`,
 so a new line in any `.recommends` file needs no change here. `manifest` writes what `dpkg-query -W` would, in the
 order dpkg gives (by name, `:<arch>` only for `Multi-Arch: same`); `casper/filesystem.manifest` of Mint's ISO is Mint's
-and says nothing about the packages that hooks and migrations added.
+and says nothing about the packages that the build added (up to 1.6.x, the hooks and migrations).
 
 - **`changes`** compares two manifests (a name is taken without its `:<arch>` when only one architecture of it is in the
   manifest, as the rows and `qa_golden.py` name packages) with `expected-packages.tsv`: `<both|cinnamon|xfce> TAB <+|-|<> TAB <package>

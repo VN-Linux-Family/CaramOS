@@ -69,6 +69,22 @@ if command == "dump":
 elif command == "read":
     if args[0] in user:
         print(user[args[0]])
+elif command == "load":
+    assert args == ["/"] and profile == "user-only.dconf-profile", (args, profile)
+    group, loaded = "", {}
+    for line in sys.stdin:
+        line = line.rstrip("\n")
+        if line.startswith("["):
+            group = "/" if line == "[/]" else "/" + line[1:-1] + "/"
+        elif line:
+            key, value = line.split("=", 1)
+            loaded[group + key] = value
+    if "invalid" in loaded.values():
+        sys.exit(1)
+    user.update(loaded)
+    with open(state + ".new", "w") as stream:
+        json.dump(data, stream)
+    os.rename(state + ".new", state)
 elif command == "reset":
     if args[-1] in os.environ.get("FAKE_LOCKED", "").split(","):
         sys.exit(1)

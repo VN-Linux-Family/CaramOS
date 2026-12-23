@@ -9,6 +9,9 @@ try. A step that raises stops the run and is tried again at the next login; one 
 finishing is given up, with a log line, and the next one runs. The stamp moves after each finished step. No step
 starts after START_STEPS_UNTIL seconds: it would be killed through no fault of its own; the next login carries on.
 The conversion of a Mint account (convert.py) follows the same rules, and never runs in a home that cannot be locked.
+So does the way back: an account that asked for Linux Mint's look with caramos-restore-mint-look gets it before anything
+else is decided (restore.py). `user-steps restore-input-method`, started by 69caramos-restore-input-method in the same
+login, does the part that cannot wait for this one.
 The log, `user-steps.log` next to the stamp, is the person's own (0600) and keeps the last 200 lines.
 """
 
@@ -22,6 +25,7 @@ import sys
 import time
 from collections.abc import Mapping
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -33,6 +37,7 @@ from .session import Session
 from .stamp import (
     LOCK_NAME,
     LOG_NAME,
+    REQUEST,
     STAMP_NAME,
     Line,
     Stamp,
@@ -45,6 +50,7 @@ from .stamp import (
 from .steps import Step, find_steps, latest, load
 
 DESKTOPS = ("cinnamon", "xfce")
+INPUT_METHOD_FIRST = "restore-input-method"
 STEPS = Path("usr/share/caramos/user-steps")
 MAX_TRIES = 3
 LOG_LINES = 200
@@ -53,22 +59,32 @@ LOG_MAX_BYTES = 16 * 1024 * 1024
 LOCK_WAIT = 20.0
 # The snippet stops the runner after 60 seconds, start-up and lock wait included; no step starts after this.
 START_STEPS_UNTIL = 40.0
-USAGE = "usage: user-steps cinnamon|xfce\n"
+USAGE = "usage: user-steps cinnamon|xfce|restore-input-method\n"
 
 
 def main(argv: list[str], *, root: Path = Path("/"), environ: Mapping[str, str] | None = None) -> int:
     """Exit 2 on wrong arguments, else always 0."""
-    if len(argv) != 1 or argv[0] not in DESKTOPS:
+    if len(argv) != 1 or argv[0] not in (*DESKTOPS, INPUT_METHOD_FIRST):
         sys.stderr.write(USAGE)
         return 2
     started = time.monotonic()
     environ = dict(os.environ if environ is None else environ)
+    first = argv[0] == INPUT_METHOD_FIRST
+    desktop = _desktop(environ) if first else argv[0]
+    if not desktop:
+        return 0
     with open(os.devnull, "w", encoding="utf-8") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
         try:
-            _Run(argv[0], Path(root), environ, started).go()
+            _Run(desktop, Path(root), environ, started, input_method_first=first).go()
         except Exception:  # noqa: BLE001 - nothing may keep the person from the desktop
             pass
     return 0
+
+
+def _desktop(environ: Mapping[str, str]) -> str:
+    """The desktop of this session, as 97caramos-user-steps tells it; "" for one that the runner does not know."""
+    names = f"{environ.get('XDG_CURRENT_DESKTOP', '')}:{environ.get('DESKTOP_SESSION', '')}".lower()
+    return next((desktop for desktop in DESKTOPS if desktop in names), "")
 
 
 def home_older(home: Path, root: Path, environ: Mapping[str, str]) -> bool:
@@ -90,8 +106,10 @@ def home_older(home: Path, root: Path, environ: Mapping[str, str]) -> bool:
 
 
 class _Run:
-    def __init__(self, desktop: str, root: Path, environ: dict[str, str], started: float) -> None:
+    def __init__(self, desktop: str, root: Path, environ: dict[str, str], started: float, *,
+                 input_method_first: bool = False) -> None:
         self.desktop = desktop
+        self.input_method_first = input_method_first
         self.root = root
         self.environ = environ
         self.started = started
@@ -152,14 +170,18 @@ class _Run:
         self.log_path = folder / LOG_NAME
         self.stamp_path = folder / STAMP_NAME
         now = datetime.now().astimezone().isoformat(timespec="seconds")
-        self.log(f"user-steps: login at {now}, {self.desktop}")
+        part = ", the input method" if self.input_method_first else ""
+        self.log(f"user-steps: login at {now}, {self.desktop}{part}")
         try:
             lock = self._lock(folder)
             if lock is False:
                 self.log("user-steps: another login of this account is running the steps")
                 return
             try:
-                self._decide_and_act(uid, home, locked=lock is not None)
+                if os.path.lexists(home / REQUEST):
+                    self._give_back_mints_look(self._session(uid, home), locked=lock is not None)
+                if not self.input_method_first:
+                    self._decide_and_act(uid, home, locked=lock is not None)
             finally:
                 if isinstance(lock, int):
                     os.close(lock)
@@ -208,6 +230,61 @@ class _Run:
                 os.close(descriptor)
                 return None
 
+    def _session(self, uid: int, home: Path) -> Session:
+        return Session(
+            desktop=self.desktop,
+            home=home,
+            user=self._user(uid),
+            uid=uid,
+            environ=self.environ,
+            log=self.log,
+            old_defaults=OldDefaults.load(self.root / OLD_DEFAULTS),
+            root=self.root,
+        )
+
+    def _give_back_mints_look(self, session: Session, *, locked: bool) -> None:
+        """What caramos-restore-mint-look asked for (restore.py), with MAX_TRIES tries, counted in the request. Given
+        up, what is not back yet stays as it is; the person can ask again. The first run of a login counts nothing."""
+        if converting(self.root):
+            return
+        from . import restore
+
+        request = restore.read_request(session.home)
+        if request is None or restore.saved_id(session.home) != request.copy:
+            self.log("user-steps: a request for Linux Mint's look that fits no copy of the settings, it is removed")
+            restore.remove_request(session.home)
+            return
+        saved = session.home / restore.SAVED
+        tries = request.tries + 1
+        if self.input_method_first:
+            if locked and tries <= MAX_TRIES:
+                deadline = self.started + restore.FIRST_UNTIL
+                restore.input_method_first(session, saved, ident=request.ident, root=self.root, deadline=deadline)
+            return
+        if tries <= MAX_TRIES:
+            if time.monotonic() - self.started >= START_STEPS_UNTIL:
+                self.log("user-steps: no time left to give Linux Mint's look back, it comes at the next login")
+                return
+            try:
+                # Written before it starts: a try that the time limit kills still counts.
+                restore.write_request(session.home, replace(request, tries=tries))
+                if not locked:
+                    raise RuntimeError("this home folder cannot be locked")
+                deadline = self.started + START_STEPS_UNTIL
+                restore.restore(session, saved, ident=request.ident, root=self.root, deadline=deadline)
+            except Exception as error:  # noqa: BLE001
+                self.log(f"user-steps: Linux Mint's look is not back (try {tries} of {MAX_TRIES}): "
+                         f"{type(error).__name__}: {str(error)[:200]}")
+                if tries < MAX_TRIES:
+                    return
+            else:
+                self.log("user-steps: this account has Linux Mint's look again")
+                restore.remove_request(session.home)
+                return
+        self.log(f"user-steps: gave up giving Linux Mint's look back after {MAX_TRIES} tries, what is not back yet "
+                 "stays as it is")
+        restore.remove_request(session.home)
+
     def _decide_and_act(self, uid: int, home: Path, *, locked: bool) -> None:
         assert self.stamp_path is not None
         user = self._user(uid)
@@ -234,16 +311,7 @@ class _Run:
         if decision.action == WAIT:
             return
         valid = accounts if isinstance(accounts, Accounts) else None
-        session = Session(
-            desktop=self.desktop,
-            home=home,
-            user=user,
-            uid=uid,
-            environ=self.environ,
-            log=self.log,
-            old_defaults=OldDefaults.load(self.root / OLD_DEFAULTS),
-            root=self.root,
-        )
+        session = self._session(uid, home)
         if decision.action == CONVERT:
             assert valid is not None
             self._convert(session, stamp, valid, folder, locked=locked)

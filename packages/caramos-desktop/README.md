@@ -39,7 +39,7 @@ The areas both editions share, each with its fragments in `debian/<binary>.d/`:
 | | `30-greeter` | the style of the login screen |
 | | `40-pictures` | logos, wallpapers, and `20-caramos.overwrite`, which keeps CaramOS's logo in every icon theme |
 | | `50-artwork` | the dependency on `caramos-artwork` |
-| `caramos-settings-common` | `10-seed`, `20-user-steps` | the ledger of migrations on a new machine, and what runs once per account |
+| `caramos-settings-common` | `10-seed`, `20-user-steps` | the ledger of migrations on a new machine, what runs once per account, and `caramos-restore-mint-look`, which gives an account of a converted computer Linux Mint's look back |
 | | `30-defaults` | `gschema/20-common.override`, the dconf profile, `/etc/skel` |
 | | `35-input-method` | Fcitx 5 and Lotus: the package source with its key, the login entry, the unit |
 | | `40-system` | zram, `earlyoom`, and the units that CaramOS switches off once: three, on Xfce four |

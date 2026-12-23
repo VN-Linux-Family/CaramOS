@@ -11,6 +11,9 @@ an account whose IBus has an engine for another language, or that uses an input 
 (keep_own). So does an account that is not converted and types with IBus, whatever the language: nothing else of it
 changed. When that cannot be, it types with Lotus (not_converted).
 
+An account that gets Linux Mint's look back (restore.py) gets the files of the copy back too, and keeps that input
+method from then on (give_back).
+
 ~/.config/caramos/input-method holds one word. `caramos`: Lotus took over, or had to; at login
 98caramos-input-method repeats CaramOS's variables after the lines of ~/.profile and ~/.xprofile, two files that are
 only read here. `own`: the person's own input method; /etc/profile.d/caramos-fcitx5.sh sets nothing then. No file: an
@@ -30,7 +33,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .session import Session
-from .stamp import TEMPORARY_RE, read_regular, sync_folder, write_file, write_new
+from .stamp import TEMPORARY_RE, make_folder, read_regular, swap, sync_folder, write_file, write_new
 
 SAVED = "input-method"
 WORD = Path(".config/caramos/input-method")
@@ -58,6 +61,8 @@ Hidden=true
 
 RUN_IM_RE = re.compile(r"""^\s*run_im\s+["']?([A-Za-z0-9_-]+)""")
 VARIABLE_RE = re.compile(r"""(?:^|[\s;])GTK_IM_MODULE=["']?([A-Za-z0-9_-]+)""")
+# The program behind each name that im-config has for one of these.
+PROGRAMS = {"ibus": "ibus-daemon", "fcitx": "fcitx", "fcitx5": "fcitx5"}
 # These let im-config choose, or say that there is none: no answer.
 NO_ANSWER = frozenset(("auto", "cjkv", "default", "none"))
 STARTS_ANOTHER = frozenset(("ibus-daemon", "ibus", "fcitx"))
@@ -107,16 +112,18 @@ def _has_ours(session: Session) -> bool:
     return _is_skels(session, session.home / XINPUTRC, XINPUTRC)
 
 
-def _named(session: Session) -> str:
-    """The input method that the account's files name, in im-config's words; "" when they name none."""
-    if not _has_ours(session):
-        names = [match[1] for line in _lines(session.home / XINPUTRC) if (match := RUN_IM_RE.match(line))]
+def _named(session: Session, xinputrc: Path | None = None, fcitx5: Path | None = None) -> str:
+    """The input method that the account's files name, in im-config's words; "" when they name none. With the two paths:
+    what they named when these were saved."""
+    xinputrc, fcitx5 = xinputrc or session.home / XINPUTRC, fcitx5 or session.config_home / FCITX5
+    if not _is_skels(session, xinputrc, XINPUTRC):
+        names = [match[1] for line in _lines(xinputrc) if (match := RUN_IM_RE.match(line))]
         if names and names[-1] not in NO_ANSWER:
-            return _fcitx(session, names[-1])
+            return _fcitx(names[-1], fcitx5)
     variable = _variable(session)
     if variable and variable not in NO_ANSWER:
-        return _fcitx(session, variable)
-    lines = _lines(session.config_home / FCITX5 / PROFILE)
+        return _fcitx(variable, fcitx5)
+    lines = _lines(fcitx5 / PROFILE)
     if any(not name.startswith("keyboard-") for _, name in _items(_sections(lines))):
         return "fcitx5"
     return ""
@@ -129,9 +136,9 @@ def _variable(session: Session) -> str:
     return names[-1] if names else ""
 
 
-def _fcitx(session: Session, name: str) -> str:
+def _fcitx(name: str, fcitx5: Path) -> str:
     """Programs know Fcitx 4 and Fcitx 5 by the same name."""
-    return "fcitx5" if name == "fcitx" and (session.config_home / FCITX5).is_dir() else name
+    return "fcitx5" if name == "fcitx" and fcitx5.is_dir() else name
 
 
 def _ibus_types_another_language(session: Session) -> bool:
@@ -377,6 +384,74 @@ def keep_own(session: Session) -> None:
     _write_word(session, OWN)
 
 
+def is_installed(session: Session, saved: Path) -> bool:
+    """Whether the input method that the account had in the copy `saved` can still start. Fcitx 4 cannot: it does not go
+    together with the packages of Fcitx 5. When the copy names none it was IBus, if anything: im-config takes that by
+    itself. Without IBus it would now take Fcitx 5, and that with no Vietnamese in it."""
+    program = PROGRAMS.get(_named(session, saved / SAVED / "xinputrc", saved / SAVED / FCITX5) or "ibus")
+    return program is None or (session.root / "usr/bin" / program).exists()
+
+
+def give_back(session: Session, saved: Path, typed_with: str) -> bool:
+    """The input method of the copy `saved`, whose info.json calls it `typed_with`: its files replace those of now, what
+    the copy does not have goes, and the account keeps it. Lotus stays where that would leave the account without any
+    (is_installed). Returns whether the old one is back. A run that was cut, or was done already, is repeated."""
+    if not is_installed(session, saved):
+        why = "the account had none" if typed_with == "none" else "the account's own one is no longer installed"
+        session.log(f"restore: the input method stays Lotus: {why}")
+        return False
+    try:
+        for source, target in _parts(session, saved):
+            swap(source, target, lambda old, new: _copy(old, new, None, lambda: None))
+        _carry_out(_back_plan(session, saved, typed_with))
+        _write_word(session, OWN)
+    except Exception:
+        # Until the word says otherwise the account types with Lotus, so nothing may keep Fcitx from starting.
+        if _lines(session.home / WORD) != [OWN]:
+            for entry, _ in _hidden(session):
+                entry.unlink(missing_ok=True)
+        raise
+    return True
+
+
+def _parts(session: Session, saved: Path) -> list[tuple[Path, Path]]:
+    """(path in the copy, place in the home) of everything that give_back replaces."""
+    kept, fcitx5 = saved / SAVED, session.config_home / FCITX5
+    if (kept / FCITX5).is_dir():
+        # A link to another folder of the home stays, as it was when the folder was saved.
+        fcitx5 = Path(os.path.realpath(fcitx5))
+    return [(kept / "xinputrc", session.home / XINPUTRC), (kept / FCITX5, fcitx5),
+            *((kept / AUTOSTART / name, session.config_home / AUTOSTART / name) for name in _kept_entries(saved))]
+
+
+def _kept_entries(saved: Path) -> list[str]:
+    try:
+        return sorted(os.listdir(saved / SAVED / AUTOSTART))
+    except FileNotFoundError:
+        return []
+
+
+def _back_plan(session: Session, saved: Path, typed_with: str) -> Plan:
+    names = _kept_entries(saved)
+    plan: Plan = [(entry, None) for entry in _login_entries(session) if entry.name not in names]
+    plan += _own_plan(session)
+    if typed_with == "fcitx5":
+        # Its own entry starts Fcitx again. That of CaramOS, which puts Lotus into the profile, stays hidden.
+        own = session.config_home / AUTOSTART / FCITX5_ENTRIES[1]
+        plan = [(path, content) for path, content in plan if path != own]
+        if _bytes(own) == HIDDEN:
+            plan.append((own, None))
+    return plan
+
+
+def check_back(session: Session, saved: Path, typed_with: str) -> None:
+    """As check, for give_back."""
+    plan: Plan = []
+    if is_installed(session, saved):
+        plan = [*((target, None) for _, target in _parts(session, saved)), *_back_plan(session, saved, typed_with)]
+    _check(session, plan)
+
+
 def check(session: Session) -> None:
     """Whether take_over can do all it has to: RuntimeError when the home is not this account's, or when a place it
     writes in is outside the home or cannot be written in. Changes nothing."""
@@ -448,20 +523,13 @@ def _carry_out(plan: Plan) -> None:
 
 def _write(path: Path, content: bytes) -> None:
     """`content` at `path`, with the rights of the file that is there; a link is replaced, never written through."""
-    _make_folder(path.parent)
+    make_folder(path.parent)
     try:
         info = os.lstat(path)
         mode = stat.S_IMODE(info.st_mode) & 0o666 if stat.S_ISREG(info.st_mode) else 0o644
     except FileNotFoundError:
         mode = 0o644
     write_file(path, content, mode)
-
-
-def _make_folder(folder: Path) -> None:
-    if not folder.is_dir():
-        _make_folder(folder.parent)
-        os.mkdir(folder, 0o700)
-        sync_folder(folder.parent)
 
 
 def _write_word(session: Session, word: str) -> None:

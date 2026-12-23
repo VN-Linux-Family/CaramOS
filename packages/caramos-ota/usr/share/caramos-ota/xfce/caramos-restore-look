@@ -13,6 +13,8 @@ the folders of CARAMOS_XDG), so dropping the account's own panel settings brings
 4. xfce4-panel starts again, on its own (not a child of this window), even when a step failed, and with those folders
    also from a terminal that lacks the session's environment.
 Files, apps, the wallpaper and the theme stay. `caramos-restore-look --yes` does it without asking (a terminal).
+~/.config/caramos/mint-look goes too: caramos-restore-mint-look (caramos-settings-common) leaves it in an account that
+wants Linux Mint's look, and with it the next login has no CARAMOS_XDG.
 
 With a look of CaramOS Looks in use (Windows, macOS...; ~/.config/caramos/look/active.json), the bars and the theme are
 the look's, so CaramOS Looks' own way back to CaramOS does it (engine.py preset caramos-classic, CaramOS cổ điển: the
@@ -126,6 +128,7 @@ def restore(home: Path | None = None, run: Runner = subprocess.run, spawn: Spawn
                     stderr=subprocess.PIPE, text=True, check=False)
         if reset.returncode != 0:
             problem = (reset.stderr or "").strip() or f"xfconf-query: {reset.returncode}"
+        (home / ".config/caramos/mint-look").unlink(missing_ok=True)
         plugins = home / ".config/xfce4/panel"
         if plugins.is_symlink() or plugins.is_file():
             plugins.unlink()

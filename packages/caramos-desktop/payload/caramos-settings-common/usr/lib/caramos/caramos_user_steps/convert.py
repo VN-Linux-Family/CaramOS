@@ -42,12 +42,14 @@ from pathlib import Path
 
 from . import input_method
 from .session import LOOK_ACTIVE, USER_ONLY_PROFILE, XFCONF_FOLDER, Session
-from .stamp import ID_RE, read_regular, sync_folder, write_new
+from .stamp import ID_RE, read_regular, remove, sync_folder, write_new
 
 SAVED = "before-caramos"
 SAVED_IN = (".local", "share", "caramos")
 DUMP, DATABASE, INFO = "dconf.ini", "dconf-user", "info.json"
 DCONF_DATABASE = Path("dconf/user")
+# An account that has Linux Mint's look back (restore.py): /etc/X11/Xsession.d/62caramos-xfce-defaults looks for it.
+MINT_LOOK = Path(".config/caramos/mint-look")
 SPICES = Path("cinnamon/spices")
 PANEL = Path("xfce4/panel")
 # What shows a look of CaramOS Looks: the extension that loads its stylesheet, on Xfce one of the two themes it writes.
@@ -87,23 +89,29 @@ def convert(session: Session, accounts_id: str, *, root: Path = Path("/"), deadl
             and not input_method.has_settings(session)):
         session.log("convert: the account has no settings yet, it starts with the new ones")
         input_method.check(session)
+        _forget_mint_look(session)
         input_method.take_over(session)
         return True
     _check_places(session)
-    keys = None if _shows_a_look(session) else default_keys(root, run=session.run)
+    keys = None if shows_a_look(session) else default_keys(root, run=session.run)
     if keys is not None:
-        _check_removable(session, keys)
+        _check_removable(session, keys.channels)
     input_method.check(session)
     _save(session, accounts_id, root, check_time)
     if keys is not None:
         _apply(session, keys, root, check_time)
     else:
         session.log("convert: the desktop shows a look of CaramOS Looks, its settings stay")
+    _forget_mint_look(session)
     input_method.take_over(session)
     return keys is not None
 
 
-def _shows_a_look(session: Session) -> bool:
+def _forget_mint_look(session: Session) -> None:
+    (session.home / MINT_LOOK).unlink(missing_ok=True)
+
+
+def shows_a_look(session: Session) -> bool:
     """active.json alone does not say so: it stays when the person set the desktop back on Linux Mint, or when the look
     is that of the other desktop. With "restore" it stands for CaramOS's own look before 1.6.0, the defaults."""
     try:
@@ -194,10 +202,10 @@ def _check_places(session: Session) -> None:
             raise ConversionError(f"{folder} is outside the home folder, its settings stay as they are")
 
 
-def _check_removable(session: Session, keys: DefaultKeys) -> None:
+def _check_removable(session: Session, channels: list[str], *others: Path) -> None:
     """Whether everything that _apply removes, and dconf's database, which each reset replaces, can be: that takes the
     right to write in the folder it is in, and in every folder below it that holds something. Only asked, not tried."""
-    for relative in (DCONF_DATABASE, SPICES, PANEL, *(XFCONF_FOLDER / f"{channel}.xml" for channel in keys.channels)):
+    for relative in (DCONF_DATABASE, SPICES, PANEL, *others, *(XFCONF_FOLDER / f"{name}.xml" for name in channels)):
         path = session.config_home / relative
         if not os.path.lexists(path):
             continue
@@ -213,15 +221,16 @@ def _raise(error: OSError) -> None:
     raise error
 
 
-def _save(session: Session, accounts_id: str, root: Path, check_time: Callable[[], None]) -> None:
+def _save(session: Session, ident: str, root: Path, check_time: Callable[[], None], *, name: str = SAVED) -> None:
+    """`ident`: the id of accounts.json. restore.py saves with the id of a request, under another `name`."""
     base = _own_folder(session.home)
-    saved = base / SAVED
+    saved = base / name
     # What this conversion saved in earlier tries. Empty: this is the first save.
     copies = []
-    if _saved_id(saved) == accounts_id:
-        copies = [path for path in sorted(base.glob(f"{SAVED}*")) if _saved_id(path) == accounts_id]
-    temporary = base / f".{SAVED}.new"
-    _remove(temporary)
+    if _saved_id(saved) == ident:
+        copies = [path for path in sorted(base.glob(f"{name}*")) if _saved_id(path) == ident]
+    temporary = base / f".{name}.new"
+    remove(temporary)
     os.mkdir(temporary, 0o700)
     try:
         config = session.config_home
@@ -229,13 +238,13 @@ def _save(session: Session, accounts_id: str, root: Path, check_time: Callable[[
         if (config / DCONF_DATABASE).exists():
             write_new(temporary / DATABASE, _content(config / DCONF_DATABASE, follow=True))
         _save_channels(config / XFCONF_FOLDER, temporary / "xfconf", check_time)
-        for source, name in ((SPICES, "spices"), (PANEL, "panel")):
+        for source, part in ((SPICES, "spices"), (PANEL, "panel")):
             if os.path.lexists(config / source):
-                _copy(config / source, temporary / name, check_time)
+                _copy(config / source, temporary / part, check_time)
         types_with = input_method.save(session, temporary, check_time)
         info = {
             "schema": 1,
-            "id": accounts_id,
+            "id": ident,
             "time": datetime.now().astimezone().isoformat(timespec="seconds"),
             "version": session.run(["dpkg-query", "-W", "-f", "${Version}", PACKAGES[0]]).stdout.strip(),
             "desktop": session.desktop,
@@ -248,7 +257,7 @@ def _save(session: Session, accounts_id: str, root: Path, check_time: Callable[[
             target = None
             shutil.rmtree(temporary)
         else:
-            target = _free(saved, accounts_id) if copies else saved
+            target = _free(saved, ident) if copies else saved
             if target == saved and os.path.lexists(saved):
                 _move_aside(session, saved)
             os.rename(temporary, target)
@@ -258,9 +267,9 @@ def _save(session: Session, accounts_id: str, root: Path, check_time: Callable[[
     # Also without a new copy: an earlier run may have ended between its rename and this.
     sync_folder(base)
     if target is None:
-        session.log("convert: the settings are saved already")
+        session.log("save: the settings are saved already")
     else:
-        session.log(f"convert: saved the settings in ~/{'/'.join(SAVED_IN)}/{target.name}")
+        session.log(f"save: the settings are in ~/{'/'.join(SAVED_IN)}/{target.name}")
 
 
 def _holds(copy: Path, new: Path) -> bool:
@@ -325,12 +334,12 @@ def _saved_id(saved: Path) -> str | None:
 def _move_aside(session: Session, saved: Path) -> None:
     free = _free(saved, _saved_id(saved) or "old")
     os.rename(saved, free)
-    session.log(f"convert: the copy of an earlier conversion is now {free.name}")
+    session.log(f"save: the older copy is now {free.name}")
 
 
 def _free(saved: Path, suffix: str) -> Path:
-    """`before-caramos.<suffix>` next to `saved`, with .1, .2 when that name is taken."""
-    name = f"{SAVED}.{suffix}"
+    """`<name of saved>.<suffix>` next to `saved`, with .1, .2 when that name is taken."""
+    name = f"{saved.name}.{suffix}"
     free, number = saved.with_name(name), 0
     while os.path.lexists(free):
         number += 1
@@ -431,7 +440,7 @@ def _apply(session: Session, keys: DefaultKeys, root: Path, check_time: Callable
     for folder in (SPICES, PANEL):
         path = session.config_home / folder
         if os.path.lexists(path):
-            _remove(path)
+            remove(path)
             sync_folder(path.parent)
     session.log(f"convert: reset {len(held & set(keys.dconf))} dconf keys in {len(resets)} calls, {channels} channels")
 
@@ -451,11 +460,3 @@ def _folders(path: str) -> list[str]:
     """/a/b/c → /a/, /a/b/"""
     parts = path.split("/")[1:-1]
     return ["/" + "/".join(parts[:count]) + "/" for count in range(1, len(parts) + 1)]
-
-
-def _remove(path: Path) -> None:
-    """A folder with all it holds, a file, or a link itself; nothing when there is nothing."""
-    if path.is_dir() and not path.is_symlink():
-        shutil.rmtree(path)
-    else:
-        path.unlink(missing_ok=True)

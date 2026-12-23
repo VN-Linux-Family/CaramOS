@@ -10,6 +10,8 @@
 # with the shell's own globbing and read only. Xsession runs under set -e: nothing here may fail or change $@.
 # While the computer is being converted from Linux Mint (the journal), and until its restart after that (the mark), no
 # account is touched. The conversion makes the mark before it removes the journal, so the journal is looked for first.
+# An account that asked for Linux Mint's look (caramos-restore-mint-look) gets it from the runner too, also when it is
+# up to date.
 # A runner that fails or hangs is stopped, and killed 5 seconds later if it ignores that; the login goes on.
 # Without the package (this file outlives a removal: it is a conffile) nothing happens.
 _caramos_us_runner=/usr/lib/caramos/user-steps
@@ -73,7 +75,9 @@ if [ ! -e "$_caramos_us_journal" ] && [ ! -e "$_caramos_us_mark" ] && [ -x "$_ca
         done 2>/dev/null <"$_caramos_us_accounts"; then :; fi
     fi
     _caramos_us_go=
-    if [ -z "$_caramos_us_done" ] || [ "$_caramos_us_done" -lt "$_caramos_us_latest" ]; then
+    if [ -e "$HOME/.local/state/caramos/restore-mint-look" ]; then
+      _caramos_us_go=1
+    elif [ -z "$_caramos_us_done" ] || [ "$_caramos_us_done" -lt "$_caramos_us_latest" ]; then
       _caramos_us_go=1
     elif [ -n "$_caramos_us_id" ]; then
       case "$_caramos_us_seen " in

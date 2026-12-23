@@ -365,30 +365,30 @@ Machines with CaramOS installed do not need the ISO again.
 ## For developers
 
 > [!NOTE]
-> Do not implement system changes directly in `config/hooks/live/` if those changes must reach
-> machines that are already installed. Write migrations in `packages/caramos-ota` instead. See the OTA
-> development guide: [packages/caramos-ota/README.md](packages/caramos-ota/README.md).
+> Since 1.7.0, CaramOS is a set of Debian packages. To change something on the computer (a default, the look, the
+> panel, the input method), change its package in `packages/caramos-desktop/`: the same package goes into the next
+> ISO and reaches computers in use through the Update Center. See [CONTRIBUTING_EN.md](CONTRIBUTING_EN.md).
 
 ### Tech stack
 
 | Component | Technology / current role |
 |---|---|
-| **Base ISO** | Linux Mint 22.3 Cinnamon 64-bit |
+| **Base ISO** | Linux Mint 22.3 Cinnamon and Xfce, 64-bit |
 | **Ubuntu base** | Ubuntu 24.04 LTS / noble |
-| **Desktop** | Cinnamon + LightDM from the Linux Mint base |
-| **Build method** | ISO remaster: extract → customize → OTA bootstrap → repack |
-| **Build scripts** | Bash + Makefile, split into modules under `scripts/` |
-| **OTA** | `caramos-ota`: timestamp migrations applied through a ledger, published on `ppa:vietnamlinuxfamily/caram-os` |
+| **Desktop** | Cinnamon or Xfce, LightDM from the Linux Mint base |
+| **CaramOS packages** | `caramos-desktop` (six packages: two metapackages, shared settings, Cinnamon, Xfce, branding) and `caramos-artwork` (icons, fonts, theme), on `ppa:vietnamlinuxfamily/caram-os` |
+| **Build method** | ISO remaster: unpack → build and install the CaramOS packages → the ISO's own files → repack |
+| **Build scripts** | Bash + Makefile, split into modules under `scripts/`; the image is checked by `tools/build/iso_image.py` |
+| **OTA** | `caramos-ota`: upgrades the CaramOS packages from the PPA, rolled out by percentage; 1.x computers not handed over yet still apply migrations through a ledger |
 | **Update Center** | `caramos-ota-notifier` + `pkexec caramos-ota --upgrade --yes` |
 | **App Center** | `caramos-app-center` (Python, GTK4, libadwaita), its own repository, published as signed GitHub releases |
 | **Driver Check, Feedback & Help** | `caramos-driver-check`, `caramos-help` (GTK4, libadwaita) and the `caramos-help@caramos` Cinnamon applet, in the `caramos-ota` package |
-| **Control Center** | The `caramos-control-center@caramos` Cinnamon applet |
-| **Legacy hooks** | `config/hooks/live/` is for bootstrap/build-time foundations, not new OTA features |
-| **Overlay** | `config/includes.chroot/` stores base files copied into the ISO/rootfs |
+| **Control Center** | The `caramos-control-center@caramos` Cinnamon applet; on Xfce, a plugin of `xfce4-caramos-plugin` |
+| **ISO-only files** | `config/includes.chroot/` and four hooks in `config/hooks/live/`: the live session and the installer, each file with its reason in `tools/build/image-files.tsv` |
 | **Compression** | SquashFS `lz4` for dev builds, `xz` for releases |
 | **Theme / Icons / Cursor** | Cinnamon Delight, Tela Circle, Bibata |
 | **Font / Input Method** | Be Vietnam Pro, Fcitx5 + Lotus |
-| **Included apps** | Firefox; everything else through the App Center (Flathub, the Ubuntu archive or downloaded packages) |
+| **Included apps** | Firefox and the apps in the metapackage's `10-apps.recommends`; everything else through the App Center (Flathub, the Ubuntu archive or downloaded packages) |
 
 ### Project structure
 
@@ -397,20 +397,27 @@ Machines with CaramOS installed do not need the ISO again.
 ├── build.sh                         # Main build script
 ├── Makefile                         # build/dev/release/debug targets
 ├── scripts/                         # ISO build modules
-│   ├── config.sh                    # ISO version, base migration version, mirror, output
+│   ├── config.sh                    # Version, Mint ISO and its SHA-256, mirror
 │   ├── extract.sh                   # Mount ISO + rsync + unsquashfs
-│   ├── customize.sh                 # Chroot + packages + overlay + hooks + OTA bootstrap
-│   ├── ota_bootstrap.sh             # Build caramos-ota and App Center .debs, run migrations in the rootfs
+│   ├── customize.sh                 # Chroot: packages → overlay → hooks → image check
+│   ├── local_debs.sh                # Build the .deb packages into a local apt repository
+│   ├── ota_bootstrap.sh             # Build the caramos-ota and App Center .debs
+│   ├── packages.sh                  # Install them into the image, remove unused Mint apps
+│   ├── overlay.sh                   # Copy config/includes.chroot into the rootfs
 │   ├── repack.sh                    # mksquashfs + xorriso
 │   └── boot_config.sh               # Boot menu + Plymouth branding
-├── config/                          # ISO/rootfs bootstrap layer
-│   ├── packages.txt                 # Base packages added to the ISO
-│   ├── hooks/live/                  # Legacy build-time hooks, keep new logic out
-│   └── includes.chroot/             # Overlay copied into the rootfs before OTA bootstrap
+├── config/                          # Only what the ISO needs and an installed system does not
+│   ├── hooks/live/                  # 4 hooks: languages, installer name, Ubiquity fixes, initramfs
+│   ├── includes.chroot/             # Files of the live session and the installer
+│   └── copyright                    # Sources and licences of the installer's pictures
 ├── packages/
-│   ├── caramos-ota/                 # Update Center, migrations, Control Center, Driver Check, Feedback & Help
+│   ├── caramos-desktop/             # The six CaramOS packages (README: how content gets into them)
+│   ├── caramos-artwork/             # Icons, fonts, pointer, theme
+│   ├── caramos-ota/                 # Update Center, Control Center, Driver Check, Feedback & Help, 1.x migrations
+│   ├── xfce4-caramos-plugin/        # CaramOS's Xfce panel plugins
 │   └── caramos-app-center/          # Git submodule VN-Linux-Family/CaramOS-app-center
-├── docs/                            # Operations and release tracking
+├── tools/build/                     # Image checks, local repository, test-build stamping, image-files.tsv
+├── docs/                            # Operations, release tracking, the 1.7 design
 ├── assets/                          # Logos, banners, screenshots
 ├── Dockerfile                       # Docker builder
 └── docker-compose.yml               # Docker build entrypoint
@@ -428,7 +435,7 @@ CARAMOS_VERSION="1.5.2"
 ```
 
 `make release VERSION=x.y.z` stamps it into `scripts/config.sh`, the release metadata and the
-`caramos-ota` `debian/changelog` at once. The release tag must match it: version `1.5.2` is tag
+`debian/changelog` of `caramos-ota` and `caramos-desktop` at once. The release tag must match it: version `1.5.2` is tag
 `v1.5.2`, or GitHub Actions stops before building.
 
 ### OTA updates
@@ -437,8 +444,9 @@ CARAMOS_VERSION="1.5.2"
 systemd timer (daily; a failed check runs again an hour later)
   └── caramos-ota --check
       ├── updates the caramos-ota package when the PPA has a newer build
+      ├── upgrades CaramOS packages with a newer build on the PPA, once the computer is inside that release's rollout
       ├── updates the App Center from its signed GitHub release
-      ├── resolves the migrations not applied yet, using the ledger
+      ├── 1.x computers not handed over yet: resolves the migrations not applied, using the ledger
       ├── writes /var/lib/caramos-ota/state.json
       └── on success: caramos-ota-auto-update.service (Automatic updates, on by default)
           └── caramos-ota --auto-upgrade, when each migration's manifest allows it now
@@ -453,25 +461,25 @@ Update Center (opened by hand)
 Important rules:
 
 - The check prepares state; it does not open the GUI.
+- What changes on the computer lives in the packages. Computers installed from a 1.x ISO are handed over to the
+  packages by release 1.7.0.n, rolled out 5% → 25% → 100%. Until then, a change that must reach them also gets a
+  migration marked `superseded_by_package`
+  ([CONTRIBUTING_EN.md](CONTRIBUTING_EN.md#computers-still-on-1x-and-migrations)).
 - Migrations run after user confirmation, an explicit admin CLI command, or Automatic updates (which the user can
   turn off in the Update Center; a migration that changes open desktops waits until nobody is logged in).
-- System-changing logic lives in `packages/caramos-ota`, not in build hooks.
-- Post-release changes are timestamp migrations (`YYYYMMDDHHMMSS_slug/`), not tied to a version.
-- ISO builds use the same migration chain to bring the rootfs to latest.
 
 See [packages/caramos-ota/README.md](packages/caramos-ota/README.md) for the OTA architecture and
 developer workflow.
 
 ### Build the ISO
 
-The build flow builds the `caramos-ota` package and the App Center, installs them into the rootfs and
-runs the full OTA migration chain from `CARAMOS_MIGRATION_BASE_VERSION` to the latest release before
-repacking. **The ISO is built as the latest state**, while OTA is the upgrade path for machines installed
-from older ISOs.
+The build unpacks Linux Mint's ISO, builds CaramOS's `.deb` packages from the sources in `packages/`, installs them
+into the root filesystem the way apt installs them on a real computer, adds the few files only the ISO needs, and
+repacks it. The ISO therefore holds exactly the packages that computers in use receive through the Update Center.
+
+`build.sh` installs the build tools it misses. The App Center comes from a submodule:
 
 ```bash
-sudo apt update
-sudo apt install squashfs-tools xorriso rsync wget curl isolinux syslinux-common syslinux-utils gettext build-essential debhelper
 git submodule update --init
 
 make build                      # dev build, lz4
@@ -480,6 +488,19 @@ make docker-build               # dev build inside Docker
 make docker-release VERSION=x.y.z
 ```
 
+A Mint ISO you pass with `ISO=` must match the SHA-256 in `scripts/config.sh`. For the Xfce edition, first build the
+Xfce packages that are not on the PPA yet, on the host (these commands use Docker); the build names any that is
+missing:
+
+```bash
+make -C packages/xfce4-caramos-plugin deb
+make -C packages/caramos-gtk-trim deb        # while it is unreleased
+MINT_EDITION=xfce make build
+```
+
+Leave `CARAMOS_TEST_N` unset: a build from the branch stamps caramos-ota and `caramos-desktop` as test build `~test0`
+by itself.
+
 Common `make` targets:
 
 | Command | Purpose |
@@ -487,15 +508,21 @@ Common `make` targets:
 | `make build` | Full dev build with fast `lz4` compression |
 | `make release VERSION=x.y.z` | Stamp the version, release build with `xz` compression |
 | `make prepare` | Extract the ISO/rootfs into `build/` for fast iteration |
-| `make customize-only` | Run package installation, overlay copy, and chroot hooks |
-| `make boot-only` | Apply only boot menu, GRUB, and Plymouth branding |
+| `make quick` | Prepare if needed, build and reinstall every package, overlay, hooks, then repack squashfs and ISO; a few minutes |
+| `make customize-only` | Build and install the packages, copy the overlay, run the hooks; no repack |
 | `make overlay` | Copy only `config/includes.chroot` into the rootfs |
-| `make quick` | Prepare if needed, overlay, then repack squashfs and ISO |
 | `make repack` | Repack squashfs and ISO from the existing work tree |
+| `make boot-only` | Apply only boot menu, GRUB, and Plymouth branding |
 | `make iso-only` | Recreate only the ISO from `build/custom` |
 | `make shell` | Enter the `build/squashfs` chroot for manual debugging |
 | `make debug-iso` | Print boot menu/Plymouth diagnostics |
 | `make clean` | Remove build/cache/output ISO artifacts |
+
+After a change in a package, `make quick`. The first run takes longer, since `caramos-artwork` needs 5 to 20 minutes
+to build; its `.deb` is then kept until its sources change. After a change to a file of the live session or the
+installer under `config/includes.chroot/`, `make overlay && make repack` is the short way once `make quick` has
+made the work tree; `make overlay` leaves the packages alone. It deletes nothing, so after removing or renaming a file
+there, run `make clean-work` and then `make quick`.
 
 ### Releasing
 
@@ -516,6 +543,9 @@ make -C packages/caramos-ota source
 make -C packages/caramos-ota gpg-unlock upload   # caramos-ota to the PPA, with the release GPG key
 ```
 
+From 1.7.0 the `caramos-desktop` packages go to the PPA before caramos-ota; the full list of steps, in order, is in
+[docs/release-process.md](docs/release-process.md) (Vietnamese).
+
 The App Center has its own version and release process, see
 [VN-Linux-Family/CaramOS-app-center](https://github.com/VN-Linux-Family/CaramOS-app-center). The ISO bundles
 the App Center from the submodule: when it has a new release, publish it and commit the submodule pointer
@@ -523,8 +553,16 @@ before tagging CaramOS.
 
 ### Contributing
 
-We welcome contributions! See [CONTRIBUTING_EN.md](CONTRIBUTING_EN.md) for the OTA-first contribution
-workflow.
+We welcome contributions! See [CONTRIBUTING_EN.md](CONTRIBUTING_EN.md) for where a change goes,
+how to build and test it, and the contribution workflow. In short:
+
+| You want to | Change |
+|---|---|
+| change a default, the theme, the panel or a system file | `packages/caramos-desktop/`; its README, "How content gets into a package", says where each kind of file goes |
+| add a default app: on the next ISO, and installed on computers that run on the packages at their next update | the metapackage's `10-apps.recommends`, in `packages/caramos-desktop/debian/caramos-desktop-*.d/` |
+| change icons, fonts, the theme or the pointer | `packages/caramos-artwork/` |
+| change the installer or the live session | `config/includes.chroot/` or a hook, with a row in `tools/build/image-files.tsv` |
+| reach computers still on 1.x, from 1.7.0 until the handover is at 100% | a migration in caramos-ota as well ([docs/release-process.md](docs/release-process.md), in Vietnamese) |
 
 **You can help with:**
 - Bug reports and feature suggestions via [Issues](https://github.com/VN-Linux-Family/CaramOS/issues),
@@ -532,7 +570,7 @@ workflow.
 - Wallpaper, icon, theme, and branding design
 - Testing ISO and OTA updates on different hardware or VM snapshots
 - Documentation and translations
-- Writing safe OTA migrations, package changes, build scripts, and base overlays
+- Package changes, build scripts, and the installer and live session
 
 ## How CaramOS is made, and where AI helps
 

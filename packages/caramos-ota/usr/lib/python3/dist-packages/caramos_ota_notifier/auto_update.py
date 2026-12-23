@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from caramos_ota import auto_update, system_update
-from caramos_ota.i18n import _
+from caramos_ota.i18n import _, ngettext
 
 from .constants import PKEXEC_COMMAND, STATE_FILE
 
@@ -112,19 +112,35 @@ def superseded(failed_at: Any, state: dict[str, Any]) -> bool:
         return False
 
 
-def waiting_reason(update_info: dict[str, Any] | None, state: dict[str, Any] | None = None) -> str:
-    """Why automatic updates did not install this update (auto_update.REASONS); "" when they are off or did not try."""
+def waiting(update_info: dict[str, Any] | None, state: dict[str, Any] | None = None) -> tuple[str, str]:
+    """(reason, detail): why automatic updates did not install this update (auto_update.REASONS), and the detail that
+    the Update Center words it with (plan 4b Task 3: the drive and MB of disk, the packages of held; "" before it).
+    ("", "") when they did not try. With automatic updates off only a wait for its turn (WAITS_ITS_TURN) is answered:
+    the check records it there so that the login opens nothing for it (H14 of plan 4b)."""
 
-    if not update_info or not enabled():
-        return ""
+    if not update_info:
+        return "", ""
+    switched_on = enabled()
     state = read_state() if state is None else state
     last = state.get(auto_update.STATUS_KEY)
     if not isinstance(last, dict) or last.get("update") != auto_update.update_key(update_info):
-        return ""
+        return "", ""
+    if not switched_on:
+        reason = str(last.get("reason") or "")
+        return (reason, "") if last.get("outcome") == auto_update.SKIPPED and reason in WAITS_ITS_TURN else ("", "")
     if last.get("outcome") == auto_update.FAILED:
-        return "" if superseded(last.get("at"), state) else auto_update.FAILED_BEFORE
+        return ("", "") if superseded(last.get("at"), state) else (auto_update.FAILED_BEFORE, "")
     reason = str(last.get("reason") or "")
-    return reason if last.get("outcome") == auto_update.SKIPPED and reason in auto_update.REASONS else ""
+    if last.get("outcome") != auto_update.SKIPPED or reason not in auto_update.REASONS:
+        return "", ""
+    detail = last.get("detail")
+    return reason, detail if isinstance(detail, str) else ""
+
+
+def waiting_reason(update_info: dict[str, Any] | None, state: dict[str, Any] | None = None) -> str:
+    """Why automatic updates did not install this update (auto_update.REASONS); "" when they did not try (waiting())."""
+
+    return waiting(update_info, state)[0]
 
 
 def service_running(run=subprocess.run) -> bool:
@@ -357,9 +373,9 @@ def at_login() -> dict[str, Any] | None:
 
 # With automatic updates on, an update that waits for one of these reasons installs by itself later (15 minutes later,
 # at the next daily check, or at the next start), so the login says nothing about it at first. After
-# WAITING_NOTICE_DAYS a notification says it still waits, once a day at most. The other reasons need the user (the last
-# try failed, the starts gave up, the disk is full): the Update Center opens on the update, as when automatic updates
-# are off. Up to 1.5.2.7 it opened for every reason, so a laptop whose Wi-Fi came up after the start-up update had
+# WAITING_NOTICE_DAYS a notification says it still waits, once a day at most. The reasons of WAITS_FOR_YOU get a
+# notification of their own. The other reasons need the user (the last try failed, the starts gave up): the Update
+# Center opens on the update, as when automatic updates are off. Up to 1.5.2.7 it opened for every reason, so a laptop whose Wi-Fi came up after the start-up update had
 # given up saw the Update Center at each login, automatic updates on.
 TRIES_AGAIN_BY_ITSELF = frozenset({auto_update.METERED, auto_update.BATTERY, auto_update.APT_BUSY,
                                    auto_update.OTA_BUSY, auto_update.IN_USE, auto_update.NO_NETWORK,
@@ -367,12 +383,19 @@ TRIES_AGAIN_BY_ITSELF = frozenset({auto_update.METERED, auto_update.BATTERY, aut
 # Waiting for its turn in the rollout, or for packages that are not ready: also by itself, and never worth a notice.
 WAITS_ITS_TURN = frozenset({auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE, auto_update.NOT_PUBLISHED,
                             auto_update.NOT_DOWNLOADED})
+# These wait for the person: room on the disk, the CaramOS source switched on, a hold lifted. A notification at the
+# first login after the wait began, then one every WAITING_FOR_YOU_DAYS at most, never the window: up to 1.7.0 the
+# Update Center opened at every login, also for somebody who had locked a version on purpose (plan 4b, Task 8).
+WAITS_FOR_YOU = frozenset({auto_update.DISK, auto_update.PPA_DISABLED, auto_update.HELD})
 WAITING_NOTICE_DAYS = 3
+WAITING_FOR_YOU_DAYS = 7
 LOGIN_SILENT = "silent"
 LOGIN_NOTICE = "notice"
 LOGIN_WINDOW = "window"
 WAITING_SINCE = "waiting-since:"
 WAITING_NOTICE = "waiting-notice"
+# "waiting-for-you:<update key> <reason>": when the last notice of that wait was shown.
+WAITING_FOR_YOU = "waiting-for-you:"
 
 
 def _when(text: str | None) -> datetime | None:
@@ -383,8 +406,9 @@ def _when(text: str | None) -> datetime | None:
     return moment if moment.tzinfo else moment.astimezone()
 
 
-def _remember(changes: dict[str, str], keep_prefix: str, path: Path | None = None) -> None:
-    """Write changes into this user's seen file; WAITING_SINCE entries of other updates are dropped."""
+def _remember(changes: dict[str, str], keep: tuple[str, ...], path: Path | None = None) -> None:
+    """Write changes into this user's seen file; WAITING_SINCE and WAITING_FOR_YOU entries are dropped unless they
+    begin with one of keep (those of the update that waits now)."""
 
     path = path or seen_file()
     try:
@@ -392,7 +416,7 @@ def _remember(changes: dict[str, str], keep_prefix: str, path: Path | None = Non
         with open(path.with_name(path.name + ".lock"), "w", encoding="utf-8") as lock:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
             seen = {key: value for key, value in load_seen(path).items()
-                    if not key.startswith(WAITING_SINCE) or key.startswith(keep_prefix)}
+                    if not key.startswith((WAITING_SINCE, WAITING_FOR_YOU)) or key.startswith(keep)}
             seen.update(changes)
             staging = path.with_name(f".{path.name}.{os.getpid()}")
             staging.write_text(json.dumps(seen, indent=2) + "\n", encoding="utf-8")
@@ -412,17 +436,20 @@ def login_choice(update_info: dict[str, Any], state: dict[str, Any] | None = Non
     if auto_update.live_session() or auto_update.overlay_root():
         return LOGIN_SILENT
     if not enabled():
-        return LOGIN_WINDOW
+        # The update is offered when it is its turn, as every update with the switch off (H14 of plan 4b).
+        return LOGIN_SILENT if waiting_reason(update_info, state) in WAITS_ITS_TURN else LOGIN_WINDOW
     if service_running():
         return LOGIN_SILENT   # installing it now; its notification comes when it is done
     state = read_state() if state is None else state
     reason = waiting_reason(update_info, state)
     if reason in WAITS_ITS_TURN:
         return LOGIN_SILENT
-    if reason and reason not in TRIES_AGAIN_BY_ITSELF:
-        return LOGIN_WINDOW
     now = now or datetime.now().astimezone()
     since_key = WAITING_SINCE + auto_update.update_key(update_info)
+    if reason in WAITS_FOR_YOU:
+        return _notice_for_you(f"{WAITING_FOR_YOU}{auto_update.update_key(update_info)} {reason}", since_key, now, path)
+    if reason and reason not in TRIES_AGAIN_BY_ITSELF:
+        return LOGIN_WINDOW
     seen = load_seen(path)
     since = _when(seen.get(since_key))
     last_notice = _when(seen.get(WAITING_NOTICE))
@@ -432,15 +459,58 @@ def login_choice(update_info: dict[str, Any], state: dict[str, Any] | None = Non
         (last_notice is None or (now - last_notice).total_seconds() >= 86400)
     if due:
         changes[WAITING_NOTICE] = now.isoformat()
-    if changes or any(key.startswith(WAITING_SINCE) and key != since_key for key in seen):
-        _remember(changes, since_key, path)
+    if changes or any(key.startswith((WAITING_SINCE, WAITING_FOR_YOU)) and key != since_key for key in seen):
+        _remember(changes, (since_key,), path)
     return LOGIN_NOTICE if due else LOGIN_SILENT
 
 
-def waiting_notice_texts(update_info: dict[str, Any]) -> tuple[str, str, str]:
-    """(title, body, button) of the notification for an update that has waited for days."""
+def _notice_for_you(key: str, since_key: str, now: datetime, path: Path | None) -> str:
+    """LOGIN_NOTICE at the first login of a wait for the person (key: its update and reason), then once in
+    WAITING_FOR_YOU_DAYS; else LOGIN_SILENT. The count of a wait that ends by itself (since_key) stays."""
+
+    seen = load_seen(path)
+    last = _when(seen.get(key))
+    due = last is None or (now - last).total_seconds() >= WAITING_FOR_YOU_DAYS * 86400
+    stale = any(item.startswith(WAITING_FOR_YOU) and item != key for item in seen)
+    if due or stale:
+        _remember({key: now.isoformat()} if due else {}, (key, since_key), path)
+    return LOGIN_NOTICE if due else LOGIN_SILENT
+
+
+def _for_you_sentence(reason: str, detail: str) -> str:
+    """The first sentence of a wait for the person, for its notification ("" for another reason)."""
+
+    from . import ui
+
+    if reason == auto_update.DISK:
+        problem = ui.boot_problem(reason, detail)
+        if problem == "read-only":
+            return _("The boot partition (/boot) is read-only, so this update cannot be installed.")
+        if problem == "full":
+            return _("The boot partition (/boot) is too full for this update.")
+        return _("The disk is too full for this update.")
+    if reason == auto_update.HELD:
+        names = ui.held_packages(detail)
+        if not names:
+            return ui.waiting_text(reason)
+        return ngettext("%s is locked to its current version on this computer, which keeps the update from "
+                        "installing.",
+                        "%s are locked to their current versions on this computer, which keeps the update from "
+                        "installing.", len(names)) % ", ".join(names)
+    if reason == auto_update.PPA_DISABLED:
+        return ui.waiting_text(reason)
+    return ""
+
+
+def waiting_notice_texts(update_info: dict[str, Any], reason: str = "", detail: str = "") -> tuple[str, str, str]:
+    """(title, body, button) of the notification for an update that waits: for the person (WAITS_FOR_YOU), what it
+    waits for; else that it has waited for days and installs by itself."""
 
     target = str(update_info.get("release") or update_info.get("to_version") or "")
+    sentence = _for_you_sentence(reason, detail)
+    if sentence:
+        title = _("CaramOS %s cannot install yet") % target if target else _("A CaramOS update cannot install yet")
+        return title, sentence, _("See what to do")
     title = _("CaramOS %s is waiting to install") % target if target else _("A CaramOS update is waiting to install")
     body = _("It installs by itself when the computer can, for example at the next start with a network. Click Update "
              "now to install it now.")
@@ -457,7 +527,7 @@ def open_update_window() -> None:
 
 
 def notify_waiting(update_info: dict[str, Any]) -> int:
-    title, body, button = waiting_notice_texts(update_info)
+    title, body, button = waiting_notice_texts(update_info, *waiting(update_info))
     show_notification(title, body, button, open_update_window)
     return 0
 

@@ -105,10 +105,17 @@ class SwitchTests(unittest.TestCase):
         self.assertTrue(notifier.relevant(stale, state, datetime(2026, 11, 23, 12, 0).astimezone()))
 
     def test_every_reason_has_a_sentence(self) -> None:
+        # With every kind of detail a wait can carry (Task 1 of plan 4b): none, the disk's, /boot's, package names,
+        # and words that are none of these.
+        details = ("", "/ 740", "/boot 12", "/boot read-only", "xfce4-whiskermenu-plugin",
+                   "dconf-cli xfce4-whiskermenu-plugin", "caramos-desktop-xfce=1.7.0-0caramos1", "garbage; reboot")
         for reason in system.REASONS:
-            with self.subTest(reason=reason):
-                self.assertTrue(ui.waiting_text(reason))
+            for detail in details:
+                with self.subTest(reason=reason, detail=detail):
+                    self.assertTrue(ui.waiting_text(reason, detail))
+                    self.assertEqual(ui.waiting_text(reason, detail), ui.waiting_text(reason, detail).strip())
         self.assertEqual("", ui.waiting_text(""))
+        self.assertEqual("", ui.waiting_text("", "/ 740"))
         self.assertEqual(("Automatic updates",
                           "New versions of CaramOS install by themselves, and you are told when they are done."),
                          ui.auto_update_texts())
@@ -446,12 +453,34 @@ class ControllerTests(unittest.TestCase):
                                           auto_result=auto_result)
 
     def test_the_update_page_has_the_switch_and_why_it_waited(self) -> None:
-        with mock.patch.object(app.auto_update_ui, "waiting_reason", return_value=system.METERED):
+        with mock.patch.object(app.auto_update_ui, "waiting", return_value=(system.METERED, "")):
             controller = self.controller(UPDATE)
         switch = app.build_update_page.call_args.kwargs["auto_update"]
         self.assertEqual((True, True, system.METERED), (switch.enabled, switch.system_enabled, switch.note))
         self.assertEqual(controller.toggle_auto_update, switch.on_toggle)
         self.assertEqual(controller.toggle_system_update, switch.on_system_toggle)
+        self.assertIsNone(switch.on_help)
+
+    def test_the_update_page_asks_for_help_only_where_its_words_say_so(self) -> None:
+        for detail, offered in (("/boot read-only", True), ("/boot 12", True), ("/ 740", False)):
+            with self.subTest(detail=detail), \
+                    mock.patch.object(app.auto_update_ui, "waiting", return_value=(system.DISK, detail)), \
+                    mock.patch.object(app.problem, "help_available", return_value=True), \
+                    mock.patch.object(app.problem, "ask_for_help") as ask:
+                self.controller(UPDATE)
+                switch = app.build_update_page.call_args.kwargs["auto_update"]
+                self.assertEqual(detail, switch.note_detail)
+                self.assertEqual(offered, switch.on_help is not None)
+                if offered:
+                    switch.on_help()
+                    text, info = ask.call_args.args
+                    self.assertIs(UPDATE, info)
+                    self.assertIn(ui.waiting_text(system.DISK, detail), text)
+                    self.assertIn(f"disk ({detail})", text)
+        with mock.patch.object(app.auto_update_ui, "waiting", return_value=(system.DISK, "/boot 12")), \
+                mock.patch.object(app.problem, "help_available", return_value=False):
+            self.controller(UPDATE)
+        self.assertIsNone(app.build_update_page.call_args.kwargs["auto_update"].on_help)
 
     def test_the_no_update_page_has_the_switch(self) -> None:
         self.controller()
@@ -540,7 +569,7 @@ class LoginChoiceTests(unittest.TestCase):
                 self.assertEqual(notifier.LOGIN_SILENT, self.choose(self.state(reason)))
 
     def test_reasons_that_need_the_user_open_the_update_center(self) -> None:
-        for reason in (system.GAVE_UP, system.DISK, system.FAILED_BEFORE):
+        for reason in (system.GAVE_UP, system.FAILED_BEFORE):
             with self.subTest(reason=reason):
                 self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(reason)))
         self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(outcome=system.FAILED)))
@@ -602,6 +631,247 @@ class LoginChoiceTests(unittest.TestCase):
             os.environ.pop("INVOCATION_ID", None)
             notifier.open_update_window()
         self.assertEqual([notifier.NOTIFIER], popen.call_args.args[0])
+
+
+class WaitingForYouTests(unittest.TestCase):
+    """An update that waits for the person (plan 4b, Task 8): what they read, and how often they are told."""
+
+    WHISKER = "xfce4-whiskermenu-plugin"
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.seen = Path(self.tmp.name) / "auto-update.json"
+        for name, value in (("live_session", False), ("overlay_root", False)):
+            patcher = mock.patch.object(notifier.auto_update, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        for name, value in (("enabled", True), ("service_running", False)):
+            patcher = mock.patch.object(notifier, name, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def state(self, reason: str, detail: str | None = None, update: dict = UPDATE) -> dict:
+        last = {"outcome": system.SKIPPED, "reason": reason, "update": system.update_key(update)}
+        if detail is not None:
+            last["detail"] = detail
+        return {system.STATUS_KEY: last}
+
+    def choose(self, state: dict, now: datetime = NOW, update: dict = UPDATE) -> str:
+        return notifier.login_choice(update, state, now=now, path=self.seen)
+
+    def test_a_hold_names_the_package_and_the_command(self) -> None:
+        self.assertEqual("xfce4-whiskermenu-plugin is locked to its current version on this computer, which keeps "
+                         "the update from installing. To unlock it, run this in a terminal:",
+                         ui.waiting_text(system.HELD, self.WHISKER))
+        self.assertEqual("sudo apt-mark unhold xfce4-whiskermenu-plugin", ui.unhold_command(self.WHISKER))
+        two = "dconf-cli xfce4-whiskermenu-plugin"
+        self.assertEqual("dconf-cli, xfce4-whiskermenu-plugin are locked to their current versions on this computer, "
+                         "which keeps the update from installing. To unlock them, run this in a terminal:",
+                         ui.waiting_text(system.HELD, two))
+        self.assertEqual("sudo apt-mark unhold dconf-cli xfce4-whiskermenu-plugin", ui.unhold_command(two))
+        # The command is for a hold only, and the person reads it on the page, with a button that copies it.
+        actions = builder_source("_waiting_actions")
+        self.assertIn("selectable=True", actions)
+        self.assertIn('_("Copy the command")', actions)
+        self.assertIn("get_clipboard()", actions)
+        self.assertFalse(ui.needs_help(system.HELD, self.WHISKER))
+
+    def test_what_to_do_stands_under_the_version(self) -> None:
+        # Where the notification's See what to do brings the person: under the version, before the changes; the
+        # waits that end by themselves stay dim under the switches.
+        self.assertIn("children.insert(1, _waiting_block(Gtk, Adw, auto_update))", builder_source("build_update_page"))
+        for reason, expected in ((system.HELD, True), (system.DISK, True), (system.PPA_DISABLED, True),
+                                 (system.METERED, False), (system.ROLLOUT, False), ("", False)):
+            with self.subTest(reason=reason):
+                model = ui.AutoUpdateSwitch(True, lambda wanted, finish: None, note=reason, note_detail=self.WHISKER)
+                self.assertEqual(expected, ui._waits_for_you(model))
+        self.assertFalse(ui._waits_for_you(ui.AutoUpdateSwitch(False, lambda wanted, finish: None, note=system.HELD)))
+        self.assertFalse(ui._waits_for_you(None))
+        self.assertIn("if not note or _waits_for_you(model):", builder_source("_auto_update_list"))
+
+    def test_disk_says_how_much(self) -> None:
+        self.assertEqual("This update needs about 740 MB more free space. Try emptying the Trash and your Downloads "
+                         "folder; the update then installs by itself after the next check.",
+                         ui.waiting_text(system.DISK, "/ 740"))
+        self.assertIn("about 1200 MB", ui.waiting_text(system.DISK, "/home 1200"))
+        general = "It did not update by itself this time: the disk is almost full."
+        for detail in ("", "/", "/ 0", "/ -3", "/ many", "740", "/ 7.5"):
+            with self.subTest(detail=detail):
+                self.assertEqual(general, ui.waiting_text(system.DISK, detail))
+                self.assertFalse(ui.needs_help(system.DISK, detail))
+
+    def test_a_read_only_boot_is_not_called_full(self) -> None:
+        read_only = ui.waiting_text(system.DISK, "/boot read-only")
+        self.assertEqual("The boot partition (/boot) is read-only, so this update cannot be installed. Click Ask for "
+                         "help and we will sort it out with you.", read_only)
+        self.assertNotIn("full", read_only)
+        self.assertNotIn("MB", read_only)
+        self.assertEqual("The boot partition (/boot) is too full for this update. Click Ask for help and we will sort "
+                         "it out with you.", ui.waiting_text(system.DISK, "/boot 12"))
+        for detail in ("/boot read-only", "/boot 12"):
+            self.assertTrue(ui.needs_help(system.DISK, detail))
+        self.assertFalse(ui.needs_help(system.HELD, "/boot read-only"))
+        self.assertFalse(ui.needs_help(system.DISK, "/ 740"))
+
+    def test_packages_from_detail_are_names(self) -> None:
+        general = "Some software is held at its old version (apt-mark hold), so this update cannot install."
+        for detail in ("", " ", "xfce4-whiskermenu-plugin; reboot", "$(reboot)", "Xfce4-whiskermenu-plugin",
+                       "-y xfce4-whiskermenu-plugin", "xfce4-whiskermenu-plugin=4.18.4-1", "a", "x" * 201,
+                       "xfce4-whiskermenu-plugin `id`", "xfce4-whiskermenu-plugin\nreboot now!", "/boot read-only"):
+            with self.subTest(detail=detail):
+                self.assertEqual(general, ui.waiting_text(system.HELD, detail))
+                self.assertEqual("", ui.unhold_command(detail))
+                self.assertEqual([], ui.held_packages(detail))
+        self.assertEqual(["libc6", "g++-13", "python3.12"], ui.held_packages("libc6 g++-13 python3.12"))
+
+    def test_every_other_reason_keeps_its_sentence_whatever_the_detail(self) -> None:
+        for reason in set(system.REASONS) - {system.DISK, system.HELD}:
+            with self.subTest(reason=reason):
+                self.assertEqual(ui.waiting_text(reason), ui.waiting_text(reason, "/boot read-only"))
+                self.assertEqual(ui.waiting_text(reason), ui.waiting_text(reason, self.WHISKER))
+        self.assertEqual("The CaramOS update source is turned off on this computer, so new versions cannot arrive.",
+                         ui.waiting_text(system.PPA_DISABLED))
+
+    def test_the_detail_comes_with_the_reason(self) -> None:
+        self.assertEqual((system.HELD, self.WHISKER), notifier.waiting(UPDATE, self.state(system.HELD, self.WHISKER)))
+        # Before Task 3 the state has no detail: the general sentence.
+        self.assertEqual((system.DISK, ""), notifier.waiting(UPDATE, self.state(system.DISK)))
+        self.assertEqual((system.DISK, ""), notifier.waiting(UPDATE, self.state(system.DISK, ["/ 740"])))
+        self.assertEqual(("", ""), notifier.waiting(UPDATE, self.state("cosmic rays", "/ 740")))
+        self.assertEqual(system.HELD, notifier.waiting_reason(UPDATE, self.state(system.HELD, self.WHISKER)))
+
+    def test_a_notice_a_week(self) -> None:
+        for reason, detail in ((system.DISK, "/ 740"), (system.DISK, "/boot read-only"), (system.PPA_DISABLED, ""),
+                               (system.HELD, self.WHISKER)):
+            with self.subTest(reason=reason, detail=detail):
+                self.seen.unlink(missing_ok=True)
+                state = self.state(reason, detail)
+                # The first login after the wait began, then at most once in 7 days; never the window.
+                self.assertEqual(notifier.LOGIN_NOTICE, self.choose(state))
+                self.assertEqual(notifier.LOGIN_SILENT, self.choose(state, NOW + timedelta(hours=1)))
+                self.assertEqual(notifier.LOGIN_SILENT, self.choose(state, NOW + timedelta(days=6, hours=23)))
+                self.assertEqual(notifier.LOGIN_NOTICE, self.choose(state, NOW + timedelta(days=7)))
+                self.assertEqual(notifier.LOGIN_SILENT, self.choose(state, NOW + timedelta(days=8)))
+                self.assertEqual(notifier.LOGIN_NOTICE, self.choose(state, NOW + timedelta(days=14, hours=1)))
+        # Another reason is a wait of its own; so is a newer update. The file keeps one entry.
+        self.seen.unlink(missing_ok=True)
+        self.assertEqual(notifier.LOGIN_NOTICE, self.choose(self.state(system.HELD, self.WHISKER)))
+        self.assertEqual(notifier.LOGIN_NOTICE, self.choose(self.state(system.DISK, "/ 740"), NOW + timedelta(hours=1)))
+        newer = dict(UPDATE, release="1.4.2")
+        self.assertEqual(notifier.LOGIN_NOTICE, self.choose(self.state(system.DISK, "/ 740", newer),
+                                                            NOW + timedelta(hours=2), newer))
+        keys = [key for key in json.loads(self.seen.read_text()) if key.startswith(notifier.WAITING_FOR_YOU)]
+        self.assertEqual([f"{notifier.WAITING_FOR_YOU}{system.update_key(newer)} {system.DISK}"], keys)
+        # The three-day count of an update that waits by itself is not touched.
+        self.seen.unlink(missing_ok=True)
+        self.choose(self.state(system.METERED))
+        self.choose(self.state(system.HELD, self.WHISKER), NOW + timedelta(days=1))
+        self.assertEqual(notifier.LOGIN_NOTICE, self.choose(self.state(system.METERED), NOW + timedelta(days=3)))
+
+    def test_switched_off_and_waiting_its_turn_is_silent(self) -> None:
+        with mock.patch.object(notifier, "enabled", return_value=False):
+            for reason in sorted(notifier.WAITS_ITS_TURN):
+                with self.subTest(reason=reason):
+                    self.assertEqual(reason, notifier.waiting_reason(UPDATE, self.state(reason)))
+                    self.assertEqual(notifier.LOGIN_SILENT, self.choose(self.state(reason)))
+            # Every other update still opens the window there, as before.
+            for reason in (system.DISK, system.HELD, system.PPA_DISABLED, system.METERED, system.FAILED_BEFORE):
+                with self.subTest(reason=reason):
+                    self.assertEqual("", notifier.waiting_reason(UPDATE, self.state(reason, "/ 740")))
+                    self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(reason, "/ 740")))
+            self.assertEqual(notifier.LOGIN_WINDOW, self.choose({}))
+            self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(system.ROLLOUT, update=dict(UPDATE, release="1.4.2"))))
+            failed = {system.STATUS_KEY: {"outcome": system.FAILED, "reason": system.ROLLOUT,
+                                          "update": system.update_key(UPDATE)}}
+            self.assertEqual(notifier.LOGIN_WINDOW, self.choose(failed))
+        self.assertFalse(self.seen.exists())
+
+    def test_the_notice_says_what_waits(self) -> None:
+        title, body, button = notifier.waiting_notice_texts(UPDATE, system.HELD, self.WHISKER)
+        self.assertEqual(("CaramOS 1.4.1 cannot install yet", "See what to do"), (title, button))
+        self.assertEqual("xfce4-whiskermenu-plugin is locked to its current version on this computer, which keeps "
+                         "the update from installing.", body)
+        self.assertEqual("The disk is too full for this update.",
+                         notifier.waiting_notice_texts(UPDATE, system.DISK, "/ 740")[1])
+        self.assertEqual("The boot partition (/boot) is read-only, so this update cannot be installed.",
+                         notifier.waiting_notice_texts(UPDATE, system.DISK, "/boot read-only")[1])
+        self.assertEqual("The boot partition (/boot) is too full for this update.",
+                         notifier.waiting_notice_texts(UPDATE, system.DISK, "/boot 12")[1])
+        self.assertEqual(ui.waiting_text(system.PPA_DISABLED),
+                         notifier.waiting_notice_texts(UPDATE, system.PPA_DISABLED)[1])
+        self.assertEqual("Some software is held at its old version (apt-mark hold), so this update cannot install.",
+                         notifier.waiting_notice_texts(UPDATE, system.HELD, "$(reboot)")[1])
+        self.assertEqual("A CaramOS update cannot install yet", notifier.waiting_notice_texts({}, system.HELD)[0])
+        # A wait that ends by itself keeps its notice.
+        self.assertEqual(notifier.waiting_notice_texts(UPDATE), notifier.waiting_notice_texts(UPDATE, system.METERED))
+        with mock.patch.object(notifier, "read_state", return_value=self.state(system.HELD, self.WHISKER)), \
+                mock.patch.object(notifier, "show_notification") as show:
+            self.assertEqual(0, notifier.notify_waiting(UPDATE))
+        self.assertEqual(("CaramOS 1.4.1 cannot install yet", "See what to do"),
+                         (show.call_args.args[0], show.call_args.args[2]))
+        self.assertIs(notifier.open_update_window, show.call_args.args[3])
+
+    def test_the_page_after_update_now_says_why(self) -> None:
+        state = {"transactions": [{"status": "pending", "pending": [
+            {"id": "x", "reason": system.HELD, "detail": self.WHISKER},
+            {"id": "y", "reason": system.ROLLOUT, "detail": ""}]}]}
+        self.assertEqual((system.HELD, self.WHISKER), system.pending_wait(state))
+        self.assertEqual(("", ""), system.pending_wait({}))
+        self.assertEqual(("", ""), system.pending_wait({"transactions": [{"pending": [{"reason": "cosmic"}]}]}))
+        self.assertEqual((system.DISK, ""), system.pending_wait({"transactions": [{"pending": [
+            {"reason": system.DISK, "detail": 740}]}]}))
+        title, text = ui.result_texts(app.PENDING, UPDATE, can_ask_for_help=False, reason=system.HELD,
+                                      detail=self.WHISKER)
+        self.assertEqual(("Part of this update has to wait", ui.waiting_text(system.HELD, self.WHISKER)), (title, text))
+        # Without a reason: the words of 4a.
+        self.assertEqual(("Part of this update has to wait", "The rest cannot install right now.\nOpen Details to see why."),
+                         ui.result_texts(app.PENDING, UPDATE, can_ask_for_help=False))
+        page = builder_source("build_result_page")
+        self.assertIn("_waiting_actions(Gtk, reason, wait_detail, centred=True)", page)
+
+    def test_the_vietnamese_words(self) -> None:
+        """With the compiled catalog: the plan's sentences, word for word."""
+
+        if subprocess.run(["which", "msgfmt"], capture_output=True).returncode != 0:
+            self.skipTest("msgfmt is not installed")
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: subprocess.run(["rm", "-r", str(tmp)], check=False))
+        (tmp / "vi/LC_MESSAGES").mkdir(parents=True)
+        subprocess.run(["msgfmt", "-c", "-o", str(tmp / "vi/LC_MESSAGES/caramos-ota.mo"),
+                        str(ROOT / "po/caramos-ota/vi.po")], check=True)
+        code = ("import json\n"
+                "from caramos_ota_notifier import auto_update as n, ui\n"
+                "w = 'xfce4-whiskermenu-plugin'\n"
+                "print(json.dumps([ui.waiting_text('disk', '/ 740'), ui.waiting_text('disk', '/boot 12'),\n"
+                "    ui.waiting_text('disk', '/boot read-only'), ui.waiting_text('ppa-disabled'),\n"
+                "    ui.waiting_text('held', w), ui.unhold_command(w), ui.waiting_text('held', 'dconf-cli ' + w),\n"
+                "    list(n.waiting_notice_texts({'release': '1.7.0'}, 'held', w)), ui._('Ask for help'),\n"
+                "    ui._('Copy the command')]))\n")
+        env = dict(os.environ, PYTHONPATH=str(DIST), CARAMOS_OTA_LOCALEDIR=str(tmp), LANGUAGE="vi", LANG="vi_VN.UTF-8")
+        run = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(0, run.returncode, run.stderr)
+        texts = json.loads(run.stdout)
+        self.assertEqual([
+            "Ổ đĩa sắp đầy nên bản cập nhật chưa cài được. Bạn xóa bớt khoảng 740 MB là được, chẳng hạn trong thư mục "
+            "Tải về và Thùng rác. Lần kiểm tra sau máy sẽ tự cài.",
+            # The button is called "Nhờ giúp đỡ" in the Update Center (the plan wrote "Nhờ hỗ trợ"): the words name
+            # the button the person sees.
+            "Phân vùng khởi động (/boot) còn quá ít chỗ nên bản cập nhật chưa cài được. Bạn bấm Nhờ giúp đỡ để bọn "
+            "mình hỗ trợ nhé.",
+            "Phân vùng khởi động (/boot) đang bị khóa ghi nên bản cập nhật chưa cài được. Bạn bấm Nhờ giúp đỡ để bọn "
+            "mình hỗ trợ nhé.",
+            "Nguồn cập nhật của CaramOS đang tắt trên máy này, nên máy không nhận được bản mới.",
+            "Phiên bản của xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên bản cập nhật chưa cài được. Muốn "
+            "mở khóa, bạn mở Terminal rồi chạy lệnh dưới đây.",
+            "sudo apt-mark unhold xfce4-whiskermenu-plugin",
+            "Phiên bản của dconf-cli, xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên bản cập nhật chưa cài "
+            "được. Muốn mở khóa, bạn mở Terminal rồi chạy lệnh dưới đây.",
+            ["CaramOS 1.7.0 chưa cài được", "Phiên bản của xfce4-whiskermenu-plugin đang bị khóa trên máy này, nên "
+             "bản cập nhật chưa cài được.", "Xem cách làm"],
+            "Nhờ giúp đỡ",
+            "Chép lệnh",
+        ], texts)
 
 
 class MainTests(unittest.TestCase):

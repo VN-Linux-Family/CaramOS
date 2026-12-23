@@ -149,7 +149,7 @@ class PageStructureTests(unittest.TestCase):
                        "Adw.ExpanderRow(", "Adw.Clamp("):
             self.assertIn(widget, source)
         self.assertIn("adw_style.apply()", source)
-        self.assertEqual(["monospace"], re.findall(r"font-family:\s*([^;]+);", ui.CSS))   # the log only
+        self.assertEqual(["monospace"], re.findall(r"font-family:\s*([^;]+);", ui.CSS))   # the log and a command to type
         self.assertNotIn("#", ui.CSS)
         self.assertNotIn("rgba", ui.CSS)
         for removed in ("uc-section-mark", "stylesheet(", "Gtk.HeaderBar", "OffscreenWindow", "pack_start"):
@@ -345,6 +345,56 @@ class LargeScreenLayoutTests(unittest.TestCase):
         column = (1100 - 48 - 24) // 2
         for found in alone["lists"]:
             self.assertEqual(column, found[1] - found[0])
+
+
+COPY_CHECK = textwrap.dedent(
+    """
+    import json, sys, time
+    from caramos_ota_notifier import ui
+    Gtk, Adw, GLib = ui.import_gtk()
+    if not Gtk.init_check():
+        print("SKIP"); sys.exit(0)
+    window = Gtk.Window()
+    widgets = ui._waiting_actions(Gtk, "held", "dconf-cli xfce4-whiskermenu-plugin")
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    for widget in widgets:
+        box.append(widget)
+    window.set_child(box)
+    window.present()
+    context = GLib.MainContext.default()
+    for _ in range(50):
+        while context.pending():
+            context.iteration(False)
+        time.sleep(0.01)
+    copy = [widget for widget in widgets if isinstance(widget, Gtk.Button)][0]
+    copy.emit("clicked")
+    found = {}
+    copy.get_clipboard().read_text_async(None, lambda clipboard, res: found.update(text=clipboard.read_text_finish(res)))
+    for _ in range(200):
+        while context.pending():
+            context.iteration(False)
+        if "text" in found:
+            break
+        time.sleep(0.01)
+    print(json.dumps([found.get("text"), copy.get_label()]))
+    """
+)
+
+
+class CopyTheCommandTests(unittest.TestCase):
+    def test_the_button_copies_the_command(self) -> None:
+        env = dict(os.environ, PYTHONPATH=str(DIST), NO_AT_BRIDGE="1", GSK_RENDERER="cairo")
+        try:
+            run = subprocess.run([sys.executable, "-c", COPY_CHECK], env=env, capture_output=True, text=True,
+                                 timeout=60)
+        except subprocess.TimeoutExpired:
+            self.skipTest("GTK did not answer")
+        if "No module named 'gi'" in run.stderr or "not available" in run.stderr \
+                or run.stdout.strip() == "SKIP" or "cannot open display" in run.stderr.lower():
+            self.skipTest("GTK 4 with a display is not available")
+        self.assertEqual(0, run.returncode, run.stderr[-2000:])
+        self.assertEqual(["sudo apt-mark unhold dconf-cli xfce4-whiskermenu-plugin", "Copied"],
+                         json.loads(run.stdout.strip().splitlines()[-1]))
 
 
 class GtkImportTests(unittest.TestCase):

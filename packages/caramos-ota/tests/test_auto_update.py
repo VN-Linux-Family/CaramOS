@@ -600,19 +600,42 @@ class CliTests(unittest.TestCase):
         with mock.patch.object(cli, "current_lock_fd", return_value=9), \
                 mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
                 mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error") as log_error, \
+                mock.patch.object(cli.auto_update, "pending_reason", return_value="held"), \
                 mock.patch("builtins.print") as printed:
             with self.assertRaises(SystemExit) as stopped:
                 cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
         self.assertEqual(11, stopped.exception.code)
         log_error.assert_not_called()
         said = " ".join(str(call.args[0]) for call in printed.call_args_list)
-        self.assertIn("Part of this update waits; CaramOS tries again by itself.", said)
+        # The reason, not a promise: a held package or a switched-off source waits for the person (plan 4b, Task 8).
+        self.assertIn("Part of this update waits: held.", said)
+        self.assertNotIn("tries again by itself", said)
         self.assertNotIn("Update complete", said)
+        with mock.patch.object(cli, "current_lock_fd", return_value=9), \
+                mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
+                mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error"), \
+                mock.patch.object(cli.auto_update, "pending_reason", return_value=""), \
+                mock.patch("builtins.print") as printed, self.assertRaises(SystemExit):
+            cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
+        self.assertIn("Part of this update waits.", " ".join(str(call.args[0]) for call in printed.call_args_list))
+        # state.json that cannot be read or written: the words go, the exit code stays.
+        with mock.patch.object(cli, "current_lock_fd", return_value=9), \
+                mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
+                mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error"), \
+                mock.patch.object(cli, "log_warn") as log_warn, \
+                mock.patch.object(cli.auto_update, "pending_reason", side_effect=PermissionError(13, "denied")), \
+                mock.patch("builtins.print") as printed, self.assertRaises(SystemExit) as stopped:
+            cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
+        self.assertEqual(11, stopped.exception.code)
+        self.assertIn("Part of this update waits.", " ".join(str(call.args[0]) for call in printed.call_args_list))
+        log_warn.assert_called_once()
 
     def test_an_upgrade_with_a_waiting_step_ends_with_its_code(self) -> None:
         # The whole `caramos-ota --upgrade --yes --unattended` that the automatic update starts, down to the runner.
         release = SimpleNamespace(version="1.4.0")
         updates = [SimpleNamespace(name="x", current_version="", available_version="1.4.1")]
+        # Why it waits is read from state.json; not this computer's.
+        self.enterContext(mock.patch.object(cli.auto_update, "pending_reason", return_value="held"))
         with mock.patch.object(cli, "require_root"), mock.patch.object(cli, "init_log"), \
                 mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "log_info"), \
                 mock.patch.object(cli, "log_error") as log_error, \

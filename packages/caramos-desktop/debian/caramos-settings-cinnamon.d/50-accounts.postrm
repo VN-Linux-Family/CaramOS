@@ -4,8 +4,9 @@
 # black desktop and a panel without a Start button. Those values go, each by itself: a theme that the person picked
 # stays while the look's icons go. With an applet of ours the whole panel goes, its layout and its sizes, for they were
 # made for each other. What CaramOS Looks downloaded for a look has our name too (caramos-...) and is no good without the
-# rest of it; a picture from there stays. So does a Tela-circle or Cinnamon-Delight that the person has in the home. The look's own copies of Mint's applets, which would run instead of Mint's,
-# and its gtk.css are set aside as well; the gtk.css stays while caramos-settings-xfce is installed.
+# rest of it; a picture from there stays. So does a Tela-circle or Cinnamon-Delight that the person has in the home. The
+# look's own copies of Mint's applets, which would run instead of Mint's, and its gtk.css are set aside as well; the
+# gtk.css stays while caramos-settings-xfce is installed.
 #
 # Nothing of it is lost: the values are in ~/.config/dconf/user.caramos-removed, a key file for `dconf load /`, the
 # copies in ~/.local/share/cinnamon/applets.caramos-removed. CaramOS Looks puts them back when CaramOS is installed again
@@ -22,8 +23,7 @@
 # An open session keeps its desktop: Cinnamon would build it again before the person's eyes. The work is done when the
 # session ends, by a unit of the account's systemd --user that waits for cinnamon-session. It is no file, so it is gone
 # after a power cut in that session; at a restart systemd stops it, after dconf-service, and that does the work too. When
-# this package is there again by then, nothing changes. It has its own copy of dconf, in the session's /run/user folder:
-# dconf-cli came with CaramOS, and an autoremove takes it away.
+# this package is there again by then, nothing changes.
 if [ "$1" = purge ]; then
     program=$(cat <<'PROGRAM'
 status() {
@@ -189,14 +189,10 @@ PROGRAM
             if [ -e "$run/systemd/transient/$unit.service" ]; then
                 continue
             fi
-            # shellcheck disable=SC2016 # systemd puts in ${CARAMOS_PROGRAM}, as one word; the inner sh has its own $.
+            # shellcheck disable=SC2016 # systemd puts in ${CARAMOS_PROGRAM}, as one word.
             if timeout -k 5 30 runuser -u "$name" -- env -i "PATH=$PATH" "XDG_RUNTIME_DIR=$run" \
-                "DBUS_SESSION_BUS_ADDRESS=unix:path=$run/bus" sh -c '
-                    mkdir -p "$XDG_RUNTIME_DIR/caramos-removal"
-                    cp "$(command -v dconf)" "$XDG_RUNTIME_DIR/caramos-removal/dconf"
-                    exec systemd-run "$@"' sh --user --quiet --collect --no-block --unit="$unit" \
-                --setenv="PATH=$PATH:$run/caramos-removal" \
-                --setenv="CARAMOS_PROGRAM=$program" --setenv="CARAMOS_HOME=$DPKG_ROOT$home" \
+                "DBUS_SESSION_BUS_ADDRESS=unix:path=$run/bus" systemd-run --user --quiet --collect --no-block \
+                --unit="$unit" --setenv="CARAMOS_PROGRAM=$program" --setenv="CARAMOS_HOME=$DPKG_ROOT$home" \
                 --setenv="CARAMOS_UID=$uid" --setenv="CARAMOS_DPKG=$DPKG_ADMINDIR" --setenv=CARAMOS_WHEN=later \
                 -p 'Before=dbus.service dconf.service' -p 'ExecStopPost=-sh -c ${CARAMOS_PROGRAM}' \
                 sh -c "pidwait -u $uid -x cinnamon-sessio > /dev/null || :" < /dev/null > /dev/null 2>&1; then

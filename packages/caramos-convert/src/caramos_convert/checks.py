@@ -48,7 +48,8 @@ class Problem:
     battery          the charge in percent
     live, metered, mint-target, mint-mirror  empty
     home             what speaks against the conversion of an account (homes.py), `<user>:<code>:<path>` for each,
-                     one space between them (texts.home_detail); one problem for all accounts
+                     what is locked in a tree after it (`:<path>` each, or `:*`), one space between them
+                     (texts.home_detail); one problem for all accounts
     home-unseen      the accounts whose home nobody can read now, one space between them
     """
 
@@ -156,8 +157,9 @@ def _homes(root: Path, edition: str, found: _Found) -> None:
     """Every account that the conversion converts, only read (Task 15). One that stops is named with the place; one
     whose home is encrypted and closed now is named and checked at its first login."""
     findings = homes.look(root, edition)
-    stopping = [(item.user, item.code, item.path) for item in findings if item.code != homes.UNSEEN]
-    unseen = [item.user for item in findings if item.code == homes.UNSEEN]
+    stopping = [(item.user, item.code, item.path, item.inside, item.many) for item in findings
+                if item.code != homes.UNSEEN]
+    unseen = [texts.printable(item.user) for item in findings if item.code == homes.UNSEEN]
     if stopping:
         found.add("home", texts.home_detail(stopping))
     if unseen:

@@ -12,6 +12,7 @@ import hashlib
 import io
 import logging
 import os
+import resource
 import shutil
 import stat
 import struct
@@ -296,6 +297,166 @@ class LookTests(HomesCase):
         with locked(autostart / "ibus.desktop"):
             self.assertEqual(self.codes(), [("lan", "locked", "/home/lan/.config/autostart/ibus.desktop")])
 
+    def test_place_itself_a_link_out(self) -> None:
+        """I1: the runner judges the folder of a place, and replaces or removes the place itself, also a link to
+        another disk; it never walks a tree that is a link. So a place that is a link out is well."""
+        for case in ("dconf user out", "spices out", "xinputrc out"):
+            with self.subTest(case=case):
+                self.clear()
+                home = self.account()
+                CASES[case](home, self.tmp)
+                self.assertEqual(self.codes(), [])
+        # The folder of the channels is judged like those of the other places.
+        self.clear()
+        home = self.account()
+        CASES["channels out"](home, self.tmp)
+        self.assertEqual(self.codes(), [("lan", "link-out", "/home/lan/.config/xfce4/xfconf/xfce-perchannel-xml")])
+
+    def test_link_named_by_its_place_of_the_table(self) -> None:
+        """I2: a link is named by the place of the table it stands on, never by the names of the folders it leads
+        through, which the account chose (a line break included)."""
+        home = self.account()
+        folder = "Bí mật\nFAKE LINE: chạy sudo rm -rf /"
+        shutil.move(home / ".config", home / folder)
+        os.symlink(folder, home / ".config")
+        shutil.rmtree(home / folder / "dconf")
+        os.symlink("/etc", home / folder / "dconf")
+        stream = io.StringIO()
+        handler = logging.StreamHandler(stream)
+        logger = logging.getLogger("caramos_convert")
+        logger.addHandler(handler)
+        old = logger.level
+        logger.setLevel(logging.DEBUG)
+        try:
+            self.assertEqual(self.codes(), [("lan", "link-out", "/home/lan/.config/dconf")])
+            problems = self.problems()
+        finally:
+            logger.removeHandler(handler)
+            logger.setLevel(old)
+        for lang in texts.LANGUAGES:
+            sentence, command = texts.problem(lang, "home", problems[0].detail)
+            self.assertEqual(len(sentence.split("\n")), 2)
+            self.assertNotIn("FAKE", sentence + command)
+        self.assertNotIn("FAKE", stream.getvalue())
+        self.assertNotIn("Bí mật", stream.getvalue())
+        # A second fence: a line break or another control character in a path never reaches a line of its own.
+        sentence = texts.problem("vi", "home", texts.home_detail([("lan", "unreadable", "/home/lan/a\nFAKE\x1b[2J")]))[0]
+        self.assertEqual(len(sentence.split("\n")), 2)
+        self.assertNotIn("\x1b", sentence)
+
+    def test_unlock_command_names_what_is_locked(self) -> None:
+        """I3: the command never unlocks more than the look has named; -R only for a tree with many locks in it."""
+        home = self.account()
+        with locked(home):
+            problems = self.problems()
+        self.assertEqual(self.command(problems), "sudo chattr -i -a /home/lan")
+        spices = home / ".config/cinnamon/spices/menu@cinnamon.org"
+        with locked(spices / "0.json"):
+            problems = self.problems()
+            self.assertEqual(self.codes(), [("lan", "locked", "/home/lan/.config/cinnamon/spices/")])
+        self.assertEqual(self.command(problems), "sudo chattr -i -a /home/lan/.config/cinnamon/spices/menu@cinnamon.org/0.json")
+        for number in range(1, 6):
+            (spices / f"{number}.json").write_text("{}")
+        with locked(*(spices / f"{number}.json" for number in range(6))):
+            problems = self.problems()
+        self.assertEqual(self.command(problems), "sudo chattr -R -i -a /home/lan/.config/cinnamon/spices")
+        with locked(*(spices / f"{number}.json" for number in range(6)), home / ".config/dconf/user", home / ".config"):
+            problems = self.problems()
+        self.assertEqual(self.command(problems), "sudo chattr -i -a /home/lan/.config/dconf/user /home/lan/.config "
+                                                 "&& sudo chattr -R -i -a /home/lan/.config/cinnamon/spices")
+        # A name with a space or a line break is quoted for the shell.
+        odd = spices / "a b\nc.json"
+        odd.write_text("{}")
+        with locked(odd):
+            command = self.command(self.problems())
+        self.assertEqual(command, "sudo chattr -i -a $'/home/lan/.config/cinnamon/spices/menu@cinnamon.org/a b\\nc.json'")
+        self.assertNotIn("\n", command)
+
+    def command(self, problems: list[checks.Problem]) -> str:
+        self.assertEqual([item.code for item in problems], ["home"])
+        command = texts.problem("vi", "home", problems[0].detail)[1]
+        self.assertEqual(texts.problem("en", "home", problems[0].detail)[1], command)
+        return command
+
+    def test_many_folders_few_descriptors(self) -> None:
+        """M1: a tree with more folders than a unit may open at once is walked with few descriptors."""
+        home = self.account()
+        big = home / ".config/cinnamon/spices/big@x"
+        for number in range(120):
+            (big / str(number)).mkdir(parents=True)
+        soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+        resource.setrlimit(resource.RLIMIT_NOFILE, (64, hard))
+        try:
+            found = self.codes()
+        finally:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+        self.assertEqual(found, [])
+
+    def test_private_folder_is_not_an_encrypted_home(self) -> None:
+        """M2: ecryptfs-setup-private without an encrypted home: ~/.ecryptfs and ~/.Private are real folders, the
+        help is in ~/Private. The home is looked at like any other."""
+        home = self.account()
+        for name in (".ecryptfs", ".Private", "Private"):
+            (home / name).mkdir()
+        os.symlink("/usr/share/ecryptfs-utils/ecryptfs-mount-private.desktop",
+                   home / "Private/Access-Your-Private-Data.desktop")
+        self.assertEqual(self.codes(), [])
+        with locked(home / ".config/dconf/user"):
+            self.assertEqual(self.codes(), [("lan", "locked", "/home/lan/.config/dconf/user")])
+        # An encrypted home of somebody who is logged out, known by its folder below /home/.ecryptfs.
+        self.clear()
+        self.account("minh", settings=False)
+        (self.root / "home/.ecryptfs/minh/.Private").mkdir(parents=True)
+        os.symlink("/usr/share/ecryptfs-utils/ecryptfs-mount-private.desktop",
+                   self.root / "home/minh/Access-Your-Private-Data.desktop")
+        self.assertEqual(self.codes(), [("minh", "unseen", None)])
+
+    def test_fscrypt_v2_without_its_key(self) -> None:
+        """M3: noble's fscrypt sets policies of version 2, which the old call answers with EINVAL."""
+        home = self.account(settings=False)
+        (home / "x").write_bytes(b"ciphertext")
+
+        def ioctl(fd, request, *args):
+            if request == homes.FS_IOC_GET_ENCRYPTION_POLICY_EX:
+                return bytes(32)
+            if request == homes.FS_IOC_GET_ENCRYPTION_POLICY:
+                raise OSError(22, "Invalid argument")
+            return REAL_IOCTL(fd, request, *args)
+
+        real_open_at = homes._open_at
+
+        def open_at(folder, name, *, directory=False):
+            if not directory:
+                raise OSError(126, "Required key not available")
+            return real_open_at(folder, name, directory=directory)
+
+        with mock.patch("fcntl.ioctl", ioctl), mock.patch.object(homes, "_open_at", open_at):
+            self.assertEqual(self.codes(), [("lan", "unseen", None)])
+
+    def test_account_without_settings(self) -> None:
+        """M4: the runner neither saves nor removes anything of an account without settings, so the folders of the copy
+        are not asked of it."""
+        home = self.account(settings=False)
+        (home / "big").mkdir()
+        os.symlink("big", home / ".local")
+        self.assertEqual(self.codes(), [])
+        self.clear()
+        home = self.account()
+        (home / "big").mkdir()
+        os.symlink("big", home / ".local")
+        self.assertEqual(self.codes(), [("lan", "not-a-real-folder", "/home/lan/.local")])
+
+    def test_quota_grace(self) -> None:
+        """M5: the soft limit of a quota counts only once its grace is over; the hard one always."""
+        block = homes._Dqblk(bsoftlimit=100, bhardlimit=200, curspace=150 * 1024, btime=0)
+        self.assertEqual(homes._left(block, now=1000), 50 * 1024)
+        block.btime = 2000
+        self.assertEqual(homes._left(block, now=1000), 50 * 1024)
+        block.btime = 500
+        self.assertEqual(homes._left(block, now=1000), 0)
+        self.assertEqual(homes._left(homes._Dqblk(bsoftlimit=100, curspace=10 * 1024), now=1000), None)
+        self.assertEqual(homes._left(homes._Dqblk(), now=1000), None)
+
 
 class ReadOnlyTests(HomesCase):
     def tree(self) -> dict[str, tuple]:
@@ -383,13 +544,17 @@ class ReadOnlyTests(HomesCase):
         finally:
             logger.removeHandler(handler)
             logger.setLevel(old)
-        words = stream.getvalue() + repr(found) + "".join(texts.problem("vi", "home", texts.home_detail(
-            [(item.user, item.code, item.path) for item in found]))) + "".join(
-            texts.problem("en", "home", texts.home_detail([(item.user, item.code, item.path) for item in found])))
+        detail = texts.home_detail([(item.user, item.code, item.path, item.inside, item.many) for item in found])
+        said = {lang: texts.problem(lang, "home", detail) for lang in texts.LANGUAGES}
+        words = stream.getvalue() + repr([(item.user, item.code, item.path) for item in found]) + "".join(
+            sentence for sentence, _ in said.values())
         self.assertIn("lan: locked /home/lan/.config/cinnamon/spices/", stream.getvalue())
         self.assertIn("EIO", stream.getvalue())
         for name in ("thu-rieng", "mat-khau", "Documents", "anh.jpg", "secret"):
             self.assertNotIn(name, words)
+        # Only the command names what is locked in the tree, so that it unlocks that and nothing more (I3).
+        for _, command in said.values():
+            self.assertEqual(command, "sudo chattr -i -a /home/lan/.config/cinnamon/spices/thu-rieng-cua-lan/mat-khau.json")
 
 
 class TableTests(HomesCase):
@@ -470,6 +635,19 @@ def _ibus_entry(home: Path, tmp: Path) -> list[Path]:
     return [home / ".config/autostart/ibus.desktop"]
 
 
+def _place_out(relative: str, folder: bool = False):
+    def change(home: Path, tmp: Path) -> list[Path]:
+        target = tmp / "data" / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if (home / relative).exists():
+            shutil.move(home / relative, target)
+        elif folder:
+            target.mkdir()
+        os.symlink(target, home / relative)
+        return []
+    return change
+
+
 CASES = {
     "well": lambda home, tmp: [],
     "config out": _link_out,
@@ -486,6 +664,10 @@ CASES = {
     "home locked": _locked("."),
     "entry locked": _ibus_entry,
     "other file locked": _locked("Documents/thu-rieng-cua-lan.odt"),
+    "dconf user out": _place_out(".config/dconf/user"),
+    "spices out": _place_out(".config/cinnamon/spices"),
+    "xinputrc out": _place_out(".xinputrc"),
+    "channels out": _place_out(".config/xfce4/xfconf/xfce-perchannel-xml", folder=True),
 }
 
 
@@ -499,7 +681,7 @@ class TextTests(unittest.TestCase):
                          [("bình an", "locked", "/home/b:a/x y")])
         for lang in texts.LANGUAGES:
             with self.subTest(lang=lang):
-                self.assertEqual(set(texts.HOME[lang]), {*homes.CODES, "locked-folder"} - {homes.UNSEEN})
+                self.assertEqual(set(texts.HOME[lang]), {*homes.CODES, "locked-folder", "locked-inside"} - {homes.UNSEEN})
                 sentence, command = texts.problem(lang, "home", detail)
                 lines = sentence.split("\n")
                 self.assertEqual(lines[0], texts.PROBLEMS[lang]["home"])
@@ -507,7 +689,8 @@ class TextTests(unittest.TestCase):
                 for line in lines[1:]:
                     self.assertNotIn("{", line)
                     self.assertTrue(line.startswith(("lan: ", "minh: ")))
-                self.assertEqual(command, "sudo chattr -R -i -a /home/lan/.config/dconf/user "
+                # A folder that is locked itself is unlocked without -R (I3).
+                self.assertEqual(command, "sudo chattr -i -a /home/lan/.config/dconf/user "
                                           "/home/minh/.config/cinnamon/spices")
                 unseen = texts.problem(lang, "home-unseen", "lan minh")[0]
                 self.assertIn("lan", unseen)

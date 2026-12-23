@@ -44,6 +44,14 @@ PAGES: list[tuple[str, list[dict], str | None]] = [
         {"code": "home", "stops": True,
          "detail": "lan:locked:/home/lan/.config/dconf/user minh:not-writable:/home/minh/.config/cinnamon/spices/"},
         {"code": "home-unseen", "detail": "thao", "stops": False}]}], None),
+    # Task 15, M7: ten accounts in a school lab; their lines scroll in a list of their own.
+    ("offer-accounts-10", [{**OFFER, "problems": [
+        {"code": "home", "stops": True,
+         "detail": " ".join([f"hs{number:02}:locked:/home/hs{number:02}/.config/dconf/user" for number in range(1, 9)]
+                            + ["hs09:not-writable:/home/hs09/.config/cinnamon/spices/",
+                               "hs10:locked:/home/hs10/.config/cinnamon/spices/:*",
+                               "hs03:link-out:/home/hs03/.config"])},
+        {"code": "home-unseen", "detail": "thao", "stops": False}]}], None),
     ("progress", [OFFER, {"type": "progress", "stage": "caramos", "done": 612, "total": 1000}], "start"),
     ("ask", [OFFER, {"type": "ask", "code": "snapshot-failed"}], "start"),
     ("converted", [{"type": "result", "ok": True, "code": "converted", "detail": "", "way_back": "x"}], None),

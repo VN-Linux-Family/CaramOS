@@ -33,11 +33,13 @@ import os
 import re
 import stat
 import struct
+import time
+from contextlib import closing
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from . import accounts
+from . import accounts, texts
 from .runner import convert as runner
 from .runner import input_method, session, stamp
 
@@ -78,9 +80,19 @@ MAX_LINKS = 40
 
 OPEN = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
 NOATIME = getattr(os, "O_NOATIME", 0o1000000)
-# fscrypt: _IOW('f', 19, struct fscrypt_policy_v1), 12 bytes.
+# fscrypt: _IOW('f', 19, struct fscrypt_policy_v1), 12 bytes, answers EINVAL for a policy of version 2, the default
+# of the fscrypt tool on noble; _IOWR('f', 22, __u8[9]) answers both: __u64 the size of the buffer that follows it,
+# then the policy (24 bytes for version 2).
 FS_IOC_GET_ENCRYPTION_POLICY = 0x400C6615
-ECRYPTFS_MARKS = (".ecryptfs", "Access-Your-Private-Data.desktop")
+FS_IOC_GET_ENCRYPTION_POLICY_EX = 0xC0096616
+POLICY_SIZE = 24
+# ecryptfs: an encrypted home has, while its owner is logged out, the help to mount it at its top, beside links to its
+# folder below /home/.ecryptfs. `ecryptfs-setup-private` alone (~/Private) has the help in ~/Private and real folders
+# .ecryptfs and .Private: that home is open and looked at like any other.
+ECRYPTFS_HELP = "Access-Your-Private-Data.desktop"
+ECRYPTFS_FOLDER = PurePosixPath("home/.ecryptfs")
+# A tree with more locked files than this gets `chattr -R` on the tree in the command; up to it, the files are named.
+FEW = 3
 PAM_MOUNT = Path("etc/security/pam_mount.conf.xml")
 # Errors that say: this home cannot be read by anybody now but its owner, logged in.
 UNSEEN_ERRORS = (errno.EACCES, errno.EPERM, errno.ENOKEY)
@@ -89,11 +101,17 @@ UNSEEN_ERRORS = (errno.EACCES, errno.EPERM, errno.ENOKEY)
 @dataclass(frozen=True)
 class Finding:
     """`path`: where it is, as the account's home is written in /etc/passwd; a folder ends with `/`. None for the home
-    as a whole."""
+    as a whole. A place of the table always, never a name that the account chose.
+
+    For `locked` on a tree that is removed (`path` its folder), what is locked below it: `inside` the paths of up to
+    FEW files or folders, for the command that unlocks them, or `many` when there are more (the command then unlocks the
+    tree with -R). Neither goes into the log or into the sentence."""
 
     user: str
     code: str
     path: str | None
+    inside: tuple[str, ...] = ()
+    many: bool = False
 
 
 def look(root: Path, edition: str = "") -> list[Finding]:
@@ -117,17 +135,18 @@ def look(root: Path, edition: str = "") -> list[Finding]:
         if account.room is not None and not mine:
             needs.setdefault(account.room[0], []).append((user, *account.room[1:]))
         found += mine
-        log.info("homes: %s: %s", user, "; ".join(f"{item.code} {item.path or ''}".strip() for item in mine) or "well")
+        log.info("homes: %s: %s", texts.printable(user),
+                 "; ".join(texts.printable(f"{item.code} {item.path or ''}".strip()) for item in mine) or "well")
     for device, wanted in needs.items():
         free = wanted[0][3]
         if sum(need for _, need, _, _ in wanted) > free:
             for user, _, _, _ in wanted:
                 found.append(Finding(user, NO_ROOM, None))
-                log.info("homes: %s: %s", user, NO_ROOM)
+                log.info("homes: %s: %s", texts.printable(user), NO_ROOM)
     for user, need, quota, _ in (item for wanted in needs.values() for item in wanted):
         if quota is not None and need > quota:
             found.append(Finding(user, QUOTA, None))
-            log.info("homes: %s: %s", user, QUOTA)
+            log.info("homes: %s: %s", texts.printable(user), QUOTA)
     return found
 
 
@@ -166,20 +185,25 @@ class _Account:
         # (file system, bytes the copy needs, bytes the quota leaves or None, bytes free) when the home could be read.
         self.room: tuple[int, int, int | None, int] | None = None
         self.size = 0
+        # Whether the runner saves a copy of this account's settings (it has some).
+        self.saves = True
 
     def close(self) -> None:
         if self.fd >= 0:
             os.close(self.fd)
             self.fd = -1
 
-    def add(self, code: str, relative: PurePosixPath | None = None, *, folder: bool = False) -> None:
-        path = None
-        if relative is not None:
-            path = self.home.rstrip("/") + ("/" + str(relative) if str(relative) != "." else "")
-            path += "/" if folder and not path.endswith("/") else ""
-        finding = Finding(self.user, code, path)
+    def add(self, code: str, relative: PurePosixPath | None = None, *, folder: bool = False,
+            inside: tuple[str, ...] = (), many: bool = False) -> None:
+        path = None if relative is None else self.path(relative, folder=folder)
+        finding = Finding(self.user, code, path, inside, many)
         if finding not in self.found:
             self.found.append(finding)
+
+    def path(self, relative: PurePosixPath, *, folder: bool = False) -> str:
+        """The path of `relative` as /etc/passwd writes the home."""
+        path = self.home.rstrip("/") + ("/" + str(relative) if str(relative) != "." else "")
+        return path + "/" if folder and not path.endswith("/") else path
 
     # --- the home as a whole -----------------------------------------------------------------------------------------
 
@@ -223,7 +247,7 @@ class _Account:
             log.info("homes: %s: %s", self.user, errno.errorcode.get(error.errno or 0, "error"))
             self.add(UNREADABLE, PurePosixPath("."), folder=True)
             return
-        if not self.found:
+        if not self.found and self.saves:
             need = self.size + SPARE
             self.room = (home.st_dev, need, _quota_left(self.root, self.fd, self.uid), _free(self.fd))
 
@@ -241,17 +265,31 @@ class _Account:
         return _pam_mounts(self.root, self.user, self.home)
 
     def _ecryptfs_locked(self) -> bool:
-        """ecryptfs: the folder under the mount holds a link `.ecryptfs` and the help to mount it by hand. Once the
-        owner is logged in, the mount covers both."""
+        """ecryptfs: the folder under the mount holds the help to mount it by hand, and a link `.ecryptfs` to the
+        account's folder below /home/.ecryptfs, or that folder is there. Once the owner is logged in, the mount covers
+        the folder."""
         if self.mounts.get(self.home.rstrip("/")) == "ecryptfs":
             return False
-        return any(_lstat(self.fd, name) is not None for name in ECRYPTFS_MARKS)
+        if _lstat(self.fd, ECRYPTFS_HELP) is None:
+            return False
+        mark = _lstat(self.fd, ".ecryptfs")
+        if mark is not None and stat.S_ISLNK(mark.st_mode):
+            return True
+        return os.path.lexists(self.root / ECRYPTFS_FOLDER / self.user / ".Private")
 
     # --- the places ----------------------------------------------------------------------------------------------------
 
     def _places(self) -> None:
+        if not self._has_settings():
+            # The runner neither saves nor removes anything here (convert.convert): only the input method is written.
+            for relative in (*WRITTEN, *self._files(channels=False)):
+                self._removed(relative, tree=False, always=relative in WRITTEN)
+            self.saves = False
+            return
         for relative in TREES:
             self._removed(relative, tree=True)
+        # convert._check_places asks this folder also of an account without channels, on both desktops.
+        self._removed(CHANNELS / "channel", tree=False)
         for relative in WRITTEN:
             self._removed(relative, tree=False, always=True)
         for relative in self._files():
@@ -260,9 +298,24 @@ class _Account:
         if not self.found:
             self._sizes()
 
-    def _files(self) -> list[PurePosixPath]:
+    def _has_settings(self) -> bool:
+        """convert.convert: any of its places, or input_method.has_settings (~/.xinputrc, Fcitx 5's folder, a login
+        entry that starts another input method). A link that leads out counts as there."""
+        for relative in (*TREES, CHANNELS, WRITTEN[1], CONFIG / input_method.FCITX5):
+            try:
+                place = self._walk(relative, follow_last=False)
+            except _Out:
+                return True
+            if place is None:
+                continue
+            os.close(place.folder)
+            if place.entry is not None:
+                return True
+        return any(self._starts_another(AUTOSTART / name) for name in self._names(AUTOSTART))
+
+    def _files(self, *, channels: bool = True) -> list[PurePosixPath]:
         files = list(FILES)
-        if self.channels:
+        if self.channels and channels:
             files += [CHANNELS / name for name in self._names(CHANNELS) if name.endswith(".xml")]
         files += [AUTOSTART / name for name in self._names(AUTOSTART)
                   if name.endswith(".desktop") and self._starts_another(AUTOSTART / name)]
@@ -270,9 +323,10 @@ class _Account:
 
     def _removed(self, relative: PurePosixPath, *, tree: bool, always: bool = False) -> None:
         """A place that the runner removes or replaces: its folder can be written in, and nothing of it is locked.
-        `always`: written also when it is not there yet."""
+        `always`: written also when it is not there yet. The place itself is not followed when it is a link: the runner
+        judges only its folder, and replaces or removes the link (never walks it), so a link to another disk is well."""
         try:
-            place = self._walk(relative)
+            place = self._walk(relative, follow_last=False)
         except _Out as out:
             self.add(LINK_OUT, out.where)
             return
@@ -284,11 +338,11 @@ class _Account:
                     self._check_folder(place, relative.parent)
                 return
             self._check_folder(place, relative.parent)
-            if _locked(place.folder, place.name, place.entry):
-                self.add(LOCKED, relative, folder=stat.S_ISDIR(place.entry.st_mode))
-                return
+            top = _locked(place.folder, place.name, place.entry)
             if tree and stat.S_ISDIR(place.entry.st_mode):
-                self._check_tree(place, relative)
+                self._check_tree(place, relative, top)
+            elif top:
+                self.add(LOCKED, relative)
         finally:
             os.close(place.folder)
 
@@ -301,36 +355,28 @@ class _Account:
         elif _locked_fd(place.folder, place.folder_stat):
             self.add(LOCKED, relative, folder=True)
 
-    def _check_tree(self, place: _Place, relative: PurePosixPath) -> None:
+    def _check_tree(self, place: _Place, relative: PurePosixPath, top_locked: bool) -> None:
         """Everything below a folder that is removed: each folder that holds something can be written in, nothing is
-        locked. A finding names the place of the table, never what is in it."""
+        locked. A finding names the place of the table; what is locked in it goes only to the command (Finding)."""
         try:
             top = _open_at(place.folder, place.name, directory=True)
         except OSError as error:
             if error.errno == errno.ELOOP:
                 return  # replaced by a link meanwhile: removed as a link
             raise
-        stack = [top]
-        try:
-            while stack:
-                folder = stack.pop()
-                try:
-                    inside = os.fstat(folder)
-                    entries = list(_entries(folder))
-                    if entries and not self._writable(inside):
-                        self.add(NOT_WRITABLE, relative, folder=True)
-                        return
-                    for name, entry in entries:
-                        if _locked(folder, name, entry):
-                            self.add(LOCKED, relative, folder=True)
-                            return
-                        if stat.S_ISDIR(entry.st_mode):
-                            stack.append(_open_at(folder, name, directory=True))
-                finally:
-                    os.close(folder)
-        finally:
-            for folder in stack:
-                os.close(folder)
+        locks = [PurePosixPath()] if top_locked else []
+        with closing(_tree(top)) as folders:
+            for below, inside, entries in folders:
+                if entries and not self._writable(inside):
+                    self.add(NOT_WRITABLE, relative, folder=True)
+                    return
+                locks += [below / name for name, entry, fd in entries if _locked(fd, name, entry)]
+                if len(locks) > FEW:
+                    break
+        if locks:
+            many = len(locks) > FEW
+            paths = () if many else tuple(self.path(relative / lock) for lock in locks)
+            self.add(LOCKED, relative, folder=True, inside=paths, many=many)
 
     def _saved_in(self) -> None:
         """The folders of the copy: each one that is there a real folder of the account (convert._own_folder)."""
@@ -367,7 +413,7 @@ class _Account:
                   *(AUTOSTART / name for name in self._names(AUTOSTART) if self._starts_another(AUTOSTART / name)))
         for relative in places:
             try:
-                place = self._walk(relative)
+                place = self._walk(relative, follow_last=False)
             except _Out:
                 continue
             if place is None:
@@ -384,22 +430,14 @@ class _Account:
 
     def _tree_size(self, top: int) -> int:
         """The bytes of the files below an open folder, in blocks; the descriptor is closed."""
-        size, stack = BLOCK, [top]
-        try:
-            while stack:
-                folder = stack.pop()
-                try:
-                    for name, entry in _entries(folder):
-                        if stat.S_ISREG(entry.st_mode):
-                            size += _blocks(entry.st_size)
-                        elif stat.S_ISDIR(entry.st_mode):
-                            size += BLOCK
-                            stack.append(_open_at(folder, name, directory=True))
-                finally:
-                    os.close(folder)
-        finally:
-            for folder in stack:
-                os.close(folder)
+        size = BLOCK
+        with closing(_tree(top)) as folders:
+            for _, _, entries in folders:
+                for _, entry, _ in entries:
+                    if stat.S_ISREG(entry.st_mode):
+                        size += _blocks(entry.st_size)
+                    elif stat.S_ISDIR(entry.st_mode):
+                        size += BLOCK
         return size
 
     # --- reading ---------------------------------------------------------------------------------------------------
@@ -409,30 +447,31 @@ class _Account:
         runner allows ~/.config to be a link to another folder of the home. `real_folders`: a link on the way is a
         finding of its own (_Out). None when a name on the way is not a folder: the runner fails there in its own way,
         which is not ours to judge."""
-        todo = list(relative.parts)
-        names: list[str] = []
+        # Each name with whether it is one of `relative` (True) or of a link's target (False). A finding names the place
+        # of the table that the walk has come to, never the target's names: the account chose those.
+        todo = [(part, True) for part in relative.parts]
         fds = [os.dup(self.fd)]
+        depth = 0
         links = 0
-        # The link whose target is being followed: a `..` of it that leaves the home names the link.
-        via: PurePosixPath | None = None
         try:
             while todo:
-                name = todo.pop(0)
+                name, own = todo.pop(0)
+                # Where in the table the walk stands: the parts of `relative` that are behind it.
+                where = PurePosixPath(*relative.parts[:len(relative.parts) - sum(mine for _, mine in todo)])
                 if name in ("", "."):
                     continue
                 if name == "..":
-                    if not names:
-                        raise _Out(via or PurePosixPath(name))
-                    names.pop()
+                    if not depth:
+                        raise _Out(where)
+                    depth -= 1
                     os.close(fds.pop())
                     continue
                 entry = _lstat(fds[-1], name)
                 if entry is None:
                     folder, folder_stat = fds[-1], os.fstat(fds[-1])
                     fds.pop()
-                    return _Place(folder, folder_stat, name, None, len(todo))
+                    return _Place(folder, folder_stat, name, None, sum(mine for _, mine in todo))
                 if stat.S_ISLNK(entry.st_mode) and (todo or follow_last):
-                    where = via = PurePosixPath(*names, name)
                     if real_folders:
                         raise _Out(where)
                     links += 1
@@ -446,10 +485,10 @@ class _Account:
                         for fd in fds[1:]:
                             os.close(fd)
                         del fds[1:]
-                        names = []
-                        todo = [*inside.parts, *todo]
+                        depth = 0
+                        todo = [*((part, False) for part in inside.parts), *todo]
                     else:
-                        todo = [*PurePosixPath(target).parts, *todo]
+                        todo = [*((part, False) for part in PurePosixPath(target).parts), *todo]
                     continue
                 if not todo:
                     folder, folder_stat = fds[-1], os.fstat(fds[-1])
@@ -458,7 +497,7 @@ class _Account:
                 if not stat.S_ISDIR(entry.st_mode):
                     return None
                 fds.append(_open_at(fds[-1], name, directory=True))
-                names.append(name)
+                depth += 1
             return None
         finally:
             for fd in fds:
@@ -567,6 +606,37 @@ def _entries(folder: int) -> Iterator[tuple[str, os.stat_result]]:
             yield entry.name, entry.stat(follow_symlinks=False)
 
 
+def _tree(top: int) -> Iterator[tuple[PurePosixPath, os.stat_result, list[tuple[str, os.stat_result, int]]]]:
+    """Every folder below an open folder, the top first, depth first: its path below the top, what it is, and its
+    entries with the folder's descriptor (open until the next step). One descriptor is open for each level, not for
+    each folder: a tree with thousands of folders stays far below the 1024 that a unit may open. Closes `top`."""
+    # (descriptor, path, the names of the folders in it that are still to be walked)
+    stack: list[tuple[int, PurePosixPath, list[str]]] = []
+    fd, path = top, PurePosixPath()
+    try:
+        while True:
+            if fd >= 0:
+                stack.append((fd, path, []))
+                entries = list(_entries(fd))
+                stack[-1][2].extend(reversed([name for name, entry in entries if stat.S_ISDIR(entry.st_mode)]))
+                yield path, os.fstat(fd), [(name, entry, fd) for name, entry in entries]
+                fd = -1
+            if not stack:
+                return
+            parent, above, names = stack[-1]
+            if not names:
+                os.close(parent)
+                stack.pop()
+                continue
+            name = names.pop()
+            fd, path = _open_at(parent, name, directory=True), above / name
+    finally:
+        if fd >= 0 and (not stack or stack[-1][0] != fd):
+            os.close(fd)
+        for folder, _, _ in stack:
+            os.close(folder)
+
+
 def _flags(fd: int) -> int:
     """The file's attributes (chattr); 0 where the file system has none."""
     try:
@@ -593,11 +663,24 @@ def _locked(folder: int, name: str, info: os.stat_result) -> bool:
         os.close(fd)
 
 
-def _fscrypt_locked(fd: int) -> bool:
-    """A home with fscrypt whose key is not given: its files cannot be opened (ENOKEY)."""
+def _encrypted(fd: int) -> bool:
+    """Whether the folder has an fscrypt policy, of version 1 or 2."""
+    try:
+        fcntl.ioctl(fd, FS_IOC_GET_ENCRYPTION_POLICY_EX, struct.pack("Q", POLICY_SIZE) + bytes(POLICY_SIZE))
+        return True
+    except OSError as error:
+        if error.errno not in (errno.ENOTTY, errno.EINVAL):
+            return False  # ENODATA: none; EOPNOTSUPP: a file system without fscrypt
     try:
         fcntl.ioctl(fd, FS_IOC_GET_ENCRYPTION_POLICY, bytes(12))
+        return True
     except OSError:
+        return False
+
+
+def _fscrypt_locked(fd: int) -> bool:
+    """A home with fscrypt whose key is not given: its files cannot be opened (ENOKEY)."""
+    if not _encrypted(fd):
         return False
     for name, info in _entries(fd):
         if stat.S_ISREG(info.st_mode):
@@ -641,7 +724,15 @@ def _quota_left(root: Path, fd: int, uid: int) -> int | None:
             return None
     except (AttributeError, OSError):
         return None
-    limits = [limit for limit in (block.bsoftlimit, block.bhardlimit) if limit]
+    return _left(block, time.time())
+
+
+def _left(block: _Dqblk, now: float) -> int | None:
+    """The bytes left below the hard limit; below the soft one only once its grace is over (`btime`, the time at
+    which it ends, is set and past), since until then the copy may go beyond it. None without a limit that counts."""
+    limits = [block.bhardlimit] if block.bhardlimit else []
+    if block.bsoftlimit and block.btime and block.btime <= now:
+        limits.append(block.bsoftlimit)
     if not limits:
         return None
     return max(0, min(limits) * 1024 - block.curspace)

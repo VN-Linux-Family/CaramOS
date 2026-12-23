@@ -27,6 +27,9 @@ from caramos_convert import texts  # noqa: E402
 
 WIDTH = 640
 MARGIN = 24
+# A problem that names more accounts than this (Task 15) shows their lines in a list of its own, this high.
+ACCOUNTS = 3
+ACCOUNT_LINES_HEIGHT = 160
 LINE_LIMIT = 64 * 1024
 ICON = "system-software-update"
 # When the icon theme of the computer lacks one.
@@ -548,10 +551,22 @@ class Controller:
         # A problem that names accounts (Task 15) has its lead first, then one line for each account, set in.
         lead, *lines = sentence.split("\n")
         self.body.pack_start(label(text=lead), False, False, 0)
-        for line in lines:
-            item = label(text=line)
-            item.set_margin_start(16)
-            self.body.pack_start(item, False, False, 0)
+        if lines:
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            box.set_margin_start(16)
+            for line in lines:
+                box.pack_start(label(text=line), False, False, 0)
+            # More than ACCOUNTS accounts (a user name has no colon): their lines scroll in a list of their own, so
+            # that the command and "Kiểm tra lại" stay near the lead.
+            if len({line.split(": ", 1)[0] for line in lines}) > ACCOUNTS:
+                inner = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+                inner.set_overlay_scrolling(False)
+                inner.set_propagate_natural_height(True)
+                inner.set_min_content_height(ACCOUNT_LINES_HEIGHT)
+                inner.set_max_content_height(ACCOUNT_LINES_HEIGHT)
+                inner.add(box)
+                box = inner
+            self.body.pack_start(box, False, False, 0)
         if command:
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             row.pack_start(label(text=command, selectable=True, mono=True), True, True, 0)

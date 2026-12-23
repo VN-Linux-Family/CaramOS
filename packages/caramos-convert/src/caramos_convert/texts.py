@@ -344,6 +344,7 @@ HOME = {
                     "trong thư mục riêng, thay cho liên kết, rồi {again}.",
         "locked": "{user}: tệp {path} đang bị khóa. Mở khóa tệp này rồi {again}.",
         "locked-folder": "{user}: thư mục {path} đang bị khóa. Mở khóa thư mục này rồi {again}.",
+        "locked-inside": "{user}: trong thư mục {path} có tệp đang bị khóa. Mở khóa các tệp đó rồi {again}.",
         "not-writable": "{user}: tài khoản không ghi được vào thư mục {path}. Bạn trả quyền ghi cho tài khoản rồi "
                         "{again}.",
         "not-a-real-folder": "{user}: {path} phải là thư mục thật, không phải liên kết hay tệp. Bạn đổi lại rồi "
@@ -362,6 +363,8 @@ HOME = {
                     "home folder in place of the link, then {again}.",
         "locked": "{user}: the file {path} is locked against changes. Unlock it, then {again}.",
         "locked-folder": "{user}: the folder {path} is locked against changes. Unlock it, then {again}.",
+        "locked-inside": "{user}: some files in the folder {path} are locked against changes. Unlock them, then "
+                         "{again}.",
         "not-writable": "{user}: the account cannot write in {path}. Give it write access, then {again}.",
         "not-a-real-folder": "{user}: {path} has to be a real folder, not a link or a file. Change that, then {again}.",
         "no-room": "{user}: the drive of the home folder has no room left to keep the old settings. Make room, then "
@@ -397,37 +400,93 @@ COMMANDS = {
 HOME_SAFE = "/~._-+@,"
 
 
-def home_detail(findings: Sequence[tuple[str, str, str | None]]) -> str:
-    """The detail of `home`: `<user>:<code>:<path>` for each (user, code, path), one space between them, so that the
-    engine's difference of two offers (one line for each problem) holds it. The path is quoted (`%20`)."""
-    return " ".join(f"{quote(user, safe=HOME_SAFE)}:{code}:{quote(path or '', safe=HOME_SAFE)}"
-                    for user, code, path in findings)
+# In the detail of `home`: what is locked in a tree is too much to be named (homes.FEW); the command unlocks the tree.
+MANY = "*"
+
+
+def _quote(text: str) -> str:
+    return quote(text, safe=HOME_SAFE, errors="surrogateescape")
+
+
+def home_detail(findings: Sequence[tuple]) -> str:
+    """The detail of `home`: `<user>:<code>:<path>` for each (user, code, path[, inside, many]) of homes.Finding, one
+    space between them, so that the engine's difference of two offers (one line for each problem) holds it. What is
+    locked inside a tree follows as `:<path>` for each, or `:*` for many. Every part is quoted (`%20`, `%3A`)."""
+    entries = []
+    for user, code, path, *rest in findings:
+        inside, many = (tuple(rest[0]) if rest else ()), (bool(rest[1]) if len(rest) > 1 else False)
+        parts = [_quote(user), code, _quote(path or ""), *(MANY,) * many, *(_quote(item) for item in inside)]
+        entries.append(":".join(parts))
+    return " ".join(entries)
+
+
+def _home_entries(detail: str) -> list[tuple[str, str, str, tuple[str, ...], bool]]:
+    found = []
+    for entry in detail.split():
+        user, code, path, *rest = [*entry.split(":"), "", ""][:3] if entry.count(":") < 2 else entry.split(":")
+        many = MANY in rest
+        inside = tuple(unquote(item, errors="surrogateescape") for item in rest if item and item != MANY)
+        found.append((unquote(user, errors="surrogateescape"), code, unquote(path, errors="surrogateescape"), inside,
+                      many))
+    return found
 
 
 def home_entries(detail: str) -> list[tuple[str, str, str]]:
     """(user, code, path) of each entry of home_detail; the path is empty for the home as a whole."""
-    found = []
-    for entry in detail.split():
-        user, _, rest = entry.partition(":")
-        code, _, path = rest.partition(":")
-        found.append((unquote(user), code, unquote(path)))
-    return found
+    return [entry[:3] for entry in _home_entries(detail)]
+
+
+def printable(text: str) -> str:
+    """A path or a name that an account chose, made safe for one line of the log or the window: a line break, an
+    escape, a mark that turns the writing around, or a byte that is no UTF-8 is written as `\\n`, `\\x1b`, `\\u202e`,
+    `\\xff`. Nothing of it can make a line of its own."""
+    return "".join(char if char.isprintable() else _escaped(char) for char in text)
+
+
+def _escaped(char: str) -> str:
+    if char in "\n\t\r":
+        return {"\n": "\\n", "\t": "\\t", "\r": "\\r"}[char]
+    if "\udc80" <= char <= "\udcff":
+        return f"\\x{ord(char) - 0xdc00:02x}"
+    if ord(char) < 0x100:
+        return f"\\x{ord(char):02x}"
+    return f"\\u{ord(char):04x}" if ord(char) < 0x10000 else f"\\U{ord(char):08x}"
+
+
+def _shell(path: str) -> str:
+    """A path as one word of bash, on one line: $'...' with escapes when it holds something that is not printable."""
+    if path.isprintable():
+        return shlex.quote(path)
+    return "$'" + "".join("\\" + char if char in "\\'" else char if char.isprintable() else _escaped(char)
+                          for char in path) + "'"
 
 
 def _home(lang: str, detail: str, again: str) -> tuple[str, str]:
-    """The lead, a line for each account and finding, and the command that unlocks what is locked."""
-    lines, locked = [PROBLEMS[lang]["home"]], []
-    for user, code, path in home_entries(detail):
+    """The lead, a line for each finding, the findings of one account together, and the command that unlocks what is
+    locked: never more than the look named. -R only for a tree with more locks in it than homes.FEW; a folder that is
+    locked itself is unlocked without -R, also when it is the home."""
+    lines, plain, trees = [PROBLEMS[lang]["home"]], [], []
+    entries = _home_entries(detail)
+    order: dict[str, int] = {}
+    for entry in entries:
+        order.setdefault(entry[0], len(order))
+    for user, code, path, inside, many in sorted(entries, key=lambda entry: order[entry[0]]):
         key = "locked-folder" if code == "locked" and path.endswith("/") else code
+        if code == "locked" and (inside or many) and [path.rstrip("/")] != [item.rstrip("/") for item in inside]:
+            key = "locked-inside"
+        shown_user, shown_path = printable(user), printable(path)
         if key not in HOME[lang]:
-            lines.append(f"{user}: {code} {path}".rstrip())
+            lines.append(f"{shown_user}: {printable(code)} {shown_path}".rstrip())
             continue
-        lines.append(HOME[lang][key].format(user=user, path=path, again=again))
+        lines.append(HOME[lang][key].format(user=shown_user, path=shown_path, again=again))
         if code == "locked" and path:
-            locked.append(path)
-    recursive = "-R " if any(path.endswith("/") for path in locked) else ""
-    command = f"sudo chattr {recursive}-i -a " + " ".join(shlex.quote(path.rstrip("/") or "/") for path in locked)
-    return "\n".join(lines), command if locked else ""
+            if many:
+                trees.append(path.rstrip("/") or "/")
+            else:
+                plain += [item.rstrip("/") or "/" for item in inside or (path,)]
+    commands = [f"sudo chattr {flags}-i -a " + " ".join(_shell(item) for item in dict.fromkeys(paths))
+                for flags, paths in (("", plain), ("-R ", trees)) if paths]
+    return "\n".join(lines), " && ".join(commands)
 
 RESULT_WORDS = {
     "vi": {

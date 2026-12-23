@@ -105,7 +105,7 @@ def release_list(artwork: str | None = ARTWORK) -> release_packages.ReleasePacka
     versions = {"fcitx5": "5.1.7-1build3+caramos2"}
     if artwork:
         versions["caramos-artwork"] = artwork
-    return release_packages.ReleasePackages(frozenset(WITH_THIS_RELEASE), versions, {})
+    return release_packages.ReleasePackages(frozenset(WITH_THIS_RELEASE), versions, {}, "1.7.0")
 
 
 @functools.lru_cache(maxsize=None)

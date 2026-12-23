@@ -9,6 +9,7 @@ dconf, GSettings and xfconf themselves in a D-Bus session whose whole environmen
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import json
 import os
@@ -247,8 +248,12 @@ class CommandTests(RestoreCase):
             said = ""
             while not said.endswith("để thôi: ") and (letter := process.stdout.read(1)):
                 said += letter
-            process.send_signal(signal.SIGINT)
-            process.wait(timeout=60)  # communicate closes its input, which is an answer too
+            # Python does not see a signal that comes just before it begins to read: then once more, as a person would.
+            for _ in range(6):
+                process.send_signal(signal.SIGINT)
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    process.wait(timeout=10)  # communicate closes its input, which is an answer too
+                    break
             _, errors = process.communicate(timeout=60)
         self.assertEqual((130, ""), (process.returncode, errors))
         self.assertEqual(before, tree(self.home))

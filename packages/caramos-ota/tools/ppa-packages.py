@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Write or check caramos_ota/ppa_packages.json, the version of every PPA package that belongs to a release.
 
-    ppa-packages.py --write | --check [--packages-file FILE] [--set NAME=VERSION ...] [--list-file FILE]
+    ppa-packages.py --write | --check --release X [--packages-file FILE] [--set NAME=VERSION ...]
+
+`--release X` is the CaramOS number the list is written for (as prepare-release.py takes it); the list names it, so an
+old list cannot be built into a new release (review R2). prepare-release.py writes the list with the other files of a
+release, and `make check-release` runs `--check`.
 
 Reads the `Packages.gz` of ppa:vietnamlinuxfamily/caram-os (noble, amd64; one anonymous GET, no redirect followed),
 or FILE (plain or gzip) for tests. The index is untrusted data: names and versions are checked before they are used.
@@ -9,13 +13,20 @@ or FILE (plain or gzip) for tests. The index is untrusted data: names and versio
 - Of each name it keeps the newest version. A version with `~test` is a test build and never belongs in a release's
   list: it is skipped (and said on stderr), so a name that has only test builds is left out of the list.
 - It leaves out caramos-ota, caramos-app-center and the packages of caramos-desktop (the list's `with_this_release`).
-- `--set NAME=VERSION` wins over the index: for a package that is not Published yet.
+- The repository wins over the index: every package folder whose changelog is released gives its binaries the version
+  of that changelog (`repository_versions`), also a package that is not on the PPA yet. A repository version below
+  the index's stops (exit 1): somebody uploaded something that is not in git.
+- An `UNRELEASED` changelog of a source that the PPA has stops too (exit 1, `unreleased`): a change that was made
+  would silently stay behind. Between two releases a change keeps its entry `UNRELEASED`; the one who prepares the
+  release gives it its number (packages/README.md). A source that the PPA never had is only said and left out.
+- `--set NAME=VERSION` wins over both: for a package that is not Published yet.
 - `may_remove` is read from the existing list and kept as it is. It is written by hand: old package → the listed
   package whose upgrade needs it gone. That has to be a package the computers already have, never a new dependency
   that replaces the old one: the removal would never be allowed, and the upgrade would wait for good.
 - `--write` writes the list (sorted keys). `--check` writes nothing and exits 1 with one line per difference.
 
-Exit status: 0 = done / no difference, 1 = `--check` found differences, 2 = no usable index, bad argument or list.
+Exit status: 0 = done / no difference, 1 = `--check` found differences, or the repository stops the list (both modes;
+nothing is written), 2 = no usable index, bad argument, changelog or list.
 Run with `python3 -I`; standard library only.
 """
 
@@ -28,15 +39,19 @@ import http.client
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.error
 import tempfile
 import urllib.request
 import zlib
+from collections.abc import Mapping
 from pathlib import Path
+from typing import NamedTuple
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1] / "usr/lib/python3/dist-packages/caramos_ota"
 LIST_FILE = PACKAGE_DIR / "ppa_packages.json"
+TOP = Path(__file__).resolve().parents[3]  # the repository
 URL = "https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu/dists/noble/main/binary-amd64/Packages.gz"
 USER_AGENT = "ppa-packages/1"
 TIMEOUT = 60
@@ -53,6 +68,13 @@ WITH_THIS_RELEASE = [
     "caramos-settings-xfce",
 ]
 
+# Never in a list, never on the PPA: phase 3 gives this package to people as a file (no chain, no `make upload`).
+NOT_ON_THE_PPA = {"caramos-convert"}
+# Package folders that are released in their own way: caramos-ota is the list's own package, caramos-desktop follows
+# caramos-ota (with_this_release). Submodules (.gitmodules; App Center) have their own releases.
+OWN_RELEASE = {"caramos-ota", "caramos-desktop"}
+PRINT_VERSION_TIMEOUT = 60
+
 
 def _load_release_packages():
     spec = importlib.util.spec_from_file_location("caramos_ota_release_packages", PACKAGE_DIR / "release_packages.py")
@@ -66,7 +88,11 @@ rp = _load_release_packages()
 
 
 class ToolError(Exception):
-    """The index, an argument or the list cannot be used."""
+    """The index, an argument, a changelog or the list cannot be used."""
+
+
+class Stop(Exception):
+    """The repository and the index disagree: no list may be written (exit 1)."""
 
 
 def say(message: str) -> None:
@@ -164,14 +190,20 @@ def fetch(url: str = URL) -> bytes:
     return raw
 
 
-def parse_index(raw: bytes) -> dict[str, str]:
-    """Name -> newest non-test version of amd64 and all binaries. Skips are said on stderr."""
+class Index(NamedTuple):
+    versions: dict[str, str]  # binary -> newest version that is not a test build
+    sources: dict[str, str]   # binary -> its source, of every amd64 and all stanza
+
+
+def parse_index(raw: bytes) -> Index:
+    """Name -> newest non-test version of amd64 and all binaries, and name -> source. Skips are said on stderr."""
 
     try:
         text = unpack(raw).decode("utf-8")
     except UnicodeDecodeError as error:
         raise ToolError(f"the index is not text: {error}") from error
     newest: dict[str, str] = {}
+    sources: dict[str, str] = {}
     only_tests: set[str] = set()
     seen = 0
     for block in re.split(r"\n\s*\n", text):
@@ -189,6 +221,10 @@ def parse_index(raw: bytes) -> dict[str, str]:
         if fields.get("Architecture") not in ARCHITECTURES:
             continue
         seen += 1
+        source = fields.get("Source", name).split(" ", 1)[0]  # "Source: veyon (4.11.7-0caramos1)" when they differ
+        if not rp.valid_name(source):
+            raise ToolError(f"the index names the source {source!r} for {name}")
+        sources[name] = source
         if rp.TEST_BUILD in version:
             only_tests.add(name)
             continue
@@ -198,7 +234,7 @@ def parse_index(raw: bytes) -> dict[str, str]:
         raise ToolError("the index holds no amd64 or all package")
     for name in sorted(only_tests - set(WITH_THIS_RELEASE) - rp.NEVER_LISTED):  # those are never listed anyway
         say(f"skipped the test build(s) of {name}" + ("" if name in newest else " (no other version: left out)"))
-    return newest
+    return Index(newest, sources)
 
 
 def parse_set(values: list[str]) -> dict[str, str]:
@@ -213,9 +249,153 @@ def parse_set(values: list[str]) -> dict[str, str]:
     return result
 
 
+# ---- The repository ------------------------------------------------------------------------------------------
+
+_ENTRY = re.compile(r"(?P<source>[a-z0-9][a-z0-9+.-]*) \((?P<version>[^()\s]+)\) (?P<distributions>[^;]+);")
+
+
+class Folder(NamedTuple):
+    path: str            # packages/<name> or packages/<name>/<name>
+    source: str
+    version: str
+    released: bool       # the first changelog entry is not UNRELEASED
+    binaries: tuple[str, ...] | None  # the Package: names of debian/control; None for a folder without debian/
+
+
+def _submodules(top: Path) -> set[str]:
+    try:
+        text = (top / ".gitmodules").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return set()
+    except (OSError, UnicodeDecodeError) as error:
+        raise ToolError(f"cannot read .gitmodules: {error}") from error
+    return {path.strip().rstrip("/") for path in re.findall(r"^\s*path\s*=\s*(.+)$", text, re.MULTILINE)}
+
+
+def _read(path: Path, top: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise ToolError(f"cannot read {path.relative_to(top)}: {error}") from error
+
+
+def _debian_folder(top: Path, folder: Path) -> Folder:
+    label = str(folder.relative_to(top))
+    match = _ENTRY.match(_read(folder / "debian/changelog", top))
+    if not match or not rp.valid_version(match["version"]):
+        raise ToolError(f"{label}/debian/changelog does not start with a changelog entry")
+    binaries = re.findall(r"^Package:[ \t]*(\S+)[ \t]*$", _read(folder / "debian/control", top), re.MULTILINE)
+    if not binaries or not all(rp.valid_name(name) for name in binaries):
+        raise ToolError(f"{label}/debian/control names no valid binary package")
+    released = "UNRELEASED" not in match["distributions"].split()
+    return Folder(label, match["source"], match["version"], released, tuple(binaries))
+
+
+def _made_folder(top: Path, folder: Path) -> Folder:
+    """A folder of Ubuntu's source plus patches: `make print-version` says `<source> <version>`.
+
+    Only PATH, HOME and the locale go to make: `make check-release VERSION=1.7.0` puts VERSION into MAKEFLAGS, and that
+    would win over the Makefile's own VERSION."""
+
+    label = str(folder.relative_to(top))
+    environment = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": os.environ.get("HOME", "/"), "LC_ALL": "C"}
+    try:
+        result = subprocess.run(["make", "--no-print-directory", "-s", "-C", str(folder), "print-version"],
+                                capture_output=True, text=True, env=environment, timeout=PRINT_VERSION_TIMEOUT,
+                                check=False)
+    except (OSError, subprocess.SubprocessError) as error:
+        raise ToolError(f"cannot run make print-version in {label}: {error}") from error
+    words = result.stdout.split()
+    if result.returncode != 0 or len(words) != 2 or not rp.valid_name(words[0]) or not rp.valid_version(words[1]):
+        raise ToolError(f"make print-version in {label} did not print '<source> <version>': "
+                        f"{(result.stdout + result.stderr).strip()[:300]!r}")
+    return Folder(label, words[0], words[1], True, None)
+
+
+def package_folders(top: Path, *, makefiles: bool = True) -> list[Folder]:
+    """Every package folder of the repository that belongs in a list, released or not.
+
+    packages/*/debian/changelog and packages/*/*/debian/changelog, and (with `makefiles`) packages/*/Makefile with a
+    target print-version where packages/* has no debian/. Without caramos-ota, caramos-desktop, submodules and
+    NOT_ON_THE_PPA."""
+
+    top = Path(top)
+    left_out = {f"packages/{name}" for name in OWN_RELEASE} | _submodules(top)
+    folders: list[Folder] = []
+    patterns = ("packages/*/debian/changelog", "packages/*/*/debian/changelog")
+    candidates = sorted({path.parent.parent for pattern in patterns for path in top.glob(pattern)})
+    for folder in candidates:
+        relative = str(folder.relative_to(top))
+        if any(relative == other or relative.startswith(other + "/") for other in left_out):
+            continue
+        folders.append(_debian_folder(top, folder))
+    for makefile in sorted(top.glob("packages/*/Makefile")) if makefiles else ():
+        folder = makefile.parent
+        if (folder / "debian").exists() or str(folder.relative_to(top)) in left_out:
+            continue
+        if not re.search(r"^print-version:", _read(makefile, top), re.MULTILINE):
+            continue
+        folders.append(_made_folder(top, folder))
+    return [folder for folder in folders if folder.source not in NOT_ON_THE_PPA]
+
+
+def repository_versions(top: Path, sources: Mapping[str, str]) -> dict[str, str]:
+    """Binary -> the newest released version of its source in the repository.
+
+    `sources` (binary -> source, from the index) names the binaries of a folder without debian/; with {} those have
+    none (and make is not asked). Two folders of one source (veyon, veyon/4.11): the higher version."""
+
+    return _versions(package_folders(top, makefiles=bool(sources)), sources)
+
+
+def unreleased(top: Path, sources: Mapping[str, str]) -> list[str]:
+    """The folders whose first changelog entry is UNRELEASED although the index has their source: a change that was
+    made and would silently stay behind on every machine."""
+
+    return _unreleased(package_folders(top, makefiles=False), sources)  # a Makefile has no UNRELEASED
+
+
+def _versions(folders: list[Folder], sources: Mapping[str, str]) -> dict[str, str]:
+    newest: dict[str, str] = {}
+    binaries: dict[str, set[str]] = {}
+    for folder in folders:
+        if not folder.released:
+            continue
+        if folder.source not in newest or compare_versions(folder.version, newest[folder.source]) > 0:
+            newest[folder.source] = folder.version
+        names = binaries.setdefault(folder.source, set())
+        if folder.binaries is None:
+            names.update(binary for binary, source in sources.items() if source == folder.source)
+        else:
+            names.update(folder.binaries)
+    excluded = rp.NEVER_LISTED | set(WITH_THIS_RELEASE) | NOT_ON_THE_PPA
+    return {binary: newest[source] for source, names in binaries.items() for binary in sorted(names)
+            if binary not in excluded}
+
+
+def _unreleased(folders: list[Folder], sources: Mapping[str, str]) -> list[str]:
+    known = set(sources.values())
+    return [folder.path for folder in folders if not folder.released and folder.source in known]
+
+
+def raised(packages: dict, versions: Mapping[str, str]) -> dict:
+    """`packages` with every entry of `versions` that is above its listed version, or not listed yet; nothing goes
+    down. A test build carries the list of its own tree with it (tools/build/stamp_test_build.py)."""
+
+    result = dict(packages)
+    for name, version in versions.items():
+        if name not in result or compare_versions(version, result[name]) > 0:
+            result[name] = version
+    return result
+
+
 # ---- The list ------------------------------------------------------------------------------------------------
 
-def build(index: dict[str, str], overrides: dict[str, str], list_file: Path) -> dict:
+def build(release: str, index: Index, overrides: dict[str, str], list_file: Path, top: Path) -> dict:
+    """The new list; ToolError for a bad argument, Stop when the repository and the index disagree."""
+
+    if not isinstance(release, str) or not rp.RELEASE.fullmatch(release):
+        raise ToolError(f"--release {release!r}: expected a CaramOS release number such as 1.7.0 or 1.7.0.1")
     may_remove: dict[str, str] = {}
     if list_file.exists():
         may_remove = dict(rp.load(list_file).may_remove)
@@ -223,9 +403,27 @@ def build(index: dict[str, str], overrides: dict[str, str], list_file: Path) -> 
     for name in overrides:
         if name in excluded:
             raise ToolError(f"--set {name}: it is never in the list of single packages")
-    packages = {name: version for name, version in index.items() if name not in excluded}
+
+    folders = package_folders(top)
+    stopping = _unreleased(folders, index.sources)
+    problems = [f"{path}: its changelog entry is UNRELEASED, but the PPA has the package: give it its number"
+                for path in stopping]
+    for folder in folders:
+        if not folder.released and folder.path not in stopping:
+            say(f"left out {folder.path}: UNRELEASED and never on the PPA")
+    repository = _versions(folders, index.sources)
+    for name, version in sorted(repository.items()):
+        if name in index.versions and compare_versions(version, index.versions[name]) < 0:
+            problems.append(f"{name}: the repository has {version}, the PPA has {index.versions[name]}, which is not "
+                            "in git")
+    if problems:
+        raise Stop("\n".join(problems))
+
+    packages = {name: version for name, version in index.versions.items() if name not in excluded}
+    packages.update(repository)
     packages.update(overrides)
-    data = {"schema": rp.SCHEMA, "with_this_release": list(WITH_THIS_RELEASE), "packages": packages, "may_remove": may_remove}
+    data = {"schema": rp.SCHEMA, "release": release, "with_this_release": list(WITH_THIS_RELEASE),
+            "packages": packages, "may_remove": may_remove}
     rp.parse(data)  # the same checks as the loader's, before anything is written
     return data
 
@@ -251,6 +449,8 @@ def write_atomically(path: Path, text: str) -> None:
 
 def differences(old: rp.ReleasePackages, new: dict) -> list[str]:
     lines: list[str] = []
+    if old.release != new["release"]:
+        lines.append(f"release: {old.release} -> {new['release']}")
     before_desktop = sorted(old.with_this_release)
     if before_desktop != sorted(new["with_this_release"]):
         lines.append(f"with_this_release: {before_desktop} -> {sorted(new['with_this_release'])}")
@@ -260,11 +460,11 @@ def differences(old: rp.ReleasePackages, new: dict) -> list[str]:
         if before == after:
             continue
         if before is None:
-            lines.append(f"{name}: not in the list, the PPA has {after}")
+            lines.append(f"{name}: not in the list, the release has {after}")
         elif after is None:
-            lines.append(f"{name}: listed as {before}, not in the PPA")
+            lines.append(f"{name}: listed as {before}, neither the PPA nor the repository has it")
         else:
-            lines.append(f"{name}: listed as {before}, the PPA has {after}")
+            lines.append(f"{name}: listed as {before}, the release has {after}")
     return lines
 
 
@@ -272,15 +472,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Write or check the PPA package list of caramos-ota.")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--write", action="store_true", help="write the list")
-    mode.add_argument("--check", action="store_true", help="compare the list with the index; exit 1 on a difference")
+    mode.add_argument("--check", action="store_true", help="compare the list with the index and the repository; exit 1 on a difference")
+    parser.add_argument("--release", required=True, help="the CaramOS number of the release, such as 1.7.0")
     parser.add_argument("--packages-file", type=Path, help="a Packages or Packages.gz file instead of the PPA")
     parser.add_argument("--set", action="append", default=[], metavar="NAME=VERSION", help="a version that wins over the index")
     parser.add_argument("--list-file", type=Path, default=LIST_FILE, help=argparse.SUPPRESS)
+    parser.add_argument("--top", type=Path, default=TOP, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     try:
         overrides = parse_set(args.set)
         raw = args.packages_file.read_bytes() if args.packages_file else fetch()
-        new = build(parse_index(raw), overrides, args.list_file)
+        new = build(args.release, parse_index(raw), overrides, args.list_file, args.top)
         if args.write:
             write_atomically(args.list_file, render(new))
             say(f"wrote {args.list_file}: {len(new['packages'])} packages")
@@ -290,6 +492,11 @@ def main(argv: list[str] | None = None) -> int:
         for line in lines:
             print(line)
         return 1 if lines else 0
+    except Stop as error:
+        for line in str(error).splitlines():
+            say(line)
+        say("nothing written" if args.write else "the list cannot be checked against this repository")
+        return 1
     except (ToolError, rp.ReleasePackagesError, OSError) as error:
         say(str(error))
         return 2

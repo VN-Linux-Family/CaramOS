@@ -12,8 +12,7 @@ Architecture: all
 Depends: ${misc:Depends},
          dconf-cli,
          python3,
-         python3-gi,
-         util-linux
+         python3-gi
 Description: take this CaramOS 1.x computer to CaramOS 2.x
  CaramOS 2 stands on Linux Mint 27 and Ubuntu 26.04, CaramOS 1.7 on Linux Mint
  22.3 and Ubuntu 24.04. This package looks at a computer with CaramOS 1.7,

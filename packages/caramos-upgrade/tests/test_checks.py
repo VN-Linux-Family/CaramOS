@@ -132,6 +132,7 @@ class ComputerTests(CheckCase):
             self.assertEqual(self.found(), [("encrypted-home", "minh")])
 
     def test_nvidia(self) -> None:
+        card = self.machine.write("/sys/bus/pci/devices/0000:01:00.0/vendor", "0x10de\n")
         for name, there in (("nvidia-driver-470", True), ("nvidia-dkms-390", True), ("nvidia-driver-470-server", True),
                             ("linux-modules-nvidia-470-generic-hwe-24.04", True), ("nvidia-headless-no-dkms-470", True),
                             ("nvidia-driver-535", False), ("libnvidia-gl-470", False), ("nvidia-settings", False)):
@@ -142,6 +143,14 @@ class ComputerTests(CheckCase):
         self.machine.write("/proc/driver/nvidia/version",
                            "NVRM version: NVIDIA UNIX x86_64 Kernel Module  470.256.02  Thu May  2 14:37:44 UTC 2024\n")
         self.assertEqual(self.found(), [("nvidia470", "470")])
+        card.write_text("0x8086\n", encoding="utf-8")
+        old = {"nvidia-dkms-470": ("install", "installed")}
+        self.assertEqual(checks._nvidia(self.machine.root, old), 470)
+        # A package that was left over: another driver is at work, or the card is gone.
+        self.machine.write("/proc/driver/nvidia/version", "NVRM version: NVIDIA UNIX x86_64 Kernel Module  580.95.05  Tue\n")
+        self.assertIsNone(checks._nvidia(self.machine.root, old))
+        self.machine.write("/proc/driver/nvidia/version", "")
+        self.assertIsNone(checks._nvidia(self.machine.root, old))
 
     def test_battery_and_metered(self) -> None:
         with mock.patch.object(checks.base, "_battery", return_value=checks.LOW_BATTERY - 1), \

@@ -10,21 +10,23 @@ read: then nobody knows, and nothing was compared.
 
 The .deb is data. One file of it is read in memory and parsed with `ast`: only plain assignments of strings and lists of
 strings count, and nothing of it is imported or run. A list that this program does not know is an error, because it is a
-step of Mint's that caramos-upgrade would leave out in silence. So is a change of checks.py, which holds the steps
-themselves: a person reads what changed, and then writes the table anew.
+step of Mint's that caramos-upgrade would leave out in silence. A change of one of the files that hold the steps
+themselves is a difference: a person reads what changed, and then writes the table anew.
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import hashlib
-import io
 import json
 import re
 import subprocess
 import sys
 import tarfile
+import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
@@ -37,10 +39,13 @@ MIRROR = "http://packages.linuxmint.com"
 DIST, NAME = "adrien", "mintupgrade"
 USER_AGENT = "caramos-mint-data"
 FOLDER = "./usr/lib/linuxmint/mintupgrade"
-CONSTANTS, STEPS = f"{FOLDER}/constants_mint.py", f"{FOLDER}/checks.py"
-# A text file of Mint's has a few kilobytes.
-MOST = 4 * 1024 * 1024
-PACKAGE = re.compile(r"[a-z0-9][a-z0-9+.-]+")
+CONSTANTS = f"{FOLDER}/constants_mint.py"
+# The steps, the options that apt gets and what runs at the end.
+STEPS = ("checks.py", "apt_utils.py", "mintupgrade.py", "mint.postinstall")
+# A text file of Mint's has a few kilobytes, and the whole package less than one megabyte.
+MOST, MOST_UNPACKED = 4 * 1024 * 1024, 64 * 1024 * 1024
+# A name with - or + at its end is good for dpkg, and an order for apt: take it away, put it in.
+PACKAGE = re.compile(r"[a-z0-9][a-z0-9+.-]*[a-z0-9.]")
 
 TEXTS = {"ORIGIN_CODENAME": ("from", "mint"), "ORIGIN_BASE_CODENAME": ("from", "ubuntu"),
          "DESTINATION_CODENAME": ("to", "mint"), "DESTINATION_BASE_CODENAME": ("to", "ubuntu"),
@@ -66,8 +71,8 @@ def constants(text: str) -> dict:
     """The part of the table that constants_mint.py says. DataError when a list is missing, new, or no plain list."""
     try:
         body = ast.parse(text).body
-    except (SyntaxError, ValueError) as error:
-        raise DataError(f"constants_mint.py: {error}") from None
+    except (SyntaxError, ValueError, MemoryError, RecursionError) as error:
+        raise DataError(f"constants_mint.py: {error or type(error).__name__}") from None
     values: dict[str, object] = {}
     for item in body:
         if isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant):
@@ -79,7 +84,7 @@ def constants(text: str) -> dict:
             raise DataError(f"constants_mint.py, line {item.lineno}: {name} is there twice")
         try:
             values[name] = ast.literal_eval(item.value)
-        except (ValueError, TypeError, SyntaxError):
+        except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
             raise DataError(f"constants_mint.py, line {item.lineno}: {name} is computed") from None
     known = {*TEXTS, *LISTS}
     if unknown := sorted(set(values) - known - set(LEFT_OUT)):
@@ -105,32 +110,59 @@ def constants(text: str) -> dict:
 
 def read(deb: bytes) -> dict:
     """The whole table, from the bytes of a mintupgrade .deb."""
-    fields = dict(line.split(": ", 1) for line in _dpkg_deb(deb, "--field").decode("utf-8", "replace").splitlines()
-                  if re.match(r"[\w-]+: ", line))
+    with _dpkg_deb(deb, "--field") as control:
+        fields = dict(line.split(": ", 1) for line in control.read(MOST).decode("utf-8", "replace").splitlines()
+                      if re.match(r"[\w-]+: ", line))
     if fields.get("Package") != NAME:
         raise DataError(f"this is the package {fields.get('Package')}, not {NAME}")
     found: dict[str, bytes] = {}
+    wanted = (CONSTANTS, *(f"{FOLDER}/{name}" for name in STEPS))
     try:
-        with tarfile.open(fileobj=io.BytesIO(_dpkg_deb(deb, "--fsys-tarfile"))) as members:
+        # As a stream: what a small package unpacks to never lies in the memory as a whole.
+        with _dpkg_deb(deb, "--fsys-tarfile") as stream, tarfile.open(fileobj=stream, mode="r|") as members:
             for member in members:
-                if member.name in (CONSTANTS, STEPS) and member.isfile() and member.size <= MOST:
+                if member.name in wanted and member.isfile() and member.size <= MOST:
                     found[member.name] = members.extractfile(member).read()
     except tarfile.TarError as error:
         raise DataError(f"{NAME}: {error}") from None
-    for name in (CONSTANTS, STEPS):
+    for name in wanted:
         if name not in found:
             raise DataError(f"{NAME} {fields.get('Version')} has no {name.removeprefix('.')}")
     source = {"package": NAME, "version": fields.get("Version", ""), "sha256": hashlib.sha256(deb).hexdigest(),
-              "steps_sha256": hashlib.sha256(found[STEPS]).hexdigest()}
+              "steps": {name: hashlib.sha256(found[f"{FOLDER}/{name}"]).hexdigest() for name in STEPS}}
     return {"source": source, **constants(found[CONSTANTS].decode("utf-8", "replace"))}
 
 
-def _dpkg_deb(deb: bytes, action: str) -> bytes:
-    """dpkg-deb reads a package from its standard input, so none of it lies on the disk."""
-    done = subprocess.run(["dpkg-deb", action, "/dev/stdin"], input=deb, capture_output=True, check=False)
-    if done.returncode != 0:
-        raise DataError(done.stderr.decode("utf-8", "replace").strip() or f"dpkg-deb: {done.returncode}")
-    return done.stdout
+class _Limited:
+    """A stream that ends in a DataError when more comes out of it than any mintupgrade has."""
+
+    def __init__(self, stream) -> None:
+        self.stream, self.left = stream, MOST_UNPACKED
+
+    def read(self, size: int) -> bytes:
+        data = self.stream.read(size)
+        self.left -= len(data)
+        if self.left < 0:
+            raise DataError(f"{NAME}: more than {MOST_UNPACKED} bytes unpacked")
+        return data
+
+
+@contextlib.contextmanager
+def _dpkg_deb(deb: bytes, action: str) -> Iterator[_Limited]:
+    """What dpkg-deb says of the package, which it gets as a file without a name."""
+    with tempfile.TemporaryFile() as package, tempfile.TemporaryFile() as errors:
+        package.write(deb)
+        package.seek(0)
+        with subprocess.Popen(["dpkg-deb", action, "/dev/stdin"], stdin=package, stdout=subprocess.PIPE, stderr=errors) as program:
+            try:
+                yield _Limited(program.stdout)
+                # What a tar has left over is its padding.
+                code = 0 if program.stdout.read(1) else program.wait()
+            finally:
+                program.kill()
+        errors.seek(0)
+        if code:
+            raise DataError(errors.read().decode("utf-8", "replace").strip() or f"dpkg-deb: {code}")
 
 
 def offered() -> bytes:
@@ -151,8 +183,9 @@ def offered() -> bytes:
 def differences(ours: dict, theirs: dict) -> list[str]:
     """What is not the same, a line each. A new version alone is none: most of them bring only translations."""
     lines = []
-    if ours["source"].get("steps_sha256") != theirs["source"]["steps_sha256"]:
-        lines.append(f"checks.py, Mint's steps: changed since {ours['source'].get('version')}. Read what is new in it")
+    for name, digest in theirs["source"]["steps"].items():
+        if ours["source"].get("steps", {}).get(name) != digest:
+            lines.append(f"{name}, Mint's steps: changed since {ours['source'].get('version')}. Read what is new in it")
     old, new = _flat(ours), _flat(theirs)
     for key in sorted({*old, *new}):
         before, now = old.get(key), new.get(key)

@@ -3,7 +3,12 @@
   "package": "mintupgrade",
   "version": "2026.12.22.1",
   "sha256": "28d044377a27a71e092c242e7f51dd6b774fc3abf34a6c71e615d615173642c3",
-  "steps_sha256": "0a8e72697992da1591945e7d5c6c8642b498204bd8217b3e88187c27aac71444"
+  "steps": {
+   "checks.py": "0a8e72697992da1591945e7d5c6c8642b498204bd8217b3e88187c27aac71444",
+   "apt_utils.py": "634fdb15fe2b4e9c202023ca08e20524d37a7e995538d882d6c19aa639501d64",
+   "mintupgrade.py": "e2ff60754a82e4d6d95b2556aab11bd6665229c16617560cdb45e141ce81a3e3",
+   "mint.postinstall": "d9622fae2ab02fe359ed150964a92653697bfb235e20947aa3c3f385484e97bf"
+  }
  },
  "from": {
   "mint": "zena",

@@ -25,6 +25,7 @@ NOTES = ("foreign-src", "old-address", "local-pkg", "stays", "encrypted-home", "
 NVIDIA_GONE = 470
 # The packages that bring the driver itself. Its libraries alone can be left over from an older one.
 NVIDIA = re.compile(r"(?:nvidia-(?:driver|dkms|kernel-source|headless)|linux-modules-nvidia)-(?:no-dkms-)?(\d+)\b.*")
+NVIDIA_CARD = "0x10de"
 NVIDIA_LOADED = re.compile(r"Kernel Module.*?\s(\d+)\.\d")
 CGROUP = re.compile(r"(?<!\S)(systemd\.unified_cgroup_hierarchy=(?:0|no|n|false|f|off))(?!\S)", re.IGNORECASE)
 # As Mint's tool counts it for /boot: the new kernel, and two initrds, because the old one is written anew as well. The
@@ -286,12 +287,15 @@ def _cgroup1(root: Path) -> str | None:
 
 
 def _nvidia(root: Path, states: dict[str, tuple[str, str]]) -> int | None:
-    """The series of a driver of NVIDIA's that the new release does not have: from a package, or from NVIDIA's own
-    installer, whose module only the kernel knows."""
-    series = [int(match[1]) for name, (_, state) in states.items()
-              if state == "installed" and (match := NVIDIA.fullmatch(name))]
+    """The series of a driver of NVIDIA's that the new release does not have, on a computer that needs it. The one that is
+    loaded counts, also when it is from NVIDIA's own installer. While none is loaded a package counts, if there is a card."""
     if loaded := NVIDIA_LOADED.search(base._word(root / "proc/driver/nvidia/version")):
-        series.append(int(loaded[1]))
+        series = [int(loaded[1])]
+    elif any(base._word(path) == NVIDIA_CARD for path in (root / "sys/bus/pci/devices").glob("*/vendor")):
+        series = [int(match[1]) for name, (_, state) in states.items()
+                  if state == "installed" and (match := NVIDIA.fullmatch(name))]
+    else:
+        series = []
     return min((number for number in series if number <= NVIDIA_GONE), default=None)
 
 

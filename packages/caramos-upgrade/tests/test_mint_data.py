@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from fakepkg import make_deb
 
@@ -56,10 +57,13 @@ class MintDataCase(unittest.TestCase):
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-upgrade-data-")))
         self.table = self.tmp / "table.json"
 
-    def deb(self, text: str = TEXT, steps: str = "pass\n", name: str = "mintupgrade", version: str = "1") -> Path:
+    def deb(self, text: str = TEXT, steps: str = "pass\n", name: str = "mintupgrade", version: str = "1",
+            changed: str = "checks.py") -> Path:
         folder = self.tmp / f"deb-{len(list(self.tmp.iterdir()))}"
         folder.mkdir()
-        files = {mint_data.CONSTANTS.removeprefix("."): text, mint_data.STEPS.removeprefix("."): steps}
+        files = {mint_data.CONSTANTS: text} | {f"{mint_data.FOLDER}/{one}": "pass\n" for one in mint_data.STEPS}
+        files = {place.removeprefix("."): content for place, content in files.items()}
+        files[f"{mint_data.FOLDER}/{changed}".removeprefix(".")] = steps
         return make_deb(folder, name, files, version=version)
 
     def run_tool(self, action: str, deb: Path) -> tuple[int, str]:
@@ -96,6 +100,10 @@ class ReadTests(MintDataCase):
             (TEXT + 'KERNEL_META = ["linux-new"]\n', "KERNEL_META is there twice"),
             (TEXT.replace('["tree"]', '"tree"'), "PACKAGES_ADDITIONS is not a list of packages"),
             (TEXT.replace('["tree"]', '["tree --purge"]'), "PACKAGES_ADDITIONS is not a list of packages"),
+            (TEXT.replace('["tree"]', '["tree-"]'), "PACKAGES_ADDITIONS is not a list of packages"),
+            (TEXT.replace('["tree"]', '["tree+"]'), "PACKAGES_ADDITIONS is not a list of packages"),
+            (TEXT.replace('["tree"]', "[" * 5000 + "]" * 5000), "constants_mint.py"),
+            (TEXT.replace('["tree"]', "-" * 100_000 + "1"), "constants_mint.py"),
             (TEXT.replace('"new"', "7"), "DESTINATION_CODENAME is not a text"),
             (TEXT + "x = (\n", "constants_mint.py: "),
         ):
@@ -103,6 +111,14 @@ class ReadTests(MintDataCase):
                 code, said = self.run_tool("write", self.deb(text))
                 self.assertEqual(code, 2, said)
                 self.assertIn(words, said)
+
+    def test_more_than_any_mintupgrade_has(self) -> None:
+        """A small file that unpacks to a lot: read as a stream, and only so far."""
+        with mock.patch.object(mint_data, "MOST_UNPACKED", 100_000):
+            self.assertEqual(self.run_tool("write", self.deb())[0], 0)
+            code, said = self.run_tool("write", self.deb(steps="#" * 200_000))
+        self.assertEqual(code, 2)
+        self.assertIn("more than 100000 bytes unpacked", said)
 
     def test_no_such_package(self) -> None:
         code, said = self.run_tool("check", self.deb(name="mintupdate"))
@@ -130,9 +146,10 @@ class CheckTests(MintDataCase):
         self.assertEqual(said.splitlines(), ["additions.all: + iw", "additions.all: - tree", "to.ubuntu: newbase -> newer"])
 
     def test_changed_steps(self) -> None:
-        code, said = self.run_tool("check", self.deb(steps="purge everything\n"))
-        self.assertEqual(code, 1)
-        self.assertIn("Mint's steps", said)
+        for name in ("checks.py", "apt_utils.py", "mintupgrade.py", "mint.postinstall"):
+            with self.subTest(name=name):
+                code, said = self.run_tool("check", self.deb(steps="purge everything\n", changed=name))
+                self.assertEqual((code, said.split(",")[0]), (1, name))
 
     def test_no_table(self) -> None:
         self.table.unlink()

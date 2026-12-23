@@ -30,8 +30,8 @@ KEYS = ("/usr/share/keyrings/caramos-archive-keyring.gpg", "/etc/apt/keyrings/fc
 # a new release from the middle of that would be one that nobody has tried.
 UPGRADE = ("dist-upgrade", "-o", "APT::Get::Always-Include-Phased-Updates=true")
 # The apt of 24.04 says this in a simulation of the change to the coreutils and the sudo of 26.04, and then does it
-# without trouble (upgrade-facts.md, 3a). The list of changes is whole.
-HARMLESS = re.compile(r"E: Conf Broken \S+")
+# without trouble (upgrade-facts.md, 3a). The list of changes is whole. Of any other package it is a real fault.
+HARMLESS = re.compile(r"E: Conf Broken (?:coreutils-from-uutils|sudo-common)(?::[a-z0-9]+)?")
 VEYON = re.compile(r"veyon-[a-z]+")
 # The kernel ends apt when this program ends, also when nothing here could do it any more. An apt that goes on alone would
 # hold the locks of the view, and the next look would find nothing.

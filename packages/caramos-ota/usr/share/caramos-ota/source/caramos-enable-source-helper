@@ -70,8 +70,8 @@ def main(argv: list[str], *, root: Path = Path("/"), run=subprocess.run) -> int:
     log_line(f"The CaramOS update source ({result}): {words.get(result, result)}, by the Update Center's button")
     try:
         if not ppa_source.apt_reads(root):
-            log_line("apt refuses the software sources because of another entry: no update can come until it is mended",
-                     error=True)
+            log_line("apt refuses the software sources, because of another entry or of a damaged list it stored at an "
+                     "earlier update (/var/lib/apt/lists): no update can come until it is mended", error=True)
     except ppa_source.SourceError as error:
         log_line(str(error))
     started = start_check(run)

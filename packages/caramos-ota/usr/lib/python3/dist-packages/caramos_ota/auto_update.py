@@ -547,14 +547,14 @@ def wait_for_apt(seconds: int = APT_WAIT_SECONDS, busy: Callable[[], bool] | Non
 def failed_before(update: dict[str, Any], plan, state: dict[str, Any], step: Any = None) -> bool:
     """The last automatic try of this update failed.
 
-    When only the handover's step is left, only a failure of the step itself counts (record's step_failed), and it
-    counts for the whole release: the try in which it failed can have had other changes in its key, which have
+    When only the handover's step is left (_alone_in), only a failure of the step itself counts (record's step_failed),
+    and it counts for the whole release: the try in which it failed can have had other changes in its key, which have
     installed since. A failure of another change, of the network or of the preparation does not end the handover."""
 
     last = state.get(STATUS_KEY)
     if not isinstance(last, dict):
         return False
-    if step is not None and all(item is step for item in plan.migrations):
+    if step is not None and _alone_in(plan, step):
         return last.get("step_failed") is True and last.get("release") == _release(update)
     return last.get("outcome") == FAILED and last.get("update") == update_key(update)
 
@@ -1123,9 +1123,13 @@ def _handover_step(plan) -> tuple[Any, bool]:
 
 
 def without(plan, step):
-    """The plan without that migration."""
+    """The plan without that migration, and without those that change nothing here (desktop.applies_here): a
+    migration for the other edition is only recorded as done (runner --only takes it along)."""
 
-    return dataclasses.replace(plan, migrations=[item for item in plan.migrations if item is not step])
+    from caramos_ota_update.desktop import applies_here
+
+    return dataclasses.replace(plan, migrations=[item for item in plan.migrations
+                                                 if item is not step and applies_here(item)])
 
 
 def _handover_failure(plan, transaction_before: Any) -> str:
@@ -1504,9 +1508,9 @@ def boot_run() -> int:
 
 
 def _alone_in(plan, step) -> bool:
-    """The step is all that is left of the plan."""
+    """The step is all that is left of the plan that changes something here (without())."""
 
-    return all(item is step for item in plan.migrations)
+    return not without(plan, step).migrations
 
 
 def _held_at_start(state: dict[str, Any], update: dict[str, Any], plan, limit: float, **asked: Any) -> bool:

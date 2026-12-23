@@ -67,8 +67,9 @@ NO = frozenset({"no", "false", "without", "off", "disable", "0"})
 ADDRESS = re.compile(re.escape(PPA_PATTERN) + r"(?=/|$)")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
 URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s\]]+")
-# The names apt reads in sources.list.d: it skips any other, such as "caramos-ppa (copy).sources".
-READ_BY_APT = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:list|sources)")
+# The names apt reads in sources.list.d: it skips any other, such as "caramos-ppa (copy).sources". apt 2.8 takes a colon
+# anywhere, the first place too ("a:b.list", ":x.list"), and no dot first.
+READ_BY_APT = re.compile(r"[A-Za-z0-9_:-][A-Za-z0-9_.:-]*\.(?:list|sources)")
 # A one-line source: deb, the options in brackets, the address; or the same commented out.
 LINE = re.compile(r"^[ \t]*deb[ \t]+(?:\[(?P<options>[^\]]*)\][ \t]+)?(?P<uri>\S+)[ \t]+(?P<rest>\S.*)")
 COMMENTED = re.compile(r"^[ \t]*#[# \t]*(?=deb[ \t])")

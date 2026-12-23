@@ -382,7 +382,7 @@ class SourceTests(HandoverTestCase):
 
     def test_stanzas_as_apt_splits_them(self) -> None:
         """apt 2.8.4: only an empty line ends a stanza, a line with a space does not; and apt skips a file whose name
-        has other characters than letters, digits, _ . and -."""
+        has other characters than letters, digits, _ . : and -, or begins with a dot."""
 
         sources = "Types: deb\nURIs: https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu\n" \
                   "Suites: noble\nComponents: main\n"
@@ -394,6 +394,10 @@ class SourceTests(HandoverTestCase):
         self.assertEqual("on", self.state({stanza: sources + "# was\x0cEnabled: no\n"}))
         self.assertEqual("off", self.state({"etc/apt/sources.list.d/caramos (copy).sources": sources}))
         self.assertEqual("off", self.state({"etc/apt/sources.list.d/caramos (copy).list": PPA_LINE}))
+        self.assertEqual("on", self.state({"etc/apt/sources.list.d/caramos:ppa.list": PPA_LINE}))
+        self.assertEqual("on", self.state({"etc/apt/sources.list.d/:caramos.sources": sources}))
+        for name in ("caramos~1.list", "caramos+1.list", ".caramos.list"):
+            self.assertEqual("off", self.state({f"etc/apt/sources.list.d/{name}": PPA_LINE}), name)
 
 
 class VersionTests(HandoverTestCase):

@@ -2648,6 +2648,57 @@ def user_gtk4(theme):
         USER_GTK4.unlink()
 
 
+# A purge of CaramOS's Cinnamon settings (caramos-settings-cinnamon, debian/caramos-settings-cinnamon.d/
+# 50-accounts.postrm of caramos-desktop) takes the values that name something of CaramOS's out of an account's dconf
+# database, so that Cinnamon starts from Linux Mint's desktop. They are in this key file, and the look's copies of applets
+# and its gtk.css next to their places, with the same ending.
+SET_ASIDE = HOME / ".config/dconf/user.caramos-removed"
+OF_BARS = re.compile(r"panels-|panel-zone-")
+
+
+def dconf_values(text):
+    """{(folder, key): value} of a key file, as dconf prints one."""
+    out, folder = {}, None
+    for line in text.splitlines():
+        if line.startswith("["):
+            folder = line[1:-1]
+        elif "=" in line:
+            key, value = line.split("=", 1)
+            out[folder, key] = value
+    return out
+
+
+def put_back_set_aside():
+    """Before the desktop starts (engine.refresh, as the packages come back): what the purge set aside is in use again,
+    but for what the person has set since; the bars only as a whole. Not while CaramOS's Cinnamon settings are away."""
+    if not (APPLETS[1] / MENU[0]).is_dir():
+        return
+    for folder in (APPLETS[0], APPLETS[0].with_name("extensions")):
+        for copy in folder.with_name(folder.name + ".caramos-removed").glob("*@*"):
+            if not copy.name.endswith("~") and not os.path.lexists(folder / copy.name):
+                folder.mkdir(parents=True, exist_ok=True)
+                copy.rename(folder / copy.name)
+    for css in (USER_GTK, USER_GTK4):
+        aside = css.with_name(css.name + ".caramos-removed")
+        if aside.is_file() and not os.path.lexists(css):
+            aside.rename(css)
+    if not SET_ASIDE.is_file():
+        return
+    own, text = dconf_values(run("dconf", "dump", "/")), ""
+    for (folder, key), value in dconf_values(SET_ASIDE.read_text(encoding="utf-8")).items():
+        now = own.get((folder, key))
+        if now is not None and key == "enabled-extensions":  # the person's own stayed on: CaramOS's join them
+            names = re.findall(r"'([^']*)'", now)
+            names += [name for name in re.findall(r"'([^']*)'", value)
+                      if name not in names and (APPLETS[1].with_name("extensions") / name).is_dir()]
+            value = "[" + ", ".join(f"'{name}'" for name in names) + "]"
+        elif now is not None or (OF_BARS.match(key) and ("org/cinnamon", "enabled-applets") in own):
+            continue
+        text += f"[{folder}]\n{key}={value}\n"
+    subprocess.run(["dconf", "load", "/"], input=text, text=True, check=True)
+    SET_ASIDE.unlink()
+
+
 def desktop_files():
     """What nemo-desktop reads only when it starts: the account's gtk.css, but for the rules only Control Center's
     widgets match (.caramos-cc-*, light and dark ones on the caramos look), and the desktop's icon sizes. So a light/

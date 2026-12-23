@@ -164,6 +164,7 @@ copies each file of `lib/` whose functions a script uses into it, because a prei
 | `caramos_boot_writable EVENT` | Status 1 and a log line with the way out when `/boot` is read-only: a preinst or prerm (`EVENT`: its `$1`) of a package with files there ends then, before dpkg leaves the package broken. |
 | `caramos_boot_menu`, `caramos_boot_initrd` | `update-grub` and `update-initramfs -u`, in a way that leaves the old menu or initrd when it fails: status 1 and a log line, for which a script must not fail. Slow: only when the menu or the boot screen changes. |
 | `caramos_login_text PATH FILE` | Whether FILE, on disk, holds a person's own text for `/etc/issue` or `/etc/issue.net` (`lib/identity.sh`). |
+| `caramos_people` | A line `name:uid:home` for every account of a person whose home is there, for work that runs as the account (`lib/accounts.sh`). |
 | `caramos_divert_old FILE` | A free name next to FILE, on disk, for a file set aside: `<file>.dpkg-old`, or the first free `<file>.<n>.dpkg-old`. |
 
 "On disk" means written with `$DPKG_ROOT`; every other path argument is a target path, without it. `$caramos_event` is

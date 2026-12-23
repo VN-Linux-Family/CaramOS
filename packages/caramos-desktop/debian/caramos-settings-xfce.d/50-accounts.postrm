@@ -140,28 +140,12 @@ esac
 [ -z "$moved" ] || exit 10
 PROGRAM
 )
-    accounts=$(getent passwd) || accounts=
-    if [ -z "$accounts" ]; then
+    accounts=$(caramos_people) || {
         caramos_log "xfce: the accounts cannot be read, their Xfce settings stay as they are"
-        exit 0
-    fi
-    printf '%s\n' "$accounts" | while IFS=: read -r name _ uid _ _ home shell; do
-        case $uid in
-            '' | *[!0-9]*) continue ;;
-        esac
-        if [ "$uid" -lt 1000 ] || [ "$uid" -ge 60000 ]; then
-            continue
-        fi
-        case $shell in
-            */nologin | */false) continue ;;
-        esac
-        case $home in
-            /?*) ;;
-            *) continue ;;
-        esac
-        if [ ! -d "$DPKG_ROOT$home" ]; then
-            continue
-        fi
+        accounts=
+    }
+    printf '%s\n' "$accounts" | while IFS=: read -r name uid home; do
+        [ -n "$name" ] || continue
         config=$DPKG_ROOT$home/.config
         xfconf=$config/xfce4/xfconf/xfce-perchannel-xml
         status=0

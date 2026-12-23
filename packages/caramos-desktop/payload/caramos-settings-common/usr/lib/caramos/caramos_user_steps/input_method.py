@@ -33,7 +33,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .session import Session
-from .stamp import TEMPORARY_RE, make_folder, read_regular, swap, sync_folder, write_file, write_new
+from .stamp import TEMPORARY_RE, locked, make_folder, read_regular, swap, sync_folder, write_file, write_new
 
 SAVED = "input-method"
 WORD = Path(".config/caramos/input-method")
@@ -296,7 +296,7 @@ def has_settings(session: Session) -> bool:
 def save(session: Session, folder: Path, check_time: Callable[[], None] = lambda: None) -> str:
     """Copy the account's files into `folder`/input-method/: `xinputrc`, `fcitx5/` and `autostart/` (its login entries
     for another input method). What has the bytes of /etc/skel is CaramOS's and is left out; without anything else there
-    is no such folder. Returns the word for info.json: `ibus`, `fcitx5`, `other` or `none`."""
+    is no such folder. The caller syncs what is new. Returns the word for info.json: `ibus`, `fcitx5`, `other` or `none`."""
     target = folder / SAVED
     skel = session.root / SKEL
     os.mkdir(target, 0o700)
@@ -310,10 +310,7 @@ def save(session: Session, folder: Path, check_time: Callable[[], None] = lambda
         os.mkdir(target / AUTOSTART, 0o700)
         for entry in entries:
             _copy(entry, target / AUTOSTART / entry.name, None, check_time)
-        sync_folder(target / AUTOSTART)
-    if os.listdir(target):
-        sync_folder(target)
-    else:
+    if not os.listdir(target):
         os.rmdir(target)
     name = _named(session)
     return {"": "none", "ibus": "ibus", "fcitx5": "fcitx5"}.get(name, "other")
@@ -331,16 +328,14 @@ def _copy(source: Path, target: Path, default: Path | None, check_time: Callable
             # Not what a take_over that was cut left behind.
             if not TEMPORARY_RE.match(name):
                 _copy(source / name, target / name, default / name if default is not None else None, check_time)
-        if os.listdir(target):
-            sync_folder(target)
-        else:
+        if not os.listdir(target):
             os.rmdir(target)
     elif stat.S_ISREG(mode):
         content = read_regular(source, MAX_FILE_BYTES + 1, follow=False)
         if len(content) > MAX_FILE_BYTES:
             raise RuntimeError(f"{source} is too big to save")
         if default is None or content != _bytes(default):
-            write_new(target, content)
+            write_new(target, content, sync=False)
 
 
 # --- take over, or keep ----------------------------------------------------------------------------------------------
@@ -481,7 +476,7 @@ def check_back(session: Session, saved: Path, typed_with: str) -> None:
 
 def check(session: Session) -> None:
     """Whether take_over can do all it has to: RuntimeError when the home is not this account's, or when a place it
-    writes in is outside the home or cannot be written in. Changes nothing."""
+    writes in is outside the home or cannot be written in, or a file of it is locked. Changes nothing."""
     if _keeps_own(session):
         _check(session, _own_plan(session))
         return
@@ -503,6 +498,9 @@ def _check(session: Session, plan: Plan) -> None:
             folder = folder.parent
         if not os.access(folder, os.W_OK | os.X_OK):
             raise RuntimeError(f"{folder} cannot be written in, the input method stays as it is")
+    for path, _ in [*plan, (session.home / WORD, None)]:
+        if locked(path) or locked(path.parent):
+            raise RuntimeError(f"{path} is locked (chattr), the input method stays as it is")
 
 
 def _plan(session: Session) -> Plan:

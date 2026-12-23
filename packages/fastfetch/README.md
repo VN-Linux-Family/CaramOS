@@ -8,9 +8,9 @@ bằng fastfetch, có art ASCII của CaramOS).
 Ubuntu 24.04 không có fastfetch; nó chỉ có từ Ubuntu 25.04 (Debian 13 có 2.40.4). Gói Debian 2.71.0+dfsg-1 không dựng
 được trên 24.04 như nguyên bản: nó dùng libyyjson-dev của hệ thống, mà libyyjson-dev cũng chỉ có từ 25.04.
 
-neofetch 7.1.0 vẫn có sẵn trên CaramOS (từ ảnh gốc của Linux Mint, ở cả hai bản), kèm wrapper
-`/usr/local/bin/neofetch` vẽ logo CaramOS (hook `0200-caramos-debrand`). Upstream neofetch đã lưu trữ repo từ
-tháng 4/2024.
+neofetch 7.1.0 vẫn có sẵn trên CaramOS (từ ảnh gốc của Linux Mint, ở cả hai bản). Tới 1.6.x, ISO có thêm wrapper
+`/usr/local/bin/neofetch` vẽ logo CaramOS (hook `0200-caramos-debrand`); từ 1.7.0 ISO mới không còn wrapper này, máy
+đang dùng thì giữ. Upstream neofetch đã lưu trữ repo từ tháng 4/2024.
 
 ## Nguồn
 
@@ -29,8 +29,8 @@ tháng 4/2024.
 Không cần vá fastfetch. fastfetch đọc `fastfetch/config.jsonc` đầu tiên nó tìm thấy trong `~/.config`, rồi
 `$XDG_CONFIG_DIRS`, `/etc/xdg`, `/etc`; tệp của gói nằm ở `/etc/xdg/fastfetch/config.jsonc`:
 
-- logo: `/usr/share/fastfetch/logos/caramos.txt`, trái khế 42x18 lấy từ
-  `config/includes.chroot/usr/share/caramos/ascii-logo.txt`; vòng tròn cam `#f9a825`, khế trắng, viền cam nhạt;
+- logo: `/usr/share/fastfetch/logos/caramos.txt`, trái khế 42x18 lấy từ `/usr/share/caramos/ascii-logo.txt` của
+  CaramOS 1.x (tệp của overlay ISO cũ, không còn trong repo); vòng tròn cam `#f9a825`, khế trắng, viền cam nhạt;
 - tiêu đề (user@máy) màu cam, tên mục màu xanh CaramOS `#3a855a`;
 - danh sách mục là danh sách mặc định của fastfetch (cấu hình không có `modules` thì chỉ hiện logo).
 
@@ -54,13 +54,12 @@ image đó với `--network none`. Bộ test của upstream (20 test, `BUILD_TES
 
 ## Đưa vào CaramOS
 
-- Migration `20261124130000_install_fastfetch` của caramos-ota cài `fastfetch` trên cả hai bản (như
-  `20261122100000_carlito_font`: cài không được thì ghi log rồi đi tiếp). ISO chạy mọi migration lúc dựng
-  (`scripts/ota_bootstrap.sh`, sau khi nguồn PPA đã vào rootfs), nên migration này lo cả ISO mới lẫn máy đã cài.
-  Không có trong `config/packages.txt`: danh sách đó được cài trước khi có nguồn PPA.
-- `scripts/customize.sh` dừng bản dựng ISO khi sau các migration máy chưa có `fastfetch`. Vì vậy khi phát hành, gói
-  này phải lên PPA trước khi dựng ISO (như các plugin Xfce): `make -C packages/fastfetch source upload`, rồi đợi bản
-  noble amd64 có trong Packages.xz của PPA.
-- neofetch giữ nguyên, kèm wrapper `/usr/local/bin/neofetch` của hook `0200-caramos-debrand`. Hook không còn phần
-  wrapper `/usr/local/bin/fastfetch`: phần đó chưa bao giờ chạy, và nếu chạy thì `--logo` của nó sẽ thay logo trong
-  cấu hình của gói.
+- Từ 1.7.0, hai metapackage `caramos-desktop-cinnamon` và `caramos-desktop-xfce` khuyên dùng `fastfetch`
+  (`10-apps.recommends` trong `packages/caramos-desktop/debian/`), nên ISO cài nó cùng các gói của CaramOS. Bản dựng ISO
+  dừng khi ảnh không có `fastfetch`, hoặc có bản không phải của CaramOS (`tools/build/iso_image.py check-root`). Vì vậy
+  khi phát hành bản mới của gói này, đưa nó lên PPA trước khi dựng ISO: `make -C packages/fastfetch source upload`, rồi
+  đợi bản noble amd64 có trong Packages.xz của PPA.
+- Máy 1.x nhận `fastfetch` qua migration `20261124130000_install_fastfetch` của caramos-ota (như
+  `20261122100000_carlito_font`: cài không được thì ghi log rồi đi tiếp).
+- neofetch giữ nguyên. Không có wrapper `/usr/local/bin/fastfetch`: `--logo` của nó sẽ thay logo trong cấu hình của
+  gói.

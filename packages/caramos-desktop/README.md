@@ -1,8 +1,11 @@
 # caramos-desktop
 
-The CaramOS desktop as Debian packages, from CaramOS 1.7.0 on. Its files and settings come today from the ISO overlay
-(`config/includes.chroot/`), the build hooks (`config/hooks/live/`) and caramos-ota's migrations; these packages take
-them over, so a machine becomes CaramOS by installing one package and stays CaramOS through ordinary upgrades.
+The CaramOS desktop as Debian packages, from CaramOS 1.7.0 on. Up to 1.6.x its files and settings came from the ISO
+overlay (`config/includes.chroot/`), the build hooks (`config/hooks/live/`) and caramos-ota's migrations; these packages
+have taken them over, so a machine becomes CaramOS by installing one package and stays CaramOS through ordinary
+upgrades. The ISO is built by installing them (`scripts/packages.sh`); `config/` keeps only what the live session and
+the installer need. After a change here, `make quick` at the top of the repository builds them again, installs them
+into the work tree of the ISO and packs a new ISO.
 
 The design, the plan and the tests are in [docs/caramos-1.7-packages/](../../docs/caramos-1.7-packages/).
 
@@ -24,7 +27,7 @@ six of them, all with the same version:
 | `caramos-settings-common` | What both editions share: the defaults of a new account, the input method, memory and services, Firefox's policies, the menu, the steps that run once per account. |
 | `caramos-settings-cinnamon` | Cinnamon defaults: CaramOS's changes to Cinnamon and Nemo as patch files, the Start menu, Weather and Blur Overview, the session's login entries and shortcuts. |
 | `caramos-settings-xfce` | Xfce defaults: panel, Whisker menu, the dock and the tray inside the panel, shortcuts, Nemo as the file manager. |
-| `caramos-branding` | The system's name, the boot menu and the boot screen, the login screen, logos and wallpapers. |
+| `caramos-branding` | The system's name, the boot menu, the login screen, logos and wallpapers. It also chooses the boot screen: `caramos-khe`, whose files are in `packages/caramos-ota`, or this package's still one when that is missing. |
 
 The seventh, [`caramos-artwork`](../caramos-artwork/README.md), has the icons, the fonts, the pointer and the theme, more
 than 46,000 small files. It has a source and a version number of its own, so a release of CaramOS writes them again only
@@ -55,6 +58,13 @@ CaramOS 1.x wrote them, stays in front of it while it exists. A changed xfconf f
 file does not name comes from the package, also one that a person removed from the file), and so does a login entry in
 `autostart/`, key by key: an own entry that should switch a hidden one on needs `Hidden=false`. `whiskermenu-1.rc` is read
 whole by Whisker, and the first file in the folder order wins.
+
+The panel is `payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml`.
+The settings of CaramOS's own plugins in it, such as the clock's `clock-format` under `plugin-5` (the Control Center),
+are in [packages/xfce4-caramos-plugin/README.md](../xfce4-caramos-plugin/README.md). These files still have the bytes
+of 1.x, and `tests/test_xfce_defaults.py` holds their checksums: a default changed on purpose gets its new checksum
+there. A default reaches new accounts, the live session's among them; an account that exists keeps its own copy unless
+a per-user step changes it (the table below).
 
 ## How content gets into a package
 

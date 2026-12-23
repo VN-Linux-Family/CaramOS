@@ -67,16 +67,17 @@ At the next start (boot_run)
     screen or any other login (systemd-user-sessions): nobody can be logged in. A line under the start-up animation
     says "Đang cập nhật CaramOS … Đừng tắt máy" with the steps done (Plymouth's two-step theme). Network within
     NETWORK_WAIT_SECONDS or nothing; no migration starts later than BOOT_MINUTES after the start began
-    (caramos_ota_update.runner.DEADLINE_ENV), the rest runs at the next start; after BOOT_TRIES starts without the update finished, the Update Center offers it
-    and starts leave it alone (BOOT_GAVE_UP). The other reasons to wait count at the start too (a metered connection,
-    the battery, ...), except open desktops.
+    (caramos_ota_update.runner.DEADLINE_ENV), the rest runs at the next start; after BOOT_TRIES starts without the
+    update finished, the Update Center offers it and starts leave it alone (BOOT_GAVE_UP). The other reasons to wait
+    count at the start too (a metered connection, the battery, ...), except open desktops.
 
     The handover's step needs no network: its packages were downloaded in the daytime. So when it is all that is left,
     a start installs it alone from those files (`--offline`), or says nothing when they are gone. When its installation
     has begun, a cut left the computer between two worlds: first_repair() comes first, then the step alone, held by
     little (skip_reason's begun) and also with automatic updates off; the other changes only when it has ended. One
-    limit, BOOT_MINUTES, holds for all of a start, the repair included, and one start is one try. After BOOT_TRIES of
-    them a start does first_repair() only; the daily check goes on trying.
+    limit, BOOT_MINUTES, holds for all of a start, the repair included, and one start is one try, also when the step
+    waited after the message; a daily check in between keeps the count. After BOOT_TRIES of them a start does
+    first_repair() only; the daily check goes on trying.
 
 Telling the users
     The result goes to RESULT_FILE, which everyone can read. Each user's caramos-ota-auto-update-notify.path (a
@@ -96,6 +97,7 @@ import signal
 import struct
 import subprocess
 import tempfile
+import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -211,6 +213,9 @@ BOOT_TRIES = 3
 # While first_repair() repairs: {"engine": this caramos-ota, "at": ...}. Still there at the next start: that repair
 # never ended.
 BOOT_REPAIR = STATE_DIR / "boot-repair-begun"
+# Given to the handover's step at a start whose first repair was left out or did not end in its time: the step
+# (cli.do_offline_step) does not start the same repair again.
+NO_REPAIR_ENV = "CARAMOS_OTA_NO_REPAIR"
 # handover.BEGUN, for when that module cannot be loaded: the unit starts while it is there too.
 HANDOVER_BEGUN = STATE_DIR / "handover-begun"
 # Under this level on battery, a start does not repair a handover that a cut left (first_repair): the files that it set
@@ -793,6 +798,15 @@ def _tries(update: dict[str, Any], begun: bool) -> int:
     return int((flag or {}).get("tries") or 0) if _is_for(flag, update, begun) else 0
 
 
+def _keep_count_or_clear() -> None:
+    """After a try that did not end the update: while a handover has begun, BOOT_FLAG keeps the count of starts, also
+    when the step waits or its preparation fails (a full disk, a held package, /boot read-only), so that after
+    BOOT_TRIES starts the later ones do the repair only. Otherwise nothing is left for a start."""
+
+    if not handover_begun():
+        clear_boot_flag()
+
+
 def leave_for_start(update: dict[str, Any], *, begun: bool = False) -> bool:
     """An update that waited for open desktops installs at the next start (BOOT_FLAG); False when starts gave this
     update up before (BOOT_GAVE_UP). begun: it is a handover whose installation has begun (_is_for)."""
@@ -970,11 +984,12 @@ def _result(outcome: str, code: int, output: str, update: dict[str, Any], plan, 
 
 
 def install(update: dict[str, Any], plan, release_info, *, at_start: bool = False, offline: bool = False,
-            limit: float | None = None) -> int:
+            limit: float | None = None, repair: bool = True) -> int:
     """Install the waiting update (run(), boot_run()): the result for the users, the try in state.json.
 
     At a start: offline, the handover's step alone, without a network; limit, when the time of this start is over
-    (time.monotonic(): the network may set the clock meanwhile), else BOOT_MINUTES from now."""
+    (time.monotonic(): the network may set the clock meanwhile), else BOOT_MINUTES from now; repair: False when the
+    first repair of this start was left out or did not end (NO_REPAIR_ENV)."""
 
     from .state import load_state
 
@@ -996,8 +1011,11 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
 
             ids = [item.migration_id for item in plan.migrations]
             left = BOOT_MINUTES * 60 if limit is None else limit - time.monotonic()
+            extra = {DEADLINE_ENV: str(int(time.time() + left))}
+            if offline and not repair:
+                extra[NO_REPAIR_ENV] = "1"
             # The step alone has no steps to count: the line that boot_run() showed stays.
-            code, output = run_upgrade(language, environment_extra={DEADLINE_ENV: str(int(time.time() + left))},
+            code, output = run_upgrade(language, environment_extra=extra,
                                        progress=(lambda: None) if offline else boot_progress(ids, language),
                                        guard=BootGuard(log_warn).check, offline=offline)
         else:
@@ -1033,7 +1051,7 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
         # state.json offers now (the engine detected it again), so that the Update Center finds why it waits.
         reason, detail = pending_wait(load_state())
         record(SKIPPED, _offered_now() or update, reason, detail, step_failed=False)
-        clear_boot_flag()
+        _keep_count_or_clear()
         retry = reason in RETRY and not at_start
         log_info(f"{who} to {update.get('release')}: part of it waits ({reason or 'no reason known'}); "
                  + ("trying again in 15 minutes" if retry else "the next daily check tries again"))
@@ -1050,7 +1068,7 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
         return EXIT_OK
     if offline and code == EXIT_OK and _offered_now() is not None:
         # The handover's step is done and other changes are left: CaramOS still has its old version.
-        record(DONE, update)
+        record(DONE, update, step_failed=False)
         clear_boot_flag()
         tell_restart()
         log_info(f"{who}: the handover is done; other changes of CaramOS {update.get('release')} are left")
@@ -1142,10 +1160,11 @@ def _tell(result: dict[str, Any], failure: str = "") -> None:
 
 
 def _step_waits(update: dict[str, Any], reason: str, detail: str) -> int:
-    """Only the handover's step is left, or may run, and it waits: nothing starts, now or at the next start."""
+    """Only the handover's step is left, or may run, and it waits: nothing starts, now or at the next start (a begun
+    one keeps its count of starts: _keep_count_or_clear)."""
 
     record(SKIPPED, update, reason, detail)
-    clear_boot_flag()
+    _keep_count_or_clear()
     retry = reason in RETRY
     log_info(f"Automatic update to {update.get('release')} waits: {reason} ({detail or 'the handover'}); "
              + ("trying again in 15 minutes" if retry else "the next daily check tries again"))
@@ -1155,12 +1174,13 @@ def _step_waits(update: dict[str, Any], reason: str, detail: str) -> int:
 
 def _step_failed(update: dict[str, Any], plan, release_info, error: str) -> int:
     """Only the handover's step is left, or may run, and preparing it had an error: the users are told as after an
-    update that failed, once per release, and no start is used up for it. The next check asks again."""
+    update that failed, once per release, and no start is used up for it (a begun one keeps the count it has:
+    _keep_count_or_clear). The next check asks again."""
 
     result = _result(FAILED, EXIT_ERROR, error, update, plan, release_info, now_iso(), restart=False)
     _tell(result, PASSING)
     record(FAILED, update)
-    clear_boot_flag()
+    _keep_count_or_clear()
     log_error(f"Automatic update to {result['to_version']} failed before it began: {error}")
     return EXIT_ERROR
 
@@ -1366,12 +1386,13 @@ def _forget_repair() -> None:
         log_warn(f"Update at start-up: cannot remove {BOOT_REPAIR} ({error})")
 
 
-def _guarded_repair() -> None:
+def _guarded_repair() -> bool:
     """cli.repair_unfinished() with the files apt has, while the guard of install() at a start watches: a package's
     script whose systemctl waits for this start itself is let go (caramos_ota_update.boot_guard). A guard that cannot
-    be loaded or started is a line in the log; the repair runs all the same."""
+    be loaded or started is a line in the log; the repair runs all the same. False when the repair did not end in its
+    time (cli.REPAIR_SECONDS): its thread still runs."""
 
-    from .cli import repair_unfinished
+    from .cli import REPAIR_THREAD, repair_unfinished
 
     guard = None
     try:
@@ -1387,9 +1408,10 @@ def _guarded_repair() -> None:
     finally:
         if guard is not None:
             guard.stop()
+    return not any(thread.name == REPAIR_THREAD and thread.is_alive() for thread in threading.enumerate())
 
 
-def first_repair() -> None:
+def first_repair() -> bool:
     """The first thing of every start (boot_run; design 4.5, H15). A cut inside the handover's install leaves files of
     the input method and of dconf at <file>.caramos-adopt only, and the login screen comes next. So: the set-aside
     files get a copy under their own names; then, when a handover has begun, dpkg has not configured all of its
@@ -1398,25 +1420,27 @@ def first_repair() -> None:
     not the setting, the flag, the count of tries, the room, the network or the last failure. Never raises.
 
     No count limits the repair, so BOOT_REPAIR is on the disk while it runs: one that never ended (a script that hangs
-    until the unit's time is over, 55 minutes, or a power cut) is left out at the next starts. The step repairs as
-    well, and its tries are counted."""
+    until the unit's time is over, 55 minutes, a power cut, or a repair still running when cli.repair_unfinished gave
+    up waiting) is left out at the next starts. The step repairs as well, and its tries are counted. False when the
+    repair was left out for that, or did not end now: the step of this start leaves its own repair out too."""
 
     try:
         if live_session() or overlay_root():
-            return
+            return True
     except Exception as error:  # noqa: BLE001
         log_warn(f"Update at start-up: {error or type(error).__name__}")
     _put_back("before the repair")
+    ended = True
     try:
         if not handover_unfinished():
             _forget_repair()
-            return
+            return True
         if _repair_never_ended():
             log_warn("Update at start-up: the repair of an earlier start never ended; left out")
-            return
+            return False
         if battery_low(minimum=REPAIR_BATTERY):
             log_info(f"Update at start-up: the handover is unfinished; not repaired on battery under {REPAIR_BATTERY}%")
-            return
+            return True
         log_info("Update at start-up: the handover is unfinished; repairing it with the files apt has")
         boot_message(boot_screen(system_language(), "handover"))
         if not wait_for_apt():
@@ -1425,14 +1449,18 @@ def first_repair() -> None:
         else:
             _note_repair()
             try:
-                _guarded_repair()
+                ended = _guarded_repair()
             except (Exception, SystemExit):
                 _forget_repair()
                 raise
-            _forget_repair()
+            if ended:
+                _forget_repair()
+            else:
+                log_warn("Update at start-up: the repair did not end in its time; left out until another caramos-ota")
     except Exception as error:  # noqa: BLE001 - the login screen comes next whatever happened
         log_warn(f"Update at start-up: the handover was not repaired ({error or type(error).__name__})")
     _put_back("after the repair")
+    return ended
 
 
 def boot_run() -> int:
@@ -1440,7 +1468,7 @@ def boot_run() -> int:
     anyone can log in). first_repair() first, whatever comes after it."""
 
     limit = time.monotonic() + BOOT_MINUTES * 60
-    first_repair()
+    repaired = first_repair()
     if read_boot_flag() is None and (finish_ended_handover() or not handover_begun()):
         clear_boot_flag()
         return EXIT_OK
@@ -1464,7 +1492,7 @@ def boot_run() -> int:
         return EXIT_OK
     if step is None or not (begun or _alone_in(plan, step)):
         return _start_with_network(state, update, release_info, plan, tries, limit)
-    code = _start_with_step(state, update, release_info, plan, step, begun, tries, limit)
+    code = _start_with_step(state, update, release_info, plan, step, begun, tries, limit, repaired)
     if not handover_done() or not is_enabled():
         return code
     # The step has ended: what is left of the update is another one, with tries of its own.
@@ -1472,7 +1500,7 @@ def boot_run() -> int:
     if left is None or not leave_for_start(left[1]):
         return code
     state, update, release_info, plan = left
-    return _start_with_network(state, update, release_info, plan, 0, limit)
+    return _start_with_network(state, update, release_info, plan, _tries(update, False), limit)
 
 
 def _alone_in(plan, step) -> bool:
@@ -1514,10 +1542,13 @@ def _start_with_network(state: dict[str, Any], update: dict[str, Any], release_i
 
 
 def _start_with_step(state: dict[str, Any], update: dict[str, Any], release_info, plan, step: Any, begun: bool,
-                     tries: int, limit: float) -> int:
-    """The handover's step alone at a start, without a network."""
+                     tries: int, limit: float, repaired: bool = True) -> int:
+    """The handover's step alone at a start, without a network. repaired: what first_repair() answered."""
 
-    if _held_at_start(state, update, plan, limit, begun=begun, step=step, offline=True):
+    # One that has not begun waits for a network first: the time for that must be left too, or the step would get a
+    # time limit that is over and the try would count with nothing done.
+    if _held_at_start(state, update, plan, limit - (0 if begun else ROLLOUT_WAIT_SECONDS), begun=begun, step=step,
+                      offline=True):
         return EXIT_OK
     if not begun and not _is_ready(step):
         # Before anything shows on the screen: the login comes as at every start.
@@ -1530,7 +1561,7 @@ def _start_with_step(state: dict[str, Any], update: dict[str, Any], release_info
     write_boot_flag(update, tries + 1)
     if not begun:
         wait_for_network(ROLLOUT_WAIT_SECONDS)   # whatever it says
-    return install(update, plan, release_info, at_start=True, offline=True, limit=limit)
+    return install(update, plan, release_info, at_start=True, offline=True, limit=limit, repair=repaired)
 
 
 def _is_ready(step: Any) -> bool:

@@ -497,6 +497,15 @@ class EngineTests(RunnerTestCase):
         # No check ran: the login trusts what the last one found (caramos_ota_notifier.auto_update).
         self.assertIsNone(ota_state.load_state()["last_check"])
 
+    def test_offline_after_a_repair_that_never_ended(self) -> None:
+        # The start left its own repair out, or it ran out of time (auto_update.first_repair): the step does not start
+        # the same repair again, and configures what it needs itself.
+        self.migration(HANDOVER, WORKS)
+        with mock.patch.dict(os.environ, {auto_update.NO_REPAIR_ENV: "1"}):
+            self.assertEqual(EXIT_OK, self.offline(), self.engine_output + self.output)
+        cli.repair_unfinished.assert_not_called()
+        self.assertEqual([HANDOVER], self.ran())
+
     def test_offline_with_nothing_else_left(self) -> None:
         self.migration(HANDOVER, WORKS)
         self.assertEqual(EXIT_OK, self.offline(), self.engine_output + self.output)

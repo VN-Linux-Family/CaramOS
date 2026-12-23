@@ -497,9 +497,13 @@ def do_upgrade(
 def do_offline_step(release_info: ReleaseInfo) -> None:
     """`--upgrade --yes --unattended --offline`: the handover's step alone, without a network, at a start before anyone
     can log in (auto_update.boot_run). What a cut left is repaired with the files apt has, then the step runs. Nothing
-    asks the PPA, updates caramos-ota or an app, or counts as a check; the other changes of the plan stay offered."""
+    asks the PPA, updates caramos-ota or an app, or counts as a check; the other changes of the plan stay offered.
+    The start's own repair was left out or did not end (auto_update.NO_REPAIR_ENV): the same is not started again."""
 
-    repair_unfinished(downloaded_only=True)
+    if os.environ.get(auto_update.NO_REPAIR_ENV) == "1":
+        log_warn("--offline: the repair of this start did not end; the step configures what it needs itself")
+    else:
+        repair_unfinished(downloaded_only=True)
     plan = resolve_update_plan(release_info)
     # Here: nothing that this module loads at its start may need the handover's module.
     from . import handover

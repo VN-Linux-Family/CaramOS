@@ -6,6 +6,11 @@ BINARIES := caramos-desktop-cinnamon caramos-desktop-xfce caramos-settings-commo
   caramos-settings-xfce caramos-branding
 TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
+# make test: how many test files run at once (tools/run_tests.py): the smaller of 4 and the cores. TEST_JOBS=1 runs
+# them one after the other.
+# TEST_FILE_TIMEOUT: seconds one test file may run before the runner ends it and names it (below the job's own limit).
+TEST_FILE_TIMEOUT ?= 1500
+TEST_JOBS ?= $(shell n=$$(nproc); echo $$((n < 4 ? n : 4)))
 # upload-test N=<n>: the number of the test upload, a positive integer without a leading zero. Checked with make's
 # own functions, so that `make -n upload-test` refuses a wrong N too.
 TEST_N = $(strip $(N))
@@ -20,7 +25,7 @@ help:
 	  '  make lp-build  Build the committed HEAD like Launchpad (no network), run lintian, .deb files in dist/' \
 	  '  make build     Build the .deb files from this folder (../*.deb)' \
 	  '  make test-debs Build the .deb files that the tests install into dist/, caramos-ota into dist/ota/' \
-	  '  make test      Build the .deb files into dist/, then run tests/ (fake-root install, DPKG_ROOT lint)' \
+	  '  make test      Build the .deb files into dist/, then run tests/ (fake-root install, DPKG_ROOT lint), TEST_JOBS files at once (default min(4, cores))' \
 	  '  make source    Build the source package for the PPA (../*.dsc, ../*_source.changes)' \
 	  '  make upload-test N=<n>  Sign HEAD as <v>~test<n>-0caramos1 and upload it to the test PPA' \
 	  '                         ppa:vietnamlinuxfamily/caram-os-test (caramos-desktop only). It builds the' \
@@ -65,7 +70,7 @@ test-debs:
 test: test-debs
 	ota_deb='$(OTA_DEB_GIVEN)' && \
 	  if [ -z "$$ota_deb" ]; then ota_deb=$$(printf '%s\n' '$(CURDIR)'/dist/ota/caramos-ota_*_all.deb); fi && \
-	  CARAMOS_DESKTOP_DEBS=dist CARAMOS_OTA_DEB="$$ota_deb" python3 -B -m unittest discover -s tests -v
+	  CARAMOS_DESKTOP_DEBS=dist CARAMOS_OTA_DEB="$$ota_deb" python3 -B tools/run_tests.py --jobs $(TEST_JOBS) --file-timeout $(TEST_FILE_TIMEOUT)
 
 # The source package of this folder: dist/ (the .deb files of `make test` and `make lp-build`) must not end up in it,
 # and no tar-ignore pattern can name only this dist/ (an unanchored one drops every folder named dist).

@@ -119,21 +119,22 @@ TEST_BRANCHES = ("caramos-1.7-packages", "main")
 MAIN_BRANCH = "main"
 
 # The check runs that must be green, by the names GitHub gives them (test_required_names_are_in_the_workflows reads
-# the workflows). PR_CHECKS: every job of pr-checks.yml, the matrix included.
+# the workflows). PR_CHECKS: every job of pr-checks.yml, the matrix included. A pull request has no check for a small
+# package that it does not change (.github/scripts/changed-packages.sh); a push and a run by hand have them all, and the
+# run of a pull request does not count here.
 PR_CHECKS = (
     "caramos-ota tests + .deb (as root, like the ISO build)",
-    "caramos-ota source package, built like Launchpad",
-    "caramos-desktop source package, built like Launchpad + lintian",
-    "caramos-desktop packages in a fake root, without root",
-    "App Center tests as root (like the ISO build)",
-    "caramos-business .deb",
-    "caramos-convert .deb",
-    "caramos-gtk-trim .deb",
-    "caramos-ky-so .deb",
-    "xfce4-caramos-plugin .deb",
-    "caramos-convert in a fake root, without root",
+    "caramos-ota and caramos-desktop source packages, built like Launchpad + lintian",
+    "caramos-desktop packages in a fake root, without root (1/2)",
+    "caramos-desktop packages in a fake root, without root (2/2)",
+    "caramos-app-center tests",
+    "caramos-business tests",
+    "caramos-gtk-trim tests",
+    "caramos-ky-so tests",
+    "xfce4-caramos-plugin tests",
+    "caramos-convert .deb, and in a fake root without root",
     "tools/qa tests",
-    "Build scripts syntax",
+    "Build scripts syntax, and which small packages to build",
 )
 ISO_BUILDS = ("Build ISO cinnamon (dev)", "Build ISO xfce (dev)")
 # The workflows that run only when a commit touches their paths: file -> the name of its one job.

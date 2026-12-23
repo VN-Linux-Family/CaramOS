@@ -24,7 +24,6 @@ import os
 import tarfile
 import unittest
 from collections.abc import Iterator
-from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, NamedTuple
@@ -36,7 +35,7 @@ from caramos_ota.apt import deb_file_name
 from caramos_ota.constants import EXIT_OK, EXIT_PENDING
 from caramos_ota_notifier import auto_update as notifier
 from caramos_ota_notifier.auto_update import LOGIN_SILENT, LOGIN_WINDOW
-from caramos_ota_update import accounts_file, handover_step, ledger, registry, runner, seed
+from caramos_ota_update import accounts_file, deferred, handover_step, ledger, registry, runner, seed
 from engine_world import DESKTOP, ENGINE, PPA_ADDRESS, Apt, Installed, Offer, World, compare_releases, deb
 
 R1, R2, R3, R4, R5 = "1.7.0.1", "1.7.0.2", "1.7.0.3", "1.7.0.4", "1.7.0.5"
@@ -246,6 +245,7 @@ class ChainWorld(World):
         self.edition = edition
         self.made_up: dict[str, list[Migration]] = {}    # each migration's versions, the oldest first
         self.free = 64 << 30
+        self.ran_on_packages: list[str] = []
         self._registries: dict[tuple[tuple[str, str], ...], Path] = {}
         self.add(made_up(BEFORE)._replace(since="0.1"))
 
@@ -335,11 +335,14 @@ class ChainWorld(World):
         return self.root / "var/log/made-up-migrations"
 
     def ran(self) -> list[str]:
-        """The made-up migrations that ran since the last look."""
+        """The made-up migrations that ran since the last look; ran_on_packages: those of them that found
+        caramos-settings-common installed, so ran after the step."""
 
-        ids = self.ran_file.read_text(encoding="utf-8").split() if self.ran_file.exists() else []
+        text = self.ran_file.read_text(encoding="utf-8") if self.ran_file.exists() else ""
         self.ran_file.unlink(missing_ok=True)
-        return ids
+        lines = [line.split() for line in text.splitlines()]
+        self.ran_on_packages = [migration_id for migration_id, on_packages in lines if on_packages == "True"]
+        return [migration_id for migration_id, _on_packages in lines]
 
     @property
     def done(self) -> bool:
@@ -364,14 +367,14 @@ class ChainWorld(World):
         return auto_update.read_result()
 
     def login(self) -> str:
-        """What the login autostart of the Update Center does for the update that waits (caramos_ota_notifier)."""
+        """What the login autostart of the Update Center does for the update that waits (caramos_ota_notifier). Its
+        clock is the real one, as that of the records in state.json; only the rollout has the made-up one."""
 
         state = json.loads(ota_state.STATE_FILE.read_text(encoding="utf-8"))
         if not state.get("available_update"):
             return LOGIN_SILENT
         with mock.patch.object(notifier, "service_running", lambda *_args: False):
-            return notifier.login_choice(state["available_update"], state, path=self.root / "home/lan/seen.json",
-                                         now=datetime.fromtimestamp(self.now, timezone.utc))
+            return notifier.login_choice(state["available_update"], state, path=self.root / "home/lan/seen.json")
 
     def update_center(self) -> int | None:
         """The Update Center's button: `pkexec caramos-ota --upgrade --yes --knows-pending`."""
@@ -385,14 +388,22 @@ class ChainWorld(World):
         return checked, self.auto_upgrade() if checked == EXIT_OK else None
 
 
+def note(migration_id: str) -> str:
+    """run() of a migration that notes that it ran, and whether caramos-settings-common was there (ChainWorld.ran)."""
+
+    return ("def run(context):\n"
+            "    from caramos_ota_update import desktop\n\n"
+            "    with open('@RAN@', 'a', encoding='utf-8') as ran:\n"
+            f"        print('{migration_id}', desktop.installed('{COMMON}'), file=ran)\n")
+
+
 def legacy(start: str, end: str) -> Migration:
     """A legacy migration (schema 1) from CaramOS `start` to `end`, which notes that it ran, in caramos-ota of `start`."""
 
     migration_id = "v" + end.replace(".", "_")
     return Migration(migration_id, start, (
-        f'DESCRIPTION = "{migration_id}"\nFROM_VERSION = "{start}"\nTO_VERSION = "{end}"\n\n\ndef run(context):\n'
-        f"    with open('@RAN@', 'a', encoding='utf-8') as ran:\n"
-        f"        ran.write('{migration_id}\\n')\n"), {"schema": 1, "version": end, "from_version": start})
+        f'DESCRIPTION = "{migration_id}"\nFROM_VERSION = "{start}"\nTO_VERSION = "{end}"\n\n\n'
+        + note(migration_id)), {"schema": 1, "version": end, "from_version": start})
 
 
 def faulty(handover_release: str) -> Migration:
@@ -424,10 +435,7 @@ def by_hand(world: ChainWorld, *names: str) -> None:
 def made_up(migration_id: str, **manifest: Any) -> Migration:
     """A migration that notes that it ran."""
 
-    return Migration(migration_id, "", (
-        f'DESCRIPTION = "{migration_id}"\n\n\ndef run(context):\n'
-        f"    with open('@RAN@', 'a', encoding='utf-8') as ran:\n"
-        f"        ran.write('{migration_id}\\n')\n"), manifest)
+    return Migration(migration_id, "", f'DESCRIPTION = "{migration_id}"\n\n\n' + note(migration_id), manifest)
 
 
 def step(handover_release: str, migration_id: str = f"{STEP_TIME}_hand_over_to_packages") -> Migration:
@@ -515,6 +523,9 @@ class HandoverChain(unittest.TestCase):
                 self.assertEqual([], world.screen)
                 self.assertEqual(LOGIN_SILENT, world.login())
                 world.days(1)
+            # With automatic updates off too, the login offers the update only when its turn has come.
+            auto_update.set_enabled(False)
+            self.assertEqual(LOGIN_SILENT, world.login())
             self.assertEqual([], world.ran())
             self.assertIsNone(world.result())
             self.assertFalse(world.done)
@@ -625,33 +636,38 @@ class HandoverChain(unittest.TestCase):
     def test_the_fixed_release_after_a_stop(self) -> None:
         """TC-HO-14: a faulty handover is stopped at 0% and fixed by a new release, whose step names the new number in
         HANDOVER_RELEASE and has a 5% row of its own. The faulty one is not tried again by itself and the users are
-        told once; the fix has another update key, so the next automatic update installs it. A computer that heard the
-        0% and then cannot reach the CaramOS site hands over with the fix 14 days later."""
+        told once. The next automatic update installs the fix, whether it comes alone (the failure counts for its own
+        release only) or with a hotfix (another update key). A computer that heard the 0% and then cannot reach the
+        CaramOS site hands over with the fix 14 days later."""
 
         hotfix = made_up(f"{STEP_TIME[:8]}200000_made_up_hotfix")
-        with ChainWorld(bucket=3) as world:
-            world.release(R2, migrations=(faulty(R2),))
-            world.landing.rows[R2] = 5
-            self.assertEqual((EXIT_OK, 1), world.day())
-            self.assertEqual((auto_update.FAILED, True), (world.last_try()["outcome"], world.last_try()["step_failed"]))
-            self.assertEqual(auto_update.FAILED, world.result()["outcome"])
-            self.assertEqual(LOGIN_WINDOW, world.login())
-            self.assertFalse(world.begun)
-            world.days(1)
-            self.assertEqual((EXIT_OK, EXIT_OK), world.day())
-            self.assertEqual(auto_update.FAILED_BEFORE, world.last_try()["reason"])
-            self.assertEqual(EXIT_OK, world.start())
-            self.assertFalse(world.unit_ran)
-            world.landing.rows[R2] = 0
-            world.release(R3, migrations=(step(R3), hotfix))
-            world.landing.rows[R3] = 5
-            world.days(1)
-            self.assertEqual((EXIT_OK, EXIT_OK), world.day())
-            self.assertEqual(f"{R3}:{STEP_TIME}_hand_over_to_packages,{hotfix.migration_id}",
-                             world.result()["update_key"])
-            self.assertEqual([hotfix.migration_id], world.ran())
-            self.assert_handed_over(world, R3)
-            self.assertEqual((auto_update.DONE, R3), (world.result()["outcome"], world.caramos()))
+        for beside in ((), (hotfix,)):
+            with self.subTest(beside=len(beside)), ChainWorld(bucket=3) as world:
+                world.release(R2, migrations=(faulty(R2),))
+                world.landing.rows[R2] = 5
+                self.assertEqual((EXIT_OK, 1), world.day())
+                self.assertEqual((auto_update.FAILED, True),
+                                 tuple(world.last_try()[key] for key in ("outcome", "step_failed")))
+                self.assertEqual(auto_update.FAILED, world.result()["outcome"])
+                self.assertEqual(LOGIN_WINDOW, world.login())
+                self.assertFalse(world.begun)
+                world.days(1)
+                self.assertEqual((EXIT_OK, EXIT_OK), world.day())
+                self.assertEqual(auto_update.FAILED_BEFORE, world.last_try()["reason"])
+                self.assertEqual(EXIT_OK, world.start())
+                self.assertFalse(world.unit_ran)
+                world.landing.rows[R2] = 0
+                world.release(R3, migrations=(step(R3), *beside))
+                world.landing.rows[R3] = 5
+                world.days(1)
+                self.assertEqual((EXIT_OK, EXIT_OK), world.day())
+                added = [item.migration_id for item in beside]
+                self.assertEqual(f"{R3}:" + ",".join([f"{STEP_TIME}_hand_over_to_packages", *added]),
+                                 world.result()["update_key"])
+                self.assertEqual(added, world.ran())
+                self.assertEqual(added, world.ran_on_packages)
+                self.assert_handed_over(world, R3)
+                self.assertEqual((auto_update.DONE, R3), (world.result()["outcome"], world.caramos()))
 
         with ChainWorld(bucket=3) as world:
             world.release(R2, migrations=(faulty(R2),))
@@ -754,8 +770,8 @@ class HandoverChain(unittest.TestCase):
         of the year, then the step. Somebody works at every check, so all of it is left for the starts; the first has
         no network. It is done in at most three starts, in the order of the plan."""
 
-        old = (made_up(f"{STEP_TIME[:4]}0801100000_made_up_old"),
-               made_up(f"{STEP_TIME[:4]}1001100000_made_up_old_anytime", unattended="anytime"))
+        old = (made_up("20260801100000_made_up_old"),
+               made_up("20261001100000_made_up_old_anytime", unattended="anytime"))
         with ChainWorld("1.0.11") as world:
             world.add(legacy("1.0.11", "1.0.12"))
             world.release("1.5.0", migrations=old)
@@ -774,6 +790,7 @@ class HandoverChain(unittest.TestCase):
                 self.assertEqual((EXIT_OK, EXIT_OK), world.day())
             self.assertEqual(2, starts)
             self.assertEqual(["v1_0_12", *(item.migration_id for item in old)], world.ran())
+            self.assertEqual([], world.ran_on_packages)     # the step came last
             self.assert_handed_over(world, R2)
             self.assertEqual(R2, world.caramos())
             self.assertEqual("", world.offered)
@@ -891,6 +908,54 @@ class HandoverChain(unittest.TestCase):
             self.assertEqual(([], R2, ""), (world.ran(), world.caramos(), world.offered))
             self.assertEqual(auto_update.DONE, world.result()["outcome"])
 
+    def test_a_migration_for_other_computers_beside_the_step(self) -> None:
+        """A migration for computers with a package that this one does not have (Veyon) in the same release. It does not
+        keep the step from going alone, without a network. But --only does not record it along: it is left as an update
+        of its own, which needs a network. The version stays until then, and the starts before it show the screen."""
+
+        veyon = made_up(f"{STEP_TIME[:8]}110000_made_up_for_veyon", if_installed=["libveyon-core"])
+        with ChainWorld() as world:
+            world.release(R2, migrations=(step(R2), veyon))
+            world.sessions = ["lan"]
+            self.assertEqual((EXIT_OK, EXIT_OK), world.day())
+            self.assertEqual(auto_update.IN_USE, world.last_try()["reason"], world.log)
+            world.sessions = []
+            handover_screen, other_screen = (auto_update.boot_screen("en", name) for name in ("handover", "preparing"))
+            self.assertEqual(EXIT_OK, world.start(network=False), world.log)
+            self.assertEqual([handover_screen, other_screen], world.screen, world.log)
+            self.assert_handed_over(world, R2)
+            for _start in range(2):
+                self.assertEqual((auto_update.SKIPPED, auto_update.NO_NETWORK),
+                                 (world.last_try()["outcome"], world.last_try()["reason"]))
+                self.assertEqual((R1, R2, LOGIN_SILENT), (world.caramos(), world.offered, world.login()))
+                self.assertEqual(EXIT_OK, world.start(network=False))
+                self.assertEqual([other_screen], world.screen, world.log)
+            world.days(1)
+            self.assertEqual((EXIT_OK, EXIT_OK), world.day())
+            self.assertEqual((R2, ""), (world.caramos(), world.offered))
+            self.assertEqual(EXIT_OK, world.start())
+            self.assertFalse(world.unit_ran)
+
+    def test_a_start_ends_with_what_it_left(self) -> None:
+        """The two units of a start in their order: `dconf update` that the boot update leaves is done in the same
+        start, before anyone can log in. After a power cut in the step it is still to do."""
+
+        leaves = made_up(f"{STEP_TIME[:8]}090000_made_up_leaves_dconf")
+        leaves = leaves._replace(body=leaves.body + "    from caramos_ota_update import deferred\n\n"
+                                                    "    deferred.DCONF_FLAG.write_text('', encoding='utf-8')\n")
+        for cut in (False, True):
+            with self.subTest(cut=cut), ChainWorld() as world:
+                world.release(R2, migrations=(leaves, step(R2)) if cut else (leaves,))
+                world.sessions = ["lan"]
+                self.assertEqual((EXIT_OK, EXIT_OK), world.day())
+                self.assertEqual([], world.ran())
+                world.sessions = []
+                if cut:
+                    world.cut_power(after=BRANDING)
+                self.assertEqual(None if cut else EXIT_OK, world.start(), world.log)
+                self.assertEqual([leaves.migration_id], world.ran())
+                self.assertEqual(cut, deferred.DCONF_FLAG.exists())
+                self.assertEqual(not cut, ("dconf update",) in world.did)
 
 
 if __name__ == "__main__":

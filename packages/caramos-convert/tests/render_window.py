@@ -44,6 +44,8 @@ PAGES: list[tuple[str, list[dict], str | None]] = [
     ("converted", [{"type": "result", "ok": True, "code": "converted", "detail": "", "way_back": "x"}], None),
     ("converted-saved", [{"type": "result", "ok": True, "code": "converted", "detail": "", "way_back": "x"}],
      "save-way-back"),
+    ("converted-left-out", [{"type": "result", "ok": True, "code": "converted", "detail": "", "way_back": "x",
+                             "left_out": ["hw-probe", "fastfetch"]}], None),
     ("later", [{"type": "result", "ok": True, "code": "converted", "detail": "", "way_back": "x"}], "restart-later"),
     ("fetch-failed", [{"type": "result", "ok": False, "code": "fetch-failed", "detail": "", "way_back": ""}], None),
     ("half", [{"type": "result", "ok": False, "code": "half", "way_back": "",

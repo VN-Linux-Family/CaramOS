@@ -27,7 +27,8 @@
 6. Không chọn migration mới bằng product version.
 7. Legacy `v1_0_2..v1_0_12` chỉ để tương thích và coi như frozen.
 8. Migration vẫn dùng APT/PPA để cài package; không tải `.deb` thủ công.
-9. Systemd timer chỉ check/chuẩn bị state. Check xong, `caramos-ota-auto-update.service` tự cài bản cập nhật khi Tự
+9. Lần kiểm hằng ngày (systemd timer) nâng chính caramos-ota, rồi các gói CaramOS khác từ PPA, và chuẩn bị state;
+   migration thì nó không chạy (mục 2). Check xong, `caramos-ota-auto-update.service` tự cài bản cập nhật khi Tự
    động cập nhật đang bật (mặc định bật) và không có gì ngăn; migration `"unattended": "nobody-logged-in"` chờ đến
    lúc không ai đăng nhập. Phần một migration làm đổi màn hình của người đang đăng nhập có thể để tới lần đăng nhập sau
    của người đó (`caramos_ota_update/deferred.py`), để migration vẫn là `"anytime"`. Xem `caramos_ota/auto_update.py`
@@ -46,10 +47,13 @@ caramos_ota_update/migrations/
       ├── manifest.json         # metadata, no release/version/from/to
       └── migration.py          # reviewed system changes
 
-caramos-ota --check
-  ├── đếm máy đang dùng, mỗi ngày một lần (caramos_ota/stats.py; tắt: /etc/caramos-ota/stats.conf STATS=no)
+caramos-ota --check             # caramos-ota-check.timer: mỗi ngày, và 10 tới 20 phút sau khi mở máy
   ├── verify CaramOS identity
-  ├── verify PPA/keyring
+  ├── đếm máy đang dùng, mỗi ngày một lần (caramos_ota/stats.py; tắt: /etc/caramos-ota/stats.conf STATS=no)
+  ├── sửa bộ gói CaramOS mà lần mất điện trước để dở dang (caramos_ota/unfinished.py)
+  ├── verify PPA/keyring, apt-get update
+  ├── tới lượt máy này chưa (caramos_ota/rollout.py)? Tới thì nâng caramos-ota rồi chạy tiếp bằng bản mới
+  ├── nâng các gói khác từ PPA, không quá số trong danh sách của bản (caramos_ota/own_apps.py, ppa_packages.json)
   ├── inspect packaged migration metadata
   ├── compare timestamp IDs with ledger
   └── write /var/lib/caramos-ota/state.json
@@ -72,6 +76,120 @@ caramos-ota --upgrade
       ├── record each successful ID in ledger
       └── update state/log
 ```
+
+### Lần kiểm hằng ngày
+
+Thứ tự trên không đổi chỗ được, vì mỗi bước lo cho bước sau:
+
+- **Sửa trước đã.** Máy tắt ngang lúc đang cài thì có thể còn một bộ gói nửa cũ nửa mới, và apt từ chối mọi lần cài sau
+  đó. caramos-ota ghép lại bộ gói bằng các file apt đã tải, nên thường không cần mạng.
+- **Rồi tới chính caramos-ota.** Bản mới có thể mang bản sửa cho mọi thứ khác, kể cả cho lần kiểm này. Module nào của
+  caramos-ota hỏng thì đường này vẫn phải chạy: `cli.py` không được import `rollout`, `release_packages`, `machine`,
+  `unfinished` ở đầu file.
+- **Rồi tới các gói còn lại,** theo danh sách của bản caramos-ota vừa cài xong.
+
+Công tắc Tự động cập nhật chỉ quyết định việc migration có tự cài hay không. Lần kiểm vẫn chạy và vẫn nâng gói khi công
+tắc này tắt.
+
+### Phát dần
+
+Một bản CaramOS có thể ra từng nấc: 5% số máy, rồi 25%, rồi tất cả. Tỷ lệ của mỗi bản đặt ở trang quản trị
+`/quan-tri` của trang CaramOS. Mỗi máy thuộc một trong 100 nhóm (0 tới 99) và nhận bản đó khi số nhóm nhỏ hơn tỷ lệ.
+Nhóm tính từ machine-id và địa chỉ card mạng nên không đổi từ ngày này sang ngày khác, và các máy nhân bản từ một ổ đĩa
+vẫn rải ra nhiều nhóm. Máy tự tính, tự quyết: câu hỏi gửi đi chỉ có số của bản CaramOS, còn số nhóm không được gửi, không
+vào log và không ghi ra file nào.
+
+| Trang CaramOS trả lời | Máy làm gì |
+|---|---|
+| 100, hoặc bản không có dòng tỷ lệ | nhận ngay, không xét gì thêm |
+| từ 1 tới 99 | nhận khi nhóm của máy nhỏ hơn số đó |
+| 0 | không nhận. Trang im lặng sau đó thì vẫn không nhận |
+| không trả lời, hoặc trả lời sai dạng | theo câu trả lời gần nhất về bản đó; chưa có câu nào thì chờ |
+
+Trang im lặng mãi thì máy cũng không bị bỏ lại: 14 ngày sau lần hỏi hụt đầu tiên, máy nhận bản mới, trừ bản đã nghe là
+0%. Thời gian tắt máy trước lần hỏi hụt đó không tính. Máy có bộ gói CaramOS đang hỏng mà chỉ bản mới sửa được thì khỏi
+chờ lượt; riêng bản đang ở 0% thì máy này cũng phải chờ.
+
+Cổng này hỏi hai lần: trước khi caramos-ota tự nâng, và trước khi nâng các gói đi cùng bản đang cài. Nếu lỗi nằm ở phần
+chạy trên máy (không tính được nhóm, ổ đĩa đầy nên không ghi được) thì caramos-ota vẫn tự nâng, còn các gói khác chờ;
+riêng bản đang ở 0% thì caramos-ota cũng đứng lại. File trạng thái hỏng chỉ ảnh hưởng một câu hỏi: tới câu hỏi về các
+gói, ngay trong lần kiểm đó, máy đã dùng file mới và xét như thường. Địa chỉ để hỏi là `rollout.URL`; để trống thì máy
+không hỏi ai và nhận mọi bản ngay.
+
+Phát dần chỉ giữ được đường cập nhật của caramos-ota. Ai tự chạy `apt upgrade` hay mở Trình quản lý cập nhật của Mint
+thì nhận luôn bản mới nhất trên PPA.
+
+Muốn biết vì sao một máy còn ở bản cũ: `sudo caramos-ota --status` có dòng `Next version: … waits (rollout)`, và log
+trong `/var/log/caramos-ota/` có dòng `Rollout <số bản>: …` cho mỗi lần hỏi. Đủ luật, theo thứ tự xét, nằm ở đầu file
+`caramos_ota/rollout.py`.
+
+### Danh sách gói của mỗi bản
+
+PPA chỉ giữ số mới nhất của mỗi gói, nên máy chưa tới lượt cũng nhìn thấy gói của bản sau. Vì vậy mỗi caramos-ota mang
+theo `caramos_ota/ppa_packages.json`, ghi số của từng gói thuộc về bản đó:
+
+| Khóa | Nội dung |
+|---|---|
+| `release` | bản CaramOS mà danh sách này được viết cho |
+| `with_this_release` | các gói của `caramos-desktop`: theo số của bản, PPA dựng lại lần thứ mấy cũng nhận |
+| `packages` | mọi gói khác trên PPA, mỗi gói một số |
+| `may_remove` | gói cũ được phép gỡ, và gói trong danh sách mà lần nâng của nó cần gỡ gói cũ ấy |
+
+Lần kiểm chỉ nâng gói **đã có trên máy**, tới đúng số trong danh sách là dừng. Gói PPA không có tên trong danh sách thì
+để nguyên và được nhắc trong log. Gói đang hold cũng để nguyên. Mọi gói vào chung một lệnh apt, chạy thử trước. Nếu lệnh ấy
+định gỡ gói, hay kéo theo gói PPA ngoài danh sách, thì từng gói được thử riêng, gói nào không ổn thì ở lại.
+
+`make prepare-release` viết lại file này ở mỗi bản, trừ `may_remove` là phần điền tay (mục 7).
+
+### rollout.json
+
+Những gì máy nhớ về phát dần nằm ở `/var/lib/caramos-ota/rollout.json`:
+
+```json
+{
+  "schema": 1,
+  "self_update_unanswered_since": 1767776400,
+  "releases": {
+    "1.7.0.2": {"asked": 1767603600, "unanswered_since": 1766394000, "let_through": true},
+    "1.7.0.3": {"asked": 1767776400, "percent": 5, "unanswered_since": 1767776400}
+  },
+  "waiting": {"release": "1.7.0.3", "reason": "rollout"}
+}
+```
+
+- `percent`: câu trả lời gần nhất dùng được về bản đó. `asked`: lần hỏi gần nhất, dù có trả lời hay không.
+- `unanswered_since`, `self_update_unanswered_since`: lần hỏi hụt đầu tiên, để đếm 14 ngày. caramos-ota đếm liền qua
+  các bản, vì bản mới ra đều đặn dưới 14 ngày một lần thì đếm riêng từng bản sẽ không bao giờ đủ.
+- `let_through`: caramos-ota của bản này đã qua vì hết 14 ngày, nên các gói của nó đi theo mà không đếm lại.
+- `waiting`: bản đang chờ và lý do, cho `--status` và số liệu thống kê hằng ngày.
+
+Đừng xóa file này trên máy người dùng: máy sẽ quên cả lệnh dừng 0% đã nghe. File không đọc được thì caramos-ota đổi tên
+nó thành `rollout.json.corrupt` và bắt đầu một file mới từ câu hỏi kế tiếp.
+
+### Thử trên máy thử
+
+Hai biến môi trường cho máy thử vào vai bất kỳ máy nào:
+
+| Biến | Việc |
+|---|---|
+| `CARAMOS_OTA_ROLLOUT_URL` | hỏi địa chỉ này thay cho trang CaramOS |
+| `CARAMOS_OTA_ROLLOUT_BUCKET` | coi máy này thuộc nhóm đó, từ 0 tới 99 |
+
+Lần kiểm còn đếm máy đang dùng, nên máy thử phải đặt cả `CARAMOS_OTA_STATS_URL`, không thì nó vào số liệu thật.
+`tests/fake_landing.py` đóng vai trang CaramOS cho cả hai địa chỉ. Ví dụ, trên một VM, bản 1.7.0~test5 đang ở 5% và máy
+thuộc nhóm 4:
+
+```bash
+echo '{"mode": "ok", "rows": {"1.7.0~test5": 5}}' > rows.json
+python3 -I fake_landing.py --port 8017 --rows rows.json --log reports.jsonl &
+sudo env CARAMOS_OTA_ROLLOUT_URL=http://127.0.0.1:8017/api/rollout \
+         CARAMOS_OTA_STATS_URL=http://127.0.0.1:8017/api/active \
+         CARAMOS_OTA_ROLLOUT_BUCKET=4 caramos-ota --check
+```
+
+Không cần VM thì có `tests/test_engine_chain.py`: cả lần kiểm hằng ngày chạy thật, từ dòng lệnh tới file trạng thái, trên
+một máy dựng bằng code (`tests/engine_world.py`) có apt, dpkg và đồng hồ giả. Bộ test này đi qua đủ một đợt phát: 5%, 25%,
+0%, trang im lặng, máy tắt cả kỳ nghỉ, mất điện giữa chừng. Có yêu cầu nào định đi ra khỏi máy thì test báo đỏ.
 
 ---
 
@@ -249,7 +367,7 @@ make vm-reset sync
 Kỳ vọng chung:
 
 - Không phải CaramOS thì fail closed.
-- `--check` không install package.
+- `--check` không chạy migration và không cài gói CaramOS mới. Nó có nâng caramos-ota và các gói từ PPA CaramOS đã có trên máy.
 - `--dry-run` không sửa hệ thống và không ghi ledger.
 - Updater in danh sách timestamp migration sẽ chạy.
 - Migration lỗi thì fail closed, không đoán target.
@@ -274,6 +392,16 @@ make release VERSION=x.y.z
 8. Sau khi PPA publish, test install/upgrade từ VM hoặc máy cũ.
 
 Product version chỉ xuất hiện ở release command và artifact phát hành. Không hardcode product version vào migration schema 2 hoặc local validate.
+
+Khi phát hành còn phải nhớ:
+
+- **Gói lẻ trên PPA đi cùng bản CaramOS kế tiếp.** Đưa fcitx5 hay Veyon mới lên PPA mà chưa có caramos-ota mới thì không
+  máy nào nhận qua lần kiểm hằng ngày. Cách sửa một gói lẻ: mục 9 của [packages/README.md](../README.md).
+- **`may_remove` chỉ nhận gói mà máy đang có** ở vế thứ hai: gói trong danh sách, đã cài sẵn, mà lần nâng của nó cần gỡ
+  gói cũ. Ghi vào đó tên một gói phụ thuộc mới thì lần gỡ không bao giờ được phép, và lần nâng ấy chờ mãi.
+- **Không bao giờ đổi tên hiển thị của PPA trên Launchpad.** Tên đó nằm trong chỉ mục mà apt đã ghi nhớ; tên khác đi
+  thì `apt-get update` báo lỗi cho tới khi có người đồng ý bằng tay. caramos-ota từ 1.7.0 tự chấp nhận tên mới; máy ở
+  bản cũ hơn thì kẹt lại, không nhận được cả bản sửa. Lỡ đổi rồi thì đặt lại đúng tên cũ.
 
 ---
 
@@ -311,8 +439,8 @@ Nếu cần rollback thật, mỗi migration phải có `rollback(context)` riê
 - Không dùng `shell=True` nếu không bắt buộc.
 - Không tải `.deb` thủ công từ Internet.
 - Không tự thêm PPA.
-- Timer chỉ check; chỉ `caramos-ota-auto-update.service` tự cài, khi Tự động cập nhật đang bật.
-- Cập nhật hệ thống nền (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, mỗi ngày một lần): khi công tắc "Tự cài bản vá hệ thống" bật (`SYSTEM_UPDATES` trong `/etc/caramos-ota/auto-update.conf`, mặc định bật), máy cắm sạc và mạng không tính dung lượng. Lượt bản vá bảo mật và lượt còn lại chạy xen kẽ, mỗi lượt tối đa 150 gói. Không bao giờ: gỡ gói (`--no-remove`), đè cấu hình (`--force-confold`), đụng caramos-ota, caramos-app-center, driver NVIDIA, gói đang hold. Kernel đi cùng module NVIDIA dựng sẵn; máy dùng `nvidia-dkms` không có module cho kernel mới thì giữ kernel cũ. Cài kernel xong chỉ báo cần khởi động lại, không tự khởi động lại.
+- Lần kiểm hằng ngày chỉ động tới những gì đã có trên máy: caramos-ota, App Center, các gói từ PPA CaramOS, bộ giao diện của CaramOS Looks, bản cập nhật Zalo đang chờ và WPS Office cài dở. Migration chỉ tự chạy qua `caramos-ota-auto-update.service`, khi Tự động cập nhật đang bật.
+- Cập nhật hệ thống nền (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, mỗi ngày một lần): khi công tắc "Tự cài bản vá hệ thống" bật (`SYSTEM_UPDATES` trong `/etc/caramos-ota/auto-update.conf`, mặc định bật), máy cắm sạc và mạng không tính dung lượng. Lượt bản vá bảo mật và lượt còn lại chạy xen kẽ, mỗi lượt tối đa 150 gói. Không bao giờ: gỡ gói (`--no-remove`), đè cấu hình (`--force-confold`), đụng caramos-ota, caramos-app-center, mọi gói từ PPA CaramOS (đã có lần kiểm hằng ngày lo), driver NVIDIA, gói đang hold. Gói Ubuntu nào chỉ nâng được khi một gói đang hold, hay một gói PPA CaramOS đang có trên máy, cũng phải đổi theo thì chờ, và log ghi tên gói nó chờ. Kernel đi cùng module NVIDIA dựng sẵn; máy dùng `nvidia-dkms` không có module cho kernel mới thì giữ kernel cũ. Cài kernel xong chỉ báo cần khởi động lại, không tự khởi động lại.
 - Migration phải log rõ từng action.
 - Migration phải tránh duplicate config khi chạy lại.
 - Package install phải đi qua APT/PPA.
@@ -336,7 +464,7 @@ Nếu cần rollback thật, mỗi migration phải có `rollback(context)` riê
 - [ ] `make build` pass.
 - [ ] `.deb` chứa đủ CLI, notifier, updater, migrations.
 - [ ] Test install local trong VM pass.
-- [ ] `caramos-ota --check` không tự cài package.
+- [ ] `caramos-ota --check` không chạy migration, không cài gói CaramOS mới, không nâng gói quá số trong danh sách của bản.
 - [ ] `caramos-ota-update --dry-run` không sửa hệ thống.
 - [ ] Migration lỗi thì fail closed, không đoán target.
 - [ ] Release thật dùng `make release VERSION=x.y.z`.

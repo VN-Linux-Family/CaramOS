@@ -156,6 +156,14 @@ class ComputerTests(unittest.TestCase):
         self.assertEqual((True, False), notices.update_state({**fresh, "available_update": {"to_version": "1.5.2"}}, NOW, long_up))
         failed = {**fresh, "auto_update": {"outcome": "failed"}}
         self.assertEqual((False, True), notices.update_state(failed, NOW, just_up))
+        # The checks after a failure skip it, for whatever reason, and it still fails (auto_update.failed_try); a
+        # record of a released version says so with the reason alone.
+        for last, failing in (({"outcome": "skipped", "reason": "battery", "failed": True}, True),
+                              ({"outcome": "skipped", "reason": "failed-before"}, True),
+                              ({"outcome": "skipped", "reason": "battery", "failed": False}, False),
+                              ({"outcome": "skipped", "reason": "battery"}, False)):
+            with self.subTest(last=last):
+                self.assertEqual((False, failing), notices.update_state({**fresh, "auto_update": last}, NOW, just_up))
         old = {"last_check": "2026-11-20T08:00:00+07:00"}
         self.assertEqual((False, True), notices.update_state(old, NOW, long_up))
         self.assertEqual((False, False), notices.update_state(old, NOW, just_up), "just switched on: the check comes soon")

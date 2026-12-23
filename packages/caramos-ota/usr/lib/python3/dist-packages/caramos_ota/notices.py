@@ -217,7 +217,9 @@ def update_state(state: Mapping[str, Any], now: datetime, uptime: timedelta) -> 
 
     waiting = bool(state.get("available_update"))
     last_try = state.get(AUTO_UPDATE_RESULT_KEY)
-    failing = isinstance(last_try, Mapping) and last_try.get("outcome") == "failed"
+    from .auto_update import failed_try
+
+    failing = isinstance(last_try, Mapping) and failed_try(dict(last_try))
     if not failing and uptime >= UP_AT_LEAST:
         last_check = _time(state.get("last_check"))
         failing = last_check is None or now - last_check > FAILING_AFTER

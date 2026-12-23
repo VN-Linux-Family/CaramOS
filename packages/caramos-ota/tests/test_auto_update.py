@@ -974,11 +974,16 @@ class HandoverRunTests(unittest.TestCase):
         self.upgrade.assert_called_once_with()
 
     def test_a_step_that_waits_after_its_failure_is_tried_again(self) -> None:
-        # The hotfix beside it could not install either, so the update stayed the same and its second check tried it.
+        # The hotfix beside it could not install either, so the update stayed the same: the checks after it skip it
+        # until the next release brings another one, in which the step waits for its turn.
         self.offer(STEP, HOTFIX)
         self.installs(code=1, failed=STEP)
         self.assertEqual(1, auto_update.run())
-        self.assertEqual(0, auto_update.run())
+        for _check in range(3):
+            self.assertEqual(0, auto_update.run())
+            self.assertEqual((auto_update.SKIPPED, auto_update.FAILED_BEFORE, ""), self.last_try())
+        self.upgrade.assert_called_once_with()
+        self.offer(STEP, HOTFIX, release="1.7.0.2")
         self.installs(STEP, code=EXIT_PENDING, pending=(auto_update.ROLLOUT, NOT_ITS_TURN))
         self.assertEqual(0, auto_update.run())
         self.assertEqual((auto_update.SKIPPED, auto_update.ROLLOUT, NOT_ITS_TURN), self.last_try())
@@ -1143,6 +1148,142 @@ class HandoverRunTests(unittest.TestCase):
         self.offer(STEP, HOTFIX)
         self.assertEqual(1, auto_update.run())
         self.assertEqual(2, self.upgrade.call_count)
+
+    # An ordinary update that failed (design 4.5: tried again only by a person, or when another update comes) ------
+
+    def report(self) -> str | None:
+        """What the daily count sends to the site as `wait` (stats.waiting), from the state.json of now."""
+
+        saved = self.tmp / "state.json"
+        saved.write_text(json.dumps(self.state), encoding="utf-8")
+        return stats.waiting("1.7.0", saved, rollout_file=self.tmp / "no-rollout.json")
+
+    def fails_once(self) -> dict:
+        """A hotfix whose migration fails: the first check installs, fails and tells it."""
+
+        self.offer(HOTFIX)
+        self.installs(code=1, failed=HOTFIX)
+        self.assertEqual(1, auto_update.run())
+        told = self.result()
+        self.assertEqual(auto_update.FAILED, told["outcome"])
+        self.assertEqual(auto_update.FAILED, self.report())
+        return told
+
+    def test_three_checks_after_a_failure_install_once(self) -> None:
+        # The fault seen in the engine's VM run (qa-4a 20-ota-07): every second check ran the broken update again.
+        told = self.fails_once()
+        for check in (2, 3):
+            with self.subTest(check=check):
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual((auto_update.SKIPPED, auto_update.FAILED_BEFORE, ""), self.last_try())
+                self.assertEqual(auto_update.FAILED, self.report())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(told, self.result(), "one notification for one failed update")
+
+    def test_five_checks_with_other_reasons_in_between(self) -> None:
+        # A frozen drive, a battery, a metered connection and the rollout's turn do not wipe the failure out.
+        told = self.fails_once()
+        update = self.state["available_update"]
+        between = {
+            2: lambda: self.conditions.update(overlay_root=True),
+            3: lambda: auto_update.record(auto_update.SKIPPED, update, auto_update.BATTERY),
+            4: lambda: auto_update.record(auto_update.SKIPPED, update, auto_update.METERED),
+            5: lambda: auto_update.record(auto_update.SKIPPED, update, auto_update.ROLLOUT, NOT_ITS_TURN),
+        }
+        for check in range(2, 7):
+            with self.subTest(check=check):
+                self.conditions["overlay_root"] = False
+                if check in between:
+                    between[check]()
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual(auto_update.FAILED, self.report())
+        self.assertEqual((auto_update.SKIPPED, auto_update.FAILED_BEFORE, ""), self.last_try())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(told, self.result())
+        with mock.patch.object(notifier, "enabled", return_value=True):
+            self.assertEqual((auto_update.FAILED_BEFORE, ""), notifier.waiting(update, self.state))
+
+    def test_another_update_is_tried(self) -> None:
+        told = self.fails_once()
+        self.assertEqual(0, auto_update.run())
+        auto_update.record(auto_update.SKIPPED, self.state["available_update"], auto_update.BATTERY)
+        # The next release has a fix: its key is another one.
+        self.offer(HOTFIX, release="1.7.0.2")
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(auto_update.DONE, self.last_try()[0])
+        self.assertNotEqual(told["id"], self.result()["id"])
+        self.assertIsNone(self.report())
+
+    def test_a_run_by_hand_in_between_lets_it_be_tried_again(self) -> None:
+        self.fails_once()
+        self.assertEqual(0, auto_update.run())
+        auto_update.record(auto_update.SKIPPED, self.state["available_update"], auto_update.METERED)
+        # "Update now" in the Update Center gets past the failing migration; a step of the same update waits.
+        self.state["transactions"].append({"id": "by hand", "status": "pending", "pending": [
+            {"id": HOTFIX, "reason": auto_update.DISK, "detail": "/ 740"}]})
+        with mock.patch.object(cli, "load_state", side_effect=lambda: json.loads(json.dumps(self.state))), \
+                mock.patch.object(cli, "detect_caramos"), mock.patch.object(cli, "detect_updates"), \
+                mock.patch.object(cli, "log_info"):
+            cli.offer_what_is_left(unattended=False)
+        self.assertEqual((auto_update.SKIPPED, auto_update.DISK, "/ 740"), self.last_try())
+        self.assertEqual(auto_update.DISK, self.report())
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(auto_update.DONE, self.last_try()[0])
+
+    def test_a_state_file_of_a_released_version_keeps_the_failure(self) -> None:
+        # Written by caramos-ota 1.6.0: the check after the failure, without the field that remembers it.
+        self.offer(HOTFIX)
+        update = self.state["available_update"]
+        self.state[auto_update.STATUS_KEY] = {
+            "at": "2026-12-23T17:01:11+07:00", "outcome": auto_update.SKIPPED, "reason": auto_update.FAILED_BEFORE,
+            "update": auto_update.update_key(update), "release": "1.7.0.1", "detail": "", "step_failed": False}
+        self.assertEqual(auto_update.FAILED, self.report())
+        for check in range(3):
+            with self.subTest(check=check):
+                self.conditions["battery_low"] = check == 1
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual(auto_update.FAILED, self.report())
+        self.upgrade.assert_not_called()
+        self.assertIsNone(self.result())
+        # Another update's old record is not this one's.
+        self.state[auto_update.STATUS_KEY]["update"] = "1.7.0.1:20261223200000_other"
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
+
+    def test_the_handover_alone_keeps_its_own_rule(self) -> None:
+        # Its failure counts for the release, through skips; a failure of the preparation does not end it.
+        self.installs(code=1, failed=STEP)
+        self.assertEqual(1, auto_update.run())
+        told = self.result()
+        update = self.state["available_update"]
+        for check in range(5):
+            with self.subTest(check=check):
+                if check == 2:
+                    auto_update.record(auto_update.SKIPPED, update, auto_update.BATTERY)
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual((auto_update.SKIPPED, auto_update.FAILED_BEFORE, ""), self.last_try())
+        self.upgrade.assert_called_once_with()
+        self.assertEqual(told, self.result())
+        # Another release: the preparation fails, and each check asks the step again.
+        self.offer(STEP, release="1.7.0.2")
+        self.prepare.return_value = error()
+        for _check in range(3):
+            self.assertEqual(1, auto_update.run())
+        self.assertEqual(4, self.prepare.call_count)
+        self.assertEqual(auto_update.FAILED, self.report())
+        # Then it waits for its turn: nothing has failed in that try, and the site hears why it waits.
+        self.prepare.return_value = waits(auto_update.ROLLOUT, NOT_ITS_TURN)
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual(auto_update.ROLLOUT, self.report())
+        self.prepare.return_value = READY
+        self.installs()
+        self.assertEqual(0, auto_update.run())
+        self.upgrade.assert_called_once_with()
 
     # Begun ------------------------------------------------------------------------------------------
 

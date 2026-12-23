@@ -20,12 +20,13 @@ When it waits (skip_reason)
     On the live USB; when / is an overlay (CaramOS Doanh nghiệp's frozen shared computers); on a metered connection
     (NetworkManager); on battery under MIN_BATTERY percent; when the disks lack room (caramos_ota.diskspace, Driver
     Check's check); when APT or dpkg is busy, or another caramos-ota run holds the lock (an update started in the
-    Update Center): then systemd tries again 15 minutes later (EXIT_RETRY, see the unit); when the last automatic try of
-    the same update failed; when the update changes open desktops and someone is logged in to one (below). Nothing
-    else happens then. At the next login the Update Center opens on the update, with its Update button and why it
-    waited, only when the user must act (the last try failed, the starts gave up, the disk is full); for the reasons
-    that pass by themselves the login says nothing, and a notification after three days (caramos_ota_notifier,
-    since 1.5.2.8). On the live USB and a frozen drive nothing opens by itself.
+    Update Center): then systemd tries again 15 minutes later (EXIT_RETRY, see the unit); when the last automatic try
+    that ran of the same update failed, however many checks skipped it since and why, until a run by hand gets past it
+    (cli.offer_what_is_left) or another update comes (record's failed); when the update changes open desktops and
+    someone is logged in to one (below). Nothing else happens then. At the next login the Update Center opens on the
+    update, with its Update button and why it waited, only when the user must act (the last try failed, the starts gave
+    up, the disk is full); for the reasons that pass by themselves the login says nothing, and a notification after
+    three days (caramos_ota_notifier, since 1.5.2.8). On the live USB and a frozen drive nothing opens by itself.
 
     A step of the update can wait too, for a reason only it knows (caramos_ota_update.pending: its turn in the rollout
     has not come, its packages are not published yet). The other steps install, the update ends with EXIT_PENDING, and
@@ -556,15 +557,26 @@ def failed_before(update: dict[str, Any], plan, state: dict[str, Any], step: Any
         return False
     if step is not None and _alone_in(plan, step):
         return last.get("step_failed") is True and last.get("release") == _release(update)
-    return last.get("outcome") == FAILED and last.get("update") == update_key(update)
+    return failed_try(last) and last.get("update") == update_key(update)
+
+
+def failed_try(last: Any) -> bool:
+    """A record of the last automatic try (state[STATUS_KEY]) says that the last try that ran of its update failed,
+    whatever the checks since have skipped it for (record's failed). A record of a released version has no such field:
+    the failure itself, or the check after it (SKIPPED for FAILED_BEFORE), says so."""
+
+    if not isinstance(last, dict):
+        return False
+    if "failed" in last:
+        return last["failed"] is True
+    return last.get("outcome") == FAILED or (last.get("outcome") == SKIPPED and last.get("reason") == FAILED_BEFORE)
 
 
 def has_failed(last: dict[str, Any]) -> bool:
     """A record of the last automatic try (state[STATUS_KEY]) says that this update, or the handover's step in it,
     failed: a run by hand that gets past it settles that (cli.offer_what_is_left)."""
 
-    return (last.get("outcome") == FAILED or last.get("step_failed") is True
-            or (last.get("outcome") == SKIPPED and last.get("reason") == FAILED_BEFORE))
+    return failed_try(last) or last.get("step_failed") is True
 
 
 def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start: bool = False,
@@ -611,24 +623,32 @@ def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start
 
 
 def record(outcome: str, update: dict[str, Any], reason: str = "", detail: str = "", *,
-           step_failed: bool | None = None) -> None:
+           step_failed: bool | None = None, failed: bool | None = None) -> None:
     """The last automatic try in state.json: the Update Center says why an update waited.
 
     detail: what it words the reason with, in the forms of caramos_ota.handover ("/ 740", "/boot read-only", the names
     of held packages). It stays on this computer: the daily count sends the reason only (caramos_ota.stats).
 
     step_failed: whether the handover's step itself has failed in this release (failed_before). None: as the record
-    before this one says for the same release, so that a check in between does not forget it."""
+    before this one says for the same release, so that a check in between does not forget it.
+
+    failed: whether the last try that ran of this update failed (failed_before); a run by hand that gets past it says
+    False (cli.offer_what_is_left). None: True for FAILED, False for DONE, else as the record before this one says for
+    the same update, so that no skip in between, whatever its reason, forgets it."""
 
     from .state import load_state, save_state
 
     state = load_state()
     release = _release(update)
+    key = update_key(update)
+    last = state.get(STATUS_KEY)
     if step_failed is None:
-        last = state.get(STATUS_KEY)
         step_failed = isinstance(last, dict) and last.get("release") == release and last.get("step_failed") is True
-    state[STATUS_KEY] = {"at": now_iso(), "outcome": outcome, "reason": reason, "update": update_key(update),
-                         "release": release, "detail": detail, "step_failed": step_failed}
+    if failed is None:
+        failed = outcome == FAILED or (outcome != DONE and isinstance(last, dict) and last.get("update") == key
+                                       and failed_try(last))
+    state[STATUS_KEY] = {"at": now_iso(), "outcome": outcome, "reason": reason, "update": key,
+                         "release": release, "detail": detail, "step_failed": step_failed, "failed": failed}
     save_state(state)
 
 
@@ -1050,7 +1070,7 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
         # The other steps ran and one waits: neither a failure nor a finished update. The try is recorded for what
         # state.json offers now (the engine detected it again), so that the Update Center finds why it waits.
         reason, detail = pending_wait(load_state())
-        record(SKIPPED, _offered_now() or update, reason, detail, step_failed=False)
+        record(SKIPPED, _offered_now() or update, reason, detail, step_failed=False, failed=False)
         _keep_count_or_clear()
         retry = reason in RETRY and not at_start
         log_info(f"{who} to {update.get('release')}: part of it waits ({reason or 'no reason known'}); "
@@ -1165,9 +1185,10 @@ def _tell(result: dict[str, Any], failure: str = "") -> None:
 
 def _step_waits(update: dict[str, Any], reason: str, detail: str) -> int:
     """Only the handover's step is left, or may run, and it waits: nothing starts, now or at the next start (a begun
-    one keeps its count of starts: _keep_count_or_clear)."""
+    one keeps its count of starts: _keep_count_or_clear). Nothing failed in this try: an error before it was a passing
+    one, as the step that failed itself is not asked again (failed_before)."""
 
-    record(SKIPPED, update, reason, detail)
+    record(SKIPPED, update, reason, detail, failed=False)
     _keep_count_or_clear()
     retry = reason in RETRY
     log_info(f"Automatic update to {update.get('release')} waits: {reason} ({detail or 'the handover'}); "

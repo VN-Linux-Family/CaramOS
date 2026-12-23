@@ -9,6 +9,7 @@ import importlib.util
 import io
 import json
 import shutil
+import subprocess
 import tempfile
 import unittest
 import unittest.mock
@@ -136,11 +137,42 @@ class LoaderTests(unittest.TestCase):
         with self.assertRaises(dataclasses.FrozenInstanceError):
             packages.versions = {}  # type: ignore[misc]
 
-    def test_desktop_packages_follow_the_engine(self) -> None:
+    def test_desktop_packages_follow_the_release_number(self) -> None:
+        """The limit is the release of the installed caramos-ota, whatever the Debian revision (review R3)."""
+
         packages = load(self.write(good()))
-        self.assertEqual(listed(packages, "caramos-branding", "1.7.0~test5-0caramos1"), "1.7.0~test5-0caramos1")
-        self.assertEqual(listed(packages, "caramos-desktop-xfce", "1.7.0.1-0caramos1"), "1.7.0.1-0caramos1")
-        self.assertEqual(listed(packages, "fcitx5", "1.7.0-0caramos1"), "5.1.7-1ubuntu1+caramos2")
+        for name in DESKTOP:
+            self.assertEqual(listed(packages, name, "1.7.0-0caramos1"), "1.7.0+")
+            self.assertEqual(listed(packages, name, "1.7.0-0caramos2"), "1.7.0+")
+            self.assertEqual(listed(packages, name, "1.7.0.1-0caramos1"), "1.7.0.1+")
+            self.assertEqual(listed(packages, name, "1.7.0~test5-0caramos1"), "1.7.0~test5+")
+            self.assertEqual(listed(packages, name, "1.7.0"), "1.7.0+", "without a revision")
+            self.assertIsNone(listed(packages, name, ""), "caramos-ota is not installed")
+        self.assertEqual(listed(packages, "fcitx5", "1.7.0-0caramos1"), "5.1.7-1ubuntu1+caramos2",
+                         "a single package has a number of its own")
+
+    def test_dpkg_reads_the_limit_as_the_whole_release(self) -> None:
+        packages = load(self.write(good()))
+        for engine, version, allowed in (
+            ("1.7.0-0caramos1", "1.7.0~test6-0caramos1", True),
+            ("1.7.0-0caramos1", "1.7.0-0caramos1", True),
+            ("1.7.0-0caramos1", "1.7.0-0caramos2", True),
+            ("1.7.0-0caramos1", "1.7.0-0caramos99", True),
+            ("1.7.0-0caramos2", "1.7.0-0caramos1", True),
+            ("1.7.0-0caramos1", "1.7.0.1~test1-0caramos1", False),
+            ("1.7.0-0caramos1", "1.7.0.1-0caramos1", False),
+            ("1.7.0-0caramos1", "1.7.1-0caramos1", False),
+            ("1.7.0~test5-0caramos1", "1.7.0~test5-0caramos1", True),
+            ("1.7.0~test5-0caramos1", "1.7.0~test5-0caramos9", True),
+            ("1.7.0~test5-0caramos1", "1.7.0~test6-0caramos1", False),
+            ("1.7.0~test5-0caramos1", "1.7.0~test50-0caramos1", False),
+            ("1.7.0~test5-0caramos1", "1.7.0-0caramos1", False),
+        ):
+            with self.subTest(engine=engine, version=version):
+                limit = listed(packages, "caramos-branding", engine)
+                result = subprocess.run(["dpkg", "--compare-versions", version, "le", limit], capture_output=True,
+                                        text=True, check=False)
+                self.assertEqual((result.returncode, result.stderr), (0 if allowed else 1, ""))
 
     def test_an_unlisted_package_has_no_version(self) -> None:
         packages = load(self.write(good()))

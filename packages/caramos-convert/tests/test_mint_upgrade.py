@@ -570,6 +570,16 @@ class FailureTests(StageCase):
         computer.write("/var/lib/caramos/converting", "{")
         return computer
 
+    def test_unreadable_after_the_stage(self) -> None:
+        """Every package of Mint is new by then, but only the list that is aside is left to ask: the new plan finds nothing to
+        bring, and the next try with a network ends the conversion."""
+        for where in ("stage-caramos", "after-apt"):
+            with self.subTest(cut=where):
+                computer = self.broken(where)
+                self.assertEqual((computer.run("--boot"), computer.result()["code"]), (4, "half"))
+                self.assertEqual(computer.run(), 0)
+                self.assert_converted(computer)
+
     def test_new_plan_that_fails(self) -> None:
         """Half a plan is none: CaramOS's packages do not come on a Mint below 22.3, whatever went wrong on the way."""
         def no(*_: object) -> dict:

@@ -141,10 +141,11 @@ def changed_files(root: Path) -> list[str]:
 
 
 def begin_again(view: View, broken: Journal, root: Path) -> bool:
-    """renew(), for the stage `caramos`. Not on a computer below 22.3, whatever plan the view has: that one goes through
-    the stage `mint` first, for which mint_upgrade.again() makes the journal."""
+    """renew(), for the stage `caramos`. Not on a computer below 22.3, whatever plan the view has, and not on one with the
+    list of an older Mint aside, which can say 22.3 and have old packages: both go through the stage `mint` first, for
+    which mint_upgrade.again() makes the journal."""
     release = support.release(root)[0]
-    if release != MINT_RELEASE:
+    if release != MINT_RELEASE or sources.older_mint(root):
         log.error("this is a Linux Mint %s, on which CaramOS's packages cannot come", release)
         return False
     return renew(view, broken, root)

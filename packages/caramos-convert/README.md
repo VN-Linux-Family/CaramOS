@@ -72,9 +72,11 @@ sách kho mới, gói nào phải thêm, gói nào phải gỡ. Chương trình 
 riêng, cần mạng giữa chừng, và bước nào lỗi thì nó lặng lẽ bỏ qua.
 
 - Kế hoạch được lập trước khi hỏi người dùng, rồi nằm luôn trong nhật ký chuyển đổi. Đừng lập lại giữa chừng: lúc đó máy
-  có thể đã tự nhận là 22.3, mà dữ liệu của Mint không có đường đi từ 22.3. Chỉ khi nhật ký hỏng, và máy chưa lên 22.3,
-  thì mới phải lập kế hoạch mới (`again`). Khi đó không ai biết máy lúc đầu ra sao, nên lỗi thì kết quả là `half`, không
-  bao giờ là `undone`. Chưa lập được kế hoạch mới thì cũng dừng ở `half`: gói của CaramOS không bao giờ lên máy dưới 22.3.
+  có thể đã tự nhận là 22.3, mà dữ liệu của Mint không có đường đi từ 22.3. Chỉ khi nhật ký hỏng, mà máy
+  chưa lên 22.3 hoặc danh sách kho cũ của Mint đã được cất đi, thì mới phải lập kế hoạch mới (`again`), tính từ bản Mint
+  ghi trong danh sách cũ đó. Khi đó không ai biết máy lúc đầu ra sao, nên lỗi thì kết quả là `half`, không bao giờ là
+  `undone`. Chưa lập được kế hoạch mới thì cũng dừng ở `half`: gói của CaramOS không bao giờ lên máy dưới 22.3, kể cả máy
+  đã tự nhận là 22.3 mà các gói khác của Mint còn cũ.
 - Mọi gói, của Mint lẫn của CaramOS, đều được tải về trước thay đổi đầu tiên.
 - Chỉ gỡ những gói người dùng đã được báo trước: gói trong danh sách `removals` của Mint, và phần cũ của chính những gói
   đang nâng cấp, như `libcscreensaver0` mà Cinnamon 6.6 không cho ở chung. Gói nào một chương trình khác trên máy còn cần

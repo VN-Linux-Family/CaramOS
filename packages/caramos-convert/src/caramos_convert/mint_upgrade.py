@@ -39,7 +39,8 @@ from .view import MINT_LISTS, View, ViewError, without_credentials
 log = logging.getLogger("caramos_convert")
 
 CODENAME = "zena"
-# The releases before it, all of which can be converted. Data that leads to one of them is older than 22.3.
+# The releases before it, all of which can be converted. Data that leads to one of them is older than 22.3, and so is data
+# without a folder for one of them, until a later Mint leaves that folder out: look at _plan() when CODENAME changes.
 BEFORE = ("wilma", "xia", "zara")
 DATA = "mint-upgrade-info"
 NEEDED = ("base-files", "mint-info-cinnamon", "mint-info-xfce", "cinnamon")
@@ -145,9 +146,11 @@ def _plan(view: View, codename: str) -> MintUpgrade:
 
 
 def again(view: View, broken: Journal, root: Path) -> None:
-    """Make the plan anew, and with it the journal, for a computer below 22.3 whose journal cannot be read. Mint's lists may
-    be aside by now, which only that journal knew: without one of them nobody finds Mint's data. The view is ready to fetch
-    afterwards. ViewError or MintUpgradeError when there is no new journal: then nothing can go on.
+    """Make the plan anew, and with it the journal, for a computer whose journal cannot be read and which is below 22.3 or
+    had this stage begun. Mint's lists may be aside by now, which only that journal knew: without one of them nobody finds
+    Mint's data. The older release is the one of that list: the repair below can already make a 22.3 of a computer whose
+    other packages are still old. The view is ready to fetch afterwards. ViewError or MintUpgradeError when there is no new
+    journal: then nothing can go on.
 
     This plan never leads to `undone` (`before` is empty): packages can have changed before it, and the list that is in
     place now can be Mint's new one."""
@@ -157,9 +160,12 @@ def again(view: View, broken: Journal, root: Path) -> None:
         replace_file(ours, _read(aside[0]), folder=None)
     view.prepare(release=view.release)
     view.update()
+    before = [name for name in BEFORE if re.search(rf"\b{name}\b", sources.older_mint(root))]
+    codename = before[0] if before else support.release(root)[1]
     install.repair(view, root)
-    use(view, replace(plan(view, support.release(root)[1]), before=""))
+    use(view, replace(plan(view, codename), before=""))
     if not install.renew(view, broken, root):
+        use(view, None)
         raise ViewError("no new journal")
 
 

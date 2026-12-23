@@ -31,7 +31,7 @@ import time
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
-from . import checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, stopping, support, texts, timeshift
+from . import checks, cli, dialogue, finish, install, journal, locks, mint_upgrade, sources, stopping, support, texts, timeshift
 from .boot_guard import BootGuard
 from .checks import Offer
 from .finish import CACHE, result
@@ -391,7 +391,7 @@ class Engine:
         mint_upgrade.use(self.view, MintUpgrade.of(made.upgrade) if made.stage == MINT_STAGE else None)
         with stopping.at_once():
             try:
-                if made.names or self.view.release == MINT:
+                if made.names or self.view.release == MINT and not sources.older_mint(self.root):
                     self.view.prepare(release=self.view.release)
                     self.view.update()
                 else:

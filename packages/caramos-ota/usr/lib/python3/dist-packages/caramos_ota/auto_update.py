@@ -812,6 +812,39 @@ def _waiting_update(at_start: bool):
     return state, update, release_info, plan
 
 
+def _offered_now() -> dict[str, Any] | None:
+    """The update that state.json offers now."""
+
+    from .state import load_state
+
+    offered = load_state().get("available_update")
+    return offered if isinstance(offered, dict) else None
+
+
+def _result(outcome: str, code: int, output: str, update: dict[str, Any], plan, release_info, started_at: str, *,
+            restart: bool, waiting: bool = False) -> dict[str, Any]:
+    """The result for the users' notifiers (write_result). waiting: part of the update waits (EXIT_PENDING); only
+    written with a restart to tell."""
+
+    result = {
+        "schema": 1,
+        "id": f"{datetime.now():%Y%m%d%H%M%S}-{uuid.uuid4().hex[:8]}",
+        "outcome": outcome,
+        "started_at": started_at,
+        "finished_at": now_iso(),
+        "exit_code": code,
+        "from_version": release_info.version,
+        "to_version": update.get("release") or plan.target_version,
+        "restart": restart,
+        "update": update,
+        "update_key": update_key(update),
+        "output": output[-OUTPUT_LIMIT:],
+    }
+    if waiting:
+        result["waiting"] = True
+    return result
+
+
 def install(update: dict[str, Any], plan, release_info, *, at_start: bool = False) -> int:
     """Install the waiting update (run(), boot_run()): the result for the users, the try in state.json."""
 
@@ -854,13 +887,20 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
         log_info("Automatic update waits: another program is installing software; trying again in 15 minutes")
         return EXIT_RETRY
     if code == EXIT_PENDING:
-        # The other steps ran and one waits: neither a failure nor a finished update, so nothing for the users.
+        # The other steps ran and one waits: neither a failure nor a finished update. The try is recorded for what
+        # state.json offers now (the engine detected it again), so that the Update Center finds why it waits.
         reason = pending_reason()
-        record(SKIPPED, update, reason)
+        record(SKIPPED, _offered_now() or update, reason)
         clear_boot_flag()
         retry = reason in RETRY and not at_start
         log_info(f"{who} to {update.get('release')}: part of it waits ({reason or 'no reason known'}); "
                  + ("trying again in 15 minutes" if retry else "the next daily check tries again"))
+        restart_after = reboot_marker()
+        if restart_after is not None and restart_after != restart_before:
+            # What did install needs a restart (a kernel, a library in use): the users are told, as part of an update.
+            write_result(_result(DONE, code, output, update, plan, release_info, started_at, restart=True,
+                                 waiting=True))
+            log_info(f"{who}: what installed needs a restart; the users are told")
         return EXIT_RETRY if retry else EXIT_OK
     if at_start and code == EXIT_LATER:
         record(SKIPPED, update, TIME_LIMIT)
@@ -873,20 +913,8 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
         return EXIT_OK
     restart_after = reboot_marker()
     outcome = DONE if code == 0 else FAILED
-    result = {
-        "schema": 1,
-        "id": f"{datetime.now():%Y%m%d%H%M%S}-{uuid.uuid4().hex[:8]}",
-        "outcome": outcome,
-        "started_at": started_at,
-        "finished_at": now_iso(),
-        "exit_code": code,
-        "from_version": release_info.version,
-        "to_version": update.get("release") or plan.target_version,
-        "restart": restart_after is not None and restart_after != restart_before,
-        "update": update,
-        "update_key": update_key(update),
-        "output": output[-OUTPUT_LIMIT:],
-    }
+    result = _result(outcome, code, output, update, plan, release_info, started_at,
+                     restart=restart_after is not None and restart_after != restart_before)
     write_result(result)
     record(outcome, update)
     # Installed or failed: no start has anything left to try (a failure waits for the Update Center).

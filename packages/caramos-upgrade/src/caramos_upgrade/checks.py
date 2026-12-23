@@ -33,7 +33,7 @@ KERNEL_BYTES, INITRD_BYTES = 16 * MIB, 175 * MIB
 LAB = Path("var/lib/caramos-ota/lab/state.json")
 VEYON_KEYS = Path("etc/veyon/keys")
 # What has to stay whatever apt thinks of it, beside Mint's own list.
-OURS = re.compile(r"caramos-.*|fcitx5|fcitx5-lotus|xfce4-caramos-plugin|veyon-.*")
+OURS = re.compile(r"caramos-.*|fcitx5|fcitx5-lotus|xfce4-caramos-plugin|veyon-.*|opensc(?:-pkcs11)?|printer-driver-captdriver|fastfetch")
 # What homes.py says of an account that stops here too: nobody could change a setting of such an account at its first login on
 # CaramOS 2, or its files cannot be read. The other codes are about the copy of the old look, which only caramos-convert makes.
 HOMES = (homes.FOREIGN_OWNER, homes.NOT_A_FOLDER, homes.READ_ONLY, homes.LOCKED, homes.NOT_WRITABLE, homes.UNREADABLE)
@@ -172,11 +172,34 @@ def _packages(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]
         found.add("solver")
         return
     important = {*mint.table()["important"], f"mint-meta-{edition}"}
+    chosen = _chosen(view.root, found.simulation.removals) - _replaced(view, found.simulation)
     unwanted = {*mint.removals(edition), *mint.table()["must_be_absent"]}
     lost = [name for name in found.simulation.removals if name not in unwanted and (name in important or OURS.fullmatch(name)
-            or BOOT.fullmatch(name) or name in left)]
+            or BOOT.fullmatch(name) or name in left or name in chosen)]
     if lost:
         found.add("removes", " ".join(lost))
+
+
+def _chosen(root: Path, names: Iterable[str]) -> set[str]:
+    """Those that somebody has asked for, and that no other package has brought. Not a library, whose name changes with its
+    version: what needed the old one is among the others."""
+    marks = base._word(root / "var/lib/apt/extended_states")
+    brought = set()
+    for stanza in marks.split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in stanza.splitlines() if ": " in line)
+        if fields.get("Auto-Installed") == "1":
+            name, architecture = fields.get("Package", ""), fields.get("Architecture", "")
+            brought.add(name if architecture in ("", "all", "amd64") else f"{name}:{architecture}")
+    return {name for name in names if name not in brought and not name.startswith("lib")}
+
+
+def _replaced(view: UpgradeView, simulation: Simulation) -> set[str]:
+    """What goes because a package that comes is the same thing under another name."""
+    if not simulation.removals:
+        return set()
+    coming = view.candidates([*simulation.installs, *simulation.upgrades])
+    return {word for fields in coming.values() for part in fields.get("Replaces", "").split(",") if (word := part.split(" (")[0].strip())
+            and word in fields.get("Provides", "")}
 
 
 def _without_target(view: UpgradeView, here: Iterable[str], then: dict[str, Known], found: Found) -> set[str]:

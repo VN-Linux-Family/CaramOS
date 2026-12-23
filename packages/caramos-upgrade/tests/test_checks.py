@@ -288,6 +288,42 @@ class PackageTests(CheckCase):
         self.machine.read_own_lists()
         self.assertEqual(self.found(), [("local-pkg", "from-a-file"), ("removes", "from-a-file")])
 
+    def test_removes_what_the_person_has_chosen(self) -> None:
+        """Mint and Ubuntu have it, in a version that does not fit. What came with something else goes without a word, and so
+        does what has another name now."""
+        names = ("tool", "helper", "renamed", "wine32:i386", "libthing")
+        for name in names:
+            self.machine.installed(name.partition(":")[0], architecture="i386" if ":" in name else "all")
+            self.machine.new[UBUNTU].add(name.partition(":")[0], "0.1")
+        self.machine.write("/etc/apt/apt.conf.d/98i386", 'APT::Architectures { "amd64"; "i386"; };\n')
+        self.machine.write("/var/lib/dpkg/arch", "amd64\ni386\n")
+        self.machine.write("/var/lib/apt/extended_states", "Package: helper\nArchitecture: amd64\nAuto-Installed: 1\n\n"
+                                                           "Package: tool\nArchitecture: i386\nAuto-Installed: 1\n")
+        self.machine.new[UBUNTU].add("new-name", fields="Provides: renamed\nReplaces: renamed (<< 2), other\nConflicts: renamed\n")
+        self.machine.new[MINT].add("cinnamon", "28", depends="new-name",
+                                   fields="Conflicts: tool, helper, wine32:i386, wine32, libthing\n")
+        result = self.examine()
+        self.assertEqual(set(result.simulation.removals), set(names))
+        self.assertEqual([(one.code, one.detail) for one in result.problems], [("removes", "tool wine32:i386")])
+
+    def test_what_mint_takes_away(self) -> None:
+        """Its own lists are no surprise, whoever has asked for the package."""
+        name = checks.mint.removals("cinnamon")[0]
+        self.machine.installed(name)
+        result = self.examine()
+        self.assertEqual((result.problems, result.simulation.removals), ([], (name,)))
+
+    def test_ours_and_mint_s_have_to_stay(self) -> None:
+        self.machine.installed("caramos-ky-so")
+        self.machine.installed("nemo")
+        for name in ("caramos-ky-so", "nemo"):
+            self.machine.new[PPA].add(name, "2")
+        self.machine.write("/var/lib/apt/extended_states", "".join(
+            f"Package: {name}\nArchitecture: amd64\nAuto-Installed: 1\n\n" for name in ("caramos-ky-so", "nemo")))
+        self.machine.new[MINT].add("cinnamon", "28", fields="Conflicts: caramos-ky-so, nemo\n")
+        [(code, names)] = self.found()
+        self.assertEqual((code, set(names.split())), ("removes", {"caramos-ky-so", "nemo"}))
+
     def test_veyon_stays(self) -> None:
         """apt would take it away with its old libraries, because nothing needs it."""
         self.machine.installed("libold")

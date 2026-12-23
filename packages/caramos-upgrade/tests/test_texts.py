@@ -68,7 +68,7 @@ class TextTests(unittest.TestCase):
         lines = texts.plan("vi", 6, 11, ("libfoo1", "old-tool", "x:i386"), 2_000_000_000, -5, False)
         self.assertEqual(lines[0], "11 gói lên bản mới, 6 gói cài thêm, 3 gói gỡ đi.")
         self.assertIn("không chiếm thêm chỗ", lines[1])
-        self.assertEqual(lines[2], "Các gói sẽ gỡ: old-tool.")
+        self.assertEqual(lines[2], "Các gói sẽ gỡ: old-tool, x:i386.")
         self.assertNotIn("Timeshift", lines[3])
         self.assertIn("Timeshift", texts.plan("vi", 1, 1, (), 1, 1, True)[-1])
 

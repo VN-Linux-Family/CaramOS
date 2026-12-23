@@ -148,7 +148,8 @@ PROBLEMS = {
         "held": "Các gói này đang bị giữ ở bản cũ nên chưa nâng được: {names}. Bạn chạy dòng lệnh dưới đây để bỏ giữ rồi "
                 "{again}.",
         "missing": "Kho phần mềm chưa có đủ gói cho CaramOS 2: còn thiếu {names}. Lát nữa bạn {again}.",
-        "removes": "Nâng lúc này thì máy mất phần mềm đang dùng: {names}. Nên máy chưa nâng.",
+        "removes": "Nâng lúc này thì máy mất phần mềm đang dùng: {names}. Không cần nữa thì bạn gỡ đi rồi {again}. Còn cần thì "
+                   "bạn chờ phần mềm đó ra bản cho CaramOS 2.",
         "solver": "Chưa tính được cách nâng máy này.",
         "disk": "Ổ chứa {folder} còn trống {free}, mà cần {needed} để tải về, chạy thử và cất bản sao hệ thống. Bạn dọn bớt "
                 "rồi {again}.",
@@ -186,7 +187,8 @@ PROBLEMS = {
         "held": "These packages are held at their old version, which stops the upgrade: {names}. Run the line below to "
                 "let them go, then {again}.",
         "missing": "The repositories do not have everything for CaramOS 2 yet. Missing: {names}. Later, {again}.",
-        "removes": "Upgrading now would take away software that you use: {names}. So it does not start.",
+        "removes": "Upgrading now would take away software that you use: {names}. If you no longer need it, remove it and "
+                   "{again}. If you do, wait until it comes for CaramOS 2.",
         "solver": "No way to upgrade this computer was found.",
         "disk": "The drive of {folder} has {free} free. {needed} is needed for the download, the trial run and the copy of "
                 "the system. Make room, then {again}.",
@@ -342,8 +344,8 @@ def problem(lang: str, code: str, detail: str) -> tuple[str, str, str]:
 def plan(lang: str, installs: int, upgrades: int, removals: tuple[str, ...], download: int, growth: int,
          timeshift: bool) -> list[str]:
     """What the upgrade would do, a line each. Of the packages that go the libraries are only counted: nobody knows their
-    names."""
-    shown = sorted(name for name in removals if not name.startswith("lib") and ":" not in name)
+    names. A program for the older 32-bit computers (`wine32:i386`) is a program."""
+    shown = sorted(name for name in removals if not name.startswith("lib"))
     more = {"download": size(lang, download), "growth": size(lang, growth)}
     lines = [word(lang, "plan", installs=installs, upgrades=upgrades, removals=len(removals)),
              word(lang, "download" if growth > 0 else "no-growth", **more)]

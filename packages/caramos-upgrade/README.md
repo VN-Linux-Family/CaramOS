@@ -78,7 +78,7 @@ tên đó.
 | `foreign-pkg` | gói từ kho người dùng tự thêm, mà không kho nào có cho bản mới | dừng |
 | `held` | gói bị giữ ở bản cũ | dừng |
 | `missing` | kho chưa có gói mà việc nâng không thể thiếu | dừng |
-| `removes` | nâng thì mất gói quan trọng của Mint, bộ khởi động GRUB, gói của CaramOS hoặc gói người dùng tự cài từ file | dừng |
+| `removes` | nâng thì mất gói quan trọng của Mint, bộ khởi động GRUB, gói của CaramOS, hoặc phần mềm người dùng tự cài | dừng |
 | `solver` | apt không tìm được cách nâng | dừng |
 | `disk`, `boot` | thiếu chỗ | dừng |
 | `dkms` | driver dựng riêng cho máy (DKMS) mà không ai mang tới bản cho nhân mới | dừng |

@@ -1,0 +1,218 @@
+"""A Linux Mint 22.3 in a folder whose apt-get, apt-mark and dpkg are a small stand-in, for the tests of the stage
+`caramos`: they need many installs, and those that fail in one certain way. The real ones have their tests beside them.
+
+The stand-in keeps to the rules of dpkg that the stage has to live with: a configuration file that is there stays as it
+is, one that a person deleted stays away until --force-confmiss, also when the package was removed long ago and only its
+configuration is left, and a package that is half there keeps `apt-get check` from being happy.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import unittest.mock
+from pathlib import Path
+
+import cuts
+import machines
+from harness import PATH
+
+from caramos_convert import install, journal, locks
+from caramos_convert.view import View
+
+PACKAGE_DIR = Path(__file__).resolve().parents[1]
+NAMES = ["caramos-desktop-cinnamon", "vlc"]
+OTA, COMMON = "caramos-ota", "caramos-settings-common"
+# With NAMES.
+BRINGS = [OTA, COMMON, "caramos-settings-cinnamon", "caramos-branding"]
+PARTS = "/etc/apt/sources.list.d"
+PPA_SOURCE, PPA_KEY = f"{PARTS}/caramos-ppa.sources", "/usr/share/keyrings/caramos-archive-keyring.gpg"
+LOTUS_SOURCE, LOTUS_KEY = f"{PARTS}/fcitx5-lotus.list", "/etc/apt/keyrings/fcitx5-lotus.gpg"
+# What each package brings of the four files.
+FILES = {OTA: {PPA_SOURCE: "the PPA\n", PPA_KEY: "key of the PPA\n"},
+         COMMON: {LOTUS_SOURCE: "Lotus\n", LOTUS_KEY: "key of Lotus\n"}}
+RELEASE, LEDGER = "/etc/caramos-release", "/var/lib/caramos-ota/migrations.json"
+PERSONS = {
+    f"{PARTS}/lotus.list": "deb [signed-by=/etc/apt/keyrings/lotus.gpg] https://fcitx5-lotus.pages.dev/apt/noble noble main\n",
+    LOTUS_KEY: "an older key of Lotus\n",
+    f"{PARTS}/caram-os.list": "deb http://ppa.launchpad.net/vietnamlinuxfamily/caram-os/ubuntu noble main\n",
+}
+INSTALLED, REMOVED = "install ok installed", "deinstall ok config-files"
+
+STAND_IN = """\
+#!/usr/bin/python3 -IS
+import json, os, sys
+
+base = os.environ["QA_COMPUTER"]
+root, status = f"{base}/root", f"{base}/root/var/lib/dpkg/status"
+with open(f"{base}/plan") as file:
+    plan = json.load(file)
+packages = {}
+with open(status) as file:
+    for stanza in file.read().split("\\n\\n"):
+        fields = dict(line.split(": ", 1) for line in stanza.splitlines())
+        if fields:
+            packages[fields["Package"]] = fields["Status"]
+before = dict(packages)
+program, words, names, options = os.path.basename(sys.argv[0]), iter(sys.argv[1:]), [], {}
+for word in words:
+    if word in ("-c", "-o"):
+        name, _, value = next(words).partition("=")
+        options[name] = value
+    elif word.startswith("--root="):
+        options["--root"] = word
+    elif word.startswith("-"):
+        options[word] = ""
+    else:
+        names.append(word)
+
+def there(path):
+    return os.path.lexists(root + path)
+
+def write(path, text):
+    os.makedirs(os.path.dirname(root + path), exist_ok=True)
+    with open(root + path, "w") as file:
+        file.write(text)
+
+def put(name, state):
+    for path, text in plan["files"].get(name, {}).items():
+        missed = name in before and options.get("DPkg::Options::") != "--force-confmiss"
+        if not path.startswith("/etc/") or not (there(path) or missed):
+            write(path, text)
+    packages[name] = state
+    if name == "caramos-settings-common" and state == "install ok installed" and not there(plan["ledger"]):
+        if not there(plan["release"]):
+            write(plan["ledger"], "seeded")
+            write(plan["release"], "1.7.0")
+
+try:
+    with open(f"{root}/var/lib/caramos/converting") as file:
+        stage = json.load(file).get("stage")
+except (FileNotFoundError, ValueError):
+    stage = None
+with open(f"{base}/calls", "a") as file:
+    file.write(json.dumps({
+        "command": [program, *sys.argv[1:]],
+        "names": names,
+        "options": options,
+        "environment": {name: os.environ.get(name) for name in ("DEBIAN_FRONTEND", "NEEDRESTART_SUSPEND", "LC_ALL")},
+        "stage": stage,
+        "accounts": there("/var/lib/caramos/accounts.json"),
+        "there": [path for path in plan["watched"] if there(path)],
+    }) + "\\n")
+code = 0
+if program == "dpkg" and not plan["stuck"]:
+    for name, state in before.items():
+        if state.split()[2] in ("unpacked", "half-configured"):
+            put(name, "install ok installed")
+elif program == "apt-mark":
+    code = plan["mark"]
+elif names == ["check"]:
+    whole = {state.split()[2] for state in packages.values()} <= {"installed", "config-files"}
+    code = 0 if whole and not plan["unmet"] else 100
+elif program == "apt-get" and "--fix-broken" not in options:
+    percent = [0, 50.4, 97.6]
+    if "--reinstall" not in options and plan["fail"]:
+        plan["fail"] -= 1
+        with open(f"{base}/plan", "w") as file:
+            json.dump(plan, file)
+        percent, code = percent[:2], 100
+        for name, state in plan["leaves"].items():
+            put(name, state)
+        print("E: Sub-process /usr/bin/dpkg returned an error code (1)", file=sys.stderr)
+    else:
+        for name in names[1:] if "--reinstall" in options else [*names[1:], *plan["brings"]]:
+            if packages.get(name) != "install ok installed" or "--reinstall" in options:
+                put(name, "install ok installed")
+    if "APT::Status-Fd" in options:
+        with open(int(options["APT::Status-Fd"]), "w") as file:
+            file.writelines(f"pmstatus:vlc:{number:.4f}:Unpacking\\n" for number in percent)
+if packages != before:
+    with open(f"{status}.new", "w") as file:
+        file.write("".join(f"Package: {name}\\nStatus: {state}\\nArchitecture: all\\nVersion: 1\\n\\n"
+                           for name, state in packages.items()))
+    os.replace(f"{status}.new", status)
+sys.exit(code)
+"""
+
+
+class Computer:
+    """`fail`: how many of the next installs fail. `leaves`: the packages that each of them leaves, with their status.
+    `stuck`: dpkg cannot configure them. `mark`: the exit status of apt-mark."""
+
+    def __init__(self, base: Path, *, person: bool = True, installed: dict[str, str] | None = None, fail: int = 0,
+                 leaves: dict[str, str] | None = None, stuck: bool = False, mark: int = 0) -> None:
+        self.base, self.root = base, base / "root"
+        self.view = View(self.root, self.root / "var/cache/caramos-convert")
+        self.progress: list[tuple[int, int]] = []
+        self.root.mkdir(parents=True)
+        machines.mint(self.root)
+        self.write("/etc/passwd", "root:x:0:0::/root:/bin/sh\nlan:x:1000:1000:Lan:/home/lan:/bin/bash\n")
+        (self.root / "home/lan").mkdir(parents=True)
+        self.write(f"{PARTS}/official-package-repositories.list", "deb http://packages.linuxmint.com zena main\n")
+        for name in ("etc/apt/keyrings", "usr/share/keyrings", "var/cache", "var/lib/dpkg"):
+            (self.root / name).mkdir(parents=True, exist_ok=True)
+        (self.root / locks.DPKG_LOCK).touch(mode=0o640)
+        for file in (PACKAGE_DIR / "apt").iterdir():
+            self.write(f"/usr/share/caramos-convert/apt/{file.name}", file.read_bytes())
+        for path, text in PERSONS.items() if person else ():
+            self.write(path, text)
+        self.packages({"mint-info-cinnamon": INSTALLED, "cinnamon": INSTALLED} | (installed or {}))
+        self.watched = [*PERSONS, PPA_SOURCE, PPA_KEY, LOTUS_SOURCE, RELEASE, LEDGER]
+        self.plan(fail=fail, leaves=leaves or {}, stuck=stuck, mark=mark, files=FILES, brings=BRINGS, unmet=False,
+                  release=RELEASE, ledger=LEDGER, watched=self.watched)
+        (base / "bin").mkdir()
+        for name in ("apt-get", "apt-mark", "dpkg"):
+            program = base / "bin" / name
+            program.write_text(STAND_IN, encoding="utf-8")
+            program.chmod(0o755)
+        self.environment = {"PATH": f"{base}/bin:{PATH}", "QA_COMPUTER": str(base)}
+
+    def write(self, path: str, content: str | bytes) -> None:
+        target = self.root / path.lstrip("/")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content if isinstance(content, bytes) else content.encode())
+
+    def read(self, path: str) -> str | None:
+        target = self.root / path.lstrip("/")
+        return target.read_text(encoding="utf-8") if target.exists() else None
+
+    def plan(self, **changes: object) -> None:
+        path = self.base / "plan"
+        plan = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        path.write_text(json.dumps(plan | changes), encoding="utf-8")
+
+    def packages(self, states: dict[str, str]) -> None:
+        """dpkg's status, instead of the one that is there."""
+        self.write("/var/lib/dpkg/status", "".join(
+            f"Package: {name}\nStatus: {state}\nArchitecture: all\nVersion: 1\n\n" for name, state in states.items()))
+
+    def states(self) -> dict[str, str]:
+        text = self.read("/var/lib/dpkg/status")
+        return dict(re.findall(r"^Package: (.*)\nStatus: \S+ \S+ (.*)$", text, re.MULTILINE))
+
+    def convert(self, edition: str = "cinnamon") -> str:
+        """The stage as the engine calls it: with a new journal, or with the one that is there."""
+        with unittest.mock.patch.dict(os.environ, self.environment):
+            found = journal.read(self.root) or install.begin(self.view, NAMES, edition, self.root)
+            return install.stage_caramos(self.view, found, self.root, self.bar)
+
+    def bar(self, done: int, whole: int) -> None:
+        self.progress.append((done, whole))
+
+    def calls(self) -> list[dict]:
+        """What apt and dpkg were called for since the last time, apart from questions."""
+        path = self.base / "calls"
+        found = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+        path.unlink(missing_ok=True)
+        return [call for call in found if call["names"] != ["check"]]
+
+    def tree(self) -> dict[str, tuple[str, int, bytes | str]]:
+        """Every path of the computer apart from our cache."""
+        return cuts.tree(self.root, "var/cache/")
+
+    def outcome(self) -> dict[str, tuple[str, bytes | str]]:
+        """The same without what is another one in every run: the times."""
+        return {name: (mode, re.sub(rb'"recorded_at": ".*"', b"", content) if isinstance(content, bytes) else content)
+                for name, (mode, _, content) in self.tree().items()}

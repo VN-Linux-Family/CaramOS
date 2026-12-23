@@ -167,7 +167,7 @@ def restore(session: Session, saved: Path, *, ident: str, again: bool = False, r
     for name, place in (("spices", convert.SPICES), ("panel", convert.PANEL)):
         swap(saved / name, session.config_home / place, lambda old, new: convert._copy(old, new, check_time))
     input_method.give_back(session, saved, _typed_with(saved))
-    input_method._write(session.home / convert.MINT_LOOK, MINT_LOOK_TEXT)
+    input_method.write(session.home / convert.MINT_LOOK, MINT_LOOK_TEXT)
 
 
 def _mints_values(session: Session, held: set[str], root: Path, check_time: Callable[[], None]) -> dict[str, str]:

@@ -67,7 +67,20 @@ class InFront(base.WindowCase):
             controller.handle({"type": "looking"})
             controller.handle(OFFER)
             controller.handle({"type": "progress", "stage": "fetch", "done": 1, "total": 100})
+            self.assertEqual(present.call_count, 1)
+
+    def test_converted_comes_to_the_front_once(self) -> None:
+        """Mint's Update Manager opened over it and hid "Khởi động lại" (Task 11, W13)."""
+        failed = {"type": "result", "ok": False, "code": "half", "detail": "", "way_back": ""}
+        controller, _ = self.make()
+        with mock.patch.object(controller.window, "present") as present:
+            controller.handle({"type": "progress", "stage": "caramos", "done": 1, "total": 100})
+            controller.handle(failed)
+            self.assertEqual(present.call_count, 0)
             controller.handle(CONVERTED)
+            self.assertEqual(present.call_count, 1)
+            controller.handle(CONVERTED)
+            controller.press("restart-later")
             self.assertEqual(present.call_count, 1)
 
     def test_question_stays_on_the_screen(self) -> None:

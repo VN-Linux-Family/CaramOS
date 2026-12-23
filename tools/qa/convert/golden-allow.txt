@@ -101,12 +101,12 @@ packages:qt6-*  # another state of Ubuntu's updates; the system update brings it
 packages:libqt6*  # another state of Ubuntu's updates; the system update brings it
 files:/etc/ssl/certs/*  # another state of Ubuntu's updates; the system update brings it
 files:/etc/ca-certificates.conf*  # another state of Ubuntu's updates; the system update brings it
-packages:fcitx5  # the computer had Ubuntu's Fcitx 5 before; CaramOS's build of it comes with the next system update (qa-runs/phase-3.md, W14)
-packages:fcitx5-data  # the computer had Ubuntu's Fcitx 5 before; CaramOS's build of it comes with the next system update (qa-runs/phase-3.md, W14)
-packages:fcitx5-modules  # the computer had Ubuntu's Fcitx 5 before; CaramOS's build of it comes with the next system update (qa-runs/phase-3.md, W14)
-packages:libfcitx5config6  # the computer had Ubuntu's Fcitx 5 before; CaramOS's build of it comes with the next system update (qa-runs/phase-3.md, W14)
-packages:libfcitx5core7  # the computer had Ubuntu's Fcitx 5 before; CaramOS's build of it comes with the next system update (qa-runs/phase-3.md, W14)
-packages:libfcitx5utils2  # the computer had Ubuntu's Fcitx 5 before; CaramOS's build of it comes with the next system update (qa-runs/phase-3.md, W14)
+packages:fcitx5  # the computer had Ubuntu's Fcitx 5 before; caramos-ota's own check brings CaramOS's build, usually within a day (qa-runs/phase-3.md, W14)
+packages:fcitx5-data  # the computer had Ubuntu's Fcitx 5 before; caramos-ota's own check brings CaramOS's build, usually within a day (qa-runs/phase-3.md, W14)
+packages:fcitx5-modules  # the computer had Ubuntu's Fcitx 5 before; caramos-ota's own check brings CaramOS's build, usually within a day (qa-runs/phase-3.md, W14)
+packages:libfcitx5config6  # the computer had Ubuntu's Fcitx 5 before; caramos-ota's own check brings CaramOS's build, usually within a day (qa-runs/phase-3.md, W14)
+packages:libfcitx5core7  # the computer had Ubuntu's Fcitx 5 before; caramos-ota's own check brings CaramOS's build, usually within a day (qa-runs/phase-3.md, W14)
+packages:libfcitx5utils2  # the computer had Ubuntu's Fcitx 5 before; caramos-ota's own check brings CaramOS's build, usually within a day (qa-runs/phase-3.md, W14)
 
 # App Center comes with caramos-ota's daily check; in the ISO it is there from the start
 packages:caramos-app-center  # App Center is in the ISO; a converted computer gets it from caramos-ota's first check
@@ -146,6 +146,20 @@ files:moi:*  # an account that only one of the two machines has
 stamp:moi:*  # an account that only one of the two machines has
 files:/etc/systemd/system/multi-user.target.wants/fcitx5-lotus-server@*.service  # one unit for each account; the machines have other accounts
 stamp:caram:*  # a converted account has the id of its conversion and Xfce's step in it
+dconf:caram:/desktop/ibus/general/*  # written by a program that the person used in one of the two
+dconf:caram:/org/gnome/evolution-data-server/migrated  # written by a program that the person used in one of the two
+dconf:caram:/org/nemo/window-state/*  # written by a program that the person used in one of the two
+dconf:caram:/org/x/warpinator/preferences/connect-id  # written by a program that the person used in one of the two
+files:caram:~/.config/autostart  # the person's own: a login entry of theirs, a switched-off one, and the program that opens PDF files
+files:caram:~/.config/autostart/*  # the person's own: a login entry of theirs, a switched-off one, and the program that opens PDF files
+files:caram:~/.config/mimeapps.list  # the person's own: a login entry of theirs, a switched-off one, and the program that opens PDF files
+files:caram:~/.config/fcitx5/profile  # the same content; Fcitx wrote its comments into it
+
+# Comes with 3 T11b: the look of a converted account. It is to be asked "Chọn giao diện quen thuộc" too, and to start as the
+# first account of an ISO does (decided on 23/12/2026); T11b takes out the lines that it makes equal. Until then these lines
+# make the comparison blind: a rule allows its key with any value, so W4 come back (the panel where the person had it, or
+# without CaramOS's applets) would pass here. As long as they are here, compare these keys of the converted account with an
+# account of the ISO that was made without the mark ~/.config/caramos/look/first-run.
 dconf:caram:/org/cinnamon/desktop/background/picture-uri  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
 dconf:caram:/org/cinnamon/desktop/interface/cursor-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
 dconf:caram:/org/cinnamon/desktop/interface/gtk-theme  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
@@ -174,13 +188,7 @@ files:caram:~/.config/cinnamon/spices/Cinnamenu@json/0.json  # the first account
 files:caram:~/.config/cinnamon/spices/calendar@cinnamon.org/7.json  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
 files:caram:~/.config/cinnamon/spices/grouped-window-list@cinnamon.org/1.json  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
 files:caram:~/.config/cinnamon/spices/cornerbar@cinnamon.org*  # the first account of an ISO starts in CaramOS's new look (first-run); a converted account gets the look of the packages' defaults
-dconf:caram:/desktop/ibus/general/*  # written by a program that the person used in one of the two
-dconf:caram:/org/gnome/evolution-data-server/migrated  # written by a program that the person used in one of the two
+
+# As blind, for what CaramOS sets in the file manager and the text editor: look at the values of these two by hand.
 dconf:caram:/org/nemo/preferences/*  # written by a program that the person used in one of the two
-dconf:caram:/org/nemo/window-state/*  # written by a program that the person used in one of the two
 dconf:caram:/org/x/editor/*  # written by a program that the person used in one of the two
-dconf:caram:/org/x/warpinator/preferences/connect-id  # written by a program that the person used in one of the two
-files:caram:~/.config/autostart  # the person's own: a login entry of theirs, a switched-off one, and the program that opens PDF files
-files:caram:~/.config/autostart/*  # the person's own: a login entry of theirs, a switched-off one, and the program that opens PDF files
-files:caram:~/.config/mimeapps.list  # the person's own: a login entry of theirs, a switched-off one, and the program that opens PDF files
-files:caram:~/.config/fcitx5/profile  # the same content; Fcitx wrote its comments into it

@@ -1163,9 +1163,19 @@ class InputMethodTests(RestoreCase):
                                                   *(".config/autostart/" + name for name in ENTRIES)))
 
     def test_fcitx5_unikey_person_gets_unikey_back(self) -> None:
+        # The settings window of Fcitx writes `config`; who never opened it has none.
+        config = {".config/fcitx5/config": "[Hotkey/TriggerKeys]\n0=Control+space\n"}
+        profile = {".config/fcitx5/profile": fcitx5_profile("keyboard-us", "unikey", default="unikey")}
+        for files in (profile, config | profile, {}):
+            with self.subTest(files=list(files)):
+                self.fresh_home()
+                self.fcitx5_unikey_back(files)
+
+    def fcitx5_unikey_back(self, files: dict[str, str]) -> None:
         self.mint_account()
+        for name, text in files.items():
+            self.home_file(name, text)
         self.home_file(".xinputrc", XINPUTRC.format("fcitx5"))
-        self.home_file(".config/fcitx5/profile", fcitx5_profile("keyboard-us", "unikey", default="unikey"))
         self.home_file(".config/fcitx5/conf/unikey.conf", "InputMethod=VNI\n")
         first_day = self.first_day()
         before = contents(self.home, *self.LEFT)
@@ -1177,9 +1187,15 @@ class InputMethodTests(RestoreCase):
             self.assertEqual(first_day[0], self.display_manager_login(), number)
             self.assertEqual(first_day[1], self.daemons(), number)
             self.assert_done()
-            # Fcitx starts as it did; CaramOS's program, which writes Lotus into the profile, does not.
-            self.assertEqual({name: line for name, line in first_day[2].items() if name != ENTRIES[0]},
-                             self.login_entries())
+            # Fcitx's own entry is the one that starts, and it runs CaramOS's program, which would write Lotus and its
+            # keys into the home. For this account it starts Fcitx as it is.
+            entries = self.login_entries()
+            self.assertEqual({name: line for name, line in first_day[2].items() if name != ENTRIES[0]}, entries)
+            home = contents(self.home)
+            Path(self.environ["DAEMONS"]).unlink(missing_ok=True)
+            self.start_entry(entries[ENTRIES[1]])
+            self.assertEqual(["fcitx5 -d --replace"], self.daemons())
+            self.assertEqual(home, contents(self.home), number)
         hidden = ".config/autostart/" + ENTRIES[0]
         self.assertEqual(before, contents(self.home, *self.LEFT, hidden, ".config/autostart"))
         self.assertEqual([ENTRIES[0]], os.listdir(self.home / ".config/autostart"))

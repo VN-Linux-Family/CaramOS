@@ -6,7 +6,7 @@ Ghi lại các lần chạy test của GĐ3 theo [qa.md](../qa.md), trên máy �
 
 ### Chạy bằng gì
 
-- Bản dựng thử `1.7.0~test11` tới `~test29` của `caramos-desktop` và `caramos-ota`, dựng từ một nhánh gộp cục bộ: nhánh `caramos-1.7-packages` cùng các nhánh đang mở của GĐ3 lúc đó. Bản cuối, `~test29`, có mọi chỗ sửa kể bên dưới và nhánh chung tới `22ec55b8`.
+- Bản dựng thử `1.7.0~test11` tới `~test29` của `caramos-desktop` và `caramos-ota`, dựng từ một nhánh gộp cục bộ: nhánh `caramos-1.7-packages` cùng các nhánh đang mở của GĐ3 lúc đó. Bản cuối, `~test29`, có nhánh chung tới `22ec55b8` và mọi chỗ sửa kể bên dưới, trừ W13 và W17: hai lỗi này được sửa sau review, chưa chạy lại trên máy.
 - Kho apt có ký, đặt ngay trong phòng máy, đóng vai PPA thử. Chìa ký tạo tại chỗ, chỉ dùng cho lần chạy này. `caramos-convert` không phải sửa gì: nó đọc thêm nguồn trong `/etc/caramos-convert.d/`. PPA chính vẫn được đọc bên cạnh.
 - Máy ảo 4 GB RAM, 2 CPU. `seed-person.sh` cho mỗi máy một người dùng đã chỉnh giao diện, có app, PPA, Flatpak và tài liệu riêng.
 - Giờ dưới đây là giờ trong máy ảo. Máy chủ lúc đó còn chạy nhiều việc khác, nên số phút là số của một máy chậm.
@@ -26,7 +26,7 @@ Ghi lại các lần chạy test của GĐ3 theo [qa.md](../qa.md), trên máy �
 | 6 | Đường lùi 2, Timeshift | **Đạt** từ màn hình chữ trên 22.0: về đúng Linux Mint 22, làm "Phần cuối" thì giao diện cũ trở lại. |
 | 6 | Đường lùi 3, gỡ gói | **Đạt** trên 22.3 Cinnamon và trên máy từ 22.1 Xfce. `apt update` sạch, máy là Linux Mint 22.3 và vẫn nhận bản cập nhật. |
 | 7 | Thư mục nhà mã hóa (ecryptfs), hai tài khoản cùng đăng nhập | **Đạt.** Tài khoản mã hóa đăng xuất giữa lúc cài; lần đăng nhập sau mở được thư mục, được chuyển, bản cất nằm trong thư mục mã hóa. |
-| 8 | Bộ gõ: Bamboo (IBus), Unikey (Fcitx 5) | **Đạt.** Trước khi chuyển, cả hai gõ "Tiếng Việt" trong chương trình GTK, Qt, Chrome và terminal. Trước khi khởi động lại vẫn gõ bằng bộ gõ cũ, sau đó gõ bằng Lotus. Lấy lại giao diện Mint thì Bamboo trở lại. |
+| 8 | Bộ gõ: Bamboo (IBus), Unikey (Fcitx 5) | **Đạt một phần.** Trước khi chuyển, cả hai gõ "Tiếng Việt" trong chương trình GTK, Qt, Chrome và terminal. Trước khi khởi động lại vẫn gõ bằng bộ gõ cũ, sau đó gõ bằng Lotus. Lấy lại giao diện Mint thì Bamboo trở lại. Chưa xem hai đường về còn lại: tài khoản Unikey, và tài khoản trước đó không có bộ gõ nào ([3 T11b](#làm-tiếp-trong-3-t11b)). |
 
 Nhân Linux của máy từ 22.0, 22.1 và 22.2 giữ nguyên; `dpkg` và `apt` sạch ở mọi máy. Số phút và dung lượng không nằm sẵn trong câu chữ của cửa sổ (cửa sổ hỏi `apt`), nên không có câu nào phải sửa.
 
@@ -35,6 +35,10 @@ Các trường hợp nhỏ cũng đạt: "Để sau" không đổi gì trên má
 ### So với máy cài từ ISO
 
 Máy 22.3 Cinnamon đã chuyển được so với một máy cài từ ISO 1.7, cùng bản gói. Có 1105 khác biệt; mỗi loại có một dòng lý do trong [golden-allow.txt](../../../tools/qa/convert/golden-allow.txt), không còn khác biệt nào chưa giải thích được. Mới so Cinnamon, chưa so Xfce.
+
+Khác biệt lớn nhất mà người dùng nhìn thấy: tài khoản vừa chuyển mở ra với giao diện sáng mặc định của gói và không được hỏi "Chọn giao diện quen thuộc". Tài khoản đầu tiên của máy cài từ ISO thì có nền tối, có lịch âm và được hỏi. Đã quyết ngày 23/12: tài khoản vừa chuyển cũng được hỏi và bắt đầu giống như vậy, phần này làm trong [3 T11b](#làm-tiếp-trong-3-t11b).
+
+Cho tới lúc đó, 28 dòng cho phép khác biệt này nằm riêng một mục ở cuối tệp. `qa_golden.py` cho qua theo tên khóa, không xét giá trị, nên các dòng ấy cũng che mất W4 nếu lỗi này quay lại. Vì vậy phải so riêng các khóa đó với một tài khoản trên máy cài từ ISO được tạo khi không có tệp đánh dấu `~/.config/caramos/look/first-run`. Lần chạy này chưa so như thế.
 
 ### Lỗi đã sửa trong PR này
 
@@ -45,10 +49,12 @@ Máy 22.3 Cinnamon đã chuyển được so với một máy cài từ ISO 1.7,
 | W9 | Nặng | Đăng nhập lại trước khi khởi động máy: tài khoản dùng Bamboo không gõ được tiếng Việt | Rồi |
 | W10 | Nặng | Bản sao Timeshift không bao giờ được tạo trên Mint 22: Timeshift 24.06 không nhận `--tags O` | Rồi |
 | W16 | Nặng | Trên Xfce, nút "Bắt đầu" rơi ra ngoài mép dưới màn hình 1280x800 | Rồi, cả hai bản |
-| W5 | Vừa | Lý do từ chối chỉ hiện 5 giây | Rồi |
+| W5 | Vừa | Lý do từ chối chỉ hiện 5 giây. Nay thông báo ở lại tới khi được đóng; mở gói lại lần nữa thì có thêm một thông báo nữa | Rồi, trên Cinnamon. Chưa xem trên Xfce |
 | W4 | Vừa | Thanh tác vụ người dùng để ở trên thì vẫn ở trên sau khi chuyển | Rồi |
-| W8 | Vừa | Màn chào của Linux Mint hiện trên máy đã là CaramOS | Rồi |
+| W8 | Vừa | Màn chào của Linux Mint hiện trên máy đã là CaramOS | Rồi. Nếu đăng nhập lại khi máy chưa khởi động lại thì nó vẫn hiện, vì lúc đó tài khoản chưa được chuyển |
 | W1 | Vừa | Màn chào, kiểm tra driver và thông báo hiệu ứng của CaramOS hiện ra trước khi khởi động lại | Rồi |
+| W13 | Vừa | Trên Cinnamon, sau khi lên Mint 22.3, Trình quản lý cập nhật của Mint tự mở và che trang "Máy đã là CaramOS" cùng nút "Khởi động lại". Gặp ở 22.0 (một lần) và 22.2, không gặp ở 22.1 Xfce. Nay trang kết quả lên trước mặt, đúng một lần | Chưa, chạy lại trong 3 T11b |
+| W17 | Vừa | Người gõ Unikey bằng Fcitx 5 lấy lại giao diện Mint rồi thì mỗi lần đăng nhập, cấu hình Lotus của CaramOS lại được chép vào tài khoản. Lỗi do chỗ sửa W11 gây ra, tìm thấy lúc review | Chưa, chạy lại trong 3 T11b |
 | W3 | Nhỏ | Câu hỏi nằm sau cửa sổ cài đặt trên Cinnamon | Rồi |
 
 `drive.py` cũng được sửa: chờ khi đang cài, và thêm Unikey vào đúng nhóm.
@@ -57,12 +63,24 @@ Máy 22.3 Cinnamon đã chuyển được so với một máy cài từ ISO 1.7,
 
 | Số | Mức | Lỗi | Cách làm lại |
 |---|---|---|---|
-| W15 | Vừa | Đăng nhập bằng xrdp không chuyển tài khoản: phiên xrdp không nói tên desktop nên `97caramos-user-steps` bỏ qua. Đúng với mọi máy CaramOS, không riêng máy đã chuyển. Không mất gì: lần đăng nhập tại máy sẽ chuyển | Cài `xrdp xorgxrdp` trên 22.3 Xfce đã chuyển, đăng nhập từ xa bằng tài khoản chưa đăng nhập lại |
-| W13 | Vừa | Trên Cinnamon, sau khi lên Mint 22.3, Trình quản lý cập nhật của Mint tự mở và che trang "Máy đã là CaramOS" cùng nút "Khởi động lại". Gặp ở 22.0 (một lần) và 22.2, không gặp ở 22.1 Xfce. Có vẻ bản cũ đang chạy tự mở lại khi thấy bản mới; chưa chứng minh được | Chuyển 22.0 hoặc 22.2 Cinnamon khi chưa từng mở trình đó |
-| W14 | Nhỏ | Máy đã có Fcitx 5 của Ubuntu thì giữ bản đó tới lần cập nhật hệ thống sau. Gõ vẫn được, nhưng khay hiện bàn phím xám thay cho chữ V | `apt install fcitx5` trên Mint 22.3, chuyển, xem `dpkg -l fcitx5` |
+| W14 | Nhỏ | Máy đã có Fcitx 5 của Ubuntu thì giữ bản đó tới lần `caramos-ota` tự kiểm tra gói, thường trong vòng một ngày. Trong lúc ấy gõ vẫn được, nhưng khay hiện bàn phím xám thay cho chữ V, và đổi giao diện có thể làm màn hình đứng tới 25 giây | `apt install fcitx5` trên Mint 22.3, chuyển, xem `dpkg -l fcitx5` |
 | W7 | Nhỏ | Trên Xfce, thanh tác vụ có một biểu tượng trống cho tới khi App Center về trong lần kiểm tra hằng ngày | Chuyển 22.3 Xfce, xem ngay sau lần đăng nhập đầu |
 | W6 | Nhỏ | Sau lần tự khởi động lại của bước hoàn tất, menu GRUB dừng 30 giây | Ngắt điện máy giữa lúc cài |
 | W12 | Nhỏ | Phím Tab không điền được tên tệp `CACH-QUAY-LAI.txt` vì thư mục chỉ cho đi qua | Gõ `less /var/lib/caramos/before-caramos/C` rồi bấm Tab |
+| W18 | Nhỏ | Mở "Chào mừng" từ menu trước khi khởi động lại thì không có gì hiện ra, cũng không có lời giải thích. Khởi động lại là hết | Chuyển máy, chọn "Để lát nữa", đăng nhập lại rồi mở từ menu |
+
+### Làm tiếp trong 3 T11b
+
+Đã quyết ngày 23/12, làm ngay sau khi PR này được gộp:
+
+- Tài khoản vừa chuyển được hỏi "Chọn giao diện quen thuộc" và bắt đầu giống tài khoản đầu tiên của máy cài từ ISO.
+- W15 (mức vừa): đăng nhập từ xa bằng xrdp cũng chuyển tài khoản. Hiện giờ phiên xrdp không nói tên desktop nên `97caramos-user-steps` bỏ qua; máy CaramOS nào cũng vậy, không riêng máy đã chuyển. Không mất gì: lần đăng nhập tại máy sau đó vẫn chuyển. Cách làm lại: cài `xrdp xorgxrdp` trên 22.3 Xfce đã chuyển, đăng nhập từ xa bằng tài khoản chưa đăng nhập lại.
+
+Cần chạy trên máy ảo trong cùng việc đó:
+
+- Tài khoản gõ Unikey bằng Fcitx 5 chạy `caramos-restore-mint-look`, đăng nhập lại hai lần: vẫn gõ bằng Unikey, và trong `~/.config` không có gì mới của Lotus (W17).
+- Tài khoản trước đó không có bộ gõ nào, sau khi lấy lại giao diện Mint: vẫn gõ được bằng Lotus.
+- W13 trên 22.2 Cinnamon: nút "Khởi động lại" có còn bị che không. Chưa rõ Trình quản lý cập nhật mở trước hay sau trang kết quả; nếu nó mở sau thì chỗ sửa hiện nay chưa đủ. Ghi lại giờ mở và tiến trình cha của `mintUpdate.py`.
 
 ### Còn phải chạy lại lúc phát hành
 
@@ -71,7 +89,7 @@ Máy 22.3 Cinnamon đã chuyển được so với một máy cài từ ISO 1.7,
 - App Center về trong lần kiểm tra OTA đầu tiên, và biểu tượng trống của W7 mất đi.
 - Số phiên bản: bản thử vẫn ghi 1.6.0, bản thật phải ghi 1.7.0 ở `os-release`, màn đăng nhập và GRUB.
 - Một lần cập nhật OTA thật trên máy đã chuyển.
-- So lại với ISO phát hành, thêm bản Xfce.
+- So lại với ISO phát hành, thêm bản Xfce. Các khóa ở mục "Comes with 3 T11b" của `golden-allow.txt`, nếu vẫn còn dòng nào, phải so cả giá trị.
 
 ### Chưa chạy
 

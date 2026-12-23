@@ -130,7 +130,7 @@ def _no_mint_welcome(session: Session) -> None:
     """It greets with "Linux Mint" and CaramOS's number, over CaramOS's own welcome. Not worth a failed conversion."""
     try:
         if not os.path.lexists(session.home / NO_MINT_WELCOME):
-            input_method._write(session.home / NO_MINT_WELCOME, b"")
+            input_method.write(session.home / NO_MINT_WELCOME, b"")
     except OSError as error:
         session.log(f"convert: Linux Mint's welcome window may show: {error}")
 

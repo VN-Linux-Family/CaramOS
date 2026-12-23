@@ -182,6 +182,11 @@ class LoginCase(ConvertCase):
                 found[path.name] = "" if "Hidden=true" in text or exec_line is None else exec_line[1]
         return {name: line for name, line in found.items() if line}
 
+    def start_entry(self, line: str) -> None:
+        """What the session does with the Exec line of a login entry."""
+        subprocess.run(shlex.split(line), env=self.environ, stdin=subprocess.DEVNULL, capture_output=True, check=True,
+                       timeout=60)
+
     def login_program(self) -> None:
         """The program of CaramOS's login entry."""
         subprocess.run([str(self.root / LOGIN_PROGRAM)], env=self.environ, stdin=subprocess.DEVNULL,
@@ -194,12 +199,10 @@ class LoginCase(ConvertCase):
         asked = self.display_manager_login(shell).get("GTK_IM_MODULE", "")
         entries = self.login_entries()
         started = self.daemons() + [line for line in entries.values() if line.startswith("ibus-daemon")]
-        if ENTRIES[0] in entries:
+        for name in [name for name in ENTRIES if name in entries][:1]:
             Path(self.environ["DAEMONS"]).unlink(missing_ok=True)
-            self.login_program()
+            self.start_entry(entries[name])
             started += self.daemons()
-        elif ENTRIES[1] in entries:
-            started.append(entries[ENTRIES[1]])
         running = set()
         for command in started:
             if command == "killall ibus-daemon":
@@ -892,6 +895,29 @@ class LoginProgramTests(LoginCase):
                         results.append((done.returncode, done.stdout, done.stderr, self.daemons(), tree(self.home)))
                     self.assertEqual(results[0], results[1])
                     self.assertEqual(0, results[0][0])
+
+    def test_an_account_with_an_input_method_of_its_own(self) -> None:
+        """The word `own`, and Fcitx's own login entry not hidden: caramos-restore-mint-look gave Fcitx back. It starts
+        as it is, without one of CaramOS's defaults."""
+        for word, started in (("own\n", ["fcitx5 -d --replace"]), ("own", ["fcitx5 -d --replace"]),
+                              ("caramos\n", ["killall ibus-daemon", "fcitx5 -d --replace"]),
+                              ("", ["killall ibus-daemon", "fcitx5 -d --replace"])):
+            for name in ENTRIES:
+                with self.subTest(word=word, entry=name):
+                    self.fresh_home()
+                    self.home_file(".config/caramos/input-method", word)
+                    before = self.there()
+                    Path(self.environ["DAEMONS"]).unlink(missing_ok=True)
+                    self.start_entry(self.login_entries()[name])
+                    self.assertEqual(started, self.daemons())
+                    self.assertEqual(before if word.strip() == "own" else before | self.ours(), self.there())
+
+    def test_a_word_that_cannot_be_read(self) -> None:
+        self.home_file(".config/caramos/input-method", "own\n").chmod(0)
+        self.assertEqual(["killall ibus-daemon", "fcitx5 -d --replace"], self.run_program())
+        self.fresh_home()
+        (self.home / ".config/caramos/input-method").mkdir(parents=True)
+        self.assertEqual(["killall ibus-daemon", "fcitx5 -d --replace"], self.run_program())
 
     def test_no_room_for_a_file(self) -> None:
         # cp leaves what fitted. At the next login that would count as the person's own.

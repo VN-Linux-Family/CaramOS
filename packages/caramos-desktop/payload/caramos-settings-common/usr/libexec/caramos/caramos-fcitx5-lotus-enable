@@ -7,6 +7,16 @@ if [ -e /var/lib/caramos/converting ] || [ -e /run/caramos-convert/converted ]; 
     exit 0
 fi
 
+# An account that keeps its own input method. Of these, only one that got its Fcitx back (caramos-restore-mint-look)
+# comes here, through Fcitx's own login entry: Fcitx starts as the person has it, with no default of CaramOS.
+word=
+if [ -f "${HOME}/.config/caramos/input-method" ] && [ -r "${HOME}/.config/caramos/input-method" ]; then
+    read -r word <"${HOME}/.config/caramos/input-method" || true
+fi
+if [ "$word" = own ]; then
+    exec fcitx5 -d --replace
+fi
+
 # Avoid competing input method daemons.
 killall ibus-daemon >/dev/null 2>&1 || ibus exit >/dev/null 2>&1 || true
 

@@ -182,7 +182,10 @@ def offer_text(lang: str, offer: Mapping, *, asks: bool = True) -> list[str]:
         if items:
             lines += ["", heading + ":"]
             for sentence, command, details in items:
-                lines.append(f"- {sentence}")
+                lead, *named = sentence.split("\n")
+                lines.append(f"- {lead}")
+                # A problem that names accounts (Task 15): one line for each, set in.
+                lines += [f"    {line}" for line in named]
                 if command:
                     lines.append(f"    {command}")
                 if details:

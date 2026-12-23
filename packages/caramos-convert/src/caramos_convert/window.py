@@ -545,7 +545,13 @@ class Controller:
             self._button("later", "later", self._later)
 
     def _problem(self, sentence: str, command: str, details: str) -> None:
-        self.body.pack_start(label(text=sentence), False, False, 0)
+        # A problem that names accounts (Task 15) has its lead first, then one line for each account, set in.
+        lead, *lines = sentence.split("\n")
+        self.body.pack_start(label(text=lead), False, False, 0)
+        for line in lines:
+            item = label(text=line)
+            item.set_margin_start(16)
+            self.body.pack_start(item, False, False, 0)
         if command:
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             row.pack_start(label(text=command, selectable=True, mono=True), True, True, 0)

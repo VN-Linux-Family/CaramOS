@@ -2,10 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. The streams of "Parallel streams" run at the same time, each in its own worktree.
 
-**Tóm tắt cho anh.** Phần này làm gói `caramos-convert`: người đang dùng Linux Mint 22 tải một file về, bấm mở, nhập mật khẩu một lần, máy của họ thành CaramOS. Có 14 việc.
+**Tóm tắt cho anh.** Phần này làm gói `caramos-convert`: người đang dùng Linux Mint 22 tải một file về, bấm mở, nhập mật khẩu một lần, máy của họ thành CaramOS. Có 15 việc.
 
 - **Chưa bấm "Bắt đầu" thì máy chưa đổi gì.** Bấm mở file xong, một cửa sổ hiện ra: máy sẽ đổi những gì, giữ lại những gì, phải tải bao nhiêu, lấy lại Mint bằng cách nào.
 - **Giữ nguyên** tài liệu, app đang có, kho phần mềm riêng và Flatpak. Giao diện của mọi tài khoản đổi sang CaramOS, cài đặt cũ được cất lại.
+- **Mọi tài khoản trên máy được xem trước khi hỏi.** Tệp bị khóa, ổ hết chỗ, thư mục không thuộc về tài khoản: cửa sổ nêu tên tài khoản và chỗ vướng, sửa xong mới cho bắt đầu.
 - **Bộ gõ tiếng Việt cũng đổi sang Lotus.** Máy đang dùng Bamboo hay Unikey thì cửa sổ nói rõ trước khi đổi.
 - **Kiểm trước, tải đủ, rồi mới cài.** Mất mạng lúc đang tải thì máy vẫn là Mint như cũ. Mất điện lúc đang cài thì lần bật sau máy tự làm nốt, không cần mạng, rồi tự khởi động lại một lần.
 - **Mint 22, 22.1, 22.2** được nâng lên 22.3 trước, theo đúng các bước của Mint, nên phải tải nhiều hơn. Mint MATE, LMDE, Mint 21 và Mint 27 bị từ chối, máy không đổi gì.
@@ -601,6 +602,23 @@ Order, one machine at a time:
 - [ ] **Step 4: Owner's OK.** The gate GĐ3 of qa.md 6 is recorded, 1.7.0 is Published on the PPA, and one last run of Task 11's run 1 used the real PPA. Then the controller asks the owner. **Nothing below happens without a yes.**
 - [ ] **Step 5:** The file and the page go up. The file is fetched back from the public address and its sha256 compared.
 
+### Task 15: Every account is looked at before the yes (stream P, size M; TC-CONV-21; added 23/12/2026)
+
+The owner, 23/12/2026: before the conversion begins, all settings and data of the present users are checked. Task 14 rehearses the whole conversion after the download; this is the quick look before the question, so that nobody downloads a gigabyte to learn something that is known at once.
+
+**Files:**
+- Create: `packages/caramos-convert/src/caramos_convert/homes.py`, `tests/test_homes.py`; the link `src/caramos_convert/runner` to the runner's package `caramos_user_steps` of `caramos-settings-common`, copied in by `make tree`, so the package carries the runner's own code.
+- Modify: `checks.py` (the problems `home` and `home-unseen`), `accounts.py` (`people_at_home`: the list of `_people` with each home), `texts.py`, `window.py` and `cli.py` (a problem that names accounts: its lead, then one line for each account, set in), `Makefile`; in the runner, `convert.py` names its table (`REMOVED`) instead of writing it twice. Tests: `test_texts.py`, `computer.py` (the account is the tester's uid, so its home is its own).
+
+**Interfaces:** `homes.look(root, edition="") -> list[homes.Finding]`, `Finding(user, code, path)`; the codes are `homes.CODES`, `unseen` the one that does not stop. `checks` turns them into `home` (stops; detail `<user>:<code>:<path>` for each, `texts.home_detail`) and `home-unseen` (does not stop; the names). Task 14 uses the same list of accounts and the same rule for a home that cannot be read.
+
+**What is asked of each account,** by root and only by reading (`dir_fd`, `O_NOFOLLOW`, `O_NOATIME`; a link is followed by hand while it stays inside the home): the home belongs to it and is a folder on a writable file system; the places of the runner's table (`REMOVED`, the files of the input method, `xfconf` channels on Xfce, the login entries that start another input method, the folders of the copy) lie inside the home, the account can write in their folders, nothing of them is locked; the file system, and the account's quota, has room for the copy. ecryptfs or fscrypt of somebody who is logged out, and a home that fstab, pam_mount or systemd-homed mounts at the login: `unseen`. A finding names a place of the table, never a file inside it; the log has the code and that place only.
+
+- [x] **Step 1: Tests first** (`test_all_well`, `test_locked_file_named`, `test_folder_is_a_link_out`, `test_no_room`, `test_foreign_owner`, `test_encrypted_logged_out_does_not_stop`, `test_reads_only`, `test_same_table_as_the_runner`, `test_two_accounts_one_bad`, `test_texts_both_languages`, `test_no_names_of_other_files_in_the_log`), seen red by undoing each part.
+- [x] **Step 2: `homes.py`, the problems, the texts, the window.** Pictures of the window with a stop that names two accounts and a `home-unseen` line, light and dark, 100 % and 200 %.
+- [x] **Step 3: Docs and commit.** design 4.6 (both languages), qa.md TC-CONV-21. `[build] caramos-convert: every account is looked at before the yes`.
+- [ ] **Step 4 (Task 11/12 lab runs):** TC-CONV-21 on a VM: a file locked with `chattr +i`, an ecryptfs home whose owner is logged out, a disk that is nearly full.
+
 ---
 
 ## Coverage
@@ -629,6 +647,7 @@ Order, one machine at a time:
 | Risk "UEFI boot entry", TC-BOOT-04 | 12 |
 | M4 items 1 to 6 | 11, 12 |
 | Gate GĐ3, going public | 13 |
+| 4.6 every account looked at before the yes; TC-CONV-21 (new) | 15, 11/12 lab runs |
 
 **What can be tested where.** Fake root and CI: the support table, the view and the checks, the journal, the order, every cut between two commands and at every write of our own, who owns which file, the runner, the environment that the login scripts give. Only on a VM: Captain and the password, the window in a real session, the boot unit before the login and its restart, the window that outlives its service, caramos-ota's timers, typing with an input method, real apt with real downloads, Cinnamon and xfconfd reading the restored settings, encrypted homes, Secure Boot, the golden comparison.
 

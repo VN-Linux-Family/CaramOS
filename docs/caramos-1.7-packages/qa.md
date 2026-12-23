@@ -850,6 +850,10 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Bước: gõ "Tiếng Việt" kiểu Telex trong app GTK, app Qt, Chrome và Terminal: trước khi chuyển, sau khi chuyển, và sau khi chạy `caramos-restore-mint-look`.
   - Mong đợi: cửa sổ nêu tên cả hai bộ gõ trước khi bấm "Bắt đầu". Sau khi chuyển, cả hai tài khoản gõ được bằng Lotus ở cả bốn nơi. Sau khi trả lại giao diện Mint, mỗi tài khoản gõ được bằng bộ gõ cũ của mình, và Fcitx của CaramOS không tự chạy lại. `~/.profile` không đổi một byte nào trong suốt quá trình. Tài khoản thứ ba vẫn gõ được tiếng Trung bằng ibus ngay từ lần đăng nhập đầu sau khi chuyển, và Fcitx không chạy ở tài khoản đó. Tài khoản thứ tư gõ được bằng Lotus sau khi chuyển, và vẫn gõ được bằng Lotus sau khi trả lại giao diện Mint.
 
+- **TC-CONV-21** (P0 · tự động + VM · GĐ3) Tài khoản được kiểm trước khi hỏi (thêm 23/12/2026).
+  - Môi trường: một bản sao của QA-M223-C có ba tài khoản: một có `~/.config/dconf/user` bị khóa (`sudo chattr +i`), một có thư mục riêng mã hóa bằng ecryptfs và chủ đã đăng xuất, một bình thường. Một bản sao khác có ổ chứa `/home` gần đầy.
+  - Mong đợi: cửa sổ nêu tên tài khoản có tệp bị khóa, đường dẫn của tệp và lệnh `sudo chattr -i -a …` để chép, không có nút "Bắt đầu". Mở khóa rồi bấm "Kiểm tra lại" thì nút "Bắt đầu" hiện ra. Tài khoản mã hóa được nêu tên trong mục "Bạn nên biết" và không chặn việc chuyển; sau khi chuyển, chủ của nó đăng nhập lần đầu thì tài khoản được chuyển như mọi tài khoản khác. Máy có ổ gần đầy thì cửa sổ nêu tên các tài khoản không còn chỗ cất cài đặt cũ. Trong lúc xem, không tệp hay thư mục nào trong các thư mục riêng đổi nội dung, quyền hay thời gian (`qa-golden diff` trước và sau), và log không có tên tệp nào ngoài những chỗ mà việc chuyển đụng tới. Phần tự động: `packages/caramos-convert/tests/test_homes.py`.
+
 ### 5.12 ISO – Dựng ISO
 
 - **TC-ISO-01** (P0 · CI · GĐ2) Dựng ISO Cinnamon và Xfce từ gói. Mong đợi: thành công, có log từng bước.

@@ -5,11 +5,16 @@
 # đường dẫn tính từ thư mục này.
 SUDO := sudo --preserve-env=MINT_EDITION,CARAMOS_TEST_N,CARAMOS_ARTWORK_DEB,CARAMOS_NOCHECK,CARAMOS_ISO_ANY
 
+# Một bản phát hành qua đủ các bước kiểm tra. build.sh --release cũng từ chối, nhưng lúc đó số phiên bản đã được ghi vào
+# cây mã nguồn; nên make hỏi trước khi ghi.
+RELEASE_CHECK := test -z "$(CARAMOS_NOCHECK)$(CARAMOS_ISO_ANY)" || { echo "Bản phát hành phải qua đủ các bước kiểm tra. Hãy bỏ hai biến này rồi chạy lại: unset CARAMOS_NOCHECK CARAMOS_ISO_ANY" >&2; exit 2; }
+
 build:
 	@echo "CaramOS Build — Dev mode (lz4, nhanh)"
 	$(SUDO) ./build.sh $(ISO)
 
 release:
+	@$(RELEASE_CHECK)
 	@test -n "$(VERSION)" || { echo "Usage: make release VERSION=1.0.17" >&2; exit 2; }
 	@echo "CaramOS Build — Release $(VERSION) (xz, nhỏ)"
 	$(MAKE) -C packages/caramos-ota prepare-release VERSION='$(VERSION)'
@@ -100,6 +105,7 @@ docker-build:
 	docker compose run --rm builder $(SUDO) ./build.sh $(ISO)
 
 docker-release:
+	@$(RELEASE_CHECK)
 	@test -n "$(VERSION)" || { echo "Usage: make docker-release VERSION=1.0.17" >&2; exit 2; }
 	@echo "CaramOS Build — Docker Release $(VERSION) (xz, nhỏ)"
 	$(MAKE) -C packages/caramos-ota prepare-release VERSION='$(VERSION)'

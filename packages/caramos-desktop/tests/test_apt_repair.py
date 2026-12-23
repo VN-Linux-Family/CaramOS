@@ -496,21 +496,29 @@ class OtherStatesTests(Case):
                 world.remove(root)
 
     def test_caramos_ota_on_hold(self) -> None:
-        """A hold is someone's choice: caramos-ota stays at its version, with the set whole and with it cut."""
+        """A hold is someone's choice: caramos-ota stays at its version, and that is no error. The other packages go up as
+        far as its list allows: with a newer caramos-ota of the same release to all of it, cut before or not; with the
+        next release a whole set stays where it was."""
 
         world = self.world
-        for cut in pick((False, True), few=(True,)):
-            with self.subTest(cut=cut):
+        for cut, next_release in pick(((False, False), (False, True), (True, False), (True, True)),
+                                      few=((False, False), (True, False))):
+            with self.subTest(cut=cut, next_release=next_release):
                 root = self.cut(COMMON) if cut else self.computer()
                 root.command("apt-mark", "hold", OTA)
-                self.offer(True)
-                _codes, text = self.engine(root).check()
+                self.offer(next_release)
+                codes, text = self.engine(root).check()
+                self.assertEqual([0], codes, text)
                 states = root.states()
                 self.assertEqual(("hi", version(2)), states[OTA], text)
-                if cut:
-                    self.assertIn("caramos-ota is on hold: it is not installed with dpkg alone", text)
-                else:
-                    self.assertEqual({name: ("ii", version(1)) for name in SET}, {name: states[name] for name in SET})
+                self.assertEqual(1, text.count("sudo apt-mark unhold caramos-ota"), text)
+                if not next_release:
+                    self.assertEqual({name: ("ii", version(2)) for name in SET}, {name: states[name] for name in SET}, text)
+                    self.assertEqual({BUSINESS: ("ii", business_version(2)), FCITX[0]: ("ii", fcitx_version(2))},
+                                     {name: states[name] for name in (BUSINESS, FCITX[0])}, text)
+                    self.assertEqual(0, root.command("apt-get", "check", check=False).returncode)
+                elif not cut:
+                    self.assertEqual({name: ("ii", version(1)) for name in SET}, {name: states[name] for name in SET}, text)
                 world.remove(root)
 
     def test_a_package_that_stands_alone(self) -> None:

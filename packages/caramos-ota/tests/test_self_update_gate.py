@@ -232,6 +232,55 @@ class SelfUpdateTests(Computer):
         self.assertIn("nvidia-dkms-470", self.out.getvalue())
 
 
+class HeldTests(Computer):
+    """`apt-mark hold caramos-ota` is somebody's choice (a school lab frozen for its exams): caramos-ota stays, and the
+    check goes on, so that the other packages of the PPA still update. The check used to end here with an error,
+    every hour."""
+
+    def test_it_waits_and_the_check_goes_on(self) -> None:
+        # The last one: apt-mark showhold failed and named nothing.
+        for held, state in (({"caramos-ota"}, "hi"), ({"caramos-ota"}, "ii"), (set(), "hi")):
+            with self.subTest(held=held, state=state):
+                self.held, self.engine_state = held, state
+                self.decide(GO)
+                self.assertIsNone(self.update())
+                self.assertEqual(["finish dpkg", "App Center"], self.done)
+                self.assertEqual((RELEASE, "held"), rollout.waiting())
+                said = self.out.getvalue() + self.err.getvalue()
+                self.assertEqual(1, said.count("on hold"), said)
+                self.assertIn("sudo apt-mark unhold caramos-ota", said)
+                self.assertNotIn("in stages", said)
+                self.assertNotIn("up to date", said)
+
+    def test_also_when_the_next_version_would_repair_the_others(self) -> None:
+        self.held = {"caramos-ota"}
+        self.decide(GO)
+        with mock.patch.object(cli, "repair_unfinished", return_value=(True, {"caramos-settings-common": NEW})):
+            self.assertIsNone(self.update(repair=True))
+        self.assertEqual([], self.commands)
+
+    def test_its_turn_has_not_come_either(self) -> None:
+        self.held = {"caramos-ota"}
+        self.decide(WAIT)
+        self.assertIsNone(self.update())
+        self.assertEqual((RELEASE, "rollout"), rollout.waiting())
+
+    def test_the_hold_ends(self) -> None:
+        self.held = {"caramos-ota"}
+        self.decide(GO, GO)
+        self.assertIsNone(self.update())
+        self.held = set()
+        self.assertIsNone(self.update())
+        self.assert_updated()
+        self.assertIsNone(rollout.waiting())
+
+    def test_nothing_newer(self) -> None:
+        self.held, self.offered = {"caramos-ota"}, OLD
+        self.assertIsNone(self.update())
+        self.assertNotIn("hold", self.out.getvalue())
+        self.assertIsNone(rollout.waiting())
+
+
 class WaitTests(Computer):
     def test_wait_installs_nothing_and_the_check_goes_on(self) -> None:
         with FakeLanding({RELEASE: 5}) as landing:

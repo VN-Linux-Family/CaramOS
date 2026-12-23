@@ -215,13 +215,26 @@ def self_update_gate(installed: str, *, repair: bool = False) -> tuple[str, bool
     return candidate, True, ""
 
 
+def ota_on_hold() -> bool:
+    """A hold on caramos-ota is someone's choice (a school lab frozen for its exams). dpkg's own state counts too:
+    apt-mark can fail."""
+
+    return "caramos-ota" in held_packages() or package_status("caramos-ota")[0].startswith("h")
+
+
 def self_update_waits(candidate: str, reason: str) -> None:
-    """The check of a computer whose turn for this caramos-ota has not come. What installing it did on the way is done
-    without it: a package that dpkg left unfinished is finished, or every later install would fail."""
+    """The check of a computer whose turn for this caramos-ota has not come, or where somebody holds it. What installing
+    it did on the way is done without it: a package that dpkg left unfinished is finished, or every later install would
+    fail."""
 
     release = gate("release_of", candidate, default=candidate)
     gate("remember_wait", release, reason, default=None)
-    print(f"CaramOS {release} goes out in stages; this computer waits ({reason}).")
+    if reason == auto_update.HELD:
+        held = f"caramos-ota is on hold: CaramOS {release} waits, the other CaramOS packages still update"
+        log_info(held)
+        print(f"{held}. To let it in: sudo apt-mark unhold caramos-ota")
+    else:
+        print(f"CaramOS {release} goes out in stages; this computer waits ({reason}).")
     with finishing_before_stopping("finishing an unfinished install"):
         finish_interrupted_dpkg()
         repairs = repairable_packages()
@@ -289,9 +302,8 @@ def install_ota(decided: str, *, second_look: bool, together: dict[str, str] | N
     if decided and not second_look and offered not in ("", "(none)", decided):
         return offered
     if candidate not in ("", "(none)"):
-        if "caramos-ota" in held_packages() or package_status("caramos-ota")[0].startswith("h"):
-            # A hold is someone's choice (a school lab frozen for its exams), and dpkg would overrule it. dpkg's own
-            # state counts too: apt-mark can fail.
+        if ota_on_hold():
+            # Since the check asked (self_update_ota_if_needed). dpkg would overrule it.
             log_info("caramos-ota is on hold: it is not installed with dpkg alone")
         elif install_alone("caramos-ota", candidate):
             broken = ", ".join(broken_packages()) or "?"
@@ -324,6 +336,8 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str],
     print("Updating CaramOS OTA engine first...")
     log_info(f"OTA self-update before version: {installed or '(not installed)'}")
     decided, go, reason = self_update_gate(installed, repair=bool(together))
+    if go and decided and ota_on_hold():
+        go, reason = False, auto_update.HELD    # no error, and the other packages of the PPA still update
     if not go:
         self_update_waits(decided, reason)
         return

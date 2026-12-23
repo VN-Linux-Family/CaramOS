@@ -278,21 +278,25 @@ class SelfUpdateTests(Faked):
         self.assertEqual([], self.system.downloads)
 
     def test_a_hold_on_caramos_ota_is_kept(self) -> None:
-        self.held = {"caramos-ota"}
-        with mock.patch.object(cli, "log_info") as info:
-            self.assertEqual(EXIT_APT, self.update())
-        self.assertEqual([], self.system.downloads)
-        self.assertEqual([], self.system.dpkg_installs)
-        self.assertIn(mock.call("caramos-ota is on hold: it is not installed with dpkg alone"), info.mock_calls)
-        self.assertIn("Failed to update caramos-ota", self.out.getvalue())
-        self.assertEqual(OLD, self.system.packages["caramos-ota"][1])
+        """Set while apt-get was at work: before that, a hold makes the check go on without caramos-ota
+        (test_self_update_gate.py). apt-mark showhold can fail and name nothing: then dpkg tells."""
 
-    def test_a_hold_that_only_dpkg_tells(self) -> None:
-        """apt-mark showhold failed and names nothing."""
+        for held, state in (({"caramos-ota"}, "ii"), (set(), "hi")):
+            with self.subTest(held=held, state=state):
+                self.held, self.done = set(), []
+                self.system.packages["caramos-ota"] = ("ii", OLD, OTA_DEPENDS)
 
-        self.system.packages["caramos-ota"] = ("hi", OLD, OTA_DEPENDS)
-        self.assertEqual(EXIT_APT, self.update())
-        self.assertEqual(([], []), (self.system.downloads, self.system.dpkg_installs))
+                def install(packages: list[str], held: set[str] = held, state: str = state, **_options: object) -> bool:
+                    self.held = held
+                    self.system.packages["caramos-ota"] = (state, OLD, OTA_DEPENDS)
+                    return False
+
+                with mock.patch.object(cli, "log_info") as info, mock.patch.object(cli, "install_packages", install):
+                    self.assertEqual(EXIT_APT, self.update())
+                self.assertEqual(([], []), (self.system.downloads, self.system.dpkg_installs))
+                self.assertIn(mock.call("caramos-ota is on hold: it is not installed with dpkg alone"), info.mock_calls)
+                self.assertIn("Failed to update caramos-ota", self.out.getvalue())
+                self.assertEqual(OLD, self.system.packages["caramos-ota"][1])
 
     def test_a_failed_download_is_todays_error(self) -> None:
         self.system.download_exit = 100

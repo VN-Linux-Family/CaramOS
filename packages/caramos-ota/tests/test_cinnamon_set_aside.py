@@ -34,6 +34,7 @@ from unittest import mock
 sys.path.insert(0, sys.argv[1])
 import apply, engine
 apply.APPLETS = (apply.APPLETS[0], pathlib.Path(sys.argv[2]))
+apply.CINNAMON_SCHEMA = pathlib.Path(sys.argv[2]).parents[1] / "schema"
 with mock.patch.object(engine, "desktop", return_value="cinnamon"), mock.patch.object(engine, "extension_files"), \\
         mock.patch.multiple(apply, refresh_copies=lambda: [], drop_mac_app_tiles=mock.DEFAULT,
                             mac_solid_tray=mock.DEFAULT, round_app_icons=mock.DEFAULT):
@@ -87,6 +88,39 @@ gtk-theme='Mint-Y-Dark'
 icon-theme='Tela-circle-dark'
 """)
 
+    def test_what_cinnamon_wrote_by_itself_is_not_the_persons(self) -> None:
+        """The first login on Mint's desktop leaves its bars, with numbers, and copies of its themes for GNOME's programs
+        (seen on a machine). They give way; a theme that the person picked then has both keys, and stays."""
+        bars = ["panel1:left:0:menu@cinnamon.org", "panel1:right:10:calendar@cinnamon.org"]
+        (self.tmp / "schema").write_text('<key name="next-applet-id" type="i"><default>0</default></key>\n'
+                                         f'<key name="enabled-applets" type="as">\n<default>{bars}</default></key>\n',
+                                         encoding="utf-8")
+        gnome = "[org/gnome/desktop/interface]\nfont-name='Be Vietnam Pro 10'\nicon-theme='Tela-circle-dark'\n"
+        self.removed.write_text(REMOVED + gnome, encoding="utf-8")
+        since = """\
+[org/cinnamon]
+enabled-applets=['panel1:left:0:menu@cinnamon.org:25', 'panel1:right:10:calendar@cinnamon.org:26']
+next-applet-id=27
+[org/cinnamon/desktop/interface]
+icon-theme='Mint-Y'
+[org/gnome/desktop/interface]
+font-name='Ubuntu 10'
+icon-theme='Mint-Y'
+"""
+        self.assertEqual(self.login(since), """\
+[org/cinnamon]
+enabled-applets=['panel1:left:0:Cinnamenu@json:0']
+enabled-extensions=['mine@me', 'caramos-look@caramos', 'gone@away']
+next-applet-id=27
+panels-height=['1:52']
+[org/cinnamon/desktop/interface]
+gtk-theme='caramos-dark'
+icon-theme='Mint-Y'
+[org/gnome/desktop/interface]
+font-name='Be Vietnam Pro 10'
+icon-theme='Mint-Y'
+""")
+
     def test_the_looks_files(self) -> None:
         applets = self.home / ".local/share/cinnamon/applets"
         aside = applets.with_name("applets.caramos-removed")
@@ -107,20 +141,30 @@ icon-theme='Tela-circle-dark'
         self.assertTrue(self.removed.exists())
 
     def test_the_login_hook_asks_for_it(self) -> None:
-        """The packages come back with CaramOS's Start menu, which leaves the mark, and the file alone is reason enough:
-        an account that never chose a look has no active.json."""
-        self.assertIn("interest-noawait /usr/share/cinnamon/applets/Cinnamenu@json\n",
-                      (ROOT / "debian/triggers").read_text(encoding="utf-8"))
+        """At a Cinnamon login with CaramOS's settings there, as long as the file is: also when the account was refreshed
+        since, by an Xfce login or one that failed, and when it never chose a look (no active.json)."""
         hook = (ROOT / "etc/X11/Xsession.d/97caramos-look-refresh").read_text(encoding="utf-8")
-        mark, called = self.tmp / "mark", self.tmp / "called"
-        mark.touch()
-        self.assertIn("/var/lib/caramos-ota/look-sources-changed", hook)
-        hook = hook.replace("/var/lib/caramos-ota/look-sources-changed", str(mark))
+        menu, called = self.system / "applets/Cinnamenu@json", self.tmp / "called"
+        self.assertIn("/usr/share/cinnamon/applets/Cinnamenu@json", hook)
+        hook = hook.replace("/usr/share/cinnamon/applets/Cinnamenu@json", str(menu))
         script = f'set -e\ntimeout() {{ echo "$*" >> {called}; }}\n{hook}'
-        for _ in ("with the file", "without it"):
-            subprocess.run(["sh", "-c", script], check=True, env={"PATH": os.environ["PATH"], "HOME": str(self.home)})
-            self.assertEqual(called.read_text(encoding="utf-8").count("engine.py refresh"), 1)
-            self.removed.unlink(missing_ok=True)
+
+        def asks(desktop: str | None) -> bool:
+            called.write_text("", encoding="utf-8")
+            env = {"PATH": os.environ["PATH"], "HOME": str(self.home)}
+            subprocess.run(["sh", "-c", script], check=True,
+                           env=env if desktop is None else {**env, "XDG_CURRENT_DESKTOP": desktop})
+            return "engine.py refresh" in called.read_text(encoding="utf-8")
+
+        done = self.home / ".local/share/caramos/look/refreshed"
+        done.parent.mkdir(parents=True)
+        done.touch()
+        self.assertEqual([asks(desktop) for desktop in ("X-Cinnamon", "XFCE", None)], [True, False, False])
+        menu.rmdir()
+        self.assertFalse(asks("X-Cinnamon"))
+        menu.mkdir()
+        self.removed.unlink()
+        self.assertFalse(asks("X-Cinnamon"))
 
 
 if __name__ == "__main__":

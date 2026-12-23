@@ -189,6 +189,49 @@ enabled-extensions=['transparent-panels@germanfr', 'caramos-look@caramos', 'blur
 icon-theme='Tela-circle-light'
 """)
 
+    def test_a_set_of_the_persons_own_stays(self) -> None:
+        """Tela-circle and Cinnamon-Delight are public: in another colour, or in the home, they work without CaramOS. The
+        folder that CaramOS Looks has there for Lotus's icon is no set."""
+        dark = "[org/cinnamon/desktop/interface]\nicon-theme='Tela-circle-dark'\n"
+        cases = {
+            "another colour": ("[org/cinnamon/desktop/interface]\nicon-theme='Tela-circle-blue'\n", {}, True),
+            "icons in the home": (dark, {".local/share/icons/Tela-circle-dark/index.theme": "x"}, True),
+            "icons in the old folder": (dark, {".icons/Tela-circle-dark/index.theme": "x"}, True),
+            "a changed theme": ("[org/cinnamon/theme]\nname='Cinnamon-Delight-Mine'\n", {}, True),
+            "a theme in the home": ("[org/cinnamon/theme]\nname='Cinnamon-Delight'\n",
+                                    {".themes/Cinnamon-Delight/cinnamon/cinnamon.css": "x"}, True),
+            "no icons": ("[org/cinnamon/desktop/interface]\nicon-theme=''\n", {}, True),
+            "Lotus's icon": (dark, {".local/share/icons/Tela-circle-dark/symbolic/status/fcitx-lotus.svg": "x"}, False),
+            "the look's frame": ("[org/cinnamon/desktop/wm/preferences]\ntheme='Cinnamon-Delight-CaramOS-Looks-0a1b2c3d'\n",
+                                 {".local/share/themes/Cinnamon-Delight-CaramOS-Looks-0a1b2c3d/index.theme": "x"}, False),
+        }
+        homes = {name: self.desktop(f"a{n}", 2000 + n, text, files)
+                 for n, (name, (text, files, _)) in enumerate(cases.items())}
+        self.purge()
+        for name, (text, _, stays) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(self.settings(homes[name] / DATABASE), text if stays else "")
+
+    def test_pictures(self) -> None:
+        """Those of the packages go, by themselves or as a slideshow; a folder that only begins like ours stays."""
+        text = "[org/cinnamon/desktop/background]\npicture-uri='{}'\n"
+        folders = [path.name for path in (TOP / "caramos-desktop/payload/caramos-branding/usr/share/backgrounds").iterdir()]
+        self.assertIn("CaramOS", folders)
+        ours = [f"file:///usr/share/backgrounds/{name}/a.jpg" for name in folders]
+        ours += ["xml:///usr/share/cinnamon-background-properties/caramos.xml", "/usr/share/caramos/a.png"]
+        others = ["file:///usr/share/backgrounds/caramos-lop10/a.jpg", "file:///usr/share/backgrounds/linuxmint/a.jpg"]
+        homes = {uri: self.desktop(f"a{n}", 2000 + n, text.format(uri)) for n, uri in enumerate(ours + others)}
+        self.purge()
+        for uri, home in homes.items():
+            with self.subTest(uri):
+                self.assertEqual(self.settings(home / DATABASE), "" if uri in ours else text.format(uri))
+
+    def test_other_programs_values_are_not_ours(self) -> None:
+        text = "[org/someone/else]\nicon-theme='caramos-dark'\npicture='/usr/share/backgrounds/caramos/a.jpg'\n"
+        home = self.desktop("lan", 1001, text)
+        self.purge()
+        self.assertEqual(self.settings(home / DATABASE), text)
+
     def test_nothing_is_left_in_the_database(self) -> None:
         home = self.desktop("lan", 1001, "[org/cinnamon/theme]\nname='Cinnamon-Delight'\n")
         self.purge()
@@ -274,6 +317,23 @@ icon-theme='Tela-circle-light'
         self.assertEqual([path.name for path in (home / ".config/dconf").iterdir()], ["user"])
         self.assertIn("cinnamon: the settings of lan stay as they are", result.stdout)
 
+    def test_a_reading_that_fails_changes_nothing(self) -> None:
+        """An empty answer of a dconf that failed is not a database without settings."""
+        real, count = shutil.which("dconf"), self.tmp / "dumps"
+        home = self.desktop("lan", 1001, self.both(GONE, OWN))
+        for number in (1, 2, 3):
+            with self.subTest(number):
+                self.root.install(self.deb)
+                self.write(home, self.both(GONE, OWN))
+                count.write_text("", encoding="utf-8")
+                self.stub("dconf", f'if [ "$1" = dump ]; then echo x >> {count}\n'
+                          f'[ "$(wc -l < {count})" != {number} ] || exit 1; fi\nexec {real} "$@"\n')
+                result = self.root.purge(PACKAGE)
+                self.assertGreaterEqual(len(count.read_text(encoding="utf-8").split()), number)
+                self.assertEqual(self.settings(home / DATABASE), self.both(GONE, OWN))
+                self.assertFalse((home / REMOVED).exists())
+                self.assertIn("cinnamon: the settings of lan stay as they are", result.stdout)
+
     def test_remove_and_upgrade_change_nothing(self) -> None:
         home = self.desktop("lan", 1001, GONE)
         self.root.install(self.deb)
@@ -336,10 +396,22 @@ class OpenSessionTests(RemovalCase):
         argv, settings = self.started_with()
         self.assertEqual(argv[:5], ["--user", "--quiet", "--collect", "--no-block", f"--unit={UNIT}"])
         self.assertIn("ExecStopPost=-sh -c ${CARAMOS_PROGRAM}", argv)
+        self.assertIn("Before=dbus.service dconf.service", argv)
         self.assertIn("pidwait -u 1001 -x cinnamon-sessio", argv[-1])
         self.assertEqual(self.stop(settings), 10)
         self.assertEqual(self.settings(home / DATABASE), self.both(OWN))
         self.assertEqual((home / REMOVED).read_text(encoding="utf-8"), self.both(GONE))
+
+    def test_without_dconf_cli_at_the_logout(self) -> None:
+        """`apt autoremove` in the open session takes it away: the unit has a copy."""
+        self.desktop("lan", 1001, GONE)
+        self.session()
+        self.purge()
+        _, settings = self.started_with()
+        copy = self.root.base / "run/user/1001/caramos-removal/dconf"
+        self.assertEqual(copy.read_bytes(), Path(shutil.which("dconf")).read_bytes())
+        self.assertTrue(os.access(copy, os.X_OK))
+        self.assertEqual(settings["PATH"].rpartition(":")[2], str(copy.parent))
 
     def test_installed_again_before_the_logout(self) -> None:
         home = self.desktop("lan", 1001, GONE)

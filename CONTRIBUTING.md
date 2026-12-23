@@ -199,7 +199,7 @@ Lệnh `make -C packages/xfce4-caramos-plugin deb` vẫn chạy trên máy mình
 | Một tệp trong `config/includes.chroot/` | lần đầu `make quick`; các lần sau, khi `build/` vẫn còn, chỉ cần `make overlay && make repack` |
 | Một hook | `make quick` |
 | Menu khởi động của USB | lần đầu `make quick`; các lần sau, khi `build/` vẫn còn, chỉ cần `make boot-only && make iso-only` |
-| Số phiên bản | `make release VERSION=x.y.z`, theo [docs/release-version-tracking.md](docs/release-version-tracking.md) |
+| Số phiên bản | `make -C packages/caramos-ota prepare-release VERSION=x.y.z`, bước 3 của [docs/release-process.md](docs/release-process.md) |
 
 `make quick` dựng lại mọi gói, cài lại chúng vào work tree đang có, chép overlay, chạy hook, kiểm ảnh rồi đóng ISO.
 Thường mất vài phút. Lần đầu lâu hơn: phải giải nén ISO Mint, và `caramos-artwork` mất 5 tới 20 phút để dựng; bản

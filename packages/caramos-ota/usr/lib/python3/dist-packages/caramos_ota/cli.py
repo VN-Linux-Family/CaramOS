@@ -434,9 +434,16 @@ def run_migration_update(target_version: str, *, dry_run: bool, unattended: bool
         print("The rest of the update runs at the next start.")
         raise SystemExit(EXIT_LATER)
     if result.returncode == EXIT_PENDING:
-        # A step waits (rollout, packages not ready): not a failure; the next check runs it again.
-        log_info("caramos-ota-update: part of the update waits; the next check tries again")
-        print("Part of this update waits; CaramOS tries again by itself.")
+        # A step waits: not a failure; the next check runs it again. Whether it then goes depends on why: a hold or a
+        # switched-off source waits for the person, so the reason is said, never a promise (plan 4b, Task 8).
+        try:
+            reason = auto_update.pending_reason()
+        except Exception as exc:   # the words only: the exit code stays EXIT_PENDING whatever state.json holds
+            log_warn(f"Could not read why the update waits: {exc}")
+            reason = ""
+        log_info(f"caramos-ota-update: part of the update waits ({reason or 'no reason known'}); "
+                 "the next check tries again")
+        print(f"Part of this update waits: {reason}." if reason else "Part of this update waits.")
         offer_what_is_left(unattended=unattended)
         code = EXIT_PENDING
         if old_parent:

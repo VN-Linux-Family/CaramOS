@@ -35,6 +35,7 @@ SPINNER_SIZE = 32
 CONTENT_WIDTH = 560
 LINE_CHARS = 60
 SMALLEST = (380, 360)
+COPIED_MS = 2000   # how long a copy button says "Copied"
 # From WIDE_FROM px of window width (a maximized window on 1366x768 and up), the update pages put the changes in two
 # lists side by side and the switch beside Details, in WIDE_WIDTH: one 560 px column was a strip down the middle of a
 # Full HD screen (owner, 7/12). Each list stays about as wide as the one column, so its lines stay as short.
@@ -54,7 +55,7 @@ UP_TO_DATE_ICON = "emblem-ok-symbolic"
 
 # Only what libadwaita does not do: the log's font. caramos_ota.adw_style has the rest.
 CSS = """
-.uc-log-view, .uc-log-view text { font-family: monospace; font-size: 0.92em; }
+.uc-log-view, .uc-log-view text, .uc-command { font-family: monospace; font-size: 0.92em; }
 """
 
 _styled = False
@@ -182,10 +183,12 @@ def done_title(update_info: dict[str, Any] | None) -> str:
     return _("CaramOS was updated")
 
 
-def result_texts(outcome: str, update_info: dict[str, Any] | None, *, can_ask_for_help: bool) -> tuple[str, str]:
+def result_texts(outcome: str, update_info: dict[str, Any] | None, *, can_ask_for_help: bool, reason: str = "",
+                 detail: str = "") -> tuple[str, str]:
     """Title and text of the page shown after an update run: what happened, then what to do, a line each.
 
     One sentence a line: the centred text then breaks where the sentences do, not before a last lone word.
+    reason, detail: why a part waits (PENDING), from the newest transaction (caramos_ota.auto_update.pending_wait).
     """
 
     if outcome == DONE:
@@ -211,7 +214,10 @@ def result_texts(outcome: str, update_info: dict[str, Any] | None, *, can_ask_fo
             _("When it has finished, click Try again."),
         ))
     if outcome == PENDING:
-        # Nothing about what happens next: that depends on why (4b words each reason). The reason is under Details.
+        # What happens next depends on why: the reason's own words when the step said one, else only where to look.
+        # A disk without its figure has only 4a's sentence, about an automatic try: here the person clicked Update.
+        if waiting_text(reason, detail) and (reason != system_auto_update.DISK or _disk_text(detail)):
+            return _("Part of this update has to wait"), waiting_text(reason, detail)
         return _("Part of this update has to wait"), "\n".join((
             _("The rest cannot install right now."),
             _("Open Details to see why."),
@@ -237,9 +243,90 @@ def system_update_texts() -> tuple[str, str]:
     )
 
 
-def waiting_text(reason: str) -> str:
-    """Why the last automatic try waited, under the switch of the update page ("" for none)."""
+# What a wait for the person carries in its detail (plan 4b, Task 1): "<mount> <MiB still needed>" or "/boot read-only"
+# with disk, the names of the held packages with held. It comes from root's state.json; a detail of another form gives
+# the general sentence of 4a, and never a command.
+BOOT = "/boot"
+BOOT_READ_ONLY = "/boot read-only"
 
+
+def held_packages(detail: str) -> list[str]:
+    """The packages of a held wait's detail, when every word is a package name; [] otherwise."""
+
+    from caramos_ota.release_packages import valid_name
+
+    names = str(detail or "").split(" ")
+    return names if all(valid_name(name) for name in names) else []
+
+
+def unhold_command(detail: str) -> str:
+    """The command that lifts the holds of a held wait's detail ("" when it names no packages)."""
+
+    names = held_packages(detail)
+    return "sudo apt-mark unhold " + " ".join(names) if names else ""
+
+
+def disk_shortage(detail: str) -> tuple[str, int] | None:
+    """(mount, MB still needed) of a disk wait's detail, None for any other form."""
+
+    parts = str(detail or "").split(" ")
+    if len(parts) != 2 or not parts[0].startswith("/") or not parts[1].isdigit() or not parts[1].isascii():
+        return None
+    megabytes = int(parts[1])
+    return (parts[0], megabytes) if megabytes > 0 else None
+
+
+def boot_problem(reason: str, detail: str) -> str:
+    """"read-only" or "full" when a disk wait is about /boot, else "": the person then needs a helper."""
+
+    if reason != system_auto_update.DISK:
+        return ""
+    if detail == BOOT_READ_ONLY:
+        return "read-only"
+    shortage = disk_shortage(detail)
+    return "full" if shortage and shortage[0] == BOOT else ""
+
+
+def needs_help(reason: str, detail: str) -> bool:
+    """The words of this wait ask the person to click Ask for help."""
+
+    return bool(boot_problem(reason, detail))
+
+
+def _held_text(detail: str) -> str:
+    names = held_packages(detail)
+    if not names:
+        return ""
+    return ngettext("%s is locked to its current version on this computer, which keeps the update from installing. "
+                    "To unlock it, run this in a terminal:",
+                    "%s are locked to their current versions on this computer, which keeps the update from "
+                    "installing. To unlock them, run this in a terminal:", len(names)) % ", ".join(names)
+
+
+def _disk_text(detail: str) -> str:
+    problem = boot_problem(system_auto_update.DISK, detail)
+    if problem == "read-only":
+        return _("The boot partition (/boot) is read-only, so this update cannot be installed. Click Ask for help "
+                 "and we will sort it out with you.")
+    if problem == "full":
+        return _("The boot partition (/boot) is too full for this update. Click Ask for help and we will sort it out "
+                 "with you.")
+    shortage = disk_shortage(detail)
+    if shortage is None:
+        return ""
+    return _("This update needs about %s MB more free space. Try emptying the Trash and your Downloads folder; the "
+             "update then installs by itself after the next check.") % shortage[1]
+
+
+def waiting_text(reason: str, detail: str = "") -> str:
+    """Why the last automatic try waited, under the switch of the update page ("" for none). detail: the wait's
+    detail (state.json), which names the drive and the MB for disk and the packages for held; without one, or in
+    another form, the general sentence."""
+
+    if reason == system_auto_update.DISK and _disk_text(detail):
+        return _disk_text(detail)
+    if reason == system_auto_update.HELD and _held_text(detail):
+        return _held_text(detail)
     texts = {
         system_auto_update.METERED: _("It did not update by itself this time: the connection is metered."),
         system_auto_update.BATTERY: _("It did not update by itself this time: the battery is low and the charger is "
@@ -266,8 +353,8 @@ def waiting_text(reason: str) -> str:
                                             "again tomorrow."),
         system_auto_update.NOT_DOWNLOADED: _("This version is not fully downloaded yet. The next check goes on with "
                                              "it."),
-        system_auto_update.PPA_DISABLED: _("The CaramOS software source is turned off on this computer, so it cannot "
-                                           "get new versions."),
+        system_auto_update.PPA_DISABLED: _("The CaramOS update source is turned off on this computer, so new "
+                                           "versions cannot arrive."),
         system_auto_update.HELD: _("Some software is held at its old version (apt-mark hold), so this update "
                                    "cannot install."),
         system_auto_update.OVERLAY: _("The system drive is frozen, so the computer does not update by itself."),
@@ -548,7 +635,9 @@ class AutoUpdateSwitch:
 
     on_toggle(wanted, finish) and on_system_toggle(wanted, finish) run when the person flips a switch; each changes its
     setting (an administrator's password) and then calls finish(actual) with the setting as it is, which puts the switch
-    there. note: why the last automatic try waited (caramos_ota.auto_update.REASONS), said under the switches.
+    there. note: why the last automatic try waited (caramos_ota.auto_update.REASONS), said under the switches, with
+    note_detail (the wait's detail) and what the person can do there (_waiting_actions); on_help: Ask for help, for a
+    wait whose words ask for it (needs_help).
     """
 
     enabled: bool
@@ -556,6 +645,8 @@ class AutoUpdateSwitch:
     note: str = ""
     system_enabled: bool = True
     on_system_toggle: Callable[[bool, Callable[[bool], Any]], Any] | None = None
+    note_detail: str = ""
+    on_help: Callable[[], Any] | None = None
 
 
 def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
@@ -592,8 +683,8 @@ def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
 
     add_row(*auto_update_texts(), "enabled", model.on_toggle)
     add_row(*system_update_texts(), "system_enabled", model.on_system_toggle)
-    note = waiting_text(model.note) if model.enabled else ""
-    if not note:
+    note = waiting_text(model.note, model.note_detail) if model.enabled else ""
+    if not note or _waits_for_you(model):
         return group
     section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     section.append(group)
@@ -601,11 +692,70 @@ def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
     return section
 
 
-def _status_page(Gtk, Adw, icon_name_: str, title: str, text: str, buttons: list, detail: str = "", extra=None):
+def _waits_for_you(model: AutoUpdateSwitch | None) -> bool:
+    """The update waits for the person (disk, ppa-disabled, held): its words and what to do stand at the top of the
+    update page, under the version, where the notification's "See what to do" brings them; the other waits end by
+    themselves and are said dimly under the switches."""
+
+    from .auto_update import WAITS_FOR_YOU
+
+    return model is not None and model.enabled and model.note in WAITS_FOR_YOU and bool(waiting_text(model.note))
+
+
+def _waiting_block(Gtk, Adw, model: AutoUpdateSwitch):
+    """The words of a wait for the person, then what they can do about it (_waiting_actions)."""
+
+    block = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    block.append(_label(Gtk, waiting_text(model.note, model.note_detail)))
+    for action in _waiting_actions(Gtk, model.note, model.note_detail, on_help=model.on_help):
+        block.append(action)
+    # As wide as one column of the changes on a wide page: lines of a readable length.
+    return Adw.Clamp(maximum_size=CONTENT_WIDTH, tightening_threshold=CONTENT_WIDTH, child=block,
+                     halign=Gtk.Align.START)
+
+
+def _waiting_actions(Gtk, reason: str, detail: str, *, on_help=None, centred: bool = False) -> list:
+    """What the person can do about a wait, under its words (the update page and, centred, the page after Update):
+    - held: the command, selectable, on a line of its own, and under it a button that copies it;
+    - /boot full or read-only: Ask for help (on_help; the page after Update has it among its buttons instead).
+    Plan 4b Task 9 puts its button for ppa-disabled here."""
+
+    align = Gtk.Align.CENTER if centred else Gtk.Align.START
+    widgets = []
+    command = unhold_command(detail) if reason == system_auto_update.HELD else ""
+    if command:
+        frame = Gtk.Box(halign=align)
+        frame.add_css_class("card")
+        # A line of its own, so that it breaks only when it is longer than the page is wide.
+        text = Gtk.Label(label=command, selectable=True, wrap=True, xalign=0.0, margin_start=12, margin_end=12,
+                         margin_top=8, margin_bottom=8)
+        text.add_css_class("uc-command")
+        frame.append(text)
+        widgets.append(frame)
+        copy = Gtk.Button(label=_("Copy the command"), halign=align)
+        from gi.repository import GLib
+
+        def copy_command(button) -> None:
+            button.get_clipboard().set(command)
+            button.set_label(_("Copied"))
+            GLib.timeout_add(COPIED_MS, lambda: button.set_label(_("Copy the command")))   # None: once
+
+        copy.connect("clicked", copy_command)
+        widgets.append(copy)
+    if on_help is not None and needs_help(reason, detail):
+        widgets.append(_button(Gtk, _("Ask for help"), on_help))
+        widgets[-1].set_halign(align)
+    return widgets
+
+
+def _status_page(Gtk, Adw, icon_name_: str, title: str, text: str, buttons: list, detail: str = "", extra=None,
+                 under_text=None):
     """A centred status, as libadwaita's status page: a 64 px symbolic icon, the title, a sentence or two, then the
     buttons right under them, so they are on screen at the smallest window size; the details sit at the bottom.
     extra: a widget under the buttons (the switch of the page that says CaramOS is up to date), where it does not
-    push them off a small window. icon_name_ "": a spinner instead of the icon, while the window waits for something."""
+    push them off a small window. under_text: a widget between the text and the buttons, which the text speaks of
+    (the command that lifts a hold). icon_name_ "": a spinner instead of the icon, while the window waits for
+    something."""
 
     scroll, body, _clamp = _scrolled_body(Gtk, Adw)
     status = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, vexpand=True)
@@ -623,6 +773,9 @@ def _status_page(Gtk, Adw, icon_name_: str, title: str, text: str, buttons: list
     sentence = _label(Gtk, text, "body", center=True)
     sentence.set_margin_top(12)
     status.append(sentence)
+    if under_text is not None:
+        under_text.set_margin_top(16)
+        status.append(under_text)
     row = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, margin_top=24)
     for button in buttons:
         row.append(button)
@@ -673,6 +826,8 @@ def build_update_page(update_info: dict[str, Any], on_accept, on_close, auto_upd
         extras.append(_details(Adw, details))
     sections, wide = _changes(Gtk, Adw, _("What's new"), changes, extras)
     children = [_intro(Gtk, headline, sentence)] + sections
+    if _waits_for_you(auto_update):
+        children.insert(1, _waiting_block(Gtk, Adw, auto_update))
     later = _button(Gtk, _("Later"), on_close)
     buttons = [later, _button(Gtk, _("Update"), on_accept, suggested=True)]
     # The window would focus the first control in the page and scroll to it. Later takes the focus instead: the window
@@ -716,23 +871,34 @@ def build_progress_page(update_info: dict[str, Any] | None = None):
 
 
 def build_result_page(outcome: str, detail: str, on_close, on_help=None, on_retry=None, *,
-                      update_info: dict[str, Any] | None = None):
+                      update_info: dict[str, Any] | None = None, reason: str = "", wait_detail: str = ""):
     """Build the status page shown after an update run (outcome: DONE, FAILED, CANCELLED, BUSY, APT_BUSY or PENDING).
 
-    on_help: after a failure, ask VNLF for help with the log. on_retry: run the update again, offered when
-    no password was given or another update was running.
+    on_help: after a failure, ask VNLF for help with the log; after a wait whose words ask for it (needs_help).
+    on_retry: run the update again, offered when no password was given or another update was running.
+    reason, wait_detail: why a part waits (PENDING): its words, and under them what the person can do.
     """
 
     Gtk, Adw, _glib = import_gtk()
-    title, text = result_texts(outcome, update_info, can_ask_for_help=on_help is not None)
+    title, text = result_texts(outcome, update_info, can_ask_for_help=on_help is not None, reason=reason,
+                               detail=wait_detail)
     # Close first, the action last, as Later and Update on the update page.
     buttons = [_button(Gtk, _("Close"), on_close, pill=True)]
     if on_help is not None:
         buttons.append(_button(Gtk, _("Ask for help"), on_help, pill=True))
     if on_retry is not None:
         buttons.append(_button(Gtk, _("Try again"), on_retry, suggested=True, pill=True))
+    under_text = None
+    if outcome == PENDING:
+        actions = _waiting_actions(Gtk, reason, wait_detail, centred=True)
+        if actions:
+            under_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            for action in actions:
+                under_text.append(action)
+            # Close takes the focus: the window would give it to the command, and GTK selects a focused label's text.
+            buttons[0].connect("map", lambda button: button.grab_focus())
     return _status_page(Gtk, Adw, STATUS_ICONS.get(outcome, STATUS_ICONS[FAILED]), title, text, buttons,
-                        detail="" if outcome == DONE else detail or "")
+                        detail="" if outcome == DONE else detail or "", under_text=under_text)
 
 
 def build_checking_page(on_close):

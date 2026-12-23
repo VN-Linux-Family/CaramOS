@@ -403,7 +403,7 @@ Hai plugin thanh tác vụ của bản Xfce, đóng gói cho PPA:
 - Docklike là đảo giữa (ứng dụng ghim và đang chạy). Ubuntu 24.04 không có gói này.
 - `xfce4-caramos-plugin` giữ chỗ cho Control Center của `caramos-ota` trong đảo phải.
 
-Khi dựng ISO bản Xfce, `scripts/ota_bootstrap.sh` cài cả hai: có `build/*.deb` thì cài bản đó, không có thì lấy từ PPA.
+Khi dựng ISO bản Xfce, `scripts/packages.sh` cài cả hai: có `build/*.deb` thì cài bản đó, không có thì lấy từ PPA.
 Vì vậy phải đưa hai gói lên PPA trước khi gắn tag bản phát hành đầu tiên có Xfce.
 
 Tài liệu chi tiết:

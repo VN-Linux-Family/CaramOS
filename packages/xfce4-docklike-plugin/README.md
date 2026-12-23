@@ -35,7 +35,7 @@ make source   # gói nguồn cho PPA
 make upload   # ký và đưa lên ppa:vietnamlinuxfamily/caram-os
 ```
 
-Khi dựng ISO bản Xfce, `scripts/ota_bootstrap.sh` (`install_xfce_panel_plugins`) cài gói này sau caramos-ota. Nếu có sẵn
+Khi dựng ISO bản Xfce, `scripts/packages.sh` cài gói này sau các gói của CaramOS. Nếu có sẵn
 `build/*.deb` thì cài bản đó, để dựng thử trước khi gói lên PPA; nếu không thì cài từ PPA. Vì vậy, khi phát hành bản
 đầu tiên có Xfce, phải đưa gói lên PPA trước khi gắn tag.
 

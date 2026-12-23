@@ -236,6 +236,11 @@ CARAMOS_SWEEPS=all CARAMOS_DESKTOP_DEBS=../dist CARAMOS_OTA_DEB=$(echo ../dist/o
   python3 -B -m unittest -v test_apt_repair
 ```
 
+`make test` runs the test files side by side, one process per file (`tools/run_tests.py`: the longest files first, each
+file's output printed in one piece when it ends, then the failed files and the totals). `make test TEST_JOBS=1` runs
+them one after the other, `TEST_JOBS=<n>` sets how many at once; the default is the smaller of 4 and the number of cores.
+A file that runs longer than `TEST_FILE_TIMEOUT` seconds (default 1500) is ended and named in the log. One file alone: `cd tests && python3 -B -m unittest -v test_divert`, with the variables `make test` sets.
+
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,
 `TMPDIR`, `HOME`), and `HOME` is a folder next to the fake root, not inside it, so a write to `$HOME` counts as a write

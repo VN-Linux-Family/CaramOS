@@ -8,8 +8,10 @@ import gzip
 import importlib.util
 import io
 import json
+import shutil
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from caramos_ota import release_packages
@@ -32,6 +34,7 @@ DESKTOP = [
 def good(**changes: object) -> dict:
     data: dict = {
         "schema": 1,
+        "release": "1.7.0",
         "with_this_release": list(DESKTOP),
         "packages": {"fcitx5": "5.1.7-1ubuntu1+caramos2", "caramos-business": "0.4.1-0caramos1"},
         "may_remove": {},
@@ -40,12 +43,53 @@ def good(**changes: object) -> dict:
     return data
 
 
-def stanza(name: str, version: str, arch: str = "amd64") -> str:
-    return f"Package: {name}\nVersion: {version}\nArchitecture: {arch}\nDescription: x\n y\n"
+def stanza(name: str, version: str, arch: str = "amd64", source: str | None = None) -> str:
+    source_line = f"Source: {source}\n" if source else ""
+    return f"Package: {name}\n{source_line}Version: {version}\nArchitecture: {arch}\nDescription: x\n y\n"
 
 
-def index(*entries: tuple[str, str]) -> bytes:
-    return "\n".join(stanza(name, version) for name, version in entries).encode()
+def index(*entries: tuple[str, ...]) -> bytes:
+    """Stanzas of (name, version) or (name, version, source)."""
+    return "\n".join(stanza(entry[0], entry[1], source=entry[2] if len(entry) > 2 else None)
+                     for entry in entries).encode()
+
+
+def changelog(source: str, version: str, distribution: str = "noble") -> str:
+    return (f"{source} ({version}) {distribution}; urgency=medium\n\n  * Entry.\n\n"
+            " -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sun, 20 Dec 2026 10:00:00 +0700\n")
+
+
+def control(source: str, *binaries: str) -> str:
+    return f"Source: {source}\nSection: misc\n\n" + "\n".join(
+        f"Package: {binary}\nArchitecture: all\nDescription: x\n y\n" for binary in binaries)
+
+
+def makefile(source: str, version: str) -> str:
+    """A package folder without debian/ (Ubuntu's source plus patches), as packages/fcitx5/Makefile."""
+    return (f"SHELL := /usr/bin/env bash\nPACKAGE := {source}\nVERSION := {version}\n\n"
+            ".PHONY: help print-version\n\nhelp:\n\t@echo help\n\n"
+            "print-version:\n\t@printf '%s %s\\n' '$(PACKAGE)' '$(VERSION)'\n")
+
+
+class Tree:
+    """A made-up repository: package folders under top/packages."""
+
+    def __init__(self, test: unittest.TestCase) -> None:
+        self.top = Path(tempfile.mkdtemp(prefix="ppa-packages-tree-"))
+        test.addCleanup(shutil.rmtree, self.top, ignore_errors=True)
+        (self.top / "packages").mkdir()
+
+    def write(self, relative: str, text: str) -> None:
+        path = self.top / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def package(self, folder: str, source: str, version: str, *binaries: str, distribution: str = "noble") -> None:
+        self.write(f"packages/{folder}/debian/changelog", changelog(source, version, distribution))
+        self.write(f"packages/{folder}/debian/control", control(source, *(binaries or (source,))))
+
+    def made(self, folder: str, source: str, version: str) -> None:
+        self.write(f"packages/{folder}/Makefile", makefile(source, version))
 
 
 def load_tool():
@@ -142,6 +186,27 @@ class LoaderTests(unittest.TestCase):
             load(Path(tempfile.gettempdir()) / "no-such-ppa-packages-file.json")
         self.assertTrue(issubclass(ReleasePackagesError, ValueError))
 
+    def test_release_is_required(self) -> None:
+        """The list names the CaramOS number it was written for, as prepare-release.py takes it (review R2)."""
+
+        without = {key: value for key, value in good().items() if key != "release"}
+        for label, data in {"no key": without, "empty": good(release=""), "a test build": good(release="1.7.0~test1"),
+                            "a package version": good(release="1.7.0-0caramos1"), "a number": good(release=1.7),
+                            "an integer": good(release=170), "null": good(release=None),
+                            "five parts": good(release="1.7.0.1.2"), "one part": good(release="1"),
+                            "a newline": good(release="1.7.0\n")}.items():
+            with self.subTest(label), self.assertRaises(ReleasePackagesError):
+                load(self.write(data))
+        for release in ("1.7.0", "1.7.0.12", "1.6.0"):
+            with self.subTest(release):
+                self.assertEqual(load(self.write(good(release=release))).release, release)
+
+    def test_release_takes_what_prepare_release_takes(self) -> None:
+        spec = importlib.util.spec_from_file_location("prepare_release_for_list", ROOT / "tools/prepare-release.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        self.assertEqual(release_packages.RELEASE.pattern, module.VERSION_RE.pattern)
+
     def test_deep_nesting_is_a_list_error(self) -> None:
         path = self.write("[" * 100000 + "]" * 100000)
         with self.assertRaises(ReleasePackagesError):
@@ -166,11 +231,13 @@ class ToolTests(unittest.TestCase):
         self.addCleanup(lambda: __import__("shutil").rmtree(self.directory, ignore_errors=True))
         self.list_file = self.directory / "list.json"
         self.packages_file = self.directory / "Packages"
+        self.tree = Tree(self)  # no package folder unless a test makes one
 
-    def run_tool(self, *args: str) -> tuple[int, str, str]:
+    def run_tool(self, *args: str, release: str | None = "1.7.0") -> tuple[int, str, str]:
         out, err = io.StringIO(), io.StringIO()
+        extra = ["--release", release] if release is not None and "--release" not in args else []
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            status = self.tool.main([*args, "--list-file", str(self.list_file)])
+            status = self.tool.main([*args, *extra, "--list-file", str(self.list_file), "--top", str(self.tree.top)])
         return status, out.getvalue(), err.getvalue()
 
     def make_index(self, *entries: tuple[str, str], gz: bool = False) -> None:
@@ -193,6 +260,7 @@ class ToolTests(unittest.TestCase):
         self.assertEqual(status, 0)
         data = self.written()
         self.assertEqual(data["schema"], 1)
+        self.assertEqual(data["release"], "1.7.0")
         self.assertEqual(data["packages"], {"fcitx5": "5.1.7-1+caramos2", "caramos-business": "0.4.1-0caramos1"})
         self.assertEqual(data["with_this_release"], DESKTOP)
         self.assertEqual(data["may_remove"], {})
@@ -384,6 +452,159 @@ class ToolTests(unittest.TestCase):
             with self.subTest(args), self.assertRaises(SystemExit):
                 with contextlib.redirect_stderr(io.StringIO()):
                     self.tool.main(args)
+
+    def test_the_tool_needs_the_release(self) -> None:
+        self.make_index(("fcitx5", "1.0"))
+        self.list_file.write_text(json.dumps(good()), encoding="utf-8")
+        before = self.list_file.read_bytes()
+        for mode in ("--write", "--check"):
+            with self.subTest(mode), self.assertRaises(SystemExit) as stopped:
+                with contextlib.redirect_stderr(io.StringIO()):
+                    self.tool.main([mode, "--packages-file", str(self.packages_file),
+                                    "--list-file", str(self.list_file), "--top", str(self.tree.top)])
+            self.assertEqual(stopped.exception.code, 2)
+            for release in ("", "1.7.0~test1", "1.7.0-0caramos1", "next"):
+                with self.subTest(mode, release=release):
+                    status, _, err = self.run_tool(mode, "--packages-file", str(self.packages_file),
+                                                   "--release", release)
+                    self.assertEqual(status, 2, err)
+        self.assertEqual(self.list_file.read_bytes(), before)
+
+    def test_check_names_an_old_release(self) -> None:
+        self.list_file.write_text(json.dumps(good(release="1.6.0", packages={"fcitx5": "1.0"})), encoding="utf-8")
+        self.make_index(("fcitx5", "1.0"))
+        status, out, _ = self.run_tool("--check", "--packages-file", str(self.packages_file))
+        self.assertEqual(status, 1)
+        self.assertEqual(out, "release: 1.6.0 -> 1.7.0\n")
+        self.assertEqual(self.run_tool("--check", "--packages-file", str(self.packages_file), release="1.6.0"),
+                         (0, "", ""))
+
+    # ---- The repository's own numbers (review R2) -----------------------------------------------------------
+
+    def test_repository_versions(self) -> None:
+        tree = self.tree
+        tree.package("normal", "normal", "1.2.3", "normal", "normal-data")            # a source with two binaries
+        tree.package("unreleased", "unreleased", "2.0", distribution="UNRELEASED")
+        tree.package("deep/sub", "deep", "0.5-0caramos1")                              # two folders deep
+        tree.made("ubuntu-patched", "patched", "5.1.7-1build3+caramos2")              # only a Makefile
+        tree.made("two", "two", "4.7.5+repack1-1ubuntu5+caramos1")                    # two folders, one source
+        tree.package("two/4.11", "two", "4.11.7+repack1-0caramos1", "two-master", "libtwo-core")
+        tree.package("caramos-ota", "caramos-ota", "1.7.0-0caramos1")
+        tree.package("caramos-desktop", "caramos-desktop", "1.7.0-0caramos1", "caramos-branding")
+        tree.package("caramos-convert", "caramos-convert", "0.1.0")                    # never on the PPA
+        tree.package("caramos-app-center", "caramos-app-center", "1.4.3")              # a submodule
+        tree.write(".gitmodules", '[submodule "packages/caramos-app-center"]\n\tpath = packages/caramos-app-center\n'
+                                  "\turl = https://example.invalid/app-center.git\n")
+        tree.write("packages/README.md", "packages\n")
+        tree.write("packages/no-package/notes.txt", "x\n")
+        sources = {"patched": "patched", "libpatched1": "patched", "two-master": "two", "two-old": "two",
+                   "normal": "normal", "unreleased": "unreleased", "caramos-convert": "caramos-convert"}
+        expected = {
+            "normal": "1.2.3", "normal-data": "1.2.3", "deep": "0.5-0caramos1",
+            "patched": "5.1.7-1build3+caramos2", "libpatched1": "5.1.7-1build3+caramos2",
+            "two-master": "4.11.7+repack1-0caramos1", "libtwo-core": "4.11.7+repack1-0caramos1",
+            "two-old": "4.11.7+repack1-0caramos1",
+        }
+        self.assertEqual(self.tool.repository_versions(tree.top, sources), expected)
+        offline = {name: version for name, version in expected.items()
+                   if name not in ("patched", "libpatched1", "two-old")}  # only the index names those binaries
+        self.assertEqual(self.tool.repository_versions(tree.top, {}), offline)
+        self.assertEqual(self.tool.NOT_ON_THE_PPA, {"caramos-convert"})
+        self.assertEqual(sorted(folder.path for folder in self.tool.package_folders(tree.top)), [
+            "packages/deep/sub", "packages/normal", "packages/two", "packages/two/4.11", "packages/ubuntu-patched",
+            "packages/unreleased"])
+
+    def test_a_bad_changelog_is_an_error(self) -> None:
+        self.tree.write("packages/broken/debian/changelog", "broken\n")
+        self.tree.write("packages/broken/debian/control", control("broken", "broken"))
+        with self.assertRaises(self.tool.ToolError):
+            self.tool.repository_versions(self.tree.top, {})
+        self.make_index(("fcitx5", "1.0"))
+        self.assertEqual(self.run_tool("--write", "--packages-file", str(self.packages_file))[0], 2)
+        self.assertFalse(self.list_file.exists())
+
+    def test_print_version_ignores_the_callers_make_variables(self) -> None:
+        """check-release runs inside `make ... VERSION=1.7.0`: that must not become the version of a package."""
+
+        self.tree.made("patched", "patched", "5.1.7-1build3+caramos2")
+        environment = {"MAKEFLAGS": " -- VERSION=1.7.0 PACKAGE=other", "VERSION": "1.7.0", "MAKELEVEL": "1"}
+        with unittest.mock.patch.dict("os.environ", environment):
+            self.assertEqual(self.tool.repository_versions(self.tree.top, {"libpatched1": "patched"}),
+                             {"libpatched1": "5.1.7-1build3+caramos2"})
+
+    def test_unreleased(self) -> None:
+        self.tree.package("plugin", "xfce4-caramos-plugin", "2.21.0", distribution="UNRELEASED")
+        self.tree.package("trim", "caramos-gtk-trim", "1.0.0", distribution="UNRELEASED")
+        self.tree.package("normal", "normal", "1.0")
+        known = {"xfce4-caramos-plugin": "xfce4-caramos-plugin", "normal": "normal"}
+        self.assertEqual(self.tool.unreleased(self.tree.top, known), ["packages/plugin"])
+        self.assertEqual(self.tool.unreleased(self.tree.top, {}), [])
+
+    def test_repository_wins_over_the_index(self) -> None:
+        self.tree.package("caramos-business", "caramos-business", "0.4.3")
+        self.tree.package("caramos-artwork", "caramos-artwork", "0.1")            # not on the PPA yet
+        self.make_index(("caramos-business", "0.4.2"), ("fcitx5", "5.1.7-1+caramos2"),
+                        ("caramos-ota", "1.6.0-0caramos1"))
+        status, _, err = self.run_tool("--write", "--packages-file", str(self.packages_file))
+        self.assertEqual(status, 0, err)
+        self.assertEqual(self.written()["packages"],
+                         {"caramos-business": "0.4.3", "caramos-artwork": "0.1", "fcitx5": "5.1.7-1+caramos2"})
+        self.assertEqual(self.run_tool("--check", "--packages-file", str(self.packages_file)), (0, "", ""))
+        self.tree.package("caramos-business", "caramos-business", "0.4.4")
+        status, out, _ = self.run_tool("--check", "--packages-file", str(self.packages_file))
+        self.assertEqual(status, 1)
+        self.assertIn("caramos-business", out)
+        self.assertIn("0.4.4", out)
+
+    def test_index_ahead_of_the_repository_stops(self) -> None:
+        """Somebody uploaded something that is not in git."""
+
+        self.tree.package("caramos-business", "caramos-business", "0.4.2")
+        self.list_file.write_text(json.dumps(good(release="1.6.0", packages={"caramos-business": "0.4.2"})),
+                                  encoding="utf-8")
+        before = self.list_file.read_bytes()
+        self.make_index(("caramos-business", "0.4.3"))
+        for mode in ("--write", "--check"):
+            with self.subTest(mode):
+                status, _, err = self.run_tool(mode, "--packages-file", str(self.packages_file))
+                self.assertEqual(status, 1, err)
+                self.assertIn("caramos-business", err)
+                self.assertIn("0.4.2", err)
+                self.assertIn("0.4.3", err)
+                self.assertEqual(self.list_file.read_bytes(), before)
+
+    def test_an_unreleased_change_of_a_known_package_stops(self) -> None:
+        self.tree.package("xfce4-caramos-plugin", "xfce4-caramos-plugin", "2.21.0", distribution="UNRELEASED")
+        self.list_file.write_text(json.dumps(good(release="1.6.0", packages={"xfce4-caramos-plugin": "2.0.0"})),
+                                  encoding="utf-8")
+        before = self.list_file.read_bytes()
+        self.make_index(("xfce4-caramos-plugin", "2.0.0"))
+        for mode in ("--write", "--check"):
+            with self.subTest(mode):
+                status, _, err = self.run_tool(mode, "--packages-file", str(self.packages_file))
+                self.assertEqual(status, 1, err)
+                self.assertIn("packages/xfce4-caramos-plugin", err)
+                self.assertIn("UNRELEASED", err)
+                self.assertEqual(self.list_file.read_bytes(), before)
+        with self.subTest("by its source, whatever its binaries are called"):
+            self.make_index(("libcaramos-panel1", "2.0.0", "xfce4-caramos-plugin (2.0.0)"))
+            status, _, err = self.run_tool("--write", "--packages-file", str(self.packages_file))
+            self.assertEqual(status, 1, err)
+            self.assertEqual(self.list_file.read_bytes(), before)
+        with self.subTest("a source that the PPA never had is only said"):
+            self.make_index(("fcitx5", "1.0"))
+            status, _, err = self.run_tool("--write", "--packages-file", str(self.packages_file))
+            self.assertEqual(status, 0, err)
+            self.assertIn("packages/xfce4-caramos-plugin", err)
+            self.assertEqual(self.written()["packages"], {"fcitx5": "1.0"})
+
+    def test_raised_never_goes_down(self) -> None:
+        listed = {"fcitx5": "5.1.7-1+caramos2", "caramos-business": "0.4.2", "veyon-master": "4.11.7-0caramos2"}
+        versions = {"caramos-business": "0.4.3", "veyon-master": "4.11.7-0caramos1", "caramos-artwork": "0.1"}
+        self.assertEqual(self.tool.raised(listed, versions), {
+            "fcitx5": "5.1.7-1+caramos2", "caramos-business": "0.4.3", "veyon-master": "4.11.7-0caramos2",
+            "caramos-artwork": "0.1"})
+        self.assertEqual(listed["caramos-business"], "0.4.2", "the given list is not changed")
 
 
 if __name__ == "__main__":

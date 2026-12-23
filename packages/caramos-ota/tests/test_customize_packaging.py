@@ -396,7 +396,8 @@ class LookRefreshTests(unittest.TestCase):
         # In the triggered part, after the CaramOS changes to Cinnamon's taskbar and calendar: the copies come from those.
         self.assertLess(triggered.index("cinnamon_patches"), triggered.index(self.MARK))
         triggers = (ROOT / "debian/triggers").read_text(encoding="utf-8")
-        for applet in ("grouped-window-list@cinnamon.org", "calendar@cinnamon.org"):
+        # Cinnamenu@json is caramos-settings-cinnamon's since 1.7.0: an update of that package brings a new Start menu.
+        for applet in ("grouped-window-list@cinnamon.org", "calendar@cinnamon.org", "Cinnamenu@json"):
             self.assertIn(f"interest-noawait /usr/share/cinnamon/applets/{applet}\n", triggers)
         self.assertIn("etc/X11/Xsession.d/97caramos-look-refresh etc/X11/Xsession.d/\n",
                       (ROOT / "debian/install").read_text(encoding="utf-8"))

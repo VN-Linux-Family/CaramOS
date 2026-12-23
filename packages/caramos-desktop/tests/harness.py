@@ -369,6 +369,16 @@ def few_file_descriptors() -> None:
 # --- the fake root ---------------------------------------------------------------------------------------------
 
 
+def pool_workers(limit: int | None = None) -> int:
+    """How many processes a test's own pool may start: the cores, at most `limit`, and at most $CARAMOS_TEST_WORKERS,
+    which tools/run_tests.py sets so that files running side by side share the cores between them."""
+    workers = len(os.sched_getaffinity(0))
+    if limit is not None:
+        workers = min(workers, limit)
+    given = os.environ.get("CARAMOS_TEST_WORKERS", "")
+    return max(1, min(workers, int(given))) if given.isdigit() else workers
+
+
 def ipc_keys() -> set[int]:
     """The keys of all message queues, shared memory and semaphores of this machine."""
     keys = set()

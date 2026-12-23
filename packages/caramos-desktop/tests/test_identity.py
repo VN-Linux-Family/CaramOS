@@ -35,7 +35,7 @@ from pathlib import Path
 from unittest import mock
 
 from fakepkg import add_points, failpoints, make_deb, repacked, usurper
-from harness import KILLED, PATH, FakeRoot, debs, ota_deb, require_tools
+from harness import KILLED, PATH, FakeRoot, debs, ota_deb, pool_workers, require_tools
 from test_divert import frozen_points
 
 BRANDING = "caramos-branding"
@@ -866,7 +866,7 @@ class EveryMomentTests(IdentityCase):
         global point_of_sweep
         point_of_sweep = point
         self.drop(prepare())  # the root that the processes copy
-        workers = min(4, len(os.sched_getaffinity(0)))
+        workers = pool_workers(4)
         killed: list[bool] = []
         with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as pool:
             while not killed or killed[-1]:

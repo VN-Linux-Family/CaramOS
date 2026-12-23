@@ -61,7 +61,7 @@ class Machine(unittest.TestCase):
         self.after_configure = lambda: self.dpkg.update({name: ("ii", version) for name, (state, version)
                                                          in self.dpkg.items() if state in ("iU", "iF") and name in SET})
         self.reinstalled = lambda spec: self.dpkg.update({spec.partition("=")[0]: ("ii", spec.partition("=")[2])})
-        self.list = release_packages.parse({"schema": 1, "with_this_release": list(SET),
+        self.list = release_packages.parse({"schema": 1, "release": "1.7.0", "with_this_release": list(SET),
                                             "packages": {"caramos-business": "0.5.0", "fcitx5": "5.1.8"},
                                             "may_remove": {}})
         for target, name, value in (
@@ -474,7 +474,7 @@ class ReinstallTests(Machine):
         self.dpkg.update({name: ("ii", NEW) for name in SET})
         self.dpkg.update({"caramos-business": ("iHR", "0.5.0"), "fcitx5-lotus": ("iHR", "3.5.7")})
         self.offered.update({"caramos-business": "0.5.0", "fcitx5-lotus": "3.5.7"})
-        self.list = release_packages.parse({"schema": 1, "with_this_release": list(SET),
+        self.list = release_packages.parse({"schema": 1, "release": "1.7.0", "with_this_release": list(SET),
                                             "packages": {"caramos-business": "0.5.0", "fcitx5-lotus": "3.5.7"},
                                             "may_remove": {}})
         self.assertEqual((True, {}), self.repair())

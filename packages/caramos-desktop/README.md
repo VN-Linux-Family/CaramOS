@@ -143,7 +143,7 @@ make -C packages/caramos-desktop build      # .deb files from this folder (dpkg-
 make -C packages/caramos-desktop test-debs  # .deb files into dist/, caramos-ota's into dist/ota/
 make -C packages/caramos-desktop test       # the same, then the tests in tests/
 make -C packages/caramos-desktop source     # source package for the PPA (dpkg-buildpackage -S -us -uc -d)
-make -C packages/caramos-desktop upload-test N=1  # HEAD as <v>~test1-0caramos1 to the main PPA (docs/release-process.md)
+make -C packages/caramos-desktop upload-test N=4  # HEAD as <v>~test4-0caramos1 to the test PPA (docs/release-process.md)
 make -C packages/caramos-desktop clean
 ```
 
@@ -154,12 +154,13 @@ make -C packages/caramos-desktop clean
 the .deb files in `dist/` must not end up in it. `lp-build` and `upload-test` build from a `git archive` copy of HEAD,
 which has no `dist/`.
 
-`upload-test` sends test builds of `caramos-desktop` to the main PPA, `ppa:vietnamlinuxfamily/caram-os` (owner
-decision 20/12: no test PPA yet). That is safe only until 1.7.0: no machine has a caramos-desktop package, so apt never
-pulls a test build onto one. The recipe uploads no source but `caramos-desktop`, and before signing
-`tools/released-on-ppa.py` asks Launchpad's API for every caramos-desktop version on the main PPA. Once one without
-`~test` is there, or when Launchpad does not answer, the upload is refused: from then on, test builds need the test
-PPA, as does any test build of caramos-ota.
+`upload-test` sends test builds of `caramos-desktop` to the test PPA, `ppa:vietnamlinuxfamily/caram-os-test`, as
+caramos-ota's `upload-test` does with its own (until phase 2e they went to the main PPA, owner decision 20/12, when
+there was no test PPA). The PPA is written out in the recipe: `PPA=` on the command line or in the environment
+changes nothing. The recipe uploads no source but `caramos-desktop`, and only the `.changes` of exactly this N. Before
+signing, caramos-ota's `tools/test-ppa-exists.py` asks Launchpad's API whether the test PPA exists; when it does not,
+or Launchpad does not answer, the upload is refused. N must be higher than every test N used on either PPA: the main
+PPA still has 1.7.0~test3, which would hide a lower one on a VM that reads both.
 
 `test` installs and purges the six packages in a fake root with `fakeroot dpkg --root`, without root
 (`tests/harness.py`), checks under strace that no dpkg call writes outside it and that the purge leaves no file,
@@ -234,6 +235,11 @@ cd packages/caramos-desktop/tests
 CARAMOS_SWEEPS=all CARAMOS_DESKTOP_DEBS=../dist CARAMOS_OTA_DEB=$(echo ../dist/ota/*.deb) \
   python3 -B -m unittest -v test_apt_repair
 ```
+
+`make test` runs the test files side by side, one process per file (`tools/run_tests.py`: the longest files first, each
+file's output printed in one piece when it ends, then the failed files and the totals). `make test TEST_JOBS=1` runs
+them one after the other, `TEST_JOBS=<n>` sets how many at once; the default is the smaller of 4 and the number of cores.
+A file that runs longer than `TEST_FILE_TIMEOUT` seconds (default 1500) is ended and named in the log. One file alone: `cd tests && python3 -B -m unittest -v test_divert`, with the variables `make test` sets.
 
 The tests refuse to run as root (`sudo make test`): dpkg runs the maintainer scripts outside a chroot there, so a path
 without `$DPKG_ROOT` would change the real system. The scripts get a minimal environment (`PATH`, `LANG`, `LC_ALL`,

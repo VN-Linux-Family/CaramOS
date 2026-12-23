@@ -27,7 +27,7 @@ from unittest import mock
 import fakepkg
 import realfiles
 from fakepkg import LIB, Content, composed_deb, failpoints, make_deb
-from harness import KILLED, FakeRoot
+from harness import KILLED, FakeRoot, pool_workers
 from test_divert import PURGE, DivertCase, copy_of, dpkg_divert, failing_points, frozen_points, snapshot
 
 ALL_SWEEPS = os.environ.get("CARAMOS_SWEEPS") == "all"
@@ -1475,7 +1475,7 @@ class KilledAnywhereTests(PatchCase):
         rest is for ours()."""
         folder = self.folder("sweep")
         # At most four: each dpkg call under fakeroot takes memory, and the job has 4 GB.
-        workers = min(4, len(os.sched_getaffinity(0)))
+        workers = pool_workers(4)
         problems: list[str] = []
         counts = []
         with ProcessPoolExecutor(workers) as pool:

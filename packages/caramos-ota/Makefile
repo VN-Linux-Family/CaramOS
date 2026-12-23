@@ -157,9 +157,11 @@ status:
 	@printf '\nLatest package changelog:\n'
 	@dpkg-parsechangelog -S Version
 
+# Stamps the release's files and writes its package list (tools/ppa-packages.py) from the main PPA's index and the
+# repository; PACKAGES_FILE=<Packages> reads that file instead, for tests.
 prepare-release:
 	@test -n '$(VERSION)' || { echo 'Usage: make prepare-release VERSION=1.0.17' >&2; exit 2; }
-	./tools/prepare-release.py '$(VERSION)'
+	./tools/prepare-release.py '$(VERSION)'$(if $(PACKAGES_FILE), --packages-file '$(PACKAGES_FILE)')
 
 # The first command: no release while a picture's source is not confirmed (TC-PKG-14), before any version is looked at.
 # The repository's `make release` and `make docker-release` run this target too.
@@ -168,6 +170,7 @@ check-release:
 	@test -n '$(VERSION)' || { echo 'Usage: make check-release VERSION=1.0.17' >&2; exit 2; }
 	./tools/prepare-release.py --check '$(VERSION)'
 	@version="$$(dpkg-parsechangelog -S Version)"; test "$$version" = '$(VERSION)-0caramos1' || { echo "Error: changelog version $$version does not match $(VERSION)-0caramos1" >&2; exit 1; }
+	python3 -I ./tools/ppa-packages.py --check --release '$(VERSION)'$(if $(PACKAGES_FILE), --packages-file '$(PACKAGES_FILE)')
 
 # caramos_ota/release_history.py from the "Release notes" blocks of debian/changelog (tools/release-history.py).
 release-history:

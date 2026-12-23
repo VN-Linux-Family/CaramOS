@@ -7,15 +7,16 @@ enable(root) looks at the files apt reads, /etc/apt/sources.list and sources.lis
    becomes `Enabled: yes` in a stanza of type deb whose only address is the PPA's. In a one-line file, `#deb <the
    PPA> ...` becomes `deb <the PPA> ...`. The address is compared as a whole, up to the next `/`, space or end: the
    test PPA's (caram-os-test) begins with it and stays as it is (handover.source_state() has the same rule). Only an
-   entry that can work comes on: with the suite and the components of the package's own source, and a key (Signed-By)
-   that is there. Every other byte of the file stays; deb-src, other archives and a stanza that names another archive
+   entry that can work comes on: with the suite and the components of the package's own source, a key (Signed-By)
+   that is there, and amd64 among its architectures when it names some. Every other byte of the file stays; deb-src, other archives and a stanza that names another archive
    besides the PPA are left alone. The file keeps its mode and owner. One entry only, the package's own file first,
    then deb822 files, then one-line files: two enabled entries of one archive with different Signed-By stop apt for
    every archive.
 3. Else the package's own source, the copy SHIPPED that debian/rules makes of etc/apt/sources.list.d/caramos-ppa.sources,
    is written at TARGET (a file renamed *.disabled, which apt does not read, stays beside it) → WRITTEN. A link there
    is replaced, never followed. A file there is replaced only when it names no other archive than the PPA (switched
-   off in a way step 2 does not undo: commented out, deb-src only, empty); one that names another archive stays.
+   off in a way step 2 does not undo: commented out, deb-src only, empty); one that names another archive stays, and
+   so does a link to such a file: apt would no longer read that archive.
 
 apt judges every change of 2 and 3 before anything is written (apt_accepts): one entry that apt cannot read, or two that
 contradict each other, stop apt for every archive, and nobody notices a broken entry while it is switched off. What apt
@@ -78,6 +79,8 @@ ANY_LINE = re.compile(r"deb(?:-src)?[ \t]+(?:\[[^\]]*\][ \t]+)?(\S+)")
 URIS = re.compile(r"uris[ \t]*:(.*)", re.IGNORECASE)
 FIELD = re.compile(r"[A-Za-z][A-Za-z0-9-]*[ \t]*:(?:[ \t]|$)")
 EMBEDDED_KEY = "-----BEGIN PGP PUBLIC KEY BLOCK-----"
+# The PPA builds for amd64 (and all) only: an entry that apt reads for other architectures brings nothing.
+ARCHITECTURE = "amd64"
 
 
 class SourceError(Exception):
@@ -172,11 +175,14 @@ class _Shipped:
         self.suites = set(_words(fields, "suites"))
         self.components = set(_words(fields, "components"))
 
-    def works(self, suites: list[str], components: list[str], signed_by: str) -> bool:
+    def works(self, suites: list[str], components: list[str], signed_by: str,
+              architectures: list[str] = (), removed: list[str] = ()) -> bool:
         """An entry with these can bring the updates. Else it would come on, bring nothing, and the next click would
-        say that all is well."""
+        say that all is well. architectures: what the entry names (none: all of the computer's); removed: what it
+        takes away from them."""
 
-        return set(suites) == self.suites and self.components <= set(components) and self._key(signed_by)
+        return set(suites) == self.suites and self.components <= set(components) and self._key(signed_by) and \
+            (not architectures or ARCHITECTURE in architectures) and ARCHITECTURE not in removed
 
     def _key(self, signed_by: str) -> bool:
         if EMBEDDED_KEY in signed_by:
@@ -192,13 +198,17 @@ def _line_works(line: str, shipped: _Shipped) -> bool:
     match = LINE.match(line)
     if match is None or not ours(match.group("uri")):
         return False
-    signed_by = ""
+    signed_by, architectures, removed = "", [], []
     for option in (match.group("options") or "").split():
         name, _, value = option.partition("=")
         if name.lower() == "signed-by":
             signed_by = value.strip("\"'")
+        elif name.lower() == "arch":
+            architectures = value.split(",")
+        elif name.lower() == "arch-":
+            removed = value.split(",")
     suite, *components = match.group("rest").split("#")[0].split() or [""]
-    return shipped.works([suite], components, signed_by)
+    return shipped.works([suite], components, signed_by, architectures, removed)
 
 
 def _switched_on(path: Path, text: str, shipped: _Shipped) -> Iterator[str]:
@@ -212,7 +222,8 @@ def _switched_on(path: Path, text: str, shipped: _Shipped) -> Iterator[str]:
             uris = _words(fields, "uris")
             if "deb" not in _words(fields, "types") or not uris or not all(map(ours, uris)) or _enabled(fields) or \
                     not shipped.works(_words(fields, "suites"), _words(fields, "components"),
-                                      fields.get("signed-by", ("", []))[0]):
+                                      fields.get("signed-by", ("", []))[0], _words(fields, "architectures"),
+                                      _words(fields, "architectures-remove")):
                 continue
             new = list(lines)
             for index in fields["enabled"][1]:
@@ -304,10 +315,15 @@ def _names_another(text: str) -> bool:
 
 
 def _check_replaceable(target: Path) -> None:
-    """SourceError unless TARGET may be written over: nothing there, a link, or a file that names no archive but the
-    PPA. The other address is not in the message (see the module)."""
+    """SourceError unless TARGET may be written over: nothing there, or a file or a link to one that names no archive
+    but the PPA; a link to anything else. The other address is not in the message (see the module)."""
 
-    if target.is_symlink() or not os.path.lexists(target):
+    if not os.path.lexists(target):
+        return
+    if target.is_symlink():
+        # Only read through: a link to a file that names another archive would take that archive away from apt.
+        if target.is_file() and (text := _read(target)) is not None and _names_another(text):
+            raise SourceError(f"{target} is a link to a file that also names another archive; left as it is")
         return
     if not target.is_file():
         raise SourceError(f"{target} is not a file; left as it is")

@@ -1750,12 +1750,35 @@ def xml_channel(channel):
     return out
 
 
+# A purge of CaramOS's Xfce settings (caramos-settings-xfce, debian/caramos-settings-xfce.d/50-accounts.postrm of
+# caramos-desktop) moves an account's panel file that needs CaramOS's files to <file>.caramos-removed: Xfce then starts
+# from Linux Mint's bars. When the packages come back, the bars are CaramOS's defaults, not the look's.
+SET_ASIDE = "set aside when CaramOS was removed"
+
+
+def set_aside_at_removal():
+    """Whether the account's panel file was set aside after the look in use was put on (its active.json), and nothing
+    has written one since: the rename changes the file's ctime, a look writes active.json again."""
+    config = pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+    panel = config / "xfce4/xfconf/xfce-perchannel-xml" / f"{PANEL}.xml"
+    if os.path.lexists(panel):
+        return False
+    try:
+        aside = [p.lstat().st_ctime for p in panel.parent.glob(f"{PANEL}.xml.caramos-removed*")]
+        active = (config / "caramos/look/active.json").stat().st_mtime
+    except OSError:
+        return False
+    return bool(aside) and max(aside) >= active
+
+
 def bars_broken(values=None):
-    """Why the bars are broken, or None: no bar, no Start, no dock or window list, or a plugin that is not installed.
-    Anything else is the person's own change. values: xml_channel("xfce4-panel") instead of asking xfconfd.
-    -> (reason, the bars as they are, for put_bars_back())."""
+    """Why the bars are broken, or None: no bar, no Start, no dock or window list, or a plugin that is not installed,
+    or the bars set aside when CaramOS was removed (SET_ASIDE). Anything else is the person's own change. values:
+    xml_channel("xfce4-panel") instead of asking xfconfd. -> (reason, the bars as they are, for put_bars_back())."""
     now = panels_now(values.get if values is not None else None)
     before = {"panels": {str(n): ids for n, ids in now.items()}}
+    if set_aside_at_removal():
+        return SET_ASIDE, before
     if not any(now.values()):
         return "no bar", before
     types = plugin_types(values)

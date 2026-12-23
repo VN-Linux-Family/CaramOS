@@ -1,0 +1,141 @@
+# After a purge Xfce starts from Mint's own files in the accounts that CaramOS's look made (I2 of the first Xfce trial
+# of 1.7.0). Such an account's panel file holds only what the look changed: the bars name plugins of
+# xfce4-caramos-plugin, and numbers that stand for CaramOS's tray and Control Center in our defaults stand for launchers
+# in Mint's. Without our files the account had a strip with two launchers and no menu, clock or tray. The look's theme,
+# a layer of CaramOS Looks over CaramOS's theme, has no menus to read without it, and the look's own gtk.css belongs to
+# that theme. Each of these files goes to <file>.caramos-removed, whole, so that it can come back; Xfce then starts
+# from Mint's. Any other file of an account stays: its wallpaper, its shortcuts, its own gtk.css. A file that stands
+# alone stays too: a panel without our plugins whose every plugin is in the file itself.
+#
+# Only at a purge: a removal keeps the configuration, and the next install finds the account as it was. Root writes
+# nothing in a home: the work runs as the account (runuser, as caramos-ota's migrations did), which may follow its own
+# links. An account whose home is not there (not mounted, encrypted while its owner is logged out) is passed over. An
+# earlier copy is kept: the file takes the first free `.caramos-removed.<n>`, and only a copy that is the same byte
+# for byte makes it go without a new name. Nothing here can make the purge fail.
+#
+# An open session keeps its panel, theme and menus until it ends: xfconfd holds the account's settings in memory and
+# writes them again when they change, at the latest when it ends. So an account with an open session also gets the same
+# work once more when its systemd --user ends, after its D-Bus (Before=dbus.service), at the logout or the restart. It
+# is a unit without a process of its own, and nothing of it is a file.
+if [ "$1" = purge ]; then
+    program=$(cat <<'PROGRAM'
+mark='/* caramos-look-preview */'
+aside() {
+    to=$1.caramos-removed
+    n=0
+    while [ -e "$to" ] || [ -L "$to" ]; do
+        if [ -f "$to" ] && [ ! -L "$to" ] && cmp -s -- "$1" "$to"; then
+            rm -f -- "$1" && moved=yes
+            return
+        fi
+        n=$((n + 1))
+        to=$1.caramos-removed.$n
+    done
+    mv -n -T -- "$1" "$to" && [ ! -e "$1" ] && moved=yes
+}
+plain() {
+    [ -f "$1" ] && [ ! -L "$1" ] && [ -r "$1" ]
+}
+moved=
+panel=$CARAMOS_XFCONF/xfce4-panel.xml
+# A plugin of CaramOS's in the bars, or a bar that holds a plugin the file does not name: that one comes from
+# our defaults.
+if plain "$panel" && awk '
+    /<property / {
+        name = $0
+        sub(/.*<property name="/, "", name)
+        sub(/".*/, "", name)
+        value = ""
+        if ($0 ~ / value="/) {
+            value = $0
+            sub(/.* value="/, "", value)
+            sub(/".*/, "", value)
+        }
+        if (depth == 1 && parent[1] == "plugins" && name ~ /^plugin-[0-9]+$/) {
+            named[substr(name, 8)] = 1
+            if (value ~ /^caramos-/) ours = 1
+        }
+        if ($0 !~ /\/>[ \t]*$/) {
+            depth++
+            parent[depth] = name
+        }
+        next
+    }
+    /<\/property>/ {
+        if (depth > 0) depth--
+        next
+    }
+    /<value / {
+        if (depth > 0 && parent[depth] == "plugin-ids") {
+            id = $0
+            sub(/.* value="/, "", id)
+            sub(/".*/, "", id)
+            held[id] = 1
+        }
+    }
+    END {
+        for (id in held) if (!(id in named)) ours = 1
+        exit !ours
+    }' "$panel"; then
+    aside "$panel"
+fi
+settings=$CARAMOS_XFCONF/xsettings.xml
+if plain "$settings" && grep -Eq '<property name="ThemeName" type="string" value="caramos-look-[ab]"' "$settings"; then
+    aside "$settings"
+fi
+for css in "$CARAMOS_CONFIG/gtk-3.0/gtk.css" "$CARAMOS_CONFIG/gtk-4.0/gtk.css"; do
+    if plain "$css" && [ "$(head -c ${#mark} -- "$css")" = "$mark" ]; then
+        aside "$css"
+    fi
+done
+[ -z "$moved" ] || exit 10
+PROGRAM
+)
+    accounts=$(getent passwd) || accounts=
+    if [ -z "$accounts" ]; then
+        caramos_log "xfce: the accounts cannot be read, their Xfce settings stay as they are"
+        exit 0
+    fi
+    printf '%s\n' "$accounts" | while IFS=: read -r name _ uid _ _ home shell; do
+        case $uid in
+            '' | *[!0-9]*) continue ;;
+        esac
+        if [ "$uid" -lt 1000 ] || [ "$uid" -ge 60000 ]; then
+            continue
+        fi
+        case $shell in
+            */nologin | */false) continue ;;
+        esac
+        case $home in
+            /?*) ;;
+            *) continue ;;
+        esac
+        if [ ! -d "$DPKG_ROOT$home" ]; then
+            continue
+        fi
+        config=$DPKG_ROOT$home/.config
+        xfconf=$config/xfce4/xfconf/xfce-perchannel-xml
+        status=0
+        runuser -u "$name" -- env -i "PATH=$PATH" "CARAMOS_XFCONF=$xfconf" "CARAMOS_CONFIG=$config" \
+            sh -c "$program" < /dev/null || status=$?
+        case $status in
+            0) continue ;;
+            10) caramos_log "xfce: $name starts from Mint's panel and theme; the old files end in .caramos-removed" ;;
+            *)
+                caramos_log "xfce: the Xfce settings of $name could not be looked at (exit status $status)"
+                continue
+                ;;
+        esac
+        bus=$DPKG_ROOT/run/user/$uid/bus
+        if [ -S "$bus" ]; then
+            # shellcheck disable=SC2016 # systemd puts in ${CARAMOS_PROGRAM}, as one word.
+            runuser -u "$name" -- env -i "PATH=$PATH" "XDG_RUNTIME_DIR=$DPKG_ROOT/run/user/$uid" \
+                "DBUS_SESSION_BUS_ADDRESS=unix:path=$bus" systemd-run --user --quiet --collect \
+                --unit=caramos-xfce-after-removal --setenv="CARAMOS_PROGRAM=$program" \
+                --setenv="CARAMOS_XFCONF=$xfconf" --setenv="CARAMOS_CONFIG=$config" \
+                -p RemainAfterExit=yes -p Before=dbus.service -p 'ExecStop=-sh -c ${CARAMOS_PROGRAM}' \
+                true < /dev/null > /dev/null 2>&1 ||
+                caramos_log "xfce: $name is logged in, and nothing could be set up to do the same again when that session ends"
+        fi
+    done || true
+fi

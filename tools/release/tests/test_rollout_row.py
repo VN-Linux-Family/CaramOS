@@ -277,16 +277,27 @@ class EnsureRow(Folder):
 class BeforeDput(Folder):
     """row_before_dput: which upload makes a row."""
 
+    def setUp(self) -> None:
+        super().setUp()
+        self.tags: dict[tuple[str, str], str] = {}
+
     def job(self, archive: str = ppa.MAIN, version: str = "1.7.1-0caramos1", folder: str = "caramos-ota") -> upload.Job:
         return upload.Job(folder, folder, version, frozenset({folder}), archive, None, "a" * 40)
 
     def world(self, *entries: tuple[str, dict]) -> upload.World:
-        """A world whose main PPA has had these versions of caramos-ota: (version, what else Launchpad says)."""
+        """A world whose main PPA has had these versions of caramos-ota: (version, what else Launchpad says). Its
+        repository has the files in self.tags, {(tag, path): text}."""
+
+        def git(*args: str) -> str:
+            tag, _, path = args[1].removeprefix("refs/tags/").partition(":")
+            if args[0] != "show" or (tag, path) not in self.tags:
+                raise upload.GitFailed("fatal: invalid object name")
+            return self.tags[tag, path]
 
         launchpad = base.Launchpad({"caramos-ota": ("caramos-ota",)})
         for version, facts in (("1.6.0-0caramos1", {}), *entries):
             launchpad.put(ppa.MAIN, "caramos-ota", version, **facts)
-        return upload.World(launchpad=launchpad, github=None, git=None, run=None, now=None, ask=None)
+        return upload.World(launchpad=launchpad, github=None, git=git, run=None, now=None, ask=None)
 
     def before(self, job: upload.Job, tree: Path, *entries: tuple[str, dict]):
         with site(token_file=self.token_file) as landing, contextlib.redirect_stdout(io.StringIO()) as out:
@@ -308,9 +319,24 @@ class BeforeDput(Folder):
 
     def test_a_hotfix_after_the_handover_makes_no_row(self):
         tree = self.tree("1.7.1.1-0caramos1", {STEP: step_text("1.7.1")})
+        self.tags = {("v1.7.1", MIGRATION): step_text("1.7.1")}
         self.assertEqual(self.before(self.job(version="1.7.1.1-0caramos1"), tree).requests, [])
         self.assertIn("no 5% row is made: the handover release is 1.7.1, this is caramos-ota 1.7.1.1-0caramos1",
                       self.out.getvalue())
+
+    def test_a_number_that_nobody_set(self):
+        """The release that brings the step says another number: it would go to every computer at once, without a row."""
+
+        without = {("ota-1.7.0", MIGRATION): '"""Another step."""\n'}
+        other = {("ota-1.7.0", MIGRATION): step_text("1.6.9")}
+        for number, tags, words in (("1.7.2", {}, "a later release than this one"), ("1.7.0", {}, "no tag ota-1.7.0"),
+                                    ("1.7.0", without, "no tag ota-1.7.0"), ("1.7.0", other, "no tag ota-1.7.0")):
+            self.tags = tags
+            tree = self.tree("1.7.1-0caramos1", {STEP: step_text(number)})
+            with self.subTest(number=number, tags=tags), self.assertRaisesRegex(upload.Refused, words) as refused:
+                self.before(self.job(), tree)
+            self.assertIn(f"HANDOVER_RELEASE in {MIGRATION} has to be 1.7.1", str(refused.exception))
+            self.assertEqual(self.landing.requests, [])
 
     def test_a_number_left_from_a_trial(self):
         for ota in ("1.7.1-0caramos1", "1.7.1~test3-0caramos1"):

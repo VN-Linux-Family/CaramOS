@@ -682,8 +682,13 @@ class MakeTests(unittest.TestCase):
                      "usr/lib/python3/dist-packages/caramos_ota/release_packages.py"):
             (self.ota / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, self.ota / name)
-        (self.root / "tools").mkdir()
+        (self.root / "tools/release").mkdir(parents=True)
         (self.root / "tools/unconfirmed_copyright.py").write_text("", encoding="utf-8")  # no picture stops
+        shutil.copy(ROOT.parents[1] / "tools/release/rollout_row.py", self.root / "tools/release/rollout_row.py")
+        self.step = self.ota / ("usr/lib/python3/dist-packages/caramos_ota_update/migrations/"
+                                "20270105100000_hand_over_to_packages/migration.py")
+        self.step.parent.mkdir(parents=True)
+        self.step.write_text("def run(context):\n    pass\n", encoding="utf-8")
 
     def make(self, *arguments: str, **environment: str) -> subprocess.CompletedProcess[str]:
         # A `make` above this one passes its flags and variables down; these runs must not inherit them.
@@ -697,6 +702,41 @@ class MakeTests(unittest.TestCase):
 
     def check_release(self, version: str) -> subprocess.CompletedProcess[str]:
         return self.make("check-release", f"VERSION={version}", f"PACKAGES_FILE={self.root}/Packages")
+
+    def git(self, *arguments: str) -> None:
+        environment = {**{name: value for name, value in os.environ.items() if not name.startswith("GIT_")},
+                       "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=test", "-c", "user.email=test@localhost",
+                        *arguments], check=True, capture_output=True, env=environment)
+
+    def test_check_release_wants_the_handover_to_say_its_own_number(self) -> None:
+        """A forgotten HANDOVER_RELEASE sends the handover to every computer at once, without its 5% row."""
+
+        def says(number: str) -> None:
+            self.step.write_text(f'HANDOVER_RELEASE = "{number}"\n', encoding="utf-8")
+
+        for number, code, words in (("1.7.0", 0, ""), ("1.7.1", 2, "a later release than this one, 1.7.0"),
+                                    ("1.6.9", 2, "no tag ota-1.6.9"), ("1.7.0~test3", 2, "left from the test PPA")):
+            with self.subTest(number=number):
+                says(number)
+                result = self.check_release("1.7.0")
+                self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+                self.assertIn(words, result.stderr)
+        if not shutil.which("git"):
+            self.skipTest("git is not installed")
+        # A hotfix after the handover keeps its number; the tags lie where REPOSITORY says, or in this folder.
+        says("1.6.9")
+        self.git("init", "-q")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "the handover")
+        self.git("tag", "ota-1.6.9")
+        self.assertEqual(self.check_release("1.7.0").returncode, 0)
+        with tempfile.TemporaryDirectory() as elsewhere:
+            (self.root / ".git").rename(Path(elsewhere, ".git"))
+            self.assertNotEqual(self.check_release("1.7.0").returncode, 0)
+            result = self.make("check-release", "VERSION=1.7.0", f"PACKAGES_FILE={self.root}/Packages",
+                               f"REPOSITORY={elsewhere}")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_check_release_accepts_any_revision(self) -> None:
         result = self.check_release("1.7.0")

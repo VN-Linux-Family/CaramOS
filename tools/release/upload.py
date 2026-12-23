@@ -1272,17 +1272,22 @@ def row_before_dput(job: Job, tree: Path, world: World) -> None:
 
     if job.ppa != ppa.MAIN:
         return
+
+    def show(tag: str, path: str) -> str | None:
+        try:
+            return world.git("show", f"refs/tags/{tag}:{path}")
+        except GitFailed:
+            return None
+
     try:
-        handover = rollout_row.handover_release(tree)
-        if handover is None:
-            return
-        if "~" in handover:
-            raise rollout_row.RowError(f"HANDOVER_RELEASE is {handover}, left from the test PPA. It has to be the number "
-                                       "of the handover release: computers would ask for the row of that number, and "
-                                       "without a row a release is open to all")
         ota = _first_entry((Path(tree) / OTA_CHANGELOG).read_text(encoding="utf-8"), OTA_CHANGELOG)["version"]
         match = REVISION_RE.match(ota)
-        if not match or match["release"] != handover:  # another release, a hotfix after the handover too
+        release = match["release"] if match else ota.rpartition("-")[0] or ota
+        # Refused: a constant that nobody set to the number of this release (rollout_row.check_number).
+        handover = rollout_row.check_number(tree, release, show)
+        if handover is None:
+            return
+        if handover != release:  # a hotfix after the handover
             print(f"no 5% row is made: the handover release is {handover}, this is caramos-ota {ota}")
             return
         # The release is out once the main PPA has had its caramos-ota, whatever became of it since. Until then the row

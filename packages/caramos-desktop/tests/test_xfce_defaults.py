@@ -40,12 +40,14 @@ FALLBACK = "/etc/xdg/xfce4/panel/whiskermenu-1.rc"
 
 # Path below OURS -> sha256: the files of the ISO overlay of 1.x, below OLD there, and what the migrations of
 # caramos-ota wrote on 1.x machines (the 1.5.4 Xfce ISO; mintupdate.desktop: 20261213170000). One is no longer the
-# overlay's: xfce4-keyboard-shortcuts.xml, whose Alt+F1 runs caramos-launcher since 1.7.0 (test_start_menu_shortcut).
+# overlay's: xfce4-keyboard-shortcuts.xml, whose Alt+F1 runs caramos-launcher since 1.7.0 (test_start_menu_shortcut), and
+# xfce4-power-manager.xml, whose monitor sleeps after 15 minutes since 1.7.0
+# (test_screen_dark_after_15_and_locked_after_30_minutes).
 FROM_OVERLAY = {
     f"{CHANNELS}/xfce4-desktop.xml": "c49b5521a0433d491c1ea425788e6bafd8527e232c3c66af9e365acc1d95580a",
     f"{CHANNELS}/xfce4-keyboard-shortcuts.xml": "82ee7375910951cfdd7ab93469dea8a16d75be7f291bccf5d002e4b872335e7c",
     f"{CHANNELS}/xfce4-panel.xml": "6b6705b4602ca9af696cb2c34cc0b6d81b4238ee170dfbf91a75949184f99d4b",
-    f"{CHANNELS}/xfce4-power-manager.xml": "c587b9829d142be8620e65995cbcd38e8567f2e3551616342ae1c7e731fdb074",
+    f"{CHANNELS}/xfce4-power-manager.xml": "c41006a034aa979fca68f40319fbc0adc4de134bdbc5f15510aff3adc128bfc3",
     f"{CHANNELS}/xfwm4.xml": "cf5c51d4f5924c1372c3570c2f88b2ec7b4d2062bd944622a183a4d92f01c661",
     f"{CHANNELS}/xsettings.xml": "ca3b74f96b98f44376ba87fa57dd0cea5b537dd61a0e8ee4458097d99f388349",
     "autostart/org.fcitx.Fcitx5.desktop": "7471252d168baf8e8e3b6a6b77e318d337df8543f520fe46cde2592fc979d029",
@@ -431,6 +433,19 @@ class ValuesTests(SessionCase):
         root = self.fake_root()
         root.install(self.debs[PACKAGE])
         self.assertEqual(self.channel(root, "xfce4-keyboard-shortcuts")["/commands/default/<Alt>F1"], "caramos-launcher")
+
+    def test_screen_dark_after_15_and_locked_after_30_minutes(self) -> None:
+        """REG-10, migration 20261125130000: dark after 15 minutes, locked after half an hour. light-locker counts its
+        900 s from the moment the monitor goes to sleep, and the power manager's own display sleep was 10 minutes:
+        dark after 10 and locked after 25 on an installed Xfce machine (the gate of phase 2, 24/12). The four display
+        times are the blank's 15 minutes, on mains power and on battery."""
+        root = self.fake_root()
+        root.install(self.debs[PACKAGE])
+        values = self.channel(root, "xfce4-power-manager")
+        wanted = {f"/xfce4-power-manager/{key}": "15" for key in (
+            "blank-on-ac", "blank-on-battery", "dpms-on-ac-sleep", "dpms-on-ac-off", "dpms-on-battery-sleep",
+            "dpms-on-battery-off")}
+        self.assert_holds(values, wanted)
 
     def test_edited_values_keep_winning(self) -> None:
         whole = (SESSION_DATA / "xfwm4-1.5.4.xml").read_text(encoding="utf-8")

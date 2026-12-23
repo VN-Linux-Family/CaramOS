@@ -25,6 +25,9 @@ SYSTEM_WALLPAPERS = pathlib.Path("/usr/share/caramos/look/caramos-wallpapers")  
 # When the applet copies and stylesheets were last made. CaramOS (caramos-ota) leaves a mark when an update changes
 # what they are made from, and at the next login, if the mark is newer, runs `engine.py refresh` before Cinnamon starts.
 REFRESHED = STATE / "refreshed"
+# The heights of the look's bars on Cinnamon are the look's or the person's, not Cinnamon's own (engine.heights_again):
+# looked at once, or a look set since set_bars() writes them first.
+HEIGHTS_SEEN = STATE / "bar-heights-seen"
 # CaramOS's own pointer: Bibata black with a busy pointer that turns evenly (caramos-ota, H-1269). It holds only the
 # busy pointers and takes the rest from Bibata's own, which a CaramOS from before it still uses: there a look keeps
 # Bibata's own. Both are CaramOS's own pointer when CaramOS Looks reads what the desktop has.

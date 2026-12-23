@@ -13,6 +13,7 @@ here.
 """
 import json
 import pathlib
+import shutil
 import subprocess
 import sys
 import threading
@@ -2856,6 +2857,20 @@ def side_scroll(sidebar):
     return Gtk.ScrolledWindow(child=sidebar, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
 
 
+class Beside(Adw.ApplicationWindow):
+    """In place of CaramOS Looks in an Xfce that is not CaramOS's own (engine.xfce_beside()): why nothing can be changed
+    here, and where it can."""
+
+    def __init__(self, app):
+        super().__init__(application=app, title=tr("CaramOS Looks"), default_width=560, default_height=400)
+        title, why, cinnamon = engine.beside_words()
+        if shutil.which("cinnamon-session"):
+            why += " " + cinnamon
+        view = Adw.ToolbarView(content=Adw.StatusPage(icon_name=ICON, title=title, description=why))
+        view.add_top_bar(Adw.HeaderBar(show_title=False, css_classes=["flat"]))
+        self.set_content(view)
+
+
 class App(Adw.Application):
     def __init__(self):
         super().__init__(application_id="net.vietnamlinuxfamily.caramos.Customize",
@@ -2905,7 +2920,7 @@ class App(Adw.Application):
             prov.load_from_data(css)
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), prov,
                                                       Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-            win = firstrun.Chooser(self) if self.first_run else Window(self)
+            win = Beside(self) if engine.xfce_beside() else firstrun.Chooser(self) if self.first_run else Window(self)
             if self.page and isinstance(win, Window):
                 win.show_page(self.page)
             self.page = None
@@ -2914,7 +2929,7 @@ class App(Adw.Application):
     def do_open(self, files, *_hint):
         """caramos-customize FILE.caramos-look (double-click in the file manager): the window, with the file."""
         self.activate()
-        if files and files[0].get_path():
+        if files and files[0].get_path() and isinstance(self.props.active_window, Window):
             self.props.active_window.open_file(files[0].get_path())
 
 

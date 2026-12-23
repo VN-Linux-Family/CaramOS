@@ -184,3 +184,31 @@ else:
     sys.exit("[LỖI] im_switch.py khác bản đã biết, không sửa được")
 PY
 python3 -m py_compile "$IM_SWITCH"
+
+# Múi giờ: máy chủ định vị của Ubuntu trả "Asia/Bangkok" cho nhiều địa chỉ mạng ở Việt Nam (tzdata xếp miền Bắc chung với Bangkok). Ubiquity
+# tin theo, coi nước là Thái Lan, và máy cài xong viết tiền, số, địa chỉ theo kiểu Thái (LC_MONETARY=th_TH). Sửa: ai cài bằng tiếng Việt mà
+# máy chủ báo Bangkok thì chọn sẵn Thành phố Hồ Chí Minh, cùng giờ. Vẫn đổi được trên bản đồ.
+TIMEZONE=/usr/lib/ubiquity/plugins/ubi-timezone.py
+python3 - "$TIMEZONE" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: Bangkok for an address in Vietnam"
+old = """        if question == 'tzsetup/detected':
+            zone = self.db.get('time/zone')
+"""
+new = old + f"""            {marker}
+            if zone == 'Asia/Bangkok' and self.db.get('debian-installer/locale').startswith('vi'):
+                zone = 'Asia/Ho_Chi_Minh'
+"""
+if marker in source:
+    print("[OK] ubi-timezone.py đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    print("[OK] ubi-timezone.py: người Việt không bị xếp vào Bangkok")
+else:
+    sys.exit("[LỖI] ubi-timezone.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$TIMEZONE"

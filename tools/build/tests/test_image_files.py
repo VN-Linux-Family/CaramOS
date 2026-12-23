@@ -7,6 +7,7 @@ chroot, mount and the package builds.
 
 from __future__ import annotations
 
+import ast
 import fnmatch
 import os
 import re
@@ -16,6 +17,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import iso_image
 
@@ -101,7 +103,8 @@ class InstallerHookTests(unittest.TestCase):
     """Hooks 0200 and 0250 on the installer of Mint, in a folder of its own."""
 
     PLACES = {"misc.py": "usr/lib/ubiquity/ubiquity/misc.py", "gtkwidgets.py": "usr/lib/ubiquity/ubiquity/gtkwidgets.py",
-              "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py"}
+              "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py",
+              "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py"}
 
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory(prefix="caramos-ubiquity-")
@@ -126,7 +129,8 @@ class InstallerHookTests(unittest.TestCase):
         patched = self.files()
         for name, marker in (("misc.py", "# CaramOS H-1040"), ("gtkwidgets.py", "# CaramOS: too little free space"),
                              ("ubi-partman.py", "# CaramOS: too little free space"),
-                             ("im_switch.py", "# CaramOS: the session's input method")):
+                             ("im_switch.py", "# CaramOS: the session's input method"),
+                             ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam")):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
             compile(patched[name], name, "exec")
@@ -161,6 +165,22 @@ class InstallerHookTests(unittest.TestCase):
             trees.append(self.files())
         self.assertEqual(iso_image._check_names(self.root, "1.7.0"), [])
         self.assertEqual(trees[0], trees[1])  # nothing of 1.6.0 is left, not even an empty line
+
+    def test_who_installs_in_vietnamese_is_not_put_in_bangkok(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Page")
+        page.body = [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name == "run"]
+        names = {"plugin": mock.MagicMock(Plugin=type("Plugin", (), {"run": lambda *a: True}))}
+        exec(compile(ast.Module([page], []), "ubi-timezone.py", "exec"), names)
+        for detected, locale, shown in (("Asia/Bangkok", "vi_VN", "Asia/Ho_Chi_Minh"), ("Asia/Bangkok", "en_US.UTF-8", "Asia/Bangkok"),
+                                        ("Asia/Bangkok", "th_TH.UTF-8", "Asia/Bangkok"), ("Europe/Paris", "vi_VN", "Europe/Paris")):
+            with self.subTest(detected=detected, locale=locale):
+                installer = names["Page"]()
+                installer.db = {"time/zone": detected, "debian-installer/locale": locale}
+                installer.ui, installer.automatic_page = mock.Mock(), False
+                installer.run("high", "tzsetup/detected")
+                installer.ui.set_timezone.assert_called_once_with(shown)
 
     def test_vietnamese_can_be_typed_in_the_installer(self) -> None:
         # Ubiquity sets the input method anew for each language it shows, and took the session's away when Ubuntu's old

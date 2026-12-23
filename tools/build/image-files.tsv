@@ -5,7 +5,7 @@
 copyright	who made the pictures of the installer's slides, and under which licence they are shared
 hooks/live/0100-caramos-setup.hook.chroot	the languages of the image, and the one the live system starts in
 hooks/live/0200-caramos-debrand.hook.chroot	the installer says CaramOS, on the desktop and in its own window
-hooks/live/0250-ubiquity-fixes.hook.chroot	four corrections to the installer's own files
+hooks/live/0250-ubiquity-fixes.hook.chroot	five corrections to the installer's own files
 hooks/live/0900-caramos-plymouth.hook.chroot	the initramfs of the image, with the boot screen of caramos-branding in it
 includes.chroot/etc/caramos-app-center/first-run	opens the App Center's choice of apps at the first login; in a package it would come up on every computer that is updated or converted
 includes.chroot/etc/hostname	the name of the live system; the installer writes the one that the person chooses

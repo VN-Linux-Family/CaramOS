@@ -375,6 +375,11 @@ Không hardcode target release vào manifest, docs test local, hoặc script val
 - [ ] Gói mới mà migration cài thêm có tên trong `caramos_update_added` của App Center.
 - [ ] Migration đổi bố cục thanh, theme, icon hay con trỏ của từng người thì bỏ qua người đã chọn kiểu trong CaramOS Looks
       (`look.keeps_custom_look`, `look.unless_custom_look`).
+- [ ] ID mới có trong `tests/test_migration_registry.py` và `tests/test_migration_runner.py` (danh sách và số đếm);
+      migration chỉ cho một bản thì có thêm trong `XFCE_ONLY` hay `CINNAMON_ONLY` của `tests/test_migration_desktops.py`.
+- [ ] Mục 3 của `docs/caramos-1.7-packages/research/inventory.md` có một dòng cho migration, và số trong tiêu đề của mục
+      tăng thêm một. Kiểm ở gốc repo: `PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages python3 -B -m unittest
+      discover -s tools/qa/tests -t tools/qa -p test_inventory_migrations.py`.
 - [ ] `dry-run` không sửa hệ thống.
 - [ ] `make compile` pass.
 - [ ] `make validate` pass.

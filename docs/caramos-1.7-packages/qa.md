@@ -349,6 +349,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Mong đợi: các file Cinnamon mà CaramOS từng vá là bản của Mint, kể cả sau khi trigger của caramos-ota đã chạy (thiết kế 4.4, 22/12/2026), trừ file còn ở dạng vá chưa biết trên máy 1.x (MS-10); `dpkg-divert --list` không còn mục nào của CaramOS, `os-release` là bản Mint gốc, máy khởi động và đăng nhập được như Mint thường.
   - Thêm ngày 22/12/2026 (kế hoạch 2c): logo của Mint trở lại; các dịch vụ gói đã tắt sẵn được bật lại; không còn `gtk.css` của màn đăng nhập, không còn mục của CaramOS trong `policies.json` của Firefox (mục của người khác vẫn còn); nút Gỡ cài đặt trong menu Start chạy thẳng chương trình của Mint; menu GRUB được ghi lại, không còn theme và tên CaramOS, và màn hình khởi động là của Mint. Cài lại các gói sau khi gỡ thì mọi thứ trở lại như lần cài đầu.
   - Thêm ngày 23/12/2026 (kế hoạch 2e): trên máy chạy bằng gói (được tạo bằng gói, hoặc đã bàn giao từ 1.x), `/etc/caramos-release` và `/var/lib/caramos/handover-done` cũng mất theo, để lần cài sau tạo lại sổ migration. Máy 1.x chưa bàn giao thì giữ cả `/etc/caramos-release` lẫn sổ migration, và lần kiểm đầu tiên sau khi cài lại chạy được. Gỡ xong, `systemctl --failed` và `systemctl --user --failed` trong phiên đang mở không có thêm dịch vụ nào của CaramOS, và `systemctl --user list-units 'caramos-*'` không còn dòng nào, kể cả sau `systemctl --user restart pipewire-pulse` (dịch vụ mức âm lượng dừng hẳn, không thử lại mãi). `/var/log/caramos-ota` thì ở lại, để hỗ trợ còn xem được.
+  - Thêm ngày 24/12/2026 (F7 của `qa-runs/phase-4b-rest.md`): tài khoản đang dùng giao diện CaramOS, sau khi gỡ, đăng nhập vào màn hình của Mint có nút Start, trên cả Cinnamon và Xfce; những gì người dùng tự chỉnh vẫn còn. Phiên đang mở lúc gỡ thì chưa đổi gì: `caramos-cinnamon-after-removal` (Xfce: `caramos-xfce-after-removal`) đợi tới lúc đăng xuất, nên trong phiên đó `systemctl --user list-units 'caramos-*'` còn đúng một dòng này. Cài lại CaramOS thì lần đăng nhập kế tiếp có lại giao diện cũ.
 - **TC-PKG-10** (P0 · CI · GĐ2) caramos-ota độc lập.
   - Mong đợi: `caramos-ota` không có `Depends` hay `Recommends` vào `caramos-desktop*`. Gỡ meta xong, `caramos-ota --check` vẫn chạy.
 - **TC-PKG-11** (P0 · CI · GĐ2) Không trùng file hay tên lệnh với caramos-ota.
@@ -468,11 +469,13 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
   - Đổi 22/12/2026 (kế hoạch 2d, thiết kế 4.1): file đã sửa tay trong `/etc/xdg/caramos-xfce` phải tiếp tục có tác dụng.
   - Mong đợi: máy không có `/etc/xdg/caramos-xfce` thì `XDG_CONFIG_DIRS` bắt đầu bằng `/usr/share/caramos/xfce`, rồi tới `/etc/xdg/xdg-xfce`. Máy có thư mục đó (máy 1.x còn file đã sửa tay, và mọi máy từ khi caramos-ota 1.6.0 đặt `caramos-order.menu` vào đó) thì thứ tự là `/etc/xdg/caramos-xfce`, `/usr/share/caramos/xfce`, `/etc/xdg/xdg-xfce`.
   - Mong đợi: tài khoản mới nhận panel, Whisker và Docklike của CaramOS; thư mục mở bằng Nemo; Thunar không có trong menu.
+  - Thêm (24/12/2026): mở từ menu Start và từ biểu tượng ghim ở thanh tác vụ một app tự hỏi mật khẩu quản trị ("Nguồn Phần mềm") thì hiện cửa sổ hỏi mật khẩu. Mở một app từ biểu tượng ghim, gỡ Docklike khỏi thanh tác vụ, rồi đóng app đó: thanh tác vụ vẫn chạy.
   - Bước: đặt vào `/etc/xdg/caramos-xfce` một `xfce4-notifyd.xml` đã sửa thành góc trên bên trái, rồi đăng nhập một tài khoản mới. Mong đợi: thông báo hiện ở góc trên bên trái, mọi mặc định khác vẫn là của CaramOS. Ở GĐ4b làm lại trên máy 1.x, sửa file trước khi bàn giao.
   - Lưu ý: file cũ được gộp theo từng giá trị (xfconf) hoặc từng khóa (mục khởi động), nên dòng mà người quản trị đã xóa khỏi file 1.x sẽ lấy lại giá trị của CaramOS; muốn bật một mục khởi động bị ẩn (ví dụ Update Manager) bằng file riêng trong `/etc/xdg/caramos-xfce/autostart`, file đó phải có dòng `Hidden=false`. Việc xử lý khi bàn giao thuộc GĐ4b.
 - **TC-DEF-07** (P1 · VM · GĐ2) File `.desktop` thay thế.
   - Mong đợi: các mục menu CaramOS ẩn hoặc đổi tên vẫn đúng, đọc từ thư mục thay thế chứ không sửa file của gói khác (kiểm bằng `debsums` của gói gốc: không có file bị đổi).
   - Các mục ẩn trên cả hai bản, đọc từ `/usr/share/{cinnamon,cinnamon2d,xfce4}/applications` (22/12/2026): Trình quản lý cập nhật, Trình quản lý phần mềm, Màn hình chào mừng của Mint, Fcitx 5, Fcitx 5 Migration Wizard, Keyboard layout viewer. Chương trình vẫn mở được bằng lệnh. Không file nào của CaramOS nằm trong `/usr/local`. Tệp vẫn hiện đúng icon trên thanh tác vụ, dù `nemo.desktop` của gói gốc không còn dòng `StartupWMClass`.
+  - Mục "Sao chép đường dẫn vào clipboard" khi bấm chuột phải trong Tệp, trên cả hai bản, và trên màn hình nền của Cinnamon: tên tệp nào cũng được chép nguyên vẹn, chọn một tệp hay nhiều tệp. Nhiều tệp thì mỗi tệp một dòng, theo thứ tự đang hiện trong cửa sổ. Tệp trên ổ mạng thì chép đường dẫn trên máy; tệp không có đường dẫn trên máy (ví dụ trong Thùng rác) thì chép địa chỉ dễ đọc, không có `%20`.
 - **TC-DEF-08** (P1 · VM · GĐ2) Logo theo cơ chế adjustments của Mint.
   - Mong đợi: logo CaramOS hiện trong mọi bộ icon. Sau khi chạy `mintsystem` lại, logo vẫn là của CaramOS.
   - Đọc icon sau khi khởi động lại máy, không phải ngay sau khi cài (22/12/2026): hôm nay máy nào cũng mất icon `start-here` của CaramOS ở lần khởi động đầu. Kiểm `start-here.png` cỡ 48 của hicolor, Yaru và HighContrast.
@@ -492,7 +495,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
     - `/etc/lsb-release` có `DISTRIB_ID=CaramOS` và `DISTRIB_CODENAME=zena`;
     - `/etc/issue` và `/etc/issue.net` có chữ CaramOS và số phiên bản.
 - **TC-ID-02** (P0 · VM · GĐ2) Chuyển hướng và symlink.
-  - Mong đợi: `dpkg-divert --list` có đúng 5 mục của `caramos-branding`: `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net`, `/etc/linuxmint/info`. Mỗi đường dẫn là symlink tới `/etc/caramos/identity/<tên>`. `/etc/os-release` vẫn là symlink gốc của base-files tới `../usr/lib/os-release`. `cat /etc/os-release` ra nội dung CaramOS.
+  - Mong đợi: `dpkg-divert --list` có đúng 6 mục của `caramos-branding`: `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net`, `/etc/linuxmint/info`, và `/etc/default/grub.d/50_linuxmint.cfg` của TC-ID-06 (sửa 24/12/2026, trước ghi 5). Mỗi đường dẫn trong 5 mục đầu là symlink tới `/etc/caramos/identity/<tên>`. `/etc/os-release` vẫn là symlink gốc của base-files tới `../usr/lib/os-release`. `cat /etc/os-release` ra nội dung CaramOS.
 - **TC-ID-03** (P0 · VM · GĐ2) caramos-ota không ghi xuyên qua symlink (máy đã có chuyển hướng; máy 1.x chưa bàn giao được kiểm ở OTA-11).
   - Bước: chạy một lần ghi phiên bản.
   - Mong đợi: các file trong `/etc/caramos/identity/` được thay bằng cách ghi file tạm rồi đổi tên (kiểm inode đổi). Symlink giữ nguyên.
@@ -530,7 +533,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-CIN-02** (P0 · VM · GĐ2) Bản vá có tác dụng.
   - Mong đợi: mỗi bản vá có một kiểm đo được, chạy bằng script trong VM qua `org.Cinnamon.Eval` hoặc ảnh chụp:
     - taskbar 3 vùng: icon app ghim cỡ 32 px, app đang chạy có chấm bên dưới (đọc kích thước actor);
-    - khay hệ thống: thứ tự icon đúng danh sách của CaramOS (đọc thứ tự actor), icon cỡ 18 px (22/12/2026);
+    - khay hệ thống: thứ tự icon đúng danh sách của CaramOS (đọc thứ tự actor), icon đúng cỡ mà kiểu CaramOS Looks đang dùng đặt, bản vá không ép cỡ. Kiểu mặc định là 16 px, giống 1.6.0 (sửa 24/12/2026, trước ghi 18 px);
     - lịch âm: ô ngày 1/1 âm lịch của tháng hiện có chữ âm lịch đúng;
     - hình nền: trang Hình nền hiện tên CaramOS thay vì tên file;
     - mật khẩu (H-1200): gõ vào ô mật khẩu bằng Lotus, chuỗi preedit không hiện chữ rõ;
@@ -637,7 +640,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-HO-14** (P0 · VM · GĐ4b) Sửa bằng OTA sau.
   - Bước: cố ý làm bàn giao lỗi (bản thử có lỗi), dừng dòng của bản đó ở 0%, rồi gửi bản sửa với số phiên bản mới, có `HANDOVER_RELEASE` bằng chính số mới đó và dòng 5% riêng (22/12/2026, thiết kế 4.5).
   - Mong đợi:
-    - Bản lỗi không được thử lại tự động: `FAILED_BEFORE`, có thông báo lỗi cho người dùng.
+    - Lần kiểm tự động không cài lại bản lỗi: `FAILED_BEFORE`, có thông báo lỗi cho người dùng. Riêng bàn giao đã bắt đầu dở thì được chạy tiếp ở mỗi lần khởi động, nhiều nhất ba lần (sửa 24/12/2026 theo thiết kế 4.5).
     - Bản sửa có khóa cập nhật khác, vì `auto_update.py` so `update_key(update)` của bản đang có với bản đã lỗi. Nên lần kiểm tự động sau chạy bản sửa mà không cần người bấm. Bàn giao xong.
     - Máy đã nghe 0% cho bản lỗi, rồi bị chặn đường tới trang CaramOS, vẫn bàn giao bằng bản sửa sau 14 ngày.
 - **TC-HO-15** (P0 · VM · GĐ4b) App đã gỡ không quay lại.
@@ -962,7 +965,7 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 | REG-07 | Chuột phải trên desktop Xfce có New ▸ Folder. |
 | REG-08 | In thử bằng máy in ảo. Hàng đợi in mở được. |
 | REG-09 | Mở file Office bằng ONLYOFFICE hoặc LibreOffice đúng như cấu hình. |
-| REG-10 | Khóa màn hình sau thời gian chờ mặc định (Cinnamon 15+5 phút, Xfce 10 phút). |
+| REG-10 | Khóa màn hình sau thời gian chờ mặc định (Cinnamon 15+10 phút, Xfce 15+15 phút; máy Xfce 1.x chưa bàn giao vẫn là 10+15 phút). |
 | REG-11 | Âm lượng sau khởi động đúng mức đã đặt. |
 | REG-12 | Driver Check mở và quét được. |
 | REG-13 | Hình nền, theme, con trỏ, font đúng của CaramOS ở tài khoản mới. |

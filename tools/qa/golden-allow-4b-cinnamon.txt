@@ -1,0 +1,10 @@
+# With golden-allow-4b.txt, for Cinnamon alone: 2d's lines that a person can see, and what follows from them in an account.
+files:/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js  # 2d line 1 (bold): tray icons of 18 px
+files:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-override.json  # 2d line 2 (bold): the number of windows on an icon
+files:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json  # 2d line 2 (bold): the same
+files:*:~/.config/cinnamon/spices/grouped-window-list@cinnamon.org/*.json  # 2d line 2: Cinnamon takes the new options into the account's file
+files:/etc/xdg/xdg-cinnamon2d/autostart/mintupdate.desktop  # 2d line 5 (bold): as in the normal session
+files:/etc/xdg/xdg-cinnamon2d/autostart/org.gnome.Evolution-alarm-notify.desktop  # 2d line 5 (bold): as in the normal session
+files:/etc/xdg/xdg-cinnamon2d/autostart/print-applet.desktop  # 2d line 5 (bold): as in the normal session
+files:/usr/share/cinnamon/applets/weather@mockturtl/*  # 2d line 6 (bold): Weather's texts, windows and arrows
+files:/usr/share/cinnamon/applets/Cinnamenu@json/5.8/applet.js  # 2d line 7 (bold): the magnifier beside the web search

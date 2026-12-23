@@ -1,0 +1,34 @@
+Description: Tray icons of the old kind (XEmbed) are drawn in their place
+ The tray plugin paints these icons itself, on a cairo context that starts at
+ the box of the icons, but took their position in the window that the box is
+ in. The two are the same only when the tray is the first thing in its window,
+ as in a process of its own (wrapper-2.0). CaramOS runs the tray inside the
+ panel's process, where the window is the whole panel: the icons were drawn
+ that much further right (or down), outside the tray, and nobody saw them.
+Origin: upstream, https://gitlab.xfce.org/xfce/xfce4-panel/-/commit/3d21aa95105c71bbf037f990c9579392e7398b51
+Bug: https://gitlab.xfce.org/xfce/xfce4-panel/-/issues/909
+Applied-Upstream: 4.20.4, 4.21.0
+Last-Update: 2026-12-24
+---
+--- a/plugins/systray/systray.c
++++ b/plugins/systray/systray.c
+@@ -257,6 +257,7 @@
+ {
+   cairo_t       *cr = user_data;
+   GtkAllocation  alloc;
++  GtkAllocation  box_alloc;
+ 
+   if (systray_socket_is_composited (XFCE_SYSTRAY_SOCKET (child)))
+     {
+@@ -265,7 +266,10 @@
+       /* skip hidden (see offscreen in box widget) icons */
+       if (alloc.x > -1 && alloc.y > -1)
+         {
+-          // FIXME
++          GtkWidget *box = gtk_widget_get_parent (child);
++          gtk_widget_get_allocation (box, &box_alloc);
++          alloc.x -= box_alloc.x;
++          alloc.y -= box_alloc.y;
+           gdk_cairo_set_source_window (cr, gtk_widget_get_window (child),
+                                        alloc.x, alloc.y);
+           cairo_paint (cr);

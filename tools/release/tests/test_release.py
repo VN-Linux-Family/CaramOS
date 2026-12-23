@@ -1120,7 +1120,7 @@ RECORDED = {
 }
 
 # What 1.7.0 still lacks in this repository, (check, folder) -> why. The pull request that settles one takes it out.
-_NUMBER = "the number is still 1.6.0: prepare-release VERSION=1.7.0 (Task 11, Step 4)"
+_NUMBER = "the number is still below 1.7.0: prepare-release VERSION=1.7.0 (Task 11, Step 4)"
 _PICTURES = "pictures whose source is not confirmed (Task 11, Before)"
 _ENTRY = "its entry is UNRELEASED until the release gives it its number (Task 11, Step 4)"
 OPEN: dict[tuple[str, str], str] = {

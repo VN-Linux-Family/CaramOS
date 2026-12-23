@@ -23,7 +23,7 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from caramos_convert import texts  # noqa: E402
+from caramos_convert import person, texts  # noqa: E402
 
 WIDTH = 640
 MARGIN = 24
@@ -46,6 +46,15 @@ RETRY = ("/usr/bin/caramos-convert", "--window")
 
 def log(text: str) -> None:
     print(f"caramos-convert window: {text}", file=sys.stderr, flush=True)
+
+
+def in_session(argv: list[str]) -> list[str]:
+    """A command that belongs to the person's session. The window does not: the engine started it in a scope of the system
+    (person.py), and there polkit wants an administrator's password for a restart and has no window to ask for it, so
+    nothing at all happens. The person's own systemd starts the command where polkit finds the session."""
+    if not os.path.exists(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/nonexistent", "systemd/private")):
+        return argv
+    return person.scope_command(argv, user=True)
 
 
 def parse(line: bytes) -> dict | None:
@@ -165,11 +174,12 @@ class Controller:
         self.send_line, self.app = send, app
         self.home = home or Path(env.get("HOME") or os.path.expanduser("~"))
         self.on_retry = on_retry
-        self.run = run or (lambda argv: subprocess.Popen(argv, start_new_session=True))
+        self.run = run or (lambda argv: subprocess.Popen(in_session(argv), start_new_session=True))
         self.message: dict = {"type": "looking"}
         self.started = False
         self.finished = False  # a result came
         self.closed = False
+        self.asked = False  # the offer was shown once
         self.engine_gone = False  # the pipe ended after a result: no engine hears an answer any more
         self.snapshot = True
         self.note = ""  # a line under a result: where the way back was saved
@@ -288,6 +298,11 @@ class Controller:
         self.render()
         if not self.window.get_visible() and not self.closed:
             self.window.show_all()
+        if kind == "offer" and not self.asked:
+            # The program that installed the package shows its last page after this window opened, and in Cinnamon on top of
+            # it. Only this once: later the person may be typing somewhere else.
+            self.asked = True
+            self.window.present()
 
     def end_of_pipe(self) -> None:
         """Before a result: the engine was replaced, the window closes. After it, the page stays as it is, and
@@ -379,7 +394,7 @@ class Controller:
 
     def _open_timeshift(self) -> None:
         try:
-            process = subprocess.Popen(list(TIMESHIFT), start_new_session=True)
+            process = subprocess.Popen(in_session(list(TIMESHIFT)), start_new_session=True)
         except OSError as error:
             log(f"could not open Timeshift: {error}")
             return

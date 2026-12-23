@@ -5,9 +5,13 @@ same cuts against the real apt and dpkg are in packages/caramos-desktop/tests/te
 
 from __future__ import annotations
 
+import errno
 import os
+import stat
 import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from caramos_ota import apt, app_center, auto_update, own_apps, release_packages, rollout, unfinished
@@ -17,6 +21,37 @@ OLD, NEW, NEXT = "1.7.0.1-0caramos1", "1.7.0.2-0caramos1", "1.7.0.3-0caramos1"
 SET = ("caramos-branding", "caramos-settings-common", "caramos-settings-cinnamon", "caramos-desktop-cinnamon")
 PPA = frozenset({*SET, "caramos-ota", "caramos-business", "fcitx5", "fcitx5-lotus"})
 CHECK_OK = (0, "Reading package lists...\nBuilding dependency tree...\nReading state information...\n", "")
+ADOPT = ".caramos-adopt"
+# What a cut inside the unpack of caramos-artwork leaves of the input method and the defaults (design 4.5, H15): the
+# adoption of caramos-settings-common set them aside, and its postinst has not run yet. path -> (content, mode).
+TYPING = {
+    "/etc/profile.d/caramos-fcitx5.sh": ("export XMODIFIERS=@im=fcitx\n", 0o644),
+    "/etc/xdg/autostart/org.fcitx.Fcitx5.desktop": ("[Desktop Entry]\nExec=fcitx5\n", 0o644),
+    "/etc/xdg/autostart/caramos-fcitx5-lotus-enable.desktop": ("[Desktop Entry]\nExec=lotus\n", 0o600),
+    "/etc/dconf/profile/user": ("user-db:user\nsystem-db:local\n", 0o644),
+    "/etc/apt/sources.list.d/fcitx5-lotus.list": ("deb https://lotus.example/ noble main\n", 0o640),
+}
+
+
+def cut_in_the_unpack(root: Path) -> None:
+    """Every file of TYPING exists only as <file>.caramos-adopt under root."""
+
+    for path, (content, mode) in TYPING.items():
+        aside = root / f"{path.lstrip('/')}{ADOPT}"
+        aside.parent.mkdir(parents=True, exist_ok=True)
+        aside.write_text(content, encoding="utf-8")
+        aside.chmod(mode)
+
+
+def login_finds(root: Path) -> dict[str, tuple[str, int]]:
+    """What a login would read: path -> (content, mode) of each file of TYPING found under its own name."""
+
+    found = {}
+    for path in TYPING:
+        file = root / path.lstrip("/")
+        if file.is_file() and not file.is_symlink():
+            found[path] = (file.read_text(encoding="utf-8"), stat.S_IMODE(file.stat().st_mode))
+    return found
 
 
 def check_output(*lines: str) -> tuple[int, str, str]:
@@ -66,6 +101,8 @@ class Machine(unittest.TestCase):
         self.after_configure = lambda: self.dpkg.update({name: ("ii", version) for name, (state, version)
                                                          in self.dpkg.items() if state in ("iU", "iF") and name in SET})
         self.reinstalled = lambda spec: self.dpkg.update({spec.partition("=")[0]: ("ii", spec.partition("=")[2])})
+        self.root = Path(tempfile.mkdtemp(prefix="caramos-unfinished-root-"))
+        self.addCleanup(subprocess.run, ["rm", "-r", "--", str(self.root)], check=False)
         self.list = release_packages.parse({"schema": 1, "release": "1.7.0", "with_this_release": list(SET),
                                             "packages": {"caramos-business": "0.5.0", "fcitx5": "5.1.8"},
                                             "may_remove": {}})
@@ -90,7 +127,8 @@ class Machine(unittest.TestCase):
                 (own_apps, "version_gt", newer),
                 (app_center, "update_app_center", self.app_center),
                 (release_packages, "load", lambda: self.list),
-                (rollout, "decide", mock.Mock(side_effect=AssertionError("the gate was asked")))):
+                (rollout, "decide", mock.Mock(side_effect=AssertionError("the gate was asked"))),
+                (unfinished, "ROOT", self.root)):
             patcher = mock.patch.object(target, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -580,6 +618,237 @@ class ReinstallTests(Machine):
         self.dpkg["caramos-app-center"] = ("iHR", "1.4.3")
         self.assertEqual((True, {}), self.repair())
         self.assertEqual([("App Center", {"reinstall": True})], self.changes())
+
+
+class DaytimeTests(Machine):
+    """The repair of a check puts the set-aside files back at its end, unless another program installs."""
+
+    def test_another_program_installs_in_the_daytime(self) -> None:
+        cut_in_the_unpack(self.root)
+        self.busy = lambda: True
+        self.assertEqual((True, {}), self.repair())
+        # Its dpkg may be between the unpack and the configuration of caramos-settings-common: a copy now would make
+        # it ask about a file that nobody edited.
+        self.assertEqual({}, login_finds(self.root))
+        self.busy = lambda: False
+        self.repair()
+        self.assertEqual({path: value for path, value in TYPING.items()}, login_finds(self.root))
+        # The .caramos-adopt stays: it tells the package that the file is CaramOS's old one.
+        self.assertTrue(all((self.root / f"{path.lstrip('/')}{ADOPT}").is_file() for path in TYPING))
+
+    def test_whatever_happened_in_the_repair(self) -> None:
+        for how in ("raises", "fails", "repairs"):
+            with self.subTest(how=how):
+                cut_in_the_unpack(self.root)
+                self.cut("iU", "caramos-settings-common")
+                self.install_works = how != "fails"
+                with mock.patch.object(own_apps, "ppa_package_names",
+                                       side_effect=OSError("no lists") if how == "raises" else lambda: set(PPA)):
+                    self.repair()
+                self.assertEqual(TYPING, login_finds(self.root))
+                for path in TYPING:
+                    (self.root / path.lstrip("/")).unlink()
+
+    def test_not_as_an_ordinary_user(self) -> None:
+        cut_in_the_unpack(self.root)
+        with mock.patch.object(unfinished, "is_root", return_value=False):
+            self.repair()
+        self.assertEqual({}, login_finds(self.root))
+
+
+class PutBackTests(unittest.TestCase):
+    """unfinished.put_back: a copy of each set-aside file under its own name, when nothing is there."""
+
+    def setUp(self) -> None:
+        self.base = Path(tempfile.mkdtemp(prefix="caramos-put-back-"))
+        self.addCleanup(subprocess.run, ["rm", "-r", "--", str(self.base)], check=False)
+        self.root = self.base / "root"
+        self.root.mkdir()
+        self.logged: list[tuple[str, str]] = []
+        for name, level in (("log_info", "info"), ("log_warn", "warn")):
+            patcher = mock.patch.object(unfinished, name, side_effect=lambda text, level=level:
+                                        self.logged.append((level, text)))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def on_disk(self, path: str) -> Path:
+        return self.root / path.lstrip("/")
+
+    def leftovers(self) -> list[str]:
+        """Anything put_back may have left behind: files that are neither a TYPING file nor its .caramos-adopt."""
+
+        expected = {*TYPING, *(f"{path}{ADOPT}" for path in TYPING)}
+        return sorted(f"/{path.relative_to(self.root)}" for path in self.root.rglob("*")
+                      if not path.is_dir() and f"/{path.relative_to(self.root)}" not in expected)
+
+    def test_put_back(self) -> None:
+        cut_in_the_unpack(self.root)
+        self.assertEqual(sorted(TYPING), sorted(unfinished.put_back(self.root)))
+        self.assertEqual(TYPING, login_finds(self.root))
+        for path in TYPING:
+            copy, aside = self.on_disk(path).stat(), self.on_disk(f"{path}{ADOPT}").stat()
+            self.assertNotEqual(copy.st_ino, aside.st_ino, "a copy, not a second name of the same file")
+            self.assertEqual((aside.st_uid, aside.st_gid), (copy.st_uid, copy.st_gid))
+        self.assertEqual([], self.leftovers())
+        # Once there, the files are left alone.
+        self.assertEqual([], unfinished.put_back(self.root))
+
+    def test_the_owner_is_copied(self) -> None:
+        cut_in_the_unpack(self.root)
+        calls = []
+        real = os.fchown
+        with mock.patch.object(unfinished.os, "fchown", side_effect=lambda fd, uid, gid: calls.append((uid, gid))
+                               or real(fd, uid, gid)):
+            unfinished.put_back(self.root)
+        aside = self.on_disk(f"/etc/dconf/profile/user{ADOPT}").stat()
+        self.assertEqual(len(TYPING), len(calls))
+        self.assertIn((aside.st_uid, aside.st_gid), calls)
+
+    def test_what_is_there_is_not_touched(self) -> None:
+        cut_in_the_unpack(self.root)
+        mine = self.on_disk("/etc/profile.d/caramos-fcitx5.sh")
+        mine.write_text("mine\n", encoding="utf-8")
+        mine.chmod(0o600)
+        link = self.on_disk("/etc/dconf/profile/user")
+        link.symlink_to("/nowhere")
+        before = (mine.stat().st_ino, mine.stat().st_mtime_ns, link.lstat().st_ino)
+        unfinished.put_back(self.root)
+        self.assertEqual(before, (mine.stat().st_ino, mine.stat().st_mtime_ns, link.lstat().st_ino))
+        self.assertEqual(("mine\n", "/nowhere"), (mine.read_text(encoding="utf-8"), os.readlink(link)))
+        # The three others got their copy; the link stays a link.
+        self.assertEqual(sorted(set(TYPING) - {"/etc/dconf/profile/user"}), sorted(login_finds(self.root)))
+
+    def test_a_folder_that_links_out_of_the_root_is_not_followed(self) -> None:
+        outside = self.base / "outside"
+        outside.mkdir()
+        (outside / f"x.desktop{ADOPT}").write_text("x", encoding="utf-8")
+        (self.root / "etc/xdg").mkdir(parents=True)
+        (self.root / "etc/xdg/autostart").symlink_to(outside)
+        self.assertEqual([], unfinished.put_back(self.root))
+        self.assertEqual([f"x.desktop{ADOPT}"], sorted(path.name for path in outside.iterdir()))
+        # Nor /etc itself.
+        other = self.base / "other"
+        other.mkdir()
+        (other / "etc").symlink_to(outside)
+        self.assertEqual([], unfinished.put_back(other))
+        self.assertEqual([f"x.desktop{ADOPT}"], sorted(path.name for path in outside.iterdir()))
+
+    def test_only_files_are_copied(self) -> None:
+        (self.root / "etc/a").mkdir(parents=True)
+        (self.root / f"etc/a/link{ADOPT}").symlink_to("/etc/passwd")
+        (self.root / f"etc/a/folder{ADOPT}").mkdir()
+        (self.root / f"etc/a/fifo{ADOPT}").parent.mkdir(exist_ok=True)
+        os.mkfifo(self.root / f"etc/a/fifo{ADOPT}")
+        (self.root / f"etc/a/{ADOPT}").write_text("no name", encoding="utf-8")
+        self.assertEqual([], unfinished.put_back(self.root))
+        self.assertEqual(sorted(["fifo", "folder", "link", ""]),
+                         sorted(path.name.removesuffix(ADOPT) for path in (self.root / "etc/a").iterdir()))
+
+    def test_cut_before_the_rename(self) -> None:
+        cut_in_the_unpack(self.root)
+
+        class Cut(BaseException):
+            pass
+
+        with mock.patch.object(unfinished, "_publish", side_effect=Cut), self.assertRaises(Cut):
+            unfinished.put_back(self.root)
+        self.assertEqual({}, login_finds(self.root))
+        self.assertTrue(self.leftovers(), "the cut left the temporary copy")
+        # A temporary name that no program reads in these folders: dconf, autostart, profile.d and apt read only names
+        # without a dot in front.
+        self.assertTrue(all(path.rpartition("/")[2].startswith(".") for path in self.leftovers()))
+        self.assertEqual(sorted(TYPING), sorted(unfinished.put_back(self.root)))
+        self.assertEqual(TYPING, login_finds(self.root))
+        self.assertEqual([], self.leftovers())
+
+    def test_a_write_that_takes_only_a_part(self) -> None:
+        # On an almost full disk write() can take a part and say so: the copy is whole or it is not there. Half a one
+        # would look like a person's file to the package, which then deletes the whole one.
+        cut_in_the_unpack(self.root)
+        real = os.write
+        with mock.patch.object(unfinished.os, "write", side_effect=lambda fd, data: real(fd, data[:7])):
+            self.assertEqual(sorted(TYPING), sorted(unfinished.put_back(self.root)))
+        self.assertEqual(TYPING, login_finds(self.root))
+
+    def test_a_disk_that_fills_up_in_the_middle(self) -> None:
+        cut_in_the_unpack(self.root)
+        real = os.write
+        calls: list[int] = []
+
+        def write(fd: int, data) -> int:
+            """For each file: a part of it, then no room."""
+            calls.append(fd)
+            if len(calls) % 2 == 0:
+                raise OSError(errno.ENOSPC, "No space left on device")
+            return real(fd, data[:7])
+
+        with mock.patch.object(unfinished.os, "write", side_effect=write), \
+                mock.patch.object(unfinished.os, "fchown", side_effect=AssertionError("half a copy was finished")):
+            self.assertEqual([], unfinished.put_back(self.root))
+        self.assertEqual({}, login_finds(self.root))
+        self.assertEqual([], self.leftovers())
+        self.assertEqual(len(TYPING), sum(level == "warn" for level, _text in self.logged))
+        # The next start has room again.
+        self.assertEqual(sorted(TYPING), sorted(unfinished.put_back(self.root)))
+        self.assertEqual(TYPING, login_finds(self.root))
+
+    def test_a_file_system_without_hard_links(self) -> None:
+        for code in (errno.EPERM, errno.EOPNOTSUPP, errno.EMLINK):
+            with self.subTest(errno.errorcode[code]):
+                subprocess.run(["rm", "-rf", "--", str(self.root / "etc")], check=True)
+                cut_in_the_unpack(self.root)
+                theirs = self.on_disk("/etc/dconf/profile/user")
+
+                def link(_staging, target, code=code, theirs=theirs) -> None:
+                    if target == theirs:   # the package's own file comes at this moment
+                        target.write_text("the package's\n", encoding="utf-8")
+                    raise OSError(code, os.strerror(code))
+
+                with mock.patch.object(unfinished.os, "link", side_effect=link):
+                    self.assertEqual(sorted(set(TYPING) - {"/etc/dconf/profile/user"}),
+                                     sorted(unfinished.put_back(self.root)))
+                self.assertEqual("the package's\n", theirs.read_text(encoding="utf-8"))
+                theirs.unlink()
+                self.assertEqual({path: found for path, found in TYPING.items() if path != "/etc/dconf/profile/user"},
+                                 login_finds(self.root))
+                self.assertEqual([], self.leftovers())
+
+    def test_a_path_that_fails_does_not_stop_the_others(self) -> None:
+        cut_in_the_unpack(self.root)
+        failing = self.on_disk("/etc/dconf/profile/user")
+        real = unfinished._publish
+
+        def publish(staging: Path, target: Path) -> bool:
+            if target == failing:
+                raise OSError(28, "No space left on device")
+            return real(staging, target)
+
+        with mock.patch.object(unfinished, "_publish", side_effect=publish):
+            self.assertEqual(sorted(set(TYPING) - {"/etc/dconf/profile/user"}), sorted(unfinished.put_back(self.root)))
+        self.assertEqual(len(TYPING) - 1, len(login_finds(self.root)))
+        self.assertEqual([], self.leftovers())
+        self.assertTrue(any(level == "warn" and "/etc/dconf/profile/user" in text for level, text in self.logged))
+
+    def test_a_name_taken_meanwhile_is_not_replaced(self) -> None:
+        # The package's own file can come between the look and the name: it stays, and the copy goes.
+        cut_in_the_unpack(self.root)
+        real = unfinished._publish
+        theirs = self.on_disk("/etc/dconf/profile/user")
+
+        def publish(staging: Path, target: Path) -> bool:
+            if target == theirs:
+                target.write_text("the package's\n", encoding="utf-8")
+            return real(staging, target)
+
+        with mock.patch.object(unfinished, "_publish", side_effect=publish):
+            self.assertNotIn("/etc/dconf/profile/user", unfinished.put_back(self.root))
+        self.assertEqual("the package's\n", theirs.read_text(encoding="utf-8"))
+        self.assertEqual([], self.leftovers(), "no temporary copy stays")
+
+    def test_nothing_to_do_says_nothing(self) -> None:
+        self.assertEqual([], unfinished.put_back(self.root))
+        self.assertEqual([], unfinished.put_back(self.base / "no such root"))
+        self.assertEqual([], self.logged)
 
 
 class AppCenterTests(unittest.TestCase):

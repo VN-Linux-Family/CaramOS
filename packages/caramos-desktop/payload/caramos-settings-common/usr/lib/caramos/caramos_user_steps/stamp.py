@@ -1,9 +1,10 @@
-"""The stamp (S8): how far this account is, per desktop, and which accounts.json it has been through.
+"""The stamp (S8): how far this account is, per desktop, and which accounts.json files it has been through.
 
 `${XDG_STATE_HOME:-$HOME/.local/state}/caramos/user-steps`, one line per desktop, `<desktop> <number>[ <failed step>
-<tries>]`, `accounts <id>`, and, for a conversion that has been started and not finished, `convert <id> <tries>`. The
-login snippet reads it with the shell's `read`, so the format stays this simple; it passes over the `convert` line.
-It is written to a temporary file, synced and renamed, and the folder synced: an empty stamp after a power cut would
+<tries>]`, one line `accounts <id>` for each accounts.json, the oldest first, and, for a conversion that has been
+started and not finished, `convert <id> <tries>`. An id stays: two systems that share a /home each find their own. The
+login snippet reads the file with the shell's `read`, so the format stays this simple; it passes over `convert`. The
+stamp is written to a temporary file, synced and renamed, and the folder synced: an empty stamp after a power cut would
 make a converted account look unconverted.
 """
 
@@ -24,6 +25,8 @@ LOCK_NAME = "user-steps.lock"
 WORD_RE = re.compile(r"^[a-z][a-z0-9]*$")
 NUMBER_RE = re.compile(r"^[0-9]{1,9}$")
 ID_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z-]{0,63}$")
+# The temporary file of write_file: .<name>.caramos-new-<process>.
+TEMPORARY_RE = re.compile(r"^\..+\.caramos-new-[0-9]+$")
 MAX_BYTES = 64 * 1024
 
 
@@ -45,17 +48,20 @@ class Line:
 @dataclass
 class Stamp:
     desktops: dict[str, Line] = field(default_factory=dict)
-    accounts: str | None = None
+    accounts: list[str] = field(default_factory=list)
     # The conversion for this accounts.json id has been started that many times without finishing.
     convert: tuple[str, int] | None = None
 
     def text(self) -> str:
         lines = [self.desktops[desktop].text(desktop) for desktop in sorted(self.desktops)]
-        if self.accounts is not None:
-            lines.append(f"accounts {self.accounts}")
+        lines += [f"accounts {ident}" for ident in self.accounts]
         if self.convert is not None:
             lines.append(f"convert {self.convert[0]} {self.convert[1]}")
         return "".join(line + "\n" for line in lines)
+
+    def add_accounts(self, ident: str) -> None:
+        if ident not in self.accounts:
+            self.accounts.append(ident)
 
 
 def state_folder(home: Path, environ: Mapping[str, str]) -> Path:
@@ -73,7 +79,7 @@ def parse_stamp(text: str) -> Stamp:
         words = raw.split()
         if len(words) == 2 and words[0] == "accounts":
             if ID_RE.match(words[1]):
-                stamp.accounts = words[1]
+                stamp.add_accounts(words[1])
             continue
         if len(words) == 3 and words[0] == "convert":
             if ID_RE.match(words[1]) and NUMBER_RE.match(words[2]):

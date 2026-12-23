@@ -73,6 +73,7 @@ tên đó.
 | `dpkg-broken` | có gói cài dở, hoặc danh sách gói bị hỏng | dừng |
 | `nvidia470` | driver NVIDIA 470 hoặc cũ hơn, Ubuntu 26.04 không còn | dừng |
 | `offline` | không có mạng, hoặc ngày giờ sai | dừng |
+| `lists` | apt không đọc được danh sách kho, ví dụ có dòng viết sai; kèm lời của apt | dừng |
 | `source` | kho của CaramOS, Lotus, Mint hay Ubuntu chưa có bản mới, hoặc không trả lời | dừng |
 | `foreign-pkg` | gói từ kho người dùng tự thêm, mà không kho nào có cho bản mới | dừng |
 | `held` | gói bị giữ ở bản cũ | dừng |

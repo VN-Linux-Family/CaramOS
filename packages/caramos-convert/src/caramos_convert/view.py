@@ -180,6 +180,8 @@ class View:
     allowed_removals: tuple[str, ...] = field(default=(), init=False)
     # What came of the last update().
     updated: UpdateResult = field(default_factory=lambda: UpdateResult([], False), init=False)
+    # apt's own answer to the last update().
+    answer: subprocess.CompletedProcess[str] | None = field(default=None, init=False, repr=False)
 
     @property
     def sources(self) -> Path:
@@ -233,7 +235,7 @@ class View:
 
     def update(self) -> UpdateResult:
         """Read every source of the view anew. One that does not answer keeps the list it had."""
-        result = self._apt("update")
+        self.answer = result = self._apt("update")
         known = self.addresses()
         lines = without_credentials(result.stdout + result.stderr).splitlines()
         # A repository without a Release file is asked for its index in one form of compression after the other, all under

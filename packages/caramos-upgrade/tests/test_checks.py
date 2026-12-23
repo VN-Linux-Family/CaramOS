@@ -3,6 +3,7 @@ stand-ins."""
 
 from __future__ import annotations
 
+import fcntl
 import os
 import shutil
 import tempfile
@@ -10,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from caramos17 import FOREIGN, MINT, NEW_LOTUS, PPA, UBUNTU, Caramos17, Repository
+from caramos17 import FOREIGN, MINT, NEW_BASE, NEW_LOTUS, PPA, UBUNTU, Caramos17, Repository
 
 from caramos_convert.checks import MIB
 from caramos_convert.view import ViewError
@@ -164,6 +165,28 @@ class SourceTests(CheckCase):
         found = checks.examine(self.machine.view(), "cinnamon")
         self.assertEqual([(one.code, one.detail) for one in found.problems], [("offline", "")])
 
+    def test_apt_fails_without_naming_a_source(self) -> None:
+        """Another apt has the lists: nothing was read, and that is no yes."""
+        self.machine.installed("linux-generic", "6.8")
+        self.machine.publish()
+        view = self.machine.view()
+        view._configure()
+        with open(view.work / "lists/lock", "w") as lock:
+            fcntl.lockf(lock, fcntl.LOCK_EX)
+            [problem] = checks.examine(view, "cinnamon").problems
+        self.assertEqual((problem.code, problem.stops), ("lists", True))
+        self.assertIn("lock", problem.detail)
+
+    def test_a_source_that_apt_cannot_read(self) -> None:
+        """One line of the person's, and not Ubuntu's server or the packages of CaramOS."""
+        for text, words in ((f"deb [trusted=yes {FOREIGN} noble main\n", "Malformed"),
+                            (f"deb [signed-by=/a.gpg] {UBUNTU} noble main\n", "Conflicting values")):
+            with self.subTest(words=words):
+                self.machine.source("mine.list", text)
+                [(code, detail)] = self.found()
+                self.assertEqual(code, "lists")
+                self.assertIn(words, detail)
+
     def test_foreign_source_is_left_out(self) -> None:
         self.machine.source("mine.list", f"deb https://who:secret@{FOREIGN.partition('://')[2]} noble main\n")
         result = self.examine()
@@ -219,6 +242,34 @@ class PackageTests(CheckCase):
         self.machine.new[UBUNTU].stanzas.pop(("linux-generic", "7.0"))
         self.assertEqual(self.found(), [("missing", "linux-generic")])
 
+    def test_the_ppa_is_empty(self) -> None:
+        """The first package that is uploaded for resolute makes the suite. dpkg knows our 1.7 packages, and that is no
+        offer."""
+        self.machine.installed("linux-generic", "6.8")
+        self.machine.new[PPA].stanzas.clear()
+        [(code, detail)] = self.found()
+        self.assertEqual(code, "missing")
+        self.assertIn("caramos-desktop-cinnamon", detail.split())
+
+    def test_the_ppa_lacks_the_desktop(self) -> None:
+        self.machine.new[PPA].stanzas.pop(("caramos-desktop-cinnamon", "2.0.0"))
+        self.assertEqual(self.found(), [("missing", "caramos-desktop-cinnamon")])
+
+    def test_the_ppa_has_the_packages_of_1_7(self) -> None:
+        for name in ("caramos-desktop-cinnamon", "caramos-settings-common"):
+            self.machine.new[PPA].stanzas.pop((name, "2.0.0"))
+            self.machine.new[PPA].add(name, "1.7.0")
+        self.assertEqual(self.found(), [("missing", "caramos-desktop-cinnamon caramos-settings-common")])
+
+    def test_mint_is_the_old_one(self) -> None:
+        self.machine.new[MINT].stanzas.pop(("base-files", NEW_BASE))
+        self.machine.new[MINT].add("base-files", "13ubuntu10mint22.3.1")
+        self.assertEqual(self.found(), [("missing", "base-files")])
+
+    def test_nothing_to_upgrade(self) -> None:
+        with mock.patch.object(checks.UpgradeView, "plan", return_value=checks.Simulation()):
+            self.assertEqual(self.found(), [("solver", "")])
+
     def test_an_addition_that_is_missing_is_no_reason(self) -> None:
         self.machine.new[MINT].stanzas.pop(("velocitty", "27"))
         self.assertEqual(self.found(), [])
@@ -254,7 +305,7 @@ class PackageTests(CheckCase):
     def test_veyon_would_go(self) -> None:
         self.machine.installed("veyon-service", "4.11")
         self.machine.new[MINT].add("cinnamon", "28", fields="Conflicts: veyon-service\n")
-        self.assertEqual([code for code, _ in self.found()], ["solver"])
+        self.assertEqual([code for code, _ in self.found()], ["removes"])
 
     def test_what_mint_wants_and_does_not_want(self) -> None:
         self.machine.installed("ippusbxd")

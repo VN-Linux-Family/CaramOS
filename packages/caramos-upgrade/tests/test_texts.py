@@ -46,7 +46,7 @@ class TextTests(unittest.TestCase):
                         sentence, command, words = texts.problem(lang, code, detail)
                         self.assertNotRegex(sentence + command, r"[{}]|  | [.,]")
                         self.assertRegex(sentence, r"[.!?]$")
-                        self.assertEqual(words, detail if code == "solver" else "")
+                        self.assertEqual(words, detail if code in ("solver", "lists") else "")
 
     def test_commands_and_words(self) -> None:
         self.assertEqual(texts.problem("en", "held", "a b")[1], "sudo apt-mark unhold a b")

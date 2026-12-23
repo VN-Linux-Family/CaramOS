@@ -55,7 +55,7 @@ def ask(view: View, architecture: str) -> Answer:
     versions = view.versions()
     base = BASE_FILES.search(versions.get("base-files", ""))
     release = (int(base[1]), int(base[2])) if base else (0, 0)
-    if release[0] >= MINT_AFTER and COMMON in here and re.match(r"(?:\d+:)?[2-9]", versions.get(COMMON, "")):
+    if release[0] >= MINT_AFTER and COMMON in here and is_new_caramos(versions.get(COMMON, "")):
         return Answer("done")
     codename = mint.table()["to"]["mint"]
     if release[0] >= MINT_AFTER or any((view.root / MINT_TOOL).glob(f"mintupgrade-{codename}.*")):
@@ -70,6 +70,16 @@ def ask(view: View, architecture: str) -> Answer:
     if release != MINT_BEFORE:
         return Answer("mint-older" if release[0] == MINT_BEFORE[0] and release < MINT_BEFORE else "base", edition)
     return Answer("", edition)
+
+
+def is_new_caramos(version: str) -> bool:
+    return re.match(r"(?:\d+:)?[2-9]", version) is not None
+
+
+def is_new_mint(version: str) -> bool:
+    """Of base-files."""
+    match = BASE_FILES.search(version)
+    return match is not None and int(match[1]) >= MINT_AFTER
 
 
 def _edition(here: set[str]) -> str:

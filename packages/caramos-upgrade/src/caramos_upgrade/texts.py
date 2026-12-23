@@ -138,6 +138,7 @@ PROBLEMS = {
         "offline": "Máy chưa vào được mạng. Bạn kết nối mạng rồi {again}.",
         "source": "Kho phần mềm {detail} chưa đọc được cho CaramOS 2. Có thể mạng đang chập chờn, hoặc kho chưa có bản "
                   "mới. Lát nữa bạn {again}.",
+        "lists": "Máy chưa đọc được danh sách kho phần mềm. Bạn sửa theo lời báo dưới đây rồi {again}.",
         "foreign-src": "Kho {detail} mà bạn tự thêm chưa có gói cho bản mới, hoặc đang không đọc được. Khi nâng, kho này "
                        "sẽ được tắt đi.",
         "foreign-pkg": "Các gói lấy từ kho {address} chưa có bản cho CaramOS 2: {names}. Bạn gỡ các gói này, hoặc chờ kho "
@@ -175,6 +176,7 @@ PROBLEMS = {
         "offline": "There is no network. Connect, then {again}.",
         "source": "The repository {detail} cannot be read for CaramOS 2. The network may be unsteady, or the repository "
                   "does not have the new release yet. Later, {again}.",
+        "lists": "The list of repositories cannot be read. Repair what apt names below, then {again}.",
         "foreign-src": "The repository {detail}, which you added, has nothing for the new release yet, or does not answer. "
                        "The upgrade switches it off.",
         "foreign-pkg": "These packages from {address} do not exist for CaramOS 2 yet: {names}. Remove them, or wait for "
@@ -334,7 +336,7 @@ def problem(lang: str, code: str, detail: str) -> tuple[str, str, str]:
         values["names"] = joined(lang, words)
     else:
         values["names"] = ", ".join(words)
-    return sentence.format(**values), COMMANDS.get(code, "").format(detail=detail), detail if code == "solver" else ""
+    return sentence.format(**values), COMMANDS.get(code, "").format(detail=detail), detail if code in ("solver", "lists") else ""
 
 
 def plan(lang: str, installs: int, upgrades: int, removals: tuple[str, ...], download: int, growth: int,

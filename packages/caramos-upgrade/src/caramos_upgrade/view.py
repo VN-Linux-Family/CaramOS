@@ -12,9 +12,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from caramos_convert import view as base
-from caramos_convert.view import Simulation, View, ViewError, whose, without_credentials
+from caramos_convert.view import Simulation, UpdateResult, View, ViewError, whose, without_credentials
 
-from . import mint, sources
+from . import mint, sources, support
 
 log = logging.getLogger("caramos_upgrade")
 
@@ -50,14 +50,45 @@ class File:
     digest: str
 
 
+# apt cannot read the sources at all then, whatever address it names.
+UNREADABLE = re.compile(r"E: (?:Malformed|Conflicting values|Type '.*' is not known|The list of sources)")
+VERSION = re.compile(r" (?:\*\*\*|   ) (\S+) (-?\d+)\b")
+# Below this apt takes a version only when it is told to: those of the backports.
+USUAL = 500
+
+
+@dataclass(frozen=True)
+class Offer:
+    """A version in apt's table, how much it counts, and the addresses of the sources that have it: none when only this
+    computer has it."""
+
+    version: str
+    priority: int
+    addresses: frozenset[str]
+
+
 @dataclass(frozen=True)
 class Known:
-    """What apt knows of an installed package: the version that is here, the one that would come, and the addresses of
-    the sources that have any version of it."""
+    """What apt knows of a package: the version that is here or `(none)`, the one that would come, and every version, the
+    newest first."""
 
     installed: str
     candidate: str
-    addresses: frozenset[str]
+    offers: tuple[Offer, ...] = ()
+
+    @property
+    def addresses(self) -> frozenset[str]:
+        """Of the sources that have any version of it."""
+        return frozenset().union(*(offer.addresses for offer in self.offers))
+
+    def offered(self) -> bool:
+        """Whether the version that would come is in a source, and not only on this computer."""
+        return any(offer.addresses for offer in self.offers if offer.version == self.candidate)
+
+    def left_behind(self) -> bool:
+        """Whether the version that is here is in no source any more, and another one is."""
+        there = {offer.version for offer in self.offers if offer.addresses and offer.priority >= USUAL}
+        return bool(there) and self.installed not in there
 
 
 @dataclass
@@ -65,6 +96,8 @@ class UpgradeView(View):
     work: Path = WORK
     # The addresses that are left out, because they have nothing for the new release.
     off: Collection[str] = field(default=(), init=False)
+    # apt's words when the last update() failed for a reason that no source explains: nothing is known then.
+    trouble: str = field(default="", init=False)
 
     def point_at_target(self, off: Collection[str] = ()) -> None:
         """Make the sources of the view anew, without the addresses in `off`."""
@@ -87,6 +120,13 @@ class UpgradeView(View):
             if path.suffix == ".sources" and base._only_root_writes(path) and base._only_root_writes(path.parent):
                 self._add(path.name, base._read(path))
 
+    def update(self) -> UpdateResult:
+        result = super().update()
+        words = [line for line in self.answer.stderr.splitlines() if line.startswith("E: ")]
+        unexplained = self.answer.returncode != 0 and not result.failed
+        self.trouble = base._words(self.answer) if unexplained or any(map(UNREADABLE.match, words)) else ""
+        return result
+
     def _left_out(self, uri: str) -> bool:
         return bool(whose(uri)) or without_credentials(uri).rstrip("/") in self.off
 
@@ -100,12 +140,19 @@ class UpgradeView(View):
         # Nothing on a computer needs Veyon but the person, and apt would rather take it away than bring the libraries of a
         # new version. By its name it stays.
         extras = ["mint-meta-codecs", *mint.additions(edition), *(name for name in here if VEYON.fullmatch(name))]
-        known = self.candidates([*needed, *extras])
+        # Not candidates(): that knows a package too that only this computer has.
+        known = {name for name, one in self.known([*needed, *extras, "base-files", support.COMMON]).items() if one.offered()}
         if absent := [name for name in extras if name not in known]:
             log.warning("no source has these additions of Mint's: %s", " ".join(absent))
         goes = [f"{name}-" for name in (*mint.removals(edition), *table["must_be_absent"]) if name in here]
         return ([name for name in [*needed, *extras] if name in known] + goes,
-                [name for name in needed if name not in known])
+                [name for name in needed if name not in known] + self._too_old(edition))
+
+    def _too_old(self, edition: str) -> list[str]:
+        """The packages that say which release this is, where a source has them and in the version of the old one."""
+        ours = [f"caramos-desktop-{edition}", support.COMMON]
+        return [name for name, one in self.known([*ours, "base-files"]).items() if one.offered()
+                and not (support.is_new_caramos(one.candidate) if name in ours else support.is_new_mint(one.candidate))]
 
     def plan(self, names: Sequence[str]) -> Simulation:
         """What the whole upgrade would do. The sizes are what is still to come and what the disk loses."""
@@ -178,16 +225,19 @@ class UpgradeView(View):
         were read last, and not from those of the new release."""
         command = ["apt-cache", *NO_CACHE] if here else self._look(program="apt-cache")
         found: dict[str, Known] = {}
-        name, versions, addresses = "", ["", ""], set()
+        name, versions, offers = "", ["", ""], []
         for line in [*self._run([*command, "policy", *names]).stdout.splitlines(), "end:"]:
             if line and not line[0].isspace():
                 if name:
-                    found[name] = Known(*versions, frozenset(addresses))
-                name, versions, addresses = line.removesuffix(":"), ["", ""], set()
+                    found[name] = Known(*versions, tuple(Offer(version, priority, frozenset(addresses))
+                                                         for version, priority, addresses in offers))
+                name, versions, offers = line.removesuffix(":"), ["", ""], []
             elif match := re.match(r"  (Installed|Candidate): (\S+)", line):
                 versions[match[1] == "Candidate"] = match[2]
-            elif match := re.match(r"\s+-?\d+ ([a-z][a-z0-9+.-]*:\S+) ", line):
-                addresses.add(without_credentials(match[1]).rstrip("/"))
+            elif match := VERSION.match(line):
+                offers.append((match[1], int(match[2]), set()))
+            elif offers and (match := re.match(r"\s+-?\d+ ([a-z][a-z0-9+.-]*:\S+) ", line)):
+                offers[-1][2].add(without_credentials(match[1]).rstrip("/"))
         return found
 
 

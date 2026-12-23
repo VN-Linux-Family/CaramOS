@@ -63,7 +63,8 @@ class Found:
     encrypted-home   accounts, one space between them
     battery          percent
     offline          empty, or `clock`
-    solver           apt's own words
+    lists            apt's own words
+    solver           apt's own words, or empty when it would upgrade nothing
     """
 
     problems: list[Problem] = field(default_factory=list)
@@ -134,6 +135,9 @@ def _packages(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]
     if result.offline:
         found.add("offline", "clock" if result.clock else "")
         return
+    if view.trouble:
+        found.add("lists", view.trouble)
+        return
     known = view.addresses()
     for address in result.failed:
         if base._needed(address, known[address]):
@@ -163,6 +167,9 @@ def _packages(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]
         # A package that is held or half there is the reason, and is named already.
         if not found.has("held", "dpkg-broken"):
             found.add("solver", found.simulation.error)
+        return
+    if not found.simulation.upgrades:
+        found.add("solver")
         return
     important = {*mint.table()["important"], f"mint-meta-{edition}"}
     unwanted = {*mint.removals(edition), *mint.table()["must_be_absent"]}

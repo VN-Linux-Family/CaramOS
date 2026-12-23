@@ -1,0 +1,26 @@
+--- a/usr/lib/os-release
++++ b/usr/lib/os-release
+@@ -1,12 +1,13 @@
+-NAME="Linux Mint"
+-VERSION="22.3 (Zena)"
+-ID=linuxmint
+-ID_LIKE="ubuntu debian"
+-PRETTY_NAME="Linux Mint 22.3"
+-VERSION_ID="22.3"
+-HOME_URL="https://www.linuxmint.com/"
+-SUPPORT_URL="https://forums.linuxmint.com/"
+-BUG_REPORT_URL="http://linuxmint-troubleshooting-guide.readthedocs.io/en/latest/"
+-PRIVACY_POLICY_URL="https://www.linuxmint.com/"
++NAME="CaramOS"
++VERSION="1.5.2.9"
++ID=caramos
++ID_LIKE="ubuntu debian linuxmint"
++PRETTY_NAME="CaramOS 1.5.2.9 Cinnamon"
++VERSION_ID="1.5.2.9"
++HOME_URL="https://github.com/VN-Linux-Family/CaramOS"
++SUPPORT_URL="https://github.com/VN-Linux-Family/CaramOS/issues"
++BUG_REPORT_URL="https://github.com/VN-Linux-Family/CaramOS/issues"
++PRIVACY_POLICY_URL="https://github.com/VN-Linux-Family/CaramOS"
+ VERSION_CODENAME=zena
+ UBUNTU_CODENAME=noble
++CARAMOS_BASE="Linux Mint 22.3"

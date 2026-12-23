@@ -14,6 +14,7 @@
 
 # --- What the hooks of the ISO build download, into folders that takeover-paths.txt lists
 /usr/share/cinnamon/applets/Cinnamenu@json/4.0/	stays on 1.x machines as it is, also what the hook and migrations changed in it: Cinnamon 6.6 never loads it (plan-phase-2b.md, "What 2c and 2d asked for")
+/usr/share/cinnamon/applets/Cinnamenu@json/3.2/applet.js.caramos-dynamic-scale-backup	a copy that migration 20260803120000 leaves in a folder that Cinnamon 6.6 never loads; it stays with the folder
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/CREDITS	fetched: hook 0170-b
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/browserBookmarks.js	fetched: hook 0170-b
 /usr/share/cinnamon/applets/Cinnamenu@json/5.8/browserHistory.js	fetched: hook 0170-b
@@ -88,6 +89,7 @@
 /etc/systemd/system/multi-user.target.wants/earlyoom.service	enables a unit of earlyoom
 /etc/systemd/system/multi-user.target.wants/smartd.service	enables a unit of smartmontools
 /etc/systemd/system/multi-user.target.wants/smartmontools.service	enables a unit of smartmontools
+/etc/systemd/system/multi-user.target.wants/fcitx5-lotus-server@runner.service	enables a unit of fcitx5-lotus for the account of the build machine: on the images from 1.0.1 to 1.0.16, taken away by migration 20261006090100
 /etc/systemd/system/smartd.service	enables a unit of smartmontools: the unit's other name
 /usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth	plymouth-theme-ubuntu-text's postinst, from its .in file
 
@@ -97,6 +99,7 @@
 /etc/dconf/db/local	dconf update, from local.d
 /etc/ld.so.cache	ldconfig
 /etc/mailcap	update-mime
+/etc/skel/Desktop/zalo.desktop	Zalo's entry on the Desktop of the images up to 1.0.20; 20260805111120 takes it away, and no package has it
 /etc/ssl/certs/	update-ca-certificates
 /usr/lib/locale/locale-archive	locale-gen, from /etc/locale.gen
 /usr/lib/x86_64-linux-gnu/gtk-2.0/2.10.0/immodules.cache	GTK's list of input methods

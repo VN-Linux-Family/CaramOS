@@ -45,6 +45,7 @@ INPUTS = DATA / "adoption-inputs.json"
 FORMS = Path("tools/build/adoption/forms")
 RELEASES = Path("tools/build/adoption/releases.json")
 HOLDERS = HERE / "holders.tsv"
+ORIGINALS = HERE / "originals.tsv"
 OTA = Path("packages/caramos-ota")
 MIGRATIONS = OTA / "usr/lib/python3/dist-packages/caramos_ota_update/migrations"
 DESKTOP = Path("packages/caramos-desktop")
@@ -125,6 +126,18 @@ def _contents(seed: seed_pack.Seed, state: dict[str, Any], leftovers: Collection
                     yield path, content
 
 
+def read_originals(file: Path) -> dict[str, str]:
+    """originals.tsv: sha256 -> md5 of a package's file that may not be passed on, both read in an ISO."""
+    found = {}
+    for number, line in enumerate(file.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        if not (columns := re.fullmatch(r"/[^\t]+\t([0-9a-f]{64})\t([0-9a-f]{32})\t[^\t]*\S", line)):
+            raise ValueError(f"{file.name}, line {number}: not <path>TAB<sha256>TAB<md5>TAB<reason>: {line}")
+        found[columns[1]] = columns[2]
+    return found
+
+
 class Known:
     """What the generator knows about contents: their bytes, where the pack, a replay or a release has them."""
 
@@ -132,6 +145,7 @@ class Known:
                  trees: Mapping[str, bytes] | None) -> None:
         self.seeds, self.blobs, self.trees = seeds, blobs or {}, trees or {}
         self.checksum_only = seed_pack.read_checksum_only(seed_pack.CHECKSUM_ONLY)
+        self.originals = read_originals(ORIGINALS)
         self.indexed = {entry["sha256"] for seed in seeds.values() for entry in seed.files.values()}
         # A link's content is its target text (S3); a link in a release's tree is a blob of that text already.
         self.indexed |= {hashlib.sha256(os.fsencode(target)).hexdigest() for seed in seeds.values()
@@ -164,6 +178,8 @@ class Known:
         text = self.text(sha, result, path)
         if text is not None:
             return hashlib.md5(text, usedforsecurity=False).hexdigest() == entry["recorded_md5"]
+        if sha in self.originals:
+            return self.originals[sha] == entry["recorded_md5"]
         # A picture of Mint's, which the pack keeps no copy of: Mint's own image has it under the same record.
         for other in self.seeds.values():
             found = other.files.get(path) or {}

@@ -36,6 +36,8 @@ AREA_2D = (
     r"|linuxmint/mintreport|nemo/actions/change-background|xfce4))"
 )
 ISO_1_5_4 = {"iso:1.5.4-cinnamon", "iso:1.5.4-xfce"}
+# The old side of the golden comparison: the last ISOs before 1.7.0.
+OLD_ISOS = ISO_1_5_4 | {"iso:1.6.0-cinnamon", "iso:1.6.0-xfce"}
 
 
 def expand(pattern: str) -> list[str]:
@@ -110,7 +112,8 @@ def known_contents() -> Iterator[tuple[str, str, set[str]]]:
 
 
 def known_paths() -> set[str]:
-    """The paths of the table of known contents: what the 1.5.4 ISOs have, and what caramos-ota wrote until today."""
+    """The paths of the table of known contents: what the ISOs before 1.7.0 have, and what caramos-ota
+    wrote until today."""
     return {path for path, _, _ in known_contents()}
 
 
@@ -228,7 +231,8 @@ class Deb:
 
 def unchanged_records(debs: Iterable[Deb], ota: Deb) -> set[str]:
     """The files that are the same on the old and the new ISO, as records of the golden comparison: caramos-ota's, and
-    those a package ships with a content of CaramOS 1.x. When one is missing, the comparison has to say so."""
-    known = {(path, digest) for path, digest, _ in known_contents()}
+    those a package ships with a content of the old ISO. When one is missing, the comparison has to say so. What only an
+    update wrote on older machines (the wallpapers in backgrounds/caramos) is new to the ISO."""
+    known = {(path, digest) for path, digest, sources in known_contents() if OLD_ISOS & sources}
     return ({f"files:{path}" for path in ota.files()}
             | {f"files:{path}" for deb in debs for path in deb.files() if (path, deb.digest(path)) in known})

@@ -31,8 +31,8 @@ REPO = adoption_tables.REPO
 TABLE = REPO / adoption_tables.CHECKSUMS
 DEFAULTS = REPO / adoption_tables.OLD_DEFAULTS
 FORMS = REPO / adoption_tables.FORMS
-ROW = re.compile(r"^(/[^\t]+)\t([0-9a-f]{64})\t((?:iso:[^,\t]+-(?:cinnamon|xfce)|ota:[0-9.]+\+?)"
-                 r"(?:,(?:iso:[^,\t]+-(?:cinnamon|xfce)|ota:[0-9.]+\+?))*)$")
+ROW = re.compile(r"^(/[^\t]+)\t([0-9a-f]{64})\t((?:iso:[^,\t]+-(?:cinnamon|xfce)|ota:[0-9.]+(?:-0caramos[0-9]+)?\+?)"
+                 r"(?:,(?:iso:[^,\t]+-(?:cinnamon|xfce)|ota:[0-9.]+(?:-0caramos[0-9]+)?\+?))*)$")
 
 
 def sha256(content: str | bytes) -> str:
@@ -154,6 +154,22 @@ class BuildTests(TablesTestCase):
         self.mint["mint22.3-cinnamon"] = seed("mint22.3", "cinnamon")
         with self.assertRaisesRegex(adoption_tables.TableError, re.escape(path)):
             self.tables(observations, caramos)
+
+    def test_dpkg_original_whose_licence_keeps_it_out(self) -> None:
+        # No content in the pack and none in Mint's image: originals.tsv has the md5 that was read in the ISO.
+        path = "/usr/share/fonts-list"
+        caramos = {"1.5.4-cinnamon": seed("1.5.4", "cinnamon", {path: (b"theirs\n", "good", b"theirs\n")})}
+        observations = [*self.looks(), self.result("1.5.4-cinnamon", state(system={path: sha256("theirs\n")}))]
+        file = self.work / "originals.tsv"
+        for recorded, rows in ((md5(b"theirs\n"), {}), (md5(b"changed\n"), {path: {sha256("theirs\n")}})):
+            file.write_text(f"# a comment\n{path}\t{sha256('theirs' + chr(10))}\t{recorded}\tno licence\n")
+            with self.subTest(rows), mock.patch.object(adoption_tables, "ORIGINALS", file):
+                self.assertEqual(self.tables(observations, caramos)[0], rows)
+        for line in (f"{path}\t{sha256('x')}\t{md5(b'x')}\n", f"{path}\tx\t{md5(b'x')}\twhy\n", "a\n"):
+            file.write_text(line)
+            with self.subTest(line), mock.patch.object(adoption_tables, "ORIGINALS", file), \
+                    self.assertRaisesRegex(ValueError, "originals.tsv, line 1"):
+                self.tables(observations, caramos)
 
     def test_what_a_migration_took_away_or_made_from_a_stand_in_is_no_content(self) -> None:
         caramos = {"1.5.4-cinnamon": seed("1.5.4", "cinnamon")}
@@ -563,8 +579,11 @@ class LeftoverTests(unittest.TestCase):
         self.assertEqual(adoption_tables.committed_leftover_mistakes(), [])
 
 
-# The releases whose ISOs have a seed in the pack.
-ISO_RELEASES = ("1.5.4", "1.6.0")
+# The releases whose ISOs have a seed in the pack: all that were released before 1.7.0.
+ISO_RELEASES = (
+    "1.0.1", "1.0.10", "1.0.11", "1.0.12", "1.0.16", "1.0.18", "1.0.19", "1.0.20",
+    *(f"1.3.{number}" for number in range(12)), "1.4.0", "1.5.0", "1.5.1", "1.5.2", "1.5.3.1", "1.5.4", "1.6.0",
+)
 
 
 class MS16Tests(unittest.TestCase):
@@ -572,7 +591,10 @@ class MS16Tests(unittest.TestCase):
 
     def test_ms16_lotus_source(self) -> None:
         # The hook of each ISO that has a seed: 1.7.0 no longer has it, its line comes with caramos-settings-common.
+        # Up to 1.3.10 the line named no architecture, and the computers installed from those ISOs may still have it.
         require_tools("git")
+        self.assertEqual({key.rpartition("-")[0] for key in seed_pack.load(iso_seed.PACK)} - {"mint22.3"},
+                         set(ISO_RELEASES))
         for release in ISO_RELEASES:
             with self.subTest(release=release):
                 hook = git("show", f"v{release}:config/hooks/live/0150-fcitx5-lotus.hook.chroot").decode()
@@ -581,7 +603,8 @@ class MS16Tests(unittest.TestCase):
                 codename = re.search(r"^\s+CODENAME=(\w+)$", hook, re.MULTILINE)
                 self.assertTrue(line and codename)
                 content = line[1].replace("\\n", "\n") % (codename[1], codename[1])
-                self.assertIn("arch=amd64", content)
+                older = [int(part) for part in release.split(".")] < [1, 3, 11]
+                self.assertEqual("arch=amd64" in content, not older)
                 self.assertIn(sha256(content), table_rows()["/etc/apt/sources.list.d/fcitx5-lotus.list"])
 
     def test_ms16_overlay_files(self) -> None:
@@ -593,18 +616,19 @@ class MS16Tests(unittest.TestCase):
         checked, rows = dict.fromkeys(ISO_RELEASES, 0), table_rows()
         for release, overlay in ((release, overlay) for release in ISO_RELEASES
                                  for overlay in ("config/includes.chroot", "config/includes.chroot.xfce")):
-            for entry in git("ls-tree", "-r", "-z", f"v{release}:{overlay}").decode().split("\0"):
+            for entry in git("ls-tree", "-r", "-z", f"v{release}", "--", f"{overlay}/").decode().split("\0"):
                 if not entry:
                     continue
                 mode, _, blob, name = entry.split(None, 3)
+                name = name.removeprefix(f"{overlay}/")
                 if f"/{name}" not in only_overlay:
                     continue
                 content = git("cat-file", "blob", blob)  # a link's blob is its target text, as S3 wants
                 with self.subTest(path=f"/{name}", overlay=overlay, release=release):
                     self.assertIn(sha256(content), rows.get(f"/{name}", set()))
                 checked[release] += 1
-        for release, count in checked.items():  # 8 in each: the overlay files under /etc that nothing else writes
-            self.assertGreaterEqual(count, 8, release)
+        for release, count in checked.items():  # the overlay files under /etc that nothing else writes
+            self.assertGreaterEqual(count, 6 if release.startswith("1.0.") else 8, release)
 
     def test_ms16_migration_values(self) -> None:
         dconf = json.loads(DEFAULTS.read_text())["dconf"]
@@ -619,10 +643,12 @@ class MS16Tests(unittest.TestCase):
         # through the Xfce edition, and the skeleton files of bash and Mint. What CaramOS wrote stays, also when it is
         # Mint's value as well.
         table = json.loads(DEFAULTS.read_text())
-        for key, value in (("desktop/volumes-visible", "true"), ("desktop/trash-icon-visible", "false"),
-                           ("desktop/font", "'Ubuntu 10'"), ("preferences/show-hidden-files", "false"),
+        for key, value in (("desktop/volumes-visible", "true"), ("desktop/font", "'Ubuntu 10'"),
+                           ("preferences/show-hidden-files", "false"),
                            ("preferences/default-folder-viewer", "'icon-view'")):
             self.assertNotIn(value, table["dconf"].get(f"/org/nemo/{key}", []), key)
+        # Mint hides the Trash as well, and up to 1.5.0 caramos-theme-apply wrote that into each account.
+        self.assertEqual(table["dconf"]["/org/nemo/desktop/trash-icon-visible"], ["false", "true"])
         self.assertIn("false", table["dconf"]["/org/nemo/desktop/volumes-visible"])  # caramos-theme-apply
         self.assertIn("':minimize,maximize,close'",
                       table["dconf"]["/org/cinnamon/desktop/wm/preferences/button-layout"])

@@ -76,8 +76,8 @@ def system_state(takeover: Iterable[str], leftovers: Iterable[str], *, root: Pat
         found = [name]
         path = root / name[1:]
         if path.is_dir() and not path.is_symlink():
-            found = [f"/{Path(folder, file).relative_to(root)}" for folder, below, files in os.walk(path)
-                     for file in (*files, *below)]
+            above = len(f"{root}".rstrip("/"))
+            found = [f"{folder}/{file}"[above:] for folder, below, files in os.walk(path) for file in (*files, *below)]
             found = [each for each in found if not is_below(each, BULK) and BYTE_CODE not in f"{each}/"]
         for each in found:
             path = root / each[1:]

@@ -13,6 +13,7 @@ each released ISO, on which every released migration is then run again. Nothing 
 | `iso-seeds.tar.xz` | the seeds: `index.json` and `blobs/<sha256>` |
 | `licences.tsv` | whose content the pack may hold, and under which licence |
 | `checksum-only.tsv` | contents that CaramOS wrote and that nothing here keeps a copy of |
+| `originals.tsv` | checksums of a package's own file of which nothing here may keep a copy, so that the tables can tell it from a changed one |
 | `holders.tsv` | the copyright and the source of each package whose files the diffs of `forms/` hold lines of |
 | `ignored-paths.txt` | files that no package owns and that need no owner, each with the reason |
 | `range/` | the container that reads an ISO on a web server through HTTP ranges |
@@ -40,8 +41,8 @@ python3 -I tools/build/adoption/iso_seed.py unlisted --iso CaramOS-1.5.4-xfce-am
 
 Adding a seed again replaces it. Several `add` and `fetch` may run at the same time: each waits for the others before it
 reads the pack, and holds it until the new one is in place. A new release gets its seed as soon as its ISO exists (Task
-9 of [plan-phase-2b.md](../../../docs/caramos-1.7-packages/plan-phase-2b.md)). **`fetch` without `--base-url` reads from
-SourceForge: that run waits for the owner's OK**, and until then it has only met a server on 127.0.0.1.
+9 of [plan-phase-2b.md](../../../docs/caramos-1.7-packages/plan-phase-2b.md)). `fetch` without `--base-url` reads from
+SourceForge.
 
 `unlisted` compares the image with Mint's of the same edition. Each path it prints goes into
 [takeover-paths.txt](../../../docs/caramos-1.7-packages/research/takeover-paths.txt) with what writes it, or into
@@ -150,8 +151,8 @@ CARAMOS_RANGE_TEST=1 CARAMOS_RANGE_ISO=$PWD/CaramOS-1.5.4-cinnamon-amd64.iso \
 
 Measured on 23/12/2026 with the 1.5.4 Cinnamon ISO and the two of 1.6.0 behind such a server on 127.0.0.1, all three at a
 time: the seeds were equal to those read from the files, **37 to 41 MB** each were fetched in about 530 requests, in 19
-seconds. So about 1.2 GB for the 30 older ISOs, more where the squashfs has blocks of 1 MiB (46 MB and not yet at the end for
-1.0.1).
+seconds. From SourceForge, the same day, the 30 older ISOs took 3.4 GB and about three hours with four at a time: about
+280 MB for each image of 1.0.x, 37 to 55 MB for each later one.
 
 ## The replay
 
@@ -164,12 +165,14 @@ runs every later release in turn and then the caramos-ota of this checkout, **`j
 machine that was off for a year. Mint's two originals are only looked at (`look`). `DIR` gets `<seed>-<chain>.json` and
 the log of the migrations.
 
-**It runs old code as root, so only in its container:** no network, `--rm`, and of the host nothing but the pack and the
-releases, read-only. The result comes back on the standard output. The container first becomes the machine of the seed:
-its files, dpkg's status with the packages of the image, the account `qa` and the greeter's `lightdm`. For what would
-reach outside or does not exist there (`apt-get`, `systemctl`, `update-grub` ...) it has stubs that log the call. A
-release is installed by its `debian/install`, then its postinst and its own `MigrationRunner` run. A migration that fails
-does not stop the others; the next release tries it again, as on a machine.
+**It runs old code as root, so only in its container** (image `caramos-adoption-replay:<checksum of what is in it>`, so
+that two checkouts never run each other's; the old ones can be deleted at any time): no network, `--rm`, and of the host
+nothing but the pack and the releases, read-only. The result comes back on the standard output. The container first
+becomes the machine of the seed: its files, dpkg's status with the packages of the image, the account `qa` and the
+greeter's `lightdm`. For what would reach outside or does not exist there (`apt-get`, `systemctl`, `update-grub` ...) it
+has stubs that log the call. A release is installed by its `debian/install`, then its postinst and its own
+`MigrationRunner` run. A migration that fails does not stop the others; the next release tries it again, as on a
+machine.
 
 Before every release `qa` logs in once: `caramos-theme-apply` runs at its first login, Cinnamon makes the settings files
 of the applets in use, Xfce copies the default shortcuts to the account's own. An account's settings are recorded together
@@ -193,7 +196,8 @@ and the seeds again.
 
 A row holds only for what it cites. Its fifth column, when it has one, is a line that the same migration must have said
 in the same update (`run: ...` too): a row for `changed nothing` always names the line that says why, so that it stops
-covering the migration once that line is gone. A row with the reason `done` counts only when the migration changed
+covering the migration once that line is gone. Where a migration printed nothing at all and ran no command, that line is
+`said nothing`. A row with the reason `done` counts only when the migration changed
 something, and when its line names a path, only when that path or a file below it changed.
 
 Exit status: **0**; **1** when a path is `unlisted` or a line `unexplained`; **2** when a tool, the pack or a container did
@@ -218,7 +222,8 @@ may have the text of a content of `checksum-only.tsv`.
 
 What a replay does not see:
 
-- files of the packages that a migration installs or upgrades (`apt-get` is a stub);
+- files of the packages that a migration installs or upgrades (`apt-get` is a stub), but for the one case in `BROUGHT`
+  (`replay_inside.py`): the migration that adds Show desktop to the Xfce taskbar goes on only when the plugin is there;
 - a later Cinnamon under CaramOS's patches: a seed has the version of its ISO;
 - what an update leaves for the next login or the next start while an account is in use, and what the migrations of 1.0.x
   change only in an open session;
@@ -296,16 +301,46 @@ in a list without a row is a gap of the generator: give the path its row, never 
 
 | Seed | Files | of them owned by a package | with their content | Links | Packages | Source |
 |---|---|---|---|---|---|---|
-| `1.5.4-cinnamon` | 1,508 | 864 | 1,205 | 141 | 2,066 | local ISO |
-| `1.5.4-xfce` | 1,223 | 869 | 1,007 | 132 | 2,042 | local ISO |
-| `1.6.0-cinnamon` | 1,552 | 888 | 1,249 | 143 | 2,066 | local ISO |
-| `1.6.0-xfce` | 1,273 | 902 | 1,057 | 135 | 2,045 | local ISO |
-| `mint22.3-cinnamon` | 837 | 820 | 758 | 124 | 2,005 | local ISO |
-| `mint22.3-xfce` | 821 | 805 | 764 | 121 | 1,965 | local ISO |
+| `1.0.1-cinnamon` | 1,332 | 830 | 1,088 | 139 | 2,103 | SourceForge |
+| `1.0.10-cinnamon` | 1,341 | 835 | 1,097 | 140 | 2,105 | SourceForge |
+| `1.0.11-cinnamon` | 1,341 | 835 | 1,097 | 140 | 2,105 | SourceForge |
+| `1.0.12-cinnamon` | 1,343 | 835 | 1,099 | 141 | 2,105 | SourceForge |
+| `1.0.16-cinnamon` | 1,350 | 836 | 1,104 | 141 | 2,105 | SourceForge |
+| `1.0.18-cinnamon` | 1,351 | 836 | 1,105 | 138 | 2,104 | SourceForge |
+| `1.0.19-cinnamon` | 1,354 | 836 | 1,107 | 138 | 2,104 | SourceForge |
+| `1.0.20-cinnamon` | 1,354 | 836 | 1,107 | 138 | 2,104 | SourceForge |
+| `1.3.0-cinnamon` | 1,354 | 837 | 1,108 | 134 | 2,052 | SourceForge |
+| `1.3.1-cinnamon` | 1,463 | 837 | 1,217 | 134 | 2,052 | SourceForge |
+| `1.3.2-cinnamon` | 1,463 | 837 | 1,217 | 134 | 2,052 | SourceForge |
+| `1.3.3-cinnamon` | 1,463 | 837 | 1,217 | 134 | 2,052 | SourceForge |
+| `1.3.4-cinnamon` | 1,446 | 837 | 1,202 | 133 | 2,052 | SourceForge |
+| `1.3.5-cinnamon` | 1,446 | 837 | 1,202 | 133 | 2,052 | SourceForge |
+| `1.3.6-cinnamon` | 1,446 | 837 | 1,202 | 133 | 2,052 | SourceForge |
+| `1.3.7-cinnamon` | 1,446 | 837 | 1,202 | 133 | 2,052 | SourceForge |
+| `1.3.8-cinnamon` | 1,446 | 837 | 1,202 | 133 | 2,052 | SourceForge |
+| `1.3.9-cinnamon` | 1,447 | 837 | 1,203 | 133 | 2,053 | SourceForge |
+| `1.3.10-cinnamon` | 1,447 | 837 | 1,203 | 133 | 2,053 | SourceForge |
+| `1.3.11-cinnamon` | 1,480 | 840 | 1,235 | 135 | 2,054 | SourceForge |
+| `1.4.0-cinnamon` | 1,488 | 848 | 1,243 | 136 | 2,054 | SourceForge |
+| `1.4.0-xfce` | 1,202 | 852 | 998 | 126 | 2,028 | SourceForge |
+| `1.5.0-cinnamon` | 1,494 | 853 | 1,249 | 137 | 2,081 | SourceForge |
+| `1.5.0-xfce` | 1,208 | 857 | 1,004 | 127 | 2,057 | SourceForge |
+| `1.5.1-cinnamon` | 1,499 | 857 | 1,254 | 137 | 2,082 | SourceForge |
+| `1.5.1-xfce` | 1,214 | 862 | 1,010 | 127 | 2,058 | SourceForge |
+| `1.5.2-cinnamon` | 1,505 | 862 | 1,260 | 138 | 2,082 | SourceForge |
+| `1.5.2-xfce` | 1,220 | 867 | 1,016 | 128 | 2,058 | SourceForge |
+| `1.5.3.1-cinnamon` | 1,508 | 864 | 1,263 | 140 | 2,066 | SourceForge |
+| `1.5.3.1-xfce` | 1,223 | 869 | 1,019 | 131 | 2,042 | SourceForge |
+| `1.5.4-cinnamon` | 1,508 | 864 | 1,263 | 142 | 2,066 | local ISO |
+| `1.5.4-xfce` | 1,223 | 869 | 1,019 | 133 | 2,042 | local ISO |
+| `1.6.0-cinnamon` | 1,552 | 888 | 1,307 | 144 | 2,066 | local ISO |
+| `1.6.0-xfce` | 1,273 | 902 | 1,069 | 136 | 2,045 | local ISO |
+| `mint22.3-cinnamon` | 837 | 820 | 772 | 124 | 2,005 | local ISO |
+| `mint22.3-xfce` | 821 | 805 | 778 | 121 | 1,965 | local ISO |
 
-2,283,988 bytes for the six, about 1.86 million of them for the first one; the second CaramOS edition added 0.28 million,
-Mint's two 0.09 million, the two of 1.6.0 0.05 million. Over 10 MB in all, stop and trim `SEED_DIRS`
-(`test_small_enough_for_git`).
+2,624,472 bytes for the 36: 34 images of CaramOS, which are all that were released up to 1.6.0, and Mint's two. The first six
+made 2.28 million; the 30 older ones added 0.34 million, because the same content is kept once. Over 10 MB in all, stop and
+trim `SEED_DIRS` (`test_small_enough_for_git`).
 
 The two of 1.6.0 come from the ISOs of the GitHub Release v1.6.0, with the sha256 of its `SHA256SUMS` files. Nothing had
 to be explained in their replays, and no update ever writes the four files of their English live session, which
@@ -313,8 +348,14 @@ to be explained in their replays, and no update ever writes the four files of th
 
 ## The older ISOs
 
-The 30 released ISOs that are not in the pack yet, with the size that the 2b plan's survey recorded on 22/12/2026.
-`fetch_released.py` reads this table, and a fetched ISO must have the size in it.
+The 30 ISOs from before 1.5.4, with the size that the 2b plan's survey recorded on 22/12/2026. They were read from
+SourceForge on 23/12/2026 with the owner's agreement, and all are in the pack. The table stays for the next time that they
+have to be read, when a list names a path that no seed has: `fetch_released.py` reads this table, and a fetched ISO must
+have the size in it. It fetches only what the pack lacks, so take the seeds out of the pack that it shall read again.
+
+One path came into the lists after they were read, `/usr/share/plymouth/themes/caramos/default.png`. The seeds of 1.5.4
+and 1.6.0 have it, these 30 do not. No row is missing because of that: in every release it is the same link to
+`wallpaper.jpg`, made by the same line of the ISO build.
 
 | Release | Cinnamon, bytes | Xfce, bytes |
 |---|---|---|
@@ -344,7 +385,7 @@ The 30 released ISOs that are not in the pack yet, with the size that the 2b pla
 | 1.5.2 | 2854891520 | 2740236288 |
 | 1.5.3.1 | 2991894528 | 2874454016 |
 
-**This run waits for the owner's OK.** Then, at the top of the repository:
+At the top of the repository:
 
 ```bash
 # The control below compares with the pack, so bring its seed up to date first: the lists of paths may have changed.
@@ -379,12 +420,11 @@ What it does:
 - **One run at a time has the folder;** a second one ends with exit status 2 and asks no server. Ctrl+C, `kill` or a closed
   terminal ends the containers too, during the control as well, before the program ends.
 
-How long: in the survey one image alone took more than 13 minutes. At that speed, four at a time, all 30 take about two
-hours. Nobody has measured it with SourceForge.
+How long: about three hours for all 30, four at a time (23/12/2026).
 
 **With a slow line, use `--jobs 1`.** The 90 minutes are for each image, and an attempt that ends keeps nothing of what it
-read. The survey got about 59 KB a second and had not finished 1.0.1 after 46 MB. If the line is the limit and not the
-server, four images share that and may all run out of time; one at a time gets through:
+read. If the line is the limit and not the server, four images share it and may all run out of time; one at a time gets
+through:
 
 ```bash
 python3 -I tools/build/adoption/fetch_released.py --jobs 1 --only 1.0.1-cinnamon --kept ~/iso-seeds-kept \
@@ -397,4 +437,4 @@ One image can have three requests at work at once, so four images are about twel
 Afterwards: give each content that `add` names its row in `licences.tsv` (the copyright files of packages that only older
 ISOs have), and put the seeds in once more with `--again`, which asks no server. Then `adoption_tables.py --write`,
 rows for the lines nobody explained, the `<file name>.1x-<id>.patch` that `tools/qa/tests/test_known_forms.py` asks for,
-the rows of the table above instead of those of this one, and only then delete the kept folder.
+the numbers of the table above, and only then delete the kept folder.

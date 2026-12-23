@@ -17,6 +17,7 @@ pack and the releases, read-only.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import signal
@@ -130,14 +131,28 @@ def plan(seed: seed_pack.Seed, chain: str, known: list[releases.Release]) -> dic
     }
 
 
-def build_image() -> None:
-    result = subprocess.run(["docker", "build", "--quiet", "--tag", IMAGE, "--file", str(HERE / "Dockerfile"),
+def image_name() -> str:
+    """A name for what the Dockerfile and the files that it copies are now. Another checkout on the computer may build its
+    own in the middle of a replay, and under the same name the rest of the replay would run in that one."""
+    text = (HERE / "Dockerfile").read_text(encoding="utf-8")
+    content = hashlib.sha256(text.encode())
+    for line in text.replace("\\\n", " ").splitlines():
+        if line.startswith("COPY "):
+            for source in line.split()[1:-1]:
+                content.update(hashlib.sha256((HERE.parents[1] / source).read_bytes()).digest())
+    return f"{IMAGE}:{content.hexdigest()[:16]}"
+
+
+def build_image() -> str:
+    image = image_name()
+    result = subprocess.run(["docker", "build", "--quiet", "--tag", image, "--file", str(HERE / "Dockerfile"),
                              str(HERE.parents[1])], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if result.returncode:
         raise ReplayError(f"docker build: {result.stderr.strip()}")
+    return image
 
 
-def run_container(name: str, pack: Path, trees: Path, out: Path, containers: Containers) -> None:
+def run_container(name: str, pack: Path, trees: Path, out: Path, containers: Containers, image: str) -> None:
     """One replay, by the plan `name`.json in `trees`. Writes `name`.json and `name`.log into `out`."""
     descriptor, unfinished = tempfile.mkstemp(prefix=f".{name}.", dir=out)
     try:
@@ -145,7 +160,7 @@ def run_container(name: str, pack: Path, trees: Path, out: Path, containers: Con
             status = containers.run([
                 "docker", "run", "--rm", "--init", "--network", "none", "--memory", MEMORY, "--log-driver", "none",
                 "--volume", f"{pack.resolve()}:/seeds.tar.xz:ro", "--volume", f"{trees.resolve()}:/releases:ro",
-                IMAGE, "--pack", "/seeds.tar.xz", "--plan", f"/releases/{name}.json",
+                image, "--pack", "/seeds.tar.xz", "--plan", f"/releases/{name}.json",
             ], stdout=answer, stderr=log)
         if status:
             lines = (out / f"{name}.log").read_text(encoding="utf-8", errors="replace").splitlines()
@@ -185,7 +200,7 @@ def replay(seeds: list[str], chain: str | None, out: Path, *, pack: Path, jobs: 
     for key in seeds or sorted(packed):
         for each in [LOOK] if packed[key].release.startswith("mint") else [chain] if chain else CHAINS:
             plans[f"{key}-{each}"] = plan(packed[key], each, known)
-    build_image()
+    image = build_image()
     with tempfile.TemporaryDirectory(prefix="replay-") as work:
         trees = Path(work, "trees")
         trees.mkdir()
@@ -199,7 +214,7 @@ def replay(seeds: list[str], chain: str | None, out: Path, *, pack: Path, jobs: 
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             replays = []
             try:  # from the first one on: somebody may stop the replay while they are handed out
-                replays += [pool.submit(run_container, name, pack, trees, out, containers) for name in plans]
+                replays += [pool.submit(run_container, name, pack, trees, out, containers, image) for name in plans]
                 for each in as_completed(replays):
                     each.result()
             except BaseException as error:  # one that failed, or somebody who has had enough: no waiting for the others

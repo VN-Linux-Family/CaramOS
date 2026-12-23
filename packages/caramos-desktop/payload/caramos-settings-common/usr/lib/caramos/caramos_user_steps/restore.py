@@ -146,14 +146,15 @@ def input_method_first(session: Session, saved: Path, *, ident: str, root: Path 
     input_method.give_back(session, saved, _typed_with(saved))
 
 
-def restore(session: Session, saved: Path, *, ident: str, root: Path = Path("/"),
+def restore(session: Session, saved: Path, *, ident: str, again: bool = False, root: Path = Path("/"),
             deadline: float | None = None) -> None:
-    """The account as in the copy `saved`. `ident`: the id of the request. After `deadline` (time.monotonic) nothing new
-    is started."""
+    """The account as in the copy `saved`. `ident`: the id of the request. `again`: an earlier try was cut or failed,
+    and the person may have set something since, which is saved too; the first run of this login may not have done it.
+    After `deadline` (time.monotonic) nothing new is started."""
     check_time = _check_time(deadline)
     now = saved.with_name(NOW)
     _check(session, saved)
-    if convert._saved_id(now) != ident:
+    if again or convert._saved_id(now) != ident:
         convert._save(session, ident, root, check_time, name=NOW)
     text = convert._content(saved / convert.DUMP, follow=False).decode("utf-8", "surrogateescape")
     values = {convert._path(group, key): value for group, key, value in convert._entries(text)}
@@ -389,16 +390,23 @@ def command(argv: list[str], *, root: Path = Path("/"), environ: Mapping[str, st
                 print(text["nothing"])
                 return 0
             remove_request(home)
-            print(text["cancelled_late" if waiting is not None and waiting.tries else "cancelled"])
+            # The first run of a login counts no try. What it saved before it changed the input method has this id.
+            begun = waiting is not None and (
+                waiting.tries or convert._saved_id((home / SAVED).with_name(NOW)) == waiting.ident)
+            print(text["cancelled_late" if begun else "cancelled"])
             return 0
         copy = saved_id(home)
         if copy is None:
             print(text["no_copy"], file=sys.stderr)
             return 1
-        typed_with, installed = _typed_with(home / SAVED), _is_installed(home, root, environ)
+        typed_with = _typed_with(home / SAVED)
+        had, installed = _had(home, root, environ)
         if not argv:
-            typing = ("ask_auto", "ask_none") if typed_with == "none" else ("ask_back", "ask_gone")
-            print(text["ask"], text[typing[0 if installed else 1]], "", sep="\n")
+            if installed:
+                typing = "ask_auto" if typed_with == "none" else "ask_back"
+            else:
+                typing = "ask_gone" if had else "ask_none"
+            print(text["ask"], text[typing], "", sep="\n")
             if not _agrees(text["prompt"]):
                 print(text["declined"])
                 return 1
@@ -421,10 +429,12 @@ def _agrees(prompt: str) -> bool:
         return False
 
 
-def _is_installed(home: Path, root: Path, environ: dict[str, str]) -> bool:
+def _had(home: Path, root: Path, environ: dict[str, str]) -> tuple[str, bool]:
+    """The input method that the account had on Mint, and whether it can still start."""
     session = Session(desktop="", home=home, user="", uid=os.getuid(), environ=environ, log=lambda message: None,
                       old_defaults=OldDefaults(), root=root)
-    return input_method.is_installed(session, home / SAVED)
+    name = input_method.had(session, home / SAVED)
+    return name, input_method.is_installed(session, name)
 
 
 def _language(environ: Mapping[str, str]) -> str:

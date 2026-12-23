@@ -29,13 +29,16 @@ from test_user_steps import COMMON, ID, LIBRARY, OTHER_ID, PACKAGE_DIR, UID, USE
 from test_user_steps_convert import CUSTOM, OWN, SCHEMAS, SHIPPED, tree
 from test_user_steps_input_method import (
     CARAMOS,
+    ENGINES,
     ENTRIES,
     IBUS,
+    LOCALE,
     LOGIN,
     LOGIN_PROGRAM,
     MINTS_PROFILE,
     SHELLS,
     SNIPPETS,
+    SOURCES,
     STARTED,
     XINPUTRC,
     LoginCase,
@@ -161,6 +164,11 @@ class RestoreCase(LoginCase):
         finally:
             journal.unlink()
 
+    def bamboo_by_itself(self) -> None:
+        """An engine in IBus's own list, and no file that names IBus: im-config takes it by itself."""
+        self.mint_account()
+        self.engines("xkb:us::eng", "Bamboo")
+
     def restored(self) -> dict[str, tuple]:
         """Convert, ask and log in once more. Returns the home as it was on Mint."""
         before = contents(self.home, *self.LEFT)
@@ -171,10 +179,11 @@ class RestoreCase(LoginCase):
         self.assert_done()
         return before
 
-    def assert_done(self) -> None:
+    def assert_done(self, word: str = "own") -> None:
+        """`word`: "caramos" for who had no input method on Mint, as mint_account() without an engine."""
         self.assertFalse(self.request.exists(), self.log_lines()[-6:])
         self.assertTrue((self.home / MINT_LOOK).is_file())
-        self.assertEqual("own\n", self.word())
+        self.assertEqual(word + "\n", self.word())
 
     def lines(self, *words: str) -> list[str]:
         return [line for line in self.log_lines() if all(word in line for word in words)]
@@ -237,6 +246,7 @@ class CommandTests(RestoreCase):
             while not said.endswith("để thôi: ") and (letter := process.stdout.read(1)):
                 said += letter
             process.send_signal(signal.SIGINT)
+            process.wait(timeout=60)  # communicate closes its input, which is an answer too
             _, errors = process.communicate(timeout=60)
         self.assertEqual((130, ""), (process.returncode, errors))
         self.assertEqual(before, tree(self.home))
@@ -275,9 +285,13 @@ class CommandTests(RestoreCase):
             ("ibus", self.ibus_person, "", BOTH_BACK, "Bộ gõ cũ cũng trở lại, và Lotus không tự chạy nữa."),
             ("ibus, which is gone", self.ibus_person, "ibus-daemon", LOOK_BACK,
              "Bộ gõ cũ không còn trên máy, nên bạn vẫn gõ bằng Lotus."),
-            ("none, with ibus", self.mint_account, "", LOOK_BACK,
+            ("ibus by itself", self.bamboo_by_itself, "", LOOK_BACK,
              "Bộ gõ trở lại như hồi dùng Linux Mint, và Lotus không tự chạy nữa."),
-            ("none", self.mint_account, "ibus-daemon", LOOK_BACK,
+            ("ibus by itself, which is gone", self.bamboo_by_itself, "ibus-daemon", LOOK_BACK,
+             "Bộ gõ cũ không còn trên máy, nên bạn vẫn gõ bằng Lotus."),
+            ("none, on Cinnamon", self.mint_account, "", LOOK_BACK,
+             "Hồi đó tài khoản này chưa có bộ gõ, nên bạn vẫn gõ bằng Lotus."),
+            ("none, on Xfce", self.mint_account, "ibus-daemon", LOOK_BACK,
              "Hồi đó tài khoản này chưa có bộ gõ, nên bạn vẫn gõ bằng Lotus."),
         ):
             with self.subTest(case=case):
@@ -320,6 +334,14 @@ class CommandTests(RestoreCase):
         self.assertFalse(self.request.exists())
         self.assertIn("một phần cài đặt có thể đã đổi", said)
         self.assertIn("before-mint-look", said)
+        # A login that ended after its first run: no try is counted, and the old input method is back.
+        self.ask_for_mints_look()
+        main_module.main(["restore-input-method"], root=self.root, environ=self.environ)
+        self.assertEqual(("0", "own\n"), (self.request_words()[2], self.word()))
+        self.assertIn("một phần cài đặt có thể đã đổi", self.ask("--cancel").stdout)
+        # The copy of an earlier request says nothing about this one.
+        self.ask_for_mints_look()
+        self.assertEqual("Đã hủy. Bạn vẫn dùng giao diện CaramOS.\n", self.ask("--cancel").stdout)
 
     def test_request_that_cannot_be_written(self) -> None:
         self.ibus_person()
@@ -392,7 +414,7 @@ class RestoreTests(RestoreCase):
                                 CUSTOM + "binding": "['<Super>n']"})
         self.ask_for_mints_look()
         self.display_manager_login()
-        self.assert_done()
+        self.assert_done("caramos")
         self.assertEqual({**MINTS_DEFAULTS, **own}, self.user_dconf())
         compiled = (self.tmp / "compiled").read_text(encoding="utf-8").split()
         self.assertIn("zy_other.gschema.override", compiled)
@@ -429,8 +451,9 @@ class RestoreTests(RestoreCase):
         self.assertEqual(["displays.xml", "xfce4-panel.xml", "xsettings.xml"], sorted(os.listdir(self.saved / "xfconf")))
 
     def test_what_was_not_there_goes(self) -> None:
-        # Nothing but a dconf value on Mint: folders, channels and entries that came since are not in the copy.
-        self.dconf_values(user={"/org/other/key": "1"})
+        # Nothing but two dconf values on Mint: folders, channels and entries that came since are not in the copy.
+        own = {"/org/other/key": "1", ENGINES: "['Bamboo']"}
+        self.dconf_values(user=own)
         self.home_file(".config/dconf/user", "GVariant")
         self.login()
         self.home_file(".config/cinnamon/spices/Cinnamenu@json/0.json", "{}")
@@ -442,7 +465,7 @@ class RestoreTests(RestoreCase):
         self.ask_for_mints_look()
         self.display_manager_login()
         self.assert_done()
-        self.assertEqual({"/org/other/key": "1", **MINTS_DEFAULTS}, self.user_dconf())
+        self.assertEqual({**own, **MINTS_DEFAULTS}, self.user_dconf())
         self.assertEqual(set(ENTRIES), set(os.listdir(self.home / ".config/autostart")))
         for name in ("cinnamon/spices", "xfce4/panel", "fcitx5"):
             self.assertFalse(os.path.lexists(self.home / ".config" / name), name)
@@ -472,7 +495,7 @@ class RestoreTests(RestoreCase):
         self.add_step(5)
         self.ask_for_mints_look()
         self.display_manager_login()
-        self.assert_done()
+        self.assert_done("caramos")
         self.assertEqual(["0005-all-fix.py"], self.ran())
         self.assertEqual(f"cinnamon 5\nxfce 4\naccounts {ID}\n", self.stamp())
 
@@ -723,6 +746,123 @@ class FailureTests(RestoreCase):
         self.assertEqual('{"pinned": ["chosen"]}', (extra / "spices/Cinnamenu@json/0.json").read_text(encoding="utf-8"))
 
 
+    def test_set_between_two_tries_without_a_first_run(self) -> None:
+        self.converted_and_asked()
+        self.environ["FAKE_FAIL_IN"] = "load"
+        self.display_manager_login()
+        del self.environ["FAKE_FAIL_IN"]
+        first = tree(self.now)
+        ident = self.request_words()[1]
+        self.dconf_values(user={**self.user_dconf(), "/org/cinnamon/enabled-applets": "['chosen']"})
+        self.login()
+        self.assert_done()
+        self.assertEqual(first, tree(self.now))
+        extra = self.parsed_dump(self.copies / f"before-mint-look.{ident}" / "dconf.ini")
+        self.assertEqual("['chosen']", extra["/org/cinnamon/enabled-applets"])
+
+
+class UnfinishedConversionTests(RestoreCase):
+    """The first login after the conversion of the computer was cut, and the person asks for Mint's look."""
+
+    DONE = f"cinnamon 3\nxfce 4\naccounts {ID}\n"
+
+    def cut_and_asked(self) -> None:
+        self.environ["FAKE_FAIL_IN"] = "reset"
+        self.display_manager_login()
+        del self.environ["FAKE_FAIL_IN"]
+        self.assertEqual(f"convert {ID} 1\n", self.stamp())
+        self.assertTrue(self.saved.exists())
+        self.ask_for_mints_look()
+
+    def test_not_converted_after_the_restore(self) -> None:
+        for person, word, typed in ((self.ibus_person, "own", "ibus"), (self.mint_account, "caramos", "fcitx")):
+            with self.subTest(person=person.__name__):
+                self.fresh_home()
+                person()
+                before, values = contents(self.home, *self.LEFT), self.user_dconf()
+                self.cut_and_asked()
+                self.assertEqual(typed, self.types_with())
+                self.assert_done(word)
+                self.assertEqual((self.DONE, values), (self.stamp(), self.user_dconf()))
+                self.assertEqual([], self.lines("user-steps: converted"))
+                for _ in range(2):
+                    self.runs.unlink(missing_ok=True)
+                    self.assertEqual(typed, self.types_with())
+                    self.assertFalse(self.runs.exists())
+                    self.login()
+                    self.assert_done(word)
+                    self.assertEqual((self.DONE, values), (self.stamp(), self.user_dconf()))
+                if word == "own":
+                    self.assertEqual(before, contents(self.home, *self.LEFT,
+                                                      *(".config/autostart/" + name for name in ENTRIES)))
+
+    def test_old_input_method_is_gone(self) -> None:
+        # No conversion follows that would give the account Lotus, and ~/.profile still names IBus.
+        self.ibus_person()
+        self.cut_and_asked()
+        (self.root / "usr/bin/ibus-daemon").unlink()
+        self.environ["INSTALLED"] = "fcitx5"
+        for _ in range(2):
+            self.assertEqual(CARAMOS, self.display_manager_login())
+            self.assert_done("caramos")
+            self.assert_lotus()
+            self.assertEqual("fcitx", self.types_with())
+
+    def test_waits_while_the_request_does(self) -> None:
+        self.ibus_person()
+        self.cut_and_asked()
+        self.environ["FAKE_FAIL_IN"] = "load"
+        for tries in ("1", "2"):
+            self.assertEqual("ibus", self.types_with())
+            self.assertEqual((tries, f"convert {ID} 1\n"), (self.request_words()[2], self.stamp()))
+        # Given up: the conversion ends what it began, and the account is not left between two desktops.
+        self.assertEqual("fcitx", self.types_with())
+        self.assertFalse(self.request.exists())
+        self.assertEqual(self.DONE, self.stamp())
+        self.assertEqual(1, len(self.lines("user-steps: converted")))
+        del self.environ["FAKE_FAIL_IN"]
+        self.ask_for_mints_look()
+        self.display_manager_login()
+        self.assert_done()
+
+    def test_the_stamp_comes_before_the_end_of_the_request(self) -> None:
+        self.ibus_person()
+        self.cut_and_asked()
+        full = OSError(errno.ENOSPC, "No space left on device")
+        with mock.patch.object(main_module, "write_stamp", side_effect=full):
+            self.login()
+        self.assertEqual(("1", f"convert {ID} 1\n"), (self.request_words()[2], self.stamp()))
+        with mock.patch.object(restore_module, "remove_request", side_effect=OSError(errno.EIO, "no")):
+            self.login()
+        self.assertEqual(self.DONE, self.stamp())
+        self.login()
+        self.assert_done()
+        self.assertEqual([], self.lines("user-steps: converted"))
+
+    def test_an_account_with_a_look_gets_every_step_since(self) -> None:
+        # As one whose conversion is given up: the settings are those of an earlier CaramOS.
+        self.ibus_person()
+        self.home_file(".config/caramos/look/active.json", '{"modules": {"taskbar": {}}}')
+        self.dconf_values(user={**self.user_dconf(), "/org/cinnamon/enabled-extensions": "['caramos-look@caramos']"})
+        with mock.patch.object(input_method, "take_over", side_effect=OSError(errno.EIO, "no")):
+            self.login()
+        self.assertEqual(f"convert {ID} 1\n", self.stamp())
+        self.ask_for_mints_look()
+        self.display_manager_login()
+        self.assert_done()
+        self.assertEqual(["0003-all-fix.py"], self.ran())
+        self.assertEqual(f"cinnamon 3\nxfce 0\naccounts {ID}\n", self.stamp())
+
+    def test_another_conversion_is_not_ended(self) -> None:
+        # The system was installed and converted anew since the copy was made.
+        self.ibus_person()
+        self.cut_and_asked()
+        self.write_accounts(system="converted", listed={str(UID): {"user": USER, "mode": "converted"}}, ident=OTHER_ID)
+        self.display_manager_login()
+        self.assertEqual(self.DONE.replace(ID, OTHER_ID), self.stamp())
+        self.assertEqual(OTHER_ID, self.info()["id"])
+
+
 class LooksTests(RestoreCase):
     """What CaramOS Looks put into the home, so that nothing of it shows on Mint's desktop."""
 
@@ -881,7 +1021,7 @@ class XfceTests(RestoreCase):
             self.assertEqual(mints, self.config_dirs(self.home, *shell))
         self.environ["XDG_CURRENT_DESKTOP"] = "XFCE"
         self.display_manager_login()
-        self.assert_done()
+        self.assert_done("caramos")
         for shell in SHELLS:
             with self.subTest(shell=shell):
                 self.assertEqual(mints, self.config_dirs(self.home, *shell))
@@ -901,7 +1041,7 @@ class XfceTests(RestoreCase):
         self.environ["XDG_CURRENT_DESKTOP"] = "XFCE"
         self.ask_for_mints_look()
         self.display_manager_login()
-        self.assert_done()
+        self.assert_done("caramos")
         self.assertEqual({name: (kind, content) for name, (kind, _, content) in before.items()},
                          contents(self.home / ".config/xfce4/panel"))
         self.assertEqual(channels, {path.stem: path.read_bytes() for path in (self.home / CHANNELS).iterdir()})
@@ -929,7 +1069,7 @@ echo "(uint32 {daemon.pid},)"
                     self.ask_for_mints_look()
                     with mock.patch.object(restore_module, "XFCONFD_WAIT", 0.5):
                         self.login("xfce")
-                    self.assert_done()
+                    self.assert_done("caramos")
                     self.assertEqual(-signal.SIGKILL if stubborn else -signal.SIGTERM, daemon.wait(timeout=10))
                     if not stubborn:
                         self.assertEqual("<channel name='now'/>\n", seen.read_text(encoding="utf-8"))
@@ -1070,9 +1210,9 @@ class InputMethodTests(RestoreCase):
         self.assert_own()
         self.assertEqual(before, contents(self.home, *self.LEFT, *(".config/autostart/" + name for name in ENTRIES)))
 
-    def test_no_choice_on_mint_means_ibus(self) -> None:
-        # im-config took IBus by itself, and does so again.
-        self.mint_account()
+    def test_ibus_by_itself_comes_back(self) -> None:
+        # im-config took IBus without being told, and does so again.
+        self.bamboo_by_itself()
         self.home_file(".profile", MINTS_PROFILE)
         first_day = self.first_day()
         self.assertEqual(IBUS, first_day[0])
@@ -1086,20 +1226,52 @@ class InputMethodTests(RestoreCase):
             self.assertFalse(os.path.lexists(self.home / ".xinputrc"))
 
     def test_no_input_method_on_mint_keeps_lotus(self) -> None:
-        # With the word `own` im-config would start CaramOS's Fcitx 5 by itself, with an empty profile.
-        (self.root / "usr/bin/ibus-daemon").unlink()
-        self.environ["INSTALLED"] = "fcitx5"
+        # Linux Mint Cinnamon has IBus, with keyboard layouts and nothing that types Vietnamese; Xfce has no IBus. There
+        # im-config would start CaramOS's Fcitx 5 by itself with the word `own`, with an empty profile.
+        layouts = {ENGINES: "['xkb:us::eng', 'xkb:vn::vie']", SOURCES: "[('xkb', 'us'), ('ibus', 'xkb:fr::fra')]"}
+        for edition, installed, more in (("cinnamon, as installed", "ibus fcitx5", {}),
+                                         ("cinnamon, with layouts", "ibus fcitx5", layouts), ("xfce", "fcitx5", {})):
+            with self.subTest(edition=edition):
+                self.fresh_home()
+                self.environ["INSTALLED"] = installed
+                if "ibus" not in installed:
+                    (self.root / "usr/bin/ibus-daemon").unlink()
+                self.mint_account()
+                self.dconf_values(user={**self.user_dconf(), **more})
+                values = self.user_dconf()
+                self.display_manager_login()
+                self.assertEqual("none", self.info()["input_method"])
+                self.ask_for_mints_look()
+                for _ in range(2):
+                    self.assertEqual(CARAMOS, self.display_manager_login())
+                    self.assert_lotus()
+                    self.assertEqual("fcitx", self.types_with())
+                self.assert_done("caramos")
+                self.assertEqual(values, self.user_dconf())
+
+    def test_ibus_in_cinnamons_list_comes_back(self) -> None:
         self.mint_account()
-        values = self.user_dconf()
-        self.display_manager_login()
-        self.assertEqual("none", self.info()["input_method"])
+        self.dconf_values(user={**self.user_dconf(), SOURCES: "[('xkb', 'us'), ('ibus', 'Unikey')]"})
+        self.assertEqual(CARAMOS, self.display_manager_login())
         self.ask_for_mints_look()
-        for _ in range(2):
-            self.assertEqual(CARAMOS, self.display_manager_login())
-            self.assert_lotus()
-        self.assertTrue((self.home / MINT_LOOK).exists())
-        self.assertFalse(self.request.exists())
-        self.assertEqual(values, self.user_dconf())
+        self.assertEqual(IBUS, self.display_manager_login())
+        self.assert_done()
+
+    def test_ibus_by_itself_with_a_chinese_locale(self) -> None:
+        # im-config has a rule for these: Fcitx 5, as soon as it is there. On Mint it was not.
+        self.program(self.bin / "locale", LOCALE)
+        for lang, rule in (("zh_CN.UTF-8", True), ("zh_TW", True), ("ja_JP.UTF-8", False)):
+            with self.subTest(lang=lang):
+                self.fresh_home()
+                self.bamboo_by_itself()
+                self.environ["LANG"] = lang
+                self.assertEqual(CARAMOS, self.display_manager_login())
+                self.ask_for_mints_look()
+                for _ in range(2):
+                    self.assertEqual("ibus", self.types_with())
+                    self.assertEqual(["ibus-daemon --daemonize --xim"], self.daemons())
+                    self.assert_done()
+                    self.assertEqual(rule, os.path.lexists(self.home / ".xinputrc"))
 
     def test_the_old_input_method_is_gone(self) -> None:
         # Fcitx 4 goes with the packages of Fcitx 5, and the person may have removed IBus since. Nothing could type then.
@@ -1121,6 +1293,20 @@ class InputMethodTests(RestoreCase):
                 self.assert_lotus()
                 self.assertEqual(2, len(self.lines("stays Lotus", "no longer installed")))
                 self.assertEqual(CARAMOS, self.display_manager_login())
+
+    def test_kept_all_along_and_gone_since(self) -> None:
+        # The conversion left the account its Chinese IBus, with the word `own`, and the person removed IBus later.
+        self.ibus_person("libpinyin")
+        self.display_manager_login()
+        self.assert_own()
+        (self.root / "usr/bin/ibus-daemon").unlink()
+        self.environ["INSTALLED"] = "fcitx5"
+        said = self.ask(answer="c\n").stdout
+        self.assertIn("nên bạn vẫn gõ bằng Lotus", said)
+        for _ in range(2):
+            self.assertEqual(CARAMOS, self.display_manager_login())
+            self.assert_lotus()
+            self.assertEqual("fcitx", self.types_with())
 
     def test_links_come_back_as_links(self) -> None:
         # Dotfiles kept in a folder of their own.

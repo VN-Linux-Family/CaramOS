@@ -578,7 +578,8 @@ class ClipboardCommandTests(unittest.TestCase):
 class SuperKeyTests(unittest.TestCase):
     """caramos-super-key with xfconf-query, pkill and xcape replaced by fakes."""
 
-    def run_script(self, values: dict[str, str], xcape: bool = True) -> tuple[dict[str, str], list[list[str]]]:
+    def run_script(self, values: dict[str, str], xcape: bool = True,
+                   mint_look: bool = False) -> tuple[dict[str, str], list[list[str]]]:
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp) / "bin"
             bin_dir.mkdir()
@@ -612,6 +613,9 @@ json.dump(values, open(store, "w"))
             # Only the fakes and the shell's basics: no real xcape from the host.
             path = f"{bin_dir}:/usr/bin:/bin" if xcape else f"{bin_dir}"
             env = {"PATH": path, "STORE": str(store), "CALLS": str(calls), "HOME": tmp}
+            if mint_look:
+                (Path(tmp) / ".config/caramos").mkdir(parents=True)
+                (Path(tmp) / ".config/caramos/mint-look").write_text("", encoding="utf-8")
             shell = "/bin/sh"
             result = subprocess.run([shell, str(SUPER_KEY)], env=env, text=True, capture_output=True, timeout=30)
             self.assertEqual(0, result.returncode, result.stderr)
@@ -668,6 +672,12 @@ json.dump(values, open(store, "w"))
         values, calls = self.run_script(dict(before), xcape=False)
         self.assertEqual(before, values)
         self.assertEqual([], calls)
+
+    def test_an_account_with_linux_mints_look(self) -> None:
+        # caramos-restore-mint-look: the shortcuts are Mint's again, where Super_L opens the menu itself.
+        before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-applicationsmenu",
+                  "/commands/custom/Super_L": "xfce4-popup-whiskermenu"}
+        self.assertEqual((before, []), self.run_script(dict(before), mint_look=True))
 
     def test_autostart_entry(self) -> None:
         entry = configparser.ConfigParser(interpolation=None)

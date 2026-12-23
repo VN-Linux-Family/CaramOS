@@ -73,6 +73,9 @@ IBUS_ENGINES = "/desktop/ibus/general/preload-engines"
 CINNAMON_SOURCES = "/org/cinnamon/desktop/input-sources/sources"
 # A keyboard layout, or an engine for Vietnamese (ibus-unikey, ibus-bamboo, ibus-m17n, ibus-table and others).
 LAYOUT_OR_VIETNAMESE_RE = re.compile(r"(?i)^xkb:|^m17n:vi:|unikey|bamboo|telex|viqr|\bvni\b|teni|lotus")
+# Whom im-config takes for a language when it chooses by itself: `zh_CN,fcitx5:zh_TW,fcitx5`.
+IM_CONFIG = Path("etc/default/im-config")
+PREFERRED_RE = re.compile(r"""^\s*IM_CONFIG_PREFERRED_RULE=["']?([^"'\s]*)""")
 # Fcitx 5's own names for its two Vietnamese input methods that Lotus replaces.
 VIETNAMESE = frozenset(("unikey", "bamboo"))
 LOTUS = "lotus"
@@ -141,10 +144,15 @@ def _fcitx(name: str, fcitx5: Path) -> str:
     return "fcitx5" if name == "fcitx" and fcitx5.is_dir() else name
 
 
+def _ibus_engines(read: Callable[[str], str]) -> list[str]:
+    """What the account picked in IBus, keyboard layouts too. `read` gives the value of a dconf path, "" without one."""
+    engines = re.findall(r"'([^']*)'", read(IBUS_ENGINES))
+    engines += re.findall(r"\('ibus', '([^']*)'\)", read(CINNAMON_SOURCES))
+    return [engine for engine in engines if engine]
+
+
 def _ibus_types_another_language(session: Session) -> bool:
-    engines = re.findall(r"'([^']*)'", session.dconf_read(IBUS_ENGINES))
-    engines += re.findall(r"\('ibus', '([^']*)'\)", session.dconf_read(CINNAMON_SOURCES))
-    return any(engine and not LAYOUT_OR_VIETNAMESE_RE.search(engine) for engine in engines)
+    return any(not LAYOUT_OR_VIETNAMESE_RE.search(engine) for engine in _ibus_engines(session.dconf_read))
 
 
 def _types_another_language(session: Session, name: str) -> bool:
@@ -384,21 +392,40 @@ def keep_own(session: Session) -> None:
     _write_word(session, OWN)
 
 
-def is_installed(session: Session, saved: Path) -> bool:
-    """Whether the input method that the account had in the copy `saved` can still start. Fcitx 4 cannot: it does not go
-    together with the packages of Fcitx 5. When the copy names none it was IBus, if anything: im-config takes that by
-    itself. Without IBus it would now take Fcitx 5, and that with no Vietnamese in it."""
-    program = PROGRAMS.get(_named(session, saved / SAVED / "xinputrc", saved / SAVED / FCITX5) or "ibus")
-    return program is None or (session.root / "usr/bin" / program).exists()
+def had(session: Session, saved: Path) -> str:
+    """The input method that the account had in the copy `saved`, in im-config's words; "" when it had none. When no
+    file names one, im-config takes IBus by itself. Linux Mint Cinnamon has IBus on every computer, with keyboard layouts
+    and nothing else, so it counts only with an engine that the person picked."""
+    from .convert import DUMP, _content, _entries, _path
+
+    name = _named(session, saved / SAVED / "xinputrc", saved / SAVED / FCITX5)
+    if name:
+        return name
+    text = _content(saved / DUMP, follow=False).decode("utf-8", "surrogateescape")
+    values = {_path(group, key): value for group, key, value in _entries(text)}
+    engines = _ibus_engines(lambda path: values.get(path, ""))
+    return "ibus" if any(not engine.startswith("xkb:") for engine in engines) else ""
+
+
+def is_installed(session: Session, name: str) -> bool:
+    """Whether the input method `name`, the answer of had, can still start. Fcitx 4 cannot: it does not go together with
+    the packages of Fcitx 5. None cannot either."""
+    program = PROGRAMS.get(name)
+    return bool(name) and (program is None or (session.root / "usr/bin" / program).exists())
 
 
 def give_back(session: Session, saved: Path, typed_with: str) -> bool:
     """The input method of the copy `saved`, whose info.json calls it `typed_with`: its files replace those of now, what
-    the copy does not have goes, and the account keeps it. Lotus stays where that would leave the account without any
-    (is_installed). Returns whether the old one is back. A run that was cut, or was done already, is repeated."""
-    if not is_installed(session, saved):
-        why = "the account had none" if typed_with == "none" else "the account's own one is no longer installed"
+    the copy does not have goes, and the account keeps it. Where that would leave the account with nothing that types,
+    Lotus stays, or takes over when the conversion did not come that far. Returns whether the old one is back. A run
+    that was cut, or was done already, is repeated."""
+    name = had(session, saved)
+    if not is_installed(session, name):
+        why = "the account's own one is no longer installed" if name else "the account had none"
         session.log(f"restore: the input method stays Lotus: {why}")
+        if _lines(session.home / WORD) != [TAKEN_OVER]:
+            _carry_out(_plan(session))
+            _write_word(session, TAKEN_OVER)
         return False
     try:
         for source, target in _parts(session, saved):
@@ -446,8 +473,8 @@ def _back_plan(session: Session, saved: Path, typed_with: str) -> Plan:
 
 def check_back(session: Session, saved: Path, typed_with: str) -> None:
     """As check, for give_back."""
-    plan: Plan = []
-    if is_installed(session, saved):
+    plan: Plan = _plan(session)
+    if is_installed(session, had(session, saved)):
         plan = [*((target, None) for _, target in _parts(session, saved)), *_back_plan(session, saved, typed_with)]
     _check(session, plan)
 
@@ -509,7 +536,22 @@ def _own_plan(session: Session) -> Plan:
                   if not os.path.lexists(config / AUTOSTART / name)]
     if _is_skels(session, config / ENVIRONMENT, ".config" / ENVIRONMENT):
         plan.append((config / ENVIRONMENT, None))
+    if _im_config_would_change(session):
+        plan.append((session.home / XINPUTRC, b"run_im ibus\n"))
     return plan
+
+
+def _im_config_would_change(session: Session) -> bool:
+    """Whether the account has IBus only because im-config took it by itself, and im-config takes another one now: for
+    some languages (Chinese) it prefers Fcitx 5, which came with CaramOS."""
+    if os.path.lexists(session.home / XINPUTRC) or _named(session):
+        return False
+    every, letters, language = (session.environ.get(name, "") for name in ("LC_ALL", "LC_CTYPE", "LANG"))
+    # Python itself sets LC_CTYPE to this when the language of the session is not installed.
+    language = every or (letters if letters != "C.UTF-8" else "") or language
+    rules = [match[1] for line in _lines(session.root / IM_CONFIG) if (match := PREFERRED_RE.match(line))]
+    preferred = dict(rule.partition(",")[::2] for rule in "".join(rules[-1:]).split(":"))
+    return (preferred.get(re.split("[.@]", language)[0]) or "ibus") != "ibus"
 
 
 def _carry_out(plan: Plan) -> None:

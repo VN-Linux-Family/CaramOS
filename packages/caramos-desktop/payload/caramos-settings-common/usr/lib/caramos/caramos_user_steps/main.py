@@ -179,7 +179,7 @@ class _Run:
                 return
             try:
                 if os.path.lexists(home / REQUEST):
-                    self._give_back_mints_look(self._session(uid, home), locked=lock is not None)
+                    self._give_back_mints_look(uid, home, locked=lock is not None)
                 if not self.input_method_first:
                     self._decide_and_act(uid, home, locked=lock is not None)
             finally:
@@ -242,9 +242,10 @@ class _Run:
             root=self.root,
         )
 
-    def _give_back_mints_look(self, session: Session, *, locked: bool) -> None:
+    def _give_back_mints_look(self, uid: int, home: Path, *, locked: bool) -> None:
         """What caramos-restore-mint-look asked for (restore.py), with MAX_TRIES tries, counted in the request. Given
         up, what is not back yet stays as it is; the person can ask again. The first run of a login counts nothing."""
+        session = self._session(uid, home)
         if converting(self.root):
             return
         from . import restore
@@ -271,7 +272,9 @@ class _Run:
                 if not locked:
                     raise RuntimeError("this home folder cannot be locked")
                 deadline = self.started + START_STEPS_UNTIL
-                restore.restore(session, saved, ident=request.ident, root=self.root, deadline=deadline)
+                restore.restore(session, saved, ident=request.ident, again=tries > 1, root=self.root, deadline=deadline)
+                # Before the request goes, or a login that is cut in between would convert the account again.
+                self._end_unfinished_conversion(session, request.copy)
             except Exception as error:  # noqa: BLE001
                 self.log(f"user-steps: Linux Mint's look is not back (try {tries} of {MAX_TRIES}): "
                          f"{type(error).__name__}: {str(error)[:200]}")
@@ -284,6 +287,30 @@ class _Run:
         self.log(f"user-steps: gave up giving Linux Mint's look back after {MAX_TRIES} tries, what is not back yet "
                  "stays as it is")
         restore.remove_request(session.home)
+
+    def _end_unfinished_conversion(self, session: Session, ident: str) -> None:
+        """The conversion that made the copy `ident` may have been cut after that. The account has Linux Mint's look
+        again, so it is over, as one that was given up. One of another accounts.json is not."""
+        assert self.stamp_path is not None
+        try:
+            accounts = read_accounts(self.root / ACCOUNTS)
+        except AccountsError:
+            return
+        stamp = read_stamp(self.stamp_path)
+        if accounts is None or accounts.id != ident or ident in stamp.accounts:
+            return
+        self.written = stamp.text()
+        stamp.convert = None
+        self._end_conversion(stamp, ident, at_latest=not self._shows_a_look(session))
+
+    def _end_conversion(self, stamp: Stamp, ident: str, *, at_latest: bool, reset: bool = False) -> None:
+        """The lines that keep the account from being converted for this id again. `at_latest`: no step of today is for
+        it. Settings of an earlier CaramOS that stay need every step since."""
+        for desktop in DESKTOPS:
+            if reset or desktop not in stamp.desktops:
+                stamp.desktops[desktop] = Line(latest(self.root / STEPS, desktop) if at_latest else 0)
+        stamp.add_accounts(ident)
+        self._save(stamp)
 
     def _decide_and_act(self, uid: int, home: Path, *, locked: bool) -> None:
         assert self.stamp_path is not None
@@ -314,7 +341,11 @@ class _Run:
         session = self._session(uid, home)
         if decision.action == CONVERT:
             assert valid is not None
-            self._convert(session, stamp, valid, folder, locked=locked)
+            if os.path.lexists(home / REQUEST):
+                self.log("user-steps: the conversion waits until Linux Mint's look is back or given up")
+                self._keep_input_method(session)
+                return
+            self._convert(session, stamp, valid, locked=locked)
             return
         if valid is not None:
             stamp.add_accounts(valid.id)
@@ -377,7 +408,7 @@ class _Run:
             self.log(f"user-steps: ran {step.label}")
         self._save(stamp)
 
-    def _convert(self, session: Session, stamp: Stamp, accounts: Accounts, folder: Path, *, locked: bool) -> None:
+    def _convert(self, session: Session, stamp: Stamp, accounts: Accounts, *, locked: bool) -> None:
         """The conversion mode (convert.py), then both desktops stamped at their latest step and the `accounts` line
         written. As a step it has MAX_TRIES tries, counted before it starts. After that it is given up: the account
         gets the same lines, so that no login waits for it again, and keeps the `convert` line, which says so. A new
@@ -420,12 +451,7 @@ class _Run:
                 return
             stamp.convert = None
         at_latest = reset or (given_up and not self._shows_a_look(session))
-        for desktop in DESKTOPS:
-            if reset or desktop not in stamp.desktops:
-                # Settings of an earlier CaramOS that stay need every step since, from the next login on.
-                stamp.desktops[desktop] = Line(latest(folder, desktop) if at_latest else 0)
-        stamp.add_accounts(accounts.id)
-        self._save(stamp)
+        self._end_conversion(stamp, accounts.id, at_latest=at_latest, reset=reset)
         if not given_up:
             self.log("user-steps: converted")
 

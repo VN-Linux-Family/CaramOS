@@ -3,6 +3,7 @@
 
 clean_virtual_dirs() {
     local SFS="$WORK_DIR/squashfs"
+    refuse_mounted_rootfs
 
     # Dọn file tạm trước khi pack. Nếu build bị Ctrl+C giữa hook
     # (đặc biệt WPS repack cũ), /tmp có thể còn .deb/data.tar.xz/opt rất lớn
@@ -25,8 +26,16 @@ clean_virtual_dirs() {
     done
 }
 
-step_repack_squashfs() {
+# Chỉ đóng gói một ảnh mà step_customize (customize.sh) đã làm xong mọi bước, kể cả bước kiểm tra.
+check_customized() {
     ensure_work_tree
+    if [ ! -f "$WORK_DIR/customized" ]; then
+        error "Ảnh trong $WORK_DIR/squashfs chưa tùy biến xong: chưa chạy, hoặc lần trước bị dừng giữa chừng. Chạy make customize-only rồi make repack, hoặc make quick để làm cả hai."
+    fi
+}
+
+step_repack_squashfs() {
+    check_customized
     umount_chroot
     clean_virtual_dirs
 
@@ -42,6 +51,10 @@ step_repack_squashfs() {
     if [ "$sfs_bytes" -ge $((4 * 1024 * 1024 * 1024)) ]; then
         warn "filesystem.squashfs $((sfs_bytes / 1024 / 1024)) MiB >= 4 GiB: không copy được ra USB FAT32 (chỉ ghi kiểu DD/Ventoy)."
     fi
+
+    # Danh sách gói của ảnh. ISO tới 1.6.0 mang nguyên danh sách của Mint.
+    python3 -I -B "$SCRIPT_DIR/tools/build/iso_image.py" manifest "$WORK_DIR/squashfs" \
+        > "$WORK_DIR/custom/casper/filesystem.manifest"
 
     # Cập nhật filesystem.size
     printf '%s' "$(du -sx --block-size=1 "$WORK_DIR/squashfs" | cut -f1)" \
@@ -90,7 +103,7 @@ check_squashfs() {
 }
 
 step_repack_iso() {
-    ensure_work_tree
+    check_customized
     name_output_iso
     check_squashfs
     check_usb_boot_code
@@ -101,6 +114,10 @@ step_repack_iso() {
     find . -type f ! -name 'md5sum.txt' \
         ! -path './isolinux/isolinux.bin' ! -path './isolinux/boot.cat' -print0 \
         | sort -z | xargs -0 md5sum > md5sum.txt 2>/dev/null || true
+
+    info "  → Kiểm tra nội dung ISO..."
+    python3 -I -B "$SCRIPT_DIR/tools/build/iso_image.py" check-medium . ../squashfs --edition "$MINT_EDITION" ||
+        error "Nội dung ISO trong $WORK_DIR/custom không khớp với ảnh, xem các dòng FAIL ở trên. Chạy make repack để đóng gói lại từ đầu."
 
     # Tạo ISO — detect boot structure từ ISO Mint
     info "  → Tạo ISO..."
@@ -171,8 +188,8 @@ step_repack_iso() {
 
 step_repack() {
     info "[7/7] Đóng gói ISO..."
-    # step_repack_iso cũng làm hai bước này, nhưng khi đó đã mất nhiều phút nén squashfs.
-    ensure_work_tree
+    # step_repack_iso cũng làm ba bước này, nhưng khi đó đã mất nhiều phút nén squashfs.
+    check_customized
     name_output_iso
     check_usb_boot_code
     step_repack_squashfs

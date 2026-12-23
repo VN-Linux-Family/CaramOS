@@ -1,4 +1,6 @@
-# The dock (plugin 2) and CaramOS's clock, Control Center and Feedback & Help of the panel. Both are only on the
-# CaramOS PPA, so a Depends would break the dependency check of CI; the ISO build installs them by name.
+# The dock (plugin 2), CaramOS's clock, Control Center and Feedback & Help of the panel, and the module that makes GTK 3
+# programs give the memory they freed back to the system, for the 2 GB computers of this edition. All three are only on
+# the CaramOS PPA, so a Depends would break the dependency check of CI; the ISO build installs them by name.
 xfce4-docklike-plugin
 xfce4-caramos-plugin
+caramos-gtk-trim

@@ -24,6 +24,8 @@ sys.path.insert(0, str(ROOT / "usr/share/caramos-ota/windows-transfer"))
 from caramos_ota_update.context import MigrationContext, MigrationContextError  # noqa: E402
 from caramos_transfer import app, input_method, sources, transfer  # noqa: E402
 
+import iso_1x
+
 LSBLK = json.dumps({"blockdevices": [
     {"name": "sda", "path": "/dev/sda", "fstype": None, "label": None, "size": 256060514304, "mountpoints": [None],
      "hotplug": False, "rm": False, "children": [
@@ -425,9 +427,8 @@ class MigrationTests(unittest.TestCase):
             self.assertNotIn("desktops", manifest, "both editions")
             self.assertEqual(len(manifest["release_notes_vi"]), len(manifest["release_notes_en"]))
 
-    @unittest.skipUnless((ROOT.parents[1] / "config").is_dir(), "the source package has no config/")
     def test_new_installs_get_them(self) -> None:
-        packages = (ROOT.parents[1] / "config/packages.txt").read_text(encoding="utf-8").split()
+        packages = iso_1x.packages("cinnamon")
         self.assertIn("fonts-crosextra-carlito", packages)
         self.assertIn("pst-utils", packages)
 

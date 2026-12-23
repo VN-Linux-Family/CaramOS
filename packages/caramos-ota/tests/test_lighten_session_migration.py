@@ -16,6 +16,8 @@ from unittest.mock import patch
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).parents[1]
 MIGRATION_PATH = (
     ROOT
@@ -342,10 +344,9 @@ class SchemaOverrideTests(unittest.TestCase):
         parser = configparser.ConfigParser(interpolation=None)
         parser.read(ROOT / "usr/share/glib-2.0/schemas/60_caramos-ota.gschema.override", encoding="utf-8")
         self.assertEqual("'always'", parser["org.nemo.preferences"]["show-image-thumbnails"])
-        iso = ROOT.resolve().parents[1] / "config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override"
-        if iso.exists():  # the source package has no config/
-            self.assertNotIn("show-image-thumbnails", iso.read_text(encoding="utf-8"),
-                             "the ISO's 99_ override would win over this 60_ one")
+        iso = iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override"
+        self.assertNotIn("show-image-thumbnails", iso.read_text(encoding="utf-8"),
+                         "the ISO's 99_ override would win over this 60_ one")
 
 
 if __name__ == "__main__":

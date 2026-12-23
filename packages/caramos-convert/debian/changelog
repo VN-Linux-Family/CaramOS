@@ -1,0 +1,8 @@
+caramos-convert (1.0.0) UNRELEASED; urgency=medium
+
+  * First version: the package, and the check that refuses a computer which
+    CaramOS 1.7 cannot convert before anything is written (Linux Mint older
+    than 22, Linux Mint 27, LMDE, the MATE edition, other systems, a computer
+    that already is CaramOS). The conversion itself follows.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 07:30:00 +0700

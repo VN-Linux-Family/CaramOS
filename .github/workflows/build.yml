@@ -198,9 +198,10 @@ jobs:
           retention-days: 7
 
       # Cloudflare R2 (download.caramos.vietnamlinuxfamily.net), where the landing page's download buttons point;
-      # SourceForge below stays as the backup link. Only the newest release is kept on R2 (r2-upload.yml does the
-      # same for a release that is already out).
+      # SourceForge below stays as the backup link. The last step deletes the ISOs that R2 no longer needs
+      # (r2-upload.yml does the same for a release that is already out).
       - name: Upload ISO to R2
+        id: r2
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -209,7 +210,6 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           AWS_DEFAULT_REGION: auto
-          EDITION: ${{ matrix.edition }}
         run: |
           set -euo pipefail
           if [ -z "${R2_ACCOUNT_ID}" ] || [ -z "${AWS_ACCESS_KEY_ID}" ] || [ -z "${AWS_SECRET_ACCESS_KEY}" ]; then
@@ -222,13 +222,7 @@ jobs:
             --content-type application/x-iso9660-image --content-disposition "attachment; filename=${ISO_FILE}"
           aws s3 cp "${CHECKSUMS}" "s3://caramos-iso/${CHECKSUMS}" --endpoint-url "${endpoint}" --only-show-errors \
             --content-type "text/plain; charset=utf-8"
-          aws s3api list-objects-v2 --bucket caramos-iso --endpoint-url "${endpoint}" \
-              --query 'Contents[].Key' --output text | tr '\t' '\n' \
-            | { grep -E "^CaramOS-.*-${EDITION}-amd64\.iso$" || true; } | { grep -vxF "${ISO_FILE}" || true; } \
-            | while read -r old; do
-                echo "Deleting ${old}"
-                aws s3 rm "s3://caramos-iso/${old}" --endpoint-url "${endpoint}" --only-show-errors
-              done
+          echo "iso=${ISO_FILE}" >> "${GITHUB_OUTPUT}"
 
       - name: Upload ISO to SourceForge
         if: startsWith(github.ref, 'refs/tags/v')
@@ -309,3 +303,35 @@ jobs:
           # append_body, action-gh-release adds a fresh "What's Changed" block on every run, so when both jobs asked
           # for it the release page listed the changes twice.
           generate_release_notes: ${{ matrix.edition == 'xfce' }}
+
+      # tools/release/r2_keep.py says which: the ISO just uploaded, those of the last two releases and the one that the
+      # site's download button leads to stay, because the button goes to a new release up to a day after its tag. Last,
+      # and without stopping the release: when the site does not answer, nothing is deleted, this step is red, and what
+      # is left over goes with the next release. Only after an upload to R2, so only for a release tag.
+      - name: Delete the ISOs that R2 no longer needs
+        if: steps.r2.outputs.iso != ''
+        continue-on-error: true
+        timeout-minutes: 5  # an answer that never comes must not use up the job's own time
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          AWS_DEFAULT_REGION: auto
+          BUCKET: caramos-iso
+          EDITION: ${{ matrix.edition }}
+          ISO: ${{ steps.r2.outputs.iso }}
+        run: |
+          set -euo pipefail
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          offered="$(curl -sI --retry 3 --max-time 20 -o /dev/null -w '%{redirect_url}' \
+            "https://caramos.vietnamlinuxfamily.net/tai/${EDITION}")" || offered=""
+          aws s3api list-objects-v2 --bucket "${BUCKET}" --endpoint-url "${endpoint}" \
+            --query 'Contents[].Key' --output text | tr '\t' '\n' > "${RUNNER_TEMP}/on-r2.txt"
+          python3 -I tools/release/r2_keep.py "${EDITION}" "${ISO}" --offered "${offered}" \
+            < "${RUNNER_TEMP}/on-r2.txt" > "${RUNNER_TEMP}/old.txt"
+          while read -r old; do
+            echo "Deleting ${old}"
+            aws s3 rm "s3://${BUCKET}/${old}" --endpoint-url "${endpoint}" --only-show-errors
+          done < "${RUNNER_TEMP}/old.txt"

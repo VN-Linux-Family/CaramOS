@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -59,6 +60,21 @@ class ContractTests(Contract):
         with FakeLanding() as landing:
             gone = landing.url
         self.assertEqual(1, len(landing_contract.problems(gone, ROW, reports=True)))
+
+    def test_a_proxy_in_the_environment_is_not_asked(self) -> None:
+        """A builder may have one, for the packages it fetches: 127.0.0.1 means another computer there."""
+
+        proxies = {name: "http://127.0.0.1:9" for name in ("http_proxy", "HTTP_PROXY", "all_proxy")}
+        for given, meanwhile in (({}, "127.0.0.1"), ({"no_proxy": "example.org"}, "example.org,127.0.0.1"),
+                                 ({"NO_PROXY": "example.org"}, "example.org,127.0.0.1")):
+            with self.subTest(given), mock.patch.dict(os.environ, {**proxies, **given}):
+                for name in {"no_proxy", "NO_PROXY"} - set(given):
+                    os.environ.pop(name, None)
+                before = dict(os.environ)
+                with FakeLanding(dict([ROW])) as landing:
+                    self.assertEqual(meanwhile, os.environ["no_proxy"])
+                    self.assertEqual([], landing_contract.problems(landing.url, ROW, reports=False))
+                self.assertEqual(before, dict(os.environ))
 
     def test_no_reports_to_the_real_site(self) -> None:
         with mock.patch.object(landing_contract, "_fetch", side_effect=AssertionError("a request")):
@@ -127,7 +143,7 @@ class ProgramTests(Contract):
     """fake_landing.py as it runs on a test VM."""
 
     def test_the_site_of_a_test_vm(self) -> None:
-        with tempfile.TemporaryDirectory() as folder:
+        with tempfile.TemporaryDirectory() as folder, fake_landing.no_proxy():
             rows, log, out = (Path(folder) / name for name in ("rows.json", "reports.jsonl", "out"))
             rows.write_text('{"mode": "ok", "rows": {"1.7.0~test5": 5}}', encoding="utf-8")
             with out.open("wb") as handle:

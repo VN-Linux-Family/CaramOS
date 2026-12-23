@@ -18,7 +18,6 @@ from fakepkg import UNIT, buildpackage, whole_source
 from harness import FakeRoot, debs, ota_deb, require_tools
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
-CONFIG = PACKAGE_DIR.parents[1] / "config"
 EDITION_OF = {"caramos-desktop-cinnamon": "Cinnamon", "caramos-desktop-xfce": "Xfce"}
 # Hook 0150's list: fcitx5-frontend-all would bring the Chinese dictionaries.
 FRONTENDS = (
@@ -30,22 +29,17 @@ FRONTENDS = (
     "fcitx5-config-qt",
     "im-config",
 )
-# Where the apps of 20261012120000, 20261117100100 and 20261124130000 come from (they have no list in config/).
+# The apps that the 1.x ISO installed by name: config/packages.txt (both editions) and config/packages-xfce.txt of
+# CaramOS 1.6.0, which 1.7.0 no longer has. The metas recommend them now.
+APPS = ("flameshot", "copyq", "ddcutil", "fonts-crosextra-carlito", "pst-utils")
+XFCE_APPS = ("nemo", "nemo-fileroller", "cinnamon-l10n", "xcape")
+# Where the apps of 20261012120000, 20261117100100 and 20261124130000 come from (they had no list in config/).
 EXTRA_APPS = ("hw-probe", "xclip", "fastfetch", "copyq-plugins")
 # The same for Xfce: CaramOS Looks' "Hot corner" shows every window with it. In 1.6.0 only xfce4-caramos-plugin
 # recommends it.
 XFCE_EXTRA_APPS = ("xfdashboard",)
 NAME_RE = re.compile(r"\s*([a-z0-9][a-z0-9.+-]*)")
 CONFIGURE_RE = re.compile(r" configure ([^\s:]+)(?::\w+)? ")
-
-
-def lines_of(path: Path) -> list[str]:
-    names = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.split("#", 1)[0].strip()
-        if line:
-            names.append(line)
-    return names
 
 
 def field(deb: Path, name: str) -> str:
@@ -108,9 +102,9 @@ class OrderTests(unittest.TestCase):
 
 class AppTests(unittest.TestCase):
     def apps(self, edition: str) -> set[str]:
-        names = set(lines_of(CONFIG / "packages.txt")) | set(EXTRA_APPS)
+        names = set(APPS) | set(EXTRA_APPS)
         if edition == "Xfce":
-            names |= set(lines_of(CONFIG / "packages-xfce.txt")) | set(XFCE_EXTRA_APPS)
+            names |= set(XFCE_APPS) | set(XFCE_EXTRA_APPS)
         return names
 
     def test_apps_are_recommended(self) -> None:

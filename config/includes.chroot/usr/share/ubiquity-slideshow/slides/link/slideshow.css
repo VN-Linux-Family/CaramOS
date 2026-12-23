@@ -361,6 +361,24 @@ h2 {
     object-fit: contain;
 }
 
+/* The names of apps on the right, in the slide's own type (no company logos: their owners' marks) */
+.name-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.name-list li {
+    font-size: 16px;
+    font-weight: 700;
+    color: #f1f5f9;
+    letter-spacing: 0.3px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
 /* Links & Buttons for Community */
 .community-links {
     display: flex;

@@ -1,5 +1,7 @@
-"""fastfetch with the CaramOS logo on both editions (ticket H-1203): migration 20261124130000_install_fastfetch, and
-the ISO side (the PPA package comes from the migration, not from config/packages.txt or hook 0200)."""
+"""fastfetch with the CaramOS logo on both editions (ticket H-1203): migration 20261124130000_install_fastfetch.
+
+Since 1.7.0 the ISO is built from packages: that the image has our fastfetch is checked by tools/build/iso_image.py
+(`versions`, phase 2e Task 1)."""
 
 from __future__ import annotations
 
@@ -12,8 +14,6 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext, MigrationContextError
 
-ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 MIGRATION_ID = "20261124130000_install_fastfetch"
 migration = importlib.import_module(f"caramos_ota_update.migrations.{MIGRATION_ID}.migration")
 MANIFEST = Path(migration.__file__).parent / "manifest.json"
@@ -70,29 +70,6 @@ class FastfetchMigrationTests(unittest.TestCase):
             self.assertTrue(manifest[f"{key}_en"])
         self.assertIn("fastfetch", manifest["size"])
         self.assertEqual(len(manifest["release_notes_vi"]), len(manifest["release_notes_en"]))
-
-
-@unittest.skipUnless((REPO / "config").is_dir(), "the source package has no config/")
-class FastfetchIsoTests(unittest.TestCase):
-    def test_not_in_the_package_lists(self) -> None:
-        # config/packages*.txt are installed before the CaramOS PPA is in the image, so fastfetch would not be found.
-        for path in sorted((REPO / "config").glob("packages*.txt")):
-            names = [line.split("#")[0].strip() for line in path.read_text(encoding="utf-8").splitlines()]
-            self.assertNotIn("fastfetch", names, path.name)
-
-    def test_debrand_hook_wraps_neofetch_only(self) -> None:
-        # The package's /etc/xdg/fastfetch/config.jsonc shows the CaramOS logo; a /usr/local/bin/fastfetch wrapper with
-        # --logo would replace it with the neofetch logo file.
-        hook = (REPO / "config/hooks/live/0200-caramos-debrand.hook.chroot").read_text(encoding="utf-8")
-        self.assertIn("cat > /usr/local/bin/neofetch", hook)
-        self.assertNotIn("/usr/local/bin/fastfetch", hook)
-        self.assertNotIn("/usr/bin/fastfetch", hook)
-
-    def test_iso_build_stops_without_fastfetch(self) -> None:
-        customize = (REPO / "scripts/customize.sh").read_text(encoding="utf-8")
-        check = customize.index("command -v fastfetch")
-        self.assertLess(customize.index("step_ota_bootstrap"), check, "after the migrations ran")
-        self.assertLess(check, customize.index("date -u"), "before the image is marked as customized")
 
 
 if __name__ == "__main__":

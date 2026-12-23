@@ -188,7 +188,7 @@ def write_identity(
         except OSError as exc:
             if exc.errno not in UNCHANGEABLE:
                 raise
-            log_warn(f"identity: {shown} cannot be changed ({exc.strerror}), left as it is")
+            log_warn(f"identity: {path} cannot be changed ({exc.strerror}), left as it is")
             changed.remove(shown)
     return changed
 

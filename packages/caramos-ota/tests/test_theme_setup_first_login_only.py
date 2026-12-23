@@ -18,10 +18,11 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 migration = importlib.import_module(
     "caramos_ota_update.migrations.20261212160000_theme_setup_first_login_only.migration")
 FOLDER = Path(migration.__file__).parent
-REPO_CONFIG = Path(__file__).resolve().parents[3] / "config"
 
 # The file of CaramOS 1.5.4 (ISO), as on caram1.5.4.
 ENTRY_1_5_4 = """[Desktop Entry]
@@ -103,14 +104,13 @@ class ManifestTests(unittest.TestCase):
         self.assertTrue(manifest["release_notes_vi"] and manifest["release_notes_en"])
 
 
-@unittest.skipUnless(REPO_CONFIG.is_dir(), "the source package has no config/")
 class IsoEntryTests(unittest.TestCase):
     def test_the_iso_entry_checks_the_marker_the_script_writes(self) -> None:
         # The session resolves a relative AutostartCondition path from $XDG_CONFIG_HOME (~/.config).
-        entry = (REPO_CONFIG / "includes.chroot/etc/xdg/autostart/caramos-theme.desktop").read_text(encoding="utf-8")
+        entry = (iso_1x.COMMON / "etc/xdg/autostart/caramos-theme.desktop").read_text(encoding="utf-8")
         condition = re.search(r"^AutostartCondition=unless-exists (\S+)$", entry, re.M)
         self.assertIsNotNone(condition)
-        script = (REPO_CONFIG / "includes.chroot/usr/bin/caramos-theme-apply").read_text(encoding="utf-8")
+        script = (iso_1x.COMMON / "usr/bin/caramos-theme-apply").read_text(encoding="utf-8")
         self.assertIn(f'touch "$HOME/.config/{condition.group(1)}"', script)
         self.assertIn(f'[ -f "$HOME/.config/{condition.group(1)}" ]', script)
         self.assertEqual("", migration.fixed(entry))

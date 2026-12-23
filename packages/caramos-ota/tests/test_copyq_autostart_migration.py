@@ -17,8 +17,9 @@ from unittest.mock import patch
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).parents[1]
-REPO = ROOT.parents[1]
 MIGRATION_PATH = (
     ROOT
     / "usr/lib/python3/dist-packages/caramos_ota_update/migrations"
@@ -137,21 +138,18 @@ class StopCopyqAutostartTests(unittest.TestCase):
         self.assertIn("Ứng dụng Khởi chạy", " ".join(manifest["release_notes_vi"]))   # Cinnamon's Vietnamese name
 
 
-@unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
 class NewInstallTests(unittest.TestCase):
     def test_the_iso_ships_copyq_without_its_autostart(self) -> None:
         # CopyQ came back for Super+V (ticket H-1182, migration 20261120100000), which starts it on the first press.
-        packages = [line.strip() for line in (REPO / "config/packages.txt").read_text(encoding="utf-8").splitlines()]
-        self.assertIn("copyq", packages)
-        self.assertFalse((REPO / "config/includes.chroot/etc/skel/.config/autostart/copyq.desktop").exists())
+        self.assertIn("copyq", iso_1x.packages("cinnamon"))
+        self.assertFalse((iso_1x.COMMON / "etc/skel/.config/autostart/copyq.desktop").exists())
 
     def test_every_listed_shortcut_is_defined(self) -> None:
         # Custom shortcuts are defined in dconf, as overrides cannot reach their relocatable paths
         # (20261112100000_screenshot_shortcuts). custom2 was CopyQ's Super+V until May 2026, defined where it never
         # applied; it is Super+V again, for caramos-clipboard (20261120100000_clipboard_history).
-        override = (REPO / "config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override").read_text(
-            encoding="utf-8")
-        local = REPO / "config/includes.chroot/etc/dconf/db/local.d"
+        override = (iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override").read_text(encoding="utf-8")
+        local = iso_1x.COMMON / "etc/dconf/db/local.d"
         defaults = "".join((local / name).read_text(encoding="utf-8")
                            for name in ("02-caramos-screenshot-keys", "03-caramos-clipboard-key"))
         listed = re.search(r"^custom-list=\[(.*)\]$", override, re.MULTILINE).group(1)

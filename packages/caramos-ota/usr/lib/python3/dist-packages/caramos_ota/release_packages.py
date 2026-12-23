@@ -121,11 +121,16 @@ def load(path: Path | None = None) -> ReleasePackages:
 
 
 def listed(packages: ReleasePackages, name: str, engine: str) -> str | None:
-    """The newest version of `name` this release allows, or None when the list does not name it.
+    """The limit up to which this release lets `name` go up, or None when the list does not name it. Something to
+    compare a version with, never a version to install.
 
-    `engine` is the installed version of the caramos-ota package; the packages of caramos-desktop take that number.
+    `engine` is the installed version of the caramos-ota package. The packages of caramos-desktop follow its release
+    number, not its Debian revision: Launchpad may need caramos-desktop built again (1.7.0-0caramos2) while caramos-ota
+    stays at 1.7.0-0caramos1. Their limit is that number and a "+": above every build of the release, below 1.7.0.1 and
+    its test builds. A single package goes up to the version that the list has for it.
     """
 
     if name in packages.with_this_release:
-        return engine or None
+        release = engine.rpartition("-")[0] or engine
+        return f"{release}+" if release else None
     return packages.versions.get(name)

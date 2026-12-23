@@ -57,6 +57,16 @@ caramos_copy() {
     caramos_settle "$2.caramos-new" "$2" || return
 }
 
+# caramos_fixed FILE, on disk: whether no rename can replace FILE because a person wanted it so: it or its folder has
+# the attribute i or a (chattr), or something is mounted over it. That is no failure, which would stop apt at every
+# try. A full or a read-only disk is one.
+caramos_fixed() {
+    if [ ! -L "$1" ] && mountpoint -q -- "$1"; then
+        return 0
+    fi
+    lsattr -d -- "$1" "$(dirname -- "$1")/." 2>/dev/null | grep -q '^[^ ]*[ai]' # /. follows a folder that is a link
+}
+
 # caramos_md5 FILE, caramos_sha256 FILE, on disk: print the checksum of its content. No pipe: its status would be that
 # of the last command, not of the one that reads the file.
 caramos_md5() {

@@ -1,7 +1,8 @@
 """What the system says about its accounts (S7) and since when it runs on packages (design 4.3, 4.5).
 
 /var/lib/caramos/accounts.json is written by the handover and by the conversion, never here. The time of the
-handover's done marker, or of the seeding record of a system built from packages, tells an old home from a new one.
+handover's done marker, or of the seeding record of a system built from packages, tells an old home from a new one;
+without either (a handover that was cut before its marker), the time of accounts.json does.
 """
 
 from __future__ import annotations
@@ -128,13 +129,21 @@ def _parse_time(text: object) -> datetime | None:
 
 
 def reference_date(root: Path) -> datetime | None:
-    """Since when the system runs on packages: the time of the handover's done marker, else the seeding record."""
+    """Since when the system runs on packages: the time of the handover's done marker, else the seeding record, else
+    the time of accounts.json. The handover writes that file just before its marker; cut between the two, the system
+    counts as ready (system_ready), and without a date every old home that is not listed would be stamped as new."""
+    when = _file_time(root / HANDOVER_DONE)
+    if when is None:
+        seeded = _seeded(root)
+        when = _parse_time(seeded.get("at")) if seeded is not None else None
+    return when if when is not None else _file_time(root / ACCOUNTS)
+
+
+def _file_time(path: Path) -> datetime | None:
     try:
-        return datetime.fromtimestamp(os.stat(root / HANDOVER_DONE).st_mtime, timezone.utc)
+        return datetime.fromtimestamp(os.stat(path).st_mtime, timezone.utc)
     except (OSError, ValueError, OverflowError):
-        pass
-    seeded = _seeded(root)
-    return _parse_time(seeded.get("at")) if seeded is not None else None
+        return None
 
 
 def system_ready(root: Path) -> bool:

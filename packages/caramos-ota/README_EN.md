@@ -26,11 +26,11 @@
 6. Do not select new migrations by product version.
 7. Legacy `v1_0_2..v1_0_12` migrations are compatibility-only and frozen.
 8. Migrations use APT/PPA for package installation. Do not download `.deb` files manually.
-9. The systemd timer only checks/prepares state. After the check, `caramos-ota-auto-update.service` installs the update
-   when automatic updates are on (the default) and nothing stops it; migrations with
-   `"unattended": "nobody-logged-in"` wait until nobody is logged in. What a migration changes on the screen of someone
-   logged in can wait for that person's next login (`caramos_ota_update/deferred.py`), so the migration stays
-   `"anytime"`. See `caramos_ota/auto_update.py` and `MIGRATIONS.md`. The same login step gives a user LightDM logs in
+9. The daily check (a systemd timer) brings caramos-ota itself and the other CaramOS packages up to date and prepares
+   state; it runs no migration (section 2). After it, `caramos-ota-auto-update.service` installs the update when
+   automatic updates are on (the default) and nothing stops it; migrations with `"unattended": "nobody-logged-in"` wait
+   until nobody is logged in. What a migration changes on the screen of someone logged in can wait for that person's
+   next login (`caramos_ota_update/deferred.py`), so the migration stays `"anytime"`. See `caramos_ota/auto_update.py` and `MIGRATIONS.md`. The same login step gives a user LightDM logs in
    automatically a default keyring without a password (`caramos_ota_update/autologin_keyring.py`), so that Zalo and
    Lark keep their sign-in.
 10. Local `make compile`, `make validate`, and `make build` do not require `VERSION`. Only `make release VERSION=x.y.z` receives the product version.
@@ -46,10 +46,13 @@ caramos_ota_update/migrations/
       ├── manifest.json         # metadata, no release/version/from/to
       └── migration.py          # reviewed system changes
 
-caramos-ota --check
-  ├── count this computer among those in use, once a day (caramos_ota/stats.py; off: /etc/caramos-ota/stats.conf STATS=no)
+caramos-ota --check             # caramos-ota-check.timer: daily, and 10 to 20 minutes after each start
   ├── verify CaramOS identity
-  ├── verify PPA/keyring
+  ├── count this computer among those in use, once a day (caramos_ota/stats.py; off: /etc/caramos-ota/stats.conf STATS=no)
+  ├── repair CaramOS packages that a power cut left half-installed (caramos_ota/unfinished.py)
+  ├── verify PPA/keyring, apt-get update
+  ├── ask the rollout (caramos_ota/rollout.py); on "go", update caramos-ota and continue in the new version
+  ├── update the other PPA packages, up to this release's list (caramos_ota/own_apps.py, ppa_packages.json)
   ├── inspect packaged migration metadata
   ├── compare timestamp IDs with ledger
   └── write /var/lib/caramos-ota/state.json
@@ -67,6 +70,124 @@ caramos-ota --upgrade
       ├── record each successful ID in ledger
       └── update state/log
 ```
+
+### The daily check, step by step
+
+`caramos-ota --check` can always bring its own fix. That one rule explains the order:
+
+1. **Repair.** After a power cut in the middle of an install, apt refuses everything until the half-installed packages
+   are whole. The files are usually still in apt's cache, so this works offline too.
+2. **Self-update.** caramos-ota updates before it does anything else with packages, and the rest of the check runs in the
+   new version. A bug in any other module must not get in the way, so `cli.py` never imports `rollout`,
+   `release_packages`, `machine` or `unfinished` at module level.
+3. **The other packages** of the release that is now installed.
+
+Switching automatic updates off does not stop the check. The switch only decides whether migrations install by
+themselves.
+
+### Staged rollout
+
+We can release a CaramOS version to 5% of all computers, watch the reports, then go to 25% and to everyone. The percentage
+is set on the CaramOS site's admin page (`/quan-tri`). On the computer's side, a hash of the machine-id and the network
+card's address puts it in one of 100 groups, 0 to 99, for good. Cloned lab computers are spread over the groups like
+any others, because their cards differ. A group below the percentage takes the release.
+
+The computer asks "what is the percentage of 1.7.0.2?" and nothing more, then decides for itself. Its group is never
+sent, logged or saved.
+
+- **100**, which is also the answer for a release that has no percentage of its own: install. No other rule is looked at,
+  so nothing broken on the computer can hold the release back.
+- **1 to 99:** install if the group is below it, otherwise wait.
+- **0:** the emergency stop. The computer remembers it, also when the site is silent afterwards.
+- **No answer, or not a valid one:** the last answer for that release still counts. A computer that never had one waits.
+  Fourteen days after the first failed request it installs anyway, unless the last answer was 0. Time spent switched off
+  before that first failure is not counted.
+
+A computer whose CaramOS packages are broken, and which only the new release can repair, skips the queue. A stop holds it
+like any other.
+
+The question comes up twice in a check: for caramos-ota's own update, and for the packages that belong to the installed
+release. When the gate itself fails on a computer (no way to work out the group, no room on the disk to write),
+caramos-ota still updates itself and the other packages wait. The one exception is a release at 0%, which holds
+caramos-ota too. A damaged state file spoils a single question: the one about the packages, later in the same check,
+already has a new file and is decided as usual. `rollout.URL` holds the address; while it is empty, nobody is asked and
+every release installs at once.
+
+A rollout only holds back caramos-ota's own path. `apt upgrade` in a terminal and Linux Mint's Update Manager install
+whatever the PPA has.
+
+To see why a computer is still on the old version, run `sudo caramos-ota --status` and look for
+`Next version: … waits (rollout)`, or search `/var/log/caramos-ota/` for `Rollout <release>:`. The docstring of
+`caramos_ota/rollout.py` has every rule in the order it applies.
+
+### The package list of a release
+
+A computer that has to wait still sees the next release's packages, because the PPA only keeps the newest version of
+each. `caramos_ota/ppa_packages.json`, shipped inside caramos-ota, says which versions belong to the installed release:
+
+- `release`: the CaramOS version the list was made for;
+- `with_this_release`: the packages built from `caramos-desktop`. They follow the release number itself, whichever
+  build of it the PPA has;
+- `packages`: the version of every other package on the PPA;
+- `may_remove`: an old package that may be removed, and the listed package whose update requires it.
+
+The check updates packages that are **already installed**, never beyond the listed version. It leaves out held packages
+and those the list does not name, and logs both. All updates go into one apt transaction, which is simulated first; if it
+would remove something or pull in a PPA package beyond the list, each package is tried alone and the ones that do not fit
+stay as they are.
+
+`make prepare-release` writes the list for each release. Only `may_remove` is filled in by hand (section 7).
+
+### rollout.json
+
+`/var/lib/caramos-ota/rollout.json` is the computer's memory of the rollout:
+
+```json
+{
+  "schema": 1,
+  "self_update_unanswered_since": 1767776400,
+  "releases": {
+    "1.7.0.2": {"asked": 1767603600, "unanswered_since": 1766394000, "let_through": true},
+    "1.7.0.3": {"asked": 1767776400, "percent": 5, "unanswered_since": 1767776400}
+  },
+  "waiting": {"release": "1.7.0.3", "reason": "rollout"}
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `percent` | the last valid answer for that release |
+| `asked` | the last time the computer asked about it, answered or not |
+| `unanswered_since` | the first request without an answer after the last valid one: the 14 days start here |
+| `self_update_unanswered_since` | the same for caramos-ota's own update, counted across releases: with a new release every ten days, a count per release would never reach 14 |
+| `let_through` | caramos-ota went ahead because the 14 days were over, so this release's packages follow without a count of their own |
+| `waiting` | what the self-update waits for; `--status` and the daily count read it |
+
+Do not delete the file on a user's computer, or the computer forgets a stop it has heard. A file that cannot be read is
+renamed to `rollout.json.corrupt`, and the next question starts with an empty one.
+
+### Trying it out
+
+On a test computer, two environment variables decide which computer it plays:
+
+- `CARAMOS_OTA_ROLLOUT_URL`: the address to ask instead of the CaramOS site;
+- `CARAMOS_OTA_ROLLOUT_BUCKET`: its group, 0 to 99.
+
+Set `CARAMOS_OTA_STATS_URL` as well. The check also reports to the daily count, and a test computer has no place in the
+real numbers. `tests/fake_landing.py` answers at both addresses. This puts a VM in group 4 while 1.7.0~test5 is at 5%:
+
+```bash
+echo '{"mode": "ok", "rows": {"1.7.0~test5": 5}}' > rows.json
+python3 -I fake_landing.py --port 8017 --rows rows.json --log reports.jsonl &
+sudo env CARAMOS_OTA_ROLLOUT_URL=http://127.0.0.1:8017/api/rollout \
+         CARAMOS_OTA_STATS_URL=http://127.0.0.1:8017/api/active \
+         CARAMOS_OTA_ROLLOUT_BUCKET=4 caramos-ota --check
+```
+
+Most of it needs no VM. `tests/test_engine_chain.py` runs whole checks through the real command line on a made-up
+computer (`tests/engine_world.py`), with a model of apt and dpkg and a clock that tests can move: a rollout from 5% to
+100%, a stop, a silent site, a school that comes back from the holidays, a power cut. A request to anywhere but the
+made-up site fails the test.
 
 ---
 
@@ -238,7 +359,7 @@ Fast loop while editing Python/applet code, without building a `.deb`: `make vm-
 Expected behavior:
 
 - Non-CaramOS systems fail closed.
-- `--check` does not install packages.
+- `--check` runs no migration and installs no new CaramOS package. It does update caramos-ota and the CaramOS PPA packages that are already installed.
 - `--dry-run` does not mutate the system and does not write the ledger.
 - The updater prints timestamp migrations it will run.
 - Migration failures fail closed and never guess a target.
@@ -263,6 +384,16 @@ make release VERSION=x.y.z
 8. After PPA publication, test install/upgrade from an old VM or machine.
 
 Product version only appears in the release command and published artifacts. Do not hardcode product version into schema 2 migrations or local validation.
+
+Three things a release can get wrong:
+
+- **A package uploaded on its own reaches nobody through the daily check.** A new fcitx5 or Veyon on the PPA waits for the
+  next caramos-ota, whose list names the new version ([packages/README.md](../README.md), section 9, in Vietnamese).
+- **The second name in a `may_remove` entry has to be a listed package that computers already have,** the one whose update
+  needs the old package gone. If it names a new dependency, the removal is never allowed and the update waits for good.
+- **The PPA's display name on Launchpad must never change.** apt has it on record, and `apt-get update` fails on every
+  computer until someone accepts the new name by hand. caramos-ota accepts it by itself from 1.7.0 on. Older versions
+  cannot, and they cannot receive a fix either. If it has happened, put the old name back.
 
 ---
 
@@ -300,8 +431,8 @@ If true rollback is required, each migration needs its own tested `rollback(cont
 - Avoid `shell=True` unless required.
 - Do not download `.deb` files manually from the Internet.
 - Do not auto-add PPAs.
-- The timer only checks; only `caramos-ota-auto-update.service` installs by itself, when automatic updates are on.
-- Background system updates (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, once a day): only with the "Install system fixes automatically" switch on (`SYSTEM_UPDATES` in `/etc/caramos-ota/auto-update.conf`, on by default), on mains power and on a connection that is not metered. Security runs and the rest take turns, at most 150 packages a run. Never: removing packages (`--no-remove`), replacing configuration (`--force-confold`), touching caramos-ota, caramos-app-center, the NVIDIA driver or held packages. The kernel goes with the prebuilt NVIDIA modules; with `nvidia-dkms` and no modules for the new kernel, the old kernel stays. After a kernel, only a restart notice; never an automatic restart.
+- The daily check only touches what is already on the computer: caramos-ota, the App Center, the CaramOS PPA packages, the sets of CaramOS Looks, a Zalo update that was waiting and a half-installed WPS Office. Migrations run by themselves only through `caramos-ota-auto-update.service`, when automatic updates are on.
+- Background system updates (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, once a day): only with the "Install system fixes automatically" switch on (`SYSTEM_UPDATES` in `/etc/caramos-ota/auto-update.conf`, on by default), on mains power and on a connection that is not metered. Security runs and the rest take turns, at most 150 packages a run. Never: removing packages (`--no-remove`), replacing configuration (`--force-confold`), touching caramos-ota, caramos-app-center, any other package from the CaramOS PPA (the daily check updates those), the NVIDIA driver or held packages. An Ubuntu upgrade that cannot go in unless a held package or an installed CaramOS PPA package changes too waits, and the log names that package. The kernel goes with the prebuilt NVIDIA modules; with `nvidia-dkms` and no modules for the new kernel, the old kernel stays. After a kernel, only a restart notice; never an automatic restart.
 - Log every migration step.
 - Keep migrations rerunnable as much as possible.
 - Package installation must go through APT/PPA.
@@ -324,7 +455,7 @@ If true rollback is required, each migration needs its own tested `rollback(cont
 - [ ] `make build` passes.
 - [ ] The `.deb` contains CLI, notifier, updater, and migrations.
 - [ ] Local VM install passes.
-- [ ] `caramos-ota --check` does not install packages.
+- [ ] `caramos-ota --check` runs no migration, installs no new CaramOS package and takes no package beyond the release's list.
 - [ ] `caramos-ota-update --dry-run` does not mutate the system.
 - [ ] Migration failure fails closed and never guesses a target.
 - [ ] Real release uses `make release VERSION=x.y.z`.

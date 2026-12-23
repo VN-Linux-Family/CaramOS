@@ -246,6 +246,19 @@ class CountTests(Folder):
             self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
         self.assertEqual("1.5.2", sender.calls[0][1]["version"])
 
+    def test_a_handover_with_its_last_part_left(self) -> None:
+        """Its packages are in (a check repaired them), so the version is the new one; what is left waits for a start
+        or fails there. Once it is done, a record of the try says nothing more."""
+
+        for outcome, reason, wait in (("skipped", "in-use", "in-use"), ("failed", "", "failed"), ("done", "", None)):
+            for begun in (True, False):
+                with self.subTest(outcome=outcome, begun=begun), \
+                        mock.patch("caramos_ota.auto_update.handover_begun", return_value=begun):
+                    self.last_try(outcome=outcome, reason=reason, release="1.5.2")
+                    self.assertEqual(wait if begun else None, self.held("{}"))
+                    self.last_try(outcome=outcome, reason=reason, release="1.5.1")
+                    self.assertIsNone(self.held("{}"), "an old try")
+
     def test_the_reasons_are_the_automatic_updates(self) -> None:
         from caramos_ota import auto_update
 

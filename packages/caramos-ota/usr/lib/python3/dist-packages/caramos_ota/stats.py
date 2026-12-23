@@ -300,9 +300,10 @@ def version_to_count(version: str, root: Path | None = None) -> str:
 
 def _last_try(version: str, path: Path | None) -> str | None:
     """The reason of the last automatic try (auto_update.record), or "failed", while the version it was for is newer
-    than this computer's."""
+    than this computer's; also while it is this computer's and the handover to it has begun: its packages are in then
+    (a check can have repaired them), and what is left waits for a start or failed there."""
 
-    from .auto_update import FAILED as TRY_FAILED, REASONS, SKIPPED, STATUS_KEY, failed_try
+    from .auto_update import FAILED as TRY_FAILED, REASONS, SKIPPED, STATUS_KEY, failed_try, handover_begun
     from .notices import version_key
 
     try:
@@ -313,7 +314,7 @@ def _last_try(version: str, path: Path | None) -> str | None:
     if not isinstance(last, dict):
         return None
     target, current = version_key(str(last.get("release") or "")), version_key(version)
-    if target is None or current is None or target <= current:
+    if target is None or current is None or target < current or target == current and not handover_begun():
         return None    # installed since (also from the Update Center), or an old try
     if failed_try(last):
         return TRY_FAILED    # also through the checks that skip it since

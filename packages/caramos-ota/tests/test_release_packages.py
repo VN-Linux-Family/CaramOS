@@ -603,6 +603,7 @@ class ToolTests(unittest.TestCase):
                 self.assertIn("caramos-business", err)
                 self.assertIn("0.4.2", err)
                 self.assertIn("0.4.3", err)
+                self.assertIn("bring that upload into git", err)
                 self.assertEqual(self.list_file.read_bytes(), before)
 
     def test_an_unreleased_change_of_a_known_package_stops(self) -> None:
@@ -616,7 +617,7 @@ class ToolTests(unittest.TestCase):
                 status, _, err = self.run_tool(mode, "--packages-file", str(self.packages_file))
                 self.assertEqual(status, 1, err)
                 self.assertIn("packages/xfce4-caramos-plugin", err)
-                self.assertIn("UNRELEASED", err)
+                self.assertIn("change UNRELEASED to noble", err)
                 self.assertEqual(self.list_file.read_bytes(), before)
         with self.subTest("by its source, whatever its binaries are called"):
             self.make_index(("libcaramos-panel1", "2.0.0", "xfce4-caramos-plugin (2.0.0)"))

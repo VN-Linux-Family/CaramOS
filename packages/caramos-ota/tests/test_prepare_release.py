@@ -528,6 +528,64 @@ class PrepareReleaseTests(unittest.TestCase):
             for path, content in others.items():
                 self.assertEqual(path.read_bytes(), content, "a single package keeps its own changelog")
 
+    def test_a_cut_while_writing_writes_nothing(self) -> None:
+        """An error and a Ctrl-C alike, before and after each file has its new content."""
+
+        write = prepare_release.atomic_write
+        root = self.released("1.6.0.1")
+        before = snapshot(root)
+        for error in (OSError(28, "No space left on device"), KeyboardInterrupt()):
+            for after in (False, True):
+                for number in range(1, len(VERSION_FILES) + 1):
+                    calls = 0
+
+                    def cut(path: Path, content: str) -> None:
+                        nonlocal calls
+                        calls += 1
+                        if calls != number:
+                            write(path, content)
+                            return
+                        if after:
+                            write(path, content)
+                        raise error
+
+                    with self.subTest(error=type(error).__name__, after=after, number=number), \
+                            patch_release_paths(root), mock.patch.object(prepare_release, "atomic_write", cut), \
+                            self.assertRaises(type(error)):
+                        prepare_release.prepare("1.7.0", check=False)
+                    self.assertGreaterEqual(calls, number, "it was cut")
+                    self.assertEqual(snapshot(root), before)
+
+    def test_a_cut_write_leaves_no_file_behind(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "changelog"
+            path.write_text("old\n", encoding="utf-8")
+            for error in (OSError(28, "No space left on device"), KeyboardInterrupt()):
+                with self.subTest(type(error).__name__), mock.patch.object(Path, "replace", side_effect=error), \
+                        self.assertRaises(type(error)):
+                    prepare_release.atomic_write(path, "new\n")
+                self.assertEqual({entry.name: entry.read_text(encoding="utf-8") for entry in Path(temp_dir).iterdir()},
+                                 {"changelog": "old\n"})
+
+    def test_an_error_names_its_own_file(self) -> None:
+        """Only what is wrong with the list or the index is called the package list."""
+
+        root = self.released()
+        (root / "scripts/config.sh").unlink()
+        for arguments in (["1.7.0.1"], ["--check", "1.7.0"], ["--rebuild", "caramos-desktop", "--reason", "x"]):
+            with self.subTest(arguments), patch_release_paths(root), \
+                    contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(prepare_release.main(arguments), 2)
+                self.assertIn(str(root / "scripts/config.sh"), err.getvalue())
+                self.assertNotIn("package list", err.getvalue())
+        root = self.released()
+        (root / LIST).write_text("{", encoding="utf-8")
+        for arguments in (["1.7.0.1"], ["--check", "1.7.0"]):
+            with self.subTest(arguments), patch_release_paths(root), \
+                    contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(prepare_release.main(arguments), 2)
+                self.assertIn("the package list: ", err.getvalue())
+
     def test_no_index_writes_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)

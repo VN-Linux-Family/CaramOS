@@ -140,22 +140,27 @@ def update_changelog(source: str, package: str, version: str, timestamp: str, bu
 
 def atomic_write(path: Path, content: str) -> None:
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as handle:
-        handle.write(content)
         temp = Path(handle.name)
-    temp.chmod(path.stat().st_mode)
-    temp.replace(path)
+        try:
+            handle.write(content)
+            handle.flush()
+            temp.chmod(path.stat().st_mode)
+            temp.replace(path)
+        except BaseException:
+            temp.unlink(missing_ok=True)
+            raise
 
 
 def write_all(original: dict[Path, str], updated: dict[Path, str]) -> list[Path]:
-    """Write what differs, all or nothing; the files that were written."""
+    """Write what differs, all or nothing, also when an error or a Ctrl-C comes in between; the files written."""
 
     written: list[Path] = []
     try:
         for path, content in updated.items():
             if content != original[path]:
+                written.append(path)  # before: a Ctrl-C can come between the write and the next line
                 atomic_write(path, content)
-                written.append(path)
-    except Exception:
+    except BaseException:
         for path in written:
             atomic_write(path, original[path])
         raise
@@ -265,6 +270,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("give a VERSION, or --rebuild PACKAGE with --reason TEXT")
     if args.check and args.packages_file:
         parser.error("--check compares the stamped files only: make check-release checks the list")
+    unchanged = "" if args.check else "; nothing written"
     try:
         if args.rebuild:
             rebuild(args.rebuild, args.reason)
@@ -278,11 +284,14 @@ def main(argv: list[str] | None = None) -> int:
             print(f"prepare-release: {line}", file=sys.stderr)
         print("prepare-release: nothing written", file=sys.stderr)
         return 1
-    except (ppa_packages.ToolError, ppa_packages.rp.ReleasePackagesError, OSError) as error:
-        print(f"prepare-release: the package list: {error}; nothing written", file=sys.stderr)
+    except (ppa_packages.ToolError, ppa_packages.rp.ReleasePackagesError) as error:
+        print(f"prepare-release: the package list: {error}{unchanged}", file=sys.stderr)
+        return 2
+    except OSError as error:  # it names its file
+        print(f"prepare-release: {error}{unchanged}", file=sys.stderr)
         return 2
     except (RuntimeError, ValueError) as error:
-        print(f"prepare-release: {error}" + ("" if args.check else "; nothing written"), file=sys.stderr)
+        print(f"prepare-release: {error}{unchanged}", file=sys.stderr)
         return 1
     return 0
 

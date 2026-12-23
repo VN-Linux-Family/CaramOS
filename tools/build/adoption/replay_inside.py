@@ -81,6 +81,15 @@ STUBS = {
 }
 STUB = '#!/bin/sh\n{ echo "stub: ${0##*/} $*" > /proc/1/fd/2; } 2> /dev/null\nexit 0\n'
 
+# made_again() runs this: <folder of the modules> <migration> <name of the file>, the file on the standard input.
+MAKE_AGAIN = """
+import importlib, sys
+sys.path.insert(0, sys.argv[1])
+migration = importlib.import_module(f"caramos_ota_update.migrations.{sys.argv[2]}.migration")
+made = migration.patched(sys.argv[3], sys.stdin.buffer.read().decode())
+sys.stdout.buffer.write(made.encode())
+"""
+
 
 class Row(NamedTuple):
     """An explained line: in the replay of which seeds, of which migration, which line, and why it is right. The first
@@ -641,6 +650,32 @@ def replay(root: Path, pack: Path, plan: dict[str, Any], folder: Path, *, accoun
     return machine.run(Tree(each["release"], each["commit"], folder / each["folder"]) for each in plan["trees"])
 
 
+def made_again(tree: Path, migration: str, name: str, original: bytes) -> bytes:
+    """What patched(<name>, <text>) of a migration makes of a file. `tree`: the packages/caramos-ota of its release."""
+    command = [sys.executable, "-IB", "-c", MAKE_AGAIN, str(tree / MODULES), migration, name]
+    result = subprocess.run(command, input=original, capture_output=True, check=False)
+    if result.returncode:
+        raise RuntimeError(f"{migration} does not make {name}: {result.stderr.decode(errors='replace').strip()}")
+    return result.stdout
+
+
+def make_again(root: Path, pack: Path, plan: dict[str, Any], folder: Path) -> None:
+    """Put the contents that the repository keeps only a checksum of in the place of their stand-ins (plan.again)."""
+    if not plan["again"]:
+        return
+    seeds, blobs = seed_pack._read(pack)  # noqa: SLF001 (the contents, not only the index)
+    by_md5 = {hashlib.md5(content, usedforsecurity=False).hexdigest(): content for content in blobs.values()}
+    for each in plan["again"]:
+        path = each["path"]
+        original = by_md5.get(seeds[plan["seed"]].files[path]["recorded_md5"])
+        if original is None:
+            raise RuntimeError(f"{path}: the pack has no copy of the file that dpkg records")
+        content = made_again(folder / each["commit"], each["migration"], Path(path).name, original)
+        if hashlib.sha256(content).hexdigest() != each["sha256"]:
+            raise RuntimeError(f"{path}: {each['migration']} of {each['release']} does not make {each['sha256']}")
+        (root / path[1:]).write_bytes(content)  # over the stand-in, which has the file's mode
+
+
 def give(folder: Path, user: str | None) -> None:
     """Make a folder and everything in it the user's own."""
     if user:
@@ -672,7 +707,7 @@ def clear(root: Path, folders: Iterable[str], paths: Iterable[str]) -> None:
 
 
 def write_dpkg_records(root: Path, seed: seed_pack.Seed) -> None:
-    """dpkg's status as the image had it, and which package owns the files of the seed."""
+    """dpkg's status as the image had it, which package owns the files of the seed, and the md5 it recorded of each."""
     admin = root / iso_seed.ADMINDIR[1:]
     (admin / "status").write_text("".join(
         f"Package: {name}\nStatus: install ok installed\nMaintainer: seed\nArchitecture: amd64\n"
@@ -686,6 +721,8 @@ def write_dpkg_records(root: Path, seed: seed_pack.Seed) -> None:
             owned[entry["owner"]].append(path)
     for name, paths in owned.items():
         (admin / "info" / f"{name}.list").write_text("".join(f"{path}\n" for path in ["/.", *paths]))
+        sums = [f"{md5}  {path[1:]}\n" for path in paths if (md5 := seed.files[path]["recorded_md5"])]
+        (admin / "info" / f"{name}.md5sums").write_text("".join(sums))
 
 
 def prepare(root: Path, pack: Path, key: str, takeover: Collection[str], leftovers: Collection[str]) -> dict[str, str]:
@@ -730,6 +767,7 @@ def main(argv: list[str] | None = None) -> int:
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
     root = Path("/")
     kept = prepare(root, args.pack, plan["seed"], plan["takeover"], plan["leftovers"])
+    make_again(root, args.pack, plan, args.plan.parent)
     account = observe.Account(root / "home" / ACCOUNT, ACCOUNT)
     result = replay(root, args.pack, plan, args.plan.parent, account=account, kept=kept)
     with answer:

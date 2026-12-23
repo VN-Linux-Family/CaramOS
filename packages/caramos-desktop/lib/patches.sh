@@ -1,8 +1,9 @@
 # Patches on files of other packages, applied again after every update of the owner (design 4.4). The build tool
 # installs /usr/share/caramos/patches/<binary>/manifest, one line per target: <name>TAB<target path>TAB<owner>TAB<suffix>
-# TAB<local or empty>, and next to it <name>/<series>/<file name>.patch and <file name>.1x-<id>.patch. It writes the
-# calls of caramos_patches_apply (configure, triggered, abort-*) and of caramos_patches_release (before the diversions
-# go). It needs lib/divert.sh, of which it uses caramos_divert, caramos_undivert and several of its questions.
+# TAB<local or empty>, and next to it <name>/<series>/<file name>.patch, <file name>.1x-<id>.patch and
+# <file name>.1x-blocks. It writes the calls of caramos_patches_apply (configure, triggered, abort-*) and of
+# caramos_patches_release (before the diversions go). It needs lib/divert.sh, of which it uses caramos_divert,
+# caramos_undivert and several of its questions.
 #
 # A name is a group of targets that call each other: they are patched together or not at all, the first line is the one
 # that the others call. They are written in the order of the lines and given back in the reverse order, so that at no
@@ -353,8 +354,8 @@ caramos_patches_upstream() {
 }
 
 # caramos_patches_clean GROUP NAME RECORDS BACK: every diverted file that is not what its owner shipped is put back to
-# its owner's bytes by one of the group's patches or older forms, taken back with -R. When one cannot, nothing is
-# written and caramos_patches_waiting says so.
+# its owner's bytes: by one of the group's patches or older forms, taken back with -R, or without the lines that CaramOS
+# marked in it (caramos_patches_unblock). When none does, nothing is written and caramos_patches_waiting says so.
 caramos_patches_clean() {
     local diverted file form found held owner record recorded status suffix sum target
     caramos_patches_waiting=
@@ -368,12 +369,16 @@ caramos_patches_clean() {
             continue
         fi
         found=
-        for form in "$1"/*/"${target##*/}".patch "$1"/*/"${target##*/}".1x-*.patch; do
+        for form in "$1"/*/"${target##*/}".patch "$1"/*/"${target##*/}".1x-*.patch \
+            "$1"/*/"${target##*/}".1x-blocks; do
             if [ ! -f "$form" ]; then
                 continue
             fi
             status=0
-            caramos_patches_run "$file.caramos-orig" "$diverted" "$form" -R || status=$?
+            case $form in
+                *.1x-blocks) caramos_patches_unblock "$file.caramos-orig" "$diverted" "$form" || status=$? ;;
+                *) caramos_patches_run "$file.caramos-orig" "$diverted" "$form" -R || status=$? ;;
+            esac
             case $status in
                 0)
                     sum=$(caramos_md5 "$file.caramos-orig") || return
@@ -502,6 +507,41 @@ caramos_patches_run() {
         0 | 1) return 1 ;;
         *) return "$status" ;;
     esac
+}
+
+# caramos_patches_unblock TO FROM LIST, all on disk, for an older form of which only a checksum is kept: write FROM to TO
+# without the lines that CaramOS marked in it, with the mode of FROM. 0: done; 1: LIST has not the SHA-256 of those
+# lines, one after the other, and TO is gone; any other: something failed.
+caramos_patches_unblock() {
+    local listed sum
+    rm -f -- "$1" || return 2
+    caramos_patches_cut "$2" yes > "$1" || return 2
+    sum=$(caramos_sha256 "$1") || return 2
+    listed=$(awk -v sum="$sum" '$1 == sum { print "yes"; exit }' "$3") || return 2
+    if [ -z "$listed" ]; then
+        rm -f -- "$1" || return 2
+        return 1
+    fi
+    caramos_patches_cut "$2" '' > "$1" || return 2
+    chmod --reference="$2" -- "$1" || return 2
+}
+
+# caramos_patches_cut FILE yes|'': print the blocks of a file, each from the line with CARAMOS_<WORD>_START to the one with
+# CARAMOS_<WORD>_END, or everything else. An empty line right before a block goes with it: CaramOS wrote it there.
+caramos_patches_cut() {
+    awk -v blocks="$2" '
+        /CARAMOS_[A-Z_]*_START/ { inside = 1; held = 0 }
+        inside {
+            if (blocks) print
+            if (/CARAMOS_[A-Z_]*_END/) inside = 0
+            next
+        }
+        blocks { next }
+        held { print ""; held = 0 }
+        $0 == "" { held = 1; next }
+        { print }
+        END { if (held) print "" }
+    ' "$1"
 }
 
 # caramos_patches_rmdir FOLDER, a target path: delete the folders that only a patched file needed: empty, and listed by

@@ -1,8 +1,11 @@
 # The forms of the files of ../mint-22.3 that CaramOS 1.x left on machines, besides today's patched one.
 # The diffs hold lines of Mint's packages: cinnamon-common GPL-2+, mintreport GPL-3+. The added lines are CaramOS's
 # (2026 Vietnam Linux Family, GPL-3+). patches/README.md and debian/copyright.d/60-cinnamon-code name the holders.
+# A form whose last column names a .1x-blocks file has no diff: the package knows it by the checksum of its marked lines,
+# which are in that file, and nobody keeps its text. tools/build/tests/test_lunar_forms.py makes it from the git history.
 # path	sha256	where it is found	diff from Mint's file, in patches/
 /usr/share/cinnamon/applets/systray@cinnamon.org/applet.js	a0b92d13050773962a2eb1ab5a6a94fe72d708464d4431dfab01f04121635261	installed from the 1.5.4 ISO, until the first Cinnamon update: hook 0170's cap of 16 px and centred icon too	tray-order/6.6/applet.js.1x-a0b92d13.patch
-/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js	a62b1b2387e8bddf83aae32309cb5ae166c778fbb0c1f27f323db32c96d32142	1.5.0 to 1.5.4.12: the lunar mark is red	lunar/6.6/calendar.js.1x-a62b1b23.patch
-/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js	93872e2ac614e1d0ad82e0f043a051e0be7f1abd939e1fbc447e699ea2ded9a1	after migration 20261220120000 on the red one: the mark is orange, a comment still says red	lunar/6.6/calendar.js.1x-93872e2a.patch
+/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js	a62b1b2387e8bddf83aae32309cb5ae166c778fbb0c1f27f323db32c96d32142	1.5.0 to 1.5.4.12: the lunar mark is red	lunar/6.6/calendar.js.1x-blocks
+/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js	93872e2ac614e1d0ad82e0f043a051e0be7f1abd939e1fbc447e699ea2ded9a1	after migration 20261220120000 on the red one: the mark is orange, a comment still says red	lunar/6.6/calendar.js.1x-blocks
+/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js	0364260d50c9fb549fbcac6e22f09e422c098448c883c6d84ed7252e2003a03b	1.6.0: installed from its ISO, or after an update of Cinnamon on it	lunar/6.6/calendar.js.1x-blocks
 /usr/lib/linuxmint/mintreport/app.py	d0557a7fd96fff8b9f9ce7ad99658e4aadcef8eee624ee9008cd1e55c14a8024	installed from the 1.5.4 ISO: v1_0_2's "CaramOS" for "Linux Mint" in two places too	mintreport-look/1.6/app.py.1x-d0557a7f.patch

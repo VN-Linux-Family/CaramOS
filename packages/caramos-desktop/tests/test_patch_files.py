@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import json
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,8 +23,13 @@ from realfiles import FORMS, MINT, PATCHES, PRISTINE, MintFile, apply_patch, for
 
 PATCHED = [item for item in PRISTINE if item.patch is not None]
 APPLETS = "/usr/share/cinnamon/applets"
+CALENDAR = f"{APPLETS}/calendar@cinnamon.org/calendar.js"
 # "<file name>.patch", or "<file name>.1x-<first 8 of the form's sha256>.patch".
 PATCH_NAME_RE = re.compile(r"(?P<target>.+?)(?:\.1x-(?P<form>[0-9a-f]{8}))?\.patch")
+
+
+# The older forms that a diff next to the patch makes; the others are known by a checksum.
+WITH_TEXT = [form for form in FORMS if form.text_is_kept]
 
 
 def md5(content: bytes) -> str:
@@ -142,7 +150,7 @@ class FormsTest(unittest.TestCase):
     def test_forms_are_reproduced(self) -> None:
         # The forms known when the patches were written; a later replay of the older ISOs can only add some.
         self.assertLessEqual({"a0b92d13", "a62b1b23", "93872e2a", "d0557a7f"}, {form.sha256[:8] for form in FORMS})
-        for form in FORMS:
+        for form in WITH_TEXT:
             with self.subTest(diff=form.diff.name):
                 self.assertEqual(sha256(form_bytes(form)), form.sha256)
                 self.assertEqual(PATCH_NAME_RE.fullmatch(form.diff.name)["form"], form.sha256[:8])
@@ -151,12 +159,67 @@ class FormsTest(unittest.TestCase):
 
     def test_forms_go_back(self) -> None:
         """Reversed, a form's own diff and a patch give the bytes dpkg records: what is diverted is Mint's file."""
-        for form in FORMS:
+        for form in WITH_TEXT:
             with self.subTest(diff=form.diff.name):
                 self.assertEqual(md5(apply_patch(form.diff, form_bytes(form), reverse=True)), mint_file(form.path).md5)
         for item in PATCHED:
             with self.subTest(patch=item.patch, path=item.path):
                 self.assertEqual(md5(apply_patch(item.patch_file, patched(item), reverse=True)), item.md5)
+
+
+    def test_forms_known_by_a_checksum(self) -> None:
+        """Of the older calendars nobody keeps the text, only one checksum each: the package's list has one for each
+        form of the index. tools/build/tests/test_lunar_forms.py makes the forms and compares the checksums."""
+        forms = [form for form in FORMS if form not in WITH_TEXT]
+        self.assertEqual({(form.path, form.diff) for form in forms},
+                         {(CALENDAR, PATCHES / "lunar/6.6/calendar.js.1x-blocks")})
+        listed = [line.split()[0] for line in forms[0].diff.read_text("utf-8").splitlines() if not line.startswith("#")]
+        self.assertEqual(len(set(listed)), len(listed))
+        self.assertEqual(len(listed), len(forms))
+        for checksum in listed:
+            self.assertRegex(checksum, r"^[0-9a-f]{64}$")
+        self.assertNotIn(realfiles.STAND_IN_SHA256, listed)
+
+
+class LunarCalendarTest(unittest.TestCase):
+    """The calculation that the patch of calendar.js adds, one of four copies that tools/lunar/lunar_table.py writes."""
+
+    def js(self, expression: str) -> object:
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        added = [line[1:] for line in mint_file(CALENDAR).patch_file.read_text("utf-8").splitlines()
+                 if line.startswith("+") and not line.startswith("+++")]
+        end = next(index for index, line in enumerate(added) if "CARAMOS_LUNAR_END" in line)
+        script = "\n".join(added[:end]) + f"\nprocess.stdout.write(JSON.stringify({expression}));\n"
+        return json.loads(subprocess.run([node, "-"], input=script, check=True, capture_output=True, text=True).stdout)
+
+    def test_every_day_of_the_list(self) -> None:
+        """Every day of the lunar months 1900-2199. caramos-ota and xfce4-caramos-plugin hold their copies to the same
+        list."""
+        lines = (MINT.parent / "lunar-months.tsv").read_text(encoding="utf-8").splitlines()
+        months = [line.split("\t") for line in lines if not line.startswith("#")]
+        self.assertEqual(len(months), 3712)
+        found = self.js(f"""(() => {{
+            const wrong = [];
+            for (const [first, year, month, leap, length] of {json.dumps(months)}) {{
+                for (let day = 1; day <= Number(length); day++) {{
+                    const date = new Date(Date.parse(first + 'T00:00:00Z') + (day - 1) * 86400000);
+                    const l = caramosLunar(date.getUTCDate(), date.getUTCMonth() + 1, date.getUTCFullYear());
+                    if (!l || [l.year, l.month, l.leap ? 1 : 0, l.day].join() !== [year, month, leap, day].join())
+                        wrong.push([first, day, l]);
+                }}
+            }}
+            return wrong.slice(0, 5);
+        }})()""")
+        self.assertEqual(found, [])
+
+    def test_words(self) -> None:
+        self.assertEqual(
+            self.js("[new Date(2026, 1, 21), new Date(2025, 6, 25), new Date(2300, 0, 1)]"
+                    ".flatMap(date => ['vi_VN', 'C'].map(language => caramosLunarText(date, language)))"),
+            ["Âm lịch: mùng 5 tháng Giêng năm Bính Ngọ", "Lunar calendar: day 5 of month 1, Bính Ngọ year",
+             "Âm lịch: mùng 1 tháng 6 nhuận năm Ất Tỵ", "Lunar calendar: day 1 of month 6 (leap), Ất Tỵ year", "", ""])
 
 
 class ApplyPatchTest(unittest.TestCase):

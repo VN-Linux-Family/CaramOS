@@ -268,6 +268,11 @@ class Repo:
                    f"{self.serial % 60:02d} UTC\nArchitectures: amd64 all\nComponents: main\n"
                    f"SHA256:\n {hashlib.sha256(data).hexdigest()} {len(data)} main/binary-amd64/Packages\n")
         (self.folder / "dists/noble/Release").write_text(release, encoding="utf-8")
+        # apt asks with If-Modified-Since, in whole seconds: published twice within one second, the new list would be "not
+        # modified" and apt would keep the old one. So every publication is a second newer than the one before.
+        changed = 1_600_000_000 + self.serial
+        for path in (lists / "Packages", self.folder / "dists/noble/Release"):
+            os.utime(path, (changed, changed))
 
     def serve(self) -> None:
         handler = functools.partial(_QuietHandler, directory=str(self.top))

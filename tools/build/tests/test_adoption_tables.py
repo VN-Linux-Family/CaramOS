@@ -299,6 +299,25 @@ class BuildTests(TablesTestCase):
         self.assertIn("| good | 2011 Some Body | GPL-2+ | https://example.org/good | `/usr/share/good/patched.js` |", files["README.md"])
         self.assertNotIn("/etc/other", files["README.md"])
 
+    def test_a_form_without_its_text(self) -> None:
+        """checksum-only.tsv: the tables have the form, and forms/ has no lines of it, also where the replay knows them."""
+        path, original, form = "/usr/share/good/patched.js", b"one\n", b"one\nour old lines\n"
+        only = self.work / "checksum-only.tsv"
+        only.write_text(f"{path}\t{sha256(form)}\t1.5.0 a\tthese tests\n")
+        seeds = {"1.5.4-cinnamon": seed("1.5.4", "cinnamon", {path: (form, "good", original)}),
+                 "mint22.3-xfce": self.mint["mint22.3-xfce"],
+                 "mint22.3-cinnamon": seed("mint22.3", "cinnamon", {path: (original, "good", original)})}
+        observations = [*self.looks(), self.result("1.5.4-cinnamon", state(system={path: sha256(form)}),
+                                                   texts={path: {sha256(form): form.decode()}})]
+        with mock.patch.object(seed_pack, "CHECKSUM_ONLY", only):
+            rows, _ = self.tables(observations, seeds)
+            files = adoption_tables.build_forms(observations, seeds, blobs={sha256(original): original})
+        self.assertEqual(rows, {path: {sha256(form)}})
+        self.assertEqual(sorted(files), ["README.md", "index.tsv"])
+        index = [line.split("\t") for line in files["index.tsv"].splitlines() if not line.startswith("#")]
+        self.assertEqual(index, [[path, "good", sha256(form), "iso:1.5.4-cinnamon", "checksum only"]])
+        self.assertNotIn("our old lines", "".join(files.values()))
+
     def test_no_stand_in_in_a_table(self) -> None:
         picture = b"\x89PNG"
         caramos = {"1.5.4-cinnamon": seed("1.5.4", "cinnamon", {"/etc/logo.png": (picture, None, None)})}
@@ -606,12 +625,16 @@ class MS16Tests(unittest.TestCase):
     def test_ms16_known_forms(self) -> None:
         index = [line.split("\t") for line in (FORMS / "index.tsv").read_text().splitlines()
                  if not line.startswith("#")]
+        only = seed_pack.read_checksum_only(seed_pack.CHECKSUM_ONLY)
         for path, start in (("/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js", "a62b1b23"),
                             ("/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js", "a0b92d13")):
             with self.subTest(path=path):
                 rows = [row for row in index if row[0] == path and row[2].startswith(start)]
                 self.assertEqual(len(rows), 1)
-                self.assertTrue((FORMS / rows[0][4]).is_file(), rows[0])
+                if rows[0][2] in only:
+                    self.assertEqual(rows[0][4], adoption_tables.CHECKSUM_ONLY)
+                else:
+                    self.assertTrue((FORMS / rows[0][4]).is_file(), rows[0])
 
     def test_old_defaults_form(self) -> None:
         text = DEFAULTS.read_text()

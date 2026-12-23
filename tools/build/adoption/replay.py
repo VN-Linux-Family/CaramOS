@@ -114,8 +114,16 @@ def plan(seed: seed_pack.Seed, chain: str, known: list[releases.Release]) -> dic
     trees = [{"release": step.version, "commit": step.commit, "folder": step.commit} for step in steps]
     if chain != LOOK:
         trees.append({"release": BRANCH, "commit": None, "folder": BRANCH})
+    commits = {release.version: release.commit for release in known}
+    again = []
+    for row in seed_pack.read_checksum_only(seed_pack.CHECKSUM_ONLY).values():
+        if seed.files.get(row.path, {}).get("sha256") == row.sha256:
+            if row.release not in commits:
+                raise ReplayError(f"{seed.key}: {row.path}: {seed_pack.CHECKSUM_ONLY.name} names no release in the "
+                                  f"history of HEAD that makes {row.sha256}")
+            again.append({**row._asdict(), "commit": commits[row.release]})
     return {
-        "seed": seed.key, "trees": trees, "takeover": file_owners.read_paths(iso_seed.TAKEOVER),
+        "seed": seed.key, "trees": trees, "again": again, "takeover": file_owners.read_paths(iso_seed.TAKEOVER),
         "leftovers": sorted({path for file in iso_seed.LEFTOVERS.glob("*.txt")
                              for path in file_owners.read_paths(file)}),
         "ignored": iso_seed.read_ignored(iso_seed.IGNORED), "explained": read_explained(EXPLAINED),
@@ -181,7 +189,8 @@ def replay(seeds: list[str], chain: str | None, out: Path, *, pack: Path, jobs: 
     with tempfile.TemporaryDirectory(prefix="replay-") as work:
         trees = Path(work, "trees")
         trees.mkdir()
-        for commit in sorted({tree["commit"] for each in plans.values() for tree in each["trees"] if tree["commit"]}):
+        for commit in sorted({needed["commit"] for each in plans.values() for needed in (*each["trees"], *each["again"])
+                              if needed["commit"]}):
             releases.export(repo, commit, trees / commit, Path(work, "contents"))
         releases.export_working_tree(repo, trees / BRANCH)
         for name, each in plans.items():

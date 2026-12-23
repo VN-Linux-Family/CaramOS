@@ -144,6 +144,10 @@ def export(repo: Path, commit: str, out: Path, store: Path) -> None:
     """Write packages/caramos-ota of a commit into the folder `out`. The contents lie once in `store`, on the same file
     system, and every tree links to them: sixty releases are little more than one."""
     entries = []
+    try:
+        _git(repo, "cat-file", "-e", f"{commit}^{{commit}}")
+    except RuntimeError:
+        raise RuntimeError(f"{repo}: commit {commit} is not in this clone (git fetch --unshallow --tags)") from None
     for line in _git(repo, "ls-tree", "-r", "-z", commit, "--", PACKAGE).decode().split("\0"):
         if line:
             about, name = line.split("\t", 1)

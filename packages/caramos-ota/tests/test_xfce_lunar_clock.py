@@ -20,7 +20,7 @@ from unittest import mock
 from caramos_ota_update.context import MigrationContext
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_lunar_calendar import KNOWN_DATES  # noqa: E402
+from test_lunar_calendar import KNOWN_DATES, lunar_months  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
@@ -155,6 +155,26 @@ class LunarTests(unittest.TestCase):
             with self.subTest(date=(day, month_number, year)):
                 self.assertEqual((lunar_day, lunar_month, lunar_year, leap), tuple(lunar.lunar_date(day, month_number, year)))
 
+    def test_every_day_of_the_list(self) -> None:
+        # Every day of the lunar months 1900-2199, against the list that tools/lunar wrote together with the table: the
+        # calendar of the Cinnamon edition is held to the same list (test_lunar_calendar.py), and needs node for it.
+        for first, year, number, leap, length in lunar_months():
+            start = datetime.date.fromisoformat(first)
+            self.assertEqual([(day, number, year, leap == 1) for day in range(1, length + 1)],
+                             [lunar.of(start + datetime.timedelta(days=day)) for day in range(length)], first)
+
+    def test_outside_the_table(self) -> None:
+        # A person can page the calendar past 1800-2199: such a day has no lunar date, no text and no mark.
+        self.assertEqual((1, 1, 1800, False), lunar.lunar_date(25, 1, 1800))
+        for day, number, year in ((24, 1, 1800), (31, 12, 1799), (1, 1, 1), (1, 1, 2201), (31, 12, 9999), (29, 2, 2023),
+                                  (0, 1, 2026), (1, 13, 2026), (1, 1, 0), (1, 1, 99999)):
+            with self.subTest(date=(day, number, year)):
+                self.assertIsNone(lunar.lunar_date(day, number, year))
+        for date in (datetime.date(1799, 12, 31), datetime.date(2300, 1, 1)):
+            self.assertEqual(["", "", ""], [lunar.cell_text(lunar.of(date)), lunar.lunar_text(date, "vi_VN"),
+                                            lunar.lunar_text(date, "C")])
+            self.assertFalse(lunar.marked(lunar.of(date)))
+
     def test_every_day_as_on_cinnamon(self) -> None:
         # The Cinnamon calendar's JavaScript, run by node, for every day of 1900-2100.
         node = shutil.which("node")
@@ -195,6 +215,7 @@ process.stdout.write(JSON.stringify(out));
                 self.assertEqual(expected, lunar.lunar_text(date, language))
         self.assertEqual(["Bính Ngọ", "Ất Tỵ", "Giáp Thìn", "Canh Tý", "Đinh Mùi"],
                          [lunar.year_name(year) for year in (2026, 2025, 2024, 2020, 2027)])
+        self.assertEqual(["Giáp Tý", "Quý Hợi"], [lunar.year_name(4), lunar.year_name(3)])
         self.assertEqual("20 tháng 11 năm 2026", lunar.vietnamese_date(datetime.date(2026, 11, 20)))
 
     def test_the_grid_marks(self) -> None:
@@ -276,6 +297,31 @@ class ControlCenterTests(unittest.TestCase):
         now = GLib.DateTime.new_local(2026, 12, 10, 17, 33, 0)
         self.assertEqual(f"{now.format('%A')} 17:33, 10 tháng 12", clock.time_label(now, "vi_VN"))
         self.assertEqual(now.format("%A 17:33, 10 %B"), clock.time_label(now, "en_US"))
+
+    def test_the_calendar_past_the_lunar_table(self) -> None:
+        try:
+            import gi
+
+            gi.require_version("Gtk", "3.0")
+            from gi.repository import GLib
+        except (ImportError, ValueError):
+            self.skipTest("GTK 3")
+        popup = importlib.import_module("caramos_xfce_cc.calendar_popup")
+        with mock.patch.object(popup.w, "set_class") as set_class:
+            for date, text, words in ((datetime.date(2026, 11, 9), "1/10", ", Âm lịch: mùng 1 tháng 10 năm Bính Ngọ"),
+                                      (datetime.date(2300, 1, 1), "", "")):
+                cell = mock.Mock()
+                popup.DayCell.set_day(cell, date, date.month, datetime.date(2026, 11, 20), "vi_VN")
+                cell.lunar.set_text.assert_called_once_with(text)
+                day = GLib.DateTime.new_local(date.year, date.month, date.day, 0, 0, 0).format("%A %x")
+                cell.get_accessible().set_name.assert_called_once_with(day + words)
+                set_class.assert_called_with(cell.lunar, "caramos-cc-cal-mark", text == "1/10")
+        for year, text in ((2026, "Âm lịch: mùng 7 tháng 11 năm Bính\u00a0Ngọ"), (2300, "")):
+            calendar = mock.Mock(time_language="vi_VN", language="vi_VN")
+            with mock.patch.object(popup, "GLib") as glib:
+                glib.DateTime.new_now_local.return_value = GLib.DateTime.new_local(year, 12, 15, 9, 0, 0)
+                popup.CalendarPopup.show_today(calendar)
+            calendar.lunar.set_text.assert_called_once_with(text)
 
     def test_dates_follow_lc_time_and_words_the_interface(self) -> None:
         """CaramOS Xfce installed in Vietnam: English interface, Vietnamese dates (LC_TIME=vi_VN). The clock wrote

@@ -61,7 +61,9 @@ class ReleaseStepsTests(unittest.TestCase):
 
     def test_tag_build_is_stopped(self) -> None:
         text = BUILD.read_text(encoding="utf-8")
-        self.assertNotIn("continue-on-error", text)
+        # Only the last step, which deletes old ISOs from R2 once the release is out, may fail without stopping it.
+        last = text.index("\n      - name: Delete the ISOs that R2 no longer needs\n")
+        self.assertNotIn("continue-on-error", text[:last])
         steps = re.split(r"\n(?=      - (?:name|uses): )", text[text.index("\n    steps:"):])[1:]
         names = [re.match(r"      - (?:name|uses): (.*)", step)[1] for step in steps]
         # Comment lines above a step belong to the text of the one before: only the step's own lines count.

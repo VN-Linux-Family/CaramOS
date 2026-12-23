@@ -5,8 +5,10 @@
 # Run by hand for a release that is already out (Actions > ISO to R2 > Run workflow, tag v1.5.1, and the run ID of
 # the tag's "Build CaramOS ISO" run while its ISO artifacts are kept, 7 days): the runner takes the ISOs from that
 # run's artifacts, or else from SourceForge (slow: 45 KB/s from GitHub's network too on 2026-11-25), checks them against
-# the release's SHA256SUMS files, uploads them with those files, then deletes the older ISO of the same edition, so R2
-# holds only the newest release.
+# the release's SHA256SUMS files, uploads them with those files, then deletes the ISOs of the same edition that R2 no
+# longer needs. tools/release/r2_keep.py says which: the one just uploaded, those of the last two releases and the one
+# that the site's download button leads to stay. When the site does not answer, nothing is deleted and the run is red,
+# although the ISO is up.
 # build.yml does the same right after building, for each new tag.
 #
 # Secrets: R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (an R2 API token with Object Read & Write on
@@ -48,6 +50,12 @@ jobs:
           - edition: xfce
             checksums: SHA256SUMS-xfce
     steps:
+      # First: a checkout empties the folder.
+      - name: Take r2_keep.py from the repository
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/release
+
       - name: Take the ISO from the tag's build
         if: inputs.build_run != ''
         uses: actions/download-artifact@v5
@@ -83,13 +91,12 @@ jobs:
           grep "  ${iso}$" "${CHECKSUMS}" | sha256sum -c -
           echo "ISO=${iso}" >> "${GITHUB_ENV}"
 
-      - name: Upload to R2 and keep only this release
+      - name: Upload to R2
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           CHECKSUMS: ${{ matrix.checksums }}
-          EDITION: ${{ matrix.edition }}
         run: |
           set -euo pipefail
           endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
@@ -97,14 +104,26 @@ jobs:
             --content-type application/x-iso9660-image --content-disposition "attachment; filename=${ISO}"
           aws s3 cp "${CHECKSUMS}" "s3://${BUCKET}/${CHECKSUMS}" --endpoint-url "${endpoint}" --only-show-errors \
             --content-type "text/plain; charset=utf-8"
-          # The newest release only: an older ISO of this edition goes (SourceForge keeps every release).
-          aws s3api list-objects-v2 --bucket "${BUCKET}" --endpoint-url "${endpoint}" \
-              --query 'Contents[].Key' --output text | tr '\t' '\n' \
-            | { grep -E "^CaramOS-.*-${EDITION}-amd64\.iso$" || true; } | { grep -vxF "${ISO}" || true; } \
-            | while read -r old; do
-                echo "Deleting ${old}"
-                aws s3 rm "s3://${BUCKET}/${old}" --endpoint-url "${endpoint}" --only-show-errors
-              done
           size="$(stat -c %s "${ISO}")"
           echo "### ${ISO} on R2" >> "${GITHUB_STEP_SUMMARY}"
           echo "https://download.caramos.vietnamlinuxfamily.net/${ISO} (${size} bytes)" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Delete the ISOs that R2 no longer needs
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          EDITION: ${{ matrix.edition }}
+        run: |
+          set -euo pipefail
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          offered="$(curl -sI --retry 3 --max-time 20 -o /dev/null -w '%{redirect_url}' \
+            "https://caramos.vietnamlinuxfamily.net/tai/${EDITION}")" || offered=""
+          aws s3api list-objects-v2 --bucket "${BUCKET}" --endpoint-url "${endpoint}" \
+            --query 'Contents[].Key' --output text | tr '\t' '\n' > "${RUNNER_TEMP}/on-r2.txt"
+          python3 -I tools/release/r2_keep.py "${EDITION}" "${ISO}" --offered "${offered}" \
+            < "${RUNNER_TEMP}/on-r2.txt" > "${RUNNER_TEMP}/old.txt"
+          while read -r old; do
+            echo "Deleting ${old}"
+            aws s3 rm "s3://${BUCKET}/${old}" --endpoint-url "${endpoint}" --only-show-errors
+          done < "${RUNNER_TEMP}/old.txt"

@@ -50,11 +50,12 @@ def ota(root: Path, timeout: float = 600) -> Iterator[None]:
         path.parent.mkdir(parents=True)
         path.parent.chmod(0o755)
     try:
-        descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+        descriptor = os.open(path, os.O_RDWR | os.O_CREAT | os.O_EXCL, 0o644)
         os.fchmod(descriptor, 0o644)
         os.write(descriptor, MADE)
         os.fsync(descriptor)
     except FileExistsError:
+        # caramos-ota's own question about this lock does not follow a link, so one held through it would keep nobody away.
         descriptor = os.open(path, os.O_RDWR | os.O_NOFOLLOW)
     try:
         _wait(lambda: fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB), f"/{OTA_LOCK}", timeout)

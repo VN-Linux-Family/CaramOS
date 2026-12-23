@@ -3,6 +3,7 @@ apt waits for by itself (design 4.6; D-LOCK)."""
 
 from __future__ import annotations
 
+import errno
 import fcntl
 import io
 import os
@@ -99,6 +100,19 @@ class OtaLockTests(LocksCase):
             self.assertGreaterEqual(time.monotonic() - started, 1)
         with locks.ota(self.root, timeout=0):
             pass
+
+    def test_link_in_its_place_is_refused(self) -> None:
+        """caramos-ota does not go through a link when it asks for the lock, so one that is held through it keeps no
+        system update away."""
+        self.lock.parent.mkdir(parents=True)
+        for target in ("other", "nothing"):
+            self.lock.unlink(missing_ok=True)
+            self.lock.symlink_to(self.tmp / target)
+            (self.tmp / "other").touch()
+            with self.assertRaises(OSError) as raised, locks.ota(self.root, timeout=0):
+                self.assertTrue(auto_update.ota_busy(self.lock))
+            self.assertEqual(raised.exception.errno, errno.ELOOP)
+        self.assertFalse((self.tmp / "nothing").exists())
 
     def test_folder_as_caramos_ota_makes_it(self) -> None:
         previous = os.umask(0o077)

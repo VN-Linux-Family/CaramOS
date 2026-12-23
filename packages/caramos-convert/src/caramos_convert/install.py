@@ -9,12 +9,13 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import uuid
 from collections.abc import Callable
 from pathlib import Path
 
 from . import accounts, cut, locks, sources
-from .journal import CARAMOS_STAGE, EDITIONS, MINT_STAGE, Journal
+from .journal import CARAMOS_STAGE, EDITIONS, JOURNAL, MINT_STAGE, Journal
 from .journal import STATE as FOLDER
 from .journal import remove as remove_journal
 from .journal import write as write_journal
@@ -42,8 +43,12 @@ LEFTOVERS = (Path("/etc/caramos-release"), Path("/var/lib/caramos-ota/migrations
 ASIDE = {OWN, CARAMOS, STATE}
 # The states of dpkg in which a package has no files here.
 GONE = ("config-files", "not-installed")
-# A Mint can have these without being a CaramOS (support.sh).
-BY_THEMSELVES = ("caramos-convert", "caramos-app-center", "caramos-business", "caramos-ky-so")
+# A computer with one of these is a CaramOS, or half of one. Every other package of CaramOS a Mint can have by itself, as
+# support.sh sees it too: the App Center, or what stays when somebody removes a CaramOS and nothing else (caramos-gtk-trim,
+# caramos-artwork).
+MAKES_CARAMOS = re.compile(r"caramos-(?:ota|branding|settings-.+|desktop-.+)")
+# In the private cache: the names of the packages that begin() found, for the log.
+BEFORE = "packages-before"
 
 
 def begin(view: View, names: list[str], edition: str, root: Path, upgrade: dict | None = None) -> Journal:
@@ -64,6 +69,12 @@ def begin(view: View, names: list[str], edition: str, root: Path, upgrade: dict 
         items |= {path: MINT for path in MINT_LISTS if _there(root, path)}
     made = Journal(id=str(uuid.uuid4()), stage=CARAMOS_STAGE if upgrade is None else MINT_STAGE, edition=edition,
                    names=names, upgrade=upgrade, moves=sources.plan(root, list(items.items())))
+    # Not when the journal was lost: packages may have come since the first list.
+    if not os.path.lexists(root / JOURNAL):
+        there = [name for name in states if not _is_gone(states, name)]
+        (view.work / BEFORE).write_text("\n".join(there), encoding="utf-8")
+    # After a cut the stage goes on from the lists, the packages and the sources of the view, which nobody has synced.
+    os.sync()
     write_journal(root, made)
     return made
 
@@ -73,7 +84,8 @@ def stage_caramos(view: View, journal: Journal, root: Path, progress: Callable[[
     install and 100; a second try begins at 0 again. The result:
 
     converted      the packages are there. The journal stays, for the stage `finish`
-    undone         nothing of CaramOS came, and the computer has its files back. The journal is gone
+    undone         the computer is no CaramOS and has its files back. The journal is gone. Packages that came with the
+                   install stay (fcitx5, Lotus, vlc): to take packages away is the greater risk
     upgraded-only  the same on a computer that Mint's own upgrade has brought to 22.3, which it stays
     half           packages of CaramOS are there, but not everything. The journal stays: call this again
     """
@@ -84,9 +96,9 @@ def stage_caramos(view: View, journal: Journal, root: Path, progress: Callable[[
         write_journal(root, journal)
         sources.move(root, journal, ASIDE)
         accounts.write(root, journal.id)
-        if _install(view, journal.names, root, progress):
+        if _install(view, journal, root, progress):
             return "converted" if _bring_missing(view, root) and _mark(view, journal.edition, root) else "half"
-    except OSError:
+    except (OSError, ViewError):
         log.exception("the install stopped")
     return _undo(view, journal, root)
 
@@ -130,15 +142,22 @@ def _begin_again(view: View, broken: Journal, root: Path) -> bool:
     return True
 
 
-def _install(view: View, names: list[str], root: Path, progress: Callable[[int, int], None]) -> bool:
+def _install(view: View, journal: Journal, root: Path, progress: Callable[[int, int], None]) -> bool:
     """Twice at most. The repair after the second time is for the packages of Ubuntu and Mint that came: they stay."""
+    # apt marks at once as "manual" what it gets by name. _mark() comes too late for a computer that stays half: there an
+    # autoremove, which caramos-ota runs by itself, would take these away.
+    names = [*journal.names, *_by_name(journal.edition)]
     for _ in range(2):
         cut.point("before-apt", root)
         done = _apt(view, names, bar=lambda percent: progress(percent, 100))
         cut.point("after-apt", root)
         if done:
             return True
-        repair(view, root)
+        if repair(view, root):
+            # apt also fails when a program of the person does after the install (DPkg::Post-Invoke), and does so each time.
+            states = view.states()
+            if all(states.get(name, ("", ""))[1] == "installed" for name in names):
+                return True
     return False
 
 
@@ -155,18 +174,23 @@ def _bring_missing(view: View, root: Path) -> bool:
     if not owners:
         return True
     cut.point("before-reinstall", root)
-    _apt(view, owners, "--reinstall", "-o", "DPkg::Options::=--force-confmiss")
+    if not _apt(view, owners, "--reinstall", "-o", "DPkg::Options::=--force-confmiss") and not repair(view, root):
+        return False
     missing = [str(path) for path in OUR_FILES if not _there(root, path)]
     if missing:
         log.error("still not there: %s", ", ".join(missing))
     return not missing
 
 
+def _by_name(edition: str) -> list[str]:
+    """CaramOS's packages that stay when the desktop package goes one day, as if the person had installed each by name."""
+    return ["caramos-settings-common", f"caramos-settings-{edition}", "caramos-branding", "caramos-ota"]
+
+
 def _mark(view: View, edition: str, root: Path) -> bool:
-    """As if the person had installed them by name: they stay when the desktop package goes one day."""
-    names = ["caramos-settings-common", f"caramos-settings-{edition}", "caramos-branding", "caramos-ota"]
+    """At the end, whatever way the packages came."""
     cut.point("marked-manual", root)
-    command = ["apt-mark", "-c", str(view.work / "apt.conf"), "manual", *names]
+    command = ["apt-mark", "-c", str(view.work / "apt.conf"), "manual", *_by_name(edition)]
     return locks.run(command, view.environment()).returncode == 0
 
 
@@ -174,8 +198,9 @@ def _undo(view: View, journal: Journal, root: Path) -> str:
     """Take the stage back, unless a package of CaramOS is there: then the sources that it brought have to stay."""
     try:
         states = view.states()
-        if any(name.startswith("caramos-") and name not in BY_THEMSELVES and not _is_gone(states, name) for name in states):
+        if any(MAKES_CARAMOS.fullmatch(name) and not _is_gone(states, name) for name in states):
             return "half"
+        _log_what_stays(view, states)
         sources.put_back(root, journal, ASIDE)
         cut.point("put-back", root)
         accounts.remove(root, journal.id)
@@ -189,6 +214,17 @@ def _undo(view: View, journal: Journal, root: Path) -> str:
         log.exception("the way back stopped")
         return "half"
     return "undone" if journal.upgrade is None else "upgraded-only"
+
+
+def _log_what_stays(view: View, states: dict[str, tuple[str, str]]) -> None:
+    """The packages that came since begin()."""
+    try:
+        before = (view.work / BEFORE).read_text(encoding="utf-8").split()
+    except (OSError, ValueError) as error:
+        log.warning("nobody knows which packages came: %s", error)
+        return
+    came = sorted(name for name in states if name not in before and not _is_gone(states, name))
+    log.info("these packages came and stay: %s", " ".join(came) or "none")
 
 
 def _is_gone(states: dict[str, tuple[str, str]], name: str) -> bool:

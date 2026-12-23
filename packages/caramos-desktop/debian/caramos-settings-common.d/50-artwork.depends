@@ -1,0 +1,3 @@
+# Used by caramos-branding, not here. Every condition of the set on caramos-artwork and caramos-ota also stands in this
+# package, which all the others need: README.md, "What a package needs from caramos-ota or caramos-artwork".
+caramos-artwork (>= 0.1)

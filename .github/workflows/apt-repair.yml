@@ -2,6 +2,7 @@
 # the CaramOS packages whole again, and can always install caramos-ota's own next version
 # (packages/caramos-desktop/tests/test_apt_repair.py). `make test` in pr-checks.yml runs seven of these states for every
 # pull request; all of them (about 45) run only when something that they test changes, and by hand before a release.
+# And what computers get while only a part of a release is on the PPA (tests/test_half_release.py), which runs only here.
 name: apt repair
 
 on:
@@ -11,11 +12,15 @@ on:
       - .github/workflows/apt-repair.yml
       - packages/caramos-desktop/Makefile   # make test-debs
       - packages/caramos-desktop/debian/control
+      - packages/caramos-desktop/debian/rules
+      - packages/caramos-desktop/debian/*.d/*.depends
       - packages/caramos-desktop/lib/**
+      - packages/caramos-desktop/tools/maintscripts.py   # makes the Depends from debian/*.d
       - packages/caramos-desktop/tests/apt_root.py
       - packages/caramos-desktop/tests/fakepkg.py
       - packages/caramos-desktop/tests/harness.py
       - packages/caramos-desktop/tests/test_apt_repair.py
+      - packages/caramos-desktop/tests/test_half_release.py
       - packages/caramos-ota/debian/control
       - packages/caramos-ota/debian/install
       - packages/caramos-ota/tests/fake_landing.py
@@ -35,11 +40,15 @@ on:
       - .github/workflows/apt-repair.yml
       - packages/caramos-desktop/Makefile
       - packages/caramos-desktop/debian/control
+      - packages/caramos-desktop/debian/rules
+      - packages/caramos-desktop/debian/*.d/*.depends
       - packages/caramos-desktop/lib/**
+      - packages/caramos-desktop/tools/maintscripts.py   # makes the Depends from debian/*.d
       - packages/caramos-desktop/tests/apt_root.py
       - packages/caramos-desktop/tests/fakepkg.py
       - packages/caramos-desktop/tests/harness.py
       - packages/caramos-desktop/tests/test_apt_repair.py
+      - packages/caramos-desktop/tests/test_half_release.py
       - packages/caramos-ota/debian/control
       - packages/caramos-ota/debian/install
       - packages/caramos-ota/tests/fake_landing.py
@@ -67,7 +76,7 @@ jobs:
   states:
     name: real apt after a power cut, all cases
     runs-on: ubuntu-24.04
-    # The build and the cases together need about 6 minutes of processor time, one after the other; a call that hangs
+    # The build and the cases together need about 10 minutes of processor time, one after the other; a call that hangs
     # must not hold the job for 6 hours.
     timeout-minutes: 45
     steps:
@@ -94,7 +103,7 @@ jobs:
         run: |
           CARAMOS_OTA_DEB=$(printf '%s\n' ../dist/ota/caramos-ota_*_all.deb)
           export CARAMOS_OTA_DEB
-          python3 -B -m unittest -v test_apt_repair 2>&1 | tee "$RUNNER_TEMP/apt-repair.log"
+          python3 -B -m unittest -v test_apt_repair test_half_release 2>&1 | tee "$RUNNER_TEMP/apt-repair.log"
           if ! grep -qx OK "$RUNNER_TEMP/apt-repair.log"; then
             echo '::error::a case was skipped: all of them have to run here'
             exit 1

@@ -78,10 +78,16 @@ Người dùng đồng ý rồi thì máy mới bắt đầu đổi. Mất đi�
   là file của CaramOS.
 - `accounts.py` ghi `/var/lib/caramos/accounts.json`: những tài khoản có từ trước, để lần đăng nhập tới mỗi tài khoản được
   đổi sang giao diện CaramOS. File phải có trước khi cài gói.
-- `install.py` làm cả bước này: cất file, ghi tài khoản, cài gói. Lỗi thì sửa rồi thử thêm một lần. Vẫn không được mà chưa
-  có gói nào của CaramOS thì trả máy về như cũ; đã có gói rồi thì giữ nhật ký để lần sau làm tiếp. Danh sách kho của bản
-  Mint cũ (máy phải lên 22.3 trước) không bao giờ được trả lại, vì máy 22.3 dùng danh sách đó sẽ hết nhận bản cập nhật mà
-  không báo lỗi gì.
+- `install.py` làm cả bước này: cất file, ghi tài khoản, cài gói. Lỗi thì sửa rồi thử thêm một lần. Vẫn không được mà máy
+  chưa có `caramos-ota`, `caramos-branding`, `caramos-settings-…` hay `caramos-desktop-…` nào thì kết quả là `undone`: mọi
+  file đã cất được trả về chỗ cũ, giống từng byte. Có một trong các gói đó rồi thì là `half`: giữ nhật ký để lần sau làm
+  tiếp. Các gói `caramos-…` khác không tính, vì một máy Mint có thể có sẵn, như App Center, hay `caramos-gtk-trim` còn lại
+  sau khi gỡ CaramOS 1.6.
+- **`undone` không có nghĩa là máy chưa đổi gì.** Gói của Ubuntu và của các kho khác đã vào máy trong lần cài đó thì ở lại:
+  `dconf-cli`, `fcitx5`, Lotus, `vlc`… Tự gỡ gói đi rủi ro hơn nhiều so với để lại. File log `/var/log/caramos-convert.log`
+  có một dòng `these packages came and stay` ghi tên từng gói.
+- Danh sách kho của bản Mint cũ (máy phải lên 22.3 trước) không bao giờ được trả lại, vì máy 22.3 dùng danh sách đó sẽ hết
+  nhận bản cập nhật mà không báo lỗi gì.
 - `locks.py` giữ khóa của `caramos-ota` để trung tâm cập nhật không chen vào giữa chừng, và là chỗ duy nhất gọi `dpkg`
   trực tiếp: `dpkg` không tự chờ khi chương trình khác đang cài, còn apt thì có.
 - `cut.py` đặt tên cho từng điểm ngay trước một lần ghi. Test cho tiến trình chết ở mọi điểm, chạy lại, rồi so với máy

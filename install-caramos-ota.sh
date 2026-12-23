@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Chỉ dành cho máy CaramOS cũ (1.0.1) chưa có Trung tâm cập nhật. Đừng chạy trên Linux Mint: máy Mint muốn thành CaramOS
+# thì dùng gói caramos-convert, và gói đó từ chối máy đã chạy file này.
 set -euo pipefail
 
 PPA_URL="https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu"

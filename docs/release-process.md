@@ -27,6 +27,7 @@ Những việc này chỉ làm khi bản phát hành có chúng, và làm giốn
 - **App Center.** Repo riêng, có version riêng, phát hành bằng `make -C packages/caramos-app-center release VERSION=y` rồi push tag (AGENTS.md, mục App Center). App Center tới mọi máy qua lần kiểm OTA hằng ngày, nên một bản App Center mới cũng đi kèm một số CaramOS `x.y.z.n` và ghi chú như một bản sửa nóng.
 - **Các gói khác trên PPA** (plugin Xfce, caramos-business, các gói dựng lại `+caramos`). Gói nào bản caramos-ota mới cần thì phải lên PPA và ở trạng thái Published trước caramos-ota. Từ GĐ4a, lệnh tăng số phiên bản ghi số của các gói này vào danh sách gói của bản phát hành (thiết kế 4.1.3).
   - `caramos-artwork` (từ 1.7.0) cũng là một gói như vậy. Gói này chứa bộ icon, font, con trỏ và theme, có nguồn riêng ở `packages/caramos-artwork` và số phiên bản riêng. Chỉ tải nó lên khi nội dung của nó đổi, để mỗi bản CaramOS mới không bắt máy người dùng ghi lại hơn 46.000 file nhỏ. Lần nào có tải lên thì nó phải Published trước `caramos-desktop`, vì `caramos-branding` không cài được khi thiếu nó.
+- **`caramos-convert`** (từ 1.7.0) là gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA. Cách phát hành riêng của nó nằm ở [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint).
 - **Không bao giờ đổi tên hiển thị của PPA trên Launchpad.** Máy ở bản cũ hơn 1.7.0 sẽ báo lỗi mỗi lần `apt-get update` và thôi nhận mọi bản cập nhật, kể cả bản sửa, cho tới khi có người gõ lệnh đồng ý trên từng máy. Lỡ đổi thì đặt lại đúng tên cũ.
 
 ## 1.6.x: hook cộng migration
@@ -294,3 +295,72 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
 - Con số 14 là của danh sách sau bàn giao. Từ 1.7.0 tới khi bàn giao đạt 100%, mỗi thay đổi còn thêm bước viết migration đánh dấu, nên trong khoảng đó 1.7.x có 15 bước.
 
 Thời gian đo được ở lần chạy thử một bản phát hành giả (M1 mục 4), với bản thử `caramos-desktop` tải lên PPA chính (anh quyết 20/12: chưa tạo PPA thử), ghi ở [qa-runs/phase-1.md](caramos-1.7-packages/qa-runs/phase-1.md) (#262).
+
+## caramos-convert: file `.deb` cho máy Linux Mint
+
+`caramos-convert` biến máy đang chạy Linux Mint 22.x thành CaramOS mà không cần cài lại. Người dùng tải một file từ trang CaramOS rồi mở lên. Gói này **không bao giờ lên PPA**: máy Mint chưa có PPA của CaramOS, nên để ở đó không ai thấy. Gói làm gì trên máy: [README của gói](../packages/caramos-convert/README.md).
+
+**Khi nào được đưa ra.** Phải đủ cả bốn điều, chưa đủ thì không đưa file hay trang nào lên:
+- cổng GĐ3 đã đạt và đã ghi lại ([qa.md](caramos-1.7-packages/qa.md), mục 6);
+- CaramOS 1.7.0 đã Published trên PPA chính, vì máy Mint tải các gói từ đó;
+- chính file sắp phát đã chuyển xong một máy Mint 22.3 Cinnamon, với PPA chính chứ không phải PPA thử;
+- chủ dự án đồng ý.
+
+### Dựng file
+
+1. **Đóng số trước khi gắn tag.** Trong PR phát hành, đổi `UNRELEASED` ở đầu `packages/caramos-convert/debian/changelog` thành `noble`. Không công cụ nào nhắc việc này: `prepare-release` và `tag-release` bỏ qua gói, vì nó không lên PPA.
+
+2. **Dựng từ một clone sạch của tag.** `make deb` chép cả thư mục đang làm việc, nên dựng ở chỗ đang sửa dở thì file chưa commit cũng lọt vào gói. Cần Docker, mất vài phút:
+
+   ```bash
+   git clone --depth 1 --branch v1.7.0 https://github.com/VN-Linux-Family/CaramOS.git caramos-v1.7.0
+   cd caramos-v1.7.0
+   make -C packages/caramos-convert deb
+   cd packages/caramos-convert/build
+   sha256sum caramos-convert_<số phiên bản>_all.deb
+   ```
+
+   Chỉ phát đúng một file, `caramos-convert_<số phiên bản>_all.deb`; các file khác trong `build/` thì bỏ. Dựng một lần, thử trên máy Mint bằng file đó, rồi đưa chính file đó lên. Đừng dựng lại sau khi đã thử: công cụ dựng của Ubuntu có thể vừa đổi, và mã SHA-256 không còn khớp.
+
+3. **Đưa file và trang lên,** khi đã đủ bốn điều ở trên. File nằm ở đâu là việc của trang CaramOS (R2, như ISO). Xong thì tải file về lại từ địa chỉ công khai, chạy `sha256sum`, và so với mã ở bước 2 và mã ghi trên trang. Cả ba phải giống nhau.
+
+### Lệnh cho người dùng terminal
+
+Trang ghi đúng ba dòng, để người đọc thấy máy mình sắp làm gì:
+
+```bash
+wget <địa chỉ của file>
+sha256sum caramos-convert_<số phiên bản>_all.deb
+sudo apt install ./caramos-convert_<số phiên bản>_all.deb
+```
+
+Không bao giờ viết kiểu `curl … | sudo bash`: người dùng không xem được thứ sắp chạy bằng quyền root, cũng không so được mã SHA-256.
+
+`install-caramos-ota.sh` ở đầu repo **không** dùng cho máy Mint, chỉ dành cho máy CaramOS cũ. Máy Mint đã chạy file đó thì `caramos-convert` từ chối.
+
+### Khi nào phải ra bản mới
+
+- **Mint có bản 22.x mới.** File cũ từ chối bản đó và bảo người dùng xem trang đã có gói mới hơn chưa. README của gói ghi rõ phải sửa những chỗ nào.
+- **Khóa hay địa chỉ của PPA CaramOS đổi, hoặc của kho Lotus đổi.** File cũ mang khóa cũ nên không đọc được kho nữa. Gỡ file cũ khỏi trang ngay, đừng chờ bản mới.
+- **Sửa lỗi của chính gói.**
+
+CaramOS ra bản mới mà không có gì ở trên thì để nguyên file: nó luôn cài bản CaramOS mới nhất trên PPA.
+
+Bản mới có số riêng trong changelog của gói, dựng từ tag của bản CaramOS chứa nó, và đi lại đủ ba bước trên. Trang chỉ để một file, bản mới thay bản cũ.
+
+### Trang CaramOS phải có gì
+
+Trang tên "Đang dùng Linux Mint?". Trang này làm ở repo landing, không làm ở đây. **Chưa có lời đồng ý của chủ dự án thì không trang nào khác dẫn tới nó.**
+
+- **Máy nào chuyển được:** Linux Mint 22, 22.1, 22.2, 22.3, bản Cinnamon hoặc Xfce. Máy nào không, vì sao, và nên làm gì: theo bảng trong README của gói. Phần này phải đủ, vì khi gói từ chối, thông báo nói lý do chỉ hiện khoảng 5 giây; sau đó người dùng phải tìm trong khay thông báo hoặc bấm "Chi tiết" ở cửa sổ cài gói.
+- **Cần tải bao nhiêu, cần trống bao nhiêu:** lấy số đo trên máy thật ở GĐ3. Ghi riêng cho Mint 22, 22.1 và 22.2, vì các máy này phải lên 22.3 trước nên tải nhiều hơn hẳn.
+- **File, mã SHA-256 của nó, và ba dòng lệnh ở trên.** Người mở file bằng chuột sẽ gặp Captain, riêng Mint 22 là GDebi. Người cài qua ssh thì gõ thêm `sudo caramos-convert` để được hỏi ngay trong terminal.
+- **Nguyên văn hướng dẫn quay lại Linux Mint,** cả tiếng Việt lẫn tiếng Anh. Người có máy không lên màn hình chính, hay đã khôi phục bản sao Timeshift, không còn file nào trên máy để đọc. Đừng chép thẳng `data/cach-quay-lai.txt`, vì đó là bản mẫu, còn các dòng đánh dấu như `@MOVES@`. Lấy chữ bằng lệnh này, chạy trong clone ở bước 2:
+
+  ```bash
+  PYTHONPATH=packages/caramos-convert/src python3 -B -c 'from caramos_convert import way_back; print(way_back.text([]), end="")'
+  ```
+
+  Chữ này không có bước trả lại kho phần mềm riêng của từng máy. Trang thêm một câu ở cách 3: nếu máy còn file `/var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt` thì làm theo file đó, vì lệnh cho đúng máy của bạn nằm trong đó.
+
+App Center không phải làm gì: máy Mint không có App Center, còn trên CaramOS thì gói bị từ chối. caramos-ota cũng không phải làm thêm gì.

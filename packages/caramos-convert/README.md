@@ -170,3 +170,10 @@ Những điều dễ sai khi sửa phần này:
 
 Gói **không bao giờ** đưa lên PPA: máy Linux Mint chưa có PPA của CaramOS nên không ai thấy gói ở đó. Vì vậy Makefile
 không có `make source` và `make upload`.
+
+## Đưa tới người dùng
+
+Người dùng tải file `caramos-convert_<số phiên bản>_all.deb` từ trang CaramOS. Khi nào được đưa ra, dựng file từ đâu, trang
+phải ghi gì và khi nào phải ra bản mới: mục cuối của
+[docs/release-process.md](../../docs/release-process.md#caramos-convert-file-deb-cho-máy-linux-mint). Chưa có lời đồng ý
+của chủ dự án thì không đưa file này ra ngoài.

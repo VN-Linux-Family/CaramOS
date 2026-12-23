@@ -21,8 +21,13 @@ DESKTOP = PACKAGES / "caramos-desktop"
 # Last, so that no name of these folders hides one of tools/qa.
 sys.path += [str(DESKTOP / "tools"), str(PACKAGES / "caramos-ota/usr/share/caramos-ota/customize")]
 
-import apply  # noqa: E402
 import spices  # noqa: E402
+
+# No bytecode beside the app: the package would ship it (packages/caramos-ota/tests/test_customize_packaging.py).
+write, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+import apply  # noqa: E402
+
+sys.dont_write_bytecode = write
 
 SOURCE = DESKTOP / "vendor/spices"
 UUID = "Cinnamenu@json"

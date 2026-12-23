@@ -610,6 +610,7 @@ class Computer:
             mock.patch("caramos_ota_update.boot_guard.BootGuard"),
             mock.patch.object(apt, "DPKG_UPDATES", root / "var/lib/dpkg/updates"),
             mock.patch.object(auto_update, "HANDOVER_BEGUN", state / "handover-begun"),
+            mock.patch.object(auto_update, "BOOT_REPAIR", state / "boot-repair-begun"),
             mock.patch.object(auto_update, "REBOOT_REQUIRED", self.run_folder / "reboot-required"),
             mock.patch.object(auto_update, "PROC_CMDLINE", root / "proc/cmdline"),
             mock.patch.object(auto_update, "PROC_MOUNTS", root / "proc/mounts"),
@@ -718,8 +719,7 @@ class Computer:
                         mock.patch.object(auto_update, "system_language", return_value="vi"),
                         mock.patch.object(auto_update, "RESULT_FILE", state / "auto-update.json"),
                         mock.patch.object(auto_update, "BOOT_FLAG", state / "boot-update-pending"),
-                        mock.patch.object(auto_update, "BOOT_GAVE_UP", state / "boot-update-gave-up"),
-                        mock.patch.object(auto_update, "BOOT_REPAIR", state / "boot-repair-begun")):
+                        mock.patch.object(auto_update, "BOOT_GAVE_UP", state / "boot-update-gave-up")):
                     stack.enter_context(patch)
                 return auto_update.boot_run() if at_start else auto_update.run()
 
@@ -1978,6 +1978,21 @@ class RecordTests(StepTestCase):
         self.assertFalse(computer.begun)
         self.assertEqual([], [args for args in computer.commands if args[0].startswith("apt")])
         self.assert_done(computer)
+
+    def test_the_note_of_a_repair_that_hung_goes_with_the_record(self) -> None:
+        # Seen on a real machine (qa-runs/phase-4b-rest.md, N2): no start looks at it once the handover is done, so
+        # nothing else would delete it.
+        for by_hand in (False, True):
+            with self.subTest(by_hand=by_hand):
+                computer = self.prepared()
+                self.cut_at(computer, "before handover-done", at_start=True)
+                note = computer.state / "boot-repair-begun"
+                note.write_text(json.dumps({"engine": auto_update.TOOL_VERSION}), encoding="utf-8")
+                computer.dead = False
+                self.assertEqual(EXIT_OK, computer.update(manual=True) if by_hand else computer.update(at_start=True),
+                                 computer.output)
+                self.assert_done(computer)
+                self.assertFalse(note.exists())
 
     def cut_at(self, computer: Computer, point: str, **how: bool) -> None:
         real = computer.point

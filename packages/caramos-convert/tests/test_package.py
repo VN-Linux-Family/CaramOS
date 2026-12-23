@@ -229,6 +229,8 @@ class InstallTests(PackageCase):
                                              "fcitx5-lotus.list", "fcitx5-lotus.gpg")),
                 "/usr/lib/caramos-convert/engine",
                 "/usr/lib/caramos-convert/support.sh",
+                *(f"/usr/lib/python3/dist-packages/caramos_convert/{path.name}"
+                  for path in (PACKAGE_DIR / "src/caramos_convert").glob("*.py")),
                 f"/usr/lib/systemd/system/{UNIT}",
                 f"/usr/share/lintian/overrides/{NAME}",
             ]),

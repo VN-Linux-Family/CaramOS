@@ -6,8 +6,9 @@
 Description=CaramOS system updates
 After=network-online.target
 Wants=network-online.target
-# APT or dpkg busy (exit code 75): tried again 15 minutes later, at most 4 more times; then the next day's timer
-# tries again.
+# APT or dpkg busy, or another program holds the CaramOS update lock (exit code 75): an update of CaramOS, or
+# caramos-convert while it turns a Linux Mint into CaramOS. Tried again 15 minutes later, at most 4 more times; then
+# the next day's timer tries again.
 StartLimitIntervalSec=2h
 StartLimitBurst=5
 

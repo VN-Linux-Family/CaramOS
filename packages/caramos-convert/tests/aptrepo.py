@@ -91,7 +91,7 @@ for line in sys.stdin:
 
 
 @functools.cache
-def _workshop() -> Path:
+def workshop() -> Path:
     """One folder for all tests of this process, for what is slow to make and always the same."""
     folder = Path(tempfile.mkdtemp(prefix="caramos-convert-repo-"))
     atexit.register(shutil.rmtree, folder, ignore_errors=True)
@@ -100,13 +100,13 @@ def _workshop() -> Path:
 
 @functools.cache
 def _deb(name: str, version: str, depends: str) -> Path:
-    return make_deb(_workshop(), name, {f"/usr/share/qa/{name}": f"{name} {version}\n"}, version=version, depends=depends)
+    return make_deb(workshop(), name, {f"/usr/share/qa/{name}": f"{name} {version}\n"}, version=version, depends=depends)
 
 
 @functools.cache
 def signing_key() -> Path:
     """The public key that signs the repositories of CaramOS and Lotus; its folder is a GNUPGHOME with the secret one."""
-    home = _workshop() / "gpg"
+    home = workshop() / "gpg"
     home.mkdir(mode=0o700)
     atexit.register(subprocess.run, ["gpgconf", "--homedir", str(home), "--kill", "all"], capture_output=True)
     _gpg(home, "--passphrase", "", "--quick-gen-key", "Test <test@example.org>", "ed25519", "sign", "never")
@@ -128,9 +128,10 @@ class Repository:
         self.stanzas: dict[tuple[str, str], str] = {}
 
     def add(self, name: str, version: str = "1", *, depends: str = "", recommends: str = "", kib: int = 1,
-            fields: str = "") -> None:
-        """A package, also a newer version of one that is there. `kib` is the installed size that apt is told."""
-        deb = _deb(name, version, depends)
+            fields: str = "", deb: Path | None = None) -> None:
+        """A package, also a newer version of one that is there. `kib` is the installed size that apt is told, `deb` a file
+        that somebody else made, with the same name, version and depends."""
+        deb = deb or _deb(name, version, depends)
         pool = self.folder / "pool"
         pool.mkdir(parents=True, exist_ok=True)
         shutil.copy(deb, pool / f"{name}_{version}_all.deb")

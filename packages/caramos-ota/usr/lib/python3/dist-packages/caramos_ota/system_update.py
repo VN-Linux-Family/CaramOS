@@ -33,8 +33,10 @@ The kernel
     notifier. Nothing here restarts the computer.
 
 Busy
-    APT or dpkg kept its lock longer than the lock timeout: exit code 75 (EXIT_RETRY), and the unit tries again 15
-    minutes later, as it does for automatic updates.
+    APT or dpkg kept its lock longer than the lock timeout, or somebody holds the CaramOS update lock (an update of
+    CaramOS, or the conversion of a Linux Mint computer, which installs packages in several steps): exit code 75
+    (EXIT_RETRY), and the unit tries again 15 minutes later, as it does for automatic updates. This run only asks for
+    that lock: it takes up to two hours, and the Update Center would be shut for as long.
 """
 
 from __future__ import annotations
@@ -62,7 +64,7 @@ STATE_FILE = STATE_DIR / "system-update.json"
 NOTICE_FILE = STATE_DIR / "reboot-required-notice"
 POWER_SUPPLY = Path("/sys/class/power_supply")
 
-# The unit's RestartForceExitStatus (as in auto_update): APT or dpkg was busy, try again a little later.
+# The unit's RestartForceExitStatus (as in auto_update): APT, dpkg or another CaramOS update was busy, try again later.
 EXIT_RETRY = 75
 APT_FAILED = 100   # apt-get's exit code for any error: a conflict, a broken package, a lock it could not take
 CLEANUP_DAYS = 7
@@ -484,6 +486,9 @@ def run() -> int:
         log_info(f"System update skipped: {why}")
         print(f"System update skipped: {why}")
         return EXIT_OK
+    if auto_update.ota_busy():
+        log_info("System update waits: another program holds the CaramOS update lock; trying again in 15 minutes")
+        return EXIT_RETRY
     # Shutting down now (systemctl sends SIGTERM to this process only, KillMode=mixed): the install finishes first,
     # within the unit's TimeoutStopSec, as an interrupted dpkg would break later updates.
     previous = signal.signal(signal.SIGTERM, lambda *_args: log_warn("System update: asked to stop; finishing first"))

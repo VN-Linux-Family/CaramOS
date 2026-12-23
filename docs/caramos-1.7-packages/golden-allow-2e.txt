@@ -126,8 +126,8 @@ files:/usr/share/caramos-ota/lab/caramos-lab-veyon-check  # #478: root's program
 files:/usr/share/caramos-ota/look-system/caramos-look-system-helper  # #478: root's program writes no Python byte code
 files:/usr/share/caramos-ota/driver-check/caramos_driver_check/app.py  # #469: does not open between the conversion of a Mint computer and its restart
 files:/usr/share/caramos-ota/look-system/caramos-look-login  # #469: waits between the conversion of a Mint computer and its restart
-files:/usr/share/caramos-ota/customize/customize.py  # of the package caramos-ota (4e779c41): CaramOS Looks leaves an Xfce installed beside Cinnamon alone
-files:/usr/share/caramos-ota/customize/en.json  # of the package caramos-ota (4e779c41): CaramOS Looks leaves an Xfce installed beside Cinnamon alone
+files:/usr/share/caramos-ota/customize/customize.py  # #480: CaramOS Looks leaves an Xfce installed beside Cinnamon alone
+files:/usr/share/caramos-ota/customize/en.json  # #480: CaramOS Looks leaves an Xfce installed beside Cinnamon alone
 files:/etc/X11/Xsession.d/97caramos-look-refresh  # #479: an account of CaramOS's look starts from Mint's desktop after a purge on Cinnamon
 files:/etc/xdg/autostart/org.fcitx.Fcitx5.desktop  # #469: starts Fcitx by CaramOS's program, as the other entry does
 

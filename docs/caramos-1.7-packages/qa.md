@@ -880,6 +880,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-ISO-05** (P0 · VM · GĐ2) Trình cài đặt.
   - Mong đợi: hiện tên CaramOS (không phải Linux Mint), slideshow của CaramOS, gõ được tiếng Việt, bấm Thoát không crash.
   - Thêm ngày 23/12/2026: trên desktop live, trước khi mở trình cài đặt, gõ được tiếng Việt trong Firefox và trình soạn thảo. Mục khởi động "CaramOS (English)": desktop live và slideshow bằng tiếng Anh, mới vào thì chưa bật gõ tiếng Việt; máy cài xong bằng tiếng Anh, tài khoản tạo sau cũng chưa bật, và người dùng bật lên thì lần đăng nhập sau vẫn bật.
+  - Thêm ngày 24/12/2026: cài bằng tiếng Việt, có mạng và không có mạng, thì Firefox trên máy vừa cài nói tiếng Việt từ lần mở đầu; phiên dùng thử tiếng Việt cũng vậy.
 - **TC-ISO-06** (P1 · CI · GĐ2) Thông số ISO.
   - Mong đợi: khối squashfs là 128K. Có `vi_VN` biên dịch sẵn. `filesystem.manifest-remove` có trình cài đặt. Các app Mint bị gỡ không có trong ISO. `casper/filesystem.manifest` được dựng lại từ image: có `caramos-ota` và `caramos-desktop-<bản>`, không có `rhythmbox` hay `thunderbird` (so đúng cả tên gói: `thunderbird-locale-*` vẫn còn, trình cài đặt sẽ gỡ). `filesystem.size` khớp với image. Không gói nào CaramOS cần nằm trong `filesystem.manifest-remove` (23/12/2026).
 - **TC-ISO-07** (P1 · CI · GĐ2) Kích thước ISO không tăng quá 3% so với ISO 1.6.0 đã phát hành, Cinnamon so với Cinnamon, Xfce so với Xfce (23/12/2026).

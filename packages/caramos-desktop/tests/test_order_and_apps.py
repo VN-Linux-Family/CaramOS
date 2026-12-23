@@ -32,6 +32,9 @@ FRONTENDS = (
 )
 # Where the apps of 20261012120000, 20261117100100 and 20261124130000 come from (they have no list in config/).
 EXTRA_APPS = ("hw-probe", "xclip", "fastfetch")
+# The same for Xfce: CaramOS Looks' "Hot corner" shows every window with it. In 1.6.0 only xfce4-caramos-plugin
+# recommends it.
+XFCE_EXTRA_APPS = ("xfdashboard",)
 NAME_RE = re.compile(r"\s*([a-z0-9][a-z0-9.+-]*)")
 CONFIGURE_RE = re.compile(r" configure ([^\s:]+)(?::\w+)? ")
 
@@ -107,7 +110,7 @@ class AppTests(unittest.TestCase):
     def apps(self, edition: str) -> set[str]:
         names = set(lines_of(CONFIG / "packages.txt")) | set(EXTRA_APPS)
         if edition == "Xfce":
-            names |= set(lines_of(CONFIG / "packages-xfce.txt"))
+            names |= set(lines_of(CONFIG / "packages-xfce.txt")) | set(XFCE_EXTRA_APPS)
         return names
 
     def test_apps_are_recommended(self) -> None:
@@ -119,7 +122,7 @@ class AppTests(unittest.TestCase):
                 self.assertEqual(self.apps(edition) - recommends, set(), "missing from Recommends")
                 self.assertEqual(self.apps(edition) & depends, set(), "an app in Depends")
         # The Xfce apps are not for Cinnamon (Nemo and xcape are Mint's own there, or not wanted).
-        xfce_only = set(lines_of(CONFIG / "packages-xfce.txt")) - set(lines_of(CONFIG / "packages.txt"))
+        xfce_only = self.apps("Xfce") - self.apps("Cinnamon")
         cinnamon = names_in(field(found["caramos-desktop-cinnamon"], "Recommends"))
         self.assertEqual(xfce_only & cinnamon, set())
 

@@ -25,7 +25,7 @@ from unittest import mock
 
 import fakepkg
 from fakepkg import LIB, Content, composed_deb, failpoints, make_deb
-from harness import ADMINDIR, KILLED, SKELETON, UNATTENDED, FakeRoot, require_tools
+from harness import ADMINDIR, KILLED, SKELETON, UNATTENDED, FakeRoot, pool_workers, require_tools
 
 HIDDEN = "/usr/share/x/a.conf"
 TOOL = "/usr/bin/tool"
@@ -1333,7 +1333,7 @@ class KilledAnywhereTests(DivertCase):
                 ways = self.ways(scenes[0], debs[newest], clean() if clean else self.machine(old=False))
         whole = self.uncut(scenes[0])
         folder = self.folder("sweep")
-        workers = len(os.sched_getaffinity(0))
+        workers = pool_workers()
         problems = []
         with ProcessPoolExecutor(workers) as pool:
             reached: list[Cut] = []

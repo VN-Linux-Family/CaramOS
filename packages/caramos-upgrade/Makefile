@@ -14,13 +14,14 @@ CONVERT := $(abspath $(CURDIR)/../caramos-convert)
 DESKTOP := $(abspath $(CURDIR)/../caramos-desktop)
 TEST_FILE_TIMEOUT ?= 600
 
-.PHONY: help tree test-deb test deb check-mint-data clean
+.PHONY: help tree source test-deb test deb check-mint-data clean
 
 help:
 	@printf '%s\n' 'caramos-upgrade: takes a CaramOS 1.x computer to CaramOS 2.x' '' \
 	  '  make test             Build the .deb on this machine, then run tests/ (needs the two packages beside it)' \
 	  '  make deb              Build the .deb in an Ubuntu 24.04 container and check it with lintian (build/*.deb)' \
 	  '  make check-mint-data  Compare data/mint-27.json with the mintupgrade that Mint offers today' \
+	  '  make source           Build the source package for a PPA, unsigned, as tools/release/upload.py does it' \
 	  '  make clean            Remove build/'
 
 # src/caramos_convert is a link to the modules of caramos-convert, which has one more link in it. The package gets files:
@@ -31,6 +32,10 @@ tree:
 	cp -a apt data debian '$(TREE)/'
 	cp -rL --preserve=mode,timestamps src '$(TREE)/src'
 	find '$(TREE)' -name __pycache__ -prune -exec rm -r {} +
+
+# Never from this folder itself: the link would go into the source package, and debian/rules refuses it.
+source: tree
+	cd '$(TREE)' && dpkg-buildpackage -S -us -uc -d
 
 test-deb: tree
 	cd '$(TREE)' && dpkg-checkbuilddeps && DEB_RULES_REQUIRES_ROOT=no debian/rules binary

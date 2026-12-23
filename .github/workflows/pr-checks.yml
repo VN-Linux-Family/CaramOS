@@ -301,6 +301,18 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace gpg
           make -C packages/caramos-upgrade test
+      - name: The .deb from the source package, as Launchpad builds it, and whether the program starts
+        # The source has nothing beside it there, and git has only a link to caramos-convert's modules.
+        if: ${{ !cancelled() }}
+        run: |
+          make -C packages/caramos-upgrade tree
+          d=$(mktemp -d)
+          mkdir -p "$d/packages"
+          cp -a packages/caramos-upgrade/build/caramos-upgrade-*/ "$d/packages/caramos-upgrade"
+          LINTIAN=1 .github/scripts/launchpad-like-build.sh "$d" caramos-upgrade "$d/out"
+          dpkg-deb --extract "$d"/out/caramos-upgrade_*_all.deb "$d/root"
+          python3 -I -B -c 'import sys; sys.path.insert(0, sys.argv[1]); from caramos_upgrade import cli; cli.main(["--help"])' \
+            "$d/root/usr/lib/caramos-upgrade"
       - name: The rehearsal with real mounts and namespaces, as root
         # Whole rehearsals of the upgrade in a small CaramOS of their own, as caramos-convert's job does it. With
         # CARAMOS_CONVERT_TRIAL=1 no test is skipped. They take less than a minute; a mount that hangs must not hold the job.

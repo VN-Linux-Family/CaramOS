@@ -32,6 +32,7 @@ from .apt import (
     version_ge,
 )
 from caramos_ota_update import zalo_update
+from caramos_ota_update.desktop import applies
 
 from . import auto_update, stats, system_update
 from .app_center import update_installed_app_center
@@ -515,7 +516,8 @@ def do_offline_step(release_info: ReleaseInfo) -> None:
         log_error("--offline: the handover's step is not in the update")
         raise SystemExit(EXIT_ERROR)
     run_migration_update(plan.target_version, dry_run=False, unattended=True, only=step.migration_id)
-    if len(plan.migrations) == 1:
+    # One for the other edition went along with the step (runner --only): the version rose as when nothing else was.
+    if all(item is step or not applies(item.desktops) for item in plan.migrations):
         print("\nUpdate complete.")
         print(f"CaramOS is now on version {plan.target_version}.")
         return

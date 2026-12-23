@@ -1123,9 +1123,13 @@ def _handover_step(plan) -> tuple[Any, bool]:
 
 
 def without(plan, step):
-    """The plan without that migration."""
+    """The plan without that migration, and without those that change nothing here (desktop.applies_here): a
+    migration for the other edition is only recorded as done (runner --only takes it along)."""
 
-    return dataclasses.replace(plan, migrations=[item for item in plan.migrations if item is not step])
+    from caramos_ota_update.desktop import applies_here
+
+    return dataclasses.replace(plan, migrations=[item for item in plan.migrations
+                                                 if item is not step and applies_here(item)])
 
 
 def _handover_failure(plan, transaction_before: Any) -> str:
@@ -1504,9 +1508,9 @@ def boot_run() -> int:
 
 
 def _alone_in(plan, step) -> bool:
-    """The step is all that is left of the plan."""
+    """The step is all that is left of the plan that changes something here (without())."""
 
-    return all(item is step for item in plan.migrations)
+    return not without(plan, step).migrations
 
 
 def _held_at_start(state: dict[str, Any], update: dict[str, Any], plan, limit: float, **asked: Any) -> bool:

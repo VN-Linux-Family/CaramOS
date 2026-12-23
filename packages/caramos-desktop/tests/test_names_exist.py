@@ -47,11 +47,21 @@ KINDS = (
     (r".* (background|picture-(uri(-dark)?|filename))", "path"),
     (r".*[ -]icon(-name)?", "usr/share/icons/hicolor/*/apps/{}.*"),
 )
-# Keys of 20-common.override whose text is no name of a file: a new key needs a line here or in KINDS.
+# Keys of the fragments whose text is no name of a file: a new key needs a line here or in KINDS (review of 2c's Task
+# 14b, M3: a made-up key of a desktop's fragment passed unasked).
 NO_NAME = {
     ("org.blueman.general", "plugin-list"): "parts of Blueman",
     ("org.nemo.window-state", "side-pane-view"): "one of Nemo's own two views",
+    ("org.cinnamon", "enabled-applets"): "applets, which tests/test_cinnamon_session.py looks for",
+    ("org.cinnamon", "panels-height"): "a panel's number and height",
+    ("org.cinnamon", "panel-zone-icon-sizes"): "sizes",
+    ("org.cinnamon", "panel-zone-symbolic-icon-sizes"): "sizes",
+    ("org.cinnamon.desktop.keybindings", "custom-list"): "names of the custom shortcuts in 01-caramos-shortcuts",
+    ("org.cinnamon.desktop.keybindings.media-keys", "screensaver"): "keys",
+    ("org.cinnamon.settings-daemon.plugins.power", "lid-close-ac-action"): "one of the actions of the schema",
 }
+# The edition of a desktop's own fragment; the others are for both.
+EDITION_OF_FRAGMENT = {"50-cinnamon.override": "cinnamon", "60-xfce.override": "xfce"}
 
 
 def settings(fragment: Path) -> list[tuple[str, str, str]]:
@@ -106,8 +116,10 @@ class NamesTests(unittest.TestCase):
         shutil.copytree(ARTWORK / "files", cls.root, dirs_exist_ok=True, symlinks=True)
         lines = MINTS_ENTRIES.read_text(encoding="utf-8").splitlines()
         rows = [line.split("\t") for line in lines if not line.startswith("#")]
+        # And the entries that our own packages bring (review of 2c's Task 14b, M2), caramos-ota's among them.
+        ours = {path.name for path in (cls.root / "usr/share/applications").glob("*.desktop")}
         cls.entries_of = {edition: {name for name, _, editions in rows if edition in editions.split(",")}
-                          | set(OTHER_ENTRIES) for edition in EDITIONS}
+                          | set(OTHER_ENTRIES) | ours for edition in EDITIONS}
         cls.entries = set.intersection(*cls.entries_of.values())
 
     def pointers(self, theme: str) -> bool:
@@ -145,12 +157,16 @@ class NamesTests(unittest.TestCase):
         for fragment in sorted(FRAGMENTS.glob("*.override")):
             for schema, key, text in settings(fragment):
                 how = kind(schema, key)
+                edition = EDITION_OF_FRAGMENT.get(fragment.name)
+                entries = self.entries_of[edition] if edition else self.entries
                 with self.subTest(fragment=fragment.name, schema=schema, key=key):
                     if text.endswith(".desktop"):
-                        self.assertTrue(text in self.entries, f"no package brings {text}")
+                        self.assertTrue(text in entries, f"no package brings {text}")
                     elif how:
                         self.assertTrue(self.there(how, text), f"nothing is called {text!r} ({how})")
-                    elif fragment.name == "20-common.override":
+                    elif text.startswith(("/", "file://")):
+                        self.assertTrue(self.there("path", text), f"no file {text}")
+                    else:
                         self.assertIn((schema, key), NO_NAME, f"{text!r}: say in KINDS what it names")
 
     def test_default_apps_exist(self) -> None:

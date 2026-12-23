@@ -17,13 +17,14 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 PACKAGE = Path(__file__).resolve().parents[1]
-REPO = PACKAGE.parents[1]
 MIGRATION_DIR = (PACKAGE / "usr/lib/python3/dist-packages/caramos_ota_update/migrations"
                  / "20261203110000_xfce_panel_first_start")
 SCRIPT = PACKAGE / "usr/share/caramos-ota/xfce/caramos-restore-look"
 DESKTOP_FILE = PACKAGE / "usr/share/applications/caramos-restore-look.desktop"
-OVERLAY = REPO / "config/includes.chroot.xfce/etc"
+OVERLAY = iso_1x.XFCE / "etc"
 
 migration = importlib.import_module("caramos_ota_update.migrations.20261203110000_xfce_panel_first_start.migration")
 
@@ -102,8 +103,6 @@ class MigrationTests(unittest.TestCase):
 
 class IsoTests(unittest.TestCase):
     def test_the_iso_has_the_link(self) -> None:
-        if not OVERLAY.is_dir():
-            self.skipTest("the source package has no config/")
         link = OVERLAY / "xdg/caramos-xfce/xfce4/panel/default.xml"
         self.assertTrue(link.is_symlink())
         self.assertEqual(migration.LINK_TARGET, os.readlink(link))

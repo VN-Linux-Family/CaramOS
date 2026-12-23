@@ -567,7 +567,9 @@ class MS16Tests(unittest.TestCase):
     """TC-MS-16 on the committed files, with values that do not come from the generator."""
 
     def test_ms16_lotus_source(self) -> None:
-        hook = (REPO / "config/hooks/live/0150-fcitx5-lotus.hook.chroot").read_text()
+        # The 1.5.4 ISO's hook: 1.7.0 no longer has it, its line comes with caramos-settings-common.
+        require_tools("git")
+        hook = git("show", "v1.5.4:config/hooks/live/0150-fcitx5-lotus.hook.chroot").decode()
         line = re.search(r"^printf '([^']+)' \"\$CODENAME\" \"\$CODENAME\" > /etc/apt/sources.list.d/fcitx5-lotus.list$",
                          hook, re.MULTILINE)
         codename = re.search(r"^\s+CODENAME=(\w+)$", hook, re.MULTILINE)

@@ -2,8 +2,9 @@
 
 An ISO, a CI job or a VM build made from `caramos-1.7-packages` stamps `<base>~test<N>-0caramos1` on caramos-ota and
 `caramos-desktop` in a copy, never in the working tree and never in a commit (design 4.8,
-`docs/caramos-1.7-packages/design.md`). `<base>` is the version of the newest real entry of
-`packages/caramos-desktop/debian/changelog` (`1.7.0` today). A build with no upload (a pull request's CI run, a local
+`docs/caramos-1.7-packages/design.md`). `<base>` is the release number of the newest real entry of
+`packages/caramos-desktop/debian/changelog` (`1.7.0` today), whatever its revision: a rebuild (`1.7.0-0caramos2`) has
+the same base, and a stamped build is always `-0caramos1`. A build with no upload (a pull request's CI run, a local
 ISO) uses N=0, and `make upload-test` of both packages refuses N=0, so `~test0` can never be uploaded.
 
 `stamp_test_build.py` is the one stamping implementation: the two `upload-test` targets, `scripts/ota_bootstrap.sh`
@@ -26,7 +27,7 @@ python3 -I tools/build/stamp_test_build.py --repo DIR --out DIR --package caramo
   is stamped and the build is the release itself.
 - It prints one line per stamped package, `caramos-ota 1.7.0~test0-0caramos1`, or
   `not stamped: caramos-ota 1.7.0-0caramos1 is not below 1.7.0~`. Exit 0; exit 2 on a bad N or a missing or bad
-  changelog (a base with a `~`, or no `<v>-0caramos1` entry), and then no file has changed.
+  changelog (a base with a `~`, or no `<v>-0caramos<R>` entry), and then no file has changed.
 
 `--tree DIR` stamps `DIR/packages/caramos-ota/debian/changelog` and `DIR/packages/caramos-desktop/debian/changelog`,
 whichever exist. The desktop changelog must exist, it gives the base; with `--auto` the caramos-ota one must exist too,

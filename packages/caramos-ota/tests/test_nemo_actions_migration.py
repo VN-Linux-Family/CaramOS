@@ -14,8 +14,6 @@ from unittest import mock
 from caramos_ota_update.context import MigrationContext, MigrationContextError
 
 ROOT = Path(__file__).parents[1]
-REPO = ROOT.parents[1]
-HOOK = REPO / "config/hooks/live/0170-cinnamon-task17-spices.hook.chroot"
 MIGRATION_DIR = ROOT / "usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261117100100_nemo_actions_in_menu"
 
 migration = importlib.import_module("caramos_ota_update.migrations.20261117100100_nemo_actions_in_menu.migration")
@@ -213,15 +211,6 @@ class RunTests(unittest.TestCase):
         for key in ("title", "summary", "title_en", "summary_en", "size", "size_en"):
             self.assertTrue(manifest[key].strip(), key)
         self.assertIn("Sao chép đường dẫn vào clipboard", " ".join(manifest["release_notes_vi"]))
-
-
-@unittest.skipUnless(HOOK.exists(), "the ISO hooks are not in the source package")
-class SpicesHookTests(unittest.TestCase):
-    def test_the_iso_keeps_the_action_templates(self) -> None:
-        hook = HOOK.read_text(encoding="utf-8")
-        self.assertIn('-name "${uuid}.nemo_action.in"', hook)
-        for uuid in migration.TEMPLATES:
-            self.assertIn(f'"{uuid}" "/usr/share/nemo/actions"', hook)
 
 
 if __name__ == "__main__":

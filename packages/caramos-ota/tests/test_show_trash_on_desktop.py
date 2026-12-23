@@ -16,12 +16,13 @@ from unittest import mock
 from caramos_ota_update import deferred
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 MIGRATION_DIR = ROOT / "usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261124140000_show_trash_on_desktop"
-ISO_OVERRIDE = REPO / "config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override"
-ISO_THEME_SCRIPT = REPO / "config/includes.chroot/usr/bin/caramos-theme-apply"
-ISO_XFCE = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+ISO_OVERRIDE = iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override"
+ISO_THEME_SCRIPT = iso_1x.COMMON / "usr/bin/caramos-theme-apply"
+ISO_XFCE = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
 migration = importlib.import_module("caramos_ota_update.migrations.20261124140000_show_trash_on_desktop.migration")
 
 OVERRIDE_1_5_0 = """[org.cinnamon.desktop.background]
@@ -101,7 +102,6 @@ class FileTests(unittest.TestCase):
         self.assertIs(False, migration.own_value(chose))
         self.assertIs(True, migration.own_value(chose.replace('value="false"', 'value="true"')))
 
-    @unittest.skipUnless(ISO_OVERRIDE.is_file() and ISO_XFCE.is_file(), "the source package has no config/")
     def test_new_installs_show_the_trash(self) -> None:
         self.assertEqual("", migration.override_updated(ISO_OVERRIDE.read_text(encoding="utf-8")))
         self.assertIn("trash-icon-visible=true", ISO_OVERRIDE.read_text(encoding="utf-8"))

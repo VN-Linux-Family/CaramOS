@@ -10,8 +10,9 @@ Comment: This package was debianized by Martin Loschwitz <madkiss@debian.org> on
  .
  CaramOS made this file machine-readable. The stanzas from
  common/panel-debug.c to libxfce4panel/xfce-hvbox.c are those of Ubuntu's
- package; the first one and those after them are for the files that it does
- not name, from their own headers and upstream's AUTHORS and COPYING.
+ package; the first one and those after them are from the files' own headers
+ and upstream's AUTHORS and COPYING. They also correct Ubuntu's where a header
+ names another licence or one more holder: the last stanza of a file counts.
 
 Files: *
 Copyright: Andrzej Radecki <ndrwrdck@gmail.com>
@@ -203,6 +204,54 @@ Files: plugins/systray/sn-*
 Copyright: 2012-2013, Andrzej Radecki <andrzejr@xfce.org>
  2017, Viktor Odintsev <ninetls@xfce.org>
 License: GPL-2+
+
+Files: common/panel-debug.c
+ common/panel-private.h
+ common/panel-utils.c
+ common/panel-xfconf.c
+ libxfce4panel/libxfce4panel-config.h
+ libxfce4panel/xfce-panel-image.c
+ libxfce4panel/xfce-panel-image.h
+Copyright: 2008-2011, Nick Schermer <nick@xfce.org>
+License: LGPL-2.1+
+
+Files: libxfce4panel/abicheck.sh
+Copyright: 2004, The GLib Development Team
+ 2005, Benedikt Meurer <benny@xfce.org>
+ 2011, Guido Berhoerster <gber@opensuse.org>
+License: GPL-2
+
+Files: panel/main.c
+ panel/panel-dbus-client.c
+ panel/panel-dbus-service.c
+ panel/panel-plugin-external-wrapper.c
+ wrapper/main.c
+Copyright: 2008-2010, Nick Schermer <nick@xfce.org>
+ 2017, Ali Abdallah <ali@xfce.org>
+License: GPL-2+
+
+Files: panel/panel-itembar.c
+Copyright: 2008-2011, Nick Schermer <nick@xfce.org>
+ 2011, Andrzej <ndrwrdck@gmail.com>
+License: GPL-2+
+
+Files: plugins/actions/actions.c
+Copyright: 2009, Brian Tarricone <brian@tarricone.org>
+ 2009-2011, Nick Schermer <nick@xfce.org>
+License: GPL-2+
+
+Files: plugins/clock/clock.c
+Copyright: 2007-2010, Nick Schermer <nick@xfce.org>
+ 2012, Guido Berhoerster <gber@opensuse.org>
+License: GPL-2+
+
+License: GPL-2
+ This program is free software; you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation; version 2 of the License ONLY.
+ .
+ On Debian systems, the complete text of version 2 of the GNU General Public
+ License can be found in /usr/share/common-licenses/GPL-2.
 
 License: GPL-2+
  This program is free software; you can redistribute it and/or modify it under

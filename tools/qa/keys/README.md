@@ -57,3 +57,20 @@ new empty `GNUPGHOME`:
 When Mint changes its repository key, the daily run fails (exit 2) with
 `Release: bad signature (signer <key id>: ERRSIG, NO_PUBKEY)`. Take the new key by the same chain from the newest
 Mint ISO, then replace the file and the fingerprint above in one pull request.
+
+## linuxmint-iso.gpg: Linux Mint ISO Signing Key
+
+`convert/make-vm.sh` pins the sha256 of every Mint ISO it downloads. `tests/test_convert_tools.py`
+(`test_every_iso_is_pinned`) checks each pin against Mint's `sha256sum.txt` in `convert/sums/<release>/`, and the
+signature of that file (`sha256sum.txt.gpg`) with this key.
+
+- The key whose fingerprint Mint's installation guide publishes (step 1 above):
+  `27DEB15644C6B3CF3BD7D291300F846BA25BAE09`, `Linux Mint ISO Signing Key <root@linuxmint.com>`, RSA 4096, created
+  2016-06-07. The file holds this public key alone, exported with `export-minimal` (no third-party signatures).
+- Taken on 23/12/2026 from keyserver.ubuntu.com by that fingerprint, in a new empty `GNUPGHOME`. The guide's page
+  answered HTTP 429 that day; the fingerprint is the one read there on 21/12 (step 1 above).
+- `sha256sum.txt` and `.gpg` of 22, 22.1, 22.2, 22.3, 21.3 and 27 from
+  `https://mirrors.edge.kernel.org/linuxmint/stable/<release>/`, of LMDE from `…/linuxmint/debian/`
+  (`mirrors.kernel.org` answered every file with an empty HTTP 301 that day). `gpgv` with this key gives `VALIDSIG
+  27DEB15644C6B3CF3BD7D291300F846BA25BAE09` for each, signed 2024-07-22 (22), 2025-01-14 (22.1), 2025-09-02 (22.2),
+  2026-01-11 (22.3), 2024-01-18 (21.3), 2026-12-16 (27) and 2025-10-09 (LMDE).

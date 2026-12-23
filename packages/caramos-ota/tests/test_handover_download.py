@@ -773,6 +773,27 @@ class ReadyFilesTests(DownloadTestCase):
         self.assertEqual((), found.reinstall)
         self.assertNotIn(deb, dict(found.files))
 
+    def test_the_file_of_a_reinstall_that_was_cut_is_fetched_again(self) -> None:
+        """The start that installed was cut in the middle of cinnamon-common, and its file is gone (Task 11). A check
+        under an open desktop only prepares: without the file no start could finish that package."""
+
+        for status in ("iHR", "iU ", "iF "):
+            for verify in ("", None):       # its files are clean by now, or the edited one is still there
+                with self.subTest(status=status, verify=verify):
+                    world = self.world()
+                    world.edited()
+                    world.prepare()
+                    world.begun = True
+                    world.dpkg["cinnamon-common"] = (status, CINNAMON)
+                    world.verify = world.verify if verify is None else verify
+                    deb = world.archives / apt.deb_file_name("cinnamon-common", CINNAMON)
+                    self.assertEqual((f"cinnamon-common={CINNAMON}",), world.ready().reinstall)
+                    deb.unlink()
+                    self.assertIsNone(world.ready())
+                    self.assertEqual(READY, world.prepare(), world.log())
+                    self.assertTrue(deb.exists())
+                    self.assertEqual((f"cinnamon-common={CINNAMON}",), world.ready().reinstall)
+
     def test_forget(self) -> None:
         world = self.prepared()
         other = world.archives / "gimp_2.10_amd64.deb"

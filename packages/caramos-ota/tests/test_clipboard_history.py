@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import tempfile
+import threading
 import unittest
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
@@ -578,7 +579,10 @@ class ClipboardCommandTests(unittest.TestCase):
 class SuperKeyTests(unittest.TestCase):
     """caramos-super-key with xfconf-query, pkill and xcape replaced by fakes."""
 
-    def run_script(self, values: dict[str, str], xcape: bool = True) -> tuple[dict[str, str], list[list[str]]]:
+    def run_script(self, values: dict[str, str], xcape: bool = True, start: str | None = None,
+                   later: dict[str, str] | None = None, mint_look: bool = False) -> tuple[dict[str, str], list[list[str]]]:
+        """start: the Start button of the panel, as caramos-launcher --status says it (None: no such program). later: what
+        xfconf holds a moment after the script has started."""
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp) / "bin"
             bin_dir.mkdir()
@@ -597,10 +601,14 @@ elif "-s" in args:
     values[prop] = args[args.index("-s") + 1]
 elif prop in values:
     print(values[prop])
+    sys.exit()
 else:
     sys.exit(1)
 json.dump(values, open(store, "w"))
 """, encoding="utf-8")
+            if start:
+                (bin_dir / "caramos-launcher").write_text(f'#!/bin/sh\n[ "$*" = --status ] && echo {start}\n', encoding="utf-8")
+                (bin_dir / "caramos-launcher").chmod(0o755)
             record = ("#!/usr/bin/env python3\nimport json, os, sys\n"
                       "open(os.environ['CALLS'], 'a').write(json.dumps([os.path.basename(sys.argv[0])] + sys.argv[1:])"
                       " + '\\n')\n")
@@ -612,7 +620,15 @@ json.dump(values, open(store, "w"))
             # Only the fakes and the shell's basics: no real xcape from the host.
             path = f"{bin_dir}:/usr/bin:/bin" if xcape else f"{bin_dir}"
             env = {"PATH": path, "STORE": str(store), "CALLS": str(calls), "HOME": tmp}
+            if mint_look:
+                (Path(tmp) / ".config/caramos").mkdir(parents=True)
+                (Path(tmp) / ".config/caramos/mint-look").write_text("", encoding="utf-8")
             shell = "/bin/sh"
+            if later:
+                (Path(tmp) / "later.json").write_text(json.dumps(later), encoding="utf-8")
+                timer = threading.Timer(1.5, os.replace, (Path(tmp) / "later.json", store))
+                timer.start()
+                self.addCleanup(timer.join)
             result = subprocess.run([shell, str(SUPER_KEY)], env=env, text=True, capture_output=True, timeout=30)
             self.assertEqual(0, result.returncode, result.stderr)
             lines = calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
@@ -637,6 +653,15 @@ json.dump(values, open(store, "w"))
         self.assertEqual(before, values)
         self.assertEqual([], calls, "no xcape: the Super_L shortcut stays the way to the menu")
 
+    def test_a_super_key_of_the_users_own(self) -> None:
+        # Xfce runs it for both Super keys, and xcape would send Alt+F1 beside it: one press, the program and the menu.
+        for start, alt_f1 in (("launcher", "caramos-launcher"), ("whisker", "xfce4-popup-whiskermenu")):
+            before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-whiskermenu",
+                      "/commands/custom/Super_L": "xfce4-appfinder"}
+            values, calls = self.run_script(dict(before), start=start)
+            self.assertEqual({**before, "/commands/custom/<Alt>F1": alt_f1}, values)
+            self.assertEqual(["pkill"], [call[0] for call in calls], "xcape is stopped, and not started again")
+
     def test_system_defaults_in_use(self) -> None:
         new = {"/commands/default/<Alt>F1": "xfce4-popup-whiskermenu"}
         values, calls = self.run_script(dict(new))
@@ -647,20 +672,57 @@ json.dump(values, open(store, "w"))
         _values, calls = self.run_script(dict(old))
         self.assertEqual([], calls)
 
+    def test_no_caramos_launcher_on_the_computer(self) -> None:
+        # xfce4-caramos-plugin is only recommended. Without it the default of 1.7.0, copied to a new account, runs a
+        # command that is not there: xfsettingsd showed an error window at every press of Super.
+        account = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "caramos-launcher"}
+        healed = {**account, "/commands/custom/<Alt>F1": "xfce4-popup-whiskermenu"}
+        values, calls = self.run_script(dict(account))
+        self.assertEqual((healed, self.XCAPE), (values, calls[-1]))
+        # Super given to a program of the user's own: Alt+F1 is healed all the same.
+        values, calls = self.run_script({**account, "/commands/custom/Super_L": "xfce4-appfinder"})
+        self.assertEqual({**healed, "/commands/custom/Super_L": "xfce4-appfinder"}, values)
+        self.assertEqual(["pkill"], [call[0] for call in calls])
+        # The system's defaults in use: a write would start shortcuts of the account's own.
+        system = {"/commands/default/<Alt>F1": "caramos-launcher"}
+        values, calls = self.run_script(dict(system))
+        self.assertEqual((system, self.XCAPE), (values, calls[-1]))
+
     def test_the_caramos_launcher_as_the_start_menu(self) -> None:
         # CaramOS Looks put the launcher on the panel (caramos-launcher --use launcher points Alt+F1 at it): xcape still
         # starts, or the Super key opens nothing (20/12).
         before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "caramos-launcher"}
-        values, calls = self.run_script(dict(before))
+        values, calls = self.run_script(dict(before), start="launcher")
         self.assertEqual(before, values)
         self.assertEqual(self.XCAPE, calls[-1])
         values, calls = self.run_script({"/commands/custom/override": "true",
                                          "/commands/custom/<Alt>F1": "caramos-launcher",
-                                         "/commands/custom/Super_L": "caramos-launcher"})
+                                         "/commands/custom/Super_L": "caramos-launcher"}, start="launcher")
         self.assertNotIn("/commands/custom/Super_L", values, "next to xcape, the menu would open and close at once")
         self.assertEqual(self.XCAPE, calls[-1])
-        values, calls = self.run_script({"/commands/default/<Alt>F1": "caramos-launcher"})
+        values, calls = self.run_script({"/commands/default/<Alt>F1": "caramos-launcher"}, start="whisker")
         self.assertEqual(self.XCAPE, calls[-1])
+
+    def test_a_new_account_with_the_launcher_on_its_panel(self) -> None:
+        # The look of a first login comes before the desktop: xfsettingsd copies the system's shortcuts, with Whisker's
+        # command, to the account after this script has started. Whisker is not on that panel (1.6.0: Super opened nothing).
+        copied = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-whiskermenu"}
+        system = {"/commands/default/<Alt>F1": "xfce4-popup-whiskermenu"}
+        launcher = {**copied, "/commands/custom/<Alt>F1": "caramos-launcher"}
+        values, calls = self.run_script(dict(system), start="launcher", later={**system, **copied})
+        self.assertEqual({**system, **launcher}, values)
+        self.assertEqual(self.XCAPE, calls[-1])
+        # An account that has had it since 1.6.0: healed at its next login.
+        values, calls = self.run_script(dict(copied), start="launcher")
+        self.assertEqual((launcher, self.XCAPE), (values, calls[-1]))
+
+    def test_whisker_on_the_panel_keeps_its_command(self) -> None:
+        before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-whiskermenu"}
+        values, calls = self.run_script(dict(before), start="whisker")
+        self.assertEqual((before, self.XCAPE), (values, calls[-1]))
+        own = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-appfinder"}
+        values, calls = self.run_script(dict(own), start="launcher")
+        self.assertEqual((own, []), (values, calls), "an Alt+F1 of the user's own")
 
     def test_without_xcape_nothing_changes(self) -> None:
         before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-applicationsmenu",
@@ -668,6 +730,12 @@ json.dump(values, open(store, "w"))
         values, calls = self.run_script(dict(before), xcape=False)
         self.assertEqual(before, values)
         self.assertEqual([], calls)
+
+    def test_an_account_with_linux_mints_look(self) -> None:
+        # caramos-restore-mint-look: the shortcuts are Mint's again, where Super_L opens the menu itself.
+        before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-applicationsmenu",
+                  "/commands/custom/Super_L": "xfce4-popup-whiskermenu"}
+        self.assertEqual((before, []), self.run_script(dict(before), mint_look=True))
 
     def test_autostart_entry(self) -> None:
         entry = configparser.ConfigParser(interpolation=None)

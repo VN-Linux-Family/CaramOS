@@ -47,7 +47,7 @@ Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, pa
 ### Build Local (Chỉ Ubuntu/Mint/Debian)
 
 - `make build` — Build dev đầy đủ (nén lz4, nhanh)
-- `make release` — Build release (nén xz, ISO nhỏ hơn)
+- `make release` — Build release (nén xz, ISO nhỏ hơn). Đóng số vào cây (`prepare-release`, `check-release`) rồi dựng ISO trên máy này, không đưa gì lên PPA hay GitHub; cách phát hành ở [docs/release-process.md](docs/release-process.md)
 - `make prepare` — Giải nén ISO ra build/ để sửa/test nhanh
 - `make quick` — Prepare nếu cần → dựng lại các gói → cài lại vào work tree → overlay + hooks → repack. Mất vài phút: sửa gói nào thì chạy lệnh này
 - `make overlay` — Chỉ copy `config/includes.chroot` vào rootfs; chạy tiếp `make repack` là cách nhanh hơn khi chỉ sửa một tệp của phiên chạy thử hay trình cài đặt. Lần đầu, khi chưa có work tree, thì `make quick`. Xóa hay đổi tên một tệp ở đó thì `make clean-work` rồi `make quick`, vì lệnh này không xóa tệp cũ khỏi work tree
@@ -61,7 +61,7 @@ Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, pa
 ### Build Docker (Mọi hệ điều hành)
 
 - `make docker-build` — Build dev trong Docker container
-- `make docker-release` — Build release trong Docker container
+- `make docker-release` — Build release trong Docker container, cũng đóng số rồi chỉ dựng ISO
 - `make docker-clean` — Clean build qua Docker
 
 ### Debug
@@ -116,6 +116,7 @@ Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, pa
 - Chỉnh sửa `scripts/config.sh` để thay đổi: MINT_VERSION (kèm MINT_ISO_SHA256 của cả hai phiên bản), CARAMOS_VERSION, MIRROR
 - Nén mặc định: lz4 (dev nhanh), xz cho release
 - Bản sửa nóng tới máy người dùng có số CaramOS mới dạng `x.y.z.n`, ví dụ `make -C packages/caramos-ota prepare-release VERSION=1.5.2.1`, và không dựng ISO. Không chỉ tăng đuôi `-0caramosN`: đuôi này chỉ dành cho lần dựng lại gói mà trên máy không đổi gì. Chi tiết trong [docs/release-version-tracking.md](docs/release-version-tracking.md).
+  - Mọi bản, sửa nóng hay có ISO, đi theo 12 bước trong [docs/release-process.md](docs/release-process.md): đóng số bằng `prepare-release`, rồi ba lệnh ở thư mục gốc `make upload-test N=<n>` (PPA thử), `make tag-release VERSION=x` (gắn tag) và `make upload-release VERSION=x` (PPA chính). Lần dựng lại gói mà trên máy không đổi gì: `make -C packages/caramos-ota prepare-rebuild`. Bản vừa ra có lỗi nặng: mục "Dừng khẩn" của cùng tài liệu.
 
 ### Câu chữ: tiếng Việt viết trước, tiếng Anh viết riêng
 
@@ -154,11 +155,13 @@ make docker-build
 
 GitHub Actions chạy trên Ubuntu 24.04 runners:
 
-- `.github/workflows/pr-checks.yml` chạy cho mỗi PR, vài phút: test + migration (`make validate`) + gói `.deb` của caramos-ota dựng bằng root như lúc dựng ISO, gói nguồn caramos-ota dựng như Launchpad (`.github/scripts/launchpad-like-build.sh`: không có gi, `HOME=/sbuild-nonexistent`, `LC_ALL=C.UTF-8`), test App Center bằng root, gói `.deb` của caramos-business, caramos-ky-so, caramos-gtk-trim và xfce4-caramos-plugin (gói nào PR không sửa thì không có check; tên các gói đó ghi trong phần tóm tắt của lần chạy), kiểm tra cú pháp các script dựng ISO. PR không sửa gói nhỏ nào có 8 check. Mọi check của PR phải xanh mới được merge. Bộ đầy đủ chạy sau mỗi lần merge vào `main` hay `caramos-1.7-packages` và khi bấm Run workflow; `tools/release/upload.py` đòi bộ đó xanh trên đúng commit trước khi tải lên PPA. Trên `caramos-1.7-packages`, lần merge mới hủy lần chạy của lần merge trước.
+- `.github/workflows/pr-checks.yml` chạy cho mỗi PR, vài phút: test + migration (`make validate`) + gói `.deb` của caramos-ota dựng bằng root như lúc dựng ISO, gói nguồn caramos-ota dựng như Launchpad (`.github/scripts/launchpad-like-build.sh`: không có gi, `HOME=/sbuild-nonexistent`, `LC_ALL=C.UTF-8`), gói nguồn `caramos-desktop` dựng như Launchpad cộng lintian, các gói của `caramos-desktop` cài rồi gỡ trong fake root không cần root (chia hai nửa chạy song song), test App Center bằng root, gói `.deb` và test trong fake root của caramos-convert, gói `.deb` của caramos-business, caramos-ky-so, caramos-gtk-trim và xfce4-caramos-plugin (gói nào PR không sửa thì không có check; tên các gói đó ghi trong phần tóm tắt của lần chạy), test của `tools/qa`, `tools/build`, `tools/lunar` và `tools/release`, kiểm tra cú pháp các script dựng ISO. PR không sửa gói nhỏ nào có 8 check, cộng một check cho mỗi workflow theo đường dẫn. Mọi check của PR phải xanh mới được merge. Bộ đầy đủ chạy sau mỗi lần merge vào `main` hay `caramos-1.7-packages` và khi bấm Run workflow; `tools/release/upload.py` đòi bộ đó xanh trên đúng commit trước khi tải lên PPA. Trên `caramos-1.7-packages`, lần merge mới hủy lần chạy của lần merge trước.
+- Vài workflow chỉ chạy khi PR sửa đúng chỗ của nó: `desktop-piuparts.yml`, `adoption-tables.yml`, `artwork.yml`, `apt-repair.yml`, `diversion-sweeps.yml`. Chạy thì cũng phải xanh.
 - `.github/workflows/build.yml` dựng hai ISO (Cinnamon, Xfce), mỗi bản khoảng 10 phút. Không chạy cho PR nữa: chạy khi push lên `main`, khi push tag `v*` (bản phát hành: R2, SourceForge, GitHub Release) và khi bấm Run workflow. Cần ISO của một PR thì bấm Run workflow trên nhánh của PR.
 - **Trước khi gắn tag phát hành (`v*` hay `ota-*`), hai bản dựng ISO mới nhất của `main` phải xanh, và phải là của đúng commit sẽ gắn tag.** Bản dựng ISO lỗi trên `main` chỉ hiện ở tab Actions, không chặn gì, nên phải tự xem:
   `gh run list -R VN-Linux-Family/CaramOS --workflow build.yml --branch main --event push -L 1 --json headSha,status,conclusion`
   `headSha` phải bằng commit sẽ gắn tag, `conclusion` phải là `success`. Đỏ thì đọc log trước: lỗi hạ tầng (Launchpad 503, mirror) thì `gh run rerun <id> --failed`; lỗi thật thì sửa bằng PR rồi đợi bản dựng mới của `main`.
+  Tag chỉ gắn bằng `make tag-release VERSION=x` (bước 7 của [docs/release-process.md](docs/release-process.md)). Lệnh kiểm việc trên cùng mọi check khác của commit đó, hỏi gõ lại số, rồi mới gắn và push tag. Lệnh `gh` ở trên để bạn tự xem lý do khi nó từ chối.
 
 ### App Center (submodule)
 
@@ -196,6 +199,6 @@ Bảng tra nhanh:
 | Thêm một ứng dụng có sẵn: vào ISO mới, và được cài cả trên máy đang chạy bằng gói ở lần cập nhật sau | `packages/caramos-desktop/debian/caramos-desktop-<cinnamon\|xfce>.d/10-apps.recommends` | `make quick` |
 | Đổi icon, font, theme, con trỏ | `packages/caramos-artwork/` | `make quick` |
 | Sửa trình cài đặt hay phiên chạy thử | `config/includes.chroot/` hoặc một hook, kèm một dòng trong `tools/build/image-files.tsv` | `make overlay && make repack` (lần đầu, hay sửa hook: `make quick`) |
-| Đưa thay đổi tới máy đang dùng 1.x, từ 1.7.0 tới khi bàn giao đạt 100% | thêm một migration đánh dấu "superseded by package" (`docs/release-process.md`, phần 1.7.x) | test của caramos-ota |
+| Đưa thay đổi tới máy đang dùng 1.x, từ 1.7.0 tới khi bàn giao đạt 100% | thêm một migration đánh dấu "superseded by package" (`packages/caramos-ota/MIGRATIONS.md`, trường `superseded_by_package`; `docs/release-process.md`, bước 1) | test của caramos-ota |
 | Debug trong chroot | — | `make shell` |
 | Test toàn bộ sau thay đổi | — | `make quick`, rồi thử ISO trong VM |

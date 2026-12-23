@@ -149,6 +149,18 @@ class InstallerHookTests(unittest.TestCase):
         self.assertEqual(templates.read_text("utf-8").count("Linux Mint"), 1)
         self.assertNotEqual(self.run_hook("0200").returncode, 0)  # not without a version
 
+    def test_a_tree_of_an_older_version_gets_the_new_one(self) -> None:
+        trees = []
+        for versions in (["1.7.0"], ["1.6.0", "1.7.0"]):
+            self.setUp()
+            for version in versions:
+                for number in ("0200", "0250"):
+                    result = self.run_hook(number, CARAMOS_VERSION=version)
+                    self.assertEqual(result.returncode, 0, result.stdout)
+            trees.append(self.files())
+        self.assertEqual(iso_image._check_names(self.root, "1.7.0"), [])
+        self.assertEqual(trees[0], trees[1])  # nothing of 1.6.0 is left, not even an empty line
+
     def test_unknown_ubiquity_source_stops(self) -> None:
         # An installer that a newer Mint changed there: without the patch it would close with an error on some computers
         # (ticket H-1040), or let Windows shrink and then fail.
@@ -344,6 +356,62 @@ class CustomizeTests(ScriptTests):
                 self.assertIn("make customize-only", result.stdout)
                 self.assertFalse((self.folder / "calls").exists())
                 self.assertFalse((self.build / "custom/casper/filesystem.squashfs").exists())  # for make iso-only
+
+    def test_newer_than_mint(self) -> None:
+        # The packages of Mint's image that are too old (plan-phase-2e, the facts table): without them a new computer has
+        # root certificates of 2024 and curl without its security fixes. Only a comparison of two ISOs finds a lost name.
+        self.assertEqual(self.customize().returncode, 0)
+        (call,) = [call for call in self.calls() if "--only-upgrade" in call]
+        self.assertLessEqual({"ca-certificates", "curl", "wget", "xz-utils", "power-profiles-daemon"},
+                             set(call.partition(" --only-upgrade ")[2].split()))
+
+    def test_what_a_changed_package_no_longer_needs_goes(self) -> None:
+        # Only in a tree that had our packages already: a new tree never gets such a package.
+        self.assertEqual(self.customize().returncode, 0)
+        self.assertEqual(sum("autoremove" in call for call in self.calls()), 1)
+        with (self.build / "squashfs/var/lib/dpkg/status").open("a", encoding="utf-8") as status:
+            status.write("\nPackage: caramos-ota\nStatus: install ok installed\nMaintainer: Nobody <nobody@example.org>\n"
+                         "Architecture: all\nVersion: 1\nDescription: a test\n")
+        result = self.customize()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        calls = self.calls()
+        last = max(number for number, call in enumerate(calls) if "apt-get autoremove -y" in call)
+        self.assertGreater(last, self.index(calls, "apt-mark auto "))  # fcitx5 is marked by then, so it stays
+        self.assertNotEqual(self.customize(FAIL_AT=str(last + 1)).returncode, 0)
+        self.assertEqual(len(self.calls()), last + 1)
+        self.assertFalse(self.marker())
+
+    def test_overlay_alone_is_finished_and_checked(self) -> None:
+        """make overlay, then make repack: the short way after a change in config/includes.chroot."""
+        old = self.build / "custom/casper/filesystem.squashfs"
+        self.assertEqual(self.customize().returncode, 0)
+        old.touch()
+        result = self.customize("step_overlay_only")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(self.marker())
+        self.assertFalse(old.exists())  # make iso-only would pack it without the change
+        calls = self.calls()
+        order = [self.index(calls, pattern) for pattern in (r"^overlay$", r"gtk-update-icon-cache ", r"check-root ")]
+        self.assertEqual(order, sorted(order))
+        self.assertNotRegex("\n".join(calls), r"apt-get|build_local_debs|^mount|hook\.chroot")  # it stays short
+        for number, call in enumerate(calls, start=1):
+            with self.subTest(step=call):
+                (self.build / "customized").touch()
+                result = self.customize("if step_overlay_only; then echo went on; fi", FAIL_AT=str(number))
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("ERROR", result.stdout)
+                self.assertFalse(self.marker())
+
+    def test_overlay_alone_does_not_finish_a_tree(self) -> None:
+        # Mint's system, or one that a cut run left: the files go in, and make repack still refuses.
+        result = self.customize("step_overlay_only")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls(), ["overlay"])
+        self.assertFalse(self.marker())
+        self.assertRegex(result.stdout, "WARN.*make quick")
+
+    def test_make_overlay_takes_that_way(self) -> None:
+        self.assertRegex(code(REPO / "build.sh"), r"overlay-only\)\s+(ensure_work_tree\s+)?step_overlay_only\s+;;")
 
     def test_recommended_until_nothing_is_left(self) -> None:
         result = self.customize(recommends="flameshot\nxclip\n-\n")

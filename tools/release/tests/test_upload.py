@@ -522,7 +522,7 @@ class TestPpaDesktop(Case):
         self.assert_good()
 
     def test_the_checks_of_a_pull_request_are_not_checks_of_this_commit(self):
-        """They ran on its merge with the base, and there a job may end green without building anything."""
+        """They ran on its merge with the base, and there a small package that it does not change has no job at all."""
 
         names = self.required()
         self.set_check_runs([check_run(name, number=index + 1, suite=PULL_REQUEST)

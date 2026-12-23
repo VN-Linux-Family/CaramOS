@@ -267,8 +267,8 @@ caramos-launcher --status        # in "launcher" hoặc "whisker"
 ```
 
 `--use` đổi kiểu plugin của nút Start (`/plugins/plugin-N` trong kênh `xfce4-panel`, giữ nguyên số và các thiết lập
-như `button-icon`) lúc thanh tác vụ đang tắt, rồi mở lại thanh tác vụ. Phím `<Alt>F1` (`xfce4-keyboard-shortcuts`)
-được trỏ sang lệnh tương ứng nếu nó đang chạy một trong hai lệnh. Whisker vẫn cài sẵn.
+như `button-icon`) lúc thanh tác vụ đang tắt, rồi mở lại thanh tác vụ nếu trước đó nó đang chạy. Phím `<Alt>F1`
+(`xfce4-keyboard-shortcuts`) được trỏ sang lệnh tương ứng nếu nó đang chạy một trong hai lệnh. Whisker vẫn cài sẵn.
 
 Bản dịch của bảng nằm trong gói này (`po/`, domain `caramos-launcher`), xem `po/README.md`.
 

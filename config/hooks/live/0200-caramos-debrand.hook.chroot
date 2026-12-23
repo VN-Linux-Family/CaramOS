@@ -33,8 +33,11 @@ fi
 echo "[CaramOS] Đổi tên hệ điều hành trong trình cài đặt..."
 UBIQUITY_MISC=/usr/lib/ubiquity/ubiquity/misc.py
 if [ -f "$UBIQUITY_MISC" ]; then
-    if ! grep -q "^# CaramOS: tên hệ điều hành" "$UBIQUITY_MISC"; then
-        cat >> "$UBIQUITY_MISC" << EOF
+    # Work tree đã tùy biến từ trước thì bỏ đoạn cũ rồi viết lại: đoạn đó có thể mang phiên bản CaramOS trước.
+    # $(...) bỏ luôn các dòng trống ở cuối tệp.
+    misc="$(sed '/^# CaramOS: tên hệ điều hành/,/^    return .CaramOS.$/d' "$UBIQUITY_MISC")"
+    printf '%s\n' "$misc" > "$UBIQUITY_MISC"
+    cat >> "$UBIQUITY_MISC" << EOF
 
 
 # CaramOS: tên hệ điều hành trong trình cài đặt, thay tên Mint trong /cdrom/.disk/info
@@ -51,7 +54,6 @@ get_release.release_info = None
 def get_release_name():
     return 'CaramOS'
 EOF
-    fi
     # Dừng dựng ISO nếu bản Ubiquity mới làm hàm thay thế không còn là hàm được dùng.
     python3 - "$UBIQUITY_MISC" << 'PY' || exit 1
 import ast, sys

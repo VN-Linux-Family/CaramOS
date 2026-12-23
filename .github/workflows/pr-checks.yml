@@ -27,11 +27,12 @@ permissions:
   contents: read
 
 # A new push to the same pull request cancels the checks of the previous one. So does a merge into caramos-1.7-packages:
-# many come in an hour, the newer commit holds the older one, and what counts is that the newest one is green. On main
-# every run goes on to its end: a release tag needs the checks of its own commit.
+# many come in an hour, the newer commit holds the older one, and what counts is that the newest one is green. Every
+# other run (a push to main, one started by hand) has a group of its own: nothing cancels it and it waits for no other,
+# because a release needs the checks of its own commit.
 concurrency:
-  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref == 'refs/heads/caramos-1.7-packages' }}
+  group: pr-checks-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/caramos-1.7-packages' && github.ref) || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   # First, because the job `package` waits for its list.
@@ -140,14 +141,14 @@ jobs:
           retention-days: 7
 
   desktop-scripts:
-    name: caramos-desktop packages in a fake root, without root (${{ matrix.half }}/2)
+    name: caramos-desktop packages in a fake root, without root (${{ matrix.part }})
     runs-on: ubuntu-24.04
     # Each half of the test files on a runner of its own, four files at once there (tools/run_tests.py, --part, --jobs).
     # In one job they were the longest check of nearly every pull request: 14 minutes, up to 18 (23/12/2026).
     strategy:
       fail-fast: false
       matrix:
-        half: [1, 2]
+        part: [1/2, 2/2]
     # A test or an apt mirror that hangs must not hold the job for 6 hours.
     timeout-minutes: 35
     steps:
@@ -168,7 +169,7 @@ jobs:
           sudo apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/
       - name: Install and purge in a fake root, seed the ledger, DPKG_ROOT lint (make test)
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
-        run: make -C packages/caramos-desktop test TEST_PART=${{ matrix.half }}/2
+        run: make -C packages/caramos-desktop test TEST_PART=${{ matrix.part }}
 
   package:
     name: ${{ matrix.package }} tests
@@ -248,6 +249,7 @@ jobs:
           path: packages/caramos-convert/build/caramos-convert_*.deb
           retention-days: 7
       - name: Install build tools
+        if: ${{ !cancelled() }}
         # fakeroot, strace: the fake root of packages/caramos-desktop/tests. gpg: the fingerprint of Lotus's key.
         # gpg-agent: the key that signs the small apt repositories of the tests. GTK 3, its icons and Xvfb: the window's
         # tests (test_window.py starts its own display).
@@ -258,6 +260,7 @@ jobs:
             xvfb
       - name: Build the .deb, install and purge it in a fake root, the refusals (make test)
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
+        if: ${{ !cancelled() }}   # also when dpkg-buildpackage failed, so one run shows both
         run: make -C packages/caramos-convert test
 
   # Also runs the tests of tools/build (the stamping of branch builds), whose test_stamped_tree_mirrors_repo checks the
@@ -265,8 +268,8 @@ jobs:
   qa-tools:
     name: tools/qa tests
     runs-on: ubuntu-24.04
-    # A whole run takes under a minute, most of it apt; a hung apt mirror must not hold the job for 6 hours.
-    timeout-minutes: 10
+    # A whole run takes 3 to 8 minutes; a hung apt mirror must not hold the job for 6 hours.
+    timeout-minutes: 20
     env:
       PYTHONPATH: packages/caramos-ota/usr/lib/python3/dist-packages
     steps:

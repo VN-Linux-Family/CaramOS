@@ -61,11 +61,11 @@ class Session:
     # --- commands ------------------------------------------------------------------------------------------------
 
     def run(self, args: list[str], timeout: float = COMMAND_TIMEOUT, **kwargs: Any) -> subprocess.CompletedProcess:
-        """`args` with the session's environment, stdin closed, output captured; at most `timeout` seconds."""
+        """`args` with the session's environment, stdin closed or `input`, output captured, at most `timeout` s."""
         kwargs.setdefault("env", self.environ)
-        return subprocess.run(
-            args, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout, check=False, **kwargs
-        )
+        if "input" not in kwargs:
+            kwargs["stdin"] = subprocess.DEVNULL
+        return subprocess.run(args, capture_output=True, text=True, timeout=timeout, check=False, **kwargs)
 
     def _checked(self, args: list[str], env: Mapping[str, str] | None = None) -> str:
         result = self.run(args, env=env if env is not None else self.environ)

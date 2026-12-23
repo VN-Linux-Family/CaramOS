@@ -12,7 +12,7 @@ C_TESTS := lunar text look status copied-files widgets tooltips backends-dbus ba
 LN_TESTS := model settings window follow pad appcenter winstart files spin
 AN_TESTS := appname workspaces feedback hotcorner
 # Python tests (they need nothing built).
-PY_TESTS := test-css-scope.py test-launcher.py test-launcher-dirs.py
+PY_TESTS := test-css-scope.py test-launcher.py test-launcher-dirs.py test-launcher-use.py
 
 PKG_CONFIG ?= pkg-config
 PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libnm libpulse libpulse-mainloop-glib xrandr x11 json-glib-1.0

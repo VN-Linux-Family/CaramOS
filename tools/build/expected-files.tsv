@@ -637,6 +637,7 @@ xfce	image	type	usr/share/doc/fcitx5-modules/changelog.Debian.gz	fcitx5 of the C
 xfce	image	type	usr/share/doc/fcitx5/changelog.Debian.gz	fcitx5 of the CaramOS PPA, as on Cinnamon; 1.x's Xfce image had Ubuntu's
 xfce	image	type	usr/share/doc/libfcitx5config6/changelog.Debian.gz	fcitx5 of the CaramOS PPA, as on Cinnamon; 1.x's Xfce image had Ubuntu's
 xfce	image	type	usr/share/doc/libfcitx5core7/changelog.Debian.gz	fcitx5 of the CaramOS PPA, as on Cinnamon; 1.x's Xfce image had Ubuntu's
+xfce	image	type	usr/share/doc/xfce4-panel/changelog.Debian.gz	CaramOS's build of xfce4-panel; Ubuntu's archive makes a link of this file, a PPA and our own build do not
 # Vietnamese typing that starts switched off (Task 8 of phase 2e)
 both	image	content	usr/lib/caramos/typing-off.sh	changes the homes of the accounts, no longer a conffile of caramos-settings-common
 both	image	+	usr/lib/caramos/typing-off.xsession	the same for an account that is made later, at its first login

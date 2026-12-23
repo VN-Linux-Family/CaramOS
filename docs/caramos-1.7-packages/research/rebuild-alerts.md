@@ -123,6 +123,7 @@ nothing named like captdriver.
 | --- | --- | --- | --- |
 | opensc | 0.25.0~rc1-1build2 (release), 0.25.0~rc1-1ubuntu0.2 (updates, security) | none | Yes, base `UBUNTU_VERSION` of `packages/opensc/Makefile` (0.25.0~rc1-1ubuntu0.2) |
 | xfdesktop4 | 4.18.1-1build3 (release) | none | Yes, base `UBUNTU_VERSION` of `packages/xfdesktop4/Makefile` (4.18.1-1build3, the top of its changelog without `+caramos1`) |
+| xfce4-panel | 4.18.4-1build2 (release), 4.18.4-1ubuntu0.1 (updates) | none | Yes, added 24/12/2026, base `UBUNTU_VERSION` of `packages/xfce4-panel/Makefile` (4.18.4-1ubuntu0.1) |
 | veyon | 4.7.5+repack1-1ubuntu5 (release) | none | Yes: noble carries it, below the 4.11 build machines have. Base: the top of `packages/veyon/4.11/debian/changelog` (4.11.7+repack1-0caramos1), so an Ubuntu 4.7.5 update stays silent and only a version above CaramOS's own build alerts |
 | fastfetch | none | none | No row, checked 21/12/2026 |
 | printer-driver-captdriver | none | none | No row, checked 21/12/2026 |

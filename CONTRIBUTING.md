@@ -117,7 +117,7 @@ CaramOS/
 │   ├── caramos-ota/                 # Trung tâm cập nhật và các công cụ, migration cho máy 1.x
 │   ├── xfce4-caramos-plugin/        # Plugin Xfce
 │   ├── caramos-app-center/          # App Center (git submodule: VN-Linux-Family/CaramOS-app-center)
-│   └── ...                          # Các gói khác CaramOS dựng lại (fcitx5, xfdesktop4, fastfetch...)
+│   └── ...                          # Các gói khác CaramOS dựng lại (fcitx5, xfdesktop4, xfce4-panel, fastfetch...)
 ├── tools/build/                     # Kiểm ảnh ISO, kho cục bộ, đóng số bản thử, image-files.tsv
 ├── docs/                            # Tài liệu phát hành; docs/caramos-1.7-packages/ là thiết kế của 1.7
 ├── assets/                          # Logo, banner, ảnh chụp màn hình
@@ -164,6 +164,7 @@ Dựng bản Xfce:
 ```bash
 make -C packages/xfce4-caramos-plugin deb    # chạy trên máy mình, lệnh này dùng Docker
 make -C packages/caramos-gtk-trim deb        # chỉ khi gói này chưa lên PPA
+make -C packages/xfce4-panel deb             # chỉ khi gói này chưa lên PPA
 MINT_EDITION=xfce make build
 ```
 

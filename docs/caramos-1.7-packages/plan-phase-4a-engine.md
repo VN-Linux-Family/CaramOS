@@ -28,7 +28,7 @@ Không việc nào tới máy người dùng: mọi thứ nằm trên nhánh `ca
 Copied from the spec or from the program's rules; binding for every task.
 
 - **Percentage** (4.1.3): "The percentage belongs to a CaramOS release (`x.y.z.n`) and gates every CaramOS package of that release together." "100% means no check at all."
-- **Fail open, only here** (4.1.3): "an error in the part of the gate that runs on the machine (computing the bucket, reading or writing the gate's state file) lets caramos-ota's self-update through at once (fail open). The other gated updates and the handover wait instead." One exception: "when the server answers 0%, the self-update waits even if the bucket or the state file is broken".
+- **Fail open, only here** (4.1.3): "an error in the part of the gate that runs on the machine (computing the bucket, reading or writing the gate's state file) lets caramos-ota's self-update through at once (fail open). The other gated updates and the handover wait instead." Two exceptions: "when the server answers 0%, the self-update waits even if the bucket or the state file is broken"; and since Task 14, when the site has just answered 1 to 99 and only the writing fails, the self-update goes by that answer.
 - **No usable answer** (4.1.3): "a network error, an HTTP status other than 200, or a body that cannot be read or does not have the expected form". It is never a reason to let an update through at once.
 - **14 days** (4.1.3): a machine goes ahead without an answer "once 14 days have passed since the first request that got no usable answer after the last usable one". caramos-ota's self-update counts them "across releases", so a newer release never starts its count again. Only a release whose last answer was 0% waits longer: "until it hears another answer for that release, or another release comes".
 - **The engine starts without its new modules** (review I3): nothing that `caramos_ota/cli.py` loads when it starts may import `rollout`, `release_packages`, `machine` or `unfinished` at module level; type names go under `TYPE_CHECKING`. A broken one of them must never stop the self-update that brings its fix.
@@ -141,7 +141,7 @@ TC-ROL-08's emergency procedure says all eight, and its last step is to replace 
 Three more, about waiting and not about a stop (23/12):
 - The 14 days can end early on a machine whose clock is wrong: it jumps ahead, or it was behind for one request without an answer and is then right again, because the time stored meanwhile is the old one.
 - The PPA packages can wait longer than 14 days on a silent site, up to 27: when caramos-ota went ahead because of an error in the gate, its packages count for themselves, and the next release can start that count again.
-- When the state folder is read-only, the check ends before it reaches the gate, as on 1.x: nothing is installed, and nothing is asked. A full one is another matter: the gate asks and cannot write down what it heard. caramos-ota's own update then goes by the answer it just got, and waits when its turn has not come (since Task 14; before, that was rule 6 and it went in before its turn). Without an answer it is still rule 6: caramos-ota goes in at once, unless the last answer in the file is 0%. The packages wait either way, and the check ends with an error, because it cannot save `state.json` either.
+- When the state folder is read-only, the check ends before it reaches the gate, as on 1.x: nothing is installed, and nothing is asked. A full one is another matter: the gate asks and cannot write down what it heard. caramos-ota's own update then goes by the answer it just got, and waits when its turn has not come (since Task 14; before, that was rule 6 and it went in before its turn). Without an answer it is still rule 6: caramos-ota goes in at once, unless the last answer in the file is 0%. The packages wait either way, unless the site says 100%, and the check ends with an error, because it cannot save `state.json` either. The reason why such a computer waits cannot be written down, so `--status` and the daily count do not show it.
 
 ## Parallel streams
 
@@ -272,7 +272,7 @@ Three more, about waiting and not about a stop (23/12):
 | 3 | 0 | anything, also a broken state file | wait, `rollout` | wait, `rollout` |
 | 4 | none | last answer was 0 | wait, `rollout` | wait, `rollout` |
 | 5 | 1–99 or none | `manual` | go | go |
-| 6 | 1–99 or none, or not asked because the version cannot be read | the version, the state file or a stored value cannot be read or written | go, `log_warn` | wait, `rollout-unreachable`, `log_warn` |
+| 6 | 1–99 or none, or not asked because the version cannot be read | the version, the state file or a stored value cannot be read or written | go, `log_warn`; when the answer is 1–99 and only the writing fails: by the answer, rows 10 to 12, `log_warn` | wait, `rollout-unreachable`, `log_warn` |
 | 7 | none | last answer was 100 | go | go |
 | 8 | none | 14 days without an answer (below) | go, and `let_through` is set | go |
 | 9 | none | never answered | wait, `rollout-unreachable` | same |

@@ -758,7 +758,7 @@ class FileTests(Gate):
     def test_a_full_disk(self) -> None:
         """caramos-ota's own update has the site's answer in hand: only the memory of it is missing, so the computer
         waits for its turn like any other, and the log says what was not written. A file that cannot be read stays an
-        error of the gate, and the packages and the handover never start on a full disk."""
+        error of the gate, and the packages and the handover start on a full disk only at 100%."""
 
         with mock.patch.object(rollout.tempfile, "mkstemp", side_effect=OSError(28, "No space left")):
             for percent, group, expected in ((1, 1, WAIT), (5, 5, WAIT), (5, 4, GO), (99, 99, WAIT), (99, 98, GO)):
@@ -770,9 +770,16 @@ class FileTests(Gate):
                     for asker in (PACKAGES, HANDOVER):
                         self.expect(UNREACHABLE, asker, percent, group=0, warns=True)
             self.expect(GO, SELF_UPDATE, 5, group=GateError("no group"), warns=True)
+            with mock.patch.object(rollout, "log_warn", side_effect=OSError(28, "No space left")):
+                self.assertFalse(self.decide(SELF_UPDATE, 5, group=50).go, "the log cannot be written either")
             self.assertFalse(self.path.exists())
             self.write("garbage")
             self.expect(GO, SELF_UPDATE, 5, warns=True)
+        # The answer of now counts, not the higher one that the file still has.
+        self.fresh()
+        self.expect(GO, SELF_UPDATE, 100)
+        with mock.patch.object(rollout.tempfile, "mkstemp", side_effect=OSError(28, "No space left")):
+            self.expect(WAIT, SELF_UPDATE, 5, group=50)
 
     def test_a_log_that_cannot_be_written(self) -> None:
         """A full disk stops the log too: that is no error of the gate, and a stop still stops."""
@@ -806,6 +813,9 @@ class FileTests(Gate):
                     # The site's answer is enough for caramos-ota's own update, when only the memory of it fails.
                     self.expect(GO if asker == SELF_UPDATE else UNREACHABLE, asker, 5, group=0,
                                 warns=asker != SELF_UPDATE or name == "_load")
+                if name != "_load":
+                    self.fresh()
+                    self.expect(WAIT, SELF_UPDATE, 5, group=50)
 
     def test_an_answer_that_raises_does_not_open_a_stopped_release(self) -> None:
         self.expect(WAIT, SELF_UPDATE, 0)

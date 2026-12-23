@@ -109,7 +109,9 @@ like any other.
 The question comes up twice in a check: for caramos-ota's own update, and for the packages that belong to the installed
 release. When the gate itself fails on a computer (no way to work out the group, for example), caramos-ota still updates
 itself and the other packages wait. The one exception is a release at 0%, which holds caramos-ota too. On a full disk the
-answer cannot be saved: caramos-ota still goes by the answer it just got, and the other packages wait until there is room.
+answer cannot be saved: caramos-ota still goes by the answer it just got, or updates at once when the site gave none, and the
+other packages wait until there is room, unless the release is at 100%. Why it waits cannot be saved either, so `--status`
+does not say it.
 A damaged state file spoils a single question: the one about the packages, later in the same check, already has a new file
 and is decided as usual.
 

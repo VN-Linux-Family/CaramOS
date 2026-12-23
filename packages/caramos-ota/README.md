@@ -113,7 +113,8 @@ chờ lượt; riêng bản đang ở 0% thì máy này cũng phải chờ.
 Cổng này hỏi hai lần: trước khi caramos-ota tự nâng, và trước khi nâng các gói đi cùng bản đang cài. Nếu lỗi nằm ở phần
 chạy trên máy (chẳng hạn không tính được nhóm) thì caramos-ota vẫn tự nâng, còn các gói khác chờ; riêng bản đang ở 0% thì
 caramos-ota cũng đứng lại. Ổ đĩa đầy nên không ghi lại được câu trả lời: caramos-ota vẫn theo câu trả lời vừa nhận, chưa
-tới lượt thì chờ; các gói khác chờ tới khi ổ có chỗ. File trạng thái hỏng chỉ ảnh hưởng một câu hỏi: tới câu hỏi về các
+tới lượt thì chờ, và cập nhật ngay nếu trang không trả lời; các gói khác chờ tới khi ổ có chỗ, trừ khi bản đó đã ở 100%.
+Lý do chờ lúc này không ghi lại được, nên `--status` không hiện. File trạng thái hỏng chỉ ảnh hưởng một câu hỏi: tới câu hỏi về các
 gói, ngay trong lần kiểm đó, máy đã dùng file mới và xét như thường.
 
 Địa chỉ để hỏi là `rollout.URL`, trang CaramOS. Để trống thì máy không hỏi ai và nhận mọi bản ngay, nên từ 1.7.0 test

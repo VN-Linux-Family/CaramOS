@@ -184,7 +184,8 @@ def _system(root: Path) -> str:
 
 # -- what stays, and the lists -----------------------------------------------------------------------------------------
 def _leave_behind(journal: Journal, root: Path) -> str:
-    """The flag for dconf, the text about the way back, which is also returned, and the mark."""
+    """The flag for dconf, the text about the way back, which is also returned and names the apps that are missing, and the
+    mark."""
     if not os.path.lexists(root / FLAG):
         cut.point("flag", root)
         (root / FLAG).touch()
@@ -194,6 +195,16 @@ def _leave_behind(journal: Journal, root: Path) -> str:
     cut.point("way-back", root)
     journal_file.make_folder(root / STATE, 0o755)
     journal_file.replace_file(root / WAY_BACK, text, folder=0o711)
+    if journal.left_out:
+        # After a start of the computer nothing else names them but the log. Not worth a conversion that is not finished.
+        try:
+            longer = way_back.text(own, list(journal.left_out))
+            cut.point("way-back", root)
+            journal_file.replace_file(root / WAY_BACK, longer, folder=0o711)
+            text = longer
+        except Exception:
+            log.exception("%s does not name the apps that are missing", WAY_BACK)
+            journal_file.temporary(root / WAY_BACK).unlink(missing_ok=True)
     cut.point("converted-mark", root)
     (root / MARK).parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     (root / MARK).touch()

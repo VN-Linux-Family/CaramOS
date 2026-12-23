@@ -86,7 +86,7 @@ class TerminalTests(TogetherCase):
         computer.plan(bad={"vlc": ""})
         code, said, _ = self.terminal(computer, "--yes")
         self.assertEqual(code, cli.CONVERTED, said)
-        self.assertIn("\nRiêng vlc chưa cài được, lúc nào cần thì bạn mở terminal và chạy: sudo apt install vlc\n", said)
+        self.assertIn("\nRiêng vlc chưa cài được, lúc nào cần thì bạn mở terminal và chạy:\n    sudo apt install vlc\n", said)
         self.assertNotIn(texts.word("vi", "details"), said)
 
     def test_the_copy_that_the_answer_asks_for(self) -> None:

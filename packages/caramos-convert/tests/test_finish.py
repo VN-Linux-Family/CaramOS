@@ -186,7 +186,32 @@ class CheckTests(FinishCase):
             code, host = self.finish(twin)
             self.assertEqual((code, host.message["ok"], host.message["left_out"]), ("converted", True, ["vlc"]))
             self.assertIsNone(twin.journal())
+            # The file that stays names it too: a start of the computer that finishes a conversion shows no page.
+            self.assertEqual(host.message["way_back"], twin.read(WAY_BACK))
+            self.assertEqual(twin.read(WAY_BACK).count("\n    sudo apt install vlc\n"), 2)
             shutil.rmtree(twin.base)
+
+    def test_app_that_the_text_cannot_name(self) -> None:
+        """The conversion is over all the same, with the text that says how to go back."""
+        computer = self.computer()
+        found = journal.read(computer.root)
+        found.names, found.left_out = [DESKTOP], {"vlc": "why"}
+        journal.write(computer.root, found)
+        real = journal.replace_file
+
+        def full(path: Path, text: str, folder: int | None = 0o755) -> None:
+            if "sudo apt install vlc" in text:
+                journal.temporary(path).write_text(text[:100], encoding="utf-8")
+                raise OSError(28, "No space left on device")
+            real(path, text, folder=folder)
+
+        with unittest.mock.patch.object(journal, "replace_file", full):
+            code, host = self.finish(computer)
+        text = computer.read(WAY_BACK)
+        self.assertEqual((code, host.message["left_out"], host.message["way_back"]), ("converted", ["vlc"], text))
+        self.assertNotIn("sudo apt install", text)
+        self.assertIn("sudo apt purge 'caramos-*'", text)
+        self.assertEqual([path.name for path in (computer.root / WAY_BACK[1:]).parent.glob("*CACH*")], ["CACH-QUAY-LAI.txt"])
 
     def test_a_held_package_is_whole(self) -> None:
         computer = self.computer()

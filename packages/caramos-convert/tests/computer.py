@@ -240,7 +240,7 @@ elif program == "apt-get" and "--fix-broken" not in options:
             if packages.get(name) != "install ok installed":
                 put(name, plan["bad"].get(name) or "install ok installed")
         name = (refused or bad)[0]
-        print(f"dpkg: error processing package {name} (--configure):\\n {name} says no", file=sys.stderr)
+        print(plan["says"].get(name) or f"dpkg: error processing package {name} (--configure):\\n {name} says no", file=sys.stderr)
         print("E: Sub-process /usr/bin/dpkg returned an error code (1)", file=sys.stderr)
     else:
         for name in names[1:] if "--reinstall" in options else [*names[1:], *brings]:
@@ -269,8 +269,8 @@ class Computer:
     apt-mark.
 
     In the plan: `bad` are packages that can never be installed, each with the status that a try leaves, or "" for one whose
-    preinst refuses, which ends the whole install. `stays`: those that dpkg cannot remove. `needed`: those without which
-    CaramOS cannot be."""
+    preinst refuses, which ends the whole install; `says` has what is said then, when it is something else than "no".
+    `stays`: those that dpkg cannot remove. `needed`: those without which CaramOS cannot be."""
 
     def __init__(self, base: Path, *, person: bool = True, installed: dict[str, str] | None = None, fail: int = 0,
                  leaves: dict[str, str] | None = None, again: dict[str, str] | None = None, stuck: bool = False,
@@ -295,7 +295,7 @@ class Computer:
         self.plan(fail=fail, leaves=leaves or {}, again=again or {}, stuck=stuck, mark=mark, files=FILES, brings=BRINGS,
                   unmet=False, release=RELEASE, ledger=LEDGER, watched=self.watched, seeded="seeded", depends={},
                   recommends={}, removes=[], new={}, was={}, replaced=[], meanwhile={}, fetch=0, purge=0, slow_install=0,
-                  slow_update=0, slow_fetch=0, bad={}, stays=[], needed=["fcitx5", *BRINGS])
+                  slow_update=0, slow_fetch=0, bad={}, says={}, stays=[], needed=["fcitx5", *BRINGS])
         (base / "bin").mkdir()
         for name in ("apt-get", "apt-mark", "apt-cache", "dpkg"):
             program = base / "bin" / name

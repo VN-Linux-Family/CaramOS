@@ -16,6 +16,7 @@ from collections.abc import Mapping, Sequence
 LANGUAGES = ("vi", "en")
 LOG = "/var/log/caramos-convert.log"
 PURGE = "sudo apt purge caramos-convert"
+INSTALL = "sudo apt install"
 STATUS_COMMAND = "caramos-convert --status"
 
 # support.sh says these, once, in Vietnamese and then English on the next line.
@@ -106,7 +107,7 @@ WORDS: dict[str, dict[str, str]] = {
         "converted-body": "Bạn khởi động lại để bắt đầu dùng. Mỗi tài khoản nhận giao diện mới ở lần đăng nhập "
                           "đầu tiên sau đó.",
         # Not "the next update brings them": apt installs only what a new version recommends for the first time.
-        "left-out": "Riêng {names} chưa cài được, lúc nào cần thì bạn mở terminal và chạy: sudo apt install {packages}",
+        "left-out": "Riêng {names} chưa cài được, lúc nào cần thì bạn mở terminal và chạy:",
         "restart": "Khởi động lại",
         "restart-later": "Để lát nữa",
         "save-way-back": "Lưu cách quay lại",
@@ -207,8 +208,7 @@ WORDS: dict[str, dict[str, str]] = {
         "stop": "Stop",
         "converted-body": "Restart to start using it. Each account gets the new look the first time it logs in after "
                           "that.",
-        "left-out": "Everything is in place except {names}. To add what is missing later, open a terminal and run: "
-                    "sudo apt install {packages}",
+        "left-out": "Everything is in place except {names}. To add what is missing later, open a terminal and run:",
         "restart": "Restart",
         "restart-later": "Not now",
         "save-way-back": "Save how to go back",
@@ -495,10 +495,11 @@ def result(lang: str, code: str, detail: str = "", *, by_itself: bool = True, te
     return (title, body)
 
 
-def left_out(lang: str, message: Mapping) -> str:
-    """The sentence of a `converted` about the recommended apps that could not be installed, or an empty string."""
+def left_out(lang: str, message: Mapping) -> tuple[str, str]:
+    """The sentence of a `converted` about the recommended apps that could not be installed, and the command that belongs
+    below it. Two empty strings when there are none."""
     names = [str(name) for name in message.get("left_out") or ()]
-    return word(lang, "left-out", names=joined(lang, names), packages=" ".join(names)) if names else ""
+    return (word(lang, "left-out", names=joined(lang, names)), " ".join([INSTALL, *names])) if names else ("", "")
 
 
 def changes(lang: str, detail: str, *, terminal: bool = False) -> list[str]:

@@ -261,14 +261,14 @@ class CodeTests(unittest.TestCase):
 
     def test_apps_that_were_left_out(self) -> None:
         for message in ({}, {"left_out": []}, {"left_out": None}):
-            self.assertEqual(texts.left_out("vi", message), "")
+            self.assertEqual(texts.left_out("vi", message), ("", ""))
         message = {"left_out": ["hw-probe", "fastfetch"]}
-        self.assertEqual(texts.left_out("vi", message),
-                         "Riêng hw-probe và fastfetch chưa cài được, lúc nào cần thì bạn mở terminal và chạy: "
-                         "sudo apt install hw-probe fastfetch")
-        self.assertEqual(texts.left_out("en", message),
-                         "Everything is in place except hw-probe and fastfetch. To add what is missing later, open a "
-                         "terminal and run: sudo apt install hw-probe fastfetch")
+        command = "sudo apt install hw-probe fastfetch"
+        self.assertEqual(texts.left_out("vi", message), (
+            "Riêng hw-probe và fastfetch chưa cài được, lúc nào cần thì bạn mở terminal và chạy:", command))
+        self.assertEqual(texts.left_out("en", message), (
+            "Everything is in place except hw-probe and fastfetch. To add what is missing later, open a terminal and run:",
+            command))
 
     def test_terminal_answers(self) -> None:
         """I3 of the review: the same words are a yes or a no in both languages."""

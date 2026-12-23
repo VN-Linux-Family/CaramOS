@@ -518,15 +518,26 @@ class FixRoundTests(WindowCase):
     """The review of Task 3 (task-3-review.md): I1, I2, M1, M4, M6 and M7."""
 
     def test_apps_that_were_left_out(self) -> None:
-        """One sentence on the page of a computer that is CaramOS: no other button, nothing that looks like an error."""
-        for apps in ([], ["hw-probe", "fastfetch"]):
+        """One sentence on the page of a computer that is CaramOS, and the command on a line of its own below it: no other
+        button, nothing that looks like an error. No line of the command ends inside the name of a package."""
+        ten = ["flameshot", "copyq", "copyq-plugins", "ddcutil", "fonts-crosextra-carlito", "pst-utils", "hw-probe", "xclip",
+               "fastfetch", "systemd-zram-generator"]
+        for apps in ([], ["hw-probe", "fastfetch"], ten):
             controller, _ = self.make()
             controller.handle({**CONVERTED, "left_out": apps})
             self.assertEqual(controller.page, "converted")
             self.assertEqual(set(controller.buttons), {"restart", "restart-later", "save-way-back"})
-            shown = [child.get_text() for child in controller.body.get_children() if isinstance(child, window.Gtk.Label)]
-            self.assertEqual([text for text in shown if "sudo apt install" in text],
-                             [texts.left_out(controller.lang, {"left_out": apps})] if apps else [])
+            sentence, command = texts.left_out(controller.lang, {"left_out": apps})
+            shown = self.shown(controller)
+            self.assertEqual("sudo apt install" in shown, bool(apps))
+            self.assertIn(f"{sentence}\n{command}" if apps else "", shown)
+            if apps:
+                pump(0.2)
+                box = next(child for child in controller.body.get_children() if command in words(child))
+                layout = box.get_children()[1].get_layout()
+                lines = [layout.get_line_readonly(number) for number in range(layout.get_line_count())]
+                parts = [command[line.start_index:line.start_index + line.length].strip() for line in lines]
+                self.assertEqual((" ".join(parts), len(parts) > 1), (command, apps is ten))
 
     def test_timeshift_ending_changes_only_the_offer(self) -> None:
         """I1: "Mở Timeshift" looks again when Timeshift ends, and only while the offer is the open question."""

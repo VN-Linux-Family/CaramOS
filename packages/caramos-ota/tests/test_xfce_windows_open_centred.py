@@ -13,11 +13,12 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 migration = importlib.import_module(
     "caramos_ota_update.migrations.20261213200000_xfce_windows_open_centred.migration")
 FOLDER = Path(migration.__file__).parent
-REPO = Path(__file__).resolve().parents[3]
-OVERLAY = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
+OVERLAY = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
 
 # The lines around the ratio in the xfwm4.xml of CaramOS 1.5.4 Xfce.
 DEFAULTS_1_5_4 = """<?xml version="1.0" encoding="UTF-8"?>
@@ -43,7 +44,6 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual("", migration.defaults_updated(DEFAULTS_1_5_4.replace(
             '    <property name="placement_ratio" type="int" value="20"/>\n', "")))
 
-    @unittest.skipUnless(OVERLAY.is_file(), "ISO tree is not in the source package")
     def test_the_iso_ships_100(self) -> None:
         text = OVERLAY.read_text(encoding="utf-8")
         self.assertIn('<property name="placement_ratio" type="int" value="100"/>', text)

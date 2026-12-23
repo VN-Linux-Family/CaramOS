@@ -52,7 +52,7 @@ class ReleaseDocTest(unittest.TestCase):
         self.assertIn(way_back.ENGLISH_HEADING, result.stdout)
 
     def test_links_and_paths(self) -> None:
-        targets = [DOC.parent / link for link in re.findall(r"\]\(([^)#]+)\)", self.section)]
+        targets = [DOC.parent / link for link in re.findall(r"\]\(([^)#]+)(?:#[^)]*)?\)", self.section)]
         targets += [TOP / path for path in re.findall(r"packages/caramos-convert/[\w./-]+", self.section)
                     if "/build" not in path]
         targets += [PACKAGE / "data/cach-quay-lai.txt", TOP / "install-caramos-ota.sh"]
@@ -60,7 +60,10 @@ class ReleaseDocTest(unittest.TestCase):
             with self.subTest(target=target):
                 self.assertTrue(target.exists())
         for document in (DOC, TOP / "packages/README.md", PACKAGE / "README.md"):
-            self.assertIn(ANCHOR, document.read_text(encoding="utf-8"), document)
+            links = re.findall(rf"\]\(([^)#]*){ANCHOR}\)", document.read_text(encoding="utf-8"))
+            self.assertTrue(links, document)
+            for link in links:
+                self.assertEqual((document.parent / link).resolve() if link else document, DOC, document)
 
 
 if __name__ == "__main__":

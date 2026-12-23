@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-PRODUCT_VERSION = "1.6.0"
+PRODUCT_VERSION = "1.6.0.1"
 
 # What each recent version changes besides its migrations: a version that changes CaramOS's own programs, such as a
 # hotfix (docs/release-version-tracking.md). Newest first: (version, title_vi, title_en, notes_vi, notes_en).
@@ -12,6 +12,35 @@ PRODUCT_VERSION = "1.6.0"
 # shows these rows instead of "Thông tin phiên bản". Add an entry with each such version, keep the ones computers
 # still update from, and drop older ones. tools/prepare-release.py changes only PRODUCT_VERSION.
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
+    (
+        "1.6.0.1",
+        "Sửa lỗi thanh tác vụ và phím Windows trên bản Xfce",
+        "Taskbar and Windows key fixes for the Xfce edition",
+        (
+            "Bản Xfce: bấm Start xong, các ứng dụng ở giữa thanh tác vụ vẫn sáng và bấm được như thường. Trước đây chúng "
+            "mờ đi và không mở được gì.",
+            "Bản Xfce: tài khoản mới bấm phím Windows là menu Start mở. Tài khoản đang bị lỗi này thì đăng xuất rồi đăng "
+            "nhập lại là hết.",
+            "Bản Xfce: thử kiểu Windows, macOS rồi chọn lại CaramOS thì hình nền cũng về lại như cũ.",
+            "Bản Xfce: góc nóng đã chọn trong CaramOS Looks vẫn chạy sau khi khởi động lại máy.",
+            "Bản Cinnamon: đổi độ bo góc hay viền cửa sổ trong CaramOS Looks thì các cửa sổ đang mở đổi theo ngay.",
+            "Bản Cinnamon: menu Start mở nhanh hơn ở lần đầu sau khi đổi giao diện.",
+            "Màn hình 4K để cỡ 200 %: ảnh chụp bằng phím PrtSc đúng cỡ màn hình, không còn phần đen.",
+            "Ô tìm trong bảng Super+V đã có chữ tiếng Việt.",
+        ),
+        (
+            "Xfce edition: the apps in the middle of the taskbar stay bright and clickable after you press Start. They "
+            "used to fade and stop working.",
+            "Xfce edition: the Windows key opens the Start menu in new accounts. If yours has this problem, log out and "
+            "back in once.",
+            "Xfce edition: your wallpaper comes back when you try another look and return to CaramOS.",
+            "Xfce edition: a hot corner chosen in CaramOS Looks keeps working after a restart.",
+            "Cinnamon edition: open windows follow at once when you change corners or borders in CaramOS Looks.",
+            "Cinnamon edition: the Start menu opens faster the first time after a change of look.",
+            "4K screens at 200%: PrtSc screenshots match the screen, with no black area.",
+            "The search box of the Super+V clipboard list is in Vietnamese on a Vietnamese desktop.",
+        ),
+    ),
     (
         "1.6.0",
         "CaramOS Looks (beta): đổi giao diện theo ý thích",

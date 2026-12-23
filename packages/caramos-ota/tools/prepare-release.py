@@ -60,7 +60,7 @@ def update_changelog(source: str, package_version: str, version: str, timestamp:
     expected_prefix = "caramos-ota ("
     if not top.startswith(expected_prefix):
         raise RuntimeError(f"unexpected changelog header in {CHANGELOG}: {top!r}")
-    if top == f"caramos-ota ({package_version}) noble; urgency=medium":
+    if top.startswith(f"caramos-ota ({package_version}) noble; urgency="):  # Launchpad builds urgency=high first
         return source
 
     entry = (

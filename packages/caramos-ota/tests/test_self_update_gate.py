@@ -722,6 +722,7 @@ class WholeCheckTests(Computer):
                 mock.patch.object(cli, "update_installed_own_apps", functools.partial(
                     own_apps.update_installed_own_apps, is_root=lambda: True, find=lambda allowed: found,
                     engine=lambda: NEW, install=mock.Mock(side_effect=AssertionError("installed")))):
+            self.enterContext(mock.patch.object(cli, "in_terminal", return_value=False))
             for name in ("PKEXEC_UID", "SUDO_UID"):
                 os.environ.pop(name, None)
             self.main(["--check"], own_apps=False)

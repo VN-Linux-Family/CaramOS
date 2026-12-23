@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import threading
+from pathlib import Path
 from typing import Any
 
 from .apt import (
@@ -58,6 +59,9 @@ from .state import (
     update_transaction_status,
 )
 
+# Where Linux says which service a process belongs to, and the one of CaramOS Business's agent.
+OWN_CGROUP = Path("/proc/self/cgroup")
+AGENT_SERVICE = "caramos-business-agent.service"
 # Set by this engine for the engine it restarts into after its self-update (self_update_ota_if_needed): the version it
 # was. An engine before 1.7 does not set it, and neither its automatic update nor its Update Center knows exit code 11.
 PARENT_ENV = "CARAMOS_OTA_PARENT"
@@ -385,12 +389,30 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str],
     os.execv("/usr/bin/caramos-ota", reexec_args)
 
 
+def in_terminal() -> bool:
+    try:
+        return sys.stdin.isatty()
+    except (AttributeError, ValueError):   # no stdin, or a closed one
+        return False
+
+
+def from_the_agent() -> bool:
+    """Whether this process runs in the service of caramos-business's agent."""
+
+    try:
+        return f"/{AGENT_SERVICE}" in OWN_CGROUP.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
 def started_by_hand(args: argparse.Namespace) -> bool:
     """Whether somebody started this check or update, and not the timer or the automatic update. The Update Center
-    checks through pkexec, a terminal has sudo; the restart after a self-update keeps the environment."""
+    checks through pkexec, a terminal has sudo; the restart after a self-update keeps the environment. A root shell has
+    its terminal, and the agent of CaramOS Business, which updates when the company's administrator says so, its
+    service."""
 
     if selected_action(args) == "check":
-        return bool(os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID"))
+        return bool(os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID") or in_terminal() or from_the_agent())
     return not args.unattended
 
 

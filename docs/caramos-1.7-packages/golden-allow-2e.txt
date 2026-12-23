@@ -363,9 +363,12 @@ files:/usr/share/backgrounds/caramos/wallpaper2.png  # 2c 6: an older wallpaper
 files:/usr/share/caramos/greeter/gtk.css  # 2c 9: the names of the other accounts are white in a dark box
 shots:greeter.png  # 2c 9: the picture of the login screen with the second account
 
-# 2c, line 14: Firefox stays the browser when somebody installs Chrome.
+# 2c, line 14: Firefox stays the browser when somebody installs Chrome, and Copy path gives every file name whole, one
+# or several files.
 files:/etc/skel/.config/mimeapps.list  # 2c 14: Firefox stays the browser when Chrome is installed
 files:*:~/.config/mimeapps.list  # 2c 14: Firefox stays the browser when Chrome is installed
+files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux.nemo_action  # 2c 14: Copy path gives every file name whole, one or several files
+files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux/copy-pah.sh  # 2c 14: Copy path gives every file name whole, one or several files
 
 # New in 2e (#399): two pictures of the installer show names instead of logos.
 files:/usr/share/ubiquity-slideshow/slides/apps.html  # the names of the apps and pages without their logos

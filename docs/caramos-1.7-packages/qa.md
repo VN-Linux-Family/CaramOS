@@ -475,6 +475,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-DEF-07** (P1 · VM · GĐ2) File `.desktop` thay thế.
   - Mong đợi: các mục menu CaramOS ẩn hoặc đổi tên vẫn đúng, đọc từ thư mục thay thế chứ không sửa file của gói khác (kiểm bằng `debsums` của gói gốc: không có file bị đổi).
   - Các mục ẩn trên cả hai bản, đọc từ `/usr/share/{cinnamon,cinnamon2d,xfce4}/applications` (22/12/2026): Trình quản lý cập nhật, Trình quản lý phần mềm, Màn hình chào mừng của Mint, Fcitx 5, Fcitx 5 Migration Wizard, Keyboard layout viewer. Chương trình vẫn mở được bằng lệnh. Không file nào của CaramOS nằm trong `/usr/local`. Tệp vẫn hiện đúng icon trên thanh tác vụ, dù `nemo.desktop` của gói gốc không còn dòng `StartupWMClass`.
+  - Mục "Sao chép đường dẫn vào clipboard" khi bấm chuột phải trong Tệp, trên cả hai bản, và trên màn hình nền của Cinnamon: tên tệp nào cũng được chép nguyên vẹn, chọn một tệp hay nhiều tệp. Nhiều tệp thì mỗi tệp một dòng, theo thứ tự đang hiện trong cửa sổ. Tệp trên ổ mạng thì chép đường dẫn trên máy; tệp không có đường dẫn trên máy (ví dụ trong Thùng rác) thì chép địa chỉ dễ đọc, không có `%20`.
 - **TC-DEF-08** (P1 · VM · GĐ2) Logo theo cơ chế adjustments của Mint.
   - Mong đợi: logo CaramOS hiện trong mọi bộ icon. Sau khi chạy `mintsystem` lại, logo vẫn là của CaramOS.
   - Đọc icon sau khi khởi động lại máy, không phải ngay sau khi cài (22/12/2026): hôm nay máy nào cũng mất icon `start-here` của CaramOS ở lần khởi động đầu. Kiểm `start-here.png` cỡ 48 của hicolor, Yaru và HighContrast.

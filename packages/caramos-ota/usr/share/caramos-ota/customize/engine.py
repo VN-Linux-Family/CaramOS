@@ -140,7 +140,8 @@ TITLELESS = CONF / "titleless"
 CARAMOS_LOGO = "/usr/share/pixmaps/caramos-logo.png"  # CaramOS's own Start logo: a khế too, it turns as well
 OWN_LOGO = HOME / ".local/share/caramos/look"  # logo-custom-<hash>.png: the person's own Start logo (Ảnh của bạn)
 OWN_LOGO_MAX = 1 << 20  # bytes of the picture they pick (design 7.9)
-PANEL_KEYS = ("enabled-applets", "panels-enabled", "panels-height", "panels-autohide")  # in the order they go back
+# In the order they go back: the bars after their heights, as in apply.set_bars().
+PANEL_KEYS = ("enabled-applets", "panels-height", "panels-autohide", "panels-enabled")
 # What the login step compares when the look is locked: changed in Cinnamon's own settings, it comes back.
 SYSTEM_KEYS = (("org.cinnamon", "enabled-applets"), ("org.cinnamon", "panels-enabled"),
                ("org.cinnamon.desktop.interface", "gtk-theme"), ("org.cinnamon.desktop.interface", "icon-theme"),

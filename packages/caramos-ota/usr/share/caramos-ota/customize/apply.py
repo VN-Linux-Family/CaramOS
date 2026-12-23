@@ -2770,6 +2770,18 @@ def restart_nemo_desktop():
                      stderr=subprocess.DEVNULL)
 
 
+def set_bars(look):
+    """The look's bars, each with its height and whether it hides; whether that changed anything. The bars themselves
+    last: for a bar it did not have, Cinnamon looks both up and, finding none, writes its own (40 px) with the whole
+    list as it had read it (panel.js, _getProperty), over what was set right behind "panels-enabled": the macOS look's
+    Dock stood a third below the edge of the screen (VM, 24/12)."""
+    panels = [(k, look[k]) for k in ("panels-height", "panels-autohide", "panels-enabled")]
+    moved = not all(gs_same("org.cinnamon", k, v) for k, v in panels)
+    for k, v in panels:
+        gset("org.cinnamon", k, v)
+    return moved
+
+
 def apply(look):
     zones = look["zones"]
     trace("apply")
@@ -2790,11 +2802,7 @@ def apply(look):
         gset("org.cinnamon", "enabled-applets", pre)
         settle(1.5)
         give_back(kept)
-    panels = [("panels-enabled", look["panels-enabled"]), ("panels-height", look["panels-height"]),
-              ("panels-autohide", look["panels-autohide"])]
-    moved = not all(gs_same("org.cinnamon", k, v) for k, v in panels)
-    for k, v in panels:
-        gset("org.cinnamon", k, v)
+    moved = set_bars(look)
     # Zone icon sizes are clamped to the panel height: let the new height land first (Windows -> macOS left the
     # Dock at the taskbar's 24 px otherwise).
     if moved:

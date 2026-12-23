@@ -273,10 +273,12 @@ class Engine:
                 if not stopped:
                     before = rehearse.state(self.root)
                     stopped = self._rehearse(found)
-                    if stopped and rehearse.state(self.root) != before:
+                    # dpkg writes its status only at its end, so one that is still at work shows by its lock alone.
+                    if stopped and (checks.busy(self.root) or rehearse.state(self.root) != before):
                         log.warning("somebody changed the computer during the rehearsal, so once more")
                         ended = changed
-                        continue
+                        with self._dpkg():
+                            continue
             except StopAsked:
                 log.info("asked to stop, and nothing has changed")
                 return result("stopped")
@@ -294,13 +296,15 @@ class Engine:
                     found, ended = again, newer
                     continue
                 self._inhibit(held)
-                # The Timeshift copy can take an hour. What was rehearsed has to be the computer as it is now.
-                if rehearse.state(self.root) != before:
-                    log.warning("somebody changed the computer after the rehearsal, so once more")
-                    found, ended = again, changed
-                    continue
                 try:
-                    made = install.begin(self.view, again.names, again.edition, self.root, again.upgrade)
+                    # The Timeshift copy can take an hour. What was rehearsed has to be the computer as it is now, and to
+                    # stay so until the journal is there.
+                    with self._dpkg():
+                        if rehearse.state(self.root) != before:
+                            log.warning("somebody changed the computer after the rehearsal, so once more")
+                            found, ended = again, changed
+                            continue
+                        made = install.begin(self.view, again.names, again.edition, self.root, again.upgrade)
                 except ViewError as error:
                     log.error("it cannot begin: %s", error)
                     return self._look(quiet=True)
@@ -469,6 +473,21 @@ class Engine:
                 time.sleep(PAUSE)
         if waited:
             self._progress(self.stage, self.done)
+
+    @contextlib.contextmanager
+    def _dpkg(self) -> Iterator[None]:
+        """Hold dpkg's lock, as soon as no other program installs something."""
+        with contextlib.ExitStack() as held:
+            waited = False
+            while True:
+                try:
+                    held.enter_context(locks.frontend(self.root, LOCK_SECONDS))
+                    break
+                except TimeoutError:
+                    waited = waited or self._wait()
+            if waited:
+                self._progress(self.stage, self.done)
+            yield
 
     def _wait(self) -> bool:
         self.talk.say(self.stage, WAIT)

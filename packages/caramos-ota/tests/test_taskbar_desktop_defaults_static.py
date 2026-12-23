@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import json
 import unittest
-from pathlib import Path
 
+import iso_1x
 
-ROOT = Path(__file__).parents[3]
 # CaramOS 1.3.0 preinstalls no Chrome, WPS or Zalo (the App Center installs them): new users get the
-# preinstalled browser, Files, the App Center and Settings. Cinnamon reads the schema default; the dconf and
-# hook copies are kept in step with it.
+# preinstalled browser, Files, the App Center and Settings. Cinnamon reads the schema default; the dconf
+# copy is kept in step with it. These are the last 1.x ISO's files; since 1.7.0 caramos-settings-cinnamon
+# ships the defaults (its own tests).
 TARGET_IDS = (
     "firefox.desktop",
     "nemo.desktop",
@@ -19,29 +19,19 @@ TARGET_IDS = (
 )
 
 
-@unittest.skipUnless((ROOT / "config").is_dir(), "fresh ISO tree unavailable")
 class TaskbarDesktopDefaultsStaticTests(unittest.TestCase):
     def test_fresh_iso_defaults_include_required_taskbar_pins(self) -> None:
-        files = (
-            ROOT / "config/includes.chroot/etc/dconf/db/local.d/00-caramos-theme",
-            ROOT / "config/hooks/live/0100-caramos-setup.hook.chroot",
-            ROOT / "config/hooks/live/0170-cinnamon-task17-spices.hook.chroot",
-        )
-        for path in files:
-            source = path.read_text(encoding="utf-8")
-            for desktop_id in TARGET_IDS:
-                self.assertIn(desktop_id, source, str(path))
+        source = (iso_1x.COMMON / "etc/dconf/db/local.d/00-caramos-theme").read_text(encoding="utf-8")
+        for desktop_id in TARGET_IDS:
+            self.assertIn(desktop_id, source)
 
     def test_grouped_window_list_schema_has_required_pins(self) -> None:
-        schema_path = (
-            ROOT
-            / "config/includes.chroot/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json"
-        )
+        schema_path = iso_1x.COMMON / "usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         self.assertEqual(list(TARGET_IDS), schema["pinned-apps"]["default"])
 
     def test_fresh_iso_does_not_seed_stock_desktop_shortcuts(self) -> None:
-        desktop = ROOT / "config/includes.chroot/etc/skel/Desktop"
+        desktop = iso_1x.COMMON / "etc/skel/Desktop"
         for filename in (
             "wps-office-prometheus.desktop",
             "zalo.desktop",
@@ -51,10 +41,9 @@ class TaskbarDesktopDefaultsStaticTests(unittest.TestCase):
 
     def test_fresh_iso_installs_no_zalo(self) -> None:
         # Without hook 0300's launcher, migration 20261005110000 finds no Zalo and downloads none.
-        self.assertFalse((ROOT / "config/hooks/live/0300-zalo-unoffical.hook.chroot").exists())
         for path in (
-            ROOT / "config/includes.chroot/etc/dconf/db/local.d/00-caramos-theme",
-            ROOT / "config/includes.chroot/etc/dconf/db/local.d/01-caramos-task17-panel",
+            iso_1x.COMMON / "etc/dconf/db/local.d/00-caramos-theme",
+            iso_1x.COMMON / "etc/dconf/db/local.d/01-caramos-task17-panel",
         ):
             self.assertNotIn("zalo.desktop", path.read_text(encoding="utf-8"))
 

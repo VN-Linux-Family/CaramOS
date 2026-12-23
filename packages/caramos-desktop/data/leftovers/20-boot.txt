@@ -3,6 +3,7 @@
 # nowhere, and nothing reads it. The seven old wallpapers in /usr/share/backgrounds/caramos stay: an account may use one.
 # Both folders stay, the packages ship files in them. After the deletion: update-initramfs -u.
 
+# when: always
 /usr/share/plymouth/themes/caramos/animation-0002.png  # a frame of the boot animation, which the boot screen no longer has
 /usr/share/plymouth/themes/caramos/animation-0003.png  # a frame of the boot animation, which the boot screen no longer has
 /usr/share/plymouth/themes/caramos/animation-0004.png  # a frame of the boot animation, which the boot screen no longer has

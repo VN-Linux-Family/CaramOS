@@ -13,6 +13,9 @@ version, and, when the migrations changed under the same number, the last commit
 which of the two was uploaded. An untagged version that HEAD itself has is no release yet but the branch's own tree,
 which the replay runs anyway.
 
+From 1.7.0 on caramos-desktop can be built again alone, when Launchpad failed. Its tag, ota-<release>-<number>, is on a
+later commit with the same caramos-ota: that is no release of caramos-ota, and the earlier tag counts.
+
 Nothing here runs on users' machines.
 """
 
@@ -37,6 +40,7 @@ MIGRATIONS = f"{PACKAGE}/usr/lib/python3/dist-packages/caramos_ota_update/migrat
 FIRST_LINE = re.compile(r"^caramos-ota \((?P<version>[^)]+)\)")
 VERSION = re.compile(r"^(?P<numbers>\d+(?:\.\d+)*)(?:-0caramos(?P<revision>\d+))?$")
 RELEASE_TAG = re.compile(r"^(?:ota-|v)\d")
+REBUILD_TAG = re.compile(r"^ota-(?P<release>\d+(?:\.\d+)*)-[1-9]\d*$")
 
 
 class Release(NamedTuple):
@@ -87,6 +91,22 @@ def _tagged(repo: Path, *which: str) -> list[tuple[str, str, str]]:
             if changelog]
 
 
+def _is_ancestor(repo: Path, commit: str, later: str) -> bool:
+    return _git(repo, "merge-base", commit, later).decode().strip() == commit
+
+
+def _released_at(repo: Path, version: str, tags: list[tuple[str, str]]) -> str:
+    """The commit of a version, from its (commit, tag)s in the order of history: the first. Every other tag has to be
+    that of a rebuild of caramos-desktop, on a commit after it; otherwise nobody knows which commit was uploaded."""
+    first, name = tags[0]
+    for commit, tag in tags[1:]:
+        rebuild = REBUILD_TAG.match(tag)
+        if commit != first and not (rebuild and rebuild["release"] == product_version(version)
+                                    and _is_ancestor(repo, first, commit)):
+            raise ValueError(f"{version} is tagged twice, {name} at {first} and {tag} at {commit}")
+    return first
+
+
 def not_merged(repo: Path, known: list[Release]) -> list[str]:
     """The tagged releases that the history of HEAD does not have, each with its tag."""
     versions = {release.version for release in known}
@@ -105,10 +125,11 @@ def from_git(repo: Path) -> list[Release]:
     for commit, changelog, tree in zip(commits, changelogs, migrations):
         if changelog:
             history.setdefault(names[changelog], []).append((commit, tree))
-    tagged: dict[str, str] = {}
-    for version, commit, _ in _tagged(repo, "--merged", "HEAD"):
-        if tagged.setdefault(version, commit) != commit:
-            raise ValueError(f"{version} is tagged twice, at {tagged[version]} and {commit}")
+    position = {commit: number for number, commit in enumerate(commits)}
+    tags: dict[str, list[tuple[str, str]]] = {}
+    for version, commit, tag in sorted(_tagged(repo, "--merged", "HEAD"), key=lambda entry: position[entry[1]]):
+        tags.setdefault(version, []).append((commit, tag))
+    tagged = {version: _released_at(repo, version, named) for version, named in tags.items()}
     found = []
     for version in sorted(history, key=version_key):
         kept = history[version]

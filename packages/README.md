@@ -671,7 +671,8 @@ gói. Vì vậy bản mới của một gói lẻ tới máy người dùng cùn
   `UNRELEASED`: sửa thì giữ nguyên `VERSION` trong `Makefile`. Người chuẩn bị bản phát hành nâng `VERSION`; trước đó
   bước gắn tag không cho qua. `make print-version` của ba thư mục này in số đang dùng.
 - Số trên PPA mà cao hơn số trong git thì `prepare-release` dừng và in cả hai số: ai đó đã đưa lên một bản không có
-  trong git.
+  trong git. Đưa bản đó vào git trước, với đúng số ấy hoặc số cao hơn (mục changelog; `VERSION` trong `Makefile` với
+  `fcitx5/`, `opensc/` và `veyon/`), rồi chạy lại `prepare-release`.
 
 ---
 

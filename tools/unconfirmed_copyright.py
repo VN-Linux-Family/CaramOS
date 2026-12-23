@@ -16,9 +16,10 @@ somebody has read it.
 
 Without FILE it reads, from the top of the repository, every packages/<name>/debian/copyright and
 packages/<name>/<version>/debian/copyright (a package folder with a debian/ folder and no copyright file is an
-error, so a new package cannot be forgotten), the stanza files of every debian/copyright.d/ there, and
-assets/grub/copyright. Not the submodules (OTHER_REPOSITORIES): the App Center has a repository and releases of its own,
-and the answer may not depend on whether somebody has checked it out, as the ISO build of a tag does.
+error, so a new package cannot be forgotten), the stanza files of every debian/copyright.d/ there,
+assets/grub/copyright (the USB boot menu) and config/copyright (the installer's slides). Not the submodules
+(OTHER_REPOSITORIES): the App Center has a repository and releases of its own, and the answer may not depend on
+whether somebody has checked it out, as the ISO build of a tag does.
 
 Exit status: 0 when no path is reported; 1 when one is; 2 when a file is missing or cannot be read, when a
 copyright.d has no stanza file, or when a file is not DEP-5 text this tool can vouch for (see above; also a line that
@@ -93,7 +94,7 @@ def default_files() -> list[tuple[Path, str]]:
             names += [f"{folder}/copyright.d/{name}" for name in found]
     if not names:
         raise CopyrightError("packages/: no package folder with a debian/ folder")
-    names.append("assets/grub/copyright")
+    names += ["assets/grub/copyright", "config/copyright"]
     return [(TOP / name, name) for name in names]
 
 

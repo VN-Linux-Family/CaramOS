@@ -499,14 +499,6 @@ class MigrationTests(unittest.TestCase):
         for name in ("fcitx5-configtool.desktop", "org.fcitx.Fcitx5.Addon.Lotus.Settings.desktop"):
             self.assertNotIn(name, migration.HIDDEN_ENTRIES)
 
-    @unittest.skipUnless((REPO / "scripts/customize.sh").exists(), "the source package has no scripts/ or config/")
-    def test_iso_build_checks_it(self) -> None:
-        customize = (REPO / "scripts/customize.sh").read_text(encoding="utf-8")
-        self.assertIn("mint-remove-application.distrib", customize)
-        self.assertIn('test -z "$(apt-mark showauto fcitx5)"', customize)
-        hook = (REPO / "config/hooks/live/0150-fcitx5-lotus.hook.chroot").read_text(encoding="utf-8")
-        self.assertIn("install -y --no-install-recommends fcitx5 fcitx5-lotus", hook)
-
     def test_manifest(self) -> None:
         manifest = json.loads((FOLDER / "manifest.json").read_text(encoding="utf-8"))
         self.assertEqual("anytime", manifest["unattended"])

@@ -78,7 +78,10 @@ class VersionTests(TreeTestCase):
         with self.assertRaises(ValueError):
             stamp.base_version(only_test)
         for text in ("garbage", "", changelog("caramos-desktop", "1.7.0~rc1-0caramos1"),
-                     changelog("caramos-desktop", "1.7.0-0caramos2"), changelog("caramos-desktop", "next-0caramos1")):
+                     changelog("caramos-desktop", "1.7.0~rc1-0caramos2"),
+                     changelog("caramos-desktop", "next-0caramos1"), changelog("caramos-desktop", "1.7.0-0caramos0"),
+                     changelog("caramos-desktop", "1.7.0-0caramos01"), changelog("caramos-desktop", "1.7.0-0caramos"),
+                     changelog("caramos-desktop", "1.7.0-1"), changelog("caramos-desktop", "1.7.0")):
             with self.subTest(text=text[:40]):
                 with self.assertRaises(ValueError):
                     stamp.base_version(self.write(DESKTOP, text))
@@ -88,6 +91,12 @@ class VersionTests(TreeTestCase):
         self.assertEqual(stamp.base_version(path), "1.7.0")
         self.assertEqual(stamp.read_version(path), "1.7.0~test0-0caramos1")
         self.assertEqual(stamp.real_version(path), "1.7.0-0caramos1")
+
+    def test_base_of_a_rebuild(self) -> None:
+        for revision in ("2", "9", "10", "42"):
+            with self.subTest(revision):
+                path = self.write(DESKTOP, changelog("caramos-desktop", f"1.7.0-0caramos{revision}", "1.7.0-0caramos1"))
+                self.assertEqual(stamp.base_version(path), "1.7.0")
 
     def test_should_stamp(self) -> None:
         require_tools("dpkg")
@@ -169,6 +178,29 @@ class StampTests(TreeTestCase):
                 self.assertEqual(self.ota.read_text(encoding="utf-8"), ota_text)
                 self.assertEqual(self.desktop.read_text(encoding="utf-8"), self.desktop_text)
 
+    def test_a_rebuild_does_not_stop_the_builds(self) -> None:
+        """caramos-desktop's newest entry is -0caramos2: before the release a test build is stamped on the same base,
+        with revision 1; after it nothing is stamped, and the build is the rebuild itself."""
+
+        require_tools("dpkg")
+        rebuilt = changelog("caramos-desktop", "1.7.0-0caramos2", "1.7.0-0caramos1")
+        for ota, stamped, output in (
+            ("1.5.4.12-0caramos1", True, "caramos-ota 1.7.0~test0-0caramos1\ncaramos-desktop 1.7.0~test0-0caramos1\n"),
+            ("1.7.0-0caramos1", False, "not stamped: caramos-ota 1.7.0-0caramos1 is not below 1.7.0~\n"),
+            ("1.7.0-0caramos2", False, "not stamped: caramos-ota 1.7.0-0caramos2 is not below 1.7.0~\n"),
+        ):
+            with self.subTest(ota=ota):
+                ota_text = changelog("caramos-ota", ota)
+                self.write(OTA, ota_text)
+                self.write(DESKTOP, rebuilt)
+                result = self.run_tool("--tree", str(self.tree), "--auto")
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, output, ""))
+                version = "1.7.0~test0-0caramos1" if stamped else None
+                self.assertEqual(stamp.read_version(self.ota), version or ota)
+                self.assertEqual(stamp.read_version(self.desktop), version or "1.7.0-0caramos2")
+                self.assertTrue(self.ota.read_text(encoding="utf-8").endswith(ota_text))
+                self.assertTrue(self.desktop.read_text(encoding="utf-8").endswith(rebuilt))
+
     def test_auto_needs_the_caramos_ota_changelog(self) -> None:
         self.ota.unlink()
         with self.assertRaises(ValueError):
@@ -194,10 +226,11 @@ class StampTests(TreeTestCase):
                 result = self.run_tool("--tree", str(self.tree), *args)
                 self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
                 self.assertEqual(self.ota.read_text(encoding="utf-8"), self.ota_text)
-        self.write(DESKTOP, changelog("caramos-desktop", "1.7.0~rc1-0caramos1"))
-        result = self.run_tool("--tree", str(self.tree), "--n", "1")
-        self.assertEqual(result.returncode, 2, result.stdout)
-        self.assertIn(f"Error: the 1.7 version 1.7.0~rc1 in {DESKTOP} already has a ~", result.stderr)
+        for revision in ("1", "2"):
+            self.write(DESKTOP, changelog("caramos-desktop", f"1.7.0~rc1-0caramos{revision}"))
+            result = self.run_tool("--tree", str(self.tree), "--n", "1")
+            self.assertEqual(result.returncode, 2, result.stdout)
+            self.assertIn(f"Error: the 1.7 version 1.7.0~rc1 in {DESKTOP} already has a ~", result.stderr)
         self.desktop.unlink()
         result = self.run_tool("--tree", str(self.tree), "--n", "1")
         self.assertEqual(result.returncode, 2, result.stdout)

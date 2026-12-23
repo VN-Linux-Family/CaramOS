@@ -1,7 +1,7 @@
 """ppa.py: what a PPA really offers to a computer (docs/caramos-1.7-packages/plan-phase-4a-release.md, Task 3).
 
 Every answer of Launchpad here is written down by hand, in the shape that api.launchpad.net and ppa.launchpadcontent.net
-gave on 23/12/2026 for xfce4-caramos-plugin on the main PPA (the people's links left out). No test reaches a server.
+gave on 23/12/2026 for xfce4-caramos-plugin on the main PPA (the people's links left out). No test reaches a server of others.
 """
 
 from __future__ import annotations
@@ -10,7 +10,11 @@ import contextlib
 import gzip
 import io
 import json
+import socket
+import threading
+import time
 import unittest
+from unittest import mock
 
 import ppa
 
@@ -411,9 +415,48 @@ class Fetch(unittest.TestCase):
             with self.subTest(url), self.assertRaises(ppa.PpaError):
                 self.fetch(url, (200, None, b"{}"))
 
-    def test_size_limit(self):
+    def test_limits(self):
         self.assertEqual(ppa.MAX_BYTES, 20 * 1024 * 1024)
         self.assertEqual(ppa.TIMEOUT, 30)
+
+
+class OneRequest(unittest.TestCase):
+    """_open_once against a server on this computer: what the other tests replace."""
+
+    def ask(self, *pieces: bytes, pause: float = 0) -> tuple[int, str | None, bytes]:
+        server = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(server.close)
+
+        def answer() -> None:
+            with contextlib.suppress(OSError):
+                connection, _ = server.accept()
+                with connection:
+                    connection.recv(4096)
+                    for piece in pieces:
+                        connection.sendall(piece)
+                        time.sleep(pause)
+
+        thread = threading.Thread(target=answer, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join, 10)
+        return ppa._open_once(f"http://127.0.0.1:{server.getsockname()[1]}/")
+
+    def test_an_answer(self):
+        body = b"x" * 200_000
+        self.assertEqual((200, None, body), self.ask(b"HTTP/1.0 200 OK\r\n\r\n", body[:70_000], body[70_000:]))
+        self.assertEqual((404, None, b""), self.ask(b"HTTP/1.0 404 Not Found\r\n\r\nno"))
+        self.assertEqual((302, "/there", b""), self.ask(b"HTTP/1.0 302 Found\r\nLocation: /there\r\n\r\n"))
+
+    def test_an_answer_that_trickles_ends_in_time(self):
+        # Each piece comes well inside the socket's own time limit: only the limit for the whole answer ends this.
+        start = time.monotonic()
+        with mock.patch.object(ppa, "TIMEOUT", 0.5), self.assertRaisesRegex(TimeoutError, "no whole answer"):
+            self.ask(b"HTTP/1.0 200 OK\r\n\r\n", *[b"x"] * 40, pause=0.1)
+        self.assertLess(time.monotonic() - start, 2)
+
+    def test_an_answer_that_is_too_large(self):
+        with mock.patch.object(ppa, "MAX_BYTES", 1000), self.assertRaisesRegex(ppa.PpaError, "larger than 1000"):
+            self.ask(b"HTTP/1.0 200 OK\r\n\r\n", b"x" * 1001)
 
 
 class Index(unittest.TestCase):

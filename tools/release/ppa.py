@@ -117,7 +117,7 @@ def _open_once(url: str) -> tuple[int, str | None, bytes]:
         while True:
             if time.monotonic() > deadline:
                 raise TimeoutError(f"no whole answer in {TIMEOUT} seconds")
-            chunk = response.read(64 * 1024)
+            chunk = response.read1(64 * 1024)  # what has come; read() would wait until there are 64 KiB
             if not chunk:
                 break
             size += len(chunk)

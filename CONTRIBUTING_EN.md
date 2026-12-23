@@ -201,7 +201,7 @@ keep a work tree:
 | a file under `config/includes.chroot/` | `make quick` the first time; while its `build/` is there, `make overlay && make repack` |
 | a hook | `make quick` |
 | the USB boot menu | `make quick` the first time; while its `build/` is there, `make boot-only && make iso-only` |
-| the version | `make release VERSION=x.y.z`, following [docs/release-version-tracking.md](docs/release-version-tracking.md) |
+| the version | `make -C packages/caramos-ota prepare-release VERSION=x.y.z`, step 3 of [docs/release-process.md](docs/release-process.md) |
 
 `make quick` builds every package again, reinstalls them into the existing work tree, copies the overlay, runs the
 hooks, checks the image and packs the ISO. It usually takes a few minutes. The first run takes longer: Mint's ISO is

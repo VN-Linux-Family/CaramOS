@@ -225,19 +225,19 @@ jobs:
   convert:
     name: caramos-convert in a fake root, without root
     runs-on: ubuntu-24.04
-    # The tests take under a minute, the rest is apt; a test or an apt mirror that hangs must not hold it for 6 hours.
-    timeout-minutes: 15
+    # The tests take about 7 minutes, the rest is apt; a test or an apt mirror that hangs must not hold it for 6 hours.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Install build tools
         # fakeroot, strace: the fake root of packages/caramos-desktop/tests. gpg: the fingerprint of Lotus's key.
-        # gpg-agent: the key that signs the small apt repositories of the tests. GTK 3, its icons and Xvfb: the window's
-        # tests (test_window.py starts its own display).
+        # gpg-agent: the key that signs the small apt repositories of the tests. python3-apt: Mint has it. GTK 3, its icons
+        # and Xvfb: the window's tests (test_window.py starts its own display).
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot gpg \
-            gpg-agent python3 strace python3-gi gir1.2-gtk-3.0 adwaita-icon-theme librsvg2-common fonts-dejavu-core \
-            xvfb
+            gpg-agent python3 python3-apt strace python3-gi gir1.2-gtk-3.0 adwaita-icon-theme librsvg2-common \
+            fonts-dejavu-core xvfb
       - name: Build the .deb, install and purge it in a fake root, the refusals (make test)
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
         run: make -C packages/caramos-convert test

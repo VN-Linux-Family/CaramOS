@@ -662,6 +662,18 @@ class EngineTests(RunnerTestCase):
         self.assertIsNone(self.offer())
         self.assertIn(f"now on version {TARGET}", self.engine_output)
 
+    def test_offline_with_only_the_other_editions_left(self) -> None:
+        # M3 of plan 4b's Task 5: a migration for Xfce beside the step changes nothing on Cinnamon. It is recorded along
+        # with the step, and the version rises as with nothing else left.
+        self.migration(FIRST, WORKS, desktops=["xfce"])
+        self.migration(HANDOVER, WORKS)
+        with mock.patch.dict(os.environ, {"CARAMOS_OTA_DESKTOP": "cinnamon"}):
+            self.assertEqual(EXIT_OK, self.offline(), self.engine_output + self.output)
+        self.assertEqual([HANDOVER], self.ran())
+        self.assertEqual(TARGET, self.version)
+        self.assertIsNone(self.offer())
+        self.assertIn(f"now on version {TARGET}", self.engine_output)
+
     def test_offline_and_the_step_waits_or_fails(self) -> None:
         for body, code in ((waits("disk", "/ 740"), EXIT_PENDING), (FAILS, EXIT_ERROR)):
             with self.subTest(code=code):

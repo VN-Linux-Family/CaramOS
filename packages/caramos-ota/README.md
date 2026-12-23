@@ -382,14 +382,18 @@ Kỳ vọng chung:
 4. Chạy local compile/validate/build không truyền `VERSION`.
 5. Test VM bằng ledger flow.
 6. Maintainer chọn product version tại thời điểm release.
-7. Đóng số trên nhánh phát hành, rồi làm tiếp theo [docs/release-process.md](../../docs/release-process.md):
+7. Đóng số trong nhánh của thay đổi, rồi làm tiếp 12 bước của [docs/release-process.md](../../docs/release-process.md):
 
 ```bash
-cd packages/caramos-ota
-make prepare-release VERSION=x.y.z
+make -C packages/caramos-ota prepare-release VERSION=x.y.z
+make upload-test N=<n>             # ở thư mục gốc, sau khi PR đã merge: PPA thử
+make tag-release VERSION=x.y.z     # gắn tag, khi chủ dự án bảo
+make upload-release VERSION=x.y.z  # từ commit của tag: PPA chính
 ```
 
-8. Sau khi PPA publish, test install/upgrade từ VM hoặc máy cũ.
+8. Trước khi gắn tag, kiểm trên VM bằng bản thử từ PPA thử. Sau PPA chính không kiểm lại trên VM: cùng mã nguồn đã được kiểm.
+
+`make release` ở thư mục gốc đóng số vào cây rồi dựng ISO trên máy này, không đưa gì lên đâu. `make upload` trong thư mục này chỉ gửi riêng caramos-ota; bản phát hành dùng `make upload-release`, gửi cả bộ đúng thứ tự.
 
 Product version chỉ xuất hiện ở release command và artifact phát hành. Không hardcode product version vào migration schema 2 hoặc local validate.
 
@@ -467,7 +471,7 @@ Nếu cần rollback thật, mỗi migration phải có `rollback(context)` riê
 - [ ] `caramos-ota --check` không chạy migration, không cài gói CaramOS mới, không nâng gói quá số trong danh sách của bản.
 - [ ] `caramos-ota-update --dry-run` không sửa hệ thống.
 - [ ] Migration lỗi thì fail closed, không đoán target.
-- [ ] Release thật đóng số bằng `make prepare-release VERSION=x.y.z` và lên PPA bằng `make upload` từ commit của tag.
+- [ ] Release thật đóng số bằng `make prepare-release VERSION=x.y.z` và lên PPA chính bằng `make upload-release VERSION=x.y.z` ở thư mục gốc, từ commit của tag.
 
 ---
 

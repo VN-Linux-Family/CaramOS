@@ -58,7 +58,7 @@ class Journal:
 
 def read(root: Path) -> Journal | None:
     """None when nothing is being converted. A journal that cannot be read gets the stage `caramos` and no names: the
-    packages may be half there, so "nothing" would be the worst answer. install.stage_caramos makes a new one of it."""
+    packages may be half there, so "nothing" would be the worst answer. install.begin_again makes a new one of it."""
     try:
         text = (root / JOURNAL).read_text(encoding="utf-8")
     except FileNotFoundError:
@@ -78,7 +78,8 @@ def read(root: Path) -> Journal | None:
 
 def _parse(data: dict) -> Journal:
     """AttributeError, KeyError, TypeError or ValueError when it is not what write() makes of a journal with names."""
-    from .sources import FOLDERS  # not above: that module needs this one
+    from .mint_upgrade import MintUpgrade  # not above: these modules need this one
+    from .sources import FOLDERS
 
     moves = [Move(move["from"], move["to"], move["kind"]) for move in data["moves"]]
     found = Journal(data["id"], data["stage"], data["edition"], data["names"], data["starts"], data["upgrade"], moves)
@@ -94,6 +95,8 @@ def _parse(data: dict) -> Journal:
         and all(move.source.startswith("/") and ASIDE.fullmatch(move.to) and move.kind in FOLDERS for move in moves)
     ):
         raise ValueError("a field has no value that it can have")
+    if found.stage == MINT_STAGE:
+        MintUpgrade.of(found.upgrade)
     return found
 
 
@@ -122,10 +125,11 @@ def remove(root: Path) -> None:
         sync_folder(path.parent)
 
 
-def replace_file(path: Path, text: str, folder: int = 0o755) -> None:
+def replace_file(path: Path, text: str, folder: int | None = 0o755) -> None:
     """Write a file of ours that everybody can read: whole and on the disk before it has its name. `folder` is the mode of
-    the one it is in."""
-    make_folder(path.parent, folder)
+    the one it is in; None for one that is not ours and stays as it is."""
+    if folder is not None:
+        make_folder(path.parent, folder)
     part = temporary(path)
     with open(part, "w", encoding="utf-8") as file:
         file.write(text)

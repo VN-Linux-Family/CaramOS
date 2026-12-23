@@ -1702,9 +1702,11 @@ class PackagingTests(unittest.TestCase):
 
     def test_a_removal_stops_every_timer_that_the_postinst_starts(self) -> None:
         # A timer that is still on when its file goes stays behind as a failed unit until the next start.
+        # --no-block: a timer's stop waits for its service's stop, and a removal run by that very service, or one during
+        # a shutdown that is stopping it, would wait up to TimeoutStopSec (15 minutes) and then be killed with dpkg.
         started = re.findall(r"systemctl --no-block start (\S+)", (ROOT / "debian/postinst").read_text(encoding="utf-8"))
         self.assertEqual(["caramos-ota-check.timer", "caramos-ota-system-update.timer"], started)
-        self.assertIn(f"for timer in {' '.join(started)}; do\n                systemctl stop \"$timer\" || true\n"
+        self.assertIn(f"for timer in {' '.join(started)}; do\n                systemctl --no-block stop \"$timer\" || true\n"
                       "                systemctl disable \"$timer\" || true\n",
                       (ROOT / "debian/prerm").read_text(encoding="utf-8"))
 

@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 
 PACKAGE := fcitx5
-PPA ?= ppa:vietnamlinuxfamily/caram-os
+TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
 BUILD_IMAGE ?= ubuntu:24.04
 # Ubuntu 24.04's fcitx5, and this package's version on top of it: higher, so that apt prefers the PPA's. An Ubuntu
@@ -14,13 +14,14 @@ PATCHES := caramos-tray-icon-without-focus.patch caramos-xsettings-ungrab-at-onc
 BUILD := build
 UID_GID := $(shell id -u):$(shell id -g)
 
-.PHONY: help print-version source deb upload
+.PHONY: help print-version source deb upload upload-test
 
 help:
 	@printf '%s\n' 'fcitx5: Ubuntu 24.04 fcitx5: the tray shows the input method in use (Lotus V at login), no freeze at theme changes' '' \
 	  '  make source      Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
 	  '  make deb         Build the .debs from it in an Ubuntu 24.04 container (build/debs/)' \
-	  '  make upload      Sign and upload the source package to $(PPA)' \
+	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
+	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
 	  '  make print-version  The source and its version, for the release'"'"'s package list (one line)'
 
 # One line, `<source> <version>`: caramos-ota's tools/ppa-packages.py lists this version in a release.
@@ -64,9 +65,9 @@ deb:
 	  cp ../*.deb /build/debs/; chown -R $(UID_GID) /build'
 	@ls -1 $(BUILD)/debs
 
+# HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
 upload:
-	test -f $(BUILD)/$(PACKAGE)_$(VERSION)_source.changes
-	if ! gpg --verify $(BUILD)/$(PACKAGE)_$(VERSION)_source.changes >/dev/null 2>&1; then \
-	  debsign -k'$(GPG_KEY)' $(BUILD)/$(PACKAGE)_$(VERSION)_source.changes; \
-	fi
-	dput '$(PPA)' $(BUILD)/$(PACKAGE)_$(VERSION)_source.changes
+	python3 -I '$(TOP)/tools/release/upload.py' fcitx5 --ppa main --key '$(GPG_KEY)'
+
+upload-test:
+	python3 -I '$(TOP)/tools/release/upload.py' fcitx5 --ppa test --n '$(N)' --key '$(GPG_KEY)'

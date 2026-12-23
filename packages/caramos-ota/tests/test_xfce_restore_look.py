@@ -172,6 +172,18 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual("no channel", problem)
         self.assertEqual(1, len(self.spawned))
 
+    def test_an_account_with_mints_look_gets_caramos_back_for_good(self) -> None:
+        # caramos-restore-mint-look (caramos-settings-common) leaves this file, and with it the next login would show
+        # Xfce without CaramOS's defaults again.
+        mint_look = self.home / ".config/caramos/mint-look"
+        mint_look.parent.mkdir()
+        mint_look.write_text("", encoding="utf-8")
+        for _ in range(2):  # with the file and without it
+            self.running = True
+            self.assertEqual("", self.script.restore(self.home, run=self.fake_run, spawn=self.spawn,
+                                                     sleep=lambda _: None))
+            self.assertFalse(mint_look.exists())
+
     def test_texts_follow_the_session_language(self) -> None:
         with mock.patch.object(self.script, "prefers_vietnamese", return_value=True):
             self.assertEqual("Khôi phục giao diện CaramOS?", self.script.texts()["title"])

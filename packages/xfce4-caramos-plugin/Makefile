@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 
 PACKAGE := xfce4-caramos-plugin
-PPA ?= ppa:vietnamlinuxfamily/caram-os
+TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
 BUILD_IMAGE ?= ubuntu:24.04
 
@@ -12,13 +12,14 @@ BUILD := build
 TREE := $(BUILD)/$(PACKAGE)-$(VERSION)
 UID_GID := $(shell id -u):$(shell id -g)
 
-.PHONY: help tree source deb upload clean
+.PHONY: help tree source deb upload upload-test clean
 
 help:
 	@printf '%s\n' 'xfce4-caramos-plugin: the CaramOS Control Center button of the CaramOS Xfce taskbar' '' \
 	  '  make source   Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
 	  '  make deb      Build the .deb in an Ubuntu 24.04 container (build/*.deb)' \
-	  '  make upload   Sign and upload the source package to $(PPA)' \
+	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
+	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
 	  '  make clean    Remove build/'
 
 tree:
@@ -41,11 +42,12 @@ deb: tree
 	  cd "/build/$(PACKAGE)-$(VERSION)" && dpkg-buildpackage -b -us -uc'
 	@ls -1 $(BUILD)/$(PACKAGE)_$(VERSION)_*.deb
 
+# HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
 upload:
-	changes='$(BUILD)/$(PACKAGE)_$(VERSION)_source.changes'; \
-	  test -f "$$changes" || { echo 'Run: make source' >&2; exit 1; }; \
-	  gpg --verify "$$changes" >/dev/null 2>&1 || debsign -k'$(GPG_KEY)' "$$changes"; \
-	  dput '$(PPA)' "$$changes"
+	python3 -I '$(TOP)/tools/release/upload.py' xfce4-caramos-plugin --ppa main --key '$(GPG_KEY)'
+
+upload-test:
+	python3 -I '$(TOP)/tools/release/upload.py' xfce4-caramos-plugin --ppa test --n '$(N)' --key '$(GPG_KEY)'
 
 clean:
 	rm -rf $(BUILD)

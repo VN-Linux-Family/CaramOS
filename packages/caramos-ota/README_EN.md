@@ -33,7 +33,7 @@
    next login (`caramos_ota_update/deferred.py`), so the migration stays `"anytime"`. See `caramos_ota/auto_update.py` and `MIGRATIONS.md`. The same login step gives a user LightDM logs in
    automatically a default keyring without a password (`caramos_ota_update/autologin_keyring.py`), so that Zalo and
    Lark keep their sign-in.
-10. Local `make compile`, `make validate`, and `make build` do not require `VERSION`. Only `make release VERSION=x.y.z` receives the product version.
+10. Local `make compile`, `make validate`, and `make build` do not require `VERSION`. Only `make prepare-release VERSION=x.y.z` receives the product version.
 
 ---
 
@@ -374,14 +374,21 @@ Expected behavior:
 4. Run local compile/validate/build without `VERSION`.
 5. Test the ledger flow in a VM.
 6. The maintainer chooses product version at release time.
-7. Build and upload the release package with:
+7. Stamp the number on the change's own branch, then follow the 12 steps of `docs/release-process.md` (in Vietnamese):
 
 ```bash
-cd packages/caramos-ota
-make release VERSION=x.y.z
+make -C packages/caramos-ota prepare-release VERSION=x.y.z
+make upload-test N=<n>             # at the top of the repository, once the pull request is merged: the test PPA
+make tag-release VERSION=x.y.z     # the tag, when the project owner says so
+make upload-release VERSION=x.y.z  # from the tag's commit: the main PPA
 ```
 
-8. After PPA publication, test install/upgrade from an old VM or machine.
+8. Before the tag, check the test build from the test PPA on a VM. Nothing is checked on a VM after the main PPA: the
+   same source was checked before.
+
+`make release` at the top of the repository stamps the version into the tree and builds an ISO on this computer; it
+uploads nothing. `make upload` in this folder sends caramos-ota alone; a release uses `make upload-release`, which sends
+the whole set in order.
 
 Product version only appears in the release command and published artifacts. Do not hardcode product version into schema 2 migrations or local validation.
 
@@ -458,7 +465,7 @@ If true rollback is required, each migration needs its own tested `rollback(cont
 - [ ] `caramos-ota --check` runs no migration, installs no new CaramOS package and takes no package beyond the release's list.
 - [ ] `caramos-ota-update --dry-run` does not mutate the system.
 - [ ] Migration failure fails closed and never guesses a target.
-- [ ] Real release uses `make release VERSION=x.y.z`.
+- [ ] Real release uses `make prepare-release VERSION=x.y.z`, and `make upload-release VERSION=x.y.z` at the top of the repository, from the tag's commit.
 
 ---
 
@@ -484,4 +491,4 @@ PPA/APT
   = package transport
 ```
 
-To ship a new OTA, add a schema 2 timestamp migration, test local/VM without passing a version, then let the maintainer run `make release VERSION=x.y.z` for the product release.
+To ship a new OTA, add a schema 2 timestamp migration, test local/VM without passing a version, then let the maintainer run `make prepare-release VERSION=x.y.z` for the product release.

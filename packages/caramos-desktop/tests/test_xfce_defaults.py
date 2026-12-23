@@ -39,10 +39,11 @@ SNIPPET = "/etc/X11/Xsession.d/62caramos-xfce-defaults"
 FALLBACK = "/etc/xdg/xfce4/panel/whiskermenu-1.rc"
 
 # Path below OURS -> sha256: the files of the ISO overlay of 1.x, below OLD there, and what the migrations of
-# caramos-ota wrote on 1.x machines (the 1.5.4 Xfce ISO; mintupdate.desktop: 20261213170000).
+# caramos-ota wrote on 1.x machines (the 1.5.4 Xfce ISO; mintupdate.desktop: 20261213170000). One is no longer the
+# overlay's: xfce4-keyboard-shortcuts.xml, whose Alt+F1 runs caramos-launcher since 1.7.0 (test_start_menu_shortcut).
 FROM_OVERLAY = {
     f"{CHANNELS}/xfce4-desktop.xml": "c49b5521a0433d491c1ea425788e6bafd8527e232c3c66af9e365acc1d95580a",
-    f"{CHANNELS}/xfce4-keyboard-shortcuts.xml": "de86cbf20d7abb05b7d180f7ae90579074c5af1ab9a2cd679e2b27974f94edc7",
+    f"{CHANNELS}/xfce4-keyboard-shortcuts.xml": "82ee7375910951cfdd7ab93469dea8a16d75be7f291bccf5d002e4b872335e7c",
     f"{CHANNELS}/xfce4-panel.xml": "6b6705b4602ca9af696cb2c34cc0b6d81b4238ee170dfbf91a75949184f99d4b",
     f"{CHANNELS}/xfce4-power-manager.xml": "c587b9829d142be8620e65995cbcd38e8567f2e3551616342ae1c7e731fdb074",
     f"{CHANNELS}/xfwm4.xml": "cf5c51d4f5924c1372c3570c2f88b2ec7b4d2062bd944622a183a4d92f01c661",
@@ -133,7 +134,11 @@ class FilesTests(XfceCase):
             self.assertTrue(found[name].is_file())
         for name, expected in wanted.items():
             with self.subTest(name):
-                self.assertEqual(sha256(found[name].read_bytes()), expected)
+                self.assertEqual(sha256(found[name].read_bytes()), expected,
+                                 f"{OURS}/{name} is no longer what 1.x had. A default changed on purpose: write its new "
+                                 f"checksum above. It reaches new accounts; an account that exists keeps its own copy "
+                                 f"unless a user step changes it, and on a computer installed from 1.x {OLD} stands in "
+                                 f"front of it while it is there (README.md).")
         for name, expected in ELSEWHERE.items():
             with self.subTest(name):
                 self.assertEqual(sha256((self.tree / name[1:]).read_bytes()), expected)
@@ -418,6 +423,14 @@ class ValuesTests(SessionCase):
                 self.assert_holds(values, self.file_values(path.read_text(encoding="utf-8")))
                 if path.stem == "xfwm4":
                     self.assertEqual(values["/general/only_mint"], "7")
+
+    def test_start_menu_shortcut(self) -> None:
+        """Alt+F1, and Super through it, open the Start menu that the panel has. Up to 1.6.0 the default was Whisker's
+        command, which opens nothing with the launcher of a CaramOS look on the panel: a new account's keys were dead
+        (23/12), and "Reset to Defaults" in Xfce's keyboard settings would bring that back."""
+        root = self.fake_root()
+        root.install(self.debs[PACKAGE])
+        self.assertEqual(self.channel(root, "xfce4-keyboard-shortcuts")["/commands/default/<Alt>F1"], "caramos-launcher")
 
     def test_edited_values_keep_winning(self) -> None:
         whole = (SESSION_DATA / "xfwm4-1.5.4.xml").read_text(encoding="utf-8")

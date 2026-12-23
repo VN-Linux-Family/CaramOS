@@ -12,8 +12,10 @@ on:
       - .github/workflows/apt-repair.yml
       - packages/caramos-desktop/Makefile   # make test-debs
       - packages/caramos-desktop/debian/control
+      - packages/caramos-desktop/debian/rules
       - packages/caramos-desktop/debian/*.d/*.depends
       - packages/caramos-desktop/lib/**
+      - packages/caramos-desktop/tools/maintscripts.py   # makes the Depends from debian/*.d
       - packages/caramos-desktop/tests/apt_root.py
       - packages/caramos-desktop/tests/fakepkg.py
       - packages/caramos-desktop/tests/harness.py
@@ -38,8 +40,10 @@ on:
       - .github/workflows/apt-repair.yml
       - packages/caramos-desktop/Makefile
       - packages/caramos-desktop/debian/control
+      - packages/caramos-desktop/debian/rules
       - packages/caramos-desktop/debian/*.d/*.depends
       - packages/caramos-desktop/lib/**
+      - packages/caramos-desktop/tools/maintscripts.py   # makes the Depends from debian/*.d
       - packages/caramos-desktop/tests/apt_root.py
       - packages/caramos-desktop/tests/fakepkg.py
       - packages/caramos-desktop/tests/harness.py

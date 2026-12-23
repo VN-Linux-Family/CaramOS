@@ -123,6 +123,8 @@ class World:
         the package whose preinst can kill dpkg."""
 
         made, needs = self.packages, needs or {}
+        if not set(without) <= {*SIX, OTA, ARTWORK}:
+            raise ValueError(f"without: only {', '.join((*SIX, OTA, ARTWORK))}, not {without}")
         debs = {name: made.caramos(name, number, revision=revision, needs=needs.get(name, ""), kill=name == kill)
                 for name in SIX if name not in without}
         if OTA not in without:

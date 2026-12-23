@@ -124,6 +124,10 @@ in `caramos-branding` alone, `apt-get dist-upgrade` takes the new `caramos-setti
 `caramos-branding` and the metapackage. `tests/test_half_release.py` (`FloorTests`, in `make test`) is red when
 `caramos-settings-common` lacks a floor that another package has.
 
+The test knows the two floors of the table. A floor on another package of the PPA (`fcitx5`, `caramos-business`) in one
+package alone has the same effect: `apt-get dist-upgrade` removes the metapackage until that version is there. So it goes
+into `caramos-settings-common` as well, or it stays out.
+
 | Floor on | Where it is written |
 |---|---|
 | caramos-ota | `debian/control`, in every stanza that has it |

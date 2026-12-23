@@ -429,7 +429,8 @@ class SimulateTests(unittest.TestCase):
                     mock.patch.object(own_apps, "run_command",
                                       return_value=mock.Mock(returncode=0, stdout=f"Inst fcitx5 (1 x)\n{line}\n",
                                                              stderr="")):
-                self.assertEqual(Simulation(False, {}, frozenset()), own_apps.simulate(["fcitx5=1"]))
+                self.assertEqual(Simulation(False, {}, frozenset(), f"apt-get printed a line that cannot be read: {line}"),
+                                 own_apps.simulate(["fcitx5=1"]))
                 self.assertIn(line, log_warn.call_args.args[0])
 
     def test_the_command(self) -> None:

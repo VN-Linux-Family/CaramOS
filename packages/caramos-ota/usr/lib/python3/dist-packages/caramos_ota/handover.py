@@ -383,7 +383,10 @@ def _held_that_matter(specs: list[str]) -> list[str] | None:
 
     named: dict[str, str] = {}
     held = sorted(own_apps.held_packages())
-    states = _states(held) if held else {}
+    try:
+        states = _states(held)
+    except OSError as error:
+        raise HandoverError(str(error)) from error
     for name in held:
         candidate = candidate_version(name)
         if not candidate or candidate == "(none)":
@@ -449,7 +452,10 @@ def choose_set(release: str, edition: str) -> Set | Wait:
     if full.ok and plain.ok:
         extra = [name for name in full.installs if name not in plain.installs and name != meta
                  and not name.startswith("mint-meta-")]
-        states = _states(extra)
+        try:
+            states = _states(extra)
+        except OSError as error:
+            raise HandoverError(str(error)) from error
         brought_back = sorted(name for name in extra if not _present(states.get(name)))
         if brought_back:
             log_info(f"Handover {release}: without {meta}: with it apt would bring back "

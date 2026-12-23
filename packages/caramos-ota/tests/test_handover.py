@@ -138,6 +138,7 @@ class Computer:
         self.decide = mock.Mock(return_value=Decision(True))
         self.shortages: list[diskspace.Shortage] = []
         self.boot_read_only = False
+        self.dpkg_cannot_tell: set[str] = set()
         self.commands: list[list[str]] = []
         self.logged: list[str] = []
         self.step = SimpleNamespace(migration_id=STEP_ID, module_path=self.write(
@@ -189,6 +190,8 @@ class Computer:
         form = next(arg for arg in args if arg.startswith("-f"))[3:] if any(a.startswith("-f=") for a in args) \
             else args[args.index("-f") + 1]
         names = [arg for arg in args[1:] if not arg.startswith("-") and arg != form]
+        if self.dpkg_cannot_tell & set(names):
+            return 2, "", "dpkg-query: error: parsing file '/var/lib/dpkg/status'\n"
         out, missing = "", False
         for name in names:
             if name not in self.dpkg:
@@ -529,6 +532,19 @@ class SetTests(HandoverTestCase):
         computer.candidates = {"fcitx5": "5.1.7-1build3+caramos2"}
         computer.dpkg["fcitx5"] = ("hi", "5.1.7-1build3")
         with self.assertRaisesRegex(handover.HandoverError, "Broken packages"):
+            computer.choose()
+
+    def test_a_dpkg_that_cannot_tell_is_an_error(self) -> None:
+        computer = self.computer(run="cinnamon-without-bulky")
+        computer.dpkg_cannot_tell = {"bulky"}
+        with self.assertRaisesRegex(handover.HandoverError, "dpkg-query failed"):
+            computer.choose()
+
+        computer = self.computer("xfce", run="xfce-without-xfce4-whiskermenu-plugin-and-locked")
+        computer.held = {"xfce4-whiskermenu-plugin"}
+        computer.candidates = {"xfce4-whiskermenu-plugin": "2.8.3-1build2"}
+        computer.dpkg_cannot_tell = {"xfce4-whiskermenu-plugin"}
+        with self.assertRaisesRegex(handover.HandoverError, "dpkg-query failed"):
             computer.choose()
 
     def test_a_transaction_that_removes_is_refused(self) -> None:

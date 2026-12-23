@@ -282,7 +282,6 @@ def simulate(specs: list[str], *, reinstall: bool = False, downloaded_only: bool
                                        ("--fix-broken", fix_broken)) if wanted]
     result = run_command(["apt-get", "-s", "install", "--yes", *flags, *KEEP_UNNEEDED, *options, "--", *specs],
                          capture=True, allow_fail=True, env=english_environment())
-    refused = Simulation(False, {}, frozenset())
     if result.returncode != 0:
         words = _apt_words(result.stdout or "", result.stderr or "")
         log_info(f"apt-get -s install {' '.join(specs)}: exit code {result.returncode}: {words}")
@@ -305,7 +304,8 @@ def simulate(specs: list[str], *, reinstall: bool = False, downloaded_only: bool
             removes.add(removal.groups(default=""))
         else:
             log_warn(f"apt-get -s printed a line that caramos-ota cannot read: {line}")
-            return refused
+            words = f"apt-get printed a line that cannot be read: {line}"
+            return Simulation(False, {}, frozenset(), words[:APT_WORDS_LENGTH])
     return Simulation(True, installs, frozenset(name for name, _foreign in removes))
 
 

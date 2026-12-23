@@ -74,6 +74,19 @@ class QuestionTests(EngineCase):
         self.assertEqual([word for word in story if not word.startswith(("window", "systemd"))],
                          ["look", "fetch", "look", "install", "apt-mark -c", "purge", "update"])
 
+    def test_app_that_cannot_be_installed(self) -> None:
+        """The conversion is over: no error, no "Thử lại", no reminder. The last page names the app."""
+        computer = self.computer()
+        computer.plan(bad={"vlc": "install ok half-configured"})
+        self.assertEqual(computer.run(), 0)
+        self.assertEqual([(result["code"], result["left_out"]) for result in computer.results()], [("converted", ["vlc"])])
+        self.assertIsNone(computer.journal())
+        states = computer.states()
+        self.assertEqual((states["vlc"], states[DESKTOP]), ("config-files", "installed"))
+        self.assertNotIn("caramos-convert", states)
+        self.assertIsNone(computer.read(f"/{cli.RESULT}"))
+        self.assertEqual(computer.read("/var/log/caramos-convert.log").count("vlc is left out: vlc says no"), 1)
+
     def test_the_bar_never_goes_back(self) -> None:
         computer = self.computer(fail=1)
         self.assertEqual(computer.run(), 0)
@@ -287,7 +300,7 @@ class StartTests(EngineCase):
 
     def test_retry_after_a_failure(self) -> None:
         """What is there already is not fetched twice, and the person is not asked twice."""
-        for plan, code in (({"fetch": 1}, "fetch-failed"), ({"fail": 2}, "undone")):
+        for plan, code in (({"fetch": 1}, "fetch-failed"), ({"fail": 3}, "undone")):
             with self.subTest(code=code):
                 computer = self.computer({"offer": [START], f"result:{code}": [RETRY]})
                 computer.plan(**plan)
@@ -297,7 +310,7 @@ class StartTests(EngineCase):
                 self.assertEqual(computer.story().count("window offer"), 1)
 
     def test_retry_of_a_changed_machine_asks_again(self) -> None:
-        computer = self.computer({"offer": [START, {"answer": "later"}], "result:undone": [RETRY]}, fail=2,
+        computer = self.computer({"offer": [START, {"answer": "later"}], "result:undone": [RETRY]}, fail=3,
                                  leaves={"vlc": "install ok installed"})
         self.assertEqual(computer.run(), 4)
         self.assertEqual(computer.story().count("window offer"), 2)
@@ -327,7 +340,7 @@ class StartTests(EngineCase):
         computer.plan(fetch=1)
         self.assertEqual(computer.run(), 4)
         self.assertIn("E: Failed to fetch http://ppa.example/vlc.deb", computer.result()["detail"])
-        computer = self.computer({"offer": [START], "result": ["close"]}, fail=2)
+        computer = self.computer({"offer": [START], "result": ["close"]}, fail=3)
         self.assertEqual(computer.run(), 4)
         lines = computer.result()["detail"].splitlines()
         self.assertLessEqual(len(lines), 40)
@@ -337,7 +350,7 @@ class StartTests(EngineCase):
 
     def test_stage_is_ask_while_it_waits_for_retry(self) -> None:
         """Then opening the package again tries again: its postinst restarts a unit that only asks."""
-        computer = self.computer({"offer": [START]}, fail=2)
+        computer = self.computer({"offer": [START]}, fail=3)
         child = computer.start()
         computer.until(lambda: computer.status().get("type") == "result")
         self.assertEqual((computer.status()["stage"], computer.status()["code"]), ("ask", "undone"))
@@ -411,7 +424,7 @@ class TerminalTests(EngineCase):
 
     def test_no_window_for_the_result(self) -> None:
         """The terminal shows it, also when somebody sits in front of the screen."""
-        for plan, code in (({}, "converted"), ({"fetch": 1}, "fetch-failed"), ({"fail": 2}, "undone")):
+        for plan, code in (({}, "converted"), ({"fetch": 1}, "fetch-failed"), ({"fail": 3}, "undone")):
             with self.subTest(code=code):
                 computer = self.computer()
                 self.answer(computer)
@@ -465,7 +478,7 @@ class WorkTests(EngineCase):
                 self.assertNotIn("install", computer.story())
 
     def test_closed_window_opens_again_for_the_result(self) -> None:
-        for how, code in (({}, 0), ({"fail": 2}, 4), ({"fail": 9, "leaves": {OTA: "install ok unpacked"}, "stuck": True}, 4)):
+        for how, code in (({}, 0), ({"fail": 3}, 4), ({"fail": 9, "leaves": {OTA: "install ok unpacked"}, "stuck": True}, 4)):
             with self.subTest(code=code):
                 computer = self.computer({"offer": [START], "progress:caramos": ["close"],
                                           "result:undone": ["close"], "result:half": ["close"]}, **how)
@@ -478,7 +491,7 @@ class WorkTests(EngineCase):
 
     def test_result_that_nobody_can_see_waits(self) -> None:
         """The person has logged out meanwhile. The reminder at the next login shows it."""
-        computer = self.computer({"offer": [START], "progress:caramos": ["close"]}, fail=2)
+        computer = self.computer({"offer": [START], "progress:caramos": ["close"]}, fail=3)
         computer.at_home = "at first"
         self.assertEqual(computer.run(), 4)
         kind, page, _ = cli.reminder_needed(computer.root, self.tmp / "home")

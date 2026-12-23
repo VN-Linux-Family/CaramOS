@@ -12,12 +12,12 @@ import logging
 import os
 import re
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 
 from . import cut, locks, sources, stopping, way_back
 from . import journal as journal_file
-from .install import LEFTOVERS, changed_files
+from .install import LEFTOVERS, changed_files, unclean
 from .journal import CARAMOS_STAGE, STATE, Journal
 from .view import OWN, View, ViewError
 
@@ -83,7 +83,7 @@ def run(journal: Journal, root: Path, *, boot: bool, host: Host | None = None) -
             _try(lambda: locks.run(["systemctl", "--no-block", "reboot"], dict(os.environ)))
             return "converted"
         cut.point("before-result", root)
-        _try(lambda: host.show(result("converted", way_back=text)))
+        _try(lambda: host.show(result("converted", way_back=text, left_out=journal.left_out)))
     try:
         # A restart is worth more than the lists, which caramos-ota renews at its next check.
         with stopping.at_once():
@@ -93,9 +93,10 @@ def run(journal: Journal, root: Path, *, boot: bool, host: Host | None = None) -
     return "converted"
 
 
-def result(code: str, detail: str = "", way_back: str = "") -> dict:
-    """The message for the window and status.json."""
-    return {"type": "result", "ok": code == "converted", "code": code, "detail": detail, "way_back": way_back}
+def result(code: str, detail: str = "", way_back: str = "", left_out: Iterable[str] = ()) -> dict:
+    """The message for the window and status.json. `left_out`: the recommended apps that could not be installed."""
+    return {"type": "result", "ok": code == "converted", "code": code, "detail": detail, "way_back": way_back,
+            "left_out": list(left_out)}
 
 
 def _try(step: Callable[[], object]) -> None:
@@ -116,7 +117,11 @@ def what_is_missing(edition: str, root: Path) -> list[str]:
         found.append(f"{RELEASE} is not there")
     if _system(root) != "caramos":
         found.append("/etc/os-release does not say ID=caramos")
-    unmet = View(root, root / CACHE).check()
+    view = View(root, root / CACHE)
+    states = view.states()
+    # Whoever's package it is: with one of them the next update of the computer fails.
+    found += [f"{name} is {states[name][1]}" for name in unclean(states)]
+    unmet = view.check()
     if unmet:
         found.append(f"apt-get check: {unmet}")
     return found
@@ -179,7 +184,8 @@ def _system(root: Path) -> str:
 
 # -- what stays, and the lists -----------------------------------------------------------------------------------------
 def _leave_behind(journal: Journal, root: Path) -> str:
-    """The flag for dconf, the text about the way back, which is also returned, and the mark."""
+    """The flag for dconf, the text about the way back, which is also returned and names the apps that are missing, and the
+    mark."""
     if not os.path.lexists(root / FLAG):
         cut.point("flag", root)
         (root / FLAG).touch()
@@ -189,6 +195,16 @@ def _leave_behind(journal: Journal, root: Path) -> str:
     cut.point("way-back", root)
     journal_file.make_folder(root / STATE, 0o755)
     journal_file.replace_file(root / WAY_BACK, text, folder=0o711)
+    if journal.left_out:
+        # After a start of the computer nothing else names them but the log. Not worth a conversion that is not finished.
+        try:
+            longer = way_back.text(own, list(journal.left_out))
+            cut.point("way-back", root)
+            journal_file.replace_file(root / WAY_BACK, longer, folder=0o711)
+            text = longer
+        except Exception:
+            log.exception("%s does not name the apps that are missing", WAY_BACK)
+            journal_file.temporary(root / WAY_BACK).unlink(missing_ok=True)
     cut.point("converted-mark", root)
     (root / MARK).parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     (root / MARK).touch()

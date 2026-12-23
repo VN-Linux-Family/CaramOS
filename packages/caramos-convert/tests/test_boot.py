@@ -21,7 +21,7 @@ import cuts
 from computer import OTA
 from engines import CACHE, CONVERTED, DESKTOP, RESUME, EngineComputer
 
-from caramos_convert import boot_guard, engine
+from caramos_convert import boot_guard, cli, engine, finish
 from caramos_convert.boot_guard import BootGuard, parse_jobs, waiting_units, waits_for
 
 PACKAGES = Path(__file__).resolve().parents[2]
@@ -103,6 +103,50 @@ class BootTests(unittest.TestCase):
         self.assertEqual(computer.run("--boot"), 0)
         self.assertEqual(computer.story(), [])
 
+    def test_cut_while_an_app_is_left_out(self) -> None:
+        """At each point of the way without the app, and once more at the same point of the start that goes on with it. The
+        starts finish it, and it stays without the app."""
+        def computer() -> EngineComputer:
+            self.number += 1
+            made = EngineComputer(self.tmp / str(self.number))
+            made.plan(bad={"vlc": "install ok half-configured"})
+            return made
+
+        cuts_made = 0
+        for point in ("after-apt:2", "before-repair:4", "before-removal", "before-apt:3", "after-apt:3", "before-repair:6",
+                      "before-removal:2", "journal:3", "marked-manual", "journal:4", "flag", "way-back", "way-back:2",
+                      "journal-removed"):
+            with self.subTest(point=point):
+                made = computer()
+                self.assertTrue(made.cut(point))
+                made.at_home = False
+                cuts_made += made.cut(point, "--boot")
+                if made.journal() is not None:
+                    made.forget()
+                    self.assertEqual(made.run("--boot"), 0)
+                    self.assertEqual(made.story().count(REBOOT), 1)
+                self.assertIsNone(made.journal())
+                states = made.states()
+                self.assertEqual({name: states.get(name) for name in CONVERTED if name != "vlc"},
+                                 {name: "installed" for name in CONVERTED if name != "vlc"})
+                self.assertEqual(states["vlc"], "config-files")
+                self.assertIn("vlc is left out: vlc says no", made.read("/var/log/caramos-convert.log"))
+                self.assertIn("\n    sudo apt install vlc\n", made.read(f"/{finish.WAY_BACK}"))
+        self.assertGreater(cuts_made, 6)
+
+    def test_app_comes_with_a_later_start(self) -> None:
+        """The disk was full at the first start: the next one brings the app, and nobody is told to do it by hand."""
+        computer = self.computer("before-apt")
+        computer.plan(bad={"vlc": "install ok half-configured"}, says={"vlc": (
+            "/var/lib/dpkg/info/vlc.postinst: 3: echo: echo: I/O error\ndpkg: error processing package vlc (--configure):\n"
+            " installed vlc package post-installation script subprocess returned error exit status 1")})
+        self.assertEqual(computer.run("--boot"), cli.NOT_FINISHED)
+        self.assertEqual((computer.journal()["names"], computer.journal()["left_out"]), ([DESKTOP, "vlc"], {}))
+        computer.plan(bad={})
+        self.assertEqual(computer.run("--boot"), 0)
+        self.assertEqual({name: computer.states().get(name) for name in CONVERTED}, dict.fromkeys(CONVERTED, "installed"))
+        self.assertNotIn("sudo apt install", computer.read(f"/{finish.WAY_BACK}"))
+
     def test_no_restart_without_boot(self) -> None:
         computer = self.computer()
         self.assertEqual(computer.run(), 0)
@@ -154,7 +198,7 @@ class BootTests(unittest.TestCase):
     def test_result_that_is_neither_waits_for_the_person(self) -> None:
         for upgrade, code in ((None, "undone"), ({"codename": "xia"}, "upgraded-only")):
             with self.subTest(code=code):
-                computer = self.computer("before-apt", fail=2)
+                computer = self.computer("before-apt", fail=3)
                 computer.write("/var/lib/caramos/converting", json.dumps(computer.journal() | {"upgrade": upgrade}))
                 self.assertEqual(computer.run("--boot"), 4)
                 self.assertNotIn(REBOOT, computer.story())

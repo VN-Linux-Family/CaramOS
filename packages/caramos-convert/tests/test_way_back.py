@@ -115,6 +115,22 @@ class WayBackTest(unittest.TestCase):
             prose = prose.replace(COMMENT, "")
             self.assertNotRegex(prose, VIETNAMESE_LETTER_RE)
 
+    def test_apps_that_were_left_out(self) -> None:
+        """A sentence near the beginning, with the command for them. The rest of the text is the one without them."""
+        command = "sudo apt install hw-probe fastfetch"
+        without, text = halves(way_back.text(OWN)), way_back.text(OWN, ["hw-probe", "fastfetch"])
+        self.assertNotIn("@", text)
+        for half, plain, sentence in zip(halves(text), without, (
+                "Lúc chuyển sang CaramOS, máy chưa cài được hw-probe và fastfetch. Lúc nào cần thì bạn mở Terminal rồi gõ:",
+                "During the switch to CaramOS, hw-probe and fastfetch could not be installed. To add what is missing, open a "
+                "terminal and run:")):
+            block = f"{sentence}\n\n    {command}\n\n"
+            self.assertEqual(half.count(block), 1)
+            self.assertEqual(half.replace(block, ""), plain)
+            self.assertEqual(command_lines(half)[0], command)
+            self.assertLess(half.index(block), half.index("\n1. "))
+        self.assertNotIn("sudo apt install", "".join(without))
+
     def test_ways_in_order(self) -> None:
         for half in halves(way_back.text(OWN)):
             lines = command_lines(half)

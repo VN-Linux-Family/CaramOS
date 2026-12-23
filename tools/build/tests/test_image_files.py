@@ -8,13 +8,16 @@ chroot, mount and the package builds.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[3]
+from .support import require_tools
+from .test_mint_iso import REPO, ScriptTests
+
 HOOKS = REPO / "config/hooks/live"
 # The installer of Linux Mint 22.3 (package ubiquity 24.04.3+mint19, GPL-2+, copyright beside them): both editions have the
 # same three files.
@@ -82,6 +85,213 @@ class InstallerHookTests(unittest.TestCase):
                     self.assertIn(name, result.stdout)
                     if change == "changed":
                         self.assertNotIn("CaramOS", path.read_text(encoding="utf-8"))
+
+
+def code(path: Path) -> str:
+    """A shell script without its comments."""
+    return re.sub(r"(?m)^\s*#.*$", "", path.read_text(encoding="utf-8"))
+
+
+class CustomizeTests(ScriptTests):
+    """step_customize, with every command that needs root or the network replaced by one that writes down its call."""
+
+    # `call` fails at the call number $FAIL_AT. Names in the file `recommends` are what iso_image.py still misses, one round
+    # a line, and - for nothing.
+    TOOLS = f"""
+    SCRIPT_DIR={REPO}
+    ISO_SHA256=its-hash
+    call() {{ printf '%s\\n' "$*" >> calls; [ "$(wc -l < calls)" != "${{FAIL_AT:-}}" ]; }}
+    chroot() {{ shift; call "chroot $*"; }}
+    mount() {{ call "mount ${{!#}}"; }}
+    umount() {{ :; }}
+    sync() {{ :; }}
+    mountpoint() {{ return 1; }}
+    findmnt() {{ :; }}
+    rsync() {{ call overlay; }}
+    build_local_debs() {{
+      call "build_local_debs $*" && mkdir "$2" && touch "$2/Packages" "$2/caramos-ota_1_all.deb" || return
+      [ "$1" != xfce ] || touch "$2/xfce4-caramos-plugin_1_amd64.deb"
+    }}
+    dpkg-deb() {{ basename "$2" | cut -d_ -f1; }}
+    python3() {{
+      case "$*" in
+        *"iso_image.py recommended"*)
+          call recommended || return
+          [ -f recommends ] || return 0
+          sed -n '1{{s/^-$//;p}}' recommends; sed -i 1d recommends ;;
+        *"iso_image.py check-root"*) shift 3; call "$@" ;;
+        *) command python3 "$@" ;;
+      esac
+    }}
+    """
+    # What Mint has: two apps that go, one language package that stays, and a removed one.
+    PACKAGES = {"libreoffice-core": "installed", "rhythmbox": "installed", "thunderbird-locale-vi": "installed",
+                "libreoffice-math": "config-files", "bash": "installed"}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        require_tools("dpkg-query")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.build = self.folder / "build"
+        self.new_tree()
+
+    def new_tree(self, edition: str = "cinnamon") -> None:
+        shutil.rmtree(self.build, ignore_errors=True)
+        for name in ("squashfs/etc/apt/apt.conf.d", "squashfs/etc/apt/sources.list.d", "squashfs/tmp",
+                     "squashfs/var/lib/dpkg", "squashfs/var/lib/apt/lists", "custom/casper"):
+            (self.build / name).mkdir(parents=True)
+        (self.build / "edition").write_text(f"{edition}\n", encoding="utf-8")
+        (self.build / "source-iso").write_text("its-hash\n", encoding="utf-8")
+        (self.build / "squashfs/var/lib/dpkg/status").write_text("\n".join(
+            f"Package: {name}\nStatus: {'install' if state == 'installed' else 'deinstall'} ok {state}\n"
+            f"Maintainer: Nobody <nobody@example.org>\nArchitecture: all\nVersion: 1\nDescription: a test\n"
+            for name, state in self.PACKAGES.items()), encoding="utf-8")
+
+    def customize(self, step: str = "step_customize", recommends: str = "", **env: str) -> subprocess.CompletedProcess[str]:
+        (self.folder / "calls").unlink(missing_ok=True)
+        (self.folder / "recommends").write_text(recommends, encoding="utf-8")
+        return self.bash(f"{self.TOOLS}\n{step}", **env)
+
+    def calls(self) -> list[str]:
+        """The calls, those of chroot_apt without what it adds to each."""
+        text = (self.folder / "calls").read_text(encoding="utf-8")
+        return text.replace("/usr/bin/env DEBIAN_FRONTEND=noninteractive ", "").replace("-o DPkg::Lock::Timeout=600 ", "")\
+            .splitlines()
+
+    def marker(self) -> bool:
+        return (self.build / "customized").exists()
+
+    def index(self, calls: list[str], pattern: str) -> int:
+        found = [number for number, call in enumerate(calls) if re.search(pattern, call)]
+        self.assertTrue(found, f"no call {pattern!r} in:\n" + "\n".join(calls))
+        return found[0]
+
+    def test_order_of_the_build(self) -> None:
+        result = self.customize()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(self.marker())
+        calls = self.calls()
+        hooks = sorted(path.name for path in HOOKS.iterdir())
+        order = [self.index(calls, pattern) for pattern in
+                 (r"^mount ", r"dpkg --configure -a$", r"^build_local_debs cinnamon ./build/debs$", r"apt-get update --error-on=any$",
+                  r"apt-get purge ", r"apt-get autoremove ", r"apt-get install .*--reinstall", r"apt-get install .*--only-upgrade",
+                  r"^recommended$", r"apt-mark manual ", r"apt-mark auto caramos-artwork$", r"^overlay$",
+                  *(rf"/tmp/{re.escape(name)}$" for name in hooks), r"dconf compile ", r"gtk-update-icon-cache ",
+                  r"check-root ", r"apt-get clean$")]
+        self.assertEqual(order, sorted(order), "\n".join(calls))
+        # Nothing of the build stays in the image, and the check has seen it so.
+        self.assertEqual([path.name for path in (self.build / "squashfs").rglob("*caramos-local*")], [])
+        self.assertFalse((self.build / "squashfs/etc/apt/apt.conf.d/99caramos-build-retries").exists())
+        self.assertFalse((self.build / "squashfs/etc/resolv.conf").exists())
+        # 1.x ran caramos-ota's migrations in the image.
+        for path in (REPO / "build.sh", *(REPO / "scripts").glob("*.sh"), *HOOKS.iterdir()):
+            self.assertNotIn("caramos-ota-update", path.read_text(encoding="utf-8"), path.name)
+
+    def test_sources_are_there_before_apt_reads_them(self) -> None:
+        # The image as it is at the first update, and no step after it.
+        result = self.customize(before := """
+        chroot() { shift; case "$*" in *"apt-get "*update*) exit 0 ;; esac; }
+        step_customize
+        """)
+        self.assertEqual(result.returncode, 0, before + result.stdout)
+        root = self.build / "squashfs"
+        self.assertEqual((root / "etc/apt/sources.list.d/zz-caramos-local.list").read_text("utf-8"),
+                         "deb [trusted=yes] file:/tmp/caramos-local ./\n")
+        self.assertIn("Pin-Priority: 1001", (root / "etc/apt/preferences.d/zz-caramos-local.pref").read_text("utf-8"))
+        self.assertEqual(sorted(path.name for path in (root / "tmp/caramos-local").iterdir()),
+                         ["Packages", "caramos-ota_1_all.deb"])
+        for name in ("etc/apt/sources.list.d/caramos-ppa.sources", "usr/share/keyrings/caramos-archive-keyring.gpg",
+                     "etc/apt/sources.list.d/fcitx5-lotus.list", "etc/apt/keyrings/fcitx5-lotus.gpg"):
+            self.assertEqual((root / name).stat().st_mode & 0o777, 0o644, name)
+        self.assertIn("Retries", (root / "etc/apt/apt.conf.d/99caramos-build-retries").read_text("utf-8"))
+
+    def test_customize_always_reinstalls(self) -> None:
+        runs = []
+        for marked in (False, True):
+            if marked:
+                self.assertTrue(self.marker())  # the first run left it
+            result = self.customize()
+            self.assertEqual(result.returncode, 0, result.stdout)
+            runs.append(self.calls())
+        self.assertEqual(runs[0], runs[1])
+        self.assertLess(self.index(runs[0], "^mount "), self.index(runs[0], "apt-get"))
+        ours = next(call for call in runs[0] if "--reinstall" in call)
+        self.assertEqual(ours, "chroot apt-get install -y --no-install-recommends --reinstall --allow-downgrades "
+                               "caramos-desktop-cinnamon caramos-settings-cinnamon caramos-settings-common caramos-branding "
+                               "caramos-artwork caramos-ota caramos-app-center")
+
+    def test_xfce_takes_its_plugins_and_its_desktop(self) -> None:
+        self.new_tree("xfce")
+        result = self.customize(edition="xfce")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        reinstalled = [call.partition("--allow-downgrades ")[2] for call in self.calls() if "--reinstall" in call]
+        self.assertEqual(len(reinstalled), 2)
+        self.assertIn("caramos-desktop-xfce caramos-settings-xfce ", reinstalled[0])
+        self.assertEqual(reinstalled[1], "xfce4-caramos-plugin xfdesktop4 xfdesktop4-data")
+
+    def test_only_what_is_installed_is_purged(self) -> None:
+        self.assertEqual(self.customize().returncode, 0)
+        self.assertIn("chroot apt-get purge -y libreoffice-core rhythmbox", self.calls())
+        status = self.build / "squashfs/var/lib/dpkg/status"
+        status.write_text(status.read_text("utf-8").replace("Package: libreoffice-core", "Package: dash")
+                          .replace("Package: rhythmbox", "Package: sed"), encoding="utf-8")
+        self.assertEqual(self.customize().returncode, 0)
+        self.assertNotIn("purge", "\n".join(self.calls()))
+        status.write_text("", encoding="utf-8")  # an image that cannot be read is not one without packages
+        self.assertNotEqual(self.customize().returncode, 0)
+
+    def test_marker_goes_first(self) -> None:
+        # Each step fails in turn. In a condition `set -e` is off, so every command has to look after itself.
+        self.assertEqual(self.customize().returncode, 0)
+        calls = self.calls()
+        for number, call in enumerate(calls, start=1):
+            with self.subTest(step=call):
+                self.new_tree()
+                (self.build / "customized").touch()
+                (self.build / "custom/casper/filesystem.squashfs").touch()  # of the build before
+                result = self.customize("if step_customize; then echo went on; fi", FAIL_AT=str(number))
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("ERROR", result.stdout)
+                self.assertEqual(len(self.calls()), number)
+                self.assertFalse(self.marker())
+                result = self.customize("mksquashfs() { call mksquashfs; }\nstep_repack_squashfs")
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("make customize-only", result.stdout)
+                self.assertFalse((self.folder / "calls").exists())
+                self.assertFalse((self.build / "custom/casper/filesystem.squashfs").exists())  # for make iso-only
+
+    def test_recommended_until_nothing_is_left(self) -> None:
+        result = self.customize(recommends="flameshot\nxclip\n-\n")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual([call for call in self.calls() if call.endswith((" flameshot", " xclip"))],
+                         ["chroot apt-get install -y --no-install-recommends flameshot",
+                          "chroot apt-get install -y --no-install-recommends xclip"])
+        self.new_tree()
+        result = self.customize(recommends="one\ntwo\nthree\nfour\nfive\n")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("four", result.stdout.splitlines()[-1])
+        installed = [call.split()[-1] for call in self.calls() if re.search(r"install-recommends \w+$", call)]
+        self.assertEqual(installed, ["one", "two", "three"])
+        self.assertFalse(self.marker())
+
+    def test_every_apt_call_is_chroot_apt(self) -> None:
+        for path in (REPO / "scripts/packages.sh", REPO / "scripts/customize.sh"):
+            for line in code(path).splitlines():
+                rest = re.sub(r'chroot_apt (apt-get|apt-mark|dpkg)\b|"\$tool" != apt-get|"[^"]*"', "", line)
+                self.assertNotRegex(rest, r"apt-get|apt-mark|dpkg --configure|force-conf", path.name)
+
+    def test_apt_asks_nobody(self) -> None:
+        result = self.bash("""
+        chroot() { shift; "$@"; }
+        apt-get() { :; }
+        mkdir bin; printf '#!/bin/sh\\necho "$0 $*" "$DEBIAN_FRONTEND"; cat\\n' > bin/apt-get; chmod +x bin/apt-get
+        export PATH="$PWD/bin:$PATH"
+        echo "an answer" | chroot_apt apt-get install nemo
+        """)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertRegex(result.stdout, r"^\S+/apt-get -o DPkg::Lock::Timeout=600 install nemo noninteractive\n$")
 
 
 if __name__ == "__main__":

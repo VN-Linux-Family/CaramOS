@@ -248,18 +248,20 @@ ensure_work_tree() {
 }
 
 mount_chroot() {
+    local root="$WORK_DIR/squashfs"
     ensure_work_tree
 
-    mountpoint -q "$WORK_DIR/squashfs/dev" || mount --bind /dev "$WORK_DIR/squashfs/dev"
-    mountpoint -q "$WORK_DIR/squashfs/dev/pts" || mount --bind /dev/pts "$WORK_DIR/squashfs/dev/pts"
-    mountpoint -q "$WORK_DIR/squashfs/proc" || mount -t proc proc "$WORK_DIR/squashfs/proc"
-    mountpoint -q "$WORK_DIR/squashfs/sys" || mount -t sysfs sysfs "$WORK_DIR/squashfs/sys"
+    { mountpoint -q "$root/dev" || mount --bind /dev "$root/dev"; } &&
+        { mountpoint -q "$root/dev/pts" || mount --bind /dev/pts "$root/dev/pts"; } &&
+        { mountpoint -q "$root/proc" || mount -t proc proc "$root/proc"; } &&
+        { mountpoint -q "$root/sys" || mount -t sysfs sysfs "$root/sys"; } ||
+        error "Không mount được /dev, /proc hay /sys vào $root"
 
     # Mint/Ubuntu thường để /etc/resolv.conf là symlink tới systemd-resolved.
     # Trong chroot symlink này có thể dangling, cp sẽ lỗi "not writing through
     # dangling symlink". Xoá link trước rồi copy file thật từ host vào.
-    rm -f "$WORK_DIR/squashfs/etc/resolv.conf"
-    cp /etc/resolv.conf "$WORK_DIR/squashfs/etc/resolv.conf"
+    rm -f "$root/etc/resolv.conf" && cp /etc/resolv.conf "$root/etc/resolv.conf" ||
+        error "Không chép được /etc/resolv.conf vào $root"
 }
 
 umount_chroot() {
@@ -299,12 +301,12 @@ print_dev_help() {
 CaramOS Dev Build Modes:
   sudo ./build.sh --prepare        Tạo build/squashfs + build/custom, giữ để sửa nhanh
   sudo ./build.sh --boot-only      Chỉ áp dụng boot config/branding
-  sudo ./build.sh --overlay-only   Chỉ copy config/includes.chroot vào rootfs
-  sudo ./build.sh --customize-only Chạy apt/packages + overlay + hooks trên rootfs hiện có
+  sudo ./build.sh --overlay-only   Chỉ copy config/includes.chroot (tệp của ISO, không thuộc gói nào) vào rootfs
+  sudo ./build.sh --customize-only Dựng và cài các gói CaramOS + overlay + hooks trên rootfs hiện có
   sudo ./build.sh --shell          Vào chroot build/squashfs để test/sửa thủ công
   sudo ./build.sh --repack-only    Đóng lại filesystem.squashfs + ISO, giữ work tree
   sudo ./build.sh --iso-only       Chỉ tạo lại ISO từ build/custom
-  sudo ./build.sh --quick          Prepare nếu cần → overlay-only → repack-only
+  sudo ./build.sh --quick          Prepare nếu cần → boot-only → customize-only → repack-only
   sudo ./build.sh --clean-work     Xoá work tree, giữ cache
   sudo ./build.sh --clean-cache    Xoá toàn bộ build cache/work tree
 EOF

@@ -26,7 +26,7 @@ from aptrepo import OLDER, UPGRADE_INFO, upgrade_data
 from computer import BRINGS, FILES, INSTALLED, OFFICIAL, Computer
 from harness import PATH
 
-from caramos_convert import checks, cli, cut, engine, mint_upgrade, person
+from caramos_convert import checks, cli, cut, engine, mint_upgrade, person, rehearse
 from caramos_convert.view import View
 
 UNIT, RESUME = "caramos-convert.service", "caramos-convert-resume.service"
@@ -72,6 +72,7 @@ def note(command, **more):
             "mark": there("/run/caramos-convert/converted"),
             "locked": held("/var/lib/caramos-ota/lock"),
             "inhibited": any(name.startswith("inhibited") for name in os.listdir(base)),
+            "rehearsal": there("/var/cache/caramos-convert/rehearsal"),
             **more,
         }) + "\\n")
 
@@ -127,6 +128,19 @@ elif program == "window":
                 time.sleep(5)
                 break
             print(answer if isinstance(answer, str) else json.dumps(answer), flush=True)
+elif program == "rehearse":
+    # What it finds: the next one of the list, or nothing.
+    spec = json.loads(sys.stdin.readline())
+    found = plan["rehearsal"].pop(0) if plan["rehearsal"] else []
+    with open(f"{base}/plan.new", "w") as file:
+        json.dump(plan, file)
+    os.replace(f"{base}/plan.new", f"{base}/plan")
+    note([], spec=spec, there=os.path.isdir(spec["folder"]), found=found)
+    for done in (2, 40, 80):
+        print(json.dumps({"done": done}), flush=True)
+        time.sleep(plan["rehearsal_takes"] / 3)
+    print(json.dumps({"log": "from the copy"}), flush=True)
+    print(json.dumps({"found": found}), flush=True)
 else:
     note(args)
 """
@@ -143,9 +157,9 @@ class EngineComputer(Computer):
         self.at_home: bool | str = at_home
         self.environment |= {"LC_ALL": "C.UTF-8"}
         self.plan(files=FILES | {"caramos-branding": IDENTITY}, seeded=SEEDED, depends=DEPENDS,
-                  recommends={DESKTOP: ["vlc"]}, system_update=[], timeshift_fails=False, window_loads=0)
+                  recommends={DESKTOP: ["vlc"]}, system_update=[], timeshift_fails=False, window_loads=0, rehearsal=[], rehearsal_takes=0)
         self.window(window if window is not None else {"offer": [START]})
-        for name in ("systemctl", "systemd-inhibit", "plymouth", "timeshift", "sync", "window"):
+        for name in ("systemctl", "systemd-inhibit", "plymouth", "timeshift", "sync", "window", "rehearse"):
             program = base / "bin" / name
             program.write_text(OTHERS, encoding="utf-8")
             program.chmod(0o755)
@@ -169,6 +183,9 @@ class EngineComputer(Computer):
 
     # --- the engine
 
+    def rehearsal(self) -> list[str]:
+        return ["env", f"QA_COMPUTER={self.base}", str(self.base / "bin/rehearse")]
+
     def engine(self, *argv: str, environment: dict[str, str] | None = None) -> int:
         """main() as in the unit, with this computer around it."""
         def find(asked_by: int | None) -> person.Person | None:
@@ -184,6 +201,8 @@ class EngineComputer(Computer):
             unittest.mock.patch.object(person, "window_command", lambda *_: [str(self.base / "bin/window")]),
             unittest.mock.patch.object(checks, "_file_system", lambda _: (1, 10**12)),
             unittest.mock.patch.object(engine, "PAUSE", 0.05),
+            # The copy needs mounts, and has its tests in test_rehearse.py and test_trial.py.
+            unittest.mock.patch.object(rehearse, "command", self.rehearsal),
             # The stand-in for apt has no lists that the real one could read.
             unittest.mock.patch.object(mint_upgrade, "_ask_apt", self.mints_upgrade),
         ):

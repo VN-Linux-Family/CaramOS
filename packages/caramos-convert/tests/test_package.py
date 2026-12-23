@@ -453,7 +453,7 @@ class ScriptTests(PackageCase):
     def test_working_unit_is_not_restarted(self) -> None:
         for state in ("active", "activating"):
             self.systemctl(state)
-            for stage in ("fetch", "snapshot", "mint", "caramos", "finish"):
+            for stage in ("fetch", "rehearse", "snapshot", "mint", "caramos", "finish"):
                 with self.subTest(state=state, stage=stage):
                     self.write(STATUS_JSON, f'{{"type": "progress", "stage": "{stage}", "done": 1, "total": 3}}\n')
                     self.assertEqual(self.configure(), self.START)

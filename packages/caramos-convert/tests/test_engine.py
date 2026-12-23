@@ -70,9 +70,9 @@ class QuestionTests(EngineCase):
         story = computer.story()
         self.assertEqual([word for word in story if word.startswith("window")], [
             "window opens", "window ready", "window looking", "window offer", "window progress:fetch",
-            "window progress:caramos", "window progress:finish", "window result:converted"])
+            "window progress:rehearse", "window progress:caramos", "window progress:finish", "window result:converted"])
         self.assertEqual([word for word in story if not word.startswith(("window", "systemd"))],
-                         ["look", "fetch", "look", "install", "apt-mark -c", "purge", "update"])
+                         ["look", "fetch", "rehearse", "look", "install", "apt-mark -c", "purge", "update"])
 
     def test_app_that_cannot_be_installed(self) -> None:
         """The conversion is over: no error, no "Thử lại", no reminder. The last page names the app."""
@@ -212,7 +212,7 @@ class StartTests(EngineCase):
             self.assertEqual(computer.run(), 0)
         story = [word for word in computer.story() if word.startswith("window")]
         self.assertEqual(story[story.index("window wait"):][:3],
-                         ["window wait", "window progress:fetch", "window progress:caramos"])
+                         ["window wait", "window progress:rehearse", "window progress:caramos"])
 
     def test_yes_to_the_second_offer(self) -> None:
         computer = self.computer({"offer": [START, START]})
@@ -316,7 +316,7 @@ class StartTests(EngineCase):
         self.assertEqual(computer.story().count("window offer"), 2)
 
     def test_newer_version_since_the_download(self) -> None:
-        """What the second look finds is fetched too: after the journal nothing comes from the network."""
+        """What the second look finds is fetched too, and tried too: nothing goes onto the computer that was not in the copy."""
         first = mint_upgrade.fetch
         for fails, code in ((0, "converted"), (1, "fetch-failed")):
             computer = self.computer({"offer": [START], "result": ["close"]})
@@ -331,8 +331,9 @@ class StartTests(EngineCase):
             with self.subTest(code=code), unittest.mock.patch.object(mint_upgrade, "fetch", fetch):
                 self.assertEqual(computer.run(), 4 if fails else 0)
                 self.assertEqual(computer.result()["code"], code)
-                story = [word for word in computer.story() if word in ("look", "fetch", "install")]
-                self.assertEqual(story, ["look", "fetch", "look", "fetch", *["install"] * (1 - fails)])
+                story = [word for word in computer.story() if word in ("look", "fetch", "rehearse", "install")]
+                self.assertEqual(story, ["look", "fetch", "rehearse", "look", "fetch",
+                                         *["rehearse", "look", "install"] * (1 - fails)])
                 self.assertIsNone(computer.journal())
 
     def test_the_reason_is_in_the_detail(self) -> None:

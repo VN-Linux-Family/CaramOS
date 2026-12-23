@@ -852,6 +852,17 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Môi trường: một bản sao của QA-M223-C có hai tài khoản: một dùng ibus-bamboo (`~/.xinputrc`, `GTK_IM_MODULE=ibus` trong `~/.profile`), một dùng fcitx5-unikey. Thêm tài khoản thứ ba gõ tiếng Trung bằng ibus-libpinyin, và tài khoản thứ tư chưa cài thêm bộ gõ nào.
   - Bước: gõ "Tiếng Việt" kiểu Telex trong app GTK, app Qt, Chrome và Terminal: trước khi chuyển, sau khi chuyển, và sau khi chạy `caramos-restore-mint-look`.
   - Mong đợi: cửa sổ nêu tên cả hai bộ gõ trước khi bấm "Bắt đầu". Sau khi chuyển, cả hai tài khoản gõ được bằng Lotus ở cả bốn nơi. Sau khi trả lại giao diện Mint, mỗi tài khoản gõ được bằng bộ gõ cũ của mình, và Fcitx của CaramOS không tự chạy lại. `~/.profile` không đổi một byte nào trong suốt quá trình. Tài khoản thứ ba vẫn gõ được tiếng Trung bằng ibus ngay từ lần đăng nhập đầu sau khi chuyển, và Fcitx không chạy ở tài khoản đó. Tài khoản thứ tư gõ được bằng Lotus sau khi chuyển, và vẫn gõ được bằng Lotus sau khi trả lại giao diện Mint.
+- **TC-CONV-18** (P0 · tự động + VM · GĐ3) Chạy thử trước khi chuyển (thêm 23/12/2026).
+  - Môi trường: QA-M223-C, QA-M223-X có hai tài khoản, và QA-M220-C.
+  - Bước: chụp golden, bấm "Bắt đầu" rồi không làm gì thêm cho tới trang cuối. Chụp lại sau lần khởi động lại.
+  - Mong đợi: thanh tiến trình có chặng "Đang chạy thử trên một bản sao, máy của bạn chưa bị đổi gì", xong chặng đó máy tự chuyển thật, không hỏi thêm. Trong `/var/log/caramos-convert.log`, các dòng `rehearsal:` ghi mọi file bị đổi trong thư mục người dùng và số file hệ thống bị đổi. Chuyển thật xong, danh sách gói giống hệt lúc chạy thử; những file bị đổi so với bản golden khớp với danh sách trong log, trừ file của những bước chạy thử không làm được (dịch vụ, menu khởi động). Ghi lại số phút chạy thử, và dung lượng lớn nhất của `/var/cache/caramos-convert/rehearsal`.
+  - Làm thêm trên QA-M223-C, trong lúc đang chạy thử: chép một file lớn vào USB, tháo USB bằng nút của Nemo rồi cắm sang máy khác thì file phải đủ. Cài thêm một gói bằng `apt` thì máy chạy thử lại từ đầu rồi mới chuyển.
+- **TC-CONV-19** (P0 · tự động + VM · GĐ3) Chạy thử không đạt (thêm 23/12/2026).
+  - Bước: bốn bản sao của QA-M223-X. Máy thứ nhất gặp một gói CaramOS có postinst lỗi. Máy thứ hai có tài khoản thứ hai không đổi được (`~/.config/xfce4` là liên kết trỏ ra ngoài thư mục của tài khoản). Máy thứ ba gặp một gói ghi vào `~/Documents`. Máy thứ tư gặp một gói xóa file trong `/srv/family`, thư mục cả nhà dùng chung.
+  - Mong đợi: cửa sổ nêu đúng tên gói, tên tài khoản hoặc đường dẫn file, và nói máy vẫn là Linux Mint như cũ. `qa-golden diff` rỗng ngoài file của chính gói, không có `/var/lib/caramos/converting`. Tài khoản thứ nhất cũng chưa đổi gì. Sửa nguyên nhân rồi bấm "Kiểm tra lại" thì chạy thử lại từ đầu, và chuyển xong.
+- **TC-CONV-20** (P1 · VM · GĐ3) Dừng giữa lúc chạy thử (thêm 23/12/2026).
+  - Bước: lúc thanh tiến trình đang ở chặng chạy thử, trên ba bản sao: tắt nóng máy ảo; bấm "Dừng lại"; đóng cửa sổ.
+  - Mong đợi: tắt máy hay bấm "Dừng lại" thì máy vẫn là Mint như cũ, `qa-golden diff` rỗng ngoài file của chính gói; mở lại gói thì `/var/cache/caramos-convert/rehearsal` không còn. Đóng cửa sổ thì việc chuyển vẫn đi tiếp như lúc đang tải, xong thì cửa sổ mở lại.
 
 - **TC-CONV-21** (P0 · tự động + VM · GĐ3) Tài khoản được kiểm trước khi hỏi (thêm 23/12/2026).
   - Môi trường: một bản sao của QA-M223-C có ba tài khoản: một có `~/.config/dconf/user` bị khóa (`sudo chattr +i`), một có thư mục riêng mã hóa bằng ecryptfs và chủ đã đăng xuất, một bình thường. Một bản sao khác có ổ chứa `/home` gần đầy.
@@ -985,7 +996,7 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 | M1 | PKG-05, PKG-08, REL-01..05 |
 | M2 | HO-01, HO-15, HO-16, HO-18, HO-20, HO-21, HO-23..26, HO-28, HO-29, HO-31, DEF-03, DEF-04, ID-05, MS-15, RUN-13, OTA-01..03, OTA-11, REG-01..17, BOOT-01..03, BOOT-05 |
 | M3 | HO-02, HO-04..14, HO-19, HO-22, HO-27, HO-32, OTA-04..07, OTA-10..12, MS-04..06, MS-20, MS-21, RUN-15, PKG-04, PKG-13 |
-| M4 | CONV-01..09, CONV-11..17, RUN-11, RUN-12, MS-11, MS-22, ID-04, OTA-09, BOOT-04 |
+| M4 | CONV-01..09, CONV-11..20, RUN-11, RUN-12, MS-11, MS-22, ID-04, OTA-09, BOOT-04 |
 | M5 | ISO-01..09, PKG-07, PKG-14, HO-03, HO-20 (phần 1.6.x trong gói), ID-01..03, ID-06, DEF-01, DEF-02, DEF-05..10 |
 | A1 | OTA-01, OTA-02, HO-17, HO-21 |
 | A2 | RUN-01..09, RUN-14, HO-15, HO-16, HO-31, APP-03 |

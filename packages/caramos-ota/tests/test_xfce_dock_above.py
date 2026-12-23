@@ -25,7 +25,7 @@ from pathlib import Path
 from unittest import mock
 from xml.sax.saxutils import quoteattr
 
-from test_customize_packaging import APP, ROOT, vendored
+from test_customize_packaging import APP, CARAMOS_XFCE, ROOT, vendored
 
 LOGIN = ROOT / "usr/share/caramos-ota/look-system/caramos-look-login"
 PLUGINS = '"/usr/share/xfce4/panel/plugins"'  # xfce.PLUGINS, a folder of the test's in the copy
@@ -137,6 +137,7 @@ class LoginTests(unittest.TestCase):
         script.write_text(LOGIN.read_text(encoding="utf-8")
                           .replace("look=/usr/share/caramos-ota/customize", f"look={self.look}", 1)
                           .replace("/etc/caramos/look/system.json", str(self.home / "no-system.json"))
+                          .replace(CARAMOS_XFCE, str(self.home))
                           .replace("/usr/bin/python3", sys.executable), encoding="utf-8")
         return self.started(["sh", str(script)], desktop)
 

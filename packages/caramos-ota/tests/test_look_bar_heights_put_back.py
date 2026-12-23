@@ -29,6 +29,7 @@ sys.path.insert(0, sys.argv[1])
 import apply, engine
 with mock.patch.object(engine, "desktop", return_value=sys.argv[2]), mock.patch.object(engine, "extension_files"), \\
         mock.patch.object(engine, "refresh_glass"), mock.patch.object(engine, "refresh_layer"), \\
+        mock.patch("xfce.parts_here", return_value=True), \\
         mock.patch.multiple(apply, refresh_copies=lambda: [], drop_mac_app_tiles=mock.DEFAULT,
                             mac_solid_tray=mock.DEFAULT, round_app_icons=mock.DEFAULT):
     engine.refresh()

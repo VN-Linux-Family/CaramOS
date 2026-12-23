@@ -120,6 +120,7 @@ BAD_LOOK = 8  # exit code of system set: the look cannot be used (stderr says wh
 # "still" (Khế tĩnh, made by the ISO's hook 0900-caramos-plymouth).
 PLYMOUTH = pathlib.Path("/usr/share/plymouth/themes")
 BOOT_SCREENS = {"khe": "caramos-khe/caramos-khe.plymouth", "still": "caramos/caramos.plymouth"}
+NO_CARAMOS_XFCE = 10  # exit code: an Xfce session without CaramOS's own Xfce, nothing changed (xfce_beside())
 BOOT_FAILED = 9  # exit code of system boot: the boot screen stays as it was (stderr says why, in Vietnamese)
 ENGINE_MARK = CONF / "engine"  # where this engine is, for the extension (it repairs broken bars)
 APPLYING = CONF / "applying"  # the pid of a run() under way: the extension leaves the bars alone meanwhile
@@ -4069,7 +4070,7 @@ def first_run_wanted():
     """Whether "Bạn quen dùng máy nào?" (firstrun.py) has anything to ask. A look already in use (CaramOS Looks opened
     before) or one for every account (a computer lab) takes the mark away: the App Center's and Driver Check's
     first-login windows wait while the mark is there and the chooser is not up yet."""
-    if not FIRST_RUN.exists():
+    if not FIRST_RUN.exists() or xfce_beside():  # there the mark waits for the first Cinnamon login
         return False
     if SYSTEM_LOOK.exists():
         FIRST_RUN.unlink(missing_ok=True)
@@ -4113,6 +4114,34 @@ def first_login():
 def desktop():
     """'xfce' in an Xfce session, else 'cinnamon' (the engine's own desktop, also with no session at all)."""
     return "xfce" if "XFCE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":") else "cinnamon"
+
+
+def xfce_beside():
+    """An Xfce session on a computer without CaramOS's own Xfce (xfce.parts_here()): `apt install xfce4` on CaramOS
+    Cinnamon. Its bar and the rest of its desktop are not ours to change, and the look in use, the first-run mark and a
+    question left open are those of the account's Cinnamon session: they wait for it (main())."""
+    if desktop() != "xfce":
+        return False
+    import xfce
+    return not xfce.parts_here()
+
+
+def beside_words():
+    """What the person is told there, in CaramOS Looks's window (customize.Beside): the line on top, also on stderr with
+    NO_CARAMOS_XFCE; why; and where a look can be changed, when the computer has Cinnamon."""
+    return (tr("CaramOS Looks chưa dùng được trong Xfce"),
+            tr("Máy chưa cài các gói của CaramOS bản Xfce, nên thanh tác vụ và giao diện Xfce vẫn giữ nguyên."),
+            tr("Muốn đổi giao diện, bạn đăng nhập vào Cinnamon rồi mở CaramOS Looks."))
+
+
+# The commands that change no desktop, and `system`'s that an administrator runs for the whole computer.
+# refresh() looks for itself.
+ANYWHERE = {"-h", "--help", "list", "css", "export", "refresh"}
+
+
+def not_here(argv):
+    """Whether this command would change the desktop in a session where it must not (xfce_beside())."""
+    return bool(argv) and argv[0] not in ANYWHERE and (argv[0] != "system" or argv[1:2] == ["login"]) and xfce_beside()
 
 
 def own_align():
@@ -5368,12 +5397,42 @@ def heights_again():
     apply.HEIGHTS_SEEN.touch()
 
 
+def mend_beside():
+    """Before an Xfce that is not CaramOS's own starts (xfce_beside()): Xfce's own bars again where 1.6.0 or 1.6.0.1 laid
+    out a look's, which had no Start button, tray or clock there. Looked at once: only bars that are just what a look
+    this account had wrote (xfce.left_by_look), the one in use or those before it (Cinnamon has the same)."""
+    import xfce
+    if not xfce.PANELS_MARK.exists():
+        return
+    try:
+        mods, now = load_modules(), xfce.xml_channel(xfce.PANEL)
+        for file in (ACTIVE, *reversed(history())):
+            try:
+                a = json.loads(file.read_text(encoding="utf-8"))
+                if a.get("restore"):
+                    continue
+                sel = resolve(mods, a["modules"], a["variant"])
+                near = legacy_sel(mods, sel, a["variant"])
+                panels = xfce_fitted(xfce_layout(mods, near, a.get("pins"), xfce_trays(mods, sel)), near, a.get("pins"))
+            except Exception:  # a broken record, or a part this version no longer has
+                continue
+            if xfce.left_by_look(panels, now):
+                xfce.bars_of_xfce()
+                break
+    finally:
+        xfce.PANELS_MARK.unlink(missing_ok=True)
+
+
 def refresh():
     """At login, after an update changed what the look is made from (caramos-ota, before Cinnamon starts): the applet
     copies and the stylesheets again, from the code installed now, so fixes reach looks applied before. Changes no
     setting, but for those that a purge set aside and, once, the heights of a look's bars that Cinnamon wrote over
-    (heights_again()), and talks to no running desktop. Prints what it had to drop."""
+    (heights_again()), and talks to no running desktop. Prints what it had to drop. In an Xfce that is not CaramOS's own
+    it only mends (mend_beside()): the rest waits for the account's next Cinnamon login."""
     import apply
+    if xfce_beside():
+        mend_beside()
+        return
     if desktop() == "xfce":
         import xfce
         try:
@@ -5470,6 +5529,9 @@ def main(argv):
     import apply
     import download
     apply.SKIP_SAME = True  # a setting already so is not written again, nor waited for (apply.gs_same)
+    if not_here(argv):
+        print(beside_words()[0], file=sys.stderr)
+        sys.exit(NO_CARAMOS_XFCE)
     try:
         commands(argv)
     except download.DownloadError as e:

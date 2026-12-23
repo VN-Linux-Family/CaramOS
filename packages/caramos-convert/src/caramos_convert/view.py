@@ -2,10 +2,15 @@
 person has said yes (design 4.6).
 
 apt reads the computer's own dpkg status, pins, holds, keys, proxy and passwords, but its sources, package lists and
-downloads are below `work`. Nothing outside `work` changes until somebody runs install_command(). Two other changes
-would come by themselves, so CONFIG prevents them: the programs that the computer runs after every `apt-get update`
-(they write the catalogue of Software Manager and the search of command-not-found), and dpkg's lock, which a download of
-half an hour would keep from everybody else.
+downloads are below `work`. Nothing outside `work` changes until somebody runs install_command(). Four other changes
+would come by themselves:
+- the programs that the computer runs after every `apt-get update` write the catalogue of Software Manager and the search
+  of command-not-found: CONFIG switches them off;
+- the person's own programs for the time before an install would run at every simulation: LOOK switches them off, and
+  only the install itself starts them;
+- a download of half an hour would keep dpkg's lock from everybody else: NO_LOCK;
+- asked with --print-uris about packages that are all there already, apt notes in the computer's extended_states that a
+  person wants them: with_sizes() does not ask then.
 """
 
 from __future__ import annotations
@@ -17,7 +22,7 @@ import shlex
 import subprocess
 import tempfile
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 log = logging.getLogger("caramos_convert")
@@ -38,7 +43,8 @@ EXTRA = "etc/caramos-convert.d"
 
 # apt reads it after the computer's own settings, so these win. Every update of a list, every simulation and the install
 # itself goes through it. The cleared index targets are pictures and descriptions for Software Manager and the like: more
-# to download than the lists themselves, and a mirror that has a broken one would stop the conversion for nothing.
+# to download than the lists themselves, and a mirror that has a broken one would stop the conversion for nothing. With
+# `quiet` at 2 apt would not say how much room the packages take.
 CONFIG = """\
 Dir::Etc::SourceList "/dev/null";
 Dir::Etc::SourceParts "{work}/sources.list.d";
@@ -52,6 +58,7 @@ Dir::Log::Planner "{work}/eipp.log.xz";
 #clear APT::Update::Post-Invoke;
 #clear APT::Update::Post-Invoke-Success;
 #clear APT::Update::Post-Invoke-Stats;
+#clear APT::Update::Auth-Failure;
 #clear Acquire::IndexTargets::deb::DEP-11;
 #clear Acquire::IndexTargets::deb::DEP-11-icons-small;
 #clear Acquire::IndexTargets::deb::DEP-11-icons;
@@ -62,10 +69,18 @@ Dir::Log::Planner "{work}/eipp.log.xz";
 #clear Acquire::IndexTargets::deb::Contents-deb;
 APT::Keep-Downloaded-Packages "true";
 APT::Get::AutomaticRemove "false";
+APT::Install-Suggests "false";
+quiet "1";
 Acquire::Languages "none";
 Acquire::Retries "3";
 DPkg::Lock::Timeout "600";
 DPkg::Options {{ "--force-confdef"; "--force-confold"; }};
+"""
+# Read after CONFIG by every call but the install itself: before the yes no program of the person runs, not even one that
+# is meant for the time before an install.
+LOOK = """\
+#clear APT::Install::Pre-Invoke;
+#clear AptCli::Hooks::Install;
 """
 INSTALL = ("install", "--no-install-recommends")
 # For a call that changes nothing: it waits for nobody, and nobody waits for it.
@@ -76,6 +91,8 @@ SOURCE_NAME = re.compile(r"[A-Za-z0-9_:-][A-Za-z0-9_:.-]*\.(?:list|sources)")
 ONE_LINE = re.compile(r"\s*deb(?:-src)?\s+(?:\[[^\]]*\]\s*)?(?P<uri>[^\s#]+)")
 OFF = ("no", "false", "without", "off", "disable", "0")
 CREDENTIALS = re.compile(r"(?<=://)[^/\s]*@")
+# 'Get:9 https://… noble/main amd64 Packages [1 kB]': how apt says what came of the file with this number.
+ANSWER = re.compile(r"(?:Err|Get|Hit):(\d+) ")
 ADDRESS = re.compile(r"[a-z][a-z0-9+.-]*:/[^\s'\"]*")
 LOTUS_HOST = "fcitx5-lotus.pages.dev"
 PPA_HOSTS = ("ppa.launchpadcontent.net", "ppa.launchpad.net")
@@ -105,10 +122,11 @@ class Aside:
 @dataclass(frozen=True)
 class UpdateResult:
     """`failed`: the address of each source that could not be read, without user name and password. `offline`: not one
-    source on a server could be."""
+    source on a server could be. `clock`: apt says that a source is from the future, so the clock here is behind."""
 
     failed: list[str]
     offline: bool
+    clock: bool = False
 
 
 @dataclass(frozen=True)
@@ -151,7 +169,7 @@ class View:
         self._configure()
         for old in self.sources.iterdir():
             old.unlink()
-        asides = []
+        asides, kinds = [], dict(OUR_FILES)
         main = self.root / "etc/apt/sources.list"
         for path in [main, *_source_files(self.root / "etc/apt/sources.list.d")]:
             if not path.is_file():
@@ -161,20 +179,22 @@ class View:
             entries = _entries(text, modern)
             ours = [entry for entry in entries if whose(entry.uri)]
             others = [entry for entry in entries if not whose(entry.uri)]
+            # CaramOS's PPA counts more than Lotus beside it, and more than the name of the file.
+            kind = CARAMOS if any(whose(entry.uri) == CARAMOS for entry in ours) else OUR_FILES.get(place, OWN)
             if place in OUR_FILES:
+                kinds[place] = kind
                 # Moving it would take the person's other repository away without a word.
                 if others:
-                    asides.append(Aside(place, OUR_FILES[place], others[0].line))
+                    asides.append(Aside(place, kind, others[0].line))
             elif ours and (others or path == main):
                 asides += [Aside(place, whose(entry.uri), entry.line) for entry in ours]
             elif ours:
-                kinds = {whose(entry.uri) for entry in ours}
-                asides.append(Aside(place, CARAMOS if CARAMOS in kinds else OWN, None))
+                asides.append(Aside(place, kind, None))
             # Also a file in which we find no source: when apt cannot read it, the simulation has to say so.
             if others or path == main or not (ours or place in OUR_FILES):
                 self._add("00-sources.list" if path == main else path.name, _without_ours(text, modern))
         named = {aside.path for aside in asides}
-        asides += [Aside(place, kind, None) for place, kind in OUR_FILES.items()
+        asides += [Aside(place, kind, None) for place, kind in kinds.items()
                    if place not in named and os.path.lexists(self.root / place.relative_to("/"))]
         self._add_ours()
         return asides
@@ -183,16 +203,21 @@ class View:
         """Read every source of the view anew. One that does not answer keeps the list it had."""
         result = self._apt("update")
         known = self.addresses()
+        lines = without_credentials(result.stdout + result.stderr).splitlines()
+        # A repository without a Release file is asked for its index in one form of compression after the other, all under
+        # one number. An "Err:" for each that is missing means nothing when another one came.
+        answers = {match[1]: line for line in lines if (match := ANSWER.match(line))}
+        errors = [line for line in answers.values() if line.startswith("Err:")]
+        errors += [line for line in lines if line.startswith(("E: ", "W: Failed to fetch "))]
         failed: list[str] = []
-        for line in without_credentials(result.stdout + result.stderr).splitlines():
-            if not line.startswith(("Err:", "E: ", "W: Failed to fetch ")):
-                continue
+        for line in errors:
             for word in ADDRESS.findall(line):
                 # An error names the address of the source, or of one of its files.
                 near = [address for address in known if f"{word.rstrip('/')}/".startswith(f"{address}/")]
                 failed += [address for address in near[:1] if address not in failed]
         servers = [address for address in known if address.partition(":")[0] not in LOCAL]
-        return UpdateResult(failed, bool(servers) and set(servers) <= set(failed))
+        offline = bool(servers) and set(servers) <= set(failed)
+        return UpdateResult(failed, offline, clock=any(" is not valid yet " in line for line in lines))
 
     def addresses(self) -> dict[str, set[str]]:
         """The address of each source of the view, without credentials and the / at its end, the longest first, and the
@@ -206,7 +231,7 @@ class View:
     def simulate(self, names: list[str], *, purge: bool = False, ignore_holds: bool = False,
                  sizes: bool = True) -> Simulation:
         """What installing (or purging) the packages would do, without the packages that they only recommend. Without
-        `sizes` it takes half the time, and both are 0."""
+        `sizes` it takes half the time, and both are 0: with_sizes() can still find them."""
         command = (*(("purge",) if purge else INSTALL), *(("--ignore-hold",) if ignore_holds else ()))
         result = self._apt("-s", *command, *names)
         if result.returncode != 0:
@@ -218,19 +243,37 @@ class View:
                 (upgrades if rest[0].startswith("[") else installs).append(name)
             elif action in ("Remv", "Purg") and name not in removals:
                 removals.append(name)
-        try:
-            download, disk = self._sizes(command, names) if sizes else (0, 0)
-        except ViewError as error:
-            return Simulation(error=str(error))
-        return Simulation(tuple(installs), tuple(upgrades), tuple(removals), download, disk)
+        simulation = Simulation(tuple(installs), tuple(upgrades), tuple(removals))
+        return self.with_sizes(simulation, names, command) if sizes else simulation
+
+    def with_sizes(self, simulation: Simulation, names: list[str], command: Sequence[str] = INSTALL) -> Simulation:
+        """A simulation of installing these packages that was made without its sizes, with them: the bytes that are still
+        to come, and those that the disk loses. `-s` tells neither. Not with --assume-no: apt asks no question when only
+        the packages change that the command names, and installs them. --print-uris ends before anything is installed,
+        and takes no lock. But when there is nothing to do it writes the computer's extended_states."""
+        if simulation.error or not (simulation.installs or simulation.upgrades or simulation.removals):
+            return simulation
+        listed = self._apt(*command, "--print-uris", *names)
+        if listed.returncode != 0:
+            return Simulation(error=_words(listed))
+        # 'https://…/vlc.deb' vlc.deb 1234 SHA256:…, one line for each file that is not in the cache.
+        download = sum(int(size) for size in re.findall(r"^'.*' \S+ (\d+)", listed.stdout, re.MULTILINE))
+        change = DISK_SPACE.search(listed.stdout)
+        disk = round(float(change[1]) * UNITS[change[2]]) if change else 0
+        return replace(simulation, download_bytes=download, disk_bytes=disk if change and change[3] else -disk)
 
     def fetch(self, names: list[str], progress: Callable[[int, int], None]) -> None:
         """Download what installing the packages needs and is not here yet. `progress` gets the bytes that have come and
         those of the whole. Files that came stay when it fails (ViewError), and the next call goes on."""
-        total, _ = self._sizes(INSTALL, names)
+        planned = self.simulate(names)
+        if planned.error:
+            raise ViewError(planned.error)
+        total = planned.download_bytes
         progress(0, total)
+        if not (planned.installs or planned.upgrades):
+            return
         reader, writer = os.pipe()
-        command = self._command(*INSTALL, "--download-only", "-y", *NO_LOCK, "-o", f"APT::Status-Fd={writer}", *names)
+        command = self._look(*INSTALL, "--download-only", "-y", *NO_LOCK, "-o", f"APT::Status-Fd={writer}", *names)
         with tempfile.TemporaryFile("w+", errors="replace") as output:
             # When `progress` fails, the pipe is closed first: that ends apt, and only then is it waited for.
             with (subprocess.Popen(command, env=self.environment(), stdin=subprocess.DEVNULL, stdout=output, stderr=output,
@@ -249,12 +292,14 @@ class View:
 
     def install_command(self, names: list[str]) -> list[str]:
         """The install itself, from the files that fetch() brought and with the configuration files that the person has
-        (CONFIG has dpkg's options for it). It runs in environment()."""
-        return self._command(*INSTALL, "--no-download", "-y", *names)
+        (CONFIG has dpkg's options for it). It runs in environment(). The person's own programs run around it, as around
+        every other install."""
+        self._configure()
+        return ["apt-get", "-c", str(self.work / "apt.conf"), *INSTALL, "--no-download", "-y", *names]
 
     def candidates(self, names: list[str]) -> dict[str, dict[str, str]]:
         """The fields of the version that apt would install, for each of the packages that it knows."""
-        shown = self._run([*self._program("apt-cache"), "show", "--no-all-versions", *names])
+        shown = self._run(self._look("show", "--no-all-versions", *names, program="apt-cache"))
         found = {}
         for stanza in shown.stdout.split("\n\n"):
             fields = dict(line.split(": ", 1) for line in stanza.splitlines() if re.match(r"[\w-]+: ", line))
@@ -291,30 +336,13 @@ class View:
             env["APT_CONFIG"] = str(self.work / "root.conf")
         return env
 
-    def _sizes(self, command: Sequence[str], names: list[str]) -> tuple[int, int]:
-        """The bytes that are still to come, and those that the disk loses. `-s` tells neither. Not with --assume-no: apt
-        asks no question when only the packages change that the command names, and installs them. --print-uris always
-        ends before anything happens, and takes no lock."""
-        listed = self._apt(*command, "--print-uris", *names)
-        if listed.returncode != 0:
-            raise ViewError(_words(listed))
-        # 'https://…/vlc.deb' vlc.deb 1234 SHA256:…, one line for each file that is not in the cache.
-        download = sum(int(size) for size in re.findall(r"^'.*' \S+ (\d+)", listed.stdout, re.MULTILINE))
-        change = DISK_SPACE.search(listed.stdout)
-        if change is None:
-            return download, 0
-        size = round(float(change[1]) * UNITS[change[2]])
-        return download, size if change[3] else -size
-
-    def _program(self, name: str) -> list[str]:
-        return [name, "-c", str(self.work / "apt.conf")]
-
-    def _command(self, *args: str) -> list[str]:
+    def _look(self, *args: str, program: str = "apt-get") -> list[str]:
+        """A command that changes nothing but the view."""
         self._configure()
-        return [*self._program("apt-get"), *args]
+        return [program, "-c", str(self.work / "apt.conf"), "-c", str(self.work / "look.conf"), *args]
 
     def _apt(self, *args: str) -> subprocess.CompletedProcess[str]:
-        return self._run(self._command(*args))
+        return self._run(self._look(*args))
 
     def _run(self, command: list[str]) -> subprocess.CompletedProcess[str]:
         result = subprocess.run(command, env=self.environment(), stdin=subprocess.DEVNULL, capture_output=True,
@@ -330,6 +358,7 @@ class View:
             folder.mkdir(parents=True, exist_ok=True)
             folder.chmod(mode)
         (self.work / "apt.conf").write_text(CONFIG.format(work=self.work), encoding="utf-8")
+        (self.work / "look.conf").write_text(LOOK, encoding="utf-8")
         if self.root != Path("/"):
             # Read before everything else, so that apt looks for the settings of that computer and not for ours.
             (self.work / "root.conf").write_text(

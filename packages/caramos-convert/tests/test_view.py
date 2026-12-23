@@ -15,7 +15,7 @@ from pathlib import Path
 from aptrepo import FOREIGN, LOTUS, MINT, OFFICIAL, PACKAGE_DIR, PPA, UBUNTU, Machine, signing_key
 from harness import PATH, require_tools
 
-from caramos_convert.view import CARAMOS, CONFIG, OWN, Aside, View, ViewError, whose
+from caramos_convert.view import CARAMOS, CONFIG, OWN, Aside, Simulation, View, ViewError, whose
 
 META = "caramos-desktop-cinnamon"
 WHOLE = [META, "vlc"]
@@ -56,14 +56,15 @@ class ViewCase(unittest.TestCase):
 
 class ComputerStaysTests(ViewCase):
     def test_prepare_changes_nothing(self) -> None:
-        """Review Focus 2: the person reads the offer and says "later". The programs that a computer runs after an
-        `apt-get update` do not run either, and a folder for downloads that the person chose is not used."""
+        """Review Focus 2: the person reads the offer and says "later". The programs that a computer runs around an
+        `apt-get update` or an install do not run either, and a folder for downloads that the person chose is not used."""
         machine = self.machine
         machine.source("lotus.list", LOTUS_LINE)
         machine.write("/etc/apt/keyrings/fcitx5-lotus.gpg", "old key")
         machine.installed("fcitx5", "0.5", status="hold ok installed")
-        hooks = "".join(f'APT::Update::{name} {{ "touch {machine.root}/{name}"; }};\n'
-                        for name in ("Pre-Invoke", "Post-Invoke", "Post-Invoke-Success"))
+        hooks = "".join(f'{name} {{ "touch {machine.root}/{name.replace("::", "-")}"; }};\n' for name in (
+            "APT::Update::Pre-Invoke", "APT::Update::Post-Invoke", "APT::Update::Post-Invoke-Success",
+            "APT::Install::Pre-Invoke", "AptCli::Hooks::Install", "Binary::apt-get::APT::Install::Pre-Invoke"))
         folders = f'Dir::Cache::Archives "{machine.root}/downloads";\nDir::State::Lists "{machine.root}/lists";\n'
         machine.write("/etc/apt/apt.conf.d/50person", hooks + folders)
         view = machine.view()
@@ -91,6 +92,22 @@ class ComputerStaysTests(ViewCase):
         self.assertEqual(view.simulate(["vlc"]).upgrades, ("vlc",))
         self.assertEqual(view.simulate(["mint-meta-cinnamon"], purge=True).removals, ("mint-meta-cinnamon",))
         self.assertEqual(self.machine.snapshot(), before)
+
+    def test_package_stays_marked_automatic(self) -> None:
+        """When there is nothing to do, apt notes that somebody wants the packages that a command names, also with
+        --print-uris. Then `apt autoremove` would never take them away again."""
+        # Of the size that the repository says: with another one apt takes it for another package of the same version.
+        self.machine.installed("vlc", fields="Installed-Size: 2048\n")
+        self.machine.write("/var/lib/apt/extended_states", "Package: vlc\nArchitecture: amd64\nAuto-Installed: 1\n\n")
+        view = self.view()
+        before = self.machine.snapshot()
+        self.assertEqual(view.simulate(["vlc"]), Simulation())
+        self.assertEqual(self.machine.snapshot(), before)
+        seen: list[tuple[int, int]] = []
+        with self.assertLogs("caramos_convert", logging.INFO) as logs:
+            view.fetch(["vlc"], lambda done, total: seen.append((done, total)))
+        self.assertEqual((seen, self.machine.snapshot()), ([(0, 0)], before))
+        self.assertNotIn("--download-only", "\n".join(logs.output))
 
     def test_waits_for_nobody(self) -> None:
         """Somebody installs a program while the offer is made or the packages come down."""
@@ -247,9 +264,11 @@ Signed-By:
         self.assertEqual(view.simulate(["tool", META]).error, "")
 
     def test_both_of_ours_in_one_file(self) -> None:
-        """It moves as one of CaramOS's: put back, it would bring CaramOS's packages again."""
-        self.machine.source("vnlf.list", LOTUS_LINE + PPA_LINE)
-        self.assertEqual(self.asides(), [Aside(PARTS / "vnlf.list", CARAMOS, None)])
+        """It moves as one of CaramOS's, whatever its name: put back, it would bring CaramOS's packages again."""
+        for name in ("vnlf.list", "fcitx5-lotus.list"):
+            path = self.machine.source(name, LOTUS_LINE + PPA_LINE)
+            self.assertEqual(self.asides(), [Aside(PARTS / name, CARAMOS, None)])
+            path.unlink()
 
     def test_disabled_entry_is_no_duplicate(self) -> None:
         files = {
@@ -368,14 +387,31 @@ class UpdateTests(ViewCase):
         failed, offline = self.failed()
         self.assertEqual((sorted(failed), offline), ([no_suite, wrong_key, old_index, unsigned], False))
 
+    def test_repository_without_a_release_file(self) -> None:
+        """What people make with dpkg-scanpackages. apt asks for the index in every form of compression, and each that is
+        missing is an "Err:" of its own, before it finds the one that is there."""
+        repository = self.machine.repository(FOREIGN, "stable")
+        repository.add("tool")
+        self.machine.publish()
+        shutil.move(repository.folder / "dists/stable/main/binary-amd64/Packages", repository.folder)
+        shutil.rmtree(repository.folder / "dists")
+        self.machine.source("mine.list", f"deb [trusted=yes] {FOREIGN} ./\n")
+        self.assertEqual(self.failed(), ([], False))
+        self.assertEqual(self.machine.view().simulate(["tool"]).installs, ("tool",))
+        (repository.folder / "Packages").unlink()
+        self.assertEqual(self.failed(), ([FOREIGN], False))
+
     def test_key_that_changed(self) -> None:
-        """apt goes on with the list it had, and the source is one that could not be read all the same."""
+        """apt goes on with the list it had, and the source is one that could not be read all the same. What the person
+        wants to have started then does not start."""
+        ran = self.machine.root / "ran"
+        self.machine.write("/etc/apt/apt.conf.d/50person", f'APT::Update::Auth-Failure {{ "touch {ran}"; }};\n')
         self.assertEqual(self.failed(), ([], False))
         for uri in (PPA, LOTUS):
             release = self.machine.repositories[uri].folder / "dists/noble/InRelease"
             release.write_text(release.read_text(encoding="utf-8").replace("Suite: noble", "Suite: other"), encoding="utf-8")
         failed, offline = self.failed()
-        self.assertEqual((set(failed), offline), ({PPA, LOTUS}, False))
+        self.assertEqual((set(failed), offline, ran.exists()), ({PPA, LOTUS}, False, False))
 
     def test_only_what_an_install_needs(self) -> None:
         """Pictures for Software Manager and the search of command-not-found are most of what Mint's apt downloads."""
@@ -483,6 +519,16 @@ DPkg::Lock::Timeout "0";
         self.assertNotEqual(self.machine.install(view, WHOLE).returncode, 0)
         self.assertNotIn(META, view.states())
 
+    def test_install_runs_the_hooks_of_the_person(self) -> None:
+        """Somebody who has a copy made before every install gets it before this one too."""
+        ran = self.machine.root / "ran"
+        self.machine.write("/etc/apt/apt.conf.d/50person", f'APT::Install::Pre-Invoke {{ "touch {ran}"; }};\n')
+        view = self.view()
+        view.fetch(["vlc"], nothing)
+        self.assertFalse(ran.exists())
+        self.assertEqual(self.machine.install(view, ["vlc"]).returncode, 0)
+        self.assertTrue(ran.exists())
+
 
 class SimulationTests(ViewCase):
     def test_size_is_what_is_still_to_come(self) -> None:
@@ -497,6 +543,15 @@ class SimulationTests(ViewCase):
         self.assertAlmostEqual(before.disk_bytes, (20480 + 10240 + 2 * 2048 + 5) * 1024, delta=100_000)
         self.assertEqual(after.disk_bytes, before.disk_bytes)
         self.assertEqual(view.simulate(WHOLE, sizes=False).download_bytes, 0)
+
+    def test_settings_of_the_person_do_not_change_the_offer(self) -> None:
+        """With the first one everything that a package suggests would come too; the second one hides the disk space."""
+        self.machine.repositories[UBUNTU].add("vlc", "2", kib=2048, fields="Suggests: flameshot\n")
+        self.machine.publish()
+        self.machine.write("/etc/apt/apt.conf.d/50person", 'APT::Install-Suggests "true";\nquiet "2";\n')
+        simulation = self.view().simulate(["vlc"])
+        self.assertEqual(simulation.installs, ("vlc",))
+        self.assertAlmostEqual(simulation.disk_bytes, 2048 * 1024, delta=1000)
 
     def test_installs_upgrades_removals(self) -> None:
         self.machine.installed("vlc", "0.9")

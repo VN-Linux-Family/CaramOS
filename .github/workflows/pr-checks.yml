@@ -86,6 +86,12 @@ jobs:
           sudo -E env SCRIPT_DIR="${GITHUB_WORKSPACE}" bash -ec \
             '. scripts/config.sh; . scripts/utils.sh; . scripts/ota_bootstrap.sh; build_caramos_ota_deb'
           ls packages/caramos-ota/dist-testkit/
+      - name: Print Screen on an X server, at 100 % and 200 %
+        # The suite above skips these tests: neither it nor Launchpad has an X server and GTK's typelibs.
+        working-directory: packages/caramos-ota
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends gir1.2-gtk-3.0 python3-gi x11-xserver-utils xsettingsd xvfb
+          CARAMOS_TEST_NEEDS_X=1 /usr/bin/python3 -m unittest -v tests.test_print_screen_scale
       - uses: actions/upload-artifact@v5
         with:
           name: caramos-ota-deb

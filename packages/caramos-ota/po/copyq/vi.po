@@ -1,0 +1,53 @@
+# The words of the clipboard history (Super+V) that CopyQ itself draws. CopyQ 7.1 has no Vietnamese (see po/README.md).
+# msgctxt is the class CopyQ looks the words up with, in its own sources (src/gui/traymenu.cpp, src/common/common.cpp).
+# Never CopyQ's "&clipboard" here: it is the name of the tab that keeps the history, and a history kept under the
+# English name would no longer be found.
+msgid ""
+msgstr ""
+"Project-Id-Version: copyq 7.1.0\n"
+"PO-Revision-Date: 2026-12-23 09:00+0700\n"
+"Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#. The first line of the list; what is typed takes its place.
+msgctxt "TrayMenu"
+msgid "Type to search"
+msgstr "Gõ để tìm"
+
+#. The same line with CopyQ's "Vi navigation" on.
+msgctxt "TrayMenu"
+msgid "Press '/' to search"
+msgstr "Bấm phím / để tìm"
+
+#. An item of several lines: its first words, then how many lines. CopyQ writes the number at %n.
+msgctxt "QObject"
+msgid "%1 (%n lines)"
+msgstr "%1 (%n dòng)"
+
+#. A copied picture; its small picture stands before the words.
+msgctxt "QObject"
+msgid "<IMAGE>"
+msgstr "<Hình ảnh>"
+
+#. Something copied that is neither words nor a picture.
+msgctxt "QObject"
+msgid "<DATA>"
+msgstr "<Dữ liệu khác>"
+
+#. Items copied out of CopyQ's window.
+msgctxt "QObject"
+msgid "<ITEMS>"
+msgstr "<Nhiều mục>"
+
+msgctxt "QObject"
+msgid "<EMPTY>"
+msgstr "<Trống>"
+
+#. A password or another item that must not be shown.
+msgctxt "QObject"
+msgid "<HIDDEN>"
+msgstr "<Đã ẩn>"

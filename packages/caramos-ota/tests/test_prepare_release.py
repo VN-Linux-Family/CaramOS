@@ -435,6 +435,24 @@ class PrepareReleaseTests(unittest.TestCase):
             self.assertEqual(first, f"{package} (1.7.0.1-0caramos1) noble; urgency=medium")
         self.assertEqual((root / CONSTANTS).read_text(encoding="utf-8"), 'TOOL_VERSION = "1.7.0.1-0caramos1"\n')
 
+    def test_an_urgent_release(self) -> None:
+        """Launchpad builds urgency=high before the others: whoever releases an urgent fix writes that into its entry
+        (1.6.0.1). `make release VERSION=...` prepares once more before it builds: no second entry of the release."""
+
+        root = self.released()
+        for package in ("caramos-ota", "caramos-desktop"):
+            path = root / f"packages/{package}/debian/changelog"
+            path.write_text(path.read_text(encoding="utf-8").replace("urgency=medium", "urgency=high", 1), encoding="utf-8")
+        before = snapshot(root)
+        with patch_release_paths(root):
+            prepare_release.prepare("1.7.0", check=False)
+            prepare_release.prepare("1.7.0", check=True)
+        self.assertEqual(self.changed(root, before), set())
+        for package in ("caramos-ota", "caramos-desktop"):
+            self.assertEqual(self.rebuild(root, package, "Built again."), (0, ""))
+            first = (root / f"packages/{package}/debian/changelog").read_text(encoding="utf-8").splitlines()[0]
+            self.assertEqual(first, f"{package} (1.7.0-0caramos2) noble; urgency=medium")
+
     def test_check_refuses_two_release_numbers(self) -> None:
         """Both changelogs, scripts/config.sh, release_metadata.py and the list have one release number."""
 

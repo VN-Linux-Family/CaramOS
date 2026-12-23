@@ -34,20 +34,29 @@
 </head>
 
 <body>
-    <iframe id="slideframe" src="welcome.html"></iframe>
+    <iframe id="slideframe"></iframe>
 
     <script>
         (function () {
-            var slides = [
+            // Trình cài đặt mở trang này với #locale=vi khi cài bằng tiếng Việt (nhờ thư mục l10n/vi), ngôn ngữ khác là
+            // #locale=C: bộ tiếng Anh trong en/, viết riêng, không có phần gõ tiếng Việt.
+            var slides = /[#&]locale=vi\b/.test(location.hash) ? [
                 "welcome.html",
                 "apps.html",
                 "vietnamese.html",
                 "windows_apps.html",
                 "updates.html",
                 "community.html"
+            ] : [
+                "en/welcome.html",
+                "en/apps.html",
+                "en/windows_apps.html",
+                "en/updates.html",
+                "en/community.html"
             ];
             var current = 0;
             var frame = document.getElementById("slideframe");
+            frame.src = slides[0];
             var interval = 7000; // 7 seconds
             var timer;
 

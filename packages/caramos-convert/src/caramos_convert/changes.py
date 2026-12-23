@@ -50,13 +50,15 @@ WRITTEN_BY_PROGRAMS = tuple(re.compile(pattern) for pattern in (
     r"/etc/ssl/certs/", r"/etc/(?:xml|sgml)/", r"/etc/fonts/conf\.d/", r"/etc/dconf/db/[^/]+$",
     r"/etc/apparmor\.d/(?:local|cache|cache\.d)/", r"/etc/python3(?:\.\d+)?/", r"/etc/udev/hwdb\.bin$",
     r"/etc/dictionaries-common/",
+    # plymouth-theme-ubuntu-text's postinst writes it from ubuntu-text.plymouth.in with the number of the release.
+    r"/usr/share/plymouth/themes/ubuntu-text/ubuntu-text\.plymouth$",
     # caramos-settings-common puts its own lines into these two and keeps the others (its README).
     r"/etc/(?:firefox|chromium|opt/chrome)/policies/",
     # Indexes of everything in a folder.
     r"/usr/(?:local/)?share/mime/", r"/usr/(?:local/)?share/applications/mimeinfo\.cache$", r"/usr/share/icons/[^/]+/(?:icon-theme\.cache|index\.theme)$",
     r"/usr/share/glib-2\.0/schemas/gschemas\.compiled$", r"/usr/share/info/dir(?:\.old)?$", r"/usr/share/fonts/(?:.*/)?(?:\.uuid|fonts\.(?:dir|scale))$",
     r"/usr/share/dictionaries-common/", r"/usr/share/(?:hunspell|myspell|dict)/", r"/usr/share/python3/",
-    r"/usr/lib/(?:.*/)?__pycache__/", r"/usr/share/(?:.*/)?__pycache__/", r"/usr/lib/locale/locale-archive$",
+    r"/usr/(?:lib|libexec|share)/(?:.*/)?__pycache__/", r"/usr/lib/locale/locale-archive$",
     r"/usr/lib/modules/[^/]+/(?:modules\.|updates/)", r"/usr/lib/udev/hwdb\.bin$", r"/usr/lib/systemd/catalog/",
     r"/usr/lib/[^/]+/(?:gtk-[234]\.0|gdk-pixbuf-2\.0)/(?:.*/)?(?:loaders|immodules)\.cache$", r"/usr/lib/[^/]+/gio/modules/giomodule\.cache$",
     r"/usr/lib/[^/]+/(?:gconv/gconv-modules\.cache|vlc/plugins/plugins\.dat)$", r"/usr/lib/gcc/", r"/usr/lib/firefox/",

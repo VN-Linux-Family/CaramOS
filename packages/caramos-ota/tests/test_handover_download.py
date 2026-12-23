@@ -1,0 +1,894 @@
+"""Everything the handover needs is on the disk before the start that installs it (caramos_ota/handover_download.py,
+plan 4b Task 2, design 4.5).
+
+handover.check is faked, and every apt and dpkg command. What they answer has the form of the real apt 2.8.4 and dpkg
+1.22.6 (tried in a private root on 23/12/2026): apt-get --print-uris names no file that is in its archives folder
+already, and dpkg --verify ends with 0 whatever it finds. The .deb files are real ones, made and read with dpkg-deb.
+Nothing here reads this computer's apt or dpkg database or reaches a network.
+"""
+
+from __future__ import annotations
+
+import errno
+import hashlib
+import json
+import os
+import re
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+from caramos_ota import apt, auto_update, handover, handover_download, own_apps
+
+RELEASE = "1.7.0.2"
+VERSION = "1.7.0.2-0caramos1"
+ARTWORK = "0.1"
+META = f"caramos-desktop-cinnamon={VERSION}"
+ASKED = (META,)
+# A dependency that the computer does not have, with an epoch.
+EXTRA = "mint-extra"
+EXTRA_VERSION = "2:1.4-1"
+INSTALLS = {"caramos-artwork": ARTWORK, "caramos-settings-common": VERSION, "caramos-branding": VERSION,
+            "caramos-settings-cinnamon": VERSION, "caramos-desktop-cinnamon": VERSION, EXTRA: EXTRA_VERSION}
+CHOSEN = handover.Set("cinnamon", ASKED, INSTALLS, False)
+CINNAMON = "6.6.4+zena"
+
+APPLET = "/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js"
+SEARCH = "/usr/share/cinnamon/cinnamon-settings/bin/util.py"
+ACTION = "/usr/share/nemo/actions/change-background.nemo_action"
+REPORT = "/usr/lib/linuxmint/mintreport/app.py"
+DOCK, DOCK_VERSION = "/usr/share/xfce4/panel/plugins/docklike.desktop", "0.4.2-1+caramos3"
+KNOWN = b"// the calendar as CaramOS 1.5.4 left it\n"
+
+ICONS = "usr/share/icons/Tela-circle"
+FIREFOX = f"{ICONS}/scalable/apps/firefox.svg"
+CHROME = f"{ICONS}/scalable/apps/google-chrome.svg"
+CHROME_LINK = f"{ICONS}/scalable/apps/chrome.svg"
+FONT = "usr/share/fonts/truetype/be-vietnam-pro/BeVietnamPro[wght].ttf"
+THEME = "usr/share/themes/Cinnamon-Delight/gtk-3.0/gtk.css"
+DOC = "usr/share/doc/caramos-artwork/copyright"
+PICTURES = {FIREFOX: b"<svg>firefox</svg>\n", CHROME: b"<svg>chrome</svg>\n", FONT: b"font\n", THEME: b"css\n",
+            DOC: b"licence\n"}
+LINKS = {CHROME_LINK: "google-chrome.svg"}
+# As long as the package's own icon: only the content tells them apart.
+MINE = b"<svg>FIREFOX</svg>\n"
+
+BUSY = "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 7603 (aptk)\n" \
+       "E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is another process using it?\n"
+NO_NETWORK = "E: Failed to fetch https://ppa.launchpadcontent.net/x.deb  Could not resolve " \
+             "'ppa.launchpadcontent.net'\nE: Some files failed to download\n"
+
+
+def make_deb(folder: Path, name: str, version: str, files: dict[str, bytes] | None = None,
+             links: dict[str, str] | None = None) -> None:
+    """A real .deb with its md5sums, under the name that apt gives it in its archives folder."""
+
+    with tempfile.TemporaryDirectory(prefix="deb-", dir=folder) as work:
+        tree = Path(work)
+        (tree / "DEBIAN").mkdir(mode=0o755)
+        for path, data in (files or {}).items():
+            (tree / path).parent.mkdir(parents=True, exist_ok=True)
+            (tree / path).write_bytes(data)
+        for path, target in (links or {}).items():
+            (tree / path).parent.mkdir(parents=True, exist_ok=True)
+            (tree / path).symlink_to(target)
+        (tree / "DEBIAN/control").write_text(
+            f"Package: {name}\nVersion: {version}\nArchitecture: all\nMaintainer: Nobody <nobody@localhost>\n"
+            "Description: test\n", encoding="utf-8")
+        (tree / "DEBIAN/md5sums").write_text(
+            "".join(f"{hashlib.md5(data).hexdigest()}  {path}\n" for path, data in sorted((files or {}).items())),
+            encoding="utf-8")
+        tree.chmod(0o755)
+        subprocess.run(["dpkg-deb", "--root-owner-group", "-Zgzip", "-z1", "-b", str(tree),
+                        str(folder / apt.deb_file_name(name, version))], check=True, stdout=subprocess.DEVNULL)
+
+
+def table(**rows: bytes) -> bytes:
+    return ("# a comment\n" + "".join(f"{path}\t{hashlib.sha256(data).hexdigest()}\tiso:1.5.4-cinnamon\n"
+                                      for path, data in rows.items())).encode()
+
+
+def manifest(*lines: tuple[str, str, str]) -> bytes:
+    return "".join(f"{group}\t{target}\t{owner}\t.real\t\n" for group, target, owner in lines).encode()
+
+
+class World:
+    """A computer whose check() says go: its files under a private root, the PPA as a folder of real .deb files, apt
+    and dpkg faked."""
+
+    def __init__(self, tmp: Path, ppa: Path) -> None:
+        self.root = tmp / "root"
+        self.ppa = ppa
+        self.archives = self.root / "var/cache/apt/archives"
+        self.archives.mkdir(parents=True)
+        self.state = self.root / "var/lib/caramos-ota/handover.json"
+        self.aside = self.root / "var/lib/caramos/set-aside"
+        self.answers: list[object] = [CHOSEN]
+        self.installs = dict(INSTALLS)
+        self.candidates = {**INSTALLS, "cinnamon-common": CINNAMON}
+        self.begun = False
+        # name → (${db:Status-Abbrev}, ${Version})
+        self.dpkg = {"cinnamon-common": ("ii ", CINNAMON), "nemo-data": ("ii ", "6.6.3+zena"),
+                     "mintreport": ("ii ", "1.6.1")}
+        self.verify = ""
+        self.verify_exit = 0
+        self.offered = {f"cinnamon-common={CINNAMON}"}
+        self.owned: dict[str, str] = {}
+        self.owners_exit: int | None = None
+        self.lists: dict[str, str] = {}                # what a print-uris answer is replaced with, by its size
+        self.fail: dict[str, str] = {}                 # "download" or "reinstall" → apt's stderr
+        self.kernel = "6.14.0-37-generic"
+        self.autoremove: list[str] = []
+        self.needed_by: dict[str, str] = {}            # a kernel package → what goes with it
+        self.commands: list[list[str]] = []
+        self.environments: list[dict[str, str]] = []
+        self.logged: list[str] = []
+        self.step = SimpleNamespace(migration_id="20270105100000_hand_over_to_packages", module_path=self.write(
+            "steps/migration.py", f'HANDOVER_RELEASE = "{RELEASE}"\n'.encode()))
+        self.write(APPLET, KNOWN)
+
+    def write(self, path: str, data: bytes) -> Path:
+        target = self.root / path.lstrip("/")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        return target
+
+    def pictures(self) -> None:
+        """The pictures as CaramOS 1.5.4 has them: the package's, owned by nobody."""
+
+        for path, data in PICTURES.items():
+            if path != DOC:
+                self.write(path, data)
+        for path, target in LINKS.items():
+            (self.root / path).symlink_to(target)
+
+    # The commands -------------------------------------------------------------------------------------------------
+
+    def command(self, args: list[str], *, capture: bool = False, allow_fail: bool = False,
+                env: dict[str, str] | None = None, cwd: Path | None = None) -> subprocess.CompletedProcess[str]:
+        args = [str(arg) for arg in args]
+        self.commands.append(args)
+        self.environments.append(env or {})
+        code, out, err = self.answer(args)
+        if code and not allow_fail:
+            raise subprocess.CalledProcessError(code, args, out, err)
+        return subprocess.CompletedProcess(args, code, out, err)
+
+    def answer(self, args: list[str]) -> tuple[int, str, str]:
+        named = args[args.index("--") + 1:] if "--" in args else []
+        if args[:2] == ["dpkg-query", "-W"]:
+            status, version = self.dpkg.get(args[-1], ("", ""))
+            return (0, f"{status}|{version}", "") if status else (1, "", "dpkg-query: no packages found\n")
+        if args[:2] == ["dpkg-query", "-S"]:
+            if self.owners_exit is not None:
+                return self.owners_exit, "", "dpkg-query: error: parsing file\n"
+            found = "".join(f"{package}: {path}\n" for path, package in self.owned.items())
+            return 1, "local diversion from: /usr/share/icons/Tela-circle/x: y\n" + found, "no path found matching\n"
+        if args[:2] == ["dpkg", "--verify"]:
+            return self.verify_exit, self.verify, ""
+        if args[:2] == ["apt-cache", "policy"]:
+            return 0, "".join(f"{name}:\n  Installed: (none)\n  Candidate: {self.candidates[name]}\n  Version table:\n"
+                              for name in args[2:] if name in self.candidates), ""
+        if args[0] != "apt-get":
+            raise AssertionError(f"unexpected command {args}")
+        if "clean" in args:
+            for deb in self.archives.glob("*.deb"):
+                deb.unlink()
+            return 0, "", ""
+        if "autoremove" in args:
+            assert "-s" in args, args
+            return 0, "".join(f"Remv {name} [1.0]\n" for name in self.autoremove), ""
+        if "remove" in args:
+            gone = named + [self.needed_by[name] for name in named if name in self.needed_by]
+            return 0, "".join(f"Remv {name} [1.0]\n" for name in gone), ""
+        return self.install(args, named)
+
+    def install(self, args: list[str], named: list[str]) -> tuple[int, str, str]:
+        assert "install" in args, args
+        if "--reinstall" in args:
+            wanted = dict(spec.split("=", 1) for spec in named if spec in self.offered)
+        else:
+            wanted = self.installs
+        debs = {name: self.ppa / apt.deb_file_name(name, version) for name, version in wanted.items()}
+        if "-s" in args:
+            return 0, "".join(f"Inst {name} [1.0] ({version} Mint [all])\n" for name, version in wanted.items()), ""
+        if "--print-uris" in args:
+            folder = Path(next(arg for arg in args if arg.startswith("Dir::Cache::archives=")).partition("=")[2])
+            lines = []
+            for name, deb in debs.items():
+                if not (folder / deb.name).exists():
+                    size = self.lists.get(name, deb.stat().st_size)
+                    lines.append(f"'https://ppa.example/pool/{name}.deb' {deb.name} {size} MD5Sum:0123\n")
+            return 0, "Reading package lists...\nNeed to get 9 B of archives.\n" + "".join(lines), ""
+        assert "--download-only" in args, args
+        error = self.fail.get("reinstall" if "--reinstall" in args else "download")
+        if error:
+            return 100, "", error
+        for deb in debs.values():
+            (self.archives / deb.name).write_bytes(deb.read_bytes())
+        return 0, "Download complete and in download only mode\n", ""
+
+    # The run ------------------------------------------------------------------------------------------------------
+
+    def check(self, step: object, *, manual: bool) -> object:
+        """The answers in their order; the last one stays."""
+
+        self.commands.append(["check", str(manual)])
+        answer = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        if isinstance(answer, BaseException):
+            raise answer
+        return answer
+
+    def call(self, function: object, *args: object, **kwargs: object) -> object:
+        here = handover_download
+        patches = [
+            mock.patch.object(own_apps, "run_command", self.command),
+            mock.patch.object(apt, "run_command", self.command),
+            mock.patch.object(here, "run_command", self.command),
+            mock.patch.object(here.handover, "check", self.check),
+            mock.patch.object(here.handover, "begun", lambda: self.begun),
+            mock.patch.object(here.os, "uname", lambda: SimpleNamespace(release=self.kernel)),
+            mock.patch.object(here, "ROOT", self.root),
+            mock.patch.object(here, "ARCHIVES", self.archives),
+            mock.patch.object(here, "STATE", self.state),
+            mock.patch.object(here, "SET_ASIDE", self.aside),
+            mock.patch.object(here, "ARTWORK_SEEN", self.state.with_name("handover-artwork")),
+            *(mock.patch.object(module, name, self.logged.append) for module in (here, own_apps)
+              for name in ("log_info", "log_warn", "log_error")),
+        ]
+        for patch in patches:
+            patch.start()
+        try:
+            return function(*args, **kwargs)
+        finally:
+            for patch in reversed(patches):
+                patch.stop()
+
+    def prepare(self, *, manual: bool = False) -> handover_download.Readiness:
+        return self.call(handover_download.prepare, self.step, manual=manual)
+
+    def ready(self) -> handover_download.Prepared | None:
+        return self.call(handover_download.ready_files, self.step)
+
+    def downloads(self) -> list[list[str]]:
+        return [args for args in self.commands if "--download-only" in args]
+
+    def real(self, word: str) -> list[list[str]]:
+        """The commands with that word that are no simulation."""
+
+        return [args for args in self.commands if word in args and "-s" not in args]
+
+    def log(self) -> str:
+        return "\n".join(self.logged)
+
+
+READY = handover_download.Readiness(True)
+
+
+class DownloadTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        tmp = tempfile.TemporaryDirectory(prefix="caramos-handover-ppa-")
+        cls.addClassCleanup(tmp.cleanup)
+        cls.ppa = Path(tmp.name)
+        adoption, patches = "usr/share/caramos/adoption", "usr/share/caramos/patches"
+        make_deb(cls.ppa, "caramos-settings-common", VERSION, {
+            f"{adoption}/known-checksums.tsv": table(**{APPLET: KNOWN, REPORT: b"known\n", SEARCH: b"other\n"}),
+            f"{patches}/caramos-settings-common/manifest": manifest(("mintreport-look", REPORT, "mintreport"))})
+        make_deb(cls.ppa, "caramos-settings-cinnamon", VERSION, {
+            f"{patches}/caramos-settings-cinnamon/manifest": manifest(
+                ("lunar", APPLET, "cinnamon-common"), ("nemo-menu-spaces", ACTION, "nemo-data"))})
+        make_deb(cls.ppa, "caramos-artwork", ARTWORK, PICTURES, LINKS)
+        make_deb(cls.ppa, "caramos-settings-xfce", VERSION, {
+            f"{patches}/caramos-settings-xfce/manifest": manifest(
+                ("docklike-in-panel", DOCK, "xfce4-docklike-plugin"))})
+        make_deb(cls.ppa, "cinnamon-common", CINNAMON)
+        make_deb(cls.ppa, "xfce4-docklike-plugin", DOCK_VERSION)
+        for name in ("caramos-branding", "caramos-desktop-cinnamon"):
+            make_deb(cls.ppa, name, VERSION)
+        make_deb(cls.ppa, EXTRA, EXTRA_VERSION)
+
+    def world(self) -> World:
+        tmp = tempfile.TemporaryDirectory(prefix="caramos-handover-download-")
+        self.addCleanup(tmp.cleanup)
+        return World(Path(tmp.name), self.ppa)
+
+    def prepared(self) -> World:
+        world = self.world()
+        self.assertEqual(READY, world.prepare(), world.log())
+        world.commands.clear()
+        world.logged.clear()
+        return world
+
+
+class PrepareTests(DownloadTestCase):
+    def test_download_comes_after_the_questions(self) -> None:
+        for wait in (handover.Wait("ppa-disabled", "off"), handover.Wait("rollout", "5%"),
+                     handover.Wait("rollout-unreachable"), handover.Wait("not-published", "caramos-branding"),
+                     handover.Wait("held", "xfce4-whiskermenu-plugin"), handover.Wait("disk", "/ 740"),
+                     handover.Wait("disk", "/boot read-only")):
+            world = self.world()
+            world.answers = [wait]
+            with self.subTest(wait=wait):
+                self.assertEqual(handover_download.Readiness(False, wait.reason, wait.detail), world.prepare())
+                self.assertFalse([args for args in world.commands
+                                  if "--download-only" in args or "--print-uris" in args])
+                self.assertFalse(world.state.exists())
+                self.assertFalse(world.aside.exists())
+
+        world = self.world()
+        world.prepare(manual=True)
+        self.assertEqual(["check", "True"], world.commands[0])
+
+    def test_it_never_raises(self) -> None:
+        for error in (handover.HandoverError("the edition is MATE"), RuntimeError("a mistake"),
+                      OSError(errno.EIO, "I/O error")):
+            world = self.world()
+            world.answers = [error]
+            with self.subTest(error=error):
+                answer = world.prepare()
+                self.assertFalse(answer.ready)
+                self.assertEqual("", answer.reason)
+                self.assertIn(str(error), answer.error)
+                self.assertIn(str(error), world.log())
+
+        world = self.world()
+        world.answers = [OSError(errno.ENOSPC, "No space left on device")]
+        answer = world.prepare()
+        self.assertEqual(("disk", ""), (answer.reason, answer.error))
+        self.assertRegex(answer.detail, r"^/\S* 50$")
+
+    def test_download_command(self) -> None:
+        world = self.world()
+        world.write(APPLET, b"edited\n")
+        world.verify = f"??5??????   {APPLET}\n"
+        with mock.patch.dict(os.environ, {"LC_ALL": "vi_VN.UTF-8", "LANGUAGE": "vi"}):
+            self.assertEqual(READY, world.prepare(), world.log())
+        first, second = world.downloads()
+        self.assertEqual("apt-get", first[0])
+        at = first.index("install")
+        self.assertEqual(["--download-only", "--yes", "--no-install-recommends"], first[at + 1:at + 4])
+        self.assertIn("--no-remove", first)
+        self.assertIn("Dpkg::Options::=--force-confold", first)
+        self.assertNotIn("--reinstall", first)
+        self.assertEqual([META], first[first.index("--") + 1:])
+        self.assertIn("--reinstall", second)
+        self.assertIn("--no-install-recommends", second)
+        self.assertEqual([f"cinnamon-common={CINNAMON}"], second[second.index("--") + 1:])
+        environment = world.environments[world.commands.index(first) - 1]   # "check" has no environment
+        self.assertEqual("C.UTF-8", environment.get("LC_ALL"), "lock_held reads apt's messages")
+        self.assertNotIn("LANGUAGE", environment)
+        self.assertEqual("noninteractive", environment.get("DEBIAN_FRONTEND"))
+
+        for error, reason in ((NO_NETWORK, "not-downloaded"), (BUSY, "apt-busy")):
+            world = self.world()
+            world.fail["download"] = error
+            with self.subTest(reason=reason):
+                self.assertEqual(handover_download.Readiness(False, reason), world.prepare())
+                self.assertFalse(world.state.exists())
+                self.assertIn(error.partition("\n")[0], world.log())
+
+    def test_a_reinstall_that_cannot_be_fetched_does_not_hold_the_handover(self) -> None:
+        # An unknown form stays as it is, with its feature, until the owner's next update: no reason to wait.
+        for error, answer, reinstall in ((NO_NETWORK, READY, ()),
+                                         (BUSY, handover_download.Readiness(False, "apt-busy"), None)):
+            world = self.world()
+            world.write(APPLET, b"edited\n")
+            world.verify = f"??5??????   {APPLET}\n"
+            world.fail["reinstall"] = error
+            with self.subTest(error=error):
+                self.assertEqual(answer, world.prepare())
+                found = world.ready()
+                self.assertEqual(reinstall, found.reinstall if found else None)
+
+    def test_the_files_come_from_print_uris(self) -> None:
+        world = self.world()
+        # A file that apt has already: --print-uris does not name it when it looks into the real folder.
+        have = apt.deb_file_name("caramos-branding", VERSION)
+        (world.archives / have).write_bytes((self.ppa / have).read_bytes())
+        self.assertEqual(READY, world.prepare(), world.log())
+        expected = {apt.deb_file_name(name, version): (self.ppa / apt.deb_file_name(name, version)).stat().st_size
+                    for name, version in INSTALLS.items()}
+        self.assertIn("mint-extra_2%3a1.4-1_all.deb", expected)
+        self.assertEqual(expected, dict(world.ready().files))
+        asked = next(args for args in world.commands if "--print-uris" in args)
+        got = world.downloads()[0]
+        self.assertEqual(got[got.index("--"):], asked[asked.index("--"):], "the same request")
+        self.assertIn("--no-install-recommends", asked)
+
+        world = self.world()
+        world.lists["caramos-branding"] = "17"
+        self.assertEqual(handover_download.Readiness(False, "not-downloaded"), world.prepare())
+        self.assertFalse(world.state.exists())
+        self.assertIn(have, world.log())
+
+    def test_a_package_that_apt_does_not_offer_as_a_file(self) -> None:
+        world = self.world()
+        del world.installs[EXTRA]
+        self.assertEqual(handover_download.Readiness(False, "not-downloaded"), world.prepare())
+        self.assertIn(EXTRA, world.log())
+
+    def test_the_state_file(self) -> None:
+        world = self.prepared()
+        state = json.loads(world.state.read_text(encoding="utf-8"))
+        self.assertEqual({"schema", "release", "edition", "asked", "reinstall", "files", "without_meta", "at"},
+                         set(state))
+        self.assertEqual((1, RELEASE, "cinnamon", [META], [], False),
+                         tuple(state[key] for key in ("schema", "release", "edition", "asked", "reinstall",
+                                                      "without_meta")))
+        self.assertRegex(state["at"], r"^\d{4}-\d\d-\d\dT")
+        self.assertEqual(0o644, world.state.stat().st_mode & 0o777)
+
+    def test_apt_cleaned_up_meanwhile(self) -> None:
+        # Mint's 90mintsystem: apt deletes downloaded files after 7 days or above 500 MB.
+        world = self.prepared()
+        gone = "the downloaded packages are gone from apt's folder, downloading again"
+        next(iter(world.archives.glob("caramos-artwork_*"))).unlink()
+        self.assertIsNone(world.ready())
+        self.assertEqual(READY, world.prepare())
+        self.assertIn(gone, world.log())
+        self.assertEqual(1, len(world.downloads()))
+        self.assertIsNotNone(world.ready())
+        self.assertNotIn(gone, "\n".join(self.prepared().logged))
+
+    def test_a_reinstall_found_before_is_downloaded_again(self) -> None:
+        # Once the packages are in, the edited file is diverted and dpkg --verify says nothing about it any more.
+        world = self.world()
+        world.write(APPLET, b"edited\n")
+        world.verify = f"??5??????   {APPLET}\n"
+        world.prepare()
+        world.verify = ""
+        for deb in world.archives.glob("*.deb"):
+            deb.unlink()
+        self.assertEqual(READY, world.prepare())
+        self.assertEqual((f"cinnamon-common={CINNAMON}",), world.ready().reinstall)
+
+    def test_already_prepared_does_nothing_again(self) -> None:
+        world = self.prepared()
+        with mock.patch.object(handover_download, "_changed_artwork", side_effect=AssertionError("a second look")):
+            self.assertEqual(READY, world.prepare())
+        self.assertEqual([], [args for args in world.commands if args[0] == "apt-get"])
+        self.assertFalse([args for args in world.commands if args[:2] == ["dpkg", "--verify"]])
+
+    def test_another_set_is_downloaded(self) -> None:
+        plain = tuple(f"{name}={VERSION}" for name in ("caramos-settings-common", "caramos-settings-cinnamon",
+                                                       "caramos-branding"))
+        world = self.prepared()
+        world.answers = [handover.Set("cinnamon", plain, INSTALLS, True)]
+        self.assertEqual(READY, world.prepare())
+        self.assertEqual(1, len(world.downloads()))
+        found = world.ready()
+        self.assertEqual((plain, True), (found.asked, found.without_meta))
+
+        # The same request, but the computer lost a package that it had: its file is not there.
+        world = self.prepared()
+        world.answers = [handover.Set("cinnamon", ASKED, {**INSTALLS, "bulky": "4.2"}, False)]
+        self.assertEqual("not-downloaded", world.prepare().reason)
+        self.assertEqual(1, len(world.downloads()))
+
+    def test_a_damaged_file_goes(self) -> None:
+        # apt takes a file of the right size as it is: a damaged one would stay for ever.
+        world = self.world()
+        deb = world.archives / apt.deb_file_name("caramos-settings-common", VERSION)
+        good = (self.ppa / deb.name).read_bytes()
+
+        def damage(args: list[str], named: list[str]) -> tuple[int, str, str]:
+            answer = World.install(world, args, named)
+            if "--download-only" in args:
+                deb.write_bytes(bytes(len(good)))
+            return answer
+
+        world.install = damage
+        self.assertEqual(handover_download.Readiness(False, "not-downloaded"), world.prepare())
+        self.assertFalse(deb.exists())
+        self.assertIn(deb.name, world.log())
+        del world.install
+        self.assertEqual(READY, world.prepare())
+
+
+class ReadyFilesTests(DownloadTestCase):
+    def test_ready_files(self) -> None:
+        world = self.prepared()
+        found = world.ready()
+        self.assertEqual((RELEASE, "cinnamon", ASKED, (), False),
+                         (found.release, found.edition, found.asked, found.reinstall, found.without_meta))
+        self.assertEqual({"apt-cache"}, {args[0] for args in world.commands}, "no network and no lock")
+
+        deb = apt.deb_file_name("caramos-artwork", ARTWORK)
+
+        def shorter(world: World) -> None:
+            (world.archives / deb).write_bytes((world.archives / deb).read_bytes()[:-1])
+
+        def linked(world: World) -> None:
+            (world.archives / deb).rename(world.root / "elsewhere")
+            (world.archives / deb).symlink_to(world.root / "elsewhere")
+
+        def edit(**changes: object):
+            def change(world: World) -> None:
+                state = json.loads(world.state.read_text(encoding="utf-8"))
+                state.update(changes)
+                world.state.write_text(json.dumps(state), encoding="utf-8")
+            return change
+
+        for name, damage in {
+            "one deleted": lambda world: (world.archives / deb).unlink(),
+            "one shorter": shorter,
+            "a link": linked,
+            "no state file": lambda world: world.state.unlink(),
+            "a broken state file": lambda world: world.state.write_text('{"schema": 1, "rel', encoding="utf-8"),
+            "not an object": lambda world: world.state.write_text("[]", encoding="utf-8"),
+            "another schema": edit(schema=2),
+            "an older release": edit(release="1.7.0.1"),
+            "no list of files": edit(files="x"),
+            "a file without its size": edit(files=[[deb]]),
+            "a file outside apt's folder": edit(files=[["../../../../etc/passwd", 1]]),
+            "asked is no list of name=version": edit(asked=["--allow-downgrades"]),
+            "nothing asked": edit(asked=[]),
+            "an unknown edition": edit(edition="mate"),
+            "a newer candidate of what is asked": lambda world: world.candidates.update(
+                {"caramos-desktop-cinnamon": "1.7.0.3-0caramos1"}),
+            "a newer candidate of what comes along": lambda world: world.candidates.update(
+                {"caramos-artwork": "0.2"}),
+            "a newer candidate with an epoch": lambda world: world.candidates.update({EXTRA: "3:0.1"}),
+            "the source is gone": lambda world: world.candidates.clear(),
+            "a step that cannot be read": lambda world: world.step.module_path.unlink(),
+        }.items():
+            world = self.prepared()
+            damage(world)
+            with self.subTest(name):
+                self.assertIsNone(world.ready())
+
+    def test_a_reinstall_whose_owner_was_updated_is_left_out(self) -> None:
+        world = self.world()
+        world.write(APPLET, b"edited\n")
+        world.verify = f"??5??????   {APPLET}\n"
+        world.prepare()
+        deb = apt.deb_file_name("cinnamon-common", CINNAMON)
+        found = world.ready()
+        self.assertEqual((f"cinnamon-common={CINNAMON}",), found.reinstall)
+        self.assertIn(deb, dict(found.files))
+
+        world.dpkg["cinnamon-common"] = ("ii ", "6.6.9+zena")
+        (world.archives / deb).unlink()
+        found = world.ready()
+        self.assertIsNotNone(found, "Mint's update brought the clean file")
+        self.assertEqual((), found.reinstall)
+        self.assertNotIn(deb, dict(found.files))
+
+    def test_forget(self) -> None:
+        world = self.prepared()
+        other = world.archives / "gimp_2.10_amd64.deb"
+        other.write_bytes(b"x")
+        world.call(handover_download.forget)
+        self.assertEqual([other], sorted(world.archives.glob("*.deb")))
+        self.assertEqual([], sorted(world.state.parent.iterdir()))
+        world.call(handover_download.forget)
+
+        world = self.prepared()
+        victim = world.write("etc/important", b"x")
+        state = json.loads(world.state.read_text(encoding="utf-8"))
+        state["files"].append(["../../../../etc/important", 1])
+        world.state.write_text(json.dumps(state), encoding="utf-8")
+        world.call(handover_download.forget)
+        self.assertTrue(victim.exists())
+        self.assertFalse(world.state.exists())
+
+        world = self.prepared()
+        with mock.patch.object(Path, "unlink", side_effect=OSError(errno.EROFS, "Read-only file system")):
+            world.call(handover_download.forget)
+        self.assertIn("Read-only", world.log())
+
+
+class RoomTests(DownloadTestCase):
+    KERNEL = "linux-image-6.14.0-29-generic"
+    SHORT = handover.Wait("disk", "/ 740")
+
+    def test_make_room_removes_kernels_only(self) -> None:
+        world = self.world()
+        world.autoremove = [self.KERNEL, "gimp"]
+        world.call(handover_download.make_room)
+        self.assertEqual(["apt-get", "clean"], [world.commands[0][0], world.commands[0][-1]])
+        command = world.real("remove")
+        self.assertEqual(1, len(command))
+        self.assertEqual([self.KERNEL], command[0][command[0].index("--") + 1:])
+        self.assertIn("--yes", command[0])
+        self.assertIn("APT::Get::AutomaticRemove=false", command[0])
+        self.assertIn("DPkg::Lock::Timeout=0", command[0], "what another program installed meanwhile was not simulated")
+
+        world = self.world()
+        world.autoremove = [self.KERNEL, "gimp"]
+        world.needed_by = {self.KERNEL: "virtualbox"}
+        world.call(handover_download.make_room)
+        self.assertEqual([], world.real("remove"), "it would take something else along")
+        self.assertIn("virtualbox", world.log())
+
+        parts = ["linux-headers-6.14.0-29-generic", "linux-hwe-6.14-headers-6.14.0-29", self.KERNEL,
+                 "linux-modules-6.14.0-29-generic", "linux-modules-nvidia-580-6.14.0-29-generic"]
+        world = self.world()
+        world.autoremove = [*parts, "linux-image-6.14.0-37-generic", "linux-hwe-6.14-headers-6.14.0-37",
+                            "linux-generic-hwe-24.04", "linux-firmware", "linux-base", "gimp"]
+        world.call(handover_download.make_room)
+        command = world.real("remove")[0]
+        self.assertEqual(parts, command[command.index("--") + 1:], "never the running kernel, never a metapackage")
+
+        world = self.world()
+        world.autoremove = ["linux-image-6.14.0-37-generic", "gimp"]
+        world.call(handover_download.make_room)
+        self.assertEqual([], [args for args in world.commands if "remove" in args])
+
+    def test_kernels_only_when_clean_was_not_enough(self) -> None:
+        world = self.world()
+        world.autoremove = [self.KERNEL]
+        world.answers = [self.SHORT, CHOSEN]
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertEqual(1, len(world.real("clean")))
+        self.assertEqual([], world.real("remove"))
+
+        world = self.world()
+        world.autoremove = [self.KERNEL]
+        world.answers = [self.SHORT, self.SHORT, CHOSEN]
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertEqual(1, len(world.real("remove")))
+
+        world = self.world()
+        world.autoremove = [self.KERNEL]
+        world.answers = [self.SHORT, self.SHORT, handover.Wait("disk", "/ 12")]
+        self.assertEqual(handover_download.Readiness(False, "disk", "/ 12"), world.prepare(), "what is still missing")
+        self.assertEqual(1, len(world.real("clean")), "once")
+
+        world = self.world()
+        world.answers = [handover.Wait("disk", "/boot read-only")]
+        world.prepare()
+        self.assertEqual([["check", "False"]], world.commands, "nothing can be deleted there")
+
+
+class FormsTests(DownloadTestCase):
+    def forms(self, world: World) -> tuple[str, ...]:
+        self.assertEqual(READY, world.prepare(), world.log())
+        return world.ready().reinstall
+
+    def test_unknown_patched_forms(self) -> None:
+        world = self.world()
+        world.verify = f"??5??????   {APPLET}\n"
+        self.assertEqual((), self.forms(world), "a content CaramOS once wrote")
+        asked = next(args for args in world.commands if args[:2] == ["dpkg", "--verify"])
+        self.assertEqual({"cinnamon-common", "nemo-data", "mintreport"}, set(asked[2:]))
+
+        world.write(APPLET, b"edited\n")
+        world.state.unlink()
+        self.assertEqual((f"cinnamon-common={CINNAMON}",), self.forms(world))
+        self.assertIn(APPLET, world.log())
+
+        world = self.world()
+        world.write(APPLET, b"edited\n")
+        world.verify = f"??5??????   {APPLET}\n"
+        world.offered = set()
+        self.assertEqual((), self.forms(world), "that version is not offered any more")
+        self.assertIn(f"cinnamon-common {CINNAMON}", world.log())
+        self.assertEqual(1, len(world.downloads()))
+
+        world = self.world()
+        world.write(SEARCH, b"edited\n")
+        world.verify = f"??5??????   {SEARCH}\n??5?????? c /etc/xdg/x.conf\n"
+        self.assertEqual((), self.forms(world), "a file the package does not patch")
+
+    def test_the_other_edition(self) -> None:
+        world = self.world()
+        del world.installs["caramos-settings-cinnamon"]
+        world.installs["caramos-settings-xfce"] = VERSION
+        world.answers = [handover.Set("xfce", ("caramos-desktop-xfce=" + VERSION,), dict(world.installs), False)]
+        world.candidates["caramos-desktop-xfce"] = world.candidates["caramos-settings-xfce"] = VERSION
+        world.dpkg["xfce4-docklike-plugin"] = ("ii ", DOCK_VERSION)
+        world.offered = {f"xfce4-docklike-plugin={DOCK_VERSION}"}
+        world.write(DOCK, b"edited\n")
+        world.write(APPLET, b"edited\n")
+        world.verify = f"??5??????   {DOCK}\n??5??????   {APPLET}\n"
+        self.assertEqual((f"xfce4-docklike-plugin={DOCK_VERSION}",), self.forms(world),
+                         "the Cinnamon that is on this computer too is patched by no package of the Xfce edition")
+
+        # The set brings a newer version of it along: that one is clean.
+        world = self.world()
+        world.installs["cinnamon-common"] = CINNAMON
+        world.answers = [handover.Set("cinnamon", ASKED, dict(world.installs), False)]
+        world.write(APPLET, b"edited\n")
+        world.verify = f"??5??????   {APPLET}\n"
+        self.assertEqual((), self.forms(world))
+
+    def test_what_does_not_count_as_a_form(self) -> None:
+        world = self.world()
+        world.verify = f"missing     {APPLET}\n???????T?   {APPLET}\n"
+        (world.root / APPLET[1:]).unlink()
+        self.assertEqual((), self.forms(world), "deleted, or only its time differs")
+
+        world = self.world()
+        (world.root / APPLET[1:]).unlink()
+        (world.root / APPLET[1:]).symlink_to("/home/an/applet.js")
+        world.verify = f"??5??????   {APPLET}\n"
+        self.assertEqual((), self.forms(world), "somebody's link is used as it is")
+
+    def test_packages_that_are_not_there(self) -> None:
+        world = self.world()
+        world.dpkg = {"mintreport": ("ii ", "1.6.1"), "nemo-data": ("rc ", "6.6.3+zena")}
+        self.assertEqual((), self.forms(world))
+        asked = next(args for args in world.commands if args[:2] == ["dpkg", "--verify"])
+        self.assertEqual(["mintreport"], asked[2:])
+
+        world = self.world()
+        world.dpkg = {}
+        self.assertEqual((), self.forms(world))
+        self.assertFalse([args for args in world.commands if args[:2] == ["dpkg", "--verify"]])
+
+    def test_dpkg_cannot_tell(self) -> None:
+        world = self.world()
+        world.write(APPLET, b"edited\n")
+        world.verify, world.verify_exit = f"??5??????   {APPLET}\n", 2
+        self.assertEqual((), self.forms(world))
+        self.assertIn("dpkg --verify", world.log())
+
+    def test_the_tables_of_an_installed_package(self) -> None:
+        # The settings packages are in already (cut before the metapackage): apt downloads them no more.
+        world = self.world()
+        for name in ("caramos-settings-common", "caramos-settings-cinnamon"):
+            del world.installs[name]
+            subprocess.run(["dpkg-deb", "-x", str(self.ppa / apt.deb_file_name(name, VERSION)), str(world.root)],
+                           check=True)
+        world.answers = [handover.Set("cinnamon", ASKED, dict(world.installs), False)]
+        world.write(APPLET, b"edited\n")
+        world.verify = f"??5??????   {APPLET}\n"
+        self.assertEqual((f"cinnamon-common={CINNAMON}",), self.forms(world))
+
+
+class ArtworkTests(DownloadTestCase):
+    def kept(self, world: World) -> dict[str, bytes | str]:
+        archive = world.aside / "artwork.tar.xz"
+        self.assertEqual(0o600, archive.stat().st_mode & 0o777)
+        self.assertEqual(0o700, world.aside.stat().st_mode & 0o777)
+        with tarfile.open(archive, "r:xz") as tar:
+            return {item.name: item.linkname if item.issym() else tar.extractfile(item).read() for item in tar}
+
+    def test_edited_artwork_is_kept(self) -> None:
+        world = self.world()
+        world.pictures()
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertFalse(world.aside.exists(), "no difference")
+
+        world = self.world()
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertFalse(world.aside.exists(), "none of the pictures is there")
+
+        world = self.world()
+        world.pictures()
+        world.write(FIREFOX, MINE)
+        world.write(THEME, b"my css\n")
+        world.write(FONT, b"my font\n")
+        world.write(f"{ICONS}/scalable/apps/my-app.svg", b"dpkg leaves this one alone\n")
+        world.write(DOC, b"no picture\n")
+        world.owned = {"/" + THEME: "somebodys-theme, another"}
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertEqual({FIREFOX: MINE, FONT: b"my font\n"}, self.kept(world))
+        self.assertEqual(MINE, (world.root / FIREFOX).read_bytes(), "it stays in use")
+        self.assertFalse((world.aside / "artwork.txt").exists())
+
+    def test_links_count_too(self) -> None:
+        # More than half of Tela's names are links: an icon put in the place of one would be lost as well.
+        world = self.world()
+        world.pictures()
+        (world.root / CHROME_LINK).unlink()
+        world.write(CHROME_LINK, MINE)
+        (world.root / FIREFOX).unlink()
+        (world.root / FIREFOX).symlink_to("google-chrome.svg")
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertEqual({CHROME_LINK: MINE, FIREFOX: "google-chrome.svg"}, self.kept(world))
+
+        world = self.world()
+        world.pictures()
+        (world.root / CHROME_LINK).unlink()
+        (world.root / CHROME_LINK).symlink_to("firefox.svg")
+        world.write(FIREFOX, MINE)
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertEqual({CHROME_LINK: "firefox.svg", FIREFOX: MINE}, self.kept(world))
+
+        world = self.world()
+        world.pictures()
+        (world.root / CHROME_LINK).unlink()
+        (world.root / CHROME_LINK).mkdir()
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertFalse(world.aside.exists(), "dpkg leaves a folder where it is")
+
+    def test_two_names_of_one_file(self) -> None:
+        world = self.world()
+        world.pictures()
+        world.write(FIREFOX, MINE)
+        (world.root / CHROME).unlink()
+        os.link(world.root / FIREFOX, world.root / CHROME)
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertEqual({CHROME: MINE, FIREFOX: MINE}, self.kept(world))
+
+    def test_once_for_each_version(self) -> None:
+        world = self.world()
+        world.pictures()
+        world.write(FIREFOX, MINE)
+        world.prepare()
+        # The packages went in half-way: the pictures are the package's now, and apt's files are gone.
+        world.write(FIREFOX, PICTURES[FIREFOX])
+        world.write(THEME, b"half a file")
+        for deb in world.archives.glob("*.deb"):
+            deb.unlink()
+        self.assertEqual(READY, world.prepare())
+        self.assertEqual({FIREFOX: MINE}, self.kept(world), "the first one stays")
+
+        # Another version, while the handover has begun: what is on the disk is no longer the person's.
+        seen = world.state.with_name("handover-artwork")
+        seen.write_text("0.0\n", encoding="utf-8")
+        world.begun = True
+        world.state.unlink()
+        self.assertEqual(READY, world.prepare())
+        self.assertEqual({FIREFOX: MINE}, self.kept(world))
+
+        world.begun = False
+        world.state.unlink()
+        self.assertEqual(READY, world.prepare())
+        self.assertEqual({THEME: b"half a file"}, self.kept(world), "a new version, not begun: it looks again")
+
+    def test_too_much_for_an_archive(self) -> None:
+        world = self.world()
+        world.pictures()
+        for size in (1500, 3000):   # both together, or each alone
+            world.write(FIREFOX, os.urandom(size))
+            world.write(FONT, os.urandom(size))
+            world.state.with_name("handover-artwork").unlink(missing_ok=True)
+            world.state.unlink(missing_ok=True)
+            with self.subTest(size=size), mock.patch.object(handover_download, "ARTWORK_LIMIT", 2000):
+                self.assertEqual(READY, world.prepare(), world.log())
+                self.assertEqual(["artwork.txt"], sorted(path.name for path in world.aside.iterdir()))
+                self.assertEqual(sorted(["/" + FIREFOX, "/" + FONT]),
+                                 (world.aside / "artwork.txt").read_text(encoding="utf-8").splitlines())
+
+    def test_dpkg_cannot_say_who_owns_them(self) -> None:
+        world = self.world()
+        world.pictures()
+        world.write(FIREFOX, MINE)
+        world.owned, world.owners_exit = {"/" + FIREFOX: "x"}, 2
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertEqual({FIREFOX: MINE}, self.kept(world), "rather one too many")
+
+    def test_a_picture_that_cannot_be_read(self) -> None:
+        world = self.world()
+        world.pictures()
+        world.write(FIREFOX, MINE)
+        world.write(CHROME, b"<svg>on a bad sector</svg>\n")
+        read = Path.read_bytes
+
+        def bad(path: Path) -> bytes:
+            if path.name == "google-chrome.svg":
+                raise OSError(errno.EIO, "Input/output error")
+            return read(path)
+
+        with mock.patch.object(Path, "read_bytes", bad):
+            self.assertEqual(READY, world.prepare(), world.log())
+        self.assertEqual({FIREFOX: MINE}, self.kept(world))
+        self.assertIn(CHROME, world.log())
+
+
+class ModuleTests(unittest.TestCase):
+    def test_the_codes_and_the_paths(self) -> None:
+        self.assertIn(auto_update.NOT_DOWNLOADED, auto_update.REASONS)
+        self.assertEqual(Path("/var/lib/caramos-ota/handover.json"), handover_download.STATE)
+        self.assertEqual(Path("/var/lib/caramos/set-aside"), handover_download.SET_ASIDE)
+        self.assertEqual(auto_update.APT_ARCHIVES, handover_download.ARCHIVES)
+        self.assertEqual(50 * 1024 * 1024, handover_download.ARTWORK_LIMIT)
+
+    def test_nothing_loads_it_at_the_start(self) -> None:
+        # A mistake in it must not stop the self-update that brings its fix.
+        folder = Path(handover_download.__file__).parent
+        users = [path.name for path in folder.glob("*.py")
+                 if re.search(r"^(from|import) .*\bhandover_download\b", path.read_text(encoding="utf-8"), re.M)]
+        self.assertEqual([], users)
+
+
+if __name__ == "__main__":
+    unittest.main()

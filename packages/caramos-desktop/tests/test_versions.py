@@ -47,6 +47,18 @@ class VersionTests(unittest.TestCase):
         desktop = changelog_versions(DESKTOP_CHANGELOG)[0]
         self.assertTrue(dpkg_lt(ota_1_6[0], desktop), f"caramos-ota {ota_1_6[0]} is not lt caramos-desktop {desktop}")
 
+    def test_the_first_release_says_what_it_brings(self) -> None:
+        """The entry of 1.7.0 is there since the first day of the work and prepare-release leaves it as it is, so its text
+        is what people read about the six packages (Launchpad, `apt changelog`)."""
+
+        entry = re.search(r"^caramos-desktop \(1\.7\.0-0caramos1\) .*?^ -- ", DESKTOP_CHANGELOG.read_text(encoding="utf-8"),
+                          re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(entry, "caramos-desktop's changelog has no entry 1.7.0-0caramos1")
+        control = (PACKAGES / "caramos-desktop/debian/control").read_text(encoding="utf-8")
+        packages = re.findall(r"^Package: (\S+)$", control, re.MULTILINE)
+        self.assertEqual(len(packages), 6)
+        self.assertEqual([name for name in packages if name not in entry[0]], [], "not named in the entry of 1.7.0")
+
     def test_no_series_suffix(self) -> None:
         for path in (DESKTOP_CHANGELOG, OTA_CHANGELOG):
             with self.subTest(changelog=str(path.relative_to(PACKAGES))):

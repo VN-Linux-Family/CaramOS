@@ -1878,7 +1878,7 @@ class ThisRepository(unittest.TestCase):
             if (workflows / file).exists():
                 self.assertEqual(jobs_of(workflows / file), [name], file)
         self.assertEqual(set(upload.PATH_FILTERED), {"desktop-piuparts.yml", "apt-repair.yml", "artwork.yml",
-                                                     "adoption-tables.yml", "diversion-sweeps.yml"})
+                                                     "adoption-tables.yml", "diversion-sweeps.yml", "handover.yml"})
         for file in set(upload.PATH_FILTERED) | {"pr-checks.yml", "build.yml"}:
             path = workflows / file
             if path.exists():

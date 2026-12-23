@@ -144,6 +144,7 @@ PATH_FILTERED = {
     "artwork.yml": "caramos-artwork source package, built like Launchpad + lintian, and its tests",
     "adoption-tables.yml": "tables",
     "diversion-sweeps.yml": "dpkg cut short at every command, all sweeps",
+    "handover.yml": "the handover against the real apt and dpkg, all cases",
 }
 # The workflows with `workflow_dispatch`, which `gh workflow run` can start.
 BY_HAND = frozenset({"pr-checks.yml", "build.yml", *PATH_FILTERED})

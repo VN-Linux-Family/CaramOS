@@ -1,0 +1,19 @@
+# CaramOS 1.7, phase 2d: the rules that only a computer in use needs, when it is compared before and after the packages
+# (plan-phase-4b.md, Task 15; vm-cin1 did it on 23/12/2026). Each record here is the same on the two ISOs of TC-ISO-04,
+# so 2e never joins this file there: a rule would hide its loss. Joined with golden-allow-2d.txt and the others of the
+# edition for both editions. Format and numbers as in golden-allow-2d.txt.
+#
+# caramos-ota is one version on both ISOs, and tests/test_coverage_2d.py of caramos-desktop counts every file of it as
+# one that stays. On a computer in use it is the update itself: the files below are those that 2d's tasks changed.
+# They are caramos-ota's on both editions.
+
+# 10. Xfce's defaults have a folder of their package; caramos-ota's copy of CaramOS Looks finds them there.
+files:/usr/share/caramos-ota/customize/SOURCE  # 10: says that the copy differs from caramos-looks until the next sync (7c0328f6, 766e32b9, 51431283)
+files:/usr/share/caramos-ota/customize/engine.py  # 10: finds the Xfce defaults in /usr/share/caramos/xfce too (7c0328f6)
+files:/usr/share/caramos-ota/customize/xfce.py  # 10: finds the Xfce defaults in /usr/share/caramos/xfce too (7c0328f6), with the fixes of the bar and the hot corner (766e32b9, 51431283, 208719bf)
+files:/usr/share/caramos-ota/xfce/caramos-restore-look  # 10: "Restore CaramOS Look" finds the Xfce defaults in /usr/share/caramos/xfce too (7c0328f6)
+
+# 11. The lunar days, from the same table as calendar.js: the same until 2054 (54c5d850).
+files:/usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/calendar_popup.py  # 11: the Control Center's calendar reads the new table
+files:/usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/clock.py  # 11: the Control Center's clock reads the new table
+files:/usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/lunar.py  # 11: the table and its reader

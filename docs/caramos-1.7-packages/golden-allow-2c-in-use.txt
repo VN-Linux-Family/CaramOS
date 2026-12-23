@@ -1,0 +1,17 @@
+# CaramOS 1.7, phase 2c: the rules that only a computer in use needs, when it is compared before and after the packages
+# (plan-phase-4b.md, Task 15; vm-cin1 did it on 23/12/2026). Each record here is the same on the two ISOs of TC-ISO-04,
+# so 2e never joins this file there: a rule would hide its loss. Joined with golden-allow-2c.txt and the others of the
+# edition for both editions. Format and numbers as in golden-allow-2c.txt.
+#
+# caramos-ota is one version on both ISOs, and tests/test_coverage_2c.py of caramos-desktop counts every file of it as
+# one that stays. On a computer in use it is the update itself: the files below are those that 2c's tasks changed.
+
+# 10. Nothing of CaramOS in /usr/local.
+files:/usr/share/caramos-ota/remove-application/caramos_remove_application.py  # 10: caramos-ota's program behind mint-remove-application; it never removes the CaramOS desktop (cd38736e)
+
+# 14. New homes.
+files:/etc/skel/Desktop/caramos-app-center.desktop  # 14: the launcher of the App Center that the branch pins, with its own icon, instead of an older copy of 1.x; the ISOs have the same
+files:/usr/share/caramos-ota/desktop-shortcut/caramos-desktop-shortcut  # 14: finds the translations of "Create a desktop shortcut" in /usr/share/locale too (28e063e2)
+
+# 17. New in 1.7.
+files:/usr/lib/caramos  # 17: the folder of the user steps' runner; new where no live session in English is (only the 1.6.0 ISOs have it, both ISOs have the folder)

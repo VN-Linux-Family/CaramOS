@@ -532,7 +532,7 @@ An early look, so that the matrix does not start with a surprise. One VM at a ti
 - [ ] **Step 1:** The controller uploads a round to the test PPA, in the order of the release: caramos-artwork, caramos-desktop, both Published, then caramos-ota (the number `1.7.0.<n>~test<N>`). `fake_landing.py` runs in the VM as in 4a Task 13 and has **two rows**: `1.7.0.<n>~test<N>` for the self-update and `1.7.0.<n>` for the step.
 - [ ] **Step 2:** `qa-4b/new-vm.sh <name> <iso>` makes `caram4b-c154` and `caram4b-x154` (4 GB, 2 cores, BIOS) from the 1.5.4 ISOs, updated to the newest 1.x; snapshot `qa-base`; `qa-golden capture before`.
 - [ ] **Step 3: Run on each:** TC-HO-24, 01, 02 (both parts), 25, 27, 13 (`virsh destroy` at five moments), 32, TC-DEF-04. Measure and write down: the time from the kernel to the login screen of the handover's start and of the one after it, on the SSD and with the disk limited to 120 IOPS (`virsh blkdeviotune`); the size of the download. Task 5's text and Task 14's size are corrected if they are wrong.
-- [ ] **Step 4:** `qa-golden diff before after` for both: every line is explained by 2c's or 2d's list, or is a fault. **Step 5: Record and commit.** `[docs] 1.7 phase 4b: the first handovers on two VMs`
+- [ ] **Step 4:** `qa-golden diff before after` for both: every line is explained by 2c's or 2d's list, or is a fault. The lists are joined as in 2e's Task 11 for the edition, with `golden-allow-2c-in-use.txt` and `golden-allow-2d-in-use.txt` and 2e's list for caramos-ota's slides (vm-cin1, 23/12/2026). **Step 5: Record and commit.** `[docs] 1.7 phase 4b: the first handovers on two VMs`
 
 ### Task 16: The matrix (L, stream F, after 15)
 

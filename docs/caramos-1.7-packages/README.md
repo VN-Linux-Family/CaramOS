@@ -67,11 +67,12 @@ Ngày 21/12/2026, sau rà soát vòng 5, anh quyết thêm 8 việc (thiết k�
 
 Hai bài về Mint 27 (`research/mint27-migrations-audit.md`, `research/mint27-kiem-tra.md`) đã chuyển sang nhánh `caramos-2.0`.
 
-## Trạng thái (21/12/2026)
+## Trạng thái (23/12/2026)
 
 - **Thiết kế:** anh đã duyệt. Đã trả lời 4 câu hỏi ngày 19/12, quyết thêm 3 việc ngày 20/12 và 10 việc ngày 21/12, trong đó 8 việc trả lời rà soát vòng 5 (mục 8 của thiết kế). Đã qua 5 vòng soát; vòng 4 có thêm một lần soát lại sau khi sửa.
 - **Lịch sử duyệt:** PR #231 (nhắm vào `main`) đã đóng, không merge, vì tài liệu chuyển sang nhánh này. Vòng soát 4 và lần soát lại sau đó sửa thiết kế và bộ test theo các quyết định ngày 20/12 (`reviews/`, PR #237). Kế hoạch giai đoạn 0 và 1 vào nhánh ở PR #238, kèm một chỗ sửa: phần danh sách gói của PKG-05 làm ở GĐ4a, cho khớp thiết kế 4.1.3.
 - **Giai đoạn 0:** đã ký. Biên bản `qa-runs/phase-0.md` (7/7 mục đạt), anh OK và merge PR #256 ngày 21/12.
 - **Giai đoạn 1:** đã ký. Biên bản `qa-runs/phase-1.md` (8 mục đạt, 2 mục đạt một phần), anh OK và merge PR #263 ngày 21/12. Anh đồng ý để lại sau hai phần thiếu: PKG-04 (so với bản 1.6.x thật của caramos-ota, khi có 1.6.0; `research/phase-2-notes.md` mục 9) và REL-01 (danh sách bước 1.7.x chưa ngắn hơn 1.6.x, M1 mục 2; phần tự tạo `RELEASE_HISTORY` làm ở giai đoạn 2).
 - **PPA thử:** anh đã tạo `ppa:vietnamlinuxfamily/caram-os-test` ngày 21/12. Phần 2a đã xong. Bản thử đầu tiên, số 3 (`1.7.0~test3-0caramos1`), lên ngày 21/12: `caramos-desktop` trên PPA chính, caramos-ota trên PPA thử. Cùng ngày, tôi cài thử và kiểm trên hai VM `caram2a` và `caramxfce2a`, cả hai đều qua. Biên bản ở `qa-runs/phase-2.md`, mục 2a.
+- **Phần 2d (nội dung gói Cinnamon và gói Xfce):** xong ngày 23/12, đủ 12 việc. Bảng đối chiếu `packages/caramos-desktop/tests/data/coverage-2d.tsv` có một dòng cho mỗi đường dẫn và mỗi mặc định của tài khoản mà 1.x ghi, và CI so từng dòng với gói đã dựng. Kết quả CI ở `qa-runs/phase-2.md`, mục 2d; phần cần VM làm ở 2e.
 - **Giai đoạn 2:** đã có kế hoạch. `plan-phase-2.md` chia giai đoạn này thành 5 phần (2a tới 2e) và ghi các việc cần anh quyết; `plan-phase-2a.md` là kế hoạch đầy đủ của phần đầu, `plan-phase-2b.md` của phần 2b, `plan-phase-2c.md` của phần 2c, `plan-phase-2d.md` của phần 2d (22/12), `plan-phase-2e.md` của phần 2e (23/12).

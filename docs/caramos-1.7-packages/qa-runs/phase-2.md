@@ -219,6 +219,59 @@ Lúc viết (00:00 UTC ngày 22/12), chưa tới giờ chạy theo lịch đầu
 - **Hai VM** `caram2a` và `caramxfce2a`, ở snapshot `first-login`, dùng tiếp cho 2b–2e. Xóa khi ký xong 2e.
 - **TC-OTA-11** không thuộc GĐ2. Nó chạy ở 4a, trên máy 1.x thật.
 
+## 2d: nội dung gói Cinnamon và gói Xfce
+
+Ghi ngày 23/12/2026, ở việc 10 của [plan-phase-2d.md](../plan-phase-2d.md). Phần 2d không có VM nào: mọi thứ dưới đây chạy trong CI, trên gói `.deb` thật dựng từ nhánh. Phần cần VM để lại cho 2e, ở cuối mục.
+
+### CI của các việc 1–12
+
+Mỗi PR chạy `pr-checks.yml` trên commit đầu của PR; PR nào đụng tới gói thì chạy thêm `desktop-piuparts.yml`, PR nào đụng tới chuyển hướng thì chạy `diversion sweeps`, PR nào đổi bảng checksum thì chạy `adoption tables`. Tôi đọc link bằng `gh api repos/VN-Linux-Family/CaramOS/pulls/<n>` và `gh api repos/VN-Linux-Family/CaramOS/actions/runs?head_sha=<sha>`. Mọi PR vào `caramos-1.7-packages`, check nào cũng xanh.
+
+| Việc | PR | Commit đầu PR | Merge | Lần chạy | Check xanh |
+|---|---|---|---|---|---|
+| 1. File vá và file thật để thử | #317 | `188887fd` | `5b9bc575` | [50976993558](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50976993558), piuparts [50976993639](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50976993639) | 12/12 |
+| 2. Kiểm hằng ngày đọc file vá | #346 | `93e695a6` | `23c6e890` | [51059722186](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51059722186) | 11/11 |
+| 3. Gói Cinnamon vá file của Mint | #362 | `36e52d85` | `f5c78f0e` | [51121610281](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51121610281), piuparts [51121610334](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51121610334), sweeps [51121610248](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51121610248) | 13/13 |
+| 4. Logo CaramOS trong System Reports | #363 | `0d86ce43` | `ac97e160` | [51193004545](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51193004545), piuparts [51193004626](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51193004626), sweeps [51193004413](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51193004413) | 13/13 |
+| 5. Menu Start, Thời tiết, Blur Overview trong gói | #339 | `7954e239` | `1fa43233` | [51049636091](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51049636091), piuparts [51049636062](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51049636062) | 12/12 |
+| 6. Mặc định của phiên Cinnamon | #376 | `e068d61a` | `35503dac` | [51172696200](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51172696200), piuparts [51172696750](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51172696750), sweeps [51172696171](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51172696171), bảng [51172696204](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51172696204) | 14/14 |
+| 7. Mặc định của Xfce | #375 | `292d4a6d` | `8f02b70a` | [51188443693](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51188443693), piuparts [51188443550](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51188443550) | 12/12 |
+| 8. Plugin chạy trong panel Xfce | #364 | `3a152b9d` | `7270160f` | [51145388357](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51145388357), piuparts [51145388685](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51145388685), sweeps [51145388341](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51145388341) | 13/13 |
+| 9. `caramos-launcher` tìm thư mục mới | #322 | `8f3679df` | `ae4383e4` | [50980115717](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50980115717) | 11/11 |
+| 11. Những gì 1.6.0 thêm | #393 | `9061a5a5` | `cc1e193b` | [51229599903](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51229599903), piuparts [51229599807](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51229599807), bảng [51229599780](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51229599780) | 13/13 |
+| 12. Danh sách tệp cũ được xóa | #353 | `aee8c059` | `e0bc4fd2` | [51105803933](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105803933), piuparts [51105804077](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105804077), bảng [51105804076](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105804076) | 13/13 |
+
+Việc 10 là PR này. Link của nó điền khi PR có kết quả.
+
+Từng test case và test chứng minh nó. Job `desktop-scripts` của `pr-checks.yml` chạy cả thư mục `packages/caramos-desktop/tests`, job `qa-tools` chạy `tools/qa/tests`.
+
+| Test | PR | Test | Ghi chú |
+|---|---|---|---|
+| TC-MS-07 | #376 | `tests/test_cinnamon_session.py`: hai thư mục `xdg-cinnamon` và `xdg-cinnamon2d` là thư mục thật ở cả ba trạng thái của máy 1.x, file thuộc gói, không có `.dpkg-dist` | phần CI. Phần VM là TC-DEF-05 ở 2e |
+| TC-MS-08 | #362, #363, #364 | `test_cinnamon_real_files.py` (8 file thật của `cinnamon-common` và `nemo-data`, dạng 1.x đã biết và chưa biết), `test_mintreport_look.py`, `test_xfce_plugins.py` (3 file plugin, có chuyển hướng cũ của migration) | lượt với gói giả là của 2b |
+| TC-MS-09 | #362, #363 | như trên: bản vá không khớp thì dùng file gốc, có log `patch: skipped`, nhóm `lunar` áp cả hai file hoặc không file nào | |
+| TC-MS-10 | #362, #364 | gỡ và purge trên file thật; giết dpkg trước từng lệnh trong `diversion sweeps` | sweeps chạy đủ khi PR đụng tới chuyển hướng |
+| TC-CIN-01, phần CI | #346 | `tools/qa/tests/test_cinnamon_patch_check.py`: bước kiểm hằng ngày áp chính các file vá bằng đúng lệnh `patch` của gói | lần chạy hằng ngày đầu tiên trên file vá: xem dưới |
+| TC-DEF-01, phần CI | 2c Task 8, #376, #375 | `test_defaults.py`, `test_cinnamon_session.py`, `test_xfce_defaults.py`: khóa trong override gộp, đúng giá trị của CaramOS | phần đọc `gsettings` trên VM ở 2e |
+| TC-DEF-02, phần CI | 2c Task 8, #375 | `test_defaults.py` (mục `:X-Cinnamon` và `:XFCE`), `test_xfce_defaults.py` | |
+| TC-DEF-06, phần CI | #375, #393 | `test_xfce_defaults.py`: thứ tự `XDG_CONFIG_DIRS` khi có và không có `/etc/xdg/caramos-xfce`, file quản trị viên đã sửa vẫn thắng | |
+| TC-CIN-05, phần CI | #339 | `test_spices.py`: không tải gì lúc dựng, gói chỉ thêm hai `settings-override.json` vào thư mục applet của Mint, ba link tiếng Việt trong `/etc/skel` | |
+| Đối chiếu đủ | PR này | `test_coverage_2d.py`: mỗi đường dẫn của 2d trong `takeover-paths.txt` có đúng một dòng, mỗi migration ghi vào tài khoản (44) có một dòng, mỗi dòng đúng với gói đã dựng, mỗi file của hai gói có dòng, file cũ trên ISO 1.5.4 nằm trong danh sách xóa hoặc có lý do ở lại | |
+
+### Lần chạy hằng ngày trên file vá (TC-CIN-01)
+
+`cinnamon-patches.yml` đọc file vá từ #346 (merge 22/12 12:58 UTC). Lần chạy theo lịch gần nhất là [51002102955](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51002102955), 22/12 07:38 UTC, xanh, nhưng chạy trước #346 nên vẫn kiểm các hàm vá cũ. Lúc viết (23/12 03:40 UTC), lần chạy của 23/12 chưa có. 2e ghi link lần chạy đầu tiên trên file vá.
+
+### Để lại cho 2e
+
+- **TC-DEF-01, 02, 05, 06 trên VM:** đọc `gsettings` ở tài khoản mới trên hai bản; khóa của Cinnamon không lọt sang phiên Xfce và ngược lại; `XDG_DATA_DIRS` và `XDG_CONFIG_DIRS` của phiên Cinnamon và cinnamon2d; thứ tự thư mục Xfce khi có và không có `/etc/xdg/caramos-xfce`; Thunar không có trong menu, kể cả trên máy Xfce cài thêm Cinnamon.
+- **TC-CIN-02, 03, 04, 05 trên VM:** từng bản vá có tác dụng, khay 18 px, số cửa sổ và dấu thông báo trên taskbar; Cinnamon cập nhật thì trigger vá lại; bản vá không khớp thì Cinnamon vẫn lên bằng file gốc; menu Start tiếng Việt, kính lúp nhìn rõ ở giao diện sáng và tối.
+- **Phiên `cinnamon2d`** khởi động có đủ ba mục tự khởi động mới với nó (`org.gnome.Evolution-alarm-notify`, `mintupdate`, `print-applet`: chúng giấu biểu tượng Update Manager và hàng đợi in khỏi khay, và nhắc lịch chỉ chạy khi có sự kiện đầu tiên).
+- **Dải tối dưới Docklike và Whisker** (C1 của bài duyệt việc 8, `customize/engine.py`): ai đó nhìn trên VM.
+- **Cài plugin Xfce:** `caramos-settings-xfce` chỉ `Recommends` `xfce4-docklike-plugin` và `xfce4-caramos-plugin` (hai gói này chỉ có trên PPA CaramOS). Bản dựng ISO cài chúng theo tên, như `install_xfce_panel_plugins` hôm nay.
+- **`golden-allow-2d.txt`:** 2e gộp với `golden-allow-2c.txt` khi so ISO mới với ISO dựng theo cách cũ (TC-ISO-04). Các dòng in đậm của "Golden differences" trong kế hoạch 2d không nằm trong file này: chúng đi cùng danh sách 2e gửi anh.
+- **Cho 4b:** mức sàn của Cinnamon trong `accounts.json` của máy 1.x phải là 0 (ví dụ trong S7 của kế hoạch 2b ghi 4).
+
 ## 2e: ISO dựng từ gói
 
 Làm theo [plan-phase-2e.md](../plan-phase-2e.md). Giờ ghi theo UTC.

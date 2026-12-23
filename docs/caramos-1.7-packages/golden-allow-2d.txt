@@ -1,0 +1,83 @@
+# CaramOS 1.7, phase 2d: what differs between an ISO built from the packages and one built from main the old way
+# (TC-ISO-04), and nobody sees on the screen. One rule per record, grouped by the line of "Golden differences" in
+# plan-phase-2d.md that it belongs to; the format is that of tools/qa/README.md, section 5. 2e joins this file with
+# golden-allow-2c.txt. The bold lines of that list, which a person sees, are not here: they go to the owner with 2e's
+# list first.
+
+# 8. A new home: three links instead of 131 catalogs, no copies of the theme and wallpaper defaults.
+files:*:~/.local/share/locale/*  # 8: three links to the Vietnamese catalogs in /usr/share/locale instead of 131 files
+files:*:~/.config/cinnamon/spices/sound@cinnamon.org/*  # 8: the sound menu's default is in its settings-override.json
+files:*:~/.config/autostart/flameshot.desktop  # 8: the switched-off login entry of Flameshot is no longer in /etc/skel
+files:*:~/.config/caramos-theme-applied  # 8: caramos-theme-apply is gone, the gschema override has its values
+dconf:*:/org/cinnamon/desktop/interface/gtk-theme  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/cinnamon/desktop/interface/icon-theme  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/cinnamon/desktop/interface/cursor-theme  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/cinnamon/desktop/interface/font-name  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/cinnamon/desktop/wm/preferences/titlebar-font  # 8: was copied by caramos-theme-apply; in the override now
+dconf:*:/org/cinnamon/desktop/wm/preferences/button-layout  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/cinnamon/theme/name  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/cinnamon/desktop/background/picture-uri  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/gnome/desktop/background/picture-uri  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/nemo/desktop/computer-icon-visible  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/nemo/desktop/home-icon-visible  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/nemo/desktop/network-icon-visible  # 8: was copied by caramos-theme-apply; the same default
+dconf:*:/org/nemo/desktop/trash-icon-visible  # 8: was copied by caramos-theme-apply; in the override now
+dconf:*:/org/nemo/desktop/volumes-visible  # 8: was copied by caramos-theme-apply; in the override now
+files:/etc/skel/.local/share/locale/*  # 8: the same in /etc/skel: three links of caramos-settings-cinnamon
+files:/etc/skel/.config/cinnamon/*  # 8: no sound@cinnamon.org settings and no empty .gitkeep in /etc/skel
+files:/etc/skel/.config/autostart/flameshot.desktop  # 8: the switched-off login entry of Flameshot is gone
+
+# 9. The system's dconf keyfiles and caramos-theme-apply.
+files:/etc/dconf/db/local.d/01-caramos-task17-panel  # 9: the panel's applets are in the gschema override
+files:/etc/dconf/db/local.d/02-caramos-screenshot-keys  # 9: joined into 01-caramos-shortcuts
+files:/etc/dconf/db/local.d/03-caramos-clipboard-key  # 9: joined into 01-caramos-shortcuts
+files:/etc/dconf/db/local.d/03-caramos-xfce-nm-applet  # 9: the network icon on Xfce is in the gschema override
+files:/etc/dconf/db/local.d/01-caramos-shortcuts  # 9: the three shortcuts of the relocatable custom keybindings
+files:/etc/dconf/db/local  # 9: compiled from the keyfiles above (and 2c's 00-caramos-theme)
+files:/usr/bin/caramos-theme-apply  # 9: gone; the gschema override has its values
+files:/etc/xdg/autostart/caramos-theme.desktop  # 9: gone with caramos-theme-apply
+
+# 10. Xfce's defaults have a folder of their package.
+files:/etc/xdg/caramos-xfce  # 10: moved to /usr/share/caramos/xfce
+files:/etc/xdg/caramos-xfce/*  # 10: moved to /usr/share/caramos/xfce
+files:/usr/share/caramos/xfce  # 10: where /etc/xdg/caramos-xfce was
+files:/usr/share/caramos/xfce/*  # 10: where /etc/xdg/caramos-xfce was
+files:/etc/X11/Xsession.d/61caramos-xfce  # 10: replaced by 62caramos-xfce-defaults
+files:/etc/X11/Xsession.d/62caramos-xfce-defaults  # 10: puts /usr/share/caramos/xfce into XDG_CONFIG_DIRS
+files:/usr/local/share/applications/thunar.desktop  # 10: moved to /usr/share/xfce4/applications
+files:/etc/xdg/xdg-cinnamon/autostart/*  # 10: the Xfce image has no Cinnamon login entries; on Cinnamon the same files
+
+# 11. Diversions instead of edited files of Mint's packages, and the owners' files next to them.
+diversions:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js  # 11: patch running-dot
+diversions:/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py  # 11: patch wallpaper-collection
+diversions:/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js  # 11: patch lunar
+diversions:/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js  # 11: patch lunar
+diversions:/usr/share/cinnamon/js/misc/inputMethod.js  # 11: patch hidden-password
+diversions:/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js  # 11: patch tray-order
+diversions:/usr/share/cinnamon/js/ui/panel.js  # 11: patch taskbar-room
+diversions:/usr/share/nemo/actions/change-background.nemo_action  # 11: patch nemo-menu-spaces
+diversions:/usr/share/cinnamon-background-properties/linuxmint.xml  # 11: hidden, Mint's collection after CaramOS's
+diversions:/usr/share/xfce4/panel/plugins/whiskermenu.desktop  # 11: patch whiskermenu-in-panel, was LOCAL
+diversions:/usr/share/xfce4/panel/plugins/docklike.desktop  # 11: patch docklike-in-panel, was LOCAL
+diversions:/usr/share/xfce4/panel/plugins/systray.desktop  # 11: patch systray-in-panel, was LOCAL
+diversions:/usr/share/gvfs/remote-volume-monitors/goa.monitor  # 11: hidden on Xfce, was LOCAL
+diversions:/usr/lib/linuxmint/mintreport/app.py  # 11: patch mintreport-look
+diversions:/usr/share/linuxmint/mintreport/mintreport.ui  # 11: patch mintreport-look
+files:/usr/share/cinnamon/*.real  # 11: Mint's files of the Cinnamon patches, where dpkg puts them
+files:/usr/share/nemo/actions/change-background.nemo_action.real  # 11: Mint's file of the Nemo patch
+files:/usr/share/cinnamon-background-properties/linuxmint.xml.distrib  # 11: Mint's hidden collection
+files:/usr/share/xfce4/panel/plugins/*.desktop.distrib  # 11: the plugins' own files, now owned by the diversion
+files:/usr/share/gvfs/remote-volume-monitors/goa.monitor.distrib  # 11: gvfs's hidden file, now owned by the diversion
+files:/usr/lib/linuxmint/mintreport/app.py.real  # 11: Mint's file of the System Reports patch
+files:/usr/share/linuxmint/mintreport/mintreport.ui.real  # 11: Mint's file of the System Reports patch
+files:/usr/share/caramos/patches/*  # 11: the patch files and their manifests
+files:/usr/share/caramos/originals/*  # 11: reference copies of the owners' files
+
+# 12. Folders of the applets that Cinnamon 6.6 never loads, and two old backup files.
+files:/usr/share/cinnamon/applets/Cinnamenu@json/4.0/*  # 12: for Cinnamon 4.0 to 5.7, never loaded by 6.6
+files:/usr/share/cinnamon/applets/Cinnamenu@json/po/*  # 12: compiled into /usr/share/locale
+files:/usr/share/cinnamon/applets/Cinnamenu@json/icon.svg  # 12: no program uses it
+files:/usr/share/cinnamon/applets/weather@mockturtl/3.0/*  # 12: for older Cinnamon, never loaded by 6.6
+files:/usr/share/cinnamon/applets/weather@mockturtl/po/*  # 12: compiled into /usr/share/locale
+files:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js.caramos-running-dot-backup  # 12: nothing read it
+files:/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js.caramos-hover-backup  # 12: nothing read it

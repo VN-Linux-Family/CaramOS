@@ -494,11 +494,11 @@ Docklike is CaramOS's own rebuild, so its package could say `true` itself. It is
 **Contents:**
 - `caramos-settings-xfce`: `Depends: xfce4-whiskermenu-plugin`; `Recommends: xfce4-docklike-plugin, xfce4-caramos-plugin` (they are only on the CaramOS PPA, so a `Depends` would break the dependency check of CI; 2e installs them by name, as `install_xfce_panel_plugins` does today). Its description in `debian/control` loses "file manager actions".
 - `golden-allow-2d.txt`: one rule per invisible line of "Golden differences", in the format of `tools/qa/README.md` (`<pattern on kind:key>  # <reason>`); 2e joins it with 2c's.
-- `takeover-paths.txt` lacks `/etc/skel/.local/share/locale` today; 2b's Task 6 adds it, and the `+` of the table goes then.
+- `takeover-paths.txt` lacks `/etc/skel/.local/share/locale` today; 2b's Task 6 adds it, and the `+` of the table goes then. *Done:* the list has it, the row has no `+` (Task 10).
 
 - [ ] **Step 1: Write the failing tests** (`test_coverage_2d.py`, on the real .debs):
   - `test_every_path_has_one_row`: each path of `takeover-paths.txt` that matches `AREA` (below) matches exactly one row; each row matches at least one path or is marked `+` (a path the list lacked).
-  - `test_every_per_user_migration_has_a_row`: the migrations of `inventory.md` with kind D or E, 42 today, are exactly those of the second block.
+  - `test_every_per_user_migration_has_a_row`: the migrations of `inventory.md` with kind D or E, 42 today (44 with 1.6.0's two of Task 11), are exactly those of the second block.
   - `test_rows_are_true`: `ship` and `moved`: the target is in the named .deb; `patch`: it is in that package's installed manifest; `hide`: the built postinst calls `caramos_hide` with it; `override`: the joined override has the key; `dconf`; `applet`: the `settings-override.json` has the key; `drop`: no CaramOS .deb has the path; `2c`: `caramos-settings-common`, `caramos-branding` or `caramos-artwork` ships it.
   - `test_nothing_unexplained`: every file of the two .debs is the target of a row, below one, or in this list: `usr/share/doc`, `usr/share/lintian`, `usr/share/caramos/{patches,originals}`, `usr/share/locale/*/LC_MESSAGES/` with a name of Task 5's `sources.json`, `etc/skel/.local/share/locale/vi/LC_MESSAGES/` with one that has `"skel": ["vi"]` there, `usr/share/cinnamon/applets/*@cinnamon.org/settings-override.json`.
   - `test_replaced_paths_are_leftovers`: every row `moved`, `drop`, `override`, `dconf` or `applet` whose old path exists on a 1.5.4 ISO is in Task 12's lists, or a package ships that path, or the row says why it stays.
@@ -580,7 +580,7 @@ Two blocks, tab-separated, copied by Task 10 into `tests/data/coverage-2d.tsv`. 
 /etc/skel/.config/autostart/mintreport.desktop	ship	/etc/skel/.config/autostart/mintreport.desktop	6
 /etc/skel/.config/cinnamon/.gitkeep	drop	empty	6
 /etc/skel/.config/cinnamon/spices/sound@cinnamon.org/sound@cinnamon.org.json	applet	sound@cinnamon.org keyOpen	6
-/etc/skel/.local/share/locale/**	moved	/usr/share/locale/vi/LC_MESSAGES/caramos-cinnamenu.mo	5+
+/etc/skel/.local/share/locale/**	moved	/usr/share/locale/vi/LC_MESSAGES/caramos-cinnamenu.mo	5
 /etc/xdg/autostart/caramos-theme.desktop	drop	the override has its values	6
 /usr/bin/caramos-theme-apply	drop	the override has its values	6
 /etc/xdg/caramos-xfce/**	moved	/usr/share/caramos/xfce	7
@@ -601,14 +601,20 @@ Two blocks, tab-separated, copied by Task 10 into `tests/data/coverage-2d.tsv`. 
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js	patch	same path	3
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json	applet	grouped-window-list@cinnamon.org pinned-apps	6
 /usr/share/cinnamon/applets/systray@cinnamon.org/applet.js	patch	same path	3
+/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js.caramos-running-dot-backup	drop	in leftovers/20-cinnamon-code.txt	3
+/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js.caramos-hover-backup	drop	in leftovers/20-cinnamon-code.txt	3
 /usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py	patch	same path	3
 /usr/share/cinnamon/js/{misc/inputMethod,ui/panel}.js	patch	same path	3
+# On Xfce, where the entry never shows, the .originals line of caramos-settings-xfce (Task 7) gives Mint's file back
+# after caramos-ota's postinst (1.5.4.11 and later) changed it there too.
 /usr/share/nemo/actions/change-background.nemo_action	patch	same path	3
 /usr/share/cinnamon/applications	2c	/usr/share/cinnamon/applications	2c
 /usr/share/cinnamon2d/**	2c	/usr/share/cinnamon2d/applications	2c
 /usr/share/gvfs/remote-volume-monitors/goa.monitor	hide	/usr/share/gvfs/remote-volume-monitors/goa.monitor	8
+/usr/share/gvfs/remote-volume-monitors/goa.monitor.distrib	hide	/usr/share/gvfs/remote-volume-monitors/goa.monitor	8
 /usr/share/xfce4/helpers/nemo.desktop	ship	/usr/share/xfce4/helpers/nemo.desktop	7
 /usr/share/xfce4/panel/plugins/{whiskermenu,docklike,systray}.desktop	patch	same path	8
+/usr/share/xfce4/panel/plugins/{whiskermenu,docklike,systray}.desktop.distrib	patch	/usr/share/xfce4/panel/plugins/{whiskermenu,docklike,systray}.desktop	8
 ```
 
 ```tsv
@@ -645,11 +651,13 @@ Two blocks, tab-separated, copied by Task 10 into `tests/data/coverage-2d.tsv`. 
 20261210180000	Files icon in Vietnamese	skel Desktop/nemo.desktop	2c
 20261210190000	login screen	greeter css	2c
 20261211140000	file dialogs fit the screen	caramos-ota's override, :XFCE section	stays
+20261211160000	CaramOS Looks' extension on	caramos-ota: CaramOS Looks at the first login	stays
 20261213200000	windows open in the middle	xfwm4.xml placement_ratio 100, placement_mode center	7
 20261213200100	login screen	greeter css	2c
 20261215100100	login screen	greeter css	2c
 20261215130000	busy cursor	override cursor-theme; xsettings.xml CursorThemeName	2c, 7
 20261215210000	System Reports, Flameshot, killer daemon not at login; Bluetooth only with an adapter	skel mintreport.desktop; login entries of both sessions	6
+20261216100000	invitation to the new look	caramos-ota: /etc/skel/.config/caramos/look/first-run	stays
 20261218100000	App Center icon	skel	2c
 v1_0_10	panel icon sizes	override panel-zone-icon-sizes	6
 v1_0_7	panel layout	override enabled-applets	6
@@ -684,7 +692,7 @@ print("missing:", sorted(want - set(have)), "extra:", sorted(set(have) - want), 
 EOF
 ```
 
-It prints no `path:` line, `89 paths, 42 migrations`, `missing: [] extra: [] twice: []`, and one row without a listed path, the one marked `+` (run on 22/12/2026, after PR #308 added a path to the list). From Task 10 on, `test_coverage_2d.py` does the same in CI and compares the table with the built packages in both directions.
+It prints no `path:` line, `89 paths, 42 migrations`, `missing: [] extra: [] twice: []`, and one row without a listed path, the one marked `+` (run on 22/12/2026, after PR #308 added a path to the list). On 23/12/2026, with 1.6.0 merged and Task 11's rows in (Task 10): `99 paths, 44 migrations; rows without a listed path: []`, and again no `path:` line and three empty lists. From Task 10 on, `test_coverage_2d.py` does the same in CI and compares the table with the built packages in both directions.
 
 ## What each task gives the handover (4b)
 

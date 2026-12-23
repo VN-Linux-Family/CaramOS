@@ -36,7 +36,7 @@ make upload-test  # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/r
 make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản
 ```
 
-Khi dựng ISO bản Xfce, `scripts/ota_bootstrap.sh` (`install_xfce_panel_plugins`) cài gói này sau caramos-ota. Nếu có sẵn
+Khi dựng ISO bản Xfce, `scripts/packages.sh` cài gói này sau các gói của CaramOS. Nếu có sẵn
 `build/*.deb` thì cài bản đó, để dựng thử trước khi gói lên PPA; nếu không thì cài từ PPA. Vì vậy, khi phát hành bản
 đầu tiên có Xfce, phải đưa gói lên PPA trước khi gắn tag.
 

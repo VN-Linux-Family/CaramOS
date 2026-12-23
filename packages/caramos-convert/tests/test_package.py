@@ -24,7 +24,7 @@ PACKAGES = PACKAGE_DIR.parent
 SUPPORT = PACKAGE_DIR / "support/support.sh"
 DEB_VARIABLE = "CARAMOS_CONVERT_DEB"
 NAME = "caramos-convert"
-UNIT = "caramos-convert.service"
+UNIT, RESUME_UNIT = "caramos-convert.service", "caramos-convert-resume.service"
 AUTOSTART = "/etc/xdg/autostart/caramos-convert-autostart.desktop"
 JOURNAL = "/var/lib/caramos/converting"
 STATUS_JSON = "/run/caramos-convert/status.json"
@@ -239,6 +239,8 @@ class InstallTests(PackageCase):
                 *(f"/usr/lib/python3/dist-packages/caramos_convert/{path.name}"
                   for path in (PACKAGE_DIR / "src/caramos_convert").glob("*.py")),
                 f"/usr/lib/systemd/system/{UNIT}",
+                f"/usr/lib/systemd/system/{RESUME_UNIT}",
+                f"/usr/lib/systemd/system/multi-user.target.wants/{RESUME_UNIT}",
                 f"/usr/share/lintian/overrides/{NAME}",
                 "/usr/share/caramos-convert/cach-quay-lai.txt",
             ]),
@@ -289,16 +291,37 @@ class InstallTests(PackageCase):
         self.assertNotIn("[Install]", unit)
         self.assertTrue(os.access(root.base / "usr/lib/caramos-convert/engine", os.X_OK))
 
-    def test_engine_logs_the_answer(self) -> None:
+    def test_resume_unit_is_there_through_its_link(self) -> None:
+        """Nobody enables it. systemd has it at every start, and its condition is the journal."""
         root = self.fake_root()
         root.extract(self.deb)
-        engine = root.base / "usr/lib/caramos-convert/engine"
-        for make, line in ((machines.mint, "support: ok cinnamon\n"), (machines.lmde, "support: lmde -\n")):
-            make(root.base)
-            before = tree(root.base)
-            result = subprocess.run([engine, root.base], capture_output=True, text=True, check=False)
-            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, line, ""))
-            self.assertEqual(tree(root.base), before)
+        folder = root.base / "usr/lib/systemd/system"
+        link = folder / "multi-user.target.wants" / RESUME_UNIT
+        self.assertEqual(os.readlink(link), f"../{RESUME_UNIT}")
+        self.assertEqual(link.resolve(), (folder / RESUME_UNIT).resolve())
+        self.assertIn("\nConditionPathExists=/var/lib/caramos/converting\n", link.read_text(encoding="utf-8"))
+        self.assertNotIn("[Install]", link.read_text(encoding="utf-8"))
+
+    def test_engine_of_the_package(self) -> None:
+        """The programs find the modules where the package puts them, without anything of this checkout, and leave no
+        compiled ones beside them, which dpkg would not remove. By hand the engine only says who starts it."""
+        root = self.fake_root()
+        root.extract(self.deb)
+        before = tree(root.base)
+        modules = root.base / "usr/lib/python3/dist-packages"
+        code = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')"
+        for program, arguments, status, said in (
+            ("usr/lib/caramos-convert/engine", [], 4, "This program works in caramos-convert.service only: "
+                                                      "sudo /usr/bin/caramos-convert\n"),
+            ("usr/bin/caramos-convert", ["--help"], 0, "usage: caramos-convert "),
+        ):
+            path = root.base / program
+            options = path.read_text(encoding="utf-8").splitlines()[0].removeprefix("#!/usr/bin/python3 ")
+            result = subprocess.run(["python3", options, "-c", code, str(modules), str(path), *arguments], text=True,
+                                    capture_output=True, check=False, env={"PATH": PATH, "LC_ALL": "C.UTF-8"})
+            self.assertEqual(result.returncode, status, result.stderr)
+            self.assertTrue((result.stderr + result.stdout).startswith(said), result.stderr + result.stdout)
+            self.assertEqual(tree(root.base), before, program)
 
     def test_apt_copies_are_the_shipped_ones(self) -> None:
         copies = PACKAGE_DIR / "apt"
@@ -309,17 +332,9 @@ class InstallTests(PackageCase):
         ):
             self.assertEqual((copies / copy).read_bytes(), shipped.read_bytes(), copy)
         payload = PACKAGES / "caramos-desktop/payload/caramos-settings-common/etc/apt"
-        source = payload / "sources.list.d/fcitx5-lotus.list"
-        key = payload / "keyrings/fcitx5-lotus.gpg"
-        self.assertEqual(source.exists(), key.exists())
-        if key.exists():
-            self.assertEqual((copies / "fcitx5-lotus.list").read_bytes(), source.read_bytes())
-            self.assertEqual((copies / "fcitx5-lotus.gpg").read_bytes(), key.read_bytes())
-        else:
-            hook = (PACKAGES.parent / "config/hooks/live/0150-fcitx5-lotus.hook.chroot").read_text(encoding="utf-8")
-            line = re.search(r"^printf '(deb .*)\\n' .* > /etc/apt/sources\.list\.d/fcitx5-lotus\.list$", hook, re.MULTILINE)
-            self.assertEqual((copies / "fcitx5-lotus.list").read_text(encoding="utf-8"),
-                             line[1].replace("%s", machines.RELEASES["22.3"][1]) + "\n")
+        for copy, shipped in (("fcitx5-lotus.list", payload / "sources.list.d/fcitx5-lotus.list"),
+                              ("fcitx5-lotus.gpg", payload / "keyrings/fcitx5-lotus.gpg")):
+            self.assertEqual((copies / copy).read_bytes(), shipped.read_bytes(), copy)
         self.assertEqual(self.fingerprints(copies / "fcitx5-lotus.gpg"), [LOTUS_KEY])
         shipped_in_deb = self.tmp / "deb"
         subprocess.run(["dpkg-deb", "-x", str(self.deb), str(shipped_in_deb)], check=True)
@@ -502,21 +517,36 @@ class ScriptTests(PackageCase):
                 result = self.script(script, action, "1.0.0")
                 self.assertEqual((result.returncode, result.stdout, result.stderr, self.calls()), (0, "", "", []))
 
+    # Of the postrm, before a daemon-reload.
+    QUESTION = f"systemctl is-active {UNIT} {RESUME_UNIT}"
+
     def test_systemctl_never_fails_the_scripts(self) -> None:
         self.program("systemctl", "echo broken >&2; exit 1")
         self.assertEqual(self.script("postinst", "configure", "").returncode, 0)
         self.assertEqual(self.calls()[-1], f"systemctl --no-block restart {UNIT}")
         self.assertEqual(self.script("postrm", "purge").returncode, 0)
-        self.assertEqual(self.calls(), ["systemctl daemon-reload"])
+        self.assertEqual(self.calls(), [self.QUESTION, "systemctl daemon-reload"])
 
     def test_removal_leaves_the_unit_alone(self) -> None:
-        """At the end of a conversion the unit removes the package: a script that stopped it would stop itself."""
-        self.systemctl("activating")
-        self.assertEqual(self.script("prerm", "remove").returncode, 0)
-        self.assertEqual(self.calls(), [])
-        for action in ("remove", "purge"):
-            self.assertEqual(self.script("postrm", action).returncode, 0)
-            self.assertEqual(self.calls(), ["systemctl daemon-reload"])
+        """At the end of a conversion one of the two units removes the package: a script that stopped it would stop itself.
+        A daemon-reload does that too. The file of the unit is gone by then, so systemd forgets TimeoutStartSec and KillMode
+        and ends the whole unit, this dpkg with it, when it has worked for longer than the 90 seconds of a unit without."""
+        for states in (("activating", "inactive"), ("inactive", "activating"), ("deactivating", "inactive")):
+            self.program("systemctl", f'if [ "$1" = is-active ]; then printf "%s\\n" {" ".join(states)}; exit 3; fi')
+            self.assertEqual(self.script("prerm", "remove").returncode, 0)
+            self.assertEqual(self.calls(), [])
+            for action in ("remove", "purge"):
+                with self.subTest(states=states, action=action):
+                    self.assertEqual(self.script("postrm", action).returncode, 0)
+                    self.assertEqual(self.calls(), [self.QUESTION])
+
+    def test_removal_by_the_person_tells_systemd(self) -> None:
+        for state in ("inactive", "failed", "unknown"):
+            self.systemctl(state)
+            for action in ("remove", "purge"):
+                with self.subTest(state=state, action=action):
+                    self.assertEqual(self.script("postrm", action).returncode, 0)
+                    self.assertEqual(self.calls(), [self.QUESTION, "systemctl daemon-reload"])
 
     # --- the notification of a refusal
 

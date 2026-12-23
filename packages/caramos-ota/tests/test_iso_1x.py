@@ -110,31 +110,6 @@ class CopyOfTheLastIso(unittest.TestCase):
         with self.assertRaises(ValueError):
             iso_1x.packages("gnome")
 
-    def test_the_copy_is_the_overlay_while_the_overlay_has_the_file(self) -> None:
-        """Until the overlay goes (2e Task 8) a change in it, a merge of `main` say, must reach the copy too."""
-        for copy, overlay in ((iso_1x.COMMON, REPO / "config/includes.chroot"),
-                              (iso_1x.XFCE, REPO / "config/includes.chroot.xfce")):
-            for path in sorted(p for p in copy.rglob("*") if p.is_file() or p.is_symlink()):
-                original = overlay / path.relative_to(copy)
-                if not (original.is_file() or original.is_symlink()):
-                    continue
-                with self.subTest(path=str(path.relative_to(iso_1x.DATA))):
-                    if path.is_symlink() or original.is_symlink():
-                        self.assertEqual(original.readlink(), path.readlink())
-                    else:
-                        self.assertEqual(original.read_bytes(), path.read_bytes())
-
-    def test_the_package_lists_are_the_old_ones_while_they_are_there(self) -> None:
-        for name, edition in (("packages.txt", "cinnamon"), ("packages-xfce.txt", "xfce")):
-            path = REPO / "config" / name
-            if not path.is_file():
-                continue
-            listed = [line.strip() for line in path.read_text(encoding="utf-8").splitlines()
-                      if line.strip() and not line.lstrip().startswith("#")]
-            with self.subTest(name=name):
-                self.assertEqual(listed, [name for name in iso_1x.packages(edition) if
-                                          edition == "cinnamon" or name not in iso_1x.packages("cinnamon")])
-
 
 if __name__ == "__main__":
     unittest.main()

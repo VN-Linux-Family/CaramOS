@@ -19,13 +19,13 @@ from pathlib import Path
 
 import cuts
 from aptrepo import LOTUS, PPA, Machine, workshop
-from computer import (BRINGS, COMMON, FILES, INSTALLED, LEDGER, LOTUS_KEY, NAMES, OTA, PARTS, PERSONS, PPA_SOURCE, RELEASE,
-                      REMOVED, Computer)
+from computer import (BRINGS, COMMON, FILES, INSTALLED, LEDGER, LOTUS_KEY, NAMES, OTA, PARTS, PERSONS, PPA_KEY, PPA_SOURCE,
+                      RELEASE, REMOVED, Computer)
 from fakepkg import make_deb
 from harness import PATH, require_tools
 
 from caramos_convert import accounts, cut, install, journal, locks
-from caramos_convert.view import OUR_FILES, ViewError
+from caramos_convert.view import OUR_FILES, View, ViewError
 
 STATE = "/var/lib/caramos"
 ASIDE = f"{STATE}/before-caramos"
@@ -49,8 +49,8 @@ class InstallCase(unittest.TestCase):
         self.number = 0
         # accounts.json has the id in it.
         self.enterContext(unittest.mock.patch("uuid.uuid4", return_value=uuid.UUID(int=7, version=4)))
-        # It is for the whole computer that runs the tests, hundreds of times.
-        self.sync = self.enterContext(unittest.mock.patch("os.sync"))
+        # It is for the disk of the computer that runs the tests, hundreds of times.
+        self.sync = self.enterContext(unittest.mock.patch.object(View, "sync"))
 
     def computer(self, **how: object) -> Computer:
         self.number += 1
@@ -234,6 +234,19 @@ class StageTests(InstallCase):
         computer.plan(files={OTA: FILES[OTA], COMMON: {LOTUS_KEY: "key of Lotus\n"}})
         self.assertEqual(computer.convert(), "half")
         self.assertIsNotNone(journal.read(computer.root))
+
+    def test_file_with_other_bytes(self) -> None:
+        """Its package comes once more. A configuration file that a person has changed stays as it is, and the checks of the
+        stage `finish` say so."""
+        for path, text in ((PPA_KEY, FILES[OTA][PPA_KEY]), (PPA_SOURCE, "of a person\n")):
+            computer = self.computer()
+            self.assertEqual(computer.convert(), "converted")
+            self.assertNotIn("--reinstall", [word for call in computer.calls() for word in call["command"]])
+            computer.write(path, "of a person\n")
+            self.assertEqual(computer.convert(), "converted")
+            again = [call["names"] for call in computer.calls() if "--reinstall" in call["command"]]
+            self.assertEqual(again, [["install", OTA]])
+            self.assertEqual(computer.read(path), text)
 
     def test_marked_manual(self) -> None:
         """Whoever removes the desktop package later keeps the settings: apt's autoremove would take them away. The
@@ -517,6 +530,7 @@ class EveryCutTests(InstallCase):
 def real_package(name: str, version: str, depends: str = "", **scripts: str) -> Path:
     """One with the files of CaramOS's own that count here."""
     files = {path: f"{text}of {version}\n" for path, text in FILES.get(name, {}).items()}
+    files |= {f"/etc/{name}.conf": "x\n"}
     scripts = {script: f"#!/bin/sh\nset -e\n{text}" for script, text in scripts.items()}
     return make_deb(workshop() / "files", name, files, version=version, depends=depends, **scripts)
 
@@ -645,7 +659,7 @@ class RealProgramsTests(RealCase):
 
 
 class RealFailureTests(RealCase):
-    """Two things that the stand-in only says of the real apt."""
+    """Three things that the stand-in only says of the real apt."""
 
     def test_refused_desktop_then_a_program_that_fails(self) -> None:
         """First only the desktop package refuses: an autoremove leaves CaramOS's other packages alone meanwhile. Then all
@@ -669,6 +683,20 @@ class RealFailureTests(RealCase):
         # Once: there was no second try.
         self.assertEqual(ran.read_text(encoding="utf-8"), "x\n")
         self.assertEqual(set(self.states().values()), {"installed"})
+        # The power went out right after dpkg had put a configuration file in its place. Where its checksum belongs there is
+        # still the word that dpkg writes when it unpacks, and it stays there also after `dpkg --configure -a`: --verify
+        # names the file for ever, and a later version of it would never be taken over.
+        status = self.root / "var/lib/dpkg/status"
+        for path, named in ((PPA_SOURCE, [PPA_SOURCE]), (f"/etc/{COMMON}.conf", [])):
+            with self.subTest(path=path):
+                text, times = re.subn(f"^ {re.escape(path)} .*$", f" {path} newconffile", status.read_text(encoding="utf-8"),
+                                      flags=re.MULTILINE)
+                self.assertEqual(times, 1)
+                status.write_text(text, encoding="utf-8")
+                self.assertEqual(install.changed_files(self.root), named)
+                self.assertEqual(install.stage_caramos(self.view, made, self.root, lambda done, whole: None), "converted")
+                self.assertEqual(install.changed_files(self.root), [])
+                self.assertEqual(status.read_text(encoding="utf-8").count("newconffile"), 0)
 
 
 if __name__ == "__main__":

@@ -4,8 +4,8 @@ name: PR checks
 # root the way the ISO build makes it, the same package built the way Launchpad's PPA builder does, the caramos-desktop
 # packages built that way too and checked with lintian, then installed and purged in a fake root without root, the App
 # Center tests as root, the caramos-business, caramos-convert and caramos-ky-so .debs, caramos-convert's tests in a fake
-# root, the tools/qa, tools/build and tools/lunar tests, and a syntax check of the build scripts. The check of every
-# CaramOS change to Cinnamon's files against Mint's newest Cinnamon (CIN-01) runs once a day from main's
+# root, the tools/qa, tools/build, tools/lunar and tools/release tests, and a syntax check of the build scripts. The
+# check of every CaramOS change to Cinnamon's files against Mint's newest Cinnamon (CIN-01) runs once a day from main's
 # cinnamon-patches.yml, not here: a Mint mirror outage turned every pull request red (owner, 21/12).
 # The two ISO builds (build.yml, about 10 minutes each) run after the merge, on main, and on every release tag. Before
 # a release tag, the latest ISO builds of main must be green (AGENTS.md, CI/CD).
@@ -237,6 +237,9 @@ jobs:
         run: python3 -B -m unittest discover -s tools/build/tests -t tools/build -v
       - name: Lunar calendar tests (the table, and its copies in the packages)
         run: python3 -B -m unittest discover -s tools/lunar/tests -v
+      - name: tools/release tests
+        # What a PPA really offers (ppa.py) and the upload programs; recorded answers only, no server is asked.
+        run: python3 -B -m unittest discover -s tools/release/tests -t tools/release -v
 
   scripts:
     name: Build scripts syntax

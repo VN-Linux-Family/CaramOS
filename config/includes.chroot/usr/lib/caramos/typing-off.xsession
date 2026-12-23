@@ -15,8 +15,9 @@ if [ -n "${HOME:-}" ] && [ ! -e "$HOME/.local/state/caramos/typing-off" ]; then
     skel=${CARAMOS_ROOT:-}/etc/skel/$config
     if [ -f "$skel" ] && [ ! -e "$HOME/$config" ] && [ ! -L "$HOME/$config" ]; then
       # The file gets its name when it is complete.
-      mkdir -p "$HOME/.config/fcitx5" && sed 's/^ActiveByDefault=.*/ActiveByDefault=False/' "$skel" > "$HOME/$config.new" &&
-        mv "$HOME/$config.new" "$HOME/$config" || { rm -f "$HOME/$config.new"; exit 0; }
+      new=$HOME/.config/fcitx5/.config.caramos-new-$$
+      mkdir -p "$HOME/.config/fcitx5" && sed 's/^ActiveByDefault=.*/ActiveByDefault=False/' "$skel" > "$new" &&
+        mv "$new" "$HOME/$config" || { rm -f "$new"; exit 0; }
     elif cmp -s "$skel" "$HOME/$config"; then
       sed -i 's/^ActiveByDefault=.*/ActiveByDefault=False/' "$HOME/$config" || exit 0
     fi

@@ -27,7 +27,8 @@ class ExtractTests(ScriptTests):
     TOOLS = """
     umount() { :; }
     sync() { :; }
-    findmnt() { [ ! -f mounts ] || cat mounts; }
+    # The real one escapes letters with accents in any other locale.
+    findmnt() { [ "$LC_ALL" = C.UTF-8 ] || return 2; [ ! -f mounts ] || cat mounts; }
     rsync() { cp -r build/mnt/. "${!#}"; }
     mount() { mkdir -p "${!#}/casper"; cp "${@:$#-1:1}" "${!#}/casper/filesystem.squashfs"; }
     unsquashfs() { echo unsquashfs >> calls; mkdir "$2"; cp "$3" "$2/system"; }
@@ -132,7 +133,7 @@ class ExtractTests(ScriptTests):
                 self.assertNotEqual(result.returncode, 0, result.stdout)
                 self.assertNotIn("went on", result.stdout)
                 self.assertTrue((dev / "null").exists())
-                self.assertIn(f"umount -l {dev.resolve()}", result.stdout)
+                self.assertIn(f"umount -l '{dev.resolve()}'", result.stdout)
         (self.folder / "mounts").write_text("/\n/home/somebody/build/squashfs/dev\n", encoding="utf-8")
         self.assertPassed(self.extract())
 

@@ -138,13 +138,16 @@ class TypingOffTests(unittest.TestCase):
         profile = self.account("ben")  # used Fcitx elsewhere, without a config of its own
         (profile / CONFIG).unlink()
         (profile / ".config/fcitx5/profile").write_text("[Groups/0]\nName=Mine\n", encoding="utf-8")
+        (profile / ".config/fcitx5/config.new").write_text("mine", encoding="utf-8")
         for home in (bare, profile):
             with self.subTest(home=home.name):
                 self.login(home)
                 self.assertEqual((home / CONFIG).read_bytes(), OFF)
-                self.assertEqual([path.name for path in (home / ".config/fcitx5").iterdir() if "config" in path.name], ["config"])
+                self.assertEqual(sorted(path.name for path in (home / ".config/fcitx5").iterdir() if "config" in path.name),
+                                 ["config", "config.new"] if home == profile else ["config"])
                 self.assertTrue((home / MARK).is_file())
         self.assertEqual((profile / ".config/fcitx5/profile").read_text(encoding="utf-8"), "[Groups/0]\nName=Mine\n")
+        self.assertEqual((profile / ".config/fcitx5/config.new").read_text(encoding="utf-8"), "mine")
         self.skel_has(ON)
 
     def test_a_link_that_leads_nowhere_now_stays(self) -> None:

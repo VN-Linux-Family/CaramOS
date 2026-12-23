@@ -19,8 +19,9 @@ Phases
 
 The run
     apt-get update; dpkg --configure -a when dpkg --audit reports a package half configured; apt-get --fix-broken
-    install when apt-get check finds one broken; the plan; apt-get install of the plan (behind
-    systemd-inhibit, as that repair: shutdown and sleep wait, nothing else does). apt-get install
+    install when dpkg --audit still reports one or apt-get check finds one broken, within the limits of the daily
+    check's own repair (_fix_broken); the plan; apt-get install of the plan (behind systemd-inhibit, as that repair:
+    shutdown and sleep wait, nothing else does). apt-get install
     marks the packages it is given as manually installed, and an upgrade must not change that: the auto marks that
     the packages had are put back afterwards (apt-mark auto), or autoremove would never again find what they pulled
     in. When the install ends with exit code 100 (a conflict in the set, a package that does not unpack), the list is
@@ -60,7 +61,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from . import auto_update
+from . import auto_update, own_apps
 from .constants import EXIT_APT, EXIT_ERROR, EXIT_OK, STATE_DIR
 from .logging_utils import log_error, log_info, log_warn
 from .system_update_apt import (APT_GET, auto_installed, build_packages, candidate_kernel_release, command,
@@ -86,6 +87,10 @@ LOCK_MESSAGES = ("Could not get lock", "Unable to acquire the dpkg frontend lock
 INHIBIT = ("systemd-inhibit", "--what=shutdown:sleep", "--who=CaramOS", "--why=Đang cài bản cập nhật hệ thống",
            "--mode=block")
 DPKG_CONFIGURE = ("dpkg", "--configure", "-a", "--force-confdef", "--force-confold")
+# apt's repair of what a killed dpkg left. New recommended packages do not come along: the handover to the CaramOS
+# packages leaves them out on purpose, and this may finish a handover that was cut.
+NO_RECOMMENDS = ("--no-install-recommends",)
+REPAIR_OPTIONS = (*NO_RECOMMENDS, *own_apps.KEEP_UNNEEDED, *own_apps.DO_NOT_WAIT)
 FLATPAK_UNUSED = ("flatpak", "uninstall", "--unused", "-y", "--noninteractive")
 
 # The run without anyone to answer (as auto_update's UNATTENDED_ENV, without its APT_CONFIG: APT_GET has the options),
@@ -400,9 +405,14 @@ def write_reboot_notice(plan: Plan, installed: list[str], release: str | None, p
 # Before the plan and after it --------------------------------------------------------------------
 
 
+def _unfinished() -> bool:
+    """dpkg --audit names a package that is not completely installed."""
+
+    return bool(run_command(["dpkg", "--audit"])[1].strip())
+
+
 def prepare() -> int | None:
-    """apt-get update, and what puts right a dpkg that was cut off: None when both are fine, else the exit code of the
-    run."""
+    """apt-get update, and what puts right a dpkg that was cut off: None when the run can go on, else its exit code."""
 
     code, output = _step([*APT_GET, "update"], "apt-get update")
     if code != 0:
@@ -411,30 +421,73 @@ def prepare() -> int | None:
         # keeps its old list, so the run goes on, as unattended-upgrades does.
         log_warn(f"System update: apt-get update reported errors (exit code {code}); going on with the lists there "
                  f"are: {_tail(output)}")
-    code, output = run_command(["dpkg", "--audit"])
-    if output.strip():
+    unconfigured = False
+    if _unfinished():
         log_warn("System update: dpkg is left half configured; running dpkg --configure -a first")
         code, output = _step(list(DPKG_CONFIGURE), "dpkg --configure -a")
         if code != 0:
-            log_error(f"System update: dpkg --configure -a failed (exit code {code}): {_tail(output)}")
-            return EXIT_ERROR
-    _fix_broken()
+            # Also when a package was unpacked and what it needs is still old or half installed: apt's repair is the way
+            # out of that.
+            log_warn(f"System update: dpkg --configure -a failed (exit code {code}): {_tail(output)}")
+            unconfigured = True
+    why = _fix_broken()
+    if why:
+        # Not a failure: another part of CaramOS gets the computer out of it. The plan waits too, since any apt-get
+        # install would bring the refused packages along, or be refused itself.
+        log_warn(f"System update waits: packages are left half installed, and this run may not repair them: {why}. "
+                 "The daily check repairs those of CaramOS, together with caramos-ota's next version if they need it")
+        return EXIT_OK
+    if unconfigured and _unfinished():
+        log_error("System update: dpkg cannot finish the packages that are left half configured; nothing is installed")
+        return EXIT_ERROR
     return None
 
 
-def _fix_broken() -> None:
-    """A dpkg killed in the middle of a package (a power cut, a shutdown that waited too long) leaves it half-installed
-    and others in two versions. dpkg --configure -a ends well and leaves them, and apt refuses every install from then
-    on, those of CaramOS too, until --fix-broken has run. It removes nothing: what cannot be repaired so stays."""
+def _fix_broken() -> str:
+    """Repair what a dpkg killed in the middle of a package left (a power cut, a shutdown that waited too long): that
+    package half installed, others in two versions. Until --fix-broken has run, apt refuses every install, those of
+    CaramOS too. "" when there is nothing to repair or it was tried, else why this run may not do it.
 
-    code, _output = _step([*APT_GET, "check"], "apt-get check")
-    if code == 0:
-        return
-    log_warn("System update: packages are left half installed; running apt-get --fix-broken install first")
-    code, output = _step([*INHIBIT, *APT_GET, "--fix-broken", "install", "--no-remove", "-y"],
+    dpkg --audit and apt-get check are both asked: the first is silent about two versions side by side, the second
+    about a half-installed package that apt has an archive for.
+
+    What apt would do is simulated first, and has to be within the limits of the daily check's repair (unfinished.py):
+    no package removed, caramos-ota left to its self-update, and no package of the CaramOS PPA above the version that
+    the installed caramos-ota lists. The PPA may have a release already whose turn has not come here, or that was
+    stopped. Such a computer is repaired by the daily check, which takes caramos-ota's next version and those packages
+    together, or by this run once caramos-ota has gone up."""
+
+    if not _unfinished() and _step([*APT_GET, "check"], "apt-get check")[0] == 0:
+        return ""
+    simulation = own_apps.simulate([], fix_broken=True, options=NO_RECOMMENDS)
+    if not simulation.ok:
+        log_warn(f"System update: apt cannot repair the packages that are left half installed: {simulation.words}")
+        return ""
+    if not simulation.installs and not simulation.removes:
+        return ""
+    why = _refusal(simulation)
+    if why:
+        return why
+    log_warn("System update: packages are left half installed; running apt-get --fix-broken install first: "
+             + ", ".join(f"{name} {version}" for name, version in sorted(simulation.installs.items())))
+    code, output = _step([*INHIBIT, *APT_GET, *REPAIR_OPTIONS, "--fix-broken", "install", "--no-remove", "-y"],
                          "apt-get --fix-broken install")
     if code != 0:
         log_error(f"System update: apt-get --fix-broken install failed (exit code {code}): {_tail(output)}")
+    return ""
+
+
+def _refusal(simulation: own_apps.Simulation) -> str:
+    """own_apps.refusal of a repair; also the reason why it cannot be asked."""
+
+    try:
+        from .release_packages import load   # as in own_apps: a broken list stops this step only
+
+        # Without a list of the PPA apt has nothing from there, and Ubuntu's packages can be repaired.
+        candidates = own_apps.ppa_candidates(simulation.installs) if own_apps.ppa_package_names() else {}
+        return own_apps.refusal(simulation, set(), load(), own_apps.installed_engine(), candidates)
+    except Exception as error:  # noqa: BLE001 - what cannot be judged is not installed
+        return str(error) or type(error).__name__
 
 
 def cleanup_due(state: dict[str, Any]) -> bool:
@@ -494,7 +547,7 @@ def _update() -> int:
     state = load_state()
     stopped = prepare()
     if stopped is not None:
-        _finish(state, True)
+        _finish(state, stopped != EXIT_OK)
         return stopped
     snapshot = read_cache()
     failed = False

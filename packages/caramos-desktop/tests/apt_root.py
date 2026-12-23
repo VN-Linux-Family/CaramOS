@@ -548,3 +548,14 @@ class Engine:
                     break
         logged = self.log.read_text(encoding="utf-8")[start:] if self.log.exists() else ""
         return codes, out.output.getvalue() + logged
+
+    def prepare_system_update(self) -> tuple[int | None, str]:
+        """What the background system update does before its plan (system_update.prepare): its exit code, None when the
+        run would go on, and what it logged."""
+
+        from caramos_ota import system_update
+
+        start = self.log.stat().st_size if self.log.exists() else 0
+        with self.running(), mock.patch.object(system_update, "INHIBIT", ()):   # there is no logind here
+            code = system_update.prepare()
+        return code, self.log.read_text(encoding="utf-8")[start:] if self.log.exists() else ""

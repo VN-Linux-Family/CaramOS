@@ -4579,3 +4579,12 @@ msgstr "Máy này đã nâng lên Linux Mint 27"
 #: usr/lib/python3/dist-packages/caramos_ota/cli.py
 msgid "This CaramOS does not support Linux Mint 27. This computer needs the fix that comes with CaramOS 2.0; until then, CaramOS does not update here."
 msgstr "Bản CaramOS này chưa hỗ trợ Linux Mint 27. Máy cần bản sửa đi cùng CaramOS 2.0, từ giờ tới lúc đó CaramOS không lên bản mới trên máy này."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+msgid "The upgrade to Linux Mint 27 has not finished"
+msgstr "Máy chưa lên xong Linux Mint 27"
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py
+msgid "Linux Mint's own tool began to move this computer to Mint 27 and has not finished, so CaramOS does not update here for now. To go back, open Timeshift and restore a snapshot from before the upgrade. If there is none, write to us in Feedback & Help."
+msgstr "Công cụ của Linux Mint đã bắt đầu đưa máy này lên Mint 27 nhưng chưa xong, nên CaramOS tạm dừng cập nhật ở đây. Muốn quay lại như trước, bạn mở Timeshift rồi khôi phục bản sao lưu có từ trước lúc nâng cấp. Nếu không có bản sao lưu nào, bạn nhắn bọn mình qua Góp ý & hỗ trợ nhé."

@@ -23,6 +23,7 @@ from typing import Any
 from caramos_ota import auto_update as system_auto_update
 from caramos_ota import ppa_source
 from caramos_ota.i18n import _, localized, ngettext
+from caramos_ota.release import upgrade_unfinished
 
 from .constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, NO_AGENT, OFFLINE, PENDING
 from .state import RELEASE_METADATA_NAME, change_rows, format_value, size_parts, update_versions, version_text
@@ -452,9 +453,14 @@ def held_texts(release: str) -> tuple[str, str]:
 
 
 def moved_texts() -> tuple[str, str]:
-    """Title and sentence for a computer that Linux Mint's own tool moved to Mint 27 (caramos_ota.release.moved_by_mint);
-    the sentence is that of the command line."""
+    """Title and sentence for a computer that Linux Mint's own tool moved to Mint 27, or began to
+    (caramos_ota.release.moved_by_mint); the sentence is that of the command line."""
 
+    if upgrade_unfinished():
+        return (_("The upgrade to Linux Mint 27 has not finished"),
+                _("Linux Mint's own tool began to move this computer to Mint 27 and has not finished, so CaramOS does "
+                  "not update here for now. To go back, open Timeshift and restore a snapshot from before the "
+                  "upgrade. If there is none, write to us in Feedback & Help."))
     return (_("This computer was upgraded to Linux Mint 27"),
             _("This CaramOS does not support Linux Mint 27. This computer needs the fix that comes with CaramOS 2.0; "
               "until then, CaramOS does not update here."))

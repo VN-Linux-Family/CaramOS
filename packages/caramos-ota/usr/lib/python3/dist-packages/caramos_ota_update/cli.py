@@ -91,7 +91,7 @@ def main(argv: list[str] | None = None) -> int:
         acquire_lock(args.lock_fd)
     if moved_by_mint():
         # caramos-ota does not come this far there: a person ran this, or an older caramos-ota.
-        log_error("This computer went to Linux Mint 27 with Mint's own tool: no migration runs here")
+        log_error("Linux Mint's own tool moved this computer to Mint 27, or began to: no migration runs here")
         print("Error: this CaramOS does not support Linux Mint 27; nothing was changed.", file=sys.stderr)
         return EXIT_ERROR
 

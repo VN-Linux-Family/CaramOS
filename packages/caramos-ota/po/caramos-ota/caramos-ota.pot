@@ -4242,3 +4242,12 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_ota/cli.py
 msgid "This CaramOS does not support Linux Mint 27. This computer needs the fix that comes with CaramOS 2.0; until then, CaramOS does not update here."
 msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+msgid "The upgrade to Linux Mint 27 has not finished"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py
+msgid "Linux Mint's own tool began to move this computer to Mint 27 and has not finished, so CaramOS does not update here for now. To go back, open Timeshift and restore a snapshot from before the upgrade. If there is none, write to us in Feedback & Help."
+msgstr ""

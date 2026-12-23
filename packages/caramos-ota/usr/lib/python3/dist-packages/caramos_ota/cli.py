@@ -46,7 +46,7 @@ from .logging_utils import current_log_file, init_log, log_error, log_info, log_
 from .manifest import resolve_update_plan, validate_package_name
 from .models import Manifest, ReleaseInfo, UpdatePackage
 from .privilege import acquire_lock, current_lock_fd, require_root
-from .release import detect_caramos, moved_by_mint
+from .release import detect_caramos, moved_by_mint, upgrade_unfinished
 from . import repo
 from .repo import verify_repo
 from .stopping import finishing_before_stopping
@@ -251,8 +251,12 @@ def why_it_waits(reason: str, detail: str = "") -> str:
 
 
 def moved_sentence() -> str:
-    """For a computer that Linux Mint's tool moved to Mint 27 (release.moved_by_mint)."""
+    """For a computer that Linux Mint's tool moved to Mint 27, or began to (release.moved_by_mint)."""
 
+    if upgrade_unfinished():
+        return _("Linux Mint's own tool began to move this computer to Mint 27 and has not finished, so CaramOS does "
+                 "not update here for now. To go back, open Timeshift and restore a snapshot from before the upgrade. "
+                 "If there is none, write to us in Feedback & Help.")
     return _("This CaramOS does not support Linux Mint 27. This computer needs the fix that comes with CaramOS 2.0; "
              "until then, CaramOS does not update here.")
 
@@ -898,7 +902,7 @@ def main(argv: list[str] | None = None) -> int:
         init_log()
         log_info(f"Starting {TOOL_NAME} {TOOL_VERSION} action={action}")
         if moved_by_mint():
-            log_info("This computer went to Linux Mint 27 with Mint's own tool: CaramOS does not update here")
+            log_info("Linux Mint's own tool moved this computer to Mint 27, or began to: CaramOS does not update here")
             return EXIT_OK
         try:
             return auto_update.boot_run() if action == "boot_update" else auto_update.run()
@@ -920,7 +924,7 @@ def main(argv: list[str] | None = None) -> int:
     if action in ("check", "upgrade", "default") and moved_by_mint():
         if action == "check":
             stats.run_from_check(release_info.version)   # it counts, with the word up-byhand
-        log_warn("This computer went to Linux Mint 27 with Mint's own tool: CaramOS does not update here")
+        log_warn("Linux Mint's own tool moved this computer to Mint 27, or began to: CaramOS does not update here")
         print(moved_sentence())
         return EXIT_OK if action == "check" else EXIT_ERROR
 

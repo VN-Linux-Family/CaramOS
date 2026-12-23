@@ -14,7 +14,7 @@ from unittest import mock
 
 from caramos_ota import auto_update, cli, release, stats, system_update
 from caramos_ota.constants import EXIT_ERROR, EXIT_OK
-from caramos_ota_notifier import app
+from caramos_ota_notifier import app, ui
 from caramos_ota_update import cli as runner_cli
 from caramos_ota_update.identity import write_identity
 
@@ -71,6 +71,13 @@ class DetectionTests(Rooted):
         ):
             with self.subTest(what):
                 self.assertIs(between, release.between_two_bases(self.computer(**files)))
+
+    def test_whether_the_upgrade_only_began(self) -> None:
+        for what, files, unfinished in (("CaramOS 1.x", {OS_RELEASE: OURS}, False),
+                                        ("begun", {OS_RELEASE: OURS, ORIGINAL: NOBLE, STARTED: ""}, True),
+                                        ("moved whole", {OS_RELEASE: OURS, ORIGINAL: RESOLUTE, STARTED: ""}, False)):
+            with self.subTest(what):
+                self.assertIs(unfinished, release.upgrade_unfinished(self.computer(**files)))
 
     def test_a_file_that_cannot_be_read_is_no_answer(self) -> None:
         root = self.computer()
@@ -137,6 +144,19 @@ class CommandTests(unittest.TestCase):
                 self.assertIn("Linux Mint 27", said)
                 self.assertEqual(int(argv == ["--check"]), count.call_count)   # it stays in the daily count
                 self.assertEqual("went on", self.run_cli(*argv, moved=False)[0])
+
+    def test_an_upgrade_that_only_began_has_words_of_its_own(self) -> None:
+        for unfinished in (True, False):
+            with self.subTest(unfinished=unfinished), \
+                    mock.patch.object(cli, "upgrade_unfinished", return_value=unfinished), \
+                    mock.patch.object(ui, "upgrade_unfinished", return_value=unfinished):
+                said = self.run_cli("--check")[1].strip()
+                title, sentence = ui.moved_texts()
+                self.assertEqual(sentence, said)
+                self.assertEqual(unfinished, "Timeshift" in said)
+                self.assertEqual(unfinished, "Feedback & Help" in said)
+                self.assertEqual(unfinished, "CaramOS 2.0" not in said)
+                self.assertEqual(unfinished, title != "This computer was upgraded to Linux Mint 27")
 
     def test_the_units_do_nothing_and_do_not_fail(self) -> None:
         for argv in (["--auto-upgrade"], ["--boot-update"]):

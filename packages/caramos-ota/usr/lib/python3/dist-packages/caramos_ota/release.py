@@ -48,11 +48,17 @@ def _base_is_new(root: Path) -> bool:
         return False
 
 
+def upgrade_unfinished(root: Path = Path("/")) -> bool:
+    """Whether Mint's tool has begun to move this computer to Mint 27 and not finished: it runs now, or was given up."""
+
+    return moved_by_mint(root) and not _base_is_new(root)
+
+
 def between_two_bases(root: Path = Path("/")) -> bool:
     """Whether Mint's tool changed the package sources to Mint 27 and did not go on: each package that apt installs now
     would be one of Mint 27 on the system before it. Not once somebody has put the sources back."""
 
-    if not moved_by_mint(root) or _base_is_new(root):
+    if not upgrade_unfinished(root):
         return False
     apt = root / "etc/apt"
     sources = [apt / "sources.list", *apt.glob("sources.list.d/*.list"), *apt.glob("sources.list.d/*.sources")]

@@ -4,8 +4,8 @@
 # its place. Any other content is a person's: it stays, and dpkg leaves the package's version next to it (.dpkg-dist).
 #
 # dpkg gives a file its name and notes the checksum after that. After a power cut in between it says `newconffile` until
-# the package's next version, for which the file would be a person's, or a new one when a person has deleted it. That
-# version's preinst knows better: the installed postinst names the content that was put there.
+# the package's next version, for which the file would be a person's. That version's preinst knows better: the installed
+# postinst names the content that was put there. One that a person deleted after such a cut comes back once.
 #
 # tools/maintscripts.py writes one call of each function for every file that a package ships in /etc. After a kill the
 # old file can be at PATH.caramos-adopt only. dpkg then wants the package installed again, and that goes on from there;
@@ -19,7 +19,6 @@ caramos_adopt_preinst() {
     file=$DPKG_ROOT$path
     shift
     if [ ! -e "$file" ] && [ ! -L "$file" ]; then
-        caramos_adopt_note_deleted "$path" || return
         return 0
     fi
     caramos_adopt_ask || return
@@ -57,17 +56,6 @@ caramos_adopt_postinst() {
     local file sha256
     file=$DPKG_ROOT$1
     caramos_adopt_sums="$caramos_adopt_sums $1=$2 " # for caramos_adopt_shipped
-    if [ -e "$DPKG_ROOT/var/lib/caramos/deleted$1" ]; then
-        # dpkg has a record of the file from now on, and takes its absence for a person's wish by itself.
-        if [ -f "$file" ] && [ ! -L "$file" ] && ! caramos_fixed "$file"; then
-            sha256=$(caramos_sha256 "$file") || caramos_adopt_unreadable "$1" || return
-            if [ "$sha256" = "$2" ]; then
-                rm -f -- "$file" || return
-                caramos_log "adopt: $1 stays deleted"
-            fi
-        fi
-        caramos_adopt_drop_note "$1" || return # last: after a kill the above needs it again
-    fi
     # After a cut between the unpack and this script, caramos-ota put a copy of the old file at PATH before the login
     # screen (its unfinished.put_back). dpkg took the copy for a person's file and kept it: while nobody has changed
     # it since, the package's file takes its place. Whoever configures the package, apt of a person included.
@@ -132,9 +120,6 @@ caramos_adopt_postrm() {
         else
             caramos_adopt_put_back "$1" || return
         fi
-    fi
-    if [ -e "$DPKG_ROOT/var/lib/caramos/deleted$1" ]; then
-        caramos_adopt_drop_note "$1" || return
     fi
     if [ "$caramos_event" = purge ] && caramos_adopt_alone "$1"; then
         caramos_adopt_forget "$1" || return
@@ -224,38 +209,6 @@ caramos_adopt_installed() {
     '
 }
 
-# caramos_adopt_note_deleted PATH, in the preinst, when nothing is at PATH: note it for the postinst when a person has
-# deleted the file and dpkg cannot tell, because a cut kept it from noting the checksum. dpkg would lay the file down
-# again. The file was there when dpkg has a record of another file of the package: it was configured. Its .dpkg-new or
-# our .caramos-adopt says that the file has yet to come, and --force-confmiss that somebody wants it back.
-caramos_adopt_note_deleted() {
-    local file folder
-    file=$DPKG_ROOT$1
-    case ",$DPKG_FORCE," in
-        *,confmiss,*) return 0 ;;
-    esac
-    if [ -e "$file.dpkg-new" ] || [ -L "$file.dpkg-new" ] || [ -e "$file.caramos-adopt" ]; then
-        return 0
-    fi
-    caramos_adopt_ask || return
-    if [ "$(caramos_adopt_lost "$1")" != lost ]; then
-        return 0
-    fi
-    folder=var/lib/caramos/deleted$(dirname -- "$1") || return
-    # From inside the root: mkdir -p tries every folder of a path that it is given.
-    (cd -- "$DPKG_ROOT/" && mkdir -p -- "$folder") || return
-    : > "$DPKG_ROOT/var/lib/caramos/deleted$1" || return
-}
-
-# caramos_adopt_drop_note PATH: delete the note of caramos_adopt_note_deleted, and the folders that nothing else needs.
-caramos_adopt_drop_note() {
-    local notes
-    notes=$DPKG_ROOT/var/lib/caramos/deleted
-    rm -f -- "$notes$1" || return
-    find "$notes" -depth -type d -empty -delete || return
-    rmdir --ignore-fail-on-non-empty -- "${notes%/*}" || return
-}
-
 # caramos_adopt_ask: read what dpkg records of the configuration files of all packages. Once per script, because
 # dpkg-query reads its whole database each time.
 caramos_adopt_ask() {
@@ -277,20 +230,5 @@ caramos_adopt_recorded() {
             if (package == ENVIRON["DPKG_MAINTSCRIPT_PACKAGE"]) { own = words[1] } else { other = words[1] }
         }
         END { if (own != "") { print "own " own } else if (other != "") { print "other " other } }
-    '
-}
-
-# caramos_adopt_lost PATH, after caramos_adopt_ask: print `lost` when dpkg says `newconffile` of this package's PATH and
-# has a checksum of another file of the package.
-caramos_adopt_lost() {
-    printf '%s\n' "$caramos_adopt_conffiles" | path=$1 awk '
-        !/^ / { own = ($0 == ENVIRON["DPKG_MAINTSCRIPT_PACKAGE"]) }
-        own && index($0, " " ENVIRON["path"] " newconffile") == 1 { lost = 1 }
-        own && / [0-9a-f]+( obsolete)?$/ {
-            count = split($0, words, " ")
-            sum = words[count] == "obsolete" ? words[count - 1] : words[count]
-            if (length(sum) == 32) { others = 1 }
-        }
-        END { if (lost && others) { print "lost" } }
     '
 }

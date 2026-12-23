@@ -863,14 +863,11 @@ class FunctionTests(RootCase):
         self.root.write(CONF, MINE)
         self.assertEqual(self.preinst(), "")
 
-    def lose_the_record(self, path: str, content: str, *, others: bool = True) -> None:
-        """Version 0 of the package put `content` at PATH, and a cut kept dpkg from noting that; with `others` it noted
-        another file of the package."""
+    def lose_the_record(self, path: str, content: str) -> None:
+        """Version 0 of the package put `content` at PATH, and a cut kept dpkg from noting that."""
         self.record(path, content)
         status = self.root.admindir / "status"
         text = re.sub(f"^ {re.escape(path)} .*$", f" {path} newconffile", status.read_text(encoding="utf-8"), flags=re.M)
-        if not others:
-            text = re.sub("^ (/etc/has space) .*$", r" \1 newconffile", text, flags=re.M)
         status.write_text(text, encoding="utf-8")
 
     def installed_postinst(self, text: str | None) -> None:
@@ -928,53 +925,6 @@ class FunctionTests(RootCase):
                 call = f"caramos_adopt_preinst {CONF} {sha256(OLD)}"
                 self.assertEqual(self.sh(call, path=path, event="upgrade"), expected)
                 self.assertEqual((self.root.read(CONF), self.beside(self.root)), (NEW_2, {}))
-
-    def test_deleted_and_without_a_record(self) -> None:
-        note = f"/var/lib/caramos/deleted{CONF}"
-        with_note, without = {note: ""}, {}
-        for name, prepare, force, expected in (
-            ("deleted", lambda: None, "", with_note),
-            ("other options", lambda: None, "depends,confold,confdef", with_note),
-            ("asked for", lambda: None, "depends,confmiss,confdef", without),
-            ("dpkg has not laid it down yet", lambda: self.root.write(f"{CONF}.dpkg-new", NEW), "", without),
-            ("the old one is set aside", lambda: self.root.write(f"{CONF}.caramos-adopt", OLD), "", without),
-        ):
-            with self.subTest(name):
-                self.lose_the_record(CONF, NEW)
-                self.on_disk(CONF).unlink()
-                prepare()
-                code = f"DPKG_FORCE='{force}'\ncaramos_adopt_preinst {CONF} {sha256(NEW)}"
-                self.assertEqual(self.sh(code, event="upgrade"), "")
-                found = {path: text for path, text in self.files().items() if path.startswith("/var/lib/caramos")}
-                self.assertEqual(found, expected)
-                for left in (note, f"{CONF}.dpkg-new", f"{CONF}.caramos-adopt"):
-                    self.on_disk(left).unlink(missing_ok=True)
-        with self.subTest("dpkg has no record of any file: none was laid down"):
-            self.lose_the_record(CONF, NEW, others=False)
-            self.on_disk(CONF).unlink()
-            self.assertEqual(self.preinst(event="upgrade"), "")
-            self.assertFalse(self.on_disk(note).exists())
-
-    def test_the_note_of_a_deleted_file(self) -> None:
-        note = f"/var/lib/caramos/deleted{CONF}"
-        for name, there, left, line in (
-            ("the package's file", NEW, {}, f"adopt: {CONF} stays deleted\n"),
-            ("one that a person made since", MINE, {CONF: MINE}, ""),
-            ("none", None, {}, ""),
-        ):
-            with self.subTest(name):
-                if there is not None:
-                    self.root.write(CONF, there)
-                self.root.write(note, "")
-                self.assertEqual(self.sh(TAKEN_OVER), line)
-                self.assertEqual({path: text for path, text in self.files().items() if path == CONF}, left)
-                self.assertFalse(self.on_disk("/var/lib/caramos").exists())
-                self.on_disk(CONF).unlink(missing_ok=True)
-        with self.subTest("something else is in the folder"):
-            self.root.write("/var/lib/caramos/list", "")
-            self.root.write(note, "")
-            self.sh(TAKEN_OVER)
-            self.assertEqual(sorted(path.name for path in self.on_disk("/var/lib/caramos").iterdir()), ["list"])
 
     def test_owner_stays(self) -> None:
         self.record(CONF, NEW)

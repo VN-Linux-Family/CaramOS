@@ -2,15 +2,17 @@
 
 dpkg gives its version of a configuration file its name, and notes the checksum after that. Cut in between, it never
 notes it: `dpkg --configure -a` finishes the package, and the status says `newconffile` until the package's next version.
-That one then takes the file for a person's and keeps it, and lays one down again that a person had deleted. The preinst
-asks the installed version's postinst for the checksum instead: a file that nobody touched gives way, and one that a
-person edited, deleted, linked away or diverted stays as they left it.
+That one then takes the file for a person's and keeps it. The preinst asks the installed version's postinst for the
+checksum instead: a file that nobody touched gives way, and one that a person edited, linked away or diverted stays as
+they left it. One that a person deleted comes back once: for dpkg it looks the same as one that was never laid down, and
+such a one has to come (test_a_file_that_was_never_laid_down_comes).
 
 All with the real dpkg, and the scripts that the real tools/maintscripts.py composed.
 """
 
 from __future__ import annotations
 
+import hashlib
 import subprocess
 import tempfile
 import unittest
@@ -25,7 +27,6 @@ PAYLOAD = PACKAGE_DIR / "payload"
 PACKAGES = ("caramos-branding", "caramos-settings-cinnamon", "caramos-settings-common", "caramos-settings-xfce")
 OTHER = "/etc/other.conf"
 FIRST, SECOND, THIRD, MINE = "first\n", "second\n", "third\n", "mine\n"
-DELETED = "/var/lib/caramos/deleted"
 
 
 def shipped(top: Path) -> dict[str, bytes]:
@@ -56,7 +57,7 @@ class LostRecordCase(RootCase):
     def assert_clean(self, root: FakeRoot, without_record: Iterable[str] = ()) -> None:
         """dpkg has all of its records again, and nothing of the adoption is left."""
         self.assertEqual(sorted(root.without_record()), sorted(without_record))
-        left = [path for path in root.leftovers() if "caramos-adopt" in path or path.startswith(DELETED[1:])]
+        left = [path for path in root.leftovers() if "caramos-adopt" in path]
         self.assertEqual(left, [])
 
 
@@ -124,8 +125,15 @@ class EveryFileTests(LostRecordCase):
         self.each(lambda root, path: root.write(path, MINE, mode=0o600), check)
 
     def test_deleted(self) -> None:
-        self.each(lambda root, path: (root.base / path.lstrip("/")).unlink(),
-                  lambda root, path: self.assertFalse(self.there(root, path)))
+        """It comes back with the next version, once: dpkg has a record then, and keeps it away when it is deleted again."""
+        def check(root: FakeRoot, path: str) -> None:
+            if root.version == "2":
+                self.assert_new(root, path)
+                (root.base / path.lstrip("/")).unlink()
+            else:
+                self.assertFalse(self.there(root, path))
+
+        self.each(lambda root, path: (root.base / path.lstrip("/")).unlink(), check)
 
     def test_linked_to_nothing(self) -> None:
         def link(root: FakeRoot, path: str) -> None:
@@ -192,7 +200,6 @@ class LostRecordTests(LostRecordCase):
         for name, change, expected in (
             ("untouched", lambda root: None, FIRST),
             ("edited", lambda root: root.write(CONF, MINE), MINE),
-            ("deleted", lambda root: (root.base / CONF.lstrip("/")).unlink(), None),
         ):
             with self.subTest(name):
                 root = self.cut(self.one, CONF)
@@ -208,7 +215,6 @@ class LostRecordTests(LostRecordCase):
         for name, change, before, after in (
             ("untouched", lambda root: None, FIRST, SECOND),
             ("edited", lambda root: root.write(CONF, MINE), MINE, MINE),
-            ("deleted", lambda root: (root.base / CONF.lstrip("/")).unlink(), None, None),
         ):
             for fail_at in ("preinst", "unpack"):
                 with self.subTest(name, fail_at=fail_at):
@@ -218,7 +224,6 @@ class LostRecordTests(LostRecordCase):
                     self.assertNotEqual(result.returncode, 0)
                     self.assertEqual(root.read(CONF) if self.there(root, CONF) else None, before)
                     self.assertEqual(self.beside(root), {})
-                    self.assertFalse(self.there(root, DELETED))
                     self.dpkg(root, "--configure", "-a")
                     self.assertEqual(root.status("p"), "ii")
                     self.dpkg(root, "--install", str(self.two))
@@ -227,31 +232,26 @@ class LostRecordTests(LostRecordCase):
 
     def test_killed_anywhere(self) -> None:
         """A second power cut in the next version, at every command of its scripts, then the install once more."""
-        for name, change, expected in (("untouched", lambda root: None, SECOND),
-                                       ("deleted", lambda root: (root.base / CONF.lstrip("/")).unlink(), None)):
-            for number in range(1, SWEEP_END):
-                with self.subTest(name, kill_at=number):
-                    root = self.cut(self.before, CONF, KEYS)
-                    change(root)
-                    result = root.dpkg(*FakeRoot.UNATTENDED, "--install", str(self.failing), kill_at=number)
-                    if result.returncode != KILLED:
-                        self.assert_succeeded(result)
-                    self.dpkg(root, "--configure", "-a")
-                    self.dpkg(root, "--install", str(self.two))
-                    self.assertEqual(root.read(CONF) if self.there(root, CONF) else None, expected)
-                    self.assertEqual((root.read(KEYS), self.beside(root), self.beside(root, KEYS)),
-                                     ("[a]\nkey='2'\n", {}, {}))
-                    self.assert_clean(root)
+        for number in range(1, SWEEP_END):
+            with self.subTest(kill_at=number):
+                root = self.cut(self.before, CONF, KEYS)
+                result = root.dpkg(*FakeRoot.UNATTENDED, "--install", str(self.failing), kill_at=number)
                 if result.returncode != KILLED:
-                    break
-            self.assertIn(number, range(3, SWEEP_END - 1))
+                    self.assert_succeeded(result)
+                self.dpkg(root, "--configure", "-a")
+                self.dpkg(root, "--install", str(self.two))
+                self.assertEqual((root.read(CONF), root.read(KEYS), self.beside(root), self.beside(root, KEYS)),
+                                 (SECOND, "[a]\nkey='2'\n", {}, {}))
+                self.assert_clean(root)
+            if result.returncode != KILLED:
+                break
+        self.assertIn(number, range(3, SWEEP_END - 1))
 
     def test_the_next_version_is_cut_too(self) -> None:
         """Version 2 loses its record as well; version 3 comes over it."""
         for name, change, expected in (
             ("untouched", lambda root: None, THIRD),
             ("edited", lambda root: root.write(CONF, MINE), MINE),
-            ("deleted", lambda root: (root.base / CONF.lstrip("/")).unlink(), None),
         ):
             with self.subTest(name):
                 root = self.cut(self.one, CONF)
@@ -262,7 +262,7 @@ class LostRecordTests(LostRecordCase):
                 self.dpkg(root, "--configure", "-a")
                 self.assertEqual(root.without_record(), [CONF])
                 self.assertEqual(root.read(CONF) if self.there(root, CONF) else None,
-                                 {"untouched": SECOND, "edited": MINE, "deleted": None}[name])
+                                 {"untouched": SECOND, "edited": MINE}[name])
                 self.dpkg(root, "--install", str(self.three))
                 self.assertEqual(root.read(CONF) if self.there(root, CONF) else None, expected)
                 self.assert_clean(root)
@@ -289,20 +289,25 @@ class LostRecordTests(LostRecordCase):
             self.dpkg(root, "--install", str(self.two))
             self.assertEqual((root.read(CONF), root.read(OTHER)), (SECOND, "same\n"))
 
-    def test_a_missing_file_that_was_asked_for_comes(self) -> None:
-        """--force-confmiss: caramos-convert repairs a computer with it."""
-        for deb, content in ((self.one, FIRST), (self.two, SECOND)):
-            with self.subTest(content):
-                root = self.cut(self.one, CONF)
-                (root.base / CONF.lstrip("/")).unlink()
-                self.dpkg(root, "--force-confmiss", "--install", str(deb))
-                self.assertEqual(root.read(CONF), content)
+    def test_the_first_configure_is_cut_and_the_next_unpack_fails(self) -> None:
+        """dpkg has noted one file, the others were never laid down, and the failed unpack takes their .dpkg-new away."""
+        for between in (False, True):
+            with self.subTest(configured_between=between):
+                root = self.new_root()
+                root.cut_before_the_record(self.one, OTHER)
+                status = root.admindir / "status"
+                noted = f" {OTHER} {hashlib.md5(b'same\n').hexdigest()}"
+                status.write_text(status.read_text(encoding="utf-8").replace(f" {OTHER} newconffile", noted), encoding="utf-8")
+                self.assertNotEqual(root.dpkg("--install", str(self.failing), fail_at="unpack").returncode, 0)
+                if between:
+                    self.dpkg(root, "--configure", "-a")
+                self.dpkg(root, "--install", str(self.two))
+                self.assertEqual((root.read(CONF), root.read(KEYS)), (SECOND, "[a]\nkey='2'\n"))
                 self.assert_clean(root)
 
     def test_removed_and_installed_again(self) -> None:
         for name, change, expected in (
             ("edited", lambda root: root.write(CONF, MINE), MINE),
-            ("deleted", lambda root: (root.base / CONF.lstrip("/")).unlink(), None),
         ):
             with self.subTest(name):
                 root = self.cut(self.one, CONF)
@@ -311,14 +316,6 @@ class LostRecordTests(LostRecordCase):
                 self.dpkg(root, "--install", str(self.two))
                 self.assertEqual(root.read(CONF) if self.there(root, CONF) else None, expected)
                 self.assert_clean(root)
-
-    def test_purged_and_installed_again(self) -> None:
-        root = self.cut(self.one, CONF)
-        (root.base / CONF.lstrip("/")).unlink()
-        root.purge("p")
-        self.assertFalse(self.there(root, "/var/lib/caramos"))
-        self.dpkg(root, "--install", str(self.two))
-        self.assertEqual(root.read(CONF), SECOND)
 
 
 class BuiltPackageTests(LostRecordCase):

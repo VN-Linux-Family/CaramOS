@@ -70,6 +70,8 @@ class Element:
 class State:
     clicked_install: bool = False
     typed_password: bool = False
+    clicked_label: str = ""
+    worked: bool = False  # a progress bar was seen after the click
 
 
 def _label(element: Element) -> str:
@@ -111,6 +113,10 @@ def next_action(elements: list[Element], state: State, have_password: bool) -> t
             if _label(e) in INSTALL_LABELS:
                 return "click", e
         return "wait", None
+    # gdebi has no last page: its button can be pressed again, and says "Reinstall Package" when it did not before.
+    again = [_label(e) for e in buttons if _label(e) in INSTALL_LABELS]
+    if again and (state.worked or again[0] != state.clicked_label) and state.clicked_label:
+        return "done", None
     if any(_label(e) in END_LABELS for e in buttons) and not any(_label(e) in INSTALL_LABELS for e in buttons):
         return "done", None
     # Captain's page after a successful install has no button at all. While it works, its first page stays there, grey,
@@ -307,6 +313,7 @@ def open_deb(source: str, out: Path, password: str | None, timeout: int) -> int:
             picture = out / f"{shot:02d}-page.png"
             _picture(picture)
             record["pages"].append({"picture": picture.name, "texts": texts})
+        state.worked |= state.clicked_install and any(e.role == "progress bar" and e.showing for e in elements)
         what, element = next_action(elements, state, password is not None)
         if what == "password":
             _type_password(Atspi, element, password)
@@ -315,6 +322,7 @@ def open_deb(source: str, out: Path, password: str | None, timeout: int) -> int:
             label = _label(element)
             if label in INSTALL_LABELS:
                 state.clicked_install = True
+                state.clicked_label = label
             _press(Atspi, element)
         # Twice in a row: between two of its windows a program can look finished.
         if what == "done" and finished:

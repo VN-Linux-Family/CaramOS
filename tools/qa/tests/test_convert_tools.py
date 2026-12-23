@@ -568,6 +568,20 @@ class DriveTest(unittest.TestCase):
         hidden = [self.E("push button", "Install Package", showing=False)]
         self.assertEqual(drive.next_action(hidden, drive.State(), False), ("wait", None))
 
+    def test_gdebi_ends_on_its_first_page(self) -> None:
+        """Mint 22's gdebi has no last page: after the install its button says "Reinstall Package"."""
+
+        state = drive.State(clicked_install=True, typed_password=True, clicked_label="install package")
+        grey = [self.E("frame", "caramos-convert", sensitive=False), self.E("push button", "Install Package", sensitive=False)]
+        self.assertEqual(drive.next_action(grey, state, True), ("wait", None))
+        after = [self.E("frame", "caramos-convert"), self.E("push button", "Reinstall Package")]
+        self.assertEqual(drive.next_action(after, state, True), ("done", None))
+        # Opened with the package installed already, the button is the same before and after: only the work tells.
+        state.clicked_label = "reinstall package"
+        self.assertEqual(drive.next_action(after, state, True), ("wait", None))
+        state.worked = True
+        self.assertEqual(drive.next_action(after, state, True), ("done", None))
+
     def test_program_of(self) -> None:
         self.assertEqual(drive.program_of("captain.desktop\n"), "captain")
         self.assertEqual(drive.program_of("gdebi.desktop"), "gdebi")

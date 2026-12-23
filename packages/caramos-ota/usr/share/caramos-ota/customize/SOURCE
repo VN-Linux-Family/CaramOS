@@ -1,3 +1,4 @@
 repository https://github.com/VN-Linux-Family/caramos-looks
 commit 411c44f5f8c0ab2941c68a0bd4de2ef3d795fb44
 version v0.4.0
+changed engine.py and xfce.py after that commit (CaramOS's Xfce defaults in two folders since 1.7.0); caramos-looks gets the same change, and the next sync writes this file again

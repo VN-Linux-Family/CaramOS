@@ -3,7 +3,11 @@
 
 import sys
 
-from caramos_business.server import main
+# Python takes a .pyc that a full drive cut short for a whole one, and every later start would end there
+# ("marshal data too short"). Root's programs write none (tests/test_byte_code.py).
+sys.dont_write_bytecode = True
+
+from caramos_business.server import main  # noqa: E402
 
 if __name__ == "__main__":
     sys.exit(main())

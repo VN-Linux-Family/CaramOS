@@ -16,6 +16,7 @@ on:
       - 'packages/caramos-artwork/**'
       - 'tools/build/**'
       - '.github/workflows/desktop-piuparts.yml'
+      - '.github/actions/artwork-deb/**'
       # What the run reads besides: Mint's archive key (piuparts-base.sh) and the scripts the build steps call.
       - 'tools/qa/keys/**'
       - '.github/scripts/launchpad-like-build.sh'
@@ -30,6 +31,7 @@ on:
       - 'packages/caramos-artwork/**'
       - 'tools/build/**'
       - '.github/workflows/desktop-piuparts.yml'
+      - '.github/actions/artwork-deb/**'
       # What the run reads besides: Mint's archive key (piuparts-base.sh) and the scripts the build steps call.
       - 'tools/qa/keys/**'
       - '.github/scripts/launchpad-like-build.sh'
@@ -58,7 +60,6 @@ jobs:
         run: |
           echo "REPO=${RUNNER_TEMP}/caramos-local" >> "${GITHUB_ENV}"
           echo "BASES=${RUNNER_TEMP}/piuparts-bases" >> "${GITHUB_ENV}"
-          echo "ARTWORK=${RUNNER_TEMP}/caramos-artwork" >> "${GITHUB_ENV}"
       - uses: actions/checkout@v7
         with:
           # Some caramos-ota tests read config/ and the App Center submodule, as in the ISO build.
@@ -93,56 +94,12 @@ jobs:
           test "$(ls "$d/out"/*.deb | wc -l)" = 6
           test "$(ls "$d/out"/*_"${version}"_all.deb | wc -l)" = 6
           echo "out=$d/out" >> "${GITHUB_OUTPUT}"
-      - name: What goes into the caramos-artwork .deb
-        id: artwork-inputs
-        # debian/ (but content-history, which only the release tooling reads), files/, the tarballs of vendor/, the build
-        # script and .gitattributes (`git archive` obeys it), as git's tree of the commit under test lists them: the
-        # mode, the object id (for a link, its target) and the path of each file. hashFiles() would not do: it reads no
-        # modes and skips a link whose target is missing in the checkout, as the six Lotus tray links of files/ are
-        # (they point at fcitx5-lotus's icons). The
-        # .deb is built from `git archive` of the same commit, so the key changes with everything that goes into it, and
-        # with nothing else.
-        run: |
-          git ls-tree -r --full-tree HEAD -- .gitattributes packages/caramos-artwork .github/scripts/launchpad-like-build.sh |
-            grep -E $'\t''(\.gitattributes$|packages/caramos-artwork/(debian/|files/|vendor/[^/]+\.tar\.xz$)|\.github/scripts/launchpad-like-build\.sh$)' |
-            grep -vF $'\t''packages/caramos-artwork/debian/content-history' > "${RUNNER_TEMP}/artwork-inputs.txt"
-          wc -l < "${RUNNER_TEMP}/artwork-inputs.txt"
-          grep -qF $'\t''packages/caramos-artwork/debian/changelog' "${RUNNER_TEMP}/artwork-inputs.txt"
-          echo "key=caramos-artwork-deb-$(sha256sum < "${RUNNER_TEMP}/artwork-inputs.txt" | cut -d' ' -f1)" >> "${GITHUB_OUTPUT}"
-      - name: Restore the caramos-artwork .deb of these inputs
+      - name: caramos-artwork .deb of this commit, from the cache or built (5 to 20 minutes)
         id: artwork
-        uses: actions/cache/restore@v5
-        with:
-          path: ${{ runner.temp }}/caramos-artwork
-          # No restore-keys: only a .deb of exactly these inputs may be used.
-          key: ${{ steps.artwork-inputs.outputs.key }}
-      - name: caramos-artwork .deb, built like Launchpad (5 to 20 minutes; artwork.yml runs lintian and its tests)
-        if: steps.artwork.outputs.cache-hit != 'true'
-        run: |
-          d=$(mktemp -d)
-          git archive HEAD packages/caramos-artwork | tar -x -C "$d"
-          .github/scripts/launchpad-like-build.sh "$d" caramos-artwork "${ARTWORK}"
-          cp "${RUNNER_TEMP}/artwork-inputs.txt" "${ARTWORK}/inputs.txt"
-          ls -l "${ARTWORK}"
-      - name: The caramos-artwork .deb is the one of this commit
-        # Also after a cache hit: the list it was built from is this commit's, and so is its version.
-        run: |
-          cmp "${RUNNER_TEMP}/artwork-inputs.txt" "${ARTWORK}/inputs.txt"
-          version=$(dpkg-parsechangelog -l packages/caramos-artwork/debian/changelog -S Version)
-          debs=("${ARTWORK}"/*.deb)
-          test "${#debs[@]}" = 1
-          test "${debs[0]}" = "${ARTWORK}/caramos-artwork_${version}_all.deb"
-          test "$(dpkg-deb -f "${debs[0]}" Package Version)" = "$(printf 'Package: caramos-artwork\nVersion: %s' "${version}")"
-          echo "caramos-artwork ${version}, cache hit: ${{ steps.artwork.outputs.cache-hit == 'true' }}"
-      - name: Save the caramos-artwork .deb
-        # The key names its inputs, so a saved .deb is never stale; a pull request that changes the package keeps its
-        # own until it merges, every other run reads the branch's.
-        if: steps.artwork.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: ${{ runner.temp }}/caramos-artwork
-          key: ${{ steps.artwork-inputs.outputs.key }}
+        uses: ./.github/actions/artwork-deb
       - name: Local repository of caramos-ota, the six caramos-desktop packages and caramos-artwork
+        env:
+          ARTWORK: ${{ steps.artwork.outputs.dir }}
         run: |
           python3 -I tools/build/local_repo.py write "${REPO}" packages/caramos-ota/dist-testkit/caramos-ota_*.deb \
             "${{ steps.desktop.outputs.out }}"/*.deb "${ARTWORK}"/*.deb
@@ -198,6 +155,8 @@ jobs:
         # apt-get -s install of each metapackage in the plain base (noble, Mint and Lotus sources, Mint's pins), with the
         # local repository and its pin added: exit 0, caramos-ota and caramos-artwork of this run from the local
         # repository, and no loop.
+        env:
+          ARTWORK: ${{ steps.artwork.outputs.dir }}
         run: |
           version=$(dpkg-deb -f packages/caramos-ota/dist-testkit/caramos-ota_*.deb Version)
           artwork=$(dpkg-deb -f "${ARTWORK}"/caramos-artwork_*.deb Version)

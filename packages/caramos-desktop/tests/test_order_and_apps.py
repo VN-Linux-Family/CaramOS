@@ -31,7 +31,7 @@ FRONTENDS = (
     "im-config",
 )
 # Where the apps of 20261012120000, 20261117100100 and 20261124130000 come from (they have no list in config/).
-EXTRA_APPS = ("hw-probe", "xclip", "fastfetch")
+EXTRA_APPS = ("hw-probe", "xclip", "fastfetch", "copyq-plugins")
 # The same for Xfce: CaramOS Looks' "Hot corner" shows every window with it. In 1.6.0 only xfce4-caramos-plugin
 # recommends it.
 XFCE_EXTRA_APPS = ("xfdashboard",)

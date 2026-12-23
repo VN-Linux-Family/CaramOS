@@ -177,11 +177,11 @@ class MigrationContext:
                 self.log(f"would write version metadata: {path}")
             return
         changed = write_version_metadata(version)
-        if not changed:
+        for path in changed:
+            self.log(f"updated version metadata: {path}")
+        # Nothing written is not always up to date: the writer leaves out a file that cannot be changed, with a warning.
+        if not changed and not write_version_metadata(version, dry_run=True):
             self.log(f"version metadata already up to date: {version}")
-        else:
-            for path in changed:
-                self.log(f"updated version metadata: {path}")
         self.release_values = {
             "NAME": "CaramOS",
             "VERSION": version,

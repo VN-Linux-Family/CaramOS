@@ -560,7 +560,7 @@ class IdentityTests(IdentityCase):
         for name, text in mine.items():
             path = TARGETS[name]
             self.assertEqual(root.read(f"{path}.dpkg-old"), text)
-            self.assertIn(f"identity: {path} was a person's own text, it stays as {path}.dpkg-old", result.stdout)
+            self.assertIn(f"identity: a person's own text in {path}, a copy is kept as {path}.dpkg-old", result.stdout)
             self.assertFalse(os.path.lexists(root.base / f"{path}.distrib.dpkg-old".lstrip("/")))
         self.assert_caramos(root)
         self.assert_originals(root)
@@ -607,7 +607,7 @@ class IdentityTests(IdentityCase):
         for name in ("issue.dpkg-old", "issue.distrib.dpkg-old"):
             root.write(f"/etc/{name}", f"older, {name}\n")
         result = self.ok(root.dpkg("--install", str(self.branding)))
-        self.assertIn("identity: /etc/issue was a person's own text, it stays as /etc/issue.1.dpkg-old", result.stdout)
+        self.assertIn("identity: a person's own text in /etc/issue, a copy is kept as /etc/issue.1.dpkg-old", result.stdout)
         self.assertEqual(root.read("/etc/issue.1.dpkg-old"), "Phòng máy C \\n \\l\n")
         self.assertEqual({root.read(f"/etc/{name}") for name in self.kept(root)},
                          {"older, issue.dpkg-old\n", "older, issue.distrib.dpkg-old\n", "Phòng máy C \\n \\l\n"})
@@ -622,11 +622,26 @@ class IdentityTests(IdentityCase):
         subprocess.run(divert, check=True, capture_output=True, env=root.env())
         result = self.ok(root.dpkg("--install", str(self.branding)))
         self.assertIn("identity: direct, ", result.stdout)
-        self.assertIn("identity: /etc/issue was a person's own text, it stays as /etc/issue.dpkg-old", result.stdout)
+        self.assertIn("identity: a person's own text in /etc/issue, a copy is kept as /etc/issue.dpkg-old", result.stdout)
         self.assertEqual(root.read("/etc/issue"), self.contents["Cinnamon"]["issue"])
         self.assertEqual(root.read("/etc/issue.dpkg-old"), "Phòng máy 3 \\n \\l\n")
         self.assertEqual((root.base / "etc/issue.dpkg-old").stat().st_nlink, 1)
         self.assertEqual(root.diversions()["/usr/lib/os-release"], ("/usr/lib/os-release.admin", "LOCAL"))
+
+    def test_persons_login_text_in_a_path_left_alone(self) -> None:
+        # An administrator's own diversion of /etc/issue: our link does not come there and the text stays in use, so the
+        # log must not say that it is gone. The copy is made all the same: with a diversion of /usr/lib/os-release too,
+        # caramos-ota's direct mode writes over /etc/issue in place.
+        root = self.root()
+        text = "Phòng máy 5 \\n \\l\n"
+        divert = ["dpkg-divert", f"--admindir={root.admindir}", f"--instdir={root.base}", "--local", "--no-rename"]
+        divert += ["--divert", "/etc/issue.admin", "--add", "/etc/issue"]
+        subprocess.run(divert, check=True, capture_output=True, env=root.env())
+        root.write("/etc/issue", text)
+        result = self.ok(root.dpkg("--install", str(self.branding)))
+        self.assertIn("identity: a person's own text in /etc/issue, a copy is kept as /etc/issue.dpkg-old", result.stdout)
+        self.assertFalse((root.base / "etc/issue").is_symlink())
+        self.assertEqual([root.read(path) for path in ("/etc/issue", "/etc/issue.dpkg-old")], [text, text])
 
     def test_mint_text_of_the_version_before(self) -> None:
         # base-files updated in the same dpkg run: what the preinst copied is no longer what dpkg records.

@@ -24,9 +24,10 @@ Cảm ơn bạn đã quan tâm đến CaramOS! Tài liệu này nói CaramOS đ�
 ## CaramOS là các gói
 
 Từ bản 1.7.0, mọi thứ CaramOS thêm vào Linux Mint nằm trong các gói `.deb`: mặc định của tài khoản mới, panel,
-bộ gõ, tên hệ thống, màn hình khởi động, hình nền, icon, font, theme. Máy Linux Mint 22 cài gói `caramos-desktop-cinnamon`
-hay `caramos-desktop-xfce` là thành CaramOS (gói `caramos-convert` lo việc này cho người dùng). Một bản cập nhật của gói tới máy đang dùng qua OTA, giống như
-nó vào ISO mới. Vì vậy sửa ở gói là đủ, không phải viết lại thay đổi ở chỗ khác.
+bộ gõ, tên hệ thống, màn hình khởi động, hình nền, icon, font, theme. Máy Linux Mint 22 cài gói
+`caramos-desktop-cinnamon` hay `caramos-desktop-xfce` là thành CaramOS (gói `caramos-convert` lo việc này cho người
+dùng). Một bản cập nhật của gói tới máy đang dùng qua OTA, giống như nó vào ISO mới. Vì vậy sửa ở gói là đủ, không
+phải viết lại thay đổi ở chỗ khác.
 
 ISO vẫn được dựng bằng cách remaster ISO của Linux Mint, nhưng bước tùy biến bây giờ là cài các gói đó:
 
@@ -44,12 +45,12 @@ Các gói:
 
 | Gói | Thư mục nguồn | Có gì |
 |---|---|---|
-| `caramos-desktop-cinnamon`, `caramos-desktop-xfce` | `packages/caramos-desktop/` | Metapackage: kéo các gói dưới đây, và khuyên dùng các ứng dụng có sẵn trong ISO |
+| `caramos-desktop-cinnamon`, `caramos-desktop-xfce` | `packages/caramos-desktop/` | Metapackage: cài kèm các gói dưới đây và các ứng dụng có sẵn trong ISO |
 | `caramos-settings-common` | `packages/caramos-desktop/` | Những gì hai bản dùng chung: mặc định của tài khoản, bộ gõ, dịch vụ, Firefox, menu |
 | `caramos-settings-cinnamon`, `caramos-settings-xfce` | `packages/caramos-desktop/` | Mặc định riêng của Cinnamon và của Xfce: panel, menu Start, phím tắt |
-| `caramos-branding` | `packages/caramos-desktop/` | Tên hệ thống, menu khởi động, màn hình khởi động, màn hình đăng nhập, logo, hình nền |
+| `caramos-branding` | `packages/caramos-desktop/` | Tên hệ thống, menu khởi động, màn hình đăng nhập, logo, hình nền; chọn màn hình khởi động nào được dùng |
 | `caramos-artwork` | `packages/caramos-artwork/` | Icon Tela, font Be Vietnam Pro, con trỏ, theme. Có số phiên bản riêng |
-| `caramos-ota` | `packages/caramos-ota/` | Trung tâm cập nhật, Control Center, Kiểm tra driver, Góp ý & hỗ trợ, và migration cho máy 1.x |
+| `caramos-ota` | `packages/caramos-ota/` | Trung tâm cập nhật, Control Center, Kiểm tra driver, Góp ý & hỗ trợ, màn hình khởi động đang dùng (`caramos-khe`), và migration cho máy 1.x |
 | `xfce4-caramos-plugin` | `packages/xfce4-caramos-plugin/` | Các plugin Xfce của CaramOS |
 
 App Center là repo riêng
@@ -67,13 +68,25 @@ Landing page nằm ở repo riêng [VN-Linux-Family/caramos-landing](https://git
 | Bạn muốn | Sửa ở | Rồi chạy |
 |---|---|---|
 | Đổi một mặc định, theme, panel hay một tệp hệ thống | `packages/caramos-desktop/`. README của thư mục đó, mục "How content gets into a package", nói tệp nào đặt ở đâu | `make -C packages/caramos-desktop test`, rồi `make quick` |
-| Thêm một ứng dụng vào ISO | `10-apps.recommends` của metapackage: `packages/caramos-desktop/debian/caramos-desktop-cinnamon.d/` hoặc `caramos-desktop-xfce.d/` | `make quick` |
+| Thêm một ứng dụng có sẵn, trên ISO mới và cả [máy đang dùng](#thêm-một-ứng-dụng-có-sẵn) | `10-apps.recommends` của metapackage: `packages/caramos-desktop/debian/caramos-desktop-cinnamon.d/` hoặc `caramos-desktop-xfce.d/` | `make quick` |
 | Đổi icon, font, theme, con trỏ | `packages/caramos-artwork/` | `make quick` |
-| Sửa trình cài đặt hay phiên chạy thử từ USB | `config/includes.chroot/` hoặc một hook trong `config/hooks/live/`, kèm một dòng lý do trong `tools/build/image-files.tsv` | `make overlay && make repack`; sửa hook thì `make quick` |
-| Đưa thay đổi tới máy đang dùng 1.x, tới khi bàn giao đạt 100% | thêm một migration ([bên dưới](#máy-đang-dùng-1x-và-migration)) | test của caramos-ota |
+| Sửa trình cài đặt hay phiên chạy thử từ USB | `config/includes.chroot/` hoặc một hook trong `config/hooks/live/`, kèm một dòng lý do trong `tools/build/image-files.tsv` | `make overlay && make repack`; lần đầu, hay sửa hook, thì `make quick` |
+| Đưa thay đổi tới máy đang dùng 1.x, từ 1.7.0 tới khi bàn giao đạt 100% | thêm một migration ([bên dưới](#máy-đang-dùng-1x-và-migration)) | test của caramos-ota |
 
 Gói nào cũng có README riêng: đọc nó trước khi sửa. `tools/build/tests/test_image_files.py` báo đỏ khi
 `config/` có một tệp mà `image-files.tsv` không ghi lý do: tệp mà máy đã cài cũng cần thì phải vào gói.
+Chạy test đó:
+
+```bash
+python3 -B -m unittest discover -s tools/build/tests -t tools/build -p test_image_files.py
+```
+
+### Thêm một ứng dụng có sẵn
+
+Một dòng mới trong `10-apps.recommends` không chỉ đổi ISO. Máy đang chạy bằng gói cũng tự cài ứng dụng đó khi nhận bản
+CaramOS có dòng này, nên chỉ thêm thứ mà hầu hết mọi người đều cần. Ai gỡ ứng dụng đó đi thì các bản sau không cài lại.
+Máy 1.x thì khác: lúc bàn giao sang gói, máy không cài thêm ứng dụng nào trong danh sách, và sau đó chỉ nhận những dòng
+mới thêm về sau.
 
 ---
 
@@ -183,7 +196,7 @@ Lệnh `make -C packages/xfce4-caramos-plugin deb` vẫn chạy trên máy mình
 | Bạn sửa gì | Chạy gì |
 |---|---|
 | Một gói (`packages/caramos-desktop`, `caramos-artwork`, `caramos-ota`...) | `make quick` |
-| Một tệp trong `config/includes.chroot/` | `make overlay && make repack` |
+| Một tệp trong `config/includes.chroot/` | lần đầu `make quick`; các lần sau, khi `build/` vẫn còn, chỉ cần `make overlay && make repack` |
 | Một hook | `make quick` |
 | Menu khởi động của USB | lần đầu `make quick`; các lần sau, khi `build/` vẫn còn, chỉ cần `make boot-only && make iso-only` |
 | Số phiên bản | `make release VERSION=x.y.z`, theo [docs/release-version-tracking.md](docs/release-version-tracking.md) |
@@ -194,7 +207,8 @@ Thường mất vài phút. Lần đầu lâu hơn: phải giải nén ISO Mint,
 chạy test của các gói, nên chạy test đó riêng trước khi mở PR.
 
 `make overlay` chỉ chép những gì có trong `config/includes.chroot/`. Sửa một tệp của gói rồi chạy `make overlay`
-thì ISO không đổi gì.
+thì ISO không đổi gì. Lệnh này cũng không xóa gì: xóa hay đổi tên một tệp ở đó thì chạy `make clean-work` rồi
+`make quick`, nếu không ISO vẫn còn tệp cũ.
 
 Bị ngắt giữa chừng (Ctrl+C, mất điện), `make repack` sẽ từ chối đóng ISO từ work tree dở dang. Chạy lại
 `make quick`; nếu bản dựng bảo chạy `make clean-work` thì làm theo, cache của ISO Mint vẫn được giữ.

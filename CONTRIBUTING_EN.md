@@ -48,9 +48,9 @@ The packages:
 | `caramos-desktop-cinnamon`, `caramos-desktop-xfce` | `packages/caramos-desktop/` | Metapackages: pull in the packages below and recommend the apps that come with the ISO |
 | `caramos-settings-common` | `packages/caramos-desktop/` | What both editions share: account defaults, input method, services, Firefox, the menu |
 | `caramos-settings-cinnamon`, `caramos-settings-xfce` | `packages/caramos-desktop/` | Each desktop's own defaults: panel, Start menu, shortcuts |
-| `caramos-branding` | `packages/caramos-desktop/` | System name, boot menu and boot screen, login screen, logos, wallpapers |
+| `caramos-branding` | `packages/caramos-desktop/` | System name, boot menu, login screen, logos, wallpapers; which boot screen is used |
 | `caramos-artwork` | `packages/caramos-artwork/` | Tela icons, Be Vietnam Pro, the pointer, the theme; versioned on its own |
-| `caramos-ota` | `packages/caramos-ota/` | Update Center, Control Center, Driver Check, Feedback & Help, and the migrations for 1.x computers |
+| `caramos-ota` | `packages/caramos-ota/` | Update Center, Control Center, Driver Check, Feedback & Help, the boot screen in use (`caramos-khe`), and the migrations for 1.x computers |
 | `xfce4-caramos-plugin` | `packages/xfce4-caramos-plugin/` | CaramOS's Xfce panel plugins |
 
 The App Center has its own repository,
@@ -68,14 +68,25 @@ The landing page lives in [VN-Linux-Family/caramos-landing](https://github.com/V
 | You want to | Change | Then run |
 |---|---|---|
 | change a default, the theme, the panel or a system file | `packages/caramos-desktop/`; its README, "How content gets into a package", says where each kind of file goes | `make -C packages/caramos-desktop test`, then `make quick` |
-| add an app to the ISO | the edition metapackage's `10-apps.recommends`, in `packages/caramos-desktop/debian/caramos-desktop-cinnamon.d/` or `caramos-desktop-xfce.d/` | `make quick` |
+| add a default app, on the next ISO and also on [computers in use](#adding-a-default-app) | the edition metapackage's `10-apps.recommends`, in `packages/caramos-desktop/debian/caramos-desktop-cinnamon.d/` or `caramos-desktop-xfce.d/` | `make quick` |
 | change icons, fonts, the theme or the pointer | `packages/caramos-artwork/` | `make quick` |
-| change the installer or the live session | `config/includes.chroot/` or a hook in `config/hooks/live/`, with a row in `tools/build/image-files.tsv` that says why | `make overlay && make repack`; `make quick` for a hook |
-| reach computers still on 1.x, until the handover is at 100% | a migration as well ([below](#computers-still-on-1x-and-migrations)) | caramos-ota's tests |
+| change the installer or the live session | `config/includes.chroot/` or a hook in `config/hooks/live/`, with a row in `tools/build/image-files.tsv` that says why | `make overlay && make repack`; `make quick` the first time, and for a hook |
+| reach computers still on 1.x, from 1.7.0 until the handover is at 100% | a migration as well ([below](#computers-still-on-1x-and-migrations)) | caramos-ota's tests |
 
 Each package has a README; read it before changing the package. `tools/build/tests/test_image_files.py` fails when
 `config/` holds a file without a reason in `image-files.tsv`: anything an installed computer needs as well belongs in
-a package.
+a package. To run that test:
+
+```bash
+python3 -B -m unittest discover -s tools/build/tests -t tools/build -p test_image_files.py
+```
+
+### Adding a default app
+
+A new line in `10-apps.recommends` changes more than the ISO. Computers that run on the packages install the app too,
+when they get the CaramOS release that has the line, so add only what nearly everybody needs. If somebody removes the
+app, later releases leave it off. Computers on 1.x differ: the handover to the packages installs none of the apps on
+the list, and afterwards they get only the lines added later.
 
 ---
 
@@ -187,7 +198,7 @@ keep a work tree:
 | You changed | Run |
 |---|---|
 | a package (`packages/caramos-desktop`, `caramos-artwork`, `caramos-ota`...) | `make quick` |
-| a file under `config/includes.chroot/` | `make overlay && make repack` |
+| a file under `config/includes.chroot/` | `make quick` the first time; while its `build/` is there, `make overlay && make repack` |
 | a hook | `make quick` |
 | the USB boot menu | `make quick` the first time; while its `build/` is there, `make boot-only && make iso-only` |
 | the version | `make release VERSION=x.y.z`, following [docs/release-version-tracking.md](docs/release-version-tracking.md) |
@@ -199,7 +210,8 @@ unpacked, and `caramos-artwork` needs 5 to 20 minutes to build. Its `.deb` is ke
 before you open a pull request.
 
 `make overlay` only copies what is in `config/includes.chroot/`. After a change in a package it changes nothing in
-the ISO.
+the ISO. It deletes nothing either: after removing or renaming a file there, run `make clean-work` and then
+`make quick`, or the ISO keeps the old file.
 
 When a build is cut short (Ctrl+C, a power cut), `make repack` refuses to pack the half-done work tree. Run
 `make quick` again; if the build asks for `make clean-work`, do that. The cache of Mint's ISO is kept.

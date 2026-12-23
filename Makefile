@@ -6,7 +6,8 @@
 SUDO := sudo --preserve-env=MINT_EDITION,CARAMOS_TEST_N,CARAMOS_ARTWORK_DEB,CARAMOS_NOCHECK,CARAMOS_ISO_ANY
 
 # Một bản phát hành qua đủ các bước kiểm tra. build.sh --release cũng từ chối, nhưng lúc đó số phiên bản đã được ghi vào
-# cây mã nguồn; nên make hỏi trước khi ghi.
+# cây mã nguồn; nên make hỏi trước khi ghi. make không thấy tệp .env mà Docker Compose đọc, nên docker-release đặt hai biến
+# này thành rỗng: giá trị đã đặt, kể cả rỗng, được dùng thay cho giá trị trong .env.
 RELEASE_CHECK := test -z "$(CARAMOS_NOCHECK)$(CARAMOS_ISO_ANY)" || { echo "Bản phát hành phải qua đủ các bước kiểm tra. Hãy bỏ hai biến này rồi chạy lại: unset CARAMOS_NOCHECK CARAMOS_ISO_ANY" >&2; exit 2; }
 
 build:
@@ -88,8 +89,9 @@ help:
 	@echo "  make clean-cache          — Xoá cache extract/work tree"
 	@echo "  make debug-iso            — In trạng thái boot menu/Plymouth để debug"
 	@echo ""
-	@echo "Sửa một gói trong packages/ (mặc định, panel, theme, ứng dụng của ISO): make quick"
-	@echo "Chỉ sửa một tệp trong config/includes.chroot (phiên chạy thử, trình cài đặt): make overlay rồi make repack"
+	@echo "Sửa một gói trong packages/ (mặc định, panel, theme, ứng dụng có sẵn): make quick"
+	@echo "Ứng dụng thêm vào danh sách có sẵn cũng được cài trên máy đang chạy bằng gói, ở lần cập nhật sau"
+	@echo "Chỉ sửa một tệp trong config/includes.chroot (phiên chạy thử, trình cài đặt): make overlay rồi make repack; lần đầu thì make quick"
 	@echo ""
 	@echo "--- Docker Build (Mọi distro/macOS/Windows) ---"
 	@echo "  make docker-build         — Dev build trong Docker"
@@ -113,7 +115,7 @@ docker-release:
 	@echo "CaramOS Build — Docker Release $(VERSION) (xz, nhỏ)"
 	$(MAKE) -C packages/caramos-ota prepare-release VERSION='$(VERSION)'
 	$(MAKE) -C packages/caramos-ota check-release VERSION='$(VERSION)'
-	docker compose run --rm builder $(SUDO) ./build.sh --release $(ISO)
+	CARAMOS_NOCHECK= CARAMOS_ISO_ANY= docker compose run --rm builder $(SUDO) ./build.sh --release $(ISO)
 
 docker-clean:
 	@echo "CaramOS Build — Docker Clean dọn dẹp"

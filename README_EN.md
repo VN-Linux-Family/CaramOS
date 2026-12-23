@@ -520,8 +520,9 @@ Common `make` targets:
 
 After a change in a package, `make quick`. The first run takes longer, since `caramos-artwork` needs 5 to 20 minutes
 to build; its `.deb` is then kept until its sources change. After a change to a file of the live session or the
-installer under `config/includes.chroot/`, `make overlay && make repack` is the short way; `make overlay` leaves the
-packages alone.
+installer under `config/includes.chroot/`, `make overlay && make repack` is the short way once `make quick` has
+made the work tree; `make overlay` leaves the packages alone. It deletes nothing, so after removing or renaming a file
+there, run `make clean-work` and then `make quick`.
 
 ### Releasing
 
@@ -553,7 +554,15 @@ before tagging CaramOS.
 ### Contributing
 
 We welcome contributions! See [CONTRIBUTING_EN.md](CONTRIBUTING_EN.md) for where a change goes,
-how to build and test it, and the contribution workflow.
+how to build and test it, and the contribution workflow. In short:
+
+| You want to | Change |
+|---|---|
+| change a default, the theme, the panel or a system file | `packages/caramos-desktop/`; its README, "How content gets into a package", says where each kind of file goes |
+| add a default app: on the next ISO, and installed on computers that run on the packages at their next update | the metapackage's `10-apps.recommends`, in `packages/caramos-desktop/debian/caramos-desktop-*.d/` |
+| change icons, fonts, the theme or the pointer | `packages/caramos-artwork/` |
+| change the installer or the live session | `config/includes.chroot/` or a hook, with a row in `tools/build/image-files.tsv` |
+| reach computers still on 1.x, from 1.7.0 until the handover is at 100% | a migration in caramos-ota as well ([docs/release-process.md](docs/release-process.md), in Vietnamese) |
 
 **You can help with:**
 - Bug reports and feature suggestions via [Issues](https://github.com/VN-Linux-Family/CaramOS/issues),

@@ -50,7 +50,7 @@ Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, pa
 - `make release` — Build release (nén xz, ISO nhỏ hơn)
 - `make prepare` — Giải nén ISO ra build/ để sửa/test nhanh
 - `make quick` — Prepare nếu cần → dựng lại các gói → cài lại vào work tree → overlay + hooks → repack. Mất vài phút: sửa gói nào thì chạy lệnh này
-- `make overlay` — Chỉ copy `config/includes.chroot` vào rootfs; với `make repack` sau đó là đường ngắn khi chỉ sửa một tệp của phiên chạy thử hay trình cài đặt
+- `make overlay` — Chỉ copy `config/includes.chroot` vào rootfs; chạy tiếp `make repack` là cách nhanh hơn khi chỉ sửa một tệp của phiên chạy thử hay trình cài đặt. Lần đầu, khi chưa có work tree, thì `make quick`. Xóa hay đổi tên một tệp ở đó thì `make clean-work` rồi `make quick`, vì lệnh này không xóa tệp cũ khỏi work tree
 - `make customize-only` — Dựng và cài các gói + overlay + hooks, không repack
 - `make repack` — Repack squashfs + ISO từ work tree có sẵn
 - `make iso-only` — Tạo lại ISO chỉ từ build/custom
@@ -104,7 +104,7 @@ Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, pa
 - Thứ tự thực thi: Tăng dần theo số (0100, 0200, 0900...)
 - Ví dụ: `0100-caramos-setup.hook.chroot`
 - Hook chỉ làm việc riêng của ảnh ISO. Thứ gì máy đã cài cũng cần thì vào gói, không vào hook hay overlay.
-- Mỗi tệp trong `config/` (hook, tệp overlay) có một dòng lý do trong `tools/build/image-files.tsv`; thiếu dòng thì `tools/build/tests/test_image_files.py` báo đỏ.
+- Mỗi tệp trong `config/` (hook, tệp overlay) có một dòng lý do trong `tools/build/image-files.tsv`; thiếu dòng thì `tools/build/tests/test_image_files.py` báo đỏ. Chạy test đó: `python3 -B -m unittest discover -s tools/build/tests -t tools/build -p test_image_files.py`
 
 ### Bash Scripts
 
@@ -193,9 +193,9 @@ Bảng tra nhanh:
 | Muốn làm gì | Sửa ở đâu | Rồi chạy |
 | --- | --- | --- |
 | Đổi một mặc định, theme, panel, tệp hệ thống | `packages/caramos-desktop/` (README của nó, mục "How content gets into a package") | `make -C packages/caramos-desktop test`, rồi `make quick` |
-| Thêm ứng dụng vào ISO | `packages/caramos-desktop/debian/caramos-desktop-<cinnamon\|xfce>.d/10-apps.recommends` | `make quick` |
+| Thêm một ứng dụng có sẵn: vào ISO mới, và được cài cả trên máy đang chạy bằng gói ở lần cập nhật sau | `packages/caramos-desktop/debian/caramos-desktop-<cinnamon\|xfce>.d/10-apps.recommends` | `make quick` |
 | Đổi icon, font, theme, con trỏ | `packages/caramos-artwork/` | `make quick` |
-| Sửa trình cài đặt hay phiên chạy thử | `config/includes.chroot/` hoặc một hook, kèm một dòng trong `tools/build/image-files.tsv` | `make overlay && make repack` (hook: `make quick`) |
-| Đưa thay đổi tới máy đang dùng 1.x, tới khi bàn giao đạt 100% | thêm một migration đánh dấu "superseded by package" (`docs/release-process.md`, phần 1.7.x) | test của caramos-ota |
+| Sửa trình cài đặt hay phiên chạy thử | `config/includes.chroot/` hoặc một hook, kèm một dòng trong `tools/build/image-files.tsv` | `make overlay && make repack` (lần đầu, hay sửa hook: `make quick`) |
+| Đưa thay đổi tới máy đang dùng 1.x, từ 1.7.0 tới khi bàn giao đạt 100% | thêm một migration đánh dấu "superseded by package" (`docs/release-process.md`, phần 1.7.x) | test của caramos-ota |
 | Debug trong chroot | — | `make shell` |
 | Test toàn bộ sau thay đổi | — | `make quick`, rồi thử ISO trong VM |

@@ -157,7 +157,7 @@ set_day (DayCell *cell, const GDate *date, int shown_month, const GDate *today, 
   char *lunar = cc_lunar_cell_text (day);
   char *when = format_date (date, "%A %x");
   char *lunar_text = cc_lunar_text ((GDate *) date, language);
-  char *name = g_strdup_printf ("%s, %s", when, lunar_text);
+  char *name = g_strjoin (*lunar_text != '\0' ? ", " : "", when, lunar_text, NULL);
 
   cell->date = *date;
   gtk_label_set_text (GTK_LABEL (cell->number), number);

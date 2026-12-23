@@ -8,7 +8,8 @@ is a diff from the file that dpkg records for its package to a form of it that C
 **Whose files they are.** Each diff holds lines of the package's own file, which the pack of seeds keeps under the
 licence that `../licences.tsv` names for that package. The copyright below is that of `../holders.tsv`, taken from the
 package's own copyright file. A diff is written only where the pack holds that file; for every other form `index.tsv`
-says `no original here`.
+says `no original here`. It says `checksum only` where nothing in this repository keeps the text of a form
+(`../checksum-only.tsv`).
 
 | Package | Copyright | Licence | Source | Files |
 |---|---|---|---|---|

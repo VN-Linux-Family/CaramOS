@@ -514,7 +514,7 @@ A seed is the small part of a released image that migrations read or CaramOS wro
   - `test_ms16_lotus_source`: `/etc/apt/sources.list.d/fcitx5-lotus.list` has the checksum of the line hook 0150 writes today; after Task 9 also of the line without `arch=amd64`;
   - `test_ms16_overlay_files`: every file of `config/includes.chroot{,.xfce}` at tag `v1.5.4` that `takeover-paths.txt` lists under `/etc` and that no hook or migration changes has its checksum in the table;
   - `test_ms16_migration_values`: `/org/cinnamon/panels-height` has `['1:48']`; `/org/cinnamon/desktop/interface/cursor-theme` has `'Bibata-Modern-Classic'` and `'Bibata-Modern-Classic-CaramOS'`; `/org/cinnamon/desktop/wm/preferences/titlebar-font` has not `'Ubuntu Medium 10'`;
-  - `test_ms16_known_forms`: `forms/index.tsv` has the sha256 `a62b1b23…` (calendar.js, 1.5.0–1.5.4.12) and `a0b92d13…` (the tray applet of the 1.5.4 ISO).
+  - `test_ms16_known_forms`: `forms/index.tsv` has the sha256 `a62b1b23…` (calendar.js, 1.5.0–1.5.4.12; since 23/12/2026 marked `checksum only`, `tools/build/adoption/checksum-only.tsv`) and `a0b92d13…` (the tray applet of the 1.5.4 ISO).
 - [ ] **Step 2: Run and see them fail. Step 3: Implement**, then `--write` with the 1.5.4 and Mint seeds.
 - [ ] **Step 4: Run** `--check` twice → exit 0 both times; `make -C packages/caramos-desktop test` with the new tables → pass; the new workflow is green in the PR, its run time in the PR text.
 - [ ] **Step 5: Commit.** `[build] Known-checksum and old-default tables, generated and checked in CI (TC-MS-16)`.

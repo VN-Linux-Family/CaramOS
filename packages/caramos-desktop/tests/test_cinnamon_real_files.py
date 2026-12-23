@@ -17,11 +17,12 @@ import subprocess
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 from pathlib import Path
 
 from fakepkg import make_deb
 from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_strace
-from realfiles import FORMS, PRISTINE, apply_patch, form_bytes
+from realfiles import FORMS, PRISTINE, STAND_IN_SHA256, apply_patch, form_bytes, with_blocks
 from test_divert import copy_of
 from test_seed_in_fakeroot import deb_of
 
@@ -73,20 +74,20 @@ def patched(path: str, content: bytes | None = None) -> bytes:
 
 def states() -> dict[str, dict[str, bytes | None]]:
     """What a machine has in the place of Mint's files before our package comes; None: the file is missing."""
-    form = {item.sha256[:8]: form_bytes(item) for item in FORMS}
+    form = {item.sha256[:8]: form_bytes(item) for item in FORMS if item.text_is_kept}
+    calendar = with_blocks(CONTENTS[CALENDAR])  # nobody keeps the older calendars: CinnamonCase.knowing_the_stand_in
     schema = apply_patch(OVERLAY_SCHEMA, CONTENTS[SCHEMA])
     if schema is None or sha256(schema) != OVERLAY_SCHEMA_SHA256:
         raise AssertionError(f"{OVERLAY_SCHEMA} does not give the overlay's file")
     iso: dict[str, bytes | None] = {path: patched(path) for path in (WINDOWS, BACKGROUNDS, CALENDAR_APPLET, PASSWORD)}
-    iso |= {TRAY: form["a0b92d13"], CALENDAR: form["a62b1b23"], SCHEMA: schema, MINT_XML: None}
+    iso |= {TRAY: form["a0b92d13"], CALENDAR: calendar, SCHEMA: schema, MINT_XML: None}
     ota = iso | {path: patched(path) for path in (PANEL, NEMO)}
-    lines = form["a62b1b23"].splitlines(True)
+    lines = calendar.splitlines(True)
     lines[2] = lines[2].rstrip(b"\n") + b" // by hand\n"
     return {
         "new": {},
         "iso-1.5.4": iso,
         "ota-1.5.4.12": ota,
-        "main": ota | {CALENDAR: form["93872e2a"]},
         "updated": {path: patched(path) for path in TARGETS},
         "unknown": iso | {CALENDAR: b"".join(lines)},
     }
@@ -130,7 +131,7 @@ class CinnamonCase(unittest.TestCase):
         cls.folder, cls.traced = (Path(folder.name) for folder in folders)
         cls.made = {}
         found = debs()
-        cls.ours = deb_of(PACKAGE, found)
+        cls.ours = cls.knowing_the_stand_in(deb_of(PACKAGE, found))
         cls.common = deb_of("caramos-settings-common", found)
 
     # --- packages -------------------------------------------------------------------------------------------------
@@ -153,22 +154,33 @@ class CinnamonCase(unittest.TestCase):
         return [cls.owner(package, version, contents) for package, version in NEXT.items()], contents
 
     @classmethod
+    def changed(cls, deb: Path, path: str, change: Callable[[str], str]) -> Path:
+        """A copy of the package with one file changed."""
+        folder = cls.subfolder("changed")
+        subprocess.run(["dpkg-deb", "-R", str(deb), str(folder / "tree")], check=True)
+        file = folder / "tree" / path
+        file.write_text(change(file.read_text(encoding="utf-8")), encoding="utf-8")
+        target = folder / deb.name
+        command = ["dpkg-deb", "--root-owner-group", "-Znone", "-b", str(folder / "tree"), str(target)]
+        subprocess.run(command, check=True, capture_output=True)
+        shutil.rmtree(folder / "tree")
+        return target
+
+    @classmethod
+    def knowing_the_stand_in(cls, deb: Path) -> Path:
+        """Our package with the checksum of the calendar that the machines of these tests have added to its list of
+        older calendars. tools/build/tests/test_lunar_forms.py tests the list itself."""
+        path = f"usr/share/caramos/patches/{PACKAGE}/lunar/6.6/calendar.js.1x-blocks"
+        return cls.changed(deb, path, lambda text: f"{text}{STAND_IN_SHA256}  a stand-in\n")
+
+    @classmethod
     def next_ours(cls) -> list[Path]:
         """Our package and the one it depends on in exactly that version, one version later."""
-        result = []
-        for deb in (cls.common, cls.ours):
-            folder = cls.subfolder("next")
-            subprocess.run(["dpkg-deb", "-R", str(deb), str(folder / "tree")], check=True)
-            control = folder / "tree/DEBIAN/control"
-            text = control.read_text(encoding="utf-8")
-            version = re.search(r"^Version: (.*)$", text, re.MULTILINE)[1]
-            control.write_text(text.replace(version, f"{version}+next"), encoding="utf-8")
-            target = folder / deb.name
-            command = ["dpkg-deb", "--root-owner-group", "-Znone", "-b", str(folder / "tree"), str(target)]
-            subprocess.run(command, check=True, capture_output=True)
-            shutil.rmtree(folder / "tree")
-            result.append(target)
-        return result
+        def later(control: str) -> str:
+            version = re.search(r"^Version: (.*)$", control, re.MULTILINE)[1]
+            return control.replace(version, f"{version}+next")
+
+        return [cls.changed(deb, "DEBIAN/control", later) for deb in (cls.common, cls.ours)]
 
     # --- computers ------------------------------------------------------------------------------------------------
 

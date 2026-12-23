@@ -19,6 +19,8 @@ Comment: CaramOS's change to a file of the package xfce4-docklike-plugin. The li
 Files: patches/systray-in-panel/*
 Copyright: 2005-2007 Jasper Huijsmans <jasper@xfce.org>
            2007-2010 Nick Schermer <nick@xfce.org>
+           2012-2013 Andrzej Radecki <andrzejr@xfce.org>
+           2017 Viktor Odintsev <ninetls@xfce.org>
            2026 Vietnam Linux Family (the added line)
 License: GPL-2+ and GPL-3+
 Comment: CaramOS's change to a file of the package xfce4-panel. The line that the patch removes is the panel's, GPL-2+;
@@ -40,6 +42,8 @@ Comment: Unchanged file of the package xfce4-docklike-plugin, which the tests pa
 Files: tests/data/noble-xfce/xfce4-panel/*
 Copyright: 2005-2007 Jasper Huijsmans <jasper@xfce.org>
            2007-2010 Nick Schermer <nick@xfce.org>
+           2012-2013 Andrzej Radecki <andrzejr@xfce.org>
+           2017 Viktor Odintsev <ninetls@xfce.org>
 License: GPL-2+
 Comment: Unchanged file of the package xfce4-panel, which the tests patch.
 

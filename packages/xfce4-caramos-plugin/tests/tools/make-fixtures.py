@@ -12,7 +12,6 @@ Only functions that need no GTK are called: `gi` is blocked, so an import of it 
 
 import argparse
 import datetime
-import gzip
 import json
 import sys
 from pathlib import Path
@@ -32,22 +31,10 @@ def fixture(name):
 
 @fixture("lunar")
 def lunar_fixture():
-    """Every day 1900-01-01 .. 2100-12-31 goes to lunar.csv.gz (`yyyy-mm-dd,ld,lm,ly,leap`, about 73000 lines, too many
-    for JSON); the rest (year names, texts of the first 400 days of 2026) is the returned lunar.json."""
+    """The year names and the texts of the first 400 days of 2026. The dates themselves are in lunar-months.tsv, which
+    tools/lunar/lunar_table.py of the CaramOS repository writes."""
     from caramos_xfce_cc import lunar
 
-    lines = []
-    day = datetime.date(1900, 1, 1)
-    while day <= datetime.date(2100, 12, 31):
-        found = lunar.of(day)
-        lines.append(f"{day.isoformat()},{found.day},{found.month},{found.year},{int(found.leap)}")
-        day += datetime.timedelta(days=1)
-    path = FIXTURES_DIR / "lunar.csv.gz"
-    FIXTURES_DIR.mkdir(parents=True, exist_ok=True)
-    # mtime 0: the same bytes every run, so a re-run shows no diff.
-    with open(path, "wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as out:
-        out.write(("\n".join(lines) + "\n").encode())
-    print(f"wrote {path}")
     texts = []
     day = datetime.date(2026, 1, 1)
     for _ in range(400):

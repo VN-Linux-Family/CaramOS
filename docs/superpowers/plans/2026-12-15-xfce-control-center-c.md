@@ -132,7 +132,7 @@ Outside the repo: `/home/dungleviet/caramos-dev/vmcc/` (VM scripts for this work
 **Interfaces:**
 - Produces:
   - `typedef struct { int day, month, year; gboolean leap; } CcLunarDate;`
-  - `CcLunarDate cc_lunar_date (int day, int month, int year);` (TIME_ZONE 7)
+  - `CcLunarDate cc_lunar_date (int day, int month, int year);` (days at UTC+7)
   - `char *cc_lunar_year_name (int year);` ("Giáp Thìn")
   - `gboolean cc_lunar_is_vietnamese (const char *language);` `char *cc_lunar_time_language (void);`
   - `char *cc_lunar_text (GDate *date, const char *language);` `char *cc_lunar_cell_text (CcLunarDate l);`
@@ -148,8 +148,8 @@ Outside the repo: `/home/dungleviet/caramos-dev/vmcc/` (VM scripts for this work
 - [ ] **Step 2: Write `test-lunar.c`**: `test_lunar_all_days` (every fixture row equal),
   `test_year_names`, `test_texts_vi_en`, `test_month_days`, `test_shifted_wraps` (2026-1 −1 → 2025-12; +13 → 2027-2).
   Run `make -C src check` → FAIL (undefined symbols).
-- [ ] **Step 3: Port `lunar.py`** (Ho Ngoc Duc's algorithm as in the file; keep its double arithmetic order so the
-  results match bit for bit) and `month.py`.
+- [ ] **Step 3: Port `lunar.py`** (the results have to be the same for every day) and `month.py`. Since 1.7.0 both
+  read a table that `tools/lunar/lunar_table.py` writes: the calculation was written anew from the astronomy.
 - [ ] **Step 4: Run** → PASS, also `make check-asan`.
 - [ ] **Step 5: Commit** `[build] Control Center in C: lunar calendar and month grid`.
 

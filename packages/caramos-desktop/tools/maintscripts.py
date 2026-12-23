@@ -76,6 +76,8 @@ RELATION_RE = re.compile(rf"{RELATION}(?:\s*\|\s*{RELATION})*")
 TRIGGER_RE = re.compile(r"(?:interest|activate)(?:-await|-noawait)?\s+\S+")
 LEFTOVER_RE = re.compile(r"(?P<path>/\S.*?)  # *(?P<reason>\S.*)")
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
+# How the name of a list of older forms ends (lib/patches.sh, caramos_patches_unblock).
+BLOCKS = ".1x-blocks"
 SHELL_ERROR_RE = re.compile(r": (?:line )?(?P<line>[0-9]+): (?P<message>.*)")
 # What lintian looks for (its check maintainer-scripts/diversion).
 LOCAL_DIVERSION_RE = re.compile(r"\bdpkg-divert\s[^\n]*--local\b")
@@ -561,12 +563,24 @@ class _Package:
                     )
             older = "|".join(re.escape(file) for file in files)
             for patch in sorted(present):
-                if re.fullmatch(rf"(?:{older})(?:\.1x-[A-Za-z0-9-]+)?\.patch", patch) is None:
+                if re.fullmatch(rf"(?:{older})(?:(?:\.1x-[A-Za-z0-9-]+)?\.patch|\{BLOCKS})", patch) is None:
                     self.mistake(
                         lines[0].place,
                         f"{folder}/{path.name}/{patch} belongs to no line with the name {name}: call it <file name of"
-                        " the target>.patch, or <file name of the target>.1x-<id>.patch for an older form",
+                        " the target>.patch, or for an older form <file name of the target>.1x-<id>.patch, or"
+                        f" <file name of the target>{BLOCKS} for the checksums of its marked lines",
                     )
+                elif patch.endswith(BLOCKS):
+                    self._check_blocks(path / patch)
+
+    def _check_blocks(self, path: Path) -> None:
+        """A list of the older forms of which only the checksum of the marked lines is kept."""
+        for number, line in _lines(self._read(path)):
+            if SHA256_RE.fullmatch(line.split()[0]) is None:
+                self.mistake(
+                    Place(path.relative_to(self.package_dir).as_posix(), number),
+                    f"write <sha256, 64 lower-case digits> of the marked lines, and what it is of, not {line!r}",
+                )
 
     def _check_shipped(self) -> None:
         for target, place in self.named.items():
@@ -806,7 +820,8 @@ class _Package:
         )
         _write(folder / "manifest", manifest)
         for group in dict.fromkeys(line.group for line in lines):
-            for patch in sorted((self.package_dir / "patches" / group).glob("*/*.patch")):
+            patches = self.package_dir / "patches" / group
+            for patch in sorted((*patches.glob("*/*.patch"), *patches.glob(f"*/*{BLOCKS}"))):
                 target = folder / group / patch.parent.name / patch.name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(patch, target)

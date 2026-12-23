@@ -180,6 +180,10 @@ def history_tree(repo: Path, out: Path) -> Path:
     return out
 
 
+def leftover_paths() -> set[str]:
+    return {path.rstrip("/") for file in LEFTOVERS.glob("*.txt") for path in file_owners.read_paths(file)}
+
+
 def seed_paths(trees: list[Path]) -> list[str]:
     """What a seed takes from an image. `/a/b` is the file or link of that name; of a folder, only that it is there.
     `/a/b/` is the folder with everything below it, and nothing when it is no folder.
@@ -187,9 +191,7 @@ def seed_paths(trees: list[Path]) -> list[str]:
     `trees`: folders that hold released caramos-ota code. Every path its migrations name is taken, so that a replay
     does not skip a migration because the seed lacks a file."""
     listed = {path for path in file_owners.read_paths(TAKEOVER) if not is_below(path, BULK)}
-    leftovers = {
-        path.rstrip("/") for file in LEFTOVERS.glob("*.txt") for path in file_owners.read_paths(file)
-    }
+    leftovers = leftover_paths()
     named = {*SEED_FILES, *listed, *leftovers}
     for tree in trees:
         for file in tree.rglob(f"{MIGRATIONS}/**/*.py"):
@@ -432,6 +434,16 @@ def _owners(admindir: Path, files: Iterable[str]) -> dict[str, list[tuple[str, s
                 sums = _md5sums(listed.with_suffix(".md5sums"))
             owners.setdefault(path, []).append((package, conffiles.get((package, recorded)) or sums.get(recorded)))
     return owners
+
+
+def altered(tree: Path) -> list[str]:
+    """The files in a folder that extract() filled whose content is not the one that dpkg records for them."""
+    files = {f"/{path.relative_to(tree)}": path for path in tree.rglob("*") if path.is_file() and not path.is_symlink()}
+    return sorted(
+        path for path, records in _owners(tree / ADMINDIR[1:], files).items()
+        if (sums := {md5 for _, md5 in records if md5})
+        and hashlib.md5(files[path].read_bytes(), usedforsecurity=False).hexdigest() not in sums
+    )
 
 
 def make_seed(tree: Path, paths: Iterable[str], *, release: str, edition: str, iso_bytes: int, source: str,

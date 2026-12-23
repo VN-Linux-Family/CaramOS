@@ -10,7 +10,8 @@ read from the server, has to equal the one in the pack, which was read from a lo
 fetched. Then the others, the Xfce images first. An image is refused, before anything is read, when its size is not the
 one of the README's table or its volume has another name, and afterwards when /etc/caramos-release or the version of
 caramos-ota in it names another release. Every answer of the server has to be the part that was asked for, of the file
-that was checked (http_range.py). A read that broke starts again, ATTEMPTS times in all and within IMAGE_SECONDS.
+that was checked (http_range.py). A read that broke starts again, ATTEMPTS times in all and within IMAGE_SECONDS. A copy
+that was damaged on the server has files that are not as dpkg records them in the image; it does not enter the pack.
 
 What was read stays in DIR, one folder for each image. So a run that was stopped goes on where it was, and after a new
 row in licences.tsv `--again` puts the seeds into the pack once more without asking the server. All images are read
@@ -50,12 +51,18 @@ from adoption.iso_seed import SeedError  # noqa: E402
 
 README = HERE / "README.md"
 CONTROL = "1.5.4-cinnamon"
-MOST_JOBS = 4  # what one visitor may ask of a mirror at a time
+# Images at a time. nbdkit was seen to read up to three parts of one image at once, though mostly one, so a mirror may get
+# about twelve requests of ours at the same time. When it answers with 429 or 503, --jobs 2 is the polite choice.
+MOST_JOBS = 4
 ATTEMPTS = 4
 PAUSE = 60  # seconds before a read starts again; another try may get another mirror
 IMAGE_SECONDS = iso_seed.IMAGE_SECONDS  # for all attempts at one image together
 ONE_IMAGE = 150_000_000  # bytes of disk, at the most
 VERSION_FILE = "/etc/caramos-release"
+# Where the hooks of the ISO build rewrite whatever file has a certain word in it, and where building Mint's own image has
+# rewritten some. What they rewrite by its name is in takeover-paths.txt or the leftovers.
+REWRITTEN = ("/etc/skel", "/usr/lib/linuxmint", "/usr/share/applications", "/usr/share/linuxmint",
+             "/usr/share/icons/Bibata-Modern-Classic")
 WITHOUT_OTA = "1.0.1"  # the one release before caramos-ota; no other image has its size
 # The volume's name in an ISO 9660 image: 32 characters in the primary volume descriptor, which is sector 16.
 VOLUME_AT = 16 * 2048 + 40
@@ -154,6 +161,16 @@ def check_after(image: Image, tree: Path) -> None:
               f"{image.key}: nothing in it names its release; only its size and its volume were checked", flush=True)
 
 
+def check_contents(tree: Path) -> None:
+    """The only check that sees a copy which was damaged on the server and has the right size and date there: whether the
+    files of packages are as dpkg records them in the same image. Not for files that CaramOS changes."""
+    ours = {*REWRITTEN, *iso_seed.file_owners.read_paths(iso_seed.TAKEOVER), *iso_seed.leftover_paths()}
+    if others := [path for path in iso_seed.altered(tree) if not iso_seed.is_below(path, ours)]:
+        raise Refused(f"not as dpkg records them, {len(others)} in all: {' '.join(others[:10])}. Look at them in {tree}: "
+                      f"if the copy is damaged, delete {tree.parent} and start again; if CaramOS wrote them, add them to "
+                      "REWRITTEN and start again")
+
+
 def is_full(error: Exception, kept: Path) -> bool:
     """Whether an error comes from a full disk. In the container only the message of a tool says so."""
     return (getattr(error, "errno", None) == errno.ENOSPC or os.strerror(errno.ENOSPC) in str(error)
@@ -181,11 +198,12 @@ def fetch(image: Image, base: str, kept: Path, paths: list[str], stopped: thread
             except SeedError as error:
                 if attempt == ATTEMPTS or stopped.is_set() or is_full(error, kept):
                     raise
-                if time.monotonic() + PAUSE >= end:
+                pause = max(PAUSE, getattr(error, "wait", 0))
+                if time.monotonic() + pause >= end:
                     raise SeedError(f"not read within {IMAGE_SECONDS} s, in {attempt} attempts; the last one: {error}"
                                     ) from error
-                print(f"{image.key}: {error}; again in {PAUSE} s, {ATTEMPTS - attempt} more", flush=True)
-                if stopped.wait(PAUSE):
+                print(f"{image.key}: {error}; again in {pause:.0f} s, {ATTEMPTS - attempt} more", flush=True)
+                if stopped.wait(pause):
                     raise
         check_after(image, unfinished / "tree")
         (unfinished / "about.json").write_text(json.dumps({"source": url, "fetched_bytes": fetched}), encoding="utf-8")
@@ -254,7 +272,9 @@ def run(images: list[Image], base: str, kept: Path, pack: Path, jobs: int) -> in
         if stopped.is_set():
             raise SeedError("the run has ended")
         try:
-            return put_into_the_pack(image, fetch(image, base, kept, paths, stopped), pack, paths)
+            got = fetch(image, base, kept, paths, stopped)
+            check_contents(got.tree)
+            return put_into_the_pack(image, got, pack, paths)
         except (OSError, SeedError) as error:
             if is_full(error, kept):
                 stopped.set()
@@ -281,6 +301,7 @@ def run(images: list[Image], base: str, kept: Path, pack: Path, jobs: int) -> in
                 missing += 1
                 print(f"not fetched: {waiting[done].key}: {error}", flush=True)
     except BaseException:  # stopped: what is complete stays in the folder and in the pack
+        _ignore_stops()  # when it was a full disk, one may still come, and would leave containers behind
         stopped.set()
         ending = threading.Thread(target=pool.shutdown, kwargs={"cancel_futures": True})
         ending.start()
@@ -296,9 +317,14 @@ def run(images: list[Image], base: str, kept: Path, pack: Path, jobs: int) -> in
 STOPS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 
 
-def _stopped_by(number: int, frame: object) -> None:
-    for each in STOPS:  # one is enough: the containers are being ended
+def _ignore_stops() -> None:
+    """The containers are being ended. main() takes its signals back at its end."""
+    for each in STOPS:
         signal.signal(each, signal.SIG_IGN)
+
+
+def _stopped_by(number: int, frame: object) -> None:
+    _ignore_stops()
     raise SystemExit(128 + number)
 
 

@@ -26,8 +26,9 @@ install --directory --owner "$uid" --group "$gid" --mode 700 "$checked"
 checking=$!
 wait_for "$checked/socket" "$checking" http_range.py
 
-# The time limit is above READ_SECONDS and ANSWER_SECONDS of http_range.py together: it is the one that gives up.
-nbdkit --readonly --foreground --unix "$socket" curl url=http://iso/ "unix-socket-path=$checked/socket" timeout=600 &
+# The time limit is above READ_SECONDS, MOST_WAIT and ANSWER_SECONDS (to connect, and for the answer) of http_range.py
+# together: that is the one that gives up.
+nbdkit --readonly --foreground --unix "$socket" curl url=http://iso/ "unix-socket-path=$checked/socket" timeout=900 &
 nbdkit=$!
 wait_for "$socket" "$nbdkit" nbdkit
 : > "$image"

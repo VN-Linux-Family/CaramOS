@@ -133,8 +133,9 @@ In the container nbdkit's curl plugin and nbdfuse show the ISO as a file, and th
 user. Between nbdkit and the server stands `http_range.py`. It reads each part whole before it hands a byte on, and takes
 only an answer with status 206, the range that was asked for, that many bytes, and the size and the marks of the file that
 was found. **This matters because nothing behind it would notice:** squashfs has no checksum over what it stores
-uncompressed, nor with lz4. Any other answer is asked for again every 5 seconds, for 5 minutes; an answer has one minute
-to be complete. When the size or a mark is another one, the server has another file there, and the read ends at once. The
+uncompressed, nor with lz4. Two headers that contradict each other are refused too, and so is every encoding but
+`chunked`. Any other answer is asked for again every 5 seconds, for 5 minutes, or after the time that a busy server names
+with `Retry-After`, up to 4 minutes; an answer has one minute to be complete. When the size or a mark is another one, the server has another file there, and the read ends at once. The
 reason is the last thing in the message.
 
 The container gets `/dev/fuse`, `SYS_ADMIN` and no AppArmor profile, because Docker's refuses every mount. It ends by
@@ -365,6 +366,11 @@ What it does:
   `CaramOS <release> <Edition>`, before it reads more; and afterwards one whose `/etc/caramos-release` or whose version of
   caramos-ota, by dpkg's records, is of another release. The first releases have no such file; then it says so. 1.0.1 is
   older than caramos-ota too: it is known by its size alone, which no other image has.
+- **A copy that was damaged on the server** has the right size and date, and no check of an answer sees it. So the files of
+  packages are compared with the checksums that dpkg records in the same image, about 500 of 900; not those that CaramOS
+  changes (`takeover-paths.txt`, the leftovers, `REWRITTEN`), and nobody can compare those of no package. An image with
+  another difference is named with the files, and does not enter the pack. It stays in the folder of `--kept` to be looked
+  at: delete its folder there if the copy is damaged, or add the files to `REWRITTEN` if CaramOS wrote them.
 - A read that breaks for longer than the container waits starts again after a minute, four times in all, and all of it
   within 90 minutes. One image that does not come stops no other: it is named with the reason, and the exit status is 1.
 - What was read stays in the folder of `--kept`, about 110 MB for each image, so 3.4 GB. It starts only with 150 MB free for
@@ -375,6 +381,18 @@ What it does:
 
 How long: in the survey one image alone took more than 13 minutes. At that speed, four at a time, all 30 take about two
 hours. Nobody has measured it with SourceForge.
+
+**With a slow line, use `--jobs 1`.** The 90 minutes are for each image, and an attempt that ends keeps nothing of what it
+read. The survey got about 59 KB a second and had not finished 1.0.1 after 46 MB. If the line is the limit and not the
+server, four images share that and may all run out of time; one at a time gets through:
+
+```bash
+python3 -I tools/build/adoption/fetch_released.py --jobs 1 --only 1.0.1-cinnamon --kept ~/iso-seeds-kept \
+    --base-url https://downloads.sourceforge.net/project/caramos
+```
+
+One image can have three requests at work at once, so four images are about twelve for a mirror. When it answers with 429 or
+503, start again with `--jobs 2`.
 
 Afterwards: give each content that `add` names its row in `licences.tsv` (the copyright files of packages that only older
 ISOs have), and put the seeds in once more with `--again`, which asks no server. Then `adoption_tables.py --write`,

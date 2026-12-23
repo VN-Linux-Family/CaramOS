@@ -16,6 +16,7 @@ why a part was given up. Standard library only, and nothing from a server is run
 from __future__ import annotations
 
 import contextlib
+import email.utils
 import http.client
 import http.server
 import json
@@ -38,13 +39,17 @@ from adoption.seed_pack import SeedError  # noqa: E402
 
 ANSWER_SECONDS = 60  # for one whole answer, a part of 128 KiB mostly
 PAUSE = 5  # before a part is asked for again
+MOST_WAIT = 240  # the most of what a busy server asks for instead, with Retry-After
 READ_SECONDS = 300  # after that long, a part that never came right is given up
 MOST_REDIRECTS = 10
 CONNECTIONS = {"https": http.client.HTTPSConnection, "http": http.client.HTTPConnection}
 
 
 class BadAnswer(SeedError):
-    """No answer, or not the part that was asked for. The next one may be right."""
+    """No answer, or not the part that was asked for. The next one may be right, after `wait` seconds when the server
+    named a time."""
+
+    wait: float = 0
 
 
 class Changed(SeedError):
@@ -66,11 +71,10 @@ def _connect(address: str) -> http.client.HTTPConnection:
         raise SeedError(f"{address}: no address of a web server") from error
 
 
-def _cut(connection: http.client.HTTPConnection, late: threading.Event) -> None:
+def _cut(waiting: socket.socket, late: threading.Event) -> None:
     late.set()
-    if waiting := connection.sock:
-        with contextlib.suppress(OSError):
-            socket.socket.shutdown(waiting, socket.SHUT_RDWR)  # wakes the read that waits for it
+    with contextlib.suppress(OSError):
+        socket.socket.shutdown(waiting, socket.SHUT_RDWR)  # wakes the read that waits for it
 
 
 def _ask(connection: http.client.HTTPConnection, address: str, first: int, last: int) -> tuple[
@@ -79,11 +83,13 @@ def _ask(connection: http.client.HTTPConnection, address: str, first: int, last:
     more than was asked for. The time limit is for all of it, so an answer that trickles ends too."""
     late = threading.Event()
     parts = urllib.parse.urlsplit(address)
-    clock = threading.Timer(ANSWER_SECONDS, _cut, [connection, late])
-    clock.daemon = True
+    clock = None
     try:
         if connection.sock is None:
             connection.connect()
+        # The socket itself: with "Connection: close" the connection forgets it before the answer is read.
+        clock = threading.Timer(ANSWER_SECONDS, _cut, [connection.sock, late])
+        clock.daemon = True
         clock.start()
         connection.request("GET", urllib.parse.urlunsplit(("", "", parts.path or "/", parts.query, "")), headers={
             "Range": f"bytes={first}-{last}", "User-Agent": "iso-seed/1", "Accept-Encoding": "identity"})
@@ -100,18 +106,40 @@ def _ask(connection: http.client.HTTPConnection, address: str, first: int, last:
             raise BadAnswer(f"{address}: no whole answer within {ANSWER_SECONDS} s") from error
         raise BadAnswer(f"{address}: {type(error).__name__}: {error}") from error
     finally:
-        clock.cancel()
+        if clock:
+            clock.cancel()
+
+
+def _wait(headers: http.client.HTTPMessage) -> float:
+    """The seconds that Retry-After asks for, as a number or as a date, at most MOST_WAIT; 0 when it does not."""
+    says = headers.get("Retry-After", "").strip()
+    try:
+        seconds = float(says) if says.isdecimal() else email.utils.parsedate_to_datetime(says).timestamp() - time.time()
+    except (OverflowError, TypeError, ValueError):
+        return 0
+    return min(max(seconds, 0), MOST_WAIT)
+
+
+def _one(headers: http.client.HTTPMessage, name: str, default: str) -> str:
+    """What a header says. Of two that contradict each other http.client would show the first."""
+    values = headers.get_all(name, [default])
+    if len(values) > 1:
+        raise BadAnswer(f"the answer has more than one {name}: {', '.join(values)}")
+    return values[0]
 
 
 def _part(address: str, first: int, last: int, status: int, headers: http.client.HTTPMessage, data: bytes) -> File:
     """The file that an answer is from; BadAnswer unless it is the part first to last of it, whole."""
     if status != 206:
-        raise BadAnswer(f"{address}: status {status} for a range of bytes, not 206")
-    says = headers.get("Content-Range", "")
+        error = BadAnswer(f"{address}: status {status} for a range of bytes, not 206")
+        error.wait = _wait(headers)
+        raise error
+    says = _one(headers, "Content-Range", "")
     found = re.fullmatch(rf"bytes {first}-{last}/(\d+)", says)
     if not found:
         raise BadAnswer(f"{address}: asked for the bytes {first}-{last}, the answer is {says or 'no range'}")
-    if headers.get("Content-Encoding", "identity") != "identity":
+    if (_one(headers, "Content-Encoding", "identity") != "identity"
+            or _one(headers, "Transfer-Encoding", "chunked").lower() != "chunked"):
         raise BadAnswer(f"{address}: the answer is encoded")
     length = last - first + 1
     if headers.get("Content-Length", str(length)) != str(length) or len(data) != length:
@@ -181,14 +209,15 @@ class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
             try:
                 data = read(self.file, first, last, connection)
             except SeedError as error:
-                if reused and not isinstance(error, Changed):
+                wait = getattr(error, "wait", 0)
+                if reused and not wait and not isinstance(error, Changed):
                     continue  # the server may only have closed the connection meanwhile: at once, on a new one
                 if isinstance(error, Changed) or time.monotonic() - started > READ_SECONDS:
                     with self.lock:
                         self.over = True
                         (self.folder / "reason").write_text(f"{error}\n", encoding="utf-8")
                     return None
-                time.sleep(PAUSE)
+                time.sleep(max(PAUSE, wait))
                 continue
             with self.lock, (self.folder / "reads").open("a", encoding="utf-8") as reads:
                 reads.write(f"{len(data)}\n")

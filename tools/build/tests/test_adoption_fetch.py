@@ -8,12 +8,15 @@ real ISOs in there, laid out as on the server, v<V>/CaramOS-<V>-<E>-amd64.iso (R
 from __future__ import annotations
 
 import contextlib
+import datetime
+import email.utils
 import errno
 import fcntl
 import io
 import json
 import os
 import random
+import re
 import shutil
 import signal
 import ssl
@@ -186,6 +189,7 @@ class FetchTests(ImageTestCase):
 
     def setUp(self) -> None:
         super().setUp()
+        write(self.tree, {"etc/default/good": "as shipped\n"})
         self.site, self.kept, self.pack = self.work / "site", self.work / "kept", self.work / "seeds.tar.xz"
         self.sizes, self.extracted, self.at_work, self.most = {}, [], 0, 0
         self.lock, self.status = threading.Lock(), (self.tree / DPKG / "status").read_text()
@@ -356,6 +360,14 @@ class FetchTests(ImageTestCase):
 
     def test_a_stop_during_the_control(self) -> None:
         # Its container ends too, and so does one that was only started when the others were ended.
+        for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # the last one: the terminal was closed
+            # Ours in the place of what the tests were started with: nohup's would hide a signal that nobody handles.
+            self.addCleanup(signal.signal, number, signal.signal(number, lambda *_: None))
+            with self.subTest(signal=number.name):
+                shutil.rmtree(self.kept, ignore_errors=True)
+                self.stop_during_the_control(number)
+
+    def stop_during_the_control(self, number: signal.Signals) -> None:
         ended, calls = threading.Event(), []
 
         def end() -> None:
@@ -364,16 +376,96 @@ class FetchTests(ImageTestCase):
                 ended.set()
 
         def reads(iso: http_range.File, out: Path, paths: list[str], seconds: float) -> int:
-            os.kill(os.getpid(), signal.SIGTERM)
-            ended.wait(10)
+            os.kill(os.getpid(), number)
+            ended.wait(2)
             raise iso_seed.SeedError("the container was killed")
 
         with site(self.site) as server, mock.patch.object(iso_seed, "extract_remote", reads), \
                 mock.patch.object(fetch_released, "PAUSE", 30), \
                 mock.patch.object(fetch_released, "_stop_containers", end), self.assertRaises(SystemExit) as stopped:
             self.run_main(server.url)
-        self.assertEqual(stopped.exception.code, 128 + signal.SIGTERM)
+        self.assertEqual(stopped.exception.code, 128 + number)
         self.assertTrue(ended.is_set())  # already when main() ends, not some time later
+
+    def test_a_stop_while_a_full_disk_ends_the_run(self) -> None:
+        # The containers are being ended already, and Ctrl+C does not break that off.
+        ended, waits, calls = threading.Event(), threading.Event(), []
+
+        def end() -> None:
+            calls.append(1)
+            if len(calls) == 1:
+                os.kill(os.getpid(), signal.SIGINT)
+                time.sleep(0.1)
+            else:
+                ended.set()
+
+        def reads(iso: http_range.File, out: Path, paths: list[str], seconds: float) -> int:
+            if "1.5.4" in iso.address:
+                return self.extract_remote(iso, out, paths, seconds)
+            if "1.4.0-xfce" in iso.address:  # the first one
+                waits.wait(10)
+                raise iso_seed.SeedError("Write failed: No space left on device")
+            waits.set()
+            ended.wait(5)
+            raise iso_seed.SeedError("the container was killed")
+
+        with site(self.site) as server, mock.patch.object(iso_seed, "extract_remote", reads), \
+                mock.patch.object(fetch_released, "_stop_containers", end):
+            status, said = self.run_main(server.url, "--jobs", "2")
+        self.assertEqual(status, 2, said)
+        self.assertIn("the disk is full", said)
+        self.assertTrue(ended.is_set())
+
+    def test_on_the_disk_before_it_has_its_name(self) -> None:
+        # A computer that loses its power afterwards has the folder with everything in it.
+        found = []
+
+        def sync() -> None:
+            found.append(sorted(path.name for path in self.kept.glob("1.*") if (path / "about.json").is_file()))
+
+        with site(self.site) as server, mock.patch.object(fetch_released.os, "sync", sync):
+            self.assertEqual(self.run_main(server.url, "--only", "1.3.0-cinnamon")[0], 0)
+        self.assertEqual(found, [["1.5.4-cinnamon.part"], ["1.3.0-cinnamon.part", "1.5.4-cinnamon"]])
+
+    def test_a_damaged_copy(self) -> None:
+        # The right size, date and range, and another content: only dpkg's checksums in the image itself tell.
+        write(self.tree, {"etc/default/good": "as shippee\n"})
+        self.publish("1.3.0", "cinnamon")
+        self.readme()
+        with site(self.site) as server:
+            status, said = self.run_main(server.url, "--only", "1.3.0-cinnamon")
+            self.assertEqual(status, 1, said)
+            self.assertRegex(said, r"(?m)^not fetched: 1\.3\.0-cinnamon: .*/etc/default/good")
+            self.assertNotIn("/etc/default/which", said)  # no package has it
+            self.assertNotIn("1.3.0-cinnamon", seed_pack.load(self.pack))
+            # Somebody looked, and it was CaramOS: what was read is still there.
+            self.extracted.clear()
+            with mock.patch.object(fetch_released, "REWRITTEN", ("/etc/default",)):
+                self.assertEqual(self.run_main(server.url, "--only", "1.3.0-cinnamon")[0], 0)
+        self.assertEqual(self.extracted, [])
+
+    def test_a_server_that_names_the_time_to_wait(self) -> None:
+        class Busy(SiteHandler):
+            def answer(self, body: bool) -> None:
+                if self.server.lookups != 1 or self.server.busy:
+                    return super().answer(body)
+                self.server.busy = time.monotonic()
+                self.send_response(503)
+                self.send_header("Retry-After", "1")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+        real, looked = http_range.find, []
+
+        def find(url: str) -> http_range.File:
+            looked.append(time.monotonic())
+            return real(url)
+
+        with site(self.site) as server, mock.patch.object(http_range, "find", find):
+            server.RequestHandlerClass, server.busy = Busy, 0
+            status, said = self.run_main(server.url, "--only", "1.3.0-cinnamon")
+        self.assertEqual(status, 0, said)
+        self.assertGreaterEqual(looked[1] - server.busy, 1)
 
     def test_one_run_at_a_time(self) -> None:
         # Two runs with one folder would delete and fill each other's half-read images.
@@ -599,20 +691,90 @@ class HttpRangeTests(unittest.TestCase):
                 self.assertLess(time.monotonic() - started, 5)
 
     def test_an_answer_that_trickles(self) -> None:
-        # Each byte comes in time, and the whole never would: the limit is for the answer, not for a wait.
+        # Each byte comes in time, and the whole never would: the limit is for the answer, not for a wait. http.client
+        # lets go of the socket at once when the server will close the connection.
         class Trickles(SiteHandler):
             def answer(self, body: bool) -> None:
                 self.wfile.write(b"HTTP/1.1 206 x\r\nContent-Range: bytes 0-9999/300000\r\nETag: x\r\n"
-                                 b"Content-Length: 10000\r\n\r\n")
-                while not self.server.ended.wait(0.1):
+                                 b"Content-Length: 10000\r\n" + self.server.more + b"\r\n")
+                for _ in range(80):
+                    if self.server.ended.wait(0.1):
+                        break
                     self.wfile.write(b"x")
+                self.close_connection = True
 
-        with site(self.folder) as server, mock.patch.object(http_range, "ANSWER_SECONDS", 1):
-            server.RequestHandlerClass = Trickles
-            started = time.monotonic()
-            with self.assertRaisesRegex(http_range.BadAnswer, "1 s"):
-                http_range.read(http_range.File(f"{server.url}/a.iso", 300_000, "x", ""), 0, 9999)
-            self.assertLess(time.monotonic() - started, 5)
+        for more in (b"", b"Connection: close\r\n"):
+            with self.subTest(more=more), site(self.folder) as server, \
+                    mock.patch.object(http_range, "ANSWER_SECONDS", 1):
+                server.RequestHandlerClass, server.more = Trickles, more
+                started = time.monotonic()
+                with self.assertRaisesRegex(http_range.BadAnswer, "1 s"):
+                    http_range.read(http_range.File(f"{server.url}/a.iso", 300_000, "x", ""), 0, 9999)
+                self.assertLess(time.monotonic() - started, 4)
+
+    def answered(self, *headers: str, body: bytes = b"right", status: int = 206) -> bytes:
+        """read() of the bytes 5 to 9, with this answer in the place of the file's."""
+        class Raw(SiteHandler):
+            def answer(self, **_: bool) -> None:
+                self.wfile.write("\r\n".join([f"HTTP/1.1 {status} x", "ETag: x", *headers, "", ""]).encode() + body)
+                self.close_connection = True
+
+        with site(self.folder) as server:
+            server.RequestHandlerClass = Raw
+            return http_range.read(http_range.File(f"{server.url}/a.iso", 300_000, "x", ""), 5, 9)
+
+    def test_headers_that_contradict_each_other(self) -> None:
+        says, length = "Content-Range: bytes 5-9/300000", "Content-Length: 5"
+        chunks = b"5\r\nright\r\n0\r\n\r\n"
+        self.assertEqual(self.answered(says, length), b"right")
+        self.assertEqual(self.answered(says, length, "Content-Encoding: identity"), b"right")
+        self.assertEqual(self.answered(says, "Transfer-Encoding: Chunked", body=chunks), b"right")
+        for headers in (
+                (says, "Content-Range: bytes 15-19/300000", length), ("Content-Range: bytes 15-19/300000", says, length),
+                (says, length, "Content-Encoding: gzip"),
+                (says, length, "Content-Encoding: identity", "Content-Encoding: gzip"),
+                (says, "Transfer-Encoding: gzip, chunked"), (says, length, "Transfer-Encoding: gzip"),
+                (says, "Transfer-Encoding: chunked", "Transfer-Encoding: gzip")):
+            with self.subTest(headers=headers), self.assertRaises(http_range.BadAnswer):
+                self.answered(*headers, body=chunks if headers[1].endswith(": chunked") else b"wrong")
+
+    def test_how_long_a_server_asks_to_wait(self) -> None:
+        soon = email.utils.format_datetime(email.utils.localtime() + datetime.timedelta(seconds=60))
+        for says, least, most in (("7", 7, 7), (soon, 50, 60), ("999999", *[http_range.MOST_WAIT] * 2),
+                                  ("Wed, 21 Oct 2015 07:28:00 GMT", 0, 0), ("later", 0, 0), ("-5", 0, 0), ("", 0, 0)):
+            for status in (429, 503):
+                with self.subTest(says=says, status=status), self.assertRaises(http_range.BadAnswer) as busy:
+                    self.answered(f"Retry-After: {says}", "Content-Length: 0", body=b"", status=status)
+                self.assertGreaterEqual(busy.exception.wait, least)
+                self.assertLessEqual(busy.exception.wait, most)
+
+    def test_no_question_before_that_time(self) -> None:
+        # Not even the one at once that a closed connection gets.
+        class Busy(SiteHandler):
+            def answer(self, body: bool) -> None:
+                self.server.times.append(time.monotonic())
+                if len(self.server.times) != 4:  # after the look-up with its redirect, and one good answer
+                    return super().answer(body)
+                self.send_response(503)
+                self.send_header("Retry-After", "1")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+        with site(self.folder) as server, mock.patch.object(http_range, "PAUSE", 0.01):
+            server.RequestHandlerClass, server.times = Busy, []
+            file = http_range.find(f"{server.url}/a.iso")
+            with http_range.Server(file, self.folder) as checking, \
+                    contextlib.closing(http_range._connect(file.address)) as connection:  # noqa: SLF001
+                for first in (0, 10):
+                    self.assertEqual(checking.part(first, first + 9, connection), self.data[first:first + 10])
+        self.assertEqual(len(server.times), 5)
+        self.assertGreaterEqual(server.times[4] - server.times[3], 1)
+
+    def test_nbdkit_waits_longer(self) -> None:
+        # Otherwise it gives up first, and nobody learns the reason.
+        script = Path(http_range.__file__).with_name("range") / "extract.sh"
+        limit = int(re.search(r" timeout=(\d+)", script.read_text(encoding="utf-8"))[1])
+        self.assertGreater(limit, http_range.READ_SECONDS + http_range.MOST_WAIT + 2 * http_range.ANSWER_SECONDS)
 
     def test_what_the_container_reads_through(self) -> None:
         # curl, or nbdkit with it, on the socket: a wrong answer is asked again, and only the right bytes come out.
@@ -724,6 +886,7 @@ class ContainerTests(ImageTestCase):
     def published(self, release: str = "1.4.0", edition: str = "xfce") -> tuple[fetch_released.Image, Path, Path]:
         """An image on the site, another one of the same size beside it, and what is in the first."""
         folder, chance = self.work / "site", random.Random(1)
+        write(self.tree, {"etc/default/good": "as shipped\n", "usr/lib/good/tool": "tool as shipped"})
         ota = f"\nPackage: caramos-ota\nStatus: install ok installed\nVersion: {release}-0caramos1\n"
         status = (self.tree / DPKG / "status").read_text()
         iso = folder / f"v{release}/CaramOS-{release}-{edition}-amd64.iso"

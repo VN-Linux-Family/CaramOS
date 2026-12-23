@@ -15,6 +15,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import iso_image
+
 from .support import require_tools
 from .test_mint_iso import REPO, ScriptTests
 
@@ -31,23 +33,23 @@ def hook(number: str) -> str:
 
 
 class InstallerHookTests(unittest.TestCase):
-    """Hook 0250 on the installer of Mint, in a folder of its own."""
+    """Hooks 0200 and 0250 on the installer of Mint, in a folder of its own."""
 
-    PLACES = {"misc.py": "ubiquity/misc.py", "gtkwidgets.py": "ubiquity/gtkwidgets.py",
-              "ubi-partman.py": "plugins/ubi-partman.py"}
+    PLACES = {"misc.py": "usr/lib/ubiquity/ubiquity/misc.py", "gtkwidgets.py": "usr/lib/ubiquity/ubiquity/gtkwidgets.py",
+              "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py"}
 
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory(prefix="caramos-ubiquity-")
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         for name, place in self.PLACES.items():
-            (self.root / place).parent.mkdir(exist_ok=True)
+            (self.root / place).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(UBIQUITY / name, self.root / place)
 
-    def run_hook(self) -> subprocess.CompletedProcess[str]:
-        script = hook("0250").replace("/usr/lib/ubiquity", str(self.root))
-        return subprocess.run(["bash", "-c", script], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                              check=False, stdin=subprocess.DEVNULL, env={"PATH": os.environ["PATH"], "LC_ALL": "C.UTF-8"})
+    def run_hook(self, number: str = "0250", **env: str) -> subprocess.CompletedProcess[str]:
+        script = re.sub(r"(?<=[\s=])/(?=(usr|etc|var)/)", f"{self.root}/", hook(number))
+        return subprocess.run(["bash", "-c", script], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+                              stdin=subprocess.DEVNULL, env={"PATH": os.environ["PATH"], "LC_ALL": "C.UTF-8", **env})
 
     def files(self) -> dict[str, str]:
         return {name: (self.root / place).read_text(encoding="utf-8") for name, place in self.PLACES.items()}
@@ -65,6 +67,22 @@ class InstallerHookTests(unittest.TestCase):
         result = self.run_hook()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.files(), patched)
+
+    def test_the_installer_says_caramos(self) -> None:
+        templates = self.root / "var/lib/dpkg/info/ubiquity.templates"
+        templates.parent.mkdir(parents=True)
+        templates.write_text("Template: ubiquity/text/label_using_rst\nDescription: Turn off RST to install Linux Mint\n\n"
+                             "Template: ubiquity/text/other\nDescription: Linux Mint\n", encoding="utf-8")
+        for _ in range(2):  # a tree that is customised again
+            for number in ("0200", "0250"):
+                result = self.run_hook(number, CARAMOS_VERSION="1.7.0")
+                self.assertEqual(result.returncode, 0, result.stdout)
+        text = self.files()["misc.py"]
+        self.assertEqual(text.count("ReleaseInfo(name='CaramOS', version='1.7.0')"), 1)
+        self.assertEqual(iso_image._check_names(self.root, "1.7.0"), [])  # as check-root will look at it
+        self.assertEqual(templates.read_text("utf-8").count("install CaramOS"), 1)
+        self.assertEqual(templates.read_text("utf-8").count("Linux Mint"), 1)
+        self.assertNotEqual(self.run_hook("0200").returncode, 0)  # not without a version
 
     def test_unknown_ubiquity_source_stops(self) -> None:
         # An installer that a newer Mint changed there: without the patch it would close with an error on some computers

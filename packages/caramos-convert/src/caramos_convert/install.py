@@ -360,9 +360,11 @@ def _by_name(edition: str) -> list[str]:
 
 
 def _mark(view: View, edition: str, root: Path) -> bool:
-    """At the end, whatever way the packages came."""
+    """At the end, whatever way the packages came: also what else the desktop package needs, the Vietnamese typing above
+    all. Whoever removes an app of Mint removes mint-meta-<edition> with it, and so the desktop package."""
     cut.point("marked-manual", root)
-    command = ["apt-mark", "-c", str(view.work / "apt.conf"), "manual", *_by_name(edition)]
+    needs = [name for name in view.needs(f"caramos-desktop-{edition}") if name != f"mint-meta-{edition}"]
+    command = ["apt-mark", "-c", str(view.work / "apt.conf"), "manual", *dict.fromkeys([*_by_name(edition), *needs])]
     return locks.run(command, view.environment()).returncode == 0
 
 

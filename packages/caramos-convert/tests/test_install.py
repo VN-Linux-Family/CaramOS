@@ -251,16 +251,20 @@ class StageTests(InstallCase):
             self.assertEqual(computer.read(path), text)
 
     def test_marked_manual(self) -> None:
-        """Whoever removes the desktop package later keeps the settings: apt's autoremove would take them away. The
-        install itself has their names too, for a computer that stays half: apt marks at once what it gets by name. They
-        are no business of the journal."""
+        """Whoever removes the desktop package later, or an app of Mint and with it mint-meta-<edition>, keeps the settings
+        and the Vietnamese typing: apt's autoremove would take away what only the desktop package needs. The install itself
+        has the names of the settings too, for a computer that stays half: apt marks at once what it gets by name. They are
+        no business of the journal."""
         for edition in ("cinnamon", "xfce"):
+            desktop = f"caramos-desktop-{edition}"
             computer = self.computer()
+            computer.plan(brings=[*{desktop, *BRINGS, "fcitx5", "fcitx5-lotus", "im-config"} - {*NAMES}], depends={
+                desktop: f"mint-meta-{edition}, {COMMON} (= 1), fcitx5, fcitx5-lotus (>= 1), missing | im-config:any"})
             computer.convert(edition)
             apt, mark = computer.calls()
             self.assertEqual(apt["names"], ["install", *NAMES, *by_name(edition)])
             self.assertEqual(mark["command"], ["apt-mark", "-c", str(computer.view.work / "apt.conf"), "manual",
-                                               *by_name(edition)])
+                                               *by_name(edition), "fcitx5", "fcitx5-lotus", "im-config"])
             self.assertEqual(journal.read(computer.root).names, NAMES)
         computer = self.computer(mark=100)
         self.assertEqual(computer.convert(), "half")
@@ -909,7 +913,8 @@ class RealProgramsTests(RealCase):
         self.assertEqual((self.root / f"{ASIDE[1:]}/caramos/migrations.json").read_text(encoding="utf-8"), self.ledger)
 
     def test_marks(self) -> None:
-        self.assertEqual(self.marks, {"dconf-cli", "fcitx5", "fcitx5-lotus"})
+        """What is marked automatic: caramos-settings-common needs dconf-cli, and only the desktop package the typing."""
+        self.assertEqual(self.marks, {"dconf-cli"})
 
     def test_repair(self) -> None:
         """A package that stopped in the middle of its unpacking, one that misses what it depends on, and one that waits

@@ -39,7 +39,7 @@ from typing import Any
 
 from caramos_ota import auto_update
 from caramos_ota.apt import (CONFIGURED_ENV, english_environment, finish_interrupted_dpkg, install_packages,
-                             repair_dpkg, run_command)
+                             relation_clauses, repair_dpkg, run_command)
 from caramos_ota.logging_utils import log_warn, now_iso
 
 from . import accounts_file, deferred, leftovers, registry, runner, seed
@@ -620,12 +620,27 @@ def _half_done(names: Iterable[str]) -> list[str]:
     return sorted(name for name, status in handover._states(names, ROOT).items() if handover._unfinished(status))
 
 
+def _needs(context, package: str) -> list[str]:
+    """The installed packages that this installed one names in its Depends."""
+
+    from caramos_ota import handover
+
+    done = _run(context, "dpkg-query", "-W", "-f=${Depends}", package)
+    if done.returncode != 0:
+        raise OSError(f"dpkg-query failed (exit code {done.returncode})")
+    names = list(dict.fromkeys(alternative.split()[0].partition(":")[0] for clause in relation_clauses(done.stdout or "")
+                               for alternative in clause.split(" | ") if alternative))
+    states = handover._states(names, ROOT)
+    return [name for name in names if _is_installed(states.get(name))]
+
+
 def _keep_the_packages(context, edition: str) -> None:
     """apt's marks as on a computer from the ISO (design 4.1). The packages of CaramOS as installed by somebody: without
     that mark the next `apt autoremove` could take them away. The install named them, so they have it already, but not
-    those of a handover that an older caramos-ota began. caramos-artwork, which the others need, as brought in by them:
-    until here it counts as somebody's too, so a cut before this line costs nothing, and the next start comes here
-    again, also when the repair finished the packages. It is no reason to fail."""
+    those of a handover that an older caramos-ota began. And with the metapackage also what it needs, the Vietnamese
+    typing above all: who removes an app of Mint removes the metapackage with it. caramos-artwork, which the others need,
+    as brought in by them: until here it counts as somebody's too, so a cut before this line costs nothing, and the next
+    start comes here again, also when the repair finished the packages. It is no reason to fail."""
 
     from caramos_ota import handover, own_apps
 
@@ -635,7 +650,7 @@ def _keep_the_packages(context, edition: str) -> None:
     parts, meta = _names(edition)
     names = [*parts, "caramos-ota"]
     if _is_installed(handover._states([meta], ROOT).get(meta)):
-        names.append(meta)
+        names += [meta, *(name for name in _needs(context, meta) if name not in {*names, f"mint-meta-{edition}"})]
     done = _run(context, "apt-mark", "manual", *names)
     if done.returncode == 0:
         own_apps.mark_auto([handover.ARTWORK])

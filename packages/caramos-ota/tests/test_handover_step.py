@@ -58,12 +58,16 @@ SETTINGS, META = "caramos-settings-cinnamon", "caramos-desktop-cinnamon"
 # In the order in which dpkg unpacks and configures them.
 DEPENDS = {ARTWORK: (), COMMON: (ARTWORK,), BRANDING: (COMMON,), SETTINGS: (COMMON, BRANDING),
            META: (COMMON, BRANDING, SETTINGS)}
+# Vietnamese typing, which on some computers came in as a package that another one needs.
+LOTUS = "fcitx5-lotus"
+META_DEPENDS = f"mint-meta-cinnamon, {COMMON} (= {VERSION}), {SETTINGS} (= {VERSION}), {BRANDING} (= {VERSION}), " \
+    f"caramos-ota (>= {VERSION}~), {LOTUS}, not-there | {LOTUS} (>= 1)"
 OFFERED = {ARTWORK: "0.1", COMMON: VERSION, BRANDING: VERSION, SETTINGS: VERSION, META: VERSION}
 # A package of Mint with a file that CaramOS patches.
 CINNAMON, CINNAMON_VERSION, CINNAMON_NEXT = "cinnamon-common", "6.6.4+zena", "6.6.5+zena"
 # A package of a source that somebody added.
 OLD_SOURCE = "from-an-old-source"
-MARKED = {COMMON, SETTINGS, BRANDING, "caramos-ota", META}
+MARKED = {COMMON, SETTINGS, BRANDING, "caramos-ota", META, LOTUS}
 # What apt is asked for: every package by name, in this order (handover.set_names).
 ASKED = [f"{META}={VERSION}", f"{COMMON}={VERSION}", f"{SETTINGS}={VERSION}", f"{BRANDING}={VERSION}", f"{ARTWORK}=0.1"]
 
@@ -150,10 +154,11 @@ class Computer:
         self.version = INSTALLED
         # name -> (${db:Status-Abbrev}, ${Version})
         self.dpkg = {"caramos-ota": ("ii ", ENGINE), "mint-info-cinnamon": ("ii ", "2025.12.15"),
-                     "cinnamon": ("ii ", CINNAMON_VERSION), CINNAMON: ("ii ", CINNAMON_VERSION)}
+                     "cinnamon": ("ii ", CINNAMON_VERSION), CINNAMON: ("ii ", CINNAMON_VERSION),
+                     "mint-meta-cinnamon": ("ii ", "2025.11.17"), LOTUS: ("ii ", "3.1.0")}
         self.offered = {**OFFERED, CINNAMON: CINNAMON_VERSION}
         self.manual: set[str] = set()       # what `apt-mark manual` marked
-        self.auto: set[str] = set()         # what has apt's mark of an automatic install
+        self.auto: set[str] = {LOTUS}       # what has apt's mark of an automatic install
         self.unmerged: set[str] = set()     # changed by a dpkg that has not ended: apt does not see these changes
         self.held: set[str] = set()
         self.sessions: list[str] | None = []
@@ -395,7 +400,8 @@ class Computer:
                 continue
             status, version = self.dpkg[name]
             for field, value in (("${binary:Package}", name), ("${Package}", name), ("${db:Status-Abbrev}", status),
-                                 ("${db:Status-Status}", STATUS[status[1]]), ("${Version}", version), ("\\t", "\t"),
+                                 ("${db:Status-Status}", STATUS[status[1]]), ("${Version}", version),
+                                 ("${Depends}", META_DEPENDS if name == META else ""), ("\\t", "\t"),
                                  ("\\n", "\n")):
                 form_of_this = form if field == "${binary:Package}" else form_of_this
                 form_of_this = form_of_this.replace(field, value)
@@ -990,7 +996,8 @@ class WholeRunTests(StepTestCase):
                     if without_meta:
                         self.assertEqual([], installs)
                         self.assertNotIn(META, computer.dpkg)
-                        self.assertEqual(MARKED - {META}, computer.manual)
+                        # It took no metapackage in, so what it finds stays as it was marked.
+                        self.assertEqual(MARKED - {META, LOTUS}, computer.manual)
                         self.assertEqual({ARTWORK}, computer.auto)
                         self.assertTrue(computer.done)
                     else:

@@ -382,6 +382,13 @@ class View:
         """The version of each package that dpkg has files of, also when it is only half there."""
         return {name: version[0] for name, version in self._query("${Version}").items() if version}
 
+    def needs(self, package: str) -> list[str]:
+        """The installed packages that this installed one names in its Depends, in that order."""
+        depends = re.split("[,|]", " ".join(self._query("${Depends}").get(package, [])))
+        states = self.states()
+        named = [words[0].partition(":")[0] for words in map(str.split, depends) if words]
+        return [name for name in named if states.get(name, ("", ""))[1] == "installed"]
+
     def without_checksum(self, names: list[str]) -> list[str]:
         """Which of the packages have a configuration file whose checksum dpkg has not noted, because of a power cut right
         after it had put the file in its place. Its status still says `newconffile`, or after an upgrade the checksum of

@@ -246,6 +246,56 @@ class ReleasesTests(TempDirTestCase):
         found = [release.version for release in releases.from_git(self.repository.folder)]
         self.assertEqual(found, ["1.5.2", "1.5.2-0caramos9", "1.5.2-0caramos10", "1.5.2.1", "1.5.10"])
 
+    def test_a_rebuild_of_the_set_is_no_release(self) -> None:
+        """caramos-desktop alone is built again: its tag names a commit with the same caramos-ota, which is no release
+        of caramos-ota. caramos-ota built again is one."""
+
+        release = self.repository.commit("1.7.0-0caramos1", {"a": "x"}, tag="v1.7.0")
+        found = [releases.Release("1.7.0", release)]
+        for number in ("2", "3", "10"):
+            self.repository.commit("1.7.0-0caramos1", {"a": "x"}, {"README": number}, tag=f"ota-1.7.0-{number}")
+            self.assertEqual(releases.from_git(self.repository.folder), found, number)
+        engine = self.repository.commit("1.7.0-0caramos2", {"a": "x"}, tag="ota-1.7.0-11")
+        found.append(releases.Release("1.7.0-0caramos2", engine))
+        self.assertEqual(releases.from_git(self.repository.folder), found)
+        # From then on caramos-ota's own rebuild is the earlier one.
+        self.repository.commit("1.7.0-0caramos2", {"a": "x"}, {"README": "12"}, tag="ota-1.7.0-12")
+        self.assertEqual(releases.from_git(self.repository.folder), found)
+
+    def test_a_rebuild_of_a_hotfix_is_no_release(self) -> None:
+        release = self.repository.commit("1.7.0.1-0caramos1", {"a": "x"}, tag="ota-1.7.0.1")
+        self.repository.commit("1.7.0.1-0caramos1", {"a": "x"}, {"README": "2"}, tag="ota-1.7.0.1-2")
+        self.assertEqual(releases.from_git(self.repository.folder), [releases.Release("1.7.0.1", release)])
+
+    def test_two_tags_that_are_no_rebuild_stop(self) -> None:
+        """Which commit was uploaded is not known then."""
+
+        for tag in ("v1.7.0-again", "ota-1.7.0", "ota-1.6.0-2", "ota-1.7.0.1-2", "ota-1.7.0-rc1", "v1.7.0-2"):
+            with self.subTest(tag):
+                repository = Repository(self.work / tag)
+                first = repository.commit("1.7.0-0caramos1", tag="v1.7.0")
+                second = repository.commit("1.7.0-0caramos1", tag=tag)
+                with self.assertRaisesRegex(ValueError, f"1.7.0 is tagged twice, v1.7.0 at {first} and {tag} at "
+                                                        f"{second}"):
+                    releases.from_git(repository.folder)
+
+    def test_a_rebuild_comes_after_its_release(self) -> None:
+        """Not before it, and not beside it in another branch."""
+
+        self.repository.commit("1.7.0-0caramos1", tag="ota-1.7.0-2")
+        self.repository.commit("1.7.0-0caramos1", tag="v1.7.0")
+        with self.assertRaisesRegex(ValueError, "1.7.0 is tagged twice"):
+            releases.from_git(self.repository.folder)
+        beside = Repository(self.work / "beside")
+        beside.commit("1.6.0-0caramos1", tag="v1.6.0")
+        beside.git("checkout", "--quiet", "-b", "side")
+        beside.commit("1.7.0-0caramos1", tag="ota-1.7.0-2")
+        beside.git("checkout", "--quiet", "main")
+        beside.commit("1.7.0-0caramos1", tag="v1.7.0")
+        beside.git("merge", "--quiet", "--no-edit", "side")
+        with self.assertRaisesRegex(ValueError, "1.7.0 is tagged twice"):
+            releases.from_git(beside.folder)
+
     def test_a_release_that_head_does_not_have_is_named(self) -> None:
         # main's releases come into a branch by merges; without one, a release is not in the list.
         self.repository.commit("1.0-0caramos1", tag="v1.0")

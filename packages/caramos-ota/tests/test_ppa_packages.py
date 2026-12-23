@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 from unittest import mock
 
@@ -35,6 +36,8 @@ UBUNTU = "http://archive.ubuntu.com/ubuntu noble-updates/main amd64 Packages"
 
 # The installed version of caramos-ota.
 ENGINE = "1.7.0.1-0caramos1"
+# caramos-desktop of the same release, built again: caramos-ota stays at ENGINE.
+REBUILT = "1.7.0.1-0caramos2"
 SIMULATIONS = Path(__file__).with_name("data") / "apt-simulate-2.8.3.txt"
 
 
@@ -52,8 +55,11 @@ def policy_text(package: str, installed: str, candidate: str, table: list[tuple[
 
 
 def newer(left: str, right: str) -> bool:
-    def key(version: str) -> tuple[int, ...]:
-        return tuple(int(part) for part in version.removesuffix("-0caramos1").split("."))
+    """dpkg's order for the numbers in these tests: 1.7.0.1-0caramos2 < 1.7.0.1+ (a limit) < 1.7.0.2-0caramos1."""
+
+    def key(version: str) -> tuple[tuple[int, ...], bool, int]:
+        number, _, revision = version.partition("-0caramos")
+        return tuple(int(part) for part in number.removesuffix("+").split(".")), number.endswith("+"), int(revision or 0)
 
     return key(left) > key(right)
 
@@ -397,10 +403,13 @@ class SimulateTests(unittest.TestCase):
                             ("unmet-dependencies", "caramos-settings-common : Depends: caramos-branding "
                                                    "(= 1.7.0-0caramos1)")):
             with self.subTest(case=case):
-                self.assertEqual(Simulation(False, {}, frozenset()), self.simulated(case))
+                simulation = self.simulated(case)
+                self.assertEqual((False, {}, frozenset()), (simulation.ok, simulation.installs, simulation.removes))
                 self.assertEqual(1, len(self.log), "one line")
                 self.assertIn(words, self.log[0])
                 self.assertNotIn("\n", self.log[0])
+                self.assertIn(words, simulation.words, "the same words for the caller (plan 4b Task 1)")
+                self.assertTrue(self.log[0].endswith(simulation.words))
 
     def test_the_native_version_counts_when_the_architectures_differ(self) -> None:
         for lines in (["Inst opensc [1] (3 P:1/n [amd64])", "Inst opensc:i386 [1] (2 U:1/n [i386])"],
@@ -427,7 +436,8 @@ class SimulateTests(unittest.TestCase):
                     mock.patch.object(own_apps, "run_command",
                                       return_value=mock.Mock(returncode=0, stdout=f"Inst fcitx5 (1 x)\n{line}\n",
                                                              stderr="")):
-                self.assertEqual(Simulation(False, {}, frozenset()), own_apps.simulate(["fcitx5=1"]))
+                self.assertEqual(Simulation(False, {}, frozenset(), f"apt-get printed a line that cannot be read: {line}"),
+                                 own_apps.simulate(["fcitx5=1"]))
                 self.assertIn(line, log_warn.call_args.args[0])
 
     def test_the_command(self) -> None:
@@ -481,9 +491,10 @@ class RefusalTests(unittest.TestCase):
         self.assertIn("0.26", why)
         self.assertIn("caramos-settings-common 1.7.0.2-0caramos1",
                       self.refusal({"caramos-settings-common": "1.7.0.2-0caramos1"}),
-                      "the packages of caramos-desktop go up to the engine's own version")
-        self.assertEqual("", self.refusal({"caramos-settings-common": ENGINE},
-                                          ppa={"caramos-settings-common": ENGINE}))
+                      "the packages of caramos-desktop go up to the engine's own release")
+        for version in (ENGINE, REBUILT):
+            self.assertEqual("", self.refusal({"caramos-settings-common": version},
+                                              ppa={"caramos-settings-common": version}), version)
 
     def test_an_unlisted_dependency_is_refused(self) -> None:
         self.assertIn("fastfetch 2.72", self.refusal({"xfce4-caramos-plugin": "2.1.0", "fastfetch": "2.72"}))
@@ -647,7 +658,48 @@ class UpdateTests(unittest.TestCase):
         find = mock.Mock(return_value=[])
         machine.update(find=find)
         allowed = find.call_args.kwargs["allowed"]
-        self.assertEqual(["0.26", ENGINE, None], [allowed(name) for name in ("opensc", "caramos-branding", "veyon")])
+        self.assertEqual(["0.26", "1.7.0.1+", None],
+                         [allowed(name) for name in ("opensc", "caramos-branding", "veyon")])
+
+    SET = ("caramos-branding", "caramos-desktop-xfce", "caramos-settings-common", "caramos-settings-xfce")
+
+    def machine_with_the_set(self, offered: str) -> Machine:
+        """A machine at ENGINE, whose list names the packages of caramos-desktop, and the PPA with them at `offered`."""
+
+        return Machine(dict.fromkeys(self.SET, offered), packages=release({}, with_this_release=self.SET))
+
+    def check(self, machine: Machine, installed: str) -> list[str]:
+        """One daily check with the real search, from a PPA list to the refusal."""
+
+        def find(allowed: Callable[[str], str | None]) -> list[Upgrade]:
+            return own_apps.upgradable_own_apps(
+                status=lambda name: ("ii ", installed), candidate=machine.ppa.get, newer=newer, held=set,
+                names=lambda: set(machine.ppa), allowed=allowed)
+
+        return machine.update(find=find)
+
+    def test_a_rebuild_of_the_set_goes_in(self) -> None:
+        """caramos-desktop is built again after Launchpad failed: -0caramos2 of the release that is installed goes in
+        at the next check, and caramos-ota, still at -0caramos1, need not change (review R3)."""
+
+        machine = self.machine_with_the_set(REBUILT)
+        self.assertEqual(sorted(self.SET), self.check(machine, installed="1.7.0-0caramos1"),
+                         "the check that brought caramos-ota")
+        self.assertEqual([("install", *(f"{name}={REBUILT}" for name in sorted(self.SET)))],
+                         machine.ran("install", "install, may remove"), "in one transaction")
+        machine = self.machine_with_the_set(REBUILT)
+        self.assertEqual(sorted(self.SET), self.check(machine, installed=ENGINE), "a machine that has the first build")
+        self.assertEqual([], self.check(self.machine_with_the_set(REBUILT), installed=REBUILT))
+
+    def test_the_next_release_of_the_set_waits(self) -> None:
+        """Until caramos-ota had its turn, and so does a rebuild of the next release."""
+
+        for offered in ("1.7.0.2-0caramos1", "1.7.0.2-0caramos2"):
+            with self.subTest(offered):
+                machine = self.machine_with_the_set(offered)
+                self.assertEqual([], self.check(machine, installed=ENGINE))
+                self.assertEqual([], machine.calls)
+                self.assertEqual(len(self.SET), len([line for line in machine.lines("info") if offered in line]))
 
     def test_a_broken_list_updates_nothing(self) -> None:
         load, find = release_packages.load, mock.Mock()

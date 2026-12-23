@@ -1,0 +1,177 @@
+# The input method (plan-phase-2c Task 9): what this computer looks like before dpkg puts the package's files there for
+# the first time. For dpkg they are new then, so it would put back what a person deleted on a 1.x computer. Once the
+# package was configured, dpkg knows by itself what a person deleted.
+#
+# The list var/lib/caramos/input-method-deleted tells 35-input-method.postinst, one line each:
+#   old - computer      a 1.x computer
+#   new - computer      none, although an old file is there
+#   away <path> <why>   the package's file goes again; dpkg takes that for a person's wish, at every later version too
+#   back <path> <why>   it stays, and the log says so
+#
+# - Three files of 1.x are in no package, and its unit's link is there: every 1.x computer got them together with our
+#   files under /etc. When not one of those is there, nobody deleted a part of them: it is a purged system, or a new one
+#   with a unit of its own. A masked unit (a link to /dev/null) is no trace of 1.x.
+# - The two login entries, the session's environment and what a new account starts with stay deleted. Somebody who uses
+#   UniKey, Bamboo or IBus deleted them for that, and with them Fcitx would be back in the session.
+# - So does the Lotus login entry whose program somebody deleted or closed (chmod -x), because it stops ibus at every
+#   login: no session starts such an entry, and the package's has a program again. With a program that a person changed
+#   the entry keeps its place and goes on naming it.
+# - The Lotus source stays away where the computer has another one of Lotus: two of them with two keys stop every update
+#   of the package lists ("Conflicting values set for option Signed-By"). It also stays deleted when Lotus is gone too.
+#   Otherwise it comes back, for Lotus's updates.
+# - The key and the look of Fcitx's menu come back: alone they switch nothing on.
+#
+# After a kill the same runs once more. The first answer counts, and an old file can then be at <path>.caramos-adopt
+# only.
+
+# caramos_input_method_note WORD PATH WHY: one more line in $list, unless it has one about PATH.
+caramos_input_method_note() {
+    if grep -qsF -e " $2 " -- "$list"; then
+        return 0
+    fi
+    # From inside the root: mkdir -p tries every folder of a path that it is given.
+    (cd -- "$DPKG_ROOT/" && mkdir -p -- ./var/lib/caramos) || return
+    rm -f -- "$list.caramos-new" || return # after a kill; never written through
+    if [ -e "$list" ]; then
+        cp -- "$list" "$list.caramos-new" || return
+    fi
+    printf '%s\n' "$1 $2 $3" >> "$list.caramos-new" || return
+    caramos_settle "$list.caramos-new" "$list" || return
+}
+
+# caramos_input_method_here PATH: whether it is there, or its old file, which the adoption has just set aside.
+caramos_input_method_here() {
+    [ -e "$DPKG_ROOT/$1" ] || [ -L "$DPKG_ROOT/$1" ] || [ -e "$DPKG_ROOT/$1.caramos-adopt" ]
+}
+
+# caramos_input_method_traces: whether one of the four files of 1.x that are in no package is there.
+caramos_input_method_traces() {
+    local file target
+    for file in "$login" "$boot" "$unit"; do
+        target=$(readlink -- "$DPKG_ROOT/$file") || target=
+        if [ "$target" != /dev/null ] && { [ -e "$DPKG_ROOT/$file" ] || [ -n "$target" ]; }; then
+            return 0
+        fi
+    done
+    target=$(readlink -- "$DPKG_ROOT/etc/systemd/system/multi-user.target.wants/${unit##*/}") || return 1
+    [ "$target" = "../${unit##*/}" ] || [ "$target" = "/$unit" ]
+}
+
+# caramos_input_method_lotus_source: whether another file names a source of Lotus. In a .sources file every
+# stanza is a source of its own, and one with `Enabled: no` is none.
+caramos_input_method_lotus_source() {
+    local file
+    for file in "$DPKG_ROOT/etc/apt/sources.list" "$DPKG_ROOT/etc/apt/sources.list.d"/*.list; do
+        if [ -f "$file" ] && [ "$file" != "$DPKG_ROOT/$source" ] &&
+            grep -q '^[^#]*fcitx5-lotus\.pages\.dev' -- "$file"; then
+            return 0
+        fi
+    done
+    for file in "$DPKG_ROOT/etc/apt/sources.list.d"/*.sources; do
+        if [ -f "$file" ] && awk '
+            /^#/ { next }
+            /^\r*$/ { found = found || (lotus && !off); lotus = 0; off = 0 }
+            /fcitx5-lotus\.pages\.dev/ { lotus = 1 }
+            tolower($0) ~ /^enabled:[ \t]*(no|false|without|off|disable|0)[ \t\r]*$/ { off = 1 }
+            END { exit !(found || (lotus && !off)) }
+        ' "$file"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+case "$1" in
+    install | upgrade)
+        list=$DPKG_ROOT/var/lib/caramos/input-method-deleted
+        source=etc/apt/sources.list.d/fcitx5-lotus.list
+        entry=etc/xdg/autostart/caramos-fcitx5-lotus-enable.desktop
+        # What stays deleted, and what does not.
+        personal="etc/profile.d/caramos-fcitx5.sh etc/skel/.xinputrc etc/skel/.config/environment.d/90-fcitx5-lotus.conf
+            etc/skel/.config/fcitx5/conf/lotus.conf etc/skel/.config/fcitx5/config etc/skel/.config/fcitx5/profile
+            $entry etc/xdg/autostart/org.fcitx.Fcitx5.desktop"
+        others="$source etc/apt/keyrings/fcitx5-lotus.gpg etc/xdg/fcitx5/conf/classicui.conf"
+        login=usr/local/bin/caramos-fcitx5-lotus-enable
+        boot=usr/local/sbin/caramos-fcitx5-lotus-system-enable
+        unit=etc/systemd/system/caramos-fcitx5-lotus-system-enable.service
+        # Every content that CaramOS wrote there, oldest first: hook 0150 and the migrations of 1.0 to 1.6.
+        login_known="82f6c35c8a3dad2d594a5dcfebc131fab06bad6b6616d5226c5436493453424e
+            d3ee05fff1a330561aa5b2217e75946a115c1bc5de8411a6c83470108c830540
+            d66f855e86241c8cbf9a549a7bccda11add6cebc4d5ab26ffff13fb52fb93622
+            927cbed7dd1cbe6fab5ee72c73aea86d68cffe8c9f1e212d7a39412daa108d53
+            45a2c213b99d1ee5b522d6647e0d8e1404f86cdb3fc4461dc2bd3b1cf073443d
+            563dbebe9ab88328ae8635cb9bbb213f17a5bb0a55ac500ce4395ddd102ab1b4"
+        boot_known="1293bf8535491ce3d88b0031868e847ac92c86f7299f66c5d88cbaf017ffca1d
+            fb7bad4fbc8306f2bbf769a215c6da4ffe3378813fa55c52f2a74cb42d847a77
+            c1a5ba8315bcbce45810431690616d6fefc5d901b463bb5b2f03e157f88f36b2
+            fa10a382e774ac5ab29c6eed849b5531430b71c7169673fb043f779da0c84440
+            463adc9ce061afb1e545fbc35efeb4c42b2f3ded07ea8180a711d6c603b7bd2b
+            0040760568ca57e99b1909e2fd4b2414362afdf6735ee1729aa7f15b9a13cdb0"
+
+        configured=$(
+            dpkg-query -W -f '${Conffiles}\n' caramos-settings-common 2>/dev/null |
+                awk -v ours=" $(printf '/%s ' $personal $others)" '
+                    length($2) == 32 && index(ours, " " $1 " ") { print "yes" }
+                '
+        )
+        if [ -z "$configured" ]; then
+            if caramos_input_method_traces; then
+                answer=new
+                for path in $personal $others; do
+                    if caramos_input_method_here "$path"; then
+                        answer=old
+                    fi
+                done
+                caramos_input_method_note "$answer" - "computer"
+            fi
+            old=$(grep -s '^old ' -- "$list") || old=
+
+            file=$DPKG_ROOT/$entry
+            if grep -qsxF -e "Exec=/$login" -- "$file.caramos-adopt"; then
+                program=$(caramos_real "/$login")
+                if [ ! -f "$program" ] || [ ! -x "$program" ]; then
+                    caramos_input_method_note away "$entry" "its program was deleted or switched off on this computer"
+                else
+                    sum=$(caramos_sha256 "$program")
+                    case " $(printf '%s ' $login_known)" in
+                        *" $sum "*) ;;
+                        *)
+                            # Under its own name dpkg takes it for a person's file, and so does the handover.
+                            mv -f -T -- "$file.caramos-adopt" "$file"
+                            caramos_log "input method: kept /$entry, because /$login was changed on this computer"
+                            ;;
+                    esac
+                fi
+            fi
+            if [ -n "$old" ]; then
+                for path in $personal; do
+                    if ! caramos_input_method_here "$path"; then
+                        caramos_input_method_note away "$path" "it was deleted on this computer"
+                    fi
+                done
+                program=$(caramos_real "/$boot")
+                if [ -f "$program" ] && [ -x "$program" ]; then
+                    sum=$(caramos_sha256 "$program")
+                    case " $(printf '%s ' $boot_known)" in
+                        *" $sum "*) ;;
+                        *)
+                            caramos_log "input method: /$boot was changed on this computer, CaramOS's own takes its place"
+                            ;;
+                    esac
+                fi
+            fi
+            if ! caramos_input_method_here "$source"; then
+                if caramos_input_method_lotus_source; then
+                    caramos_input_method_note away "$source" "there is another source of Lotus"
+                elif [ -n "$old" ]; then
+                    case "$(dpkg-query -W -f '${db:Status-Status}\n' fcitx5-lotus 2>/dev/null)" in
+                        '' | not-installed | config-files)
+                            caramos_input_method_note away "$source" "it was deleted, and Lotus is not installed"
+                            ;;
+                        *) caramos_input_method_note back "$source" "Lotus gets its updates from there" ;;
+                    esac
+                fi
+            fi
+        fi
+        ;;
+esac

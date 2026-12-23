@@ -1,9 +1,8 @@
 # Patches on files of other packages, applied again after every update of the owner (design 4.4). The build tool
 # installs /usr/share/caramos/patches/<binary>/manifest, one line per target: <name>TAB<target path>TAB<owner>TAB<suffix>
 # TAB<local or empty>, and next to it <name>/<series>/<file name>.patch, <file name>.1x-<id>.patch and
-# <file name>.1x-blocks. It writes the calls of caramos_patches_apply (configure, triggered, abort-*) and of
-# caramos_patches_release (before the diversions go). It needs lib/divert.sh, of which it uses caramos_divert,
-# caramos_undivert and several of its questions.
+# <file name>.1x-blocks. It writes the call of caramos_patches_apply (configure, triggered, abort-*). It needs
+# lib/divert.sh, and lib/patched.sh, which records what is done here and gives the files back.
 #
 # A name is a group of targets that call each other: they are patched together or not at all, the first line is the one
 # that the others call. They are written in the order of the lines and given back in the reverse order, so that at no
@@ -14,15 +13,22 @@
 # Every step says `|| return`: caramos_patches_apply runs each group in a subshell with `set -e`, but behind `if`, `!`,
 # && or || sh ignores it.
 
-# caramos_patches_apply: every group of the package's manifest.
+# caramos_patches_apply: every group of the package's manifest, but for those with a target that lib/patched.sh holds.
 caramos_patches_apply() {
     local folder name names
     folder=$DPKG_ROOT/usr/share/caramos/patches/$DPKG_MAINTSCRIPT_PACKAGE
     if [ ! -f "$folder/manifest" ]; then
         return 0
     fi
+    case "$caramos_event" in
+        configure | abort-remove) ;; # the script has called caramos_patched_changed
+        *) caramos_patched_changed all || true ;; # the owner's update may let held files go back; what fails is held
+    esac
     names=$(awk -F '\t' '!seen[$1]++ { print $1 }' "$folder/manifest") || names=
     for name in $names; do
+        if caramos_patches_held "$folder" "$name"; then
+            continue
+        fi
         caramos_patches_alone caramos_patches_group "$folder" "$name"
         if [ "$caramos_patches_status" = 0 ]; then
             continue
@@ -59,85 +65,35 @@ caramos_patches_alone() {
     fi
 }
 
-# caramos_patches_release NAME PATH...: the diversions of a group are about to go (prerm remove, postrm). When one of
-# its patched files stays, because its diverted file is damaged or gone, or because a person froze it, the others stay
-# too: their diverted files go, so that caramos_undivert keeps them, and the owner's next update brings clean files.
-caramos_patches_release() {
-    local by diverted kept name path
-    name=$1
-    shift
-    kept=
-    for path in "$@"; do
-        by=$(dpkg-divert --listpackage "$path") || return
-        if [ "$by" != "$DPKG_MAINTSCRIPT_PACKAGE" ]; then
-            continue
-        fi
-        caramos_patches_stays "$name" "$path" || return
-        if [ -n "$caramos_patches_kept" ]; then
-            kept=$path
-            break
-        fi
+# caramos_patches_held FOLDER NAME: does lib/patched.sh hold a target of this name?
+caramos_patches_held() {
+    local record records suffix held owner target
+    if [ -z "${caramos_patched_held:-}" ]; then
+        return 1
+    fi
+    records=$(caramos_patches_records "$1" "$2") || return 0
+    for record in $records; do
+        caramos_patches_fields "$record"
+        case " $caramos_patched_held " in
+            *" $target "*) return 0 ;;
+        esac
     done
-    if [ -z "$kept" ]; then
-        return 0
-    fi
-    for path in "$@"; do
-        by=$(dpkg-divert --listpackage "$path") || return
-        diverted=$(dpkg-divert --truename "$path") || return
-        if [ "$by" = "$DPKG_MAINTSCRIPT_PACKAGE" ] && [ "$path" != "$kept" ] &&
-            caramos_divert_plain "$DPKG_ROOT$path"; then
-            rm -f -- "$DPKG_ROOT$diverted" || return
-        fi
-    done
-}
-
-# caramos_patches_stays NAME PATH: will caramos_undivert leave the patched file at PATH, which this package diverts?
-# caramos_patches_kept says so, with a log line. A file whose owner is gone goes, and nobody calls it any more.
-caramos_patches_stays() {
-    local diverted file owners recorded status
-    caramos_patches_kept=
-    file=$DPKG_ROOT$2
-    diverted=$(dpkg-divert --truename "$2") || return
-    status=0
-    caramos_divert_damaged "$2" || status=$?
-    case $status in
-        0)
-            caramos_log "patch: waiting for $1, $diverted is damaged"
-            caramos_patches_kept=yes
-            return 0
-            ;;
-        1) ;;
-        *) return "$status" ;;
-    esac
-    owners=$(caramos_divert_owners "$2") || return
-    if [ -z "$owners" ] || ! caramos_divert_plain "$file"; then
-        return 0
-    fi
-    if ! caramos_divert_there "$DPKG_ROOT$diverted"; then
-        # Somebody deleted it. But when a removal was cut, it is the original that is at PATH already.
-        recorded=$(caramos_recorded_md5 "$owners" "$2") || return
-        if [ -n "$recorded" ] && ! caramos_divert_is "$file" "$recorded"; then
-            caramos_log "patch: waiting for $1, $diverted is damaged"
-            caramos_patches_kept=yes
-        fi
-    elif caramos_original_fixed "$file" && ! caramos_divert_same "$DPKG_ROOT$diverted" "$file"; then
-        caramos_log "patch: $1 stays patched, $2 cannot be changed"
-        caramos_patches_kept=yes
-    fi
+    return 1
 }
 
 # caramos_patches_group FOLDER NAME: FOLDER holds the manifest. The steps of TC-MS-08, 09 and 10.
 caramos_patches_group() {
-    local back file held other owner present record records suffix target
+    local back file held other owner present record records suffix target was
     records=$(caramos_patches_records "$1" "$2") || return
+    was=$(caramos_patched_state "$2") || return
     back=
     for record in $records; do
         back="$record${back:+ $back}"
     done
     # 1. Ask for every target, and only then divert them. One that this package may not change is never touched.
-    caramos_patches_ask "$records" || return
+    caramos_patches_ask "$records" "$was" || return
     if [ -n "$caramos_patches_refused" ]; then
-        caramos_patches_leave "$2" "$back" || return
+        caramos_patches_leave "$2" "$back" "$was" || return
         return 0
     fi
     for record in $records; do
@@ -152,7 +108,7 @@ caramos_patches_group() {
     for record in $records; do
         caramos_patches_fields "$record"
         file=$DPKG_ROOT$target$suffix
-        if caramos_patches_folder "$file"; then
+        if caramos_divert_folder "$file"; then
             return 1
         fi
         if caramos_divert_there "$file"; then
@@ -164,6 +120,7 @@ caramos_patches_group() {
     done
     if [ -n "$other" ]; then
         caramos_patches_upstream "$back" || return
+        caramos_patched_remember "$2" upstream "$records" || return
         if [ -n "$present" ]; then
             caramos_log "patch: skipped $2, using upstream"
         fi
@@ -177,6 +134,7 @@ caramos_patches_group() {
     # 4. The owner's series, then the older ones; 5. or the owner's files.
     caramos_patches_series "$1/$2" "$records" || return
     if [ -n "$caramos_patches_chosen" ]; then
+        caramos_patched_remember "$2" patched "$records" || return
         for record in $records; do
             caramos_patches_fields "$record"
             file=$DPKG_ROOT$target
@@ -189,13 +147,15 @@ caramos_patches_group() {
         caramos_log "patch: applied $2 ($caramos_patches_chosen)"
     else
         caramos_patches_upstream "$back" || return
+        caramos_patched_remember "$2" upstream "$records" || return
         caramos_log "patch: skipped $2, using upstream"
     fi
 }
 
-# caramos_patches_ask RECORDS: may this package divert and change every target? caramos_patches_refused holds those
+# caramos_patches_ask RECORDS WAS: may this package divert and change every target? caramos_patches_refused holds those
 # that it may not, each between two spaces, with a log line for each. caramos_patches_frozen says that a person froze
-# one of them that is not as its owner ships it, so it may call what a patch adds to another.
+# one of them that is not as its owner ships it, so it may call what a patch adds to another. WAS is what the record
+# said: next to `upstream` a frozen file is only an old one of its owner.
 caramos_patches_ask() {
     local by diverted file held owner record recorded status suffix target
     caramos_patches_refused=
@@ -207,7 +167,7 @@ caramos_patches_ask() {
         caramos_divert_allowed "$target" "$suffix" "$held" || status=$?
         case $status in
             0)
-                if caramos_patches_folder "$file"; then
+                if caramos_divert_folder "$file"; then
                     caramos_log "divert: $target cannot be changed, left alone"
                     caramos_patches_refused="${caramos_patches_refused:- }$target "
                 fi
@@ -216,6 +176,9 @@ caramos_patches_ask() {
             1) caramos_patches_refused="${caramos_patches_refused:- }$target " ;;
             *) return "$status" ;;
         esac
+        if [ "$2" = upstream ]; then
+            continue
+        fi
         by=$(dpkg-divert --listpackage "$target") || return
         if [ "$by" = "$DPKG_MAINTSCRIPT_PACKAGE" ]; then
             diverted=$(dpkg-divert --truename "$target") || return
@@ -231,11 +194,11 @@ caramos_patches_ask() {
     done
 }
 
-# caramos_patches_leave NAME RECORDS, the last line first, after caramos_patches_ask has refused a target: undo our
+# caramos_patches_leave NAME RECORDS WAS, the last line first, after caramos_patches_ask has refused a target: undo our
 # diversions of the others, so that they follow their owner again. But next to a patched file that a person froze the
 # patched ones stay, until the person takes the lock away: dpkg alone could not have updated that file either.
 caramos_patches_leave() {
-    local by diverted held others owner patched record status suffix target
+    local by diverted held others owner patched record suffix target
     others=
     patched=
     for record in $2; do
@@ -253,17 +216,12 @@ caramos_patches_leave() {
             *" $target "*) continue ;;
         esac
         others="$others $target"
-        status=0
-        caramos_divert_damaged "$target" || status=$?
-        case $status in
-            0)
-                # Nothing to give back before the owner's next update.
-                caramos_log "patch: waiting for $1, $diverted is damaged"
-                return 0
-                ;;
-            1) ;;
-            *) return "$status" ;;
-        esac
+        if [ "$3" != upstream ]; then
+            caramos_patches_stays "$1" "$target" || return
+            if [ -n "$caramos_patched_kept" ]; then
+                return 0 # nothing to give back before the owner's next update
+            fi
+        fi
     done
     if [ -n "$patched" ] && [ -n "$caramos_patches_frozen" ]; then
         others=
@@ -304,7 +262,7 @@ caramos_patches_retreat() {
             elif [ ! -s "$file" ]; then
                 return 1
             fi
-        elif caramos_patches_folder "$file"; then
+        elif caramos_divert_folder "$file"; then
             return 1
         elif ! caramos_divert_there "$file"; then
             # The target goes, unless it is the original: a run was cut before that was copied to its diverted name.
@@ -314,7 +272,9 @@ caramos_patches_retreat() {
             fi
         fi
     done
-    caramos_patches_upstream "$back"
+    caramos_patches_upstream "$back" || return
+    # A record that says `patched` for files that are not is only more careful than it has to be.
+    caramos_patched_remember "$2" upstream "$records" || true
 }
 
 # caramos_patches_records FOLDER NAME: print the lines of a group, each as caramos_patches_fields reads it.
@@ -570,11 +530,6 @@ caramos_patches_tidy() {
     for target in $(awk -F '\t' -v name="$2" '$1 == name { print $2 }' "$1/manifest"); do
         rm -f -- "$DPKG_ROOT$target.caramos-new" "$DPKG_ROOT$target.caramos-orig"
     done
-}
-
-# caramos_patches_folder FILE, on disk: a folder, not a link to one.
-caramos_patches_folder() {
-    [ -d "$1" ] && [ ! -L "$1" ]
 }
 
 # caramos_patches_same FILE FILE, both on disk: equal, and with the same mode. (Every link has the same.)

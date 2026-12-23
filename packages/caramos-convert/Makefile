@@ -26,6 +26,8 @@ tree:
 	rm -rf '$(TREE)'
 	mkdir -p '$(TREE)'
 	cp -a apt data debian src support '$(TREE)/'
+	# Python leaves them when a module was tried from here; in the package they would be files of nobody's making.
+	find '$(TREE)' -name __pycache__ -prune -exec rm -r {} +
 
 # Not dpkg-buildpackage: at its end it writes a .buildinfo, which nobody needs here and which took 94 of the 103 seconds
 # of the job on GitHub. The variable says what it reads from debian/control (Rules-Requires-Root).

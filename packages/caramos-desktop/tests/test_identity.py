@@ -34,8 +34,9 @@ from contextlib import nullcontext
 from pathlib import Path
 from unittest import mock
 
-from fakepkg import failpoints, make_deb
+from fakepkg import add_points, failpoints, make_deb, repacked, usurper
 from harness import KILLED, PATH, FakeRoot, debs, ota_deb, pool_workers, require_tools
+from test_divert import frozen_points
 
 BRANDING = "caramos-branding"
 COMMON = "caramos-settings-common"
@@ -433,6 +434,32 @@ class IdentityTests(IdentityCase):
             self.assertIn('PRETTY_NAME="CaramOS 1.7.0.1 Cinnamon"', root.read("/etc/os-release"))
             self.assertFalse((root.base / "etc/caramos").exists())
 
+    def test_removed_with_a_locked_original(self) -> None:
+        # A person locked one of Mint's originals (chattr +i): the path gets a copy of it, and dpkg goes on.
+        for path in (TARGETS["os-release"], TARGETS["issue"]):
+            with self.subTest(path):
+                points = frozen_points(f"{path}.distrib")
+                root = self.root()
+                root.install(self.branding)
+                root.install(repacked(self.branding, self.folder(), "+2", lambda tree: add_points(tree, points)))
+                self.assert_caramos(root)
+                result = self.ok(root.dpkg("--purge", BRANDING))
+                self.assertIn(f"divert: {path}.distrib cannot be changed, left alone\n", result.stdout)
+                file = root.base / f"{path}.distrib".lstrip("/")
+                self.assertEqual(file.read_text(encoding="utf-8"), root.read(path))
+                file.unlink()
+                self.assert_given_back(root, self.mint_texts())
+
+    def test_all_files_taken_by_another_package(self) -> None:
+        # dpkg lets the package disappear without a prerm: Mint's name is back all the same, and no link leads nowhere.
+        root = self.root()
+        root.install(self.branding)
+        self.ok(root.dpkg("--force-overwrite", "--install", str(usurper(self.branding, self.folder()))))
+        self.assertNotIn(root.status(BRANDING), ("ii", "iU"))
+        self.assert_whole(root, "disappeared")
+        shutil.rmtree(root.base / "etc/caramos")  # nothing deletes our own files then, and nothing leads to them
+        self.assert_given_back(root, self.mint_texts())
+
     def test_missing_identity_file(self) -> None:
         self.missing_identity_file("Mint")
 
@@ -533,7 +560,7 @@ class IdentityTests(IdentityCase):
         for name, text in mine.items():
             path = TARGETS[name]
             self.assertEqual(root.read(f"{path}.dpkg-old"), text)
-            self.assertIn(f"identity: {path} was a person's own text, it stays as {path}.dpkg-old", result.stdout)
+            self.assertIn(f"identity: a person's own text in {path}, a copy is kept as {path}.dpkg-old", result.stdout)
             self.assertFalse(os.path.lexists(root.base / f"{path}.distrib.dpkg-old".lstrip("/")))
         self.assert_caramos(root)
         self.assert_originals(root)
@@ -580,7 +607,7 @@ class IdentityTests(IdentityCase):
         for name in ("issue.dpkg-old", "issue.distrib.dpkg-old"):
             root.write(f"/etc/{name}", f"older, {name}\n")
         result = self.ok(root.dpkg("--install", str(self.branding)))
-        self.assertIn("identity: /etc/issue was a person's own text, it stays as /etc/issue.1.dpkg-old", result.stdout)
+        self.assertIn("identity: a person's own text in /etc/issue, a copy is kept as /etc/issue.1.dpkg-old", result.stdout)
         self.assertEqual(root.read("/etc/issue.1.dpkg-old"), "Phòng máy C \\n \\l\n")
         self.assertEqual({root.read(f"/etc/{name}") for name in self.kept(root)},
                          {"older, issue.dpkg-old\n", "older, issue.distrib.dpkg-old\n", "Phòng máy C \\n \\l\n"})
@@ -595,11 +622,26 @@ class IdentityTests(IdentityCase):
         subprocess.run(divert, check=True, capture_output=True, env=root.env())
         result = self.ok(root.dpkg("--install", str(self.branding)))
         self.assertIn("identity: direct, ", result.stdout)
-        self.assertIn("identity: /etc/issue was a person's own text, it stays as /etc/issue.dpkg-old", result.stdout)
+        self.assertIn("identity: a person's own text in /etc/issue, a copy is kept as /etc/issue.dpkg-old", result.stdout)
         self.assertEqual(root.read("/etc/issue"), self.contents["Cinnamon"]["issue"])
         self.assertEqual(root.read("/etc/issue.dpkg-old"), "Phòng máy 3 \\n \\l\n")
         self.assertEqual((root.base / "etc/issue.dpkg-old").stat().st_nlink, 1)
         self.assertEqual(root.diversions()["/usr/lib/os-release"], ("/usr/lib/os-release.admin", "LOCAL"))
+
+    def test_persons_login_text_in_a_path_left_alone(self) -> None:
+        # An administrator's own diversion of /etc/issue: our link does not come there and the text stays in use, so the
+        # log must not say that it is gone. The copy is made all the same: with a diversion of /usr/lib/os-release too,
+        # caramos-ota's direct mode writes over /etc/issue in place.
+        root = self.root()
+        text = "Phòng máy 5 \\n \\l\n"
+        divert = ["dpkg-divert", f"--admindir={root.admindir}", f"--instdir={root.base}", "--local", "--no-rename"]
+        divert += ["--divert", "/etc/issue.admin", "--add", "/etc/issue"]
+        subprocess.run(divert, check=True, capture_output=True, env=root.env())
+        root.write("/etc/issue", text)
+        result = self.ok(root.dpkg("--install", str(self.branding)))
+        self.assertIn("identity: a person's own text in /etc/issue, a copy is kept as /etc/issue.dpkg-old", result.stdout)
+        self.assertFalse((root.base / "etc/issue").is_symlink())
+        self.assertEqual([root.read(path) for path in ("/etc/issue", "/etc/issue.dpkg-old")], [text, text])
 
     def test_mint_text_of_the_version_before(self) -> None:
         # base-files updated in the same dpkg run: what the preinst copied is no longer what dpkg records.

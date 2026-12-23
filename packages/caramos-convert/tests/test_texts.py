@@ -28,6 +28,9 @@ DETAILS = {
     "foreign-source": "https://example.org/apt", "disk": "/var 3000000000 1200000000", "solver": "E: broken\nmore",
     "battery": "37",
 }
+# The same codes with another kind of detail.
+VARIANTS = (("offline", "clock"), ("dpkg-broken", "dpkg"),
+            ("dpkg-broken", "dpkg-query: error: parsing file '/var/lib/dpkg/status' near line 7:\n duplicate value"))
 # Exact Vietnamese words of the plan.
 EXACT = {
     ("word", "busy"): "Máy đang cài phần mềm khác, chờ xong rồi làm tiếp.",
@@ -77,6 +80,10 @@ def every_text(lang: str) -> list[str]:
         for sentence, command, _ in item:
             found += [sentence, command]
     found += [part for code in CODES["result"] for part in texts.result(lang, code, "x")]
+    found += [part for terminal in (True, False) for by_itself in (True, False)
+              for part in texts.result(lang, "half", "x", by_itself=by_itself, terminal=terminal)]
+    found += [texts.problem(lang, code, detail, terminal=terminal)[0] for terminal in (True, False)
+              for code, detail in [*((code, DETAILS.get(code, "")) for code in CODES["problem"]), *VARIANTS]]
     found += [texts.stage(lang, name) for name in texts.STAGES]
     return found
 
@@ -117,7 +124,8 @@ class CodeTests(unittest.TestCase):
                 self.assertEqual(found, words)
         results = {"stopped": "Máy vẫn là Linux Mint như cũ.",
                    "fetch-failed": "Chưa tải đủ, máy vẫn là Linux Mint như cũ. Phần đã tải được giữ lại.",
-                   "undone": "Chưa chuyển được, máy vẫn là Linux Mint như cũ.",
+                   "undone": "Chưa chuyển được, máy vẫn là Linux Mint. Các tệp của bạn đã trở về chỗ cũ. Vài phần mềm "
+                             "vừa cài thêm có thể vẫn còn trên máy, bạn xem tên ở phần Chi tiết.",
                    "upgraded-only": "Máy đã lên Linux Mint 22.3 nhưng chưa chuyển sang CaramOS.",
                    "converted": "Máy đã là CaramOS", "half": "Chưa chuyển xong"}
         for code, words in results.items():
@@ -149,11 +157,17 @@ class CodeTests(unittest.TestCase):
         none = [texts.flat(line) for line in texts.offer_lines("vi", offer)]
         self.assertFalse(any(line.startswith("Bộ gõ") for line in none))
         one = texts.flat(texts.offer_lines("vi", {**offer, "input_methods": ["Bamboo (IBus)"]})[2])
-        self.assertEqual(one, "Bộ gõ: máy đang có Bamboo (IBus). Sau khi chuyển, mọi tài khoản gõ tiếng Việt bằng "
-                              "Lotus thay cho nó. Bamboo (IBus) vẫn nằm trong máy, và khi bạn lấy lại giao diện Mint "
-                              "thì bộ gõ cũ cũng trở lại.")
+        self.assertEqual(one, "Bộ gõ: máy đang có Bamboo (IBus). Sau khi chuyển, các tài khoản gõ tiếng Việt bằng "
+                              "Lotus thay cho nó. Tài khoản nào còn gõ tiếng khác, như tiếng Trung, thì vẫn giữ bộ gõ "
+                              "cũ. Bamboo (IBus) vẫn nằm trong máy, và khi bạn lấy lại giao diện Mint thì bộ gõ cũ "
+                              "cũng trở lại.")
         two = texts.flat(texts.offer_lines("vi", {**offer, "input_methods": ["Bamboo (IBus)", "Unikey (Fcitx 5)"]})[2])
         self.assertIn("máy đang có Bamboo (IBus) và Unikey (Fcitx 5).", two)
+        self.assertIn("bằng Lotus thay cho chúng.", two)
+        # Task 7: who types another language keeps the own input method.
+        for lang, words in (("vi", "mọi tài khoản"), ("en", "every account")):
+            line = texts.flat(texts.offer_lines(lang, {**offer, "input_methods": ["Bamboo (IBus)"]})[2])
+            self.assertNotIn(words, line.lower())
 
     def test_sizes(self) -> None:
         self.assertEqual(texts.size("vi", 850_000_000), "khoảng 850 MB")
@@ -168,9 +182,46 @@ class CodeTests(unittest.TestCase):
                           "sudo apt-mark unhold firefox thunderbird"))
         self.assertIn("Dòng 7 của /etc/apt/sources.list", texts.problem("vi", "source-line", "/etc/apt/sources.list:7")[0])
         self.assertEqual(texts.problem("vi", "disk", "/var 3000000000 1200000000")[0],
-                         "Ổ chứa /var chỉ còn trống 1,2 GB, mà cần 3,0 GB. Bạn dọn bớt rồi bấm Kiểm tra lại.")
+                         "Ổ chứa /var chỉ còn trống 1,2 GB, mà cần ít nhất 3,0 GB. Bạn dọn bớt rồi bấm Kiểm tra lại.")
         self.assertEqual(texts.problem("vi", "dpkg-broken", "a b")[1],
                          "sudo dpkg --configure -a && sudo apt --fix-broken install")
+
+    def test_details_of_another_kind(self) -> None:
+        """What Task 2's checks send beside names: `clock`, the word `dpkg`, and dpkg's own words."""
+        clock, command = texts.problem("vi", "offline", "clock")
+        self.assertIn("Ngày giờ trên máy", clock)
+        self.assertNotIn("mạng", clock)
+        self.assertEqual(command, "")
+        self.assertIn("chưa vào được mạng", texts.problem("vi", "offline", "")[0])
+        unnamed, command = texts.problem("vi", "dpkg-broken", "dpkg")
+        self.assertNotIn(":", unnamed)
+        self.assertTrue(command)
+        words = VARIANTS[2][1]
+        unreadable, command = texts.problem("vi", "dpkg-broken", words)
+        self.assertNotIn("parsing", unreadable)
+        self.assertEqual(command, "")
+        self.assertEqual(texts.offer_problems("vi", {"problems": [
+            {"code": "dpkg-broken", "detail": words, "stops": True},
+            {"code": "dpkg-broken", "detail": "libfoo:i386 bar", "stops": True},
+            {"code": "solver", "detail": "E: x", "stops": True}]})[0][0][2], words)
+        self.assertEqual(texts.problem_details("dpkg-broken", "libfoo:i386 bar"), "")
+        self.assertEqual(texts.result_details("solver", "E: x"), "E: x")
+
+    def test_a_terminal_has_no_buttons(self) -> None:
+        for code, detail in (("offline", ""), ("source", "https://x"), ("disk", "/ 2 1"), ("dpkg-broken", "a"),
+                             ("source-line", "/a:1")):
+            with self.subTest(code=code):
+                self.assertIn("bấm Kiểm tra lại", texts.problem("vi", code, detail)[0])
+                sentence = texts.problem("vi", code, detail, terminal=True)[0]
+                self.assertNotIn("bấm", sentence)
+                self.assertIn("chạy lại sudo caramos-convert", sentence)
+        for by_itself in (True, False):
+            self.assertIn("bấm Thử lại", texts.result("vi", "half", by_itself=by_itself)[1])
+            self.assertNotIn("bấm", texts.result("vi", "half", by_itself=by_itself, terminal=True)[1])
+
+    def test_half_that_no_start_finishes(self) -> None:
+        self.assertIn("máy sẽ tự làm nốt", texts.result("vi", "half")[1])
+        self.assertNotIn("tự làm nốt", texts.result("vi", "half", by_itself=False)[1])
 
 
 class LanguageTests(unittest.TestCase):

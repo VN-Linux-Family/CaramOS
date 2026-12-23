@@ -166,6 +166,7 @@ class WindowCommandTests(PersonCase):
             exec "$@"
         """)
         found = person.find(None)
+        self.assertLessEqual(set(found.environment), set(person.KEEP))
         with mock.patch.dict(os.environ, {"ENGINE_SECRET": "x"}):
             process = person.open_window(found, self.stand_in())
             process.communicate(timeout=30)
@@ -193,7 +194,8 @@ class WindowCommandTests(PersonCase):
 
         os.environ["PATH"] = os.environ["PATH"].split(":", 1)[1]
         if shutil.which("systemd-run") is None or subprocess.run(
-                ["systemctl", "--user", "is-system-running"], capture_output=True, check=False).returncode not in (0, 1):
+                ["systemctl", "--user", "is-system-running"], capture_output=True, text=True,
+                check=False).stdout.strip() not in ("running", "degraded"):
             self.skipTest("no user manager here (GitHub's runners have none)")
         stand_in = self.tmp / "stand-in.py"
         sock = self.tmp / "answer.sock"

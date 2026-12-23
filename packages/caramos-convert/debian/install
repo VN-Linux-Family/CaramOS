@@ -1,8 +1,8 @@
 apt/* usr/share/caramos-convert/apt/
 data/caramos-convert.service usr/lib/systemd/system/
+src/caramos_convert usr/lib/python3/dist-packages/
 src/engine usr/lib/caramos-convert/
 support/support.sh usr/lib/caramos-convert/
-src/caramos_convert usr/lib/caramos-convert/
 src/window usr/lib/caramos-convert/
 src/caramos-convert usr/bin/
 data/caramos-convert.desktop usr/share/applications/

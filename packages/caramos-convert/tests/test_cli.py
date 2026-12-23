@@ -135,6 +135,12 @@ class ExitCodeTests(CliCase):
                 self.assertFalse((self.root / cli.STATUS).exists())
         self.assertNotIn("systemctl start", self.calls_text())
 
+    def test_a_terminal_names_no_button(self) -> None:
+        offer = {**OFFER, "problems": [{"code": "offline", "detail": "", "stops": True}]}
+        out = self.run_cli(["--check"], offer)[1]
+        self.assertIn("Bạn kết nối mạng rồi chạy lại sudo caramos-convert.", out)
+        self.assertNotIn("bấm", out)
+
     def test_check_that_can_convert(self) -> None:
         cli.write_status(self.root, "fetch", {"type": "result", "ok": False, "code": "fetch-failed", "detail": ""})
         before = (self.root / cli.STATUS).read_bytes()
@@ -181,6 +187,7 @@ class ExitCodeTests(CliCase):
 class TerminalYesTests(CliCase):
     def test_yes_in_a_terminal_starts_the_unit(self) -> None:
         self.engine_says(CONVERTED)
+        before = set(sys.modules)
         code, out = self.run_cli([], answers="c\n")
         self.assertEqual(code, cli.CONVERTED)
         self.assertEqual(self.looked, 1)
@@ -195,7 +202,7 @@ class TerminalYesTests(CliCase):
         self.assertIn("Máy đã là CaramOS", out)
         self.assertIn(cli.WAY_BACK, out)
         for stage in ("engine", "install", "view", "offer", "checks"):
-            self.assertNotIn(f"caramos_convert.{stage}", sys.modules)
+            self.assertNotIn(f"caramos_convert.{stage}", sys.modules.keys() - before)
 
     def test_answer_file_is_for_root_only(self) -> None:
         self.stub("systemctl", f"""stat -c %a {self.root}/{cli.ANSWER} > {self.tmp}/mode; exit 0""")
@@ -263,6 +270,90 @@ class TerminalYesTests(CliCase):
         self.assertTrue(cli.status_text("ask", OFFER).startswith('{"stage": "ask", "type": "offer"'))
 
 
+class CutTests(CliCase):
+    """A conversion that was cut: there is a journal, and no engine works."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.journal = self.root / cli.JOURNAL
+        self.journal.parent.mkdir(parents=True)
+        self.journal.write_text('{"starts": 1}', encoding="utf-8")
+
+    def test_goes_on_without_a_question(self) -> None:
+        for argv in ([], ["--yes"]):
+            with self.subTest(argv=argv):
+                self.engine_says(CONVERTED)
+                code, out = self.run_cli(argv)
+                self.assertEqual(code, cli.CONVERTED)
+                self.assertIn("Lần chuyển trước còn dở, giờ máy làm nốt.", out)
+                self.assertIn("Máy đã là CaramOS", out)
+                self.assertNotIn("[c/K]", out)
+                self.assertIn("systemctl start caramos-convert.service", self.calls_text())
+                # The engine opens no window for an answer, and this one is a yes to no offer at all.
+                answer = json.loads((self.tmp / "answer-seen").read_text(encoding="utf-8"))
+                self.assertEqual((answer["answer"], answer["snapshot"]), ("start", False))
+                self.assertNotEqual(answer["offer"], cli.offer_digest(OFFER))
+                self.assertEqual((self.tmp / "lock-seen").read_text(encoding="utf-8"), "free\n")
+        self.assertEqual(self.looked, 0)
+
+    def test_check_and_status_say_it(self) -> None:
+        cache = self.root / cli.CACHE / "archives"
+        cache.mkdir(parents=True)
+        self.status("ask", {**HALF, "detail": "E: from the last try"})
+        code, out = self.run_cli(["--check"])
+        self.assertEqual(code, cli.NOT_FINISHED)
+        self.assertIn("Bạn chạy lại sudo caramos-convert, hoặc khởi động lại, máy sẽ tự làm nốt.", out)
+        code, out = self.run_cli(["--status"], None, euid=1000)
+        self.assertEqual(code, cli.NOT_FINISHED)
+        self.assertIn("E: from the last try", out)
+        self.journal.write_text('{"starts": 3}', encoding="utf-8")
+        self.assertNotIn("tự làm nốt", self.run_cli(["--status"], None)[1])
+        self.assertEqual(self.looked, 0)
+        self.assertNotIn("start", self.calls_text())
+        self.assertTrue(cache.exists())
+
+
+class CacheTests(CliCase):
+    """The lists that a look brings do not stay when nothing comes of it."""
+
+    STOPS = {**OFFER, "problems": [{"code": "held", "detail": "firefox", "stops": True}]}
+    REFUSED = {"type": "result", "ok": False, "code": "lmde", "detail": "a\nb"}
+
+    def left(self, argv: list[str], offer: dict, answers: str = "") -> set[str]:
+        cache = self.root / cli.CACHE
+        shutil.rmtree(cache, ignore_errors=True)
+        for folder in ("lists", "archives"):
+            (cache / folder).mkdir(parents=True)
+            (cache / folder / "file").touch()
+        for name in ("pkgcache.bin", "result.json"):
+            (cache / name).touch()
+        self.run_cli(argv, offer, answers=answers)
+        return {path.name for path in cache.iterdir()}
+
+    def test_what_stays(self) -> None:
+        self.assertEqual(self.left([], OFFER, "k\n"), {"result.json"})
+        self.assertEqual(self.left([], self.REFUSED), {"result.json"})
+        # What an earlier try downloaded is still good for the next one.
+        self.assertEqual(self.left(["--check"], OFFER), {"result.json", "archives"})
+        self.assertEqual(self.left(["--yes"], self.STOPS), {"result.json", "archives"})
+        self.assertEqual(self.left(["--yes"], OFFER), {"result.json", "archives", "lists", "pkgcache.bin"})
+
+    def test_ctrl_c_at_the_question_is_no(self) -> None:
+        with mock.patch.object(cli.Terminal, "yes", side_effect=KeyboardInterrupt):
+            self.assertEqual(self.left([], OFFER), {"result.json"})
+            code, out = self.run_cli([])
+        self.assertEqual(code, cli.NOT_FINISHED)
+        self.assertTrue(out.endswith("Máy không đổi gì.\n"))
+        self.assertFalse((self.root / cli.STATUS).exists())
+
+    def test_ctrl_c_later_leaves_the_unit(self) -> None:
+        with mock.patch.object(cli, "_start_unit", side_effect=KeyboardInterrupt):
+            code, out = self.run_cli(["--yes"])
+        self.assertEqual(code, cli.NOT_FINISHED)
+        self.assertNotIn("stop", self.calls_text())
+        self.assertFalse(out.endswith("Máy không đổi gì.\n"))
+
+
 class SecondStartTests(CliCase):
     def test_second_start_reads_once_and_ends(self) -> None:
         self.hold_lock()
@@ -320,6 +411,7 @@ class ReminderTests(CliCase):
 
     def test_what_the_reminder_shows(self) -> None:
         home = self.tmp / "home"
+        home.mkdir()
         self.assertIsNone(cli.reminder_needed(self.root, home))
         journal = self.root / cli.JOURNAL
         journal.parent.mkdir(parents=True)
@@ -327,6 +419,10 @@ class ReminderTests(CliCase):
         kind, page, _ = cli.reminder_needed(self.root, home)
         self.assertEqual((kind, page["code"]), ("retry", "half"))
         self.assertEqual(cli.reminder_needed(self.root, home), cli.reminder_needed(self.root, home))
+        for starts, by_itself in ((0, True), (2, True), (3, False), (4, False), ("x", True)):
+            with self.subTest(starts=starts):
+                journal.write_text(json.dumps({"starts": starts}), encoding="utf-8")
+                self.assertIs(cli.reminder_needed(self.root, home)[1]["by_itself"], by_itself)
         with self.subTest("an engine works: its own window is there"):
             self.hold_lock()
             self.assertIsNone(cli.reminder_needed(self.root, home))
@@ -345,6 +441,51 @@ class ReminderTests(CliCase):
         result.write_text("not json", encoding="utf-8")
         self.assertIsNone(cli.reminder_needed(self.root, home))
 
+
+class EntryTests(unittest.TestCase):
+    """The menu entry, the login entry and the polkit action point at this program."""
+
+    @staticmethod
+    def entry(name: str) -> dict[str, str]:
+        values = {}
+        for line in (SRC.parent / "data" / name).read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.partition("=")
+            if sep:
+                values[key] = value
+        return values
+
+    def test_menu_entry_has_the_names_of_the_prerm(self) -> None:
+        menu = self.entry("caramos-convert.desktop")
+        prerm = (SRC.parent / "debian/prerm").read_text(encoding="utf-8")
+        self.assertEqual((menu["Name"], menu["Name[vi]"]), ("Convert to CaramOS", "Chuyển sang CaramOS"))
+        self.assertIn(f"“{menu['Name']}”", prerm)
+        self.assertIn(f"“{menu['Name[vi]']}”", prerm)
+        self.assertEqual(menu["Exec"], "caramos-convert --window")
+
+    def test_login_entry_reminds(self) -> None:
+        login = self.entry("caramos-convert-autostart.desktop")
+        self.assertEqual(login["Exec"], "caramos-convert --reminder")
+        self.assertEqual(login["NoDisplay"], "true")
+
+    def test_policy_is_for_the_program(self) -> None:
+        import xml.etree.ElementTree as ElementTree
+        policy = ElementTree.parse(SRC.parent / "data/com.caramos.convert.policy").getroot()
+        annotations = {item.get("key"): item.text for item in policy.iter("annotate")}
+        self.assertEqual(annotations["org.freedesktop.policykit.exec.path"], cli.PROGRAM)
+        self.assertEqual(policy.find("action/defaults/allow_active").text, "auth_admin_keep")
+
+    def test_entries_are_valid(self) -> None:
+        validate = shutil.which("desktop-file-validate")
+        if validate is None:
+            self.skipTest("desktop-file-validate is not installed")
+        for name in ("caramos-convert.desktop", "caramos-convert-autostart.desktop"):
+            done = subprocess.run([validate, str(SRC.parent / "data" / name)], capture_output=True, text=True)
+            self.assertEqual((done.returncode, done.stdout), (0, ""), name)
+
+    def test_program_starts_with_isolated_python(self) -> None:
+        for name in ("caramos-convert", "window"):
+            first = (SRC / name).read_text(encoding="utf-8").splitlines()[0]
+            self.assertEqual(first, "#!/usr/bin/python3 -I")
 
 if __name__ == "__main__":
     unittest.main()

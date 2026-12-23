@@ -16,7 +16,6 @@ Files: usr/share/icons/hicolor/*
        usr/share/plymouth/themes/caramos-khe/*
        usr/share/caramos-ota/boot-cover.z
        usr/share/caramos-ota/slideshow/slides/icons-app/caramos-logo.png
-       usr/share/caramos-ota/slideshow/slides/icons-app/animation-0036.png
        usr/share/caramos-ota/slideshow/slides/screenshots/caramos-logo.png
        usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261005190000_install_grub_theme/payload/background.png
 Copyright: 2026 Vietnam Linux Family
@@ -206,28 +205,13 @@ License: GPL-3+
 Comment: The logo of Lotus, https://github.com/LotusInputMethod/fcitx5-lotus: the same drawing as fcitx-lotus.svg of its
  package fcitx5-lotus. The holders and the licence are those of "Files: *" in that package's copyright file.
 
-Files: usr/share/caramos-ota/slideshow/slides/icons-app/Facebook_Logo_(2019).png
-       usr/share/caramos-ota/slideshow/slides/icons-app/Icon_of_Zalo.svg.png
-       usr/share/caramos-ota/slideshow/slides/icons-app/github.png
-       usr/share/caramos-ota/slideshow/slides/icons-app/google-chrome-web-browser-logo-computer-icons-chrome.jpg
-       usr/share/caramos-ota/slideshow/slides/icons-app/onlyoffice.png
-       usr/share/caramos-ota/slideshow/slides/icons-app/wps.png
-Copyright: unconfirmed
-License: unconfirmed
- The logos of Facebook, Zalo, GitHub, Google Chrome, ONLYOFFICE and WPS Office in the slides of the installer. Nobody
- wrote down where the files come from or under which licence they may be shared, and the files name no author or
- licence. Such logos are also trademarks of their companies. onlyoffice.png was first committed on 2026-10-06 by
- mrd9999, in commit 6619a1e4, the others on 2026-06-26 by MrD, in commit 35d3a2b8. No slide shows wps.png.
-
 Files: usr/share/caramos-ota/slideshow/slides/screenshots/bg.png
-       usr/share/caramos-ota/slideshow/slides/screenshots/splash.png
-       usr/share/caramos-ota/slideshow/slides/icons-app/splash.png
 Copyright: unconfirmed
 License: unconfirmed
- The background of the installer's slides, and the same picture with the CaramOS logo. The metadata of bg.png (C2PA,
- signed by Google) says that it was made with a generative model of Google. Who made it for CaramOS, and under which
- licence it may be shared, is not written down. bg.png was first committed on 2026-06-26 by MrD, in commit
- 35d3a2b8; splash.png on 2026-05-15 by mrd, in commit 96a07684. No slide shows the two files splash.png.
+ The background of the installer's slides. Its metadata (C2PA, signed by Google) says that it was made with a
+ generative model of Google. Who made it for CaramOS, and under which licence it may be shared, is not written down.
+ bg.png was first committed on 2026-06-26 by MrD, in commit 35d3a2b8. The slides name the apps and the sites of other
+ companies (Facebook, Zalo, GitHub, Google Chrome, ONLYOFFICE) in plain text; their logos are no longer shipped.
 
 Files: usr/share/caramos-ota/desktop-directories/cinnamon-*.directory
 Copyright: 1989-1991 Free Software Foundation, Inc.
@@ -318,6 +302,38 @@ Copyright: 1999-2000, 2004 Red Hat, Inc.
 License: GPL-2+
 Comment: Unchanged files of Nemo 6.6.3, https://github.com/linuxmint/nemo, for the tests (README there). The package does
  not ship them.
+
+Files: tests/data/iso-1x/common/etc/skel/Desktop/nemo.desktop
+Copyright: The authors of Nemo, https://github.com/linuxmint/nemo
+           2026 Vietnam Linux Family (the Vietnamese name and comment, StartupWMClass)
+License: GPL-2+
+Comment: The last 1.x ISO's copy of Nemo's launcher (tests/iso_1x.py), for the tests. The package does not ship it.
+
+Files: tests/data/iso-1x/common/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json
+Copyright: 1989-1991 Free Software Foundation, Inc.
+           1997-2000 The Free Software Foundation
+           1999-2001 Eazel, Inc.
+           2000 Helix Code, Inc.
+           2001 George Lebl
+           2002 Sun Microsystems Inc.
+           2006-2008 OpenedHand Ltd
+           2007-2011 Red Hat, Inc.
+           2008 Intel Corp
+           2008-2011 Red Hat, Inc.
+           2009 Marcelo Jorge Vieira (metal)
+           2011 Giovanni Campagna
+           2013-2014 Jonas Kümmerlin
+           2026 Vietnam Linux Family (the pinned apps)
+License: GPL-2+
+Comment: The last 1.x ISO's copy of a file of Linux Mint's package cinnamon-common, https://github.com/linuxmint/cinnamon,
+ with CaramOS's pinned apps, for the tests (tests/iso_1x.py). The package does not ship it.
+
+Files: tests/data/iso-1x/xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/*
+Copyright: 2012-2018 Linux Mint <root@linuxmint.com>
+           2026 Vietnam Linux Family (the changes)
+License: GPL-3+
+Comment: The last 1.x ISO's copies of settings of Linux Mint's package mint-artwork (/usr/share/mint-artwork/xfce),
+ changed by CaramOS, for the tests (tests/iso_1x.py). The package does not ship them.
 
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify it under

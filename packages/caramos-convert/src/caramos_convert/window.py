@@ -30,9 +30,11 @@ WIDTH = 640
 MARGIN = 24
 LINE_LIMIT = 64 * 1024
 ICON = "system-software-update"
+# When the icon theme of the computer lacks one.
+INSTEAD = {ICON: "software-update-available-symbolic"}
 # Every icon the window shows, loaded before `ready`.
 ICONS = (ICON, "emblem-ok-symbolic", "dialog-warning-symbolic", "dialog-information-symbolic",
-         "dialog-error-symbolic", "edit-copy-symbolic")
+         "dialog-error-symbolic")
 ANSWERS = ("start", "later", "check", "continue", "stop", "retry")
 MESSAGES = ("wait", "looking", "offer", "progress", "ask", "result")
 TIMESHIFT = ("timeshift-launcher",)
@@ -150,6 +152,7 @@ class Controller:
                  home: Path | None = None, on_retry: Callable[[], None] | None = None,
                  run: Callable[[list[str]], None] | None = None) -> None:
         self.lang = texts.language(env)
+        self.log_pages = bool(env.get("CARAMOS_CONVERT_WINDOW_LOG"))  # for the tests that run it as a program
         self.send_line, self.app = send, app
         self.home = home or Path(env.get("HOME") or os.path.expanduser("~"))
         self.on_retry = on_retry
@@ -159,13 +162,12 @@ class Controller:
         self.finished = False  # a result came
         self.closed = False
         self.snapshot = True
-        self.note = ""  # a line under a result: the way back saved, or "restart first"
+        self.note = ""  # a line under a result: where the way back was saved
         self.inhibit_cookie = 0
         self.inhibited = False
         self.page = ""
         self.pulse = 0
         self.bar: Gtk.ProgressBar | None = None
-        self.icons = self._load_icons()
 
         self.window = Gtk.ApplicationWindow(application=app) if app else Gtk.Window()
         self.window.set_default_size(WIDTH, -1)
@@ -174,6 +176,7 @@ class Controller:
         self.window.set_position(Gtk.WindowPosition.CENTER)
         self.window.set_icon_name(ICON)
         self.window.connect("delete-event", self._on_delete)
+        self.icons = self._load_icons()
 
         self.header = Gtk.HeaderBar(show_close_button=True)
         switch = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
@@ -210,20 +213,28 @@ class Controller:
         self.window.show_all()
 
     # -- loading -------------------------------------------------------------------------------------------------
-    def _load_icons(self) -> dict[str, object]:
-        theme = Gtk.IconTheme.get_default()
+    def _load_icons(self) -> dict[tuple[str, int], object]:
+        """A symbolic icon takes the colour of the text, so that it can be seen in a dark theme too."""
+        theme, style = Gtk.IconTheme.get_default(), self.window.get_style_context()
         icons = {}
         for name in ICONS:
-            for size in (16, 48, 64):
+            for size in (48, 64):
+                info = theme.choose_icon([name, INSTEAD.get(name, name)], size, Gtk.IconLookupFlags.FORCE_SIZE)
                 try:
-                    icons[(name, size)] = theme.load_icon(name, size, 0)
+                    icons[(name, size)] = info.load_symbolic_for_context(style)[0] if info else None
                 except GLib.Error:
                     icons[(name, size)] = None
         return icons
 
-    def _image(self, name: str, size: int) -> Gtk.Image:
+    def _add_image(self, box: Gtk.Box, name: str, size: int, *, dim: bool = False) -> None:
+        """Nothing at all, not an empty place, when the icon is missing."""
         pixbuf = self.icons.get((name, size))
-        return Gtk.Image.new_from_pixbuf(pixbuf) if pixbuf is not None else Gtk.Image()
+        if pixbuf is None:
+            return
+        image = Gtk.Image.new_from_pixbuf(pixbuf)
+        if dim:
+            image.get_style_context().add_class("dim-label")
+        box.pack_start(image, False, False, 0)
 
     def _max_height(self) -> int:
         screen = Gdk.Screen.get_default()
@@ -329,7 +340,6 @@ class Controller:
         self.run(["systemctl", "reboot"])
 
     def _restart_later(self) -> None:
-        self.note = texts.word(self.lang, "later-restart-first")
         self.page = "later"
         self.render()
 
@@ -406,7 +416,7 @@ class Controller:
 
     def _intro(self, title: str, lead: str = "") -> None:
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
-        row.pack_start(self._image(ICON, 48), False, False, 0)
+        self._add_image(row, ICON, 48)
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         column.set_valign(Gtk.Align.CENTER)
         column.pack_start(label(f'<span size="x-large" weight="bold">{escape(title)}</span>'), False, False, 0)
@@ -419,9 +429,7 @@ class Controller:
         """A status page: a symbolic icon, a title and a sentence or two."""
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.set_margin_top(12)
-        image = self._image(icon, 64)
-        image.get_style_context().add_class("dim-label")
-        box.pack_start(image, False, False, 0)
+        self._add_image(box, icon, 64, dim=True)
         heading = label(f'<span size="x-large" weight="bold">{escape(title)}</span>')
         heading.set_xalign(0.5)
         heading.set_justify(Gtk.Justification.CENTER)
@@ -461,6 +469,8 @@ class Controller:
         self.body.show_all()
         self.actions.show_all()
         self.window.resize(WIDTH, 1)
+        if self.log_pages:
+            log(f"page {self.page}")
 
     def _page_looking(self) -> None:
         self.page = "looking"
@@ -489,8 +499,9 @@ class Controller:
                     self._problem(sentence, command, details)
         if not stopping:
             self._timeshift_row(str(offer.get("timeshift", "missing")))
-        self.body.pack_start(label(text=texts.word(lang, "later-note", command=texts.PURGE), dim=True, small=True,
-                                   selectable=True), False, False, 0)
+        # With a problem that stops there is no "Để sau" to choose.
+        note = texts.word(lang, "still-same-note" if stopping else "later-note", command=texts.PURGE)
+        self.body.pack_start(label(text=note, dim=True, small=True, selectable=True), False, False, 0)
         if stopping:
             self._button("check", "check", self._check, suggested=True)
             self._button("close", "close", self._later)
@@ -555,7 +566,8 @@ class Controller:
     def _page_result(self) -> None:
         lang, message = self.lang, self.message
         code, detail = str(message.get("code", "")), str(message.get("detail", ""))
-        title, body = texts.result(lang, code, detail)
+        by_itself = message.get("by_itself") is not False
+        title, body = texts.result(lang, code, detail, by_itself=by_itself)
         if message.get("ok") and code == "converted":
             self.page = "converted"
             self._status("emblem-ok-symbolic", title, body)
@@ -569,12 +581,15 @@ class Controller:
         if code == "half":
             self.page = "half"
             self._status("dialog-warning-symbolic", title, body)
-            self._button("restart", "restart", self._restart, suggested=True)
-            self._button("retry", "retry", self._retry)
+            self._button("retry", "retry", self._retry, suggested=True)
+            if by_itself:
+                self._button("restart", "restart", self._restart)
         else:
             self.page = "failed"
             self._status("dialog-information-symbolic" if code == "stopped" else "dialog-error-symbolic", title, body)
-            self._button("retry", "retry", self._retry, suggested=True)
+            # The engine ends after `stopped`, and no try changes a refusal.
+            if code not in texts.REFUSALS and (code != "stopped" or self.on_retry is not None):
+                self._button("retry", "retry", self._retry, suggested=True)
             self._button("close", "close", self.quit)
         details = texts.result_details(code, detail)
         if details:
@@ -582,7 +597,8 @@ class Controller:
 
     def _page_later(self) -> None:
         self.page = "later"
-        self._status("dialog-information-symbolic", texts.word(self.lang, "restart-later"), self.note)
+        self._status("emblem-ok-symbolic", texts.result(self.lang, "converted")[0],
+                     texts.word(self.lang, "later-restart-first"))
         self._button("restart", "restart", self._restart, suggested=True)
         self._button("close", "close", self.quit)
 

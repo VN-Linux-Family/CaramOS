@@ -491,6 +491,15 @@ class FunctionTests(RootCase):
         # The file at the path itself is ours by then: never looked at.
         self.assertEqual(self.root.read(CONF), MINT)
 
+    def test_diverted_original_that_cannot_be_read(self) -> None:
+        # Nobody reads that file, so a disk that lost a part of it must not stop dpkg: the reference copy replaces it.
+        self.divert("--package", "p")
+        damaged = f'text=$(cat)\n[ "$text" != {MINE} ] || exit 1\nprintf %s "$text" | {shutil.which("md5sum")}'
+        self.root.write(f"{CONF}.distrib", MINE)
+        result = self.run_sh(f"caramos_put_back {CONF} owner .distrib", path=self.programs(md5sum=damaged))
+        self.assertEqual((result.returncode, result.stdout), (0, f"original: put back {CONF}\n"), result.stderr)
+        self.assertEqual(self.root.read(f"{CONF}.distrib"), MINT)
+
     def test_nothing_listed_nothing_changed(self) -> None:
         # The table has no row for the path: every content is a person's.
         self.root.write(CONF, OLD)
@@ -528,17 +537,23 @@ class FunctionTests(RootCase):
         attributes = f'case $1 in --attributes-only) exit 1 ;; esac\nexec {cp} "$@"'
         # The copy is the only file with this text here.
         no_copy = f'text=$(cat)\n[ "$text" != {MINT} ] || exit 1\nprintf %s "$text" | {shutil.which("md5sum")}'
-        for name, programs, files in (
-            ("file not read, md5", {"md5sum": "exit 1"}, (CONF,)),
-            ("file not read, sha256", {"sha256sum": "exit 1"}, (CONF,)),
-            ("copy not read", {"md5sum": no_copy}, (CONF,)),
-            ("half a copy", {"cp": half}, (CONF,)),
-            ("half a line", {"sed": "printf A=\nexit 1"}, (GRUB,)),
-            ("no line to write", {"sed": f'case $1 in s*) exit 1 ;; esac\nexec {shutil.which("sed")} "$@"'}, (GRUB,)),
-            ("file not read, grep", {"grep": "exit 2"}, (GRUB,)),
-            ("attributes", {"cp": attributes}, (CONF, GRUB)),
-            ("sync", {"sync": "exit 1"}, (CONF, GRUB)),
-            ("rename", {"mv": "exit 1"}, (CONF, GRUB)),
+        copy = f"/{COPIES}/22.3{CONF}"
+        for name, programs, files, unreadable in (
+            ("file not read, md5", {"md5sum": "exit 1"}, (CONF,), CONF),
+            ("file not read, sha256", {"sha256sum": "exit 1"}, (CONF,), CONF),
+            ("copy not read", {"md5sum": no_copy}, (CONF,), copy),
+            ("half a copy", {"cp": half}, (CONF,), ""),
+            ("half a line", {"sed": "printf A=\nexit 1"}, (GRUB,), ""),
+            (
+                "no line to write",
+                {"sed": f'case $1 in s*) exit 1 ;; esac\nexec {shutil.which("sed")} "$@"'},
+                (GRUB,),
+                "",
+            ),
+            ("file not read, grep", {"grep": "exit 2"}, (GRUB,), GRUB),
+            ("attributes", {"cp": attributes}, (CONF, GRUB), ""),
+            ("sync", {"sync": "exit 1"}, (CONF, GRUB), ""),
+            ("rename", {"mv": "exit 1"}, (CONF, GRUB), ""),
         ):
             path = self.programs(**programs)
             for file, before, call, after in self.changes():
@@ -549,6 +564,8 @@ class FunctionTests(RootCase):
                         self.root.write(file, before)
                         result = self.run_sh(code, path=path)
                         self.assertEqual((result.returncode, result.stdout), (1, ""))
+                        # md5sum and sha256sum do not say which file they could not read.
+                        self.assertEqual(result.stderr, f"original: cannot read {unreadable}\n" if unreadable else "")
                         self.assertEqual(self.root.read(file), before)
                         self.sh(call)
                         self.assertEqual(self.root.read(file), after)

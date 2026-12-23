@@ -1,6 +1,7 @@
 """caramos-convert: the text form of the same dialogue as the window (design 4.6; plan-phase-3.md, Task 3).
 
-    caramos-convert              as root in a terminal: what changes, what stays, then the question
+    caramos-convert              as root in a terminal: what changes, what stays, then the question; a conversion that
+                                 was cut goes on without one
     caramos-convert --check      the offer and the problems; changes nothing
     caramos-convert --yes        yes to everything the offer says (tests, labs); --no-snapshot: without Timeshift
     caramos-convert --status     how far a conversion is
@@ -23,6 +24,7 @@ import fcntl
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -44,7 +46,10 @@ JOURNAL = "var/lib/caramos/converting"
 RESULT = "var/cache/caramos-convert/result.json"
 WAY_BACK = "/var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt"
 SEEN = ".local/state/caramos-convert/seen"
+CACHE = "var/cache/caramos-convert"
 PROGRAM = "/usr/bin/caramos-convert"
+# So many starts of the computer try to finish a conversion. After that only a person does.
+STARTS = 3
 
 CONVERTED, STOPPED, NOT_FINISHED, RUNNING = 0, 3, 4, 5
 # The stages in which the engine only looks and asks: a new start may replace it.
@@ -164,11 +169,11 @@ def second_start(lang: str, status: Mapping | None) -> list[str]:
     return lines
 
 
-def offer_text(lang: str, offer: Mapping) -> list[str]:
-    """The offer page as text."""
+def offer_text(lang: str, offer: Mapping, *, asks: bool = True) -> list[str]:
+    """The offer page as text. `asks`: the question comes after it."""
     lines = [texts.word(lang, "offer-title"), "", texts.word(lang, "offer-lead"), ""]
     lines += [texts.flat(line) for line in texts.offer_lines(lang, offer)]
-    stopping, notes = texts.offer_problems(lang, offer)
+    stopping, notes = texts.offer_problems(lang, offer, terminal=True)
     for heading, items in ((texts.word(lang, "problems"), stopping), (texts.word(lang, "notes"), notes)):
         if items:
             lines += ["", heading + ":"]
@@ -177,18 +182,20 @@ def offer_text(lang: str, offer: Mapping) -> list[str]:
                 if command:
                     lines.append(f"    {command}")
                 if details:
+                    lines.append(f"    {texts.word(lang, 'details')}:")
                     lines += [f"    {line}" for line in details.splitlines()]
     if not stopping:
         state = offer.get("timeshift")
         if state != "ready":
             lines += ["", texts.word(lang, "no-timeshift")]
-    lines += ["", texts.word(lang, "later-note", command=texts.PURGE)]
+    note = "later-note-terminal" if asks and not stopping else "still-same-note"
+    lines += ["", texts.word(lang, note, command=texts.PURGE)]
     return lines
 
 
 def result_text(lang: str, message: Mapping) -> list[str]:
     code, detail = str(message.get("code", "")), str(message.get("detail", ""))
-    title, body = texts.result(lang, code, detail)
+    title, body = texts.result(lang, code, detail, by_itself=message.get("by_itself") is not False, terminal=True)
     lines = [title] + ([body] if body else [])
     details = texts.result_details(code, detail)
     if details:
@@ -245,6 +252,31 @@ def _restore(root: Path, before: str | None) -> None:
         _write(path, before, 0o644)
 
 
+def unfinished(root: Path, detail: str = "") -> dict:
+    """The page of a conversion that was cut. `by_itself`: the next start of the computer still tries to finish it."""
+    try:
+        starts = json.loads((root / JOURNAL).read_text(encoding="utf-8"))["starts"]
+    except (OSError, ValueError, KeyError, TypeError):
+        starts = 0
+    return {"type": "result", "ok": False, "code": "half", "detail": detail, "way_back": "",
+            "by_itself": not (isinstance(starts, int) and starts >= STARTS)}
+
+
+def _empty_cache(root: Path, *keep: str) -> None:
+    """The lists of the look (about 320 MB) go when nothing comes of it. A result that nobody has seen stays."""
+    try:
+        entries = list((root / CACHE).iterdir())
+    except OSError:
+        return
+    for path in entries:
+        if path.name in (Path(RESULT).name, *keep):
+            continue
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            path.unlink(missing_ok=True)
+
+
 def _watch(root: Path, terminal: Terminal, stop: threading.Event) -> None:
     """Print the stage and every tenth of the progress while the unit works."""
     last = ("", -1)
@@ -273,8 +305,8 @@ def _start_unit(root: Path, terminal: Terminal) -> None:
         (root / ANSWER).unlink(missing_ok=True)
 
 
-def converse(args: argparse.Namespace, *, root: Path, look: Look, terminal: Terminal) -> int:
-    """The text form: look and ask under the lock, then hand the yes to the unit."""
+def _ask(args: argparse.Namespace, *, root: Path, look: Look, terminal: Terminal) -> int | None:
+    """Look and ask under the engine's lock. None when answer.json holds a yes, else the exit status."""
     lang = terminal.lang
     status = read_status(root)
     lock = take_lock(root)
@@ -292,22 +324,34 @@ def converse(args: argparse.Namespace, *, root: Path, look: Look, terminal: Term
         before = None
     started = False
     try:
+        if (root / JOURNAL).exists():
+            if args.check:
+                terminal.say(*result_text(lang, unfinished(root)))
+                return NOT_FINISHED
+            # The person said yes to it before. The engine takes this for somebody in a terminal and opens no window.
+            write_answer(root, {}, False)
+            started = True
+            terminal.say(texts.word(lang, "goes-on"))
+            return None
         write_status(root, "look", {"type": "looking"})
         terminal.say(texts.word(lang, "looking"))
         message = look(root)
         if message.get("type") != "offer":
             _restore(root, before)
+            _empty_cache(root)
             terminal.say("", *result_text(lang, message))
             return result_code(message) if message.get("type") == "result" else NOT_FINISHED
         offer = message
         write_status(root, "ask", offer)
-        terminal.say("", *offer_text(lang, offer), "")
+        terminal.say("", *offer_text(lang, offer, asks=not (args.yes or args.check)), "")
         if texts.stops(offer):
             _restore(root, before)
+            _empty_cache(root, "archives")
             terminal.say(texts.word(lang, "no-start"))
             return STOPPED
         if args.check:
             _restore(root, before)
+            _empty_cache(root, "archives")
             terminal.say(texts.word(lang, "can-convert"))
             return CONVERTED
         ready = offer.get("timeshift") == "ready"
@@ -317,18 +361,39 @@ def converse(args: argparse.Namespace, *, root: Path, look: Look, terminal: Term
             snapshot = ready and not args.no_snapshot and terminal.yes("ask-snapshot", True)
             if not terminal.yes("ask-start", False):
                 _restore(root, before)
+                _empty_cache(root)
                 terminal.say(texts.word(lang, "said-later"))
                 return NOT_FINISHED
         write_answer(root, offer, snapshot)
         started = True
+        return None
+    except KeyboardInterrupt:
+        (root / ANSWER).unlink(missing_ok=True)
+        _restore(root, before)
+        _empty_cache(root)
+        terminal.say("", texts.word(lang, "said-later"))
+        return NOT_FINISHED
     except Exception:
         if not started:
             _restore(root, before)
         raise
     finally:
         os.close(lock)
+
+
+def converse(args: argparse.Namespace, *, root: Path, look: Look, terminal: Terminal) -> int:
+    """The text form: look and ask, then hand the yes to the unit."""
+    lang = terminal.lang
+    code = _ask(args, root=root, look=look, terminal=terminal)
+    if code is not None:
+        return code
     terminal.say(texts.word(lang, "terminal-go-on", command=texts.STATUS_COMMAND))
-    _start_unit(root, terminal)
+    try:
+        _start_unit(root, terminal)
+    except KeyboardInterrupt:
+        # Ctrl+C ends this program, not the unit.
+        terminal.say("", *second_start(lang, read_status(root)))
+        return NOT_FINISHED
     final = read_status(root)
     if final and final.get("type") == "offer":
         terminal.say(texts.word(lang, "new-offer"))
@@ -348,12 +413,13 @@ def show_status(*, root: Path, terminal: Terminal) -> int:
         if status and status.get("type") == "progress" and isinstance(status.get("total"), int) and status["total"]:
             terminal.say(f"{int(100 * status.get('done', 0) / status['total'])}%")
         return RUNNING
+    if (root / JOURNAL).exists():
+        last = status if status and status.get("code") == "half" else {}
+        terminal.say(*result_text(lang, unfinished(root, str(last.get("detail", "")))))
+        return NOT_FINISHED
     if status and status.get("type") == "result":
         terminal.say(*result_text(lang, status))
         return result_code(status)
-    if (root / JOURNAL).exists():
-        terminal.say(*result_text(lang, {"type": "result", "ok": False, "code": "half", "detail": ""}))
-        return NOT_FINISHED
     terminal.say(texts.word(lang, "nothing-yet"))
     return NOT_FINISHED
 
@@ -387,7 +453,7 @@ def reminder_needed(root: Path, home: Path) -> tuple[str, dict, str] | None:
     if lock_is_held(root):
         return None
     if (root / JOURNAL).exists():
-        return ("retry", {"type": "result", "ok": False, "code": "half", "detail": "", "way_back": ""}, "")
+        return ("retry", unfinished(root), "")
     try:
         data = (root / RESULT).read_bytes()
         message = json.loads(data)

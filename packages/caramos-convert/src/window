@@ -1,6 +1,7 @@
 #!/usr/bin/python3 -I
 """The window of caramos-convert, started by its engine as the person (person.open_window). The pipe is stdin and
-stdout. Run with python3 -I, so the folder of this file is put on the path by hand."""
+stdout. The package has the modules in dist-packages; in a checkout (the tests) they are beside this file, which
+python3 -I does not look at by itself."""
 
 import os
 import sys

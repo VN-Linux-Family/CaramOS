@@ -72,15 +72,13 @@ print_header() {
             --padding "1 3" --margin "1 0" --bold \
             "🍬 CaramOS ${CARAMOS_VERSION}" \
             "" \
-            "Input:  ${MINT_ISO}" \
-            "Output: ${OUTPUT_ISO}"
+            "Input:  ${MINT_ISO}"
     else
         echo ""
         echo "============================================"
         echo -e "  ${CYAN}CaramOS ${CARAMOS_VERSION}${NC} — Build từ Linux Mint"
         echo "============================================"
         echo "  Input:  $MINT_ISO"
-        echo "  Output: $OUTPUT_ISO"
         echo ""
     fi
 }
@@ -133,11 +131,13 @@ install_deps() {
     for cmd in unsquashfs mksquashfs xorriso rsync wget curl dpkg-buildpackage dh msgfmt python3; do
         command -v "$cmd" &>/dev/null || MISSING="yes"
     done
+    # Gói isolinux không có lệnh nào, chỉ nhận ra qua tệp mà repack.sh cần.
+    [ -f "$ISOHYBRID_MBR" ] || MISSING="yes"
     if [ -n "$MISSING" ]; then
         preseed_noninteractive_packages
         info "Cài công cụ build..."
-        "${APT_GET[@]}" update -qq
-        "${APT_GET[@]}" install -y $DEPS
+        { "${APT_GET[@]}" update -qq && "${APT_GET[@]}" install -y $DEPS; } ||
+            error "Máy còn thiếu công cụ build mà apt không cài được. Kiểm tra mạng, rồi chạy lại hoặc tự cài: sudo apt install $DEPS"
         ok "Đã cài xong công cụ."
     fi
 }
@@ -160,6 +160,53 @@ install_gum() {
     fi
 }
 
+# Đúng khi tệp $1 là ISO gốc của Mint (MINT_ISO_SHA256 trong config.sh), hoặc khi người chạy tắt kiểm tra. ISO_SHA256 giữ
+# giá trị vừa tính, cho wrong_iso.
+is_mint_iso() {
+    if [ "${CARAMOS_ISO_ANY:-}" = 1 ]; then
+        warn "CARAMOS_ISO_ANY=1: không kiểm tra SHA-256 của $1. Mỗi lần đổi sang ISO khác, hãy chạy make clean-cache trước, vì build dùng lại bản đã giải nén trong $WORK_DIR/cache."
+        return 0
+    fi
+    info "Kiểm tra SHA-256 của $1..."
+    ISO_SHA256=$(sha256sum < "$1" | cut -d' ' -f1)
+    [ -n "$MINT_ISO_SHA256" ] && [ "$ISO_SHA256" = "$MINT_ISO_SHA256" ]
+}
+
+# Dừng vì tệp $1 không phải ISO gốc của Mint; $2 là việc nên làm tiếp.
+wrong_iso() {
+    error "$1 không phải ISO gốc của Linux Mint ${MINT_VERSION} ${MINT_EDITION}. SHA-256 của tệp: ${ISO_SHA256}. SHA-256 đúng: ${MINT_ISO_SHA256:-chưa có trong scripts/config.sh}. $2"
+}
+
+# Tải ISO của Mint về $MINT_ISO_NAME.part, đúng SHA-256 rồi mới đổi tên. Lần tải bị ngắt giữa chừng để lại tệp .part, lần
+# build sau tải tiếp từ đó; tệp mang tên $MINT_ISO_NAME luôn là ISO hoàn chỉnh hoặc tệp người dùng tự đặt vào.
+download_mint_iso() {
+    local part="$MINT_ISO_NAME.part" wrong=0 try
+    if [ -z "$MINT_ISO_SHA256" ] && [ "${CARAMOS_ISO_ANY:-}" != 1 ]; then
+        error "Chưa tải ISO: scripts/config.sh chưa có MINT_ISO_SHA256 cho Linux Mint ${MINT_VERSION} ${MINT_EDITION}, nên tải về cũng không kiểm tra được. Lấy giá trị này trong sha256sum.txt của Mint."
+    fi
+    info "Tải Linux Mint ${MINT_VERSION} ${MINT_EDITION} (~3 GB)..."
+    # Up to 5 tries, resuming (-c): one "Unable to establish SSL connection" from the mirror failed the 1.4.0
+    # release build of the Xfce edition, whose ISO was not in GitHub's cache yet.
+    for try in 1 2 3 4 5; do
+        if wget --progress=bar:force -c "$MINT_MIRROR" -O "$part"; then
+            is_mint_iso "$part" && break
+            # Xóa trước khi thử lại, nếu không wget -c sẽ tải nối vào tệp sai. Lần sai đầu có thể do phần dở của một tệp
+            # khác; tải lại từ đầu mà vẫn sai thì mirror đang có tệp khác, tải thêm nữa cũng vậy.
+            rm -f "$part"
+            wrong=$((wrong + 1))
+            if [ "$wrong" = 2 ] || [ "$try" = 5 ]; then
+                wrong_iso "Tệp tải từ $MINT_MIRROR" "Đã xóa tệp này. Hãy tải ISO từ nơi khác rồi chạy: sudo ./build.sh /đường/dẫn/tới.iso"
+            fi
+            warn "Tệp vừa tải có SHA-256 sai ($ISO_SHA256), đã xóa. Tải lại từ đầu..."
+        else
+            [ "$try" = 5 ] && error "Không tải được $MINT_ISO_NAME sau 5 lần thử"
+            warn "Tải $MINT_ISO_NAME lỗi (lần $try), thử lại sau 20 giây..."
+            sleep 20
+        fi
+    done
+    mv "$part" "$MINT_ISO_NAME"
+}
+
 resolve_iso() {
     if [ -n "$1" ] && [ -f "$1" ]; then
         MINT_ISO="$1"
@@ -168,19 +215,14 @@ resolve_iso() {
         MINT_ISO="$MINT_ISO_NAME"
         info "Tìm thấy ISO: $MINT_ISO"
     else
-        info "Tải Linux Mint ${MINT_VERSION} ${MINT_EDITION} (~2.5GB)..."
-        # Up to 5 tries, resuming (-c): one "Unable to establish SSL connection" from the mirror failed the 1.4.0
-        # release build of the Xfce edition, whose ISO was not in GitHub's cache yet.
-        local try
-        for try in 1 2 3 4 5; do
-            wget --progress=bar:force -c "$MINT_MIRROR" -O "$MINT_ISO_NAME" && break
-            [ "$try" = 5 ] && error "Không tải được $MINT_ISO_NAME sau 5 lần thử"
-            warn "Tải $MINT_ISO_NAME lỗi (lần $try), thử lại sau 20 giây..."
-            sleep 20
-        done
+        download_mint_iso
         MINT_ISO="$MINT_ISO_NAME"
         ok "Tải xong: $MINT_ISO"
+        return 0
     fi
+    # Tệp của người dùng: sai thì dừng, không bao giờ xóa.
+    is_mint_iso "$MINT_ISO" ||
+        wrong_iso "$MINT_ISO" "Tệp vẫn được giữ nguyên. Hãy tải lại ISO, hoặc xóa tệp này để script tự tải. Nếu muốn thử một bản Mint khác: sudo CARAMOS_ISO_ANY=1 ./build.sh /đường/dẫn/tới.iso"
 }
 
 ensure_work_tree() {

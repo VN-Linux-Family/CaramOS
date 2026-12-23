@@ -1,0 +1,38 @@
+name: CaramOS 1.7 ISO
+
+# Builds both ISOs, the way build.yml does it, after every merge into caramos-1.7-packages that changes how an ISO is
+# built. build.yml itself stays without a path filter for this: the filter would hold for main too, where every commit
+# that gets a release tag needs an ISO build of its own (AGENTS.md, CI/CD).
+# packages/** is left out on purpose: those merges come many times a day, and desktop-piuparts.yml installs and purges
+# the packages. It knows neither the overlay nor the installer, so after a package change that an ISO has to show, start
+# build.yml by hand (Actions, Build CaramOS ISO, Run workflow, on the branch).
+on:
+  push:
+    branches: [caramos-1.7-packages]
+    paths:
+      - 'build.sh'
+      - 'scripts/**'
+      - 'config/**'
+      - 'assets/grub/**'
+      - 'tools/build/**'
+      - '.github/actions/**'
+      - '.github/workflows/build.yml'
+      - '.github/workflows/iso-branch.yml'
+      # Neither goes into an ISO.
+      - '!**.md'
+      - '!tools/build/tests/**'
+
+# What build.yml asks for; its steps that write a release run only for a tag v*, never here.
+permissions:
+  contents: write
+
+# Two ISOs are about 20 minutes on two runners: a newer commit's build takes the place of the one before.
+concurrency:
+  group: iso-branch
+  cancel-in-progress: true
+
+jobs:
+  iso:
+    name: ISO of the branch
+    # No inputs: build.yml's defaults, test number 0 and lz4. No secrets: none of its steps here needs one.
+    uses: ./.github/workflows/build.yml

@@ -80,9 +80,10 @@ python3 -B -m unittest discover -s tools/build/tests -t tools/build -v
 whole dependency set with `apt-get -s install`, from a local repository of the packages the run builds. It runs for
 pull requests into, and pushes to, `caramos-1.7-packages` that change `packages/caramos-desktop/**`,
 `packages/caramos-ota/**`, `tools/build/**` or the workflow itself, or what the run reads besides: Mint's key
-(`tools/qa/keys/**`) and the scripts its build steps call (`.github/scripts/launchpad-like-build.sh`,
-`scripts/config.sh`, `scripts/utils.sh`, `scripts/ota_bootstrap.sh`). caramos-ota's tests also read `config/` and the
-App Center submodule; those stay out, as `pr-checks.yml` runs the tests on every pull request. Other pull requests get
+(`tools/qa/keys/**`) and what its build steps call (`.github/actions/artwork-deb`,
+`.github/scripts/launchpad-like-build.sh`, `scripts/config.sh`, `scripts/utils.sh`, `scripts/ota_bootstrap.sh`).
+caramos-ota's tests also read `config/` and the App Center submodule; those stay out, as `pr-checks.yml` runs the tests
+on every pull request. Other pull requests get
 no entry at all, because a skipped job would block the merge gate. Its one job, `caramos-desktop dependencies and
 piuparts install/purge (Cinnamon, Xfce)`, is an extra required check on the package pull requests. It is its own
 workflow, not a job of `pr-checks.yml`, so the few-minute PR checks stay as they are (design 4.9 step 3).
@@ -250,7 +251,13 @@ Sizes measured on 21/12/2026 (Docker, `ubuntu:24.04`):
 
 GitHub keeps 10 GB of Actions cache per repository and drops the least recently used beyond that. On 21/12/2026 the
 repository held 6.05 GB (the two Mint ISOs of `build.yml`, 2.84 GiB and 2.79 GiB), so one week of bases brings it to
-about 7.2 GB; last week's bases are then the least recently used and go first.
+about 7.2 GB; last week's bases are then the least recently used and go first. Since phase 2e the key of a Mint ISO
+ends in the first 12 characters of its SHA-256 (`MINT_ISO_SHA256` in `scripts/config.sh`). `build.yml` still takes the
+two copies `main` saved under the old keys, and saves none while it finds one: two pairs of ISOs do not fit in 10 GB.
+
+The caramos-artwork `.deb` (6 MB) comes from the composite action `.github/actions/artwork-deb`, for
+`desktop-piuparts.yml` and `build.yml`: from the cache when a `.deb` of exactly the same inputs is there, else built. Its
+output `dir` is a folder with that one `.deb`.
 
 ## Times
 

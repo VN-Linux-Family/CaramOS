@@ -562,12 +562,22 @@ make customize-only
 make quick
 ```
 
-Nếu chỉ sửa boot menu/Plymouth:
+Nếu chỉ sửa boot menu, lần đầu chạy:
+
+```bash
+make quick
+```
+
+`make quick` giữ lại `build/`, nên những lần sửa menu sau chỉ cần đóng gói lại ISO, không phải nén lại hệ thống:
 
 ```bash
 make boot-only
 make iso-only
 ```
+
+`make build` thì xóa `build/` khi xong: sau `make build` lại bắt đầu bằng `make quick`.
+
+Nếu sửa Plymouth thì chạy `make build`, vì theme nằm trong hệ thống và initrd chứ không nằm cùng boot menu.
 
 Debug trong chroot:
 

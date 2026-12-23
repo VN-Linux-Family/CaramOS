@@ -16,7 +16,7 @@ from caramos_convert import checks as base
 from caramos_convert.checks import LOW_BATTERY, MIB, SPARE, Problem
 from caramos_convert.view import Simulation, ViewError, whose
 
-from . import mint
+from . import dkms, mint
 from .view import Known, UpgradeView
 
 # With one of these the person may go on. Every other code stops.
@@ -33,7 +33,10 @@ KERNEL_BYTES, INITRD_BYTES = 16 * MIB, 175 * MIB
 LAB = Path("var/lib/caramos-ota/lab/state.json")
 VEYON_KEYS = Path("etc/veyon/keys")
 # What has to stay whatever apt thinks of it, beside Mint's own list.
-OURS = re.compile(r"caramos-.*|fcitx5|fcitx5-lotus|xfce4-caramos-plugin")
+OURS = re.compile(r"caramos-.*|fcitx5|fcitx5-lotus|xfce4-caramos-plugin|veyon-.*")
+# What homes.py says of an account that stops here too: nobody could change a setting of such an account at its first login on
+# CaramOS 2, or its files cannot be read. The other codes are about the copy of the old look, which only caramos-convert makes.
+HOMES = (homes.FOREIGN_OWNER, homes.NOT_A_FOLDER, homes.READ_ONLY, homes.LOCKED, homes.NOT_WRITABLE, homes.UNREADABLE)
 # What starts the computer. Not grub-common: in 26.04 grub2-common has its files, and Mint takes the empty one away.
 BOOT = re.compile(r"grub-pc|grub-efi-amd64(?:-signed)?|grub2-common|shim-signed")
 # What the copy of the system before the upgrade leaves out. It can be made again, no package has files in it, or it is a
@@ -55,6 +58,8 @@ class Found:
     nvidia470        the series of the driver
     cgroup1          the word on the kernel's command line, or empty when only its effect is seen
     veyon-lab        `teacher`, `student`, or empty when nobody can tell
+    dkms             <module>/<version>, one space between them: kernel modules that nobody brings for the new kernel
+    home             what homes.py found, as texts.home_detail of caramos-convert writes it
     encrypted-home   accounts, one space between them
     battery          percent
     offline          empty, or `clock`
@@ -91,6 +96,8 @@ def examine(view: UpgradeView, edition: str) -> Found:
         found.add("cgroup1", word)
     if (role := _lab(root)) is not None:
         found.add("veyon-lab", role)
+    if findings := [item for item in homes.look(root, edition) if item.code in HOMES]:
+        found.add("home", texts.home_detail([(item.user, item.code, item.path, item.inside, item.many) for item in findings]))
     if closed := _closed_homes(root):
         found.add("encrypted-home", " ".join(closed))
     # The lists of the new release alone take some 300 MB: where there is no room in any case they are not read.
@@ -146,6 +153,7 @@ def _packages(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]
     if held:
         found.add("held", " ".join(held))
     left = _without_target(view, here, then, found)
+    _modules(view, then, found)
     names, missing = view.wanted(edition)
     if missing:
         found.add("missing", " ".join(missing))
@@ -156,9 +164,10 @@ def _packages(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]
         if not found.has("held", "dpkg-broken"):
             found.add("solver", found.simulation.error)
         return
-    important = {*mint.table()["important"], f"mint-meta-{edition}"} - set(mint.removals(edition))
-    lost = [name for name in found.simulation.removals if name in important or OURS.fullmatch(name)
-            or BOOT.fullmatch(name) or name in left]
+    important = {*mint.table()["important"], f"mint-meta-{edition}"}
+    unwanted = {*mint.removals(edition), *mint.table()["must_be_absent"]}
+    lost = [name for name in found.simulation.removals if name not in unwanted and (name in important or OURS.fullmatch(name)
+            or BOOT.fullmatch(name) or name in left)]
     if lost:
         found.add("removes", " ".join(lost))
 
@@ -186,6 +195,17 @@ def _without_target(view: UpgradeView, here: Iterable[str], then: dict[str, Know
     if files and any(one.addresses for one in now.values()):
         found.add("local-pkg", " ".join(files))
     return set(files)
+
+
+def _modules(view: UpgradeView, then: dict[str, Known], found: Found) -> None:
+    """The kernel modules that would not be there on the new kernel. Not those of a package that is named already."""
+    named = " ".join(problem.detail for problem in found.problems if problem.code == "foreign-pkg").split()
+    coming = {name for name, one in then.items() if one.addresses} | set(named)
+    kernel = view.candidates(list(mint.table()["kernel"]))
+    version = min((fields.get("Version", "") for fields in kernel.values()), default="")
+    alone = dkms.look(view.root, coming, version)
+    if alone:
+        found.add("dkms", " ".join(f"{module.name}/{module.version}" for module in alone))
 
 
 def _official(view: UpgradeView) -> set[str]:

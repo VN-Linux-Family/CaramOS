@@ -75,7 +75,7 @@ def _listed(lang: str, heading: str, items: list[tuple[str, str]]) -> list[str]:
     lines = [texts.word(lang, heading)]
     for code, detail in items:
         sentence, command, words = texts.problem(lang, code, detail)
-        lines.append(f"- {sentence}")
+        lines += [f"- {sentence}".replace("\n", "\n    ")]
         if command:
             lines.append(f"    {command}")
         if words:

@@ -30,6 +30,7 @@ UPGRADE = ("dist-upgrade", "-o", "APT::Get::Always-Include-Phased-Updates=true")
 # The apt of 24.04 says this in a simulation of the change to the coreutils and the sudo of 26.04, and then does it
 # without trouble (upgrade-facts.md, 3a). The list of changes is whole.
 HARMLESS = re.compile(r"E: Conf Broken \S+")
+VEYON = re.compile(r"veyon-[a-z]+")
 # apt writes its cache of the computer's own lists only when it has a place for it.
 NO_CACHE = ("-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=")
 
@@ -90,13 +91,17 @@ class UpgradeView(View):
     def wanted(self, edition: str) -> tuple[list[str], list[str]]:
         """What apt gets besides `dist-upgrade`, for Mint's upgrade and for CaramOS (`gdebi-`: one that goes), and the
         names that no source has although the upgrade cannot do without them."""
-        needed = [f"caramos-desktop-{edition}", f"mint-meta-{edition}", *mint.table()["kernel"]]
-        extras = ["mint-meta-codecs", *mint.additions(edition)]
+        states = self.states()
+        here = [name for name, (_, state) in states.items() if state == "installed"]
+        table = mint.table()
+        needed = [f"caramos-desktop-{edition}", f"mint-meta-{edition}", *table["kernel"], *table["must_be_present"]]
+        # Nothing on a computer needs Veyon but the person, and apt would rather take it away than bring the libraries of a
+        # new version. By its name it stays.
+        extras = ["mint-meta-codecs", *mint.additions(edition), *(name for name in here if VEYON.fullmatch(name))]
         known = self.candidates([*needed, *extras])
         if absent := [name for name in extras if name not in known]:
             log.warning("no source has these additions of Mint's: %s", " ".join(absent))
-        states = self.states()
-        goes = [f"{name}-" for name in mint.removals(edition) if states.get(name, ("", ""))[1] == "installed"]
+        goes = [f"{name}-" for name in (*mint.removals(edition), *table["must_be_absent"]) if name in here]
         return ([name for name in [*needed, *extras] if name in known] + goes,
                 [name for name in needed if name not in known])
 

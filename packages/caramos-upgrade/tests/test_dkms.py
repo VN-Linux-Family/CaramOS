@@ -1,0 +1,72 @@
+"""dkms.py: which kernel modules have nobody who brings them for the new kernel, and which have no build for it afterwards."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from caramos_upgrade import dkms
+
+OLD, NEW = "6.8.0-90-generic", "7.0.0-56-generic"
+
+
+class DkmsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-upgrade-dkms-")))
+
+    def write(self, path: str, text: str = "") -> None:
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def module(self, name: str, *kernels: str, package: str = "", conf: str = "") -> None:
+        source = self.root / f"usr/src/{name}-1.0"
+        self.write(f"usr/src/{name}-1.0/dkms.conf", conf)
+        folder = self.root / f"var/lib/dkms/{name}/1.0"
+        folder.mkdir(parents=True)
+        (folder / "source").symlink_to(source)
+        for kernel in kernels:
+            self.write(f"var/lib/dkms/{name}/1.0/{kernel}/x86_64/module/{name}.ko.zst")
+        if package:
+            self.write(f"var/lib/dpkg/info/{package}.list", f"/usr/src/{name}-1.0\n/usr/src/{name}-1.0/dkms.conf\n")
+
+    def look(self, *coming: str) -> list[str]:
+        return [module.name for module in dkms.look(self.root, coming, "7.0.0-56.56")]
+
+    def test_none(self) -> None:
+        self.assertEqual((dkms.modules(self.root), self.look()), ([], []))
+
+    def test_a_package_that_comes_in_a_new_version(self) -> None:
+        self.module("rtl88x2bu", OLD, package="rtl88x2bu-dkms")
+        self.assertEqual(self.look("rtl88x2bu-dkms"), [])
+        self.assertEqual(self.look(), ["rtl88x2bu"])
+
+    def test_added_by_hand(self) -> None:
+        self.module("card", OLD)
+        self.assertEqual(self.look("card-dkms"), ["card"])
+
+    def test_not_built_for_any_kernel(self) -> None:
+        self.module("card")
+        self.assertEqual(self.look(), ["card"])
+
+    def test_built_for_a_kernel_of_the_same_series(self) -> None:
+        """A computer with the newer kernels of 24.04 (HWE) runs 7.0 already."""
+        self.module("card", OLD, "7.0.0-40-generic")
+        self.assertEqual(self.look(), [])
+
+    def test_only_for_other_kernels(self) -> None:
+        self.module("card", "7.0.0-40-generic", conf='PACKAGE_NAME="card"\nBUILD_EXCLUSIVE_KERNEL="^6\\..*"\n')
+        self.assertEqual(self.look(), ["card"])
+        self.module("other", "7.0.0-40-generic", conf='BUILD_EXCLUSIVE_KERNEL="^(6|7)\\..*"\n')
+        self.assertEqual(self.look(), ["card"])
+
+    def test_after_the_upgrade(self) -> None:
+        before = {"card": {"card"}, "sound-aloop": {"snd_aloop"}, "in-kernel": {"wifi_x"}, "never": set()}
+        self.write(f"usr/lib/modules/{NEW}/updates/dkms/snd-aloop.ko.zst")
+        self.write(f"usr/lib/modules/{NEW}/kernel/drivers/net/wifi-x.ko.zst")
+        self.assertEqual(dkms.without_build(self.root, before, NEW), ["card"])
+
+
+if __name__ == "__main__":
+    unittest.main()

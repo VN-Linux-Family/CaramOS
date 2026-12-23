@@ -1,11 +1,12 @@
 """The package sources of a computer, as they are on the release that it goes to: noble becomes resolute, and zena adrien.
-Only text in, text out: the view uses it now, and the upgrade itself will write the same."""
+Only text in, text out: the view uses mapped(), and the upgrade itself writes switched()."""
 
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 
-from caramos_convert.view import _stanzas
+from caramos_convert.view import _stanzas, _switched_on, _uris, without_credentials
 
 from . import mint
 
@@ -33,3 +34,44 @@ def mapped(text: str, modern: bool) -> str:
             line = lines[number - 1]
             lines[number - 1] = line.removesuffix(value) + "".join(map(suite, re.split(r"(\s+)", value)))
     return "\n".join(lines)
+
+
+def switched(text: str, modern: bool, off: Collection[str]) -> str:
+    """mapped(), with the sources switched off whose address is in `off`: they have nothing for the new release, and the
+    person can switch them on again when they do."""
+    lines = mapped(text, modern).split("\n")
+    if not modern:
+        for number, line in enumerate(lines):
+            if ONE_LINE.match(line) and _address(line) in off:
+                lines[number] = f"# {line.lstrip()}"
+        return "\n".join(lines)
+    # From the end, for a line more moves those that follow.
+    for stanza in reversed(_stanzas("\n".join(lines))):
+        entries = _uris(stanza)
+        kept = [entry.uri for entry in entries if without_credentials(entry.uri).rstrip("/") not in off]
+        if len(kept) == len(entries) or not _switched_on(stanza):
+            continue
+        if kept:
+            for number, _ in stanza["uris"]:
+                lines[number - 1] = "#"
+            lines[stanza["uris"][0][0] - 1] = f"URIs: {' '.join(kept)}"
+        else:
+            if "enabled" in stanza:
+                lines[stanza["enabled"][0][0] - 1] = "Enabled: no"
+            else:
+                lines.insert(stanza["uris"][0][0] - 1, "Enabled: no")
+    return "\n".join(lines)
+
+
+def of_the_old_release(text: str, modern: bool) -> list[str]:
+    """The addresses that are switched on and still give a suite of the release that the computer comes from."""
+    if not modern:
+        return [_address(line) for line in text.split("\n") if (match := ONE_LINE.match(line)) and suite(match[2]) != match[2]]
+    return [without_credentials(entry.uri).rstrip("/") for stanza in _stanzas(text) if _switched_on(stanza)
+            and any(suite(word) != word for _, value in stanza.get("suites", []) for word in value.split())
+            for entry in _uris(stanza)]
+
+
+def _address(line: str) -> str:
+    """Of a line of a .list, without a password."""
+    return without_credentials(ONE_LINE.match(line)[1].split()[-1]).rstrip("/")

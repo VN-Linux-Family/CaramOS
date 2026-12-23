@@ -11,7 +11,8 @@ from caramos_upgrade import checks, texts
 
 SOURCE = Path(texts.__file__).parent
 DETAILS = {"disk": "/ 2000000000 1000000000", "boot": "400000000 100000000", "foreign-pkg": "https://a.example.org x y",
-           "file-system": "/var zfs", "battery": "20", "nvidia470": "470", "encrypted-home": "lan minh"}
+           "file-system": "/var zfs", "battery": "20", "nvidia470": "470", "encrypted-home": "lan minh",
+           "home": "lan:foreign-owner:/home/lan/ minh:locked:/home/minh/.config/dconf/user"}
 VIETNAMESE = re.compile("[ăâđêôơưàáảãạèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵ]")
 
 
@@ -50,6 +51,18 @@ class TextTests(unittest.TestCase):
     def test_commands_and_words(self) -> None:
         self.assertEqual(texts.problem("en", "held", "a b")[1], "sudo apt-mark unhold a b")
         self.assertEqual(texts.problem("en", "dpkg-broken", "dpkg-query: error: x")[1:], ("", "dpkg-query: error: x"))
+
+    def test_home(self) -> None:
+        """Each account has its line, and what is asked for is this program and not caramos-convert."""
+        sentence, command, _ = texts.problem("vi", "home", DETAILS["home"])
+        lead, lan, minh = sentence.split("\n")
+        self.assertEqual((lead[-1], lan.split(":")[0]), (":", "lan"))
+        self.assertIn("minh", minh)
+        self.assertIn("caramos-upgrade --check", lan)
+        self.assertEqual(command, "sudo chattr -i -a /home/minh/.config/dconf/user")
+        for code in checks.HOMES:
+            for lang in ("vi", "en"):
+                self.assertNotRegex(texts.problem(lang, "home", f"lan:{code}:/home/lan/x")[0], "Mint|convert|chuyển sang")
 
     def test_plan(self) -> None:
         lines = texts.plan("vi", 6, 11, ("libfoo1", "old-tool", "x:i386"), 2_000_000_000, -5, False)

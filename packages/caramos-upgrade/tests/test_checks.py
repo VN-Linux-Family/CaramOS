@@ -3,6 +3,7 @@ stand-ins."""
 
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 import unittest
@@ -100,9 +101,31 @@ class ComputerTests(CheckCase):
         self.machine.write("/etc/veyon/keys/private/room/key", "k")
         self.assertEqual(checks._lab(self.machine.root), "teacher")
 
+    def test_homes(self) -> None:
+        """An account that its owner could not use after the upgrade either. What only the conversion asks for is no matter."""
+        finding = checks.homes.Finding
+        found = [finding("lan", checks.homes.FOREIGN_OWNER, "/home/lan/"), finding("minh", checks.homes.NO_ROOM, None),
+                 finding("an", checks.homes.UNSEEN, None), finding("an", checks.homes.LINK_OUT, "/home/an/.config")]
+        with mock.patch.object(checks.homes, "look", return_value=found):
+            self.assertEqual(self.found(), [("home", "lan:foreign-owner:/home/lan/")])
+
+    def test_homes_of_the_computer(self) -> None:
+        self.machine.write("/etc/passwd", f"lan:x:{1000 if os.getuid() != 1000 else 1001}:1000::/home/lan:/bin/bash\n")
+        self.machine.write("/home/lan/.config/dconf/user", "x")
+        self.assertEqual([code for code, _ in self.found()], ["home"])
+
+    def test_modules(self) -> None:
+        self.machine.write("/var/lib/dkms/card/1.0/6.8.0-90-generic/x86_64/module/card.ko.zst", "x")
+        (self.machine.root / "var/lib/dkms/card/1.0/source").symlink_to("/usr/src/card-1.0")
+        self.assertEqual(self.found(), [("dkms", "card/1.0")])
+        self.machine.write("/var/lib/dkms/card/1.0/7.0.0-3-generic/x86_64/module/card.ko.zst", "x")
+        self.machine.write("/usr/src/card-1.0/dkms.conf", "")
+        self.assertEqual(self.found(), [])
+
     def test_encrypted_home(self) -> None:
-        people = {1000: ("lan", Path("home/lan"), 1000), 1001: ("minh", Path("home/minh"), 1001)}
+        people = {1000: ("lan", "/home/lan", 1000), 1001: ("minh", "/home/minh", 1001)}
         with mock.patch.object(checks.accounts, "people_at_home", return_value=people), \
+                mock.patch.object(checks.homes, "look", return_value=[]), \
                 mock.patch.object(checks.homes, "closed", lambda root, user, home: user == "minh"):
             self.assertEqual(self.found(), [("encrypted-home", "minh")])
 
@@ -213,6 +236,32 @@ class PackageTests(CheckCase):
         self.machine.publish()
         self.machine.read_own_lists()
         self.assertEqual(self.found(), [("local-pkg", "from-a-file"), ("removes", "from-a-file")])
+
+    def test_veyon_stays(self) -> None:
+        """apt would take it away with its old libraries, because nothing needs it."""
+        self.machine.installed("libold")
+        self.machine.repositories[UBUNTU].add("libold")
+        self.machine.publish()
+        self.machine.read_own_lists()
+        self.machine.installed("veyon-service", "4.7", depends="libold")
+        self.machine.new[UBUNTU].add("veyon-service", "4.9", depends="libnew")
+        self.machine.new[UBUNTU].add("libnew", fields="Conflicts: libold\n")
+        self.machine.new[MINT].add("cinnamon", "28", depends="libnew")
+        result = self.examine()
+        self.assertEqual(result.problems, [])
+        self.assertIn("veyon-service", result.simulation.upgrades)
+
+    def test_veyon_would_go(self) -> None:
+        self.machine.installed("veyon-service", "4.11")
+        self.machine.new[MINT].add("cinnamon", "28", fields="Conflicts: veyon-service\n")
+        self.assertEqual([code for code, _ in self.found()], ["solver"])
+
+    def test_what_mint_wants_and_does_not_want(self) -> None:
+        self.machine.installed("ippusbxd")
+        result = self.examine()
+        self.assertEqual(result.problems, [])
+        self.assertEqual(result.simulation.removals, ("ippusbxd",))
+        self.assertIn("os-prober", result.simulation.installs)
 
     def test_removes_the_boot_loader(self) -> None:
         for name in ("grub-common", "grub-efi-amd64-signed", "grub2-common"):

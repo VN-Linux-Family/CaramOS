@@ -3,6 +3,7 @@ Vietnamese first. The codes are those of support.py and checks.py; sizes and lis
 
 from __future__ import annotations
 
+from caramos_convert import texts as shared
 from caramos_convert.texts import joined, plain_size, size
 
 WORDS = {
@@ -94,6 +95,10 @@ PROBLEMS = {
                      "CaramOS 1.7, bản này còn được cập nhật tới tháng 4/2029.",
         "veyon-lab": "Máy này thuộc một phòng máy dùng Veyon. Máy giáo viên và máy học sinh phải lên CaramOS 2 cùng nhau, "
                      "nên bạn đừng nâng riêng từng máy.",
+        "dkms": "Có driver được cài riêng cho máy này mà CaramOS 2 chưa biết lấy ở đâu cho nhân Linux mới: {names}. Nâng lúc này "
+                "thì thiết bị dùng driver đó (như Wi-Fi hay card màn hình) có thể ngừng chạy. Bạn gỡ driver này, hoặc tìm bản hỗ "
+                "trợ Linux 7.0, rồi {again}.",
+        "home": "Có tài khoản trên máy đang vướng ở thư mục riêng:",
         "encrypted-home": "Thư mục riêng của {names} đang khóa vì được mã hóa. Dữ liệu vẫn để nguyên, còn cài đặt của tài "
                           "khoản sẽ được xem ở lần đăng nhập đầu tiên sau khi nâng.",
         "dpkg-broken": "Lần cài phần mềm trước còn dở: {names}. Bạn chạy dòng lệnh dưới đây rồi {again}.",
@@ -127,6 +132,10 @@ PROBLEMS = {
                      "1.7; it gets updates until April 2029.",
         "veyon-lab": "This computer belongs to a lab with Veyon. The computers of the teacher and the students have to go "
                      "to CaramOS 2 together, so please do not upgrade a single one.",
+        "dkms": "These kernel modules were built for this computer, and nothing brings them for the new Linux kernel: {names}. "
+                "What needs them, such as Wi-Fi or the graphics card, could stop working. Remove them, or get versions that "
+                "support Linux 7.0, then {again}.",
+        "home": "Some accounts have trouble with their home folder:",
         "encrypted-home": "The home folders of {names} are encrypted and closed now. The data stays as it is; the settings "
                           "are looked at when the owner first logs in after the upgrade.",
         "dpkg-broken": "An earlier install did not finish: {names}. Run the line below, then {again}.",
@@ -189,6 +198,10 @@ def problem(lang: str, code: str, detail: str) -> tuple[str, str, str]:
         sentence = VARIANTS[lang]["clock"]
     elif code == "cgroup1" and not detail:
         sentence = VARIANTS[lang]["cgroup"]
+    if code == "home":
+        # The lines for each account are those of caramos-convert, which says above them what it is about.
+        lines, command = shared._home(lang, detail, word(lang, "again"))
+        return "\n".join([sentence, *lines.split("\n")[1:]]), command, ""
     values = {"detail": detail, "again": word(lang, "again")}
     if code == "foreign-pkg":
         values |= {"address": words[0], "names": ", ".join(words[1:])}

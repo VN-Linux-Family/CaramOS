@@ -44,6 +44,7 @@ class Caramos17(Machine):
         ubuntu.add("linux-generic", "7.0", kib=2048)
         ubuntu.add("fcitx5", "5.1.19")
         ubuntu.add("dconf-cli", "2")
+        ubuntu.add("os-prober", "2")
         lotus.add("fcitx5-lotus", "7.2", depends="fcitx5 (>= 5.1.19)")
         for name in OURS:
             for one in dict.fromkeys(name.format(each) for each in desktop):

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from caramos17 import FOREIGN, MINT, NEW_LOTUS, PPA, UBUNTU, Caramos17
 
-from caramos_upgrade.sources import mapped, suite
+from caramos_upgrade.sources import mapped, of_the_old_release, suite, switched
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 
@@ -32,6 +32,27 @@ class SuiteTests(unittest.TestCase):
             "deb http://noble.example.org/noble  resolute-updates main noble # noble\n"
             "  deb-src [arch=amd64 signed-by=/noble.gpg] https://a.example.org adrien main\n"
             "nonsense noble\ndeb https://b.example.org ./\n"))
+
+    def test_switched_off(self) -> None:
+        """What has nothing for the new release: still there to be read, and the file has no line less."""
+        text = "deb https://a.example.org/x/ noble main\n deb [arch=amd64] https://who:secret@b.example.org noble main\n"
+        new = switched(text, False, ["https://b.example.org"])
+        self.assertEqual(new, "deb https://a.example.org/x/ resolute main\n"
+                              "# deb [arch=amd64] https://who:secret@b.example.org resolute main\n")
+        self.assertEqual((of_the_old_release(text, False), of_the_old_release(new, False)),
+                         (["https://a.example.org/x", "https://b.example.org"], []))
+
+    def test_switched_off_deb822(self) -> None:
+        text = ("Types: deb\nURIs: https://a\nSuites: noble\n\nTypes: deb\nURIs: https://b/\nSuites: noble\n\n"
+                "Enabled: yes\nURIs: https://b\nSuites: zena\n\nEnabled: no\nURIs: https://c\nSuites: noble-updates\n\n"
+                "URIs: https://a https://b\nSuites: noble\n")
+        new = switched(text, True, ["https://b"])
+        self.assertEqual(new, (
+            "Types: deb\nURIs: https://a\nSuites: resolute\n\nTypes: deb\nEnabled: no\nURIs: https://b/\nSuites: resolute\n\n"
+            "Enabled: no\nURIs: https://b\nSuites: adrien\n\nEnabled: no\nURIs: https://c\nSuites: resolute-updates\n\n"
+            "URIs: https://a\nSuites: resolute\n"))
+        self.assertEqual((of_the_old_release(text, True), of_the_old_release(new, True)),
+                         (["https://a", "https://b", "https://b", "https://a", "https://b"], []))
 
     def test_deb822(self) -> None:
         text = ("Types: deb\nURIs: http://noble.example.org/noble\nSuites: noble  noble-updates\n noble-security\n"

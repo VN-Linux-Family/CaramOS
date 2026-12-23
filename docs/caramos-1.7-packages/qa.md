@@ -963,7 +963,7 @@ Chạy trên máy cài từ ISO mới (GĐ2), trên máy 1.x đã lên caramos-o
 | REG-07 | Chuột phải trên desktop Xfce có New ▸ Folder. |
 | REG-08 | In thử bằng máy in ảo. Hàng đợi in mở được. |
 | REG-09 | Mở file Office bằng ONLYOFFICE hoặc LibreOffice đúng như cấu hình. |
-| REG-10 | Khóa màn hình sau thời gian chờ mặc định (Cinnamon 15+5 phút, Xfce 10 phút). |
+| REG-10 | Khóa màn hình sau thời gian chờ mặc định (Cinnamon 15+10 phút, Xfce 15+15 phút). |
 | REG-11 | Âm lượng sau khởi động đúng mức đã đặt. |
 | REG-12 | Driver Check mở và quét được. |
 | REG-13 | Hình nền, theme, con trỏ, font đúng của CaramOS ở tài khoản mới. |

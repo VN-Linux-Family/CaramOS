@@ -18,9 +18,9 @@
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
 | GĐ2 | 88 | 41 | 5 | 26 | 2 | 19 | 40 trên 78 |
-| GĐ3 | 25 | 11 | 10 | 12 | 2 | 0 | 13 trên 19 |
+| GĐ3 | 25 | 12 | 10 | 12 | 1 | 0 | 12 trên 19 |
 | GĐ4a | 71 | 24 | 20 | 13 | 0 | 34 | 39 trên 61 |
-| GĐ4b | 91 | 38 | 38 | 28 | 1 | 24 | 45 trên 79 |
+| GĐ4b | 91 | 58 | 58 | 22 | 1 | 10 | 26 trên 79 |
 
 Mỗi case đếm một lần trong mỗi giai đoạn đòi nó, nên một case có thể nằm ở hai bảng. GĐ4a còn đòi chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử. Việc này chưa bắt đầu, vì cả bộ gói chưa lên PPA thử lần nào, và không tính vào số ở hàng GĐ4a.
 
@@ -77,12 +77,11 @@ OTA-06 và ID-08 không trượt hẳn nhưng cũng cần sửa trước:
 
 | Case | Cách rẻ nhất | Mất | Cần bản cuối? |
 |---|---|---|---|
-| RUN-02, 03, 05, 06, 07, 13, HO-31, APP-03 | Một máy ảo 1.6.0 nhiều tài khoản, một tài khoản có thư mục nhà mã hóa, bàn giao một lần | 3 giờ | Không |
+| HO-31 | Một máy ảo 1.6.0 nhiều tài khoản, bàn giao một lần | 1 giờ | Không |
 | HO-05, HO-14 | Máy ảo, chặn trang CaramOS, đẩy đồng hồ 14 ngày và giữ đồng hồ đó qua lần khởi động | 1 giờ | Không |
 | HO-07b, 26, 28, 30, ROL-07, REP-01, HO-19 | Các bản sao của một máy ảo 1.5.4, mỗi case một điều kiện | 4 giờ | Không |
 | HO-15 | Trước hết đối chiếu dòng 22:41 của nhật ký với qa.md, rồi thử lại từng app một | 1 giờ | Không |
-| HO-23 và REG-01, 03, 07, 08, 09, 10, 11, 16, 17 | Một máy Cinnamon và một máy Xfce đã bàn giao | 3 giờ | Không |
-| LAB-01, 02, 03 | Hai máy ảo, một máy có 30 tài khoản | 2 giờ | Không |
+| HO-23 | Một máy Cinnamon và một máy Xfce đã bàn giao | 1 giờ | Không |
 | HO-17, 20, 21, 29, OTA-01, 02, 03 | Máy ảo cài từ các ISO cũ, đi hết chuỗi tới bản bàn giao. Làm chung một lượt | Một ngày | Có |
 | HO-03 | Đọc log của bản dựng ISO có bước bàn giao | 15 phút | Có |
 | ROL-11 | Máy ảo, bản thử có cổng bàn giao bị hỏng | 1 giờ | Có |
@@ -102,7 +101,7 @@ P1 được bỏ qua nếu chủ dự án đồng ý.
 | REP-06 | GĐ4a | Làm cùng REP-07 | | Không |
 | MINT-05, 06, APP-04, 05 | GĐ4a | Làm cùng lượt máy từ ISO 1.7.0 | 2 giờ | Có |
 | PERF-03 | GĐ4a | Máy thật, làm cùng REG | 1 giờ | Có |
-| HO-10, 11, 22, RUN-08, 14, MINT-06, APP-04, 05 | GĐ4b | Bản sao của các máy ảo đã bàn giao hoặc đang chờ | 4 giờ | Không |
+| HO-10, 11, 22, RUN-08, MINT-06, APP-04, 05 | GĐ4b | Bản sao của các máy ảo đã bàn giao hoặc đang chờ | 4 giờ | Không |
 
 ## Đếm bước phát hành (TC-REL-01)
 
@@ -358,15 +357,15 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 | DEF-03 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:52, 20:55, 22:35 | bản thử test9, test11 | – |
 | DEF-04 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 19:00, 21:37 | bản thử test6, test10 | – |
 | ID-05 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:54, 22:35 | bản thử test9, test11 | – |
-| RUN-02 | P0 | đạt một phần | nhật ký phòng thử GĐ4b, dòng 18:18, 18:30 | bản thử test5 | đã so cài đặt trước và sau; chưa xem dấu từng bước của tài khoản |
-| RUN-03 | P0 | **chưa chạy** | không có | – | cả case |
+| RUN-02 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
+| RUN-03 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | RUN-04 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 22:33, 23:13 | bản thử test11 | – |
-| RUN-05 | P0 | **chưa chạy** | không có | – | cả case |
-| RUN-06 | P0 | **chưa chạy** | không có | – | cả case |
-| RUN-07 | P0 | **chưa chạy** | không có | – | cả case |
+| RUN-05 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
+| RUN-06 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
+| RUN-07 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | RUN-08 | P1 | **chưa chạy** | không có | – | cả case |
-| RUN-13 | P0 | đạt một phần | `packages/caramos-ota/tests/`: `test_handover_step.py` | `e25c0f46` | mới có CI, chưa xem trên máy |
-| RUN-14 | P1 | đạt một phần | `packages/caramos-desktop/tests/`: `test_user_steps.py` | `e25c0f46` | mới có CI, chưa xem trên máy |
+| RUN-13 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
+| RUN-14 | P1 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | HO-01 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 16:30, 19:59, 21:12, 21:51, 22:38, 22:53 | bản thử test1, test5, test7, test9, test10, test11 | – |
 | HO-02 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 18:03, 18:05, 18:43, 18:54 | bản thử test4, test5 | – |
 | HO-03 | P0 | đạt một phần | nhật ký phòng thử GĐ4b, dòng 21:22, 22:16 | bản thử test10 | log của một bản dựng ISO có bước bàn giao |
@@ -416,11 +415,11 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 | MINT-04 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:59, 22:35 | bản thử test9, test11 | – |
 | MINT-05 | P1 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:59, 22:35 | bản thử test9, test11 | – |
 | MINT-06 | P1 | **chưa chạy** | không có | – | cả case |
-| LAB-01 | P0 | **chưa chạy** | không có | – | mới mở cửa sổ Phòng máy |
-| LAB-02 | P0 | **chưa chạy** | không có | – | mới mở cửa sổ Phòng máy |
-| LAB-03 | P0 | **chưa chạy** | không có | – | mới mở cửa sổ Phòng máy |
+| LAB-01 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
+| LAB-02 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
+| LAB-03 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | APP-02 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 18:58, 20:21, 22:37 | bản thử test5, test7, test10 | cài VLC qua App Center mới làm trên Xfce |
-| APP-03 | P0 | đạt một phần | nhật ký phòng thử GĐ4b, dòng 20:21, 22:37 | bản thử test7, test10 | mới mở cửa sổ và thấy đúng giao diện đang chọn; chưa đổi qua lại |
+| APP-03 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | APP-04 | P1 | đạt một phần | nhật ký phòng thử GĐ4b, dòng 20:21 | bản thử test7 | mới mở cửa sổ, chưa gửi |
 | APP-05 | P1 | đạt một phần | nhật ký phòng thử GĐ4b, dòng 19:12, 20:21, 21:37, 22:37 | bản thử test6, test7, test10 | danh sách cập nhật hệ thống và dọn dẹp chưa ghi |
 | PERF-02 | P0 | đạt một phần | nhật ký phòng thử GĐ4b, dòng 18:18, 21:12, 22:38, 22:53 | bản thử test5, test9, test11 | máy 2 GB, ba lần; mới đo một lần trên máy 4 GB |
@@ -429,20 +428,20 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 | BOOT-03 | P1 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 22:38 | bản thử test11 | – |
 | BOOT-05 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:54, 22:35, 22:38 | bản thử test9, test11 | – |
 | REL-02 | P0 | **chưa chạy** | không có | – | của bản bàn giao; làm khi tải bản đó lên PPA thử |
-| REG-01 | P0 | đạt một phần | nhật ký phòng thử GĐ4b, dòng 20:21, 20:34 (Cinnamon); 18:58, 20:32, 22:37 (Xfce) | bản thử test5, test7, test9, test10 | gõ trong LibreOffice và Terminal; mới ghi Firefox và cửa sổ GTK |
+| REG-01 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | REG-02 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:21, 20:34 (Cinnamon); 18:58, 20:32, 22:37 (Xfce) | bản thử test5, test7, test9, test10 | – |
-| REG-03 | P0 | **chưa chạy** | không có | – | Control Center của Xfce, mọi trang |
+| REG-03 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | Wi-Fi và Bluetooth chỉ xem được trên máy thật |
 | REG-04 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:21, 20:34 (Cinnamon); 18:58, 20:32, 22:37 (Xfce) | bản thử test5, test7, test9, test10 | – |
 | REG-05 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:21, 20:34 (Cinnamon); 18:58, 20:32, 22:37 (Xfce) | bản thử test5, test7, test9, test10 | – |
 | REG-06 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:21, 20:34 (Cinnamon); 18:58, 20:32, 22:37 (Xfce) | bản thử test5, test7, test9, test10 | – |
-| REG-07 | P0 | **chưa chạy** | không có | – | cả case; không dòng nào trong nhật ký cho thấy |
-| REG-08 | P0 | đạt một phần | nhật ký phòng thử GĐ4b, dòng 20:21, 20:34 (Cinnamon); 18:58, 20:32, 22:37 (Xfce) | bản thử test5, test7, test9, test10 | mới mở hàng đợi in, chưa in thử |
-| REG-09 | P0 | **chưa chạy** | không có | – | cả case; không dòng nào trong nhật ký cho thấy |
-| REG-10 | P0 | **chưa chạy** | không có | – | cả case; không dòng nào trong nhật ký cho thấy |
-| REG-11 | P0 | **chưa chạy** | không có | – | cả case; không dòng nào trong nhật ký cho thấy |
+| REG-07 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
+| REG-08 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | in tới máy in giả qua mạng; máy in thật chưa thử |
+| REG-09 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
+| REG-10 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
+| REG-11 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | REG-12 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:21, 20:34 (Cinnamon); 18:58, 20:32, 22:37 (Xfce) | bản thử test5, test7, test9, test10 | – |
 | REG-13 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:55, 22:35 | bản thử test9, test11 | – |
 | REG-14 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:21, 20:34 (Cinnamon); 18:58, 20:32, 22:37 (Xfce) | bản thử test5, test7, test9, test10 | – |
 | REG-15 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:21, 20:34 (Cinnamon); 18:58, 20:32, 22:37 (Xfce) | bản thử test5, test7, test9, test10 | – |
-| REG-16 | P0 | **chưa chạy** | không có | – | cả case; không dòng nào trong nhật ký cho thấy |
-| REG-17 | P0 | **chưa chạy** | không có | – | cả case; không dòng nào trong nhật ký cho thấy |
+| REG-16 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
+| REG-17 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |

@@ -1,0 +1,105 @@
+"""The numbers of a package that is built for noble and for resolute (packages/README.md, "Hai series").
+
+A wrong one is not seen before computers are upgraded: a build that sorts too low never arrives, one that sorts too high
+keeps the next one away. dpkg itself compares here, and make says the numbers.
+
+    python3 -B -m unittest discover -s packages/tests
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+PACKAGES = Path(__file__).resolve().parents[1]
+# Our own sources: one changelog for both series.
+OWN = ("caramos-artwork", "caramos-business", "caramos-gtk-trim", "caramos-ky-so", "fastfetch",
+       "printer-driver-captdriver", "veyon/4.11", "xfce4-caramos-plugin")
+# Ubuntu's or Mint's source with patches: what noble and resolute (Mint 27) have themselves, and the security update of
+# resolute that would come next.
+REBUILT = {
+    "fcitx5": ("5.1.7-1build3", "5.1.19-1", "5.1.19-1ubuntu0.1"),
+    "opensc": ("0.25.0~rc1-1ubuntu0.2", "0.27.0~rc1-1", "0.27.0~rc1-1ubuntu0.1"),
+    "xfce4-docklike-plugin": (None, "0.5.1-2", "0.5.1-2ubuntu0.1"),
+    "xfdesktop4": ("4.18.1-1build3", "4.20.1-1ubuntu3+mint27", "4.20.1-1ubuntu3.1"),
+}
+
+
+def make(folder: str, *arguments: str) -> subprocess.CompletedProcess[str]:
+    environment = {name: value for name, value in os.environ.items()
+                   if name not in ("MAKEFLAGS", "MAKELEVEL", "SERIES")}
+    return subprocess.run(["make", "-s", "--no-print-directory", "-C", str(PACKAGES / folder), *arguments],
+                          capture_output=True, text=True, env=environment, check=False)
+
+
+@unittest.skipUnless(shutil.which("make") and shutil.which("dpkg-parsechangelog"), "make or dpkg-dev is not installed")
+class Numbers(unittest.TestCase):
+    def version(self, folder: str, *arguments: str) -> str:
+        result = make(folder, "print-version", *arguments)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.split()[1]
+
+    def assert_rising(self, *versions: str) -> None:
+        for low, high in zip(versions, versions[1:]):
+            status = subprocess.run(["dpkg", "--compare-versions", low, "lt", high], check=False).returncode
+            self.assertEqual(status, 0, f"{low} is not lower than {high}")
+
+    def test_our_own_sources(self):
+        for folder in OWN:
+            with self.subTest(folder):
+                noble = self.version(folder)
+                self.assertNotIn("+26.04", noble)
+                resolute = self.version(folder, "SERIES=resolute")
+                again = self.version(folder, "SERIES=resolute", "SERIES_BUILD=2")
+                self.assertEqual(resolute, noble + "+26.04.1")
+                # The next number of a changelog is one higher in its last place.
+                head = noble.rstrip("0123456789")
+                self.assert_rising(noble, resolute, again, f"{head}{int(noble[len(head):]) + 1}")
+
+    def test_the_sources_of_ubuntu_with_patches(self):
+        for folder, (noble_ubuntu, resolute_ubuntu, security) in REBUILT.items():
+            with self.subTest(folder):
+                noble, resolute = self.version(folder), self.version(folder, "SERIES=resolute")
+                if noble_ubuntu:
+                    self.assert_rising(noble_ubuntu, noble)
+                self.assert_rising(noble, resolute_ubuntu, resolute, security)
+                # A rebuild by Ubuntu without any change does not take our patches away.
+                if "ubuntu" not in resolute_ubuntu:
+                    self.assert_rising(resolute_ubuntu, resolute_ubuntu + "build1", resolute)
+
+    def test_lotus(self):
+        lotus = self.version("fcitx5-lotus")
+        theirs = lotus.split("+")[0]
+        self.assert_rising(theirs, lotus, f"{theirs[:-1]}{int(theirs[-1]) + 1}")
+        self.assertIn("is not built for noble", make("fcitx5-lotus", "print-version", "SERIES=noble").stderr)
+
+    def test_another_series_is_refused(self):
+        result = make("fcitx5", "print-version", "SERIES=jammy")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("noble or resolute", result.stderr)
+
+    def test_the_stamp_changes_the_first_line_alone(self):
+        text = (PACKAGES / "caramos-gtk-trim/debian/changelog").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as folder:
+            tree = Path(folder) / "tree/debian"
+            tree.mkdir(parents=True)
+            (tree / "changelog").write_text(text, encoding="utf-8")
+            makefile = Path(folder) / "Makefile"
+            makefile.write_text(f"include {PACKAGES}/series.mk\nhelp:\n\t$(call stamp-series,tree)\n", encoding="utf-8")
+            for series, first in (("noble", text.splitlines()[0]),
+                                  ("resolute", "caramos-gtk-trim (1.0.0+26.04.1) resolute; urgency=medium")):
+                with self.subTest(series):
+                    result = subprocess.run(["make", "-s", "-C", folder, f"SERIES={series}"], capture_output=True,
+                                            text=True, check=False)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    lines = (tree / "changelog").read_text(encoding="utf-8").splitlines()
+                    self.assertEqual(lines[0], first)
+                    self.assertEqual(lines[1:], text.splitlines()[1:])
+
+
+if __name__ == "__main__":
+    unittest.main()

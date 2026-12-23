@@ -3,8 +3,9 @@ plan 4b Task 2, design 4.5).
 
 handover.check is faked, and every apt and dpkg command. What they answer has the form of the real apt 2.8.4 and dpkg
 1.22.6 (tried in a private root on 23/12/2026): apt-get --print-uris names no file that is in its archives folder
-already, and dpkg --verify ends with 0 whatever it finds. The .deb files are real ones, made and read with dpkg-deb.
-Nothing here reads this computer's apt or dpkg database or reaches a network.
+already, --download-only leaves a file of the right size as it is, and dpkg --verify ends with 0 whatever it finds. The
+.deb files are real ones, made and read with dpkg-deb. Nothing here reads this computer's apt or dpkg database or
+reaches a network.
 """
 
 from __future__ import annotations
@@ -61,6 +62,10 @@ BUSY = "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process
        "E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is another process using it?\n"
 NO_NETWORK = "E: Failed to fetch https://ppa.launchpadcontent.net/x.deb  Could not resolve " \
              "'ppa.launchpadcontent.net'\nE: Some files failed to download\n"
+
+
+class Cut(BaseException):
+    """The power goes: nothing after it runs."""
 
 
 def make_deb(folder: Path, name: str, version: str, files: dict[str, bytes] | None = None,
@@ -120,10 +125,13 @@ class World:
         self.owned: dict[str, str] = {}
         self.owners_exit: int | None = None
         self.lists: dict[str, str] = {}                # what a print-uris answer is replaced with, by its size
-        self.fail: dict[str, str] = {}                 # "download" or "reinstall" → apt's stderr
+        self.no_checksum: set[str] = set()             # and those that apt knows no SHA-256 of
+        self.fail: dict[str, str] = {}                 # "print-uris", "download" or "reinstall" → apt's stderr
         self.kernel = "6.14.0-37-generic"
         self.autoremove: list[str] = []
         self.needed_by: dict[str, str] = {}            # a kernel package → what goes with it
+        self.instead: list[str] = []                   # what comes in when kernels go
+        self.remove_exit = 0
         self.commands: list[list[str]] = []
         self.environments: list[dict[str, str]] = []
         self.logged: list[str] = []
@@ -176,15 +184,16 @@ class World:
         if args[0] != "apt-get":
             raise AssertionError(f"unexpected command {args}")
         if "clean" in args:
-            for deb in self.archives.glob("*.deb"):
-                deb.unlink()
+            self.apt_cleans_up()
             return 0, "", ""
         if "autoremove" in args:
             assert "-s" in args, args
             return 0, "".join(f"Remv {name} [1.0]\n" for name in self.autoremove), ""
         if "remove" in args:
             gone = named + [self.needed_by[name] for name in named if name in self.needed_by]
-            return 0, "".join(f"Remv {name} [1.0]\n" for name in gone), ""
+            return 0 if "-s" in args else self.remove_exit, "".join(
+                [*(f"Remv {name} [1.0]\n" for name in gone),
+                 *(f"Inst {name} (2.0 Ubuntu:24.04/noble [amd64])\n" for name in self.instead)]), ""
         return self.install(args, named)
 
     def install(self, args: list[str], named: list[str]) -> tuple[int, str, str]:
@@ -197,19 +206,25 @@ class World:
         if "-s" in args:
             return 0, "".join(f"Inst {name} [1.0] ({version} Mint [all])\n" for name, version in wanted.items()), ""
         if "--print-uris" in args:
+            if "print-uris" in self.fail:
+                return 100, "", self.fail["print-uris"]
             folder = Path(next(arg for arg in args if arg.startswith("Dir::Cache::archives=")).partition("=")[2])
+            kind, make = ("SHA256", hashlib.sha256) if "Acquire::ForceHash=SHA256" in args else ("MD5Sum", hashlib.md5)
             lines = []
             for name, deb in debs.items():
                 if not (folder / deb.name).exists():
                     size = self.lists.get(name, deb.stat().st_size)
-                    lines.append(f"'https://ppa.example/pool/{name}.deb' {deb.name} {size} MD5Sum:0123\n")
+                    checksum = "" if name in self.no_checksum else f"{kind}:{make(deb.read_bytes()).hexdigest()}"
+                    lines.append(f"'https://ppa.example/pool/{name}.deb' {deb.name} {size} {checksum}\n")
             return 0, "Reading package lists...\nNeed to get 9 B of archives.\n" + "".join(lines), ""
         assert "--download-only" in args, args
         error = self.fail.get("reinstall" if "--reinstall" in args else "download")
         if error:
             return 100, "", error
         for deb in debs.values():
-            (self.archives / deb.name).write_bytes(deb.read_bytes())
+            have = self.archives / deb.name
+            if not have.exists() or have.stat().st_size != deb.stat().st_size:
+                have.write_bytes(deb.read_bytes())
         return 0, "Download complete and in download only mode\n", ""
 
     # The run ------------------------------------------------------------------------------------------------------
@@ -253,6 +268,23 @@ class World:
 
     def ready(self) -> handover_download.Prepared | None:
         return self.call(handover_download.ready_files, self.step)
+
+    def edited(self) -> None:
+        """The calendar in a form that CaramOS does not know."""
+
+        self.write(APPLET, b"edited\n")
+        self.verify = f"??5??????   {APPLET}\n"
+
+    def apt_cleans_up(self) -> None:
+        for deb in self.archives.glob("*.deb"):
+            deb.unlink()
+
+    def zeros(self, name: str, version: str = VERSION) -> Path:
+        """What a power cut can leave: a file of the right size without its content."""
+
+        deb = self.archives / apt.deb_file_name(name, version)
+        deb.write_bytes(bytes((self.ppa / deb.name).stat().st_size))
+        return deb
 
     def downloads(self) -> list[list[str]]:
         return [args for args in self.commands if "--download-only" in args]
@@ -336,16 +368,20 @@ class PrepareTests(DownloadTestCase):
                 self.assertIn(str(error), answer.error)
                 self.assertIn(str(error), world.log())
 
-        world = self.world()
-        world.answers = [OSError(errno.ENOSPC, "No space left on device")]
-        answer = world.prepare()
-        self.assertEqual(("disk", ""), (answer.reason, answer.error))
-        self.assertRegex(answer.detail, r"^/\S* 50$")
+        for number in (errno.ENOSPC, errno.EDQUOT):
+            world = self.world()
+            world.answers = [OSError(number, "No space left on device")]
+            with self.subTest(number=number):
+                answer = world.prepare()
+                self.assertEqual(("disk", ""), (answer.reason, answer.error))
+                self.assertRegex(answer.detail, r"^/\S* 50$")
+
+        world.answers = [OSError(errno.ENOSPC, "No space left on device", "/proc/caramos-ota-uris.x")]
+        self.assertEqual("/proc 50", world.prepare().detail, "the drive of the file that could not be written")
 
     def test_download_command(self) -> None:
         world = self.world()
-        world.write(APPLET, b"edited\n")
-        world.verify = f"??5??????   {APPLET}\n"
+        world.edited()
         with mock.patch.dict(os.environ, {"LC_ALL": "vi_VN.UTF-8", "LANGUAGE": "vi"}):
             self.assertEqual(READY, world.prepare(), world.log())
         first, second = world.downloads()
@@ -364,26 +400,68 @@ class PrepareTests(DownloadTestCase):
         self.assertNotIn("LANGUAGE", environment)
         self.assertEqual("noninteractive", environment.get("DEBIAN_FRONTEND"))
 
-        for error, reason in ((NO_NETWORK, "not-downloaded"), (BUSY, "apt-busy")):
-            world = self.world()
-            world.fail["download"] = error
-            with self.subTest(reason=reason):
-                self.assertEqual(handover_download.Readiness(False, reason), world.prepare())
-                self.assertFalse(world.state.exists())
-                self.assertIn(error.partition("\n")[0], world.log())
+        for command in ("download", "print-uris"):
+            for error, reason in ((NO_NETWORK, "not-downloaded"), (BUSY, "apt-busy")):
+                world = self.world()
+                world.fail[command] = error
+                with self.subTest(command=command, reason=reason):
+                    self.assertEqual(handover_download.Readiness(False, reason), world.prepare())
+                    self.assertFalse(world.state.exists())
+                    self.assertIn(error.partition("\n")[0], world.log())
+                    self.assertEqual(command == "download", bool(world.downloads()))
 
     def test_a_reinstall_that_cannot_be_fetched_does_not_hold_the_handover(self) -> None:
         # An unknown form stays as it is, with its feature, until the owner's next update: no reason to wait.
         for error, answer, reinstall in ((NO_NETWORK, READY, ()),
                                          (BUSY, handover_download.Readiness(False, "apt-busy"), None)):
             world = self.world()
-            world.write(APPLET, b"edited\n")
-            world.verify = f"??5??????   {APPLET}\n"
+            world.edited()
             world.fail["reinstall"] = error
             with self.subTest(error=error):
                 self.assertEqual(answer, world.prepare())
                 found = world.ready()
                 self.assertEqual(reinstall, found.reinstall if found else None)
+
+    def test_a_reinstall_that_failed_is_tried_at_the_next_check(self) -> None:
+        def failed() -> World:
+            world = self.world()
+            world.edited()
+            world.fail["reinstall"] = NO_NETWORK
+            self.assertEqual(READY, world.prepare(), world.log())
+            world.commands.clear()
+            return world
+
+        world = failed()
+        for error in (NO_NETWORK, BUSY):   # the set is there: nothing to wait for
+            world.fail["reinstall"] = error
+            world.commands.clear()
+            with self.subTest(error=error):
+                self.assertEqual(READY, world.prepare(), world.log())
+                self.assertEqual([True], ["--reinstall" in args for args in world.downloads()], "once in a check")
+                self.assertEqual((), world.ready().reinstall)
+        del world.fail["reinstall"]
+        world.verify = ""   # the packages went in meanwhile: the file is diverted, dpkg --verify is silent about it
+        world.commands.clear()
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertEqual([True], ["--reinstall" in args for args in world.downloads()], "not the whole set")
+        found = world.ready()
+        self.assertEqual((f"cinnamon-common={CINNAMON}",), found.reinstall)
+        self.assertEqual(len(INSTALLS) + 1, len(found.files))
+        world.commands.clear()
+        self.assertEqual(READY, world.prepare())
+        self.assertEqual([], [args for args in world.commands if args[0] == "apt-get"], "all of it is there")
+
+        # Mint's update brought the clean file meanwhile, or that version is gone: nothing is left to try.
+        for change in (lambda world: world.dpkg.update({"cinnamon-common": ("ii ", "6.6.9+zena")}),
+                       lambda world: world.offered.clear()):
+            world = failed()
+            world.verify = ""
+            change(world)
+            self.assertEqual(READY, world.prepare(), world.log())
+            self.assertEqual([], world.downloads())
+            world.commands.clear()
+            self.assertEqual(READY, world.prepare(), world.log())
+            self.assertEqual([], [args for args in world.commands if args[0] == "apt-get"])
 
     def test_the_files_come_from_print_uris(self) -> None:
         world = self.world()
@@ -406,6 +484,13 @@ class PrepareTests(DownloadTestCase):
         self.assertFalse(world.state.exists())
         self.assertIn(have, world.log())
 
+        world = self.world()
+        world.no_checksum.add("caramos-branding")
+        answer = world.prepare()
+        self.assertEqual((False, ""), (answer.ready, answer.reason))
+        self.assertIn("SHA256", answer.error)
+        self.assertEqual([], world.downloads())
+
     def test_a_package_that_apt_does_not_offer_as_a_file(self) -> None:
         world = self.world()
         del world.installs[EXTRA]
@@ -415,8 +500,10 @@ class PrepareTests(DownloadTestCase):
     def test_the_state_file(self) -> None:
         world = self.prepared()
         state = json.loads(world.state.read_text(encoding="utf-8"))
-        self.assertEqual({"schema", "release", "edition", "asked", "reinstall", "files", "without_meta", "at"},
-                         set(state))
+        self.assertEqual({"schema", "release", "edition", "asked", "reinstall", "files", "without_meta", "at",
+                          "sha256", "later", "complete"}, set(state))
+        self.assertEqual({name: hashlib.sha256((self.ppa / name).read_bytes()).hexdigest()
+                          for name, _size in state["files"]}, state["sha256"])
         self.assertEqual((1, RELEASE, "cinnamon", [META], [], False),
                          tuple(state[key] for key in ("schema", "release", "edition", "asked", "reinstall",
                                                       "without_meta")))
@@ -433,19 +520,75 @@ class PrepareTests(DownloadTestCase):
         self.assertIn(gone, world.log())
         self.assertEqual(1, len(world.downloads()))
         self.assertIsNotNone(world.ready())
-        self.assertNotIn(gone, "\n".join(self.prepared().logged))
+        world = self.world()
+        world.prepare()
+        self.assertNotIn(gone, world.log(), "there were none")
 
     def test_a_reinstall_found_before_is_downloaded_again(self) -> None:
         # Once the packages are in, the edited file is diverted and dpkg --verify says nothing about it any more.
         world = self.world()
-        world.write(APPLET, b"edited\n")
-        world.verify = f"??5??????   {APPLET}\n"
+        world.edited()
         world.prepare()
         world.verify = ""
-        for deb in world.archives.glob("*.deb"):
-            deb.unlink()
+        world.apt_cleans_up()
+        world.fail["download"] = NO_NETWORK
+        self.assertEqual("not-downloaded", world.prepare().reason)
+        del world.fail["download"]
         self.assertEqual(READY, world.prepare())
         self.assertEqual((f"cinnamon-common={CINNAMON}",), world.ready().reinstall)
+
+    def test_a_cut_while_it_downloads_again(self) -> None:
+        # The files are whole here, but nothing has synced them yet: an old state file must not vouch for them.
+        world = self.world()
+        world.edited()
+        world.prepare()
+        world.verify = ""
+        world.apt_cleans_up()
+
+        def cut(args: list[str], named: list[str]) -> tuple[int, str, str]:
+            answer = World.install(world, args, named)
+            if "--download-only" in args:
+                (world.archives / apt.deb_file_name("cinnamon-common", CINNAMON)).write_bytes(
+                    (self.ppa / apt.deb_file_name("cinnamon-common", CINNAMON)).read_bytes())
+                raise Cut
+            return answer
+
+        world.install = cut
+        with self.assertRaises(Cut):
+            world.prepare()
+        self.assertIsNone(world.ready())
+        del world.install
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertEqual((f"cinnamon-common={CINNAMON}",), world.ready().reinstall, "not forgotten")
+
+    def test_the_state_file_comes_last(self) -> None:
+        world = self.world()
+        world.pictures()
+        world.write(FIREFOX, MINE)
+        synced: list[Path] = []
+        fsync = os.fsync
+
+        def note(number: int) -> None:
+            synced.append(Path(os.readlink(f"/proc/self/fd/{number}")))
+            fsync(number)
+
+        with mock.patch.object(os, "fsync", note):
+            self.assertEqual(READY, world.prepare(), world.log())
+        files = [world.archives / name for name, _size in world.ready().files]
+        state = synced.index(world.state.with_name(".handover.json.tmp"))
+        self.assertEqual(len(INSTALLS), len(files))
+        self.assertLess(max(synced.index(file) for file in files), synced.index(world.archives))
+        self.assertLess(synced.index(world.archives), state)
+        self.assertLess(synced.index(world.aside / ".artwork.tar.xz.tmp"), synced.index(world.aside))
+        self.assertLess(synced.index(world.aside), state)
+
+        world = self.world()
+        world.pictures()
+        world.write(FIREFOX, MINE)
+        with mock.patch.object(handover_download, "_pack", side_effect=OSError(errno.ENOSPC, "No space left")):
+            self.assertEqual("disk", world.prepare().reason)
+        self.assertIsNone(world.ready())
+        self.assertEqual(READY, world.prepare(), "the next check")
 
     def test_already_prepared_does_nothing_again(self) -> None:
         world = self.prepared()
@@ -464,6 +607,14 @@ class PrepareTests(DownloadTestCase):
         found = world.ready()
         self.assertEqual((plain, True), (found.asked, found.without_meta))
 
+        for change in ({"edition": "xfce"}, {"without_meta": True}):
+            world = self.prepared()
+            state = json.loads(world.state.read_text(encoding="utf-8"))
+            world.state.write_text(json.dumps({**state, **change}), encoding="utf-8")
+            with self.subTest(change=change):
+                self.assertEqual(READY, world.prepare())
+                self.assertEqual(("cinnamon", False), (world.ready().edition, world.ready().without_meta))
+
         # The same request, but the computer lost a package that it had: its file is not there.
         world = self.prepared()
         world.answers = [handover.Set("cinnamon", ASKED, {**INSTALLS, "bulky": "4.2"}, False)]
@@ -471,23 +622,65 @@ class PrepareTests(DownloadTestCase):
         self.assertEqual(1, len(world.downloads()))
 
     def test_a_damaged_file_goes(self) -> None:
-        # apt takes a file of the right size as it is: a damaged one would stay for ever.
+        # Left by a power cut, before there was a state file. apt takes a file of the right size as it is, and these
+        # two are read by nothing before dpkg does it at the start: one check finds them both.
         world = self.world()
-        deb = world.archives / apt.deb_file_name("caramos-settings-common", VERSION)
-        good = (self.ppa / deb.name).read_bytes()
-
-        def damage(args: list[str], named: list[str]) -> tuple[int, str, str]:
-            answer = World.install(world, args, named)
-            if "--download-only" in args:
-                deb.write_bytes(bytes(len(good)))
-            return answer
-
-        world.install = damage
+        damaged = [world.zeros("caramos-branding"), world.zeros("caramos-desktop-cinnamon")]
         self.assertEqual(handover_download.Readiness(False, "not-downloaded"), world.prepare())
+        self.assertFalse(world.state.exists())
+        for deb in damaged:
+            self.assertFalse(deb.exists())
+            self.assertIn(deb.name, world.log())
+        self.assertEqual(READY, world.prepare(), world.log())
+
+        world = self.world()
+        world.edited()
+        deb = world.zeros("cinnamon-common", CINNAMON)
+        self.assertEqual(READY, world.prepare(), "only the reinstall is damaged")
         self.assertFalse(deb.exists())
-        self.assertIn(deb.name, world.log())
-        del world.install
         self.assertEqual(READY, world.prepare())
+        self.assertEqual((f"cinnamon-common={CINNAMON}",), world.ready().reinstall)
+
+    def test_a_file_that_cannot_be_read_goes_too(self) -> None:
+        world = self.world()
+        bad = apt.deb_file_name("caramos-branding", VERSION)
+        digest = hashlib.file_digest
+
+        def read(handle: object, kind: str) -> object:
+            if handle.name.endswith(bad):
+                raise OSError(errno.EIO, "Input/output error")
+            return digest(handle, kind)
+
+        with mock.patch.object(hashlib, "file_digest", read):
+            self.assertEqual(handover_download.Readiness(False, "not-downloaded"), world.prepare())
+        self.assertFalse((world.archives / bad).exists())
+
+    def with_dpkg_deb(self, world: World, script: str) -> object:
+        """dpkg-deb as it is with a file that went bad after it was compared."""
+
+        tool = world.write("tools/dpkg-deb", f"#!/bin/sh\n{script}\n".encode())
+        tool.chmod(0o755)
+        return mock.patch.dict(os.environ, {"PATH": f"{tool.parent}:{os.environ['PATH']}"})
+
+    def test_data_that_ends_in_the_middle_of_a_file(self) -> None:
+        world = self.world()
+        with tempfile.TemporaryDirectory(prefix="caramos-handover-ppa-") as folder:
+            world.ppa = Path(folder)
+            for deb in self.ppa.glob("*.deb"):
+                (world.ppa / deb.name).symlink_to(deb)
+            (world.ppa / apt.deb_file_name("caramos-settings-common", VERSION)).unlink()
+            make_deb(world.ppa, "caramos-settings-common", VERSION, {handover_download.CHECKSUMS: b"#\n" * 50000})
+            with self.with_dpkg_deb(world, '/usr/bin/dpkg-deb "$@" | head -c 60000'):
+                self.assertEqual(handover_download.Readiness(False, "not-downloaded"), world.prepare(), world.log())
+            self.assertFalse((world.archives / apt.deb_file_name("caramos-settings-common", VERSION)).exists())
+            self.assertEqual(READY, world.prepare(), world.log())
+
+    def test_dpkg_deb_that_fails_at_the_end(self) -> None:
+        world = self.world()
+        world.pictures()
+        with self.with_dpkg_deb(world, '/usr/bin/dpkg-deb "$@"; exit 2'):
+            self.assertEqual(handover_download.Readiness(False, "not-downloaded"), world.prepare())
+        self.assertFalse((world.archives / apt.deb_file_name("caramos-artwork", ARTWORK)).exists())
 
 
 class ReadyFilesTests(DownloadTestCase):
@@ -528,6 +721,10 @@ class ReadyFilesTests(DownloadTestCase):
             "a file outside apt's folder": edit(files=[["../../../../etc/passwd", 1]]),
             "asked is no list of name=version": edit(asked=["--allow-downgrades"]),
             "nothing asked": edit(asked=[]),
+            "no list of checksums": edit(sha256=[]),
+            "a file without its checksum": edit(sha256={}),
+            "a cut download": edit(complete=False),
+            "later is no list of name=version": edit(later=["--allow-downgrades"]),
             "an unknown edition": edit(edition="mate"),
             "a newer candidate of what is asked": lambda world: world.candidates.update(
                 {"caramos-desktop-cinnamon": "1.7.0.3-0caramos1"}),
@@ -542,10 +739,24 @@ class ReadyFilesTests(DownloadTestCase):
             with self.subTest(name):
                 self.assertIsNone(world.ready())
 
+    def test_a_file_that_went_bad(self) -> None:
+        # A worn disk, or a cut: apt would take it at the start, and dpkg would stop half-way through the packages.
+        world = self.prepared()
+        deb = world.zeros("caramos-branding")
+        self.assertIsNone(world.ready())
+        self.assertFalse(deb.exists())
+        self.assertIn(deb.name, world.log())
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertIsNotNone(world.ready())
+
+        world = self.prepared()
+        world.zeros("caramos-branding")
+        self.assertEqual(READY, world.prepare(), "one check finds it and downloads it again")
+        self.assertIsNotNone(world.ready())
+
     def test_a_reinstall_whose_owner_was_updated_is_left_out(self) -> None:
         world = self.world()
-        world.write(APPLET, b"edited\n")
-        world.verify = f"??5??????   {APPLET}\n"
+        world.edited()
         world.prepare()
         deb = apt.deb_file_name("cinnamon-common", CINNAMON)
         found = world.ready()
@@ -645,6 +856,32 @@ class RoomTests(DownloadTestCase):
         world.prepare()
         self.assertEqual([["check", "False"]], world.commands, "nothing can be deleted there")
 
+    def test_a_handover_that_has_begun_keeps_its_files(self) -> None:
+        # The next start is to finish from them, whatever the room says; freeing them frees nothing for long.
+        world = self.prepared()
+        world.begun = True
+        world.autoremove = [self.KERNEL]
+        world.answers = [self.SHORT]
+        self.assertEqual(handover_download.Readiness(False, "disk", "/ 740"), world.prepare())
+        self.assertEqual([], world.real("clean"))
+        self.assertEqual(1, len(world.real("remove")), "the old kernels may go")
+        self.assertIsNotNone(world.ready())
+
+    def test_kernels_that_went_although_apt_failed(self) -> None:
+        # apt ends with 100 when a package that has nothing to do with them cannot be configured.
+        world = self.world()
+        world.autoremove, world.remove_exit = [self.KERNEL], 100
+        world.answers = [self.SHORT, self.SHORT, CHOSEN]
+        self.assertEqual(READY, world.prepare(), world.log())
+        self.assertIn("exit code 100", world.log())
+
+    def test_nothing_comes_in_for_a_kernel(self) -> None:
+        world = self.world()
+        world.autoremove, world.instead = [self.KERNEL], ["linux-image-unsigned-6.14.0-29-generic"]
+        world.call(handover_download.make_room)
+        self.assertEqual([], world.real("remove"))
+        self.assertIn("linux-image-unsigned", world.log())
+
 
 class FormsTests(DownloadTestCase):
     def forms(self, world: World) -> tuple[str, ...]:
@@ -664,8 +901,7 @@ class FormsTests(DownloadTestCase):
         self.assertIn(APPLET, world.log())
 
         world = self.world()
-        world.write(APPLET, b"edited\n")
-        world.verify = f"??5??????   {APPLET}\n"
+        world.edited()
         world.offered = set()
         self.assertEqual((), self.forms(world), "that version is not offered any more")
         self.assertIn(f"cinnamon-common {CINNAMON}", world.log())
@@ -694,8 +930,7 @@ class FormsTests(DownloadTestCase):
         world = self.world()
         world.installs["cinnamon-common"] = CINNAMON
         world.answers = [handover.Set("cinnamon", ASKED, dict(world.installs), False)]
-        world.write(APPLET, b"edited\n")
-        world.verify = f"??5??????   {APPLET}\n"
+        world.edited()
         self.assertEqual((), self.forms(world))
 
     def test_what_does_not_count_as_a_form(self) -> None:
@@ -737,8 +972,7 @@ class FormsTests(DownloadTestCase):
             subprocess.run(["dpkg-deb", "-x", str(self.ppa / apt.deb_file_name(name, VERSION)), str(world.root)],
                            check=True)
         world.answers = [handover.Set("cinnamon", ASKED, dict(world.installs), False)]
-        world.write(APPLET, b"edited\n")
-        world.verify = f"??5??????   {APPLET}\n"
+        world.edited()
         self.assertEqual((f"cinnamon-common={CINNAMON}",), self.forms(world))
 
 
@@ -816,8 +1050,7 @@ class ArtworkTests(DownloadTestCase):
         # The packages went in half-way: the pictures are the package's now, and apt's files are gone.
         world.write(FIREFOX, PICTURES[FIREFOX])
         world.write(THEME, b"half a file")
-        for deb in world.archives.glob("*.deb"):
-            deb.unlink()
+        world.apt_cleans_up()
         self.assertEqual(READY, world.prepare())
         self.assertEqual({FIREFOX: MINE}, self.kept(world), "the first one stays")
 

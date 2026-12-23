@@ -11,6 +11,11 @@ then
  4. writes STATE, always last: with it, everything is there.
 At the start ready_files() says whether all of it is still in place; it needs no network and no lock.
 
+apt takes a file in its folder by its size alone. One without its content (a power cut, a worn disk) would stop dpkg in
+the middle of the set, and apt would keep it and fail the same way at each repair. So prepare() and ready_files()
+compare every file with the SHA-256 that apt's lists gave, and delete one that differs: the next check downloads it
+again.
+
 apt deletes downloaded files by itself: with Mint's settings (90mintsystem) after 7 days or above 500 MB. That is no
 fault: the next check downloads them again, and the log says so. A computer with a prepared set does nothing again: no
 download, no second look at the 46,000 pictures.
@@ -66,8 +71,9 @@ MANIFEST = "usr/share/caramos/patches/{package}/manifest"
 # The name apt gives a file in its folder: <name>_<version>_<architecture>.deb, the colon of an epoch as %3a.
 DEB = re.compile(r"[a-z0-9][a-z0-9+.-]+_[A-Za-z0-9.+~%-]+_[a-z0-9-]+\.deb")
 SPEC = re.compile(r"[a-z0-9][a-z0-9+.-]+=[A-Za-z0-9.+:~-]+")
-# apt-get --print-uris: '<address>' <name in apt's folder> <size> <checksum>
-URI_LINE = re.compile(r"'[^']*' (\S+) ([0-9]+)(?: |$)")
+# apt-get --print-uris: '<address>' <name in apt's folder> <size> <checksum>, an MD5 unless another one is asked for
+URI_LINE = re.compile(r"'[^']*' (\S+) ([0-9]+) (?:SHA256:([0-9a-f]{64}))?")
+PRINT_SHA256 = ("-o", "Acquire::ForceHash=SHA256")
 # dpkg --verify: nine marks (the third is the content's), the letter of a configuration file, the path.
 CHANGED = re.compile(r"..5.{6} . (/.*)")
 # A package of one kernel: linux-image-6.14.0-29-generic, linux-hwe-6.14-headers-6.14.0-29,
@@ -78,6 +84,8 @@ KERNEL_RELEASE = re.compile(r"\d+\.\d+\.\d+-\d+")
 
 # The names and sizes of files in apt's folder.
 Files = tuple[tuple[str, int], ...]
+# The SHA-256 of each, by name.
+Sums = dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -104,6 +112,18 @@ class Prepared:
     without_meta: bool
 
 
+@dataclass(frozen=True)
+class _State:
+    """The state file: what is on the disk, and what only this module needs of it."""
+
+    prepared: Prepared
+    sha256: Sums
+    # name=version of reinstalls whose download failed: the set is ready without them, each check tries them again.
+    later: tuple[str, ...] = ()
+    # False while the files are downloaded again: only what an earlier try found out still counts.
+    complete: bool = True
+
+
 class _NotYet(Exception):
     """The download did not end well; args[0] is a code of auto_update.REASONS."""
 
@@ -126,23 +146,25 @@ def prepare(step: Any, *, manual: bool = False) -> Readiness:
     except _NotYet as wait:
         return Readiness(False, wait.args[0])
     except _Damaged as damaged:
-        # apt looks at the size alone and would keep it for ever.
-        log_warn(f"Handover: {damaged.args[0].name} is damaged, it is downloaded again at the next check")
-        _unlink(damaged.args[0])
+        _delete_damaged(damaged.args[0])
         return Readiness(False, auto_update.NOT_DOWNLOADED)
     except Exception as error:  # noqa: BLE001 - one step of an update that has others
         if isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EDQUOT):
             log_warn(f"Handover waits: {error}")
-            return Readiness(False, auto_update.DISK, f"{_disk()} 50")
+            return Readiness(False, auto_update.DISK, f"{_full_drive(error)} 50")
         log_error(f"Handover: preparing it failed: {type(error).__name__}: {error}")
         return Readiness(False, error=f"{type(error).__name__}: {error}")
 
 
-def _disk() -> str:
-    try:
-        return diskspace.mount_point(str(ROOT / "var/lib"))
-    except OSError:
-        return "/"
+def _full_drive(error: OSError) -> str:
+    """The drive of the file that the error names; else that of /var/lib, where everything here is written but apt's
+    empty folder."""
+
+    named = [os.path.dirname(error.filename)] if isinstance(error.filename, str) else []
+    for folder in (*named, str(ROOT / "var/lib")):
+        with contextlib.suppress(OSError):
+            return diskspace.mount_point(folder)
+    return "/"
 
 
 def _prepare(step: Any, manual: bool) -> Readiness:
@@ -152,31 +174,40 @@ def _prepare(step: Any, manual: bool) -> Readiness:
         return Readiness(False, chosen.reason, chosen.detail)
 
     ready = ready_files(step)
-    if ready is not None and _is_for(ready, release, chosen) and not _missing(chosen.installs, ready.files):
+    state = _read_state()
+    before = state if state is not None and _is_for(state.prepared, release, chosen) else None
+    if before is None or ready is None or _missing(chosen.installs, ready.files):
+        ready = None
+        if before is not None and not _in_place(before.prepared.files):
+            log_info("Handover: the downloaded packages are gone from apt's folder, downloading again")
+        if state is not None and state.complete:
+            # A cut from here on must not leave a state file that vouches for files nothing has compared or synced.
+            _write_state(dataclasses.replace(state, complete=False))
+        files, sums = _fetch(chosen.asked)
+        missing = _missing(chosen.installs, files)
+        if missing:
+            log_warn(f"Handover {release}: apt-get offers no file of {' '.join(missing)}")
+            raise _NotYet(auto_update.NOT_DOWNLOADED)
+    elif before.later:
+        files, sums = ready.files, before.sha256
+    else:
         return Readiness(True)
-    before = _read_state()
-    if before is not None and not _is_for(before, release, chosen):
-        before = None
-    if before is not None and not _in_place(before.files):
-        log_info("Handover: the downloaded packages are gone from apt's folder, downloading again")
 
-    files = _fetch(chosen.asked)
-    missing = _missing(chosen.installs, files)
-    if missing:
-        log_warn(f"Handover {release}: apt-get offers no file of {' '.join(missing)}")
-        raise _NotYet(auto_update.NOT_DOWNLOADED)
-    reinstall = _reinstalls(chosen, files, before.reinstall if before else ())
+    reinstall = _reinstalls(chosen, files, (*before.prepared.reinstall, *before.later) if before else ())
+    later: tuple[str, ...] = ()
     if reinstall:
         try:
-            files += _fetch(reinstall, reinstall=True)
+            more, more_sums = _fetch(reinstall, reinstall=True)
+            files, sums = files + more, sums | more_sums
         except _NotYet as wait:
-            if wait.args[0] == auto_update.APT_BUSY:
+            if ready is None and wait.args[0] == auto_update.APT_BUSY:
                 raise
             # Nothing is lost: such a file stays as it is, its feature with it, until its owner's next update.
-            log_warn(f"Handover {release}: goes on without {' '.join(reinstall)}")
-            reinstall = ()
+            log_warn(f"Handover {release}: goes on without {' '.join(reinstall)}, the next check tries again")
+            reinstall, later = (), reinstall
     _keep_artwork(files)
-    _write_state(Prepared(release, chosen.edition, chosen.asked, reinstall, files, chosen.without_meta))
+    _write_state(_State(Prepared(release, chosen.edition, chosen.asked, reinstall, files, chosen.without_meta), sums,
+                        later))
     log_info(f"Handover {release}: {len(files)} packages are on the disk, the next start can install them")
     return Readiness(True)
 
@@ -215,56 +246,46 @@ def _ask(step: Any, manual: bool) -> handover.Set | handover.Wait:
 def make_room(enough: Callable[[], bool] = lambda: False) -> None:
     """Delete what nobody can miss: apt's downloaded packages and, unless enough() says that this did it, the old
     kernels that apt-get autoremove names. Nothing else that autoremove would take (H12). enough() is asked after each
-    of the two that freed something."""
+    of the two. A handover that has begun keeps apt's packages: the next start finishes from them, without a network."""
 
-    log_info("Handover: making room: apt's downloaded packages")
-    if run_command(["apt-get", "clean"], capture=True, allow_fail=True).returncode != 0:
-        log_warn("Handover: apt-get clean failed")
-    if enough():
-        return
+    if handover.begun():
+        log_info("Handover: it has begun, apt's downloaded packages stay")
+    else:
+        log_info("Handover: making room: apt's downloaded packages")
+        if run_command(["apt-get", "clean"], capture=True, allow_fail=True).returncode != 0:
+            log_warn("Handover: apt-get clean failed")
+        if enough():
+            return
     if _remove_old_kernels():
         enough()
 
 
-def _simulated(*arguments: str) -> tuple[list[str], list[str]] | None:
-    """What this apt-get command would put in and take out, by name; None when apt-get refuses or cannot be read."""
-
+def _simulated(*arguments: str) -> own_apps.Simulation:
     result = run_command(["apt-get", "-s", *arguments], capture=True, allow_fail=True, env=english_environment())
     if result.returncode != 0:
-        return None
-    installs, removes = [], []
-    for line in (result.stdout or "").splitlines():
-        if line.split(" ", 1)[0] not in own_apps.SIMULATED_WORDS:
-            continue
-        for found, pattern in ((installs, own_apps.SIMULATED_INSTALL_RE), (removes, own_apps.SIMULATED_REMOVAL_RE)):
-            match = pattern.match(line)
-            if match:
-                found.append(match[1])
-                break
-        else:
-            return None
-    return installs, removes
+        return own_apps.Simulation(False, {}, frozenset())
+    return own_apps.read_simulation(result.stdout or "")
 
 
 def _remove_old_kernels() -> bool:
     """Remove the kernels that autoremove names, never the running one; nothing when anything else would go or come
-    with them. Whether they are gone."""
+    with them. Whether apt-get was told to."""
 
     unneeded = _simulated("autoremove", "--yes")
-    if unneeded is None:
+    if not unneeded.ok:
         log_warn("Handover: apt-get autoremove cannot say which kernels are not needed")
         return False
     running = KERNEL_RELEASE.match(os.uname().release)
     names = []
-    for name in unneeded[1]:
+    for name in sorted(unneeded.removes):
         kernel = KERNEL.fullmatch(name)
         if kernel and not (running and kernel[1] == running[0]):
             names.append(name)
     if not names:
         return False
     change = _simulated("remove", "--yes", *own_apps.KEEP_UNNEEDED, "--", *names)
-    if change is None or change[0] or set(change[1]) != set(names):
-        also = "" if change is None else " ".join(sorted({*change[0], *change[1]} - set(names)))
+    if not change.ok or change.installs or change.removes != set(names):
+        also = " ".join(sorted({*change.installs, *change.removes} - set(names)))
         log_info(f"Handover: the old kernels stay, removing {' '.join(names)} would change more: {also or 'unknown'}")
         return False
     log_info(f"Handover: making room: removing the old kernels {' '.join(names)}")
@@ -272,35 +293,39 @@ def _remove_old_kernels() -> bool:
     result = run_command(apt_get("remove", "--yes", *own_apps.KEEP_UNNEEDED, *own_apps.DO_NOT_WAIT, "--", *names),
                          allow_fail=True, env=noninteractive_environment())
     if result.returncode != 0:
-        log_warn(f"Handover: the old kernels could not be removed (exit code {result.returncode})")
-        return False
+        # They can be gone all the same: apt-get fails too when another package cannot be configured.
+        log_warn(f"Handover: removing the old kernels ended with exit code {result.returncode}")
     return True
 
 
 # The download ---------------------------------------------------------------------------------------------------
 
 
-def _fetch(specs: Iterable[str], *, reinstall: bool = False) -> Files:
-    """Download what apt-get install of these name=version needs into apt's folder; the names and sizes of all its
-    files, those that were there before too. _NotYet when that did not work."""
+def _fetch(specs: Iterable[str], *, reinstall: bool = False) -> tuple[Files, Sums]:
+    """Download what apt-get install of these name=version needs into apt's folder; the names, sizes and checksums of
+    all its files, those that were there before too. _NotYet when that did not work or a file is damaged."""
 
     options = ("--yes", *handover.NO_RECOMMENDS, "--no-remove", *(("--reinstall",) if reinstall else ()),
                *own_apps.KEEP_UNNEEDED)
     environment = {**english_environment(), **NONINTERACTIVE_ENV}
     # apt names only the files that are not in its folder yet, so it is shown an empty one.
     with tempfile.TemporaryDirectory(prefix="caramos-ota-uris.") as empty:
-        result = run_command(apt_get("install", "--print-uris", *options, "-o", f"Dir::Cache::archives={empty}", "--",
-                                     *specs), capture=True, allow_fail=True, env=environment)
+        result = run_command(apt_get("install", "--print-uris", *options, *PRINT_SHA256,
+                                     "-o", f"Dir::Cache::archives={empty}", "--", *specs),
+                             capture=True, allow_fail=True, env=environment)
     if result.returncode != 0:
         raise _failed("apt-get --print-uris", result)
-    files = []
+    files, sums = [], {}
     for line in (result.stdout or "").splitlines():
         match = URI_LINE.match(line)
         if not match:
             continue
         if not DEB.fullmatch(match[1]):
             raise handover.HandoverError(f"apt-get names a file that is no package: {match[1]}")
+        if not match[3]:
+            raise handover.HandoverError(f"apt-get gives no SHA256 of {match[1]}")
         files.append((match[1], int(match[2])))
+        sums[match[1]] = match[3]
 
     size = sum(size for _name, size in files)
     log_info(f"Handover: downloading {size / diskspace.MIB:.1f} MiB in {len(files)} files, except those apt has")
@@ -312,13 +337,15 @@ def _fetch(specs: Iterable[str], *, reinstall: bool = False) -> Files:
         if not _in_place(((name, size),)):
             log_warn(f"Handover: {name} is not in apt's folder with its {size} bytes")
             raise _NotYet(auto_update.NOT_DOWNLOADED)
+    if _damaged(files, sums):
+        raise _NotYet(auto_update.NOT_DOWNLOADED)
     # Nothing syncs what apt downloads: a power cut could leave files of the right size without their content.
     for name, _size in files:
         with open(ARCHIVES / name, "rb") as handle:
             os.fsync(handle.fileno())
     if files:
         fsync_directory(ARCHIVES)
-    return tuple(files)
+    return tuple(files), sums
 
 
 def _failed(what: str, result: subprocess.CompletedProcess[str]) -> _NotYet:
@@ -355,33 +382,57 @@ def _in_place(files: Files) -> bool:
     return True
 
 
+def _damaged(files: Iterable[tuple[str, int]], sums: Sums) -> bool:
+    """Whether the content of a file is another than its checksum says, or cannot be read. Every such file is deleted:
+    apt would keep it for ever."""
+
+    found = False
+    for name, _size in files:
+        try:
+            with open(ARCHIVES / name, "rb") as handle:
+                if hashlib.file_digest(handle, "sha256").hexdigest() == sums.get(name):
+                    continue
+        except OSError as error:
+            log_warn(f"Handover: {name} cannot be read: {error}")
+        _delete_damaged(ARCHIVES / name)
+        found = True
+    return found
+
+
+def _delete_damaged(deb: Path) -> None:
+    log_warn(f"Handover: {deb.name} is damaged, deleting it: it is downloaded again")
+    _unlink(deb)
+
+
 # The state file -------------------------------------------------------------------------------------------------
 
 
-def _write_state(prepared: Prepared) -> None:
-    record = {"schema": SCHEMA, **dataclasses.asdict(prepared), "at": now_iso()}
+def _write_state(state: _State) -> None:
+    record = {"schema": SCHEMA, **dataclasses.asdict(state.prepared), "sha256": state.sha256, "later": state.later,
+              "complete": state.complete, "at": now_iso()}
     STATE.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     replace_file(STATE, (json.dumps(record, sort_keys=True) + "\n").encode("utf-8"), ".tmp")
 
 
-def _read_state() -> Prepared | None:
+def _read_state() -> _State | None:
     """What _write_state wrote; None when it is not there or anything in it is out of form: its files are installed
     and deleted as root."""
 
     try:
         record = json.loads(STATE.read_text(encoding="utf-8"))
         if record["schema"] != SCHEMA or record["edition"] not in handover.EDITIONS or \
-                not isinstance(record["release"], str) or not isinstance(record["without_meta"], bool):
+                not isinstance(record["release"], str) or not isinstance(record["without_meta"], bool) or \
+                not isinstance(record["sha256"], dict):
             return None
-        specs = {key: tuple(record[key]) for key in ("asked", "reinstall")}
+        specs = {key: tuple(record[key]) for key in ("asked", "reinstall", "later")}
         files = tuple((name, size) for name, size in record["files"])
         if not specs["asked"] or not all(SPEC.fullmatch(spec) for found in specs.values() for spec in found) or \
                 not all(DEB.fullmatch(name) and type(size) is int for name, size in files):
             return None
+        return _State(Prepared(record["release"], record["edition"], specs["asked"], specs["reinstall"], files,
+                               record["without_meta"]), record["sha256"], specs["later"], record["complete"] is True)
     except (OSError, ValueError, TypeError, KeyError, RecursionError):
         return None
-    return Prepared(record["release"], record["edition"], specs["asked"], specs["reinstall"], files,
-                    record["without_meta"])
 
 
 def _candidates(names: Iterable[str]) -> dict[str, str]:
@@ -400,18 +451,19 @@ def _candidates(names: Iterable[str]) -> dict[str, str]:
 
 
 def ready_files(step: Any) -> Prepared | None:
-    """What prepare() put on the disk for this step, when all of it is still there and apt's lists offer no other
-    version of any of it. A reinstall whose package was updated since is left out: the update brought the clean file.
-    No network, no lock; None as well when the step cannot be read."""
+    """What prepare() put on the disk for this step, when all of it is still there with its content and apt's lists
+    offer no other version of any of it. A damaged file is deleted. A reinstall whose package was updated since is left
+    out: the update brought the clean file. No network, no lock; None as well when the step cannot be read."""
 
     try:
         release = handover.release_of_step(step)
     except handover.HandoverError as error:
         log_warn(f"Handover: {error}")
         return None
-    prepared = _read_state()
-    if prepared is None or prepared.release != release:
+    state = _read_state()
+    if state is None or not state.complete or state.prepared.release != release:
         return None
+    prepared = state.prepared
     reinstall = tuple(spec for spec in prepared.reinstall if _is_installed(spec))
     over = {spec.partition("=")[0] for spec in prepared.reinstall if spec not in reinstall}
     files = tuple((name, size) for name, size in prepared.files if _package_of(name)[0] not in over)
@@ -424,6 +476,8 @@ def ready_files(step: Any) -> Prepared | None:
     changed = sorted(name for name, version in wanted.items() if offered.get(name) != version)
     if changed:
         log_info(f"Handover {release}: apt offers another version than the downloaded one of {' '.join(changed)}")
+        return None
+    if _damaged(files, state.sha256):
         return None
     return dataclasses.replace(prepared, reinstall=reinstall, files=files)
 
@@ -440,8 +494,8 @@ def forget() -> None:
     """Delete the downloaded files and what this module noted; called after the done marker. The archive in SET_ASIDE
     stays: it is the person's. An error is a line in the log: the handover is done."""
 
-    prepared = _read_state()
-    for name, _size in prepared.files if prepared else ():
+    state = _read_state()
+    for name, _size in state.prepared.files if state else ():
         _unlink(ARCHIVES / name)
     _unlink(STATE)
     _unlink(ARTWORK_SEEN)
@@ -486,7 +540,10 @@ def _members(deb: Path, part: str, names: set[str]) -> dict[str, bytes]:
         for name, item, tar in entries:
             if name in names and item.isfile():
                 handle = tar.extractfile(item)
-                found[name] = handle.read() if handle else b""
+                try:
+                    found[name] = handle.read() if handle else b""
+                except tarfile.TarError as error:   # the data ends in the middle of this member
+                    raise _Damaged(deb) from error
                 if len(found) == len(names):
                     break
     return found

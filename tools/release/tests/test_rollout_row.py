@@ -320,9 +320,21 @@ class BeforeDput(Folder):
     def test_a_hotfix_after_the_handover_makes_no_row(self):
         tree = self.tree("1.7.1.1-0caramos1", {STEP: step_text("1.7.1")})
         self.tags = {("v1.7.1", MIGRATION): step_text("1.7.1")}
-        self.assertEqual(self.before(self.job(version="1.7.1.1-0caramos1"), tree).requests, [])
+        out = ("1.7.1-0caramos1", {})
+        self.assertEqual(self.before(self.job(version="1.7.1.1-0caramos1"), tree, out).requests, [])
         self.assertIn("no 5% row is made: the handover release is 1.7.1, this is caramos-ota 1.7.1.1-0caramos1",
                       self.out.getvalue())
+
+    def test_a_handover_number_that_was_lost_before_the_ppa(self):
+        """1.7.1 was tagged and a fault was found before its caramos-ota was on the main PPA: nobody made its row, and a
+        release without one is open to all."""
+
+        tree = self.tree("1.7.1.1-0caramos1", {STEP: step_text("1.7.1")})
+        self.tags = {("ota-1.7.1", MIGRATION): step_text("1.7.1")}
+        with self.assertRaisesRegex(upload.Refused, "never on the main PPA") as refused:
+            self.before(self.job(version="1.7.1.1-0caramos1"), tree)
+        self.assertIn("it has to be 1.7.1.1", str(refused.exception))
+        self.assertEqual(self.landing.requests, [])
 
     def test_a_number_that_nobody_set(self):
         """The release that brings the step says another number: it would go to every computer at once, without a row."""

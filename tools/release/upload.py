@@ -1287,13 +1287,16 @@ def row_before_dput(job: Job, tree: Path, world: World) -> None:
         handover = rollout_row.check_number(tree, release, show)
         if handover is None:
             return
-        if handover != release:  # a hotfix after the handover
-            print(f"no 5% row is made: the handover release is {handover}, this is caramos-ota {ota}")
-            return
         # The release is out once the main PPA has had its caramos-ota, whatever became of it since. Until then the row
         # is made, or is at 5%. The revision of this package says nothing: -0caramos1 may never have been sent.
         had = ppa.sources(ppa.MAIN, "caramos-ota", _launchpad(dataclasses.replace(world, answers={})))
         released = any((found := REVISION_RE.match(entry.version)) and found["release"] == handover for entry in had)
+        if handover != release:  # a hotfix after the handover
+            if not released:  # tagged, and lost before the PPA: nobody made its row, and without one it is open to all
+                raise rollout_row.RowError(f"HANDOVER_RELEASE is {handover}, whose caramos-ota was never on the main "
+                                           f"PPA: this is the release that hands over, so it has to be {release}")
+            print(f"no 5% row is made: the handover release is {handover}, this is caramos-ota {ota}")
+            return
         rollout_row.ensure_row(handover, rollout_row.TOKEN_FILE, rollout_row.landing_from_environment(),
                                released=released)
     except (rollout_row.RowError, OSError) as error:

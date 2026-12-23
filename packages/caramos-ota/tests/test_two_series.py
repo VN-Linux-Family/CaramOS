@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree
 
 from test_prepare_release import LIST, patch_release_paths, prepare_release, write_release_tree
 from test_release_packages import ROOT, Tree, index, load_tool
@@ -114,6 +115,22 @@ class UpdateSourceTests(unittest.TestCase):
                                     ("jammy", "")):   # an empty one stops the build
             with self.subTest(distribution):
                 self.assertEqual(suite, self.suite(distribution))
+
+
+class IconTests(unittest.TestCase):
+    """No theme of Mint 27 has these, but CaramOS's own: under another one a window would show a broken picture."""
+
+    GONE = {"emblem-ok", "emblem-synchronizing", "emblem-documents", "applications-internet",
+            "preferences-system-power"}
+
+    def test_the_package_of_resolute_brings_the_icons_that_are_gone(self) -> None:
+        folder = ROOT / "series/resolute/usr/share/icons/hicolor/scalable"
+        drawn = {path.name.removesuffix("-symbolic.svg"): path for path in folder.glob("*/*.svg")}
+        self.assertEqual(self.GONE, set(drawn))
+        for path in drawn.values():
+            with self.subTest(path.name):
+                picture = ElementTree.parse(path).getroot()
+                self.assertEqual(("16", "16"), (picture.get("width"), picture.get("height")))
 
 
 if __name__ == "__main__":

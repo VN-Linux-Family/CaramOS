@@ -164,11 +164,19 @@ class GLOffTests(unittest.TestCase):
             self.assertEqual("gl-disable", environ["GDK_DEBUG"])
         self.assertEqual("gl-disable", environ["GDK_DEBUG"])
 
+    def test_the_switch_of_gtk_4_22(self) -> None:
+        for before, inside in ((None, "gl"), ("vulkan", "vulkan,gl"), ("gl,vulkan", "gl,vulkan")):
+            with self.subTest(before):
+                environ = {"GSK_RENDERER": "cairo"} | ({} if before is None else {"GDK_DISABLE": before})
+                with gl_off.while_gtk_opens(environ):
+                    self.assertEqual(inside, environ["GDK_DISABLE"])
+                self.assertEqual(before, environ.get("GDK_DISABLE"))
+
     def test_restored_after_an_error(self) -> None:
         environ = {"GSK_RENDERER": "cairo"}
         with self.assertRaises(ImportError), gl_off.while_gtk_opens(environ):
             raise ImportError("no GTK")
-        self.assertNotIn("GDK_DEBUG", environ)
+        self.assertEqual({"GSK_RENDERER": "cairo"}, environ)
 
     def test_os_environ_by_default(self) -> None:
         with mock.patch.dict(os.environ, {"GSK_RENDERER": "cairo"}, clear=False):
@@ -207,7 +215,7 @@ class GLOffTests(unittest.TestCase):
 
     def test_the_package_s_copy_matches_the_app_center_s_rule(self) -> None:
         source = (LIB / "caramos_ota/gl_off.py").read_text(encoding="utf-8")
-        self.assertIn('FLAG = "gl-disable"', source)
+        self.assertIn('"GDK_DEBUG": "gl-disable"', source)
         self.assertIn('environ.get("GSK_RENDERER") != "cairo"', source)
 
 

@@ -409,10 +409,6 @@ msgid ""
 "background."
 msgstr "CaramOS đang kiểm tra hoặc cập nhật ở một cửa sổ khác hoặc chạy ngầm."
 
-#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:411
-msgid "Wait a moment, then click Try again."
-msgstr "Đợi một lát rồi bấm Thử lại."
-
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:420
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:432
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:438

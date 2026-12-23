@@ -415,11 +415,6 @@ def check_failed_texts(outcome: str, *, can_ask_for_help: bool) -> tuple[str, st
     Up to 1.5.0 the Update Center said CaramOS was up to date instead: it never asked the CaramOS PPA itself.
     """
 
-    if outcome == BUSY:
-        return _("Another update is running"), "\n".join((
-            _("CaramOS is already checking or updating, in another window or in the background."),
-            _("Wait a moment, then click Try again."),
-        ))
     if outcome == APT_BUSY:
         # Up to 1.5.4.10 this said the check had stopped because of an error, and offered to ask VNLF (ticket H-1272).
         return _("Another program is installing software"), "\n".join((
@@ -1039,8 +1034,18 @@ def build_still_installing_page(on_close):
     )), [_button(Gtk, _("Close"), on_close, pill=True)])
 
 
+def build_busy_page(on_close):
+    """Build the page shown while another check or update is at work; the check of this window follows it by itself."""
+
+    Gtk, Adw, _glib = import_gtk()
+    return _status_page(Gtk, Adw, "", _("Another update is running"), "\n".join((
+        _("CaramOS is already checking or updating, in another window or in the background."),
+        _("This page shows the result as soon as it is done. If you close the window, the work goes on."),
+    )), [_button(Gtk, _("Close"), on_close, pill=True)])
+
+
 def build_check_failed_page(outcome: str, detail: str, on_close, on_help=None, on_retry=None):
-    """Build the page shown when the check for new versions did not work (outcome: OFFLINE, BUSY, APT_BUSY, CANCELLED or
+    """Build the page shown when the check for new versions did not work (outcome: OFFLINE, APT_BUSY, CANCELLED or
     FAILED), with the check's output under Details."""
 
     Gtk, Adw, _glib = import_gtk()
@@ -1050,7 +1055,7 @@ def build_check_failed_page(outcome: str, detail: str, on_close, on_help=None, o
         buttons.append(_button(Gtk, _("Ask for help"), on_help, pill=True))
     if on_retry is not None:
         buttons.append(_button(Gtk, _("Try again"), on_retry, suggested=True, pill=True))
-    icon = STATUS_ICONS[BUSY] if outcome in (BUSY, APT_BUSY) else STATUS_ICONS[FAILED]
+    icon = STATUS_ICONS[BUSY] if outcome == APT_BUSY else STATUS_ICONS[FAILED]
     return _status_page(Gtk, Adw, icon, title, text, buttons, detail=detail or "")
 
 

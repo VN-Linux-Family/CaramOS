@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from typing import Any
 
 from caramos_ota.i18n import _
@@ -41,6 +42,7 @@ from .state import read_available_update, read_no_update_status, resolve_availab
 from .ui import (
     AutoUpdateSwitch,
     build_auto_updated_page,
+    build_busy_page,
     build_check_failed_page,
     build_checking_page,
     build_moved_page,
@@ -60,6 +62,7 @@ LOG_VIEW_LINES = 2000   # the progress view keeps the end of the output; the res
 LOG_FLUSH_MS = 100      # queued output lines reach the progress view in one batch at most this often
 NOTIFIER = "/usr/bin/caramos-ota-notifier"
 AFTER_CHECK = "--after-check"
+BUSY_SECONDS = 5        # between two looks at whether another update has ended
 # The check could not reach the CaramOS PPA: caramos-ota's own message (from 1.5.1), or what apt-get says.
 UNREACHABLE = (
     "could not reach the caramos update server",
@@ -342,6 +345,14 @@ class UpdateWindowController:
     def _do_check(self) -> None:
         before = engine_version()
         outcome, output = run_check(lambda: self.GLib.idle_add(self.on_check_slow))
+        if outcome == BUSY:
+            self.GLib.idle_add(self.on_check_busy)
+        while outcome == BUSY:
+            # This window was opened again, or a second person has one: the other check goes on as root. The lock is
+            # looked at from here, as each try through pkexec would leave its lines in the logs.
+            time.sleep(BUSY_SECONDS)
+            if not system_auto_update.ota_busy():
+                outcome, output = run_check(lambda: self.GLib.idle_add(self.on_check_slow))
         self.GLib.idle_add(self.on_check_done, outcome, output, engine_version() != before)
 
     def on_check_slow(self) -> bool:
@@ -349,6 +360,13 @@ class UpdateWindowController:
 
         if self.checking:
             self._show_page("still-installing", build_still_installing_page(self.close))
+        return False
+
+    def on_check_busy(self) -> bool:
+        """Another check or update is at work: say so. on_check_done() replaces the page once it has ended."""
+
+        if self.checking:
+            self._show_page("busy", build_busy_page(self.close))
         return False
 
     def on_check_done(self, outcome: str, output: str, engine_updated: bool = False) -> bool:

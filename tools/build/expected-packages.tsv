@@ -23,3 +23,4 @@ both	-	read-edid	only recommended by a dependency: i2c-tools
 both	-	libx86-1	only recommended by a dependency: i2c-tools (read-edid)
 both	-	cabextract	only recommended by a dependency: hook 0100 unpacked with it
 both	-	libmspack0t64	only recommended by a dependency: hook 0100 unpacked with it (cabextract)
+xfce	-	xfdashboard-plugins	only recommended by a dependency: more plugins of xfdashboard, which CaramOS does not switch on

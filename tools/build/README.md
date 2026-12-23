@@ -348,9 +348,8 @@ and says nothing about the packages that hooks and migrations added.
   - *Missing:* every path that a package of the **second** image lists and the image lacks (unless it is diverted or
     below a left-out folder) is a difference of kind `missing`: a file of a new package that no ISO has shows in no
     other difference. A path that the first ISO had and a list still names gives two lines, `-` and `missing`, and
-    needs two rows. Each needs a row like the others (three rows exist: `apparmor`'s
-    `etc/apparmor.d/disable` and `libc6`'s `lib64.usr-is-merged`, which Mint's own image lacks too, and
-    `mint-artwork`'s `linuxmint.xml`, which CaramOS's build removes).
+    needs two rows. Each needs a row like the others (two rows exist: `apparmor`'s
+    `etc/apparmor.d/disable` and `libc6`'s `lib64.usr-is-merged`, which Mint's own image lacks too).
   - *Also compared on the medium:* folders and links (with their target), what a USB stick starts from: the MBR
     code (the first 432 bytes, pseudo path `mbr-code`), xorriso's summary with number, status and type of each MBR
     partition (`system-area`; not its options and `cyl-align-*`, which follow from the size of the ISO alone, so a row for
@@ -361,10 +360,14 @@ and says nothing about the packages that hooks and migrations added.
     <+|-|type|mode|owner|link|content|missing> TAB <path, ** at the end for a folder> TAB <reason>`. A line without a row
     fails, and so does a row that matches nothing. The label, the volume descriptor and the boot lines are the paths
     `volume-label`, `volume-info` and `el-torito` of the medium.
-  - *Real run, 23/12/2026:* the released 1.6.0 Cinnamon ISO against the reference ISO built from the same sources
-    (iso/reference of the 1.7.0 work), with the three rows above: 9 lines on Cinnamon, 10 on Xfce, all build stamps (`etc/caramos-customized`, `etc/mdadm/mdadm.conf`,
-    the ownership backup of caramos-ota named by its time, `migrations.json`, `state.json`, the command-not-found
-    index and the `tIME` chunk of two PNGs of the installer's slides).
+  - *The rows of 1.7.0* are the differences from the reference ISO of 1.6.0's sources, in groups with a comment line: what
+    a person sees, then the lines of 2c's and 2d's lists of differences (`golden-allow-*.txt`, "(2c, line 10)" names the
+    line), the slides, caramos-ota's state and what is made anew in each build. When the reference is another release, the
+    rows that then match nothing go.
+  - *Real run, 23/12/2026,* before those rows: the released 1.6.0 Cinnamon ISO against the reference built from the same
+    sources: 9 lines on Cinnamon, 10 on Xfce, all build stamps (`etc/caramos-customized`, `etc/mdadm/mdadm.conf`, the
+    ownership backup of caramos-ota named by its time, `migrations.json`, `state.json`, the command-not-found index and
+    the `tIME` chunk of two PNGs of the installer's slides).
 
 ## Times
 

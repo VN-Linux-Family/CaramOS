@@ -7,9 +7,11 @@ import tempfile
 import unittest
 from dataclasses import asdict
 from pathlib import Path
+from unittest import mock
 
 from aptrepo import PPA, UBUNTU, Machine
 
+from caramos_convert import checks
 from caramos_convert.checks import look
 from caramos_convert.offer import INPUT_METHODS, input_methods, packages
 from caramos_convert.view import View
@@ -112,6 +114,25 @@ class PackageTests(OfferCase):
 
 
 class LookTests(OfferCase):
+    def setUp(self) -> None:
+        super().setUp()
+        # Whatever room there is on the disk of the computer that tests.
+        disk = mock.patch.object(checks, "_file_system", return_value=(1, 10**12))
+        disk.start()
+        self.addCleanup(disk.stop)
+
+    def test_apt_is_asked_once(self) -> None:
+        """Every question takes seconds on a real Mint, and many on a slow disk. Also when an app is left out."""
+        for recommends, asked in (("vlc", 1), ("vlc, nosuch", 5)):
+            self.recommends(recommends)
+            self.machine.publish()
+            with self.assertLogs("caramos_convert", "INFO") as logs:
+                offer, names = look(self.machine.view(), "cinnamon", "22.3", timeshift="off")
+            self.assertEqual((names, offer.problems), ([META, "vlc", "earlyoom"], ()))
+            self.assertEqual(set(names) - set(offer.adds), set())
+            self.assertGreater(offer.disk_bytes, 0)
+            self.assertEqual([sum(f" {word} " in line for line in logs.output) for word in ("-s", "--print-uris")], [asked, 1])
+
     def test_the_offer(self) -> None:
         self.machine.installed("ibus-bamboo")
         view = self.machine.view()

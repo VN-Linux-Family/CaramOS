@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from .view import View
+from .view import Simulation, View
 
 if TYPE_CHECKING:
     from .checks import Problem
@@ -46,6 +46,13 @@ def packages(view: View, edition: str) -> tuple[list[str], list[str]]:
 
     The desktop package of the edition and what CaramOS's packages recommend, as the ISO build does it (design 4.7).
     apt's own recommends stay off: with them the packages below would bring theirs too."""
+    names, skipped, _ = choose(view, edition)
+    return names, skipped
+
+
+def choose(view: View, edition: str) -> tuple[list[str], list[str], Simulation]:
+    """What packages() says, and what apt would do with these names, still without the sizes (View.with_sizes). On a real
+    Mint every simulation takes seconds, so nobody has to ask for the same one again."""
     states = view.states()
     here = {name for name, (_, state) in states.items() if state == "installed"}
     held = {name for name, (want, _) in states.items() if want == "hold"}
@@ -61,18 +68,19 @@ def packages(view: View, edition: str) -> tuple[list[str], list[str]]:
             skipped.append(name)
     whole = view.simulate([*base, *wanted], sizes=False)
     if not whole.error and set(whole.removals) <= set(view.allowed_removals):
-        return [*base, *wanted], skipped
+        return [*base, *wanted], skipped, whole
     ground = view.simulate(base, sizes=False)
     if ground.error:
-        return base, skipped
-    names = list(base)
+        return base, skipped, ground
+    names, last = list(base), ground
     for name in wanted:
         tried = view.simulate([*names, name], sizes=False)
         if tried.error or not set(tried.removals) <= {*ground.removals, *view.allowed_removals}:
             skipped.append(name)
         else:
             names.append(name)
-    return names, skipped
+            last = tried
+    return names, skipped, last
 
 
 def _recommended(view: View, edition: str, here: set[str]) -> list[str]:

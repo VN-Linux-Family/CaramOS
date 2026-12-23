@@ -54,11 +54,17 @@ Trước khi người dùng đồng ý, máy không đổi gì ngoài thư mục
 - `offer.py` chọn gói để cài: gói `caramos-desktop-…` và những ứng dụng mà các gói của CaramOS đề nghị. Ứng dụng nào không
   cài được, hoặc sẽ làm mất chương trình khác, thì bỏ qua.
 - `checks.py` tìm mọi thứ cản việc chuyển trong một lượt: gói cài dở, gói bị giữ, chương trình sẽ mất, kho không trả lời,
-  ổ đĩa thiếu chỗ, pin yếu… Chỉ nói ra, không tự sửa.
+  ổ đĩa thiếu chỗ, pin yếu… Chỉ nói ra, không tự sửa. Riêng danh sách gói đã chiếm khoảng 320 MB, nên chỗ trống được hỏi
+  trước tiên: máy sắp đầy ổ thì dừng ở đó, không tải gì về.
 
-Hai điều dễ sai khi sửa phần này. `apt-get --assume-no` **vẫn cài thật** khi lệnh không kéo theo gói nào khác, nên dung
-lượng được hỏi bằng `--print-uris`. Và sau mỗi `apt-get update`, máy tự chạy thêm vài chương trình ghi ra ngoài thư mục
-trên, nên `CONFIG` trong `view.py` tắt chúng đi.
+Những điều dễ sai khi sửa phần này:
+
+- `apt-get --assume-no` **vẫn cài thật** khi lệnh không kéo theo gói nào khác, nên dung lượng được hỏi bằng `--print-uris`.
+- Khi mọi gói trong lệnh đã có sẵn, chính `--print-uris` lại ghi vào `/var/lib/apt/extended_states` của máy. Lúc đó
+  `with_sizes` không hỏi nữa.
+- Sau mỗi `apt-get update`, máy tự chạy thêm vài chương trình ghi ra ngoài thư mục trên: `CONFIG` trong `view.py` tắt đi.
+- Chương trình mà người dùng đặt để chạy trước mỗi lần cài thì apt chạy cả khi chỉ xem trước. `LOOK` tắt chúng cho mọi
+  lệnh, trừ lệnh cài thật.
 
 ## Cài các gói của CaramOS
 

@@ -13,7 +13,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from .offer import MINT, Offer, input_methods, packages
+from .offer import MINT, Offer, choose, input_methods
 from .view import Simulation, View, ViewError, whose
 
 # With one of these the person may go on. Every other code stops: the window has no "Bắt đầu" then.
@@ -40,10 +40,12 @@ class Problem:
     source, foreign-source  the address, without user name and password; one problem for each
     dpkg-broken, held, removes, no-meta  names of packages, one space between them, ready for a command.
                      (dpkg-broken: dpkg's own words when it cannot read its database)
-    disk             <folder> <bytes needed> <bytes free>; one problem for each file system
+    disk             <folder> <bytes needed> <bytes free>; one problem for each file system. Without room for the view
+                     itself nothing was read, so the bytes needed are the least: the packages come on top
     solver           apt's own words
+    offline          empty, or `clock` when the reason is the clock of this computer, which is behind
     battery          the charge in percent
-    live, offline, metered  empty
+    live, metered    empty
     """
 
     code: str
@@ -52,16 +54,16 @@ class Problem:
 
 
 def run_checks(view: View, edition: str, root: Path | None = None) -> list[Problem]:
-    """Look at the computer of the view, whose folder `root` is. Reads every package source anew. dpkg must not be at
-    work meanwhile (busy): its packages would seem to be broken."""
+    """Look at the computer of the view, whose folder `root` is. Reads every package source anew, unless the disk is too
+    full for that. dpkg must not be at work meanwhile (busy): its packages would seem to be broken."""
     if root not in (None, view.root):
         raise ValueError(f"the view reads {view.root}, not {root}")
     return _examine(view, edition).problems
 
 
 def look(view: View, edition: str, release: str, *, timeshift: str) -> tuple[Offer, list[str]]:
-    """The offer for this computer, and the packages to fetch and install when the person says yes. `edition` and
-    `release` come from support.sh: `cinnamon`, `22.3`."""
+    """The offer for this computer, and the packages to fetch and install when the person says yes: none when a problem
+    came before them. `edition` and `release` come from support.sh: `cinnamon`, `22.3`."""
     view.release = release
     found = _examine(view, edition)
     offer = Offer(
@@ -112,27 +114,26 @@ def _examine(view: View, edition: str) -> _Found:
     root = view.root
     if _live(root):
         found.add("live")
-    for aside in view.prepare(release=view.release):
-        if aside.line is not None:
-            found.add("source-line", f"{aside.path}:{aside.line}")
+    # The view takes 320 MB on a real Mint. Where a conversion has no room in any case, it would fill the disk to the last
+    # byte, and apt would then blame a server or itself. So only what writes nothing is asked there. Nothing of the view
+    # is on /boot.
+    too_full = _too_full(root, Simulation())
+    room = all(folder == "/boot" for folder, _, _ in too_full)
+    if room:
+        for aside in view.prepare(release=view.release):
+            if aside.line is not None:
+                found.add("source-line", f"{aside.path}:{aside.line}")
     try:
         found.states = view.states()
-        broken = _broken(view, found.states)
+        broken = _broken(root, found.states, view.check() if room else "")
     except ViewError as error:
         broken = str(error)
     if broken:
         found.add("dpkg-broken", broken)
-    result = view.update()
-    if result.offline:
-        found.add("offline")
-    else:
-        for address in result.failed:
-            found.add("source" if _needed(address, view.addresses()[address]) else "foreign-source", address)
-        if found.states:
-            found.names, found.skipped = packages(view, edition)
-            found.simulation = view.simulate(found.names)
-            _solution(view, edition, found)
-    for folder, needed, free in _too_full(root, found.simulation):
+    if room:
+        _packages(view, edition, found)
+        too_full = _too_full(root, found.simulation)
+    for folder, needed, free in too_full:
         found.add("disk", f"{folder} {needed} {free}")
     charge = _battery(root)
     if charge is not None and charge < LOW_BATTERY:
@@ -140,6 +141,20 @@ def _examine(view: View, edition: str) -> _Found:
     if _metered(root):
         found.add("metered")
     return found
+
+
+def _packages(view: View, edition: str, found: _Found) -> None:
+    """Whether the sources answer, and whether the packages can come from them."""
+    result = view.update()
+    if result.offline:
+        found.add("offline", "clock" if result.clock else "")
+        return
+    for address in result.failed:
+        found.add("source" if _needed(address, view.addresses()[address]) else "foreign-source", address)
+    if found.states:
+        found.names, found.skipped, simulation = choose(view, edition)
+        found.simulation = view.with_sizes(simulation, found.names)
+        _solution(view, edition, found)
 
 
 def _solution(view: View, edition: str, found: _Found) -> None:
@@ -150,7 +165,7 @@ def _solution(view: View, edition: str, found: _Found) -> None:
     meta = f"mint-meta-{edition}"
     if meta in found.names:
         alone = view.simulate([meta], sizes=False)
-        if alone.removals or alone.error and not explained:
+        if not set(alone.removals) <= set(view.allowed_removals) or alone.error and not explained:
             found.add("no-meta", meta)
             return
     held = {name for name, (want, _) in found.states.items() if want == "hold"}
@@ -181,13 +196,19 @@ def _live(root: Path) -> bool:
     return from_medium or (root / "run/live").is_dir() or kinds.get("/") in ("overlay", "aufs")
 
 
-def _broken(view: View, states: dict[str, tuple[str, str]]) -> str:
-    """The packages that are half there or miss what they need. Not everything that `dpkg --audit` prints: it also names
-    a package without checksums, as some programs from elsewhere are, which hinders nobody and which neither
-    `dpkg --configure -a` nor `apt --fix-broken install` ever puts right."""
+def _broken(root: Path, states: dict[str, tuple[str, str]], unmet: str) -> str:
+    """The packages that are half there or miss what they need (`unmet`: apt's words about those). Not everything that
+    `dpkg --audit` prints: it also names a package without checksums, as some programs from elsewhere are, which hinders
+    nobody and which neither `dpkg --configure -a` nor `apt --fix-broken install` ever puts right."""
     whole = ("installed", "config-files", "not-installed")
     names = [name for name, (_, state) in states.items() if state not in whole]
-    names += re.findall(r"^ (\S+) : ", view.check(), re.MULTILINE)
+    names += re.findall(r"^ (\S+) : ", unmet, re.MULTILINE)
+    # What dpkg writes here goes into its database at the end. After a cut in between, apt refuses every install until
+    # `dpkg --configure -a`, also when all packages are whole. A file that names none was cut itself.
+    for path in sorted((root / "var/lib/dpkg/updates").glob("*")):
+        if re.fullmatch(r"[0-9]+", path.name):
+            text = path.read_text(encoding="utf-8", errors="replace")
+            names += re.findall(r"^Package: (\S+)", text, re.MULTILINE) or ["dpkg"]
     return " ".join(dict.fromkeys(names))
 
 

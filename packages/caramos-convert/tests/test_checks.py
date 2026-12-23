@@ -27,6 +27,13 @@ class CheckCase(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.tmp = Path(folder.name)
         self.machine = Machine(self.tmp).with_caramos()
+        self.free(10**12)
+
+    def free(self, room: int, boot: int = 10**12) -> None:
+        """The bytes free on the one disk of this computer, and on its /boot. Never those of the computer that tests."""
+        disk = mock.patch.object(checks, "_file_system", lambda path: (2, boot) if path.name == "boot" else (1, room))
+        disk.start()
+        self.addCleanup(disk.stop)
 
     def problems(self, edition: str = "cinnamon") -> list[Problem]:
         self.machine.publish()
@@ -52,8 +59,8 @@ class SourceTests(CheckCase):
         """Review Focus 4: somebody's old PPA answers no more. Its name is said, and everything goes on."""
         self.machine.source("old.list", f"deb {FOREIGN} stable main\n")
         self.machine.source("ppa.list", "deb https://ppa.launchpadcontent.net/somebody/tool/ubuntu noble main\n")
-        self.assertEqual(self.found(), [("foreign-source", "https://ppa.launchpadcontent.net/somebody/tool/ubuntu"),
-                                        ("foreign-source", FOREIGN)])
+        self.assertEqual(sorted(self.found()), [("foreign-source", FOREIGN),
+                                                ("foreign-source", "https://ppa.launchpadcontent.net/somebody/tool/ubuntu")])
 
     def test_dead_own_source_stops(self) -> None:
         """Ours, Mint's and Ubuntu's, also a mirror that the person chose. Not once more in the words of apt, which only
@@ -79,6 +86,14 @@ class SourceTests(CheckCase):
         self.machine.net.rename(self.tmp / "away")
         self.machine.net.mkdir()
         self.assertEqual(self.found(), [("offline", "")])
+
+    def test_wrong_clock(self) -> None:
+        """It looks like no network, but no cable helps."""
+        self.machine.publish()
+        for release in self.machine.net.rglob("Release"):
+            release.write_text(release.read_text(encoding="utf-8").replace("22 Dec 2026", "22 Dec 2099"), encoding="utf-8")
+        self.machine.repositories.clear()
+        self.assertEqual(self.found(), [("offline", "clock")])
 
     def test_source_lines(self) -> None:
         self.machine.write("/etc/apt/sources.list", f"deb {LOTUS} noble main\n\ndeb {PPA} noble main\n")
@@ -116,15 +131,16 @@ class PackageTests(CheckCase):
                               ("triggers-pending", "Triggers-Pending: x\n"), ("half-installed", "")):
             with self.subTest(state=state):
                 self.machine.installed("broken", status=f"install ok {state}", fields=fields)
-                self.assertEqual(checks._broken(view, view.states()), "broken")
+                self.assertEqual(checks._broken(view.root, view.states(), ""), "broken")
                 audit = subprocess.run(["dpkg", f"--admindir={self.machine.root}/var/lib/dpkg", "--audit"], capture_output=True,
                                        text=True, check=True).stdout
                 self.assertIn("\n broken ", audit)
+        view.work.mkdir()
         before = self.machine.snapshot()
         self.assertEqual(self.found(), [("dpkg-broken", "broken")])
         self.assertEqual(self.machine.snapshot(), before)
         self.machine.installed("broken", status="install reinstreq installed")
-        self.assertEqual(checks._broken(view, view.states()), "broken")
+        self.assertEqual(checks._broken(view.root, view.states(), ""), "broken")
 
     def test_missing_dependency_is_broken(self) -> None:
         """Somebody used `dpkg --force-depends`. apt does nothing before `apt --fix-broken install`."""
@@ -137,6 +153,19 @@ class PackageTests(CheckCase):
         self.machine.installed("tool")
         (self.machine.root / "var/lib/dpkg/info/tool.md5sums").unlink()
         self.assertEqual(self.found(), [])
+
+    def test_interrupted_dpkg(self) -> None:
+        """Cut at the very end: every package is whole, and yet apt installs nothing before `dpkg --configure -a`."""
+        self.machine.write("/var/lib/dpkg/updates/tmp.i", "")
+        self.assertEqual(self.found(), [])
+        for number, name in enumerate(("cinnamon", "mint-meta-cinnamon", "cinnamon")):
+            self.machine.write(f"/var/lib/dpkg/updates/000{number}", (
+                f"Package: {name}\nStatus: install ok installed\nMaintainer: x <x@example.org>\nArchitecture: all\n"
+                "Version: 1\nDescription: x\n"))
+        self.assertEqual(self.found(), [("dpkg-broken", "cinnamon mint-meta-cinnamon")])
+        for path in (self.machine.root / "var/lib/dpkg/updates").iterdir():
+            path.write_text("", encoding="utf-8")
+        self.assertEqual(self.found(), [("dpkg-broken", "dpkg")])
 
     def test_unreadable_database(self) -> None:
         self.machine.write("/var/lib/dpkg/status", "Package: x\nnonsense\n")
@@ -153,6 +182,16 @@ class PackageTests(CheckCase):
         self.assertEqual(self.found(), [("no-meta", "mint-meta-cinnamon")])
         self.machine.repositories[MINT].stanzas.clear()
         self.assertEqual(self.found(), [("no-meta", "mint-meta-cinnamon")])
+
+    def test_mint_meta_may_take_away_what_mints_upgrade_does(self) -> None:
+        """For Task 5, as with every other removal."""
+        self.machine.installed("mint-meta-cinnamon", status="deinstall ok config-files")
+        self.machine.repositories[MINT].add("mint-meta-cinnamon", "2", depends="cinnamon", fields="Conflicts: gdebi\n")
+        self.machine.installed("gdebi")
+        self.assertEqual(self.found(), [("no-meta", "mint-meta-cinnamon")])
+        view = self.machine.view()
+        view.allowed_removals = ("gdebi",)
+        self.assertEqual(run_checks(view, "cinnamon"), [])
 
     def test_missing_mint_meta_is_not_blamed_for_the_rest(self) -> None:
         self.machine.installed("mint-meta-cinnamon", status="deinstall ok config-files")
@@ -177,6 +216,36 @@ class PackageTests(CheckCase):
         self.machine.write("/run/live/x", "")
         self.assertEqual([code for code, _ in self.found()],
                          ["live", "source-line", "dpkg-broken", "foreign-source", "removes"])
+
+
+class DiskTests(CheckCase):
+    """The view itself takes 320 MB on a real Mint."""
+
+    def test_full_disk_is_named_before_anything_is_written(self) -> None:
+        """Filled to the last byte by the view, it would be worse than before, and apt would blame a server or itself."""
+        self.free(100 * MIB)
+        self.assertEqual(self.found(), [("disk", f"/ {1024 * MIB} {100 * MIB}")])
+        self.assertEqual(self.machine.requests(), [])
+        self.assertFalse(self.machine.view().work.exists())
+        # What can be seen without writing is said all the same.
+        self.machine.installed("broken", status="install ok unpacked")
+        self.machine.write("/run/live/x", "")
+        self.assertEqual([code for code, _ in self.found()], ["live", "dpkg-broken", "disk"])
+        self.assertFalse(self.machine.view().work.exists())
+
+    def test_full_boot_hides_nothing(self) -> None:
+        """Old kernels fill it. The view is not there, so everything else is said too."""
+        self.free(10**12, boot=0)
+        self.machine.source("old.list", f"deb {FOREIGN} stable main\n")
+        self.assertEqual(self.found(), [("foreign-source", FOREIGN), ("disk", f"/boot {32 * MIB} 0")])
+
+    def test_room_for_what_comes(self) -> None:
+        self.free(1024 * MIB)
+        [(code, detail)] = self.found()
+        folder, needed, free = detail.split()
+        self.assertEqual((code, folder, int(free)), ("disk", "/", 1024 * MIB))
+        # The desktop 20 MiB, fcitx5 10, vlc, copyq, earlyoom and dconf-cli 2 each: test_view has the exact sum.
+        self.assertAlmostEqual(int(needed), (1024 + 38) * MIB, delta=MIB)
 
 
 class ComputerTests(unittest.TestCase):
@@ -294,7 +363,7 @@ class ComputerTests(unittest.TestCase):
               mock.patch.object(checks, "_too_full", return_value=[("/boot", 20, 10)])):
             self.assertEqual(run_checks(machine.view(), "cinnamon"), [
                 Problem("disk", "/boot 20 10", True), Problem("battery", "49", False), Problem("metered", "", False)])
-        with mock.patch.object(checks, "_battery", return_value=50):
+        with mock.patch.object(checks, "_battery", return_value=50), mock.patch.object(checks, "_too_full", return_value=[]):
             self.assertEqual(run_checks(machine.view(), "cinnamon"), [])
 
     def test_busy(self) -> None:

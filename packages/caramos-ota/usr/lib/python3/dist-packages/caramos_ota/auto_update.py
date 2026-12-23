@@ -558,12 +558,22 @@ def pending_reason() -> str:
 
     from .state import load_state
 
-    transactions = load_state().get("transactions") or [None]
-    newest = transactions[-1]
+    return pending_wait(load_state())[0]
+
+
+def pending_wait(state: dict[str, Any]) -> tuple[str, str]:
+    """(reason, detail) of pending_reason() from a state already read: the Update Center reads state.json itself (its
+    user may not write it) and words the reason with the detail. ("", "") without a reason in REASONS."""
+
+    transactions = state.get("transactions") if isinstance(state, dict) else None
+    newest = transactions[-1] if isinstance(transactions, list) and transactions else None
     waiting = newest.get("pending") if isinstance(newest, dict) else None
     first = waiting[0] if isinstance(waiting, list) and waiting else None
     reason = first.get("reason") if isinstance(first, dict) else None
-    return reason if reason in REASONS else ""
+    if reason not in REASONS:
+        return "", ""
+    detail = first.get("detail")
+    return reason, detail if isinstance(detail, str) else ""
 
 
 def system_language(path: Path | None = None) -> str:

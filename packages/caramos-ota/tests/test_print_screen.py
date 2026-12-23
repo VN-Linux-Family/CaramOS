@@ -17,12 +17,13 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 HELPER = ROOT / "usr/bin/caramos-print-screen"
 SHORTCUTS_1_5_0 = (ROOT / "tests/data/xfce4-keyboard-shortcuts.xml-1.5.0").read_text(encoding="utf-8")
-ISO_XFCE = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
-ISO_DCONF = REPO / "config/includes.chroot/etc/dconf/db/local.d/02-caramos-screenshot-keys"
+ISO_XFCE = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
+ISO_DCONF = iso_1x.COMMON / "etc/dconf/db/local.d/02-caramos-screenshot-keys"
 migration = importlib.import_module("caramos_ota_update.migrations.20261124100200_print_screen_to_clipboard.migration")
 screenshot = importlib.import_module("caramos_ota_update.migrations.20261112100000_screenshot_shortcuts.migration")
 
@@ -77,7 +78,6 @@ class CinnamonTests(unittest.TestCase):
         self.assertEqual(("'flameshot gui'", "['<Super><Shift>s']"), (custom0["command"], custom0["binding"]))
         self.assertEqual(("'caramos-print-screen'", "['Print']"), (custom1["command"], custom1["binding"]))
 
-    @unittest.skipUnless(ISO_DCONF.is_file(), "the source package has no config/")
     def test_new_installs_get_them(self) -> None:
         self.assertEqual(migration.dconf_defaults(), ISO_DCONF.read_text(encoding="utf-8"))
 
@@ -138,7 +138,6 @@ class XfceTests(unittest.TestCase):
         self.assertEqual("", migration.xfce_defaults_updated(new), "once")
         self.assertEqual(len(SHORTCUTS_1_5_0), len(new) - len("caramos-print-screen") + len("flameshot gui"))
 
-    @unittest.skipUnless(ISO_XFCE.is_file(), "the source package has no config/")
     def test_new_installs(self) -> None:
         text = ISO_XFCE.read_text(encoding="utf-8")
         self.assertIn('<property name="Print" type="string" value="caramos-print-screen"/>', text)

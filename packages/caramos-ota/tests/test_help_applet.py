@@ -18,13 +18,13 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).parents[1]
-REPO = ROOT.parents[1]
 APPLET = ROOT / "usr/share/caramos-ota/applets/caramos-help@caramos"
 APP = ROOT / "usr/share/caramos-ota/driver-check"
 VI_PO = ROOT / "po/caramos-ota/vi.po"
-PANEL_DEFAULTS = REPO / "config/includes.chroot/etc/dconf/db/local.d/01-caramos-task17-panel"
-PANEL_HOOK = REPO / "config/hooks/live/0170-cinnamon-task17-spices.hook.chroot"
+PANEL_DEFAULTS = iso_1x.COMMON / "etc/dconf/db/local.d/01-caramos-task17-panel"
 HELP = "'panel1:right:4:caramos-help@caramos:8'"
 
 # Driver Check lives in /usr/share/caramos-ota/driver-check, outside dist-packages.
@@ -295,7 +295,6 @@ class PanelTests(unittest.TestCase):
              "'panel1:right:2:calendar@cinnamon.org:7', 'panel1:right:3:caramos-control-center@caramos:0']")
     WITH_HELP = STOCK[:-1] + f", {HELP}]"
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_new_installs_have_it_at_the_right_end(self) -> None:
         # The last icon: only Show desktop's strip, which shows nothing until pointed at, comes after it
         # (Cinnamon's corner bar, migration 20261124100000). The printers applet, shown only while something prints,
@@ -304,9 +303,7 @@ class PanelTests(unittest.TestCase):
         with_corner_bar = print_queue.add_printers(self.WITH_HELP[:-1] + ", 'panel1:right:5:cornerbar@cinnamon.org:9']")
         self.assertTrue(with_corner_bar.endswith("'panel1:right:5:caramos-help@caramos:8', "
                                                  "'panel1:right:6:cornerbar@cinnamon.org:9']"))
-        for path in (PANEL_DEFAULTS, PANEL_HOOK):
-            with self.subTest(path=path.name):
-                self.assertIn(f"enabled-applets={with_corner_bar}\n", path.read_text(encoding="utf-8"))
+        self.assertIn(f"enabled-applets={with_corner_bar}\n", PANEL_DEFAULTS.read_text(encoding="utf-8"))
 
     def test_it_goes_at_the_right_end_of_the_stock_panel(self) -> None:
         self.assertEqual(self.WITH_HELP, migration.add_applet(self.STOCK))

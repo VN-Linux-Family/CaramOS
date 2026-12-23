@@ -19,11 +19,12 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 MIGRATION_DIR = ROOT / "usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261125130000_lock_screen_later"
-ISO_OVERRIDE = REPO / "config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override"
-ISO_POWER = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml"
+ISO_OVERRIDE = iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override"
+ISO_POWER = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml"
 migration = importlib.import_module("caramos_ota_update.migrations.20261125130000_lock_screen_later.migration")
 HELP_APPLET = importlib.import_module("caramos_ota_update.migrations.20261012180000_add_help_applet.migration")
 
@@ -94,15 +95,13 @@ class OverrideTests(unittest.TestCase):
         with_light_locker = changed + "\n[apps.light-locker]\nlock-after-screensaver=uint32 60\n"
         self.assertEqual("", migration.override_updated(with_light_locker))
 
-    @unittest.skipUnless(ISO_OVERRIDE.is_file(), "the source package has no config/")
     def test_new_installs_have_it(self) -> None:
         text = ISO_OVERRIDE.read_text(encoding="utf-8")
         self.assertEqual("", migration.override_updated(text))
         self.assertIn("lock-enabled=true\nlock-delay=uint32 600\n", text)
         self.assertIn("[apps.light-locker]\nlock-after-screensaver=uint32 900\n", text)
 
-    @unittest.skipUnless(ISO_OVERRIDE.is_file() and shutil.which("glib-compile-schemas") and shutil.which("gsettings"),
-                         "needs the ISO tree and GLib's tools")
+    @unittest.skipUnless(shutil.which("glib-compile-schemas") and shutil.which("gsettings"), "needs GLib's tools")
     def test_the_override_compiles_to_these_defaults(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             schemas = Path(folder)
@@ -157,7 +156,6 @@ class PowerManagerTests(unittest.TestCase):
         self.assertEqual("", migration.power_manager_updated('<channel name="xfwm4" version="1.0"/>'))
         self.assertEqual("", migration.power_manager_updated('<channel name="xfce4-power-manager" version="1.0"/>'))
 
-    @unittest.skipUnless(ISO_POWER.is_file(), "the source package has no config/")
     def test_new_installs_have_it(self) -> None:
         text = ISO_POWER.read_text(encoding="utf-8")
         self.assertEqual({"blank-on-ac": "15", "blank-on-battery": "15"},

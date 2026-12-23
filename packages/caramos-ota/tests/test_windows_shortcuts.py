@@ -13,10 +13,10 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
-ROOT = Path(__file__).parents[1]
-CONFIG = ROOT.parents[1] / "config"
-ISO_OVERRIDE = CONFIG / "includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override"
-ISO_XFCE = CONFIG / "includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
+import iso_1x
+
+ISO_OVERRIDE = iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override"
+ISO_XFCE = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
 migration = importlib.import_module("caramos_ota_update.migrations.20261120100700_windows_shortcuts.migration")
 
 OVERRIDE_BEFORE = """[org.cinnamon.desktop.keybindings.media-keys]
@@ -57,8 +57,6 @@ class CinnamonTests(unittest.TestCase):
         self.assertTrue(new.startswith("[org.cinnamon]\nfoo=1\n"))
 
     def test_the_iso_has_them(self) -> None:
-        if not ISO_OVERRIDE.is_file():
-            self.skipTest("the source package has no config/")
         text = ISO_OVERRIDE.read_text(encoding="utf-8")
         self.assertEqual(text, migration.override_with_keys(text))
 
@@ -108,8 +106,6 @@ class XfceDefaultsTests(unittest.TestCase):
         self.assertEqual("", migration.xfce_defaults_updated('<channel name="x" version="1.0"/>'))
 
     def test_the_iso_has_them(self) -> None:
-        if not ISO_XFCE.is_file():
-            self.skipTest("the source package has no config/")
         self.assertEqual("", migration.xfce_defaults_updated(ISO_XFCE.read_text(encoding="utf-8")))
 
 

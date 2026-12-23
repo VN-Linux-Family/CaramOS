@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import tempfile
+import threading
 import unittest
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
@@ -584,7 +585,10 @@ class ClipboardCommandTests(unittest.TestCase):
 class SuperKeyTests(unittest.TestCase):
     """caramos-super-key with xfconf-query, pkill and xcape replaced by fakes."""
 
-    def run_script(self, values: dict[str, str], xcape: bool = True) -> tuple[dict[str, str], list[list[str]]]:
+    def run_script(self, values: dict[str, str], xcape: bool = True, start: str | None = None,
+                   later: dict[str, str] | None = None) -> tuple[dict[str, str], list[list[str]]]:
+        """start: the Start button of the panel, as caramos-launcher --status says it (None: no such program). later: what
+        xfconf holds a moment after the script has started."""
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp) / "bin"
             bin_dir.mkdir()
@@ -603,10 +607,14 @@ elif "-s" in args:
     values[prop] = args[args.index("-s") + 1]
 elif prop in values:
     print(values[prop])
+    sys.exit()
 else:
     sys.exit(1)
 json.dump(values, open(store, "w"))
 """, encoding="utf-8")
+            if start:
+                (bin_dir / "caramos-launcher").write_text(f'#!/bin/sh\n[ "$*" = --status ] && echo {start}\n', encoding="utf-8")
+                (bin_dir / "caramos-launcher").chmod(0o755)
             record = ("#!/usr/bin/env python3\nimport json, os, sys\n"
                       "open(os.environ['CALLS'], 'a').write(json.dumps([os.path.basename(sys.argv[0])] + sys.argv[1:])"
                       " + '\\n')\n")
@@ -619,6 +627,11 @@ json.dump(values, open(store, "w"))
             path = f"{bin_dir}:/usr/bin:/bin" if xcape else f"{bin_dir}"
             env = {"PATH": path, "STORE": str(store), "CALLS": str(calls), "HOME": tmp}
             shell = "/bin/sh"
+            if later:
+                (Path(tmp) / "later.json").write_text(json.dumps(later), encoding="utf-8")
+                timer = threading.Timer(1.5, os.replace, (Path(tmp) / "later.json", store))
+                timer.start()
+                self.addCleanup(timer.join)
             result = subprocess.run([shell, str(SUPER_KEY)], env=env, text=True, capture_output=True, timeout=30)
             self.assertEqual(0, result.returncode, result.stderr)
             lines = calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
@@ -667,6 +680,27 @@ json.dump(values, open(store, "w"))
         self.assertEqual(self.XCAPE, calls[-1])
         values, calls = self.run_script({"/commands/default/<Alt>F1": "caramos-launcher"})
         self.assertEqual(self.XCAPE, calls[-1])
+
+    def test_a_new_account_with_the_launcher_on_its_panel(self) -> None:
+        # The look of a first login comes before the desktop: xfsettingsd copies the system's shortcuts, with Whisker's
+        # command, to the account after this script has started. Whisker is not on that panel (1.6.0: Super opened nothing).
+        copied = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-whiskermenu"}
+        system = {"/commands/default/<Alt>F1": "xfce4-popup-whiskermenu"}
+        launcher = {**copied, "/commands/custom/<Alt>F1": "caramos-launcher"}
+        values, calls = self.run_script(dict(system), start="launcher", later={**system, **copied})
+        self.assertEqual({**system, **launcher}, values)
+        self.assertEqual(self.XCAPE, calls[-1])
+        # An account that has had it since 1.6.0: healed at its next login.
+        values, calls = self.run_script(dict(copied), start="launcher")
+        self.assertEqual((launcher, self.XCAPE), (values, calls[-1]))
+
+    def test_whisker_on_the_panel_keeps_its_command(self) -> None:
+        before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-whiskermenu"}
+        values, calls = self.run_script(dict(before), start="whisker")
+        self.assertEqual((before, self.XCAPE), (values, calls[-1]))
+        own = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-appfinder"}
+        values, calls = self.run_script(dict(own), start="launcher")
+        self.assertEqual((own, []), (values, calls), "an Alt+F1 of the user's own")
 
     def test_without_xcape_nothing_changes(self) -> None:
         before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-applicationsmenu",

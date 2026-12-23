@@ -547,8 +547,8 @@ def wait_for_apt(seconds: int = APT_WAIT_SECONDS, busy: Callable[[], bool] | Non
 def failed_before(update: dict[str, Any], plan, state: dict[str, Any], step: Any = None) -> bool:
     """The last automatic try of this update failed.
 
-    When only the handover's step is left (_alone_in), only a failure of the step itself counts (record's step_failed), and it
-    counts for the whole release: the try in which it failed can have had other changes in its key, which have
+    When only the handover's step is left (_alone_in), only a failure of the step itself counts (record's step_failed),
+    and it counts for the whole release: the try in which it failed can have had other changes in its key, which have
     installed since. A failure of another change, of the network or of the preparation does not end the handover."""
 
     last = state.get(STATUS_KEY)

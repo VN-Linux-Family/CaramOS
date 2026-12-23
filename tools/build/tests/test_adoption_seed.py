@@ -1081,7 +1081,8 @@ class CommittedPackTests(unittest.TestCase):
             cls.members = {m.name: archive.extractfile(m).read() for m in archive.getmembers()}
 
     def test_the_local_images_are_in(self) -> None:
-        self.assertLessEqual({"1.5.4-cinnamon", "1.5.4-xfce", "mint22.3-cinnamon", "mint22.3-xfce"}, set(self.seeds))
+        self.assertLessEqual({f"{release}-{edition}" for release in ("1.5.4", "1.6.0", "mint22.3")
+                              for edition in ("cinnamon", "xfce")}, set(self.seeds))
 
     def test_small_enough_for_git(self) -> None:
         self.assertLess(self.PACK.stat().st_size, 10_000_000)
@@ -1116,7 +1117,7 @@ class CommittedPackTests(unittest.TestCase):
         named = {path for path in listed if path.startswith(("/etc/", "/usr/local/", "/usr/share/cinnamon/"))}
         named |= {"/var/lib/caramos-ota/migrations.json", "/var/lib/caramos-ota/state.json"}
         only = seed_pack.read_checksum_only(seed_pack.CHECKSUM_ONLY)
-        for key in ("1.5.4-cinnamon", "1.5.4-xfce"):
+        for key in (key for key in self.seeds if not key.startswith("mint")):
             files = self.seeds[key].files
             missing = {path for path in named & set(files) if f"blobs/{files[path]['sha256']}" not in self.members
                        and files[path]["sha256"] not in only}  # the replay makes those again

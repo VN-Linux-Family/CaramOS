@@ -129,6 +129,7 @@
   "'Be Vietnam Pro Bold 10'"
  ],
  "/org/cinnamon/enabled-applets": [
+  "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:caramos-printers@caramos:10', 'panel1:right:2:notifications@cinnamon.org:5', 'panel1:right:3:calendar@cinnamon.org:7', 'panel1:right:4:caramos-control-center@caramos:0', 'panel1:right:5:caramos-help@caramos:8', 'panel1:right:6:cornerbar@cinnamon.org:9']",
   "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:caramos-printers@caramos:10', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:5:calendar@cinnamon.org:7', 'panel1:right:6:caramos-control-center@caramos:0', 'panel1:right:7:caramos-help@caramos:8', 'panel1:right:8:cornerbar@cinnamon.org:9']",
   "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:1:notifications@cinnamon.org:5', 'panel1:right:2:calendar@cinnamon.org:7', 'panel1:right:3:caramos-control-center@caramos:0', 'panel1:right:4:caramos-help@caramos:8', 'panel1:right:5:cornerbar@cinnamon.org:9']",
   "['panel1:left:0:Cinnamenu@json:0', 'panel1:center:0:grouped-window-list@cinnamon.org:1', 'panel1:right:0:systray@cinnamon.org:2', 'panel1:right:3:notifications@cinnamon.org:5', 'panel1:right:5:calendar@cinnamon.org:7', 'panel1:right:6:caramos-control-center@caramos:0', 'panel1:right:7:caramos-help@caramos:8', 'panel1:right:8:cornerbar@cinnamon.org:9']"
@@ -1356,7 +1357,8 @@
  ".config/autostart/flameshot.desktop": [
   "3748f12367c0905f6569e3c9d6fc8f3f84259a36edd5d00fd1f81e4809012ec9",
   "3b5535ce1d55f75bbe492201df38c0148c9482d302de21c039c995f9255d444f",
-  "94b24e01f2ba8c1890ba21441c80415ef00017fe604d319df806ab2ac0d47f03"
+  "94b24e01f2ba8c1890ba21441c80415ef00017fe604d319df806ab2ac0d47f03",
+  "e6859ef1fdc7297b307425b1bbba5a8a71fe543a9767abd7a8c00a881920c4fe"
  ],
  ".config/autostart/mintreport.desktop": [
   "acfeba10bdb5b7f4b38c3d6a6046d7edcebc2ea586210ce72d9c883a932d8975"
@@ -1441,6 +1443,7 @@
   "a78e8567d9c9460eff05f70cf9155fa6f2ef9429d969d840c250206da98f9fe3"
  ],
  ".local/share/locale/da/LC_MESSAGES/Cinnamenu@json.mo": [
+  "afa2e4d32e85bd8ba9c939fef3a4703a1b10f592f2541ed3acde3d16eb653c61",
   "c2071e764e0e1e5066ce95021e01bf114fe6e9902bc9bb64a8d7628eb3d229d2"
  ],
  ".local/share/locale/da/LC_MESSAGES/blur-overview@nailfarmer.nailfarmer.com.mo": [
@@ -1795,6 +1798,7 @@
   "29b905231d020c86f1ec58403f5325e2d968b5727fa6a8f9a79222313859c040"
  ],
  "Desktop/caramos-app-center.desktop": [
+  "35ebffa436df6b5abd8a484820634f9af77847d8aa4cc9e19967c0c7e8373a86",
   "f2d2d34ebaf8afa94664d7e88b7708902e77a42a9dfb586b03bd1563ac402767",
   "fc839740670c27c2d09970bc850095f7467ea6870f08123126a6949eb597bfed"
  ],

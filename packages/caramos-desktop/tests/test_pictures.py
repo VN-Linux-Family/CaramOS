@@ -94,10 +94,6 @@ SLIDESHOW = TOP / "config/includes.chroot/usr/share/ubiquity-slideshow/slides"
 OTA_SLIDESHOW = TOP / "packages/caramos-ota/usr/share/caramos-ota/slideshow/slides"
 GRUB = TOP / "assets/grub"
 PICTURE_RE = re.compile(r".*\.(?:png|jpe?g|svg|gif|webp|bmp|ico|xpm|tga)", re.IGNORECASE)
-# The overlay's other pictures, which plan-phase-2e Task 8 takes out of config/ (they are in caramos-branding and
-# caramos-artwork now): until then they have no stanza in config/copyright. Task 8 empties this list.
-OVERLAY_PICTURES_LEAVING = tuple(f"config/includes.chroot/usr/share/{folder}/" for folder in (
-    "backgrounds", "icons", "pixmaps", "themes"))
 # A picture named in a slide: src="..." of the html, url(...) of the css.
 PICTURE_REF_RE = re.compile(r"""(?:src\s*=\s*["']|url\(\s*["']?)([^"')\s]+)""")
 
@@ -441,10 +437,15 @@ class SlideshowTests(unittest.TestCase):
     def test_slideshow_pictures_have_a_stanza(self) -> None:
         self.assertEqual(stanza_problems(SLIDESHOW, TOP / "config/copyright", wildcards=False), [])
         self.assertEqual(stanza_problems(GRUB, GRUB / "copyright", wildcards=True), [])
-        # Every picture under config/ is one of the slides', or one of those that Task 8 takes out.
+        # Every other picture under config/ is the CaramOS logo as the installer's icon: a copy, byte for byte, of a file
+        # of caramos-branding with a stanza there.
+        branding = PACKAGE_DIR / "payload/caramos-branding"
+        stanzas = (PACKAGE_DIR / "debian/copyright.d/40-pictures").read_text(encoding="utf-8")
+        known = {sha256(path) for path in branding.rglob("*.png")
+                 if stanza_of(stanzas, path.relative_to(branding).as_posix())}
         stray = sorted(path.relative_to(TOP).as_posix() for path in (TOP / "config").rglob("*")
                        if path.is_file() and PICTURE_RE.fullmatch(path.name) and not path.is_relative_to(SLIDESHOW)
-                       and not path.relative_to(TOP).as_posix().startswith(OVERLAY_PICTURES_LEAVING))
+                       and sha256(path) not in known)
         self.assertEqual(stray, [])
 
     def test_a_picture_without_a_stanza_fails(self) -> None:

@@ -25,11 +25,11 @@ boot-only:
 	$(SUDO) ./build.sh --boot-only $(ISO)
 
 overlay:
-	@echo "CaramOS Overlay — copy includes.chroot vào rootfs"
+	@echo "CaramOS Overlay — copy các tệp chỉ dùng cho ISO vào rootfs"
 	$(SUDO) ./build.sh --overlay-only $(ISO)
 
 customize-only:
-	@echo "CaramOS Customize — chạy packages + overlay + hooks"
+	@echo "CaramOS Customize — dựng và cài các gói + overlay + hooks"
 	$(SUDO) ./build.sh --customize-only $(ISO)
 
 shell:
@@ -45,7 +45,7 @@ iso-only:
 	$(SUDO) ./build.sh --iso-only $(ISO)
 
 quick:
-	@echo "CaramOS Quick — prepare nếu cần, overlay + repack"
+	@echo "CaramOS Quick — dựng lại gói, cài vào work tree có sẵn, đóng ISO"
 	$(SUDO) ./build.sh --quick $(ISO)
 
 # A release (tools/release/README.md). The program checks every variable, asks before anything goes to people, and works
@@ -86,19 +86,19 @@ help:
 	@echo ""
 	@echo "--- Fast Iteration ---"
 	@echo "  make prepare              — Tạo build/squashfs + build/custom để sửa nhanh"
-	@echo "  make overlay              — Chỉ copy config/includes.chroot vào rootfs"
-	@echo "  make quick                — Prepare nếu cần → overlay → repack squashfs + ISO"
+	@echo "  make overlay              — Chỉ copy config/includes.chroot (tệp của ISO, không thuộc gói nào)"
+	@echo "  make quick                — Prepare nếu cần → dựng và cài lại các gói → repack squashfs + ISO"
 	@echo "  make repack               — Repack squashfs + ISO từ work tree hiện có"
 	@echo "  make iso-only             — Chỉ tạo lại ISO, dùng khi sửa build/custom/boot"
 	@echo "  make shell                — Vào chroot build/squashfs để test/sửa thủ công"
 	@echo "  make boot-only            — Chỉ áp dụng boot config/branding"
-	@echo "  make customize-only       — Chạy packages + overlay + hooks"
+	@echo "  make customize-only       — Dựng và cài các gói CaramOS + overlay + hooks"
 	@echo "  make clean-work           — Xoá work tree, giữ cache extract"
 	@echo "  make clean-cache          — Xoá cache extract/work tree"
 	@echo "  make debug-iso            — In trạng thái boot menu/Plymouth để debug"
 	@echo ""
-	@echo "Workflow nhanh: make build/customize-only lần đầu → test ISO → sửa config/includes.chroot → make quick"
-	@echo "Lưu ý: make quick sẽ tự chạy customize nếu work tree chưa có marker /etc/caramos-customized"
+	@echo "Workflow nhanh: make build/customize-only lần đầu → test ISO → sửa packages/ → make quick"
+	@echo "Chỉ sửa config/includes.chroot thì make overlay rồi make repack là đủ và nhanh hơn"
 	@echo ""
 	@echo "--- Docker Build (Mọi distro/macOS/Windows) ---"
 	@echo "  make docker-build         — Dev build trong Docker"

@@ -342,10 +342,12 @@ Comment: Unchanged file of Ubuntu 24.04's package xfce4-panel 4.18.4 (etc/xdg/xf
  package does not ship it.
 
 Files: tests/data/xfce-beside/mint-artwork-1.9.3-xfce4-panel.xml
+       tests/data/xfce-beside/1.6.0.1-on-mint.xml
 Copyright: 2012-2018 Linux Mint <root@linuxmint.com>
+           2026 Vietnam Linux Family (what CaramOS 1.6.0.1 wrote)
 License: GPL-3+
-Comment: The unchanged settings of the bar of Linux Mint's package mint-artwork 1.9.3, for the tests. The package
- does not ship them.
+Comment: The unchanged settings of the bar of Linux Mint's package mint-artwork 1.9.3, and an account's own file over
+ them after a login, for the tests. The package does not ship them.
 
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify it under

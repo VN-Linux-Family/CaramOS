@@ -1575,6 +1575,28 @@ def live():
     return cinnamon.LIVE
 
 
+def panel_settings(p):
+    """[(setting, xfconf type, value)] of a look's panel (engine.xfce_layout()), but for the plugins it holds."""
+    out = [("position", "string", f"p={p['position']};x=0;y=0"),
+           ("length", "uint", p["length"]),
+           ("length-adjust", "bool", p["length"] != 100),
+           ("position-locked", "bool", True),
+           ("mode", "uint", 1 if p["vertical"] else 0),
+           ("size", "uint", p["size"]),
+           ("icon-size", "uint", p["icon"]),
+           ("autohide-behavior", "uint", p["autohide"])]
+    if p.get("struts") is False:  # over another bar (the clock in the middle): it takes no room of its own
+        out.append(("disable-struts", "bool", True))
+    if p["background"] == "theme":  # the look's CSS paints the panel window
+        out.append(("background-style", "uint", 0))
+    elif isinstance(p["background"], dict):  # a picture: a bar's strip (engine.xfce_strips)
+        out += [("background-image", "string", p["background"]["image"]), ("background-style", "uint", 2)]
+    else:
+        out += [("background-style", "uint", 1),
+                ("background-rgba", "double", [round(float(v), 4) for v in p["background"]])]
+    return out
+
+
 def write_panels(panels, dock, start=None):
     """The look's panels (engine.xfce_layout()), numbered from 1 in that order, and docklike's settings. Panels are
     written with xfce4-panel stopped and started again (it reads which plugins a panel holds only when it starts),
@@ -1597,26 +1619,10 @@ def write_panels(panels, dock, start=None):
             if restart:
                 reset(PANEL, f"/panels/panel-{n}", recursive=True)
             at = f"/panels/panel-{n}"
-            put(PANEL, f"{at}/position", "string", f"p={p['position']};x=0;y=0")
-            put(PANEL, f"{at}/length", "uint", p["length"])
-            put(PANEL, f"{at}/length-adjust", "bool", p["length"] != 100)
-            put(PANEL, f"{at}/position-locked", "bool", True)
-            put(PANEL, f"{at}/mode", "uint", 1 if p["vertical"] else 0)
-            put(PANEL, f"{at}/size", "uint", p["size"])
-            put(PANEL, f"{at}/icon-size", "uint", p["icon"])
-            put(PANEL, f"{at}/autohide-behavior", "uint", p["autohide"])
-            if p.get("struts") is False:  # over another bar (the clock in the middle): it takes no room of its own
-                put(PANEL, f"{at}/disable-struts", "bool", True)
+            for key, typ, value in panel_settings(p):
+                put(PANEL, f"{at}/{key}", typ, value)
             if n in speeds:
                 put(PANEL, f"{at}/popdown-speed", "uint", int(speeds[n]))
-            if p["background"] == "theme":  # the look's CSS paints the panel window
-                put(PANEL, f"{at}/background-style", "uint", 0)
-            elif isinstance(p["background"], dict):  # a picture: a bar's strip (engine.xfce_strips)
-                put(PANEL, f"{at}/background-image", "string", p["background"]["image"])
-                put(PANEL, f"{at}/background-style", "uint", 2)
-            else:
-                put(PANEL, f"{at}/background-style", "uint", 1)
-                put(PANEL, f"{at}/background-rgba", "double", [round(float(v), 4) for v in p["background"]])
             put(PANEL, f"{at}/plugin-ids", "int", p["plugins"])
             if TRAY in p["plugins"]:
                 # Owner (17/12): the tray's icons were 20 px (CaramOS Xfce's own), Cinnamon's 16 on the same bar
@@ -2054,6 +2060,56 @@ def bars_broken(values=None):
     if not TASKS & set(held) and not NO_TASKS.exists():
         return "no dock", before
     return None, before
+
+
+# CaramOS 1.6.0 and 1.6.0.1 laid a look's bars out in an Xfce beside CaramOS Cinnamon too (parts_here()). The next login
+# gives such an account Xfce's own bars back, once (engine.mend_beside), when they are just what a look of the account's
+# wrote (left_by_look): a person's own change to them is never written over.
+STRUTS = ("enable-struts", "disable-struts")  # the panel turns the look's one into the other
+
+
+def left_by_look(panels, values):
+    """Whether the account's bars are exactly the look's panels (before a strip's picture, engine.xfce_strip_panels) as
+    xfce4-panel left them: without the plugins it does not find, and nothing more. values: xml_channel(PANEL)."""
+    if values.get("/panels") != [str(n) for n in range(1, len(panels) + 1)]:
+        return False
+    types, defaults, seen = plugin_types(values), xml_defaults(PANEL), {"/panels", "/panels/dark-mode"}
+    for n, p in enumerate(panels, start=1):
+        at = f"/panels/panel-{n}"
+        there = [str(i) for i in p["plugins"] if (PLUGINS / f"{types.get(i)}.desktop").is_file()]
+        if values.get(f"{at}/plugin-ids", []) != there:
+            return False
+        want = {key: value for key, _, value in panel_settings(p) if key not in STRUTS}
+        if p["length"] == 100 and STRIP_PICTURE.fullmatch(pathlib.PurePath(
+                str(values.get(f"{at}/background-image"))).name):  # only a look makes a picture of that name
+            want = {key: value for key, value in want.items() if not key.startswith("background-")}
+            want.update({"background-image": values[f"{at}/background-image"], "background-style": 2})
+        if any(not same_value(values.get(f"{at}/{key}"), value) for key, value in want.items()):
+            return False
+        seen.update(f"{at}/{key}" for key in (*want, *STRUTS, "plugin-ids", "popdown-speed"))
+    return all(prop in seen or value == defaults.get(prop) for prop, value in values.items()
+               if prop.startswith("/panels"))
+
+
+def same_value(now, value):
+    """Whether a value read from xfconf's files is this one."""
+    if isinstance(value, list):
+        return isinstance(now, list) and [float(v) for v in now] == value
+    return now == fmt(value)
+
+
+def bars_of_xfce():
+    """Xfce's own bars again, before xfce4-panel starts: the system's defaults, or its default.xml where there are none
+    (it asks for the version of the settings, configver). What else a look wrote into the plugins goes too."""
+    reset(PANEL, "/panels", recursive=True)
+    reset(PANEL, "/configver")
+    for i in own_plugins():
+        reset(PANEL, f"/plugins/plugin-{i}", recursive=True)
+    reset(PANEL, f"/plugins/plugin-{TRAY}/icon-size")
+    reset(PANEL, f"{WHISKER}/button-icon")
+    if not whisker_back():
+        reset(PANEL, f"{WHISKER}/view-mode")
+    menu_order(False)
 
 
 def put_bars_back(before):

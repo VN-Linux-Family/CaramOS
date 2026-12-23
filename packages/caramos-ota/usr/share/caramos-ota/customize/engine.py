@@ -4135,7 +4135,8 @@ def beside_words():
 
 
 # The commands that change no desktop, and `system`'s that an administrator runs for the whole computer.
-ANYWHERE = {"-h", "--help", "list", "css", "export"}
+# refresh() looks for itself.
+ANYWHERE = {"-h", "--help", "list", "css", "export", "refresh"}
 
 
 def not_here(argv):
@@ -5396,12 +5397,42 @@ def heights_again():
     apply.HEIGHTS_SEEN.touch()
 
 
+def mend_beside():
+    """Before an Xfce that is not CaramOS's own starts (xfce_beside()): Xfce's own bars again where 1.6.0 or 1.6.0.1 laid
+    out a look's, which had no Start button, tray or clock there. Looked at once: only bars that are just what a look
+    this account had wrote (xfce.left_by_look), the one in use or those before it (Cinnamon has the same)."""
+    import xfce
+    if not xfce.PANELS_MARK.exists():
+        return
+    try:
+        mods, now = load_modules(), xfce.xml_channel(xfce.PANEL)
+        for file in (ACTIVE, *reversed(history())):
+            try:
+                a = json.loads(file.read_text(encoding="utf-8"))
+                if a.get("restore"):
+                    continue
+                sel = resolve(mods, a["modules"], a["variant"])
+                near = legacy_sel(mods, sel, a["variant"])
+                panels = xfce_fitted(xfce_layout(mods, near, a.get("pins"), xfce_trays(mods, sel)), near, a.get("pins"))
+            except Exception:  # a broken record, or a part this version no longer has
+                continue
+            if xfce.left_by_look(panels, now):
+                xfce.bars_of_xfce()
+                break
+    finally:
+        xfce.PANELS_MARK.unlink(missing_ok=True)
+
+
 def refresh():
     """At login, after an update changed what the look is made from (caramos-ota, before Cinnamon starts): the applet
     copies and the stylesheets again, from the code installed now, so fixes reach looks applied before. Changes no
     setting, but for those that a purge set aside and, once, the heights of a look's bars that Cinnamon wrote over
-    (heights_again()), and talks to no running desktop. Prints what it had to drop."""
+    (heights_again()), and talks to no running desktop. Prints what it had to drop. In an Xfce that is not CaramOS's own
+    it only mends (mend_beside()): the rest waits for the account's next Cinnamon login."""
     import apply
+    if xfce_beside():
+        mend_beside()
+        return
     if desktop() == "xfce":
         import xfce
         try:

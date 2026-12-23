@@ -14,14 +14,19 @@ UID_GID := $(shell id -u):$(shell id -g)
 DESKTOP_TESTS := $(abspath $(CURDIR)/../caramos-desktop/tests)
 
 # What the conversion of a whole computer installs (tests/whole.py): the packages of this checkout, stamped as
-# pr-checks.yml stamps them. Built by caramos-desktop, unless both variables are given (absolute paths).
+# pr-checks.yml stamps them. Built by caramos-desktop into build/desktop-debs here (its own dist/ stays as it is), unless
+# both variables are given (absolute paths).
 DESKTOP := $(abspath $(CURDIR)/../caramos-desktop)
+DESKTOP_DEBS := $(CURDIR)/$(BUILD)/desktop-debs
 WHOLE_DEBS = export CARAMOS_CONVERT_DEB='$(CURDIR)/$(DEB)' PYTHONPATH='$(CURDIR)/src:$(DESKTOP_TESTS)'; \
   if [ -z "$${CARAMOS_DESKTOP_DEBS:-}" ] || [ -z "$${CARAMOS_OTA_DEB:-}" ]; then \
-    env -u CARAMOS_OTA_DEB $(MAKE) -C '$(DESKTOP)' test-debs; \
-    export CARAMOS_DESKTOP_DEBS='$(DESKTOP)/dist'; \
-    CARAMOS_OTA_DEB=$$(printf '%s\n' '$(DESKTOP)'/dist/ota/caramos-ota_*_all.deb); export CARAMOS_OTA_DEB; \
+    env -u CARAMOS_OTA_DEB $(MAKE) -C '$(DESKTOP)' test-debs TEST_DEBS_DIR='$(DESKTOP_DEBS)'; \
+    export CARAMOS_DESKTOP_DEBS='$(DESKTOP_DEBS)'; \
+    CARAMOS_OTA_DEB=$$(printf '%s\n' '$(DESKTOP_DEBS)'/ota/caramos-ota_*_all.deb); export CARAMOS_OTA_DEB; \
   fi
+# One test file may run this long before tools/run_tests.py ends it and names it: well below the 20 minutes of the job
+# `convert` in pr-checks.yml, which would end it from outside, with a log that names nothing.
+TEST_FILE_TIMEOUT ?= 900
 
 .PHONY: help tree test-deb test test-cuts deb clean
 
@@ -46,7 +51,7 @@ test-deb: tree
 	cd '$(TREE)' && dpkg-checkbuilddeps && DEB_RULES_REQUIRES_ROOT=no debian/rules binary
 
 test: test-deb
-	$(WHOLE_DEBS); python3 -B '$(DESKTOP)/tools/run_tests.py'
+	$(WHOLE_DEBS); python3 -B '$(DESKTOP)/tools/run_tests.py' --file-timeout $(TEST_FILE_TIMEOUT)
 
 # Not run for every pull request: .github/workflows/convert-cuts.yml.
 test-cuts: test-deb

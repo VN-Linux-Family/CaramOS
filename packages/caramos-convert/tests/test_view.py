@@ -4,11 +4,14 @@ leaves alone, what it says of the person's own sources (design 4.6; TC-CONV-06, 
 from __future__ import annotations
 
 import contextlib
+import hashlib
+import io
 import logging
 import os
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import unittest
@@ -630,6 +633,44 @@ class SimulationTests(ViewCase):
         output = subprocess.run(command, env=view.environment(), capture_output=True, text=True, check=True).stdout
         self.assertRegex(output, r"(?m)^Inst mint-meta-cinnamon \[1\] \(2 ")
         self.assertNotRegex(output, r"(?m)^Remv ")
+
+
+class ConffileArchiveTests(unittest.TestCase):
+    """View.without_checksum looks into the .deb of the installed version for a configuration file of other bytes."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-convert-archive-")))
+        (self.tmp / "work/archives").mkdir(parents=True)
+        (self.tmp / "work/archives/mint-info_2_all.deb").write_bytes(b"")
+        # The tar of that .deb: the configuration file first, as dpkg-deb has /etc before /usr, then much more.
+        stream = io.BytesIO()
+        with tarfile.open(fileobj=stream, mode="w") as tar:
+            for name, data in (("./etc/linuxmint/info", b"package\n"), ("./usr/share/big", bytes(4 << 20))):
+                member = tarfile.TarInfo(name)
+                member.size = len(data)
+                tar.addfile(member, io.BytesIO(data))
+        (self.tmp / "fsys.tar").write_bytes(stream.getvalue())
+        bin_folder = self.tmp / "bin"
+        bin_folder.mkdir()
+        # Writes down when its whole output was read: a pipe holds far less than the 4 MiB.
+        (bin_folder / "dpkg-deb").write_text(f"#!/bin/sh\ncat '{self.tmp}/fsys.tar' && : > '{self.tmp}/read-to-the-end'\n",
+                                             encoding="utf-8")
+        (bin_folder / "dpkg-deb").chmod(0o755)
+        self.enterContext(unittest.mock.patch.dict(os.environ, {"PATH": f"{bin_folder}:{os.environ['PATH']}"}))
+        self.view = View(self.tmp / "root", self.tmp / "work")
+
+    def has(self, data: bytes) -> bool:
+        files = {"/etc/linuxmint/info": hashlib.md5(data).hexdigest()}
+        return self.view._has_file_of("mint-info", {"mint-info": "2"}, files)
+
+    def test_the_package_file(self) -> None:
+        self.assertTrue(self.has(b"package\n"))
+
+    def test_a_persons_file_stops_after_the_paths(self) -> None:
+        """The usual case, a person's change: once each path has been seen the rest of the archive is not read. 19.6 s
+        against 0.003 s for a .deb of 146 MB."""
+        self.assertFalse(self.has(b"person\n"))
+        self.assertFalse((self.tmp / "read-to-the-end").exists())
 
 
 if __name__ == "__main__":

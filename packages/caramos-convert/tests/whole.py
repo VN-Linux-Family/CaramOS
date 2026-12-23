@@ -96,13 +96,18 @@ DPKG = """\
 #!/bin/sh
 # dpkg in the fake root. Below apt it is in apt's fakeroot already. When a failure point (QA_KILL_AT) or strace
 # (QA_KILL_RENAME) has killed it, the power goes out for the whole computer: the engine and everything it started.
+# QA_KILL_RENAME="--configure 2 15": the 15th rename of the second call that configures. Each call of a kind has its number
+# and an output of strace of its own.
 trace=
 for word in "$@"; do
     case $word in
         --unpack | --configure | --purge)
-            [ -z "${QA_KILL_RENAME:-}" ] || trace="strace -qq -o $QA_COMPUTER/renames$word -e trace=rename,renameat,renameat2"
-            [ "${QA_KILL_RENAME% *}" != "$word" ] ||
-                trace="$trace -e inject=rename,renameat,renameat2:signal=KILL:when=${QA_KILL_RENAME#* }"
+            [ -n "${QA_KILL_RENAME:-}" ] || break
+            call=$(( $(cat "$QA_COMPUTER/calls$word" 2>/dev/null || echo 0) + 1 ))
+            echo "$call" > "$QA_COMPUTER/calls$word"
+            trace="strace -qq -o $QA_COMPUTER/renames$word.$call -e trace=rename,renameat,renameat2"
+            [ "${QA_KILL_RENAME% *}" != "$word $call" ] ||
+                trace="$trace -e inject=rename,renameat,renameat2:signal=KILL:when=${QA_KILL_RENAME##* }"
             break ;;
     esac
 done
@@ -418,7 +423,7 @@ class Whole(EngineComputer):
     def start(self, *argv: str, cut_at: str = "", kill_at: int | None = None, kill_rename: str = "",
               **how: object) -> int:
         """An engine in a process and a process group of its own: its number. `kill_at`: QA_KILL_AT. `kill_rename`:
-        QA_KILL_RENAME, `--unpack 57` is the 57th time that dpkg itself renames a file while it unpacks."""
+        QA_KILL_RENAME, `--unpack 2 57` is the 57th time that dpkg itself renames a file in its second call that unpacks."""
         child = os.fork()
         if child == 0:
             status = 99
@@ -477,8 +482,8 @@ class Whole(EngineComputer):
         return int(path.read_text(encoding="ascii")) if path.exists() else 0
 
     def renames(self) -> dict[str, int]:
-        """How many files dpkg itself renamed in the last call of each kind, of a run with `kill_rename`."""
-        return {path.name.removeprefix("renames"):
+        """How many files dpkg itself renamed in each of its calls, of a run with `kill_rename`: `--configure 2` -> 27."""
+        return {path.name.removeprefix("renames").replace(".", " "):
                 sum(line.startswith("rename") for line in path.read_text(encoding="utf-8").splitlines())
                 for path in self.base.glob("renames--*")}
 
@@ -523,9 +528,13 @@ class Whole(EngineComputer):
 
     def end_state(self) -> dict[str, object]:
         """What a conversion leaves, without what is another one in every run: the times, the id of the conversion, the
-        log, the cache, the lists, a counter of the tests."""
-        left_out = ("tmp/", "var/log/", CACHE, "var/lib/apt/lists/", "var/cache/apt/", "var/lib/dpkg/", "run/",
-                    "etc/apt/apt.conf.d/99test")
+        log, the cache, the lists, a counter of the tests. Of dpkg's own folder everything counts but its locks, the
+        copies of its files before their last write, and what it has yet to take in (updates/), which the next call of
+        dpkg does: status and diversions on their own, the rest as files (info/, alternatives/, triggers/, statoverride)."""
+        dpkg = "var/lib/dpkg/"
+        left_out = ("tmp/", "var/log/", CACHE, "var/lib/apt/lists/", "var/cache/apt/", "run/", "etc/apt/apt.conf.d/99test",
+                    *(dpkg + name for name in ("status", "diversions", "lock", "triggers/Lock", "updates/", "available",
+                                                "statoverride-old", "tmp.ci", "reassemble")))
         files = {}
         for name, (mode, _, content) in cuts.tree(self.root, *left_out).items():
             if name == ACCOUNTS and isinstance(content, bytes):
@@ -537,6 +546,9 @@ class Whole(EngineComputer):
             elif name == FLAG:
                 # Only whether it is there counts; caramos-settings-common writes a word into it, caramos-convert none.
                 content = b""
+            elif name.startswith("var/lib/dpkg/triggers/") and isinstance(content, bytes):
+                # A set of interests in files and names: dpkg writes them in the order in which their packages came.
+                content = b"\n".join(sorted(content.splitlines()))
             elif name.startswith("var/lib/apt/extended_states") and isinstance(content, bytes):
                 # apt adds each package at the end, so the order tells in how many calls they came.
                 content = b"\n\n".join(sorted(stanza.strip() for stanza in content.split(b"\n\n") if stanza.strip()))
@@ -556,7 +568,7 @@ def differences(one: dict, other: dict) -> list[str]:
         a, b = one["files"].get(name), other["files"].get(name)
         if a != b:
             found.append(f"{name}: {'missing' if a is None else a[0]} / {'missing' if b is None else b[0]}"
-                         + (" (content)" if a and b and a[0] == b[0] else ""))
+                         + (" (content)" if a and b and a[0] == b[0] else "") + _lines(a, b))
     a, b = ({stanza.splitlines()[0]: stanza.splitlines() for stanza in state["status"]} for state in (one, other))
     for package in sorted(set(a) | set(b)):
         before, after = a.get(package, []), b.get(package, [])
@@ -566,6 +578,15 @@ def differences(one: dict, other: dict) -> list[str]:
     if one["diversions"] != other["diversions"]:
         found.append("diversions differ")
     return found
+
+
+def _lines(one: tuple | None, other: tuple | None) -> str:
+    """Of a short text file with other content: the lines that only one of the two has."""
+    if not (one and other and isinstance(one[1], bytes) and isinstance(other[1], bytes)) or len(one[1] + other[1]) > 8192:
+        return ""
+    a, b = (entry[1].decode(errors="replace").splitlines() for entry in (one, other))
+    lines = [f"-{line}" for line in a if line not in b] + [f"+{line}" for line in b if line not in a]
+    return f": {' '.join(lines[:6]) or 'the order of the lines'}"
 
 
 def fresh_folder(cleanup: Callable[..., object], prefix: str) -> Path:

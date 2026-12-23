@@ -3,18 +3,20 @@ computers of whole.py.
 
 Three sweeps. CARAMOS_CONVERT_CUT ends the engine before each of its own writes (caramos_convert/cut.py). QA_KILL_AT ends
 dpkg, and the engine with it, before each counted command of the maintainer scripts (fakepkg.failpoints), and
-QA_KILL_RENAME in the middle of dpkg's own work, where it renames a file. After each cut
+QA_KILL_RENAME in the middle of dpkg's own work, where it renames a file, in each of its calls. After each cut
 the network is gone, somebody logs in, and the computer starts until the engine is through with it. What it is then is
 compared with the same computer without a cut.
 
-`make test` cuts once at every name of cut.POINTS and at a few commands of the scripts. $CARAMOS_SWEEPS=all
-(`make test-cuts`, convert-cuts.yml) cuts at every point of every scenario, each time the engine comes to it, at every
-command, at every renamed file while dpkg configures and purges, and at some of the thousands while it unpacks.
+`make test` cuts once at every name of cut.POINTS, at a few commands of the scripts, and once in the largest call of each
+kind of dpkg. $CARAMOS_SWEEPS=all (`make test-cuts`, convert-cuts.yml) cuts at every point of every scenario, each time the
+engine comes to it, at every command, at every renamed file of every call of dpkg that configures or purges, and at some
+of the thousands of each call that unpacks.
 $CARAMOS_SWEEPS_PART=2/4 makes the second of four equal parts of them, so that four computers can share the work.
 """
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import functools
 import multiprocessing
@@ -22,7 +24,12 @@ import os
 import re
 import shutil
 import signal
+import sys
+import time
+import traceback
+import types
 import unittest
+import unittest.mock
 from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -45,6 +52,10 @@ NEVER = 10**6
 # How the runner may answer while the packages can be half there, or before the restart: with None nothing of it is there.
 WAITS = ("wait", None)
 TEMPLATE, UNCUT = "template", "uncut"
+# Seconds one cut may take with all its starts, many times what it takes on GitHub's runners. A cut that hangs is named,
+# with where it hung, instead of holding its part until the job's limit ends it without a word (a part of the first
+# run on GitHub, 23/12).
+TRY_LIMIT = 900
 
 
 # -- the computers ------------------------------------------------------------------------------------------------------
@@ -70,6 +81,20 @@ def fails_once(base: Path) -> Whole:
     folder.mkdir()
     deb = make_deb(folder, "fcitx5", {"/usr/share/qa/fcitx5": "fcitx5 1\n"}, postinst=script)
     computer.machine.repositories[UBUNTU].add("fcitx5", deb=deb)
+    computer.machine.publish()
+    return computer
+
+
+def broken_app(base: Path) -> Whole:
+    """An app that CaramOS recommends, whose script always fails. After two tries of everything together the engine takes
+    it out again, because the list of what this conversion brings (install.TO_COME, in the private cache) names it, and
+    converts without it (journal.left_out). A cut on that way finds the list after the restart."""
+    computer = smooth(base)
+    script = '#!/bin/sh\nif [ "$1" = configure ]; then echo "flameshot cannot start" >&2; exit 1; fi\n'
+    folder = base / "made"
+    folder.mkdir()
+    deb = make_deb(folder, "flameshot", {"/usr/share/qa/flameshot": "flameshot 1\n"}, postinst=script)
+    computer.machine.repositories[UBUNTU].add("flameshot", deb=deb)
     computer.machine.publish()
     return computer
 
@@ -111,6 +136,7 @@ SCENARIOS = {
     "at the start": Scenario(smooth, before="before-apt"),
     "at the start, all but the end": Scenario(smooth, before="journal-removed"),
     "fails once": Scenario(fails_once),
+    "a broken app": Scenario(broken_app),
     "caramos-ota removed": Scenario(ota_removed),
     "refuses CaramOS": Scenario(functools.partial(refuses, "caramos-ota", smooth), "undone"),
     "refuses 22.3": Scenario(functools.partial(refuses, "mint-info-xfce", older), "undone"),
@@ -143,7 +169,7 @@ def prepare(folder: Path, name: str) -> dict:
     if scenario.code != "converted":
         uncut.window({"offer": [STARTED], f"result:{scenario.code}": ["close"]})
         computer.window({"offer": [STARTED], f"result:{scenario.code}": ["close"]})
-    uncut.wait(uncut.start(*argv, kill_at=NEVER, kill_rename=f"--none {NEVER}"))
+    uncut.wait(uncut.start(*argv, kill_at=NEVER, kill_rename=f"--none 1 {NEVER}"))
     # At the start there is no window, so no result.
     ended = "converted" if scenario.before and uncut.journal() is None and uncut.reboots() else "not through"
     if not scenario.before:
@@ -182,8 +208,35 @@ def as_before(before: dict, after: dict) -> list[str]:
     return differences(before, after)
 
 
+class TooLong(Exception):
+    pass
+
+
+def _too_long(*_: object) -> None:
+    raise TooLong
+
+
 def try_cut(folder: Path, name: str, given: dict, where: str | int) -> dict:
-    """Cut there, and go on until the computer is through: what was wrong, in words."""
+    """Cut there, and go on until the computer is through: what was wrong, in words. At most TRY_LIMIT seconds."""
+    previous = signal.signal(signal.SIGALRM, _too_long)
+    signal.alarm(TRY_LIMIT)
+    try:
+        return _try_cut(folder, name, given, where)
+    except TooLong:
+        hung = "".join(traceback.format_exc().splitlines(keepends=True)[-12:])
+        base = (folder_of(folder, name) / re.sub("[ :]", "-", str(where))).resolve()
+        # The engine, a fork in a process group of its own, and what it started.
+        with contextlib.suppress(OSError, ValueError):
+            os.killpg(int((base / "engine").read_text(encoding="ascii")), signal.SIGKILL)
+        Whole.end_leftovers(types.SimpleNamespace(base=base))
+        return {"scenario": name, "where": where, "killed": False, "stage": "?",
+                "wrong": [f"end: not through after {TRY_LIMIT} s:\n{hung}"]}
+    finally:
+        signal.alarm(0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+def _try_cut(folder: Path, name: str, given: dict, where: str | int) -> dict:
     cuts.quiet(lambda *_: None)
     scenario, wrong = SCENARIOS[name], []
     computer = given["computer"].twin(folder_of(folder, name) / re.sub("[ :]", "-", str(where)))
@@ -220,13 +273,18 @@ def try_cut(folder: Path, name: str, given: dict, where: str | int) -> dict:
     if made != restarts:
         wrong.append(f"end: {made} restarts by us, not {restarts}")
     if outcome == "converted":
-        wrong += [f"end: {line}" for line in finish.what_is_missing(computer.edition, computer.root)]
+        # Also after a cut right before the purge, which nothing of ours would come back to.
+        downloads = sorted(path.name for path in (computer.root / CACHE).rglob("*.deb"))
+        if downloads:
+            wrong.append(f"end: the downloads stay: {' '.join(downloads[:5])}")
         if not restarts:
-            # Whoever calls dpkg next: it takes what it had written into updates/ before the cut into its status. A package
-            # that is still there can be purged.
+            # Whoever calls dpkg next: it takes what it had written into updates/ before the cut into its status. The
+            # package itself may stay after a cut before or in its own purge, half-installed then (the brief allows it to
+            # stay); purged, the rest compares.
             done = computer.dpkg(*(("--purge", CONVERT) if CONVERT in computer.states() else ("--configure", "-a")))
             if done.returncode:
                 wrong.append(f"end: dpkg afterwards: {done.stderr}")
+        wrong += [f"end: {line}" for line in finish.what_is_missing(computer.edition, computer.root)]
     compare = differences if outcome else as_before
     wrong += [f"end: {line}" for line in compare(end, computer.end_state())]
     actions = [computer.login()["action"] for _ in range(2)]
@@ -238,13 +296,24 @@ def try_cut(folder: Path, name: str, given: dict, where: str | int) -> dict:
 
 
 def renames(call: str, count: int) -> list[int]:
-    """Which of the files that dpkg renames in a call. The first hundred also reach the first unpack of a Mint that goes to
-    22.3 first, which is a small one."""
+    """Which of the files that dpkg renames in a call (`--unpack 2`)."""
     if not ALL:
         return [count // 2 + 1]
-    if call != "--unpack":
+    if not call.startswith("--unpack "):
         return list(range(1, count + 1))
-    return sorted({*range(1, 100, 9), *range(100, count + 1, max(1, count // 40))})
+    return sorted(number for number in {*range(1, 100, 9), *range(100, count + 1, max(1, count // 40))} if number <= count)
+
+
+def calls(renamed: dict[str, int]) -> dict[str, int]:
+    """The calls of dpkg whose renames are cut: all of them, or without $CARAMOS_SWEEPS the largest of each kind."""
+    if ALL:
+        return renamed
+    largest: dict[str, str] = {}
+    for call, count in renamed.items():
+        kind = call.partition(" ")[0]
+        if count > renamed.get(largest.get(kind, ""), -1):
+            largest[kind] = call
+    return {call: renamed[call] for call in largest.values()}
 
 
 def chosen(prepared: dict[str, dict]) -> list[tuple[str, str | int]]:
@@ -263,7 +332,7 @@ def chosen(prepared: dict[str, dict]) -> list[tuple[str, str | int]]:
         if SCENARIOS[name].kills:
             some = range(1, count + 1) if ALL else sorted({1, count // 3, count * 2 // 3, count})
             found += [(name, number) for number in some]
-            for call, renamed in given["renames"].items():
+            for call, renamed in calls(given["renames"]).items():
                 found += [(name, f"{call} {number}") for number in renames(call, renamed)]
     return found
 
@@ -305,6 +374,14 @@ class CutTests(unittest.TestCase):
         if PARTS == 1:
             self.assertEqual({found["stage"] for found in self.found if isinstance(found["where"], int)},
                              {"mint", "caramos", "finish"})
+        # Each call of dpkg counts its own renames: from 22.1 it configures three times, and unpacks twice.
+        renamed = self.prepared["22.1"]["renames"]
+        self.assertGreater(sum(call.startswith("--configure ") for call in renamed), 1, renamed)
+        if ALL:
+            cut_calls = {(name, where.rpartition(" ")[0]) for name, where in self.chosen
+                         if isinstance(where, str) and where.startswith("--")}
+            self.assertEqual(cut_calls, {(name, call) for name, given in self.prepared.items() if SCENARIOS[name].kills
+                                         for call, count in given["renames"].items() if count})
 
     def test_every_cut_finishes_offline(self) -> None:
         """TC-CONV-09, Review Focus 5: files and dpkg's status as without a cut, and exactly one restart by us, or none when
@@ -315,6 +392,21 @@ class CutTests(unittest.TestCase):
         """Review Focus 1: the account waits, without a stamp, until the journal and the mark in /run are gone. Then it is
         converted once."""
         self.assert_nothing_wrong("login: ")
+
+
+class LimitTests(unittest.TestCase):
+    def test_a_cut_that_hangs_is_named(self) -> None:
+        def hangs(*_: object) -> dict:
+            time.sleep(30)
+            return {}
+
+        folder = fresh_folder(self.addCleanup, "caramos-convert-cuts-")
+        with unittest.mock.patch.object(sys.modules[__name__], "_try_cut", hangs), \
+                unittest.mock.patch.object(sys.modules[__name__], "TRY_LIMIT", 1):
+            found = try_cut(folder, "22.3", {}, "journal:1")
+        self.assertEqual((found["scenario"], found["where"], found["killed"]), ("22.3", "journal:1", False))
+        self.assertIn("not through after 1 s", found["wrong"][0])
+        self.assertIn("in hangs", found["wrong"][0])
 
 
 class NothingUnpackedTests(unittest.TestCase):

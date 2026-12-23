@@ -6,8 +6,10 @@ control file and its list of configuration files, so caramos-package-helper and 
 real ones and belong to caramos-ota in dpkg's database. Only the scripts differ:
 
 - no preinst and no prerm;
-- a postinst that makes `$DPKG_ROOT/var/lib/caramos-ota` and leaves the flag for dconf there (D-FLAG), as the real one does
-  and nothing else of it;
+- a postinst that makes `$DPKG_ROOT/var/lib/caramos-ota`, as the real one does, and leaves the flag for dconf there (D-FLAG
+  of the plan), which the real one does not: that flag comes from caramos-settings-common's 30-defaults.postinst and from
+  the engine (finish.py). So the flag that test_whole.py looks for after a conversion is there through this stand-in
+  alone; only the sweeps of test_cuts.py, whose next start takes the flag away, test the engine's own;
 - the real postrm, whose `purge` works through `$DPKG_ROOT`. Its `systemctl daemon-reload` reaches whatever `systemctl`
   is first in PATH: the tests put a stand-in there;
 - no triggers: those of the real package start its postinst for work on `/`.

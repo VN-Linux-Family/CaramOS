@@ -404,19 +404,29 @@ class View:
         return found
 
     def _has_file_of(self, name: str, versions: dict[str, str], files: dict[str, str]) -> bool:
-        """Whether one of the files, each with its checksum, is as the installed version of the package brings it."""
+        """Whether one of the files, each with its checksum, is as the installed version of the package brings it. The
+        archive is read only until each of them was seen: a person's own change, the usual case, matches none, and the rest
+        of a large .deb would take seconds."""
         package = self.work / "archives" / f"{name}_{versions.get(name, '').replace(':', '%3a')}"
         for archive in package.parent.glob(f"{glob.escape(package.name)}_*.deb"):
             with subprocess.Popen(["dpkg-deb", "--fsys-tarfile", str(archive)], stdin=subprocess.DEVNULL,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as process:
                 try:
+                    unseen = set(files)
                     with tarfile.open(fileobj=process.stdout, mode="r|") as members:
                         for member in members:
-                            wanted = files.get("/" + member.name.removeprefix("./"))
+                            path = "/" + member.name.removeprefix("./")
+                            wanted = files.get(path)
                             if wanted and member.isfile() and _digest(members.extractfile(member)) == wanted:
                                 return True
+                            unseen.discard(path)
+                            if not unseen:
+                                break
                 except tarfile.TarError as error:
                     log.warning("%s cannot be read: %s", archive.name, error)
+                finally:
+                    # dpkg-deb and its decompressor would otherwise write on into a pipe that nobody reads.
+                    process.kill()
         return False
 
     def check(self) -> str:

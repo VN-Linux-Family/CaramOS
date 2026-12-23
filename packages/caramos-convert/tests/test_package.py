@@ -25,6 +25,7 @@ SUPPORT = PACKAGE_DIR / "support/support.sh"
 DEB_VARIABLE = "CARAMOS_CONVERT_DEB"
 NAME = "caramos-convert"
 UNIT = "caramos-convert.service"
+AUTOSTART = "/etc/xdg/autostart/caramos-convert-autostart.desktop"
 JOURNAL = "/var/lib/caramos/converting"
 STATUS_JSON = "/run/caramos-convert/status.json"
 ASKED_BY = "/run/caramos-convert/asked-by"
@@ -217,7 +218,8 @@ class InstallTests(PackageCase):
                 database = {path for path in new if path.startswith(f"/var/lib/dpkg/info/{NAME}.")}
                 self.assertEqual(new - database, set(self.files()))
                 self.assertLessEqual(new - database, set(listed))
-                self.assertEqual([path for path in new if path.startswith("/etc/")], [])
+                # The one file in /etc is the reminder at login (Task 3): no source, no key, nothing of apt's.
+                self.assertEqual([path for path in new if path.startswith("/etc/")], [AUTOSTART])
 
     def test_files_of_the_package(self) -> None:
         folder = "/usr/share/caramos-convert/apt/"
@@ -229,6 +231,11 @@ class InstallTests(PackageCase):
                                              "fcitx5-lotus.list", "fcitx5-lotus.gpg")),
                 "/usr/lib/caramos-convert/engine",
                 "/usr/lib/caramos-convert/support.sh",
+                "/usr/lib/caramos-convert/window",
+                "/usr/bin/caramos-convert",
+                "/usr/share/applications/caramos-convert.desktop",
+                "/usr/share/polkit-1/actions/com.caramos.convert.policy",
+                AUTOSTART,
                 *(f"/usr/lib/python3/dist-packages/caramos_convert/{path.name}"
                   for path in (PACKAGE_DIR / "src/caramos_convert").glob("*.py")),
                 f"/usr/lib/systemd/system/{UNIT}",

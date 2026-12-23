@@ -30,6 +30,9 @@ refused for every other upload. The checks, T: test PPA, M: main PPA (the table 
   10  T    an unstamped package already on the test PPA at this version: "already there" when unchanged, else refused
   11  T M  caramos-desktop: the daily check of the Cinnamon patches is green, younger than 24 hours and newer than
            HEAD, and no issue of it is open; --known-patch-issue is the one way round, for an issue typed by its number
+  12    M  a rebuild (-0caramos2 and up) of caramos-desktop or caramos-ota: the folder is that of the release's tag but
+           for debian/changelog, TOOL_VERSION in caramos-ota's constants.py, and caramos-desktop's adoption tables.
+           Machines take it without a new number
 
 GitHub is read without a login (60 requests an hour), so every address is asked once per run. Run with python3 -I;
 standard library only. The tests replace World: tests/test_upload.py.
@@ -78,6 +81,12 @@ UPSTREAM_TILDE = ("opensc", "printer-driver-captdriver")
 OTA_CHANGELOG = "packages/caramos-ota/debian/changelog"
 DESKTOP_CHANGELOG = "packages/caramos-desktop/debian/changelog"
 PACKAGE_LIST = "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"
+OTA_CONSTANTS = "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py"
+# What tools/build/adoption/adoption_tables.py --write makes in caramos-desktop. The tables of a release come into main
+# right after its tag, and without them `tools/qa tests` is red on every commit after it: a rebuild has to have them.
+# They are nobody's work by hand: `tools/qa tests` and `tables` (check 4) prove them.
+TABLES = frozenset(f"packages/caramos-desktop/data/{name}"
+                   for name in ("adoption-inputs.json", "known-checksums.tsv", "old-defaults.json"))
 TEST_BRANCHES = ("caramos-1.7-packages", "main")
 MAIN_BRANCH = "main"
 
@@ -168,10 +177,11 @@ class Refusal(NamedTuple):
     text: str
 
 
-def _github_get(path: str, *, sleep: Callable[[float], None] = time.sleep) -> object:
-    """One anonymous GET of the CaramOS repository's API; None for 404. No redirect is followed."""
+def _github_get(path: str, *, base: str = GITHUB, sleep: Callable[[float], None] = time.sleep) -> object:
+    """One anonymous GET of the CaramOS repository's API (or another one's, `base`); None for 404. No redirect is
+    followed."""
 
-    url = GITHUB + path
+    url = base + path
     problem = ""
     for attempt in range(TRIES):
         request = urllib.request.Request(url, headers={
@@ -529,6 +539,13 @@ def source_changed(world: World, folder: str, a: str, b: str) -> list[str]:
                 continue
         changed.append(path)
     return changed
+
+
+def _next_hotfix(release: str) -> str:
+    """1.7.0 -> 1.7.0.1, 1.7.0.1 -> 1.7.0.2"""
+
+    numbers = release.split(".")
+    return ".".join(numbers + ["1"] if len(numbers) < 4 else [*numbers[:-1], str(int(numbers[-1]) + 1)])
 
 
 def _tail(output: str, lines: int = 40) -> str:
@@ -1010,6 +1027,44 @@ class _Checks:
         except NotConfirmed as error:
             self.refuse(11, f"--known-patch-issue {known} not confirmed: {error}")
 
+    # ---- 12 ----
+    def check_rebuild(self) -> None:
+        job = self.job
+        match = REVISION_RE.match(job.version)
+        if not self.main or not self.stamped or not match or int(match["k"]) < 2:
+            return
+        release = match["release"]
+        tags = {tag: commit for tag in (f"v{release}", f"ota-{release}") if (commit := self.tag_commit(tag))}
+        if len(set(tags.values())) != 1:
+            why = "no tag" if not tags else "two tags on two commits"
+            self.refuse(12, f"{job.version} is a rebuild, but release {release} has {why} (v{release}, ota-{release}) "
+                            "on GitHub: nobody can say what it may not differ from")
+            return
+        tag, commit = next(iter(tags.items()))
+        if not self.in_clone(commit):
+            self.refuse(12, f"the commit {commit} of {tag} is not in this clone: git fetch origin {commit}")
+            return
+        base = f"packages/{job.folder}/"
+        names = self.world.git("diff", "--name-only", "--no-renames", commit, job.commit, "--", base).splitlines()
+        other = [name for name in names if name != base + "debian/changelog" and name not in TABLES
+                 and not (name == OTA_CONSTANTS and self.only_the_number(commit))]
+        if other:
+            self.refuse(12, f"{job.source} {job.version} is a rebuild, which machines of {release} take without a new "
+                            f"number, but these files differ from {tag}: {', '.join(other)}. A change is a "
+                            f"release of its own, such as {_next_hotfix(release)}")
+
+    def only_the_number(self, commit: str) -> bool:
+        """constants.py differs from that of `commit` in TOOL_VERSION only."""
+
+        texts = []
+        for at in (commit, self.job.commit):
+            try:
+                texts.append(re.sub(r'^TOOL_VERSION = "[^"]*"$', "", self.world.git("show", f"{at}:{OTA_CONSTANTS}"),
+                                    flags=re.MULTILINE))
+            except GitFailed:
+                return False
+        return texts[0] == texts[1]
+
     def run(self) -> None:
         self.check_version()
         _, refusal = self.already()
@@ -1022,6 +1077,7 @@ class _Checks:
         self.check_order()
         self.check_list()
         self.check_tested()
+        self.check_rebuild()
         self.check_patches()  # last: it may ask to type a number
         self.refusals.sort(key=lambda refusal: refusal.check)
 

@@ -3,3 +3,5 @@
 maintainer-script-calls-systemctl [postinst:*]
 # The support check reads dpkg's status file below a folder that the tests give, also from the preinst, and only reads.
 uses-dpkg-database-directly [preinst]
+# The package is there for one conversion and removes itself. `caramos-convert --help` says what the program can do.
+no-manual-page [usr/bin/caramos-convert]

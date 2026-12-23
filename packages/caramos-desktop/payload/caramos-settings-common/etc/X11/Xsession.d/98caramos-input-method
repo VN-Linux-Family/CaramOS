@@ -1,0 +1,62 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS: the input method of an account that was converted from Linux Mint (design 4.3). 97caramos-user-steps, just
+# before, may have converted it in this very login; ~/.config/caramos/input-method then holds one word.
+# caramos: Lotus took over. A line that an earlier input method left in ~/.profile or ~/.xprofile (`export
+# GTK_IM_MODULE=ibus`) is read after CaramOS's values and would win, so they are read again here. Not when one of the
+# two files is newer than the word: then the person changed it since, and it is meant.
+# own: the account goes on with an input method of its own, for another language, or because it could not be converted.
+# From the next login on, CaramOS's file sets nothing. In this one it already did, so its values go and im-config sets
+# the person's own.
+# D-Bus and systemd got the variables from the snippets before this one, so they are told of a change; a name without a
+# value is told as empty, for they cannot forget one.
+# Every login passes here: without that file, or without a change, no process is started. Xsession runs under set -e:
+# nothing here may fail or change $@.
+_caramos_im_file=$HOME/.config/caramos/input-method
+_caramos_im_config=/etc/X11/Xsession.d/70im-config_launch
+_caramos_im_values=/etc/profile.d/caramos-fcitx5.sh
+_caramos_im_now=
+if [ -f "$_caramos_im_file" ] && [ -r "$_caramos_im_file" ]; then
+  read -r _caramos_im_now <"$_caramos_im_file" || :
+fi
+_caramos_im_told=
+case $_caramos_im_now in
+  caramos)
+    if [ -r "$_caramos_im_values" ] && ! [ "$HOME/.profile" -nt "$_caramos_im_file" ] \
+        && ! [ "$HOME/.xprofile" -nt "$_caramos_im_file" ]; then
+      _caramos_im_before="${GTK_IM_MODULE-}|${QT_IM_MODULE-}|${XMODIFIERS-}|${INPUT_METHOD-}|${SDL_IM_MODULE-}"
+      _caramos_im_before="$_caramos_im_before|${GLFW_IM_MODULE-}|${CLUTTER_IM_MODULE-}"
+      . "$_caramos_im_values"
+      _caramos_im_after="${GTK_IM_MODULE-}|${QT_IM_MODULE-}|${XMODIFIERS-}|${INPUT_METHOD-}|${SDL_IM_MODULE-}"
+      _caramos_im_after="$_caramos_im_after|${GLFW_IM_MODULE-}|${CLUTTER_IM_MODULE-}"
+      if [ "$_caramos_im_before" != "$_caramos_im_after" ]; then
+        _caramos_im_told=1
+      fi
+    fi
+    ;;
+  own)
+    if [ -n "${_caramos_im_set:-}" ]; then
+      # A value that is not CaramOS's comes from the person's ~/.profile or ~/.xprofile and stays.
+      [ "${GTK_IM_MODULE-}" != fcitx ] || unset GTK_IM_MODULE
+      [ "${QT_IM_MODULE-}" != fcitx ] || unset QT_IM_MODULE
+      [ "${XMODIFIERS-}" != @im=fcitx ] || unset XMODIFIERS
+      [ "${INPUT_METHOD-}" != fcitx ] || unset INPUT_METHOD
+      [ "${SDL_IM_MODULE-}" != fcitx ] || unset SDL_IM_MODULE
+      [ "${GLFW_IM_MODULE-}" != ibus ] || unset GLFW_IM_MODULE
+      [ "${CLUTTER_IM_MODULE-}" != fcitx ] || unset CLUTTER_IM_MODULE
+      if [ -r "$_caramos_im_config" ]; then
+        # It puts im-launch, which starts the input method, before the session's command. It did so already.
+        _caramos_im_startup=${STARTUP-}
+        . "$_caramos_im_config"
+        STARTUP=$_caramos_im_startup
+      fi
+      _caramos_im_told=1
+    fi
+    ;;
+esac
+if [ -n "$_caramos_im_told" ] && [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+  dbus-update-activation-environment --systemd "GTK_IM_MODULE=${GTK_IM_MODULE-}" "QT_IM_MODULE=${QT_IM_MODULE-}" \
+    "XMODIFIERS=${XMODIFIERS-}" "INPUT_METHOD=${INPUT_METHOD-}" "SDL_IM_MODULE=${SDL_IM_MODULE-}" \
+    "GLFW_IM_MODULE=${GLFW_IM_MODULE-}" "CLUTTER_IM_MODULE=${CLUTTER_IM_MODULE-}" </dev/null >/dev/null 2>&1 || :
+fi
+unset _caramos_im_file _caramos_im_config _caramos_im_values _caramos_im_now _caramos_im_told _caramos_im_before \
+  _caramos_im_after _caramos_im_startup _caramos_im_set

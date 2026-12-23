@@ -1,0 +1,307 @@
+# CaramOS 1.7, phase 2c: what differs between an ISO built from the packages and one built from main the old way
+# (TC-ISO-04), on both editions, and nobody sees on the screen. Rules for single records, grouped by the line of "Golden
+# differences" in plan-phase-2c.md that they belong to; the format is that of tools/qa/README.md, section 5.
+#
+# 2e (plan-phase-2e.md, Task 11) joins this file with golden-allow-2d.txt and its own list for both editions, and with
+# golden-allow-2c-cinnamon.txt for Cinnamon alone and golden-allow-2c-xfce.txt for Xfce alone: what is the same on both ISOs
+# of an edition must not be allowed there.
+#
+# The list comes from a comparison of the 1.6.0 ISOs with Mint's files and the built packages (23/12/2026), so it names
+# what really differs. A rule allows every change of its record, its loss too: tests/test_coverage_2c.py of
+# caramos-desktop refuses one that is wide enough to hide the loss of a file that stays.
+#
+# The bold lines of that list, which a person sees, have no rules here: they go to the owner with 2e's list first. Their
+# records stand at the end, as comments.
+#
+# `dpkg --verify` is no part of the comparison. There one line is new, and harmless: "missing
+# /usr/share/cinnamon-background-properties/linuxmint.xml.distrib" of mint-artwork, on machines that come from 1.x,
+# which deleted that list of Mint's wallpapers; the package hides it anyway. A new ISO has the file.
+#
+# A real computer with Cinnamon 1.6.0 that had come there by updates was compared before and after the packages
+# (23/12/2026): of what 2c changes, one record more than on the ISOs, the folder files:/usr/lib/caramos. It is new there,
+# because only the 1.6.0 ISOs have the live session in English that is in it. It has no rule here: both ISOs have it.
+
+# 2. The one file of line 2 with no text that a person sees otherwise.
+files:/usr/lib/linuxmint/mintreport/app.py  # 2: one comment differs; System Reports says CaramOS on both images
+
+# 6. The folder of the boot screen has six pictures instead of 78, the folder of the wallpapers has no boot pictures.
+files:/usr/share/backgrounds/CaramOS/01-paper-dawn-2k.jpg  # 6: the names that some settings have: links into ../caramos on both editions
+files:/usr/share/backgrounds/CaramOS/02-indigo-night-2k.jpg  # 6: the names that some settings have: links into ../caramos on both editions
+files:/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg  # 6: the names that some settings have: links into ../caramos on both editions
+files:/usr/share/backgrounds/CaramOS/04-terracotta-cutout-2k.jpg  # 6: the names that some settings have: links into ../caramos on both editions
+files:/usr/share/backgrounds/CaramOS/05-glass-aurora-2k.jpg  # 6: the names that some settings have: links into ../caramos on both editions
+files:/usr/share/backgrounds/caramos/.gitkeep  # 6: empty
+files:/usr/share/backgrounds/caramos/animation-00[0-3][0-9].png  # 6: a boot picture, never a wallpaper
+files:/usr/share/backgrounds/caramos/bullet.png  # 6: a boot picture, never a wallpaper
+files:/usr/share/backgrounds/caramos/entry.png  # 6: a boot picture, never a wallpaper
+files:/usr/share/backgrounds/caramos/lock.png  # 6: a boot picture, never a wallpaper
+files:/usr/share/backgrounds/caramos/plymouth-logo.png  # 6: a boot picture, never a wallpaper
+files:/usr/share/backgrounds/caramos/splash.png  # 6: a boot picture, never a wallpaper
+files:/usr/share/backgrounds/caramos/throbber-00[0-3][0-9].png  # 6: a boot picture, never a wallpaper
+files:/usr/share/backgrounds/caramos/watermark.png  # 6: a boot picture, never a wallpaper
+files:/usr/share/plymouth/themes/caramos/animation-000[2-9].png  # 6: a frame of 1.x's boot animation; the new one has one picture of each
+files:/usr/share/plymouth/themes/caramos/animation-00[1-3][0-9].png  # 6: a frame of 1.x's boot animation; the new one has one picture of each
+files:/usr/share/plymouth/themes/caramos/caramos-dark.png  # 6: not one of the six pictures that Plymouth draws
+files:/usr/share/plymouth/themes/caramos/caramos-light.png  # 6: not one of the six pictures that Plymouth draws
+files:/usr/share/plymouth/themes/caramos/caramos-wallpaper.png  # 6: not one of the six pictures that Plymouth draws
+files:/usr/share/plymouth/themes/caramos/default.png  # 6: not one of the six pictures that Plymouth draws
+files:/usr/share/plymouth/themes/caramos/plymouth-logo.png  # 6: not one of the six pictures that Plymouth draws
+files:/usr/share/plymouth/themes/caramos/splash.png  # 6: not one of the six pictures that Plymouth draws
+files:/usr/share/plymouth/themes/caramos/throbber-000[2-9].png  # 6: a frame of 1.x's boot animation; the new one has one picture of each
+files:/usr/share/plymouth/themes/caramos/throbber-00[1-3][0-9].png  # 6: a frame of 1.x's boot animation; the new one has one picture of each
+files:/usr/share/plymouth/themes/caramos/wallpaper2.png  # 6: not one of the six pictures that Plymouth draws
+files:/usr/share/plymouth/themes/caramos/watermark.png  # 6: not one of the six pictures that Plymouth draws
+
+# 7. The name of the system: links into /etc/caramos/identity, the owners' files next to them. The comparison has the
+# text of each link, not of the file behind it: tests/test_identity.py and TC-ID-01 to 04 look at that text.
+files:/etc/apparmor.d/abstractions/base.d  # 7: confined programs may read the linked files
+files:/etc/apparmor.d/abstractions/base.d/caramos-branding  # 7: confined programs may read the linked files
+files:/etc/caramos  # 7: the folder of the name of the system
+files:/etc/caramos/identity  # 7: the folder of the name of the system
+files:/etc/caramos/identity/info  # 7: the text that was at the old path
+files:/etc/caramos/identity/issue  # 7: the text that was at the old path
+files:/etc/caramos/identity/issue.net  # 7: the text that was at the old path
+files:/etc/caramos/identity/lsb-release  # 7: the text that was at the old path
+files:/etc/caramos/identity/os-release  # 7: the text that was at the old path
+diversions:/etc/issue  # 7: diverted by caramos-branding
+files:/etc/issue  # 7: a link into /etc/caramos/identity
+identity:/etc/issue  # 7: a link into /etc/caramos/identity
+files:/etc/issue.distrib  # 7: Mint's or Ubuntu's own file
+diversions:/etc/issue.net  # 7: diverted by caramos-branding
+files:/etc/issue.net  # 7: a link into /etc/caramos/identity
+identity:/etc/issue.net  # 7: a link into /etc/caramos/identity
+files:/etc/issue.net.distrib  # 7: Mint's or Ubuntu's own file
+diversions:/etc/linuxmint/info  # 7: diverted by caramos-branding
+files:/etc/linuxmint/info  # 7: a link into /etc/caramos/identity
+identity:/etc/linuxmint/info  # 7: a link into /etc/caramos/identity
+files:/etc/linuxmint/info.distrib  # 7: Mint's or Ubuntu's own file
+diversions:/etc/lsb-release  # 7: diverted by caramos-branding
+files:/etc/lsb-release  # 7: a link into /etc/caramos/identity
+identity:/etc/lsb-release  # 7: a link into /etc/caramos/identity
+files:/etc/lsb-release.distrib  # 7: Mint's or Ubuntu's own file
+diversions:/usr/lib/os-release  # 7: diverted by caramos-branding
+identity:/usr/lib/os-release  # 7: a link into /etc/caramos/identity
+
+# 8. Files of Mint and Ubuntu as their packages have them.
+files:/etc/default/grub  # 8: Ubuntu's line for the name is back
+identity:/etc/default/grub  # 8: Ubuntu's line for the name is back
+files:/etc/default/grub.d/50_linuxmint.cfg  # 8: Mint's file again
+identity:/etc/default/grub.d/50_linuxmint.cfg  # 8: Mint's file again
+files:/etc/default/grub.d/60_caramos.cfg  # 8: new: CaramOS's name in the boot menu
+identity:/etc/default/grub.d/60_caramos.cfg  # 8: new: CaramOS's name in the boot menu
+files:/etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf  # 8: Mint's file again; no program of either edition reads it
+files:/etc/systemd/zram-generator.conf  # 8: the package's file again; the values are in /usr/lib/systemd/zram-generator.conf.d
+files:/usr/share/applications/nemo.desktop  # 8: Nemo's file again, without CaramOS's StartupWMClass
+files:/usr/share/glib-2.0/schemas/mint-artwork.gschema.override  # 8: Mint's file again; zz_caramos wins over it
+files:/usr/share/plymouth/themes/mint-logo/mint-logo.plymouth  # 8: Mint's file again; one word of its description
+
+# 9. The defaults in one gschema override, and the login screen's style behind a link.
+files:/etc/dconf/db/local.d/00-caramos-theme  # 9: gone; the same values come from zz_caramos.gschema.override
+files:/etc/lightdm/slick-greeter.conf  # 9: gone; the same values come from zz_caramos.gschema.override, the font from caramos-ota's zz_caramos-ota.gschema.override
+files:/usr/share/caramos/greeter  # 9: the folder of the login screen's style
+files:/usr/share/glib-2.0/schemas/99_caramos.gschema.override  # 9: gone, replaced by zz_caramos.gschema.override
+files:/usr/share/glib-2.0/schemas/zz_caramos.gschema.override  # 9: new: every default value of CaramOS
+files:/var/lib/lightdm/.config/gtk-3.0/gtk.css  # 9: a link to /usr/share/caramos/greeter/gtk.css
+
+# 10. Nothing of CaramOS in /usr/local.
+files:/etc/systemd/system/caramos-fcitx5-lotus-system-enable.service  # 10: the unit is in /usr/lib/systemd/system
+files:/etc/systemd/system/earlyoom.service.d  # 10: the drop-in is in /usr/lib/systemd/system
+files:/etc/systemd/system/earlyoom.service.d/caramos.conf  # 10: the drop-in is in /usr/lib/systemd/system
+files:/etc/systemd/system/multi-user.target.wants/caramos-fcitx5-lotus-system-enable.service  # 10: the link names the unit in /usr/lib/systemd/system
+files:/etc/xdg/autostart/caramos-fcitx5-lotus-enable.desktop  # 10: Exec names the program in /usr/libexec/caramos
+diversions:/usr/bin/mint-remove-application  # 10: caramos-settings-common, was LOCAL
+files:/usr/bin/mint-remove-application  # 10: a link into /usr/libexec/caramos
+files:/usr/local/bin/caramos-fcitx5-lotus-enable  # 10: moved to /usr/libexec/caramos
+files:/usr/local/libexec  # 10: empty without the two programs
+files:/usr/local/libexec/caramos-blueman-applet  # 10: moved to /usr/libexec/caramos
+files:/usr/local/libexec/caramos-evolution-alarm-notify  # 10: moved to /usr/libexec/caramos
+files:/usr/local/sbin/caramos-fcitx5-lotus-system-enable  # 10: moved to /usr/libexec/caramos
+files:/usr/local/share/applications  # 10: empty without the hidden entries
+files:/usr/local/share/applications/kbd-layout-viewer5.desktop  # 10: a hidden entry, now in the session's own folder
+files:/usr/local/share/applications/mintinstall.desktop  # 10: a hidden entry, now in the session's own folder
+files:/usr/local/share/applications/mintupdate.desktop  # 10: a hidden entry, now in the session's own folder
+files:/usr/local/share/applications/org.fcitx.Fcitx5.desktop  # 10: a hidden entry, now in the session's own folder
+files:/usr/local/share/applications/org.fcitx.fcitx5-migrator.desktop  # 10: a hidden entry, now in the session's own folder
+files:/usr/local/share/dbus-1  # 10: empty without Flameshot's file
+files:/usr/local/share/dbus-1/services  # 10: empty without Flameshot's file
+files:/usr/local/share/dbus-1/services/org.flameshot.Flameshot.service  # 10: gone; Flameshot's own file works again
+files:/usr/share/cinnamon/applications  # 10: hidden menu entries of the session
+files:/usr/share/cinnamon/applications/kbd-layout-viewer5.desktop  # 10: hidden menu entries of the session
+files:/usr/share/cinnamon/applications/mintinstall.desktop  # 10: hidden menu entries of the session
+files:/usr/share/cinnamon/applications/mintupdate.desktop  # 10: hidden menu entries of the session
+files:/usr/share/cinnamon/applications/org.fcitx.Fcitx5.desktop  # 10: hidden menu entries of the session
+files:/usr/share/cinnamon/applications/org.fcitx.fcitx5-migrator.desktop  # 10: hidden menu entries of the session
+files:/usr/share/cinnamon2d  # 10: a folder for Cinnamon's session without a graphics card
+files:/usr/share/cinnamon2d/applications  # 10: hidden menu entries of the session
+files:/usr/share/cinnamon2d/applications/kbd-layout-viewer5.desktop  # 10: hidden menu entries of the session
+files:/usr/share/cinnamon2d/applications/mintinstall.desktop  # 10: hidden menu entries of the session
+files:/usr/share/cinnamon2d/applications/mintupdate.desktop  # 10: hidden menu entries of the session
+files:/usr/share/cinnamon2d/applications/org.fcitx.Fcitx5.desktop  # 10: hidden menu entries of the session
+files:/usr/share/cinnamon2d/applications/org.fcitx.fcitx5-migrator.desktop  # 10: hidden menu entries of the session
+
+# 11. Tela circle from caramos-artwork: its links as debhelper writes them, without ./ and relative, all with the same
+# targets. The rule of a folder allows every change in it; the package's own tests compare the whole trees with the
+# 1.5.4 ISOs.
+files:/usr/share/icons/Tela-circle-dark/16/actions  # 11: 14 links lose ./: bookmark-{add-folder,edit,toolbar}, bookmarks-organize, bqm-{commit,update}, draw-arrow-{back,down,forward,up}, kontes_close, view_fit_to_page, usermenu-{down,up}
+files:/usr/share/icons/Tela-circle-dark/22/actions  # 11: 12 links lose ./: bookmark-{add-folder,edit,toolbar}, bookmarks-organize, bqm-{commit,update}, draw-arrow-{back,down,forward,up}, kontes_close, view_fit_to_page
+files:/usr/share/icons/Tela-circle-dark/22/devices  # 11: one link loses ./: phone
+files:/usr/share/icons/Tela-circle-dark/24/actions  # 11: 12 links lose ./: bookmark-{add-folder,edit,toolbar}, bookmarks-organize, bqm-{commit,update}, draw-arrow-{back,down,forward,up}, kontes_close, view_fit_to_page
+files:/usr/share/icons/Tela-circle-dark/24/devices  # 11: one link loses ./: phone
+files:/usr/share/icons/Tela-circle-dark/icon-theme.cache  # 11: made when the package is installed
+files:/usr/share/icons/Tela-circle-dark/symbolic/status/fcitx-lotus-default-black.svg  # 11: the same target, written relative
+files:/usr/share/icons/Tela-circle-dark/symbolic/status/fcitx-lotus-emoji-default-black.svg  # 11: the same target, written relative
+files:/usr/share/icons/Tela-circle-dark/symbolic/status/fcitx-lotus-off-default-black.svg  # 11: the same target, written relative
+files:/usr/share/icons/Tela-circle-light/icon-theme.cache  # 11: made when the package is installed
+files:/usr/share/icons/Tela-circle/16/actions  # 11: 14 links lose ./: bookmark-{add-folder,edit,toolbar}, bookmarks-organize, bqm-{commit,update}, draw-arrow-{back,down,forward,up}, kontes_close, view_fit_to_page, usermenu-{down,up}
+files:/usr/share/icons/Tela-circle/22/actions  # 11: 12 links lose ./: bookmark-{add-folder,edit,toolbar}, bookmarks-organize, bqm-{commit,update}, draw-arrow-{back,down,forward,up}, kontes_close, view_fit_to_page
+files:/usr/share/icons/Tela-circle/22/categories  # 11: one link loses ./: applications-network
+files:/usr/share/icons/Tela-circle/22/devices  # 11: one link loses ./: phone
+files:/usr/share/icons/Tela-circle/24/actions  # 11: 12 links lose ./: bookmark-{add-folder,edit,toolbar}, bookmarks-organize, bqm-{commit,update}, draw-arrow-{back,down,forward,up}, kontes_close, view_fit_to_page
+files:/usr/share/icons/Tela-circle/24/devices  # 11: one link loses ./: phone
+files:/usr/share/icons/Tela-circle/32/categories  # 11: one link loses ./: applications-network
+files:/usr/share/icons/Tela-circle/icon-theme.cache  # 11: made when the package is installed
+files:/usr/share/icons/Tela-circle/scalable/apps  # 11: 8 links lose ./: appset, kbabeldict, krename, package, package_applications, package_utilities_web, preferences-desktop-assistive-technology, uxterm
+files:/usr/share/icons/Tela-circle/scalable/mimetypes  # 11: 4 links lose ./: application-vnd.sun.xml.{impress,writer}.png, text-x-rsrc, torrent
+files:/usr/share/icons/Tela-circle/symbolic/status/fcitx-lotus-default.svg  # 11: the same target, written relative
+files:/usr/share/icons/Tela-circle/symbolic/status/fcitx-lotus-emoji-default.svg  # 11: the same target, written relative
+files:/usr/share/icons/Tela-circle/symbolic/status/fcitx-lotus-off-default.svg  # 11: the same target, written relative
+
+# 12. One copy of Cinnamon Delight for both editions.
+files:/usr/share/themes/Cinnamon-Delight/README.md  # 12: nobody needs it in the theme
+
+# 13. CaramOS's logo drawn at each size, and one file with links to it instead of copies. Its pictures at
+# places/start-here in 16, 22, 24, 32, 48 and scalable are line 1; 512x512/apps/caramos-logo.png is caramos-ota's and
+# stays as it is.
+files:/usr/share/icons/hicolor/128x128/apps/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/128x128/apps/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/128x128/apps/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/128x128/places/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/128x128/places/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/128x128/places/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/128x128/places/start-here.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/16x16/apps/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/16x16/apps/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/16x16/apps/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/16x16/places/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/16x16/places/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/16x16/places/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/22x22/apps/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/22x22/apps/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/22x22/apps/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/22x22/places/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/22x22/places/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/22x22/places/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/24x24/apps/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/24x24/apps/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/24x24/apps/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/24x24/places/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/24x24/places/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/24x24/places/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/256x256/apps/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/256x256/apps/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/256x256/apps/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/256x256/places/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/256x256/places/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/256x256/places/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/256x256/places/start-here.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/32x32/apps/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/32x32/apps/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/32x32/apps/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/32x32/places/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/32x32/places/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/32x32/places/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/48x48/apps/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/48x48/apps/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/48x48/apps/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/48x48/places/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/48x48/places/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/48x48/places/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/512x512/apps/linuxmint-logo-ring-symbolic.png  # 13: a link to start-here.png, the same picture
+files:/usr/share/icons/hicolor/512x512/places/caramos-logo-symbolic.png  # 13: a link to start-here.png, the same picture
+files:/usr/share/icons/hicolor/512x512/places/caramos-logo.png  # 13: a link to start-here.png, the same picture
+files:/usr/share/icons/hicolor/512x512/places/linuxmint-logo-ring-symbolic.png  # 13: a link to start-here.png, the same picture
+files:/usr/share/icons/hicolor/512x512/places/start-here.png  # 13: a link to start-here.png, the same picture
+files:/usr/share/icons/hicolor/64x64/apps/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/64x64/apps/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/64x64/apps/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/64x64/places/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/64x64/places/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/64x64/places/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/64x64/places/start-here.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/96x96/apps/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/96x96/apps/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/96x96/apps/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/96x96/places/caramos-logo-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/96x96/places/caramos-logo.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/96x96/places/linuxmint-logo-ring-symbolic.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/96x96/places/start-here.png  # 13: a link to the picture drawn at this size
+files:/usr/share/icons/hicolor/scalable/apps/caramos-logo.svg  # 13: a link to start-here.svg, the same picture
+files:/usr/share/icons/hicolor/scalable/places/caramos-logo-symbolic.svg  # 13: a link to start-here.svg, the same picture
+files:/usr/share/icons/hicolor/scalable/places/caramos-logo.svg  # 13: a link to start-here.svg, the same picture
+files:/usr/share/icons/hicolor/scalable/places/linuxmint-logo-ring-symbolic.svg  # 13: a link to start-here.svg, the same picture
+files:/usr/share/pixmaps/.gitkeep  # 13: empty
+files:/usr/share/pixmaps/caramos-logo-symbolic.png  # 13: a link to caramos.png, the same picture
+files:/usr/share/pixmaps/linuxmint-logo-ring-symbolic.png  # 13: a link to caramos.png, the same picture
+files:/usr/share/pixmaps/start-here.png  # 13: a link to caramos.png, the same picture
+
+# 14. New homes, and the three actions of Files.
+files:/etc/skel/.icons  # 14: empty
+files:/etc/skel/.icons/.gitkeep  # 14: empty
+files:/etc/skel/.themes  # 14: empty
+files:/etc/skel/.themes/.gitkeep  # 14: empty
+files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux/copy-path-to-clipboard@claudiux.nemo_action  # 14: a second copy, or its source; Files reads the one above the folder
+files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux/copy-path-to-clipboard@claudiux.nemo_action.in  # 14: a second copy, or its source; Files reads the one above the folder
+files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux/po  # 14: sources of translations that nothing reads; the menu entry has its own
+files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux/po/*  # 14: sources of translations that nothing reads; the menu entry has its own
+files:/usr/share/nemo/actions/create-desktop-shortcut@anaximeno/aui.py  # 14: not executable any more; action.py loads it
+files:/usr/share/nemo/actions/create-desktop-shortcut@anaximeno/create-desktop-shortcut@anaximeno.nemo_action  # 14: a second copy, or its source; Files reads the one above the folder
+files:/usr/share/nemo/actions/create-desktop-shortcut@anaximeno/create-desktop-shortcut@anaximeno.nemo_action.in  # 14: a second copy, or its source; Files reads the one above the folder
+files:/usr/share/nemo/actions/create-desktop-shortcut@anaximeno/helpers.py  # 14: not executable any more; action.py loads it
+files:/usr/share/nemo/actions/create-desktop-shortcut@anaximeno/po  # 14: sources of translations; the compiled ones are in /usr/share/locale
+files:/usr/share/nemo/actions/create-desktop-shortcut@anaximeno/po/*  # 14: sources of translations; the compiled ones are in /usr/share/locale
+files:/usr/share/nemo/actions/create-desktop-shortcut@anaximeno/text.py  # 14: looks for its texts in /usr/share/locale
+files:/usr/share/nemo/actions/send-with-kdeconnect@rcalixte/po  # 14: sources of translations that nothing reads; the menu entry has its own
+files:/usr/share/nemo/actions/send-with-kdeconnect@rcalixte/po/*  # 14: sources of translations that nothing reads; the menu entry has its own
+files:/usr/share/nemo/actions/send-with-kdeconnect@rcalixte/send-with-kdeconnect@rcalixte.nemo_action  # 14: a second copy, or its source; Files reads the one above the folder
+files:/usr/share/nemo/actions/send-with-kdeconnect@rcalixte/send-with-kdeconnect@rcalixte.nemo_action.in  # 14: a second copy, or its source; Files reads the one above the folder
+
+# 16. Small files of the old ISO build.
+files:/etc/caramos-customized  # 16: a build stamp that nobody reads
+files:/usr/share/caramos/.gitkeep  # 16: empty
+
+# 17. New in 1.7: what the packages bring for machines in use and for their own work.
+stamp:*:~/.local/state/caramos/user-steps  # 17: new: which user steps an account has had
+files:/etc/X11/Xsession.d/97caramos-user-steps  # 17: starts the user steps at login
+files:/etc/X11/Xsession.d/98caramos-input-method  # 17: the input method of an account converted from Linux Mint
+files:/usr/lib/caramos/caramos_user_steps  # 17: the runner of the user steps
+files:/usr/lib/caramos/caramos_user_steps/*  # 17: the runner of the user steps
+files:/usr/lib/caramos/user-steps  # 17: the runner of the user steps
+files:/usr/share/caramos/adoption  # 17: what the packages know of CaramOS 1.x's files
+files:/usr/share/caramos/adoption/*  # 17: what the packages know of CaramOS 1.x's files
+files:/usr/share/caramos/firefox  # 17: the entries that go into Firefox's policies
+files:/usr/share/caramos/firefox/policies.json  # 17: the entries that go into Firefox's policies
+files:/usr/share/caramos/user-steps  # 17: the user steps
+files:/usr/share/caramos/user-steps/user-only.dconf-profile  # 17: the user steps
+files:/usr/share/linuxmint/adjustments/20-caramos.overwrite  # 17: keeps CaramOS's logo in every icon theme (line 1)
+
+# No rules, because a person sees them. The records of the bold lines, for 2e's list to the owner:
+#  1. files:/usr/share/icons/hicolor/{16x16,22x22,24x24,32x32,48x48}/places/start-here.png and
+#     files:/usr/share/icons/hicolor/scalable/places/start-here.svg: the same on both until the first boot, when the
+#     old system puts Mint's logo there
+#  2. files:/usr/lib/linuxmint/: mintSources/mintSources.py, mintUpdate/{mintUpdate,rel_upgrade}.py,
+#     mintdrivers/mintdrivers.py, mintwelcome/mintwelcome.py; files:/usr/share/linuxmint/: mintchat/mintchat.ui,
+#     mintdrivers/main.ui, mintupdate/main.ui, mintwelcome/mintwelcome.ui, mintreport/reports/{060_timeshift-no-setup,
+#     070_new-release,071_new_major_release,080_release-eol,100_usrmerge-not-done}/MintReportInfo.py and
+#     locale/<109 languages>/LC_MESSAGES/mintwelcome.mo;
+#     files:/usr/share/{cinnamon,cinnamon2d}/applications/mintwelcome.desktop
+#  3. files:/usr/local/bin/neofetch, files:/etc/profile.d/caramos-fetch.sh,
+#     files:/usr/share/caramos/{ascii-logo.txt,ascii-logo-color.ansi}
+#  4. files:/usr/share/themes/CaramOS-Light and files:/usr/share/icons/Cinnamon-Delight-Icons, with everything below;
+#     files:/usr/share/icons/Bibata-Modern-Classic/: 57 files of cursors, cursor.theme, index.theme
+#  6. files:/usr/share/backgrounds/caramos/{caramos-dark.png,caramos-light.png,caramos-wallpaper.png,default.jpg,
+#     elegant-lotus-drawing-stockcake.jpg,wallpaper.jpg,wallpaper2.png}: older wallpapers, in the folder that the window
+#     for Xfce's wallpaper shows
+#  9. files:/usr/share/caramos/greeter/gtk.css: the names of the other accounts on the login screen
+# 14. files:/etc/skel/.config/mimeapps.list and files:*:~/.config/mimeapps.list: Firefox stays the browser when somebody
+#     installs Chrome
+# Line 5 (Flameshot) is in golden-allow-2d.txt; what a copy of it uses more is no record.

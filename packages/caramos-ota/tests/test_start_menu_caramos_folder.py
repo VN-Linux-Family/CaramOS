@@ -35,7 +35,7 @@ OUTSIDE = {"caramos-lab.desktop"}
 # Launchers named in the folder that come with a later version (none: CaramOS Looks ships in caramos-ota since 1.6.0).
 NOT_YET_SHIPPED: set[str] = set()
 # caramos-ota's source package alone (Launchpad builds it from its tarball) has none of the other folders above.
-WHOLE_REPOSITORY = (REPO / "config/includes.chroot").is_dir()
+WHOLE_REPOSITORY = (REPO / "packages/caramos-business").is_dir()
 
 
 def desktop_entry(path: Path) -> configparser.SectionProxy:

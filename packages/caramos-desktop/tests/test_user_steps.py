@@ -328,6 +328,23 @@ class DecisionTests(RunnerCase):
         self.assertEqual(["0005-all-fix.py"], self.ran())
         self.assertIn("user-steps: old home on a handover system", self.log_lines())
 
+    def test_old_home_not_listed_when_the_handover_was_cut(self) -> None:
+        # accounts.json is written and the done marker is not: a network account with state from before the file is not
+        # taken for a new one, whose stamp nothing looks at again. An account made in between is new.
+        for number in (3, 4, 5):
+            self.add_step(number)
+        self.write_accounts(baseline={"cinnamon": 4})
+        os.utime(self.root / "var/lib/caramos/accounts.json", (MARKER_TIME, MARKER_TIME))
+        self.home_file(".config/dconf/user", when=MARKER_TIME - 86400)
+        self.login()
+        self.assertEqual(["0005-all-fix.py"], self.ran())
+        self.assertIn("user-steps: old home on a handover system", self.log_lines())
+        self.stamp_path.unlink()
+        self.home_file(".config/dconf/user", when=MARKER_TIME + 60)
+        self.login()
+        self.assertEqual(["0005-all-fix.py"], self.ran())
+        self.assertEqual(f"cinnamon 5\naccounts {ID}\n", self.stamp())
+
     def test_old_login_actions_count_too(self) -> None:
         self.add_step(1)
         self.handover_done()
@@ -408,7 +425,9 @@ class DecisionTests(RunnerCase):
                 self.login()
                 self.assertEqual(converts, bool(convert.calls))
                 if converts:
-                    self.assertEqual(f"cinnamon 1\nxfce 1\naccounts {ID}\n", self.stamp())
+                    # An id that the stamp has stays in it.
+                    earlier = f"accounts {OTHER_ID}\n" if OTHER_ID in (stamp or "") else ""
+                    self.assertEqual(f"cinnamon 1\nxfce 1\n{earlier}accounts {ID}\n", self.stamp())
                 else:
                     self.assertEqual(f"cinnamon 1\naccounts {ID}\n", self.stamp())
 
@@ -507,11 +526,12 @@ class DecisionTests(RunnerCase):
         module = types.ModuleType("caramos_user_steps.convert")
         module.calls = []
 
-        def convert(session: Session, accounts_id: str, *, root: Path, deadline: float) -> None:
+        def convert(session: Session, accounts_id: str, *, root: Path, deadline: float) -> bool:
             module.calls.append(accounts_id)
             if fail:
                 raise RuntimeError("cut")
             session.dconf_reset("/org/test/key")
+            return True
 
         module.convert = convert
         # Put the real module back afterwards: popping it would make the next import load a second copy of convert.py,
@@ -859,6 +879,43 @@ class StepTests(RunnerCase):
                     number = int(path.name[:4])
                     self.assertNotIn(number, numbers, f"{path.name} and {numbers.get(number)}")
                     numbers[number] = path.name
+
+    def test_every_step_names_its_migration_or_none(self) -> None:
+        # The handover of a 1.x computer (caramos_ota_update/accounts_file.py) reads this line to see which steps the
+        # accounts there do not need. A step without it, or with a name that no migration has, would run again in all
+        # of them, and so would every step after it.
+        migrations = PACKAGE_DIR.parent / "caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/migrations"
+        steps = [path for path in sorted(STEPS_FOLDER.iterdir()) if path.suffix == ".py"]
+        self.assertTrue(steps)
+        for path in steps:
+            with self.subTest(step=path.name):
+                head = path.read_text(encoding="utf-8").splitlines()[:20]
+                named = [line.removeprefix("# migration: ") for line in head if line.startswith("# migration:")]
+                self.assertEqual(1, len(named),
+                                 "one of the first 20 lines is `# migration: <id>` or `# migration: none`")
+                if named == ["none"]:
+                    continue
+                self.assertRegex(named[0], r"^[a-z0-9_]+$")
+                manifest = migrations / named[0] / "manifest.json"
+                self.assertTrue(manifest.is_file(), f"no migration {named[0]}")
+                # A migration for the other desktop is recorded as done without running. A computer with both desktops
+                # counts as Cinnamon: its Xfce accounts would never get the step.
+                self.assertFalse(json.loads(manifest.read_text(encoding="utf-8")).get("desktops"),
+                                 f"{named[0]} is for one desktop only: the step says `# migration: none`")
+
+    def test_no_step_touches_looks(self) -> None:
+        # CaramOS Looks (plan 4b, H17): the switch of its extension and the look that a person or the administrator
+        # chose are nobody's old default, although old-defaults.json has a value for the first. A step that "corrects"
+        # it would switch Looks off.
+        listed = json.loads((PACKAGE_DIR / "data/old-defaults.json").read_text(encoding="utf-8"))["dconf"]
+        self.assertIn("/org/cinnamon/enabled-extensions", listed)
+        files = [path for path in sorted(STEPS_FOLDER.rglob("*")) if path.is_file()]
+        self.assertTrue(files)
+        for path in files:
+            text = path.read_text(encoding="utf-8")
+            for word in ("enabled-extensions", ".config/caramos/look", "/etc/caramos/look"):
+                with self.subTest(file=path.name, word=word):
+                    self.assertNotIn(word, text)
 
     def test_find_steps_and_latest(self) -> None:
         self.add_step(9, "all")

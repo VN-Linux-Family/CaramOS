@@ -4,6 +4,7 @@
 # Not listed: /etc/dconf/db/local.d, /etc/skel/.config/autostart and /etc/xdg/xdg-cinnamon, where
 # caramos-settings-cinnamon ships files of its own.
 
+# when: cinnamon
 /etc/dconf/db/local.d/01-caramos-task17-panel  # its values are in zz_caramos.gschema.override; the file would beat them
 /etc/dconf/db/local.d/02-caramos-screenshot-keys  # in 01-caramos-shortcuts and zz_caramos.gschema.override; the file would beat them
 /etc/dconf/db/local.d/03-caramos-clipboard-key  # in 01-caramos-shortcuts and zz_caramos.gschema.override; the file would beat them
@@ -22,6 +23,7 @@
 # caramos-settings-cinnamon ships the three files and owns them, so they stay; with both desktops and
 # caramos-settings-xfce they are still needed, or Mint's Update Manager would start at login again. The first one names a
 # wrapper in /usr/local/libexec (50-menu.txt), which would otherwise stay for good.
+# when: no-cinnamon
 /etc/xdg/xdg-cinnamon/autostart/org.gnome.Evolution-alarm-notify.desktop  # of no use without Cinnamon
 /etc/xdg/xdg-cinnamon/autostart/print-applet.desktop  # of no use without Cinnamon
 /etc/xdg/xdg-cinnamon/autostart/mintupdate.desktop  # of no use without Cinnamon

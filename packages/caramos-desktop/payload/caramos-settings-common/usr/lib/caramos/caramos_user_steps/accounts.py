@@ -1,7 +1,11 @@
 """What the system says about its accounts (S7) and since when it runs on packages (design 4.3, 4.5).
 
 /var/lib/caramos/accounts.json is written by the handover and by the conversion, never here. The time of the
-handover's done marker, or of the seeding record of a system built from packages, tells an old home from a new one.
+handover's done marker, or of the seeding record of a system built from packages, tells an old home from a new one;
+without either (a handover that was cut before its marker), the time of accounts.json does.
+
+A computer that is being converted from Linux Mint says so with two files (CONVERTING): the conversion's journal, and
+the mark that stays until the restart. The conversion makes the mark before it removes the journal.
 """
 
 from __future__ import annotations
@@ -16,6 +20,8 @@ from pathlib import Path
 ACCOUNTS = Path("var/lib/caramos/accounts.json")
 HANDOVER_DONE = Path("var/lib/caramos/handover-done")
 LEDGER = Path("var/lib/caramos-ota/migrations.json")
+# In this order: read the other way round, the journal could go after the look at a mark that was not there yet.
+CONVERTING = (Path("var/lib/caramos/converting"), Path("run/caramos-convert/converted"))
 MODES = ("handover", "converted")
 # The id goes into the stamp's "accounts" line and is read there by the shell: one word, nothing that needs quoting.
 ID_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z-]{0,63}$")
@@ -128,13 +134,26 @@ def _parse_time(text: object) -> datetime | None:
 
 
 def reference_date(root: Path) -> datetime | None:
-    """Since when the system runs on packages: the time of the handover's done marker, else the seeding record."""
+    """Since when the system runs on packages: the time of the handover's done marker, else the seeding record, else
+    the time of accounts.json. The handover writes that file just before its marker; cut between the two, the system
+    counts as ready (system_ready), and without a date every old home that is not listed would be stamped as new."""
+    when = _file_time(root / HANDOVER_DONE)
+    if when is None:
+        seeded = _seeded(root)
+        when = _parse_time(seeded.get("at")) if seeded is not None else None
+    return when if when is not None else _file_time(root / ACCOUNTS)
+
+
+def _file_time(path: Path) -> datetime | None:
     try:
-        return datetime.fromtimestamp(os.stat(root / HANDOVER_DONE).st_mtime, timezone.utc)
+        return datetime.fromtimestamp(os.stat(path).st_mtime, timezone.utc)
     except (OSError, ValueError, OverflowError):
-        pass
-    seeded = _seeded(root)
-    return _parse_time(seeded.get("at")) if seeded is not None else None
+        return None
+
+
+def converting(root: Path) -> bool:
+    """Whether a conversion is going on, or the computer still runs what it ran before one."""
+    return any(os.path.lexists(root / path) for path in CONVERTING)
 
 
 def system_ready(root: Path) -> bool:

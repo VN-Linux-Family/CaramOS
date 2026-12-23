@@ -122,7 +122,7 @@ Each is used only through its key, so a changed name is corrected here and in th
 | | **11** Firefox | S | `payload/caramos-settings-common/usr/{share/caramos/firefox/,libexec/caramos/firefox-policies}`, `debian/caramos-settings-common.d/45-firefox.*`, `tests/test_firefox.py` | its PR: 2b Task 1 |
 | | **12** Menu, Files and new homes | M | the rest of `payload/caramos-settings-common/`, `po/create-desktop-shortcut@anaximeno/`, `debian/build.d/50-menu`, `debian/caramos-settings-common.d/50-menu.*`, `debian/copyright.d/50-menu`, `tests/test_menu.py`, `.github/workflows/pr-checks.yml` (one line), caramos-ota's `caramos-desktop-shortcut` and its test | 2b Tasks 2, 5, 8; Task 1 |
 | **C, daily check** | **13** Reference copies | M | `payload/*/usr/share/caramos/originals/`, `debian/copyright.d/20-originals`, `tools/qa/original_copies_check.py` and its test, `tools/qa/README.md` (one section), `.github/workflows/original-copies.yml` | nothing |
-| **F, finish** | **14** Nothing forgotten | M | `tests/{test_coverage_2c.py,data/coverage-2c.tsv,data/forms-2c.tsv}`, `docs/caramos-1.7-packages/{README.md,plan-phase-2.md,qa-runs/phase-2.md,golden-allow-2c.txt,research/file-owners.md}`, `docs/release-process.md`, `README.md` | Tasks 1–13; 2d Task 12 |
+| **F, finish** | **14** Nothing forgotten | M | `tests/{test_coverage_2c.py,data/coverage-2c.tsv,data/forms-2c.tsv}`, `tests/coverage_tables.py`, `docs/caramos-1.7-packages/{README.md,plan-phase-2.md,qa-runs/phase-2.md,golden-allow-2c.txt,golden-allow-2c-cinnamon.txt,golden-allow-2c-xfce.txt,research/file-owners.md}`, `docs/release-process.md`, `README.md` | Tasks 1–13; 2d Task 12 |
 
 Paths without a leading folder are under `packages/caramos-desktop/`; `assets/`, `docs/`, `packages/`, `tools/build/`, `tools/qa/` and `.github/` are the repository's. No task here writes `data/leftovers/`: 2d's Task 12 holds the six lists of 2c with its own (D-LEFT).
 
@@ -257,7 +257,7 @@ The sums were taken from the 1.5.4 ISOs, so equal sums mean "what machines have 
 
 ### Task 5: The name of the system (stream B, M; TC-MS-18, TC-MS-20, TC-ID-01..04)
 
-**Files:** `debian/caramos-branding.d/10-identity.{replace,preinst,postinst,postrm}`, `tests/test_identity.py`.
+**Files:** `debian/caramos-branding.d/10-identity.{replace,preinst,postinst,postrm}`, `tests/test_identity.py`; from the review also `payload/caramos-branding/usr/lib/tmpfiles.d/caramos-branding.conf` (Mint's text comes back at the end of the links when `/etc` is restored alone) and `…/etc/apparmor.d/abstractions/base.d/caramos-branding` (confined programs may read the linked files).
 
 - `10-identity.replace` (B-REPL): `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net` with owner `base-files`, `/etc/linuxmint/info` with owner `mint-info-cinnamon|mint-info-xfce`; own files `/etc/caramos/identity/{os-release,lsb-release,issue,issue.net,info}`. The fifth name is `info` (`identity.IDENTITY_FILES`).
 - `preinst`, on `install` and `upgrade`: for each of the five that is missing **or empty** in `/etc/caramos/identity/`, write it there (a temporary file, then `caramos_settle`; 0644) from the first of these that is a readable regular file with content, links followed inside the root: the target; `<target>.distrib`, Mint's original, when the package was here before; else one line of its own, `NAME="CaramOS"` for `os-release`, `DISTRIB_ID=CaramOS` for `lsb-release`, `CaramOS` for `issue` and `issue.net`, `RELEASE="CaramOS"` for `info`. So the links always have something to point at. A source that is missing, empty, a dangling link or unreadable is passed over with a log line and never stops the script: an administrator deletes `/etc/issue.net`, somebody deletes `/etc/caramos`, and in both cases installing the package is what repairs it. The stand-in text is in force only from the link to the next lines of the same postinst, where caramos-ota's writer replaces all five.
@@ -614,8 +614,9 @@ They are read from the two pristine Mint 22.3 ISOs (zram's from the Ubuntu packa
 
 **Files:** as in "Parallel streams".
 
-- `coverage-2c.tsv`: the table of "Coverage" below. `forms-2c.tsv`: `<path>TAB<sha256>TAB<where>` for every 1.x content of a path that 2c ships, puts back or lists as a leftover, on the 1.5.4 ISOs, 1.5.4.12 and the branch, both editions (the sums named in Tasks 5 to 12).
-- `golden-allow-2c.txt`: one rule per invisible line of "Golden differences", format of `tools/qa/README.md`; 2e joins it with 2d's.
+- `coverage-2c.tsv`: the table of "Coverage" below. `forms-2c.tsv`: `<path>TAB<sha256>TAB<where>` for every 1.x content of a path that 2c ships, puts back or lists as a leftover, on the 1.5.4 ISOs, 1.5.4.12 and the branch, both editions (the sums named in Tasks 5 to 12). A content that is Mint's or Ubuntu's own, the same as in the package that has the file, is not one of them.
+- `coverage_tables.py` (23/12/2026): what this test and 2d's `test_coverage_2d.py` both need, in one place: reading the tables, the lists of leftovers and the known contents, the built packages, and the check of a golden list.
+- `golden-allow-2c.txt`: one rule per record of the invisible lines of "Golden differences", in the format of `tools/qa/README.md`; 2e joins it with 2d's. `golden-allow-2c-cinnamon.txt` and `golden-allow-2c-xfce.txt` (23/12/2026): the rules that are true for the image of one edition alone; 2e joins each for that edition only. The records of the bold lines stand at the end of `golden-allow-2c.txt`, as comments.
 - `docs/release-process.md`: `caramos-artwork` joins "Các gói khác trên PPA": uploaded only when it changed, Published before `caramos-desktop`; the count of steps stays. In the 1.7.x list, step 3 says that `check-release` also stops for a picture whose source is not confirmed, and step 8 that the tag's build does the same; no step is added.
 - `research/file-owners.md`: `tools/qa/file_owners.py` run again for the final list. `plan-phase-2.md`: 2c done. `README.md` of the package: seven packages from two sources, the areas of 2c.
 
@@ -623,8 +624,9 @@ They are read from the two pristine Mint 22.3 ISOs (zram's from the Ubuntu packa
   - `test_every_path_has_one_row`: each path of `takeover-paths.txt` outside 2d's area matches exactly one row; each row matches a path or is marked `+`; its task is 1 to 14 or `2e`.
   - `test_rows_are_true`. "Ships it" means a **file or a link** at that path or below it in the list of a .deb; a bare folder does not count (dpkg lists `/usr/share/plymouth/themes` and `/usr/share/linuxmint` too, which are `drop` and `nothing` here). `ship`: a CaramOS .deb ships it; `moved`: the target is, and the old path is in none; `replace`, `put-back`, `line-back`: the area file of some CaramOS package has the line; `override`: the joined override has the schema; `alternative`, `service`, `merge`: the fragment names the target; `drop`, `keep`, `2e`, `nothing`: no CaramOS .deb ships it, where another row does not say `ship` for something below it; `ota`: caramos-ota's does.
   - `test_nothing_unexplained`: every file of the three debs of 2c is the target of a row, below one, or in this list: `usr/share/doc`, `usr/share/lintian`, `usr/share/caramos/{originals,adoption,user-steps,patches}`, `usr/lib/caramos`, `Xsession.d/97caramos-user-steps`.
-  - `test_known_contents_are_in_the_table`: each row of `forms-2c.tsv` is in `data/known-checksums.tsv`, is the shipped content, or is what dpkg records. A miss is a gap of the generator: it goes to 2b's stream C through the controller.
-  - `test_old_paths_are_listed` (reads D-LEFT, writes nothing): the old path of every `moved`, `override` and `drop` row that a 1.5.4 ISO has as a file of its own is in one of the lists of `data/leftovers/`, or the row is in a short list in the test with its reason; no path of a `keep` row is in any list. A difference goes to 2d's list through the controller.
+  - `test_known_contents_are_in_the_table`: each row of `forms-2c.tsv` is in `data/known-checksums.tsv` or is the shipped content. A miss is a gap of the generator: it goes to 2b's stream C through the controller.
+  - The golden lists (23/12/2026): every rule has a reason, names a record that `qa_golden.py` can write, is in one of 2c's and 2d's five lists only, and hides neither a record of a bold line nor a file that the packages, `caramos-artwork` with them, ship with the content of 1.x.
+  - `test_old_paths_are_listed` (reads D-LEFT, writes nothing): the old path of every `moved`, `override` and `drop` row that a 1.5.4 ISO has as a file of its own is in one of the lists of `data/leftovers/`, or the row is in a short list in the test with its reason; no path of a `keep` row is in any list. Of the `2e` rows, the four files of the English live session are in `60-live-session.txt` all the same, and the test names them one by one: the new ISO has them, a computer that was installed from 1.6.0's does not need them. A difference goes to 2d's list through the controller.
 - [ ] **Step 2: Run and see them fail. Step 3: Add** the tables. A row that turns out false is corrected here and in the plan, with the reason in the PR.
 - [ ] **Step 4: Run** `make -C packages/caramos-desktop test lp-build`, `make -C packages/caramos-artwork test`, `desktop-piuparts`.
 - [ ] **Step 5: Record** in `qa-runs/phase-2.md`, section "2c": TC-PKG-06, 07, 11, 14, TC-MS-18, 20, 21, TC-ID-08 with their CI runs, the CI parts of TC-DEF-01, 02, 07..10 and TC-ID-01..03, 06; and for 2e the VM parts ("What this plan leaves to others").
@@ -634,52 +636,60 @@ They are read from the two pristine Mint 22.3 ISOs (zram's from the Ubuntu packa
 
 ## Coverage
 
-Every path of `research/takeover-paths.txt` outside 2d's area, and the paths that list lacks (`+`). Tab-separated; Task 14 copies the block into `tests/data/coverage-2c.tsv`. `{a,b}` stands for either, `*` for anything within one folder level, `/**` at the end for a folder and everything below. **how:** `ship` at the same path, `moved` to the target, `replace`, `put-back` and `line-back` as in "Interfaces", `override` a schema key, `alternative`, `service`, `merge`, `ota` caramos-ota ships it, `2e` stays a step of the ISO build, `keep` not on the new ISO but left on machines in use, `drop` nobody needs it, `nothing` no longer edited.
+Every path of `research/takeover-paths.txt` outside 2d's area, and the paths that list lacks, whose task ends in `+` (most of them are files that only 1.7 has). Tab-separated; `tests/data/coverage-2c.tsv` has the same rows, and a test compares the two. `{a,b}` stands for either, `*` for anything within one folder level, `/**` at the end for a folder and everything below. The third field is the target (paths, a schema, a key, a unit or a package); what comes after a comma and a space is a note. **how:** `ship` at the same path, `moved` to the target, `replace`, `put-back` and `line-back` as in "Interfaces", `override` the schemas in the joined override, `alternative`, `service`, `merge`, `ota` caramos-ota ships it, `2e` stays a step of the ISO build, `keep` not on the new ISO but left on machines in use, `drop` nobody needs it, `nothing` no package touches it. Task 14 corrected rows that the built packages or the 1.5.4 ISOs did not bear out (23/12/2026); its pull request has the reasons.
 
 ```tsv
 # path	how	target in 1.7, or why not	task
 /etc/os-release	nothing	base-files' own link to /usr/lib/os-release	5
 /usr/lib/os-release	replace	/etc/caramos/identity/os-release	5
-/etc/{lsb-release,issue,issue.net}	replace	/etc/caramos/identity/<name>	5
+/etc/{lsb-release,issue,issue.net}	replace	/etc/caramos/identity/{lsb-release,issue,issue.net}	5
 /etc/linuxmint/info	replace	/etc/caramos/identity/info	5
+/etc/caramos-release	nothing	no package ships it: caramos-ota's writer makes it on the machine, called by caramos-branding's postinst	5+
 /etc/default/grub	line-back	GRUB_DISTRIBUTOR	6
 /etc/default/grub.d/50_linuxmint.cfg	put-back	ubuntu-system-adjustments	6
 /etc/default/grub.d/60_caramos-theme.cfg	ship	same path	6
-/boot/grub/themes/caramos	ship	same path	6
+/etc/default/grub.d/60_caramos.cfg	ship	same path, new in 1.7: the name in the boot menu	6+
+/boot/grub/themes/caramos/**	ship	same path	6
 /usr/share/plymouth/themes	drop	hook 0200 changed one word of mint-logo.plymouth's description	6
-/usr/share/plymouth/themes/mint-logo/mint-logo.plymouth	drop	the same word	6	+
-/usr/share/plymouth/themes/caramos	ship	six files at the same path	6
-/usr/share/plymouth/themes/caramos/caramos.plymouth	ship	same path	6
-/usr/share/plymouth/themes/default.plymouth	alternative	default.plymouth 300	6
-/etc/alternatives/default.plymouth	alternative	default.plymouth 300	6
-/usr/share/backgrounds/caramos/{animation-*,throbber-*,bullet.png,entry.png,lock.png,plymouth-logo.png,splash.png,watermark.png}	moved	/usr/share/plymouth/themes/caramos, five of them	6
+/usr/share/plymouth/themes/mint-logo/mint-logo.plymouth	drop	the same word	6+
+/usr/share/plymouth/themes/caramos/**	ship	same path, six files; the rest is deleted	6
+/usr/share/plymouth/themes/caramos-khe/**	ota	same path, new in 1.6.0	6+
+/usr/share/plymouth/themes/default.plymouth	alternative	/usr/share/plymouth/themes/caramos/caramos.plymouth, priority 300	6
+/etc/alternatives/default.plymouth	alternative	/usr/share/plymouth/themes/caramos/caramos.plymouth, priority 300	6
+/usr/share/backgrounds/caramos/{animation-*,throbber-*,bullet.png,entry.png,lock.png,plymouth-logo.png,splash.png,watermark.png}	moved	/usr/share/plymouth/themes/caramos/{animation-0001,throbber-0001,bullet,entry,lock}.png, five of them	6
 /etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf	put-back	mint-artwork	7
-/var/lib/lightdm/.config/gtk-3.0/gtk.css	moved	/usr/share/caramos/greeter/gtk.css, linked by tmpfiles.d	7	+
-/etc/lightdm/slick-greeter.conf	override	x.dm.slick-greeter	8
-/usr/share/backgrounds/caramos	ship	the five wallpapers and default.png	4
+/var/lib/lightdm/.config/gtk-3.0/gtk.css	moved	/usr/share/caramos/greeter/gtk.css, linked by tmpfiles.d	7
+/usr/lib/tmpfiles.d/caramos-greeter.conf	ship	same path, new in 1.7: makes the link of the line above	7+
+/etc/lightdm/slick-greeter.conf	override	x.dm.slick-greeter, but for its font: that is in caramos-ota's zz_caramos-ota.gschema.override	8
+/usr/share/backgrounds/caramos	ship	same path, the five wallpapers and default.png	4
 /usr/share/backgrounds/caramos/0[1-5]-*	ship	same path	4
-/usr/share/backgrounds/caramos/default.png	ship	link to 03-sage-mist-2k.jpg on both editions	4
+/usr/share/backgrounds/caramos/default.png	ship	same path, a link to 03-sage-mist-2k.jpg on both editions	4
 /usr/share/backgrounds/caramos/{caramos-dark.png,caramos-light.png,caramos-wallpaper.png,default.jpg,elegant-lotus-drawing-stockcake.jpg,wallpaper.jpg,wallpaper2.png}	keep	not on the new ISO; machines in use keep them	4
-/usr/share/backgrounds/CaramOS	ship	five links into ../caramos	4
-/usr/share/icons/hicolor/*/{apps,places}/{caramos-logo,caramos-logo-symbolic,linuxmint-logo-ring-symbolic,start-here}.{png,svg}	ship	same path; the ring in scalable/apps through 20-caramos.overwrite, 512x512/apps/caramos-logo.png by caramos-ota	4
+/usr/share/backgrounds/CaramOS/**	ship	same path, five links into ../caramos	4
+/usr/share/icons/hicolor/*/{apps,places}/{caramos-logo,caramos-logo-symbolic,linuxmint-logo-ring-symbolic,start-here}.{png,svg}	ship	same path, but for two that come another way	4
 /usr/share/icons/hicolor/*/apps/mintubiquity.png	2e	live medium only	2e
+/usr/share/linuxmint/adjustments/20-caramos.overwrite	ship	same path, new in 1.7: CaramOS's logo over Mint's in every icon theme	4+
+/etc/apparmor.d/abstractions/base.d/caramos-branding	ship	same path, new in 1.7: programs may read the linked identity files	5+
+/usr/lib/tmpfiles.d/caramos-branding.conf	ship	same path, new in 1.7: Mint's text at the end of the links when /etc comes back alone	5+
 /usr/share/pixmaps/{caramos-lockup,caramos-logo-full,caramos-logo-symbolic,caramos,linuxmint-logo-ring-symbolic,start-here}.png	ship	same path	4
-/usr/share/pixmaps/caramos-logo.png	ota	caramos-ota ships it	4
+/usr/share/pixmaps/caramos-logo.png	ota	same path	4
 /usr/share/pixmaps/mintubiquity.png	2e	live medium only	2e
 /usr/share/icons/Tela-circle/{scalable,symbolic}/{apps,places}/*	drop	owner, 21/12: they never reached a machine	2
-/usr/share/icons/{Tela-circle,Tela-circle-light,Tela-circle-dark}	ship	caramos-artwork, same path	2
-/usr/share/icons/{Tela-circle-light,Tela-circle-dark}/symbolic/status/fcitx-lotus-*	ship	caramos-artwork; the light ones land in Tela-circle, where the folder link leads	2
-/usr/share/icons/Bibata-Modern-Classic	moved	caramos-artwork, Bibata-Modern-Classic-CaramOS-base	2, 3
+/usr/share/icons/{Tela-circle,Tela-circle-light,Tela-circle-dark}	ship	same path, caramos-artwork	2
+/usr/share/icons/{Tela-circle-light,Tela-circle-dark}/symbolic/status/fcitx-lotus-*	ship	same path, caramos-artwork; the light ones land in Tela-circle, where the folder link leads	2
+/usr/share/icons/Bibata-Modern-Classic	moved	/usr/share/icons/Bibata-Modern-Classic-CaramOS-base, caramos-artwork	2, 3
 /usr/share/icons/Cinnamon-Delight-Icons	keep	not on the new ISO; machines in use keep it	2
-/usr/share/fonts/truetype/be-vietnam-pro	ship	caramos-artwork, same path	2
-/usr/share/themes/Cinnamon-Delight	ship	caramos-artwork, same path	2
-/usr/share/themes/Cinnamon-Delight/{gtk-3.0/gtk.css,cinnamon/cinnamon.css}	ship	caramos-artwork, one copy for both editions	2
+/usr/share/fonts/truetype/be-vietnam-pro	ship	same path, caramos-artwork	2
+/usr/share/themes/Cinnamon-Delight	ship	same path, caramos-artwork	2
+/usr/share/themes/Cinnamon-Delight/{gtk-3.0/gtk.css,cinnamon/cinnamon.css}	ship	same path, caramos-artwork: one copy for both editions	2
 /usr/share/themes/CaramOS-Light/**	keep	not on the new ISO; machines in use keep it	2
-/usr/share/glib-2.0/schemas/99_caramos.gschema.override	override	zz_caramos.gschema.override	8
+/usr/share/glib-2.0/schemas/99_caramos.gschema.override	override	{apps.light-locker,org.blueman.general,org.cinnamon,org.cinnamon.desktop.background,org.cinnamon.desktop.interface,org.cinnamon.desktop.wm.preferences,org.cinnamon.theme,org.gnome.desktop.background,org.gnome.desktop.interface,org.gnome.desktop.wm.preferences,org.mate.background,org.mate.interface,org.nemo.window-state,x.dm.slick-greeter}, what else it set is 2d's or was never in force	8
 /usr/share/glib-2.0/schemas/mint-artwork.gschema.override	nothing	no longer edited; zz_caramos wins	8
-/etc/dconf/db/local.d/00-caramos-theme	override	zz_caramos.gschema.override	8
+/etc/dconf/db/local.d/00-caramos-theme	override	{org.cinnamon,org.cinnamon.theme,org.cinnamon.desktop.interface,org.cinnamon.desktop.wm.preferences,org.gnome.desktop.interface,org.gnome.desktop.wm.preferences}, its values are the schemas' defaults now	8
+/usr/share/glib-2.0/schemas/zz_caramos.gschema.override	ship	same path, new in 1.7: joined from the fragments in gschema/	8+
 /etc/dconf/profile/user	ship	same path	8
 /etc/apt/{keyrings/fcitx5-lotus.gpg,sources.list.d/fcitx5-lotus.list}	ship	same path	9
+/etc/X11/Xsession.d/98caramos-input-method	ship	same path, new in 1.7: the input method of an account converted from Linux Mint	9+
 /etc/profile.d/caramos-fcitx5.sh	ship	same path	9
 /etc/skel/.config/environment.d/90-fcitx5-lotus.conf	ship	same path	9
 /etc/skel/.config/fcitx5/{config,profile,conf/lotus.conf}	ship	same path	9
@@ -693,22 +703,27 @@ Every path of `research/takeover-paths.txt` outside 2d's area, and the paths tha
 /etc/xdg/autostart/{ibus,ibus-daemon,caramos-fcitx5-state-sync}.desktop	drop	on no image	9
 /etc/xdg/autostart-disabled/**	drop	on no image	9
 /usr/local/bin/{caramos-fcitx5-debug,caramos-fcitx5-state-sync,caramos-fcitx5-switch}	drop	v1_0_9 only deletes them	9
-/etc/systemd/zram-generator.conf	put-back	systemd-zram-generator; values in /usr/lib/systemd/zram-generator.conf.d/00-caramos.conf	10
+/etc/systemd/zram-generator.conf	put-back	systemd-zram-generator	10
+/usr/lib/systemd/zram-generator.conf.d/00-caramos.conf	ship	same path, new in 1.7: CaramOS's values of the line above	10+
 /etc/systemd/system/earlyoom.service.d/caramos.conf	moved	/usr/lib/systemd/system/earlyoom.service.d/caramos.conf	10
-/etc/systemd/system/*.wants	service	cups-browsed, kerneloops, fwupd-refresh.timer; ModemManager on Xfce	10	+
-/etc/firefox/policies/policies.json	merge	three entries	11
-/usr/bin/mint-remove-application	replace	/usr/libexec/caramos/mint-remove-application	12
-/usr/local/share/applications/{mintupdate,mintinstall,org.fcitx.Fcitx5,org.fcitx.fcitx5-migrator,kbd-layout-viewer5}.desktop	moved	/usr/share/{cinnamon,cinnamon2d,xfce4}/applications	12
-/usr/share/{cinnamon,cinnamon2d}/applications	ship	six hidden entries	12
-/usr/share/cinnamon2d	ship	the folder of the line above	12
-/usr/local/libexec/{caramos-blueman-applet,caramos-evolution-alarm-notify}	moved	/usr/libexec/caramos	12
+/etc/systemd/system/*.wants	service	{cups-browsed.service,kerneloops.service,fwupd-refresh.timer,ModemManager.service}, the last on Xfce	10+
+/etc/firefox/policies/policies.json	merge	/usr/share/caramos/firefox/policies.json, three entries	11
+/usr/libexec/caramos/firefox-policies	ship	same path, new in 1.7: merges and takes back the entries	11+
+/usr/share/caramos/firefox/policies.json	ship	same path, new in 1.7: the entries	11+
+/usr/bin/mint-remove-application{,.distrib}	replace	/usr/libexec/caramos/mint-remove-application	12
+/usr/local/share/applications/{mintupdate,mintinstall,org.fcitx.Fcitx5,org.fcitx.fcitx5-migrator,kbd-layout-viewer5}.desktop	moved	/usr/share/{cinnamon,cinnamon2d,xfce4}/applications/{mintupdate,mintinstall,org.fcitx.Fcitx5,org.fcitx.fcitx5-migrator,kbd-layout-viewer5}.desktop	12
+/usr/share/{cinnamon,cinnamon2d}/applications/**	ship	same path, six hidden entries	12
+/usr/share/cinnamon2d	ship	same path, the folder of the line above	12
+/usr/share/xfce4/applications/mintwelcome.desktop	ship	same path, new in 1.7: the sixth hidden entry on Xfce	12+
+/usr/local/libexec/{caramos-blueman-applet,caramos-evolution-alarm-notify}	moved	/usr/libexec/caramos/{caramos-blueman-applet,caramos-evolution-alarm-notify}	12
 /usr/local/share/dbus-1/services/org.flameshot.Flameshot.service	drop	no other place for it; about 2 MiB while Flameshot runs	12
-/usr/share/nemo/actions/{copy-path-to-clipboard@claudiux,create-desktop-shortcut@anaximeno,send-with-kdeconnect@rcalixte}	ship	same path	12
+/usr/share/nemo/actions/{copy-path-to-clipboard@claudiux,create-desktop-shortcut@anaximeno,send-with-kdeconnect@rcalixte}/**	ship	same path, without their sources of translations	12
 /usr/share/nemo/actions/{copy-path-to-clipboard@claudiux,create-desktop-shortcut@anaximeno,send-with-kdeconnect@rcalixte}.nemo_action	ship	same path	12
+/usr/share/locale/*/LC_MESSAGES/create-desktop-shortcut@anaximeno.mo	ship	same path, new in 1.7: every new home had them	12+
 /usr/share/applications/nemo.desktop	drop	Cinnamon and Xfce match the window by its name	12
-/etc/skel/Desktop	ship	two launchers	12
+/etc/skel/Desktop	ship	same path, two launchers	12
 /etc/skel/Desktop/{nemo,caramos-app-center}.desktop	ship	same path	12
-/etc/skel/Desktop/mintinstall.desktop	drop	already gone from both 1.5.4 ISOs	12	+
+/etc/skel/Desktop/mintinstall.desktop	drop	on no 1.5.4 ISO any more	12
 /etc/skel/.config/mimeapps.list	ship	same path	12
 /etc/skel/.linuxmint/mintwelcome/norun.flag	ship	same path	12
 /etc/X11/Xsession.d/60caramos-prime-gtk-visuals	ship	same path	12
@@ -716,24 +731,28 @@ Every path of `research/takeover-paths.txt` outside 2d's area, and the paths tha
 /etc/skel/.config/dconf/user	drop	the hook only deletes it	12
 /etc/skel/{.bashrc,.profile}	nothing	never changed	12
 /usr/share/linuxmint	nothing	Mint's texts stay Mint's; 2d patches mintreport's logo and the name in its system row	12
-/usr/share/linuxmint/locale/*/LC_MESSAGES/mintwelcome.mo	nothing	Mint's texts stay Mint's	12	+
+/usr/share/linuxmint/locale/*/LC_MESSAGES/mintwelcome.mo	nothing	Mint's texts stay Mint's	12+
+/usr/share/linuxmint/{mintchat,mintdrivers,mintsources,mintupdate,mintwelcome}/**	nothing	Mint's texts stay Mint's	12+
 /usr/lib/linuxmint	nothing	Mint's texts stay Mint's	12
-/usr/lib/linuxmint/{mintdrivers,mintSources,mintUpdate,mintwelcome,mintreport}/*.py	nothing	Mint's texts stay Mint's, but for 2d's two lines in mintreport's app.py	12	+
+/usr/lib/linuxmint/{mintdrivers,mintSources,mintUpdate,mintwelcome,mintreport}/*.py	nothing	Mint's texts stay Mint's, but for 2d's two lines in mintreport's app.py	12+
 /etc/xdg/autostart/mintWelcome.desktop	drop	no such file on Mint 22.3	12
 /etc/profile.d/caramos-fetch.sh	keep	not on the new ISO; machines in use keep it	12
 /usr/local/bin/neofetch	keep	not on the new ISO; machines in use keep it	12
-/usr/share/caramos	ship	CaramOS's own files; neofetch's logo is not one of them any more	12
+/usr/share/caramos	ship	same path, CaramOS's own files; neofetch's logo is not one of them any more	12
 /usr/share/caramos/{ascii-logo-color.ansi,ascii-logo.txt}	keep	neofetch's logo, on machines in use	12
 /usr/local/bin/Zalo.AppImage	drop	the App Center installs Zalo	12
 /usr/share/applications/zalo.desktop	drop	the App Center installs Zalo	12
 /usr/share/distro-info/{ubuntu,debian}.csv	drop	the sed changes nothing on 22.3	12
 /etc/caramos-customized	drop	a build stamp nobody reads	12
 /usr/share/{backgrounds/caramos,caramos,pixmaps}/.gitkeep	drop	empty	4
-/etc/veyon/keys	ota	Phòng máy writes it	12
+/etc/veyon/keys	nothing	no package touches it: caramos-ota's Phòng máy makes the keys on the machine	12
 /etc/caramos-app-center/**	2e	in a package it would open the app picker on every handed-over machine	2e
 /etc/{hostname,hosts,localtime,timezone,locale.gen,locale.conf}	2e	live image and installer	2e
 /etc/default/locale	2e	live image and installer	2e
-/usr/lib/ubiquity/target-config/50caramos_root_label	2e	installer	2e
+/usr/lib/caramos	2e	the folder of the two files below; caramos-settings-common has the runner of the user steps there	2e
+/usr/lib/caramos/{live-english,typing-off.sh}	2e	the live session in English; the handover deletes what a 1.6.0 ISO left on the computer	2e
+/{usr/lib/systemd/system,etc/systemd/system/multi-user.target.wants}/caramos-live-english.service	2e	the live session in English; the handover deletes what a 1.6.0 ISO left on the computer	2e
+/usr/lib/ubiquity/target-config/{50caramos_root_label,60caramos_language}	2e	installer	2e
 /usr/share/applications/ubiquity.desktop	2e	installer	2e
 /usr/share/ubiquity-slideshow/**	2e	installer	2e
 /usr/share/{package-data-downloads,package-data-downloads.disabled}	2e	empty on Mint 22.3	2e
@@ -747,14 +766,18 @@ import re
 base = "docs/caramos-1.7-packages/"
 plan = open(base + "plan-phase-2c.md", encoding="utf-8").read()
 rows = [l.split("\t") for l in re.search(r"```tsv\n(.*?)```", plan, re.S)[1].splitlines() if l[0] != "#"]
+new = {r[0] for r in rows if r[3].endswith("+")}  # paths that the list lacks
+rows = [r[:3] + [r[3].rstrip("+")] for r in rows]
 # 2d's area (plan-phase-2d.md, AREA); three paths of it are in both tables, because 2c ships what is in them.
 area = re.compile(r"^/etc/(X11/Xsession\.d/61|dconf/db/local\.d/(01|02|03|90)|skel/\.(config/(autostart|cinnamon)|local/share/locale)|xdg/(autostart/caramos-theme|caramos-xfce|xdg-cinnamon|xfce4))|^/usr/(bin/caramos-theme-apply|lib/linuxmint/mintreport|local/share/applications/thunar|share/(cinnamon|gnome-background-properties|gvfs|linuxmint/mintreport|nemo/actions/change-background|xfce4))")
 both = {"/usr/share/cinnamon/applications", "/usr/share/cinnamon2d", "/usr/share/cinnamon2d/applications"}
+def spread(p):  # a{b,c}d -> abd, acd
+    m = re.search(r"\{([^{}]*,[^{}]*)\}", p)
+    return [q for o in m[1].split(",") for q in spread(p[:m.start()] + o + p[m.end():])] if m else [p]
 def rx(p):
     deep = p.endswith("/**")
-    p = re.escape(p[:-3] if deep else p).replace(r"\*", "[^/]*").replace(r"\[1\-5\]", "[1-5]")
-    p = re.sub(r"\\\{(.*?)\\\}", lambda m: "(" + m[1].replace(",", "|") + ")", p)
-    return re.compile(p + ("(/.*)?" if deep else "") + "$")
+    p = "|".join(re.escape(q).replace(r"\*", "[^/]*").replace(r"\[1\-5\]", "[1-5]") for q in spread(p[:-3] if deep else p))
+    return re.compile("(?:" + p + ")" + ("(/.*)?" if deep else "") + "$")
 rules = [(rx(r[0]), r) for r in rows]
 take = [l.split("  #")[0].strip() for l in open(base + "research/takeover-paths.txt", encoding="utf-8") if l[0] == "/"]
 mine = [p for p in take if p in both or not area.search(p)]
@@ -762,11 +785,8 @@ for p in mine:
     hits = [r[0] for x, r in rules if x.match(p)]
     if len(hits) != 1: print("path:", p, hits)
 unused = {r[0] for x, r in rules if not any(x.match(p) for p in mine)}
-print(len(take), "paths,", len(mine), "of 2c,", len(rows), "rows; without a listed path and not marked +:", sorted(unused - {r[0] for r in rows if r[-1] == "+"}))
+print(len(take), "paths,", len(mine), "of 2c,", len(rows), "rows; without a listed path and not marked +, or the other way round:", sorted(unused ^ new))
 text = dict(re.findall(r"^### Task (\d+):(.*?)(?=^### Task |^## )", plan, re.S | re.M))
-def spread(p):  # a{b,c}d -> abd, acd
-    m = re.search(r"\{([^{}]*,[^{}]*)\}", p)
-    return [q for o in m[1].split(",") for q in spread(p[:m.start()] + o + p[m.end():])] if m else [p]
 text = {n: t + " ".join(q for s in re.findall(r"`([^`\n]*\{[^`\n]*)`", t) for q in spread(s)) for n, t in text.items()}
 def named(r):  # the section of the row's task has the path or its target, by the last two names or a long last one
     wanted = []
@@ -781,7 +801,7 @@ print("rows whose task does not name them:", [(r[0], r[3]) for r in rows if r[0]
 EOF
 ```
 
-It prints no `path:` line and three empty lists, whatever the length of `takeover-paths.txt`: it reads the file, and no number is expected. The counts in its first line are for the reader (22/12/2026: 490 paths, 404 of 2c, 99 rows; with the four paths that 2b's Task 6 adds, all 2d's, 494 and again 404). The last list is what notices a wrong task number: with each of the 57 rows that ask for work moved to each other task in turn, it reports 710 of the 740 moves; the rest are tasks that do speak of the same path. The other paths are in `plan-phase-2d.md`, whose own check counts the three shared ones too. From Task 14 on, `test_coverage_2c.py` does the same in CI and compares the table with the built packages in both directions.
+It prints no `path:` line and three empty lists, whatever the length of `takeover-paths.txt`: it reads the file, and no number is expected. The counts in its first line are for the reader (23/12/2026, with 1.6.0's paths and Task 14's corrections: 515 paths, 419 of 2c, 115 rows). The last list is what notices a wrong task number: with each of the 67 rows that ask for work moved to each other task in turn, it reports 837 of the 870 moves; the rest are tasks that do speak of the same path. The other paths are in `plan-phase-2d.md`, whose own check counts the three shared ones too. From Task 14 on, `test_coverage_2c.py` does the same in CI and compares the table with the built packages in both directions.
 
 ## What each task gives the handover (4b)
 
@@ -800,24 +820,27 @@ It prints no `path:` line and three empty lists, whatever the length of `takeove
 
 ## Golden differences
 
-What differs on the new ISO from an ISO built from `main` the old way (TC-ISO-04). **Bold** lines can be seen by a person and go to the owner with 2e's list; the others are for `golden-allow-2c.txt`.
+What differs on the new ISO from an ISO built from `main` the old way (TC-ISO-04). **Bold** lines can be seen by a person and go to the owner with 2e's list; the others are for `golden-allow-2c.txt`, and those that are true for the image of one edition alone for `golden-allow-2c-cinnamon.txt` or `golden-allow-2c-xfce.txt`. Task 14 compared the 1.6.0 ISOs with Mint's files and the built packages, record by record (23/12/2026), and corrected lines 6, 7, 11, 12, 14 and added 17 by what it found.
 
 1. **CaramOS's logo stays CaramOS's.** Today `mint-adjust.py` puts Mint's logo over CaramOS's `start-here` icon at the first boot of every machine; now the CaramOS logo stays, in every icon theme.
 2. **Mint's own tools say "Linux Mint" again** in Driver Manager, Software Sources and Update Manager (System Reports says "CaramOS 1.7.0" in its operating system line, 2d's Task 4), and **"Màn hình chào mừng" is no longer in the menu.**
 3. **`neofetch` shows no CaramOS logo any more.** `fastfetch` does.
 4. **The lists of themes:** no `CaramOS-Light`, no icon set `Cinnamon-Delight-Icons`; the list of pointers has one more name, `Bibata-Modern-Classic-CaramOS-base`, and `Bibata-Modern-Classic` is Mint's drawing.
 5. **Startup Applications** no longer lists a switched-off Flameshot (with 2d). A Flameshot that stays open after a copy uses about 2 MiB more.
-6. The boot screen's folder has 6 files instead of 78, every initrd is about 3.6 MB smaller; `/usr/share/backgrounds/caramos` has the five wallpapers and `default.png`, and both editions have the same layout.
-7. `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net`, `/etc/linuxmint/info` are links into `/etc/caramos/identity/`, with Mint's files next to them as `*.distrib`. Their content is the same.
+6. The boot screen's folder has 6 files instead of 78, every initrd is about 3.6 MB smaller; `/usr/share/backgrounds/caramos` has the five wallpapers and `default.png`, and both editions have the same layout. **The seven older wallpapers are no longer in that folder** (`caramos-dark.png`, `caramos-light.png`, `caramos-wallpaper.png`, `default.jpg`, `elegant-lotus-drawing-stockcake.jpg`, `wallpaper.jpg`, `wallpaper2.png`). Xfce's window for the wallpaper shows the pictures of the folder that the wallpaper is in, so it shows fewer; machines in use keep the files.
+7. `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net`, `/etc/linuxmint/info` are links into `/etc/caramos/identity/`, with Mint's files next to them as `*.distrib`. Their content is the same. AppArmor's `abstractions/base.d/caramos-branding` is new: it lets confined programs read the folder behind the links.
 8. Mint's files are Mint's again: `/etc/default/grub`, `50_linuxmint.cfg`, `99_linuxmint.conf`, `zram-generator.conf`, `mint-artwork.gschema.override`, `nemo.desktop`, `mint-logo.plymouth`. New next to them: `60_caramos.cfg`, `zram-generator.conf.d/00-caramos.conf`.
-9. `/etc/lightdm/slick-greeter.conf`, `99_caramos.gschema.override` and dconf `00-caramos-theme` are gone; the same values come from `zz_caramos.gschema.override`. The login screen's css is a link. **On the login screen the names of the other accounts are white in a dark box**, where they were dark without one (Task 7).
+9. `/etc/lightdm/slick-greeter.conf`, `99_caramos.gschema.override` and dconf `00-caramos-theme` are gone; the same values come from `zz_caramos.gschema.override`, but for the login screen's font: `Be Vietnam Pro 11` comes from caramos-ota's `zz_caramos-ota.gschema.override`, as it does today for whoever has no `slick-greeter.conf`. The login screen's css is a link. **On the login screen the names of the other accounts are white in a dark box**, where they were dark without one (Task 7).
 10. Nothing of CaramOS in `/usr/local`: programs in `/usr/libexec/caramos`, hidden menu entries in the sessions' folders, the Lotus unit and earlyoom's drop-in in `/usr/lib/systemd/system`. `mint-remove-application` is diverted by a package, not `LOCAL`.
-11. **`Tela-circle/symbolic/status`:** the Lotus typing icons come from `caramos-artwork`; their links are written relative now, with the same targets. The icon caches are made when the package is installed.
-12. The 1.5.4 ISOs carry `.git` folders inside `Cinnamon-Delight` (452 KB) and `Cinnamon-Delight-Icons` (3.4 MB), a backup of `cinnamon.css` and a `README.md`; the package has none of them. `Cinnamon-Delight` is one copy for both editions: Cinnamon's `gtk.css` gains one import, Xfce's `cinnamon.css` the dock block, neither of which that edition uses.
+11. **`Tela-circle/symbolic/status`:** the Lotus typing icons come from `caramos-artwork`; their links are written relative now, with the same targets. In 14 folders of `Tela-circle` and `Tela-circle-dark`, 94 links of `actions`, `apps`, `categories`, `devices` and `mimetypes` lose a `./` at the beginning, with the same targets. The icon caches are made when the package is installed.
+12. The 1.5.4 ISOs carry `.git` folders inside `Cinnamon-Delight` (452 KB) and `Cinnamon-Delight-Icons` (3.4 MB), a backup of `cinnamon.css` and a `README.md`; the package has none of them (the 1.6.0 ISOs have no `.git` folders either). `Cinnamon-Delight` is one copy for both editions: Cinnamon's `gtk.css` gains one import, Xfce's `cinnamon.css` the dock block, neither of which that edition uses.
 13. CaramOS's logo in sizes below 512 px is drawn at its size, not scaled down from the 512 px file.
-14. New homes have no empty `.config/cinnamon`, `.icons`, `.themes`; the translations of "Create a desktop shortcut" are in `/usr/share/locale`; the App Center's launcher has its own icon. The list of default apps names Firefox, Celluloid and the text editor as they are called; **installing Chrome no longer makes it the browser of every new account** (Task 12).
+14. New homes have no empty `.config/cinnamon`, `.icons`, `.themes`; the translations of "Create a desktop shortcut" are in `/usr/share/locale`; of the three actions of Files, the `po` folders, the `.nemo_action.in` files and the second copies of the `.nemo_action` files are gone (nothing reads them); of "Create a desktop shortcut", `text.py` looks for the translations in the new place, and `aui.py` and `helpers.py` are no longer executable; the App Center's launcher has its own icon. The list of default apps names Firefox, Celluloid and the text editor as they are called; **installing Chrome no longer makes it the browser of every new account** (Task 12).
 15. `/var/lib/caramos/` has three small state files (`boot-files`, `firefox-policies`, `units-switched-off`). On Xfce the system's dconf database is there and empty.
 16. `/etc/caramos-customized` is gone. `dpkg -S` names a CaramOS package for the Lotus source, the fonts, the icons and the theme.
+17. New, for machines in use and for the packages' own work: `/etc/X11/Xsession.d/97caramos-user-steps` with its runner, `/etc/X11/Xsession.d/98caramos-input-method` (phase 3, Task 7: the input method of an account converted from Linux Mint), the folders `adoption`, `firefox` and `user-steps` in `/usr/share/caramos`, `20-caramos.overwrite` of Mint's logo program, and in each home the state file of the user steps.
+
+Seen on a real computer that came from 1.5.4.12 (22/12/2026), and no part of this comparison: `dpkg --verify` has one new line, `missing /usr/share/cinnamon-background-properties/linuxmint.xml.distrib`. CaramOS 1.x deleted that file of Mint there, and now it is missing under the name that the diversion of `caramos-settings-cinnamon` gives it. Nobody misses it: it lists Mint's wallpapers, and the package hides that list. A new ISO has the file.
 
 The services switched off, the menu's contents and every other default setting are those of an ISO built from `main` today; a difference there is a fault.
 
@@ -853,5 +876,5 @@ Sáu mục đầu đã làm theo phương án tôi khuyên, để không ai ph�
 | **3. Chữ "Linux Mint" trong công cụ của Mint** (Trình quản lý driver, Nguồn phần mềm, Báo cáo hệ thống…). Từ bản 1.0.2 mình sửa thẳng khoảng 125 file, Mint cập nhật công cụ nào thì chữ của công cụ đó lại trở về như cũ. | **A.** Thôi sửa, và ẩn "Màn hình chào mừng" khỏi menu. **B.** Thôi sửa, để nguyên màn hình đó. **C.** Vá lại sau mỗi lần Mint cập nhật. | **A.** Thiết kế mới không cho sửa file của gói khác, và màn hình chào là nơi nhắc "Linux Mint" nhiều nhất. | **B:** bỏ một mục ở việc 12. **C:** thêm bản vá cho 16 file mã và giao diện cùng 109 file bản dịch, phải theo dõi mãi. |
 | **4. Con trỏ chuột.** CaramOS dùng Bibata 2.0.6; bản Bibata của Mint vẽ hơi khác và thiếu cỡ 16, 20. | **A.** Giữ con trỏ hiện tại dưới tên riêng của CaramOS. **B.** Dùng bản của Mint. | **A.** Con trỏ không đổi. Danh sách con trỏ có thêm một tên. | **B:** bỏ một phần của việc 2, nhẹ hơn khoảng 1,6 MB. |
 | **5. Bộ icon Cinnamon-Delight-Icons và theme CaramOS-Light**, có sẵn nhưng CaramOS không dùng làm mặc định. | **A.** Bỏ khỏi ISO mới, máy đang dùng vẫn giữ. **B.** Giữ cả hai. | **A.** Hơn 9.000 file mà hầu như không ai chọn. | **B:** thêm hai bộ vào việc 2. |
-| **6. Nguồn của sáu hình:** năm hình nền (Paper Dawn, Indigo Night, Sage Mist, Terracotta Cutout, Glass Aurora) và hình hoa sen lấy từ StockCake trong menu khởi động từ USB. Git chỉ cho biết anh đưa năm hình nền vào ngày 6/8/2026, không ghi ai vẽ hay giấy phép gì. | **A.** Anh cho biết nguồn, tôi ghi vào file giấy phép. **B.** Thay bằng hình CaramOS tự làm. | Tạm ghi "chưa xác nhận" và vẫn dùng. Bản thử dựng được. Bản phát hành thì không: lệnh kiểm trước khi gắn tag dừng lại, và nếu ai bỏ qua lệnh đó thì bản dựng ISO của tag cũng dừng, trước khi tải lên đâu cả. | **B:** thay năm file ở việc 4, và hình nền menu USB trong `assets/grub/`. |
+| **6. Nguồn của sáu hình:** năm hình nền (Paper Dawn, Indigo Night, Sage Mist, Terracotta Cutout, Glass Aurora) và hình hoa sen lấy từ StockCake trong menu khởi động từ USB. Git chỉ cho biết anh đưa năm hình nền vào ngày 6/8/2026, không ghi ai vẽ hay giấy phép gì. **Thêm ngày 23/12:** hai thứ nữa cũng chưa ghi ai làm và giấy phép gì, nên cũng chặn bản phát hành: hình nền của các slide trong trình cài đặt (`bg.png`), và tám hình quả khế của nút Start trong Tùy biến, có từ 1.6.0. Hình nền slide và ba trong tám hình quả khế có dấu cho biết được tạo bằng AI của Google. | **A.** Anh cho biết nguồn, tôi ghi vào file giấy phép. **B.** Thay bằng hình CaramOS tự làm. | Tạm ghi "chưa xác nhận" và vẫn dùng. Bản thử dựng được. Bản phát hành thì không: lệnh kiểm trước khi gắn tag dừng lại, và nếu ai bỏ qua lệnh đó thì bản dựng ISO của tag cũng dừng, trước khi tải lên đâu cả. | **B:** thay năm file ở việc 4, và hình nền menu USB trong `assets/grub/`. |
 | **7. `neofetch` hết logo CaramOS.** Hôm nay một script riêng trong `/usr/local/bin` vẽ logo; gói `.deb` không được đặt file ở đó. | **A.** Bỏ script; `fastfetch` vẫn có logo CaramOS. **B.** Thay `neofetch` của Ubuntu bằng script của mình, theo cách đã làm với nút Gỡ cài đặt. | **A.** `neofetch` đã ngừng phát triển, và CaramOS cài sẵn `fastfetch`. Máy đang dùng vẫn giữ script cũ. | **B:** thêm một dòng `replace` và ba file ở việc 12. |

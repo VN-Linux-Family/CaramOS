@@ -2,8 +2,9 @@
 
 An ISO, a CI job or a VM build made from `caramos-1.7-packages` stamps `<base>~test<N>-0caramos1` on caramos-ota and
 `caramos-desktop` in a copy, never in the working tree and never in a commit (design 4.8,
-`docs/caramos-1.7-packages/design.md`). `<base>` is the version of the newest real entry of
-`packages/caramos-desktop/debian/changelog` (`1.7.0` today). A build with no upload (a pull request's CI run, a local
+`docs/caramos-1.7-packages/design.md`). `<base>` is the release number of the newest real entry of
+`packages/caramos-desktop/debian/changelog` (`1.7.0` today), whatever its revision: a rebuild (`1.7.0-0caramos2`) has
+the same base, and a stamped build is always `-0caramos1`. A build with no upload (a pull request's CI run, a local
 ISO) uses N=0, and `make upload-test` of both packages refuses N=0, so `~test0` can never be uploaded.
 
 `stamp_test_build.py` is the one stamping implementation: the two `upload-test` targets, `scripts/ota_bootstrap.sh`
@@ -26,7 +27,7 @@ python3 -I tools/build/stamp_test_build.py --repo DIR --out DIR --package caramo
   is stamped and the build is the release itself.
 - It prints one line per stamped package, `caramos-ota 1.7.0~test0-0caramos1`, or
   `not stamped: caramos-ota 1.7.0-0caramos1 is not below 1.7.0~`. Exit 0; exit 2 on a bad N or a missing or bad
-  changelog (a base with a `~`, or no `<v>-0caramos1` entry), and then no file has changed.
+  changelog (a base with a `~`, or no `<v>-0caramos<R>` entry), and then no file has changed.
 
 `--tree DIR` stamps `DIR/packages/caramos-ota/debian/changelog` and `DIR/packages/caramos-desktop/debian/changelog`,
 whichever exist. The desktop changelog must exist, it gives the base; with `--auto` the caramos-ota one must exist too,
@@ -164,11 +165,12 @@ own `--mirror` (review round 2 P27):
   upstream import backport`, with Mint's archive key from `tools/qa/keys/linuxmint-archive.gpg`
   (`302F0738F465C1535761F965A6616109451BBBF2`). Mint serves `Release` and `Release.gpg`, no `InRelease`; apt reads
   that.
-- `fcitx5-lotus.list`: exactly the line hook `0150-fcitx5-lotus.hook.chroot` writes on noble, `deb [arch=amd64
-  signed-by=/etc/apt/keyrings/fcitx5-lotus.gpg] https://fcitx5-lotus.pages.dev/apt/noble noble main`, with the key
-  fetched from `https://fcitx5-lotus.pages.dev/pubkey.gpg` as that hook does (fingerprint
-  `321E097BA44B5A53DB8BA81D55991878A14D5828` on 21/12/2026; the script prints it). Phase 2c switches this to the key
-  `caramos-settings-common` ships.
+- `fcitx5-lotus.list` and its key `/etc/apt/keyrings/fcitx5-lotus.gpg`: the two files `caramos-settings-common` ships
+  (`packages/caramos-desktop/payload/caramos-settings-common/etc/apt/`), `deb [arch=amd64
+  signed-by=/etc/apt/keyrings/fcitx5-lotus.gpg] https://fcitx5-lotus.pages.dev/apt/noble noble main`, key
+  `321E097BA44B5A53DB8BA81D55991878A14D5828` (the script prints it). Nothing is fetched from Lotus's site: when Lotus
+  begins to sign with another key, the next base fails at `apt-get update`, as `apt update` does on machines, and the
+  package needs the new key.
 - `/etc/apt/preferences.d/official-package-repositories.pref`: Mint's pin of `upstream` (priority 700), so Mint's
   `upstream` wins as on machines. The file is `tools/build/official-package-repositories.pref`, copied byte for byte
   from the CaramOS 1.5.4 Cinnamon ISO (`/etc/apt/preferences.d/official-package-repositories.pref` of
@@ -224,7 +226,6 @@ docker run --rm --privileged \
   --extra-repo="${sources}" \
   --no-upgrade-test \
   --scriptsdir="${PWD}/tools/build/piuparts-scripts" \
-  --ignore=/etc/caramos-release \
   --ignore=/var/log/caramos-ota/ \
   --ignore-regex='/var/log/caramos-ota/.*' \
   --ignore=/var/log/mintsystem.log \
@@ -235,13 +236,12 @@ docker run --rm --privileged \
 
 The workflow mounts all of `${RUNNER_TEMP}`, which holds the bases, the repository and the logs, with one `-v`.
 
-- `--ignore=/etc/caramos-release`: caramos-ota's helper writes it (it is caramos-ota's file, not
-  `caramos-settings-common`'s), and no package owns it. `/var/lib/caramos-ota/` goes with caramos-ota's own purge.
-  Whether purging every CaramOS package should remove `/etc/caramos-release` too is TC-PKG-09 (phase 2e).
+- `/etc/caramos-release` is not ignored: caramos-ota's helper writes it when `caramos-settings-common` seeds, and
+  caramos-ota's `postrm purge` takes it again, with `/var/lib/caramos-ota/`, on a computer that runs on packages
+  (TC-PKG-09).
 - `--ignore=/var/log/caramos-ota/` and `--ignore-regex='/var/log/caramos-ota/.*'` (piuparts matches the folder by its
   exact name with the trailing `/`, and a pattern against the whole path, so the logs in it need the second):
-  caramos-ota's `debian/postrm` keeps its logs on purge on purpose, for support. What purging every CaramOS package
-  should leave goes with TC-PKG-09 in phase 2e, like `/etc/caramos-release`.
+  caramos-ota's `debian/postrm` keeps its logs on purge on purpose, for support (TC-PKG-09).
 - `--ignore=/var/log/mintsystem.log`: Mint's own log, no package's file. Mint's `mint-adjust.py` writes it anew at every
   run, and `caramos-branding`'s trigger on `/usr/share/icons` runs that program; piuparts sees it only when the size
   changes.
@@ -263,14 +263,20 @@ The workflow mounts all of `${RUNNER_TEMP}`, which holds the bases, the reposito
   `update-initramfs` that `post_setup_caramos_boot` puts in their place, before piuparts takes its picture of the chroot.
   `post_install_` makes each fail once, as on a full `/boot`, and leaves both failing, so that piuparts' own removal and
   purge run that way; `post_remove_` and `post_purge_` check that no package is half done.
+- `pre_test_caramos_lotus_source` and `post_purge_caramos_lotus_source`: the base has Lotus's source and key before the
+  test begins, and `caramos-settings-common` owns both once it is installed, so its purge takes them away. The second
+  script fails when a purge leaves one of them or a file next to it, then puts the base's copies back: piuparts compares
+  the chroot with the base after the `post_purge` scripts, and would report the two as files that disappeared. Whether a
+  purge should leave a machine without Lotus's updates is TC-PKG-09 (phase 2e).
 - No pin in piuparts' chroot: no source but the local repository has a caramos package there.
 
 ## Cache
 
-The three bases are cached by ISO week (`date -u +%G-W%V`) and by the hash of `piuparts-base.sh`, the `.pref` file
-and Mint's key, so a new week, or a change to what the bases hold, builds new ones. Only a push to
-`caramos-1.7-packages` saves them (`actions/cache/save`): a pull request's cache would be its own, and pull requests
-read the branch's. A pull request in a week the branch has not run yet builds the bases itself.
+The three bases are cached by ISO week (`date -u +%G-W%V`) and by the hash of `piuparts-base.sh`, the `.pref` file,
+Mint's key and the two Lotus files of `caramos-settings-common`, so a new week, or a change to what the bases hold,
+builds new ones. Only a push to `caramos-1.7-packages` saves them (`actions/cache/save`): a pull request's cache would
+be its own, and pull requests read the branch's. A pull request in a week the branch has not run yet builds the bases
+itself.
 
 Sizes measured on 21/12/2026 (Docker, `ubuntu:24.04`):
 

@@ -1,7 +1,7 @@
 """CaramOS Xfce: the taskbar is the three islands of CaramOS Cinnamon, one Xfce panel each.
 
-The look lives in CSS that the themes import (usr/share/caramos-ota/xfce), and it depends on the panel layout in the
-ISO (config/includes.chroot.xfce): the three panels are clear and 48 px high, every island is drawn by the plugins in
+The look lives in CSS that the themes import (usr/share/caramos-ota/xfce), and it depends on the panel layout of the
+ISO (the last 1.x ISO's in tests/data/iso-1x/xfce; caramos-settings-xfce's since 1.7.0): the three panels are clear and 48 px high, every island is drawn by the plugins in
 it, and the CSS names those plugins by their ids. In the right island, the CaramOS Control Center (the
 xfce4-caramos-plugin package, a socket for caramos-ota's Control Center) shows the clock, the network, the sound and
 the battery, as on Cinnamon: no clock, sound or battery plugin, and nm-applet keeps running without its icon. The
@@ -15,6 +15,8 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
 XFCE_SHARE = ROOT / "usr/share/caramos-ota/xfce"
@@ -24,13 +26,11 @@ HELP = XFCE_SHARE / "caramos-help-panel.desktop"
 CONTROL_CENTER = XFCE_SHARE / "caramos-control-center"
 CLOCK = XFCE_SHARE / "control-center/caramos_xfce_cc/clock.py"
 DARK_THEME = ROOT / "usr/share/themes/Cinnamon-Delight-Dark/gtk-3.0/gtk.css"
-XFCE = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4"
+XFCE = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4"
 PANEL_XML = XFCE / "xfconf/xfce-perchannel-xml/xfce4-panel.xml"
 DOCKLIKE_RC = XFCE / "panel/docklike.rc"
-HOOK = REPO / "config/hooks/live/0170-cinnamon-task17-spices.hook.chroot"
-BOOTSTRAP = REPO / "scripts/ota_bootstrap.sh"
 PLUGIN = REPO / "packages/xfce4-caramos-plugin"
-NM_APPLET = REPO / "config/includes.chroot.xfce/etc/dconf/db/local.d/03-caramos-xfce-nm-applet"
+NM_APPLET = iso_1x.XFCE / "etc/dconf/db/local.d/03-caramos-xfce-nm-applet"
 
 
 def rules(css: str) -> str:
@@ -97,7 +97,6 @@ class HelpButtonTests(unittest.TestCase):
             self.assertEqual(app[key], entry[key], key)
 
 
-@unittest.skipUnless((REPO / "config").is_dir(), "the source package has no config/")
 class PanelLayoutTests(unittest.TestCase):
     def setUp(self) -> None:
         root = ET.parse(PANEL_XML).getroot()
@@ -185,18 +184,9 @@ class PanelLayoutTests(unittest.TestCase):
         shadow = xfwm4.find("property[@name='general']/property[@name='show_dock_shadow']")
         self.assertEqual("false", shadow.get("value"))
 
-    def test_the_light_theme_imports_the_islands_on_xfce(self) -> None:
-        hook = HOOK.read_text(encoding="utf-8")
-        self.assertIn('@import url("file:///usr/share/caramos-ota/xfce/panel-islands.css");', hook)
-
-    def test_the_iso_installs_the_control_center_plugin(self) -> None:
-        bootstrap = BOOTSTRAP.read_text(encoding="utf-8")
-        self.assertIn("xfce4-docklike-plugin:xfce4-docklike-plugin:amd64 xfce4-caramos-plugin:xfce4-caramos-plugin:amd64",
-                      bootstrap)
-        self.assertIn("/usr/share/xfce4/panel/plugins/caramos-control-center.desktop", bootstrap)
-        self.assertFalse((REPO / "packages/xfce4-pulseaudio-plugin").exists(), "the sound button is the Control Center")
-
+    @unittest.skipUnless(PLUGIN.is_dir(), "caramos-ota's source package alone has no xfce4-caramos-plugin")
     def test_the_plugin_is_the_control_center_in_the_panel(self) -> None:
+        self.assertFalse((REPO / "packages/xfce4-pulseaudio-plugin").exists(), "the sound button is the Control Center")
         entry = desktop_entry(PLUGIN / "src/caramos-control-center.desktop")
         control_center_id = self.panel(3)["ids"][1]
         self.assertEqual(self.plugin(control_center_id), entry["X-XFCE-Module"])

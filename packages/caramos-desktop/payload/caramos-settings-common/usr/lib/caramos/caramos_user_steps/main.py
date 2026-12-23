@@ -25,7 +25,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .accounts import ACCOUNTS, Accounts, AccountsError, read_accounts, reference_date, system_ready
+from . import input_method
+from .accounts import ACCOUNTS, Accounts, AccountsError, converting, read_accounts, reference_date, system_ready
 from .decide import CONVERT, RUN, STAMP, WAIT, Account, decide
 from .old_defaults import PATH as OLD_DEFAULTS, OldDefaults
 from .session import Session
@@ -71,8 +72,8 @@ def main(argv: list[str], *, root: Path = Path("/"), environ: Mapping[str, str] 
 
 
 def home_older(home: Path, root: Path, environ: Mapping[str, str]) -> bool:
-    """Whether the home holds CaramOS state dated before the handover's done marker (or the seeding): dconf's user
-    database or caramos-ota's queue of login actions, found where dconf (GLib) and caramos-ota look for them."""
+    """Whether the home holds CaramOS state dated before the handover or the seeding (accounts.reference_date): dconf's
+    user database or caramos-ota's queue of login actions, found where dconf (GLib) and caramos-ota look for them."""
     reference = reference_date(root)
     if reference is None:
         return False
@@ -227,6 +228,7 @@ class _Run:
             home_older=home_older(home, self.root, self.environ),
             accounts=accounts,
             ready=system_ready(self.root),
+            converting=converting(self.root),
         )
         self.log(f"user-steps: {decision.why}")
         if decision.action == WAIT:
@@ -247,7 +249,7 @@ class _Run:
             self._convert(session, stamp, valid, folder, locked=locked)
             return
         if valid is not None:
-            stamp.accounts = valid.id
+            stamp.add_accounts(valid.id)
         if decision.action == STAMP:
             stamp.desktops[self.desktop] = Line(newest)
             self._save(stamp)
@@ -314,13 +316,16 @@ class _Run:
         id in accounts.json tries it again.
 
         Two conversions at once would take each other's half copy for a finished one and reset what is in none. So a
-        home that cannot be locked is not converted: the try counts, and the account stays as Mint made it."""
+        home that cannot be locked is not converted: the try counts, and the account stays as Mint made it. In every
+        case without a conversion the account goes on typing as it did (input_method.not_converted)."""
         tries = stamp.convert[1] if stamp.convert is not None and stamp.convert[0] == accounts.id else 0
-        given_up = tries >= MAX_TRIES
+        given_up, reset = tries >= MAX_TRIES, False
         if given_up:
             self.log(f"user-steps: gave up the conversion after {tries} tries, what is not reset yet stays as it is")
+            self._keep_input_method(session)
         elif time.monotonic() - self.started >= START_STEPS_UNTIL:
             self.log("user-steps: no time left for the conversion, it runs at the next login")
+            self._keep_input_method(session)
             return
         else:
             stamp.convert = (accounts.id, tries + 1)
@@ -331,22 +336,31 @@ class _Run:
                     f"user-steps: this home folder cannot be locked, so the account is not converted and its settings "
                     f"stay as they are (try {tries + 1} of {MAX_TRIES})"
                 )
+                self._keep_input_method(session)
                 return
             try:
                 from .convert import convert
 
-                convert(session, accounts.id, root=self.root, deadline=self.started + START_STEPS_UNTIL)
+                reset = convert(session, accounts.id, root=self.root, deadline=self.started + START_STEPS_UNTIL)
             except Exception as error:  # noqa: BLE001
                 self.log(
                     f"user-steps: conversion failed (try {tries + 1} of {MAX_TRIES}): "
                     f"{type(error).__name__}: {str(error)[:200]}"
                 )
+                self._keep_input_method(session)
                 return
             stamp.convert = None
         for desktop in DESKTOPS:
-            if not given_up or desktop not in stamp.desktops:
-                stamp.desktops[desktop] = Line(latest(folder, desktop))
-        stamp.accounts = accounts.id
+            if reset or desktop not in stamp.desktops:
+                # Settings of an earlier CaramOS that stay need every step since, from the next login on.
+                stamp.desktops[desktop] = Line(latest(folder, desktop) if reset or given_up else 0)
+        stamp.add_accounts(accounts.id)
         self._save(stamp)
         if not given_up:
             self.log("user-steps: converted")
+
+    def _keep_input_method(self, session: Session) -> None:
+        try:
+            input_method.not_converted(session)
+        except Exception as error:  # noqa: BLE001 - the stamp must still say what the conversion did
+            self.log(f"user-steps: the input method: {type(error).__name__}: {str(error)[:200]}")

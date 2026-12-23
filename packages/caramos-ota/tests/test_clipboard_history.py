@@ -19,12 +19,13 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext, MigrationContextError
 
+import iso_1x
+
 ROOT = Path(__file__).parents[1]
-REPO = ROOT.parents[1]
 MIGRATION_DIR = ROOT / "usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261120100000_clipboard_history"
-ISO_DCONF = REPO / "config/includes.chroot/etc/dconf/db/local.d/03-caramos-clipboard-key"
-ISO_OVERRIDE = REPO / "config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override"
-ISO_XFCE_SHORTCUTS = (REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml"
+ISO_DCONF = iso_1x.COMMON / "etc/dconf/db/local.d/03-caramos-clipboard-key"
+ISO_OVERRIDE = iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override"
+ISO_XFCE_SHORTCUTS = (iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml"
                       / "xfce4-keyboard-shortcuts.xml")
 CLIPBOARD = ROOT / "usr/bin/caramos-clipboard"
 SUPER_KEY = ROOT / "usr/share/caramos-ota/xfce/caramos-super-key"
@@ -107,7 +108,6 @@ def give_cinnamon_key(settings: FakeSettings) -> list[str]:
 
 
 class CinnamonDefaultsTests(unittest.TestCase):
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_new_installs_get_the_migrations_defaults(self) -> None:
         self.assertEqual(migration.dconf_defaults(), ISO_DCONF.read_text(encoding="utf-8"))
         parser = configparser.ConfigParser(interpolation=None)
@@ -116,7 +116,6 @@ class CinnamonDefaultsTests(unittest.TestCase):
                           {"name": "'CopyQ'", "command": "'caramos-clipboard'", "binding": "['<Super>v']"}},
                          {section: dict(parser[section]) for section in parser.sections()})
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_the_iso_lists_custom2(self) -> None:
         self.assertIn(f"\n{migration.LIST_AFTER}\n", ISO_OVERRIDE.read_text(encoding="utf-8"))
 
@@ -255,7 +254,6 @@ class XfceDefaultsTests(unittest.TestCase):
     def test_once(self) -> None:
         self.assertEqual("", migration.xfce_defaults_updated(migration.xfce_defaults_updated(XFCE_1_4_0)))
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_the_iso_has_them(self) -> None:
         iso = ISO_XFCE_SHORTCUTS.read_text(encoding="utf-8")
         self.assertEqual("", migration.xfce_defaults_updated(iso))
@@ -389,14 +387,10 @@ class PackagesAndRunTests(unittest.TestCase):
             self.assertTrue(manifest[key].strip(), key)
         self.assertEqual(len(manifest["release_notes_vi"]), len(manifest["release_notes_en"]))
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_iso_package_lists(self) -> None:
-        def packages(name: str) -> list[str]:
-            lines = (REPO / "config" / name).read_text(encoding="utf-8").splitlines()
-            return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
-
-        self.assertIn("copyq", packages("packages.txt"), "both editions: packages-xfce.txt adds to packages.txt")
-        self.assertIn("xcape", packages("packages-xfce.txt"))
+        self.assertIn("copyq", iso_1x.packages("cinnamon"))
+        self.assertIn("copyq", iso_1x.packages("xfce"))
+        self.assertIn("xcape", iso_1x.packages("xfce"))
 
 
 def load_clipboard() -> object:

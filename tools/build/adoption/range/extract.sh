@@ -16,9 +16,10 @@ wait_for() {
     done
 }
 
-# A read that fails (a mirror that is busy, a connection that breaks) is tried five times more.
-nbdkit --readonly --foreground --unix "$socket" --filter=log --filter=retry-request curl "url=$url" \
-    logfile="$log" retry-request-retries=5 &
+# A read that fails (a mirror that is busy, a connection that breaks) is tried again for two and a half minutes. One that
+# brings nothing more counts as failed after ten.
+nbdkit --readonly --foreground --unix "$socket" --filter=log --filter=retry-request curl "url=$url" timeout=600 \
+    logfile="$log" retry-request-retries=30 retry-request-delay=5 &
 nbdkit=$!
 wait_for "$socket" "$nbdkit" nbdkit
 : > "$image"

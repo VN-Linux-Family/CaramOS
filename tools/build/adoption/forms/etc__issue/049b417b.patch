@@ -1,0 +1,6 @@
+--- a/etc/issue
++++ b/etc/issue
+@@ -1,2 +1 @@
+-Linux Mint 22.3 Zena \n \l
+-
++CaramOS 1.0.16 \n \l

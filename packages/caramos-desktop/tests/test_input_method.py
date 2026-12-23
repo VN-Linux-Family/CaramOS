@@ -52,7 +52,8 @@ BOOT_PROGRAM = "/usr/libexec/caramos/caramos-fcitx5-lotus-system-enable"
 UNIT = "caramos-fcitx5-lotus-system-enable.service"
 UNIT_FILE = f"/usr/lib/systemd/system/{UNIT}"
 
-# The brief's table; but for the two files that name a program and the three of CHANGED, what both 1.5.4 ISOs have.
+# The brief's table; but for the two files that name a program and the three of CHANGED and AUTOSTART_FCITX, what both 1.5.4
+# ISOs have.
 SHA256 = {
     SOURCE: "4b95681019c827b0fa665e37db35e23fecd3caf52b043b2821eb316f1d4eac5d",
     KEY: "5920b30200a770e98260fd1b9dd7a7bcc9557f1fd8275fa630a4963ab5a0a9f2",
@@ -62,10 +63,10 @@ SHA256 = {
     SKEL_LOTUS: "fc0153998e087a1ab93b7e5dc73c1b2035c1c909da6cec83d78fcea80b8eb00e",
     SKEL_PROFILE: "e1f8848e8310e4b90a771c5acfae76c0b2116e7adf16c5560e37d35d9ad57b09",
     SKEL_XINPUTRC: "29b905231d020c86f1ec58403f5325e2d968b5727fa6a8f9a79222313859c040",
-    AUTOSTART_FCITX: "ed4e0cdf14610690000fc862f858976924b8ffbfc675c7ce9f3943b4d5c522e8",
+    AUTOSTART_FCITX: "18822b0e1cdd336b15885266d0ae12fbfd5afe29dc61aad617c29f59010a85be",
     AUTOSTART_LOTUS: "29090da4e05d95b7",
     CLASSICUI: "0b8e5cb4528cec5b30f046fc5232edf907a5e3e46808f45427b30e208102d2fb",
-    LOGIN_PROGRAM: "80c7a43154cd3285dbeaf0bafa0d80f5f91f780e34d475ed79bc4ec24f99da31",
+    LOGIN_PROGRAM: "62401e8bd27b256dd2517b800bf17153584fc41e55cdf164206ad14be87fb40c",
     BOOT_PROGRAM: "73394b4a320c4985",
     UNIT_FILE: "9d6af25d89ccbc11",
 }
@@ -93,6 +94,7 @@ CHANGED = {
     BOOT_PROGRAM: ("20261130120100_lotus_server_without_reload.migration", "LOTUS_SYSTEM_HELPER_SCRIPT"),
 }
 OLD_PROFILE_SHA256 = "4533f8bf6b8bf0d3d26af50140a7f9e30326ed48ba28fa04f73928d5bfbc8bc0"
+OLD_FCITX_SHA256 = "ed4e0cdf14610690000fc862f858976924b8ffbfc675c7ce9f3943b4d5c522e8"
 WANTS = f"/etc/systemd/system/multi-user.target.wants/{UNIT}"
 RELATIVE_LINK = f"../{UNIT}"  # what migration v1_0_12 made, on both ISOs
 LINKS_OF_1X = (RELATIVE_LINK, OLD_UNIT_FILE)  # and what `systemctl enable` of a person makes
@@ -155,6 +157,8 @@ def old_text(path: str) -> bytes:
         return written_by_1x(today.get(path, path)).encode("utf-8")
     text = shipped(today.get(path, path)).decode("utf-8", "surrogateescape")
     text = text.replace(LOGIN_PROGRAM, OLD_LOGIN_PROGRAM) if path == AUTOSTART_LOTUS else text
+    if path == AUTOSTART_FCITX:  # today it starts the program of the other entry, when that is there
+        text = re.sub(r'(?m)^#.*\n', "", re.sub(r'(?m)^Exec=.*; exec (fcitx5 .*)"$', r"Exec=\1", text))
     text = text.replace(BOOT_PROGRAM, OLD_BOOT_PROGRAM) if path == OLD_UNIT_FILE else text
     return text.encode("utf-8", "surrogateescape")
 
@@ -180,7 +184,8 @@ def input_method_deb(folder: Path, version: str = "1", changed: dict[str, bytes]
     files |= {path: (content, 0o644) for path, content in (changed or {}).items()}
     areas = {name: text for kind in ("preinst", "postinst", "prerm", "postrm") for name, text in area(kind).items()}
     checksums = {path: [SHA256[path]] for path in CONFFILES if path != AUTOSTART_LOTUS}
-    checksums |= {AUTOSTART_LOTUS: [OLD_AUTOSTART_SHA256], PROFILE: [OLD_PROFILE_SHA256]}
+    checksums |= {AUTOSTART_LOTUS: [OLD_AUTOSTART_SHA256], PROFILE: [OLD_PROFILE_SHA256],
+                  AUTOSTART_FCITX: [OLD_FCITX_SHA256]}
     return composed_deb(folder, PACKAGE, files, version=version, areas=areas, checksums=checksums)
 
 
@@ -305,12 +310,14 @@ class FilesTests(unittest.TestCase):
                 self.assertEqual(shipped(path).decode("utf-8"), text)
 
     def test_login_program_is_that_of_1x(self) -> None:
-        """But for three parts: it does nothing while the computer is being converted, a folder that cannot be made does
-        not end it, and it copies a default under another name first. That it does the same where nothing fails is
-        tested in test_user_steps_input_method.py (LoginProgramTests)."""
+        """But for four parts: it does nothing while the computer is being converted, it only starts Fcitx for an
+        account that keeps its own input method, a folder that cannot be made does not end it, and it copies a default
+        under another name first. That it does the same where nothing fails is tested in
+        test_user_steps_input_method.py (LoginProgramTests)."""
         today = shipped(LOGIN_PROGRAM).decode()
         defaults = r"^# The CaramOS defaults, .*?^\}\n"
         for part, instead in ((r"^# While the computer is .*?^fi\n\n", ""), (defaults, ""),
+                              (r"^# An account that keeps its own .*?^fi\n\n", ""),
                               (r"^# IBus is stopped, .*?\n(mkdir -p [^\n]*) \|\| true$", r"\1")):
             today, count = re.subn(part, instead, today, flags=re.MULTILINE | re.DOTALL)
             self.assertEqual(count, 1, part)
@@ -373,7 +380,8 @@ class FilesTests(unittest.TestCase):
         commands = []
         for path in (AUTOSTART_FCITX, AUTOSTART_LOTUS, UNIT_FILE):
             commands += re.findall(r"^Exec(?:Start)?=(\S+)", shipped(path).decode("utf-8"), re.MULTILINE)
-        self.assertEqual(commands, ["fcitx5", LOGIN_PROGRAM, BOOT_PROGRAM])
+        self.assertEqual(commands, ["sh", LOGIN_PROGRAM, BOOT_PROGRAM])
+        self.assertIn(f"exec {LOGIN_PROGRAM};", shipped(AUTOSTART_FCITX).decode("utf-8"))
         for path in PROGRAMS:
             with self.subTest(path=path):
                 self.assertEqual((PAYLOAD / path.lstrip("/")).stat().st_mode & 0o755, 0o755)

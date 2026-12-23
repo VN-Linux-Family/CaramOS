@@ -88,6 +88,10 @@ def plan() -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    from caramos_ota import look_chooser
+
+    if look_chooser.before_conversion():
+        return 0
     todo = plan()
     if not todo:
         return 0

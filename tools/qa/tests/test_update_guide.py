@@ -32,7 +32,15 @@ CODES = {"rollout", "rollout-unreachable", "not-published", "not-downloaded", "p
 # What the guides tell people to open, to look for and to click, as the programs call it: a word that changes there has
 # to change in the guides too. The texts are msgids, with their Vietnamese in vi.po.
 MENU_ENTRIES = ("caramos-update-center", "caramos-help")
-TEXTS = ("Update", "Try again", "Ask for help", "CaramOS is up to date", "Could not check for updates")
+TEXTS = ("Update", "Try again", "Ask for help", "CaramOS is up to date", "Could not check for updates",
+         # The button of ppa-disabled and what the window says after it (plan 4b Task 9).
+         "Turn the CaramOS update source on",
+         "The CaramOS update source is on again. The computer is checking for updates now; you can close this window.",
+         "The CaramOS update source is on again. The computer looks for updates at its next daily check.",
+         "The update source is still off: it needs an administrator's password. Click the button to try again.",
+         "The password window did not open. Log out and log in again, then click this button once more.",
+         "The update source could not be turned on. Click Ask for help and we will sort it out with you.",
+         "The update source could not be turned on. Please try again later.")
 # The same for CaramOS Business, in the section about frozen drives. "%s" is a computer's name: "…" in the guides.
 BUSINESS = ROOT / "packages/caramos-business"
 BUSINESS_TEXTS = ("Shared machines", "Applies to", "One machine…", "Own settings for the machine %s",

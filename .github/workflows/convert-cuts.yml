@@ -1,0 +1,98 @@
+# The power goes out at every point of a whole conversion of a Linux Mint into CaramOS (packages/caramos-convert,
+# TC-CONV-09): before each write of its own code, before each command of the packages' scripts, and in the middle of dpkg's
+# own work. After each cut the computer has to finish by itself, without a network, and to be the same as without a cut.
+# `make test` in pr-checks.yml makes 35 of these cuts for every pull request; all of them (about a thousand) take too
+# long for that, so they run only when something that they read changes (tests/test_workflow.py checks the paths).
+name: caramos-convert, every cut
+
+on:
+  pull_request:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - .github/workflows/convert-cuts.yml
+      - packages/caramos-convert/**
+      # Everything of it goes into the packages that a conversion installs, or builds them, or is the fake root.
+      - packages/caramos-desktop/**
+      - '!packages/caramos-desktop/tests/test_*.py'
+      # Of caramos-ota what the stand-in has and runs (tests/ota_standin.py), and the helper with what it imports.
+      - packages/caramos-ota/debian/**
+      - packages/caramos-ota/etc/apt/**
+      - packages/caramos-ota/usr/share/keyrings/**
+      - packages/caramos-ota/usr/lib/caramos-ota/caramos-package-helper
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/**
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/__init__.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/logging_utils.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_*.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/state.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json
+      # The stamp of the packages of the tests (make test-debs).
+      - packages/caramos-ota/tools/ppa-packages.py
+      - tools/build/stamp_test_build.py
+      # No cut depends on these.
+      - '!**/*.md'
+      - '!**/debian/copyright'
+      - '!**/debian/copyright.d/**'
+      - '!**/*.lintian-overrides'
+  push:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - .github/workflows/convert-cuts.yml
+      - packages/caramos-convert/**
+      # Everything of it goes into the packages that a conversion installs, or builds them, or is the fake root.
+      - packages/caramos-desktop/**
+      - '!packages/caramos-desktop/tests/test_*.py'
+      # Of caramos-ota what the stand-in has and runs (tests/ota_standin.py), and the helper with what it imports.
+      - packages/caramos-ota/debian/**
+      - packages/caramos-ota/etc/apt/**
+      - packages/caramos-ota/usr/share/keyrings/**
+      - packages/caramos-ota/usr/lib/caramos-ota/caramos-package-helper
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/**
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/__init__.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/logging_utils.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_*.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/state.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json
+      # The stamp of the packages of the tests (make test-debs).
+      - packages/caramos-ota/tools/ppa-packages.py
+      - tools/build/stamp_test_build.py
+      # No cut depends on these.
+      - '!**/*.md'
+      - '!**/debian/copyright'
+      - '!**/debian/copyright.d/**'
+      - '!**/*.lintian-overrides'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the run of the previous one.
+concurrency:
+  group: convert-cuts-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  cuts:
+    name: caramos-convert cut short at every point, ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/4, 2/4, 3/4, 4/4]
+    # A call that hangs must not hold the job for 6 hours.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install build tools, and the build dependencies of caramos-ota and caramos-desktop
+        # As the job `convert` of pr-checks.yml, without what only the window's tests need. strace: it kills dpkg in the
+        # middle of its own work. gpg: the fingerprint of Lotus's key. gpg-agent: the key that signs the small apt
+        # repositories of the tests. python3-apt: Mint has it. caramos-desktop: its packages are built here (patch).
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot gpg \
+            gpg-agent python3 python3-apt strace
+          sudo apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/ ./packages/caramos-desktop/
+      - name: A quarter of all cuts (make test-cuts)
+        # As the runner user, without sudo, as in pr-checks.yml.
+        run: make -C packages/caramos-convert test-cuts PART=${{ matrix.part }}

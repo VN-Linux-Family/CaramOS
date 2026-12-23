@@ -58,10 +58,21 @@ PANEL = Path("xfce4/panel")
 LOOK_EXTENSION = "caramos-look@caramos"
 LOOK_THEMES = ("caramos-look-a", "caramos-look-b")
 
+# Mint's welcome window stays away while this file is there. /etc/skel gives it to a new account.
+NO_MINT_WELCOME = Path(".linuxmint/mintwelcome/norun.flag")
+# CaramOS's applets sit on panel 1. Where that panel is, or whether it is there at all, stands in keys that CaramOS leaves
+# at Cinnamon's own defaults: a person's values would put the new panel at the top, hide it, or leave no panel to show.
+APPLETS = "/org/cinnamon/enabled-applets"
+PANEL_KEYS = ("/org/cinnamon/panels-enabled", "/org/cinnamon/panels-autohide", "/org/cinnamon/panel-zone-text-sizes")
+
 SCHEMAS = Path("usr/share/glib-2.0/schemas")
 KEYFILES = "/etc/dconf/db/local.d"
 CHANNEL_DEFAULTS = Path("usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml")
 PACKAGES = ("caramos-settings-common", "caramos-settings-cinnamon", "caramos-settings-xfce", "caramos-branding")
+# Below the config home: what the conversion saves and then resets or removes; with them the xfconf channels that
+# DefaultKeys names, in XFCONF_FOLDER. caramos-convert ships this module and looks at the same places in every home
+# before the person says yes (its homes.py; test_same_table_as_the_runner there).
+REMOVED = (DCONF_DATABASE, SPICES, PANEL)
 # A settings file is a few kilobytes. A bigger one than this fails the save: it is never saved cut short.
 MAX_FILE_BYTES = 64 * 1024 * 1024
 
@@ -92,6 +103,7 @@ def convert(session: Session, accounts_id: str, *, root: Path = Path("/"), deadl
         session.log("convert: the account has no settings yet, it starts with the new ones")
         input_method.check(session)
         _forget_mint_look(session)
+        _no_mint_welcome(session)
         input_method.take_over(session)
         return True
     _check_places(session)
@@ -105,12 +117,22 @@ def convert(session: Session, accounts_id: str, *, root: Path = Path("/"), deadl
     else:
         session.log("convert: the desktop shows a look of CaramOS Looks, its settings stay")
     _forget_mint_look(session)
+    _no_mint_welcome(session)
     input_method.take_over(session)
     return keys is not None
 
 
 def _forget_mint_look(session: Session) -> None:
     (session.home / MINT_LOOK).unlink(missing_ok=True)
+
+
+def _no_mint_welcome(session: Session) -> None:
+    """It greets with "Linux Mint" and CaramOS's number, over CaramOS's own welcome. Not worth a failed conversion."""
+    try:
+        if not os.path.lexists(session.home / NO_MINT_WELCOME):
+            input_method.write(session.home / NO_MINT_WELCOME, b"")
+    except OSError as error:
+        session.log(f"convert: Linux Mint's welcome window may show: {error}")
 
 
 def shows_a_look(session: Session) -> bool:
@@ -131,7 +153,8 @@ def shows_a_look(session: Session) -> bool:
 
 
 def default_keys(root: Path = Path("/"), *, run: Run | None = None) -> DefaultKeys:
-    """The dconf paths and the xfconf channels that the installed CaramOS packages have a default for."""
+    """The dconf paths and the xfconf channels that the installed CaramOS packages have a default for, and the keys that
+    belong to one of these (PANEL_KEYS)."""
     run = run or _run
     paths: dict[str, str] = {}
     for line in _output(run, ["gsettings", "list-schemas", "--print-paths"]).splitlines():
@@ -153,6 +176,8 @@ def default_keys(root: Path = Path("/"), *, run: Run | None = None) -> DefaultKe
         # Only the files of the folder itself: locks/ below it holds paths, not values.
         if os.path.dirname(name) == KEYFILES and keyfile.is_file():
             keys.update(_path(group, key) for group, key, _ in _entries(_text(keyfile)))
+    if APPLETS in keys:
+        keys.update(PANEL_KEYS)
     channels = sorted(path.stem for path in (root / CHANNEL_DEFAULTS).glob("*.xml"))
     return DefaultKeys(sorted(keys), channels)
 
@@ -198,7 +223,7 @@ def _check_places(session: Session) -> None:
     home = Path(os.path.realpath(session.home))
     if os.stat(home).st_uid != session.uid:
         raise ConversionError(f"{session.home} does not belong to this account, its settings stay as they are")
-    for relative in (DCONF_DATABASE, SPICES, PANEL, XFCONF_FOLDER / "channel"):
+    for relative in (*REMOVED, XFCONF_FOLDER / "channel"):
         folder = (session.config_home / relative).parent
         if not Path(os.path.realpath(folder)).is_relative_to(home):
             raise ConversionError(f"{folder} is outside the home folder, its settings stay as they are")
@@ -208,7 +233,7 @@ def _check_removable(session: Session, channels: list[str], *others: Path) -> No
     """Whether everything that _apply removes, and dconf's database, which each reset replaces, can be: that takes the
     right to write in the folder it is in, and in every folder below it that holds something, and no lock (chattr) on
     any of it. Only asked, not tried."""
-    for relative in (DCONF_DATABASE, SPICES, PANEL, *others, *(XFCONF_FOLDER / f"{name}.xml" for name in channels)):
+    for relative in (*REMOVED, *others, *(XFCONF_FOLDER / f"{name}.xml" for name in channels)):
         path = session.config_home / relative
         if not os.path.lexists(path):
             continue

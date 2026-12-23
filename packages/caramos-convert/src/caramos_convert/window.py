@@ -23,10 +23,13 @@ gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from caramos_convert import texts  # noqa: E402
+from caramos_convert import person, texts  # noqa: E402
 
 WIDTH = 640
 MARGIN = 24
+# A problem that names more accounts than this (Task 15) shows their lines in a list of its own, this high.
+ACCOUNTS = 3
+ACCOUNT_LINES_HEIGHT = 160
 LINE_LIMIT = 64 * 1024
 ICON = "system-software-update"
 # When the icon theme of the computer lacks one.
@@ -43,6 +46,15 @@ RETRY = ("/usr/bin/caramos-convert", "--window")
 
 def log(text: str) -> None:
     print(f"caramos-convert window: {text}", file=sys.stderr, flush=True)
+
+
+def in_session(argv: list[str]) -> list[str]:
+    """A command that belongs to the person's session. The window does not: the engine started it in a scope of the system
+    (person.py), and there polkit wants an administrator's password for a restart and has no window to ask for it, so
+    nothing at all happens. The person's own systemd starts the command where polkit finds the session."""
+    if not os.path.exists(os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/nonexistent", "systemd/private")):
+        return argv
+    return person.scope_command(argv, user=True)
 
 
 def parse(line: bytes) -> dict | None:
@@ -162,11 +174,13 @@ class Controller:
         self.send_line, self.app = send, app
         self.home = home or Path(env.get("HOME") or os.path.expanduser("~"))
         self.on_retry = on_retry
-        self.run = run or (lambda argv: subprocess.Popen(argv, start_new_session=True))
+        self.run = run or (lambda argv: subprocess.Popen(in_session(argv), start_new_session=True))
         self.message: dict = {"type": "looking"}
         self.started = False
         self.finished = False  # a result came
         self.closed = False
+        self.asked = False  # the offer was shown once
+        self.told = False  # so was "Máy đã là CaramOS"
         self.engine_gone = False  # the pipe ended after a result: no engine hears an answer any more
         self.snapshot = True
         self.note = ""  # a line under a result: where the way back was saved
@@ -183,6 +197,8 @@ class Controller:
         self.window.set_position(Gtk.WindowPosition.CENTER)
         self.window.set_icon_name(ICON)
         self.window.connect("delete-event", self._on_delete)
+        self.size: tuple[int, int] | None = None
+        self.window.connect("size-allocate", self._on_size)
         self.icons = self._load_icons()
 
         self.header = Gtk.HeaderBar(show_close_button=True)
@@ -255,6 +271,29 @@ class Controller:
                 height = monitor.get_workarea().height
         return max(300, height - 180)
 
+    def _on_size(self, _window: Gtk.Window, _allocation: object) -> None:
+        size = tuple(self.window.get_size())
+        if size != self.size:
+            self.size = size
+            GLib.idle_add(self._keep_on_screen)
+
+    def _area(self) -> Gdk.Rectangle | None:
+        """The part of the window's monitor that no panel covers."""
+        surface = self.window.get_window()
+        return surface and self.window.get_display().get_monitor_at_window(surface).get_workarea()
+
+    def _keep_on_screen(self) -> bool:
+        """The window opens small, in the middle of the screen, and grows downwards with the question. Xfce leaves it
+        where it is, and the buttons end up below the edge. Nothing else moves it: before the desktop has placed it, its
+        position is 0,0, which may be under a panel."""
+        area = self._area()
+        if area is not None:
+            left, top = self.window.get_position()
+            highest = area.y + area.height - self.window.get_size()[1]
+            if top > max(area.y, highest):
+                self.window.move(left, max(area.y, highest))
+        return GLib.SOURCE_REMOVE
+
     # -- the pipe ------------------------------------------------------------------------------------------------
     def send(self, answer: dict) -> bool:
         """Whether the answer was written. A write into a pipe whose engine has gone comes back as EPIPE."""
@@ -285,6 +324,16 @@ class Controller:
         self.render()
         if not self.window.get_visible() and not self.closed:
             self.window.show_all()
+        if kind == "offer" and not self.asked:
+            # The program that installed the package shows its last page after this window opened, and in Cinnamon on top of
+            # it. Only this once: later the person may be typing somewhere else.
+            self.asked = True
+            self.window.present()
+        if kind == "result" and message.get("ok") and message.get("code") == "converted" and not self.told:
+            # Mint's Update Manager can open during the conversion and hides the button that restarts (Task 11, W13). No
+            # button of this page is the default one, so a key that the person is typing presses nothing.
+            self.told = True
+            self.window.present()
 
     def end_of_pipe(self) -> None:
         """Before a result: the engine was replaced, the window closes. After it, the page stays as it is, and
@@ -376,7 +425,7 @@ class Controller:
 
     def _open_timeshift(self) -> None:
         try:
-            process = subprocess.Popen(list(TIMESHIFT), start_new_session=True)
+            process = subprocess.Popen(in_session(list(TIMESHIFT)), start_new_session=True)
         except OSError as error:
             log(f"could not open Timeshift: {error}")
             return
@@ -545,7 +594,25 @@ class Controller:
             self._button("later", "later", self._later)
 
     def _problem(self, sentence: str, command: str, details: str) -> None:
-        self.body.pack_start(label(text=sentence), False, False, 0)
+        # A problem that names accounts (Task 15) has its lead first, then one line for each account, set in.
+        lead, *lines = sentence.split("\n")
+        self.body.pack_start(label(text=lead), False, False, 0)
+        if lines:
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            box.set_margin_start(16)
+            for line in lines:
+                box.pack_start(label(text=line), False, False, 0)
+            # More than ACCOUNTS accounts (a user name has no colon): their lines scroll in a list of their own, so
+            # that the command and "Kiểm tra lại" stay near the lead.
+            if len({line.split(": ", 1)[0] for line in lines}) > ACCOUNTS:
+                inner = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+                inner.set_overlay_scrolling(False)
+                inner.set_propagate_natural_height(True)
+                inner.set_min_content_height(ACCOUNT_LINES_HEIGHT)
+                inner.set_max_content_height(ACCOUNT_LINES_HEIGHT)
+                inner.add(box)
+                box = inner
+            self.body.pack_start(box, False, False, 0)
         if command:
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             row.pack_start(label(text=command, selectable=True, mono=True), True, True, 0)

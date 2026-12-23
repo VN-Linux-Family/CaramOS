@@ -836,15 +836,23 @@ class RealCutTests(RealCaseOf22):
         self.assertEqual(set(self.states().values()), {"installed"})
         self.assertNotIn("libcscreensaver0", self.versions())
         # The power went out before dpkg had noted the checksum of the new info file. It never does so later, takes the file
-        # for one that the person has changed, and would keep it at every later upgrade.
+        # for one that the person has changed, and would keep it at every later upgrade. In its status stands the checksum of
+        # the older file then, or `newconffile` when there was none.
         status = self.root / "var/lib/dpkg/status"
-        text = re.sub("^ /etc/linuxmint/info .*$", " /etc/linuxmint/info newconffile", status.read_text(encoding="utf-8"),
-                      flags=re.MULTILINE)
-        status.write_text(text, encoding="utf-8")
-        self.assertEqual(self.view.without_checksum(["mint-info-cinnamon"]), ["mint-info-cinnamon"])
-        self.go_up()
-        self.assertEqual(self.view.without_checksum([]), [])
-        self.assertEqual((self.root / "etc/linuxmint/info").read_text(encoding="utf-8"), self.info)
+        noted = status.read_text(encoding="utf-8")
+        for word in ("newconffile", hashlib.md5(b"the info file of 22.0").hexdigest()):
+            with self.subTest(word=word):
+                text, times = re.subn("^ /etc/linuxmint/info .*$", f" /etc/linuxmint/info {word}", noted, flags=re.MULTILINE)
+                self.assertEqual(times, 1)
+                status.write_text(text, encoding="utf-8")
+                self.assertEqual(self.view.without_checksum(["mint-info-cinnamon"]), ["mint-info-cinnamon"])
+                self.go_up()
+                self.assertEqual(self.view.without_checksum([]), [])
+                self.assertNotIn(word, status.read_text(encoding="utf-8"))
+                self.assertEqual((self.root / "etc/linuxmint/info").read_text(encoding="utf-8"), self.info)
+        # A person's own file is not such a one.
+        (self.root / "etc/linuxmint/info").write_text(f"{self.info}# mine\n", encoding="utf-8")
+        self.assertEqual(self.view.without_checksum(["mint-info-cinnamon"]), [])
 
 
 class EveryCutTests(StageCase):

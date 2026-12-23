@@ -95,7 +95,7 @@
 /usr/share/applications/nemo.desktop	drop	Cinnamon and Xfce match the window by its name	12
 /etc/skel/Desktop	ship	same path, two launchers	12
 /etc/skel/Desktop/{nemo,caramos-app-center}.desktop	ship	same path	12
-/etc/skel/Desktop/mintinstall.desktop	drop	on no 1.5.4 ISO any more	12
+/etc/skel/Desktop/{google-chrome,mintinstall,wps-office-prometheus,zalo}.desktop	drop	on no 1.5.4 ISO any more	12
 /etc/skel/.config/mimeapps.list	ship	same path	12
 /etc/skel/.linuxmint/mintwelcome/norun.flag	ship	same path	12
 /etc/X11/Xsession.d/60caramos-prime-gtk-visuals	ship	same path	12

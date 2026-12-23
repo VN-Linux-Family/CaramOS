@@ -2,7 +2,7 @@
 # make-vm.sh: the Linux Mint machines of the conversion runs (qa.md 2.3, plan-phase-3.md Tasks 10 to 12).
 #
 # Every machine is a libvirt domain named caramconv-<name>, and this script never names any other domain: not
-# caram2a, not another session's VM, not a domain of the host. One of them runs at a time. README.md beside this file
+# caram2a, not another session's VM, not a domain of the host. One of them runs at a time, more only with CARAMCONV_MAX_RUNNING. README.md beside this file
 # gives the order of a first run. --dry-run prints what would be done and does nothing, not even a query.
 set -euo pipefail
 
@@ -57,7 +57,8 @@ usage() {
   cat <<EOF
 Usage: make-vm.sh [--dry-run] <command> [args]
 
-The Linux Mint machines for the conversion runs. Domains are always ${PREFIX}<name>; one runs at a time.
+The Linux Mint machines for the conversion runs. Domains are always ${PREFIX}<name>; one runs at a time,
+more only with CARAMCONV_MAX_RUNNING=2 on a host with the memory for it.
 CARAMCONV_DIR is the folder for ISOs and disks; the controller names it before the first download.
 
 Machines:
@@ -67,10 +68,11 @@ Machines:
   delete-iso ISO              Remove the downloaded ISO (after its base disk is made)
   create NAME ISO [--uefi]    ${PREFIX}NAME: a ${VM_DISK_GB} GB overlay on base-ISO, ${VM_MEMORY_MB} MB, ${VM_CPUS} CPUs; started, snapshot "clean"
   list                        The ${PREFIX}* domains and their state
-  start NAME | stop NAME      Start (refused while another ${PREFIX}* runs) / shut down
+  start NAME | stop NAME      Start (refused while \$CARAMCONV_MAX_RUNNING others run, 1 by itself) / shut down
   destroy NAME                Pull the plug (Task 12's cuts)
   snapshot NAME SNAP          Snapshot with memory
   reset NAME [SNAP]           Back to a snapshot, running             [default: clean]
+                              VM_KEEP_OTA_TIMER=0: caramos-ota's timers are stopped in it
   delete NAME                 Remove the domain and its overlay (never a base disk)
 
 In a machine (through packages/caramos-ota/tools/vm-dev.sh, as script files):

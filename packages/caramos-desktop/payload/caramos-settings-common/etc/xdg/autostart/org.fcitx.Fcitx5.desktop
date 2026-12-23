@@ -1,10 +1,13 @@
+# Of this entry and caramos-fcitx5-lotus-enable.desktop, cinnamon-session runs only the one it reads first. Both start the
+# same program: it gives the account CaramOS's defaults (without them Lotus is not on, or not there at all), and does
+# nothing while the computer is being converted from Linux Mint. A person may have deleted it: then Fcitx starts alone.
 [Desktop Entry]
 Type=Application
 Name=Fcitx 5
 Name[vi]=Fcitx 5
 Comment=Start Fcitx 5 input method framework
 Comment[vi]=Khởi động bộ gõ Fcitx 5
-Exec=fcitx5 -d --replace
+Exec=sh -c "test -x /usr/libexec/caramos/caramos-fcitx5-lotus-enable && exec /usr/libexec/caramos/caramos-fcitx5-lotus-enable; exec fcitx5 -d --replace"
 Icon=org.fcitx.Fcitx5
 Terminal=false
 Categories=System;Utility;

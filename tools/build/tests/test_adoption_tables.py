@@ -31,8 +31,9 @@ REPO = adoption_tables.REPO
 TABLE = REPO / adoption_tables.CHECKSUMS
 DEFAULTS = REPO / adoption_tables.OLD_DEFAULTS
 FORMS = REPO / adoption_tables.FORMS
-ROW = re.compile(r"^(/[^\t]+)\t([0-9a-f]{64})\t((?:iso:[^,\t]+-(?:cinnamon|xfce)|ota:[0-9.]+\+?)"
-                 r"(?:,(?:iso:[^,\t]+-(?:cinnamon|xfce)|ota:[0-9.]+\+?))*)$")
+TRASH = "/org/nemo/desktop/trash-icon-visible"
+ROW = re.compile(r"^(/[^\t]+)\t([0-9a-f]{64})\t((?:iso:[^,\t]+-(?:cinnamon|xfce)|ota:[0-9.]+(?:-0caramos[0-9]+)?\+?)"
+                 r"(?:,(?:iso:[^,\t]+-(?:cinnamon|xfce)|ota:[0-9.]+(?:-0caramos[0-9]+)?\+?))*)$")
 
 
 def sha256(content: str | bytes) -> str:
@@ -155,6 +156,22 @@ class BuildTests(TablesTestCase):
         with self.assertRaisesRegex(adoption_tables.TableError, re.escape(path)):
             self.tables(observations, caramos)
 
+    def test_dpkg_original_whose_licence_keeps_it_out(self) -> None:
+        # No content in the pack and none in Mint's image: originals.tsv has the md5 that was read in the ISO.
+        path = "/usr/share/fonts-list"
+        caramos = {"1.5.4-cinnamon": seed("1.5.4", "cinnamon", {path: (b"theirs\n", "good", b"theirs\n")})}
+        observations = [*self.looks(), self.result("1.5.4-cinnamon", state(system={path: sha256("theirs\n")}))]
+        file = self.work / "originals.tsv"
+        for recorded, rows in ((md5(b"theirs\n"), {}), (md5(b"changed\n"), {path: {sha256("theirs\n")}})):
+            file.write_text(f"# a comment\n{path}\t{sha256('theirs' + chr(10))}\t{recorded}\tno licence\n")
+            with self.subTest(rows), mock.patch.object(adoption_tables, "ORIGINALS", file):
+                self.assertEqual(self.tables(observations, caramos)[0], rows)
+        for line in (f"{path}\t{sha256('x')}\t{md5(b'x')}\n", f"{path}\tx\t{md5(b'x')}\twhy\n", "a\n"):
+            file.write_text(line)
+            with self.subTest(line), mock.patch.object(adoption_tables, "ORIGINALS", file), \
+                    self.assertRaisesRegex(ValueError, "originals.tsv, line 1"):
+                self.tables(observations, caramos)
+
     def test_what_a_migration_took_away_or_made_from_a_stand_in_is_no_content(self) -> None:
         caramos = {"1.5.4-cinnamon": seed("1.5.4", "cinnamon")}
         observations = [*self.looks(), self.result("1.5.4-cinnamon", state(), state("1.5.4.1", changed={
@@ -219,6 +236,55 @@ class BuildTests(TablesTestCase):
         self.assertEqual((defaults["files"], defaults["ini"]), values(
             (".xinputrc", "caramos"), (".config/overlay", "mint"), (".config/back", "caramos"), (".config/back", "mint"),
             (".new", "mint")))
+
+    def test_a_packages_own_file_is_no_old_default(self) -> None:
+        # "Add to desktop" copies a package's launcher byte for byte, so nobody can tell a person's copy from the one that
+        # an ISO of 1.0.x put on the desktop. CaramOS's own App Center stays: every account got its launcher.
+        folder, contents = "/usr/share/applications", {name: f"{name}\n".encode() for name in (
+            "theirs", "elsewhere", "changed", "ours", "written")}
+        caramos = {"1.0.1-cinnamon": seed("1.0.1", "cinnamon", {
+            f"{folder}/theirs.desktop": (contents["theirs"], "good", contents["theirs"]),
+            f"{folder}/changed.desktop": (contents["changed"], "good", b"another\n"),
+            f"{folder}/ours.desktop": (contents["ours"], "caramos-app-center", contents["ours"]),
+            f"{folder}/written.desktop": (contents["written"], None, None)}), "1.4.0-cinnamon": seed(
+            "1.4.0", "cinnamon", {f"{folder}/elsewhere.desktop": (contents["elsewhere"], "good", contents["elsewhere"])})}
+        files = {f"Desktop/{name}.desktop": [sha256(content)] for name, content in contents.items()}
+        observations = [*self.looks(), self.result("1.0.1-cinnamon", state(account={"files": files}))]
+        blobs = {sha256(content): content for content in contents.values()}
+        options = {"skeletons": {"1.0.1-cinnamon": set(files)}}
+        _, defaults = self.tables(observations, caramos, blobs=blobs, **options)
+        self.assertEqual(sorted(defaults["files"]), [f"Desktop/{name}.desktop" for name in ("changed", "ours", "written")])
+        # Without a copy the md5 in originals.tsv decides, and without either nobody can tell.
+        kept_out = sha256(contents["theirs"])
+        del blobs[kept_out]
+        with self.assertRaisesRegex(adoption_tables.TableError, f"~/Desktop/theirs.desktop: cannot tell whether {kept_out}"):
+            self.tables(observations, caramos, blobs=blobs, **options)
+        file = self.work / "originals.tsv"
+        for recorded, there in ((md5(contents["theirs"]), False), (md5(b"another\n"), True)):
+            file.write_text(f"{folder}/theirs.desktop\t{kept_out}\t{recorded}\tno licence\n")
+            with self.subTest(there), mock.patch.object(adoption_tables, "ORIGINALS", file):
+                _, defaults = self.tables(observations, caramos, blobs=blobs, **options)
+                self.assertEqual("Desktop/theirs.desktop" in defaults["files"], there)
+
+    def test_a_packages_file_in_mints_account_needs_no_copy(self) -> None:
+        # Mint's web apps in a new account, which CaramOS did not write: nobody asks whose they are.
+        path, name = "/usr/share/webapps/userChrome.css", ".local/share/ice/userChrome.css"
+        mint = seed("mint22.3", "cinnamon", {path: (b"theirs\n", "webapps", b"theirs\n")})
+        caramos = {"1.0.1-cinnamon": seed("1.0.1", "cinnamon", {path: (b"theirs\n", "webapps", b"theirs\n")}),
+                   "mint22.3-cinnamon": mint}
+        account = {"files": {name: [sha256("theirs\n")]}}
+        observations = [self.result("mint22.3-cinnamon", state(account=account)), self.result("mint22.3-xfce", state()),
+                        self.result("1.0.1-cinnamon", state(account=account))]
+        self.assertEqual(self.tables(observations, caramos)[1]["files"], {})
+
+    def test_what_a_click_writes_is_no_old_default(self) -> None:
+        (name, content), = adoption_tables.MADE_BY_A_CLICK
+        caramos = {"1.0.1-cinnamon": seed("1.0.1", "cinnamon")}
+        observations = [*self.looks(), self.result("1.0.1-cinnamon", state(account={
+            "files": {name: [content], ".config/other": [content]}}), state("1.3.0", account={
+                "files": {name: [sha256("off")], ".config/other": [content]}}))]
+        _, defaults = self.tables(observations, caramos, skeletons={"1.0.1-cinnamon": {name, ".config/other"}})
+        self.assertEqual(defaults["files"], {name: [sha256("off")], ".config/other": [content]})
 
     def test_what_a_release_put_into_the_skeleton(self) -> None:
         require_tools("git")
@@ -563,8 +629,11 @@ class LeftoverTests(unittest.TestCase):
         self.assertEqual(adoption_tables.committed_leftover_mistakes(), [])
 
 
-# The releases whose ISOs have a seed in the pack.
-ISO_RELEASES = ("1.5.4", "1.6.0")
+# The releases whose ISOs have a seed in the pack: all that were released before 1.7.0.
+ISO_RELEASES = (
+    "1.0.1", "1.0.10", "1.0.11", "1.0.12", "1.0.16", "1.0.18", "1.0.19", "1.0.20",
+    *(f"1.3.{number}" for number in range(12)), "1.4.0", "1.5.0", "1.5.1", "1.5.2", "1.5.3.1", "1.5.4", "1.6.0",
+)
 
 
 class MS16Tests(unittest.TestCase):
@@ -572,7 +641,10 @@ class MS16Tests(unittest.TestCase):
 
     def test_ms16_lotus_source(self) -> None:
         # The hook of each ISO that has a seed: 1.7.0 no longer has it, its line comes with caramos-settings-common.
+        # Up to 1.3.10 the line named no architecture, and the computers installed from those ISOs may still have it.
         require_tools("git")
+        self.assertEqual({key.rpartition("-")[0] for key in seed_pack.load(iso_seed.PACK)} - {"mint22.3"},
+                         set(ISO_RELEASES))
         for release in ISO_RELEASES:
             with self.subTest(release=release):
                 hook = git("show", f"v{release}:config/hooks/live/0150-fcitx5-lotus.hook.chroot").decode()
@@ -581,7 +653,8 @@ class MS16Tests(unittest.TestCase):
                 codename = re.search(r"^\s+CODENAME=(\w+)$", hook, re.MULTILINE)
                 self.assertTrue(line and codename)
                 content = line[1].replace("\\n", "\n") % (codename[1], codename[1])
-                self.assertIn("arch=amd64", content)
+                older = [int(part) for part in release.split(".")] < [1, 3, 11]
+                self.assertEqual("arch=amd64" in content, not older)
                 self.assertIn(sha256(content), table_rows()["/etc/apt/sources.list.d/fcitx5-lotus.list"])
 
     def test_ms16_overlay_files(self) -> None:
@@ -593,18 +666,19 @@ class MS16Tests(unittest.TestCase):
         checked, rows = dict.fromkeys(ISO_RELEASES, 0), table_rows()
         for release, overlay in ((release, overlay) for release in ISO_RELEASES
                                  for overlay in ("config/includes.chroot", "config/includes.chroot.xfce")):
-            for entry in git("ls-tree", "-r", "-z", f"v{release}:{overlay}").decode().split("\0"):
+            for entry in git("ls-tree", "-r", "-z", f"v{release}", "--", f"{overlay}/").decode().split("\0"):
                 if not entry:
                     continue
                 mode, _, blob, name = entry.split(None, 3)
+                name = name.removeprefix(f"{overlay}/")
                 if f"/{name}" not in only_overlay:
                     continue
                 content = git("cat-file", "blob", blob)  # a link's blob is its target text, as S3 wants
                 with self.subTest(path=f"/{name}", overlay=overlay, release=release):
                     self.assertIn(sha256(content), rows.get(f"/{name}", set()))
                 checked[release] += 1
-        for release, count in checked.items():  # 8 in each: the overlay files under /etc that nothing else writes
-            self.assertGreaterEqual(count, 8, release)
+        for release, count in checked.items():  # the overlay files under /etc that nothing else writes
+            self.assertGreaterEqual(count, 6 if release.startswith("1.0.") else 8, release)
 
     def test_ms16_migration_values(self) -> None:
         dconf = json.loads(DEFAULTS.read_text())["dconf"]
@@ -619,10 +693,12 @@ class MS16Tests(unittest.TestCase):
         # through the Xfce edition, and the skeleton files of bash and Mint. What CaramOS wrote stays, also when it is
         # Mint's value as well.
         table = json.loads(DEFAULTS.read_text())
-        for key, value in (("desktop/volumes-visible", "true"), ("desktop/trash-icon-visible", "false"),
-                           ("desktop/font", "'Ubuntu 10'"), ("preferences/show-hidden-files", "false"),
+        for key, value in (("desktop/volumes-visible", "true"), ("desktop/font", "'Ubuntu 10'"),
+                           ("preferences/show-hidden-files", "false"),
                            ("preferences/default-folder-viewer", "'icon-view'")):
             self.assertNotIn(value, table["dconf"].get(f"/org/nemo/{key}", []), key)
+        # Mint hides the Trash as well, and up to 1.5.0 caramos-theme-apply wrote that into each account.
+        self.assertEqual(table["dconf"][TRASH], ["false", "true"])
         self.assertIn("false", table["dconf"]["/org/nemo/desktop/volumes-visible"])  # caramos-theme-apply
         self.assertIn("':minimize,maximize,close'",
                       table["dconf"]["/org/cinnamon/desktop/wm/preferences/button-layout"])
@@ -631,6 +707,52 @@ class MS16Tests(unittest.TestCase):
             self.assertNotIn(name, table["ini"])
         self.assertIn(".xinputrc", table["files"])
         self.assertFalse({"/etc/os-release", "/usr/share/linuxmint/mintlocale/data/pkg_depends"} & set(table_rows()))
+
+    def test_ms16_nothing_that_a_person_makes(self) -> None:
+        table = json.loads(DEFAULTS.read_text())["files"]
+        seeds, blobs = seed_pack._read(iso_seed.PACK)
+        packages = {entry["sha256"] for seed in seeds.values() for entry in seed.files.values()
+                    if entry["owner"] and "caramos" not in entry["owner"]}
+        self.assertEqual([(name, value) for name, values in table.items() for value in values if value in packages], [])
+        # The desktop of 1.0.x also had Chrome, WPS and the Software Manager: copies of their packages' launchers.
+        self.assertEqual({name for name in table if name.startswith("Desktop/")},
+                         {f"Desktop/{name}.desktop" for name in ("caramos-app-center", "nemo", "zalo")})
+        # What the ISOs of 1.0.x had is what CopyQ's own preferences make again of what 20261014120000 made of it.
+        shipped = {entry["sha256"] for seed in seeds.values() for path, entry in seed.files.items()
+                   if path == "/etc/skel/.config/autostart/copyq.desktop"}
+        self.assertEqual({(".config/autostart/copyq.desktop", each) for each in shipped}, adoption_tables.MADE_BY_A_CLICK)
+        switched_off = blobs[shipped.pop()].replace(b"Autostart-enabled=true", b"Autostart-enabled=false")
+        self.assertEqual(table[".config/autostart/copyq.desktop"], [sha256(switched_off)])
+
+    def test_originals_are_of_the_images(self) -> None:
+        seeds = seed_pack.load(iso_seed.PACK).values()
+        for line in adoption_tables.ORIGINALS.read_text().splitlines():
+            if not line.startswith("#"):
+                path, checksum, recorded, _ = line.split("\t")
+                with self.subTest(path):
+                    self.assertIn((checksum, recorded), {(each.files[path]["sha256"], each.files[path]["recorded_md5"])
+                                                         for each in seeds if path in each.files})
+
+    def test_a_switch_has_one_old_default(self) -> None:
+        # follow_*() resets what is listed. A switch with both positions listed is always reset, whatever the person chose.
+        both = []
+        table = json.loads(DEFAULTS.read_text())
+        for keys, values in adoption_tables._leaves({part: table[part] for part in adoption_tables.PARTS}):
+            positions = {str(value[1] if isinstance(value, list) else value).lower() for value in values}
+            if {"true", "false"} <= positions:
+                both.append(keys)
+        # CaramOS hid the Trash up to 1.5.0 and shows it since. No step may follow this key: "hidden" is also what a
+        # person has who switched it off in Desktop settings.
+        self.assertEqual(both, [("dconf", TRASH)])
+
+    def test_no_step_follows_what_cannot_be_told_apart(self) -> None:
+        steps = sorted((REPO / "packages/caramos-desktop/payload").glob("*/usr/share/caramos/user-steps/*.py"))
+        self.assertTrue(steps)
+        for step in steps:
+            for name in (TRASH.rpartition("/")[2], ".config/autostart/"):
+                with self.subTest(step=step.name):
+                    self.assertNotIn(name, step.read_text(encoding="utf-8"),
+                                     "the S4 part of tools/build/adoption/README.md says why no step may follow this")
 
     def test_ms16_known_forms(self) -> None:
         index = [line.split("\t") for line in (FORMS / "index.tsv").read_text().splitlines()

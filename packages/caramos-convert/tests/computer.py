@@ -23,6 +23,8 @@ from caramos_convert import install, journal, locks
 from caramos_convert.view import View
 
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
+# The uid of the one account: the tester's own when it is that of a person, so that the home is its own.
+ACCOUNT = os.getuid() if 1000 <= os.getuid() <= 59999 else 1000
 NAMES = ["caramos-desktop-cinnamon", "vlc"]
 OTA, COMMON = "caramos-ota", "caramos-settings-common"
 # With NAMES.
@@ -280,7 +282,8 @@ class Computer:
         self.progress: list[tuple[int, int]] = []
         self.root.mkdir(parents=True)
         machines.mint(self.root)
-        self.write("/etc/passwd", "root:x:0:0::/root:/bin/sh\nlan:x:1000:1000:Lan:/home/lan:/bin/bash\n")
+        # The account is the one who runs the tests, so that its home belongs to it (homes.py looks).
+        self.write("/etc/passwd", f"root:x:0:0::/root:/bin/sh\nlan:x:{ACCOUNT}:{ACCOUNT}:Lan:/home/lan:/bin/bash\n")
         (self.root / "home/lan").mkdir(parents=True)
         self.write(OFFICIAL, "deb http://packages.linuxmint.com zena main\n")
         for name in ("etc/apt/keyrings", "usr/share/keyrings", "var/cache", "var/lib/dpkg"):

@@ -212,6 +212,11 @@ compared. A rule for the thing itself does not cover it, it needs a rule of its 
 have it, such as `efibootmgr` on a BIOS VM below. On the first capture of a VM, expect no `not-captured` in
 `xfconf:<user>`.
 
+**`/org/cinnamon/enabled-applets`** is compared without the position field of each applet: Cinnamon counts the places
+of a zone again without gaps (`panel1:right:3:notifications@cinnamon.org:5` becomes `panel1:right:1:...`), which changes
+nothing on the panel. A lost or added applet, another order, zone or instance number is still a difference, shown with
+both whole values. Do not write a rule for this key: it would allow a panel that lost its applets.
+
 **A folder digest that differs** (`dir <sha256> of <n> entries`) does not say which file changed, and a rule for the
 folder allows every change in it. Before writing one, run `diff -r` on that folder from both ISOs, and put the names of
 the files that differ into the rule's reason.

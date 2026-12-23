@@ -238,6 +238,9 @@ class InstallTests(PackageCase):
                 AUTOSTART,
                 *(f"/usr/lib/python3/dist-packages/caramos_convert/{path.name}"
                   for path in (PACKAGE_DIR / "src/caramos_convert").glob("*.py")),
+                # The runner's own code, a copy (homes.py, Task 15).
+                *(f"/usr/lib/python3/dist-packages/caramos_convert/runner/{path.name}"
+                  for path in (PACKAGE_DIR / "src/caramos_convert/runner").glob("*.py")),
                 f"/usr/lib/systemd/system/{UNIT}",
                 f"/usr/lib/systemd/system/{RESUME_UNIT}",
                 f"/usr/lib/systemd/system/multi-user.target.wants/{RESUME_UNIT}",
@@ -578,7 +581,9 @@ esac""")
         calls, text = self.refused(TOKEN_OF_ROOT="secret")
         self.assertIn("timeout -k 1 2 sh -c ", calls)
         self.assertTrue(any(call.startswith("runuser -u an -- env -i ") for call in calls), calls)
-        self.assertIn(f"notify-send --icon=dialog-information CaramOS {text.splitlines()[0]}", calls)
+        # Critical: it stays until the person closes it. The window of the installer never says why (seen on Mint 22.3), and
+        # an ordinary notification was gone after five seconds.
+        self.assertIn(f"notify-send --urgency=critical --icon=dialog-information CaramOS {text.splitlines()[0]}", calls)
         self.assertIn(text.splitlines()[1], calls)
         # The person's own process can be looked into by the person: nothing of root's environment goes there.
         environment = dict(call.removeprefix("env ").split("=", 1) for call in calls if call.startswith("env "))

@@ -1122,7 +1122,6 @@ RECORDED = {
 # What 1.7.0 still lacks in this repository, (check, folder) -> why. The pull request that settles one takes it out.
 _NUMBER = "the number is still below 1.7.0: prepare-release VERSION=1.7.0 (Task 11, Step 4)"
 _PICTURES = "pictures whose source is not confirmed (Task 11, Before)"
-_ENTRY = "its entry is UNRELEASED until the release gives it its number (Task 11, Step 4)"
 OPEN: dict[tuple[str, str], str] = {
     ("number", "caramos-ota"): _NUMBER,
     ("changed", "caramos-ota"): _NUMBER,
@@ -1131,8 +1130,9 @@ OPEN: dict[tuple[str, str], str] = {
     ("check-release", "caramos-ota"): f"{_NUMBER}, and {_PICTURES}",
     ("5", "caramos-artwork"): _PICTURES,
     ("5", "caramos-desktop"): _PICTURES,
-    ("unreleased", "caramos-business"): _ENTRY,
-    ("unreleased", PLUGIN): _ENTRY,
+    ("5", "caramos-business"): _PICTURES,
+    ("5", "caramos-gtk-trim"): _PICTURES,
+    ("5", PLUGIN): _PICTURES,
 }
 
 

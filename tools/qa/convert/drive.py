@@ -5,7 +5,7 @@ In the machine's desktop session (make-vm.sh drive NAME ...):
 
     drive.py open-deb URL|FILE --out DIR [--test-password] [--timeout SECONDS]
         Downloads the .deb into ~/Downloads (a URL of serve.py's page), opens it with the program the machine opens
-        a .deb with (Captain on Mint 22.2 and later, gdebi before), clicks the install button, types the test
+        a .deb with (Captain on Mint 22.1 and later, gdebi on 22), clicks the install button, types the test
         account's password into the password window (--test-password; only on a machine with
         /etc/caramconv-machine), and takes a picture of every page it sees until the program shows its end or a
         refusal. It never opens "details" (Chi tiết, Terminal): the pictures show what a person sees without them.
@@ -70,6 +70,7 @@ class Element:
     showing: bool = True
     sensitive: bool = True
     window_button: bool = False
+    description: str = ""
     ref: object = field(default=None, compare=False, repr=False)
 
 
@@ -114,6 +115,10 @@ def next_action(elements: list[Element], state: State, have_password: bool) -> t
             if _label(e) in INSTALL_LABELS:
                 return "click", e
         return "wait", None
+    shown = [e for e in elements if e.showing]
+    # Whatever else can be pressed (a notification has buttons too): while something works or asks, it is not the end.
+    if any(e.role in ("progress bar", PASSWORD_ROLE) for e in shown):
+        return "wait", None
     # gdebi has no last page: its button can be pressed again, and says "Reinstall Package" when it did not before.
     again = [_label(e) for e in buttons if _label(e) in INSTALL_LABELS]
     if again and (state.worked or again[0] != state.clicked_label) and state.clicked_label:
@@ -122,10 +127,8 @@ def next_action(elements: list[Element], state: State, have_password: bool) -> t
         return "done", None
     # Captain's page after a successful install has no button at all. While it works, its first page stays there, grey,
     # with the install button, under a window with a progress bar.
-    shown = [e for e in elements if e.showing]
-    works = any(e.role in ("progress bar", PASSWORD_ROLE) or (e.role in BUTTON_ROLES and _label(e) in INSTALL_LABELS)
-                for e in shown)
-    if not works and any(e.role == "frame" for e in visible):
+    grey = any(e.role in BUTTON_ROLES and _label(e) in INSTALL_LABELS for e in shown)
+    if not grey and any(e.role == "frame" for e in visible):
         return "done", None
     return "wait", None
 
@@ -204,6 +207,15 @@ def _atspi():
     return Atspi
 
 
+def _role_and_name(node) -> tuple[object, str, str]:
+    """One that goes away while it is read has neither; the page around it stays readable."""
+
+    try:
+        return node, node.get_role_name(), node.get_name() or ""
+    except Exception:
+        return node, "", ""
+
+
 def _elements(Atspi, root, limit: int = 4000) -> list[Element]:
     out: list[Element] = []
     stack = [root]
@@ -212,9 +224,10 @@ def _elements(Atspi, root, limit: int = 4000) -> list[Element]:
         node = stack.pop()
         try:
             states = node.get_state_set()
-            children = [node.get_child_at_index(i) for i in range(node.get_child_count())]
-            names = [c.get_name() or "" for c in children if c is not None and c.get_role_name() in BUTTON_ROLES]
-            title_bar.update(id(c) for c in children if c is not None and in_title_bar(c.get_name() or "", names))
+            children = [c for c in (node.get_child_at_index(i) for i in range(node.get_child_count())) if c is not None]
+            buttons = [(c, name) for c, role, name in map(_role_and_name, children) if role in BUTTON_ROLES]
+            names = [name for _, name in buttons]
+            title_bar.update(id(c) for c, name in buttons if in_title_bar(name, names))
             out.append(
                 Element(
                     role=node.get_role_name(),
@@ -222,10 +235,11 @@ def _elements(Atspi, root, limit: int = 4000) -> list[Element]:
                     showing=states.contains(Atspi.StateType.SHOWING),
                     sensitive=states.contains(Atspi.StateType.SENSITIVE),
                     window_button=id(node) in title_bar,
+                    description=node.get_description() or "",
                     ref=node,
                 )
             )
-            stack.extend(c for c in reversed(children) if c is not None)
+            stack.extend(reversed(children))
         except Exception:  # an accessible that went away while it was read
             continue
     return out
@@ -391,6 +405,23 @@ def _click_through(Atspi, deb: Path, out: Path, password: str | None, timeout: i
     return shot
 
 
+def next_unikey_step(elements: list[Element]) -> tuple[str, Element | None]:
+    """The next thing to do in Fcitx 5's settings window. Two of its buttons are named "Add": the other one adds a group."""
+    shown = [e for e in elements if e.showing]
+    for e in shown:
+        if e.role in BUTTON_ROLES and e.sensitive and _label(e) in ("apply", "áp dụng"):
+            return "press", e
+    for e in shown:
+        if e.role in BUTTON_ROLES and e.sensitive and _label(e) == "add" and e.description == "Add":
+            return "press", e
+    rows = [e for e in shown if e.role == "table cell"]
+    unikey = [e for e in rows if e.name.strip().lower() == "unikey"]
+    search = [e for e in shown if e.role == "text" and e.description == "Search Input Method"]
+    if search and (not unikey or len(rows) > 5):  # further down the list a click would hit something else
+        return "search", search[0]
+    return ("select", unikey[0]) if unikey else ("wait", None)
+
+
 def fcitx5_add_unikey(out: Path, timeout: int) -> int:
     Atspi = _atspi()
     out.mkdir(parents=True, exist_ok=True)
@@ -403,22 +434,20 @@ def fcitx5_add_unikey(out: Path, timeout: int) -> int:
     while time.monotonic() < deadline:
         time.sleep(2)
         elements = [e for app in _apps(Atspi, ("fcitx5-config-qt", "fcitx5-configtool")) for e in _elements(Atspi, app)]
-        unikey = [e for e in elements if e.showing and e.name.strip().lower() == "unikey"]
-        add = [e for e in elements if e.showing and e.role in BUTTON_ROLES and _label(e) in ("add", "thêm", ">", "→")]
-        apply_ = [e for e in elements if e.showing and e.role in BUTTON_ROLES and _label(e) in ("apply", "ok", "áp dụng")]
         step += 1
         _picture(out / f"{step:02d}-fcitx5.png")
-        if unikey and add and step < 20:
-            unikey[0].ref.get_component_iface().grab_focus()
-            _press(Atspi, unikey[0])
-            _press(Atspi, add[0])
-            time.sleep(1)
-            for button in apply_:
-                _press(Atspi, button)
-            time.sleep(2)
-            if profile.exists() and "unikey" in profile.read_text().lower():
-                print(f"Unikey is in {profile}")
-                return 0
+        what, element = next_unikey_step(elements)
+        if what == "search":
+            element.ref.get_editable_text_iface().set_text_contents("unikey")
+        elif what == "select":
+            # A mouse click: Qt's list does not take its focus or its selection from AT-SPI.
+            box = element.ref.get_component_iface().get_extents(Atspi.CoordType.SCREEN)
+            Atspi.generate_mouse_event(box.x + min(20, box.width // 2), box.y + box.height // 2, "b1c")
+        elif what == "press":
+            _press(Atspi, element)
+        if profile.exists() and "unikey" in profile.read_text().lower():
+            print(f"Unikey is in {profile}")
+            return 0
     print(f"Unikey was not added; pictures in {out}", file=sys.stderr)
     return 1
 

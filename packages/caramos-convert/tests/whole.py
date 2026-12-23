@@ -239,7 +239,7 @@ class Whole(EngineComputer):
         (self.base / "bin").mkdir()
         for name, text in (("dpkg", DPKG), ("apt-get", APT_GET)):
             self.program(name, text)
-        for name in ("systemctl", "systemd-inhibit", "plymouth", "timeshift", "sync", "window", "rehearse"):
+        for name in ("systemctl", "systemd-inhibit", "plymouth", "timeshift", "sync", "window", "rehearse", "sleep"):
             self.program(name, OTHERS)
         self.plan(system_update=[], timeshift_fails=False, window_loads=0, rehearsal=[], rehearsal_takes=0)
         self.window(window if window is not None else {"offer": [STARTED]})

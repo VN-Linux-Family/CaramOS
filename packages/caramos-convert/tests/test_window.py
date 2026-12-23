@@ -545,8 +545,7 @@ class PageTests(WindowCase):
                 {"code": "source-line", "detail": f"/etc/apt/sources.list:{line}", "stops": True} for line in range(30)]})
             pump(0.3)
             self.assertLessEqual(controller.window.get_allocated_height(), 768)
-            # A panel takes some of the screen: _max_height leaves room for it, the title bar and the buttons.
-            self.assertLessEqual(controller.scroll.get_allocated_height(), 768 - 180)
+            self.assertLessEqual(controller.outer_height(), 768)
             button = controller.buttons["check"]
             _, y = button.translate_coordinates(controller.window, 0, button.get_allocated_height())
             self.assertLessEqual(y, controller.window.get_allocated_height())

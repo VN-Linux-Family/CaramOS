@@ -23,6 +23,7 @@ from .journal import write as write_journal
 from .offer import MINT as MINT_RELEASE
 from .offer import packages
 from .sources import MINT, STATE
+from .texts import FULL
 from .view import CARAMOS, MINT_LISTS, OUR_FILES, OWN, View, ViewError, without_credentials
 
 log = logging.getLogger("caramos_convert")
@@ -55,9 +56,7 @@ BEFORE = "packages-before"
 # was cut short.
 TO_COME, END = "packages-to-come", "# end"
 # Nothing is wrong with the app, and another try can help: another program installs something, the file is not in the cache,
-# or the disk is full. Of that apt, dpkg and most programs speak in the words of the system, and a script's own `echo` in
-# those of dash.
-FULL = re.compile(r"No space left on device|: I/O error$")
+# or the disk is full (FULL).
 PASSING = re.compile(rf"{locks.HELD.pattern}|E: Could not get lock |lock was locked by another process"
                      rf"|E: Unable to fetch some archives|{FULL.pattern}")
 # With each of these dpkg turns to a package: what follows is said by this one's scripts.

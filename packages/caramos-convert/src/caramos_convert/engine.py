@@ -66,6 +66,8 @@ STARTS = 3
 WAIT, LOOKING = {"type": "wait"}, {"type": "looking"}
 # The font of Mint's console lacks most Vietnamese letters; console-setup-linux, which brings that one, has this one too.
 CONSOLE_FONT = "/usr/share/consolefonts/Vietnamese-Fixed16.psf.gz"
+# So long the last sentence stays before the computer restarts.
+READING_SECONDS = 5
 GRUB_ENVIRONMENT = "/boot/grub/grubenv"
 # No letter with a hook above (ả, ể, ở…): Plymouth shows those as boxes.
 BOOT_WORDS = {
@@ -382,6 +384,7 @@ class Engine:
             journal.write(self.root, made)
         except OSError:
             log.exception("a try that cannot be counted would be made at every start")
+            self.talk.say("ask", self._failed())
             return cli.NOT_FINISHED
         words = BOOT_WORDS[_language(self.root)]
         _boot_screen(self.root, words["working"])
@@ -533,6 +536,7 @@ class Around(finish.Host):
     def before_restart(self) -> None:
         root = self.engine.root
         _boot_screen(root, BOOT_WORDS[_language(root)]["done"])
+        _quietly("sleep", str(READING_SECONDS))
         # caramos-ota tells GRUB of a good start once there is a desktop. This start has none, and GRUB would wait 30 seconds.
         grub = root / GRUB_ENVIRONMENT[1:]
         if grub.exists():
@@ -602,7 +606,7 @@ def _boot_screen(root: Path, text: str) -> None:
 def _quietly(*command: str) -> bool:
     try:
         return subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                              timeout=5, check=False).returncode == 0
+                              timeout=10, check=False).returncode == 0
     except (OSError, subprocess.SubprocessError):
         return False
 
@@ -661,7 +665,9 @@ class Memory(logging.Handler):
 
 def short(text: str) -> str:
     """What "Chi tiết" shows of it: apt says a line for each file that it did not get."""
-    return "\n".join(line[:LINE_LENGTH] for line in text.splitlines()[-LAST_LINES.maxlen:])
+    lines = text.splitlines()[-LAST_LINES.maxlen:]
+    # The end of a long line stays: after two paths dpkg says there why.
+    return "\n".join(line if len(line) <= LINE_LENGTH else f"{line[:LINE_LENGTH - 81]}…{line[-80:]}" for line in lines)
 
 
 def _asked_by(root: Path) -> int | None:

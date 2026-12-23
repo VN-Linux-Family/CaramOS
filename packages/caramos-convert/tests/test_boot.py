@@ -22,7 +22,7 @@ import cuts
 from computer import OTA
 from engines import CACHE, CONVERTED, DESKTOP, RESUME, START, EngineComputer
 
-from caramos_convert import boot_guard, cli, dialogue, engine, finish
+from caramos_convert import boot_guard, cli, dialogue, engine, finish, texts  # noqa: E402
 from caramos_convert.boot_guard import BootGuard, parse_jobs, waiting_units, waits_for
 
 PACKAGES = Path(__file__).resolve().parents[2]
@@ -210,6 +210,23 @@ class BootTests(unittest.TestCase):
         self.assertTrue(computer.cut("before-apt", "--boot"))
         self.assertTrue(computer.cut("before-apt", "--boot"))
         self.assertEqual(computer.journal()["starts"], 2)
+
+    def test_the_reminder_knows_the_full_disk(self) -> None:
+        """The disk filled up during the install, and a start of the computer could not even count its try: the window at the
+        login says what to do about it, as the one of the conversion did."""
+        computer = self.computer("before-apt")
+        with unittest.mock.patch.object(engine.journal, "write", side_effect=OSError(28, "No space left on device")):
+            self.assertEqual(computer.run("--boot"), 4)
+        page = cli.reminder_needed(computer.root, computer.root)[1]
+        self.assertIn("Ổ đĩa hết chỗ", texts.result("vi", page["code"], page["detail"], by_itself=page["by_itself"])[1])
+
+    def test_the_last_sentence_can_be_read(self) -> None:
+        """It was on the screen for two seconds, and then the computer was off."""
+        computer = self.computer("before-apt")
+        self.assertEqual(computer.run("--boot"), 0)
+        story = [" ".join(note["command"]) for note in computer.notes()]
+        self.assertEqual(story[story.index(f"sleep {engine.READING_SECONDS}") - 1][:24], "plymouth display-message")
+        self.assertGreaterEqual(engine.READING_SECONDS, 5)
 
     def test_fourth_start_lets_the_login_come(self) -> None:
         """Three tries. Each that does not get through ends, and the login comes."""

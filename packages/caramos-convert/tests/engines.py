@@ -159,7 +159,7 @@ class EngineComputer(Computer):
         self.plan(files=FILES | {"caramos-branding": IDENTITY}, seeded=SEEDED, depends=DEPENDS,
                   recommends={DESKTOP: ["vlc"]}, system_update=[], timeshift_fails=False, window_loads=0, rehearsal=[], rehearsal_takes=0)
         self.window(window if window is not None else {"offer": [START]})
-        for name in ("systemctl", "systemd-inhibit", "plymouth", "timeshift", "sync", "window", "rehearse"):
+        for name in ("systemctl", "systemd-inhibit", "plymouth", "timeshift", "sync", "window", "rehearse", "sleep"):
             program = base / "bin" / name
             program.write_text(OTHERS, encoding="utf-8")
             program.chmod(0o755)

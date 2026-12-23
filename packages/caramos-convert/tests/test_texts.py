@@ -244,6 +244,39 @@ class CodeTests(unittest.TestCase):
             self.assertIn("bấm Thử lại", texts.result("vi", "half", by_itself=by_itself)[1])
             self.assertNotIn("bấm", texts.result("vi", "half", by_itself=by_itself, terminal=True)[1])
 
+    def test_a_full_disk_says_so(self) -> None:
+        """Who presses "Thử lại" without making room comes back to the same page: only "Chi tiết" had the reason."""
+        detail = "Unpacking caramos-artwork ...\ndpkg: error: failed to write (No space left on device)\nE: Sub-process"
+        self.assertEqual(texts.result("vi", "half", detail), (
+            "Chưa chuyển xong",
+            "Ổ đĩa hết chỗ giữa chừng nên máy phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi bấm Thử lại. "
+            "Trong lúc đó máy vẫn dùng được. Có chỗ rồi thì khởi động lại, máy cũng tự làm nốt."))
+        stuck = texts.result("vi", "half", detail, by_itself=False)[1]
+        self.assertIn("Ổ đĩa hết chỗ", stuck)
+        self.assertNotIn("tự làm nốt", stuck)
+        self.assertNotIn("nối mạng", stuck)
+        for lang, full, again in (("vi", "Ổ đĩa hết chỗ", "sudo caramos-convert"), ("en", "The disk filled up", "sudo caramos-convert")):
+            for code in ("half", "undone", "upgraded-only", "fetch-failed"):
+                with self.subTest(lang=lang, code=code):
+                    self.assertTrue(texts.result(lang, code, detail)[1].startswith(full))
+                    self.assertNotIn(full, texts.result(lang, code, "E: Sub-process")[1])
+                    self.assertIn(again, texts.result(lang, code, detail, terminal=True)[1])
+        # What stays of a computer that is Mint again is said too.
+        self.assertIn("đã trở về chỗ cũ", texts.result("vi", "undone", detail)[1])
+
+    def test_sizes_that_nobody_worked_out(self) -> None:
+        """With 500 MB free nothing is read, and the page said "Cần tải dưới 1 MB, cần trống dưới 1 MB" below the 1.2 GB
+        that it asks for."""
+        full = {"download_bytes": 0, "disk_bytes": 0, "problems": [{"code": "disk", "detail": "/ 1200000000 521000000", "stops": True}]}
+        for lang, word in (("vi", "Cần tải"), ("en", "Download:")):
+            self.assertFalse([line for line in texts.offer_lines(lang, full) if texts.flat(line).startswith(word)])
+            known = {**full, "disk_bytes": 2_000_000_000}
+            self.assertTrue([line for line in texts.offer_lines(lang, known) if texts.flat(line).startswith(word)])
+
+    def test_details_have_no_word_of_the_program(self) -> None:
+        self.assertEqual(texts.result_details("rehearsal", "room"), "")
+        self.assertEqual(texts.result_details("rehearsal", "room\npackage vlc E: no"), "package vlc E: no")
+
     def test_half_that_no_start_finishes(self) -> None:
         self.assertIn("máy sẽ tự làm nốt", texts.result("vi", "half")[1])
         self.assertNotIn("tự làm nốt", texts.result("vi", "half", by_itself=False)[1])

@@ -741,6 +741,11 @@ class LogTests(EngineCase):
             self.assertEqual(len(lines), 33)
             logger.error("x\n" * 50)
             self.assertEqual(len(lines), 40)
+        # dpkg names two long paths before the reason.
+        cut = engine.short(f"cannot copy extracted data for './{'a' * 200}' to '/{'a' * 200}': failed to write (No space left on device)")
+        self.assertLessEqual(len(cut), engine.LINE_LENGTH)
+        self.assertTrue(cut.startswith("cannot copy extracted data"))
+        self.assertTrue(texts.FULL.search(cut))
 
     def test_no_password_in_the_log(self) -> None:
         computer = self.computer({"offer": [START], "result": ["close"]}, fail=1)

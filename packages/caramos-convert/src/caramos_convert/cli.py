@@ -269,8 +269,11 @@ def _restore(root: Path, before: str | None) -> None:
         _write(path, before, 0o644)
 
 
-def unfinished(root: Path, detail: str = "") -> dict:
-    """The page of a conversion that was cut. `by_itself`: the next start of the computer still tries to finish it."""
+def unfinished(root: Path) -> dict:
+    """The page of a conversion that was cut, with what the last try since the start of the computer says of it.
+    `by_itself`: the next start still tries to finish it."""
+    last = read_status(root) or {}
+    detail = str(last.get("detail", "")) if last.get("code") == "half" else ""
     try:
         starts = json.loads((root / JOURNAL).read_text(encoding="utf-8"))["starts"]
     except (OSError, ValueError, KeyError, TypeError):
@@ -431,8 +434,7 @@ def show_status(*, root: Path, terminal: Terminal) -> int:
             terminal.say(f"{int(100 * status.get('done', 0) / status['total'])}%")
         return RUNNING
     if (root / JOURNAL).exists():
-        last = status if status and status.get("code") == "half" else {}
-        terminal.say(*result_text(lang, unfinished(root, str(last.get("detail", "")))))
+        terminal.say(*result_text(lang, unfinished(root)))
         return NOT_FINISHED
     if status and status.get("type") == "result":
         terminal.say(*result_text(lang, status))

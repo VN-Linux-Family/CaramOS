@@ -30,9 +30,10 @@ NVIDIA = re.compile(r"(?:nvidia-(?:driver|dkms|kernel-source|headless)|linux-mod
 NVIDIA_CARD = "0x10de"
 NVIDIA_LOADED = re.compile(r"Kernel Module.*?\s(\d+)\.\d")
 CGROUP = re.compile(r"(?<!\S)(systemd\.unified_cgroup_hierarchy=(?:0|no|n|false|f|off))(?!\S)", re.IGNORECASE)
-# As Mint's tool counts it for /boot: the new kernel, and two initrds, because the old one is written anew as well. The
-# sizes are those of a computer that has neither yet.
-KERNEL_BYTES, INITRD_BYTES = 16 * MIB, 175 * MIB
+# For /boot: the new kernel with its lists, and two initrds, because the old one is written anew beside itself. Mint's tool
+# takes the sizes that are there. Those of the new release are larger: an initrd of 82 MB became one of 95, and the kernel
+# with its lists has 28 (2026-12-24). The initrd's is for a computer that has none yet.
+KERNEL_BYTES, INITRD_BYTES, INITRD_MORE = 30 * MIB, 175 * MIB, 20
 # How much more a whole upgrade takes on the disk than its packages say, in percent: each of 300,000 files ends in a block
 # that is not full, and the programs of the packages write caches. It was 11 on a fresh CaramOS 1.7 (2026-12-24).
 MORE = 15
@@ -352,9 +353,7 @@ def _too_full(root: Path, simulation: Simulation, rehearsal: int, copy: int) -> 
     download, growth = simulation.download_bytes, max(0, simulation.disk_bytes)
     initrd = max((path.stat().st_size for path in (root / "boot").glob("initrd.img-*") if not path.is_symlink()),
                  default=INITRD_BYTES)
-    kernel = max((path.stat().st_size for path in (root / "boot").glob("vmlinuz-*") if not path.is_symlink()),
-                 default=KERNEL_BYTES)
-    boot = kernel + 2 * initrd
+    boot = KERNEL_BYTES + 2 * initrd * (100 + INITRD_MORE) // 100
     # Folder -> bytes while the rehearsal runs, and while the upgrade does.
     needs = {"/": (SPARE, SPARE), "/usr": (0, growth), "/var": (download + rehearsal, download + copy), "/boot": (0, boot)}
     systems: dict[int, tuple[str, int, int, int]] = {}

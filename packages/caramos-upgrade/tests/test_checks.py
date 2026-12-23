@@ -577,7 +577,7 @@ class RoomTests(CheckCase):
 
     def test_what_needs_room(self) -> None:
         plan = Simulation(download_bytes=3 * GIB, disk_bytes=2 * GIB)
-        boot = (16 + 2 * 175) * MIB
+        boot = (30 + 2 * 175 * 12 // 10) * MIB
         every = {"root": 1, "usr": 2, "var": 3, "boot": 4}
         for rehearsal, copy, var in ((5 * GIB, 0, 8 * GIB), (GIB, 7 * GIB, 10 * GIB)):
             for free, expected in ((0, [("/", checks.SPARE, 0), ("/usr", 2 * GIB, 0), ("/var", var, 0), ("/boot", boot, 0)]),
@@ -598,10 +598,15 @@ class RoomTests(CheckCase):
         self.assertGreater(asked.call_args.args[2], 8417841152)
 
     def test_boot(self) -> None:
-        self.disks(10**12, boot=300 * MIB)
-        self.assertEqual(self.found(), [("boot", f"{(16 + 2 * 175) * MIB} {300 * MIB}")])
-        self.machine.write("/boot/initrd.img-6.14.0-1-generic", b"x" * MIB)
-        self.machine.write("/boot/vmlinuz-6.14.0-1-generic", b"x" * MIB)
+        self.disks(10**12, boot=210 * MIB)
+        self.assertEqual(self.found(), [("boot", f"{450 * MIB} {210 * MIB}")])
+        # That of the virtual machine: at the worst moment its /boot had 216 MB more than before.
+        with open(self.machine.write("/boot/initrd.img-6.14.0-1-generic", b""), "wb") as file:
+            file.truncate(82546605)
+        [(code, detail)] = self.found()
+        self.assertEqual(code, "boot")
+        self.assertGreater(int(detail.split()[0]), 216_000_000)
+        self.disks(10**12, boot=240 * MIB)
         self.assertEqual(self.found(), [])
 
     def test_the_copy_leaves_out(self) -> None:

@@ -1,0 +1,945 @@
+#!/usr/bin/env python3
+"""One command uploads a release in order, one makes its tag (docs/caramos-1.7-packages/plan-phase-4a-release.md, Task 6).
+
+    release.py upload --ppa test --n N [--key KEY] [--check-only]                          make upload-test N=<n>
+    release.py upload --ppa main --version X [--any-hour] [--key KEY] [--check-only]       make upload-release VERSION=x
+    release.py tag X [--iso 1]                                                             make tag-release VERSION=x
+
+upload sends the whole chain, one group after the other, and waits until a computer could install a group before it
+sends the next: the single packages whose number is not on the main PPA yet, caramos-artwork when its number is not on
+this PPA, caramos-desktop, caramos-ota. Every check of upload.py is made for every package before the first one is
+built, and again before each is sent. On the main PPA it asks to type the number twice: at the start, and before
+caramos-ota, which reaches every computer and goes only within HOURS. Launchpad is the state: the same command run
+again goes on where the last one stopped, and sends nothing twice. Both commands work on the commit HEAD.
+
+tag makes the checks that can be made before the tag is there, asks to type the number, then tags HEAD and pushes the
+tag: v1.7.0; ota-1.7.0.1, or v1.7.0.1 with --iso 1; ota-1.7.0-2 for a package built again (upload.py, check 3).
+
+Exit 0: done (with --check-only: nothing stands in the way); 1: refused or stopped, with the reasons; 2: no answer from
+Launchpad or GitHub, or the program broke; 130: Ctrl-C. Run with python3 -I; standard library only. The tests replace
+Outside: tests/test_release.py.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import dataclasses
+import fcntl
+import functools
+import http.client
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves this folder out
+
+import ppa  # noqa: E402
+import upload  # noqa: E402
+from ppa import State  # noqa: E402
+
+TOP = Path(__file__).resolve().parents[2]
+CACHE = Path.home() / ".cache/caramos-release"
+ARTWORK, DESKTOP, OTA = "caramos-artwork", "caramos-desktop", "caramos-ota"
+RELEASE_RE = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){2,3}")
+
+APP_CENTER = "packages/caramos-app-center"
+APP_CENTER_GITHUB = "https://api.github.com/repos/VN-Linux-Family/CaramOS-app-center/"
+ORIGIN_RE = re.compile(r"(git@github\.com:|(ssh://git@|https://)github\.com/)" + re.escape(upload.REPOSITORY)
+                       + r"(\.git)?/?")
+LANDING = "https://caramos.vietnamlinuxfamily.net/api/rollout"
+LANDING_TIMEOUT, LANDING_BYTES = 10, 4096  # as caramos-ota reads it
+
+# caramos-ota goes to the main PPA from Monday to Thursday, 8:00 to 12:00 in Vietnam. Computers take it 10 to 20 minutes
+# after they start and a build can take half a day: a fault then shows while people are there.
+VIETNAM = timezone(timedelta(hours=7))
+HOURS = (range(0, 4), 8, 12)  # weekdays (Monday is 0), from, until
+
+LOOK = timedelta(minutes=2)       # between two looks at Launchpad
+# The index is read by its plain address; apt goes by InRelease and by-hash, and Launchpad's servers keep a copy of
+# those for up to 270 seconds. A computer may see a package that much later than ppa.look.
+SETTLE = timedelta(minutes=5)
+JUST_SENT = timedelta(minutes=15)  # ABSENT for this long after a dput says nothing yet
+NOT_ACCEPTED = timedelta(minutes=60)
+SILENCE = timedelta(minutes=30)    # no answer from Launchpad for this long ends the wait
+
+AGAIN = "To go on, run the same command again"
+
+
+class Stopped(Exception):
+    """The chain stops here, with words for the person: exit 1."""
+
+
+class Finding(NamedTuple):
+    check: str   # the number of a check of upload.py, or a word for one of this file
+    folder: str  # below packages/, or "" for the whole release
+    text: str
+
+
+class Member(NamedTuple):
+    job: upload.Job
+    state: State
+    text: str
+    sent: datetime | None  # by this computer, less than JUST_SENT ago, and Launchpad does not show it yet
+
+    @property
+    def to_send(self) -> bool:
+        return self.state is State.ABSENT and self.sent is None
+
+
+@dataclass
+class Outside:
+    """Everything that is not this program and the repository's files; every function is replaced in the tests."""
+
+    world: upload.World
+    app_center: Callable[[str], object]                # as World.github, for the App Center's repository
+    landing: Callable[[str], tuple[int, str, bytes]]   # GET: (status, Cache-Control, the first LANDING_BYTES + 1)
+    # Task 15: the signed .changes of job.commit, made in an empty folder and left there: it is sent hours later
+    build: Callable[[upload.Job, upload.World, Path], Path]
+    send: Callable[[upload.Job, Path, upload.World], None]   # Task 15: dput; an exception when it failed
+    sleep: Callable[[float], None]
+    cache: Path
+
+
+def _landing_get(url: str) -> tuple[int, str, bytes]:
+    request = urllib.request.Request(url, headers={"User-Agent": "caramos-ota", "Accept": "application/json"})
+    try:
+        response = urllib.request.build_opener(ppa._NoRedirect).open(request, timeout=LANDING_TIMEOUT)
+    except urllib.error.HTTPError as error:
+        response = error
+    with response:
+        return response.status, response.headers.get("Cache-Control") or "", response.read(LANDING_BYTES + 1)
+
+
+def real_outside(top: Path, key: str | None) -> Outside:
+    def task_15(name: str, *args: object, **options: object) -> object:
+        function = getattr(upload, name, None)
+        if function is None:
+            raise upload.Refused(f"upload.py has no {name}() yet: plan-phase-4a-release.md, Task 15")
+        return function(*args, **options)
+
+    return Outside(world=upload.real_world(top),
+                   app_center=lambda path: upload._github_get(path, base=APP_CENTER_GITHUB), landing=_landing_get,
+                   build=functools.partial(task_15, "build", key=key), send=functools.partial(task_15, "send"),
+                   sleep=time.sleep, cache=CACHE)
+
+
+def clean_environment() -> None:
+    """`make upload-release VERSION=1.7.0` hands VERSION on to every make below it (MAKEFLAGS, the environment), where
+    it would win over the VERSION of fcitx5's own Makefile."""
+
+    for name in ("MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES", "MAKELEVEL", "VERSION", "N", "ISO", "PPA", "ANY_HOUR",
+                 "KNOWN_PATCH_ISSUE", "GPG_KEY"):
+        os.environ.pop(name, None)
+
+
+# ---- The chain ---------------------------------------------------------------------------------------------------
+
+class OnPpa:
+    """What Launchpad says now, for the PPA of this chain (`archive`) and the main one; each address is asked once."""
+
+    def __init__(self, archive: str, launchpad: ppa.Fetch):
+        self.archive = archive
+        self.get = functools.cache(launchpad)
+
+    def look(self, archive: str, source: str, version: str, binaries: frozenset[str]) -> tuple[State, str]:
+        return ppa.look(archive, source, version, binaries, self.get)
+
+    def sources(self) -> dict[str, str]:
+        """binary -> source, in the main PPA's index"""
+        return {name: source for name, (_, source) in ppa.index(ppa.MAIN, self.get).items()}
+
+
+def _single_packages(tree: Path, sources: dict[str, str]) -> list[tuple[str, str, str, frozenset[str]]]:
+    """(folder, source, version, binaries) of every released package that has a number of its own, without
+    caramos-artwork: the numbers of `repository_versions`. Two folders of one source (veyon, veyon/4.11): the higher."""
+
+    newest: dict[str, tuple[str, str, str, frozenset[str]]] = {}
+    for entry in ppa._list_tool.package_folders(tree):
+        folder = entry.path.removeprefix("packages/")
+        if entry.source == ARTWORK:
+            continue
+        if not entry.released:
+            print(f"left out: {folder} {entry.version} is UNRELEASED")
+            continue
+        names = entry.binaries or [name for name, source in sources.items() if source == entry.source]
+        if entry.source not in newest or ppa.compare_versions(entry.version, newest[entry.source][2]) > 0:
+            newest[entry.source] = (folder, entry.source, entry.version, frozenset(names))
+    return sorted(newest.values())
+
+
+def chain(tree: Path, on_ppa: OnPpa) -> list[list[str]]:
+    """The folders below packages/ in the order in which they go to that PPA, in groups that go together."""
+
+    singles = [folder for folder, *package in _single_packages(tree, on_ppa.sources())
+               if on_ppa.look(ppa.MAIN, *package)[0] is not State.PUBLISHED]
+    artwork = ppa._list_tool._debian_folder(tree, tree / "packages" / ARTWORK)
+    there = on_ppa.look(on_ppa.archive, ARTWORK, artwork.version, frozenset(artwork.binaries))[0] is State.PUBLISHED
+    return [group for group in (singles, [] if there else [ARTWORK], [DESKTOP], [OTA]) if group]
+
+
+class _Checks(upload._Checks):
+    """The checks of upload.py for one package of a chain, in one exported tree for all of them. `coming` (binary ->
+    version): what this chain sends itself, no reason in check 8; `skip`: 3 and 7 where they cannot hold yet."""
+
+    def __init__(self, job: upload.Job, world: upload.World, tree: Path, *, known_patch_issue: str | None = None,
+                 coming: dict[str, str] | None = None, skip: frozenset[int] = frozenset()):
+        super().__init__(job, world, contextlib.ExitStack(), known_patch_issue)
+        self._tree = tree
+        self.coming, self.skip = coming or {}, skip
+
+    def check_on_github(self) -> None:
+        if 3 not in self.skip:
+            super().check_on_github()
+
+    def check_order(self) -> None:
+        if 7 not in self.skip:
+            super().check_order()
+
+    def listed(self) -> dict[str, str]:
+        def comes(name: str, version: str) -> bool:
+            if name not in self.coming:
+                return False
+            order = ppa.compare_versions(self.coming[name], version)
+            return order == 0 or (order > 0 and not self.main)
+        return {name: version for name, version in super().listed().items() if not comes(name, version)}
+
+
+class SentFile:
+    """`<ppa> <source> <version> <time>`, one line for each dput. Launchpad shows an upload some minutes later."""
+
+    def __init__(self, path: Path):
+        self.path = path
+
+    def _lines(self) -> list[str]:
+        try:
+            return self.path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except FileNotFoundError:
+            return []
+
+    def _key(self, job: upload.Job) -> list[str]:
+        return [ppa.TARGET[job.ppa], job.source, job.version]
+
+    def when(self, job: upload.Job) -> datetime | None:
+        """The last dput of this version; a line that is not one of ours is passed over."""
+
+        for line in reversed(self._lines()):
+            words = line.split()
+            if len(words) == 4 and words[:3] == self._key(job):
+                with contextlib.suppress(ValueError):
+                    when = datetime.fromisoformat(words[3])
+                    if when.tzinfo:
+                        return when
+        return None
+
+    def add(self, job: upload.Job, now: datetime) -> None:
+        line = " ".join([*self._key(job), now.astimezone(timezone.utc).isoformat(timespec="seconds")])
+        self._write([*self._lines(), line])
+
+    def remove(self, job: upload.Job) -> None:
+        self._write([line for line in self._lines() if line.split()[:3] != self._key(job)])
+
+    def _write(self, lines: list[str]) -> None:
+        temporary = self.path.with_name(self.path.name + ".new")
+        temporary.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+        temporary.replace(self.path)
+
+
+@contextlib.contextmanager
+def only_one_run(cache: Path) -> Iterator[None]:
+    """Two chains at once would each send what Launchpad does not show yet."""
+
+    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with open(cache / "lock", "w", encoding="utf-8") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Stopped(f"another upload is running on this computer ({cache / 'lock'} is held): wait for it") from None
+        yield
+
+
+def _once(function: Callable) -> Callable:
+    """The same question or command gets the same answer for the whole run."""
+
+    answers: dict = {}
+
+    def asked(*args: object) -> object:
+        key = tuple(tuple(arg) if isinstance(arg, list) else arg for arg in args)
+        if key not in answers:
+            answers[key] = function(*args)
+        return answers[key]
+    return asked
+
+
+def _print_findings(findings: list[Finding]) -> None:
+    """One paragraph for a reason, with every package it holds for."""
+
+    folders: dict[tuple[str, str], list[str]] = {}
+    for finding in findings:
+        folders.setdefault((finding.check, finding.text), []).append(finding.folder)
+    for (check, text), names in folders.items():
+        about = ", ".join(name for name in names if name)
+        label = f"check {check}: " if check.isdigit() else ""
+        print(f"\n- {about + ': ' if about else ''}{label}{text}")
+
+
+def _revision(version: str) -> int:
+    match = upload.REVISION_RE.match(version)
+    return int(match["k"]) if match else 1
+
+
+def _local(when: datetime) -> str:
+    return when.astimezone(VIETNAM).strftime("%a %d/%m/%Y %H:%M")
+
+
+def next_opening(now: datetime) -> datetime | None:
+    """None within HOURS; else when they begin again."""
+
+    days, start, end = HOURS
+    here = now.astimezone(VIETNAM)
+    if here.weekday() in days and start <= here.hour < end:
+        return None
+    opening = here.replace(hour=start, minute=0, second=0, microsecond=0)
+    while opening <= here or opening.weekday() not in days:
+        opening += timedelta(days=1)
+    return opening
+
+
+class Chain:
+    """One run: the packages of the chain at HEAD, their states, the checks."""
+
+    def __init__(self, top: Path, head: str, tree: Path, archive: str, n: str | None, outside: Outside,
+                 known_patch_issue: str | None = None):
+        self.top, self.head, self.tree, self.archive, self.n = top, head, tree, archive, n
+        self.outside, self.world = outside, outside.world
+        self.main = archive == ppa.MAIN
+        self.where = ppa.TARGET[archive]
+        self.known_patch_issue = known_patch_issue
+        self.checks_world = dataclasses.replace(self.world, run=_once(self.world.run), ask=_once(self.world.ask))
+        self.sent = SentFile(outside.cache / "sent")
+        self.warned: set[str] = set()
+        now = OnPpa(archive, self.world.launchpad)
+        self.groups = [[self.member(folder, now) for folder in group] for group in chain(tree, now)]
+
+    def member(self, folder: str, now: OnPpa) -> Member:
+        n = self.n if folder in upload.STAMPED else None
+        job = upload.read_job(self.top, folder, self.archive, n, launchpad=now.get)
+        if job.commit != self.head:
+            raise Stopped(f"HEAD was {self.head} and is {job.commit} now: leave this clone alone while the chain starts")
+        if not job.binaries:
+            raise upload.Refused(f"packages/{folder}: the main PPA has no binary of {job.source}, and the folder names "
+                                 "none: nobody can say when it has arrived")
+        return self.look(job, now)
+
+    def look(self, job: upload.Job, now: OnPpa) -> Member:
+        state, text = now.look(job.ppa, job.source, job.version, job.binaries)
+        sent = self.sent.when(job) if state is State.ABSENT else None
+        if sent and self.world.now() - sent >= JUST_SENT:
+            sent = None
+        return Member(job, state, text, sent)
+
+    @property
+    def members(self) -> list[Member]:
+        return [member for group in self.groups for member in group]
+
+    def checks(self, job: upload.Job, *, coming: dict[str, str] | None = None,
+               skip: frozenset[int] = frozenset()) -> list[Finding]:
+        checks = _Checks(job, self.checks_world, self.tree, known_patch_issue=self.known_patch_issue, coming=coming,
+                         skip=skip)
+        checks.run()
+        for warning in checks.warnings:
+            if warning not in self.warned:
+                self.warned.add(warning)
+                print(f"warning: {warning}")
+        return [Finding(str(refusal.check), job.folder, refusal.text) for refusal in checks.refusals]
+
+    def findings(self, skip: frozenset[int] = frozenset({7})) -> list[Finding]:
+        """Every reason, before anything is built, not to send what is still to be sent."""
+
+        coming = {name: member.job.version for member in self.members for name in member.job.binaries}
+        found = []
+        for member in self.members:
+            job = member.job
+            if member.state is State.FAILED:
+                found.append(Finding("failed", job.folder, self.failed(job, member.text)))
+            elif member.to_send:
+                found += self.checks(job, coming=coming, skip=skip)
+            elif not self.main and member.state is not State.ABSENT:
+                found += self.other_content(job)
+        return found
+
+    def other_content(self, job: upload.Job) -> list[Finding]:
+        """What is on the test PPA under this number already has to be what HEAD has."""
+
+        checks = _Checks(job, self.checks_world, self.tree)
+        if job.folder not in upload.STAMPED:
+            text = checks.already()[1]
+            return [Finding("10", job.folder, text)] if text else []
+        reason = checks.differs(ppa.tested_commit(job.ppa, job.source, job.version, checks.get), check_folder_only=True)
+        return [Finding("10", job.folder, f"{job.source} {job.version} is on {self.where} already, from other content: "
+                                          f"{reason}. Take the next number, N={self.next_n(job)}")] if reason else []
+
+    def warn_of_left_out(self) -> None:
+        """The test PPA: a package that this chain leaves out because its number is there already, although its content
+        has changed. `tag` refuses it; until then the trial is made with the old one."""
+
+        found = []
+        if ARTWORK not in {member.job.folder for member in self.members}:
+            found += self.other_content(upload.read_job(self.top, ARTWORK, self.archive, None,
+                                                        launchpad=upload._launchpad(self.world)))
+        try:
+            found = [finding for finding in _changed_without_a_number(self)
+                     if finding.folder not in (*upload.STAMPED, ARTWORK)] + found
+        except upload.GitFailed as error:
+            print(f"warning: nobody compared the single packages with the last release: {error}")
+        for finding in found:
+            print(f"warning: this trial is made without what is new in {finding.folder}: {finding.text}")
+
+    def next_n(self, job: upload.Job) -> int:
+        used = [int(match[1]) for entry in ppa.sources(job.ppa, job.source, self.world.launchpad)
+                if (match := re.search(r"~test([1-9][0-9]*)-", entry.version))]
+        return max([*used, int(self.n or 0)]) + 1
+
+    def failed(self, job: upload.Job, text: str) -> str:
+        if job.folder not in upload.STAMPED:
+            todo = f"This number of {job.source} is used up: it needs a new number, on a new commit"
+        elif self.main:
+            also = (" (and the same for caramos-desktop when the adoption tables of this release are in main already)"
+                    if job.folder == OTA else "")
+            todo = ("Read the log on that page. When nothing changes on computers, one more build of this release: "
+                    f"make -C packages/caramos-ota prepare-rebuild PACKAGE={job.source} REASON='why, one line'{also}, "
+                    "then the test PPA, the pull request, make tag-release and make upload-release again. A change is "
+                    "a release of its own")
+        else:
+            todo = f"Read the log on that page; the next try is make upload-test N={self.next_n(job)}"
+        return f"{text}\n{todo}"
+
+    def print_table(self, title: str) -> None:
+        print(title)
+        for member in self.members:
+            state = "just sent" if member.sent else member.state.name
+            print(f"  {member.job.source:<28} {member.job.version:<40} {state}")
+
+
+# ---- upload --------------------------------------------------------------------------------------------------------
+
+class _Upload:
+    def __init__(self, run: Chain, release: str, any_hour: bool, work: Path):
+        self.chain, self.release, self.any_hour, self.work = run, release, any_hour, work
+        self.outside, self.world, self.main = run.outside, run.world, run.main
+        self.changes: dict[str, Path] = {}
+        # What Launchpad does not show yet, sent by this run, by one a few minutes ago or from another computer.
+        self.unseen = {member.job.folder for member in run.members if member.state is State.ABSENT}
+
+    def go(self) -> None:
+        to_send = [member.job for member in self.chain.members if member.to_send]
+        if self.main and any(job.folder != OTA for job in to_send):
+            upload.confirm(self.world, self.facts(to_send), self.release)
+        # caramos-ota alone: its own question comes first, then its build.
+        if not self.main or any(job.folder != OTA for job in to_send):
+            for job in to_send:
+                self.build(job)
+        for number, group in enumerate(self.chain.groups):
+            sending = [member.job for member in group if member.to_send]
+            if self.main and any(job.folder == OTA for job in sending):
+                self.last_question(sending[0])
+            self.world.answers.clear()  # everything is asked again before a group goes
+            for job in sending:
+                self.build(job)
+                self.send(job)
+            waited = self.wait([member.job for member in group])
+            if waited and number + 1 < len(self.chain.groups):
+                print(f"{SETTLE // timedelta(minutes=1)} more minutes, until every server of the PPA has it")
+                self.outside.sleep(SETTLE.total_seconds())
+        now = OnPpa(self.chain.archive, self.world.launchpad)
+        self.chain.groups = [[self.chain.look(member.job, now) for member in group] for group in self.chain.groups]
+        self.chain.print_table(f"On {self.chain.where}:")
+
+    def facts(self, jobs: list[upload.Job]) -> str:
+        lines = [f"\nCaramOS {self.release} goes to {self.chain.where}, from commit {jobs[0].commit}:"]
+        for job in jobs:
+            if job.folder == OTA:
+                what = "every computer takes it; the last question comes before it is sent"
+            elif job.folder == DESKTOP and _revision(job.version) > 1:
+                what = f"computers with {self.release} take it at their next daily check"
+            elif job.folder in (DESKTOP, ARTWORK):
+                what = "no computer gets it before caramos-ota asks for it"
+            else:
+                what = "computers that have this package take it within a day"
+            lines.append(f"  {job.source} {job.version}: {what}")
+        return "\n".join(lines)
+
+    def last_question(self, job: upload.Job) -> None:
+        """Everything before caramos-ota is harmless or small. This one reaches every computer."""
+
+        self.within_hours()
+        now = OnPpa(ppa.MAIN, self.world.launchpad)
+        lines = [f"\nOn {ppa.TARGET[ppa.MAIN]} (time in Vietnam):"]
+        packages = [package[1:3] for package in _single_packages(self.chain.tree, now.sources())]
+        for folder in (ARTWORK, DESKTOP):
+            entry = ppa._list_tool._debian_folder(self.chain.tree, self.chain.tree / "packages" / folder)
+            packages.append((entry.source, entry.version))
+        for source, version in packages:
+            date = ppa.published_at(ppa.MAIN, source, version, now.get)
+            lines.append(f"  {source:<28} {version:<40} since {_local(date) if date else '? (Launchpad gives no date)'}")
+        lines.append(f"\n{job.source} {job.version} goes to every computer now. Computers take it 10 to 20 minutes after "
+                     "they start. This is the last point at which stopping costs nothing.")
+        upload.confirm(self.world, "\n".join(lines), self.release)
+        self.within_hours()  # the question may have stood there overnight
+
+    def within_hours(self) -> None:
+        opening = None if self.any_hour else next_opening(self.world.now())
+        if opening:
+            raise Stopped(f"caramos-ota goes to the main PPA only from Monday to Thursday, {HOURS[1]:02}:00 to "
+                          f"{HOURS[2]}:00 in Vietnam, so that a fault shows while people are there. It may go on "
+                          f"{opening.strftime('%A %d/%m/%Y %H:%M')}. A fix that must not wait: ANY_HOUR=1 (--any-hour)")
+
+    def build(self, job: upload.Job) -> None:
+        if job.folder not in self.changes:
+            print(f"building {job.source} {job.version}")
+            work = Path(tempfile.mkdtemp(prefix=job.source + "-", dir=self.work))
+            self.changes[job.folder] = self.outside.build(job, self.world, work)
+
+    def send(self, job: upload.Job) -> None:
+        self.ask_launchpad_again()
+        found = self.chain.checks(job)
+        if found:
+            _print_findings(found)
+            raise Stopped(f"{job.source} {job.version} is refused now; nothing after it was sent")
+        if self.main and job.folder == OTA:
+            self.within_hours()  # its build may have waited until the evening for the passphrase
+        # The line comes first: when the power goes in the middle of a dput, nobody knows whether it arrived.
+        self.chain.sent.add(job, self.world.now())
+        try:
+            self.outside.send(job, self.changes[job.folder], self.world)
+        except Exception:
+            self.chain.sent.remove(job)
+            raise
+        print(f"{_local(self.world.now())} sent {job.source} {job.version}")
+
+    def ask_launchpad_again(self) -> None:
+        for key in [key for key in self.world.answers if key[0] == "launchpad"]:
+            del self.world.answers[key]
+
+    # ---- waiting ----
+
+    def wait(self, jobs: list[upload.Job]) -> bool:
+        """Look every LOOK until a computer can install all of them; False when that was so at the first look."""
+
+        start = self.world.now()
+        said: dict[str, str] = {}
+        since: dict[tuple[str, str], datetime] = {}
+        silent: datetime | None = None
+        waited = False
+        while True:
+            now = self.world.now()
+            try:
+                on_ppa = OnPpa(self.chain.archive, self.world.launchpad)
+                looks = {job: on_ppa.look(job.ppa, job.source, job.version, job.binaries) for job in jobs}
+                for job, (state, _) in looks.items():
+                    if state in (State.WAITING, State.PUBLISHED):
+                        self.first_seen(job)
+            except ppa.PpaError as error:
+                silent = silent or now
+                if now - silent >= SILENCE:
+                    raise ppa.PpaError(f"Launchpad has not answered for {SILENCE // timedelta(minutes=1)} minutes: "
+                                       f"{error}") from error
+                print(f"{_local(now)} no answer from Launchpad, tried again: {error}")
+            else:
+                silent = None
+                for job, (state, text) in looks.items():
+                    if said.get(job.folder) != text:
+                        said[job.folder] = text
+                        print(f"{_local(now)} {state.name}: {text}")
+                    if state is State.FAILED:
+                        raise Stopped(self.chain.failed(job, text))
+                    if state is State.ABSENT:
+                        self.still_absent(job, now - (self.chain.sent.when(job) or start))
+                    elif state is State.WAITING:
+                        kind = _kind(text)
+                        self.still_waiting(job, kind, text, now - since.setdefault((job.folder, kind), now))
+                if all(state is State.PUBLISHED for state, _ in looks.values()):
+                    return waited
+            waited = True
+            self.outside.sleep(LOOK.total_seconds())
+
+    def first_seen(self, job: upload.Job) -> None:
+        """On the test PPA the same N can be sent from two commits: what appears has to be what HEAD has. (The tag keeps
+        the main PPA to one commit.)"""
+
+        if self.main or job.folder not in self.unseen:
+            return
+        self.ask_launchpad_again()
+        found = self.chain.other_content(job)
+        self.unseen.remove(job.folder)
+        if found:
+            _print_findings(found)
+            raise Stopped(f"{job.source} {job.version} is not what HEAD has; nothing after it was sent")
+
+    def still_absent(self, job: upload.Job, passed: timedelta) -> None:
+        if passed >= NOT_ACCEPTED:
+            raise Stopped(f"{job.source} {job.version} is not on {self.chain.where} an hour after it was sent. "
+                          "Launchpad did not take it; it wrote an e-mail to the owner of the key that says why. "
+                          f"{AGAIN}: it is sent once more")
+
+    def still_waiting(self, job: upload.Job, kind: str, text: str, passed: timedelta) -> None:
+        limit, words = WAITS[kind]
+        if passed >= limit:
+            raise Stopped(f"{text}, for {passed // timedelta(hours=1)} hours. "
+                          f"{words.format(source=job.source, folder=job.folder)}. {AGAIN}: nothing is sent twice")
+
+
+# What a package can wait for (the texts of ppa.look), how long that is waited for, and what to do then. In December 2026
+# builds began up to 20 hours after the upload.
+WAITS = {
+    "dependency": (timedelta(hours=1), "The build waits for a package that this PPA does not have, and that does not end "
+                                       "by itself: the page names it. Send that package first, or change Build-Depends"),
+    "build": (timedelta(hours=24), "Either no builder has taken it yet, and then nothing is wrong with the package: "
+                                   "Launchpad's queue is long (https://launchpad.net/builders); or its build hangs, and "
+                                   "the page has a button that cancels it"),
+    "index": (timedelta(hours=2), "It is built, but the PPA does not offer every binary: compare the packages on the "
+                                  "build's page with packages/{folder}/debian/control. One that was not built, or that "
+                                  "was taken off, does not come by itself"),
+    "publisher": (timedelta(hours=2), "Launchpad has the source and does nothing with it: look at "
+                                      "https://launchpad.net/~vietnamlinuxfamily and its status page"),
+}
+
+
+def _kind(text: str) -> str:
+    """Which of WAITS a text of ppa.look is about."""
+
+    if "Dependency wait" in text:
+        return "dependency"
+    if text.startswith("the index of "):
+        return "index"
+    return "build" if "/+build/" in text else "publisher"
+
+
+@contextlib.contextmanager
+def _exported(top: Path, world: upload.World) -> Iterator[tuple[str, Path]]:
+    """(the commit HEAD, its tree in a folder of its own)"""
+
+    head = world.git("rev-parse", "--verify", "HEAD^{commit}").strip()
+    if changes := world.git("status", "--porcelain").splitlines():
+        more = f" and {len(changes) - 5} more" if len(changes) > 5 else ""
+        print(f"warning: left out, because commit {head} does not have it: "
+              f"{', '.join(line[3:] for line in changes[:5])}{more}")
+    with tempfile.TemporaryDirectory(prefix="caramos-release-tree-") as folder:
+        upload._export(top, head, [], Path(folder))
+        yield head, Path(folder)
+
+
+def _release_of(tree: Path) -> tuple[str | None, str | None]:
+    """The release number in the changelogs of caramos-ota and of caramos-desktop."""
+
+    numbers = []
+    for folder in (OTA, DESKTOP):
+        version = ppa._list_tool._debian_folder(tree, tree / "packages" / folder).version
+        match = upload.REVISION_RE.match(version)
+        numbers.append(match["release"] if match else None)
+    return numbers[0], numbers[1]
+
+
+def _number_findings(tree: Path, version: str) -> list[Finding]:
+    return [Finding("number", folder, f"packages/{folder}/debian/changelog is at release {number}, not {version}")
+            for folder, number in zip((OTA, DESKTOP), _release_of(tree)) if number != version]
+
+
+def upload_chain(top: Path, archive: str, n: str | None, version: str | None, outside: Outside, *, any_hour: bool,
+                 check_only: bool, known_patch_issue: str | None) -> int:
+    if archive == ppa.TEST and (version is not None or not upload.N_RE.fullmatch(n or "")):
+        raise upload.Refused(f"the test PPA takes --n N (make upload-test N=<n>), a whole number from 1 up: {n!r}")
+    if archive == ppa.MAIN and (n is not None or not RELEASE_RE.fullmatch(version or "")):
+        raise upload.Refused(f"the main PPA takes --version x.y.z or x.y.z.n (make upload-release VERSION=x): {version!r}")
+    with only_one_run(outside.cache), _exported(top, outside.world) as (head, tree):
+        run = Chain(top, head, tree, archive, n, outside, known_patch_issue)
+        run.print_table(f"To {run.where}, in this order (HEAD {head}):")
+        if archive == ppa.TEST:
+            run.warn_of_left_out()
+        found = run.findings()
+        if archive == ppa.MAIN:
+            found = _number_findings(tree, version) + found
+        if found:
+            _print_findings(found)
+            print("\nNothing was sent.")
+            return 1
+        if check_only:
+            print("Nothing stands in the way of what is still to be sent. Nothing was sent (--check-only).")
+            return 0
+        with tempfile.TemporaryDirectory(prefix="chain-", dir=outside.cache) as work:
+            _Upload(run, version or "", any_hour, Path(work)).go()
+    return 0
+
+
+# ---- tag -----------------------------------------------------------------------------------------------------------
+
+def last_release_tag(git: Callable[..., str]) -> str:
+    """The release tag nearest to HEAD in its history."""
+
+    return git("describe", "--tags", "--abbrev=0", "--match", "v[0-9]*", "--match", "ota-[0-9]*", "HEAD").strip()
+
+
+def landing_says(get: Callable[[str], tuple[int, str, bytes]], release: str) -> tuple[str | None, int | None]:
+    """(what is wrong with the site's answer about this release or None, its percentage): the "HTTP contract with the
+    landing" of plan-phase-4a-engine.md. A computer with this release asks the same."""
+
+    url = f"{LANDING}?release={urllib.parse.quote(release, safe='')}"
+    wrong = f"the landing does not answer {url} as its contract says, and computers with {release} ask it: "
+    try:
+        status, caching, body = get(url)
+    except (OSError, http.client.HTTPException) as error:
+        return f"{wrong}{type(error).__name__}: {error}", None
+    if status != 200:
+        return f"{wrong}status {status}, not 200", None
+    if "no-store" not in caching.lower():
+        return f"{wrong}no Cache-Control: no-store", None
+    if len(body) > LANDING_BYTES:
+        return f"{wrong}more than {LANDING_BYTES} bytes", None
+    try:
+        said = json.loads(body.decode("utf-8"))
+    except (ValueError, RecursionError):
+        return f"{wrong}not JSON", None
+    percent = said.get("percent") if isinstance(said, dict) else None
+    if (not isinstance(said, dict) or type(said.get("schema")) is not int or said["schema"] != 1
+            or said.get("release") != release or type(percent) is not int or not 0 <= percent <= 100):
+        return f"{wrong}{json.dumps(said)[:200]}", None
+    return None, percent
+
+
+def _number_at(run: Chain, folder: str, commit: str) -> str | None:
+    """The version that packages/<folder> had at that commit; None when it was not there, or not released."""
+
+    path = f"packages/{folder}"
+    if not run.world.git("ls-tree", "--name-only", commit, "--", path).strip():
+        return None
+    with tempfile.TemporaryDirectory(prefix="caramos-release-last-") as name:
+        tree = Path(name)
+        upload._export(run.top, commit, [path], tree)
+        entries = ([ppa._list_tool._debian_folder(tree, tree / path)] if folder in upload.STAMPED
+                   else ppa._list_tool.package_folders(tree))
+    return next((entry.version for entry in entries if entry.path == path and entry.released), None)
+
+
+def _changed_without_a_number(run: Chain) -> list[Finding]:
+    """A change under a number that is used. When the main PPA has had it, the change reaches nobody: Launchpad never
+    takes a number twice. When the last release's tag has it, two contents get one number: the ISOs of v1.7.0 are out
+    hours before the PPA has its packages, and a rebuild goes out from a later commit."""
+
+    last = last_release_tag(run.world.git)
+    folders = [entry.path.removeprefix("packages/") for entry in ppa._list_tool.package_folders(run.tree)]
+    get = upload._launchpad(run.world)
+    found = []
+    for folder in [*folders, DESKTOP, OTA]:
+        names = upload.source_changed(run.world, folder, last, run.head)
+        if not names:
+            continue
+        job = upload.read_job(run.top, folder, ppa.MAIN, None, launchpad=get)
+        if any(entry.version == job.version for entry in ppa.sources(ppa.MAIN, job.source, get)):
+            who = "the main PPA has had"
+        elif _number_at(run, folder, last) == job.version:
+            who = f"{last} has"
+        else:
+            continue
+        todo = "it needs a new number"
+        if upload.TABLES.issuperset(names):
+            todo = ("these are the adoption tables of the release, so it is built again together with caramos-ota "
+                    f"(make -C packages/caramos-ota prepare-rebuild PACKAGE={job.source} REASON='why, one line')")
+        shown = ", ".join(names[:10]) + (f" and {len(names) - 10} more" if len(names) > 10 else "")
+        found.append(Finding("changed", folder, f"changed since {last}, but {who} {job.source} {job.version} already: "
+                                                f"{todo}. {shown}"))
+    return found
+
+
+def _release_tool(run: Chain, version: str) -> list[Finding]:
+    """`make check-release` and its last part, the list, by itself (make stops at the first fault); both with the index
+    that the other checks have seen."""
+
+    with tempfile.TemporaryDirectory(prefix="caramos-release-index-") as folder:
+        index = Path(folder) / "Packages.gz"
+        index.write_bytes(upload._launchpad(run.world)(ppa.INDEX.format(ppa=ppa.MAIN)))
+        found = []
+        for name, command in (
+                ("check-release", ["make", "--no-print-directory", "-C", "packages/caramos-ota", "check-release",
+                                   f"VERSION={version}", f"PACKAGES_FILE={index}"]),
+                ("list", ["python3", "-I", "packages/caramos-ota/tools/ppa-packages.py", "--check", "--release", version,
+                          "--packages-file", str(index)])):
+            code, output = run.world.run(command, run.tree)
+            if code != 0:
+                what = "make check-release" if name == "check-release" else "the release's list of packages"
+                found.append(Finding(name, OTA, f"{what} (VERSION={version}) exits {code}\n{upload._tail(output, 15)}"))
+    return found
+
+
+def _app_center(run: Chain) -> list[Finding]:
+    """The ISO builds the App Center from the submodule: it has to be a released one."""
+
+    commit = run.world.git("ls-tree", run.head, "--", APP_CENTER).split()
+    if len(commit) != 4 or commit[1] != "commit":
+        return [Finding("app-center", "caramos-app-center", f"{APP_CENTER} is no submodule at HEAD")]
+    world = dataclasses.replace(run.world, github=run.outside.app_center, answers={})
+    tags = [str(tag.get("name")) for tag in upload._pages(world, "tags") or ()
+            if str(tag.get("name")).startswith("v") and isinstance(tag.get("commit"), dict)
+            and tag["commit"].get("sha") == commit[2]]
+    if not tags:
+        return [Finding("app-center", "caramos-app-center",
+                        f"the App Center's commit {commit[2]} has no tag v* in its repository: release it first")]
+    for tag in tags:
+        answer = upload._github(world, f"releases/tags/{urllib.parse.quote(tag, safe='')}")
+        if isinstance(answer, dict) and answer.get("draft") is False:
+            return []
+    return [Finding("app-center", "caramos-app-center",
+                    f"the App Center has the tag {', '.join(tags)}, but no release on GitHub for it yet")]
+
+
+def _main_is_head(world: upload.World, head: str) -> list[Finding]:
+    answer = world.github("git/ref/heads/main")  # never from the answers kept: "right now"
+    target = answer.get("object") if isinstance(answer, dict) else None
+    commit = target.get("sha") if isinstance(target, dict) else None
+    if commit == head:
+        return []
+    return [Finding("main", "", f"HEAD {head} is not main on GitHub, which is {commit} now: the tag goes on main's "
+                                "newest commit (git fetch origin, git switch --detach origin/main)")]
+
+
+def _tag_name(checks: upload._Checks, version: str, iso: bool) -> tuple[str, list[Finding]]:
+    """The tag of this release and what stands in its way."""
+
+    git = checks.world.git
+    names = checks.release_and_tags()[1]
+    rebuild = len(names) == 1
+    if rebuild and iso:
+        raise upload.Refused(f"{names[0]} is a package built again: it makes no ISO, leave ISO out")
+    name = names[0] if rebuild else f"v{version}" if iso or version.count(".") == 2 else f"ota-{version}"
+    found = []
+    for tag in names if rebuild else (f"v{version}", f"ota-{version}"):
+        where = [place for place, there in (("on GitHub", checks.tag_commit(tag)), ("in this clone", git("tag", "--list", tag)))
+                 if there]
+        if where:
+            more = " Another build needs a higher revision: prepare-rebuild once more." if rebuild else ""
+            found.append(Finding("tag", "", f"the tag {tag} exists already, {' and '.join(where)}.{more}"))
+    if rebuild:
+        for tag in (f"v{version}", f"ota-{version}"):
+            commit = checks.tag_commit(tag)
+            if commit and checks.in_clone(commit) and (commit == checks.job.commit or git(
+                    "merge-base", commit, checks.job.commit).strip() != commit):
+                found.append(Finding("tag", "", f"{name} has to be on a later commit than {tag}, which is {commit}"))
+    return name, found
+
+
+def tag_findings(top: Path, version: str, iso: bool, outside: Outside) -> tuple[list[Finding], str, int | None, str]:
+    """(every reason not to tag HEAD as this release, the tag's name, the site's percentage, HEAD)"""
+
+    if not RELEASE_RE.fullmatch(version):
+        raise upload.Refused(f"{version!r} is not a release number x.y.z or x.y.z.n")
+    with _exported(top, outside.world) as (head, tree):
+        run = Chain(top, head, tree, ppa.MAIN, None, outside)
+        job = next(member.job for member in run.members if member.job.folder == OTA)
+        checks = _Checks(job, run.checks_world, tree)
+        name, found = _tag_name(checks, version, iso)
+        found = _main_is_head(run.world, head) + _number_findings(tree, version) + found
+        # Where a push goes: `pushurl` when there is one, and to each address when there are several.
+        addresses = run.world.git("remote", "get-url", "--push", "--all", "origin").splitlines()
+        if not all(ORIGIN_RE.fullmatch(address.strip()) for address in addresses):
+            found.append(Finding("origin", "", f"the tag is pushed to origin, which is not {upload.REPOSITORY} here"))
+        found += _release_tool(run, version)
+        sources = OnPpa(ppa.MAIN, upload._launchpad(run.world)).sources()
+        found += [Finding("unreleased", path.removeprefix("packages/"),
+                          "its first changelog entry is UNRELEASED: the change would stay behind on every computer")
+                  for path in ppa._list_tool.unreleased(tree, sources)]
+        found += _changed_without_a_number(run)
+        found += run.findings(skip=frozenset({3, 7}))
+        checks.check_runs()  # of HEAD, also when no package is left to send; printed once
+        found += [Finding(str(refusal.check), "", refusal.text) for refusal in checks.refusals]
+        found += _app_center(run)
+        problem, percent = landing_says(outside.landing, version)
+        if problem:
+            found.append(Finding("landing", "", problem))
+        return found, name, percent, head
+
+
+def make_tag(top: Path, version: str, iso: bool, outside: Outside) -> int:
+    found, name, percent, head = tag_findings(top, version, iso, outside)
+    if found:
+        print(f"HEAD {head} does not become {name}:")
+        _print_findings(found)
+        return 1
+    if name.startswith("v"):
+        starts = ("It starts the release build: two ISOs go public (GitHub Release, R2, SourceForge). The number is used "
+                  "up then")
+    else:
+        starts = "It starts no build and nothing goes public by itself; make upload-release sends the packages"
+    facts = (f"\n{name} goes on commit {head}, main's newest. {starts}.\n"
+             f"The site gives {version} to {percent}% of the computers.")
+    upload.confirm(outside.world, facts, version)
+    git = outside.world.git
+    if moved := _main_is_head(outside.world, head):
+        raise Stopped(moved[0].text)
+    git("tag", "-a", "-m", f"CaramOS {version}" + (f", {name}" if name.startswith("ota-") else ""), name, head)
+    try:
+        git("push", "origin", f"refs/tags/{name}")
+    except BaseException:
+        git("tag", "-d", name)
+        print(f"The tag was not pushed, and {name} is taken off this clone again. When GitHub got it all the same, the "
+              "same command says so.")
+        raise
+    print(f"{name} is on GitHub. Next: make upload-release VERSION={version}, on this commit.")
+    return 0
+
+
+# ---- The command line ------------------------------------------------------------------------------------------------
+
+def main(argv: list[str] | None = None, *, outside: Outside | None = None, top: Path = TOP) -> int:
+    parser = argparse.ArgumentParser(prog="release.py", description=__doc__.split("\n\n")[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    sub = commands.add_parser("upload", help="send the whole chain to a PPA")
+    sub.add_argument("--ppa", required=True, choices=sorted(ppa.ON_COMMAND_LINE))
+    sub.add_argument("--n", help="the test number of this run (test PPA)")
+    sub.add_argument("--version", help="the release (main PPA)")
+    sub.add_argument("--key", help="the signing key")
+    sub.add_argument("--any-hour", action="store_true", help="caramos-ota also outside the hours, for a fix")
+    sub.add_argument("--check-only", action="store_true", help="the chain and the checks; nothing is built or sent")
+    sub.add_argument("--known-patch-issue", metavar="NUMBER", help="as in upload.py")
+    sub = commands.add_parser("tag", help="check HEAD, tag it and push the tag")
+    sub.add_argument("version")
+    sub.add_argument("--iso", help="1: a hotfix x.y.z.n with ISOs of its own")
+    args = parser.parse_args(argv)
+    if outside is None:
+        clean_environment()
+        outside = real_outside(top, getattr(args, "key", None))
+    try:
+        if args.command == "tag":
+            if args.iso not in (None, "1"):
+                raise upload.Refused(f"ISO={args.iso}: only ISO=1")
+            return make_tag(top, args.version, args.iso == "1", outside)
+        return upload_chain(top, ppa.ON_COMMAND_LINE[args.ppa], args.n, args.version, outside, any_hour=args.any_hour,
+                            check_only=args.check_only, known_patch_issue=args.known_patch_issue)
+    except (upload.Refused, Stopped) as error:
+        print(f"release.py: stopped: {error}", file=sys.stderr)
+        return 1
+    except upload.NotConfirmed as error:
+        print(f"release.py: not confirmed: {error}. Nothing more was sent. {AGAIN}", file=sys.stderr)
+        return 1
+    except (ppa.PpaError, upload.NoAnswer) as error:
+        print(f"release.py: no answer: {error}. {AGAIN}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print(f"release.py: stopped by Ctrl-C. {AGAIN}", file=sys.stderr)
+        return 130
+    except Exception as error:  # a broken program never says "go on"
+        print(f"release.py: {type(error).__name__}: {error}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

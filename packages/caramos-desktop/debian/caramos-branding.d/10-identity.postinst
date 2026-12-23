@@ -30,7 +30,7 @@ case "$1" in
             done
             old=$(caramos_divert_old "$file")
             caramos_copy "$own" "$old"
-            caramos_log "identity: $path was a person's own text, it stays as ${old#"$DPKG_ROOT"}"
+            caramos_log "identity: a person's own text in $path, a copy is kept as ${old#"$DPKG_ROOT"}"
         done
         if [ ! -x "$DPKG_ROOT/usr/lib/caramos-ota/caramos-package-helper" ]; then
             echo "caramos-branding: $DPKG_ROOT/usr/lib/caramos-ota/caramos-package-helper is missing:" \

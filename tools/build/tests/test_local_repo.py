@@ -6,6 +6,7 @@ dpkg-dev, which the runner has); the tests that need them skip without them, and
 
 from __future__ import annotations
 
+import contextlib
 import email.utils
 import hashlib
 import shutil
@@ -13,6 +14,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import local_repo
 
@@ -93,6 +95,28 @@ class WriteRepoTests(LocalRepoTestCase):
         (self.out / "old_1.0_all.deb").write_bytes(b"")
         with self.assertRaisesRegex(ValueError, "not empty"):
             local_repo.write_repo(self.out, [deb])
+        self.assertEqual([path.name for path in self.out.iterdir()], ["old_1.0_all.deb"])
+
+    def test_failure_leaves_nothing_in_out(self) -> None:
+        # A folder with .deb files and no Packages is no repository, and the next build would refuse it.
+        good = fake_deb(self.debs, "caramos-ota", "1.7.0~test0-0caramos1")
+        no_index = mock.patch.object(local_repo.subprocess, "run",
+                                     side_effect=subprocess.CalledProcessError(1, "dpkg-scanpackages"))
+        full_disk = mock.patch.object(local_repo.Path, "write_text", side_effect=OSError(28, "No space left on device"))
+        for what, broken, debs, error in (
+            ("no index", no_index, [good], subprocess.CalledProcessError),
+            ("no Release", full_disk, [good], OSError),
+            ("a wrong file", contextlib.nullcontext(), [good, self.debs / "missing.deb"], ValueError),
+        ):
+            for existed in (False, True):
+                with self.subTest(what, existed=existed):
+                    if existed:
+                        self.out.mkdir()
+                    with broken, self.assertRaises(error):
+                        local_repo.write_repo(self.out, debs)
+                    self.assertEqual(self.out.exists(), existed)
+                    if existed:
+                        self.out.rmdir()  # only an empty folder can be removed
 
 
 class TextTests(unittest.TestCase):

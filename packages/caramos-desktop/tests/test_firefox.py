@@ -526,12 +526,14 @@ class PackageCase(unittest.TestCase):
         cls.v3 = cls.ours("3", shipped_with(NEW_ENTRY))
 
     @classmethod
-    def ours(cls, version: str, shipped: str | None = None) -> Path:
+    def ours(cls, version: str, shipped: str | None = None, **more: str) -> Path:
+        """`more`: a kind of area file -> its text, as another area of the package has it."""
         files = {
             "/usr/share/caramos/firefox/policies.json": shipped or SHIPPED.read_text(encoding="utf-8"),
             "/usr/libexec/caramos/firefox-policies": (PROGRAM.read_text(encoding="utf-8"), 0o755),
         }
         areas = {path.name: path.read_text(encoding="utf-8") for path in sorted(AREA.glob("45-firefox.*"))}
+        areas |= {f"60-other.{kind}": text for kind, text in more.items()}
         return composed_deb(cls.debs, PACKAGE, files, version=version, areas=areas)
 
     def new_root(self, *, traced: bool = False, policies: str | None = None) -> FakeRoot:
@@ -851,6 +853,37 @@ fi
                     self.assert_merged(root)
                 else:
                     self.assertEqual((root.read(POLICIES), self.read(root, STATE)), (COMPANY, None))
+
+    def test_trigger_of_another_area_does_nothing(self) -> None:
+        # caramos-settings-common also waits for mintreport's files (2d), and dpkg runs one postinst for every trigger.
+        ours = self.ours("1.1", triggers="interest-noawait /usr/lib/linuxmint/mintreport\n")
+        root = self.company()
+        self.assert_waits(root, self.dpkg(root, "--install", ours))
+        # A new mintreport while the merge waits: nothing to look at again, and no second line in the log.
+        reports = [make_deb(self.debs, "mintreport", {"/usr/lib/linuxmint/mintreport/app.py": f"{version}\n"},
+                            version=version) for version in ("1", "2")]
+        output = self.dpkg(root, "--install", reports[0])
+        self.assertIn(f"Processing triggers for {PACKAGE} ", output)
+        self.assertNotIn("firefox:", output)
+        # Both in one call: dpkg hands both names over at once, and one of them is ours.
+        self.dpkg(root, "--install", reports[1], self.new)
+        self.assert_merged(root)
+
+    def test_agent_that_cannot_be_configured_is_named(self) -> None:
+        folder = self.debs / "fails"
+        folder.mkdir()
+        broken = make_deb(folder, "caramos-business", {"/usr/lib/caramos-business/caramos-business-agent": ("0.4.3", 0o755)},
+                          version="0.4.3", postinst="#!/bin/sh\nexit 1\n")
+        line = "firefox: CaramOS's entries wait until caramos-business is configured\n"
+        for calls in ([(self.v1,), (broken,)], [(self.v1, broken)], [(broken, self.v1)]):
+            with self.subTest(calls=[len(call) for call in calls]):
+                root = self.company()
+                output = ""
+                for call in calls:
+                    output = root.dpkg("--install", *map(str, call)).stdout
+                self.assertEqual((root.status("caramos-business"), root.status(PACKAGE)), ("iF", "ii"))
+                self.assertEqual((root.read(POLICIES), self.read(root, STATE)), (COMPANY, None))
+                self.assertEqual(output.count(line), 1, output)
 
     def test_agent_removed(self) -> None:
         for action, state in (("--remove", "rc"), ("--purge", "")):

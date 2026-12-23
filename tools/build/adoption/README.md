@@ -8,6 +8,7 @@ each released ISO, on which every released migration is then run again. Nothing 
 | File | What it is |
 |---|---|
 | `iso_seed.py` | takes a seed out of an ISO, on disk or on a server; lists what CaramOS put into an image that no list names |
+| `fetch_released.py` | the seeds of the older released ISOs, from a server: [The older ISOs](#the-older-isos) |
 | `seed_pack.py` | the pack: `add`, `load`, `unpack`. Standard library only, and nothing else of this folder, so that it runs inside the container of the replay |
 | `iso-seeds.tar.xz` | the seeds: `index.json` and `blobs/<sha256>` |
 | `licences.tsv` | whose content the pack may hold, and under which licence |
@@ -125,7 +126,8 @@ Wi-Fi password, a password hash, or somebody's home folder (three upstream files
 `extract_remote()` asks for one byte first: it follows the redirects, learns the size, and refuses a server without
 range requests, which would send the whole ISO for every read. Then nbdkit's curl plugin and nbdfuse show the ISO as a
 file inside the container, and the same `extract()` runs on it, as your own user. The container gets `/dev/fuse`,
-`SYS_ADMIN` and no AppArmor profile, because Docker's refuses every mount. A read that fails is tried five times more.
+`SYS_ADMIN` and no AppArmor profile, because Docker's refuses every mount. A read that fails is tried again every 5 seconds,
+30 times; one that brings nothing more counts as failed after 10 minutes.
 
 `CARAMOS_RANGE_TEST=1` runs the tests of this; with `CARAMOS_RANGE_ISO=<file>` they use a real ISO:
 
@@ -135,8 +137,9 @@ CARAMOS_RANGE_TEST=1 CARAMOS_RANGE_ISO=$PWD/CaramOS-1.5.4-cinnamon-amd64.iso \
 ```
 
 Measured on 22/12/2026 with the 1.5.4 Cinnamon ISO (2,991,894,528 bytes) behind such a server on 127.0.0.1: the two
-trees were equal, and **35,848,193 bytes** were fetched in 476 requests. So about 1.1 GB for the 30 older ISOs, more
-where the squashfs has blocks of 1 MiB.
+trees were equal, and **35,848,193 bytes** were fetched in 476 requests. On 23/12/2026 with the two 1.6.0 ISOs, and answers
+that broke off on the way: equal seeds, 37 to 41 MB each. So about 1.2 GB for the 30 older ISOs, more where the squashfs has
+blocks of 1 MiB (46 MB and not yet at the end for 1.0.1).
 
 ## The replay
 
@@ -283,16 +286,23 @@ in a list without a row is a gap of the generator: give the path its row, never 
 |---|---|---|---|---|---|---|
 | `1.5.4-cinnamon` | 1,508 | 864 | 1,205 | 141 | 2,066 | local ISO |
 | `1.5.4-xfce` | 1,223 | 869 | 1,007 | 132 | 2,042 | local ISO |
+| `1.6.0-cinnamon` | 1,552 | 888 | 1,249 | 143 | 2,066 | local ISO |
+| `1.6.0-xfce` | 1,273 | 902 | 1,057 | 135 | 2,045 | local ISO |
 | `mint22.3-cinnamon` | 837 | 820 | 758 | 124 | 2,005 | local ISO |
 | `mint22.3-xfce` | 821 | 805 | 764 | 121 | 1,965 | local ISO |
 
-2,235,880 bytes for the four, about 1.86 million of them for the first one; the second CaramOS edition added 0.28 million,
-Mint's two 0.09 million. Over 10 MB in all, stop and trim `SEED_DIRS` (`test_small_enough_for_git`).
+2,283,988 bytes for the six, about 1.86 million of them for the first one; the second CaramOS edition added 0.28 million,
+Mint's two 0.09 million, the two of 1.6.0 0.05 million. Over 10 MB in all, stop and trim `SEED_DIRS`
+(`test_small_enough_for_git`).
 
-The 30 released ISOs that are not in it yet, with the size that the 2b plan's survey recorded on 22/12/2026. A fetched
-one must have it (`iso_bytes`). They are read once `data/leftovers/` is filled (Task 12 of
-[plan-phase-2d.md](../../../docs/caramos-1.7-packages/plan-phase-2d.md)): a picture's checksum is taken only when a list
-names the picture, and the other way round every ISO would be read twice.
+The two of 1.6.0 come from the ISOs of the GitHub Release v1.6.0, with the sha256 of its `SHA256SUMS` files. Nothing had
+to be explained in their replays, and no update ever writes the four files of their English live session, which
+`data/leftovers/60-live-session.txt` names.
+
+## The older ISOs
+
+The 30 released ISOs that are not in the pack yet, with the size that the 2b plan's survey recorded on 22/12/2026.
+`fetch_released.py` reads this table, and a fetched ISO must have the size in it.
 
 | Release | Cinnamon, bytes | Xfce, bytes |
 |---|---|---|
@@ -322,18 +332,33 @@ names the picture, and the other way round every ISO would be read twice.
 | 1.5.2 | 2854891520 | 2740236288 |
 | 1.5.3.1 | 2991894528 | 2874454016 |
 
-**1.6.0** (merged on 23/12/2026) has no seed yet either: its two ISOs were on no disk here. Their sha256 are in the
-`SHA256SUMS` files of the GitHub Release v1.6.0 (`5f21afd085dc...` Cinnamon, `1dd675df043e...` Xfce). A computer that got
-1.6.0 as an update is in the tables, as one with 1.5.4.12 is. What only an installation from the 1.6.0 ISO has is not in
-them until the seeds are here, because these files changed since 1.5.4 in another way than the
-migrations change them:
+**This run waits for the owner's OK.** Then, at the top of the repository:
 
-- both editions: `/etc/xdg/autostart/caramos-theme.desktop`, `/etc/skel/Desktop/caramos-app-center.desktop`, and the
-  English live session (`/usr/lib/caramos/{live-english,typing-off.sh}`, `caramos-live-english.service`,
-  `60caramos_language`);
-- Xfce: `/etc/dconf/db/local.d/01-caramos-task17-panel`, `/etc/skel/.config/autostart/flameshot.desktop`, and in
-  `/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/` `xfwm4.xml` and `xfce4-keyboard-shortcuts.xml`.
+```bash
+# The control below compares with the pack, so bring its seed up to date first: the lists of paths may have changed.
+python3 -I tools/build/adoption/iso_seed.py add --iso CaramOS-1.5.4-cinnamon-amd64.iso --release 1.5.4 --edition cinnamon
+# What it will read: 30 addresses with their sizes, 94,358,888,448 bytes in all. Asks no server.
+python3 -I tools/build/adoption/fetch_released.py --list --kept ~/iso-seeds-kept \
+    --base-url https://downloads.sourceforge.net/project/caramos
+# 4 images at a time, parts of each. The same line again goes on where a stopped run was.
+python3 -I tools/build/adoption/fetch_released.py --jobs 4 --kept ~/iso-seeds-kept \
+    --base-url https://downloads.sourceforge.net/project/caramos
+```
 
-They were found with two local builds of 1.6.0, never committed: their seeds in a pack of its own (`add --pack`), compared
-with the tables. `unlisted` finds nothing in them. `add` also named CaramOS's own files that 1.6.0 has first and
-that want a row in `licences.tsv`, `/etc/xdg/xfce4/panel/whiskermenu-1.rc` and those in `/usr/local/share` among them.
+What it does:
+
+- **A control first:** the seed of 1.5.4 Cinnamon, read from the server, has to equal the one in the pack. Otherwise it
+  stops there.
+- The Xfce images, then the others, the older ones first.
+- It refuses an image whose size is not the one in the table or whose volume is not `CaramOS` (up to 1.5.2) or
+  `CaramOS <release> <Edition>`, before it reads more; and one whose `/etc/caramos-release` names another release. The
+  first releases have no such file.
+- A read that breaks for longer than the container waits starts again after a minute, four times in all. One image that
+  does not come stops no other: it is named at the end, and the exit status is 1.
+- What was read stays in the folder of `--kept`, about 110 MB for each image, so 3.4 GB. All images are read with the list
+  of paths of the first run in that folder; paths that came later are printed.
+
+Afterwards: give each content that `add` names its row in `licences.tsv` (the copyright files of packages that only older
+ISOs have), and put the seeds in once more with `--again`, which asks no server. Then `adoption_tables.py --write`,
+rows for the lines nobody explained, the `<file name>.1x-<id>.patch` that `tools/qa/tests/test_known_forms.py` asks for,
+the rows of the table above instead of those of this one, and only then delete the kept folder.

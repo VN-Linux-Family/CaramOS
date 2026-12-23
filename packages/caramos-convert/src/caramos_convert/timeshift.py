@@ -4,7 +4,8 @@ We never set Timeshift up: where its copies go is the person's choice. When they
 and the stage `snapshot` makes it. A copy that fails is the question `snapshot-failed`, asked by the engine.
 
 Timeshift leaves the homes out of its copies by default. Somebody who sets it up and never touches that gets the system
-back, and keeps their home as it is now: way (2) of the text about the way back (way_back.py).
+back, and keeps their home as it is now. Who has included the homes gets them back as they were too, and loses what is
+newer: way (2) of the text about the way back says both (way_back.py).
 """
 
 from __future__ import annotations
@@ -27,10 +28,13 @@ READY, OFF, MISSING = "ready", "off", "missing"
 # copy, and in the path of the copy's control file.
 _NAME = r"(\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2})"
 _SNAPSHOT_RE = re.compile(rf"^Tagged snapshot '{_NAME}'|/snapshots/{_NAME}/info\.json$", re.MULTILINE)
+# About once a second while it copies, ended by a carriage return: " 12.34% complete (00:01:02 remaining)".
+_PROGRESS_RE = re.compile(r"^\s*\d+\.\d+% complete\b")
+_ERROR = "E: "
 
 
 class TimeshiftError(RuntimeError):
-    """No copy was made; the message is the last line Timeshift printed."""
+    """No copy was made; the message is what Timeshift said about it."""
 
 
 def state(root: Path = Path("/")) -> str:
@@ -59,11 +63,19 @@ def create(log: logging.Logger) -> None:
                                 stderr=subprocess.STDOUT, text=True, errors="replace", check=False)
     except OSError as error:
         raise TimeshiftError(f"timeshift: {error.strerror or error}") from error
-    lines = [line.rstrip() for line in result.stdout.splitlines() if line.strip()]
+    lines = [line.rstrip() for line in result.stdout.splitlines() if line.strip() and not _PROGRESS_RE.match(line)]
     for line in lines:
         log.info("timeshift: %s", line)
     found = _SNAPSHOT_RE.search(result.stdout)
     if result.returncode != 0 or not found:
-        last = lines[-1] if lines else f"timeshift made no copy (exit status {result.returncode})"
-        raise TimeshiftError(last)
+        raise TimeshiftError(_reason(lines) or f"timeshift made no copy (exit status {result.returncode})")
     log.info("Timeshift copy %s made", found.group(1) or found.group(2))
+
+
+def _reason(lines: list[str]) -> str:
+    """What went wrong, in Timeshift's words: its errors, then its last line with a letter in it (it likes to end with a
+    line of dashes), each once. One of them alone can be the wrong one: the last error may be only advice ("Select
+    another device or free up some space"), and the reason may come after a harmless error, without the mark of one."""
+    errors = [line.removeprefix(_ERROR) for line in lines if line.startswith(_ERROR)]
+    last = [line.removeprefix(_ERROR) for line in lines if any(map(str.isalpha, line))][-1:]
+    return "; ".join(dict.fromkeys(errors + last))

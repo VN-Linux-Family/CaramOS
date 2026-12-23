@@ -6,7 +6,7 @@
 
 - **2a, nền móng** (đã viết đầy đủ, `plan-phase-2a.md`, 12 việc): caramos-ota biết chạy trên máy dựng từ gói (tạo sổ migration, ghi tên hệ điều hành theo hai cách, nâng mọi gói của PPA CaramOS đã cài); mọi bản dựng từ nhánh mang số `~test`; mức sàn `caramos-ota (>= 1.7.0~)`; piuparts; `RELEASE_HISTORY` tự tạo từ changelog; cảnh báo khi Ubuntu hay Mint có bản mới hơn gói CaramOS dựng lại; khóa của kho Mint; bản thử caramos-ota đầu tiên lên PPA thử.
 - **2b, bộ máy chung của script gói** (đã viết đầy đủ, `plan-phase-2b.md`, 13 việc, 4 luồng chạy cùng lúc): nhận file cũ theo checksum, chuyển hướng file kèm trigger, chặn cài nhầm bản, sinh bảng checksum và danh sách mặc định cũ, bộ chạy bước theo người dùng.
-- **2c, nội dung gói branding và gói chung** (đã viết đầy đủ, `plan-phase-2c.md`, 14 việc): tên hệ điều hành, GRUB, màn đăng nhập, zram, theme, icon, font, hình nền, mặc định chung, nguồn Lotus.
+- **2c, nội dung gói branding và gói chung** (đã xong 23/12, `plan-phase-2c.md`, 14 việc): tên hệ điều hành, GRUB, màn đăng nhập, zram, theme, icon, font, hình nền, mặc định chung, nguồn Lotus. Kết quả CI ở `qa-runs/phase-2.md`, mục 2c; phần VM để lại cho 2e.
 - **2d, nội dung gói Cinnamon và Xfce** (đã xong 23/12, `plan-phase-2d.md`, 12 việc): bản vá Cinnamon dạng file vá, applet, mặc định từng desktop. Kết quả CI ở `qa-runs/phase-2.md`, mục 2d; phần VM để lại cho 2e.
 - **2e, ISO dựng từ gói và ký giai đoạn 2:** script dựng ISO mới, so golden với ISO kiểu cũ, chạy đủ cổng GĐ2 trên VM.
 
@@ -31,7 +31,7 @@ Phase 2 holds ten design items (section 6) and about a hundred test cases of the
 |---|---|---|
 | 2a Foundations | now | H_seed in caramos-ota, branch stamping `~testN`, the floor, local repo + piuparts, RELEASE_HISTORY generated, alerts, Mint key, first caramos-ota test build on the test PPA |
 | 2b Machinery | 2a Tasks 1, 2 and 6 merged (2a's Task 12 record is needed before 2e, not before 2b) | adoption library, edition guard, divert+trigger library, table + old-default generator, per-user runner |
-| 2c Branding + common | 2b merged | `caramos-branding` and `caramos-settings-common` content, B5 drop-ins, ID-08 daily check |
+| 2c Branding + common (done 23/12/2026) | 2b merged | `caramos-branding`, `caramos-artwork` and `caramos-settings-common` content, B5 drop-ins, ID-08 daily check; `tests/test_coverage_2c.py` |
 | 2d Cinnamon + Xfce (done 23/12/2026) | 2b merged (in parallel with 2c) | `caramos-settings-cinnamon`, `caramos-settings-xfce` content, patches as patch files; `tests/test_coverage_2d.py` |
 | 2e ISO + gate | 2c and 2d merged, 2a Task 12 recorded | ISO built from packages, golden match (M5), GĐ2 gate run, sign-off after the 1.6.0 main merge |
 

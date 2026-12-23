@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # copy-path.sh, by claudiux (Cinnamon Spices, GPL-2). CaramOS: every file name whole, one or several files.
 # Files gives the paths of the selected files (%F), then their addresses (%U). Each file is one line, in the order
-# of the selection: its path, or for a file without one its address, decoded for reading.
+# Files gives them: its path, or for a file without one its address, decoded for reading.
 
 paths=("${@:1:$# / 2}")
 addresses=("${@:$# / 2 + 1}")

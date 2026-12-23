@@ -409,7 +409,7 @@ class FilesTests(DebCase):
                     self.assertEqual((Path(tmp) / "out").read_bytes(), os.fsencode(path))
 
     def test_copy_path_gives_every_file(self) -> None:
-        """Several files give every path, one on each line, in the order of the selection."""
+        """Several files give every path, one on each line, in the order that Files gives them."""
         with tempfile.TemporaryDirectory(prefix="caramos-names-") as tmp:
             paths = [f"{tmp}/{name}" for name in ("b.txt", "Báo cáo.txt", "c d.txt", "a  b")]
             self.assertEqual(self.copy_path(Path(tmp), self.local(*paths)), "\n".join(paths).encode())

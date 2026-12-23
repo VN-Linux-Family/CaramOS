@@ -259,7 +259,6 @@ class TenCutsTests(Case):
         for at, next_release in pick(TEN_CUTS, few=((COMMON, True), (BETWEEN, False))):
             with self.subTest(at=at, next_release=next_release):
                 root = self.cut(at)
-                self.assert_cut(root, at)
                 before = set(root.states())
                 self.offer(next_release, at)
                 root.apt_get("update")

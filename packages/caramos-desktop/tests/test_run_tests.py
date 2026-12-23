@@ -10,8 +10,10 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import signal
 import tempfile
 import textwrap
+import time
 import unittest
 from pathlib import Path
 
@@ -57,6 +59,36 @@ class T(unittest.TestCase):
 """
 MISSING_IMPORT = """
 import a_module_that_does_not_exist
+"""
+
+
+HANGING = """
+import sys, time, unittest
+class T(unittest.TestCase):
+    def test_hang(self):
+        print("LAST WORDS", flush=True)
+        time.sleep(300)
+"""
+STUBBORN = """
+import os, pathlib, signal, time, unittest
+class T(unittest.TestCase):
+    def test_stubborn(self):
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        print("STUBBORN WORDS", flush=True)
+        pathlib.Path({marker!r}).write_text(str(os.getpid()))
+        time.sleep(300)
+"""
+SKIPPING_CLASS = """
+import unittest
+@unittest.skip("not here")
+class T(unittest.TestCase):
+    def test_one(self): pass
+"""
+UNEXPECTED = """
+import unittest
+class T(unittest.TestCase):
+    @unittest.expectedFailure
+    def test_passes_unexpectedly(self): pass
 """
 
 
@@ -153,7 +185,7 @@ class RunnerTests(unittest.TestCase):
         result = self.run_runner("--jobs", "1")
         self.assertLess(result.stdout.index("test_big.py"), result.stdout.index("test_small.py"))
 
-    def test_the_tests_dir_is_first_on_the_import_path(self) -> None:
+    def test_the_tests_dir_is_on_the_import_path(self) -> None:
         self.write("shared.py", "VALUE = 7\n")
         self.write("test_uses.py", PASSING.replace("pass", "import shared; self.assertEqual(shared.VALUE, 7)", 1))
         self.assertEqual(self.run_runner().returncode, 0)
@@ -161,11 +193,78 @@ class RunnerTests(unittest.TestCase):
     def test_the_cores_are_shared_between_the_files_that_run_at_once(self) -> None:
         source = PASSING.replace("pass", "import os; print('WORKERS', os.environ['CARAMOS_TEST_WORKERS'])", 1)
         self.write("test_w.py", source)
-        cores = os.cpu_count() or 1
+        cores = len(os.sched_getaffinity(0))
         self.assertIn(f"WORKERS {cores}\n", self.run_runner("--jobs", "1").stdout)
         self.write("test_w2.py", source.replace("class T", "class U"))
         shared = max(1, cores // 2)
         self.assertIn(f"WORKERS {shared}\n", self.run_runner("--jobs", "2").stdout)
+        # Fewer files than jobs: the share is of the files that are left, not of the jobs.
+        self.assertEqual(f"WORKERS {cores}\n", [line for line in self.run_runner("--jobs", "8", "--tests-dir",
+                         str(self.make_only("test_w.py"))).stdout.splitlines(True) if "WORKERS" in line][0])
+
+    def make_only(self, name: str) -> Path:
+        folder = self.dir / "only"
+        folder.mkdir(exist_ok=True)
+        (folder / name).write_text((self.tests / name).read_text(encoding="utf-8"), encoding="utf-8")
+        return folder
+
+    def test_a_file_is_announced_when_it_starts(self) -> None:
+        self.write("test_a.py", PASSING)
+        result = self.run_runner()
+        self.assertLess(result.stdout.index("started test_a.py"), result.stdout.index("===== test_a.py: ok"))
+
+    def test_a_file_that_runs_too_long_is_ended_and_named_with_what_it_said(self) -> None:
+        self.write("test_a.py", PASSING)
+        self.write("test_hangs.py", HANGING)
+        result = self.run_runner("--file-timeout", "3")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("FAILED FILE test_hangs.py: timed out after 3 s", result.stdout)
+        self.assertIn("LAST WORDS", result.stdout)
+        self.assertIn("2 files", result.stdout)
+
+    def test_two_signals_in_a_row_still_end_the_children_and_say_what_they_said(self) -> None:
+        marker = self.dir / "started"
+        self.write("test_stubborn.py", STUBBORN.format(marker=str(marker)))
+        process = subprocess.Popen(
+            [sys.executable, "-B", str(RUNNER), "--tests-dir", str(self.tests)],
+            cwd=self.dir, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+        )
+        self.addCleanup(process.kill)
+        self.wait_for(marker, process)
+        child = int(marker.read_text())
+        process.send_signal(signal.SIGINT)
+        time.sleep(0.5)
+        process.send_signal(signal.SIGTERM)
+        out, _err = process.communicate(timeout=60)
+        self.assertEqual(process.returncode, 130)
+        self.assertIn("test_stubborn.py", out)
+        self.assertIn("STUBBORN WORDS", out)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(child, 0)
+
+    def test_a_file_whose_classes_all_skip_is_not_a_failure(self) -> None:
+        self.write("test_skips.py", SKIPPING_CLASS)
+        result = self.run_runner()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("1 skipped", result.stdout)
+
+    def test_an_unexpected_success_is_counted(self) -> None:
+        self.write("test_unexpected.py", UNEXPECTED)
+        result = self.run_runner()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("1 failures", result.stdout)
+
+    def test_a_folder_without_test_files_is_refused(self) -> None:
+        result = self.run_runner()
+        self.assertEqual(result.returncode, 2)
+
+    def wait_for(self, marker: Path, process: subprocess.Popen) -> None:
+        for _ in range(300):
+            if marker.exists() and marker.read_text():
+                return
+            self.assertIsNone(process.poll())
+            time.sleep(0.1)
+        self.fail("the test did not start")
 
     def test_ctrl_c_ends_the_children(self) -> None:
         marker = self.dir / "started"

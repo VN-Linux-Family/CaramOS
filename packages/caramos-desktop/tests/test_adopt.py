@@ -12,6 +12,7 @@ import io
 import os
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -30,6 +31,8 @@ SET_ASIDE = "/var/lib/caramos/set-aside"
 # More than any call here has commands: a sweep over kill_at that gets there has gone wrong.
 SWEEP_END = 40
 TAKEOVER_PATHS = PACKAGE_DIR.parents[1] / "docs/caramos-1.7-packages/research/takeover-paths.txt"
+# caramos-ota's put_back(), which gives a set-aside file a copy under its own name at a start after a cut.
+OTA_LIBRARY = PACKAGE_DIR.parent / "caramos-ota/usr/lib/python3/dist-packages"
 
 
 def sha256(content: str) -> str:
@@ -559,6 +562,123 @@ class AdoptTests(RootCase):
         self.assertEqual(without_history(debs(), listed, known), [])
 
 
+class PutBackTests(RootCase):
+    """A cut left a package unpacked and its old files at .caramos-adopt only; caramos-ota's put_back() gave each a copy
+    under its own name before the login screen (plan 4b Task 4). The package's own file takes the place of a copy
+    that nobody changed, and a person's edit of it stays."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        known = {CONF: [sha256(OLD)], KEYS: [sha256(keyfile("old"))]}
+        cls.debs_of = {
+            CONF: composed_deb(cls.debs, "p", {CONF: NEW}, checksums=known),
+            KEYS: composed_deb(cls.debs, "keys", {KEYS: keyfile("package 1")}, checksums=known),
+        }
+        cls.old = {CONF: OLD, KEYS: keyfile("old")}
+        cls.new = {CONF: NEW, KEYS: keyfile("package 1")}
+        if str(OTA_LIBRARY) not in sys.path:
+            sys.path.insert(0, str(OTA_LIBRARY))
+        from caramos_ota import unfinished
+
+        cls.put_back = staticmethod(unfinished.put_back)
+
+    def cut(self, path: str, how: str) -> tuple[FakeRoot, str]:
+        """The package of `path` cut `how`, then put_back(); returns the root and the package's name."""
+        root = self.new_root()
+        root.write(path, self.old[path], mode=0o640)
+        deb = self.debs_of[path]
+        package = "keys" if path == KEYS else "p"
+        if how == "unpacked":
+            self.assert_succeeded(root.dpkg("--unpack", str(deb)))
+            self.assertEqual(root.status(package), "iU")
+        else:
+            deb = self.that_fails(deb)
+            self.assertEqual(root.dpkg("--install", str(deb), fail_at="kill").returncode, KILLED)
+            self.assertEqual(root.status(package), "iHR")
+        self.assertFalse((root.base / path.lstrip("/")).exists())
+        self.assertEqual(self.beside(root, path).get(".caramos-adopt"), self.old[path])
+        self.assertEqual(self.put_back(root.base), [path])
+        self.assertEqual((root.read(path), self.mode(root, path)), (self.old[path], 0o640))
+        return root, package
+
+    def that_fails(self, deb: Path) -> Path:
+        built = self.debs / f"{deb.stem}-failpoints.deb"
+        return built if built.exists() else failpoints(deb, self.debs)
+
+    def finish(self, root: FakeRoot, path: str, how: str) -> None:
+        """What the next apt run does: configure the unpacked package, or install the half-installed one again."""
+        if how == "unpacked":
+            self.assert_succeeded(root.dpkg(*FakeRoot.UNATTENDED, "--configure", "-a"))
+        else:
+            self.assert_succeeded(root.dpkg(*FakeRoot.UNATTENDED, "--install", str(self.debs_of[path])))
+
+    def test_a_copy_that_was_put_back_gives_way(self) -> None:
+        for path in (CONF, KEYS):
+            for how in ("unpacked", "half-installed"):
+                with self.subTest(path=path, how=how):
+                    root, package = self.cut(path, how)
+                    self.finish(root, path, how)
+                    self.assertEqual(root.status(package), "ii")
+                    self.assertEqual((root.read(path), self.beside(root, path)), (self.new[path], {}))
+                    # The rights of the old file, as for every file that the adoption takes over.
+                    self.assertEqual(self.mode(root, path), 0o640)
+                    self.assertFalse((root.base / SET_ASIDE.lstrip("/")).exists())
+                    verify = root.dpkg("--verify", package)
+                    self.assertEqual((verify.returncode, verify.stdout, verify.stderr), (0, "", ""))
+
+    def test_a_copy_that_a_person_edited_stays(self) -> None:
+        for path in (CONF, KEYS):
+            for how in ("unpacked", "half-installed"):
+                with self.subTest(path=path, how=how):
+                    root, package = self.cut(path, how)
+                    mine = keyfile("mine") if path == KEYS else MINE
+                    root.write(path, mine, mode=0o600)
+                    self.finish(root, path, how)
+                    self.assertEqual(root.status(package), "ii")
+                    self.assertEqual((root.read(path), self.mode(root, path)), (mine, 0o600))
+                    if path == KEYS:
+                        # Next to it dconf would read it: it goes where only root looks.
+                        self.assertEqual(self.beside(root, path), {})
+                        self.assertEqual(root.read(f"{SET_ASIDE}{path}.dpkg-dist"), self.new[path])
+                    else:
+                        self.assertEqual(self.beside(root, path), {".dpkg-dist": self.new[path]})
+                        self.assertFalse((root.base / SET_ASIDE.lstrip("/")).exists())
+
+    def test_rights_that_a_person_gave_the_copy_stay(self) -> None:
+        # chmod 600 switches a login entry off. The content is the package's all the same, as dpkg does it.
+        for path in (CONF, KEYS):
+            for how in ("unpacked", "half-installed"):
+                with self.subTest(path=path, how=how):
+                    root, package = self.cut(path, how)
+                    (root.base / path.lstrip("/")).chmod(0o600)
+                    self.finish(root, path, how)
+                    self.assertEqual(root.status(package), "ii")
+                    self.assertEqual((root.read(path), self.mode(root, path)), (self.new[path], 0o600))
+                    self.assertEqual(self.beside(root, path), {})
+
+    def test_an_older_version_of_dpkg_next_to_it_never_takes_its_place(self) -> None:
+        # The old content is the package's own, so dpkg leaves no .dpkg-dist: the one that lies there is an older one.
+        for how in ("not cut", "unpacked", "half-installed"):
+            with self.subTest(how=how):
+                root = self.new_root()
+                root.write(CONF, NEW)
+                root.write(f"{CONF}.dpkg-dist", "stale\n")
+                deb = self.debs_of[CONF]
+                if how == "unpacked":
+                    self.assert_succeeded(root.dpkg("--unpack", str(deb)))
+                elif how == "half-installed":
+                    killed = root.dpkg("--install", str(self.that_fails(deb)), fail_at="kill")
+                    self.assertEqual(killed.returncode, KILLED)
+                if how != "not cut":
+                    self.assertEqual(self.put_back(root.base), [CONF])
+                self.finish(root, CONF, how)
+                self.assertEqual(root.read(CONF), NEW)
+                self.assertNotIn(".caramos-adopt", self.beside(root))
+                verify = root.dpkg("--verify", "p")
+                self.assertEqual((verify.returncode, verify.stdout, verify.stderr), (0, "", ""))
+
+
 class FunctionTests(RootCase):
     """The functions by themselves, with DPKG_ROOT a fake root in which version 0 of the package p is installed."""
 
@@ -709,13 +829,15 @@ class FunctionTests(RootCase):
 
     def changes(self) -> list[tuple[str, str, dict[str, str], dict[str, str]]]:
         """(event, call, files before, files after), the files as path -> content."""
-        old = f"{CONF}.caramos-adopt"
+        old, dist = f"{CONF}.caramos-adopt", f"{CONF}.dpkg-dist"
         aside = f"{SET_ASIDE}{KEYS}.dpkg-dist"
         return [
             ("install", f"caramos_adopt_preinst {TAKEN} {sha256(OLD)}", {TAKEN: OLD}, {f"{TAKEN}.caramos-adopt": OLD}),
             ("install", f"caramos_adopt_preinst {THEIRS} {sha256(OLD)}", {THEIRS: OLD}, {THEIRS: OLD}),
             ("configure", f"caramos_adopt_postinst {CONF}", {CONF: NEW, old: OLD}, {CONF: NEW}),
             ("configure", f"caramos_adopt_postinst {CONF}", {old: OLD}, {CONF: OLD}),
+            # caramos-ota put a copy back before dpkg configured the package.
+            ("configure", f"caramos_adopt_postinst {CONF}", {CONF: OLD, old: OLD, dist: NEW}, {CONF: NEW}),
             ("configure", f"caramos_adopt_postinst {KEYS}", {f"{KEYS}.dpkg-dist": NEW}, {aside: NEW}),
             ("abort-install", f"caramos_adopt_postrm {CONF}", {old: OLD}, {CONF: OLD}),
             ("remove", f"caramos_adopt_postrm {CONF}", {CONF: NEW, old: OLD}, {CONF: NEW}),
@@ -732,18 +854,18 @@ class FunctionTests(RootCase):
         # try finishes. Also in a condition, where sh ignores `set -e` in the function and in all that it calls.
         self.record(CONF, NEW)
         self.record_of_another(THEIRS)
-        take, leave, replace, back, aside, abort, remove, purge = self.changes()
+        take, leave, replace, back, give_way, aside, abort, remove, purge = self.changes()
         after_copy = f'case $3 in *.caramos-new) exec {shutil.which("rm")} "$@" ;; esac\nexit 1'
         for name, programs, cases in (
-            ("dpkg's record not read", {"dpkg-query": "exit 2"}, (take, replace)),
-            ("dpkg's record not read, awk", {"awk": "exit 2"}, (take, replace)),
+            ("dpkg's record not read", {"dpkg-query": "exit 2"}, (take, replace, give_way)),
+            ("dpkg's record not read, awk", {"awk": "exit 2"}, (take, replace, give_way)),
             ("file not read, sha256", {"sha256sum": "exit 1"}, (take,)),
             ("file not read, md5", {"md5sum": "exit 1"}, (leave, replace)),
-            ("rights or copy", {"cp": "exit 1"}, (replace, aside)),
+            ("rights or copy", {"cp": "exit 1"}, (replace, give_way, aside)),
             ("rights to change it", {"chmod": "exit 1"}, (replace,)),
             ("half a copy", {"cp": 'for to; do :; done\nprintf n > "$to"\nexit 1'}, (aside,)),
             ("sync", {"sync": "exit 1"}, (replace, aside)),
-            ("rename", {"mv": "exit 1"}, (take, back, aside, abort)),
+            ("rename", {"mv": "exit 1"}, (take, back, give_way, aside, abort)),
             ("no folder", {"mkdir": "exit 1"}, (aside,)),
             ("delete", {"rm": "exit 1"}, (replace, aside, remove, purge)),
             ("delete, after the copy", {"rm": after_copy}, (aside,)),
@@ -767,6 +889,23 @@ class FunctionTests(RootCase):
                             self.assertLessEqual(before.items(), self.files().items())
                         self.sh(call, event=event)
                         self.assertEqual(self.files(), after)
+
+    def test_put_back_copy_that_a_person_made_fixed(self) -> None:
+        # caramos-ota put the old file back, dpkg left the package's next to it, and no rename can replace the copy.
+        on_disk = self.on_disk(CONF)
+        self.record(CONF, NEW)
+        refuses = f'for f; do :; done\n[ "$f" != {on_disk} ] || exit 1\nexec {shutil.which("mv")} "$@"'
+        for name, fixed in (
+            ("chattr +i", {"lsattr": f'for f; do case $f in {on_disk}) echo "----i----e--- $f" ;; esac; done'}),
+            ("mounted", {"mountpoint": f'for f; do :; done\n[ "$f" = {on_disk} ]'}),
+        ):
+            with self.subTest(name):
+                for file, content in ((CONF, OLD), (f"{CONF}.dpkg-dist", NEW), (f"{CONF}.caramos-adopt", OLD)):
+                    self.root.write(file, content)
+                before = identity(on_disk)
+                self.assertEqual(self.sh(f"caramos_adopt_postinst {CONF}", path=self.programs(mv=refuses, **fixed)), "")
+                self.assertEqual(identity(on_disk), before)
+                self.assertEqual(self.files(), {CONF: OLD, f"{CONF}.dpkg-dist": NEW})
 
     def test_file_that_a_person_made_fixed(self) -> None:
         # `chattr +i` or `+a`, on the file or its folder, or something mounted over the file: a rename cannot replace

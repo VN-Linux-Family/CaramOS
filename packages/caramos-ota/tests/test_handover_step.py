@@ -475,7 +475,8 @@ class Computer:
             half = [name for name in DEPENDS if self.dpkg.get(name, "ii ")[0][2:] == "R"]
             # What waits for its trigger ("it") is installed for apt: it has nothing to do there.
             wanted = [name for name in self.with_depends(self.broken() if "--fix-broken" in args else [*specs, *half])
-                      if not self.whole(name) and self.dpkg.get(name) != ("it ", self.offered[name])]
+                      if not self.whole(name) and self.dpkg.get(name) != ("it ", self.offered[name])
+                      or name in specs and specs[name] != self.dpkg.get(name, ("", ""))[1]]
             if self.broken(after=wanted):
                 return 100, "", "E: Unmet dependencies. Try 'apt --fix-broken install'\n"
         debs = {name: apt.deb_file_name(name, self.offered[name]) for name in wanted}

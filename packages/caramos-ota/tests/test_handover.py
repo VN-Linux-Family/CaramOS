@@ -573,7 +573,7 @@ class SetTests(HandoverTestCase):
 
     def test_a_package_of_the_set_on_hold(self) -> None:
         """apt refuses to change it although the command names it (tried with apt 2.8.3). It alone is told, not what is
-        on hold beside it and stands in nobody's way."""
+        on hold beside it and stands in nobody's way, a package of the set that is in at this version among them."""
 
         def run(specs: list[str], args: list[str]) -> tuple[int, str, str]:
             if "--allow-change-held-packages" not in args:
@@ -583,8 +583,9 @@ class SetTests(HandoverTestCase):
         for name, version in (("caramos-artwork", ""), ("caramos-branding", "1.7.0.1-0caramos1")):
             with self.subTest(name=name):
                 computer = self.computer(run=run)
-                computer.held = {name, "fcitx5"}
+                computer.held = {name, "fcitx5", "caramos-settings-common"}
                 computer.dpkg["fcitx5"] = ("hi", "5.1.7-1build3")
+                computer.dpkg["caramos-settings-common"] = ("hi", computer.ppa["caramos-settings-common"])
                 if version:
                     computer.dpkg[name] = ("hi", version)
                 computer.candidates = {"fcitx5": "5.1.7-1build3+caramos2", name: computer.ppa[name]}

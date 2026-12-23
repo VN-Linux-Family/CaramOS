@@ -313,7 +313,8 @@ class _Run:
         """The conversion mode (convert.py), then both desktops stamped at their latest step and the `accounts` line
         written. As a step it has MAX_TRIES tries, counted before it starts. After that it is given up: the account
         gets the same lines, so that no login waits for it again, and keeps the `convert` line, which says so. A new
-        id in accounts.json tries it again.
+        id in accounts.json tries it again. An account that shows a look of CaramOS Looks has the settings of an earlier
+        CaramOS, which the conversion leaves alone: finished or given up, every step since runs for it.
 
         Two conversions at once would take each other's half copy for a finished one and reset what is in none. So a
         home that cannot be locked is not converted: the try counts, and the account stays as Mint made it. In every
@@ -350,14 +351,25 @@ class _Run:
                 self._keep_input_method(session)
                 return
             stamp.convert = None
+        at_latest = reset or (given_up and not self._shows_a_look(session))
         for desktop in DESKTOPS:
             if reset or desktop not in stamp.desktops:
                 # Settings of an earlier CaramOS that stay need every step since, from the next login on.
-                stamp.desktops[desktop] = Line(latest(folder, desktop) if reset or given_up else 0)
+                stamp.desktops[desktop] = Line(latest(folder, desktop) if at_latest else 0)
         stamp.add_accounts(accounts.id)
         self._save(stamp)
         if not given_up:
             self.log("user-steps: converted")
+
+    def _shows_a_look(self, session: Session) -> bool:
+        """Also when that cannot be told, for then ~/.config/caramos/look/active.json at least names a look."""
+        from .convert import shows_a_look
+
+        try:
+            return shows_a_look(session)
+        except Exception as error:  # noqa: BLE001 - the stamp must still say what the conversion did
+            self.log(f"user-steps: the look: {type(error).__name__}: {str(error)[:200]}")
+            return True
 
     def _keep_input_method(self, session: Session) -> None:
         try:

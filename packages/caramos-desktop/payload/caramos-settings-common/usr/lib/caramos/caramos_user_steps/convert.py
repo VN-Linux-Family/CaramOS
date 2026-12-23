@@ -90,7 +90,7 @@ def convert(session: Session, accounts_id: str, *, root: Path = Path("/"), deadl
         input_method.take_over(session)
         return True
     _check_places(session)
-    keys = None if _shows_a_look(session) else default_keys(root, run=session.run)
+    keys = None if shows_a_look(session) else default_keys(root, run=session.run)
     if keys is not None:
         _check_removable(session, keys)
     input_method.check(session)
@@ -103,7 +103,7 @@ def convert(session: Session, accounts_id: str, *, root: Path = Path("/"), deadl
     return keys is not None
 
 
-def _shows_a_look(session: Session) -> bool:
+def shows_a_look(session: Session) -> bool:
     """active.json alone does not say so: it stays when the person set the desktop back on Linux Mint, or when the look
     is that of the other desktop. With "restore" it stands for CaramOS's own look before 1.6.0, the defaults."""
     try:

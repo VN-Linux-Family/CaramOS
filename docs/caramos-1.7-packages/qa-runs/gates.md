@@ -167,11 +167,11 @@ Bảng ký GĐ2 trong [phase-2.md](phase-2.md) và bảng ở đây:
 
 Các case khác mà bảng ký ghi "chờ" thì ở đây ghi theo phần đã có: đạt một phần, trượt (ID-06) hay chưa chạy (REG-07, REG-13).
 
-Biên bản khác với qa.md:
+Ba chỗ biên bản khác với qa.md, đã sửa trong qa.md ngày 24/12/2026:
 
-- **ID-02:** qa.md ghi 5 chuyển hướng, trên máy có 6, thêm file GRUB của ID-06. Máy đúng, nên sửa qa.md.
-- **CIN-02:** qa.md ghi icon trong khay 18 px, đo được 16 px. CaramOS Looks giữ cỡ 16 px, giống 1.6.0, nên sửa qa.md.
-- **HO-14:** qa.md nói bản đã lỗi không tự thử lại. Trên máy, bàn giao đã bắt đầu dở thì được thử lại ở mỗi lần khởi động, nhiều nhất ba lần. [design.vi.md](../design.vi.md), mục 4.5, cũng nói vậy, nên sửa qa.md.
+- **ID-02:** qa.md từng ghi 5 chuyển hướng. Trên máy có 6, thêm file GRUB của ID-06, và máy đúng.
+- **CIN-02:** qa.md từng ghi icon trong khay 18 px, đo được 16 px. CaramOS Looks giữ cỡ 16 px, giống 1.6.0.
+- **HO-14:** qa.md từng nói bản đã lỗi không tự thử lại. Trên máy, bàn giao đã bắt đầu dở thì được thử lại ở mỗi lần khởi động, nhiều nhất ba lần, đúng như [design.vi.md](../design.vi.md), mục 4.5.
 
 Các biên bản khác nhau:
 
@@ -225,14 +225,14 @@ Các biên bản khác nhau:
 | DEF-09 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2", trước và sau khi khởi động lại; `test_system.py` | `49ec0e42` | – |
 | DEF-10 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | – |
 | ID-01 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | – |
-| ID-02 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | máy có 6 chuyển hướng, qa.md còn ghi 5: thêm file GRUB của ID-06, nên sửa câu trong qa.md |
+| ID-02 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | máy có 6 chuyển hướng, thêm file GRUB của ID-06 |
 | ID-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | – |
 | ID-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | – |
 | ID-06 | P0 | **trượt**, chạy lại | [phase-2.md](phase-2.md), "Khởi động, phiên chạy thử và trình cài đặt"; [phase-2.md](phase-2.md), "Bảng ký GĐ2"; sửa ở #462, `test_boot_name.py` xanh | trượt ở `63398470` | cài lại cạnh Ubuntu, UEFI, từ ISO có bản sửa; chưa ai nhận việc này |
 | ID-07 | P1 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | – |
 | ID-08 | P0 | đạt một phần | [phase-2.md](phase-2.md), "So bản gốc mỗi ngày" | chạy tay 23/12 | `original-copies.yml` chưa có trên `main`, nên chưa từng chạy hằng ngày; cần một PR nhỏ |
 | CIN-01 | P0 | đạt | chạy hằng ngày trên `main`, [run 51427997479](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427997479) | 24/12/2026 | lúc ký phải có lần chạy không quá một ngày |
-| CIN-02 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | icon trong khay là 16 px, giống 1.6.0; qa.md còn ghi 18 px, cần sửa |
+| CIN-02 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | icon trong khay là 16 px, giống 1.6.0 |
 | CIN-03 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; `test_patches.py`; [phase-4b.md](phase-4b.md), "Máy 1.5.4" | `49ec0e42` | trên máy cài từ ISO mới thấy 10 file vá là của CaramOS; chưa cập nhật Cinnamon rồi xem lại ở đó, mới xem trên máy 1.5.4 đã bàn giao |
 | CIN-04 | P0 | đạt một phần | `packages/caramos-desktop/tests/`: `test_patches.py` | `3a4588e8` | mới có CI, chưa chạy trên máy |
 | CIN-05 | P1 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; Thời tiết: [phase-2.md](phase-2.md), "So máy cài từ ISO mới…" | `49ec0e42` | – |

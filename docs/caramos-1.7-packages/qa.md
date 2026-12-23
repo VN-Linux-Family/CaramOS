@@ -495,7 +495,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
     - `/etc/lsb-release` có `DISTRIB_ID=CaramOS` và `DISTRIB_CODENAME=zena`;
     - `/etc/issue` và `/etc/issue.net` có chữ CaramOS và số phiên bản.
 - **TC-ID-02** (P0 · VM · GĐ2) Chuyển hướng và symlink.
-  - Mong đợi: `dpkg-divert --list` có đúng 5 mục của `caramos-branding`: `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net`, `/etc/linuxmint/info`. Mỗi đường dẫn là symlink tới `/etc/caramos/identity/<tên>`. `/etc/os-release` vẫn là symlink gốc của base-files tới `../usr/lib/os-release`. `cat /etc/os-release` ra nội dung CaramOS.
+  - Mong đợi: `dpkg-divert --list` có đúng 6 mục của `caramos-branding`: `/usr/lib/os-release`, `/etc/lsb-release`, `/etc/issue`, `/etc/issue.net`, `/etc/linuxmint/info`, và `/etc/default/grub.d/50_linuxmint.cfg` của TC-ID-06 (sửa 24/12/2026, trước ghi 5). Mỗi đường dẫn trong 5 mục đầu là symlink tới `/etc/caramos/identity/<tên>`. `/etc/os-release` vẫn là symlink gốc của base-files tới `../usr/lib/os-release`. `cat /etc/os-release` ra nội dung CaramOS.
 - **TC-ID-03** (P0 · VM · GĐ2) caramos-ota không ghi xuyên qua symlink (máy đã có chuyển hướng; máy 1.x chưa bàn giao được kiểm ở OTA-11).
   - Bước: chạy một lần ghi phiên bản.
   - Mong đợi: các file trong `/etc/caramos/identity/` được thay bằng cách ghi file tạm rồi đổi tên (kiểm inode đổi). Symlink giữ nguyên.
@@ -533,7 +533,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-CIN-02** (P0 · VM · GĐ2) Bản vá có tác dụng.
   - Mong đợi: mỗi bản vá có một kiểm đo được, chạy bằng script trong VM qua `org.Cinnamon.Eval` hoặc ảnh chụp:
     - taskbar 3 vùng: icon app ghim cỡ 32 px, app đang chạy có chấm bên dưới (đọc kích thước actor);
-    - khay hệ thống: thứ tự icon đúng danh sách của CaramOS (đọc thứ tự actor), icon cỡ 18 px (22/12/2026);
+    - khay hệ thống: thứ tự icon đúng danh sách của CaramOS (đọc thứ tự actor), icon đúng cỡ mà kiểu CaramOS Looks đang dùng đặt, bản vá không ép cỡ. Kiểu mặc định là 16 px, giống 1.6.0 (sửa 24/12/2026, trước ghi 18 px);
     - lịch âm: ô ngày 1/1 âm lịch của tháng hiện có chữ âm lịch đúng;
     - hình nền: trang Hình nền hiện tên CaramOS thay vì tên file;
     - mật khẩu (H-1200): gõ vào ô mật khẩu bằng Lotus, chuỗi preedit không hiện chữ rõ;
@@ -640,7 +640,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-HO-14** (P0 · VM · GĐ4b) Sửa bằng OTA sau.
   - Bước: cố ý làm bàn giao lỗi (bản thử có lỗi), dừng dòng của bản đó ở 0%, rồi gửi bản sửa với số phiên bản mới, có `HANDOVER_RELEASE` bằng chính số mới đó và dòng 5% riêng (22/12/2026, thiết kế 4.5).
   - Mong đợi:
-    - Bản lỗi không được thử lại tự động: `FAILED_BEFORE`, có thông báo lỗi cho người dùng.
+    - Lần kiểm tự động không cài lại bản lỗi: `FAILED_BEFORE`, có thông báo lỗi cho người dùng. Riêng bàn giao đã bắt đầu dở thì được chạy tiếp ở mỗi lần khởi động, nhiều nhất ba lần (sửa 24/12/2026 theo thiết kế 4.5).
     - Bản sửa có khóa cập nhật khác, vì `auto_update.py` so `update_key(update)` của bản đang có với bản đã lỗi. Nên lần kiểm tự động sau chạy bản sửa mà không cần người bấm. Bàn giao xong.
     - Máy đã nghe 0% cho bản lỗi, rồi bị chặn đường tới trang CaramOS, vẫn bàn giao bằng bản sửa sau 14 ngày.
 - **TC-HO-15** (P0 · VM · GĐ4b) App đã gỡ không quay lại.

@@ -1,0 +1,3 @@
+ec7a7bf20016d2fcc571f3ab677a153086d190c2a956fd15d85e822f48aabbec *linuxmint-27-cinnamon-64bit.iso
+0c15e6846a78485f371829cbe106545bd4fe76f5e7bfffa42323f04c17abbe18 *linuxmint-27-mate-64bit.iso
+fe25a1fd43be35ca11634d9c4f351900d5dabc31599d89924eada674b9b8ff25 *linuxmint-27-xfce-64bit.iso

@@ -179,7 +179,8 @@ make docker-release
 | Change type | Recommended command |
 |---|---|
 | Base ISO overlay/assets | `make overlay && make quick` |
-| Boot menu/Plymouth | `make boot-only && make iso-only` |
+| Boot menu | `make quick`; while the `build/` it leaves is there, the faster `make boot-only && make iso-only` will do |
+| Plymouth theme | `make build` (the theme is part of the system image and the initrd) |
 | OTA migration/package | test in `packages/caramos-ota`, then `make customize-only` or `make build` |
 | Release version | update `scripts/config.sh`, docs/landing according to `docs/release-version-tracking.md` |
 

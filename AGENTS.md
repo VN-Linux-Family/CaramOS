@@ -98,7 +98,7 @@ CaramOS là bản phân phối Linux dựa trên Linux Mint 22 (Ubuntu 24.04 LTS
 
 ### Cấu hình Version
 
-- Chỉnh sửa `scripts/config.sh` để thay đổi: MINT_VERSION, CARAMOS_VERSION, MIRROR, OUTPUT_ISO
+- Chỉnh sửa `scripts/config.sh` để thay đổi: MINT_VERSION (kèm MINT_ISO_SHA256 của cả hai phiên bản), CARAMOS_VERSION, MIRROR
 - Nén mặc định: lz4 (dev nhanh), xz cho release
 - Bản sửa nóng tới máy người dùng có số CaramOS mới dạng `x.y.z.n`, ví dụ `make release VERSION=1.5.2.1`, và không dựng ISO. Không chỉ tăng đuôi `-0caramosN`: đuôi này chỉ dành cho lần dựng lại gói mà trên máy không đổi gì. Chi tiết trong [docs/release-version-tracking.md](docs/release-version-tracking.md).
 
@@ -113,7 +113,7 @@ Chủ dự án 21/12: hai ngôn ngữ chạy song song, không dịch từ tiế
 
 ### Output
 
-- ISO output: `CaramOS-${CARAMOS_VERSION}-cinnamon-amd64.iso`
+- ISO output: `CaramOS-${CARAMOS_VERSION}-cinnamon-amd64.iso`; ISO dựng thử từ nhánh có thêm số thử, `CaramOS-${CARAMOS_VERSION}-test<N>-cinnamon-amd64.iso`
 - Build artifacts: thư mục `./build/`
 - Source ISO được giữ nguyên trong cache/ sau khi extract
 

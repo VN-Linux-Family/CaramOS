@@ -37,6 +37,7 @@ Thumbs.db
 
 # Mint ISO (large file, don't commit)
 linuxmint-*.iso
+linuxmint-*.iso.part
 
 # Local VM test notes
 openspec

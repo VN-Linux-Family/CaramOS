@@ -1,0 +1,5 @@
+# <both|cinnamon|xfce> TAB <medium|image> TAB <+|-|type|mode|owner|link|content|missing> TAB <path, ** at the end for a folder> TAB <reason>
+# Read by `iso_image.py files`; a difference without a row fails, and so does a row that matches nothing. Task 8 fills it.
+both	image	missing	etc/apparmor.d/disable	an empty folder that apparmor lists and Mint's own image lacks too
+both	image	missing	lib64.usr-is-merged	the usrmerge marker that libc6 lists and Mint's own image lacks too
+cinnamon	image	missing	usr/share/cinnamon-background-properties/linuxmint.xml	mint-artwork lists it; CaramOS's build removes Mint's wallpaper list (both 1.6.0 ISOs lack it)

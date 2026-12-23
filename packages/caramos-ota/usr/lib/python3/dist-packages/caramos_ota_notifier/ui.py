@@ -785,9 +785,9 @@ def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
 
 
 def _waits_for_you(model: AutoUpdateSwitch | None) -> bool:
-    """The update waits for the person (disk, ppa-disabled, held, or a wait that needs help): its words and what to do stand at the top of the
-    update page, under the version, where the notification's "See what to do" brings them; the other waits end by
-    themselves and are said dimly under the switches."""
+    """The update waits for the person (disk, ppa-disabled, held, or a wait that needs help): its words and what to do
+    stand at the top of the update page, under the version, where the notification's "See what to do" brings them; the
+    other waits end by themselves and are said dimly under the switches."""
 
     from .auto_update import WAITS_FOR_YOU
 
@@ -814,7 +814,8 @@ def _waiting_actions(Gtk, reason: str, detail: str, *, on_help=None, on_enable_s
                      sentence=None, centred: bool = False) -> list:
     """What the person can do about a wait, under its words (the update page and, centred, the page after Update):
     - held: the command, selectable, on a line of its own, and under it a button that copies it;
-    - /boot full or read-only, a program that stays half installed: Ask for help (on_help; the page after Update has it among its buttons instead);
+    - /boot full or read-only, a program that stays half installed: Ask for help (on_help; the page after Update has it
+      among its buttons instead);
     - ppa-disabled: Turn the CaramOS update source on (on_enable_source, on_source_help, _enable_source_action).
     sentence: the label with the wait's words, which ppa-disabled changes once the source is on."""
 

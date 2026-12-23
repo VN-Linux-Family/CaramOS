@@ -57,9 +57,9 @@ class Folder(unittest.TestCase):
         self.addCleanup(patcher.stop)
 
     def daily(self, sender: Sender, now: datetime, edition: str = "cinnamon", live: bool = False,
-              mac=lambda: MAC) -> str:
+              mac=lambda: MAC, version: str = "1.5.2") -> str:
         with mock.patch.object(stats, "log_info") as self.log:
-            return stats.daily("1.5.2", edition, now=now, sender=sender, settings=self.settings, last=self.last,
+            return stats.daily(version, edition, now=now, sender=sender, settings=self.settings, last=self.last,
                                machine=self.machine, live=lambda: live, root=self.root,
                                update_state=self.root / "var/lib/caramos-ota/state.json",
                                rollout_file=self.root / "var/lib/caramos-ota/rollout.json", mac=mac)
@@ -240,24 +240,61 @@ class CountTests(Folder):
                 self.assertFalse(self.last.exists(), "the next check counts it")
 
     def test_a_broken_handover_module_does_not_stop_the_count(self) -> None:
-        self.begun("{")
-        sender = Sender()
-        with mock.patch.dict("sys.modules", {"caramos_ota.handover": None}):
-            self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
-        self.assertEqual("1.5.2", sender.calls[0][1]["version"])
+        """The record alone answers then; without what it says, the number that the computer has."""
 
-    def test_a_handover_with_its_last_part_left(self) -> None:
-        """Its packages are in (a check repaired them), so the version is the new one; what is left waits for a start
-        or fails there. Once it is done, a record of the try says nothing more."""
+        self.last_try(outcome="failed", reason="", release="1.5.2")
+        for record, expected in (("{", ("1.5.2", None)),
+                                 (json.dumps({"schema": 1, "from": "1.5.1"}), ("1.5.1", "failed"))):
+            with self.subTest(record=record):
+                self.begun(record)
+                self.last.unlink(missing_ok=True)
+                sender = Sender()
+                with mock.patch.dict("sys.modules", {"caramos_ota.handover": None}):
+                    self.assertEqual(stats.SENT, self.daily(sender, self.NOW))
+                self.assertEqual(expected, (sender.calls[0][1]["version"], sender.calls[0][1].get("wait")))
 
-        for outcome, reason, wait in (("skipped", "in-use", "in-use"), ("failed", "", "failed"), ("done", "", None)):
-            for begun in (True, False):
-                with self.subTest(outcome=outcome, begun=begun), \
-                        mock.patch("caramos_ota.auto_update.handover_begun", return_value=begun):
-                    self.last_try(outcome=outcome, reason=reason, release="1.5.2")
-                    self.assertEqual(wait if begun else None, self.held("{}"))
-                    self.last_try(outcome=outcome, reason=reason, release="1.5.1")
-                    self.assertIsNone(self.held("{}"), "an old try")
+    def test_the_version_and_the_reason_in_every_state_of_a_handover(self) -> None:
+        """The computer goes from 1.5.1 to 1.5.2, the release that hands over. The version (R23) and the reason (F8)
+        come from two places and have to say one thing: never the new version before the step has ended, and never the
+        reason of a try that was for the version before."""
+
+        def tried(outcome: str, reason: str = "", release: str = "1.5.2") -> dict[str, str]:
+            return {"outcome": outcome, "reason": reason, "release": release}
+
+        old_failure = tried("failed", release="1.5.1")
+        for state, installed, begun, done, last, expected in (
+                ("waits before anything began", "1.5.1", False, False, tried("skipped", "half-installed"),
+                 ("1.5.1", "half-installed")),
+                ("not tried yet, the version before had failed once", "1.5.1", False, False, old_failure,
+                 ("1.5.1", None)),
+                ("cut before caramos-branding", "1.5.1", True, False, tried("running"), ("1.5.1", None)),
+                ("cut before caramos-branding, begun by hand", "1.5.1", True, False, old_failure, ("1.5.1", None)),
+                ("cut after caramos-branding", "1.5.2", True, False, tried("running"), ("1.5.1", None)),
+                ("cut after caramos-branding, begun by hand", "1.5.2", True, False, old_failure, ("1.5.1", None)),
+                ("failed", "1.5.2", True, False, tried("failed"), ("1.5.1", "failed")),
+                ("a check repaired the packages, the last part waits for a start", "1.5.2", True, False,
+                 tried("skipped", "in-use"), ("1.5.1", "in-use")),
+                ("a check repaired the packages, the last part failed", "1.5.2", True, False,
+                 tried("skipped", "failed-before"), ("1.5.1", "failed")),
+                ("done", "1.5.2", True, True, tried("done"), ("1.5.2", None)),
+                ("done, by hand after a try that failed", "1.5.2", False, True, tried("failed"), ("1.5.2", None))):
+            with self.subTest(state=state):
+                self.last.unlink(missing_ok=True)
+                record = self.root / "var/lib/caramos-ota/handover-begun"
+                record.unlink(missing_ok=True)
+                if begun:
+                    self.begun(json.dumps({"schema": 1, "release": "1.5.2", "from": "1.5.1"}))
+                marker = self.root / "var/lib/caramos/handover-done"
+                marker.parent.mkdir(parents=True, exist_ok=True)
+                marker.unlink(missing_ok=True)
+                if done:
+                    marker.write_text("", encoding="utf-8")
+                self.last_try(**last)
+                sender = Sender()
+                # The automatic updates ask the computer itself (/), not this folder.
+                with mock.patch("caramos_ota.auto_update.handover_begun", return_value=begun and not done):
+                    self.assertEqual(stats.SENT, self.daily(sender, self.NOW, version=installed))
+                self.assertEqual(expected, (sender.calls[0][1]["version"], sender.calls[0][1].get("wait")))
 
     def test_the_reasons_are_the_automatic_updates(self) -> None:
         from caramos_ota import auto_update

@@ -282,28 +282,31 @@ def waiting(version: str, path: Path | None = None, rollout_file: Path | None = 
 def version_to_count(version: str, root: Path | None = None) -> str:
     """The version to report. caramos-branding writes the new number into /etc/caramos-release in the middle of the
     handover: until the step has ended, the computer counts at the version before, which the record of the handover
-    keeps (handover.begin). "" when the record does not say it."""
+    keeps (handover.begin). "" when the record does not say it. waiting() gets this same version: the update that the
+    handover belongs to is then newer than it, so its reason is named also once the packages are in and only the last
+    part is left (a check can have repaired them)."""
 
     from .notices import version_key
 
+    root = root or Path("/")
     try:
         from .handover import begun, begun_record
 
-        root = root or Path("/")
         if not begun(root):
             return version
         before = (begun_record(root) or {}).get("from")
     except Exception:   # noqa: BLE001 - a broken module does not take the computer out of the count
-        return version
+        from .auto_update import HANDOVER_BEGUN
+
+        before = _json(root, HANDOVER_BEGUN.relative_to("/")).get("from") or version    # the record alone answers
     return before if isinstance(before, str) and version_key(before) is not None else ""
 
 
 def _last_try(version: str, path: Path | None) -> str | None:
     """The reason of the last automatic try (auto_update.record), or "failed", while the version it was for is newer
-    than this computer's; also while it is this computer's and the handover to it has begun: its packages are in then
-    (a check can have repaired them), and what is left waits for a start or failed there."""
+    than the one that is counted (version_to_count)."""
 
-    from .auto_update import FAILED as TRY_FAILED, REASONS, SKIPPED, STATUS_KEY, failed_try, handover_begun
+    from .auto_update import FAILED as TRY_FAILED, REASONS, SKIPPED, STATUS_KEY, failed_try
     from .notices import version_key
 
     try:
@@ -314,7 +317,7 @@ def _last_try(version: str, path: Path | None) -> str | None:
     if not isinstance(last, dict):
         return None
     target, current = version_key(str(last.get("release") or "")), version_key(version)
-    if target is None or current is None or target < current or target == current and not handover_begun():
+    if target is None or current is None or target <= current:
         return None    # installed since (also from the Update Center), or an old try
     if failed_try(last):
         return TRY_FAILED    # also through the checks that skip it since

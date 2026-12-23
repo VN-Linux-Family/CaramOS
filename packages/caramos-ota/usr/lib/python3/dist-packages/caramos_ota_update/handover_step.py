@@ -10,7 +10,7 @@ before (caramos_ota.handover_download), and then does what only the handover nee
     begun handover names; the rollout row is asked again. Else handover_download.prepare(), which asks every question
     of handover.check() and downloads. Nothing when the packages are whole: only the rest is missing;
  5. the last looks: another program that installs, an open desktop (never under one, unless its user asked for the
-    update), a /boot that cannot be written;
+    update), a /boot that cannot be written or on which dpkg can replace no file;
  6. the record that the handover has begun (handover.begin), the install, the mark by which CaramOS Looks copies the
     system's applets again, the reinstall of packages whose files CaramOS does not know, after which dpkg is asked
     once more whether everything is whole, apt's marks as on a computer from the ISO;
@@ -463,6 +463,8 @@ def _last_looks(context, at_start: bool, whole: bool) -> None:
             raise MigrationPending(auto_update.DISK, handover.BOOT_READ_ONLY)
         # caramos-branding is through with it; only the rebuild of the initrd will fail, and that is one line.
         context.log("/boot cannot be written; the packages are installed, so the handover goes on")
+    elif not whole:
+        handover.refuse_boot_without_links(ROOT)
 
 
 # From here on the computer changes --------------------------------------------------------------------------------

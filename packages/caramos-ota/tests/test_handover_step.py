@@ -162,6 +162,7 @@ class Computer:
         self.ppa_answers = True
         self.shortages: list[diskspace.Shortage] = []
         self.boot_read_only = False
+        self.boot_without_links = False
         self.dpkg_cannot_tell = False
         self.decision = Decision(True, why="its turn has come")
         self.diversions = ""
@@ -632,6 +633,7 @@ class Computer:
             mock.patch.object(handover, "source_state", lambda _root=None: source(root)),
             mock.patch.object(handover, "begun", lambda _root=None: begun(root)),
             mock.patch.object(handover, "boot_read_only", lambda _root=None: self.boot_read_only),
+            mock.patch.object(handover, "boot_without_links", lambda _root=None: self.boot_without_links),
             mock.patch.object(handover, "room", lambda installs, **_: list(self.shortages)),
             mock.patch.object(handover_download, "ROOT", root),
             mock.patch.object(handover_download, "ARCHIVES", self.archives),
@@ -1331,11 +1333,13 @@ class WaitTests(StepTestCase):
                 self.assertEqual(EXIT_OK, computer.update(at_start=at_start), computer.output)
                 self.assert_done(computer)
 
-    def test_a_read_only_boot_does_not_hold_what_is_installed(self) -> None:
-        computer = self.installed_not_marked()
-        computer.boot_read_only = True
-        self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
-        self.assert_done(computer)
+    def test_such_a_boot_does_not_hold_what_is_installed(self) -> None:
+        for name in ("boot_read_only", "boot_without_links"):
+            with self.subTest(name):
+                computer = self.installed_not_marked()
+                setattr(computer, name, True)
+                self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
+                self.assert_done(computer)
 
     def test_a_wait_after_the_beginning_ends_the_plan(self) -> None:
         def busy_after_the_install(computer: Computer) -> None:
@@ -1397,7 +1401,10 @@ class ErrorTests(StepTestCase):
             real = computer.states
             computer.states = lambda args: (2, "", "dpkg-query: error\n") if COMMON in args else real(args)
 
-        for name, cause in (("MATE", self.mate), ("dpkg-query", broken)):
+        def without_links(computer: Computer) -> None:
+            computer.boot_without_links = True
+
+        for name, cause in (("MATE", self.mate), ("dpkg-query", broken), ("without hard links", without_links)):
             for at_start in (True, False):
                 with self.subTest(name=name, at_start=at_start):
                     computer = self.prepared()

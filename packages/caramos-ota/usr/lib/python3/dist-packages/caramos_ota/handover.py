@@ -11,7 +11,8 @@ computer from the migrations to the caramos-desktop packages. Before anything ch
  5. the set (choose_set): every package of it by name (set_names), without `caramos-desktop-<edition>` when the
     metapackage would bring back an app somebody removed or cannot go in at all (H4); a held package that the set has
     to bring in or change → Wait("held", "<names>");
- 6. a read-only /boot → Wait("disk", "/boot read-only") (H18);
+ 6. a read-only /boot → Wait("disk", "/boot read-only") (H18); one on which dpkg can replace no file is a
+    HandoverError (boot_without_links());
  7. room on the disks → Wait("disk", "<mount> <MiB>") (diskspace.detail).
 A Wait carries a code of auto_update.REASONS; its detail never leaves the computer. Every apt-get call here simulates,
 with --no-install-recommends: nothing is installed in this module, and nothing has changed when it raises.
@@ -25,9 +26,11 @@ inside the call, so a broken one never stops the self-update that brings its fix
 from __future__ import annotations
 
 import ast
+import errno
 import json
 import os
 import re
+import tempfile
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -299,6 +302,30 @@ def boot_read_only(root: Path = Path("/")) -> bool:
 
     boot = root / "boot"
     return boot.is_dir() and not os.access(boot, os.W_OK)
+
+
+def boot_without_links(root: Path = Path("/")) -> bool:
+    """/boot is on a file system where a file has one name only: FAT, an EFI partition that somebody mounts at /boot.
+    dpkg gives every file that it replaces a second name first, and caramos-branding brings the boot menu's theme of
+    1.x anew: it could never be unpacked, and apt would refuse everything else until it is."""
+
+    try:
+        with tempfile.TemporaryDirectory(prefix=".caramos-", dir=root / "boot") as folder:
+            file = Path(folder, "file")
+            file.touch()
+            try:
+                os.link(file, file.with_name("link"))
+            except OSError as error:
+                return error.errno in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS)
+    except OSError:      # no /boot, or a full one: that is not the question here
+        pass
+    return False
+
+
+def refuse_boot_without_links(root: Path = Path("/")) -> None:
+    if boot_without_links(root):
+        raise HandoverError("/boot is on a file system without hard links (FAT, as an EFI partition that is mounted "
+                            "at /boot): dpkg cannot replace the files of caramos-branding there")
 
 
 # Begun ----------------------------------------------------------------------------------------------------------
@@ -580,6 +607,7 @@ def check(step: Any, *, manual: bool) -> Set | Wait:
     if boot_read_only():
         log_info(f"Handover {release} waits: /boot is read-only")
         return Wait(auto_update.DISK, BOOT_READ_ONLY)
+    refuse_boot_without_links()
     shortages = room(chosen.installs)
     if shortages:
         log_info(f"Handover {release} waits: not enough room: {diskspace.detail(shortages)} MiB")

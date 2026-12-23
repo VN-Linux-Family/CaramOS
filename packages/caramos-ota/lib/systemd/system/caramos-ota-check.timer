@@ -4,8 +4,10 @@ Description=CaramOS OTA daily check
 # wait for it then. A timer with OnCalendar= has After=time-set.target by default as well, and the restart of
 # systemd-timesyncd.service in its postinst would wait behind that. Without it a computer whose clock starts in the past
 # may check a few minutes sooner, once the clock is set; the check itself waits for the network.
+# Not in emergency mode, as before: that wait starts sysinit.target, which ends the emergency shell under the person who
+# repairs a drive in it.
 DefaultDependencies=no
-Conflicts=shutdown.target
+Conflicts=shutdown.target emergency.service emergency.target
 Before=shutdown.target
 
 # Every day, and about 15 minutes after each start (CaramOS 1.5.2.3): a computer that is never on at midnight, as in

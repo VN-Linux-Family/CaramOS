@@ -20,8 +20,11 @@ ConditionKernelCommandLine=!boot=casper
 # for may wait for this unit (caramos-ota-system-update.service says why). After=NetworkManager.service or the default
 # order after sysinit.target and basic.target would close that chain, so the unit has only the drives in its order, and
 # ExecStartPre waits for all of these before the update begins: the login screen waits for both.
+# Not in emergency mode (a drive of /etc/fstab that cannot be mounted): the default dependencies took the unit out of such
+# a start together with sysinit.target. Without them ExecStartPre ends at once there, and dpkg would run without that
+# drive (/boot, /home), beside the person who repairs it. sysinit.target has the same line.
 DefaultDependencies=no
-Conflicts=shutdown.target
+Conflicts=shutdown.target emergency.service emergency.target
 Before=shutdown.target
 RequiresMountsFor=/usr /etc /var/lib/caramos-ota /var/lib/dpkg /var/cache/apt/archives /var/log /tmp
 After=boot.mount boot-efi.mount home.mount

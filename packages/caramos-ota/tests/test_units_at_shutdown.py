@@ -17,6 +17,8 @@ TIMERS = ("check", "system-update")
 # What may stand in After=: file systems, and units that stop nothing and that nothing of a shutdown waits for.
 MOUNTS = {"boot.mount", "boot-efi.mount", "home.mount"}
 
+EMERGENCY = {"emergency.service", "emergency.target"}
+
 
 def values(name: str, key: str) -> list[str]:
     lines = (UNITS / f"caramos-ota-{name}").read_text(encoding="utf-8").splitlines()
@@ -37,11 +39,21 @@ class ShutdownTests(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(["no"], values(name, "DefaultDependencies"))
                 # What is left of the default ones: the shutdown asks the unit to stop, and ends after it.
-                self.assertEqual({"shutdown.target"}, words(name, "Conflicts"))
+                self.assertEqual({"shutdown.target"}, words(name, "Conflicts") - EMERGENCY)
                 self.assertIn("shutdown.target", words(name, "Before"))
                 self.assertLessEqual(words(name, "After"), MOUNTS | {"caramos-ota-check.service"})
                 for key in ("Requires", "BindsTo", "PartOf", "Requisite"):
                     self.assertEqual([], values(name, key), key)
+
+    def test_nothing_of_a_start_goes_on_in_emergency_mode(self) -> None:
+        """A drive that cannot be mounted ends in the emergency shell, which stops sysinit.target and all that requires it,
+        as the default dependencies do. A start brings these three (WantedBy=); the other services come through a timer."""
+
+        brought = {name for name in (*(f"{name}.service" for name in SERVICES), *(f"{name}.timer" for name in TIMERS))
+                   if values(name, "WantedBy")}
+        self.assertEqual({"boot-update.service", "check.timer", "system-update.timer"}, brought)
+        for name in brought:
+            self.assertLessEqual(EMERGENCY, words(name, "Conflicts"), name)
 
     def test_the_automatic_update_still_comes_after_the_check(self) -> None:
         self.assertIn("caramos-ota-check.service", words("auto-update.service", "After"))

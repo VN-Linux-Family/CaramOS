@@ -851,7 +851,7 @@ class UnitFileTests(unittest.TestCase):
         # after the service; with the default dependencies sysinit.target would wait for the timer, and so for dpkg.
         self.assertEqual(["no"], self.values("DefaultDependencies", self.TIMER))
         self.assertEqual([], self.values("After", self.TIMER))
-        self.assertEqual(["shutdown.target"], self.values("Conflicts", self.TIMER))
+        self.assertEqual(["shutdown.target emergency.service emergency.target"], self.values("Conflicts", self.TIMER))
         self.assertEqual(["shutdown.target"], self.values("Before", self.TIMER))
         self.assertEqual([], self.values("OnCalendar", self.TIMER), "a clock that is not set yet would start it")
 

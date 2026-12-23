@@ -10,7 +10,6 @@ has to be there and whole.
 from __future__ import annotations
 
 import hashlib
-import os
 import re
 import shutil
 import subprocess
@@ -20,7 +19,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from fakepkg import PACKAGE_DIR, failpoints, make_deb
-from harness import FAIL_AT, KILLED, UNATTENDED, FakeRoot, debs, ota_deb
+from harness import FAIL_AT, KILLED, UNATTENDED, FakeRoot, debs, ota_deb, pool_workers
 from realfiles import PATCHES, PRISTINE_XFCE, XFCE, apply_patch
 from test_divert import DivertCase, Snapshot, copy_of, differences, dpkg_divert, snapshot
 from test_seed_in_fakeroot import deb_of
@@ -357,7 +356,7 @@ class PluginTests(XfceCase):
         """Let the call fail at each of `fail_at`, and kill it before every command that changes a file. At each point
         the plugins' files are whole, and each repair ends as without the cut."""
         folder = self.folder("sweep")
-        workers = min(4, len(os.sched_getaffinity(0)))  # dpkg under fakeroot takes memory, and the job has 4 GB
+        workers = pool_workers(4)  # dpkg under fakeroot takes memory, and the job has 4 GB
         found: list[str] = []
 
         def cut(points: tuple[str, ...] | range) -> list[bool]:

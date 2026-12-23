@@ -117,8 +117,10 @@ jobs:
   desktop-scripts:
     name: caramos-desktop packages in a fake root, without root
     runs-on: ubuntu-24.04
-    # A run takes 10 to 19 minutes, depending on the runner; a test or an apt mirror that hangs must not hold the job
-    # for 6 hours.
+    # The test files run four at once (tools/run_tests.py, TEST_JOBS). On a 12-core host with some other load the tests
+    # took 9 minutes that way against 23 one after the other; the job was 17 minutes on GitHub's runners one after the
+    # other. The number of the 4-core runner is not measured yet: correct this line after the first run.
+    # A test or an apt mirror that hangs must not hold the job for 6 hours.
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7

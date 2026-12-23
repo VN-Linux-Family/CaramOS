@@ -168,7 +168,11 @@ class Case(unittest.TestCase):
                          str(made.caramos(COMMON, 2)))
         else:
             specs = [f"{name}={version(2)}" for name in SET] + [f"{name}={fcitx_version(2)}" for name in FCITX]
-            root.apt_get("install", *specs, check=False, QA_FAIL_AT="kill")
+            installed = root.apt_get("install", *specs, check=False, QA_FAIL_AT="kill")
+            # apt that stopped before dpkg (a stale list, a lost download) leaves the set as it was: say so here, with
+            # apt's whole output, and not later as a repair that did not happen.
+            self.assert_cut(root, at, f"apt-get install ended with {installed.returncode}:\n"
+                                      f"{installed.stdout}{installed.stderr}")
         return root
 
     def offer(self, next_release: bool, at: str = "", *, needs: str = "", future: bool = False) -> None:
@@ -198,12 +202,13 @@ class Case(unittest.TestCase):
                 repo.stop()
                 repo.port = 0
 
-    def assert_cut(self, root: AptRoot, at: str) -> None:
+    def assert_cut(self, root: AptRoot, at: str, message: str = "") -> None:
         states = root.states()
         if at == BETWEEN:
-            self.assertEqual([("ii", version(2))] * 2 + [("ii", version(1))] * 2, [states[name] for name in SET])
+            self.assertEqual([("ii", version(2))] * 2 + [("ii", version(1))] * 2, [states[name] for name in SET],
+                             message)
         else:
-            self.assertEqual("iHR", states[at][0], states)
+            self.assertEqual("iHR", states[at][0], f"{states}\n{message}")
 
     def assert_whole(self, root: AptRoot, release: int, ota: str, before: set[str], *extra: str) -> None:
         """Every package `ii`, the set at one version and the new caramos-ota; apt-get check exits 0 and another

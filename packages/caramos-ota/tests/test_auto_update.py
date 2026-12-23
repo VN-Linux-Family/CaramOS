@@ -658,9 +658,11 @@ class HandoverRunTests(unittest.TestCase):
         self.state["available_update"] = {"release": release, "current_version": "1.7.0", "migration_ids": list(ids),
                                           "packages": [{"name": "x"}]}
 
-    def installs(self, *left: str, code: int = 0, pending: tuple[str, str] | None = None, failed: str = "") -> None:
+    def installs(self, *left: str, code: int = 0, pending: tuple[str, str] | None = None, failed: str = "",
+                 release: str | None = None) -> None:
         """From now on an update may run; `left` is what it does not install, `failed` the migration that failed.
-        Without one a failed update ended before any migration: APT or the PPA could not be reached."""
+        Without one a failed update ended before any migration: APT or the PPA could not be reached. What is left is
+        offered for `release`, by default the release that is offered when the update runs."""
 
         def upgrade():
             if failed:
@@ -671,7 +673,7 @@ class HandoverRunTests(unittest.TestCase):
                 self.state["transactions"] = [{"id": "t", "status": "pending", "pending": [
                     {"id": STEP, "reason": pending[0], "detail": pending[1]}]}]
             if left and code == EXIT_PENDING:
-                self.offer(*left)
+                self.offer(*left, release=release or self.plan.target_version)
             return code, "output of the update\n"
 
         self.upgrade.reset_mock()
@@ -987,9 +989,12 @@ class HandoverRunTests(unittest.TestCase):
         self.installs(STEP, code=EXIT_PENDING, pending=(auto_update.ROLLOUT, NOT_ITS_TURN))
         self.assertEqual(0, auto_update.run())
         self.assertEqual((auto_update.SKIPPED, auto_update.ROLLOUT, NOT_ITS_TURN), self.last_try())
+        self.assertEqual("1.7.0.2", self.state[auto_update.STATUS_KEY]["release"])
         self.installs()
         self.assertEqual(0, auto_update.run())
         self.upgrade.assert_called_once_with()
+        self.assertEqual(("1.7.0.2", auto_update.DONE),
+                         (self.state[auto_update.STATUS_KEY]["release"], self.last_try()[0]))
 
     def test_an_updater_that_was_killed_in_the_step_is_no_failure_of_it(self) -> None:
         # Out of memory: the transaction still says "running", and nobody knows what the step would have said.
@@ -1284,6 +1289,49 @@ class HandoverRunTests(unittest.TestCase):
         self.installs()
         self.assertEqual(0, auto_update.run())
         self.upgrade.assert_called_once_with()
+
+    def test_a_run_cut_after_the_done_marker_follows_a_failure(self) -> None:
+        # The preparation failed once (a mirror for a moment); the next check installs the handover alone and is cut
+        # between the done marker and the ledger. That try is decided by its own end, not by the failure before it:
+        # the next check finishes the update (the runner records the step), as without that failure.
+        self.prepare.return_value = error()
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(auto_update.FAILED, self.last_try()[0])
+        self.prepare.return_value = READY
+
+        class Cut(BaseException):
+            pass
+
+        def cut():
+            seed.HANDOVER_DONE.write_text("{}\n", encoding="utf-8")
+            raise Cut()
+
+        self.upgrade.side_effect = cut
+        with self.assertRaises(Cut):
+            auto_update.run()
+        self.assertEqual(auto_update.RUNNING, self.last_try()[0])
+        self.assertIsNone(self.report(), "a try that runs is no failure yet")
+        self.installs()
+        for check in range(2):
+            with self.subTest(check=check):
+                self.assertEqual(0, auto_update.run())
+                self.assertEqual(auto_update.DONE, self.last_try()[0])
+        self.assertEqual(2, self.upgrade.call_count, "the harness keeps offering it after DONE")
+        self.assertEqual(2, self.prepare.call_count, "a computer past the marker prepares nothing")
+
+    def test_a_handover_alone_that_waits_for_a_lock_after_a_failure_is_no_failure(self) -> None:
+        # The records that install() writes after its try began are of that try: a lock it waits for is reported as a
+        # lock, not as the failure of the try before it.
+        self.prepare.return_value = error()
+        self.assertEqual(1, auto_update.run())
+        self.prepare.return_value = READY
+        for code, reason in ((auto_update.EXIT_LOCK, auto_update.OTA_BUSY),
+                             (auto_update.EXIT_APT_BUSY, auto_update.APT_BUSY)):
+            with self.subTest(reason=reason):
+                self.installs(code=code)
+                self.assertEqual(auto_update.EXIT_RETRY, auto_update.run())
+                self.assertEqual((auto_update.SKIPPED, reason, ""), self.last_try())
+                self.assertEqual(reason, self.report())
 
     # Begun ------------------------------------------------------------------------------------------
 

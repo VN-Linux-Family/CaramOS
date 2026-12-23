@@ -212,14 +212,18 @@ def _uptime(path: Path = Path("/proc/uptime")) -> timedelta:
         return timedelta(0)
 
 
-def update_state(state: Mapping[str, Any], now: datetime, uptime: timedelta) -> tuple[bool, bool]:
-    """(an update waiting, updates failing) from the OTA's state.json."""
+def update_state(state: Mapping[str, Any], now: datetime, uptime: timedelta, version: str = "") -> tuple[bool, bool]:
+    """(an update waiting, updates failing) from the OTA's state.json; version: this computer's, if known. A failed
+    try of a version that the computer has reached since (an "Update now" got past it) fails no more."""
 
     waiting = bool(state.get("available_update"))
     last_try = state.get(AUTO_UPDATE_RESULT_KEY)
     from .auto_update import failed_try
 
     failing = isinstance(last_try, Mapping) and failed_try(dict(last_try))
+    if failing:
+        target, current = version_key(str(last_try.get("release") or "")), version_key(version)
+        failing = target is None or current is None or target > current
     if not failing and uptime >= UP_AT_LEAST:
         last_check = _time(state.get("last_check"))
         failing = last_check is None or now - last_check > FAILING_AFTER
@@ -237,8 +241,9 @@ def this_computer(now: datetime | None = None, state_file: Path = STATE_FILE, re
         state = {}
     if not isinstance(state, Mapping):
         state = {}
-    waiting, failing = update_state(state, now, _uptime() if uptime is None else uptime)
-    return Computer(release_version(release_file), current_desktop(), waiting, failing)
+    version = release_version(release_file)
+    waiting, failing = update_state(state, now, _uptime() if uptime is None else uptime, version)
+    return Computer(version, current_desktop(), waiting, failing)
 
 
 def applies(notice: Notice, computer: Computer, now: datetime) -> bool:

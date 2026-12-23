@@ -1016,7 +1016,7 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
     who = "Update at start-up" if at_start else "Automatic update"
     what = "the handover alone" if offline else f"{len(plan.migrations)} change(s)"
     log_info(f"{who}: installing CaramOS {update.get('release')} ({what}, from {release_info.version})")
-    record(RUNNING, update)
+    record(RUNNING, update, failed=False)    # a try that starts is decided by its own end, not by a failure before it
     transaction_before = _newest_transaction(load_state()).get("id")
     restart_before = reboot_marker()
     started_at = now_iso()

@@ -13,6 +13,14 @@
 if [ -e /var/lib/caramos/converting ] || [ -e /run/caramos-convert/converted ]; then
     exit 0
 fi
+# Nor in an Xfce installed beside CaramOS Cinnamon, without CaramOS's own bars (of 1.x, of caramos-settings-xfce): a look
+# cannot be laid out there, and its desktop stays as it is (engine.xfce_beside()).
+case ":$XDG_CURRENT_DESKTOP:" in
+*:XFCE:*)
+    [ -e /etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml ] ||
+        [ -e /usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml ] || exit 0
+    ;;
+esac
 look=/usr/share/caramos-ota/customize
 mark=$(
     {

@@ -27,6 +27,10 @@ def desktop_entry(path: Path) -> configparser.SectionProxy:
     return parser["Desktop Entry"]
 
 
+# caramos-look-login and 97caramos-look-refresh ask for it: CaramOS's own Xfce is on the computer (test_xfce_beside.py).
+CARAMOS_XFCE = "/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+
+
 def vendored(name: str):
     """A module of the shipped app, imported from usr/share (it reads no Cinnamon state on import), leaving no
     bytecode in the tree: dh_install would ship it."""
@@ -275,7 +279,7 @@ class CustomizePackagingTests(unittest.TestCase):
             (look / "motion.py").write_text("", encoding="utf-8")
             copy = Path(home) / "login"
             copy.write_text(script.replace("look=/usr/share/caramos-ota/customize", f"look={look}", 1)
-                            .replace("/usr/bin/python3", sys.executable), encoding="utf-8")
+                            .replace("/usr/bin/python3", sys.executable).replace(CARAMOS_XFCE, home), encoding="utf-8")
             conf = Path(home) / ".config/caramos/look"
             conf.mkdir(parents=True)
 

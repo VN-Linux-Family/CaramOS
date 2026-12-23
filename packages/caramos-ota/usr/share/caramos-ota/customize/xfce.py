@@ -1404,6 +1404,14 @@ def keep_middle_above(count=None, wait=ABOVE_WAIT):
 CARAMOS_XDG = ("/etc/xdg/caramos-xfce", "/usr/share/caramos/xfce")
 
 
+def parts_here():
+    """Whether CaramOS's own Xfce is on this computer: its default bars, which every CaramOS Xfce has (1.x in /etc/xdg,
+    the package caramos-settings-xfce since 1.7.0). They give the plugins the numbers a look names them by
+    (CARAMOS_PANELS). In an Xfce installed beside CaramOS Cinnamon those numbers are other plugins of Linux Mint's bar,
+    or none: a look there took the Start button, the tray and the clock away (24/12). engine.xfce_beside()."""
+    return any(channel_file(folder, PANEL).is_file() for folder in CARAMOS_XDG)
+
+
 def panel_env(environ=None):
     """The environment xfce4-panel starts in: ours, with CaramOS's Xfce defaults first in XDG_CONFIG_DIRS when they
     are missing from it (engine.py run from a terminal, over ssh, by a service). Without them the Start menu reads

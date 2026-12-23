@@ -335,6 +335,18 @@ License: GPL-3+
 Comment: The last 1.x ISO's copies of settings of Linux Mint's package mint-artwork (/usr/share/mint-artwork/xfce),
  changed by CaramOS, for the tests (tests/iso_1x.py). The package does not ship them.
 
+Files: tests/data/xfce-beside/xfce4-panel-4.18-default.xml
+Copyright: The authors of xfce4-panel, https://gitlab.xfce.org/xfce/xfce4-panel
+License: GPL-2+
+Comment: Unchanged file of Ubuntu 24.04's package xfce4-panel 4.18.4 (etc/xdg/xfce4/panel/default.xml), for the tests. The
+ package does not ship it.
+
+Files: tests/data/xfce-beside/mint-artwork-1.9.3-xfce4-panel.xml
+Copyright: 2012-2018 Linux Mint <root@linuxmint.com>
+License: GPL-3+
+Comment: The unchanged settings of the bar of Linux Mint's package mint-artwork 1.9.3, for the tests. The package
+ does not ship them.
+
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify it under
  the terms of the GNU General Public License as published by the Free Software

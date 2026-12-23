@@ -31,10 +31,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from caramos_ota import auto_update, system_update
+from caramos_ota import auto_update, ppa_source, system_update
 from caramos_ota.i18n import _, ngettext
 
-from .constants import PKEXEC_COMMAND, STATE_FILE
+from .constants import CANCELLED, FAILED, NO_AGENT, NO_AGENT_MARKERS, PKEXEC_COMMAND, PKEXEC_REFUSED, STATE_FILE
 
 NOTIFIER = "/usr/bin/caramos-ota-notifier"
 ICON = "caramos-update-center"
@@ -91,6 +91,36 @@ def change_system(wanted: bool) -> bool:
     return system_update.is_enabled()
 
 
+def enable_source() -> str:
+    """The button of ppa-disabled: caramos-enable-source-helper through pkexec, which asks for an administrator's
+    password. When the helper turned the CaramOS update source on (or found it on): ppa_source.CHECKING, or
+    ppa_source.LATER when it could not start the check. Else CANCELLED (no password, or refused), NO_AGENT (no password
+    window in this session) or FAILED; the helper's reason is in the OTA log."""
+
+    try:
+        done = subprocess.run([PKEXEC_COMMAND, ppa_source.HELPER], stdin=subprocess.DEVNULL, capture_output=True,
+                              text=True, errors="replace", timeout=HELPER_TIMEOUT, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return FAILED
+    if done.returncode == 0:
+        return ppa_source.CHECKING if ppa_source.CHECKING in done.stdout.split() else ppa_source.LATER
+    if done.returncode in PKEXEC_REFUSED:
+        return NO_AGENT if any(marker in done.stderr.lower() for marker in NO_AGENT_MARKERS) else CANCELLED
+    return FAILED
+
+
+def _source_is_on() -> bool:
+    """The CaramOS update source is on, whatever the record of the last automatic try says: the button turned it on, or
+    the person did. False when the files cannot say."""
+
+    try:
+        from caramos_ota import handover
+
+        return handover.source_state() == handover.ON
+    except Exception:   # noqa: BLE001 - the record stands then
+        return False
+
+
 def read_state(path: Path = STATE_FILE) -> dict[str, Any]:
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
@@ -116,7 +146,8 @@ def waiting(update_info: dict[str, Any] | None, state: dict[str, Any] | None = N
             now: datetime | None = None) -> tuple[str, str]:
     """(reason, detail): why automatic updates did not install this update (auto_update.REASONS), and the detail that
     the Update Center words it with (the drive and MB of disk, the packages of held; "" when there is none).
-    ("", "") when they did not try. With automatic updates off only a wait for its turn (WAITS_ITS_TURN) is answered,
+    ("", "") when they did not try, and for ppa-disabled once the source is on again: the record stays until a later try
+    writes another. With automatic updates off only a wait for its turn (WAITS_ITS_TURN) is answered,
     while its record stands (_turn_record_stands): the check records it there so that the login opens nothing for it
     (H14 of plan 4b)."""
 
@@ -136,6 +167,8 @@ def waiting(update_info: dict[str, Any] | None, state: dict[str, Any] | None = N
         return ("", "") if superseded(last.get("at"), state) else (auto_update.FAILED_BEFORE, "")
     reason = str(last.get("reason") or "")
     if last.get("outcome") != auto_update.SKIPPED or reason not in auto_update.REASONS:
+        return "", ""
+    if reason == auto_update.PPA_DISABLED and _source_is_on():
         return "", ""
     detail = last.get("detail")
     return reason, detail if isinstance(detail, str) else ""

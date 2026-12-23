@@ -1637,7 +1637,8 @@ class CliTests(unittest.TestCase):
         with mock.patch.object(cli, "current_lock_fd", return_value=9), \
                 mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
                 mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error") as log_error, \
-                mock.patch.object(cli.auto_update, "pending_reason", return_value="held"), \
+                mock.patch.object(cli, "load_state", return_value={}), \
+                mock.patch.object(cli.auto_update, "pending_wait", return_value=("held", "")), \
                 mock.patch("builtins.print") as printed:
             with self.assertRaises(SystemExit) as stopped:
                 cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
@@ -1651,7 +1652,8 @@ class CliTests(unittest.TestCase):
         with mock.patch.object(cli, "current_lock_fd", return_value=9), \
                 mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
                 mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error"), \
-                mock.patch.object(cli.auto_update, "pending_reason", return_value=""), \
+                mock.patch.object(cli, "load_state", return_value={}), \
+                mock.patch.object(cli.auto_update, "pending_wait", return_value=("", "")), \
                 mock.patch("builtins.print") as printed, self.assertRaises(SystemExit):
             cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
         self.assertIn("Part of this update waits.", " ".join(str(call.args[0]) for call in printed.call_args_list))
@@ -1660,7 +1662,8 @@ class CliTests(unittest.TestCase):
                 mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=11)), \
                 mock.patch.object(cli, "log_info"), mock.patch.object(cli, "log_error"), \
                 mock.patch.object(cli, "log_warn") as log_warn, \
-                mock.patch.object(cli.auto_update, "pending_reason", side_effect=PermissionError(13, "denied")), \
+                mock.patch.object(cli, "load_state", return_value={}), \
+                mock.patch.object(cli.auto_update, "pending_wait", side_effect=PermissionError(13, "denied")), \
                 mock.patch("builtins.print") as printed, self.assertRaises(SystemExit) as stopped:
             cli.run_migration_update("1.7.0", dry_run=False, unattended=True)
         self.assertEqual(11, stopped.exception.code)
@@ -1672,7 +1675,8 @@ class CliTests(unittest.TestCase):
         release = SimpleNamespace(version="1.4.0")
         updates = [SimpleNamespace(name="x", current_version="", available_version="1.4.1")]
         # Why it waits is read from state.json; not this computer's.
-        self.enterContext(mock.patch.object(cli.auto_update, "pending_reason", return_value="held"))
+        self.enterContext(mock.patch.object(cli, "load_state", return_value={}))
+        self.enterContext(mock.patch.object(cli.auto_update, "pending_wait", return_value=("held", "")))
         self.enterContext(mock.patch.object(cli, "offer_what_is_left"))
         with mock.patch.object(cli, "require_root"), mock.patch.object(cli, "init_log"), \
                 mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "log_info"), \

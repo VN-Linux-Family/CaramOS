@@ -4201,3 +4201,35 @@ msgid ""
 "The boot partition (/boot) of this computer is formatted as FAT, so this "
 "update cannot be installed."
 msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "Another program is installing software. This update goes on at the next check."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "This update changes the desktop, so it installs by itself at the next start, before the login screen."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+#, python-format
+msgid "To unlock: %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py
+#, python-format
+msgid "CaramOS %s waits (%s)."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py
+#, python-format
+msgid "caramos-ota is on hold: CaramOS %s waits, and the other CaramOS packages update only as far as this version lists them. To let it in: sudo apt-mark unhold caramos-ota"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py
+#, python-format
+msgid "Part of this update waits: %s."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py
+msgid "Part of this update waits."
+msgstr ""

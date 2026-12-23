@@ -222,6 +222,30 @@ def ota_on_hold() -> bool:
     return "caramos-ota" in held_packages() or package_status("caramos-ota")[0].startswith("h")
 
 
+def _(message: str) -> str:
+    """i18n's, loaded only when there is something to translate: a broken i18n must not keep the next caramos-ota out."""
+
+    try:
+        from .i18n import _ as translated
+
+        return translated(message)
+    except Exception:   # noqa: BLE001 - the English words
+        return message
+
+
+def why_it_waits(reason: str, detail: str = "") -> str:
+    """The sentence for a wait, in the language of whoever runs this (wait_words.py); "" when there is none, or when it
+    cannot be said: words never stop a check."""
+
+    try:
+        from .wait_words import sentence
+
+        return sentence(reason, detail)
+    except Exception as error:   # noqa: BLE001
+        log_warn(f"Could not word why the update waits ({reason}): {error}")
+        return ""
+
+
 def self_update_waits(candidate: str, reason: str) -> None:
     """The check of a computer whose turn for this caramos-ota has not come, or where somebody holds it. What installing
     it did on the way is done without it: a package that dpkg left unfinished is finished, or every later install would
@@ -230,12 +254,12 @@ def self_update_waits(candidate: str, reason: str) -> None:
     release = gate("release_of", candidate, default=candidate)
     gate("remember_wait", release, reason, default=None)
     if reason == auto_update.HELD:
-        held = (f"caramos-ota is on hold: CaramOS {release} waits, and the other CaramOS packages update only as far as "
-                "this version lists them")
-        log_info(held)
-        print(f"{held}. To let it in: sudo apt-mark unhold caramos-ota")
+        log_info(f"caramos-ota is on hold: CaramOS {release} waits, and the other CaramOS packages update only as far "
+                 "as this version lists them")
+        print(_("caramos-ota is on hold: CaramOS %s waits, and the other CaramOS packages update only as far as this "
+                "version lists them. To let it in: sudo apt-mark unhold caramos-ota") % release)
     else:
-        print(f"CaramOS {release} goes out in stages; this computer waits ({reason}).")
+        print(f"{_('CaramOS %s waits (%s).') % (release, reason)} {why_it_waits(reason)}".rstrip())
     with finishing_before_stopping("finishing an unfinished install"):
         finish_interrupted_dpkg()
         repairs = repairable_packages()
@@ -475,13 +499,16 @@ def run_migration_update(target_version: str, *, dry_run: bool, unattended: bool
         # A step waits: not a failure; the next check runs it again. Whether it then goes depends on why: a hold or a
         # switched-off source waits for the person, so the reason is said, never a promise (plan 4b, Task 8).
         try:
-            reason = auto_update.pending_reason()
+            reason, detail = auto_update.pending_wait(load_state())
         except Exception as exc:   # the words only: the exit code stays EXIT_PENDING whatever state.json holds
             log_warn(f"Could not read why the update waits: {exc}")
-            reason = ""
+            reason = detail = ""
         log_info(f"caramos-ota-update: part of the update waits ({reason or 'no reason known'}); "
                  "the next check tries again")
-        print(f"Part of this update waits: {reason}." if reason else "Part of this update waits.")
+        if reason:
+            print(f"{_('Part of this update waits: %s.') % reason} {why_it_waits(reason, detail)}".rstrip())
+        else:
+            print(_("Part of this update waits."))
         offer_what_is_left(unattended=unattended)
         code = EXIT_PENDING
         if old_parent:
@@ -586,6 +613,9 @@ def do_status(release_info: ReleaseInfo, state: dict[str, Any]) -> None:
     held = gate("waiting", default=None)
     if held:
         print(f"Next version:         {held[0]} waits ({held[1]})")
+        why = why_it_waits(held[1], "caramos-ota" if held[1] == auto_update.HELD else "")
+        if why:
+            print(f"                      {why}")
     print(f"Last check:           {state_field(state, 'last_check')}")
     print(f"Last upgrade:         {state_field(state, 'last_successful_upgrade')}")
     print(f"Installed release:    {state_field(state, 'installed_release')}")

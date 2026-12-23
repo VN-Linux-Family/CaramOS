@@ -250,7 +250,7 @@ class HeldTests(Computer):
                 said = self.out.getvalue() + self.err.getvalue()
                 self.assertEqual(1, said.count("on hold"), said)
                 self.assertIn("sudo apt-mark unhold caramos-ota", said)
-                self.assertNotIn("in stages", said)
+                self.assertNotIn("in turn", said)
                 self.assertNotIn("up to date", said)
 
     def test_also_when_the_next_version_would_repair_the_others(self) -> None:
@@ -291,7 +291,8 @@ class WaitTests(Computer):
             self.assertIsNone(self.update())
             self.assertEqual(["finish dpkg", "App Center"], self.done)
             self.assertEqual((RELEASE, "rollout"), rollout.waiting())
-            self.assertIn("CaramOS 1.7.0.2 goes out in stages; this computer waits (rollout).\n", self.out.getvalue())
+            self.assertIn("CaramOS 1.7.0.2 waits (rollout). This version goes out to groups of "
+                          "computers in turn.", self.out.getvalue())
             self.assertNotIn("up to date", self.out.getvalue())
 
             landing.rows[RELEASE] = 0          # stopped
@@ -358,7 +359,8 @@ class WaitTests(Computer):
 
         self.assertNotIn("Next version", status())
         rollout.remember_wait(RELEASE, "rollout-unreachable")
-        self.assertIn("\nNext version:         1.7.0.2 waits (rollout-unreachable)\n", status())
+        self.assertIn("\nNext version:         1.7.0.2 waits (rollout-unreachable)\n"
+                      "                      Your computer could not ask the CaramOS site", status())
 
 
 class ReplacedVersionTests(Computer):
@@ -482,7 +484,7 @@ class BrokenGateTests(Computer):
                 mock.patch.object(rollout, "remember_wait", side_effect=RuntimeError("bug")):
             self.assertIsNone(self.update())
         self.assertEqual(["finish dpkg", "App Center"], self.done)
-        self.assertIn(f"CaramOS {NEW} goes out in stages", self.out.getvalue())
+        self.assertIn(f"CaramOS {NEW} waits (rollout)", self.out.getvalue())
         self.assertIn("remember_wait failed (RuntimeError)", self.err.getvalue())
         self.assertNotIn(self.GOES_AHEAD, self.err.getvalue())
 

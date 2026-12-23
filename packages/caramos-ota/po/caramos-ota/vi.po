@@ -4538,3 +4538,35 @@ msgid ""
 "update cannot be installed."
 msgstr ""
 "Phân vùng khởi động (/boot) của máy này có định dạng FAT nên bản cập nhật chưa cài được."
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "Another program is installing software. This update goes on at the next check."
+msgstr "Máy đang cài phần mềm khác. Lần kiểm sau máy cài tiếp bản này."
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "This update changes the desktop, so it installs by itself at the next start, before the login screen."
+msgstr "Bản này thay đổi màn hình làm việc nên máy sẽ tự cài ở lần khởi động tới, trước màn hình đăng nhập."
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+#, python-format
+msgid "To unlock: %s."
+msgstr "Muốn mở khóa, bạn chạy: %s."
+
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py
+#, python-format
+msgid "CaramOS %s waits (%s)."
+msgstr "Máy này chưa lên CaramOS %s (%s)."
+
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py
+#, python-format
+msgid "caramos-ota is on hold: CaramOS %s waits, and the other CaramOS packages update only as far as this version lists them. To let it in: sudo apt-mark unhold caramos-ota"
+msgstr "Gói caramos-ota đang bị khóa nên máy chưa lên CaramOS %s, các gói CaramOS khác cũng chỉ cập nhật tới mức bản đang dùng cho phép. Muốn mở khóa, bạn chạy: sudo apt-mark unhold caramos-ota"
+
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py
+#, python-format
+msgid "Part of this update waits: %s."
+msgstr "Bản cập nhật còn một phần chưa cài (%s)."
+
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py
+msgid "Part of this update waits."
+msgstr "Bản cập nhật còn một phần chưa cài."

@@ -34,8 +34,9 @@ from contextlib import nullcontext
 from pathlib import Path
 from unittest import mock
 
-from fakepkg import failpoints, make_deb
-from harness import KILLED, PATH, FakeRoot, debs, ota_deb, require_tools
+from fakepkg import add_points, failpoints, make_deb, repacked, usurper
+from harness import KILLED, PATH, FakeRoot, debs, ota_deb, pool_workers, require_tools
+from test_divert import frozen_points
 
 BRANDING = "caramos-branding"
 COMMON = "caramos-settings-common"
@@ -432,6 +433,32 @@ class IdentityTests(IdentityCase):
             self.assertFalse((root.base / "usr/lib/os-release").is_symlink())
             self.assertIn('PRETTY_NAME="CaramOS 1.7.0.1 Cinnamon"', root.read("/etc/os-release"))
             self.assertFalse((root.base / "etc/caramos").exists())
+
+    def test_removed_with_a_locked_original(self) -> None:
+        # A person locked one of Mint's originals (chattr +i): the path gets a copy of it, and dpkg goes on.
+        for path in (TARGETS["os-release"], TARGETS["issue"]):
+            with self.subTest(path):
+                points = frozen_points(f"{path}.distrib")
+                root = self.root()
+                root.install(self.branding)
+                root.install(repacked(self.branding, self.folder(), "+2", lambda tree: add_points(tree, points)))
+                self.assert_caramos(root)
+                result = self.ok(root.dpkg("--purge", BRANDING))
+                self.assertIn(f"divert: {path}.distrib cannot be changed, left alone\n", result.stdout)
+                file = root.base / f"{path}.distrib".lstrip("/")
+                self.assertEqual(file.read_text(encoding="utf-8"), root.read(path))
+                file.unlink()
+                self.assert_given_back(root, self.mint_texts())
+
+    def test_all_files_taken_by_another_package(self) -> None:
+        # dpkg lets the package disappear without a prerm: Mint's name is back all the same, and no link leads nowhere.
+        root = self.root()
+        root.install(self.branding)
+        self.ok(root.dpkg("--force-overwrite", "--install", str(usurper(self.branding, self.folder()))))
+        self.assertNotIn(root.status(BRANDING), ("ii", "iU"))
+        self.assert_whole(root, "disappeared")
+        shutil.rmtree(root.base / "etc/caramos")  # nothing deletes our own files then, and nothing leads to them
+        self.assert_given_back(root, self.mint_texts())
 
     def test_missing_identity_file(self) -> None:
         self.missing_identity_file("Mint")
@@ -839,7 +866,7 @@ class EveryMomentTests(IdentityCase):
         global point_of_sweep
         point_of_sweep = point
         self.drop(prepare())  # the root that the processes copy
-        workers = min(4, len(os.sched_getaffinity(0)))
+        workers = pool_workers(4)
         killed: list[bool] = []
         with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("fork")) as pool:
             while not killed or killed[-1]:

@@ -358,7 +358,7 @@ class ServiceTests(SystemCase):
         of `then` make of it. The copies are independent, so a few run at a time."""
         folder = tempfile.TemporaryDirectory(prefix="caramos-system-sweep-")
         self.addCleanup(folder.cleanup)
-        workers = min(4, len(os.sched_getaffinity(0)))
+        workers = harness.pool_workers(4)
         cuts: list[Cut] = []
         with ProcessPoolExecutor(workers) as pool:
             while not cuts or cuts[-1].killed:
@@ -662,7 +662,8 @@ class RealPackageTests(unittest.TestCase):
         root.write(CONF, text_of_1x())
         root.install(found[0])
         self.assertEqual(root.read(STATE).splitlines(), [*OWNERS, "# done"])
-        self.assertEqual([path for path in (root.base / "etc/systemd/system").rglob("*") if path.is_symlink()], [])
+        # The package's own unit is on (test_input_method); of those that CaramOS switches off, none.
+        self.assertEqual([link for link in links_of(root) if os.path.basename(link) in OWNERS], [])
         self.assertEqual(hashlib.md5(root.read(CONF).encode()).hexdigest(), MINT_MD5)
         for path in (DROPIN, EARLYOOM):
             self.assertEqual(root.read(path), (PAYLOAD / path.lstrip("/")).read_text(encoding="utf-8"), path)

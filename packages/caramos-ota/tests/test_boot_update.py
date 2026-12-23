@@ -1965,8 +1965,10 @@ class PackagingTests(unittest.TestCase):
         for name in ("systemd-user-sessions.service", "display-manager.service", "caramos-ota-check.service",
                      "caramos-ota-auto-update.service", "caramos-ota-dconf-update.service"):
             self.assertIn(name, before)
-        # Not after network-online.target: every start without the flag would wait for the network.
-        self.assertEqual(["local-fs.target NetworkManager.service"], service["After"])
+        # Only the drives are in its order: what a start brings before it is waited for in ExecStartPre, which a start
+        # without the flag never reaches (test_units_at_shutdown.py says why).
+        self.assertEqual(["boot.mount boot-efi.mount home.mount"], service["After"])
+        self.assertIn("NetworkManager.service", service["ExecStartPre"][0])
         self.assertEqual(["oneshot"], service["Type"])
         self.assertEqual(["mixed"], service["KillMode"])
         self.assertEqual(["multi-user.target"], service["WantedBy"])

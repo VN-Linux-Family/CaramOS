@@ -16,12 +16,21 @@ ConditionKernelCommandLine=!boot=casper
 # NetworkManager has started (systemd-user-sessions waits for network.target anyway, so a start without the flag
 # waits for nothing more). The daily check and the automatic update wait for this one, and so does the `dconf update`
 # a migration may leave for a start (caramos-ota-dconf-update.service), which then runs in this same start.
-After=local-fs.target NetworkManager.service
+# The computer goes off while it installs (the power button on the update screen): nothing that dpkg's scripts ask systemd
+# for may wait for this unit (caramos-ota-system-update.service says why). After=NetworkManager.service or the default
+# order after sysinit.target and basic.target would close that chain, so the unit has only the drives in its order, and
+# ExecStartPre waits for all of these before the update begins: the login screen waits for both.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+RequiresMountsFor=/usr /etc /var/lib/caramos-ota /var/lib/dpkg /var/cache/apt/archives /var/log /tmp
+After=boot.mount boot-efi.mount home.mount
 Before=systemd-user-sessions.service display-manager.service caramos-ota-check.service caramos-ota-auto-update.service
 Before=caramos-ota-dconf-update.service
 
 [Service]
 Type=oneshot
+ExecStartPre=-/usr/bin/systemctl start sysinit.target basic.target dbus.service NetworkManager.service
 ExecStart=/usr/bin/caramos-ota --boot-update
 # Plymouth shows the progress line; a start without it shows it on the console.
 StandardOutput=journal+console

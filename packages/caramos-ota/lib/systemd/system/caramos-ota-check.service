@@ -1,7 +1,13 @@
 [Unit]
 Description=CaramOS OTA check for updates
-After=network-online.target
-Wants=network-online.target
+# The computer goes off while the check installs: nothing that dpkg's scripts ask systemd for may wait for this unit, or
+# the logo stands for 15 minutes and dpkg is killed. caramos-ota-system-update.service says why these lines and no
+# After=network-online.target; ExecStartPre waits for the network, and with it for everything that a start brings before.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+RequiresMountsFor=/usr /etc /var/lib/dpkg /var/cache/apt/archives /var/log /tmp
+After=boot.mount boot-efi.mount
 # Automatic updates: when the check succeeds, install what it found unless they are off or something stops them
 # (caramos_ota.auto_update). The update is a unit of its own: it comes back 15 minutes later when APT is busy, and runs at
 # a low priority.
@@ -9,6 +15,7 @@ OnSuccess=caramos-ota-auto-update.service
 
 [Service]
 Type=oneshot
+ExecStartPre=-/usr/bin/systemctl start network-online.target
 ExecStart=/usr/bin/caramos-ota --check
 # A check that fails (no network yet when the computer starts, Launchpad down, a firewall, another program installing
 # software) runs again an hour later, until one works. Up to 1.5.0 the next try was the next day's timer: a computer

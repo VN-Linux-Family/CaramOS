@@ -4,6 +4,8 @@ Tài liệu này dành cho người phát hành lần đầu. Mỗi bước có 
 
 Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` không có ISO và có tag `ota-x.y.z.n`; bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.n, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint).
 
+Số của bản phát hành quyết định nó tới máy nào: 1.x cho Mint 22 (`noble`), 2.x cho Mint 27 (`resolute`). Các bước dưới đây dùng chung cho cả hai, và lệnh tự chọn đúng dòng theo số. Số phiên bản của gói lẻ ở mỗi dòng: [tools/release/README.md, mục "Two series"](../tools/release/README.md#two-series).
+
 ## Các bước (1.7.x)
 
 1. **Sửa gói.** Cấu hình và giao diện nằm ở `packages/caramos-desktop/`. Icon, font, con trỏ và theme nằm ở `packages/caramos-artwork`. Gói lẻ (fcitx5, Veyon, plugin Xfce...) sửa trong thư mục của nó, mục changelog để `UNRELEASED`. Từ 1.7.0 tới khi bàn giao đạt 100%, mỗi thay đổi còn cần một migration có trường `superseded_by_package` ([MIGRATIONS.md](../packages/caramos-ota/MIGRATIONS.md)), vì máy 1.x vẫn chạy migration.

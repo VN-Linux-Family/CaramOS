@@ -60,7 +60,7 @@ RELEASE_TOOL := python3 -I tools/release/release.py
 GPG_KEY ?= $(shell sed -n 's/^GPG_KEY ?= *//p' packages/caramos-ota/Makefile)
 
 upload-test:
-	$(RELEASE_TOOL) upload --ppa test --n '$(N)' --key '$(GPG_KEY)' $(if $(filter 1,$(TOGETHER)),--together) $(if $(KNOWN_PATCH_ISSUE),--known-patch-issue '$(KNOWN_PATCH_ISSUE)')
+	$(RELEASE_TOOL) upload --ppa test --n '$(N)' --key '$(GPG_KEY)' $(if $(SERIES),--series '$(SERIES)') $(if $(filter 1,$(TOGETHER)),--together) $(if $(KNOWN_PATCH_ISSUE),--known-patch-issue '$(KNOWN_PATCH_ISSUE)')
 
 tag-release:
 	$(RELEASE_TOOL) tag '$(VERSION)' $(if $(ISO),--iso '$(ISO)')

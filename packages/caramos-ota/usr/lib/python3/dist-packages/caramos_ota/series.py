@@ -73,6 +73,12 @@ def here(root: Path = Path("/")) -> Series:
     return ALL[0]
 
 
+def of_release(number: str) -> Series | None:
+    """The series of a CaramOS release, by its first number: 1.7.0.1 is noble's, 2.0.0 resolute's."""
+
+    return next((row for row in ALL if row.caramos == str(number).split(".")[0]), None)
+
+
 def main(argv: list[str]) -> int:
     """`series.py FIELD UBUNTU`: one name out of the table, for debian/rules and shell scripts."""
 

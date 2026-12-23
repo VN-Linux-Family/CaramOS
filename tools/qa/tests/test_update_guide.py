@@ -27,7 +27,7 @@ NOW = dt.datetime(2027, 1, 15, 12, 0, tzinfo=dt.timezone.utc)
 
 # The codes a handover can wait with (design 4.5).
 CODES = {"rollout", "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled", "held", "overlayroot",
-         "disk", "boot-fat", "apt-busy", "ota-busy"}
+         "disk", "boot-fat", "half-installed", "apt-busy", "ota-busy"}
 
 # What the guides tell people to open, to look for and to click, as the programs call it: a word that changes there has
 # to change in the guides too. The texts are msgids, with their Vietnamese in vi.po.

@@ -274,7 +274,7 @@ def self_update_waits(candidate: str, reason: str) -> None:
         print(_("caramos-ota is on hold: CaramOS %s waits, and the other CaramOS packages update only as far as this "
                 "version lists them. To let it in: sudo apt-mark unhold caramos-ota") % release)
     else:
-        print(f"{_('CaramOS %s waits (%s).') % (release, reason)} {why_it_waits(reason)}".rstrip())
+        print(f"{_('CaramOS %s waits.') % release} {why_it_waits(reason)}".rstrip())
     with finishing_before_stopping("finishing an unfinished install"):
         finish_interrupted_dpkg()
         repairs = repairable_packages()
@@ -539,7 +539,7 @@ def run_migration_update(target_version: str, *, dry_run: bool, unattended: bool
         log_info(f"caramos-ota-update: part of the update waits ({reason or 'no reason known'}); "
                  "the next check tries again")
         if reason:
-            print(f"{_('Part of this update waits: %s.') % reason} {why_it_waits(reason, detail)}".rstrip())
+            print(f"{_('Part of this update waits.')} {why_it_waits(reason, detail)}".rstrip())
         else:
             print(_("Part of this update waits."))
         offer_what_is_left(unattended=unattended)

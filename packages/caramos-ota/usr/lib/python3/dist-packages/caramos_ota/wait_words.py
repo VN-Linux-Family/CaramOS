@@ -53,6 +53,10 @@ def sentence(reason: str, detail: str = "") -> str:
                                     "arrive."),
         auto_update.BOOT_FAT: _("The boot partition (/boot) of this computer is formatted as FAT, so this update cannot "
                                 "be installed."),
+        auto_update.HALF_INSTALLED: " ".join((
+            _("Another program on this computer is only partly installed, so this update cannot install yet. The "
+              "background system update usually finishes it, and the next check tries again."),
+            _("To finish it now: %s.") % "sudo apt --fix-broken install")),
         auto_update.APT_BUSY: _("Another program is installing software. This update goes on at the next check."),
         auto_update.IN_USE: _("This update changes the desktop, so it installs by itself at the next start, before the "
                               "login screen."),

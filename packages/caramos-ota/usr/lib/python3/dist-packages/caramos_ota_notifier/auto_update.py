@@ -453,7 +453,7 @@ def at_login() -> dict[str, Any] | None:
 # whose Wi-Fi came up after the start-up update had given up saw the Update Center at each login, automatic updates on.
 TRIES_AGAIN_BY_ITSELF = frozenset({auto_update.METERED, auto_update.BATTERY, auto_update.APT_BUSY,
                                    auto_update.OTA_BUSY, auto_update.IN_USE, auto_update.NO_NETWORK,
-                                   auto_update.TIME_LIMIT})
+                                   auto_update.TIME_LIMIT, auto_update.HALF_INSTALLED})
 # Waiting for its turn in the rollout, or for packages that are not ready: also by itself, and never worth a notice.
 WAITS_ITS_TURN = auto_update.WAITS_ITS_TURN
 # With automatic updates off, such a wait counts until a check that ended more than this after it (_turn_record_stands).

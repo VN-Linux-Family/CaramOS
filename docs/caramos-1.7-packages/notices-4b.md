@@ -169,6 +169,14 @@ Có người gắn phân vùng EFI vào `/boot`. dpkg không thay được file 
 >
 > **English.** The boot partition (/boot) of your computer is formatted as FAT, and the new version cannot be installed there. Nothing on your computer has changed and you can go on using it. Please do not delete or change anything in /boot; click Ask for help and we will look at it with you.
 
+### `half-installed`: máy còn phần mềm khác cài dở
+
+Thường do mất điện giữa lúc cập nhật hệ thống. Khi đó apt không cài thêm được gì, kể cả bản mới của CaramOS (mã này có từ 1.7.0.1). Lần cập nhật hệ thống chạy ngầm sau đó thường tự sửa. Vài ngày vẫn còn thì nhờ người dùng chạy `sudo apt --fix-broken install`. Dặn họ đọc kỹ danh sách, thấy apt đòi gỡ phần mềm nào thì trả lời không rồi gửi lại cả đoạn chữ đó.
+
+> Trên máy bạn còn một phần mềm cài dở, hay gặp khi máy mất điện giữa lúc cập nhật. Bạn cứ cắm sạc, để máy chạy và có mạng chừng một tiếng, thường máy tự sửa rồi cài bản mới sau. Hai ngày nữa vẫn vậy thì bạn nhắn lại để bọn mình xem cùng nhé.
+>
+> **English.** One program on your computer is only partly installed, which often happens when the power goes out during an update. Please leave the computer on, plugged in and connected for about an hour: it usually repairs this by itself and installs the new version afterwards. If nothing has changed in two days, write to us again and we will look at it with you.
+
 ### `apt-busy`: một chương trình khác đang cài phần mềm
 
 Máy thử lại sau 15 phút, tối đa 4 lần, rồi đợi tới hôm sau. Mã này kéo dài nhiều ngày thì có một chương trình cài đặt bị treo: nhờ người dùng khởi động lại máy, vẫn vậy thì xin nhật ký.

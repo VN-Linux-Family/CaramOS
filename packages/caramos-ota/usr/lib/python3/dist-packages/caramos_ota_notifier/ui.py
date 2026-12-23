@@ -380,6 +380,9 @@ def waiting_text(reason: str, detail: str = "") -> str:
         system_auto_update.BOOT_FAT: _("The boot partition (/boot) of this computer is formatted as FAT, so this "
                                        "update cannot be installed. Click Ask for help and we will sort it out with "
                                        "you."),
+        system_auto_update.HALF_INSTALLED: _("Another program on this computer is only partly installed, so this "
+                                             "update cannot install yet. The background system update usually finishes "
+                                             "it, and the next check tries again."),
         system_auto_update.OVERLAY: _("The system drive is frozen, so the computer does not update by itself."),
     }
     return texts.get(reason, "")

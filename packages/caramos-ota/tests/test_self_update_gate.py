@@ -291,7 +291,7 @@ class WaitTests(Computer):
             self.assertIsNone(self.update())
             self.assertEqual(["finish dpkg", "App Center"], self.done)
             self.assertEqual((RELEASE, "rollout"), rollout.waiting())
-            self.assertIn("CaramOS 1.7.0.2 waits (rollout). This version goes out to groups of "
+            self.assertIn("CaramOS 1.7.0.2 waits. This version goes out to groups of "
                           "computers in turn.", self.out.getvalue())
             self.assertNotIn("up to date", self.out.getvalue())
 
@@ -484,7 +484,7 @@ class BrokenGateTests(Computer):
                 mock.patch.object(rollout, "remember_wait", side_effect=RuntimeError("bug")):
             self.assertIsNone(self.update())
         self.assertEqual(["finish dpkg", "App Center"], self.done)
-        self.assertIn(f"CaramOS {NEW} waits (rollout)", self.out.getvalue())
+        self.assertIn(f"CaramOS {NEW} waits.", self.out.getvalue())
         self.assertIn("remember_wait failed (RuntimeError)", self.err.getvalue())
         self.assertNotIn(self.GOES_AHEAD, self.err.getvalue())
 

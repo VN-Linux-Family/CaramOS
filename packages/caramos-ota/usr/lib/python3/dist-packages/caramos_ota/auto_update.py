@@ -189,8 +189,12 @@ HELD = "held"
 # The handover on a /boot where dpkg can replace no file (handover.boot_without_links): it waits for a release that
 # writes the boot menu's theme there in another way.
 BOOT_FAT = "boot-fat"
+# Another package stands half installed (the power went during the system's update), and apt installs nothing at all
+# until it is repaired, which the next system update does as a rule.
+HALF_INSTALLED = "half-installed"
 REASONS = (LIVE, OVERLAY, METERED, BATTERY, DISK, APT_BUSY, OTA_BUSY, FAILED_BEFORE, IN_USE, NO_NETWORK, TIME_LIMIT,
-           GAVE_UP, ROLLOUT, ROLLOUT_UNREACHABLE, NOT_PUBLISHED, NOT_DOWNLOADED, PPA_DISABLED, HELD, BOOT_FAT)
+           GAVE_UP, ROLLOUT, ROLLOUT_UNREACHABLE, NOT_PUBLISHED, NOT_DOWNLOADED, PPA_DISABLED, HELD, BOOT_FAT,
+           HALF_INSTALLED)
 RETRY = frozenset({APT_BUSY, OTA_BUSY})
 # Waiting for its turn in the rollout, or for packages that are not ready: over by itself.
 WAITS_ITS_TURN = frozenset({ROLLOUT, ROLLOUT_UNREACHABLE, NOT_PUBLISHED, NOT_DOWNLOADED})

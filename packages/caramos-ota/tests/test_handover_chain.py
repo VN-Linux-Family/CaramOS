@@ -837,7 +837,7 @@ class HandoverChain(unittest.TestCase):
                 code = world.update_center()
                 if percent == 0:
                     self.assertEqual((EXIT_PENDING, False, R1), (code, world.done, world.caramos()), world.output)
-                    self.assertIn("Part of this update waits: rollout.", world.output)
+                    self.assertIn("Part of this update waits. This version goes out to groups", world.output)
                     self.assertFalse(auto_update.REBOOT_REQUIRED.exists())
                     continue
                 self.assertEqual(EXIT_OK, code, world.output)

@@ -4554,18 +4554,8 @@ msgstr "Muốn mở khóa, bạn chạy: %s."
 
 #: usr/lib/python3/dist-packages/caramos_ota/cli.py
 #, python-format
-msgid "CaramOS %s waits (%s)."
-msgstr "Máy này chưa lên CaramOS %s (%s)."
-
-#: usr/lib/python3/dist-packages/caramos_ota/cli.py
-#, python-format
 msgid "caramos-ota is on hold: CaramOS %s waits, and the other CaramOS packages update only as far as this version lists them. To let it in: sudo apt-mark unhold caramos-ota"
 msgstr "Gói caramos-ota đang bị khóa nên máy chưa lên CaramOS %s, các gói CaramOS khác cũng chỉ cập nhật tới mức bản đang dùng cho phép. Muốn mở khóa, bạn chạy: sudo apt-mark unhold caramos-ota"
-
-#: usr/lib/python3/dist-packages/caramos_ota/cli.py
-#, python-format
-msgid "Part of this update waits: %s."
-msgstr "Bản cập nhật còn một phần chưa cài (%s)."
 
 #: usr/lib/python3/dist-packages/caramos_ota/cli.py
 msgid "Part of this update waits."
@@ -4588,3 +4578,18 @@ msgstr "Máy chưa lên xong Linux Mint 27"
 #: usr/lib/python3/dist-packages/caramos_ota/cli.py
 msgid "Linux Mint's own tool began to move this computer to Mint 27 and has not finished, so CaramOS does not update here for now. To go back, open Timeshift and restore a snapshot from before the upgrade. If there is none, write to us in Feedback & Help."
 msgstr "Công cụ của Linux Mint đã bắt đầu đưa máy này lên Mint 27 nhưng chưa xong, nên CaramOS tạm dừng cập nhật ở đây. Muốn quay lại như trước, bạn mở Timeshift rồi khôi phục bản sao lưu có từ trước lúc nâng cấp. Nếu không có bản sao lưu nào, bạn nhắn bọn mình qua Góp ý & hỗ trợ nhé."
+
+#: usr/lib/python3/dist-packages/caramos_ota/cli.py
+#, python-format
+msgid "CaramOS %s waits."
+msgstr "Máy này chưa lên CaramOS %s."
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+msgid "Another program on this computer is only partly installed, so this update cannot install yet. The background system update usually finishes it, and the next check tries again."
+msgstr "Trên máy còn phần mềm khác đang cài dở nên bản này chưa cài được. Thường thì lần cập nhật hệ thống chạy ngầm tới đây sẽ sửa xong, rồi lần kiểm tra sau máy thử lại."
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+#, python-format
+msgid "To finish it now: %s."
+msgstr "Muốn sửa ngay: %s."

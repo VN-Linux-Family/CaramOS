@@ -147,6 +147,9 @@ def prepare(step: Any, *, manual: bool = False) -> Readiness:
     try:
         return _prepare(step, manual)
     except handover.HandoverError as error:
+        if others_half_installed():
+            log_warn(f"Handover waits, other packages are not fully installed: {error}")
+            return Readiness(False, auto_update.HALF_INSTALLED, str(error))
         log_error(f"Handover: {error}")
         return Readiness(False, error=str(error))
     except _NotYet as wait:
@@ -160,6 +163,20 @@ def prepare(step: Any, *, manual: bool = False) -> Readiness:
             return Readiness(False, auto_update.DISK, f"{_full_drive(error)} 50")
         log_error(f"Handover: preparing it failed: {type(error).__name__}: {error}")
         return Readiness(False, error=f"{type(error).__name__}: {error}")
+
+
+def others_half_installed() -> bool:
+    """Whether other packages stand half installed (the power went during the system's update): apt installs nothing at
+    all then. As a failure of the step that would end the handover for this release, and the next system update repairs
+    them: the next check asks again. Not once the handover has begun. Never raises."""
+
+    try:
+        from . import unfinished
+
+        return not handover.begun(ROOT) and not unfinished.dependencies()[0]
+    except Exception as error:  # noqa: BLE001 - then it is the error that it was
+        log_warn(f"Handover: cannot tell whether other packages are half installed ({error or type(error).__name__})")
+        return False
 
 
 def _full_drive(error: OSError) -> str:

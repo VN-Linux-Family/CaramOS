@@ -606,6 +606,13 @@ class LoginChoiceTests(unittest.TestCase):
                 self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(reason)))
         self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(outcome=system.FAILED)))
 
+    def test_another_half_installed_program(self) -> None:
+        """The next system update repairs it as a rule. When it does not, the person is told after three days."""
+
+        self.assertIn(system.HALF_INSTALLED, notifier.TRIES_AGAIN_BY_ITSELF)
+        self.assertIn("only partly installed", ui.waiting_text(system.HALF_INSTALLED, "E: Unmet dependencies"))
+        self.assertNotIn("Unmet", ui.waiting_text(system.HALF_INSTALLED, "E: Unmet dependencies"))
+
     def test_every_reason_is_sorted(self) -> None:
         needs_user = set(system.REASONS) - notifier.TRIES_AGAIN_BY_ITSELF - notifier.WAITS_ITS_TURN
         self.assertEqual({system.LIVE, system.OVERLAY, system.DISK, system.FAILED_BEFORE, system.GAVE_UP,

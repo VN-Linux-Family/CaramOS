@@ -67,6 +67,8 @@ class SentenceTests(unittest.TestCase):
         pairs = [("held", "caramos-artwork caramos-settings-common"), ("held", "x; reboot"), ("disk", "/ 900"),
                  ("disk", "/boot 40"), ("disk", "/boot read-only"), ("nonsense", "")]
         two, no_names, space, boot, read_only, unknown = self.sentences("en", pairs)
+        for language in ("en", "vi"):
+            self.assertIn("sudo apt --fix-broken install", self.sentences(language, [("half-installed", "")])[0])
         self.assertIn("sudo apt-mark unhold caramos-artwork caramos-settings-common", two)
         self.assertNotIn("reboot", no_names)
         self.assertIn("900 MB", space)
@@ -91,6 +93,7 @@ class SentenceTests(unittest.TestCase):
                 said = self.said(language, code)
                 self.assertEqual(3, len(said), said)
                 for line, word in zip(said, words, strict=True):
+                    self.assertNotIn("rollout", line, "a sentence, not a code")
                     self.assertIn("1.7.0.2", line)
                     self.assertIn(word, line)
                 self.assertNotIn(words[0], said[1])

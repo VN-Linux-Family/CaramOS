@@ -1626,7 +1626,7 @@ class CliTests(unittest.TestCase):
         constants = (auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE, auto_update.NOT_PUBLISHED,
                      auto_update.NOT_DOWNLOADED, auto_update.PPA_DISABLED, auto_update.HELD)
         self.assertEqual(codes, constants)
-        for code in (*codes, "boot-fat"):
+        for code in (*codes, "boot-fat", "half-installed"):
             self.assertIn(code, auto_update.REASONS)
         self.assertEqual(len(auto_update.REASONS), len(set(auto_update.REASONS)))
         self.assertFalse(auto_update.RETRY & set(codes))
@@ -1646,7 +1646,7 @@ class CliTests(unittest.TestCase):
         log_error.assert_not_called()
         said = " ".join(str(call.args[0]) for call in printed.call_args_list)
         # The reason, not a promise: a held package or a switched-off source waits for the person (plan 4b, Task 8).
-        self.assertIn("Part of this update waits: held.", said)
+        self.assertIn("Part of this update waits. Some software is held at its old version", said)
         self.assertNotIn("tries again by itself", said)
         self.assertNotIn("Update complete", said)
         with mock.patch.object(cli, "current_lock_fd", return_value=9), \

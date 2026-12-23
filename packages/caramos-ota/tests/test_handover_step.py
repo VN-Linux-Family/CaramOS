@@ -1260,7 +1260,7 @@ class WaitTests(StepTestCase):
 
         computer = self.prepared()
         computer.foreign_broken = True
-        self.assert_waits(computer, "not-downloaded", at_start=True)
+        self.assert_waits(computer, "half-installed", at_start=True)
         self.assertIn("accountsservice", computer.transaction()["pending"][0]["detail"])
         computer.foreign_broken = False
         self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
@@ -1275,10 +1275,15 @@ class WaitTests(StepTestCase):
         computer.foreign_broken = True
         computer.automatic()
         last = json.loads((computer.state / "state.json").read_text(encoding="utf-8"))["auto_update"]
-        self.assertEqual(("skipped", "not-downloaded"), (last["outcome"], last["reason"]), computer.log())
+        self.assertEqual(("skipped", "half-installed"), (last["outcome"], last["reason"]), computer.log())
         self.assertFalse(last.get("step_failed"))
         self.assertEqual([HOTFIX], computer.ledger())
         self.assertFalse(computer.begun)
+        # From now on the step is alone in the plan, and says the same.
+        self.assertEqual(EXIT_OK, computer.automatic(), computer.output + computer.log())
+        last = json.loads((computer.state / "state.json").read_text(encoding="utf-8"))["auto_update"]
+        self.assertEqual(("skipped", "half-installed"), (last["outcome"], last["reason"]), computer.log())
+        self.assertIn("accountsservice", last["detail"])
         computer.foreign_broken = False
         self.assertEqual(EXIT_OK, computer.automatic(), computer.output + computer.log())
         self.assert_done(computer)

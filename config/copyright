@@ -14,8 +14,8 @@ Files: icons-app/caramos-logo.png
        screenshots/caramos-logo.png
 Copyright: 2026 Vietnam Linux Family
 License: GPL-3+
-Comment: The CaramOS logo (assets/Logo/CaramOS_only_icon.svg). Both files were first committed on 2026-06-26 by MrD,
- in commit 35d3a2b8.
+Comment: The CaramOS logo, both copies of assets/CaramOS_logo.png (first committed on 2026-02-25 in 03903ed9). They
+ were first committed here on 2026-06-26 by MrD, in commit 35d3a2b8.
 
 Files: icons-app/fcitx-lotus-README.svg
 Copyright: 2022 CSSlayer <wengxt@gmail.com>

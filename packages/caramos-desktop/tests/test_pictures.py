@@ -104,7 +104,7 @@ PICTURE_REF_RE = re.compile(r"""(?:src\s*=\s*["']|url\(\s*["']?)([^"')\s]+)""")
 
 def files_fields(text: str) -> list[list[str]]:
     """The patterns of each Files: field of a DEP-5 text, in order."""
-    return [field.split() for field in re.findall(r"^Files:(.*(?:\n[ \t].*)*)", text, re.MULTILINE)]
+    return [field.split() for field in re.findall(r"^Files:(.*(?:\n[ \t].*)*)", text, re.MULTILINE | re.IGNORECASE)]
 
 
 def stanza_problems(folder: Path, copyright_file: Path, wildcards: bool) -> list[str]:
@@ -166,8 +166,8 @@ def glob_regex(pattern: str) -> re.Pattern[str]:
 def stanza_of(text: str, path: str) -> str | None:
     """The pattern of a DEP-5 text that decides about path: the last one that matches (its * crosses a /)."""
     found = None
-    for field in re.findall(r"^Files:(.*(?:\n[ \t].*)*)", text, re.MULTILINE):
-        for pattern in field.split():
+    for patterns in files_fields(text):
+        for pattern in patterns:
             regex = "".join({"*": ".*", "?": "."}.get(char, re.escape(char)) for char in pattern)
             if re.fullmatch(regex, path, re.DOTALL):
                 found = pattern

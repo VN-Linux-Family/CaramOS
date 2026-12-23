@@ -76,7 +76,7 @@ def selection():
 
 
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
+    if len(sys.argv) != 2 or sys.argv[1].startswith('-'):
         sys.exit(__doc__)
     background(Path(sys.argv[1]))
     selection()

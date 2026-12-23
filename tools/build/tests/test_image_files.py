@@ -33,6 +33,18 @@ def hook(number: str) -> str:
 
 
 class HookTests(unittest.TestCase):
+    def test_hooks_only_do_image_work(self) -> None:
+        # What CaramOS is comes from its packages, also on a computer that is updated or converted. A hook is for the live
+        # medium and the installer only.
+        self.assertEqual([path.name.partition("-")[0] for path in sorted(HOOKS.iterdir())], ["0100", "0200", "0250", "0900"])
+        for path in sorted(HOOKS.iterdir()):
+            text = path.read_text(encoding="utf-8")
+            for word in ("wget", "curl", "apt-get", "dpkg ", "os-release", "lsb-release", "linuxmint/info",
+                         "caramos-release", "migrations.json", "caramos-customized"):
+                self.assertNotIn(word, text, path.name)
+            self.assertRegex(text, r"(?m)^set -e$", path.name)
+        self.assertNotRegex(hook("0900"), r"(update-initramfs|lsinitramfs)[^\n]*\|\|\s*true")
+
     def run_boot_hook(self, *listed: str, status: int = 0) -> subprocess.CompletedProcess[str]:
         """Hook 0900 where each initramfs has the files LISTED for it."""
         with tempfile.TemporaryDirectory(prefix="caramos-boot-") as temporary:
@@ -314,7 +326,7 @@ class CustomizeTests(ScriptTests):
         self.assertFalse(self.marker())
 
     def test_every_apt_call_is_chroot_apt(self) -> None:
-        for path in (REPO / "scripts/packages.sh", REPO / "scripts/customize.sh"):
+        for path in (REPO / "scripts/packages.sh", REPO / "scripts/customize.sh", *HOOKS.iterdir()):
             for line in code(path).splitlines():
                 rest = re.sub(r'chroot_apt (apt-get|apt-mark|dpkg)\b|"\$tool" != apt-get|"[^"]*"', "", line)
                 self.assertNotRegex(rest, r"apt-get|apt-mark|dpkg --configure|force-conf", path.name)

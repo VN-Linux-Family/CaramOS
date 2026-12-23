@@ -145,8 +145,8 @@ Lỗi còn nguyên cả khi ổ đã có chỗ trống lại, cả khi bấm t�
 - **Đề xuất:** chạy các dịch vụ root với `PYTHONDONTWRITEBYTECODE=1` (helper pkexec và các lệnh `python3 -I -m` của postinst thì thêm `-B`). Hoặc dịch sẵn các module một lần trong postinst (`py3compile -p caramos-ota`) và giữ bước dọn của prerm. Cách nào cũng nên kèm một test: có một file `.pyc` cụt cạnh `leftovers.py` thì `caramos-ota-update` vẫn phải chạy được.
 - **Đã sửa:** không chương trình nào của caramos-ota chạy bằng root còn ghi `.pyc`: `caramos-ota`, `caramos-ota-update`, các helper gọi qua pkexec, `engine.py system` và các lệnh `python3` trong script của gói. Ngoài ra `caramos-ota` và `caramos-ota-update` xóa mọi `__pycache__` của gói trước khi nạp module đầu tiên, nên máy đã có file cụt cũng tự qua được.
   - Không đặt biến môi trường trong unit, vì `python3 -I` bỏ qua `PYTHONDONTWRITEBYTECODE`, và người chạy bằng `sudo` không đi qua unit. Không dùng `py3compile` lúc cài, vì nó ghi file theo đúng cách bị lỗi ở trên.
-  - Cái giá: mỗi lần chạy, Python dịch lại mã nguồn, thêm 9 tới 40 mili giây trên máy laptop.
-  - Các gói khác: chương trình root của caramos-desktop và caramos-convert vốn đã chạy với `-B`. **caramos-business còn lỗi này** (`caramos-business-helper`, `caramos-business-server`); gói đó phát hành riêng nên không sửa ở đây.
+  - Cái giá: mỗi lần chạy, Python dịch lại mã nguồn. Đo trên máy i9: phần chạy trước khi màn hình nền hiện ra thêm khoảng 10 mili giây, cửa sổ Trung tâm cập nhật và Driver Check thêm khoảng 30, lệnh `caramos-ota` thêm 46 tới 61.
+  - Các gói khác: chương trình root của caramos-desktop và caramos-convert vốn đã chạy với `-B`. caramos-business (`caramos-business-helper`, `caramos-business-server`) hết lỗi này từ bản 0.4.3.
   - **Còn một giới hạn:** máy ở 1.6.0 trở về trước mà đã có sẵn file cụt thì có thể không tự nhận được 1.7.0, vì bản cũ hỏng ngay lúc bắt đầu kiểm tra. `sudo apt update && sudo apt upgrade` đưa caramos-ota lên bản mới, sau đó máy tự chạy tiếp.
 
 ### F6 (nhẹ): trên ổ đầy, bước cập nhật lúc khởi động kết thúc bằng traceback của Python

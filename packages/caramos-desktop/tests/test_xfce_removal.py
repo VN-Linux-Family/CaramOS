@@ -472,13 +472,15 @@ class OpenSessionTests(RemovalCase):
         self.purge()
         argv, _ = self.started_with()
         self.assertNotIn("RemainAfterExit=yes", argv)
-        asked = self.tmp / "pgrep.log"
-        self.stub("pgrep", f'echo "$*" >> {asked}\n[ "$(wc -l < {asked})" -lt 3 ]\n')
-        self.stub("sleep", "exit 0\n")
-        waited = subprocess.run(argv[argv.index("sh"):], check=False, capture_output=True, timeout=60,
-                                env={"PATH": f"{self.bin}:{os.environ['PATH']}"})
-        self.assertEqual((waited.returncode, waited.stdout + waited.stderr), (0, b""))
-        self.assertEqual(asked.read_text(encoding="utf-8").splitlines(), ["-u 1001 -x xfce4-session"] * 3)
+        # Of pidwait, not of a question every second: after a logout with automatic login the next session is there within
+        # a second. It waits for the processes it found, and ends with 1 when there is none.
+        asked = self.tmp / "pidwait.log"
+        for status in (0, 1):
+            self.stub("pidwait", f'echo "$*" >> {asked}\nexit {status}\n')
+            waited = subprocess.run(argv[argv.index("sh"):], check=False, capture_output=True, timeout=60,
+                                    env={"PATH": f"{self.bin}:{os.environ['PATH']}"})
+            self.assertEqual((waited.returncode, waited.stdout + waited.stderr), (0, b""))
+        self.assertEqual(asked.read_text(encoding="utf-8").splitlines(), ["-u 1001 -x xfce4-session"] * 2)
 
     def test_the_xfconfd_of_the_session_ends_first(self) -> None:
         """What it still has to write is set aside with the rest, and one that has read the files of before goes as well,

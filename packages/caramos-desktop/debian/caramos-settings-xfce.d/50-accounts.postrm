@@ -187,7 +187,7 @@ PROGRAM
                 --setenv="CARAMOS_XFCONF=$xfconf" --setenv="CARAMOS_CONFIG=$config" \
                 --setenv="CARAMOS_DPKG=$DPKG_ADMINDIR" --setenv=CARAMOS_WHEN=later \
                 -p Before=dbus.service -p 'ExecStopPost=-sh -c ${CARAMOS_PROGRAM}' \
-                sh -c "while pgrep -u $uid -x xfce4-session > /dev/null; do sleep 1; done" < /dev/null > /dev/null 2>&1 ||
+                sh -c "pidwait -u $uid -x xfce4-session > /dev/null || :" < /dev/null > /dev/null 2>&1 ||
                 caramos_log "xfce: $name is logged in, and nothing could be set up to do the same again when that session ends"
         fi
     done || true

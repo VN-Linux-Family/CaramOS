@@ -396,7 +396,11 @@ class PutBackTests(SetAsideCase):
         file.rename(file.with_name("xfce4-panel.xml.caramos-removed.1"))
         self.assertTrue(self.xfce.put_back_set_aside())
         self.assertEqual(self.text(f"{CHANNELS}/xfce4-panel.xml"), self.LOOK + "<!-- at the logout -->\n")
-        self.assertFalse(self.xfce.put_back_set_aside())  # the one before stays where it is
+        # The one before stays where it is, also when Mint's bars are there again one day.
+        self.assertFalse(self.xfce.set_aside_at_removal())
+        file.unlink()
+        self.assertFalse(self.xfce.put_back_set_aside())
+        self.assertTrue(file.with_name("xfce4-panel.xml.caramos-removed").exists())
 
     def test_what_a_person_has_picked_since_stays(self) -> None:
         self.purged()

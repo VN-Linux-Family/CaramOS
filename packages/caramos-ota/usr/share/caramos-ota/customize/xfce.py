@@ -1898,6 +1898,7 @@ def put_back_set_aside():
         if aside(css) and not os.path.lexists(css):
             aside(css).replace(css)
     aside(panel).replace(panel)  # the last one: it is what says that there is something to put back
+    os.utime(config_home() / "caramos/look/active.json")  # a second copy, from the logout before, is not asked for later
     return True
 
 

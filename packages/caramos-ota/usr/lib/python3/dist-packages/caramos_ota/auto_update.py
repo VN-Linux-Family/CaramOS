@@ -37,9 +37,12 @@ When it waits (skip_reason)
     run() lets it put everything on the disk (handover_download.prepare), after the conditions above, except that a
     full disk is asked again once the step has made room. A step that waits or has an error does not hold the other
     changes. When it is the only one left, its reason is recorded and nothing runs, or its error is told, once per
-    release. After its installation has begun (handover.begun), nothing else of the plan runs before its end, and a
-    failure does not keep the next check from trying it again. With automatic updates off nothing is fetched; a step
-    that waits for its turn is recorded at every check (record_turn), so that the login does not offer it yet.
+    release, and each check asks it again: a mirror or the network may only have failed for a moment. When the step
+    itself failed in an update, this release does not try it again by itself (failed_before). After its installation
+    has begun (handover.begun), nothing else of the plan runs before its end, and a failure does not keep the next
+    check from trying it again. With automatic updates off nothing is fetched; a step that waits for its turn is
+    recorded at every check (record_turn), so that the login does not offer it yet. On a computer that runs on
+    packages already the step does nothing, and the update goes as one without it.
 
 Open desktops
     A migration that would change what someone sees on an open desktop (the panel rebuilt, the wallpaper, Fcitx
@@ -77,7 +80,7 @@ Telling the users
 
 from __future__ import annotations
 
-import copy
+import dataclasses
 import fcntl
 import json
 import os
@@ -498,11 +501,15 @@ def changes_open_desktops(plan, desktop: str | None = None) -> list[str]:
             if applies_here(item, desktop) and item.unattended != ANYTIME]
 
 
+def _release(update: dict[str, Any]) -> str | None:
+    return update.get("release") or update.get("to_version")
+
+
 def update_key(update: dict[str, Any] | None) -> str:
     """One update, whatever check found it: the version it brings and its migrations."""
 
     update = update or {}
-    release = update.get("release") or update.get("to_version") or "?"
+    release = _release(update) or "?"
     return f"{release}:{','.join(str(item) for item in update.get('migration_ids') or [])}"
 
 
@@ -523,20 +530,24 @@ def wait_for_apt(seconds: int = APT_WAIT_SECONDS, busy: Callable[[], bool] | Non
 def failed_before(update: dict[str, Any], plan, state: dict[str, Any], step: Any = None) -> bool:
     """The last automatic try of this update failed.
 
-    An update of which only the handover's step is left has failed once its release has: the try that failed had the
-    changes beside it in its key, and they have installed since. That holds for the whole release, also after the
-    checks in between that only recorded FAILED_BEFORE: its error is told once."""
+    When only the handover's step is left, only a failure of the step itself counts (record's step_failed), and it
+    counts for the whole release: the try in which it failed can have had other changes in its key, which have
+    installed since. A failure of another change, of the network or of the preparation does not end the handover."""
 
     last = state.get(STATUS_KEY)
     if not isinstance(last, dict):
         return False
-    if last.get("outcome") == FAILED and last.get("update") == update_key(update):
-        return True
-    if step is None or any(item is not step for item in plan.migrations):
-        return False
-    failed = last.get("outcome") == FAILED or \
-        (last.get("outcome") == SKIPPED and last.get("reason") == FAILED_BEFORE)
-    return failed and last.get("release") == (update.get("release") or update.get("to_version"))
+    if step is not None and all(item is step for item in plan.migrations):
+        return last.get("step_failed") is True and last.get("release") == _release(update)
+    return last.get("outcome") == FAILED and last.get("update") == update_key(update)
+
+
+def has_failed(last: dict[str, Any]) -> bool:
+    """A record of the last automatic try (state[STATUS_KEY]) says that this update, or the handover's step in it,
+    failed: a run by hand that gets past it settles that (cli.offer_what_is_left)."""
+
+    return (last.get("outcome") == FAILED or last.get("step_failed") is True
+            or (last.get("outcome") == SKIPPED and last.get("reason") == FAILED_BEFORE))
 
 
 def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start: bool = False,
@@ -578,17 +589,25 @@ def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start
 # The try -----------------------------------------------------------------------------------------
 
 
-def record(outcome: str, update: dict[str, Any], reason: str = "", detail: str = "") -> None:
+def record(outcome: str, update: dict[str, Any], reason: str = "", detail: str = "", *,
+           step_failed: bool | None = None) -> None:
     """The last automatic try in state.json: the Update Center says why an update waited.
 
     detail: what it words the reason with, in the forms of caramos_ota.handover ("/ 740", "/boot read-only", the names
-    of held packages). It stays on this computer: the daily count sends the reason only (caramos_ota.stats)."""
+    of held packages). It stays on this computer: the daily count sends the reason only (caramos_ota.stats).
+
+    step_failed: whether the handover's step itself has failed in this release (failed_before). None: as the record
+    before this one says for the same release, so that a check in between does not forget it."""
 
     from .state import load_state, save_state
 
     state = load_state()
+    release = _release(update)
+    if step_failed is None:
+        last = state.get(STATUS_KEY)
+        step_failed = isinstance(last, dict) and last.get("release") == release and last.get("step_failed") is True
     state[STATUS_KEY] = {"at": now_iso(), "outcome": outcome, "reason": reason, "update": update_key(update),
-                         "release": update.get("release") or update.get("to_version"), "detail": detail}
+                         "release": release, "detail": detail, "step_failed": step_failed}
     save_state(state)
 
 
@@ -596,6 +615,14 @@ def recorded_detail(reason: str) -> str:
     """The detail that record() keeps for a reason of skip_reason(): the drive and the MiB that it lacks now."""
 
     return diskspace_detail(low_disk()) if reason == DISK else ""
+
+
+def _newest_transaction(state: Any) -> dict[str, Any]:
+    """The newest transaction of the migration runner in state.json; {} without one."""
+
+    transactions = state.get("transactions") if isinstance(state, dict) else None
+    newest = transactions[-1] if isinstance(transactions, list) and transactions else None
+    return newest if isinstance(newest, dict) else {}
 
 
 def pending_reason() -> str:
@@ -611,9 +638,7 @@ def pending_wait(state: dict[str, Any]) -> tuple[str, str]:
     """(reason, detail) of pending_reason() from a state already read: the Update Center reads state.json itself (its
     user may not write it) and words the reason with the detail. ("", "") without a reason in REASONS."""
 
-    transactions = state.get("transactions") if isinstance(state, dict) else None
-    newest = transactions[-1] if isinstance(transactions, list) and transactions else None
-    waiting = newest.get("pending") if isinstance(newest, dict) else None
+    waiting = _newest_transaction(state).get("pending")
     first = waiting[0] if isinstance(waiting, list) and waiting else None
     reason = first.get("reason") if isinstance(first, dict) else None
     if reason not in REASONS:
@@ -911,10 +936,13 @@ def _result(outcome: str, code: int, output: str, update: dict[str, Any], plan, 
 def install(update: dict[str, Any], plan, release_info, *, at_start: bool = False) -> int:
     """Install the waiting update (run(), boot_run()): the result for the users, the try in state.json."""
 
+    from .state import load_state
+
     who = "Update at start-up" if at_start else "Automatic update"
     log_info(f"{who}: installing CaramOS {update.get('release')} "
              f"({len(plan.migrations)} change(s), from {release_info.version})")
     record(RUNNING, update)
+    transaction_before = _newest_transaction(load_state()).get("id")
     restart_before = reboot_marker()
     started_at = now_iso()
     language = system_language()
@@ -952,10 +980,8 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
     if code == EXIT_PENDING:
         # The other steps ran and one waits: neither a failure nor a finished update. The try is recorded for what
         # state.json offers now (the engine detected it again), so that the Update Center finds why it waits.
-        from .state import load_state
-
         reason, detail = pending_wait(load_state())
-        record(SKIPPED, _offered_now() or update, reason, detail)
+        record(SKIPPED, _offered_now() or update, reason, detail, step_failed=False)
         clear_boot_flag()
         retry = reason in RETRY and not at_start
         log_info(f"{who} to {update.get('release')}: part of it waits ({reason or 'no reason known'}); "
@@ -980,10 +1006,9 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
     outcome = DONE if code == 0 else FAILED
     result = _result(outcome, code, output, update, plan, release_info, started_at,
                      restart=restart_after is not None and restart_after != restart_before)
-    # A handover that has begun is tried at every check: its failure is told once per release.
-    if not (outcome == FAILED and _handover_step(plan)[1] and _told_already(result)):
-        write_result(result)
-    record(outcome, update)
+    failure = _handover_failure(plan, transaction_before) if outcome == FAILED else ""
+    _tell(result, failure)
+    record(outcome, update, step_failed=True if failure == STEP_ITSELF else None)
     # Installed or failed: no start has anything left to try (a failure waits for the Update Center).
     clear_boot_flag()
     if outcome == DONE:
@@ -999,15 +1024,26 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
 # The handover's step in an update ----------------------------------------------------------------
 
 
+# Whose failure a result tells (result["handover"]); a result without it is of another change.
+STEP_ITSELF = "step"
+PASSING = "passing"   # the preparation, APT or the PPA: the next check tries again
+
+
 def _handover_step(plan) -> tuple[Any, bool]:
-    """(the handover's step in the plan or None, whether its installation has begun on this computer). Its modules are
-    imported here: when they cannot be, the update goes as one without the step, and the step asks for itself in it."""
+    """(the handover's step in the plan or None, whether its installation has begun on this computer). None too where
+    the step has nothing to do: on a computer that runs on packages already the runner only records it as done. The
+    modules are imported here: when they cannot be, the update goes as one without the step, and the step asks for
+    itself in it."""
 
     try:
+        from caramos_ota_update.desktop import superseded_here
+
         from . import handover, handover_download   # noqa: F401 - run() needs the second one
 
         step = handover.step_in(plan)
-        return step, step is not None and handover.begun()
+        if step is None or superseded_here(step):
+            return None, False
+        return step, handover.begun()
     except Exception as error:   # noqa: BLE001 - a broken module never stops the other changes
         log_warn(f"Automatic update: the handover cannot be asked ({type(error).__name__}: {error})")
         return None, False
@@ -1016,16 +1052,38 @@ def _handover_step(plan) -> tuple[Any, bool]:
 def without(plan, step):
     """The plan without that migration."""
 
-    others = copy.copy(plan)
-    vars(others)["migrations"] = [item for item in plan.migrations if item is not step]   # a frozen dataclass
-    return others
+    return dataclasses.replace(plan, migrations=[item for item in plan.migrations if item is not step])
 
 
-def _told_already(result: dict[str, Any]) -> bool:
-    """The last result that the users were told is a failure of the same release."""
+def _handover_failure(plan, transaction_before: Any) -> str:
+    """Whose failure a failed update of this plan was: STEP_ITSELF when the runner stopped at the handover's step in a
+    transaction newer than `transaction_before` (an id), PASSING when it was another one and only the step was left, or
+    its installation has begun; "" when it has nothing to do with the handover."""
 
-    told = read_result()
-    return told is not None and told.get("outcome") == FAILED and told.get("to_version") == result["to_version"]
+    from .state import load_state
+
+    step, begun = _handover_step(plan)
+    if step is None:
+        return ""
+    newest = _newest_transaction(load_state())
+    if (newest.get("id") != transaction_before and newest.get("status") == "failed"
+            and newest.get("current_migration") == step.migration_id):
+        return STEP_ITSELF
+    return PASSING if begun or not without(plan, step).migrations else ""
+
+
+def _tell(result: dict[str, Any], failure: str = "") -> None:
+    """Write the result for the users. A failure of the handover (_handover_failure) can come back at every check, so
+    it is told once per release: not when the last result told the same of this release, nor a passing one after a
+    failure of the step itself. The other way round it is told: that page has another log."""
+
+    if failure:
+        result["handover"] = failure
+        told = read_result()
+        if (told is not None and told.get("to_version") == result["to_version"]
+                and told.get("handover") in (failure, STEP_ITSELF)):
+            return
+    write_result(result)
 
 
 def _step_waits(update: dict[str, Any], reason: str, detail: str) -> int:
@@ -1041,12 +1099,11 @@ def _step_waits(update: dict[str, Any], reason: str, detail: str) -> int:
 
 
 def _step_failed(update: dict[str, Any], plan, release_info, error: str) -> int:
-    """Only the handover's step is left, or may run, and this computer cannot do it: the users are told as after an
-    update that failed, once per release, and no start is used up for it."""
+    """Only the handover's step is left, or may run, and preparing it had an error: the users are told as after an
+    update that failed, once per release, and no start is used up for it. The next check asks again."""
 
     result = _result(FAILED, EXIT_ERROR, error, update, plan, release_info, now_iso(), restart=False)
-    if not _told_already(result):
-        write_result(result)
+    _tell(result, PASSING)
     record(FAILED, update)
     clear_boot_flag()
     log_error(f"Automatic update to {result['to_version']} failed before it began: {error}")
@@ -1059,8 +1116,9 @@ def record_turn() -> None:
     login offers the update as every other.
 
     Called by all that writes last_check: the automatic update after the daily check, `caramos-ota --check` itself,
-    which the Update Center runs when somebody opens it, and an update by hand of which a part waits. Each writes a new `at`, also when nothing has changed: the login trusts the
-    record only while no later check has left it as it was (caramos_ota_notifier.auto_update). Never raises."""
+    which the Update Center runs when somebody opens it, and an update by hand of which a part waits. Each writes a
+    new `at`, also when nothing has changed: the login trusts the record only while no later check has left it as it
+    was (caramos_ota_notifier.auto_update). Never raises."""
 
     if is_enabled():
         return

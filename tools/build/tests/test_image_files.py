@@ -32,6 +32,25 @@ def hook(number: str) -> str:
     return path.read_text(encoding="utf-8")
 
 
+class HookTests(unittest.TestCase):
+    def run_boot_hook(self, *listed: str, status: int = 0) -> subprocess.CompletedProcess[str]:
+        """Hook 0900 where each initramfs has the files LISTED for it."""
+        with tempfile.TemporaryDirectory(prefix="caramos-boot-") as temporary:
+            for number, names in enumerate(listed):
+                (Path(temporary) / f"initrd.img-6.{number}").write_text(names, encoding="utf-8")
+            tools = f"update-initramfs() {{ return {status}; }}\nlsinitramfs() {{ cat \"$1\"; }}\n"
+            return subprocess.run(["bash", "-c", tools + hook("0900").replace("/boot/", f"{temporary}/")], text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, check=False)
+
+    def test_live_system_starts_with_the_boot_screen(self) -> None:
+        there = "usr/share/plymouth/themes/caramos-khe/caramos-khe.plymouth\n"
+        self.assertEqual(self.run_boot_hook(there, there).returncode, 0)
+        for listed, status in ((["usr/share/plymouth/themes/mint-logo/mint-logo.plymouth\n"], 0), ([there, ""], 0), ([], 0),
+                               ([there], 1)):
+            with self.subTest(listed=listed, status=status):
+                self.assertNotEqual(self.run_boot_hook(*listed, status=status).returncode, 0)
+
+
 class InstallerHookTests(unittest.TestCase):
     """Hooks 0200 and 0250 on the installer of Mint, in a folder of its own."""
 

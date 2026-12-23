@@ -10,6 +10,7 @@ dpkg as well, by hand.
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import multiprocessing
 import os
@@ -46,7 +47,15 @@ CONFFILE_QUESTION = "What would you like to do about it"
 KEPT = "adopt: kept user file"
 MENU = "xfce4-whiskermenu-plugin"      # the Start menu's plugin of Xfce, Ubuntu's own package
 
+DIST = ".dpkg-dist"
 WORLD: World | None = None
+
+
+def past_a_note(renames: list[tuple[str, str]], at: int) -> int:
+    """The place of a cut, before dpkg's rename number `at`: one later when the rename before it lays a configuration
+    file beside the old one, which dpkg has not noted then (test_a_second_cut_before_dpkg_notes_a_file)."""
+
+    return at + 1 if at > 1 and renames[at - 2][1].endswith(DIST) else at
 
 
 def world() -> World:
@@ -413,7 +422,7 @@ class CutTests(Case):
         self.assert_handed_over(root, root.run(start, NIGHT, cut=RECORD))
         seen = set()
         for call, (_words, renames) in enumerate(record(root).calls, 1):
-            for at in sorted({1, len(renames) // 2, len(renames)} - {0}):
+            for at in sorted({past_a_note(renames, at) for at in (1, len(renames) // 2, len(renames))} - {0}):
                 with self.subTest(call=call, rename=at):
                     root = self.cut_computer(cut)
                     self.assertEqual(-9, root.run(start, NIGHT, cut=Cut.dpkg("", call, at)).code)
@@ -427,6 +436,27 @@ class CutTests(Case):
                     # The note of that repair goes with the handover's record.
                     self.assertEqual("", differences(WANTED["at a start"], system(root)), ran.end)
         self.assertIn(True, seen)
+
+    def test_a_second_cut_before_dpkg_notes_a_file(self) -> None:
+        """The power goes right after dpkg has laid the package's version of a configuration file next to the old one, and
+        before it has noted that. The old file stays in use, with the new one beside it. dpkg has the old one on record
+        as nobody's change, so the package's next version takes its place."""
+
+        cut, _after_common = self.cut_after_common()
+        root = self.cut_computer(cut)
+        self.assert_handed_over(root, root.run(start, NIGHT, cut=RECORD))
+        renames = record(root).calls[0][1]
+        at, beside = next((number + 1, to) for number, (_from, to) in enumerate(renames, 1) if to.endswith(DIST))
+        self.assertEqual(at + 1, past_a_note(renames, at))
+        root = self.cut_computer(cut)
+        self.assertEqual(-9, root.run(start, NIGHT, cut=Cut.dpkg("", 1, at)).code)
+        ran = root.run(start, NIGHT)
+        self.assert_handed_over(root, ran)
+        self.assertEqual([], root.missing_at_login, ran.end)
+        self.assertTrue(root.there(beside), ran.end)
+        path = beside.removesuffix(DIST)
+        content = (root.base / path.lstrip("/")).read_bytes()
+        self.assertIn(f"{path} {hashlib.md5(content).hexdigest()}", system(root)["conffiles"])
 
     def test_a_file_that_the_repair_needs(self) -> None:
         """The power goes in the unpack of caramos-settings-common, and the file of a package is damaged on the disk

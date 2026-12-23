@@ -36,7 +36,7 @@ Cả hai tự lên 1.6.0.1, rồi 1.7.0, rồi bàn giao sang gói, chỉ bằng
 | TC-REG-07 | X-160 | đạt | Chuột phải trên desktop, "Mới" > "Thư mục", gõ tên, thư mục hiện trên desktop |
 | TC-REG-08 | C-160, X-160 | đạt | In qua mạng tới một máy in giả: bản in tới nơi, hàng đợi trống. "Hàng đợi in" mở được, thấy bản in đang giữ và in tiếp khi thả ra |
 | TC-REG-09 | C-160, X-160 | đạt | Chưa có bộ văn phòng: hiện cửa sổ "Máy chưa có ứng dụng mở được tệp này" với nút mở App Center. Có LibreOffice: file .docx mở bằng Writer, .xlsx mở bằng Calc, đúng nội dung |
-| TC-REG-10 | C-160, X-160 | đạt | Tài khoản không chỉnh gì, để yên. Cinnamon: đồng hồ hiện sau 15 phút, tới phút 26 thì phải gõ mật khẩu. Xfce: tới phút 31 thì hiện màn đăng nhập với tên người dùng. Gõ mật khẩu là về đúng phiên cũ, cửa sổ còn nguyên |
+| TC-REG-10 | C-160, X-160 | Cinnamon đạt, Xfce phải đo lại | Tài khoản không chỉnh gì, để yên. Cinnamon: đồng hồ hiện sau 15 phút, tới phút 26 thì phải gõ mật khẩu. Xfce: tới phút 31 thì hiện màn đăng nhập với tên người dùng, nhưng không ai xem lúc giữa. Đo từng nửa phút ở giai đoạn 2 thì màn hình tối sau 10 phút và khóa sau 25 phút, sớm hơn 5 phút; đã sửa ở 72a91f031. Gõ mật khẩu là về đúng phiên cũ, cửa sổ còn nguyên |
 | TC-REG-11 | C-160, X-160 | đạt | 35% và 80%, khởi động lại sau mỗi lần: đúng mức đã đặt, không tắt tiếng |
 | TC-REG-16 | C-160 | đạt | Hiệu ứng chuyển vùng làm việc và hiệu ứng lúc khởi động đã tắt |
 | TC-REG-17 | C-160 | đạt | "Mới" > "Thư mục" có trên desktop và trong Nemo. Chữ dưới icon có viền tối, đọc được trên hình nền trắng |
@@ -55,7 +55,7 @@ Cả hai tự lên 1.6.0.1, rồi 1.7.0, rồi bàn giao sang gói, chỉ bằng
 
 ## Điều nhận thấy, không phải lỗi của bàn giao
 
-- Xfce tắt màn hình sau 10 phút, không phải 15 phút như CaramOS đặt: `dpms-on-ac-sleep` mặc định của Xfce là 10, đến trước `blank-on-ac`. 1.6.0 cũng vậy.
+- Xfce tắt màn hình sau 10 phút, không phải 15 phút như CaramOS đặt: `dpms-on-ac-sleep` mặc định của Xfce là 10, đến trước `blank-on-ac`. 1.6.0 cũng vậy. Đã sửa ở 72a91f031: tối sau 15 phút, khóa sau 30 phút, đo trên máy cài từ ISO. Ai chỉ tự đặt riêng mục tắt màn hình ngắn hơn 15 phút thì mục đó không có tác dụng cho tới khi kéo lại thanh trượt (hiếm).
 - Từ migration 20261125130000, giờ khóa của REG-10 là 15+10 phút trên Cinnamon và 15+15 phút trên Xfce. Lần chạy này kiểm theo số đó; qa.md đã được sửa theo.
 - Lần đăng nhập đầu, Cinnamon viết lại file thiết lập của danh sách cửa sổ với cùng giá trị.
 - Một lần trong cả đêm, `ibus-extension-gtk3` để lại một core dump đúng lúc một tài khoản Cinnamon đăng nhập. Màn hình không có gì lạ, gõ tiếng Việt không qua IBus. Chưa tìm nguyên nhân.

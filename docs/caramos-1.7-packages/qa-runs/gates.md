@@ -20,7 +20,7 @@
 | GĐ2 | 88 | 41 | 5 | 26 | 2 | 19 | 40 trên 78 |
 | GĐ3 | 25 | 12 | 10 | 12 | 1 | 0 | 12 trên 19 |
 | GĐ4a | 71 | 24 | 20 | 13 | 0 | 34 | 39 trên 61 |
-| GĐ4b | 91 | 58 | 58 | 22 | 1 | 10 | 26 trên 79 |
+| GĐ4b | 91 | 57 | 57 | 23 | 1 | 10 | 27 trên 79 |
 
 Mỗi case đếm một lần trong mỗi giai đoạn đòi nó, nên một case có thể nằm ở hai bảng. GĐ4a còn đòi chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử. Việc này chưa bắt đầu, vì cả bộ gói chưa lên PPA thử lần nào, và không tính vào số ở hàng GĐ4a.
 
@@ -354,7 +354,7 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 
 | Case | Mức | Kết quả | Bằng chứng | Bản dựng, commit | Còn thiếu |
 |---|---|---|---|---|---|
-| DEF-03 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:52, 20:55, 22:35 | bản thử test9, test11 | – |
+| DEF-03 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:52, 20:55, 22:35 | bản thử test9, test11 | nhật ký chưa ghi: phím tắt clipboard, giá trị của zz_caramos.gschema.override ở tài khoản mới, và dconf update chỉ chạy ngoài phiên |
 | DEF-04 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 19:00, 21:37 | bản thử test6, test10 | – |
 | ID-05 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:54, 22:35 | bản thử test9, test11 | – |
 | RUN-02 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
@@ -375,7 +375,7 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 | HO-07a | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 22:45 | bản thử test11 | – |
 | HO-07b | P0 | đạt một phần, chạy lại | nhật ký phòng thử GĐ4b, dòng 19:44, 20:19 | bản thử test6, test7 | `/boot` chỉ đọc; ổ đầy lúc cài lại cinnamon-common |
 | HO-08 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 19:52, 22:45 | bản thử test6, test11 | – |
-| HO-08b | P1 | đạt, chạy lại | phase-4b-rest.md (PR #476), mục c | bản thử của kho cục bộ | ghi chép chưa merge |
+| HO-08b | P1 | đạt, chạy lại | phase-4b-rest.md (PR #476), mục c | bản thử của kho cục bộ | trang hướng dẫn chưa mở được vì máy thử không ra tới trang CaramOS |
 | HO-09 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 19:34, 22:45 | bản thử test6, test11 | – |
 | HO-10 | P1 | **chưa chạy** | không có | – | cả case |
 | HO-11 | P1 | **chưa chạy** | không có | – | cả case |
@@ -437,7 +437,7 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 | REG-07 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | REG-08 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | in tới máy in giả qua mạng; máy in thật chưa thử |
 | REG-09 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
-| REG-10 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
+| REG-10 | P0 | đạt một phần, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | Cinnamon đạt; Xfce tối sau 10 phút, khóa sau 25 phút, đã sửa ở 72a91f031, đo lại trên máy đã bàn giao |
 | REG-11 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md) | bản thử ~test15 (kho phòng thử) | – |
 | REG-12 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:21, 20:34 (Cinnamon); 18:58, 20:32, 22:37 (Xfce) | bản thử test5, test7, test9, test10 | – |
 | REG-13 | P0 | đạt, chạy lại | nhật ký phòng thử GĐ4b, dòng 20:55, 22:35 | bản thử test9, test11 | – |

@@ -336,7 +336,15 @@ each upload of the chain it updates a 1.x computer, one of each edition built fr
 by the daily check, `apt-get upgrade` and `apt-get dist-upgrade`, and compares every installed package. It runs in
 `apt-repair.yml` only; `make test` runs just its check of the floors.
 
-To run all of both here (about nine minutes of processor time):
+`tests/test_handover_apt.py` hands a computer of CaramOS 1.5.4 or 1.6.0 over from the migrations to these packages, with
+the same `apt-get` and dpkg: `tests/handover_root.py` makes the computer out of what the ISO installed. The power goes
+at every place of the install and of the step, and one start without a network has to end it; other cases edit files,
+hold, remove and divert packages, fill the drive or make `/boot` read-only. `make test` runs one plain handover, the
+workflow `handover.yml` all cases, when something changes that they test, and by hand before each release. To run them
+here (about half an hour of processor time), use the command below with `test_handover_apt`. `CARAMOS_CUTS=every` cuts
+at every command of the packages' scripts and at every fifth file of dpkg as well: about 2,700 places instead of 248.
+
+To run all of the first two here (about nine minutes of processor time):
 
 ```sh
 make -C packages/caramos-desktop test-debs

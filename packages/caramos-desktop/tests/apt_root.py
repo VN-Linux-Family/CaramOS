@@ -116,6 +116,9 @@ def run(command: list[str], **options: object) -> subprocess.CompletedProcess[st
 class Packages:
     """Every .deb of the tests, made once in `folder`."""
 
+    # package -> its file that is left out when it is packed again
+    left_out = NETWORK_SOURCES
+
     def __init__(self, folder: Path, desktop_debs: list[Path], ota_deb: Path) -> None:
         self.folder = folder
         folder.mkdir(parents=True, exist_ok=True)
@@ -146,12 +149,12 @@ class Packages:
         if needs:
             text = re.sub(r"^(Depends: .*)$", rf"\1, {needs}", text, count=1, flags=re.MULTILINE)
         control.write_text(text, encoding="utf-8")
-        if name in NETWORK_SOURCES:
+        if name in self.left_out:
             # Both raise when the package names its repository in another way: then this has to follow.
-            (tree / NETWORK_SOURCES[name]).unlink()
+            (tree / self.left_out[name]).unlink()
             conffiles = tree / "DEBIAN/conffiles"
             lines = conffiles.read_text(encoding="utf-8").splitlines()
-            lines.remove(f"/{NETWORK_SOURCES[name]}")
+            lines.remove(f"/{self.left_out[name]}")
             conffiles.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
         if name == OTA:
             for script in ("preinst", "postinst", "prerm", "postrm", "triggers"):
@@ -159,12 +162,16 @@ class Packages:
             listing = tree / "usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"
             listing.write_text(self.ppa_list(release), encoding="utf-8")
             self._sums(tree)
+        self.adjust(name, tree)
         folder = self.folder / needs if needs else self.folder
         folder.mkdir(exist_ok=True)
         deb = folder / f"{name}_{new}_all.deb"
         run(["dpkg-deb", "--root-owner-group", "-Zgzip", "-z1", "-b", str(tree), str(deb)])
         shutil.rmtree(tree)
         return self._killable(deb) if kill else deb
+
+    def adjust(self, name: str, tree: Path) -> None:
+        """What a test changes in the unpacked package before it is packed again."""
 
     @staticmethod
     def ppa_list(release: int) -> str:
@@ -177,9 +184,14 @@ class Packages:
 
     @staticmethod
     def _sums(tree: Path) -> None:
+        """As debhelper writes them: without the conffiles."""
+
+        listed = tree / "DEBIAN/conffiles"
+        conffiles = listed.read_text(encoding="utf-8").split("\n") if listed.exists() else []
         lines = []
         for path in sorted(tree.rglob("*")):
-            if path.is_file() and not path.is_symlink() and "DEBIAN" not in path.relative_to(tree).parts:
+            if path.is_file() and not path.is_symlink() and "DEBIAN" not in path.relative_to(tree).parts and \
+                    f"/{path.relative_to(tree).as_posix()}" not in conffiles:
                 lines.append(f"{hashlib.md5(path.read_bytes()).hexdigest()}  {path.relative_to(tree).as_posix()}\n")
         (tree / "DEBIAN/md5sums").write_text("".join(lines), encoding="utf-8")
 
@@ -330,7 +342,7 @@ exec /usr/bin/dpkg-query --admindir={root}/var/lib/dpkg "$@"
 }
 for _command in ("apt-get", "apt-mark", "apt-cache"):
     WRAPPERS[_command] = f"""#!/bin/sh
-export APT_CONFIG={{root}}/etc/apt/test.conf
+export APT_CONFIG={{conf}}
 rm -f {{root}}/var/cache/apt/pkgcache.bin {{root}}/var/cache/apt/srcpkgcache.bin
 """ + ("exec /usr/bin/apt-cache \"$@\"\n" if _command == "apt-cache" else
        f'if [ -z "${{{{FAKEROOTKEY:-}}}}" ]; then {{under_fakeroot}} /usr/bin/{_command} "$@"; fi\n'
@@ -366,6 +378,8 @@ Acquire::Retries "0";
 class AptRoot:
     """The root at `base`, its commands in `base`-bin."""
 
+    wrappers = WRAPPERS
+
     def __init__(self, base: Path) -> None:
         self.base = base
         self.bin = base.parent / f"{base.name}-bin"
@@ -379,24 +393,33 @@ class AptRoot:
         (base / "etc/linuxmint/info").write_text(LINUX_MINT_INFO, encoding="utf-8")
         self._commands()
 
+    # Where apt's settings and its sources of the test are.
+    @property
+    def conf(self) -> Path:
+        return self.base / "etc/apt/test.conf"
+
+    @property
+    def source_list(self) -> Path:
+        return self.base / "etc/apt/sources.list"
+
     def _commands(self) -> None:
         self.bin.mkdir(exist_ok=True)
-        for name, text in WRAPPERS.items():
+        for name, text in self.wrappers.items():
             path = self.bin / name
-            path.write_text(text.format(root=self.base, under_fakeroot=UNDER_FAKEROOT), encoding="utf-8")
+            path.write_text(text.format(root=self.base, bin=self.bin, conf=self.conf, under_fakeroot=UNDER_FAKEROOT),
+                            encoding="utf-8")
             path.chmod(0o755)
-        (self.base / "etc/apt/test.conf").write_text(APT_CONF.format(root=self.base, bin=self.bin, nowhere=NOWHERE),
-                                                      encoding="utf-8")
+        self.conf.write_text(APT_CONF.format(root=self.base, bin=self.bin, nowhere=NOWHERE), encoding="utf-8")
 
     def copy(self, base: Path) -> AptRoot:
         shutil.copytree(self.base, base, symlinks=True)
-        root = AptRoot.__new__(AptRoot)
+        root = type(self).__new__(type(self))
         root.base, root.bin, root.uris = base, base.parent / f"{base.name}-bin", self.uris
         root._commands()
         return root
 
     def sources(self, *repos: Repo) -> None:
-        (self.base / "etc/apt/sources.list").write_text(
+        self.source_list.write_text(
             "".join(f"deb [trusted=yes] {repo.uri} noble main\n" for repo in repos), encoding="utf-8")
         self.uris = sorted(repo.uri for repo in repos)
 
@@ -411,7 +434,7 @@ class AptRoot:
     @property
     def environment(self) -> dict[str, str]:
         return {"PATH": f"{self.bin}:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                "APT_CONFIG": str(self.base / "etc/apt/test.conf"), "LC_ALL": "C.UTF-8", "LANG": "C.UTF-8",
+                "APT_CONFIG": str(self.conf), "LC_ALL": "C.UTF-8", "LANG": "C.UTF-8",
                 "HOME": str(self.base / "home"), "TMPDIR": str(self.base / "tmp"),
                 "http_proxy": NOWHERE, "https_proxy": NOWHERE, "no_proxy": "127.0.0.1",
                 "DEBIAN_FRONTEND": "noninteractive"}

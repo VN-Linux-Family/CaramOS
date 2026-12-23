@@ -41,6 +41,8 @@ COMPOSED = "caramos_event="
 #   subshell between them: in a subshell $$ is the script's number, so that killing $$ alone would let it run on.
 #   An alias, because a function of sh cannot be called dpkg-divert or deb-systemd-helper; sh replaces it only where a
 #   command stands.
+#   $QA_POINTS: a file that gets a line for each point, its number, the package and the script (QA_KILL_AT=0 kills
+#   nothing and counts them all).
 FAILPOINTS = (
     """\
 caramos_qa_point() {
@@ -49,6 +51,9 @@ caramos_qa_point() {
     if [ -e "$TMPDIR/COUNT_FILE" ]; then read -r qa_count < "$TMPDIR/COUNT_FILE"; fi
     qa_count=$((qa_count + 1))
     echo "$qa_count" > "$TMPDIR/COUNT_FILE"
+    if [ -n "${QA_POINTS:-}" ]; then
+        echo "$qa_count ${DPKG_MAINTSCRIPT_PACKAGE:-} ${DPKG_MAINTSCRIPT_NAME:-}" >> "$QA_POINTS"
+    fi
     [ "$qa_count" = "$QA_KILL_AT" ] || return 0
     qa_inner=
     read -r qa_pid _ < /proc/self/stat
@@ -100,7 +105,8 @@ def _build(tree: Path, deb: Path, version: str, depends: str = "", recommends: s
     name = deb.name.partition("_")[0]
     control = tree / "DEBIAN"
     control.mkdir(parents=True, exist_ok=True)
-    fields = [f"Package: {name}", f"Version: {version}", "Architecture: all", "Maintainer: test <test@example.org>"]
+    fields = [f"Package: {name}", f"Version: {version}", "Architecture: all", "Installed-Size: 1",
+              "Maintainer: test <test@example.org>"]
     fields += [f"{field}: {value}" for field, value in (("Depends", depends), ("Recommends", recommends)) if value]
     (control / "control").write_text("\n".join([*fields, "Description: fake"]) + "\n", encoding="utf-8")
     # dpkg removes a package whose only files another package also has.

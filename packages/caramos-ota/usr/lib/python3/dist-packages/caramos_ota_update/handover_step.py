@@ -10,7 +10,7 @@ before (caramos_ota.handover_download), and then does what only the handover nee
     begun handover names; the rollout row is asked again. Else handover_download.prepare(), which asks every question
     of handover.check() and downloads. Nothing when the packages are whole: only the rest is missing;
  5. the last looks: another program that installs, an open desktop (never under one, unless its user asked for the
-    update), a /boot that cannot be written;
+    update), a /boot that cannot be written or on which dpkg can replace no file;
  6. the record that the handover has begun (handover.begin), the install, the mark by which CaramOS Looks copies the
     system's applets again, the reinstall of packages whose files CaramOS does not know, after which dpkg is asked
     once more whether everything is whole, apt's marks as on a computer from the ISO;
@@ -133,6 +133,7 @@ def _hand_over(context, release: str) -> None:
         _install(context, edition, work, at_start)
     _copy_the_looks_again()
     _reinstall(context, edition, work, at_start)
+    _bring_the_plugin_back(context, at_start)
     _keep_the_packages(context, edition)
 
     result = leftovers.remove(ROOT, log=context.log)
@@ -383,7 +384,14 @@ def _from_apts_files(context, release: str, edition: str) -> _Work:
         if not decision.go:
             raise MigrationPending(decision.reason or auto_update.ROLLOUT_UNREACHABLE, decision.why)
 
-    change = own_apps.simulate(list(asked), downloaded_only=True, options=handover.NO_RECOMMENDS)
+    # Not with --no-download: apt then says that a file is missing, but not of which package. Nothing is fetched here.
+    change = own_apps.simulate(list(asked), options=handover.NO_RECOMMENDS)
+    if not change.ok and begun:
+        # What is unpacked can lack a package of Ubuntu that the install does not name (Xfce's Start menu, where
+        # somebody had removed it), when that one's unpack failed. By name apt installs nothing then. What a repair
+        # would bring in says why it waits.
+        repair = own_apps.simulate([], fix_broken=True, options=handover.NO_RECOMMENDS)
+        change = repair if repair.ok else change
     if not change.ok:
         held = handover._held_that_matter(list(asked))
         if held:
@@ -463,6 +471,8 @@ def _last_looks(context, at_start: bool, whole: bool) -> None:
             raise MigrationPending(auto_update.DISK, handover.BOOT_READ_ONLY)
         # caramos-branding is through with it; only the rebuild of the initrd will fail, and that is one line.
         context.log("/boot cannot be written; the packages are installed, so the handover goes on")
+    elif not whole and handover.boot_without_links(ROOT):
+        raise MigrationPending(auto_update.BOOT_FAT, handover.BOOT_NO_LINKS)
 
 
 # From here on the computer changes --------------------------------------------------------------------------------
@@ -480,7 +490,9 @@ def _begin(release: str, work: _Work, whole: bool) -> None:
             (record.get("without_meta") is True) == work.without_meta and \
             {spec.partition("=")[0] for spec in work.reinstall} <= set(_recorded(record, "reinstall")):
         return
-    handover.begin(release, asked=work.asked, reinstall=work.reinstall, without_meta=work.without_meta)
+    # The panel's plugin of Xfce is upgraded in the same run and no package needs it: _bring_the_plugin_back().
+    plugin = [f"{name}={version}" for name, version in work.installs.items() if name == handover.PLUGIN]
+    handover.begin(release, asked=[*work.asked, *plugin], reinstall=work.reinstall, without_meta=work.without_meta)
 
 
 def _options() -> tuple[str, ...]:
@@ -606,6 +618,26 @@ def _reinstall(context, edition: str, work: _Work, at_start: bool) -> None:
         # of it: dpkg runs no trigger of a package while one that it depends on is half-installed.
         raise MigrationPending(auto_update.NOT_DOWNLOADED, f"half-installed, and apt has no file of {' '.join(gone)}")
     raise _did_not_go_in(edition, work)
+
+
+def _bring_the_plugin_back(context, at_start: bool) -> None:
+    """The panel's plugin of Xfce, when the record says that it was there and it is gone. After a cut in its unpack
+    and with a damaged file dpkg calls it half-installed without wanting it again, and apt, whatever somebody installs
+    then, takes it away. A start without its file waits for the next check. A check that cannot bring it goes on: no
+    package needs it, and the handover must not hang on it."""
+
+    from caramos_ota import handover
+
+    version = _recorded(handover.begun_record() or {}, "asked").get(handover.PLUGIN)
+    if not version or handover._present(handover._states([handover.PLUGIN], ROOT).get(handover.PLUGIN)):
+        return
+    spec = f"{handover.PLUGIN}={_offered_version(handover.PLUGIN, version)}"
+    if install_packages([spec], no_remove=True, downloaded_only=at_start, options=_options()):
+        return
+    _wait_while_apt_works()
+    if at_start:
+        raise MigrationPending(auto_update.NOT_DOWNLOADED, f"{spec} is gone since the beginning")
+    context.log(f"{spec} was there before and could not be installed again")
 
 
 def _is_finished(edition: str, work: _Work) -> bool:

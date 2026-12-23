@@ -126,11 +126,13 @@ check_root() {
 }
 
 install_deps() {
-    local DEPS="squashfs-tools xorriso rsync wget curl isolinux build-essential debhelper gettext python3"
+    local DEPS="squashfs-tools xorriso rsync wget curl isolinux build-essential debhelper dpkg-dev fakeroot gettext patch strace python3 python3-gi python3-pil python3-yaml"
     local MISSING=""
-    for cmd in unsquashfs mksquashfs xorriso rsync wget curl dpkg-buildpackage dh msgfmt python3; do
+    for cmd in unsquashfs mksquashfs xorriso rsync wget curl dpkg-buildpackage dpkg-scanpackages dh msgfmt patch strace python3; do
         command -v "$cmd" &>/dev/null || MISSING="yes"
     done
+    # Test của App Center, chạy khi dựng gói, cần hai module này.
+    python3 -c 'import gi, yaml' 2>/dev/null || MISSING="yes"
     # Gói isolinux không có lệnh nào, chỉ nhận ra qua tệp mà repack.sh cần.
     [ -f "$ISOHYBRID_MBR" ] || MISSING="yes"
     if [ -n "$MISSING" ]; then

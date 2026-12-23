@@ -27,12 +27,28 @@ ORIGIN = "CaramOS-local"
 
 
 def write_repo(out: Path, debs: list[Path]) -> Path:
-    """Copy `debs` into `out` (created if missing, must hold nothing else), write Packages and Release; return out."""
+    """Copy `debs` into `out` (created if missing, must hold nothing else), write Packages and Release; return out.
+
+    A failure takes back what was written, and `out` too when it was missing: .deb files without an index are no
+    repository. Only its own files: `out` may be a folder that somebody else uses by now."""
     if out.exists() and any(out.iterdir()):
         raise ValueError(f"{out} is not empty")
     if not debs:
         raise ValueError("no .deb files")
+    existed = out.exists()
     out.mkdir(parents=True, exist_ok=True)
+    try:
+        _fill_repo(out, debs)
+    except BaseException:
+        for name in (*(deb.name for deb in debs), "Packages", "Release"):
+            (out / name).unlink(missing_ok=True)
+        if not existed:
+            out.rmdir()
+        raise
+    return out
+
+
+def _fill_repo(out: Path, debs: list[Path]) -> None:
     for deb in debs:
         if deb.suffix != ".deb" or not deb.is_file():
             raise ValueError(f"not a .deb file: {deb}")
@@ -52,7 +68,6 @@ def write_repo(out: Path, debs: list[Path]) -> Path:
         f" {hashlib.sha256(packages).hexdigest()} {len(packages)} Packages\n",
         encoding="utf-8",
     )
-    return out
 
 
 def sources_line(path: Path) -> str:

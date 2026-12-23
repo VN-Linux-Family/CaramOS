@@ -26,6 +26,7 @@ Những việc này chỉ làm khi bản phát hành có chúng, và làm giốn
 
 - **App Center.** Repo riêng, có version riêng, phát hành bằng `make -C packages/caramos-app-center release VERSION=y` rồi push tag (AGENTS.md, mục App Center). App Center tới mọi máy qua lần kiểm OTA hằng ngày, nên một bản App Center mới cũng đi kèm một số CaramOS `x.y.z.n` và ghi chú như một bản sửa nóng.
 - **Các gói khác trên PPA** (plugin Xfce, caramos-business, các gói dựng lại `+caramos`). Gói nào bản caramos-ota mới cần thì phải lên PPA và ở trạng thái Published trước caramos-ota. Từ GĐ4a, lệnh tăng số phiên bản ghi số của các gói này vào danh sách gói của bản phát hành (thiết kế 4.1.3).
+  - `caramos-artwork` (từ 1.7.0) cũng là một gói như vậy. Gói này chứa bộ icon, font, con trỏ và theme, có nguồn riêng ở `packages/caramos-artwork` và số phiên bản riêng. Chỉ tải nó lên khi nội dung của nó đổi, để mỗi bản CaramOS mới không bắt máy người dùng ghi lại hơn 46.000 file nhỏ. Lần nào có tải lên thì nó phải Published trước `caramos-desktop`, vì `caramos-branding` không cài được khi thiếu nó.
 
 ## 1.6.x: hook cộng migration
 
@@ -150,7 +151,7 @@ Ba điều cần biết trước:
 
 ### Làm thay đổi
 
-1. **Sửa nguồn gói, ở một chỗ duy nhất:** `packages/caramos-desktop/`. Thư mục này dựng sáu gói: `caramos-desktop-cinnamon`, `caramos-desktop-xfce`, `caramos-settings-common`, `caramos-settings-cinnamon`, `caramos-settings-xfce` và `caramos-branding`. Không còn hook, overlay hay migration nào phải sửa kèm (M1 mục 1).
+1. **Sửa nguồn gói, ở một chỗ duy nhất:** `packages/caramos-desktop/`. Thư mục này dựng sáu gói: `caramos-desktop-cinnamon`, `caramos-desktop-xfce`, `caramos-settings-common`, `caramos-settings-cinnamon`, `caramos-settings-xfce` và `caramos-branding`. Bộ icon, font, con trỏ và theme nằm riêng ở `packages/caramos-artwork`. Không còn hook, overlay hay migration nào phải sửa kèm (M1 mục 1).
 
 2. **Chạy test và dựng giống Launchpad trên máy mình.**
 
@@ -172,6 +173,7 @@ Ba điều cần biết trước:
    ```
 
    - `prepare-release` ghi bốn chỗ của caramos-ota như bước 6 của 1.6.x, và thêm mục `x.y.z.n-0caramos1` vào `packages/caramos-desktop/debian/changelog`. `check-release` kiểm lại cả hai changelog.
+   - `check-release` cũng dừng khi còn hình nào chưa rõ nguồn hay giấy phép, và in tên các hình đó. Lệnh này đọc các file `debian/copyright` của repo (`tools/unconfirmed_copyright.py`, TC-PKG-14). Khi đã biết nguồn thì ghi vào file đó, hoặc thay hình khác, rồi chạy lại.
    - Ghi chú của bản phát hành nằm ở cuối mục `x.y.z.n-0caramos1` trong changelog của caramos-ota, sau các dòng `*`. Phần tiếng Việt đứng trước, phần tiếng Anh sau, hai bên cùng số dòng ghi chú:
 
      ```
@@ -242,9 +244,11 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
 8. **Chờ hai bản dựng ISO của `main` xanh, rồi gắn tag.** Giống bước 9 của 1.6.x: kiểm bằng `gh run list`, rồi gắn `ota-x.y.z.n` cho bản sửa nóng hoặc `vx.y.z` cho bản có ISO.
    - Thiết kế 4.9 và TC-REL-04 cũng gắn tag trước khi tải lên PPA chính, như hôm nay (rà soát vòng 5 sửa 4.9 cho khớp; trước đó 4.9 để "dựng ISO khi cần" ở cuối). Thứ tự này được, vì ISO dựng từ các `.deb` vừa build trong một kho cục bộ, không chờ PPA (thiết kế 4.7).
    - Từ GĐ2, ISO được dựng từ gói thay vì từ hook và overlay.
+   - Bản dựng ISO của tag `v*` cũng chạy phép kiểm nguồn hình như `check-release` ở bước 3, trước mọi việc khác. Ai quên bước 3 thì bản dựng dừng ở đây, chưa có gì được tải lên.
 
 9. **Tải lên PPA chính, cùng thứ tự với PPA thử** (GĐ4a). `caramos-desktop` lên trước, chờ Published, rồi tới caramos-ota.
     - caramos-ota vẫn lên như bước 10 của 1.6.x: `make -C packages/caramos-ota source`, `gpg-unlock`, rồi `upload`, trong clone sạch của tag.
+    - `make source` của cả caramos-ota lẫn `caramos-desktop` chạy lại phép kiểm nguồn hình của bước 3, trừ khi đang đóng gói một bản thử. Bản sửa nóng gắn tag `ota-*` không dựng ISO, nên với nó đây là lần kiểm cuối cùng trước khi tải lên.
     - `caramos-desktop` hôm nay chưa có lệnh tải bản thật lên PPA chính, chỉ có `upload-test` cho bản thử. Chỉ từ 20/12 tới 23/12, bản thử `~test` của `caramos-desktop` từng lên PPA chính (anh quyết 20/12). Lần đầu một bản thật lên PPA chính là bản phát hành 1.7.0 (GĐ4a, TC-REL-04).
     - **Bản bàn giao (từ GĐ4a, anh quyết 21/12):** lệnh tải lên tạo dòng 5% của bản đó trên `/quan-tri` trước khi tải gì lên, không tạo được thì dừng. Việc này nằm trong lệnh, không thêm bước tay. Lệnh nhận ra bản bàn giao nhờ hằng số `HANDOVER_RELEASE` trong migration bàn giao: số của bản đang tải lên bằng số đó (thiết kế 4.5). Bản khác không cần dòng: không có dòng là 100%.
     - Bản sửa nóng ra sau bản bàn giao không có dòng riêng, nhưng bước bàn giao nằm trong nó vẫn theo dòng của bản bàn giao (rà soát vòng 5). Nên tỷ lệ đang đặt cho bản bàn giao vẫn giữ nguyên tác dụng sau mỗi bản sửa nóng.

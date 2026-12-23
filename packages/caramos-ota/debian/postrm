@@ -6,8 +6,10 @@ case "$1" in
         # On a computer that runs on packages (seed.runs_on_packages: a seeded ledger, as save_ledger writes it, or the
         # mark of the handover from 1.x) the seed's release file and the mark go too, so that CaramOS installed again is
         # seeded again (design 4.1.2, TC-PKG-09). With either left, the seed writes nothing and caramos-ota would run
-        # every old migration over the packages' files. On a 1.x computer that was not handed over the release file
-        # stays: caramos-ota installed again finds its version there. No Python: caramos-ota's own files are gone.
+        # every old migration over the packages' files. No Python: caramos-ota's own files are gone.
+        # On a 1.x computer that was not handed over the release file and the ledger stay, and stay together: what the
+        # migrations did is still there, and caramos-ota installed again reads its version from the one and what ran
+        # from the other. With the release file alone it refuses every check above the last legacy release.
         # Only this script deletes the mark, whichever package is purged first; accounts.json of the handover stays.
         # The mark goes after the ledger. On a computer handed over from 1.x only the mark says that the packages look
         # after it: with it gone and the ledger still there, CaramOS installed again would be taken for 1.x. So a purge
@@ -27,7 +29,11 @@ case "$1" in
         fi
 
         # The state directory, the ledger with it
-        rm -rf "$DPKG_ROOT/var/lib/caramos-ota"
+        if [ "$packaged" = no ] && [ -f "$ledger" ] && [ ! -L "$ledger" ] && [ -f "$DPKG_ROOT/etc/caramos-release" ]; then
+            find "$DPKG_ROOT/var/lib/caramos-ota" -mindepth 1 -maxdepth 1 ! -name migrations.json -exec rm -rf {} +
+        else
+            rm -rf "$DPKG_ROOT/var/lib/caramos-ota"
+        fi
 
         if [ ! -L "$state" ] && [ -d "$state" ]; then
             rm -f "$state/handover-done"

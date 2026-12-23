@@ -5,7 +5,7 @@ caramos-settings-common's postinst seeds a computer that runs on packages: a led
 of caramos-ota takes the ledger and leaves the release file, CaramOS installed again is never seeded, and caramos-ota
 would run every old migration over the packages' files. caramos-ota's `postrm purge` therefore takes the release file
 and the handover's mark too, on a computer that runs on packages (seed.runs_on_packages: a seeded ledger, or the mark
-`/var/lib/caramos/handover-done`). On a 1.x computer that was never handed over the release file stays, as before.
+`/var/lib/caramos/handover-done`). On a 1.x computer that was never handed over the release file and the ledger stay.
 
 caramos-ota is only unpacked into the fake root (FakeRoot.extract), so dpkg never runs its maintainer scripts there: the
 tests run packages/caramos-ota/debian/postrm themselves, with DPKG_ROOT set and an empty `systemctl` first in PATH.
@@ -205,12 +205,33 @@ class PurgeAndSeedTests(unittest.TestCase):
                 self.assertFalse(self.path(MARK).exists())
                 self.assertEqual(self.path(ACCOUNTS).read_text(encoding="utf-8"), ACCOUNTS_JSON)
 
-    def test_purge_keeps_a_1x_release_file(self) -> None:
-        # Migrations wrote the ledger and there is no mark: caramos-ota installed again must still find the version.
+    def test_purge_keeps_a_1x_release_file_and_its_ledger(self) -> None:
+        # Migrations wrote the ledger and there is no mark: caramos-ota installed again must still find the version, and
+        # what ran already. Above the last legacy release it refuses every check without a ledger (seen on a real 1.6.0
+        # computer), so the two stay together. The rest of the folder goes.
         self.runs_on_packages_state(seeded=False, mark=False)
-        before = self.path(RELEASE_FILE).read_bytes()
+        before = {name: self.path(name).read_bytes() for name in (LEDGER, RELEASE_FILE)}
+        self.put("var/lib/caramos-ota/state.json", "{}\n")
+        self.put("var/lib/caramos-ota/.hidden", "")
+        self.put("var/lib/caramos-ota/folder/migrations.json", "{}\n")
         self.postrm("purge")
-        self.assertEqual(self.path(RELEASE_FILE).read_bytes(), before)
+        self.assertEqual({name: self.path(name).read_bytes() for name in before}, before)
+        self.assertEqual(["migrations.json"], [path.name for path in self.path("var/lib/caramos-ota").iterdir()])
+
+    def test_purge_then_install_on_a_1x_computer_knows_what_ran(self) -> None:
+        self.root.extract(ota_deb())
+        self.runs_on_packages_state(seeded=False, mark=False)
+        before = self.path(LEDGER).read_bytes()
+        self.postrm("purge")
+        self.root.extract(ota_deb())
+        self.assertIn("seed: ledger exists, nothing to do", self.install().stdout)
+        self.assertEqual(self.path(LEDGER).read_bytes(), before)
+
+    def test_a_ledger_without_a_release_file_goes(self) -> None:
+        # Alone it would stop the seed of the next installation, which then has no version to go by.
+        self.runs_on_packages_state(seeded=False, mark=False)
+        self.path(RELEASE_FILE).unlink()
+        self.postrm("purge")
         self.assertFalse(self.path("var/lib/caramos-ota").exists())
 
     def test_purge_does_not_follow_a_linked_ledger(self) -> None:
@@ -223,6 +244,7 @@ class PurgeAndSeedTests(unittest.TestCase):
         self.postrm("purge")
         self.assertEqual(self.path(RELEASE_FILE).read_text(encoding="utf-8"), RELEASE_1_5_4)
         self.assertTrue(elsewhere.is_file())
+        self.assertFalse(self.path("var/lib/caramos-ota").exists())
 
     def test_remove_alone_keeps_all_three(self) -> None:
         for arguments in NOT_PURGE:

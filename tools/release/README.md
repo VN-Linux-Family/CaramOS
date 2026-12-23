@@ -105,6 +105,49 @@ In a program, after putting `tools/release` first in `sys.path` (`-I` leaves it 
 
 `unpack` and `compare_versions` come from `packages/caramos-ota/tools/ppa-packages.py`, loaded by path.
 
+## upload.py: one package to a PPA
+
+Every package folder has the same two commands, and no other program of the repository runs `dput`:
+
+```bash
+make -C packages/caramos-ota gpg-unlock                 # once: gpg-agent then keeps the passphrase for debsign
+make -C packages/<folder> upload-test [N=<n>]           # to the test PPA; N for caramos-ota and caramos-desktop only
+make -C packages/<folder> upload                        # to the main PPA; asks to type the version
+python3 -I tools/release/upload.py <folder> --ppa main|test [--n N] --check-only    # the checks, nothing is sent
+```
+
+Exit 0: sent, or already on the test PPA with the same content; 1: refused, with every reason, or a step failed; 2: no
+answer from Launchpad or GitHub; 130: Ctrl-C or a closed terminal. The checks are listed at the top of the file. What they ask for:
+
+- **What is sent is the commit HEAD,** already merged on GitHub with green checks, never the working tree. A warning
+  names what is not committed in that folder. The checks do run from the working tree, so nothing is sent while
+  `tools/release`, `packages/caramos-ota/tools` or caramos-ota's `release_packages.py`, which they load, differ from HEAD.
+- **The test PPA first.** `upload` refuses a package that is not on the test PPA, or whose source has changed since.
+- **An order:** `caramos-artwork`, `caramos-desktop`, then `caramos-ota`, each only when computers can install the one
+  before it (`PUBLISHED` above).
+- **A number is used once.** A package whose content changed needs a new one, also on the test PPA. Only `caramos-ota` and
+  `caramos-desktop` get a test number, `<x>~test<N>-0caramos1`, in the copy that is built. An entry marked `UNRELEASED`
+  is never sent.
+
+When every check has passed, and on the main PPA the version is typed, the repository at HEAD is exported to a new folder
+below `~/.cache/caramos-release/`. There `make source` runs, the one `*_source.changes` is compared with the source and
+version that were checked, `debsign` signs it, Launchpad is asked once more whether the number is still free, and
+`dput -c /etc/dput.cf` sends it. The folder is removed at the end, also after a failure or when the terminal is closed.
+`make source` gets only a few variables of the environment, so `PPA=`, `VERSION=` or `N=` on the
+command line cannot change a build.
+
+**Not twice:** Launchpad shows an upload only some minutes later. So `upload.py` and `release.py` hold one lock,
+`~/.cache/caramos-release/lock`: only one of them sends at a time on a computer. Each writes the upload into `sent` beside
+it before `dput` starts, and `upload.py` refuses a number that has a line there less than 15 minutes old. The line goes
+away when `dput` fails. It stays after Ctrl-C, because then nobody knows whether the upload arrived: look with `ppa.py`,
+and run the command again after those 15 minutes when nothing is there.
+
+A build for the test PPA has one line more in its changelog, `* Commit: <sha>`. It is never committed. It is how `upload`
+finds out later what was tested, so a package that was sent to the test PPA in another way does not pass.
+
+In a program: `build(job, world, work, *, key)` gives the signed `.changes` and leaves its files in `work`;
+`send(job, changes, world)` raises `Refused` when `dput` fails.
+
 ## r2_keep.py: which old ISOs may leave R2
 
 ```bash

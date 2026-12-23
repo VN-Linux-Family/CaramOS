@@ -1121,16 +1121,13 @@ RECORDED = {
 
 # What 1.7.0 still lacks in this repository, (check, folder) -> why. The pull request that settles one takes it out.
 _NUMBER = "the number is still below 1.7.0: prepare-release VERSION=1.7.0 (Task 11, Step 4)"
-_PICTURES = "pictures whose source is not confirmed (Task 11, Before)"
 _ENTRY = "its entry is UNRELEASED until the release gives it its number (Task 11, Step 4)"
 OPEN: dict[tuple[str, str], str] = {
     ("number", "caramos-ota"): _NUMBER,
     ("changed", "caramos-ota"): _NUMBER,
     ("list", "caramos-ota"): _NUMBER,
     ("8", "caramos-desktop"): _NUMBER + "; it writes the list, which has the plugin of before 1.6.0 today",
-    ("check-release", "caramos-ota"): f"{_NUMBER}, and {_PICTURES}",
-    ("5", "caramos-artwork"): _PICTURES,
-    ("5", "caramos-desktop"): _PICTURES,
+    ("check-release", "caramos-ota"): _NUMBER,
     ("unreleased", "caramos-business"): _ENTRY,
     ("unreleased", PLUGIN): _ENTRY,
 }
@@ -1191,7 +1188,7 @@ class ThisRepository(unittest.TestCase):
 
     def test_what_is_left_once_the_number_is_there(self):
         """Task 11, Step 4, in a clone of its own: the packages get their numbers, prepare-release writes the rest. Then
-        nothing of OPEN is left but the pictures, or the pull request of 1.7.0 would be red for no reason."""
+        nothing of OPEN is left, or the pull request of 1.7.0 would be red for no reason."""
 
         if tuple(map(int, self.number().split("."))) >= tuple(map(int, FIRST.split("."))):
             self.skipTest("the number is there: test_what_this_repository_still_lacks asks for all of it")
@@ -1222,10 +1219,7 @@ class ThisRepository(unittest.TestCase):
             run("git", "-C", str(clone), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-q",
                 "-a", "-m", "stamp")
             found = self.findings(clone, FIRST)
-        left = {check for (check, _), why in OPEN.items() if _PICTURES in why}
-        self.assertLessEqual({finding.check for finding in found}, left)
-        for finding in found:
-            self.assertIn("source not confirmed", finding.text)
+        self.assertEqual([f"[{finding.check}] {finding.folder}: {finding.text}" for finding in found], [])
 
     def recorded(self, top: Path, git, head: str, target: str, folder: Path) -> release.Outside:
         """Every answer from outside is right: the PPA has what the last release had, the test PPA has HEAD's."""

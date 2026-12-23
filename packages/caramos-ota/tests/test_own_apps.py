@@ -5,8 +5,10 @@ list is every package the CaramOS PPA carries; these tests keep the apps of the 
 from __future__ import annotations
 
 import os
+import tempfile
 import unittest
 from collections.abc import Callable
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
@@ -156,11 +158,30 @@ class OwnAppsTests(unittest.TestCase):
                 (["--upgrade", "--yes", "--unattended"], {}, False),
                 (["--upgrade", "--yes", "--unattended"], {"SUDO_UID": "1000"}, False)):
             with self.subTest(argv=argv, environment=environment), mock.patch.dict(os.environ, environment):
+                self.enterContext(mock.patch.object(cli, "in_terminal", return_value=False))
                 for name in {"PKEXEC_UID", "SUDO_UID"} - set(environment):
                     os.environ.pop(name, None)
                 seen: list[dict[str, object]] = []
                 self.run_main(argv, own=lambda **options: seen.append(options))
                 self.assertEqual([{"by_hand": by_hand}], seen)
+
+    def test_the_agent_of_a_company_and_a_root_shell_ask_too(self) -> None:
+        """The administrator of a company clicked Update: caramos-business's agent has neither variable (M5 of the review
+        of #475). The daily check runs in its own service, without a terminal."""
+
+        agent = "0::/system.slice/caramos-business-agent.service\n"
+        timer = "0::/system.slice/caramos-ota-check.service\n"
+        for group, terminal, by_hand in ((agent, False, True), (timer, False, False), (None, False, False),
+                                         ("0::/user.slice/user-0.slice/session-1.scope\n", True, True)):
+            with self.subTest(group=group, terminal=terminal), mock.patch.dict(os.environ), \
+                    tempfile.TemporaryDirectory() as folder, \
+                    mock.patch.object(cli, "OWN_CGROUP", Path(folder, "cgroup")), \
+                    mock.patch.object(cli.sys, "stdin", mock.Mock(isatty=lambda terminal=terminal: terminal)):
+                for name in ("PKEXEC_UID", "SUDO_UID"):
+                    os.environ.pop(name, None)
+                if group is not None:
+                    cli.OWN_CGROUP.write_text(group, encoding="utf-8")
+                self.assertEqual(by_hand, cli.started_by_hand(cli.build_parser().parse_args(["--check"])))
 
     def test_the_update_runs_it_too(self) -> None:
         self.assertEqual(["self-update", "own"], self.run_main(["--upgrade", "--yes", "--skip-self-update"]))

@@ -1473,7 +1473,6 @@
 },
  "files": {
  ".config/autostart/copyq.desktop": [
-  "6ea4bec2704ab3bf9acfbc3b58b836634ced2df69c1d810e3d9f63b0b8ca33e3",
   "b2e65efc4ec2e62a2dca1a046b7bd4979a173efe1852b788be0c9723c50c0f70"
  ],
  ".config/autostart/flameshot.desktop": [
@@ -1977,18 +1976,9 @@
   "f2d2d34ebaf8afa94664d7e88b7708902e77a42a9dfb586b03bd1563ac402767",
   "fc839740670c27c2d09970bc850095f7467ea6870f08123126a6949eb597bfed"
  ],
- "Desktop/google-chrome.desktop": [
-  "76e22700e9231f6122a429f6d3ff1e0c75352a53115e6d1a21cba176ccfd1598"
- ],
- "Desktop/mintinstall.desktop": [
-  "d92e9603d12bd13356324829601620cb0d2be053d224db642465bd9a843735b7"
- ],
  "Desktop/nemo.desktop": [
   "62e0c1e2f8605c3603c95a86d6061bb15a857990b26fc969561556a1045e4b54",
   "ac51300154e0ac9607ff61b6572f2c9a5ecfdf962d65f837fb29fc3b0e15391c"
- ],
- "Desktop/wps-office-prometheus.desktop": [
-  "fcc1954933c20b500bc57dc32ff02de1519187b41baeecdaf4e39fa05e3773b7"
  ],
  "Desktop/zalo.desktop": [
   "bb80c9a132b5452a4d02467d680c0199ce76d989edf194640be129d8b4e5071c"

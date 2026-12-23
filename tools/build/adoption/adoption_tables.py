@@ -57,6 +57,14 @@ PICTURES = (".png", ".jpg", ".jpeg", ".svg", ".gif", ".ico")
 # (An account's `files` and `ini` never are: nothing but a migration makes one of them after the ISO.)
 MADE_AT_LOGIN = (("spices",), ("xfconf", replay_inside.SHORTCUTS))
 PARTS = ("dconf", "xfconf", "spices", "ini", "files")
+# (File of an account, sha256) that CaramOS wrote once and that a switch in a settings window writes byte for byte:
+# no old default, because following it would undo the person's choice. A copy of a package's file needs no entry here
+# (Known.is_a_persons).
+MADE_BY_A_CLICK = {
+    # CopyQ's entry of the ISOs of 1.0.x. 20261014120000 switched it off in the accounts, and "Autostart" in CopyQ's own
+    # preferences switches that one on again with these bytes (tried with CopyQ 7.1.0; from nothing it writes others).
+    (".config/autostart/copyq.desktop", "6ea4bec2704ab3bf9acfbc3b58b836634ced2df69c1d810e3d9f63b0b8ca33e3"),
+}
 NO_ORIGINAL = "no original here"
 CHECKSUM_ONLY = "checksum only"
 CHECKSUMS_HEADER = """\
@@ -152,6 +160,12 @@ class Known:
                          for target in seed.links.values()}
         self.mint_links = {(path, hashlib.sha256(os.fsencode(target)).hexdigest()) for seed in seeds.values()
                            if _is_mint(seed) for path, target in seed.links.items()}
+        # Content of a file of a package that is not CaramOS's -> the md5 that dpkg records for it.
+        self.packaged: dict[str, set[str]] = {}
+        for seed in seeds.values():
+            for entry in seed.files.values():
+                if entry["owner"] and entry["recorded_md5"] and "caramos" not in entry["owner"]:
+                    self.packaged.setdefault(entry["sha256"], set()).add(entry["recorded_md5"])
         self.stand_ins = {hashlib.sha256(f"{seed_pack.STAND_IN}{entry['sha256']}\n".encode()).hexdigest()
                           for seed in seeds.values() for entry in seed.files.values()}
 
@@ -188,6 +202,20 @@ class Known:
                 return True
         raise TableError(f"{path}: cannot tell whether {sha} is what dpkg records for {entry['owner']}: no copy of it "
                          "in the pack, in a replay or in a release, and Mint's image does not have it")
+
+    def is_a_persons(self, path: str, sha: str) -> bool:
+        """Whether a person's click makes this file of an account byte for byte: MADE_BY_A_CLICK, or a copy of a file that
+        a package of Mint's or of somebody else brought, wherever that lies, as "Add to desktop" makes one of a launcher."""
+        if (path, sha) in MADE_BY_A_CLICK:
+            return True
+        if sha not in self.packaged or sha in self.checksum_only:
+            return False
+        content = self.blobs.get(sha, self.trees.get(sha))
+        if content is None and sha not in self.originals:
+            raise TableError(f"~/{path}: cannot tell whether {sha} is a package's own file: no copy of it in the pack or in "
+                             f"a release, and no row in {ORIGINALS.name}")
+        md5 = self.originals[sha] if content is None else hashlib.md5(content, usedforsecurity=False).hexdigest()
+        return md5 in self.packaged[sha]
 
     def refuse_unknown_picture(self, path: str, sha: str) -> None:
         if path.lower().endswith(PICTURES) and sha not in self.indexed and sha not in self.trees:
@@ -294,7 +322,8 @@ def old_defaults(observations: Iterable[Path], seeds: Mapping[str, seed_pack.See
     Mint does not have it. So does an account's; one that Mint has too counts only when CaramOS wrote it: in dconf and
     xfconf every value of an account; what the desktop made from the defaults at a login (MADE_AT_LOGIN), when a
     migration changed it (the state before had the key with another value); a file, and the values in it, when a
-    migration wrote it or the build of the ISO did (`skeletons`: seed -> the names of those files)."""
+    migration wrote it or the build of the ISO did (`skeletons`: seed -> the names of those files). A file that a
+    person's click makes byte for byte is in no case one (Known.is_a_persons)."""
     results = _results(observations)
     values: dict[str, Any] = {part: {} for part in PARTS}
     mint: dict[str, Any] | None = None
@@ -318,7 +347,8 @@ def old_defaults(observations: Iterable[Path], seeds: Mapping[str, seed_pack.See
                     else:
                         # A key of these parts that only now appears is a file the desktop made at this login.
                         by_caramos = not made_at_login or (bool(earlier) and value not in earlier)
-                    if by_caramos or value not in _leaf(mint, keys):
+                    if (by_caramos or value not in _leaf(mint, keys)) and not (
+                            keys[0] == "files" and known.is_a_persons(keys[1], value)):
                         _put(values, keys, value)
             for keys, found in _leaves(system):
                 for value in found:

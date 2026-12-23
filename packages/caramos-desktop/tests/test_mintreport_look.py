@@ -7,6 +7,7 @@ What a cut or a failed call leaves is tested in test_patches.py, on small packag
 from __future__ import annotations
 
 import hashlib
+import itertools
 import os
 import re
 import stat
@@ -171,14 +172,16 @@ class MintreportLookTests(unittest.TestCase):
 
     def test_1x_other_text_edits_go(self) -> None:
         # v1_0_2 wrote "CaramOS" for "Linux Mint" wherever a file had it, in a comment too: only the name beside the
-        # version stays. Both 1.5.4 ISOs have these two files, and no later release of 1.x changed them.
-        [form] = [form for form in FORMS if form.path == APP]
-        self.assertTrue(form.sha256.startswith("d0557a7f"))
-        for edition in EDITIONS:
-            with self.subTest(edition):
+        # version stays. Every ISO since 1.0.10 has the first pair of files, and no later release of 1.x changed them; a
+        # computer installed from the ISO of 1.0.1 has the second, with mintreport's own window file.
+        forms = {form.sha256[:8]: form for form in FORMS if form.path == APP}
+        windows = {"d0557a7f": patched(UI), "0a4f3e76": CONTENTS[UI]}
+        self.assertEqual(set(forms), set(windows))
+        for (name, form), edition in itertools.product(forms.items(), EDITIONS):
+            with self.subTest(edition, form=name):
                 root = self.computer(edition, self.mintreport())
                 root.write(APP, form_bytes(form), MODES[APP])
-                root.write(UI, patched(UI))
+                root.write(UI, windows[name])
                 self.assertIn("# Add info about the CaramOS release\n", root.read(APP))
                 output = self.install(root, self.common)
                 self.assertEqual([line for line in output.splitlines() if "patch: " in line], [APPLIED])

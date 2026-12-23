@@ -13,7 +13,7 @@ each released ISO, on which every released migration is then run again. Nothing 
 | `iso-seeds.tar.xz` | the seeds: `index.json` and `blobs/<sha256>` |
 | `licences.tsv` | whose content the pack may hold, and under which licence |
 | `checksum-only.tsv` | contents that CaramOS wrote and that nothing here keeps a copy of |
-| `originals.tsv` | checksums of a package's own file of which nothing here may keep a copy, so that the tables can tell it from a changed one |
+| `originals.tsv` | checksums of a package's own file of which nothing here may keep a copy, so that the tables can tell it from a changed one, and a copy of it in an account from CaramOS's own file |
 | `holders.tsv` | the copyright and the source of each package whose files the diffs of `forms/` hold lines of |
 | `ignored-paths.txt` | files that no package owns and that need no owner, each with the reason |
 | `range/` | the container that reads an ISO on a web server through HTTP ranges |
@@ -166,7 +166,8 @@ machine that was off for a year. Mint's two originals are only looked at (`look`
 the log of the migrations.
 
 **It runs old code as root, so only in its container** (image `caramos-adoption-replay:<checksum of what is in it>`, so
-that two checkouts never run each other's; the old ones can be deleted at any time): no network, `--rm`, and of the host
+that two checkouts never run each other's; `docker image prune --all --filter label=caramos-adoption-replay` deletes
+those that no container uses, at any time but during a replay): no network, `--rm`, and of the host
 nothing but the pack and the releases, read-only. The result comes back on the standard output. The container first
 becomes the machine of the seed: its files, dpkg's status with the packages of the image, the account `qa` and the
 greeter's `lightdm`. For what would reach outside or does not exist there (`apt-get`, `systemctl`, `update-grub` ...) it
@@ -287,6 +288,29 @@ images has: S4 names no edition, and Mint's Xfce image has no Nemo and no Cinnam
   - `files` and `ini`: when a migration wrote it (the state before did not have it), or the build of the ISO did: the
     file is in an overlay at the release's tag, or a hook there names it. So `.bashrc` and Mint's own skeleton files are
     not in S4.
+- Never a file of an account that a person's click makes byte for byte, even where an ISO had it: a copy of a package's
+  own file, which "Add to desktop" makes of a launcher (the md5 that dpkg records decides, in any seed; CaramOS's own
+  packages do not count), and what `MADE_BY_A_CLICK` in `adoption_tables.py` names. For that reason the launchers of
+  Chrome, WPS and the Software Manager, which the ISOs of 1.0.x put on the desktop, and CopyQ's entry switched on are not
+  in S4.
+
+**What S4 cannot tell.** `session.follow_*()` resets or replaces whatever is listed. A person can have chosen the same.
+
+- **No step may follow these** (`test_adoption_tables.py` fails when one names them, and when a second switch gets both of
+  its positions listed):
+  - dconf `/org/nemo/desktop/trash-icon-visible`: CaramOS hid the Trash up to 1.5.0 and shows it since, so both `true` and
+    `false` are listed, and following it would always reset it. `false` is also what a person has who switched the Trash
+    off in Desktop settings;
+  - files `.config/autostart/*`: the ISOs had Flameshot switched on, and updates switched it off. Startup Applications
+    switches it on again with the bytes of a form that is listed (`f0c60866…`).
+- **Look twice before a step follows these:** they are common choices, or a program's own default that it writes back with
+  its other settings.
+  - dconf: `/org/cinnamon/panels-height` `['1:32']`; `/org/cinnamon/desktop/screensaver/lock-delay` `uint32 300`;
+    `/org/cinnamon/desktop/keybindings/custom-list` `['custom0', 'custom1']`, which anybody with two shortcuts has;
+    `custom1/command` `'flameshot gui'`; and Cinnamon's own defaults `/org/cinnamon/panels-enabled` `['1:0:bottom']` and
+    `/org/cinnamon/panels-autohide` `['1:false']`;
+  - xfconf: `/commands/custom/Print` `flameshot gui`; `/plugins/plugin-4` `clock` with `mode` `2`;
+  - spices: Cinnamenu's own defaults, `wikipedia-language` `"en"` and `enable-wikipedia-search` `false`.
 
 Nothing in these files comes from an installed machine: only from the seeds of released ISOs and from the released
 migrations run over them. A new release, a new or changed migration or a new seed makes `--check-inputs` fail until

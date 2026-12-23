@@ -400,6 +400,15 @@ class ObserveTests(TempDirTestCase):
             "/usr/share/cinnamon/applets/weather@mockturtl/po/vi.po": sha256("po\n"),
         })
 
+    def test_a_relative_root(self) -> None:
+        write(self.work, {"etc/folder/deep/file": "deep\n", "etc/one.conf": "one\n"})
+        with contextlib.chdir(self.work.parent):
+            for root in (Path(self.work.name), self.work):
+                self.assertEqual(sorted(observe.system_state(["/etc/folder", "/etc/one.conf"], [], root=root)),
+                                 ["/etc/folder/deep/file", "/etc/one.conf"], root)
+        with contextlib.chdir(self.work):
+            self.assertEqual(sorted(observe.system_state(["/etc/folder"], [], root=Path("."))), ["/etc/folder/deep/file"])
+
     def test_leftover_in_a_bulk_folder_is_read(self) -> None:
         # Never its content: the pack has none of a picture. The state has the checksum that the seed's index has.
         picture = "/usr/share/plymouth/themes/caramos/animation-0002.png"
@@ -1327,6 +1336,7 @@ class ImageTests(TempDirTestCase):
             replay.run_container("x-each", self.work / "pack", self.work, self.work, replay.Containers(), image)
         build, run = log.read_text().splitlines()
         self.assertIn(f" --tag {image} ", build)
+        self.assertIn(f" --label {replay.IMAGE} ", build)  # `docker image prune` in the README finds the old ones by it
         self.assertIn(f" {image} --pack ", run)
 
     def test_every_file_in_the_image_changes_its_name(self) -> None:

@@ -145,8 +145,9 @@ def image_name() -> str:
 
 def build_image() -> str:
     image = image_name()
-    result = subprocess.run(["docker", "build", "--quiet", "--tag", image, "--file", str(HERE / "Dockerfile"),
-                             str(HERE.parents[1])], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    result = subprocess.run(["docker", "build", "--quiet", "--tag", image, "--label", IMAGE,
+                             "--file", str(HERE / "Dockerfile"), str(HERE.parents[1])],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     if result.returncode:
         raise ReplayError(f"docker build: {result.stderr.strip()}")
     return image

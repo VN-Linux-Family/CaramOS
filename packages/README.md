@@ -275,6 +275,15 @@ packages/
 ├── caram-os-demo/
 │   ├── debian/
 │   └── ...
+├── caramos-convert/
+│   ├── README.md
+│   ├── Makefile
+│   ├── apt/
+│   ├── data/
+│   ├── debian/
+│   ├── src/
+│   ├── support/
+│   └── tests/
 ├── caramos-gtk-trim/
 │   ├── Makefile
 │   ├── data/
@@ -350,6 +359,16 @@ Workflow không commit và không đưa gì lên PPA. Khi có issue báo dựng 
 4. Thêm một migration mới trong `caramos-ota` gọi `upgrade_to(context, VERSION)` của `20261126120000_computer_lab_veyon_4_11`, như `20261205100000_computer_lab_veyon_4_11_6`, để máy Phòng máy tự lên bản này, rồi phát hành `caramos-ota`. Không có migration thì bản mới chỉ hiện trong Trình quản lý cập nhật.
 
 Issue báo không qua sẽ ghi bước bị dừng và phần cuối nhật ký. Sửa gói xong thì chạy lại workflow bằng tay (Run workflow, nhập version). Trên máy mình, `make check-upstream` làm đúng bước kiểm tra đó.
+
+### `caramos-convert/`
+
+Biến máy Linux Mint 22.x (Cinnamon hoặc Xfce) thành CaramOS mà không cần cài lại máy, từ CaramOS 1.7.0. Người dùng tải
+file `.deb` từ trang CaramOS; gói không lên PPA, vì máy Mint chưa có PPA của CaramOS. Máy không chuyển được thì gói từ
+chối trước khi ghi bất cứ thứ gì. Đang làm, chưa phát hành. Test: `make test`; dựng: `make deb`.
+
+Tài liệu chi tiết:
+
+- [caramos-convert/README.md](./caramos-convert/README.md)
 
 ### `caramos-gtk-trim/`
 

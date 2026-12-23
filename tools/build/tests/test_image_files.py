@@ -252,7 +252,9 @@ class CustomizeTests(ScriptTests):
     rsync() {{ call overlay; }}
     build_local_debs() {{
       call "build_local_debs $*" && mkdir "$2" && touch "$2/Packages" "$2/caramos-ota_1_all.deb" || return
-      [ "$1" != xfce ] || touch "$2/xfce4-caramos-plugin_1_amd64.deb"
+      # xfce4-panel builds two packages for programmers too: they never go into the image.
+      [ "$1" != xfce ] || touch "$2/xfce4-caramos-plugin_1_amd64.deb" "$2/libxfce4panel-2.0-dev_1_amd64.deb" \\
+        "$2/gir1.2-libxfce4panel-2.0_1_amd64.deb"
     }}
     dpkg-deb() {{ basename "$2" | cut -d_ -f1; }}
     python3() {{
@@ -373,7 +375,7 @@ class CustomizeTests(ScriptTests):
         reinstalled = [call.partition("--allow-downgrades ")[2] for call in self.calls() if "--reinstall" in call]
         self.assertEqual(len(reinstalled), 2)
         self.assertIn("caramos-desktop-xfce caramos-settings-xfce ", reinstalled[0])
-        self.assertEqual(reinstalled[1], "xfce4-caramos-plugin xfdesktop4 xfdesktop4-data")
+        self.assertEqual(reinstalled[1], "libxfce4panel-2.0-4 xfce4-caramos-plugin xfce4-panel xfdesktop4 xfdesktop4-data")
 
     def test_only_what_is_installed_is_purged(self) -> None:
         self.assertEqual(self.customize().returncode, 0)

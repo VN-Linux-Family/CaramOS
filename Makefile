@@ -121,7 +121,7 @@ help:
 	@echo "Tham số bổ sung (cho cả 2 loại):"
 	@echo "  make [target] ISO=file.iso — Build từ ISO Mint có sẵn (phải đúng SHA-256 trong scripts/config.sh)"
 	@echo "  MINT_EDITION=xfce make [target] — Bản Xfce; trước đó chạy trên máy mình (cần Docker):"
-	@echo "      make -C packages/xfce4-caramos-plugin deb, và make -C packages/caramos-gtk-trim deb khi gói này chưa phát hành"
+	@echo "      make -C packages/xfce4-caramos-plugin deb, và make -C packages/caramos-gtk-trim deb, make -C packages/xfce4-panel deb khi hai gói này chưa phát hành"
 	@echo "  CARAMOS_TEST_N: để trống. Bản dựng từ nhánh tự đóng số thử ~test0; số khác chỉ cho ISO đi cùng một lần tải lên PPA thử"
 
 docker-build:

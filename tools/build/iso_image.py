@@ -362,6 +362,8 @@ def _check_versions(edition: str, pkgs: dict) -> list[str]:
     if edition == "xfce":
         at_least("xfdesktop4", "4.18.1-1build3+caramos1")
         at_least("xfdesktop4-data", "4.18.1-1build3+caramos1")
+        at_least("xfce4-panel", "4.18.4-1ubuntu0.1+caramos1")
+        at_least("libxfce4panel-2.0-4", "4.18.4-1ubuntu0.1+caramos1")
         at_least("xfce4-caramos-plugin", plugin_version())
         if "xfce4-docklike-plugin" not in pkgs:
             fails.append("FAIL versions: xfce4-docklike-plugin is not installed")

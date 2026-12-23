@@ -316,7 +316,7 @@ run every patch on Mint 22.3's files in `packages/caramos-desktop/tests/data/min
 # rebuild-alerts: Ubuntu's and Mint's versions of the packages CaramOS rebuilds
 
 `rebuild_alerts.py` says when Ubuntu noble or Mint has a version of a package CaramOS rebuilds (opensc, xfdesktop4,
-Veyon) that apt would take instead of CaramOS's build from the PPA (design 4.1.2). The rule follows Mint's pins
+xfce4-panel, Veyon) that apt would take instead of CaramOS's build from the PPA (design 4.1.2). The rule follows Mint's pins
 (`tools/build/official-package-repositories.pref`): Mint's `upstream`, pinned at 700, alerts as soon as it carries
 one of the package's binaries, at any version; Ubuntu's `noble`, `-updates`, `-security`, `-backports` and Mint's
 `main`, `import`, `backport` alert on a version above the row's base. `noble-proposed` is printed on its own line,

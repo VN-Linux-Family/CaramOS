@@ -153,6 +153,7 @@ jobs:
         run: |
           make -C packages/xfce4-caramos-plugin deb
           make -C packages/caramos-gtk-trim deb
+          make -C packages/xfce4-panel deb
 
       - name: The caramos-artwork .deb of this commit
         id: artwork

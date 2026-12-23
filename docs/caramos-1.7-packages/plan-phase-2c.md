@@ -353,7 +353,7 @@ fi
 - [ ] **Step 2: Run and see them fail. Step 3: Implement. Step 4: Run** the tests, `lp-build`; `desktop-piuparts` green.
 - [ ] **Step 5: Commit.** `[build] caramos-branding: boot menu and boot screen from the package, GRUB's own files back as Mint wrote them (TC-ID-06)`.
 
-**For 1.x machines.** Old files: `20-boot.txt` in 2d's Task 12: the frames and pictures this package no longer ships, in the Plymouth folder (3.6 MB that every initrd carries; the dangling link `default.png` there stays) and in `/usr/share/backgrounds/caramos/` (`animation-*`, `throbber-*`, `bullet.png`, `entry.png`, `lock.png`, `plymouth-logo.png`, `splash.png`, `watermark.png`). 4b runs `update-initramfs -u` after deleting them.
+**For 1.x machines.** Old files: `20-boot.txt` in 2d's Task 12: the frames and pictures this package no longer ships, in the Plymouth folder (3.6 MB that every initrd carries; the dangling link `default.png` there goes too since 23/12/2026, vm-cin1 finding 5) and in `/usr/share/backgrounds/caramos/` (`animation-*`, `throbber-*`, `bullet.png`, `entry.png`, `lock.png`, `plymouth-logo.png`, `splash.png`, `watermark.png`). 4b runs `update-initramfs -u` after deleting them.
 
 ### Task 7: The login screen (stream B, S; TC-DEF-10, TC-MS-18)
 

@@ -354,6 +354,7 @@ COPY_CHECK = textwrap.dedent(
     Gtk, Adw, GLib = ui.import_gtk()
     if not Gtk.init_check():
         print("SKIP"); sys.exit(0)
+    ui.COPIED_MS = 300
     window = Gtk.Window()
     widgets = ui._waiting_actions(Gtk, "held", "dconf-cli xfce4-whiskermenu-plugin")
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -376,7 +377,13 @@ COPY_CHECK = textwrap.dedent(
         if "text" in found:
             break
         time.sleep(0.01)
-    print(json.dumps([found.get("text"), copy.get_label()]))
+    copied = copy.get_label()
+    deadline = time.monotonic() + 10
+    while copy.get_label() == copied and time.monotonic() < deadline:
+        while context.pending():
+            context.iteration(False)
+        time.sleep(0.01)
+    print(json.dumps([found.get("text"), copied, copy.get_label()]))
     """
 )
 
@@ -393,7 +400,8 @@ class CopyTheCommandTests(unittest.TestCase):
                 or run.stdout.strip() == "SKIP" or "cannot open display" in run.stderr.lower():
             self.skipTest("GTK 4 with a display is not available")
         self.assertEqual(0, run.returncode, run.stderr[-2000:])
-        self.assertEqual(["sudo apt-mark unhold dconf-cli xfce4-whiskermenu-plugin", "Copied"],
+        # "Copied" for a moment, then the button's own words: a second copy says so too.
+        self.assertEqual(["sudo apt-mark unhold dconf-cli xfce4-whiskermenu-plugin", "Copied", "Copy the command"],
                          json.loads(run.stdout.strip().splitlines()[-1]))
 
 

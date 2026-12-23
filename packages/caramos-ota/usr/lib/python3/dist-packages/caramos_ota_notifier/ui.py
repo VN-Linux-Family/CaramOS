@@ -35,6 +35,7 @@ SPINNER_SIZE = 32
 CONTENT_WIDTH = 560
 LINE_CHARS = 60
 SMALLEST = (380, 360)
+COPIED_MS = 2000   # how long a copy button says "Copied"
 # From WIDE_FROM px of window width (a maximized window on 1366x768 and up), the update pages put the changes in two
 # lists side by side and the switch beside Details, in WIDE_WIDTH: one 560 px column was a strip down the middle of a
 # Full HD screen (owner, 7/12). Each list stays about as wide as the one column, so its lines stay as short.
@@ -214,7 +215,8 @@ def result_texts(outcome: str, update_info: dict[str, Any] | None, *, can_ask_fo
         ))
     if outcome == PENDING:
         # What happens next depends on why: the reason's own words when the step said one, else only where to look.
-        if waiting_text(reason, detail):
+        # A disk without its figure has only 4a's sentence, about an automatic try: here the person clicked Update.
+        if waiting_text(reason, detail) and (reason != system_auto_update.DISK or _disk_text(detail)):
             return _("Part of this update has to wait"), waiting_text(reason, detail)
         return _("Part of this update has to wait"), "\n".join((
             _("The rest cannot install right now."),
@@ -264,7 +266,7 @@ def unhold_command(detail: str) -> str:
     return "sudo apt-mark unhold " + " ".join(names) if names else ""
 
 
-def _disk_shortage(detail: str) -> tuple[str, int] | None:
+def disk_shortage(detail: str) -> tuple[str, int] | None:
     """(mount, MB still needed) of a disk wait's detail, None for any other form."""
 
     parts = str(detail or "").split(" ")
@@ -281,7 +283,7 @@ def boot_problem(reason: str, detail: str) -> str:
         return ""
     if detail == BOOT_READ_ONLY:
         return "read-only"
-    shortage = _disk_shortage(detail)
+    shortage = disk_shortage(detail)
     return "full" if shortage and shortage[0] == BOOT else ""
 
 
@@ -309,7 +311,7 @@ def _disk_text(detail: str) -> str:
     if problem == "full":
         return _("The boot partition (/boot) is too full for this update. Click Ask for help and we will sort it out "
                  "with you.")
-    shortage = _disk_shortage(detail)
+    shortage = disk_shortage(detail)
     if shortage is None:
         return ""
     return _("This update needs about %s MB more free space. Try emptying the Trash and your Downloads folder; the "
@@ -727,10 +729,12 @@ def _waiting_actions(Gtk, reason: str, detail: str, *, on_help=None, centred: bo
         frame.append(text)
         widgets.append(frame)
         copy = Gtk.Button(label=_("Copy the command"), halign=align)
+        from gi.repository import GLib
 
         def copy_command(button) -> None:
             button.get_clipboard().set(command)
             button.set_label(_("Copied"))
+            GLib.timeout_add(COPIED_MS, lambda: button.set_label(_("Copy the command")))   # None: once
 
         copy.connect("clicked", copy_command)
         widgets.append(copy)

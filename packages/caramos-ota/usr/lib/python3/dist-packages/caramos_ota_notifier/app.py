@@ -376,11 +376,12 @@ class UpdateWindowController:
 
     def help_with_wait(self, reason: str, detail: str):
         """Ask for help about an update that waits, where its words say to (/boot full or read-only); else None. The
-        request carries the sentence the person read and the reason, besides the end of the OTA log."""
+        request carries the reason and the sentence the person read, besides the end of the OTA log; the detail stays
+        on the computer (plan 4b)."""
 
         if not needs_help(reason, detail) or not problem.help_available():
             return None
-        text = "\n".join((f"The update waits: {reason} ({detail})", waiting_text(reason, detail)))
+        text = "\n".join((f"The update waits: {reason}", waiting_text(reason, detail)))
         return lambda: problem.ask_for_help(text, self.update_info)
 
     def toggle_auto_update(self, wanted: bool, finish) -> None:
@@ -558,7 +559,7 @@ class UpdateWindowController:
                                                         update_info=self.update_info))
         else:
             # Why it waits, from the newest transaction: its words, and Ask for help only where they say so.
-            reason, wait_detail = auto_update_ui.auto_update.pending_wait(auto_update_ui.read_state())
+            reason, wait_detail = system_auto_update.pending_wait(auto_update_ui.read_state())
             if needs_help(reason, wait_detail) and problem.help_available():
                 on_help = lambda: problem.ask_for_help(detail, self.update_info)   # noqa: E731
             self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,

@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -475,8 +475,8 @@ class ControllerTests(unittest.TestCase):
                     switch.on_help()
                     text, info = ask.call_args.args
                     self.assertIs(UPDATE, info)
-                    self.assertIn(ui.waiting_text(system.DISK, detail), text)
-                    self.assertIn(f"disk ({detail})", text)
+                    self.assertEqual("The update waits: disk\n" + ui.waiting_text(system.DISK, detail), text)
+                    self.assertNotIn(detail, text)   # the detail never leaves the computer
         with mock.patch.object(app.auto_update_ui, "waiting", return_value=(system.DISK, "/boot 12")), \
                 mock.patch.object(app.problem, "help_available", return_value=False):
             self.controller(UPDATE)
@@ -651,8 +651,8 @@ class WaitingForYouTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    def state(self, reason: str, detail: str | None = None, update: dict = UPDATE) -> dict:
-        last = {"outcome": system.SKIPPED, "reason": reason, "update": system.update_key(update)}
+    def state(self, reason: str, detail: str | None = None, update: dict = UPDATE, at: object = NOW.isoformat()) -> dict:
+        last = {"at": at, "outcome": system.SKIPPED, "reason": reason, "update": system.update_key(update)}
         if detail is not None:
             last["detail"] = detail
         return {system.STATUS_KEY: last}
@@ -754,38 +754,122 @@ class WaitingForYouTests(unittest.TestCase):
                 self.assertEqual(notifier.LOGIN_NOTICE, self.choose(state, NOW + timedelta(days=7)))
                 self.assertEqual(notifier.LOGIN_SILENT, self.choose(state, NOW + timedelta(days=8)))
                 self.assertEqual(notifier.LOGIN_NOTICE, self.choose(state, NOW + timedelta(days=14, hours=1)))
-        # Another reason is a wait of its own; so is a newer update. The file keeps one entry.
-        self.seen.unlink(missing_ok=True)
-        self.assertEqual(notifier.LOGIN_NOTICE, self.choose(self.state(system.HELD, self.WHISKER)))
-        self.assertEqual(notifier.LOGIN_NOTICE, self.choose(self.state(system.DISK, "/ 740"), NOW + timedelta(hours=1)))
-        newer = dict(UPDATE, release="1.4.2")
-        self.assertEqual(notifier.LOGIN_NOTICE, self.choose(self.state(system.DISK, "/ 740", newer),
-                                                            NOW + timedelta(hours=2), newer))
-        keys = [key for key in json.loads(self.seen.read_text()) if key.startswith(notifier.WAITING_FOR_YOU)]
-        self.assertEqual([f"{notifier.WAITING_FOR_YOU}{system.update_key(newer)} {system.DISK}"], keys)
         # The three-day count of an update that waits by itself is not touched.
         self.seen.unlink(missing_ok=True)
         self.choose(self.state(system.METERED))
         self.choose(self.state(system.HELD, self.WHISKER), NOW + timedelta(days=1))
         self.assertEqual(notifier.LOGIN_NOTICE, self.choose(self.state(system.METERED), NOW + timedelta(days=3)))
 
+    def logins(self, *steps: tuple) -> list[str]:
+        """What the logins of a new account show: (day, reason, detail[, update]) each."""
+
+        self.seen.unlink(missing_ok=True)
+        return [self.choose(self.state(reason, detail, *update) if reason else {}, NOW + timedelta(days=day), *update)
+                for day, reason, detail, *update in steps]
+
+    def notices(self) -> set[str]:
+        return {key.removeprefix(notifier.WAITING_FOR_YOU) for key in json.loads(self.seen.read_text())
+                if key.startswith(notifier.WAITING_FOR_YOU)}
+
+    def test_a_laptop_on_battery_some_days_is_told_of_a_hold_once_a_week(self) -> None:
+        # The daily check finds the hold on some days, and a reason that ends by itself on others (or no answer yet).
+        notice, silent = notifier.LOGIN_NOTICE, notifier.LOGIN_SILENT
+        for between in sorted(notifier.TRIES_AGAIN_BY_ITSELF | notifier.WAITS_ITS_TURN) + [""]:
+            for reason, detail in ((system.HELD, self.WHISKER), (system.DISK, "/ 740"), (system.PPA_DISABLED, "")):
+                with self.subTest(between=between, reason=reason):
+                    week = [(0, reason, detail), (1, reason, detail), (2, between, ""), (3, reason, detail),
+                            (4, between, ""), (5, reason, detail)]
+                    self.assertEqual([notice] + [silent] * 5, self.logins(*week))
+                    # Over eight days: the second one a week after the first.
+                    self.assertEqual([notice] + [silent] * 6 + [notice, silent],
+                                     self.logins(*week, (6, reason, detail), (7, reason, detail), (8, reason, detail)))
+        # A login that opens the window (three starts gave up) does not forget either.
+        self.assertEqual([notice, notifier.LOGIN_WINDOW, silent], self.logins(
+            (0, system.HELD, self.WHISKER), (1, system.GAVE_UP, ""), (2, system.HELD, self.WHISKER)))
+
+    def test_a_newer_update_with_the_same_wait_is_no_new_wait(self) -> None:
+        newer = dict(UPDATE, release="1.4.2", migration_ids=["20261201100000_hotfix"])
+        for reason, detail in ((system.HELD, self.WHISKER), (system.DISK, "/ 740"), (system.PPA_DISABLED, "")):
+            with self.subTest(reason=reason):
+                self.assertEqual([notifier.LOGIN_NOTICE, notifier.LOGIN_SILENT, notifier.LOGIN_SILENT,
+                                  notifier.LOGIN_NOTICE],
+                                 self.logins((0, reason, detail), (2, reason, detail, newer),
+                                             (6.9, reason, detail, newer), (7, reason, detail, newer)))
+
+    def test_something_else_to_do_is_told_at_once(self) -> None:
+        notice, silent = notifier.LOGIN_NOTICE, notifier.LOGIN_SILENT
+        two = "dconf-cli " + self.WHISKER
+        for name, first, second, expected in (
+                ("another reason", (system.HELD, self.WHISKER), (system.DISK, "/ 740"), notice),
+                ("another package", (system.HELD, self.WHISKER), (system.HELD, "dconf-cli"), notice),
+                ("one package more", (system.HELD, self.WHISKER), (system.HELD, two), notice),
+                ("/boot instead of the disk", (system.DISK, "/ 740"), (system.DISK, "/boot 12"), notice),
+                ("/boot read-only, not full", (system.DISK, "/boot 12"), (system.DISK, "/boot read-only"), notice),
+                # Nothing else to do: the figure moves at every check, and one of two is unlocked already.
+                ("other MB", (system.DISK, "/ 740"), (system.DISK, "/ 512"), silent),
+                ("one package less", (system.HELD, two), (system.HELD, self.WHISKER), silent)):
+            with self.subTest(name):
+                self.assertEqual([notice, expected, silent],
+                                 self.logins((0, *first), (1, *second), (2, *second)))
+        # Each wait has a week of its own: two that take turns are told once each.
+        held, full = (system.HELD, self.WHISKER), (system.DISK, "/boot 12")
+        self.assertEqual([notice, notice, silent, silent, notice, notice],
+                         self.logins((0, *held), (1, *full), (2, *held), (3, *full), (7, *held), (8, *full)))
+
+    def test_the_memory_of_the_notices_stays_small(self) -> None:
+        self.logins((0, system.HELD, self.WHISKER), (3, system.DISK, "/boot read-only"), (4, system.BATTERY, ""))
+        self.assertEqual({f"held {self.WHISKER}", "disk /boot read-only"}, self.notices())
+        # What is a week old counts no more and goes; what is no name or no drive is not written down.
+        self.choose(self.state(system.HELD, "$(reboot)"), NOW + timedelta(days=8))
+        self.assertEqual({"held", "disk /boot read-only"}, self.notices())
+        self.assertIn(notifier.WAITING_SINCE + system.update_key(UPDATE), json.loads(self.seen.read_text()))
+        # A date that cannot be, or cannot be read, silences nothing.
+        for written in ((NOW + timedelta(days=400)).isoformat(), "yesterday", ""):
+            with self.subTest(written=written):
+                self.seen.write_text(json.dumps({f"{notifier.WAITING_FOR_YOU}held {self.WHISKER}": written}))
+                self.assertEqual(notifier.LOGIN_NOTICE, self.choose(self.state(system.HELD, self.WHISKER)))
+                self.assertEqual(notifier.LOGIN_SILENT, self.choose(self.state(system.HELD, self.WHISKER)))
+
     def test_switched_off_and_waiting_its_turn_is_silent(self) -> None:
         with mock.patch.object(notifier, "enabled", return_value=False):
             for reason in sorted(notifier.WAITS_ITS_TURN):
                 with self.subTest(reason=reason):
-                    self.assertEqual(reason, notifier.waiting_reason(UPDATE, self.state(reason)))
+                    self.assertEqual(reason, notifier.waiting_reason(UPDATE, self.state(reason), now=NOW))
                     self.assertEqual(notifier.LOGIN_SILENT, self.choose(self.state(reason)))
             # Every other update still opens the window there, as before.
             for reason in (system.DISK, system.HELD, system.PPA_DISABLED, system.METERED, system.FAILED_BEFORE):
                 with self.subTest(reason=reason):
-                    self.assertEqual("", notifier.waiting_reason(UPDATE, self.state(reason, "/ 740")))
+                    self.assertEqual("", notifier.waiting_reason(UPDATE, self.state(reason, "/ 740"), now=NOW))
                     self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(reason, "/ 740")))
             self.assertEqual(notifier.LOGIN_WINDOW, self.choose({}))
             self.assertEqual(notifier.LOGIN_WINDOW, self.choose(self.state(system.ROLLOUT, update=dict(UPDATE, release="1.4.2"))))
-            failed = {system.STATUS_KEY: {"outcome": system.FAILED, "reason": system.ROLLOUT,
+            failed = {system.STATUS_KEY: {"at": NOW.isoformat(), "outcome": system.FAILED, "reason": system.ROLLOUT,
                                           "update": system.update_key(UPDATE)}}
             self.assertEqual(notifier.LOGIN_WINDOW, self.choose(failed))
         self.assertFalse(self.seen.exists())
+
+    def test_switched_off_only_a_fresh_wait_for_its_turn_is_silent(self) -> None:
+        # The check records the wait every day while it lasts, and nothing when the turn has come: an old record says
+        # nothing about today, and the update is offered as any other with the switch off.
+        utc = (NOW - timedelta(days=1)).astimezone(timezone.utc)
+        with mock.patch.object(notifier, "enabled", return_value=False):
+            for at, expected in (((NOW - timedelta(hours=1)).isoformat(), notifier.LOGIN_SILENT),
+                                 ((NOW - timedelta(days=2)).isoformat(), notifier.LOGIN_SILENT),
+                                 (utc.isoformat(), notifier.LOGIN_SILENT),
+                                 ((NOW - timedelta(days=2, minutes=1)).isoformat(), notifier.LOGIN_WINDOW),
+                                 ((NOW - timedelta(days=60)).isoformat(), notifier.LOGIN_WINDOW),
+                                 ((NOW + timedelta(minutes=1)).isoformat(), notifier.LOGIN_WINDOW),
+                                 ((NOW + timedelta(days=400)).isoformat(), notifier.LOGIN_WINDOW),
+                                 ("last Monday", notifier.LOGIN_WINDOW), ("", notifier.LOGIN_WINDOW),
+                                 (None, notifier.LOGIN_WINDOW), (1766480000, notifier.LOGIN_WINDOW)):
+                with self.subTest(at=at):
+                    self.assertEqual(expected, self.choose(self.state(system.ROLLOUT, at=at)))
+            without = self.state(system.ROLLOUT)
+            del without[system.STATUS_KEY]["at"]
+            self.assertEqual(notifier.LOGIN_WINDOW, self.choose(without))
+        # With automatic updates on the turn's record keeps its silence, whatever its age: the check goes on by itself.
+        self.assertEqual(notifier.LOGIN_SILENT,
+                         self.choose(self.state(system.ROLLOUT, at=(NOW - timedelta(days=60)).isoformat())))
 
     def test_the_notice_says_what_waits(self) -> None:
         title, body, button = notifier.waiting_notice_texts(UPDATE, system.HELD, self.WHISKER)
@@ -827,6 +911,12 @@ class WaitingForYouTests(unittest.TestCase):
         # Without a reason: the words of 4a.
         self.assertEqual(("Part of this update has to wait", "The rest cannot install right now.\nOpen Details to see why."),
                          ui.result_texts(app.PENDING, UPDATE, can_ask_for_help=False))
+        # A disk without its figure: 4a's sentence speaks of an automatic try, and here the person clicked Update.
+        self.assertEqual("The rest cannot install right now.\nOpen Details to see why.",
+                         ui.result_texts(app.PENDING, UPDATE, can_ask_for_help=False, reason=system.DISK)[1])
+        self.assertEqual(ui.waiting_text(system.DISK, "/ 740"),
+                         ui.result_texts(app.PENDING, UPDATE, can_ask_for_help=False, reason=system.DISK,
+                                         detail="/ 740")[1])
         page = builder_source("build_result_page")
         self.assertIn("_waiting_actions(Gtk, reason, wait_detail, centred=True)", page)
 

@@ -69,12 +69,11 @@ caramos_input_method_lotus_source() {
     done
     for file in "$DPKG_ROOT/etc/apt/sources.list.d"/*.sources; do
         if [ -f "$file" ] && awk '
-            function stanza() { if (lotus && !off) { found = 1 }; lotus = 0; off = 0 }
             /^#/ { next }
-            /^\r*$/ { stanza() }
+            /^\r*$/ { found = found || (lotus && !off); lotus = 0; off = 0 }
             /fcitx5-lotus\.pages\.dev/ { lotus = 1 }
             tolower($0) ~ /^enabled:[ \t]*(no|false|without|off|disable|0)[ \t\r]*$/ { off = 1 }
-            END { stanza(); exit !found }
+            END { exit !(found || (lotus && !off)) }
         ' "$file"; then
             return 0
         fi

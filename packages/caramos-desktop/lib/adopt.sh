@@ -48,6 +48,15 @@ caramos_adopt_preinst() {
 caramos_adopt_postinst() {
     local file md5 recorded
     file=$DPKG_ROOT$1
+    # After a cut between the unpack and this script, caramos-ota put a copy of the old file at PATH before the login
+    # screen (its unfinished.put_back). dpkg took the copy for a person's file and kept it: while nobody has changed
+    # it since, the package's file takes its place. Whoever configures the package, apt of a person included.
+    if [ -f "$file.dpkg-dist" ] && [ ! -L "$file.dpkg-dist" ] && [ -f "$file" ] && [ ! -L "$file" ] &&
+        [ -f "$file.caramos-adopt" ] && [ ! -L "$file.caramos-adopt" ] &&
+        cmp -s -- "$file" "$file.caramos-adopt" && ! caramos_adopt_fixed "$file"; then
+        mv -f -T -- "$file.dpkg-dist" "$file" || return
+        caramos_log "adopt: replaced the put-back copy of $1"
+    fi
     if [ -e "$file.caramos-adopt" ]; then
         if [ ! -e "$file" ] && [ ! -L "$file" ]; then
             # The package's file is not here: an administrator diverted PATH. The old one is still in use.

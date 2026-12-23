@@ -23,11 +23,12 @@ NEWER_THAN_MINT=(ca-certificates curl wget xz-utils liblzma5 file unzip fontconf
 #
 # Không ai ngồi trả lời: câu hỏi của debconf nhận giá trị mặc định, còn câu hỏi của dpkg về một tệp cấu hình gặp stdin đã hết
 # nên dpkg dừng. Đừng thêm --force-conf*: lúc dựng ISO, câu hỏi đó luôn là lỗi của một gói hay của overlay.
+# HOME là của root trong ảnh: `sudo -E` giữ HOME của người dựng, và đường dẫn đó đã từng nằm lại trong ảnh.
 chroot_apt() {
     local tool="$1"
     shift
     [ "$tool" != apt-get ] || set -- -o DPkg::Lock::Timeout="${APT_LOCK_TIMEOUT:-600}" "$@"
-    chroot "$WORK_DIR/squashfs" /usr/bin/env DEBIAN_FRONTEND=noninteractive "$tool" "$@" </dev/null
+    chroot "$WORK_DIR/squashfs" /usr/bin/env HOME=/root DEBIAN_FRONTEND=noninteractive "$tool" "$@" </dev/null
 }
 
 # Tên các gói đang được cài trong ảnh, mỗi dòng một tên.

@@ -19,7 +19,7 @@ run_hooks() {
         hook_name=$(basename "$hook")
         info "  → Chạy hook: $hook_name"
         cp "$hook" "$WORK_DIR/squashfs/tmp/$hook_name" || error "Không chép được $hook_name vào ảnh"
-        CARAMOS_VERSION="$CARAMOS_VERSION" MINT_EDITION="$MINT_EDITION" \
+        HOME=/root CARAMOS_VERSION="$CARAMOS_VERSION" MINT_EDITION="$MINT_EDITION" \
             chroot "$WORK_DIR/squashfs" /bin/bash "/tmp/$hook_name" </dev/null || error "Hook $hook_name lỗi, xem ở trên."
         rm -f "$WORK_DIR/squashfs/tmp/$hook_name"
         ok "Hook $hook_name xong."

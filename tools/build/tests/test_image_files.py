@@ -239,7 +239,7 @@ class CustomizeTests(ScriptTests):
     def calls(self) -> list[str]:
         """The calls, those of chroot_apt without what it adds to each."""
         text = (self.folder / "calls").read_text(encoding="utf-8")
-        return text.replace("/usr/bin/env DEBIAN_FRONTEND=noninteractive ", "").replace("-o DPkg::Lock::Timeout=600 ", "")\
+        return text.replace("/usr/bin/env HOME=/root DEBIAN_FRONTEND=noninteractive ", "").replace("-o DPkg::Lock::Timeout=600 ", "")\
             .splitlines()
 
     def marker(self) -> bool:
@@ -364,16 +364,24 @@ class CustomizeTests(ScriptTests):
                 rest = re.sub(r'chroot_apt (apt-get|apt-mark|dpkg)\b|"\$tool" != apt-get|"[^"]*"', "", line)
                 self.assertNotRegex(rest, r"apt-get|apt-mark|dpkg --configure|force-conf", path.name)
 
-    def test_apt_asks_nobody(self) -> None:
+    def test_apt_asks_nobody_and_does_not_see_the_builders_home(self) -> None:
+        """Nothing of the computer that builds gets into the image: `sudo -E` keeps the builder's HOME."""
         result = self.bash("""
         chroot() { shift; "$@"; }
         apt-get() { :; }
-        mkdir bin; printf '#!/bin/sh\\necho "$0 $*" "$DEBIAN_FRONTEND"; cat\\n' > bin/apt-get; chmod +x bin/apt-get
+        mkdir bin; printf '#!/bin/sh\\necho "$0 $*" "$DEBIAN_FRONTEND" "$HOME"; cat\\n' > bin/apt-get; chmod +x bin/apt-get
         export PATH="$PWD/bin:$PATH"
         echo "an answer" | chroot_apt apt-get install nemo
-        """)
+        """, HOME="/home/somebody")
         self.assertEqual(result.returncode, 0, result.stdout)
-        self.assertRegex(result.stdout, r"^\S+/apt-get -o DPkg::Lock::Timeout=600 install nemo noninteractive\n$")
+        self.assertRegex(result.stdout, r"^\S+/apt-get -o DPkg::Lock::Timeout=600 install nemo noninteractive /root\n$")
+        result = self.bash("""
+        chroot() { echo "$HOME $4" >&2; }
+        SCRIPT_DIR=$PWD; mkdir -p config/hooks/live build/squashfs/tmp; touch config/hooks/live/0100-one.hook.chroot
+        run_hooks
+        """, HOME="/home/somebody")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("\n/root ", result.stdout)
 
 
 if __name__ == "__main__":

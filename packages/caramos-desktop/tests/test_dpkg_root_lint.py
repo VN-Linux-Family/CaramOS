@@ -121,6 +121,7 @@ class FindUnrootedPathsTests(unittest.TestCase):
                 self.assertEqual(find_unrooted_paths(script), [(1, path)])
         self.assertEqual(find_unrooted_paths("caramos_put_back /etc/a owner - >/dev/null 2>&1\n"), [])
         self.assertEqual(find_unrooted_paths("caramos_patches_release clock /usr/a.js /usr/b.js\n"), [])
+        self.assertEqual(find_unrooted_paths("caramos_patched_changed /usr/a.js /usr/b.js\n"), [])
 
     def test_list_of_paths(self) -> None:
         # The way the README names for a fragment that walks over target paths.

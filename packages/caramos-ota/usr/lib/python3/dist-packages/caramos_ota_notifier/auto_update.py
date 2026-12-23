@@ -31,7 +31,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from caramos_ota import auto_update, ppa_source, system_update
+from caramos_ota import auto_update, ppa_source, rollout, system_update
 from caramos_ota.i18n import _, ngettext
 
 from .constants import CANCELLED, FAILED, NO_AGENT, NO_AGENT_MARKERS, PKEXEC_COMMAND, PKEXEC_REFUSED, STATE_FILE
@@ -174,6 +174,14 @@ def waiting(update_info: dict[str, Any] | None, state: dict[str, Any] | None = N
         return "", ""
     detail = last.get("detail")
     return reason, detail if isinstance(detail, str) else ""
+
+
+def held_release() -> str:
+    """The newer CaramOS that waits because caramos-ota itself is on hold, as the last check found; "" for none. A wait
+    for this computer's turn is not told: it ends by itself."""
+
+    release, reason = rollout.waiting() or ("", "")
+    return release if reason == auto_update.HELD else ""
 
 
 def waiting_reason(update_info: dict[str, Any] | None, state: dict[str, Any] | None = None, *,

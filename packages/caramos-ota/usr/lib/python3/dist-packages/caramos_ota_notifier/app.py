@@ -302,7 +302,8 @@ class UpdateWindowController:
         self.stack.set_visible_child_name(name)
 
     def _show_no_update(self, status: dict[str, str] | None) -> None:
-        self._show_page("no-update", build_no_update_page(status, self.close, auto_update=self.auto_update_switch()))
+        self._show_page("no-update", build_no_update_page(status, self.close, auto_update=self.auto_update_switch(),
+                                                          held=auto_update_ui.held_release()))
 
     def _show_update(self, update_info: dict[str, Any]) -> None:
         self.update_info = update_info

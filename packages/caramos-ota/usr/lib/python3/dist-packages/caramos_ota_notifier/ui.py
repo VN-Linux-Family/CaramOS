@@ -53,6 +53,7 @@ STATUS_ICONS = {
     FAILED: "dialog-warning-symbolic",
 }
 UP_TO_DATE_ICON = "emblem-ok-symbolic"
+ENGINE = "caramos-ota"   # the package that brings every new version
 
 # Only what libadwaita does not do: the log's font. caramos_ota.adw_style has the rest.
 CSS = """
@@ -441,6 +442,13 @@ def check_failed_texts(outcome: str, *, can_ask_for_help: bool) -> tuple[str, st
     advice = (_("Click Ask for help to ask VNLF, with the check's log attached.") if can_ask_for_help
               else _("Open the Update Center again later to try once more."))
     return _("Could not check for updates"), "\n".join((_("Checking stopped because of an error."), advice))
+
+
+def held_texts(release: str) -> tuple[str, str]:
+    """Title and sentence for a computer where somebody locked caramos-ota itself, so that this newer one waits; the
+    command follows (_waiting_actions)."""
+
+    return _("CaramOS %s cannot install yet") % release, _held_text(ENGINE)
 
 
 def no_update_text(status: dict[str, str] | None) -> str:
@@ -833,7 +841,7 @@ def _enable_source_action(Gtk, on_enable_source, on_source_help, sentence, align
     return box
 
 
-def _status_page(Gtk, Adw, icon_name_: str, title: str, text, buttons: list, detail: str = "", extra=None,
+def _status_page(Gtk, Adw, icon_name_: str | None, title: str, text, buttons: list, detail: str = "", extra=None,
                  under_text=None):
     """text: a string, or the label with it when the caller changes it later (the button of ppa-disabled).
 
@@ -842,19 +850,20 @@ def _status_page(Gtk, Adw, icon_name_: str, title: str, text, buttons: list, det
     extra: a widget under the buttons (the switch of the page that says CaramOS is up to date), where it does not
     push them off a small window. under_text: a widget between the text and the buttons, which the text speaks of
     (the command that lifts a hold). icon_name_ "": a spinner instead of the icon, while the window waits for
-    something."""
+    something; None: neither."""
 
     scroll, body, _clamp = _scrolled_body(Gtk, Adw)
     status = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, vexpand=True)
     if icon_name_:
         icon = Gtk.Image(icon_name=icon_name_, pixel_size=STATUS_ICON_SIZE, margin_bottom=24)
         icon.add_css_class("dim-label")
-    else:
+    elif icon_name_ is not None:
         # A smaller spinner in the icon's space, so the title does not move when the result replaces it.
         margin = (STATUS_ICON_SIZE - SPINNER_SIZE) // 2
         icon = Gtk.Spinner(spinning=True, width_request=SPINNER_SIZE, height_request=SPINNER_SIZE,
                            halign=Gtk.Align.CENTER, margin_top=margin, margin_bottom=24 + margin)
-    status.append(icon)
+    if icon_name_ is not None:
+        status.append(icon)
     # title-2, as libadwaita's status page when it is small: title-1 pushed Try again under a 360 px window.
     status.append(_label(Gtk, title, "title-2", center=True))
     sentence = _label(Gtk, text, "body", center=True) if isinstance(text, str) else text
@@ -1027,13 +1036,25 @@ def build_check_failed_page(outcome: str, detail: str, on_close, on_help=None, o
     return _status_page(Gtk, Adw, icon, title, text, buttons, detail=detail or "")
 
 
-def build_no_update_page(status: dict[str, str] | None, on_close, auto_update: AutoUpdateSwitch | None = None):
-    """Build the page shown after a manual check finds no update, with the Automatic updates switch."""
+def build_no_update_page(status: dict[str, str] | None, on_close, auto_update: AutoUpdateSwitch | None = None,
+                         held: str = ""):
+    """Build the page shown after a manual check finds no update, with the Automatic updates switch. held: the newer
+    release that waits because caramos-ota is locked here; the page then says that, and how to unlock it."""
 
     Gtk, Adw, _glib = import_gtk()
     extra = _auto_update_list(Gtk, Adw, auto_update) if auto_update is not None else None
-    return _status_page(Gtk, Adw, UP_TO_DATE_ICON, _("CaramOS is up to date"), no_update_text(status),
-                        [_button(Gtk, _("Close"), on_close, pill=True)], extra=extra)
+    close = _button(Gtk, _("Close"), on_close, pill=True)
+    if held:
+        title, text = held_texts(held)
+        command = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        for action in _waiting_actions(Gtk, system_auto_update.HELD, ENGINE, centred=True):
+            command.append(action)
+        # Close takes the focus, not the command (build_result_page).
+        close.connect("map", lambda button: button.grab_focus())
+        # No icon: with it, the command pushes Close out of the smallest window.
+        return _status_page(Gtk, Adw, None, title, text, [close], extra=extra, under_text=command)
+    return _status_page(Gtk, Adw, UP_TO_DATE_ICON, _("CaramOS is up to date"), no_update_text(status), [close],
+                        extra=extra)
 
 
 def build_auto_updated_page(result: dict[str, Any], on_close, auto_update: AutoUpdateSwitch | None = None,

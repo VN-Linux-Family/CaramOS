@@ -212,6 +212,24 @@ class CheckingControllerTests(unittest.TestCase):
         self.assertEqual("no-update", self.stack.visible)
         self.assertFalse(controller.checking)
 
+    def test_a_held_caramos_ota_is_not_up_to_date(self) -> None:
+        """Somebody held caramos-ota (a school lab before its exams) and a newer one is there: the window says so."""
+
+        for waits, held in ((("1.7.0.2", "held"), "1.7.0.2"), (("1.7.0.2", "rollout"), ""), (None, "")):
+            with self.subTest(waits=waits):
+                controller = self.controller()
+                with mock.patch.object(app, "resolve_available_update_now", return_value=(None, {})), \
+                        mock.patch.object(app.auto_update_ui.rollout, "waiting", return_value=waits):
+                    controller.on_check_done(CHECKED, "")
+                self.assertEqual("no-update", self.stack.visible)
+                self.assertEqual(held, app.build_no_update_page.call_args.kwargs["held"])
+
+    def test_the_words_of_a_held_caramos_ota(self) -> None:
+        title, text = ui.held_texts("1.7.0.2")
+        self.assertEqual("CaramOS 1.7.0.2 cannot install yet", title)
+        self.assertIn("caramos-ota is locked to its current version", text)
+        self.assertEqual("sudo apt-mark unhold caramos-ota", ui.unhold_command("caramos-ota"))
+
     def test_an_update_found_by_the_check_is_offered(self) -> None:
         controller = self.controller()
         update = {"release": "1.5.1", "packages": [{"name": "x"}]}

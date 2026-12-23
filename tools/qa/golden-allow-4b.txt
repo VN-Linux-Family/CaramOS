@@ -1,0 +1,65 @@
+# CaramOS 1.7, phase 4b: what differs between a CaramOS 1.x computer before the handover to the packages and the same
+# computer after it (TC-HO-01, 16, 25), beyond the lists of phase 2. The format is that of tools/qa/README.md, section 5.
+#
+# Compare with these files joined (cat), in this order:
+#   docs/caramos-1.7-packages/golden-allow-2c.txt, golden-in-use-2c.txt, golden-allow-2c-<edition>.txt,
+#   golden-allow-2d.txt, golden-in-use-2d.txt, golden-allow-2d-xfce.txt for Xfce alone, and this file.
+# "2c line 1" is line 1 of "Golden differences" in plan-phase-2c.md. A bold line there is one that a person can see: its
+# rule stands here because the owner has seen that list; look at the pictures of the run for the rest.
+#
+# A rule allows every change of its record, its loss too. So the record of the run also says: no "kept user file" line on
+# a computer nobody changed (TC-HO-21), and the settings' effective values are the same (gsettings of every account and of
+# the login screen, before and after).
+# "Before" is taken after the daily check that brought this release's caramos-ota (the desktop is still the old one), so that
+# caramos-ota's own files are no difference; "after" is taken one restart after the handover's start.
+
+# 1. The computer is on another version, and on packages.
+files:/etc/caramos-release  # the version
+identity:/etc/caramos-release  # the version
+boot:grub.cfg menuentry  # the version in the boot menu's title: that of the update before, as on 1.x
+packages:caramos-artwork  # plan-phase-4b.md: the packages that the handover installs
+packages:caramos-branding  # plan-phase-4b.md: the packages that the handover installs
+packages:caramos-desktop-*  # plan-phase-4b.md: the packages that the handover installs
+packages:caramos-settings-*  # plan-phase-4b.md: the packages that the handover installs
+packages:caramos-ota  # the version
+packages:xfce4-caramos-plugin  # the version (Xfce)
+manual:caramos-branding  # design 4.5: marked as installed by hand, so that no clean-up takes it
+manual:caramos-desktop-*  # design 4.5: the same
+manual:caramos-settings-*  # design 4.5: the same
+
+# 2. The system's dconf keyfiles 00 to 03 of 1.x are gone; the same values come from zz_caramos.gschema.override (2d line 9).
+# An account that never changed a key showed the keyfile's value in `dconf dump`, and shows nothing now.
+# The run compares the effective values with gsettings: they are the same.
+dconf:*:/org/cinnamon/enabled-applets  # 2d line 9
+dconf:*:/org/cinnamon/next-applet-id  # 2d line 9
+dconf:*:/org/gnome/desktop/interface/cursor-theme  # 2d line 9
+dconf:*:/org/gnome/desktop/interface/font-name  # 2d line 9
+dconf:*:/org/gnome/desktop/interface/gtk-theme  # 2d line 9
+dconf:*:/org/gnome/desktop/interface/icon-theme  # 2d line 9
+dconf:*:/org/gnome/desktop/wm/preferences/theme  # 2d line 9
+
+# 3. Files with a new form or a new owner.
+files:/etc/profile.d/caramos-fcitx5.sh  # f60df22d, f5fbb500: the input method's variables, also for a converted account
+files:/etc/skel/.config/mimeapps.list  # 2c line 14 (bold): Firefox stays the browser when somebody installs Chrome
+files:/usr/share/caramos/greeter/gtk.css  # 2c line 9 (bold): the names of the other accounts on the login screen
+files:/usr/share/icons/hicolor/*/places/start-here.*  # 2c line 1 (bold): CaramOS's logo, not Mint's
+files:/usr/share/cinnamon/applications/mintwelcome.desktop  # 2c line 2 (bold): Mint's welcome screen is not in the menu
+files:/usr/share/cinnamon2d/applications/mintwelcome.desktop  # 2c line 2 (bold): the same
+
+# 4. The English live session of the 1.6.0 ISOs, which does nothing on an installed computer (data/leftovers/60-live-session).
+files:/usr/lib/caramos/live-english  # leftovers 60-live-session
+files:/usr/lib/caramos/typing-off.sh  # leftovers 60-live-session
+files:/usr/lib/systemd/system/caramos-live-english.service  # leftovers 60-live-session
+files:/etc/systemd/system/multi-user.target.wants/caramos-live-english.service  # leftovers 60-live-session
+services:caramos-live-english.service  # leftovers 60-live-session
+files:/etc/xdg/autostart/org.fcitx.Fcitx5.desktop  # caramos-settings-common: Fcitx's own login entry starts CaramOS's program, as the other entry does
+
+# 5. No part of the handover: what a running computer writes by itself between the two captures.
+files:/etc/cups/subscriptions.conf*  # CUPS writes it anew at each start
+files:/usr/share/caramos-ota/customize/__pycache__/*  # Python's cache of caramos-ota
+not-captured:boot:efibootmgr*  # a computer that starts by BIOS has none
+
+# 6. A computer whose owner edited our files under /etc (TC-HO-15): the owner's file stays, the package's lies beside it.
+files:/etc/profile.d/caramos-fcitx5.sh.dpkg-dist  # dpkg keeps the edited file and puts the package's beside it
+files:/etc/systemd/zram-generator.conf.d  # 40-system.postinst: an edited zram-generator.conf stays the one that counts
+files:/etc/systemd/zram-generator.conf.d/00-caramos.conf  # the same: a link to /dev/null over CaramOS's drop-in

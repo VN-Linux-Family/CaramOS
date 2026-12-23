@@ -127,6 +127,20 @@ Những điều dễ sai khi sửa phần này:
 - Kết quả `undone` nghĩa là các file của người dùng đã về chỗ cũ, **không** có nghĩa là máy y như trước: vài gói của Ubuntu
   và của Lotus có thể đã được cài và ở lại. Nhật ký ghi tên các gói đó.
 
+## Cửa sổ và lệnh trong terminal
+
+- `texts.py` giữ mọi câu chữ, tiếng Việt và tiếng Anh viết riêng. Mỗi mã lỗi có một câu; terminal không có nút nên câu ở
+  đó bảo chạy lại lệnh thay vì bấm nút.
+- `window.py` là cửa sổ, chạy bằng tài khoản của người đang ngồi trước máy. Nó nhận tin và gửi câu trả lời qua một ống,
+  mỗi dòng một JSON. Mọi thứ nó cần được nạp trước dòng `ready`, vì lúc chuyển xong thì gói đã bị gỡ mà trang cuối vẫn
+  phải hiện ra.
+- `person.py` tìm người đang ngồi trước máy và mở cửa sổ trong một scope riêng của systemd, để cửa sổ còn lại khi dịch vụ
+  kết thúc.
+- `cli.py` là lệnh `caramos-convert`: hỏi trong terminal, `--check`, `--yes`, `--status`, mục trong menu (`--window`) và
+  lời nhắc lúc đăng nhập (`--reminder`). Trả lời đồng ý trong terminal thì việc chuyển vẫn do dịch vụ làm, nên mất kết
+  nối ssh không làm hỏng máy.
+- `tests/render_window.py --out THƯ_MỤC` chụp mọi trang của cửa sổ. Sửa chữ hay giao diện thì chụp lại và xem từng ảnh.
+
 ## Trong gói có gì
 
 - `apt/`: bản sao nguồn và khóa của PPA CaramOS (từ `caramos-ota`) và của kho Lotus (từ `caramos-settings-common`),
@@ -146,10 +160,12 @@ Những điều dễ sai khi sửa phần này:
 
 - `make test`: dựng gói ngay trên máy rồi chạy test. Test cài và gỡ gói trong một hệ thống giả của
   `packages/caramos-desktop/tests`, nên chỉ chạy được trong bản checkout đầy đủ và không chạy bằng root. Cần
-  `debhelper`, `fakeroot`, `strace`, `gpg`, `gpg-agent`. `tests/aptrepo.py` dựng kho phần mềm nhỏ và một máy Mint giả cho
-  apt thật chạy trên đó: địa chỉ kho là địa chỉ thật, nhưng apt đọc từ thư mục, không ra mạng. `tests/computer.py` là máy
-  giả nhẹ hơn, có apt và dpkg giả biết hỏng theo ý mình, cho những test phải cài hàng chục lần. `tests/engines.py` thêm
-  vào đó một người dùng giả: mỗi khi cửa sổ nhận tin gì thì trả lời theo kịch bản của test.
+  `debhelper`, `fakeroot`, `strace`, `gpg`, `gpg-agent`; test cửa sổ cần thêm `xvfb`, `python3-gi`, `gir1.2-gtk-3.0`,
+  `adwaita-icon-theme`, `librsvg2-common` (thiếu `xvfb` thì được bỏ qua, trừ trên GitHub). `tests/aptrepo.py` dựng kho
+  phần mềm nhỏ và một máy Mint giả cho apt thật chạy trên đó: địa chỉ kho là địa chỉ thật, nhưng apt đọc từ thư mục,
+  không ra mạng. `tests/computer.py` là máy giả nhẹ hơn, có apt và dpkg giả biết hỏng theo ý mình, cho những test phải
+  cài hàng chục lần. `tests/engines.py` thêm vào đó một người dùng giả: mỗi khi cửa sổ nhận tin gì thì trả lời theo kịch
+  bản của test.
 - `make deb`: dựng trong container Ubuntu 24.04 và kiểm tra bằng lintian.
 
 Gói **không bao giờ** đưa lên PPA: máy Linux Mint chưa có PPA của CaramOS nên không ai thấy gói ở đó. Vì vậy Makefile

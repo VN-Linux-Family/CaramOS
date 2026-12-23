@@ -138,6 +138,18 @@ class FindTests(PersonCase):
         self.assertEqual(found.environment["DBUS_SESSION_BUS_ADDRESS"], "unix:path=/run/user/1000/bus")
         self.assertEqual(found.environment["USER"], "lan")
 
+    def test_language_without_a_user_manager(self) -> None:
+        """M2 of the review: the computer's own language, then the engine's; never English by default."""
+        self.stubs.session("3", DESKTOP)
+        system = self.tmp / "locale"
+        system.write_text('# set by the installer\nLANG="vi_VN.UTF-8"\nLANGUAGE=\n', encoding="utf-8")
+        with mock.patch.object(person, "SYSTEM_LOCALE", system), mock.patch.dict(os.environ, {"LANG": "en_US.UTF-8"}):
+            self.assertEqual(person.find(None).environment["LANG"], "vi_VN.UTF-8")
+            system.unlink()
+            self.assertEqual(person.find(None).environment["LANG"], "en_US.UTF-8")
+            self.stubs.environment("LANG=fr_FR.UTF-8\n")
+            self.assertEqual(person.find(None).environment["LANG"], "fr_FR.UTF-8")
+
 
 class WindowCommandTests(PersonCase):
     def stand_in(self) -> Path:
@@ -166,6 +178,7 @@ class WindowCommandTests(PersonCase):
             exec "$@"
         """)
         found = person.find(None)
+        self.assertLessEqual(set(found.environment), set(person.KEEP))
         with mock.patch.dict(os.environ, {"ENGINE_SECRET": "x"}):
             process = person.open_window(found, self.stand_in())
             process.communicate(timeout=30)

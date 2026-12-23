@@ -5,7 +5,6 @@ import sys
 
 # A compiled module in dist-packages would stay when the package goes: dpkg does not know it.
 sys.dont_write_bytecode = True
-sys.path.insert(0, "/usr/lib/caramos-convert")
 
 from caramos_convert import cli  # noqa: E402
 

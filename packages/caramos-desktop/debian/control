@@ -74,8 +74,8 @@ Depends: ${misc:Depends},
  ${caramos:Depends}
 Recommends: ${caramos:Recommends}
 Description: CaramOS default settings for Xfce
- The Xfce defaults of CaramOS: panel layout, menu, file manager actions
- and desktop settings for the Xfce edition.
+ The Xfce defaults of CaramOS: panel layout, menu and desktop settings
+ for the Xfce edition.
 
 Package: caramos-branding
 Architecture: all

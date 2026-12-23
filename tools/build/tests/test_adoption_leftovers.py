@@ -109,6 +109,21 @@ class ListTests(unittest.TestCase):
             self.assertRegex(line, r"; only when no file under /etc/xdg.* "
                                    r"or an account's ~/\.config/autostart names this one$")
 
+    def test_every_path_has_its_condition(self) -> None:
+        # plan-phase-4b.md, Task 6: a line "# when: <word>" holds for the paths after it. Counted on 23/12/2026: 409
+        # lines; the four of 60-live-session.txt (always) come with the 1.6.0 ISOs' rows (2b Task 9), 413 then.
+        found: dict[str, int] = {}
+        for file in sorted(LEFTOVERS.glob("*.txt")):
+            word = ""
+            for line in file.read_text(encoding="utf-8").splitlines():
+                if line.startswith("# when: "):
+                    word = line.removeprefix("# when: ")
+                elif line.startswith("/"):
+                    self.assertTrue(word, f"{file.name}: {line}")
+                    found[word] = found.get(word, 0) + 1
+        self.assertEqual(found, {"always": 183, "cinnamon": 192, "no-cinnamon": 3, "xfce": 27, "unnamed": 4})
+        self.assertEqual(sum(found.values()), len(listed()))
+
     def test_no_path_twice(self) -> None:
         paths = [path.rstrip("/") for path in listed()]
         self.assertEqual(sorted({path for path in paths if paths.count(path) > 1}), [])

@@ -1933,7 +1933,7 @@ body_indicator_checked_while_open (void)
 static void
 body_clock_opens_calendar (void)
 {
-  GtkWidget *box, *window, *clock, *card;
+  GtkWidget *box, *window, *clock, *card, *cell, *day_lunar;
   CcCalendar *calendar;
   GdkRectangle anchor = { 0 };
   int year, month, width, next_year, next_month;
@@ -1978,6 +1978,20 @@ body_clock_opens_calendar (void)
   g_assert_true (press_key (GTK_WIDGET (calendar), GDK_KEY_Home));
   cc_calendar_shown (calendar, &next_year, &next_month);
   g_assert_cmpint (next_year * 12 + next_month, ==, year * 12 + month);
+
+  /* The lunar day under the first day of the grid, and what a screen reader says of it; paged past the lunar table
+   * (1800-2199) the days have none, and nothing is said about it. The grid starts on Monday or Sunday. */
+  cell = find_class (GTK_WIDGET (calendar), "caramos-cc-cal-day");
+  day_lunar = find_class (cell, "caramos-cc-cal-day-lunar");
+  cc_calendar_show_month (calendar, 2026, 12);
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (day_lunar)), !=, "");
+  g_assert_nonnull (strstr (atk_object_get_name (gtk_widget_get_accessible (cell)), ", Lunar calendar: day "));
+  cc_calendar_show_month (calendar, 2300, 1);
+  g_assert_cmpstr (gtk_label_get_text (GTK_LABEL (day_lunar)), ==, "");
+  g_assert_null (strstr (atk_object_get_name (gtk_widget_get_accessible (cell)), "Lunar"));
+  g_assert_false (g_str_has_suffix (atk_object_get_name (gtk_widget_get_accessible (cell)), ", "));
+  g_assert_false (gtk_style_context_has_class (gtk_widget_get_style_context (day_lunar), "caramos-cc-cal-mark"));
+  g_assert_true (press_key (GTK_WIDGET (calendar), GDK_KEY_Home));
   g_assert_true (press_key (GTK_WIDGET (calendar), GDK_KEY_Escape));
   g_assert_false (gtk_widget_get_visible (GTK_WIDGET (calendar)));
   g_assert_false (gtk_widget_get_state_flags (clock) & GTK_STATE_FLAG_CHECKED);

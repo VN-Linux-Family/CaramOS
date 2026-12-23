@@ -28,44 +28,94 @@ date_from_iso (const char *iso)
   return g_date_new_dmy (d, m, y);
 }
 
+/* The lunar date of DATE is DAY of the month of a line of lunar-months.tsv. */
 static void
-test_lunar_all_days (void)
+check_day (const char *line, const GDate *date, int day, int month, int year, int leap)
 {
-  char *path = g_build_filename (FIXTURES_DIR, "lunar.csv.gz", NULL);
-  GFile *file = g_file_new_for_path (path);
+  CcLunarDate got = cc_lunar_date (g_date_get_day (date), g_date_get_month (date), g_date_get_year (date));
+
+  if (got.day != day || got.month != month || got.year != year || got.leap != (leap != 0))
+    g_error ("%s: day %d is %d/%d/%d leap %d", line, day, got.day, got.month, got.year, got.leap);
+}
+
+/* fixtures/lunar-months.tsv has the first day of every lunar month 1900-2199. The table that cc-lunar-table.c holds is
+ * written by the same program (tools/lunar/lunar_table.py), and so are the copies of the Cinnamon edition and of the
+ * Control Center in Python, whose tests read the same list: with each day right here, all of them agree. */
+static void
+test_lunar_months (void)
+{
+  char *path = g_build_filename (FIXTURES_DIR, "lunar-months.tsv", NULL);
+  char *text = NULL, **lines;
   GError *error = NULL;
-  GFileInputStream *raw = g_file_read (file, NULL, &error);
-  GZlibDecompressor *gunzip = g_zlib_decompressor_new (G_ZLIB_COMPRESSOR_FORMAT_GZIP);
-  GInputStream *plain;
-  GDataInputStream *lines;
-  char *line;
+  GDate next;
   int count = 0;
 
+  g_file_get_contents (path, &text, NULL, &error);
   g_assert_no_error (error);
-  plain = g_converter_input_stream_new (G_INPUT_STREAM (raw), G_CONVERTER (gunzip));
-  lines = g_data_input_stream_new (plain);
-  while ((line = g_data_input_stream_read_line_utf8 (lines, NULL, NULL, &error)) != NULL)
+  lines = g_strsplit (text, "\n", -1);
+  g_date_clear (&next, 1);
+  for (char **line = lines; *line != NULL; line++)
     {
-      int y, m, d, ld, lm, ly, leap;
-      CcLunarDate got;
+      int y, m, d, year, month, leap, length;
+      GDate date;
 
-      g_assert_cmpint (sscanf (line, "%d-%d-%d,%d,%d,%d,%d", &y, &m, &d, &ld, &lm, &ly, &leap), ==, 7);
-      got = cc_lunar_date (d, m, y);
-      if (got.day != ld || got.month != lm || got.year != ly || got.leap != (leap != 0))
-        g_error ("%s: got %d/%d/%d leap %d, want %d/%d/%d leap %d", line, got.day, got.month, got.year, got.leap, ld,
-                 lm, ly, leap);
+      if (**line == '#' || **line == '\0')
+        continue;
+      g_assert_cmpint (sscanf (*line, "%d-%d-%d\t%d\t%d\t%d\t%d", &y, &m, &d, &year, &month, &leap, &length), ==, 7);
+      g_date_clear (&date, 1);
+      g_date_set_dmy (&date, d, m, y);
+      if (count > 0)
+        g_assert_cmpint (g_date_compare (&date, &next), ==, 0); /* no day is left out */
+      for (int day = 1; day <= length; day++)
+        {
+          check_day (*line, &date, day, month, year, leap);
+          g_date_add_days (&date, 1);
+        }
+      next = date;
       count++;
-      g_free (line);
     }
-  g_assert_no_error (error);
-  /* 1900-01-01 .. 2100-12-31 */
-  g_assert_cmpint (count, ==, 73414);
-  g_object_unref (lines);
-  g_object_unref (plain);
-  g_object_unref (gunzip);
-  g_object_unref (raw);
-  g_object_unref (file);
+  /* 1900-01-01 .. the end of the lunar year 2199 */
+  g_assert_cmpint (count, ==, 3712);
+  g_strfreev (lines);
+  g_free (text);
   g_free (path);
+}
+
+/* A person can page the calendar past the table: such a day has no lunar date and no text, and nothing is marked. */
+static void
+test_outside_the_table (void)
+{
+  static const int outside[][3] = { { 24, 1, 1800 }, { 31, 12, 1799 }, { 1, 1, 1 },    { 1, 1, 2201 },
+                                    { 31, 12, 9999 }, { 29, 2, 2023 },  { 0, 1, 2026 }, { 1, 13, 2026 } };
+  CcLunarDate first = cc_lunar_date (25, 1, 1800);
+
+  g_assert_cmpint (first.day, ==, 1);
+  g_assert_cmpint (first.month, ==, 1);
+  g_assert_cmpint (first.year, ==, 1800);
+  for (guint i = 0; i < G_N_ELEMENTS (outside); i++)
+    {
+      CcLunarDate got = cc_lunar_date (outside[i][0], outside[i][1], outside[i][2]);
+      char *cell = cc_lunar_cell_text (got);
+      char *name = cc_lunar_year_name (got.year); /* the header asks for the name of whatever year it gets */
+
+      g_assert_cmpint (got.day, ==, 0);
+      g_assert_cmpstr (cell, ==, "");
+      g_assert_false (cc_lunar_marked (got));
+      g_assert_nonnull (name);
+      g_free (name);
+      g_free (cell);
+      if (g_date_valid_dmy (outside[i][0], outside[i][1], outside[i][2]))
+        {
+          GDate *date = g_date_new_dmy (outside[i][0], outside[i][1], outside[i][2]);
+          char *vi = cc_lunar_text (date, "vi_VN.UTF-8"), *en = cc_lunar_text (date, "C");
+
+          g_assert_cmpstr (vi, ==, "");
+          g_assert_cmpstr (en, ==, "");
+          g_free (vi);
+          g_free (en);
+          g_date_free (date);
+        }
+    }
 }
 
 static void
@@ -298,6 +348,10 @@ test_today_texts (void)
   expect_today ("2025-07-25", "full", "de_DE", "Friday, 25 Jul", "Lunar month 6 (leap) begins");
   expect_today ("2025-07-29", "full", "en_US", "Tuesday, 29 Jul", "Lunar month 6 (leap), day 5");
 
+  /* Past the lunar table: the date alone, no lunar line. */
+  expect_today ("2300-01-01", "full", "vi_VN", "Thứ Hai, 1/1", "");
+  expect_today ("2300-01-01", "short", "en_US", "Mon, 1 Jan", "");
+
   cc_today_texts (now, "full", "vi_VN", &day, &lunar, &lunar_day);
   g_assert_cmpint (lunar_day, ==, 8);
   g_free (day);
@@ -374,7 +428,8 @@ int
 main (int argc, char **argv)
 {
   g_test_init (&argc, &argv, NULL);
-  g_test_add_func ("/lunar/all-days", test_lunar_all_days);
+  g_test_add_func ("/lunar/months", test_lunar_months);
+  g_test_add_func ("/lunar/outside-the-table", test_outside_the_table);
   g_test_add_func ("/lunar/year-names", test_year_names);
   g_test_add_func ("/lunar/texts-vi-en", test_texts_vi_en);
   g_test_add_func ("/lunar/language", test_language);

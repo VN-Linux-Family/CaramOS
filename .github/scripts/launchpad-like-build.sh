@@ -5,11 +5,11 @@
 # copied there. With LINTIAN=1, lintian runs on the source package and the .deb files and fails on any error (E:) or
 # warning (W:) that no lintian-overrides file overrides (TC-PKG-03).
 # Launchpad builds the source package (no git, no submodule, no config/), without network, as a user whose HOME does
-# not exist (/sbuild-nonexistent), with LANG=C.UTF-8 and LC_ALL=C.UTF-8, without python3-gi, in a deep folder
-# (/build/<pkg>-XXXX/<pkg>-<version>). Each of these broke a PPA build once while the runner's ISO build passed.
+# not exist (/sbuild-nonexistent), with LANG=C.UTF-8 and LC_ALL=C.UTF-8, with gpg but without python3-gi, in a deep
+# folder (/build/<pkg>-XXXX/<pkg>-<version>). Each of these broke a PPA build once while the runner's ISO build passed.
 # Only the images need the network: caramos-lp-noble (ubuntu:24.04 and the build tools) and, for LINTIAN=1,
-# caramos-lp-noble-lintian. The build and lintian run with none. lintian has its own image because it pulls in gpg,
-# which the build image must not have: caramos-ota's tests then try to make keys without gpg-agent and fail.
+# caramos-lp-noble-lintian. The build and lintian run with none. lintian has its own image, so that the build has only
+# what Launchpad gives it.
 # Needs docker. pr-checks.yml runs it on every pull request; by hand, before `make upload` of a clean clone:
 #   d=$(mktemp -d) && git archive HEAD packages/caramos-ota | tar -x -C "$d" && .github/scripts/launchpad-like-build.sh "$d"
 #   d=$(mktemp -d) && git archive HEAD packages/caramos-desktop | tar -x -C "$d" && \
@@ -29,7 +29,8 @@ docker build --quiet --tag "${image}" - >/dev/null <<'EOF'
 FROM ubuntu:24.04
 RUN export DEBIAN_FRONTEND=noninteractive \
  && apt-get update -qq \
- && apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot gettext python3 >/dev/null \
+ && apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot gettext \
+      gpg gpg-agent gpgv python3 >/dev/null \
  && rm -rf /var/lib/apt/lists/*
 EOF
 if [ "${LINTIAN:-}" = 1 ]; then

@@ -248,7 +248,7 @@ Mỗi PR chạy `pr-checks.yml` trên commit đầu của PR, kèm `desktop-piup
 | 13. Bản vá tự áp lại sau mỗi lần Mint cập nhật | #352 | `fac12af7` | `4cfbed9d` | [51102016393](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51102016393), piuparts [51102016409](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51102016409), sweeps [51102016445](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51102016445) | 13/13 |
 | Test chạy bốn file cùng lúc | #396 | `49287e75` | `b874c571` | [51232944435](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51232944435), piuparts [51232944326](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51232944326), sweeps [51232944405](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51232944405), apt repair [51232944389](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51232944389) | 14/14 |
 
-Phần cuối của việc 9, bảng checksum từ 30 ISO cũ, là PR ghi dòng này. Link của nó điền khi PR có kết quả.
+Phần cuối của việc 9, bảng checksum từ các ISO cũ, là PR [#468](https://github.com/VN-Linux-Family/CaramOS/pull/468), cũng là PR ghi dòng này. Kết quả các lần chạy nằm ở mục Checks của PR.
 
 ### Từng test case và test chứng minh nó
 

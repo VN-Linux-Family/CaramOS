@@ -206,7 +206,8 @@ def replay(seeds: list[str], chain: str | None, out: Path, *, pack: Path, jobs: 
                 pool.shutdown(wait=False, cancel_futures=True)
                 containers.stop()
                 if isinstance(error, Stopped):  # what it stopped may be done before the one that failed: name that one
-                    wait(replays)
+                    # Not those that the shutdown took out of the queue: they never begin, nor count as done for wait().
+                    wait([each for each in replays if not each.cancelled()])
                     raise next((each.exception() for each in replays if not each.cancelled()
                                 and isinstance(each.exception(), ReplayError)
                                 and not isinstance(each.exception(), Stopped)), error) from None

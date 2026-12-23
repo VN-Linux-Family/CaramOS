@@ -1102,6 +1102,41 @@ class ReplayTests(TempDirTestCase):
             replay.replay(["1.0-cinnamon"], None, self.out, pack=self.pack, jobs=2, repo=self.repository.folder,
                           known=releases.from_git(self.repository.folder))
 
+    def test_the_stopped_one_first_while_others_wait_in_the_queue(self) -> None:
+        # As above, with replays still in the queue: those that the failure takes out of it never begin, and the replay
+        # waited for them. On a busy runner (23/12/2026) StopTests.test_a_failure_does_not_wait_for_the_others hung so.
+        def run(name: str, pack: Path, trees: Path, out: Path, containers: replay.Containers) -> None:
+            if name == "1.0-cinnamon-each":
+                time.sleep(0.3)  # the other one is at work by now
+                status = containers.run(["sh", "-c", "exit 9"])
+                time.sleep(1)    # its log is read: the one it stopped is done before it
+            elif name == "1.0-cinnamon-jump":
+                status = containers.run(["sh", "-c", "trap 'exit 143' TERM; sleep 30 & wait"])
+            else:
+                time.sleep(0.5)  # one more may begin; the last one is still in the queue
+                status = containers.run(["true"])
+            if status:
+                raise replay.ReplayError(f"{name}: exit {status}")
+
+        self.add_seed({"etc/known.conf": "of the ISO\n"}, release="1.1")
+        self.release("1.1", {})
+        raised: list[BaseException] = []
+
+        def replays() -> None:
+            try:
+                replay.replay(["1.0-cinnamon", "1.1-cinnamon"], None, self.out, pack=self.pack, jobs=2,
+                              repo=self.repository.folder, known=releases.from_git(self.repository.folder))
+            except BaseException as error:  # noqa: BLE001 - looked at below
+                raised.append(error)
+
+        with mock.patch.object(replay, "run_container", run), no_log():
+            thread = threading.Thread(target=replays, daemon=True)
+            thread.start()
+            thread.join(30)
+        self.assertFalse(thread.is_alive(), "the replay waits for replays that never begin")
+        self.assertEqual([str(error) for error in raised], ["1.0-cinnamon-each: exit 9"])
+        self.assertIsInstance(raised[0], replay.ReplayError)
+
     def test_a_container_that_was_stopped_did_not_fail(self) -> None:
         containers = replay.Containers()
         stopper = threading.Timer(0.5, containers.stop)
@@ -1195,7 +1230,9 @@ class StopTests(TempDirTestCase):
         process = subprocess.Popen(
             [sys.executable, "-IBc", self.SCRIPT, str(iso_seed.HERE.parent), str(self.work), str(jobs)],
             env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
-        self.addCleanup(process.kill)
+        # Killed and reaped: one still running when it is collected, during a later test, warned on that test's stderr
+        # (test_adoption_seed's test_add failed so after a timeout here).
+        self.addCleanup(lambda: (process.kill(), process.communicate()))
         return process
 
     def log(self) -> list[str]:

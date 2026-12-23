@@ -75,6 +75,12 @@ RELATION = (
 RELATION_RE = re.compile(rf"{RELATION}(?:\s*\|\s*{RELATION})*")
 TRIGGER_RE = re.compile(r"(?:interest|activate)(?:-await|-noawait)?\s+\S+")
 LEFTOVER_RE = re.compile(r"(?P<path>/\S.*?)  # *(?P<reason>\S.*)")
+# When a path of data/leftovers/ may go (its README): a line "# when: <word>" holds until the next one. The
+# handover in caramos-ota knows the same words (caramos_ota_update/leftovers.py).
+CONDITIONS = ("always", "cinnamon", "no-cinnamon", "xfce", "unnamed")
+CONDITION_RE = re.compile(r"#\s*when\s*:")
+CONDITION_LINE_RE = re.compile(r"# when: (?P<word>\S+)")
+LIST_LINE = "# list:"
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
 # How the name of a list of older forms ends (lib/patches.sh, caramos_patches_unblock).
 BLOCKS = ".1x-blocks"
@@ -842,7 +848,9 @@ def _library_lines(text: str) -> list[str]:
 
 
 def _leftovers(package_dir: Path) -> str:
-    """The lists of data/leftovers/ in one."""
+    """The lists of data/leftovers/ in one: `# list: <NN>-<area>` before each list, then its lines `# when: <word>`
+    and its paths. Other comments and blank lines stay behind. caramos-ota's handover reads it
+    (caramos_ota_update/leftovers.py)."""
     mistakes, lines = [], []
     for path in _area_files(package_dir / LEFTOVERS):
         file = path.relative_to(package_dir).as_posix()
@@ -854,10 +862,30 @@ def _leftovers(package_dir: Path) -> str:
         except MaintscriptError as error:
             mistakes.append(str(error))
             continue
-        for number, line in _lines(text):
-            if LEFTOVER_RE.fullmatch(line) is None:
-                mistakes.append(f"{Place(file, number)}: write <target path>, two spaces, # and a reason, not {line!r}")
-            lines.append(f"{line}\n")
+        lines.append(f"# list: {path.name.removesuffix('.txt')}\n")
+        word = ""
+        for number, line in enumerate(text.split("\n"), start=1):
+            if line.startswith(LIST_LINE):
+                mistakes.append(f"{Place(file, number)}: the build writes the lines {LIST_LINE.strip()}, not a list")
+            elif CONDITION_RE.match(line):
+                match = CONDITION_LINE_RE.fullmatch(line)
+                if match is None:
+                    mistakes.append(f"{Place(file, number)}: write # when: <word>, one of {', '.join(CONDITIONS)}, "
+                                    f"not {line!r}")
+                elif match["word"] not in CONDITIONS:
+                    mistakes.append(f"{Place(file, number)}: {match['word']!r} is no condition; write one of "
+                                    f"{', '.join(CONDITIONS)}")
+                else:
+                    word = match["word"]
+                    lines.append(f"{line}\n")
+            elif line.strip() and not line.startswith("#"):
+                if LEFTOVER_RE.fullmatch(line) is None:
+                    mistakes.append(
+                        f"{Place(file, number)}: write <target path>, two spaces, # and a reason, not {line!r}")
+                elif not word:
+                    mistakes.append(f"{Place(file, number)}: write # when: <word> before the first path, one of "
+                                    f"{', '.join(CONDITIONS)} (README)")
+                lines.append(f"{line}\n")
     if mistakes:
         raise MaintscriptError("\n".join(mistakes))
     return "".join(lines)

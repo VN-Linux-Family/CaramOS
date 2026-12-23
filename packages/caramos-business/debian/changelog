@@ -10,6 +10,9 @@ caramos-business (0.4.3) noble; urgency=medium
     company says what could not be put back (#358).
   * A dpkg trigger tells CaramOS's settings that this version is there: they
     then add CaramOS's own links to Firefox, which waited for it (#365).
+  * A drive that was full once no longer stops the admin server and the
+    settings window's helper with "marshal data too short": both write no
+    Python byte code any more.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 21:00:00 +0700
 

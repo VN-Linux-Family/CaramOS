@@ -104,6 +104,9 @@ cleanup_on_fail() {
     fi
 }
 trap cleanup_on_fail EXIT
+# Ctrl+C trong lúc apt chạy: apt và dpkg làm nốt gói đang dở rồi trả về 0, nên không có dòng này thì bash coi như không có
+# gì và dựng tiếp tới hết. Có nó, bản dựng dừng ngay sau lệnh đang chạy và dọn mount.
+trap 'exit 130' INT
 
 # --- ISO input ---
 resolve_iso "$ISO_ARG"

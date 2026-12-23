@@ -11,6 +11,7 @@ import fnmatch
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -382,6 +383,27 @@ class CustomizeTests(ScriptTests):
         """, HOME="/home/somebody")
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("\n/root ", result.stdout)
+
+    def test_ctrl_c_stops_the_build_also_while_apt_runs(self) -> None:
+        """apt and dpkg finish what they do and end with 0 after Ctrl+C. bash then goes on as if nobody had pressed it:
+        the first real run went on to the end and made an ISO."""
+        shutil.copy(REPO / "build.sh", self.folder)
+        (self.folder / "scripts").mkdir()
+        for name in re.findall(r'^source "\$SCRIPT_DIR/scripts/(\w+\.sh)"$', (REPO / "build.sh").read_text("utf-8"), re.M):
+            (self.folder / "scripts" / name).touch()
+        # Every function of the scripts that build.sh calls writes its name; step_customize gets the Ctrl+C.
+        (self.folder / "scripts/repack.sh").write_text("""
+        for name in info ok check_root install_deps install_gum resolve_iso print_header ensure_work_tree step_boot_config \\
+                    umount_chroot step_repack print_result; do eval "$name() { echo $name; }"; done
+        step_customize() { bash -c 'trap "" INT; kill -INT 0; sleep 0.3; echo apt has finished' || echo apt failed; }
+        """, encoding="utf-8")
+        result = subprocess.run(["bash", "build.sh", "--quick"], cwd=self.folder, text=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, check=False, start_new_session=True,
+                                preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+        self.assertIn("apt has finished\n", result.stdout)
+        self.assertIn("umount_chroot", result.stdout)
+        self.assertNotIn("step_repack", result.stdout)
+        self.assertEqual(result.returncode, 130, result.stdout)
 
 
 if __name__ == "__main__":

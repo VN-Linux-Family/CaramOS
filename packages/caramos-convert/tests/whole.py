@@ -44,6 +44,7 @@ from pathlib import Path
 import cuts
 import machines
 from aptrepo import LOTUS, MINT, OFFICIAL, OLD_MINT, PPA, UBUNTU, Machine, Repository, upgrade_data, workshop
+from computer import ACCOUNT
 from engines import OTHERS, EngineComputer
 from fakepkg import failpoints, make_deb
 from harness import PATH
@@ -153,8 +154,8 @@ except AccountsError as error:
     accounts = error
 steps = find_steps(root / "usr/share/caramos/user-steps", desktop)
 newest = max((step.number for step in steps), default=0)
-decision = decide(stamp=stamp, latest=newest, account=Account(1000, "lan", desktop), home_older=False, accounts=accounts,
-                  ready=system_ready(root), converting=converting(root))
+decision = decide(stamp=stamp, latest=newest, account=Account(int(sys.argv[4]), "lan", desktop), home_older=False,
+                  accounts=accounts, ready=system_ready(root), converting=converting(root))
 valid = None if isinstance(accounts, AccountsError) else accounts
 if decision.action in (CONVERT, RUN, STAMP):
     if valid is not None:
@@ -242,7 +243,8 @@ class Whole(EngineComputer):
         self._mint(edition)
         if release != "22.3":
             self._older(release)
-        self.write("/etc/passwd", "root:x:0:0::/root:/bin/sh\nlan:x:1000:1000:Lan:/home/lan:/bin/bash\n")
+        # The account is the one who runs the tests, so that its home belongs to it (homes.py looks).
+        self.write("/etc/passwd", f"root:x:0:0::/root:/bin/sh\nlan:x:{ACCOUNT}:{ACCOUNT}:Lan:/home/lan:/bin/bash\n")
         (self.root / "home/lan").mkdir(parents=True)
         (self.root / "run").mkdir()
         self.dpkg_ok("--install", str(ours()[CONVERT]))
@@ -408,7 +410,7 @@ class Whole(EngineComputer):
             first = not path.exists()
             with open(path, "a", encoding="utf-8") as file:
                 file.write(f"{asked_by}\n")
-            return person.Person(1000, "lan", {}) if self.at_home is True or self.at_home and first else None
+            return person.Person(ACCOUNT, "lan", {}) if self.at_home is True or self.at_home and first else None
 
         with (
             unittest.mock.patch.dict(os.environ, self.environment | {"INVOCATION_ID": "1"} | (environment or {}),
@@ -523,7 +525,7 @@ class Whole(EngineComputer):
     def login(self, desktop: str = "") -> dict:
         """The runner at a login of `lan`, as it is in the root now."""
         shown = subprocess.run([sys.executable, "-I", "-B", "-c", RUNNER, str(self.root), str(self.stamp),
-                                desktop or self.edition], capture_output=True, text=True, check=True)
+                                desktop or self.edition, str(ACCOUNT)], capture_output=True, text=True, check=True)
         return json.loads(shown.stdout)
 
     def end_state(self) -> dict[str, object]:

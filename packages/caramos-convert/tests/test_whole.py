@@ -15,6 +15,7 @@ from pathlib import Path
 
 import cuts
 from aptrepo import LOTUS, MINT, PPA
+from computer import ACCOUNT
 from whole import (ACCOUNTS, APP, COMMON, CONVERT, FLAG, FOUR, LEDGER, OTA, PARTS, RELEASE, STARTED, Whole,
                    differences, fresh_folder, ours)
 
@@ -72,7 +73,7 @@ class WholeCase(unittest.TestCase):
         self.assertEqual(finish._system(computer.root), "caramos")
         accounts = json.loads(computer.read(ACCOUNTS))
         self.assertEqual((accounts["schema"], accounts["system"]), (1, "converted"))
-        self.assertEqual(accounts["accounts"], {"1000": {"user": "lan", "mode": "converted"}})
+        self.assertEqual(accounts["accounts"], {str(ACCOUNT): {"user": "lan", "mode": "converted"}})
         self.assertTrue((computer.root / FLAG).exists())
         self.assertIsNone(computer.journal())
         left = [path.relative_to(computer.root).as_posix() for path in computer.root.rglob("*")

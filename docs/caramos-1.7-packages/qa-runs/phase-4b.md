@@ -187,4 +187,4 @@ Số đo lúc máy chủ phòng thử rảnh. Khi bảy máy ảo dùng chung m�
 - TC-HO-06 với PPA thật: gói tới nơi trong khi caramos-ota đã có trên kho.
 - Hàng 7 (1.5.2) và 8 (1.0.12, 1.3.3, 1.4.0): cần ISO cũ.
 - Hàng 9 với Windows thật cạnh CaramOS, và với ISO 1.5.4.
-- Phần chỉ máy thật cho thấy: Wi-Fi, NVIDIA, loa, máy có ổ cứng quay (A14, `caramos-real`).
+- Phần chỉ máy thật cho thấy: Wi-Fi, NVIDIA, loa, máy có ổ cứng quay (A14, máy thật).

@@ -44,7 +44,7 @@ Trên máy đó còn 182 file `.pyc` từ những lần root chạy trước đ�
 | Chuẩn bị | caramos-ota 1.6.0 và plugin 2.20.0 của tag v1.6.0, `--upgrade` lên 1.6.0, tiếng Việt, Full HD, thêm tài khoản `lan` (mật khẩu thử lấy từ file, không in ra), lan đăng nhập lần đầu và nhận giao diện mới | như bên trái, không có plugin; lần kiểm hằng ngày lúc khởi động tự đưa máy lên 1.6.0 |
 | Case | a, b, c, d, e | b |
 
-Gói được dựng hai lượt trên devp, không tải lên đâu cả:
+Gói được dựng hai lượt trên máy chủ dựng, không tải lên đâu cả:
 
 - Lượt đầu lúc 18:40, từ `81a23ddf`: `911` là cây như hiện có, `912` thêm bước bàn giao 1.7.0.1 (như commit `cb8d7acb` của lab), `915` có danh sách ghi caramos-business 0.4.4, fcitx5 `+caramos3` và captdriver `-0caramos2`.
 - Lượt hai lúc 20:00, từ `49ec0e42` (đã có #455, #461, #462): `921`, `922` và `925`, tương ứng với ba bản trên.
@@ -145,7 +145,7 @@ Lỗi còn nguyên cả khi ổ đã có chỗ trống lại, cả khi bấm t�
 - **Đề xuất:** chạy các dịch vụ root với `PYTHONDONTWRITEBYTECODE=1` (helper pkexec và các lệnh `python3 -I -m` của postinst thì thêm `-B`). Hoặc dịch sẵn các module một lần trong postinst (`py3compile -p caramos-ota`) và giữ bước dọn của prerm. Cách nào cũng nên kèm một test: có một file `.pyc` cụt cạnh `leftovers.py` thì `caramos-ota-update` vẫn phải chạy được.
 - **Đã sửa:** không chương trình nào của caramos-ota chạy bằng root còn ghi `.pyc`: `caramos-ota`, `caramos-ota-update`, các helper gọi qua pkexec, `engine.py system` và các lệnh `python3` trong script của gói. Ngoài ra `caramos-ota` và `caramos-ota-update` xóa mọi `__pycache__` của gói trước khi nạp module đầu tiên, nên máy đã có file cụt cũng tự qua được.
   - Không đặt biến môi trường trong unit, vì `python3 -I` bỏ qua `PYTHONDONTWRITEBYTECODE`, và người chạy bằng `sudo` không đi qua unit. Không dùng `py3compile` lúc cài, vì nó ghi file theo đúng cách bị lỗi ở trên.
-  - Cái giá: mỗi lần chạy, Python dịch lại mã nguồn. Đo trên máy i9: phần chạy trước khi màn hình nền hiện ra thêm khoảng 10 mili giây, cửa sổ Trung tâm cập nhật và Driver Check thêm khoảng 30, lệnh `caramos-ota` thêm 46 tới 61.
+  - Cái giá: mỗi lần chạy, Python dịch lại mã nguồn. Đo trên một máy bàn mạnh: phần chạy trước khi màn hình nền hiện ra thêm khoảng 10 mili giây, cửa sổ Trung tâm cập nhật và Driver Check thêm khoảng 30, lệnh `caramos-ota` thêm 46 tới 61.
   - Các gói khác: chương trình root của caramos-desktop và caramos-convert vốn đã chạy với `-B`. caramos-business (`caramos-business-helper`, `caramos-business-server`) hết lỗi này từ bản 0.4.3.
   - **Còn một giới hạn:** máy ở 1.6.0 trở về trước mà đã có sẵn file cụt thì có thể không tự nhận được 1.7.0, vì bản cũ hỏng ngay lúc bắt đầu kiểm tra. `sudo apt update && sudo apt upgrade` đưa caramos-ota lên bản mới, sau đó máy tự chạy tiếp.
 
@@ -246,7 +246,7 @@ Câu đó là "Một ứng dụng là cố gắng thực hiện một hành đ�
 
 ### e. Rút dây mạng giữa lúc tải (PR #446)
 
-- **Cách dựng.** Kho thử chạy trên máy laptop ở 192.168.122.1:8019 (`tools/hostppa.py`, gói `.deb` đi ra khoảng 150 KB/s, tự tắt sau 10 phút). Proxy apt của máy ảo trỏ về đó. "Dây mạng" là link của chính máy ảo này, rút và cắm lại bằng `virsh domif-setlink`.
+- **Cách dựng.** Kho thử chạy trên máy laptop, trong mạng ảo của máy thử (`tools/hostppa.py`, gói `.deb` đi ra khoảng 150 KB/s, tự tắt sau 10 phút). Proxy apt của máy ảo trỏ về đó. "Dây mạng" là link của chính máy ảo này, rút và cắm lại bằng `virsh domif-setlink`.
 - **Rút lúc đang tải engine, trong 150 giây:** lần kiểm thoát với mã 5 ("OTA self-update failed"). Máy vẫn ở 1.6.0, không đổi gì, trên màn hình không hiện gì. systemd hẹn lần kiểm thử lại sau một giờ.
 - **Rút lúc đang tải `caramos-artwork`:**
   - Log ghi "Handover: apt-get --download-only failed … Connection timed out", rồi "waits: not-downloaded (the handover); the next daily check tries again".

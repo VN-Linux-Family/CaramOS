@@ -275,8 +275,8 @@ def simulate(specs: list[str], *, reinstall: bool = False, downloaded_only: bool
     options: more of apt-get's own, before `--` (the handover's --no-install-recommends).
 
     Without --no-remove: with it, apt-get only says that something would have to go, not what. ok is false when
-    apt-get refuses (a version that is gone, a conflict, a held package that would change), and also when it prints a
-    line of a form this code does not know: what it would do is not known then."""
+    apt-get refuses (a version that is gone, a conflict, a held package that would change), and also when
+    read_simulation cannot read what it prints."""
 
     flags = [flag for flag, wanted in (("--reinstall", reinstall), ("--no-download", downloaded_only),
                                        ("--fix-broken", fix_broken)) if wanted]
@@ -286,9 +286,17 @@ def simulate(specs: list[str], *, reinstall: bool = False, downloaded_only: bool
         words = _apt_words(result.stdout or "", result.stderr or "")
         log_info(f"apt-get -s install {' '.join(specs)}: exit code {result.returncode}: {words}")
         return Simulation(False, {}, frozenset(), words)
+    return read_simulation(result.stdout or "")
+
+
+def read_simulation(output: str) -> Simulation:
+    """What the Inst, Remv and Purg lines of an apt-get -s that ended well say (also of a remove or an autoremove:
+    handover_download.py). ok is false when one has a form this code does not know: what it would do is not known
+    then."""
+
     installs: dict[str, str] = {}
     removes: set[tuple[str, str]] = set()
-    for line in (result.stdout or "").split("\n"):
+    for line in output.split("\n"):
         if line.split(" ", 1)[0] not in SIMULATED_WORDS:
             continue
         install, removal = SIMULATED_INSTALL_RE.match(line), SIMULATED_REMOVAL_RE.match(line)

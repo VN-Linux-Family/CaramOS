@@ -1,8 +1,8 @@
 name: caramos-desktop piuparts
 
 # Installs and purges the caramos-desktop packages with piuparts (TC-MS-17) and resolves their whole dependency set with
-# `apt-get -s install` (TC-PKG-06), from a local repository of the packages this run builds: caramos-ota and the six
-# caramos-desktop .debs, stamped <base>~test0-0caramos1 the way pr-checks.yml builds them (design 4.8), and
+# `apt-get -s install` (TC-PKG-06), from a local repository of the packages this run builds, as an ISO build makes them
+# (scripts/local_debs.sh): caramos-ota and the six caramos-desktop .debs, stamped <base>~test0-0caramos1 (design 4.8), and
 # caramos-artwork, which caramos-branding depends on, with its own version (it is never stamped); never from a PPA.
 # Its own workflow, not a job of pr-checks.yml, so the few-minute PR checks stay as they are while every package pull
 # request still runs it (design 4.9 step 3). The paths below give the other pull requests no entry at all: a
@@ -23,6 +23,7 @@ on:
       - 'scripts/config.sh'
       - 'scripts/utils.sh'
       - 'scripts/ota_bootstrap.sh'
+      - 'scripts/local_debs.sh'
   push:
     branches: [caramos-1.7-packages]
     paths:
@@ -38,6 +39,7 @@ on:
       - 'scripts/config.sh'
       - 'scripts/utils.sh'
       - 'scripts/ota_bootstrap.sh'
+      - 'scripts/local_debs.sh'
 
 permissions:
   contents: read
@@ -61,50 +63,33 @@ jobs:
           echo "REPO=${RUNNER_TEMP}/caramos-local" >> "${GITHUB_ENV}"
           echo "BASES=${RUNNER_TEMP}/piuparts-bases" >> "${GITHUB_ENV}"
       - uses: actions/checkout@v7
-        with:
-          # Some caramos-ota tests read config/ and the App Center submodule, as in the ISO build.
-          submodules: true
       - name: Install build tools and debootstrap
-        # The build tools of pr-checks.yml's ota job, and debootstrap for the bases.
+        # What the packages are built with, and debootstrap for the bases.
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev gettext python3 strace \
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev gettext patch python3 \
             debootstrap
-      - name: caramos-ota tests and .deb, as root, from a stamped copy (as pr-checks.yml's ota job)
-        run: |
-          sudo -E env SCRIPT_DIR="${GITHUB_WORKSPACE}" bash -ec \
-            '. scripts/config.sh; . scripts/utils.sh; . scripts/ota_bootstrap.sh; build_caramos_ota_deb'
-          ls packages/caramos-ota/dist-testkit/
-      - name: caramos-desktop .debs, built like Launchpad from a stamped copy (as pr-checks.yml's desktop-launchpad job)
-        id: desktop
-        # The same build and the same version checks; lintian is left to pr-checks.yml.
-        run: |
-          d=$(mktemp -d)
-          git archive HEAD packages/caramos-desktop packages/caramos-ota/debian/changelog | tar -x -C "$d"
-          stamp=$(python3 -I tools/build/stamp_test_build.py --tree "$d" --auto)
-          echo "${stamp}"
-          .github/scripts/launchpad-like-build.sh "$d" caramos-desktop "$d/out"
-          ls "$d/out"
-          version=$(sed -n '1s/^caramos-desktop (\([^)]*\)).*/\1/p' "$d/packages/caramos-desktop/debian/changelog")
-          echo "version: ${version}"
-          if [[ "${stamp}" != 'not stamped:'* ]]; then
-            [[ "${version}" == *'~test0-0caramos1' ]] || { echo "::error::not a ~test0 build: ${version}"; exit 1; }
-            grep -qxF "caramos-desktop ${version}" <<<"${stamp}" || { echo "::error::the tool did not stamp ${version}"; exit 1; }
-          fi
-          test "$(ls "$d/out"/*.deb | wc -l)" = 6
-          test "$(ls "$d/out"/*_"${version}"_all.deb | wc -l)" = 6
-          echo "out=$d/out" >> "${GITHUB_OUTPUT}"
       - name: caramos-artwork .deb of this commit, from the cache or built (5 to 20 minutes)
         id: artwork
         uses: ./.github/actions/artwork-deb
       - name: Local repository of caramos-ota, the six caramos-desktop packages and caramos-artwork
+        # The function that makes the packages of an ISO (scripts/local_debs.sh). Cinnamon's repository serves both bases:
+        # Xfce's has the panel plugins besides, and nothing here installs those, nor the App Center. The tests of
+        # caramos-ota run in the ota job of pr-checks.yml, as root and from a stamped copy too, so not a second time here.
         env:
           ARTWORK: ${{ steps.artwork.outputs.dir }}
+          CARAMOS_NOCHECK: '1'
         run: |
-          python3 -I tools/build/local_repo.py write "${REPO}" packages/caramos-ota/dist-testkit/caramos-ota_*.deb \
-            "${{ steps.desktop.outputs.out }}"/*.deb "${ARTWORK}"/*.deb
+          artwork=("${ARTWORK}"/caramos-artwork_*_all.deb)
+          export CARAMOS_ARTWORK_DEB="${artwork[0]}"
+          . scripts/config.sh
+          . scripts/utils.sh
+          . scripts/ota_bootstrap.sh
+          . scripts/local_debs.sh
+          build_local_debs cinnamon "${REPO}" --without-app-center
           cat "${REPO}/Release"
           grep -E '^(Package|Version):' "${REPO}/Packages"
+          test "$(ls "${REPO}"/*.deb | wc -l)" = 8
       - name: Week of the bases
         id: week
         run: echo "week=$(date -u +%G-W%V)" >> "${GITHUB_OUTPUT}"
@@ -155,11 +140,9 @@ jobs:
         # apt-get -s install of each metapackage in the plain base (noble, Mint and Lotus sources, Mint's pins), with the
         # local repository and its pin added: exit 0, caramos-ota and caramos-artwork of this run from the local
         # repository, and no loop.
-        env:
-          ARTWORK: ${{ steps.artwork.outputs.dir }}
         run: |
-          version=$(dpkg-deb -f packages/caramos-ota/dist-testkit/caramos-ota_*.deb Version)
-          artwork=$(dpkg-deb -f "${ARTWORK}"/caramos-artwork_*.deb Version)
+          version=$(dpkg-deb -f "${REPO}"/caramos-ota_*.deb Version)
+          artwork=$(dpkg-deb -f "${REPO}"/caramos-artwork_*.deb Version)
           root="${RUNNER_TEMP}/plain-root"
           sudo mkdir "${root}"
           sudo tar -C "${root}" -xzf "${BASES}/plain.tgz"

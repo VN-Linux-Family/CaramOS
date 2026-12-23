@@ -7,9 +7,9 @@ An ISO, a CI job or a VM build made from `caramos-1.7-packages` stamps `<base>~t
 ISO) uses N=0, and `make upload-test` of both packages refuses N=0, so `~test0` can never be uploaded.
 
 `stamp_test_build.py` is the one stamping implementation: the two `upload-test` targets, `scripts/ota_bootstrap.sh`
-(`build_caramos_ota_deb`), `make -C packages/caramos-desktop test` and the jobs `ota`, `ota-launchpad` and
-`desktop-launchpad` of `.github/workflows/pr-checks.yml` all call it. Python 3.12, standard library only; `--auto`
-also needs `dpkg` (`dpkg --compare-versions`).
+(`build_caramos_ota_deb`), `scripts/local_debs.sh` (`build_local_debs`), `make -C packages/caramos-desktop test` and the
+jobs `ota`, `ota-launchpad` and `desktop-launchpad` of `.github/workflows/pr-checks.yml` all call it. Python 3.12,
+standard library only; `--auto` also needs `dpkg` (`dpkg --compare-versions`).
 
 ## Use
 
@@ -81,18 +81,17 @@ whole dependency set with `apt-get -s install`, from a local repository of the p
 pull requests into, and pushes to, `caramos-1.7-packages` that change `packages/caramos-desktop/**`,
 `packages/caramos-ota/**`, `tools/build/**` or the workflow itself, or what the run reads besides: Mint's key
 (`tools/qa/keys/**`) and what its build steps call (`.github/actions/artwork-deb`,
-`.github/scripts/launchpad-like-build.sh`, `scripts/config.sh`, `scripts/utils.sh`, `scripts/ota_bootstrap.sh`).
-caramos-ota's tests also read `config/` and the App Center submodule; those stay out, as `pr-checks.yml` runs the tests
-on every pull request. Other pull requests get
+`.github/scripts/launchpad-like-build.sh`, `scripts/{config,utils,ota_bootstrap,local_debs}.sh`). Other pull requests get
 no entry at all, because a skipped job would block the merge gate. Its one job, `caramos-desktop dependencies and
 piuparts install/purge (Cinnamon, Xfce)`, is an extra required check on the package pull requests. It is its own
 workflow, not a job of `pr-checks.yml`, so the few-minute PR checks stay as they are (design 4.9 step 3).
 
 The steps:
 
-1. caramos-ota and the six caramos-desktop `.deb` files, stamped `<base>~test0-0caramos1`, built exactly as the jobs
-   `ota` and `desktop-launchpad` of `pr-checks.yml` build them (lintian stays in `pr-checks.yml`).
-2. `local_repo.py write` puts the seven files in a local repository.
+1. The `.deb` of caramos-artwork, from the Actions cache or built (`.github/actions/artwork-deb`).
+2. `build_local_debs cinnamon <repository> --without-app-center` (below) makes the local repository: caramos-ota and the
+   six caramos-desktop packages, stamped `<base>~test0-0caramos1`, and that caramos-artwork. With `CARAMOS_NOCHECK=1`:
+   caramos-ota's tests, lintian and the builds as on Launchpad are the jobs of `pr-checks.yml`.
 3. The bases, from the cache or built by `piuparts-base.sh` (below).
 4. TC-PKG-06, in the unpacked plain base (`sudo chroot`, the repository bind-mounted at its own path, its
    `sources_line` and `pin_text` added): `apt-get -s install caramos-desktop-<edition>` exits 0, its plan installs the
@@ -101,6 +100,34 @@ The steps:
 5. TC-MS-17, piuparts in each edition base (below). After the purge, `dpkg-divert --list` must show no CaramOS
    diversion: piuparts fails on any diversion the purge left, and `post_purge_caramos_diversions` prints the list and
    names a CaramOS one.
+
+## build_local_debs: the packages of an ISO
+
+`scripts/local_debs.sh`, which any builder can run: a workstation, Docker, GitHub; without root.
+
+```bash
+. scripts/config.sh; . scripts/utils.sh; . scripts/ota_bootstrap.sh; . scripts/local_debs.sh
+build_local_debs <cinnamon|xfce> OUT [--without-app-center]
+```
+
+`OUT` (new or empty) becomes a repository of `local_repo.py write` with caramos-ota, the six of `caramos-desktop`,
+caramos-artwork, the App Center and, for `xfce`, the `.deb` files that lie in `build/` of `xfce4-caramos-plugin`,
+`xfce4-docklike-plugin` and `xfdesktop4`. Nothing below `packages/` changes but two folders that git ignores,
+`caramos-ota/dist-testkit/` and `caramos-artwork/dist/`. When a build fails there is no `OUT`.
+
+- **caramos-artwork** takes 5 to 20 minutes, so its `.deb` stays in `packages/caramos-artwork/dist/` with
+  `inputs.sha256`, the hash of what it was built from: type, mode, path, link target and content of `debian/` (less
+  `content-history`), `files/` and `vendor/*.tar.xz`. The next build takes it again while that hash is the same.
+  `CARAMOS_ARTWORK_DEB` names a `.deb` to use instead, relative to the top of the repository (Docker sees nothing else);
+  another package or another version than the changelog's stops the build.
+- **The three Xfce packages** need many `-dev` packages and are not built here: `make -C packages/<name> deb` does it in a
+  container. A released one comes from the PPA when there is no `.deb`. One whose changelog says `UNRELEASED` is not on the
+  PPA, so without a `.deb` of that version the build stops. A `.deb` of another version is left out with a warning: the
+  pin of the local repository would put an old one before the PPA's.
+- **`CARAMOS_NOCHECK=1`** builds everything with `DEB_BUILD_OPTIONS=nocheck`. caramos-desktop is always built that way.
+- `make build` and `make docker-build` pass the same five variables into `build.sh`: `MINT_EDITION`, `CARAMOS_TEST_N`,
+  `CARAMOS_ARTWORK_DEB`, `CARAMOS_NOCHECK`, `CARAMOS_ISO_ANY`. `sudo` and Docker drop every other one; the lists are in
+  `Makefile` (`SUDO`) and `docker-compose.yml`, and `tests/test_local_debs.py` holds them equal.
 
 ## local_repo.py
 

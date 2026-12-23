@@ -48,6 +48,8 @@ from .ui import (
     build_update_page,
     build_update_window,
     import_gtk,
+    needs_help,
+    waiting_text,
 )
 
 LOG_VIEW_LINES = 2000   # the progress view keeps the end of the output; the result page gets all of it
@@ -299,9 +301,9 @@ class UpdateWindowController:
 
     def _show_update(self, update_info: dict[str, Any]) -> None:
         self.update_info = update_info
-        note = auto_update_ui.waiting_reason(update_info)
+        note, note_detail = auto_update_ui.waiting(update_info)
         info_page = build_update_page(update_info, self.start_upgrade, self.close,
-                                      auto_update=self.auto_update_switch(note))
+                                      auto_update=self.auto_update_switch(note, note_detail))
         # The update page first, then the progress page that Update switches to (see _show_page).
         self._show_page("info", info_page)
         progress_page, self.progress_bar, self.stage_label, self.log_view = build_progress_page(update_info)
@@ -361,14 +363,26 @@ class UpdateWindowController:
         except OSError:
             pass
 
-    def auto_update_switch(self, note: str = "") -> AutoUpdateSwitch:
+    def auto_update_switch(self, note: str = "", note_detail: str = "") -> AutoUpdateSwitch:
         return AutoUpdateSwitch(
             enabled=auto_update_ui.enabled(),
             on_toggle=self.toggle_auto_update,
             note=note,
             system_enabled=auto_update_ui.system_enabled(),
             on_system_toggle=self.toggle_system_update,
+            note_detail=note_detail,
+            on_help=self.help_with_wait(note, note_detail),
         )
+
+    def help_with_wait(self, reason: str, detail: str):
+        """Ask for help about an update that waits, where its words say to (/boot full or read-only); else None. The
+        request carries the reason and the sentence the person read, besides the end of the OTA log; the detail stays
+        on the computer (plan 4b)."""
+
+        if not needs_help(reason, detail) or not problem.help_available():
+            return None
+        text = "\n".join((f"The update waits: {reason}", waiting_text(reason, detail)))
+        return lambda: problem.ask_for_help(text, self.update_info)
 
     def toggle_auto_update(self, wanted: bool, finish) -> None:
         """The person flipped Automatic updates: pkexec asks for an administrator's password in a thread of its own,
@@ -540,8 +554,17 @@ class UpdateWindowController:
         if outcome == FAILED and problem.help_available():
             on_help = lambda: problem.ask_for_help(detail, self.update_info)   # noqa: E731
         on_retry = self.start_upgrade if outcome in (CANCELLED, NO_AGENT, BUSY, APT_BUSY) else None
-        self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
-                                                    update_info=self.update_info))
+        if outcome != PENDING:
+            self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
+                                                        update_info=self.update_info))
+        else:
+            # Why it waits, from the newest transaction: its words, and Ask for help only where they say so.
+            reason, wait_detail = system_auto_update.pending_wait(auto_update_ui.read_state())
+            if needs_help(reason, wait_detail) and problem.help_available():
+                on_help = lambda: problem.ask_for_help(detail, self.update_info)   # noqa: E731
+            self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
+                                                        update_info=self.update_info, reason=reason,
+                                                        wait_detail=wait_detail))
         # The title stays the app's name, "Update Center": the page says how the update went.
         self.window.set_deletable(True)
         return False

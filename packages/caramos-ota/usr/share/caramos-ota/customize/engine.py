@@ -4717,7 +4717,15 @@ def repair():
         chosen, variant = a["modules"], a["variant"]
     except (OSError, ValueError, KeyError, TypeError):
         return False
-    run(chosen, variant, a.get("pins"), a.get("restore", False), preset_id=a.get("preset"), keep=False, partial=True)
+    hand = HAND
+    if desktop() == "xfce" and xfce.set_aside_at_removal():
+        # CaramOS was removed since: the theme, icons and pointer of that time went with the bars (Mint's are in use),
+        # so the look sets them again, but for what the person has picked since.
+        hand = xfce.picked_since_removal()
+        if reason == xfce.SET_ASIDE:
+            xfce.drop_favourites()
+    run(chosen, variant, a.get("pins"), a.get("restore", False), preset_id=a.get("preset"), keep=False, partial=True,
+        hand=hand)
     if check()[0]:
         REPAIR_OFF.write_text(reason, encoding="utf-8")
         return False

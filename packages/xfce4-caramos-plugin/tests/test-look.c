@@ -217,6 +217,24 @@ test_variant_argv (void)
   g_object_unref (look);
 }
 
+static void
+test_strip_width_argv (void)
+{
+  CcLook *look = look_from ("quick-dark.json");
+  char **argv = cc_look_strip_width_argv (look);
+
+  g_assert_cmpuint (g_strv_length (argv), ==, 4);
+  g_assert_cmpstr (argv[0], ==, "python3");
+  g_assert_cmpstr (argv[1], ==, "-I");
+  g_assert_cmpstr (argv[2], ==, LOOKS "/session.py");
+  g_assert_cmpstr (argv[3], ==, "strip-width");
+  g_strfreev (argv);
+  g_object_unref (look);
+  look = look_from ("restore.json"); /* CaramOS's classic look: no strip of a look */
+  g_assert_null (cc_look_strip_width_argv (look));
+  g_object_unref (look);
+}
+
 /* A copy of the record in a folder of its own, which the stand-in engine rewrites. */
 static char *
 copy_record (const char *name, char **dir)
@@ -476,6 +494,7 @@ main (int argc, char **argv)
   g_test_add_func ("/look/tahoe", test_tahoe);
   g_test_add_func ("/look/other-modules", test_other_modules);
   g_test_add_func ("/look/variant-argv", test_variant_argv);
+  g_test_add_func ("/look/strip-width-argv", test_strip_width_argv);
   g_test_add_func ("/look/set-dark-runs-engine", test_set_dark_runs_engine);
   g_test_add_func ("/look/follows-file", test_follows_file);
   g_test_add_func ("/look/appearance-accent", test_appearance_accent);

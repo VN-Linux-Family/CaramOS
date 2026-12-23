@@ -235,6 +235,7 @@ class CinnamonPatchTests(unittest.TestCase):
         with mock.patch.object(cinnamon_patches.os, "geteuid", return_value=0), \
                 mock.patch.object(cinnamon_patches, "init_log"), \
                 mock.patch.object(cinnamon_patches, "load_ledger", return_value=ledger), \
+                mock.patch.object(cinnamon_patches, "cinnamon_installed", return_value=True), \
                 mock.patch.object(cinnamon_patches, "restore") as restore:
             self.assertEqual(0, cinnamon_patches.main())
         self.assertEqual({cinnamon_patches.TASKBAR_MIGRATION}, restore.call_args.args[1])

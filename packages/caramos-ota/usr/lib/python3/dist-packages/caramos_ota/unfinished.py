@@ -29,12 +29,22 @@ rollout. Anything else is tried again at each check, and caramos-ota still updat
 
 cli.py loads this module inside a call with a time limit (cli.repair_unfinished): when it is broken, the self-update
 that brings its fix still runs.
+
+put_back() is the other half of a cut (design 4.5, H15). While a package of caramos-desktop is unpacked and not
+configured, the files that its adoption took over (lib/adopt.sh) exist only as <file>.caramos-adopt: the input method's
+login entries and profile, dconf's profile, the Lotus source. Whoever logs in then has no Vietnamese typing. put_back()
+gives each of them a copy under its own name, and the package's postinst lets its own file take the place of an
+unchanged copy. It runs at the end of every repair, and first at every start (auto_update.first_repair).
 """
 
 from __future__ import annotations
 
+import errno
 import os
 import re
+import stat
+import tempfile
+from pathlib import Path
 
 from . import app_center, auto_update, own_apps
 from .apt import (configure_once, english_environment, finish_interrupted_dpkg, install_packages, is_installed,
@@ -52,6 +62,14 @@ CHECK_LINE_RE = re.compile(r"^ +(?P<name>[a-z0-9][a-z0-9+.-]*)(?::[a-z0-9-]+)? :
 # apt's own options of every install here. Without waiting for dpkg's lock: what another program installs meanwhile was
 # not simulated.
 INSTALL_OPTIONS = own_apps.KEEP_UNNEEDED + own_apps.DO_NOT_WAIT
+
+# The computer whose files put_back() looks at; tests point it elsewhere.
+ROOT = Path("/")
+# lib/adopt.sh of caramos-desktop: the name of a file that the adoption set aside before the unpack.
+ADOPTED = ".caramos-adopt"
+# The ending of put_back()'s temporary copy. With the dot in front of its name no program reads it in these folders
+# (dconf's keyfile folders, autostart, profile.d, apt's sources), and the next put_back() deletes what a cut left.
+STAGING = ".caramos-put-back"
 
 
 class OtherProgram(Exception):
@@ -111,7 +129,131 @@ def repair(*, downloaded_only: bool) -> tuple[bool, dict[str, str]]:
         log_info("CaramOS packages not repaired now: another program is installing software")
     except Exception as error:  # noqa: BLE001 - a repair that fails is tried again
         log_warn(f"CaramOS packages not repaired: {error or type(error).__name__}")
+    finally:
+        _put_back_unless_busy()
     return True, {}
+
+
+def _put_back_unless_busy() -> None:
+    """put_back() at the end of a repair, whatever happened in it. Not while another program installs: its dpkg may be
+    between the unpack and the configuration, and a copy would make it ask about a file that nobody edited. The next
+    repair, or the next start, looks again."""
+
+    try:
+        if not is_root() or auto_update.apt_busy():
+            return
+        put_back(ROOT)
+    except Exception as error:  # noqa: BLE001 - never more than a line in the log
+        log_warn(f"Set-aside files not put back: {error or type(error).__name__}")
+
+
+def put_back(root: Path = Path("/")) -> list[str]:
+    """For each <file>.caramos-adopt below /etc whose <file> is not there (no file and no link): a copy at <file>,
+    with its content, mode and owner (a temporary name, fsync, then the name; never over a file that came meanwhile).
+    The .caramos-adopt stays: it tells the package that the file is CaramOS's old one. A link to a folder is not
+    followed, /etc itself neither. Returns the paths that got a copy, as on the computer. A path that fails is logged
+    and the others go on; no apt, no dpkg, no lock. Never raises."""
+
+    root = Path(root)
+    etc = root / "etc"
+    done: list[str] = []
+    try:
+        if etc.is_symlink() or not etc.is_dir():
+            return done
+        folders = list(os.walk(etc, followlinks=False))
+    except OSError as error:
+        log_warn(f"Set-aside files not put back: {error}")
+        return done
+    for folder, _subfolders, names in folders:
+        names = set(names)
+        for name in sorted(names):
+            if not name.endswith(ADOPTED) or name == ADOPTED:
+                continue
+            target = Path(folder) / name.removesuffix(ADOPTED)
+            shown = f"/{target.relative_to(root)}"
+            try:
+                _remove_staging(Path(folder), target.name, names)
+                if os.path.lexists(target):
+                    continue
+                if _copy(Path(folder) / name, target):
+                    done.append(shown)
+                    log_info(f"Put back {shown}: a copy of {shown}{ADOPTED}, which a cut install left")
+            except OSError as error:
+                log_warn(f"Set-aside file not put back: {shown} ({error})")
+    return done
+
+
+def _remove_staging(folder: Path, name: str, names: set[str]) -> None:
+    """Delete the temporary copies of `name` that a cut left in `folder`."""
+
+    for other in names:
+        if other.startswith(f".{name}.") and other.endswith(STAGING):
+            (folder / other).unlink(missing_ok=True)
+
+
+def _copy(source: Path, target: Path) -> bool:
+    """A copy of the regular file `source` at `target`; False when `source` is no regular file."""
+
+    try:
+        reader = os.open(source, os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK)
+    except OSError as error:
+        if error.errno == errno.ELOOP:   # a link
+            return False
+        raise
+    try:
+        info = os.fstat(reader)
+        if not stat.S_ISREG(info.st_mode):
+            return False
+        fd, staging = tempfile.mkstemp(prefix=f".{target.name}.", suffix=STAGING, dir=target.parent)
+        try:
+            try:
+                while chunk := os.read(reader, 1 << 16):
+                    # On an almost full disk write() can take a part only, and the next call then fails.
+                    while chunk:
+                        chunk = chunk[os.write(fd, chunk):]
+                # The owner first: a change of owner drops the set-user-id bits.
+                os.fchown(fd, info.st_uid, info.st_gid)
+                os.fchmod(fd, stat.S_IMODE(info.st_mode))
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+            published = _publish(Path(staging), target)
+        except BaseException as error:
+            if isinstance(error, Exception):
+                Path(staging).unlink(missing_ok=True)
+            raise
+    finally:
+        os.close(reader)
+    if not published:
+        return False
+    fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    return True
+
+
+def _publish(staging: Path, target: Path) -> bool:
+    """Give the copy its name, unless something took that name meanwhile (the package's own file): a second name and
+    the first one removed, which fails rather than replaces. On a file system without hard links, a rename after a
+    last look. False when the name was taken."""
+
+    try:
+        os.link(staging, target)
+    except FileExistsError:
+        staging.unlink(missing_ok=True)
+        return False
+    except OSError as error:
+        if error.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.EMLINK):
+            raise
+        if os.path.lexists(target):
+            staging.unlink(missing_ok=True)
+            return False
+        os.rename(staging, target)
+        return True
+    staging.unlink()
+    return True
 
 
 def _stop_when_busy() -> None:

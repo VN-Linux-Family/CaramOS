@@ -1,0 +1,9 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS: an account that asked for Linux Mint's look (caramos-restore-mint-look) gets it back in this login (design
+# 4.3). 97caramos-user-steps does that, but the next file here, im-config's, already decides with ~/.xinputrc what the
+# person types with. So the files of the old input method come back first. A run that fails or hangs is stopped, and the
+# login goes on: the later one does this part too.
+# Any other login only looks for one file. Xsession runs under set -e: nothing here may fail or change $@.
+if [ -e "$HOME/.local/state/caramos/restore-mint-look" ] && [ -x /usr/lib/caramos/user-steps ]; then
+  timeout -k 5 20 /usr/lib/caramos/user-steps restore-input-method </dev/null || true
+fi

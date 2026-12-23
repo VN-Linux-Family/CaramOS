@@ -99,6 +99,8 @@
 /etc/skel/.config/mimeapps.list	ship	same path	12
 /etc/skel/.linuxmint/mintwelcome/norun.flag	ship	same path	12
 /etc/X11/Xsession.d/60caramos-prime-gtk-visuals	ship	same path	12
+/etc/X11/Xsession.d/69caramos-restore-input-method	ship	same path, new in 1.7: before im-config, for an account that asked for Linux Mint's look	12+
+/usr/bin/caramos-restore-mint-look	ship	same path, new in 1.7: Linux Mint's look back for an account that was converted	12+
 /etc/skel/{.icons,.themes}/.gitkeep	drop	empty	12
 /etc/skel/.config/dconf/user	drop	the hook only deletes it	12
 /etc/skel/{.bashrc,.profile}	nothing	never changed	12

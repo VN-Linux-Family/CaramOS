@@ -27,6 +27,8 @@ is_menu() {
     return 1
 }
 
+# Not in an account that has Linux Mint's look back (caramos-restore-mint-look): its shortcuts are Mint's again.
+[ ! -e "$HOME/.config/caramos/mint-look" ] || exit 0
 command -v xcape >/dev/null 2>&1 || exit 0
 command -v xfconf-query >/dev/null 2>&1 || exit 0
 

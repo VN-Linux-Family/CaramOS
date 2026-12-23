@@ -26,7 +26,7 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
 | GĐ2 | 88 | 70 | 12 | 15 | 1 | 2 | 16 trên 78 |
-| GĐ3 | 25 | 22 | 13 | 3 | 0 | 0 | 3 trên 19 |
+| GĐ3 | 25 | 23 | 10 | 2 | 0 | 0 | 2 trên 19 |
 | GĐ4a | 71 | 24 | 20 | 13 | 0 | 34 | 39 trên 61 |
 | GĐ4b | 91 | 62 | 62 | 26 | 0 | 3 | 24 trên 79 |
 
@@ -62,7 +62,6 @@ Ngoài ra, 12 case ghi "đạt, chạy lại" phải làm lại trên bản cu�
 
 | Case | Cách rẻ nhất | Mất | Cần bản cuối? |
 |---|---|---|---|
-| CONV-19 | Một máy ảo Mint 22.3 có gói xóa file trong `/srv/family`, bấm chạy thử | 1 giờ | Không |
 | OTA-09 | Máy vừa chuyển, nhận bản kế tiếp từ PPA thử | 1 giờ | Có |
 | BOOT-04 | Máy ảo UEFI có Windows thật | 2 giờ | Có |
 
@@ -284,12 +283,12 @@ Các biên bản khác nhau:
 | CONV-01 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; có chạy thử trước: [phase-3-task12a.md](phase-3-task12a.md), CONV-18 | `~test29`; `~test31`, `~test32` | – |
 | CONV-02 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; [phase-3-cuts.md](phase-3-cuts.md), Z2 (22.1 Xfce) | `~test29` | chưa so với máy Xfce cài từ ISO |
 | CONV-03 | P0 | **đạt** | [phase-3.md](phase-3.md), "Mint 22.0 và 22.1 (Task 13m)" và Task 11b (22.2) | `504a9733b` | 22.0 và 22.2 Cinnamon, 22.1 Xfce; chạy thử qua ngay lần đầu. Chưa có: 22.0 Xfce, 22.1 Cinnamon, 22.2 Xfce |
-| CONV-04 | P0 | đạt, chạy lại | [phase-3-task12a.md](phase-3-task12a.md), "Máy bị từ chối"; [phase-3.md](phase-3.md), "Kết quả" | `~test31` | xem trong phiên chạy thử của bốn ISO (Mint 22.3 MATE, LMDE 7, Mint 21.3, Mint 27), không cài |
+| CONV-04 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai; [phase-3-task12a.md](phase-3-task12a.md), "Máy bị từ chối" | `~test82` (`beabd57f`) | – |
 | CONV-05 | P0 | đạt, chạy lại | nhật ký thử `caramos-convert`, 23/12, 16:53 | `~test17` | – |
 | CONV-06 | P1 | đạt, chạy lại | nhật ký thử `caramos-convert`, 23/12, 15:52, 16:53, 17:07 | `~test12`, `~test17` | – |
 | CONV-07 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | trên Xfce chỉ đạt với bản sửa F2 (`xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3) |
 | CONV-08 | P1 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả" | `~test17` | – |
-| CONV-09 | P1 | đạt, chạy lại | [phase-3-cuts.md](phase-3-cuts.md), D và D2, X9 | bản dựng của PR #479 | – |
+| CONV-09 | P1 | **đạt** | [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai; [phase-3-cuts.md](phase-3-cuts.md), D và D2, X9 | `~test82` (`beabd57f`) | lần này chạy trên Xfce |
 | CONV-11 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md); `test_user_steps_convert.py` | `~test71` (`504a9733b`) | – |
 | CONV-12 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | – |
 | CONV-13 | P0 | **đạt** | [phase-3.md](phase-3.md), "Kết quả"; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | mới xem trên Cinnamon |
@@ -298,9 +297,9 @@ Các biên bản khác nhau:
 | CONV-16 | P1 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả" | `~test29` | – |
 | CONV-17 | P0 | **đạt** | [phase-3.md](phase-3.md), "Kết quả", lần 8 và Task 11b; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | biểu tượng của IBus: F1, F4 trong biên bản |
 | CONV-18 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md); [phase-3-task12a.md](phase-3-task12a.md) | `~test71` (`504a9733b`) | – |
-| CONV-19 | P0 | đạt một phần | [phase-3-task12a.md](phase-3-task12a.md), CONV-19 (1) tới (3); `test_rehearse.py` | `~test31` | trường hợp 4, gói xóa file trong thư mục dùng chung `/srv/family`, mới có CI |
+| CONV-19 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai; [phase-3-task12a.md](phase-3-task12a.md), CONV-19 (1) tới (3); `test_rehearse.py` | `~test82` (`beabd57f`) | cả bốn trường hợp, trên Xfce |
 | CONV-20 | P1 | đạt, chạy lại | [phase-3-task12a.md](phase-3-task12a.md), CONV-20; [phase-3-cuts.md](phase-3-cuts.md), C5 | `~test31` | – |
-| CONV-21 | P0 | đạt, chạy lại | [phase-3-task12a.md](phase-3-task12a.md), CONV-21 (a), (b); `test_homes.py` | `~test31` | – |
+| CONV-21 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai; [phase-3-task12a.md](phase-3-task12a.md), CONV-21 (a), (b); `test_homes.py` | `~test82` (`beabd57f`) | lần này chạy trên Xfce; chưa thử tài khoản mã hóa đã dùng lâu trên Mint |
 | BOOT-04 | P0 | đạt một phần, chạy lại | [phase-3-task12a.md](phase-3-task12a.md), "UEFI có Secure Boot và hệ điều hành thứ hai" | `~test31` | Windows thật; hệ thứ hai mới là bản thế chỗ có đường dẫn của Windows |
 
 ## GĐ4a: phát hành 1.7.0

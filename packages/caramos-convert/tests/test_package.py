@@ -583,7 +583,7 @@ esac""")
         self.assertTrue(any(call.startswith("runuser -u an -- env -i ") for call in calls), calls)
         # Critical: it stays until the person closes it. The window of the installer never says why (seen on Mint 22.3), and
         # an ordinary notification was gone after five seconds.
-        self.assertIn(f"notify-send --urgency=critical --icon=dialog-information CaramOS {text.splitlines()[0]}", calls)
+        self.assertIn(f"notify-send --urgency=critical --expire-time=0 --icon=dialog-information CaramOS {text.splitlines()[0]}", calls)
         self.assertIn(text.splitlines()[1], calls)
         # The person's own process can be looked into by the person: nothing of root's environment goes there.
         environment = dict(call.removeprefix("env ").split("=", 1) for call in calls if call.startswith("env "))

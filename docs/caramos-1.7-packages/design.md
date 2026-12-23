@@ -66,7 +66,7 @@ On 20/12 the owner split the third must: Mint 22 machines are converted in 1.7.0
 - dpkg asks a question on an unattended machine, or an update stops half-done.
 - Any machine in the field, back to 1.0.x, can no longer reach the latest version by OTA.
 - A Mint or Ubuntu update silently undoes CaramOS.
-- CaramOS breaks a Mint tool: mintupgrade, mintsources, Driver Manager.
+- CaramOS breaks a Mint tool: mintsources, Driver Manager. Not mintupgrade, which 1.7.0.1 keeps shut on purpose (4.6, 24/12/2026).
 - Removing a CaramOS package leaves a broken system (dangling diversions, missing files).
 - caramos-ota stops working on any machine. It is the only way to send a fix afterwards.
 
@@ -112,7 +112,7 @@ The design:
   - **Without the diversions** (a 1.x machine before the handover): it writes as today, through base-files' `/etc/os-release` symlink into `/usr/lib/os-release`, and into the other four files. It never replaces that symlink with a file. caramos-ota 1.7.0 reaches every 1.x machine long before the handover (section 6), so this mode keeps their `os-release`, `lsb-release` and `issue` at the release they run.
   - **With the diversions** (built from packages, converted, handed over): it writes `/etc/caramos/identity/*` atomically (temporary file + rename), never through a symlink.
 
-  The content keeps `ID_LIKE`, `UBUNTU_CODENAME`, and Mint's `CODENAME`/`EDITION`, so mintupgrade and mintsources keep working.
+  The content keeps `ID_LIKE`, `UBUNTU_CODENAME`, and Mint's `CODENAME`/`EDITION`, so mintsources keeps working.
 - **`caramos-branding` depends on caramos-ota.** Its postinst runs that writer, so from phase 2 it `Depends: caramos-ota (>= 1.7.0~)`, as `caramos-settings-common` does (4.1.2), and dpkg configures caramos-ota first, also on a Mint machine being converted. The floor comes with H_seed, not earlier: today no caramos-ota meets it, so the package could not be installed. TC-PKG-06 checks it.
 - **Originals put back.** After diverting, the postinst puts pristine content back into each diverted original (`*.distrib`). `caramos-branding` carries reference copies for each supported Mint release and uses the one whose md5 equals what dpkg recorded (the package's md5sums, or its Conffiles entry). If none matches, it leaves the file and logs it. Without this, the next upgrade of base-files or mint-info finds a "modified" conffile, and a person running apt by hand gets a question.
 - **Mint's fields** (`CODENAME`, `EDITION`, `RELEASE`) come from caramos-ota's own table (zena for noble; 2.0 adds resolute's), as `MINT_BASE_CODENAME` does today. They do not come from the diverted originals. CaramOS machines do not take Mint point upgrades on their own (Update Manager is hidden). When CaramOS moves machines to a new Mint point release, the same caramos-ota release updates the table.
@@ -366,7 +366,9 @@ Mint 22.0, 22.1 and 22.2 run Cinnamon 6.2 and 6.4, checked in Mint's repositorie
 **The conversion must:**
 - work on a Mint machine with other PPAs, Flatpaks and user customisations;
 - refuse cleanly on a release or edition CaramOS does not support, changing nothing (`caramos-convert`'s preinst; the CaramOS packages' own preinst in 4.1 stays the last guard);
-- leave mintupgrade, mintsources and Driver Manager working.
+- leave mintsources and Driver Manager working.
+
+**mintupgrade stays shut (24/12/2026, 1.7.0.1; `70-mintupgrade` of `caramos-settings-common`).** Mint 22.3's repository offers it for Mint 27. Rehearsed on a CaramOS computer, that upgrade removes Lotus, `caramos-desktop-<edition>` and `caramos-ky-so`, turns the CaramOS PPA off and leaves Lotus's source broken. So a pin (`Pin-Priority: -1`) keeps apt from installing it, and `/usr/bin/mintupgrade`, installed or not, is a message that names the Update Center. Two ways stay open: an upgrade that Mint's tool has begun (`/var/lib/linuxmint/mintupgrade-adrien.started`) may go on, and CaramOS's own upgrade to 2.0 finds Mint's program at `/usr/bin/mintupgrade.distrib` and can download the package by its version.
 
 ### 4.7 ISO build
 
@@ -463,9 +465,9 @@ The owner's five musts, plus what my analysis adds. Every item is a release gate
 | # | Gate | How it is checked |
 |---|---|---|
 | M1 | Releasing is easier: one path per change, fewer manual steps. | Release checklist before and after. A change lands in one place. A dry run of a fake release with the new script. |
-| M2 | Existing machines keep running normally. | VM matrix: clones of fresh installs of 1.0.12, 1.3.3, 1.4.0, 1.5.2, 1.5.4 and 1.6.0, Cinnamon and Xfce, some with user-customised settings. One is a UEFI dual-boot install with Windows. Each takes the handover. Golden-state diff before and after: system files, dconf/xfconf dump, panel screenshot, the boot menu. Only intended differences are allowed. mintupgrade, mintsources and Driver Manager still open and work afterwards. |
+| M2 | Existing machines keep running normally. | VM matrix: clones of fresh installs of 1.0.12, 1.3.3, 1.4.0, 1.5.2, 1.5.4 and 1.6.0, Cinnamon and Xfce, some with user-customised settings. One is a UEFI dual-boot install with Windows. Each takes the handover. Golden-state diff before and after: system files, dconf/xfconf dump, panel screenshot, the boot menu. Only intended differences are allowed. mintsources and Driver Manager still open and work afterwards; mintupgrade says why not to use it (4.6). |
 | M3 | Updates work normally. | Same matrix through the real OTA path, unattended. On one run, cut the power mid-dpkg. No prompt, no half-configured package, and `caramos-ota` still updates afterwards. A second package release after the handover then lands normally through the OTA path (4.1.3), at its rollout percentage. Before the handover, caramos-ota 1.7.0 on a 1.x machine still runs its migrations as before (phase 4a). |
-| M4 | One install converts Mint 22 (Mint 27: CaramOS 2.0, owner 20/12). | Fresh Mint 22.0 and 22.3 VMs; refusal tests on unsupported ones, Mint 27 included. VMs cover Cinnamon and Xfce, one with other PPAs and user changes. After the install, the golden state equals a fresh CaramOS ISO install, including accounts that existed before the conversion, and each of them has its backup of the Mint settings. `caramos-ota --check` succeeds. mintupgrade, mintsources and Driver Manager still open and work. |
+| M4 | One install converts Mint 22 (Mint 27: CaramOS 2.0, owner 20/12). | Fresh Mint 22.0 and 22.3 VMs; refusal tests on unsupported ones, Mint 27 included. VMs cover Cinnamon and Xfce, one with other PPAs and user changes. After the install, the golden state equals a fresh CaramOS ISO install, including accounts that existed before the conversion, and each of them has its backup of the Mint settings. `caramos-ota --check` succeeds. mintsources and Driver Manager still open and work; mintupgrade says why not to use it (4.6). |
 | M5 | The ISO builds. | CI ISO build from packages, both editions. Boot test (BIOS, and UEFI with Secure Boot), live session, offline install, first login, `caramos-ota --check`. The golden state equals the previous remaster-built ISO, except intended changes. |
 | A1 | Every old version reaches the latest by OTA. | Chains on VMs from 1.0.12 and 1.3.3 (the stuck-machine cases) to the handover version. |
 | A2 | A user's own choices survive. | Matrix VMs where the panel, wallpaper and theme were changed, a Looks pick was made (including one that happens to equal an old CaramOS default), and an app was removed, before the handover. Diff after: nothing the user chose is changed or reinstalled. |

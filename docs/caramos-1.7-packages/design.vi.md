@@ -61,7 +61,7 @@ Ngày 20/12 anh tách yêu cầu PHẢI thứ ba: máy Mint 22 được chuyển
 - dpkg hỏi người dùng giữa chừng, hoặc cập nhật bị dở dang;
 - có máy cũ (kể cả 1.0.x) không lên được bản mới;
 - Mint cập nhật làm mất phần của CaramOS;
-- làm hỏng công cụ của Mint;
+- làm hỏng công cụ của Mint (trừ mintupgrade, được khóa có chủ ý từ 1.7.0.1: 4.6);
 - gỡ gói xong máy hỏng;
 - caramos-ota ngừng chạy.
 
@@ -349,7 +349,7 @@ File đó còn giữ số phiên bản trước lúc bàn giao (23/12/2026). `ca
 - **Mint 22.0, 22.1, 22.2 chạy Cinnamon 6.2 và 6.4** (đã kiểm kho Mint), còn mọi bản vá và test của CaramOS dựa trên Cinnamon 6.6 của Mint 22.3. Vì vậy với các máy này, `caramos-convert` chạy bước nâng bản nhỏ lên 22.3 của chính Mint trước, rồi mới chuyển. Phải tải nhiều, và người dùng được báo trước khi bấm đồng ý (tôi quyết). Máy CaramOS thì đều đã ở 22.3 từ đầu.
 - **Tài khoản đã có được đổi sang giao diện CaramOS,** kèm bản sao giao diện cũ (anh quyết, Q1). Bản sao do bộ chạy lưu, bằng chính người dùng, ở lần đăng nhập đầu; root không ghi vào thư mục nhà (4.3).
 - **Không đụng tới `mint-meta`.** Máy Mint chuyển sang giữ nguyên app đang có. Riêng máy 22.0, 22.1, 22.2 mất vài gói mà chính Mint đã thay bằng gói khác khi lên 22.3 (synaptic, gdebi, apturl, `libcscreensaver0`): cửa sổ nêu tên các gói này trước khi người dùng đồng ý, và gói nào chương trình khác còn cần thì ở lại (23/12/2026).
-- **Công cụ Mint vẫn chạy.**
+- **Công cụ Mint vẫn chạy,** trừ mintupgrade, bị khóa từ 1.7.0.1 (24/12/2026). Kho của Mint 22.3 đã mời nâng lên Mint 27 bằng công cụ này. Chạy thử trên máy CaramOS thì nó gỡ Lotus, `caramos-desktop-<bản>` và `caramos-ky-so`, tắt PPA CaramOS và làm hỏng nguồn của Lotus. Vì vậy apt không cài nó nữa, còn lệnh `mintupgrade` chỉ hiện lời nhắn, chỉ người dùng sang Trung tâm cập nhật. Máy đã lỡ nâng dở thì vẫn được chạy tiếp cho xong. Bộ nâng cấp lên CaramOS 2.0 sau này vẫn dùng được công cụ gốc ở `/usr/bin/mintupgrade.distrib`.
 
 ### 4.7 Dựng ISO
 

@@ -49,6 +49,7 @@ The areas both editions share, each with its fragments in `debian/<binary>.d/`:
 | | `45-firefox` | CaramOS's entries in Firefox's policies, next to those of others |
 | | `50-menu` | entries hidden from the menu, the default apps, the actions of Files, the question before "Uninstall" |
 | | `60-mintreport` | the patch of Mint's System Reports |
+| | `70-mintupgrade` | Mint's upgrade tool to Mint 27 stays shut: a pin for apt, and a message in place of the command |
 | `caramos-desktop-cinnamon`, `caramos-desktop-xfce` | `10-apps`, `10-input-method` | the apps of each edition, as `Recommends`, and the input method |
 
 ## Xfce's defaults and what an administrator changed

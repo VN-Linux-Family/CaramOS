@@ -278,7 +278,9 @@ RESULT_WORDS = {
         "converted": ("Máy đã là CaramOS", ""),
         "stopped": ("Máy vẫn là Linux Mint như cũ.", ""),
         "fetch-failed": ("Chưa tải đủ, máy vẫn là Linux Mint như cũ.", "Phần đã tải được giữ lại."),
-        "undone": ("Chưa chuyển được, máy vẫn là Linux Mint như cũ.", ""),
+        "undone": ("Chưa chuyển được, máy vẫn là Linux Mint.",
+                   "Các tệp của bạn đã trở về chỗ cũ. Vài phần mềm vừa cài thêm có thể vẫn còn trên máy, bạn xem tên ở "
+                   "phần Chi tiết."),
         "half": ("Chưa chuyển xong", ""),
         "upgraded-only": ("Máy đã lên Linux Mint 22.3 nhưng chưa chuyển sang CaramOS.", ""),
         "internal": ("Chương trình gặp lỗi, máy vẫn là Linux Mint như cũ.", ""),
@@ -288,7 +290,9 @@ RESULT_WORDS = {
         "stopped": ("Nothing changed; this is still the same Linux Mint.", ""),
         "fetch-failed": ("The download did not finish; this is still the same Linux Mint.",
                          "What was downloaded is kept."),
-        "undone": ("Nothing was converted; this is still the same Linux Mint.", ""),
+        "undone": ("The computer was not converted; it is still Linux Mint.",
+                   "Your files are back where they were. Some of the software that was just installed may still be here; "
+                   "Details has the names."),
         "half": ("The conversion is not finished", ""),
         "upgraded-only": ("This computer is on Linux Mint 22.3 now, but not on CaramOS yet.", ""),
         "internal": ("The program ran into an error; this is still the same Linux Mint.", ""),

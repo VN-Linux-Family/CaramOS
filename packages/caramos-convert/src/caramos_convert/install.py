@@ -73,8 +73,8 @@ def begin(view: View, names: list[str], edition: str, root: Path, upgrade: dict 
     if not os.path.lexists(root / JOURNAL):
         there = [name for name in states if not _is_gone(states, name)]
         (view.work / BEFORE).write_text("\n".join(there), encoding="utf-8")
-    # After a cut the stage goes on from the lists, the packages and the sources of the view, which nobody has synced.
-    os.sync()
+    # After a cut the stage goes on from the lists, the packages and the sources of the view.
+    view.sync()
     write_journal(root, made)
     return made
 

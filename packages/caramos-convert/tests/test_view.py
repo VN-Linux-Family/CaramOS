@@ -3,11 +3,14 @@ leaves alone, what it says of the person's own sources (design 4.6; TC-CONV-06, 
 
 from __future__ import annotations
 
+import contextlib
 import logging
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -15,6 +18,7 @@ from pathlib import Path
 from aptrepo import FOREIGN, LOTUS, MINT, OFFICIAL, PACKAGE_DIR, PPA, UBUNTU, Machine, signing_key
 from harness import PATH, require_tools
 
+from caramos_convert import view as view_module
 from caramos_convert.view import CARAMOS, CONFIG, OWN, Aside, Simulation, View, ViewError, whose
 
 META = "caramos-desktop-cinnamon"
@@ -587,6 +591,29 @@ class SimulationTests(ViewCase):
         self.machine.publish()
         error = self.view().simulate(["needy"]).error
         self.assertRegex(error, r"^ needy : Depends: nothere \(>= 2\) but it is not installable\nE: Unable to correct problems")
+
+    def test_sync_is_for_the_file_system_of_the_view(self) -> None:
+        """os.sync() waits for every one, also for a network drive that does not answer. And nothing waits for ever: a
+        program that waits for a disk cannot even be killed."""
+        program = self.tmp / "bin/sync"
+        program.parent.mkdir()
+        view = self.view()
+        for text, seconds, level in ((f"echo \"$@\" > '{self.tmp}/asked'", 10, None), ("exit 1", 10, "WARNING"),
+                                     ("exec sleep 30", 0.2, "WARNING")):
+            with self.subTest(text=text):
+                program.write_text(f"#!/bin/sh\n{text}\n", encoding="utf-8")
+                program.chmod(0o755)
+                start = time.monotonic()
+                with (
+                    unittest.mock.patch.dict(os.environ, {"PATH": f"{program.parent}:{PATH}"}),
+                    unittest.mock.patch.object(view_module, "SYNC_SECONDS", seconds),
+                    self.assertLogs("caramos_convert", level) if level else contextlib.nullcontext(),
+                ):
+                    view.sync()
+                self.assertLess(time.monotonic() - start, 5)
+        self.assertEqual((self.tmp / "asked").read_text(), f"--file-system {view.work}\n")
+        with unittest.mock.patch.dict(os.environ, {"PATH": PATH}), self.assertNoLogs("caramos_convert", "WARNING"):
+            view.sync()
 
     def test_mint_meta_stays(self) -> None:
         """TC-CONV-12: nothing here ever wants mint-meta to go, also not when Mint looks for its own upgrade afterwards."""

@@ -19,6 +19,7 @@ import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+from . import stopping
 from .journal import sync_folder
 from .view import without_credentials
 
@@ -105,6 +106,7 @@ def _frontend(root: Path, timeout: float) -> Iterator[None]:
 def _wait(take: Callable[[], None], name: str, timeout: float) -> None:
     end = time.monotonic() + timeout
     while True:
+        stopping.check()
         try:
             return take()
         except (BlockingIOError, PermissionError):
@@ -116,9 +118,10 @@ def _wait(take: Callable[[], None], name: str, timeout: float) -> None:
 def run(command: list[str], environment: dict[str, str], bar: Callable[[int], None] | None = None
         ) -> subprocess.CompletedProcess[str]:
     """Run a command of dpkg or apt to its end, and log it with everything it said. `bar` gets the percent that apt has
-    done of an install.
+    done of an install. Stopped, before it begins, when this program has been asked to end.
 
     The output goes into files: a pipe would stay open for as long as a server runs that a package has started."""
+    stopping.check()
     form = {"mode": "w+", "encoding": "utf-8", "errors": "replace"}
     with tempfile.TemporaryFile(**form) as out, tempfile.TemporaryFile(**form) as err:
         reader, writer = os.pipe()

@@ -25,7 +25,7 @@ from fakepkg import make_deb
 from harness import PATH, require_tools
 
 from caramos_convert import accounts, cut, install, journal, locks
-from caramos_convert.view import OUR_FILES, ViewError
+from caramos_convert.view import OUR_FILES, View, ViewError
 
 STATE = "/var/lib/caramos"
 ASIDE = f"{STATE}/before-caramos"
@@ -49,8 +49,8 @@ class InstallCase(unittest.TestCase):
         self.number = 0
         # accounts.json has the id in it.
         self.enterContext(unittest.mock.patch("uuid.uuid4", return_value=uuid.UUID(int=7, version=4)))
-        # It is for the whole computer that runs the tests, hundreds of times.
-        self.sync = self.enterContext(unittest.mock.patch("os.sync"))
+        # It is for the disk of the computer that runs the tests, hundreds of times.
+        self.sync = self.enterContext(unittest.mock.patch.object(View, "sync"))
 
     def computer(self, **how: object) -> Computer:
         self.number += 1

@@ -117,7 +117,8 @@ class CodeTests(unittest.TestCase):
                 self.assertEqual(found, words)
         results = {"stopped": "Máy vẫn là Linux Mint như cũ.",
                    "fetch-failed": "Chưa tải đủ, máy vẫn là Linux Mint như cũ. Phần đã tải được giữ lại.",
-                   "undone": "Chưa chuyển được, máy vẫn là Linux Mint như cũ.",
+                   "undone": "Chưa chuyển được, máy vẫn là Linux Mint. Các tệp của bạn đã trở về chỗ cũ. Vài phần mềm "
+                             "vừa cài thêm có thể vẫn còn trên máy, bạn xem tên ở phần Chi tiết.",
                    "upgraded-only": "Máy đã lên Linux Mint 22.3 nhưng chưa chuyển sang CaramOS.",
                    "converted": "Máy đã là CaramOS", "half": "Chưa chuyển xong"}
         for code, words in results.items():

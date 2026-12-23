@@ -24,7 +24,8 @@ PACKAGES = PACKAGE_DIR.parent
 SUPPORT = PACKAGE_DIR / "support/support.sh"
 DEB_VARIABLE = "CARAMOS_CONVERT_DEB"
 NAME = "caramos-convert"
-UNIT = "caramos-convert.service"
+UNIT, RESUME_UNIT = "caramos-convert.service", "caramos-convert-resume.service"
+AUTOSTART = "/etc/xdg/autostart/caramos-convert-autostart.desktop"
 JOURNAL = "/var/lib/caramos/converting"
 STATUS_JSON = "/run/caramos-convert/status.json"
 ASKED_BY = "/run/caramos-convert/asked-by"
@@ -217,7 +218,8 @@ class InstallTests(PackageCase):
                 database = {path for path in new if path.startswith(f"/var/lib/dpkg/info/{NAME}.")}
                 self.assertEqual(new - database, set(self.files()))
                 self.assertLessEqual(new - database, set(listed))
-                self.assertEqual([path for path in new if path.startswith("/etc/")], [])
+                # The one file in /etc is the reminder at login (Task 3): no source, no key, nothing of apt's.
+                self.assertEqual([path for path in new if path.startswith("/etc/")], [AUTOSTART])
 
     def test_files_of_the_package(self) -> None:
         folder = "/usr/share/caramos-convert/apt/"
@@ -229,9 +231,16 @@ class InstallTests(PackageCase):
                                              "fcitx5-lotus.list", "fcitx5-lotus.gpg")),
                 "/usr/lib/caramos-convert/engine",
                 "/usr/lib/caramos-convert/support.sh",
+                "/usr/lib/caramos-convert/window",
+                "/usr/bin/caramos-convert",
+                "/usr/share/applications/caramos-convert.desktop",
+                "/usr/share/polkit-1/actions/com.caramos.convert.policy",
+                AUTOSTART,
                 *(f"/usr/lib/python3/dist-packages/caramos_convert/{path.name}"
                   for path in (PACKAGE_DIR / "src/caramos_convert").glob("*.py")),
                 f"/usr/lib/systemd/system/{UNIT}",
+                f"/usr/lib/systemd/system/{RESUME_UNIT}",
+                f"/usr/lib/systemd/system/multi-user.target.wants/{RESUME_UNIT}",
                 f"/usr/share/lintian/overrides/{NAME}",
                 "/usr/share/caramos-convert/cach-quay-lai.txt",
             ]),
@@ -282,16 +291,37 @@ class InstallTests(PackageCase):
         self.assertNotIn("[Install]", unit)
         self.assertTrue(os.access(root.base / "usr/lib/caramos-convert/engine", os.X_OK))
 
-    def test_engine_logs_the_answer(self) -> None:
+    def test_resume_unit_is_there_through_its_link(self) -> None:
+        """Nobody enables it. systemd has it at every start, and its condition is the journal."""
         root = self.fake_root()
         root.extract(self.deb)
-        engine = root.base / "usr/lib/caramos-convert/engine"
-        for make, line in ((machines.mint, "support: ok cinnamon\n"), (machines.lmde, "support: lmde -\n")):
-            make(root.base)
-            before = tree(root.base)
-            result = subprocess.run([engine, root.base], capture_output=True, text=True, check=False)
-            self.assertEqual((result.returncode, result.stdout, result.stderr), (0, line, ""))
-            self.assertEqual(tree(root.base), before)
+        folder = root.base / "usr/lib/systemd/system"
+        link = folder / "multi-user.target.wants" / RESUME_UNIT
+        self.assertEqual(os.readlink(link), f"../{RESUME_UNIT}")
+        self.assertEqual(link.resolve(), (folder / RESUME_UNIT).resolve())
+        self.assertIn("\nConditionPathExists=/var/lib/caramos/converting\n", link.read_text(encoding="utf-8"))
+        self.assertNotIn("[Install]", link.read_text(encoding="utf-8"))
+
+    def test_engine_of_the_package(self) -> None:
+        """The programs find the modules where the package puts them, without anything of this checkout, and leave no
+        compiled ones beside them, which dpkg would not remove. By hand the engine only says who starts it."""
+        root = self.fake_root()
+        root.extract(self.deb)
+        before = tree(root.base)
+        modules = root.base / "usr/lib/python3/dist-packages"
+        code = "import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')"
+        for program, arguments, status, said in (
+            ("usr/lib/caramos-convert/engine", [], 4, "This program works in caramos-convert.service only: "
+                                                      "sudo /usr/bin/caramos-convert\n"),
+            ("usr/bin/caramos-convert", ["--help"], 0, "usage: caramos-convert "),
+        ):
+            path = root.base / program
+            options = path.read_text(encoding="utf-8").splitlines()[0].removeprefix("#!/usr/bin/python3 ")
+            result = subprocess.run(["python3", options, "-c", code, str(modules), str(path), *arguments], text=True,
+                                    capture_output=True, check=False, env={"PATH": PATH, "LC_ALL": "C.UTF-8"})
+            self.assertEqual(result.returncode, status, result.stderr)
+            self.assertTrue((result.stderr + result.stdout).startswith(said), result.stderr + result.stdout)
+            self.assertEqual(tree(root.base), before, program)
 
     def test_apt_copies_are_the_shipped_ones(self) -> None:
         copies = PACKAGE_DIR / "apt"

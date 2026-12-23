@@ -181,6 +181,7 @@ class ExitCodeTests(CliCase):
 class TerminalYesTests(CliCase):
     def test_yes_in_a_terminal_starts_the_unit(self) -> None:
         self.engine_says(CONVERTED)
+        before = set(sys.modules)
         code, out = self.run_cli([], answers="c\n")
         self.assertEqual(code, cli.CONVERTED)
         self.assertEqual(self.looked, 1)
@@ -195,7 +196,7 @@ class TerminalYesTests(CliCase):
         self.assertIn("Máy đã là CaramOS", out)
         self.assertIn(cli.WAY_BACK, out)
         for stage in ("engine", "install", "view", "offer", "checks"):
-            self.assertNotIn(f"caramos_convert.{stage}", sys.modules)
+            self.assertNotIn(f"caramos_convert.{stage}", sys.modules.keys() - before)
 
     def test_answer_file_is_for_root_only(self) -> None:
         self.stub("systemctl", f"""stat -c %a {self.root}/{cli.ANSWER} > {self.tmp}/mode; exit 0""")

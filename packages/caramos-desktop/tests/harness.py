@@ -590,6 +590,20 @@ class FakeRoot:
     def purge(self, *packages: str) -> subprocess.CompletedProcess[str]:
         return self._checked("--purge", *packages)
 
+    def cut_before_the_record(self, deb: Path, *paths: str) -> None:
+        """Unpack the package and give its configuration files at `paths` their names, as dpkg does before it notes
+        their checksums: a power cut in between leaves this. dpkg's next run finds no .dpkg-new and takes the file for
+        done, so `without_record` names it until the package is installed once more."""
+        self._checked("--unpack", str(deb))
+        for path in paths:
+            file = self._on_disk(path)
+            file.with_name(f"{file.name}.dpkg-new").rename(file)
+
+    def without_record(self) -> list[str]:
+        """The configuration files of all packages for which dpkg has no checksum."""
+        status = (self.admindir / "status").read_text(encoding="utf-8")
+        return re.findall(r"^ (/.*) newconffile$", status, re.MULTILINE)
+
     def status(self, package: str) -> str:
         """`${db:Status-Abbrev}` of the package ("ii", "rc"...), or "" when dpkg does not know it."""
         result = subprocess.run(

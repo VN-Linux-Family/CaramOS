@@ -1,10 +1,21 @@
 case "$1" in
     remove | purge | abort-install)
-        # The list of 40-session.preinst, when no postinst came to read it.
+        # The list of 40-session.preinst, when no postinst came to read it. Once dpkg has a record of one of the
+        # package's files, it is one that stayed after a power cut (40-session.postinst): only a purge takes it, as it
+        # takes the records, and a package that is removed and installed again still finds it.
         list=$DPKG_ROOT/var/lib/caramos/session-deleted
         if [ -e "$list" ] || [ -e "$list.caramos-new" ]; then
-            rm -f -- "$list" "$list.caramos-new"
-            rmdir --ignore-fail-on-non-empty -- "$DPKG_ROOT/var/lib/caramos"
+            configured=
+            if [ "$1" != purge ]; then
+                configured=$(
+                    dpkg-query -W -f '${Conffiles}\n' caramos-settings-cinnamon 2>/dev/null |
+                        awk 'length($2) == 32 { print "yes"; exit }'
+                )
+            fi
+            if [ -z "$configured" ]; then
+                rm -f -- "$list" "$list.caramos-new"
+                rmdir --ignore-fail-on-non-empty -- "$DPKG_ROOT/var/lib/caramos"
+            fi
         fi
         ;;
 esac

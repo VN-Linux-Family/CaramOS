@@ -115,6 +115,7 @@ FRAGMENT_FUNCTIONS = (
     "caramos_login_text",
     "caramos_divert_old",
     "caramos_people",
+    "caramos_adopt_shipped",
 )
 DECLARED_FUNCTIONS = {
     "caramos_hide": "write the line in <area>.hide",

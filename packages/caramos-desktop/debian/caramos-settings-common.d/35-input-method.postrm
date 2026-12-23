@@ -1,11 +1,22 @@
 # The list of 35-input-method.preinst, when no postinst came to read it, and the unit's link and state
-# (35-input-method.postinst). Not at abort-upgrade: the version before may still have to be configured.
+# (35-input-method.postinst). Not at abort-upgrade: the version before may still have to be configured. Once dpkg has a
+# record of one of the package's files, the list is one that stayed after a power cut: only a purge takes it, as it takes
+# the records, and a package that is removed and installed again still finds it.
 case "$1" in
     remove | purge | abort-install)
         list=$DPKG_ROOT/var/lib/caramos/input-method-deleted
         if [ -e "$list" ] || [ -e "$list.caramos-new" ]; then
-            rm -f -- "$list" "$list.caramos-new"
-            rmdir --ignore-fail-on-non-empty -- "$DPKG_ROOT/var/lib/caramos"
+            configured=
+            if [ "$1" != purge ]; then
+                configured=$(
+                    dpkg-query -W -f '${Conffiles}\n' caramos-settings-common 2>/dev/null |
+                        awk 'length($2) == 32 { print "yes"; exit }'
+                )
+            fi
+            if [ -z "$configured" ]; then
+                rm -f -- "$list" "$list.caramos-new"
+                rmdir --ignore-fail-on-non-empty -- "$DPKG_ROOT/var/lib/caramos"
+            fi
         fi
         ;;
 esac

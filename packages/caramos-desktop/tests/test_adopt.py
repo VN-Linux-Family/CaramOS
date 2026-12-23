@@ -676,6 +676,18 @@ class PutBackTests(RootCase):
                 self.assertEqual(root.status(package), "ii")
                 self.assertEqual((root.read(path), self.beside(root, path)), (self.new[path], {}))
                 self.assertEqual(self.mode(root, path), 0o640)
+        # The same without a put-back copy, as a person's `dpkg --configure -a` finds it: the rights stay.
+        for path in (CONF, KEYS):
+            with self.subTest("no copy", path=path):
+                root = self.new_root()
+                root.write(path, self.old[path], mode=0o640)
+                root.cut_before_the_record(self.debs_of[path], path)
+                self.assertEqual((self.mode(root, path), self.beside(root, path)),
+                                 (0o644, {".caramos-adopt": self.old[path]}))
+                self.finish(root, path, "unpacked")
+                self.assertEqual(root.without_record(), [path], "dpkg notes the checksum after all")
+                self.assertEqual((root.read(path), self.beside(root, path)), (self.new[path], {}))
+                self.assertEqual(self.mode(root, path), 0o640)
         with self.subTest("an older .dpkg-dist"):
             root = self.new_root()
             root.write(CONF, NEW)
@@ -831,6 +843,17 @@ class FunctionTests(RootCase):
                 self.sh(TAKEN_OVER)
                 self.assertEqual(self.root.read(CONF), content)
                 self.assertEqual((self.mode(self.root), self.beside(self.root)), (mode, {}))
+
+    def test_what_the_package_ships(self) -> None:
+        # For the fragments of a postinst: they ask with the path alone, after the calls for all files.
+        calls = "".join(f'caramos_adopt_postinst "{path}" {sha256(content)}\n'
+                        for path, content in ((CONF, NEW), ("/etc/a b", OLD), (f"{CONF}.d/x", MINE)))
+        for path, expected in ((CONF, sha256(NEW)), ("/etc/a b", sha256(OLD)), (f"{CONF}.d/x", sha256(MINE)),
+                               (f"{CONF}.d", None), ("/etc/a", None), ("/etc/*", None)):
+            with self.subTest(path=path):
+                out = self.sh(f'{calls}(\nshipped=$(caramos_adopt_shipped "$1")\necho "<$shipped>"\n)', path)
+                self.assertEqual(out, f"<{expected or ''}>\n")
+        self.assertEqual(self.sh('caramos_adopt_shipped "$1"', CONF), "")
 
     def test_the_own_record_counts_in_the_preinst(self) -> None:
         # The preinst leaves a file with a record of ours to dpkg, whatever another package's says.

@@ -50,6 +50,7 @@ caramos_adopt_preinst() {
 caramos_adopt_postinst() {
     local file sha256
     file=$DPKG_ROOT$1
+    caramos_adopt_sums="$caramos_adopt_sums $1=$2 " # for caramos_adopt_shipped
     # After a cut between the unpack and this script, caramos-ota put a copy of the old file at PATH before the login
     # screen (its unfinished.put_back). dpkg took the copy for a person's file and kept it: while nobody has changed
     # it since, the package's file takes its place. Whoever configures the package, apt of a person included.
@@ -89,6 +90,19 @@ caramos_adopt_postinst() {
     if caramos_adopt_alone "$1"; then
         caramos_adopt_set_aside "$1" || return
     fi
+}
+
+# caramos_adopt_shipped PATH, in the postinst at `configure`, after the calls of caramos_adopt_postinst: print the sha256
+# of what this package ships at PATH, nothing when it ships no file there. For a fragment that has to tell the package's
+# file from a person's: after a cut dpkg's record does not (caramos_adopt_postinst).
+caramos_adopt_shipped() {
+    local rest
+    case "$caramos_adopt_sums" in
+        *" $1="*)
+            rest=${caramos_adopt_sums#*" $1="}
+            printf '%s\n' "${rest%% *}"
+            ;;
+    esac
 }
 
 # caramos_adopt_postrm PATH: the package goes, or its unpack failed.

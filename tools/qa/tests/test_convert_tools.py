@@ -718,8 +718,9 @@ class ServeTest(unittest.TestCase):
 class FakeNode:
     """One accessible, as much of it as drive.py reads."""
 
-    def __init__(self, role: str, name: str, children=(), press=None):
+    def __init__(self, role: str, name: str, children=(), press=None, sensitive: bool = True):
         self.role, self.name, self.children, self.press = role, name, list(children), press
+        self.sensitive = sensitive
 
     def get_name(self):
         if self.name is None:
@@ -730,7 +731,7 @@ class FakeNode:
         return self.role
 
     def get_state_set(self):
-        return unittest.mock.Mock(contains=lambda state: True)
+        return unittest.mock.Mock(contains=lambda state: self.sensitive or state != "sensitive")
 
     def get_child_count(self):
         return len(self.children)
@@ -748,14 +749,20 @@ class FakeNode:
 class OpenDebTest(unittest.TestCase):
     """drive.py open-deb from start to end, with programs that show themselves as the real ones do."""
 
-    def run_open_deb(self, desktop: FakeNode, *, timeout: float = 20, broken: bool = False, typed=None):
+    def run_open_deb(self, desktop: FakeNode, *, timeout: float = 20, broken: bool = False, typed=None, pages=None):
+        """`pages`: {second: what happens then}, for a program that works by itself after the click."""
+
         clock = [0.0]
         atspi = unittest.mock.Mock(get_desktop=lambda index: desktop)
+        atspi.StateType.SENSITIVE, atspi.StateType.SHOWING = "sensitive", "showing"
         if typed is not None:
             atspi.generate_keyboard_event.side_effect = lambda key, text, kind: typed(text)
 
         def sleep(seconds: float) -> None:
             clock[0] += seconds
+            for second in sorted(pages or {}):
+                if second <= clock[0]:
+                    pages.pop(second)()
 
         def picture(path: Path) -> None:
             if broken:
@@ -827,6 +834,63 @@ class OpenDebTest(unittest.TestCase):
                 code, record, _ = self.run_open_deb(desktop, typed=key)
                 self.assertEqual((code, record["result"], typed), (0, "end", ["secret", None]))
 
+    def title_bar(self) -> FakeNode:
+        return FakeNode("filler", "", [FakeNode("push button", n) for n in ("Minimize", "Maximize", "Close")])
+
+    def test_an_install_with_captain_from_start_to_end(self) -> None:
+        """As on Mint 22.3: grey first page, a window with a progress bar, a last page without a button of its own."""
+
+        desktop = FakeNode("desktop", "main")
+        pages = {}
+        install = FakeNode("push button", "Install Package")
+        window = FakeNode("frame", "caramos-convert", [self.title_bar(), install])
+        captain = FakeNode("application", "captain.py", [window])
+        work = FakeNode("dialog", "Đang cài đặt tập tin", [FakeNode("progress bar", ""), FakeNode("push button", "Cancel")])
+
+        def pressed() -> None:
+            window.sensitive = install.sensitive = False
+            pages[5] = lambda: captain.children.append(work)
+            # For a moment between two of its windows nothing says that it works.
+            pages[9] = lambda: (captain.children.remove(work), window.children.remove(install), setattr(window, "sensitive", True))
+            pages[10] = lambda: (captain.children.append(work), window.children.append(install), setattr(window, "sensitive", False))
+            pages[14] = lambda: (captain.children.remove(work), window.children.remove(install), setattr(window, "sensitive", True),
+                                 window.children.append(FakeNode("label", "The installation was successful")))
+
+        install.press = pressed
+        desktop.children.append(captain)
+        code, record, _ = self.run_open_deb(desktop, pages=pages)
+        self.assertEqual((code, record["result"], pages), (0, "end", {}))
+        self.assertIn("The installation was successful", str(record["pages"][-1]))
+
+    def test_an_install_with_gdebi_from_start_to_end(self) -> None:
+        """Mint 22's gdebi has no last page. Where the package is there already, its button never changes its name."""
+
+        for before in ("Install Package", "Reinstall Package"):
+            with self.subTest(before=before):
+                desktop = FakeNode("desktop", "main")
+                pages = {}
+                button = FakeNode("push button", before)
+                window = FakeNode("frame", "caramos-convert", [self.title_bar(), button])
+                program = FakeNode("application", "captain", [window])
+                work = FakeNode("dialog", "", [FakeNode("progress bar", "")])
+
+                def pressed(button=button, program=program, work=work, pages=pages) -> None:
+                    button.sensitive = False
+                    pages[4] = lambda: program.children.append(work)
+                    pages[8] = lambda: setattr(button, "sensitive", True)  # it works still
+                    pages[12] = lambda: (program.children.remove(work), setattr(button, "name", "Reinstall Package"))
+
+                button.press = pressed
+                desktop.children.append(program)
+                code, record, _ = self.run_open_deb(desktop, pages=pages)
+                self.assertEqual((code, record["result"], pages), (0, "end", {}))
+
+    def test_a_button_that_goes_away_while_it_is_read(self) -> None:
+        gone = FakeNode("push button", None)
+        panel = FakeNode("panel", "", [gone, FakeNode("push button", "Install Package", sensitive=False)])
+        names = [e.name for e in drive._elements(unittest.mock.Mock(), FakeNode("frame", "captain", [panel]))]
+        self.assertEqual(names, ["captain", "", "Install Package"])
+
     def test_no_program_is_not_a_timeout(self) -> None:
         desktop = FakeNode("desktop", "main", [FakeNode("application", "cinnamon"), FakeNode("application", "Other.py")])
         code, record, errors = self.run_open_deb(desktop)
@@ -897,6 +961,15 @@ class DriveTest(unittest.TestCase):
         failed = [self.E("dialog", ""), self.E("label", "Hoạt động gói thất bại"), self.E("toggle button", "Chi tiết"),
                   self.E("push button", "Close")]
         self.assertEqual(drive.next_action(self.captain(grey, sensitive=False) + failed, state, True), ("done", None))
+
+    def test_never_the_end_while_something_works_or_asks(self) -> None:
+        state = drive.State(clicked_install=True, typed_password=True, clicked_label="install package", worked=True)
+        for role in ("progress bar", "password text"):
+            for button in ("Install Package", "Reinstall Package", "Close"):
+                with self.subTest(role=role, button=button):
+                    page = [self.E("frame", "x"), self.E("push button", button), self.E(role, "")]
+                    self.assertEqual(drive.next_action(page, state, True), ("wait", None))
+                    self.assertEqual(drive.next_action(page[:2], state, True), ("done", None))
 
     def test_captain_is_a_python_script_for_at_spi(self) -> None:
         for name in ("captain", "captain.py", "Captain.py"):

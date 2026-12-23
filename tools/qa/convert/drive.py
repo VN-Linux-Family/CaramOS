@@ -5,7 +5,7 @@ In the machine's desktop session (make-vm.sh drive NAME ...):
 
     drive.py open-deb URL|FILE --out DIR [--test-password] [--timeout SECONDS]
         Downloads the .deb into ~/Downloads (a URL of serve.py's page), opens it with the program the machine opens
-        a .deb with (Captain on Mint 22.2 and later, gdebi before), clicks the install button, types the test
+        a .deb with (Captain on Mint 22.1 and later, gdebi on 22), clicks the install button, types the test
         account's password into the password window (--test-password; only on a machine with
         /etc/caramconv-machine), and takes a picture of every page it sees until the program shows its end or a
         refusal. It never opens "details" (Chi tiết, Terminal): the pictures show what a person sees without them.
@@ -114,6 +114,10 @@ def next_action(elements: list[Element], state: State, have_password: bool) -> t
             if _label(e) in INSTALL_LABELS:
                 return "click", e
         return "wait", None
+    shown = [e for e in elements if e.showing]
+    # Whatever else can be pressed (a notification has buttons too): while something works or asks, it is not the end.
+    if any(e.role in ("progress bar", PASSWORD_ROLE) for e in shown):
+        return "wait", None
     # gdebi has no last page: its button can be pressed again, and says "Reinstall Package" when it did not before.
     again = [_label(e) for e in buttons if _label(e) in INSTALL_LABELS]
     if again and (state.worked or again[0] != state.clicked_label) and state.clicked_label:
@@ -122,10 +126,8 @@ def next_action(elements: list[Element], state: State, have_password: bool) -> t
         return "done", None
     # Captain's page after a successful install has no button at all. While it works, its first page stays there, grey,
     # with the install button, under a window with a progress bar.
-    shown = [e for e in elements if e.showing]
-    works = any(e.role in ("progress bar", PASSWORD_ROLE) or (e.role in BUTTON_ROLES and _label(e) in INSTALL_LABELS)
-                for e in shown)
-    if not works and any(e.role == "frame" for e in visible):
+    grey = any(e.role in BUTTON_ROLES and _label(e) in INSTALL_LABELS for e in shown)
+    if not grey and any(e.role == "frame" for e in visible):
         return "done", None
     return "wait", None
 
@@ -204,6 +206,15 @@ def _atspi():
     return Atspi
 
 
+def _role_and_name(node) -> tuple[object, str, str]:
+    """One that goes away while it is read has neither; the page around it stays readable."""
+
+    try:
+        return node, node.get_role_name(), node.get_name() or ""
+    except Exception:
+        return node, "", ""
+
+
 def _elements(Atspi, root, limit: int = 4000) -> list[Element]:
     out: list[Element] = []
     stack = [root]
@@ -212,9 +223,10 @@ def _elements(Atspi, root, limit: int = 4000) -> list[Element]:
         node = stack.pop()
         try:
             states = node.get_state_set()
-            children = [node.get_child_at_index(i) for i in range(node.get_child_count())]
-            names = [c.get_name() or "" for c in children if c is not None and c.get_role_name() in BUTTON_ROLES]
-            title_bar.update(id(c) for c in children if c is not None and in_title_bar(c.get_name() or "", names))
+            children = [c for c in (node.get_child_at_index(i) for i in range(node.get_child_count())) if c is not None]
+            buttons = [(c, name) for c, role, name in map(_role_and_name, children) if role in BUTTON_ROLES]
+            names = [name for _, name in buttons]
+            title_bar.update(id(c) for c, name in buttons if in_title_bar(name, names))
             out.append(
                 Element(
                     role=node.get_role_name(),
@@ -225,7 +237,7 @@ def _elements(Atspi, root, limit: int = 4000) -> list[Element]:
                     ref=node,
                 )
             )
-            stack.extend(c for c in reversed(children) if c is not None)
+            stack.extend(reversed(children))
         except Exception:  # an accessible that went away while it was read
             continue
     return out

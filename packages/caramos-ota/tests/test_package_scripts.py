@@ -161,7 +161,7 @@ class CheckFlowTests(unittest.TestCase):
                 mock.patch.object(cli, "self_update_ota_if_needed",
                                   side_effect=lambda **kwargs: order.append("self-update")), \
                 mock.patch.object(cli, "mend_package_scripts", side_effect=lambda: order.append("mend") or True), \
-                mock.patch.object(cli, "update_installed_own_apps", side_effect=lambda: order.append("own")), \
+                mock.patch.object(cli, "update_installed_own_apps", side_effect=lambda **_options: order.append("own")), \
                 mock.patch.object(cli, "update_look_sets", side_effect=lambda: order.append("looks")), \
                 mock.patch.object(cli.zalo_update, "resume_in_background"), \
                 mock.patch.object(cli, "detect_updates", return_value=(None, [])), mock.patch("builtins.print"):

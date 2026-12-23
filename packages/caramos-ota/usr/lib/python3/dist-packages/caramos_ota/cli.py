@@ -377,19 +377,29 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str],
     os.execv("/usr/bin/caramos-ota", reexec_args)
 
 
-def update_own_apps(*, repair: bool = False) -> None:
+def started_by_hand(args: argparse.Namespace) -> bool:
+    """Whether somebody started this check or update, and not the timer or the automatic update. The Update Center
+    checks through pkexec, a terminal has sudo; the restart after a self-update keeps the environment."""
+
+    if selected_action(args) == "check":
+        return bool(os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID"))
+    return not args.unattended
+
+
+def update_own_apps(*, repair: bool = False, by_hand: bool = False) -> None:
     """Every installed package whose newer version comes from the CaramOS PPA updates with CaramOS (own_apps.py); so do
     CaramOS Looks' sets installed for every account (look_sets.py).
 
     Called after self_update_ota_if_needed, not inside it, so that it runs in the engine the self-update just
     installed: the one before 1.5.4 re-execs into it with --skip-self-update and has no such step, so the first check
     that brings 1.5.4 would otherwise leave the apps for the next day's check. repair: the repair at the start found
-    CaramOS packages broken, or could not look; it runs again first, where this caramos-ota's list counts."""
+    CaramOS packages broken, or could not look; it runs again first, where this caramos-ota's list counts. by_hand:
+    started_by_hand()."""
 
     if repair:
         repair_unfinished(downloaded_only=False)
     with finishing_before_stopping("updating the CaramOS packages"):
-        update_installed_own_apps()
+        update_installed_own_apps(by_hand=by_hand)
     update_look_sets()
 
 
@@ -858,7 +868,7 @@ def main(argv: list[str] | None = None) -> int:
             repair=broken,
         )
         finish_outside_packages()
-        update_own_apps(repair=broken)
+        update_own_apps(repair=broken, by_hand=started_by_hand(args))
         zalo_update.resume_in_background()
         state["last_check"] = now_iso()
         save_state(state)
@@ -896,7 +906,7 @@ def main(argv: list[str] | None = None) -> int:
                 repair=broken,
             )
             finish_outside_packages()
-            update_own_apps(repair=broken)
+            update_own_apps(repair=broken, by_hand=started_by_hand(args))
             zalo_update.resume_in_background()
             state["last_check"] = now_iso()
             save_state(state)

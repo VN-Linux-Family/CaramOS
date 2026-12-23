@@ -87,7 +87,9 @@ Thứ tự trên không đổi chỗ được, vì mỗi bước lo cho bước 
   caramos-ota hỏng thì đường này vẫn phải chạy: `cli.py` không được import `rollout`, `release_packages`, `machine`,
   `unfinished` ở đầu file. Ai đã giữ nó lại (`apt-mark hold caramos-ota`) thì nó ở yên: lần kiểm báo một dòng rồi đi
   tiếp, không tính là lỗi.
-- **Rồi tới các gói còn lại,** theo danh sách của bản caramos-ota vừa cài xong.
+- **Rồi tới các gói còn lại,** theo danh sách của bản caramos-ota vừa cài xong. Mạng đang tính tiền theo dung lượng, pin
+  yếu hay ổ gần đầy (`auto_update.conditions`) thì riêng bước này đợi lần kiểm sau, log có dòng
+  `CaramOS packages wait: metered (…)`. Người dùng tự bấm kiểm tra hay cập nhật thì không phải đợi.
 
 Công tắc Tự động cập nhật chỉ quyết định việc migration có tự cài hay không. Lần kiểm vẫn chạy và vẫn nâng gói khi công
 tắc này tắt.

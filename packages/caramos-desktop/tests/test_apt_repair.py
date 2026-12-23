@@ -521,6 +521,22 @@ class OtherStatesTests(Case):
                     self.assertEqual({name: ("ii", version(1)) for name in SET}, {name: states[name] for name in SET}, text)
                 world.remove(root)
 
+    def test_a_metered_connection(self) -> None:
+        """The packages wait for the next check; the repair of a cut set and caramos-ota's own update do not."""
+
+        root = self.cut(COMMON)
+        self.offer(False, COMMON)
+        codes, text = self.engine(root).check(metered=True)
+        self.assertEqual(0, codes[-1], text)
+        states = root.states()
+        self.assertEqual({OTA: ("ii", version(2, 2)), **{name: ("ii", version(2)) for name in SET}},
+                         {name: states[name] for name in (OTA, *SET)}, text)
+        self.assertEqual(("ii", business_version(1)), states[BUSINESS], text)
+        self.assertIn("CaramOS packages wait: metered (the connection is metered)", text)
+        codes, text = self.engine(root).check()
+        self.assertEqual([0], codes, text)
+        self.assertEqual(("ii", business_version(2)), root.states()[BUSINESS], text)
+
     def test_a_package_that_stands_alone(self) -> None:
         """caramos-business, cut while it went up, and cut while it went in the first time (its recorded version is
         the one the PPA offers: only --reinstall takes it)."""

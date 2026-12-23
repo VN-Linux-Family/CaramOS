@@ -579,6 +579,21 @@ def has_failed(last: dict[str, Any]) -> bool:
     return failed_try(last) or last.get("step_failed") is True
 
 
+def conditions(*, offline: bool = False) -> tuple[str, str] | None:
+    """(reason, detail for the log) when this is a bad moment for an install that nobody started; None when it is not. Also
+    asked for CaramOS's packages in the daily check (own_apps). offline: nothing is downloaded."""
+
+    if not offline and metered():
+        return METERED, "the connection is metered"
+    if battery_low():
+        return BATTERY, f"on battery under {MIN_BATTERY}%"
+    lacking = low_disk()
+    if lacking:
+        return DISK, "; ".join(f"{item.path}: {item.free // MIB} MiB free, {item.need // MIB} MiB needed"
+                               for item in lacking)
+    return None
+
+
 def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start: bool = False,
                 begun: bool = False, step: Any = None, offline: bool = False) -> tuple[str, str] | None:
     """(reason, detail for the log) when the update must wait; None when it can install now.
@@ -602,14 +617,9 @@ def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start
         return APT_BUSY, "APT or dpkg is busy"
     if begun and at_start:
         return (BATTERY, f"on battery under {REPAIR_BATTERY}%") if battery_low(minimum=REPAIR_BATTERY) else None
-    if not offline and metered():
-        return METERED, "the connection is metered"
-    if battery_low():
-        return BATTERY, f"on battery under {MIN_BATTERY}%"
-    lacking = low_disk()
-    if lacking:
-        return DISK, "; ".join(f"{item.path}: {item.free // MIB} MiB free, {item.need // MIB} MiB needed"
-                               for item in lacking)
+    wait = conditions(offline=offline)
+    if wait:
+        return wait
     waiting = [] if at_start else changes_open_desktops(plan)
     if waiting:
         users = desktop_sessions()

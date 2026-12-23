@@ -461,7 +461,8 @@ class Engine:
         self.root, self.log = root, log
 
     @contextlib.contextmanager
-    def running(self, *, repair_raises: bool = False, rollout_url: str = "", disk_full: str = "") -> Iterator[SimpleNamespace]:
+    def running(self, *, repair_raises: bool = False, rollout_url: str = "", disk_full: str = "",
+                metered: bool = False) -> Iterator[SimpleNamespace]:
         from caramos_ota import (apt, auto_update, cli, logging_utils, own_apps, release_packages, rollout, stats,
                                  unfinished)
 
@@ -478,6 +479,9 @@ class Engine:
                 (release_packages, "LIST_FILE", base / "usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"),
                 (rollout, "URL", ""), (rollout, "STATE_FILE", base / "tmp/rollout.json"),
                 (auto_update, "apt_busy", lambda *_args: False),
+                # Not those of the computer that runs the tests.
+                (auto_update, "metered", lambda: metered), (auto_update, "battery_low", lambda **_options: False),
+                (auto_update, "low_disk", list),
                 (unfinished, "is_root", lambda: True),
                 (logging_utils, "_log_file", self.log),
                 (cli, "update_installed_own_apps",

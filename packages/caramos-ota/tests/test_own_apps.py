@@ -4,7 +4,9 @@ list is every package the CaramOS PPA carries; these tests keep the apps of the 
 
 from __future__ import annotations
 
+import os
 import unittest
+from collections.abc import Callable
 from types import SimpleNamespace
 from unittest import mock
 
@@ -113,13 +115,13 @@ class OwnAppsTests(unittest.TestCase):
                 mock.patch.object(cli, "repairable_packages", return_value=[]), \
                 mock.patch.object(cli, "install_packages", side_effect=lambda packages: order.append("ota") or True), \
                 mock.patch.object(cli, "update_installed_app_center", side_effect=lambda: order.append("app-center")), \
-                mock.patch.object(cli, "update_installed_own_apps", side_effect=lambda: order.append("own")), \
+                mock.patch.object(cli, "update_installed_own_apps", side_effect=lambda **_options: order.append("own")), \
                 mock.patch.object(cli.os, "execv", side_effect=lambda *args: order.append("re-exec")), \
                 mock.patch("sys.stdout"):
             cli.self_update_ota_if_needed(skip_self_update=False, reexec_args=["caramos-ota", "--check"])
         self.assertEqual(["ota", "app-center", "re-exec"], order)
 
-    def run_main(self, argv: list[str]) -> list[str]:
+    def run_main(self, argv: list[str], own: Callable[..., None] | None = None) -> list[str]:
         order: list[str] = []
         with mock.patch.object(cli, "require_root"), mock.patch.object(cli, "init_log"), \
                 mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "log_info"), \
@@ -129,7 +131,7 @@ class OwnAppsTests(unittest.TestCase):
                 mock.patch.object(cli, "verify_repo"), mock.patch.object(cli, "apt_update"), \
                 mock.patch.object(cli, "self_update_ota_if_needed",
                                   side_effect=lambda **kwargs: order.append("self-update")), \
-                mock.patch.object(cli, "update_installed_own_apps", side_effect=lambda: order.append("own")), \
+                mock.patch.object(cli, "update_installed_own_apps", side_effect=own or (lambda **_options: order.append("own"))), \
                 mock.patch.object(cli.zalo_update, "resume_in_background"), \
                 mock.patch.object(cli, "detect_updates", return_value=(None, [])), mock.patch("builtins.print"):
             cli.main(argv)
@@ -141,6 +143,24 @@ class OwnAppsTests(unittest.TestCase):
     def test_the_engine_a_self_update_restarted_runs_it(self) -> None:
         # What 1.5.3.1 runs after installing 1.5.4: the first check that brings 1.5.4 updates the apps too.
         self.assertEqual(["self-update", "own"], self.run_main(["--check", "--skip-self-update"]))
+
+    def test_who_started_the_run(self) -> None:
+        """Only a run that nobody started waits for a better moment (auto_update.conditions): the timer's check and the
+        automatic update. The Update Center checks through pkexec and updates with --upgrade --yes, a terminal has
+        sudo; the restart after a self-update keeps the environment."""
+
+        for argv, environment, by_hand in (
+                (["--check"], {}, False), (["--check", "--skip-self-update"], {}, False),
+                (["--check"], {"PKEXEC_UID": "1000"}, True), (["--check", "--skip-self-update"], {"PKEXEC_UID": "1000"}, True),
+                (["--check"], {"SUDO_UID": "1000"}, True), (["--upgrade", "--yes"], {}, True), ([], {}, True),
+                (["--upgrade", "--yes", "--unattended"], {}, False),
+                (["--upgrade", "--yes", "--unattended"], {"SUDO_UID": "1000"}, False)):
+            with self.subTest(argv=argv, environment=environment), mock.patch.dict(os.environ, environment):
+                for name in {"PKEXEC_UID", "SUDO_UID"} - set(environment):
+                    os.environ.pop(name, None)
+                seen: list[dict[str, object]] = []
+                self.run_main(argv, own=lambda **options: seen.append(options))
+                self.assertEqual([{"by_hand": by_hand}], seen)
 
     def test_the_update_runs_it_too(self) -> None:
         self.assertEqual(["self-update", "own"], self.run_main(["--upgrade", "--yes", "--skip-self-update"]))

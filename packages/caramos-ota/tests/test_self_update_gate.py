@@ -8,6 +8,7 @@ version of caramos-ota at a time, as the CaramOS PPA."""
 from __future__ import annotations
 
 import contextlib
+import functools
 import io
 import json
 import os
@@ -21,7 +22,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import apt, auto_update, cli, rollout, stats, stopping
+from caramos_ota import apt, auto_update, cli, own_apps, rollout, stats, stopping
 from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY
 from fake_landing import FakeLanding
 
@@ -673,7 +674,7 @@ class WholeCheckTests(Computer):
                                            side_effect=lambda downloaded_only: steps.append(("repair", downloaded_only))
                                            or (found, {})), \
                             mock.patch.object(cli, "update_installed_own_apps",
-                                              side_effect=lambda: steps.append("packages")), \
+                                              side_effect=lambda **_options: steps.append("packages")), \
                             mock.patch.object(cli, "update_look_sets", side_effect=lambda: steps.append("look sets")):
                         self.main(argv, own_apps=False,
                                   record=lambda name: (lambda *_a, **_k: steps.append(name)))
@@ -685,6 +686,29 @@ class WholeCheckTests(Computer):
                     self.assertEqual(expected, steps)
         with mock.patch.object(cli, "repair_unfinished", side_effect=AssertionError("repaired")):
             self.main(["--dry-run"])
+
+    def test_a_bad_moment_holds_only_the_packages(self) -> None:
+        """A metered connection, a low battery, a full disk: the repair and caramos-ota's own update go on, or neither a
+        broken computer nor a broken caramos-ota would ever be mended."""
+
+        steps: list = []
+        self.before_install = lambda: steps.append("self-update")
+        self.decide(GO)
+        found = [own_apps.Upgrade("caramos-business", "0.4.2", "0.4.3")]
+        with mock.patch.object(auto_update, "metered", return_value=True), \
+                mock.patch.object(auto_update, "battery_low", return_value=True), \
+                mock.patch.object(auto_update, "low_disk", return_value=["/"]), \
+                mock.patch.object(cli, "repair_unfinished", side_effect=lambda downloaded_only:
+                                  steps.append(("repair", downloaded_only)) or (True, {})), \
+                mock.patch.object(own_apps, "log_info", steps.append), mock.patch.object(cli, "update_look_sets"), \
+                mock.patch.object(cli, "update_installed_own_apps", functools.partial(
+                    own_apps.update_installed_own_apps, is_root=lambda: True, find=lambda allowed: found,
+                    engine=lambda: NEW, install=mock.Mock(side_effect=AssertionError("installed")))):
+            for name in ("PKEXEC_UID", "SUDO_UID"):
+                os.environ.pop(name, None)
+            self.main(["--check"], own_apps=False)
+        self.assertEqual([("repair", True), ("repair", False), "self-update", ("repair", False),
+                          "CaramOS packages wait: metered (the connection is metered)"], steps)
 
     def test_the_update_center_and_the_timer_ask_the_same(self) -> None:
         for argv in (["--check"], ["--upgrade", "--yes"], ["--upgrade", "--yes", "--unattended"], []):
@@ -762,7 +786,7 @@ for target, name, new in (
         (cli, "finish_interrupted_dpkg", lambda: True), (cli, "repairable_packages", list),
         (cli, "update_installed_app_center", lambda: None),
         (cli.os, "execv", lambda _path, arguments: restarts.append(arguments)),
-        (cli, "finish_outside_packages", lambda: None), (cli, "update_installed_own_apps", lambda: None),
+        (cli, "finish_outside_packages", lambda: None), (cli, "update_installed_own_apps", lambda **_options: None),
         (cli, "update_look_sets", lambda: None),
         (cli.zalo_update, "resume_in_background", lambda: None), (cli, "detect_updates", lambda *_: (None, [])),
         (auto_update, "SETTINGS_FILE", Path(folder, "none")), (auto_update, "live_session", lambda: False),

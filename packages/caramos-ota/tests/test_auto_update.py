@@ -315,6 +315,22 @@ class SkipReasonTests(unittest.TestCase):
                 self.assertEqual(reason, self.reason())
                 getattr(self, check).return_value = self.checks[check]
 
+    def test_the_conditions_of_every_download_nobody_started(self) -> None:
+        """What the daily check asks before it installs CaramOS's packages (own_apps)."""
+
+        self.assertIsNone(auto_update.conditions())
+        for check, value, reason in (("low_disk", [Shortage("/", 1536 * MIB, 512 * MIB)], auto_update.DISK),
+                                     ("battery_low", True, auto_update.BATTERY), ("metered", True, auto_update.METERED)):
+            getattr(self, check).return_value = value    # the earlier ones stay: the order counts
+            self.assertEqual(reason, auto_update.conditions()[0])
+            self.assertEqual(auto_update.conditions(), auto_update.skip_reason(UPDATE, self.plan, {}))
+        self.assertEqual(auto_update.BATTERY, auto_update.conditions(offline=True)[0])
+        for check in ("live_session", "ota_busy", "apt_busy"):
+            getattr(self, check).assert_called()
+            getattr(self, check).reset_mock()
+            auto_update.conditions()
+            getattr(self, check).assert_not_called()
+
     def test_the_disk_detail_says_how_much_is_missing(self) -> None:
         self.low_disk.return_value = [Shortage("/", 1536 * MIB, 512 * MIB)]
         self.assertEqual((auto_update.DISK, "/: 512 MiB free, 1536 MiB needed"),

@@ -1123,6 +1123,18 @@ remember (LnWindow *w, const LnApp *app)
 }
 
 static void
+on_app_ended (GPid pid, gint status, gpointer data)
+{
+  g_spawn_close_pid (pid);
+}
+
+static void
+on_app_started (GDesktopAppInfo *info, GPid pid, gpointer data)
+{
+  g_child_watch_add (pid, on_app_ended, NULL);
+}
+
+static void
 start (LnWindow *w, const LnApp *app)
 {
   g_autoptr (GError) error = NULL;
@@ -1149,7 +1161,12 @@ start (LnWindow *w, const LnApp *app)
       }
     context = gdk_display_get_app_launch_context (gtk_widget_get_display (w->window));
     gdk_app_launch_context_set_timestamp (context, gtk_get_current_event_time ());
-    if (!g_app_info_launch (G_APP_INFO (info), NULL, G_APP_LAUNCH_CONTEXT (context), &error))
+    /* As Xfce's own menu does, the app stays a child of the panel. g_app_info_launch starts it through a process that
+     * ends at once, and pkexec refuses to work for a program that has lost its parent: Software Sources and the other
+     * tools whose entry says "Exec=pkexec ..." did not open, and nobody was told. */
+    if (!g_desktop_app_info_launch_uris_as_manager (info, NULL, G_APP_LAUNCH_CONTEXT (context),
+                                                    G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD, NULL, NULL,
+                                                    on_app_started, NULL, &error))
       g_warning ("launcher: %s: %s", app->id, error->message);
   }
 }

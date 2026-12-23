@@ -4,9 +4,9 @@ name: PR checks
 # root the way the ISO build makes it, the same package built the way Launchpad's PPA builder does, the
 # caramos-desktop packages built that way too and checked with lintian, then installed and purged in a fake root
 # without root, the App Center tests as root, the .debs of the other packages that the pull request changes, the
-# tools/qa, tools/build and tools/lunar tests, and a syntax check of the build scripts. The check of every CaramOS
-# change to Cinnamon's files against Mint's newest Cinnamon (CIN-01) runs once a day from main's cinnamon-patches.yml,
-# not here: a Mint mirror outage turned every pull request red (owner, 21/12).
+# tools/qa, tools/build, tools/lunar and tools/release tests, and a syntax check of the build scripts. The check of
+# every CaramOS change to Cinnamon's files against Mint's newest Cinnamon (CIN-01) runs once a day from main's
+# cinnamon-patches.yml, not here: a Mint mirror outage turned every pull request red (owner, 21/12).
 # The two ISO builds (build.yml, about 10 minutes each) run after the merge, on main, and on every release tag. Before
 # a release tag, the latest ISO builds of main must be green (AGENTS.md, CI/CD).
 # The checks also run for pull requests into, and pushes to, caramos-1.7-packages, the long-lived 1.7.0 branch
@@ -117,8 +117,9 @@ jobs:
   desktop-scripts:
     name: caramos-desktop packages in a fake root, without root
     runs-on: ubuntu-24.04
-    # A run takes 10 to 19 minutes, depending on the runner; a test or an apt mirror that hangs must not hold the job
-    # for 6 hours.
+    # The test files run four at once (tools/run_tests.py, TEST_JOBS). On GitHub's 4-core runner the tests took 11
+    # minutes that way and the whole job 14, against 24 and 26 one after the other (23/12/2026).
+    # A test or an apt mirror that hangs must not hold the job for 6 hours.
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
@@ -170,9 +171,10 @@ jobs:
           fetch-depth: 2
       - name: Does this pull request change ${{ matrix.package }}?
         id: change
-        # These four packages take 24 minutes of runner time together and most pull requests touch none of them. Their
-        # builds and tests read nothing outside their own folder. A pull request that changes neither the folder nor this
-        # file ends here, green; a push to main or caramos-1.7-packages always builds all four. A git error builds too.
+        # These four packages take 24 minutes of runner time together and most pull requests touch none of them. What
+        # this job does reads nothing outside their own folder. A pull request that changes neither the folder nor
+        # this file ends here, green; a push to main or caramos-1.7-packages always builds all four. A git error
+        # builds too.
         env:
           PACKAGE: ${{ matrix.package }}
         run: |
@@ -241,6 +243,9 @@ jobs:
         run: python3 -B -m unittest discover -s tools/build/tests -t tools/build -v
       - name: Lunar calendar tests (the table, and its copies in the packages)
         run: python3 -B -m unittest discover -s tools/lunar/tests -v
+      - name: tools/release tests
+        # What a PPA really offers (ppa.py) and the upload programs; recorded answers only, no server is asked.
+        run: python3 -B -m unittest discover -s tools/release/tests -t tools/release -v
 
   scripts:
     name: Build scripts syntax

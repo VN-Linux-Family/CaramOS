@@ -105,7 +105,8 @@ class Outside:
     world: upload.World
     app_center: Callable[[str], object]                # as World.github, for the App Center's repository
     landing: Callable[[str], tuple[int, str, bytes]]   # GET: (status, Cache-Control, the first LANDING_BYTES + 1)
-    build: Callable[[upload.Job, upload.World, Path], Path]  # Task 15: the signed .changes, made in an empty folder
+    # Task 15: the signed .changes of job.commit, made in an empty folder and left there: it is sent hours later
+    build: Callable[[upload.Job, upload.World, Path], Path]
     send: Callable[[upload.Job, Path, upload.World], None]   # Task 15: dput; an exception when it failed
     sleep: Callable[[float], None]
     cache: Path
@@ -389,6 +390,22 @@ class Chain:
         return [Finding("10", job.folder, f"{job.source} {job.version} is on {self.where} already, from other content: "
                                           f"{reason}. Take the next number, N={self.next_n(job)}")] if reason else []
 
+    def warn_of_left_out(self) -> None:
+        """The test PPA: a package that this chain leaves out because its number is there already, although its content
+        has changed. `tag` refuses it; until then the trial is made with the old one."""
+
+        found = []
+        if ARTWORK not in {member.job.folder for member in self.members}:
+            found += self.other_content(upload.read_job(self.top, ARTWORK, self.archive, None,
+                                                        launchpad=upload._launchpad(self.world)))
+        try:
+            found = [finding for finding in _changed_without_a_number(self)
+                     if finding.folder not in (*upload.STAMPED, ARTWORK)] + found
+        except upload.GitFailed as error:
+            print(f"warning: nobody compared the single packages with the last release: {error}")
+        for finding in found:
+            print(f"warning: this trial is made without what is new in {finding.folder}: {finding.text}")
+
     def next_n(self, job: upload.Job) -> int:
         used = [int(match[1]) for entry in ppa.sources(job.ppa, job.source, self.world.launchpad)
                 if (match := re.search(r"~test([1-9][0-9]*)-", entry.version))]
@@ -398,10 +415,12 @@ class Chain:
         if job.folder not in upload.STAMPED:
             todo = f"This number of {job.source} is used up: it needs a new number, on a new commit"
         elif self.main:
+            also = (" (and the same for caramos-desktop when the adoption tables of this release are in main already)"
+                    if job.folder == OTA else "")
             todo = ("Read the log on that page. When nothing changes on computers, one more build of this release: "
-                    f"make -C packages/caramos-ota prepare-rebuild PACKAGE={job.source} REASON='why, one line', then "
-                    "the test PPA, the pull request, make tag-release and make upload-release again. A change is a "
-                    "release of its own")
+                    f"make -C packages/caramos-ota prepare-rebuild PACKAGE={job.source} REASON='why, one line'{also}, "
+                    "then the test PPA, the pull request, make tag-release and make upload-release again. A change is "
+                    "a release of its own")
         else:
             todo = f"Read the log on that page; the next try is make upload-test N={self.next_n(job)}"
         return f"{text}\n{todo}"
@@ -420,6 +439,8 @@ class _Upload:
         self.chain, self.release, self.any_hour, self.work = run, release, any_hour, work
         self.outside, self.world, self.main = run.outside, run.world, run.main
         self.changes: dict[str, Path] = {}
+        # What Launchpad does not show yet, sent by this run, by one a few minutes ago or from another computer.
+        self.unseen = {member.job.folder for member in run.members if member.state is State.ABSENT}
 
     def go(self) -> None:
         to_send = [member.job for member in self.chain.members if member.to_send]
@@ -491,12 +512,13 @@ class _Upload:
             self.changes[job.folder] = self.outside.build(job, self.world, work)
 
     def send(self, job: upload.Job) -> None:
-        for key in [key for key in self.world.answers if key[0] == "launchpad"]:
-            del self.world.answers[key]
+        self.ask_launchpad_again()
         found = self.chain.checks(job)
         if found:
             _print_findings(found)
             raise Stopped(f"{job.source} {job.version} is refused now; nothing after it was sent")
+        if self.main and job.folder == OTA:
+            self.within_hours()  # its build may have waited until the evening for the passphrase
         # The line comes first: when the power goes in the middle of a dput, nobody knows whether it arrived.
         self.chain.sent.add(job, self.world.now())
         try:
@@ -505,6 +527,10 @@ class _Upload:
             self.chain.sent.remove(job)
             raise
         print(f"{_local(self.world.now())} sent {job.source} {job.version}")
+
+    def ask_launchpad_again(self) -> None:
+        for key in [key for key in self.world.answers if key[0] == "launchpad"]:
+            del self.world.answers[key]
 
     # ---- waiting ----
 
@@ -521,11 +547,14 @@ class _Upload:
             try:
                 on_ppa = OnPpa(self.chain.archive, self.world.launchpad)
                 looks = {job: on_ppa.look(job.ppa, job.source, job.version, job.binaries) for job in jobs}
+                for job, (state, _) in looks.items():
+                    if state in (State.WAITING, State.PUBLISHED):
+                        self.first_seen(job)
             except ppa.PpaError as error:
                 silent = silent or now
                 if now - silent >= SILENCE:
                     raise ppa.PpaError(f"Launchpad has not answered for {SILENCE // timedelta(minutes=1)} minutes: "
-                                       f"{error}. {AGAIN}") from error
+                                       f"{error}") from error
                 print(f"{_local(now)} no answer from Launchpad, tried again: {error}")
             else:
                 silent = None
@@ -544,6 +573,19 @@ class _Upload:
                     return waited
             waited = True
             self.outside.sleep(LOOK.total_seconds())
+
+    def first_seen(self, job: upload.Job) -> None:
+        """On the test PPA the same N can be sent from two commits: what appears has to be what HEAD has. (The tag keeps
+        the main PPA to one commit.)"""
+
+        if self.main or job.folder not in self.unseen:
+            return
+        self.ask_launchpad_again()
+        found = self.chain.other_content(job)
+        self.unseen.remove(job.folder)
+        if found:
+            _print_findings(found)
+            raise Stopped(f"{job.source} {job.version} is not what HEAD has; nothing after it was sent")
 
     def still_absent(self, job: upload.Job, passed: timedelta) -> None:
         if passed >= NOT_ACCEPTED:
@@ -589,6 +631,10 @@ def _exported(top: Path, world: upload.World) -> Iterator[tuple[str, Path]]:
     """(the commit HEAD, its tree in a folder of its own)"""
 
     head = world.git("rev-parse", "--verify", "HEAD^{commit}").strip()
+    if changes := world.git("status", "--porcelain").splitlines():
+        more = f" and {len(changes) - 5} more" if len(changes) > 5 else ""
+        print(f"warning: left out, because commit {head} does not have it: "
+              f"{', '.join(line[3:] for line in changes[:5])}{more}")
     with tempfile.TemporaryDirectory(prefix="caramos-release-tree-") as folder:
         upload._export(top, head, [], Path(folder))
         yield head, Path(folder)
@@ -619,6 +665,8 @@ def upload_chain(top: Path, archive: str, n: str | None, version: str | None, ou
     with only_one_run(outside.cache), _exported(top, outside.world) as (head, tree):
         run = Chain(top, head, tree, archive, n, outside, known_patch_issue)
         run.print_table(f"To {run.where}, in this order (HEAD {head}):")
+        if archive == ppa.TEST:
+            run.warn_of_left_out()
         found = run.findings()
         if archive == ppa.MAIN:
             found = _number_findings(tree, version) + found
@@ -669,8 +717,24 @@ def landing_says(get: Callable[[str], tuple[int, str, bytes]], release: str) -> 
     return None, percent
 
 
+def _number_at(run: Chain, folder: str, commit: str) -> str | None:
+    """The version that packages/<folder> had at that commit; None when it was not there, or not released."""
+
+    path = f"packages/{folder}"
+    if not run.world.git("ls-tree", "--name-only", commit, "--", path).strip():
+        return None
+    with tempfile.TemporaryDirectory(prefix="caramos-release-last-") as name:
+        tree = Path(name)
+        upload._export(run.top, commit, [path], tree)
+        entries = ([ppa._list_tool._debian_folder(tree, tree / path)] if folder in upload.STAMPED
+                   else ppa._list_tool.package_folders(tree))
+    return next((entry.version for entry in entries if entry.path == path and entry.released), None)
+
+
 def _changed_without_a_number(run: Chain) -> list[Finding]:
-    """A change under a number that the main PPA has had reaches nobody: Launchpad never takes a number twice."""
+    """A change under a number that is used. When the main PPA has had it, the change reaches nobody: Launchpad never
+    takes a number twice. When the last release's tag has it, two contents get one number: the ISOs of v1.7.0 are out
+    hours before the PPA has its packages, and a rebuild goes out from a later commit."""
 
     last = last_release_tag(run.world.git)
     folders = [entry.path.removeprefix("packages/") for entry in ppa._list_tool.package_folders(run.tree)]
@@ -682,9 +746,18 @@ def _changed_without_a_number(run: Chain) -> list[Finding]:
             continue
         job = upload.read_job(run.top, folder, ppa.MAIN, None, launchpad=get)
         if any(entry.version == job.version for entry in ppa.sources(ppa.MAIN, job.source, get)):
-            shown = ", ".join(names[:10]) + (f" and {len(names) - 10} more" if len(names) > 10 else "")
-            found.append(Finding("changed", folder, f"changed since {last}, but the main PPA has had {job.source} "
-                                                    f"{job.version} already: it needs a new number. {shown}"))
+            who = "the main PPA has had"
+        elif _number_at(run, folder, last) == job.version:
+            who = f"{last} has"
+        else:
+            continue
+        todo = "it needs a new number"
+        if upload.TABLES.issuperset(names):
+            todo = ("these are the adoption tables of the release, so it is built again together with caramos-ota "
+                    f"(make -C packages/caramos-ota prepare-rebuild PACKAGE={job.source} REASON='why, one line')")
+        shown = ", ".join(names[:10]) + (f" and {len(names) - 10} more" if len(names) > 10 else "")
+        found.append(Finding("changed", folder, f"changed since {last}, but {who} {job.source} {job.version} already: "
+                                                f"{todo}. {shown}"))
     return found
 
 
@@ -775,7 +848,9 @@ def tag_findings(top: Path, version: str, iso: bool, outside: Outside) -> tuple[
         checks = _Checks(job, run.checks_world, tree)
         name, found = _tag_name(checks, version, iso)
         found = _main_is_head(run.world, head) + _number_findings(tree, version) + found
-        if not ORIGIN_RE.fullmatch(run.world.git("remote", "get-url", "origin").strip()):
+        # Where a push goes: `pushurl` when there is one, and to each address when there are several.
+        addresses = run.world.git("remote", "get-url", "--push", "--all", "origin").splitlines()
+        if not all(ORIGIN_RE.fullmatch(address.strip()) for address in addresses):
             found.append(Finding("origin", "", f"the tag is pushed to origin, which is not {upload.REPOSITORY} here"))
         found += _release_tool(run, version)
         sources = OnPpa(ppa.MAIN, upload._launchpad(run.world)).sources()
@@ -784,6 +859,8 @@ def tag_findings(top: Path, version: str, iso: bool, outside: Outside) -> tuple[
                   for path in ppa._list_tool.unreleased(tree, sources)]
         found += _changed_without_a_number(run)
         found += run.findings(skip=frozenset({3, 7}))
+        checks.check_runs()  # of HEAD, also when no package is left to send; printed once
+        found += [Finding(str(refusal.check), "", refusal.text) for refusal in checks.refusals]
         found += _app_center(run)
         problem, percent = landing_says(outside.landing, version)
         if problem:
@@ -854,7 +931,7 @@ def main(argv: list[str] | None = None, *, outside: Outside | None = None, top: 
         print(f"release.py: not confirmed: {error}. Nothing more was sent. {AGAIN}", file=sys.stderr)
         return 1
     except (ppa.PpaError, upload.NoAnswer) as error:
-        print(f"release.py: no answer: {error}", file=sys.stderr)
+        print(f"release.py: no answer: {error}. {AGAIN}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
         print(f"release.py: stopped by Ctrl-C. {AGAIN}", file=sys.stderr)

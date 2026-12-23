@@ -28,7 +28,8 @@ refused for every other upload. The checks, T: test PPA, M: main PPA (the table 
   11  T M  caramos-desktop: the daily check of the Cinnamon patches is green, younger than 24 hours and newer than
            HEAD, and no issue of it is open; --known-patch-issue is the one way round, for an issue typed by its number
   12    M  a rebuild (-0caramos2 and up) of caramos-desktop or caramos-ota: the folder is that of the release's tag but
-           for debian/changelog, and TOOL_VERSION in caramos-ota's constants.py. Machines take it without a new number
+           for debian/changelog, TOOL_VERSION in caramos-ota's constants.py, and caramos-desktop's adoption tables.
+           Machines take it without a new number
 
 GitHub is read without a login (60 requests an hour), so every address is asked once per run. Run with python3 -I;
 standard library only. The tests replace World: tests/test_upload.py.
@@ -75,6 +76,11 @@ OTA_CHANGELOG = "packages/caramos-ota/debian/changelog"
 DESKTOP_CHANGELOG = "packages/caramos-desktop/debian/changelog"
 PACKAGE_LIST = "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"
 OTA_CONSTANTS = "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py"
+# What tools/build/adoption/adoption_tables.py --write makes in caramos-desktop. The tables of a release come into main
+# right after its tag, and without them `tools/qa tests` is red on every commit after it: a rebuild has to have them.
+# They are nobody's work by hand: `tools/qa tests` and `tables` (check 4) prove them.
+TABLES = frozenset(f"packages/caramos-desktop/data/{name}"
+                   for name in ("adoption-inputs.json", "known-checksums.tsv", "old-defaults.json"))
 TEST_BRANCHES = ("caramos-1.7-packages", "main")
 MAIN_BRANCH = "main"
 
@@ -87,9 +93,11 @@ PR_CHECKS = (
     "caramos-desktop packages in a fake root, without root",
     "App Center tests as root (like the ISO build)",
     "caramos-business .deb",
+    "caramos-convert .deb",
     "caramos-gtk-trim .deb",
     "caramos-ky-so .deb",
     "xfce4-caramos-plugin .deb",
+    "caramos-convert in a fake root, without root",
     "tools/qa tests",
     "Build scripts syntax",
 )
@@ -967,7 +975,7 @@ class _Checks:
             return
         base = f"packages/{job.folder}/"
         names = self.world.git("diff", "--name-only", "--no-renames", commit, job.commit, "--", base).splitlines()
-        other = [name for name in names if name != base + "debian/changelog"
+        other = [name for name in names if name != base + "debian/changelog" and name not in TABLES
                  and not (name == OTA_CONSTANTS and self.only_the_number(commit))]
         if other:
             self.refuse(12, f"{job.source} {job.version} is a rebuild, which machines of {release} take without a new "

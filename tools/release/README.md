@@ -13,8 +13,8 @@ The job `tools/qa tests` of `.github/workflows/pr-checks.yml` runs them on every
 ## A release, three commands
 
 At the top of the repository; `release.py` checks the variables. Everything is done from the last commit, never from
-the working tree. `python3 -I tools/release/release.py upload --ppa main --version X --check-only` (or `--ppa test --n N`)
-shows the chain and every reason against it, and sends nothing.
+the working tree; a line names what is not committed. `python3 -I tools/release/release.py upload --ppa main --version X
+--check-only` (or `--ppa test --n N --check-only`) shows the chain and every reason against it, and sends nothing.
 
 | Command | What it does |
 |---|---|
@@ -44,17 +44,24 @@ minutes later.
 | "no builder has taken it" | 24 hours in the queue; builds have begun 20 hours after the upload. Nothing is wrong with the package |
 | "waits for a package" | one hour in "Dependency wait" |
 | "does not offer every binary" | two hours after the build a binary is still missing from the index |
-| no answer (exit 2) | Launchpad was silent for 30 minutes |
+| "from other content" | the test PPA has this `N` from another commit: take the next `N` |
+| no answer (exit 2) | Launchpad was silent for 30 minutes, or it or GitHub did not answer at the start |
 
-**A rebuild** (`make -C packages/caramos-ota prepare-rebuild`) reaches computers without a new number, so it may differ from
-its release's tag only in `debian/changelog` and, for caramos-ota, in `TOOL_VERSION` (check 12). Anything else that came
-into the folder since then, also the release's adoption tables in `packages/caramos-desktop/data`, needs a release of its
-own.
+A trial says with "warning" what it leaves out: a package that has changed while its number is on the PPA already. It
+needs a new number, and `tag-release` refuses it.
 
-`tag-release` also refuses when a package was changed under a number that the main PPA has had, when a package that
-computers have is `UNRELEASED`, when the App Center's commit is no release of its repository, and when the landing does
-not answer `GET /api/rollout?release=x` as agreed. What 1.7.0 still lacks stands in `OPEN` in `tests/test_release.py`; the
-pull request that settles one takes it out there.
+**A rebuild** (`make -C packages/caramos-ota prepare-rebuild`) reaches computers without a new number, so it may differ
+from its release's tag only in `debian/changelog`; caramos-ota also in `TOOL_VERSION`; caramos-desktop also in the three
+files that `tools/build/adoption/adoption_tables.py --write` makes in its `data/` (check 12). These adoption tables of
+the release come into `main` right after the tag, and every commit without them is red: start a rebuild from a `main`
+that has them. They are a change of caramos-desktop, so from then on caramos-ota is built again together with it,
+`prepare-rebuild` once for each. Anything else that came into the folder needs a release of its own.
+
+`tag-release` also refuses when a package was changed under a number that the main PPA has had or that the last release's
+tag has (its ISOs are public hours before the PPA has the packages), when a package that computers have is
+`UNRELEASED`, when the App Center's commit is no release of its repository, and when the landing does not answer
+`GET /api/rollout?release=x` as agreed. What 1.7.0 still lacks stands in `OPEN` in `tests/test_release.py`; the pull
+request that settles one takes it out there.
 
 ## ppa.py: what a PPA really offers
 

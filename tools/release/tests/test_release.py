@@ -46,11 +46,11 @@ class Launchpad(base.Launchpad):
         self.course: dict[str, str] = {}  # source -> what goes wrong with its next upload
         self.silent: tuple[datetime, datetime] | None = None
 
-    def upload(self, archive: str, source: str, version: str) -> None:
+    def upload(self, archive: str, source: str, version: str, commit: str | None = None) -> None:
         course = self.course.get(source, "")
         if course == "never accepted":
             return
-        entry = {"version": version, "status": "Pending", "build": "Needs building", "commit": None, "offered": False}
+        entry = {"version": version, "status": "Pending", "build": "Needs building", "commit": commit, "offered": False}
 
         def appear() -> None:
             self.number += 1
@@ -79,7 +79,7 @@ class Launchpad(base.Launchpad):
         self.later.append((self.clock[0] + timedelta(minutes=minutes), what))
 
     def _index(self, archive: str) -> bytes:
-        stanzas = [base.stanza("unrelated", "1.0", "unrelated")]
+        stanzas = [base.stanza(name, "1.0", name) for name in self.others]
         for (where, source), entries in self.entries.items():
             for entry in entries if where == archive else ():
                 if entry["offered"]:
@@ -133,8 +133,15 @@ class Case(base.Case):
     def fresh_world(self) -> None:
         """Everything right for HEAD: its checks, its tag, its test builds."""
 
+        self.fresh_github()
+        for source, version in (("caramos-artwork", "0.1"), ("caramos-desktop", "1.7.0~test3-0caramos1"),
+                                ("caramos-ota", "1.7.0~test3-0caramos1")):
+            self.launchpad.entries[(ppa.TEST, source)] = []
+            self.launchpad.put(ppa.TEST, source, version, commit=self.head)
+
+    def fresh_github(self) -> None:
         self.head = base.git(self.repo, "rev-parse", "HEAD")
-        gh, lp = self.github, self.launchpad
+        gh = self.github
         self.set_check_runs([base.check_run(name, number=index + 1) for index, name in enumerate(self.required())])
         gh.answers[RUNS] = {"workflow_runs": [{"id": 7, "conclusion": "success", "html_url": "https://github.com/x/7",
                                                "run_started_at": "2026-12-24T01:00:00Z"}]}
@@ -143,10 +150,6 @@ class Case(base.Case):
         gh.answers["git/ref/tags/v1.7.0"] = {"object": {"type": "commit", "sha": self.head}}
         gh.answers["git/ref/tags/ota-1.7.0"] = None
         gh.answers[f"compare/caramos-1.7-packages...{self.head}"] = {"status": "identical"}
-        for source, version in (("caramos-artwork", "0.1"), ("caramos-desktop", "1.7.0~test3-0caramos1"),
-                                ("caramos-ota", "1.7.0~test3-0caramos1")):
-            lp.entries[(ppa.TEST, source)] = []
-            lp.put(ppa.TEST, source, version, commit=self.head)
 
     # ---- the fakes ----
 
@@ -167,7 +170,7 @@ class Case(base.Case):
     def _send(self, job: upload.Job, changes: Path, world: upload.World) -> None:
         self.assertEqual(changes.read_text(), job.version)
         self.sent.append((job.ppa, job.source, job.version))
-        self.launchpad.upload(job.ppa, job.source, job.version)
+        self.launchpad.upload(job.ppa, job.source, job.version, job.commit)
         if job.source == self.cut_in_dput:
             self.cut_in_dput = None
             raise KeyboardInterrupt
@@ -368,6 +371,13 @@ class Stops(Case):
         self.assertEqual((code, len(self.sent), len(self.questions)), (1, 2, asked), out)
         self.assertIn("prepare-rebuild PACKAGE=caramos-desktop", out)
         self.assertEqual(self.upload("--check-only")[0], 1, "it stands in the way")
+        self.assertNotIn("tables", out)
+        self.setUp()
+        self.launchpad.course["caramos-ota"] = "fails"
+        code, out = self.upload()
+        self.assertEqual((code, len(self.sent)), (1, 3), out)
+        self.assertIn("prepare-rebuild PACKAGE=caramos-ota", out)
+        self.assertIn("the same for caramos-desktop when the adoption tables", out)
 
     def test_a_failed_build_of_a_single_package_or_a_test(self):
         self.add_plugin()
@@ -423,6 +433,14 @@ class Stops(Case):
         self.assertIn("no answer", out)
         self.assertLess(self.clock[0] - THURSDAY, timedelta(minutes=36))
 
+        self.assertEqual(out.count("the same command"), 1, out)
+
+    def test_no_answer_at_the_start(self):
+        self.launchpad.silent = (THURSDAY, THURSDAY + timedelta(hours=5))
+        code, out = self.upload()
+        self.assertEqual((code, self.built, self.sent), (2, [], []), out)
+        self.assertIn("the same command", out)
+
     def test_dput_that_fails_is_not_noted_as_sent(self):
         send, failures = self._send, [upload.Refused("dput: 550 no space")]
 
@@ -455,6 +473,17 @@ class Stops(Case):
         code, out = self.upload()
         self.assertEqual((code, self.built, self.questions), (1, [], []), out)
         self.assertIn(before, out)
+
+    def test_what_is_not_committed_is_left_out_and_said(self):
+        self.assertNotIn("left out", self.upload("--check-only")[1])
+        (self.repo / "packages/caramos-desktop/payload/file").write_text("forgotten\n")
+        (self.repo / "packages/caramos-desktop/payload/new").write_text("forgotten too\n")
+        code, out = self.upload("--check-only")
+        self.assertEqual(code, 0, out)
+        line = next(line for line in out.splitlines() if "left out" in line)
+        self.assertIn(self.head, line)
+        for name in ("payload/file", "payload/new"):
+            self.assertIn(f"packages/caramos-desktop/{name}", line)
 
     def test_one_run_at_a_time(self):
         cache = self.tmp / "cache"
@@ -545,6 +574,49 @@ class Again(Case):
         self.assertEqual((code, self.sent), (1, []), out)
         self.assertIn("payload/file", out)
         self.assertIn("N=4", out)
+
+    def test_another_commit_while_launchpad_shows_nothing_yet(self):
+        """Cut right after the dput of caramos-desktop; a commit that changes it; the same N again."""
+
+        self.cut_in_dput = "caramos-desktop"
+        self.assertEqual(self.upload_test()[0], 130)
+        base.change(self.repo, {"packages/caramos-desktop/payload/file": "another\n"})
+        self.fresh_github()
+        start = self.clock[0]
+        code, out = self.upload_test()
+        self.assertEqual((code, self.sources()), (1, ["caramos-desktop"]), out)
+        self.assertIn("payload/file", out)
+        self.assertIn("N=5", out)
+        self.assertLess(self.clock[0] - start, timedelta(minutes=9), "it does not wait for the build")
+
+    def test_another_commit_that_changes_nothing_of_it(self):
+        self.cut_in_dput = "caramos-desktop"
+        self.assertEqual(self.upload_test()[0], 130)
+        base.change(self.repo, {"docs/x.md": "x\n"})
+        self.fresh_github()
+        code, out = self.upload_test()
+        self.assertEqual((code, self.sources()), (0, ["caramos-desktop", "caramos-ota"]), out)
+
+    def test_what_a_trial_leaves_out_is_said(self):
+        """A package that changed under a number that is there already: the trial goes on with the old one."""
+
+        self.add_plugin()
+        self.launchpad.put(ppa.MAIN, PLUGIN, "2.21.0", commit=self.head)
+        base.git(self.repo, "tag", "v1.6.0")
+        code, out = self.upload_test("--check-only")
+        self.assertEqual((code, out.count("warning:")), (0, 0), out)
+        tested = self.head
+        base.change(self.repo, {f"packages/{PLUGIN}/panel.c": "int x;\n",
+                                "packages/caramos-artwork/vendor/picture": "another\n"})
+        self.fresh_world()
+        for entry in self.launchpad.entries[(ppa.TEST, "caramos-artwork")]:
+            entry["commit"] = tested
+        code, out = self.upload_test()
+        self.assertEqual((code, self.sources()), (0, ["caramos-desktop", "caramos-ota"]), out)
+        warnings = [line for line in out.splitlines() if line.startswith("warning:")]
+        self.assertEqual(len(warnings), 2, out)
+        self.assertIn("panel.c", warnings[0])
+        self.assertIn("vendor/picture", warnings[1])
 
     def test_a_single_package_on_the_test_ppa_from_other_content(self):
         self.add_plugin()
@@ -644,6 +716,21 @@ class Questions(Case):
         code, out = self.upload()
         self.assertEqual((code, self.sent), (1, []), out)
 
+    def test_a_build_that_ends_after_the_hours(self):
+        """Nobody typed the passphrase until the evening."""
+
+        self.only_ota_is_left()
+
+        def late(job, world, work, real=self._build):
+            self.clock[0] += timedelta(hours=9)
+            return real(job, world, work)
+        self._build = late
+        code, out = self.upload()
+        self.assertEqual((code, self.sent), (1, []), out)
+        self.assertIn("Monday 28/12/2026 08:00", out)
+        code, out = self.upload("--any-hour")
+        self.assertEqual((code, self.sources()), (0, ["caramos-ota"]), out)
+
     def test_any_hour_without_a_terminal(self):
         self.only_ota_is_left()
         self.answer = None
@@ -726,18 +813,23 @@ class Tag(Case):
                 self.assertEqual(base.git(self.repo, "rev-parse", f"{tag}^{{commit}}"), self.head)
                 self.assertEqual("two ISOs go public" in out, tag.startswith("v"), out)
 
-    def ready_rebuild(self, files: dict[str, str] | None = None, folder: str = "caramos-desktop") -> None:
+    def ready_rebuild(self, files: dict[str, str] | None = None, folders: tuple[str, ...] = ("caramos-desktop",),
+                      failed: str = "caramos-desktop") -> None:
+        """v1.7.0 is tagged and `failed` could not be built; `folders` at -0caramos2, with `files`, on a later commit."""
+
         released = self.head
         base.git(self.repo, "tag", "v1.7.0")
-        path = f"packages/{folder}/debian/changelog"
-        self.commit_index({path: base.changelog(folder, "1.7.0-0caramos2") + (self.repo / path).read_text(),
-                           **(files or {})})
+        paths = {folder: f"packages/{folder}/debian/changelog" for folder in folders}
+        self.commit_index({**{path: base.changelog(folder, "1.7.0-0caramos2") + (self.repo / path).read_text()
+                              for folder, path in paths.items()}, **(files or {})})
         self.fresh_tag_world()
         self.github.answers["git/ref/tags/v1.7.0"] = {"object": {"type": "commit", "sha": released}}
         self.github.answers["git/ref/tags/ota-1.7.0-2"] = None
         self.launchpad.put(ppa.MAIN, "caramos-artwork", "0.1")
         self.launchpad.put(ppa.MAIN, "caramos-desktop", "1.7.0-0caramos1",
-                           build="Failed to build" if folder == "caramos-desktop" else "Successfully built")
+                           build="Failed to build" if failed == "caramos-desktop" else "Successfully built")
+        if failed == "caramos-ota":
+            self.launchpad.put(ppa.MAIN, "caramos-ota", "1.7.0-0caramos1", build="Failed to build")
 
     def test_the_tag_of_a_rebuild(self):
         self.ready_rebuild()
@@ -751,10 +843,68 @@ class Tag(Case):
         self.ready_rebuild({"packages/caramos-desktop/payload/file": "another\n"})
         self.assert_refused("payload/file", "1.7.0.1")
 
+    TABLES = {f"packages/caramos-desktop/data/{name}": "{}\n"
+              for name in ("adoption-inputs.json", "known-checksums.tsv", "old-defaults.json")}
+
     def test_a_rebuild_after_the_tables(self):
-        # caramos-ota alone is built again, after the tables of 1.7.0 went into caramos-desktop.
-        self.ready_rebuild({"packages/caramos-desktop/data/table.json": "{}\n"}, folder="caramos-ota")
-        self.assert_refused("caramos-desktop 1.7.0-0caramos1", "data/table.json", "new number")
+        """The tables of 1.7.0 are in main since the hour after v1.7.0."""
+
+        self.ready_rebuild(self.TABLES)
+        code, out = self.tag()
+        self.assertEqual((code, self.pushed), (0, [("push", "origin", "refs/tags/ota-1.7.0-2")]), out)
+
+    def test_a_rebuild_of_caramos_ota_after_the_tables(self):
+        # They are a change of caramos-desktop: alone, caramos-ota is refused, with the command that is missing.
+        self.ready_rebuild(self.TABLES, folders=("caramos-ota",), failed="caramos-ota")
+        out = self.assert_refused("main PPA has had caramos-desktop 1.7.0-0caramos1", "data/known-checksums.tsv",
+                                  "make -C packages/caramos-ota prepare-rebuild PACKAGE=caramos-desktop")
+        self.assertNotIn("new number", out)
+        self.setUp()
+        self.ready_rebuild(self.TABLES, folders=("caramos-ota", "caramos-desktop"), failed="caramos-ota")
+        code, out = self.tag()
+        self.assertEqual((code, self.pushed), (0, [("push", "origin", "refs/tags/ota-1.7.0-2")]), out)
+        self.github.answers["git/ref/tags/ota-1.7.0-2"] = {"object": {"type": "commit", "sha": self.head}}
+        code, out = self.upload()
+        self.assertEqual((code, self.sent), (0, [(ppa.MAIN, "caramos-desktop", "1.7.0-0caramos2"),
+                                                 (ppa.MAIN, "caramos-ota", "1.7.0-0caramos2")]), out)
+
+    def test_a_rebuild_of_caramos_ota_with_another_file_of_the_data(self):
+        self.ready_rebuild({**self.TABLES, "packages/caramos-desktop/data/own-files.tsv": "x\n"},
+                           folders=("caramos-ota",), failed="caramos-ota")
+        self.assertNotIn("prepare-rebuild", self.assert_refused("data/own-files.tsv", "new number"))
+
+    def test_a_package_changed_under_the_number_of_the_last_tag(self):
+        """v1.7.0 is tagged and its ISOs are public; caramos-desktop failed, so the main PPA has neither caramos-ota nor
+        the new fcitx5 yet. What is in main by now may not go out under the numbers that the ISOs have."""
+
+        made = "packages/fcitx5/Makefile"
+        plugin = f"packages/{PLUGIN}/debian/"
+        for name, before, after, words in (
+                ("caramos-ota", {}, {"packages/caramos-ota/payload/step.sh": "echo later\n"},
+                 ("v1.7.0 has caramos-ota 1.7.0-0caramos1 already", "payload/step.sh", "new number")),
+                ("made from Ubuntu's source", {made: base.FCITX5_MAKEFILE.replace("caramos2", "caramos3")},
+                 {"packages/fcitx5/caramos-tray-icon-without-focus.patch": "patch 2\n"},
+                 ("v1.7.0 has fcitx5 5.1.7-1build3+caramos3 already", "tray-icon")),
+                ("a single package", {plugin + "changelog": base.changelog(PLUGIN, "2.21.0"),
+                                      plugin + "control": base.control(PLUGIN, PLUGIN)},
+                 {f"packages/{PLUGIN}/panel.c": "int y;\n"}, (f"v1.7.0 has {PLUGIN} 2.21.0 already", "panel.c"))):
+            with self.subTest(name):
+                self.setUp()
+                self.commit_index(before)
+                self.fresh_tag_world()
+                self.ready_rebuild(after)
+                self.launchpad.put(ppa.TEST, "fcitx5", "5.1.7-1build3+caramos3", commit=self.head)
+                self.launchpad.put(ppa.TEST, PLUGIN, "2.21.0", commit=self.head)
+                self.assert_refused(*words)
+        # Its entry was UNRELEASED at the tag, so nobody has that number.
+        self.setUp()
+        self.commit_index({plugin + "changelog": base.changelog(PLUGIN, "2.21.0", "UNRELEASED"),
+                           plugin + "control": base.control(PLUGIN, PLUGIN)})
+        self.fresh_tag_world()
+        self.ready_rebuild({plugin + "changelog": base.changelog(PLUGIN, "2.21.0"),
+                            f"packages/{PLUGIN}/panel.c": "int y;\n"})
+        self.launchpad.put(ppa.TEST, PLUGIN, "2.21.0", commit=self.head)
+        self.assertEqual(self.tag()[0], 0)
 
     def test_a_rebuild_whose_release_has_no_tag_or_is_not_before_it(self):
         self.ready_rebuild()
@@ -800,15 +950,34 @@ class Tag(Case):
         def fork():
             base.git(self.repo, "remote", "set-url", "origin", "git@github.com:somebody/CaramOS.git")
 
+        def pushed_to_a_fork():
+            base.git(self.repo, "remote", "set-url", "--push", "origin", "git@github.com:somebody/CaramOS.git")
+
+        def pushed_to_both():
+            for address in ("git@github.com:VN-Linux-Family/CaramOS.git", "https://token@github.com/somebody/CaramOS"):
+                base.git(self.repo, "remote", "set-url", "--add", "--push", "origin", address)
+
         for change, words in ((behind, ("e" * 40, "main")), (iso_running, ("Build ISO xfce (dev)", "in_progress")),
                               (check_release, ("check-release",)), (tag_there, ("v1.7.0", "GitHub")),
                               (tag_here, ("v1.7.0", "this clone")), (other_kind, ("ota-1.7.0",)),
                               (html, ("landing", "404")), (app_between, (APP_COMMIT, "App Center")),
-                              (app_not_released, ("v1.4.3",)), (app_draft, ("v1.4.3",)), (fork, ("origin",))):
+                              (app_not_released, ("v1.4.3",)), (app_draft, ("v1.4.3",)), (fork, ("origin",)),
+                              (pushed_to_a_fork, ("origin",)), (pushed_to_both, ("origin",))):
             with self.subTest(change.__name__):
                 self.setUp()
                 change()
-                self.assert_refused(*words)
+                self.assertNotIn("somebody", self.assert_refused(*words), "an address may hold a token")
+
+    def test_the_checks_of_head_when_nothing_is_left_to_send(self):
+        for source, version in (("caramos-artwork", "0.1"), ("caramos-desktop", "1.7.0-0caramos1"),
+                                ("caramos-ota", "1.7.0-0caramos1")):
+            self.launchpad.put(ppa.MAIN, source, version)
+        self.assertNotIn("check 4", self.tag()[1])
+        self.set_check_runs([base.check_run(name, "failure" if name == "Build ISO xfce (dev)" else "success", index + 1)
+                             for index, name in enumerate(self.required())])
+        code, out = self.tag()
+        self.assertEqual((code, self.pushed, out.count("check 4")), (1, [], 1), out)
+        self.assertIn("Build ISO xfce (dev)", out)
 
     def test_a_package_changed_without_a_number(self):
         plugin = {f"packages/{PLUGIN}/debian/control": base.control(PLUGIN, PLUGIN)}
@@ -982,33 +1151,77 @@ class ThisRepository(unittest.TestCase):
         self.assertIsNone(verdict("1.7.0", True, {plugin, ota}, set()))
         self.assertIn("1.7.0.1 is being made", verdict("1.7.0.1", False, {ota}, set()))
 
-    def test_what_this_repository_still_lacks(self):
-        git = upload._git_in(TOP)
-        head = git("rev-parse", "HEAD").strip()
-        ota = re.match(r"caramos-ota \((.+?)-0caramos\d+\)", git("show", f"HEAD:{upload.OTA_CHANGELOG}"))
-        number = ota[1]
-        tagged = bool(git("tag", "--list", f"v{number}", f"ota-{number}").split())
-        target = max(number, FIRST, key=lambda text: tuple(map(int, text.split("."))))
+    def number(self) -> str:
+        ota = upload._git_in(TOP)("show", f"HEAD:{upload.OTA_CHANGELOG}")
+        return re.match(r"caramos-ota \((.+?)-0caramos\d+\)", ota)[1]
+
+    def findings(self, top: Path, target: str) -> list[release.Finding]:
+        """What `tag` says of that clone's HEAD. The tag itself is another matter, and so is the clone's origin."""
+
+        git = upload._git_in(top)
         with tempfile.TemporaryDirectory(prefix="caramos-release-test-") as folder:
-            outside = self.recorded(git, head, target, Path(folder))
-            findings = release.tag_findings(TOP, target, False, outside)[0]
+            outside = self.recorded(top, git, git("rev-parse", "HEAD").strip(), target, Path(folder))
+            found = release.tag_findings(top, target, False, outside)[0]
         print()
-        for finding in findings:
+        for finding in found:
             print(f"  [{finding.check}] {finding.folder}: {finding.text.splitlines()[0][:200]}")
-        # The tag itself is asked by `tagged`; the clone's origin is not the repository's matter.
-        found = {(finding.check, finding.folder) for finding in findings if finding.check not in ("tag", "origin")}
+        return [finding for finding in found if finding.check not in ("tag", "origin")]
+
+    def test_what_this_repository_still_lacks(self):
+        number = self.number()
+        tagged = bool(upload._git_in(TOP)("tag", "--list", f"v{number}", f"ota-{number}").split())
+        target = max(number, FIRST, key=lambda text: tuple(map(int, text.split("."))))
+        found = {(finding.check, finding.folder) for finding in self.findings(TOP, target)}
         problem = verdict(number, tagged, found, set(OPEN))
         self.assertIsNone(problem, problem)
 
-    def recorded(self, git, head: str, target: str, folder: Path) -> release.Outside:
+    def test_what_is_left_once_the_number_is_there(self):
+        """Task 11, Step 4, in a clone of its own: the packages get their numbers, prepare-release writes the rest. Then
+        nothing of OPEN is left but the pictures, or the pull request of 1.7.0 would be red for no reason."""
+
+        if tuple(map(int, self.number().split("."))) >= tuple(map(int, FIRST.split("."))):
+            self.skipTest("the number is there: test_what_this_repository_still_lacks asks for all of it")
+        with tempfile.TemporaryDirectory(prefix="caramos-release-stamped-") as folder:
+            clone, index = Path(folder) / "clone", Path(folder) / "Packages.gz"
+
+            def run(*command: str) -> None:
+                result = subprocess.run(command, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            run("git", "clone", "-q", "--shared", "--no-checkout", str(TOP), str(clone))
+            run("git", "-C", str(clone), "checkout", "-q", "--detach", upload._git_in(TOP)("rev-parse", "HEAD").strip())
+            (Path(folder) / "recorded").mkdir()
+            git = upload._git_in(clone)
+            launchpad = self.recorded(clone, git, git("rev-parse", "HEAD").strip(), FIRST,
+                                      Path(folder) / "recorded").world.launchpad
+            index.write_bytes(launchpad(ppa.INDEX.format(ppa=ppa.MAIN)))
+            sources = {name: source for name, (_, source) in ppa.index(ppa.MAIN, launchpad).items()}
+            known = {*RECORDED, *upload.STAMPED, *(entry.source for entry in ppa._list_tool.package_folders(clone))}
+            self.assertEqual(set(sources.values()) - known, set(), "recorded, but not on the real PPA: no list of "
+                             "packages would ever be right with it")
+            for package in ppa._list_tool.unreleased(clone, sources):
+                changelog = clone / package / "debian/changelog"
+                changelog.write_text(changelog.read_text(encoding="utf-8").replace(") UNRELEASED;", ") noble;", 1),
+                                     encoding="utf-8")
+            tool = str(clone / "packages/caramos-ota/tools/prepare-release.py")
+            run("python3", "-I", tool, FIRST, "--packages-file", str(index))
+            run("python3", "-I", tool, "--check", FIRST)
+            run("git", "-C", str(clone), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-q",
+                "-a", "-m", "stamp")
+            found = self.findings(clone, FIRST)
+        left = {check for (check, _), why in OPEN.items() if _PICTURES in why}
+        self.assertLessEqual({finding.check for finding in found}, left)
+        for finding in found:
+            self.assertIn("source not confirmed", finding.text)
+
+    def recorded(self, top: Path, git, head: str, target: str, folder: Path) -> release.Outside:
         """Every answer from outside is right: the PPA has what the last release had, the test PPA has HEAD's."""
 
         last = release.last_release_tag(git)
         packages = ppa._list_tool.package_folders
         (folder / "last").mkdir()
         (folder / "head").mkdir()
-        upload._export(TOP, last, ["packages", ".gitmodules"], folder / "last")
-        upload._export(TOP, head, ["packages", ".gitmodules"], folder / "head")
+        upload._export(top, last, ["packages", ".gitmodules"], folder / "last")
+        upload._export(top, head, ["packages", ".gitmodules"], folder / "head")
         main = dict(RECORDED)
         for entry in packages(folder / "last"):
             if entry.released and entry.binaries and (entry.source not in main or ppa.compare_versions(
@@ -1021,12 +1234,12 @@ class ThisRepository(unittest.TestCase):
         for name in upload.STAMPED:
             control = git("show", f"HEAD:packages/{name}/debian/control")
             binaries[name] = tuple(re.findall(r"^Package:\s*(\S+)", control, re.MULTILINE))
-        launchpad = base.Launchpad(binaries)
+        launchpad = base.Launchpad(binaries, others=())
         for source, (version, _) in main.items():
             launchpad.put(ppa.MAIN, source, version)
         for name in upload.STAMPED:
             launchpad.put(ppa.TEST, name, f"{target}~test1-0caramos1", commit=head)
-            shown = subprocess.run(["git", "-C", str(TOP), "show", f"{last}:packages/{name}/debian/changelog"],
+            shown = subprocess.run(["git", "-C", str(top), "show", f"{last}:packages/{name}/debian/changelog"],
                                    capture_output=True, text=True)
             if shown.returncode == 0:
                 launchpad.put(ppa.MAIN, name, upload._first_entry(shown.stdout, name)["version"])

@@ -1,8 +1,9 @@
 # Patches on files of other packages, applied again after every update of the owner (design 4.4). The build tool
 # installs /usr/share/caramos/patches/<binary>/manifest, one line per target: <name>TAB<target path>TAB<owner>TAB<suffix>
-# TAB<local or empty>, and next to it <name>/<series>/<file name>.patch, <file name>.1x-<id>.patch and
-# <file name>.1x-blocks. It writes the call of caramos_patches_apply (configure, triggered, abort-*). It needs
-# lib/divert.sh, and lib/patched.sh, which records what is done here and gives the files back.
+# TAB<local or empty>TAB<md5 of the name's patches>, and next to it <name>/<series>/<file name>.patch,
+# <file name>.1x-<id>.patch and <file name>.1x-blocks. It writes the call of caramos_patches_apply (configure,
+# triggered, abort-*). It needs lib/divert.sh, and lib/patched.sh, which records what is done here and gives the files
+# back.
 #
 # A name is a group of targets that call each other: they are patched together or not at all, the first line is the one
 # that the others call. They are written in the order of the lines and given back in the reverse order, so that at no

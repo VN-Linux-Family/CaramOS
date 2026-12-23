@@ -148,6 +148,23 @@ finds out later what was tested, so a package that was sent to the test PPA in a
 In a program: `build(job, world, work, *, key)` gives the signed `.changes` and leaves its files in `work`;
 `send(job, changes, world)` raises `Refused` when `dput` fails.
 
+## rollout_row.py: the 5% row of a handover release
+
+A handover release (its number is `HANDOVER_RELEASE` in caramos-ota's handover migration) goes to 5% of the computers
+first. Before each `dput` of it to the main PPA, from `upload` and from `make upload-release` alike, the command makes its
+5% row on the site, or finds it there at 5%. It stops, and sends nothing, when the row says 0% (stopped: the fix needs a
+new number), more than 5%, or when the site cannot be asked. Other releases, hotfixes after a handover too, get no row;
+1.7.0 has none. A `HANDOVER_RELEASE` with a `~test<N>` left from a trial stops the upload.
+
+Once the release is out, no row is made: a rebuild or a single package must not narrow a release that is open to all. The
+command then only asks the site, and stops at 0%. Out means that caramos-ota of this release was ever on the main PPA,
+superseded and deleted ones too. Launchpad is asked before each `dput`; when it does not answer, nothing is sent. The
+revision does not say it: a `-0caramos2` whose `-0caramos1` never went gets its row like a first upload.
+
+The token is in `~/.config/caramos-release/rollout-token`, mode 600, from the landing's deployment (`ROLLOUT_TOKEN`). It can
+only make a 5% row for a release that has none. Tests use caramos-ota's `tests/fake_landing.py` on 127.0.0.1
+(`CARAMOS_RELEASE_LANDING=http://127.0.0.1:<port>`, nothing else is accepted).
+
 ## r2_keep.py: which old ISOs may leave R2
 
 ```bash

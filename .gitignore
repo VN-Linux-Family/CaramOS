@@ -26,6 +26,7 @@ packages/caramos-ota/debian/*.debhelper
 packages/caramos-ota/debian/*.debhelper.log
 # Compiled from packages/caramos-ota/po/ at build time
 packages/caramos-ota/usr/share/locale/
+packages/caramos-ota/usr/share/caramos-ota/copyq/translations/
 
 # Python cache
 __pycache__/

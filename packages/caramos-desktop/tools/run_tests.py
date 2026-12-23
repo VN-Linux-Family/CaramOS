@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the test files of tests/ side by side, one process per file: `make test` calls it.
 
-    python3 -B tools/run_tests.py [--jobs N] [--file-timeout SECONDS] [--tests-dir tests]
+    python3 -B tools/run_tests.py [--jobs N] [--file-timeout SECONDS] [--part K/N] [--tests-dir tests]
 
 The files are those that `python3 -m unittest discover -s tests` finds (tests/test*.py, not below the folder). Each one
 runs as `python3 -B -m unittest discover -v -s <tests-dir> -p <file>` in the folder this is started from: discover's
@@ -18,13 +18,16 @@ that the others leave.
 still running then is ended (SIGINT, SIGKILL after 10 s) and counts as failed, with what it said until then; without
 this a hung test would end the whole job from outside and leave a log that does not name it.
 
+--part K/N: only part K of N, for N machines side by side (pr-checks.yml runs 1/2 and 2/2). Every file is in exactly one
+part, whatever N is: the longest first, each into the part that has the least so far, by size. A new file needs no list.
+
 `started <file>` is printed when a file starts. Each file's output goes to a temporary file and is printed in one piece
 when the file ends, never mixed with another's; on every way out (the time limit, Ctrl+C, SIGTERM) what each running
 file has said so far is printed too. At the end: one line per failed file, the number of tests, failures (with errors
 and unexpected successes) and skips of all files, and the exit status: 1 when a file failed, timed out, was ended by a
 signal, ended without saying "Ran N tests", could not be imported, or ran no test although it has test classes (a text
 match on `class X(...TestCase...)`: a file whose classes come from elsewhere is not caught, as with discover). 2: no
-test file found. 130: stopped by a signal.
+test file found, or none in this part. 130: stopped by a signal.
 Ctrl+C and SIGTERM end the children: SIGINT first, so that the tests clean up their fake roots, SIGKILL after 10 s; a
 second signal changes nothing.
 
@@ -89,6 +92,25 @@ def test_files(tests_dir: Path) -> list[Path]:
     return sorted(files, key=lambda path: (-path.stat().st_size, path.name))
 
 
+def part_of(files: list[Path], part: int, parts: int) -> list[Path]:
+    """The files of part `part` (from 1) of `parts`, in the order of `files` (longest first)."""
+    sizes = [0] * parts
+    mine = []
+    for path in files:
+        least = sizes.index(min(sizes))
+        sizes[least] += path.stat().st_size
+        if least == part - 1:
+            mine.append(path)
+    return mine
+
+
+def part_argument(text: str) -> tuple[int, int]:
+    match = re.fullmatch(r"([1-9]\d*)/([1-9]\d*)", text)
+    if not match or int(match[1]) > int(match[2]):
+        raise argparse.ArgumentTypeError(f"{text!r} is not K/N with K from 1 to N")
+    return int(match[1]), int(match[2])
+
+
 def judge(path: Path, output: str, status: int) -> Result:
     result = Result(path.name, output, status)
     ran = RAN_RE.search(output)
@@ -129,8 +151,9 @@ class Running:
 
 
 class Runner:
-    def __init__(self, tests_dir: Path, jobs: int, file_timeout: float = FILE_TIMEOUT) -> None:
+    def __init__(self, tests_dir: Path, files: list[Path], jobs: int, file_timeout: float = FILE_TIMEOUT) -> None:
         self.tests_dir = tests_dir
+        self.files = files
         self.jobs = jobs
         self.file_timeout = file_timeout
         self.lock = threading.Lock()
@@ -229,7 +252,7 @@ class Runner:
                 pass
 
     def run(self) -> list[Result]:
-        files = test_files(self.tests_dir)
+        files = self.files
         alone = [path for path in files if path.name in RUN_ALONE]
         side_by_side = [path for path in files if path.name not in RUN_ALONE]
         self.unfinished = len(files)
@@ -264,6 +287,8 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--jobs", type=int, default=default_jobs(), help="files at once (default: min(4, cores))")
     parser.add_argument("--file-timeout", type=float, default=FILE_TIMEOUT, help="seconds one file may run (1500)")
+    parser.add_argument("--part", type=part_argument, default=(1, 1), metavar="K/N",
+                        help="only part K of N of the files (default: 1/1, all)")
     parser.add_argument("--tests-dir", type=Path, default=Path("tests"))
     args = parser.parse_args(argv)
     if args.jobs < 1:
@@ -272,10 +297,16 @@ def main(argv: list[str]) -> int:
         parser.error(f"{args.tests_dir} is not a folder")
     if args.file_timeout <= 0:
         parser.error("--file-timeout must be positive")
-    if not test_files(args.tests_dir):
-        print(f"No test*.py file in {args.tests_dir}", file=sys.stderr)
+    everything = test_files(args.tests_dir)
+    part, parts = args.part
+    files = part_of(everything, part, parts)
+    if not files:
+        print(f"No test*.py file in {args.tests_dir}" + (f" for part {part}/{parts}" if everything else ""),
+              file=sys.stderr)
         return 2
-    runner = Runner(args.tests_dir, args.jobs, args.file_timeout)
+    if parts > 1:
+        print(f"Part {part}/{parts}: {len(files)} of {len(everything)} files", flush=True)
+    runner = Runner(args.tests_dir, files, args.jobs, args.file_timeout)
 
     def terminate(signum: int, frame: object) -> None:
         # The first signal stops the run; a second one must not break the stop (the children get their SIGKILL).

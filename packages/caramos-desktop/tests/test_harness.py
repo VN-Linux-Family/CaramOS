@@ -645,6 +645,16 @@ class NoCallWaitsForEverTests(unittest.TestCase):
                 root.install(deb)
         self.assert_nothing_left(root)
 
+    def test_a_daemon_left_running_fails_the_call(self) -> None:
+        # All its descriptors closed, as a daemon does: WAIT_FOR_ALL has nothing to wait for. A traced call needs no
+        # check of its own: strace -f waits for the daemon, so CALL_LIMIT ends it.
+        root = self.root("daemon")
+        daemon = f"{self.WRITE_KEY}\nsleep 1000 < /dev/null > /dev/null 2>&1 8>&- &"
+        deb = build_deb(self.tmp, "daemon", {"postinst": daemon})
+        with self.assertRaisesRegex(AssertionError, r"left these processes running(?s:.*)sleep 1000"):
+            root.install(deb)
+        self.assert_nothing_left(root)
+
     def test_an_interrupted_call_leaves_nothing(self) -> None:
         # Ctrl+C, while dpkg runs.
         def interrupt(*_: object) -> None:

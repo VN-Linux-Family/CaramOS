@@ -7,19 +7,21 @@
 # go back together, the last line first, and what stays, stays together: no file may call what another one lacks. dpkg
 # keeps the diversions in no order, and the manifest of the version that patched the files is gone once a newer one is
 # unpacked. So the names, the order and the diverted names are recorded in /var/lib/caramos/patches/<binary>: a line
-# with the md5 of the rest, then `<name> <patched or upstream> <target path> <suffix>` for every target, sorted by
-# name. `patched`: a file of that name may be patched. It is recorded before the first one is. `upstream`: all of them
-# are their owner's. Without a record, or with a damaged one, the diversions go in the order in which dpkg lists them.
+# with the md5 of the rest, then `<name> <patched or upstream> <target path> <suffix> <md5 of the name's patches>` for
+# every target, sorted by name; the last field is the last column of the manifest, and records of older builds lack it.
+# `patched`: a file of that name may be patched. It is recorded before the first one is. `upstream`: all of them are
+# their owner's. Without a record, or with a damaged one, the diversions go in the order in which dpkg lists them.
 #
 # Every step says `|| return`, as in lib/divert.sh.
 
 # caramos_patched_changed PATH...: give back every name that this version of the package has no more, or with other
-# lines, before anything else changes. lib/patches.sh then starts from the owners' files: neither the old files with
-# the new ones nor a part of the old ones are ever in use together. PATH are all targets of this version. When a file
-# of such a name has to stay (caramos_patches_stays) and this version wants one of its targets, the whole name stays
-# as it is: caramos_patched_held holds its targets, which nothing changes until the owner's next update, or the
-# person, lets them go back. With `all` instead of paths, as lib/patches.sh asks after an owner's update, every such
-# name is held.
+# lines or other patches, before anything else changes. lib/patches.sh then starts from the owners' files: neither the
+# old files with the new ones nor a part of the old ones are ever in use together. PATH are all targets of this
+# version. When a file of such a name has to stay (caramos_patches_stays) and this version wants one of its targets,
+# the whole name stays as it is: caramos_patched_held holds its targets, which nothing changes until the owner's next
+# update, or the person, lets them go back. dpkg tells us of that update only while this version has a `.patches` line
+# for a file of that owner; else they go back when the package is configured the next time. With `all` instead of paths,
+# as lib/patches.sh asks after an owner's update, every such name is held.
 caramos_patched_changed() {
     local changed held lines manifest name targets
     caramos_patched_held=
@@ -33,8 +35,8 @@ caramos_patched_changed() {
     fi
     changed=$(printf '%s\n' "$lines" | awk '
         NR == FNR && !($1 in was) { names[++count] = $1 }
-        NR == FNR { was[$1] = was[$1] $3 "|" $4 " "; next }
-        { now[$1] = now[$1] $2 "|" $4 " " }
+        NR == FNR { was[$1] = was[$1] $3 "|" $4 "|" $5 " "; next }
+        { now[$1] = now[$1] $2 "|" $4 "|" $6 " " }
         END { for (i = 1; i <= count; i++) if (was[names[i]] != now[names[i]]) print names[i] }
     ' - FS='\t' "$manifest") || return
     # Until all of them are done, for whoever goes on after a failure.
@@ -171,7 +173,12 @@ caramos_patches_stays() {
             return 0
         fi
     fi
-    if [ -n "$caramos_patched_kept" ]; then
+    if [ -z "$caramos_patched_kept" ]; then
+        return 0
+    fi
+    if caramos_divert_folder "$DPKG_ROOT$diverted"; then
+        caramos_log "patch: $1 stays patched, $diverted is a folder"
+    else
         caramos_log "patch: waiting for $1, $diverted is damaged"
     fi
 }
@@ -211,17 +218,23 @@ caramos_patched_state() {
 }
 
 # caramos_patched_remember NAME [STATE RECORDS]: record these lines for the name, instead of what it had; without STATE
-# the name goes. RECORDS are those of caramos_patches_records.
+# the name goes. RECORDS are those of caramos_patches_records; the md5 of the name's patches comes from the manifest.
 caramos_patched_remember() {
-    local file lines new records status sum
+    local file lines manifest new patches records status sum
     lines=$(caramos_patched_lines) || return
     records=$(printf '%s ' ${3:-}) || return
-    new=$(printf '%s\n' "$lines" | LC_ALL=C awk -v name="$1" -v state="${2:-}" -v records="$records" '
+    patches=
+    manifest=$DPKG_ROOT/usr/share/caramos/patches/$DPKG_MAINTSCRIPT_PACKAGE/manifest
+    if [ -n "${2:-}" ] && [ -f "$manifest" ]; then
+        patches=$(awk -F '\t' -v name="$1" '$1 "" == name "" { print $6; exit }' "$manifest") || return
+    fi
+    new=$(printf '%s\n' "$lines" | LC_ALL=C awk -v name="$1" -v state="${2:-}" -v records="$records" \
+        -v patches="$patches" '
         BEGIN {
             count = split(records, record, " ")
             for (i = 1; i <= count; i++) {
                 split(record[i], field, "|")
-                own = own name " " state " " field[1] " " field[2] "\n"
+                own = own name " " state " " field[1] " " field[2] (patches == "" ? "" : " " patches) "\n"
             }
         }
         !NF || $1 "" == name "" { next }

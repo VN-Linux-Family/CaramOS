@@ -1,6 +1,6 @@
 """launchpad-like-build.sh leaves nothing behind when a build is cut short.
 
-The real builds run in the ota-launchpad and desktop-launchpad jobs; here a stand-in for docker plays a container that
+The real builds run in the job launchpad of pr-checks.yml; here a stand-in for docker plays a container that
 stops in the middle, so nothing is built and no image is needed.
 """
 

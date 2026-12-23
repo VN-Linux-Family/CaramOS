@@ -55,10 +55,29 @@ ALL_BUT_APP_GROUP = tuple(path for path in TARGETS if path != APP_GROUP)
 OTHER_FILE = "/usr/share/cinnamon-background-properties/linuxmint.xml"
 
 
+def missing_cinnamon_files(gone: Path) -> list[tuple[object, dict[str, Path]]]:
+    """Every path of Cinnamon that the six Cinnamon changes read, moved under `gone`, where none of them is."""
+
+    names = {
+        cinnamon_patches.TASKBAR_MIGRATION: ("APP_GROUP", "SYSTRAY_TARGET"),
+        cinnamon_patches.WALLPAPER_MIGRATION: ("CINNAMON_BACKGROUNDS_MODULE",),
+        cinnamon_patches.LUNAR_MIGRATION: ("CALENDAR_DIR",),
+        cinnamon_patches.PASSWORD_MIGRATION: ("INPUT_METHOD_JS",),
+        cinnamon_patches.TRAY_ORDER_MIGRATION: ("SYSTRAY_JS",),
+        cinnamon_patches.TASKBAR_ROOM_MIGRATION: ("PANEL_JS",),
+    }
+    moved = []
+    for migration, constants in names.items():
+        module = cinnamon_patches._migration(migration)
+        moved.append((module, {name: gone / str(getattr(module, name)).lstrip("/") for name in constants}))
+    return moved
+
+
 class MachineTestCase(unittest.TestCase):
     def machine(self, *, ledger: dict | str | None = None, diverted: Iterable[str] = (),
-                by: str = SETTINGS_CINNAMON, marker: bool = False) -> Path:
-        """A root with this ledger (a str is written as it is), these paths diverted by `by`, and the done marker."""
+                by: str = SETTINGS_CINNAMON, marker: bool = False, cinnamon: bool = True) -> Path:
+        """A root with this ledger (a str is written as it is), these paths diverted by `by`, the done marker, and
+        Cinnamon's code folder unless cinnamon is False (an Xfce computer)."""
 
         tmp = tempfile.TemporaryDirectory(prefix="caramos-cinnamon-")
         self.addCleanup(tmp.cleanup)
@@ -72,6 +91,8 @@ class MachineTestCase(unittest.TestCase):
         for name, content in files.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_text(content, encoding="utf-8")
+        if cinnamon:
+            (root / cinnamon_patches.CINNAMON_CODE).mkdir(parents=True)
         return root
 
     @contextlib.contextmanager
@@ -122,6 +143,43 @@ class CinnamonChangesTests(MachineTestCase):
                 self.assertEqual(list(CHANGES) if count else [], made)
                 self.assertEqual(count, len(made))
                 self.assertEqual(0 if count else 1, len(output.splitlines()), output)
+
+    def test_without_cinnamon_only_nemo_and_not_a_word(self) -> None:
+        """An Xfce computer (M3 of the first Xfce trial of 1.7.0): no Cinnamon file is looked at, so nothing is said of
+        them; Nemo's menu item still gets its space."""
+
+        made, output = self.main(self.machine(ledger=RAN, cinnamon=False))
+        self.assertEqual([cinnamon_patches.NEMO_SPACES_MIGRATION], made)
+        self.assertEqual("", output)
+        for name, ledger, diverted, marker in (("no ledger", None, (), False), ("handed over", RAN, (), True),
+                                               ("built from packages", SEEDED, (), False)):
+            with self.subTest(machine=name):
+                machine = self.machine(ledger=ledger, diverted=diverted, marker=marker, cinnamon=False)
+                self.assertEqual(([], ""), self.main(machine))
+                self.assertEqual(1, len(self.main(self.machine(ledger=ledger, marker=marker))[1].splitlines()))
+
+    def test_without_cinnamon_the_real_changes_say_nothing(self) -> None:
+        """The seven changes run for real where Cinnamon's files are missing: on an Xfce computer not one line, on a
+        Cinnamon computer that lost its files every warning as before."""
+
+        for cinnamon, lines in ((False, 0), (True, 7)):
+            with self.subTest(cinnamon=cinnamon):
+                root = self.machine(ledger=RAN, cinnamon=cinnamon)
+                with tempfile.TemporaryDirectory(prefix="caramos-gone-") as gone, \
+                        mock.patch.object(cinnamon_patches.os, "geteuid", return_value=0), \
+                        mock.patch.object(cinnamon_patches, "init_log"), \
+                        mock.patch.object(cinnamon_patches, "diverted_by", return_value=None), \
+                        mock.patch("caramos_ota_update.context.log_info"), \
+                        contextlib.redirect_stdout(io.StringIO()) as output:
+                    with contextlib.ExitStack() as stack:
+                        for module, names in missing_cinnamon_files(Path(gone)):
+                            for name, path in names.items():
+                                stack.enter_context(mock.patch.object(module, name, path))
+                        stack.enter_context(mock.patch.object(
+                            cinnamon_patches._migration(cinnamon_patches.NEMO_SPACES_MIGRATION), "restore"))
+                        self.assertEqual(0, cinnamon_patches.main(root))
+                printed = [line for line in output.getvalue().splitlines() if "cinnamon" in line.lower()]
+                self.assertEqual(lines, len(printed), output.getvalue())
 
     def test_a_1x_machine_gets_only_the_changes_of_its_ledger(self) -> None:
         ledger = {"schema": 1, "applied_migrations": RAN["applied_migrations"][:2]}

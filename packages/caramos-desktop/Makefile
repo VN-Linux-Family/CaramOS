@@ -10,6 +10,8 @@ GPG_KEY ?= ledungb11@gmail.com
 # them one after the other.
 # TEST_FILE_TIMEOUT: seconds one test file may run before the runner ends it and names it (below the job's own limit).
 TEST_FILE_TIMEOUT ?= 1500
+# TEST_PART: K/N runs only part K of N of the test files, for N runners side by side (pr-checks.yml: 1/2 and 2/2).
+TEST_PART ?= 1/1
 TEST_JOBS ?= $(shell n=$$(nproc); echo $$((n < 4 ? n : 4)))
 
 .PHONY: help lp-build build test-debs test source upload upload-test clean
@@ -19,7 +21,7 @@ help:
 	  '  make lp-build  Build the committed HEAD like Launchpad (no network), run lintian, .deb files in dist/' \
 	  '  make build     Build the .deb files from this folder (../*.deb)' \
 	  '  make test-debs Build the .deb files that the tests install into dist/, caramos-ota into dist/ota/' \
-	  '  make test      Build the .deb files into dist/, then run tests/ (fake-root install, DPKG_ROOT lint), TEST_JOBS files at once (default min(4, cores))' \
+	  '  make test      Build the .deb files into dist/, then run tests/ (fake-root install, DPKG_ROOT lint), TEST_JOBS files at once (default min(4, cores)); TEST_PART=1/2 runs one half of the files' \
 	  '  make source    Build the source package for the PPA (../*.dsc, ../*_source.changes)' \
 	  '  make upload    Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
 	  '  make upload-test N=<n>  The same as <v>~test<n>-0caramos1 to the test PPA (caram-os-test), before' \
@@ -64,7 +66,7 @@ test-debs:
 test: test-debs
 	ota_deb='$(OTA_DEB_GIVEN)' && \
 	  if [ -z "$$ota_deb" ]; then ota_deb=$$(printf '%s\n' '$(CURDIR)'/dist/ota/caramos-ota_*_all.deb); fi && \
-	  CARAMOS_DESKTOP_DEBS=dist CARAMOS_OTA_DEB="$$ota_deb" python3 -B tools/run_tests.py --jobs $(TEST_JOBS) --file-timeout $(TEST_FILE_TIMEOUT)
+	  CARAMOS_DESKTOP_DEBS=dist CARAMOS_OTA_DEB="$$ota_deb" python3 -B tools/run_tests.py --jobs $(TEST_JOBS) --file-timeout $(TEST_FILE_TIMEOUT) --part $(TEST_PART)
 
 # The source package of this folder: dist/ (the .deb files of `make test` and `make lp-build`) must not end up in it,
 # and no tar-ignore pattern can name only this dist/ (an unanchored one drops every folder named dist).

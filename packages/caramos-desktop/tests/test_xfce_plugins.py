@@ -21,6 +21,7 @@ from pathlib import Path
 from fakepkg import PACKAGE_DIR, failpoints, make_deb, recomposed, usurper
 from harness import FAIL_AT, KILLED, UNATTENDED, FakeRoot, debs, ota_deb, pool_workers
 from realfiles import PATCHES, PRISTINE_XFCE, XFCE, apply_patch
+from test_patches import without_patches_sums
 from test_divert import DivertCase, Snapshot, copy_of, differences, dpkg_divert, frozen_points, snapshot
 from test_seed_in_fakeroot import deb_of
 
@@ -214,7 +215,7 @@ class PluginTests(XfceCase):
         root = self.machine("new")
         self.install(root)
         manifest = root.read(f"/usr/share/caramos/patches/{PACKAGE}/manifest")
-        rows = {tuple(line.split("\t")) for line in manifest.splitlines()}
+        rows = {tuple(line.split("\t")[:5]) for line in manifest.splitlines()}
         expected = {(ITEMS[path].patch, path, ITEMS[path].package, ".distrib", "local") for path in PLUGINS}
         self.assertLessEqual(expected, rows)
         hidden = (PACKAGE_DIR / f"debian/{PACKAGE}.d/20-plugins.hide").read_text(encoding="utf-8").splitlines()
@@ -410,7 +411,7 @@ class LaterVersionTests(XfceCase):
     def recorded(self, root: FakeRoot) -> list[str]:
         sum_, _, text = root.read(f"/var/lib/caramos/patches/{PACKAGE}").partition("\n")
         self.assertEqual(sum_, md5(text.encode()))
-        return text.splitlines()
+        return without_patches_sums(text).splitlines()
 
     def test_lines_dropped_and_back(self) -> None:
         # Every name in alphabetical order.

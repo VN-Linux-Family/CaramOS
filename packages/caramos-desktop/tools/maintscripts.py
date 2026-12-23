@@ -604,10 +604,11 @@ class _Package:
                 )
 
     def _check_own_files(self) -> None:
-        """An own file stays one version longer than its .replace line. dpkg deletes the files that a new version no
-        longer has when it unpacks it, and the scripts take the link away only when it is configured: in between, the
-        link of a file that went together with its line would lead nowhere. The table says which lines there were. An
-        own file that a script makes needs no row: dpkg never deletes it."""
+        """An own file stays as long as the row of its .replace line, also after the line has gone. dpkg deletes the
+        files that a new version no longer has when it unpacks it, and the scripts take the link away only when it is
+        configured: in between, the link of a file that went together with its line would lead nowhere, and a computer
+        that was off for weeks skips versions. The table says which lines there were. An own file that a script makes
+        needs no row: dpkg never deletes it."""
 
         def ships(own_file: str) -> bool:
             return os.path.lexists(self.tree / own_file.lstrip("/"))
@@ -642,11 +643,12 @@ class _Package:
                     f" because the link leads to it until the scripts of this version have run, and write"
                     f" {self._release() or 'this version'} in the last column",
                 )
-            elif dropped == self._release() and not ships(own_file):
+            elif not ships(own_file):
                 self.mistake(
                     place,
-                    f"ship {own_file} in {dropped} too: it is the first version without the line, and the link leads to"
-                    " it until the scripts of this version have run. The next version can leave it out",
+                    f"ship {own_file} as long as this row is there: {dropped} was the first version without the line,"
+                    " and a computer that skipped it has the link until the scripts of this version have run. The row"
+                    " goes when no computer has a version with the line any more",
                 )
         for (target, own_file), line in lines.items():
             if (target, own_file) not in rows and ships(own_file):
@@ -770,28 +772,28 @@ class _Package:
             *self._fragments("postinst"),
             *self._debhelper_part("postinst"),
         ]
+        undo = [
+            *_calls(
+                (line.place, f'rm -f -- "$DPKG_ROOT{line.target}.caramos-new"')
+                for line in (*self.originals, *self.lines_back)
+            ),
+            *undivert,
+        ]
         prerm = [*self._debhelper_part("prerm"), *self._fragments("prerm"), *_on("remove", undivert)]
         postrm = [
             *self._debhelper_part("postrm"),
             # Before the fragments: one takes it back when nothing is left to compile.
             *_on("remove|purge|disappear", flag),
+            # Another package has taken all of its files, and dpkg ran no prerm: the fragments find the paths given back,
+            # as they do on a purge after the removal.
+            *_on("disappear", undo),
             *self._fragments("postrm"),
             *_on(
                 "remove|purge|disappear|abort-install|abort-upgrade",
                 (f"caramos_adopt_postrm {_words(path)}" for path in adopted),
             ),
-            # The diversions once more: dpkg runs no prerm for a package that was never configured, nor for one that
-            # disappears because another package has taken all of its files.
-            *_on(
-                "remove|purge|disappear|abort-install",
-                [
-                    *_calls(
-                        (line.place, f'rm -f -- "$DPKG_ROOT{line.target}.caramos-new"')
-                        for line in (*self.originals, *self.lines_back)
-                    ),
-                    *undivert,
-                ],
-            ),
+            # The diversions once more: dpkg runs no prerm for a package that was never configured.
+            *_on("remove|purge|abort-install", undo),
         ]
         bodies = {"preinst": preinst, "postinst": postinst, "prerm": prerm, "postrm": postrm}
         return {script: self._script(body) for script, body in bodies.items()}
@@ -890,11 +892,20 @@ class _Package:
         if not lines:
             return
         folder = self.tree / PATCHES_DIR / self.binary
+        sums = {}
+        for group in dict.fromkeys(line.group for line in lines):
+            patches = self.package_dir / "patches" / group
+            digest = hashlib.md5()
+            for patch in sorted((*patches.glob("*/*.patch"), *patches.glob(f"*/*{BLOCKS}"))):
+                digest.update(f"{patch.relative_to(patches).as_posix()}\0".encode() + patch.read_bytes() + b"\0")
+            sums[group] = digest.hexdigest()
+        # The last column tells lib/patched.sh that a name whose lines stayed has other patches now.
         manifest = "".join(
-            "\t".join((line.group, line.target, line.owner, line.suffix, line.local_argument)) + "\n" for line in lines
+            "\t".join((line.group, line.target, line.owner, line.suffix, line.local_argument, sums[line.group])) + "\n"
+            for line in lines
         )
         _write(folder / "manifest", manifest)
-        for group in dict.fromkeys(line.group for line in lines):
+        for group in sums:
             patches = self.package_dir / "patches" / group
             for patch in sorted((*patches.glob("*/*.patch"), *patches.glob(f"*/*{BLOCKS}"))):
                 target = folder / group / patch.parent.name / patch.name

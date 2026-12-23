@@ -6,6 +6,8 @@ the real one, what it asks and changes is made up.
         world.landing.rows["1.7.0.2"] = 5                  # tests/fake_landing.py, over the loopback
         world.check()                                      # the exit code
         world.version("caramos-ota"), world.asked, world.did, world.log
+        world.auto_upgrade()                               # the automatic update after a check
+        world.start(network=False, battery=30)             # the computer starts: its update before the login screen
         world.days(1)
 
 Nothing else of this computer is read, changed or asked:
@@ -18,6 +20,10 @@ Nothing else of this computer is read, changed or asked:
   the check() in which they were tried, or the next one: caramos-ota itself goes on without an answer, as it must, so an
   error alone would not be seen. The real CaramOS site counts the computers that report to it, and a test must never be
   one of them.
+- caramos-ota starts itself (`caramos-ota --upgrade`, after its self-update) and caramos-ota-update: both run in this
+  process, with the environment and the arguments they would get. So do logind, NetworkManager, Plymouth and the guard
+  of a start, as far as caramos-ota asks them: who is logged in (sessions), whether a network comes up (start()), the
+  lines on the screen of a start (screen).
 
 One computer at a time. Standard library only, no root, no network, no python3-gi.
 """
@@ -32,6 +38,7 @@ import json
 import os
 import pkgutil
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -46,9 +53,11 @@ from unittest import mock
 
 import caramos_ota
 import caramos_ota_update
-from caramos_ota import (apt, auto_update, cli, logging_utils, machine, manifest, own_apps, release_packages, rollout,
-                         state, stats, unfinished)
-from caramos_ota_update import desktop, ledger, registry, seed
+from caramos_ota import (apt, auto_update, cli, constants, logging_utils, machine, manifest, own_apps, release_packages,
+                         rollout, state, stats, unfinished)
+from caramos_ota.constants import EXIT_OK
+from caramos_ota_update import boot_guard, context, deferred, desktop, ledger, registry, seed
+from caramos_ota_update import cli as update_cli
 from fake_landing import FakeLanding
 
 # All of caramos-ota is loaded here, also what it loads only when it needs it: host_paths() finds the paths of loaded
@@ -68,6 +77,7 @@ MAC = "02:00:00:00:00:01"                           # made up: the bit 02 is tha
 PPA_ADDRESS = "https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu"
 PPA_LIST = "ppa.launchpadcontent.net_vietnamlinuxfamily_caram-os_ubuntu_dists_noble_main_binary-amd64_Packages"
 ENGINE = "caramos-ota"
+UPDATER = "/usr/bin/caramos-ota-update"
 # The packages of caramos-desktop that are on a Cinnamon computer, in the order apt unpacks them.
 DESKTOP = ("caramos-branding", "caramos-settings-common", "caramos-settings-cinnamon", "caramos-desktop-cinnamon")
 RELATION = re.compile(r"(?P<name>\S+)(?: \((?P<operator>=|>=) (?P<version>\S+)\))?")
@@ -83,7 +93,8 @@ def deb(release: str) -> str:
 
 # Asked once: at each check, the 110 folders of the migrations and dpkg for each pair of releases take longer than all the
 # rest of it.
-migrations = functools.cache(registry.discover_migrations)
+# The real registry, also while a test points migration_root() to one of its own.
+migrations = functools.cache(functools.partial(registry.discover_migrations, registry.migration_root()))
 compare_releases = functools.cache(registry.compare_versions)
 
 
@@ -116,6 +127,22 @@ class PowerCut(BaseException):
     """The computer went off. Not an Exception, nor SystemExit: caramos-ota goes on after those, as it should."""
 
 
+class NoGuard:
+    """caramos_ota_update.boot_guard.BootGuard, which asks systemd for the jobs of a start: nothing waits for one here."""
+
+    def __init__(self, *_args: Any, **_options: Any) -> None:
+        pass
+
+    def watch(self) -> None:
+        pass
+
+    def stop(self) -> None:
+        pass
+
+    def check(self) -> list[int]:
+        return []
+
+
 class Apt:
     """apt and dpkg as caramos-ota sees them. A repository has one version of a package, as a PPA does; apt knows what
     it had at the last apt-get update. A command or a flag that the model does not know, and what it cannot answer, is
@@ -126,6 +153,8 @@ class Apt:
 
     FLAGS = {"install": {"-s", "--yes", "--no-remove", "--reinstall", "--no-download", "--fix-broken"},
              "download": set(), "check": set()}
+    # What subprocess.run may start (World._process); any other program is a way out of the computer.
+    PROGRAMS = frozenset({"dpkg", "dpkg-query", "dpkg-deb", "apt-get", "apt-cache", "apt-mark", own_apps.APT_HELPER})
 
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -462,6 +491,8 @@ class World:
     bucket: the computer's group in the rollout, 0 to 99, by a made-up machine-id that gives it; None: a computer
     without a machine-id and without a network card, whose group cannot be worked out."""
 
+    apt_model = Apt          # a test may give apt and dpkg more to answer
+
     def __init__(self, release: str = "1.7.0.1", packages: dict[str, str] | None = None, *, bucket: int | None = 50,
                  installed: tuple[str, ...] = ()) -> None:
         self.now = FIRST_DAY
@@ -470,6 +501,10 @@ class World:
         self.output = self.log = ""
         self.asked: list[str] = []            # the releases the site was asked about in the last check
         self.leaks: list[str] = []
+        self.screen: list[str] = []           # the lines under the start-up animation, in the last run
+        self.sessions: list[str] | None = []  # who has a desktop open (logind); None: logind cannot tell
+        self.network = True                   # whether NetworkManager has a connection (start() sets it)
+        self.unit_ran = False                 # whether the unit of the last start() ran
         self._checks = 0
         self._first = (release, dict(packages or {}), installed)
         self._stack = contextlib.ExitStack()
@@ -480,7 +515,7 @@ class World:
         assert not isinstance(rollout.time, SimpleNamespace), "one made-up computer at a time"
         with contextlib.ExitStack() as stack:
             self.root = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="caramos-world.")))
-            self.apt = Apt(self.root)
+            self.apt = self.apt_model(self.root)
             stack.enter_context(self.landing)
             stack.enter_context(mock.patch.dict(os.environ, {"LANGUAGE": "C"}))
             for name in list(os.environ):
@@ -508,6 +543,20 @@ class World:
         yield apt, "_apt_get_update", self.apt.update
         yield desktop, "installed", lambda name: self.apt.dpkg.get(name, Installed("", state="un")).state == "ii"
         yield auto_update, "apt_busy", lambda *_locks: False
+        # Every other process: caramos-ota-update in this process, apt and dpkg by the model, nothing else.
+        yield subprocess, "run", self._process
+        yield auto_update, "run_upgrade", self._upgrade
+        yield cli, "current_lock_fd", lambda: 9
+        for name in ("init_log", "acquire_lock"):
+            yield update_cli, name, lambda *_args, **_options: None
+        yield update_cli, "_current_release_values", lambda: {}
+        yield context, "write_version_metadata", self._write_version
+        # logind, NetworkManager, Plymouth and systemd, as far as caramos-ota asks them.
+        yield auto_update, "desktop_sessions", lambda *_args: None if self.sessions is None else list(self.sessions)
+        yield auto_update, "metered", lambda *_args: False
+        yield auto_update, "wait_for_network", lambda *_args, **_options: self.network
+        yield auto_update, "boot_message", lambda text, *_args: self.screen.append(text)
+        yield boot_guard, "BootGuard", NoGuard
         # The steps of a check with a network, files or a lock of their own.
         for name in ("verify_repo", "update_installed_app_center", "mend_package_scripts", "require_root",
                      "acquire_lock", "update_look_sets"):
@@ -526,7 +575,7 @@ class World:
         today, place, on_packages = stats.today, stats.place, seed.runs_on_packages
         yield stats, "today", lambda now=None: today(now or datetime.fromtimestamp(self.now, timezone.utc))
         yield stats, "place", lambda root=None: place(root or self.root)
-        yield seed, "runs_on_packages", lambda ledger=None, root=None: on_packages(ledger, root or self.root)
+        yield seed, "runs_on_packages", lambda ledger=None, root=None: on_packages(ledger, self._here(root))
         yield machine, "permanent_mac", lambda *_args: "" if self.bucket is None else MAC
         # The network. rollout.URL: the real site, once caramos-ota is connected to it. What urllib remembers of this
         # computer's proxy is left behind too: one on 127.0.0.1 would let a request out.
@@ -627,29 +676,72 @@ class World:
         """`caramos-ota --check` and these arguments, with the restart after its self-update: the exit code. None: the
         power went."""
 
+        return self._run(["--check", *arguments])
+
+    def auto_upgrade(self) -> int | None:
+        """caramos-ota-auto-update.service, which runs after a check that ended well: `caramos-ota --auto-upgrade`, and
+        the update it starts. The exit code; None: the power went."""
+
+        return self._run(["--auto-upgrade"])
+
+    def start(self, network: bool = True, battery: int = 100) -> int | None:
+        """The computer starts: /run is empty, caramos-ota-boot-update.service (`caramos-ota --boot-update`, one run of
+        auto_update.boot_run()) runs when one of its conditions holds (unit_ran), then, as its Before= says,
+        caramos-ota-dconf-update.service when its flag is there. The exit code, 0 when the boot update did not run;
+        None: the power went.
+
+        network: whether a connection comes up, to the PPA and the site alike. battery: its level in percent, on
+        battery; 100: on mains power."""
+
+        shutil.rmtree(self.root / "run", ignore_errors=True)
+        (self.root / "run").mkdir()
+        supplies = auto_update.POWER_SUPPLY
+        shutil.rmtree(supplies, ignore_errors=True)
+        if battery < 100:
+            for name, files in (("AC", {"type": "Mains", "online": "0"}),
+                                ("BAT0", {"type": "Battery", "status": "Discharging", "capacity": str(battery)})):
+                (supplies / name).mkdir(parents=True)
+                for file, text in files.items():
+                    (supplies / name / file).write_text(f"{text}\n", encoding="ascii")
+        self.screen = []
+        self.unit_ran = any(os.path.lexists(path) for path in (auto_update.BOOT_FLAG, auto_update.HANDOVER_BEGUN))
+        code = self._boot_update(network) if self.unit_ran else EXIT_OK
+        if code is not None and deferred.DCONF_FLAG.exists():
+            self.apt.did.append(("dconf update",))
+            deferred.DCONF_FLAG.unlink()
+        return code
+
+    def _boot_update(self, network: bool) -> int | None:
+        """`caramos-ota --boot-update`, with or without a connection."""
+
+        answers = self.network, self.site_answers, self.apt.ppa_answers
+        self.network = self.apt.ppa_answers = network
+        self.site_answers = network and answers[1]
+        try:
+            return self._run(["--boot-update"])
+        finally:
+            self.network, self.site_answers, self.apt.ppa_answers = answers
+
+    def _run(self, argv: list[str]) -> int | None:
+        """caramos-ota with these arguments: the exit code, None when the power went. Its log is self.log."""
+
         asked = len(self.landing.requests)
         self.apt.did, self.apt.off = [], False
+        if argv[0] != "--boot-update":
+            self.screen = []
         self._checks += 1
         log = self.root / f"var/log/caramos-ota/{self._checks}.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         log.touch()
         logging_utils._log_file = log
         output = io.StringIO()
-        argv, code = ["--check", *arguments], None
+        code = None
         # What caramos-ota leaves in the environment is for the engine it restarts into, not for the next check.
         with mock.patch.dict(os.environ), contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-            while True:
-                manifest.PRODUCT_VERSION = rollout.release_of(self.apt.dpkg[ENGINE].version)
-                try:
-                    code = cli.main(argv)
-                except Restart as restart:
-                    argv = list(restart.args)
-                    continue
-                except SystemExit as end:
-                    code = end.code
-                except PowerCut:
-                    pass
-                break
+            try:
+                code = self._main(argv)
+            except PowerCut:
+                pass
         if self.apt.off:            # also when it went in one of the parts that caramos-ota runs in a thread
             code = None
         self.output, self.log = output.getvalue(), log.read_text(encoding="utf-8")
@@ -660,6 +752,18 @@ class World:
         assert not self.apt.errors, f"the made-up apt could not answer: {self.apt.errors}"
         self._told_nobody(requests)
         return code
+
+    def _main(self, argv: list[str]) -> int | None:
+        """cli.main, and again with the arguments of its restart into the caramos-ota that it installed."""
+
+        while True:
+            manifest.PRODUCT_VERSION = rollout.release_of(self.apt.dpkg[ENGINE].version)
+            try:
+                return cli.main(argv)
+            except Restart as restart:
+                argv = list(restart.args)
+            except SystemExit as end:
+                return end.code
 
     # --- what a test looks at ---------------------------------------------------------------------------------------
 
@@ -699,6 +803,61 @@ class World:
         assert (path, arguments[0]) == ("/usr/bin/caramos-ota", "caramos-ota"), (path, arguments)
         self.apt.did.append(("restart", *arguments[1:]))
         raise Restart(*arguments[1:])
+
+    def _here(self, root: Path | str | None) -> Path:
+        """The made-up computer's root for a root that a module of caramos-ota names: "/" is this computer."""
+
+        return self.root if root is None or Path(root) == Path("/") else Path(root)
+
+    def _process(self, args: Any, *_rest: Any, **options: Any) -> subprocess.CompletedProcess:
+        """subprocess.run: caramos-ota-update runs in this process, what apt and dpkg answer comes from the model, and
+        dpkg --compare-versions is the real one."""
+
+        words = [str(word) for word in args] if not isinstance(args, (str, bytes)) else [str(args)]
+        if words[0] == UPDATER:
+            return self._updater(words)
+        if words[:2] == ["dpkg", "--compare-versions"]:
+            return _run(words, *_rest, **options)
+        if words[0] not in self.apt.PROGRAMS:
+            self._leak(f"the program {words}")
+        done = self.apt.run(words, capture=True, allow_fail=True, env=options.get("env"))
+        if options.get("check") and done.returncode:
+            raise subprocess.CalledProcessError(done.returncode, words, done.stdout, done.stderr)
+        return done
+
+    def _updater(self, words: list[str]) -> subprocess.CompletedProcess:
+        """caramos-ota-update with these arguments, in this process."""
+
+        try:
+            code = update_cli.main(words[1:])
+        except SystemExit as end:
+            code = end.code
+        return subprocess.CompletedProcess(words, code)
+
+    def _upgrade(self, language: str | None = None, *, environment_extra: dict[str, str] | None = None,
+                 progress: Any = None, guard: Any = None, offline: bool = False) -> tuple[int, str]:
+        """auto_update.run_upgrade: `caramos-ota --upgrade --yes --unattended`, in this process, with the environment it
+        gets; its exit code and output."""
+
+        argv = ["--upgrade", "--yes", "--unattended", *(["--offline"] if offline else [])]
+        output = io.StringIO()
+        with mock.patch.dict(os.environ, {**auto_update.UNATTENDED_ENV, **(environment_extra or {})}), \
+                contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            code = self._main(argv)
+        if progress is not None:
+            progress()
+        return code, output.getvalue()
+
+    def _write_version(self, version: str, *, dry_run: bool = False) -> list[Path]:
+        """version_metadata.write_version_metadata, for the one file of it that caramos-ota reads here."""
+
+        text = constants.RELEASE_FILE.read_text(encoding="utf-8")
+        new = re.sub(r'(?m)^VERSION=.*$', f'VERSION="{version}"', text)
+        if new == text:
+            return []
+        if not dry_run:
+            constants.RELEASE_FILE.write_text(new, encoding="utf-8")
+        return [constants.RELEASE_FILE]
 
     def _leak(self, what: str) -> Any:
         self.leaks.append(what)

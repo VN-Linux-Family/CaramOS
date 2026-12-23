@@ -1,5 +1,9 @@
 xfce4-caramos-plugin (2.21.0) UNRELEASED; urgency=medium
 
+  * Launcher: the icons of its home view are read in time before the first
+    opening after a login or a change of look, which is more than twice as
+    fast now. They were read before too, but in a way that GTK could not use
+    again, so the first opening read each of them once more.
   * caramos-launcher --use: the panel it restarts finds CaramOS's Xfce defaults in
     /usr/share/caramos/xfce too, in the order /etc/xdg/caramos-xfce,
     /usr/share/caramos/xfce, the rest (each only where it exists); machines
@@ -11,6 +15,9 @@ xfce4-caramos-plugin (2.21.0) UNRELEASED; urgency=medium
     old calculation was not recorded): the dates come out of a table for the
     lunar years 1800-2199, the same one as on Cinnamon. Every day before May
     2054 is as before. A day outside the table shows no lunar date.
+  * Control Center: when the screen changes size, the bar of a CaramOS Looks
+    look gets its strip again at the new width (session.py strip-width of
+    CaramOS Looks), a second after the last change.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 01:45:00 +0700
 

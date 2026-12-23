@@ -487,13 +487,13 @@ Docklike is CaramOS's own rebuild, so its package could say `true` itself. It is
 ### Task 10: Nothing forgotten: the coverage test and the record (stream Z, M)
 
 **Files:**
-- Create: `tests/data/coverage-2d.tsv` (the two blocks of "Coverage" below), `tests/test_coverage_2d.py`, `docs/caramos-1.7-packages/golden-allow-2d.txt`
+- Create: `tests/data/coverage-2d.tsv` (the two blocks of "Coverage" below), `tests/test_coverage_2d.py`, `docs/caramos-1.7-packages/{golden-allow-2d.txt,golden-allow-2d-xfce.txt}`
 - Create: `debian/caramos-settings-xfce.d/40-defaults.{depends,recommends}`
 - Modify: `debian/control` (one description), `README.md` (package), `docs/caramos-1.7-packages/{README.md,plan-phase-2.md,qa-runs/phase-2.md}`
 
 **Contents:**
 - `caramos-settings-xfce`: `Depends: xfce4-whiskermenu-plugin`; `Recommends: xfce4-docklike-plugin, xfce4-caramos-plugin` (they are only on the CaramOS PPA, so a `Depends` would break the dependency check of CI; 2e installs them by name, as `install_xfce_panel_plugins` does today). Its description in `debian/control` loses "file manager actions".
-- `golden-allow-2d.txt`: one rule per invisible line of "Golden differences", in the format of `tools/qa/README.md` (`<pattern on kind:key>  # <reason>`); 2e joins it with 2c's.
+- `golden-allow-2d.txt`: one rule per record of the invisible lines of "Golden differences", in the format of `tools/qa/README.md` (`<pattern on kind:key>  # <reason>`); 2e joins it with 2c's. `golden-allow-2d-xfce.txt` (23/12/2026): the rules that are true for the Xfce image alone; 2e joins it for Xfce only.
 - `takeover-paths.txt` lacks `/etc/skel/.local/share/locale` today; 2b's Task 6 adds it, and the `+` of the table goes then. *Done:* the list has it, the row has no `+` (Task 10).
 
 - [ ] **Step 1: Write the failing tests** (`test_coverage_2d.py`, on the real .debs):
@@ -502,6 +502,7 @@ Docklike is CaramOS's own rebuild, so its package could say `true` itself. It is
   - `test_rows_are_true`: `ship` and `moved`: the target is in the named .deb; `patch`: it is in that package's installed manifest; `hide`: the built postinst calls `caramos_hide` with it; `override`: the joined override has the key; `dconf`; `applet`: the `settings-override.json` has the key; `drop`: no CaramOS .deb has the path; `2c`: `caramos-settings-common`, `caramos-branding` or `caramos-artwork` ships it.
   - `test_nothing_unexplained`: every file of the two .debs is the target of a row, below one, or in this list: `usr/share/doc`, `usr/share/lintian`, `usr/share/caramos/{patches,originals}`, `usr/share/locale/*/LC_MESSAGES/` with a name of Task 5's `sources.json`, `etc/skel/.local/share/locale/vi/LC_MESSAGES/` with one that has `"skel": ["vi"]` there, `usr/share/cinnamon/applets/*@cinnamon.org/settings-override.json`.
   - `test_replaced_paths_are_leftovers`: every row `moved`, `drop`, `override`, `dconf` or `applet` whose old path exists on a 1.5.4 ISO is in Task 12's lists, or a package ships that path, or the row says why it stays.
+  - From the review (23/12/2026): `test_every_path_of_1_5_4_has_a_row`, because `takeover-paths.txt` names some folders only; `test_folder_rows_name_every_file`: each old file below a folder of a `/**` row is in the package too, or in the test's list with its reason; `test_golden_rules_hide_no_file_that_stays` and the samples of `test_golden_allow_file_is_valid`: no rule of the golden lists is wide enough to hide a loss.
 - [ ] **Step 2: Run and see them fail. Step 3: Add** the table and the lines. A row that turns out false is corrected here and in the plan, with the reason in the PR.
 - [ ] **Step 4: Run** `make -C packages/caramos-desktop test`, `make lp-build`, `desktop-piuparts` for both editions.
 - [ ] **Step 5: Record** in `qa-runs/phase-2.md`, section "2d": TC-MS-07..10 (CI links), TC-CIN-01 (the first daily run on the patch files), the CI parts of TC-DEF-01, 02, 06 and TC-CIN-05; and for 2e, the VM parts: TC-DEF-01, 02, 05, 06, TC-CIN-02..05, that `cinnamon2d` starts with the three entries that are new for it, the tray at 18 px and the badges. README status, `plan-phase-2.md` (2d done).
@@ -563,7 +564,7 @@ One path per line, as B-LEFT says; `{a,b}` and ranges are written out in the fil
 
 ## Coverage
 
-Two blocks, tab-separated, copied by Task 10 into `tests/data/coverage-2d.tsv`. `**` stands for everything below a folder; `{a,b}` for either. `+` marks a path that `takeover-paths.txt` lacks today.
+Two blocks, tab-separated, copied by Task 10 into `tests/data/coverage-2d.tsv`; a test compares the two copies. Nothing tests the third column of the second block, it is for people: a change of a default there needs somebody's look. `**` stands for everything below a folder; `{a,b}` for either. `+` marks a path that `takeover-paths.txt` lacks today.
 
 `AREA` = `^/etc/(X11/Xsession\.d/61|dconf/db/local\.d/(01|02|03|90)|skel/\.(config/(autostart|cinnamon)|local/share/locale)|xdg/(autostart/caramos-theme|caramos-xfce|xdg-cinnamon|xfce4))|^/usr/(bin/caramos-theme-apply|lib/linuxmint/mintreport|local/share/applications/thunar|share/(cinnamon|gnome-background-properties|gvfs|linuxmint/mintreport|nemo/actions/change-background|xfce4))`
 
@@ -583,6 +584,7 @@ Two blocks, tab-separated, copied by Task 10 into `tests/data/coverage-2d.tsv`. 
 /etc/skel/.local/share/locale/**	moved	/usr/share/locale/vi/LC_MESSAGES/caramos-cinnamenu.mo	5
 /etc/xdg/autostart/caramos-theme.desktop	drop	the override has its values	6
 /usr/bin/caramos-theme-apply	drop	the override has its values	6
+# But caramos-ota's menus/applications-merged/caramos-order.menu, the order of the Whisker menu's groups: it stays there.
 /etc/xdg/caramos-xfce/**	moved	/usr/share/caramos/xfce	7
 /etc/xdg/xdg-cinnamon/**	ship	/etc/xdg/xdg-cinnamon/autostart	6
 /etc/xdg/xdg-cinnamon2d/**	ship	/etc/xdg/xdg-cinnamon2d/autostart	6
@@ -593,10 +595,11 @@ Two blocks, tab-separated, copied by Task 10 into `tests/data/coverage-2d.tsv`. 
 /usr/share/cinnamon-background-properties/caramos.xml	ship	/usr/share/cinnamon-background-properties/caramos.xml	3
 /usr/share/cinnamon-background-properties/linuxmint.xml	hide	/usr/share/cinnamon-background-properties/linuxmint.xml	3
 /usr/share/{cinnamon,gnome}-background-properties/linuxmint-wallpapers.xml	drop	Mint's own, unchanged on both ISOs	3
+# But not the files that 6.6 has no use for: the folders for older versions, po, the search engines' logos, icon.svg.
 /usr/share/cinnamon/applets/Cinnamenu@json/**	ship	/usr/share/cinnamon/applets/Cinnamenu@json	5
 /usr/share/cinnamon/applets/weather@mockturtl/**	ship	/usr/share/cinnamon/applets/weather@mockturtl	5
 /usr/share/cinnamon/extensions/blur-overview@nailfarmer.nailfarmer.com/**	ship	/usr/share/cinnamon/extensions/blur-overview@nailfarmer.nailfarmer.com	5
-/usr/share/cinnamon/extensions/{cinnamon-dynamic-wallpaper@TobiZog,Watermark@germanfr}	drop	decision 1; the second was on no image	5
+/usr/share/cinnamon/extensions/{cinnamon-dynamic-wallpaper@TobiZog,Watermark@germanfr}/**	drop	decision 1; the second was on no image	5
 /usr/share/cinnamon/applets/calendar@cinnamon.org/{applet,calendar}.js	patch	same path	3
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js	patch	same path	3
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json	applet	grouped-window-list@cinnamon.org pinned-apps	6
@@ -708,7 +711,7 @@ It prints no `path:` line, `89 paths, 42 migrations`, `missing: [] extra: [] twi
 
 ## Golden differences
 
-What differs on the new ISO from an ISO built from `main` the old way (TC-ISO-04). **Bold** lines can be seen by a person and go to the owner with 2e's list; the others are for `golden-allow-2d.txt`.
+What differs on the new ISO from an ISO built from `main` the old way (TC-ISO-04). **Bold** lines can be seen by a person and go to the owner with 2e's list; the others are for `golden-allow-2d.txt`, and those that are true for the Xfce image alone for `golden-allow-2d-xfce.txt` (23/12/2026: a rule meant for Xfce would hide a loss on Cinnamon).
 
 1. **Cinnamon: tray icons 18 px instead of 16.** Machines in use have 18 px since their first Cinnamon update; one that never had an update changes at the handover.
 2. **Cinnamon: the taskbar shows the number of windows and a mark for notifications on an app's icon,** and the window list's settings have Mint's full set of options. The same as on machines in use after a Cinnamon update; on one that never had an update, existing accounts get them at the handover.
@@ -719,9 +722,9 @@ What differs on the new ISO from an ISO built from `main` the old way (TC-ISO-04
 7. **Start menu: beside the web search result, and beside its suggestions, is a magnifier in the text colour** and no longer Google's logo, or the logo of the engine that somebody chose. The search is the same. Baidu, Yandex, AOL and an address of one's own had a black magnifier before, hard to see on the dark theme.
 8. A new home has three links in `~/.local/share/locale` instead of 131 files (2.4 MB). They are the Vietnamese catalogs, so a new account in another language sees three things in English that it had in its language: the About window of the Start menu, of Weather and of Blur Overview, the names of the shortcuts of the first two in the keyboard settings, and Weather's name in "Remove '…'". The menu and all windows of the applets are in its language. It has no `~/.config/cinnamon/spices/sound@cinnamon.org`, no `~/.config/autostart/flameshot.desktop` and no `~/.config/caramos-theme-applied`; its dconf does not hold copies of the theme and wallpaper defaults, so a later CaramOS default reaches it.
 9. `/etc/dconf/db/local.d/00`–`03`, `/usr/bin/caramos-theme-apply` and `/etc/xdg/autostart/caramos-theme.desktop` are gone, `local.d/01-caramos-shortcuts` is there; the values come from the gschema override. The keys under `/org/cinnamon/applets/grouped-window-list` are gone; nothing read them.
-10. `/etc/xdg/caramos-xfce` and `61caramos-xfce` → `/usr/share/caramos/xfce` and `62caramos-xfce-defaults`; `thunar.desktop` moves to `/usr/share/xfce4/applications`. The Xfce image no longer has Cinnamon's login entries and a stray Cinnamon file.
-11. `dpkg-divert --list`: nine more entries on Cinnamon, four on Xfce that were `LOCAL`, two for mintreport; `*.real` and `*.distrib` files next to them; `cinnamon-common`, `nemo-data` and `xfce4-panel` files are no longer "modified" for `dpkg --verify`.
-12. Cinnamenu without its `4.0` and `po` folders, its `icon.svg` and the logos (7), Weather without `3.0` and `po`; two old backup files next to Mint's applets gone.
+10. `/etc/xdg/caramos-xfce` and `61caramos-xfce` → `/usr/share/caramos/xfce` and `62caramos-xfce-defaults`; `thunar.desktop` moves to `/usr/share/xfce4/applications`. The folder `/etc/xdg/caramos-xfce` stays on both editions, with caramos-ota's order of the Whisker menu's groups. The Xfce image no longer has Cinnamon's login entries and a stray Cinnamon file. On Cinnamon two login entries change in one line: Bluetooth's and the calendar reminder's start 2c's wrappers in `/usr/libexec/caramos`.
+11. `dpkg-divert --list`: nine more entries on Cinnamon, four on Xfce that were `LOCAL`, two for mintreport; `*.real` and `*.distrib` files next to them; `cinnamon-common`, `nemo-data` and `xfce4-panel` files are no longer "modified" for `dpkg --verify`. New under `/usr/share/caramos`: `patches`, `originals` and Task 6's user step. `calendar.js` has other lunar lines than the 1.6.0 image (`0364260d…` → `35e8fbac…`), counted anew from the astronomy: the same days until 6 May 2054. Docklike's file says "inside the panel" again, which the 1.6.0 image had lost and computers in use have.
+12. Cinnamenu without its `4.0` and `po` folders, its `icon.svg` and the logos (7), Weather without `3.0` and `po`, Blur Overview without `po` and its `LICENSE` (in the package's copyright file now); two old backup files next to Mint's applets gone. Two files of Cinnamenu look for their texts in `/usr/share/locale`, and Blur Overview's `icon.png` carries the time of the build, with the same picture.
 
 ## Decisions taken in this plan
 

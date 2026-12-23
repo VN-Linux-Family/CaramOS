@@ -1,2 +1,3 @@
-# The Start menu of the panel's layout (plugin 1). Ubuntu's own package, on every Mint Xfce system.
+# The Start menu of the panel's layout (plugin 1). Ubuntu's own package, which mint-meta-xfce needs; where somebody removed
+# it, the handover brings it back (design 4.5).
 xfce4-whiskermenu-plugin

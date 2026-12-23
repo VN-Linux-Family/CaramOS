@@ -239,7 +239,7 @@ Mỗi PR chạy `pr-checks.yml` trên commit đầu của PR; PR nào đụng t�
 | 8. Plugin chạy trong panel Xfce | #364 | `3a152b9d` | `7270160f` | [51145388357](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51145388357), piuparts [51145388685](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51145388685), sweeps [51145388341](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51145388341) | 13/13 |
 | 9. `caramos-launcher` tìm thư mục mới | #322 | `8f3679df` | `ae4383e4` | [50980115717](https://github.com/VN-Linux-Family/CaramOS/actions/runs/50980115717) | 11/11 |
 | 11. Những gì 1.6.0 thêm | #393 | `9061a5a5` | `cc1e193b` | [51229599903](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51229599903), piuparts [51229599807](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51229599807), bảng [51229599780](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51229599780) | 13/13 |
-| 12. Danh sách tệp cũ được xóa | #353 | `aee8c059` | `e0bc4fd2` | [51105803933](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105803933), piuparts [51105804077](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105804077), bảng [51105804076](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105804076) | 13/13 |
+| 12. Danh sách tệp cũ được xóa | #353 | `aee8c059` | `e0bc4fd2` | [51105804076](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105804076), piuparts [51105804077](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105804077), bảng [51105803933](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105803933) | 13/13 |
 
 Việc 10 là PR này. Link của nó điền khi PR có kết quả.
 
@@ -256,7 +256,7 @@ Từng test case và test chứng minh nó. Job `desktop-scripts` của `pr-chec
 | TC-DEF-02, phần CI | 2c Task 8, #375 | `test_defaults.py` (mục `:X-Cinnamon` và `:XFCE`), `test_xfce_defaults.py` | |
 | TC-DEF-06, phần CI | #375, #393 | `test_xfce_defaults.py`: thứ tự `XDG_CONFIG_DIRS` khi có và không có `/etc/xdg/caramos-xfce`, file quản trị viên đã sửa vẫn thắng | |
 | TC-CIN-05, phần CI | #339 | `test_spices.py`: không tải gì lúc dựng, gói chỉ thêm hai `settings-override.json` vào thư mục applet của Mint, ba link tiếng Việt trong `/etc/skel` | |
-| Đối chiếu đủ | PR này | `test_coverage_2d.py`: mỗi đường dẫn của 2d trong `takeover-paths.txt` có đúng một dòng, mỗi migration ghi vào tài khoản (44) có một dòng, mỗi dòng đúng với gói đã dựng, mỗi file của hai gói có dòng, file cũ trên ISO 1.5.4 nằm trong danh sách xóa hoặc có lý do ở lại | |
+| Đối chiếu đủ | PR này | `test_coverage_2d.py`: mỗi đường dẫn của 2d trong `takeover-paths.txt` có đúng một dòng, mỗi migration ghi vào tài khoản (44) có một dòng, mỗi dòng đúng với gói đã dựng, mỗi file của hai gói có dòng, file cũ trên ISO 1.5.4 có dòng, và nằm trong danh sách xóa hoặc có lý do ở lại; không luật nào của hai file `golden-allow-2d*.txt` rộng tới mức che mất một file bị thiếu | |
 
 ### Lần chạy hằng ngày trên file vá (TC-CIN-01)
 
@@ -269,7 +269,7 @@ Từng test case và test chứng minh nó. Job `desktop-scripts` của `pr-chec
 - **Phiên `cinnamon2d`** khởi động có đủ ba mục tự khởi động mới với nó (`org.gnome.Evolution-alarm-notify`, `mintupdate`, `print-applet`: chúng giấu biểu tượng Update Manager và hàng đợi in khỏi khay, và nhắc lịch chỉ chạy khi có sự kiện đầu tiên).
 - **Dải tối dưới Docklike và Whisker** (C1 của bài duyệt việc 8, `customize/engine.py`): ai đó nhìn trên VM.
 - **Cài plugin Xfce:** `caramos-settings-xfce` chỉ `Recommends` `xfce4-docklike-plugin` và `xfce4-caramos-plugin` (hai gói này chỉ có trên PPA CaramOS). Bản dựng ISO cài chúng theo tên, như `install_xfce_panel_plugins` hôm nay.
-- **`golden-allow-2d.txt`:** 2e gộp với `golden-allow-2c.txt` khi so ISO mới với ISO dựng theo cách cũ (TC-ISO-04). Các dòng in đậm của "Golden differences" trong kế hoạch 2d không nằm trong file này: chúng đi cùng danh sách 2e gửi anh.
+- **`golden-allow-2d.txt`:** 2e gộp với `golden-allow-2c.txt` khi so ISO mới với ISO dựng theo cách cũ (TC-ISO-04). Các dòng in đậm của "Golden differences" trong kế hoạch 2d không nằm trong file này: chúng đi cùng danh sách 2e gửi anh, và các file của chúng ghi thành chú thích ở cuối file. `golden-allow-2d-xfce.txt` chỉ gộp thêm khi so hai ISO Xfce: thứ chỉ ISO Xfce bỏ đi mà mất trên Cinnamon là lỗi. Hình nền, giao diện và bộ icon phải xem bằng mắt trên ảnh chụp, vì khóa dconf của chúng nằm trong danh sách được phép khác.
 - **Cho 4b:** mức sàn của Cinnamon trong `accounts.json` của máy 1.x phải là 0 (ví dụ trong S7 của kế hoạch 2b ghi 4).
 
 ## 2e: ISO dựng từ gói

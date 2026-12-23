@@ -6,6 +6,7 @@
 # the target), hide (diverts it away), override (a key of the joined gschema override), dconf (a keyfile of the system
 # dconf database), applet (a key of an applet's settings-override.json), drop (no package has it), 2c (a package of
 # phase 2c ships it).
+# No test reads the third column of the second block: it is for people, and right only as long as somebody looks.
 
 # path	how	target or key in 1.7	task
 /etc/X11/Xsession.d/61caramos-xfce	moved	/etc/X11/Xsession.d/62caramos-xfce-defaults	7
@@ -22,6 +23,7 @@
 /etc/skel/.local/share/locale/**	moved	/usr/share/locale/vi/LC_MESSAGES/caramos-cinnamenu.mo	5
 /etc/xdg/autostart/caramos-theme.desktop	drop	the override has its values	6
 /usr/bin/caramos-theme-apply	drop	the override has its values	6
+# But caramos-ota's menus/applications-merged/caramos-order.menu, the order of the Whisker menu's groups: it stays there.
 /etc/xdg/caramos-xfce/**	moved	/usr/share/caramos/xfce	7
 /etc/xdg/xdg-cinnamon/**	ship	/etc/xdg/xdg-cinnamon/autostart	6
 /etc/xdg/xdg-cinnamon2d/**	ship	/etc/xdg/xdg-cinnamon2d/autostart	6
@@ -32,10 +34,11 @@
 /usr/share/cinnamon-background-properties/caramos.xml	ship	/usr/share/cinnamon-background-properties/caramos.xml	3
 /usr/share/cinnamon-background-properties/linuxmint.xml	hide	/usr/share/cinnamon-background-properties/linuxmint.xml	3
 /usr/share/{cinnamon,gnome}-background-properties/linuxmint-wallpapers.xml	drop	Mint's own, unchanged on both ISOs	3
+# But not the files that 6.6 has no use for: the folders for older versions, po, the search engines' logos, icon.svg.
 /usr/share/cinnamon/applets/Cinnamenu@json/**	ship	/usr/share/cinnamon/applets/Cinnamenu@json	5
 /usr/share/cinnamon/applets/weather@mockturtl/**	ship	/usr/share/cinnamon/applets/weather@mockturtl	5
 /usr/share/cinnamon/extensions/blur-overview@nailfarmer.nailfarmer.com/**	ship	/usr/share/cinnamon/extensions/blur-overview@nailfarmer.nailfarmer.com	5
-/usr/share/cinnamon/extensions/{cinnamon-dynamic-wallpaper@TobiZog,Watermark@germanfr}	drop	decision 1; the second was on no image	5
+/usr/share/cinnamon/extensions/{cinnamon-dynamic-wallpaper@TobiZog,Watermark@germanfr}/**	drop	decision 1; the second was on no image	5
 /usr/share/cinnamon/applets/calendar@cinnamon.org/{applet,calendar}.js	patch	same path	3
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js	patch	same path	3
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json	applet	grouped-window-list@cinnamon.org pinned-apps	6

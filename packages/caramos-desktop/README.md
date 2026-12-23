@@ -180,9 +180,10 @@ calls made from those lines, `# lib/<name>.sh` above the functions of a library.
 
 ### What a package needs from caramos-ota or caramos-artwork
 
-A package that uses something new of caramos-ota or `caramos-artwork` raises its floor to the version that brings it,
-for example `caramos-ota (>= 1.7.0.1~)`. The PPA gets `caramos-desktop` before caramos-ota, hours apart, and a person
-with `apt` then gets it first; with the floor the six packages wait for caramos-ota.
+The floor on caramos-ota is the release of the package itself, `caramos-ota (>= ${source:Upstream-Version}~)` in
+`debian/control`, so nobody has to raise it. The PPA gets `caramos-desktop` before caramos-ota, hours apart, and a person
+with `apt` would get it first; with the floor the six packages wait for their caramos-ota. A package that uses something
+new of `caramos-artwork` raises that floor by hand, to the version that brings it.
 
 **The same floor goes into `caramos-settings-common`**, which all the others need at their own version. With the floor
 in `caramos-branding` alone, `apt-get dist-upgrade` takes the new `caramos-settings-common` and removes
@@ -256,7 +257,7 @@ strace the traced tests are skipped, except in CI (`CI` set), where they fail. T
 on every pull request.
 
 `caramos-settings-common`'s postinst seeds the migration ledger with caramos-ota's `caramos-package-helper`
-(design 4.1.2), so the packages depend on `caramos-ota (>= 1.7.0~)`, and `test` unpacks a caramos-ota `.deb` into
+(design 4.1.2), so the packages depend on caramos-ota, of their own release or newer, and `test` unpacks a caramos-ota `.deb` into
 the fake root first (`dpkg-deb -x`: caramos-ota's own maintainer scripts never run there). `test` builds that `.deb`
 in the same stamped copy, without its tests, into `dist/ota/`, so it needs caramos-ota's build dependencies too
 (`gettext`, `python3`). To use another one, set `CARAMOS_OTA_DEB` to its absolute path, outside `dist/`. The tests

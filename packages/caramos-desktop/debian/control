@@ -14,7 +14,7 @@ Depends: ${misc:Depends},
  caramos-settings-common (= ${binary:Version}),
  caramos-settings-cinnamon (= ${binary:Version}),
  caramos-branding (= ${binary:Version}),
- caramos-ota (>= 1.7.0~),
+ caramos-ota (>= ${source:Upstream-Version}~),
  fcitx5,
  fcitx5-lotus,
  ${caramos:Depends}
@@ -33,7 +33,7 @@ Depends: ${misc:Depends},
  caramos-settings-common (= ${binary:Version}),
  caramos-settings-xfce (= ${binary:Version}),
  caramos-branding (= ${binary:Version}),
- caramos-ota (>= 1.7.0~),
+ caramos-ota (>= ${source:Upstream-Version}~),
  fcitx5,
  fcitx5-lotus,
  ${caramos:Depends}
@@ -47,7 +47,7 @@ Description: CaramOS Xfce desktop (metapackage)
 Package: caramos-settings-common
 Architecture: all
 Depends: ${misc:Depends},
- caramos-ota (>= 1.7.0~),
+ caramos-ota (>= ${source:Upstream-Version}~),
  python3,
  dconf-cli,
  ${caramos:Depends}
@@ -82,7 +82,7 @@ Package: caramos-branding
 Architecture: all
 Depends: ${misc:Depends},
  caramos-settings-common (= ${binary:Version}),
- caramos-ota (>= 1.7.0~),
+ caramos-ota (>= ${source:Upstream-Version}~),
  ${caramos:Depends}
 Recommends: ${caramos:Recommends}
 Description: CaramOS name, logos and artwork

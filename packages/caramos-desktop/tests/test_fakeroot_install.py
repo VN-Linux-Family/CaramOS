@@ -31,8 +31,9 @@ BINARIES = {
     ),
     "Xfce": ("caramos-branding", "caramos-desktop-xfce", "caramos-settings-common", "caramos-settings-xfce"),
 }
-# The floor of design 4.8: caramos-ota with the seed helper (H_seed), ending in ~ so that test builds reach it too.
-FLOOR = "caramos-ota (>= 1.7.0~)"
+# The floor: caramos-ota of the same release, so that nobody has to remember to raise it. It ends in ~ (design 4.8), so
+# that a test build reaches it too.
+FLOOR = "caramos-ota (>= {upstream}~)"
 FLOORED = ("caramos-desktop-cinnamon", "caramos-desktop-xfce", "caramos-settings-common", "caramos-branding")
 # What caramos-settings-common's postinst leaves when it seeds (caramos-package-helper seed): caramos-ota's files, not
 # the package's, so a purge keeps them.
@@ -151,7 +152,10 @@ class FloorTests(unittest.TestCase):
     def test_pkg06_floor(self) -> None:
         for package in FLOORED:
             with self.subTest(package=package):
-                self.assertIn(FLOOR, depends(self.debs[package]).split(", "))
+                upstream = self.debs[package].name.split("_")[1].rpartition("-")[0]
+                self.assertIn(FLOOR.format(upstream=upstream), depends(self.debs[package]).split(", "))
+        self.assertTrue(dpkg_ge("1.7.0.1~test1-0caramos1", "1.7.0.1~test1~"))
+        self.assertFalse(dpkg_ge("1.7.0-0caramos1", "1.7.0.1~"))
         self.assertTrue(dpkg_ge("1.7.0~test1", "1.7.0~"))
         self.assertTrue(dpkg_ge("1.7.0~test0", "1.7.0~"))
         self.assertFalse(dpkg_ge("1.6.9-0caramos1", "1.7.0~"))

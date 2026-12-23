@@ -96,7 +96,8 @@ class OrderTests(unittest.TestCase):
         caramos-artwork, without which the default icons, font, pointer and theme would be names of nothing."""
         depends = field(by_name()["caramos-branding"], "Depends").split(", ")
         version = field(by_name()["caramos-branding"], "Version")
-        expected = {f"caramos-settings-common (= {version})", "caramos-ota (>= 1.7.0~)", "caramos-artwork (>= 0.1)"}
+        expected = {f"caramos-settings-common (= {version})", "caramos-artwork (>= 0.1)",
+                    f"caramos-ota (>= {version.rpartition('-')[0]}~)"}
         self.assertEqual(expected - set(depends), set())
 
 

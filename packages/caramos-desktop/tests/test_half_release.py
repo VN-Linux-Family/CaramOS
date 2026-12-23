@@ -240,10 +240,11 @@ class HalfReleaseTests(unittest.TestCase):
 
     @staticmethod
     def taken(machine: str, steps: int) -> dict[str, str]:
-        """The packages of the computer that release 2's first `steps` steps have brought to the PPA."""
+        """The packages of the computer that release 2's first `steps` steps let in: the set needs caramos-ota of its own
+        release, which comes last."""
 
-        return {name: number for name, number in release_of(2).items()
-                if name in INSTALLED[machine] and step_of(name) <= steps}
+        return {name: number for name, number in release_of(2).items() if name in INSTALLED[machine]
+                and (COMPLETE if name in SIX else step_of(name)) <= steps}
 
     # --- release 2 arrives ---------------------------------------------------------------------------------------
 
@@ -263,8 +264,8 @@ class HalfReleaseTests(unittest.TestCase):
                     self.world.remove(root)
 
     def test_every_prefix_for_a_person_with_apt(self) -> None:
-        """apt takes what is there. The set comes with its upload, before caramos-ota: whole; the daily check that
-        finds caramos-ota 2 then brings the rest. OLD gets no new package, FRESH stays."""
+        """apt takes what is there. The set is on the PPA before caramos-ota 2 and waits for it, whole; the daily check
+        that finds caramos-ota 2 then brings the rest. OLD gets no new package, FRESH stays."""
 
         for steps in PREFIXES:
             for machine in MACHINES:
@@ -282,25 +283,24 @@ class HalfReleaseTests(unittest.TestCase):
         """One package of the set needs something new from Ubuntu. `apt-get upgrade` installs nothing new, so it keeps
         that package back, and with it the whole set; `dist-upgrade` and the daily check bring both."""
 
-        self.world.publish(WITH_DESKTOP, needs={COMMON: NEW_DEPENDENCY})
-        whole = {**self.taken(BUILT, WITH_DESKTOP), NEW_DEPENDENCY: "99"}
-        without_set = self.taken(BUILT, WITH_DESKTOP - 1)
+        self.world.publish(COMPLETE, needs={COMMON: NEW_DEPENDENCY})
+        whole = {**self.taken(BUILT, COMPLETE), NEW_DEPENDENCY: "99"}
+        without_set = {name: number for name, number in whole.items() if name not in (*SET, NEW_DEPENDENCY)}
         for command, changed in (("upgrade", without_set), ("dist-upgrade", whole)):
             with self.subTest(command=command):
                 self.assert_updated(command, BUILT, changed)
-        self.world.publish(COMPLETE, needs={COMMON: NEW_DEPENDENCY})
-        self.assert_updated(DAILY, BUILT, {**self.taken(BUILT, COMPLETE), NEW_DEPENDENCY: "99"})
+        self.assert_updated(DAILY, BUILT, whole)
 
     # --- something is missing --------------------------------------------------------------------------------------
 
     def test_a_floor_that_is_not_there_holds_the_set(self) -> None:
-        """caramos-branding uses something new of caramos-ota 2 or caramos-artwork 2, so its floor is raised, and that
-        of caramos-settings-common with it (FloorTests); the PPA does not have that package. The set waits, whoever
-        asks, and goes in when it is there."""
+        """The set needs caramos-ota 2, by itself; caramos-branding also uses something new of caramos-artwork 2, so its
+        floor is raised, and that of caramos-settings-common with it (FloorTests). The PPA does not have that package.
+        The set waits, whoever asks, and goes in when it is there."""
 
         new = release_of(2)
-        for missing, floor in ((OTA, f"{OTA} (>= 1.7.0.2~)"), (ARTWORK, f"{ARTWORK} (>= {artwork_version(2)})")):
-            needs = {BRANDING: floor, COMMON: floor}
+        for missing, floor in ((OTA, ""), (ARTWORK, f"{ARTWORK} (>= {artwork_version(2)})")):
+            needs = {BRANDING: floor, COMMON: floor} if floor else {}
             there = {name: new[name] for name in INSTALLED[BUILT] if name not in (*SET, missing)}
             for way in WAYS:
                 with self.subTest(missing=missing, way=way):
@@ -457,7 +457,7 @@ class HalfReleaseTests(unittest.TestCase):
         world.publish(WITH_DESKTOP)
         add("not updated", BUILT, self.computer(BUILT))
         self.assert_updated("upgrade", BUILT, self.taken(BUILT, WITH_DESKTOP),
-                            add("the set by hand, caramos-ota 1", BUILT, self.computer(BUILT)))
+                            add("by hand, before caramos-ota 2", BUILT, self.computer(BUILT)))
         world.publish(COMPLETE)
         for machine in (OLD, BUILT):
             self.assert_updated(DAILY, machine, self.taken(machine, COMPLETE),
@@ -494,32 +494,23 @@ class HalfReleaseTests(unittest.TestCase):
                 self.assert_updated(
                     DAILY, engine, {name: release_of(3)[name] for name in INSTALLED[machine]}, root)
 
-    # --- a power cut between two uploads ---------------------------------------------------------------------------
+    # --- a power cut while a person updates ---------------------------------------------------------------------------
 
     def test_a_cut_in_the_middle_then_the_next_check(self) -> None:
-        """The set is on the PPA, caramos-ota 2 is not yet; the power goes off while a person's `apt-get upgrade`
-        unpacks the set. The caramos-ota that is there may not go above its list: a check in this state brings the set
-        to one version when only the package that was cut is missing, else it changes nothing and says so. The first
-        check that finds caramos-ota 2 brings all of release 2. A person does not have to wait for it: the two commands
-        that apt asks for, `dpkg --configure -a` and `apt-get --fix-broken install`, finish the set at once."""
+        """The power goes off while a person's `apt-get upgrade` unpacks the set. The set needs caramos-ota 2, so that
+        one is on the computer by then or in the same run: the next check brings all of release 2. A person does not
+        have to wait for it: the two commands that apt asks for, `dpkg --configure -a` and `apt-get --fix-broken
+        install`, finish the set at once."""
 
         world = self.world
         for name in SET:
             with self.subTest(cut_in=name):
-                world.publish(WITH_DESKTOP, kill=name)
+                world.publish(COMPLETE, kill=name)
                 root = self.computer(BUILT)
                 before = root.states()
-                cut = self.cut(BUILT, root, name, ("upgrade",))
+                self.cut(BUILT, root, name, ("upgrade",))
                 by_hand = root.copy(root.base.parent / f"{root.base.name}-by-hand")
                 self.addCleanup(world.remove, by_hand)
-                text = self.daily_check(BUILT, root)
-                states = root.states()
-                if {package: states.get(package) for package in SET} == {package: cut[package] for package in SET}:
-                    self.assertEqual(set(before), set(states))
-                    self.assertIn("They go in with caramos-ota's next version", text)
-                else:
-                    self.assert_set_finished(root, before, text)
-                world.publish(COMPLETE, kill=name)
                 text = self.daily_check(BUILT, root)
                 self.assert_computer(root, before, self.taken(BUILT, COMPLETE), text)
 
@@ -529,12 +520,15 @@ class HalfReleaseTests(unittest.TestCase):
                 for computer in (root, by_hand):
                     world.remove(computer)
 
-    def assert_set_finished(self, root: AptRoot, before: dict[str, tuple[str, str]], text: str = "") -> None:
-        """The set at release 2 and the rest as before; caramos-artwork 2 when dpkg had unpacked it before the cut."""
+    def assert_set_finished(self, root: AptRoot, before: dict[str, tuple[str, str]]) -> None:
+        """The set and caramos-ota at release 2; every other package at release 2 when dpkg had unpacked it before the
+        cut, else as before."""
 
-        artwork = root.states()[ARTWORK][1]
-        self.assertIn(artwork, (artwork_version(1), artwork_version(2)))
-        self.assert_computer(root, before, {**{name: version(2) for name in SET}, ARTWORK: artwork}, text)
+        new, states = release_of(2), root.states()
+        others = {name: states[name][1] for name in INSTALLED[BUILT] if name not in (*SET, OTA)}
+        for name, number in others.items():
+            self.assertIn(number, (before[name][1], new[name]))
+        self.assert_computer(root, before, {**{name: version(2) for name in (*SET, OTA)}, **others})
 
 
 class FloorTests(unittest.TestCase):

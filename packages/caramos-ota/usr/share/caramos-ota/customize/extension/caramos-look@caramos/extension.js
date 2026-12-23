@@ -36,6 +36,8 @@
 const Clutter = imports.gi.Clutter;
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
+const GObject = imports.gi.GObject;
+const Gtk = imports.gi.Gtk;
 const St = imports.gi.St;
 const Main = imports.ui.main;
 const Meta = imports.gi.Meta;
@@ -84,6 +86,9 @@ let appletsId = 0;
 let iface = null;       // org.cinnamon.desktop.interface: its gtk-theme
 let gtkThemeId = 0;
 let framesTimer = 0;
+let gtkSettings = null;  // the GTK theme as Muffin's frames have it
+let gtkSettingsId = 0;
+let cornerTimers = [];
 let bare = null;  // {on, monitor(Id), createdId, monitorsId, barsIds, pruneId, windows: Map(window -> [ids]), xids}
 let removeApplet = null;  // appletManager.removeAppletFromPanels as Cinnamon has it, while it is wrapped
 let summary = null;     // {conf, monitor, monitorId, card, label, applet, menuId, trayId, seen, timer, idle, notif}
@@ -328,7 +333,7 @@ function trayUncap() {
 }
 
 // The GTK theme picked in Cài đặt > Giao diện over a look's window frame: the frame's copy of the theme
-// (<theme>-CaramOS-Looks-1 or -2, engine frames.py) is no longer used, the engine deletes it. Not while a look is being
+// (<theme>-CaramOS-Looks-<stamp>, engine frames.py) is no longer used, the engine deletes it. Not while a look is being
 // applied: the engine sets the theme itself then.
 function framesUnused() {
     framesTimer = 0;
@@ -342,7 +347,7 @@ function framesUnused() {
         const e = Gio.File.new_for_path(themes).enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
         let info;
         while ((info = e.next_file(null)) !== null)
-            if (/-CaramOS-Looks-[12]$|-caramos-frame-/.test(info.get_name())) any = true;
+            if (/-CaramOS-Looks-[0-9a-f]+$|-caramos-frame-/.test(info.get_name())) any = true;
         e.close(null);
     } catch (err) { /* no themes of the account's own */ }
     if (!any) return GLib.SOURCE_REMOVE;  // nothing to delete: no Python started
@@ -352,6 +357,38 @@ function framesUnused() {
         global.logError('caramos-look: ' + err);
     }
     return GLib.SOURCE_REMOVE;
+}
+
+// Muffin cuts a window's corners with a mask of its frame, and makes that mask only when the window's size changes: after
+// "Góc cửa sổ" (or another theme) the windows that are open kept the old corners until they were resized (computer
+// 23/12). Its handler of the surface's size-changed makes the mask again and does nothing else. The frames take the new
+// theme a moment after the setting: a mask made in the first 150 ms was the old one or cut a black corner, at 300 ms it
+// was right. The later two are for a slow computer.
+const CORNERS_AFTER = [300, 1000, 3000];  // ms
+
+function newCorners() {
+    for (const actor of global.get_window_actors()) {
+        if (!actor.meta_window || !actor.meta_window.decorated) continue;
+        for (const child of actor.get_children())
+            if (GObject.signal_lookup('size-changed', child.constructor.$gtype)) child.emit('size-changed');
+    }
+}
+
+function cornersStop() {
+    for (const id of cornerTimers) GLib.source_remove(id);
+    cornerTimers = [];
+}
+
+function cornersLater() {
+    cornersStop();
+    cornerTimers = CORNERS_AFTER.map(ms => {
+        const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+            cornerTimers = cornerTimers.filter(other => other !== id);
+            newCorners();
+            return GLib.SOURCE_REMOVE;
+        });
+        return id;
+    });
 }
 
 function summaryConf() {
@@ -879,6 +916,8 @@ function enable() {
         if (framesTimer) GLib.source_remove(framesTimer);
         framesTimer = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 2, framesUnused);
     });
+    gtkSettings = Gtk.Settings.get_default();
+    if (gtkSettings) gtkSettingsId = gtkSettings.connect('notify::gtk-theme-name', cornersLater);
     summaryEnable();
     bareEnable();
     sweepEnable();
@@ -911,6 +950,10 @@ function disable() {
     if (gtkThemeId) iface.disconnect(gtkThemeId);
     gtkThemeId = 0;
     iface = null;
+    if (gtkSettingsId) gtkSettings.disconnect(gtkSettingsId);
+    gtkSettingsId = 0;
+    gtkSettings = null;
+    cornersStop();
     unhookStart();
     for (const applet of imports.ui.appletManager.getRunningInstancesForUuid(START)) applet.actor.visible = true;
     if (monitor) {

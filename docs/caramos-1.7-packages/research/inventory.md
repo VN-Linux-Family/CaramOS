@@ -13,6 +13,12 @@ boot animation, which caramos-ota ships (section 7), and for the Looks code outs
 20261018120000 and the other panel migrations keep their text, but since 1.6.0 those migrations leave an account alone
 that chose a look of its own (`caramos_ota_update/look.py`); the counts and lists those rows change (219 -> 228 rows).
 
+Updated for main `cdba1d4f` (CaramOS 1.6.0.1, tag ota-1.6.0.1) on 23/12: no new migration and no new file in `config/`,
+so the counts stay (228 rows) and takeover-paths.txt too. caramos-ota ships one new session snippet,
+86caramos-clipboard-words, and the Vietnamese words of CopyQ's own list that it names
+(`/usr/share/caramos-ota/copyq/translations`, section 7). Everything else that main brought is in files of rows that are
+here already.
+
 Scope: everything that makes a CaramOS system differ from Linux Mint 22.3 (noble). 228 rows: 6 build-script rows, 25 hook rows (6 hooks), 110 migrations (99 timestamped + 11 v1_0_*), 20 overlay groups (312 files in includes.chroot + 16 in includes.chroot.xfce), 7 package-list rows, 13 PPA/own packages, 21 caramos-ota payload groups, 19 caramos-ota runtime-code rows, 7 maintainer-script/trigger rows. The App Center (submodule) is one row, insides not inventoried.
 
 ## Legend
@@ -296,7 +302,7 @@ Items marked BRK/CHG are the ones that differ on Mint 27 (resolute): os-release 
 | caramos-ota: systemd system units (check, auto-update, boot-update, system-update timers; canon-capt; dconf-update; boot-success; lab-veyon-check) | both | Daily check, auto and boot updates, background system updates | A+G | - | no | no | OK(i) | V |
 | caramos-ota: grub-common.service.d/caramos-boot-success.conf | both | Drop-in extending the grub-common unit (GRUB menu after a failed boot) | B+G | - | no | no | OK(i) | V |
 | caramos-ota: systemd user units (driver-check-hotplug, auto-update-notify path, reboot-notice path, notices timer, daily-wallpaper timer, templates timer, sound-level) | both | Per-session helpers; enabled for every user | G | - | no | no | OK(i) | V |
-| caramos-ota: etc/X11/Xsession.d (85 nemo-menu, 85 nemo-desktop-labels, 85 firefox-touch, 90 gtk4-renderer, 96 cinnamon-effects, 96 login-actions) | both | Session environment and login actions | C+G | - | yes (/etc) | no | OK(i) | V |
+| caramos-ota: etc/X11/Xsession.d (85 nemo-menu, 85 nemo-desktop-labels, 85 firefox-touch, 86 clipboard-words, 90 gtk4-renderer, 96 cinnamon-effects, 96 login-actions) | both | Session environment and login actions | C+G | - | yes (/etc) | no | OK(i) | V |
 | caramos-ota: etc/xdg/autostart (notifier, driver-check, lab-session, xfce-super-key, xfce-trusted-launchers) | both | Autostart entries | G | - | yes | no | OK(i) | V |
 | caramos-ota: etc/xdg/flameshot/flameshot.ini | both | System default: no startup message | C | - | yes | yes (user ini wins) | OK(i) | V |
 | caramos-ota: etc/xdg/menus/applications-merged/caramos.menu + desktop-directories/caramos.directory | both | CaramOS folder in both menus | A+C | - | yes | no | OK(i) | V |

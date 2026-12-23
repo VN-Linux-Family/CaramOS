@@ -21,7 +21,7 @@ else
 fi
 
 # CaramOS product version. `make release VERSION=x` stamps this value.
-CARAMOS_VERSION="1.6.0"
+CARAMOS_VERSION="1.6.0.1"
 CARAMOS_CODENAME="Official Release"
 
 # Tên ISO (OUTPUT_ISO) không đặt ở đây: name_output_iso (repack.sh) lấy theo phiên bản caramos-ota trong ảnh.

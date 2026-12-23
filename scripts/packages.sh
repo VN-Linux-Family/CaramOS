@@ -14,14 +14,16 @@ BUILD_RETRIES=/etc/apt/apt.conf.d/99caramos-build-retries
 # Ứng dụng có sẵn trên ISO Mint mà CaramOS không có; App Center cài lại được khi người dùng cần.
 MINT_APPS=('libreoffice*' thunderbird hexchat drawing hypnotix rhythmbox)
 
-# Các gói Mint đã có sẵn mà bản trong ISO Mint cũ hơn kho của Ubuntu (firefox: kho của Mint). Không gói nào của CaramOS đòi bản mới, nên không ghi
-# tên ra đây thì ISO mang chứng chỉ gốc của năm 2024 và curl thiếu bản vá bảo mật, tới khi người dùng cập nhật hệ thống lần
-# đầu. Thiếu tên nào thì `iso_image.py changes` báo, vì gói đó có phiên bản thấp hơn ISO trước.
+# Các gói Mint đã có sẵn mà bản trong ISO Mint cũ hơn kho của Ubuntu (firefox: kho của Mint). Không gói nào của CaramOS đòi
+# bản mới, nên không ghi tên ra đây thì ISO mang chứng chỉ gốc của năm 2024 và curl thiếu bản vá bảo mật, tới khi người dùng
+# cập nhật hệ thống lần đầu. Thiếu tên nào thì `iso_image.py changes` báo, vì gói đó có phiên bản thấp hơn ISO trước; riêng
+# firefox thì chỉ test_image_files.py báo, vì ISO 1.6.0 cũng mang bản cũ của Mint. Tám gói tiếng khác của Firefox trong ISO
+# Mint (de, en, es, fr, it, nl, pt, ru) tự lên cùng firefox, vì apt nâng mọi gói của cùng một gói nguồn.
 NEWER_THAN_MINT=(ca-certificates curl wget xz-utils liblzma5 file unzip fontconfig power-profiles-daemon firefox)
 
-# Trình cài đặt tải gói tiếng Việt của Firefox từ kho Mint, và Firefox chỉ nhận gói đúng số phiên bản của mình. Firefox trong
-# ISO Mint cũ hơn, nên máy cài mới có Firefox tiếng Anh tới lần cập nhật hệ thống đầu tiên. Cả hai vào ảnh cùng một lúc, và
-# Firefox trong phiên dùng thử cũng nói tiếng Việt.
+# Trình cài đặt tải gói tiếng Việt của Firefox từ kho Mint, và Firefox chỉ nhận gói cùng số phiên bản chính với mình (gói 162.0
+# cho 162.*). Firefox trong ISO Mint cũ hơn, nên máy cài mới có Firefox tiếng Anh tới lần cập nhật hệ thống đầu tiên. Cả hai
+# vào ảnh cùng một lúc: Firefox nói tiếng Việt từ lần mở đầu, ở phiên dùng thử tiếng Việt cũng vậy.
 FIREFOX_VIETNAMESE=firefox-locale-vi
 
 # chroot_apt <apt-get|apt-mark|dpkg> <tham số…>: đường duy nhất để đổi gói trong ảnh.

@@ -18,6 +18,7 @@
 packages:caramos-artwork  # new: wallpapers, themes, icons and fonts
 packages:caramos-branding  # new: the name of the system, the boot screen, the login screen
 packages:caramos-settings-common  # new: the settings of both editions
+packages:firefox-locale-vi  # new: Firefox speaks Vietnamese from the first start
 packages:grim  # gone: only recommended by a dependency; screenshots on Wayland
 packages:kwayland-data  # gone: only recommended by a dependency; Qt on Wayland
 packages:kwayland-integration  # gone: only recommended by a dependency; Qt on Wayland
@@ -34,6 +35,7 @@ packages:cabextract  # gone: a hook of the old build installed it for its own wo
 packages:libmspack0t64  # gone: a hook of the old build installed it for its own work
 manual:caramos-branding  # new, installed by name
 manual:caramos-settings-common  # new, installed by name
+manual:firefox-locale-vi  # new, installed by name
 manual:cabextract  # gone, see packages
 manual:copyq-plugins  # a CaramOS package recommends it, and the ISO's build installs those by name
 manual:earlyoom  # a CaramOS package recommends it, and the ISO's build installs those by name

@@ -417,7 +417,7 @@ class CustomizeTests(ScriptTests):
                              set(call.partition(" --only-upgrade ")[2].split()))
 
     def test_firefox_speaks_vietnamese(self) -> None:
-        # Firefox takes only a language pack of its own version: the newer Firefox first, then its pack.
+        # Firefox takes only a language pack with its own main version number: the newer Firefox first, then its pack.
         self.assertEqual(self.customize().returncode, 0)
         calls = self.calls()
         (newer,) = [index for index, call in enumerate(calls) if "--only-upgrade" in call]

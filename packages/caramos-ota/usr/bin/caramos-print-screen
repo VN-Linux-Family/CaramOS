@@ -29,7 +29,12 @@ import sys
 import time
 from pathlib import Path
 
-import gi
+# The picture is the screen's own pixels, so GDK must not scale here, whatever the desktop's setting. At 200 % it gives
+# the root window's size in real pixels and takes the size of the picture in its own units, twice as big: a 3840 x 2160
+# screen came out as 7680 x 4320, three quarters black. Read when GDK opens the display, so before it is imported.
+os.environ["GDK_SCALE"] = "1"
+
+import gi  # noqa: E402
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")

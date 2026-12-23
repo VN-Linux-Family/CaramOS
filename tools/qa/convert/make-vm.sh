@@ -458,6 +458,12 @@ cmd_reset() {
   check_memory
   check_alone "${domain}"
   act virsh -c "${VIRSH_URI}" snapshot-revert "${domain}" --snapshotname "${snap}" --running
+  # The machine wakes up at the time of the snapshot; apt refuses lists "from the future". The 1 leaves the check of
+  # caramos-ota alone (Linux Mint has none, and a conversion brings its own); 0 stops it, for a machine with CaramOS.
+  local user
+  user="$(user_of "${domain}")"
+  vm_common "${domain}" "${user}" vm_wait_ssh 90 || die "${domain} is back at ${snap}, but does not answer on ssh"
+  vm_common "${domain}" "${user}" vm_run after-revert.sh "$(date -u +%s)" "${VM_KEEP_OTA_TIMER:-1}"
 }
 
 cmd_delete() {

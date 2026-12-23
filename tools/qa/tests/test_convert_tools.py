@@ -90,6 +90,7 @@ class Stubs:
         # vm-common.sh beside vm-dev.sh: make-vm.sh calls vm_push and vm_wait_ssh of it.
         (self.bin / "vm-common.sh").write_text(
             'vm_push() { printf "vm_push %s\\nVM_DOMAIN=%s\\n" "$*" "$VM_DOMAIN" >> "$STUB_LOG"; }\n'
+            'vm_run() { printf "vm_run %s\\nVM_DOMAIN=%s\\n" "$*" "$VM_DOMAIN" >> "$STUB_LOG"; }\n'
             'vm_wait_ssh() { printf "vm_wait_ssh %s\\nVM_DOMAIN=%s\\n" "$*" "$VM_DOMAIN" >> "$STUB_LOG"; }\n'
         )
         self.dir = tmp / "store"
@@ -216,6 +217,14 @@ class OnlyOwnDomainsTest(unittest.TestCase):
         self.assertIn("caramconv-m220c", refused.stderr)
         nonsense = make_vm(self.stubs, "start", "m223c", **dict(one, CARAMCONV_MAX_RUNNING="many"))
         self.assertNotEqual(nonsense.returncode, 0)
+
+    def test_reset_puts_the_clock_right(self) -> None:
+        """A snapshot brings its own time back; days later apt would refuse lists from "the future"."""
+
+        result = make_vm(self.stubs, "reset", "m223c")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = self.stubs.log.read_text()
+        self.assertRegex(text, r"snapshot-revert caramconv-m223c(.|\n)*vm_wait_ssh(.|\n)*vm_run after-revert.sh \d{10} 1")
 
     def test_no_start_when_virsh_does_not_answer(self) -> None:
         result = make_vm(self.stubs, "start", "m223c", STUB_LIST_RC="1")
@@ -514,10 +523,44 @@ class DriveTest(unittest.TestCase):
         dialog = [self.E("password text", ""), self.E("push button", "Hủy"), self.E("push button", "Xác thực")]
         self.assertEqual(drive.next_action(dialog, state, True), ("password", dialog[0]))
         state.typed_password = True
-        self.assertEqual(drive.next_action(dialog, state, True), ("click", dialog[2]))
-        state.pressed_auth = True
+        # The password goes off with Return; Cinnamon never says that its button "Xác thực" can be pressed.
+        self.assertEqual(drive.next_action(dialog, state, True), ("wait", None))
         refusal = [self.E("label", "Máy này chưa chuyển được"), self.E("push button", "Details"), self.E("push button", "Close")]
         self.assertEqual(drive.next_action(refusal, state, True), ("done", None))
+
+    # Captain's window as Mint 22.3 shows it to AT-SPI (first run, 23/12/2026).
+    def captain(self, *content, sensitive: bool = True) -> list:
+        title = [self.E("push button", n, sensitive=sensitive, window_button=True) for n in ("Minimize", "Maximize", "Close")]
+        return [self.E("frame", "caramos-convert", sensitive=sensitive), *title, *content]
+
+    def test_captain_from_the_first_page_to_its_end(self) -> None:
+        state = drive.State()
+        install = self.E("push button", "Install Package")
+        self.assertEqual(drive.next_action(self.captain(install), state, True), ("click", install))
+        state.clicked_install = state.typed_password = True
+        grey = self.E("push button", "Install Package", sensitive=False)
+        # Between the click and the password window, and while it works: the title bar's Close is not the end.
+        self.assertEqual(drive.next_action(self.captain(grey), state, True), ("wait", None))
+        busy = [self.E("dialog", "Đang cài đặt tập tin"), self.E("progress bar", ""), self.E("push button", "Cancel")]
+        self.assertEqual(drive.next_action(self.captain(grey, sensitive=False) + busy, state, True), ("wait", None))
+        # Its last page has no button of its own.
+        success = self.captain(self.E("label", "The installation was successful"))
+        self.assertEqual(drive.next_action(success, state, True), ("done", None))
+        failed = [self.E("dialog", ""), self.E("label", "Hoạt động gói thất bại"), self.E("toggle button", "Chi tiết"),
+                  self.E("push button", "Close")]
+        self.assertEqual(drive.next_action(self.captain(grey, sensitive=False) + failed, state, True), ("done", None))
+
+    def test_captain_is_a_python_script_for_at_spi(self) -> None:
+        for name in ("captain", "captain.py", "Captain.py"):
+            self.assertTrue(drive.is_app(name, ("captain", "gdebi-gtk")), name)
+        self.assertFalse(drive.is_app("mintwelcome.py", ("captain", "gdebi-gtk")))
+        self.assertFalse(drive.is_app(None, ("captain",)))
+
+    def test_title_bar_buttons_are_told_apart(self) -> None:
+        self.assertTrue(drive.in_title_bar("Close", ["Minimize", "Maximize", "Close"]))
+        self.assertTrue(drive.in_title_bar("Đóng", ["Thu nhỏ", "Phóng to", "Đóng"]))
+        self.assertFalse(drive.in_title_bar("Close", ["Close"]))
+        self.assertFalse(drive.in_title_bar("Install", ["Install", "Maximize"]))
 
     def test_gdebi_labels(self) -> None:
         page = [self.E("push button", "_Install Package")]

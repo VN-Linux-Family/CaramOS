@@ -312,6 +312,8 @@ def _write(path: Path, content: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())  # an empty file after a power cut would be left alone from then on
         os.chmod(staging, path.stat().st_mode & 0o777)
         os.replace(staging, path)
     except BaseException:
@@ -334,7 +336,7 @@ def restore(context: MigrationContext, directory: Path = CALENDAR_DIR, info: Pat
         return
     new = {name: patched(name, source) for name, source in base.items()}
     if not all(new.values()):
-        context.log(f"warning: the calendar applet in {directory} is not as expected; it stays without lunar dates")
+        context.log(f"warning: the calendar applet in {directory} is not as expected; it stays as it is")
         return
     changed = [name for name in files if new[name] != old[name]]
     if not changed:

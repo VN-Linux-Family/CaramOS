@@ -7,6 +7,7 @@ import datetime
 import hashlib
 import importlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -334,6 +335,16 @@ class RestoreTests(unittest.TestCase):
         self.assertEqual(text, (directory / "calendar.js").read_text(encoding="utf-8"))
         self.assertEqual(before, sorted(path.name for path in directory.iterdir()))
         self.assertEqual(migration.patched("calendar.js", CALENDAR_JS), self.restored(directory, info)[0])
+
+    def test_the_content_is_on_the_disk_before_the_name_moves(self) -> None:
+        directory, info, _text = self.older()
+        calls = mock.Mock()
+        calls.fsync.side_effect = os.fsync
+        calls.replace.side_effect = os.replace
+        with mock.patch.object(migration.os, "fsync", calls.fsync), \
+                mock.patch.object(migration.os, "replace", calls.replace):
+            self.restored(directory, info)
+        self.assertEqual(["fsync", "replace"], [call[0] for call in calls.mock_calls])
 
     def test_the_known_older_blocks(self) -> None:
         # Three forms were on computers before 1.7.0 (tools/build/tests/test_lunar_forms.py makes them from the git

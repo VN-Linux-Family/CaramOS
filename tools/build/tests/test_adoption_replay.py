@@ -273,6 +273,15 @@ class ReleasesTests(TempDirTestCase):
         with self.assertRaisesRegex(RuntimeError, "shallow"):
             releases.from_git(self.work / "shallow")
 
+    def test_a_shallow_clone_has_no_older_release_to_export(self) -> None:
+        older = self.repository.commit("1.0-0caramos1")
+        self.repository.commit("1.1-0caramos1")
+        self.repository.git("clone", "--quiet", "--depth", "1", f"file://{self.repository.folder}",
+                            str(self.work / "shallow"), here=False)
+        with self.assertRaisesRegex(RuntimeError, f"{older} is not in this clone .git fetch --unshallow --tags"):
+            releases.export(self.work / "shallow", older, self.work / "out", self.work / "store")
+        self.assertFalse((self.work / "out").exists())
+
     def test_export(self) -> None:
         package = self.repository.folder / PACKAGE
         self.repository.tree("1.0-0caramos1", {"a": "x"}, {"usr/bin/tool": "#!/bin/sh\n", "usr/copy": "#!/bin/sh\n"})

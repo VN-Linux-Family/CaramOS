@@ -8,7 +8,7 @@
  * option) any later version.
  *
  * The dates come out of a table (cc-lunar-table.c), the same one as in the calendar of the Cinnamon edition; the tests
- * compare the first and the last day of every lunar month 1900-2199 with the list that was made with it. Here are the
+ * compare every day of the lunar years 1900-2199 with the list that was made with it. Here are the
  * words. Nothing here needs GTK or a display.
  */
 

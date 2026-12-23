@@ -683,7 +683,7 @@ class MakeTests(unittest.TestCase):
             (self.ota / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(ROOT / name, self.ota / name)
         (self.root / "tools").mkdir()
-        (self.root / "tools/unconfirmed_copyright.py").write_text("", encoding="utf-8")  # every picture is confirmed
+        (self.root / "tools/unconfirmed_copyright.py").write_text("", encoding="utf-8")  # no picture stops
 
     def make(self, *arguments: str, **environment: str) -> subprocess.CompletedProcess[str]:
         # A `make` above this one passes its flags and variables down; these runs must not inherit them.

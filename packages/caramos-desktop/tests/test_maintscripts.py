@@ -1319,6 +1319,13 @@ class LibraryTests(unittest.TestCase):
         ]
         self.assertEqual(sorted(defined), sorted(set(defined)))
 
+    def test_every_function_that_is_called_is_there(self) -> None:
+        # A function that got another name stays called by the old one where another branch added a call.
+        code = "\n".join(re.sub(r"(^|\s)#.*", "", path.read_text(encoding="utf-8"), flags=re.MULTILINE)
+                         for path in sorted(LIB.glob("*.sh")))
+        known = set(re.findall(r"^(\w+)\s*\(\)", code, re.MULTILINE)) | set(re.findall(r"\b(\w+)=", code))
+        self.assertEqual(set(), set(re.findall(r"(?<![\w${])caramos_\w+", code)) - known)
+
 
 class CommonLibraryTests(TempFolderCase):
     """lib/common.sh, sourced by sh with DPKG_ROOT and DPKG_ADMINDIR of a fake root, as in a maintainer script."""

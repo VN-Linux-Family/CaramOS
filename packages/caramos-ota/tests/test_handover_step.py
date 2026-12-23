@@ -41,7 +41,7 @@ from caramos_ota.rollout import Decision
 from caramos_ota_update import cli as update_cli
 from caramos_ota_update import accounts_file, deferred, handover_step, leftovers, ledger, registry, runner
 from caramos_ota_update.context import MigrationContext
-from caramos_ota_update.pending import MigrationRefused
+from caramos_ota_update.pending import MigrationPending, MigrationRefused
 from test_handover_download import make_deb, manifest, table
 from test_unfinished import ADOPT, TYPING, login_finds
 
@@ -65,6 +65,7 @@ META_DEPENDS = f"mint-meta-cinnamon, {COMMON} (= {VERSION}), {SETTINGS} (= {VERS
 OFFERED = {ARTWORK: "0.1", COMMON: VERSION, BRANDING: VERSION, SETTINGS: VERSION, META: VERSION}
 # A package of Mint with a file that CaramOS patches.
 CINNAMON, CINNAMON_VERSION, CINNAMON_NEXT = "cinnamon-common", "6.6.4+zena", "6.6.5+zena"
+PLUGIN = "xfce4-caramos-plugin"
 # A package of a source that somebody added.
 OLD_SOURCE = "from-an-old-source"
 MARKED = {COMMON, SETTINGS, BRANDING, "caramos-ota", META, LOTUS}
@@ -167,6 +168,7 @@ class Computer:
         self.ppa_answers = True
         self.shortages: list[diskspace.Shortage] = []
         self.boot_read_only = False
+        self.boot_without_links = False
         self.dpkg_cannot_tell = False
         self.decision = Decision(True, why="its turn has come")
         self.diversions = ""
@@ -480,12 +482,16 @@ class Computer:
             # What dpkg left half-installed goes in with everything that apt does.
             half = [name for name in DEPENDS if self.dpkg.get(name, "ii ")[0][2:] == "R"]
             # What waits for its trigger ("it") is installed for apt: it has nothing to do there.
-            wanted = [name for name in self.with_depends(self.broken() if "--fix-broken" in args else [*specs, *half])
+            # One that is unpacked at this version does not bring what it lacks: only --fix-broken does.
+            asked = [name for name in specs if self.dpkg.get(name, "ii ")[0][1:2] != "U"]
+            wanted = [name for name in self.with_depends(self.broken() if "--fix-broken" in args else [*asked, *half])
                       if not self.whole(name) and self.dpkg.get(name) != ("it ", self.offered[name])
                       or name in specs and specs[name] != self.dpkg.get(name, ("", ""))[1]]
             if self.broken(after=wanted):
                 return 100, "", "E: Unmet dependencies. Try 'apt --fix-broken install'\n"
         debs = {name: apt.deb_file_name(name, self.offered[name]) for name in wanted}
+        if "--no-download" in args and not all((self.archives / deb).exists() for deb in debs.values()):
+            return 100, "", ("E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n")
         if simulated:
             return 0, "".join(f"Inst {name} ({self.offered[name]} CaramOS [all])\n" for name in wanted), ""
         if "--print-uris" in args:
@@ -554,6 +560,8 @@ class Computer:
     def unpack(self, name: str) -> None:
         self.unmerged.add(name)
         self.dpkg_point(f"unpack {name}")
+        if name == BRANDING and self.boot_read_only:
+            raise DpkgFailed("its preinst: /boot is read-only")
         before = self.dpkg.get(name)
         self.dpkg[name] = ("iHR", self.offered[name])
         if name == CINNAMON and self.dpkg.get(SETTINGS, "  ")[0] == "ii ":
@@ -638,6 +646,7 @@ class Computer:
             mock.patch.object(handover, "source_state", lambda _root=None: source(root)),
             mock.patch.object(handover, "begun", lambda _root=None: begun(root)),
             mock.patch.object(handover, "boot_read_only", lambda _root=None: self.boot_read_only),
+            mock.patch.object(handover, "boot_without_links", lambda _root=None: self.boot_without_links),
             mock.patch.object(handover, "room", lambda installs, **_: list(self.shortages)),
             mock.patch.object(handover_download, "ROOT", root),
             mock.patch.object(handover_download, "ARCHIVES", self.archives),
@@ -1182,6 +1191,7 @@ class WaitTests(StepTestCase):
                 ("a locked package", told(held={"caramos-artwork"}), "held", None),
                 ("a full drive", told(shortages=full), "disk", "/ 740"),
                 ("/boot cannot be written", told(boot_read_only=True), "disk", "/boot read-only"),
+                ("/boot is FAT", told(boot_without_links=True), "boot-fat", "/boot has no hard links"),
                 ("no network", told(online=False), "not-downloaded", ""),
                 ("somebody works", told(sessions=["lan"]), "in-use", None),
                 ("logind is silent", told(sessions=None), "in-use", None),
@@ -1338,11 +1348,47 @@ class WaitTests(StepTestCase):
                 self.assertEqual(EXIT_OK, computer.update(at_start=at_start), computer.output)
                 self.assert_done(computer)
 
-    def test_a_read_only_boot_does_not_hold_what_is_installed(self) -> None:
-        computer = self.installed_not_marked()
-        computer.boot_read_only = True
-        self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
-        self.assert_done(computer)
+    def test_a_boot_on_fat_changes_nothing(self) -> None:
+        """No error: nobody is told that the update failed, and the other changes of the plan go in."""
+
+        for at_start in (True, False):
+            with self.subTest(at_start=at_start):
+                computer = self.prepared()
+                computer.migration(HOTFIX)
+                computer.boot_without_links = True
+                before = computer.files(without=NOTES)
+                self.assertEqual(EXIT_PENDING, computer.update(at_start=at_start, manual=not at_start))
+                self.assertEqual([{"id": STEP, "reason": "boot-fat", "detail": "/boot has no hard links"}],
+                                 computer.transaction()["pending"])
+                self.assertEqual([HOTFIX], computer.ledger())
+                self.assert_untouched(computer, before)
+
+    def test_a_boot_that_became_read_only_in_the_install(self) -> None:
+        """caramos-branding ended in its preinst, and dpkg unpacked the others, the metapackage among them. Each run
+        says why it waits, and the first one with a /boot that can be written finishes."""
+
+        for at_start in (True, False):
+            with self.subTest(at_start=at_start):
+                computer = self.prepared()
+                with computer.here():
+                    handover.begin(RELEASE, asked=[f"{META}={VERSION}"], reinstall=[], without_meta=False)
+                    for name in (ARTWORK, COMMON, SETTINGS, META):
+                        computer.unpack(name)
+                computer.boot_read_only = True
+                for _run in range(2):
+                    self.assertEqual(EXIT_PENDING, computer.update(at_start=at_start), computer.output)
+                    self.assertEqual("/boot read-only", computer.transaction()["pending"][0]["detail"])
+                computer.boot_read_only = False
+                self.assertEqual(EXIT_OK, computer.update(at_start=at_start), computer.output)
+                self.assert_done(computer)
+
+    def test_such_a_boot_does_not_hold_what_is_installed(self) -> None:
+        for name in ("boot_read_only", "boot_without_links"):
+            with self.subTest(name):
+                computer = self.installed_not_marked()
+                setattr(computer, name, True)
+                self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
+                self.assert_done(computer)
 
     def test_a_wait_after_the_beginning_ends_the_plan(self) -> None:
         def busy_after_the_install(computer: Computer) -> None:
@@ -1973,6 +2019,48 @@ class RecordTests(StepTestCase):
             computer.breaks = [f"in the configuration of {COMMON}"] * 5
             computer.update(at_start=True)
             self.assertEqual(kept, "x" in json.loads((computer.state / "handover-begun").read_text(encoding="utf-8")))
+
+    def test_the_plugin_of_xfce_is_in_the_record(self) -> None:
+        """caramos-settings-xfce breaks an old one, so apt upgrades it in the same run. No package needs it: when apt
+        takes it away after a cut, only the record knows that it was there."""
+
+        for installs, asked in (({PLUGIN: "2.21.0", COMMON: VERSION}, [*ASKED, f"{PLUGIN}=2.21.0"]),
+                                ({COMMON: VERSION}, ASKED)):
+            computer = self.prepared()
+            with self.subTest(asked=asked), computer.here():
+                handover_step._begin(RELEASE, handover_step._Work(tuple(ASKED), (), installs, False), False)
+                self.assertEqual(asked, handover.begun_record()["asked"])
+                # The set is still the set: the record's names beside it are nobody's business there.
+                self.assertEqual((tuple(ASKED), False), handover_step._recorded_set("cinnamon"))
+
+    def test_the_plugin_that_was_there_comes_back(self) -> None:
+        spec = f"{PLUGIN}=2.21.0"
+        for name, there, asked, at_start, works, installs, ends in (
+                ("it is there", True, [spec], True, True, 0, None),
+                ("it was never there", False, [], True, True, 0, None),
+                ("a start with its file", False, [spec], True, True, 1, None),
+                ("a start without it", False, [spec], True, False, 1, "not-downloaded"),
+                ("a day", False, [spec], False, True, 1, None),
+                # Nothing needs it: a day on which it does not go in does not hold the handover for ever.
+                ("a day on which it fails", False, [spec], False, False, 1, None)):
+            computer = self.installed_not_marked()
+            if there:
+                computer.dpkg[PLUGIN] = ("ii ", "2.21.0")
+            with self.subTest(name), computer.here(), \
+                    mock.patch.object(handover_step, "_offered_version", lambda _name, version: version), \
+                    mock.patch.object(handover_step, "install_packages", return_value=works) as install:
+                handover.begin(RELEASE, asked=[*ASKED, *asked], reinstall=[], without_meta=False)
+                reason = None
+                try:
+                    handover_step._bring_the_plugin_back(mock.Mock(), at_start)
+                except MigrationPending as wait:
+                    reason = wait.reason
+                self.assertEqual(ends, reason)
+                self.assertEqual(installs, install.call_count)
+                if installs:
+                    self.assertEqual([spec], install.call_args.args[0])
+                    self.assertIs(at_start, install.call_args.kwargs["downloaded_only"])
+                    self.assertTrue(install.call_args.kwargs["no_remove"])
 
     def test_a_cut_right_after_the_marker(self) -> None:
         computer = self.prepared()

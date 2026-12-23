@@ -9,8 +9,10 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
+import types
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -19,7 +21,7 @@ import cuts
 from aptrepo import LOTUS, MINT, PPA
 from computer import ACCOUNT
 from whole import (ACCOUNTS, APP, COMMON, CONVERT, FLAG, FOUR, LEDGER, OTA, PARTS, RELEASE, STARTED, Whole,
-                   differences, fresh_folder, ours)
+                   differences, fresh_folder, ours, processes)
 
 from caramos_convert import finish, install, locks, offer, support
 
@@ -123,6 +125,38 @@ class WholeCase(unittest.TestCase):
         computer.dpkg_ok("--purge", CONVERT)
         self.assertFalse((computer.root / "var/cache/caramos-convert").exists())
         return computer
+
+
+class HostHookTests(WholeCase):
+    def test_a_hook_that_outlives_dpkg_is_waited_for(self) -> None:
+        """dpkg does not wait for a status-logger of the computer that runs the tests, such as needrestart's on GitHub's
+        runners. One that starts a program after fakeroot has ended its server waits for ever, and with it who reads
+        dpkg's stderr (harness.py): a cut hung that way now and then. Here is a hook that is always late."""
+        def too_long(*_: object) -> None:
+            raise AssertionError("the call does not end:\n" + "\n".join(processes(base)))
+
+        base = (self.tmp / "1").resolve()
+        self.addCleanup(Whole.end_leftovers, types.SimpleNamespace(base=base))
+        self.addCleanup(signal.signal, signal.SIGALRM, signal.signal(signal.SIGALRM, too_long))
+        self.addCleanup(signal.alarm, 0)
+        # With a hook of its own on the computer that runs the tests, the first install can come to it too.
+        signal.alarm(120)
+        computer = self.computer()
+        self.assertEqual(computer.apt("update").returncode, 0)
+        for number, (program, *args) in enumerate(((computer.dpkg, "--configure", "-a"),
+                                                   (computer.dpkg, "--install", "/nowhere.deb"),
+                                                   (computer.apt, "install", "nemo"))):
+            with self.subTest(args=args):
+                late = computer.root / f"tmp/late{number}"
+                (base / "home/.dpkg.cfg").write_text(
+                    "status-logger=exec python3 -c 'import sys, time, os; sys.stdin.buffer.read(); time.sleep(1); "
+                    f'os.execv("/bin/sh", ["sh", "-c", "touch {late}"])\'\n', encoding="utf-8")
+                signal.alarm(30)
+                done = program(*args)
+                signal.alarm(0)
+                self.assertEqual(done.returncode != 0, "/nowhere.deb" in args, done.stdout + done.stderr)
+                # apt gives dpkg a terminal of its own, so a hook that outlives apt holds nothing that somebody reads.
+                self.assertTrue(late.exists() or program == computer.apt, done.stdout + done.stderr)
 
 
 class EditionTests(WholeCase):

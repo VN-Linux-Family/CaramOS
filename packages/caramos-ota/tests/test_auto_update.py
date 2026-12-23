@@ -1626,7 +1626,7 @@ class CliTests(unittest.TestCase):
         constants = (auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE, auto_update.NOT_PUBLISHED,
                      auto_update.NOT_DOWNLOADED, auto_update.PPA_DISABLED, auto_update.HELD)
         self.assertEqual(codes, constants)
-        for code in codes:
+        for code in (*codes, "boot-fat"):
             self.assertIn(code, auto_update.REASONS)
         self.assertEqual(len(auto_update.REASONS), len(set(auto_update.REASONS)))
         self.assertFalse(auto_update.RETRY & set(codes))

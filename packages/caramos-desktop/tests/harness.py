@@ -93,6 +93,11 @@ LEFT_GRACE = 5
 # Runs its arguments and ends with their exit status, but not before every process they started has closed descriptor 8,
 # which each of them inherits: the shell reads the other end until then.
 WAIT_FOR_ALL = 'exec 3>&1; status=$("$@" 8>&1 >&3 3>&-; echo $?); exit "$status"'
+# The same for a program that is a shell script (apt_root.py, and whole.py of caramos-convert): it goes on as a command
+# under fakeroot and ends with its exit status, but not before every process it started has closed its standard error.
+# Standard error, and not descriptor 8: apt closes every descriptor above 2 in the dpkg it starts, dpkg the logger's
+# output. bash for its pipefail: the exit status is the command's, not cat's.
+UNDER_FAKEROOT = """exec fakeroot -- bash -c 'set -o pipefail; { "$@" 2>&1 >&3 3>&- | cat >&2 3>&-; } 3>&1' bash"""
 # The package that owns the file of a conflict (fail_at="unpack").
 BLOCKER = "caramos-qa-blocker"
 # The package that stands in for missing dependencies, in dpkg's database only.

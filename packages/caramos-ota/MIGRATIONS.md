@@ -190,6 +190,7 @@ Trung tâm cập nhật có sẵn câu giải thích cho từng mã, và báo c�
 | `ppa-disabled` | Nguồn phần mềm của CaramOS bị tắt hoặc không còn. |
 | `held` | Có gói đang bị giữ ở bản cũ (`apt-mark hold`). |
 | `disk` | Ổ đĩa không đủ chỗ. |
+| `boot-fat` | `/boot` có định dạng FAT, dpkg không thay được file của `caramos-branding` ở đó. |
 | `apt-busy`, `ota-busy` | APT, dpkg hoặc một lần chạy caramos-ota khác đang bận. |
 | `overlayroot` | Ổ hệ thống đang bị đóng băng. |
 | `live` | Đang chạy từ USB cài đặt. |
@@ -211,8 +212,8 @@ Sau đó:
 - Runner in `Waiting: <ID>: <mã>` cho từng bước chờ và thoát với mã 11 (`EXIT_PENDING`). Nếu một migration sau đó lỗi,
   hoặc hết giờ của lần cập nhật lúc khởi động, thì kết quả là lỗi hoặc hết giờ, không phải chờ.
 - Tự động cập nhật ghi lần thử là `skipped` kèm mã của bước chờ đầu tiên. Nó không tính là lỗi, không có thông báo, và
-  lần kiểm tra hằng ngày sau chạy lại bước đó (`apt-busy`, `ota-busy`: 15 phút sau). Riêng `disk`, `ppa-disabled` và
-  `held` thì người dùng phải tự xử lý, nên Trung tâm cập nhật mở ra ở lần đăng nhập sau.
+  lần kiểm tra hằng ngày sau chạy lại bước đó (`apt-busy`, `ota-busy`: 15 phút sau). Riêng `disk`, `ppa-disabled`,
+  `held` và `boot-fat` thì người dùng phải tự xử lý, nên Trung tâm cập nhật mở ra ở lần đăng nhập sau.
 - Nếu bước đó chạy lúc khởi động thì cờ `boot-update-pending` được xóa. Cờ này đếm số lần khởi động: để lại thì lần khởi
   động nào cũng hiện màn hình cập nhật, và sau ba lần máy sẽ thôi không tự cập nhật bản đó nữa.
 

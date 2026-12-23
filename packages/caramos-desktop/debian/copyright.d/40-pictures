@@ -33,6 +33,5 @@ License: unconfirmed
  down, and the files hold no metadata that names an author or a licence.
  .
  caramos-ota ships the same five pictures in that migration, and its copyright file says the same.
- tools/unconfirmed_copyright.py stops every release (make check-release, the ISO build of a tag, make source of
- caramos-desktop and of caramos-ota) while a stanza says "unconfirmed". Once the source is known, its holder and
- licence replace both lines above, in both files, and this text goes.
+ The project releases these pictures as they are until they are replaced (tools/unconfirmed_accepted.tsv, 23/12/2026).
+ Once the source is known, its holder and licence replace both lines above, in both files, and this text goes.

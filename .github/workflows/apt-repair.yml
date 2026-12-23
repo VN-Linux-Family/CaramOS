@@ -34,6 +34,7 @@ on:
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/cli.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/handover.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/handover_download.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/own_apps.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_source.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_packages.py
@@ -68,6 +69,7 @@ on:
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/cli.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/handover.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/handover_download.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/own_apps.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_source.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_packages.py

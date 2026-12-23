@@ -6,7 +6,7 @@ For the author of the landing, `VN-Linux-Family/caramos-landing` (caramos.vietna
 
 | Part | What | Needed |
 |---|---|---|
-| 1 | `GET /api/rollout`, the percentages on `/quan-tri`, six new codes, the statistics page, one text | **live before 1.7.0.** 1.7.0 is not released without it |
+| 1 | `GET /api/rollout`, the percentages on `/quan-tri`, seven new codes, the statistics page, one text | **live before 1.7.0.** 1.7.0 is not released without it |
 | 2 | `POST /api/rollout` for the upload command | live before the first handover release (1.7.0.n, which moves computers in use to packages). Not for 1.7.0 |
 | 3 | How it is accepted, and what the landing does on the release day | with part 1; the release day later |
 
@@ -54,13 +54,13 @@ A section "Tỷ lệ phát hành" beside the notices, behind the same sign-in, w
 
 The table is a new migration (`percent INTEGER`, with a `CHECK` for 0 to 100). Apply it to a database before the code that reads it is deployed there.
 
-### 1.3 Six new codes in `/api/active`
+### 1.3 Seven new codes in `/api/active`
 
-**`POST /api/active`** keeps its fields (`stats.py`). `wait` may now also be `rollout`, `rollout-unreachable`, `not-published`, `not-downloaded`, `ppa-disabled` or `held`, each stored under its own name. The landing answers 204 to an unknown code too and stores it as `other`, so only the statistics page shows that a code is missing (TC-REP-07).
+**`POST /api/active`** keeps its fields (`stats.py`). `wait` may now also be `rollout`, `rollout-unreachable`, `not-published`, `not-downloaded`, `ppa-disabled`, `held` or `boot-fat` (added on 23/12/2026), each stored under its own name. The landing answers 204 to an unknown code too and stores it as `other`, so only the statistics page shows that a code is missing (TC-REP-07).
 
 The fields are the ones of today (`id`, `version`, `edition`, `setting`, `role`, `org`, `wait`); `stats.py` is caramos-ota's side of it.
 
-In the landing: the six go into `WAITS` in `server/active.js`. The column `wait` takes them as it is (migration 0007), so no migration is needed. The comment at the top of that file says what the id is made of; from 1.7.0 that is `/etc/machine-id`, the permanent address of a network card, the UTC day and the fixed word.
+In the landing: the seven go into `WAITS` in `server/active.js`. The column `wait` takes them as it is (migration 0007), so no migration is needed. The comment at the top of that file says what the id is made of; from 1.7.0 that is `/etc/machine-id`, the permanent address of a network card, the UTC day and the fixed word.
 
 ### 1.4 The statistics page: computers per code (TC-REP-06)
 
@@ -75,6 +75,7 @@ In the landing: the six go into `WAITS` in `server/active.js`. The column `wait`
 | `not-downloaded` | Chưa tải xong bản mới |
 | `ppa-disabled` | Nguồn cập nhật của CaramOS đang bị tắt |
 | `held` | Có gói đang bị giữ ở bản cũ (apt-mark hold) |
+| `boot-fat` | Phân vùng khởi động (/boot) có định dạng FAT |
 
 On the release day two of these lines are watched for two days: `failed` and `rollout-unreachable`.
 
@@ -143,7 +144,7 @@ The program sees the answers with and without a row, 400 for bad releases, no re
 
 ### 3.3 By hand, on the preview
 
-- [ ] **TC-REP-07, the codes:** on the preview's statistics page each of the six codes has its own line with 1 computer, and "Lý do khác" (`other`) has none. The program cannot see this: the site answers 204 to an unknown code too.
+- [ ] **TC-REP-07, the codes:** on the preview's statistics page each of the seven codes has its own line with 1 computer, and "Lý do khác" (`other`) has none. The program cannot see this: the site answers 204 to an unknown code too.
 - [ ] **TC-REP-07, the percentage:** change `1.7.0.2` to 25 on `/quan-tri`. Within one minute the address says 25. The same for 0, then for deleted: 100.
 - [ ] `/quan-tri` shows who made each of these changes and when, the deletion too. An empty percentage, `-1`, `101`, `5.5` and the release `1.7.0-0caramos1` are refused, and nothing is stored.
 - [ ] **TC-REP-06:** the statistics page has the number of computers for each code.

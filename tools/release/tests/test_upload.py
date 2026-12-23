@@ -154,6 +154,7 @@ def _make_repo(folder: Path, ota: str) -> Path:
         "packages/veyon/4.11/debian/control": control("veyon", *VEYON_BINARIES),
         "packages/veyon/4.11/Makefile": "VERSION := 4.11.7\nsource:\n\techo source\n",
         "tools/unconfirmed_copyright.py": "raise SystemExit(0)\n",
+        "tools/unconfirmed_accepted.tsv": "# who decided\n",
     }
     repo = folder / "repo"
     for name, text in files.items():
@@ -1052,17 +1053,20 @@ class TestMain(Case):
         self.assertNotEqual(cwd, self.repo)
 
     def test_the_copyright_tool_runs_in_the_exported_tree(self):
+        # With its list of accepted pictures, both as they are committed.
         (self.repo / "tools/unconfirmed_copyright.py").write_text("raise SystemExit(1)\n")  # not committed
+        (self.repo / "tools/unconfirmed_accepted.tsv").write_text("a\tb\n")  # nor this
         seen: list[str] = []
 
         def run(command, cwd):
             if "unconfirmed" in " ".join(command):
-                seen.append((Path(cwd) / "tools/unconfirmed_copyright.py").read_text())
+                seen.extend((Path(cwd) / "tools" / name).read_text()
+                            for name in ("unconfirmed_copyright.py", "unconfirmed_accepted.tsv"))
             return 0, ""
         self.world = upload.World(launchpad=self.launchpad, github=self.github, git=self._git, run=run,
                                   now=lambda: NOW, ask=self._ask)
         self.assert_good()
-        self.assertEqual(seen, ["raise SystemExit(0)\n"])
+        self.assertEqual(seen, ["raise SystemExit(0)\n", "# who decided\n"])
 
     def test_ota_needs_the_desktop_of_its_release(self):
         self.launchpad.entries[(ppa.MAIN, "caramos-desktop")] = []
@@ -1898,7 +1902,7 @@ class ThisRepository(unittest.TestCase):
             if (workflows / file).exists():
                 self.assertEqual(jobs_of(workflows / file), [name], file)
         self.assertEqual(set(upload.PATH_FILTERED), {"desktop-piuparts.yml", "apt-repair.yml", "artwork.yml",
-                                                     "adoption-tables.yml", "diversion-sweeps.yml"})
+                                                     "adoption-tables.yml", "diversion-sweeps.yml", "handover.yml"})
         for file in set(upload.PATH_FILTERED) | {"pr-checks.yml", "build.yml"}:
             path = workflows / file
             if path.exists():

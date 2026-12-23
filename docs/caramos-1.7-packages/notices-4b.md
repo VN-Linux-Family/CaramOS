@@ -161,6 +161,14 @@ Trung tâm cập nhật nói cần thêm bao nhiêu MB. Nếu cửa sổ nhắc 
 >
 > **English.** The disk is almost full, so the new version cannot be installed yet. Please clear out your Downloads folder and empty the Trash. Once there is enough room, the update installs after the next check. If the Update Center mentions /boot, do not delete anything there; click Ask for help and we will look at it with you.
 
+### `boot-fat`: phân vùng khởi động có định dạng FAT
+
+Có người gắn phân vùng EFI vào `/boot`. dpkg không thay được file nào ở đó, nên máy không chuyển sang bản mới và cũng chưa đổi gì. Máy vẫn dùng bình thường ở bản đang có. Đừng nhờ người dùng tự sửa phân vùng hay `/etc/fstab`: sai một bước là máy không khởi động được. Xin nhật ký qua nút **Nhờ giúp đỡ** rồi xem cùng họ.
+
+> Phân vùng khởi động (/boot) của máy bạn có định dạng FAT nên bản mới chưa cài được. Máy chưa bị thay đổi gì, bạn cứ dùng bình thường. Bạn đừng xóa hay sửa gì trong /boot nhé, bạn bấm Nhờ giúp đỡ để bọn mình xem cùng bạn.
+>
+> **English.** The boot partition (/boot) of your computer is formatted as FAT, and the new version cannot be installed there. Nothing on your computer has changed and you can go on using it. Please do not delete or change anything in /boot; click Ask for help and we will look at it with you.
+
 ### `apt-busy`: một chương trình khác đang cài phần mềm
 
 Máy thử lại sau 15 phút, tối đa 4 lần, rồi đợi tới hôm sau. Mã này kéo dài nhiều ngày thì có một chương trình cài đặt bị treo: nhờ người dùng khởi động lại máy, vẫn vậy thì xin nhật ký.

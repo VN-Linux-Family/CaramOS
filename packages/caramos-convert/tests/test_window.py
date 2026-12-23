@@ -21,6 +21,12 @@ PACKAGE = Path(__file__).resolve().parents[1]
 SRC = PACKAGE / "src"
 sys.path.insert(0, str(SRC))
 
+import cuts  # noqa: E402
+from computer import OTA  # noqa: E402
+from engines import START, EngineComputer  # noqa: E402
+
+from caramos_convert import cli, texts  # noqa: E402
+
 OFFER = {"type": "offer", "edition": "cinnamon", "release": "22.3", "upgrade_first": False,
          "download_bytes": 850_000_000, "disk_bytes": 2_900_000_000, "adds": ["caramos-desktop-cinnamon"],
          "removes": [], "skipped": [], "input_methods": [], "problems": [], "timeshift": "ready"}
@@ -641,6 +647,126 @@ class FixRoundTests(WindowCase):
         self.assertIn("Chưa lưu được: No space left on device", self.shown(controller))
         controller.press("save-way-back")
         self.assertEqual([path.name for path in self.home.iterdir()], ["Cách quay lại Linux Mint.txt"])
+
+
+class TogetherTests(WindowCase):
+    """The real engine of Task 4b on the computer of engines.py, and this window: what the engine sent, or what it left
+    for the reminder, read by `window.parse` and shown by the controller as the program would."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        cuts.quiet(self.addCleanup)
+        self.number = 0
+
+    def computer(self, rules: dict, **how: object) -> EngineComputer:
+        self.number += 1
+        return EngineComputer(self.tmp / f"computer-{self.number}", window=rules, **how)
+
+    def sent_to_the_window(self, computer: EngineComputer) -> dict:
+        """The last result that the engine wrote into the pipe, as the window reads its line."""
+        message = window.parse(json.dumps(computer.results()[-1], ensure_ascii=False).encode())
+        self.assertIsNotNone(message)
+        return message
+
+    def left_for_the_reminder(self, computer: EngineComputer) -> tuple[str, dict]:
+        need = cli.reminder_needed(computer.root, self.home)
+        self.assertIsNotNone(need)
+        return need[0], need[1]
+
+    def test_changed_offer_reaches_its_sentence(self) -> None:
+        """The person said yes and logged out; a package was held during the download. The engine stops with the
+        difference and `changed`; at the next login the page says why in words."""
+        computer = self.computer({"offer": [START], "progress:fetch": ["close"]}, at_home="at first")
+        computer.plan(meanwhile={"vlc": "hold ok config-files"})
+        self.assertEqual(computer.run(), 4)
+        message = window.parse((computer.root / cli.RESULT).read_bytes())
+        self.assertEqual((message["code"], message["detail"], message["changed"]), ("stopped", "- vlc", True))
+        kind, page = self.left_for_the_reminder(computer)
+        self.assertEqual((kind, page), ("result", message))
+        controller, _ = self.make(on_retry=lambda: None)
+        controller.handle(page)
+        shown = self.shown(controller)
+        self.assertIn(texts.word("vi", "new-offer-window"), shown)
+        self.assertIn(texts.word("vi", "change-drop", name="vlc"), shown)
+        self.assertNotIn("- vlc", shown)
+
+    def test_half_in_the_window_finishes_by_itself(self) -> None:
+        """A `half` of a live conversation: the next start of the computer still tries, so "Khởi động lại" is there."""
+        computer = self.computer({"offer": [START], "result": ["close"]}, fail=99, leaves={OTA: "install ok unpacked"},
+                                 stuck=True)
+        self.assertEqual(computer.run(), 4)
+        message = self.sent_to_the_window(computer)
+        self.assertEqual(message["code"], "half")
+        controller, _ = self.make()
+        controller.handle(message)
+        self.assertIn(texts.word("vi", "half-body"), self.shown(controller))
+        self.assertEqual(set(controller.buttons), {"retry", "restart"})
+
+    def test_reminder_after_starts_that_did_not_finish(self) -> None:
+        """One start of the computer that did not get through: the reminder says that the next one tries again. After
+        the third, it says that none does, offers no restart, and "Thử lại" hands over to the menu entry."""
+        computer = self.computer({"offer": [START]}, fail=99, leaves={OTA: "install ok unpacked"}, stuck=True)
+        self.assertTrue(computer.cut("after-apt"))
+        computer.at_home = False
+        self.assertEqual(computer.run("--boot"), 4)
+        kind, page = self.left_for_the_reminder(computer)
+        self.assertEqual(kind, "retry")
+        controller, _ = self.make(on_retry=lambda: None)
+        controller.handle(page)
+        self.assertIn(texts.word("vi", "half-body"), self.shown(controller))
+        self.assertEqual(set(controller.buttons), {"retry", "restart"})
+        for _ in (2, 3):
+            self.assertEqual(computer.run("--boot"), 4)
+        kind, page = self.left_for_the_reminder(computer)
+        asked = []
+        controller, sent = self.make(on_retry=lambda: asked.append(True))
+        controller.handle(page)
+        shown = self.shown(controller)
+        self.assertIn(texts.word("vi", "half-stuck"), shown)
+        self.assertNotIn(texts.word("vi", "half-body"), shown)
+        self.assertEqual(set(controller.buttons), {"retry"})
+        controller.press("retry")
+        self.assertEqual((asked, sent, controller.closed), ([True], [], True))
+
+    def test_retry_when_the_engine_has_gone(self) -> None:
+        """The download failed, the engine ended with the pipe; "Thử lại" on that page starts the menu entry, which
+        restarts the unit (test_together.MenuTests), and shows no work that nobody does."""
+        computer = self.computer({"offer": [START], "result": ["close"]})
+        computer.plan(fetch=1)
+        self.assertEqual(computer.run(), 4)
+        message = self.sent_to_the_window(computer)
+        self.assertEqual(message["code"], "fetch-failed")
+        controller, sent = self.make()
+        controller.handle(message)
+        self.assertIn(texts.result("vi", "fetch-failed")[0], self.shown(controller))
+        controller.end_of_pipe()
+        controller.press("retry")
+        self.assertEqual((sent, self.ran, controller.closed), ([], [[cli.PROGRAM, "--window"]], True))
+        self.assertNotEqual(controller.page, "progress")
+
+    def test_reminder_shows_a_result_once(self) -> None:
+        """A result that nobody saw: `caramos-convert --reminder` shows it at the next login, and then no more."""
+        computer = self.computer({"offer": [START], "progress:fetch": ["close"]}, at_home="at first")
+        computer.plan(fetch=1)
+        self.assertEqual(computer.run(), 4)
+        shown, started = [], []
+
+        def show(page: dict, *, on_retry) -> int:
+            """window.show without its main loop: the same controller, and a press of "Thử lại"."""
+            controller, _ = self.make(on_retry=on_retry)
+            controller.handle(page)
+            shown.append(self.shown(controller))
+            controller.press("retry")
+            return 0
+
+        with (mock.patch.object(window, "show", show),
+              mock.patch.object(cli.subprocess, "Popen", lambda command, **_: started.append(command))):
+            self.assertEqual(cli.remind(root=computer.root, home=self.home), 0)
+            self.assertEqual(cli.remind(root=computer.root, home=self.home), cli.CONVERTED)
+        self.assertEqual(len(shown), 1)
+        for words in texts.result("vi", "fetch-failed"):
+            self.assertIn(words, shown[0])
+        self.assertEqual(started, [[cli.PROGRAM, "--window"]])
 
 
 if __name__ == "__main__":

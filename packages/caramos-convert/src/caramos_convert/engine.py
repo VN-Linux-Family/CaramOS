@@ -189,7 +189,7 @@ class Engine:
                 if isinstance(found, Found) and not found.fits(yes):
                     # After a yes the window may be closed, and the person gone.
                     if self.answer is not None or yes and not self.talk.open():
-                        outcome = self._keep(result("stopped", _difference(old, found.offer)))
+                        outcome = self._keep({**result("stopped", _difference(old, found.offer)), "changed": True})
                     else:
                         self.stage = "ask"
                         given = self.talk.ask("ask", found.offer, "start", "later", "check")

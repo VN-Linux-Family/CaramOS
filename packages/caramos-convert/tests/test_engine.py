@@ -230,7 +230,7 @@ class StartTests(EngineCase):
         """The person has logged out since the yes. The reminder says why nothing happened, and the files are kept."""
         for window, plan, detail in (
             ({"offer": [START], "progress:fetch": ["close"]}, {"meanwhile": {"vlc": HELD}}, "- vlc"),
-            ({"offer": [SNAPSHOT], "progress:snapshot": ["close"]}, {}, "E: Device not found"),
+            ({"offer": [SNAPSHOT], "progress:snapshot": ["close"]}, {}, "Device not found"),
         ):
             with self.subTest(detail=detail):
                 computer = self.computer(window, at_home="at first")
@@ -292,7 +292,7 @@ class StartTests(EngineCase):
                                   if word.startswith(("window ask", "window result"))], words)
                 if code:
                     self.assertEqual((computer.result()["code"], computer.result()["detail"]),
-                                     ("stopped", "E: Device not found"))
+                                     ("stopped", "Device not found"))
                     self.assertNotIn("install", computer.story())
                     self.assertTrue((computer.root / f"{CACHE[1:]}/archives/vlc.deb").exists())
 

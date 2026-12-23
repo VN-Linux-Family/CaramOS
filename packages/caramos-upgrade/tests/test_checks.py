@@ -4,6 +4,7 @@ stand-ins."""
 from __future__ import annotations
 
 import fcntl
+import json
 import os
 import shutil
 import tempfile
@@ -437,8 +438,37 @@ class RoomTests(CheckCase):
             [(code, detail)] = self.found()
             self.assertEqual((code, detail.split()[0], detail.split()[2]), ("disk", "/", str(40 * GIB)))
             self.assertGreater(int(detail.split()[1]), 50 * GIB)
-            with mock.patch.object(checks.timeshift, "state", return_value=checks.timeshift.READY):
-                self.assertEqual(self.found(), [])
+            self.timeshift("aaaa")
+            self.assertEqual(self.found(), [])
+
+    def timeshift(self, uuid: str, **more: str) -> None:
+        """Set up for the disk `uuid`: aaaa is sdb1, bbbb is sda2, and cccc is the system, in an encrypted dm-0 on sda2."""
+        machine = self.machine
+        machine.write("/usr/bin/timeshift", "")
+        machine.write("/etc/timeshift/timeshift.json", json.dumps({"backup_device_uuid": uuid, **more}))
+        machine.write("/proc/self/mountinfo", "20 1 252:0 / / rw,relatime shared:1 - ext4 /dev/mapper/mint-root rw\n")
+        links = {"disk/by-uuid/aaaa": "../../sdb1", "disk/by-uuid/bbbb": "../../sda2", "disk/by-uuid/cccc": "../../dm-0",
+                 "mapper/mint-root": "../dm-0"}
+        for name, target in links.items():
+            machine.write(f"/dev/{os.path.basename(target)}", "")
+            link = machine.root / "dev" / name
+            link.parent.mkdir(parents=True, exist_ok=True)
+            if not link.is_symlink():
+                link.symlink_to(target)
+        (machine.root / "sys/class/block/dm-0/slaves/sda2").mkdir(parents=True, exist_ok=True)
+
+    def test_timeshift_on_the_disk_of_the_system(self) -> None:
+        self.disks(40 * GIB)
+        with mock.patch.object(checks, "_system_bytes", return_value=50 * GIB):
+            for uuid, more, codes in (("cccc", {}, ["disk"]), ("bbbb", {}, ["disk"]), ("not-here", {}, ["disk"]), ("aaaa", {}, []),
+                                      ("cccc", {"btrfs_mode": "true"}, []), ("cccc", {"btrfs_mode": "false"}, ["disk"])):
+                with self.subTest(uuid=uuid, more=more):
+                    self.timeshift(uuid, **more)
+                    self.assertEqual([code for code, _ in self.found()], codes)
+            (self.machine.root / "timeshift/snapshots").mkdir(parents=True)
+            self.assertEqual([code for code, _ in self.found()], ["disk"])
+            self.machine.write("/timeshift/snapshots/2026-12-01_10-00-01/info.json", "{}")
+            self.assertEqual(self.found(), [])
 
     def test_boot(self) -> None:
         self.disks(10**12, boot=300 * MIB)

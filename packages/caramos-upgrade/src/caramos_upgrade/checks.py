@@ -119,7 +119,7 @@ def examine(view: UpgradeView, edition: str) -> Found:
         found.add("nvidia470", str(series))
     if room and states:
         _packages(view, edition, states, found)
-        copy = 0 if found.timeshift == timeshift.READY else _system_bytes(root)
+        copy = 0 if found.timeshift == timeshift.READY and _timeshift_has_room(root) else _system_bytes(root)
         too_full = _too_full(root, found.simulation, rehearse.room(view, found.simulation), copy)
     for folder, needed, free in too_full:
         found.add(*(("boot", f"{needed} {free}") if folder == "/boot" else ("disk", f"{folder} {needed} {free}")))
@@ -338,6 +338,40 @@ def _too_full(root: Path, simulation: Simulation, rehearsal: int, copy: int) -> 
         name, before, after, _ = systems.get(device, (folder, 0, 0, 0))
         systems[device] = (name, before + first, after + then, free)
     return [(name, max(before, after), free) for name, before, after, free in systems.values() if free < max(before, after)]
+
+
+def _timeshift_has_room(root: Path) -> bool:
+    """Whether Timeshift's copy needs no room on the disk of the system: it goes to another disk that is here, there is one
+    already and the next takes only what is new, or the copies are btrfs's own. Its first copy on the disk of the system
+    takes as much as ours would."""
+    settings = json.loads((root / timeshift.SETTINGS).read_text(encoding="utf-8"))
+    if str(settings.get("btrfs_mode")).lower() == "true":
+        return True
+    device = root / "dev/disk/by-uuid" / os.path.basename(settings["backup_device_uuid"].strip())
+    if not device.exists():
+        return False
+    if device.resolve().name not in _system_disks(root):
+        return True
+    snapshots = root / "timeshift/snapshots"
+    return snapshots.is_dir() and any(path.is_dir() for path in snapshots.iterdir())
+
+
+def _system_disks(root: Path) -> set[str]:
+    """The names in /dev of what / is on: with an encrypted disk or LVM also what lies below it."""
+    names: set[str] = set()
+    try:
+        lines = (root / "proc/self/mountinfo").read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        return names
+    for line in lines:
+        before, _, after = line.partition(" - ")
+        if before.split()[4] == "/":
+            names = {(root / after.split()[1].lstrip("/")).resolve().name}
+    new = set(names)
+    while new:
+        new = {path.name for name in new for path in (root / "sys/class/block" / name / "slaves").glob("*")} - names
+        names |= new
+    return names
 
 
 def _system_bytes(root: Path) -> int:

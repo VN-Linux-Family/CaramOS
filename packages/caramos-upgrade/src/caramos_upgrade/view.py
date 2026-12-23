@@ -3,14 +3,16 @@ CaramOS's PPA and Lotus for them. The computer's own sources, lists and download
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
-from collections.abc import Collection, Sequence
+import shutil
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from caramos_convert import view as base
-from caramos_convert.view import Simulation, View, whose, without_credentials
+from caramos_convert.view import Simulation, View, ViewError, whose, without_credentials
 
 from . import mint, sources
 
@@ -30,6 +32,19 @@ UPGRADE = ("dist-upgrade", "-o", "APT::Get::Always-Include-Phased-Updates=true")
 HARMLESS = re.compile(r"E: Conf Broken \S+")
 # apt writes its cache of the computer's own lists only when it has a place for it.
 NO_CACHE = ("-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache=")
+
+
+# What --print-uris says of a file: 'https://.../vlc.deb' vlc_1_amd64.deb 1234 SHA256:abc
+WANTED = re.compile(r"^'[^']*' (\S+) (\d+)(?: ([A-Za-z0-9]+):([0-9a-f]+))?", re.MULTILINE)
+
+
+@dataclass(frozen=True)
+class File:
+    """A package file as the signed list of its source has it."""
+
+    size: int
+    kind: str
+    digest: str
 
 
 @dataclass(frozen=True)
@@ -93,6 +108,60 @@ class UpgradeView(View):
             return Simulation(error=base._words(result))
         return self.with_sizes(base._changes(result.stdout), list(names), UPGRADE)
 
+    # -- the files
+    @property
+    def archives(self) -> Path:
+        return self.work / "archives"
+
+    def files(self, names: Sequence[str]) -> dict[str, File]:
+        """Every file that the whole upgrade needs, by its name in the cache, also those that are there already: apt is
+        asked with a cache that is empty, and for the better sum, because it prints MD5 by itself."""
+        empty = self.work / "none"
+        (empty / "partial").mkdir(parents=True, exist_ok=True)
+        result = self._apt(*UPGRADE, "--print-uris", "-o", f"Dir::Cache::Archives={empty}", "-o",
+                           "Acquire::ForceHash=SHA256", *names)
+        if result.returncode != 0:
+            raise ViewError(base._words(result))
+        return {match[1]: File(int(match[2]), (match[3] or "").lower(), match[4] or "")
+                for match in WANTED.finditer(result.stdout)}
+
+    def tidy(self, files: dict[str, File]) -> None:
+        """Take out of the cache what an earlier try has left and this one does not need: old versions, whole or in part."""
+        for folder in (self.archives, self.archives / "partial"):
+            for path in folder.glob("*.deb*"):
+                if path.name.removesuffix(".FAILED") not in files or path.suffix == ".FAILED":
+                    path.unlink()
+
+    def not_here(self, files: dict[str, File], *, drop: bool = False) -> list[str]:
+        """The files that are missing or are not those of the signed lists. apt itself compares only the size of a file
+        that lies there, and after a power cut one can have its size and nothing but zeros in it. `drop`: a wrong one goes,
+        so that it comes again."""
+        wrong = []
+        for name, file in files.items():
+            path = self.archives / name
+            if not path.is_file():
+                wrong.append(name)
+            elif path.stat().st_size != file.size or not _is_right(path, file):
+                wrong.append(name)
+                log.warning("%s is not as its source has it", name)
+                if drop:
+                    path.unlink()
+        return wrong
+
+    def bring(self, names: Sequence[str], total: int, progress: Callable[[int, int], None]) -> None:
+        """Download what is not here yet, `total` bytes. What has come stays when it fails (ViewError), also the part of a
+        file, and the next call goes on from there."""
+        self._download((*UPGRADE, *names), total, progress)
+
+    def upgrade_command(self, names: Sequence[str]) -> list[str]:
+        """The upgrade itself, from the files that are here. It runs in environment()."""
+        self._configure()
+        return ["apt-get", "-c", str(self.work / "apt.conf"), *UPGRADE, "--no-download", "-y", *names]
+
+    def forget(self) -> None:
+        """All of it goes: the lists, the settings and the downloads."""
+        shutil.rmtree(self.work, ignore_errors=True)
+
     def known(self, names: Collection[str], *, here: bool = False) -> dict[str, Known]:
         """apt's answer for each of the installed packages. `here`: from the computer's own sources and lists, as they
         were read last, and not from those of the new release."""
@@ -109,3 +178,11 @@ class UpgradeView(View):
             elif match := re.match(r"\s+-?\d+ ([a-z][a-z0-9+.-]*:\S+) ", line):
                 addresses.add(without_credentials(match[1]).rstrip("/"))
         return found
+
+
+def _is_right(path: Path, file: File) -> bool:
+    if file.kind not in hashlib.algorithms_guaranteed:
+        # A source of the person's without a sum that this program knows: apt has judged it when it came.
+        return True
+    with path.open("rb") as data:
+        return hashlib.file_digest(data, file.kind).hexdigest() == file.digest

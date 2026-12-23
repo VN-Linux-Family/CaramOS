@@ -348,7 +348,7 @@ Mint 22.0, 22.1 and 22.2 run Cinnamon 6.2 and 6.4, checked in Mint's repositorie
 - CaramOS never uses `Conflicts` against a package that `mint-meta-<edition>` depends on.
 - It never lets the dist-upgrade simulation remove `mint-meta-<edition>`, because mintupgrade stops if it would.
 - The ISO removes some Mint apps today: LibreOffice, Thunderbird, HexChat, Hypnotix, Rhythmbox, Drawing. That stays an image-time removal.
-- On a converted Mint machine, the apps the user already has stay installed.
+- On a converted Mint machine, the apps the user already has stay installed. The one exception is Mint's own upgrade of a 22.0, 22.1 or 22.2, which takes away what Mint has replaced (synaptic, gdebi, apturl, and `libcscreensaver0`); the window names these packages before the yes, and one that another program needs stays (23/12/2026).
 
 **The conversion must:**
 - work on a Mint machine with other PPAs, Flatpaks and user customisations;

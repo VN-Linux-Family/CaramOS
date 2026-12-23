@@ -63,6 +63,13 @@ def move(root: Path, journal: Journal, kinds: set[str]) -> None:
             _carry(root, _old(root, item), place(root, item), "source-moved")
 
 
+def older_mint(root: Path) -> str:
+    """The text of the first list of an older Mint that is aside: the stage `mint` was begun here. Empty without one."""
+    for path in sorted((root / FOLDER / ASIDE / FOLDERS[MINT]).glob("official-package-repositories.list*")):
+        return path.read_text(encoding="utf-8", errors="replace")
+    return ""
+
+
 def put_back(root: Path, journal: Journal, kinds: set[str]) -> None:
     """Move back what is at its new place. A file that somebody made at the old one meanwhile stays, and ours too."""
     for item in journal.moves:

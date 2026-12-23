@@ -128,11 +128,16 @@ def _write(root: Path, info: str | None, os_release: str) -> None:
         link.symlink_to("../usr/lib/os-release")
 
 
-def mint(root: Path, release: str = "22.3", edition: str = "Cinnamon") -> None:
-    """Make the root that release and edition of Linux Mint, whatever it was."""
+def texts(release: str = "22.3", edition: str = "Cinnamon") -> tuple[str, str]:
+    """/etc/linuxmint/info and /usr/lib/os-release of that Linux Mint."""
     codename, base = RELEASES[release]
     words = {"release": release, "codename": codename, "title": codename.title(), "edition": edition, "base": base}
-    _write(root, INFO.format(**words), OS_RELEASE.format(**words))
+    return INFO.format(**words), OS_RELEASE.format(**words)
+
+
+def mint(root: Path, release: str = "22.3", edition: str = "Cinnamon") -> None:
+    """Make the root that release and edition of Linux Mint, whatever it was."""
+    _write(root, *texts(release, edition))
 
 
 def lmde(root: Path) -> None:

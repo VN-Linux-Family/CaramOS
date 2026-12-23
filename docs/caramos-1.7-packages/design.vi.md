@@ -333,7 +333,7 @@ Rồi bước bàn giao chạy nốt một mình, không cần mạng. Các thay
 - **Hỗ trợ:** mọi Mint 22.x (đều trên noble), Cinnamon và Xfce. Bản khác bị từ chối với thông báo rõ ràng: Mint cũ hơn, LMDE, MATE, và Mint 27 (CaramOS 2.0 sẽ hỗ trợ).
 - **Mint 22.0, 22.1, 22.2 chạy Cinnamon 6.2 và 6.4** (đã kiểm kho Mint), còn mọi bản vá và test của CaramOS dựa trên Cinnamon 6.6 của Mint 22.3. Vì vậy với các máy này, `caramos-convert` chạy bước nâng bản nhỏ lên 22.3 của chính Mint trước, rồi mới chuyển. Phải tải nhiều, và người dùng được báo trước khi bấm đồng ý (tôi quyết). Máy CaramOS thì đều đã ở 22.3 từ đầu.
 - **Tài khoản đã có được đổi sang giao diện CaramOS,** kèm bản sao giao diện cũ (anh quyết, Q1). Bản sao do bộ chạy lưu, bằng chính người dùng, ở lần đăng nhập đầu; root không ghi vào thư mục nhà (4.3).
-- **Không đụng tới `mint-meta`.** Máy Mint chuyển sang giữ nguyên app đang có.
+- **Không đụng tới `mint-meta`.** Máy Mint chuyển sang giữ nguyên app đang có. Riêng máy 22.0, 22.1, 22.2 mất vài gói mà chính Mint đã thay bằng gói khác khi lên 22.3 (synaptic, gdebi, apturl, `libcscreensaver0`): cửa sổ nêu tên các gói này trước khi người dùng đồng ý, và gói nào chương trình khác còn cần thì ở lại (23/12/2026).
 - **Công cụ Mint vẫn chạy.**
 
 ### 4.7 Dựng ISO

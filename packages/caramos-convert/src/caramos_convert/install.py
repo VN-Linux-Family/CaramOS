@@ -14,14 +14,15 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
-from . import accounts, cut, locks, sources
+from . import accounts, cut, locks, sources, support
 from .journal import CARAMOS_STAGE, EDITIONS, JOURNAL, MINT_STAGE, Journal
 from .journal import STATE as FOLDER
 from .journal import remove as remove_journal
 from .journal import write as write_journal
+from .offer import MINT as MINT_RELEASE
 from .offer import packages
 from .sources import MINT, STATE
-from .view import CARAMOS, OUR_FILES, OWN, View, ViewError
+from .view import CARAMOS, MINT_LISTS, OUR_FILES, OWN, View, ViewError
 
 log = logging.getLogger("caramos_convert")
 
@@ -32,9 +33,6 @@ OWNERS = {
     Path("/etc/apt/sources.list.d/fcitx5-lotus.list"): "caramos-settings-common",
     Path("/etc/apt/keyrings/fcitx5-lotus.gpg"): "caramos-settings-common",
 }
-# Mint's own lists. Its program for the point upgrade writes the first anew and deletes the second.
-MINT_LISTS = (Path("/etc/apt/sources.list.d/official-package-repositories.list"),
-              Path("/etc/apt/sources.list.d/official-source-repositories.list"))
 # With one of them there the new caramos-ota does not seed its ledger, and refuses every later update or runs the
 # migrations of 1.x over the packages.
 LEFTOVERS = (Path("/etc/caramos-release"), Path("/var/lib/caramos-ota/migrations.json"))
@@ -91,7 +89,7 @@ def stage_caramos(view: View, journal: Journal, root: Path, progress: Callable[[
     upgraded-only  the same on a computer that Mint's own upgrade has brought to 22.3, which it stays
     half           packages of CaramOS are there, but not everything. The journal stays: call this again
     """
-    if not journal.names and not _begin_again(view, journal, root):
+    if not journal.names and not begin_again(view, journal, root):
         return "half"
     try:
         journal.stage = CARAMOS_STAGE
@@ -102,7 +100,7 @@ def stage_caramos(view: View, journal: Journal, root: Path, progress: Callable[[
             return "converted" if _bring_again(view, journal, root) and _mark(view, journal.edition, root) else "half"
     except (OSError, ViewError):
         log.exception("the install stopped")
-    return _undo(view, journal, root)
+    return undo(view, journal, root)
 
 
 def repair(view: View, root: Path) -> bool:
@@ -112,12 +110,12 @@ def repair(view: View, root: Path) -> bool:
         cut.point("before-repair", root)
         locks.dpkg(root, ["--configure", "-a"])
         cut.point("before-repair", root)
-        _apt(view, [], "--fix-broken")
+        apt(view, [], "--fix-broken")
         # apt does not count a package that dpkg itself asks for again as broken.
         broken = [name for name, (_, state) in view.states().items() if state in ("half-installed", "reinstreq")]
         if broken:
             cut.point("before-repair", root)
-            _apt(view, broken, "--reinstall")
+            apt(view, broken, "--reinstall")
         states = view.states()
     except (OSError, ViewError):
         log.exception("the repair stopped")
@@ -142,9 +140,20 @@ def changed_files(root: Path) -> list[str]:
     return [str(path) for path in OWNERS if str(path) in changed or not _there(root, path)]
 
 
-def _begin_again(view: View, broken: Journal, root: Path) -> bool:
-    """Make a journal of one that could not be read, in place. Its files moved aside stay where they are: only that journal
-    knew their old places."""
+def begin_again(view: View, broken: Journal, root: Path) -> bool:
+    """renew(), for the stage `caramos`. Not on a computer below 22.3, whatever plan the view has, and not on one with the
+    list of an older Mint aside, which can say 22.3 and have old packages: both go through the stage `mint` first, for
+    which mint_upgrade.again() makes the journal."""
+    release = support.release(root)[0]
+    if release != MINT_RELEASE or sources.older_mint(root):
+        log.error("this is a Linux Mint %s, on which CaramOS's packages cannot come", release)
+        return False
+    return renew(view, broken, root)
+
+
+def renew(view: View, broken: Journal, root: Path) -> bool:
+    """Make a journal of one that could not be read, in place, with the upgrade that the view has. Its files moved aside
+    stay where they are: only that journal knew their old places."""
     repair(view, root)
     try:
         states = view.states()
@@ -153,11 +162,13 @@ def _begin_again(view: View, broken: Journal, root: Path) -> bool:
         if not edition:
             log.error("no edition of Linux Mint that can be converted")
             return False
-        again = begin(view, packages(view, edition)[0], edition, root)
+        upgrade = view.upgrade.record() if view.upgrade else None
+        again = begin(view, packages(view, edition)[0], edition, root, upgrade)
     except (OSError, ViewError):
         log.exception("no new journal")
         return False
-    broken.id, broken.edition, broken.names, broken.moves = again.id, again.edition, again.names, again.moves
+    for field in ("id", "stage", "edition", "names", "upgrade", "moves"):
+        setattr(broken, field, getattr(again, field))
     return True
 
 
@@ -166,7 +177,7 @@ def _install(view: View, journal: Journal, root: Path, progress: Callable[[int, 
     names = wanted(journal.names, journal.edition)
     for _ in range(2):
         cut.point("before-apt", root)
-        done = _apt(view, names, bar=lambda percent: progress(percent, 100))
+        done = apt(view, names, bar=lambda percent: progress(percent, 100))
         cut.point("after-apt", root)
         if done:
             return True
@@ -178,10 +189,19 @@ def _install(view: View, journal: Journal, root: Path, progress: Callable[[int, 
     return False
 
 
-def _apt(view: View, names: list[str], *options: str, bar: Callable[[int], None] | None = None) -> bool:
-    """Install from the cache. Nothing may go: what the person agreed to had no removal in it, or it is over by now."""
-    command = [*view.install_command(names), "--no-remove", *options]
-    return locks.run(command, view.environment() | locks.UNATTENDED, bar).returncode == 0
+def apt(view: View, names: list[str], *options: str, bar: Callable[[int], None] | None = None) -> bool:
+    """Install from the cache. Only what Mint's own upgrade takes away may go (view.allowed_removals): the person agreed to
+    no other removal. apt knows "nothing" and "whatever it takes", so for some it is asked first."""
+    command = view.install_command(names)
+    if view.allowed_removals:
+        planned = view.simulate(names, options=options, sizes=False)
+        others = sorted(set(planned.removals) - set(view.allowed_removals))
+        if planned.error or others:
+            log.error("apt is not called: %s", planned.error or f"it would remove {' '.join(others)}")
+            return False
+    else:
+        command.append("--no-remove")
+    return locks.run([*command, *options], view.environment() | locks.UNATTENDED, bar).returncode == 0
 
 
 def _bring_again(view: View, journal: Journal, root: Path) -> bool:
@@ -198,7 +218,7 @@ def _bring_again(view: View, journal: Journal, root: Path) -> bool:
     if not owners:
         return True
     cut.point("before-reinstall", root)
-    if not _apt(view, sorted(owners), "--reinstall", "-o", "DPkg::Options::=--force-confmiss") and not repair(view, root):
+    if not apt(view, sorted(owners), "--reinstall", "-o", "DPkg::Options::=--force-confmiss") and not repair(view, root):
         return False
     missing = [str(path) for path in OUR_FILES if not _there(root, path)]
     if missing:
@@ -218,26 +238,32 @@ def _mark(view: View, edition: str, root: Path) -> bool:
     return locks.run(command, view.environment()).returncode == 0
 
 
-def _undo(view: View, journal: Journal, root: Path) -> str:
-    """Take the stage back, unless a package of CaramOS is there: then the sources that it brought have to stay."""
+def undo(view: View, journal: Journal, root: Path) -> str:
+    """Take the stage back, unless a package of CaramOS is there: then the sources that it brought have to stay. The
+    result."""
     try:
         states = view.states()
         if any(MAKES_CARAMOS.fullmatch(name) and not _is_gone(states, name) for name in states):
             return "half"
         _log_what_stays(view, states)
-        sources.put_back(root, journal, ASIDE)
-        cut.point("put-back", root)
-        accounts.remove(root, journal.id)
-        cut.point("put-back", root)
-        locks.remove_ota(root)
-        cut.point("put-back", root)
-        remove_journal(root)
-        if not os.listdir(root / FOLDER):
-            (root / FOLDER).rmdir()
+        take_back(root, journal, ASIDE)
     except (OSError, ViewError):
         log.exception("the way back stopped")
         return "half"
     return "undone" if journal.upgrade is None else "upgraded-only"
+
+
+def take_back(root: Path, journal: Journal, kinds: set[str]) -> None:
+    """The files of these kinds go back to their places, and everything goes that is ours, the journal last."""
+    sources.put_back(root, journal, kinds)
+    cut.point("put-back", root)
+    accounts.remove(root, journal.id)
+    cut.point("put-back", root)
+    locks.remove_ota(root)
+    cut.point("put-back", root)
+    remove_journal(root)
+    if not os.listdir(root / FOLDER):
+        (root / FOLDER).rmdir()
 
 
 def _log_what_stays(view: View, states: dict[str, tuple[str, str]]) -> None:

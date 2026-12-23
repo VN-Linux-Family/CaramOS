@@ -413,8 +413,16 @@ class CustomizeTests(ScriptTests):
         # root certificates of 2024 and curl without its security fixes. Only a comparison of two ISOs finds a lost name.
         self.assertEqual(self.customize().returncode, 0)
         (call,) = [call for call in self.calls() if "--only-upgrade" in call]
-        self.assertLessEqual({"ca-certificates", "curl", "wget", "xz-utils", "power-profiles-daemon"},
+        self.assertLessEqual({"ca-certificates", "curl", "wget", "xz-utils", "power-profiles-daemon", "firefox"},
                              set(call.partition(" --only-upgrade ")[2].split()))
+
+    def test_firefox_speaks_vietnamese(self) -> None:
+        # Firefox takes only a language pack of its own version: the newer Firefox first, then its pack.
+        self.assertEqual(self.customize().returncode, 0)
+        calls = self.calls()
+        (newer,) = [index for index, call in enumerate(calls) if "--only-upgrade" in call]
+        (pack,) = [index for index, call in enumerate(calls) if call.split()[-1:] == ["firefox-locale-vi"]]
+        self.assertLess(newer, pack)
 
     def test_what_a_changed_package_no_longer_needs_goes(self) -> None:
         # Only in a tree that had our packages already: a new tree never gets such a package.

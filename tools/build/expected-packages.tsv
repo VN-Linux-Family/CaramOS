@@ -3,6 +3,7 @@
 # Read by `iso_image.py changes`; README.md of this folder.
 both	+	caramos-artwork	the wallpapers, themes and fonts come from the package, not the overlay
 both	+	caramos-branding	the names and the greeter come from the package, not hook 0100 and 0200
+both	+	firefox-locale-vi	Firefox speaks Vietnamese from the first start; the installer's pack was too new for Mint's Firefox
 both	+	caramos-settings-common	settings of both editions come from the package, not migrations
 cinnamon	+	caramos-desktop-cinnamon	the metapackage that brings the apps of cinnamon
 cinnamon	+	caramos-settings-cinnamon	the settings of cinnamon come from the package, not the overlay

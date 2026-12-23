@@ -342,6 +342,15 @@ class View:
             found[f"{name}:{architecture[0]}" if other else name] = (want, state if flag == "ok" else flag)
         return found
 
+    def without_checksum(self, names: list[str]) -> list[str]:
+        """Which of the packages have a configuration file for which dpkg's status still says `newconffile`, the word that
+        stands there while a package is unpacked."""
+        form = r"${Package} ${Conffiles}\n"
+        command = ["dpkg-query", f"--admindir={self.root / 'var/lib/dpkg'}", "--show", f"--showformat={form}", *names]
+        # `<package>  /etc/a <checksum>`, and a line for each further file, which begins with a space.
+        shown = re.split(r"\n(?! )", self._run(command).stdout)
+        return [lines.split()[0] for lines in shown if re.search(r" newconffile$", lines, re.MULTILINE)]
+
     def check(self) -> str:
         """Empty, or apt's words about packages that already miss what they depend on."""
         result = self._apt("check", *NO_LOCK)

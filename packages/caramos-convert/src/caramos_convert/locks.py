@@ -93,6 +93,12 @@ def dpkg(root: Path, args: list[str], timeout: float = 600) -> subprocess.Comple
         return subprocess.CompletedProcess(command, DPKG_TROUBLE, "", f"dpkg: error: {error}\n")
 
 
+def wait_for_dpkg(root: Path, timeout: float = 600) -> None:
+    """Until no other program installs something. TimeoutError when one does so for longer than `timeout` seconds."""
+    with _frontend(root, timeout):
+        pass
+
+
 @contextlib.contextmanager
 def _frontend(root: Path, timeout: float) -> Iterator[None]:
     descriptor = os.open(root / DPKG_LOCK, os.O_RDWR | os.O_CREAT, 0o640)

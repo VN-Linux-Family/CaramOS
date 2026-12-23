@@ -105,7 +105,7 @@ một chương trình khác, chạy bằng tài khoản của người dùng. Ha
 - Bị yêu cầu dừng (`stopping.py`): đang hỏi hay đang tải thì dừng ngay. Đang cài thì đợi lệnh `apt` hoặc `dpkg` đó chạy
   xong rồi mới dừng, vì ngắt `dpkg` giữa chừng sẽ làm hỏng mọi lần cài sau.
 - Bấm "Thử lại" thì danh sách gói được tải lại trước, thiếu file nào tải thêm file đó. Không có mạng thì cài bằng những
-  gì đã có.
+  gì đã có. Tải và cài luôn dùng chung một danh sách tên gói (`install.wanted`), vì lúc cài apt không được tải thêm.
 
 **Bước cuối** (`finish.py`) kiểm tra máy đã đúng là CaramOS chưa: đủ gói, bốn file nguồn và khóa đúng như trong gói, sổ
 migration đã được đánh dấu, tên hệ thống đã đổi. Chưa đủ thì nhật ký ở lại để làm tiếp. Đủ rồi thì ghi đường quay về,
@@ -120,6 +120,9 @@ Những điều dễ sai khi sửa phần này:
 
 - Chữ hiện trên màn hình khởi động (`BOOT_WORDS`) không được có dấu hỏi: Plymouth vẽ những chữ đó thành ô vuông.
 - Lúc gỡ gói thì các file Python của gói cũng mất. Mọi module phải được `import` ngay ở đầu `engine.py`.
+- Lúc đó file của dịch vụ cũng mất theo, nên `postrm` không được gọi `systemctl daemon-reload` khi dịch vụ còn chạy: systemd
+  sẽ quay về giới hạn 90 giây mặc định rồi ngắt luôn lệnh `dpkg` đang gỡ gói.
+- Từ lúc xóa nhật ký tới lúc gỡ xong gói, mất điện là không ai làm nốt. Việc gì có thể lâu thì làm trước khi xóa nhật ký.
 - `boot_guard.py` là bản sao của file cùng tên trong `caramos-ota`, chỉ khác tên dịch vụ. Sửa một bên thì sửa luôn bên kia.
 - Kết quả `undone` nghĩa là các file của người dùng đã về chỗ cũ, **không** có nghĩa là máy y như trước: vài gói của Ubuntu
   và của Lotus có thể đã được cài và ở lại. Nhật ký ghi tên các gói đó.

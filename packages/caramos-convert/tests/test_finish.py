@@ -8,7 +8,6 @@ import json
 import os
 import signal
 import tempfile
-import threading
 import time
 import unittest
 import unittest.mock
@@ -262,7 +261,9 @@ class EndTests(FinishCase):
                 self.assertEqual(story, words)
                 for note in computer.notes():
                     if not note.get("question"):
-                        self.assertEqual((note["mark"], note["journal"]), (True, False), note["command"])
+                        # A new window takes half a minute on a slow computer. A cut there has to find the journal.
+                        before = note["command"] == ["host", "load"]
+                        self.assertEqual((note["mark"], note["journal"]), (not before, before), note["command"])
 
     def test_mark_is_there_before_the_journal_goes(self) -> None:
         """The runner converts the accounts when one of the two is missing at the wrong moment."""
@@ -275,28 +276,46 @@ class EndTests(FinishCase):
             self.finish(computer)
         self.assertEqual(seen, [True, True, True])
 
-    def test_purge_waits_for_the_lock(self) -> None:
+    def another_program(self, computer: EngineComputer) -> None:
+        """Hold dpkg's lock for a moment, then write down whether the journal is there. In a process of its own: the lock is
+        one of a process."""
+        child = os.fork()
+        if child == 0:
+            with lock_held(computer.root / locks.DPKG_LOCK, lambda file: fcntl.lockf(file, fcntl.LOCK_EX)):
+                (computer.base / "held").touch()
+                time.sleep(0.6)
+                (computer.base / "free").write_text(str((computer.root / journal.JOURNAL).exists()), encoding="utf-8")
+            os._exit(0)
+        self.addCleanup(os.waitpid, child, 0)
+        while not (computer.base / "held").exists():
+            time.sleep(0.01)
+
+    def test_waits_for_the_lock_with_the_journal(self) -> None:
+        """Another program can have it for minutes. A cut meanwhile would leave the package for ever without the journal."""
         computer = self.computer()
-        held = threading.Event()
-
-        def another_program() -> None:
-            """In a process of its own: the lock is one of a process."""
-            child = os.fork()
-            if child == 0:
-                with lock_held(computer.root / locks.DPKG_LOCK, lambda file: fcntl.lockf(file, fcntl.LOCK_EX)):
-                    (computer.base / "held").touch()
-                    time.sleep(1)
-                    (computer.base / "free").touch()
-                os._exit(0)
-            self.addCleanup(os.waitpid, child, 0)
-            while not (computer.base / "held").exists():
-                time.sleep(0.01)
-            held.set()
-
-        another_program()
-        self.assertTrue(held.is_set())
+        self.another_program(computer)
         self.assertEqual(self.finish(computer)[0], "converted")
-        self.assertTrue((computer.base / "free").exists())
+        self.assertEqual((computer.base / "free").read_text(encoding="utf-8"), "True")
+        self.assertNotIn("caramos-convert", computer.states())
+
+    def test_lock_that_nobody_lets_go(self) -> None:
+        """The next try has the journal and only this stage to do."""
+        computer = self.computer()
+        with self.assertLogs("caramos_convert", "ERROR"), unittest.mock.patch.object(
+                locks, "wait_for_dpkg", side_effect=TimeoutError("somebody else")):
+            self.assertEqual(self.finish(computer)[0], "half")
+        self.assertIsNotNone(computer.journal())
+        self.assertEqual(computer.story(), [])
+        self.assertEqual(self.finish(computer)[0], "converted")
+
+    def test_purge_waits_for_the_lock(self) -> None:
+        """Somebody was faster."""
+        computer = self.computer()
+        remove = journal.remove
+        with unittest.mock.patch.object(finish.journal_file, "remove", side_effect=lambda root: (
+                remove(root), self.another_program(computer))):
+            self.assertEqual(self.finish(computer)[0], "converted")
+        self.assertEqual((computer.base / "free").read_text(encoding="utf-8"), "False")
         self.assertNotIn("caramos-convert", computer.states())
 
     def test_a_failure_after_the_journal_stops_nothing(self) -> None:

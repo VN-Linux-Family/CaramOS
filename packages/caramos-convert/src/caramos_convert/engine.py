@@ -214,7 +214,9 @@ class Engine:
     def _look(self, *, quiet: bool = False) -> Found | dict:
         """`quiet`: the person has said yes already, and the window goes on showing its bar."""
         def say(message: Mapping) -> None:
-            if message is LOOKING and quiet:
+            if message is WAIT:
+                self._wait()
+            elif quiet:
                 self._progress(self.stage, self.done)
             else:
                 self.talk.say(self.stage, message)
@@ -279,7 +281,7 @@ class Engine:
         self._progress("fetch", 0)
         try:
             with stopping.at_once():
-                self.view.fetch(found.names, self._bar("fetch"))
+                self.view.fetch(install.wanted(found.names, found.edition), self._bar("fetch"))
         except (OSError, ViewError) as error:
             log.error("the download stopped: %s", error)
             return result("fetch-failed", str(error))
@@ -396,7 +398,7 @@ class Engine:
                 self.view.update()
                 # Those of a journal that could not be read are found by the stage, from the lists.
                 if made.names:
-                    self.view.fetch(made.names, lambda *_: None)
+                    self.view.fetch(install.wanted(made.names, made.edition), lambda *_: None)
             except (OSError, ViewError) as error:
                 log.warning("nothing new from the network: %s", error)
             self.view.sync()

@@ -49,6 +49,8 @@ GONE = ("config-files", "not-installed")
 MAKES_CARAMOS = re.compile(r"caramos-(?:ota|branding|settings-.+|desktop-.+)")
 # In the private cache: the names of the packages that begin() found, for the log.
 BEFORE = "packages-before"
+# What `dpkg --verify` says of a file with other bytes: `??5?????? c /etc/x`. The letter stands for a configuration file.
+OTHER_BYTES = re.compile(r"^\S{9} +(?:[a-z] )?(/\S+)", re.MULTILINE)
 
 
 def begin(view: View, names: list[str], edition: str, root: Path, upgrade: dict | None = None) -> Journal:
@@ -97,7 +99,7 @@ def stage_caramos(view: View, journal: Journal, root: Path, progress: Callable[[
         sources.move(root, journal, ASIDE)
         accounts.write(root, journal.id)
         if _install(view, journal, root, progress):
-            return "converted" if _bring_missing(view, root) and _mark(view, journal.edition, root) else "half"
+            return "converted" if _bring_again(view, journal, root) and _mark(view, journal.edition, root) else "half"
     except (OSError, ViewError):
         log.exception("the install stopped")
     return _undo(view, journal, root)
@@ -123,6 +125,23 @@ def repair(view: View, root: Path) -> bool:
     return all(state in ("installed", *GONE) for _, state in states.values()) and not view.check()
 
 
+def wanted(names: list[str], edition: str) -> list[str]:
+    """What apt gets by name, for the download as for the install: what only one of them asks for would not be in the cache.
+    apt marks these as "manual" at once. _mark() comes too late for a computer that stays half: there an autoremove, which
+    caramos-ota runs by itself, would take CaramOS's own away."""
+    return [*names, *_by_name(edition)]
+
+
+def changed_files(root: Path) -> list[str]:
+    """Which of the four files of our sources are gone or have other bytes than in the package. Not compared with the
+    copies in apt/ of this package, which can be older."""
+    where = [] if root == Path("/") else [f"--root={root}"]
+    said = locks.run(["dpkg", *where, "--verify", *sorted(set(OWNERS.values()))], os.environ | {"LC_ALL": "C.UTF-8"}).stdout
+    changed = set(OTHER_BYTES.findall(said))
+    # It says so of one that is gone too, but not when the package does not have the file any more.
+    return [str(path) for path in OWNERS if str(path) in changed or not _there(root, path)]
+
+
 def _begin_again(view: View, broken: Journal, root: Path) -> bool:
     """Make a journal of one that could not be read, in place. Its files moved aside stay where they are: only that journal
     knew their old places."""
@@ -144,9 +163,7 @@ def _begin_again(view: View, broken: Journal, root: Path) -> bool:
 
 def _install(view: View, journal: Journal, root: Path, progress: Callable[[int, int], None]) -> bool:
     """Twice at most. The repair after the second time is for the packages of Ubuntu and Mint that came: they stay."""
-    # apt marks at once as "manual" what it gets by name. _mark() comes too late for a computer that stays half: there an
-    # autoremove, which caramos-ota runs by itself, would take these away.
-    names = [*journal.names, *_by_name(journal.edition)]
+    names = wanted(journal.names, journal.edition)
     for _ in range(2):
         cut.point("before-apt", root)
         done = _apt(view, names, bar=lambda percent: progress(percent, 100))
@@ -167,14 +184,21 @@ def _apt(view: View, names: list[str], *options: str, bar: Callable[[int], None]
     return locks.run(command, view.environment() | locks.UNATTENDED, bar).returncode == 0
 
 
-def _bring_missing(view: View, root: Path) -> bool:
-    """When dpkg has not put one of the four files of our sources in its place: it remembers the file of a package that was
-    removed and not purged, and takes the empty place for the wish of the person."""
-    owners = sorted({owner for path, owner in OWNERS.items() if not _there(root, path)})
+def _bring_again(view: View, journal: Journal, root: Path) -> bool:
+    """The packages that need a second time, although dpkg has them as installed:
+
+    - One of the four files of our sources is not there, or not as it came. dpkg remembers the file of a package that was
+      removed and not purged, and takes the empty place for the wish of the person.
+    - A power cut came right after dpkg had put a configuration file in its place, and before it had noted the checksum.
+      It never does so later. The file counts as changed by the person from then on, and no update would reach it.
+
+    A file that a person has really changed stays as it is."""
+    owners = {OWNERS[Path(path)] for path in changed_files(root)}
+    owners |= set(view.without_checksum([f"caramos-desktop-{journal.edition}", *_by_name(journal.edition)]))
     if not owners:
         return True
     cut.point("before-reinstall", root)
-    if not _apt(view, owners, "--reinstall", "-o", "DPkg::Options::=--force-confmiss") and not repair(view, root):
+    if not _apt(view, sorted(owners), "--reinstall", "-o", "DPkg::Options::=--force-confmiss") and not repair(view, root):
         return False
     missing = [str(path) for path in OUR_FILES if not _there(root, path)]
     if missing:

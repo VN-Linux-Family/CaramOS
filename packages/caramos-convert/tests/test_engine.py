@@ -19,7 +19,7 @@ from pathlib import Path
 
 import cuts
 import machines
-from computer import COMMON, INSTALLED, LOTUS_KEY, OTA, PARTS
+from computer import BRINGS, COMMON, INSTALLED, LOTUS_KEY, OTA, PARTS
 from engines import CACHE, CONVERTED, DESKTOP, START, EngineComputer, lock_held, name_of
 
 from caramos_convert import cli, engine, locks, texts
@@ -194,6 +194,23 @@ class StartTests(EngineCase):
         self.assertNotIn("install", computer.story())
         self.assertIsNone(computer.journal())
         self.assertFalse((computer.root / CACHE.lstrip("/")).exists())
+
+    def test_another_program_installs_at_the_second_look(self) -> None:
+        """The window gets its bar back as soon as that program is done, not with the install."""
+        computer = self.computer()
+        look, looks, busy = engine.checks.look, [], []
+
+        def looked(*args: object, **how: object) -> object:
+            looks.append(args)
+            busy.extend([True, True] if len(looks) == 2 else [])
+            return look(*args, **how)
+
+        with (unittest.mock.patch.object(engine.checks, "look", looked),
+              unittest.mock.patch.object(engine.checks, "busy", lambda _: bool(busy) and busy.pop())):
+            self.assertEqual(computer.run(), 0)
+        story = [word for word in computer.story() if word.startswith("window")]
+        self.assertEqual(story[story.index("window wait"):][:3],
+                         ["window wait", "window progress:fetch", "window progress:caramos"])
 
     def test_yes_to_the_second_offer(self) -> None:
         computer = self.computer({"offer": [START, START]})
@@ -600,6 +617,10 @@ class WorkTests(EngineCase):
         story = [word for word in computer.story() if word in ("look", "fetch", "install", "window result:half")]
         self.assertEqual(story, ["look", "fetch", "look", "install", "install", "window result:half", "look", "fetch",
                                  "install", "install"])
+        # Alike: a newer caramos-ota that came out meanwhile is asked for by the install, and has to be in the cache.
+        names = {tuple(note["names"]) for note in computer.notes() if name_of(note) in ("fetch", "install")}
+        self.assertEqual(len(names), 1, names)
+        self.assertLessEqual({DESKTOP, *BRINGS}, set(*names))
 
     def test_half_has_the_end_of_the_log(self) -> None:
         computer = self.computer({"offer": [START], "result:half": ["close"]}, fail=9,

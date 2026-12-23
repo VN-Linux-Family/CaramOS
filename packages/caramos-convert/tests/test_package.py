@@ -525,21 +525,36 @@ class ScriptTests(PackageCase):
                 result = self.script(script, action, "1.0.0")
                 self.assertEqual((result.returncode, result.stdout, result.stderr, self.calls()), (0, "", "", []))
 
+    # Of the postrm, before a daemon-reload.
+    QUESTION = f"systemctl is-active {UNIT} {RESUME_UNIT}"
+
     def test_systemctl_never_fails_the_scripts(self) -> None:
         self.program("systemctl", "echo broken >&2; exit 1")
         self.assertEqual(self.script("postinst", "configure", "").returncode, 0)
         self.assertEqual(self.calls()[-1], f"systemctl --no-block restart {UNIT}")
         self.assertEqual(self.script("postrm", "purge").returncode, 0)
-        self.assertEqual(self.calls(), ["systemctl daemon-reload"])
+        self.assertEqual(self.calls(), [self.QUESTION, "systemctl daemon-reload"])
 
     def test_removal_leaves_the_unit_alone(self) -> None:
-        """At the end of a conversion the unit removes the package: a script that stopped it would stop itself."""
-        self.systemctl("activating")
-        self.assertEqual(self.script("prerm", "remove").returncode, 0)
-        self.assertEqual(self.calls(), [])
-        for action in ("remove", "purge"):
-            self.assertEqual(self.script("postrm", action).returncode, 0)
-            self.assertEqual(self.calls(), ["systemctl daemon-reload"])
+        """At the end of a conversion one of the two units removes the package: a script that stopped it would stop itself.
+        A daemon-reload does that too. The file of the unit is gone by then, so systemd forgets TimeoutStartSec and KillMode
+        and ends the whole unit, this dpkg with it, when it has worked for longer than the 90 seconds of a unit without."""
+        for states in (("activating", "inactive"), ("inactive", "activating"), ("deactivating", "inactive")):
+            self.program("systemctl", f'if [ "$1" = is-active ]; then printf "%s\\n" {" ".join(states)}; exit 3; fi')
+            self.assertEqual(self.script("prerm", "remove").returncode, 0)
+            self.assertEqual(self.calls(), [])
+            for action in ("remove", "purge"):
+                with self.subTest(states=states, action=action):
+                    self.assertEqual(self.script("postrm", action).returncode, 0)
+                    self.assertEqual(self.calls(), [self.QUESTION])
+
+    def test_removal_by_the_person_tells_systemd(self) -> None:
+        for state in ("inactive", "failed", "unknown"):
+            self.systemctl(state)
+            for action in ("remove", "purge"):
+                with self.subTest(state=state, action=action):
+                    self.assertEqual(self.script("postrm", action).returncode, 0)
+                    self.assertEqual(self.calls(), [self.QUESTION, "systemctl daemon-reload"])
 
     # --- the notification of a refusal
 

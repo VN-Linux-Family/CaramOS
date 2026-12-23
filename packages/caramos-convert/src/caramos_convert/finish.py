@@ -17,7 +17,7 @@ from pathlib import Path
 
 from . import cut, locks, sources, stopping, way_back
 from . import journal as journal_file
-from .install import LEFTOVERS, OWNERS
+from .install import LEFTOVERS, changed_files
 from .journal import CARAMOS_STAGE, STATE, Journal
 from .view import OWN, View, ViewError
 
@@ -32,8 +32,6 @@ WAY_BACK = STATE / sources.ASIDE / "CACH-QUAY-LAI.txt"
 RELEASE, LEDGER = LEFTOVERS
 FIELDS = r"${Package}\t${db:Status-Status} ${db:Status-Eflag}\t${Provides}\t${Pre-Depends}, ${Depends}\n"
 NAME = re.compile(r"\s*([a-z0-9][a-z0-9+.-]*)")
-# `??5?????? c /etc/x` for other bytes, `missing   c /etc/x`; the letter stands for a configuration file.
-VERIFIED = re.compile(r"^(?:missing|\S{9}) +(?:[a-z] )?(/\S+)", re.MULTILINE)
 
 
 class Host:
@@ -56,6 +54,9 @@ def run(journal: Journal, root: Path, *, boot: bool, host: Host | None = None) -
     """`converted`, or `half` with the journal still there and the reason as the last line of the log."""
     host = host or Host()
     try:
+        # From the journal's end to the purge there is nobody who would finish it after a cut. So what can take long comes
+        # before that: another program that installs something, and a window that has to open again.
+        locks.wait_for_dpkg(root)
         missing = what_is_missing(journal.edition, root)
         if missing:
             # The next try has to install again.
@@ -63,6 +64,8 @@ def run(journal: Journal, root: Path, *, boot: bool, host: Host | None = None) -
             journal_file.write(root, journal)
             log.error("not CaramOS yet: %s", "; ".join(missing))
             return "half"
+        if not boot:
+            _try(host.load)
         text = _leave_behind(journal, root)
         cut.point("journal-removed", root)
         journal_file.remove(root)
@@ -70,8 +73,6 @@ def run(journal: Journal, root: Path, *, boot: bool, host: Host | None = None) -
         log.exception("the end of the conversion stopped")
         return "half"
     with stopping.to_the_end():
-        if not boot:
-            _try(host.load)
         cut.point("before-purge", root)
         _try(lambda: locks.dpkg(root, ["--purge", "caramos-convert"]))
         # With the inhibitor there logind would ask the person who restarts for an administrator's password.
@@ -150,15 +151,6 @@ def _not_installed(root: Path, package: str) -> list[str]:
 def _names(text: str, between: str) -> list[str]:
     """Without versions, and `python3:any` as `python3`."""
     return [match[1] for part in text.split(between) if (match := NAME.match(part))]
-
-
-def changed_files(root: Path) -> list[str]:
-    """Which of the four files of our sources are gone or have other bytes than in the package. Not compared with the
-    copies in apt/ of this package, which can be older."""
-    where = [] if root == Path("/") else [f"--root={root}"]
-    said = locks.run(["dpkg", *where, "--verify", *sorted(set(OWNERS.values()))], os.environ | {"LC_ALL": "C.UTF-8"}).stdout
-    named = set(VERIFIED.findall(said))
-    return [str(path) for path in OWNERS if str(path) in named]
 
 
 def _is_seeded(root: Path) -> bool:

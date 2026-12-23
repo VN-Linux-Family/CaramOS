@@ -6,7 +6,10 @@ them over, so a machine becomes CaramOS by installing one package and stays Cara
 
 The design, the plan and the tests are in [docs/caramos-1.7-packages/](../../docs/caramos-1.7-packages/).
 
-The packages build and pass lintian, and phase 2 fills them; "How content gets into a package" below says how.
+The packages build and pass lintian, and phase 2 fills them; "How content gets into a package" below says how. The
+Cinnamon and Xfce content is complete (phase 2d): `tests/data/coverage-2d.tsv` has a row for every path and per-user
+default of 1.x that the two settings packages take over, and `tests/test_coverage_2d.py` checks each row against the
+built packages.
 
 ## Packages
 
@@ -18,8 +21,8 @@ version:
 | `caramos-desktop-cinnamon` | Metapackage that turns Linux Mint Cinnamon into CaramOS Cinnamon. |
 | `caramos-desktop-xfce` | Metapackage that turns Linux Mint Xfce into CaramOS Xfce. |
 | `caramos-settings-common` | System files CaramOS owns on both editions. |
-| `caramos-settings-cinnamon` | Cinnamon defaults. |
-| `caramos-settings-xfce` | Xfce defaults. |
+| `caramos-settings-cinnamon` | Cinnamon defaults: CaramOS's changes to Cinnamon and Nemo as patch files, the Start menu, Weather and Blur Overview, the session's login entries and shortcuts. |
+| `caramos-settings-xfce` | Xfce defaults: panel, Whisker menu, the dock and the tray inside the panel, shortcuts, Nemo as the file manager. |
 | `caramos-branding` | Name, boot splash, wallpapers, logos, fonts and themes. |
 
 ## Xfce's defaults and what an administrator changed

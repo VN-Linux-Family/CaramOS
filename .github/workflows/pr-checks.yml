@@ -3,11 +3,11 @@ name: PR checks
 # The fast checks every pull request needs (a few minutes): the caramos-ota tests and migrations, its .deb built as
 # root the way the ISO build makes it, the same package built the way Launchpad's PPA builder does, the
 # caramos-desktop packages built that way too and checked with lintian, then installed and purged in a fake root
-# without root, the App Center tests as root, the .debs of the other packages that the pull request changes,
-# caramos-convert's tests in a fake root, the tools/qa, tools/build, tools/lunar and tools/release tests, and a syntax
-# check of the build scripts. The check of every CaramOS change to Cinnamon's files against Mint's newest Cinnamon
-# (CIN-01) runs once a day from main's cinnamon-patches.yml, not here: a Mint mirror outage turned every pull request
-# red (owner, 21/12).
+# without root (in two halves), the App Center tests as root, the .debs of the small packages that the pull request
+# changes, caramos-convert's tests in a fake root and its .deb, the tools/qa, tools/build, tools/lunar and tools/release
+# tests, and a syntax check of the build scripts. A push and a run started by hand build every small package.
+# The check of every CaramOS change to Cinnamon's files against Mint's newest Cinnamon (CIN-01) runs once a day from
+# main's cinnamon-patches.yml, not here: a Mint mirror outage turned every pull request red (owner, 21/12).
 # The two ISO builds (build.yml, about 10 minutes each) run after the merge, on main, and on every release tag. Before
 # a release tag, the latest ISO builds of main must be green (AGENTS.md, CI/CD).
 # The checks also run for pull requests into, and pushes to, caramos-1.7-packages, the long-lived 1.7.0 branch
@@ -26,12 +26,41 @@ on:
 permissions:
   contents: read
 
-# A new push to the same pull request cancels the checks of the previous one.
+# A new push to the same pull request cancels the checks of the previous one. So does a merge into caramos-1.7-packages:
+# many come in an hour, the newer commit holds the older one, and what counts is that the newest one is green. Every
+# other run (a push to main, one started by hand) has a group of its own: nothing cancels it and it waits for no other,
+# because a release needs the checks of its own commit.
 concurrency:
-  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: pr-checks-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/caramos-1.7-packages' && github.ref) || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
+  # First, because the job `package` waits for its list.
+  scripts:
+    name: Build scripts syntax, and which small packages to build
+    runs-on: ubuntu-24.04
+    outputs:
+      packages: ${{ steps.changed.outputs.packages }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # For the next step: the pull request's merge commit and its first parent, the branch it goes into.
+          fetch-depth: 2
+      - name: The small packages that this pull request changes (a push builds them all)
+        id: changed
+        run: |
+          packages=$(.github/scripts/changed-packages.sh)
+          echo "${packages}"
+          echo "packages=${packages}" >> "${GITHUB_OUTPUT}"
+      - name: bash -n
+        run: |
+          status=0
+          for f in build.sh install-caramos-ota.sh scripts/*.sh config/hooks/live/*.hook.chroot .github/scripts/*.sh; do
+            [ -f "$f" ] || continue
+            bash -n "$f" || { echo "::error file=$f::bash syntax error"; status=1; }
+          done
+          exit "$status"
+
   ota:
     name: caramos-ota tests + .deb (as root, like the ISO build)
     runs-on: ubuntu-24.04
@@ -69,12 +98,14 @@ jobs:
           path: packages/caramos-ota/dist-testkit/caramos-ota_*.deb
           retention-days: 7
 
-  ota-launchpad:
-    name: caramos-ota source package, built like Launchpad
+  launchpad:
+    name: caramos-ota and caramos-desktop source packages, built like Launchpad + lintian
     runs-on: ubuntu-24.04
+    # A whole run takes about four minutes; a docker pull or an apt mirror that hangs must not hold it for 6 hours.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - name: Build from the source package (no gi, HOME=/sbuild-nonexistent, LC_ALL=C.UTF-8)
+      - name: caramos-ota from its source package (no gi, HOME=/sbuild-nonexistent, LC_ALL=C.UTF-8)
         run: |
           tree="${RUNNER_TEMP}/lp"
           mkdir -p "${tree}"
@@ -83,16 +114,9 @@ jobs:
           git archive HEAD packages/caramos-ota packages/caramos-desktop/debian/changelog | tar -x -C "${tree}"
           python3 -I tools/build/stamp_test_build.py --tree "${tree}" --auto
           .github/scripts/launchpad-like-build.sh "${tree}"
-
-  desktop-launchpad:
-    name: caramos-desktop source package, built like Launchpad + lintian
-    runs-on: ubuntu-24.04
-    # A whole run takes a few minutes; a docker pull or an apt mirror that hangs must not hold it for 6 hours.
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build from the source package without network, then lintian (no error, every warning overridden)
-        id: build
+      - name: caramos-desktop from its source package without network, then lintian (no error, every warning overridden)
+        id: desktop
+        if: ${{ !cancelled() }}   # also when caramos-ota's build failed, so one run shows both
         run: |
           d=$(mktemp -d)
           # The archive takes caramos-ota's changelog too, which decides whether to stamp (--auto); the build sees
@@ -116,16 +140,21 @@ jobs:
           test "$(ls "$d/out"/*_"${version}"_all.deb | wc -l)" = 6
           echo "out=$d/out" >> "${GITHUB_OUTPUT}"
       - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() && steps.desktop.outcome == 'success' }}
         with:
           name: caramos-desktop-debs
-          path: ${{ steps.build.outputs.out }}/*.deb
+          path: ${{ steps.desktop.outputs.out }}/*.deb
           retention-days: 7
 
   desktop-scripts:
-    name: caramos-desktop packages in a fake root, without root
+    name: caramos-desktop packages in a fake root, without root (${{ matrix.part }})
     runs-on: ubuntu-24.04
-    # The test files run four at once (tools/run_tests.py, TEST_JOBS). On GitHub's 4-core runner the tests took 11
-    # minutes that way and the whole job 14, against 24 and 26 one after the other (23/12/2026).
+    # Each half of the test files on a runner of its own, four files at once there (tools/run_tests.py, --part, --jobs).
+    # In one job they were the longest check of nearly every pull request: 14 minutes, up to 18 (23/12/2026).
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/2, 2/2]
     # A test or an apt mirror that hangs must not hold the job for 6 hours.
     timeout-minutes: 35
     steps:
@@ -146,54 +175,34 @@ jobs:
           sudo apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/
       - name: Install and purge in a fake root, seed the ledger, DPKG_ROOT lint (make test)
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
-        run: make -C packages/caramos-desktop test
-
-  app-center:
-    name: App Center tests as root (like the ISO build)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: true
-      - name: Install build tools
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends gettext python3
-      - name: Tests, as root
-        # The App Center's own CI runs them as a normal user; the ISO build runs them as root (`make build` in
-        # scripts/ota_bootstrap.sh), where tests about file owners have failed before.
-        run: sudo -E make -C packages/caramos-app-center test
+        run: make -C packages/caramos-desktop test TEST_PART=${{ matrix.part }}
 
   package:
-    name: ${{ matrix.package }} .deb
+    name: ${{ matrix.package }} tests
+    needs: scripts
+    if: ${{ !cancelled() }}   # also when a build script has a syntax error; without a list the job fails
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        package: [caramos-business, caramos-convert, caramos-gtk-trim, caramos-ky-so, xfce4-caramos-plugin]
+        # .github/scripts/changed-packages.sh: all of them, or the App Center and those that the pull request changes.
+        package: ${{ fromJSON(needs.scripts.outputs.packages) }}
     steps:
       - uses: actions/checkout@v7
         with:
-          # For the next step: the pull request's merge commit and its first parent, the branch it goes into.
-          fetch-depth: 2
-      - name: Does this pull request change ${{ matrix.package }}?
-        id: change
-        # These packages take 24 minutes of runner time together and most pull requests touch none of them. What
-        # this job does reads nothing outside their own folder. A pull request that changes neither the folder nor
-        # this file ends here, green; a push to main or caramos-1.7-packages always builds them all. A git error
-        # builds too.
-        env:
-          PACKAGE: ${{ matrix.package }}
+          submodules: ${{ matrix.package == 'caramos-app-center' }}
+      - name: App Center, install build tools
+        if: matrix.package == 'caramos-app-center'
         run: |
-          if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
-              git diff --quiet HEAD^1 HEAD -- "packages/$PACKAGE" .github/workflows/pr-checks.yml; then
-            echo "Not built: this pull request changes nothing in packages/$PACKAGE." | tee -a "$GITHUB_STEP_SUMMARY"
-            echo build=no >> "$GITHUB_OUTPUT"
-          else
-            echo build=yes >> "$GITHUB_OUTPUT"
-          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends gettext python3
+      - name: App Center, tests as root
+        # The App Center's own CI runs them as a normal user; the ISO build runs them as root (`make build` in
+        # scripts/ota_bootstrap.sh), where tests about file owners have failed before.
+        if: matrix.package == 'caramos-app-center'
+        run: sudo -E make -C packages/caramos-app-center test
       - name: Install build dependencies
-        if: steps.change.outputs.build == 'yes'
+        if: matrix.package != 'caramos-app-center'
         working-directory: packages/${{ matrix.package }}
         run: |
           make tree
@@ -201,35 +210,52 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends build-essential dpkg-dev fakeroot
           sudo apt-get build-dep -y -qq --no-install-recommends ./build/${{ matrix.package }}-*/
       - name: Install pulseaudio for the plugin's sound tests (not a build dependency)
-        if: steps.change.outputs.build == 'yes' && matrix.package == 'xfce4-caramos-plugin'
+        if: matrix.package == 'xfce4-caramos-plugin'
         run: sudo apt-get install -y -qq --no-install-recommends pulseaudio pulseaudio-utils
       - name: Build the .deb (runs its tests)
-        if: steps.change.outputs.build == 'yes'
+        if: matrix.package != 'caramos-app-center'
         working-directory: packages/${{ matrix.package }}
         run: |
           cd build/${{ matrix.package }}-*/
           dpkg-buildpackage -us -uc -b
       - name: Run the plugin's tests again under AddressSanitizer
-        if: steps.change.outputs.build == 'yes' && matrix.package == 'xfce4-caramos-plugin'
+        if: matrix.package == 'xfce4-caramos-plugin'
         working-directory: packages/${{ matrix.package }}
         run: |
           cd build/${{ matrix.package }}-*/
           make -C src check-asan
       - uses: actions/upload-artifact@v5
-        if: steps.change.outputs.build == 'yes'
+        if: matrix.package != 'caramos-app-center'
         with:
           name: ${{ matrix.package }}-deb
           path: packages/${{ matrix.package }}/build/${{ matrix.package }}_*.deb
           retention-days: 7
 
   convert:
-    name: caramos-convert in a fake root, without root
+    name: caramos-convert .deb, and in a fake root without root
     runs-on: ubuntu-24.04
     # The tests take about 7 minutes, the rest is apt; a test or an apt mirror that hangs must not hold it for 6 hours.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      - name: The .deb with dpkg-buildpackage, before the tools of the tests are there
+        # Only its build dependencies are installed for this, so one that debian/control forgets is seen. `make test`
+        # below builds it with debian/rules alone.
+        working-directory: packages/caramos-convert
+        run: |
+          make tree
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential dpkg-dev fakeroot
+          sudo apt-get build-dep -y -qq --no-install-recommends ./build/caramos-convert-*/
+          cd build/caramos-convert-*/
+          dpkg-buildpackage -us -uc -b
+      - uses: actions/upload-artifact@v5
+        with:
+          name: caramos-convert-deb
+          path: packages/caramos-convert/build/caramos-convert_*.deb
+          retention-days: 7
       - name: Install build tools
+        if: ${{ !cancelled() }}
         # fakeroot, strace: the fake root of packages/caramos-desktop/tests. gpg: the fingerprint of Lotus's key.
         # gpg-agent: the key that signs the small apt repositories of the tests. python3-apt: Mint has it. GTK 3, its icons
         # and Xvfb: the window's tests (test_window.py starts its own display).
@@ -240,6 +266,7 @@ jobs:
             fonts-dejavu-core xvfb
       - name: Build the .deb, install and purge it in a fake root, the refusals (make test)
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
+        if: ${{ !cancelled() }}   # also when dpkg-buildpackage failed, so one run shows both
         run: make -C packages/caramos-convert test
 
   # Also runs the tests of tools/build (the stamping of branch builds), whose test_stamped_tree_mirrors_repo checks the
@@ -247,8 +274,8 @@ jobs:
   qa-tools:
     name: tools/qa tests
     runs-on: ubuntu-24.04
-    # A whole run takes under a minute, most of it apt; a hung apt mirror must not hold the job for 6 hours.
-    timeout-minutes: 10
+    # A whole run takes 3 to 8 minutes; a hung apt mirror must not hold the job for 6 hours.
+    timeout-minutes: 20
     env:
       PYTHONPATH: packages/caramos-ota/usr/lib/python3/dist-packages
     steps:
@@ -273,17 +300,3 @@ jobs:
       - name: tools/release tests
         # What a PPA really offers (ppa.py) and the upload programs; recorded answers only, no server is asked.
         run: python3 -B -m unittest discover -s tools/release/tests -t tools/release -v
-
-  scripts:
-    name: Build scripts syntax
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - name: bash -n
-        run: |
-          status=0
-          for f in build.sh install-caramos-ota.sh scripts/*.sh config/hooks/live/*.hook.chroot .github/scripts/*.sh; do
-            [ -f "$f" ] || continue
-            bash -n "$f" || { echo "::error file=$f::bash syntax error"; status=1; }
-          done
-          exit "$status"

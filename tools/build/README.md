@@ -9,7 +9,7 @@ ISO) uses N=0, and `tools/release/upload.py` refuses N=0, so `~test0` can never 
 
 `stamp_test_build.py` is the one stamping implementation: `tools/release/upload.py`, `scripts/ota_bootstrap.sh`
 (`build_caramos_ota_deb`), `scripts/local_debs.sh` (`build_local_debs`), `make -C packages/caramos-desktop test` and the
-jobs `ota`, `ota-launchpad` and `desktop-launchpad` of `.github/workflows/pr-checks.yml` all call it. Python 3.12,
+jobs `ota` and `launchpad` of `.github/workflows/pr-checks.yml` all call it. Python 3.12,
 standard library only; `--auto` also needs `dpkg` (`dpkg --compare-versions`).
 
 ## Use

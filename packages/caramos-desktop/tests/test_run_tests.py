@@ -185,6 +185,34 @@ class RunnerTests(unittest.TestCase):
         result = self.run_runner("--jobs", "1")
         self.assertLess(result.stdout.index("test_big.py"), result.stdout.index("test_small.py"))
 
+    def test_every_file_is_in_exactly_one_part(self) -> None:
+        for number in range(7):
+            self.write(f"test_{number}.py", PASSING + "\n# " + "x" * 700 * number + "\n")
+        everything = sorted(path.name for path in self.tests.glob("test*.py"))
+        for parts in (1, 2, 3):
+            with self.subTest(parts=parts):
+                started = []
+                for part in range(1, parts + 1):
+                    result = self.run_runner("--part", f"{part}/{parts}")
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    names = [line.split()[1] for line in result.stdout.splitlines() if line.startswith("started ")]
+                    self.assertTrue(names)
+                    started += names
+                self.assertEqual(everything, sorted(started))
+
+    def test_a_failure_is_seen_in_the_part_that_has_the_file(self) -> None:
+        self.write("test_a.py", PASSING + "\n# " + "x" * 5000 + "\n")
+        self.write("test_bad.py", FAILING)
+        self.assertEqual([0, 1], [self.run_runner("--part", part).returncode for part in ("1/2", "2/2")])
+
+    def test_a_part_that_is_none_or_empty_is_refused(self) -> None:
+        self.write("test_a.py", PASSING)
+        for part in ("0/2", "3/2", "2", "a/b", "2/2"):
+            with self.subTest(part=part):
+                result = self.run_runner("--part", part)
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertNotIn("started", result.stdout)
+
     def test_the_tests_dir_is_on_the_import_path(self) -> None:
         self.write("shared.py", "VALUE = 7\n")
         self.write("test_uses.py", PASSING.replace("pass", "import shared; self.assertEqual(shared.VALUE, 7)", 1))

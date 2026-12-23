@@ -25,6 +25,9 @@ SYSTEM_WALLPAPERS = pathlib.Path("/usr/share/caramos/look/caramos-wallpapers")  
 # When the applet copies and stylesheets were last made. CaramOS (caramos-ota) leaves a mark when an update changes
 # what they are made from, and at the next login, if the mark is newer, runs `engine.py refresh` before Cinnamon starts.
 REFRESHED = STATE / "refreshed"
+# The heights of the look's bars on Cinnamon are the look's or the person's, not Cinnamon's own (engine.heights_again):
+# looked at once, or a look set since set_bars() writes them first.
+HEIGHTS_SEEN = STATE / "bar-heights-seen"
 # CaramOS's own pointer: Bibata black with a busy pointer that turns evenly (caramos-ota, H-1269). It holds only the
 # busy pointers and takes the rest from Bibata's own, which a CaramOS from before it still uses: there a look keeps
 # Bibata's own. Both are CaramOS's own pointer when CaramOS Looks reads what the desktop has.
@@ -2770,6 +2773,18 @@ def restart_nemo_desktop():
                      stderr=subprocess.DEVNULL)
 
 
+def set_bars(look):
+    """The look's bars, each with its height and whether it hides; whether that changed anything. The bars themselves
+    last: for a bar it did not have, Cinnamon looks both up and, finding none, writes its own (40 px) with the whole
+    list as it had read it (panel.js, _getProperty), over what was set right behind "panels-enabled": the macOS look's
+    Dock stood a third below the edge of the screen (VM, 24/12)."""
+    panels = [(k, look[k]) for k in ("panels-height", "panels-autohide", "panels-enabled")]
+    moved = not all(gs_same("org.cinnamon", k, v) for k, v in panels)
+    for k, v in panels:
+        gset("org.cinnamon", k, v)
+    return moved
+
+
 def apply(look):
     zones = look["zones"]
     trace("apply")
@@ -2790,11 +2805,7 @@ def apply(look):
         gset("org.cinnamon", "enabled-applets", pre)
         settle(1.5)
         give_back(kept)
-    panels = [("panels-enabled", look["panels-enabled"]), ("panels-height", look["panels-height"]),
-              ("panels-autohide", look["panels-autohide"])]
-    moved = not all(gs_same("org.cinnamon", k, v) for k, v in panels)
-    for k, v in panels:
-        gset("org.cinnamon", k, v)
+    moved = set_bars(look)
     # Zone icon sizes are clamped to the panel height: let the new height land first (Windows -> macOS left the
     # Dock at the taskbar's 24 px otherwise).
     if moved:

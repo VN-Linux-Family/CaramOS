@@ -1,7 +1,9 @@
 # The input method (plan-phase-2c Task 9).
 #
 # What a person deleted on a 1.x computer is deleted again (35-input-method.preinst writes the list). Only the package's
-# own file, which dpkg has just put there: with any other content it is one that a person made meanwhile.
+# own file, which dpkg has just put there: with any other content it is one that a person made meanwhile. dpkg takes that
+# for a person's wish once it has a record of the file. After a power cut between the file and its record it gets none
+# before the package's next version, and that one puts the file there again: until then the line stays in the list.
 #
 # The unit turns the Lotus server on for every account, at each start. Nothing is started, stopped or waited for here: a
 # start during the update at the boot has hung machines (fixed in 1.5.3.1), and every way that installs this package
@@ -15,18 +17,26 @@ case "$1" in
     configure)
         list=$DPKG_ROOT/var/lib/caramos/input-method-deleted
         old=
+        waiting=
         if [ -f "$list" ]; then
             while read -r word path why; do
                 file=$DPKG_ROOT/$path
                 if [ "$word" = old ]; then
                     old=yes
                 fi
+                if [ "$word" = away ]; then
+                    recorded=$(caramos_recorded_md5 caramos-settings-common "/$path")
+                    if [ -z "$recorded" ]; then
+                        waiting="$waiting$word $path $why
+"
+                    fi
+                fi
                 if [ "$path" = - ] || [ ! -f "$file" ] || [ -L "$file" ]; then
                     continue
                 fi
-                md5=$(caramos_md5 "$file")
-                recorded=$(caramos_recorded_md5 caramos-settings-common "/$path")
-                if [ "$md5" != "$recorded" ]; then
+                sha256=$(caramos_sha256 "$file")
+                shipped=$(caramos_adopt_shipped "/$path")
+                if [ "$sha256" != "$shipped" ]; then
                     continue
                 fi
                 if [ "$word" = away ]; then
@@ -74,8 +84,12 @@ case "$1" in
         fi
 
         # Last: after a kill all of the above needs it again.
-        if [ -e "$list" ]; then
-            rm -f -- "$list"
+        if [ -n "$waiting" ]; then
+            rm -f -- "$list.caramos-new" # after a kill; never written through
+            printf '%s' "$waiting" > "$list.caramos-new"
+            caramos_settle "$list.caramos-new" "$list"
+        elif [ -e "$list" ]; then
+            rm -f -- "$list" "$list.caramos-new"
             rmdir --ignore-fail-on-non-empty -- "$DPKG_ROOT/var/lib/caramos"
         fi
         ;;

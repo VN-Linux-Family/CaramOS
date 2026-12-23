@@ -1031,8 +1031,9 @@ def system(root: HandoverRoot) -> dict[str, object]:
     for line in root.command("dpkg-query", "-W", "-f=${Conffiles}\n").stdout.splitlines():
         path, _, recorded = line.strip().partition(" ")
         if recorded == "newconffile":
-            # dpkg was killed between the file and its record, and says so for ever. It does no harm: the next version
-            # of the package replaces the file, without a question and without a .dpkg-dist.
+            # dpkg was killed between the file and its record, and says so until the package's next version. That does no
+            # harm while the file stays the same. A next version that changes it keeps the old content and lays its own
+            # beside it (.dpkg-dist), or dpkg asks: the cure belongs to the first later version that changes such a file.
             recorded = hashlib.md5(root.path(path).read_bytes()).hexdigest()
         conffiles.append(f"{path} {recorded}")
     ledger = root.path(f"{STATE}/migrations.json")

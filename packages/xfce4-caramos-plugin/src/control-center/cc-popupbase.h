@@ -55,8 +55,13 @@ void cc_card_popup_show (CcCardPopup *popup, const GdkRectangle *anchor, guint32
 void cc_card_popup_hide (CcCardPopup *popup);
 
 int cc_card_popup_left (CcCardPopup *popup, const GdkRectangle *area, int width);
-/* The card's top on the monitor AREA for a card HEIGHT high: above its anchor, or under it at the top of the screen. */
+/* The card's top on the monitor AREA for a card HEIGHT high: above its anchor, or under it at the top of the screen.
+ * A card higher than the room above its anchor keeps its top on the screen and goes over the panel. */
 int cc_card_popup_top (CcCardPopup *popup, const GdkRectangle *area, int height);
+
+/* The part of a card that opens (cc-popup.c's inline card): while it is in the card it stays on the screen, also when the
+ * card is higher than that. */
+void cc_card_popup_set_part (CcCardPopup *popup, GtkWidget *part);
 
 /* The card's distance from the screen's edge (EDGE) and from the panel (GAP): CC_POPUP_EDGE and CC_POPUP_GAP until
  * set (a look's quick settings leave 8 and 8). An open card moves at once. */

@@ -222,7 +222,10 @@ class ComposeTests(SourceCase):
             f"caramos_adopt_preinst /etc/a {sha256('a')}",
             f"caramos_adopt_preinst /etc/dconf/db/local.d/50-x {sha256('k')}",
         ]
-        adopt_postinst = ["caramos_adopt_postinst /etc/a", "caramos_adopt_postinst /etc/dconf/db/local.d/50-x"]
+        adopt_postinst = [
+            f"caramos_adopt_postinst /etc/a {sha256('a')}",
+            f"caramos_adopt_postinst /etc/dconf/db/local.d/50-x {sha256('k')}",
+        ]
         adopt_postrm = ["caramos_adopt_postrm /etc/a", "caramos_adopt_postrm /etc/dconf/db/local.d/50-x"]
         originals = [f"caramos_put_back /etc/o1 owner-o - {SHA_X}"]
         patches = ["caramos_patches_apply "]

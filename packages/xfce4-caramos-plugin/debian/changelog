@@ -18,6 +18,10 @@ xfce4-caramos-plugin (2.21.0) noble; urgency=medium
   * Control Center: when the screen changes size, the bar of a CaramOS Looks
     look gets its strip again at the new width (session.py strip-width of
     CaramOS Looks), a second after the last change.
+  * Control Center: on a laptop's screen (768 or 800 lines) it keeps its top on
+    the screen when a part of it is open, or that part where not all of it fits.
+    "Suspend" and the heading of "Power", and the buttons above it, were beyond
+    the upper edge.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 21:00:00 +0700
 

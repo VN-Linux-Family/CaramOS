@@ -22,7 +22,8 @@ Usage:
                                          login gets CaramOS's look in dark at once, offline; "Bạn quen dùng máy nào?"
                                          still opens once with it picked
   engine.py refresh                      make the applet copies and stylesheets again after an update (no setting
-                                         changes; CaramOS runs it at login, before Cinnamon starts)
+                                         changes, but for those refresh() names; CaramOS runs it at login, before
+                                         Cinnamon starts)
   engine.py css ID                       print the stylesheet a preset makes
   engine.py export FILE                  save the look in use as a .caramos-look file
   engine.py system set [--lock]          as root: the look on stdin (as in a .caramos-look file) for every account of
@@ -140,7 +141,8 @@ TITLELESS = CONF / "titleless"
 CARAMOS_LOGO = "/usr/share/pixmaps/caramos-logo.png"  # CaramOS's own Start logo: a khế too, it turns as well
 OWN_LOGO = HOME / ".local/share/caramos/look"  # logo-custom-<hash>.png: the person's own Start logo (Ảnh của bạn)
 OWN_LOGO_MAX = 1 << 20  # bytes of the picture they pick (design 7.9)
-PANEL_KEYS = ("enabled-applets", "panels-enabled", "panels-height", "panels-autohide")  # in the order they go back
+# In the order they go back: the bars after their heights, as in apply.set_bars().
+PANEL_KEYS = ("enabled-applets", "panels-height", "panels-autohide", "panels-enabled")
 # What the login step compares when the look is locked: changed in Cinnamon's own settings, it comes back.
 SYSTEM_KEYS = (("org.cinnamon", "enabled-applets"), ("org.cinnamon", "panels-enabled"),
                ("org.cinnamon.desktop.interface", "gtk-theme"), ("org.cinnamon.desktop.interface", "icon-theme"),
@@ -5312,13 +5314,65 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
         # 140 MB after the macOS look (owner, 17/12). Hoàn tác to a look downloads them again.
         download.prune()
     apply.STATE.mkdir(parents=True, exist_ok=True)
+    if not xf:
+        apply.HEIGHTS_SEEN.touch()  # apply.set_bars() wrote them: from here on another height is the person's
     apply.REFRESHED.touch()
+
+
+def cinnamon_wrote(mods, look, now):
+    """Whether the bars' heights and hiding `now` are what Cinnamon left of the look's (layout()) up to 1.6.0. The look
+    set "panels-enabled" first; for each bar it did not have, Cinnamon wrote both lists as they were before the look,
+    its own 40 px and "false" for the new bar at their end, over the look's (panel.js, _getProperty; apply.set_bars). The
+    lists before were those of another look, CaramOS's or one this account had (HISTORY). Only both together: one of
+    them alone is also what a person gets by changing one thing in Cài đặt, and a height no look has is theirs."""
+    keys = ("panels-height", "panels-autohide")
+    if now["panels-enabled"] != look["panels-enabled"] or now["panels-height"] == look["panels-height"]:
+        return False
+    before = [load_preset(p.stem) for p in sorted(PRESETS.glob("*.json"))]  # CaramOS's own (restore) is CLASSIC
+    for entry in history():
+        try:
+            before.append(json.loads(entry.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            pass
+    for old in before:
+        try:
+            had = layout(mods, resolve(mods, old["modules"], old["variant"]))
+        except Exception:  # a broken record
+            continue
+        bars = [{bar.split(":")[0] for bar in bars["panels-enabled"]} for bars in (had, look)]
+        new = sorted(bars[1] - bars[0])
+        if new and [now[key] for key in keys] == [had[key] + [f"{bar}:{value}" for bar in new]
+                                                  for key, value in zip(keys, ("40", "false"))]:
+            return True
+    return False
+
+
+def heights_again():
+    """Before Cinnamon starts, once per account: the look's own heights and hiding for its bars, where Cinnamon wrote
+    its own over them (cinnamon_wrote()). The macOS look's Dock stood a third below the edge of the screen and never
+    hid, until the next change of look."""
+    import apply
+    if apply.HEIGHTS_SEEN.exists() or apply.SET_ASIDE.is_file():  # set aside: these bars are not the look's yet
+        return
+    a = json.loads(ACTIVE.read_text(encoding="utf-8")) if ACTIVE.exists() else OWN
+    if not a.get("restore"):
+        mods = load_modules()
+        look = layout(mods, resolve(mods, a["modules"], a["variant"]))
+        dump = subprocess.run(["dconf", "dump", "/"], capture_output=True, text=True, check=True).stdout
+        own = apply.dconf_values(dump)
+        keys = ("panels-height", "panels-autohide", "panels-enabled")
+        if cinnamon_wrote(mods, look, {key: strv(own.get(("org/cinnamon", key))) for key in keys}):
+            text = "[org/cinnamon]\n" + "".join(f"{key}={look[key]}\n" for key in keys[:2])
+            subprocess.run(["dconf", "load", "/"], input=text, text=True, check=True)
+    apply.STATE.mkdir(parents=True, exist_ok=True)
+    apply.HEIGHTS_SEEN.touch()
 
 
 def refresh():
     """At login, after an update changed what the look is made from (caramos-ota, before Cinnamon starts): the applet
     copies and the stylesheets again, from the code installed now, so fixes reach looks applied before. Changes no
-    setting, but for those that a purge set aside, and talks to no running desktop. Prints what it had to drop."""
+    setting, but for those that a purge set aside and, once, the heights of a look's bars that Cinnamon wrote over
+    (heights_again()), and talks to no running desktop. Prints what it had to drop."""
     import apply
     if desktop() == "xfce":
         import xfce
@@ -5331,6 +5385,10 @@ def refresh():
             apply.put_back_set_aside()
         except (OSError, ValueError, subprocess.SubprocessError) as e:
             print(f"the look set aside at the removal stays there: {e!r}", file=sys.stderr)
+        try:
+            heights_again()
+        except Exception as e:  # active.json may be broken too
+            print(f"the heights of the look's bars stay as they are: {e!r}", file=sys.stderr)
     try:
         lost = apply.refresh_copies()
         extension_files()

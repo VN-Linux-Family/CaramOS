@@ -178,9 +178,11 @@ def area(kind: str) -> dict[str, str]:
     return {path.name: path.read_text(encoding="utf-8")} if path.exists() else {}
 
 
-def input_method_deb(folder: Path, version: str = "1", changed: dict[str, bytes] | None = None) -> Path:
+def input_method_deb(
+    folder: Path, version: str = "1", changed: dict[str, bytes] | None = None, *, without: tuple[str, ...] = ()
+) -> Path:
     """caramos-settings-common with nothing but this area, its scripts made by the real tool."""
-    files = {path: (shipped(path), 0o755 if path in PROGRAMS else 0o644) for path in SHA256}
+    files = {path: (shipped(path), 0o755 if path in PROGRAMS else 0o644) for path in SHA256 if path not in without}
     files |= {path: (content, 0o644) for path, content in (changed or {}).items()}
     areas = {name: text for kind in ("preinst", "postinst", "prerm", "postrm") for name, text in area(kind).items()}
     checksums = {path: [SHA256[path]] for path in CONFFILES if path != AUTOSTART_LOTUS}
@@ -238,6 +240,15 @@ class InputMethodCase(unittest.TestCase):
             texts = [other.read_bytes() for other in others if other.is_file() and not other.is_symlink()]
             if "/usr/local/" not in path or not any(path.encode() in text for text in texts):
                 file.unlink()
+
+    def configure_after_a_cut(self, root: FakeRoot, deb: Path, *paths: str) -> str:
+        """A power cut after dpkg gave the files at `paths` their names and before it noted that; then the next start."""
+        root.cut_before_the_record(deb, *paths)
+        result = root.dpkg(*UNATTENDED, "--configure", "-a")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(root.status(PACKAGE), "ii")
+        self.assertEqual(sorted(root.without_record()), sorted(paths), "dpkg notes the checksum after all")
+        return result.stdout
 
     def install_unattended(self, root: FakeRoot, deb: Path) -> str:
         """As the updates do: dpkg keeps a person's file without a question."""
@@ -469,6 +480,24 @@ class SourceTests(InputMethodCase):
                     root.install(self.second)
                     self.assert_absent(root, SOURCE)
 
+    def test_own_lotus_source_and_a_cut_before_dpkgs_record(self) -> None:
+        """With ours back next to it no `apt update` works any more, caramos-ota's included."""
+        require_tools("apt-get")
+        for old in (False, True):
+            with self.subTest(old=old):
+                root = self.old_root(without=(SOURCE,)) if old else self.new_root()
+                root.write("/etc/apt/sources.list.d/lotus.list", f"deb [signed-by=/etc/apt/keyrings/lotus.gpg] {LOTUS}\n")
+                output = self.configure_after_a_cut(root, self.first, SOURCE)
+                self.assertIn(f"input method: {SOURCE} stays away, there is another source of Lotus\n", output)
+                for deb in (None, self.second, self.third):
+                    if deb:
+                        root.install(deb)
+                        self.assert_nothing_left(root)
+                    self.assert_absent(root, SOURCE)
+                    self.assert_present(root, *(path for path in CONFFILES if path != SOURCE))
+                    result = self.read_sources(root)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_a_source_that_apt_does_not_read_is_no_source(self) -> None:
         root = self.new_root()
         root.write("/etc/apt/sources.list.d/lotus.list", f"# deb {LOTUS}\n")
@@ -575,6 +604,92 @@ class DeletedTests(InputMethodCase):
                 expected = {f"{aside.get(path, '')}{path}.dpkg-dist".lstrip("/") for path in STAYS_DELETED}
                 self.assertEqual(notes, expected)
                 self.assertFalse(self.exists(root, LIST))
+
+    def test_deleted_stays_deleted_after_a_cut_before_dpkgs_record(self) -> None:
+        """dpkg knows a configuration file from its record. Without one the file is new for it once more at the next
+        version, so the list tells that version what the person deleted, and nothing else that it held."""
+        for path in STAYS_DELETED:
+            with self.subTest(path=path):
+                root = self.old_root(without=(path,), link=None)
+                output = self.configure_after_a_cut(root, self.first, path)
+                self.assertIn(f"input method: {path} stays away, it was deleted on this computer\n", output)
+                self.assertEqual(root.read(LIST), f"away {path[1:]} it was deleted on this computer\n")
+                for deb in (None, self.second, self.third):
+                    if deb:
+                        root.install(deb)
+                        self.assertEqual(root.without_record(), [])
+                        self.assert_nothing_left(root)
+                    self.assert_absent(root, path, WANTS)
+                    self.assert_present(root, *(other for other in CONFFILES if other != path))
+
+    def test_all_deleted_and_the_next_version_has_other_files(self) -> None:
+        """Each of them lost its record, in one cut after the other. The next version is the first after the handover."""
+        changed = {path: shipped(path) + b"# new\n" for path in STAYS_DELETED}
+        root = self.old_root(without=STAYS_DELETED)
+        self.configure_after_a_cut(root, self.first, *STAYS_DELETED)
+        self.assertEqual(root.read(LIST).count("\n"), len(STAYS_DELETED))
+        self.delete(root, *OLD_TRACES)
+        # Once more the same start: the list stays as it is.
+        before = root.read(LIST)
+        self.assertEqual(root.dpkg("--configure", "-a").returncode, 0)
+        self.assertEqual(root.read(LIST), before)
+        for version in ("8", "9"):
+            root.install(input_method_deb(self.folder, version, changed))
+            self.assert_absent(root, *STAYS_DELETED)
+            self.assertEqual(self.link_of(root), UNIT_FILE)
+            self.assert_nothing_left(root)
+
+    def test_a_persons_file_after_a_cut_before_dpkgs_record(self) -> None:
+        """It has another content than the package's, and dpkg asks about it at the next version as about any other."""
+        mine = "export GTK_IM_MODULE=ibus\n"
+        for made in ("before the next start", "after it"):
+            with self.subTest(made=made):
+                root = self.old_root(without=(PROFILE,))
+                root.cut_before_the_record(self.first, PROFILE)
+                if made == "after it":
+                    self.assertEqual(root.dpkg("--configure", "-a").returncode, 0)
+                root.write(PROFILE, mine)
+                for call in (("--configure", "-a"), ("--install", str(self.second)), ("--install", str(self.third))):
+                    result = root.dpkg(*UNATTENDED, *call)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertEqual(root.read(PROFILE), mine)
+                    self.assertEqual(self.exists(root, LIST), call[0] == "--configure")
+
+    def test_a_list_that_stayed_outlives_a_removal(self) -> None:
+        """As dpkg's records do, and as they do an install that fails after it."""
+        root = self.old_root(without=(PROFILE, SOURCE))
+        self.configure_after_a_cut(root, self.first, PROFILE, SOURCE)
+        self.assertEqual(root.dpkg("--remove", PACKAGE).returncode, 0)
+        deb = failpoints(self.second, self.folder)
+        self.assertNotEqual(root.dpkg("--install", str(deb), fail_at="unpack").returncode, 0)
+        self.assertTrue(self.exists(root, LIST))
+        for deb in (self.second, self.third):
+            root.install(deb)
+            self.assert_absent(root, PROFILE, SOURCE)
+            self.assert_present(root, *(path for path in CONFFILES if path not in (PROFILE, SOURCE)))
+            self.assert_nothing_left(root)
+
+    def test_a_list_that_stayed_goes_with_a_purge(self) -> None:
+        root = self.old_root(without=(PROFILE,), traced=True)
+        self.configure_after_a_cut(root, self.first, PROFILE)
+        self.assertTrue(self.exists(root, LIST))
+        root.purge(PACKAGE)
+        self.assertFalse(self.exists(root, os.path.dirname(LIST)))
+        root.install(self.first)
+        self.assert_present(root, *SHA256)
+
+    def test_a_list_that_stayed_and_a_version_without_the_file(self) -> None:
+        """The file is no longer the package's: what lies there then is a person's, whatever its content."""
+        root = self.old_root(without=(PROFILE,))
+        self.configure_after_a_cut(root, self.first, PROFILE)
+        root.install(input_method_deb(self.folder, "8.1", without=(PROFILE,)))
+        self.assert_absent(root, PROFILE)
+        root.write(PROFILE, shipped(PROFILE))
+        root.install(input_method_deb(self.folder, "8.2", without=(PROFILE,)))
+        self.assert_present(root, *CONFFILES)
+        root.purge(PACKAGE)
+        self.assert_present(root, PROFILE)
+        self.assertFalse(self.exists(root, os.path.dirname(LIST)))
 
     def test_these_come_back(self) -> None:
         """The metapackage needs Lotus, and Lotus its source; the look of Fcitx's menu switches nothing on."""
@@ -1086,6 +1201,34 @@ class KillTests(InputMethodCase):
                 self.assert_absent(root, PROFILE, WANTS)
                 self.assert_nothing_left(root)
         self.assertGreater(len(ended), 10)
+
+    def test_killed_after_a_cut_before_dpkgs_record(self) -> None:
+        """The file goes first and the new list comes last: a second cut in between loses neither the line nor what the
+        unit's part needs, at the start after the first cut or in the next version."""
+        first, second = failpoints(self.first, self.folder), failpoints(self.second, self.folder)
+        gone = (PROFILE, SKEL_XINPUTRC)
+
+        def once(number: int, later: bool) -> FakeRoot | None:
+            root = self.old_root(without=gone, link=None)
+            root.cut_before_the_record(first, PROFILE)
+            calls = [("--configure", "-a"), ("--install", str(second))]
+            if later:
+                self.assertEqual(root.dpkg(*calls.pop(0)).returncode, 0)
+            if root.dpkg(*calls[0], kill_at=number).returncode != KILLED:
+                return None
+            for call in (*calls, ("--install", str(self.third))):
+                result = root.dpkg(*call)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual([path for path in (*gone, WANTS) if self.exists(root, path)], [], (number, call))
+            return root
+
+        for later, least in ((False, 8), (True, 2)):
+            ended = self.sweep(lambda number: once(number, later))
+            for number, root in ended:
+                with self.subTest(later=later, number=number):
+                    self.assert_present(root, *(path for path in CONFFILES if path not in gone))
+                    self.assert_nothing_left(root)
+            self.assertGreater(len(ended), least)
 
 
 class RealPackageTests(unittest.TestCase):

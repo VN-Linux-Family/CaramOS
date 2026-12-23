@@ -158,6 +158,7 @@ copies each file of `lib/` whose functions a script uses into it, because a prei
 | `caramos_log MESSAGE` | On the terminal, and in the journal under `caramos-packages`. |
 | `caramos_put_back PATH OWNER SUFFIX SHA256...`, `caramos_line_back PATH OLD NEW` | What `.originals` and `.line-back` do. |
 | `caramos_recorded_md5 OWNER PATH` | The md5 dpkg records for the file; nothing when there is none. |
+| `caramos_adopt_shipped PATH` | In a postinst at `configure`: the sha256 of the file that this package ships there, under `/etc`; nothing when it ships none. Tells the package's file from a person's also after a power cut that kept dpkg from recording it. |
 | `caramos_real PATH` | Where the path is on disk, `$DPKG_ROOT` included, a link followed inside the root. |
 | `caramos_copy FROM TO`, `caramos_settle TEMPORARY FINAL` | A copy, or a file the fragment wrote, that survives a power cut whole. Paths on disk. |
 | `caramos_md5 FILE`, `caramos_sha256 FILE` | The checksum of a file on disk. |

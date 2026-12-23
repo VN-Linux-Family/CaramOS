@@ -38,10 +38,14 @@ build_caramos_ota_deb() {
         error "Build caramos-ota .deb thất bại: không tìm thấy file trong $tree/packages/caramos-ota/dist-testkit"
     fi
 
-    mkdir -p "$dist_dir"
-    rm -f "$dist_dir"/caramos-ota_*.deb
-    cp -f "$deb" "$dist_dir/"
+    # Không chép được thì phải dừng: .deb của lần dựng trước có cùng tên và sẽ bị dùng thay.
+    if ! { mkdir -p "$dist_dir" && rm -f "$dist_dir"/caramos-ota_*.deb && cp -f "$deb" "$dist_dir/"; }; then
+        rm -rf "$tree"
+        error "Không ghi được vào $dist_dir. Nếu thư mục này thuộc về root sau một lần dựng bằng sudo, hãy chạy: sudo chown -R --reference='$ota_dir' '$dist_dir'"
+    fi
     rm -rf "$tree"
+    # Dựng bằng sudo thì trả lại cho người dựng, để lần sau không có sudo vẫn ghi được.
+    [ "$(id -u)" != 0 ] || chown --reference="$ota_dir" "$dist_dir" "$dist_dir/${deb##*/}" || true
     printf '%s\n' "$dist_dir/${deb##*/}"
 }
 

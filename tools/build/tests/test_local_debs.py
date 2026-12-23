@@ -53,7 +53,7 @@ mkdir -p dist-testkit
 cp ../caramos-ota_*.deb dist-testkit/
 """
 
-# In place of cp and dpkg-parsechangelog: the call that matches $FAIL fails, as on a full disk; the others are the real
+# In place of cp, mkdir, rm and dpkg-parsechangelog: the call that matches $FAIL fails, as on a full disk; the others are the real
 # tool's.
 MAY_FAIL = r"""#!/bin/bash
 tool=${0##*/}
@@ -89,7 +89,7 @@ class LocalDebsTests(unittest.TestCase):
         for name in ("stamp_test_build.py", "local_repo.py"):
             self.copy(f"tools/build/{name}")
         self.script(self.folder / "bin/dpkg-buildpackage", DPKG_BUILDPACKAGE)
-        for name in ("cp", "dpkg-parsechangelog"):
+        for name in ("cp", "mkdir", "rm", "dpkg-parsechangelog"):
             self.script(self.folder / "bin" / name, MAY_FAIL)
 
         self.package("caramos-ota", "1.6.0-0caramos1")
@@ -154,6 +154,12 @@ class LocalDebsTests(unittest.TestCase):
             subprocess.run(["dpkg-deb", "--root-owner-group", "-Znone", "-b", str(root), str(path)], check=True,
                            stdout=subprocess.DEVNULL)
         return path
+
+    @staticmethod
+    def cut_off(deb: Path) -> None:
+        """The end is lost, as after a power cut; name and version can still be read."""
+        os.truncate(deb, deb.stat().st_size - 2048)
+        subprocess.run(["dpkg-deb", "-f", str(deb), "Version"], check=True, stdout=subprocess.DEVNULL)
 
     def xfce_debs(self) -> None:
         for folder, package, version in (("xfce4-caramos-plugin", "xfce4-caramos-plugin", "2.21.0"),
@@ -317,7 +323,9 @@ class LocalDebsTests(unittest.TestCase):
         for call in ("dpkg-parsechangelog *xfce4-docklike-plugin/* Version",
                      "dpkg-parsechangelog *xfce4-docklike-plugin/* Distribution", "cp *xfce4-docklike-plugin_*/debs/"):
             stops(call, edition="xfce")
-        for call in ("cp */dist-testkit/caramos-ota_*/debs/", "dpkg-parsechangelog */desktop/packages/*",
+        for call in ("mkdir -p */caramos-ota/dist-testkit", "rm -f */caramos-ota/dist-testkit/*",
+                     "cp -f *caramos-ota_* */caramos-ota/dist-testkit/",
+                     "cp */dist-testkit/caramos-ota_*/debs/", "dpkg-parsechangelog */desktop/packages/*",
                      "cp */caramos-branding_*/debs/", "cp -a */caramos-app-center */packages/",
                      "cp */dist/caramos-app-center_*/debs/", "cp -a */caramos-artwork/debian *",
                      "cp -a */vendor/tela.tar.xz *", "cp */caramos-artwork_*/debs/", "cp */caramos-artwork_*/dist/"):
@@ -330,6 +338,42 @@ class LocalDebsTests(unittest.TestCase):
         result = self.build()
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertRegex(result.stdout, self.ERROR + re.escape(str(self.out)))
+        self.assertFalse(self.out.exists())  # with .deb files and no Packages it would stop the next build
+
+    # --- caramos-ota ---
+
+    def test_ota_deb_of_an_earlier_build_is_not_taken(self) -> None:
+        # `sudo make build` left dist-testkit/ to root: a build without root could not replace the .deb, and took it.
+        if os.getuid() == 0:
+            self.skipTest("root may write into every folder")
+        self.write("caramos-ota/files/usr/share/marker", "old\n")
+        self.built()
+        self.write("caramos-ota/files/usr/share/marker", "new\n")
+        dist = self.packages / "caramos-ota/dist-testkit"
+        dist.chmod(0o555)
+        self.addCleanup(dist.chmod, 0o755)
+        result = self.build()
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertRegex(result.stdout, self.ERROR + re.escape(str(dist)))
+        self.assertFalse(self.out.exists())
+        dist.chmod(0o755)
+        self.built()
+        marker = subprocess.run(["dpkg-deb", "--fsys-tarfile",
+                                 str(self.out / "caramos-ota_1.7.0~test0-0caramos1_all.deb")],
+                                check=True, stdout=subprocess.PIPE).stdout
+        self.assertIn(b"new\n", marker)
+        self.assertNotIn(b"old\n", marker)
+
+    def test_root_gives_the_kept_debs_back(self) -> None:
+        # Stand-ins: the build believes that it is root, and chown writes down what it is asked.
+        self.script(self.folder / "bin/id", "#!/bin/sh\necho 0\n")
+        self.script(self.folder / "bin/chown", '#!/bin/sh\nfor a; do echo "$a"; done >> "$REPO/../chowned"\n')
+        self.built()
+        ota = self.packages / "caramos-ota"
+        artwork = self.packages / "caramos-artwork"
+        self.assertEqual((self.folder / "chowned").read_text(encoding="utf-8").splitlines(), [
+            f"--reference={ota}", f"{ota}/dist-testkit", f"{ota}/dist-testkit/caramos-ota_1.7.0~test0-0caramos1_all.deb",
+            "-R", f"--reference={artwork}", f"{artwork}/dist"])
 
     def test_missing_binary_of_caramos_desktop_stops(self) -> None:
         # A package that the build did not make must not be found out by apt, or not at all, an hour later.
@@ -364,6 +408,15 @@ class LocalDebsTests(unittest.TestCase):
         self.deb(self.packages / "xfce4-caramos-plugin/build", "xfce4-caramos-plugin", "2.21.0")
         self.assertEqual(self.built("xfce", str(self.out)), sorted([*self.COMMON, self.XFCE[0]]))
 
+    def test_ready_made_deb_is_named_with_version_and_date(self) -> None:
+        # Its version stays the same while its sources change: the date tells an old one.
+        self.xfce_debs()
+        deb = self.packages / "xfce4-caramos-plugin/build" / self.XFCE[0]
+        os.utime(deb, (1_796_000_000, 1_796_000_000))
+        result = self.build("xfce", str(self.out), TZ="UTC")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertRegex(result.stdout, rf"(?m)^.*{re.escape(str(deb))}.* 2\.21\.0\b.*30/11/2026")
+
     def test_released_plugin_comes_from_the_ppa(self) -> None:
         self.package("xfce4-caramos-plugin", "2.21.0")
         self.assertEqual(self.built("xfce", str(self.out)), self.COMMON)
@@ -384,7 +437,11 @@ class LocalDebsTests(unittest.TestCase):
         given = self.deb(self.repo / "given", "caramos-artwork", "0.1")
         for value in (str(given), "given/caramos-artwork_0.1_all.deb"):
             with self.subTest(CARAMOS_ARTWORK_DEB=value):
-                self.assertEqual(self.built(CARAMOS_ARTWORK_DEB=value), self.COMMON)
+                result = self.build(CARAMOS_ARTWORK_DEB=value)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertEqual(sorted(path.name for path in self.out.glob("*.deb")), self.COMMON)
+                # An exported variable is easy to forget.
+                self.assertRegex(result.stdout, rf"→ Dùng {re.escape(str(given))}.*CARAMOS_ARTWORK_DEB")
                 self.assertNotIn("caramos-artwork", self.sources_built())
                 self.assertEqual((self.out / given.name).read_bytes(), given.read_bytes())
         self.assertFalse((self.packages / "caramos-artwork/dist").exists())
@@ -394,7 +451,9 @@ class LocalDebsTests(unittest.TestCase):
         no_deb = given / "caramos-artwork_0.1_all.deb"
         given.mkdir()
         no_deb.write_text("no .deb", encoding="utf-8")
-        for path in (self.deb(given, "caramos-artwork", "0.2"), self.deb(given, "caramos-ota", "0.1"), no_deb,
+        cut = self.deb(given / "cut", "caramos-artwork", "0.1")
+        self.cut_off(cut)
+        for path in (self.deb(given, "caramos-artwork", "0.2"), self.deb(given, "caramos-ota", "0.1"), no_deb, cut,
                      given / "missing.deb"):
             with self.subTest(deb=path.name):
                 self.assertRegex(self.refused(CARAMOS_ARTWORK_DEB=str(path)),
@@ -467,6 +526,7 @@ class LocalDebsTests(unittest.TestCase):
         for what, damage in {
             "no hash, as a build that was cut or `make test` leaves it": lambda: (dist / "inputs.sha256").unlink(),
             "half a .deb": lambda: (dist / "caramos-artwork_0.1_all.deb").write_bytes(b"!<arch>\n"),
+            "a .deb without its end": lambda: self.cut_off(dist / "caramos-artwork_0.1_all.deb"),
             "no .deb": lambda: (dist / "caramos-artwork_0.1_all.deb").unlink(),
         }.items():
             with self.subTest(what):
@@ -530,6 +590,34 @@ class SameBuildEverywhereTests(unittest.TestCase):
                         self.assertRegex(result.stdout,
                                          rf"(?m)^{tool} .*--preserve-env=\S*\bMINT_EDITION\b.* \./build\.sh")
                         self.assertIn("\nMINT_EDITION=xfce\n", result.stdout)
+
+    def test_release_refuses_what_skips_a_check(self) -> None:
+        # Exported for a quick build in the same shell, they would go into a release without a word. --help ends
+        # build.sh before it does anything; MAKE=true leaves out the stamping of the release.
+        require_tools("make")
+        with tempfile.TemporaryDirectory(prefix="caramos-release-") as name:
+            for tool, script in (("sudo", 'shift\nexec "$@"'), ("docker", 'shift 4\nexec "$@"')):
+                stub = Path(name, tool)
+                stub.write_text(f"#!/bin/sh\n{script}\n", encoding="utf-8")
+                stub.chmod(0o755)
+            make = ["make", "--no-print-directory", "-C", str(REPO), "MAKE=true", "VERSION=1.7.0", "ISO=--help"]
+            build = str(REPO / "build.sh")
+
+            def run(command: list[str], **env: str) -> subprocess.CompletedProcess[str]:
+                return subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False,
+                                      env={"PATH": f"{name}:{os.environ['PATH']}", "LC_ALL": "C.UTF-8", **env})
+
+            for command in ([*make, "release"], [*make, "docker-release"], [build, "--release", "--help"]):
+                result = run(command)
+                self.assertEqual(result.returncode, 0, result.stdout)
+                for variable in ("CARAMOS_NOCHECK", "CARAMOS_ISO_ANY"):
+                    with self.subTest(command=command[-2:], variable=variable):
+                        result = run(command, **{variable: "1"})
+                        self.assertNotEqual(result.returncode, 0, result.stdout)
+                        said = [line for line in result.stdout.splitlines() if "unset CARAMOS_NOCHECK CARAMOS_ISO_ANY" in line]
+                        self.assertEqual(len(said), 1, result.stdout)
+            # A build for a test may use them.
+            self.assertEqual(run([build, "--help"], CARAMOS_NOCHECK="1", CARAMOS_ISO_ANY="1").returncode, 0)
 
     def test_docker_image_has_the_build_tools(self) -> None:
         dockerfile = (REPO / "Dockerfile").read_text(encoding="utf-8")

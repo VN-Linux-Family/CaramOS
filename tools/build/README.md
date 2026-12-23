@@ -113,18 +113,23 @@ build_local_debs <cinnamon|xfce> OUT [--without-app-center]
 `OUT` (new or empty) becomes a repository of `local_repo.py write` with caramos-ota, the six of `caramos-desktop`,
 caramos-artwork, the App Center and, for `xfce`, the `.deb` files that lie in `build/` of `xfce4-caramos-plugin`,
 `xfce4-docklike-plugin` and `xfdesktop4`. Nothing below `packages/` changes but two folders that git ignores,
-`caramos-ota/dist-testkit/` and `caramos-artwork/dist/`. When a build fails there is no `OUT`.
+`caramos-ota/dist-testkit/` and `caramos-artwork/dist/`. When a build fails there is no `OUT` (an
+`OUT` that existed stays, empty). After `sudo` both folders belong to the person who owns the package's folder, and a
+folder that cannot be written stops the build: the `.deb` of an earlier build has the same name.
 
 - **caramos-artwork** takes 5 to 20 minutes, so its `.deb` stays in `packages/caramos-artwork/dist/` with
   `inputs.sha256`, the hash of what it was built from: type, mode, path, link target and content of `debian/` (less
   `content-history`), `files/` and `vendor/*.tar.xz`. The next build takes it again while that hash is the same.
   `CARAMOS_ARTWORK_DEB` names a `.deb` to use instead, relative to the top of the repository (Docker sees nothing else);
-  another package or another version than the changelog's stops the build.
+  another package, another version than the changelog's or a cut-off file stops the build. A cut-off `.deb` in `dist/` is
+  built again.
 - **The three Xfce packages** need many `-dev` packages and are not built here: `make -C packages/<name> deb` does it in a
   container. A released one comes from the PPA when there is no `.deb`. One whose changelog says `UNRELEASED` is not on the
   PPA, so without a `.deb` of that version the build stops. A `.deb` of another version is left out with a warning: the
-  pin of the local repository would put an old one before the PPA's.
+  pin of the local repository would put an old one before the PPA's. One that goes in is named with its version and the
+  date of the file: the version stays the same while the sources change, so compare the date.
 - **`CARAMOS_NOCHECK=1`** builds everything with `DEB_BUILD_OPTIONS=nocheck`. caramos-desktop is always built that way.
+  `build.sh --release` refuses it, and `CARAMOS_ISO_ANY` too.
 - `make build` and `make docker-build` pass the same five variables into `build.sh`: `MINT_EDITION`, `CARAMOS_TEST_N`,
   `CARAMOS_ARTWORK_DEB`, `CARAMOS_NOCHECK`, `CARAMOS_ISO_ANY`. `sudo` and Docker drop every other one; the lists are in
   `Makefile` (`SUDO`) and `docker-compose.yml`, and `tests/test_local_debs.py` holds them equal.

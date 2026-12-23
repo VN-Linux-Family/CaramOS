@@ -54,6 +54,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=argparse.SUPPRESS,
     )
+    # The start that has only the handover's step to do, or does it first (caramos-ota --upgrade --offline).
+    parser.add_argument(
+        "--only",
+        metavar="MIGRATION_ID",
+        help=argparse.SUPPRESS,
+    )
     return parser
 
 
@@ -96,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.unattended:
             log_info("Automatic update: open desktops change from their next login")
         runner = MigrationRunner(context=context)
-        runner.run(current_version=current_version, target_version=target_version)
+        runner.run(current_version=current_version, target_version=target_version, only=args.only)
     except MigrationsLeftForLater as exc:
         log_info(f"Migration runner stopped at its time limit: {exc}")
         print(f"Stopped at the time limit: {exc}")

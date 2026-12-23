@@ -27,6 +27,11 @@ The run
 
 Once a week (CLEANUP_DAYS)
     apt-get autoremove -y and flatpak uninstall --unused: what Mint Update's launcher did. Not after a failed install.
+    No autoremove while a handover to the CaramOS packages has begun and not ended (auto_update.handover_begun): a cut
+    before apt unpacked the metapackage leaves the others marked as automatically installed with nothing that needs
+    them, and autoremove would take CaramOS away. The Flatpak part runs then, and the cleanup counts as not done.
+    They are marked as manually installed again instead (auto_update.keep_handover_packages): the start can have found
+    apt busy, and an apt-get that ran then writes its own marks over those of the start.
 
 The kernel
     When the kernel group was installed, NOTICE_FILE gets one line, the release of the new kernel, for the session's
@@ -421,18 +426,25 @@ def cleanup_due(state: dict[str, Any]) -> bool:
 def cleanup(state: dict[str, Any]) -> None:
     """The weekly cleanup; last_cleanup is set when autoremove worked, else the next run tries again."""
 
-    code, output = _step([*APT_GET, "autoremove", "-y"], "apt-get autoremove")
-    if code != 0:
-        log_warn(f"System update: apt-get autoremove failed (exit code {code}): {_tail(output)}")
-        return
-    log_info("System update: apt-get autoremove done")
+    begun = auto_update.handover_begun()
+    if begun:
+        log_info("System update: no apt-get autoremove while the handover to the CaramOS packages has not ended: it "
+                 "could remove them")
+        auto_update.keep_handover_packages()
+    else:
+        code, output = _step([*APT_GET, "autoremove", "-y"], "apt-get autoremove")
+        if code != 0:
+            log_warn(f"System update: apt-get autoremove failed (exit code {code}): {_tail(output)}")
+            return
+        log_info("System update: apt-get autoremove done")
     if shutil.which("flatpak"):
         code, output = run_command(list(FLATPAK_UNUSED))
         if code != 0:
             log_warn(f"System update: flatpak uninstall --unused failed (exit code {code}): {_tail(output)}")
         else:
             log_info("System update: unused Flatpak runtimes removed")
-    state["last_cleanup"] = _stamp()
+    if not begun:
+        state["last_cleanup"] = _stamp()
 
 
 # The run -----------------------------------------------------------------------------------------

@@ -698,6 +698,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
   - Môi trường: bản sao của QA-C-154 và QA-X-154.
   - Bước: cắt điện lúc `caramos-settings-common` đã giải nén mà `caramos-artwork` đang giải nén. Trên các bản sao, khởi động lại với từng điều kiện: pin 30% (đổi `/sys/class/power_supply` bằng `test_power`); pin 5%; ổ đầy; mất mạng khi còn một thay đổi khác đang chờ; các gói đã tải bị xóa và mất mạng; đã tắt tự động cập nhật.
   - Mong đợi: ở mọi bản sao, lần đăng nhập đầu tiên gõ được tiếng Việt và có mặc định của CaramOS. Các file `/etc/profile.d/caramos-fcitx5.sh`, `/etc/dconf/profile/user`, hai mục tự khởi động của Fcitx và Lotus, nguồn Lotus đều có ở tên thật. Với pin 30%, mất mạng và tắt tự động cập nhật, bàn giao xong ngay ở lần khởi động đó. Các trường hợp còn lại xong khi hết điều kiện xấu, không sót file `.dpkg-dist` nào.
+  - Thêm ngày 23/12/2026 (vm-cin1): ở mọi bản sao, khi bàn giao còn chưa xong, `apt-get -s autoremove` không gỡ gói CaramOS nào, kể cả khi điện mất trước lúc gói meta được giải nén. Lần cập nhật hệ thống chạy nền ghi vào log rằng nó bỏ qua `autoremove`.
 
 ### 5.8 OTA – Cập nhật
 

@@ -224,6 +224,18 @@ def mark_auto(names: list[str]) -> None:
                  f"(exit code {result.returncode})")
 
 
+def mark_manual(names: list[str]) -> bool:
+    """apt-mark manual: whether it worked. apt 2.8's apt-mark takes no lock, so an apt-get that runs meanwhile can
+    write its own marks over these when it ends."""
+
+    result = run_command(["apt-mark", "manual", *names], capture=True, allow_fail=True, env=english_environment())
+    if result.returncode != 0:
+        words = " ".join((result.stderr or "").split())
+        log_warn(f"Could not mark {', '.join(names)} as manually installed (exit code {result.returncode}): {words}")
+        return False
+    return True
+
+
 def upgradable_own_apps(status: Callable[[str], tuple[str, str]] = package_status,
                         candidate: Callable[[str], str | None] = candidate_from_ppa,
                         newer: Callable[[str, str], bool] = version_gt,

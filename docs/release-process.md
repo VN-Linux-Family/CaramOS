@@ -78,7 +78,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    - `ANY_HOUR=1` bỏ giới hạn giờ (không bỏ câu hỏi), chỉ cho bản sửa không chờ tới sáng được.
    - Một gói lẻ dựng hỏng trên PPA chính: số mới của nó đổi danh sách gói trong caramos-ota, nên cả bản cần số mới (1.7.0 thành 1.7.0.1). `caramos-desktop` hay caramos-ota dựng hỏng: xem "Chỉ dựng lại gói" bên dưới.
 
-9. **(Chỉ bản bàn giao) Tăng tỷ lệ phát 5% → 25% → 100%** trên `/quan-tri`. Dòng 5% do lệnh ở bước 8 tạo trước khi tải lên; lệnh chưa làm được việc này (việc 5 của [kế hoạch](caramos-1.7-packages/plan-phase-4a-release.md)) thì tạo tay trước bước 8. Mỗi nấc ít nhất 3 ngày, và chỉ lên khi trang thống kê không có báo cáo `failed` nào chưa rõ nguyên nhân.
+9. **(Chỉ bản bàn giao) Tăng tỷ lệ phát 5% → 25% → 100%** trên `/quan-tri`. Dòng 5% do lệnh ở bước 8 tạo trước khi tải lên. Mỗi nấc ít nhất 3 ngày, và chỉ lên khi trang thống kê không có báo cáo `failed` nào chưa rõ nguyên nhân.
 
 10. **(Chỉ bản có ISO) Sửa README:** số phiên bản và link tải trong `README.md` và `README_EN.md`. Danh sách đủ: [release-version-tracking.md](release-version-tracking.md), mục "Tài liệu chính cần kiểm tra khi release".
 

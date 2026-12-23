@@ -1,0 +1,292 @@
+"""The computer of computer.py with everything around an engine: systemd, logind, Plymouth, Timeshift and the window are
+small stand-ins too. An engine runs in a process of its own, as in its unit.
+
+Every stand-in writes what it was asked into one file, together with what was true at that moment: whether the journal
+and the mark are there, caramos-ota's lock is held, a shutdown is held back. Computer.story() is that file in short.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import signal
+import sys
+import time
+import traceback
+import unittest.mock
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import cuts
+from computer import BRINGS, FILES, INSTALLED, Computer
+
+from caramos_convert import checks, cli, cut, engine, person
+
+UNIT, RESUME = "caramos-convert.service", "caramos-convert-resume.service"
+WAY_BACK = "/var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt"
+FLAG = "/var/lib/caramos-ota/dconf-update-pending"
+CACHE = "/var/cache/caramos-convert"
+DESKTOP = "caramos-desktop-cinnamon"
+START = {"answer": "start", "snapshot": False}
+# The release file and the ledger as the real caramos-ota writes them, and what caramos-branding makes of os-release.
+SEEDED = json.dumps({"applied": [], "seeded": {"at": "now", "by": "install", "version": "1.7.0"}})
+IDENTITY = {"/usr/lib/os-release": 'NAME="CaramOS"\nID=caramos\nID_LIKE="linuxmint ubuntu debian"\n'}
+DEPENDS = {DESKTOP: "caramos-settings-common (>= 1.7), caramos-settings-cinnamon, caramos-branding, caramos-ota",
+           "caramos-settings-common": "cinnamon | xfce4-session"}
+
+OTHERS = """\
+#!/usr/bin/python3 -IS
+import fcntl, json, os, sys, time
+
+base = os.environ["QA_COMPUTER"]
+root = f"{base}/root"
+program, args = os.path.basename(sys.argv[0]), sys.argv[1:]
+with open(f"{base}/plan") as file:
+    plan = json.load(file)
+
+def there(path):
+    return os.path.lexists(root + path)
+
+def held(path):
+    try:
+        with open(root + path) as file:
+            fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            return False
+    except FileNotFoundError:
+        return False
+    except BlockingIOError:
+        return True
+
+def note(command, **more):
+    with open(f"{base}/calls", "a") as file:
+        file.write(json.dumps({
+            "command": [program, *command],
+            "journal": there("/var/lib/caramos/converting"),
+            "mark": there("/run/caramos-convert/converted"),
+            "locked": held("/var/lib/caramos-ota/lock"),
+            "inhibited": any(name.startswith("inhibited") for name in os.listdir(base)),
+            **more,
+        }) + "\\n")
+
+if program == "systemctl" and args[0] == "is-active":
+    states = plan["system_update"] or ["inactive"]
+    plan["system_update"] = states[1:]
+    with open(f"{base}/plan", "w") as file:
+        json.dump(plan, file)
+    note(args, state=states[0])
+    print(states[0])
+    sys.exit(0 if states[0] == "active" else 3)
+elif program == "systemd-inhibit":
+    note([word for word in args if word.startswith("--w") and "why" not in word or word.startswith("--mode")])
+    command = [word for word in args if not word.startswith("--")]
+    mine = f"{base}/inhibited-{os.getpid()}"
+    open(mine, "w").close()
+    os.spawnvp(os.P_WAIT, command[0], command)
+    os.unlink(mine)
+    note(["ends"])
+elif program == "timeshift":
+    note(args)
+    if plan["timeshift_fails"]:
+        print("E: Device not found")
+        sys.exit(1)
+    print("Tagged snapshot '2026-12-23_10-00-00': ondemand")
+elif program == "window":
+    note(["opens"])
+    time.sleep(plan["window_loads"])
+    note(["ready"])
+    print(json.dumps({"type": "ready"}), flush=True)
+    last = ""
+    for line in sys.stdin:
+        message = json.loads(line)
+        kind = message["type"]
+        name = kind + "".join(f":{message[key]}" for key in ("stage", "code") if key in message)
+        # The same stage once more is no news for the story.
+        note([name], message=message, question=kind == "progress" and name == last)
+        last = name
+        with open(f"{base}/window") as file:
+            rules = json.load(file)
+        answers = rules.get(name) or rules.get(kind) or []
+        if answers:
+            answer = answers.pop(0)
+            with open(f"{base}/window", "w") as file:
+                json.dump(rules, file)
+            if answer == "close":
+                note(["closes"])
+                break
+            if answer == "hang":
+                time.sleep(5)
+                break
+            print(answer if isinstance(answer, str) else json.dumps(answer), flush=True)
+else:
+    note(args)
+"""
+
+
+class EngineComputer(Computer):
+    """`window`: what the person does at a message, by its name (`offer`, `progress:caramos`, `result:half`): each time
+    the next one of the list, an answer, a line as it is, "close", or "hang": it reads nothing any more. `at_home`: whether
+    somebody is logged in, or "at first"."""
+
+    def __init__(self, base: Path, *, window: dict[str, list] | None = None, at_home: bool = True, **how: object) -> None:
+        how["installed"] = {"mint-meta-cinnamon": INSTALLED, "caramos-convert": INSTALLED} | how.get("installed", {})
+        super().__init__(base, **how)
+        self.at_home: bool | str = at_home
+        self.environment |= {"LC_ALL": "C.UTF-8"}
+        self.plan(files=FILES | {"caramos-branding": IDENTITY}, seeded=SEEDED, depends=DEPENDS,
+                  recommends={DESKTOP: ["vlc"]}, system_update=[], timeshift_fails=False, window_loads=0)
+        self.window(window if window is not None else {"offer": [START]})
+        for name in ("systemctl", "systemd-inhibit", "plymouth", "timeshift", "sync", "window"):
+            program = base / "bin" / name
+            program.write_text(OTHERS, encoding="utf-8")
+            program.chmod(0o755)
+
+    def window(self, rules: dict[str, list]) -> None:
+        (self.base / "window").write_text(json.dumps(rules), encoding="utf-8")
+
+    def with_timeshift(self, *, fails: bool = False) -> None:
+        self.write("/usr/bin/timeshift", "")
+        self.write("/etc/timeshift/timeshift.json", '{"backup_device_uuid": "7"}')
+        self.plan(timeshift_fails=fails)
+
+    # --- the engine
+
+    def engine(self, *argv: str, environment: dict[str, str] | None = None) -> int:
+        """main() as in the unit, with this computer around it."""
+        def find(asked_by: int | None) -> person.Person | None:
+            path = self.base / "asked"
+            first = not path.exists()
+            with open(path, "a", encoding="utf-8") as file:
+                file.write(f"{asked_by}\n")
+            return person.Person(1000, "lan", {}) if self.at_home is True or self.at_home and first else None
+
+        with (
+            unittest.mock.patch.dict(os.environ, self.environment | {"INVOCATION_ID": "1"} | (environment or {})),
+            unittest.mock.patch.object(person, "find", find),
+            unittest.mock.patch.object(person, "window_command", lambda *_: [str(self.base / "bin/window")]),
+            unittest.mock.patch.object(checks, "_file_system", lambda _: (1, 10**12)),
+            unittest.mock.patch.object(engine, "PAUSE", 0.05),
+        ):
+            return engine.main(list(argv), root=self.root)
+
+    def start(self, *argv: str, cut_at: str = "", **how: object) -> int:
+        """An engine in a process of its own: its number."""
+        child = os.fork()
+        if child == 0:
+            status = 99
+            try:
+                os.environ[cut.VARIABLE] = cut_at
+                cut.start_counting()
+                # What it writes to the terminal of the tests: the log, and the text for the boot screen.
+                out = os.open(self.base / "output", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+                os.dup2(out, 1)
+                os.dup2(out, 2)
+                # Such as a lock that the test holds, which would be this process's too.
+                os.closerange(3, 256)
+                status = self.engine(*argv, **how)
+            except BaseException:
+                traceback.print_exc()
+            finally:
+                sys.stdout.flush()
+                os._exit(status)
+        return child
+
+    def wait(self, child: int, seconds: float = 30) -> int:
+        """The exit status of an engine, which has to end by itself."""
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            done, status = os.waitpid(child, os.WNOHANG)
+            if done:
+                return os.waitstatus_to_exitcode(status)
+            time.sleep(0.01)
+        os.kill(child, signal.SIGKILL)
+        os.waitpid(child, 0)
+        raise AssertionError(f"the engine did not end:\n{self.output()}\n{self.story()}")
+
+    def run(self, *argv: str, **how: object) -> int:
+        return self.wait(self.start(*argv, **how))
+
+    def cut(self, where: str, *argv: str) -> bool:
+        """Run the engine until the power goes at this point. False when it did not come there."""
+        return self.run(*argv, cut_at=where) == -signal.SIGKILL
+
+    def until(self, what: Callable[[], object], seconds: float = 20) -> None:
+        end = time.monotonic() + seconds
+        while not what():
+            if time.monotonic() > end:
+                raise AssertionError(f"it never came:\n{self.output()}\n{self.story()}")
+            time.sleep(0.01)
+
+    # --- what was seen
+
+    def output(self) -> str:
+        path = self.base / "output"
+        return path.read_text(encoding="utf-8") if path.exists() else ""
+
+    def notes(self) -> list[dict]:
+        path = self.base / "calls"
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True) if path.exists() else []
+        return [json.loads(line) for line in lines if line.endswith("\n")]
+
+    def forget(self) -> None:
+        for name in ("calls", "output", "asked"):
+            (self.base / name).unlink(missing_ok=True)
+
+    def story(self) -> list[str]:
+        """What happened, one short word or two for each thing; questions to apt and dpkg are left out."""
+        return [word for note in self.notes() if (word := name_of(note))]
+
+    def note(self, word: str, number: int = 0) -> dict:
+        return [note for note in self.notes() if name_of(note) == word][number]
+
+    def synced(self) -> list[str]:
+        """The folders whose file system was synced."""
+        return [note["command"][-1] for note in self.notes() if note["command"][:2] == ["sync", "--file-system"]]
+
+    def results(self) -> list[dict]:
+        """The results that reached a window."""
+        return [note["message"] for note in self.notes() if note.get("message", {}).get("type") == "result"]
+
+    def status(self) -> dict:
+        return cli.read_status(self.root) or {}
+
+    def result(self) -> dict:
+        """The last message, which has to be a result."""
+        found = self.status()
+        if found.get("type") != "result":
+            raise AssertionError(f"no result: {found}\n{self.output()}")
+        return found
+
+    def journal(self) -> dict | None:
+        text = self.read("/var/lib/caramos/converting")
+        return json.loads(text) if text is not None else None
+
+
+def name_of(note: dict) -> str:
+    program, *words = note["command"]
+    if note.get("question") or program == "sync" or program == "systemctl" and words[0] == "is-active":
+        return ""
+    if program == "apt-get":
+        if words[-1] == "update":
+            return "look" if "-c" in words else "update"
+        repair = {"--fix-broken", "--reinstall"} & set(words)
+        return "fetch" if "--download-only" in words else "repair" if repair else "install"
+    if program == "dpkg":
+        return "purge" if "--purge" in words else "configure"
+    return " ".join([program, *words[:1]]) if program != "systemctl" else " ".join([program, *words])
+
+
+@contextlib.contextmanager
+def lock_held(path: Path, take: Callable[[int], None]) -> Iterator[None]:
+    """A lock file that another program holds."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        take(descriptor)
+        yield
+    finally:
+        os.close(descriptor)
+
+
+CONVERTED = [*BRINGS, DESKTOP, "vlc"]
+quiet = cuts.quiet

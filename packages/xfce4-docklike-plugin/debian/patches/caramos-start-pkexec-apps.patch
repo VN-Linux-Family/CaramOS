@@ -12,24 +12,20 @@ Last-Update: 2026-12-24
 ---
 --- a/src/AppInfos.cpp
 +++ b/src/AppInfos.cpp
-@@ -10,6 +10,16 @@
+@@ -10,6 +10,12 @@
  #include "AppInfos.hpp"
  #include "Settings.hpp"
  
-+static void onAppEnded(GPid pid, gint status, gpointer data)
-+{
-+	g_spawn_close_pid(pid);
-+}
-+
++// GLib's own function collects the app: the panel closes this library when the dock is removed, maybe before that
 +static void onAppStarted(GDesktopAppInfo* info, GPid pid, gpointer data)
 +{
-+	g_child_watch_add(pid, onAppEnded, nullptr);
++	g_child_watch_add(pid, (GChildWatchFunc)(void (*)(void))g_spawn_close_pid, nullptr);
 +}
 +
  void AppInfo::launch()
  {
  	GDesktopAppInfo* info = g_desktop_app_info_new_from_filename(this->path.c_str());
-@@ -18,7 +28,16 @@
+@@ -18,7 +24,16 @@
  	{
  		GdkAppLaunchContext* context = gdk_display_get_app_launch_context(Plugin::mDisplay);
  

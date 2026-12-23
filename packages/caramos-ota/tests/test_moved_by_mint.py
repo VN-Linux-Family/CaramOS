@@ -53,6 +53,25 @@ class DetectionTests(Rooted):
             with self.subTest(what):
                 self.assertIs(moved, release.moved_by_mint(self.computer(**files)))
 
+    def test_between_the_two(self) -> None:
+        """Mint's tool changes the package sources before it looks at the disk and downloads, and never puts them back:
+        each package that apt installs then is one of Mint 27 on the system before it."""
+
+        sources, ubuntu = "etc/apt/sources.list", "etc/apt/sources.list.d/ubuntu.sources"
+        new, old = "deb http://archive.ubuntu.com/ubuntu resolute main\n", "deb http://archive.ubuntu.com/ubuntu noble main\n"
+        both = {OS_RELEASE: OURS, STARTED: ""}
+        for what, files, between in (
+            ("CaramOS 1.x", {OS_RELEASE: OURS, sources: old}, False),
+            ("given up", {**both, sources: new}, True),
+            ("given up, .list", {**both, sources: "", "etc/apt/sources.list.d/official-package-repositories.list": new}, True),
+            ("given up, .sources", {**both, ubuntu: "Types: deb\nSuites: resolute\n"}, True),
+            ("the sources were put back", {**both, sources: old}, False),
+            ("moved whole: its updates go on", {**both, OS_RELEASE: OURS, ORIGINAL: RESOLUTE, sources: new}, False),
+            ("no sources at all", both, False),
+        ):
+            with self.subTest(what):
+                self.assertIs(between, release.between_two_bases(self.computer(**files)))
+
     def test_a_file_that_cannot_be_read_is_no_answer(self) -> None:
         root = self.computer()
         (root / OS_RELEASE).parent.mkdir(parents=True)
@@ -151,6 +170,18 @@ class CleanupTests(unittest.TestCase):
                 system_update.cleanup({})
                 self.assertEqual((not moved, moved), (step.called, kernels.called))
                 keep.assert_not_called()
+
+
+class SystemUpdateTests(unittest.TestCase):
+    def test_nothing_of_mint_27_is_installed_by_itself(self) -> None:
+        for between in (True, False):
+            with self.subTest(between=between), \
+                    mock.patch.object(system_update, "between_two_bases", return_value=between), \
+                    mock.patch.object(system_update, "is_enabled", return_value=True), \
+                    mock.patch.object(system_update, "on_ac_power", return_value=True), \
+                    mock.patch.object(system_update, "metered", return_value=False):
+                reason = system_update.skip_reason()
+                self.assertIn("Mint 27", reason) if between else self.assertIsNone(reason)
 
 
 class WindowTests(unittest.TestCase):

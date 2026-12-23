@@ -36,14 +36,27 @@ def moved_by_mint(root: Path = Path("/")) -> bool:
     before: it installs nothing there and writes no identity (design 4.6). /etc/caramos-release and the diverted names
     still say noble, so only the original tells."""
 
-    started, *releases = (root / path.relative_to("/") for path in (MINT_STARTED, OS_RELEASE_ORIGINAL, OS_RELEASE))
-    if started.exists():
-        return True
+    return (root / MINT_STARTED.relative_to("/")).exists() or _base_is_new(root)
+
+
+def _base_is_new(root: Path) -> bool:
+    releases = (root / path.relative_to("/") for path in (OS_RELEASE_ORIGINAL, OS_RELEASE))
     original = next((path for path in releases if path.is_file()), None)
     try:
         return original is not None and parse_key_value_file(original).get("UBUNTU_CODENAME") == MOVED_TO
     except (OSError, UnicodeDecodeError):
         return False
+
+
+def between_two_bases(root: Path = Path("/")) -> bool:
+    """Whether Mint's tool changed the package sources to Mint 27 and did not go on: each package that apt installs now
+    would be one of Mint 27 on the system before it. Not once somebody has put the sources back."""
+
+    if not moved_by_mint(root) or _base_is_new(root):
+        return False
+    apt = root / "etc/apt"
+    sources = [apt / "sources.list", *apt.glob("sources.list.d/*.list"), *apt.glob("sources.list.d/*.sources")]
+    return any(MOVED_TO in path.read_text(encoding="utf-8", errors="replace") for path in sources if path.is_file())
 
 
 def detect_caramos() -> ReleaseInfo:

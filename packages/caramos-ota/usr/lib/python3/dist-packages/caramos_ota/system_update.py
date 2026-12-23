@@ -65,7 +65,7 @@ from typing import Any
 from . import auto_update, own_apps
 from .constants import EXIT_APT, EXIT_ERROR, EXIT_OK, STATE_DIR
 from .logging_utils import log_error, log_info, log_warn
-from .release import moved_by_mint
+from .release import between_two_bases, moved_by_mint
 from .system_update_apt import (APT_GET, auto_installed, build_packages, candidate_kernel_release, command,
                                 restore_auto_command)
 from .system_update_plan import (PHASE_REST, PHASE_SECURITY, WOULD_REMOVE, Pkg, Plan, is_kernel_package, is_security,
@@ -283,6 +283,8 @@ def skip_reason() -> str | None:
         return "the computer is on battery"
     if metered():
         return "the connection is metered"
+    if between_two_bases():
+        return "Linux Mint's upgrade tool changed the package sources to Mint 27 and did not finish"
     return None
 
 

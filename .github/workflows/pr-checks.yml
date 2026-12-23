@@ -301,6 +301,16 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot strace gpg
           make -C packages/caramos-upgrade test
+      - name: The rehearsal with real mounts and namespaces, as root
+        # Whole rehearsals of the upgrade in a small CaramOS of their own, as caramos-convert's job does it. With
+        # CARAMOS_CONVERT_TRIAL=1 no test is skipped. They take less than a minute; a mount that hangs must not hold the job.
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        working-directory: packages/caramos-upgrade
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends dconf-cli efibootmgr grub2-common
+          sudo env CARAMOS_CONVERT_TRIAL=1 CI=true PYTHONPATH=src:../caramos-convert/tests:../caramos-desktop/tests \
+            python3 -B -m unittest discover -s tests -p 'test_rehearsal_whole.py' -v
       - uses: actions/upload-artifact@v5
         with:
           name: caramos-upgrade-deb

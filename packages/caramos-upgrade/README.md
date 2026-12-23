@@ -3,15 +3,26 @@
 Gói đưa máy đang chạy CaramOS 1.7 (Linux Mint 22.3, Ubuntu 24.04) lên CaramOS 2 (Linux Mint 27, Ubuntu 26.04), không cần
 cài lại máy. Gói lên PPA như các gói khác của CaramOS.
 
-**Chưa phát hành, và mới có phần xem trước.** Lệnh dưới đây không đổi gì trên máy. Tải về, chạy thử, nâng thật và cửa sổ
-cho người dùng chưa có.
+**Chưa phát hành.** Gói đã xem máy, tải về và chạy thử được. Nâng thật, đường quay về và cửa sổ cho người dùng chưa có, nên
+không lệnh nào dưới đây đổi gì trên máy.
 
 ```bash
-sudo caramos-upgrade --check             # máy có lên được không, gói nào tới, gói nào đi, điều gì đang cản
-sudo caramos-upgrade --check --verbose   # kèm từng lệnh đã chạy
+sudo caramos-upgrade --check      # máy có lên được không, gói nào tới, gói nào đi, điều gì đang cản
+sudo caramos-upgrade --download   # xem như trên, rồi tải đủ phần mềm của bản mới
+sudo caramos-upgrade --rehearse   # như trên, rồi chạy thử trọn việc nâng cấp trên một bản sao của máy
+sudo caramos-upgrade --report     # đọc lại kết quả lần gần nhất
 ```
 
-Mã thoát: 0 là lên được, 3 là chưa lên được, 5 là máy đang cài phần mềm khác hoặc lệnh này đang chạy ở chỗ khác.
+Thêm `--even-metered` để vẫn tải khi mạng tính tiền theo dung lượng, `--verbose` để xem từng lệnh đã chạy.
+
+| Mã thoát | Nghĩa |
+| --- | --- |
+| 0 | ổn |
+| 3 | máy chưa lên được, hoặc chưa có kết quả nào để đọc |
+| 4 | chưa tải đủ |
+| 5 | máy đang cài phần mềm khác, hoặc lệnh này đang chạy ở chỗ khác |
+| 6 | chạy thử thấy chỗ chưa ổn |
+| 130 | người dùng dừng giữa chừng |
 
 ## Dùng chung với caramos-convert
 
@@ -69,19 +80,76 @@ tên đó.
 | `removes` | nâng thì mất gói quan trọng của Mint, bộ khởi động GRUB, gói của CaramOS hoặc gói người dùng tự cài từ file | dừng |
 | `solver` | apt không tìm được cách nâng | dừng |
 | `disk`, `boot` | thiếu chỗ | dừng |
+| `dkms` | driver dựng riêng cho máy (DKMS) mà không ai mang tới bản cho nhân mới | dừng |
+| `home` | thư mục riêng của một tài khoản không đọc hay ghi được, hoặc thuộc về người khác | dừng |
 | `foreign-src` | kho người dùng tự thêm chưa có bản mới, khi nâng sẽ được tắt | báo |
 | `local-pkg` | gói cài từ file, ở lại bản cũ | báo |
 | `encrypted-home` | thư mục riêng đang khóa vì mã hóa | báo |
 | `battery`, `metered` | pin yếu, mạng tính tiền theo dung lượng | báo |
+
+Veyon có trên máy thì được gọi tên khi tính, để apt nâng chứ không gỡ.
 
 Tên và địa chỉ kho của người dùng chỉ hiện trên màn hình, không ghi vào file nào. Mật khẩu trong địa chỉ kho không hiện.
 
 ## Kho của bản mới
 
 `sources.py` đổi `noble` thành `resolute` và `zena` thành `adrien`, chỉ ở chỗ ghi tên bản phát hành. `view.py` đưa kết quả
-cho apt đọc trong `/var/cache/caramos-upgrade`; `/etc/apt` không đổi, và thư mục đó mất đi khi lệnh chạy xong. Kho của
+cho apt đọc trong `/var/cache/caramos-upgrade`; `/etc/apt` không đổi. Chạy `--check` mà chưa tải gì thì thư mục đó mất đi
+khi lệnh chạy xong. Kho của
 CaramOS và Lotus lấy từ `apt/`. Máy thử dùng PPA thử thì đặt thêm file `.sources` vào `/etc/caramos-upgrade.d`, thư mục mà
 chỉ root ghi được.
+
+## Tải về
+
+`fetch.py` tải vào `/var/cache/caramos-upgrade/archives`, không đụng tới danh sách kho, thư mục tải và dấu của apt trên máy.
+Phần đã tải được giữ lại giữa các lần. Mỗi lần chạy, từng file có sẵn được so với danh sách có chữ ký: file sai thì tải lại,
+file không còn cần thì xóa.
+
+| Mã | Khi nào |
+| --- | --- |
+| `fetch-metered` | mạng tính tiền theo dung lượng, mà chưa có `--even-metered` |
+| `fetch-offline` | mất mạng, đợi một lúc vẫn chưa có lại |
+| `fetch-room` | ổ đĩa gần đầy |
+| `fetch-renewed` | kho vừa đổi gói; chương trình tự xem lại từ đầu, quá ba lần mới báo |
+| `fetch-damaged` | file tải về sai, tải lại vẫn sai |
+| `fetch-failed` | lỗi khác, kèm lời của apt |
+
+## Chạy thử
+
+`rehearse.py` tạo một bản sao của máy bằng overlay, không có mạng, rồi làm trong đó đúng những việc mà máy thật sẽ làm:
+
+1. `account.py` đọc cài đặt của từng tài khoản.
+2. `steps.py` nâng các gói, đổi kho sang bản mới, tạo initrd và menu khởi động. Gói lỗi thì sửa rồi thử lại, tối đa ba lần.
+3. `finish.py` kiểm bản sao như kiểm một máy vừa nâng xong.
+4. `account.py` đọc lại từng tài khoản và so với lúc đầu.
+5. Bản sao bị xóa. Mất điện giữa chừng thì lần khởi động sau xóa nốt.
+
+Bản sao không có ổ đĩa thật nên việc ghi menu khởi động chỉ được ghi lại chứ không làm. Dịch vụ, màn hình đăng nhập và
+phiên làm việc cũng không chạy trong đó.
+
+| Mã | Khi nào | |
+| --- | --- | --- |
+| `package`, `apt` | có gói cài không xong | dừng |
+| `dpkg`, `depends` | cài xong mà dpkg hay apt vẫn thấy lỗi | dừng |
+| `removed` | mất gói mà lúc xem máy không báo | dừng |
+| `missing`, `unwanted` | thiếu gói phải có, hoặc còn gói Mint gỡ | dừng |
+| `caramos` | chưa đủ gói của CaramOS 2 | dừng |
+| `typing` | Lotus vẫn là bản dựng cho Ubuntu 24.04; hai bản cùng số nên phải so cả phần phụ thuộc | dừng |
+| `login` | thiếu chương trình đăng nhập hoặc phiên của giao diện | dừng |
+| `identity` | file tên hệ thống còn ghi bản cũ | dừng |
+| `source` | còn kho của bản cũ, hoặc thiếu kho của CaramOS | dừng |
+| `initrd`, `grub` | nhân mới chưa có phần khởi động, hoặc chưa ghi được menu | dừng |
+| `module` | driver DKMS không dựng được cho nhân mới | dừng |
+| `system` | mất một file không thuộc gói nào | dừng |
+| `place` | việc nâng ghi vào thư mục riêng của một tài khoản | dừng |
+| `account` | cài đặt của một tài khoản không đọc được, hoặc bị đổi | dừng |
+| `room`, `copy`, `changed` | thiếu chỗ, không tạo được bản sao, máy cứ thay đổi trong lúc chạy thử | dừng |
+| `closed` | thư mục riêng đang khóa vì mã hóa | báo |
+| `lost-app`, `lost-program`, `lost-look`, `lost-applet`, `lost-setting`, `lost-session` | thứ một tài khoản đang dùng mà bản mới không còn | báo |
+| `rewritten`, `kept` | file bị ghi lại, file cài đặt được giữ như người dùng đã sửa | báo |
+
+`stages.py` nối ba phần. Chạy thử ổn thì nó ghi `order.json`. Phần nâng thật sau này bắt đầu từ `stages.rehearsed()`: hàm này
+chỉ trả lời khi máy vẫn đúng như lúc chạy thử.
 
 ## Dữ liệu của Mint
 

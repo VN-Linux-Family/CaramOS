@@ -133,10 +133,10 @@ class Caramos17(Machine):
         ppa.add("caramos-branding", "2.0.0", deb=_with_files("caramos-branding", "2.0.0"))
         self.publish()
         self.write("/etc/X11/default-display-manager", "/usr/sbin/lightdm\n")
-        self.write("/usr/sbin/lightdm", "")
+        self.write("/usr/sbin/lightdm", "", 0o755)
         for name, program in (("cinnamon", "cinnamon-session-cinnamon"), ("xfce", "startxfce4")):
             self.write(f"/usr/share/xsessions/{name}.desktop", f"[Desktop Entry]\nName=x\nExec={program}\n")
-            self.write(f"/usr/bin/{program}", "")
+            self.write(f"/usr/bin/{program}", "", 0o755)
         for place, name in (("etc/lsb-release", "lsb-release"), ("etc/linuxmint/info", "info")):
             (self.root / place).unlink(missing_ok=True)
             (self.root / place).symlink_to(f"{'../' * place.count('/')}usr/share/caramos/{name}")

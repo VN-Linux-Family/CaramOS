@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from fakepkg import PACKAGE_DIR, composed_deb, failpoints
+from fakepkg import PACKAGE_DIR, composed_deb, failpoints, make_deb
 from harness import KILLED, UNATTENDED, FakeRoot, debs, ota_deb, require_tools
 
 PACKAGE = "caramos-settings-common"
@@ -90,6 +90,34 @@ WANTS = f"/etc/systemd/system/multi-user.target.wants/{UNIT}"
 RELATIVE_LINK = f"../{UNIT}"  # what migration v1_0_12 made, on both ISOs
 LINKS_OF_1X = (RELATIVE_LINK, OLD_UNIT_FILE)  # and what `systemctl enable` of a person makes
 HELPER_STATE = "/var/lib/systemd/deb-systemd-helper-enabled"
+LEFTOVERS = PACKAGE_DIR / "data/leftovers/35-input-method.txt"
+CHECKSUMS = PACKAGE_DIR / "data/known-checksums.tsv"
+# Every content of the two old programs, oldest first, as (migration, its constant); then what no file of today has any
+# more, read from the history of the repository (git log -S caramos-fcitx5-lotus).
+WRITTEN = {
+    OLD_LOGIN_PROGRAM: (
+        ("v1_0_9.configure_fcitx5", "LOGIN_HELPER_SCRIPT"),
+        ("v1_0_12.fix_fcitx5_lotus_auth_prompt", "LOGIN_HELPER_SCRIPT"),
+        ("20261010120100_lighten_desktop_session.migration", "LOTUS_LOGIN_HELPER_SCRIPT"),
+        ("20261022120000_start_fcitx_at_login.migration", "LOGIN_HELPER_SCRIPT"),
+        ("20261105120000_keep_lotus_settings.migration", "LOGIN_HELPER_SCRIPT"),
+    ),
+    OLD_BOOT_PROGRAM: (
+        ("v1_0_12.fix_fcitx5_lotus_auth_prompt", "SYSTEM_ENABLE_HELPER_SCRIPT"),
+        ("20261006090100_fix_lotus_boot_deadlock.migration", "SYSTEM_ENABLE_HELPER_SCRIPT"),
+        ("20261010120100_lighten_desktop_session.migration", "LOTUS_SYSTEM_HELPER_SCRIPT"),
+        ("20261130120100_lotus_server_without_reload.migration", "LOTUS_SYSTEM_HELPER_SCRIPT"),
+    ),
+}
+WRITTEN_ONCE = {
+    # Hook 0150 up to 1.3.3 (6a8909f2).
+    OLD_LOGIN_PROGRAM: {"82f6c35c8a3dad2d594a5dcfebc131fab06bad6b6616d5226c5436493453424e"},
+    # v1_0_12 before its repairs of 8/7 (c980c8fb) and 3/12/2026 (f3388230).
+    OLD_BOOT_PROGRAM: {
+        "1293bf8535491ce3d88b0031868e847ac92c86f7299f66c5d88cbaf017ffca1d",
+        "fb7bad4fbc8306f2bbf769a215c6da4ffe3378813fa55c52f2a74cb42d847a77",
+    },
+}
 LIST = "/var/lib/caramos/input-method-deleted"
 # Folders that every real system has and the fake root does not: deb-systemd-helper makes them there and leaves them.
 SYSTEM_FOLDERS = ("/etc/systemd/system", "/var/lib/systemd")
@@ -117,6 +145,16 @@ def old_text(path: str) -> bytes:
     return text.encode("utf-8", "surrogateescape")
 
 
+def known_checksums() -> dict[str, set[str]]:
+    """Path -> what the table says CaramOS wrote there."""
+    known: dict[str, set[str]] = {}
+    for line in CHECKSUMS.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("#"):
+            path, checksum = line.split("\t")[:2]
+            known.setdefault(path, set()).add(checksum)
+    return known
+
+
 def area(kind: str) -> dict[str, str]:
     path = AREA / f"35-input-method.{kind}"
     return {path.name: path.read_text(encoding="utf-8")} if path.exists() else {}
@@ -141,6 +179,7 @@ class InputMethodCase(unittest.TestCase):
         cls.first = input_method_deb(cls.folder)
         cls.second = input_method_deb(cls.folder, "2")
         cls.third = input_method_deb(cls.folder, "3")
+        cls.lotus = make_deb(cls.folder, "fcitx5-lotus", {"/etc/lotus-example": "Lotus\n"})
 
     def new_root(self, *, traced: bool = False, systemctl: bool = False) -> FakeRoot:
         """An empty Mint. With `systemctl`, deb-systemd-helper asks the real one (with --root), as on a machine."""
@@ -165,6 +204,27 @@ class InputMethodCase(unittest.TestCase):
         if link is not None:
             self.link(root, link)
         return root
+
+    def handover(self, root: FakeRoot) -> None:
+        """What phase 4b does with the old files: those of data/leftovers/35-input-method.txt go when their content is
+        one that CaramOS wrote, a program only when no file under /etc/xdg or /etc/systemd/system names it."""
+        known = known_checksums()
+        listed = re.findall(r"^(/\S+)  # ", LEFTOVERS.read_text(encoding="utf-8"), re.MULTILINE)
+        self.assertEqual(sorted(listed), sorted(OLD_TRACES))
+        for path in listed:
+            file = root.base / path.lstrip("/")
+            if file.is_symlink() or not file.is_file() or sha256(file.read_bytes()) not in known[path]:
+                continue
+            others = [*(root.base / "etc/xdg").rglob("*"), *(root.base / "etc/systemd/system").rglob("*")]
+            texts = [other.read_bytes() for other in others if other.is_file() and not other.is_symlink()]
+            if "/usr/local/" not in path or not any(path.encode() in text for text in texts):
+                file.unlink()
+
+    def install_unattended(self, root: FakeRoot, deb: Path) -> str:
+        """As the updates do: dpkg keeps a person's file without a question."""
+        result = root.dpkg("--install", *root.UNATTENDED, str(deb))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout
 
     @staticmethod
     def link(root: FakeRoot, target: str) -> None:
@@ -240,13 +300,23 @@ class FilesTests(unittest.TestCase):
                 self.assertEqual(shipped(path).decode("utf-8"), text)
 
     def test_the_old_files_of_these_tests_are_the_isos(self) -> None:
-        table = (PACKAGE_DIR / "data/known-checksums.tsv").read_text(encoding="utf-8")
-        known = {tuple(line.split("\t")[:2]) for line in table.splitlines()}
+        known = known_checksums()
         for path in (*CONFFILES, *OLD_TRACES):
             with self.subTest(path=path):
-                self.assertIn((path, sha256(old_text(path))), known)
+                self.assertIn(sha256(old_text(path)), known[path])
         self.assertEqual(sha256(old_text(OLD_UNIT_FILE)), OLD_UNIT_SHA256)
         self.assertEqual(sha256(old_text(AUTOSTART_LOTUS)), OLD_AUTOSTART_SHA256)
+
+    def test_the_preinst_knows_every_old_program(self) -> None:
+        """Its lists are what migrations, hook 0150 and the ISOs have ever written: with one missing, an old program of
+        CaramOS would count as a person's. A new row of data/known-checksums.tsv (an older ISO) shows up here."""
+        script = area("preinst").popitem()[1]
+        table = known_checksums()
+        for path, name in ((OLD_LOGIN_PROGRAM, "login_known"), (OLD_BOOT_PROGRAM, "boot_known")):
+            with self.subTest(path=path):
+                written = {sha256(getattr(migration(module), constant).encode()) for module, constant in WRITTEN[path]}
+                listed = re.search(rf'^ *{name}="([^"]*)"', script, re.MULTILINE)[1].split()
+                self.assertEqual(sorted(listed), sorted(written | WRITTEN_ONCE[path] | table[path]))
 
     def test_key_is_lotus_own(self) -> None:
         require_tools("gpg")
@@ -358,6 +428,62 @@ class SourceTests(InputMethodCase):
         root.install(self.first)
         self.assert_present(root, SOURCE)
 
+    def test_a_source_switched_off_is_no_source(self) -> None:
+        """`Enabled: no`, as Software Sources and a person write it. One stanza of a file says nothing about the next."""
+        require_tools("apt-get")
+
+        def stanza(uri: str, *more: str) -> str:
+            lines = ("Types: deb", f"URIs: {uri}", "Suites: noble", "Components: main", *more)
+            return "".join(f"{line}\n" for line in lines)
+
+        lotus = LOTUS.split()[0]
+        signed = "Signed-By: /etc/apt/keyrings/lotus.gpg"
+        off = stanza(lotus, "Enabled: no", signed)
+        other = stanza("https://example.org/apt")
+        for text, ours in (
+            (off, True),
+            (stanza(lotus, signed, "enabled:  No"), True),
+            (f"{off}\n{other}", True),
+            (f"{other}\n# mine\n{off}", True),
+            (stanza(lotus, "Enabled: yes", signed), False),
+            (f"{off}\n{stanza(lotus, signed)}", False),
+            (f"{stanza(lotus, signed)}\n{off}", False),
+            (f"{stanza('https://example.org/apt', 'Enabled: no')}\n{stanza(lotus, signed)}", False),
+        ):
+            for old in (False, True):
+                with self.subTest(text=text, old=old):
+                    root = self.old_root(without=(SOURCE,)) if old else self.new_root()
+                    root.install(self.lotus)
+                    root.write("/etc/apt/sources.list.d/lotus.sources", text)
+                    root.install(self.first)
+                    self.assertEqual(self.exists(root, SOURCE), ours)
+                    result = self.read_sources(root)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(lotus, result.stdout)
+                    self.assert_nothing_left(root)
+
+    def test_deleted_source_comes_back_only_for_lotus(self) -> None:
+        """Lotus gets its updates from there. Somebody who removed Lotus with its source gets neither back."""
+        for state in (None, "installed", "removed"):
+            with self.subTest(state=state):
+                root = self.old_root(without=(SOURCE,))
+                if state:
+                    root.install(self.lotus)
+                if state == "removed":
+                    self.assertEqual(root.dpkg("--remove", "fcitx5-lotus").returncode, 0)
+                    self.assertTrue(self.exists(root, "/etc/lotus-example"), "no state config-files to try")
+                result = root.install(self.first)
+                verb = "is back" if state == "installed" else "stays away"
+                self.assertIn(f"input method: {SOURCE} {verb}", result.stdout)
+                for deb in (None, self.second):
+                    if deb:
+                        self.assertNotIn(SOURCE, root.install(deb).stdout)
+                    self.assertEqual(self.exists(root, SOURCE), state == "installed")
+                self.assert_present(root, *(path for path in CONFFILES if path != SOURCE))
+                self.assert_nothing_left(root)
+        for root in (self.old_root(), self.new_root()):
+            self.assertNotIn(SOURCE, root.install(self.first).stdout.replace(f"adopt: took over {SOURCE}", ""))
+
     def test_key_changes_with_the_package(self) -> None:
         """The day Lotus signs with another key, a new version of the package brings it, without a question."""
         root = self.old_root()
@@ -405,6 +531,7 @@ class DeletedTests(InputMethodCase):
     def test_these_come_back(self) -> None:
         """The metapackage needs Lotus, and Lotus its source; the look of Fcitx's menu switches nothing on."""
         root = self.old_root(without=COMES_BACK)
+        root.install(self.lotus)
         root.install(self.first)
         self.assert_present(root, *CONFFILES)
         self.assert_nothing_left(root)
@@ -425,6 +552,167 @@ class DeletedTests(InputMethodCase):
         root.install(self.first)
         self.assert_present(root, *SHA256)
         self.assertEqual(self.link_of(root), UNIT_FILE)
+
+    def test_purged_with_an_old_file_left_has_all(self) -> None:
+        """A purge takes everything of ours, but not the old files outside of packages: they say that this was 1.x, and
+        no longer that a person deleted the rest. An edited old program stays for good, even after the handover."""
+        for left in (*((trace,) for trace in OLD_TRACES), OLD_TRACES):
+            for systemctl in (False, True):
+                with self.subTest(left=left, systemctl=systemctl):
+                    root = self.old_root(systemctl=systemctl)
+                    root.install(self.first)
+                    self.delete(root, *(trace for trace in OLD_TRACES if trace not in left))
+                    root.purge(PACKAGE)
+                    self.assert_absent(root, *CONFFILES, WANTS)
+                    result = root.install(self.first)
+                    self.assertNotIn("stays away", result.stdout)
+                    self.assert_present(root, *SHA256)
+                    self.assertEqual(self.link_of(root), UNIT_FILE)
+                    self.assert_nothing_left(root)
+                    self.handover(root)
+                    self.assertEqual(root.read(WANTS), shipped(UNIT_FILE).decode())
+                    root.install(self.second)
+                    self.assert_present(root, *SHA256)
+                    self.assertEqual(self.link_of(root), UNIT_FILE)
+
+    def test_a_cut_while_dpkg_puts_the_files_there(self) -> None:
+        """dpkg gives its files under /etc their names one by one, then writes down that it did. Cut in between, the same
+        install starts again: the first of them must not make a purged system one of 1.x."""
+        root = self.old_root()
+        root.install(self.first)
+        root.purge(PACKAGE)
+        self.assertEqual(root.dpkg("--unpack", str(self.first)).returncode, 0)
+        root.write(KEY, shipped(KEY))
+        self.assertNotIn("stays away", root.install(self.first).stdout)
+        self.assert_present(root, *SHA256)
+        self.assertEqual(self.link_of(root), UNIT_FILE)
+        self.assert_nothing_left(root)
+
+    def test_an_edited_program_left_after_the_handover_and_a_purge(self) -> None:
+        root = self.old_root()
+        for path in (OLD_LOGIN_PROGRAM, OLD_BOOT_PROGRAM):
+            root.write(path, old_text(path) + b"# mine\n", 0o755)
+        self.install_unattended(root, self.first)
+        self.handover(root)
+        self.assertEqual([path for path in OLD_TRACES if self.exists(root, path)], [OLD_LOGIN_PROGRAM, OLD_BOOT_PROGRAM])
+        root.purge(PACKAGE)
+        root.install(self.first)
+        self.assert_present(root, *SHA256)
+        self.assertEqual(self.link_of(root), UNIT_FILE)
+
+    def test_own_unit_file_on_a_system_that_never_was_1x(self) -> None:
+        """`systemctl mask` and `systemctl edit --full` make a file where 1.x had its unit. Purged and installed again,
+        such a system has everything, and the unit is on or masked as before."""
+        for edited in (False, True):
+            for systemctl in (False, True):
+                for purged in (True, False):
+                    with self.subTest(edited=edited, systemctl=systemctl, purged=purged):
+                        root = self.new_root(systemctl=systemctl)
+                        root.install(self.first)
+                        if edited:
+                            root.write(OLD_UNIT_FILE, shipped(UNIT_FILE) + b"# mine\n")
+                        else:
+                            (root.base / OLD_UNIT_FILE.lstrip("/")).symlink_to("/dev/null")
+                        if purged:
+                            root.purge(PACKAGE)
+                        else:
+                            self.assertEqual(root.dpkg("--remove", PACKAGE).returncode, 0)
+                        for deb in (self.first, self.second):
+                            result = root.install(deb)
+                            self.assertNotIn("stays away", result.stdout)
+                            self.assert_present(root, *SHA256)
+                            self.assert_nothing_left(root)
+                            if edited or not purged:
+                                self.assertEqual(self.link_of(root), UNIT_FILE)
+                            if not edited:
+                                self.assertEqual(os.readlink(root.base / OLD_UNIT_FILE.lstrip("/")), "/dev/null")
+
+    def test_masked_before_the_first_install_is_no_trace_of_1x(self) -> None:
+        for systemctl in (False, True):
+            with self.subTest(systemctl=systemctl):
+                root = self.new_root(systemctl=systemctl)
+                root.write(CLASSICUI, "Theme=mine\n")
+                (root.base / OLD_UNIT_FILE.lstrip("/")).symlink_to("/dev/null")
+                self.install_unattended(root, self.first)
+                self.assert_present(root, *(path for path in SHA256 if path != CLASSICUI))
+
+    def test_removed_and_installed_again_is_as_before(self) -> None:
+        """dpkg knows what a person deleted, and deb-systemd-helper that the unit is off."""
+        root = self.old_root(link=None)
+        root.install(self.first)
+        self.delete(root, PROFILE, SOURCE)
+        self.assertEqual(root.dpkg("--remove", PACKAGE).returncode, 0)
+        result = root.install(self.first)
+        self.assertNotIn("input method:", result.stdout)
+        self.assert_absent(root, PROFILE, SOURCE, WANTS)
+        self.assert_nothing_left(root)
+
+    def test_edited_login_program_keeps_its_place(self) -> None:
+        """Whoever took ibus out of the login program of 1.x, or put `exit 0` into it, keeps what it does: the entry goes
+        on naming it, at every later version and after the handover."""
+        text = old_text(OLD_LOGIN_PROGRAM).decode()
+        ibus = next(line for line in text.splitlines() if line.startswith("killall ibus-daemon"))
+        new = input_method_deb(self.folder, "7", {AUTOSTART_LOTUS: shipped(AUTOSTART_LOTUS) + b"# new\n"})
+        for case, edited in (
+            ("exit", text.replace("set -eu\n", "exit 0\n", 1)),
+            ("without ibus", text.replace(ibus + "\n", "")),
+            ("link", None),
+        ):
+            with self.subTest(case=case):
+                root = self.old_root()
+                if edited is None:
+                    root.write("/opt/mine", "#!/bin/sh\n", 0o755)
+                    self.delete(root, OLD_LOGIN_PROGRAM)
+                    (root.base / OLD_LOGIN_PROGRAM.lstrip("/")).symlink_to("/opt/mine")
+                else:
+                    self.assertNotEqual(edited, text)
+                    root.write(OLD_LOGIN_PROGRAM, edited, 0o755)
+                output = self.install_unattended(root, self.first)
+                self.assertIn(f"input method: kept /etc/xdg/autostart/{Path(AUTOSTART_LOTUS).name}", output)
+                for deb in (None, self.second, new, "handover", self.third):
+                    if deb == "handover":
+                        self.handover(root)
+                        self.assert_absent(root, OLD_BOOT_PROGRAM, OLD_UNIT_FILE)
+                    elif deb:
+                        self.install_unattended(root, deb)
+                    self.assertEqual(root.read(AUTOSTART_LOTUS).encode(), old_text(AUTOSTART_LOTUS))
+                    self.assertTrue(self.exists(root, OLD_LOGIN_PROGRAM))
+                    self.assertFalse(self.exists(root, f"{AUTOSTART_LOTUS}.caramos-adopt"))
+                    self.assertFalse(self.exists(root, LIST))
+                self.assert_present(root, *(path for path in CONFFILES if path != AUTOSTART_LOTUS))
+                self.assertEqual(self.link_of(root), UNIT_FILE)
+
+    def test_edited_login_program_and_the_install_begun_twice(self) -> None:
+        root = self.old_root(without=(PROFILE,))
+        root.write(OLD_LOGIN_PROGRAM, "#!/bin/sh\n", 0o755)
+        for action in ("--unpack", "--unpack", "--install"):
+            result = root.dpkg(action, *root.UNATTENDED, str(self.first))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(root.read(AUTOSTART_LOTUS).encode(), old_text(AUTOSTART_LOTUS))
+        self.assert_absent(root, PROFILE, LIST)
+
+    def test_old_login_programs_of_caramos_give_way(self) -> None:
+        for module, constant in WRITTEN[OLD_LOGIN_PROGRAM]:
+            with self.subTest(module=module):
+                root = self.old_root()
+                root.write(OLD_LOGIN_PROGRAM, getattr(migration(module), constant), 0o755)
+                result = root.install(self.first)
+                self.assertNotIn("input method:", result.stdout)
+                self.assert_present(root, *CONFFILES)
+
+    def test_edited_boot_program_is_named_in_the_log(self) -> None:
+        """It only starts the Lotus server of each account: the package's takes its place, and the log says so."""
+        root = self.old_root()
+        root.write(OLD_BOOT_PROGRAM, old_text(OLD_BOOT_PROGRAM) + b"# mine\n", 0o755)
+        line = f"input method: {OLD_BOOT_PROGRAM} was changed on this computer"
+        self.assertIn(line, root.install(self.first).stdout)
+        self.assertNotIn(line, root.install(self.second).stdout)
+        self.assertEqual(self.link_of(root), UNIT_FILE)
+        for module, constant in WRITTEN[OLD_BOOT_PROGRAM]:
+            with self.subTest(module=module):
+                root = self.old_root()
+                root.write(OLD_BOOT_PROGRAM, getattr(migration(module), constant), 0o755)
+                self.assertNotIn("input method:", root.install(self.first).stdout)
 
     def test_login_entry_without_its_program_stays_away(self) -> None:
         """Somebody deleted the login program of 1.x or took its x away, because it stops ibus at every login. No session
@@ -468,7 +756,7 @@ class DeletedTests(InputMethodCase):
         """From 1.6.0 on the installer switches Vietnamese typing off for new accounts too, when the system is in English
         and not in Vietnam (/usr/lib/caramos/typing-off.sh). It changes a file that is this package's now: never back."""
         new = input_method_deb(self.folder, "6", {SKEL_CONFIG: shipped(SKEL_CONFIG) + b"# new\n"})
-        table = (PACKAGE_DIR / "data/known-checksums.tsv").read_text(encoding="utf-8")
+        table = CHECKSUMS.read_text(encoding="utf-8")
         for old in (True, False):
             with self.subTest(old=old):
                 root = self.old_root() if old else self.new_root()
@@ -587,6 +875,43 @@ class UnitTests(InputMethodCase):
                     root.install(self.third)
                     self.assertIsNone(self.link_of(root))
 
+    def test_unit_without_its_program_stays_off(self) -> None:
+        """Somebody deleted the boot program of 1.x or took its x away: the unit failed at every start. The package's
+        has a program again."""
+        for closed in (False, True):
+            for link in LINKS_OF_1X:
+                for systemctl in (False, True):
+                    with self.subTest(closed=closed, link=link, systemctl=systemctl):
+                        gone = () if closed else (OLD_BOOT_PROGRAM,)
+                        root = self.old_root(without=gone, link=link, systemctl=systemctl)
+                        if closed:
+                            (root.base / OLD_BOOT_PROGRAM.lstrip("/")).chmod(0o644)
+                        result = root.install(self.first)
+                        self.assertIn(f"input method: {UNIT} stays off", result.stdout)
+                        for deb in (None, self.second, "handover", self.third):
+                            if deb == "handover":
+                                self.handover(root)
+                                self.assert_absent(root, *OLD_TRACES)
+                            elif deb:
+                                root.install(deb)
+                            self.assertIsNone(self.link_of(root))
+                        self.assert_present(root, *CONFFILES)
+
+    def test_all_traces_gone_but_the_link(self) -> None:
+        """The link alone says that this was 1.x: a person deleted the unit and both programs."""
+        for link in LINKS_OF_1X:
+            with self.subTest(link=link):
+                root = self.old_root(without=(*OLD_TRACES, PROFILE), link=link)
+                root.install(self.first)
+                self.assert_absent(root, PROFILE, AUTOSTART_LOTUS)
+                self.assertIsNone(self.link_of(root))
+
+    def test_own_unit_with_another_program_stays_on(self) -> None:
+        root = self.old_root(without=(OLD_BOOT_PROGRAM,))
+        root.write(OLD_UNIT_FILE, old_text(OLD_UNIT_FILE).replace(OLD_BOOT_PROGRAM.encode(), b"/opt/mine"))
+        root.install(self.first)
+        self.assertEqual(self.link_of(root), UNIT_FILE)
+
     def test_masked_unit_stays_masked(self) -> None:
         root = self.old_root(without=(OLD_UNIT_FILE,), link=None, systemctl=True)
         (root.base / OLD_UNIT_FILE.lstrip("/")).symlink_to("/dev/null")
@@ -648,6 +973,50 @@ class KillTests(InputMethodCase):
                 self.assert_present(root, SKEL_PROFILE, SOURCE, KEY)
                 self.assertEqual(self.link_of(root), UNIT_FILE)
                 self.assert_nothing_left(root)
+        self.assertGreater(len(ended), 20)
+
+    def test_killed_in_an_install_after_a_purge(self) -> None:
+        """Once a part of the files is there, the old program that was left must not make this a 1.x computer again."""
+        deb = failpoints(self.first, self.folder)
+
+        def once(number: int) -> FakeRoot | None:
+            root = self.old_root()
+            root.install(self.first)
+            root.purge(PACKAGE)
+            result = root.dpkg("--install", str(deb), kill_at=number)
+            if result.returncode != KILLED:
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return None
+            root.install(deb)
+            return root
+
+        ended = self.sweep(once)
+        for number, root in ended:
+            with self.subTest(number=number):
+                self.assert_present(root, *SHA256)
+                self.assertEqual(self.link_of(root), UNIT_FILE)
+                self.assert_nothing_left(root)
+        self.assertGreater(len(ended), 4)
+
+    def test_killed_with_an_edited_login_program(self) -> None:
+        deb = failpoints(self.first, self.folder)
+
+        def once(number: int) -> FakeRoot | None:
+            root = self.old_root(without=(SKEL_XINPUTRC,))
+            root.write(OLD_LOGIN_PROGRAM, "#!/bin/sh\n", 0o755)
+            result = root.dpkg("--install", *root.UNATTENDED, str(deb), kill_at=number)
+            if result.returncode != KILLED:
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return None
+            self.install_unattended(root, deb)
+            return root
+
+        ended = self.sweep(once)
+        for number, root in ended:
+            with self.subTest(number=number):
+                self.assertEqual(root.read(AUTOSTART_LOTUS).encode(), old_text(AUTOSTART_LOTUS))
+                self.assert_absent(root, SKEL_XINPUTRC, f"{AUTOSTART_LOTUS}.caramos-adopt", LIST)
+                self.assert_present(root, PROFILE, AUTOSTART_FCITX, SOURCE)
         self.assertGreater(len(ended), 20)
 
     def test_killed_and_only_configured(self) -> None:

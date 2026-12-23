@@ -5397,12 +5397,26 @@ def heights_again():
     apply.HEIGHTS_SEEN.touch()
 
 
+MINT_INFO = pathlib.Path("/etc/linuxmint/info")
+
+
+def cinnamon_edition():
+    """Whether Linux Mint's own file says that this is a computer of the Cinnamon edition."""
+    try:
+        text = MINT_INFO.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return re.search(r"""^\s*EDITION\s*=\s*["']?Cinnamon["']?\s*$""", text, re.MULTILINE | re.IGNORECASE) is not None
+
+
 def mend_beside():
     """Before an Xfce that is not CaramOS's own starts (xfce_beside()): Xfce's own bars again where 1.6.0 or 1.6.0.1 laid
     out a look's, which had no Start button, tray or clock there. Looked at once: only bars that are just what a look
-    this account had wrote (xfce.left_by_look), the one in use or those before it (Cinnamon has the same)."""
+    this account had wrote (xfce.left_by_look), the one in use or those before it (Cinnamon has the same).
+    Never on the Xfce edition: its bars are right, and only caramos-settings-xfce is away for a while (removed, not
+    purged)."""
     import xfce
-    if not xfce.PANELS_MARK.exists():
+    if not xfce.PANELS_MARK.exists() or not cinnamon_edition():
         return
     try:
         mods, now = load_modules(), xfce.xml_channel(xfce.PANEL)

@@ -45,6 +45,7 @@ download.ensure = lambda *_: None  # no network
 xfce.CARAMOS_XDG, xfce.PLUGINS = tuple(given["caramos"]), pathlib.Path(given["plugins"])
 xfce.screen_width = lambda: 1280
 engine.SYSTEM_LOOK = pathlib.Path(given["system"])
+engine.MINT_INFO = pathlib.Path(given["mint"])
 CHANNELS = "xfce4/xfconf/xfce-perchannel-xml"
 OWN = pathlib.Path(os.environ["HOME"], ".config", CHANNELS)
 Done = collections.namedtuple("Done", "returncode stdout stderr")
@@ -134,6 +135,7 @@ class BesideCase(unittest.TestCase):
         self.install(*XFCE_PLUGINS)
         (self.system / CHANNELS).mkdir(parents=True)
         self.caramos = self.tmp / "caramos"
+        (self.tmp / "mint-info").write_text('RELEASE=22.3\nEDITION="Cinnamon"\n', encoding="utf-8")
         self.tools = self.tmp / "bin"  # nothing of the computer that runs the test: no dconf, no session bus
         self.tools.mkdir()
         for name in ("dconf", "gsettings", "pgrep", "pkill"):
@@ -162,7 +164,8 @@ class BesideCase(unittest.TestCase):
 
     def python(self, code: str, *args: str, desktop: str = "XFCE", **run: object) -> subprocess.CompletedProcess[str]:
         given = {"caramos": [str(self.tmp / "none"), str(self.caramos)], "plugins": str(self.plugins),
-                 "writes": str(self.writes), "system": str(self.tmp / "system.json")}
+                 "writes": str(self.writes), "system": str(self.tmp / "system.json"),
+                 "mint": str(self.tmp / "mint-info")}
         dirs = [self.caramos] * self.caramos.is_dir() + [self.system]
         return subprocess.run(
             [sys.executable, "-c", XFCONF + code, str(APP), json.dumps(given), *args], capture_output=True, text=True,
@@ -400,6 +403,19 @@ class BrokenBarTests(BesideCase):
         self.caramos_xfce()
         self.left_by("1.6.0.1-on-mint.xml")
         self.assertIn("/panels", self.refresh())
+        self.assertTrue(self.mark.exists())
+
+    def test_not_while_the_settings_of_caramos_xfce_are_away(self) -> None:
+        """caramos-settings-xfce removed, a login, installed again: the bars of the look are there as before."""
+        (self.tmp / "mint-info").write_text('EDITION="Xfce"\n', encoding="utf-8")
+        self.on_mint()
+        self.caramos_xfce()
+        (self.look / "first-run").write_text("# a new account\n", encoding="utf-8")
+        self.assertEqual(0, self.engine("first-login").returncode)
+        before = self.own_bars.read_text(encoding="utf-8")
+        shutil.rmtree(self.caramos)
+        self.refresh()
+        self.assertEqual(before, self.own_bars.read_text(encoding="utf-8"))
         self.assertTrue(self.mark.exists())
 
     def test_the_login_hook_runs_it_whatever_was_refreshed_before(self) -> None:

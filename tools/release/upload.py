@@ -418,7 +418,7 @@ def read_job(top: Path, folder: str, ppa_name: str, n: str | None, *, launchpad:
     """The upload of packages/<folder> at HEAD, never the working tree. Refused when it cannot be read.
 
     A folder without debian/changelog (fcitx5, opensc, veyon) says its source and version with `make print-version`
-    (run in an export of the folder); its binaries are those the main PPA's index names for that source. An empty `n`
+    (run in an export of the folder and of the packages/*.mk that its Makefile includes); its binaries are those the main PPA's index names for that source. An empty `n`
     is none: a Makefile hands over --n '$(N)' whether N is set or not."""
 
     top = Path(top)
@@ -446,7 +446,8 @@ def read_job(top: Path, folder: str, ppa_name: str, n: str | None, *, launchpad:
         if _git_show(top, commit, f"{base}/Makefile") is None:
             raise Refused(f"{base} has neither debian/changelog nor a Makefile at HEAD")
         with tempfile.TemporaryDirectory(prefix="caramos-upload-folder-") as tree:
-            _export(top, commit, [base], Path(tree))
+            beside = _git_process(top, "ls-tree", "--name-only", commit, "packages/").stdout.splitlines()
+            _export(top, commit, [base, *(name for name in beside if name.endswith(".mk"))], Path(tree))
             try:
                 made = ppa._list_tool._made_folder(Path(tree), Path(tree) / base)
             except ppa._list_tool.ToolError as error:

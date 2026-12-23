@@ -31,7 +31,8 @@ MAIN_PPA, TEST_PPA = "ppa:vietnamlinuxfamily/caram-os", "ppa:vietnamlinuxfamily/
 PACKAGES = ("caramos-artwork", "caramos-business", "caramos-desktop", "caramos-gtk-trim", "caramos-ky-so", "caramos-ota",
             "fastfetch", "fcitx5", "opensc", "printer-driver-captdriver", "veyon", "veyon/4.11", "xfce4-caramos-plugin",
             "xfce4-docklike-plugin", "xfdesktop4")
-COPIED = (".gitignore", "tools/release/ppa.py", "tools/release/upload.py",
+COPIED = (".gitignore", "tools/release/ppa.py", "tools/release/upload.py", "packages/series.mk",
+          "packages/ubuntu-source.mk",
           *(f"packages/{folder}/Makefile" for folder in PACKAGES))
 
 # dput is given the .changes in a folder that is gone afterwards: keep what lies beside it.

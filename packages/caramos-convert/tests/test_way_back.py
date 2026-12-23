@@ -14,8 +14,8 @@ from caramos_convert import way_back
 from caramos_convert.timeshift import COMMENT
 
 PACKAGES = Path(__file__).resolve().parents[2]
-# Our commands that the text names before their task has put them into a package. Task 8 empties it.
-STILL_TO_COME = {"caramos-restore-mint-look": "Task 8"}
+# Our commands that the text names before their task has put them into a package.
+STILL_TO_COME: dict[str, str] = {}
 # Every other command the text may name: on every Mint 22.x.
 OTHERS = {"sudo", "apt", "mv", "cp", "ls", "cd", "mkdir", "less", "dconf", "timeshift", "setfont", "systemctl"}
 # Where the packages of this repository keep the programs a person runs.

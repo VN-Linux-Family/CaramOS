@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One command uploads a release in order, one makes its tag (docs/caramos-1.7-packages/plan-phase-4a-release.md, Task 6).
 
-    release.py upload --ppa test --n N [--key KEY] [--check-only]                          make upload-test N=<n>
+    release.py upload --ppa test --n N [--together] [--key KEY] [--check-only]             make upload-test N=<n>
     release.py upload --ppa main --version X [--any-hour] [--key KEY] [--check-only]       make upload-release VERSION=x
     release.py tag X [--iso 1]                                                             make tag-release VERSION=x
 
@@ -10,8 +10,9 @@ sends the next: the single packages whose number is not on the main PPA yet, car
 this PPA, caramos-desktop, caramos-ota. Every check of upload.py is made for every package before the first one is
 built, and again before each is sent. On the main PPA it asks to type the number twice: at the start, and before
 caramos-ota, which reaches every computer and goes only within HOURS. Before each dput there, the 5% row of a handover
-release is on the site (rollout_row.py). Launchpad is the state: the same command run again goes on where the last one
-stopped, and sends nothing twice. Both commands work on the commit HEAD.
+release is on the site (rollout_row.py). On the test PPA --together (TOGETHER=1) sends every group at once, in the same
+order, and waits once for all. Launchpad is the state: the same command run again goes on where the last one stopped,
+and sends nothing twice. Both commands work on the commit HEAD.
 
 tag makes the checks that can be made before the tag is there, asks to type the number, then tags HEAD and pushes the
 tag: v1.7.0; ota-1.7.0.1, or v1.7.0.1 with --iso 1; ota-1.7.0-2 for a package built again (upload.py, check 3).
@@ -141,7 +142,7 @@ def clean_environment() -> None:
     it would win over the VERSION of fcitx5's own Makefile."""
 
     for name in ("MAKEFLAGS", "MFLAGS", "MAKEOVERRIDES", "MAKELEVEL", "VERSION", "N", "ISO", "PPA", "ANY_HOUR",
-                 "KNOWN_PATCH_ISSUE", "GPG_KEY"):
+                 "TOGETHER", "KNOWN_PATCH_ISSUE", "GPG_KEY"):
         os.environ.pop(name, None)
 
 
@@ -312,10 +313,15 @@ class Chain:
                 print(f"warning: {warning}")
         return [Finding(str(refusal.check), job.folder, refusal.text) for refusal in checks.refusals]
 
+    def coming(self) -> dict[str, str]:
+        """The packages of this chain and their versions: on this PPA in the end, if not now."""
+
+        return {name: member.job.version for member in self.members for name in member.job.binaries}
+
     def findings(self, skip: frozenset[int] = frozenset({7})) -> list[Finding]:
         """Every reason, before anything is built, not to send what is still to be sent."""
 
-        coming = {name: member.job.version for member in self.members for name in member.job.binaries}
+        coming = self.coming()
         found = []
         for member in self.members:
             job = member.job
@@ -383,8 +389,11 @@ class Chain:
 # ---- upload --------------------------------------------------------------------------------------------------------
 
 class _Upload:
-    def __init__(self, run: Chain, release: str, any_hour: bool, work: Path):
+    def __init__(self, run: Chain, release: str, any_hour: bool, together: bool, work: Path):
         self.chain, self.release, self.any_hour, self.work = run, release, any_hour, work
+        # The order keeps computers in use from a package that comes before what it needs. Only machines of ours install
+        # from the test PPA, apt holds such a package back there too, and Launchpad may take two hours for each group.
+        self.together = together and not run.main
         self.outside, self.world, self.main = run.outside, run.world, run.main
         self.changes: dict[str, Path] = {}
         # What Launchpad does not show yet, sent by this run, by one a few minutes ago or from another computer.
@@ -398,7 +407,8 @@ class _Upload:
         if not self.main or any(job.folder != OTA for job in to_send):
             for job in to_send:
                 self.build(job)
-        for number, group in enumerate(self.chain.groups):
+        groups = [self.chain.members] if self.together else self.chain.groups
+        for number, group in enumerate(groups):
             sending = [member.job for member in group if member.to_send]
             if self.main and any(job.folder == OTA for job in sending):
                 self.last_question(sending[0])
@@ -407,7 +417,7 @@ class _Upload:
                 self.build(job)
                 self.send(job)
             waited = self.wait([member.job for member in group])
-            if waited and number + 1 < len(self.chain.groups):
+            if waited and number + 1 < len(groups):
                 print(f"{SETTLE // timedelta(minutes=1)} more minutes, until every server of the PPA has it")
                 self.outside.sleep(SETTLE.total_seconds())
         now = OnPpa(self.chain.archive, self.world.launchpad)
@@ -461,7 +471,8 @@ class _Upload:
 
     def send(self, job: upload.Job) -> None:
         self.ask_launchpad_again()
-        found = self.chain.checks(job)
+        found = (self.chain.checks(job, coming=self.chain.coming(), skip=frozenset({7})) if self.together
+                 else self.chain.checks(job))
         if found:
             _print_findings(found)
             raise Stopped(f"{job.source} {job.version} is refused now; nothing after it was sent")
@@ -487,7 +498,7 @@ class _Upload:
         """Look every LOOK until a computer can install all of them; False when that was so at the first look."""
 
         start = self.world.now()
-        said: dict[str, str] = {}
+        said: set[tuple[str, str]] = set()
         since: dict[tuple[str, str], datetime] = {}
         silent: datetime | None = None
         waited = False
@@ -508,8 +519,8 @@ class _Upload:
             else:
                 silent = None
                 for job, (state, text) in looks.items():
-                    if said.get(job.folder) != text:
-                        said[job.folder] = text
+                    if (job.folder, text) not in said:  # a server that is behind says an older one again
+                        said.add((job.folder, text))
                         print(f"{_local(now)} {state.name}: {text}")
                     if state is State.FAILED:
                         raise Stopped(self.chain.failed(job, text))
@@ -517,6 +528,8 @@ class _Upload:
                         self.still_absent(job, now - (self.chain.sent.when(job) or start))
                     elif state is State.WAITING:
                         kind = _kind(text)
+                        if kind == "publisher" and any((job.folder, later) in since for later in ("build", "index")):
+                            continue  # an old answer: Launchpad went on with it long ago
                         self.still_waiting(job, kind, text, now - since.setdefault((job.folder, kind), now))
                 if all(state is State.PUBLISHED for state, _ in looks.values()):
                     return waited
@@ -534,7 +547,7 @@ class _Upload:
         self.unseen.remove(job.folder)
         if found:
             _print_findings(found)
-            raise Stopped(f"{job.source} {job.version} is not what HEAD has; nothing after it was sent")
+            raise Stopped(f"{job.source} {job.version} is not what HEAD has; nothing more was sent")
 
     def still_absent(self, job: upload.Job, passed: timedelta) -> None:
         if passed >= NOT_ACCEPTED:
@@ -550,17 +563,17 @@ class _Upload:
 
 
 # What a package can wait for (the texts of ppa.look), how long that is waited for, and what to do then. In December 2026
-# builds began up to 20 hours after the upload.
+# builds began up to 20 hours after the upload, and Launchpad needed more than two hours to publish what was there.
 WAITS = {
     "dependency": (timedelta(hours=1), "The build waits for a package that this PPA does not have, and that does not end "
                                        "by itself: the page names it. Send that package first, or change Build-Depends"),
     "build": (timedelta(hours=24), "Either no builder has taken it yet, and then nothing is wrong with the package: "
                                    "Launchpad's queue is long (https://launchpad.net/builders); or its build hangs, and "
                                    "the page has a button that cancels it"),
-    "index": (timedelta(hours=2), "It is built, but the PPA does not offer every binary: compare the packages on the "
+    "index": (timedelta(hours=8), "It is built, but the PPA does not offer every binary: compare the packages on the "
                                   "build's page with packages/{folder}/debian/control. One that was not built, or that "
                                   "was taken off, does not come by itself"),
-    "publisher": (timedelta(hours=2), "Launchpad has the source and does nothing with it: look at "
+    "publisher": (timedelta(hours=8), "Launchpad has the source and does nothing with it: look at "
                                       "https://launchpad.net/~vietnamlinuxfamily and its status page"),
 }
 
@@ -606,11 +619,13 @@ def _number_findings(tree: Path, version: str) -> list[Finding]:
 
 
 def upload_chain(top: Path, archive: str, n: str | None, version: str | None, outside: Outside, *, any_hour: bool,
-                 check_only: bool, known_patch_issue: str | None) -> int:
+                 together: bool, check_only: bool, known_patch_issue: str | None) -> int:
     if archive == ppa.TEST and (version is not None or not upload.N_RE.fullmatch(n or "")):
         raise upload.Refused(f"the test PPA takes --n N (make upload-test N=<n>), a whole number from 1 up: {n!r}")
     if archive == ppa.MAIN and (n is not None or not RELEASE_RE.fullmatch(version or "")):
         raise upload.Refused(f"the main PPA takes --version x.y.z or x.y.z.n (make upload-release VERSION=x): {version!r}")
+    if archive == ppa.MAIN and together:
+        raise upload.Refused("--together is for the test PPA only: on the main PPA the order protects computers in use")
     upload.program_as_committed(outside.world, sends=not check_only)  # before the first question
     with only_one_run(outside.cache), _exported(top, outside.world) as (head, tree):
         run = Chain(top, head, tree, archive, n, outside, known_patch_issue)
@@ -628,7 +643,7 @@ def upload_chain(top: Path, archive: str, n: str | None, version: str | None, ou
             print("Nothing stands in the way of what is still to be sent. Nothing was sent (--check-only).")
             return 0
         with tempfile.TemporaryDirectory(prefix="chain-", dir=outside.cache) as work:
-            _Upload(run, version or "", any_hour, Path(work)).go()
+            _Upload(run, version or "", any_hour, together, Path(work)).go()
     return 0
 
 
@@ -859,6 +874,7 @@ def main(argv: list[str] | None = None, *, outside: Outside | None = None, top: 
     sub.add_argument("--version", help="the release (main PPA)")
     sub.add_argument("--key", help="the signing key")
     sub.add_argument("--any-hour", action="store_true", help="caramos-ota also outside the hours, for a fix")
+    sub.add_argument("--together", action="store_true", help="test PPA: send every group at once, then wait for all")
     sub.add_argument("--check-only", action="store_true", help="the chain and the checks; nothing is built or sent")
     sub.add_argument("--known-patch-issue", metavar="NUMBER", help="as in upload.py")
     sub = commands.add_parser("tag", help="check HEAD, tag it and push the tag")
@@ -874,7 +890,7 @@ def main(argv: list[str] | None = None, *, outside: Outside | None = None, top: 
                 raise upload.Refused(f"ISO={args.iso}: only ISO=1")
             return make_tag(top, args.version, args.iso == "1", outside)
         return upload_chain(top, ppa.ON_COMMAND_LINE[args.ppa], args.n, args.version, outside, any_hour=args.any_hour,
-                            check_only=args.check_only, known_patch_issue=args.known_patch_issue)
+                            together=args.together, check_only=args.check_only, known_patch_issue=args.known_patch_issue)
     except (upload.Refused, Stopped) as error:
         print(f"release.py: stopped: {error}", file=sys.stderr)
         return 1

@@ -6,6 +6,7 @@ the real ones (dpkg and dpkg-dev are on the runner); the tests that need them sk
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -23,6 +24,9 @@ TOOL = REPO / "tools" / "build" / "stamp_test_build.py"
 OTA = "packages/caramos-ota/debian/changelog"
 DESKTOP = "packages/caramos-desktop/debian/changelog"
 MAINTAINER = "Vietnam Linux Family <developer@vietnamlinuxfamily.net>"
+LIST = "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"
+DESKTOP_BINARIES = ["caramos-branding", "caramos-desktop-cinnamon", "caramos-desktop-xfce", "caramos-settings-cinnamon",
+                    "caramos-settings-common", "caramos-settings-xfce"]
 
 
 def changelog(package: str, *versions: str) -> str:
@@ -308,6 +312,103 @@ class StampedTreeTests(TreeTestCase):
                 self.assertTrue(os.path.lexists(out / "packages" / entry.name), entry.name)
         self.assertTrue((out / OTA).is_file() and not (out / OTA).is_symlink())
         self.assertTrue((out / DESKTOP).is_file() and not (out / DESKTOP).is_symlink())
+
+
+class PackageListTests(TreeTestCase):
+    """A test build carries the package list of its own tree (plan 4a Task 1): else no test machine would take a new
+    single package, and the gate would test another list than the release's."""
+
+    LISTED = {"fastfetch": "2.71.0-0caramos1", "caramos-ky-so": "0.1.1", "fcitx5": "5.1.7-1build3+caramos2"}
+
+    def make_repo(self, ota: str = "1.6.0-0caramos1") -> Path:
+        repo = self.tree / "repo"
+        files = {
+            OTA: changelog("caramos-ota", ota),
+            DESKTOP: changelog("caramos-desktop", "1.7.0-0caramos1"),
+            LIST: json.dumps({"schema": 1, "release": "1.6.0", "with_this_release": DESKTOP_BINARIES,
+                              "packages": self.LISTED, "may_remove": {}}, indent=2, sort_keys=True) + "\n",
+            "packages/fastfetch/debian/changelog": changelog("fastfetch", "2.71.0-0caramos2", "2.71.0-0caramos1"),
+            "packages/fastfetch/debian/control": "Source: fastfetch\n\nPackage: fastfetch\nArchitecture: any\n",
+            "packages/caramos-ky-so/debian/changelog": changelog("caramos-ky-so", "0.1.0"),  # below the list
+            "packages/caramos-ky-so/debian/control": "Source: caramos-ky-so\n\nPackage: caramos-ky-so\n",
+            "packages/caramos-artwork/debian/changelog": changelog("caramos-artwork", "0.1"),  # not listed yet
+            "packages/caramos-artwork/debian/control": "Source: caramos-artwork\n\nPackage: caramos-artwork\n",
+            "packages/plugin/debian/changelog": changelog("xfce4-caramos-plugin", "2.21.0").replace(
+                " noble;", " UNRELEASED;", 1),
+            "packages/plugin/debian/control": "Source: xfce4-caramos-plugin\n\nPackage: xfce4-caramos-plugin\n",
+        }
+        for relative, text in files.items():
+            path = repo / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        return repo
+
+    def listed(self, root: Path) -> dict:
+        return json.loads((root / LIST).read_text(encoding="utf-8"))
+
+    def test_a_test_build_has_the_list_of_its_tree(self) -> None:
+        repo = self.make_repo()
+        before = (repo / LIST).read_bytes()
+        out = self.tree / "out"
+        result = self.run_tool("--repo", str(repo), "--out", str(out), "--package", "caramos-ota", "--n", "3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = self.listed(out)
+        self.assertEqual(data["packages"], {"fastfetch": "2.71.0-0caramos2", "caramos-ky-so": "0.1.1",
+                                            "fcitx5": "5.1.7-1build3+caramos2", "caramos-artwork": "0.1"})
+        self.assertEqual(data["release"], "1.6.0", "a test number is never a release")
+        self.assertEqual((out / LIST).read_text(encoding="utf-8"),
+                         json.dumps(data, indent=2, sort_keys=True) + "\n")
+        self.assertFalse((out / LIST).is_symlink())
+        self.assertEqual((repo / LIST).read_bytes(), before, "the repository is never written")
+        self.assertEqual(stamp.read_version(out / OTA), "1.7.0~test3-0caramos1")
+
+    def test_the_tree_itself_gives_the_numbers(self) -> None:
+        repo = self.make_repo()
+        result = self.run_tool("--tree", str(repo), "--n", "1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.listed(repo)["packages"]["fastfetch"], "2.71.0-0caramos2")
+
+    def test_a_tree_of_caramos_ota_alone_keeps_the_list(self) -> None:
+        repo = self.make_repo()
+        shutil.rmtree(repo / "packages/fastfetch")
+        shutil.rmtree(repo / "packages/caramos-ky-so")
+        shutil.rmtree(repo / "packages/caramos-artwork")
+        shutil.rmtree(repo / "packages/plugin")
+        before = (repo / LIST).read_bytes()
+        result = self.run_tool("--tree", str(repo), "--n", "1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((repo / LIST).read_bytes(), before)
+
+    def test_a_build_of_caramos_desktop_alone_writes_no_list(self) -> None:
+        repo = self.make_repo()
+        before = (repo / LIST).read_bytes()
+        out = self.tree / "out"
+        result = self.run_tool("--repo", str(repo), "--out", str(out), "--package", "caramos-desktop", "--n", "1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((repo / LIST).read_bytes(), before, "the copy's caramos-ota/usr is a link into the repository")
+
+    def test_a_release_keeps_what_git_has(self) -> None:
+        require_tools("dpkg")
+        repo = self.make_repo(ota="1.7.0-0caramos1")
+        before = (repo / LIST).read_bytes()
+        out = self.tree / "out"
+        result = self.run_tool("--repo", str(repo), "--out", str(out), "--package", "caramos-ota", "--auto")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("not stamped", result.stdout)
+        self.assertEqual((out / LIST).read_bytes(), before)
+
+    def test_a_bad_list_or_changelog_stamps_nothing(self) -> None:
+        for label, relative, text in (
+                ("list", LIST, "{"),
+                ("changelog", "packages/fastfetch/debian/changelog", "fastfetch\n")):
+            with self.subTest(label):
+                shutil.rmtree(self.tree / "repo", ignore_errors=True)
+                repo = self.make_repo()
+                (repo / relative).write_text(text, encoding="utf-8")
+                before = (repo / OTA).read_bytes(), (repo / LIST).read_bytes()
+                result = self.run_tool("--tree", str(repo), "--n", "1")
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertEqual(((repo / OTA).read_bytes(), (repo / LIST).read_bytes()), before)
 
 
 class UploadTestGuardTests(unittest.TestCase):

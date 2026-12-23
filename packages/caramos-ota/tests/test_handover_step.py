@@ -164,6 +164,9 @@ class Computer:
         self.held: set[str] = set()
         # A package that is not CaramOS's stands half installed (a power cut in the middle of the system's update).
         self.foreign_broken = False
+        self.audit = "The following packages are only half installed, due to problems during\nthe installation.\n" \
+                     " accountsservice      query and manipulate user account information\n" \
+                     " libaccountsservice0:amd64 query and manipulate user account information\n"
         self.sessions: list[str] | None = []
         self.busy = lambda: False
         self.online = True
@@ -318,6 +321,8 @@ class Computer:
             if self.dpkg_cannot_tell:
                 return 2, "", "dpkg-query: error: parsing file '/var/lib/dpkg/status'\n"
             return self.owners(named) if args[1] == "-S" else self.states(args)
+        if args == ["dpkg", "--audit"]:
+            return 0, self.audit if self.foreign_broken else "", ""
         if args[:2] == ["dpkg", "--verify"]:
             changed = CINNAMON in args and (self.root / APPLET).read_bytes() != CLEAN
             return 0, f"??5?????? . /{APPLET}\n" if changed else "", ""
@@ -1261,10 +1266,27 @@ class WaitTests(StepTestCase):
         computer = self.prepared()
         computer.foreign_broken = True
         self.assert_waits(computer, "half-installed", at_start=True)
-        self.assertIn("accountsservice", computer.transaction()["pending"][0]["detail"])
+        since = computer.state / "half-installed-since"
+        today = since.read_text(encoding="ascii").strip()
+        self.assertEqual(f"{today} accountsservice libaccountsservice0", computer.transaction()["pending"][0]["detail"])
         computer.foreign_broken = False
         self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
         self.assert_done(computer)
+
+    def test_the_day_since_when_a_package_is_half_installed(self) -> None:
+        """The day of the first check stays; without a name when dpkg --audit has none."""
+
+        for note, audit, expected in (("2026-12-20\n", True, "2026-12-20 accountsservice libaccountsservice0"),
+                                      ("2026-12-20\n", False, "2026-12-20"),
+                                      ("a cut", False, datetime.now().date().isoformat())):
+            with self.subTest(note=note, audit=audit):
+                computer = self.prepared()
+                computer.foreign_broken = True
+                (computer.state / "half-installed-since").write_text(note, encoding="ascii")
+                if not audit:
+                    computer.audit = ""
+                self.assert_waits(computer, "half-installed", at_start=True)
+                self.assertEqual(expected, computer.transaction()["pending"][0]["detail"])
 
     def test_another_package_is_half_installed_in_the_daytime(self) -> None:
         """The same with other migrations in the plan (every computer older than 1.7.0): the whole plan runs then, and
@@ -1284,8 +1306,10 @@ class WaitTests(StepTestCase):
         last = json.loads((computer.state / "state.json").read_text(encoding="utf-8"))["auto_update"]
         self.assertEqual(("skipped", "half-installed"), (last["outcome"], last["reason"]), computer.log())
         self.assertIn("accountsservice", last["detail"])
+        self.assertTrue((computer.state / "half-installed-since").exists())
         computer.foreign_broken = False
         self.assertEqual(EXIT_OK, computer.automatic(), computer.output + computer.log())
+        self.assertFalse((computer.state / "half-installed-since").exists(), "a later one has its own three days")
         self.assert_done(computer)
 
     def test_more_is_needed_than_was_downloaded(self) -> None:

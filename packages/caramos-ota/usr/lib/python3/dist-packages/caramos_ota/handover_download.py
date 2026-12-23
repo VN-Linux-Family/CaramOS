@@ -41,13 +41,14 @@ import tarfile
 import tempfile
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
 from caramos_ota_update.ledger import fsync_directory, open_temporary, replace_file
 
-from . import auto_update, diskspace, handover, own_apps
+from . import auto_update, diskspace, handover, own_apps, release_packages
 from .apt import apt_get, english_environment, lock_held, noninteractive_environment, package_status, run_command
 from .constants import NONINTERACTIVE_ENV, STATE_DIR
 from .logging_utils import log_error, log_info, log_warn, now_iso
@@ -56,6 +57,8 @@ from .stopping import finishing_before_stopping
 ROOT = Path("/")
 ARCHIVES = auto_update.APT_ARCHIVES
 STATE = STATE_DIR / "handover.json"
+# Beside it: the day on which others_half_installed() first found the packages that stand half installed now.
+HALF_INSTALLED_SINCE = "half-installed-since"
 SCHEMA = 1
 # Where the packages, too, put a person's files that they replace (packages/caramos-desktop/lib/adopt.sh): root only.
 SET_ASIDE = Path("/var/lib/caramos/set-aside")
@@ -145,11 +148,15 @@ def prepare(step: Any, *, manual: bool = False) -> Readiness:
     shutdown that waited for the removal of old kernels."""
 
     try:
-        return _prepare(step, manual)
+        readiness = _prepare(step, manual)
+        if readiness.ready:     # apt could plan it: nothing stands half installed any more
+            _forget_half_installed()
+        return readiness
     except handover.HandoverError as error:
-        if others_half_installed():
+        detail = others_half_installed()
+        if detail:
             log_warn(f"Handover waits, other packages are not fully installed: {error}")
-            return Readiness(False, auto_update.HALF_INSTALLED, str(error))
+            return Readiness(False, auto_update.HALF_INSTALLED, detail)
         log_error(f"Handover: {error}")
         return Readiness(False, error=str(error))
     except _NotYet as wait:
@@ -165,18 +172,54 @@ def prepare(step: Any, *, manual: bool = False) -> Readiness:
         return Readiness(False, error=f"{type(error).__name__}: {error}")
 
 
-def others_half_installed() -> bool:
-    """Whether other packages stand half installed (the power went during the system's update): apt installs nothing at
-    all then. As a failure of the step that would end the handover for this release, and the next system update repairs
-    them: the next check asks again. Not once the handover has begun. Never raises."""
+def others_half_installed() -> str:
+    """The detail of auto_update.HALF_INSTALLED while other packages stand half installed (the power went during the
+    system's update), else "". apt installs nothing at all then. As a failure of the step that would end the handover
+    for this release, and the next system update repairs them: the next check asks again. Not once the handover has
+    begun. Never raises.
+
+    The detail: the day since when, then the packages that dpkg --audit names, "2026-12-24 bluez cups". No name when only
+    `apt-get check` is not content (it cannot read its own files, say): the wait is right then too, but not the sentence
+    about a program. The Update Center offers help by the day (ui.needs_help)."""
 
     try:
         from . import unfinished
 
-        return not handover.begun(ROOT) and not unfinished.dependencies()[0]
+        if handover.begun(ROOT) or unfinished.dependencies()[0]:
+            _forget_half_installed()
+            return ""
+        return " ".join((_half_installed_since(), *_named_by_audit()))
     except Exception as error:  # noqa: BLE001 - then it is the error that it was
         log_warn(f"Handover: cannot tell whether other packages are half installed ({error or type(error).__name__})")
-        return False
+        return ""
+
+
+def _forget_half_installed() -> None:
+    with contextlib.suppress(OSError):
+        STATE.with_name(HALF_INSTALLED_SINCE).unlink(missing_ok=True)
+
+
+def _half_installed_since() -> str:
+    """The day in HALF_INSTALLED_SINCE; today, which is written there, when it holds none."""
+
+    path = STATE.with_name(HALF_INSTALLED_SINCE)
+    with contextlib.suppress(OSError, ValueError):
+        return date.fromisoformat(path.read_text(encoding="ascii").strip()).isoformat()
+    today = date.today().isoformat()
+    try:
+        replace_file(path, f"{today}\n".encode("ascii"), ".tmp")
+    except OSError as error:   # a full drive: the wait is as true without the note
+        log_warn(f"Handover: the day of the half-installed packages is not written down ({error})")
+    return today
+
+
+def _named_by_audit() -> list[str]:
+    """The packages that dpkg --audit names, ten at most: in each of its paragraphs a line " <name> <description>"."""
+
+    result = run_command(["dpkg", "--audit"], capture=True, allow_fail=True, env=english_environment())
+    names = [line.split()[0].partition(":")[0] for line in (result.stdout or "").splitlines()
+             if line.startswith(" ") and line.strip()]
+    return [name for name in dict.fromkeys(names) if release_packages.valid_name(name)][:10]
 
 
 def _full_drive(error: OSError) -> str:

@@ -4252,3 +4252,25 @@ msgstr ""
 #, python-format
 msgid "To finish it now: %s."
 msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+msgid "Another program on this computer is only partly installed, so this update cannot install."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+msgid "The software installer of this computer reports an error, so this update cannot install."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+msgid "Click Ask for help and we will sort it out with you."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "The software installer of this computer reports an error, so this update cannot install yet. The next check tries again."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+#, python-format
+msgid "To see the error: %s."
+msgstr ""

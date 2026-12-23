@@ -35,6 +35,18 @@ def _disk(detail: str) -> str:
              "update then installs by itself after the next check.") % int(needed)
 
 
+def _half_installed(detail: str) -> str:
+    """detail: the day since when, then the packages that dpkg --audit names (handover_download.others_half_installed);
+    without one, only apt's check is not content."""
+
+    if not detail.partition(" ")[2]:
+        return " ".join((_("The software installer of this computer reports an error, so this update cannot install yet. "
+                           "The next check tries again."), _("To see the error: %s.") % "sudo apt-get check"))
+    return " ".join((_("Another program on this computer is only partly installed, so this update cannot install yet. The "
+                       "background system update usually finishes it, and the next check tries again."),
+                     _("To finish it now: %s.") % "sudo apt --fix-broken install"))
+
+
 def sentence(reason: str, detail: str = "") -> str:
     """The sentence of this reason (auto_update.REASONS), "" for one that no command ends with."""
 
@@ -53,10 +65,7 @@ def sentence(reason: str, detail: str = "") -> str:
                                     "arrive."),
         auto_update.BOOT_FAT: _("The boot partition (/boot) of this computer is formatted as FAT, so this update cannot "
                                 "be installed."),
-        auto_update.HALF_INSTALLED: " ".join((
-            _("Another program on this computer is only partly installed, so this update cannot install yet. The "
-              "background system update usually finishes it, and the next check tries again."),
-            _("To finish it now: %s.") % "sudo apt --fix-broken install")),
+        auto_update.HALF_INSTALLED: _half_installed(detail),
         auto_update.APT_BUSY: _("Another program is installing software. This update goes on at the next check."),
         auto_update.IN_USE: _("This update changes the desktop, so it installs by itself at the next start, before the "
                               "login screen."),

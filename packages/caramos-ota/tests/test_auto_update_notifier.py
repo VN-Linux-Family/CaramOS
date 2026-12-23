@@ -509,6 +509,10 @@ class ControllerTests(unittest.TestCase):
                     self.assertIs(UPDATE, info)
                     self.assertEqual("The update waits: disk\n" + ui.waiting_text(system.DISK, detail), text)
                     self.assertNotIn(detail, text)   # the detail never leaves the computer
+        with mock.patch.object(app.auto_update_ui, "waiting", return_value=(system.HALF_INSTALLED, "2026-11-30 bluez")), \
+                mock.patch.object(app.problem, "help_available", return_value=True):
+            self.controller(UPDATE)
+        self.assertIsNotNone(app.build_update_page.call_args.kwargs["auto_update"].on_help)
         with mock.patch.object(app.auto_update_ui, "waiting", return_value=(system.DISK, "/boot 12")), \
                 mock.patch.object(app.problem, "help_available", return_value=False):
             self.controller(UPDATE)
@@ -610,8 +614,14 @@ class LoginChoiceTests(unittest.TestCase):
         """The next system update repairs it as a rule. When it does not, the person is told after three days."""
 
         self.assertIn(system.HALF_INSTALLED, notifier.TRIES_AGAIN_BY_ITSELF)
-        self.assertIn("only partly installed", ui.waiting_text(system.HALF_INSTALLED, "E: Unmet dependencies"))
-        self.assertNotIn("Unmet", ui.waiting_text(system.HALF_INSTALLED, "E: Unmet dependencies"))
+        since = datetime.now().date().isoformat()
+        with mock.patch.object(ui.system_update, "is_enabled", return_value=True):
+            self.assertIn("only partly installed", ui.waiting_text(system.HALF_INSTALLED, f"{since} bluez"))
+            # Of a program only when dpkg --audit names one: apt can fail to read its own files as well.
+            for detail in (since, "", "E: Unmet dependencies"):
+                self.assertEqual("The software installer of this computer reports an error, so this update cannot "
+                                 "install yet. The next check tries again.",
+                                 ui.waiting_text(system.HALF_INSTALLED, detail))
 
     def test_every_reason_is_sorted(self) -> None:
         needs_user = set(system.REASONS) - notifier.TRIES_AGAIN_BY_ITSELF - notifier.WAITS_ITS_TURN
@@ -769,6 +779,42 @@ class WaitingForYouTests(unittest.TestCase):
                          "installed.", notifier.waiting_notice_texts(UPDATE, system.BOOT_FAT)[1])
         self.assertEqual([notifier.LOGIN_NOTICE, notifier.LOGIN_SILENT, notifier.LOGIN_NOTICE],
                          self.logins((0, system.BOOT_FAT, ""), (2, system.BOOT_FAT, ""), (7, system.BOOT_FAT, "")))
+
+    def test_a_program_that_stays_half_installed(self) -> None:
+        """Help after three days, or at once when the background system update, which would finish it, is off; the wait
+        is then one for the person, at the login and in the window."""
+
+        def days_ago(days: int, names: str = " bluez cups") -> str:
+            return (datetime.now().date() - timedelta(days=days)).isoformat() + names
+
+        reason, program, installer = system.HALF_INSTALLED, "Another program on this computer is only partly " \
+            "installed, so this update cannot install", "The software installer of this computer reports an error, so " \
+            "this update cannot install"
+        help_us = ". Click Ask for help and we will sort it out with you."
+        for on, detail, first, helped in (
+                (True, days_ago(0), program, False), (True, days_ago(2), program, False),
+                (True, days_ago(3), program, True), (True, days_ago(40), program, True),
+                (True, days_ago(-9), program, True),        # the clock was wrong on that day
+                (True, days_ago(2, ""), installer, False), (True, days_ago(3, ""), installer, True),
+                (True, "", installer, False), (True, "bluez cups", installer, False),
+                (False, days_ago(0), program, True), (False, "", installer, True)):
+            with self.subTest(on=on, detail=detail), \
+                    mock.patch.object(ui.system_update, "is_enabled", return_value=on):
+                self.assertEqual(helped, ui.needs_help(reason, detail))
+                text = ui.waiting_text(reason, detail)
+                self.assertTrue(text.startswith(first + (help_us if helped else " yet. ")), text)
+                self.assertNotIn("bluez", text)
+                model = ui.AutoUpdateSwitch(True, lambda wanted, finish: None, note=reason, note_detail=detail)
+                self.assertEqual(helped, ui._waits_for_you(model))
+                title, body, button = notifier.waiting_notice_texts(UPDATE, reason, detail)
+                if helped:
+                    self.assertEqual(("CaramOS 1.4.1 cannot install yet", f"{first}.", "See what to do"),
+                                     (title, body, button))
+                    self.assertEqual([notifier.LOGIN_NOTICE, notifier.LOGIN_SILENT, notifier.LOGIN_NOTICE],
+                                     self.logins((0, reason, detail), (6, reason, detail), (7, reason, detail)))
+                else:
+                    self.assertEqual(("CaramOS 1.4.1 is waiting to install", "Update now"), (title, button))
+                    self.assertEqual([notifier.LOGIN_SILENT] * 2, self.logins((0, reason, detail), (2, reason, detail)))
 
     def test_packages_from_detail_are_names(self) -> None:
         general = "Some software is held at its old version (apt-mark hold), so this update cannot install."

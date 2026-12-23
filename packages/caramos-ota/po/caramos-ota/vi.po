@@ -4589,3 +4589,25 @@ msgstr "Trên máy còn phần mềm khác đang cài dở nên bản này chưa
 #, python-format
 msgid "To finish it now: %s."
 msgstr "Muốn sửa ngay: %s."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+msgid "Another program on this computer is only partly installed, so this update cannot install."
+msgstr "Trên máy còn phần mềm khác đang cài dở nên bản này chưa cài được."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+msgid "The software installer of this computer reports an error, so this update cannot install."
+msgstr "Phần cài đặt phần mềm của máy đang báo lỗi nên bản này chưa cài được."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+msgid "Click Ask for help and we will sort it out with you."
+msgstr "Bạn bấm Nhờ giúp đỡ để bọn mình hỗ trợ nhé."
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "The software installer of this computer reports an error, so this update cannot install yet. The next check tries again."
+msgstr "Phần cài đặt phần mềm của máy đang báo lỗi nên bản này chưa cài được. Lần kiểm tra sau máy thử lại."
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+#, python-format
+msgid "To see the error: %s."
+msgstr "Muốn xem lỗi gì: %s."

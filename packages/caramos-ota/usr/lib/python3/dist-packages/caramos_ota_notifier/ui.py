@@ -18,10 +18,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 from caramos_ota import auto_update as system_auto_update
-from caramos_ota import ppa_source
+from caramos_ota import ppa_source, system_update
 from caramos_ota.i18n import _, localized, ngettext
 from caramos_ota.release import upgrade_unfinished
 
@@ -251,6 +252,8 @@ def system_update_texts() -> tuple[str, str]:
 # the general sentence of 4a, and never a command.
 BOOT = "/boot"
 BOOT_READ_ONLY = "/boot read-only"
+# So many days the background system update has to finish what is half installed before the person is offered help.
+HALF_INSTALLED_DAYS = 3
 
 
 def held_packages(detail: str) -> list[str]:
@@ -310,7 +313,49 @@ def source_text(outcome: str, *, can_ask_for_help: bool) -> str:
 def needs_help(reason: str, detail: str) -> bool:
     """The words of this wait ask the person to click Ask for help."""
 
-    return reason == system_auto_update.BOOT_FAT or bool(boot_problem(reason, detail))
+    return reason == system_auto_update.BOOT_FAT or bool(boot_problem(reason, detail)) or \
+        reason == system_auto_update.HALF_INSTALLED and _stays_half_installed(detail)
+
+
+def _half_installed(detail: str) -> tuple[date | None, list[str]]:
+    """(the day since when, the packages that dpkg --audit names) of a half-installed wait's detail, "2026-12-24 bluez
+    cups" (handover_download.others_half_installed); (None, []) for any other form."""
+
+    day, _space, names = str(detail or "").partition(" ")
+    try:
+        return date.fromisoformat(day), held_packages(names)
+    except ValueError:
+        return None, []
+
+
+def _stays_half_installed(detail: str) -> bool:
+    """Nothing on this computer will finish what is half installed: the background system update, which usually does, is
+    off, or it had HALF_INSTALLED_DAYS and did not (it installs nothing when the repair would remove something). A day
+    in the future is that of a clock that was wrong: it counts as long ago."""
+
+    if not system_update.is_enabled():
+        return True
+    since = _half_installed(detail)[0]
+    return since is not None and not 0 <= (date.today() - since).days < HALF_INSTALLED_DAYS
+
+
+def half_installed_sentence(detail: str) -> str:
+    """The first sentence of a half-installed wait that needs help: of a program only when dpkg names one."""
+
+    if _half_installed(detail)[1]:
+        return _("Another program on this computer is only partly installed, so this update cannot install.")
+    return _("The software installer of this computer reports an error, so this update cannot install.")
+
+
+def _half_installed_text(detail: str) -> str:
+    if _stays_half_installed(detail):
+        return " ".join((half_installed_sentence(detail),
+                         _("Click Ask for help and we will sort it out with you.")))
+    if _half_installed(detail)[1]:
+        return _("Another program on this computer is only partly installed, so this update cannot install yet. The "
+                 "background system update usually finishes it, and the next check tries again.")
+    return _("The software installer of this computer reports an error, so this update cannot install yet. The next check "
+             "tries again.")
 
 
 def _held_text(detail: str) -> str:
@@ -347,6 +392,8 @@ def waiting_text(reason: str, detail: str = "") -> str:
         return _disk_text(detail)
     if reason == system_auto_update.HELD and _held_text(detail):
         return _held_text(detail)
+    if reason == system_auto_update.HALF_INSTALLED:
+        return _half_installed_text(detail)
     texts = {
         system_auto_update.METERED: _("It did not update by itself this time: the connection is metered."),
         system_auto_update.BATTERY: _("It did not update by itself this time: the battery is low and the charger is "
@@ -380,9 +427,6 @@ def waiting_text(reason: str, detail: str = "") -> str:
         system_auto_update.BOOT_FAT: _("The boot partition (/boot) of this computer is formatted as FAT, so this "
                                        "update cannot be installed. Click Ask for help and we will sort it out with "
                                        "you."),
-        system_auto_update.HALF_INSTALLED: _("Another program on this computer is only partly installed, so this "
-                                             "update cannot install yet. The background system update usually finishes "
-                                             "it, and the next check tries again."),
         system_auto_update.OVERLAY: _("The system drive is frozen, so the computer does not update by itself."),
     }
     return texts.get(reason, "")
@@ -741,13 +785,14 @@ def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
 
 
 def _waits_for_you(model: AutoUpdateSwitch | None) -> bool:
-    """The update waits for the person (disk, ppa-disabled, held): its words and what to do stand at the top of the
+    """The update waits for the person (disk, ppa-disabled, held, or a wait that needs help): its words and what to do stand at the top of the
     update page, under the version, where the notification's "See what to do" brings them; the other waits end by
     themselves and are said dimly under the switches."""
 
     from .auto_update import WAITS_FOR_YOU
 
-    return model is not None and model.enabled and model.note in WAITS_FOR_YOU and bool(waiting_text(model.note))
+    return model is not None and model.enabled and bool(waiting_text(model.note, model.note_detail)) and \
+        (model.note in WAITS_FOR_YOU or needs_help(model.note, model.note_detail))
 
 
 def _waiting_block(Gtk, Adw, model: AutoUpdateSwitch):
@@ -769,7 +814,7 @@ def _waiting_actions(Gtk, reason: str, detail: str, *, on_help=None, on_enable_s
                      sentence=None, centred: bool = False) -> list:
     """What the person can do about a wait, under its words (the update page and, centred, the page after Update):
     - held: the command, selectable, on a line of its own, and under it a button that copies it;
-    - /boot full or read-only: Ask for help (on_help; the page after Update has it among its buttons instead);
+    - /boot full or read-only, a program that stays half installed: Ask for help (on_help; the page after Update has it among its buttons instead);
     - ppa-disabled: Turn the CaramOS update source on (on_enable_source, on_source_help, _enable_source_action).
     sentence: the label with the wait's words, which ppa-disabled changes once the source is on."""
 

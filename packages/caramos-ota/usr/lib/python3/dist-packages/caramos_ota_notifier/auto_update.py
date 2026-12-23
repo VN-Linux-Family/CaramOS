@@ -566,7 +566,7 @@ def login_choice(update_info: dict[str, Any], state: dict[str, Any] | None = Non
     if reason in WAITS_ITS_TURN:
         return LOGIN_SILENT
     since_key = WAITING_SINCE + auto_update.update_key(update_info)
-    if reason in WAITS_FOR_YOU:
+    if for_you(reason, detail):
         return _notice_for_you(reason, detail, since_key, now, path)
     if reason and reason not in TRIES_AGAIN_BY_ITSELF:
         return LOGIN_WINDOW
@@ -586,8 +586,17 @@ def login_choice(update_info: dict[str, Any], state: dict[str, Any] | None = Non
     return LOGIN_NOTICE if due else LOGIN_SILENT
 
 
+def for_you(reason: str, detail: str) -> bool:
+    """The wait is for the person: a reason of WAITS_FOR_YOU, or one that no longer ends by itself (HALF_INSTALLED that
+    stays, ui.needs_help)."""
+
+    from . import ui
+
+    return reason in WAITS_FOR_YOU or ui.needs_help(reason, detail)
+
+
 def _to_do(reason: str, detail: str) -> list[str]:
-    """What the person has to do about a wait of WAITS_FOR_YOU, an entry each: the packages to unlock, the drive to
+    """What the person has to do about a wait for them (for_you), an entry each: the packages to unlock, the drive to
     make room on (without the MB, which change at every check), a read-only /boot. [""] when the detail names none."""
 
     from . import ui
@@ -638,6 +647,8 @@ def _for_you_sentence(reason: str, detail: str) -> str:
         return ui.waiting_text(reason)
     if reason == auto_update.BOOT_FAT:
         return _("The boot partition (/boot) of this computer is formatted as FAT, so this update cannot be installed.")
+    if reason == auto_update.HALF_INSTALLED and ui.needs_help(reason, detail):
+        return ui.half_installed_sentence(detail)
     return ""
 
 

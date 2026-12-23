@@ -68,7 +68,11 @@ class SentenceTests(unittest.TestCase):
                  ("disk", "/boot 40"), ("disk", "/boot read-only"), ("nonsense", "")]
         two, no_names, space, boot, read_only, unknown = self.sentences("en", pairs)
         for language in ("en", "vi"):
-            self.assertIn("sudo apt --fix-broken install", self.sentences(language, [("half-installed", "")])[0])
+            program, no_names = self.sentences(language, [("half-installed", "2026-12-24 bluez"),
+                                                          ("half-installed", "2026-12-24")])
+            self.assertIn("sudo apt --fix-broken install", program)
+            self.assertIn("sudo apt-get check", no_names)   # dpkg --audit names no program: no sentence about one
+            self.assertNotIn("--fix-broken", no_names)
         self.assertIn("sudo apt-mark unhold caramos-artwork caramos-settings-common", two)
         self.assertNotIn("reboot", no_names)
         self.assertIn("900 MB", space)

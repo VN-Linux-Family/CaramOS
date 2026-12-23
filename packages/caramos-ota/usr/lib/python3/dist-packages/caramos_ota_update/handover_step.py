@@ -396,8 +396,10 @@ def _from_apts_files(context, release: str, edition: str) -> _Work:
         held = handover._held_that_matter(list(asked))
         if held:
             raise MigrationPending(auto_update.HELD, " ".join(held))
-        if handover_download.others_half_installed():
-            raise MigrationPending(auto_update.HALF_INSTALLED, change.words)
+        half_installed = handover_download.others_half_installed()
+        if half_installed:
+            log_warn(f"The handover waits, other packages are not fully installed: {change.words}")
+            raise MigrationPending(auto_update.HALF_INSTALLED, half_installed)
         raise handover.HandoverError(f"apt cannot install {' '.join(asked)}: {change.words}")
     # What was downloaded was enough the day before; an old computer's other migrations of this start may have removed
     # something that the packages need. And the PPA may offer a newer release by now, which the next check fetches with

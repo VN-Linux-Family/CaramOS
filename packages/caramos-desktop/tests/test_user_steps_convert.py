@@ -30,6 +30,7 @@ from harness import require_tools
 from test_user_steps import ID, LIBRARY, OLD_TIME, OTHER_ID, UID, USER
 
 from caramos_user_steps import convert as convert_module
+from caramos_user_steps import input_method
 from caramos_user_steps import main as main_module
 from caramos_user_steps.convert import default_keys
 
@@ -65,6 +66,9 @@ if command == "dump":
         folder, key = path.rsplit("/", 1)
         groups.setdefault(folder.strip("/") or "/", []).append(key + "=" + values[path])
     print("\n\n".join("[%s]\n%s" % (group, "\n".join(lines)) for group, lines in groups.items()))
+elif command == "read":
+    if args[0] in user:
+        print(user[args[0]])
 elif command == "reset":
     if args[-1] in os.environ.get("FAKE_LOCKED", "").split(","):
         sys.exit(1)
@@ -104,6 +108,31 @@ case $1 in
   *) exit 2 ;;
 esac
 '''
+
+# Fcitx 5 with Unikey and Pinyin, what the conversion makes of it, and what CaramOS gives a new account.
+FCITX5_PROFILE = """[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=unikey
+
+[Groups/0/Items/0]
+Name=keyboard-us
+Layout=
+
+[Groups/0/Items/1]
+Name=unikey
+Layout=
+
+[Groups/0/Items/2]
+Name=pinyin
+Layout=
+
+[GroupOrder]
+0=Default
+"""
+FCITX5_LOTUS = FCITX5_PROFILE.replace("unikey", "lotus")
+SKEL = {name: (test_user_steps.COMMON / "etc/skel" / name).read_text(encoding="utf-8")
+        for name in (".xinputrc", ".config/fcitx5/profile", ".config/fcitx5/config")}
 
 SCHEMAS = """org.cinnamon /org/cinnamon/
 org.cinnamon.desktop.interface /org/cinnamon/desktop/interface/
@@ -157,6 +186,10 @@ class ConvertCase(test_user_steps.RunnerCase):
         self.add_step(4, "xfce")
         self.write_accounts(system="converted", listed={str(UID): {"user": USER, "mode": "converted"}})
 
+    def fake_calls(self) -> list[list[str]]:
+        """Without the reads, which change nothing: the runner asks IBus's settings what language the account types."""
+        return [call for call in super().fake_calls() if call[:2] != ["dconf", "read"]]
+
     # --- what the packages ship -----------------------------------------------------------------------------------
 
     def system_file(self, relative: str, content: str) -> Path:
@@ -186,6 +219,8 @@ class ConvertCase(test_user_steps.RunnerCase):
         channels = "usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/"
         for name in ("xfce4-panel.xml", "xsettings.xml", "never-used.xml"):
             self.system_file(channels + name, "<channel/>\n")
+        for name, text in SKEL.items():
+            self.system_file("etc/skel/" + name, text)
 
     # --- Mint's account ------------------------------------------------------------------------------------------
 
@@ -351,6 +386,72 @@ class ConversionTests(ConvertCase):
         before = tree(self.home / "Documents"), tree(self.home / ".mozilla")
         self.login()
         self.assertEqual(before, (tree(self.home / "Documents"), tree(self.home / ".mozilla")))
+
+    def look_account(self, desktop: str, **record: object) -> None:
+        """A home kept from an earlier CaramOS, with a look of CaramOS Looks on the screen of this desktop."""
+        self.mint_account()
+        record = {"preset": "win", "variant": "dark", "restore": False, "modules": {"taskbar": {}}, **record}
+        self.home_file(".config/caramos/look/active.json", json.dumps(record))
+        if desktop == "xfce":
+            self.home_file(".config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml",
+                           '<?xml version="1.0"?>\n<channel name="xsettings" version="1.0">\n<property name="Net" '
+                           'type="empty"><property name="ThemeName" type="string" value="caramos-look-b"/></property>\n'
+                           '</channel>\n')
+        else:
+            self.dconf_values(user={**self.user_dconf(),
+                                    "/org/cinnamon/enabled-extensions": "['a@b', 'caramos-look@caramos']"})
+
+    def test_look_on_the_screen_stays(self) -> None:
+        # Its panel, theme and stylesheet belong together: a reset would take away only some of it.
+        for desktop in ("cinnamon", "xfce"):
+            with self.subTest(desktop=desktop):
+                self.look_account(desktop)
+                before = self.settings()["dconf"], tree(self.home / ".config")
+                self.login(desktop)
+                after = tree(self.home / ".config")
+                self.assertEqual(before, (self.user_dconf(), {name: after.get(name) for name in before[1]}))
+                self.assertEqual([], self.resets())
+                self.assertTrue((self.saved / "spices").is_dir())
+                self.assertEqual(f"cinnamon 0\nxfce 0\naccounts {ID}\n", self.stamp())
+                self.assertEqual([], self.ran())
+                # The settings are as old as the home, so the steps bring them up to date.
+                self.login(desktop)
+                self.assertEqual({"cinnamon": ["0003"], "xfce": ["0003", "0004"]}[desktop],
+                                 [name[:4] for name in self.ran()])
+                shutil.rmtree(self.home)
+                self.home.mkdir()
+                self.stamp_path.unlink(missing_ok=True)
+                self.calls.unlink()
+
+    def test_look_and_steps_already_done(self) -> None:
+        self.look_account("cinnamon")
+        self.write_stamp(f"cinnamon 2\naccounts {OTHER_ID}\n")
+        self.login()
+        self.assertEqual(f"cinnamon 2\nxfce 0\naccounts {OTHER_ID}\naccounts {ID}\n", self.stamp())
+
+    def test_look_that_is_not_on_the_screen(self) -> None:
+        record = self.home / ".config/caramos/look/active.json"
+        for name, desktop, change in (
+                ("CaramOS's own look", "cinnamon", {"restore": True}),
+                ("no look", "cinnamon", {"modules": None}),
+                ("reset on Mint", "cinnamon", None),
+                ("another theme since", "xfce", None),
+                ("a look of the other desktop", "xfce", {})):
+            with self.subTest(name):
+                self.look_account("cinnamon" if name != "another theme since" else "xfce", **change or {})
+                if name == "reset on Mint":
+                    self.dconf_values(user={**SHIPPED, **OWN, "/org/cinnamon/enabled-extensions": "['x@y']"})
+                if name == "another theme since":
+                    self.home_file(".config/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml",
+                                   "<channel name='xsettings'/>\n")
+                text = record.read_text(encoding="utf-8")
+                self.login(desktop)
+                self.assertNotIn("/org/cinnamon/enabled-applets", self.user_dconf())
+                self.assertEqual(f"cinnamon 3\nxfce 4\naccounts {ID}\n", self.stamp())
+                self.assertEqual(text, record.read_text(encoding="utf-8"))
+                shutil.rmtree(self.home)
+                self.home.mkdir()
+                self.stamp_path.unlink(missing_ok=True)
 
     def test_both_desktops_stamped(self) -> None:
         for desktop in ("cinnamon", "xfce"):
@@ -801,7 +902,7 @@ class FailureTests(ConvertCase):
         # On purpose again: accounts.json with a new id, and three new tries.
         self.write_accounts(system="converted", ident=OTHER_ID, listed={str(UID): {"user": USER, "mode": "converted"}})
         self.login()
-        self.assertEqual(f"cinnamon 5\nxfce 5\naccounts {OTHER_ID}\n", self.stamp())
+        self.assertEqual(f"cinnamon 5\nxfce 5\naccounts {ID}\naccounts {OTHER_ID}\n", self.stamp())
         self.assertEqual(OWN, self.user_dconf())
 
     def test_given_up_keeps_the_steps_already_done(self) -> None:
@@ -809,7 +910,7 @@ class FailureTests(ConvertCase):
         self.add_step(9)
         self.write_stamp(f"cinnamon 3\naccounts {OTHER_ID}\nconvert {ID} 3\n")
         self.login()
-        self.assertEqual(f"cinnamon 3\nxfce 9\naccounts {ID}\nconvert {ID} 3\n", self.stamp())
+        self.assertEqual(f"cinnamon 3\nxfce 9\naccounts {OTHER_ID}\naccounts {ID}\nconvert {ID} 3\n", self.stamp())
         self.login()
         self.assertEqual(["0009-all-fix.py"], self.ran())
 
@@ -948,7 +1049,7 @@ class LinkTests(ConvertCase):
 class SweepTests(ConvertCase):
     """The runner killed, and the disk full, at every single write of the conversion. The commands are answered in this
     process, and a sync is counted but not made (it matters to a power cut, not to a kill): some hundred logins would take
-    minutes otherwise."""
+    minutes otherwise. The account also has an input method of its own, which Lotus replaces after the resets."""
 
     CALLS = ("open", "write", "mkdir", "replace", "rename", "fsync", "unlink", "rmdir", "symlink")
     WRITES = ("write", "mkdir", "replace", "rename", "fsync", "symlink")
@@ -958,6 +1059,35 @@ class SweepTests(ConvertCase):
         for patch in (mock.patch("subprocess.run", self.answer), mock.patch("os.fsync", lambda descriptor: None)):
             patch.start()
             self.addCleanup(patch.stop)
+
+    def mint_account(self) -> None:
+        super().mint_account()
+        self.home_file(".xinputrc", "run_im ibus\n")
+        self.home_file(".config/fcitx5/profile", FCITX5_PROFILE)
+        self.home_file(".config/autostart/ibus.desktop", "[Desktop Entry]\nExec=ibus-daemon -drx\n")
+
+    def settings(self) -> dict:
+        """Without what a login adds that could not convert: the account goes on with its own input method."""
+        config = {name: entry for name, entry in tree(self.home / ".config").items()
+                  if name.split("/")[0] != "caramos" and os.path.basename(name) not in input_method.FCITX5_ENTRIES}
+        return {"dconf": self.user_dconf(), "config": config,
+                "xinputrc": (self.home / ".xinputrc").read_text(encoding="utf-8")}
+
+    def assert_whole_copy(self) -> None:
+        super().assert_whole_copy()
+        saved = self.saved / "input-method"
+        self.assertEqual(["autostart", "fcitx5", "xinputrc"], sorted(os.listdir(saved)))
+        self.assertEqual("run_im ibus\n", (saved / "xinputrc").read_text(encoding="utf-8"))
+        self.assertEqual(FCITX5_PROFILE, (saved / "fcitx5/profile").read_text(encoding="utf-8"))
+        self.assertEqual(["ibus.desktop"], os.listdir(saved / "autostart"))
+        self.assertEqual("ibus", self.info()["input_method"])
+
+    def assert_converted(self) -> None:
+        super().assert_converted()
+        self.assertEqual(SKEL[".xinputrc"], (self.home / ".xinputrc").read_text(encoding="utf-8"))
+        self.assertEqual(FCITX5_LOTUS, (self.home / ".config/fcitx5/profile").read_text(encoding="utf-8"))
+        self.assertEqual([], os.listdir(self.home / ".config/autostart"))
+        self.assertEqual("caramos\n", (self.home / ".config/caramos/input-method").read_text(encoding="utf-8"))
 
     def answer(self, args: list[str], **_: object) -> subprocess.CompletedProcess:
         out = ""
@@ -1068,6 +1198,9 @@ class SweepTests(ConvertCase):
             "a link": link,
             "a file in the place of a folder": lambda: (
                 shutil.rmtree(self.home / panel / "launcher-3"), self.home_file(panel + "launcher-3", "")),
+            "the input method": lambda: self.home_file(".xinputrc", "run_im uim\n"),
+            "an input method of Fcitx 5": lambda: self.home_file(
+                ".config/fcitx5/profile", FCITX5_PROFILE.replace("unikey", "mozc")),
         }
         fewer = {
             "nothing": lambda: None,
@@ -1075,6 +1208,8 @@ class SweepTests(ConvertCase):
             "a channel less": lambda: (self.home / channels / "xsettings.xml").unlink(),
             "a file less": lambda: (self.home / panel / "launcher-3/1.desktop").unlink(),
             "a folder less": lambda: shutil.rmtree(self.home / ".config/cinnamon/spices"),
+            "Lotus in the profile already": lambda: self.home_file(".config/fcitx5/profile", FCITX5_LOTUS),
+            "CaramOS's own files": lambda: [self.home_file(name, text) for name, text in SKEL.items()],
             "only the database file": lambda: self.home_file(".config/dconf/user", "GVariant and others"),
         }
         first = self.first_try_stopped()

@@ -406,18 +406,25 @@ HOME = {
 
 # The same codes when `detail` says something else than usual.
 CLOCK, UNNAMED, UNREADABLE = "offline-clock", "dpkg-broken-unnamed", "dpkg-broken-unreadable"
+NOT_OUT_YET = "solver-not-out-yet"
+# apt's words while a new release is coming out: its packages are on the PPA, and the caramos-ota that they need is not.
+WAITS_FOR_OTA = re.compile(r"Depends: caramos-ota \(>= ")
 VARIANTS = {
     "vi": {
         CLOCK: "Ngày giờ trên máy đang bị chậm nên chưa đọc được kho phần mềm. Bạn chỉnh lại ngày giờ rồi {again}.",
         UNNAMED: "Lần cài phần mềm trước còn dở. Bạn chạy dòng lệnh dưới đây rồi {again}.",
         UNREADABLE: "Danh sách phần mềm của máy đang bị lỗi, dpkg không đọc được. Lời báo của dpkg nằm trong phần Chi "
                     "tiết.",
+        NOT_OUT_YET: "CaramOS đang ra bản mới nên kho phần mềm chưa có đủ gói. Máy chưa bị đổi gì. Bạn đợi vài tiếng rồi "
+                     "{again}.",
     },
     "en": {
         CLOCK: "The date and time of this computer are behind, so the software repositories cannot be read. Set them "
                "right, then {again}.",
         UNNAMED: "An earlier install did not finish. Run the line below, then {again}.",
         UNREADABLE: "The list of installed software is damaged and dpkg cannot read it. Its own words are under Details.",
+        NOT_OUT_YET: "A new version of CaramOS is being published right now, and some of its packages are not there yet. "
+                     "Nothing on this computer has changed. Wait a few hours, then {again}.",
     },
 }
 
@@ -643,6 +650,8 @@ def _variant(code: str, detail: str) -> str:
             return UNNAMED
         if not all(PACKAGE.fullmatch(name) for name in detail.split()):
             return UNREADABLE
+    if code == "solver" and WAITS_FOR_OTA.search(detail):
+        return NOT_OUT_YET
     return ""
 
 

@@ -431,6 +431,13 @@ test_date_pill (void)
   g_free (text);
   g_date_time_unref (now);
 
+  /* Past the lunar table: the date alone. */
+  now = g_date_time_new_local (2300, 1, 1, 12, 0, 0);
+  text = cc_look_date_pill_markup (now, "vi", FALSE);
+  g_assert_cmpstr (text, ==, "1/1");
+  g_free (text);
+  g_date_time_unref (now);
+
   /* No leading zeros; mùng 1 and rằm are orange. */
   for (int day = 1; day <= 31; day++)
     {

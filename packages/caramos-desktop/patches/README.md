@@ -2,6 +2,8 @@
 
 One patch per file: `<name>/<major.minor of the package>/<file name>.patch`, a diff from the package's own file to
 CaramOS's. `<file name>.1x-<id>.patch` is a diff from the same file to an older form that CaramOS 1.x left on machines.
+`<file name>.1x-blocks` is for older forms of which nobody needs the text: it lists the SHA-256 of the lines that CaramOS
+had marked in the file, and the rest of the file is the package's own (`lib/patches.sh`, `caramos_patches_unblock`).
 `tests/data/mint-22.3/index.tsv` and, for the Xfce edition, `tests/data/noble-xfce/index.tsv` list the files, and
 `tests/data/forms-1.x/index.tsv` the older forms.
 

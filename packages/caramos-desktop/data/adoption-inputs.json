@@ -1,5 +1,5 @@
 {"schema": 1,
- "seeds_sha256": "31464a956910cca5e7caa23a2af8b985a84736ac3caa4d06e7656f974b419b77",
+ "seeds_sha256": "13ef046c9cad5ad2ac205572849277df135f0cd8988ac0bcf4fe1f5f2e25ce0e",
  "seeds": [
   {"release": "1.5.4", "edition": "cinnamon", "iso_bytes": 2991894528, "source": "local"},
   {"release": "1.5.4", "edition": "xfce", "iso_bytes": 2874454016, "source": "local"},
@@ -106,7 +106,7 @@
   "20261119100200_lighten_xfce_session": "ce21dc561d6c2002fe82182ec59fbd18e8efa0309e8a15c70145772c78588fe1",
   "20261120100000_clipboard_history": "2ceedeee9d73e190fe4efe153fa55a043589a9d47397523d8cbfea3253cdcde7",
   "20261120100100_taskbar_alignment": "1a833f47083f96f120fc865cf23d82ae93d42101b9d51d49bf633312362f2d90",
-  "20261120100200_lunar_calendar": "d4726322d9901996ed331e2586d6c1bbced7d29b729db3a510279786a6351f21",
+  "20261120100200_lunar_calendar": "59c75db0ba5eb2ac33865489129563f9d66d2e22def03232a1a511244c8aceb8",
   "20261120100300_external_monitor_brightness": "2e85d37c220922d3fe74bfde612d980302662453ee8810cc2bdfc53879a39a31",
   "20261120100400_xfce_lunar_clock": "a9036b3a11046e81e91d950410c004dfc8bea24ef959175de5bfadd3c2c54a7b",
   "20261120100500_xfce_round_menus": "75ac1037c64566ce3666fc04a2aea889cf9a1f015effc6929b3966715bf599f4",

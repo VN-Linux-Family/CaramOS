@@ -136,7 +136,8 @@ RECORDING_LIB = {
 
 class ComposeTests(SourceCase):
     def test_two_areas_joined_in_order(self) -> None:
-        patches = {"one/6.6/a.js.patch": "x\n", "two/6.6/b.js.patch": "y\n"}
+        patches = {"one/6.6/a.js.patch": "x\n", "two/6.6/b.js.patch": "y\n",
+                   "two/6.6/b.js.1x-blocks": f"{'0' * 64}  red\n"}
         areas = {
             "20-a.patches": "# the first area\none /usr/share/x/a.js owner-a\n",
             "30-b.patches": "\ntwo /usr/share/x/b.js owner-b local:.distrib\n",
@@ -149,6 +150,7 @@ class ComposeTests(SourceCase):
         )
         self.assertEqual((folder / "one/6.6/a.js.patch").read_text(encoding="utf-8"), "x\n")
         self.assertEqual((folder / "two/6.6/b.js.patch").read_text(encoding="utf-8"), "y\n")
+        self.assertEqual((folder / "two/6.6/b.js.1x-blocks").read_text(encoding="utf-8"), f"{'0' * 64}  red\n")
 
         areas["30-b.patches"] = "two /usr/share/x/b.js\n"
         with self.assertRaises(maintscripts.MaintscriptError) as caught:
@@ -700,7 +702,19 @@ class BadLinesTests(SourceCase):
                 {"20-a.patches": "clock /usr/x/b.js owner\n"},
                 ok,
                 f"{d}/20-a.patches:1: ",
-                ("patches/clock/6.6/c.js.patch", "<file name of the target>.1x-<id>.patch"),
+                ("patches/clock/6.6/c.js.patch", "<file name of the target>.1x-<id>.patch", "1x-blocks"),
+            ),
+            "checksums of no target": (
+                {"20-a.patches": "clock /usr/x/b.js owner\n"},
+                {"clock/6.6/b.js.patch": "x\n", "clock/6.6/c.js.1x-blocks": f"{'0' * 64}  x\n"},
+                f"{d}/20-a.patches:1: ",
+                ("patches/clock/6.6/c.js.1x-blocks",),
+            ),
+            "a checksum list with something else in it": (
+                {"20-a.patches": "clock /usr/x/b.js owner\n"},
+                {"clock/6.6/b.js.patch": "x\n", "clock/6.6/b.js.1x-blocks": f"# x\n{'0' * 64}  x\nabc  y\n"},
+                "patches/clock/6.6/b.js.1x-blocks:3: ",
+                ("<sha256, 64 lower-case digits>", "abc  y"),
             ),
             "group with two targets of one file name": (
                 {"20-a.patches": "clock /usr/x/b.js owner\nclock /usr/y/b.js owner\n"},

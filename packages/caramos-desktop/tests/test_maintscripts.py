@@ -1100,6 +1100,7 @@ class PayloadTests(SourceCase):
             "30-defaults always": 2, "30-greeter always": 1, "35-input-method always": 1, "35-input-method unnamed": 2,
             "40-cinnamon-session cinnamon": 11, "40-cinnamon-session no-cinnamon": 3, "40-system always": 2,
             "40-xfce-defaults xfce": 27, "50-menu always": 32, "50-menu unnamed": 2,
+            "60-live-session always": 4,
         })
         autostart = "/etc/xdg/xdg-cinnamon/autostart"
         self.assertEqual(sorted(path for path, value in words.items() if value.endswith(" no-cinnamon")), [

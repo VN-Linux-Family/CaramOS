@@ -40,6 +40,7 @@ on:
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/rollout.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/stopping.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/unfinished.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/handover_step.py
   push:
     branches: [main, caramos-1.7-packages]
     paths:
@@ -73,6 +74,7 @@ on:
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/rollout.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/stopping.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/unfinished.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/handover_step.py
   workflow_dispatch:
 
 permissions:

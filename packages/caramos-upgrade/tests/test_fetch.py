@@ -3,6 +3,7 @@ computer outside the folder of the view stays as it was, and nothing comes twice
 
 from __future__ import annotations
 
+import fcntl
 import os
 import shutil
 import tempfile
@@ -66,6 +67,14 @@ class FetchTests(FetchCase):
         self.assertEqual([done for done, _ in self.said], sorted(done for done, _ in self.said))
         self.assertEqual(self.fetch(), fetch.End())
         self.assertEqual(self.came(), [])
+
+    def test_another_program_may_install_meanwhile(self) -> None:
+        """Half an hour of download: nobody else's apt has to wait for it, and it waits for nobody's."""
+        with (self.machine.root / "var/lib/dpkg/lock-frontend").open("r+") as frontend, \
+                (self.machine.root / "var/lib/dpkg/lock").open("r+") as lock:
+            fcntl.lockf(frontend, fcntl.LOCK_EX)
+            fcntl.lockf(lock, fcntl.LOCK_EX)
+            self.assertEqual(self.fetch(), fetch.End())
 
     def test_the_plan_is_the_same_afterwards(self) -> None:
         """The marks of apt too: nothing that came by itself counts as wanted by the person."""

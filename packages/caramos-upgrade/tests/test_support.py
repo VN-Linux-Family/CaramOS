@@ -49,9 +49,10 @@ class SupportTests(unittest.TestCase):
 
     def test_after_mints_own_tool(self) -> None:
         """Begun, or done; the names of the release still say noble then. CaramOS 2.x is no such computer."""
-        mark = self.machine.write("/var/lib/linuxmint/mintupgrade-adrien.started", "")
-        self.assertEqual(self.ask()[0], "byhand")
-        mark.unlink()
+        for word in ("started", "done"):
+            mark = self.machine.write(f"/var/lib/linuxmint/mintupgrade-adrien.{word}", "")
+            self.assertEqual(self.ask()[0], "byhand")
+            mark.unlink()
         self.assertEqual(self.ask()[0], "")
         self.machine.write("/var/lib/linuxmint/mintupgrade-zena.done", "")
         self.assertEqual(self.ask()[0], "")

@@ -7,6 +7,7 @@ import fcntl
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -15,7 +16,7 @@ from unittest import mock
 from caramos17 import FOREIGN, MINT, NEW_BASE, NEW_LOTUS, PPA, UBUNTU, Caramos17, Repository
 
 from caramos_convert.checks import MIB
-from caramos_convert.view import ViewError
+from caramos_convert.view import Simulation, ViewError
 from caramos_upgrade import checks
 
 GIB = 1024 * MIB
@@ -79,6 +80,9 @@ class ComputerTests(CheckCase):
         self.assertEqual(self.found(), [("cgroup1", word)])
         grub.write_text('GRUB_CMDLINE_LINUX="systemd.unified_cgroup_hierarchy=1"\n', encoding="utf-8")
         self.assertEqual(self.found(), [])
+        more = self.machine.write("/etc/default/grub.d/50-lab.cfg", f'GRUB_CMDLINE_LINUX="$GRUB_CMDLINE_LINUX {word}"\n')
+        self.assertEqual(self.found(), [("cgroup1", word)])
+        more.unlink()
         self.machine.write("/proc/cmdline", f"root=/dev/sda1 {word} quiet\n")
         self.assertEqual(self.found(), [("cgroup1", word)])
 
@@ -175,6 +179,13 @@ class SourceTests(CheckCase):
         found = checks.examine(self.machine.view(), "cinnamon")
         self.assertEqual([(one.code, one.detail) for one in found.problems], [("offline", "")])
 
+    def test_the_clock_is_behind(self) -> None:
+        self.machine.publish()
+        for path in self.machine.net.rglob("Release"):
+            path.write_text(path.read_text(encoding="utf-8").replace("Dec 2026", "Dec 2199"), encoding="utf-8")
+        found = checks.examine(self.machine.view(), "cinnamon")
+        self.assertEqual([(one.code, one.detail) for one in found.problems], [("offline", "clock")])
+
     def test_apt_fails_without_naming_a_source(self) -> None:
         """Another apt has the lists: nothing was read, and that is no yes."""
         self.machine.installed("linux-generic", "6.8")
@@ -203,6 +214,31 @@ class SourceTests(CheckCase):
         self.assertEqual([(one.code, one.detail) for one in result.problems], [("foreign-src", FOREIGN)])
         self.assertEqual(result.off, [FOREIGN])
         self.assertTrue(result.simulation.upgrades)
+        # Not only without its lists: the download and the upgrade read the same sources.
+        self.assertNotIn(FOREIGN, self.machine.view().addresses())
+        self.assertIn(UBUNTU, self.machine.view().addresses())
+
+    def mirror(self, *suites: str) -> str:
+        """Ubuntu's packages come from another server, as the person has chosen it in Mint's program."""
+        self.machine.publish()
+        uri, there = "https://mirror.example.vn/ubuntu", self.machine.net / "mirror.example.vn/ubuntu"
+        for suite in suites:
+            shutil.copytree(self.machine.net / UBUNTU.partition("://")[2] / "dists" / suite, there / "dists" / suite)
+        self.machine.source("official-package-repositories.list",
+                            f"deb [trusted=yes] {MINT} zena main\n\ndeb [trusted=yes] {uri} noble main\n")
+        return uri
+
+    def test_a_mirror_without_the_new_release(self) -> None:
+        """Not a source of the person's that the upgrade could do without."""
+        uri = self.mirror("noble")
+        self.assertEqual(self.found(), [("source", uri)])
+
+    def test_dropped_by_ubuntu_on_a_mirror(self) -> None:
+        self.machine.repositories[UBUNTU].add("old-tool")
+        self.machine.installed("old-tool")
+        self.mirror("noble", "resolute")
+        self.machine.read_own_lists()
+        self.assertEqual(self.found(), [])
 
     def test_the_old_release_in_the_address(self) -> None:
         for name, suite in (("24.04/prod", "noble"), ("xUbuntu_24.04", "stable")):
@@ -303,13 +339,48 @@ class PackageTests(CheckCase):
         self.assertEqual(code, "solver")
         self.assertIn("nowhere", words)
 
-    def test_removes(self) -> None:
-        """A package of the person's own, in the way of a new one."""
+    def test_what_apt_says_of_the_coreutils_and_sudo(self) -> None:
+        """Only the real repositories bring apt to these words: the list of changes is whole all the same."""
+        view = self.machine.view()
+        view.point_at_target()
+        view.update()
+        names, _ = view.wanted("cinnamon")
+        plan, real = view.plan(names), view._apt
+        for words, good in (("E: Conf Broken coreutils-from-uutils:amd64\nE: Conf Broken sudo-common:amd64\n", True),
+                            ("E: Conf Broken sudo-common\nE: Conf Broken cinnamon:amd64\n", False), ("", False)):
+            def apt(*args: str, said: str = words) -> subprocess.CompletedProcess:
+                done = real(*args)
+                return subprocess.CompletedProcess(done.args, 100, done.stdout, said) if "-s" in args else done
+            with self.subTest(words=words), mock.patch.object(view, "_apt", apt):
+                again = view.plan(names)
+                self.assertEqual((bool(again.error), again.upgrades), (not good, plan.upgrades if good else ()))
+
+    def test_an_update_for_a_part_of_the_computers(self) -> None:
+        self.machine.write("/etc/apt/apt.conf.d/98phased", 'APT::Machine-ID "0123456789abcdef0123456789abcdef";\n')
+        self.machine.installed("tool")
+        self.machine.new[UBUNTU].add("tool", "2", fields="Phased-Update-Percentage: 0\n")
+        self.assertIn("tool", self.examine().simulation.upgrades)
+
+    def test_nothing_in_the_cache_of_the_computers_own_apt(self) -> None:
         self.machine.installed("from-a-file")
-        self.machine.new[MINT].add("cinnamon", "28", fields="Conflicts: from-a-file\n")
         self.machine.publish()
         self.machine.read_own_lists()
-        self.assertEqual(self.found(), [("local-pkg", "from-a-file"), ("removes", "from-a-file")])
+        place = self.machine.root / "var/cache/apt"
+        for path in place.glob("*.bin"):
+            path.unlink()
+        before = sorted(place.rglob("*"))
+        self.assertEqual(self.found(), [("local-pkg", "from-a-file")])
+        self.assertEqual(sorted(place.rglob("*")), before)
+
+    def test_removes(self) -> None:
+        """A package of the person's own, in the way of a new one."""
+        for name in ("from-a-file", "libfrom-a-file"):
+            self.machine.installed(name)
+        self.machine.new[MINT].add("cinnamon", "28", fields="Conflicts: from-a-file, libfrom-a-file\n")
+        self.machine.publish()
+        self.machine.read_own_lists()
+        [(local, _), (code, names)] = self.found()
+        self.assertEqual((local, code, set(names.split())), ("local-pkg", "removes", {"from-a-file", "libfrom-a-file"}))
 
     def test_removes_what_the_person_has_chosen(self) -> None:
         """Mint and Ubuntu have it, in a version that does not fit. What came with something else goes without a word, and so
@@ -339,13 +410,15 @@ class PackageTests(CheckCase):
     def test_ours_and_mint_s_have_to_stay(self) -> None:
         self.machine.installed("caramos-ky-so")
         self.machine.installed("nemo")
-        for name in ("caramos-ky-so", "nemo"):
+        self.machine.installed("grub2-common")
+        ours = ("caramos-ky-so", "nemo", "grub2-common")
+        for name in ours:
             self.machine.new[PPA].add(name, "2")
         self.machine.write("/var/lib/apt/extended_states", "".join(
-            f"Package: {name}\nArchitecture: amd64\nAuto-Installed: 1\n\n" for name in ("caramos-ky-so", "nemo")))
-        self.machine.new[MINT].add("cinnamon", "28", fields="Conflicts: caramos-ky-so, nemo\n")
+            f"Package: {name}\nArchitecture: amd64\nAuto-Installed: 1\n\n" for name in ours))
+        self.machine.new[MINT].add("cinnamon", "28", fields=f"Conflicts: {', '.join(ours)}\n")
         [(code, names)] = self.found()
-        self.assertEqual((code, set(names.split())), ("removes", {"caramos-ky-so", "nemo"}))
+        self.assertEqual((code, set(names.split())), ("removes", set(ours)))
 
     def test_the_input_method_is_pinned(self) -> None:
         """No hold of dpkg's, and apt says nothing: fcitx5 stays, and the new Lotus with it."""
@@ -478,6 +551,21 @@ class RoomTests(CheckCase):
             self.assertEqual([code for code, _ in self.found()], ["disk"])
             self.machine.write("/timeshift/snapshots/2026-12-01_10-00-01/info.json", "{}")
             self.assertEqual(self.found(), [])
+
+    def test_what_needs_room(self) -> None:
+        plan = Simulation(download_bytes=3 * GIB, disk_bytes=2 * GIB)
+        boot = (16 + 2 * 175) * MIB
+        every = {"root": 1, "usr": 2, "var": 3, "boot": 4}
+        for rehearsal, copy, var in ((5 * GIB, 0, 8 * GIB), (GIB, 7 * GIB, 10 * GIB)):
+            for free, expected in ((0, [("/", checks.SPARE, 0), ("/usr", 2 * GIB, 0), ("/var", var, 0), ("/boot", boot, 0)]),
+                                   (10**12, [])):
+                with self.subTest(copy=copy, free=free), mock.patch.object(
+                        checks.base, "_file_system", lambda path, free=free: (every[path.name], free)):
+                    self.assertEqual(checks._too_full(self.machine.root, plan, rehearsal, copy), expected)
+        # On one disk: the greater of the two, and not their sum.
+        self.disks(0)
+        self.assertEqual(checks._too_full(self.machine.root, plan, 20 * GIB, 0), [("/", checks.SPARE + 23 * GIB, 0)])
+        self.assertEqual(checks._too_full(self.machine.root, plan, GIB, 7 * GIB), [("/", checks.SPARE + 12 * GIB + boot, 0)])
 
     def test_boot(self) -> None:
         self.disks(10**12, boot=300 * MIB)

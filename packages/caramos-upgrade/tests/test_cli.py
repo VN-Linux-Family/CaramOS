@@ -92,8 +92,19 @@ class CliTests(unittest.TestCase):
         lock = self.machine.root / cli.LOCK
         lock.parent.mkdir(parents=True, exist_ok=True)
         with lock.open("w") as other:
-            fcntl.flock(other, fcntl.LOCK_EX)
-            self.assertEqual(self.machine.check()[0], cli.RUNNING)
+            # A shared one too: two of this program would be in one folder.
+            for kind in (fcntl.LOCK_EX, fcntl.LOCK_SH):
+                fcntl.flock(other, kind)
+                self.assertEqual(self.machine.check()[0], cli.RUNNING)
+
+    def test_a_link_in_the_place_of_the_lock(self) -> None:
+        target = self.machine.write("/home/lan/letter", "Dear")
+        lock = self.machine.root / cli.LOCK
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.symlink_to(target)
+        with self.assertRaises(OSError):
+            self.machine.check()
+        self.assertEqual(target.read_text(encoding="utf-8"), "Dear")
 
     def test_another_program_installs(self) -> None:
         with mock.patch.object(cli, "busy", return_value=True):

@@ -3,8 +3,9 @@ Comment: The pictures of the installer's slides (Ubiquity), which the ISO build 
  config/includes.chroot/usr/share/ubiquity-slideshow/slides/: the paths below are relative to that folder. The
  Vietnamese slides and the English ones in en/ (since 1.6.0) show the same pictures. Every picture there has a stanza of
  its own (packages/caramos-desktop/tests/test_pictures.py), and tools/unconfirmed_copyright.py reads this file: a
- picture whose source is "unconfirmed" stops every release. caramos-ota ships the same pictures in
- usr/share/caramos-ota/slideshow/slides/ and records them in its debian/copyright.
+ picture whose source is "unconfirmed" stops a release unless tools/unconfirmed_accepted.tsv names it.
+ caramos-ota ships the same pictures in usr/share/caramos-ota/slideshow/slides/ and records them in its
+ debian/copyright.
  .
  The slides name the apps and the sites of other companies (Facebook, Zalo, GitHub, Google Chrome, ONLYOFFICE, WPS
  Office) in plain text only. Their logos, which nobody had recorded a source or licence for, were taken out of the
@@ -32,8 +33,8 @@ License: unconfirmed
  a generative model of Google. Who made it for CaramOS, and under which licence it may be shared, is not written
  down. bg.png was first committed on 2026-06-26 by MrD, in commit 35d3a2b8.
  .
- tools/unconfirmed_copyright.py stops every release while a stanza says "unconfirmed". Once the source is known,
- its holder and licence replace both lines above, and this text goes.
+ The project releases this picture as it is until it is replaced (tools/unconfirmed_accepted.tsv, 23/12/2026). Once the
+ source is known, its holder and licence replace both lines above, and this text goes.
 
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify it under

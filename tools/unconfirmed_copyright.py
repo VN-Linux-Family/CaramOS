@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
-"""Stop a release while the source of a picture is not confirmed (TC-PKG-14).
+"""Stop a release while the source of a picture is neither confirmed nor accepted as unknown (TC-PKG-14).
 
   tools/unconfirmed_copyright.py [FILE...]
 
 Reads DEP-5 copyright files and prints one line `<copyright file>: <path>: source not confirmed` for every path that a
 `Files:` stanza names when its licence is `unconfirmed`, or its holder is or is another word for "nobody knows"
 (UNKNOWN_HOLDER_RE), also when one field names several paths.
+
+tools/unconfirmed_accepted.tsv lists the pictures that the owner of the project releases without a source until they are
+replaced, one `<copyright file><TAB><path>` per line, exact names only. They are printed first, as
+`<copyright file>: <path>: source not confirmed, accepted until it is replaced`, and do not stop a release; every other
+path does. A line whose path is not reported any more (the picture was replaced, renamed or got a source) is an error
+that names the line to delete, so that no line waits for a later picture of that name; with FILE arguments, which are
+only a part of the files, that is not checked.
 
 It fails closed: a stanza passes only when every licence name in it is one of KNOWN_LICENCES, the free licences the
 repository's copyright files use. A name that is not in the list (a typo of `unconfirmed`, `unknown`, `GPL-3+/x`, a
@@ -21,10 +28,11 @@ assets/grub/copyright (the USB boot menu) and config/copyright (the installer's 
 (OTHER_REPOSITORIES): the App Center has a repository and releases of its own, and the answer may not depend on
 whether somebody has checked it out, as the ISO build of a tag does.
 
-Exit status: 0 when no path is reported; 1 when one is; 2 when a file is missing or cannot be read, when a
-copyright.d has no stanza file, or when a file is not DEP-5 text this tool can vouch for (see above; also a line that
-is no field, a field twice in one paragraph, a `Files:` stanza without paths, holder or licence name). It never takes
-"I could not read it" for "nothing to report". Errors win over reports.
+Exit status: 0 when no path is reported, or only accepted ones; 1 when another one is; 2 when a file or the list is
+missing or cannot be read, when the list is malformed or has a line that is not needed any more, when a copyright.d has
+no stanza file, or when a file is not DEP-5 text this tool can vouch for (see above; also a line that is no field, a
+field twice in one paragraph, a `Files:` stanza without paths, holder or licence name). It never takes "I could not read
+it" for "nothing to report". Errors win over reports.
 
 Where it runs (docs/release-process.md, 1.7.x): first in `make -C packages/caramos-ota check-release` (step 3, and in
 `make release` and `make docker-release`), in build.yml before the ISO of a tag is built (step 8), in
@@ -41,6 +49,7 @@ import unicodedata
 from pathlib import Path
 
 TOP = Path(__file__).resolve().parents[1]
+ACCEPTED = "tools/unconfirmed_accepted.tsv"
 OTHER_REPOSITORIES = ("caramos-app-center",)
 # The names tools/maintscripts.py appends to the packages' copyright files (debian/copyright.d/README).
 STANZA_FILE_RE = re.compile(r"[0-9]{2}-[a-z0-9-]+")
@@ -61,6 +70,7 @@ OPERATORS = ("and", "or")
 # confirmed whether that is ...)" names a holder.
 UNKNOWN_HOLDER_RE = re.compile(r"unconfirm|^[\d\s,-]*(?:(?:not confirmed|unknown|todo|tbd|fixme|nobody)\b|\?)",
                                re.IGNORECASE)
+ACCEPTED_NAME_RE = re.compile(r"[^\s*?]+")
 LICENCE_WORD_RE = re.compile(r"[^\s(),]+")
 # The fields of each kind of paragraph (copyright-format 1.0).
 HEADER_FIELDS = {"format", "upstream-name", "upstream-contact", "source", "disclaimer", "comment", "license",
@@ -199,37 +209,78 @@ def unconfirmed(text: str) -> list[str]:
     return found
 
 
+def accepted_pictures() -> dict[tuple[str, str], int]:
+    """(copyright file, path) of each picture on the list ACCEPTED, with the number of its line."""
+    try:
+        text = (TOP / ACCEPTED).read_bytes().decode("utf-8")
+    except FileNotFoundError:
+        raise CopyrightError(f"{ACCEPTED}: missing") from None
+    except (OSError, UnicodeDecodeError) as error:
+        raise CopyrightError(f"{ACCEPTED}: {error}") from None
+    found: dict[tuple[str, str], int] = {}
+    # Not splitlines(): a carriage return belongs to the name before it, and is refused there.
+    for number, line in enumerate(text.removesuffix("\n").split("\n"), 1):
+        if line.startswith("#"):
+            continue
+        fields = line.split("\t")
+        if len(fields) != 2 or not all(ACCEPTED_NAME_RE.fullmatch(field) for field in fields):
+            raise CopyrightError(f"{ACCEPTED}: line {number}: not <copyright file><TAB><path>, two exact names without "
+                                 f"spaces, * or ?: {line!r}")
+        entry = (fields[0], fields[1])
+        if entry in found:
+            raise CopyrightError(f"{ACCEPTED}: line {number}: the same picture as line {found[entry]}")
+        found[entry] = number
+    return found
+
+
+def name_in_repository(path: Path) -> str:
+    """The name the list has for a FILE argument, "" for a file outside the repository."""
+    path = path.resolve()
+    return path.relative_to(TOP).as_posix() if path.is_relative_to(TOP) else ""
+
+
 def main(argv: list[str]) -> int:
     errors: list[str] = []
     reports: list[str] = []
-    if argv:
-        files = [(Path(name), name) for name in argv]
-    else:
-        try:
-            files = default_files()
-        except (CopyrightError, OSError) as error:
-            print(f"Error: {error}", file=sys.stderr)
-            return 2
+    taken: list[str] = []
+    try:
+        accepted = accepted_pictures()
+        files = [(Path(name), name) for name in argv] if argv else default_files()
+    except (CopyrightError, OSError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 2
+    needless = dict(accepted)
     for path, name in files:
         try:
             text = path.read_bytes().decode("utf-8")
-            reports += [f"{name}: {entry}: source not confirmed" for entry in unconfirmed(text)]
+            listed = name_in_repository(path) if argv else name
+            for entry in unconfirmed(text):
+                if (listed, entry) in accepted:
+                    needless.pop((listed, entry), None)
+                    taken.append(f"{name}: {entry}: source not confirmed, accepted until it is replaced")
+                else:
+                    reports.append(f"{name}: {entry}: source not confirmed")
         except FileNotFoundError:
             errors.append(f"{name}: missing")
         except UnicodeDecodeError as error:
             errors.append(f"{name}: not UTF-8 ({error.reason} at byte {error.start})")
         except (CopyrightError, OSError) as error:
             errors.append(f"{name}: {error}")
-    for line in reports:
+    # Only when every default file was read is a line without a report known to be needless.
+    if not argv and not errors:
+        errors += [f"{ACCEPTED}: line {number}: {name}: {entry} is not reported as unconfirmed any more: "
+                   "delete this line" for (name, entry), number in needless.items()]
+    for line in taken + reports:
         print(line)
     for line in errors:
         print(f"Error: {line}", file=sys.stderr)
     if errors:
-        print("Error: the copyright of what CaramOS releases cannot be checked: no release", file=sys.stderr)
+        print("Error: the copyright of what CaramOS releases cannot be vouched for: no release until the errors above "
+              "are fixed", file=sys.stderr)
         return 2
     if reports:
         print(f"Error: {len(reports)} pictures or files have no confirmed source: no release until the owner names "
-              "their source and licence in the files above", file=sys.stderr)
+              f"their source and licence in the files above, or accepts them by name in {ACCEPTED}", file=sys.stderr)
         return 1
     return 0
 

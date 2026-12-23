@@ -3,14 +3,15 @@
 
 The proof for a change of the source tree that no computer may notice: build the package before and after, then
 
-  same_deb.py OLD.deb NEW.deb [--allow PATH]...      everything is equal, apart from the paths named
+  same_deb.py OLD.deb NEW.deb [--allow PATH]...      everything is equal, apart from the content of the files named
   same_deb.py --union OLD.deb NEW1.deb NEW2.deb ...  one package was split: the new ones together equal the old one
 
 Compared are each path with its type, mode, owner, link target and the sha256 of its content, the control fields, the
 conffiles, the triggers and the maintainer scripts. With --union the files, the conffiles and the triggers of the new
 packages are taken together, and a file in two of them is a difference; the fields and the scripts of each package are
-printed for the reader and do not count. Never compared: times, the compression, and md5sums, which repeats the files.
-Nothing is unpacked to the disk.
+printed for the reader and do not count. --added PATH names a path that only the new packages have. A path that is gone,
+or has another type, mode, owner or link target, is always a difference. Never compared: times, the compression, and
+md5sums, which repeats the files. Nothing is unpacked to the disk.
 
 Python 3.12, standard library only; needs dpkg-deb. Exit 0 the same, 1 different, 2 a package that cannot be read or a
 bad argument.
@@ -123,10 +124,11 @@ def read(deb: Path) -> Package:
     return package
 
 
-def _entry_difference(old: dict[str, str], new: dict[str, str]) -> str:
-    """What differs between two entries, '' for nothing. Another type explains the rest."""
+def _entry_difference(old: dict[str, str], new: dict[str, str], but: str = "") -> str:
+    """What differs between two entries apart from the key `but`, '' for nothing. Another type explains the rest."""
     keys = ["type"] if old.get("type") != new.get("type") else [*old, *(key for key in new if key not in old)]
-    return ", ".join(f"{key} {old.get(key)} -> {new.get(key)}" for key in keys if old.get(key) != new.get(key))
+    return ", ".join(f"{key} {old.get(key)} -> {new.get(key)}" for key in keys
+                     if key != but and old.get(key) != new.get(key))
 
 
 def _table_differences(old: dict[str, dict[str, str]], new: dict[str, dict[str, str]]) -> dict[str, str]:
@@ -160,24 +162,31 @@ def _together(packages: list[Package]) -> tuple[dict[str, dict[str, str]], list[
     return files, problems
 
 
-def compare_packages(old: list[Package], new: list[Package], allow: frozenset[str] = frozenset()) -> list[str]:
+def compare_packages(old: list[Package], new: list[Package], allow: frozenset[str] = frozenset(),
+                     added: frozenset[str] = frozenset()) -> list[str]:
     """compare() for packages that are read already."""
-    allowed = {_path(name) for name in allow}
+    allowed, expected = ({_path(name) for name in names} for names in (allow, added))
     old_files, problems = _together(old)
     new_files, more = _together(new)
     if unknown := sorted(allowed - old_files.keys() - new_files.keys()):
         raise ValueError(f"allowed, but in none of the packages: {', '.join(unknown)}")
+    if wrong := sorted(expected - (new_files.keys() - old_files.keys())):
+        raise ValueError(f"added, but not a path that only the new side has: {', '.join(wrong)}")
     problems += more
     files = _table_differences(old_files, new_files)
-    problems += [f"{name}: {difference}" for name, difference in files.items() if name not in allowed]
+    for name, difference in files.items():
+        if name in allowed and name in old_files and name in new_files:
+            difference = _entry_difference(old_files[name], new_files[name], but="content")
+        if difference and name not in expected:
+            problems.append(f"{name}: {difference}")
     for kind in LISTS:
         before = frozenset().union(*(package.lists.get(kind, frozenset()) for package in old))
         after = frozenset().union(*(package.lists.get(kind, frozenset()) for package in new))
         problems += [f"{kind}: only in the old: {line}" for line in sorted(before - after)]
         problems += [f"{kind}: only in the new: {line}" for line in sorted(after - before)]
     if len(old) == len(new) == 1:
-        # dpkg-deb counts Installed-Size from the files, so an allowed difference may change it.
-        derived = {"Installed-Size"} if allowed & files.keys() else set()
+        # dpkg-deb counts Installed-Size from the files, so a difference that is excused may change it.
+        derived = {"Installed-Size"} if (allowed | expected) & files.keys() else set()
         before, after = old[0].fields, new[0].fields
         for name in sorted(before.keys() | after.keys()):
             if name not in derived and before.get(name) != after.get(name):
@@ -187,12 +196,15 @@ def compare_packages(old: list[Package], new: list[Package], allow: frozenset[st
     return problems
 
 
-def compare(old: list[Path], new: list[Path], allow: frozenset[str] = frozenset()) -> list[str]:
-    """One line for each difference between the old and the new packages, apart from the paths in `allow`.
+def compare(old: list[Path], new: list[Path], allow: frozenset[str] = frozenset(),
+            added: frozenset[str] = frozenset()) -> list[str]:
+    """One line for each difference between the old and the new packages, apart from the content of the files in `allow`
+    and the paths in `added`, which only the new packages have.
 
     One package on each side is compared whole; with more, the files, conffiles and triggers of a side count together.
-    Raises ValueError for a package that cannot be read and for an allowed path that no package has."""
-    return compare_packages([read(deb) for deb in old], [read(deb) for deb in new], allow)
+    Raises ValueError for a package that cannot be read, for an allowed path that no package has, and for an added one
+    that is not new."""
+    return compare_packages([read(deb) for deb in old], [read(deb) for deb in new], allow, added)
 
 
 def describe(package: Package) -> str:
@@ -207,13 +219,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("old", type=Path, metavar="OLD.deb")
     parser.add_argument("new", type=Path, nargs="+", metavar="NEW.deb")
     parser.add_argument("--union", action="store_true", help="the new packages together against the old one")
-    parser.add_argument("--allow", action="append", default=[], metavar="PATH", help="a path that may differ")
+    parser.add_argument("--allow", action="append", default=[], metavar="PATH", help="a file whose content may differ")
+    parser.add_argument("--added", action="append", default=[], metavar="PATH", help="a path only the new side has")
     args = parser.parse_args(argv)
     if args.union != (len(args.new) > 1):
         parser.error("--union takes two new packages or more, without it there is one")
     try:
         old, new = [read(args.old)], [read(deb) for deb in args.new]
-        problems = compare_packages(old, new, frozenset(args.allow))
+        problems = compare_packages(old, new, frozenset(args.allow), frozenset(args.added))
     except (ValueError, OSError) as error:
         print(f"same_deb: {error}", file=sys.stderr)
         return 2

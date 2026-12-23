@@ -303,22 +303,24 @@ The proof for a change of the source tree that no computer may notice: build the
 same changelog, and compare.
 
 ```bash
-python3 -I tools/build/same_deb.py OLD.deb NEW.deb [--allow PATH]...
-python3 -I tools/build/same_deb.py --union OLD.deb NEW1.deb NEW2.deb ... [--allow PATH]...
+python3 -I tools/build/same_deb.py OLD.deb NEW.deb [--allow PATH]... [--added PATH]...
+python3 -I tools/build/same_deb.py --union OLD.deb NEW1.deb NEW2.deb ... [--allow PATH]... [--added PATH]...
 ```
 
 - **Compared:** each path with its type, mode, owner, link target and the sha256 of its content; the control fields;
   `conffiles`, `triggers` and every other control file, the maintainer scripts among them. Not compared: times, the
   compression, and `md5sums`, which repeats the files.
-- `--allow PATH` hides what differs at exactly that path, for example a file whose comment names a moved file. A path
-  that no package has is an error, so a slip of the pen is seen. `Installed-Size` may then differ too: `dpkg-deb` counts
-  it from the files.
+- `--allow PATH` excuses the content of exactly that file, for example one whose comment names a moved file. When the
+  file is gone, or has another type, mode, owner or link target, that is still a difference.
+- `--added PATH` excuses a path that only the new packages have. Nothing excuses a path that is gone.
+- A slip of the pen is seen: a path for `--allow` that no package has, or one for `--added` that is not new, is an error.
+  `Installed-Size` may differ when one of them excuses something: `dpkg-deb` counts it from the files.
 - `--union` is for a package that was split: the files, `conffiles` and `triggers` of the new packages count together. A
   file in two of them is a difference; a folder may be in several, with the same mode and owner. The fields and the
   scripts of each package are printed for the reader and do not count. The documents of a new package
-  (`usr/share/doc/<package>`) are new files like any other: name each with `--allow`.
+  (`usr/share/doc/<package>`) are new files like any other: name each path, folders too, with `--added`.
 - One line for each difference. Exit 0 the same, 1 different, 2 a package that cannot be read or a bad argument.
-- For Python: `compare(old, new, allow)` takes lists of paths on both sides and returns those lines.
+- For Python: `compare(old, new, allow, added)` takes lists of paths on both sides and returns those lines.
 
 When nothing at all may differ, `sha256sum` of both files says it already.
 

@@ -129,6 +129,12 @@ class SameDebTests(unittest.TestCase):
         new = self.deb(fields="Depends: bash\n")
         self.only(same_deb.compare([self.deb()], [new]), "Depends", "bash")
 
+    def test_the_version_differs(self) -> None:
+        old, new = (self.deb(control={**SCRIPTS, "control": f"Package: hello\nVersion: {version}\nArchitecture: all\n"
+                                      "Maintainer: Nobody <nobody@example.org>\nDescription: a test\n"})
+                    for version in ("1.0", "1.1"))
+        self.only(same_deb.compare([old], [new]), "field Version", "1.0", "1.1")
+
     # --allow
 
     def test_allow_hides_exactly_one_path(self) -> None:
@@ -136,6 +142,37 @@ class SameDebTests(unittest.TestCase):
         for given in ("usr/share/hello/words", "/usr/share/hello/words", "./usr/share/hello/words"):
             with self.subTest(given=given):
                 self.only(same_deb.compare([self.deb()], [new], frozenset({given})), "usr/bin/hello")
+
+    def test_allow_of_a_folder_hides_nothing_below_it(self) -> None:
+        new = self.deb({**FILES, "usr/share/hello/words": "two\n"})
+        self.only(same_deb.compare([self.deb()], [new], frozenset({"usr/share/hello"})), "usr/share/hello/words")
+
+    def test_an_allowed_file_must_not_come_or_go(self) -> None:
+        words = frozenset({"usr/share/hello/words"})
+        less = self.deb({name: text for name, text in FILES.items() if name != "usr/share/hello/words"},
+                        links={"usr/share/hello/other": "words"})
+        whole = self.deb(links={"usr/share/hello/other": "words"})
+        self.only(same_deb.compare([whole], [less], words), "usr/share/hello/words", "only in the old")
+        self.only(same_deb.compare([less], [whole], words), "usr/share/hello/words", "only in the new")
+
+    def test_an_allowed_file_keeps_its_mode(self) -> None:
+        new = self.deb({**FILES, "usr/share/hello/words": "two\n"}, modes={"usr/share/hello/words": 0o600})
+        lines = same_deb.compare([self.deb()], [new], frozenset({"usr/share/hello/words"}))
+        self.only(lines, "usr/share/hello/words", "mode 0644 -> 0600")
+        self.assertNotIn("content", lines[0])
+
+    @unittest.skipIf(os.getuid() == 0, "root's own files are root's either way")
+    def test_an_allowed_file_keeps_its_owner(self) -> None:
+        old, new = self.deb(), self.deb({**FILES, "usr/share/hello/words": "two\n"}, root_owned=False)
+        lines = same_deb.compare([old], [new], frozenset({"usr/share/hello/words"}))
+        self.only([line for line in lines if line.startswith("usr/share/hello/words:")], "owner")
+
+    def test_an_allowed_file_keeps_its_type_and_a_link_its_target(self) -> None:
+        words = frozenset({"usr/share/hello/words"})
+        files = {name: text for name, text in FILES.items() if name != "usr/share/hello/words"}
+        one, two = (self.deb(files, links={"usr/share/hello/words": target}) for target in ("one", "two"))
+        self.only(same_deb.compare([self.deb()], [one], words), "usr/share/hello/words", "type file -> link")
+        self.only(same_deb.compare([one], [two], words), "usr/share/hello/words", "link target")
 
     def test_the_checksums_and_the_size_follow_an_allowed_file(self) -> None:
         """md5sums and Installed-Size are made from the files: they say nothing that the files do not."""
@@ -151,6 +188,16 @@ class SameDebTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "usr/share/helo/words"):
             same_deb.compare([self.deb()], [self.deb()], frozenset({"usr/share/helo/words"}))
 
+    # --added
+
+    def test_added_excuses_a_path_that_only_the_new_package_has(self) -> None:
+        old, more = self.deb(), self.deb({**FILES, "usr/share/hello/more": "x\n"})
+        added = frozenset({"/usr/share/hello/more"})
+        self.assertEqual(same_deb.compare([old], [more], added=added), [])
+        for before, after in ((more, old), (more, more), (old, old)):  # lost, there before, nowhere
+            with self.subTest(before=before.name, after=after.name), self.assertRaisesRegex(ValueError, "hello/more"):
+                same_deb.compare([before], [after], added=added)
+
     # Several packages together
 
     def two(self, second: dict[str, str], control: dict[str, str] | None = None) -> list[Path]:
@@ -165,6 +212,13 @@ class SameDebTests(unittest.TestCase):
     def test_a_file_in_two_packages(self) -> None:
         both = {"etc/hello.conf": "a=1\n", "usr/bin/hello": FILES["usr/bin/hello"]}
         self.only(same_deb.compare([self.deb()], self.two(both)), "usr/bin/hello", "hello-conf")
+
+    def test_the_documents_of_a_new_package(self) -> None:
+        documents = ["usr/share/doc", "usr/share/doc/hello-conf", "usr/share/doc/hello-conf/copyright"]
+        old, new = self.deb(), self.two({"etc/hello.conf": "a=1\n", documents[-1]: "free\n"})
+        self.assertEqual(len(same_deb.compare([old], new)), 3)
+        self.assertEqual(same_deb.compare([old], new, added=frozenset(documents)), [])
+        self.assertEqual(self.run_main("--union", old, *new, *(f"--added={name}" for name in documents))[0], 0)
 
     def test_a_folder_in_two_packages_must_agree(self) -> None:
         new = self.two({"etc/hello.conf": "a=1\n", "usr/share/hello/more": "x\n"})

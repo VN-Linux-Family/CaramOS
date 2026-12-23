@@ -122,9 +122,10 @@ def remove(root: Path) -> None:
         sync_folder(path.parent)
 
 
-def replace_file(path: Path, text: str) -> None:
-    """Write a file of /var/lib/caramos that everybody can read: whole and on the disk before it has its name."""
-    make_folder(path.parent, 0o755)
+def replace_file(path: Path, text: str, folder: int = 0o755) -> None:
+    """Write a file of ours that everybody can read: whole and on the disk before it has its name. `folder` is the mode of
+    the one it is in."""
+    make_folder(path.parent, folder)
     part = temporary(path)
     with open(part, "w", encoding="utf-8") as file:
         file.write(text)

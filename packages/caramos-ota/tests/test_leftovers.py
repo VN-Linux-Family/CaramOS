@@ -646,7 +646,91 @@ class StrangePathTests(LeftoversCase):
         self.assertIn(SCHEMA, result.removed)
 
 
+    def test_a_file_changed_after_its_checksum_stays(self) -> None:
+        # A person or a program can put another file there, write to it or repoint a link between the look at the
+        # content and the deletion: what is deleted must be what was looked at.
+        self.status(XFCE_ONLY)
+        look = leftovers._checksum
+
+        def replaced(path: Path) -> None:
+            new = path.with_name("new")
+            new.write_bytes(b"mine\n")
+            new.replace(path)
+
+        def written(path: Path) -> None:
+            before = path.stat()
+            path.write_bytes(b"x" * before.st_size)
+            os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))  # the same size and time: ctime still tells
+
+        def repointed(path: Path) -> None:
+            path.unlink()
+            path.symlink_to("mine.xml")
+
+        for path, change in ((SCHEMA, replaced), (SCHEMA, written), (DEFAULT_XML, repointed)):
+            with self.subTest(path=path, change=change.__name__):
+                shutil.rmtree(self.root)
+                self.root.mkdir()
+                self.install()
+
+                def look_then_change(root_fd: int, asked: str) -> object:
+                    found = look(root_fd, asked)
+                    if asked == path:
+                        change(self.path(path))
+                    return found
+
+                with mock.patch.object(leftovers, "_checksum", look_then_change):
+                    result = self.remove()
+                self.assertTrue(self.there(path))
+                self.assertEqual(self.kept(result)[path], leftovers.CHANGED)
+                self.assertNotIn(path, result.removed)
+
+    def test_a_program_changed_while_the_homes_are_read_stays(self) -> None:
+        self.status(XFCE_ONLY)
+        scan = leftovers.named
+
+        def scan_then_change(root: Path, programs: list[str]) -> dict[str, str | None]:
+            found = scan(root, programs)
+            self.path(LOTUS).write_bytes(b"#!/bin/sh\n# mine\n")
+            return found
+
+        with mock.patch.object(leftovers, "named", scan_then_change):
+            result = self.remove()
+        self.assertEqual(self.path(LOTUS).read_bytes(), b"#!/bin/sh\n# mine\n")
+        self.assertEqual(self.kept(result)[LOTUS], leftovers.CHANGED)
+
+    def test_the_search_for_names_opens_only_files(self) -> None:
+        # A link in /etc/xdg can lead to a folder with devices, and opening some of them does something.
+        elsewhere = self.path("/srv/elsewhere")
+        elsewhere.mkdir(parents=True)
+        os.mkfifo(elsewhere / "pipe")
+        (elsewhere / "text").write_text(LOTUS, encoding="utf-8")
+        self.path("/etc/xdg/elsewhere").symlink_to(elsewhere)
+        opened = []
+        real_open = os.open
+
+        def noted(path: object, *args: object, **kwargs: object) -> int:
+            opened.append(os.path.basename(os.fspath(path)))
+            return real_open(path, *args, **kwargs)
+
+        with mock.patch.object(leftovers.os, "open", noted):
+            needed = leftovers.named(self.root, [LOTUS])
+        self.assertEqual("named in /etc/xdg/elsewhere/text", needed[LOTUS])
+        self.assertNotIn("pipe", opened)
+
+
 class ListTests(LeftoversCase):
+    def test_a_table_it_cannot_read_deletes_nothing(self) -> None:
+        self.status(XFCE_ONLY)
+        table = self.path(f"/{ADOPTION}") / "known-checksums.tsv"
+        good = table.read_text(encoding="utf-8")
+        for line in (SCHEMA, f"{SCHEMA}\t", f"{SCHEMA}\tabc\tiso", f"etc/a\t{sha(b'x')}\tiso", f"{SCHEMA} {sha(b'x')}"):
+            with self.subTest(line=line):
+                table.write_text(f"{good}{line}\n", encoding="utf-8")
+                before = self.tree()
+                with self.assertRaises(leftovers.LeftoversError):
+                    self.remove()
+                self.assertEqual(self.tree(), before)
+
     def test_a_list_it_cannot_read_deletes_nothing(self) -> None:
         self.status(XFCE_ONLY)
         for name, text in (

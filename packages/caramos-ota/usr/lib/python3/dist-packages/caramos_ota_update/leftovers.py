@@ -8,7 +8,7 @@ have written. A path goes only when
   until the next one (WORDS). The files of a second desktop stay as long as its own settings package is not there;
 - its content is in known-checksums.tsv: a file by the sha256 of what it holds, read from an open file descriptor that
   does not follow a link, a link by the sha256 of its target text. Being in the table is not enough: /etc/default/grub
-  is there and must stay;
+  is there and must stay. One that was written to or replaced after it was read stays too;
 - no package owns it, and no diversion leads to it. All owners are asked in one dpkg-query call before the first
   deletion; when dpkg cannot answer for every path, nothing is deleted (LeftoversError).
 
@@ -149,15 +149,16 @@ def read_list(text: str) -> list[Entry]:
 
 
 def read_table(text: str) -> dict[str, set[str]]:
-    """Path -> the sha256 of the contents that CaramOS wrote there."""
+    """Path -> the sha256 of the contents that CaramOS wrote there. LeftoversError for anything but the shipped form."""
 
     table: dict[str, set[str]] = {}
-    for line in text.splitlines():
+    for number, line in enumerate(text.splitlines(), start=1):
         if not line or line.startswith("#"):
             continue
         parts = line.split("\t")
-        if len(parts) >= 2:
-            table.setdefault(parts[0], set()).add(parts[1])
+        if len(parts) < 2 or not parts[0].startswith("/") or re.fullmatch("[0-9a-f]{64}", parts[1]) is None:
+            raise LeftoversError(f"known-checksums.tsv:{number}: {line!r} is no path with a sha256")
+        table.setdefault(parts[0], set()).add(parts[1])
     return table
 
 
@@ -304,40 +305,57 @@ def _lstat(root_fd: int, path: str) -> os.stat_result | None:
             return None
 
 
-def _checksum(root_fd: int, path: str) -> tuple[str, int] | None:
-    """(sha256, mode) of a link's target text or a regular file's content; None for anything else."""
+@dataclass(frozen=True)
+class _Seen:
+    """What a path was when it was looked at."""
+
+    kind: int  # stat.S_IFMT of its mode
+    # Another file, or the same one written to, has another of these. None for a folder: it changes as it is emptied.
+    identity: tuple[int, ...] | None
+
+    @classmethod
+    def of(cls, there: os.stat_result) -> _Seen:
+        kind = stat.S_IFMT(there.st_mode)
+        if kind == stat.S_IFDIR:
+            return cls(kind, None)
+        return cls(kind, (there.st_dev, there.st_ino, there.st_size, there.st_mtime_ns, there.st_ctime_ns))
+
+
+def _checksum(root_fd: int, path: str) -> tuple[str, _Seen] | None:
+    """The sha256 of a link's target text or a regular file's content, and what it was just before that was read; None
+    for anything else."""
 
     with _parent(root_fd, path) as (fd, name):
         if fd is None:
             return None
-        try:
-            return hashlib.sha256(os.fsencode(os.readlink(name, dir_fd=fd))).hexdigest(), stat.S_IFLNK
-        except OSError as error:
-            if error.errno != errno.EINVAL:
-                raise
-        if not stat.S_ISREG(os.lstat(name, dir_fd=fd).st_mode):
+        there = os.lstat(name, dir_fd=fd)
+        if stat.S_ISLNK(there.st_mode):
+            return hashlib.sha256(os.fsencode(os.readlink(name, dir_fd=fd))).hexdigest(), _Seen.of(there)
+        if not stat.S_ISREG(there.st_mode):
             return None  # never opened: opening a device can do something
         file = os.open(name, OPEN_FLAGS, dir_fd=fd)
         try:
-            if not stat.S_ISREG(os.fstat(file).st_mode):
+            there = os.fstat(file)
+            if not stat.S_ISREG(there.st_mode):
                 return None
             digest = hashlib.sha256()
             while chunk := os.read(file, 1 << 20):
                 digest.update(chunk)
-            return digest.hexdigest(), stat.S_IFREG
+            return digest.hexdigest(), _Seen.of(there)
         finally:
             os.close(file)
 
 
-def _delete(root_fd: int, path: str, kind: int) -> None:
-    """Unlink a file or a link, or remove an empty folder; the same kind as planned, or ValueError."""
+def _delete(root_fd: int, path: str, seen: _Seen) -> None:
+    """Unlink a file or a link, or remove an empty folder. ValueError when it is no longer what was looked at: between
+    the checksum and this moment a person or a program can have written to it, or put another one in its place."""
 
     with _parent(root_fd, path) as (fd, name):
         if fd is None:
             raise FileNotFoundError(errno.ENOENT, "gone", path)
-        if stat.S_IFMT(os.lstat(name, dir_fd=fd).st_mode) != kind:
+        if _Seen.of(os.lstat(name, dir_fd=fd)) != seen:
             raise ValueError(CHANGED)
-        if kind == stat.S_IFDIR:
+        if seen.kind == stat.S_IFDIR:
             os.rmdir(name, dir_fd=fd)
         else:
             os.unlink(name, dir_fd=fd)
@@ -365,6 +383,8 @@ def _texts_of_the_system(root: Path) -> Iterator[tuple[str, bytes | None]]:
                 full = os.path.join(folder, name)
                 shown = "/" + os.path.relpath(full, root)
                 try:
+                    if not stat.S_ISREG(os.stat(full).st_mode):
+                        continue  # never opened: opening a device can do something
                     file = os.open(full, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
                 except FileNotFoundError:
                     continue  # a link that leads nowhere
@@ -392,7 +412,8 @@ def _read_all(file: int) -> bytes:
 
 def _homes(root: Path) -> list[Path]:
     """The homes of the accounts: those of /etc/passwd in the range of /etc/login.defs, and every folder in /home
-    (an account of a directory server is not in /etc/passwd)."""
+    (an account of a directory server is not in /etc/passwd). A home on the network that is not mounted now looks like
+    one without login entries: this step also runs at a start without network."""
 
     low, high = UID_RANGE
     try:
@@ -544,14 +565,14 @@ def remove(root: Path = Path("/"), *, log: Callable[[str], None]) -> Result:
         holders = owners([entry.asked for entry, _ in present])
 
         # What may go, by kind; the paths of a link's target that will go.
-        plan: dict[str, tuple[Entry, int]] = {}
+        plan: dict[str, tuple[Entry, _Seen]] = {}
         for entry, there in present:
             holder = holders[entry.path]
             if holder is not None:
                 keep(entry.path, holder)
             elif entry.folder:
                 if stat.S_ISDIR(there.st_mode):
-                    plan[entry.path] = (entry, stat.S_IFDIR)
+                    plan[entry.path] = (entry, _Seen.of(there))
                 else:
                     keep(entry.path, NOT_A_FOLDER)
             else:
@@ -573,8 +594,8 @@ def remove(root: Path = Path("/"), *, log: Callable[[str], None]) -> Result:
         # A link goes only when what it leads to goes too, or is not there: next to a file that stays it still has to
         # lead there.
         listed = {entry.path for entry in entries}
-        for path, (entry, kind) in list(plan.items()):
-            if kind != stat.S_IFLNK:
+        for path, (_, seen) in list(plan.items()):
+            if seen.kind != stat.S_IFLNK:
                 continue
             try:
                 with _parent(root_fd, path) as (fd, name):
@@ -591,9 +612,9 @@ def remove(root: Path = Path("/"), *, log: Callable[[str], None]) -> Result:
                     del plan[path]
                     keep(path, f"it leads to {target}, which stays")
 
-        def go(entry: Entry, kind: int) -> None:
+        def go(entry: Entry, seen: _Seen) -> None:
             try:
-                _delete(root_fd, entry.path, kind)
+                _delete(root_fd, entry.path, seen)
             except FileNotFoundError:
                 return
             except _Outside:
@@ -611,23 +632,23 @@ def remove(root: Path = Path("/"), *, log: Callable[[str], None]) -> Result:
             log(f"leftovers: removed {entry.path}")
 
         planned = list(plan.values())
-        for entry, kind in planned:
-            if kind == stat.S_IFLNK and entry.word != UNNAMED:
-                go(entry, kind)
-        for entry, kind in planned:
-            if kind == stat.S_IFREG and entry.word != UNNAMED:
-                go(entry, kind)
-        programs = [(entry, kind) for entry, kind in planned if kind != stat.S_IFDIR and entry.word == UNNAMED]
+        for entry, seen in planned:
+            if seen.kind == stat.S_IFLNK and entry.word != UNNAMED:
+                go(entry, seen)
+        for entry, seen in planned:
+            if seen.kind == stat.S_IFREG and entry.word != UNNAMED:
+                go(entry, seen)
+        programs = [(entry, seen) for entry, seen in planned if seen.kind != stat.S_IFDIR and entry.word == UNNAMED]
         if programs:
             needed = named(root, [entry.path for entry, _ in programs])
-            for entry, kind in programs:
+            for entry, seen in programs:
                 if needed[entry.path] is not None:
                     keep(entry.path, needed[entry.path])
                 else:
-                    go(entry, kind)
-        folders = [(entry, kind) for entry, kind in planned if kind == stat.S_IFDIR]
-        for entry, kind in sorted(folders, key=lambda item: item[0].path.count("/"), reverse=True):
-            go(entry, kind)
+                    go(entry, seen)
+        folders = [(entry, seen) for entry, seen in planned if seen.kind == stat.S_IFDIR]
+        for entry, seen in sorted(folders, key=lambda item: item[0].path.count("/"), reverse=True):
+            go(entry, seen)
     finally:
         os.close(root_fd)
     return result

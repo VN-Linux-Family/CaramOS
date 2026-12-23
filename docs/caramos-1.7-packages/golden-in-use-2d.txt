@@ -1,7 +1,8 @@
 # CaramOS 1.7, phase 2d: the rules that only a computer in use needs, when it is compared before and after the packages
 # (plan-phase-4b.md, Task 15; vm-cin1 did it on 23/12/2026). Each record here is the same on the two ISOs of TC-ISO-04,
-# so 2e never joins this file there: a rule would hide its loss. Joined with golden-allow-2d.txt and the others of the
-# edition for both editions. Format and numbers as in golden-allow-2d.txt.
+# so 2e never joins this file there: a rule would hide its loss. Its name does not begin with golden-allow, so that no
+# pattern such as golden-allow-2d* takes it. Joined with golden-allow-2d.txt and the others of the edition for both
+# editions. Format and numbers as in golden-allow-2d.txt.
 #
 # caramos-ota is one version on both ISOs, and tests/test_coverage_2d.py of caramos-desktop counts every file of it as
 # one that stays. On a computer in use it is the update itself: the files below are those that 2d's tasks changed.

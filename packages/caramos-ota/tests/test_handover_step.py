@@ -64,6 +64,8 @@ CINNAMON, CINNAMON_VERSION, CINNAMON_NEXT = "cinnamon-common", "6.6.4+zena", "6.
 # A package of a source that somebody added.
 OLD_SOURCE = "from-an-old-source"
 MARKED = {COMMON, SETTINGS, BRANDING, "caramos-ota", META}
+# What apt is asked for: every package by name, in this order (handover.set_names).
+ASKED = [f"{META}={VERSION}", f"{COMMON}={VERSION}", f"{SETTINGS}={VERSION}", f"{BRANDING}={VERSION}", f"{ARTWORK}=0.1"]
 
 APPLET = "usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js"
 CLEAN, EDITED = b"// Mint's calendar\n", b"// a calendar that somebody edited\n"
@@ -89,6 +91,7 @@ OS_RELEASE = "ID=linuxmint\nUBUNTU_CODENAME=noble\n"
 MINT_INFO = 'RELEASE=22.3\nEDITION="{edition}"\n'
 PPA_LINE = "deb https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu noble main\n"
 HELD_BROKEN = "E: Unable to correct problems, you have held broken packages.\n"
+HELD_CHANGED = "E: Held packages were changed and -y was used without --allow-change-held-packages.\n"
 NO_SPACE = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
 
 LIST = release_packages.ReleasePackages(
@@ -149,7 +152,9 @@ class Computer:
         self.dpkg = {"caramos-ota": ("ii ", ENGINE), "mint-info-cinnamon": ("ii ", "2025.12.15"),
                      "cinnamon": ("ii ", CINNAMON_VERSION), CINNAMON: ("ii ", CINNAMON_VERSION)}
         self.offered = {**OFFERED, CINNAMON: CINNAMON_VERSION}
-        self.manual: set[str] = set()
+        self.manual: set[str] = set()       # what `apt-mark manual` marked
+        self.auto: set[str] = set()         # what has apt's mark of an automatic install
+        self.unmerged: set[str] = set()     # changed by a dpkg that has not ended: apt does not see these changes
         self.held: set[str] = set()
         self.sessions: list[str] | None = []
         self.busy = lambda: False
@@ -196,7 +201,8 @@ class Computer:
 
         shutil.copytree(self.folder, folder, symlinks=True)
         other = Computer(folder, self.ppa)
-        for name in ("version", "dpkg", "offered", "manual", "held", "sessions", "online", "decision"):
+        for name in ("version", "dpkg", "offered", "manual", "auto", "unmerged", "held", "sessions", "online",
+                     "decision"):
             value = getattr(self, name)
             setattr(other, name, value.copy() if isinstance(value, (dict, set, list)) else value)
         for path in other.migrations.glob("*/migration.py"):
@@ -288,8 +294,8 @@ class Computer:
             words = [word for word in ("clean", "update", "install") if word in args]
             words += [word for word in ("--download-only", "--reinstall", "--fix-broken") if word in args]
             return " ".join(["apt-get", *words])
-        if args[:2] in (["apt-mark", "manual"], ["dpkg", "--configure"], ["dconf", "update"]) or args[0] in (
-                "glib-compile-schemas", "systemctl", "update-initramfs"):
+        if args[:2] in (["apt-mark", "manual"], ["apt-mark", "auto"], ["dpkg", "--configure"], ["dconf", "update"]) \
+                or args[0] in ("glib-compile-schemas", "systemctl", "update-initramfs"):
             return " ".join(args[:2])
         return ""
 
@@ -329,10 +335,7 @@ class Computer:
         if args[:2] == ["apt-cache", "show"]:
             return 0, "\n".join(self.record(spec) for spec in args[2:]), ""
         if args[0] == "apt-mark":
-            if args[1] == "manual":
-                self.manual.update(args[2:])
-                return 0, "", ""
-            return 0, "".join(f"{name}\n" for name in sorted(self.held)) if args[1] == "showhold" else "", ""
+            return self.mark(args[1], args[2:])
         if args == ["dconf", "update"]:
             self.write("etc/dconf/db/local", b"GVariant")
             return 0, "", ""
@@ -341,6 +344,33 @@ class Computer:
         if args[0] == "apt-get":
             return self.apt_get(args, named)
         raise NotAllowed(f"unexpected command {args}")
+
+    def mark(self, action: str, names: list[str]) -> tuple[int, str, str]:
+        """apt-mark 2.8.3. It does not see what is in dpkg's journal only, marks nothing then, and ends with 0;
+        showauto and showmanual say nothing of such a package."""
+
+        if action == "showhold":
+            return 0, "".join(f"{name}\n" for name in sorted(self.held)), ""
+        seen = [name for name in names if name in self.dpkg and self.dpkg[name][0][2:] != "R"
+                and name not in self.unmerged]
+        if action in ("showauto", "showmanual"):
+            return 0, "".join(f"{name}\n" for name in seen if (name in self.auto) == (action == "showauto")), ""
+        if action == "manual":
+            self.manual.update(seen)
+            self.auto.difference_update(seen)
+        elif action == "auto":
+            self.auto.update(seen)
+        else:
+            raise NotAllowed(f"apt-mark {action}")
+        return 0, "".join(f"{name} can not be marked as it is not installed.\n" for name in names
+                          if name not in seen), ""
+
+    def unneeded(self) -> set[str]:
+        """The packages of CaramOS that `apt autoremove` takes away once dpkg has finished: automatic, and no other
+        package that is there and that somebody asked for needs them."""
+
+        there = {name for name in DEPENDS if name in self.dpkg}
+        return (there & self.auto) - set(self.with_depends(sorted(there - self.auto)))
 
     def record(self, spec: str) -> str:
         """apt-cache show of name=version: nothing for a version that no source offers. The pictures are in two sources
@@ -388,7 +418,10 @@ class Computer:
         return found
 
     def whole(self, name: str) -> bool:
-        return self.dpkg.get(name) == ("ii ", self.offered[name])
+        """Installed as offered; the pictures at any version, the others need no newer one."""
+
+        status, version = self.dpkg.get(name, ("", ""))
+        return status == "ii " and (version == self.offered[name] or name == ARTWORK)
 
     def with_depends(self, names: list[str]) -> list[str]:
         """The names and all that they need, in dpkg's order."""
@@ -427,10 +460,14 @@ class Computer:
         if not simulated and self.busy():
             return 100, "", "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 7603 (aptk)\n"
         specs = dict(spec.split("=", 1) for spec in named)
-        if any(self.offered.get(name) != version for name, version in specs.items()):
+        if any(version not in (self.offered.get(name), self.dpkg.get(name, ("", ""))[1])
+               for name, version in specs.items()):
             return 100, "", "E: Version was not found\n"
-        if self.held and not self.held & set(specs):
+        if self.held - set(specs):
             return 100, "", HELD_BROKEN
+        if "--allow-change-held-packages" not in args and any(
+                self.dpkg.get(name, ("", ""))[1] != specs[name] for name in self.held):
+            return 100, "", HELD_CHANGED
         if "--reinstall" in args:
             wanted = list(specs)
         else:
@@ -462,6 +499,10 @@ class Computer:
         if not {"--no-remove", "--yes"} <= set(args):
             raise NotAllowed(f"apt may remove something, or asks: {args}")
 
+        # Before dpkg starts: what somebody names is no automatic package, what comes along with it is one.
+        self.auto.difference_update(specs)
+        self.auto.update(name for name in wanted if name not in self.dpkg and name not in specs)
+
         def put_in() -> None:
             for name in wanted:
                 self.unpack(name)
@@ -471,13 +512,21 @@ class Computer:
 
         return self.finish(put_in)
 
-    @staticmethod
-    def finish(work: object) -> tuple[int, str, str]:
+    def finish(self, work: object) -> tuple[int, str, str]:
+        """One run of dpkg. Its journal is merged at the beginning and at the end; a power cut leaves it."""
+
+        journal = self.root / "var/lib/dpkg/updates/0001"
+        self.unmerged.clear()
+        journal.touch()
         try:
             work()
         except DpkgFailed as error:
-            return 100, "", f"dpkg: error processing package ({error})\n"
-        return 0, "", ""
+            answer = 100, "", f"dpkg: error processing package ({error})\n"
+        else:
+            answer = 0, "", ""
+        self.unmerged.clear()
+        journal.unlink()
+        return answer
 
     def dpkg_point(self, name: str) -> None:
         self.point(name)
@@ -496,6 +545,7 @@ class Computer:
                 self.dpkg[name] = ("ii ", self.offered[name])
 
     def unpack(self, name: str) -> None:
+        self.unmerged.add(name)
         self.dpkg_point(f"unpack {name}")
         before = self.dpkg.get(name)
         self.dpkg[name] = ("iHR", self.offered[name])
@@ -521,6 +571,7 @@ class Computer:
         self.dpkg[name] = ("iU ", self.offered[name])
 
     def configure(self, name: str) -> None:
+        self.unmerged.add(name)
         if not all(self.whole(other) or self.dpkg.get(other) == ("it ", self.offered[other])
                    for other in DEPENDS.get(name, ())):
             raise DpkgFailed(f"{name}: dependency problems")
@@ -791,6 +842,7 @@ class StepTestCase(unittest.TestCase):
             for name in DEPENDS:
                 computer.unpack(name)
                 computer.configure(name)
+        computer.unmerged.clear()
         return computer
 
     def assert_done(self, computer: Computer, *, reinstalled: bool = True) -> None:
@@ -802,6 +854,8 @@ class StepTestCase(unittest.TestCase):
                          {name: computer.dpkg.get(name) for name in DEPENDS}, log)
         self.assertEqual(("ii ", CINNAMON_VERSION), computer.dpkg[CINNAMON])
         self.assertLessEqual(MARKED, computer.manual)
+        # As on a computer from the ISO: only the pictures count as brought in by the others.
+        self.assertEqual({ARTWORK}, computer.auto & {*DEPENDS, "caramos-ota"})
         self.assertEqual([], [path for path in OLD if computer.exists(path)], log)
         if reinstalled:
             self.assertEqual(CLEAN, (computer.root / APPLET).read_bytes(), log)
@@ -838,7 +892,7 @@ class WholeRunTests(StepTestCase):
             "apt-get install",
             "the looks are copied again",
             "apt-get install --reinstall",
-            "apt-mark manual",
+            "apt-mark manual", "apt-mark auto",
             "leftovers.remove", "glib-compile-schemas /usr/share/glib-2.0/schemas", "systemctl daemon-reload",
             "update-initramfs -u",
             "dconf update",
@@ -851,7 +905,7 @@ class WholeRunTests(StepTestCase):
         self.assertEqual(TARGET, computer.version)
         # The install asks for exactly the set, removes nothing and brings no recommended package.
         install, reinstall = computer.installs()
-        self.assertEqual([f"{META}={VERSION}"], install[install.index("--") + 1:])
+        self.assertEqual(ASKED, install[install.index("--") + 1:])
         self.assertEqual([f"{CINNAMON}={CINNAMON_VERSION}"], reinstall[reinstall.index("--") + 1:])
         for args in (install, reinstall):
             self.assertLessEqual({"--yes", "--no-remove", "--no-download", "--no-install-recommends",
@@ -923,6 +977,8 @@ class WholeRunTests(StepTestCase):
                 with self.subTest(without_meta=without_meta, at_start=at_start):
                     computer = self.installed_not_marked()
                     del computer.dpkg[META]
+                    # As an older caramos-ota left it: the others automatic, and its record has not every name.
+                    computer.auto = {ARTWORK} if without_meta else {ARTWORK, COMMON, SETTINGS, BRANDING}
                     names = [COMMON, SETTINGS, BRANDING] if without_meta else [META]
                     with computer.here():
                         handover.begin(RELEASE, asked=[f"{name}={VERSION}" for name in names], reinstall=[],
@@ -934,9 +990,10 @@ class WholeRunTests(StepTestCase):
                         self.assertEqual([], installs)
                         self.assertNotIn(META, computer.dpkg)
                         self.assertEqual(MARKED - {META}, computer.manual)
+                        self.assertEqual({ARTWORK}, computer.auto)
                         self.assertTrue(computer.done)
                     else:
-                        self.assertEqual([[f"{META}={VERSION}"]], installs)
+                        self.assertEqual([ASKED], installs)
                         self.assert_done(computer)
                         self.assertEqual(MARKED, computer.manual)
 
@@ -950,7 +1007,7 @@ class WholeRunTests(StepTestCase):
             for name in (ARTWORK, COMMON, BRANDING, SETTINGS):
                 computer.unpack(name)
                 computer.configure(name)
-        chosen = handover.Set("cinnamon", tuple(f"{name}={VERSION}" for name in (COMMON, SETTINGS, BRANDING)), {}, True)
+        chosen = handover.Set("cinnamon", tuple(ASKED[1:]), {}, True)
         with mock.patch.object(handover, "check", return_value=chosen):
             self.assertEqual(EXIT_OK, computer.update(), computer.output)
         self.assertTrue(computer.done)
@@ -967,6 +1024,8 @@ class WholeRunTests(StepTestCase):
                            without_meta=False)
         self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
         self.assert_done(computer)
+        # The record of an older caramos-ota names the metapackage alone: apt is asked for every package all the same.
+        self.assertIn(ASKED, [args[args.index("--") + 1:] for args in computer.installs()])
 
         for spoiled in ("a file is gone", "another version", "no record"):
             with self.subTest(spoiled=spoiled):
@@ -985,6 +1044,84 @@ class WholeRunTests(StepTestCase):
                 self.assertEqual("not-downloaded", computer.transaction()["pending"][0]["reason"])
                 self.assertEqual([], computer.installs())
                 self.assertTrue(computer.begun)
+
+    def test_newer_pictures_do_not_hold_a_cut_handover_up(self) -> None:
+        """caramos-artwork has versions of its own. It went in, the power went, and by the next start apt's lists know a
+        newer one: there is no file of it, and nothing needs it."""
+
+        for with_notes in (True, False):
+            with self.subTest(with_notes=with_notes):
+                computer = self.prepared()
+                with computer.here():
+                    handover.begin(RELEASE, asked=ASKED, reinstall=[], without_meta=False)
+                    for name in (ARTWORK, COMMON):
+                        computer.unpack(name)
+                        computer.configure(name)
+                computer.unmerged.clear()
+                computer.offered[ARTWORK] = "0.2"
+                if not with_notes:
+                    (computer.state / "handover.json").unlink()
+                self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output + computer.log())
+                self.assertEqual(("ii ", "0.1"), computer.dpkg[ARTWORK])
+                self.assertTrue(computer.done)
+                self.assertEqual({ARTWORK}, computer.auto)
+
+
+class MarkTests(StepTestCase):
+    """While the handover has not ended, no `apt autoremove` takes a package of it away, whatever became of the install
+    (vm-cin1, finding 1). CutTests asks the same at every power cut."""
+
+    def test_an_install_that_fails(self) -> None:
+        """A full disk, a script that fails: what is in stays, at once and after each repair of the daytime."""
+
+        for name in DEPENDS:
+            for point in ("in the unpack of", "in the configuration of"):
+                with self.subTest(point=f"{point} {name}"):
+                    computer = self.prepared()
+                    computer.breaks = [f"{point} {name}"] * 9
+                    computer.update(at_start=True)
+                    self.assertFalse(computer.done)
+                    self.assertTrue(set(DEPENDS) & set(computer.dpkg))
+                    self.assertEqual(set(), computer.unneeded())
+                    with computer.here():
+                        unfinished.repair(downloaded_only=False)
+                    self.assertEqual(set(), computer.unneeded())
+                    computer.breaks, computer.online = [], True
+                    self.assertEqual(EXIT_OK, computer.update(), computer.output + computer.log())
+                    self.assert_done(computer)
+
+    def test_the_step_that_ends_in_the_repair(self) -> None:
+        """The install fails once and the repair makes the packages whole: the marks at the end are the same."""
+
+        for name in DEPENDS:
+            with self.subTest(name=name):
+                computer = self.prepared()
+                computer.breaks = [f"in the configuration of {name}"]
+                self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output + computer.log())
+                self.assertIn("The repair finished the CaramOS packages", computer.output)
+                self.assert_done(computer)
+
+    def test_a_dpkg_that_dies_after_its_last_package(self) -> None:
+        """Its journal says that the packages are in, and apt-mark does not read it: dpkg finishes first."""
+
+        computer = self.installed_not_marked()
+        computer.auto = {ARTWORK, COMMON}
+        computer.unmerged = set(DEPENDS)
+        (computer.root / "var/lib/dpkg/updates/0001").touch()
+        with computer.here():
+            handover_step._keep_the_packages(MigrationContext(), "cinnamon")
+        self.assertEqual({ARTWORK}, computer.auto)
+        self.assertEqual(MARKED, computer.manual)
+
+    def test_pictures_that_cannot_be_marked(self) -> None:
+        """They stay somebody's: autoremove leaves them, and the handover ends all the same."""
+
+        computer = self.prepared()
+        real = computer.mark
+        computer.mark = lambda action, names: (100, "", "E: something\n") if action == "auto" else real(action, names)
+        self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
+        self.assertTrue(computer.done)
+        self.assertEqual(set(), computer.auto)
 
 
 class WaitTests(StepTestCase):
@@ -1820,7 +1957,7 @@ class RecordTests(StepTestCase):
         computer.breaks = [f"in the configuration of {COMMON}"] * 5
         computer.update(at_start=True)
         record = json.loads((computer.state / "handover-begun").read_text(encoding="utf-8"))
-        self.assertEqual({"schema": 1, "release": RELEASE, "asked": [f"{META}={VERSION}"],
+        self.assertEqual({"schema": 1, "release": RELEASE, "asked": ASKED,
                           "reinstall": [f"{CINNAMON}={CINNAMON_VERSION}"], "without_meta": False}, record)
         # A record of the same release stays; one of another release, or without what is reinstalled now, does not.
         for other, kept in (({}, True), ({"release": "1.7.0.1"}, False), ({"reinstall": []}, False)):
@@ -2089,11 +2226,13 @@ class CutTests(StepTestCase):
                 with self.assertRaises(PowerCut):
                     other.update(**how)
                 self.assertEqual(name, other.points[-1])
+                self.assertEqual(set(), other.unneeded(), "apt autoremove would take them")
                 cuts += 1
                 begun = other.begun or number > begins + 2
                 other.power_on()
                 typing = login_finds(other.root)
                 self.assertEqual(set(TYPING), set(typing), "there is typing at the login, whatever comes next")
+                self.assertEqual(set(), other.unneeded(), "apt autoremove would take them")
                 code = other.next_start()
                 if not begun:
                     # Cut in the download or before the record: a start has nothing to install, the next check has.

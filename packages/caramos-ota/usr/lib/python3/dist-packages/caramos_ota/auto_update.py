@@ -1473,18 +1473,23 @@ def first_repair() -> bool:
                 log_warn("Update at start-up: the repair did not end in its time; left out until another caramos-ota")
     except Exception as error:  # noqa: BLE001 - the login screen comes next whatever happened
         log_warn(f"Update at start-up: the handover was not repaired ({error or type(error).__name__})")
+    _put_back("after the repair")
     if ended:
         keep_handover_packages()
-    _put_back("after the repair")
     return ended
 
 
 def keep_handover_packages() -> None:
     """apt-mark manual for those packages of the begun handover's set that are on the disk: caramos-settings-common,
     the edition's settings package, caramos-branding, caramos-ota and the edition's metapackage, the marks that the
-    step sets at its end (design 4.1). apt unpacks the metapackage last: a cut before it leaves the others marked as
-    automatically installed with nothing that needs them, and any `apt autoremove` would take them away, a person's
-    own or Mint Update's too. caramos-artwork stays as apt left it: the others depend on it. Never raises."""
+    step sets at its end (design 4.1). The second guard: the step's install names every package, so apt marks none as
+    automatically installed (handover.set_names). A handover that an older caramos-ota began, or somebody with apt,
+    has such marks, and a cut before the metapackage, which apt unpacks last, leaves nothing that needs the packages:
+    any `apt autoremove` would take them away, a person's own or Mint Update's too. caramos-artwork, which is unpacked
+    first, only while caramos-settings-common, which needs it, is not installed; the step's end marks it as automatic.
+
+    apt-mark cannot mark what a killed dpkg left in its journal, and the log says so then: those marks come at the next
+    start or weekly cleanup after dpkg has finished. Never raises."""
 
     try:
         handover = _load_handover()
@@ -1495,15 +1500,21 @@ def keep_handover_packages() -> None:
             editions = handover.EDITIONS
         names = [handover.COMMON, handover.BRANDING, "caramos-ota",
                  *(f"caramos-{kind}-{edition}" for edition in editions for kind in ("settings", "desktop"))]
-        states = handover._states(names)
+        states = handover._states([*names, handover.ARTWORK])
+        if states.get(handover.COMMON, ("",))[0].strip()[1:] != "i":
+            names.append(handover.ARTWORK)
         present = sorted(name for name in names if handover._present(states.get(name)))
         if not present:
             return
         from .own_apps import mark_manual
 
-        if mark_manual(present):
-            log_info(f"Handover: {', '.join(present)} marked as manually installed, so that no autoremove takes "
-                     "them before the handover ends")
+        marked = mark_manual(present)
+        if marked:
+            log_info(f"Handover: {', '.join(sorted(marked))} marked as manually installed, so that no autoremove "
+                     "takes them before the handover ends")
+        if len(marked) < len(present):
+            log_warn(f"Handover: {', '.join(name for name in present if name not in marked)} could not be marked as "
+                     "manually installed now: apt does not see what dpkg has not finished")
     except Exception as error:  # noqa: BLE001 - the next start marks them again
         log_warn(f"Handover: the packages were not marked as manually installed ({error or type(error).__name__})")
 

@@ -224,16 +224,20 @@ def mark_auto(names: list[str]) -> None:
                  f"(exit code {result.returncode})")
 
 
-def mark_manual(names: list[str]) -> bool:
-    """apt-mark manual: whether it worked. apt 2.8's apt-mark takes no lock, so an apt-get that runs meanwhile can
-    write its own marks over these when it ends."""
+def mark_manual(names: list[str]) -> set[str]:
+    """apt-mark manual; those of the names that have the mark afterwards. apt-mark is asked, its exit code says too
+    little: a package whose change is still in dpkg's journal (a killed dpkg) "can not be marked as it is not
+    installed", and it ends with 0. Asked with showmanual: showauto is silent about such a package too, although its
+    automatic mark stands in apt's file and counts again as soon as dpkg has finished. apt 2.8's apt-mark takes no lock,
+    so an apt-get that runs meanwhile can write its own marks over these when it ends."""
 
-    result = run_command(["apt-mark", "manual", *names], capture=True, allow_fail=True, env=english_environment())
-    if result.returncode != 0:
-        words = " ".join((result.stderr or "").split())
-        log_warn(f"Could not mark {', '.join(names)} as manually installed (exit code {result.returncode}): {words}")
-        return False
-    return True
+    for action in ("manual", "showmanual"):
+        result = run_command(["apt-mark", action, *names], capture=True, allow_fail=True, env=english_environment())
+        if result.returncode != 0:
+            words = " ".join((result.stderr or "").split())
+            log_warn(f"apt-mark {action} {' '.join(names)} failed (exit code {result.returncode}): {words}")
+            return set()
+    return set((result.stdout or "").split()) & set(names)
 
 
 def upgradable_own_apps(status: Callable[[str], tuple[str, str]] = package_status,

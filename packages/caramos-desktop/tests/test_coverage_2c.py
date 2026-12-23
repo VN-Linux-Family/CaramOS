@@ -41,7 +41,7 @@ GOLDEN_ALLOW_CINNAMON = DOCS / "golden-allow-2c-cinnamon.txt"
 GOLDEN_ALLOW_XFCE = DOCS / "golden-allow-2c-xfce.txt"
 # The rules that only a computer in use needs, before and after the packages (plan-phase-4b.md, Task 15): never
 # joined for the ISOs, so test_golden_rules_hide_no_file_that_stays does not read it.
-GOLDEN_ALLOW_IN_USE = DOCS / "golden-allow-2c-in-use.txt"
+GOLDEN_ALLOW_IN_USE = DOCS / "golden-in-use-2c.txt"
 
 HEADERS = ("path",)
 KINDS = {"ship", "moved", "replace", "put-back", "line-back", "override", "alternative", "service", "merge", "ota", "2e",
@@ -294,7 +294,7 @@ class TableTests(unittest.TestCase):
             for pattern in patterns:
                 with self.subTest(file=path.name, rule=pattern):
                     self.assertEqual(golden_rule_fault(pattern, kinds, kept), "")
-        seen += golden_patterns(*(DOCS / f"golden-allow-2d{end}.txt" for end in ("", "-xfce", "-in-use")))
+        seen += golden_patterns(*(DOCS / f"golden-{name}.txt" for name in ("allow-2d", "allow-2d-xfce", "in-use-2d")))
         self.assertEqual(sorted({pattern for pattern in seen if seen.count(pattern) > 1}), [], "rules in two lists")
 
     def test_a_golden_rule_that_cannot_match_is_seen(self) -> None:

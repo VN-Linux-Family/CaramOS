@@ -1,8 +1,9 @@
-"""caramos-ota's prerm stops the user timers and paths of the sessions that are open, at a removal (vm-cin1, finding 3).
+"""caramos-ota's prerm stops the user units of the sessions that are open, at a removal (vm-cin1, finding 3).
 
 After `apt purge` with a session open, caramos-ota-notices.timer of that session ran on and its service failed with
-203/EXEC until the logout: the prerm stopped the system timers only. The block runs here with a made-up `systemctl` on
-PATH, which writes down what it is asked and answers as the real one does; `timeout` is the real one.
+203/EXEC until the logout: the prerm stopped the system timers only. caramos-sound-level.service, which a login starts
+as well and whose Restart= has no end, would try its program again and again. The block runs here with a made-up
+`systemctl` on PATH, which writes down what it is asked and answers as the real one does; `timeout` is the real one.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PRERM = ROOT / "debian/prerm"
 USER_UNITS = ROOT / "usr/lib/systemd/user"
-FIRST = "        # The user timers and paths, in each session that is open:"
+FIRST = "        # The user units that a login starts, in each session that is open:"
 
 # What `systemctl --no-legend --plain list-units --state=active 'user@*.service'` prints with two sessions open.
 TWO_SESSIONS = (
@@ -73,12 +74,20 @@ class PrermUserUnitTests(unittest.TestCase):
         lines = self.calls.read_text(encoding="utf-8").splitlines() if self.calls.exists() else []
         return [line for line in lines if " stop " in f" {line} "]
 
-    def test_every_user_timer_and_path_is_named(self) -> None:
-        shipped = sorted(path.name for path in USER_UNITS.iterdir() if path.suffix in (".timer", ".path"))
-        self.assertEqual(5, len(shipped))
+    def test_every_unit_that_a_login_starts_is_named(self) -> None:
+        # The other services have no [Install] section: a timer, a path or a program starts them, and they end.
+        units = [path for path in USER_UNITS.iterdir() if path.is_file()]
+        started = sorted(path.name for path in units if "[Install]" in path.read_text(encoding="utf-8").splitlines())
+        self.assertLessEqual({path.name for path in units if path.suffix in (".timer", ".path")}, set(started))
+        self.assertEqual(["caramos-sound-level.service"], [name for name in started if name.endswith(".service")])
+        self.assertEqual(6, len(started))
         self.run_block()
+        self.assertEqual(2, len(self.stops()))
         for line in self.stops():
-            self.assertEqual(shipped, sorted(word for word in line.split() if word.endswith((".timer", ".path"))))
+            self.assertEqual(started, sorted(line.partition(" stop ")[2].split()))
+        # What the others have that go on trying: a new one needs a look here.
+        restarting = [path.name for path in units if "\nRestart=" in path.read_text(encoding="utf-8")]
+        self.assertEqual(["caramos-sound-level.service"], restarting)
 
     def test_each_open_session_without_waiting(self) -> None:
         self.run_block()

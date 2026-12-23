@@ -35,7 +35,7 @@ GOLDEN_ALLOW = DOCS / "golden-allow-2d.txt"
 GOLDEN_ALLOW_XFCE = DOCS / "golden-allow-2d-xfce.txt"
 # The rules that only a computer in use needs, before and after the packages (plan-phase-4b.md, Task 15): never
 # joined for the ISOs, so test_golden_rules_hide_no_file_that_stays does not read it.
-GOLDEN_ALLOW_IN_USE = DOCS / "golden-allow-2d-in-use.txt"
+GOLDEN_ALLOW_IN_USE = DOCS / "golden-in-use-2d.txt"
 SPICES = PACKAGE_DIR / "vendor/spices/sources.json"
 ARTWORK_FILES = PACKAGE_DIR.parent / "caramos-artwork/files"
 

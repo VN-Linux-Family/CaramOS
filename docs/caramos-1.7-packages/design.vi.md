@@ -541,6 +541,10 @@ Giai đoạn 2 chỉ ký sau khi đã merge vào nhánh một `main` có caramos
 2. Chạy hết ma trận VM (M2, M3, A1, A2, A3, A8).
 3. Phát 1.7.0.n: 5% (kèm các máy thật của A14), rồi 25%, rồi 100%. Tôi đề xuất mỗi nấc ít nhất 3 ngày, anh chỉnh được; chỉ lên nấc khi không có báo cáo `failed` nào chưa rõ nguyên nhân và máy thật vẫn ổn.
 4. Ngừng viết migration. Máy còn kẹt được xử lý theo Q4 (mục 8).
+5. **Còn mở, phải làm trước bản đầu tiên sau 1.7.0.1 có sửa một file trong `/etc`** (24/12/2026): mất điện giữa lúc cập nhật một file như vậy.
+   - Có một khoảnh khắc file mới đã nằm trên máy mà dpkg vẫn ghi mã kiểm của file cũ. Máy mất điện đúng lúc đó thì bản sau nữa tưởng người dùng đã sửa file: nội dung cũ vẫn được dùng, file mới nằm bên cạnh với đuôi `.dpkg-dist`.
+   - Bản 1.7.0.1 chưa cần phần sửa này, vì các file đó có trong gói từ 1.7.0. Phần sửa nằm ở preinst của bản đứng sau bản bị ngắt (`caramos_adopt_preinst` trong `packages/caramos-desktop/lib/adopt.sh`).
+   - Cách sửa: dpkg ghi một mã kiểm, file trên máy có mã khác, và mã khác đó đúng là mã mà postinst của bản đang cài nêu ra (`caramos_adopt_installed`), thì không ai sửa file cả. Preinst để lại một bản sao `.caramos-adopt` cho postinst biết. Khoảng mười dòng, đã thử tay, còn thiếu test và một lượt duyệt riêng.
 
 **Sau này, trên nhánh `caramos-2.0`:** Mint 27 (resolute) và việc nâng 1.x lên 2.0, với thiết kế riêng.
 

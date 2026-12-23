@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import unittest
@@ -672,6 +673,9 @@ class TestPpaDesktop(Case):
         refusals = self.refusals()
         self.assertEqual([refusal.check for refusal in refusals], [11, 11])
         self.assertIn("#42", " ".join(refusal.text for refusal in refusals))
+        # `make upload-test` of the package cannot hand it on, so the text has the whole command.
+        self.assertIn("python3 -I tools/release/upload.py caramos-desktop --ppa test --n 3 --key KEY "
+                      "--known-patch-issue 42", refusals[1].text)
         self.assertEqual(self.questions, [])
         # The way round: the issue's number typed.
         self.answer = "42"
@@ -1252,8 +1256,12 @@ class Sending:
         for word in words:
             self.assertIn(word, out)
         self.assert_nothing_left()
-        self.assertEqual((self.cache / "sent").exists(), False)
+        self.assertEqual(self.sent_lines(), [])
         return out
+
+    def sent_lines(self) -> list[str]:
+        file = self.cache / "sent"
+        return file.read_text().splitlines() if file.exists() else []
 
     def assert_nothing_left(self) -> None:
         left = [path.name for path in self.cache.iterdir() if path.is_dir()] if self.cache.exists() else []
@@ -1412,6 +1420,137 @@ class SendSingle(Sending, TestPpaSingle):
                 self.assert_nothing_left()
 
 
+class SendOnce(Sending, TestPpaSingle):
+    """The same number is not sent twice, by whichever of the two programs, and nothing signed stays behind."""
+
+    LINE = "ppa:vietnamlinuxfamily/caram-os-test caramos-ky-so 0.1.2 2026-12-23T12:00:00+00:00"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.clock = NOW
+        self.world.now = lambda: self.clock
+        self.at: dict[str, object] = {}  # program -> what happens when it has run
+        self.lines_at_dput: list[str] = []
+
+    def _do(self, command: list[str], cwd: Path, environment: dict[str, str]) -> int:
+        code = super()._do(command, cwd, environment)
+        if command[0] == "dput":
+            self.lines_at_dput = self.sent_lines()
+        if happens := self.at.get(command[0]):
+            happens()
+        return code
+
+    def refused(self, *words: str) -> str:
+        self.did.clear()
+        self.world.answers.clear()
+        code, out = self.main("--key", KEY)
+        self.assertEqual((code, self.did), (1, []), out)
+        for word in words:
+            self.assertIn(word, out)
+        self.assert_nothing_left()
+        return out
+
+    def test_twice_before_launchpad_shows_it(self):
+        self.send_it()
+        self.assertEqual(self.lines_at_dput, [self.LINE])
+        self.clock += timedelta(minutes=14, seconds=59)
+        self.refused("caramos-ky-so 0.1.2", "15 minutes")
+        self.clock += timedelta(seconds=1)  # Launchpad never took it: the same number may go again
+        self.world.answers.clear()
+        self.send_it()
+        self.assertEqual(len(self.sent), 2)
+
+    def test_other_content_under_the_same_number(self):
+        self.send_it()
+        change(self.repo, {"packages/caramos-ky-so/payload/ky.py": "print('changed')\n"})
+        self.set_up_world()
+        self.refused("caramos-ky-so 0.1.2", "15 minutes")
+
+    def test_another_number_is_not_held_up(self):
+        self.send_it()
+        change(self.repo, {"packages/caramos-ky-so/debian/changelog": changelog("caramos-ky-so", "0.1.3")})
+        self.set_up_world()
+        self.send_it()
+        self.assertEqual([line.split()[2] for line in self.sent_lines()], ["0.1.2", "0.1.3"])
+
+    def test_one_program_at_a_time(self):
+        with upload.only_one_run(self.cache):  # as release.py holds it
+            self.refused("another upload", str(self.cache / "lock"))
+        self.at["make"] = lambda: self.assertRaises(upload.Refused, upload.only_one_run(self.cache).__enter__)
+        self.send_it()
+        with upload.only_one_run(self.cache):  # free again
+            pass
+
+    def test_ctrl_c_in_dput(self):
+        """Nobody knows whether it arrived: the line stays, and the next run does not send."""
+
+        def cut() -> None:
+            raise KeyboardInterrupt
+        self.at["dput"] = cut
+        self.assertEqual(self.main("--key", KEY)[0], 130)
+        self.assert_nothing_left()
+        self.assertEqual(self.sent_lines(), [self.LINE])
+        self.at.clear()
+        self.refused("15 minutes")
+
+    def test_a_file_that_cannot_be_written(self):
+        (self.cache / "sent.new").mkdir(parents=True)
+        code, out = self.main("--key", KEY)
+        self.assertEqual((code, self.programs()), (2, ["make", "debsign"]), out)
+        self.assertNotIn("sent caramos-ky-so", out)
+
+    def test_a_closed_terminal_leaves_nothing_signed(self):
+        for number in (signal.SIGHUP, signal.SIGTERM):
+            with self.subTest(number.name):
+                before = signal.getsignal(number)
+                reached = []
+
+                def end(number=number, reached=reached) -> None:
+                    # Without the handler of upload.py the signal would end this test run.
+                    if signal.getsignal(number) is not signal.SIG_DFL:
+                        os.kill(os.getpid(), number)
+                    reached.append(number)
+
+                def remove(*args, remove=shutil.rmtree, end=end, **options) -> None:
+                    end(reached=[])  # the shell and make send it once more, while the folder is removed
+                    remove(*args, **options)
+                self.did.clear()
+                self.at["debsign"] = end
+                with mock.patch.object(shutil, "rmtree", remove):
+                    code, out = self.main("--key", KEY)
+                self.assertEqual((code, reached, self.programs()), (130, [], ["make", "debsign"]), out)
+                self.assert_nothing_left()
+                self.assertEqual(self.sent_lines(), [])
+                self.assertEqual(signal.getsignal(number), before)
+
+    def test_an_ignored_signal_stays_ignored(self):  # nohup
+        before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        self.addCleanup(signal.signal, signal.SIGHUP, before)
+        self.at["debsign"] = lambda: os.kill(os.getpid(), signal.SIGHUP)
+        self.send_it()
+
+    def test_launchpad_is_asked_again_before_dput(self):
+        """The question, a Docker build and gpg's question can take hours."""
+
+        def put(commit: str | None, version: str = "0.1.2") -> None:
+            self.launchpad.put(ppa.TEST, "caramos-ky-so", version, commit=commit)
+        for name, happens, code, word in (
+                ("the same", lambda: put(self.head), 1, "already there"),
+                ("other content", lambda: put("1" * 40), 1, "needs a new number"),
+                ("a higher one", lambda: put(self.head, "0.1.3"), 1, "not higher"),
+                ("no answer", lambda: setattr(self.launchpad, "dead", True), 2, "no answer")):
+            with self.subTest(name):
+                self.launchpad.entries[(ppa.TEST, "caramos-ky-so")] = []
+                self.world.answers.clear()
+                self.did.clear()
+                self.at["debsign"] = happens
+                got, out = self.main("--key", KEY)
+                self.assertEqual((got, self.programs()), (code, ["make", "debsign"]), out)
+                self.assertIn(word, out)
+                self.assert_nothing_left()
+                self.assertEqual(self.sent_lines(), [])
+
+
 class SendWithoutDebian(Sending, Case):
     """fcitx5: Ubuntu's source and patches, no debian/ in the folder."""
 
@@ -1446,21 +1585,45 @@ class SendToMain(Sending, Case):
         self.assertIn("0.1.2", self.questions[0])
         self.assertNotIn("Commit:", self.sent[0])
 
+    def test_a_commit_line_never_goes_there(self):
+        self.answer = "0.1.2"
+        path = "packages/caramos-ky-so/debian/changelog"
+        text = changelog("caramos-ky-so", "0.1.2").replace("A change.", f"A change.\n  * Commit: {self.head}")
+        change(self.repo, {path: text})
+        self.launchpad.entries[(ppa.TEST, "caramos-ky-so")] = []
+        self.set_up_world()
+        self.assertIn("* Commit: ", (self.repo / path).read_text())
+        self.assert_stopped(["make"], "'* Commit:'", "main PPA none", "not signed")
+
+    def test_the_question_holds_the_lock(self):
+        def ask(question: str) -> str:
+            self.assertRaises(upload.Refused, upload.only_one_run(self.cache).__enter__)
+            return "0.1.2"
+        self.world.ask = ask
+        self.send_it()
+
+    def test_twice_asks_nothing(self):
+        self.answer = "0.1.2"
+        self.send_it()
+        self.questions.clear()
+        code, out = self.main("--key", KEY)
+        self.assertEqual((code, self.questions, len(self.sent)), (1, [], 1), out)
+
     def test_main_needs_the_number_typed(self):
         for answer in (None, "", "y", "0.1.1", "0.1.2 now"):
             with self.subTest(answer=answer):
                 self.answer = answer
                 self.assert_stopped([], "0.1.2")
-                self.assertFalse(self.cache.exists())
 
     def test_a_changed_program_sends_nothing(self):
         """The checks run from the working tree: a forgotten change in them would go unnoticed (review of Task 4)."""
 
         self.answer = "0.1.2"
-        change(self.repo, {name: "# a check\n" for name in ("tools/release/upload.py", "tools/release/README.md",
-                                                            "packages/caramos-ota/tools/ppa-packages.py")})
+        committed = ("tools/release/upload.py", "packages/caramos-ota/tools/ppa-packages.py",
+                     OTA_LIB + "release_packages.py")  # ppa-packages.py loads it: the rules of check 8 and of versions
+        change(self.repo, {name: "# a check\n" for name in (*committed, "tools/release/README.md")})
         self.set_up_world()
-        for name in ("tools/release/upload.py", "packages/caramos-ota/tools/ppa-packages.py", "tools/release/new.py"):
+        for name in (*committed, "tools/release/new.py"):
             with self.subTest(name=name):
                 path = self.repo / name
                 before = path.read_text() if path.exists() else None

@@ -50,11 +50,14 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import dataclasses
+import fcntl
 import http.client
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -62,7 +65,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -85,6 +88,7 @@ MAX_PAGES = 30
 COMMAND_TIMEOUT = 1800  # seconds for checks 5 and 6
 
 CACHE = Path.home() / ".cache/caramos-release"
+JUST_SENT = timedelta(minutes=15)  # Launchpad shows an upload some minutes later: ABSENT says nothing yet
 DPUT_CONFIG = "/etc/dput.cf"
 # What make, debsign and dput get of the person's environment, and nothing else: `make upload-test N=3 VERSION=9` hands
 # its variables on (MAKEFLAGS and the environment), and there they win over those of the package's own Makefile.
@@ -94,7 +98,9 @@ ENVIRONMENT = frozenset({
     "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG", "DOCKER_CERT_PATH", "DOCKER_TLS_VERIFY",
     "http_proxy", "https_proxy", "no_proxy", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"})
 
-OWN_FOLDERS = ("tools/release", "packages/caramos-ota/tools")  # where this program and what it imports lie
+# Where this program and what it loads lie: ppa.py loads caramos-ota's tools/ppa-packages.py, and that the last one.
+OWN_FOLDERS = ("tools/release", "packages/caramos-ota/tools",
+               "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_packages.py")
 STAMPED = ("caramos-ota", "caramos-desktop")
 # The two sources whose upstream number has a ~ (0.25.0~rc1-..., 0.2.1~git...): the only ~ on the main PPA.
 UPSTREAM_TILDE = ("opensc", "printer-driver-captdriver")
@@ -1027,9 +1033,13 @@ class _Checks:
                        if issue.get("title") == PATCH_ISSUE_TITLE and "pull_request" not in issue]
         if known is None:
             for issue in open_issues:
-                self.refuse(11, f"issue #{issue.get('number')} '{PATCH_ISSUE_TITLE}' is open: "
-                                f"{issue.get('html_url')}. Fix the patches, or, on the day a fix has to go out, "
-                                f"--known-patch-issue {issue.get('number')}")
+                number = issue.get("number")
+                alone = (f"python3 -I tools/release/upload.py {job.folder} --ppa {'main' if self.main else 'test'}"
+                         f"{f' --n {job.n}' if job.n else ''} --key KEY --known-patch-issue {number}")
+                self.refuse(11, f"issue #{number} '{PATCH_ISSUE_TITLE}' is open: {issue.get('html_url')}. Fix the "
+                                f"patches, or, on the day a fix has to go out: KNOWN_PATCH_ISSUE={number} after the make "
+                                "command of the whole chain, at the top of the repository; for this package alone, whose "
+                                f"make command does not know it: {alone}")
             return
         others = [issue for issue in open_issues if str(issue.get("number")) != known]
         for issue in others:
@@ -1238,12 +1248,107 @@ def send(job: Job, changes: Path, world: World) -> None:
           f"the upload of {job.source} {job.version} to {ppa.TARGET[job.ppa]}")
 
 
-def _note_sent(job: Job, cache: Path, now: datetime) -> None:
-    """The line that release.py looks for: Launchpad shows an upload only some minutes later."""
+class SentFile:
+    """`<ppa> <source> <version> <time>`, one line for each dput. Launchpad shows an upload some minutes later."""
 
-    with open(cache / "sent", "a", encoding="utf-8") as notes:
-        notes.write(f"{ppa.TARGET[job.ppa]} {job.source} {job.version} "
-                    f"{now.astimezone(timezone.utc).isoformat(timespec='seconds')}\n")
+    def __init__(self, path: Path):
+        self.path = path
+
+    def _lines(self) -> list[str]:
+        try:
+            return self.path.read_text(encoding="utf-8", errors="replace").splitlines()
+        except FileNotFoundError:
+            return []
+
+    def _key(self, job: Job) -> list[str]:
+        return [ppa.TARGET[job.ppa], job.source, job.version]
+
+    def when(self, job: Job) -> datetime | None:
+        """The last dput of this version; a line that is not one of ours is passed over."""
+
+        for line in reversed(self._lines()):
+            words = line.split()
+            if len(words) == 4 and words[:3] == self._key(job):
+                with contextlib.suppress(ValueError):
+                    when = datetime.fromisoformat(words[3])
+                    if when.tzinfo:
+                        return when
+        return None
+
+    def add(self, job: Job, now: datetime) -> None:
+        line = " ".join([*self._key(job), now.astimezone(timezone.utc).isoformat(timespec="seconds")])
+        self._write([*self._lines(), line])
+
+    def remove(self, job: Job) -> None:
+        self._write([line for line in self._lines() if line.split()[:3] != self._key(job)])
+
+    def _write(self, lines: list[str]) -> None:
+        temporary = self.path.with_name(self.path.name + ".new")
+        temporary.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+        temporary.replace(self.path)
+
+
+@contextlib.contextmanager
+def only_one_run(cache: Path) -> Iterator[None]:
+    """For upload.py and release.py alike: two at once would each send what Launchpad does not show yet."""
+
+    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with open(cache / "lock", "w", encoding="utf-8") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Refused(f"another upload is running on this computer ({cache / 'lock'} is held): wait for it") \
+                from None
+        yield
+
+
+@contextlib.contextmanager
+def _like_ctrl_c() -> Iterator[None]:
+    """A closed terminal (SIGHUP) or `kill` (SIGTERM) ends Python without `finally`, and a signed package would stay
+    behind, which a dput by hand could send past every check. The first of them ends the run as Ctrl-C does; the next
+    ones, from the shell and from make, do not disturb the cleaning up. An ignored one (nohup) stays ignored."""
+
+    ours = [number for number in (signal.SIGHUP, signal.SIGTERM) if signal.getsignal(number) is signal.SIG_DFL]
+
+    def stop(_number: int, _frame: object) -> None:
+        for number in ours:
+            signal.signal(number, signal.SIG_IGN)
+        raise KeyboardInterrupt
+    try:
+        for number in ours:
+            signal.signal(number, stop)
+        yield
+    finally:
+        for number in ours:
+            signal.signal(number, signal.SIG_DFL)
+
+
+def _not_twice(job: Job, sent: SentFile, now: datetime) -> None:
+    when = sent.when(job)
+    if when and now - when < JUST_SENT:
+        minutes = JUST_SENT // timedelta(minutes=1)
+        raise Refused(f"{job.source} {job.version} went to {ppa.TARGET[job.ppa]} at {when.isoformat()}, or was stopped "
+                      f"while it did, less than {minutes} minutes ago, and Launchpad shows an upload only some minutes "
+                      f"later. It is not sent twice. Is it there: {_look_command(job)}. When it is not, try again "
+                      f"{minutes} minutes after that time")
+
+
+def _still_free(job: Job, world: World) -> None:
+    """Checks 2 and 10 once more, with new answers: since the first time a person has read a question, Docker has built
+    and gpg has asked, which can take hours."""
+
+    with contextlib.ExitStack() as stack:
+        checks = _Checks(job, dataclasses.replace(world, answers={}), stack, None)
+        there, refusal = checks.already()
+        checks.check_higher()
+    reasons = [text for text in (there, refusal, *(found.text for found in checks.refusals)) if text]
+    if reasons:
+        raise Refused(f"Launchpad has changed since the checks: {'; '.join(reasons)}")
+
+
+def _look_command(job: Job) -> str:
+    return (f"python3 -I tools/release/ppa.py {'main' if job.ppa == ppa.MAIN else 'test'} "
+            f"{job.source} {job.version}")
 
 
 def program_as_committed(world: World, *, sends: bool) -> None:
@@ -1268,25 +1373,34 @@ def _say_what_is_left_out(job: Job, world: World) -> None:
 
 
 def build_and_send(job: Job, world: World, key: str | None, cache: Path) -> None:
-    where = ppa.TARGET[job.ppa]
     if not key:
         raise Refused("no key to sign with: --key (the Makefiles give GPG_KEY)")
-    if job.ppa == ppa.MAIN:
-        confirm(world, f"{job.source} {job.version} goes to {where}: every computer that has the package, or is told "
-                       f"to install it, gets it within a day, and Launchpad never takes the number back.\n"
-                       f"Built from commit {job.commit}; every check passed.", job.version)
-    cache.mkdir(mode=0o700, parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix=f"{job.source}-", dir=cache))
-    try:
-        print(f"building {job.source} {job.version} from commit {job.commit}")
-        send(job, build(job, world, work, key=key), world)
-    finally:
-        shutil.rmtree(work, ignore_errors=True)
-        if work.exists():  # a container that was cut leaves files of root
-            print(f"warning: {work} could not be removed: delete it by hand", file=sys.stderr)
+    where = ppa.TARGET[job.ppa]
+    with _like_ctrl_c(), only_one_run(cache):
+        sent = SentFile(cache / "sent")
+        _not_twice(job, sent, world.now())
+        if job.ppa == ppa.MAIN:
+            confirm(world, f"{job.source} {job.version} goes to {where}: every computer that has the package, or is "
+                           f"told to install it, gets it within a day, and Launchpad never takes the number back.\n"
+                           f"Built from commit {job.commit}; every check passed.", job.version)
+        work = Path(tempfile.mkdtemp(prefix=f"{job.source}-", dir=cache))
+        try:
+            print(f"building {job.source} {job.version} from commit {job.commit}")
+            changes = build(job, world, work, key=key)
+            _still_free(job, world)
+            # The line comes first: after a Ctrl-C in the middle of a dput nobody knows whether it arrived.
+            sent.add(job, world.now())
+            try:
+                send(job, changes, world)
+            except Refused:
+                sent.remove(job)
+                raise
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+            if work.exists():  # a container that was cut leaves files of root
+                print(f"warning: {work} could not be removed: delete it by hand", file=sys.stderr)
     print(f"sent {job.source} {job.version} to {where}. Launchpad builds it now; when computers can install it:\n"
-          f"  python3 -I tools/release/ppa.py {'main' if job.ppa == ppa.MAIN else 'test'} {job.source} {job.version}")
-    _note_sent(job, cache, world.now())
+          f"  {_look_command(job)}")
 
 
 # ---- The command line ----------------------------------------------------------------------------------------------
@@ -1326,7 +1440,7 @@ def main(argv: list[str] | None = None, *, world: World | None = None, top: Path
         print(f"upload.py: not confirmed: {error}. Nothing was built or sent", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        print("upload.py: stopped by Ctrl-C", file=sys.stderr)
+        print("upload.py: stopped by Ctrl-C, or because the terminal was closed", file=sys.stderr)
         return 130
     except Refused as error:
         print(f"upload.py: refused: {error}", file=sys.stderr)

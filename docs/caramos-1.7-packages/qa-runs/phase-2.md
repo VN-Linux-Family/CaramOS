@@ -241,4 +241,14 @@ Mọi so sánh của 2e ("ISO mới có mất gì so với cách dựng cũ khô
 - **Cách dựng cũ trên nhánh vẫn cho ra đúng các gói của 1.6.0.** So danh sách gói trong `var/lib/dpkg/status`: bản Cinnamon chỉ khác số của `caramos-ota` (`1.6.0-0caramos1` thành `1.7.0~test0-0caramos1`); bản Xfce khác thêm `xfce4-caramos-plugin` (`2.20.0` thành `2.21.0`, số chưa phát hành của nhánh). Mọi gói khác cùng tên, cùng số.
 - **ISO Mint đúng bản đã biết:** cả hai job có bước tính sha256 của ISO Mint 22.3 và so với bảng số liệu trong kế hoạch. Bước này xanh.
 - **Nơi giữ:** `~/caramos-dev/caramos-1.7/iso/reference/` và `~/caramos-dev/caramos-1.7/iso/1.6.0/`, ngoài repo. Danh sách gói của cả bốn nằm ở `iso/reference/out/`.
-- **Còn thiếu:** danh sách gói thật dạng `filesystem.manifest` và so từng file giữa hai cặp, bằng `iso_image.py`, sau khi Task 1 được merge. Cả bốn ISO hiện mang nguyên `filesystem.manifest` của Mint, đề ngày 8/1/2026.
+- **Danh sách gói thật** (`iso_image.py manifest`, 23/12/2026) nằm ở `iso/reference/out/<bản>/filesystem.manifest.real`. Cả bốn ISO vẫn mang nguyên `casper/filesystem.manifest` của Mint, đề ngày 8/1/2026. Task 8 mới thay file đó bằng danh sách thật.
+
+| ISO | Số dòng | sha256 của danh sách thật |
+|---|---|---|
+| Mốc, Cinnamon | 2066 | `5577e3dfa8e36bccab82b7fbb43fe46891027bf15400dbdcb484168c5b2db184` |
+| Mốc, Xfce | 2045 | `480ac8a8149cfd51a66c29c04924c127ae956120feef1638990cdad2cf07b1e7` |
+| 1.6.0, Cinnamon | 2066 | `8b5bc6bd7dc01500725f6fd8142d1648c798395e727ea5d0f41c8f6b1db7c150` |
+| 1.6.0, Xfce | 2045 | `cd01795f19dbbe5787b3b69a8a816fbd32605f9193eca1cd94ba4dbfa9262be6` |
+
+- **So từng file bằng `iso_image.py files`, 1.6.0 với bản mốc, 23/12/2026:** trên mỗi ISO, phần ngoài squashfs (menu khởi động, nhãn ổ, vùng khởi động) giống hệt nhau. Trong hệ thống, Cinnamon có 9 dòng khác và Xfce có 10, dòng nào cũng là dấu của lần dựng: giờ dựng trong `etc/caramos-customized` và `etc/mdadm/mdadm.conf`, sổ và bản lưu của `caramos-ota` (tên có giờ), chỉ mục của `command-not-found`, và giờ sửa ghi bên trong hai ảnh PNG của slide trình cài đặt. Phần khác nhau do `caramos-ota` và plugin Xfce khác số bản thì công cụ tự giải thích được: 43 đường dẫn ở Cinnamon, 52 ở Xfce. Vậy cách dựng cũ trên nhánh vẫn cho ra đúng 1.6.0.
+- **File mà gói có ghi nhưng ISO không có**, giống nhau ở bản mốc và 1.6.0, đã có dòng giải thích trong `expected-files.tsv`: `etc/apparmor.d/disable` và `lib64.usr-is-merged` ở cả hai bản (ảnh gốc của Mint cũng không có), thêm `linuxmint.xml` của `mint-artwork` ở Cinnamon (cách dựng của CaramOS gỡ).

@@ -88,19 +88,44 @@ die() {
   exit 1
 }
 
-# Runs a command that changes something; with --dry-run it is only printed.
+# Runs a command that changes something; with --dry-run it is only printed. The lock (file descriptor 9) stays with this
+# script: a libvirtd that virsh starts, or anything else that stays, must not keep it.
 act() {
   if [[ "${DRY_RUN}" == 1 ]]; then
     printf '+'
     printf ' %q' "$@"
     printf '\n'
   else
-    "$@"
+    "$@" 9>&-
   fi
 }
 
 virsh_() {
-  LC_ALL=C virsh -c "${VIRSH_URI}" "$@"
+  LC_ALL=C virsh -c "${VIRSH_URI}" "$@" 9>&-
+}
+
+# Letters a to z, digits and -, at most 40; [a-z] means other letters as well in most languages, so not in the caller's.
+plain_name() {
+  local LC_ALL=C
+  [[ "$1" =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]]
+}
+
+# One make-vm.sh at a time works on a machine, or downloads an ISO. Kept until this script ends.
+take_lock() {
+  [[ "${DRY_RUN}" == 1 ]] && return 0
+  exec 9>"${CARAMCONV_DIR}/.lock-$1"
+  # Not at once: busy_domains of another one looks at the lock for a moment.
+  flock -w 3 9 || die "another make-vm.sh works on $1; wait until it has finished"
+}
+
+# Machines that a make-vm.sh works on, this one's own included: between its steps such a machine may be off, or not
+# there yet, and still has its turn. Everyone takes the lock first and looks afterwards, so two never miss each other.
+busy_domains() {
+  local file
+  for file in "${CARAMCONV_DIR}/.lock-${PREFIX}"*; do
+    [[ -e "${file}" ]] || continue
+    flock -ns "${file}" true 9>&- || printf '%s\n' "${file##*/.lock-}"
+  done
 }
 
 # The domain of a machine. A name with the prefix already is taken as it is; anything that is not a plain name is
@@ -108,7 +133,7 @@ virsh_() {
 domain_of() {
   local name="${1:-}"
   name="${name#"${PREFIX}"}"
-  [[ "${name}" =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || die "not a machine name: '${1:-}' (letters, digits and -, at most 40)"
+  plain_name "${name}" || die "not a machine name: '${1:-}' (letters, digits and -, at most 40)"
   printf '%s%s\n' "${PREFIX}" "${name}"
 }
 
@@ -150,6 +175,8 @@ iso_field() {
 
 need_dir() {
   [[ -n "${CARAMCONV_DIR:-}" ]] || die "CARAMCONV_DIR is not set. Ask the controller for the place on the disk (about 30 GB of ISOs pass through it, one at a time, and the base disks stay), then: export CARAMCONV_DIR=/that/folder"
+  # qemu looks for the base of an overlay from the overlay's folder, not from here.
+  [[ "${CARAMCONV_DIR}" == /* ]] || die "CARAMCONV_DIR is not an absolute path: ${CARAMCONV_DIR}"
   [[ "${DRY_RUN}" == 1 || -d "${CARAMCONV_DIR}" ]] || die "CARAMCONV_DIR does not exist: ${CARAMCONV_DIR}"
 }
 
@@ -167,15 +194,19 @@ overlay_path() {
   printf '%s/disks/%s.qcow2\n' "${CARAMCONV_DIR}" "$1"
 }
 
+# No answer from virsh is not "no such machine".
 domain_exists() {
   [[ "${DRY_RUN}" == 1 ]] && return 1
-  virsh_ dominfo "$1" >/dev/null 2>&1
+  local all
+  all="$(virsh_ list --all --name)" || die "virsh does not say which machines there are (${VIRSH_URI})"
+  grep -qxF -- "$1" <<<"${all}"
 }
 
-# Running and paused ones: a paused machine still holds its memory.
+# Running and paused ones: a paused machine still holds its memory. And those that another make-vm.sh works on.
 active_domains() {
   [[ "${DRY_RUN}" == 1 ]] && return 0
-  virsh_ list --name
+  virsh_ list --name || return 1
+  busy_domains
 }
 
 state_of() {
@@ -200,8 +231,35 @@ user_of() {
 vm_dev() {
   local domain="$1" user="$2"
   shift 2
-  act env VM_DOMAIN="${domain}" REMOTE_USER="${user}" REMOTE_PASSWORD="${USER_PASSWORD}" VIRSH_URI="${VIRSH_URI}" \
-    "${VM_DEV}" "$@"
+  case "$1" in
+    setup | run | install-to-disk) on_this_computer "${domain}" "${user}" ;;
+  esac
+  vm_settings "${domain}" "${user}"
+  act env "${SETTINGS[@]}" "${VM_DEV}" "$@"
+}
+
+# What vm-dev.sh and vm-common.sh are told, into SETTINGS. They also take REMOTE_HOST and more from the environment and
+# from vm.local.env, which is for real computers; a value given here, an empty one too, wins over both. An empty
+# REMOTE_HOST means "the address that libvirt has for VM_DOMAIN", and the host key is filed under the machine's name.
+vm_settings() {
+  local name
+  SETTINGS=(REMOTE_HOST= REMOTE_PORT=22 VM_DOMAIN="$1" REMOTE_USER="$2" REMOTE_PASSWORD="${USER_PASSWORD}"
+    VIRSH_URI="${VIRSH_URI}" VM_GUEST_DIR=.caramos-vm VM_SUDO_PROMPT=0)
+  # These may be set in the environment, never in the file.
+  for name in BASE VM_KNOWN_HOSTS VM_SSH_PUBKEY VM_TERMINAL_WAIT VM_INSTALL_MINUTES; do
+    SETTINGS+=("${name}=${!name:-}")
+  done
+}
+
+# Before anything is copied to a machine or run in it: its address is one that this computer reaches on libvirt's own
+# bridge, not through a router or another network card.
+on_this_computer() {
+  [[ "${DRY_RUN}" == 1 ]] && return 0
+  local ip route
+  ip="$(vm_common "$1" "$2" vm_ip)" || die "$1 has no address yet: is it running? make-vm.sh list"
+  route="$(LC_ALL=C ip -4 -o route get "${ip}" 2>/dev/null)" || route=""
+  [[ "${route}" =~ ^"${ip} dev "virbr[0-9]+" " ]] ||
+    die "$1: ${ip} is not on this computer's VM network (${route:-no route}); nothing was sent there"
 }
 
 # The host's key typed into the desktop of a machine that was just started; once more when the first try came too early
@@ -210,8 +268,8 @@ bootstrap() {
   local domain="$1" user="$2" sudo_prompt="$3" try
   for try in 1 2; do
     act sleep "${BOOT_WAIT}"
-    if act env VM_SUDO_PROMPT="${sudo_prompt}" VM_DOMAIN="${domain}" REMOTE_USER="${user}" \
-      REMOTE_PASSWORD="${USER_PASSWORD}" VIRSH_URI="${VIRSH_URI}" "${VM_DEV}" bootstrap; then
+    vm_settings "${domain}" "${user}"
+    if act env "${SETTINGS[@]}" VM_SUDO_PROMPT="${sudo_prompt}" "${VM_DEV}" bootstrap; then
       return 0
     fi
     echo "make-vm.sh: try ${try}: no ssh to ${domain} yet" >&2
@@ -219,11 +277,15 @@ bootstrap() {
   die "${domain}: the ssh key did not arrive. Look: virt-viewer -c ${VIRSH_URI} ${domain} (README.md, First run, step 3)"
 }
 
-# Calls one function of vm-common.sh (vm_push, vm_wait_ssh) for our domain.
+# Calls one function of vm-common.sh (vm_ip, vm_push, vm_run, vm_wait_ssh) for our domain.
 vm_common() {
   local domain="$1" user="$2"
   shift 2
-  act env VM_DOMAIN="${domain}" REMOTE_USER="${user}" VIRSH_URI="${VIRSH_URI}" \
+  case "$1" in
+    vm_push | vm_run) on_this_computer "${domain}" "${user}" ;;
+  esac
+  vm_settings "${domain}" "${user}"
+  act env "${SETTINGS[@]}" \
     bash -c 'source "$1/vm-common.sh" && shift && "$@"' vm-common "$(dirname "${VM_DEV}")" "$@"
 }
 
@@ -237,9 +299,12 @@ wait_off() {
   die "${domain} did not stop within 10 minutes"
 }
 
+# Not for a machine that runs already: it has its memory.
 check_memory() {
   [[ "${DRY_RUN}" == 1 ]] && return 0
-  local kb
+  local kb running
+  running="$(virsh_ list --name)" || die "virsh does not say which machines run (${VIRSH_URI})"
+  grep -qxF -- "$1" <<<"${running}" && return 0
   kb="$(awk '$1 == "MemAvailable:" {print $2}' "${MEMINFO}")"
   [[ -n "${kb}" ]] || die "cannot read MemAvailable from ${MEMINFO}"
   ((kb / 1024 >= MIN_AVAILABLE_MB)) ||
@@ -281,6 +346,7 @@ cmd_fetch() {
   url="${MIRROR}/$(iso_field "${id}" folder)/${file}"
   target="$(iso_path "${id}")"
   sum="$(iso_field "${id}" sha256)"
+  take_lock "iso-${id}"
   act mkdir -p "${CARAMCONV_DIR}/iso"
   act curl -fL --retry 3 -C - -o "${target}.part" "${url}"
   if [[ "${DRY_RUN}" == 1 ]]; then
@@ -318,19 +384,25 @@ cmd_base() {
   [[ "${2:-}" == --uefi ]] && firmware=uefi
   iso_row "${id}" >/dev/null
   need_dir
-  local domain="${PREFIX}base-${id}" disk iso method
+  local domain="${PREFIX}base-${id}" disk target iso method
   [[ "${firmware}" == uefi ]] && domain="${domain}-uefi"
-  disk="$(base_path "${id}" "${firmware}")"
+  target="$(base_path "${id}" "${firmware}")"
   iso="$(iso_path "${id}")"
   method="$(iso_field "${id}" method)"
   [[ "${DRY_RUN}" == 1 || -f "${iso}" ]] || die "no ISO at ${iso}: make-vm.sh fetch ${id}"
-  [[ "${DRY_RUN}" == 1 || ! -e "${disk}" ]] || die "${disk} exists already; a base disk is made once"
+  # Its name says "finished" to create; until then it has another one.
+  disk="${target}.part"
+  [[ "${method}" == live ]] && disk="${target}"
+  take_lock "${domain}"
+  [[ "${DRY_RUN}" == 1 || ! -e "${target}" ]] || die "${target} exists already; a base disk is made once"
   domain_exists "${domain}" && die "${domain} exists (a base install that did not finish?): make-vm.sh delete ${domain#"${PREFIX}"}"
-  check_memory
+  check_memory "${domain}"
   check_alone "${domain}"
   local -a fw
   mapfile -t fw < <(firmware_args "${firmware}")
   act mkdir -p "${CARAMCONV_DIR}/disks"
+  # What an install that was cut left behind; it may be libvirt's, and only its folder ours.
+  act rm -f -- "${target}.part"
   act qemu-img create -f qcow2 "${disk}" "${VM_DISK_GB}G"
   act virt-install --connect "${VIRSH_URI}" --name "${domain}" --memory "${VM_MEMORY_MB}" --vcpus "${VM_CPUS}" \
     --cpu host-passthrough --os-variant ubuntu24.04 "${fw[@]}" \
@@ -367,9 +439,10 @@ cmd_base() {
   wait_off "${domain}"
   act virsh -c "${VIRSH_URI}" undefine "${domain}" --nvram
   # The base disk is never written again: every machine is an overlay on it.
-  act chmod a-w "${disk}" || echo "make-vm.sh: ${disk} stays writable (libvirt kept it as its own)" >&2
+  act chmod a-w "${disk}" || echo "make-vm.sh: ${target} stays writable (libvirt kept it as its own)" >&2
+  act mv -- "${disk}" "${target}"
   [[ "${DRY_RUN}" == 1 ]] || rm -rf -- "${stage}"
-  echo "[OK] base disk ${disk}. The ISO is no longer needed: make-vm.sh delete-iso ${id}"
+  echo "[OK] base disk ${target}. The ISO is no longer needed: make-vm.sh delete-iso ${id}"
 }
 
 cmd_create() {
@@ -380,13 +453,16 @@ cmd_create() {
   domain="$(domain_of "${name}")"
   iso_row "${id}" >/dev/null
   need_dir
+  [[ "$(iso_field "${id}" method)" != live ]] ||
+    die "${id} runs live and has no base disk to make a machine from: make-vm.sh base ${id} is its machine, base-${id}"
+  take_lock "${domain}"
   local base overlay
   base="$(base_path "${id}" "${firmware}")"
   overlay="$(overlay_path "${domain}")"
   [[ "${DRY_RUN}" == 1 || -f "${base}" ]] || die "no base disk ${base}: make-vm.sh base ${id}${firmware:+ --uefi}"
   [[ "${DRY_RUN}" == 1 || ! -e "${overlay}" ]] || die "${overlay} exists: make-vm.sh delete ${name}"
   domain_exists "${domain}" && die "${domain} exists already"
-  check_memory
+  check_memory "${domain}"
   check_alone "${domain}"
   local -a fw
   mapfile -t fw < <(firmware_args "${firmware}")
@@ -396,6 +472,8 @@ cmd_create() {
     --disk "path=${overlay},format=qcow2,bus=virtio" --import \
     --network network=default,model=virtio --graphics spice \
     --channel unix,target.type=virtio,target.name=org.qemu.guest_agent.0 --noautoconsole
+  # A machine of this name that existed before had another ssh host key.
+  vm_dev "${domain}" "${USER_NAME}" forget-host-key
   if [[ "${firmware}" == uefi ]]; then
     # libvirt takes no snapshot with memory of a domain with UEFI variables; such a machine is made anew instead.
     echo "[OK] ${domain} (UEFI, no snapshot: make-vm.sh delete ${name} && make-vm.sh create ${name} ${id} --uefi)"
@@ -421,7 +499,9 @@ cmd_start() {
   local domain
   domain="$(domain_of "${1:-}")"
   [[ "$(state_of "${domain}")" == running ]] && { echo "${domain} runs already"; return 0; }
-  check_memory
+  need_dir
+  take_lock "${domain}"
+  check_memory "${domain}"
   check_alone "${domain}"
   act virsh -c "${VIRSH_URI}" start "${domain}"
 }
@@ -441,23 +521,32 @@ cmd_destroy() {
 cmd_snapshot() {
   local domain snap="${2:-}"
   domain="$(domain_of "${1:-}")"
-  [[ "${snap}" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "usage: make-vm.sh snapshot NAME SNAP (a plain name)"
+  plain_name "${snap}" || die "usage: make-vm.sh snapshot NAME SNAP (a plain name)"
   act virsh -c "${VIRSH_URI}" snapshot-create-as "${domain}" "${snap}" --atomic
 }
 
 cmd_reset() {
   local domain snap="${2:-clean}"
   domain="$(domain_of "${1:-}")"
-  [[ "${snap}" =~ ^[a-z0-9][a-z0-9-]*$ ]] || die "not a snapshot name: ${snap}"
-  check_memory
+  plain_name "${snap}" || die "not a snapshot name: ${snap}"
+  need_dir
+  take_lock "${domain}"
+  check_memory "${domain}"
   check_alone "${domain}"
   act virsh -c "${VIRSH_URI}" snapshot-revert "${domain}" --snapshotname "${snap}" --running
+  # The machine wakes up at the time of the snapshot, and apt refuses repositories "from the future": the host's time.
+  # The 1 leaves caramos-ota's timers alone, which a conversion has to live with.
+  local user
+  user="$(user_of "${domain}")"
+  vm_common "${domain}" "${user}" vm_wait_ssh 300 || die "${domain} is back at ${snap} but did not answer on ssh within 5 minutes; its clock is still the snapshot's"
+  vm_common "${domain}" "${user}" vm_run after-revert.sh "$(date -u +%s)" 1 || die "${domain} is back at ${snap}, but its clock could not be set"
 }
 
 cmd_delete() {
   local domain
   domain="$(domain_of "${1:-}")"
   need_dir
+  take_lock "${domain}"
   # A create that failed early leaves a disk without a domain.
   if [[ "${DRY_RUN}" == 1 ]] || domain_exists "${domain}"; then
     [[ "$(state_of "${domain}")" == "shut off" ]] || act virsh -c "${VIRSH_URI}" destroy "${domain}"
@@ -473,6 +562,8 @@ cmd_push() {
   if [[ "${DRY_RUN}" == 1 ]]; then
     stage="<temporary folder>"
   else
+    # Refused before the folder is made, or it would stay.
+    on_this_computer "${domain}" "$(user_of "${domain}")"
     stage="$(mktemp -d)"
     cp -- "${SCRIPT_DIR}"/*.sh "${SCRIPT_DIR}"/*.py "${SCRIPT_DIR}/../qa_golden.py" "${stage}/"
   fi
@@ -542,6 +633,8 @@ main() {
     DRY_RUN=1
     shift
   fi
+  # A libvirt of another computer would be qemu+ssh://user@host/system.
+  [[ "${VIRSH_URI}" =~ ^(qemu|test):///[A-Za-z]+$ ]] || die "VIRSH_URI is not this computer's libvirt: ${VIRSH_URI}"
   local command="${1:-help}"
   shift || true
   case "${command}" in

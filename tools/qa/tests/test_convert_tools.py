@@ -6,15 +6,24 @@ that write down how they were called, and serve.py builds its page with sockets 
 
 from __future__ import annotations
 
+import ast
+import contextlib
+import fcntl
 import importlib.util
+import io
+import ipaddress
 import json
 import os
 import re
 import shlex
+import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import textwrap
+import threading
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -57,9 +66,23 @@ if [ "$name" = virsh ]; then
         # Without --all, virsh lists the active domains: running and paused ones.
         if [[ " $* " == *" --all "* ]]; then printf '%b' "${STUB_ALL:-}"; else printf '%b' "${STUB_ACTIVE:-}"; fi; exit 0 ;;
       domstate) printf '%s\n' "${STUB_STATE:-shut off}"; exit 0 ;;
-      dominfo) exit "${STUB_DOMINFO_RC:-1}" ;;
+      dominfo) exit 0 ;;
+      domifaddr) printf ' vnet0  52:54:00:00:00:01  ipv4  %s/24\n' "${STUB_IP:-192.168.122.50}"; exit 0 ;;
     esac
   done
+fi
+if [ "$name" = ip ]; then
+  # ip -4 -o route get ADDRESS
+  case "${@: -1}" in
+    192.168.122.*) printf '%s dev virbr0 src 192.168.122.1 uid 1000 \\    cache \n' "${@: -1}" ;;
+    *) printf '%s via 192.168.1.1 dev wlan0 src 192.168.1.5 uid 1000 \\    cache \n' "${@: -1}" ;;
+  esac
+fi
+if [ "$name" = virt-install ] && [ -n "${STUB_INSTALL_HOLDS:-}" ]; then
+  # Two things that stay after this program: one like a libvirtd that the first call started, and a test that waits.
+  (sleep 20 >/dev/null 2>&1 </dev/null &)
+  : > "$STUB_LOG.installing"
+  while [ ! -e "$STUB_LOG.go-on" ]; do sleep 0.05; done
 fi
 if [ "$name" = qemu-img ]; then : > "${@: -2:1}"; fi
 if [ "$name" = curl ]; then
@@ -83,13 +106,15 @@ class Stubs:
         self.bin.mkdir()
         self.log = tmp / "calls.log"
         self.log.touch()
-        for name in ("virsh", "virt-install", "qemu-img", "curl", "ssh", "rsync", "vm-dev.sh"):
+        for name in ("virsh", "virt-install", "qemu-img", "curl", "ssh", "rsync", "ip", "vm-dev.sh"):
             path = self.bin / name
             path.write_text(STUB)
             path.chmod(0o755)
         # vm-common.sh beside vm-dev.sh: make-vm.sh calls vm_push and vm_wait_ssh of it.
         (self.bin / "vm-common.sh").write_text(
             'vm_push() { printf "vm_push %s\\nVM_DOMAIN=%s\\n" "$*" "$VM_DOMAIN" >> "$STUB_LOG"; }\n'
+            'vm_ip() { printf "%s\\n" "${STUB_IP:-192.168.122.50}"; }\n'
+            'vm_run() { printf "vm_run %s\\nVM_DOMAIN=%s\\n" "$*" "$VM_DOMAIN" >> "$STUB_LOG"; }\n'
             'vm_wait_ssh() { printf "vm_wait_ssh %s\\nVM_DOMAIN=%s\\n" "$*" "$VM_DOMAIN" >> "$STUB_LOG"; }\n'
         )
         self.dir = tmp / "store"
@@ -175,7 +200,8 @@ class OnlyOwnDomainsTest(unittest.TestCase):
             ("delete", "m223c"),
         ]
         for command in commands:
-            result = make_vm(self.stubs, *command, STUB_ALL="caram2a\\ncaramconv-m223c\\n")
+            there = "caram2a\\n" + ("" if command[0] == "create" else "caramconv-m223c\\n")
+            result = make_vm(self.stubs, *command, STUB_ALL=there)
             self.assertEqual(result.returncode, 0, f"{command}: {result.stderr}")
         calls = self.stubs.calls()
         domains = virsh_domains(calls) + [
@@ -228,7 +254,7 @@ class OnlyOwnDomainsTest(unittest.TestCase):
     def test_delete_stops_a_paused_machine_and_cleans_up_a_half_made_one(self) -> None:
         overlay = self.stubs.dir / "disks/caramconv-m223c.qcow2"
         overlay.write_text("overlay")
-        result = make_vm(self.stubs, "delete", "m223c", STUB_STATE="paused", STUB_DOMINFO_RC="0")
+        result = make_vm(self.stubs, "delete", "m223c", STUB_STATE="paused", STUB_ALL="caramconv-m223c\\n")
         self.assertEqual(result.returncode, 0, result.stderr)
         words = [c[3] for c in self.stubs.calls() if c[0] == "virsh"]
         self.assertLess(words.index("destroy"), words.index("undefine"))
@@ -236,10 +262,167 @@ class OnlyOwnDomainsTest(unittest.TestCase):
         # create failed after qemu-img: there is a disk and no domain.
         overlay.write_text("overlay")
         self.stubs.log.write_text("")
-        result = make_vm(self.stubs, "delete", "m223c", STUB_DOMINFO_RC="1")
+        result = make_vm(self.stubs, "delete", "m223c", STUB_ALL="caram2a\\n")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("undefine", [c[3] for c in self.stubs.calls() if c[0] == "virsh"])
         self.assertFalse(overlay.exists())
+
+    def real_vm_dev(self) -> dict[str, str]:
+        """The repository's own vm-dev.sh with a vm.local.env that names another computer; the stub cannot show what
+        vm-common.sh makes of REMOTE_HOST. ssh, rsync and virsh stay stubs."""
+
+        package = self.tmp / "package"
+        shutil.copytree(REPO / "packages/caramos-ota/tools", package / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+        key = self.tmp / "key.pub"
+        key.write_text("ssh-ed25519 AAAA test\n")
+        (package / "vm.local.env").write_text(
+            "REMOTE_HOST=10.9.9.9\nREMOTE_PORT=2222\nREMOTE_USER=somebody\nVM_DOMAIN=caram2a\n"
+            "VIRSH_URI=qemu+ssh://10.9.9.9/system\nVM_GUEST_DIR=elsewhere\nVM_KNOWN_HOSTS=/nonexistent/10.9.9.9\n"
+        )
+        return {
+            "CARAMCONV_VM_DEV": str(package / "tools/vm-dev.sh"), "XDG_STATE_HOME": str(self.tmp / "state"),
+            "BASE": "1.0.16", "STUB_STATE": "running", "VM_SSH_PUBKEY": str(key),
+        }
+
+    def test_no_other_computer_is_reached(self) -> None:
+        env = self.real_vm_dev()
+        (self.stubs.dir / "disks/base-m223c.qcow2").write_text("")
+        for extra in ({}, {"REMOTE_HOST": "10.9.9.9", "REMOTE_PORT": "2222"}):
+            for command in (("run", "m223c", str(CONVERT / "guest.sh"), "mark", "m223c"), ("push", "m223c"),
+                            ("reset", "m223c"), ("create", "m223c", "m223c")):
+                with self.subTest(command=command, extra=extra):
+                    self.stubs.log.write_text("")
+                    (self.stubs.dir / "disks/caramconv-m223c.qcow2").unlink(missing_ok=True)
+                    result = make_vm(self.stubs, *command, **env, **extra)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    log = self.stubs.log.read_text()
+                    for foreign in ("10.9.9.9", "2222", "somebody", "caram2a", "elsewhere"):
+                        self.assertNotIn(foreign, log)
+                    self.assertIn("caram@192.168.122.50", log)
+
+    def test_bootstrap_does_not_ask_another_computer(self) -> None:
+        # With REMOTE_HOST, bootstrap found "ssh works already" on the other computer and base went on there.
+        env = self.real_vm_dev()
+        (self.stubs.dir / "iso/lmde-7-cinnamon-64bit.iso").write_text("")
+        result = make_vm(self.stubs, "base", "lmde7", REMOTE_HOST="10.9.9.9", **env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("10.9.9.9", self.stubs.log.read_text())
+        self.assertIn("mint@192.168.122.50", self.stubs.log.read_text())
+
+    def test_an_address_that_is_not_on_the_vm_network_is_refused(self) -> None:
+        for command in (("run", "m223c", "/bin/true"), ("push", "m223c"), ("seed", "m223c"), ("reset", "m223c")):
+            with self.subTest(command=command):
+                self.stubs.log.write_text("")
+                result = make_vm(self.stubs, *command, STUB_IP="10.9.9.9")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("10.9.9.9 is not on this computer's VM network", result.stderr)
+                self.assertNotRegex(self.stubs.log.read_text(), r"(?m)^(vm-dev\.sh|vm_push|vm_run|ssh|rsync) ")
+
+    def test_only_this_computers_libvirt(self) -> None:
+        for uri in ("qemu+ssh://other/system", "qemu://other/system", "qemu:///system?socket=/x"):
+            result = make_vm(self.stubs, "start", "m223c", VIRSH_URI=uri)
+            self.assertNotEqual(result.returncode, 0, uri)
+        self.assertEqual(self.stubs.calls(), [])
+
+    def test_reset_of_the_running_machine(self) -> None:
+        # The machine holds its 4 GB already: the host need not have them a second time.
+        self.stubs.meminfo.write_text("MemAvailable: 3000000 kB\n")
+        before = int(time.time())
+        result = make_vm(self.stubs, "reset", "m223c", STUB_ACTIVE="caramconv-m223c\\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.stubs.calls()
+        names = [c[3] if c[0] == "virsh" else c[0] for c in calls]
+        self.assertLess(names.index("snapshot-revert"), names.index("vm_wait_ssh"))
+        self.assertLess(names.index("vm_wait_ssh"), names.index("vm_run"))
+        clock = calls[names.index("vm_run")]
+        self.assertEqual(clock[1], "after-revert.sh")
+        self.assertTrue(before <= int(clock[2]) <= time.time(), clock)
+        self.assertEqual(clock[3], "1", "caramos-ota's timers stay: a conversion has to live with them")
+        # One that does not run needs the memory.
+        refused = make_vm(self.stubs, "reset", "m223c")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("memory", refused.stderr)
+
+    def test_two_at_once_are_kept_apart(self) -> None:
+        (self.stubs.dir / "disks/base-m223c.qcow2").write_text("")
+        first = subprocess.Popen(
+            ["bash", str(MAKE_VM), "create", "a1", "m223c"], env=self.stubs.env(STUB_INSTALL_HOLDS="1"),
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        try:
+            deadline = time.monotonic() + 30
+            while not Path(f"{self.stubs.log}.installing").exists() and time.monotonic() < deadline:
+                time.sleep(0.05)
+            # virsh does not show a1 yet.
+            for command in (("create", "a2", "m223c"), ("start", "a2"), ("reset", "a2")):
+                second = make_vm(self.stubs, *command)
+                self.assertNotEqual(second.returncode, 0, command)
+                self.assertIn("caramconv-a1", second.stderr)
+            # The same machine: nobody else touches it.
+            for command in (("delete", "a1"), ("start", "a1")):
+                second = make_vm(self.stubs, *command)
+                self.assertNotEqual(second.returncode, 0, command)
+                self.assertIn("another make-vm.sh", second.stderr)
+        finally:
+            Path(f"{self.stubs.log}.go-on").touch()
+            self.assertEqual(first.wait(timeout=30), 0)
+        self.assertEqual(len([c for c in self.stubs.calls() if c[0] == "virt-install"]), 1)
+        # What the first one left running does not hold the lock.
+        after = make_vm(self.stubs, "start", "a2")
+        self.assertEqual(after.returncode, 0, after.stderr)
+
+    def test_a_download_has_its_own_lock(self) -> None:
+        with open(self.stubs.dir / ".lock-iso-m223c", "w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            refused = make_vm(self.stubs, "fetch", "m223c")
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("another make-vm.sh", refused.stderr)
+            self.assertEqual(self.stubs.calls(), [])
+            # A machine is started meanwhile.
+            self.assertEqual(make_vm(self.stubs, "start", "m223c").returncode, 0)
+
+    def test_a_base_disk_that_was_cut_is_not_used(self) -> None:
+        (self.stubs.dir / "iso/linuxmint-22.3-cinnamon-64bit.iso").write_text("")
+        (self.stubs.bin / "virt-install").write_text("#!/bin/bash\nexit 1\n")
+        self.assertNotEqual(make_vm(self.stubs, "base", "m223c").returncode, 0)
+        result = make_vm(self.stubs, "create", "m223c", "m223c")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("no base disk", result.stderr)
+
+    def test_a_live_iso_has_no_base_disk_to_create_from(self) -> None:
+        (self.stubs.dir / "disks/base-lmde7.qcow2").write_text("")
+        result = make_vm(self.stubs, "create", "x", "lmde7")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("base-lmde7", result.stderr)
+        self.assertNotIn("virt-install", [c[0] for c in self.stubs.calls()])
+
+    def test_create_forgets_the_old_host_key(self) -> None:
+        (self.stubs.dir / "disks/base-m223c.qcow2").write_text("")
+        self.assertEqual(make_vm(self.stubs, "create", "m223c", "m223c").returncode, 0)
+        words = [" ".join(c[:2]) for c in self.stubs.calls()]
+        self.assertLess(words.index("vm-dev.sh forget-host-key"), words.index("vm_wait_ssh 600"))
+
+    def test_delete_keeps_the_disk_when_virsh_does_not_answer(self) -> None:
+        overlay = self.stubs.dir / "disks/caramconv-m223c.qcow2"
+        overlay.write_text("overlay")
+        result = make_vm(self.stubs, "delete", "m223c", STUB_LIST_RC="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(overlay.exists())
+
+    def test_names_are_plain_in_every_locale(self) -> None:
+        known = subprocess.run(["locale", "-a"], capture_output=True, text=True).stdout.split()
+        locales = [name for name in ("en_US.utf8", "vi_VN.utf8", "vi_VN") if name in known]
+        if not locales:
+            self.skipTest("only C locales here")
+        for name in locales:
+            result = make_vm(self.stubs, "start", "é1", LC_ALL=name)
+            self.assertNotEqual(result.returncode, 0, name)
+
+    def test_the_place_is_an_absolute_path(self) -> None:
+        # qemu looks for the base of an overlay from the overlay's own folder.
+        result = make_vm(self.stubs, "--dry-run", "create", "m223c", "m223c", CARAMCONV_DIR="store")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("absolute", result.stderr)
 
     def vm_dev_steps(self) -> list[tuple[str, str]]:
         """(step, account) of every call of vm-dev.sh."""
@@ -300,7 +483,7 @@ class OnlyOwnDomainsTest(unittest.TestCase):
         self.assertEqual(install[install.index("--name") + 1], "caramconv-base-m223c")
         self.assertEqual(install[install.index("--memory") + 1], "4096")
         self.assertEqual(install[install.index("--vcpus") + 1], "2")
-        self.assertIn(f"path={self.stubs.dir}/disks/base-m223c.qcow2,format=qcow2,bus=virtio", install)
+        self.assertIn(f"path={self.stubs.dir}/disks/base-m223c.qcow2.part,format=qcow2,bus=virtio", install)
         self.assertIn(str(self.stubs.dir / "iso/linuxmint-22.3-cinnamon-64bit.iso"), install)
         qemu = next(line for line in lines if line[0] == "qemu-img")
         self.assertEqual(qemu[-1], "30G")
@@ -424,6 +607,35 @@ class ServeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("not an address of the VM network only", result.stderr)
 
+    def test_other_computers_get_nothing(self) -> None:
+        def ask(network: str) -> bytes:
+            with tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / "index.html").write_text("page")
+                server = serve.page_server(Path(tmp), "127.0.0.1", 0, ipaddress.ip_network(network))
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    with socket.create_connection(server.server_address, timeout=10) as client:
+                        try:
+                            client.sendall(b"GET / HTTP/1.0\r\n\r\n")
+                            return b"".join(iter(lambda: client.recv(4096), b""))
+                        except ConnectionError:
+                            return b""
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join()
+
+        self.assertIn(b"200 OK", ask("127.0.0.0/8"))
+        # The host answers for virbr0's address on every interface: who asks is what counts.
+        self.assertEqual(ask("192.168.122.0/24"), b"")
+
+    def test_bridge_network(self) -> None:
+        answer = '[{"addr_info": [{"family": "inet", "local": "192.168.122.1", "prefixlen": 24}]}]'
+        done = subprocess.CompletedProcess([], 0, stdout=answer)
+        with unittest.mock.patch.object(serve.subprocess, "run", return_value=done):
+            self.assertEqual(serve.bridge_interfaces(), [ipaddress.ip_interface("192.168.122.1/24")])
+
     def test_late_unit_package(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             out = self._build(Path(tmp), ppa_key=False)
@@ -476,6 +688,131 @@ class ServeTest(unittest.TestCase):
             check=True, capture_output=True, timeout=60,
         )
         return tmp / "out"
+
+
+class FakeNode:
+    """One accessible, as much of it as drive.py reads."""
+
+    def __init__(self, role: str, name: str, children=(), press=None):
+        self.role, self.name, self.children, self.press = role, name, list(children), press
+
+    def get_name(self):
+        if self.name is None:
+            raise RuntimeError("the application went away")
+        return self.name
+
+    def get_role_name(self):
+        return self.role
+
+    def get_state_set(self):
+        return unittest.mock.Mock(contains=lambda state: True)
+
+    def get_child_count(self):
+        return len(self.children)
+
+    def get_child_at_index(self, index):
+        return self.children[index]
+
+    def get_action_iface(self):
+        return unittest.mock.Mock(get_n_actions=lambda: 1, do_action=lambda index: self.press and self.press())
+
+    def get_component_iface(self):
+        return unittest.mock.Mock()
+
+
+class OpenDebTest(unittest.TestCase):
+    """drive.py open-deb from start to end, with programs that show themselves as the real ones do."""
+
+    def run_open_deb(self, desktop: FakeNode, *, timeout: float = 20, broken: bool = False, typed=None):
+        clock = [0.0]
+        atspi = unittest.mock.Mock(get_desktop=lambda index: desktop)
+        if typed is not None:
+            atspi.generate_keyboard_event.side_effect = lambda key, text, kind: typed(text)
+
+        def sleep(seconds: float) -> None:
+            clock[0] += seconds
+
+        def picture(path: Path) -> None:
+            if broken:
+                raise RuntimeError("no screen")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            deb = Path(tmp) / "a.deb"
+            deb.write_bytes(b"")
+            with unittest.mock.patch.multiple(
+                drive, _atspi=lambda: atspi, _picture=picture, handler=lambda: "captain.desktop",
+                package_of=lambda path: ("caramos-convert", "1.0.0"), status_of=lambda name: ("un", ""),
+            ), unittest.mock.patch.object(drive.subprocess, "Popen"), unittest.mock.patch.multiple(
+                drive.time, sleep=sleep, monotonic=lambda: clock[0]
+            ), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as errors:
+                try:
+                    code = drive.open_deb(str(deb), Path(tmp) / "out", "secret", timeout)
+                except RuntimeError as error:
+                    code = str(error)
+            return code, json.loads((Path(tmp) / "out/pages.json").read_text()), errors.getvalue()
+
+    def captain(self, desktop: FakeNode, agent: str | None = None) -> FakeNode:
+        """Captain 1.1.2: a Python program, which AT-SPI calls captain.py. Its page after the click is a refusal."""
+
+        window = FakeNode("frame", "Captain")
+        failed = [FakeNode("label", "Hoạt động gói thất bại"), FakeNode("push button", "Đóng")]
+
+        def pressed() -> None:
+            window.children = []
+            if agent is None:
+                window.children = failed
+                return
+            dialog = FakeNode("dialog", "", [FakeNode("password text", "")])
+            program = FakeNode("application", agent, [dialog])
+
+            def answered() -> None:
+                desktop.children.remove(program)
+                window.children = failed
+
+            dialog.children.append(FakeNode("push button", "Xác thực", press=answered))
+            desktop.children.append(program)
+
+        window.children = [FakeNode("push button", "Cài đặt gói", press=pressed)]
+        return FakeNode("application", "captain.py", [window])
+
+    def test_captain_is_captain_py(self) -> None:
+        desktop = FakeNode("desktop", "main", [FakeNode("application", "cinnamon")])
+        desktop.children.append(self.captain(desktop))
+        code, record, _ = self.run_open_deb(desktop)
+        self.assertEqual((code, record["result"]), (0, "end"))
+        self.assertIn("Hoạt động gói thất bại", str(record["pages"][-1]))
+        # A refusal and a success both come to an end: dpkg says which it was.
+        self.assertEqual((record["package"], record["version"]), ("caramos-convert", "1.0.0"))
+        self.assertEqual((record["dpkg_before"], record["dpkg_after"]), (["un", ""], ["un", ""]))
+
+    def test_the_password_windows_of_every_desktop(self) -> None:
+        for agent in ("cinnamon", "polkit-gnome-authentication-agent-1", "polkit-mate-authentication-agent-1"):
+            with self.subTest(agent=agent):
+                desktop = FakeNode("desktop", "main")
+                desktop.children.append(self.captain(desktop, agent))
+                typed = []
+                code, record, _ = self.run_open_deb(desktop, typed=typed.append)
+                self.assertEqual((code, record["result"], typed), (0, "end", ["secret"]))
+
+    def test_no_program_is_not_a_timeout(self) -> None:
+        desktop = FakeNode("desktop", "main", [FakeNode("application", "cinnamon"), FakeNode("application", "Other.py")])
+        code, record, errors = self.run_open_deb(desktop)
+        self.assertEqual((code, record["result"]), (1, "no window of captain"))
+        self.assertEqual(record["applications"], ["Other.py", "cinnamon"])
+        self.assertIn("Other.py", errors)
+
+    def test_a_program_that_goes_away(self) -> None:
+        desktop = FakeNode("desktop", "main", [FakeNode("application", None)])
+        desktop.children.append(self.captain(desktop))
+        code, record, _ = self.run_open_deb(desktop)
+        self.assertEqual((code, record["result"]), (0, "end"))
+
+    def test_pages_are_written_when_the_run_breaks(self) -> None:
+        desktop = FakeNode("desktop", "main")
+        desktop.children.append(self.captain(desktop))
+        code, record, _ = self.run_open_deb(desktop, broken=True)
+        self.assertEqual(code, "no screen")
+        self.assertEqual(record["result"], "broken off")
 
 
 class DriveTest(unittest.TestCase):
@@ -610,6 +947,76 @@ class SeedPersonTest(unittest.TestCase):
             self.assertRegex(xfce.stdout, r"\+ as caram: bash -c [^\n]*plugin-ids")
             (root / "etc/linuxmint/info").write_text('EDITION="MATE"\n')
             self.assertNotEqual(self.run_seed(root, "--dry-run").returncode, 0)
+
+    def seed_function(self, call: str, *args: str, stdin: str = "", **env: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["bash", "-c", f'source "$0"; {call}', str(SEED), *args], input=stdin,
+            env=dict(os.environ, SEED_PERSON_LIB="1", **env), capture_output=True, text=True, timeout=60,
+        )
+
+    def test_another_root_is_for_a_dry_run_only(self) -> None:
+        # The mark would be looked for there, the changes made here.
+        with tempfile.TemporaryDirectory() as tmp:
+            result = self.run_seed(Path(tmp))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("CARAMCONV_ROOT", result.stderr)
+
+    def test_the_lists_are_read_after_a_ppa(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "etc/linuxmint").mkdir(parents=True)
+            (root / "etc/caramconv-machine").write_text("iso=m223c\n")
+            (root / "etc/linuxmint/info").write_text('EDITION="Cinnamon"\n')
+            lines = self.run_seed(root, "--dry-run", "--input-method").stdout.splitlines()
+        added = [i for i, line in enumerate(lines) if line.startswith("+ add-apt-repository")]
+        self.assertEqual(len(added), 2)
+        for i in added:
+            self.assertEqual(lines[i + 1], "+ apt-get update")
+            self.assertTrue(lines[i + 2].startswith("+ apt-get install"), lines[i + 2])
+
+    def test_a_program_is_from_the_ppa(self) -> None:
+        policy = """git:
+  Installed: {installed}
+  Candidate: 1:2.52.0-0ppa1~ubuntu24.04.1
+  Version table:
+ {ppa} 1:2.52.0-0ppa1~ubuntu24.04.1 500
+        500 https://ppa.launchpadcontent.net/git-core/ppa/ubuntu noble/main amd64 Packages
+{ppa_status} {ubuntu} 1:2.43.0-1ubuntu7.3 500
+        500 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 Packages
+"""
+        status = "        100 /var/lib/dpkg/status\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = Path(tmp) / "apt-cache"
+            path = f"{tmp}:{os.environ['PATH']}"
+            for ppa, ubuntu, expected in (("***", "   ", 0), ("   ", "***", 1), ("   ", "   ", 1)):
+                text = policy.format(installed="x", ppa=ppa, ubuntu=ubuntu, ppa_status=status if ppa == "***" else "")
+                stub.write_text(f"#!/bin/bash\ncat <<'EOF'\n{text}EOF\n")
+                stub.chmod(0o755)
+                result = self.seed_function("from_ppa git ppa:git-core/ppa", PATH=path)
+                self.assertEqual(result.returncode, expected, (ppa, ubuntu, result.stderr))
+
+    def test_an_applet_is_really_taken_away(self) -> None:
+        # The end of Mint 22.3's list; show-desktop@cinnamon.org is not in it.
+        mint = ["panel1:right:11:calendar@cinnamon.org:12", "panel1:right:5:printers@cinnamon.org:6",
+                "panel1:right:12:cornerbar@cinnamon.org:13"]
+        weather = "panel1:right:0:weather@mockturtl:90"
+        first = self.seed_function("person_applets", stdin=f"{mint}\n")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual(ast.literal_eval(first.stdout), [*mint[:2], weather])
+        # A second run changes nothing more.
+        second = self.seed_function("person_applets", stdin=first.stdout)
+        self.assertEqual(second.stdout, first.stdout)
+        # Another release's list without the corner bar.
+        other = self.seed_function("person_applets", stdin=f"{mint[:2]}\n")
+        self.assertEqual(ast.literal_eval(other.stdout), [mint[0], weather])
+        none = self.seed_function("person_applets", stdin=f"{mint[:1]}\n")
+        self.assertNotEqual(none.returncode, 0)
+        self.assertEqual(none.stdout, "")
+
+    def test_a_second_run_does_not_repeat_the_profile(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.seed_function('bamboo_files "$1"; bamboo_files "$1"', tmp).returncode, 0)
+            self.assertEqual((Path(tmp) / ".profile").read_text().count("export GTK_IM_MODULE=ibus"), 1)
 
     def test_never_takes_the_meta_package_away(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

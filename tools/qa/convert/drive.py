@@ -9,7 +9,8 @@ In the machine's desktop session (make-vm.sh drive NAME ...):
         account's password into the password window (--test-password; only on a machine with
         /etc/caramconv-machine), and takes a picture of every page it sees until the program shows its end or a
         refusal. It never opens "details" (Chi tiết, Terminal): the pictures show what a person sees without them.
-        DIR gets NN-<what>.png and pages.json (the program, and the texts and buttons of each page).
+        DIR gets NN-<what>.png and pages.json (the program, the texts and buttons of each page, what dpkg said about
+        the package before and after). A refusal and a success both end with "end"; dpkg_after tells them apart.
     drive.py fcitx5-add-unikey --out DIR
         Adds Unikey in Fcitx 5's own settings window, as a person does (seed-person.sh --input-method, gounikey).
     drive.py handler
@@ -51,6 +52,12 @@ PASSWORD_ROLE = "password text"
 TEST_PASSWORD = "caram123"
 MARK = Path("/etc/caramconv-machine")
 BUTTON_ROLES = ("push button", "toggle button")
+# The windows of the program that opens a .deb, as AT-SPI names the applications (_app_name).
+WINDOWS_OF = {"gdebi": ("gdebi", "gdebi-gtk")}
+# The password window is the desktop's own polkit agent: Cinnamon draws it itself, Xfce and MATE run a program.
+PASSWORD_APPS = (
+    "cinnamon", "polkit-gnome-authentication-agent-1", "polkit-mate-authentication-agent-1", "xfce-polkit",
+)
 
 
 @dataclass(frozen=True)
@@ -201,12 +208,29 @@ def _elements(Atspi, root, limit: int = 4000) -> list[Element]:
     return out
 
 
-def _apps(Atspi, names: tuple[str, ...]):
+def _app_name(name: str) -> str:
+    """AT-SPI's name of an application without the ending of a script: Captain is a Python program, captain.py."""
+
+    return name.strip().lower().removesuffix(".py")
+
+
+def _all_apps(Atspi) -> list[tuple[str, object]]:
+    """(name, accessible) of every application that AT-SPI knows now."""
+
+    out = []
     desktop = Atspi.get_desktop(0)
     for i in range(desktop.get_child_count()):
-        app = desktop.get_child_at_index(i)
-        if app is not None and (app.get_name() or "").lower() in names:
-            yield app
+        try:
+            app = desktop.get_child_at_index(i)
+            if app is not None:
+                out.append((app.get_name() or "", app))
+        except Exception:  # an application that went away while it was read
+            continue
+    return out
+
+
+def _apps(Atspi, names: tuple[str, ...]) -> list:
+    return [app for name, app in _all_apps(Atspi) if _app_name(name) in names]
 
 
 def _picture(path: Path) -> None:
@@ -249,24 +273,66 @@ def handler() -> str:
     return out.strip()
 
 
+def package_of(deb: Path) -> tuple[str, str]:
+    """(name, version) of a .deb."""
+
+    out = [
+        subprocess.run(["dpkg-deb", "-f", str(deb), field_], capture_output=True, text=True).stdout.strip()
+        for field_ in ("Package", "Version")
+    ]
+    return out[0], out[1]
+
+
+def status_of(package: str) -> tuple[str, str]:
+    """(status, version) of a package here, as dpkg has them: ("ii", "1.0.0"), or ("un", "") when it knows none."""
+
+    out = subprocess.run(
+        ["dpkg-query", "-W", "-f", "${db:Status-Abbrev}\t${Version}", package], capture_output=True, text=True
+    ).stdout
+    status, _, version = out.partition("\t")
+    return status.strip() or "un", version.strip()
+
+
 def open_deb(source: str, out: Path, password: str | None, timeout: int) -> int:
     Atspi = _atspi()
     out.mkdir(parents=True, exist_ok=True)
     deb = _download(source) if "://" in source else Path(source).resolve()
     desktop_id = handler()
     program = program_of(desktop_id)
-    # The password window is the desktop's own polkit agent: Cinnamon draws it itself, Xfce runs polkit-gnome.
-    names = (program, "gdebi-gtk", "captain", "cinnamon", "polkit-gnome-authentication-agent-1", "xfce-polkit")
-    record = {"deb": str(deb), "handler": desktop_id, "program": program, "pages": []}
+    windows = WINDOWS_OF.get(program, (program,))
+    package, version = package_of(deb)
+    record = {
+        "deb": str(deb), "package": package, "version": version, "handler": desktop_id, "program": program,
+        "dpkg_before": list(status_of(package)), "pages": [], "result": "broken off",
+    }
+    try:
+        shots = _click_through(Atspi, deb, out, password, timeout, windows, record)
+    finally:
+        # Also after an error: the pages seen so far say where it was.
+        record["dpkg_after"] = list(status_of(package))
+        (out / "pages.json").write_text(json.dumps(record, ensure_ascii=False, indent=1) + "\n")
+    if "applications" in record:
+        print(f"drive.py: AT-SPI shows these instead: {', '.join(record['applications'])}", file=sys.stderr)
+    print(f"{program}: {record['result']}, {shots} pictures in {out}; "
+          f"dpkg has {package}: {' '.join(record['dpkg_after'])}")
+    return 0 if record["result"] == "end" else 1
+
+
+def _click_through(Atspi, deb: Path, out: Path, password: str | None, timeout: int, windows: tuple[str, ...],
+                   record: dict) -> int:
+    """Opens the .deb and presses what a person presses; pages and result go into record. The number of pictures."""
+
     subprocess.Popen(["gio", "open", str(deb)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     state = State()
     seen = None
     shot = 0
+    opened = False
     deadline = time.monotonic() + timeout
     result = "timeout"
     while time.monotonic() < deadline:
         time.sleep(2)
-        elements = [e for app in _apps(Atspi, names) for e in _elements(Atspi, app)]
+        opened = opened or bool(_apps(Atspi, windows))
+        elements = [e for app in _apps(Atspi, (*windows, *PASSWORD_APPS)) for e in _elements(Atspi, app)]
         texts = [(e.role, e.name) for e in elements if e.showing and e.name]
         if texts != seen:
             seen = texts
@@ -290,10 +356,12 @@ def open_deb(source: str, out: Path, password: str | None, timeout: int) -> int:
             break
     shot += 1
     _picture(out / f"{shot:02d}-last.png")
+    if result == "timeout" and not opened:
+        # Not a page with an unknown button: the program never came, or AT-SPI has another name for it.
+        result = f"no window of {record['program']}"
+        record["applications"] = sorted({name for name, _ in _all_apps(Atspi)})
     record["result"] = result
-    (out / "pages.json").write_text(json.dumps(record, ensure_ascii=False, indent=1) + "\n")
-    print(f"{program}: {result}, {shot} pictures in {out}")
-    return 0 if result == "end" else 1
+    return shot
 
 
 def fcitx5_add_unikey(out: Path, timeout: int) -> int:

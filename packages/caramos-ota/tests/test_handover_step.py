@@ -475,12 +475,16 @@ class Computer:
             # What dpkg left half-installed goes in with everything that apt does.
             half = [name for name in DEPENDS if self.dpkg.get(name, "ii ")[0][2:] == "R"]
             # What waits for its trigger ("it") is installed for apt: it has nothing to do there.
-            wanted = [name for name in self.with_depends(self.broken() if "--fix-broken" in args else [*specs, *half])
+            # One that is unpacked at this version does not bring what it lacks: only --fix-broken does.
+            asked = [name for name in specs if self.dpkg.get(name, "ii ")[0][1:2] != "U"]
+            wanted = [name for name in self.with_depends(self.broken() if "--fix-broken" in args else [*asked, *half])
                       if not self.whole(name) and self.dpkg.get(name) != ("it ", self.offered[name])
                       or name in specs and specs[name] != self.dpkg.get(name, ("", ""))[1]]
             if self.broken(after=wanted):
                 return 100, "", "E: Unmet dependencies. Try 'apt --fix-broken install'\n"
         debs = {name: apt.deb_file_name(name, self.offered[name]) for name in wanted}
+        if "--no-download" in args and not all((self.archives / deb).exists() for deb in debs.values()):
+            return 100, "", ("E: Unable to fetch some archives, maybe run apt-get update or try with --fix-missing?\n")
         if simulated:
             return 0, "".join(f"Inst {name} ({self.offered[name]} CaramOS [all])\n" for name in wanted), ""
         if "--print-uris" in args:
@@ -549,6 +553,8 @@ class Computer:
     def unpack(self, name: str) -> None:
         self.unmerged.add(name)
         self.dpkg_point(f"unpack {name}")
+        if name == BRANDING and self.boot_read_only:
+            raise DpkgFailed("its preinst: /boot is read-only")
         before = self.dpkg.get(name)
         self.dpkg[name] = ("iHR", self.offered[name])
         if name == CINNAMON and self.dpkg.get(SETTINGS, "  ")[0] == "ii ":
@@ -1329,6 +1335,25 @@ class WaitTests(StepTestCase):
                 self.assertEqual("/boot read-only", computer.transaction()["pending"][0]["detail"])
                 self.assertEqual([], computer.installs())
                 self.assertTrue(computer.begun)
+                computer.boot_read_only = False
+                self.assertEqual(EXIT_OK, computer.update(at_start=at_start), computer.output)
+                self.assert_done(computer)
+
+    def test_a_boot_that_became_read_only_in_the_install(self) -> None:
+        """caramos-branding ended in its preinst, and dpkg unpacked the others, the metapackage among them. Each run
+        says why it waits, and the first one with a /boot that can be written finishes."""
+
+        for at_start in (True, False):
+            with self.subTest(at_start=at_start):
+                computer = self.prepared()
+                with computer.here():
+                    handover.begin(RELEASE, asked=[f"{META}={VERSION}"], reinstall=[], without_meta=False)
+                    for name in (ARTWORK, COMMON, SETTINGS, META):
+                        computer.unpack(name)
+                computer.boot_read_only = True
+                for _run in range(2):
+                    self.assertEqual(EXIT_PENDING, computer.update(at_start=at_start), computer.output)
+                    self.assertEqual("/boot read-only", computer.transaction()["pending"][0]["detail"])
                 computer.boot_read_only = False
                 self.assertEqual(EXIT_OK, computer.update(at_start=at_start), computer.output)
                 self.assert_done(computer)

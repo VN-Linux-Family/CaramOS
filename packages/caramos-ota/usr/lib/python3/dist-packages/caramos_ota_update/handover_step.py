@@ -383,7 +383,14 @@ def _from_apts_files(context, release: str, edition: str) -> _Work:
         if not decision.go:
             raise MigrationPending(decision.reason or auto_update.ROLLOUT_UNREACHABLE, decision.why)
 
-    change = own_apps.simulate(list(asked), downloaded_only=True, options=handover.NO_RECOMMENDS)
+    # Not with --no-download: apt then says that a file is missing, but not of which package. Nothing is fetched here.
+    change = own_apps.simulate(list(asked), options=handover.NO_RECOMMENDS)
+    if not change.ok and begun:
+        # What is unpacked can lack a package of Ubuntu that the install does not name (Xfce's Start menu, where
+        # somebody had removed it), when that one's unpack failed. By name apt installs nothing then. What a repair
+        # would bring in says why it waits.
+        repair = own_apps.simulate([], fix_broken=True, options=handover.NO_RECOMMENDS)
+        change = repair if repair.ok else change
     if not change.ok:
         held = handover._held_that_matter(list(asked))
         if held:

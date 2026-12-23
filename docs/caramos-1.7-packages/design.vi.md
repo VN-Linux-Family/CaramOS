@@ -153,6 +153,8 @@ Về dòng skel: bash của Ubuntu noble (5.2.21-2ubuntu4, tôi kiểm ngày 21/
 - đánh dấu mọi migration là "đã có gói thay", và ghi vào sổ rằng máy được dựng bằng gói. Bước bàn giao đọc dòng này để biết máy không cần bàn giao (4.5);
 - rồi mới ghi `/etc/caramos-release`. Theo thứ tự này, nếu bị ngắt giữa hai lần ghi thì chạy lại postinst (`dpkg --configure -a`) là xong: hàm thấy sổ do chính nó tạo và ghi nốt file còn thiếu.
 
+Sổ không đọc được, ví dụ file rỗng sau khi mất điện, vẫn tính là đã có sổ: hàm không ghi gì, chỉ cảnh báo rồi kết thúc bình thường (23/12/2026). Nếu để postinst báo lỗi, gói sẽ cấu hình dở và từ đó lần chạy apt nào trên máy cũng lỗi.
+
 **Gỡ sạch thì quên hết** (23/12/2026). Trên máy chạy bằng gói, dù được dựng bằng gói hay đã bàn giao từ 1.x (4.5), `postrm purge` của caramos-ota xóa `/etc/caramos-release` và dấu bàn giao `/var/lib/caramos/handover-done`, rồi mới xóa sổ migration. Nếu không, lần cài lại sẽ thấy file phiên bản mà không thấy sổ, nên không tạo sổ mới và chạy lại toàn bộ migration cũ. Máy 1.x chưa bàn giao thì giữ cả file phiên bản lẫn sổ migration: những gì migration đã làm vẫn còn trên máy, và nếu chỉ còn file phiên bản thì caramos-ota cài lại sẽ báo lỗi ở mọi lần kiểm sau đó (đã gặp trên một máy 1.6.0 thật).
 
 ISO dựng bằng gói không chạy migration nữa.

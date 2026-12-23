@@ -8,10 +8,13 @@ two writes is finished by running the postinst again.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import errno
+import io
 import json
 import os
+import re
 import stat
 import tempfile
 import unittest
@@ -307,13 +310,20 @@ class SeedTests(SeedTestCase):
         self.assertEqual("seeded", self.seed())
         self.assertTrue((self.root / "data/var/lib/caramos-ota/migrations.json").is_file())
 
-    def test_unreadable_ledger_is_an_error(self) -> None:
+    def test_a_damaged_ledger_is_a_ledger(self) -> None:
+        """It stays as it is and the package goes in: were this an error, the package would stay half-configured and apt
+        would fail at every install. The warning names the file."""
+
         self.ledger_path.parent.mkdir(parents=True)
-        self.ledger_path.write_text("{not json", encoding="utf-8")
-        with self.assertRaises(RuntimeError):
-            self.seed()
-        self.assertEqual("{not json", self.ledger_path.read_text(encoding="utf-8"))
-        self.assertFalse(self.release_path.exists())
+        twice = json.dumps({"schema": 1, "applied_migrations": [{"id": "x"}, {"id": "x"}]})
+        for text in ("", "{not json", "[]", '{"schema": 1}', twice):
+            with self.subTest(text=text), contextlib.redirect_stderr(io.StringIO()) as said:
+                self.ledger_path.write_text(text, encoding="utf-8")
+                self.assertEqual("ledger-exists", self.seed())
+                self.assertEqual(text, self.ledger_path.read_text(encoding="utf-8"))
+                self.assertFalse(self.release_path.exists())
+                self.assertRegex(said.getvalue(), rf"^Warning: .*{re.escape(str(self.ledger_path))}")
+                self.assertEqual(1, said.getvalue().count("\n"))
 
     def test_seeded_ledger_loads(self) -> None:
         self.seed()

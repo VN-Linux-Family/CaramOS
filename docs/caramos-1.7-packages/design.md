@@ -142,7 +142,7 @@ The skel row: Ubuntu noble's bash (5.2.21-2ubuntu4, checked 21/12 on a noble sys
 
 So when there is neither a ledger nor `/etc/caramos-release` (changed in the phase 2 plan review, round 1: a 1.0.x machine has a release file and no ledger, and caramos-ota's own legacy bootstrap handles it; seeding there would mark migrations it never ran as done and make the handover stop at its first step), the postinst of `caramos-settings-common` (not caramos-ota's, whose configure order relative to the meta is not fixed) calls a caramos-ota helper (present from H_seed) that:
 - seeds `migrations.json` with every timestamp migration marked "superseded by package", and records in the ledger that it was seeded. The handover step reads that record to know a system was built from packages (4.5);
-- then writes `/etc/caramos-release`. In this order a seed cut between the two writes is finished by running the postinst again (`dpkg --configure -a`): the helper sees its own seeded ledger and writes the missing release file.
+- then writes `/etc/caramos-release`. In this order a seed cut between the two writes is finished by running the postinst again (`dpkg --configure -a`): the helper sees its own seeded ledger and writes the missing release file. A ledger that cannot be read, an empty file after a power cut for example, is a ledger too: the helper writes nothing, warns and ends well (23/12/2026), because a failing postinst would leave the package half-configured and stop every later apt run.
 
 `caramos-settings-common` therefore `Depends: caramos-ota (>= H_seed)` (4.1).
 

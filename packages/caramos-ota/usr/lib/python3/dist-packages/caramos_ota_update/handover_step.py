@@ -353,6 +353,7 @@ def _prepared(context, release: str) -> _Work:
     step = _step(release)
     answer = handover_download.prepare(step, manual=not context.unattended)
     if answer.error:
+        _wait_for_other_packages(answer.error)
         raise handover.HandoverError(answer.error)
     if not answer.ready:
         raise MigrationPending(answer.reason, answer.detail)
@@ -369,7 +370,7 @@ def _from_apts_files(context, release: str, edition: str) -> _Work:
     """At a start: only with the files that apt has. A handover that has begun needs neither its row nor the usual
     reserve of room, and when what was prepared is gone, the packages that its record names go in."""
 
-    from caramos_ota import diskspace, handover, handover_download, own_apps, release_packages, rollout, unfinished
+    from caramos_ota import diskspace, handover, handover_download, own_apps, release_packages, rollout
 
     begun = handover.begun(ROOT)
     ready = handover_download.ready_files(_step(release))
@@ -396,11 +397,7 @@ def _from_apts_files(context, release: str, edition: str) -> _Work:
         held = handover._held_that_matter(list(asked))
         if held:
             raise MigrationPending(auto_update.HELD, " ".join(held))
-        if not begun and not unfinished.dependencies()[0]:
-            # Other packages stand half installed (the power went during the system's update): apt installs nothing at
-            # all then. A failure of the step would end the handover for this release, and the next system update
-            # repairs them: the next check asks again.
-            raise MigrationPending(auto_update.NOT_DOWNLOADED, f"other packages are not fully installed: {change.words}")
+        _wait_for_other_packages(change.words)
         raise handover.HandoverError(f"apt cannot install {' '.join(asked)}: {change.words}")
     # What was downloaded was enough the day before; an old computer's other migrations of this start may have removed
     # something that the packages need. And the PPA may offer a newer release by now, which the next check fetches with
@@ -417,6 +414,17 @@ def _from_apts_files(context, release: str, edition: str) -> _Work:
     if shortages:
         raise MigrationPending(auto_update.DISK, diskspace.detail(shortages))
     return _Work(tuple(asked), _to_reinstall(ready), change.installs, without_meta)
+
+
+def _wait_for_other_packages(words: str) -> None:
+    """MigrationPending when other packages stand half installed (the power went during the system's update): apt
+    installs nothing at all then. A failure of the step would end the handover for this release, and the next system
+    update repairs them: the next check asks again. Not once the handover has begun."""
+
+    from caramos_ota import handover, unfinished
+
+    if not handover.begun(ROOT) and not unfinished.dependencies()[0]:
+        raise MigrationPending(auto_update.NOT_DOWNLOADED, f"other packages are not fully installed: {words}")
 
 
 def _recorded_set(edition: str) -> tuple[tuple[str, ...], bool]:

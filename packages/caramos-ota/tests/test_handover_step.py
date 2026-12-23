@@ -1266,6 +1266,23 @@ class WaitTests(StepTestCase):
         self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
         self.assert_done(computer)
 
+    def test_another_package_is_half_installed_in_the_daytime(self) -> None:
+        """The same with other migrations in the plan (every computer older than 1.7.0): the whole plan runs then, and
+        the step fails inside it instead of waiting."""
+
+        computer = self.computer()
+        computer.migration(HOTFIX)
+        computer.foreign_broken = True
+        computer.automatic()
+        last = json.loads((computer.state / "state.json").read_text(encoding="utf-8"))["auto_update"]
+        self.assertEqual(("skipped", "not-downloaded"), (last["outcome"], last["reason"]), computer.log())
+        self.assertFalse(last.get("step_failed"))
+        self.assertEqual([HOTFIX], computer.ledger())
+        self.assertFalse(computer.begun)
+        computer.foreign_broken = False
+        self.assertEqual(EXIT_OK, computer.automatic(), computer.output + computer.log())
+        self.assert_done(computer)
+
     def test_more_is_needed_than_was_downloaded(self) -> None:
         """An old computer: a migration of the same start removed what the packages need."""
 

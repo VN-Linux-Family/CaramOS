@@ -29,12 +29,19 @@ sys.path.insert(0, str(PACKAGE_DIR / "src"))
 
 from caramos_convert.view import View  # noqa: E402 (src/ is on no path by itself)
 
+# The text files of Mint's mint-upgrade-info 1.3.0 for 22, 22.1 and 22.2.
+UPGRADE_INFO = PACKAGE_DIR / "tests/data/mint-upgrade-info"
 APT_METHODS = Path("/usr/lib/apt/methods")
 MINT = "http://packages.linuxmint.com"
 UBUNTU = "http://archive.ubuntu.com/ubuntu"
 PPA = "https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu"
 LOTUS = "https://fcitx5-lotus.pages.dev/apt/noble"
 FOREIGN = "https://apps.example.org/deb"
+# The key in Machine.repositories of the release that an older Mint has.
+OLD_MINT = f"{MINT} older"
+# Versions of 22.1 and of 22.3; base-files has its own for each release.
+OLDER = {"base-files": ("", machines.BASE_FILES["22.3"]), "mint-info-cinnamon": ("2024.11.20", "2025.11.11"),
+         "cinnamon": ("6.4.14+xia", "6.6.9+zena")}
 # Where Mint's own program for software sources writes; people choose a mirror there.
 OFFICIAL = "official-package-repositories.list"
 
@@ -100,7 +107,20 @@ def workshop() -> Path:
 
 @functools.cache
 def _deb(name: str, version: str, depends: str) -> Path:
-    return make_deb(workshop(), name, {f"/usr/share/qa/{name}": f"{name} {version}\n"}, version=version, depends=depends)
+    # A folder for each: the name of the file does not say what it depends on, so one test would change the package of another.
+    folder = Path(tempfile.mkdtemp(dir=workshop()))
+    return make_deb(folder, name, {f"/usr/share/qa/{name}": f"{name} {version}\n"}, version=version, depends=depends)
+
+
+@functools.cache
+def upgrade_data(sources: str, target: str = "zena") -> Path:
+    """Mint's package mint-upgrade-info as 1.3.0 is: one folder for three releases, with this text as the new list."""
+    names = {name: (UPGRADE_INFO / name).read_text(encoding="utf-8") for name in ("info", "additions", "removals", "blacklist")}
+    names["info"] = names["info"].replace("target_codename = zena", f"target_codename = {target}")
+    folder = "/usr/share/mint-upgrade-info"
+    files = {f"{folder}/wilma/{name}": text for name, text in names.items()}
+    files |= {f"{folder}/wilma/{OFFICIAL}": sources, f"{folder}/xia": ("wilma",), f"{folder}/zara": ("wilma",)}
+    return make_deb(Path(tempfile.mkdtemp(dir=workshop())), "mint-upgrade-info", files, version="1.3.0")
 
 
 @functools.cache
@@ -120,15 +140,17 @@ def _gpg(home: Path, *args: str) -> None:
 
 
 class Repository:
-    """`<uri> <suite> main` on a made-up server. A signed one is signed with signing_key()."""
+    """`<uri> <suite> main`, and other components when a package is in one, on a made-up server. A signed one is signed with
+    signing_key()."""
 
     def __init__(self, net: Path, uri: str, suite: str, *, signed: bool = False, origin: str = "") -> None:
         self.folder = net / uri.partition("://")[2]
         self.uri, self.suite, self.signed, self.origin = uri, suite, signed, origin or uri.split("/")[2]
         self.stanzas: dict[tuple[str, str], str] = {}
+        self.components: dict[tuple[str, str], str] = {}
 
     def add(self, name: str, version: str = "1", *, depends: str = "", recommends: str = "", kib: int = 0,
-            fields: str = "", deb: Path | None = None) -> None:
+            fields: str = "", deb: Path | None = None, component: str = "main") -> None:
         """A package, also a newer version of one that is there. `kib` is the installed size that apt is told. The file has
         none, so apt takes the installed package for another build of the version, and installs it again each time. `deb`
         is a file that somebody else made, with the same name, version and depends."""
@@ -137,6 +159,7 @@ class Repository:
         pool.mkdir(parents=True, exist_ok=True)
         shutil.copy(deb, pool / f"{name}_{version}_all.deb")
         data = deb.read_bytes()
+        self.components[name, version] = component
         self.stanzas[name, version] = "".join((
             f"Package: {name}\nVersion: {version}\nArchitecture: all\nMaintainer: test <test@example.org>\n",
             f"Installed-Size: {kib}\n" if kib else "",
@@ -149,14 +172,18 @@ class Repository:
 
     def publish(self) -> Repository:
         dists = self.folder / "dists" / self.suite
-        packages = dists / "main/binary-amd64/Packages"
-        packages.parent.mkdir(parents=True, exist_ok=True)
-        packages.write_text("\n".join(self.stanzas.values()), encoding="utf-8")
-        data = packages.read_bytes()
+        components = sorted({"main", *(self.components[key] for key in self.stanzas)})
+        sums = ""
+        for component in components:
+            packages = dists / component / "binary-amd64/Packages"
+            packages.parent.mkdir(parents=True, exist_ok=True)
+            stanzas = [stanza for key, stanza in self.stanzas.items() if self.components[key] == component]
+            packages.write_text("\n".join(stanzas), encoding="utf-8")
+            data = packages.read_bytes()
+            sums += f" {hashlib.sha256(data).hexdigest()} {len(data)} {component}/binary-amd64/Packages\n"
         (dists / "Release").write_text(
             f"Origin: {self.origin}\nLabel: {self.origin}\nSuite: {self.suite}\nCodename: {self.suite}\n"
-            "Date: Tue, 22 Dec 2026 10:00:00 UTC\nArchitectures: amd64\nComponents: main\n"
-            f"SHA256:\n {hashlib.sha256(data).hexdigest()} {len(data)} main/binary-amd64/Packages\n",
+            f"Date: Tue, 22 Dec 2026 10:00:00 UTC\nArchitectures: amd64\nComponents: {' '.join(components)}\nSHA256:\n{sums}",
             encoding="utf-8",
         )
         if self.signed:
@@ -205,8 +232,8 @@ DPkg::Options {{ "--root={self.root}"; "--force-not-root"; "--force-script-chroo
     def with_caramos(self, *, signed: bool = False) -> Machine:
         """The servers as they are for a conversion, and Mint Cinnamon installed. publish() once more after a change.
         Without `signed` CaramOS's and Lotus's sources are trusted as they are, which takes half the time to read."""
-        mint = self.repository(MINT, "zena")
-        ubuntu = self.repository(UBUNTU, "noble")
+        mint = self.repository(MINT, "zena", origin="linuxmint")
+        ubuntu = self.repository(UBUNTU, "noble", origin="Ubuntu")
         ppa = self.repository(PPA, "noble", signed=signed)
         lotus = self.repository(LOTUS, "noble", signed=signed)
         for name in ("cinnamon", "xfce4-session"):
@@ -240,8 +267,30 @@ DPkg::Options {{ "--root={self.root}"; "--force-not-root"; "--force-script-chroo
             self.write(f"/usr/share/caramos-convert/apt/{file.name}", data)
         return self
 
-    def repository(self, uri: str, suite: str, *, signed: bool = False) -> Repository:
-        self.repositories[uri] = Repository(self.net, uri, suite, signed=signed)
+    def with_older_mint(self, release: str = "22.1", *, romeo: bool = False) -> Machine:
+        """After with_caramos(): Linux Mint Cinnamon of that release instead, with its own list. Mint's server has that
+        release beside 22.3, and in both the data for the way there. The new list has 22.3 and Ubuntu."""
+        codename = machines.RELEASES[release][0]
+        old = self.repositories[OLD_MINT] = Repository(self.net, MINT, codename, origin="linuxmint")
+        new = self.repositories[MINT]
+        more = " romeo" if romeo else ""
+        data = upgrade_data(f"deb [trusted=yes] {MINT} zena main{more}\n\ndeb [trusted=yes] {UBUNTU} noble main\n")
+        for repository in (old, new):
+            repository.add("mint-upgrade-info", "1.3.0", deb=data)
+        for name in ("xapp-ora-thumbnailer", "power-profiles-daemon", "mint-backgrounds-wallpapers", "captain", "fingwit"):
+            new.add(name)
+        for name, (before, after) in OLDER.items():
+            before = machines.BASE_FILES[release] if name == "base-files" else before
+            old.add(name, before)
+            new.add(name, after)
+            self.installed(name, before)
+        self.publish()
+        machines.mint(self.root, release)
+        self.source(OFFICIAL, f"deb [trusted=yes] {MINT} {codename} main\n\ndeb [trusted=yes] {UBUNTU} noble main\n")
+        return self
+
+    def repository(self, uri: str, suite: str, *, signed: bool = False, origin: str = "") -> Repository:
+        self.repositories[uri] = Repository(self.net, uri, suite, signed=signed, origin=origin)
         return self.repositories[uri]
 
     def publish(self) -> None:

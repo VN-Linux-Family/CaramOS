@@ -166,9 +166,13 @@ class MigrationRunner:
 
         left_out = 0
         if only is not None:
-            chosen = [item for item in plan.migrations if item.migration_id == only]
-            if not chosen:
+            if not any(item.migration_id == only for item in plan.migrations):
                 raise MigrationRunnerError(f"{only or 'an empty id'} is not a migration that is left to run")
+            # One for the other edition goes along: it is only recorded as done (_run_one), and left out it would keep
+            # the version of CaramOS from rising after the handover's step alone.
+            here = current_desktop()
+            chosen = [item for item in plan.migrations
+                      if item.migration_id == only or not applies(item.desktops, here)]
             left_out = len(plan.migrations) - len(chosen)
             plan = dataclasses.replace(plan, migrations=chosen)
         needs_release_finalization = not left_out and version_lt(current_version, plan.target_version)

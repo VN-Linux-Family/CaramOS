@@ -333,7 +333,7 @@ Rồi bước bàn giao chạy nốt một mình, không cần mạng. Các thay
 - **Hỗ trợ:** mọi Mint 22.x (đều trên noble), Cinnamon và Xfce. Bản khác bị từ chối với thông báo rõ ràng: Mint cũ hơn, LMDE, MATE, và Mint 27 (CaramOS 2.0 sẽ hỗ trợ).
 - **Mint 22.0, 22.1, 22.2 chạy Cinnamon 6.2 và 6.4** (đã kiểm kho Mint), còn mọi bản vá và test của CaramOS dựa trên Cinnamon 6.6 của Mint 22.3. Vì vậy với các máy này, `caramos-convert` chạy bước nâng bản nhỏ lên 22.3 của chính Mint trước, rồi mới chuyển. Phải tải nhiều, và người dùng được báo trước khi bấm đồng ý (tôi quyết). Máy CaramOS thì đều đã ở 22.3 từ đầu.
 - **Tài khoản đã có được đổi sang giao diện CaramOS,** kèm bản sao giao diện cũ (anh quyết, Q1). Bản sao do bộ chạy lưu, bằng chính người dùng, ở lần đăng nhập đầu; root không ghi vào thư mục nhà (4.3).
-- **Không đụng tới `mint-meta`.** Máy Mint chuyển sang giữ nguyên app đang có.
+- **Không đụng tới `mint-meta`.** Máy Mint chuyển sang giữ nguyên app đang có. Riêng máy 22.0, 22.1, 22.2 mất vài gói mà chính Mint đã thay bằng gói khác khi lên 22.3 (synaptic, gdebi, apturl, `libcscreensaver0`): cửa sổ nêu tên các gói này trước khi người dùng đồng ý, và gói nào chương trình khác còn cần thì ở lại (23/12/2026).
 - **Công cụ Mint vẫn chạy.**
 
 ### 4.7 Dựng ISO
@@ -377,10 +377,10 @@ Các phần tải từ GitHub của hook 0100 (Tela, Bibata, Be Vietnam Pro) và
 
 1. Sửa gói.
 2. Tăng số phiên bản bằng một script: caramos-ota và `caramos-desktop` lên số của bản phát hành. Còn hình nào chưa rõ nguồn thì `check-release` dừng ở bước này, và bản dựng ISO của tag cũng dừng (22/12/2026, TC-PKG-14). Từ giai đoạn 4a, script ghi thêm số phiên bản của mọi gói PPA khác vào danh sách của bản đó (4.1.3).
-3. Mở PR, CI chạy hết. Riêng bước kiểm bản vá Cinnamon chạy mỗi ngày (4.4, anh quyết 21/12): trước mỗi lần tải lên, lần chạy mới nhất phải xanh và không còn issue đang mở ([release-process.md](../release-process.md), bước 4 của 1.7.x).
+3. Mở PR, CI chạy hết. Riêng bước kiểm bản vá Cinnamon chạy mỗi ngày (4.4, anh quyết 21/12): trước mỗi lần tải lên, lần chạy mới nhất phải xanh và không còn issue đang mở ([release-process.md](../release-process.md), bước 5).
 4. Merge.
 5. Đưa lên PPA thử dưới dạng bản `~testN` (4.8), `caramos-desktop` trước caramos-ota, rồi kiểm trên các VM có dùng PPA thử. `caramos-artwork` lên đầu tiên, giữ số của nó, và chỉ khi gói có thay đổi (22/12/2026).
-6. Gắn tag khi hai bản dựng ISO của `main` đã xanh trên đúng commit sẽ gắn: `ota-x.y.z.n` cho bản sửa nóng, `vx.y.z` cho bản có ISO, và workflow của tag này dựng ISO từ gói (4.7). ISO dựng từ kho cục bộ chứa các `.deb` vừa dựng, nên không phải chờ PPA. Thứ tự này giống [release-process.md](../release-process.md) (bước 8 và 9 của 1.7.x) và TC-REL-04 (rà soát vòng 5: trước đây danh sách này để "dựng ISO khi cần" ở cuối). Gắn tag xong thì ghi lại ngay bảng nhận dạng file cũ (4.5) để có thêm bản vừa gắn, trong một PR riêng; PR đó chưa vào thì CI báo đỏ mọi PR khác (23/12/2026).
+6. Gắn tag khi hai bản dựng ISO của `main` đã xanh trên đúng commit sẽ gắn: `ota-x.y.z.n` cho bản sửa nóng, `vx.y.z` cho bản có ISO, và workflow của tag này dựng ISO từ gói (4.7). ISO dựng từ kho cục bộ chứa các `.deb` vừa dựng, nên không phải chờ PPA. Thứ tự này giống [release-process.md](../release-process.md) (bước 7 và 8) và TC-REL-04 (rà soát vòng 5: trước đây danh sách này để "dựng ISO khi cần" ở cuối). Gắn tag xong thì ghi lại ngay bảng nhận dạng file cũ (4.5) để có thêm bản vừa gắn, trong một PR riêng; PR đó chưa vào thì CI báo đỏ mọi PR khác (23/12/2026).
 7. Đưa lên PPA chính theo đúng thứ tự đó. Không kiểm lại trên VM sau đó (anh quyết 21/12): cùng mã nguồn đã được kiểm trên VM từ PPA thử ở bước 5, và từ giai đoạn 4a bản nào cũng dừng được: trên `/quan-tri` với máy đã có 1.7.0 trở lên, và bằng cách gỡ caramos-ota khỏi PPA với mọi máy chưa cập nhật (4.10). Lệnh tải lên so mã nguồn với bản đã thử, khác thì từ chối (23/12/2026).
 8. Chỉ bản bàn giao: tăng dần tỷ lệ phát, 5% → 25% → 100% (4.10).
 
@@ -509,7 +509,7 @@ Giai đoạn 2 chỉ ký sau khi đã merge vào nhánh một `main` có caramos
    - mã chờ trong báo cáo, và sửa mã máy cho phòng lab nhân bản.
 2. Phía landing (4.10) deploy và kiểm trước.
 3. Công cụ phát hành (anh quyết 21/12):
-   - `upload-test` của `caramos-desktop` chuyển sang PPA thử (kế hoạch 2e, việc 5, vì làm được ngay). Cổng phát hành chạy cả chuỗi trên đó (TC-REL-04), và sau 1.7.0 lệnh tải lên PPA chính sẽ từ chối, vì PPA chính đã có `caramos-desktop` thật ([release-process.md](../release-process.md), bước 5 của 1.7.x);
+   - `upload-test` của `caramos-desktop` chuyển sang PPA thử (kế hoạch 2e, việc 5, vì làm được ngay). Cổng phát hành chạy cả chuỗi trên đó (TC-REL-04), và sau 1.7.0 lệnh tải lên PPA chính sẽ từ chối, vì PPA chính đã có `caramos-desktop` thật ([release-process.md](../release-process.md), bước 5);
    - `caramos-desktop` có lệnh tải bản thật lên PPA chính, và lệnh này từ chối số có `~`, như `make upload` của caramos-ota (rà soát vòng 5);
    - lệnh tải lên tạo dòng 5% của bản bàn giao trước khi tải, không tạo được thì dừng (4.10).
 4. Cổng phát hành, chạy từ PPA thử (`plan-phase-4a-release.md`, Task 10b; phần của bộ phát dần ở `plan-phase-4a-engine.md`, Task 13):
@@ -557,8 +557,8 @@ Giai đoạn 2 chỉ ký sau khi đã merge vào nhánh một `main` có caramos
 - **C1: chọn (b) (20/12).** 1.7.0 gộp nhánh: gói, ISO dựng từ gói, `caramos-convert`, caramos-ota có bộ máy mới. Bàn giao máy 1.x ra sau, ở bản chỉ OTA 1.7.0.n, có phát dần. Giữ luật nhánh: mọi thứ ở đây vào `main` trong một lần gộp. Anh đã chấp nhận cái giá ghi ở mục 6.
 - **C2: có PPA thử (20/12).** `ppa:vietnamlinuxfamily/caram-os-test`, anh tạo. Mọi bản dựng lên đó và qua VM trước khi lên PPA chính (4.9).
   - **Đổi (anh quyết 20/12):** chưa tạo PPA thử. Tới 1.7.0, bản thử (`~test`) của `caramos-desktop` lên PPA chính: chưa máy nào có gói caramos-desktop, nên apt không kéo bản thử về máy người dùng. `make upload-test` chỉ tải `caramos-desktop` và từ chối khi PPA chính đã có một caramos-desktop không có `~test`. Vẫn cần PPA thử cho mọi bản thử của caramos-ota (có trên mọi máy), cho giai đoạn thử caramos-ota 1.7.0 và bàn giao, và cho mọi thứ sau 1.7.0.
-- **`RELEASE_HISTORY` làm ở giai đoạn 2 (21/12).** Mục `RELEASE_HISTORY` của caramos-ota được tạo tự động ở giai đoạn 2 (mục 6), không viết tay nữa. Vì sao: M1 mục 2 đòi danh sách bước phát hành 1.7.x ngắn hơn 1.6.x; hôm nay mỗi bên 15 bước, và bỏ bước viết tay này (bước 7 của 1.6.x) thì 1.7.x còn 14 ([release-process.md](../release-process.md), mục "So hai danh sách").
-- **Kiểm bản vá Cinnamon mỗi ngày (21/12).** Bước kiểm của 4.4 (CIN-01) không chạy trên PR nữa, vì mỗi lần kho Mint lỗi là mọi PR bị đỏ. Nó chạy mỗi ngày bằng `.github/workflows/cinnamon-patches.yml` trên `main` (PR #265; bỏ khỏi `pr-checks.yml` ở #266); bản vá không khớp thì mở issue. Trước mỗi lần tải lên, các bước phát hành xem lần chạy mới nhất ([release-process.md](../release-process.md), bước 4 của 1.7.x).
+- **`RELEASE_HISTORY` làm ở giai đoạn 2 (21/12).** Mục `RELEASE_HISTORY` của caramos-ota được tạo tự động ở giai đoạn 2 (mục 6), không viết tay nữa. Vì sao: M1 mục 2 đòi danh sách bước phát hành 1.7.x ngắn hơn 1.6.x; hôm nay mỗi bên 15 bước, và bỏ bước viết tay này (bước 7 của 1.6.x) thì 1.7.x còn 14 ([release-process.md](../release-process.md), mục "So với 1.6.x").
+- **Kiểm bản vá Cinnamon mỗi ngày (21/12).** Bước kiểm của 4.4 (CIN-01) không chạy trên PR nữa, vì mỗi lần kho Mint lỗi là mọi PR bị đỏ. Nó chạy mỗi ngày bằng `.github/workflows/cinnamon-patches.yml` trên `main` (PR #265; bỏ khỏi `pr-checks.yml` ở #266); bản vá không khớp thì mở issue. Trước mỗi lần tải lên, các bước phát hành xem lần chạy mới nhất ([release-process.md](../release-process.md), bước 5).
 
 Câu trả lời cho rà soát vòng 5 (21/12, `reviews/2026-12-21-duyet-vong-5.md`):
 - **Bản thử caramos-ota chỉ lên PPA thử (B1).** caramos-ota tự cập nhật trên mọi máy trong vòng một ngày, mà bản `~test` lại xếp trên mọi bản 1.6.x, nên một bản thử lỡ lên PPA chính thì không rút lại được. Vì vậy:

@@ -35,7 +35,10 @@ UPDATE = {"release": "1.5.2.1", "current_version": "1.3.3",
 
 
 def plan(*ids: str) -> SimpleNamespace:
-    return SimpleNamespace(migrations=[SimpleNamespace(migration_id=item, unattended=NOBODY_LOGGED_IN, desktops=())
+    """A plan of these migrations: one whose id ends in _xfce_only is for the Xfce edition alone."""
+
+    return SimpleNamespace(migrations=[SimpleNamespace(migration_id=item, unattended=NOBODY_LOGGED_IN,
+                                                       desktops=("xfce",) if item.endswith("_xfce_only") else ())
                                        for item in ids], target_version="1.5.2.1")
 
 
@@ -768,7 +771,9 @@ class HandoverStartTests(StateCase):
         if ends == 0:
             if offline or self.STEP in self.state["left"]:
                 self.begun, self.done = False, True
-            self.state["left"] = [item for item in self.state["left"] if offline and item != self.STEP]
+            # The step alone records the other edition's migrations along (runner --only).
+            self.state["left"] = [item for item in self.state["left"]
+                                  if offline and item != self.STEP and not item.endswith("_xfce_only")]
             self.detect()
         return ends, "output\n"
 
@@ -804,6 +809,22 @@ class HandoverStartTests(StateCase):
         self.assertEqual((auto_update.DONE, "1.7.0.1"), (self.result()["outcome"], self.result()["to_version"]))
         self.assertEqual(auto_update.DONE, self.last_try()["outcome"])
         self.assertIsNone(self.flag())
+
+    def test_the_other_editions_migration_does_not_count(self) -> None:
+        # TC-HO-24 on Cinnamon with an Xfce-only migration beside the step (M3 of Task 5's review): nothing of it runs
+        # here, so the step is still all that is left, and goes without a network.
+        self.offer(self.STEP, "20270101110000_xfce_only")
+        self.leave_flag(update=self.state["available_update"])
+        self.network = False
+        with mock.patch.dict(os.environ, {"CARAMOS_OTA_DESKTOP": "cinnamon"}):
+            self.assertEqual(["message", "network 10", "step", "message"], self.start())
+        self.assertEqual(auto_update.DONE, self.result()["outcome"])
+        self.assertIsNone(self.flag())
+        # On Xfce it is a change of its own: the step goes with the others, over the network.
+        self.offer(self.STEP, "20270101110000_xfce_only")
+        self.leave_flag(update=self.state["available_update"])
+        with mock.patch.dict(os.environ, {"CARAMOS_OTA_DESKTOP": "xfce"}):
+            self.assertNotIn("step", self.start())
 
     def test_missing_files_do_not_hold_the_login_screen(self) -> None:
         # TC-HO-27.
@@ -1496,7 +1517,7 @@ class RunnerTimeLimitTests(unittest.TestCase):
                                    title=migration_id, summary="", release_notes_vi=[], release_notes_en=[],
                                    desktops=desktops, unattended=ANYTIME)
 
-    def run_runner(self, migrations, environ):
+    def run_runner(self, migrations, environ, only=None):
         context = mock.MagicMock()
         context.dry_run = False
         runner = MigrationRunner(context=context)
@@ -1505,7 +1526,7 @@ class RunnerTimeLimitTests(unittest.TestCase):
                                                                                 "applied_migrations": []}), \
                 mock.patch.object(runner_module, "discover_migrations", return_value=migrations), \
                 mock.patch.object(runner_module, "resolve_plan",
-                                  return_value=SimpleNamespace(migrations=migrations, target_version="1.5.2.1")), \
+                                  return_value=MigrationPlan("1.3.3", "1.5.2.1", migrations)), \
                 mock.patch.object(runner_module, "start_transaction", return_value="txn"), \
                 mock.patch.object(runner_module, "mark_migration_running"), \
                 mock.patch.object(runner_module, "mark_migration_complete"), \
@@ -1516,7 +1537,7 @@ class RunnerTimeLimitTests(unittest.TestCase):
                 mock.patch.object(runner, "_run_one"), \
                 mock.patch.dict(os.environ, dict(environ, CARAMOS_OTA_DESKTOP="cinnamon"), clear=False):
             try:
-                runner.run(current_version="1.3.3", target_version="1.5.2.1")
+                runner.run(current_version="1.3.3", target_version="1.5.2.1", only=only)
                 left = None
             except MigrationsLeftForLater as exc:
                 left = str(exc)
@@ -1544,6 +1565,21 @@ class RunnerTimeLimitTests(unittest.TestCase):
         ran, left, _success, _stopped = self.run_runner(items, {DEADLINE_ENV: str(time.time() - 1)})
         self.assertEqual(["xfce-only"], ran)
         self.assertIn("1 migration(s) left", left)
+
+    def test_one_asked_for_takes_the_other_editions_with_it(self) -> None:
+        """M3 of plan 4b's Task 5: the handover's step alone (--only) also records what is for the other edition, which
+        has nothing to change here; only one with something to run is left for the next run."""
+
+        os.environ.pop(DEADLINE_ENV, None)
+        items = [self.descriptor("xfce-only", ("xfce",)), self.descriptor("step"), self.descriptor("b")]
+        ran, left, success, stopped = self.run_runner(items, {}, only="step")
+        self.assertEqual((["xfce-only", "step"], None), (ran, left))
+        success.assert_not_called()
+        self.assertIn("1 migration(s) left", stopped.call_args.kwargs["message"])
+        ran, left, success, stopped = self.run_runner(items[:2], {}, only="step")
+        self.assertEqual((["xfce-only", "step"], None), (ran, left))
+        success.assert_called_once()
+        stopped.assert_not_called()
 
     def test_a_broken_limit_is_no_limit(self) -> None:
         self.assertIsNone(runner_module.deadline({DEADLINE_ENV: "soon"}))

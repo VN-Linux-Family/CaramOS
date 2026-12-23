@@ -101,7 +101,8 @@ class InstallerHookTests(unittest.TestCase):
     """Hooks 0200 and 0250 on the installer of Mint, in a folder of its own."""
 
     PLACES = {"misc.py": "usr/lib/ubiquity/ubiquity/misc.py", "gtkwidgets.py": "usr/lib/ubiquity/ubiquity/gtkwidgets.py",
-              "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py"}
+              "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py",
+              "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py"}
 
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory(prefix="caramos-ubiquity-")
@@ -126,7 +127,8 @@ class InstallerHookTests(unittest.TestCase):
         patched = self.files()
         for name, marker in (("misc.py", "# CaramOS H-1040"), ("gtkwidgets.py", "# CaramOS: too little free space"),
                              ("ubi-partman.py", "# CaramOS: too little free space"),
-                             ("im_switch.py", "# CaramOS: the session's input method")):
+                             ("im_switch.py", "# CaramOS: the session's input method"),
+                             ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam")):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
             compile(patched[name], name, "exec")

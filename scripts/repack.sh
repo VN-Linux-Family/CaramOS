@@ -3,6 +3,7 @@
 
 clean_virtual_dirs() {
     local SFS="$WORK_DIR/squashfs"
+    refuse_mounted_rootfs
 
     # Dọn file tạm trước khi pack. Nếu build bị Ctrl+C giữa hook
     # (đặc biệt WPS repack cũ), /tmp có thể còn .deb/data.tar.xz/opt rất lớn

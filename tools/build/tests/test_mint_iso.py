@@ -44,10 +44,9 @@ class ScriptTests(unittest.TestCase):
 
     def bash(self, script: str, *args: str, edition: str = "cinnamon", **env: str) -> subprocess.CompletedProcess[str]:
         """SCRIPT in the test's folder, with `set -e` and the sources of build.sh; stderr goes into stdout."""
+        sources = re.findall(r'^source "\$SCRIPT_DIR/(scripts/\w+\.sh)"$', (REPO / "build.sh").read_text("utf-8"), re.M)
         head = "\n".join(["set -e", f"SCRIPT_DIR={shlex.quote(str(self.folder))}",
-                          *(f"source {shlex.quote(str(REPO / 'scripts' / name))}"
-                            for name in ("config.sh", "utils.sh", "repack.sh")),
-                          "HAS_GUM=false", ""])
+                          *(f"source {shlex.quote(str(REPO / name))}" for name in sources), "HAS_GUM=false", ""])
         return subprocess.run(["bash", "-c", head + script, "bash", *args], cwd=self.folder, text=True, check=False,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                               env={"PATH": os.environ["PATH"], "LC_ALL": "C.UTF-8", "MINT_EDITION": edition, **env})
@@ -197,6 +196,7 @@ class IsoNameTests(ScriptTests):
     mksquashfs() { printf '%s\\n' "$@" > "$SCRIPT_DIR/mksquashfs.args"; echo sfs > "$2"; }
     xorriso() { printf '%s\\n' "$@" > "$SCRIPT_DIR/xorriso.args"; }
     ISOHYBRID_MBR="$SCRIPT_DIR/isohdpfx.bin"
+    ISO_SHA256=its-hash
     """
 
     @classmethod
@@ -211,6 +211,8 @@ class IsoNameTests(ScriptTests):
             path = self.folder / "build" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("x\n", encoding="utf-8")
+        (self.folder / "build/edition").write_text("cinnamon\n", encoding="utf-8")
+        (self.folder / "build/source-iso").write_text("its-hash\n", encoding="utf-8")
         self.image("1.7.0~test0-0caramos1")
 
     def image(self, version: str | None) -> None:

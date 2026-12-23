@@ -62,7 +62,8 @@ case "$MODE" in
     clean)
         info "Dọn dẹp build..."
         safe_remove_work_dirs
-        rm -rf "$WORK_DIR/cache" "$WORK_DIR/cache_iso" CaramOS-*.iso linuxmint-*.iso.part ./*.log
+        remove_cache
+        rm -rf CaramOS-*.iso linuxmint-*.iso.part ./*.log
         ok "Đã dọn xong. (Mint ISO giữ lại)"
         exit 0
         ;;
@@ -75,7 +76,7 @@ case "$MODE" in
     clean-cache)
         info "Dọn toàn bộ build cache/work tree..."
         safe_remove_work_dirs
-        rm -rf "$WORK_DIR/cache" "$WORK_DIR/cache_iso"
+        remove_cache
         ok "Đã xoá cache/work tree."
         exit 0
         ;;

@@ -1,0 +1,657 @@
+"""The window that asks first (design 4.6; plan-phase-3.md, Task 3).
+
+It runs as the person, started by the engine through `person.open_window`, and talks with it over a pipe: one JSON
+object per line, the engine's on stdin, its own answers on stdout. Everything it needs is loaded before it says
+`{"type":"ready"}`: at the end of a conversion the package and its files are gone, and the last page has to open all
+the same.
+
+GTK 3, the system's theme and accent, no colours of its own (DESIGN.md). 640 px wide.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import signal
+import subprocess
+import sys
+from collections.abc import Callable, Mapping
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
+
+from caramos_convert import texts  # noqa: E402
+
+WIDTH = 640
+MARGIN = 24
+LINE_LIMIT = 64 * 1024
+ICON = "system-software-update"
+# Every icon the window shows, loaded before `ready`.
+ICONS = (ICON, "emblem-ok-symbolic", "dialog-warning-symbolic", "dialog-information-symbolic",
+         "dialog-error-symbolic", "edit-copy-symbolic")
+ANSWERS = ("start", "later", "check", "continue", "stop", "retry")
+MESSAGES = ("wait", "looking", "offer", "progress", "ask", "result")
+TIMESHIFT = ("timeshift-launcher",)
+
+
+def log(text: str) -> None:
+    print(f"caramos-convert window: {text}", file=sys.stderr, flush=True)
+
+
+def parse(line: bytes) -> dict | None:
+    """One line of the engine, or None (logged) when it is none of the messages."""
+    if len(line) > LINE_LIMIT:
+        log(f"ignored a line of {len(line)} bytes")
+        return None
+    try:
+        message = json.loads(line.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        log(f"ignored a line that is not JSON: {line[:200]!r}")
+        return None
+    if not isinstance(message, dict) or message.get("type") not in MESSAGES:
+        log(f"ignored a message: {line[:200]!r}")
+        return None
+    if message["type"] == "progress" and not all(isinstance(message.get(key), int) for key in ("done", "total")):
+        log(f"ignored a progress without numbers: {line[:200]!r}")
+        return None
+    return message
+
+
+class LineReader:
+    """Lines of a file descriptor in the main loop. A line over LINE_LIMIT is dropped whole, whatever its length."""
+
+    def __init__(self, fd: int, on_line: Callable[[bytes], None], on_end: Callable[[], None]) -> None:
+        self.fd, self.on_line, self.on_end = fd, on_line, on_end
+        self.buffer = b""
+        self.dropping = False
+        os.set_blocking(fd, False)
+        self.source = GLib.io_add_watch(fd, GLib.PRIORITY_DEFAULT, GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self._ready)
+
+    def _ready(self, _fd: int, _condition: int) -> bool:
+        try:
+            chunk = os.read(self.fd, 65536)
+        except BlockingIOError:
+            return True
+        except OSError:
+            chunk = b""
+        if not chunk:
+            self.source = 0
+            self.on_end()
+            return False
+        self.buffer += chunk
+        while b"\n" in self.buffer:
+            line, self.buffer = self.buffer.split(b"\n", 1)
+            if self.dropping:
+                self.dropping = False
+                log("ignored a line longer than 64 KiB")
+            elif line.strip():
+                self.on_line(line)
+        if len(self.buffer) > LINE_LIMIT:
+            self.buffer, self.dropping = b"", True
+        return True
+
+
+def free_name(folder: Path, stem: str, suffix: str = ".txt") -> Path:
+    """`stem.txt`, or `stem (2).txt` and on when it is taken."""
+    candidate, number = folder / f"{stem}{suffix}", 1
+    while candidate.exists() or candidate.is_symlink():
+        number += 1
+        candidate = folder / f"{stem} ({number}){suffix}"
+    return candidate
+
+
+def save_way_back(home: Path, lang: str, text: str) -> Path:
+    """Write the way back into the home, as the person: never over a file that is there."""
+    while True:
+        path = free_name(home, texts.word(lang, "way-back-file"))
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+        except FileExistsError:
+            continue
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(text if text.endswith("\n") else text + "\n")
+        return path
+
+
+def escape(text: str) -> str:
+    return GLib.markup_escape_text(text)
+
+
+def runs_markup(line: texts.Line) -> str:
+    return "".join(f"<b>{escape(text)}</b>" if bold else escape(text) for text, bold in line)
+
+
+def label(markup: str = "", *, text: str | None = None, dim: bool = False, small: bool = False,
+          selectable: bool = False, mono: bool = False) -> Gtk.Label:
+    widget = Gtk.Label(xalign=0, wrap=True, selectable=selectable)
+    widget.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+    widget.set_max_width_chars(70)
+    widget.set_width_chars(40)
+    if text is not None:
+        markup = escape(text)
+    if small:
+        markup = f"<small>{markup}</small>"
+    if mono:
+        markup = f"<tt>{markup}</tt>"
+    widget.set_markup(markup)
+    if dim:
+        widget.get_style_context().add_class("dim-label")
+    return widget
+
+
+class Controller:
+    """The window and its state. `send` writes one answer to the engine; `app` holds the inhibitor when there is one."""
+
+    def __init__(self, *, env: Mapping[str, str], send: Callable[[dict], None], app: Gtk.Application | None = None,
+                 home: Path | None = None, on_retry: Callable[[], None] | None = None,
+                 run: Callable[[list[str]], None] | None = None) -> None:
+        self.lang = texts.language(env)
+        self.send_line, self.app = send, app
+        self.home = home or Path(env.get("HOME") or os.path.expanduser("~"))
+        self.on_retry = on_retry
+        self.run = run or (lambda argv: subprocess.Popen(argv, start_new_session=True))
+        self.message: dict = {"type": "looking"}
+        self.started = False
+        self.finished = False  # a result came
+        self.closed = False
+        self.snapshot = True
+        self.note = ""  # a line under a result: the way back saved, or "restart first"
+        self.inhibit_cookie = 0
+        self.inhibited = False
+        self.page = ""
+        self.pulse = 0
+        self.bar: Gtk.ProgressBar | None = None
+        self.icons = self._load_icons()
+
+        self.window = Gtk.ApplicationWindow(application=app) if app else Gtk.Window()
+        self.window.set_default_size(WIDTH, -1)
+        self.window.set_size_request(WIDTH, -1)
+        self.window.set_resizable(False)
+        self.window.set_position(Gtk.WindowPosition.CENTER)
+        self.window.set_icon_name(ICON)
+        self.window.connect("delete-event", self._on_delete)
+
+        self.header = Gtk.HeaderBar(show_close_button=True)
+        switch = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        switch.get_style_context().add_class("linked")
+        self.lang_buttons = {}
+        group = None
+        for lang in texts.LANGUAGES:
+            button = Gtk.RadioButton.new_with_label_from_widget(group, texts.word(lang, f"switch-{lang}"))
+            button.set_mode(False)
+            group = group or button
+            button.set_active(lang == self.lang)
+            button.connect("toggled", self._on_language, lang)
+            switch.pack_start(button, False, False, 0)
+            self.lang_buttons[lang] = button
+        self.header.pack_end(switch)
+        self.window.set_titlebar(self.header)
+
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.scroll.set_propagate_natural_height(True)
+        self.scroll.set_max_content_height(self._max_height())
+        self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        for side in ("top", "bottom", "start", "end"):
+            getattr(self.body, f"set_margin_{side}")(MARGIN)
+        self.scroll.add(self.body)
+        outer.pack_start(self.scroll, True, True, 0)
+        self.actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        for side in ("bottom", "start", "end"):
+            getattr(self.actions, f"set_margin_{side}")(MARGIN)
+        outer.pack_end(self.actions, False, False, 0)
+        self.window.add(outer)
+        self.buttons: dict[str, Gtk.Button] = {}
+        self.render()
+        self.window.show_all()
+
+    # -- loading -------------------------------------------------------------------------------------------------
+    def _load_icons(self) -> dict[str, object]:
+        theme = Gtk.IconTheme.get_default()
+        icons = {}
+        for name in ICONS:
+            for size in (16, 48, 64):
+                try:
+                    icons[(name, size)] = theme.load_icon(name, size, 0)
+                except GLib.Error:
+                    icons[(name, size)] = None
+        return icons
+
+    def _image(self, name: str, size: int) -> Gtk.Image:
+        pixbuf = self.icons.get((name, size))
+        return Gtk.Image.new_from_pixbuf(pixbuf) if pixbuf is not None else Gtk.Image()
+
+    def _max_height(self) -> int:
+        screen = Gdk.Screen.get_default()
+        height = 768
+        if screen is not None:
+            display = screen.get_display()
+            monitor = display.get_primary_monitor() or display.get_monitor(0)
+            if monitor is not None:
+                height = monitor.get_workarea().height
+        return max(300, height - 180)
+
+    # -- the pipe ------------------------------------------------------------------------------------------------
+    def send(self, answer: dict) -> None:
+        try:
+            self.send_line(answer)
+        except OSError as error:
+            log(f"could not answer: {error}")
+
+    def receive(self, line: bytes) -> None:
+        message = parse(line)
+        if message is not None:
+            self.handle(message)
+
+    def handle(self, message: dict) -> None:
+        kind = message["type"]
+        if self.finished and kind != "result":
+            log(f"ignored {kind} after the result")
+            return
+        if kind == "result":
+            self.finished = True
+            self.note, self.page = "", ""
+            self._uninhibit()
+        if kind in ("progress", "ask"):
+            self.started = True
+        self.message = message
+        self.render()
+        if not self.window.get_visible() and not self.closed:
+            self.window.show_all()
+
+    def end_of_pipe(self) -> None:
+        """Before a result: the engine was replaced, the window closes. After it, the page stays as it is."""
+        if not self.finished:
+            log("the engine has gone before a result")
+            self.quit()
+
+    # -- actions -------------------------------------------------------------------------------------------------
+    def _on_delete(self, *_args) -> bool:
+        if not self.started and not self.finished:
+            self.send({"answer": "later"})
+        self.quit()
+        return True
+
+    def _on_language(self, button: Gtk.RadioButton, lang: str) -> None:
+        if button.get_active() and lang != self.lang:
+            self.lang = lang
+            self.render()
+
+    def press(self, name: str) -> None:
+        """What a button does; the tests press them by name too."""
+        button = self.buttons.get(name)
+        if button is None:
+            raise KeyError(f"no button {name!r} on the page {self.page!r}")
+        button.clicked()
+
+    def _start(self) -> None:
+        self.started = True
+        self.send({"answer": "start", "snapshot": bool(self.snapshot and self.message.get("timeshift") == "ready")})
+        self._inhibit()
+        self.message = {"type": "progress", "stage": "fetch", "done": 0, "total": 0}
+        self.render()
+
+    def _later(self) -> None:
+        self.send({"answer": "later"})
+        self.quit()
+
+    def _check(self) -> None:
+        self.send({"answer": "check"})
+        self.message = {"type": "looking"}
+        self.render()
+
+    def _answer(self, answer: str) -> None:
+        self.send({"answer": answer})
+        if answer == "stop":
+            self.message = {"type": "progress", "stage": "finish", "done": 0, "total": 0}
+            self.render()
+        elif answer == "continue":
+            self.message = {"type": "progress", "stage": "snapshot", "done": 0, "total": 0}
+            self.render()
+
+    def _retry(self) -> None:
+        if self.on_retry is not None:
+            self.on_retry()
+            self.quit()
+            return
+        self.send({"answer": "retry"})
+        self.finished = False
+        self.started = True
+        self._inhibit()
+        self.message = {"type": "progress", "stage": "fetch", "done": 0, "total": 0}
+        self.render()
+
+    def _restart(self) -> None:
+        self.run(["systemctl", "reboot"])
+
+    def _restart_later(self) -> None:
+        self.note = texts.word(self.lang, "later-restart-first")
+        self.page = "later"
+        self.render()
+
+    def _save_way_back(self) -> None:
+        try:
+            path = save_way_back(self.home, self.lang, str(self.message.get("way_back", "")))
+            self.note = texts.word(self.lang, "way-back-saved", path=str(path))
+        except OSError as error:
+            self.note = texts.word(self.lang, "way-back-failed", reason=error.strerror or str(error))
+        self.render()
+
+    def _open_timeshift(self) -> None:
+        try:
+            process = subprocess.Popen(list(TIMESHIFT), start_new_session=True)
+        except OSError as error:
+            log(f"could not open Timeshift: {error}")
+            return
+        GLib.child_watch_add(GLib.PRIORITY_DEFAULT, process.pid, lambda *_: self._check())
+
+    def _copy(self, button: Gtk.Button, command: str) -> None:
+        Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(command, -1)
+        button.set_label(texts.word(self.lang, "copied"))
+
+    def _inhibit(self) -> None:
+        if self.inhibited:
+            return
+        self.inhibited = True
+        if self.app is not None:
+            self.inhibit_cookie = self.app.inhibit(self.window, Gtk.ApplicationInhibitFlags.IDLE,
+                                                   texts.word(self.lang, "progress-title"))
+
+    def _uninhibit(self) -> None:
+        if self.inhibited and self.app is not None and self.inhibit_cookie:
+            self.app.uninhibit(self.inhibit_cookie)
+        self.inhibited, self.inhibit_cookie = False, 0
+
+    def quit(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
+        self._uninhibit()
+        self.window.hide()
+        if self.app is not None:
+            self.app.quit()
+
+    # -- pages ---------------------------------------------------------------------------------------------------
+    def _pulse(self, bar: Gtk.ProgressBar) -> bool:
+        if self.page != "progress" or bar is not self.bar:
+            self.pulse = 0
+            return False
+        bar.pulse()
+        return True
+
+    def _clear(self) -> None:
+        if self.pulse:
+            GLib.source_remove(self.pulse)
+            self.pulse = 0
+        self.bar = None
+        for box in (self.body, self.actions):
+            for child in box.get_children():
+                box.remove(child)
+                child.destroy()
+        self.buttons = {}
+
+    def _button(self, name: str, key: str, action: Callable[[], None], *, suggested: bool = False,
+                end: bool = True) -> Gtk.Button:
+        button = Gtk.Button(label=texts.word(self.lang, key))
+        if suggested:
+            button.get_style_context().add_class("suggested-action")
+        button.connect("clicked", lambda *_: action())
+        (self.actions.pack_end if end else self.actions.pack_start)(button, False, False, 0)
+        self.buttons[name] = button
+        return button
+
+    def _intro(self, title: str, lead: str = "") -> None:
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        row.pack_start(self._image(ICON, 48), False, False, 0)
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        column.set_valign(Gtk.Align.CENTER)
+        column.pack_start(label(f'<span size="x-large" weight="bold">{escape(title)}</span>'), False, False, 0)
+        if lead:
+            column.pack_start(label(text=lead), False, False, 0)
+        row.pack_start(column, True, True, 0)
+        self.body.pack_start(row, False, False, 0)
+
+    def _status(self, icon: str, title: str, body: str = "") -> None:
+        """A status page: a symbolic icon, a title and a sentence or two."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_margin_top(12)
+        image = self._image(icon, 64)
+        image.get_style_context().add_class("dim-label")
+        box.pack_start(image, False, False, 0)
+        heading = label(f'<span size="x-large" weight="bold">{escape(title)}</span>')
+        heading.set_xalign(0.5)
+        heading.set_justify(Gtk.Justification.CENTER)
+        box.pack_start(heading, False, False, 0)
+        if body:
+            text = label(text=body)
+            text.set_xalign(0.5)
+            text.set_justify(Gtk.Justification.CENTER)
+            box.pack_start(text, False, False, 0)
+        self.body.pack_start(box, False, False, 0)
+
+    def _details(self, text: str) -> None:
+        expander = Gtk.Expander(label=texts.word(self.lang, "details"))
+        view = label(text=text, selectable=True, mono=True, small=True)
+        view.set_margin_top(8)
+        expander.add(view)
+        self.body.pack_start(expander, False, False, 0)
+
+    def _spinner_page(self, text: str) -> None:
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        spinner = Gtk.Spinner(active=True)
+        box.pack_start(spinner, False, False, 0)
+        box.pack_start(label(text=text), True, True, 0)
+        self.body.pack_start(box, False, False, 0)
+
+    def render(self) -> None:
+        self._clear()
+        self.window.set_title(texts.word(self.lang, "app"))
+        self.header.set_title(texts.word(self.lang, "app"))
+        for lang, button in self.lang_buttons.items():
+            button.set_label(texts.word(lang, f"switch-{lang}"))
+        kind = self.message.get("type")
+        if self.page == "later" and kind == "result":
+            self._page_later()
+        else:
+            getattr(self, f"_page_{kind}")()
+        self.body.show_all()
+        self.actions.show_all()
+        self.window.resize(WIDTH, 1)
+
+    def _page_looking(self) -> None:
+        self.page = "looking"
+        self._intro(texts.word(self.lang, "offer-title"))
+        self._spinner_page(texts.word(self.lang, "looking"))
+        self._button("later", "later", self._later)
+
+    def _page_wait(self) -> None:
+        self.page = "wait"
+        self._intro(texts.word(self.lang, "offer-title"))
+        self._spinner_page(texts.word(self.lang, "busy"))
+        if not self.started:
+            self._button("later", "later", self._later)
+
+    def _page_offer(self) -> None:
+        self.page = "offer"
+        lang, offer = self.lang, self.message
+        self._intro(texts.word(lang, "offer-title"), texts.word(lang, "offer-lead"))
+        for line in texts.offer_lines(lang, offer):
+            self.body.pack_start(label(runs_markup(line)), False, False, 0)
+        stopping, notes = texts.offer_problems(lang, offer)
+        for heading, items in ((texts.word(lang, "problems"), stopping), (texts.word(lang, "notes"), notes)):
+            if items:
+                self.body.pack_start(label(f"<b>{escape(heading)}</b>"), False, False, 0)
+                for sentence, command, details in items:
+                    self._problem(sentence, command, details)
+        if not stopping:
+            self._timeshift_row(str(offer.get("timeshift", "missing")))
+        self.body.pack_start(label(text=texts.word(lang, "later-note", command=texts.PURGE), dim=True, small=True,
+                                   selectable=True), False, False, 0)
+        if stopping:
+            self._button("check", "check", self._check, suggested=True)
+            self._button("close", "close", self._later)
+        else:
+            self._button("start", "start", self._start, suggested=True)
+            self._button("later", "later", self._later)
+
+    def _problem(self, sentence: str, command: str, details: str) -> None:
+        self.body.pack_start(label(text=sentence), False, False, 0)
+        if command:
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            row.pack_start(label(text=command, selectable=True, mono=True), True, True, 0)
+            copy = Gtk.Button(label=texts.word(self.lang, "copy"))
+            copy.set_valign(Gtk.Align.CENTER)
+            copy.connect("clicked", self._copy, command)
+            row.pack_end(copy, False, False, 0)
+            self.body.pack_start(row, False, False, 0)
+        if details:
+            self._details(details)
+
+    def _timeshift_row(self, state: str) -> None:
+        if state == "ready":
+            check = Gtk.CheckButton(label=texts.word(self.lang, "snapshot"))
+            check.set_active(self.snapshot)
+            check.connect("toggled", lambda button: setattr(self, "snapshot", button.get_active()))
+            self.body.pack_start(check, False, False, 0)
+            self.buttons["snapshot"] = check
+            return
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        row.pack_start(label(text=texts.word(self.lang, "no-timeshift")), True, True, 0)
+        if state == "off":
+            button = Gtk.Button(label=texts.word(self.lang, "open-timeshift"))
+            button.set_valign(Gtk.Align.CENTER)
+            button.connect("clicked", lambda *_: self._open_timeshift())
+            row.pack_end(button, False, False, 0)
+            self.buttons["timeshift"] = button
+        self.body.pack_start(row, False, False, 0)
+
+    def _page_progress(self) -> None:
+        self.page = "progress"
+        lang, message = self.lang, self.message
+        self._intro(texts.word(lang, "progress-title"))
+        bar = Gtk.ProgressBar()
+        total, done = int(message.get("total") or 0), int(message.get("done") or 0)
+        if total > 0:
+            bar.set_fraction(min(1.0, max(0.0, done / total)))
+        else:
+            bar.pulse()
+            self.pulse = GLib.timeout_add(150, self._pulse, bar)
+        self.body.pack_start(bar, False, False, 0)
+        words = texts.stage(lang, str(message.get("stage", "")))
+        self.body.pack_start(label(text=words), False, False, 0)
+        self.body.pack_start(label(text=texts.word(lang, "progress-close"), dim=True), False, False, 0)
+        self.bar = bar
+
+    def _page_ask(self) -> None:
+        self.page = "ask"
+        self._status("dialog-warning-symbolic", texts.word(self.lang, "ask-title"), texts.word(self.lang, "ask-body"))
+        self._button("continue", "continue", lambda: self._answer("continue"))
+        self._button("stop", "stop", lambda: self._answer("stop"))
+
+    def _page_result(self) -> None:
+        lang, message = self.lang, self.message
+        code, detail = str(message.get("code", "")), str(message.get("detail", ""))
+        title, body = texts.result(lang, code, detail)
+        if message.get("ok") and code == "converted":
+            self.page = "converted"
+            self._status("emblem-ok-symbolic", title, body)
+            if self.note:
+                self.body.pack_start(self._centered(self.note), False, False, 0)
+            self._button("restart", "restart", self._restart, suggested=True)
+            self._button("restart-later", "restart-later", self._restart_later)
+            if message.get("way_back"):
+                self._button("save-way-back", "save-way-back", self._save_way_back, end=False)
+            return
+        if code == "half":
+            self.page = "half"
+            self._status("dialog-warning-symbolic", title, body)
+            self._button("restart", "restart", self._restart, suggested=True)
+            self._button("retry", "retry", self._retry)
+        else:
+            self.page = "failed"
+            self._status("dialog-information-symbolic" if code == "stopped" else "dialog-error-symbolic", title, body)
+            self._button("retry", "retry", self._retry, suggested=True)
+            self._button("close", "close", self.quit)
+        details = texts.result_details(code, detail)
+        if details:
+            self._details(details)
+
+    def _page_later(self) -> None:
+        self.page = "later"
+        self._status("dialog-information-symbolic", texts.word(self.lang, "restart-later"), self.note)
+        self._button("restart", "restart", self._restart, suggested=True)
+        self._button("close", "close", self.quit)
+
+    def _centered(self, text: str) -> Gtk.Label:
+        widget = label(text=text, selectable=True)
+        widget.set_xalign(0.5)
+        widget.set_justify(Gtk.Justification.CENTER)
+        return widget
+
+
+def _send_to(stream) -> Callable[[dict], None]:
+    def send(answer: dict) -> None:
+        stream.write(json.dumps(answer, ensure_ascii=False) + "\n")
+        stream.flush()
+    return send
+
+
+def application() -> Gtk.Application:
+    """With an id of its own on the session bus GTK can hold the inhibitor; without a bus the window still opens."""
+    app = Gtk.Application(application_id=f"com.caramos.Convert.Window{os.getpid()}")
+    try:
+        if app.register(None):
+            return app
+    except GLib.Error as error:
+        log(f"no session bus, so no inhibitor: {error.message}")
+    return Gtk.Application(flags=Gio.ApplicationFlags.NON_UNIQUE)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """The window of the engine: the pipe on stdin and stdout."""
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    out = os.fdopen(os.dup(1), "w", encoding="utf-8")
+    # Nothing of GTK's chatter may reach the pipe.
+    os.dup2(2, 1)
+    app = application()
+    state: dict = {}
+
+    def activate(application: Gtk.Application) -> None:
+        if "controller" in state:
+            return
+        controller = Controller(env=os.environ, send=_send_to(out), app=application)
+        state["controller"] = controller
+        LineReader(0, controller.receive, controller.end_of_pipe)
+        controller.send({"type": "ready"})
+
+    app.connect("activate", activate)
+    return app.run([sys.argv[0]])
+
+
+def show(message: dict, *, on_retry: Callable[[], None] | None = None) -> int:
+    """One page without an engine: the reminder at login."""
+    app = application()
+    state: dict = {}
+
+    def activate(application: Gtk.Application) -> None:
+        if "controller" in state:
+            return
+        controller = Controller(env=os.environ, send=lambda _answer: None, app=application, on_retry=on_retry)
+        state["controller"] = controller
+        controller.handle(message)
+
+    app.connect("activate", activate)
+    return app.run([sys.argv[0]])
+
+
+def tell(title: str, text: str) -> None:
+    """A short message on the screen, for a second start from the menu."""
+    dialog = Gtk.MessageDialog(message_type=Gtk.MessageType.INFO, buttons=Gtk.ButtonsType.CLOSE, text=title)
+    dialog.format_secondary_text(text)
+    dialog.set_icon_name(ICON)
+    dialog.run()
+    dialog.destroy()

@@ -2,3 +2,9 @@ apt/* usr/share/caramos-convert/apt/
 data/caramos-convert.service usr/lib/systemd/system/
 src/engine usr/lib/caramos-convert/
 support/support.sh usr/lib/caramos-convert/
+src/caramos_convert usr/lib/caramos-convert/
+src/window usr/lib/caramos-convert/
+src/caramos-convert usr/bin/
+data/caramos-convert.desktop usr/share/applications/
+data/caramos-convert-autostart.desktop etc/xdg/autostart/
+data/com.caramos.convert.policy usr/share/polkit-1/actions/

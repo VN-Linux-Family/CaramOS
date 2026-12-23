@@ -5,9 +5,9 @@ AptRoot is a folder with dpkg's database and apt's own folders, and an APT_CONFI
 next to it holds the commands caramos-ota runs, first in PATH: `dpkg` (--root, --force-not-root,
 --force-script-chrootless) and `dpkg-query` (--admindir) on the root; `apt-get`, `apt-mark` and `apt-cache` with the
 root's APT_CONFIG. apt-get, dpkg and apt-mark run under fakeroot, which ends only when every process they started has
-(UNDER_FAKEROOT; harness.py says why). Before every apt call the wrappers remove pkgcache.bin and srcpkgcache.bin: apt
-compares whole seconds and trusts a cache of the same second. With Debug::NoLocking apt does not notice dpkg's journal:
-the tests assert that the code finished it.
+closed its standard error (UNDER_FAKEROOT; harness.py says why). Before every apt call the wrappers remove pkgcache.bin
+and srcpkgcache.bin: apt compares whole seconds and trusts a cache of the same second. With Debug::NoLocking apt does
+not notice dpkg's journal: the tests assert that the code finished it.
 
 Packages makes the packages: the six real .deb files of caramos-desktop ($CARAMOS_DESKTOP_DEBS) and the caramos-ota of
 $CARAMOS_OTA_DEB, taken apart and packed again as releases 1, 2 and 3 (Version and every `(= version)` changed;
@@ -302,7 +302,11 @@ DISK_FULL = "QA_DISK_FULL"
 # Runs a command under fakeroot and ends with its exit status, but not before every process it started has closed its
 # standard error, a status-logger of the host's dpkg (needrestart's on GitHub's runners) among them. Standard error, and
 # not harness.py's descriptor 8: apt closes every descriptor above 2 in the dpkg it starts, dpkg the logger's output.
+# bash for its pipefail: the exit status is the command's, not cat's.
 UNDER_FAKEROOT = """exec fakeroot -- bash -c 'set -o pipefail; { "$@" 2>&1 >&3 3>&- | cat >&2 3>&-; } 3>&1' bash"""
+
+# Seconds that one command of AptRoot may take.
+CALL_LIMIT = 600
 
 WRAPPERS = {
     "dpkg": """#!/bin/sh
@@ -405,7 +409,7 @@ class AptRoot:
 
     def command(self, *args: str, check: bool = True, **more: str) -> subprocess.CompletedProcess[str]:
         result = subprocess.run(list(args), capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL,
-                                env={**self.environment, **more}, timeout=600)
+                                env={**self.environment, **more}, timeout=CALL_LIMIT)
         if check and result.returncode != 0:
             raise AssertionError(f"{' '.join(args)}: {result.returncode}\n{result.stdout}{result.stderr}")
         return result

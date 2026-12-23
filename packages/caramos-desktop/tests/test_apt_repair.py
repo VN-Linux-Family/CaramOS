@@ -28,6 +28,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
 
+import apt_root
 import harness
 from apt_root import (APP_CENTER, BUSINESS, FCITX, OTA, PKEXEC, POLKIT, PPA_PATH, SET, UBUNTU_PATH,
                       AptRoot, Engine, Packages, Repo, business_version, fake_landing, fcitx_version, run, version)
@@ -254,11 +255,14 @@ class Case(unittest.TestCase):
 class HostHookTests(unittest.TestCase):
     def test_a_hook_that_outlives_dpkg_is_waited_for(self) -> None:
         """dpkg does not wait for a status-logger of the host. One that starts a program after fakeroot has ended waits
-        for ever, and the call with it (harness.py): here the hook of GitHub's runners, slowed down."""
+        for ever, and the call with it (harness.py): here a slow hook like the one of GitHub's runners."""
 
         harness.require_tools("dpkg", "apt-get", "fakeroot")
         with tempfile.TemporaryDirectory(prefix="caramos-apt-hook-") as folder:
             root = AptRoot(Path(folder) / "root")
+            # It finds the processes of these calls by their TMPDIR: a call that hangs leaves none, nor fakeroot's queues.
+            calls = harness.FakeRoot(root.base)
+            self.addCleanup(calls.close)
             deb = make_deb(Path(folder), "hooked")
             for number, call in enumerate((("dpkg", "--configure", "-a"), ("dpkg", "--install", "/nowhere.deb"),
                                            ("apt-get", "install", str(deb)))):
@@ -267,7 +271,11 @@ class HostHookTests(unittest.TestCase):
                     (root.base / "home/.dpkg.cfg").write_text(
                         "status-logger=exec python3 -c 'import sys, time, os; sys.stdin.buffer.read(); time.sleep(1); "
                         f"os.execv(\"/bin/sh\", [\"sh\", \"-c\", \"touch {late}\"])'\n", encoding="utf-8")
-                    result = root.command(*call, check=False)
+                    try:
+                        with mock.patch.object(apt_root, "CALL_LIMIT", 30):
+                            result = root.command(*call, check=False)
+                    finally:
+                        calls._end_processes()
                     self.assertEqual(result.returncode != 0, "/nowhere.deb" in call, result.stdout + result.stderr)
                     self.assertTrue(late.exists(), result.stdout + result.stderr)
 

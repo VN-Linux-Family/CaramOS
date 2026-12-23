@@ -9,7 +9,7 @@ SCRIPT_DIR="${SCRIPT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 #
 # <thư mục> phải chưa có hoặc đang trống. Xong việc, nó là một kho apt có caramos-ota, sáu gói của caramos-desktop,
 # caramos-artwork, caramos-app-center và, với xfce, các gói đã dựng sẵn trong packages/{xfce4-caramos-plugin,
-# xfce4-docklike-plugin,xfdesktop4}/build/. Có lỗi ở bước nào thì dừng ở bước đó và không tạo kho.
+# caramos-gtk-trim,xfce4-docklike-plugin,xfdesktop4}/build/. Có lỗi ở bước nào thì dừng ở bước đó và không tạo kho.
 #
 #   CARAMOS_NOCHECK=1       không chạy test khi dựng gói
 #   CARAMOS_TEST_N=<n>      số của bản thử (mặc định 0; xem tools/build/stamp_test_build.py)
@@ -144,11 +144,11 @@ build_artwork_deb() {
     [ "$(id -u)" != 0 ] || chown -R --reference="$source" "$dist" || true
 }
 
-# Ba gói Xfce này cần nhiều gói -dev nên không dựng ở đây: gói đã phát hành thì apt lấy từ PPA, gói đang sửa thì người
+# Bốn gói này của bản Xfce cần nhiều gói -dev nên không dựng ở đây: gói đã phát hành thì apt lấy từ PPA, gói đang sửa thì người
 # dựng tự chạy make deb. Kho cục bộ được ưu tiên hơn PPA, nên .deb của một bản khác trong build/ không được vào kho.
 take_xfce_debs() {
     local name source version distribution deb found
-    for name in xfce4-caramos-plugin xfce4-docklike-plugin xfdesktop4; do
+    for name in xfce4-caramos-plugin caramos-gtk-trim xfce4-docklike-plugin xfdesktop4; do
         source="$SCRIPT_DIR/packages/$name"
         version="$(dpkg-parsechangelog -l "$source/debian/changelog" -S Version)" &&
             distribution="$(dpkg-parsechangelog -l "$source/debian/changelog" -S Distribution)" || return

@@ -8,6 +8,7 @@ cinnamon	+	caramos-desktop-cinnamon	the metapackage that brings the apps of cinn
 cinnamon	+	caramos-settings-cinnamon	the settings of cinnamon come from the package, not the overlay
 xfce	+	caramos-desktop-xfce	the metapackage that brings the apps of xfce
 xfce	+	caramos-settings-xfce	the settings of xfce come from the package, not the overlay
+xfce	+	caramos-gtk-trim	new in 1.7.0: GTK 3 programs give back the memory they freed (recommended by caramos-settings-xfce)
 both	-	grim	only recommended by a dependency: screenshots on Wayland
 both	-	kwayland-data	only recommended by a dependency: Qt on Wayland
 both	-	kwayland-integration	only recommended by a dependency: Qt on Wayland

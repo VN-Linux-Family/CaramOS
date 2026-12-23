@@ -113,7 +113,7 @@ build_local_debs <cinnamon|xfce> OUT [--without-app-center]
 
 `OUT` (new or empty) becomes a repository of `local_repo.py write` with caramos-ota, the six of `caramos-desktop`,
 caramos-artwork, the App Center and, for `xfce`, the `.deb` files that lie in `build/` of `xfce4-caramos-plugin`,
-`xfce4-docklike-plugin` and `xfdesktop4`. Nothing below `packages/` changes but two folders that git ignores,
+`caramos-gtk-trim`, `xfce4-docklike-plugin` and `xfdesktop4`. Nothing below `packages/` changes but two folders that git ignores,
 `caramos-ota/dist-testkit/` and `caramos-artwork/dist/`. When a build fails there is no `OUT`.
 
 - **caramos-artwork** takes 5 to 20 minutes, so its `.deb` stays in `packages/caramos-artwork/dist/` with
@@ -121,7 +121,7 @@ caramos-artwork, the App Center and, for `xfce`, the `.deb` files that lie in `b
   `content-history`), `files/` and `vendor/*.tar.xz`. The next build takes it again while that hash is the same.
   `CARAMOS_ARTWORK_DEB` names a `.deb` to use instead, relative to the top of the repository (Docker sees nothing else);
   another package or another version than the changelog's stops the build.
-- **The three Xfce packages** need many `-dev` packages and are not built here: `make -C packages/<name> deb` does it in a
+- **The four packages of the Xfce edition** need many `-dev` packages and are not built here: `make -C packages/<name> deb` does it in a
   container. A released one comes from the PPA when there is no `.deb`. One whose changelog says `UNRELEASED` is not on the
   PPA, so without a `.deb` of that version the build stops. A `.deb` of another version is left out with a warning: the
   pin of the local repository would put an old one before the PPA's.

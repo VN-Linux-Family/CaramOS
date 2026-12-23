@@ -60,9 +60,11 @@ Owner chốt ngày 2026-11-27: **mọi thay đổi tới máy người dùng đ�
 
 | Loại | Số CaramOS | Gói caramos-ota | Cách làm | ISO |
 |---|---|---|---|---|
-| Bản phát hành | `x.y.z`, ví dụ `1.5.2` | `1.5.2-0caramos1` | `make release VERSION=1.5.2` | dựng ISO, tag `v1.5.2` |
+| Bản phát hành | `x.y.z`, ví dụ `1.5.2` | `1.5.2-0caramos1` | `make -C packages/caramos-ota prepare-release VERSION=1.5.2` | tag `v1.5.2`; bản dựng của tag làm ISO |
 | Bản sửa nóng | `x.y.z.n`, ví dụ `1.5.2.1`, `1.5.2.2` | `1.5.2.1-0caramos1` | `make -C packages/caramos-ota prepare-release VERSION=1.5.2.1` | không dựng ISO, tag `ota-1.5.2.1` |
-| Sửa lỗi dựng gói, trên máy không đổi gì | giữ nguyên | tăng đuôi, ví dụ `1.5.2.1-0caramos2` | thêm mục changelog bằng tay, rồi `make upload` | không |
+| Sửa lỗi dựng gói, trên máy không đổi gì | giữ nguyên | tăng đuôi, ví dụ `1.5.2.1-0caramos2` | `make -C packages/caramos-ota prepare-rebuild PACKAGE=caramos-ota REASON='...'` (hay `PACKAGE=caramos-desktop`) | không, tag `ota-1.5.2.1-2` |
+
+Sau khi đóng số, bản nào cũng đi theo 12 bước của [release-process.md](release-process.md). `make release` ở thư mục gốc chỉ dựng ISO trên máy này, không phát hành gì.
 
 Quy tắc:
 
@@ -77,11 +79,7 @@ Quy tắc:
   - dpkg xếp `1.5.2.1-0caramos1` sau mọi bản `1.5.2-0caramosN`.
 - **Tag của bản sửa nóng là `ota-x.y.z.n`, không bắt đầu bằng `v`.** Tag `v*` chạy `.github/workflows/build.yml` và dựng ISO mới. Bản sửa nóng tới máy qua OTA; ISO được dựng lại ở bản phát hành tiếp theo.
 - **Mỗi bản sửa nóng có một mục trong `releaseNotes` của landing** (bảng ở mục Landing page bên dưới), để người dùng và owner tra được nó sửa gì.
-- **Quy trình như bản phát hành:**
-  - chạy đủ test;
-  - thử trên máy ảo cài từ bản mới nhất;
-  - dựng gói từ một clone sạch của commit phát hành, vì cây làm việc có thể còn file chưa commit;
-  - đưa lên PPA, rồi thử lại bằng bản thật từ PPA.
+- **Quy trình như bản phát hành:** cùng 12 bước của [release-process.md](release-process.md): PPA thử và VM trước, rồi tag, rồi PPA chính. Các lệnh tải lên tự dựng gói từ commit đã kiểm, không bao giờ từ cây làm việc.
 
 ## Tài liệu chính cần kiểm tra khi release
 

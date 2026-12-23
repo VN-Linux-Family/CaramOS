@@ -2,10 +2,13 @@
 release steps of docs/release-process.md cannot get past tools/unconfirmed_copyright.py.
 
 A release is public in two ways, the ISO and the PPA. The tool runs as the first command of caramos-ota's
-`check-release` (step 3 of 1.7.x, before the pull request; `make release` and `make docker-release` of the repository
-run it too), in build.yml before the ISO of a tag is built or uploaded (step 8), in `make source` of
+`check-release` (step 3 of the list, before the pull request; `make release` and `make docker-release` of the
+repository run it too), in build.yml before the ISO of a tag is built or uploaded (step 7), in `make source` of
 caramos-desktop unless the version is a ~test one, and in `make source` of caramos-ota, which ships the same five
-wallpapers, unless the version has a ~ (step 9; for a hotfix the only stop besides check-release).
+wallpapers, unless the version has a ~ (step 8; for a hotfix the only stop besides check-release).
+
+The list itself is checked here too: every `make` command in a code block of the document is a target of the Makefile
+it names, so that a person who copies a line never runs a command that is gone (plan-phase-4a-release.md, Task 8).
 
 The make tests run in a copy of the files they need, taken from the working tree (in CI that is the commit), and
 write a licence into the copy's entries where they need one: they stay as they are on the day the sources are
@@ -15,6 +18,7 @@ confirmed.
 from __future__ import annotations
 
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -34,6 +38,45 @@ COPIED = (TOOL, "packages/caramos-ota/Makefile", "packages/caramos-ota/debian/ch
           *default_copyright())
 RELEASE = "9.9.9"
 STEP_RE = re.compile(r"^(\d+)\. ")
+# The heading of the list of steps, and of the section that phase 3 adds on top of the 150 lines.
+STEPS_HEADING = "\n## Các bước"
+ON_TOP = "\n## caramos-convert"
+MAX_LINES = 150
+TARGET_RE = re.compile(r"^([^\s:=#][^:=#]*?)\s*::?(?!=)", re.MULTILINE)
+
+
+def code_blocks(text: str) -> list[tuple[int, str]]:
+    """(line number of the opening fence, content) of each fenced block."""
+    lines = text.splitlines()
+    blocks, inside, start = [], False, 0
+    for number, line in enumerate(lines):
+        if line.strip().startswith("```"):
+            if inside:
+                blocks.append((start, "\n".join(lines[start + 1:number])))
+            inside, start = not inside, number
+    return blocks
+
+
+def make_commands(block: str) -> list[list[str]]:
+    """The words of every `make` command of a block, comments left out, one command per element."""
+    commands = []
+    for line in block.splitlines():
+        words: list[str] = []
+        for word in [*shlex.split(line, comments=True), "&&"]:
+            if word in ("&&", "||", ";", "|"):
+                if words and words[0] == "make":
+                    commands.append(words[1:])
+                words = []
+            else:
+                words.append(word)
+    return commands
+
+
+def targets(makefile: Path) -> set[str]:
+    found = set()
+    for match in TARGET_RE.finditer(makefile.read_text(encoding="utf-8")):
+        found.update(word for word in match[1].split() if "$" not in word and "%" not in word)
+    return found
 
 
 def reported(output: str) -> set[str]:
@@ -44,20 +87,59 @@ def reported(output: str) -> set[str]:
 class ReleaseStepsTests(unittest.TestCase):
     def test_check_release_comes_before_the_tag(self) -> None:
         text = RELEASE_PROCESS.read_text(encoding="utf-8")
-        part = text[text.index("\n## 1.7.x"):]
+        self.assertIn(STEPS_HEADING, text)
+        part = text[text.index(STEPS_HEADING):]
         part = part[: part.index("\n## ", 1)] if "\n## " in part[1:] else part
         lines = part.splitlines()
-        blocks, inside, start = [], False, 0
-        for number, line in enumerate(lines):
-            if line.strip().startswith("```"):
-                if inside:
-                    blocks.append((start, "\n".join(lines[start:number])))
-                inside, start = not inside, number
-        check = [start for start, block in blocks if "make -C packages/caramos-ota check-release" in block]
-        tag = [number for number, line in enumerate(lines) if STEP_RE.match(line.strip()) and "gắn tag" in line]
-        self.assertTrue(check, "no code block with check-release in the 1.7.x part")
-        self.assertTrue(tag, "no step with 'gắn tag' in the 1.7.x part")
+        check = [start for start, block in code_blocks(part)
+                 if "make -C packages/caramos-ota check-release" in block]
+        tag = [number for number, line in enumerate(lines) if STEP_RE.match(line.strip()) and "gắn tag" in line.lower()]
+        self.assertTrue(check, "no code block with check-release in the list of steps")
+        self.assertTrue(tag, "no step with 'gắn tag' in the list of steps")
         self.assertLess(check[0], tag[0])
+
+    def test_release_list_names_real_commands(self) -> None:
+        text = RELEASE_PROCESS.read_text(encoding="utf-8")
+        seen = set()
+        for _, block in code_blocks(text):
+            for words in make_commands(block):
+                folder, rest = ".", []
+                index = 0
+                while index < len(words):
+                    word = words[index]
+                    if word == "-C" and index + 1 < len(words):
+                        folder, index = words[index + 1], index + 2
+                        continue
+                    if not word.startswith("-") and "=" not in word:
+                        rest.append(word)
+                    index += 1
+                with self.subTest(command=" ".join(["make", *words])):
+                    makefile = TOP / folder / "Makefile"
+                    self.assertTrue(makefile.is_file(), f"{folder} has no Makefile")
+                    self.assertTrue(rest, "a make command without a target")
+                    self.assertLessEqual(set(rest), targets(makefile), f"not a target of {folder}/Makefile")
+                    seen.update((folder, target) for target in rest)
+        # The commands of a release are written out, not only described.
+        for command in ((".", "upload-test"), (".", "tag-release"), (".", "upload-release"),
+                        ("packages/caramos-ota", "prepare-release"), ("packages/caramos-ota", "check-release"),
+                        ("packages/caramos-ota", "prepare-rebuild")):
+            self.assertIn(command, seen)
+
+    def test_targets_are_read_from_the_makefile(self) -> None:
+        # The reader of the test above: a recipe line, a variable and a rule with a prerequisite.
+        with tempfile.TemporaryDirectory() as folder:
+            makefile = Path(folder) / "Makefile"
+            makefile.write_text("A := 1\nB ?= x:y\none two: three\n\techo a: b\nfour:\nfive: export X := 1\n",
+                                encoding="utf-8")
+            self.assertEqual(targets(makefile), {"one", "two", "four", "five"})
+        self.assertEqual(make_commands("make -C x a VERSION=1 && make b  # make c\necho make d\n"
+                                       "make e REASON='two words: a'\n"),
+                         [["-C", "x", "a", "VERSION=1"], ["b"], ["e", "REASON=two words: a"]])
+
+    def test_the_document_stays_short(self) -> None:
+        text = RELEASE_PROCESS.read_text(encoding="utf-8")
+        own = text[: text.index(ON_TOP)] if ON_TOP in text else text
+        self.assertLessEqual(len(own.splitlines()), MAX_LINES)
 
     def test_tag_build_is_stopped(self) -> None:
         text = BUILD.read_text(encoding="utf-8")

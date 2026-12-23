@@ -650,6 +650,15 @@ json.dump(values, open(store, "w"))
         self.assertEqual(before, values)
         self.assertEqual([], calls, "no xcape: the Super_L shortcut stays the way to the menu")
 
+    def test_a_super_key_of_the_users_own(self) -> None:
+        # Xfce runs it for both Super keys, and xcape would send Alt+F1 beside it: one press, the program and the menu.
+        for start, alt_f1 in (("launcher", "caramos-launcher"), ("whisker", "xfce4-popup-whiskermenu")):
+            before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-whiskermenu",
+                      "/commands/custom/Super_L": "xfce4-appfinder"}
+            values, calls = self.run_script(dict(before), start=start)
+            self.assertEqual({**before, "/commands/custom/<Alt>F1": alt_f1}, values)
+            self.assertEqual(["pkill"], [call[0] for call in calls], "xcape is stopped, and not started again")
+
     def test_system_defaults_in_use(self) -> None:
         new = {"/commands/default/<Alt>F1": "xfce4-popup-whiskermenu"}
         values, calls = self.run_script(dict(new))

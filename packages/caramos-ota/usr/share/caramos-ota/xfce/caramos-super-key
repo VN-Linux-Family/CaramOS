@@ -71,6 +71,9 @@ start_menu_key() {
 
 # One xcape per user: two would send Alt+F1 twice, and the menu would open and close.
 pkill -u "$(id -u)" -x xcape 2>/dev/null
+# A Super_L shortcut that is still there is the user's own, and Xfce runs it for both Super keys: with xcape, one press
+# would open their program and the Start menu.
+[ -z "$(query -p /commands/custom/Super_L 2>/dev/null)" ] || exit 0
 # -d keeps xcape in the foreground, as a child of the session: forked into the background at login, it was gone
 # after one login in two on the test VM. -d also prints every key event, so its output goes nowhere (the session
 # would write it to ~/.xsession-errors).

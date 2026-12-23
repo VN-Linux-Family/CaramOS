@@ -114,6 +114,8 @@ class RestoreCase(LoginCase):
         self.program(self.bin / "gsettings", FAKE_GSETTINGS)
         self.program(self.bin / "gdbus", "#!/bin/sh\nexit 1\n")
         self.program(self.root / COMPILER, FAKE_COMPILER)
+        # Vietnamese need not be installed where this runs; the real one complains then.
+        self.program(self.bin / "locale", LOCALE)
         # A run that is killed leaves its temporary folder.
         self.temporary = self.tmp / "temporary"
         self.temporary.mkdir()
@@ -1259,7 +1261,6 @@ class InputMethodTests(RestoreCase):
 
     def test_ibus_by_itself_with_a_chinese_locale(self) -> None:
         # im-config has a rule for these: Fcitx 5, as soon as it is there. On Mint it was not.
-        self.program(self.bin / "locale", LOCALE)
         for lang, rule in (("zh_CN.UTF-8", True), ("zh_TW", True), ("ja_JP.UTF-8", False)):
             with self.subTest(lang=lang):
                 self.fresh_home()

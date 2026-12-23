@@ -107,7 +107,9 @@ def workshop() -> Path:
 
 @functools.cache
 def _deb(name: str, version: str, depends: str) -> Path:
-    return make_deb(workshop(), name, {f"/usr/share/qa/{name}": f"{name} {version}\n"}, version=version, depends=depends)
+    # A folder for each: the name of the file does not say what it depends on, so one test would change the package of another.
+    folder = Path(tempfile.mkdtemp(dir=workshop()))
+    return make_deb(folder, name, {f"/usr/share/qa/{name}": f"{name} {version}\n"}, version=version, depends=depends)
 
 
 @functools.cache

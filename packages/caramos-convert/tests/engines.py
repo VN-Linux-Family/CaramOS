@@ -77,9 +77,12 @@ def note(command, **more):
 
 if program == "systemctl" and args[0] == "is-active":
     states = plan["system_update"] or ["inactive"]
-    plan["system_update"] = states[1:]
-    with open(f"{base}/plan", "w") as file:
-        json.dump(plan, file)
+    if plan["system_update"]:
+        plan["system_update"] = states[1:]
+        # In one step: a window that begins at this moment reads it too, and would end with half of it.
+        with open(f"{base}/plan.new", "w") as file:
+            json.dump(plan, file)
+        os.replace(f"{base}/plan.new", f"{base}/plan")
     note(args, state=states[0])
     print(states[0])
     sys.exit(0 if states[0] == "active" else 3)

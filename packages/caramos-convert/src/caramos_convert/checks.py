@@ -46,7 +46,7 @@ class Problem:
     solver           apt's own words
     offline          empty, or `clock` when the reason is the clock of this computer, which is behind
     battery          the charge in percent
-    live, metered, mint-target  empty
+    live, metered, mint-target, mint-mirror  empty
     """
 
     code: str

@@ -86,8 +86,10 @@ def held(path):
         return True
 
 def save():
-    with open(f"{base}/plan", "w") as file:
+    # In one step: another program can begin at this moment, and reads it too.
+    with open(f"{base}/plan.new", "w") as file:
         json.dump(plan, file)
+    os.replace(f"{base}/plan.new", f"{base}/plan")
 
 def write(path, text):
     os.makedirs(os.path.dirname(root + path), exist_ok=True)

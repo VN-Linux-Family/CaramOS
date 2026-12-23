@@ -73,18 +73,22 @@ riêng, cần mạng giữa chừng, và bước nào lỗi thì nó lặng lẽ
 
 - Kế hoạch được lập trước khi hỏi người dùng, rồi nằm luôn trong nhật ký chuyển đổi. Đừng lập lại giữa chừng: lúc đó máy
   có thể đã tự nhận là 22.3, mà dữ liệu của Mint không có đường đi từ 22.3. Chỉ khi nhật ký hỏng, và máy chưa lên 22.3,
-  thì mới phải lập kế hoạch mới (`again`).
+  thì mới phải lập kế hoạch mới (`again`). Khi đó không ai biết máy lúc đầu ra sao, nên lỗi thì kết quả là `half`, không
+  bao giờ là `undone`. Chưa lập được kế hoạch mới thì cũng dừng ở `half`: gói của CaramOS không bao giờ lên máy dưới 22.3.
 - Mọi gói, của Mint lẫn của CaramOS, đều được tải về trước thay đổi đầu tiên.
 - Chỉ gỡ những gói người dùng đã được báo trước: gói trong danh sách `removals` của Mint, và phần cũ của chính những gói
   đang nâng cấp, như `libcscreensaver0` mà Cinnamon 6.6 không cho ở chung. Gói nào một chương trình khác trên máy còn cần
   thì ở lại. Kernel không đổi.
+- Gói Mint thêm vào mà làm mất phần mềm khác trên máy, hoặc không cài được, thì bỏ qua và ghi vào nhật ký. Ví dụ máy có
+  `tlp` thì không cài thêm `power-profiles-daemon`, vì hai gói này không ở chung được.
 - Danh sách kho cũ của Mint được cất vào `/var/lib/caramos/before-caramos/apt-mint/`, và chỉ được trả lại khi chưa gói nào
   thay đổi. Sau đó thì không bao giờ: máy 22.3 mà dùng danh sách kho cũ sẽ hết nhận bản cập nhật, và apt không báo lỗi gì.
 - Đang dở giữa hai bản Mint thì kết quả là `half`: nhật ký ở lại để lần sau làm tiếp. Đã lên 22.3 mà không cài được
   CaramOS thì là `upgraded-only`: máy là một máy Linux Mint 22.3 bình thường.
 
 Khi Mint ra bản mới hơn 22.3, `mint-upgrade-info` sẽ dẫn tới bản đó, và máy 22, 22.1, 22.2 dừng ngay ở bước xem trước
-(`mint-target`). Muốn chuyển tiếp được thì sửa `CODENAME`, `CINNAMON` và `NEEDED` ở đầu file.
+(`mint-target`). Muốn chuyển tiếp được thì sửa `CODENAME`, `BEFORE`, `CINNAMON` và `NEEDED` ở đầu file. Còn khi dữ liệu
+tải về cũ hơn 22.3 thì là do kho mà máy đang dùng chưa kịp cập nhật (`mint-mirror`): người dùng chọn kho khác là được.
 
 ## Cài các gói của CaramOS
 

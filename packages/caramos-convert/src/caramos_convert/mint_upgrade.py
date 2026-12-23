@@ -9,6 +9,7 @@ daemon of its own, reads the network in the middle, and says nothing when a step
 - Mint's old lists move aside instead of being deleted or written over;
 - what Mint's upgrade takes away is said before the yes, and nothing else goes. A package of Mint's list `removals` that a
   program of the person needs stays;
+- an addition of Mint's that would take away a program of the person, or that cannot come, is left out;
 - the packages that make a 22.3 (NEEDED) are named also when the person holds them. Mint's program would leave them out and
   end between two releases. Here the checks say so before anything changes.
 
@@ -26,7 +27,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from . import cut, install, locks, sources, support
@@ -38,6 +39,8 @@ from .view import MINT_LISTS, View, ViewError, without_credentials
 log = logging.getLogger("caramos_convert")
 
 CODENAME = "zena"
+# The releases before it, all of which can be converted. Data that leads to one of them is older than 22.3.
+BEFORE = ("wilma", "xia", "zara")
 DATA = "mint-upgrade-info"
 NEEDED = ("base-files", "mint-info-cinnamon", "mint-info-xfce", "cinnamon")
 # What CaramOS's settings for Cinnamon are made for.
@@ -53,7 +56,8 @@ main(sys.argv[2:])
 
 
 class MintUpgradeError(Exception):
-    """`code` is the problem `mint-target` before the yes, and later the result: `undone`, `upgraded-only`, `half`."""
+    """`code` is a problem before the yes, `mint-target` or `mint-mirror`, and later the result: `undone`, `upgraded-only`,
+    `half`."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -103,22 +107,36 @@ def use(view: View, upgrade: MintUpgrade | None) -> None:
 # -- before the yes -----------------------------------------------------------------------------------------------------
 def plan(view: View, codename: str) -> MintUpgrade:
     """What Mint's upgrade does with this computer. The view, which knows the computer's own sources, has read Mint's new
-    ones afterwards (view.updated) and has the plan. `mint-target` when Mint's data leads to another release than 22.3 by
-    now, or knows no way from here. ViewError when the data does not come."""
+    ones afterwards (view.updated) and has the plan, or none after an error: half a plan would pass for a whole one.
+
+    mint-mirror  Mint's data is older than 22.3. It comes from the mirror of this computer, and another one can have it
+    mint-target  the data leads to a release after 22.3
+    ViewError    the data does not come, or apt finds no way"""
+    try:
+        return _plan(view, codename)
+    except BaseException:
+        use(view, None)
+        raise
+
+
+def _plan(view: View, codename: str) -> MintUpgrade:
     folder = view.unpack(DATA) / "usr/share" / DATA / codename
     info, new_list = _read(folder / "info"), _read(folder / MINT_LISTS[0].name)
     target = re.search(r"^\s*target_codename\s*=\s*(\S+)", info, re.MULTILINE)
     if not new_list or target is None or target[1] != CODENAME:
         log.error("%s leads from %s to %s", DATA, codename, target[1] if target else "nowhere")
-        raise MintUpgradeError("mint-target")
+        # Without a folder it is from the time before this computer's release.
+        raise MintUpgradeError("mint-mirror" if not folder.is_dir() or target and target[1] in BEFORE else "mint-target")
     use(view, MintUpgrade(codename, new_list))
     view.prepare(release=view.release)
     view.update()
+    _log_old_sources(view, codename)
     found = _ask_apt(view, _names(folder / "blacklist"))
-    upgrades, additions = found["upgrades"], _names(folder / "additions")
     # One that the person holds is to stay.
     states = view.states()
     here = [name for name in _names(folder / "removals") if states.get(name) == ("install", "installed")]
+    upgrades = found["upgrades"]
+    additions = _bearable(view, upgrades, _names(folder / "additions"), {*here, *found["replaced"]})
     removals = _harmless(view, [*upgrades, *additions], here, found["replaced"])
     made = MintUpgrade(codename, new_list, tuple(upgrades), tuple(additions), tuple(removals), tuple(found["replaced"]),
                        _fingerprint(view))
@@ -129,7 +147,10 @@ def plan(view: View, codename: str) -> MintUpgrade:
 def again(view: View, broken: Journal, root: Path) -> None:
     """Make the plan anew, and with it the journal, for a computer below 22.3 whose journal cannot be read. Mint's lists may
     be aside by now, which only that journal knew: without one of them nobody finds Mint's data. The view is ready to fetch
-    afterwards."""
+    afterwards. ViewError or MintUpgradeError when there is no new journal: then nothing can go on.
+
+    This plan never leads to `undone` (`before` is empty): packages can have changed before it, and the list that is in
+    place now can be Mint's new one."""
     ours = _place(root, MINT_LISTS[0])
     aside = sorted((root / STATE / sources.ASIDE / sources.FOLDERS[sources.MINT]).glob(f"{ours.name}*"))
     if not ours.exists() and aside:
@@ -137,8 +158,9 @@ def again(view: View, broken: Journal, root: Path) -> None:
     view.prepare(release=view.release)
     view.update()
     install.repair(view, root)
-    plan(view, support.release(root)[1])
-    install.begin_again(view, broken, root)
+    use(view, replace(plan(view, support.release(root)[1]), before=""))
+    if not install.renew(view, broken, root):
+        raise ViewError("no new journal")
 
 
 def fetch(view: View, names: list[str], progress: Callable[[int, int], None]) -> None:
@@ -155,6 +177,41 @@ def leads_to_target(view: View) -> bool:
     return f"mint{MINT}." in view.candidates(["base-files"]).get("base-files", {}).get("Version", "")
 
 
+def _log_old_sources(view: View, codename: str) -> None:
+    """Mint's upgrade changes its own list and no other file, so a second one with Mint's repository keeps the old release.
+    That does no harm here, and whoever helps this person later should find it."""
+    for path in sorted(view.sources.iterdir()):
+        if path.name != MINT_LISTS[0].name and re.search(rf"^[^#\n]*\b{codename}\b", _read(path), re.MULTILINE):
+            log.warning("%s still names %s, also after the upgrade", path.name, codename)
+
+
+def _bearable(view: View, upgrades: list[str], names: list[str], may_go: set[str]) -> list[str]:
+    """Those of Mint's additions that come without taking away a program that is on no list: power-profiles-daemon
+    conflicts with tlp. They are extras and do not make a 22.3."""
+    def goes(some: list[str]) -> bool:
+        simulation = view.simulate([*upgrades, *some], sizes=False)
+        return not simulation.error and set(simulation.removals) <= may_go
+
+    if not names or goes(names):
+        return names
+    # What goes because of the upgrades is not their doing. The checks tell the person.
+    ground = view.simulate(upgrades, sizes=False)
+    if ground.error:
+        return names
+    may_go = {*may_go, *ground.removals}
+    return _one_by_one(names, goes, "is left out: it cannot come, or another program would have to go")
+
+
+def _one_by_one(names: list[str], goes: Callable[[list[str]], bool], otherwise: str) -> list[str]:
+    kept: list[str] = []
+    for name in names:
+        if goes([*kept, name]):
+            kept.append(name)
+        else:
+            log.warning("%s %s", name, otherwise)
+    return kept
+
+
 def _harmless(view: View, coming: list[str], names: list[str], replaced: list[str]) -> list[str]:
     """Those of Mint's list that can go without a program that is on no list."""
     def goes(some: list[str]) -> bool:
@@ -163,13 +220,7 @@ def _harmless(view: View, coming: list[str], names: list[str], replaced: list[st
 
     if not names or goes(names):
         return names
-    kept: list[str] = []
-    for name in names:
-        if goes([*kept, name]):
-            kept.append(name)
-        else:
-            log.warning("%s stays: another program needs it", name)
-    return kept
+    return _one_by_one(names, goes, "stays: another program needs it")
 
 
 def _ask_apt(view: View, blacklist: list[str]) -> dict[str, list[str]]:
@@ -284,7 +335,9 @@ def _nothing_left(view: View, names: list[str]) -> bool:
 
 def _is_target(view: View, root: Path) -> bool:
     """What support.sh says, and not only the packages: whoever has changed /etc/linuxmint/info keeps it."""
-    found, cinnamon = support.release(root), view.versions().get("cinnamon", "")
+    # dpkg still has a version of one that was removed and not purged.
+    here = view.states().get("cinnamon", ("", ""))[1] == "installed"
+    found, cinnamon = support.release(root), view.versions().get("cinnamon", "") if here else ""
     number = re.match(r"(?:\d+:)?(\d+)\.(\d+)", cinnamon)
     if found == (MINT, CODENAME) and (number is None or (int(number[1]), int(number[2])) >= CINNAMON):
         return True

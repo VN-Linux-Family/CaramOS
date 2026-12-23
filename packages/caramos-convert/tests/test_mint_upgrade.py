@@ -6,6 +6,7 @@ from __future__ import annotations
 import hashlib
 import itertools
 import json
+import os
 import re
 import shutil
 import signal
@@ -28,7 +29,7 @@ from caramos_convert import checks, install, journal, mint_upgrade, support
 from caramos_convert.checks import Problem
 from caramos_convert.journal import temporary
 from caramos_convert.mint_upgrade import MintUpgrade, MintUpgradeError
-from caramos_convert.view import View
+from caramos_convert.view import View, ViewError
 
 TARGET = ("22.3", "zena")
 ADDITIONS = ("xapp-ora-thumbnailer", "power-profiles-daemon", "mint-backgrounds-wallpapers", "captain", "fingwit")
@@ -75,7 +76,9 @@ class DataTests(PlanCase):
         text = (UPGRADE_INFO / OFFICIAL).read_text(encoding="utf-8")
         self.data(text)
         for codename in ("wilma", "xia", "zara"):
-            made = self.plan(codename)
+            # apt does not trust the servers of this list here, so it has none of the additions.
+            with unittest.mock.patch.object(mint_upgrade, "_bearable", lambda _view, _upgrades, names, _may_go: names):
+                made = self.plan(codename)
             self.assertEqual((made.codename, made.additions, made.sources), (codename, ADDITIONS, text))
         self.assertIn("deb http://packages.linuxmint.com zena main upstream import backport", text)
         self.assertEqual((self.view.sources / OFFICIAL).read_text(encoding="utf-8"), text)
@@ -87,25 +90,33 @@ class DataTests(PlanCase):
         self.assertEqual(self.machine.snapshot(), before)
 
     def test_older_data_stops(self) -> None:
-        """1.2.9 leads to 22.2. Everything else is said with it."""
+        """1.2.9 leads to 22.2: the mirror of this computer has no 22.3 yet, and there are others. Everything else is said
+        with it."""
         self.data("deb http://packages.linuxmint.com zara main\n", target="zara")
         with self.assertRaises(MintUpgradeError) as error:
             self.plan()
-        self.assertEqual(error.exception.code, "mint-target")
+        self.assertEqual(error.exception.code, "mint-mirror")
         self.machine.write("/sys/class/power_supply/BAT0/type", "Battery")
         self.machine.write("/sys/class/power_supply/BAT0/status", "Discharging")
         self.machine.write("/sys/class/power_supply/BAT0/capacity", "9")
         offer, names = self.look()
-        self.assertEqual(offer.problems, (Problem("mint-target", "", True), Problem("battery", "9", False)))
+        self.assertEqual(offer.problems, (Problem("mint-mirror", "", True), Problem("battery", "9", False)))
         self.assertEqual((names, offer.upgrade_first), ([], True))
 
     def test_release_that_the_data_does_not_know(self) -> None:
+        """The data of the time before that release, such as 1.2.9 on a 22.2."""
         with self.assertRaises(MintUpgradeError) as error:
             self.plan("zoe")
-        self.assertEqual(error.exception.code, "mint-target")
+        self.assertEqual(error.exception.code, "mint-mirror")
 
-    def test_mirror_that_is_behind(self) -> None:
-        """Its data is new and its packages are not. The upgrade would end where it began."""
+    def test_data_of_a_newer_mint(self) -> None:
+        """No other mirror helps there."""
+        self.data("deb http://packages.linuxmint.com zoe main\n", target="zoe")
+        self.assertEqual(self.problems(), [("mint-target", "")])
+
+    def test_packages_that_are_behind(self) -> None:
+        """The data is new, and the packages on the servers of Mint's new list are not, which no choice of a mirror
+        changes. The upgrade would end where it began."""
         for name in OLDER:
             del self.mint.stanzas[name, OLDER[name][1]]
         self.assertEqual(self.problems(), [("mint-target", "")])
@@ -138,7 +149,35 @@ class DataTests(PlanCase):
         self.assertEqual(place.read_text(encoding="utf-8"), old)
         self.assertEqual((made.stage, made.edition, made.names[0], made.upgrade["codename"], made.starts),
                          ("mint", "cinnamon", DESKTOP, "xia", 2))
+        self.assertEqual(made.upgrade["before"], "")
         self.assertIn(journal.Move(LIST, f"{ASIDE[len('/var/lib/caramos/'):]}.2", "mint"), made.moves)
+
+    def test_no_new_journal_is_an_error(self) -> None:
+        self.machine.publish()
+        self.view.release = "22.1"
+        made = journal.Journal("", "caramos", "", [])
+        with (unittest.mock.patch.object(install, "repair"),
+              unittest.mock.patch.object(install, "begin", side_effect=OSError(28, "No space left on device")),
+              self.assertRaises(ViewError)):
+            mint_upgrade.again(self.view, made, self.machine.root)
+        self.assertEqual((made.names, journal.read(self.machine.root)), ([], None))
+
+    def test_nothing_of_a_plan_that_failed_stays(self) -> None:
+        """Half a plan in the view would pass for a whole one."""
+        for name in ("_ask_apt", "_fingerprint"):
+            with self.subTest(name=name), unittest.mock.patch.object(mint_upgrade, name, side_effect=ViewError("no")):
+                self.assertEqual(self.problems(), [("solver", "no")])
+                self.assertEqual((self.view.upgrade, self.view.allowed_removals), (None, ()))
+
+    def test_second_file_with_mints_repository(self) -> None:
+        """Mint's upgrade changes only its own list. The log says which file still has the old release."""
+        self.machine.source("copy.list", f"deb [trusted=yes] {MINT} xia main\n")
+        self.machine.source("off.list", f"#deb {MINT} xia main\n")
+        with self.assertLogs("caramos_convert", "WARNING") as log:
+            self.assertEqual(self.problems(), [])
+        said = [line for line in log.output if "xia" in line]
+        self.assertEqual(len(said), 1, log.output)
+        self.assertIn("copy.list", said[0])
 
     def test_no_network(self) -> None:
         shutil.rmtree(self.machine.net)
@@ -241,6 +280,35 @@ class ChoiceTests(PlanCase):
         self.assertEqual(self.view.allowed_removals, ("libcscreensaver0",))
         self.mint.add("cinnamon-screensaver", "6.6", fields="Breaks: libcscreensaver0 (<< 6.6), old-lock\n")
         self.assertEqual(self.problems(), [("removes", "old-lock")])
+
+    def test_addition_that_a_program_does_not_bear(self) -> None:
+        """Ubuntu's power-profiles-daemon conflicts with tlp, which many people have on a laptop. It is an extra of Mint's
+        and no reason to take tlp away, or to refuse this computer."""
+        self.mint.add("power-profiles-daemon", fields="Conflicts: laptop-mode-tools, tlp\n")
+        self.assertEqual(self.plan().additions, ADDITIONS)
+        self.machine.installed("tlp")
+        with self.assertLogs("caramos_convert", "WARNING") as log:
+            offer, names = self.look()
+            self.assertEqual((offer.problems, offer.removes, names[0]), ((), (), DESKTOP))
+        self.assertEqual(self.view.upgrade.additions, tuple(name for name in ADDITIONS if name != "power-profiles-daemon"))
+        self.assertNotIn("power-profiles-daemon", offer.adds)
+        self.assertIn("power-profiles-daemon", "".join(log.output))
+
+    def test_addition_that_cannot_come(self) -> None:
+        self.mint.add("fingwit", depends="nothere")
+        self.assertEqual(self.problems(), [])
+        self.assertEqual(self.view.upgrade.additions, ADDITIONS[:-1])
+
+    def test_addition_in_place_of_what_goes_anyway(self) -> None:
+        """Of Mint's list. And what the upgrades themselves take away is no fault of an addition: that is a reason to stop,
+        and the plan is whole."""
+        self.machine.installed("gdebi")
+        self.machine.installed("person")
+        self.mint.add("captain", fields="Conflicts: gdebi\n")
+        self.assertEqual((self.plan().additions, self.plan().removals), (ADDITIONS, ("gdebi",)))
+        self.mint.add("cinnamon", "6.6.9+zena", fields="Conflicts: person\n")
+        self.assertEqual(self.problems(), [("removes", "gdebi person")])
+        self.assertEqual(self.view.upgrade.additions, ADDITIONS)
 
     def test_offer_has_both(self) -> None:
         """Mint's upgrade and CaramOS, in the offer and in one question to apt."""
@@ -494,6 +562,72 @@ class FailureTests(StageCase):
                 self.assertEqual(computer.run(), 0)
                 self.assert_converted(computer)
                 self.assertEqual(self.bar_of_mint(computer), 40)
+
+    def broken(self, where: str) -> OlderMint:
+        """A 22.1 that was cut there, and whose journal cannot be read."""
+        computer = self.computer(window={"offer": [{"answer": "start", "snapshot": False}], "result": ["close"]})
+        self.assertTrue(computer.cut(where))
+        computer.write("/var/lib/caramos/converting", "{")
+        return computer
+
+    def test_new_plan_that_fails(self) -> None:
+        """Half a plan is none: CaramOS's packages do not come on a Mint below 22.3, whatever went wrong on the way."""
+        def no(*_: object) -> dict:
+            raise ViewError("E: no way")
+
+        begin, calls = install.begin, []
+
+        def begin_later(*args: object) -> journal.Journal:
+            calls.append(args)
+            if len(calls) == 1:
+                raise ViewError("not now")
+            return begin(*args)
+
+        for what in ("plan", "journal"):
+            for where in ("before-upgrade:1", "before-upgrade:2"):
+                with self.subTest(what=what, cut=where):
+                    computer = self.broken(where)
+                    if what == "plan":
+                        computer.mints_upgrade = no
+                    with unittest.mock.patch.object(install, "begin", begin if what == "plan" else begin_later):
+                        self.assertEqual((computer.run(), computer.result()["code"]), (4, "half"))
+                    self.assertEqual(support.release(computer.root), ("22.1", "xia"))
+                    self.assertEqual(set(computer.states()) & set(CONVERTED), set())
+                    self.assertEqual((computer.journal()["names"], computer.journal()["upgrade"]), ([], None))
+                    # And the next try gets through.
+                    vars(computer).pop("mints_upgrade", None)
+                    self.assertEqual(computer.run(), 0)
+                    self.assert_converted(computer)
+
+    def test_caramos_never_comes_below_22_3(self) -> None:
+        """Whatever plan the view has: this stage does not follow it."""
+        computer = self.computer()
+        for upgrade in (None, MintUpgrade("xia", computer.new_list)):
+            mint_upgrade.use(computer.view, upgrade)
+            with self.subTest(upgrade=upgrade), unittest.mock.patch.dict(os.environ, computer.environment):
+                made = journal.Journal("", "caramos", "", [])
+                self.assertEqual(install.stage_caramos(computer.view, made, computer.root, lambda *_: None), "half")
+                self.assert_no_caramos(computer)
+
+    def test_plan_made_anew_does_not_promise_the_old_computer(self) -> None:
+        """Nobody knows how this computer was: packages may have changed before the plan was made anew, and the list that is
+        in place can be Mint's new one, which would stay on a 22.1 for good."""
+        for where in ("before-upgrade:1", "before-upgrade:2"):
+            with self.subTest(cut=where):
+                computer = self.broken(where)
+                computer.plan(fail=2)
+                self.assertEqual((computer.run(), computer.result()["code"]), (4, "half"))
+                self.assertEqual((computer.journal()["stage"], computer.read(LIST)), ("mint", computer.new_list))
+                self.assertEqual(computer.run("--boot"), 0)
+                self.assert_converted(computer)
+
+    def test_cinnamon_that_was_removed(self) -> None:
+        """On an Xfce, and not purged: dpkg keeps its old version, and no upgrade brings a new one."""
+        computer = self.computer(window=self.WINDOW, installed={
+            "cinnamon": "deinstall ok config-files", "xfce4-session": "install ok installed"})
+        computer.plan(new={name: new for name, (_, new) in OLDER.items() if name != "cinnamon"})
+        self.assertEqual((computer.run(), computer.result()["code"]), (0, "converted"))
+        self.assertEqual(computer.versions()["cinnamon"], OLDER["cinnamon"][0])
 
     def test_info_must_change(self) -> None:
         """A person has written into the file, so the upgrade leaves it. The packages are 22.3's all the same, and this

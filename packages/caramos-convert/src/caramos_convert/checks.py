@@ -13,7 +13,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import homes, mint_upgrade, rehearse, texts
+from . import homes, mint_upgrade, rehearse, texts, trial
 from .offer import MINT, Offer, choose, input_methods
 from .view import Simulation, View, ViewError, whose
 
@@ -43,6 +43,7 @@ class Problem:
                      (dpkg-broken: dpkg's own words when it cannot read its database)
     disk             <folder> <bytes needed> <bytes free>; one problem for each file system. Without room for the view
                      itself nothing was read, so the bytes needed are the least: the packages come on top
+    file-system      <folder> <kind>, for each one that the rehearsal cannot copy; without a rehearsal nothing begins
     solver           apt's own words
     offline          empty, or `clock` when the reason is the clock of this computer, which is behind
     battery          the charge in percent
@@ -125,7 +126,11 @@ def _examine(view: View, edition: str, codename: str = "") -> _Found:
     found = _Found([], [], [], Simulation(), {})
     root = view.root
     if _live(root):
+        # Its / is one that cannot be copied either.
         found.add("live")
+    else:
+        for detail in _not_copied(root):
+            found.add("file-system", detail)
     # The view takes 320 MB on a real Mint. Where a conversion has no room in any case, it would fill the disk to the last
     # byte, and apt would then blame a server or itself. So only what writes nothing is asked there. Nothing of the view
     # is on /boot.
@@ -241,6 +246,16 @@ def _live(root: Path) -> bool:
     kinds = {fields[1]: fields[2] for fields in map(str.split, lines) if len(fields) > 2}
     from_medium = "/cdrom" in kinds and (root / "cdrom/casper").is_dir()
     return from_medium or (root / "run/live").is_dir() or kinds.get("/") in ("overlay", "aufs")
+
+
+def _not_copied(root: Path) -> list[str]:
+    """What the rehearsal would say after the whole download, such as of a /boot on vfat: the folder and the kind of each
+    file system that packages write in and that gets no overlay."""
+    try:
+        everything = trial.mounts((root / "proc/self/mountinfo").read_text(encoding="utf-8", errors="replace"))
+    except FileNotFoundError:
+        return []
+    return [f"{mount.place} {mount.kind}" for mount in trial.without_copy(everything, trial.wanted(everything, ()))]
 
 
 def _broken(root: Path, states: dict[str, tuple[str, str]], unmet: str) -> str:

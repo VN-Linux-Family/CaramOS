@@ -337,6 +337,36 @@ class ComputerTests(unittest.TestCase):
         # Without a partition of its own it needs its part of the one disk.
         self.assertEqual(self.full({"/.": (1, 1024 * MIB)}, 0, 0), [("/", 1024 * MIB + need, 1024 * MIB)])
 
+    def mounted(self, **kinds: str) -> None:
+        """What /proc/self/mountinfo says of this computer: `boot="vfat"`; `_` in a name is a /, and `_` alone the root."""
+        self.write("proc/self/mountinfo", "".join(
+            f"{number} 1 8:{number} / /{name.strip('_').replace('_', '/')} rw,relatime shared:1 - {kind} /dev/sda{number} rw\n"
+            for number, (name, kind) in enumerate(kinds.items(), 20)))
+
+    def test_file_system_that_cannot_be_copied(self) -> None:
+        """The rehearsal's own rule (trial.py), before the yes and not after the whole download."""
+        machine = Machine(self.root / "computer").with_caramos()
+        self.root = machine.root
+        # Nobody has to look at a computer that says nothing about its disks.
+        self.assertEqual(checks._not_copied(self.root), [])
+        cases = [({"_": "ext4", "boot": "vfat", "boot_efi": "vfat"}, ["/boot vfat"]),
+                 ({"_": "ext4", "boot": "ext4", "boot_efi": "vfat", "proc": "proc", "media_lan_USB": "vfat"}, []),
+                 ({"_": "btrfs", "home": "ntfs3", "srv": "nfs4", "var_lib_docker_overlay2": "overlay"}, []),
+                 # One line for each file system, whatever lies in it.
+                 ({"_": "ext4", "var": "ntfs3", "boot": "vfat"}, ["/boot vfat", "/var ntfs3"])]
+        for kinds, found in cases:
+            with self.subTest(kinds=kinds):
+                self.mounted(**kinds)
+                self.assertEqual(checks._not_copied(self.root), found)
+        self.mounted(_="ext4", boot="vfat")
+        with mock.patch.object(checks, "_too_full", return_value=[]):
+            problems = run_checks(machine.view(), "cinnamon")
+            self.assertEqual(problems, [Problem("file-system", "/boot vfat", True)])
+            # A stick that a system runs from has a / of its own kind, and one sentence is enough.
+            self.mounted(_="overlay")
+            self.write("proc/mounts", "/cow / overlay rw 0 0\n")
+            self.assertEqual([problem.code for problem in run_checks(machine.view(), "cinnamon")], ["live"])
+
     def test_real_file_system(self) -> None:
         device, free = checks._file_system(self.root / "var/not/there/yet")
         self.assertEqual(device, self.root.stat().st_dev)

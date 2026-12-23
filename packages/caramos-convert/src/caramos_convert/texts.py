@@ -24,7 +24,7 @@ STATUS_COMMAND = "caramos-convert --status"
 # support.sh says these, once, in Vietnamese and then English on the next line.
 REFUSALS = ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate", "edition")
 STOPPING = ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk", "solver",
-            "mint-target", "mint-mirror", "home")
+            "mint-target", "mint-mirror", "file-system", "home")
 NOT_STOPPING = ("foreign-source", "battery", "metered", "home-unseen")
 TIMESHIFT = ("ready", "off", "missing")
 QUESTIONS = ("snapshot-failed",)
@@ -305,6 +305,8 @@ PROBLEMS = {
         "mint-target": "Mint đã có bản mới hơn 22.3, CaramOS 1.7 chưa chuyển được máy lên bản đó.",
         "mint-mirror": "Kho phần mềm mà máy đang dùng chưa có Linux Mint 22.3. Bạn mở Nguồn phần mềm, chọn kho khác rồi "
                        "{again}.",
+        "file-system": "Thư mục {folder} đang nằm trên phân vùng {kind}, CaramOS chưa chuyển được máy như vậy. Máy vẫn "
+                       "nguyên như cũ, chưa có gì bị đổi. Bạn chuyển {folder} sang phân vùng ext4 rồi {again}.",
         "foreign-source": "Kho {detail} mà bạn tự thêm đang không đọc được. Kho này vẫn để nguyên, việc chuyển "
                           "không cần đến nó.",
         "battery": "Pin còn {detail}%. Bạn cắm sạc trước khi bắt đầu thì hơn.",
@@ -332,6 +334,8 @@ PROBLEMS = {
         "mint-target": "Mint has a release newer than 22.3, and CaramOS 1.7 cannot take a computer there yet.",
         "mint-mirror": "The mirror this computer downloads from does not have Linux Mint 22.3 yet. Choose another mirror "
                        "in Software Sources, then {again}.",
+        "file-system": "{folder} is on a {kind} partition, and CaramOS cannot convert such a computer. Nothing has been "
+                       "changed. Move {folder} to an ext4 partition, then {again}.",
         "foreign-source": "The repository {detail}, which you added, cannot be read. It is left as it is; the "
                           "conversion does not need it.",
         "battery": "The battery is at {detail}%. Better plug in the charger before you start.",
@@ -639,7 +643,7 @@ def problem(lang: str, code: str, detail: str, *, terminal: bool = False, again:
     variant = _variant(code, detail)
     sentence = VARIANTS[lang][variant] if variant else PROBLEMS[lang][code]
     names = ", ".join(detail.split())
-    values = {"names": names, "detail": detail, "file": detail, "line": "", "folder": "", "free": "", "needed": "",
+    values = {"names": names, "detail": detail, "file": detail, "line": "", "folder": "", "free": "", "needed": "", "kind": "",
               "again": word(lang, again or ("again-terminal" if terminal else "again"))}
     if code == "source-line":
         file, _, line = detail.rpartition(":")
@@ -650,6 +654,9 @@ def problem(lang: str, code: str, detail: str, *, terminal: bool = False, again:
             values.update(folder=parts[0], needed=plain_size(lang, int(parts[1])), free=plain_size(lang, int(parts[2])))
         else:
             values.update(folder=detail)
+    elif code == "file-system":
+        folder, _, kind = detail.partition(" ")
+        values.update(folder=folder, kind=kind)
     command = "" if variant == UNREADABLE else COMMANDS.get(code, "").format(detail=detail)
     return (sentence.format(**values), command)
 

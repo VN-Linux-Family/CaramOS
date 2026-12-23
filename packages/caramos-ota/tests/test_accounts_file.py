@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest import mock
 from uuid import UUID
@@ -198,6 +199,15 @@ class FileTests(AccountsCase):
         write_done(self.root, release=RELEASE, now=NOW)
         self.assertEqual({"schema": 1, "release": RELEASE, "at": NOW}, self.read(DONE))
         self.assertTrue(runs_on_packages(root=self.root))
+
+    def test_the_time_of_the_files(self) -> None:
+        """The runner at the login compares a home with the time of the file, not with what is written in it: on a
+        computer whose clock runs behind the step gives another time than the clock's (handover_step._now)."""
+
+        self.write()
+        write_done(self.root, release=RELEASE, now=NOW)
+        for name in (ACCOUNTS, DONE):
+            self.assertEqual(datetime.fromisoformat(NOW).timestamp(), (self.root / name).stat().st_mtime, name)
 
     def test_a_second_run_writes_a_new_file(self) -> None:
         """A handover that was cut before its marker writes the file again: another id, the accounts of now."""

@@ -158,7 +158,7 @@ TC-ROL-08's emergency procedure says all seven, and its last step is to replace 
 - **For whoever uploads test builds in 2b to 2e:** from Task 6 on, upload `caramos-desktop` and caramos-ota with the same N each time. A `caramos-desktop` with a higher N than the installed caramos-ota waits, by the list.
 - **Wait:** 13 for two rounds of test uploads by the controller; 14 for the owner and the landing.
 - **What `main` changes for 1.6.0.** `git diff 6d9656b8...origin/main` touches no file of this plan (checked 22/12, `1b5565e3`: 49 files, six of them in `packages/caramos-ota`, the Control Center applet, `panel-islands*.css` and three tests). PR #131 (CaramOS Looks, open, part of 1.6.0) does, and it reaches this branch with the 1.6.0 merge. Keep both sides:
-  - `runner.py`: `look_sources_changed()` after the plan ran (keep it also when a step was pending);
+  - `runner.py`: `look_sources_changed()` after the plan ran, only when at least one migration ran to its end: not after a run in which every step waited (4b Task 11);
   - `cli.py`: `update_look_sets()` inside `update_own_apps()`;
   - `caramos_ota_notifier/ui.py`: two comments; `po/caramos-ota/*`: refresh again with `po/README.md`'s commands; `MIGRATIONS.md`; `test_migration_runner.py`'s list of ids.
   - New migrations from `main` have no "superseded by package" field: raise `SEEDED_UP_TO` in the merge PR (Task 10).

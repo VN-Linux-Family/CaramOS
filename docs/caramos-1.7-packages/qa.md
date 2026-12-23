@@ -611,7 +611,7 @@ Mọi test HO chạy qua đường OTA tự động trên VM, trừ khi ghi khá
 - **TC-HO-07b** (P0 · VM · GĐ4b) Thiếu chỗ, dọn không đủ (QA-DISK với file lớn trong thư mục người dùng).
   - Mong đợi: "chờ", lý do `disk`. Update Center báo rõ cần giải phóng bao nhiêu MB. Xóa file đi thì lần kiểm sau bàn giao xong.
   - Riêng `/boot` nằm ở phân vùng riêng, còn trống hơn 32 MB nhưng không đủ cho một initrd (22/12/2026): bàn giao xong, không báo lỗi, không gói nào dở dang, log ghi nguyên nhân, máy khởi động lại bình thường bằng initrd cũ.
-  - `/boot` ở phân vùng riêng và chỉ đọc (`mount -o remount,ro /boot`, thêm `ro` vào `/etc/fstab`; 23/12/2026): "chờ", lý do `disk`, Update Center nói `/boot` đang bị khóa ghi và mời bấm "Nhờ hỗ trợ". Không gói nào được cài, không báo lỗi. Cho ghi lại thì lần kiểm sau bàn giao xong.
+  - `/boot` ở phân vùng riêng và chỉ đọc (`mount -o remount,ro /boot`, thêm `ro` vào `/etc/fstab`; 23/12/2026): "chờ", lý do `disk`, Update Center nói `/boot` đang bị khóa ghi và mời bấm "Nhờ giúp đỡ". Không gói nào được cài, không báo lỗi. Cho ghi lại thì lần kiểm sau bàn giao xong.
 - **TC-HO-08** (P0 · VM · GĐ4b) PPA bị tắt (QA-PPA-OFF).
   - Mong đợi (máy đã có bản caramos-ota mới, rồi PPA mới bị tắt): "chờ", lý do `ppa-disabled`. Update Center có thông báo và nút "Bật lại nguồn cập nhật CaramOS". Bấm nút, nhập mật khẩu, thì nguồn được bật, lần kiểm sau bàn giao xong.
   - Thêm (23/12/2026): trên một bản sao khác, xóa hẳn file nguồn của PPA. Kết quả phải giống hệt.

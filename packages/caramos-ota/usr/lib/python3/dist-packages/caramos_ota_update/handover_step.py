@@ -1,0 +1,596 @@
+"""The step that hands a CaramOS 1.x computer over to the packages (design 4.5).
+
+A timestamp migration whose id ends with handover.STEP calls run(). It installs caramos-desktop-<edition>, which the
+automatic update downloaded the day before (caramos_ota.handover_download), and then does what only the handover
+needs:
+ 1. a computer that runs on the packages already is left alone;
+ 2. not in a live session and not under overlayroot;
+ 3. the edition; a handover that was cut is repaired first (caramos_ota.unfinished);
+ 4. what to install. At a start only from apt's files, never a download: what was prepared, or what the record of a
+    begun handover names; the rollout row is asked again. Else handover_download.prepare(), which asks every question
+    of handover.check() and downloads. Nothing when the packages are whole: only the rest is missing;
+ 5. the last looks: another program that installs, an open desktop (never under one, unless its user asked for the
+    update), a /boot that cannot be written;
+ 6. the record that the handover has begun (handover.begin), the install, the mark by which CaramOS Looks copies the
+    system's applets again, the reinstall of packages whose files CaramOS does not know, the marks of apt that keep
+    the packages from being taken away as unneeded;
+ 7. the old files of CaramOS 1.x go (leftovers);
+ 8. `dconf update`, at the next start when somebody is logged in;
+ 9. accounts.json, the done marker, and what the preparation left is deleted.
+
+Until the record of 6 is there, nothing has changed: an error is a MigrationRefused, and the other migrations of the
+plan go on. From then on an error stops the plan, a wait ends it too (MigrationPending.ends_plan), and the next start
+finishes what is left whatever the row and the switch for automatic updates say. Every part can be cut and run again.
+
+Both editions use it. It runs as root and writes nothing in a home folder.
+"""
+
+from __future__ import annotations
+
+import errno
+import os
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from caramos_ota import auto_update
+from caramos_ota.apt import install_packages, run_command
+from caramos_ota.logging_utils import log_warn, now_iso
+
+from . import accounts_file, deferred, leftovers, registry, runner, seed
+from .ledger import load_ledger
+from .pending import MigrationPending, MigrationRefused
+
+# Not here: caramos_ota.handover, handover_download, unfinished and rollout. They are imported inside the calls, so a
+# broken one refuses this step and the hotfix after it still installs.
+
+# The computer; tests point it elsewhere.
+ROOT = Path("/")
+# The per-user runner of caramos-settings-common reads no more of accounts.json (caramos_user_steps/accounts.py), and
+# apart from it nobody looks at the size.
+ACCOUNTS_LIMIT = 4 * 1024 * 1024
+DISK_FULL = frozenset((errno.ENOSPC, errno.EDQUOT))
+# How apt says the same; LC_ALL is not set for every command, and errno's text is what glibc gives in English.
+NO_SPACE_WORDS = ("No space left on device", "Disk quota exceeded")
+# Told as room to make when the disk is full: what the files of 8 and 9 need is far less.
+ROOM_MIB = 50
+
+
+@dataclass(frozen=True)
+class _Work:
+    """What the step installs: name=version for apt-get install (none when the packages are whole) and for
+    --reinstall, everything the install brings in by name, and whether the metapackage is left out."""
+
+    asked: tuple[str, ...]
+    reinstall: tuple[str, ...]
+    installs: Mapping[str, str]
+    without_meta: bool
+
+
+def run(context, release: str) -> None:
+    """Hand the computer over to the packages of `release` (the step's HANDOVER_RELEASE). MigrationPending when it has
+    to wait, MigrationRefused when it cannot and nothing was changed; any other error once the handover has begun."""
+
+    if seed.runs_on_packages(root=ROOT):
+        context.log("This computer runs on the CaramOS packages already: nothing to hand over")
+        if not context.dry_run:
+            _tidy(context)
+        return
+    try:
+        _hand_over(context, release)
+    except MigrationPending as wait:
+        wait.ends_plan = auto_update.handover_begun()
+        raise
+    except Exception as error:
+        begun = auto_update.handover_begun()
+        if isinstance(error, OSError) and error.errno in DISK_FULL:
+            wait = _disk_full(context, error)
+            wait.ends_plan = begun
+            raise wait from error
+        if begun:
+            raise
+        raise MigrationRefused(f"this computer cannot be handed over to the CaramOS packages now, and nothing was "
+                               f"changed: {error or type(error).__name__}") from error
+
+
+def _hand_over(context, release: str) -> None:
+    from caramos_ota import handover
+
+    # A start, before the login screen: nothing is downloaded, and no desktop is open. The same whether the step is
+    # the only one left or an old computer's other migrations ran before it.
+    at_start = bool(os.environ.get(runner.DEADLINE_ENV, "").strip())
+    if auto_update.live_session():
+        raise MigrationPending(auto_update.LIVE, "running from the live USB")
+    if auto_update.overlay_root():
+        raise MigrationPending(auto_update.OVERLAY, "/ is an overlay (overlayroot)")
+    edition = handover.edition(ROOT)
+    if context.dry_run:
+        context.log(f"would install caramos-desktop-{edition} {release} and hand this computer over to the packages")
+        return
+
+    if handover.begun(ROOT):
+        _repair_first(context, at_start)
+    whole = _is_whole(edition)
+    if whole:
+        context.log(f"The CaramOS packages for {edition} are installed; the rest of the handover is left")
+        work = _rest(release, edition)
+    elif at_start:
+        work = _from_apts_files(context, release, edition)
+    else:
+        work = _prepared(context, release)
+    _last_looks(context, at_start, whole)
+
+    _begin(release, work, whole)
+    if not whole:
+        _install(context, edition, work, at_start)
+    _copy_the_looks_again()
+    _reinstall(context, work.reinstall, at_start)
+    _keep_the_packages(context, edition)
+
+    result = leftovers.remove(ROOT, log=context.log)
+    leftovers.after(result, context=context)
+    _tell_local_diversions(context, result)
+
+    somebody_logged_in = auto_update.desktop_sessions() != []
+    try:
+        _update_dconf(context, somebody_logged_in)
+        _write_done(context, release)
+    finally:
+        # Also when the disk was full: what is new shows only after a restart, and that start writes the marker.
+        if somebody_logged_in and not context.unattended:
+            _ask_for_restart(context)
+    context.log(f"This computer runs on the CaramOS packages from now on ({release})")
+
+
+def _disk_full(context, error: OSError) -> MigrationPending:
+    from caramos_ota import handover_download
+
+    context.log(f"The drive is full: {error.strerror or error}")
+    return MigrationPending(auto_update.DISK, f"{handover_download._full_drive(error)} {ROOM_MIB}")
+
+
+# The packages ----------------------------------------------------------------------------------------------------
+
+
+def _names(edition: str) -> tuple[tuple[str, ...], str]:
+    """The three packages that carry CaramOS, and the metapackage."""
+
+    from caramos_ota import handover
+
+    return (handover.COMMON, f"caramos-settings-{edition}", handover.BRANDING), f"caramos-desktop-{edition}"
+
+
+def _is_installed(status: tuple[str, str] | None) -> bool:
+    """Configured, with nothing left to do; also a package that somebody locked ("hi")."""
+
+    return status is not None and status[0][1:2] == "i" and status[0][2:3] != "R"
+
+
+def _is_whole(edition: str) -> bool:
+    """The three packages are installed at one version, and so is the metapackage, unless the record of the begun
+    handover says that this computer goes without it."""
+
+    from caramos_ota import handover
+
+    parts, meta = _names(edition)
+    states = handover._states([*parts, meta], ROOT)
+    if not all(_is_installed(states.get(name)) for name in parts):
+        return False
+    versions = {states[name][1] for name in parts}
+    if len(versions) != 1:
+        return False
+    if _is_installed(states.get(meta)):
+        return states[meta][1] in versions
+    record = handover.begun_record()
+    return record is not None and record.get("without_meta") is True and not handover._present(states.get(meta))
+
+
+def _repair_first(context, at_start: bool) -> None:
+    """A handover that was cut: dpkg's half-installed packages are finished before anything looks at them."""
+
+    from caramos_ota import unfinished
+
+    unfinished.repair(downloaded_only=at_start)
+    if not at_start and _unfinished_names() and _forget_damaged_files(context):
+        unfinished.repair(downloaded_only=False)
+
+
+def _unfinished_names() -> list[str]:
+    """The packages of the handover, and those that it installs again, that dpkg did not finish."""
+
+    from caramos_ota import handover, release_packages
+
+    names = {*release_packages.load().with_this_release, handover.ARTWORK,
+             *_recorded(handover.begun_record() or {}, "reinstall")}
+    states = handover._states(sorted(names), ROOT)
+    return sorted(name for name, status in states.items() if handover._unfinished(status))
+
+
+def _forget_damaged_files(context) -> bool:
+    """A repair in the daytime did not work. A downloaded file that dpkg cannot read may be the reason: apt looks at
+    its size alone and keeps it for ever, and nobody compared the files that a start took by the record's names. So
+    apt's folder is emptied once, when the files can be fetched again: with a network, and while no other program
+    needs them. Never at a start: that one may have nothing but these files. True when it was emptied."""
+
+    if auto_update.apt_busy() or not auto_update.wait_for_network(5):
+        return False
+    context.log("The repair did not finish the CaramOS packages: apt's downloaded files are deleted and fetched again")
+    if run_command(["apt-get", "clean"], capture=True, allow_fail=True).returncode != 0:
+        context.log("apt-get clean did not work: the files stay")
+        return False
+    return True
+
+
+def _step(release: str) -> Any:
+    """The migration that carries this step, for prepare() and ready_files()."""
+
+    from caramos_ota import handover
+
+    for item in registry.discover_migrations():
+        if item.migration_id.endswith(handover.STEP) and handover.release_of_step(item) == release:
+            return item
+    raise handover.HandoverError(f"no migration of this caramos-ota hands over to {release}")
+
+
+def _rest(release: str, edition: str) -> _Work:
+    """The packages are whole: only the packages to install again are left of what the install does."""
+
+    from caramos_ota import handover, handover_download
+
+    parts, meta = _names(edition)
+    states = handover._states([*parts, meta], ROOT)
+    without_meta = (handover.begun_record() or {}).get("without_meta") is True
+    names = parts if without_meta else (meta,)
+    return _Work(tuple(f"{name}={states[name][1]}" for name in names if name in states),
+                 _to_reinstall(handover_download.ready_files(_step(release))), {}, without_meta)
+
+
+def _to_reinstall(ready: Any) -> tuple[str, ...]:
+    """name=version of the packages to install again: what is prepared (ready_files(), None without anything), and
+    those of the begun handover's record, unless an update brought another version since. ready_files() alone does not
+    do: it names no package that a cut left unfinished, and none at all when a file of the set is gone."""
+
+    from caramos_ota import handover
+
+    found = {} if ready is None else dict(spec.split("=", 1) for spec in ready.reinstall)
+    recorded = _recorded(handover.begun_record() or {}, "reinstall")
+    for name, status in handover._states(recorded, ROOT).items():
+        if handover._unfinished(status) or (_is_installed(status) and status[1] == recorded[name]):
+            found[name] = status[1]
+    return tuple(f"{name}={version}" for name, version in sorted(found.items()))
+
+
+def _recorded(record: Mapping[str, Any], key: str) -> dict[str, str]:
+    """name → version, from a list of name=version in the record of the begun handover. The versions are those of its
+    own release, which can be an older one."""
+
+    from caramos_ota import release_packages
+
+    specs = record.get(key)
+    found = [spec.partition("=") for spec in specs if isinstance(spec, str)] if isinstance(specs, list) else []
+    return {name: version for name, _, version in found if release_packages.valid_name(name)}
+
+
+def _prepared(context, release: str) -> _Work:
+    """In the daytime: everything is asked and downloaded now."""
+
+    from caramos_ota import handover, handover_download
+
+    step = _step(release)
+    answer = handover_download.prepare(step, manual=not context.unattended)
+    if answer.error:
+        raise handover.HandoverError(answer.error)
+    if not answer.ready:
+        raise MigrationPending(answer.reason, answer.detail)
+    ready = handover_download.ready_files(step)
+    if ready is None:
+        raise MigrationPending(auto_update.NOT_DOWNLOADED, "the downloaded files are gone again")
+    again = {spec.partition("=")[0] for spec in ready.reinstall}
+    installs = dict(handover_download._package_of(name) for name, _size in ready.files)
+    return _Work(ready.asked, ready.reinstall,
+                 {name: version for name, version in installs.items() if name not in again}, ready.without_meta)
+
+
+def _from_apts_files(context, release: str, edition: str) -> _Work:
+    """At a start: only with the files that apt has. A handover that has begun needs neither its row nor the usual
+    reserve of room, and when what was prepared is gone, the packages that its record names go in."""
+
+    from caramos_ota import diskspace, handover, handover_download, own_apps, release_packages, rollout
+
+    begun = handover.begun(ROOT)
+    ready = handover_download.ready_files(_step(release))
+    if ready is not None:
+        asked, without_meta = ready.asked, ready.without_meta
+    else:
+        asked, without_meta = _recorded_set(edition) if begun else ((), False)
+        if not asked:
+            raise MigrationPending(auto_update.NOT_DOWNLOADED, "nothing is prepared for a start")
+    if not begun:
+        decision = rollout.decide(release, asker=rollout.HANDOVER, manual=not context.unattended)
+        if not decision.go:
+            raise MigrationPending(decision.reason or auto_update.ROLLOUT_UNREACHABLE, decision.why)
+
+    change = own_apps.simulate(list(asked), downloaded_only=True, options=handover.NO_RECOMMENDS)
+    if not change.ok:
+        held = handover._held_that_matter(list(asked))
+        if held:
+            raise MigrationPending(auto_update.HELD, " ".join(held))
+        raise handover.HandoverError(f"apt cannot install {' '.join(asked)}: {change.words}")
+    # What was downloaded was enough the day before; an old computer's other migrations of this start may have removed
+    # something that the packages need. And the PPA may offer a newer release by now, which the next check fetches with
+    # its own caramos-ota: so this comes before the question whether these versions may go in.
+    missing = handover_download._missing(change.installs, ready.files) if ready is not None else \
+        [f"{name}={version}" for name, version in sorted(change.installs.items()) if not _has_file(name, version)]
+    if missing:
+        raise MigrationPending(auto_update.NOT_DOWNLOADED, f"apt has no file of {' '.join(missing)}")
+    why = own_apps.refusal(change, {spec.partition("=")[0] for spec in asked}, release_packages.load(),
+                           own_apps.installed_engine(), own_apps.ppa_candidates(change.installs))
+    if why:
+        raise handover.HandoverError(f"the handover may not install {' '.join(asked)}: {why}")
+    shortages = [] if begun else handover.room(change.installs)
+    if shortages:
+        raise MigrationPending(auto_update.DISK, diskspace.detail(shortages))
+    return _Work(tuple(asked), _to_reinstall(ready), change.installs, without_meta)
+
+
+def _recorded_set(edition: str) -> tuple[tuple[str, ...], bool]:
+    """The packages that the begun handover was to install, at the versions that apt's lists offer now, and whether the
+    metapackage is left out; ((), False) without a record or when a package is not offered."""
+
+    from caramos_ota import handover, own_apps
+
+    parts, meta = _names(edition)
+    names = [name for name in _recorded(handover.begun_record() or {}, "asked") if name in (*parts, meta)]
+    try:
+        offered = own_apps.ppa_candidates(names) if names else {}
+    except OSError:      # apt has no list of the PPA
+        offered = {}
+    if not names or not all(name in offered for name in names):
+        return (), False
+    return tuple(f"{name}={offered[name]}" for name in names), meta not in names
+
+
+def _has_file(name: str, version: str) -> bool:
+    """apt's folder has a file of that package, whatever its architecture."""
+
+    from caramos_ota import handover_download
+
+    beginning = f"{name}_{version.replace(':', '%3a')}_"
+    try:
+        return any(file.startswith(beginning) and file.endswith(".deb")
+                   for file in os.listdir(handover_download.ARCHIVES))
+    except OSError:
+        return False
+
+
+def _last_looks(context, at_start: bool, whole: bool) -> None:
+    """What may have changed while everything was asked and downloaded; nothing has been installed yet."""
+
+    from caramos_ota import handover
+
+    if not auto_update.wait_for_apt():
+        raise MigrationPending(auto_update.APT_BUSY, "another program is installing software")
+    if context.unattended and not at_start:
+        users = auto_update.desktop_sessions()
+        if users != []:
+            who = ", ".join(users) if users else "logind cannot tell who"
+            raise MigrationPending(auto_update.IN_USE, f"{who} logged in")
+    if handover.boot_read_only(ROOT):
+        if not whole:
+            raise MigrationPending(auto_update.DISK, handover.BOOT_READ_ONLY)
+        # caramos-branding is through with it; only the rebuild of the initrd will fail, and that is one line.
+        context.log("/boot cannot be written; the packages are installed, so the handover goes on")
+
+
+# From here on the computer changes --------------------------------------------------------------------------------
+
+
+def _begin(release: str, work: _Work, whole: bool) -> None:
+    """The record, before apt starts: from now on a cut is finished at the next start. One of the same release stays,
+    and with the packages in place one of any release; but not when it says something else about the metapackage
+    (_is_whole() goes by it) or lacks a package that is now to be installed again (_to_reinstall())."""
+
+    from caramos_ota import handover
+
+    record = handover.begun_record()
+    if record is not None and (whole or record.get("release") == release) and \
+            (record.get("without_meta") is True) == work.without_meta and \
+            {spec.partition("=")[0] for spec in work.reinstall} <= set(_recorded(record, "reinstall")):
+        return
+    handover.begin(release, asked=work.asked, reinstall=work.reinstall, without_meta=work.without_meta)
+
+
+def _options() -> tuple[str, ...]:
+    """As in every simulation of the handover: no recommended packages, and nothing removed as unneeded."""
+
+    from caramos_ota import handover, own_apps
+
+    return handover.NO_RECOMMENDS + own_apps.KEEP_UNNEEDED
+
+
+def _install(context, edition: str, work: _Work, at_start: bool) -> None:
+    from caramos_ota import handover, unfinished
+
+    done = install_packages(list(work.asked), no_remove=True, downloaded_only=at_start, options=_options())
+    if _is_whole(edition):
+        if not done:
+            # 100 also when any other package of the computer is left unconfigured: somebody's driver.
+            context.log("apt-get could not finish everything, but the CaramOS packages are whole: going on")
+        return
+
+    def put_back() -> None:
+        # The input method's files that the adoption set aside. In the daytime another program's dpkg may be between
+        # its unpack and its configuration.
+        if at_start or not auto_update.apt_busy():
+            unfinished.put_back(unfinished.ROOT)
+
+    context.log("The install did not finish the CaramOS packages")
+    put_back()
+    if auto_update.apt_busy():
+        raise MigrationPending(auto_update.APT_BUSY, "another program is installing software")
+    unfinished.repair(downloaded_only=at_start)
+    if _is_whole(edition):
+        context.log("The repair finished the CaramOS packages: going on")
+        return
+    put_back()
+    if auto_update.apt_busy():
+        raise MigrationPending(auto_update.APT_BUSY, "another program is installing software")
+    parts, meta = _names(edition)
+    states = handover._states([handover.ARTWORK, *parts, meta], ROOT)
+    left = {name: version for name, version in work.installs.items()
+            if not (_is_installed(states.get(name)) and states[name][1] == version)}
+    _no_room(left)
+    # apt's files stay, in the daytime too: their checksums were right a moment ago, and the next start may have nothing
+    # else. The next check begins with the repair and empties the folder when that does not work.
+    wanted = parts if work.without_meta else (*parts, meta)
+    raise handover.HandoverError("the CaramOS packages did not go in: " + ", ".join(
+        f"{name} {' '.join(states.get(name, ('missing',))).strip()}" for name in (handover.ARTWORK, *wanted)
+        if not _is_installed(states.get(name))))
+
+
+def _no_room(installs: Mapping[str, str]) -> None:
+    """A wait when the drives are too full for what is still missing: that is why the install failed."""
+
+    from caramos_ota import diskspace, handover
+
+    try:
+        shortages = handover.room(installs)
+    except (handover.HandoverError, OSError):     # the first error is the one to tell
+        return
+    if shortages:
+        raise MigrationPending(auto_update.DISK, diskspace.detail(shortages))
+
+
+def _copy_the_looks_again() -> None:
+    """The packages changed the applets that CaramOS Looks copies. Once for each handover, not again at each try that
+    ends in a wait: the copying costs everybody with a look up to 30 seconds at the login."""
+
+    from caramos_ota import handover
+
+    try:
+        if runner.LOOK_SOURCES_CHANGED.stat().st_mtime_ns >= handover.BEGUN.stat().st_mtime_ns:
+            return
+    except FileNotFoundError:
+        pass
+    runner.look_sources_changed()
+
+
+def _reinstall(context, specs: Iterable[str], at_start: bool) -> None:
+    """Clean files in place of those in a form that CaramOS does not know, so that its patches go on. One that fails
+    keeps the file as it is, and the patch waits for its package's next update."""
+
+    for spec in specs:
+        if not install_packages([spec], no_remove=True, reinstall=True, downloaded_only=at_start, options=_options()):
+            context.log(f"{spec} was not installed again; its files stay as they are")
+
+
+def _keep_the_packages(context, edition: str) -> None:
+    """Without the mark of a manual install the next `apt autoremove` could take the packages away."""
+
+    from caramos_ota import handover
+
+    parts, meta = _names(edition)
+    names = [*parts, "caramos-ota"]
+    if _is_installed(handover._states([meta], ROOT).get(meta)):
+        names.append(meta)
+    done = context.run_command(["apt-mark", "manual", *names], allow_fail=True)
+    if done.returncode == 0:
+        return
+    words = " ".join((done.stderr or "").split())
+    if any(text in words for text in NO_SPACE_WORDS):
+        raise _disk_full(context, OSError(errno.ENOSPC, words))
+    raise handover.HandoverError(f"apt-mark manual failed (exit code {done.returncode}): {words}")
+
+
+# The rest ---------------------------------------------------------------------------------------------------------
+
+
+def _tell_local_diversions(context, result: leftovers.Result) -> None:
+    """Somebody diverted a file to a path of CaramOS with dpkg-divert --local: the old file stays, and who looks for
+    the reason finds the diversion in the log. One of a package is that package's."""
+
+    kept = {path for path, why in result.kept if why == leftovers.DIVERTED_HERE}
+    if not kept:
+        return
+    done = context.run_command(["dpkg-divert", "--list"], allow_fail=True)
+    for line in (done.stdout or "").splitlines():
+        if line.startswith("local diversion of ") and line.rpartition(" to ")[2] in kept:
+            context.log(f"left as it is: {line}")
+
+
+def _update_dconf(context, somebody_logged_in: bool) -> None:
+    """The system's defaults that the packages brought. A running Cinnamon crashes under `dconf update`: then, and when
+    it fails, caramos-ota-dconf-update.service does it at the next start."""
+
+    if somebody_logged_in:
+        deferred.dconf_update_at_next_start(context)
+        return
+    done = context.run_command(["dconf", "update"], allow_fail=True)
+    if done.returncode == 0:
+        deferred.DCONF_FLAG.unlink(missing_ok=True)
+        return
+    log_warn(f"dconf update ended with {done.returncode}: {' '.join((done.stderr or '').split())}")
+    context.log("dconf update did not work; it runs again at the next start")
+    deferred.DCONF_FLAG.write_text("dconf update\n", encoding="utf-8")
+
+
+def _write_done(context, release: str) -> None:
+    ledger = load_ledger()
+    now = _now(context, ledger)
+    accounts_file.write(ROOT, ledger=ledger, now=now)
+    size = (ROOT / accounts_file.ACCOUNTS).stat().st_size
+    if size > ACCOUNTS_LIMIT:
+        context.log(f"/{accounts_file.ACCOUNTS} has {size} bytes: a login reads no more than {ACCOUNTS_LIMIT}, so the "
+                    "changes for existing accounts wait")
+    accounts_file.write_done(ROOT, release=release, now=now)
+    _tidy(context)
+
+
+def _now(context, ledger: Mapping[str, Any] | None) -> str:
+    """The time of the handover. A computer whose clock battery is empty may start years back: an account of a
+    directory server counts as old when its home is older than the marker, so with such a time every teacher's own
+    settings would be taken for a new account's. No handover is earlier than the newest migration here."""
+
+    now = now_iso()
+    newest = None
+    for record in (ledger or {}).get("applied_migrations", []):
+        try:
+            when = datetime.fromisoformat(str(record.get("applied_at"))).astimezone()
+        except (ValueError, OverflowError, OSError):
+            continue
+        newest = when if newest is None or when > newest else newest
+    if newest is None or datetime.fromisoformat(now) >= newest:
+        return now
+    context.log(f"The clock runs behind: it says {now}, and a migration ran at {newest.isoformat()}; that is taken for "
+                "the time of the handover")
+    return newest.isoformat()
+
+
+def _tidy(context) -> None:
+    """Delete what the preparation and the record left. The marker is there: nothing of it is needed any more, and an
+    error here changes nothing."""
+
+    try:
+        from caramos_ota import handover, handover_download
+
+        handover_download.forget()
+        handover.finished()
+    except Exception as error:  # noqa: BLE001 - the handover is done
+        context.log(f"What the handover left was not deleted: {error or type(error).__name__}")
+
+
+def _ask_for_restart(context) -> None:
+    """As Ubuntu's packages do (update-notifier-common's notify-reboot-required): the Update Center asks for it."""
+
+    marker = auto_update.REBOOT_REQUIRED
+    packages = marker.with_name(f"{marker.name}.pkgs")
+    try:
+        marker.write_text("*** System restart required ***\n", encoding="utf-8")
+        text = packages.read_text(encoding="utf-8", errors="replace") if packages.exists() else ""
+        if "caramos-desktop" not in text.splitlines():
+            gap = "" if not text or text.endswith("\n") else "\n"
+            packages.write_text(f"{text}{gap}caramos-desktop\n", encoding="utf-8")
+    except OSError as error:
+        context.log(f"The restart is not asked for: {error}")

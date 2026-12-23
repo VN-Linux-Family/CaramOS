@@ -17,7 +17,8 @@ versions counts. It may
 - reinstall the App Center from its signed release (app_center.py), with dpkg alone, which works while apt refuses.
 It never removes a package, never changes caramos-ota or the App Center through apt, never goes above the list, never
 changes anything outside the PPA while a package of someone else is broken too (that repair is not CaramOS's to
-decide), never undoes a removal (but for an App Center that dpkg itself wants installed again before it can go: apt
+decide; except while a handover has begun, which brings in packages of Mint and Ubuntu itself and cannot end before apt
+works), never undoes a removal (but for an App Center that dpkg itself wants installed again before it can go: apt
 refuses everything until then), and does nothing while another program installs. No rollout gate is asked up to the
 listed version: the computer had begun with that release, and the old version is no longer on the PPA.
 
@@ -336,7 +337,7 @@ def _repair_set(broken: list[str], others: list[str], packages: object, engine: 
     candidates = own_apps.ppa_candidates(simulation.installs)
     why = own_apps.refusal(simulation, set(), packages, engine, candidates)
     outside = sorted(name for name, version in simulation.installs.items() if candidates.get(name) != version)
-    if not why and others and outside:
+    if not why and others and outside and not auto_update.handover_begun():
         why = f"it would change {', '.join(outside)} while {', '.join(others)} is broken too"
     _stop_when_busy()
     if not why:

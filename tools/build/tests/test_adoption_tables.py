@@ -481,6 +481,9 @@ class CommandTests(unittest.TestCase):
         for name in ("20260101000000_one", "20260102000000_two"):
             (migrations / name / "__pycache__").mkdir(parents=True)
             (migrations / name / "migration.py").write_text(f"# {name}\n")
+        changelog = repo / adoption_tables.OTA / "debian/changelog"
+        changelog.parent.mkdir(parents=True)
+        changelog.write_text("caramos-ota (1.5.4-0caramos1) noble; urgency=medium\n")
         known = [releases.Release("1.5.4", "a" * 40)]
         with mock.patch.object(releases, "from_git", return_value=known):
             (repo / adoption_tables.INPUTS).parent.mkdir(parents=True)
@@ -501,7 +504,8 @@ class CommandTests(unittest.TestCase):
                       printed)
 
     def test_a_new_release_makes_inputs_stale(self) -> None:
-        written = {"seeds_sha256": "x", "migrations": {}, "releases": [{"version": "1.5.4", "commit": "a"}]}
+        written = {"seeds_sha256": "x", "branch": "1.5.4+", "migrations": {},
+                   "releases": [{"version": "1.5.4", "commit": "a"}]}
         now = {**written, "releases": [{"version": "1.5.4", "commit": "b"}, {"version": "1.6.0", "commit": "c"}]}
         self.assertEqual(adoption_tables.stale_inputs(written, now),
                          ["new release: 1.6.0", "changed release: 1.5.4"])
@@ -511,13 +515,20 @@ class CommandTests(unittest.TestCase):
     def test_a_version_with_two_commits(self) -> None:
         # Nobody knows which of the two was uploaded, so both are in the list, and both count.
         both = [{"version": "1.0.13", "commit": "a"}, {"version": "1.0.13", "commit": "b"}]
-        written, now = ({"seeds_sha256": "x", "migrations": {}, "releases": each} for each in (both[1:], both))
+        written, now = ({"seeds_sha256": "x", "branch": "1.0.13+", "migrations": {}, "releases": each}
+                        for each in (both[1:], both))
         self.assertEqual(adoption_tables.stale_inputs(written, now), ["changed release: 1.0.13"])
         self.assertEqual(adoption_tables.stale_inputs(now, written), ["changed release: 1.0.13"])
         self.assertEqual(adoption_tables.stale_inputs(now, now), [])
 
+    def test_a_new_number_makes_inputs_stale(self) -> None:
+        # The tables name the branch by its number, so --check is red after a stamp: --check-inputs says it at once.
+        written = {"seeds_sha256": "x", "branch": "1.6.0.1+", "migrations": {}, "releases": []}
+        self.assertEqual(adoption_tables.stale_inputs(written, {**written, "branch": "1.7.0+"}),
+                         ["new number of caramos-ota: 1.7.0+, the tables have 1.6.0.1+"])
+
     def test_the_message_names_what_is_enough(self) -> None:
-        # In a repository of its own with one release: after a new release, and after a new migration, the command that
+        # In a repository of its own with one release: after a new number, its tag and a new migration, the command that
         # --check-inputs names makes it green, and --check reports a releases.json that is behind.
         require_tools("git")
         repo = self.work / "repo"
@@ -526,11 +537,11 @@ class CommandTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.org", *arguments],
                            check=True, capture_output=True)
 
-        def release(version: str) -> None:
+        def stamp(version: str) -> None:
             changelog = repo / adoption_tables.OTA / "debian/changelog"
             changelog.parent.mkdir(parents=True, exist_ok=True)
             changelog.write_text(f"caramos-ota ({version}-0caramos1) noble; urgency=medium\n")
-            run_git("add", "."), run_git("commit", "-m", version), run_git("tag", f"ota-{version}")
+            run_git("add", "."), run_git("commit", "-m", version)
 
         def migration(name: str) -> None:
             (repo / adoption_tables.MIGRATIONS / name).mkdir(parents=True)
@@ -544,12 +555,13 @@ class CommandTests(unittest.TestCase):
         repo.mkdir()
         run_git("init", "--quiet")
         migration("20260101000000_one")
-        release("1.0")
+        stamp("1.0"), run_git("tag", "ota-1.0")
         with mock.patch.object(adoption_tables, "REPO", repo), \
                 mock.patch.object(adoption_tables.replay, "replay", replayed):
             self.assertEqual(self.run_main("--write")[0], 0)
             self.assertEqual(self.run_main("--check"), (0, ""))
-            for what, change in (("new release: 1.1", lambda: release("1.1")),
+            for what, change in (("new number of caramos-ota: 1.1+, the tables have 1.0+", lambda: stamp("1.1")),
+                                 ("new release: 1.1", lambda: run_git("tag", "ota-1.1")),
                                  ("new migration: 20260102000000_two", lambda: migration("20260102000000_two"))):
                 with self.subTest(what=what):
                     change()
@@ -573,7 +585,7 @@ class CommandTests(unittest.TestCase):
 
     def test_inputs_have_their_fields(self) -> None:
         written = json.loads((REPO / adoption_tables.INPUTS).read_text())
-        self.assertEqual(list(written), ["schema", "seeds_sha256", "seeds", "releases", "migrations"])
+        self.assertEqual(list(written), ["schema", "seeds_sha256", "seeds", "branch", "releases", "migrations"])
         self.assertEqual(written["releases"], [each._asdict() for each in releases.read()])
         self.assertEqual({f"{each['release']}-{each['edition']}" for each in written["seeds"]},
                          set(seed_pack.load(iso_seed.PACK)))

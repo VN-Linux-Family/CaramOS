@@ -36,7 +36,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    - Ghi chú của 1.7.0 nói thêm: lần kiểm hằng ngày vẫn nâng các gói CaramOS dựng lại trên PPA, kể cả khi Tự động cập nhật đang tắt.
    - `prepare-release` dừng vì gói lẻ còn `UNRELEASED`: đổi chữ đó thành `noble`, và tăng số khi PPA đã có số ấy. `check-release` dừng vì hình chưa rõ nguồn: ghi nguồn vào `debian/copyright` của gói, hoặc thay hình. `make source` của caramos-ota và caramos-desktop cũng kiểm tra như vậy trước khi dựng gói nguồn của một bản phát hành.
 
-4. **Mở PR vào `main`, check xanh hết thì merge.**
+4. **Viết lại bảng adoption, rồi mở PR vào `main`, check xanh hết thì merge.** Bảng có ghi số của caramos-ota nên số mới là phải viết lại, nếu không PR sẽ đỏ. Commit số mới xong thì chạy `python3 -I tools/build/adoption/adoption_tables.py --write` (Docker, khoảng 15 tới 30 phút) và commit các file nó ghi. Gắn tag xong còn viết lại một lần nữa (bước 7).
 
 5. **Đưa cả bộ lên PPA thử.** HEAD phải là commit vừa merge:
 

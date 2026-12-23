@@ -52,12 +52,16 @@ if [ ! -e "$_caramos_us_journal" ] && [ ! -e "$_caramos_us_mark" ] && [ -x "$_ca
     esac
     _caramos_us_done=
     _caramos_us_seen=
+    _caramos_us_go=
     if [ -f "$_caramos_us_stamp" ] && [ -r "$_caramos_us_stamp" ]; then
       if while read -r _caramos_us_key _caramos_us_value _caramos_us_rest || [ -n "$_caramos_us_key" ]; do
           if [ "$_caramos_us_key" = "$_caramos_us_desktop" ]; then
             _caramos_us_done=$_caramos_us_value
           elif [ "$_caramos_us_key" = accounts ]; then
             _caramos_us_seen="$_caramos_us_seen $_caramos_us_value"
+          elif [ "$_caramos_us_key" = look ]; then
+            # A conversion that is finished, and a login that ended before it wrote the mark of the first look.
+            _caramos_us_go=1
           fi
           _caramos_us_key=
         done 2>/dev/null <"$_caramos_us_stamp"; then :; fi
@@ -79,7 +83,6 @@ if [ ! -e "$_caramos_us_journal" ] && [ ! -e "$_caramos_us_mark" ] && [ -x "$_ca
           _caramos_us_line=
         done 2>/dev/null <"$_caramos_us_accounts"; then :; fi
     fi
-    _caramos_us_go=
     if [ -e "$HOME/.local/state/caramos/restore-mint-look" ]; then
       _caramos_us_go=1
     elif [ -z "$_caramos_us_done" ] || [ "$_caramos_us_done" -lt "$_caramos_us_latest" ]; then

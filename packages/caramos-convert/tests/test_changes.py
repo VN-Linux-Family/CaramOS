@@ -301,6 +301,18 @@ class SystemTests(LayerCase):
                 self.assertEqual([f"/{name}"], self.not_allowed())
                 (self.upper / name).unlink()
 
+    def test_the_logo_in_an_icon_theme_of_nobody(self) -> None:
+        # mint-adjust.py keeps Mint's logo there on the computer, and writes CaramOS's on the copy.
+        for name in ("48x48/places/start-here.png", "16x16/places/distributor-logo.png", "scalable/places/start-here.svg"):
+            self.on_the_computer(f"usr/share/icons/Mine/{name}")
+            self.on_the_copy(f"usr/share/icons/Mine/{name}")
+        self.assertEqual([], self.not_allowed())
+        for name in ("48x48/places/folder.png", "scalable/apps/start-here.svg"):
+            self.on_the_computer(f"usr/share/icons/Mine/{name}")
+            self.on_the_copy(f"usr/share/icons/Mine/{name}")
+        self.assertEqual(["/usr/share/icons/Mine/48x48/places/folder.png", "/usr/share/icons/Mine/scalable/apps/start-here.svg"],
+                         self.not_allowed())
+
     def test_python_caches_of_a_program_in_libexec(self) -> None:
         # Warpinator's postinst runs `py3compile -p warpinator /usr/libexec/warpinator`, its prerm py3clean: every Mint has
         # these caches, no package lists them, and Mint's upgrade from 22.2 to 22.3 takes them away (seen 23/12).

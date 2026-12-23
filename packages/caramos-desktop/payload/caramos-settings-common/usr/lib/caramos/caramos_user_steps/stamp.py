@@ -2,8 +2,9 @@
 
 `${XDG_STATE_HOME:-$HOME/.local/state}/caramos/user-steps`, one line per desktop, `<desktop> <number>[ <failed step>
 <tries>]`, one line `accounts <id>` for each accounts.json, the oldest first, and, for a conversion that has been
-started and not finished, `convert <id> <tries>`. An id stays: two systems that share a /home each find their own. The
-login snippet reads the file with the shell's `read`, so the format stays this simple; it passes over `convert`. The
+started and not finished, `convert <id> <tries>`. `look <id>`: that conversion is finished, and the mark that asks the
+account for a look (first_look.py) may not be there yet. An id stays: two systems that share a /home each find their own.
+The login snippet reads the file with the shell's `read`, so the format stays this simple; it passes over `convert`. The
 stamp is written to a temporary file, synced and renamed, and the folder synced: an empty stamp after a power cut would
 make a converted account look unconverted.
 """
@@ -59,12 +60,16 @@ class Stamp:
     accounts: list[str] = field(default_factory=list)
     # The conversion for this accounts.json id has been started that many times without finishing.
     convert: tuple[str, int] | None = None
+    # The conversion for this id is finished, the mark of the first look is still to be written.
+    look: str | None = None
 
     def text(self) -> str:
         lines = [self.desktops[desktop].text(desktop) for desktop in sorted(self.desktops)]
         lines += [f"accounts {ident}" for ident in self.accounts]
         if self.convert is not None:
             lines.append(f"convert {self.convert[0]} {self.convert[1]}")
+        if self.look is not None:
+            lines.append(f"look {self.look}")
         return "".join(line + "\n" for line in lines)
 
     def add_accounts(self, ident: str) -> None:
@@ -88,6 +93,10 @@ def parse_stamp(text: str) -> Stamp:
         if len(words) == 2 and words[0] == "accounts":
             if ID_RE.match(words[1]):
                 stamp.add_accounts(words[1])
+            continue
+        if len(words) == 2 and words[0] == "look":
+            if ID_RE.match(words[1]):
+                stamp.look = words[1]
             continue
         if len(words) == 3 and words[0] == "convert":
             if ID_RE.match(words[1]) and NUMBER_RE.match(words[2]):

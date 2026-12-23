@@ -14,6 +14,10 @@ already (~/.config/caramos/look/active.json, also one that shows CaramOS's own l
 given up. Nor without caramos-ota's mark in /etc/skel: then there is nobody to ask. The way back
 (caramos-restore-mint-look, restore.py) moves the mark aside with the other files of Looks, so an account that took it is
 not asked. A mark that cannot be written costs the question, never the conversion.
+
+A login that ends between the stamp of the conversion and the mark (the time limit, a power cut) leaves the line `look` in
+the stamp, and the next login asks. The person has worked in the account since, so it gets the mark of an update's
+invitation (engine.INVITE of caramos-ota): the look on the screen stays until they pick one.
 """
 
 from __future__ import annotations
@@ -26,8 +30,11 @@ from .stamp import make_folder, read_regular, write_file
 
 MARK = Path(".config/caramos/look/first-run")
 ACTIVE = Path(".config/caramos/look/active.json")
+MINT_LOOK = Path(".config/caramos/mint-look")
 SKEL_MARK = Path("etc/skel") / MARK
 MAX_BYTES = 64 * 1024
+# engine.INVITE of caramos-ota: asked, and nothing changes before the answer.
+INVITATION = b"invite\n"
 
 
 def places(session: Session) -> list[Path]:
@@ -35,9 +42,13 @@ def places(session: Session) -> list[Path]:
     return [session.home / MARK]
 
 
-def invite(session: Session, root: Path = Path("/")) -> bool:
-    """The mark of a new account, after a conversion that reset the account. -> whether it is there now."""
+def invite(session: Session, root: Path = Path("/"), *, late: bool = False) -> bool:
+    """The mark of a new account, after a conversion that reset the account. -> whether it is there now. `late`: at a
+    login after the one that converted it."""
     try:
+        if os.path.lexists(session.home / MINT_LOOK):
+            session.log("first look: the account has Linux Mint's look back, it is not asked")
+            return False
         if os.path.lexists(session.home / ACTIVE) or os.path.lexists(session.home / MARK):
             session.log("first look: the account has a record of CaramOS Looks, it is not asked")
             return False
@@ -47,7 +58,7 @@ def invite(session: Session, root: Path = Path("/")) -> bool:
             session.log("first look: /etc/skel has no mark of CaramOS Looks, the account is not asked")
             return False
         make_folder((session.home / MARK).parent)
-        write_file(session.home / MARK, text, 0o644)
+        write_file(session.home / MARK, INVITATION if late else text, 0o644)
     except OSError as error:
         session.log(f"first look: the account is not asked: {error}")
         return False

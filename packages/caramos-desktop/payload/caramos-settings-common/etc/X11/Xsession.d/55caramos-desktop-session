@@ -40,11 +40,13 @@ if [ -z "${DESKTOP_SESSION:-}" ] && [ -z "${XDG_CURRENT_DESKTOP:-}" ] && [ -n "$
                 case $_caramos_ds_line in
                   '#'* | *[[:space:]]'#'*) _caramos_ds_line=${_caramos_ds_line%%#*} ;;
                 esac
+                # Only what starts a desktop: another session may well start xfce4-power-manager or cinnamon-settings.
                 case $_caramos_ds_line in
-                  *cinnamon*)
+                  *cinnamon-session* | *cinnamon2d* | cinnamon | cinnamon[[:space:]]* | *[[:space:]/]cinnamon | \
+                    *[[:space:]/]cinnamon[[:space:]]*)
                     _caramos_ds_name=cinnamon
                     break ;;
-                  *xfce*)
+                  *startxfce4* | *xfce4-session | *xfce4-session[!-]*)
                     _caramos_ds_name=xfce
                     break ;;
                   *.Xclients*) _caramos_ds_more=1 ;;

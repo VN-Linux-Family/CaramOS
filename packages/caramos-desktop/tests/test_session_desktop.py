@@ -128,7 +128,14 @@ class SessionDesktopTests(unittest.TestCase):
                            ("# not cinnamon any more\nexport LANG=vi_VN.UTF-8\n/usr/bin/xfce4-session\n", "xfce"),
                            ("exec cinnamon-session-cinnamon  # was xfce\n", "cinnamon"),
                            ("#!/bin/sh\nexec dbus-run-session -- cinnamon-session\n", "cinnamon"),
+                           ("exec cinnamon\n", "cinnamon"),
+                           ("/usr/bin/cinnamon --replace  # was xfce\n", "cinnamon"),
+                           ("xfce4-power-manager &\nstartxfce4 --with-ck-launch\n", "xfce"),
                            ("exec openbox-session\n", "unset"),
+                           # Another session with a program of Xfce or Cinnamon in it.
+                           ("xfce4-power-manager &\nxfce4-terminal &\nexec i3\n", "unset"),
+                           ("cinnamon-settings &\nxterm -T 'my cinnamon' &\nexec mate-session\n", "unset"),
+                           ("alias out=xfce4-session-logout\nexec openbox-session\n", "unset"),
                            ("", "unset")):
             for mode, startup in ((0o755, "{file}"), (0o644, "sh {file}"), (0o644, "/bin/bash {file}")):
                 with self.subTest(text=text, startup=startup):

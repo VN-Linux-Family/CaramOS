@@ -14,6 +14,7 @@ import shutil
 import stat
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from test_user_steps import ID, UID, USER
 import test_user_steps_convert
@@ -146,6 +147,29 @@ class RunnerTests(ConvertCase):
         self.login()
         self.assertFalse(target.exists())
 
+    def test_a_login_that_ended_before_the_mark(self) -> None:
+        # The time limit of the login, or a power cut, between the stamp and the mark: asked at the next login. What the
+        # person set meanwhile stays until they pick a look: the mark is an invitation.
+        self.mint_account()
+        with mock.patch.object(first_look, "invite", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            self.login()
+        self.assertFalse(os.path.lexists(self.home / MARK))
+        self.assertIn(f"look {ID}\n", self.stamp_path.read_text(encoding="utf-8"))
+        self.login()
+        self.assertEqual("invite\n", (self.home / MARK).read_text(encoding="utf-8"))
+        self.assertNotIn("look", self.stamp_path.read_text(encoding="utf-8"))
+        self.assertEqual(1, self.log_lines().count("user-steps: converted"))
+        (self.home / MARK).unlink()
+        self.login()
+        self.assertFalse(os.path.lexists(self.home / MARK))
+
+    def test_the_way_back_ends_a_question_to_come(self) -> None:
+        self.write_stamp(f"cinnamon 3\nxfce 4\naccounts {ID}\nlook {ID}\n")
+        self.home_file(".config/caramos/mint-look", "")
+        self.login()
+        self.assertFalse(os.path.lexists(self.home / MARK))
+        self.assertNotIn("look", self.stamp_path.read_text(encoding="utf-8"))
+
     def test_places(self) -> None:
         self.assertEqual([self.home / MARK], first_look.places(self.session()))
 
@@ -195,6 +219,16 @@ class LoginTests(LoginCase):
                 self.engine_calls.unlink()
                 self.display_manager_login()
                 self.assertEqual([], self.engine())
+
+    def test_a_question_to_come(self) -> None:
+        # The stamp says that the mark is missing: the runner starts, though the account is up to date.
+        self.mint_account()
+        self.write_stamp(f"cinnamon 3\nxfce 4\naccounts {ID}\nlook {ID}\n")
+        self.display_manager_login()
+        self.assertEqual("invite\n", (self.home / MARK).read_text(encoding="utf-8"))
+        self.runs.unlink()
+        self.display_manager_login()
+        self.assertFalse(self.runs.exists())
 
     def test_new_account_of_the_iso(self) -> None:
         # The look snippet before the runner does it, as on the ISO; the runner only stamps.

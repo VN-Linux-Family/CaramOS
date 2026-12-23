@@ -57,11 +57,14 @@ WRITTEN_BY_PROGRAMS = tuple(re.compile(pattern) for pattern in (
     # Mint's own adjustments copy the first one there; the postinst of plymouth-theme-ubuntu-text makes the second.
     r"/usr/share/applications/mimeapps\.list$", r"/usr/share/plymouth/themes/ubuntu-text/ubuntu-text\.plymouth$",
     r"/usr/share/icons/[^/]+/(?:icon-theme\.cache|index\.theme)$",
+    # Mint's tool (mintsystem) copies the logo over these in every icon theme, ours with 20-caramos.overwrite: also in one
+    # that somebody copied there by hand.
+    r"/usr/share/icons/[^/]+/(?:\d+x\d+|scalable)/places/(?:distributor-logo|gnome-main-menu|start-here)\.(?:png|svg)$",
     r"/usr/share/glib-2\.0/schemas/gschemas\.compiled$", r"/usr/share/info/dir(?:\.old)?$", r"/usr/share/fonts/(?:.*/)?(?:\.uuid|fonts\.(?:dir|scale))$",
     r"/usr/share/dictionaries-common/", r"/usr/share/(?:hunspell|myspell|dict)/", r"/usr/share/python3/",
     r"/usr/lib(?:exec)?/(?:.*/)?__pycache__/", r"/usr/share/(?:.*/)?__pycache__/", r"/usr/lib/locale/locale-archive$",
     r"/usr/lib/modules/[^/]+/(?:modules\.|updates/)", r"/usr/lib/udev/hwdb\.bin$", r"/usr/lib/systemd/catalog/",
-    r"/usr/lib/[^/]+/(?:gtk-[234]\.0|gdk-pixbuf-2\.0)/(?:.*/)?(?:loaders|immodules)\.cache$", r"/usr/lib/[^/]+/gio/modules/giomodule\.cache$",
+    r"/usr/lib/[^/]+/(?:gtk-[234]\.0|gdk-pixbuf-2\.0)/(?:.*/)?(?:loaders|immodules|giomodule)\.cache$", r"/usr/lib/[^/]+/gio/modules/giomodule\.cache$",
     r"/usr/lib/[^/]+/(?:gconv/gconv-modules\.cache|vlc/plugins/plugins\.dat)$", r"/usr/lib/gcc/", r"/usr/lib/firefox/",
 ))
 

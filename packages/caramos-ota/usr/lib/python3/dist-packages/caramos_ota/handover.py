@@ -69,6 +69,10 @@ COMMON = "caramos-settings-common"
 BRANDING = "caramos-branding"
 # caramos-settings-xfce breaks an old one, so the handover upgrades it; no package needs it.
 PLUGIN = "xfce4-caramos-plugin"
+# GTK 3 programs give back the memory they freed. The ISO of 1.7.0 installs it by name on Xfce, the edition for 2 GB
+# computers; 1.x did not have it, and no package needs it.
+TRIM = "caramos-gtk-trim"
+NEW_ON_THE_ISO = {"xfce": (TRIM,)}
 NO_RECOMMENDS = ("--no-install-recommends",)
 ALLOW_HELD = ("--allow-change-held-packages",)
 BOOT_READ_ONLY = "/boot read-only"
@@ -100,9 +104,9 @@ class Wait:
 
 @dataclass(frozen=True)
 class Set:
-    """What the handover installs. asked: name=version for apt-get, of every package of set_names(); installs: what apt
-    would put in or change, by name, only what is still missing; without_meta: the set without
-    caramos-desktop-<edition>."""
+    """What the handover installs. asked: name=version for apt-get, of every package of set_names(), and of those that
+    are new on the edition's ISO (NEW_ON_THE_ISO); installs: what apt would put in or change, by name, only what is
+    still missing; without_meta: the set without caramos-desktop-<edition>."""
 
     edition: str
     asked: tuple[str, ...]
@@ -559,7 +563,37 @@ def choose_set(release: str, edition: str) -> Set | Wait:
     why = own_apps.refusal(chosen, {spec.partition("=")[0] for spec in specs}, packages, engine, ppa)
     if why:
         raise HandoverError(f"the handover may not install {' '.join(specs)}: {why}")
+    for name in NEW_ON_THE_ISO.get(edition, ()):
+        specs, chosen = _with_the_new_one(name, specs, chosen, packages, engine)
     return Set(edition, tuple(specs), MappingProxyType(dict(chosen.installs)), without_meta)
+
+
+def _with_the_new_one(name: str, specs: list[str], chosen: own_apps.Simulation,
+                      packages: release_packages.ReleasePackages, engine: str) -> tuple[list[str], own_apps.Simulation]:
+    """The set and one more package, so that the computer ends as one from the ISO. The set as it was when that one is
+    there already, or cannot come, whatever the reason: nothing needs it, and the handover does not wait for it."""
+
+    try:
+        if _present(_states([name]).get(name)):
+            return specs, chosen
+        version = own_apps.ppa_candidates([name]).get(name)
+        if not version:
+            why = "it is not on the PPA"
+        elif name in own_apps.held_packages():
+            why = "it is on hold"
+        else:
+            spec = f"{name}={version}"
+            both = own_apps.simulate([*specs, spec], options=NO_RECOMMENDS)
+            why = own_apps.refusal(both, {each.partition("=")[0] for each in (*specs, spec)}, packages, engine,
+                                   own_apps.ppa_candidates(both.installs))
+            if not why and dict(both.installs) != {**chosen.installs, name: version}:
+                why = "it would bring in more than itself"
+            if not why:
+                return [*specs, spec], both
+    except OSError as error:
+        why = str(error)
+    log_info(f"Handover: without {name}: {why}")
+    return specs, chosen
 
 
 # Room -----------------------------------------------------------------------------------------------------------

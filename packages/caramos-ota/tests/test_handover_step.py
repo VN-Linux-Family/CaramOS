@@ -2036,7 +2036,11 @@ class RecordTests(StepTestCase):
                 self.assertEqual((tuple(ASKED), False), handover_step._recorded_set("cinnamon"))
 
     def test_the_plugin_that_was_there_comes_back(self) -> None:
-        spec = f"{PLUGIN}=2.21.0"
+        for name, version in ((PLUGIN, "2.21.0"), (handover.TRIM, "1.0.0")):
+            self.comes_back(name, version)
+
+    def comes_back(self, package: str, number: str) -> None:
+        spec = f"{package}={number}"
         for name, there, asked, at_start, works, installs, ends in (
                 ("it is there", True, [spec], True, True, 0, None),
                 ("it was never there", False, [], True, True, 0, None),
@@ -2047,14 +2051,14 @@ class RecordTests(StepTestCase):
                 ("a day on which it fails", False, [spec], False, False, 1, None)):
             computer = self.installed_not_marked()
             if there:
-                computer.dpkg[PLUGIN] = ("ii ", "2.21.0")
-            with self.subTest(name), computer.here(), \
+                computer.dpkg[package] = ("ii ", number)
+            with self.subTest(name, package=package), computer.here(), \
                     mock.patch.object(handover_step, "_offered_version", lambda _name, version: version), \
                     mock.patch.object(handover_step, "install_packages", return_value=works) as install:
                 handover.begin(RELEASE, asked=[*ASKED, *asked], reinstall=[], without_meta=False)
                 reason = None
                 try:
-                    handover_step._bring_the_plugin_back(mock.Mock(), at_start)
+                    handover_step._bring_back(mock.Mock(), at_start)
                 except MigrationPending as wait:
                     reason = wait.reason
                 self.assertEqual(ends, reason)

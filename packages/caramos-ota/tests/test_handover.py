@@ -486,6 +486,54 @@ class SetTests(HandoverTestCase):
                 self.assertEqual(tuple(spec.partition("=")[0] for spec in chosen.asked),
                                  handover.set_names(edition, without_meta=False))
 
+    def with_trim(self, specs: list[str], args: list[str]) -> tuple[int, str, str]:
+        """apt with caramos-gtk-trim beside the set; self.trim_fails: apt cannot install that one."""
+
+        found = RUNS["xfce-without-mugshot"]["no-meta"]
+        if f"{handover.TRIM}=1.0.0" not in specs:
+            return found
+        return (100, UNMET, HELD_BROKEN) if self.trim_fails else (0, f"{found[1]}\n{inst(handover.TRIM, '1.0.0')}", "")
+
+    def test_what_is_new_on_the_iso_of_xfce_comes_too(self) -> None:
+        """The ISO of 1.7.0 installs caramos-gtk-trim by name, for the 2 GB computers of Xfce; 1.6.0's did not have it.
+        No package needs it, so whatever keeps it out, the handover goes on without it."""
+
+        spec = f"{handover.TRIM}=1.0.0"
+
+        def computer(edition: str = "xfce") -> Computer:
+            made = self.computer(edition)
+            self.trim_fails = False
+            if edition == "xfce":
+                made.run = self.with_trim
+            made.ppa[handover.TRIM] = "1.0.0"
+            made.packages = release_packages.ReleasePackages(
+                made.packages.with_this_release, {**made.packages.versions, handover.TRIM: "1.0.0"}, {}, "1.7.0")
+            return made
+
+        chosen = computer().choose()
+        self.assertEqual((*with_meta("xfce"), spec), chosen.asked)
+        self.assertEqual("1.0.0", chosen.installs[handover.TRIM])
+        self.assertNotIn(handover.TRIM, " ".join(computer("cinnamon").choose().asked))
+        for case in ("not on the PPA", "not listed", "a newer one than listed", "held", "there already",
+                     "apt cannot install it"):
+            with self.subTest(case):
+                made = computer()
+                if case == "not on the PPA":
+                    del made.ppa[handover.TRIM]
+                elif case == "not listed":
+                    made.packages = release_list()
+                elif case == "a newer one than listed":
+                    made.ppa[handover.TRIM] = "1.0.1"
+                elif case == "held":
+                    made.held = {handover.TRIM}
+                elif case == "there already":
+                    made.dpkg[handover.TRIM] = ("ii", "1.0.0")
+                else:
+                    self.trim_fails = True
+                chosen = made.choose()
+                self.assertEqual(with_meta("xfce"), chosen.asked)
+                self.assertNotIn(handover.TRIM, chosen.installs)
+
     def test_what_a_person_removed_stays_removed(self) -> None:
         for edition, run, removed in (("cinnamon", "cinnamon-without-bulky", "bulky"),
                                       ("cinnamon", "cinnamon-without-mintbackup", "mintbackup"),

@@ -58,6 +58,7 @@ BRANDING, COMMON = "caramos-branding", "caramos-settings-common"
 # caramos-settings-xfce breaks an older one, so apt upgrades it in the same run: a release has it on the PPA and in the
 # list of caramos-ota.
 PLUGIN = "xfce4-caramos-plugin"
+TRIM, TRIM_VERSION = "caramos-gtk-trim", "1.0.0"
 PLUGIN_VERSION = re.match(r"\S+ \((\S+)\)", (REPOSITORY / f"packages/{PLUGIN}/debian/changelog").read_text(
     encoding="utf-8"))[1]
 # Its Depends as shlibs wrote them for 2.21.0 (built in ubuntu:24.04): a library that the ISO has in an older version
@@ -120,13 +121,13 @@ def meta(edition: str) -> str:
 
 def parts(edition: str) -> tuple[str, ...]:
     """The packages of the handover without the metapackage, and what comes along: caramos-artwork, and for Xfce the
-    panel's plugin."""
+    panel's plugin and caramos-gtk-trim, which is new on that ISO."""
 
-    return (ARTWORK, *((PLUGIN,) if edition == "xfce" else ()), COMMON, BRANDING, settings(edition))
+    return (ARTWORK, *((PLUGIN, TRIM) if edition == "xfce" else ()), COMMON, BRANDING, settings(edition))
 
 
 def version_of(name: str) -> str:
-    return {ARTWORK: ARTWORK_VERSION, PLUGIN: PLUGIN_VERSION}.get(name, VERSION)
+    return {ARTWORK: ARTWORK_VERSION, PLUGIN: PLUGIN_VERSION, TRIM: TRIM_VERSION}.get(name, VERSION)
 
 
 @functools.lru_cache(maxsize=1)
@@ -147,7 +148,7 @@ class HandoverPackages(Packages):
     def ppa_list(release: int) -> str:
         listed = json.loads(Packages.ppa_list(release))
         listed["packages"] |= {ARTWORK: ARTWORK_VERSION, "fcitx5": FCITX_NEWER, "libfcitx5core7": FCITX_NEWER,
-                               "xfce4-docklike-plugin": "0.4.2-0caramos2", PLUGIN: PLUGIN_VERSION}
+                               "xfce4-docklike-plugin": "0.4.2-0caramos2", PLUGIN: PLUGIN_VERSION, TRIM: TRIM_VERSION}
         return json.dumps(listed, indent=1) + "\n"
 
     def adjust(self, name: str, tree: Path) -> None:
@@ -177,6 +178,12 @@ class HandoverPackages(Packages):
                  for path, entry in seeds()[f"{LATER}-xfce"].files.items() if entry["owner"] == PLUGIN}
         assert files
         return self.standin(PLUGIN, PLUGIN_VERSION, files, PLUGIN_DEPENDS)
+
+    def trim(self) -> Path:
+        """The real one is compiled too: this one has the script that the session reads."""
+
+        script = REPOSITORY / f"packages/{TRIM}/data/91caramos-trim"
+        return self.standin(TRIM, TRIM_VERSION, {"etc/X11/Xsession.d/91caramos-trim": script.read_bytes()})
 
     def standin(self, name: str, number: str, files: dict[str, object], depends: str = "") -> Path:
         key = ("standin", name, number, depends, *sorted(files))
@@ -863,7 +870,7 @@ class World:
         made = self.packages
         both = [*SET[:2], *(kind(edition) for edition in EDITIONS for kind in (settings, meta))]
         plugin = made.plugin()
-        others = [made.artwork(), plugin, *(made.empty(name, FCITX_NEWER, depends) for name, depends in (
+        others = [made.artwork(), plugin, made.trim(), *(made.empty(name, FCITX_NEWER, depends) for name, depends in (
             ("fcitx5", f"libfcitx5core7 (= {FCITX_NEWER})"), ("libfcitx5core7", "")))]
         real = [*(made.caramos(name, 2) for name in both), *others]
         self.ppa = self._repo("real", PPA_PATH, [*real, made.caramos(OTA, 2)])

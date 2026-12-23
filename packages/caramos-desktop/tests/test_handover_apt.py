@@ -29,8 +29,8 @@ import harness
 import workflow_paths
 from apt_root import OTA, OTA_SOURCE, Engine, Repo, version
 from handover_root import (ARCHIVES, ARTWORK, BEGUN, BRANDING, CINNAMON, CINNAMON_NEWER, COMMON, DISTRIB, EDITIONS,
-                           FROM, LATER, PLUGIN, RECORD, STATE, STEP, STEP_CUTS, TYPING, Cut, Day, HandoverRoot, Ran,
-                           World, day_run, differences, meta, parts, places, prepare, record, settings, start, system,
+                           FROM, LATER, PLUGIN, RECORD, STATE, STEP, STEP_CUTS, TRIM, TYPING, Cut, Day, HandoverRoot,
+                           Ran, World, day_run, differences, meta, parts, places, prepare, record, settings, start, system,
                            update, version_of)
 
 ALL_SWEEPS = os.environ.get("CARAMOS_SWEEPS") == "all"
@@ -307,7 +307,7 @@ class CutTests(Case):
                     seen = {after.get(name, "") for after in states.values()}
                     self.assertIn("iHR", seen, name)
                     self.assertIn("iU", seen, name)
-                    if name not in (ARTWORK, PLUGIN):      # they have no scripts
+                    if name not in (ARTWORK, PLUGIN, TRIM):      # they have no scripts
                         self.assertIn("iF", seen, name)
                 self.assertIn(("ii", "ii", "ii", "iU"), {tuple(after.get(name) for name in (
                     COMMON, BRANDING, settings(edition), meta(edition))) for after in states.values()})
@@ -991,7 +991,7 @@ class WorkflowTests(unittest.TestCase):
         found |= {name for name in workflow_paths.tracked("packages/caramos-desktop")
                   if not name.startswith("packages/caramos-desktop/tests/test_")}
         found |= {".github/workflows/handover.yml", "tools/build/adoption/iso-seeds.tar.xz",
-                  f"packages/{PLUGIN}/debian/changelog",
+                  f"packages/{PLUGIN}/debian/changelog", f"packages/{TRIM}/data/91caramos-trim",
                   # `make test-debs`: the stamp of the packages, and the list of the PPA that it writes.
                   "tools/build/stamp_test_build.py", f"{ota}/tools/ppa-packages.py"}
         return {name for name in found if not workflow_paths.NOT_READ.fullmatch(name)}

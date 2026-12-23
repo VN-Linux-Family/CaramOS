@@ -133,7 +133,7 @@ def _hand_over(context, release: str) -> None:
         _install(context, edition, work, at_start)
     _copy_the_looks_again()
     _reinstall(context, edition, work, at_start)
-    _bring_the_plugin_back(context, at_start)
+    _bring_back(context, at_start)
     _keep_the_packages(context, edition)
 
     result = leftovers.remove(ROOT, log=context.log)
@@ -490,7 +490,7 @@ def _begin(release: str, work: _Work, whole: bool) -> None:
             (record.get("without_meta") is True) == work.without_meta and \
             {spec.partition("=")[0] for spec in work.reinstall} <= set(_recorded(record, "reinstall")):
         return
-    # The panel's plugin of Xfce is upgraded in the same run and no package needs it: _bring_the_plugin_back().
+    # The panel's plugin of Xfce is upgraded in the same run and no package needs it: _bring_back().
     plugin = [f"{name}={version}" for name, version in work.installs.items() if name == handover.PLUGIN]
     handover.begin(release, asked=[*work.asked, *plugin], reinstall=work.reinstall, without_meta=work.without_meta)
 
@@ -620,24 +620,25 @@ def _reinstall(context, edition: str, work: _Work, at_start: bool) -> None:
     raise _did_not_go_in(edition, work)
 
 
-def _bring_the_plugin_back(context, at_start: bool) -> None:
-    """The panel's plugin of Xfce, when the record says that it was there and it is gone. After a cut in its unpack
-    and with a damaged file dpkg calls it half-installed without wanting it again, and apt, whatever somebody installs
-    then, takes it away. A start without its file waits for the next check. A check that cannot bring it goes on: no
-    package needs it, and the handover must not hang on it."""
+def _bring_back(context, at_start: bool) -> None:
+    """What the record names, no package needs, and is not there: the panel's plugin of Xfce, and what is new on the ISO
+    (handover.NEW_ON_THE_ISO). After a cut in its unpack and with a damaged file dpkg calls it half-installed without
+    wanting it again, and apt, whatever somebody installs then, takes it away. A start without its file waits for the
+    next check. A check that cannot bring it goes on: the handover must not hang on it."""
 
     from caramos_ota import handover
 
-    version = _recorded(handover.begun_record() or {}, "asked").get(handover.PLUGIN)
-    if not version or handover._present(handover._states([handover.PLUGIN], ROOT).get(handover.PLUGIN)):
-        return
-    spec = f"{handover.PLUGIN}={_offered_version(handover.PLUGIN, version)}"
-    if install_packages([spec], no_remove=True, downloaded_only=at_start, options=_options()):
-        return
-    _wait_while_apt_works()
-    if at_start:
-        raise MigrationPending(auto_update.NOT_DOWNLOADED, f"{spec} is gone since the beginning")
-    context.log(f"{spec} was there before and could not be installed again")
+    recorded = _recorded(handover.begun_record() or {}, "asked")
+    for name in (handover.PLUGIN, handover.TRIM):
+        if name not in recorded or handover._present(handover._states([name], ROOT).get(name)):
+            continue
+        spec = f"{name}={_offered_version(name, recorded[name])}"
+        if install_packages([spec], no_remove=True, downloaded_only=at_start, options=_options()):
+            continue
+        _wait_while_apt_works()
+        if at_start:
+            raise MigrationPending(auto_update.NOT_DOWNLOADED, f"{spec} is not there")
+        context.log(f"{spec} could not be installed; the handover goes on without it")
 
 
 def _is_finished(edition: str, work: _Work) -> bool:

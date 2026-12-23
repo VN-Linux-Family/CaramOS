@@ -2,7 +2,7 @@
 # Build caramos-ota the way Launchpad's PPA builder does, inside a plain ubuntu:24.04 container:
 #   .github/scripts/launchpad-like-build.sh <folder with packages/caramos-ota from `git archive`>
 # Launchpad builds the source package (no git, no submodule, no config/), as a user whose HOME does not exist
-# (/sbuild-nonexistent), with LANG=C.UTF-8 and LC_ALL=C.UTF-8, without python3-gi, in a deep folder
+# (/sbuild-nonexistent), with LANG=C.UTF-8 and LC_ALL=C.UTF-8, with gpg but without python3-gi, in a deep folder
 # (/build/<pkg>-XXXX/<pkg>-<version>). Each of these broke a PPA build once while the runner's ISO build passed.
 # Needs docker. pr-checks.yml runs it on every pull request; by hand, before `make upload` of a clean clone:
 #   d=$(mktemp -d) && git archive HEAD packages/caramos-ota | tar -x -C "$d" && .github/scripts/launchpad-like-build.sh "$d"
@@ -15,7 +15,7 @@ test -f "${src}/debian/changelog"
 docker run --rm -v "${src}:/src:ro" ubuntu:24.04 bash -euo pipefail -c '
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot gettext python3 >/dev/null
+  apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot gettext gpg gpg-agent gpgv python3 >/dev/null
   # No python3-gi: Launchpad does not install it, so every GTK test must skip.
   if python3 -c "import gi" 2>/dev/null; then echo "python3-gi is installed: not like Launchpad" >&2; exit 1; fi
 

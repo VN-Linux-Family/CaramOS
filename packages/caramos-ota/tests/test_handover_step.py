@@ -20,6 +20,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -59,20 +60,28 @@ DEPENDS = {ARTWORK: (), COMMON: (ARTWORK,), BRANDING: (COMMON,), SETTINGS: (COMM
            META: (COMMON, BRANDING, SETTINGS)}
 OFFERED = {ARTWORK: "0.1", COMMON: VERSION, BRANDING: VERSION, SETTINGS: VERSION, META: VERSION}
 # A package of Mint with a file that CaramOS patches.
-CINNAMON, CINNAMON_VERSION = "cinnamon-common", "6.6.4+zena"
+CINNAMON, CINNAMON_VERSION, CINNAMON_NEXT = "cinnamon-common", "6.6.4+zena", "6.6.5+zena"
+# A package of a source that somebody added.
+OLD_SOURCE = "from-an-old-source"
 MARKED = {COMMON, SETTINGS, BRANDING, "caramos-ota", META}
 
 APPLET = "usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js"
 CLEAN, EDITED = b"// Mint's calendar\n", b"// a calendar that somebody edited\n"
 # What CaramOS 1.x wrote and no package takes over: one entry of a login, one picture of the boot screen.
+# And one default of its panel, which would beat that of caramos-settings-cinnamon: it goes when that package is there.
 OLD_ENTRY, OLD_PICTURE = "etc/xdg/autostart/caramos-old.desktop", "usr/share/plymouth/themes/caramos/old.png"
-OLD = {OLD_ENTRY: b"[Desktop Entry]\nExec=old\n", OLD_PICTURE: b"picture\n"}
+OLD_PANEL = "etc/dconf/db/local.d/01-caramos-old-panel"
+OLD = {OLD_ENTRY: b"[Desktop Entry]\nExec=old\n", OLD_PICTURE: b"picture\n",
+       OLD_PANEL: b"[org/cinnamon]\nenabled-applets=['old']\n"}
 LEFTOVERS = f"""# list: 10-login
 # when: always
 /{OLD_ENTRY}  # the login entry of CaramOS 1.x
 # list: 20-boot
 # when: always
 /{OLD_PICTURE}  # the picture of CaramOS 1.x
+# list: 30-panel
+# when: cinnamon
+/{OLD_PANEL}  # the file would beat the package's
 """
 TABLE = "".join(f"/{path}\t{hashlib.sha256(data).hexdigest()}\tiso:1.5.4-cinnamon\n" for path, data in OLD.items())
 PASSWD = "root:x:0:0:root:/root:/bin/bash\nlan:x:1000:1000:Lan,,,:/home/lan:/bin/bash\n"
@@ -85,8 +94,26 @@ NO_SPACE = OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
 LIST = release_packages.ReleasePackages(
     frozenset({COMMON, BRANDING, SETTINGS, META, "caramos-settings-xfce", "caramos-desktop-xfce"}),
     {ARTWORK: "0.1"}, {}, TARGET)
-STATUS = {"i": "installed", "U": "unpacked", "H": "half-installed", "F": "half-configured"}
+STATUS = {"i": "installed", "U": "unpacked", "H": "half-installed", "F": "half-configured", "t": "triggers-pending"}
 REAL_RUN = subprocess.run
+# Of a refusal. Not "nothing was changed": the preparation may have deleted apt's files and old kernels for room.
+UNTOUCHED = "no CaramOS package was changed"
+# CaramOS runs in Vietnamese (/etc/default/locale). LC_ALL is set to nothing, for a test run in another language.
+LANGUAGE = {"LANG": "vi_VN.UTF-8", "LC_ALL": "", "LANGUAGE": "vi_VN:vi"}
+# What the commands say then (dpkg.mo, apt.mo and libc.mo of Ubuntu 24.04).
+VIETNAMESE = ((r"local diversion of (\S+) to (\S+)", r"\1 bị làm trệch nội bộ tới \2"),
+              (r"diversion of (\S+) to (\S+) by (\S+)", r"\1 bị làm trệch tới \2 bởi \3"),
+              (r"  Installed: ", "  Đã cài đặt: "), (r"  Candidate: ", "  Ứng cử: "),
+              (r"No space left on device", "Không có đủ chỗ trống trên thiết bị"),
+              (r"Disk quota exceeded", "Vượt quá hạn ngạch đĩa"))
+
+
+def in_english(environment: dict[str, str] | None) -> bool:
+    """gettext reads LANGUAGE under every locale but "C"; C.UTF-8 is not "C"."""
+
+    environment = os.environ if environment is None else environment
+    locale = next((environment[name] for name in ("LC_ALL", "LC_MESSAGES", "LANG") if environment.get(name)), "C")
+    return locale == "C" or (locale == "C.UTF-8" and not environment.get("LANGUAGE"))
 
 
 @functools.lru_cache(maxsize=None)
@@ -127,6 +154,7 @@ class Computer:
         self.sessions: list[str] | None = []
         self.busy = lambda: False
         self.online = True
+        self.ppa_answers = True
         self.shortages: list[diskspace.Shortage] = []
         self.boot_read_only = False
         self.dpkg_cannot_tell = False
@@ -134,12 +162,14 @@ class Computer:
         self.diversions = ""
         self.breaks: list[str] = []         # points at which dpkg fails, each once
         self.fails: dict[str, tuple[int, str]] = {}    # the first word of a command -> its exit code and stderr
+        self.configured = ""    # apt.CONFIGURED_ENV: "1" when `dpkg --configure -a` has run in this check already
         self.at_start = False
         self.runs = 0           # of the runner, from automatic()
         self.dead = False
         self.cut: int | None = None
         self.points: list[str] = []
         self.commands: list[list[str]] = []
+        self.environments: list[dict[str, str] | None] = []     # of each command
         self.calls: list[str] = []
         self.logged: list[str] = []
         self.output = ""
@@ -230,6 +260,7 @@ class Computer:
         if self.dead:
             raise PowerCut
         self.commands.append(args)
+        self.environments.append(options.get("env"))
         changes = self.change(args)
         if changes:
             self.calls.append(changes)
@@ -238,6 +269,9 @@ class Computer:
             code, out, err = self.answer(args)
         except Exception as error:      # a fault of this fake, which the repair would take for one of dpkg
             raise NotAllowed(f"{args}: {error!r}") from error
+        if not in_english(options.get("env")):
+            for words, meaning in VIETNAMESE:
+                out, err = re.sub(words, meaning, out), re.sub(words, meaning, err)
         if changes:
             self.point(f"after {changes}")
         if code and options.get("check"):
@@ -272,13 +306,28 @@ class Computer:
             changed = CINNAMON in args and (self.root / APPLET).read_bytes() != CLEAN
             return 0, f"??5?????? . /{APPLET}\n" if changed else "", ""
         if args[:2] == ["dpkg", "--configure"]:
-            return self.finish(lambda: [self.configure(name) for name in DEPENDS
-                                        if name in self.dpkg and self.dpkg[name][0][1] in "UF"])
+            def configure() -> None:
+                failed = []
+                for name in (*DEPENDS, CINNAMON):
+                    if name in self.dpkg and self.dpkg[name][0][1:] in ("U ", "F "):
+                        try:
+                            self.configure(name)
+                        except DpkgFailed as error:     # dpkg goes on with the others
+                            failed.append(str(error))
+                self.run_triggers()
+                if failed:
+                    raise DpkgFailed("; ".join(failed))
+
+            return self.finish(configure)
         if args[:2] == ["dpkg-divert", "--list"]:
             return 0, self.diversions, ""
         if args[:2] == ["apt-cache", "policy"]:
-            return 0, "".join(f"{name}:\n  Installed: (none)\n  Candidate: {self.offered[name]}\n"
-                              for name in args[2:] if name in self.offered), ""
+            # What no source offers any more has its own installed version as the candidate.
+            known = {**{name: version for name, (_status, version) in self.dpkg.items()}, **self.offered}
+            return 0, "".join(f"{name}:\n  Installed: (none)\n  Candidate: {known[name]}\n"
+                              for name in args[2:] if name in known), ""
+        if args[:2] == ["apt-cache", "show"]:
+            return 0, "\n".join(self.record(spec) for spec in args[2:]), ""
         if args[0] == "apt-mark":
             if args[1] == "manual":
                 self.manual.update(args[2:])
@@ -292,6 +341,19 @@ class Computer:
         if args[0] == "apt-get":
             return self.apt_get(args, named)
         raise NotAllowed(f"unexpected command {args}")
+
+    def record(self, spec: str) -> str:
+        """apt-cache show of name=version: nothing for a version that no source offers. The pictures are in two sources
+        at the same version, packed at two times. An old source names no SHA-256."""
+
+        name, _, version = spec.partition("=")
+        if self.offered.get(name) != version:
+            return ""
+        if name == OLD_SOURCE:
+            return f"Package: {name}\nVersion: {version}\nArchitecture: all\nMD5sum: {'0' * 32}\n"
+        text = f"Package: {name}\nVersion: {version}\nArchitecture: all\nSHA256: %s\nDescription: x\n more\n"
+        right = hashlib.sha256((self.ppa / apt.deb_file_name(name, version)).read_bytes()).hexdigest()
+        return "\n".join(text % checksum for checksum in ([right, "0" * 64] if name == ARTWORK else [right]))
 
     def states(self, args: list[str]) -> tuple[int, str, str]:
         form = next(arg for arg in args if arg.startswith("-f="))[3:]
@@ -342,12 +404,14 @@ class Computer:
     def broken(self, after: list[str] | tuple[str, ...] = ()) -> list[str]:
         """What apt-get check complains about; after: once these are installed."""
 
-        there = {name for name, (status, _version) in self.dpkg.items() if status[1] in "iUF" and status[2] != "R"}
+        there = {name for name, (status, _version) in self.dpkg.items() if status[1] in "iUFt" and status[2] != "R"}
         there.update(after)
         return [name for name in DEPENDS if name in self.dpkg
                 and (name not in there or not set(DEPENDS[name]) <= there)]
 
     def apt_get(self, args: list[str], named: list[str]) -> tuple[int, str, str]:
+        if self.dpkg[CINNAMON][0] == "iHR" and CINNAMON not in self.offered and "clean" not in args:
+            return 100, "", f"E: The package {CINNAMON} needs to be reinstalled, but I can't find an archive for it.\n"
         if "check" in args:
             broken = self.broken()
             return (100 if broken else 0), "".join(f" {name} : Depends: something\n" for name in broken), ""
@@ -372,8 +436,9 @@ class Computer:
         else:
             # What dpkg left half-installed goes in with everything that apt does.
             half = [name for name in DEPENDS if self.dpkg.get(name, "ii ")[0][2:] == "R"]
+            # What waits for its trigger ("it") is installed for apt: it has nothing to do there.
             wanted = [name for name in self.with_depends(self.broken() if "--fix-broken" in args else [*specs, *half])
-                      if not self.whole(name)]
+                      if not self.whole(name) and self.dpkg.get(name) != ("it ", self.offered[name])]
             if self.broken(after=wanted):
                 return 100, "", "E: Unmet dependencies. Try 'apt --fix-broken install'\n"
         debs = {name: apt.deb_file_name(name, self.offered[name]) for name in wanted}
@@ -388,7 +453,7 @@ class Computer:
                 f"SHA256:{hashlib.sha256((self.ppa / deb).read_bytes()).hexdigest()}\n" for deb in debs.values()), ""
         for deb in debs.values():
             if not (self.archives / deb).exists():
-                if "--no-download" in args or not self.online:
+                if "--no-download" in args or not (self.online and self.ppa_answers):
                     return 100, "", f"E: Failed to fetch {deb}\n"
                 self.point(f"downloads {deb}")
                 shutil.copyfile(self.ppa / deb, self.archives / deb)
@@ -402,6 +467,7 @@ class Computer:
                 self.unpack(name)
             for name in wanted:
                 self.configure(name)
+            self.run_triggers()
 
         return self.finish(put_in)
 
@@ -419,9 +485,28 @@ class Computer:
             self.breaks.remove(name)
             raise DpkgFailed(name)
 
+    def run_triggers(self) -> None:
+        """The packages that wait for their trigger: their script runs (it applies CaramOS's patches again)."""
+
+        for name in DEPENDS:
+            if self.dpkg.get(name, "ii ")[0] == "it ":
+                self.point(f"trigger of {name}")
+                self.dpkg[name] = ("iF ", self.offered[name])
+                self.dpkg_point(f"in the trigger of {name}")
+                self.dpkg[name] = ("ii ", self.offered[name])
+
     def unpack(self, name: str) -> None:
         self.dpkg_point(f"unpack {name}")
+        before = self.dpkg.get(name)
         self.dpkg[name] = ("iHR", self.offered[name])
+        if name == CINNAMON and self.dpkg.get(SETTINGS, "  ")[0] == "ii ":
+            # Its trigger on the file that it patches (interest-noawait <file>), with the first byte of the file.
+            self.dpkg[SETTINGS] = ("it ", self.dpkg[SETTINGS][1])
+        if f"no room for {name}" in self.breaks:
+            # A write that fails: dpkg puts the package back as it was, and what has woken up stays awake.
+            self.breaks.remove(f"no room for {name}")
+            self.dpkg[name] = before
+            raise DpkgFailed("failed to write (No space left on device)")
         self.dpkg_point(f"in the unpack of {name}")
         if name == COMMON:
             # The adoption (lib/adopt.sh): the input method's files are set aside before the unpack.
@@ -436,7 +521,8 @@ class Computer:
         self.dpkg[name] = ("iU ", self.offered[name])
 
     def configure(self, name: str) -> None:
-        if not all(self.whole(other) for other in DEPENDS.get(name, ())):
+        if not all(self.whole(other) or self.dpkg.get(other) == ("it ", self.offered[other])
+                   for other in DEPENDS.get(name, ())):
             raise DpkgFailed(f"{name}: dependency problems")
         self.dpkg_point(f"configure {name}")
         self.dpkg[name] = ("iF ", self.offered[name])
@@ -518,7 +604,7 @@ class Computer:
     def here(self, at_start: bool = False):
         """Everything of caramos-ota sees this computer; at_start: during the update of a start."""
 
-        environment = {"CARAMOS_OTA_DESKTOP": "cinnamon", apt.CONFIGURED_ENV: "",
+        environment = {**LANGUAGE, "CARAMOS_OTA_DESKTOP": "cinnamon", apt.CONFIGURED_ENV: self.configured,
                        runner.DEADLINE_ENV: str(int(time.time()) + 900) if at_start else ""}
         output = io.StringIO()
         self.at_start = at_start
@@ -541,6 +627,7 @@ class Computer:
         """caramos-ota-update to TARGET: its exit code. manual: "Cập nhật ngay" of a person."""
 
         self.commands.clear()
+        self.environments.clear()
         self.calls.clear()
         self.logged.clear()
         self.points.clear()
@@ -669,7 +756,8 @@ class StepTestCase(unittest.TestCase):
         make_deb(cls.ppa, COMMON, VERSION, {f"{adoption}/known-checksums.tsv": table(**{f"/{APPLET}": CLEAN})})
         make_deb(cls.ppa, SETTINGS, VERSION, {
             f"{patches}/{SETTINGS}/manifest": manifest(("lunar", f"/{APPLET}", CINNAMON))})
-        for name, version in ((ARTWORK, "0.1"), (BRANDING, VERSION), (META, VERSION), (CINNAMON, CINNAMON_VERSION)):
+        for name, version in ((ARTWORK, "0.1"), (BRANDING, VERSION), (META, VERSION), (CINNAMON, CINNAMON_VERSION),
+                              (CINNAMON, CINNAMON_NEXT)):
             make_deb(cls.ppa, name, version)
 
     def setUp(self) -> None:
@@ -807,6 +895,19 @@ class WholeRunTests(StepTestCase):
                 self.assertIn("apt-mark manual", calls)
                 self.assertIn("leftovers.remove", calls)
                 self.assertIn("handover-done", calls)
+
+    def test_a_set_of_two_versions_is_not_whole(self) -> None:
+        """A set that was cut between two of its versions, each package configured: one of them is still the old one."""
+
+        for name in (COMMON, BRANDING, SETTINGS, META):
+            for at_start in (True, False):
+                with self.subTest(name=name, at_start=at_start):
+                    computer = self.installed_not_marked()
+                    computer.dpkg[name] = ("ii ", "1.7.0.1-0caramos1")
+                    with computer.here():
+                        self.assertFalse(handover_step._is_whole("cinnamon"))
+                    self.assertEqual(EXIT_OK, computer.update(at_start=at_start), computer.output)
+                    self.assert_done(computer)
 
     def test_a_locked_package_is_whole(self) -> None:
         computer = self.installed_not_marked()
@@ -1171,7 +1272,7 @@ class ErrorTests(StepTestCase):
                     transaction = computer.transaction()
                     self.assertEqual(("failed", STEP), (transaction["status"], transaction["current_migration"]))
                     self.assertIn(name, transaction["message"])
-                    self.assertIn("nothing was changed", transaction["message"])
+                    self.assertIn(UNTOUCHED, transaction["message"])
                     self.assert_untouched(computer, before)
 
     def test_an_error_after_the_beginning_stops_the_plan(self) -> None:
@@ -1198,7 +1299,7 @@ class ErrorTests(StepTestCase):
                 self.assertEqual(EXIT_ERROR, computer.update(at_start=True), computer.output)
                 self.assertEqual([STEP], computer.ran())
                 self.assertEqual("failed", computer.transaction()["status"])
-                self.assertNotIn("nothing was changed", computer.output + computer.log()
+                self.assertNotIn(UNTOUCHED, computer.output + computer.log()
                                  + computer.transaction()["message"])
                 self.assertTrue(computer.begun)
                 self.assertFalse(computer.done)
@@ -1219,7 +1320,7 @@ class ErrorTests(StepTestCase):
         with mock.patch.object(own_apps, "refusal", return_value="it would remove cinnamon"):
             self.assertEqual(EXIT_ERROR, computer.update(at_start=True))
         self.assertIn("it would remove cinnamon", computer.transaction()["message"])
-        self.assertIn("nothing was changed", computer.transaction()["message"])
+        self.assertIn(UNTOUCHED, computer.transaction()["message"])
         self.assertFalse(computer.begun)
 
     def test_a_broken_module_is_a_refusal(self) -> None:
@@ -1230,7 +1331,7 @@ class ErrorTests(StepTestCase):
             del caramos_ota.handover_download
             self.assertEqual(EXIT_ERROR, computer.update(at_start=True))
         self.assertEqual([STEP, HOTFIX], computer.ran())
-        self.assertIn("nothing was changed", computer.transaction()["message"])
+        self.assertIn(UNTOUCHED, computer.transaction()["message"])
 
     def test_no_step_of_that_release(self) -> None:
         computer = self.computer()
@@ -1238,11 +1339,14 @@ class ErrorTests(StepTestCase):
             handover_step.run(MigrationContext(unattended=True), "1.7.0.9")
 
     def test_an_install_that_fails(self) -> None:
-        with self.subTest("repaired"):
-            computer = self.prepared()
-            computer.breaks = [f"in the configuration of {COMMON}"]
-            self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
-            self.assert_done(computer)
+        for configured in ("", "1"):
+            # "1": the repair at the beginning of this check ran `dpkg --configure -a`, for another package.
+            with self.subTest("repaired", configured=configured):
+                computer = self.prepared()
+                computer.configured = configured
+                computer.breaks = [f"in the configuration of {COMMON}"]
+                self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
+                self.assert_done(computer)
         for name, breaks in (
                 ("in the unpack", [f"unpack {BRANDING}"] * 3),
                 ("half unpacked", [f"in the unpack of {BRANDING}"] * 3),
@@ -1265,6 +1369,26 @@ class ErrorTests(StepTestCase):
                     if at_start:
                         self.assertEqual(EXIT_OK, computer.next_start(), computer.output)
                         self.assert_done(computer)
+
+    def test_dpkg_runs_once_in_a_repair(self) -> None:
+        """Its script of every unconfigured package runs again: a driver that builds for minutes among them."""
+
+        for configured in ("", "1"):
+            with self.subTest(configured=configured):
+                computer = self.installed_not_marked()
+                computer.dpkg[COMMON] = ("iF ", VERSION)
+                computer.configured = configured
+                with computer.here(at_start=True):
+                    computer.commands.clear()
+                    computer.breaks = [f"in the configuration of {COMMON}"] * 9
+                    handover_step._repair(True)
+                self.assertEqual(1, len(computer.real("dpkg", "--configure")))
+                # And not at all while another program is at work: its packages are not left behind, they are on the way.
+                computer.busy = lambda: True
+                with computer.here(at_start=True):
+                    computer.commands.clear()
+                    handover_step._repair(True)
+                self.assertEqual([], computer.real("dpkg", "--configure"))
 
     def test_apt_fails_but_the_packages_are_whole(self) -> None:
         """apt-get ends with 100 as soon as any package of the computer is left unconfigured, somebody's driver too."""
@@ -1331,7 +1455,8 @@ class ErrorTests(StepTestCase):
 
     def test_a_damaged_download_in_the_repair(self) -> None:
         """The repair never deletes a .deb that dpkg cannot read, and apt keeps it for its size: after a repair that did
-        not work apt's folder is emptied once, in the daytime and with a network, or every check would fail alike."""
+        not work, in the daytime and with a network, each file that is another than apt's lists say goes, or every check
+        would fail alike."""
 
         def cut(damaged: str, without: str) -> Computer:
             """The handover was cut: everything is unpacked but one package, or Cinnamon's in its reinstall."""
@@ -1349,14 +1474,18 @@ class ErrorTests(StepTestCase):
                     computer.dpkg[CINNAMON] = ("iHR", CINNAMON_VERSION)
             return computer
 
-        def cleaned(computer: Computer) -> int:
-            return len(computer.real("clean"))
+        def downloaded(computer: Computer) -> list[str]:
+            return [point.split()[1] for point in computer.points if point.startswith("downloads")]
 
-        for damaged, without in ((BRANDING, BRANDING), (CINNAMON, "")):
-            with self.subTest(damaged=damaged, how="a check"):
+        # Without what prepare() noted, only apt's lists know the checksum.
+        for damaged, without, notes in ((BRANDING, BRANDING, True), (CINNAMON, "", True), (CINNAMON, "", False)):
+            with self.subTest(damaged=damaged, notes=notes, how="a check"):
                 computer = cut(damaged, without)
+                if not notes:
+                    (computer.state / "handover.json").unlink()
                 self.assertEqual(EXIT_OK, computer.update(), computer.output + computer.log())
-                self.assertEqual(1, cleaned(computer))
+                # Only the damaged one is fetched again: the others are what a start without a network has.
+                self.assertEqual([apt.deb_file_name(damaged, computer.offered[damaged])], downloaded(computer))
                 # And the repair runs again, with fresh files.
                 self.assertEqual(2 if without else 0, len(computer.real("--fix-broken")), computer.log())
                 self.assert_done(computer)
@@ -1365,12 +1494,42 @@ class ErrorTests(StepTestCase):
                 computer = cut(BRANDING, BRANDING)
                 computer.online = how != "no network"
                 computer.busy = lambda: how == "apt works"
-                self.assertEqual(EXIT_PENDING, computer.update(at_start=how == "at a start"), computer.output)
-                self.assertEqual(0, cleaned(computer))
+                with mock.patch.object(handover_step, "_forget_damaged_files",
+                                       wraps=handover_step._forget_damaged_files) as forget:
+                    self.assertEqual(EXIT_PENDING, computer.update(at_start=how == "at a start"), computer.output)
+                self.assertEqual(how != "at a start", forget.called)
+                self.assertEqual([], computer.real("show") if how != "at a start" else [])
+                self.assertEqual([], computer.real("clean"))
                 self.assertTrue(computer.begun)
                 computer.online, computer.busy = True, lambda: False
                 self.assertEqual(EXIT_OK, computer.update(), computer.output)
                 self.assert_done(computer)
+
+    def test_a_repair_that_fails_deletes_no_good_file(self) -> None:
+        """A script fails for a reason that passes, there is a network, and the PPA does not answer: what is downloaded
+        stays, so the next start finishes the handover without a network."""
+
+        computer = self.prepared()
+        computer.offered[OLD_SOURCE] = "1.0"
+        for name in ("somebodys-own_1.0_all.deb", "not the name that apt gives a file.deb", f"{OLD_SOURCE}_1.0_all.deb"):
+            # No source offers it, or not with a checksum: nobody can say what has to be in it.
+            (computer.archives / name).write_bytes(b"a package that somebody downloaded")
+        with computer.here():
+            handover.begin(RELEASE, asked=[f"{META}={VERSION}"], reinstall=[f"{CINNAMON}={CINNAMON_VERSION}"],
+                           without_meta=False)
+            for name in (ARTWORK, COMMON):
+                computer.unpack(name)
+        computer.dpkg[BRANDING] = ("iHR", VERSION)
+        there = sorted(path.name for path in computer.archives.iterdir())
+        self.assertEqual(9, len(there))
+        for _check in range(3):
+            computer.breaks, computer.ppa_answers = [f"in the unpack of {BRANDING}"] * 9, False
+            self.assertEqual(EXIT_ERROR, computer.update(), computer.output)
+            self.assertEqual(there, sorted(path.name for path in computer.archives.iterdir()))
+            self.assertTrue(computer.real("show"), "their checksums were compared")
+        computer.breaks = []
+        self.assertEqual(EXIT_OK, computer.next_start(), computer.output)
+        self.assert_done(computer)
 
     def test_a_reinstall_that_fails_is_one_line(self) -> None:
         computer = self.prepared()
@@ -1404,6 +1563,242 @@ class ErrorTests(StepTestCase):
         self.assertEqual(EXIT_PENDING, computer.update(at_start=True), computer.output)
         self.assertEqual("disk", computer.transaction()["pending"][0]["reason"])
         self.assertRegex(computer.transaction()["pending"][0]["detail"], r"^/\S* 50$")
+
+
+class ReinstallTests(StepTestCase):
+    """A reinstall of Cinnamon's package that does not end well leaves more behind than its own files. How dpkg and apt
+    answer here was measured with the real ones on Ubuntu 24.04, with two small packages."""
+
+    def assert_not_done(self, computer: Computer, code: int, reason: str = "") -> None:
+        self.assertEqual(code, computer.update(at_start=computer.at_start), computer.output + computer.log())
+        transaction = computer.transaction()
+        if code == EXIT_PENDING:
+            self.assertEqual([(STEP, reason)], [(item["id"], item["reason"]) for item in transaction["pending"]])
+        else:
+            self.assertIn(reason, transaction["message"])
+        self.assertFalse(computer.done, "no marker while a package is unfinished")
+        self.assertFalse(computer.exists(accounts_file.ACCOUNTS))
+        self.assertTrue(computer.begun)
+        self.assertEqual([STEP], computer.ran(), "what comes after the step waits for its end")
+        # One try and no more: a start goes on to the login screen. dpkg runs at most once in the repair at the beginning,
+        # after the install and after the reinstall.
+        self.assertLessEqual(len(computer.installs()), 2)
+        self.assertLessEqual(len(computer.real("dpkg", "--configure")), 3)
+
+    def half_installed(self, *, notes: bool = True) -> Computer:
+        """Cut in the unpack of Cinnamon's package, and its file has gone from apt's folder."""
+
+        computer = self.prepared()
+        computer.migration(HOTFIX)
+        computer.breaks = [f"in the unpack of {CINNAMON}"]
+        computer.at_start = True
+        # The file is there, so the next start can do it: this is an error, which counts as a try.
+        self.assert_not_done(computer, EXIT_ERROR, f"{CINNAMON} iHR")
+        self.assertTrue(computer.exists(OLD_PANEL))
+        self.file(computer).unlink()
+        if not notes:
+            (computer.state / "handover.json").unlink()
+        return computer
+
+    def file(self, computer: Computer) -> Path:
+        return computer.archives / apt.deb_file_name(CINNAMON, CINNAMON_VERSION)
+
+    def test_a_reinstall_without_room(self) -> None:
+        """dpkg puts Cinnamon's package back, and caramos-settings-cinnamon waits for its trigger. apt-get, with
+        --fix-broken too, has nothing to do for that one: only `dpkg --configure -a` finishes it, also when it has run
+        in this check before. Without it the old defaults stayed for good, and they beat the package's."""
+
+        for at_start in (True, False):
+            for configured in ("", "1"):
+                with self.subTest(at_start=at_start, configured=configured):
+                    computer = self.prepared()
+                    computer.configured = configured
+                    computer.breaks = [f"no room for {CINNAMON}"]
+                    self.assertEqual(EXIT_OK, computer.update(at_start=at_start), computer.output)
+                    self.assertEqual([], computer.breaks)
+                    self.assert_done(computer, reinstalled=False)
+                    self.assertEqual(1, len(computer.real("dpkg", "--configure")))
+
+    def test_our_package_cannot_be_finished_now(self) -> None:
+        full = [diskspace.Shortage("/", 300 * diskspace.MIB, 0)]
+        for at_start in (True, False):
+            for shortages, code, reason in (([], EXIT_ERROR, f"{SETTINGS} iF"), (full, EXIT_PENDING, "disk")):
+                with self.subTest(at_start=at_start, reason=reason):
+                    computer = self.prepared()
+                    computer.migration(HOTFIX)
+                    computer.at_start = at_start
+                    computer.breaks = [f"no room for {CINNAMON}", f"in the trigger of {SETTINGS}"]
+                    self.fill_up(computer, shortages)
+                    self.assert_not_done(computer, code, reason)
+                    self.assertTrue(computer.exists(OLD_PANEL))
+                    computer.shortages = []
+                    self.assertEqual(EXIT_OK, computer.next_start(), computer.output)
+                    self.assert_done(computer)
+                    self.assertEqual([STEP, HOTFIX], computer.ran())
+
+    @staticmethod
+    def fill_up(computer: Computer, shortages: list[diskspace.Shortage]) -> None:
+        """The drive is full from the reinstall on."""
+
+        real = computer.unpack
+
+        def unpack(name: str) -> None:
+            if name == CINNAMON:
+                computer.shortages = list(shortages)
+                computer.unpack = real
+            real(name)
+
+        computer.unpack = unpack
+
+    def test_our_package_waits_since_the_last_run(self) -> None:
+        """It was left at "it" by a run that was cut, or by somebody's apt, and this check has run dpkg already."""
+
+        for at_start in (True, False):
+            with self.subTest(at_start=at_start):
+                computer = self.installed_not_marked()
+                computer.dpkg[SETTINGS] = ("it ", VERSION)
+                computer.configured = "1"
+                self.assertEqual(EXIT_OK, computer.update(at_start=at_start), computer.output)
+                self.assert_done(computer)
+                self.assertEqual(1, len(computer.real("dpkg", "--configure")))
+                self.assertEqual([], [args for args in computer.installs() if "--reinstall" not in args])
+
+    def test_half_installed_and_its_file_is_gone(self) -> None:
+        """No start can finish it, and none may take long over it; the next check has a network."""
+
+        for notes in (True, False):
+            for how in ({}, {"manual": True}):
+                with self.subTest(notes=notes, how=how):
+                    computer = self.half_installed(notes=notes)
+                    for _start in range(4):
+                        computer.power_on()
+                        computer.at_start = True
+                        self.assert_not_done(computer, EXIT_PENDING, "not-downloaded")
+                        self.assertIn(CINNAMON, computer.transaction()["pending"][0]["detail"])
+                        self.assertLessEqual(len(computer.installs()), 1)
+                        # dpkg has nothing to do for a package that has to be installed again.
+                        self.assertEqual([], computer.real("dpkg", "--configure"))
+                    computer.online = True
+                    computer.sessions = ["lan"] if how else []
+                    self.assertEqual(EXIT_OK, computer.update(**how), computer.output)
+                    self.assert_done(computer)
+
+    def test_our_package_waits_for_the_half_installed_one(self) -> None:
+        """dpkg runs no trigger of a package while one that it depends on is half-installed. What is missing is the
+        file, which the next check brings: not an error of our package."""
+
+        computer = self.half_installed()
+        computer.dpkg[SETTINGS] = ("it ", VERSION)
+        real = computer.run_triggers
+
+        def run_triggers() -> None:
+            if computer.dpkg[CINNAMON][0] == "iHR":
+                raise DpkgFailed(f"{SETTINGS}: dependency problems prevent processing triggers")
+            real()
+
+        computer.run_triggers = run_triggers
+        for _start in range(2):
+            computer.power_on()
+            computer.at_start = True
+            self.assert_not_done(computer, EXIT_PENDING, "not-downloaded")
+        computer.online = True
+        self.assertEqual(EXIT_OK, computer.update(), computer.output)
+        self.assert_done(computer)
+
+    def test_half_installed_and_a_desktop_is_open_at_every_check(self) -> None:
+        """The check only prepares then (Task 3), so the preparation has to fetch that file again: else no start ever
+        has it."""
+
+        for applet in (EDITED, CLEAN):      # the cut came before or after this file
+            with self.subTest(applet=applet):
+                computer = self.half_installed()
+                computer.write(APPLET, applet)
+                computer.sessions = ["lan"]
+                self.assertEqual(handover_download.Readiness(True), computer.prepare(), computer.log())
+                self.assertTrue(self.file(computer).exists())
+                self.assertEqual(EXIT_OK, computer.next_start(), computer.output + computer.log())
+                self.assert_done(computer)
+
+    def test_half_installed_and_that_version_is_not_offered_any_more(self) -> None:
+        """apt installs no version that its lists do not name: the one that they offer goes in."""
+
+        computer = self.half_installed()
+        computer.offered[CINNAMON] = CINNAMON_NEXT
+        computer.at_start = True
+        self.assert_not_done(computer, EXIT_PENDING, "not-downloaded")
+        self.assertEqual(EXIT_OK, computer.update(), computer.output)
+        self.assertEqual(("ii ", CINNAMON_NEXT), computer.dpkg[CINNAMON])
+        self.assertTrue(computer.done)
+        self.assertEqual([], [path for path in OLD if computer.exists(path)])
+
+    def test_half_installed_and_a_newer_version_is_offered_too(self) -> None:
+        """Two sources, as Ubuntu's noble and noble-updates: a start finishes it with the version whose file it has."""
+
+        computer = self.half_installed()
+        shutil.copyfile(self.ppa / self.file(computer).name, self.file(computer))
+        real = handover_download._candidates
+        with mock.patch.object(handover_download, "_candidates", lambda names: {
+                **real(names), **({CINNAMON: CINNAMON_NEXT} if CINNAMON in names else {})}):
+            self.assertEqual(EXIT_OK, computer.next_start(), computer.output)
+        self.assert_done(computer)
+
+    def test_half_installed_and_nothing_is_offered(self) -> None:
+        """apt refuses everything now ("needs to be reinstalled, but I can't find an archive for it")."""
+
+        computer = self.half_installed()
+        del computer.offered[CINNAMON]
+        for _check in range(3):
+            computer.at_start = False
+            self.assert_not_done(computer, EXIT_PENDING, "not-downloaded")
+        computer.offered[CINNAMON] = CINNAMON_VERSION
+        self.assertEqual(EXIT_OK, computer.update(), computer.output)
+        self.assert_done(computer)
+
+    def test_its_own_script_fails(self) -> None:
+        """Everything was there, and dpkg says no: an error that is told, and no marker."""
+
+        for at_start in (True, False):
+            with self.subTest(at_start=at_start):
+                computer = self.prepared()
+                computer.migration(HOTFIX)
+                computer.at_start = at_start
+                for _run in range(2):
+                    computer.breaks = [f"in the configuration of {CINNAMON}"] * 9
+                    self.assert_not_done(computer, EXIT_ERROR, f"{CINNAMON} iF")
+                computer.breaks = []
+                self.assertEqual(EXIT_OK, computer.next_start(), computer.output)
+                self.assert_done(computer)
+
+    def test_another_program_works_after_the_reinstall(self) -> None:
+        for at_start in (True, False):
+            with self.subTest(at_start=at_start):
+                computer = self.prepared()
+                computer.migration(HOTFIX)
+                computer.at_start = at_start
+                computer.breaks = [f"no room for {CINNAMON}"]
+                computer.busy = lambda computer=computer: computer.dpkg.get(SETTINGS, ("", ""))[0] == "it "
+                self.assert_not_done(computer, EXIT_PENDING, "apt-busy")
+                self.assertEqual([], computer.real("dpkg", "--configure"))
+                self.assertEqual(EXIT_OK, computer.next_start(), computer.output)
+                self.assert_done(computer)
+
+
+class LanguageTests(StepTestCase):
+    def test_commands_whose_words_are_read_answer_in_english(self) -> None:
+        """CaramOS runs in Vietnamese, and LANGUAGE counts under LC_ALL=C.UTF-8 as well."""
+
+        computer = self.prepared()
+        computer.diversions = f"local diversion of /usr/share/other to /{OLD_ENTRY}\n"
+        self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
+        seen = set()
+        for args, environment in zip(computer.commands, computer.environments, strict=True):
+            if args[:2] in (["apt-mark", "manual"], ["dpkg-divert", "--list"], ["dconf", "update"]):
+                seen.add(args[0])
+                with self.subTest(command=args[0]):
+                    self.assertEqual("C.UTF-8", (environment or {}).get("LC_ALL"))
+                    self.assertNotIn("LANGUAGE", environment or {"LANGUAGE": "of the computer"})
+                    self.assertEqual(os.environ["PATH"], (environment or {}).get("PATH"))
+        self.assertEqual({"apt-mark", "dpkg-divert", "dconf"}, seen)
 
 
 class RecordTests(StepTestCase):
@@ -1557,7 +1952,7 @@ class RecordTests(StepTestCase):
         computer = self.prepared()
         with mock.patch.object(handover, "replace_file", side_effect=OSError(errno.EROFS, "Read-only file system")):
             self.assertEqual(EXIT_ERROR, computer.update(at_start=True), computer.output)
-        self.assertIn("nothing was changed", computer.transaction()["message"])
+        self.assertIn(UNTOUCHED, computer.transaction()["message"])
         self.assertEqual([], computer.installs())
 
 
@@ -1596,6 +1991,24 @@ class ClockTests(StepTestCase):
         self.assertTrue(before <= at.timestamp() <= time.time())
         self.assertAlmostEqual(at.timestamp(), mtime, places=2)
         self.assertFalse([line for line in computer.logged if "clock" in line])
+
+    def test_a_clock_that_once_ran_ahead(self) -> None:
+        """A migration of that day is dated years from now. As the date of the handover it would make every new account
+        of a directory server an old one until then."""
+
+        ahead = (datetime.now().astimezone() + timedelta(days=9000)).isoformat()
+        computer = self.prepared()
+        self.ledger(computer, "2026-10-01T08:00:00+07:00", ahead)
+        before = time.time()
+        self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
+        self.assertTrue(before <= self.marker(computer)[0].timestamp() <= time.time())
+        self.assertFalse([line for line in computer.logged if "clock" in line])
+        # And the clock runs behind today: the newest of the others counts.
+        newest = datetime.now().astimezone() + timedelta(days=400)
+        computer = self.prepared()
+        self.ledger(computer, ahead, newest.isoformat())
+        self.assertEqual(EXIT_OK, computer.update(at_start=True), computer.output)
+        self.assertEqual(newest, self.marker(computer)[0])
 
     def test_a_file_too_large_for_the_logins(self) -> None:
         computer = self.prepared()

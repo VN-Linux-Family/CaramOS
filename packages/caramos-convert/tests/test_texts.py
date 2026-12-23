@@ -16,7 +16,8 @@ from caramos_convert import texts  # noqa: E402
 # The plan's table of every code (Task 3), by kind. The refusals bring their words from support.sh.
 CODES = {
     "problem": ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk",
-                "solver", "mint-target", "mint-mirror", "foreign-source", "battery", "metered", "home", "home-unseen"),
+                "solver", "mint-target", "mint-mirror", "file-system", "foreign-source", "battery", "metered", "home",
+                "home-unseen"),
     "result": ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal", "rehearsal"),
     "refusal": ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate",
                 "edition"),
@@ -26,7 +27,7 @@ DETAILS = {
     "dpkg-broken": "libfoo bar", "held": "firefox", "removes": "mint-meta-cinnamon", "no-meta": "mint-meta-xfce",
     "source-line": "/etc/apt/sources.list:7", "source": "https://ppa.launchpadcontent.net/x/y/ubuntu",
     "foreign-source": "https://example.org/apt", "disk": "/var 3000000000 1200000000", "solver": "E: broken\nmore",
-    "battery": "37", "home": "lan:locked:/home/lan/.config/dconf/user minh:no-room:", "home-unseen": "lan minh",
+    "file-system": "/boot vfat", "battery": "37", "home": "lan:locked:/home/lan/.config/dconf/user minh:no-room:", "home-unseen": "lan minh",
 }
 # The same codes with another kind of detail.
 VARIANTS = (("offline", "clock"), ("dpkg-broken", "dpkg"),
@@ -211,6 +212,14 @@ class CodeTests(unittest.TestCase):
         self.assertEqual(texts.problem("vi", "dpkg-broken", "a b")[1],
                          "sudo dpkg --configure -a && sudo apt --fix-broken install")
 
+    def test_a_file_system_that_cannot_be_copied(self) -> None:
+        """It names the folder and its kind, and says that the computer is as it was."""
+        self.assertEqual(texts.problem("vi", "file-system", "/boot vfat"), (
+            "Thư mục {0} đang nằm trên phân vùng {1}, CaramOS chưa chuyển được máy như vậy. Máy vẫn nguyên như cũ, chưa có "
+            "gì bị đổi. Bạn chuyển {0} sang phân vùng ext4 rồi bấm Kiểm tra lại.".format("/boot", "vfat"), ""))
+        for words in ("/boot", "vfat", "Nothing has been changed"):
+            self.assertIn(words, texts.problem("en", "file-system", "/boot vfat")[0])
+
     def test_details_of_another_kind(self) -> None:
         """What Task 2's checks send beside names: `clock`, the word `dpkg`, and dpkg's own words."""
         clock, command = texts.problem("vi", "offline", "clock")
@@ -234,7 +243,7 @@ class CodeTests(unittest.TestCase):
 
     def test_a_terminal_has_no_buttons(self) -> None:
         for code, detail in (("offline", ""), ("source", "https://x"), ("disk", "/ 2 1"), ("dpkg-broken", "a"),
-                             ("source-line", "/a:1")):
+                             ("source-line", "/a:1"), ("file-system", "/boot vfat")):
             with self.subTest(code=code):
                 self.assertIn("bấm Kiểm tra lại", texts.problem("vi", code, detail)[0])
                 sentence = texts.problem("vi", code, detail, terminal=True)[0]

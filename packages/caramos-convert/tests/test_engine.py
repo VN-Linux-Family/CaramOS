@@ -15,6 +15,7 @@ import tempfile
 import time
 import unittest
 import unittest.mock
+from collections.abc import Callable
 from pathlib import Path
 
 import cuts
@@ -547,6 +548,26 @@ class WorkTests(EngineCase):
         with unittest.mock.patch.object(engine.install, "begin", begin):
             self.assertEqual(computer.run(), 0)
         self.assertTrue(seen.exists())
+
+    def test_begin_has_dpkgs_lock(self) -> None:
+        """Nobody installs anything between the comparison with the rehearsal and the journal. After that apt and dpkg of
+        the stages take the lock for themselves."""
+        computer = self.computer()
+        lock = "import fcntl, sys\nfcntl.lockf(open(sys.argv[1], 'a'), fcntl.LOCK_EX | fcntl.LOCK_NB)"
+        ask = [sys.executable, "-c", lock, str(computer.root / locks.DPKG_LOCK)]
+        first, stage = engine.install.begin, engine.install.stage_caramos
+
+        def asked(name: str, then: Callable) -> Callable:
+            def step(*args: object) -> object:
+                (self.tmp / name).write_text(str(subprocess.run(ask, stderr=subprocess.DEVNULL, check=False).returncode))
+                return then(*args)
+
+            return step
+
+        with (unittest.mock.patch.object(engine.install, "begin", asked("begin", first)),
+              unittest.mock.patch.object(engine.install, "stage_caramos", asked("stage", stage))):
+            self.assertEqual(computer.run(), 0)
+        self.assertEqual([(self.tmp / name).read_text() for name in ("begin", "stage")], ["1", "0"])
 
     def test_lock_that_another_program_holds(self) -> None:
         """caramos-ota is at work after an earlier try. Nothing begins before it has ended."""

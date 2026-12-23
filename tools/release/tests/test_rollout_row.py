@@ -94,8 +94,10 @@ class Folder(unittest.TestCase):
 
 
 class HandoverRelease(Folder):
-    def test_1_7_0_makes_no_row(self):
-        self.assertIsNone(rollout_row.handover_release(TOP), "1.7.0 has no handover")
+    def test_the_step_of_this_tree_is_found(self):
+        """Not found, its release would go out without a row: open to every computer at once."""
+
+        self.assertRegex(rollout_row.handover_release(TOP) or "none", r"\A1\.7(\.[0-9]+){1,2}\Z")
 
     def test_where_the_migrations_are(self):
         """With another folder no release would ever be a handover, and nobody would notice."""

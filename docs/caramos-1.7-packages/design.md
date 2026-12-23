@@ -5,7 +5,7 @@ Date: 2026-12-19, updated 2026-12-22. Status: owner's answers of 19/12, 20/12 an
 **Scope (owner, 20/12):** release 1.7.0 covers Mint 22 (Ubuntu noble) only. Mint 27 (Ubuntu 26.04 "resolute"), the conversion of Mint 27 machines and the 1.x → 2.0 upgrade are CaramOS 2.0's, on the `caramos-2.0` branch (`docs/caramos-2.0/`).
 
 Research behind this document (kept next to it):
-- `research/inventory.md`: every CaramOS customisation today, 228 rows, classified.
+- `research/inventory.md`: every CaramOS customisation today, 229 rows, classified.
 - `research/distro-research.md`: how Mint, Ubuntu, Pop!_OS, Zorin and elementary do it, with evidence from package contents, source code and local dpkg tests.
 - The Mint 27 audit of every migration moved to the `caramos-2.0` branch.
 

@@ -271,6 +271,18 @@ Rules:
 - Do not edit legacy migrations unless a required migration-fix exists.
 - New migrations must use timestamp IDs and schema 2 manifests.
 
+### 4.4 The move to packages
+
+`20270105100000_hand_over_to_packages` installs the packages of `caramos-desktop` on a CaramOS 1.x computer. From then on
+they carry the configuration, and migrations that a package replaces no longer run there.
+
+- `caramos_ota/handover.py` decides whether the computer can move now, and names what it waits for.
+- `caramos_ota/handover_download.py` fetches the packages ahead of time, while there is a network.
+- `caramos_ota_update/handover_step.py` installs them, removes old files and writes the done marker.
+
+`HANDOVER_RELEASE` names the release whose rollout percentage applies. `MIGRATIONS.md` (in Vietnamese) says when that
+number changes.
+
 ---
 
 ## 5. Migration runner and ledger

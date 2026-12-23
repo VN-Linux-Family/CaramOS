@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import errno
 import functools
+import importlib
 import json
 import math
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -24,7 +26,9 @@ from unittest import mock
 from caramos_ota import apt, auto_update, diskspace, handover, own_apps, release_packages, rollout
 from caramos_ota.release_metadata import PRODUCT_VERSION
 from caramos_ota.rollout import Decision
-from caramos_ota_update.registry import discover_migrations, version_le
+from caramos_ota_update import accounts_file, desktop, handover_step, seed
+from caramos_ota_update.registry import NOBODY_LOGGED_IN, discover_migrations, version_le, version_lt
+from test_superseded import SEEDED_UP_TO
 
 MIB = diskspace.MIB
 RELEASE = "1.7.0.2"
@@ -288,15 +292,93 @@ class HandoverTestCase(unittest.TestCase):
         return Computer(folder, edition, **kwargs)
 
 
-class ReleaseTests(HandoverTestCase):
-    def test_no_handover_before_its_release(self) -> None:
-        # The migration reaches every computer at once with the release that carries it. That is 1.7.0.2 (design,
-        # H_handover): 1.7.0.1, the first patch after 1.7.0, hands nobody over. Task 14 adds the migration.
-        if version_le("1.7.0.2", PRODUCT_VERSION):
-            self.skipTest(f"PRODUCT_VERSION is {PRODUCT_VERSION}: Task 14 replaces this test")
-        steps = [item.migration_id for item in discover_migrations() if item.migration_id.endswith(handover.STEP)]
-        self.assertEqual([], steps)
+def number_problem(release: str, product: str) -> str:
+    """What is wrong with HANDOVER_RELEASE in a caramos-ota of the version `product`; "" when nothing is.
 
+    Below 1.7.0 the step is a draft that no release carries yet. From 1.7.0 on it goes out with the next release, to
+    every computer that the row of HANDOVER_RELEASE lets go: a number that is not out yet has no row, and a release
+    without a row is for everybody."""
+
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+){3}", release):
+        return f"HANDOVER_RELEASE {release} has not four parts: the handover goes out with a release of its own"
+    if version_le(release, "1.7.0"):
+        return f"HANDOVER_RELEASE {release} is not after 1.7.0, which hands nobody over"
+    if version_le("1.7.0", product) and version_lt(product, release):
+        return (f"HANDOVER_RELEASE {release} is above this caramos-ota ({product}): the step comes with the release "
+                "whose number it names (docs/release-process.md, step 3)")
+    return ""
+
+
+class StepOfThisReleaseTests(unittest.TestCase):
+    """The handover's migration in the real registry (plan 4b Task 14)."""
+
+    def setUp(self) -> None:
+        self.catalog = discover_migrations()
+        self.step, = [item for item in self.catalog if item.migration_id.endswith(handover.STEP)]
+
+    def test_the_number(self) -> None:
+        self.assertEqual("", number_problem(handover.release_of_step(self.step), PRODUCT_VERSION))
+        for release, product, right in (
+                ("1.7.0.1", "1.6.0", True), ("1.7.0.1", "1.6.0.1", True), ("1.7.0.1", "1.7.0", False),
+                ("1.7.0.1", "1.7.0.1", True), ("1.7.0.1", "1.7.0.2", True), ("1.7.0.3", "1.7.0.2", False),
+                ("1.7.0", "1.7.0", False), ("1.7.1", "1.7.1", False), ("1.6.0.2", "1.7.0.1", False),
+                ("1.7.0.1~test3", "1.7.0.1", False)):
+            with self.subTest(release=release, product=product):
+                self.assertEqual(right, not number_problem(release, product))
+
+    def test_a_release_with_the_step_is_connected(self) -> None:
+        """Without an address every decision is "go": the step would hand over every computer at once."""
+
+        self.assertTrue(rollout.URL, f"{self.step.migration_id} is in the registry and rollout.URL is empty")
+
+    def test_it_is_never_offered_on_packages(self) -> None:
+        """Neither on a system built from the packages (its ledger is seeded) nor once the handover is done."""
+
+        def seeded(root: Path) -> None:
+            seed.seed_ledger(root=root, product_version="1.7.0", by="caramos-settings-common",
+                             descriptors=[item for item in self.catalog if item is not self.step], now="2027-01-04")
+
+        def handed_over(root: Path) -> None:
+            accounts_file.write_done(root, release="1.7.0.1", now="2027-01-05T10:00:00+07:00")
+
+        for computer, offered in ((None, True), (seeded, False), (handed_over, False)):
+            with self.subTest(computer=getattr(computer, "__name__", "1.x")), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                if computer:
+                    computer(root)
+                with mock.patch.object(seed, "runs_on_packages",
+                                       functools.partial(seed.runs_on_packages, root=root)):
+                    for edition in ("cinnamon", "xfce"):
+                        self.assertEqual(offered, desktop.applies_here(self.step, edition))
+
+    def test_what_it_is(self) -> None:
+        """It comes after every migration of 1.7.0, for both editions, when nobody is logged in; it hands over with its
+        own number."""
+
+        self.assertEqual("caramos-settings-common", self.step.superseded_by)
+        self.assertEqual(((), ()), (tuple(self.step.desktops), tuple(self.step.if_installed)))
+        self.assertEqual(NOBODY_LOGGED_IN, self.step.unattended)
+        self.assertLess(SEEDED_UP_TO, self.step.migration_id)
+        module = importlib.import_module(f"caramos_ota_update.migrations.{self.step.migration_id}.migration")
+        context = object()
+        with mock.patch.object(handover_step, "run") as run:
+            module.run(context)
+        run.assert_called_once_with(context, handover.release_of_step(self.step))
+        self.assertEqual(module.HANDOVER_RELEASE, handover.release_of_step(self.step))
+
+    def test_what_people_read(self) -> None:
+        """Both languages: without release_notes_en an English computer would show the Vietnamese summary."""
+
+        for vietnamese, english in ((self.step.title, self.step.title_en), (self.step.summary, self.step.summary_en),
+                                    (self.step.size, self.step.size_en),
+                                    (self.step.release_notes_vi, self.step.release_notes_en)):
+            self.assertTrue(vietnamese and english)
+            self.assertNotEqual(vietnamese, english)
+        self.assertEqual(len(self.step.release_notes_vi), len(self.step.release_notes_en))
+        self.assertRegex(self.step.size, r"^[^()]+ \(khoảng [0-9]+ MB\)$")
+
+
+class ReleaseTests(HandoverTestCase):
     def test_the_step_in_a_plan_and_its_release(self) -> None:
         computer = self.computer()
         other = SimpleNamespace(migration_id="20270101100000_something_else", module_path=Path("/nonexistent"))

@@ -1781,11 +1781,12 @@ class ClassificationTests(unittest.TestCase):
 
     def test_no_timestamp_migration_waits_for_nobody_to_be_logged_in(self) -> None:
         # The update at start-up (caramos-ota-boot-update.service) is left to computers older than 1.0.12. A migration
-        # leaves what shows for the next login instead (caramos_ota_update.deferred, MIGRATIONS.md).
+        # leaves what shows for the next login instead (caramos_ota_update.deferred, MIGRATIONS.md). The one exception:
+        # nothing installs the CaramOS packages under an open desktop by itself (plan 4b, the handover's step).
         catalog = {item.migration_id: item for item in discover_migrations()}
         waiting = [migration_id for migration_id, item in catalog.items()
                    if not item.legacy and item.unattended == NOBODY_LOGGED_IN]
-        self.assertEqual([], waiting)
+        self.assertEqual([], [migration_id for migration_id in waiting if not migration_id.endswith(handover.STEP)])
         self.assertEqual(ANYTIME, catalog["v1_0_12"].unattended)
         self.assertTrue(all(item.unattended == NOBODY_LOGGED_IN for item in catalog.values()
                             if item.legacy and item.migration_id != "v1_0_12"))

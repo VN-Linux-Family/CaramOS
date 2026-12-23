@@ -18,13 +18,14 @@ from unittest import mock
 from caramos_ota_update import deferred
 from caramos_ota_update.context import MigrationContext, MigrationContextError
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
 DATA = ROOT / "tests/data"
 PANEL_1_5_0 = (DATA / "xfce4-panel.xml-1.5.0").read_text(encoding="utf-8")
-ISO_PANEL = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
-ISO_CINNAMON = REPO / "config/includes.chroot/etc/dconf/db/local.d/01-caramos-task17-panel"
-HOOK = REPO / "config/hooks/live/0170-cinnamon-task17-spices.hook.chroot"
+ISO_PANEL = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+ISO_CINNAMON = iso_1x.COMMON / "etc/dconf/db/local.d/01-caramos-task17-panel"
 PLUGIN = REPO / "packages/xfce4-caramos-plugin"
 HELP_CSS = ROOT / "usr/share/caramos-ota/applets/caramos-help@caramos/stylesheet.css"
 ISLANDS = ROOT / "usr/share/caramos-ota/xfce/panel-islands.css"
@@ -72,15 +73,12 @@ class CinnamonPanelTests(unittest.TestCase):
         self.assertTrue(new.endswith("panels-height=['1:48']\n"))
         self.assertIsNone(migration.updated_defaults(f"[org/other]\nenabled-applets={ISO_1_5_0}\n"))
 
-    @unittest.skipUnless(ISO_CINNAMON.is_file(), "the source package has no config/")
     def test_new_installs_have_it(self) -> None:
         # With the printers applet after the tray (migration 20261205100100), which moves the applets after it on.
         print_queue = importlib.import_module("caramos_ota_update.migrations.20261205100100_print_queue.migration")
         expected = print_queue.add_printers(migration.add_corner_bar(ISO_1_5_0))
         self.assertTrue(expected.endswith("'panel1:right:6:cornerbar@cinnamon.org:9']"))
-        for path in (ISO_CINNAMON, HOOK):
-            with self.subTest(path=path.name):
-                self.assertIn(f"enabled-applets={expected}\n", path.read_text(encoding="utf-8"))
+        self.assertIn(f"enabled-applets={expected}\n", ISO_CINNAMON.read_text(encoding="utf-8"))
 
     def test_logged_in_users_get_the_new_stylesheet_first(self) -> None:
         calls: list[str] = []
@@ -169,8 +167,7 @@ class XfcePanelTests(unittest.TestCase):
         ids = [int(value.get("value")) for value in
                root.find("property[@name='panels']/property[@name='panel-3']/property[@name='plugin-ids']")]
         self.assertEqual([3, 5, 6, 15], ids)
-        if ISO_PANEL.is_file():  # the source package has no config/
-            self.assertEqual(without_comments(ISO_PANEL.read_text(encoding="utf-8")), without_comments(new))
+        self.assertEqual(without_comments(ISO_PANEL.read_text(encoding="utf-8")), without_comments(new))
 
     def test_files_not_as_expected_stay(self) -> None:
         self.assertEqual("", migration.defaults_with_strip("not xml"))
@@ -262,7 +259,7 @@ class StripPluginTests(unittest.TestCase):
         self.assertIn("PLUGINS := caramos-control-center caramos-show-desktop", makefile)
         control = (PLUGIN / "debian/control").read_text(encoding="utf-8")
         self.assertIn("libx11-dev", control)
-        # caramos-show-desktop came with 1.1.0; the ISO checks for it (scripts/ota_bootstrap.sh).
+        # caramos-show-desktop came with 1.1.0; the ISO's check asks for the plugin's version (tools/build/iso_image.py).
         self.assertIn("\nxfce4-caramos-plugin (1.1.0)", "\n" + (PLUGIN / "debian/changelog").read_text(encoding="utf-8"))
 
     def test_the_island_keeps_its_place(self) -> None:
@@ -277,11 +274,6 @@ class StripPluginTests(unittest.TestCase):
         # A thin line with a little of the island's colour around it: it shows on any wallpaper.
         self.assertIn("background-size: 2px 16px, 4px 20px;", hover)
         self.assertIn("linear-gradient(@caramos_island, @caramos_island)", hover)
-
-    @unittest.skipUnless((REPO / "scripts").is_dir(), "the source package has no scripts/")
-    def test_the_iso_checks_for_the_plugin(self) -> None:
-        bootstrap = (REPO / "scripts/ota_bootstrap.sh").read_text(encoding="utf-8")
-        self.assertIn("/usr/share/xfce4/panel/plugins/caramos-show-desktop.desktop", bootstrap)
 
 
 class Session(deferred.Session):

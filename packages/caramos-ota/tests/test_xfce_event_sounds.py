@@ -17,11 +17,12 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext, MigrationContextError
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 CC = ROOT / "usr/share/caramos-ota/xfce/control-center"
 XSETTINGS_1_5_0 = (ROOT / "tests/data/xsettings.xml-1.5.0").read_text(encoding="utf-8")
-ISO = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
+ISO = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml"
 HAVE_GI = importlib.util.find_spec("gi") is not None
 migration = importlib.import_module("caramos_ota_update.migrations.20261124100300_xfce_event_sounds.migration")
 
@@ -41,7 +42,6 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual("", migration.defaults_updated(new), "once")
         self.assertEqual(XSETTINGS_1_5_0.count("\n"), new.count("\n"))
 
-    @unittest.skipUnless(ISO.is_file(), "the source package has no config/")
     def test_new_installs(self) -> None:
         text = ISO.read_text(encoding="utf-8")
         self.assertEqual("", migration.defaults_updated(text))

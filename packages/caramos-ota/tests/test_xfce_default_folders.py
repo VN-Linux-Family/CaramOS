@@ -20,13 +20,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import iso_1x
 from test_customize_packaging import vendored
 from test_xfce_restore_look import load_script
 
 REPO = Path(__file__).resolve().parents[3]
 OLD, NEW = "/etc/xdg/caramos-xfce", "/usr/share/caramos/xfce"
 MINT = "/etc/xdg/xdg-xfce:/etc/xdg"  # what 60x11-common_xdg_path sets before CaramOS's snippets
-SNIPPET_1X = REPO / "config/includes.chroot.xfce/etc/X11/Xsession.d/61caramos-xfce"
+SNIPPET_1X = iso_1x.XFCE / "etc/X11/Xsession.d/61caramos-xfce"
 PAYLOAD = REPO / "packages/caramos-desktop/payload/caramos-settings-xfce"
 SNIPPET = PAYLOAD / "etc/X11/Xsession.d/62caramos-xfce-defaults"
 DOCK = "xfce4/panel/docklike.rc"
@@ -149,8 +150,8 @@ class DefaultFoldersTests(unittest.TestCase):
 
     def test_the_same_order_as_a_session_has(self) -> None:
         """The two snippets of the real session, on the same folders: who changes the order there changes it here."""
-        if not (SNIPPET_1X.is_file() and SNIPPET.is_file()):
-            self.skipTest("the source package has no config/ and no caramos-desktop")
+        if not SNIPPET.is_file():
+            self.skipTest("caramos-ota's source package alone has no caramos-desktop")
         for kind in COMPUTERS:
             with self.subTest(computer=kind):
                 old, new = self.computer(kind)
@@ -166,9 +167,9 @@ class DefaultFoldersTests(unittest.TestCase):
 
     def test_the_package_has_what_1x_had(self) -> None:
         """The names these programs and the panel look for are there in the package's folder too."""
-        overlay = REPO / "config/includes.chroot.xfce" / OLD.lstrip("/")
-        if not (overlay.is_dir() and PAYLOAD.is_dir()):
-            self.skipTest("the source package has no config/ and no caramos-desktop")
+        overlay = iso_1x.XFCE / OLD.lstrip("/")
+        if not PAYLOAD.is_dir():
+            self.skipTest("caramos-ota's source package alone has no caramos-desktop")
         for name in (DOCK, "xfce4/panel/default.xml", "xfce4/panel/whiskermenu-1.rc",
                      "xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"):
             with self.subTest(file=name):

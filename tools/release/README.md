@@ -50,3 +50,15 @@ In a program, after putting `tools/release` first in `sys.path` (`-I` leaves it 
   20 MB, two tries.
 
 `unpack` and `compare_versions` come from `packages/caramos-ota/tools/ppa-packages.py`, loaded by path.
+
+## r2_keep.py: which old ISOs may leave R2
+
+```bash
+python3 -I tools/release/r2_keep.py cinnamon|xfce NEW_ISO --offered URL < names-on-r2   # prints those to delete; exit 1 refused, 2 called wrongly
+```
+
+R2 keeps the ISO just uploaded, those of the two highest releases, and the one that the site's download button leads
+to (`URL`, the address that `https://caramos.vietnamlinuxfamily.net/tai/<edition>` redirects to). The last step of
+`build.yml` (a release tag) and of `r2-upload.yml` (by hand) deletes what is printed. When the site gives no such
+address, or one of the two ISOs is not on R2, nothing is deleted and the step is red. After a release tag there is
+nothing to do then: the release is complete, and the next one deletes what is left over.

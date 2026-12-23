@@ -217,7 +217,9 @@ What a replay does not see:
   the list because the changelog has them, but were never published.
 
 The list of the releases, `releases.json`, is written by `adoption_tables.py --write` (below). `releases.py` alone prints
-it, and names the tagged releases that the history of `HEAD` does not have: after a release, merge `main` first.
+it, and names the tagged releases that the history of `HEAD` does not have: after a release, merge `main` first. The tag
+of a rebuild of `caramos-desktop` alone, `ota-<release>-<number>` (`ota-1.7.0-2`), adds nothing to the list; any other
+second tag on one version of caramos-ota stops it.
 
 ## The tables
 

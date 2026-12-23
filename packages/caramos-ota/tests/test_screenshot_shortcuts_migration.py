@@ -15,10 +15,10 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
-ROOT = Path(__file__).parents[1]
-REPO = ROOT.parents[1]
-ISO_DEFAULTS = REPO / "config/includes.chroot/etc/dconf/db/local.d/02-caramos-screenshot-keys"
-OVERRIDE = REPO / "config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override"
+import iso_1x
+
+ISO_DEFAULTS = iso_1x.COMMON / "etc/dconf/db/local.d/02-caramos-screenshot-keys"
+OVERRIDE = iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override"
 
 migration = importlib.import_module("caramos_ota_update.migrations.20261112100000_screenshot_shortcuts.migration")
 
@@ -78,7 +78,6 @@ class DefaultsTests(unittest.TestCase):
                  {"name": "'Flameshot Print'", "command": "'flameshot gui'", "binding": "['Print']"}},
             {section: dict(parser[section]) for section in parser.sections()})
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_new_installs_get_the_same_defaults(self) -> None:
         # Since migration 20261124100200, Print Screen copies the screen to the clipboard (caramos-print-screen):
         # the ISO has that migration's file, which takes the place of this one's.
@@ -87,7 +86,6 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual(print_screen.dconf_defaults(), ISO_DEFAULTS.read_text(encoding="utf-8"))
         self.assertEqual(migration.dconf_defaults().count("binding="), print_screen.dconf_defaults().count("binding="))
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_the_override_keeps_cinnamons_screenshots_off_and_sets_no_path(self) -> None:
         text = OVERRIDE.read_text(encoding="utf-8")
         # GLib reads [schema:X] as an override for the desktop X: a path there never applies.

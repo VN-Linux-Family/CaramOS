@@ -18,8 +18,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO_CONFIG = ROOT.parents[1] / "config"
 OPEN_DOCUMENT = ROOT / "usr/share/caramos-ota/open-document"
 # The office defaults of the Cinnamon (XDG_CURRENT_DESKTOP X-Cinnamon) and Xfce (XFCE) editions.
 SYSTEM_LISTS = (ROOT / "usr/share/applications/x-cinnamon-mimeapps.list",
@@ -121,9 +122,8 @@ class DefaultAppsTests(unittest.TestCase):
             for value in defaults.values():
                 self.assertNotIn("nemo.desktop", value)
 
-    @unittest.skipUnless(REPO_CONFIG.is_dir(), "the source package has no config/")
     def test_new_users_do_not_open_archives_with_nemo(self) -> None:
-        skel = REPO_CONFIG / "includes.chroot/etc/skel/.config/mimeapps.list"
+        skel = iso_1x.COMMON / "etc/skel/.config/mimeapps.list"
         self.assertIsNone(migration.cleaned(skel.read_text(encoding="utf-8")))
         self.assertNotIn("=nemo.desktop", skel.read_text(encoding="utf-8"))
 

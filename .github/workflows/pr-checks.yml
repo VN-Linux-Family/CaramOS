@@ -201,10 +201,11 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install build tools
         # fakeroot, strace: the fake root of packages/caramos-desktop/tests. gpg: the fingerprint of Lotus's key.
+        # gpg-agent: the key that signs the small apt repositories of the tests.
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot gpg \
-            python3 strace
+            gpg-agent python3 strace
       - name: Build the .deb, install and purge it in a fake root, the refusals (make test)
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
         run: make -C packages/caramos-convert test

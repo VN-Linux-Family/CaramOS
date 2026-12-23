@@ -1,0 +1,321 @@
+"""What speaks against a conversion, and what does not (design 4.6; TC-CONV-06, 09, 12). Every check looks at a computer
+in a folder; NetworkManager is a stand-in, and so is the size of the disks."""
+
+from __future__ import annotations
+
+import fcntl
+import subprocess
+import sys
+import tempfile
+import unittest
+from collections.abc import Callable
+from pathlib import Path
+from unittest import mock
+
+from aptrepo import FOREIGN, LOTUS, MINT, OFFICIAL, PPA, UBUNTU, Machine
+
+from caramos_convert import checks
+from caramos_convert.checks import MIB, Problem, busy, run_checks
+from caramos_convert.view import Simulation
+
+META = "caramos-desktop-cinnamon"
+
+
+class CheckCase(unittest.TestCase):
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory(prefix="caramos-convert-checks-")
+        self.addCleanup(folder.cleanup)
+        self.tmp = Path(folder.name)
+        self.machine = Machine(self.tmp).with_caramos()
+
+    def problems(self, edition: str = "cinnamon") -> list[Problem]:
+        self.machine.publish()
+        return run_checks(self.machine.view(), edition, self.machine.root)
+
+    def found(self, edition: str = "cinnamon") -> list[tuple[str, str]]:
+        """Code and detail of each problem; whether it stops is the table's."""
+        problems = self.problems(edition)
+        for problem in problems:
+            self.assertEqual(problem.stops, problem.code not in ("foreign-source", "battery", "metered"), problem)
+        return [(problem.code, problem.detail) for problem in problems]
+
+
+class SourceTests(CheckCase):
+    def test_nothing_against_a_plain_mint(self) -> None:
+        self.assertEqual(self.found(), [])
+
+    def test_the_view_and_the_folder_are_one(self) -> None:
+        with self.assertRaises(ValueError):
+            run_checks(self.machine.view(), "cinnamon", Path("/"))
+
+    def test_dead_foreign_source(self) -> None:
+        """Review Focus 4: somebody's old PPA answers no more. Its name is said, and everything goes on."""
+        self.machine.source("old.list", f"deb {FOREIGN} stable main\n")
+        self.machine.source("ppa.list", "deb https://ppa.launchpadcontent.net/somebody/tool/ubuntu noble main\n")
+        self.assertEqual(self.found(), [("foreign-source", "https://ppa.launchpadcontent.net/somebody/tool/ubuntu"),
+                                        ("foreign-source", FOREIGN)])
+
+    def test_dead_own_source_stops(self) -> None:
+        """Ours, Mint's and Ubuntu's, also a mirror that the person chose. Not once more in the words of apt, which only
+        misses the packages that come from there."""
+        mirror = "https://mirror.example.org/linuxmint"
+        self.machine.server_gone(LOTUS)
+        self.machine.server_gone(MINT)
+        self.machine.repositories.clear()
+        self.machine.source(OFFICIAL, f"deb {mirror} zena main\ndeb [trusted=yes] {UBUNTU} noble main\n")
+        self.machine.source("more.list", f"deb {MINT} zena main\ndeb http://vn.archive.ubuntu.com/ubuntu noble main\n")
+        self.assertEqual(sorted(self.found()), sorted(("source", address) for address in (
+            mirror, LOTUS, MINT, "http://vn.archive.ubuntu.com/ubuntu")))
+
+    def test_old_lists_do_not_hide_a_dead_source(self) -> None:
+        self.assertEqual(self.found(), [])
+        self.machine.server_gone(PPA)
+        self.machine.repositories.clear()
+        self.assertEqual(self.found(), [("source", PPA)])
+
+    def test_offline(self) -> None:
+        """One sentence, not one for each source."""
+        self.machine.repositories.clear()
+        self.machine.net.rename(self.tmp / "away")
+        self.machine.net.mkdir()
+        self.assertEqual(self.found(), [("offline", "")])
+
+    def test_source_lines(self) -> None:
+        self.machine.write("/etc/apt/sources.list", f"deb {LOTUS} noble main\n\ndeb {PPA} noble main\n")
+        self.machine.source("lotus.list", f"deb {LOTUS} noble main\n")
+        self.assertEqual(self.found(), [("source-line", "/etc/apt/sources.list:1"), ("source-line", "/etc/apt/sources.list:3")])
+
+
+class PackageTests(CheckCase):
+    def test_removal_stops(self) -> None:
+        self.machine.repositories[PPA].add("caramos-branding", "1.7.0", depends="caramos-settings-common (= 1.7.0)",
+                                           fields="Conflicts: mine, gdebi\n")
+        self.machine.installed("mine")
+        self.machine.installed("gdebi")
+        self.assertEqual(self.found(), [("removes", "gdebi mine")])
+        view = self.machine.view()
+        view.allowed_removals = ("gdebi",)
+        self.assertEqual(run_checks(view, "cinnamon", self.machine.root), [Problem("removes", "mine", True)])
+
+    def test_held_package_named(self) -> None:
+        """apt itself says only "you have held broken packages". One that nobody has to change is no problem."""
+        self.machine.repositories[LOTUS].add("fcitx5-lotus", "2", depends="fcitx5 (>= 1), dconf-cli (>= 1)")
+        self.machine.installed("fcitx5", "0.5", status="hold ok installed")
+        self.machine.installed("dconf-cli", "0.5", status="hold ok installed")
+        self.machine.installed("cinnamon", "0.5", status="hold ok installed")
+        codes = self.found()
+        self.assertEqual([(code, set(detail.split(" "))) for code, detail in codes], [("held", {"fcitx5", "dconf-cli"})])
+        self.machine.installed("fcitx5", "1", status="hold ok installed")
+        self.machine.installed("dconf-cli", "1", status="hold ok installed")
+        self.assertEqual(self.found(), [])
+
+    def test_broken_package_named_not_repaired(self) -> None:
+        """Every state in which `dpkg --audit` names a package. Nothing calls `dpkg --configure`."""
+        view = self.machine.view()
+        for state, fields in (("half-configured", ""), ("unpacked", ""), ("triggers-awaited", "Triggers-Awaited: cinnamon\n"),
+                              ("triggers-pending", "Triggers-Pending: x\n"), ("half-installed", "")):
+            with self.subTest(state=state):
+                self.machine.installed("broken", status=f"install ok {state}", fields=fields)
+                self.assertEqual(checks._broken(view, view.states()), "broken")
+                audit = subprocess.run(["dpkg", f"--admindir={self.machine.root}/var/lib/dpkg", "--audit"], capture_output=True,
+                                       text=True, check=True).stdout
+                self.assertIn("\n broken ", audit)
+        before = self.machine.snapshot()
+        self.assertEqual(self.found(), [("dpkg-broken", "broken")])
+        self.assertEqual(self.machine.snapshot(), before)
+        self.machine.installed("broken", status="install reinstreq installed")
+        self.assertEqual(checks._broken(view, view.states()), "broken")
+
+    def test_missing_dependency_is_broken(self) -> None:
+        """Somebody used `dpkg --force-depends`. apt does nothing before `apt --fix-broken install`."""
+        self.machine.installed("needy", depends="nothere")
+        self.machine.installed("half", status="install ok unpacked")
+        self.assertEqual(self.found(), [("dpkg-broken", "half needy")])
+
+    def test_no_checksums_is_not_broken(self) -> None:
+        """`dpkg --audit` prints such a package too, but no command would ever let this person go on."""
+        self.machine.installed("tool")
+        (self.machine.root / "var/lib/dpkg/info/tool.md5sums").unlink()
+        self.assertEqual(self.found(), [])
+
+    def test_unreadable_database(self) -> None:
+        self.machine.write("/var/lib/dpkg/status", "Package: x\nnonsense\n")
+        found = self.found()
+        self.assertEqual([code for code, _ in found], ["dpkg-broken"])
+        self.assertIn("nonsense", found[0][1])
+
+    def test_no_meta(self) -> None:
+        """mint-meta is missing. When it can come, it comes with the others; when a program would go for it, not."""
+        self.machine.installed("mint-meta-cinnamon", status="deinstall ok config-files")
+        self.assertEqual(self.found(), [])
+        self.machine.repositories[MINT].add("mint-meta-cinnamon", "2", depends="cinnamon", fields="Conflicts: mine\n")
+        self.machine.installed("mine")
+        self.assertEqual(self.found(), [("no-meta", "mint-meta-cinnamon")])
+        self.machine.repositories[MINT].stanzas.clear()
+        self.assertEqual(self.found(), [("no-meta", "mint-meta-cinnamon")])
+
+    def test_missing_mint_meta_is_not_blamed_for_the_rest(self) -> None:
+        self.machine.installed("mint-meta-cinnamon", status="deinstall ok config-files")
+        self.machine.repositories[PPA].add("caramos-branding", "1.7.0", depends="caramos-settings-common (= 1.7.0)",
+                                           fields="Conflicts: mine\n")
+        self.machine.installed("mine")
+        self.assertEqual(self.found(), [("removes", "mine")])
+
+    def test_solver(self) -> None:
+        self.machine.repositories[LOTUS].add("fcitx5-lotus", "2", depends="fcitx5 (>= 9)")
+        found = self.found()
+        self.assertEqual([code for code, _ in found], ["solver"])
+        self.assertIn(" fcitx5-lotus : Depends: fcitx5 (>= 9) but 1 is to be installed", found[0][1])
+
+    def test_everything_at_once(self) -> None:
+        self.machine.source("old.list", f"deb {FOREIGN} stable main\n")
+        self.machine.write("/etc/apt/sources.list", f"deb {LOTUS} noble main\n")
+        self.machine.installed("broken", status="install ok unpacked")
+        self.machine.installed("mine")
+        self.machine.repositories[PPA].add("caramos-branding", "1.7.0", depends="caramos-settings-common (= 1.7.0)",
+                                           fields="Conflicts: mine\n")
+        self.machine.write("/run/live/x", "")
+        self.assertEqual([code for code, _ in self.found()],
+                         ["live", "source-line", "dpkg-broken", "foreign-source", "removes"])
+
+
+class ComputerTests(unittest.TestCase):
+    """The checks that look at nothing but files."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory(prefix="caramos-convert-computer-")
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def write(self, path: str, text: str) -> None:
+        target = self.root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+
+    def test_live(self) -> None:
+        disk = "/dev/sda2 / ext4 rw 0 0\n"
+        stick = "/dev/sdb1 /cdrom iso9660 ro 0 0\n"
+        self.assertFalse(checks._live(self.root))
+        for mounts, live in ((disk, False), (disk + stick, False), ("/cow / overlay rw 0 0\n", True),
+                             ("x\n/cow / aufs rw 0 0\n", True)):
+            self.write("proc/mounts", mounts)
+            self.assertEqual(checks._live(self.root), live, mounts)
+        (self.root / "cdrom/casper").mkdir(parents=True)
+        self.write("proc/mounts", disk)
+        self.assertFalse(checks._live(self.root))
+        self.write("proc/mounts", disk + stick)
+        self.assertTrue(checks._live(self.root))
+        self.write("proc/mounts", disk)
+        (self.root / "run/live").mkdir(parents=True)
+        self.assertTrue(checks._live(self.root))
+
+    def disks(self, systems: dict[str, tuple[int, int]]) -> Callable[[Path], tuple[int, int]]:
+        """Folder -> number of its file system, free bytes; every other folder is on that of /."""
+        return lambda path: systems.get(f"/{path.relative_to(self.root)}", systems["/."])
+
+    def full(self, systems: dict[str, tuple[int, int]], download: int, disk: int) -> list[tuple[str, int, int]]:
+        with mock.patch.object(checks, "_file_system", self.disks(systems)):
+            return checks._too_full(self.root, Simulation(download_bytes=download, disk_bytes=disk))
+
+    def test_disk_on_one_and_on_three_file_systems(self) -> None:
+        download, disk = 850 * MIB, 2000 * MIB
+        boot = {"/boot": (9, 10**12)}
+        one = download + disk + 1024 * MIB
+        self.assertEqual(self.full({"/.": (1, one)} | boot, download, disk), [])
+        self.assertEqual(self.full({"/.": (1, one - 1)} | boot, download, disk), [("/", one, one - 1)])
+        enough = {"/.": (1, 1024 * MIB), "/var": (2, download + 1024 * MIB), "/usr": (3, disk + 1024 * MIB)} | boot
+        self.assertEqual(self.full(enough, download, disk), [])
+        for folder, (device, free) in list(enough.items())[:3]:
+            name = folder.removesuffix(".")
+            self.assertEqual(self.full(enough | {folder: (device, free - 1)}, download, disk), [(name, free, free - 1)])
+        # /usr is on the disk of /, /var is not.
+        two = {"/.": (1, disk + 1024 * MIB - 1), "/var": (2, 0)} | boot
+        self.assertEqual(self.full(two, download, disk),
+                         [("/", disk + 1024 * MIB, disk + 1024 * MIB - 1), ("/var", download + 1024 * MIB, 0)])
+        # More room afterwards is no room for the way there.
+        self.assertEqual(self.full({"/.": (1, 1024 * MIB)} | boot, 0, -disk), [])
+        self.assertEqual(self.full({"/.": (1, 1024 * MIB - 1)} | boot, 0, -disk), [("/", 1024 * MIB, 1024 * MIB - 1)])
+
+    def test_boot_needs_room_for_initrd(self) -> None:
+        for name, size in (("initrd.img-6.8.0-31-generic", 3000), ("initrd.img-6.14.0-37-generic", 5000), ("vmlinuz-6", 9000)):
+            self.write(f"boot/{name}", "x" * size)
+        need = 32 * MIB + 5000
+        self.assertEqual(self.full({"/.": (1, 10**12), "/boot": (2, need)}, 0, 0), [])
+        self.assertEqual(self.full({"/.": (1, 10**12), "/boot": (2, need - 1)}, 0, 0), [("/boot", need, need - 1)])
+        # Without a partition of its own it needs its part of the one disk.
+        self.assertEqual(self.full({"/.": (1, 1024 * MIB)}, 0, 0), [("/", 1024 * MIB + need, 1024 * MIB)])
+
+    def test_real_file_system(self) -> None:
+        device, free = checks._file_system(self.root / "var/not/there/yet")
+        self.assertEqual(device, self.root.stat().st_dev)
+        self.assertGreater(free, 0)
+
+    def supply(self, name: str, **files: str) -> None:
+        for file, text in files.items():
+            self.write(f"sys/class/power_supply/{name}/{file}", f"{text}\n")
+
+    def test_battery(self) -> None:
+        self.assertIsNone(checks._battery(self.root))
+        self.supply("hidpp_battery_0", type="Battery", scope="Device", status="Discharging", capacity="5")
+        self.assertIsNone(checks._battery(self.root))
+        self.supply("BAT0", type="Battery", status="Discharging", capacity="37")
+        self.supply("AC", type="Mains", online="0")
+        self.assertEqual(checks._battery(self.root), 37)
+        self.supply("BAT1", type="Battery", scope="System", status="Unknown", capacity="80")
+        self.assertEqual(checks._battery(self.root), 58)
+        self.supply("AC", type="Mains", online="1")
+        self.assertIsNone(checks._battery(self.root))
+        # Some computers do not say anything about the cable.
+        self.supply("AC", type="Mains", online="0")
+        self.supply("BAT0", status="Charging")
+        self.assertIsNone(checks._battery(self.root))
+
+    def test_metered(self) -> None:
+        program = self.root / "bin/busctl"
+        with mock.patch.dict("os.environ", {"PATH": f"{program.parent}:/usr/bin:/bin"}):
+            self.write("bin/busctl", "#!/bin/sh\necho 'u 1'\n")
+            program.chmod(0o755)
+            # No bus in this folder: the one of the computer that runs the test is never asked.
+            self.assertFalse(checks._metered(self.root))
+            self.write("run/dbus/system_bus_socket", "")
+            for answer, metered in (("u 1", True), ("u 3", True), ("u 0", False), ("u 2", False), ("u 4", False), ("", False)):
+                self.write("bin/busctl", f"#!/bin/sh\necho \"$*\" > '{self.root}/asked'\necho '{answer}'\n")
+                self.assertEqual(checks._metered(self.root), metered, answer)
+            self.assertEqual((self.root / "asked").read_text(encoding="utf-8"),
+                             f"--address=unix:path={self.root}/run/dbus/system_bus_socket --timeout=5 get-property"
+                             " org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager"
+                             " Metered\n")
+            self.write("bin/busctl", "#!/bin/sh\nexit 1\n")
+            self.assertFalse(checks._metered(self.root))
+
+    def test_warnings_reach_the_list(self) -> None:
+        machine = Machine(self.root / "computer").with_caramos()
+        with (mock.patch.object(checks, "_battery", return_value=49), mock.patch.object(checks, "_metered", return_value=True),
+              mock.patch.object(checks, "_too_full", return_value=[("/boot", 20, 10)])):
+            self.assertEqual(run_checks(machine.view(), "cinnamon"), [
+                Problem("disk", "/boot 20 10", True), Problem("battery", "49", False), Problem("metered", "", False)])
+        with mock.patch.object(checks, "_battery", return_value=50):
+            self.assertEqual(run_checks(machine.view(), "cinnamon"), [])
+
+    def test_busy(self) -> None:
+        self.assertFalse(busy(self.root))
+        for name in ("lock", "lock-frontend"):
+            self.write(f"var/lib/dpkg/{name}", "")
+            self.assertFalse(busy(self.root))
+            program = ("import fcntl, sys\nfile = open(sys.argv[1], 'w')\nfcntl.lockf(file, fcntl.LOCK_EX)\n"
+                       "print(flush=True)\ninput()")
+            path = self.root / "var/lib/dpkg" / name
+            with subprocess.Popen([sys.executable, "-c", program, path], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  text=True) as other:
+                other.stdout.readline()
+                self.assertTrue(busy(self.root))
+                other.communicate("\n")
+            self.assertFalse(busy(self.root))
+        # Asking for it does not take it, and does not let go what this process holds.
+        with open(self.root / "var/lib/dpkg/lock", "w", encoding="utf-8") as file:
+            fcntl.lockf(file, fcntl.LOCK_EX)
+            self.assertFalse(busy(self.root))
+
+
+if __name__ == "__main__":
+    unittest.main()

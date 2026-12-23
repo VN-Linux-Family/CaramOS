@@ -407,7 +407,8 @@ def offer_what_is_left(*, unattended: bool) -> None:
     if unattended or not isinstance(last, dict) or not auto_update.has_failed(last):
         return
     if isinstance(left, dict):
-        auto_update.record(auto_update.SKIPPED, left, *auto_update.pending_wait(state), step_failed=False)
+        auto_update.record(auto_update.SKIPPED, left, *auto_update.pending_wait(state), step_failed=False,
+                           failed=False)
         log_info("The failed automatic try is settled: part of the update waits")
 
 

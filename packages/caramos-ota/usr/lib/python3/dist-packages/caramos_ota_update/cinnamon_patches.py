@@ -34,6 +34,11 @@ with dpkg-divert (design 4.4). Two makers of the same changes must never meet, s
 - on a machine that runs on packages (seed.runs_on_packages). There the package may be gone because the user removed
   it, and Mint's files then stay as Mint made them.
 A 1.x machine that has not been handed over gets all its changes after each update, as always.
+
+Where Cinnamon is not installed (an Xfce computer: no CINNAMON_CODE under the root), the postinst and the trigger make
+only the change to Nemo's file and say nothing about Cinnamon's: three "warning: ... is not a regular file" and four "no
+Cinnamon ..." lines in every update's output read like faults, and nothing is wrong behind them (M3 of the first Xfce
+trial of 1.7.0). With Cinnamon installed, a missing or unknown file is still reported.
 """
 
 from __future__ import annotations
@@ -63,6 +68,8 @@ PASSWORD_MIGRATION = "20261123120000_hidden_password_typing"
 TRAY_ORDER_MIGRATION = "20261124180000_tray_icons_keep_their_place"
 NEMO_SPACES_MIGRATION = "20261210120000_nemo_menu_spaces"
 TASKBAR_ROOM_MIGRATION = "20261215100000_taskbar_apps_keep_their_room"
+# Cinnamon's JavaScript, which only cinnamon-common ships: dpkg takes the folder away with the package.
+CINNAMON_CODE = "usr/share/cinnamon/js"
 # Cinnamon's own applet.js already makes tray buttons as high as the panel, in 6.6.4 and 6.6.9 alike (the same file),
 # which is all the hover change does. The CENTER lines that change looks for are not Cinnamon's: the ISO hook
 # 0170-cinnamon-task17-spices writes them, so only a tray as the ISO installed it has them.
@@ -161,6 +168,10 @@ def restore(
         _migration(TASKBAR_ROOM_MIGRATION).restore(context)
 
 
+def cinnamon_installed(root: Path = Path("/")) -> bool:
+    return (root / CINNAMON_CODE).is_dir()
+
+
 def main(root: Path = Path("/")) -> int:
     """Make the changes of the migrations in the ledger again, unless the packages look after Cinnamon here.
 
@@ -176,14 +187,20 @@ def main(root: Path = Path("/")) -> int:
     except MigrationLedgerError as exc:
         log_error(f"Cinnamon changes not restored: {exc}")
         return 1
+    cinnamon = cinnamon_installed(root)
     if ledger is None:
-        print("no CaramOS migration ledger: Cinnamon stays as it is")
+        if cinnamon:
+            print("no CaramOS migration ledger: Cinnamon stays as it is")
         return 0
     if runs_on_packages(ledger, root):
-        print("this machine runs on the CaramOS packages: they look after Cinnamon")
+        if cinnamon:
+            print("this machine runs on the CaramOS packages: they look after Cinnamon")
         return 0
+    applied = applied_ids(ledger)
+    if not cinnamon:
+        applied = {name for name in applied if name == NEMO_SPACES_MIGRATION}
     try:
-        restore(MigrationContext(), applied_ids(ledger), root)
+        restore(MigrationContext(), applied, root)
     except Exception as exc:  # the package manager must finish the Cinnamon update regardless
         log_error(f"Cinnamon changes not restored: {exc}")
         return 1

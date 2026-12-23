@@ -5,6 +5,7 @@ test_rehearsal_whole.py goes through all of it."""
 from __future__ import annotations
 
 import errno
+import hashlib
 import json
 import os
 import re
@@ -105,6 +106,22 @@ class LookTests(unittest.TestCase):
         found = self.look()
         self.assertEqual(found, ["rewritten /etc/mine.conf", "kept /etc/app.conf"])
         self.assertEqual(rehearse.Result(found).stops, [])
+
+    def test_files_that_packages_see_to(self) -> None:
+        """Seen on a fresh CaramOS 1.7: two files that go on every computer, and settings that nobody had changed."""
+        text = "as it came"
+        came = ("/etc/samba/smb.conf", "/etc/profile", "/usr/lib/cups/backend/lpd")
+        for path in (*came, "/etc/ssh/sshd_config", "/etc/timezone", "/usr/share/applications/mint-meta-codecs.desktop"):
+            self.machine.write(path, text)
+        total = hashlib.md5(text.encode(), usedforsecurity=False).hexdigest()
+        self.machine.write("/var/lib/ucf/hashfile", f"{total}  /etc/samba/smb.conf\n{'0' * 32}  /etc/ssh/sshd_config\n")
+        names = " ".join(f"$DPKG_ROOT{path}" for path in (*came, "/etc/ssh/sshd_config"))
+        self.scripted(f"for f in {names}; do echo new > $f; done; "
+                      "rm $DPKG_ROOT/etc/timezone $DPKG_ROOT/usr/share/applications/mint-meta-codecs.desktop")
+        self.assertEqual(self.look(), ["rewritten /etc/ssh/sshd_config"])
+        shutil.rmtree(self.tmp / "two")
+        self.scripted("rm $DPKG_ROOT/usr/lib/cups/backend/lpd $DPKG_ROOT/etc/samba/smb.conf")
+        self.assertEqual(self.look(), ["system /etc/samba/smb.conf", "system /usr/lib/cups/backend/lpd"])
 
     def test_a_home(self) -> None:
         self.scripted("rm $DPKG_ROOT/home/lan/Documents/thesis.odt")

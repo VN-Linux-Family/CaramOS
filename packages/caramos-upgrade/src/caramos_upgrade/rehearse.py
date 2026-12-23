@@ -34,6 +34,7 @@ These stop the upgrade. The person only has to know of these (NOTES):
 from __future__ import annotations
 
 import errno
+import hashlib
 import json
 import logging
 import os
@@ -289,20 +290,36 @@ def _system(copy: Copy, everybody: list[Person], came: list[str]) -> list[str]:
     outside = [change for change in copy.changes() if not any(change.path.is_relative_to(person.home) for person in everybody)]
     touched, counted = changes.of_the_system(outside, known, [f"/{trial.POLICY}", "/etc/apt/sources.list"])
     log.info("the system: %s; packages: %s", shared._numbers(counted), len(came))
-    touched = [path for path in touched if not _is_usual(path)]
+    touched = [path for path in touched if not USUAL.fullmatch(str(path))]
     lost = [path for path in touched if not os.path.lexists(copy.root / path.relative_to("/"))]
+    notes = _notes_of_ucf(copy.real)
+    other = [path for path in touched if path not in lost and not MADE_ANEW.fullmatch(str(path))
+             and not (str(path) in notes and _as_it_came(copy.real, path, notes))]
     kept = sorted(change.path for change in outside if change.kind == changes.ADDED and KEPT.fullmatch(change.path.name))
     return [*(f"system {texts.printable(str(path))}" for path in lost[:LINES]),
-            *(f"rewritten {texts.printable(str(path))}" for path in [path for path in touched if path not in lost][:LINES]),
+            *(f"rewritten {texts.printable(str(path))}" for path in other[:LINES]),
             *(f"kept {texts.printable(str(path.with_suffix('')))}" for path in kept[:LINES])]
 
 
-# The sources go to the new release: that is what the upgrade is for.
-USUAL = re.compile(r"/etc/apt/sources\.list\.d/[^/]+\.(?:list|sources)")
+# The sources go to the new release: that is what the upgrade is for. The other two are taken away by the new packages, on
+# every computer: tzdata has the time zone in /etc/localtime alone, and Mint's codecs are installed with the upgrade.
+USUAL = re.compile(r"/etc/apt/sources\.list\.d/[^/]+\.(?:list|sources)|/etc/timezone|/usr/share/applications/mint-meta-codecs\.desktop")
+# What packages write anew from their own files, on a fresh computer too. It is only not worth a word: one that goes stops.
+MADE_ANEW = re.compile(r"/etc/caramos/identity/.+|/etc/console-setup/[^/]+\.gz|/etc/locale\.gen|/etc/profile|/root/\.(?:profile|bashrc)"
+                       r"|/usr/lib/cups/backend/[^/]+")
 
 
-def _is_usual(path: Path) -> bool:
-    return USUAL.fullmatch(str(path)) is not None
+def _as_it_came(root: Path, path: Path, known: dict[str, str]) -> bool:
+    """Whether a settings file is the one that its package wrote, by ucf's notes: nobody has changed anything in it."""
+    return known.get(str(path)) == hashlib.md5((root / path.relative_to("/")).read_bytes(), usedforsecurity=False).hexdigest()
+
+
+def _notes_of_ucf(root: Path) -> dict[str, str]:
+    try:
+        lines = (root / "var/lib/ucf/hashfile").read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        return {}
+    return {path: total for line in lines for total, _, path in [line.partition("  ")]}
 
 
 def _account(copy: Copy, person: Person, edition: str) -> dict:

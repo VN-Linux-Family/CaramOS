@@ -1,0 +1,489 @@
+"""The private view of apt: the package sources of this computer with those of CaramOS and Lotus beside them, before the
+person has said yes (design 4.6).
+
+apt reads the computer's own dpkg status, pins, holds, keys, proxy and passwords, but its sources, package lists and
+downloads are below `work`. Nothing outside `work` changes until somebody runs install_command(). Four other changes
+would come by themselves:
+- the programs that the computer runs after every `apt-get update` write the catalogue of Software Manager and the search
+  of command-not-found: CONFIG switches them off;
+- the person's own programs for the time before an install would run at every simulation: LOOK switches them off, and
+  only the install itself starts them;
+- a download of half an hour would keep dpkg's lock from everybody else: NO_LOCK;
+- asked with --print-uris about packages that are all there already, apt notes in the computer's extended_states that a
+  person wants them: with_sizes() does not ask then.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import shlex
+import subprocess
+import tempfile
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+log = logging.getLogger("caramos_convert")
+
+# Whose a file is that has to move. "own": the person's source or key of Lotus, which the way back names. "caramos": one
+# of CaramOS's PPA, which it never names, because that source would bring CaramOS's packages back.
+OWN, CARAMOS = "own", "caramos"
+# The files that caramos-ota and caramos-settings-common bring. apt/ of this package has a copy of each.
+OUR_FILES = {
+    Path("/etc/apt/sources.list.d/caramos-ppa.sources"): CARAMOS,
+    Path("/usr/share/keyrings/caramos-archive-keyring.gpg"): CARAMOS,
+    Path("/etc/apt/sources.list.d/fcitx5-lotus.list"): OWN,
+    Path("/etc/apt/keyrings/fcitx5-lotus.gpg"): OWN,
+}
+SHARE = "usr/share/caramos-convert/apt"
+# More sources, for a test computer that takes the packages from the test PPA.
+EXTRA = "etc/caramos-convert.d"
+
+# apt reads it after the computer's own settings, so these win. Every update of a list, every simulation and the install
+# itself goes through it. The cleared index targets are pictures and descriptions for Software Manager and the like: more
+# to download than the lists themselves, and a mirror that has a broken one would stop the conversion for nothing. With
+# `quiet` at 2 apt would not say how much room the packages take.
+CONFIG = """\
+Dir::Etc::SourceList "/dev/null";
+Dir::Etc::SourceParts "{work}/sources.list.d";
+Dir::State::Lists "{work}/lists";
+Dir::Cache "{work}";
+Dir::Cache::Archives "{work}/archives";
+Dir::Cache::pkgcache "pkgcache.bin";
+Dir::Cache::srcpkgcache "srcpkgcache.bin";
+Dir::Log::Planner "{work}/eipp.log.xz";
+#clear APT::Update::Pre-Invoke;
+#clear APT::Update::Post-Invoke;
+#clear APT::Update::Post-Invoke-Success;
+#clear APT::Update::Post-Invoke-Stats;
+#clear APT::Update::Auth-Failure;
+#clear Acquire::IndexTargets::deb::DEP-11;
+#clear Acquire::IndexTargets::deb::DEP-11-icons-small;
+#clear Acquire::IndexTargets::deb::DEP-11-icons;
+#clear Acquire::IndexTargets::deb::DEP-11-icons-hidpi;
+#clear Acquire::IndexTargets::deb::DEP-11-icons-large;
+#clear Acquire::IndexTargets::deb::DEP-11-icons-large-hidpi;
+#clear Acquire::IndexTargets::deb::CNF;
+#clear Acquire::IndexTargets::deb::Contents-deb;
+APT::Keep-Downloaded-Packages "true";
+APT::Get::AutomaticRemove "false";
+APT::Install-Suggests "false";
+quiet "1";
+Acquire::Languages "none";
+Acquire::Retries "3";
+DPkg::Lock::Timeout "600";
+DPkg::Options {{ "--force-confdef"; "--force-confold"; }};
+"""
+# Read after CONFIG by every call but the install itself: before the yes no program of the person runs, not even one that
+# is meant for the time before an install.
+LOOK = """\
+#clear APT::Install::Pre-Invoke;
+#clear AptCli::Hooks::Install;
+"""
+INSTALL = ("install", "--no-install-recommends")
+# For a call that changes nothing: it waits for nobody, and nobody waits for it.
+NO_LOCK = ("-o", "Debug::NoLocking=1")
+
+# The names that apt reads in a sources.list.d; it leaves out every other file.
+SOURCE_NAME = re.compile(r"[A-Za-z0-9_:-][A-Za-z0-9_:.-]*\.(?:list|sources)")
+ONE_LINE = re.compile(r"\s*deb(?:-src)?\s+(?:\[[^\]]*\]\s*)?(?P<uri>[^\s#]+)")
+OFF = ("no", "false", "without", "off", "disable", "0")
+CREDENTIALS = re.compile(r"(?<=://)[^/\s]*@")
+# 'Get:9 https://… noble/main amd64 Packages [1 kB]': how apt says what came of the file with this number.
+ANSWER = re.compile(r"(?:Err|Get|Hit):(\d+) ")
+ADDRESS = re.compile(r"[a-z][a-z0-9+.-]*:/[^\s'\"]*")
+LOTUS_HOST = "fcitx5-lotus.pages.dev"
+PPA_HOSTS = ("ppa.launchpadcontent.net", "ppa.launchpad.net")
+PPA_PATH = "/vietnamlinuxfamily/caram-os/ubuntu"
+LOCAL = ("file", "copy", "cdrom")
+
+UNMET = "The following packages have unmet dependencies:\n"
+DISK_SPACE = re.compile(r"^After this operation, ([\d.]+) ([kMGT]?)B (of additional )?disk space will be ", re.MULTILINE)
+UNITS = {"": 1, "k": 10**3, "M": 10**6, "G": 10**9, "T": 10**12}
+
+
+class ViewError(Exception):
+    """apt or dpkg could not do it; the text is their own words."""
+
+
+@dataclass(frozen=True)
+class Aside:
+    """A file, by its path on the computer, that cannot stay beside the files of CaramOS's packages. Without `line` it
+    has to move. With one the conversion has to stop: the file also has sources that are not ours to move, or it is
+    /etc/apt/sources.list, and the person has to look at this line."""
+
+    path: Path
+    kind: str
+    line: int | None
+
+
+@dataclass(frozen=True)
+class UpdateResult:
+    """`failed`: the address of each source that could not be read, without user name and password. `offline`: not one
+    source on a server could be. `clock`: apt says that a source is from the future, so the clock here is behind."""
+
+    failed: list[str]
+    offline: bool
+    clock: bool = False
+
+
+@dataclass(frozen=True)
+class Simulation:
+    """What apt would do. `error` is empty, or apt's own words, and then nothing else counts. `download_bytes` is what is
+    not in the cache yet; `disk_bytes` is negative when the computer has more room afterwards."""
+
+    installs: tuple[str, ...] = ()
+    upgrades: tuple[str, ...] = ()
+    removals: tuple[str, ...] = ()
+    download_bytes: int = 0
+    disk_bytes: int = 0
+    error: str = ""
+
+
+@dataclass(frozen=True)
+class Entry:
+    """An address in a file of sources that is switched on, and its line, counted from 1."""
+
+    line: int
+    uri: str
+
+
+@dataclass
+class View:
+    root: Path = Path("/")
+    work: Path = Path("/var/cache/caramos-convert")
+    # Of Linux Mint, as prepare() was told.
+    release: str = field(default="", init=False)
+    # What Mint's own upgrade to 22.3 takes away (plan-phase-3.md, Task 5). Nothing else may go.
+    allowed_removals: tuple[str, ...] = field(default=(), init=False)
+
+    @property
+    def sources(self) -> Path:
+        return self.work / "sources.list.d"
+
+    def prepare(self, *, release: str) -> list[Aside]:
+        """Make the sources of the view, and say which files of the computer are in the way of CaramOS's own."""
+        self.release = release
+        self._configure()
+        for old in self.sources.iterdir():
+            old.unlink()
+        asides, kinds = [], dict(OUR_FILES)
+        main = self.root / "etc/apt/sources.list"
+        for path in [main, *_source_files(self.root / "etc/apt/sources.list.d")]:
+            if not path.is_file():
+                continue
+            place = Path("/") / path.relative_to(self.root)
+            text, modern = _read(path), path.suffix == ".sources"
+            entries = _entries(text, modern)
+            ours = [entry for entry in entries if whose(entry.uri)]
+            others = [entry for entry in entries if not whose(entry.uri)]
+            # CaramOS's PPA counts more than Lotus beside it, and more than the name of the file.
+            kind = CARAMOS if any(whose(entry.uri) == CARAMOS for entry in ours) else OUR_FILES.get(place, OWN)
+            if place in OUR_FILES:
+                kinds[place] = kind
+                # Moving it would take the person's other repository away without a word.
+                if others:
+                    asides.append(Aside(place, kind, others[0].line))
+            elif ours and (others or path == main):
+                asides += [Aside(place, whose(entry.uri), entry.line) for entry in ours]
+            elif ours:
+                asides.append(Aside(place, kind, None))
+            # Also a file in which we find no source: when apt cannot read it, the simulation has to say so.
+            if others or path == main or not (ours or place in OUR_FILES):
+                self._add("00-sources.list" if path == main else path.name, _without_ours(text, modern))
+        named = {aside.path for aside in asides}
+        asides += [Aside(place, kind, None) for place, kind in kinds.items()
+                   if place not in named and os.path.lexists(self.root / place.relative_to("/"))]
+        self._add_ours()
+        return asides
+
+    def update(self) -> UpdateResult:
+        """Read every source of the view anew. One that does not answer keeps the list it had."""
+        result = self._apt("update")
+        known = self.addresses()
+        lines = without_credentials(result.stdout + result.stderr).splitlines()
+        # A repository without a Release file is asked for its index in one form of compression after the other, all under
+        # one number. An "Err:" for each that is missing means nothing when another one came.
+        answers = {match[1]: line for line in lines if (match := ANSWER.match(line))}
+        errors = [line for line in answers.values() if line.startswith("Err:")]
+        errors += [line for line in lines if line.startswith(("E: ", "W: Failed to fetch "))]
+        failed: list[str] = []
+        for line in errors:
+            for word in ADDRESS.findall(line):
+                # An error names the address of the source, or of one of its files.
+                near = [address for address in known if f"{word.rstrip('/')}/".startswith(f"{address}/")]
+                failed += [address for address in near[:1] if address not in failed]
+        servers = [address for address in known if address.partition(":")[0] not in LOCAL]
+        offline = bool(servers) and set(servers) <= set(failed)
+        return UpdateResult(failed, offline, clock=any(" is not valid yet " in line for line in lines))
+
+    def addresses(self) -> dict[str, set[str]]:
+        """The address of each source of the view, without credentials and the / at its end, the longest first, and the
+        names of the files that have it."""
+        found: dict[str, set[str]] = {}
+        for path in _source_files(self.sources):
+            for entry in _entries(_read(path), path.suffix == ".sources"):
+                found.setdefault(without_credentials(entry.uri).rstrip("/"), set()).add(path.name)
+        return dict(sorted(found.items(), key=lambda item: -len(item[0])))
+
+    def simulate(self, names: list[str], *, purge: bool = False, ignore_holds: bool = False,
+                 sizes: bool = True) -> Simulation:
+        """What installing (or purging) the packages would do, without the packages that they only recommend. Without
+        `sizes` it takes half the time, and both are 0: with_sizes() can still find them."""
+        command = (*(("purge",) if purge else INSTALL), *(("--ignore-hold",) if ignore_holds else ()))
+        result = self._apt("-s", *command, *names)
+        if result.returncode != 0:
+            return Simulation(error=_words(result))
+        installs, upgrades, removals = [], [], []
+        for line in result.stdout.splitlines():
+            action, name, *rest = [*line.split(), "", ""][:3]
+            if action == "Inst":
+                (upgrades if rest[0].startswith("[") else installs).append(name)
+            elif action in ("Remv", "Purg") and name not in removals:
+                removals.append(name)
+        simulation = Simulation(tuple(installs), tuple(upgrades), tuple(removals))
+        return self.with_sizes(simulation, names, command) if sizes else simulation
+
+    def with_sizes(self, simulation: Simulation, names: list[str], command: Sequence[str] = INSTALL) -> Simulation:
+        """A simulation of installing these packages that was made without its sizes, with them: the bytes that are still
+        to come, and those that the disk loses. `-s` tells neither. Not with --assume-no: apt asks no question when only
+        the packages change that the command names, and installs them. --print-uris ends before anything is installed,
+        and takes no lock. But when there is nothing to do it writes the computer's extended_states."""
+        if simulation.error or not (simulation.installs or simulation.upgrades or simulation.removals):
+            return simulation
+        listed = self._apt(*command, "--print-uris", *names)
+        if listed.returncode != 0:
+            return Simulation(error=_words(listed))
+        # 'https://…/vlc.deb' vlc.deb 1234 SHA256:…, one line for each file that is not in the cache.
+        download = sum(int(size) for size in re.findall(r"^'.*' \S+ (\d+)", listed.stdout, re.MULTILINE))
+        change = DISK_SPACE.search(listed.stdout)
+        disk = round(float(change[1]) * UNITS[change[2]]) if change else 0
+        return replace(simulation, download_bytes=download, disk_bytes=disk if change and change[3] else -disk)
+
+    def fetch(self, names: list[str], progress: Callable[[int, int], None]) -> None:
+        """Download what installing the packages needs and is not here yet. `progress` gets the bytes that have come and
+        those of the whole. Files that came stay when it fails (ViewError), and the next call goes on."""
+        planned = self.simulate(names)
+        if planned.error:
+            raise ViewError(planned.error)
+        total = planned.download_bytes
+        progress(0, total)
+        if not (planned.installs or planned.upgrades):
+            return
+        reader, writer = os.pipe()
+        command = self._look(*INSTALL, "--download-only", "-y", *NO_LOCK, "-o", f"APT::Status-Fd={writer}", *names)
+        with tempfile.TemporaryFile("w+", errors="replace") as output:
+            # When `progress` fails, the pipe is closed first: that ends apt, and only then is it waited for.
+            with (subprocess.Popen(command, env=self.environment(), stdin=subprocess.DEVNULL, stdout=output, stderr=output,
+                                   pass_fds=(writer,)) as process, open(reader, encoding="utf-8") as status):
+                os.close(writer)
+                for line in status:
+                    kind, _, percent, *_ = [*line.split(":"), "", "", ""]
+                    if kind == "dlstatus":
+                        progress(min(total, int(total * float(percent) / 100)), total)
+            output.seek(0)
+            result = subprocess.CompletedProcess(command, process.returncode, "", output.read())
+        _note(result)
+        if result.returncode != 0:
+            raise ViewError(_words(result))
+        progress(total, total)
+
+    def install_command(self, names: list[str]) -> list[str]:
+        """The install itself, from the files that fetch() brought and with the configuration files that the person has
+        (CONFIG has dpkg's options for it). It runs in environment(). The person's own programs run around it, as around
+        every other install."""
+        self._configure()
+        return ["apt-get", "-c", str(self.work / "apt.conf"), *INSTALL, "--no-download", "-y", *names]
+
+    def candidates(self, names: list[str]) -> dict[str, dict[str, str]]:
+        """The fields of the version that apt would install, for each of the packages that it knows."""
+        shown = self._run(self._look("show", "--no-all-versions", *names, program="apt-cache"))
+        found = {}
+        for stanza in shown.stdout.split("\n\n"):
+            fields = dict(line.split(": ", 1) for line in stanza.splitlines() if re.match(r"[\w-]+: ", line))
+            if "Package" in fields:
+                found.setdefault(fields["Package"], fields)
+        return found
+
+    def states(self) -> dict[str, tuple[str, str]]:
+        """What dpkg says of each package: what the person wants (`install`, `hold`) and what it is (`installed`, or
+        `reinstreq` when dpkg itself asks for the package again). Named as apt names them."""
+        # The \n is for dpkg-query to read, so that the command is one line of the log.
+        form = r"${Package} ${Architecture} ${db:Status-Want} ${db:Status-Status} ${db:Status-Eflag}\n"
+        command = ["dpkg-query", f"--admindir={self.root / 'var/lib/dpkg'}", "--show", f"--showformat={form}"]
+        result = self._run(command)
+        if result.returncode != 0:
+            raise ViewError(without_credentials(result.stderr.strip()))
+        found = {}
+        for line in result.stdout.splitlines():
+            name, *architecture, want, state, flag = line.split()
+            other = architecture not in ([], ["all"], ["amd64"])
+            found[f"{name}:{architecture[0]}" if other else name] = (want, state if flag == "ok" else flag)
+        return found
+
+    def check(self) -> str:
+        """Empty, or apt's words about packages that already miss what they depend on."""
+        result = self._apt("check", *NO_LOCK)
+        return "" if result.returncode == 0 else _words(result)
+
+    def environment(self) -> dict[str, str]:
+        """For every program here: in English, whose words this module reads."""
+        env = {name: value for name, value in os.environ.items() if name not in ("LANG", "LANGUAGE")}
+        env = {name: value for name, value in env.items() if not name.startswith("LC_")} | {"LC_ALL": "C.UTF-8"}
+        if self.root != Path("/"):
+            env["APT_CONFIG"] = str(self.work / "root.conf")
+        return env
+
+    def _look(self, *args: str, program: str = "apt-get") -> list[str]:
+        """A command that changes nothing but the view."""
+        self._configure()
+        return [program, "-c", str(self.work / "apt.conf"), "-c", str(self.work / "look.conf"), *args]
+
+    def _apt(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return self._run(self._look(*args))
+
+    def _run(self, command: list[str]) -> subprocess.CompletedProcess[str]:
+        result = subprocess.run(command, env=self.environment(), stdin=subprocess.DEVNULL, capture_output=True,
+                                encoding="utf-8", errors="replace", check=False)
+        _note(result)
+        return result
+
+    def _configure(self) -> None:
+        """The folders of the view and its settings, also for a process that never called prepare(). apt's own user
+        (_apt), which downloads, has to get into the first three; a source can hold a password."""
+        for folder, mode in ((self.work, 0o755), (self.work / "lists", 0o755), (self.work / "archives", 0o755),
+                             (self.sources, 0o700)):
+            folder.mkdir(parents=True, exist_ok=True)
+            folder.chmod(mode)
+        (self.work / "apt.conf").write_text(CONFIG.format(work=self.work), encoding="utf-8")
+        (self.work / "look.conf").write_text(LOOK, encoding="utf-8")
+        if self.root != Path("/"):
+            # Read before everything else, so that apt looks for the settings of that computer and not for ours.
+            (self.work / "root.conf").write_text(
+                f'Dir "{self.root}/";\nDir::State::status "{self.root}/var/lib/dpkg/status";\n', encoding="utf-8")
+
+    def _add(self, name: str, text: str) -> None:
+        """A file of sources for the view, beside one of the same name."""
+        path = self.sources / name
+        while path.exists():
+            path = path.with_name(f"x-{path.name}")
+        with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as file:
+            file.write(text.encode("utf-8", "surrogateescape"))
+
+    def _add_ours(self) -> None:
+        for place in OUR_FILES:
+            if place.suffix == ".gpg":
+                continue
+            text = _read(self.root / SHARE / place.name)
+            for key in OUR_FILES:
+                if key.suffix == ".gpg":
+                    text = text.replace(str(key), str(self.root / SHARE / key.name))
+            self._add(place.name, text)
+        for path in _source_files(self.root / EXTRA):
+            if path.suffix == ".sources" and _only_root_writes(path) and _only_root_writes(path.parent):
+                self._add(path.name, _read(path))
+
+
+def whose(uri: str) -> str | None:
+    """CARAMOS for CaramOS's PPA, OWN for Lotus's repository, None for every other address."""
+    host, _, path = CREDENTIALS.sub("", uri).partition("://")[2].rstrip("/").partition("/")
+    host = host.lower().partition(":")[0]
+    if host in PPA_HOSTS and f"/{path}".endswith(PPA_PATH):
+        return CARAMOS
+    return OWN if host == LOTUS_HOST and path.startswith("apt") else None
+
+
+def without_credentials(text: str) -> str:
+    """The text without the user name and the password of any address in it."""
+    return CREDENTIALS.sub("", text)
+
+
+def _note(result: subprocess.CompletedProcess[str]) -> None:
+    """The command, how it ended and what went wrong, for the log."""
+    errors = [line for line in (result.stdout + result.stderr).splitlines() if re.match(r"[EW]: |Err:|dpkg-query: ", line)]
+    text = "\n  ".join([f"{shlex.join(map(str, result.args))}: {result.returncode}", *errors])
+    log.info("%s", without_credentials(text))
+
+
+def _words(result: subprocess.CompletedProcess[str]) -> str:
+    """apt's own words about what went wrong."""
+    text = result.stdout + result.stderr
+    unmet = text.partition(UNMET)[2].partition("\nE: ")[0].splitlines()
+    errors = [line for line in text.splitlines() if line.startswith("E: ")]
+    said = [*(line for line in unmet if line.startswith(" ")), *errors] or [text.strip()]
+    return without_credentials("\n".join(said)) or f"apt-get: {result.returncode}"
+
+
+def _read(path: Path) -> str:
+    return path.read_bytes().decode("utf-8", "surrogateescape")
+
+
+def _source_files(folder: Path) -> list[Path]:
+    """The files of a sources.list.d that apt reads, in its order."""
+    if not folder.is_dir():
+        return []
+    return sorted(path for path in folder.iterdir() if SOURCE_NAME.fullmatch(path.name) and path.is_file())
+
+
+def _only_root_writes(path: Path) -> bool:
+    """Of a link too it is the link that counts, and to a link everybody can write."""
+    state = path.lstat()
+    return state.st_uid == 0 and not state.st_mode & 0o022
+
+
+def _entries(text: str, modern: bool) -> list[Entry]:
+    """The addresses that are switched on in a .list, or in a .sources (`modern`)."""
+    if not modern:
+        lines = enumerate(text.split("\n"), 1)
+        return [Entry(number, match["uri"]) for number, line in lines if (match := ONE_LINE.match(line))]
+    return [entry for stanza in _stanzas(text) if _switched_on(stanza) for entry in _uris(stanza)]
+
+
+Stanza = dict[str, list[tuple[int, str]]]
+
+
+def _stanzas(text: str) -> list[Stanza]:
+    """The stanzas of a .sources: each field, in small letters, with its lines and their numbers."""
+    stanzas: list[Stanza] = [{}]
+    name = ""
+    for number, line in enumerate(text.split("\n"), 1):
+        if not line.strip():
+            stanzas.append({})
+        elif line[0] in " \t":
+            stanzas[-1].setdefault(name, []).append((number, line))
+        elif line[0] != "#":
+            name, _, value = line.partition(":")
+            name = name.strip().lower()
+            stanzas[-1][name] = [(number, value)]
+    return stanzas
+
+
+def _switched_on(stanza: Stanza) -> bool:
+    return "".join(value for _, value in stanza.get("enabled", [])).strip().lower() not in OFF
+
+
+def _uris(stanza: Stanza) -> list[Entry]:
+    return [Entry(number, word) for number, value in stanza.get("uris", []) for word in value.split()]
+
+
+def _without_ours(text: str, modern: bool) -> str:
+    """The same sources without CaramOS's PPA and Lotus: apt refuses to read one repository twice with two keys."""
+    lines = text.split("\n")
+    if not modern:
+        for entry in _entries(text, modern):
+            if whose(entry.uri):
+                lines[entry.line - 1] = ""
+        return "\n".join(lines)
+    for stanza in _stanzas(text):
+        entries = _uris(stanza)
+        kept = [entry.uri for entry in entries if not whose(entry.uri)]
+        if len(kept) == len(entries):
+            continue
+        # A comment and not an empty line, which would end the stanza.
+        for number, _ in stanza["uris"] if kept else [line for values in stanza.values() for line in values]:
+            lines[number - 1] = "#"
+        if kept:
+            lines[stanza["uris"][0][0] - 1] = f"URIs: {' '.join(kept)}"
+    return "\n".join(lines)

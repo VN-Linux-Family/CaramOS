@@ -4,7 +4,8 @@ self-update, against them (caramos_ota.unfinished, caramos_ota.cli; design 4.1.3
 AptRoot is a folder with dpkg's database and apt's own folders, and an APT_CONFIG file that points apt there. A folder
 next to it holds the commands caramos-ota runs, first in PATH: `dpkg` (--root, --force-not-root,
 --force-script-chrootless) and `dpkg-query` (--admindir) on the root; `apt-get`, `apt-mark` and `apt-cache` with the
-root's APT_CONFIG. apt-get, dpkg and apt-mark run under fakeroot. Before every apt call the wrappers remove pkgcache.bin
+root's APT_CONFIG. apt-get, dpkg and apt-mark run under fakeroot, which ends only when every process they started has
+closed its standard error (UNDER_FAKEROOT; harness.py says why). Before every apt call the wrappers remove pkgcache.bin
 and srcpkgcache.bin: apt compares whole seconds and trusts a cache of the same second. With Debug::NoLocking apt does
 not notice dpkg's journal: the tests assert that the code finished it.
 
@@ -75,6 +76,7 @@ APP_CENTER = "caramos-app-center"
 # Another set of the PPA whose packages depend on each other with (= version), as fcitx5 with its library.
 FCITX = ("fcitx5", "libfcitx5core7")
 BUSINESS = "caramos-business"
+ARTWORK = "caramos-artwork"
 # caramos-ota's dependency that Ubuntu ties to its library with (= version), and updates often.
 PKEXEC, POLKIT = "pkexec", "libpolkit-agent-1-0"
 UBUNTU_VERSION = "99"
@@ -87,7 +89,7 @@ LINUX_MINT_INFO = 'RELEASE=22.3\nCODENAME=zena\nEDITION="Cinnamon"\nDESCRIPTION=
 
 
 def version(release: int, revision: int = 1) -> str:
-    """The version of caramos-ota and of the set in release n; revision 2 is a hotfix of caramos-ota alone."""
+    """The version of caramos-ota and of the set in release n; revision 2: one of the two built again."""
 
     return f"1.7.0.{release}-0caramos{revision}"
 
@@ -98,6 +100,10 @@ def fcitx_version(release: int) -> str:
 
 def business_version(release: int) -> str:
     return f"0.5.{release}"
+
+
+def artwork_version(release: int) -> str:
+    return f"0.{release}"
 
 
 def run(command: list[str], **options: object) -> subprocess.CompletedProcess[str]:
@@ -136,7 +142,7 @@ class Packages:
         text = control.read_text(encoding="utf-8")
         old = re.search(r"^Version: (.*)$", text, re.MULTILINE)[1]
         text = re.sub(r"^Version: .*$", f"Version: {new}", text, flags=re.MULTILINE)
-        text = text.replace(f"(= {old})", f"(= {version(release)})")
+        text = text.replace(f"(= {old})", f"(= {new})")
         if needs:
             text = re.sub(r"^(Depends: .*)$", rf"\1, {needs}", text, count=1, flags=re.MULTILINE)
         control.write_text(text, encoding="utf-8")
@@ -166,7 +172,7 @@ class Packages:
 
         return json.dumps({"schema": 1, "release": "1.7.0", "with_this_release": [*SET, *EDITION_ONLY],
                            "packages": {**{name: fcitx_version(release) for name in FCITX},
-                                        BUSINESS: business_version(release)},
+                                        ARTWORK: artwork_version(release), BUSINESS: business_version(release)},
                            "may_remove": {}}, indent=1) + "\n"
 
     @staticmethod
@@ -212,20 +218,24 @@ class Packages:
     def business(self, release: int, *, kill: bool = False) -> Path:
         return self.empty(BUSINESS, business_version(release), kill=kill)
 
+    def artwork(self, release: int) -> Path:
+        return self.empty(ARTWORK, artwork_version(release))
+
     def app_center(self, number: str = "1.4.3") -> Path:
         return self.empty(APP_CENTER, number)
 
-    def ubuntu(self, *, pkexec: int = 1) -> list[Path]:
-        """What the real packages need from Ubuntu or Mint, empty; pkexec and its library in the version `pkexec`."""
+    def ubuntu(self, *, pkexec: int = 1, needed_by: tuple[str, ...] = SET) -> list[Path]:
+        """What the real packages `needed_by` and caramos-ota need from Ubuntu or Mint, empty (caramos-artwork too);
+        pkexec and its library in the version `pkexec`."""
 
         names: set[str] = set()
-        for deb in [*(self.real[name] for name in (*SET, OTA))]:
+        for deb in [*(self.real[name] for name in (*needed_by, OTA))]:
             fields = run(["dpkg-deb", "--showformat=${Pre-Depends}, ${Depends}", "-W", str(deb)]).stdout
             for clause in fields.split(","):
                 first = clause.split("|")[0].strip()
                 if first:
                     names.add(re.split(r"[\s:(]", first, maxsplit=1)[0])
-        names -= {*SET, OTA, *FCITX, PKEXEC, POLKIT}
+        names -= {*needed_by, OTA, *FCITX, PKEXEC, POLKIT}
         debs = [self.empty(name, UBUNTU_VERSION) for name in sorted(names)]
         debs.append(self.empty(POLKIT, str(pkexec)))
         debs.append(self.empty(PKEXEC, str(pkexec), f"{POLKIT} (= {pkexec})"))
@@ -298,9 +308,18 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
 # as one on a full disk fails (ENOSPC). Only dpkg: apt's own cache would make apt stop before dpkg starts.
 DISK_FULL = "QA_DISK_FULL"
 
+# Runs a command under fakeroot and ends with its exit status, but not before every process it started has closed its
+# standard error, a status-logger of the host's dpkg (needrestart's on GitHub's runners) among them. Standard error, and
+# not harness.py's descriptor 8: apt closes every descriptor above 2 in the dpkg it starts, dpkg the logger's output.
+# bash for its pipefail: the exit status is the command's, not cat's.
+UNDER_FAKEROOT = """exec fakeroot -- bash -c 'set -o pipefail; { "$@" 2>&1 >&3 3>&- | cat >&2 3>&-; } 3>&1' bash"""
+
+# Seconds that one command of AptRoot may take.
+CALL_LIMIT = 600
+
 WRAPPERS = {
     "dpkg": """#!/bin/sh
-if [ -z "${{FAKEROOTKEY:-}}" ]; then exec fakeroot -- "$0" "$@"; fi
+if [ -z "${{FAKEROOTKEY:-}}" ]; then {under_fakeroot} "$0" "$@"; fi
 if [ -n "${{QA_DISK_FULL:-}}" ]; then trap '' XFSZ; ulimit -f "$QA_DISK_FULL"; fi
 exec /usr/bin/dpkg --root={root} --admindir={root}/var/lib/dpkg --force-not-root --force-script-chrootless \\
     --log={root}/var/log/dpkg.log --path-include='*' "$@"
@@ -314,7 +333,7 @@ for _command in ("apt-get", "apt-mark", "apt-cache"):
 export APT_CONFIG={{root}}/etc/apt/test.conf
 rm -f {{root}}/var/cache/apt/pkgcache.bin {{root}}/var/cache/apt/srcpkgcache.bin
 """ + ("exec /usr/bin/apt-cache \"$@\"\n" if _command == "apt-cache" else
-       f'if [ -z "${{{{FAKEROOTKEY:-}}}}" ]; then exec fakeroot -- /usr/bin/{_command} "$@"; fi\n'
+       f'if [ -z "${{{{FAKEROOTKEY:-}}}}" ]; then {{under_fakeroot}} /usr/bin/{_command} "$@"; fi\n'
        f'exec /usr/bin/{_command} "$@"\n')
 
 APT_CONF = """Dir "{root}/";
@@ -364,7 +383,7 @@ class AptRoot:
         self.bin.mkdir(exist_ok=True)
         for name, text in WRAPPERS.items():
             path = self.bin / name
-            path.write_text(text.format(root=self.base), encoding="utf-8")
+            path.write_text(text.format(root=self.base, under_fakeroot=UNDER_FAKEROOT), encoding="utf-8")
             path.chmod(0o755)
         (self.base / "etc/apt/test.conf").write_text(APT_CONF.format(root=self.base, bin=self.bin, nowhere=NOWHERE),
                                                       encoding="utf-8")
@@ -399,7 +418,7 @@ class AptRoot:
 
     def command(self, *args: str, check: bool = True, **more: str) -> subprocess.CompletedProcess[str]:
         result = subprocess.run(list(args), capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL,
-                                env={**self.environment, **more}, timeout=600)
+                                env={**self.environment, **more}, timeout=CALL_LIMIT)
         if check and result.returncode != 0:
             raise AssertionError(f"{' '.join(args)}: {result.returncode}\n{result.stdout}{result.stderr}")
         return result

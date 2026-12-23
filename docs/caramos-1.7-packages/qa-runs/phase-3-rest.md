@@ -76,3 +76,47 @@ Trước khi máy thứ hai được chuyển, `caram` nhìn thấy trên Mint m
 - Cài gói từ PPA thật thay cho kho thử trong phòng máy.
 - `xfce4-docklike-plugin` 0.4.2-0caramos3 phải lên PPA cùng bản này, nếu không F2 chỉ hết ở menu Start.
 - `mintupgrade` tới Mint 27: ở bước kiểm kho, nó sẽ báo PPA của CaramOS chưa có gói cho Ubuntu 26.04 và các gói Fcitx5 của CaramOS phải hạ về bản của Ubuntu, rồi tự dừng trước khi đổi gì. Đường nâng cấp đó thuộc CaramOS 2.0.
+
+## Lần chạy thứ hai, 24/12/2026: máy không chuyển được và lần chuyển bị chặn
+
+Bốn ca cuối của giai đoạn 3: gói mở trên hệ chưa hỗ trợ (TC-CONV-04), rút mạng lúc đang tải (TC-CONV-09), chạy thử không đạt (TC-CONV-19), tài khoản có vấn đề (TC-CONV-21).
+
+### Chạy bằng gì
+
+- Nhánh gộp tại `246a4472`, bản dựng thử `1.7.0~test81`; sau khi sửa F5 thì dựng lại thành `~test82` từ `beabd57f`. Lượt MATE đầu tiên chạy với `~test81`, mọi lượt khác với `~test82`. Gói lấy từ kho có ký đặt trong phòng máy.
+- TC-CONV-04: phiên chạy thử, không cài. ISO tải từ máy chủ chính thức của Mint, `sha256sum.txt` có chữ ký đúng của Linux Mint ISO Signing Key, và tệp ISO khớp mã.
+- Ba ca còn lại: một máy ảo Linux Mint 22.3 Xfce có hai tài khoản `caram` (quản trị viên) và `ban2`, mỗi trường hợp bắt đầu lại từ cùng một bản lưu. Ổ đĩa phòng máy không đủ chỗ cho thêm một máy Cinnamon. Trên Cinnamon đã có lượt trước cho TC-CONV-19 (ba trường hợp đầu) và TC-CONV-21, trong [phase-3-task12a.md](phase-3-task12a.md).
+- So máy trước và sau bằng `qa_golden.py`.
+
+### Kết quả
+
+| Ca | Làm gì | Kết quả |
+|---|---|---|
+| CONV-04, Mint 22.3 MATE | Mở gói bằng trình cài gói của máy, một lần giao diện tiếng Anh, một lần tiếng Việt | **Đạt sau khi sửa F5.** "Máy này chạy Linux Mint bản MATE, còn CaramOS chỉ có bản Cinnamon và Xfce. Bạn có thể tải file ISO ở caramos.vietnamlinuxfamily.net để cài mới." |
+| CONV-04, LMDE 7 | Như trên | **Đạt.** "Máy này chạy LMDE, bản Linux Mint dựa trên Debian, nên không chuyển thẳng sang CaramOS được. …" |
+| CONV-04, Mint 21.3 | Như trên, trình cài gói là gdebi | **Đạt.** "Máy này đang chạy Linux Mint cũ hơn bản 22. Bạn dùng công cụ nâng cấp của Mint để lên bản 22, rồi mở lại gói này." |
+| CONV-04, Mint 27 | Như trên | **Đạt.** "Máy này đang chạy Linux Mint 27. CaramOS 2.0 sẽ hỗ trợ bản này, còn CaramOS 1.7 chỉ chuyển được máy Mint 22." |
+| CONV-19, gói cài lỗi | `caramos-branding` có script cài đặt bị lỗi | **Đạt.** "Chạy thử chưa ổn, máy vẫn là Linux Mint như cũ. Phần mềm caramos-branding cài không xong. Xử lý xong, bạn bấm Kiểm tra lại." |
+| CONV-19, tài khoản không chuyển được | `~/.config/xfce4` của `ban2` là liên kết tới `/srv/ban2/xfce4` | **Đạt.** Báo ngay ở trang đầu, chưa có nút "Bắt đầu": "ban2: /home/ban2/.config/xfce4 là liên kết trỏ ra ngoài thư mục riêng của tài khoản. Bạn chép phần đó vào hẳn trong thư mục riêng, thay cho liên kết, rồi bấm Kiểm tra lại." |
+| CONV-19, gói ghi vào tài liệu | Một gói ghi thêm tệp vào `~/Documents` | **Đạt.** Nêu đúng đường dẫn và tên của cả hai tài khoản. Trong thư mục thật không có tệp nào như vậy |
+| CONV-19, gói xóa tệp chung | Một gói xóa `/srv/family/anh-cuoi.jpg` | **Đạt.** "Việc chuyển sẽ làm mất hoặc đổi /srv/family/anh-cuoi.jpg, một file không thuộc phần mềm nào." Ảnh còn nguyên |
+| CONV-21, tệp bị khóa | `sudo chattr +i` trên `~/.config/dconf/user` của `ban2` | **Đạt.** Nêu tên `ban2`, đường dẫn, lệnh `sudo chattr -i -a …` và nút "Chép"; không có "Bắt đầu". Mở khóa, bấm "Kiểm tra lại" thì "Bắt đầu" hiện ra |
+| CONV-21, thư mục riêng mã hóa | `maho` mã hóa cả thư mục riêng, `rieng` chỉ mã hóa `~/Private`; cả hai đã đăng xuất | **Đạt.** `maho` được nêu tên trong mục "Bạn nên biết" và không chặn việc chuyển. Chuyển xong, từng người gõ mật khẩu ở màn hình đăng nhập: thư mục mở ra, tài khoản được chuyển, lá thư của `maho` còn nguyên |
+| CONV-21, ổ gần đầy | `/home` nằm trên ổ riêng, chỉ còn 596 KB | **Đạt.** "caram: ổ chứa thư mục riêng không còn đủ chỗ để cất cài đặt cũ. Bạn dọn bớt rồi bấm Kiểm tra lại." Dọn xong, bấm "Kiểm tra lại" thì "Bắt đầu" hiện ra. Dừng ở đó, không chuyển tiếp |
+| CONV-09 | Cho mạng chậm lại, bấm "Bắt đầu", rút mạng khi đã tải 17 MB, cắm lại, bấm "Thử lại" | **Đạt.** 31 giây sau khi rút: "Chưa tải đủ, máy vẫn là Linux Mint như cũ. Phần đã tải được giữ lại." Bấm "Thử lại": 10 giây sau tải xong phần còn lại, chạy thử rồi chuyển xong |
+
+### Máy có bị đổi gì không
+
+- **TC-CONV-04:** 11156 mục trên MATE, 9584 trên LMDE, 11802 trên Mint 21.3, 10457 trên Mint 27, giống hệt nhau trước và sau. Hai dòng về khởi động không đọc được trong phiên chạy thử, cả trước lẫn sau. Không có kho mới, khóa mới, gói mới hay thư mục nào của CaramOS.
+- **TC-CONV-19 và lần rút mạng:** chỉ có thêm tệp của chính gói `caramos-convert`. CUPS tự ghi lại `subscriptions.conf` của nó sau mỗi lần khởi động. Không có `/var/lib/caramos`.
+- **TC-CONV-21, lúc đang xem các tài khoản:** so nội dung, quyền và thời gian của từng tệp trong các thư mục riêng, ở lượt có `maho` và lượt ổ gần đầy. Chỉ khác nhật ký của phiên đang mở, gói vừa tải và tệp của công cụ thử. Lượt có tệp bị khóa thì không so kiểu này.
+- **Sửa xong rồi chuyển:** cả bốn trường hợp của TC-CONV-19 đều chạy thử lại từ đầu (38 tới 67 giây) và chuyển xong. Hai lần chuyển ở TC-CONV-09 và TC-CONV-21 cũng vậy. Sau mỗi lần, `dpkg --audit` và `apt-get check` sạch, `caramos-convert` đã tự gỡ, tài liệu không đổi. `caram` được chuyển ở lần đăng nhập đầu, mất 0,8 tới 1,2 giây.
+
+### Lỗi tìm thấy
+
+- **F5 (vừa, đã sửa).** Trên Linux Mint MATE, thông báo từ chối biến mất trước khi kịp đọc. Còn lại chỉ có cửa sổ của trình cài gói ghi "Hoạt động gói thất bại", nên người dùng không biết vì sao. MATE đóng mọi thông báo sau 7 giây, kể cả loại quan trọng, trừ khi thông báo ghi rõ là không có hạn. Đã sửa trong `caramos-convert` (`--expire-time=0`), có test. Với bản đã sửa, thông báo vẫn còn trên màn hình hơn một phút sau. Xem lại: mở gói trên phiên chạy thử của Linux Mint 22.3 MATE rồi đợi 10 giây.
+
+### Còn phải biết
+
+- Lượt này không có máy Cinnamon cho TC-CONV-09, 19 và 21. Gói xóa tệp trong `/srv/family` mới thấy trên Xfce.
+- `maho` và `rieng` chưa từng đăng nhập trên Mint, nên không có cài đặt cũ để cất. Chưa thử một tài khoản mã hóa đã dùng lâu.

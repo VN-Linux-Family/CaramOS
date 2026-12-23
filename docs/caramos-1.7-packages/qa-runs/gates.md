@@ -2,7 +2,7 @@
 
 Đọc lúc 23/12/2026, khoảng 23:20, ở commit `e25c0f46` của nhánh `caramos-1.7-packages`. Danh sách case lấy từ [qa.md](../qa.md), mục 6. Bảng này chỉ đọc lại bằng chứng đã có, không chạy thêm case nào trên máy.
 
-**Kết luận: chưa giai đoạn nào đủ điều kiện để ký.** GĐ2, GĐ3 và GĐ4b còn case P0 trượt. Bản sửa của phần lớn các case trượt đã viết xong nhưng chưa merge.
+**Kết luận: chưa giai đoạn nào đủ điều kiện để ký.** GĐ2 và GĐ4b còn case P0 trượt. GĐ3 không còn case nào trượt, nhưng OTA-09 và BOOT-04 (P0) mới đạt một phần. Bản sửa của phần lớn các case trượt đã viết xong nhưng chưa merge.
 
 ## Cách đọc
 
@@ -18,7 +18,7 @@
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
 | GĐ2 | 88 | 41 | 5 | 26 | 2 | 19 | 40 trên 78 |
-| GĐ3 | 25 | 19 | 10 | 5 | 1 | 0 | 5 trên 19 |
+| GĐ3 | 25 | 23 | 10 | 2 | 0 | 0 | 2 trên 19 |
 | GĐ4a | 71 | 24 | 20 | 13 | 0 | 34 | 39 trên 61 |
 | GĐ4b | 91 | 57 | 57 | 23 | 1 | 10 | 27 trên 79 |
 
@@ -54,10 +54,6 @@ OTA-06 và ID-08 không trượt hẳn nhưng cũng cần sửa trước:
 
 | Case | Cách rẻ nhất | Mất | Cần bản cuối? |
 |---|---|---|---|
-| CONV-07, CONV-12, RUN-11 | Một máy ảo Mint 22.3 chuyển một lần, cài thêm mintupgrade, kiểm cả ba | 2 giờ | Không |
-| CONV-13, CONV-11, CONV-17 | Một máy ảo nữa: tài khoản không có quyền quản trị, bộ gõ tiếng Trung, trả lại giao diện Mint | 2 giờ | Không |
-| CONV-04 | Mở gói trên phiên chạy thử của LMDE, Mint 21 và Mint 27, không cần cài | 1 giờ | Không |
-| CONV-18, 19, 21 | Máy ảo Xfce hai tài khoản và Mint 22.0, sau khi merge bản sửa | 3 giờ | Sau khi merge |
 | OTA-09 | Máy vừa chuyển, nhận bản kế tiếp từ PPA thử | 1 giờ | Có |
 | BOOT-04 | Máy ảo UEFI có Windows thật | 2 giờ | Có |
 
@@ -94,7 +90,6 @@ P1 được bỏ qua nếu chủ dự án đồng ý.
 
 | Case | Giai đoạn | Cách rẻ nhất | Mất | Cần bản cuối? |
 |---|---|---|---|---|
-| CONV-09 (trượt) | GĐ3 | Merge bản sửa, rút mạng lúc đang tải một lần nữa | 30 phút | Sau khi merge |
 | ID-07, CIN-05, DEF-07, DEF-08, RUN-10, PERF-04 | GĐ2 | Làm cùng lượt máy ảo của GĐ2 | 2 giờ | Không |
 | ROL-06 | GĐ4a | Máy thật có USB Wi-Fi; hoặc chấp nhận CI | 30 phút | Không |
 | ROL-08 | GĐ4a | Bấm giờ khi thử dừng khẩn trên PPA thử | 15 phút | Có |
@@ -255,12 +250,12 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 | CONV-01 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; nhật ký thử `caramos-convert`, 23/12, 21:30 tới 22:58 | `~test29`; có chạy thử trước: `~test31` tới `~test39` | – |
 | CONV-02 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; nhật ký thử `caramos-convert`, 23/12, 15:45 tới 17:06, 21:30 | `~test29`; có chạy thử trước: bản thử của nhánh | chưa so với máy Xfce cài từ ISO |
 | CONV-03 | P0 | **đạt** | [phase-3.md](phase-3.md), "Mint 22.0 và 22.1 (Task 13m)" và Task 11b (22.2) | `504a9733b` | 22.0 và 22.2 Cinnamon, 22.1 Xfce; chạy thử qua ngay lần đầu. Chưa có: 22.0 Xfce, 22.1 Cinnamon, 22.2 Xfce |
-| CONV-04 | P0 | đạt một phần | [phase-3.md](phase-3.md), "Kết quả"; `test_support.py`, `test_package.py` | `~test29` | mới từ chối đúng trên MATE; LMDE, Mint 21, Mint 27 mới có CI |
+| CONV-04 | P0 | **đạt** | [phase-3.md](phase-3.md), "Kết quả"; `test_support.py`, `test_package.py`; [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai | `~test82` (`beabd57f`) | – |
 | CONV-05 | P0 | đạt, chạy lại | nhật ký thử `caramos-convert`, 23/12, 16:53 | `~test17` | – |
 | CONV-06 | P1 | đạt, chạy lại | nhật ký thử `caramos-convert`, 23/12, 15:52, 16:53, 17:07 | `~test12`, `~test17` | – |
 | CONV-07 | P0 | **đạt** | nhật ký thử `caramos-convert`, 23/12, 16:53; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | trên Xfce chỉ đạt với bản sửa F2 (`xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3) |
 | CONV-08 | P1 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; nhật ký thử `caramos-convert`, 23/12, 16:58 | `~test17` | – |
-| CONV-09 | P1 | **trượt**, chạy lại | nhật ký thử `caramos-convert`, lỗi X9 và lượt D, 22:46 | nhánh chung sau #464 | rút mạng lúc tải thì cửa sổ đứng mãi ở "Đang tải phần mềm". Có bản sửa thì qua; bản sửa chưa merge |
+| CONV-09 | P1 | **đạt** | nhật ký thử `caramos-convert`, lỗi X9 và lượt D, 22:46; [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai | `~test82` (`beabd57f`) | lần này chạy trên Xfce |
 | CONV-11 | P0 | **đạt** | nhật ký thử `caramos-convert`, 23/12, 15:52, 19:23; `test_user_steps_convert.py`; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | – |
 | CONV-12 | P0 | **đạt** | nhật ký thử `caramos-convert`, 23/12, 16:53, 17:28; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | – |
 | CONV-13 | P0 | **đạt** | [phase-3.md](phase-3.md), "Kết quả"; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | mới xem trên Cinnamon |
@@ -269,9 +264,9 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 | CONV-16 | P1 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả" | `~test29` | – |
 | CONV-17 | P0 | **đạt** | nhật ký thử `caramos-convert`, 23/12, 21:30 tới 22:36; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | biểu tượng của IBus: F1, F4 trong biên bản |
 | CONV-18 | P0 | **đạt** | nhật ký thử `caramos-convert`, 23/12, lượt Z; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | – |
-| CONV-19 | P0 | đạt một phần | nhật ký thử `caramos-convert`, 22:53 và 23:09 | `~test31` | gói cài lỗi và thư mục liên kết ra ngoài: đã qua trên máy; các trường hợp còn lại mới có CI |
+| CONV-19 | P0 | **đạt** | nhật ký thử `caramos-convert`, 22:53 và 23:09; [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai | `~test82` (`beabd57f`) | cả bốn trường hợp trên Xfce |
 | CONV-20 | P1 | đạt, chạy lại | nhật ký thử `caramos-convert`, 23/12 | `~test31`, `~test37` | – |
-| CONV-21 | P0 | đạt một phần | `test_homes.py`; nhật ký thử `caramos-convert`, 23:09 | `e25c0f46` | mới thấy một loại lỗi trên máy |
+| CONV-21 | P0 | **đạt** | `test_homes.py`; nhật ký thử `caramos-convert`, 23:09; [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai | `~test82` (`beabd57f`) | lần này chạy trên Xfce; chưa thử tài khoản mã hóa đã dùng lâu trên Mint |
 | BOOT-04 | P0 | đạt một phần, chạy lại | nhật ký thử `caramos-convert`, 23/12, 22:53 tới 23:06 | `~test31` | hệ thứ hai chỉ là bản thay thế có đường dẫn của Windows |
 
 ## GĐ4a: phát hành 1.7.0

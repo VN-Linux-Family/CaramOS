@@ -19,6 +19,7 @@ from pathlib import Path
 
 from fakepkg import maintscripts
 from harness import NEEDRESTART_HOOK, FakeRoot, debs, ota_deb, written_paths
+from test_order_and_apps import APPS, XFCE_APPS
 
 # Each edition's packages: its own two and the two that both share.
 BINARIES = {
@@ -42,8 +43,6 @@ DCONF_FLAG = "var/lib/caramos-ota/dconf-update-pending"
 ALTERNATIVES = ("etc/alternatives", "var/log/alternatives.log")
 # Mint's file that tells the edition, written by FakeRoot.mint.
 MINT_FILES = ("etc/linuxmint", "etc/linuxmint/info")
-CONFIG = Path(__file__).resolve().parents[3] / "config"
-APP_LISTS = (CONFIG / "packages.txt", CONFIG / "packages-xfce.txt")
 # One relation of a Depends field, or one alternative of it: its package name, before any version or architecture.
 RELATION_NAME_RE = re.compile(r"\s*([a-z0-9][a-z0-9.+-]*)")
 
@@ -58,14 +57,8 @@ def depends(deb: Path) -> str:
 
 
 def app_names() -> set[str]:
-    """The packages of config/packages.txt and config/packages-xfce.txt: apps, which go to Recommends (2c)."""
-    names: set[str] = set()
-    for path in APP_LISTS:
-        for line in path.read_text(encoding="utf-8").splitlines():
-            line = line.split("#", 1)[0].strip()
-            if line:
-                names.add(line)
-    return names
+    """The apps that the 1.x ISO installed by name (test_order_and_apps.py): they go to Recommends (2c)."""
+    return set(APPS) | set(XFCE_APPS)
 
 
 class FakeRootInstallTests(unittest.TestCase):
@@ -159,7 +152,6 @@ class FloorTests(unittest.TestCase):
         self.assertTrue(dpkg_ge("1.7.0~test0", "1.7.0~"))
         self.assertFalse(dpkg_ge("1.6.9-0caramos1", "1.7.0~"))
         apps = app_names()
-        self.assertTrue(apps, f"no package found in {', '.join(map(str, APP_LISTS))}")
         for package, deb in sorted(self.debs.items()):
             with self.subTest(package=package):
                 field = depends(deb)

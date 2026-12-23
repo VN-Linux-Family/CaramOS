@@ -18,6 +18,8 @@ from unittest import mock
 from caramos_ota_update import deferred
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
 THEME = ROOT / "usr/share/icons/Bibata-Modern-Classic-CaramOS"
@@ -216,23 +218,21 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual("", migration.greeter_updated("[Greeter]\ncursor-theme-name=Adwaita\n"))
         self.assertEqual("", migration.xsettings_updated(XSETTINGS_1_5_4.replace("Bibata-Modern-Classic", "Adwaita")))
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "the source package has no config/")
     def test_new_installs_have_it(self) -> None:
         files = (
-            ("config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override", migration.keyfile_updated),
-            ("config/includes.chroot/etc/dconf/db/local.d/00-caramos-theme", migration.keyfile_updated),
-            ("config/includes.chroot/etc/lightdm/slick-greeter.conf", migration.greeter_updated),
-            ("config/includes.chroot/usr/bin/caramos-theme-apply", migration.script_updated),
-            ("config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml",
+            (iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override", migration.keyfile_updated),
+            (iso_1x.COMMON / "etc/dconf/db/local.d/00-caramos-theme", migration.keyfile_updated),
+            (iso_1x.COMMON / "etc/lightdm/slick-greeter.conf", migration.greeter_updated),
+            (iso_1x.COMMON / "usr/bin/caramos-theme-apply", migration.script_updated),
+            (iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xsettings.xml",
              migration.xsettings_updated),
         )
-        for name, updated in files:
-            text = (REPO / name).read_text(encoding="utf-8")
-            self.assertEqual("", updated(text), name)
-            self.assertIn("Bibata-Modern-Classic-CaramOS", text, name)
-        hook = (REPO / "config/hooks/live/0100-caramos-setup.hook.chroot").read_text(encoding="utf-8")
-        self.assertEqual(2, hook.count("cursor-theme='Bibata-Modern-Classic-CaramOS'"))
-        self.assertIn("Bibata-Modern-Classic.tar.xz", hook, "the theme it inherits from is still installed")
+        for path, updated in files:
+            text = path.read_text(encoding="utf-8")
+            self.assertEqual("", updated(text), path.name)
+            self.assertIn("Bibata-Modern-Classic-CaramOS", text, path.name)
+        # Since 1.7.0 the pointer and the theme it inherits from come with caramos-artwork, and the defaults that name
+        # it with caramos-settings-cinnamon and -xfce (their own tests).
 
     def test_manifest(self) -> None:
         manifest = json.loads((MIGRATION_DIR / "manifest.json").read_text(encoding="utf-8"))

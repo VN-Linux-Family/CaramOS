@@ -14,10 +14,11 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 SHORTCUTS_1_5_0 = (ROOT / "tests/data/xfce4-keyboard-shortcuts.xml-1.5.0").read_text(encoding="utf-8")
-ISO = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
+ISO = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
 migration = importlib.import_module("caramos_ota_update.migrations.20261124100100_xfce_super_d_super_e.migration")
 
 
@@ -57,7 +58,6 @@ class DefaultsTests(unittest.TestCase):
         self.assertEqual("", migration.defaults_updated("not xml"))
         self.assertEqual("", migration.defaults_updated('<channel name="xfce4-keyboard-shortcuts" version="1.0"/>'))
 
-    @unittest.skipUnless(ISO.is_file(), "the source package has no config/")
     def test_new_installs_have_them(self) -> None:
         text = ISO.read_text(encoding="utf-8")
         self.assertEqual("", migration.defaults_updated(text))

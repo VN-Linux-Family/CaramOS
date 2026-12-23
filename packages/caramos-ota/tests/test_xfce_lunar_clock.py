@@ -22,11 +22,12 @@ from caramos_ota_update.context import MigrationContext
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_lunar_calendar import KNOWN_DATES, lunar_months  # noqa: E402
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 XFCE_CC = ROOT / "usr/share/caramos-ota/xfce/control-center"
 PACKAGE = XFCE_CC / "caramos_xfce_cc"
-PANEL_XML = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+PANEL_XML = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
 
 sys.path.insert(0, str(XFCE_CC))
 lunar = importlib.import_module("caramos_xfce_cc.lunar")
@@ -497,12 +498,11 @@ class DefaultsTests(unittest.TestCase):
         self.assertTrue(new)
         self.assertNotIn('value="clock"', new)
         self.assertEqual("", migration.defaults_without_clock(new), "once")
-        if PANEL_XML.is_file():  # the source package has no config/
-            # Then migration 20261124100000 puts Show desktop at the end of the right island.
-            show_desktop = importlib.import_module(
-                "caramos_ota_update.migrations.20261124100000_show_desktop_button.migration")
-            self.assertEqual(without_comments(PANEL_XML.read_text(encoding="utf-8")),
-                             without_comments(show_desktop.defaults_with_strip(new)))
+        # Then migration 20261124100000 puts Show desktop at the end of the right island.
+        show_desktop = importlib.import_module(
+            "caramos_ota_update.migrations.20261124100000_show_desktop_button.migration")
+        self.assertEqual(without_comments(PANEL_XML.read_text(encoding="utf-8")),
+                         without_comments(show_desktop.defaults_with_strip(new)))
         self.assertEqual(PANEL_1_4_0.count("<!--"), new.count("<!--"), "the comments stay")
 
     def test_files_not_as_expected_stay(self) -> None:

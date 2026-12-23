@@ -15,8 +15,9 @@ from unittest import mock
 from caramos_ota_update import cinnamon_patches
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).parents[1]
-REPO = ROOT.parents[1]
 migration = importlib.import_module("caramos_ota_update.migrations.20261018120000_restore_taskbar_after_cinnamon_update.migration")
 taskbar = importlib.import_module("caramos_ota_update.migrations.20260803120000_apply_three_dock_taskbar.migration")
 wallpaper = importlib.import_module("caramos_ota_update.migrations.20260804223346_change_default_wallpaper.migration")
@@ -74,14 +75,11 @@ class IconSizeTests(unittest.TestCase):
         self.assertIsNone(migration.updated_defaults(custom))
         self.assertIsNone(migration.updated_defaults(f"[org/other]\npanel-zone-icon-sizes={OLD}\n"))
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_new_installs_get_the_middle_size(self) -> None:
-        # The migration runs in ISO builds too, but the defaults the ISO writes already carry the size.
-        for path in ("config/includes.chroot/etc/dconf/db/local.d/00-caramos-theme",
-                     "config/includes.chroot/etc/dconf/db/local.d/01-caramos-task17-panel",
-                     "config/hooks/live/0170-cinnamon-task17-spices.hook.chroot"):
-            text = (REPO / path).read_text(encoding="utf-8")
-            self.assertIn(f"panel-zone-icon-sizes={NEW}\n", text, path)
+        # The migration ran in 1.x ISO builds too, but the defaults that ISO wrote already carry the size.
+        for name in ("00-caramos-theme", "01-caramos-task17-panel"):
+            text = (iso_1x.COMMON / "etc/dconf/db/local.d" / name).read_text(encoding="utf-8")
+            self.assertIn(f"panel-zone-icon-sizes={NEW}\n", text, name)
 
     def test_a_user_with_the_caramos_sizes_gets_the_middle_size(self) -> None:
         context = MigrationContext()

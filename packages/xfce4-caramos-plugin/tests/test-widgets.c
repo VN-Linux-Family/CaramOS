@@ -399,6 +399,49 @@ test_popup_top_stays_on_the_screen (void)
   gtk_widget_destroy (GTK_WIDGET (popup));
 }
 
+/* A card higher than the screen: the part that opened in it stays on the screen, its heading before its last rows; a part
+ * that is not in the card changes nothing. */
+static void
+test_popup_keeps_the_opened_part_on_the_screen (void)
+{
+  CcCardPopup *popup = cc_card_popup_new ("Test");
+  GtkWidget *filler = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  GtkWidget *part = g_object_ref_sink (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0));
+  GdkRectangle screen = { 0, 0, 1366, 768 };
+  GdkRectangle below = { 0, 1080, 1366, 768 };
+  int x, y;
+
+  cc_card_popup_set_margins (popup, 4, 6);
+  cc_card_popup_set_part (popup, part);
+  gtk_widget_set_size_request (filler, 200, 700);
+  gtk_widget_set_size_request (part, 200, 200);
+  gtk_container_add (GTK_CONTAINER (cc_card_popup_card (popup)), filler);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, 900), ==, 6);
+
+  gtk_container_add (GTK_CONTAINER (cc_card_popup_card (popup)), part);
+  cc_card_popup_show (popup, NULL, GDK_CURRENT_TIME);
+  iterate_for (100);
+  g_assert_true (gtk_widget_translate_coordinates (part, GTK_WIDGET (popup), 0, 0, &x, &y));
+  g_assert_cmpint (y, >=, 700);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, y + 200), ==, 768 - 6 - 200 - y);
+  g_assert_cmpint (cc_card_popup_top (popup, &below, y + 200), ==, 1080 + 768 - 6 - 200 - y);
+  /* On a screen with room for all of it nothing moves. */
+  screen.height = 1200;
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, y + 200), ==, 1200 - 48 + 4 - 6 - y - 200);
+
+  /* A part higher than the screen itself begins at the upper edge. */
+  screen.height = 768;
+  gtk_widget_set_size_request (part, 200, 900);
+  iterate_for (100);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, y + 900), ==, 6 - y);
+
+  gtk_container_remove (GTK_CONTAINER (cc_card_popup_card (popup)), part);
+  iterate_for (100);
+  g_assert_cmpint (cc_card_popup_top (popup, &screen, 900), ==, 6);
+  gtk_widget_destroy (GTK_WIDGET (popup));
+  g_object_unref (part);
+}
+
 static GPtrArray *spawned;
 
 static gboolean
@@ -579,6 +622,8 @@ main (int argc, char **argv)
   g_test_add_func ("/widgets/popup-left-clamps-to-edge", test_popup_left_clamps_to_edge);
   g_test_add_func ("/widgets/popup-top-follows-the-panel", test_popup_top_follows_the_panel);
   g_test_add_func ("/widgets/popup-top-stays-on-the-screen", test_popup_top_stays_on_the_screen);
+  g_test_add_func ("/widgets/popup-keeps-the-opened-part-on-the-screen",
+                   test_popup_keeps_the_opened_part_on_the_screen);
   g_test_add_func ("/widgets/sound-keys-forwarded", test_sound_keys_forwarded);
   g_test_add_func ("/widgets/style-load-reloads-one-provider", test_style_load_reloads_one_provider);
   g_test_add_func ("/widgets/dark-is-per-window", test_dark_is_per_window);

@@ -28,6 +28,7 @@ typedef struct
   gboolean no_grab; /* cc_card_popup_set_grabs (FALSE): a card that only shows something */
   guint retry_id;
   gint64 hidden_at; /* monotonic microseconds */
+  GtkWidget *part;  /* cc_card_popup_set_part: the caller keeps it alive as long as the popup */
   int edge, gap;    /* CC_POPUP_EDGE and CC_POPUP_GAP unless cc_card_popup_set_margins */
   GdkScreen *screen; /* whose "composited-changed" marks the window .caramos-cc-solid */
 } CcCardPopupPrivate;
@@ -67,8 +68,30 @@ cc_card_popup_left (CcCardPopup *popup, const GdkRectangle *area, int width)
   return CC_CARD_POPUP_GET_CLASS (popup)->left (popup, area, width);
 }
 
-int
-cc_card_popup_top (CcCardPopup *popup, const GdkRectangle *area, int height)
+void
+cc_card_popup_set_part (CcCardPopup *popup, GtkWidget *part)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+
+  priv->part = part;
+}
+
+/* TOP, or higher when the opened part would end below the screen; its heading before its last rows. */
+static int
+keep_part (CcCardPopup *popup, const GdkRectangle *area, int top)
+{
+  CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
+  int x, y, bottom;
+
+  if (priv->part == NULL || !gtk_widget_is_ancestor (priv->part, GTK_WIDGET (popup))
+      || !gtk_widget_translate_coordinates (priv->part, GTK_WIDGET (popup), 0, 0, &x, &y))
+    return top;
+  bottom = y + gtk_widget_get_allocated_height (priv->part);
+  return MIN (top, MAX (area->y + priv->gap - y, area->y + area->height - priv->gap - bottom));
+}
+
+static int
+card_top (CcCardPopup *popup, const GdkRectangle *area, int height)
 {
   CcCardPopupPrivate *priv = cc_card_popup_get_instance_private (popup);
 
@@ -81,6 +104,12 @@ cc_card_popup_top (CcCardPopup *popup, const GdkRectangle *area, int height)
    * laptop's 768 or 800 lines) keeps its top on the screen and goes over the panel: the opened part's heading and first
    * rows are at the top, the date at the bottom. */
   return MAX (area->y + priv->gap, priv->anchor.y - priv->gap - height);
+}
+
+int
+cc_card_popup_top (CcCardPopup *popup, const GdkRectangle *area, int height)
+{
+  return keep_part (popup, area, card_top (popup, area, height));
 }
 
 /* The card's bottom just above the right island, or its top just under a button at the top of the screen. */

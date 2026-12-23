@@ -607,6 +607,12 @@ class Controller:
         if message.get("ok") and code == "converted":
             self.page = "converted"
             self._status("emblem-ok-symbolic", title, body)
+            missing, command = texts.left_out(lang, message)
+            if missing:
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                box.pack_start(self._centered(missing), False, False, 0)
+                box.pack_start(self._centered(command, command=True), False, False, 0)
+                self.body.pack_start(box, False, False, 0)
             if self.note:
                 self.body.pack_start(self._centered(self.note), False, False, 0)
             self._button("restart", "restart", self._restart, suggested=True)
@@ -638,8 +644,10 @@ class Controller:
         self._button("restart", "restart", self._restart, suggested=True)
         self._button("close", "close", self.quit)
 
-    def _centered(self, text: str) -> Gtk.Label:
-        widget = label(text=text, selectable=True)
+    def _centered(self, text: str, *, command: bool = False) -> Gtk.Label:
+        # Pango breaks a line after the hyphen of `hw-probe` too, and a command has to be read as it is typed.
+        markup = " ".join(f'<span allow_breaks="false">{escape(word)}</span>' for word in text.split(" "))
+        widget = label(markup if command else escape(text), selectable=True, mono=command)
         widget.set_xalign(0.5)
         widget.set_justify(Gtk.Justification.CENTER)
         return widget

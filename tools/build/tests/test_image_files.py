@@ -24,7 +24,7 @@ from .test_mint_iso import REPO, ScriptTests
 
 HOOKS = REPO / "config/hooks/live"
 # The installer of Linux Mint 22.3 (package ubiquity 24.04.3+mint19, GPL-2+, copyright beside them): both editions have the
-# same three files.
+# same four files.
 UBIQUITY = Path(__file__).resolve().parent / "data/ubiquity-22.3"
 
 
@@ -101,7 +101,7 @@ class InstallerHookTests(unittest.TestCase):
     """Hooks 0200 and 0250 on the installer of Mint, in a folder of its own."""
 
     PLACES = {"misc.py": "usr/lib/ubiquity/ubiquity/misc.py", "gtkwidgets.py": "usr/lib/ubiquity/ubiquity/gtkwidgets.py",
-              "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py"}
+              "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py"}
 
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory(prefix="caramos-ubiquity-")
@@ -125,7 +125,8 @@ class InstallerHookTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         patched = self.files()
         for name, marker in (("misc.py", "# CaramOS H-1040"), ("gtkwidgets.py", "# CaramOS: too little free space"),
-                             ("ubi-partman.py", "# CaramOS: too little free space")):
+                             ("ubi-partman.py", "# CaramOS: too little free space"),
+                             ("im_switch.py", "# CaramOS: the session's input method")):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
             compile(patched[name], name, "exec")
@@ -161,11 +162,37 @@ class InstallerHookTests(unittest.TestCase):
         self.assertEqual(iso_image._check_names(self.root, "1.7.0"), [])
         self.assertEqual(trees[0], trees[1])  # nothing of 1.6.0 is left, not even an empty line
 
+    def test_vietnamese_can_be_typed_in_the_installer(self) -> None:
+        # Ubiquity sets the input method anew for each language it shows, and took the session's away when Ubuntu's old
+        # configuration folder has nothing for that language. GTK then used what Cinnamon names, ibus, which nobody runs:
+        # "Nguyeenx" in the field for the name.
+        entry = (REPO / "config/includes.chroot/usr/share/applications/ubiquity.desktop").read_text(encoding="utf-8")
+        kept = re.search(r"--preserve-env=(\S+)", entry)[1].split(",")
+        names = {"GTK_IM_MODULE": "fcitx", "QT_IM_MODULE": "fcitx", "XMODIFIERS": "@im=fcitx"}
+        self.assertEqual(sorted(names.keys() - set(kept)), [])
+        result = self.run_hook()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        # The rest of the installer is not here: only the one module that im_switch.py names.
+        probe = ("import os, sys, types; package = types.ModuleType('ubiquity'); package.misc = types.ModuleType('misc')\n"
+                 "sys.modules['ubiquity'] = package; space = {}\n"
+                 "exec(open(sys.argv[1], encoding='utf-8').read(), space)\n"
+                 "space['read_config'] = lambda: eval(sys.argv[2])\n"
+                 "space['start_im'](); space['start_im']()\n"
+                 "print({name: os.environ.get(name) for name in eval(sys.argv[3])})")
+        for config, expected in (({}, names), ({"GTK_IM_MODULE": "xim"}, {"GTK_IM_MODULE": "xim", "QT_IM_MODULE": None,
+                                                                          "XMODIFIERS": None})):
+            with self.subTest(config=config):
+                shown = subprocess.run(["python3", "-I", "-c", probe, str(self.root / self.PLACES["im_switch.py"]), repr(config),
+                                        repr(list(names))], capture_output=True, text=True, check=False,
+                                       env={"PATH": os.environ["PATH"], "DISPLAY": ":none", **names})
+                self.assertEqual((shown.returncode, shown.stdout.strip()), (0, str(expected)), shown.stderr)
+
     def test_unknown_ubiquity_source_stops(self) -> None:
         # An installer that a newer Mint changed there: without the patch it would close with an error on some computers
         # (ticket H-1040), or let Windows shrink and then fail.
         for name, line in (("misc.py", '"ActiveState"'), ("gtkwidgets.py", "self.max_size) / self.part_size)"),
-                           ("ubi-partman.py", "self.part_auto_allocate_label.set_text(allocate)")):
+                           ("ubi-partman.py", "self.part_auto_allocate_label.set_text(allocate)"),
+                           ("im_switch.py", "cfg = read_config()")):
             for change in ("changed", "missing"):
                 with self.subTest(name=name, change=change):
                     self.setUp()

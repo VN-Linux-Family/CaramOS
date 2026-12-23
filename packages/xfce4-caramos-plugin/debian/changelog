@@ -4,6 +4,9 @@ xfce4-caramos-plugin (2.21.0) UNRELEASED; urgency=medium
     /usr/share/caramos/xfce too, in the order /etc/xdg/caramos-xfce,
     /usr/share/caramos/xfce, the rest (each only where it exists); machines
     with only the old folder get the order they had.
+  * caramos-launcher --use: without a panel that runs (before the desktop
+    starts, after a crash) it only changes the settings. It opened Xfce's
+    error window and waited until somebody closed it.
   * The lunar calendar is written anew from the astronomy (the source of the
     old calculation was not recorded): the dates come out of a table for the
     lunar years 1800-2199, the same one as on Cinnamon. Every day before May

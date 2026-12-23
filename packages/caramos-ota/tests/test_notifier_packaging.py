@@ -64,7 +64,8 @@ class NotifierPackagingTests(unittest.TestCase):
         recipe = rules.split("override_dh_install:\n", 1)[1].split("\n\n", 1)[0]
         self.assertEqual(["\tchmod 0644 debian/install", "\tdh_install",
                           "\tinstall -D -m 0644 etc/apt/sources.list.d/caramos-ppa.sources "
-                          "debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources"],
+                          "debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources",
+                          "\t! find debian/caramos-ota \\( -name __pycache__ -o -name '*.pyc' \\) -print | grep ."],
                          recipe.splitlines())
 
 

@@ -8,6 +8,8 @@
 # Files that a package lists and the image does not have
 both	image	missing	etc/apparmor.d/disable	an empty folder that apparmor lists and Mint's own image lacks too
 both	image	missing	lib64.usr-is-merged	the usrmerge marker that libc6 lists and Mint's own image lacks too
+# No row for the number of the version: `files` takes each ISO's own VERSION of etc/caramos-release out of the two boot
+# menus, the name of the disc and etc/caramos-release itself, so any other change there fails.
 # What a person sees; 2c's and 2d's lists have these lines for the owner (golden-allow-2c.txt and -2d.txt, at the end)
 both	image	-	etc/profile.d/caramos-fetch.sh	no neofetch command of our own any more; Fastfetch stays (2c, line 3)
 both	image	content	etc/skel/.config/mimeapps.list	the packages' list of default programs (2c, line 14)
@@ -556,7 +558,8 @@ both	image	type	usr/lib/os-release	a link into /etc/caramos/identity; Ubuntu's o
 both	image	+	usr/lib/os-release.distrib	a link into /etc/caramos/identity; Ubuntu's own file is beside it (2c, line 7)
 # Phase 2c, line 8
 both	image	content	etc/default/grub	Ubuntu's line for the name is back (2c, line 8)
-both	image	content	etc/default/grub.d/50_linuxmint.cfg	Mint's file again (2c, line 8)
+both	image	-	etc/default/grub.d/50_linuxmint.cfg	Mint's file, hidden from GRUB: only one file may set the name in the boot menu (2c, line 8)
+both	image	+	etc/default/grub.d/50_linuxmint.cfg.distrib	Mint's file, with Mint's text again (2c, line 8)
 both	image	content	etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf	Mint's file again; no program of either edition reads it (2c, line 8)
 both	image	content	etc/systemd/zram-generator.conf	the package's file again; the values are in /usr/lib/systemd/zram-generator.conf.d (2c, line 8)
 both	image	content	usr/share/applications/nemo.desktop	Nemo's file again, without CaramOS's StartupWMClass (2c, line 8)
@@ -627,6 +630,7 @@ both	image	-	usr/bin/caramos-theme-apply	gone; the gschema override has its valu
 both	image	content	etc/profile.d/caramos-fcitx5.sh	sets what it set, but not while the computer is being converted from Linux Mint, nor for an account that keeps its own input method
 # xfce4-caramos-plugin and fcitx5 on Xfce
 xfce	image	content	usr/bin/caramos-hot-corner	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
+xfce	image	content	usr/bin/caramos-launcher	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
 xfce	image	content	usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libcaramos-appname.so	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
 xfce	image	content	usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libcaramos-control-center.so	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
 xfce	image	content	usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libcaramos-feedback.so	version 2.21.0 as it is on this branch; the reference had an earlier state of it, not released yet
@@ -642,6 +646,9 @@ xfce	image	content	usr/share/doc/xfce4-caramos-plugin/copyright	version 2.21.0 a
 # Vietnamese typing that starts switched off (Task 8 of phase 2e)
 both	image	content	usr/lib/caramos/typing-off.sh	changes the homes of the accounts, no longer a conffile of caramos-settings-common
 both	image	+	usr/lib/caramos/typing-off.xsession	the same for an account that is made later, at its first login
+# Vietnamese typing in the installer (Task 12 of phase 2e)
+both	image	content	usr/lib/ubiquity/ubiquity/im_switch.py	the installer keeps the session's input method, so a name can be typed in Vietnamese on Cinnamon too
+both	image	content	usr/share/applications/ubiquity.desktop	the input method's three variables pass sudo, for the same reason
 # The installer's slides (Task 9 of phase 2e)
 both	image	content	usr/lib/ubiquity/ubiquity/misc.py	the installer names the version that is built; 1.6.0's ISO still said 1.0.1 here
 both	image	-	usr/share/caramos-ota/slideshow/slides/icons-app/Facebook_Logo_(2019).png	caramos-ota's copy of a picture that no slide shows any more

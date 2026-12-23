@@ -18,9 +18,9 @@
 /etc/linuxmint/info	replace	/etc/caramos/identity/info	5
 /etc/caramos-release	nothing	no package ships it: caramos-ota's writer makes it on the machine, called by caramos-branding's postinst	5+
 /etc/default/grub	line-back	GRUB_DISTRIBUTOR	6
-/etc/default/grub.d/50_linuxmint.cfg	put-back	ubuntu-system-adjustments	6
+/etc/default/grub.d/50_linuxmint.cfg	put-back	ubuntu-system-adjustments, hidden at 50_linuxmint.cfg.distrib	6
 /etc/default/grub.d/60_caramos-theme.cfg	ship	same path	6
-/etc/default/grub.d/60_caramos.cfg	ship	same path, new in 1.7: the name in the boot menu	6+
+/etc/default/grub.d/60_caramos.cfg	ship	same path, new in 1.7: the name in the boot menu, and Mint's setting for os-prober	6+
 /boot/grub/themes/caramos/**	ship	same path	6
 /usr/share/plymouth/themes	drop	hook 0200 changed one word of mint-logo.plymouth's description	6
 /usr/share/plymouth/themes/mint-logo/mint-logo.plymouth	drop	the same word	6+

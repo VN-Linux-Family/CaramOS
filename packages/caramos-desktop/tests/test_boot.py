@@ -9,6 +9,7 @@ postinst and postrm, not in a fake root, run in piuparts (tools/build/piuparts-s
 from __future__ import annotations
 
 import hashlib
+import itertools
 import os
 import re
 import shutil
@@ -26,6 +27,7 @@ PACKAGE_DIR = Path(__file__).resolve().parents[1]
 PAYLOAD = PACKAGE_DIR / "payload/caramos-branding"
 AREAS = PACKAGE_DIR / "debian/caramos-branding.d"
 MINT_CFG = "/etc/default/grub.d/50_linuxmint.cfg"
+HIDDEN_CFG = f"{MINT_CFG}.distrib"
 MINT_CFG_COPY = PAYLOAD / "usr/share/caramos/originals/22.3" / MINT_CFG.lstrip("/")
 NAME_CFG = "/etc/default/grub.d/60_caramos.cfg"
 THEME_CFG = "/etc/default/grub.d/60_caramos-theme.cfg"
@@ -72,7 +74,9 @@ class BootCase(unittest.TestCase):
         return Path(tmp.name)
 
 
-class DebTests(BootCase):
+class DebCase(BootCase):
+    """Machines with the built caramos-branding, for this file and test_boot_name.py."""
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.branding = next(deb for deb in debs() if deb.name.startswith("caramos-branding_"))
@@ -158,33 +162,79 @@ class DebTests(BootCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         return result
 
-    # --- the boot menu
-
     def settings(self, root: FakeRoot, name: str) -> str:
         """The value of a GRUB_ variable after GRUB's own files are read as grub-mkconfig reads them."""
         script = f'cd "$1/etc/default" && for x in ./grub ./grub.d/*.cfg; do [ ! -e "$x" ] || . "$x"; done; echo "${name}"'
         return subprocess.run(["sh", "-c", script, "sh", str(root.base)], env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
                               capture_output=True, text=True, check=True).stdout.strip()
 
+    def beside(self, root: FakeRoot) -> set[str]:
+        """The files of grub.d that GRUB does not read."""
+        return {path.name for path in (root.base / "etc/default/grub.d").iterdir() if path.suffix != ".cfg"}
+
+    def names(self, root: FakeRoot) -> set[str]:
+        """Every name grub-install can take: it reads /etc/default/grub, then the *.cfg of grub.d in an order that has
+        nothing to do with their names (test_boot_name.py shows it), so here in every order. update-grub sorts them."""
+        script = ('cd "$1/etc/default"; shift; unset GRUB_DISTRIBUTOR; for x in ./grub "$@"; do [ ! -e "$x" ] || . "$x"; '
+                  'done; echo "$GRUB_DISTRIBUTOR"')
+        files = [f"./grub.d/{path.name}" for path in (root.base / "etc/default/grub.d").glob("*.cfg")]
+        return {subprocess.run(["sh", "-c", script, "sh", str(root.base), *order], capture_output=True, text=True,
+                               env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"}, check=True).stdout.strip()
+                for order in itertools.permutations(files)}
+
+    def sweep(self, start: Callable[[], FakeRoot], call: tuple[str, ...], check: Callable[[FakeRoot], None],
+              at_cut: Callable[[FakeRoot], None]) -> None:
+        """A power cut at each command of the call. What caramos-ota does then, dpkg --configure -a and the same call
+        again, ends in the same state, and an initrd that was not built is built then. `at_cut` looks at the machine before
+        anything has gone on."""
+        killed = 0
+        for kill_at in range(1, 120):
+            root = start()
+            result = root.dpkg(*call, kill_at=kill_at)
+            if result.returncode != KILLED:
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                break
+            killed += 1
+            with self.subTest(kill_at=kill_at):
+                at_cut(root)
+                built = [*commands(result), *commands(self.call(root, "--configure", "-a")),
+                         *commands(self.call(root, *call))]
+                self.assertIn(UPDATE_INITRAMFS, built)
+                check(root)
+                self.assertEqual(list(root.base.glob("var/lib/caramos/*.caramos-new")), [])
+        else:
+            self.fail("the call has more commands than the sweep has cuts: raise the range")
+        self.assertGreater(killed, 0, "no call was killed: the sweep tested nothing")
+
+
+class DebTests(DebCase):
+    # --- the boot menu
+
     def test_id06_name_and_original(self) -> None:
         root = self.caramos_1x()
         self.assertTrue(sha256(root.read(MINT_CFG).encode()).startswith("dfe11a6d2e7c"))
         result = self.call(root, "--install", self.branding)
         self.assertIn(f"original: put back {MINT_CFG}", result.stdout)
-        self.assertEqual(md5(root.read(MINT_CFG)), "3dacba813a3683e93835ec737e72ba05")
+        self.assertEqual(md5(root.read(HIDDEN_CFG)), "3dacba813a3683e93835ec737e72ba05")
         for machine in (root, self.mint_root()):
             self.call(machine, "--install", self.branding)
+            self.assertEqual(self.names(machine), {"CaramOS"})
+            self.assertFalse((machine.base / MINT_CFG.lstrip("/")).exists())
             self.assertEqual(self.settings(machine, "GRUB_DISTRIBUTOR"), "CaramOS")
             self.assertEqual(self.settings(machine, "GRUB_DISABLE_OS_PROBER"), "false")
             self.assertEqual(self.settings(machine, "GRUB_THEME"), "/boot/grub/themes/caramos/theme.txt")
 
-    def test_a_name_of_the_persons_own_wins(self) -> None:
-        # The advice in 60_caramos.cfg: a file that sorts after it.
+    def test_a_name_of_the_persons_own(self) -> None:
+        # The advice in 60_caramos.cfg: the name is changed there. In a file of its own it would be a second one, and
+        # grub-install would take either.
         root = self.mint_root()
-        root.write("/etc/default/grub.d/99_lan.cfg", 'GRUB_DISTRIBUTOR="Lan"\n')
         root.write(GRUB, 'GRUB_THEME=""\n')
         self.call(root, "--install", self.branding)
-        self.assertEqual((self.settings(root, "GRUB_DISTRIBUTOR"), self.settings(root, "GRUB_THEME")), ("Lan", ""))
+        root.write(NAME_CFG, root.read(NAME_CFG).replace('"CaramOS"', '"Lan"'))
+        self.call(root, *FakeRoot.UNATTENDED, "--install", self.repacked("9"))
+        self.assertEqual((self.names(root), self.settings(root, "GRUB_THEME")), ({"Lan"}, ""))
+        root.write("/etc/default/grub.d/99_lan.cfg", 'GRUB_DISTRIBUTOR="Other"\n')
+        self.assertEqual(self.names(root), {"Lan", "Other"})
 
     def test_only_our_grub_line_changes(self) -> None:
         today = grub_file(GRUB_NOW)
@@ -209,16 +259,15 @@ class DebTests(BootCase):
         # Like every file of ours in /etc: over an edited one nobody is asked, and ours stays next to it (TC-MS-03).
         # GRUB reads *.cfg only.
         for content, options, beside in (
-            (shipped, (), []),
-            (edited, FakeRoot.UNATTENDED, ["60_caramos-theme.cfg.dpkg-dist"]),
+            (shipped, (), set()),
+            (edited, FakeRoot.UNATTENDED, {"60_caramos-theme.cfg.dpkg-dist"}),
         ):
             with self.subTest(edited=content != shipped):
                 root = self.caramos_1x()
                 root.write(THEME_CFG, content)
                 self.call(root, *options, "--install", self.branding)  # a question would fail: stdin is closed
                 self.assertEqual(root.read(THEME_CFG), content)
-                found = [path.name for path in (root.base / "etc/default/grub.d").iterdir() if ".cfg." in path.name]
-                self.assertEqual(found, beside)
+                self.assertEqual(self.beside(root), beside | {"50_linuxmint.cfg.distrib"})
 
     # --- the boot screen
 
@@ -399,9 +448,15 @@ class DebTests(BootCase):
         def check(root: FakeRoot) -> None:
             self.assertEqual(self.screen(root)[1], OURS)
             self.assertTrue(root.read(STATE))
+            self.assertEqual(root.read(HIDDEN_CFG), MINT_CFG_COPY.read_text(encoding="utf-8"))
+            self.assertEqual(self.beside(root), {"50_linuxmint.cfg.distrib"})
+
+        def at_cut(root: FakeRoot) -> None:
+            # A GRUB update may come next: not for one moment does a 1.x machine have another name.
+            self.assertEqual(self.names(root), {"CaramOS"})
 
         deb = failpoints(self.branding, self.folder("failpoints"))
-        self.sweep(self.caramos_1x, ("--install", str(deb)), check)
+        self.sweep(self.caramos_1x, ("--install", str(deb)), check, at_cut)
 
     def test_removal_killed_anywhere(self) -> None:
         deb = failpoints(self.branding, self.folder("failpoints"))
@@ -414,27 +469,14 @@ class DebTests(BootCase):
         def check(root: FakeRoot) -> None:
             self.assertEqual(self.screen(root), ("auto", MINTS))
             self.assertFalse((root.base / STATE.lstrip("/")).exists())
+            self.assertEqual(root.read(MINT_CFG), MINT_CFG_COPY.read_text(encoding="utf-8"))
+            self.assertEqual(self.beside(root), set())
 
-        self.sweep(installed, ("--remove", "caramos-branding"), check)
+        def at_cut(root: FakeRoot) -> None:
+            whole = [root.read(path) for path in (MINT_CFG, HIDDEN_CFG) if (root.base / path.lstrip("/")).exists()]
+            self.assertIn(MINT_CFG_COPY.read_text(encoding="utf-8"), whole)
 
-    def sweep(self, start: Callable[[], FakeRoot], call: tuple[str, ...], check: Callable[[FakeRoot], None]) -> None:
-        """A power cut at each command of the call. What caramos-ota does then, dpkg --configure -a and the same call
-        again, ends in the same state, and an initrd that was not built is built then."""
-        killed = 0
-        for kill_at in range(1, 80):
-            root = start()
-            result = root.dpkg(*call, kill_at=kill_at)
-            if result.returncode != KILLED:
-                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                break
-            killed += 1
-            with self.subTest(kill_at=kill_at):
-                built = [*commands(result), *commands(self.call(root, "--configure", "-a")),
-                         *commands(self.call(root, *call))]
-                self.assertIn(UPDATE_INITRAMFS, built)
-                check(root)
-                self.assertEqual(list(root.base.glob("var/lib/caramos/*.caramos-new")), [])
-        self.assertGreater(killed, 0, "no call was killed: the sweep tested nothing")
+        self.sweep(installed, ("--remove", "caramos-branding"), check, at_cut)
 
     def test_removed(self) -> None:
         root = self.mint_root()

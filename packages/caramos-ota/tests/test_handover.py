@@ -250,8 +250,14 @@ class Computer:
 
 
 def plain(edition: str, version: str = VERSION) -> tuple[str, ...]:
+    """What apt is asked for without the metapackage: every other package of the set by name."""
+
     return (f"caramos-settings-common={version}", f"caramos-settings-{edition}={version}",
-            f"caramos-branding={version}")
+            f"caramos-branding={version}", f"caramos-artwork={ARTWORK}")
+
+
+def with_meta(edition: str, version: str = VERSION) -> tuple[str, ...]:
+    return (f"caramos-desktop-{edition}={version}", *plain(edition, version))
 
 
 class HandoverTestCase(unittest.TestCase):
@@ -435,10 +441,30 @@ class VersionTests(HandoverTestCase):
         computer.run = run
         chosen = computer.choose()
         self.assertIsInstance(chosen, handover.Set)
-        self.assertEqual((f"caramos-desktop-cinnamon={test}",), chosen.asked)
+        self.assertEqual(with_meta("cinnamon", test), chosen.asked)
 
 
 class SetTests(HandoverTestCase):
+    def test_every_package_by_name(self) -> None:
+        """What only a dependency brings in counts as automatically installed. The metapackage goes in last: after a cut
+        nothing would need the others, caramos-artwork first of all, and apt autoremove would take them."""
+
+        for edition in ("cinnamon", "xfce"):
+            with self.subTest(edition=edition):
+                computer = self.computer(edition)
+                if edition == "xfce":
+                    computer.run = "xfce-without-xfce4-whiskermenu-plugin"
+                chosen = computer.choose()
+                self.assertEqual(with_meta(edition), chosen.asked)
+                ours = {name for name in chosen.installs if name.startswith("caramos-")}
+                self.assertEqual({"caramos-artwork", "caramos-branding", "caramos-settings-common",
+                                  f"caramos-settings-{edition}", f"caramos-desktop-{edition}"}, ours)
+                self.assertLessEqual({f"{name}={chosen.installs[name]}" for name in ours}, set(chosen.asked))
+                self.assertEqual([list(with_meta(edition)), list(plain(edition))],
+                                 [args[args.index("--") + 1:] for args in computer.simulations()])
+                self.assertEqual(tuple(spec.partition("=")[0] for spec in chosen.asked),
+                                 handover.set_names(edition, without_meta=False))
+
     def test_what_a_person_removed_stays_removed(self) -> None:
         for edition, run, removed in (("cinnamon", "cinnamon-without-bulky", "bulky"),
                                       ("cinnamon", "cinnamon-without-mintbackup", "mintbackup"),
@@ -459,7 +485,7 @@ class SetTests(HandoverTestCase):
 
         computer = self.computer()
         chosen = computer.choose()
-        self.assertEqual(handover.Set("cinnamon", (f"caramos-desktop-cinnamon={VERSION}",), {
+        self.assertEqual(handover.Set("cinnamon", with_meta("cinnamon"), {
             "caramos-artwork": ARTWORK, "caramos-settings-common": VERSION, "caramos-branding": VERSION,
             "caramos-settings-cinnamon": VERSION, "caramos-desktop-cinnamon": VERSION}, False), chosen,
             "the calendar removed: the metapackage goes in, nothing else")
@@ -544,6 +570,26 @@ class SetTests(HandoverTestCase):
             computer.run = run
             with self.subTest(third=third):
                 self.assertEqual(handover.Wait("held", "aa-made-up zz-made-up"), computer.choose())
+
+    def test_a_package_of_the_set_on_hold(self) -> None:
+        """apt refuses to change it although the command names it (tried with apt 2.8.3). It alone is told, not what is
+        on hold beside it and stands in nobody's way, a package of the set that is in at this version among them."""
+
+        def run(specs: list[str], args: list[str]) -> tuple[int, str, str]:
+            if "--allow-change-held-packages" not in args:
+                return 100, "", "E: Held packages were changed and -y was used without --allow-change-held-packages.\n"
+            return RUNS["cinnamon-without-gnome-calendar"]["no-meta"]
+
+        for name, version in (("caramos-artwork", ""), ("caramos-branding", "1.7.0.1-0caramos1")):
+            with self.subTest(name=name):
+                computer = self.computer(run=run)
+                computer.held = {name, "fcitx5", "caramos-settings-common"}
+                computer.dpkg["fcitx5"] = ("hi", "5.1.7-1build3")
+                computer.dpkg["caramos-settings-common"] = ("hi", computer.ppa["caramos-settings-common"])
+                if version:
+                    computer.dpkg[name] = ("hi", version)
+                computer.candidates = {"fcitx5": "5.1.7-1build3+caramos2", name: computer.ppa[name]}
+                self.assertEqual(handover.Wait("held", name), computer.choose())
 
     def test_a_hold_that_explains_nothing_is_an_error(self) -> None:
         computer = self.computer(run=lambda specs, args: (100, "", "E: Broken packages\n"))
@@ -818,7 +864,7 @@ class OrderTests(HandoverTestCase):
         self.assertEqual(handover.Wait("disk", "/ 740"), computer.check())
         computer.shortages = []
         chosen = computer.check()
-        self.assertEqual(handover.Set("xfce", (f"caramos-desktop-xfce={VERSION}",), dict(
+        self.assertEqual(handover.Set("xfce", with_meta("xfce"), dict(
             RUNS_INSTALLS["xfce-without-xfce4-whiskermenu-plugin"]), False), chosen)
 
     def test_a_source_that_is_off_waits(self) -> None:

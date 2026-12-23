@@ -14,9 +14,10 @@ from pathlib import Path
 
 VARIABLE = "CARAMOS_CONVERT_CUT"
 POINTS = (
-    "journal", "source-moved", "accounts", "before-apt", "after-apt", "before-repair", "before-reinstall", "marked-manual",
-    "put-back", "before-upgrade", "after-upgrade", "after-removals", "stage-caramos", "flag", "way-back", "converted-mark",
-    "journal-removed", "before-purge", "before-result", "before-restart",
+    "journal", "source-moved", "accounts", "before-apt", "after-apt", "before-repair", "before-removal",
+    "before-reinstall", "marked-manual", "put-back", "before-upgrade", "after-upgrade", "after-removals",
+    "stage-caramos", "flag", "way-back", "converted-mark", "journal-removed", "before-purge", "before-result",
+    "before-restart",
 )
 # How often this process came to each.
 passed: collections.Counter[str] = collections.Counter()

@@ -1,0 +1,6 @@
+# Mint's file sets the name in the boot menu to "Ubuntu", 60_caramos.cfg to "CaramOS", and only one file may: grub-install
+# (GRUB 2.12) does not read them in the order of their names, and names the entry in the firmware and the folder on the
+# EFI partition after the one it happens to read last. GRUB reads only *.cfg, so not the hidden name. What else Mint's
+# file sets is in 60_caramos.cfg, with the same value (tests/test_boot_name.py). The file is a configuration file: dpkg
+# goes on updating it at the hidden name, and the removal gives it back.
+/etc/default/grub.d/50_linuxmint.cfg ubuntu-system-adjustments

@@ -4,6 +4,12 @@ Bạn chép tệp này vào USB trước khi làm cách 2. Khôi phục bản sa
 
 Có ba cách. Cách 1 chỉ đổi giao diện của một tài khoản. Cách 2 và cách 3 đưa cả máy về Linux Mint.
 
+@IF_APPS@
+Lúc chuyển sang CaramOS, máy chưa cài được @APPS@. Lúc nào cần thì bạn mở Terminal rồi gõ:
+
+@INSTALL@
+
+@END_APPS@
 
 1. Chỉ lấy lại giao diện và bộ gõ cũ
 
@@ -123,6 +129,12 @@ Before you use way 2, copy this file to a USB stick. Restoring a Timeshift snaps
 
 There are three ways back. Way 1 changes the look of a single account. Ways 2 and 3 take the whole computer back to Linux Mint.
 
+@IF_APPS@
+During the switch to CaramOS, @APPS@ could not be installed. To add what is missing, open a terminal and run:
+
+@INSTALL@
+
+@END_APPS@
 
 1. Just the old look and input method
 

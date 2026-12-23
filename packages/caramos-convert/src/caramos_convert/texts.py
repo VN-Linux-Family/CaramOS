@@ -10,19 +10,22 @@ problems (Task 2), the question (Task 6) and the results (Tasks 4a, 4b, 5) have 
 from __future__ import annotations
 
 import re
+import shlex
 import unicodedata
 from collections.abc import Mapping, Sequence
+from urllib.parse import quote, unquote
 
 LANGUAGES = ("vi", "en")
 LOG = "/var/log/caramos-convert.log"
 PURGE = "sudo apt purge caramos-convert"
+INSTALL = "sudo apt install"
 STATUS_COMMAND = "caramos-convert --status"
 
 # support.sh says these, once, in Vietnamese and then English on the next line.
 REFUSALS = ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate", "edition")
 STOPPING = ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk", "solver",
-            "mint-target", "mint-mirror")
-NOT_STOPPING = ("foreign-source", "battery", "metered")
+            "mint-target", "mint-mirror", "home")
+NOT_STOPPING = ("foreign-source", "battery", "metered", "home-unseen")
 TIMESHIFT = ("ready", "off", "missing")
 QUESTIONS = ("snapshot-failed",)
 RESULTS = ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal")
@@ -105,6 +108,8 @@ WORDS: dict[str, dict[str, str]] = {
         "stop": "Dừng lại",
         "converted-body": "Bạn khởi động lại để bắt đầu dùng. Mỗi tài khoản nhận giao diện mới ở lần đăng nhập "
                           "đầu tiên sau đó.",
+        # Not "the next update brings them": apt installs only what a new version recommends for the first time.
+        "left-out": "Riêng {names} chưa cài được, lúc nào cần thì bạn mở terminal và chạy:",
         "restart": "Khởi động lại",
         "restart-later": "Để lát nữa",
         "save-way-back": "Lưu cách quay lại",
@@ -205,6 +210,7 @@ WORDS: dict[str, dict[str, str]] = {
         "stop": "Stop",
         "converted-body": "Restart to start using it. Each account gets the new look the first time it logs in after "
                           "that.",
+        "left-out": "Everything is in place except {names}. To add what is missing later, open a terminal and run:",
         "restart": "Restart",
         "restart-later": "Not now",
         "save-way-back": "Save how to go back",
@@ -293,6 +299,11 @@ PROBLEMS = {
                           "không cần đến nó.",
         "battery": "Pin còn {detail}%. Bạn cắm sạc trước khi bắt đầu thì hơn.",
         "metered": "Máy đang dùng mạng tính tiền theo dung lượng, mà việc chuyển phải tải khá nhiều.",
+        # Task 15: the lead; a line for each account follows (HOME).
+        "home": "Có tài khoản trên máy chưa chuyển được:",
+        "home-unseen": "Chưa xem được thư mục riêng của {names}, vì thư mục được mã hóa hoặc chỉ mở ra khi chủ tài "
+                       "khoản đăng nhập. Các tài khoản này sẽ được kiểm ở lần đăng nhập đầu tiên sau khi chuyển. Nếu "
+                       "khi đó có gì vướng, CaramOS để nguyên cài đặt của tài khoản ấy.",
     },
     "en": {
         "live": "This computer runs from a USB stick or a disc. Install Linux Mint first, then convert it.",
@@ -315,6 +326,52 @@ PROBLEMS = {
                           "conversion does not need it.",
         "battery": "The battery is at {detail}%. Better plug in the charger before you start.",
         "metered": "This network is metered, and the conversion downloads quite a lot.",
+        "home": "Some accounts on this computer cannot be converted yet:",
+        "home-unseen": "The home folders of {names} cannot be looked into now: they are encrypted, or mounted only while "
+                       "their owner is logged in. They are checked at the first login after the change. If something "
+                       "is in the way then, those accounts keep their settings as they are.",
+    },
+}
+
+# What homes.py found in an account, one line each under the lead of `home`. `{path}` ends with / for a folder.
+HOME = {
+    "vi": {
+        "foreign-owner": "{user}: thư mục riêng {path} lại thuộc về tài khoản khác. Bạn trả thư mục lại cho {user} "
+                         "rồi {again}.",
+        "not-a-folder": "{user}: {path} không phải là thư mục. Bạn sửa lại rồi {again}.",
+        "read-only": "{user}: thư mục riêng {path} nằm trên ổ chỉ đọc. Bạn gắn lại ổ cho ghi được rồi {again}.",
+        "link-out": "{user}: {path} là liên kết trỏ ra ngoài thư mục riêng của tài khoản. Bạn chép phần đó vào hẳn "
+                    "trong thư mục riêng, thay cho liên kết, rồi {again}.",
+        "locked": "{user}: tệp {path} đang bị khóa. Mở khóa tệp này rồi {again}.",
+        "locked-folder": "{user}: thư mục {path} đang bị khóa. Mở khóa thư mục này rồi {again}.",
+        "locked-inside": "{user}: trong thư mục {path} có tệp đang bị khóa. Mở khóa các tệp đó rồi {again}.",
+        "not-writable": "{user}: tài khoản không ghi được vào thư mục {path}. Bạn trả quyền ghi cho tài khoản rồi "
+                        "{again}.",
+        "not-a-real-folder": "{user}: {path} phải là thư mục thật, không phải liên kết hay tệp. Bạn đổi lại rồi "
+                             "{again}.",
+        "no-room": "{user}: ổ chứa thư mục riêng không còn đủ chỗ để cất cài đặt cũ. Bạn dọn bớt rồi {again}.",
+        "quota": "{user}: tài khoản đã dùng gần hết phần dung lượng được cấp, không đủ chỗ cất cài đặt cũ. Bạn dọn "
+                 "bớt hoặc nới hạn mức rồi {again}.",
+        "unreadable": "{user}: không đọc được {path}. Bạn xem lại ổ đĩa rồi {again}.",
+    },
+    "en": {
+        "foreign-owner": "{user}: the home folder {path} belongs to another account. Give it back to {user}, then "
+                         "{again}.",
+        "not-a-folder": "{user}: {path} is not a folder. Set it right, then {again}.",
+        "read-only": "{user}: the home folder {path} is on a drive mounted read-only. Mount it writable, then {again}.",
+        "link-out": "{user}: {path} is a link to a place outside the home folder. Move what it points to into the "
+                    "home folder in place of the link, then {again}.",
+        "locked": "{user}: the file {path} is locked against changes. Unlock it, then {again}.",
+        "locked-folder": "{user}: the folder {path} is locked against changes. Unlock it, then {again}.",
+        "locked-inside": "{user}: some files in the folder {path} are locked against changes. Unlock them, then "
+                         "{again}.",
+        "not-writable": "{user}: the account cannot write in {path}. Give it write access, then {again}.",
+        "not-a-real-folder": "{user}: {path} has to be a real folder, not a link or a file. Change that, then {again}.",
+        "no-room": "{user}: the drive of the home folder has no room left to keep the old settings. Make room, then "
+                   "{again}.",
+        "quota": "{user}: the account has used up almost all of its disk quota, so its old settings cannot be kept. "
+                 "Make room or raise the quota, then {again}.",
+        "unreadable": "{user}: {path} cannot be read. Check the drive, then {again}.",
     },
 }
 
@@ -339,6 +396,97 @@ COMMANDS = {
     "dpkg-broken": "sudo dpkg --configure -a && sudo apt --fix-broken install",
     "held": "sudo apt-mark unhold {detail}",
 }
+# The characters of a path or a name that stay as they are in the detail of `home`.
+HOME_SAFE = "/~._-+@,"
+
+
+# In the detail of `home`: what is locked in a tree is too much to be named (homes.FEW); the command unlocks the tree.
+MANY = "*"
+
+
+def _quote(text: str) -> str:
+    return quote(text, safe=HOME_SAFE, errors="surrogateescape")
+
+
+def home_detail(findings: Sequence[tuple]) -> str:
+    """The detail of `home`: `<user>:<code>:<path>` for each (user, code, path[, inside, many]) of homes.Finding, one
+    space between them, so that the engine's difference of two offers (one line for each problem) holds it. What is
+    locked inside a tree follows as `:<path>` for each, or `:*` for many. Every part is quoted (`%20`, `%3A`)."""
+    entries = []
+    for user, code, path, *rest in findings:
+        inside, many = (tuple(rest[0]) if rest else ()), (bool(rest[1]) if len(rest) > 1 else False)
+        parts = [_quote(user), code, _quote(path or ""), *(MANY,) * many, *(_quote(item) for item in inside)]
+        entries.append(":".join(parts))
+    return " ".join(entries)
+
+
+def _home_entries(detail: str) -> list[tuple[str, str, str, tuple[str, ...], bool]]:
+    found = []
+    for entry in detail.split():
+        user, code, path, *rest = [*entry.split(":"), "", ""][:3] if entry.count(":") < 2 else entry.split(":")
+        many = MANY in rest
+        inside = tuple(unquote(item, errors="surrogateescape") for item in rest if item and item != MANY)
+        found.append((unquote(user, errors="surrogateescape"), code, unquote(path, errors="surrogateescape"), inside,
+                      many))
+    return found
+
+
+def home_entries(detail: str) -> list[tuple[str, str, str]]:
+    """(user, code, path) of each entry of home_detail; the path is empty for the home as a whole."""
+    return [entry[:3] for entry in _home_entries(detail)]
+
+
+def printable(text: str) -> str:
+    """A path or a name that an account chose, made safe for one line of the log or the window: a line break, an
+    escape, a mark that turns the writing around, or a byte that is no UTF-8 is written as `\\n`, `\\x1b`, `\\u202e`,
+    `\\xff`. Nothing of it can make a line of its own."""
+    return "".join(char if char.isprintable() else _escaped(char) for char in text)
+
+
+def _escaped(char: str) -> str:
+    if char in "\n\t\r":
+        return {"\n": "\\n", "\t": "\\t", "\r": "\\r"}[char]
+    if "\udc80" <= char <= "\udcff":
+        return f"\\x{ord(char) - 0xdc00:02x}"
+    if ord(char) < 0x100:
+        return f"\\x{ord(char):02x}"
+    return f"\\u{ord(char):04x}" if ord(char) < 0x10000 else f"\\U{ord(char):08x}"
+
+
+def _shell(path: str) -> str:
+    """A path as one word of bash, on one line: $'...' with escapes when it holds something that is not printable."""
+    if path.isprintable():
+        return shlex.quote(path)
+    return "$'" + "".join("\\" + char if char in "\\'" else char if char.isprintable() else _escaped(char)
+                          for char in path) + "'"
+
+
+def _home(lang: str, detail: str, again: str) -> tuple[str, str]:
+    """The lead, a line for each finding, the findings of one account together, and the command that unlocks what is
+    locked: never more than the look named. -R only for a tree with more locks in it than homes.FEW; a folder that is
+    locked itself is unlocked without -R, also when it is the home."""
+    lines, plain, trees = [PROBLEMS[lang]["home"]], [], []
+    entries = _home_entries(detail)
+    order: dict[str, int] = {}
+    for entry in entries:
+        order.setdefault(entry[0], len(order))
+    for user, code, path, inside, many in sorted(entries, key=lambda entry: order[entry[0]]):
+        key = "locked-folder" if code == "locked" and path.endswith("/") else code
+        if code == "locked" and (inside or many) and [path.rstrip("/")] != [item.rstrip("/") for item in inside]:
+            key = "locked-inside"
+        shown_user, shown_path = printable(user), printable(path)
+        if key not in HOME[lang]:
+            lines.append(f"{shown_user}: {printable(code)} {shown_path}".rstrip())
+            continue
+        lines.append(HOME[lang][key].format(user=shown_user, path=shown_path, again=again))
+        if code == "locked" and path:
+            if many:
+                trees.append(path.rstrip("/") or "/")
+            else:
+                plain += [item.rstrip("/") or "/" for item in inside or (path,)]
+    commands = [f"sudo chattr {flags}-i -a " + " ".join(_shell(item) for item in dict.fromkeys(paths))
+                for flags, paths in (("", plain), ("-R ", trees)) if paths]
+    return "\n".join(lines), " && ".join(commands)
 
 RESULT_WORDS = {
     "vi": {
@@ -439,6 +587,10 @@ def problem(lang: str, code: str, detail: str, *, terminal: bool = False, again:
     a button there. `again`: the key of what to do instead of pressing "Kiểm tra lại", on a page without it."""
     if code not in PROBLEMS[lang]:
         return (detail or code, "")
+    if code == "home":
+        return _home(lang, detail, word(lang, again or ("again-terminal" if terminal else "again")))
+    if code == "home-unseen":
+        return (PROBLEMS[lang][code].format(names=joined(lang, detail.split())), "")
     variant = _variant(code, detail)
     sentence = VARIANTS[lang][variant] if variant else PROBLEMS[lang][code]
     names = ", ".join(detail.split())
@@ -489,6 +641,13 @@ def result(lang: str, code: str, detail: str = "", *, by_itself: bool = True, te
     elif code == "stopped" and changed:
         body = word(lang, "new-offer" if terminal else "new-offer-window")
     return (title, body)
+
+
+def left_out(lang: str, message: Mapping) -> tuple[str, str]:
+    """The sentence of a `converted` about the recommended apps that could not be installed, and the command that belongs
+    below it. Two empty strings when there are none."""
+    names = [str(name) for name in message.get("left_out") or ()]
+    return (word(lang, "left-out", names=joined(lang, names)), " ".join([INSTALL, *names])) if names else ("", "")
 
 
 def changes(lang: str, detail: str, *, terminal: bool = False) -> list[str]:

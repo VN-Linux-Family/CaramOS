@@ -1,6 +1,8 @@
 # The pictures of the boot screen (2c Task 6). caramos-branding ships six files in the Plymouth folder: caramos.plymouth,
-# animation-0001.png, throbber-0001.png, bullet.png, entry.png, lock.png. The link default.png there stays: it leads
-# nowhere, and nothing reads it. The seven old wallpapers in /usr/share/backgrounds/caramos stay: an account may use one.
+# animation-0001.png, throbber-0001.png, bullet.png, entry.png, lock.png. The link default.png there goes too: hook 0900
+# copied it from /usr/share/backgrounds/caramos, it leads nowhere and nothing reads it, and no package owns it, so a
+# purge would leave it behind for good. The seven old wallpapers in /usr/share/backgrounds/caramos stay: an account may
+# use one. The link default.png there stays too: caramos-branding ships it.
 # Both folders stay, the packages ship files in them. After the deletion: update-initramfs -u.
 
 # when: always
@@ -73,6 +75,7 @@
 /usr/share/plymouth/themes/caramos/caramos-dark.png  # nothing in the boot screen uses it
 /usr/share/plymouth/themes/caramos/caramos-light.png  # nothing in the boot screen uses it
 /usr/share/plymouth/themes/caramos/caramos-wallpaper.png  # nothing in the boot screen uses it
+/usr/share/plymouth/themes/caramos/default.png  # a link that leads nowhere, copied with the wallpapers; nothing uses it
 /usr/share/plymouth/themes/caramos/plymouth-logo.png  # nothing in the boot screen uses it
 /usr/share/plymouth/themes/caramos/splash.png  # nothing in the boot screen uses it
 /usr/share/plymouth/themes/caramos/wallpaper2.png  # nothing in the boot screen uses it

@@ -14,6 +14,21 @@ case "$1" in
         fi
         # Nemo goes back to its own menus (the Xsession.d file only points at menus that exist).
         /usr/share/caramos-ota/nemo-menu/caramos-nemo-menu --remove || true
+        # The user units that a login starts, in each session that is open: without their files the services that the
+        # timers and paths start fail until the logout, and caramos-sound-level.service tries again every five seconds
+        # once PipeWire has restarted. Each user manager that runs (user@<uid>.service) is told without waiting for the
+        # stop (--no-block), and none is given more than ten seconds: one that does not answer holds the removal up no
+        # longer. Nobody logged in, no systemd, a manager that has gone meanwhile: nothing, and no error. Not at
+        # `deconfigure`: the files stay then, and nothing would start the units again before the next login.
+        # tests/test_prerm_user_units.py: every unit of usr/lib/systemd/user with an [Install] section is named here.
+        if [ "$1" = remove ] && [ -z "${DPKG_ROOT:-}" ] && command -v systemctl >/dev/null 2>&1; then
+            for uid in $(timeout 10 systemctl --no-legend --plain list-units --state=active 'user@*.service' \
+                2>/dev/null | sed -n 's/.*user@\([0-9][0-9]*\)\.service.*/\1/p'); do
+                timeout 10 systemctl --quiet --user --machine="$uid@" --no-block stop \
+                    caramos-daily-wallpaper.timer caramos-ota-auto-update-notify.path caramos-ota-notices.timer \
+                    caramos-ota-reboot-notice.path caramos-sound-level.service caramos-templates.timer || true
+            done
+        fi
         ;;
 esac
 

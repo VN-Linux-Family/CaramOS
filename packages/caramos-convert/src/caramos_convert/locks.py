@@ -12,9 +12,9 @@ import contextlib
 import fcntl
 import logging
 import os
+import re
 import shlex
 import subprocess
-import tempfile
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -31,6 +31,8 @@ DPKG_LOCK = Path("var/lib/dpkg/lock-frontend")
 MADE = b"caramos-convert\n"
 # dpkg's own exit status for trouble such as a lock that somebody holds.
 DPKG_TROUBLE = 2
+# What apt says when it has waited for dpkg's lock in vain, and what dpkg() below says then.
+HELD = re.compile(r"is another process using it\?|another program holds /")
 # As caramos-ota does it (system_update.COMMAND_ENV): no question of debconf, ucf or apt-listchanges, no restart of a
 # service by needrestart. The words are English, for the log.
 UNATTENDED = {
@@ -126,10 +128,11 @@ def run(command: list[str], environment: dict[str, str], bar: Callable[[int], No
     """Run a command of dpkg or apt to its end, and log it with everything it said. `bar` gets the percent that apt has
     done of an install. Stopped, before it begins, when this program has been asked to end.
 
-    The output goes into files: a pipe would stay open for as long as a server runs that a package has started."""
+    The output goes into files: a pipe would stay open for as long as a server runs that a package has started. They are in
+    the memory: on a full disk nobody would hear that it is full."""
     stopping.check()
     form = {"mode": "w+", "encoding": "utf-8", "errors": "replace"}
-    with tempfile.TemporaryFile(**form) as out, tempfile.TemporaryFile(**form) as err:
+    with open(os.memfd_create("out"), **form) as out, open(os.memfd_create("err"), **form) as err:
         reader, writer = os.pipe()
         if bar is not None:
             command = [*command, "-o", f"APT::Status-Fd={writer}"]

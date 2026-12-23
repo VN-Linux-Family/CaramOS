@@ -379,7 +379,7 @@ Mỗi PR chạy `pr-checks.yml` trên commit đầu của PR; PR nào đụng t�
 | 11. Những gì 1.6.0 thêm | #393 | `9061a5a5` | `cc1e193b` | [51229599903](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51229599903), piuparts [51229599807](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51229599807), bảng [51229599780](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51229599780) | 13/13 |
 | 12. Danh sách tệp cũ được xóa | #353 | `aee8c059` | `e0bc4fd2` | [51105804076](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105804076), piuparts [51105804077](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105804077), bảng [51105803933](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51105803933) | 13/13 |
 
-Việc 10 là PR này. Link của nó điền khi PR có kết quả.
+Việc 10 là [#414](https://github.com/VN-Linux-Family/CaramOS/pull/414), merge vào `caramos-1.7-packages` ngày 23/12/2026 (`5fb4fa1c`).
 
 Từng test case và test chứng minh nó. Job `desktop-scripts` của `pr-checks.yml` chạy cả thư mục `packages/caramos-desktop/tests`, job `qa-tools` chạy `tools/qa/tests`.
 
@@ -443,3 +443,103 @@ Mọi so sánh của 2e ("ISO mới có mất gì so với cách dựng cũ khô
 
 - **So từng file bằng `iso_image.py files`, 1.6.0 với bản mốc, 23/12/2026:** trên mỗi ISO, phần ngoài squashfs (menu khởi động, nhãn ổ, vùng khởi động) giống hệt nhau. Trong hệ thống, Cinnamon có 9 dòng khác và Xfce có 10, dòng nào cũng là dấu của lần dựng: giờ dựng trong `etc/caramos-customized` và `etc/mdadm/mdadm.conf`, sổ và bản lưu của `caramos-ota` (tên có giờ), chỉ mục của `command-not-found`, và giờ sửa ghi bên trong hai ảnh PNG của slide trình cài đặt. Phần khác nhau do `caramos-ota` và plugin Xfce khác số bản thì công cụ tự giải thích được: 43 đường dẫn ở Cinnamon, 52 ở Xfce. Vậy cách dựng cũ trên nhánh vẫn cho ra đúng 1.6.0.
 - **File mà gói có ghi nhưng ISO không có**, giống nhau ở bản mốc và 1.6.0, đã có dòng giải thích trong `expected-files.tsv`: `etc/apparmor.d/disable` và `lib64.usr-is-merged` ở cả hai bản (ảnh gốc của Mint cũng không có), thêm `linuxmint.xml` của `mint-artwork` ở Cinnamon (cách dựng của CaramOS gỡ).
+
+### Khởi động, phiên chạy thử và trình cài đặt (Task 12)
+
+Chạy ngày 23/12/2026 bằng qemu trên một máy dựng có KVM, trong container, máy ảo không có card mạng, màn hình 1280x800. Các bước làm bằng phím và chuột, xem kết quả trên ảnh chụp màn hình.
+
+- **ISO mới:** hai bản nén `xz` dựng từ nhánh của Task 8 (Cinnamon ở `63398470`, Xfce ở `ee464db7`). Menu ghi "CaramOS 1.6.0" vì đó là số của nhánh lúc dựng.
+- **ISO để so:** 1.6.0 đã phát hành, sha256 khớp bảng ở trên. Bản mốc của Task 7 không dùng ở đây.
+
+| Ca | Cinnamon | Xfce |
+|---|---|---|
+| TC-ISO-02 BIOS, UEFI, UEFI có Secure Boot | Đạt | Đạt |
+| TC-ISO-02 "compatibility mode", "OEM install" | Đạt, như 1.6.0 | Đạt, như 1.6.0 |
+| TC-ISO-05 trình cài đặt | Đạt, trừ ô tên không gõ được tiếng Việt (đã sửa ở PR này) | Đạt |
+| TC-ISO-03 cài không có mạng | Đạt (UEFI có Secure Boot) | Đạt (BIOS) |
+| TC-ID-06 GRUB trên máy cài UEFI | **Không đạt**, lỗi mới so với 1.6.0 | Không thử, cùng gói `caramos-branding` |
+| TC-ISO-09 thời gian khởi động | Không thử | Đạt, chênh chưa tới 0,2 giây |
+
+**TC-ISO-02.**
+- Cả sáu lần đều có menu USB mang tên CaramOS, logo đứng yên rồi logo chuyển động, desktop, giờ Việt Nam (+07). Cinnamon vào bằng tiếng Việt, Xfce bằng tiếng Anh, như 1.6.0.
+- Secure Boot: `mokutil --sb-state` báo "SecureBoot enabled". Khi bật Secure Boot, chữ trong menu là font có sẵn của GRUB; 1.6.0 cũng vậy.
+- "Compatibility mode" vào tới desktop. Trên Xfce, hình nền lúc này là hình khác với khi khởi động thường; 1.6.0 cũng vậy.
+- "OEM install" mở trình cài đặt chế độ OEM, cùng cửa sổ và cùng chữ như 1.6.0.
+
+**TC-ISO-05.**
+- Mọi trang ghi CaramOS, không trang nào ghi Linux Mint. Trình cài đặt mang đúng số của bản dựng (`misc.py`: 1.6.0). Slide chạy bằng ngôn ngữ chọn ở trang đầu.
+- Ổ có Ubuntu gần đầy (phân vùng 39 GB, đã dùng 28 GB): trang "Cài CaramOS bên cạnh Ubuntu" báo cần dọn thêm khoảng 10 GB và khóa nút "Cài đặt ngay" (hook 0250).
+- "Thoát" hỏi lại một lần rồi về desktop. Chờ 20 giây không có cửa sổ báo lỗi.
+- Trên desktop, "Tiếng Việt" gõ được trong Firefox và trình soạn thảo, Ctrl+Shift tắt rồi bật lại được.
+- **Lỗi, đã sửa:** ô "Tên của bạn" trên Cinnamon ra "Nguyeenx Vawn Thuwr", Ctrl+Shift không có tác dụng. 1.6.0 cũng vậy, Xfce thì không. `im_switch.py` của Ubiquity xóa `GTK_IM_MODULE` mỗi lần đặt ngôn ngữ, GTK khi đó dùng bộ gõ `ibus` mà Cinnamon báo. Hook 0250 nay giữ bộ gõ của phiên. Chạy hook đó trong phiên chạy thử rồi mở trình cài đặt từ biểu tượng trên desktop thì gõ được "Nguyễn Văn Thử". **Chưa thử trên một ISO dựng có sẵn bản sửa.**
+- **"CaramOS (English)":** trên cả hai bản, mới vào thì gõ ra chữ thường, bấm Ctrl+Shift một lần thì gõ được "Tiếng Việt". Trên Xfce đã cài hẳn một máy từ mục này: trình cài đặt và slide bằng tiếng Anh, máy cài xong dùng tiếng Anh, bộ gõ tắt sẵn ở cả tài khoản đầu và tài khoản tạo sau.
+- Bật bằng Ctrl+Shift chỉ có tác dụng trong phiên đó, lần đăng nhập sau bộ gõ lại tắt sẵn. Muốn bật hẳn thì đổi trong cài đặt Fcitx; việc thay đổi này được giữ lại mới chỉ có test (`test_typing_off.py`), chưa thử trên máy.
+
+**TC-ISO-03.** Cả hai bản cài xong, khởi động lại vào máy đã cài, đăng nhập thấy desktop CaramOS, màn chào mừng rồi trang chọn ứng dụng của App Center (báo chưa có mạng). Danh sách `caramos-*` bằng danh sách trong ISO: 7 gói ở Cinnamon, 8 gói ở Xfce, cùng số. `ubiquity` đã được gỡ.
+
+**Cài UEFI có Secure Boot cạnh Ubuntu 24.04 (Cinnamon).** Menu khởi động có cả CaramOS và Ubuntu. Màn khởi động, màn đăng nhập và màn tắt máy đều của CaramOS.
+
+- **TC-ID-06 không đạt:** `efibootmgr` không có mục "CaramOS". GRUB cài vào `EFI/ubuntu`, đè lên bản của Ubuntu.
+- **Nguyên nhân:** `grub-install` đọc các file trong `/etc/default/grub.d` theo thứ tự của thư mục trên đĩa, không theo tên (thấy bằng `strace`). `50_linuxmint.cfg` bản gốc ghi `GRUB_DISTRIBUTOR="Ubuntu"`, `60_caramos.cfg` ghi "CaramOS", file nào đọc sau thì thắng. Thử trên 60 hệ thống file ext4 mới: "Ubuntu" thắng 32 lần. Vậy máy nào bị là do may rủi.
+- **1.6.0 không bị**, vì cả hai chỗ đều ghi "CaramOS". Đã cài 1.6.0 theo cùng cách: có mục "CaramOS" đứng đầu, mục "Ubuntu" còn nguyên.
+- **Cách sửa đề xuất cho `caramos-branding`:** chuyển hướng file của Mint sang một tên không có đuôi `.cfg` (`dpkg-divert --rename --divert /etc/default/grub.d/50_linuxmint.cfg.mint`). Đã thử tay trên máy vừa cài: cài lại `grub-efi-amd64-signed` tạo đúng một mục "CaramOS" đứng đầu; cài lại lần nữa và `update-grub` không thêm mục nào; `dpkg --verify` sạch. Máy 1.x được bàn giao cũng nhận `50_linuxmint.cfg` bản gốc nên có thể gặp cùng lỗi ở lần cập nhật GRUB sau đó; điều này suy từ mã, chưa thử.
+
+**TC-ISO-09 (Xfce, 2 GB, 2 CPU).** Tính từ lúc bật máy tới dòng đầu tiên thanh tác vụ ghi ra, gồm cả 10 giây chờ của menu. Thanh tác vụ không ghi vào journal, nên lấy dòng đầu trong `~/.xsession-errors`. Máy dựng còn chạy việc khác nên không lúc nào có tải dưới 4 như kế hoạch muốn. Vì vậy số liệu chính là các cặp bật cùng một lúc, hai ISO chịu cùng một tải.
+
+| Cặp | 1.6.0 (giây) | ISO mới (giây) | Tải của máy lúc bật |
+|---|---|---|---|
+| 1 | 46,6 | 46,5 | 35,2 |
+| 2 | 38,6 | 38,5 | 26,6 |
+| 3 | 32,1 | 32,5 | 13,6 |
+| 4 | 31,4 | 30,5 | 6,0 |
+| Trung vị | 35,4 | 35,5 | |
+
+ISO mới chậm hơn chưa tới 0,2 giây, giới hạn là chậm hơn 5 giây: đạt. Đồng hồ máy ảo có thể lệch khoảng 1 giây.
+
+Trước đó có ba lần bật xen kẽ, từng máy một: 1.6.0 46,3, 33,4, 48,2 giây; ISO mới 47,2, 40,2 giây, lần thứ ba của ISO mới không lấy được số. Các số này nhảy theo tải của máy (13 đến 31) nên không dùng để kết luận.
+
+### So máy cài từ ISO mới với máy cài từ 1.6.0 (Task 11, TC-ISO-04)
+
+Chạy ngày 23/12/2026 trên một máy dựng có KVM. Bốn máy ảo cài tự động, mỗi máy BIOS, 4 GB RAM, 4 CPU, ổ 40 GB, không có card mạng. Trên mỗi máy: đăng nhập tài khoản đầu, tạo tài khoản thứ hai rồi đăng nhập, chụp màn hình ở 1366x768 và 1920x1080, chạy `qa_golden.py capture` bằng root.
+
+- **Bên cũ: ISO 1.6.0 đã phát hành,** sha256 khớp bảng ở trên. Không cài từ bản mốc của Task 7, vì 1.6.0 là thứ người dùng đang có và danh sách gói của hai bản chỉ khác hai dòng. Hệ quả: những gì `caramos-ota` thay đổi trên nhánh sau 1.6.0 cũng hiện ra, mỗi chỗ có một luật ghi số PR.
+- **Bên mới: ISO nén `lz4`,** Cinnamon dựng ở `f836d1c9`, Xfce ở `d1ce33e9`. Hai commit này chưa có #445 và chưa có 1.6.0.1 (#456).
+
+| | Cinnamon | Xfce |
+|---|---|---|
+| `qa_golden.py diff` | mã thoát 0 | mã thoát 0 |
+| Chỗ khác, đều có luật | 1581 | 1149 |
+| File và thư mục được ghi, 1.6.0 rồi ISO mới | 8997, 8208 | 7692, 7361 |
+| RAM đang dùng sau khi đăng nhập khoảng 110 giây, 1.6.0 rồi ISO mới | 899 MiB, 897 MiB | 695 MiB, 675 MiB |
+| Dịch vụ lỗi trên máy mới | 0 | 0 |
+| `apt-get -s autoremove` trên máy mới | không gỡ gì | không gỡ gì |
+| Giá trị mặc định đọc bằng `gsettings` ở tài khoản chưa chọn gì (TC-DEF-01) | 48, đúng cả 48 | 35, đúng cả 35 |
+
+**Luật dùng để so.** Gộp `golden-allow-2c.txt`, `golden-allow-2d.txt`, `golden-allow-2e.txt`, các danh sách riêng của từng bản, rồi luật của những gói mới hơn vì ISO dựng sau (`iso_image.py changes … --rules`, không lưu trong repo). 15 luật về khóa dconf của Cinnamon nằm trong `golden-allow-2d.txt` nhờ #455. Sau khi #455 merge đã so lại bằng đúng các danh sách trên nhánh, kết quả vẫn là 0. Từ vòng sửa sau lần duyệt, `qa_golden.py diff` so `enabled-applets` của Cinnamon mà không tính số chỗ của từng applet: Cinnamon đánh số lại các chỗ ở bên phải cho liền nhau, còn mất một applet, đổi thứ tự hay đổi số instance thì vẫn báo. Luật cho khóa này ở danh sách chung bị bỏ, nên Cinnamon còn 1581 chỗ khác. Trên Xfce, 1.6.0 còn khóa này từ các file dconf cũ, máy mới không có: luật nằm trong `golden-allow-2e-xfce.txt`, cạnh `next-applet-id`.
+
+**Luật chỉ đúng cho cặp máy này,** không ghi vào danh sách. Lần so sau gặp lại thì xem theo cách dưới đây:
+
+- **Xfce, bảy ảnh màn hình khác nhau 0,57 đến 1,25 %.** Hai icon App Center và Tệp tin trên desktop đổi chỗ cho nhau. Bỏ cột icon ra thì các ảnh chỉ còn khác 0,02 đến 0,31 %. Desktop xếp icon theo thứ tự file được ghi lên ổ, và thứ tự đó tùy ổ của từng máy: 20 hệ thống file ext4 mới cho thứ tự này 12 lần, thứ tự kia 8 lần. Tạo hai file theo thứ tự ngược lại thì hai icon đổi chỗ. 1.6.0 cũng vậy.
+- **Xfce, `known-legacy-items` của khay ở tài khoản thứ hai** có thêm "networkmanager applet". Icon mạng của Mint hiện ra một thoáng rồi tự ẩn, khay có lúc kịp ghi tên nó. Khởi động lại nó 80 lần, nửa số lần lấy thiết lập từ schema, nửa từ dconf như 1.6.0: khay ghi tên nó một lần. Không ảnh nào có icon này.
+- **Cinnamon, ảnh 1920x1080 của tài khoản thứ hai.** Máy 1.6.0 được chụp 2 giây sau khi đổi độ phân giải, lúc hình nền chưa kịp vẽ lại. Ảnh của tài khoản đầu thì bằng nhau.
+
+**Nhìn bằng mắt** 25 cửa sổ trên Cinnamon và 35 trên Xfce, mở cùng một cách trên hai máy. Mọi chỗ khác đều nằm trong danh sách gửi anh ở PR của Task 11, có ảnh trước và sau. Hình nền, giao diện, bộ icon và con trỏ như 1.6.0 trên mọi ảnh.
+
+- **Dòng 1 của 2d không xảy ra:** icon kiểu cũ trong khay vẫn 16 px, không thành 18 px. File khay đúng là đã trở lại cỡ của Mint, nhưng extension `caramos-look@caramos` của CaramOS Looks giữ 16 px, cả ở "CaramOS cổ điển". Đo bằng một chương trình vẽ icon theo cỡ mà khay đưa: 16 với cả hai file.
+- **Chrome** (dòng 14 của 2c) chỉ thử bằng một file `.desktop` khai báo như Chrome, vì máy không có mạng. Việc cài Chrome thật từ App Center chưa thử.
+- **TC-CIN-05:** kính lúp của menu Start và mũi tên của Thời tiết thấy rõ trên giao diện sáng và giao diện tối.
+- **Mở cửa sổ Tệp tin thì taskbar hiện đúng icon Tệp tin** trên cả hai bản. Không cần thêm `nemo.desktop` vào các thư mục của việc 12 trong 2c.
+- **Phiên `cinnamon2d`** lên được, Trình quản lý cập nhật không còn trong khay.
+
+**ISO của nhánh sau khi có #445 và #456.** Hai ISO được dựng lại từ `d8e9f12c` và so file với ISO đã cài ở trên: ngoài file của các PR đã merge, chỉ có số phiên bản và changelog khác. `iso_image.py changes` và `files` so với 1.6.0 đều ra mã 0, sau khi thêm dòng còn thiếu cho `caramos-launcher` (#448) vào `expected-files.tsv`. Số phiên bản ở bốn chỗ (#456: menu GRUB, menu isolinux, tên đĩa, `/etc/caramos-release`) không có dòng: từ vòng sửa sau lần duyệt, `iso_image.py files` thay số `VERSION` của mỗi ISO bằng một chữ giữ chỗ rồi mới so bốn chỗ đó, nên mất mục "CaramOS (English)", tên đĩa thành "Linux Mint" hay sai `NAME` vẫn bị báo. Luật cho các file mới đã có trong danh sách của 2e, đọc từ ISO chứ chưa thấy trên máy cài. Các PR sau đó (#455, #458, #461, #462) chưa có trong ISO nào của lần so này.
+
+**Thời gian khởi động của Cinnamon: chưa kết luận được bằng giây.** Bật xen kẽ phiên chạy thử của ISO 1.6.0 và ISO `d8e9f12c` (cùng nén `xz`, 4 GB, 4 CPU), sáu cặp, lấy giây thứ mấy thì Cinnamon bắt đầu chạy. Máy dựng lúc đó có tải từ 9 đến 57.
+
+| Cặp | 1 | 2 | 3 | 4 | 5 | 6 | Trung vị |
+|---|---|---|---|---|---|---|---|
+| 1.6.0 (giây) | 33,3 | 19,3 | 16,9 | 45,9 | 25,7 | 21,8 | 23,7 |
+| ISO mới (giây) | 29,6 | 19,1 | 26,1 | 47,2 | 53,2 | 37,3 | 33,5 |
+
+Ở những lần chậm, mọi bước đều chậm theo cùng một mức, kể cả nhân Linux và `ldconfig.service` vốn giống nhau trên hai ISO. Vậy đó là do máy dựng bận. Chia cho thời gian của `ldconfig.service` trong cùng lần bật thì hai bên bằng nhau: trung vị 4,97 ở 1.6.0 và 4,67 ở ISO mới. Trên bốn máy đã cài, `systemd-analyze` báo Cinnamon 3,1 giây (1.6.0) và 3,9 giây (mới), Xfce 3,3 và 3,5 giây, mỗi máy đo một lần. Muốn có số chắc chắn cho Cinnamon thì đo trên máy thật hoặc lúc máy dựng rảnh; Xfce đã có số ở TC-ISO-09 phía trên.
+
+**Cho lần so sau:** hai ISO khác số phiên bản, như 1.6.0 với 1.6.0.1, sẽ báo thêm ba dòng: `/etc/caramos-release` hai lần (loại `files` và `identity`) và menu GRUB (loại `boot`). Đã thử bằng cách sửa số trong bản ghi của máy Xfce. Ba dòng này cố ý không có luật, vì luật cho chúng thì mất luôn tên CaramOS cũng không ai biết. Xem ba dòng đó bằng mắt: chỉ con số được khác.

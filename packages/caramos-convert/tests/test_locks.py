@@ -200,6 +200,8 @@ exit 3
         result = locks.dpkg(self.root, ["--configure", "-a"], timeout=1)
         self.assertEqual((result.returncode, result.stdout), (2, ""))
         self.assertIn("lock-frontend", result.stderr)
+        # install.py knows by these words that it need not wait for the lock again.
+        self.assertRegex(result.stderr, locks.HELD)
         self.assertFalse(self.record.exists())
 
     def test_lock_is_held_while_dpkg_runs(self) -> None:
@@ -221,6 +223,12 @@ except OSError:
         locks.dpkg(self.root, ["--configure", "-a"])
         self.assertLess(time.monotonic() - started, 10)
         os.kill(int(self.record.read_text(encoding="utf-8")), 9)
+
+    def test_words_do_not_need_the_disk(self) -> None:
+        """With files on a full disk nobody would hear that it is full."""
+        self.program("readlink /proc/self/fd/1\nreadlink /proc/$$/fd/2\n")
+        said = locks.dpkg(self.root, ["--configure", "-a"]).stdout
+        self.assertRegex(said, r"^/memfd:out \(deleted\)\n/memfd:err \(deleted\)\n$")
 
     def test_log_has_every_word_and_no_password(self) -> None:
         self.program("echo https://lan:secret@example.org/deb\necho 'dpkg: error' >&2\nexit $CODE\n")

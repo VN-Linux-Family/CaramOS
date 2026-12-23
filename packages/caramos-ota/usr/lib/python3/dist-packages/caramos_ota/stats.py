@@ -276,7 +276,7 @@ def _last_try(version: str, path: Path | None) -> str | None:
     """The reason of the last automatic try (auto_update.record), or "failed", while the version it was for is newer
     than this computer's."""
 
-    from .auto_update import FAILED as TRY_FAILED, REASONS, SKIPPED, STATUS_KEY
+    from .auto_update import FAILED as TRY_FAILED, REASONS, SKIPPED, STATUS_KEY, failed_try
     from .notices import version_key
 
     try:
@@ -289,8 +289,8 @@ def _last_try(version: str, path: Path | None) -> str | None:
     target, current = version_key(str(last.get("release") or "")), version_key(version)
     if target is None or current is None or target <= current:
         return None    # installed since (also from the Update Center), or an old try
-    if last.get("outcome") == TRY_FAILED:
-        return TRY_FAILED
+    if failed_try(last):
+        return TRY_FAILED    # also through the checks that skip it since
     reason = last.get("reason")
     return reason if last.get("outcome") == SKIPPED and reason in REASONS else None
 

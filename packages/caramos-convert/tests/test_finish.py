@@ -6,6 +6,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import shutil
 import signal
 import tempfile
 import time
@@ -159,6 +160,59 @@ class CheckTests(FinishCase):
                     computer.packages({key: value for key, value in states.items() if value}, DEPENDS)
                     self.assert_half(computer, name)
 
+    def test_half_there_whoever_it_is_from(self) -> None:
+        """Nothing needs vlc, and `apt-get check` is happy with a package that waits for its configuration."""
+        for name in ("vlc", "gimp"):
+            for state in ("install ok half-configured", "install ok triggers-pending", "install reinstreq half-installed"):
+                with self.subTest(name=name, state=state):
+                    computer = self.computer()
+                    states = dict.fromkeys(["mint-info-cinnamon", "caramos-convert", *CONVERTED, "cinnamon"], INSTALLED)
+                    computer.packages(states | {name: state}, DEPENDS)
+                    if "triggers-pending" in state:
+                        status = computer.read("/var/lib/dpkg/status")
+                        computer.write("/var/lib/dpkg/status", status.replace(state, f"{state}\nTriggers-Pending: /usr/x"))
+                    self.assert_half(computer, f"{name} is {'reinstreq' if 'reinstreq' in state else state.split()[2]}")
+
+    def test_app_that_was_left_out(self) -> None:
+        """It is not there, which is all right, and the result names it."""
+        computer = self.computer()
+        found = journal.read(computer.root)
+        found.names, found.left_out = [DESKTOP], {"vlc": "why"}
+        journal.write(computer.root, found)
+        states = dict.fromkeys(["mint-info-cinnamon", "caramos-convert", *CONVERTED, "cinnamon"], INSTALLED)
+        for state in (None, "deinstall ok config-files"):
+            computer.packages({key: value for key, value in (states | {"vlc": state}).items() if value}, DEPENDS)
+            twin = computer.copy()
+            code, host = self.finish(twin)
+            self.assertEqual((code, host.message["ok"], host.message["left_out"]), ("converted", True, ["vlc"]))
+            self.assertIsNone(twin.journal())
+            # The file that stays names it too: a start of the computer that finishes a conversion shows no page.
+            self.assertEqual(host.message["way_back"], twin.read(WAY_BACK))
+            self.assertEqual(twin.read(WAY_BACK).count("\n    sudo apt install vlc\n"), 2)
+            shutil.rmtree(twin.base)
+
+    def test_app_that_the_text_cannot_name(self) -> None:
+        """The conversion is over all the same, with the text that says how to go back."""
+        computer = self.computer()
+        found = journal.read(computer.root)
+        found.names, found.left_out = [DESKTOP], {"vlc": "why"}
+        journal.write(computer.root, found)
+        real = journal.replace_file
+
+        def full(path: Path, text: str, folder: int | None = 0o755) -> None:
+            if "sudo apt install vlc" in text:
+                journal.temporary(path).write_text(text[:100], encoding="utf-8")
+                raise OSError(28, "No space left on device")
+            real(path, text, folder=folder)
+
+        with unittest.mock.patch.object(journal, "replace_file", full):
+            code, host = self.finish(computer)
+        text = computer.read(WAY_BACK)
+        self.assertEqual((code, host.message["left_out"], host.message["way_back"]), ("converted", ["vlc"], text))
+        self.assertNotIn("sudo apt install", text)
+        self.assertIn("sudo apt purge 'caramos-*'", text)
+        self.assertEqual([path.name for path in (computer.root / WAY_BACK[1:]).parent.glob("*CACH*")], ["CACH-QUAY-LAI.txt"])
+
     def test_a_held_package_is_whole(self) -> None:
         computer = self.computer()
         states = dict.fromkeys(["mint-info-cinnamon", "caramos-convert", *CONVERTED, "cinnamon"], INSTALLED)
@@ -276,6 +330,24 @@ class EndTests(FinishCase):
             self.finish(computer)
         self.assertEqual(seen, [True, True, True])
 
+    def test_downloads_go_before_the_journal(self) -> None:
+        """More than a gigabyte from 22.1. After a cut at the purge nothing of ours would ever come back to them, so they go
+        while the journal is still there, and the next start would see to them."""
+        computer = self.computer()
+        archives = computer.root / finish.CACHE / "archives"
+        # The engine's fetch, which this computer did not need, and Mint's data for the way from 22.1.
+        for path in ("archives/vlc_1_all.deb", "archives/partial/fcitx5_1_all.deb",
+                     "mint-upgrade-info/mint-upgrade-info_1.3.0_all.deb"):
+            (archives.parent / path).parent.mkdir(parents=True, exist_ok=True)
+            (archives.parent / path).write_bytes(b"!<arch>\n")
+        seen = []
+        first = journal.remove
+        with unittest.mock.patch.object(finish.journal_file, "remove", side_effect=lambda root: (
+                seen.append((sorted(archives.parent.rglob("*.deb")), archives.is_dir())), first(root))):
+            self.assertEqual(self.finish(computer)[0], "converted")
+        # The folders stay until the purge, for the checks of another try.
+        self.assertEqual(seen, [([], True)])
+
     def another_program(self, computer: EngineComputer) -> None:
         """Hold dpkg's lock for a moment, then write down whether the journal is there. In a process of its own: the lock is
         one of a process."""
@@ -379,6 +451,9 @@ class EndTests(FinishCase):
                 self.assertTrue(computer.cut(point))
                 self.assertEqual(computer.journal() is not None, unfinished)
                 self.assertEqual(computer.states()[DESKTOP], "installed")
+                # Nothing finishes after the journal: what was downloaded is gone before it.
+                self.assertEqual(list((computer.root / finish.CACHE).rglob("*.deb")) == [],
+                                 point not in ("flag", "way-back", "converted-mark"), point)
                 computer.forget()
                 self.assertEqual(computer.run("--boot"), 0)
                 self.assertIsNone(computer.journal())

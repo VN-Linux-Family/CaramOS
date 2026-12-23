@@ -81,6 +81,10 @@ class RunTestCase(unittest.TestCase):
             self.enterContext(patch.object(su, f"log_{level}", lambda message, level=level: self.logs.append(
                 f"{level}: {message}")))
         self.enterContext(patch.object(su.shutil, "which", lambda name: f"/usr/bin/{name}"))
+        # No handover to the CaramOS packages has begun (HandoverCleanupTests asks the real one).
+        self.begun = patch.object(auto_update, "handover_begun", return_value=False)
+        self.begun.start()
+        self.addCleanup(self.begun.stop)
 
     def state(self):
         return json.loads(self.state_file.read_text(encoding="utf-8"))
@@ -443,6 +447,85 @@ class CleanupTests(RunTestCase):
         self.runner.on(("autoremove",), (100, BUSY))
         self.assertEqual(su.run(), 0)
         self.assertNotIn("last_cleanup", self.state())
+
+
+class HandoverCleanupTests(RunTestCase):
+    """A cut before apt unpacked caramos-desktop-<edition> leaves the other packages of the handover marked as
+    automatically installed with nothing that needs them: autoremove would take CaramOS away (vm-cin1, finding 1)."""
+
+    def setUp(self):
+        super().setUp()
+        self.begun.stop()       # the real one
+        from caramos_ota import handover
+
+        self.handover = handover
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(handover, "BEGUN", folder / "handover-begun"))
+        self.enterContext(patch.object(handover.seed, "runs_on_packages", return_value=False))
+        # Without the record, handover.begun() asks dpkg: none of the packages is there.
+        self.enterContext(patch.object(handover, "_states", return_value={}))
+        # What it does: test_boot_update.HandoverMarkTests.
+        self.keep = self.enterContext(patch.object(auto_update, "keep_handover_packages"))
+        # What it does: test_handover_download (the kernels autoremove names, nothing else).
+        from caramos_ota import handover_download
+
+        self.kernels = self.enterContext(patch.object(handover_download, "_remove_old_kernels", return_value=False))
+
+    def calls(self):
+        return self.runner.with_arg("autoremove"), self.runner.with_arg("--unused")
+
+    def test_no_autoremove_while_the_handover_has_begun(self):
+        self.handover.begin("1.7.0", asked=["caramos-desktop-cinnamon=1.7.0-0caramos1"], reinstall=[],
+                            without_meta=False)
+        self.assertEqual(su.run(), 0)
+        autoremove, flatpak = self.calls()
+        self.assertEqual([], autoremove)
+        self.assertEqual(1, len(flatpak))            # harmless: it goes on
+        self.assertNotIn("last_cleanup", self.state())   # the cleanup comes once the handover has ended
+        self.assertTrue(self.logged("no apt-get autoremove while the handover"))
+        # The marks again: the start may have found apt busy, and a person's own autoremove takes unmarked packages.
+        self.keep.assert_called_once_with()
+        # The old kernels go all the same: the system update goes on installing new ones, and a handover that never
+        # ends would fill a small /boot (review of #455, M5).
+        self.kernels.assert_called_once_with(who="System update")
+        # The next day the record is still there: still none.
+        self.now = NOW + timedelta(days=1)
+        su.run()
+        self.assertEqual([], self.calls()[0])
+
+    def test_a_shutdown_while_the_kernels_go(self):
+        """finishing_before_stopping raises SystemExit once apt-get is done; this update finishes and saves its state."""
+        self.handover.begin("1.7.0", asked=["caramos-desktop-cinnamon=1.7.0-0caramos1"], reinstall=[],
+                            without_meta=False)
+        self.kernels.side_effect = SystemExit(143)
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(1, len(self.calls()[1]))
+        self.assertIn("last_run", self.state())
+
+    def test_after_the_handover_the_cleanup_comes_at_once(self):
+        self.handover.begin("1.7.0", asked=["caramos-desktop-cinnamon=1.7.0-0caramos1"], reinstall=[],
+                            without_meta=False)
+        su.run()
+        self.handover.finished()
+        self.now = NOW + timedelta(days=1)
+        su.run()
+        self.assertEqual(1, len(self.calls()[0]))
+        self.assertEqual(self.state()["last_cleanup"], self.now.isoformat(timespec="seconds"))
+
+    def test_without_a_handover_nothing_changes(self):
+        su.run()
+        self.assertEqual(1, len(self.calls()[0]))
+        self.assertFalse(self.logged("no apt-get autoremove"))
+        self.keep.assert_not_called()
+        self.kernels.assert_not_called()   # autoremove takes them
+
+    def test_old_kernels_that_cannot_go_stop_nothing(self):
+        self.handover.begin("1.7.0", asked=["caramos-desktop-cinnamon=1.7.0-0caramos1"], reinstall=[],
+                            without_meta=False)
+        self.kernels.side_effect = OSError("no apt-get")
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(1, len(self.calls()[1]))   # the Flatpak part goes on
+        self.assertTrue(self.logged("the old kernels"))
 
 
 class RebootNoticeTests(RunTestCase):

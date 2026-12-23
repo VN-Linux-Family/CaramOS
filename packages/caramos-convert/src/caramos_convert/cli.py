@@ -182,7 +182,10 @@ def offer_text(lang: str, offer: Mapping, *, asks: bool = True) -> list[str]:
         if items:
             lines += ["", heading + ":"]
             for sentence, command, details in items:
-                lines.append(f"- {sentence}")
+                lead, *named = sentence.split("\n")
+                lines.append(f"- {lead}")
+                # A problem that names accounts (Task 15): one line for each, set in.
+                lines += [f"    {line}" for line in named]
                 if command:
                     lines.append(f"    {command}")
                 if details:
@@ -206,6 +209,9 @@ def result_text(lang: str, message: Mapping) -> list[str]:
     details = texts.result_details(code, detail, lang=lang, changed=changed, terminal=True)
     if details:
         lines += ["", texts.word(lang, "details") + ":", details]
+    missing, command = texts.left_out(lang, message)
+    if message.get("ok") and missing:
+        lines += ["", missing, f"    {command}"]
     if message.get("ok") and message.get("way_back"):
         lines += ["", WAY_BACK]
     return lines

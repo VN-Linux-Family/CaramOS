@@ -109,11 +109,29 @@ Người dùng đồng ý rồi thì máy mới bắt đầu đổi. Mất đi�
   file đã cất được trả về chỗ cũ, giống từng byte. Có một trong các gói đó rồi thì là `half`: giữ nhật ký để lần sau làm
   tiếp. Các gói `caramos-…` khác không tính, vì một máy Mint có thể có sẵn, như App Center, hay `caramos-gtk-trim` còn lại
   sau khi gỡ CaramOS 1.6.
+- **Thiếu một ứng dụng đi kèm thì máy vẫn là đã chuyển xong.** Cài cả loạt hai lần không được thì `install.py` gỡ những gói
+  đang dở, cài riêng các gói CaramOS bắt buộc phải có, rồi thử từng ứng dụng một. Ứng dụng nào vẫn hỏng (`hw-probe`,
+  `fastfetch`…) thì bỏ qua: tên và lý do vào `left_out` của nhật ký chuyển đổi và vào một dòng `… is left out: …` của file
+  log, các lần chạy sau không thử lại nữa. Người dùng thấy tên và lệnh để tự cài ở trang cuối và trong
+  `CACH-QUAY-LAI.txt`, vì máy tự làm nốt lúc khởi động thì không có trang cuối.
+- **Vướng nhất thời thì không bỏ ứng dụng nào.** Chương trình khác đang cài đặt, thiếu file `.deb` đã tải, ổ đĩa đầy: kết
+  quả là `half`, ứng dụng vẫn nằm trong `names`, lần sau thử lại. Những câu báo lỗi thuộc loại này nằm ở `PASSING` trong
+  `install.py`, chép đúng lời của apt, dpkg và dash. Muốn sửa câu nào thì làm cho lỗi đó xảy ra thật rồi xem chúng nói gì.
+- **Chỉ gỡ gói vào máy trong lần chuyển này.** Trước khi đổi gì, `begin()` ghi hai danh sách vào bộ nhớ đệm riêng: gói đang
+  có (`packages-before`) và gói sắp có thêm (`packages-to-come`, dòng cuối là `# end`). Gói bị dở mà không có trong danh
+  sách thứ hai, như nhân Linux người dùng tự cài giữa hai lần thử, thì để nguyên và kết quả là `half`. Danh sách hỏng hay
+  mất thì không gỡ gì cả.
+- `NO_APP` trong `install.py` ghi những gói bắt buộc. Trên bản Xfce có cả `xfce4-docklike-plugin`, `xfce4-caramos-plugin` và
+  `caramos-gtk-trim`: chúng chỉ nằm trong `Recommends` vì ngoài PPA không đâu có. Thêm một gói như vậy thì sửa cả ở đây,
+  test sẽ nhắc.
+- **Bản cập nhật sau không tự cài lại ứng dụng đã bỏ qua.** Khi nâng một gói, apt chỉ cài thêm những gì bản mới đề nghị lần
+  đầu, nên đừng hứa điều đó với người dùng.
 - **`undone` không có nghĩa là máy chưa đổi gì.** Gói của Ubuntu và của các kho khác đã vào máy trong lần cài đó thì ở lại:
   `dconf-cli`, `fcitx5`, Lotus, `vlc`… Tự gỡ gói đi rủi ro hơn nhiều so với để lại. File log `/var/log/caramos-convert.log`
   có một dòng `these packages came and stay` ghi tên từng gói.
 - `locks.py` giữ khóa của `caramos-ota` để trung tâm cập nhật không chen vào giữa chừng, và là chỗ duy nhất gọi `dpkg`
-  trực tiếp: `dpkg` không tự chờ khi chương trình khác đang cài, còn apt thì có.
+  trực tiếp: `dpkg` không tự chờ khi chương trình khác đang cài, còn apt thì có. Chờ mười phút không được thì bước cài gói
+  dừng luôn, không chờ thêm lượt nào: lúc khởi động thì chưa ai đăng nhập được.
 - `cut.py` đặt tên cho từng điểm ngay trước một lần ghi. Test cho tiến trình chết ở mọi điểm, chạy lại, rồi so với máy
   không bị cắt. Trên máy thật các điểm này không làm gì. Thêm chỗ ghi mới thì thêm điểm mới.
 
@@ -132,7 +150,7 @@ một chương trình khác, chạy bằng tài khoản của người dùng. Ha
 - Bấm "Thử lại" thì danh sách gói được tải lại trước, thiếu file nào tải thêm file đó. Không có mạng thì cài bằng những
   gì đã có. Tải và cài luôn dùng chung một danh sách tên gói (`install.wanted`), vì lúc cài apt không được tải thêm.
 
-**Bước cuối** (`finish.py`) kiểm tra máy đã đúng là CaramOS chưa: đủ gói, bốn file nguồn và khóa đúng như trong gói, sổ
+**Bước cuối** (`finish.py`) kiểm tra máy đã đúng là CaramOS chưa: đủ gói, dpkg không còn gói nào dở dang, bốn file nguồn và khóa đúng như trong gói, sổ
 migration đã được đánh dấu, tên hệ thống đã đổi. Chưa đủ thì nhật ký ở lại để làm tiếp. Đủ rồi thì ghi đường quay về,
 xóa nhật ký, gỡ chính gói này, rồi mới báo cho người dùng. **Đừng gọi `dconf update` ở đây:** Cinnamon đang chạy sẽ thoát,
 người dùng mất phiên làm việc. Đã có `/var/lib/caramos-ota/dconf-update-pending`, lần khởi động sau sẽ làm.
@@ -191,7 +209,24 @@ Những điều dễ sai khi sửa phần này:
   nhưng apt đọc từ thư mục, không ra mạng. `tests/computer.py` là máy giả nhẹ hơn, có apt và dpkg giả biết hỏng theo ý
   mình, cho những test phải cài hàng chục lần. `tests/engines.py` thêm vào đó một người dùng giả: mỗi khi cửa sổ nhận tin
   gì thì trả lời theo kịch bản của test. `tests/data/mint-upgrade-info/` là dữ liệu thật của Mint, chép nguyên từ gói
-  `mint-upgrade-info` 1.3.0.
+  `mint-upgrade-info` 1.3.0. Các file test chạy bốn file một lúc (`tools/run_tests.py` của `caramos-desktop`).
+- `tests/test_whole.py` chuyển cả một máy Mint giả thành CaramOS bằng apt, dpkg, `caramos-convert` và các gói
+  `caramos-desktop` thật, rồi so với một máy CaramOS được cài thẳng đúng những gói đó. `make test` tự dựng các gói này
+  vào `build/desktop-debs`, không đụng tới `dist/` của `caramos-desktop`; đã có sẵn thì đặt `CARAMOS_DESKTOP_DEBS` và
+  `CARAMOS_OTA_DEB`. Ở đây chỉ có hai thứ là đồ thay thế
+  (`tests/whole.py`):
+  - `caramos-ota` có đủ file của gói thật, nhưng script cài đặt thì đơn giản hơn, vì script thật ghi thẳng vào máy đang
+    chạy test (`tests/ota_standin.py`);
+  - những gì ở quanh chương trình chuyển: systemd, Plymouth, Timeshift và cửa sổ.
+- `tests/test_cuts.py` cắt điện giữa lúc chuyển, tắt mạng, bật máy lại, rồi đòi máy phải giống hệt máy không bị cắt điện
+  và tài khoản chỉ được chuyển một lần, sau khi mọi thứ xong. Có ba chỗ cắt: trước mỗi lần chương trình ghi gì đó
+  (`cut.py`), trước mỗi lệnh trong script của các gói, và ngay lúc dpkg đang đổi tên file. Mỗi lần gọi dpkg được đếm
+  riêng: máy 22.1 gọi `dpkg --configure` ba lần, lần nào cũng bị cắt. `make test` chỉ cắt mỗi loại vài chỗ. `make
+  test-cuts` cắt gần như mọi chỗ, ở mọi lần gọi dpkg (lúc dpkg giải nén hàng nghìn file thì lấy mẫu); `PART=1/4` chạy
+  một phần tư. Một lần cắt chạy quá 15 phút thì test báo đỏ và chỉ ra nó kẹt ở đâu. GitHub chạy đủ bốn phần khi PR sửa
+  thứ mà các test này đọc (`.github/workflows/convert-cuts.yml`); sửa riêng tài liệu hay file bản quyền thì không chạy.
+  `tests/test_workflow.py` kiểm rằng file nào các test đọc cũng nằm trong danh sách đó. Thêm một chỗ ghi trong code thì
+  thêm tên của nó vào `cut.POINTS`; tên nào không được cắt lần nào thì test báo đỏ.
 - `make deb`: dựng trong container Ubuntu 24.04 và kiểm tra bằng lintian.
 
 Gói **không bao giờ** đưa lên PPA: máy Linux Mint chưa có PPA của CaramOS nên không ai thấy gói ở đó. Vì vậy Makefile

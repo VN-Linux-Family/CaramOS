@@ -16,7 +16,7 @@ from caramos_convert import texts  # noqa: E402
 # The plan's table of every code (Task 3), by kind. The refusals bring their words from support.sh.
 CODES = {
     "problem": ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk",
-                "solver", "mint-target", "mint-mirror", "foreign-source", "battery", "metered"),
+                "solver", "mint-target", "mint-mirror", "foreign-source", "battery", "metered", "home", "home-unseen"),
     "result": ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal"),
     "refusal": ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate",
                 "edition"),
@@ -26,7 +26,7 @@ DETAILS = {
     "dpkg-broken": "libfoo bar", "held": "firefox", "removes": "mint-meta-cinnamon", "no-meta": "mint-meta-xfce",
     "source-line": "/etc/apt/sources.list:7", "source": "https://ppa.launchpadcontent.net/x/y/ubuntu",
     "foreign-source": "https://example.org/apt", "disk": "/var 3000000000 1200000000", "solver": "E: broken\nmore",
-    "battery": "37",
+    "battery": "37", "home": "lan:locked:/home/lan/.config/dconf/user minh:no-room:", "home-unseen": "lan minh",
 }
 # The same codes with another kind of detail.
 VARIANTS = (("offline", "clock"), ("dpkg-broken", "dpkg"),
@@ -76,7 +76,7 @@ def every_text(lang: str) -> list[str]:
     offer = {"input_methods": ["Bamboo (IBus)", "Unikey (Fcitx 5)"], "upgrade_first": True,
              "removes": ["synaptic", "gdebi"], "download_bytes": 850_000_000, "disk_bytes": 2_900_000_000,
              "problems": [{"code": code, "detail": DETAILS.get(code, ""), "stops": True} for code in CODES["problem"]]}
-    found = [texts.word(lang, key, command="x", path="/p", reason="r", stage="s", percent="1", names="n", it="i",
+    found = [texts.word(lang, key, command="x", path="/p", reason="r", stage="s", percent="1", names="n", it="i", packages="p",
                         download="d", space="s", size="z", release="22.1", name="n")
              for key in texts.WORDS[lang]]
     found += texts.changes(lang, "offline\nheld: firefox\n+ a\n- b\nremoves: c")
@@ -258,6 +258,17 @@ class CodeTests(unittest.TestCase):
                          texts.word("vi", "no-timeshift") + " Máy cũng ở lại Linux Mint 22.3, không về lại Linux Mint "
                                                             "22.1 được.")
         self.assertIn("cannot return to 22.0", texts.no_timeshift("en", {"upgrade_first": True, "release": "22.0"}))
+
+    def test_apps_that_were_left_out(self) -> None:
+        for message in ({}, {"left_out": []}, {"left_out": None}):
+            self.assertEqual(texts.left_out("vi", message), ("", ""))
+        message = {"left_out": ["hw-probe", "fastfetch"]}
+        command = "sudo apt install hw-probe fastfetch"
+        self.assertEqual(texts.left_out("vi", message), (
+            "Riêng hw-probe và fastfetch chưa cài được, lúc nào cần thì bạn mở terminal và chạy:", command))
+        self.assertEqual(texts.left_out("en", message), (
+            "Everything is in place except hw-probe and fastfetch. To add what is missing later, open a terminal and run:",
+            command))
 
     def test_terminal_answers(self) -> None:
         """I3 of the review: the same words are a yes or a no in both languages."""

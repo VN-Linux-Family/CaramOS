@@ -1,0 +1,130 @@
+# Kết quả QA giai đoạn 4a (GĐ4a)
+
+Ghi lại các lần chạy test của GĐ4a theo [qa.md](../qa.md). Phần phát hành (đọc danh sách bước, dừng khẩn) nằm ở [phase-4a-release.md](phase-4a-release.md).
+
+## Bộ phát dần, chạy sớm
+
+Ngày 23/12/2026, giờ Việt Nam. Làm theo [plan-phase-4a-engine.md](../plan-phase-4a-engine.md), Task 13: chạy bộ phát dần trên hai máy ảo trước, để cổng GĐ4a không phải là lần đầu.
+
+**Commit: `e7585444`**, đầu nhánh `caramos-1.7-packages` lúc 16:15. Gói thử dựng từ commit này, trừ `caramos-artwork` 0.1 lấy từ một bản dựng trước đó. App Center 1.4.4 là bản phát hành thật.
+
+**Kho gói là một kho cục bộ nằm trong máy ảo, không phải PPA thử.** Không có gì được tải lên Launchpad. Phần nào chỉ PPA thật mới cho thấy thì ghi ở [cuối mục](#còn-phải-làm-lại-lúc-phát-hành).
+
+**Kết quả: mọi case chạy được ở đây đều đạt.** Bộ phát dần không có lỗi nào phải sửa. Lần chạy này làm lộ một lỗi cũ của phần cập nhật tự động, ghi ở [Điều thấy thêm](#điều-thấy-thêm).
+
+### Máy và kho
+
+| | `caram2a` (Cinnamon) | `caramxfce2a` (Xfce) |
+|---|---|---|
+| Bắt đầu từ | snapshot `first-login` của [phần 2a](phase-2.md): CaramOS 1.5.4 cài từ ISO, caramos-ota 1.5.4.12 | như bên trái |
+| Sau bước chuẩn bị | caramos-ota bản thử 901, CaramOS lên 1.6.0 bằng 10 migration của nó | như bên trái, thêm `caramos-desktop-xfce` 901 cùng các gói nó cần |
+| Gói PPA thứ hai để đo | `caram-os-demo` | `xfce4-caramos-plugin`, bốn gói `caramos-*`, `caram-os-demo` |
+
+Bốn lượt gói thử, số như bản thử thật (`1.7.0~test<N>-0caramos1`). Dưới đây gọi tắt theo N:
+
+| N | caramos-ota và `caramos-desktop` | `caram-os-demo` | Plugin Xfce trong danh sách của caramos-ota |
+|---|---|---|---|
+| 901 | có | 1.0.1 | 2.0.0 (đang ở PPA chính) |
+| 902 | có | 1.0.2 | 2.21.0 |
+| 903 | có | 1.0.3 | 2.21.0 |
+| 904 | có | 1.0.4 | 2.21.0 |
+
+- **Kho cục bộ.** Mỗi lượt là một cây kho có chữ ký, khóa tạo riêng cho lần chạy này. Trong máy ảo, apt được chỉ sang một máy chủ nhỏ ở `127.0.0.1` khi hỏi `http://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os-test/ubuntu`, nên caramos-ota thấy đúng địa chỉ của PPA thử. PPA chính vẫn được hỏi thật qua https.
+- **`caramos-settings-common` 902 tới 904 được đóng lại** cho TC-OTA-12 và TC-ROL-13. Preinst chờ 60 giây khi có `/run/qa-hold`, một file trong `/etc` thêm một dòng, và `Depends: caramos-ota (>= 1.7.0~test<N>~)`.
+- **Trang CaramOS** là `tests/fake_landing.py`, chạy thành một unit ở `127.0.0.1:8017`. Bốn unit của caramos-ota có drop-in trỏ cả hai địa chỉ, hỏi tỷ lệ và đếm máy, về đó, và đặt nhóm 50 nếu case không nói khác. Tên miền thật cũng bị chặn trong `/etc/hosts`, nên không máy thử nào bị đếm trên trang thật.
+- **Cách chạy.** Mỗi case bắt đầu từ một snapshot. "Một lần kiểm" là `systemctl start caramos-ota-check.service`, đợi cả lần cập nhật tự động mà nó gọi xong. Case cần hai máy ở hai nhóm (TC-ROL-13, 16) thì chạy hai lượt trên một máy, lượt nào cũng từ snapshot. Hai timer bị mask để không có lần kiểm nào chen vào. Báo cáo của một lần kiểm gửi đi trước khi hỏi tỷ lệ, nên mã chờ của lần này nằm trong báo cáo của lần kiểm sau.
+- Script và log đầy đủ ở `~/caramos-dev/qa-4a/` trên máy dev, không vào repo.
+
+### Phát dần (ROL)
+
+| Case | Máy | Kết quả | Thấy gì |
+|---|---|---|---|
+| TC-ROL-03 | hai máy nhân bản của `caram2a` | đạt | Xem [Hai máy nhân bản](#hai-máy-nhân-bản) |
+| TC-ROL-04 | Cinnamon | đạt | Nhóm 50 chờ ở 5% và ở 25%. Nhóm 10 chờ ở 5%, tới lượt ngay lần kiểm sau khi lên 25%. Nhóm 3 tới lượt ở 5%, và ở 25% vẫn tới lượt với bản kế tiếp |
+| TC-ROL-05 | cả hai | đạt | Trong mọi thứ trang giả nhận được (đường dẫn, header, nội dung) không có nhóm, machine-id, địa chỉ card mạng. File trạng thái và log trên máy cũng không có |
+| TC-ROL-07 | Cinnamon | đạt | Từ 5% về 0%: chờ, `the release is stopped (0%)`. Làm hỏng `rollout.json` lúc trang trả 0%: vẫn chờ, log báo file hỏng. Tắt trang, đẩy đồng hồ 20 ngày, kiểm hai lần: `waits (rollout): no usable answer, and by the last one the release is stopped (0%)`. Mở lại trang, đưa 903 lên ở 100%: lên 903 ngay. Máy đã có 902 thì không bị 0% ảnh hưởng |
+| TC-ROL-09 | cả hai | đạt | 5%: caramos-ota và mọi gói PPA giữ nguyên, qua hai lần kiểm. 100%: một lần kiểm nâng hết, trên Xfce có cả plugin 2.0.0 lên 2.21.0 |
+| TC-ROL-10 | cả hai | đạt, trừ câu cuối của case (xem [Không chạy ở đây](#không-chạy-ở-đây)) | Tỷ lệ 5%, chạy cập nhật nền. Bản Xfce ghi `7 skipped`: sáu gói PPA với lý do `caramos-ppa`, và caramos-ota (`protected`). Bản Cinnamon bỏ qua `caram-os-demo` và caramos-ota. Không gói nào trong số đó đổi số |
+| TC-ROL-11 | Cinnamon | đạt | `rollout.json` là rác, tỷ lệ 5%: caramos-ota vẫn tự lên 902 (`[WARN] … looking up its turn failed on this computer (rollout.json is damaged)`), gói PPA kia giữ bản cũ ở cả lần kiểm sau |
+| TC-ROL-12 | Cinnamon | đạt | Nhóm đặt là `x`, và một lần nữa với `/etc/machine-id` rỗng: ở 100% cả hai gói vẫn lên, log ghi `this computer's group is not looked at`. Thêm: nhóm `x` ở 5% thì caramos-ota lên, gói kia chờ `rollout-unreachable` |
+| TC-ROL-13 | Xfce | đạt | 5%: nhóm 10 và nhóm 50 đều không nâng gì, apt không kéo caramos-ota 902 vào qua `Depends`. 25%: nhóm 10 nâng caramos-ota và cả bộ gói trong một lần kiểm, nhóm 50 giữ nguyên |
+| TC-ROL-14 (1) | Cinnamon | đạt | Đã nghe 5%, tắt trang: chờ `rollout`. Sau 13,9 ngày vẫn chờ. Sau 14,1 ngày: `goes: no usable answer for 14 days`, caramos-ota rồi gói PPA lên trong cùng lần kiểm |
+| TC-ROL-14 (2) | Cinnamon | đạt | Trang tắt từ đầu: chờ `rollout-unreachable`, sau đó như (1) |
+| TC-ROL-14 (3) | Cinnamon | đạt | Đã nghe 5%, tắt máy thật, bật lại với đồng hồ sau 20 ngày và trang tắt: vẫn chờ `rollout`. 14 ngày đếm từ lần kiểm này |
+| TC-ROL-14 (4) | Cinnamon | đạt | 902 ra ngày đầu, 903 ra sau 7 ngày: tới 14,1 ngày máy lên thẳng 903 cùng gói PPA của 903, không đếm lại |
+| TC-ROL-16 | Cinnamon | đạt | Trang lỗi HTML, mã 500, JSON thiếu tỷ lệ: log ghi từng loại (`not JSON`, `HTTP 500`, `not the expected form`). Chưa từng nghe thì chờ `rollout-unreachable`, đã nghe 5% thì chờ `rollout`. caramos-ota không tự lên lần nào |
+| TC-ROL-17 | Cinnamon | đạt, phần trên máy | Bản không có dòng, nhóm 90: log ghi 100%, cả hai gói lên. Phần gọi trang thật thuộc TC-REP-07 |
+
+### Cập nhật (OTA)
+
+| Case | Máy | Kết quả | Thấy gì |
+|---|---|---|---|
+| TC-OTA-05 | Xfce, bộ gói cài từ kho | đạt, phần của bộ phát dần | Log của lần kiểm ghi `Updating CaramOS packages: … caramos-settings-common …901… → …902…`, đúng theo tỷ lệ. Còn phải làm trên máy cài từ ISO dựng bằng gói |
+| TC-OTA-06 | cả hai | đạt, phần của bộ phát dần | Trong lúc bản mới còn chờ, cập nhật nền vẫn chạy: hai lần đầu đổi hơn 400 gói Ubuntu và Mint trên mỗi máy. Còn phải làm trên máy cài từ ISO dựng bằng gói |
+| TC-OTA-07 | Cinnamon | đạt | Mười migration thật chạy xong, migration thử trả về "chờ" thì chờ. Ba lần kiểm: phiên bản giữ 1.5.4.12, không có `failed-before`, không có thông báo nào trên màn hình đang mở. Đăng nhập lại cũng không hiện trang lỗi. Đối chứng: cho migration đó báo lỗi thì có đúng một thông báo "CaramOS không tự cập nhật được" |
+| TC-OTA-12 | Xfce, bộ gói cài từ kho | đạt trên máy này | Xem ngay dưới. qa.md đòi máy cài từ ISO 1.7.0, nên còn phải làm lại trên máy đó |
+
+**TC-OTA-12, mất điện lúc đang nâng** (`virsh destroy`):
+
+| Ngắt ở đâu | Điều kiện của lần kiểm sau đó | Kết quả của đúng một lần kiểm |
+|---|---|---|
+| Preinst của `caramos-settings-common` 902 đang chờ (`iHR`, ba gói kia `iU`) | (1) không có mạng | Cả bộ `ii` ở 902, cài từ file apt đã tải, không có dòng tải gói nào |
+| như trên | (2) có mạng, đã `apt-get clean`, 902 ở 5% | Cả bộ `ii` ở 902. Việc sửa không hỏi tỷ lệ |
+| như trên | (3) có mạng, đã `apt-get clean`, kho đã lên 903 ở 5% | Cả bộ và caramos-ota lên 903 trong một lần apt: `this computer does not wait for its turn this time, only for a stop` |
+| như trên | (3) với 903 ở 0% | Không gói nào lên 903. Log ghi bốn gói đang dở và vì sao. Trong lúc đó apt không cài được gì khác, như [release-process.md](../../release-process.md) đã báo. Đưa 904 lên ở 5% thì máy lên 904 ngay |
+| Giữa hai gói: `branding` và `settings-common` ở 902, hai gói kia ở 901, gói nào cũng `ii` | (2) | Cả bộ `ii` ở 902 |
+| như trên | (3) | Cả bộ và caramos-ota lên 903 |
+| như trên | (3) với 903 ở 0% | Không gói nào lên 903, log ghi rõ |
+| App Center đang cài lại (`iHR`) | caramos-ota 902 ở 100% | App Center được cài lại từ bản phát hành có chữ ký, rồi caramos-ota và cả bộ lên 902 trong cùng lần kiểm |
+
+Ở mọi trường hợp sửa xong: `dpkg --audit` rỗng, `apt-get check` không báo lỗi, đủ 25 file cấu hình trong `/etc` với nội dung mới, không sót file `*.caramos-adopt` hay `*.dpkg-new` nào, và cài một gói khác chạy bình thường.
+
+Thử thêm một chỗ ngắt không có trong case: lúc postinst của chính caramos-ota đang chạy (`iF`). Lần kiểm sau chạy nốt bằng `dpkg --configure -a` rồi đi tiếp theo tỷ lệ.
+
+### Báo cáo (REP)
+
+| Case | Máy | Kết quả | Thấy gì |
+|---|---|---|---|
+| TC-REP-01 | Cinnamon | đạt, phần GĐ4a | `rollout` và `rollout-unreachable` từ cổng thật. `not-published`, `not-downloaded`, `ppa-disabled`, `held` và `failed` từ migration thử của TC-OTA-07. Xong thì không có `wait` và `version` là bản mới. Các mã còn lại (`disk`, `apt-busy`, `overlayroot`, `in-use`) thuộc bước bàn giao, làm ở GĐ4b |
+| TC-REP-02 | cả hai | đạt | Mọi báo cáo chỉ có `id`, `version`, `edition`, `setting` và `wait`. Không có tên máy, tên người dùng, địa chỉ trong mạng, đường dẫn hay log |
+| TC-REP-04 | cả hai | đạt | `STATS=no`: không có báo cáo nào gửi đi. Máy vẫn hỏi tỷ lệ và vẫn cập nhật đúng lượt |
+| TC-REP-05, TC-LAB-04 | hai máy nhân bản | đạt | Xem dưới |
+
+### Hai máy nhân bản
+
+`caram2a` được đặt machine-id bịa của `tests/data/rollout_macs.json`, bỏ nhóm đặt sẵn, rồi nhân bản hai lần bằng `virt-clone` với hai địa chỉ card trong cùng file. Card mạng là virtio.
+
+- Ở 50%, máy thứ nhất (nhóm 1) lên 902, máy thứ hai (nhóm 66) chờ `rollout`.
+- Khởi động lại máy thứ hai: ở 66% còn chờ, ở 67% thì lên. Vậy địa chỉ của card virtio được đọc đúng, và nhóm không đổi qua lần khởi động.
+- Hai báo cáo có hai mã máy khác nhau dù cùng machine-id.
+- Hai bản sao đã xóa.
+
+### Không chạy ở đây
+
+| Case | Vì sao | Ở đâu |
+|---|---|---|
+| TC-ROL-15 trên VM | cần một bản thử của `caramos-business` | test trong CI (Task 12); cổng GĐ4a chạy trên VM |
+| TC-ROL-06 với card USB thật | không có card USB nào cho máy ảo | CI; cổng GĐ4a nếu có card |
+| TC-OTA-10 | cần `fcitx5` dựng lại với số mới | CI; cổng GĐ4a |
+| TC-ROL-10, câu cuối: gói Ubuntu phải chờ vì cần một gói PPA CaramOS đổi theo | trong danh sách cập nhật hôm nay của hai máy không có gói nào như vậy | CI |
+
+### Điều thấy thêm
+
+Chưa sửa gì ở đây.
+
+- **Một bản cập nhật thường bị lỗi thì cứ hai lần kiểm máy lại tự thử một lần.** Lần kiểm đầu lỗi, trạng thái là `failed`. Lần sau bỏ qua và ghi `skipped`, lý do `failed-before`. Lần sau nữa không còn thấy chữ `failed` nên cài lại, rồi lại lỗi. Thiết kế (4.5) nói lỗi rồi thì chỉ người dùng bấm mới thử lại. Hàm là `failed_before()` trong `auto_update.py`; bản đang phát hành có cùng đoạn này. Bước bàn giao không bị, vì nó có cờ riêng. Cách xem lại: cho một migration thử báo lỗi, chạy ba lần kiểm.
+- **Khi caramos-ota đã ở bản mới mà chỉ gói PPA còn chờ, báo cáo không có `wait`.** Gặp khi caramos-ota lên trước lượt: cổng trên máy hỏng (TC-ROL-11), hay máy vừa được sửa sau khi mất điện (TC-OTA-12, trường hợp 3). Đúng như kế hoạch viết, vì `wait` nói caramos-ota chờ gì. Ghi lại để người đọc trang thống kê biết.
+
+### Còn phải làm lại lúc phát hành
+
+Những thứ chỉ PPA thật và trang thật mới cho thấy:
+
+- Nguồn apt đúng như người dùng có: địa chỉ https của Launchpad, khóa của Launchpad, file `.sources` của CaramOS.
+- Gói do Launchpad dựng, và `caramos-settings-common` nguyên bản, không đóng lại.
+- Khoảng giữa hai lần Published: `caramos-desktop` đã ra mà caramos-ota chưa ra. Ở đây mỗi lượt đổi trọn trong một lúc.
+- Trang thật trả tỷ lệ qua https, kể cả cho bản không có dòng (TC-REP-07), và việc đổi tỷ lệ trên `/quan-tri`. Trong commit này địa chỉ hỏi tỷ lệ còn để trống, chỉ biến môi trường của unit bật nó.
+- Gỡ một bản khỏi PPA khi dừng khẩn (cách 2 của TC-ROL-08).
+- TC-OTA-05, TC-OTA-06 và TC-OTA-12 trên máy cài từ ISO dựng bằng gói. TC-OTA-12 thì đủ trường hợp (1) và (3): chỗ khác nhau giữa hai loại máy là sổ của caramos-ota và danh sách gói, không phải cách sửa.
+- TC-ROL-15, TC-OTA-10, và TC-ROL-06 nếu có card USB.
+
+**Khi nào phải chạy lại các case ở trên:** theo Task 10b của [plan-phase-4a-release.md](../plan-phase-4a-release.md), khi một file quyết định case đó đổi sau commit `e7585444`. Tới `81a23ddf`, trong danh sách ấy chỉ `cli.py` và `runner.py` đổi (#446). Cả hai chỗ đổi đều nằm ở đường chạy riêng của bước bàn giao (`--offline`, `only=`), không case nào ở đây đi qua. `auto_update.py`, file quyết định TC-OTA-07, cũng chỉ đổi ở phần của bước bàn giao.

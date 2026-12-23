@@ -27,6 +27,9 @@ from caramos_convert import texts  # noqa: E402
 
 WIDTH = 640
 MARGIN = 24
+# A problem that names more accounts than this (Task 15) shows their lines in a list of its own, this high.
+ACCOUNTS = 3
+ACCOUNT_LINES_HEIGHT = 160
 LINE_LIMIT = 64 * 1024
 ICON = "system-software-update"
 # When the icon theme of the computer lacks one.
@@ -545,7 +548,25 @@ class Controller:
             self._button("later", "later", self._later)
 
     def _problem(self, sentence: str, command: str, details: str) -> None:
-        self.body.pack_start(label(text=sentence), False, False, 0)
+        # A problem that names accounts (Task 15) has its lead first, then one line for each account, set in.
+        lead, *lines = sentence.split("\n")
+        self.body.pack_start(label(text=lead), False, False, 0)
+        if lines:
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            box.set_margin_start(16)
+            for line in lines:
+                box.pack_start(label(text=line), False, False, 0)
+            # More than ACCOUNTS accounts (a user name has no colon): their lines scroll in a list of their own, so
+            # that the command and "Kiểm tra lại" stay near the lead.
+            if len({line.split(": ", 1)[0] for line in lines}) > ACCOUNTS:
+                inner = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+                inner.set_overlay_scrolling(False)
+                inner.set_propagate_natural_height(True)
+                inner.set_min_content_height(ACCOUNT_LINES_HEIGHT)
+                inner.set_max_content_height(ACCOUNT_LINES_HEIGHT)
+                inner.add(box)
+                box = inner
+            self.body.pack_start(box, False, False, 0)
         if command:
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             row.pack_start(label(text=command, selectable=True, mono=True), True, True, 0)
@@ -607,6 +628,12 @@ class Controller:
         if message.get("ok") and code == "converted":
             self.page = "converted"
             self._status("emblem-ok-symbolic", title, body)
+            missing, command = texts.left_out(lang, message)
+            if missing:
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                box.pack_start(self._centered(missing), False, False, 0)
+                box.pack_start(self._centered(command, command=True), False, False, 0)
+                self.body.pack_start(box, False, False, 0)
             if self.note:
                 self.body.pack_start(self._centered(self.note), False, False, 0)
             self._button("restart", "restart", self._restart, suggested=True)
@@ -638,8 +665,10 @@ class Controller:
         self._button("restart", "restart", self._restart, suggested=True)
         self._button("close", "close", self.quit)
 
-    def _centered(self, text: str) -> Gtk.Label:
-        widget = label(text=text, selectable=True)
+    def _centered(self, text: str, *, command: bool = False) -> Gtk.Label:
+        # Pango breaks a line after the hyphen of `hw-probe` too, and a command has to be read as it is typed.
+        markup = " ".join(f'<span allow_breaks="false">{escape(word)}</span>' for word in text.split(" "))
+        widget = label(markup if command else escape(text), selectable=True, mono=command)
         widget.set_xalign(0.5)
         widget.set_justify(Gtk.Justification.CENTER)
         return widget

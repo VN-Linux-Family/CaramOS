@@ -29,7 +29,18 @@ Part of the new version installs the next time the computer starts, before the l
 
 Is this a lab computer that forgets every change when it restarts? Go straight to section 5: anything you do here would be gone after the next restart.
 
-On any other computer, the CaramOS update source is probably turned off, so the computer never hears about new versions. If the window has a button named **Turn the CaramOS update source on**, click it and you are done. If not, turn the source on by hand; it takes about two minutes:
+On any other computer, the CaramOS update source is probably turned off, so the computer never hears about new versions. If the window has a button named **Turn the CaramOS update source on**, click it and you are done. It asks for an administrator's password, then tells you in the window how it went:
+
+| You see | What to do |
+|---|---|
+| **The CaramOS update source is on again. The computer is checking for updates now; you can close this window.** | Nothing more. You can close the window. |
+| **The CaramOS update source is on again. The computer looks for updates at its next daily check.** | Nothing more. The update comes by itself. |
+| **The update source is still off: it needs an administrator's password. Click the button to try again.** | Click the button again and enter the password of an administrator account. |
+| **The password window did not open. Log out and log in again, then click this button once more.** | Do just that. |
+| **The update source could not be turned on. Click Ask for help and we will sort it out with you.** | Click **Ask for help**, or turn the source on by hand as below. |
+| **The update source could not be turned on. Please try again later.** | Try again later, or turn the source on by hand as below. |
+
+If there is no button, turn the source on by hand; it takes about two minutes:
 
 1. Open the Menu, type `Software Sources` and start it. Enter your login password when asked.
 2. Click **PPAs** on the left.

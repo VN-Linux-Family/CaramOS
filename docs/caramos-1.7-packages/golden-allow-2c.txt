@@ -18,8 +18,8 @@
 # which deleted that list of Mint's wallpapers; the package hides it anyway. A new ISO has the file.
 #
 # A real computer with Cinnamon 1.6.0 that had come there by updates was compared before and after the packages
-# (23/12/2026): of what 2c changes, one record more than on the ISOs, the folder files:/usr/lib/caramos. It is new there,
-# because only the 1.6.0 ISOs have the live session in English that is in it. It has no rule here: both ISOs have it.
+# (vm-cin1, 23/12/2026). What only such a computer shows, and the ISOs have the same on both sides, has its rules in
+# golden-in-use-2c.txt: here a rule for it would hide its loss on the ISOs.
 
 # 2. The one file of line 2 with no text that a person sees otherwise.
 files:/usr/lib/linuxmint/mintreport/app.py  # 2: one comment differs; System Reports says CaramOS on both images
@@ -85,8 +85,11 @@ identity:/usr/lib/os-release  # 7: a link into /etc/caramos/identity
 # 8. Files of Mint and Ubuntu as their packages have them.
 files:/etc/default/grub  # 8: Ubuntu's line for the name is back
 identity:/etc/default/grub  # 8: Ubuntu's line for the name is back
-files:/etc/default/grub.d/50_linuxmint.cfg  # 8: Mint's file again
-identity:/etc/default/grub.d/50_linuxmint.cfg  # 8: Mint's file again
+diversions:/etc/default/grub.d/50_linuxmint.cfg  # 8: diverted by caramos-branding
+files:/etc/default/grub.d/50_linuxmint.cfg  # 8: Mint's file, no longer where GRUB reads it: only one file may set the name
+identity:/etc/default/grub.d/50_linuxmint.cfg  # 8: the same
+files:/etc/default/grub.d/50_linuxmint.cfg.distrib  # 8: Mint's file, with Mint's text again
+identity:/etc/default/grub.d/50_linuxmint.cfg.distrib  # 8: the same
 files:/etc/default/grub.d/60_caramos.cfg  # 8: new: CaramOS's name in the boot menu
 identity:/etc/default/grub.d/60_caramos.cfg  # 8: new: CaramOS's name in the boot menu
 files:/etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf  # 8: Mint's file again; no program of either edition reads it

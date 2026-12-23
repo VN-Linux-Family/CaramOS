@@ -517,6 +517,28 @@ class PageTests(WindowCase):
 class FixRoundTests(WindowCase):
     """The review of Task 3 (task-3-review.md): I1, I2, M1, M4, M6 and M7."""
 
+    def test_apps_that_were_left_out(self) -> None:
+        """One sentence on the page of a computer that is CaramOS, and the command on a line of its own below it: no other
+        button, nothing that looks like an error. No line of the command ends inside the name of a package."""
+        ten = ["flameshot", "copyq", "copyq-plugins", "ddcutil", "fonts-crosextra-carlito", "pst-utils", "hw-probe", "xclip",
+               "fastfetch", "systemd-zram-generator"]
+        for apps in ([], ["hw-probe", "fastfetch"], ten):
+            controller, _ = self.make()
+            controller.handle({**CONVERTED, "left_out": apps})
+            self.assertEqual(controller.page, "converted")
+            self.assertEqual(set(controller.buttons), {"restart", "restart-later", "save-way-back"})
+            sentence, command = texts.left_out(controller.lang, {"left_out": apps})
+            shown = self.shown(controller)
+            self.assertEqual("sudo apt install" in shown, bool(apps))
+            self.assertIn(f"{sentence}\n{command}" if apps else "", shown)
+            if apps:
+                pump(0.2)
+                box = next(child for child in controller.body.get_children() if command in words(child))
+                layout = box.get_children()[1].get_layout()
+                lines = [layout.get_line_readonly(number) for number in range(layout.get_line_count())]
+                parts = [command[line.start_index:line.start_index + line.length].strip() for line in lines]
+                self.assertEqual((" ".join(parts), len(parts) > 1), (command, apps is ten))
+
     def test_timeshift_ending_changes_only_the_offer(self) -> None:
         """I1: "Mở Timeshift" looks again when Timeshift ends, and only while the offer is the open question."""
         def open_and_end(controller) -> None:
@@ -614,6 +636,37 @@ class FixRoundTests(WindowCase):
         shown = self.shown(controller)
         self.assertLess(shown.index("Cần xử lý trước khi chuyển"), shown.index("Vẫn giữ nguyên:"))
         self.assertLess(shown.index("Vẫn giữ nguyên:"), shown.index("Bạn nên biết"))
+
+    def test_many_accounts_scroll_in_their_own_list(self) -> None:
+        """Task 15, M7: up to three accounts their lines stand in the page; with more, the lines scroll in a list of
+        their own, so that the command and its button stay near the lead."""
+        def offer(count: int) -> dict:
+            detail = texts.home_detail([(f"user{number}", code, f"/home/user{number}/.config/dconf/user")
+                                        for number in range(count) for code in ("locked", "unreadable")])
+            return {**OFFER, "problems": [{"code": "home", "detail": detail, "stops": True}]}
+
+        def inner(widget) -> list:
+            found = []
+            if isinstance(widget, Gtk.ScrolledWindow) and widget is not controller.scroll:
+                found.append(widget)
+            if isinstance(widget, Gtk.Container):
+                for child in widget.get_children():
+                    found += inner(child)
+            return found
+
+        controller, _ = self.make()
+        controller.handle(offer(3))
+        self.assertEqual(inner(controller.window.get_child()), [])
+        self.assertIn("user2: tệp /home/user2/.config/dconf/user đang bị khóa.", self.shown(controller))
+        controller.handle(offer(10))
+        lists = inner(controller.window.get_child())
+        self.assertEqual(len(lists), 1)
+        shown = "\n".join(words(lists[0]))
+        self.assertIn("user0: tệp", shown)
+        self.assertIn("user9: tệp", shown)
+        pump(0.2)
+        self.assertLess(lists[0].get_allocated_height(), 20 * 10)
+        self.assertGreaterEqual(lists[0].get_allocated_height(), window.ACCOUNT_LINES_HEIGHT)
 
     def test_changed_offer_reads_as_words(self) -> None:
         """M6: a `stopped` because the computer changed after the yes is said in words, never as raw lines."""

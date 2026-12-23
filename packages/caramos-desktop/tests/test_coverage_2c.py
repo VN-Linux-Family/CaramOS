@@ -39,6 +39,9 @@ ARTWORK = PACKAGE_DIR.parent / "caramos-artwork"
 GOLDEN_ALLOW = DOCS / "golden-allow-2c.txt"
 GOLDEN_ALLOW_CINNAMON = DOCS / "golden-allow-2c-cinnamon.txt"
 GOLDEN_ALLOW_XFCE = DOCS / "golden-allow-2c-xfce.txt"
+# The rules that only a computer in use needs, before and after the packages (plan-phase-4b.md, Task 15): never
+# joined for the ISOs, so test_golden_rules_hide_no_file_that_stays does not read it.
+GOLDEN_ALLOW_IN_USE = DOCS / "golden-in-use-2c.txt"
 
 HEADERS = ("path",)
 KINDS = {"ship", "moved", "replace", "put-back", "line-back", "override", "alternative", "service", "merge", "ota", "2e",
@@ -283,14 +286,15 @@ class TableTests(unittest.TestCase):
         seen = []
         for path, kept in ((GOLDEN_ALLOW, KEPT_RECORDS + KEPT_ON_CINNAMON + KEPT_ON_XFCE),
                            (GOLDEN_ALLOW_CINNAMON, KEPT_RECORDS + KEPT_ON_CINNAMON),
-                           (GOLDEN_ALLOW_XFCE, KEPT_RECORDS + KEPT_ON_XFCE)):
+                           (GOLDEN_ALLOW_XFCE, KEPT_RECORDS + KEPT_ON_XFCE),
+                           (GOLDEN_ALLOW_IN_USE, KEPT_RECORDS + KEPT_ON_CINNAMON + KEPT_ON_XFCE)):
             patterns = golden_patterns(path)
             self.assertTrue(patterns)
             seen += patterns
             for pattern in patterns:
                 with self.subTest(file=path.name, rule=pattern):
                     self.assertEqual(golden_rule_fault(pattern, kinds, kept), "")
-        seen += golden_patterns(DOCS / "golden-allow-2d.txt", DOCS / "golden-allow-2d-xfce.txt")
+        seen += golden_patterns(*(DOCS / f"golden-{name}.txt" for name in ("allow-2d", "allow-2d-xfce", "in-use-2d")))
         self.assertEqual(sorted({pattern for pattern in seen if seen.count(pattern) > 1}), [], "rules in two lists")
 
     def test_a_golden_rule_that_cannot_match_is_seen(self) -> None:
@@ -418,6 +422,8 @@ class BuiltPackagesTests(unittest.TestCase):
                     self.assertTrue(self.shippers(call[1]), f"no package ships {call[1]}")
         elif how == "put-back":
             self.call(rf"caramos_put_back {re.escape(path)} {re.escape(targets(row)[0])} ")
+            hidden = f"hidden at {posixpath.basename(path)}.distrib" in target
+            self.assertEqual(f"caramos_hide {path} " in self.scripts, hidden, "hidden or not: the row says otherwise")
         elif how == "line-back":
             self.call(rf"caramos_line_back {re.escape(path)} '{re.escape(targets(row)[0])}=")
         elif how == "override":
@@ -484,6 +490,7 @@ class BuiltPackagesTests(unittest.TestCase):
             ["/etc/issue.distrib", "replace", "/etc/caramos/identity/issue", "5"],
             ["/etc/debian_version", "replace", "/etc/caramos/identity/debian_version", "5"],
             ["/etc/default/grub.d/50_linuxmint.cfg", "put-back", "mint-artwork", "6"],
+            ["/etc/default/grub.d/50_linuxmint.cfg", "put-back", "ubuntu-system-adjustments", "6"],
             ["/etc/default/grub", "line-back", "GRUB_TIMEOUT", "6"],
             ["/x", "override", "{org.cinnamon,org.nemo.preferences}", "8"],
             ["/x", "alternative", "/usr/share/plymouth/themes/caramos/caramos.plymouth, priority 200", "6"],

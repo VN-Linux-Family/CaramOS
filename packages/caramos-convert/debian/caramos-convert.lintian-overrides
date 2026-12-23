@@ -1,0 +1,5 @@
+# deb-systemd-invoke would ask policy-rc.d and start only enabled units. This unit is never enabled, and opening the
+# package is what starts it. Outside a running systemd and in a fake root nothing is called.
+maintainer-script-calls-systemctl [postinst:*]
+# The support check reads dpkg's status file below a folder that the tests give, also from the preinst, and only reads.
+uses-dpkg-database-directly [preinst]

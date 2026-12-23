@@ -45,7 +45,8 @@ tệp hệ thống.
 ```bash
 make deb      # dựng .deb trong container Ubuntu 24.04 không có mạng, như máy dựng của Launchpad (build/*.deb)
 make source   # gói nguồn cho PPA
-make upload   # ký và đưa lên ppa:vietnamlinuxfamily/caram-os
+make upload-test  # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/release/README.md)
+make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản
 ```
 
 `make deb` cài build-deps vào một image cục bộ (`caramos-fastfetch-builddeps:noble`, có mạng), rồi dựng gói trong

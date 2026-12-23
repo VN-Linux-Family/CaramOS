@@ -3,7 +3,8 @@
 
 The stand-in keeps to the rules of dpkg that the stage has to live with: a configuration file that is there stays as it
 is, one that a person deleted stays away until --force-confmiss, also when the package was removed long ago and only its
-configuration is left, and a package that is half there keeps `apt-get check` from being happy.
+configuration is left, and a package that is half there keeps `apt-get check` from being happy. For the engine's tests
+(engines.py) it also answers what the offer asks: which packages would come, how much there is to download.
 """
 
 from __future__ import annotations
@@ -42,7 +43,7 @@ INSTALLED, REMOVED = "install ok installed", "deinstall ok config-files"
 
 STAND_IN = """\
 #!/usr/bin/python3 -IS
-import json, os, sys
+import fcntl, json, os, sys, time
 
 base = os.environ["QA_COMPUTER"]
 root, status = f"{base}/root", f"{base}/root/var/lib/dpkg/status"
@@ -55,10 +56,12 @@ with open(status) as file:
         if fields:
             packages[fields["Package"]] = fields["Status"]
 before = dict(packages)
-program, words, names, options = os.path.basename(sys.argv[0]), iter(sys.argv[1:]), [], {}
+program, words, names, options, view = os.path.basename(sys.argv[0]), iter(sys.argv[1:]), [], {}, ""
 for word in words:
     if word in ("-c", "-o"):
         name, _, value = next(words).partition("=")
+        if word == "-c":
+            view = os.path.dirname(name)
         options[name] = value
     elif word.startswith("--root="):
         options["--root"] = word
@@ -69,6 +72,20 @@ for word in words:
 
 def there(path):
     return os.path.lexists(root + path)
+
+def held(path):
+    try:
+        with open(root + path) as file:
+            fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            return False
+    except FileNotFoundError:
+        return False
+    except BlockingIOError:
+        return True
+
+def save():
+    with open(f"{base}/plan", "w") as file:
+        json.dump(plan, file)
 
 def write(path, text):
     os.makedirs(os.path.dirname(root + path), exist_ok=True)
@@ -83,7 +100,7 @@ def put(name, state):
     packages[name] = state
     if name == "caramos-settings-common" and state == "install ok installed" and not there(plan["ledger"]):
         if not there(plan["release"]):
-            write(plan["ledger"], "seeded")
+            write(plan["ledger"], plan["seeded"])
             write(plan["release"], "1.7.0")
 
 try:
@@ -91,6 +108,10 @@ try:
         stage = json.load(file).get("stage")
 except (FileNotFoundError, ValueError):
     stage = None
+question = program == "apt-cache" or "check" in names or any(
+    word in options for word in ("-s", "--print-uris", "--print-architecture", "--verify"))
+# What installing them would bring.
+coming = [name for name in [*names[1:], *plan["brings"]] if not packages.get(name, "").endswith(" installed")]
 with open(f"{base}/calls", "a") as file:
     file.write(json.dumps({
         "command": [program, *sys.argv[1:]],
@@ -100,9 +121,63 @@ with open(f"{base}/calls", "a") as file:
         "stage": stage,
         "accounts": there("/var/lib/caramos/accounts.json"),
         "there": [path for path in plan["watched"] if there(path)],
+        "question": question,
+        "journal": there("/var/lib/caramos/converting"),
+        "mark": there("/run/caramos-convert/converted"),
+        "locked": held("/var/lib/caramos-ota/lock"),
+        "inhibited": any(name.startswith("inhibited") for name in os.listdir(base)),
     }) + "\\n")
 code = 0
-if program == "dpkg" and not plan["stuck"]:
+if program == "apt-cache":
+    for name in names[1:]:
+        print(f"Package: {name}\\nVersion: 1\\nRecommends: {', '.join(plan['recommends'].get(name, []))}\\n")
+elif "-s" in options:
+    print("".join(f"Inst {name} (1 CaramOS [all])\\n" for name in coming), end="")
+    print("".join(f"Remv {name} [1]\\n" for name in plan["removes"]), end="")
+elif "--print-uris" in options:
+    for name in coming:
+        if not os.path.exists(f"{view}/archives/{name}.deb"):
+            print(f"'http://ppa.example/{name}.deb' {name}.deb 1000 MD5Sum:0")
+    print("After this operation, 10.0 MB of additional disk space will be used.")
+elif "--download-only" in options:
+    with open(int(options["APT::Status-Fd"]), "w") as file:
+        file.write("dlstatus:1:50.0000:Retrieving\\n")
+        # Without a reader at the pipe this program ends, as apt does.
+        for _ in range(10 * plan["slow_fetch"]):
+            time.sleep(0.1)
+            print("dlstatus:1:50.0000:Retrieving", file=file, flush=True)
+    if plan["fetch"]:
+        plan["fetch"] -= 1
+        save()
+        print("E: Failed to fetch http://ppa.example/vlc.deb  Connection failed", file=sys.stderr)
+        code = 100
+    else:
+        for name in coming:
+            open(f"{view}/archives/{name}.deb", "w").close()
+        # What somebody else does to the computer while we download.
+        packages.update(plan["meanwhile"])
+elif names == ["update"]:
+    if not view:
+        time.sleep(plan["slow_update"])
+elif "--print-architecture" in options:
+    print("amd64")
+elif "--verify" in options:
+    for name in names:
+        for path, text in plan["files"].get(name, {}).items():
+            kind = "c" if path.startswith("/etc/") else " "
+            if not there(path):
+                print(f"missing   {kind} {path}")
+            elif open(root + path).read() != text:
+                print(f"??5?????? {kind} {path}")
+elif "--purge" in options:
+    code = plan["purge"]
+    if not code:
+        for name in names:
+            packages.pop(name, None)
+        # Its postrm. The import takes as long as everything else here.
+        import shutil
+        shutil.rmtree(f"{root}/var/cache/caramos-convert", ignore_errors=True)
+elif program == "dpkg" and not plan["stuck"]:
     for name, state in before.items():
         if state.split()[2] in ("unpacked", "half-configured"):
             put(name, "install ok installed")
@@ -113,10 +188,10 @@ elif names == ["check"]:
     code = 0 if whole and not plan["unmet"] else 100
 elif program == "apt-get" and "--fix-broken" not in options:
     percent = [0, 50.4, 97.6]
+    time.sleep(plan["slow_install"])
     if "--reinstall" not in options and plan["fail"]:
         plan["fail"] -= 1
-        with open(f"{base}/plan", "w") as file:
-            json.dump(plan, file)
+        save()
         percent, code = percent[:2], 100
         for name, state in plan["leaves"].items():
             put(name, state)
@@ -132,8 +207,9 @@ elif program == "apt-get" and "--fix-broken" not in options:
             file.writelines(f"pmstatus:vlc:{number:.4f}:Unpacking\\n" for number in percent)
 if packages != before:
     with open(f"{status}.new", "w") as file:
-        file.write("".join(f"Package: {name}\\nStatus: {state}\\nArchitecture: all\\nVersion: 1\\n\\n"
-                           for name, state in packages.items()))
+        for name, state in packages.items():
+            needs = f"Depends: {plan['depends'][name]}\\n" if name in plan["depends"] else ""
+            file.write(f"Package: {name}\\nStatus: {state}\\nArchitecture: all\\nVersion: 1\\n{needs}\\n")
     os.replace(f"{status}.new", status)
 sys.exit(code)
 """
@@ -165,9 +241,10 @@ class Computer:
         self.packages({"mint-info-cinnamon": INSTALLED, "cinnamon": INSTALLED} | (installed or {}))
         self.watched = [*PERSONS, PPA_SOURCE, PPA_KEY, LOTUS_SOURCE, RELEASE, LEDGER]
         self.plan(fail=fail, leaves=leaves or {}, again=again or {}, stuck=stuck, mark=mark, files=FILES, brings=BRINGS,
-                  unmet=False, release=RELEASE, ledger=LEDGER, watched=self.watched)
+                  unmet=False, release=RELEASE, ledger=LEDGER, watched=self.watched, seeded="seeded", depends={},
+                  recommends={}, removes=[], meanwhile={}, fetch=0, purge=0, slow_install=0, slow_update=0, slow_fetch=0)
         (base / "bin").mkdir()
-        for name in ("apt-get", "apt-mark", "dpkg"):
+        for name in ("apt-get", "apt-mark", "apt-cache", "dpkg"):
             program = base / "bin" / name
             program.write_text(STAND_IN, encoding="utf-8")
             program.chmod(0o755)
@@ -187,10 +264,16 @@ class Computer:
         plan = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         path.write_text(json.dumps(plan | changes), encoding="utf-8")
 
-    def packages(self, states: dict[str, str]) -> None:
+    def packages(self, states: dict[str, str], depends: dict[str, str] | None = None,
+                 provides: dict[str, str] | None = None) -> None:
         """dpkg's status, instead of the one that is there."""
-        self.write("/var/lib/dpkg/status", "".join(
-            f"Package: {name}\nStatus: {state}\nArchitecture: all\nVersion: 1\n\n" for name, state in states.items()))
+        text = ""
+        for name, state in states.items():
+            text += f"Package: {name}\nStatus: {state}\nArchitecture: all\nVersion: 1\n"
+            for field, values in (("Depends", depends or {}), ("Provides", provides or {})):
+                text += f"{field}: {values[name]}\n" if name in values else ""
+            text += "\n"
+        self.write("/var/lib/dpkg/status", text)
 
     def states(self) -> dict[str, str]:
         text = self.read("/var/lib/dpkg/status")
@@ -210,7 +293,7 @@ class Computer:
         path = self.base / "calls"
         found = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
         path.unlink(missing_ok=True)
-        return [call for call in found if call["names"] != ["check"]]
+        return [call for call in found if not call["question"]]
 
     def tree(self) -> dict[str, tuple[str, int, bytes | str]]:
         """Every path of the computer apart from our cache."""

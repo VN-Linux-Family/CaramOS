@@ -33,7 +33,7 @@
    next login (`caramos_ota_update/deferred.py`), so the migration stays `"anytime"`. See `caramos_ota/auto_update.py` and `MIGRATIONS.md`. The same login step gives a user LightDM logs in
    automatically a default keyring without a password (`caramos_ota_update/autologin_keyring.py`), so that Zalo and
    Lark keep their sign-in.
-10. Local `make compile`, `make validate`, and `make build` do not require `VERSION`. Only `make release VERSION=x.y.z` receives the product version.
+10. Local `make compile`, `make validate`, and `make build` do not require `VERSION`. Only `make prepare-release VERSION=x.y.z` receives the product version.
 
 ---
 
@@ -378,7 +378,7 @@ Expected behavior:
 
 ```bash
 cd packages/caramos-ota
-make release VERSION=x.y.z
+make prepare-release VERSION=x.y.z   # then docs/release-process.md
 ```
 
 8. After PPA publication, test install/upgrade from an old VM or machine.
@@ -458,7 +458,7 @@ If true rollback is required, each migration needs its own tested `rollback(cont
 - [ ] `caramos-ota --check` runs no migration, installs no new CaramOS package and takes no package beyond the release's list.
 - [ ] `caramos-ota-update --dry-run` does not mutate the system.
 - [ ] Migration failure fails closed and never guesses a target.
-- [ ] Real release uses `make release VERSION=x.y.z`.
+- [ ] Real release uses `make prepare-release VERSION=x.y.z`.
 
 ---
 
@@ -484,4 +484,4 @@ PPA/APT
   = package transport
 ```
 
-To ship a new OTA, add a schema 2 timestamp migration, test local/VM without passing a version, then let the maintainer run `make release VERSION=x.y.z` for the product release.
+To ship a new OTA, add a schema 2 timestamp migration, test local/VM without passing a version, then let the maintainer run `make prepare-release VERSION=x.y.z` for the product release.

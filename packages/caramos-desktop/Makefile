@@ -11,14 +11,8 @@ GPG_KEY ?= ledungb11@gmail.com
 # TEST_FILE_TIMEOUT: seconds one test file may run before the runner ends it and names it (below the job's own limit).
 TEST_FILE_TIMEOUT ?= 1500
 TEST_JOBS ?= $(shell n=$$(nproc); echo $$((n < 4 ? n : 4)))
-# upload-test N=<n>: the number of the test upload, a positive integer without a leading zero. Checked with make's
-# own functions, so that `make -n upload-test` refuses a wrong N too.
-TEST_N = $(strip $(N))
-TEST_N_NO_0_TO_4 = $(subst 4,,$(subst 3,,$(subst 2,,$(subst 1,,$(subst 0,,$(TEST_N))))))
-TEST_N_NON_DIGITS = $(subst 9,,$(subst 8,,$(subst 7,,$(subst 6,,$(subst 5,,$(TEST_N_NO_0_TO_4))))))
-TEST_N_VALID = $(and $(filter 1,$(words $(TEST_N))),$(if $(filter 0%,$(TEST_N)),,y),$(if $(TEST_N_NON_DIGITS),,y))
 
-.PHONY: help lp-build build test-debs test source upload-test clean
+.PHONY: help lp-build build test-debs test source upload upload-test clean
 
 help:
 	@printf '%s\n' 'caramos-desktop: the CaramOS desktop packages (docs/caramos-1.7-packages/)' '' \
@@ -27,9 +21,9 @@ help:
 	  '  make test-debs Build the .deb files that the tests install into dist/, caramos-ota into dist/ota/' \
 	  '  make test      Build the .deb files into dist/, then run tests/ (fake-root install, DPKG_ROOT lint), TEST_JOBS files at once (default min(4, cores))' \
 	  '  make source    Build the source package for the PPA (../*.dsc, ../*_source.changes)' \
-	  '  make upload-test N=<n>  Sign HEAD as <v>~test<n>-0caramos1 and upload it to the test PPA' \
-	  '                         ppa:vietnamlinuxfamily/caram-os-test (caramos-desktop only). It builds the' \
-	  '                         last commit: uncommitted changes are left out' \
+	  '  make upload    Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
+	  '  make upload-test N=<n>  The same as <v>~test<n>-0caramos1 to the test PPA (caram-os-test), before' \
+	  '                 caramos-ota with the same N. Uncommitted changes are left out' \
 	  '  make clean     Remove dist/ and the build output'
 
 # The source package of HEAD, as `git archive` gives it, built the way Launchpad's builder does.
@@ -84,39 +78,12 @@ source:
 	$(if $(findstring ~test,$(CHANGELOG_VERSION)),,python3 -I '$(TOP)/tools/unconfirmed_copyright.py')
 	dpkg-buildpackage -S -us -uc -d
 
-# HEAD, as `git archive` gives it, uploaded as <v>~test<N>-0caramos1 to the test PPA, as caramos-ota's test builds
-# are (plan-phase-2e.md Task 5; until then they went to the main PPA, owner decision 20/12, when there was no test
-# PPA). The version changes only in the copy: test versions are never committed. tools/build/stamp_test_build.py
-# stamps it, the one stamping implementation of every branch build (tools/build/README.md), and refuses (exit 2) a
-# base that has a ~ or cannot be read. The recipe uploads no source but caramos-desktop (written out, not $(PACKAGE),
-# which the command line can change), and the .changes must be of exactly this N. Before signing, caramos-ota's
-# tools/test-ppa-exists.py must find the test PPA on Launchpad: a PPA that does not exist, or no answer, refuses. The
-# PPA is written out here, not taken from a variable, and dput reads only the system's /etc/dput.cf: a [ppa] stanza in
-# the person's own ~/.dput.cf would decide where "ppa:" uploads go. GPG_TTY lets gpg ask for the passphrase in this
-# terminal when `make -C packages/caramos-ota gpg-unlock` did not run first.
-upload-test: export GPG_TTY ?= $(shell tty -s && tty)
+# HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
+upload:
+	python3 -I '$(TOP)/tools/release/upload.py' caramos-desktop --ppa main --key '$(GPG_KEY)'
+
 upload-test:
-	$(if $(TEST_N_VALID),,$(error Usage: make upload-test N=<n> with <n> a positive integer: version <v>~test<n>-0caramos1))
-	tree=$$(mktemp -d) && trap 'rm -rf "$$tree"' EXIT && \
-	  git -C '$(TOP)' archive HEAD packages/$(PACKAGE) | tar -x -C "$$tree" && \
-	  python3 -I '$(TOP)/tools/build/stamp_test_build.py' --tree "$$tree" --n '$(TEST_N)' && \
-	  cd "$$tree/packages/$(PACKAGE)" && \
-	  dpkg-buildpackage -S -us -uc -d && \
-	  changes=$$(printf '%s\n' ../$(PACKAGE)_*_source.changes) && \
-	  version=$$(sed -n 's/^Version: //p' "$$changes") && \
-	  if [[ "$$version" != *'~test$(TEST_N)-0caramos1' ]]; then \
-	    echo "Error: $$changes is version $$version, not ~test$(TEST_N)-0caramos1" >&2; exit 1; fi && \
-	  source=$$(sed -n 's/^Source: //p' "$$changes") && \
-	  if [[ "$$source" != caramos-desktop ]]; then \
-	    echo "Error: $$changes is the source $$source, not caramos-desktop" >&2; exit 1; fi && \
-	  if python3 -I '$(TOP)/packages/caramos-ota/tools/test-ppa-exists.py'; then ppa=0; else ppa=$$?; fi && \
-	  if [[ "$$ppa" == 1 ]]; then \
-	    echo 'Error: ppa:vietnamlinuxfamily/caram-os-test does not exist yet: the owner creates it first' >&2; exit 1; fi && \
-	  if [[ "$$ppa" != 0 ]]; then \
-	    echo 'Error: Launchpad did not answer about ppa:vietnamlinuxfamily/caram-os-test: try again later' >&2; \
-	    exit 1; fi && \
-	  debsign -k'$(GPG_KEY)' "$$changes" && \
-	  dput -c /etc/dput.cf ppa:vietnamlinuxfamily/caram-os-test "$$changes"
+	python3 -I '$(TOP)/tools/release/upload.py' caramos-desktop --ppa test --n '$(N)' --key '$(GPG_KEY)'
 
 clean:
 	rm -rf dist

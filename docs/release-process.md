@@ -125,10 +125,10 @@ Những việc này chỉ làm khi bản phát hành có chúng, và làm giốn
 ### Chỗ tài liệu cũ khác cách làm thật
 
 - **`make release` không phải là cách làm thật.**
-  - Tài liệu ghi `make release VERSION=...`: AGENTS.md ghi "`make release VERSION=1.5.2.1` ... và không dựng ISO", còn [release-version-tracking.md](release-version-tracking.md) ghi `cd packages/caramos-ota` rồi `make release VERSION=x.y.z`.
+  - Trước nhánh 1.7, tài liệu ghi `make release VERSION=...`: AGENTS.md ghi "`make release VERSION=1.5.2.1` ... và không dựng ISO", còn [release-version-tracking.md](release-version-tracking.md) ghi `cd packages/caramos-ota` rồi `make release VERSION=x.y.z`. Nay cả hai ghi `prepare-release`.
   - Ở thư mục gốc, `make release` đóng số rồi dựng ISO ngay trên máy bằng `sudo ./build.sh --release`, trái với "không dựng ISO".
   - `make release` và `make docker-release` từ chối chạy khi còn `CARAMOS_NOCHECK` hay `CARAMOS_ISO_ANY` (hai biến của bản dựng thử), trước khi đóng số. Trước đây chỉ `build.sh --release` từ chối, lúc số đã được ghi vào cây mã nguồn.
-  - Trong `packages/caramos-ota`, `make release` làm một mạch: đóng số, test, dựng gói, mở khóa chìa ký, tải lên PPA. Nó chạy từ cây làm việc, trước khi có PR phát hành và tag.
+  - Trong `packages/caramos-ota` từng có `make release` làm một mạch từ đóng số tới tải lên PPA, chạy từ cây làm việc, trước khi có PR phát hành và tag. Lệnh đó đã bỏ trên nhánh 1.7.
   - Cách làm thật tách ra thành các bước 6 tới 10 ở trên. Lý do: commit phát hành phải qua PR có check, hai bản dựng ISO của `main` phải xanh trước khi gắn tag, và gói nguồn phải dựng từ clone sạch.
 - **`RELEASE_HISTORY` không có trong tài liệu cũ.** [release-version-tracking.md](release-version-tracking.md) chỉ kể hai việc của `tools/prepare-release.py`: ghi `PRODUCT_VERSION` và ghi mục changelog. Thật ra nó còn ghi `scripts/config.sh` và `constants.py`. Tài liệu đó cũng không nhắc tới bước 7.
 - **Bản dựng giống Launchpad ở bước 6 trước đây làm bằng tay:** giải nén `.tar.xz` của gói nguồn ra ngoài repo rồi chạy test với `gi` bị chặn. Từ ngày 13/12, `launchpad-like-build.sh` làm việc đó trong container, và PR checks cũng chạy nó.
@@ -218,12 +218,8 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
    ```
 
    - **`<n>` phải lớn hơn mọi số thử đã dùng cho cùng số gốc, trên cả PPA thử lẫn PPA chính.** Với 1.7.0 là từ 4 trở lên: PPA chính còn `caramos-desktop 1.7.0~test3` của ngày 21/12, và VM ở bước 7 đọc cả hai PPA, nên bản thử số nhỏ hơn bị bản cũ đó che mất, còn số 3 thì trùng số mà khác nội dung.
-   - `upload-test` lấy HEAD bằng `git archive` và đổi số trong bản sao thành `<gốc>~test<n>-0caramos1`. Số thử không bao giờ được commit. Sau đó lệnh dựng gói nguồn, ký, và `dput -c /etc/dput.cf ppa:vietnamlinuxfamily/caram-os-test`. Có `-c` thì `dput` chỉ đọc cấu hình của hệ thống, nên file `~/.dput.cf` của người chạy không đổi được nơi nhận.
-   - Tên PPA ghi cứng trong lệnh, không lấy từ biến. Lệnh từ chối file `.changes` nào không mang đúng số `~test<n>-0caramos1` của lần chạy này, hoặc không phải gói nguồn `caramos-desktop`.
-   - Trước khi ký, `packages/caramos-ota/tools/test-ppa-exists.py` hỏi API của Launchpad xem PPA thử có chưa. Chưa có, hoặc Launchpad không trả lời, thì lệnh từ chối. Đặt `PPA=` trên dòng lệnh hay trong biến môi trường cũng không đổi được nơi nhận.
-   - Bản thử caramos-ota chỉ lên PPA thử (anh quyết 21/12): `make -C packages/caramos-ota upload-test N=<n>`. Lệnh đổi số trong bản sao thành `<bản 1.7>~test<n>-0caramos1` và chỉ tải lên `ppa:vietnamlinuxfamily/caram-os-test`, ghi cứng trong lệnh. PPA thử chưa có thì lệnh từ chối trước khi ký (anh đã tạo PPA thử ngày 21/12).
-   - Chạy lệnh đó khi bản thử `caramos-desktop` cùng số đã Published (chờ như bước 6). Hôm nay người làm tự xem trạng thái này; từ GĐ4a, script tải lên tự kiểm trước khi tải caramos-ota (TC-REL-02).
-   - Từ 20/12 tới 23/12 lệnh này tải bản thử `caramos-desktop` lên PPA chính (anh quyết 20/12, khi chưa có PPA thử). Từ GĐ4a, một lệnh tải lên chung cho mọi gói thay nó (TC-REL-04).
+   - Rồi đợi `caramos-desktop` tới được máy và chạy `make -C packages/caramos-ota upload-test N=<n>`, cùng số. Chạy sớm quá thì lệnh từ chối và nói còn đợi gì.
+   - Hai lệnh này, và `upload` của mọi gói, đều là `tools/release/upload.py`: kiểm hết rồi mới dựng HEAD trong một bản sao, ký và gửi. Các điều kiện nằm trong [tools/release/README.md](../tools/release/README.md). Lệnh nào từ chối thì in ra mọi lý do.
 
 6. **Chờ Published.** Bản thử nằm trên PPA thử:
 
@@ -249,9 +245,8 @@ Ngày 21/12 anh quyết thêm, cho caramos-ota: gói này có trên mọi máy, 
    - Bản dựng ISO của tag `v*` cũng chạy phép kiểm nguồn hình như `check-release` ở bước 3, trước mọi việc khác. Ai quên bước 3 thì bản dựng dừng ở đây, chưa có gì được tải lên.
 
 9. **Tải lên PPA chính, cùng thứ tự với PPA thử** (GĐ4a). `caramos-desktop` lên trước, chờ Published, rồi tới caramos-ota.
-    - caramos-ota vẫn lên như bước 10 của 1.6.x: `make -C packages/caramos-ota source`, `gpg-unlock`, rồi `upload`, trong clone sạch của tag.
+    - Từ commit của tag, `gpg-unlock` xong thì chạy `make -C packages/<gói> upload` cho từng gói. Lệnh từ chối gói chưa qua PPA thử hoặc đã đổi từ lần thử, gói chưa tới lượt, và mọi số `~test`; đạt hết thì hỏi gõ lại số phiên bản rồi mới dựng.
     - `make source` của cả caramos-ota lẫn `caramos-desktop` chạy lại phép kiểm nguồn hình của bước 3, trừ khi đang đóng gói một bản thử. Bản sửa nóng gắn tag `ota-*` không dựng ISO, nên với nó đây là lần kiểm cuối cùng trước khi tải lên.
-    - `caramos-desktop` hôm nay chưa có lệnh tải bản thật lên PPA chính, chỉ có `upload-test` cho bản thử. Chỉ từ 20/12 tới 23/12, bản thử `~test` của `caramos-desktop` từng lên PPA chính (anh quyết 20/12). Lần đầu một bản thật lên PPA chính là bản phát hành 1.7.0 (GĐ4a, TC-REL-04).
     - **Bản bàn giao (từ GĐ4a, anh quyết 21/12):** lệnh tải lên tạo dòng 5% của bản đó trên `/quan-tri` trước khi tải gì lên, không tạo được thì dừng. Việc này nằm trong lệnh, không thêm bước tay. Lệnh nhận ra bản bàn giao nhờ hằng số `HANDOVER_RELEASE` trong migration bàn giao: số của bản đang tải lên bằng số đó (thiết kế 4.5). Bản khác không cần dòng: không có dòng là 100%.
     - Bản sửa nóng ra sau bản bàn giao không có dòng riêng, nhưng bước bàn giao nằm trong nó vẫn theo dòng của bản bàn giao (rà soát vòng 5). Nên tỷ lệ đang đặt cho bản bàn giao vẫn giữ nguyên tác dụng sau mỗi bản sửa nóng.
 

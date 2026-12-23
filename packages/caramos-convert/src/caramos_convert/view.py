@@ -15,6 +15,7 @@ would come by themselves:
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import re
@@ -83,6 +84,8 @@ LOOK = """\
 #clear AptCli::Hooks::Install;
 """
 INSTALL = ("install", "--no-install-recommends")
+# A slow disk needs a minute for a whole download.
+SYNC_SECONDS = 180
 # For a call that changes nothing: it waits for nobody, and nobody waits for it.
 NO_LOCK = ("-o", "Debug::NoLocking=1")
 
@@ -290,6 +293,22 @@ class View:
             raise ViewError(_words(result))
         progress(total, total)
 
+    def sync(self) -> None:
+        """Have on the disk what is in the view: after a power cut an install goes on from it, and neither apt nor this class
+        syncs its files. Only their file system, because os.sync() waits for every one, also for a network drive that does
+        not answer. When it takes too long the work goes on: only a cut at a bad moment could still do harm then."""
+        command = ["sync", "--file-system", str(self.work)]
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            code = process.wait(SYNC_SECONDS)
+            log.log(logging.WARNING if code else logging.INFO, "%s: %s", shlex.join(command), code)
+        except subprocess.TimeoutExpired:
+            log.warning("%s: not done after %s seconds", shlex.join(command), SYNC_SECONDS)
+            process.kill()
+            # One that waits for its disk ends when the disk is done, not before.
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                process.wait(1)
+
     def install_command(self, names: list[str]) -> list[str]:
         """The install itself, from the files that fetch() brought and with the configuration files that the person has
         (CONFIG has dpkg's options for it). It runs in environment(). The person's own programs run around it, as around
@@ -322,6 +341,15 @@ class View:
             other = architecture not in ([], ["all"], ["amd64"])
             found[f"{name}:{architecture[0]}" if other else name] = (want, state if flag == "ok" else flag)
         return found
+
+    def without_checksum(self, names: list[str]) -> list[str]:
+        """Which of the packages have a configuration file for which dpkg's status still says `newconffile`, the word that
+        stands there while a package is unpacked."""
+        form = r"${Package} ${Conffiles}\n"
+        command = ["dpkg-query", f"--admindir={self.root / 'var/lib/dpkg'}", "--show", f"--showformat={form}", *names]
+        # `<package>  /etc/a <checksum>`, and a line for each further file, which begins with a space.
+        shown = re.split(r"\n(?! )", self._run(command).stdout)
+        return [lines.split()[0] for lines in shown if re.search(r" newconffile$", lines, re.MULTILINE)]
 
     def check(self) -> str:
         """Empty, or apt's words about packages that already miss what they depend on."""

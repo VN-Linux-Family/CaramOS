@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from caramos_ota import auto_update as system_auto_update
+from caramos_ota import ppa_source
 from caramos_ota.i18n import _, localized, ngettext
 
 from .constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, NO_AGENT, OFFLINE, PENDING
@@ -285,6 +286,23 @@ def boot_problem(reason: str, detail: str) -> str:
         return "read-only"
     shortage = disk_shortage(detail)
     return "full" if shortage and shortage[0] == BOOT else ""
+
+
+def source_text(outcome: str, *, can_ask_for_help: bool) -> str:
+    """What the button of ppa-disabled did (auto_update.enable_source's answer)."""
+
+    if outcome == ppa_source.CHECKING:
+        return _("The CaramOS update source is on again. The computer is checking for updates now; you can close this "
+                 "window.")
+    if outcome == ppa_source.LATER:
+        return _("The CaramOS update source is on again. The computer looks for updates at its next daily check.")
+    if outcome == CANCELLED:
+        return _("The update source is still off: it needs an administrator's password. Click the button to try again.")
+    if outcome == NO_AGENT:
+        return _("The password window did not open. Log out and log in again, then click this button once more.")
+    if can_ask_for_help:
+        return _("The update source could not be turned on. Click Ask for help and we will sort it out with you.")
+    return _("The update source could not be turned on. Please try again later.")
 
 
 def needs_help(reason: str, detail: str) -> bool:
@@ -638,7 +656,8 @@ class AutoUpdateSwitch:
     there. note: why the last automatic try waited (caramos_ota.auto_update.REASONS), said under the switches, with
     note_detail (the wait's detail) and what the person can do there (_waiting_actions); on_help: Ask for help, for a
     wait whose words ask for it (needs_help); on_enable_source(finish): the button of ppa-disabled, which turns the
-    CaramOS update source on (an administrator's password) and then calls finish(done).
+    CaramOS update source on (an administrator's password) and then calls finish(outcome) (auto_update.enable_source);
+    on_source_help: Ask for help, beside that button when it failed.
     """
 
     enabled: bool
@@ -648,7 +667,8 @@ class AutoUpdateSwitch:
     on_system_toggle: Callable[[bool, Callable[[bool], Any]], Any] | None = None
     note_detail: str = ""
     on_help: Callable[[], Any] | None = None
-    on_enable_source: Callable[[Callable[[bool], Any]], Any] | None = None
+    on_enable_source: Callable[[Callable[[str], Any]], Any] | None = None
+    on_source_help: Callable[[], Any] | None = None
 
 
 def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
@@ -708,25 +728,28 @@ def _waiting_block(Gtk, Adw, model: AutoUpdateSwitch):
     """The words of a wait for the person, then what they can do about it (_waiting_actions)."""
 
     block = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-    block.append(_label(Gtk, waiting_text(model.note, model.note_detail)))
+    sentence = _label(Gtk, waiting_text(model.note, model.note_detail))
+    block.append(sentence)
     for action in _waiting_actions(Gtk, model.note, model.note_detail, on_help=model.on_help,
-                                   on_enable_source=model.on_enable_source):
+                                   on_enable_source=model.on_enable_source, on_source_help=model.on_source_help,
+                                   sentence=sentence):
         block.append(action)
     # As wide as one column of the changes on a wide page: lines of a readable length.
     return Adw.Clamp(maximum_size=CONTENT_WIDTH, tightening_threshold=CONTENT_WIDTH, child=block,
                      halign=Gtk.Align.START)
 
 
-def _waiting_actions(Gtk, reason: str, detail: str, *, on_help=None, on_enable_source=None,
-                     centred: bool = False) -> list:
+def _waiting_actions(Gtk, reason: str, detail: str, *, on_help=None, on_enable_source=None, on_source_help=None,
+                     sentence=None, centred: bool = False) -> list:
     """What the person can do about a wait, under its words (the update page and, centred, the page after Update):
     - held: the command, selectable, on a line of its own, and under it a button that copies it;
     - /boot full or read-only: Ask for help (on_help; the page after Update has it among its buttons instead);
-    - ppa-disabled: Turn the CaramOS update source on (on_enable_source, _enable_source_action)."""
+    - ppa-disabled: Turn the CaramOS update source on (on_enable_source, on_source_help, _enable_source_action).
+    sentence: the label with the wait's words, which ppa-disabled changes once the source is on."""
 
     align = Gtk.Align.CENTER if centred else Gtk.Align.START
     if reason == system_auto_update.PPA_DISABLED and on_enable_source is not None:
-        return [_enable_source_action(Gtk, on_enable_source, align, centred)]
+        return [_enable_source_action(Gtk, on_enable_source, on_source_help, sentence, align, centred)]
     widgets = []
     command = unhold_command(detail) if reason == system_auto_update.HELD else ""
     if command:
@@ -754,40 +777,62 @@ def _waiting_actions(Gtk, reason: str, detail: str, *, on_help=None, on_enable_s
     return widgets
 
 
-def _enable_source_action(Gtk, on_enable_source, align, centred: bool):
+def _enable_source_action(Gtk, on_enable_source, on_source_help, sentence, align, centred: bool):
     """The button of ppa-disabled. A click greys it while on_enable_source(finish) asks for an administrator's
-    password and runs the helper (caramos-enable-source-helper); finish(True) puts a sentence in its place, as the
-    source is on and the check runs; finish(False), no password or an error, gives the button back."""
+    password and runs the helper (caramos-enable-source-helper). finish(outcome) says how it went (source_text):
+    - the source is on: in place of the sentence that it is off, and the button goes;
+    - no password, or a failure: under that sentence, which is still true, and the button is back. After a failure
+      Ask for help stands beside it (on_source_help, None where help is not available). The next click clears it."""
 
-    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, halign=align)
-    button = Gtk.Button(label=_("Turn the CaramOS update source on"), halign=align)
-    said = Gtk.Label(label=_("The CaramOS update source is on again. The computer is checking for updates now; you "
-                             "can close this window."), wrap=True, xalign=0.5 if centred else 0.0, halign=align,
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, halign=align)
+    said = Gtk.Label(label="", wrap=True, max_width_chars=LINE_CHARS, xalign=0.5 if centred else 0.0, halign=align,
                      visible=False)
     if centred:
         said.set_justify(Gtk.Justification.CENTER)
+        said.add_css_class("body")   # as the sentence above it on that page
+    box.append(said)
+    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, halign=align)
+    button = Gtk.Button(label=_("Turn the CaramOS update source on"))
+    row.append(button)
+    help_button = _button(Gtk, _("Ask for help"), on_source_help) if on_source_help is not None else None
+    if help_button is not None:
+        help_button.set_visible(False)
+        row.append(help_button)
+    for each in (button, help_button):
+        if each is not None:   # side by side in the smallest window too (SMALLEST): their words may take two lines
+            each.get_child().set_wrap(True)
+            each.get_child().set_justify(Gtk.Justification.CENTER)
+    box.append(row)
 
-    def finish(done: bool) -> bool:
-        if done:
-            button.set_visible(False)
-            said.set_visible(True)
+    def finish(outcome: str) -> bool:
+        text = source_text(outcome, can_ask_for_help=help_button is not None)
+        if outcome in (ppa_source.CHECKING, ppa_source.LATER):
+            box.set_visible(False)
+            sentence.set_label(text)
         else:
+            said.set_label(text)
+            said.set_visible(True)
             button.set_sensitive(True)
+            if help_button is not None:
+                help_button.set_visible(outcome == FAILED)
         return False   # once, as a GLib idle callback
 
     def clicked(_button) -> None:
         button.set_sensitive(False)   # one password window at a time
+        said.set_visible(False)
+        if help_button is not None:
+            help_button.set_visible(False)
         on_enable_source(finish)
 
     button.connect("clicked", clicked)
-    box.append(button)
-    box.append(said)
     return box
 
 
-def _status_page(Gtk, Adw, icon_name_: str, title: str, text: str, buttons: list, detail: str = "", extra=None,
+def _status_page(Gtk, Adw, icon_name_: str, title: str, text, buttons: list, detail: str = "", extra=None,
                  under_text=None):
-    """A centred status, as libadwaita's status page: a 64 px symbolic icon, the title, a sentence or two, then the
+    """text: a string, or the label with it when the caller changes it later (the button of ppa-disabled).
+
+    A centred status, as libadwaita's status page: a 64 px symbolic icon, the title, a sentence or two, then the
     buttons right under them, so they are on screen at the smallest window size; the details sit at the bottom.
     extra: a widget under the buttons (the switch of the page that says CaramOS is up to date), where it does not
     push them off a small window. under_text: a widget between the text and the buttons, which the text speaks of
@@ -807,7 +852,7 @@ def _status_page(Gtk, Adw, icon_name_: str, title: str, text: str, buttons: list
     status.append(icon)
     # title-2, as libadwaita's status page when it is small: title-1 pushed Try again under a 360 px window.
     status.append(_label(Gtk, title, "title-2", center=True))
-    sentence = _label(Gtk, text, "body", center=True)
+    sentence = _label(Gtk, text, "body", center=True) if isinstance(text, str) else text
     sentence.set_margin_top(12)
     status.append(sentence)
     if under_text is not None:
@@ -909,13 +954,13 @@ def build_progress_page(update_info: dict[str, Any] | None = None):
 
 def build_result_page(outcome: str, detail: str, on_close, on_help=None, on_retry=None, *,
                       update_info: dict[str, Any] | None = None, reason: str = "", wait_detail: str = "",
-                      on_enable_source=None):
+                      on_enable_source=None, on_source_help=None):
     """Build the status page shown after an update run (outcome: DONE, FAILED, CANCELLED, BUSY, APT_BUSY or PENDING).
 
     on_help: after a failure, ask VNLF for help with the log; after a wait whose words ask for it (needs_help).
     on_retry: run the update again, offered when no password was given or another update was running.
     reason, wait_detail: why a part waits (PENDING): its words, and under them what the person can do.
-    on_enable_source: the button of ppa-disabled (AutoUpdateSwitch.on_enable_source).
+    on_enable_source, on_source_help: the button of ppa-disabled (AutoUpdateSwitch).
     """
 
     Gtk, Adw, _glib = import_gtk()
@@ -927,16 +972,18 @@ def build_result_page(outcome: str, detail: str, on_close, on_help=None, on_retr
         buttons.append(_button(Gtk, _("Ask for help"), on_help, pill=True))
     if on_retry is not None:
         buttons.append(_button(Gtk, _("Try again"), on_retry, suggested=True, pill=True))
+    sentence = _label(Gtk, text, "body", center=True)
     under_text = None
     if outcome == PENDING:
-        actions = _waiting_actions(Gtk, reason, wait_detail, on_enable_source=on_enable_source, centred=True)
+        actions = _waiting_actions(Gtk, reason, wait_detail, on_enable_source=on_enable_source,
+                                   on_source_help=on_source_help, sentence=sentence, centred=True)
         if actions:
             under_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
             for action in actions:
                 under_text.append(action)
             # Close takes the focus: the window would give it to the command, and GTK selects a focused label's text.
             buttons[0].connect("map", lambda button: button.grab_focus())
-    return _status_page(Gtk, Adw, STATUS_ICONS.get(outcome, STATUS_ICONS[FAILED]), title, text, buttons,
+    return _status_page(Gtk, Adw, STATUS_ICONS.get(outcome, STATUS_ICONS[FAILED]), title, sentence, buttons,
                         detail="" if outcome == DONE else detail or "", under_text=under_text)
 
 

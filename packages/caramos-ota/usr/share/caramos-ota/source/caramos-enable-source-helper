@@ -5,9 +5,11 @@ an active session only). It shows on the page of the wait ppa-disabled (plan 4b 
 
 It takes no arguments and reads no environment variable: with any argument it ends with an error before it reads or
 changes anything. It turns the CaramOS PPA's source on (caramos_ota.ppa_source.enable, which says how and what it
-leaves alone), writes one line into the OTA log, then starts the daily check, caramos-ota-check.service, without
+leaves alone), writes what it did into the OTA log, then starts the daily check, caramos-ota-check.service, without
 waiting for it: the check refreshes the package list and, when automatic updates are on, the update follows by
 itself. When the check cannot be started, the source is on all the same and the daily timer checks later.
+
+It prints two words for the Update Center: enable()'s result, then "checking", or "later" when the check did not start.
 
 -I: no user site, PYTHONPATH or current folder on sys.path, and no PYTHON* variable: only the installed caramos-ota
 is imported.
@@ -19,8 +21,6 @@ from pathlib import Path
 
 CHECK_UNIT = "caramos-ota-check.service"
 SYSTEMCTL = "/usr/bin/systemctl"
-# The environment of systemctl: fixed, nothing of the caller's.
-COMMAND_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8"}
 START_SECONDS = 60
 
 
@@ -31,6 +31,25 @@ def log_line(message: str, *, error: bool = False) -> None:
 
     init_log()
     (log_error if error else log_info)(message)
+
+
+def start_check(run) -> int | str:
+    """Start CHECK_UNIT without waiting: 0, or why it did not start. After a check that failed (the source was gone:
+    EXIT_REPO) the unit waits an hour for its next try, and in that state systemd only queues a start: a restart runs
+    it now. Not a restart always: it would stop a check that is running."""
+
+    from caramos_ota.ppa_source import COMMAND_ENV
+
+    def systemctl(*args: str, stdout: int):
+        return run([SYSTEMCTL, *args, CHECK_UNIT], stdin=subprocess.DEVNULL, stdout=stdout, stderr=subprocess.DEVNULL,
+                   text=True, env=COMMAND_ENV, timeout=START_SECONDS, check=False)
+
+    try:
+        state = systemctl("show", "-p", "SubState", "--value", stdout=subprocess.PIPE).stdout or ""
+        waits = state.strip().startswith("auto-restart")
+        return systemctl("restart" if waits else "start", "--no-block", stdout=subprocess.DEVNULL).returncode
+    except (OSError, subprocess.SubprocessError) as error:
+        return str(error)
 
 
 def main(argv: list[str], *, root: Path = Path("/"), run=subprocess.run) -> int:
@@ -48,17 +67,17 @@ def main(argv: list[str], *, root: Path = Path("/"), run=subprocess.run) -> int:
         return 1
     words = {ppa_source.ENABLED: "switched on", ppa_source.WRITTEN: "written from the package's copy",
              ppa_source.NOTHING: "already on"}
-    log_line(f"The CaramOS update source ({result}): {words.get(result, result)}, by the Update Center's button; "
-             f"starting {CHECK_UNIT}")
+    log_line(f"The CaramOS update source ({result}): {words.get(result, result)}, by the Update Center's button")
     try:
-        started = run([SYSTEMCTL, "start", "--no-block", CHECK_UNIT], stdin=subprocess.DEVNULL,
-                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=COMMAND_ENV, timeout=START_SECONDS,
-                      check=False).returncode
-    except (OSError, subprocess.SubprocessError) as error:
-        started = str(error)
-    if started != 0:
-        log_line(f"{CHECK_UNIT} did not start ({started}); the daily timer checks later")
-    print(result)
+        if not ppa_source.apt_reads(root):
+            log_line("apt refuses the software sources because of another entry: no update can come until it is mended",
+                     error=True)
+    except ppa_source.SourceError as error:
+        log_line(str(error))
+    started = start_check(run)
+    log_line(f"{CHECK_UNIT} started" if started == 0 else
+             f"{CHECK_UNIT} did not start ({started}); the daily timer checks later")
+    print(f"{result} {ppa_source.CHECKING if started == 0 else ppa_source.LATER}")
     return 0
 
 

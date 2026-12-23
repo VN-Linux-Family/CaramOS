@@ -386,7 +386,7 @@ class UpdateWindowControllerTests(unittest.TestCase):
         build_result.assert_called_once_with(app.PENDING, "Part of this update waits: held.", controller.close,
                                              None, None, update_info={"release": "1.1"}, reason="held",
                                              wait_detail="xfce4-whiskermenu-plugin",
-                                             on_enable_source=controller.enable_source)
+                                             on_enable_source=controller.enable_source, on_source_help=mock.ANY)
         self.assertEqual("Not everything could be installed yet.", self.stage.text)
         self.assertEqual("emblem-synchronizing-symbolic", ui.STATUS_ICONS[app.PENDING])
         self.assertEqual(("Part of this update has to wait",

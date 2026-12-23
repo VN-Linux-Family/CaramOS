@@ -24,7 +24,7 @@ STATUS_COMMAND = "caramos-convert --status"
 # support.sh says these, once, in Vietnamese and then English on the next line.
 REFUSALS = ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate", "edition")
 STOPPING = ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk", "solver",
-            "mint-target", "mint-mirror", "home")
+            "mint-target", "mint-mirror", "file-system", "home")
 NOT_STOPPING = ("foreign-source", "battery", "metered", "home-unseen")
 TIMESHIFT = ("ready", "off", "missing")
 QUESTIONS = ("snapshot-failed",)
@@ -33,6 +33,9 @@ STAGES = ("look", "ask", "fetch", "rehearse", "snapshot", "mint", "caramos", "fi
 # The person can stop in these: nothing of the computer has changed.
 STOPPABLE = ("fetch", "rehearse")
 
+# The disk is full: so say apt, dpkg and most programs in the words of the system, and a script's own `echo` in those of
+# dash.
+FULL = re.compile(r"No space left on device|: I/O error$|You don't have enough free space in ")
 # The name of a package as dpkg writes it, with an architecture or without.
 PACKAGE = re.compile(r"[a-z0-9][a-z0-9+.-]*(:[a-z0-9-]+)?")
 
@@ -128,10 +131,16 @@ WORDS: dict[str, dict[str, str]] = {
         "half-body": "Máy vẫn dùng được. Bạn bấm Thử lại, hoặc khởi động lại, máy sẽ tự làm nốt.",
         "half-body-terminal": "Máy vẫn dùng được. Bạn chạy lại sudo caramos-convert, hoặc khởi động lại, máy sẽ tự "
                               "làm nốt.",
-        "half-stuck": "Máy vẫn dùng được, nhưng khởi động lại mấy lần rồi vẫn chưa làm nốt được. Bạn nối mạng rồi bấm "
-                      "Thử lại.",
-        "half-stuck-terminal": "Máy vẫn dùng được, nhưng khởi động lại mấy lần rồi vẫn chưa làm nốt được. Bạn nối mạng "
-                               "rồi chạy lại sudo caramos-convert.",
+        "half-stuck": "Máy vẫn dùng được, nhưng khởi động lại mấy lần rồi vẫn chưa làm nốt được. Bạn nối mạng, xem ổ đĩa "
+                      "còn chỗ không, rồi bấm Thử lại.",
+        "half-stuck-terminal": "Máy vẫn dùng được, nhưng khởi động lại mấy lần rồi vẫn chưa làm nốt được. Bạn nối mạng, "
+                               "xem ổ đĩa còn chỗ không, rồi chạy lại sudo caramos-convert.",
+        "full": "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi "
+                "bấm Thử lại.",
+        "full-terminal": "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi "
+                         "chạy lại sudo caramos-convert.",
+        "full-half": "Máy vẫn dùng được.",
+        "full-by-itself": "Có chỗ rồi thì khởi động lại, máy cũng tự làm nốt.",
         "retry": "Thử lại",
         "log-at": "Nhật ký nằm ở {path}.",
         # The text form and the second start.
@@ -232,9 +241,15 @@ WORDS: dict[str, dict[str, str]] = {
         "half-body-terminal": "The computer still works. Run sudo caramos-convert again, or restart, and it finishes "
                               "on its own.",
         "half-stuck": "The computer still works, but several restarts could not finish the job. Connect to the "
-                      "internet, then press Try again.",
+                      "internet, check that the disk has room, then press Try again.",
         "half-stuck-terminal": "The computer still works, but several restarts could not finish the job. Connect to "
-                               "the internet, then run sudo caramos-convert again.",
+                               "the internet, check that the disk has room, then run sudo caramos-convert again.",
+        "full": "The disk filled up, so the work had to stop. Delete files you do not need, empty the trash, then press "
+                "Try again.",
+        "full-terminal": "The disk filled up, so the work had to stop. Delete files you do not need, empty the trash, then "
+                         "run sudo caramos-convert again.",
+        "full-half": "The computer still works.",
+        "full-by-itself": "Once there is room, a restart finishes the job too.",
         "retry": "Try again",
         "log-at": "The log is in {path}.",
         "working": "This computer is being converted to CaramOS. The screen tells you when it is done.",
@@ -305,6 +320,8 @@ PROBLEMS = {
         "mint-target": "Mint đã có bản mới hơn 22.3, CaramOS 1.7 chưa chuyển được máy lên bản đó.",
         "mint-mirror": "Kho phần mềm mà máy đang dùng chưa có Linux Mint 22.3. Bạn mở Nguồn phần mềm, chọn kho khác rồi "
                        "{again}.",
+        "file-system": "Thư mục {folder} đang nằm trên phân vùng {kind}, CaramOS chưa chuyển được máy như vậy. Máy vẫn "
+                       "nguyên như cũ, chưa có gì bị đổi. Bạn chuyển {folder} sang phân vùng ext4 rồi {again}.",
         "foreign-source": "Kho {detail} mà bạn tự thêm đang không đọc được. Kho này vẫn để nguyên, việc chuyển "
                           "không cần đến nó.",
         "battery": "Pin còn {detail}%. Bạn cắm sạc trước khi bắt đầu thì hơn.",
@@ -332,6 +349,8 @@ PROBLEMS = {
         "mint-target": "Mint has a release newer than 22.3, and CaramOS 1.7 cannot take a computer there yet.",
         "mint-mirror": "The mirror this computer downloads from does not have Linux Mint 22.3 yet. Choose another mirror "
                        "in Software Sources, then {again}.",
+        "file-system": "{folder} is on a {kind} partition, and CaramOS cannot convert such a computer. Nothing has been "
+                       "changed. Move {folder} to an ext4 partition, then {again}.",
         "foreign-source": "The repository {detail}, which you added, cannot be read. It is left as it is; the "
                           "conversion does not need it.",
         "battery": "The battery is at {detail}%. Better plug in the charger before you start.",
@@ -639,7 +658,7 @@ def problem(lang: str, code: str, detail: str, *, terminal: bool = False, again:
     variant = _variant(code, detail)
     sentence = VARIANTS[lang][variant] if variant else PROBLEMS[lang][code]
     names = ", ".join(detail.split())
-    values = {"names": names, "detail": detail, "file": detail, "line": "", "folder": "", "free": "", "needed": "",
+    values = {"names": names, "detail": detail, "file": detail, "line": "", "folder": "", "free": "", "needed": "", "kind": "",
               "again": word(lang, again or ("again-terminal" if terminal else "again"))}
     if code == "source-line":
         file, _, line = detail.rpartition(":")
@@ -650,6 +669,9 @@ def problem(lang: str, code: str, detail: str, *, terminal: bool = False, again:
             values.update(folder=parts[0], needed=plain_size(lang, int(parts[1])), free=plain_size(lang, int(parts[2])))
         else:
             values.update(folder=detail)
+    elif code == "file-system":
+        folder, _, kind = detail.partition(" ")
+        values.update(folder=folder, kind=kind)
     command = "" if variant == UNREADABLE else COMMANDS.get(code, "").format(detail=detail)
     return (sentence.format(**values), command)
 
@@ -687,6 +709,10 @@ def result(lang: str, code: str, detail: str = "", *, by_itself: bool = True, te
         body = rehearsal(lang, detail, terminal=terminal)
     elif code == "stopped" and changed:
         body = word(lang, "new-offer" if terminal else "new-offer-window")
+    if code in ("half", "undone", "upgraded-only", "fetch-failed") and any(map(FULL.search, detail.splitlines())):
+        if code == "half":
+            body = word(lang, "full-half") + (" " + word(lang, "full-by-itself") if by_itself else "")
+        body = f"{word(lang, 'full-terminal' if terminal else 'full')} {body}".strip()
     return (title, body)
 
 
@@ -746,6 +772,8 @@ def result_details(code: str, detail: str, *, lang: str = "en", changed: bool = 
         return problem_details(code, detail)
     if code in REFUSALS or code in NOT_STOPPING or not detail.strip():
         return ""
+    if code == "rehearsal":  # `room` and `changed` have no more than their sentence
+        return "\n".join(line for line in detail.splitlines() if line not in REHEARSAL[lang])
     return "\n".join(detail.splitlines()[-40:])
 
 
@@ -765,12 +793,15 @@ def offer_lines(lang: str, offer: Mapping) -> list[Line]:
         removes = [str(name) for name in offer.get("removes") or ()]
         if removes:
             lines.append([(word(lang, "upgrade-removes", names=", ".join(removes)), False)])
-    lines.append([
-        (word(lang, "download-bold"), True),
-        (word(lang, "download", download=size(lang, int(offer.get("download_bytes") or 0))), False),
-        (word(lang, "space-bold"), True),
-        (word(lang, "space", space=size(lang, int(offer.get("disk_bytes") or 0))), False),
-    ])
+    download, space = int(offer.get("download_bytes") or 0), int(offer.get("disk_bytes") or 0)
+    # Both are 0 when a problem came before anybody could work them out.
+    if download or space or not stops(offer):
+        lines.append([
+            (word(lang, "download-bold"), True),
+            (word(lang, "download", download=size(lang, download)), False),
+            (word(lang, "space-bold"), True),
+            (word(lang, "space", space=size(lang, space)), False),
+        ])
     if not stops(offer):
         lines.append([(word(lang, "trial-bold"), True), (word(lang, "trial"), False)])
     return lines

@@ -5,7 +5,8 @@
 # The list var/lib/caramos/input-method-deleted tells 35-input-method.postinst, one line each:
 #   old - computer      a 1.x computer
 #   new - computer      none, although an old file is there
-#   away <path> <why>   the package's file goes again; dpkg takes that for a person's wish, at every later version too
+#   away <path> <why>   the package's file goes again; dpkg takes that for a person's wish, at every later version too.
+#                       After a power cut only this line can outlive a configuration, for the next version's postinst
 #   back <path> <why>   it stays, and the log says so
 #
 # - Three files of 1.x are in no package, and its unit's link is there: every 1.x computer got them together with our

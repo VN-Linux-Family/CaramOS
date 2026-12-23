@@ -140,7 +140,8 @@ TITLELESS = CONF / "titleless"
 CARAMOS_LOGO = "/usr/share/pixmaps/caramos-logo.png"  # CaramOS's own Start logo: a khế too, it turns as well
 OWN_LOGO = HOME / ".local/share/caramos/look"  # logo-custom-<hash>.png: the person's own Start logo (Ảnh của bạn)
 OWN_LOGO_MAX = 1 << 20  # bytes of the picture they pick (design 7.9)
-PANEL_KEYS = ("enabled-applets", "panels-enabled", "panels-height", "panels-autohide")  # in the order they go back
+# In the order they go back: the bars after their heights, as in apply.set_bars().
+PANEL_KEYS = ("enabled-applets", "panels-height", "panels-autohide", "panels-enabled")
 # What the login step compares when the look is locked: changed in Cinnamon's own settings, it comes back.
 SYSTEM_KEYS = (("org.cinnamon", "enabled-applets"), ("org.cinnamon", "panels-enabled"),
                ("org.cinnamon.desktop.interface", "gtk-theme"), ("org.cinnamon.desktop.interface", "icon-theme"),
@@ -5318,7 +5319,7 @@ def run(chosen, variant, pins=None, restore=False, dry=False, preset_id=None, ke
 def refresh():
     """At login, after an update changed what the look is made from (caramos-ota, before Cinnamon starts): the applet
     copies and the stylesheets again, from the code installed now, so fixes reach looks applied before. Changes no
-    setting and talks to no running desktop. Prints what it had to drop."""
+    setting, but for those that a purge set aside, and talks to no running desktop. Prints what it had to drop."""
     import apply
     if desktop() == "xfce":
         import xfce
@@ -5326,6 +5327,11 @@ def refresh():
             xfce.put_back_set_aside()
         except (OSError, ValueError) as e:
             print(f"the bars set aside at the removal stay there: {e!r}", file=sys.stderr)
+    else:
+        try:
+            apply.put_back_set_aside()
+        except (OSError, ValueError, subprocess.SubprocessError) as e:
+            print(f"the look set aside at the removal stays there: {e!r}", file=sys.stderr)
     try:
         lost = apply.refresh_copies()
         extension_files()

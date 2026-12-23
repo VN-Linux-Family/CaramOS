@@ -15,6 +15,7 @@ import tempfile
 import time
 import unittest
 import unittest.mock
+from collections.abc import Callable
 from pathlib import Path
 
 import cuts
@@ -309,6 +310,18 @@ class StartTests(EngineCase):
                 self.assertEqual([result["code"] for result in computer.results()], [code, "converted"])
                 self.assertEqual(computer.story().count("window offer"), 1)
 
+    def test_a_second_failure_has_its_own_reason(self) -> None:
+        """The page takes its sentence from these lines: room made after a full disk must not be asked for again."""
+        for code, how in (("undone", {"fail": 6}), ("half", {"fail": 9, "leaves": {OTA: "install ok unpacked"}, "stuck": True})):
+            with self.subTest(code), unittest.mock.patch.object(engine, "LAST_LINES", collections.deque(maxlen=1000)):
+                computer = self.computer({"offer": [START], f"result:{code}": [RETRY, "close"]}, **how)
+                computer.run()
+                # Each line of the log has its time in front.
+                first, second = ({line for line in result["detail"].splitlines() if line[:2] == "20"}
+                                 for result in computer.results())
+                self.assertTrue(first and second)
+                self.assertEqual(set(), first & second)
+
     def test_retry_of_a_changed_machine_asks_again(self) -> None:
         computer = self.computer({"offer": [START, {"answer": "later"}], "result:undone": [RETRY]}, fail=3,
                                  leaves={"vlc": "install ok installed"})
@@ -548,6 +561,26 @@ class WorkTests(EngineCase):
             self.assertEqual(computer.run(), 0)
         self.assertTrue(seen.exists())
 
+    def test_begin_has_dpkgs_lock(self) -> None:
+        """Nobody installs anything between the comparison with the rehearsal and the journal. After that apt and dpkg of
+        the stages take the lock for themselves."""
+        computer = self.computer()
+        lock = "import fcntl, sys\nfcntl.lockf(open(sys.argv[1], 'a'), fcntl.LOCK_EX | fcntl.LOCK_NB)"
+        ask = [sys.executable, "-c", lock, str(computer.root / locks.DPKG_LOCK)]
+        first, stage = engine.install.begin, engine.install.stage_caramos
+
+        def asked(name: str, then: Callable) -> Callable:
+            def step(*args: object) -> object:
+                (self.tmp / name).write_text(str(subprocess.run(ask, stderr=subprocess.DEVNULL, check=False).returncode))
+                return then(*args)
+
+            return step
+
+        with (unittest.mock.patch.object(engine.install, "begin", asked("begin", first)),
+              unittest.mock.patch.object(engine.install, "stage_caramos", asked("stage", stage))):
+            self.assertEqual(computer.run(), 0)
+        self.assertEqual([(self.tmp / name).read_text() for name in ("begin", "stage")], ["1", "0"])
+
     def test_lock_that_another_program_holds(self) -> None:
         """caramos-ota is at work after an earlier try. Nothing begins before it has ended."""
         computer = self.computer()
@@ -741,6 +774,11 @@ class LogTests(EngineCase):
             self.assertEqual(len(lines), 33)
             logger.error("x\n" * 50)
             self.assertEqual(len(lines), 40)
+        # dpkg names two long paths before the reason.
+        cut = engine.short(f"cannot copy extracted data for './{'a' * 200}' to '/{'a' * 200}': failed to write (No space left on device)")
+        self.assertLessEqual(len(cut), engine.LINE_LENGTH)
+        self.assertTrue(cut.startswith("cannot copy extracted data"))
+        self.assertTrue(texts.FULL.search(cut))
 
     def test_no_password_in_the_log(self) -> None:
         computer = self.computer({"offer": [START], "result": ["close"]}, fail=1)

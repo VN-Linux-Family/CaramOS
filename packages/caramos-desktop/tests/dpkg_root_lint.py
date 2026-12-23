@@ -50,6 +50,7 @@ TARGET_PATH_FUNCTIONS = (
     "caramos_edition_guard",
     "caramos_adopt_preinst",
     "caramos_adopt_postinst",
+    "caramos_adopt_shipped",
     "caramos_adopt_postrm",
     "caramos_hide",
     "caramos_replace",

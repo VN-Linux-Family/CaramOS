@@ -77,7 +77,7 @@ every kind but the script fragments. `debian/rules` runs the tool twice; a wrong
 | To do this | Write this | What happens |
 | --- | --- | --- |
 | Ship a file | `payload/<binary>/<target path>` | Installed as it is, with its mode. |
-| Take over an old file in `/etc` | Nothing more: ship the file at its old path | Every regular file a package ships under `/etc` is adopted: a content CaramOS once wrote (`data/known-checksums.tsv`) is replaced, any other stays, with a log line. |
+| Take over an old file in `/etc` | Nothing more: ship the file at its old path | Every regular file a package ships under `/etc` is adopted: a content CaramOS once wrote (`data/known-checksums.tsv`) is replaced, any other stays, with a log line. Open, before the first version that changes such a file: after a power cut dpkg may have no record of it (`newconffile`) and then keeps the old content, so `caramos_adopt_preinst` has to know the content of the version before (the installed postinst names its checksum: `dpkg-query --control-show PACKAGE postinst`). |
 | Patch another package's file | `<area>.patches`: `<name> <target path> <owner> [local:.distrib]`, and `patches/<name>/<series>/<file name>.patch`, `<series>` the major.minor of the owner's version (`6.6`) | The original moves to `<target path>.real` (or keeps the `.distrib` of an old local diversion), and the patched file is built again at every update of the owner. Lines with the same `<name>` are applied together or not at all and have one owner, without alternatives; list first the file that the others call. `Depends: patch` and the triggers are added by the tool. |
 | Undo older forms of a patch on 1.x machines | Next to the patch: `<file name>.1x-<id>.patch`, a diff from the owner's file to the form found; or `<file name>.1x-blocks`, one line `<sha256>  <where it is found>` for each form whose changes are all lines from a `CARAMOS_<WORD>_START` to a `CARAMOS_<WORD>_END`, the checksum being that of those lines | The file goes back to the owner's bytes, checked against dpkg's record, before it is patched. |
 | Make another package's file disappear | `<area>.hide`: `<target path> <owner> [local:.distrib]` | Moved to `<target path>.distrib`, with nothing in its place, also after the owner's updates. A person's own change of it stays, and does not count until the package is removed. |
@@ -158,12 +158,14 @@ copies each file of `lib/` whose functions a script uses into it, because a prei
 | `caramos_log MESSAGE` | On the terminal, and in the journal under `caramos-packages`. |
 | `caramos_put_back PATH OWNER SUFFIX SHA256...`, `caramos_line_back PATH OLD NEW` | What `.originals` and `.line-back` do. |
 | `caramos_recorded_md5 OWNER PATH` | The md5 dpkg records for the file; nothing when there is none. |
+| `caramos_adopt_shipped PATH` | In a postinst at `configure`: the sha256 of the file that this package ships there, under `/etc`; nothing when it ships none. Tells the package's file from a person's also after a power cut that kept dpkg from recording it. |
 | `caramos_real PATH` | Where the path is on disk, `$DPKG_ROOT` included, a link followed inside the root. |
 | `caramos_copy FROM TO`, `caramos_settle TEMPORARY FINAL` | A copy, or a file the fragment wrote, that survives a power cut whole. Paths on disk. |
 | `caramos_md5 FILE`, `caramos_sha256 FILE` | The checksum of a file on disk. |
 | `caramos_boot_writable EVENT` | Status 1 and a log line with the way out when `/boot` is read-only: a preinst or prerm (`EVENT`: its `$1`) of a package with files there ends then, before dpkg leaves the package broken. |
 | `caramos_boot_menu`, `caramos_boot_initrd` | `update-grub` and `update-initramfs -u`, in a way that leaves the old menu or initrd when it fails: status 1 and a log line, for which a script must not fail. Slow: only when the menu or the boot screen changes. |
 | `caramos_login_text PATH FILE` | Whether FILE, on disk, holds a person's own text for `/etc/issue` or `/etc/issue.net` (`lib/identity.sh`). |
+| `caramos_people` | A line `name:uid:home` for every account of a person whose home is there, for work that runs as the account (`lib/accounts.sh`). |
 | `caramos_divert_old FILE` | A free name next to FILE, on disk, for a file set aside: `<file>.dpkg-old`, or the first free `<file>.<n>.dpkg-old`. |
 
 "On disk" means written with `$DPKG_ROOT`; every other path argument is a target path, without it. `$caramos_event` is

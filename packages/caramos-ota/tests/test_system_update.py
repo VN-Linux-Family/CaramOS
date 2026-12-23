@@ -822,8 +822,10 @@ class UnitFileTests(unittest.TestCase):
 
     UNIT = Path(__file__).resolve().parents[1] / "lib/systemd/system/caramos-ota-system-update.service"
 
-    def values(self, key):
-        lines = self.UNIT.read_text(encoding="utf-8").splitlines()
+    TIMER = UNIT.with_suffix(".timer")
+
+    def values(self, key, unit=UNIT):
+        lines = unit.read_text(encoding="utf-8").splitlines()
         return [line.split("=", 1)[1].strip() for line in lines if line.startswith(f"{key}=")]
 
     def test_a_restart_in_the_middle_of_network_managers_upgrade_does_not_wait_for_itself(self):
@@ -833,6 +835,34 @@ class UnitFileTests(unittest.TestCase):
         # sysinit.target or basic.target, which plymouth's preinst stops, are kept back all the same.)
         for key in ("After", "Requires", "BindsTo", "PartOf"):
             self.assertNotIn("network-online.target", " ".join(self.values(key)).split(), key)
+
+    def test_the_shutdown_goes_on_beside_it(self):
+        # Many maintainer scripts call `invoke-rc.d dbus force-reload` (bluez, network-manager, avahi-daemon, ...) and
+        # wait for it. Ubuntu's dbus.service is no part of the shutdown and comes after sysinit.target and basic.target:
+        # with systemd's default dependencies those two would stop only after this unit, which waits for the script.
+        self.assertEqual(["no"], self.values("DefaultDependencies"))
+        self.assertEqual(["boot.mount boot-efi.mount"], self.values("After"))
+        # What the default dependencies did besides: the shutdown asks it to stop, and ends after it.
+        self.assertEqual(["shutdown.target"], self.values("Conflicts"))
+        self.assertEqual(["shutdown.target"], self.values("Before"))
+
+    def test_the_shutdown_goes_on_beside_its_timer_too(self):
+        # systemd orders a timer before the service that it starts, always. At a shutdown the timer therefore stops only
+        # after the service; with the default dependencies sysinit.target would wait for the timer, and so for dpkg.
+        self.assertEqual(["no"], self.values("DefaultDependencies", self.TIMER))
+        self.assertEqual([], self.values("After", self.TIMER))
+        self.assertEqual(["shutdown.target"], self.values("Conflicts", self.TIMER))
+        self.assertEqual(["shutdown.target"], self.values("Before", self.TIMER))
+        self.assertEqual([], self.values("OnCalendar", self.TIMER), "a clock that is not set yet would start it")
+
+    def test_the_drives_that_dpkg_writes_to_stay_until_it_has_ended(self):
+        # Without the default dependencies nothing else keeps a /boot or /var of its own mounted meanwhile.
+        paths = " ".join(self.values("RequiresMountsFor")).split()
+        for path in ("/usr", "/var/cache/apt/archives", "/var/lib/dpkg", "/var/log"):
+            self.assertIn(path, paths)
+        # An EFI partition that is broken, or `noauto`, would keep the update from ever starting if it were required.
+        self.assertFalse([path for path in paths if path.startswith("/boot")])
+        self.assertIn("boot-efi.mount", " ".join(self.values("After")).split())
 
     def test_it_still_waits_for_the_network_when_it_starts(self):
         self.assertEqual(["-/usr/bin/systemctl start network-online.target"], self.values("ExecStartPre"))

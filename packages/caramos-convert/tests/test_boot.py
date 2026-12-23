@@ -7,6 +7,7 @@ import ast
 import contextlib
 import json
 import os
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -19,9 +20,9 @@ from pathlib import Path
 
 import cuts
 from computer import OTA
-from engines import CACHE, CONVERTED, DESKTOP, RESUME, EngineComputer
+from engines import CACHE, CONVERTED, DESKTOP, RESUME, START, EngineComputer
 
-from caramos_convert import boot_guard, cli, engine, finish
+from caramos_convert import boot_guard, cli, dialogue, engine, finish, texts  # noqa: E402
 from caramos_convert.boot_guard import BootGuard, parse_jobs, waiting_units, waits_for
 
 PACKAGES = Path(__file__).resolve().parents[2]
@@ -45,6 +46,11 @@ class BootTests(unittest.TestCase):
         computer.forget()
         return computer
 
+    @staticmethod
+    def stand_in(computer: EngineComputer, name: str) -> None:
+        """One more program that only notes how it was called."""
+        shutil.copy(computer.base / "bin/plymouth", computer.base / "bin" / name)
+
     @contextlib.contextmanager
     def no_language(self) -> Iterator[None]:
         with unittest.mock.patch.dict(os.environ):
@@ -67,13 +73,54 @@ class BootTests(unittest.TestCase):
         with self.no_language():
             self.assertEqual(computer.run("--boot"), 0)
         words = engine.BOOT_WORDS["vi"]
-        texts = [note["command"][2] for note in computer.notes() if note["command"][0] == "plymouth"]
+        texts = [note["command"][2] for note in computer.notes() if note["command"][:2] == ["plymouth", "display-message"]]
         self.assertEqual(texts, [f"--text={words['working']}", f"--text={words['done']}"])
         for text in words.values():
             self.assertIn(f"{text}\n", computer.output())
         story = computer.story()
         self.assertLess(story.index("plymouth display-message"), story.index("install"))
         self.assertEqual(story[-1], REBOOT)
+
+    def test_the_console_has_every_letter(self) -> None:
+        """Without Plymouth the sentence has the console alone, and the font that Mint has there lacks ạ, ấ, ệ, ừ and more."""
+        computer = self.computer("before-apt")
+        computer.write(engine.CONSOLE_FONT, "")
+        self.stand_in(computer, "setfont")
+        (computer.base / "bin/plymouth").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        self.assertEqual(computer.run("--boot"), 0)
+        self.assertEqual([note["command"] for note in computer.notes() if note["command"][0] == "setfont"],
+                         [["setfont", str(computer.root / engine.CONSOLE_FONT[1:])]] * 2)
+
+    def test_the_console_font_stays_under_plymouth(self) -> None:
+        computer = self.computer("before-apt")
+        computer.write(engine.CONSOLE_FONT, "")
+        self.stand_in(computer, "setfont")
+        self.assertEqual(computer.run("--boot"), 0)
+        self.assertNotIn("setfont", [note["command"][0] for note in computer.notes()])
+
+    def test_grub_does_not_wait_at_the_restart(self) -> None:
+        """CaramOS tells GRUB of a good start once the desktop is there, and this start never has one: without the word
+        of the engine GRUB waits 30 seconds at its menu."""
+        computer = self.computer("before-apt")
+        computer.write(engine.GRUB_ENVIRONMENT, "")
+        self.stand_in(computer, "grub-editenv")
+        self.assertEqual(computer.run("--boot"), 0)
+        commands = [note["command"] for note in computer.notes()]
+        self.assertEqual(commands[-2:], [["grub-editenv", str(computer.root / engine.GRUB_ENVIRONMENT[1:]), "unset",
+                                          "recordfail"], ["systemctl", "--no-block", "reboot"]])
+
+    def test_a_download_that_failed_reaches_the_window(self) -> None:
+        """With the network gone apt has a long line for each package that is missing, 239 KB on a real computer. The
+        window takes no line of more than 64 KiB, and went on with "Đang tải phần mềm" for ever."""
+        errors = "\n".join(f"E: Failed to fetch package {number} {'ộ' * 900}" for number in range(300))
+        detail = engine.short(errors)
+        self.assertEqual(len(detail.splitlines()), 40)
+        self.assertTrue(detail.splitlines()[-1].startswith("E: Failed to fetch package 299 "))
+        self.assertLess(len(json.dumps(finish.result("fetch-failed", detail)).encode()), dialogue.LINE_LIMIT)
+        computer = EngineComputer(self.tmp / "network", window={"offer": [START], "result": ["close"]})
+        with unittest.mock.patch.object(engine.mint_upgrade, "fetch", side_effect=OSError(errors)):
+            computer.run()
+        self.assertEqual((computer.result()["code"], computer.result()["detail"]), ("fetch-failed", detail))
 
     def test_language_of_the_system(self) -> None:
         path = self.tmp / "etc/default/locale"
@@ -164,6 +211,23 @@ class BootTests(unittest.TestCase):
         self.assertTrue(computer.cut("before-apt", "--boot"))
         self.assertEqual(computer.journal()["starts"], 2)
 
+    def test_the_reminder_knows_the_full_disk(self) -> None:
+        """The disk filled up during the install, and a start of the computer could not even count its try: the window at the
+        login says what to do about it, as the one of the conversion did."""
+        computer = self.computer("before-apt")
+        with unittest.mock.patch.object(engine.journal, "write", side_effect=OSError(28, "No space left on device")):
+            self.assertEqual(computer.run("--boot"), 4)
+        page = cli.reminder_needed(computer.root, computer.root)[1]
+        self.assertIn("Ổ đĩa hết chỗ", texts.result("vi", page["code"], page["detail"], by_itself=page["by_itself"])[1])
+
+    def test_the_last_sentence_can_be_read(self) -> None:
+        """It was on the screen for two seconds, and then the computer was off."""
+        computer = self.computer("before-apt")
+        self.assertEqual(computer.run("--boot"), 0)
+        story = [" ".join(note["command"]) for note in computer.notes()]
+        self.assertEqual(story[story.index(f"sleep {engine.READING_SECONDS}") - 1][:24], "plymouth display-message")
+        self.assertGreaterEqual(engine.READING_SECONDS, 5)
+
     def test_fourth_start_lets_the_login_come(self) -> None:
         """Three tries. Each that does not get through ends, and the login comes."""
         computer = self.computer(fail=99, leaves={OTA: "install ok unpacked"}, stuck=True)
@@ -237,7 +301,7 @@ class UnitTests(unittest.TestCase):
     def test_resume_unit(self) -> None:
         unit = self.unit(RESUME)
         self.assertEqual(unit["ConditionPathExists"], ["/var/lib/caramos/converting"])
-        self.assertEqual(unit["After"], ["local-fs.target", "dbus.service"])
+        self.assertEqual(unit["After"], ["local-fs.target", "dbus.service", "console-setup.service"])
         self.assertEqual(unit["Before"], ["display-manager.service", "systemd-user-sessions.service",
                                           "caramos-ota-boot-update.service"])
         self.assertEqual(unit["ExecStart"], ["/usr/lib/caramos-convert/engine", "--boot"])

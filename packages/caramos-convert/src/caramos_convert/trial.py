@@ -146,10 +146,15 @@ def wanted(all_mounts: Iterable[Mount], homes: Iterable[Path]) -> list[Mount]:
 def _need_all(all_mounts: list[Mount], chosen: list[Mount]) -> None:
     """TrialError when packages write in a file system that gets no overlay: in the copy there would be an empty folder,
     and what a rehearsal says about that is worth nothing."""
-    for path in NEEDED:
-        mount = holds(all_mounts, path)
-        if mount is not None and mount not in chosen:
-            raise TrialError(f"{mount.place} is a file system of the kind {mount.kind}, which cannot be copied so")
+    for mount in without_copy(all_mounts, chosen):
+        raise TrialError(f"{mount.place} is a file system of the kind {mount.kind}, which cannot be copied so")
+
+
+def without_copy(all_mounts: list[Mount], chosen: list[Mount]) -> list[Mount]:
+    """The file systems without which there is no rehearsal, and that get no overlay. checks.py asks for them before the
+    yes."""
+    needed = dict.fromkeys(holds(all_mounts, path) for path in NEEDED)
+    return [mount for mount in needed if mount is not None and mount not in chosen]
 
 
 def _is_somebodys(place: Path) -> bool:

@@ -83,6 +83,15 @@ class ReadTests(LayerCase):
         self.gone("home/a/Documents")
         self.assertEqual({f"/home/a/Documents{more}": REMOVED for more in ("", "/x", "/x/thesis.odt")}, self.kinds())
 
+    def test_the_copy_is_not_looked_for_in_a_folder_that_is_gone(self) -> None:
+        """The purge takes the cache away, and the copy of the whole computer stands in it."""
+        self.on_the_computer("var/cache/caramos-convert/archives/a.deb")
+        self.on_the_computer("var/cache/caramos-convert/rehearsal/stage/copy/usr/bin/a")
+        self.gone("var/cache/caramos-convert")
+        layer = Layer(Path("/"), self.lower, self.upper, Path("/var/cache/caramos-convert/rehearsal"))
+        self.assertEqual({f"/var/cache/caramos-convert{more}": REMOVED for more in ("", "/archives", "/archives/a.deb")},
+                         {str(change.path): change.kind for change in changes.read(layer)})
+
     def test_a_folder_that_was_made_anew_hides_the_old_one(self) -> None:
         self.on_the_computer("home/a/panel/old")
         self.on_the_computer("home/a/panel/both")
@@ -277,17 +286,57 @@ class SystemTests(LayerCase):
         for name in ("etc/ld.so.cache", "etc/passwd", "etc/passwd-", "boot/initrd.img-6.8.0-51-generic", "boot/grub/grub.cfg",
                      "usr/share/icons/Mint-Y/icon-theme.cache", "var/log/dpkg.log", "var/cache/ldconfig/aux-cache",
                      "etc/systemd/system/multi-user.target.wants/a.service", "etc/dconf/db/local",
-                     "var/lib/dkms/nvidia/580/6.8.0/x86_64/log/make.log", "usr/lib/python3/dist-packages/a/__pycache__/b.pyc"):
+                     "var/lib/dkms/nvidia/580/6.8.0/x86_64/log/make.log", "usr/lib/python3/dist-packages/a/__pycache__/b.pyc",
+                     "usr/libexec/warpinator/google/__pycache__/c.pyc", "usr/share/applications/mimeapps.list",
+                     "usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth"):
             self.on_the_computer(name)
             self.on_the_copy(name)
         self.assertEqual([], self.not_allowed())
         for name in ("etc/passwd.mine", "etc/fstab", "etc/dconf/db/local.d/10-lab", "etc/crypttab", "etc/hosts",
-                     "boot/mine", "etc/default/grub"):
+                     "boot/mine", "etc/default/grub", "usr/share/applications/mine.desktop",
+                     "usr/share/plymouth/themes/mine/a.plymouth", "usr/libexec/mine/tool"):
             with self.subTest(name=name):
                 self.on_the_computer(name)
                 self.on_the_copy(name)
                 self.assertEqual([f"/{name}"], self.not_allowed())
                 (self.upper / name).unlink()
+
+    def test_the_logo_in_an_icon_theme_of_nobody(self) -> None:
+        # mint-adjust.py keeps Mint's logo there on the computer, and writes CaramOS's on the copy.
+        for name in ("48x48/places/start-here.png", "16x16/places/distributor-logo.png", "scalable/places/start-here.svg"):
+            self.on_the_computer(f"usr/share/icons/Mine/{name}")
+            self.on_the_copy(f"usr/share/icons/Mine/{name}")
+        self.assertEqual([], self.not_allowed())
+        for name in ("48x48/places/folder.png", "scalable/apps/start-here.svg"):
+            self.on_the_computer(f"usr/share/icons/Mine/{name}")
+            self.on_the_copy(f"usr/share/icons/Mine/{name}")
+        self.assertEqual(["/usr/share/icons/Mine/48x48/places/folder.png", "/usr/share/icons/Mine/scalable/apps/start-here.svg"],
+                         self.not_allowed())
+
+    def test_python_caches_of_a_program_in_libexec(self) -> None:
+        # Warpinator's postinst runs `py3compile -p warpinator /usr/libexec/warpinator`, its prerm py3clean: every Mint has
+        # these caches, no package lists them, and Mint's upgrade from 22.2 to 22.3 takes them away (seen 23/12).
+        for name in ("usr/libexec/warpinator/__pycache__/auth.cpython-312.pyc",
+                     "usr/libexec/warpinator/google/protobuf/__pycache__/__init__.cpython-312.pyc"):
+            self.on_the_computer(name)
+            self.gone(name)
+        self.assertEqual([], self.not_allowed())
+        for name in ("usr/libexec/warpinator/mine.py", "usr/libexec/__pycache__.txt"):
+            with self.subTest(name=name):
+                self.on_the_computer(name)
+                self.gone(name)
+                self.assertEqual([f"/{name}"], self.not_allowed())
+                (self.upper / name).unlink()
+
+    def test_the_plymouth_theme_that_a_postinst_writes(self) -> None:
+        # plymouth-theme-ubuntu-text's postinst writes it from ubuntu-text.plymouth.in with `lsb_release -rs`: Mint's upgrade
+        # to 22.3 writes it again (seen 23/12 on 22.2 Cinnamon).
+        self.on_the_computer("usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth")
+        self.on_the_copy("usr/share/plymouth/themes/ubuntu-text/ubuntu-text.plymouth")
+        self.assertEqual([], self.not_allowed())
+        self.on_the_computer("usr/share/plymouth/themes/mine/mine.plymouth")
+        self.on_the_copy("usr/share/plymouth/themes/mine/mine.plymouth")
+        self.assertEqual(["/usr/share/plymouth/themes/mine/mine.plymouth"], self.not_allowed())
 
     def test_every_change_is_counted(self) -> None:
         self.on_the_computer("usr/bin/vim.basic")

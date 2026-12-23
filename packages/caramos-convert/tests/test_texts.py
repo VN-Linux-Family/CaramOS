@@ -16,7 +16,8 @@ from caramos_convert import texts  # noqa: E402
 # The plan's table of every code (Task 3), by kind. The refusals bring their words from support.sh.
 CODES = {
     "problem": ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk",
-                "solver", "mint-target", "mint-mirror", "foreign-source", "battery", "metered", "home", "home-unseen"),
+                "solver", "mint-target", "mint-mirror", "file-system", "foreign-source", "battery", "metered", "home",
+                "home-unseen"),
     "result": ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal", "rehearsal"),
     "refusal": ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate",
                 "edition"),
@@ -26,7 +27,7 @@ DETAILS = {
     "dpkg-broken": "libfoo bar", "held": "firefox", "removes": "mint-meta-cinnamon", "no-meta": "mint-meta-xfce",
     "source-line": "/etc/apt/sources.list:7", "source": "https://ppa.launchpadcontent.net/x/y/ubuntu",
     "foreign-source": "https://example.org/apt", "disk": "/var 3000000000 1200000000", "solver": "E: broken\nmore",
-    "battery": "37", "home": "lan:locked:/home/lan/.config/dconf/user minh:no-room:", "home-unseen": "lan minh",
+    "file-system": "/boot vfat", "battery": "37", "home": "lan:locked:/home/lan/.config/dconf/user minh:no-room:", "home-unseen": "lan minh",
 }
 # The same codes with another kind of detail.
 VARIANTS = (("offline", "clock"), ("dpkg-broken", "dpkg"),
@@ -211,6 +212,14 @@ class CodeTests(unittest.TestCase):
         self.assertEqual(texts.problem("vi", "dpkg-broken", "a b")[1],
                          "sudo dpkg --configure -a && sudo apt --fix-broken install")
 
+    def test_a_file_system_that_cannot_be_copied(self) -> None:
+        """It names the folder and its kind, and says that the computer is as it was."""
+        self.assertEqual(texts.problem("vi", "file-system", "/boot vfat"), (
+            "Thư mục {0} đang nằm trên phân vùng {1}, CaramOS chưa chuyển được máy như vậy. Máy vẫn nguyên như cũ, chưa có "
+            "gì bị đổi. Bạn chuyển {0} sang phân vùng ext4 rồi bấm Kiểm tra lại.".format("/boot", "vfat"), ""))
+        for words in ("/boot", "vfat", "Nothing has been changed"):
+            self.assertIn(words, texts.problem("en", "file-system", "/boot vfat")[0])
+
     def test_details_of_another_kind(self) -> None:
         """What Task 2's checks send beside names: `clock`, the word `dpkg`, and dpkg's own words."""
         clock, command = texts.problem("vi", "offline", "clock")
@@ -234,7 +243,7 @@ class CodeTests(unittest.TestCase):
 
     def test_a_terminal_has_no_buttons(self) -> None:
         for code, detail in (("offline", ""), ("source", "https://x"), ("disk", "/ 2 1"), ("dpkg-broken", "a"),
-                             ("source-line", "/a:1")):
+                             ("source-line", "/a:1"), ("file-system", "/boot vfat")):
             with self.subTest(code=code):
                 self.assertIn("bấm Kiểm tra lại", texts.problem("vi", code, detail)[0])
                 sentence = texts.problem("vi", code, detail, terminal=True)[0]
@@ -243,6 +252,42 @@ class CodeTests(unittest.TestCase):
         for by_itself in (True, False):
             self.assertIn("bấm Thử lại", texts.result("vi", "half", by_itself=by_itself)[1])
             self.assertNotIn("bấm", texts.result("vi", "half", by_itself=by_itself, terminal=True)[1])
+
+    def test_a_full_disk_says_so(self) -> None:
+        """Who presses "Thử lại" without making room comes back to the same page: only "Chi tiết" had the reason."""
+        detail = "Unpacking caramos-artwork ...\ndpkg: error: failed to write (No space left on device)\nE: Sub-process"
+        self.assertEqual(texts.result("vi", "half", detail), (
+            "Chưa chuyển xong",
+            "Ổ đĩa hết chỗ giữa chừng nên việc chuyển phải dừng lại. Bạn xóa bớt file không cần, đổ thùng rác, rồi bấm Thử lại. "
+            "Máy vẫn dùng được. Có chỗ rồi thì khởi động lại, máy cũng tự làm nốt."))
+        stuck = texts.result("vi", "half", detail, by_itself=False)[1]
+        self.assertIn("Ổ đĩa hết chỗ", stuck)
+        self.assertNotIn("tự làm nốt", stuck)
+        self.assertNotIn("nối mạng", stuck)
+        for lang, full, again in (("vi", "Ổ đĩa hết chỗ", "sudo caramos-convert"), ("en", "The disk filled up", "sudo caramos-convert")):
+            for code in ("half", "undone", "upgraded-only", "fetch-failed"):
+                with self.subTest(lang=lang, code=code):
+                    self.assertTrue(texts.result(lang, code, detail)[1].startswith(full))
+                    self.assertNotIn(full, texts.result(lang, code, "E: Sub-process")[1])
+                    self.assertIn(again, texts.result(lang, code, detail, terminal=True)[1])
+        # apt's own words before a download, and the start that gave up: it has no detail, so it names both reasons.
+        self.assertIn("Ổ đĩa hết chỗ", texts.result("vi", "fetch-failed", "E: You don't have enough free space in /var/")[1])
+        self.assertIn("xem ổ đĩa còn chỗ không", texts.result("vi", "half", by_itself=False)[1])
+        # What stays of a computer that is Mint again is said too.
+        self.assertIn("đã trở về chỗ cũ", texts.result("vi", "undone", detail)[1])
+
+    def test_sizes_that_nobody_worked_out(self) -> None:
+        """With 500 MB free nothing is read, and the page said "Cần tải dưới 1 MB, cần trống dưới 1 MB" below the 1.2 GB
+        that it asks for."""
+        full = {"download_bytes": 0, "disk_bytes": 0, "problems": [{"code": "disk", "detail": "/ 1200000000 521000000", "stops": True}]}
+        for lang, word in (("vi", "Cần tải"), ("en", "Download:")):
+            self.assertFalse([line for line in texts.offer_lines(lang, full) if texts.flat(line).startswith(word)])
+            known = {**full, "disk_bytes": 2_000_000_000}
+            self.assertTrue([line for line in texts.offer_lines(lang, known) if texts.flat(line).startswith(word)])
+
+    def test_details_have_no_word_of_the_program(self) -> None:
+        self.assertEqual(texts.result_details("rehearsal", "room"), "")
+        self.assertEqual(texts.result_details("rehearsal", "room\npackage vlc E: no"), "package vlc E: no")
 
     def test_half_that_no_start_finishes(self) -> None:
         self.assertIn("máy sẽ tự làm nốt", texts.result("vi", "half")[1])

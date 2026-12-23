@@ -703,7 +703,8 @@ class PackageTests(MachineCase):
         subprocess.run(["dpkg-deb", "-e", str(self.deb), str(control)], check=True)
         scripts = "\n".join((control / name).read_text(encoding="utf-8")
                             for name in ("preinst", "postinst", "prerm", "postrm"))
-        code = re.sub(r"(?m)^\s*#.*$|echo 'dconf update'", "", scripts)
+        # But for the database of a person's own, which 50-accounts.postrm writes as that person after the session.
+        code = re.sub(r"(?m)^\s*#.*$|echo 'dconf update'|dconf compile \"\$new/user\"", "", scripts)
         self.assertEqual(re.findall(r"\bdconf\s+(?:update|compile)|gsettings\s+set", code), [])
 
     def test_purge_in_both_orders(self) -> None:
@@ -750,7 +751,7 @@ class PackageTests(MachineCase):
 class KillTests(MachineCase):
     """40-session.* with the real tools and libraries, without the package's patches: a power cut at every command."""
 
-    def package(self) -> Path:
+    def package(self, version: str = "1") -> Path:
         table = (PACKAGE_DIR / maintscripts.CHECKSUMS).read_text(encoding="utf-8").splitlines()
         checksums: dict[str, list[str]] = {}
         for line in table:
@@ -761,7 +762,21 @@ class KillTests(MachineCase):
         areas = {path.name: path.read_text(encoding="utf-8") for path in AREAS.glob("40-session.p*")}
         self.assertEqual(sorted(areas), ["40-session.postinst", "40-session.postrm", "40-session.preinst"])
         checksums = {path: known for path, known in checksums.items() if path in files}
-        return failpoints(composed_deb(self.tmp, PACKAGE, files, areas=areas, checksums=checksums), self.tmp)
+        deb = composed_deb(self.tmp, PACKAGE, files, version=version, areas=areas, checksums=checksums)
+        return failpoints(deb, self.tmp)
+
+    def cut_before_the_record(self, deb: Path, *paths: str) -> FakeRoot:
+        """A person deleted the entries at `paths`; a power cut after dpkg gave its own their names and before it noted
+        that."""
+        root = self.machine(LATEST)
+        self.delete(root, *paths)
+        root.cut_before_the_record(deb, *paths)
+        return root
+
+    def assertConfigured(self, root: FakeRoot, *args: str) -> str:
+        result = root.dpkg(*UNATTENDED, *args)
+        self.assertEqual((result.returncode, root.status(PACKAGE)), (0, "ii"), result.stdout + result.stderr)
+        return result.stdout
 
     def test_killed_anywhere(self) -> None:
         deb = self.package()
@@ -788,6 +803,87 @@ class KillTests(MachineCase):
         else:
             self.fail(f"the installation has more than {SWEEP_END} commands")
         self.assertGreater(killed, 10)
+
+    def test_a_cut_before_dpkgs_record(self) -> None:
+        # Without its record the file is new for dpkg once more at the next version. The list tells that version what the
+        # person deleted: after the handover, which writes HANDOVER_DONE, the ledger does not.
+        first, later = self.package(), [self.package(version) for version in ("2", "3")]
+        for path in STAY_DELETED:
+            for handed_over in (True, False):
+                with self.subTest(path, handed_over=handed_over):
+                    root = self.cut_before_the_record(first, path)
+                    output = self.assertConfigured(root, "--configure", "-a")
+                    self.assertEqual(root.without_record(), [path], "dpkg notes the checksum after all")
+                    self.assertIn(f"session: {path} stays deleted\n", output)
+                    self.assertEqual(root.read(LIST), f"{path[1:]}\n")
+                    others = [other for other in STAY_DELETED + COME_BACK if other != path]
+                    self.assertEqual(self.there(root, [path, *others]), others)
+                    if handed_over:
+                        root.write(HANDOVER_DONE, "")
+                    for deb in later:
+                        self.assertConfigured(root, "--install", str(deb))
+                        self.assertEqual(self.there(root, [path, *others]), others)
+                        self.assertEqual((root.without_record(), self.there(root, [LIST])), ([], []))
+
+    def test_killed_after_a_cut_before_dpkgs_record(self) -> None:
+        # The file goes first and the new list comes last: a second cut in between does not lose the line, at the start
+        # after the first one or in the next version.
+        first, second, third = (self.package(version) for version in ("1", "2", "3"))
+        gone = STAY_DELETED[1:3]
+        for upgrade, least in ((False, 3), (True, 2)):
+            killed = 0
+            for number in range(1, SWEEP_END):
+                with self.subTest(upgrade=upgrade, kill_at=number):
+                    root = self.cut_before_the_record(first, *gone)
+                    calls = [("--configure", "-a"), ("--install", str(second))]
+                    if upgrade:
+                        self.assertConfigured(root, *calls.pop(0))
+                        root.write(HANDOVER_DONE, "")
+                    result = root.dpkg(*UNATTENDED, *calls[0], kill_at=number)
+                    if result.returncode == 0:
+                        break
+                    self.assertEqual(result.returncode, KILLED, result.stderr)
+                    killed += 1
+                    for call in (*calls, ("--install", str(third))):
+                        self.assertConfigured(root, *call)
+                        self.assertEqual(self.there(root, gone), [], call)
+                        root.write(HANDOVER_DONE, "")
+                    self.assertEqual(self.there(root, [LIST, f"{LIST}.caramos-new"]), [])
+            else:
+                self.fail(f"the call has more than {SWEEP_END} commands")
+            self.assertGreater(killed, least)
+
+    def test_a_list_that_stayed_goes_with_a_purge(self) -> None:
+        deb = self.package()
+        for removed in (False, True):
+            with self.subTest(removed=removed):
+                root = self.cut_before_the_record(deb, STAY_DELETED[0])
+                self.assertConfigured(root, "--configure", "-a")
+                if removed:
+                    self.assertEqual(root.dpkg("--remove", PACKAGE).returncode, 0)
+                self.assertEqual(self.there(root, [LIST]), [LIST])
+                root.purge(PACKAGE)
+                self.assertFalse((root.base / "var/lib/caramos").exists())
+
+    def test_a_list_that_stayed_outlives_a_removal(self) -> None:
+        # As dpkg's records do, and as they do an install that fails after it.
+        root, deb = self.cut_before_the_record(self.package(), STAY_DELETED[0]), self.package("2")
+        self.assertConfigured(root, "--configure", "-a")
+        root.write(HANDOVER_DONE, "")
+        self.assertEqual(root.dpkg("--remove", PACKAGE).returncode, 0)
+        self.assertNotEqual(root.dpkg(*UNATTENDED, "--install", str(deb), fail_at="unpack").returncode, 0)
+        self.assertEqual(self.there(root, [LIST]), [LIST])
+        self.assertConfigured(root, "--install", str(deb))
+        self.assertEqual(self.there(root, [LIST, *STAY_DELETED]), STAY_DELETED[1:])
+
+    def test_a_persons_entry_after_a_cut_before_dpkgs_record(self) -> None:
+        mine, content = STAY_DELETED[0], "[Desktop Entry]\nExec=my-printer\n"
+        root = self.cut_before_the_record(self.package(), mine)
+        root.write(mine, content)
+        for call in (("--configure", "-a"), ("--install", str(self.package("2")))):
+            self.assertNotIn("stays deleted", self.assertConfigured(root, *call))
+            self.assertEqual(root.read(mine), content)
+        self.assertEqual(self.there(root, [LIST]), [])
 
     def test_given_up(self) -> None:
         # The unpack fails, and the person purges the package: nothing of ours stays, the 1.x files do.

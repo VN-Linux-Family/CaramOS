@@ -47,6 +47,9 @@ log = logging.getLogger("caramos_convert")
 LOG = Path("var/log/caramos-convert.log")
 # Of a failure in the middle, for "Chi tiết".
 LAST_LINES: collections.deque[str] = collections.deque(maxlen=40)
+# With so many characters in a line the message stays under the 64 KiB that the window takes (LINE_LIMIT), also when each
+# of them is written as \uXXXX.
+LINE_LENGTH = 250
 SYSTEM_UPDATE = "caramos-ota-system-update.service"
 # How often something is looked at again that another program has to end first.
 PAUSE = 2
@@ -61,6 +64,11 @@ ROUNDS = 5
 # So many starts of the computer try to finish a conversion. Then the reminder after the login offers "Thử lại".
 STARTS = 3
 WAIT, LOOKING = {"type": "wait"}, {"type": "looking"}
+# The font of Mint's console lacks most Vietnamese letters; console-setup-linux, which brings that one, has this one too.
+CONSOLE_FONT = "/usr/share/consolefonts/Vietnamese-Fixed16.psf.gz"
+# So long the last sentence stays before the computer restarts.
+READING_SECONDS = 5
+GRUB_ENVIRONMENT = "/boot/grub/grubenv"
 # No letter with a hook above (ả, ể, ở…): Plymouth shows those as boxes.
 BOOT_WORDS = {
     "vi": {
@@ -262,6 +270,7 @@ class Engine:
     def _convert(self, found: Found, yes: str, snapshot: bool) -> Found | dict:
         """From the yes on. When the computer is not the one of the offer any more: what it is now, and nothing has
         changed."""
+        LAST_LINES.clear()   # of a try before: its reason (a full disk) may be gone, and the page must not name it again
         self.spans = ({"fetch": (0, 30), "rehearse": (30, 64), "mint": (64, 76), "caramos": (76, 98)} if found.upgrade else
                       {"fetch": (0, 35), "rehearse": (35, 70), "caramos": (70, 98)})
         self.done = 0
@@ -273,10 +282,12 @@ class Engine:
                 if not stopped:
                     before = rehearse.state(self.root)
                     stopped = self._rehearse(found)
-                    if stopped and rehearse.state(self.root) != before:
+                    # dpkg writes its status only at its end, so one that is still at work shows by its lock alone.
+                    if stopped and (checks.busy(self.root) or rehearse.state(self.root) != before):
                         log.warning("somebody changed the computer during the rehearsal, so once more")
                         ended = changed
-                        continue
+                        with self._dpkg():
+                            continue
             except StopAsked:
                 log.info("asked to stop, and nothing has changed")
                 return result("stopped")
@@ -294,13 +305,15 @@ class Engine:
                     found, ended = again, newer
                     continue
                 self._inhibit(held)
-                # The Timeshift copy can take an hour. What was rehearsed has to be the computer as it is now.
-                if rehearse.state(self.root) != before:
-                    log.warning("somebody changed the computer after the rehearsal, so once more")
-                    found, ended = again, changed
-                    continue
                 try:
-                    made = install.begin(self.view, again.names, again.edition, self.root, again.upgrade)
+                    # The Timeshift copy can take an hour. What was rehearsed has to be the computer as it is now, and to
+                    # stay so until the journal is there.
+                    with self._dpkg():
+                        if rehearse.state(self.root) != before:
+                            log.warning("somebody changed the computer after the rehearsal, so once more")
+                            found, ended = again, changed
+                            continue
+                        made = install.begin(self.view, again.names, again.edition, self.root, again.upgrade)
                 except ViewError as error:
                     log.error("it cannot begin: %s", error)
                     return self._look(quiet=True)
@@ -316,7 +329,7 @@ class Engine:
             return None
         except (OSError, ViewError) as error:
             log.error("the download stopped: %s", error)
-            return result("fetch-failed", str(error))
+            return result("fetch-failed", short(str(error)))
 
     def _rehearse(self, found: Found) -> dict | None:
         """The stage `rehearse`. None to go on: the real conversion begins by itself."""
@@ -352,6 +365,7 @@ class Engine:
     def _go_on(self) -> dict:
         """A conversion that was cut, or that did not get through. The person is there and wants it, so the starts count
         from zero, and what is missing may come from the network."""
+        LAST_LINES.clear()   # as in _convert
         made = journal.read(self.root)
         made.starts = 0
         self._spans_of(made)
@@ -376,9 +390,10 @@ class Engine:
             journal.write(self.root, made)
         except OSError:
             log.exception("a try that cannot be counted would be made at every start")
+            self.talk.say("ask", self._failed())
             return cli.NOT_FINISHED
         words = BOOT_WORDS[_language(self.root)]
-        _boot_screen(words["working"])
+        _boot_screen(self.root, words["working"])
         guard = BootGuard(log.warning)
         guard.watch()
         try:
@@ -470,6 +485,21 @@ class Engine:
         if waited:
             self._progress(self.stage, self.done)
 
+    @contextlib.contextmanager
+    def _dpkg(self) -> Iterator[None]:
+        """Hold dpkg's lock, as soon as no other program installs something."""
+        with contextlib.ExitStack() as held:
+            waited = False
+            while True:
+                try:
+                    held.enter_context(locks.frontend(self.root, LOCK_SECONDS))
+                    break
+                except TimeoutError:
+                    waited = waited or self._wait()
+            if waited:
+                self._progress(self.stage, self.done)
+            yield
+
     def _wait(self) -> bool:
         self.talk.say(self.stage, WAIT)
         self.said = WAIT
@@ -525,7 +555,13 @@ class Around(finish.Host):
             super().lists(root)
 
     def before_restart(self) -> None:
-        _boot_screen(BOOT_WORDS[_language(self.engine.root)]["done"])
+        root = self.engine.root
+        _boot_screen(root, BOOT_WORDS[_language(root)]["done"])
+        _quietly("sleep", str(READING_SECONDS))
+        # caramos-ota tells GRUB of a good start once there is a desktop. This start has none, and GRUB would wait 30 seconds.
+        grub = root / GRUB_ENVIRONMENT[1:]
+        if grub.exists():
+            _quietly("grub-editenv", str(grub), "unset", "recordfail")
 
 
 @contextlib.contextmanager
@@ -577,14 +613,23 @@ def _language(root: Path) -> str:
     return texts.language({name: value.strip("\"'") for name, _, value in (line.partition("=") for line in lines)})
 
 
-def _boot_screen(text: str) -> None:
+def _boot_screen(root: Path, text: str) -> None:
     """Under the start-up animation; without Plymouth on the console, where the unit's output goes too."""
+    animated = _quietly("plymouth", "--ping")
+    font = root / CONSOLE_FONT[1:]
+    if not animated and font.exists():
+        _quietly("setfont", str(font))
     print(text, flush=True)
+    if animated:
+        _quietly("plymouth", "display-message", f"--text={text}")
+
+
+def _quietly(*command: str) -> bool:
     try:
-        subprocess.run(["plymouth", "display-message", f"--text={text}"], stdin=subprocess.DEVNULL,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5, check=False)
+        return subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              timeout=10, check=False).returncode == 0
     except (OSError, subprocess.SubprocessError):
-        pass
+        return False
 
 
 # -- the start ----------------------------------------------------------------------------------------------------------
@@ -636,7 +681,14 @@ class Memory(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         lines = self.format(record).splitlines()
-        LAST_LINES.extend(lines if record.levelno > logging.INFO else lines[:1])
+        LAST_LINES.extend(short("\n".join(lines if record.levelno > logging.INFO else lines[:1])).splitlines())
+
+
+def short(text: str) -> str:
+    """What "Chi tiết" shows of it: apt says a line for each file that it did not get."""
+    lines = text.splitlines()[-LAST_LINES.maxlen:]
+    # The end of a long line stays: after two paths dpkg says there why.
+    return "\n".join(line if len(line) <= LINE_LENGTH else f"{line[:LINE_LENGTH - 81]}…{line[-80:]}" for line in lines)
 
 
 def _asked_by(root: Path) -> int | None:

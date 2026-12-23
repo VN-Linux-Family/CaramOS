@@ -310,6 +310,7 @@ class _Run:
             if reset or desktop not in stamp.desktops:
                 stamp.desktops[desktop] = Line(latest(self.root / STEPS, desktop) if at_latest else 0)
         stamp.add_accounts(ident)
+        stamp.look = ident if reset else None
         self._save(stamp)
 
     def _decide_and_act(self, uid: int, home: Path, *, locked: bool) -> None:
@@ -339,6 +340,9 @@ class _Run:
             return
         valid = accounts if isinstance(accounts, Accounts) else None
         session = self._session(uid, home)
+        if stamp.look is not None and decision.action != CONVERT:
+            # An earlier login ended between the stamp of its conversion and the mark.
+            self._first_look(session, stamp, late=True)
         if decision.action == CONVERT:
             assert valid is not None
             if os.path.lexists(home / REQUEST):
@@ -417,7 +421,8 @@ class _Run:
 
         Two conversions at once would take each other's half copy for a finished one and reset what is in none. So a
         home that cannot be locked is not converted: the try counts, and the account stays as Mint made it. In every
-        case without a conversion the account goes on typing as it did (input_method.not_converted)."""
+        case without a conversion the account goes on typing as it did (input_method.not_converted). One that got
+        CaramOS's new defaults is asked to pick a look, as a new account is (first_look.py)."""
         tries = stamp.convert[1] if stamp.convert is not None and stamp.convert[0] == accounts.id else 0
         given_up, reset = tries >= MAX_TRIES, False
         if given_up:
@@ -454,6 +459,17 @@ class _Run:
         self._end_conversion(stamp, accounts.id, at_latest=at_latest, reset=reset)
         if not given_up:
             self.log("user-steps: converted")
+        if reset:
+            # After the stamp: a mark before it would put the look on at the next login, and a try after that would
+            # reset it again. The stamp says that it is to come, for a login that ends in between.
+            self._first_look(session, stamp)
+
+    def _first_look(self, session: Session, stamp: Stamp, *, late: bool = False) -> None:
+        from .first_look import invite
+
+        invite(session, self.root, late=late)
+        stamp.look = None
+        self._save(stamp)
 
     def _shows_a_look(self, session: Session) -> bool:
         """Also when that cannot be told, for then ~/.config/caramos/look/active.json at least names a look."""

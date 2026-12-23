@@ -53,12 +53,18 @@ WRITTEN_BY_PROGRAMS = tuple(re.compile(pattern) for pattern in (
     # caramos-settings-common puts its own lines into these two and keeps the others (its README).
     r"/etc/(?:firefox|chromium|opt/chrome)/policies/",
     # Indexes of everything in a folder.
-    r"/usr/(?:local/)?share/mime/", r"/usr/(?:local/)?share/applications/mimeinfo\.cache$", r"/usr/share/icons/[^/]+/(?:icon-theme\.cache|index\.theme)$",
+    r"/usr/(?:local/)?share/mime/", r"/usr/(?:local/)?share/applications/mimeinfo\.cache$",
+    # Mint's own adjustments copy the first one there; the postinst of plymouth-theme-ubuntu-text makes the second.
+    r"/usr/share/applications/mimeapps\.list$", r"/usr/share/plymouth/themes/ubuntu-text/ubuntu-text\.plymouth$",
+    r"/usr/share/icons/[^/]+/(?:icon-theme\.cache|index\.theme)$",
+    # Mint's tool (mintsystem) copies the logo over these in every icon theme, ours with 20-caramos.overwrite: also in one
+    # that somebody copied there by hand.
+    r"/usr/share/icons/[^/]+/(?:\d+x\d+|scalable)/places/(?:distributor-logo|gnome-main-menu|start-here)\.(?:png|svg)$",
     r"/usr/share/glib-2\.0/schemas/gschemas\.compiled$", r"/usr/share/info/dir(?:\.old)?$", r"/usr/share/fonts/(?:.*/)?(?:\.uuid|fonts\.(?:dir|scale))$",
     r"/usr/share/dictionaries-common/", r"/usr/share/(?:hunspell|myspell|dict)/", r"/usr/share/python3/",
-    r"/usr/lib/(?:.*/)?__pycache__/", r"/usr/share/(?:.*/)?__pycache__/", r"/usr/lib/locale/locale-archive$",
+    r"/usr/lib(?:exec)?/(?:.*/)?__pycache__/", r"/usr/share/(?:.*/)?__pycache__/", r"/usr/lib/locale/locale-archive$",
     r"/usr/lib/modules/[^/]+/(?:modules\.|updates/)", r"/usr/lib/udev/hwdb\.bin$", r"/usr/lib/systemd/catalog/",
-    r"/usr/lib/[^/]+/(?:gtk-[234]\.0|gdk-pixbuf-2\.0)/(?:.*/)?(?:loaders|immodules)\.cache$", r"/usr/lib/[^/]+/gio/modules/giomodule\.cache$",
+    r"/usr/lib/[^/]+/(?:gtk-[234]\.0|gdk-pixbuf-2\.0)/(?:.*/)?(?:loaders|immodules|giomodule)\.cache$", r"/usr/lib/[^/]+/gio/modules/giomodule\.cache$",
     r"/usr/lib/[^/]+/(?:gconv/gconv-modules\.cache|vlc/plugins/plugins\.dat)$", r"/usr/lib/gcc/", r"/usr/lib/firefox/",
 ))
 
@@ -119,14 +125,14 @@ def _folder(upper: Path, lower: Path | None, place: Path, wanted: Callable[[Path
         after = entry.stat(follow_symlinks=False)
         if stat.S_ISCHR(after.st_mode) and after.st_rdev == 0:
             if before is not None:
-                yield from _gone(old, path)
+                yield from _gone(old, path, wanted)
             continue
         folder = stat.S_ISDIR(after.st_mode)
         if before is None:
             yield Change(path, ADDED, folder, new=new)
         elif not folder:
             if stat.S_ISDIR(before.st_mode):
-                yield from _gone(old, path)
+                yield from _gone(old, path, wanted)
             else:
                 yield Change(path, CHANGED, False, old, new)
         elif not stat.S_ISDIR(before.st_mode):
@@ -141,11 +147,14 @@ def _folder(upper: Path, lower: Path | None, place: Path, wanted: Callable[[Path
                 left = set(os.listdir(new))
                 for name in _names(here):
                     if name not in left:
-                        yield from _gone(here / name, path / name)
+                        yield from _gone(here / name, path / name, wanted)
             yield from _folder(new, here, path, wanted)
 
 
-def _gone(old: Path, path: Path) -> Iterator[Change]:
+def _gone(old: Path, path: Path, wanted: Callable[[Path], bool]) -> Iterator[Change]:
+    # The purge takes the cache away, and the copy stands in it: without this the whole computer is walked through.
+    if not wanted(path):
+        return
     before = _lstat(old)
     # Gone from the computer too: nobody loses it by the conversion.
     if before is None:
@@ -154,7 +163,7 @@ def _gone(old: Path, path: Path) -> Iterator[Change]:
     yield Change(path, REMOVED, folder, old=old)
     if folder:
         for name in _names(old):
-            yield from _gone(old / name, path / name)
+            yield from _gone(old / name, path / name, wanted)
 
 
 def _names(folder: Path) -> list[str]:

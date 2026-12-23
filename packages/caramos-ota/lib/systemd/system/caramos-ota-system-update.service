@@ -7,9 +7,17 @@ Description=CaramOS system updates
 # No After=network-online.target: it would come before the network's services when the computer goes off, and they
 # would wait for it. The preinst of network-manager stops NetworkManager-wait-online.service, so a restart in the
 # middle of that upgrade waited for itself: 15 minutes, then dpkg was killed. ExecStartPre waits for the network.
-# This is the cure for network-manager only. A package whose script stops a unit that is ordered before sysinit.target,
-# basic.target or sockets.target (plymouth on every CaramOS, ssh.socket) still waits so: this unit keeps systemd's
-# default After= on those, because udev and the file systems must not stop under a running dpkg.
+# The computer goes off while it installs: dpkg goes on (KillMode below), and nothing that its scripts ask systemd for may
+# wait for this unit. Many of them reload dbus.service, which comes after sysinit.target and basic.target; with the
+# default dependencies those stop only after this unit, so the first such script (bluez) stood still until dpkg was
+# killed. What is kept of the default dependencies: the shutdown asks this unit to stop, and ends after it. The drives
+# that dpkg writes to stay mounted until then. For /boot and /boot/efi that is only an order: one that cannot be mounted,
+# or that a person mounts by hand, must not keep the updates away.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+RequiresMountsFor=/usr /etc /var/lib/dpkg /var/cache/apt/archives /var/log /tmp
+After=boot.mount boot-efi.mount
 # APT or dpkg busy, or another program holds the CaramOS update lock (exit code 75): an update of CaramOS, or
 # caramos-convert while it turns a Linux Mint into CaramOS. Tried again 15 minutes later, at most 4 more times; then
 # the next day's timer tries again.

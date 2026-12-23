@@ -443,6 +443,12 @@ def give_back(session: Session, saved: Path, typed_with: str) -> bool:
     return True
 
 
+def places_back(session: Session, saved: Path) -> list[Path]:
+    """What give_back replaces beside the files of places(): all of Fcitx 5's folder, and the login entries of the copy
+    (restore.places)."""
+    return [target for _, target in _parts(session, saved)]
+
+
 def _parts(session: Session, saved: Path) -> list[tuple[Path, Path]]:
     """(path in the copy, place in the home) of everything that give_back replaces."""
     kept, fcitx5 = saved / SAVED, session.config_home / FCITX5

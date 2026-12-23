@@ -6,6 +6,7 @@ tests. Only the way into it is replaced: user-steps itself has no other root tha
 
 from __future__ import annotations
 
+import json
 import os
 import pwd
 import unittest
@@ -95,6 +96,23 @@ class ConvertTests(LoginCase):
     def test_the_places_are_those_of_the_runner(self) -> None:
         self.assertIn(str(self.home / ".config/dconf"), self.account.places())
         self.assertFalse([place for place in self.account.places() if "Documents" in place])
+
+    def test_the_way_back_has_places_of_its_own(self) -> None:
+        """It puts aside what CaramOS Looks has written, which no conversion touches."""
+        css = self.home / ".config/gtk-3.0/gtk.css"
+        css.parent.mkdir(parents=True, exist_ok=True)
+        css.write_text("/* caramos-look-preview */\n", encoding="utf-8")
+        self.assertNotIn(str(css), self.account.places())
+        self.assertIn(str(css), self.account.places("back"))
+        self.assertLessEqual(set(self.account.places()), set(self.account.places("back")))
+        said = []
+        with (unittest.mock.patch.object(login, "become"), unittest.mock.patch.object(login, "environment"),
+              unittest.mock.patch.object(login, "Login", return_value=self.account),
+              unittest.mock.patch.object(login, "print", lambda text, **_: said.append(json.loads(text)), create=True)):
+            for what in ("convert", "back"):
+                login.main([what, "1000", "cinnamon"])
+        self.assertNotIn(str(css), said[0]["places"])
+        self.assertIn(str(css), said[1]["places"])
 
 
 class WayBackTests(LoginCase):

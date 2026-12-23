@@ -55,7 +55,8 @@ LOCK_SECONDS = 2
 # At a start nobody can log in meanwhile.
 BOOT_LOCK_SECONDS = 60
 INHIBITOR_SECONDS = 10
-# So often the download and the rehearsal are done again when something newer has come out meanwhile.
+# So often the download and the rehearsal are done, when something newer has come out or somebody has changed the computer
+# meanwhile. After that nothing begins.
 ROUNDS = 5
 # So many starts of the computer try to finish a conversion. Then the reminder after the login offers "Thử lại".
 STARTS = 3
@@ -264,9 +265,18 @@ class Engine:
         self.spans = ({"fetch": (0, 30), "rehearse": (30, 64), "mint": (64, 76), "caramos": (76, 98)} if found.upgrade else
                       {"fetch": (0, 35), "rehearse": (35, 70), "caramos": (70, 98)})
         self.done = 0
+        newer, changed = result("fetch-failed", "every time something newer has come out"), result(rehearse.CODE, "changed")
+        ended = newer
         for _ in range(ROUNDS):
             try:
-                stopped = self._download(found) or self._rehearse(found)
+                stopped = self._download(found)
+                if not stopped:
+                    before = rehearse.state(self.root)
+                    stopped = self._rehearse(found)
+                    if stopped and rehearse.state(self.root) != before:
+                        log.warning("somebody changed the computer during the rehearsal, so once more")
+                        ended = changed
+                        continue
             except StopAsked:
                 log.info("asked to stop, and nothing has changed")
                 return result("stopped")
@@ -281,16 +291,21 @@ class Engine:
                     return again
                 # A newer version of something has come out since the download began: nobody has tried that one.
                 if again.offer["download_bytes"]:
-                    found = again
+                    found, ended = again, newer
                     continue
                 self._inhibit(held)
+                # The Timeshift copy can take an hour. What was rehearsed has to be the computer as it is now.
+                if rehearse.state(self.root) != before:
+                    log.warning("somebody changed the computer after the rehearsal, so once more")
+                    found, ended = again, changed
+                    continue
                 try:
                     made = install.begin(self.view, again.names, again.edition, self.root, again.upgrade)
                 except ViewError as error:
                     log.error("it cannot begin: %s", error)
                     return self._look(quiet=True)
                 return self._stages(made, held)
-        return result("fetch-failed", "every time something newer has come out")
+        return ended
 
     def _download(self, found: Found) -> dict | None:
         """The stage `fetch`. None to go on."""

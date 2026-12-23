@@ -7,6 +7,7 @@ overlays and namespaces that keep a real copy apart are in test_trial.py.
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 import shutil
@@ -20,15 +21,18 @@ from pathlib import Path
 
 import cuts
 from aptrepo import PPA, Machine
-from computer import INSTALLED
+from computer import ACCOUNT, INSTALLED
 from engines import DESKTOP, START, EngineComputer
 from fakepkg import make_deb
 from harness import PATH
 from test_engine import RETRY, SNAPSHOT, EngineCase
 
-from caramos_convert import cli, cut, engine, rehearse, trial
+from caramos_convert import checks, cli, cut, engine, homes, rehearse, trial
 from caramos_convert.changes import ADDED, CHANGED, REMOVED, Change
 from caramos_convert.view import View
+
+# The second account. The first one is whoever runs the tests, with any uid.
+BINH = ACCOUNT + 1
 
 PACKAGES = rehearse._packages
 
@@ -143,6 +147,84 @@ class EngineTests(EngineCase):
             self.assertEqual(computer.run(), 0)
         self.assertEqual(computer.story().count("rehearse"), 2)
 
+    def changes_of_somebody_else(self) -> dict[str, Callable[[EngineComputer], object]]:
+        return {
+            "a package": lambda computer: computer.packages(dict.fromkeys(computer.states(), INSTALLED) | {"mine": INSTALLED}),
+            "an account": lambda computer: computer.write("/etc/passwd", computer.read("/etc/passwd") + "binh:x:1009:1009::/home/binh:/bin/sh\n"),
+            "a source": lambda computer: computer.write("/etc/apt/sources.list.d/mine.list", "deb http://mine.example noble main\n"),
+        }
+
+    def test_changed_while_a_good_one_ran(self) -> None:
+        """A good end says nothing either about a computer that is another one by now."""
+        for name, change in self.changes_of_somebody_else().items():
+            with self.subTest(what=name):
+                computer = self.computer()
+                listen, runs = rehearse._listen, []
+
+                def meanwhile(*args: object) -> list[str]:
+                    runs.append(listen(*args))
+                    if len(runs) == 1:
+                        change(computer)
+                    return runs[-1]
+
+                with unittest.mock.patch.object(rehearse, "_listen", meanwhile):
+                    self.assertEqual(computer.run(), 0)
+                self.assert_twice(computer)
+
+    def test_changed_after_a_good_one(self) -> None:
+        """Such as during the Timeshift copy, which comes between the rehearsal and the journal."""
+        for name, change in self.changes_of_somebody_else().items():
+            with self.subTest(what=name):
+                computer = self.computer({"offer": [SNAPSHOT]})
+                computer.with_timeshift()
+                create = engine.timeshift.create
+
+                def meanwhile(*args: object) -> None:
+                    create(*args)
+                    change(computer)
+
+                with unittest.mock.patch.object(engine.timeshift, "create", meanwhile):
+                    self.assertEqual(computer.run(), 0)
+                self.assert_twice(computer)
+                self.assertEqual(computer.story().count("timeshift --create"), 1)
+
+    def assert_twice(self, computer: EngineComputer) -> None:
+        self.assertEqual([word for word in computer.story() if word in ("window offer", "rehearse", "install")],
+                         ["window offer", "rehearse", "rehearse", "install"])
+
+    def test_changed_every_time(self) -> None:
+        """Whether the rehearsals end well or not: after some rounds it stops, and never goes on without a good one."""
+        for ends in ("well", "badly"):
+            with self.subTest(ends=ends):
+                computer = self.computer({"offer": [START], "result:rehearsal": ["close"]})
+                before = computer.read("/etc/apt/sources.list.d/official-package-repositories.list")
+                listen, runs = rehearse._listen, []
+
+                def meanwhile(*args: object) -> list[str]:
+                    runs.append(listen(*args))
+                    computer.write("/etc/apt/sources.list.d/mine.list", f"deb http://mine.example noble main{len(runs)}\n")
+                    return ["package vlc"] if ends == "badly" else runs[-1]
+
+                with unittest.mock.patch.object(rehearse, "_listen", meanwhile):
+                    self.assertEqual(computer.run(), cli.NOT_FINISHED)
+                self.assertEqual(computer.story().count("rehearse"), engine.ROUNDS)
+                self.assertNotIn("install", computer.story())
+                self.assertIsNone(computer.journal())
+                self.assertEqual((computer.result()["code"], computer.result()["detail"]), ("rehearsal", "changed"))
+                self.assertEqual(before, computer.read("/etc/apt/sources.list.d/official-package-repositories.list"))
+
+    def test_the_disk_gets_full(self) -> None:
+        """The person's programs write on it too. It ends long before the last byte, and gives everything back."""
+        computer = self.computer({"offer": [START], "result:rehearsal": ["close"]})
+        computer.plan(rehearsal_takes=60)
+        with unittest.mock.patch.object(rehearse, "_free", lambda _: rehearse.LEAST_FREE - 1):
+            started = time.monotonic()
+            self.assertEqual(computer.run(), cli.NOT_FINISHED)
+        self.assertLess(time.monotonic() - started, 20)
+        self.assertEqual(computer.result()["detail"], "room")
+        self.assertFalse(os.path.lexists(computer.root / trial.FOLDER))
+        self.assertLess(rehearse.LEAST_FREE, checks.SPARE)
+
     def test_the_person_stops(self) -> None:
         for stage in ("fetch", "rehearse"):
             with self.subTest(stage=stage):
@@ -181,7 +263,10 @@ class EngineTests(EngineCase):
                 self.assertEqual({name: entry for name, entry in computer.tree().items()
                                   if not name.startswith(("run", "var/log"))}, before)
                 computer.window({"offer": [{"answer": "later"}]})
+                computer.forget()
                 self.assertEqual(computer.run(), cli.NOT_FINISHED)
+                # Gone when the person reads the offer, and not only because "later" takes the whole cache away.
+                self.assertFalse(computer.note("window offer")["rehearsal"], points)
                 self.assertFalse(os.path.lexists(computer.root / trial.FOLDER), points)
                 computer.window({"offer": [START]})
         self.assertGreaterEqual(points, 5)
@@ -214,8 +299,10 @@ class FolderCopy:
     def command(self, *command: str) -> list[str]:
         return [*self.wrapper, *command]
 
-    def reaches(self, _: Path) -> bool:
-        return True
+    def reaches(self, home: Path) -> bool:
+        return home not in self.out_of_reach
+
+    out_of_reach: tuple[Path, ...] = ()
 
     def changes(self, below: Path = Path("/")) -> Iterator[Change]:
         names = {path.relative_to(side).as_posix() for side in (self.real, self.root) for path in side.rglob("*")}
@@ -245,12 +332,13 @@ class LookTests(LookCase):
     def setUp(self) -> None:
         super().setUp()
         self.computer = EngineComputer(self.tmp / "one")
-        self.computer.write("/etc/passwd", self.computer.read("/etc/passwd") + "binh:x:1001:1001::/home/binh:/bin/bash\n")
+        self.computer.write("/etc/passwd", self.computer.read("/etc/passwd") + f"binh:x:{BINH}:{BINH}::/home/binh:/bin/bash\n")
         self.computer.write("/home/binh/Documents/thesis.odt", "years")
         self.computer.write("/etc/mine.conf", "mine")
         self.logins: dict[str, tuple[dict[str, str | None], dict]] = {}
         self.called: list[tuple[str, str]] = []
         self.does_too: Callable[[Path], object] = lambda _: None
+        self.out_of_reach: tuple[Path, ...] = ()
 
     def files(self) -> dict[str, dict[str, str]]:
         return json.loads((self.computer.base / "plan").read_text(encoding="utf-8"))["files"]
@@ -278,6 +366,7 @@ class LookTests(LookCase):
     def look(self) -> list[str]:
         twin = self.computer.copy()
         copy = FolderCopy(self.computer.root, twin.root, twin.environment)
+        copy.out_of_reach = self.out_of_reach
         spec = {"names": [DESKTOP, "vlc"], "edition": "cinnamon", "upgrade": None}
         everybody = rehearse.people(self.computer.root)
         with (unittest.mock.patch.object(rehearse, "_login", self.login), unittest.mock.patch.object(rehearse, "_packages", self.packages),
@@ -352,10 +441,92 @@ class LookTests(LookCase):
     def test_a_closed_home_is_no_failure(self) -> None:
         """Row 68: the owner of an encrypted home is not logged in."""
         self.computer.write("/home/binh/Access-Your-Private-Data.desktop", "x")
+        (self.computer.root / "home/binh/.ecryptfs").symlink_to("/home/.ecryptfs/binh/.ecryptfs")
         with self.assertLogs("caramos_convert", "WARNING") as logs:
             self.assertEqual([], self.look())
-        self.assertIn("the account binh could not be tried: the home is encrypted", "\n".join(logs.output))
+        self.assertIn("the account binh could not be tried: nobody but its owner", "\n".join(logs.output))
         self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
+
+    def test_an_open_encrypted_home_is_tried(self) -> None:
+        """ecryptfs-setup-private leaves its two names in the open home too, and both are plain folders where only
+        ~/Private is encrypted. Its owner is the person in front of the computer."""
+        home = self.computer.root / "home/binh"
+        ways = {
+            "only ~/Private": lambda: [(home / name).mkdir() for name in (".ecryptfs", ".Private", "Private")],
+            "the whole home": lambda: [(home / name).symlink_to(f"/home/.ecryptfs/binh/{name}") for name in (".ecryptfs", ".Private")],
+        }
+        for name, make in ways.items():
+            with self.subTest(home=name):
+                self.called.clear()
+                made = make()
+                self.computer.write("/proc/self/mounts", "/home/.ecryptfs/binh/.Private /home/binh ecryptfs rw 0 0\n"
+                                    if name == "the whole home" else "")
+                self.assertEqual([], self.look())
+                self.assertIn(("convert", "binh"), self.called)
+                self.assertTrue(made)
+                for path in [home / name for name in (".ecryptfs", ".Private", "Private")]:
+                    if path.is_symlink():
+                        path.unlink()
+                    elif path.exists():
+                        path.rmdir()
+
+    def test_a_home_that_is_not_in_the_copy(self) -> None:
+        self.out_of_reach = (Path("/home/binh"),)
+        self.assertEqual([], self.look())
+        self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
+
+    def test_a_home_that_cannot_be_read(self) -> None:
+        home = self.computer.root / "home/binh"
+        self.addCleanup(home.chmod, 0o755)
+        refused = PermissionError(errno.EACCES, "no")
+        reads = homes._open
+
+        def read(path: str, **how: object) -> int:
+            if path == str(home):
+                raise refused
+            return reads(path, **how)
+
+        with unittest.mock.patch.object(homes, "_open", read):
+            self.assertEqual([], self.look())
+        self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
+
+    def test_a_package_writes_in_a_closed_home(self) -> None:
+        """Nobody has named a place there, so everything counts."""
+        self.computer.write("/home/binh/Access-Your-Private-Data.desktop", "x")
+        (self.computer.root / "home/binh/.ecryptfs").symlink_to("/home/.ecryptfs/binh/.ecryptfs")
+        self.computer.plan(files=self.files() | {"vlc": {"/home/binh/.config/dconf/user": "from a package"}})
+        [line] = {line.rpartition("/")[0] for line in self.look()} - {"place binh /home/binh/.config", "place binh /home/binh"}
+        self.assertEqual("place binh /home/binh/.config/dconf", line)
+
+    def test_a_login_reaches_what_the_family_shares(self) -> None:
+        """What an account may write outside of its own home, also in one that was looked at before."""
+        self.computer.write("/srv/family/photos.txt", "years")
+        self.computer.write("/home/lan/Documents/a.odt", "years")
+        self.logins["convert binh"] = {"/srv/family/photos.txt": None, "/home/lan/Documents/a.odt": "lost"}, {}
+        self.assertEqual(["system /srv/family/photos.txt", "place lan /home/lan/Documents/a.odt"], self.look())
+
+    def test_the_way_back_touches_a_document(self) -> None:
+        self.logins["back binh"] = {"/home/binh/Documents/thesis.odt": None}, {}
+        self.assertEqual(["place binh /home/binh/Documents/thesis.odt"], self.look())
+
+    def test_the_way_back_names_places_too(self) -> None:
+        self.computer.write("/home/binh/.config/gtk-3.0/gtk.css", "a look")
+        self.logins["back binh"] = {"/home/binh/.config/gtk-3.0/gtk.css": None}, {"places": ["/home/binh/.config/gtk-3.0/gtk.css"]}
+        self.assertEqual([], self.look())
+
+    def test_an_account_is_missing_in_the_list(self) -> None:
+        def forget(root: Path) -> None:
+            path = root / "var/lib/caramos/accounts.json"
+            data = json.loads(path.read_text(encoding="utf-8"))
+            del data["accounts"][str(BINH)]
+            path.write_text(json.dumps(data), encoding="utf-8")
+
+        self.does_too = forget
+        self.assertEqual(["step accounts.json does not have every account"], self.look())
+
+    def test_dpkg_finds_something_wrong(self) -> None:
+        with unittest.mock.patch.object(rehearse, "_audit", lambda root: ["old"] if root == self.computer.root else ["old", "new"]):
+            self.assertEqual(["step dpkg --audit: new"], self.look())
 
     def test_people(self) -> None:
         self.computer.write("/etc/passwd", "root:x:0:0::/root:/bin/sh\nlan:x:1000:1000:Lan:/home/lan:/bin/bash\n"
@@ -364,6 +535,30 @@ class LookTests(LookCase):
         (self.computer.root / "home/link").symlink_to("../srv/an")
         self.assertEqual([("lan", Path("/home/lan")), ("an", Path("/srv/an"))],
                          [(person.name, person.home) for person in rehearse.people(self.computer.root)])
+
+
+class SuperviseTests(LookCase):
+    """The process around the copy. Whatever keeps it from a verdict is a reason not to begin."""
+
+    def supervise(self, error: Exception | None = None, where: str = "build") -> list[str]:
+        copy = unittest.mock.Mock(layers=[])
+        with (unittest.mock.patch.object(rehearse, "people", return_value=[]),
+              unittest.mock.patch.object(trial, "build", side_effect=error if where == "build" else None, return_value=copy),
+              unittest.mock.patch.object(rehearse, "look", side_effect=error if where == "look" else None, return_value=["found"])):
+            return rehearse.supervise({"folder": "/x"}, self.tell)
+
+    def test_the_verdict_goes_on(self) -> None:
+        self.assertEqual(["found"], self.supervise())
+
+    def test_no_copy(self) -> None:
+        self.assertEqual(["copy /var: mount says no"], self.supervise(trial.TrialError("/var: mount says no")))
+        self.assertEqual(["copy /var: mount says no"], self.supervise(trial.TrialError("/var: mount says no"), "look"))
+
+    def test_any_other_error(self) -> None:
+        for where in ("build", "look"):
+            with self.subTest(where=where):
+                self.assertEqual(["copy ValueError: strange"], self.supervise(ValueError("strange"), where))
+                self.assertEqual(["room"], self.supervise(OSError(errno.ENOSPC, "full"), where))
 
 
 class RealPackageTests(LookCase):

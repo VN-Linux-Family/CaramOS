@@ -261,14 +261,28 @@ def _shows_a_look(saved: Path, values: dict[str, str]) -> bool:
             or f"'{convert.LOOK_EXTENSION}'" in values.get("/org/cinnamon/enabled-extensions", ""))
 
 
-def _put_looks_aside(session: Session, aside: Path) -> None:
+def _looks_files(session: Session) -> tuple[list[Path], list[Path]]:
+    """What CaramOS Looks has put into the config home, and its applets."""
     config = session.config_home
     files = [path for path in sorted((config / LOOKS).glob("*")) if path.name not in LOOKS_STAYS]
     files += [config / path for path in GTK_FILES if _starts_with_mark(config / path)]
     files += [path for pattern in LOOKS_FILES for path in sorted(config.glob(pattern))]
+    return files, [path for path in sorted((session.home / APPLETS).glob("*")) if _names_caramos(path)]
+
+
+def places(session: Session) -> list[Path]:
+    """Every place that the restore can write in, as convert.places names those of the conversion. caramos-convert tries
+    the way back on a copy of the computer too, and what changes there outside of these keeps it from converting."""
+    files, applets = _looks_files(session)
+    others = [*files, *applets, *input_method.places_back(session, session.home / SAVED)]
+    return [*convert.places(session), *(Path(os.path.realpath(path.parent), path.name) for path in others)]
+
+
+def _put_looks_aside(session: Session, aside: Path) -> None:
+    config = session.config_home
+    files, applets = _looks_files(session)
     moves = [(path, aside / ".config" / path.relative_to(config)) for path in files]
-    moves += [(path, aside / path.relative_to(session.home)) for path in sorted((session.home / APPLETS).glob("*"))
-              if _names_caramos(path)]
+    moves += [(path, aside / path.relative_to(session.home)) for path in applets]
     for path, target in moves:
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         free, number = target, 0

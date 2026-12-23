@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. The streams of "Parallel streams" run at the same time, each in its own worktree.
 
-**Tóm tắt cho anh.** Phần này làm gói `caramos-convert`: người đang dùng Linux Mint 22 tải một file về, bấm mở, nhập mật khẩu một lần, máy của họ thành CaramOS. Có 15 việc.
+**Tóm tắt cho anh.** Phần này làm gói `caramos-convert`: người đang dùng Linux Mint 22 tải một file về, bấm mở, nhập mật khẩu một lần, máy của họ thành CaramOS. Có 16 việc.
 
 - **Chưa bấm "Bắt đầu" thì máy chưa đổi gì.** Bấm mở file xong, một cửa sổ hiện ra: máy sẽ đổi những gì, giữ lại những gì, phải tải bao nhiêu, lấy lại Mint bằng cách nào.
 - **Giữ nguyên** tài liệu, app đang có, kho phần mềm riêng và Flatpak. Giao diện của mọi tài khoản đổi sang CaramOS, cài đặt cũ được cất lại.
@@ -142,7 +142,7 @@ In `packages/caramos-desktop/payload/caramos-settings-common/`: `usr/lib/caramos
 
 | Stream | Tasks, in order | Owns | Waits for |
 |---|---|---|---|
-| **P, package and engine** | 1, 2, 4a, 4b, 5, 9, 14 | `packages/caramos-convert/` except the files of U and T; the job and the workflow; `caramos_ota/system_update.py` (the plan of 4a's engine changes `system_update_plan.py` and `system_update_apt.py`, not this file) | 1: nothing (Lotus's two files come from hook 0150 until 2c Task 9 is in). 2: Task 1. 4a: Task 2. 4b: Tasks 3, 4a, 6. 5: Task 4b. 9: Tasks 5, 7. 14: Tasks 5, 8 |
+| **P, package and engine** | 1, 2, 4a, 4b, 5, 9, 14, 15 | `packages/caramos-convert/` except the files of U and T; the job and the workflow; `caramos_ota/system_update.py` (the plan of 4a's engine changes `system_update_plan.py` and `system_update_apt.py`, not this file) | 1: nothing (Lotus's two files come from hook 0150 until 2c Task 9 is in). 2: Task 1. 4a: Task 2. 4b: Tasks 3, 4a, 6. 5: Task 4b. 9: Tasks 5, 7. 14: Tasks 5, 8 |
 | **U, window** | 3 | `texts.py`, `window.py`, `cli.py`, `person.py`, the desktop files and the policy, their tests | Task 1 |
 | **T, way back** | 6 | `timeshift.py`, `way_back.py`, `data/cach-quay-lai.txt`, their tests | Task 1 |
 | **R, runner** | 7, 8 | the files in `caramos-settings-common` named above, `tests/test_user_steps_{converting,input_method,restore}.py` | 7: 2b Task 11, 2c Task 9. 8: Task 7, 2d Task 7 |
@@ -611,7 +611,7 @@ Order, one machine at a time:
 The owner, 23/12/2026: "the core always does a dry run first, whatever window is in front of it: check all the settings and the data of the present users, all of it as a trial, and only when everything is well begin for real."
 
 **Files:**
-- Create: `packages/caramos-convert/src/caramos_convert/{rehearse,trial,changes,login}.py`, `tests/test_{rehearse,trial,changes,login}.py`
+- Create: `packages/caramos-convert/src/caramos_convert/{rehearse,trial,changes,login}.py`, `tests/test_{rehearse,trial,trial_whole,changes,login}.py`, `tests/small_mint.py` (a whole rehearsal in a small Mint, with small packages and with the .deb files of this checkout)
 - Modify: `engine.py`, `finish.py`, `checks.py`, `cut.py`, `dialogue.py`, `texts.py`, `window.py`, `debian/postinst`; `convert.py` and `input_method.py` of the runner (each gets `places()`); `.github/workflows/pr-checks.yml`
 
 **Interfaces:**
@@ -623,7 +623,11 @@ The owner, 23/12/2026: "the core always does a dry run first, whatever window is
 - **An overlay, not a copy of the files.** It costs only what is written. `volatile`: no sync, because it is thrown away.
 - **The folder is deleted only when no process has a mount in it,** and `rm` never goes into another file system. As long as the copy stands, a path in there could lead to the real files.
 - **The places in a home come from the runner,** not from a list here: a step that writes somewhere new and does not say so makes the rehearsal fail.
-- **Something was installed meanwhile:** what lies under an overlay may not change, so a rehearsal that failed then says nothing and runs once more.
+- **Something was installed meanwhile:** what lies under an overlay may not change, so with another `rehearse.state()` (dpkg's status, `/etc/passwd`, the package sources) neither a good end nor a bad one counts. The engine compares it after a rehearsal that failed and, under the lock, right before `install.begin`. After `ROUNDS` it ends with the result `rehearsal` / `changed`, never with the real run.
+- **Propagation `slave`, not `private`** (the brief said `make-rprivate`): with a private copy of its mount an ejected USB stick stays mounted in the namespace, and what was just saved is not on it.
+- **The real side is read-only and out of reach:** `mount_setattr` makes every real mount in the namespace read-only once the overlays stand, and `trial.enter` gives each command a `/` by `pivot_root` on a stage that holds only the copy. A failure of either is a `TrialError`. No kind of file system had to be left out: it is asked of the mount, not of the file system.
+- **One rule for a closed home:** `homes.closed(root, user, home)` answers for Task 15's look and for the rehearsal.
+- **The way back names its places too** (`restore.places(session)`), and homes and system are judged once more after the last login.
 - **A button "Dừng lại" at the download and the rehearsal.** Closing the window goes on meaning "go on without me", as before.
 
 - [x] **Step 1: Write the tests:** the ones named in the brief, in the four test files; those that mount are behind `CARAMOS_CONVERT_TRIAL=1` and root, and run in this package's CI job.

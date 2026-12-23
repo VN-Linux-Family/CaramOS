@@ -272,13 +272,20 @@ jobs:
         # As the runner user, without sudo: a write outside the fake root fails as well as showing up under strace.
         if: ${{ !cancelled() }}   # also when dpkg-buildpackage failed, so one run shows both
         run: make -C packages/caramos-convert test
-      - name: The copy that the rehearsal is made on, with real mounts and namespaces, as root
-        # An overlay over the runner's own /, which is thrown away with the runner. Never on somebody's computer.
+      - name: The rehearsal with real mounts and namespaces, as root
+        # An overlay over the runner's own /, which is thrown away with the runner, and whole rehearsals in a small Linux
+        # Mint, one of them with the .deb files that `make test` has built. Never on somebody's computer. With
+        # CARAMOS_CONVERT_TRIAL=1 no test is skipped: on a runner that cannot do such mounts they fail. They take about a
+        # minute; a mount that hangs must not hold the job until its own limit.
         if: ${{ !cancelled() }}
+        timeout-minutes: 8
         working-directory: packages/caramos-convert
-        run: >-
-          sudo env CARAMOS_CONVERT_TRIAL=1 PYTHONPATH=src:../caramos-desktop/tests
-          python3 -B -m unittest discover -s tests -p test_trial.py -v
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends dbus dconf-cli e2fsprogs efibootmgr grub2-common libglib2.0-bin
+          debs=$PWD/build/desktop-debs
+          sudo env CARAMOS_CONVERT_TRIAL=1 CI=true PYTHONPATH=src:../caramos-desktop/tests \
+            CARAMOS_DESKTOP_DEBS="$debs" CARAMOS_OTA_DEB="$(printf '%s\n' "$debs"/ota/caramos-ota_*_all.deb)" \
+            python3 -B -m unittest discover -s tests -p 'test_trial*.py' -v
 
   # Also runs the tests of tools/build (the stamping of branch builds), whose test_stamped_tree_mirrors_repo checks the
   # stamped tree against this checkout, so a new top-level folder cannot be left out of it.

@@ -159,10 +159,15 @@ này, rồi mới tới sao lưu Timeshift và chuyển thật. Lần nào cũng
 - `trial.py` tạo bản sao: một lớp phủ (overlay) lên từng ổ của hệ thống và của thư mục người dùng, chạy tách riêng, không
   mạng, không thấy dịch vụ hay ổ đĩa của máy. `update-grub`, `grub-install`, `grub-probe` và `efibootmgr` trong đó là bản
   giả (`STAND_INS`), mỗi lần được gọi thì ghi một dòng vào log.
+- Trong bản sao, các ổ thật chỉ đọc được, và mỗi lệnh chạy với một thư mục gốc không còn đường nào về gốc thật
+  (`trial.enter`). **Đừng đổi `slave` thành `private`** trong `trial.APART`: người dùng tháo USB mà bản sao vẫn giữ thì file
+  vừa chép có thể chưa ghi xong.
+- Ngay trước khi chuyển thật, `engine.py` so `rehearse.state()` với lúc chạy thử bắt đầu. Có ai cài gói, thêm tài khoản hay
+  sửa nguồn gói thì chạy thử lại.
 - Các bước trong bản sao là các bước của chính `engine.py`, không phải bản viết riêng. Xong phần gói, `login.py` đăng nhập
   thử từng tài khoản bằng chính tài khoản đó: đổi sang giao diện CaramOS, rồi trả lại giao diện Mint.
-- `changes.py` đọc những gì đã bị ghi trong bản sao. Trong thư mục người dùng, chỉ những chỗ mà `convert.places()` của
-  `caramos-settings-common` khai mới được đổi: thêm một bước ghi vào chỗ mới thì khai thêm ở đó. Trong hệ thống, file không
+- `changes.py` đọc những gì đã bị ghi trong bản sao. Trong thư mục người dùng, chỉ những chỗ mà `convert.places()` và
+  `restore.places()` của `caramos-settings-common` khai mới được đổi: thêm một bước ghi vào chỗ mới thì khai thêm ở đó. Trong hệ thống, file không
   thuộc gói nào mà bị mất hay bị ghi đè là không đạt; những file do chương trình tự ghi lại nằm ở bảng
   `WRITTEN_BY_PROGRAMS`.
 - Chỉ xóa thư mục của bản sao khi không còn tiến trình nào giữ nó (`trial.clean`): lúc bản sao còn đứng, một đường dẫn trong
@@ -248,7 +253,9 @@ Những điều dễ sai khi sửa phần này:
   `tests/test_workflow.py` kiểm rằng file nào các test đọc cũng nằm trong danh sách đó. Thêm một chỗ ghi trong code thì
   thêm tên của nó vào `cut.POINTS`; tên nào không được cắt lần nào thì test báo đỏ.
 - Test cần tạo bản sao thật thì phải có quyền root và chỉ chạy khi đặt `CARAMOS_CONVERT_TRIAL=1`: `RealTests` trong
-  `tests/test_trial.py`. GitHub chạy phần này sau `make test`. **Đừng chạy trên máy mình:** lớp phủ sẽ nằm trên chính hệ
+  `tests/test_trial.py`, và `tests/test_trial_whole.py` chạy thử trọn vẹn trong một máy Mint nhỏ (`tests/small_mint.py`),
+  có một lần bằng chính các gói CaramOS vừa dựng. GitHub chạy phần này sau `make test`; máy của GitHub không gắn ổ được thì
+  test báo đỏ chứ không bỏ qua. **Đừng chạy trên máy mình:** lớp phủ sẽ nằm trên chính hệ
   thống đang dùng.
 - `make deb`: dựng trong container Ubuntu 24.04 và kiểm tra bằng lintian.
 

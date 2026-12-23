@@ -72,6 +72,7 @@ def note(command, **more):
             "mark": there("/run/caramos-convert/converted"),
             "locked": held("/var/lib/caramos-ota/lock"),
             "inhibited": any(name.startswith("inhibited") for name in os.listdir(base)),
+            "rehearsal": there("/var/cache/caramos-convert/rehearsal"),
             **more,
         }) + "\\n")
 

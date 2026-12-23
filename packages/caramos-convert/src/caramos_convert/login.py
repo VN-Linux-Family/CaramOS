@@ -68,8 +68,10 @@ class Login:
         self.session = session.Session(desktop=desktop, home=self.home, user=entry.pw_name, uid=entry.pw_uid, environ=environ,
                                        log=lambda _: None, old_defaults=old_defaults.OldDefaults(), root=root)
 
-    def places(self) -> list[str]:
-        return [str(place) for place in self.convert.places(self.session)]
+    def places(self, what: str = "convert") -> list[str]:
+        """Where the conversion, or the way back, writes in the home as it is now."""
+        named = self.convert if what == "convert" else self.restore
+        return [str(place) for place in named.places(self.session)]
 
     def convert_it(self) -> str:
         """Log in until the account is converted, or was given up. The words say what is wrong."""
@@ -152,7 +154,7 @@ def main(argv: list[str]) -> None:
     login = Login(entry, desktop, environment(entry, desktop, f"/run/user/{uid}"))
     try:
         # The places before anything changes: a login entry that the conversion takes away is one of them.
-        said = {"places": login.places()} if what == "convert" else {}
+        said = {"places": login.places(what)}
         said["why"] = login.convert_it() if what == "convert" else login.go_back()
     except Exception as error:  # noqa: BLE001 - whatever it is, this account could not be tried
         said = {"places": [], "why": f"{type(error).__name__}: {error}"}

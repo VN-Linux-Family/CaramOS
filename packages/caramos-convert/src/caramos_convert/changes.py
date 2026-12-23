@@ -37,6 +37,8 @@ WRITTEN_BY_PROGRAMS = tuple(re.compile(pattern) for pattern in (
     r"/var/(?:cache|log|backups|tmp)/", r"/var/lib/(?:apt|dpkg|ucf|systemd|pam|dbus|command-not-found|shells\.state)(?:/|$)",
     r"/var/lib/(?:PackageKit|app-info|swcatalog|snapd|update-notifier|ubuntu-release-upgrader)/",
     r"/var/lib/(?:mintsystem|linuxmint)/",
+    # Modules that dkms builds for each kernel, and builds anew.
+    r"/var/lib/dkms/",
     # What the conversion and caramos-ota keep.
     rf"/{STATE}/", r"/var/lib/caramos-ota/",
     # The menu of the boot, and what the kernel starts with.
@@ -86,7 +88,15 @@ class Change:
     def is_one(self) -> bool:
         """Whether something is different at all. The content is compared only here: that takes time, and most of what an
         install writes is allowed whatever it says."""
-        return self.kind != CHANGED or not _same(self.old, self.new)
+        if self.kind != CHANGED:
+            return True
+        try:
+            return not _same(self.old, self.new)
+        except (FileNotFoundError, NotADirectoryError):
+            if os.path.lexists(self.old):
+                raise
+            # The person's programs go on, and this one has gone from the computer itself meanwhile.
+            return False
 
 
 def read(layer: Layer, below: Path | None = None) -> Iterator[Change]:
@@ -129,18 +139,30 @@ def _folder(upper: Path, lower: Path | None, place: Path, wanted: Callable[[Path
             # A folder that was made anew, or came here from another place, hides the one of the computer.
             if here is not None and (_note(new, "opaque") in (b"y", b"x") or _note(new, "redirect")):
                 left = set(os.listdir(new))
-                for name in sorted(os.listdir(here)):
+                for name in _names(here):
                     if name not in left:
                         yield from _gone(here / name, path / name)
             yield from _folder(new, here, path, wanted)
 
 
 def _gone(old: Path, path: Path) -> Iterator[Change]:
-    folder = stat.S_ISDIR(old.lstat().st_mode)
+    before = _lstat(old)
+    # Gone from the computer too: nobody loses it by the conversion.
+    if before is None:
+        return
+    folder = stat.S_ISDIR(before.st_mode)
     yield Change(path, REMOVED, folder, old=old)
     if folder:
-        for name in sorted(os.listdir(old)):
+        for name in _names(old):
             yield from _gone(old / name, path / name)
+
+
+def _names(folder: Path) -> list[str]:
+    """Of a folder of the computer, which somebody can delete at this moment."""
+    try:
+        return sorted(os.listdir(folder))
+    except (FileNotFoundError, NotADirectoryError):
+        return []
 
 
 def _lstat(path: Path | None) -> os.stat_result | None:

@@ -975,6 +975,30 @@ class LooksTests(RestoreCase):
             with self.subTest(name=name):
                 self.assertEqual(text, (self.home / name).read_text(encoding="utf-8"))
 
+    def test_the_places_hold_all_that_a_restore_changes(self) -> None:
+        """places(): what the rehearsal of caramos-convert allows the way back to write in."""
+        def paths() -> dict[Path, tuple]:
+            return {path: (state.st_ino, state.st_mtime_ns) for path in self.home.rglob("*")
+                    if path.is_symlink() or not path.is_dir() for state in [path.lstat()]}
+
+        self.ibus_person()
+        self.home_file(".config/fcitx5/conf/unikey.conf", "InputMethod=VNI\n")
+        self.home_file("Documents/thesis.odt", "years")
+        self.home_file(".config/gtk-4.0/settings.ini", "[Settings]\n")
+        self.login()
+        written = self.looks_person()
+        self.ask_for_mints_look()
+        places, before = restore_module.places(self.session()), paths()
+        self.display_manager_login()
+        self.assert_done()
+        after = paths()
+        changed = {path for path in before.keys() | after.keys() if before.get(path) != after.get(path)}
+        self.assertLessEqual({self.home / name for name in (*written, ".config/fcitx5/conf/unikey.conf")}, changed)
+        for path in changed:
+            self.assertTrue(any(path == place or path.is_relative_to(place) for place in places), path)
+        for name in ("Documents/thesis.odt", ".config/gtk-4.0/settings.ini", ".config", ".config/systemd/user"):
+            self.assertFalse(any((self.home / name).is_relative_to(place) for place in places), name)
+
     def test_a_gtk_css_of_the_person_stays(self) -> None:
         self.ibus_person()
         self.home_file(".config/gtk-3.0/gtk.css", "* { color: red }\n")

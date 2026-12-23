@@ -8,9 +8,11 @@ a folder that hides the one below has a note. A real overlay is in test_trial.py
 from __future__ import annotations
 
 import os
+import shutil
 import stat
 import tempfile
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 
 from caramos_convert import changes
@@ -42,6 +44,9 @@ class LayerCase(unittest.TestCase):
         place = self.upper / path
         place.parent.mkdir(parents=True, exist_ok=True)
         os.mknod(place, stat.S_IFCHR | 0o600, 0)
+
+    def each(self) -> Iterator[changes.Change]:
+        return changes.read(Layer(Path("/"), self.lower, self.upper))
 
     def read(self, place: str = "/") -> list[changes.Change]:
         return list(changes.read(Layer(Path(place), self.lower, self.upper)))
@@ -84,6 +89,54 @@ class ReadTests(LayerCase):
         self.on_the_copy("home/a/panel/both", "old")
         os.setxattr(self.upper / "home/a/panel", "user.overlay.opaque", b"y")
         self.assertEqual({"/home/a/panel/old": REMOVED}, self.kinds())
+
+    def test_a_folder_that_came_from_another_place(self) -> None:
+        """Renamed in the copy: the kernel notes only where its content is, and nothing of the old one is seen."""
+        self.on_the_computer("home/a/panel/old")
+        (self.upper / "home/a/panel").mkdir(parents=True)
+        os.setxattr(self.upper / "home/a/panel", "user.overlay.redirect", b"/home/a/other")
+        self.assertEqual({"/home/a/panel/old": REMOVED}, self.kinds())
+
+    def test_gone_from_the_computer_meanwhile(self) -> None:
+        """The person's programs go on: a file that they delete between two looks is lost by nobody's conversion."""
+        for name in ("a/one", "b/two", "c/x/three", "d/four", "e/1", "e/2"):
+            self.on_the_computer(f"home/{name}")
+        self.on_the_copy("home/a/one")
+        self.gone("home/b")
+        self.gone("home/c")
+        self.gone("home/e")
+        self.on_the_copy("home/d/five")
+        os.setxattr(self.upper / "home/d", "user.overlay.opaque", b"y")
+        found = {}
+        for change in self.each():
+            if str(change.path) == "/home/a/one":
+                (self.lower / "home/a/one").unlink()
+            if str(change.path) == "/home/b":
+                (self.lower / "home/b/two").unlink()
+                shutil.rmtree(self.lower / "home/c/x")
+                (self.lower / "home/d/four").unlink()
+            if str(change.path) == "/home/e/1":
+                (self.lower / "home/e/2").unlink()
+            if change.is_one():
+                found[str(change.path)] = change.kind
+        self.assertEqual({"/home/b": REMOVED, "/home/c": REMOVED, "/home/d/five": ADDED, "/home/e": REMOVED, "/home/e/1": REMOVED},
+                         found)
+
+    def test_a_folder_is_deleted_while_it_is_read(self) -> None:
+        self.on_the_computer("home/b/two")
+        self.gone("home/b")
+        found = []
+        for change in self.each():
+            found.append(str(change.path))
+            shutil.rmtree(self.lower / "home/b")
+        self.assertEqual(["/home/b"], found)
+
+    def test_a_file_that_the_copy_lacks_is_an_error(self) -> None:
+        self.on_the_computer("etc/a")
+        self.on_the_copy("etc/a")
+        [change] = self.read()
+        (self.upper / "etc/a").unlink()
+        self.assertRaises(FileNotFoundError, change.is_one)
 
     def test_a_file_in_the_place_of_a_folder(self) -> None:
         self.on_the_computer("etc/x/y")
@@ -177,6 +230,11 @@ class SystemTests(LayerCase):
         self.on_the_copy("etc/cron.d/new")
         self.assertEqual(["/etc/mine.conf", "/opt/tool/data", "/usr/local/bin/mine"], self.not_allowed())
 
+    def test_a_folder_in_the_place_of_a_file(self) -> None:
+        self.on_the_computer("etc/mine")
+        self.on_the_copy("etc/mine/new")
+        self.assertEqual(["/etc/mine"], self.not_allowed())
+
     def test_what_belongs_to_a_package(self) -> None:
         self.on_the_computer("usr/bin/vim.basic")
         self.gone("usr/bin/vim.basic")
@@ -219,7 +277,7 @@ class SystemTests(LayerCase):
         for name in ("etc/ld.so.cache", "etc/passwd", "etc/passwd-", "boot/initrd.img-6.8.0-51-generic", "boot/grub/grub.cfg",
                      "usr/share/icons/Mint-Y/icon-theme.cache", "var/log/dpkg.log", "var/cache/ldconfig/aux-cache",
                      "etc/systemd/system/multi-user.target.wants/a.service", "etc/dconf/db/local",
-                     "usr/lib/python3/dist-packages/a/__pycache__/b.pyc"):
+                     "var/lib/dkms/nvidia/580/6.8.0/x86_64/log/make.log", "usr/lib/python3/dist-packages/a/__pycache__/b.pyc"):
             self.on_the_computer(name)
             self.on_the_copy(name)
         self.assertEqual([], self.not_allowed())

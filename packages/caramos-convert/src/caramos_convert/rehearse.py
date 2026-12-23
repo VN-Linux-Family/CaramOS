@@ -19,7 +19,8 @@ What it has found is one line each, and the first word says what it is about (te
     way-back NAME WORDS     its way back to Linux Mint's look does not work
     place NAME PATH         something of the person would be touched
     system PATH             a file that belongs to no package would be lost
-    room                    the disk was full before the end
+    room                    the disk was full before the end, or nearly
+    changed                 the computer was never the same before and after (engine.py)
     copy WORDS              there is no copy: nothing could be tried, so nothing begins
 """
 
@@ -27,10 +28,12 @@ from __future__ import annotations
 
 import contextlib
 import errno
+import hashlib
 import json
 import logging
 import os
 import select
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -40,10 +43,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, TYPE_CHECKING
 
-from . import accounts, changes, cut, finish, install, login, mint_upgrade, support, trial
+from . import accounts, changes, cut, finish, homes, install, login, mint_upgrade, support, trial
 from .finish import result
 from .mint_upgrade import MintUpgrade
-from .view import View, ViewError, without_credentials
+from .view import View, ViewError, _source_files, without_credentials
 
 if TYPE_CHECKING:
     from .engine import Found
@@ -73,7 +76,11 @@ LINES = 20
 LOGGED = 200
 # The lists and databases that apt, dpkg and the triggers write anew in the copy.
 STATE_BYTES = 200 * 1024 * 1024
-# Where the parts end on a bar of 100. Measured times are in the report of Task 14; the packages take nearly all of it.
+# The person's programs write on the same disk meanwhile. With less free than this the rehearsal ends, and gives back what it
+# took. The look before the yes asks for more (checks.SPARE).
+LEAST_FREE = 500 * 1024 * 1024
+# Where the parts end on a bar of 100: estimates, until Task 11 has measured them on machines. The packages take nearly all
+# of it.
 COPY_STANDS, PACKAGES_THERE, JUDGED = 2, 80, 84
 
 Tell = Callable[..., None]
@@ -82,18 +89,24 @@ Tell = Callable[..., None]
 # -- in the engine -----------------------------------------------------------------------------------------------------
 def run(view: View, found: Found, *, say: Callable[[int, int], None]) -> dict | None:
     """None when all is well: the real conversion can begin. Else the result for the person, and nothing has changed.
-    `say` gets how much is done of how much, at least twice a second; an exception from it ends the rehearsal."""
-    while True:
-        before = _dpkg_status(view.root)
-        started = time.monotonic()
-        lines = _once(view, found, say)
-        log.info("the rehearsal took %.0f seconds: %s", time.monotonic() - started, "; ".join(lines) or "all is well")
-        if not lines:
-            return None
-        if _dpkg_status(view.root) == before:
-            return result(CODE, "\n".join(lines))
-        # What lies under an overlay must not change, and somebody has installed something meanwhile.
-        log.warning("the packages of the computer changed meanwhile, once more")
+    `say` gets how much is done of how much, at least twice a second; an exception from it ends the rehearsal. The answer
+    counts only while state() stays the same, and the engine asks for that."""
+    started = time.monotonic()
+    lines = _once(view, found, say)
+    log.info("the rehearsal took %.0f seconds: %s", time.monotonic() - started, "; ".join(lines) or "all is well")
+    return result(CODE, "\n".join(lines)) if lines else None
+
+
+def state(root: Path) -> tuple:
+    """What a rehearsal depends on and somebody else can change: the packages, the accounts and the package sources. What
+    lies under an overlay must not change either, so with another state neither a good end nor a bad one says anything."""
+    status = (root / "var/lib/dpkg/status").stat()
+    texts = {}
+    for path in (root / "etc/passwd", root / "etc/apt/sources.list", *_source_files(root / "etc/apt/sources.list.d")):
+        with contextlib.suppress(FileNotFoundError):
+            texts[str(path)] = hashlib.sha256(path.read_bytes()).hexdigest()
+    # dpkg writes this one anew for each package, also when the same version comes once more: its content would hide that.
+    return status.st_mtime_ns, status.st_ino, texts
 
 
 def clean(root: Path) -> bool:
@@ -111,11 +124,6 @@ def room(view: View, simulation: Simulation) -> int:
     kib = sum(int(size) for name in names if (size := known.get(name, {}).get("Installed-Size", "")).isdigit())
     initrds = sum(path.stat().st_size for path in (view.root / "boot").glob("initrd.img-*") if not path.is_symlink())
     return kib * 1024 + initrds + STATE_BYTES
-
-
-def _dpkg_status(root: Path) -> tuple[int, int]:
-    state = (root / "var/lib/dpkg/status").stat()
-    return state.st_mtime_ns, state.st_ino
 
 
 def _once(view: View, found: Found, say: Callable[[int, int], None]) -> list[str]:
@@ -153,6 +161,9 @@ def _listen(spec: dict, root: Path, say: Callable[[int, int], None]) -> list[str
                     last = time.monotonic()
                 elif time.monotonic() - last > SILENT_SECONDS:
                     return [f"step nothing has happened for {SILENT_SECONDS // 60} minutes"]
+                if _free(root) < LEAST_FREE:
+                    log.error("the copy fills the disk: less than %s MiB are free", LEAST_FREE >> 20)
+                    return ["room"]
                 if "log" in message:
                     log.info("rehearsal: %s", message["log"])
                 if "found" in message:
@@ -173,6 +184,11 @@ def _listen(spec: dict, root: Path, say: Callable[[int, int], None]) -> list[str
     return [f"copy {said[-1] if said else process.returncode}"]
 
 
+def _free(root: Path) -> int:
+    """The bytes that everybody has left where the copy lies."""
+    return shutil.disk_usage((root / trial.FOLDER).parent).free
+
+
 def _messages(pipe: IO[bytes]) -> Iterator[dict]:
     """What comes, one line of JSON each, and an empty one when nothing has come for a moment."""
     rest = b""
@@ -191,23 +207,18 @@ def _messages(pipe: IO[bytes]) -> Iterator[dict]:
 # -- around the copy ---------------------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Person:
-    """An account that the conversion converts, and the real path of its home."""
+    """An account that the conversion converts, the real path of its home, and the path that /etc/passwd has."""
 
     uid: int
     name: str
     home: Path
+    written: str
 
 
 def people(root: Path) -> list[Person]:
     """Those of accounts.json, in the order of their numbers."""
-    names = accounts._people(root)
-    homes: dict[int, str] = {}
-    for line in (root / "etc/passwd").read_bytes().decode("utf-8", "surrogateescape").split("\n"):
-        fields = line.split(":")
-        if len(fields) >= 7 and fields[2].isdigit() and names.get(int(fields[2])) == fields[0]:
-            homes.setdefault(int(fields[2]), fields[5])
-    return [Person(uid, name, Path("/") / os.path.relpath(os.path.realpath(root / homes[uid].lstrip("/")), root))
-            for uid, name in sorted(names.items())]
+    return [Person(uid, name, Path("/") / os.path.relpath(os.path.realpath(root / home.lstrip("/")), root), home)
+            for uid, (name, home, _) in sorted(accounts.people_at_home(root).items())]
 
 
 def main(what: str) -> None:
@@ -284,17 +295,36 @@ def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell) -> list[st
     tell(done=PACKAGES_THERE)
     before, after = computer.versions(), converted.versions()
     came = [name for name in {*before, *after} if before.get(name) != after.get(name)]
-    homes = [person.home for person in everybody]
-    of_the_system = (change for change in copy.changes() if not any(change.path.is_relative_to(home) for home in homes))
     known = changes.owners(copy.real, copy.root, came)
-    lost, counted = changes.of_the_system(of_the_system, known, [*said["moves"], f"/{trial.POLICY}"])
+    moved = [*said["moves"], f"/{trial.POLICY}"]
+    lost, counted = _of_the_system(copy, everybody, known, moved)
     log.info("the system: %s; packages: %s", _numbers(counted), len(came))
-    found += [f"system {path}" for path in lost[:LINES]]
+    found += lost
     tell(done=JUDGED)
+    places: dict[int, list[str]] = {}
     for number, person in enumerate(everybody):
-        found += _account(copy, spec["edition"], person)
+        lines, places[person.uid] = _account(copy, spec["edition"], person)
+        found += lines
         tell(done=JUDGED + (100 - JUDGED) * (number + 1) // len(everybody))
-    return found
+    # Once more, all of it: a login can reach whatever its account may write, such as a folder that the family shares or
+    # the home of somebody who was looked at already, and so can the way back.
+    found += _of_the_system(copy, everybody, known, moved)[0]
+    for person in everybody:
+        found += _of_the_home(copy, person, places[person.uid])[0]
+    return list(dict.fromkeys(found))
+
+
+def _of_the_system(copy: Copy, everybody: list[Person], known: changes.Owners, moved: list[str]) -> tuple[list[str], dict[str, int]]:
+    """What is lost outside of all homes, and how much has changed."""
+    outside = (change for change in copy.changes() if not any(change.path.is_relative_to(person.home) for person in everybody))
+    lost, counted = changes.of_the_system(outside, known, moved)
+    return [f"system {path}" for path in lost[:LINES]], counted
+
+
+def _of_the_home(copy: Copy, person: Person, places: list[str]) -> tuple[list[str], list[changes.Change]]:
+    """What has changed there outside of the places that the runner names, and all that has changed."""
+    touched = [change for change in copy.changes(person.home) if change.path.is_relative_to(person.home)]
+    return [f"place {person.name} {path}" for path in changes.of_a_home(touched, places)[:LINES]], touched
 
 
 def _packages(copy: Copy, spec: dict, tell: Tell) -> dict:
@@ -314,8 +344,9 @@ def _packages(copy: Copy, spec: dict, tell: Tell) -> dict:
     return {"code": "ended", "detail": f"the install in the copy ended with {process.returncode}", "moves": []}
 
 
-def _account(copy: Copy, edition: str, person: Person) -> list[str]:
-    """One account in the copy, from its first login on CaramOS back to Linux Mint's look."""
+def _account(copy: Copy, edition: str, person: Person) -> tuple[list[str], list[str]]:
+    """One account in the copy, from its first login on CaramOS back to Linux Mint's look: what speaks against it, and the
+    places in its home that the runner has named for both."""
     closed = why_closed(copy, person)
     if closed:
         # Its owner is told before the yes (homes.py), and the runner asks everything once more at the login.
@@ -324,14 +355,16 @@ def _account(copy: Copy, edition: str, person: Person) -> list[str]:
     else:
         said = _login(copy, "convert", person, edition)
     found = [f"account {person.name} {said['why']}"] if said["why"] else []
-    touched = [change for change in copy.changes(person.home) if change.path.is_relative_to(person.home)]
-    foreign = changes.of_a_home(touched, said["places"])
+    places = said["places"]
+    # Before the way back, which could put right what the conversion has done.
+    foreign, touched = _of_the_home(copy, person, places)
     log.info("the account %s: %s", person.name, _numbers(_count(touched)))
-    found += [f"place {person.name} {path}" for path in foreign[:LINES]]
+    found += foreign
     if not closed and not found:
-        back = _login(copy, "back", person, edition)["why"]
-        found += [f"way-back {person.name} {back}"] if back else []
-    return found
+        back = _login(copy, "back", person, edition)
+        places = [*places, *back["places"]]
+        found += [f"way-back {person.name} {back['why']}"] if back["why"] else []
+    return found, places
 
 
 def _login(copy: Copy, what: str, person: Person, edition: str) -> dict:
@@ -350,22 +383,11 @@ def _login(copy: Copy, what: str, person: Person, edition: str) -> dict:
 
 
 def why_closed(copy: Copy, person: Person) -> str:
-    """Why nobody but its owner can look into a home now, or empty. An encrypted one is closed until they log in."""
+    """Why this account cannot be tried now, or empty. An encrypted home is closed until its owner logs in."""
     if not copy.reaches(person.home):
         return "the home is on a drive that the copy does not have"
-    home = copy.root / person.home.relative_to("/")
-    try:
-        names = os.listdir(home)
-        if "Access-Your-Private-Data.desktop" in names or ".ecryptfs" in names and ".Private" in names:
-            return "the home is encrypted, and its owner is not logged in"
-        for name in names:
-            if (home / name).is_file():
-                with open(home / name, "rb") as file:
-                    file.read(1)
-                break
-    except OSError as error:
-        if error.errno in (errno.ENOKEY, errno.EACCES, errno.EPERM):
-            return f"nobody but its owner can read the home: {error.strerror}"
+    if homes.closed(copy.real, person.name, person.written):
+        return "nobody but its owner, logged in, can read the home"
     return ""
 
 

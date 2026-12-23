@@ -173,7 +173,7 @@ class CodeTests(unittest.TestCase):
         self.assertIn("Còn 6 điều nữa", texts.result("vi", "rehearsal", many)[1])
         self.assertEqual(texts.result_details("rehearsal", many), many)
         for lang in texts.LANGUAGES:
-            for kind in ("package", "account", "way-back", "place", "system", "copy", "room", "step"):
+            for kind in ("package", "account", "way-back", "place", "system", "copy", "room", "changed", "step"):
                 self.assertNotIn("{", texts.rehearsal(lang, f"{kind} a b c"))
         self.assertEqual(set(texts.REHEARSAL["vi"]), set(texts.REHEARSAL["en"]))
 

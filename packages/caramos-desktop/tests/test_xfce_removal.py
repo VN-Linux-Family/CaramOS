@@ -447,8 +447,7 @@ class OpenSessionTests(RemovalCase):
         argv, settings = self.started_with()
         self.assertEqual(argv[:5], ["--user", "--quiet", "--collect", "--no-block",
                                     "--unit=caramos-xfce-after-removal"])
-        self.assertEqual(argv[-1], "true")
-        for wanted in ("RemainAfterExit=yes", "Before=dbus.service", "ExecStop=-sh -c ${CARAMOS_PROGRAM}"):
+        for wanted in ("Before=dbus.service", "ExecStopPost=-sh -c ${CARAMOS_PROGRAM}"):
             self.assertIn(wanted, argv)
         environment = self.started.with_name("systemd-run.env").read_text(encoding="utf-8")
         self.assertIn(f"DBUS_SESSION_BUS_ADDRESS=unix:path={self.root.base}/run/user/1001/bus", environment)
@@ -465,11 +464,56 @@ class OpenSessionTests(RemovalCase):
             "xsettings.xml": THEMES.sub("", LAYER_SETTINGS),
             "xsettings.xml.caramos-removed": LAYER_SETTINGS})
 
+    def test_the_unit_waits_for_the_session_not_for_systemd(self) -> None:
+        """Seen on a real machine (qa-runs/phase-4b-rest.md, F2): GeoClue's agent outlives the logout, systemd --user and
+        xfconfd with it, and a unit that waited for the end of systemd --user never ran before the next login."""
+        self.new_look()
+        self.bus(1001)
+        self.purge()
+        argv, _ = self.started_with()
+        self.assertNotIn("RemainAfterExit=yes", argv)
+        asked = self.tmp / "pgrep.log"
+        self.stub("pgrep", f'echo "$*" >> {asked}\n[ "$(wc -l < {asked})" -lt 3 ]\n')
+        self.stub("sleep", "exit 0\n")
+        waited = subprocess.run(argv[argv.index("sh"):], check=False, capture_output=True, timeout=60,
+                                env={"PATH": f"{self.bin}:{os.environ['PATH']}"})
+        self.assertEqual((waited.returncode, waited.stdout + waited.stderr), (0, b""))
+        self.assertEqual(asked.read_text(encoding="utf-8").splitlines(), ["-u 1001 -x xfce4-session"] * 3)
+
+    def test_the_xfconfd_of_the_session_ends_first(self) -> None:
+        """What it still has to write is set aside with the rest, and one that has read the files of before goes as well,
+        also when nothing of the account is set aside any more. Installed again: the files stay, xfconfd ends."""
+        home = self.new_look()
+        panel = home / CHANNELS / "xfce4-panel.xml"
+        self.bus(1001)
+        self.purge()
+        _, settings = self.started_with()
+        written = self.tmp / "in-memory.xml"
+        written.write_text(LOOK_PANEL + "<!-- written at the end -->\n", encoding="utf-8")
+        log = self.tmp / "pkill.log"
+        self.stub("pkill", f'echo "$*" >> {log}\n[ "$1" != -TERM ] || cp {written} {panel}\n')
+        self.stub("pgrep", "exit 1\n")
+        uid = os.getuid()
+        self.assertEqual(self.stop(settings), 10)
+        self.assertFalse(panel.exists())
+        self.assertEqual(panel.with_name("xfce4-panel.xml.caramos-removed.1").read_text(encoding="utf-8"),
+                         written.read_text(encoding="utf-8"))
+        self.assertEqual(log.read_text(encoding="utf-8").splitlines(),
+                         [f"-TERM -u {uid} -x xfconfd", f"-KILL -u {uid} -x xfconfd"])
+        log.unlink()
+        self.root.install(self.deb)
+        self.assertEqual(self.stop(settings), 0)
+        self.assertEqual(panel.read_text(encoding="utf-8"), written.read_text(encoding="utf-8"))
+        self.assertEqual(log.read_text(encoding="utf-8").splitlines(), [f"-TERM -u {uid} -x xfconfd"])
+
     def stop(self, settings: dict[str, str]) -> int:
-        """The unit's ExecStop, with what systemd-run was given and nothing else."""
+        """The unit's ExecStopPost, with what systemd-run was given and nothing else. pkill never reaches the desktop of
+        who runs the tests."""
+        if not (self.bin / "pkill").exists():
+            self.stub("pkill", "exit 1\n")
         return subprocess.run(["sh", "-c", settings["CARAMOS_PROGRAM"]], check=False,
-                              env={"PATH": os.environ["PATH"], **{k: v for k, v in settings.items()
-                                                                  if k != "CARAMOS_PROGRAM"}}).returncode
+                              env={"PATH": f"{self.bin}:{os.environ['PATH']}", **{
+                                  k: v for k, v in settings.items() if k != "CARAMOS_PROGRAM"}}).returncode
 
     def test_installed_again_in_the_open_session(self) -> None:
         """The packages are back before the logout: the session's files are the look's again, and stay."""

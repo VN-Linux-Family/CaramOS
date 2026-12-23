@@ -111,7 +111,8 @@ class SetAsideCase(unittest.TestCase):
         self.active = self.config / "caramos/look/active.json"
         self.active.write_text('{"modules": {}, "variant": "dark"}\n', encoding="utf-8")
         self.xfce = vendored("xfce")
-        for name, value in (("HOME", self.home), ("PLUGINS", self.plugins), ("APPS", self.apps), ("MINT_XDG", str(mint))):
+        for name, value in (("HOME", self.home), ("PLUGINS", self.plugins), ("APPS", self.apps), ("MINT_XDG", str(mint)),
+                            ("CARAMOS_XDG", (str(self.tmp / "none"), str(self.system)))):
             patch = mock.patch.object(self.xfce, name, value, create=True)
             patch.start()
             self.addCleanup(patch.stop)
@@ -318,6 +319,159 @@ class BarsTests(SetAsideCase):
         self.active.unlink()
         self.assertIsNone(self.reason())
         self.assertTrue((self.config / CHANNELS / "xfce4-panel.xml.caramos-removed").exists())
+
+
+class PutBackTests(SetAsideCase):
+    """The packages are there again: at the next login the files of the purge get their names back before xfconfd and the
+    panel start. Built again in the session instead, the bars came without the Control Center, or with Mint's plugins
+    under CaramOS's numbers (qa-runs/phase-4b-rest.md, F3)."""
+
+    SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
+
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="caramos-look-a"/>
+    <property name="IconThemeName" type="string" value="Tela-circle-dark"/>
+  </property>
+  <property name="Gtk" type="empty">
+    <property name="CursorThemeName" type="string" value="Bibata-Modern-Classic"/>
+    <property name="FontName" type="string" value="Noto Sans 12"/>
+  </property>
+</channel>
+"""
+    LOOK = DEFAULT_PANEL.replace("whiskermenu", "caramos-launcher")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.asked: list[list[str]] = []
+        self.xfconfd_answers: list[int] = []
+        patch = mock.patch.object(self.xfce.subprocess, "run", self.run_program)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def run_program(self, args: list[str], **_options: object) -> mock.Mock:
+        self.asked.append(args)
+        return mock.Mock(returncode=self.xfconfd_answers.pop(0) if args[0] == "pgrep" and self.xfconfd_answers else 1)
+
+    def purged(self) -> None:
+        """The three files, as 50-accounts.postrm leaves them."""
+        self.set_aside()
+        settings = self.config / CHANNELS / "xsettings.xml"
+        settings.with_name("xsettings.xml.caramos-removed").write_text(self.SETTINGS, encoding="utf-8")
+        settings.write_text("".join(line for line in self.SETTINGS.splitlines(keepends=True) if "ThemeName" not in line),
+                            encoding="utf-8")
+        css = self.config / "gtk-3.0/gtk.css.caramos-removed"
+        css.parent.mkdir(exist_ok=True)
+        css.write_text("/* the look's */\n", encoding="utf-8")
+
+    def text(self, name: str) -> str:
+        return (self.config / name).read_text(encoding="utf-8")
+
+    def names(self) -> list[str]:
+        return sorted(str(path.relative_to(self.config)) for path in self.config.rglob("*.caramos-*"))
+
+    def test_the_account_is_as_before_the_purge(self) -> None:
+        for login_between in (False, True):
+            with self.subTest(login_between=login_between):
+                self.purged()
+                if login_between:
+                    self.mint_login()
+                self.assertTrue(self.xfce.put_back_set_aside())
+                self.assertEqual(self.text(f"{CHANNELS}/xfce4-panel.xml"), self.LOOK)
+                self.assertEqual(self.text(f"{CHANNELS}/xsettings.xml"), self.SETTINGS)
+                self.assertEqual(self.text("gtk-3.0/gtk.css"), "/* the look's */\n")
+                self.assertEqual(self.names(), [f"{CHANNELS}/xsettings.xml.caramos-removed"])
+                # Nothing is left to build in the session, and nothing says that the bars were broken.
+                (self.plugins / "caramos-launcher.desktop").write_text("[Xfce Panel]\n", encoding="utf-8")
+                self.assertIsNone(self.reason())
+                self.assertFalse(self.xfce.put_back_set_aside())
+                (self.config / "gtk-3.0/gtk.css").unlink()
+
+    def test_the_newest_copy(self) -> None:
+        """The purge set one aside at once and another at the logout."""
+        self.purged()
+        time.sleep(0.02)
+        self.panel(self.LOOK + "<!-- at the logout -->\n")
+        file = self.config / CHANNELS / "xfce4-panel.xml"
+        file.rename(file.with_name("xfce4-panel.xml.caramos-removed.1"))
+        self.assertTrue(self.xfce.put_back_set_aside())
+        self.assertEqual(self.text(f"{CHANNELS}/xfce4-panel.xml"), self.LOOK + "<!-- at the logout -->\n")
+        self.assertFalse(self.xfce.put_back_set_aside())  # the one before stays where it is
+
+    def test_what_a_person_has_picked_since_stays(self) -> None:
+        self.purged()
+        settings = self.config / CHANNELS / "xsettings.xml"
+        # As xfconfd writes it on Mint: its own defaults without a value, and the icons somebody picked.
+        settings.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="empty"/>
+    <property name="IconThemeName" type="string" value="Papirus"/>
+  </property>
+  <property name="Gtk" type="empty"/>
+</channel>
+""", encoding="utf-8")
+        (self.config / "gtk-3.0/gtk.css").write_text("/* mine */\n", encoding="utf-8")
+        self.assertTrue(self.xfce.put_back_set_aside())
+        self.assertEqual(self.text(f"{CHANNELS}/xsettings.xml"), """<?xml version="1.0" encoding="UTF-8"?>
+
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="caramos-look-a"/>
+    <property name="IconThemeName" type="string" value="Papirus"/>
+  </property>
+  <property name="Gtk" type="empty">
+    <property name="CursorThemeName" type="string" value="Bibata-Modern-Classic"/>
+  </property>
+</channel>
+""")
+        self.assertEqual(self.text("gtk-3.0/gtk.css"), "/* mine */\n")
+
+    def test_bars_that_somebody_changed_stay(self) -> None:
+        self.purged()
+        self.mint_login(('<property name="size" type="empty"/>', '<property name="size" type="uint" value="40"/>'))
+        before = {path: path.read_bytes() for path in self.config.rglob("*") if path.is_file()}
+        self.assertFalse(self.xfce.put_back_set_aside())
+        self.assertEqual(before, {path: path.read_bytes() for path in self.config.rglob("*") if path.is_file()})
+
+    def test_an_xfconfd_that_outlived_the_logout_ends_first(self) -> None:
+        self.purged()
+        self.xfconfd_answers = [0, 0, 1]
+        with mock.patch.object(self.xfce.time, "sleep") as sleep:
+            self.assertTrue(self.xfce.put_back_set_aside())
+        who = ["-u", str(os.getuid()), "-x", "xfconfd"]
+        self.assertEqual(self.asked, [["pkill", *who], *([["pgrep", *who]] * 3)])
+        self.assertEqual(sleep.call_count, 2)
+
+    def test_only_when_caramos_is_back(self) -> None:
+        """Somebody purged caramos-settings-xfce and kept caramos-ota: Mint's bars stay, and no login builds CaramOS's
+        again with "Thanh tác vụ bị hỏng" (F1)."""
+        self.purged()
+        self.mint_login()
+        ours = self.system / CHANNELS / "xfce4-panel.xml"
+        ours.rename(ours.with_suffix(".away"))
+        with mock.patch.dict(os.environ, {"XDG_CONFIG_DIRS": self.xfce.MINT_XDG}):
+            self.assertIsNone(self.reason())
+            self.assertFalse(self.xfce.put_back_set_aside())
+        self.assertEqual(self.asked, [])
+
+    def test_the_login_step_does_it_first(self) -> None:
+        """engine.refresh, which 97caramos-look-refresh runs before the desktop after the packages came."""
+        self.purged()
+        engine = vendored("engine")
+        import apply
+        with mock.patch.dict("sys.modules", {"xfce": self.xfce}), \
+                mock.patch.object(engine, "desktop", return_value="xfce"), \
+                mock.patch.object(engine, "ACTIVE", self.tmp / "no-look"), \
+                mock.patch.object(engine, "extension_files"), \
+                mock.patch.multiple(apply, refresh_copies=lambda: [], drop_mac_app_tiles=mock.DEFAULT,
+                                    mac_solid_tray=mock.DEFAULT, round_app_icons=mock.DEFAULT,
+                                    STATE=self.tmp / "state", REFRESHED=self.tmp / "state/refreshed"):
+            engine.refresh()
+        self.assertEqual(self.text(f"{CHANNELS}/xfce4-panel.xml"), self.LOOK)
+        self.assertIn("interest-noawait /usr/share/caramos/xfce\n",
+                      (Path(__file__).parents[1] / "debian/triggers").read_text(encoding="utf-8"))
 
 
 class LoginTests(SetAsideCase):

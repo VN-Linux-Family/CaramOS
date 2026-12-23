@@ -20,16 +20,29 @@
 #
 # An open session keeps its panel, theme and menus until it ends: xfconfd holds the account's settings in memory and
 # writes them again when they change, at the latest when it ends. So an account with an open session also gets the same
-# work once more when its systemd --user ends, after its D-Bus (Before=dbus.service), at the logout or the restart. It
-# is a unit without a process of its own, and nothing of it is a file. When this package is there again by then, the
-# account's files are in use again and it does nothing.
+# work once more when that session ends: a unit of its systemd --user waits for the end of xfce4-session, and nothing of
+# it is a file. It cannot wait for the end of systemd --user instead: any program that outlives a logout (GeoClue's
+# agent, Mint's printer applet) keeps that, and with it xfconfd, which then gave the next login CaramOS's bars from its
+# memory. So the unit ends xfconfd first; the next login starts another one, which reads the files. At a restart
+# systemd --user stops the unit, after its D-Bus (Before=dbus.service): the same work. When this package is there again by
+# then, the account's files are in use again and stay.
 if [ "$1" = purge ]; then
     program=$(cat <<'PROGRAM'
 mark='/* caramos-look-preview */'
 status() {
     dpkg-query "--admindir=$CARAMOS_DPKG" -W -f '${db:Status-Status}' "$1" 2> /dev/null
 }
+# Ends the xfconfd of the account, whose session is over. TERM: it writes first what it has not written yet.
+xfconfd() {
+    n=50
+    pkill "-$1" -u "$(id -u)" -x xfconfd || return 0
+    while [ "$n" -gt 0 ] && pgrep -u "$(id -u)" -x xfconfd > /dev/null; do
+        sleep 0.1
+        n=$((n - 1))
+    done
+}
 if [ "$CARAMOS_WHEN" = later ]; then
+    xfconfd TERM
     case $(status caramos-settings-xfce) in
         '' | not-installed) ;;
         *) exit 0 ;;
@@ -121,6 +134,8 @@ case $(status caramos-settings-cinnamon) in
         done
         ;;
 esac
+# One that a program of the old session started meanwhile has read the files of before.
+[ "$CARAMOS_WHEN" != later ] || xfconfd KILL
 [ -z "$failed" ] || exit 11
 [ -z "$moved" ] || exit 10
 PROGRAM
@@ -171,8 +186,8 @@ PROGRAM
                 --unit="$unit" --setenv="CARAMOS_PROGRAM=$program" \
                 --setenv="CARAMOS_XFCONF=$xfconf" --setenv="CARAMOS_CONFIG=$config" \
                 --setenv="CARAMOS_DPKG=$DPKG_ADMINDIR" --setenv=CARAMOS_WHEN=later \
-                -p RemainAfterExit=yes -p Before=dbus.service -p 'ExecStop=-sh -c ${CARAMOS_PROGRAM}' \
-                true < /dev/null > /dev/null 2>&1 ||
+                -p Before=dbus.service -p 'ExecStopPost=-sh -c ${CARAMOS_PROGRAM}' \
+                sh -c "while pgrep -u $uid -x xfce4-session > /dev/null; do sleep 1; done" < /dev/null > /dev/null 2>&1 ||
                 caramos_log "xfce: $name is logged in, and nothing could be set up to do the same again when that session ends"
         fi
     done || true

@@ -5320,6 +5320,12 @@ def refresh():
     copies and the stylesheets again, from the code installed now, so fixes reach looks applied before. Changes no
     setting and talks to no running desktop. Prints what it had to drop."""
     import apply
+    if desktop() == "xfce":
+        import xfce
+        try:
+            xfce.put_back_set_aside()
+        except (OSError, ValueError) as e:
+            print(f"the bars set aside at the removal stay there: {e!r}", file=sys.stderr)
     try:
         lost = apply.refresh_copies()
         extension_files()

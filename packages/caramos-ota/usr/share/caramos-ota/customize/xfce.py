@@ -1495,6 +1495,40 @@ def screen_width():
     return int(pick) if pick else None
 
 
+# The picture of a bar's strip (engine.xfce_strips, wallimg.strip): full<the screen's width when it was made>-<name>.
+STRIP_PICTURE = re.compile(r"full(?P<width>[0-9]+)-strip-[^/]+\.png")
+
+
+def strips_to_screen(values=None):
+    """A bar's strip is a picture as wide as the screen was when the look was put on (engine.xfce_strip_panels). When
+    the screen has another width now (screen_width(), as the engine asks it), the picture is made again at that
+    width and the bar gets it; the panel shows it at once. values: xml_channel("xfce4-panel") instead of asking
+    xfconfd. xrandr is asked only when a bar has such a picture. -> the numbers of the bars that got a new one."""
+    read = values.get if values is not None else (lambda prop: get(PANEL, prop))
+    found = {}
+    for n in read("/panels") or []:
+        at = f"/panels/panel-{n}"
+        image = read(f"{at}/background-image") if str(n).isdigit() else None
+        if str(read(f"{at}/background-style")) == "2" and image:
+            m = STRIP_PICTURE.fullmatch(pathlib.Path(image).name)
+            if m:
+                found[int(n)] = (image, int(m["width"]))
+    width = screen_width() if found else None
+    changed = []
+    for n, (image, made) in found.items() if width else ():
+        if made == width:
+            continue
+        import wallimg
+        new = wallimg.restretch(image, width)
+        if new:
+            try:
+                put(PANEL, f"/panels/panel-{n}/background-image", "string", str(new))
+            except OSError:
+                continue
+            changed.append(n)
+    return changed
+
+
 def live():
     """False while a look is set before the desktop starts (apply.LIVE, engine.first_login): xfce4-panel is not up
     yet and reads its settings when the session starts it."""

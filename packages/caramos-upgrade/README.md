@@ -36,8 +36,9 @@ Thêm `--even-metered` để vẫn tải khi mạng tính tiền theo dung lư�
    này thì có, mà một gói nguồn tải lên là lên hết.
 6. Không tách ra một thư viện thứ ba: lúc này nó sẽ phải sửa mọi file của `caramos-convert`, ngay trước bản 1.7.0.
 7. Cần khác đi ở đâu thì viết ở `caramos_upgrade`: lớp `UpgradeView` kế thừa `View`, `checks.py` gọi lại từng phép kiểm.
-8. `caramos-convert` chỉ sửa một file, `view.py`: tách phần đọc kết quả của apt thành hàm `_changes`, và cho
-   `_without_ours` nhận thêm cách chọn. Gói đó chạy vẫn như cũ.
+8. Trong `caramos-convert`, ba file `view.py`, `rehearse.py` và `trial.py` được mở ra cho gói này dùng: vài hàm nhận thêm
+   tên thư mục hay chương trình. Cách chạy của gói đó chỉ khác hai điểm, đều có lợi cho nó: apt không gọi hook của máy khi
+   xem trước, và trong bản sao, `grub-multi-install` được thay bằng bản giả như các chương trình GRUB khác.
 9. Vài hàm dùng chung còn tên có dấu `_` ở đầu. Bản 1.7.0 ra rồi thì đổi tên chúng.
 10. Sửa một module của `caramos-convert` thì chạy test của cả hai gói. PR nào cũng chạy cả hai.
 
@@ -107,6 +108,7 @@ chỉ root ghi được.
 ## Tải về
 
 `fetch.py` tải vào `/var/cache/caramos-upgrade/archives`, không đụng tới danh sách kho, thư mục tải và dấu của apt trên máy.
+Gói từ kho nằm ngay trên ổ đĩa của máy cũng được chép vào đó.
 Phần đã tải được giữ lại giữa các lần. Mỗi lần chạy, từng file có sẵn được so với danh sách có chữ ký: file sai thì tải lại,
 file không còn cần thì xóa.
 
@@ -125,6 +127,8 @@ file không còn cần thì xóa.
 
 1. `account.py` đọc cài đặt của từng tài khoản.
 2. `steps.py` nâng các gói, đổi kho sang bản mới, tạo initrd và menu khởi động. Gói lỗi thì sửa rồi thử lại, tối đa ba lần.
+   Trước đó, nếu GRUB còn nhớ tên một ổ đĩa không còn trên máy (đã thay ổ, hoặc máy được nhân bản) thì tên đó được quên đi;
+   để nguyên thì gói GRUB cài lỗi, vì không có ai ngồi trả lời câu hỏi của nó.
 3. `finish.py` kiểm bản sao như kiểm một máy vừa nâng xong.
 4. `account.py` đọc lại từng tài khoản và so với lúc đầu.
 5. Bản sao bị xóa. Mất điện giữa chừng thì lần khởi động sau xóa nốt.

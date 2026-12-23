@@ -2,6 +2,7 @@
   "may_remove": {},
   "packages": {
     "caram-os-demo": "1.0.1",
+    "caramos-artwork": "0.1",
     "caramos-business": "0.4.2",
     "caramos-ky-so": "0.1.1",
     "fastfetch": "2.71.0-0caramos1",

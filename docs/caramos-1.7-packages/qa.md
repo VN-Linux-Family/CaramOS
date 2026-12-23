@@ -375,7 +375,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-MS-03** (P0 · CI · GĐ2) File trong `/etc` người dùng đã sửa.
   - Điều kiện trước: checksum không có trong bảng.
   - Mong đợi: file người dùng giữ nguyên, có `.dpkg-dist`, có một dòng log `adopt: kept user file <đường dẫn>`, không có câu hỏi. Đường dẫn không có trong bảng cũng có dòng log này.
-  - File dconf của gói (trong `/etc/dconf/db/local.d/`) sửa tay rồi nâng gói lên bản mới: biên dịch cả thư mục thì giá trị sửa tay vẫn thắng. Bản của gói nằm trong `/var/lib/caramos/set-aside/`, không nằm cạnh file (22/12/2026).
+  - File dconf của gói (trong `/etc/dconf/db/local.d/`) sửa tay rồi nâng gói lên bản mới: biên dịch cả thư mục thì giá trị sửa tay vẫn thắng. Bản của gói nằm trong `/var/lib/caramos/set-aside/`, không nằm cạnh file (22/12/2026). File trong `/etc/skel/` cũng vậy, vì tài khoản mới chép mọi file có trong thư mục này (23/12/2026).
 - **TC-MS-04** (P0 · CI · GĐ2) Hủy lúc preinst (`QA_FAIL_AT=preinst`).
   - Mong đợi: file cũ vẫn ở đúng chỗ, nội dung không đổi.
 - **TC-MS-05** (P0 · CI · GĐ2) Hủy giữa lúc giải nén.
@@ -401,7 +401,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-MS-11** (P0 · CI · GĐ2) Lớp chặn cuối khi cài nhầm bản.
   - Điều kiện trước: `/etc/linuxmint/info` có `EDITION="MATE"`.
   - Bước: cài thẳng từng gói CaramOS (meta, các gói cấu hình, `caramos-branding`) bằng `dpkg -i`, bỏ qua bước kiểm trước apt.
-  - Mong đợi: preinst của mỗi gói thoát lỗi với thông báo rõ, không gói nào được giải nén, không có chuyển hướng nào. Đường chính, kiểm trước khi gọi apt, được test ở CONV-04 và HO-26. Nâng cấp một gói đã cài thì không bao giờ bị chặn. File `/etc/linuxmint/info` bị xóa thì lấy bản theo gói `mint-info-cinnamon` hay `mint-info-xfce` đang cài; không có cả hai thì từ chối (22/12/2026).
+  - Mong đợi: preinst của mỗi gói thoát lỗi với thông báo rõ, không gói nào được giải nén, không có chuyển hướng nào. Đường chính, kiểm trước khi gọi apt, được test ở CONV-04 và HO-26. Nâng cấp một gói đã cài thì không bao giờ bị chặn. Gói chỉ cần một trong hai dấu hiệu là cài được: một dòng `EDITION` trong `/etc/linuxmint/info` ghi đúng bản, hoặc máy còn gói `mint-info-cinnamon` hay `mint-info-xfce` của bản đó, ở mọi trạng thái trừ đã gỡ. Nhờ vậy máy Xfce có cài thêm Cinnamon, nơi file ghi `EDITION="Cinnamon"`, vẫn cài được gói Xfce. Không có dấu hiệu nào thì từ chối; dòng bị biến thành ghi chú (`#EDITION=…`) hay tên chỉ gần giống (`Xfce Edge`) cũng không tính (sửa 23/12/2026).
 - **TC-MS-12** (P0 · CI · GĐ2) Tạo sổ migration.
   - Điều kiện trước: không có `migrations.json`, không có `/etc/caramos-release`.
   - Mong đợi: sau khi cài `caramos-settings-common`, cả hai file đều có. Mọi migration trong sổ được đánh dấu "đã có gói thay", và sổ ghi máy được tạo bằng gói (dòng mà bước bàn giao đọc, HO-03). Các hàm caramos-ota đọc sổ (`parse_key_value_file`, `bootstrap_ledger`, `resolve_plan`) chạy trên thư mục gốc giả: không báo lỗi sổ, không còn migration nào phải chạy. Phần `caramos-ota --check` chạy trên VM cài từ ISO của GĐ2 (TC-ISO-08), vì `caramos-ota` đọc đường dẫn tuyệt đối, không chạy được trong thư mục gốc giả.

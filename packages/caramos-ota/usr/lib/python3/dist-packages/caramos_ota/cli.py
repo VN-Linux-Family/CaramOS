@@ -46,7 +46,7 @@ from .logging_utils import current_log_file, init_log, log_error, log_info, log_
 from .manifest import resolve_update_plan, validate_package_name
 from .models import Manifest, ReleaseInfo, UpdatePackage
 from .privilege import acquire_lock, current_lock_fd, require_root
-from .release import detect_caramos
+from .release import detect_caramos, moved_by_mint
 from . import repo
 from .repo import verify_repo
 from .stopping import finishing_before_stopping
@@ -248,6 +248,13 @@ def why_it_waits(reason: str, detail: str = "") -> str:
     except Exception as error:   # noqa: BLE001
         log_warn(f"Could not word why the update waits ({reason}): {error}")
         return ""
+
+
+def moved_sentence() -> str:
+    """For a computer that Linux Mint's tool moved to Mint 27 (release.moved_by_mint)."""
+
+    return _("This CaramOS does not support Linux Mint 27. This computer needs the fix that comes with CaramOS 2.0; "
+             "until then, CaramOS does not update here.")
 
 
 def self_update_waits(candidate: str, reason: str) -> None:
@@ -632,6 +639,8 @@ def do_status(release_info: ReleaseInfo, state: dict[str, Any]) -> None:
     print("──────────────────")
     print(f"CaramOS version:      {release_info.version}")
     print(f"OTA tool version:     {TOOL_VERSION}")
+    if moved_by_mint():
+        print(moved_sentence())
     held = gate("waiting", default=None)
     if held:
         print(f"Next version:         {held[0]} waits ({held[1]})")
@@ -888,6 +897,9 @@ def main(argv: list[str] | None = None) -> int:
         # The update it starts (caramos-ota --upgrade --yes --unattended) takes the lock itself.
         init_log()
         log_info(f"Starting {TOOL_NAME} {TOOL_VERSION} action={action}")
+        if moved_by_mint():
+            log_info("This computer went to Linux Mint 27 with Mint's own tool: CaramOS does not update here")
+            return EXIT_OK
         try:
             return auto_update.boot_run() if action == "boot_update" else auto_update.run()
         except OtaError as exc:
@@ -904,6 +916,13 @@ def main(argv: list[str] | None = None) -> int:
     log_info(f"Starting {TOOL_NAME} {TOOL_VERSION} action={action}" + (" (automatic update)" if args.unattended else ""))
     state = default_state() if args.dry_run else load_state()
     release_info = detect_caramos()
+
+    if action in ("check", "upgrade", "default") and moved_by_mint():
+        if action == "check":
+            stats.run_from_check(release_info.version)   # it counts, with the word up-byhand
+        log_warn("This computer went to Linux Mint 27 with Mint's own tool: CaramOS does not update here")
+        print(moved_sentence())
+        return EXIT_OK if action == "check" else EXIT_ERROR
 
     if action == "status":
         do_status(release_info, state)

@@ -502,6 +502,8 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-ID-04** (P0 · VM · GĐ2) mintupgrade bị khóa (sửa 24/12/2026, từ 1.7.0.1: công cụ này nâng máy lên Mint 27 và gỡ mất Lotus, `caramos-desktop-<bản>` cùng `caramos-ky-so`).
   - Bước: `sudo apt install mintupgrade`. Rồi cài tay file `.deb` của nó, chạy `sudo mintupgrade` khi máy để tiếng Việt, và lần nữa khi để tiếng Anh.
   - Mong đợi: apt báo không có bản nào để cài. Lệnh hiện lời nhắn đúng ngôn ngữ, nhắc tới Trung tâm cập nhật, và không đổi gì trên máy. Kiểm tự động: `packages/caramos-desktop/tests/test_mintupgrade.py`.
+- **TC-ID-04b** (P1 · tự động · GĐ4b) Máy đã lỡ lên Mint 27 bằng mintupgrade.
+  - Mong đợi: `caramos-ota --check` gửi lượt đếm với mã `up-byhand`, nói máy cần bản sửa của CaramOS 2.0 rồi dừng, không cài gì. `--upgrade` cũng dừng, kết thúc bằng mã lỗi 1. Tên hệ điều hành giữ nguyên. Trung tâm cập nhật chỉ hiện trang nói về việc này. Kiểm ở `packages/caramos-ota/tests/test_moved_by_mint.py`.
 - **TC-ID-05** (P0 · VM · GĐ4b) Bản gốc được trả lại trên máy 1.x.
   - Môi trường: QA-C-154 và QA-X-154 sau bàn giao (trên máy 1.x các file này đã bị CaramOS sửa từ lúc dựng ISO).
   - Mong đợi: `dpkg --verify base-files mint-info-<bản> ubuntu-system-adjustments` không báo file nào trong 6 file nhận diện và `50_linuxmint.cfg`. Với file đang bị chuyển hướng, dpkg 1.22.6 chỉ báo khi file mất, không so nội dung (23/12/2026), nên phải so thêm md5: từng file `.distrib`, trong đó có `/etc/default/grub.d/50_linuxmint.cfg.distrib`, khớp với md5 trong `dpkg-query -W -f '${Conffiles}\n' <gói>` hoặc trong file `md5sums` của gói. Chạy tay `apt install --reinstall base-files mint-info-<bản>` trong Terminal: không có câu hỏi nào, tên máy vẫn là CaramOS.

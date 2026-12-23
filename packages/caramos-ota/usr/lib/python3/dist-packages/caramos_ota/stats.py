@@ -25,7 +25,9 @@ What is sent
       was logged in, "battery", "gave-up", ...) or "failed". Computers that report an old version day after day (1.0.16
       on 2026-12-04) can then be told apart by the reason, which the counts could not show. From 1.7.0 also "rollout",
       "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled" and "held": a step of the update waits,
-      or caramos-ota itself does (its turn in the rollout has not come, or somebody holds it).
+      or caramos-ota itself does (its turn in the rollout has not come, or somebody holds it). "up-byhand" (from
+      1.7.0.1) is sent whether a newer version waits or not: Linux Mint's own tool has moved this computer to Mint 27,
+      and CaramOS does not update there (release.moved_by_mint).
     Nothing else: no host name, user, network address or hardware. The site answers 204 (or 200).
 
 When
@@ -57,6 +59,7 @@ from pathlib import Path
 
 from .constants import STATE_DIR
 from .logging_utils import log_info
+from .release import moved_by_mint
 
 URL = "https://caramos.vietnamlinuxfamily.net/api/active"
 SETTINGS_FILE = Path("/etc/caramos-ota/stats.conf")
@@ -121,6 +124,7 @@ SENT = "sent"
 FAILED = "failed"
 NO_ID = "no-machine-id"
 OTHER_DESKTOP = "other-desktop"
+UP_BYHAND = "up-byhand"         # the word of `wait` for a computer that Linux Mint's tool moved to Mint 27
 HANDING_OVER = "handing-over"   # a handover was cut, and nobody knows the version before it
 
 Post = Callable[[str, bytes, float], int]
@@ -431,7 +435,7 @@ def daily(version: str, edition: str, *, now: datetime | None = None, sender: Po
     except Exception:   # noqa: BLE001 - a file that cannot be read never stops the count
         where = None
     try:
-        wait = waiting(version, update_state, rollout_file)
+        wait = UP_BYHAND if moved_by_mint(root or Path("/")) else waiting(version, update_state, rollout_file)
     except Exception:   # noqa: BLE001 - the reason is a detail: the count goes without it
         wait = None
     try:

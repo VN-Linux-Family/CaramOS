@@ -9,7 +9,8 @@ symlinks at their paths to /etc/caramos/identity/<name>:
   text, with a line in the log; the others are written.
 - "diverted" (built from packages, converted, handed over): the five files in /etc/caramos/identity, each a
   temporary file renamed over the old one. No write follows a symlink, and neither the symlinks nor the diverted
-  originals (*.distrib) are opened.
+  originals (*.distrib) are opened, but for os-release's: it tells whether Mint's own tool moved the computer to Mint 27
+  (release.moved_by_mint), where nothing is written.
 /etc/caramos-release is replaced atomically in both modes. Mint's fields come from caramos-ota's own table
 (version_metadata.MINT_BASES), never from the diverted originals.
 
@@ -26,6 +27,7 @@ import stat
 from pathlib import Path
 
 from caramos_ota.logging_utils import log_warn
+from caramos_ota.release import moved_by_mint
 
 from .desktop import current_desktop
 from .ledger import replace_file
@@ -143,11 +145,17 @@ def write_identity(
     identity_mode(root); `edition` to the edition of the desktop installed under `root`, so a fake root is never
     described by the host's desktop.
 
+    On a computer that Linux Mint's own tool moved to Mint 27 nothing is written (release.moved_by_mint): these contents
+    name the base before.
+
     Raises VersionMetadataError for an invalid version, ValueError for an unknown mode, and IdentityPathError when a
     path would lead out of the root (or, in the diverted mode, through a symlink); all before writing anything.
     """
 
     version = validate_version(version)
+    if moved_by_mint(root):
+        log_warn("identity: Linux Mint's own tool moved this computer to Mint 27: its name stays as it is")
+        return []
     mode = identity_mode(root) if mode is None else mode
     if mode not in MODES:
         raise ValueError(f"unknown identity mode: {mode!r}")

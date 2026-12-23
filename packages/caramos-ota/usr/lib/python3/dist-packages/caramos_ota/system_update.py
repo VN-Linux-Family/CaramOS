@@ -33,7 +33,8 @@ Once a week (CLEANUP_DAYS)
     before apt unpacked the metapackage leaves the others marked as automatically installed with nothing that needs
     them, and autoremove would take CaramOS away. The Flatpak part runs then, and the old kernels that autoremove names
     go when nothing else goes with them (handover_download._remove_old_kernels), as new ones keep coming; the cleanup
-    counts as not done, so the next day's run looks again.
+    counts as not done, so the next day's run looks again. The same on a computer that Linux Mint's own tool moved to
+    Mint 27 (release.moved_by_mint): that tool removed the metapackage.
     They are marked as manually installed again instead (auto_update.keep_handover_packages): the start can have found
     apt busy, and an apt-get that ran then writes its own marks over those of the start.
 
@@ -64,6 +65,7 @@ from typing import Any
 from . import auto_update, own_apps
 from .constants import EXIT_APT, EXIT_ERROR, EXIT_OK, STATE_DIR
 from .logging_utils import log_error, log_info, log_warn
+from .release import moved_by_mint
 from .system_update_apt import (APT_GET, auto_installed, build_packages, candidate_kernel_release, command,
                                 restore_auto_command)
 from .system_update_plan import (PHASE_REST, PHASE_SECURITY, WOULD_REMOVE, Pkg, Plan, is_kernel_package, is_security,
@@ -499,10 +501,13 @@ def cleanup(state: dict[str, Any]) -> None:
     """The weekly cleanup; last_cleanup is set when autoremove worked, else the next run tries again."""
 
     begun = auto_update.handover_begun()
-    if begun:
-        log_info("System update: no apt-get autoremove while the handover to the CaramOS packages has not ended: it "
-                 "could remove them")
-        auto_update.keep_handover_packages()
+    keep = begun or moved_by_mint()
+    if keep:
+        why = ("while the handover to the CaramOS packages has not ended" if begun
+               else "on a computer that Linux Mint's own tool moved to Mint 27")
+        log_info(f"System update: no apt-get autoremove {why}: it could remove them")
+        if begun:
+            auto_update.keep_handover_packages()
         # Only the old kernels that autoremove names, when nothing else goes with them: this update goes on installing
         # new ones, and a handover that never ends would fill a small /boot.
         try:
@@ -526,7 +531,7 @@ def cleanup(state: dict[str, Any]) -> None:
             log_warn(f"System update: flatpak uninstall --unused failed (exit code {code}): {_tail(output)}")
         else:
             log_info("System update: unused Flatpak runtimes removed")
-    if not begun:
+    if not keep:
         state["last_cleanup"] = _stamp()
 
 

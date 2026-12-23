@@ -8,6 +8,14 @@ from .constants import EXIT_NOT_CARAMOS, RELEASE_FILE, TOOL_NAME
 from .logging_utils import log_error, log_info, print_ok
 from .models import ReleaseInfo
 
+# Linux Mint's own upgrade tool (mintupgrade) to Mint 27: the Ubuntu base it leads to, and the file it makes right before
+# it changes the package sources. Only this name: a computer that was Mint 21 has the file of that upgrade still.
+MOVED_TO = "resolute"
+MINT_STARTED = Path("/var/lib/linuxmint/mintupgrade-adrien.started")
+# base-files' file: beside CaramOS's own once caramos-branding has diverted it, else at the path itself.
+OS_RELEASE_ORIGINAL = Path("/usr/lib/os-release.distrib")
+OS_RELEASE = Path("/usr/lib/os-release")
+
 
 def parse_key_value_file(path: Path) -> dict[str, str]:
     """Parse a simple KEY=VALUE file with optional double quotes."""
@@ -21,6 +29,21 @@ def parse_key_value_file(path: Path) -> dict[str, str]:
             key, value = line.split("=", 1)
             values[key.strip()] = value.strip().strip('"')
     return values
+
+
+def moved_by_mint(root: Path = Path("/")) -> bool:
+    """Whether Linux Mint's tool has moved this computer to Mint 27, or begun to. This caramos-ota is made for the base
+    before: it installs nothing there and writes no identity (design 4.6). /etc/caramos-release and the diverted names
+    still say noble, so only the original tells."""
+
+    started, *releases = (root / path.relative_to("/") for path in (MINT_STARTED, OS_RELEASE_ORIGINAL, OS_RELEASE))
+    if started.exists():
+        return True
+    original = next((path for path in releases if path.is_file()), None)
+    try:
+        return original is not None and parse_key_value_file(original).get("UBUNTU_CODENAME") == MOVED_TO
+    except (OSError, UnicodeDecodeError):
+        return False
 
 
 def detect_caramos() -> ReleaseInfo:

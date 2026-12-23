@@ -370,6 +370,8 @@ Mint 22.0, 22.1 and 22.2 run Cinnamon 6.2 and 6.4, checked in Mint's repositorie
 
 **mintupgrade stays shut (24/12/2026, 1.7.0.1; `70-mintupgrade` of `caramos-settings-common`).** Mint 22.3's repository offers it for Mint 27. Rehearsed on a CaramOS computer, that upgrade removes Lotus, `caramos-desktop-<edition>` and `caramos-ky-so`, turns the CaramOS PPA off and leaves Lotus's source broken. So a pin (`Pin-Priority: -1`) keeps apt from installing it, and `/usr/bin/mintupgrade`, installed or not, is a message that names the Update Center. Two ways stay open: an upgrade that Mint's tool has begun (`/var/lib/linuxmint/mintupgrade-adrien.started`) may go on, and CaramOS's own upgrade to 2.0 finds Mint's program at `/usr/bin/mintupgrade.distrib` and can download the package by its version.
 
+**A computer that Mint's tool moved already (24/12/2026, 1.7.0.1).** caramos-ota knows it by the original `os-release` (`/usr/lib/os-release.distrib`, or the file itself without the diversion), which says `resolute`, or by the `.started` file above. There it installs no CaramOS package or migration and writes no identity, because all of its content names noble. The daily count goes on with the wait code `up-byhand`, the Update Center has one page that says so, and Ubuntu's own updates go on, without `autoremove`: Mint's tool removed the metapackage. What brings such a computer back is the repair of CaramOS 2.0.
+
 ### 4.7 ISO build
 
 The ISO build becomes:
@@ -454,7 +456,7 @@ A12 and A13 need two changes in the `caramos-landing` repository (Cloudflare Pag
   - This is safe because caramos-ota test builds never reach the main PPA: `make upload` refuses a version with a `~` (section 8). Until 1.7.0, `caramos-desktop`'s `~test` builds do go there (owner, 20/12), but no machine has a caramos-desktop package yet, and its release upload command refuses a `~` too (section 6, phase 4a item 3).
   - **How the upload command signs in** (23/12/2026): `POST /api/rollout` with a token of its own, which can do one thing: create a 5% row for a release that has none. It cannot change, raise, stop or delete a row. The contract is in `plan-phase-4a-release.md`, Task 5.
   - **The request** (22/12/2026): `GET /api/rollout?release=<release>`, with nothing about the computer in it. The answer is status 200 and JSON, `{"schema": 1, "release": "1.7.0.2", "percent": 5}`: it repeats the release asked, and `percent` is a whole number from 0 to 100. It is never cached (`Cache-Control: no-store`) and never a redirect; a failed D1 query is a 5xx, not a made-up number. The full contract and a program that checks a landing against it are in `plan-phase-4a-engine.md`.
-- **New wait codes.** `/api/active` (`server/active.js`) stores any `wait` code outside its fixed `WAITS` set as `other`. The new codes of 4.5 are added there, and the statistics page shows machines per code.
+- **New wait codes.** (`up-byhand` of 4.6 is one more, since 1.7.0.1; it is not in `auto_update.REASONS`, because it is no reason of a try.) `/api/active` (`server/active.js`) stores any `wait` code outside its fixed `WAITS` set as `other`. The new codes of 4.5 are added there, and the statistics page shows machines per code.
 
 Both are deployed and checked before the first caramos-ota that uses them leaves the test PPA. Otherwise every machine sees the rollout server as unreachable and holds gated updates for up to 14 days (4.1.3), and the handover states are lost in `other`.
 

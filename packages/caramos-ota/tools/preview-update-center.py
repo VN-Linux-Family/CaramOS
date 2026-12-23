@@ -42,7 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"
 PO = ROOT / "po/caramos-ota/vi.po"
 PAGES = ("update", "security", "same-version", "version-only", "progress", "done", "failed", "cancelled", "busy", "pending",
-         "none", "held", "still-installing", "waited", "auto-updated", "auto-restart", "auto-failed", "demo")
+         "none", "held", "moved", "still-installing", "waited", "auto-updated", "auto-restart", "auto-failed", "demo")
 OUTCOMES = ("done", "failed", "cancelled", "busy")
 
 LOG_LINES = [
@@ -234,6 +234,8 @@ def main(argv: list[str] | None = None) -> int:
             log_view.get_buffer().set_text("\n".join(log_text(update)))
         elif args.page == "still-installing":
             page = ui.build_still_installing_page(close)
+        elif args.page == "moved":
+            page = ui.build_moved_page(close)
         elif args.page == "held":
             page = ui.build_no_update_page({"current_version": "1.4.0", "latest_version": "1.4.0"}, close,
                                            auto_update=switch, held="1.4.1")

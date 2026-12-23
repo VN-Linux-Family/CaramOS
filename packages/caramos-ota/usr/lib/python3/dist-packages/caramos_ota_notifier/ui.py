@@ -451,6 +451,15 @@ def held_texts(release: str) -> tuple[str, str]:
     return _("CaramOS %s cannot install yet") % release, _held_text(ENGINE)
 
 
+def moved_texts() -> tuple[str, str]:
+    """Title and sentence for a computer that Linux Mint's own tool moved to Mint 27 (caramos_ota.release.moved_by_mint);
+    the sentence is that of the command line."""
+
+    return (_("This computer was upgraded to Linux Mint 27"),
+            _("This CaramOS does not support Linux Mint 27. This computer needs the fix that comes with CaramOS 2.0; "
+              "until then, CaramOS does not update here."))
+
+
 def no_update_text(status: dict[str, str] | None) -> str:
     current = version_text((status or {}).get("current_version"))
     using = (_("You are using the latest version, %s.") % current) if current else _("You are using the latest version.")
@@ -1055,6 +1064,13 @@ def build_no_update_page(status: dict[str, str] | None, on_close, auto_update: A
         return _status_page(Gtk, Adw, None, title, text, [close], extra=extra, under_text=command)
     return _status_page(Gtk, Adw, UP_TO_DATE_ICON, _("CaramOS is up to date"), no_update_text(status), [close],
                         extra=extra)
+
+
+def build_moved_page(on_close):
+    """Build the only page of a computer that Linux Mint's own tool moved to Mint 27: nothing here updates it."""
+
+    Gtk, Adw, _glib = import_gtk()
+    return _status_page(Gtk, Adw, STATUS_ICONS[FAILED], *moved_texts(), [_button(Gtk, _("Close"), on_close, pill=True)])
 
 
 def build_auto_updated_page(result: dict[str, Any], on_close, auto_update: AutoUpdateSwitch | None = None,

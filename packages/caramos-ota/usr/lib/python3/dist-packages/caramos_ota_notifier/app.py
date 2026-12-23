@@ -12,6 +12,7 @@ from caramos_ota.i18n import _
 
 from caramos_ota import auto_update as system_auto_update
 from caramos_ota import session_restart
+from caramos_ota.release import moved_by_mint
 
 from . import auto_update as auto_update_ui
 from . import problem, reboot_notice
@@ -42,6 +43,7 @@ from .ui import (
     build_auto_updated_page,
     build_check_failed_page,
     build_checking_page,
+    build_moved_page,
     build_no_update_page,
     build_progress_page,
     build_result_page,
@@ -252,11 +254,12 @@ class UpdateWindowController:
     """Drive every OTA state inside one top-level GTK window.
 
     auto_result: the result of the last automatic update (caramos_ota.auto_update), shown instead: what it installed,
-    or the failure page with Ask for help.
+    or the failure page with Ask for help. moved: Linux Mint's own tool moved this computer to Mint 27; the window says
+    that and nothing else.
     """
 
     def __init__(self, Gtk, GLib, update_info: dict[str, Any] | None, no_update_status: dict[str, str] | None,
-                 auto_result: dict[str, Any] | None = None, check: bool = False):
+                 auto_result: dict[str, Any] | None = None, check: bool = False, moved: bool = False):
         self.Gtk = Gtk
         self.GLib = GLib
         self.update_info = update_info
@@ -277,7 +280,9 @@ class UpdateWindowController:
 
         self.window.connect("close-request", self._on_close_request)
 
-        if auto_result is not None:
+        if moved:
+            self._show_page("moved", build_moved_page(self.close))
+        elif auto_result is not None:
             self._show_auto_result(auto_result)
         elif update_info is None and check:
             # Opened by hand with nothing waiting: ask the CaramOS PPA before saying CaramOS is up to date.
@@ -652,6 +657,15 @@ def main(argv: list[str] | None = None) -> int:
         Gtk, _adw, GLib = import_gtk()
         GLib.set_application_name(_("Update Center"))
     except Exception:
+        return 0
+
+    if moved_by_mint():
+        if args.autostart:
+            reboot_notice.at_login()   # system updates go on, kernels among them
+            return 0
+        controller = UpdateWindowController(Gtk, GLib, None, None, moved=True)
+        controller.show()
+        controller.run()
         return 0
 
     auto_result = None

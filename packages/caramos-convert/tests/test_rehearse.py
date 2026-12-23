@@ -199,6 +199,7 @@ class EngineTests(EngineCase):
             "a package": lambda computer: computer.packages(dict.fromkeys(computer.states(), INSTALLED) | {"mine": INSTALLED}),
             "an account": lambda computer: computer.write("/etc/passwd", computer.read("/etc/passwd") + "binh:x:1009:1009::/home/binh:/bin/sh\n"),
             "a source": lambda computer: computer.write("/etc/apt/sources.list.d/mine.list", "deb http://mine.example noble main\n"),
+            "a line of sources.list": lambda computer: computer.write("/etc/apt/sources.list", "deb http://mine.example noble main\n"),
         }
 
     def test_changed_while_a_good_one_ran(self) -> None:

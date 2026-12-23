@@ -17,13 +17,18 @@ PATCHES := caramos-lockwidget-show-after-raise.patch caramos-restart-crashed-ser
 BUILD := build
 UID_GID := $(shell id -u):$(shell id -g)
 
-.PHONY: help source deb upload
+.PHONY: help print-version source deb upload
 
 help:
 	@printf '%s\n' 'veyon: Ubuntu 24.04 Veyon whose Lock and full-screen Demo show, and whose server comes back' '' \
 	  '  make source      Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
 	  '  make deb         Build the .debs from it in an Ubuntu 24.04 container (build/debs/)' \
-	  '  make upload      Sign and upload the source package to $(PPA)'
+	  '  make upload      Sign and upload the source package to $(PPA)' \
+	  '  make print-version  The source and its version, for the release'"'"'s package list (one line)'
+
+# One line, `<source> <version>`: caramos-ota's tools/ppa-packages.py lists this version in a release.
+print-version:
+	@printf '%s %s\n' '$(PACKAGE)' '$(VERSION)'
 
 # Ubuntu's source of UBUNTU_VERSION, the patches added to its debian/patches, a changelog entry for VERSION. Files of
 # an earlier run in build/ are overwritten.

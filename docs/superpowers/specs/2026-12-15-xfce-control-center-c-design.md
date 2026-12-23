@@ -130,7 +130,10 @@ Xfce session (migration). Designed in detail after phase 1 is in the owner's han
 - `control_center_restart.py` keeps its job for the Python version (it only signals a running Python Control
   Center, which is gone once plugin 2.0 is loaded).
 - **Publishing the plugin is the release.** `own_apps.py` upgrades `xfce4-caramos-plugin` on every Xfce computer at
-  its next daily check, with no gate on a caramos-ota version. So plugin 2.0 goes to the PPA only when the owner says
+  its next daily check, with no gate on a caramos-ota version. (From CaramOS 1.7.0 on, it upgrades only up to the
+  version in the package list of the installed release, `caramos_ota/ppa_packages.json`, which `prepare-release`
+  writes for each release: a new plugin reaches computers with the next CaramOS release, and its changelog entry
+  stays `UNRELEASED` until then; see section 9 of `packages/README.md`.) So plugin 2.0 goes to the PPA only when the owner says
   to release it, with its release notes ready the same day; test builds never go to the PPA, not even with a
   `+test` version.
 

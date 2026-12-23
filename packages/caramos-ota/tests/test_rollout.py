@@ -28,7 +28,7 @@ from typing import Any
 from unittest import mock
 
 import fake_landing
-from caramos_ota import logging_utils, machine, rollout, stats
+from caramos_ota import logging_utils, machine, release_packages, rollout, stats
 from caramos_ota.rollout import HANDOVER, PACKAGES, SELF_UPDATE, Decision, GateError
 from fake_landing import FakeLanding
 
@@ -341,7 +341,10 @@ class AskTests(Gate):
             version = re.fullmatch(r"caramos-ota \((.+)\) .*\n", changelog.readline())[1]
         if needs_an_address(version):
             self.assertTrue(rollout.URL, f"caramos-ota {version} asks nobody about a rollout: rollout.URL is empty")
-            rollout.release_of(version)
+            # Its package list was written for this release (prepare-release.py), not left from the one before; this
+            # runs in Launchpad's build too, so a caramos-ota with an old list cannot be built (review R2).
+            self.assertEqual(release_packages.load().release, rollout.release_of(version),
+                             f"caramos-ota {version} carries the package list of another release: make prepare-release")
 
 
 # The table ---------------------------------------------------------------------------------------------------------

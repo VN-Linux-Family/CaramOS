@@ -646,6 +646,10 @@ class WaitingForYouTests(unittest.TestCase):
     WHISKER = "xfce4-whiskermenu-plugin"
 
     def setUp(self) -> None:
+        # Whatever the sources of the computer that runs the tests say (waiting() asks them about ppa-disabled).
+        source = mock.patch("caramos_ota.handover.source_state", return_value="off")
+        source.start()
+        self.addCleanup(source.stop)
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.seen = Path(self.tmp.name) / "auto-update.json"
@@ -972,7 +976,7 @@ class WaitingForYouTests(unittest.TestCase):
                          ui.result_texts(app.PENDING, UPDATE, can_ask_for_help=False, reason=system.DISK,
                                          detail="/ 740")[1])
         page = builder_source("build_result_page")
-        self.assertIn("_waiting_actions(Gtk, reason, wait_detail, centred=True)", page)
+        self.assertIn("_waiting_actions(Gtk, reason, wait_detail, on_enable_source=on_enable_source,", page)
 
     def test_the_vietnamese_words(self) -> None:
         """With the compiled catalog: the plan's sentences, word for word."""

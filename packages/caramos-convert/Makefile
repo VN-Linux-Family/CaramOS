@@ -26,6 +26,8 @@ tree:
 	rm -rf '$(TREE)'
 	mkdir -p '$(TREE)'
 	cp -a apt data debian src support '$(TREE)/'
+	# Python leaves them when a module was tried from here; in the package they would be files of nobody's making.
+	find '$(TREE)' -name __pycache__ -prune -exec rm -r {} +
 
 # Not dpkg-buildpackage: at its end it writes a .buildinfo, which nobody needs here and which took 94 of the 103 seconds
 # of the job on GitHub. The variable says what it reads from debian/control (Rules-Requires-Root).
@@ -33,7 +35,7 @@ test-deb: tree
 	cd '$(TREE)' && dpkg-checkbuilddeps && DEB_RULES_REQUIRES_ROOT=no debian/rules binary
 
 test: test-deb
-	CARAMOS_CONVERT_DEB='$(CURDIR)/$(DEB)' PYTHONPATH='$(DESKTOP_TESTS)' python3 -B -m unittest discover -s tests -v
+	CARAMOS_CONVERT_DEB='$(CURDIR)/$(DEB)' PYTHONPATH='$(CURDIR)/src:$(DESKTOP_TESTS)' python3 -B -m unittest discover -s tests -v
 
 deb: tree
 	docker run --rm --memory 2g -v '$(CURDIR)/$(BUILD):/build' $(BUILD_IMAGE) bash -euo pipefail -c '\

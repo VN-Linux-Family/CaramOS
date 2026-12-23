@@ -36,13 +36,22 @@ FIRST = "20270101100000_first"
 SECOND = "20270101110000_second"
 THIRD = "20270101120000_third"
 LEGACY = "v1_6_1"
+# The handover's step goes by the end of its id (caramos_ota.handover.STEP).
+HANDOVER = "20270101130000_hand_over_to_packages"
 
 WORKS = "pass"
 FAILS = 'raise RuntimeError("the disk said no")'
 
 
+REFUSED = 'raise MigrationRefused("this computer runs MATE; nothing was changed")'
+
+
 def waits(reason: str, detail: str = "") -> str:
     return f"raise MigrationPending({reason!r}, {detail!r})"
+
+
+def ends_the_plan(reason: str) -> str:
+    return f"wait = MigrationPending({reason!r}); wait.ends_plan = True; raise wait"
 
 
 class RunnerTestCase(unittest.TestCase):
@@ -82,19 +91,20 @@ class RunnerTestCase(unittest.TestCase):
         self.version = version
         return []
 
-    def migration(self, migration_id: str, body: str) -> None:
-        """A migration that notes that it ran, then does `body`."""
+    def migration(self, migration_id: str, body: str, **more: object) -> None:
+        """A migration that notes that it ran, then does `body`; more: other keys of its manifest."""
 
         directory = self.migrations / migration_id
         directory.mkdir(parents=True, exist_ok=True)
-        manifest = {"schema": 2, "codename": "noble", "unattended": "anytime"}
+        manifest = {"schema": 2, "codename": "noble", "unattended": "anytime", **more}
         constants = f"DESCRIPTION = {migration_id!r}\n"
         if migration_id == LEGACY:
             manifest = {"schema": 1, "codename": "noble", "version": LEGACY_TARGET, "from_version": INSTALLED}
             constants += f"FROM_VERSION = {INSTALLED!r}\nTO_VERSION = {LEGACY_TARGET!r}\n"
         (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
         (directory / "migration.py").write_text(
-            "from caramos_ota_update.pending import MigrationPending\n\n"
+            "from caramos_ota_update.pending import MigrationPending\n"
+            f"{'from caramos_ota_update.pending import MigrationRefused' if 'MigrationRefused' in body else ''}\n\n"
             f"{constants}\n\n"
             "def run(context):\n"
             f"    with open({str(self.ran_file)!r}, 'a', encoding='utf-8') as ran:\n"
@@ -105,12 +115,12 @@ class RunnerTestCase(unittest.TestCase):
         for migration_id, body in ((FIRST, first), (SECOND, second), (THIRD, third)):
             self.migration(migration_id, body)
 
-    def update(self, target: str = TARGET) -> int:
+    def update(self, target: str = TARGET, *more: str) -> int:
         """caramos-ota-update to `target`: its exit code; what it printed is in self.output."""
 
         output = io.StringIO()
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-            code = update_cli.main(["--from", self.version, "--to", target, "--lock-fd", "9"])
+            code = update_cli.main(["--from", self.version, "--to", target, "--lock-fd", "9", *more])
         self.output = output.getvalue()
         return code
 
@@ -313,6 +323,194 @@ class PendingOutcomeTests(RunnerTestCase):
         self.assertNotIn("pending", self.transaction())
 
 
+class OnlyTests(RunnerTestCase):
+    """`caramos-ota-update --only <id>`: one migration of the plan (plan 4b, Task 5)."""
+
+    def test_only_leaves_the_version(self) -> None:
+        self.three()
+        self.assertEqual(EXIT_OK, self.update(TARGET, "--only", SECOND))
+        self.assertEqual([SECOND], self.ran())
+        self.assertEqual([SECOND], self.done())
+        self.assertEqual(INSTALLED, self.version)
+        # No success of the update: `caramos-ota --status` would name a version that is not installed.
+        self.assertEqual(("stopped", [SECOND], [SECOND]), tuple(
+            self.transaction()[key] for key in ("status", "planned_migrations", "completed_migrations")))
+        self.assertIsNone(ota_state.load_state()["installed_release"])
+        # The others run with the next update, and the version rises with the last of them.
+        self.assertEqual(EXIT_OK, self.update(TARGET, "--only", FIRST))
+        self.assertEqual(INSTALLED, self.version)
+        self.assertEqual(EXIT_OK, self.update(TARGET, "--only", THIRD))
+        self.assertEqual(([FIRST, THIRD], TARGET), (self.ran(), self.version))
+        self.assertEqual("success", self.transaction()["status"])
+
+    def test_only_that_waits_or_fails(self) -> None:
+        for body, code, status in ((waits("disk"), EXIT_PENDING, "pending"), (FAILS, EXIT_ERROR, "failed")):
+            with self.subTest(status=status):
+                self.three(second=body)
+                self.assertEqual(code, self.update(TARGET, "--only", SECOND))
+                self.assertEqual([SECOND], self.ran())
+                self.assertEqual((status, INSTALLED), (self.transaction()["status"], self.version))
+
+    def test_only_what_the_plan_has(self) -> None:
+        self.three()
+        self.assertEqual(EXIT_OK, self.update(TARGET, "--only", FIRST))
+        self.ran()
+        for name in (FIRST, "20270101999999_unknown", ""):   # done, unknown, and an empty name is no "everything"
+            with self.subTest(name=name):
+                self.assertEqual(EXIT_ERROR, self.update(TARGET, "--only", name))
+                self.assertEqual([], self.ran())
+        self.assertEqual(INSTALLED, self.version)
+
+    def test_only_and_a_dry_run(self) -> None:
+        self.three()
+        with mock.patch("caramos_ota_update.context.MigrationContext.update_release_file") as release_file:
+            self.assertEqual(EXIT_OK, self.update(TARGET, "--only", SECOND, "--dry-run"))
+        release_file.assert_not_called()
+        self.assertEqual([], self.ran())
+        self.assertEqual(INSTALLED, self.version)
+
+
+class RefusedTests(RunnerTestCase):
+    """The fourth outcome: this computer cannot do the change, and nothing was changed (MigrationRefused)."""
+
+    def test_the_others_run_and_the_run_fails(self) -> None:
+        self.three(second=REFUSED)
+        self.assertEqual(EXIT_ERROR, self.update())
+        self.assertEqual([FIRST, SECOND, THIRD], self.ran())
+        self.assertEqual([FIRST, THIRD], self.done())
+        self.assertEqual(INSTALLED, self.version)
+        transaction = self.transaction()
+        self.assertEqual(("failed", SECOND), (transaction["status"], transaction["current_migration"]))
+        self.assertIn("this computer runs MATE; nothing was changed", transaction["message"])
+        self.assertEqual([FIRST, THIRD], transaction["completed_migrations"])
+        self.assertTrue(any("MATE" in error for error in self.errors), self.errors)
+        self.assertIsNone(ota_state.load_state()["installed_release"])
+        # Not done, so the next run asks it again; now it goes.
+        self.migration(SECOND, WORKS)
+        self.assertEqual(EXIT_OK, self.update())
+        self.assertEqual([SECOND], self.ran())
+        self.assertEqual(TARGET, self.version)
+
+    def test_it_wins_over_one_that_waits(self) -> None:
+        for bodies in ({"first": waits("rollout"), "second": REFUSED}, {"first": REFUSED, "second": waits("rollout")},
+                       {"first": REFUSED, "third": ends_the_plan("disk")}):
+            with self.subTest(bodies=bodies):
+                shutil.rmtree(self.tmp / "state", ignore_errors=True)
+                self.three(**bodies)
+                self.assertEqual(EXIT_ERROR, self.update())
+                self.assertEqual("failed", self.transaction()["status"])
+                self.assertIn("MATE", self.transaction()["message"])
+
+    def test_the_first_of_two_is_told(self) -> None:
+        self.three(first='raise MigrationRefused("the first")', third='raise MigrationRefused("the third")')
+        self.assertEqual(EXIT_ERROR, self.update())
+        self.assertEqual([SECOND], self.done())
+        self.assertEqual(FIRST, self.transaction()["current_migration"])
+        self.assertIn("the first", self.transaction()["message"])
+
+    def test_a_failure_after_it_wins(self) -> None:
+        self.three(first=REFUSED, second=FAILS)
+        self.assertEqual(EXIT_ERROR, self.update())
+        self.assertEqual([FIRST, SECOND], self.ran())
+        self.assertEqual(("failed", SECOND), (self.transaction()["status"], self.transaction()["current_migration"]))
+        self.assertIn("the disk said no", self.transaction()["message"])
+
+    def test_a_legacy_step_cannot_be_refused(self) -> None:
+        self.migration(LEGACY, REFUSED)
+        self.migration(FIRST, WORKS)
+        self.assertEqual(EXIT_ERROR, self.update())
+        self.assertEqual([LEGACY], self.ran())
+        self.assertEqual([], self.done())
+        self.assertIn("a legacy migration cannot be left out", self.errors[0])
+
+    def test_without_its_class_the_migration_fails(self) -> None:
+        """A migration whose caramos_ota_update.pending has no MigrationRefused fails and stops the plan, as every
+        error did up to 1.6; the runner itself never needs the class."""
+
+        older = types.ModuleType("caramos_ota_update.pending")
+        older.MigrationPending = MigrationPending
+        with mock.patch.dict(sys.modules, {"caramos_ota_update.pending": older}):
+            self.three(second=REFUSED)
+            self.assertEqual(EXIT_ERROR, self.update())
+        self.assertEqual([FIRST], self.ran())
+        self.assertEqual([FIRST], self.done())
+        self.assertEqual(("failed", SECOND), (self.transaction()["status"], self.transaction()["current_migration"]))
+
+
+class EndsThePlanTests(RunnerTestCase):
+    """A wait after something has changed holds what comes after it (MigrationPending.ends_plan)."""
+
+    def test_nothing_runs_after_it(self) -> None:
+        self.assertFalse(MigrationPending("disk").ends_plan)
+        self.three(second=ends_the_plan("disk"))
+        self.assertEqual(EXIT_PENDING, self.update())
+        self.assertEqual([FIRST, SECOND], self.ran())
+        self.assertEqual([FIRST], self.done())
+        self.assertEqual(INSTALLED, self.version)
+        self.assertEqual("pending", self.transaction()["status"])
+        self.assertEqual([{"id": SECOND, "reason": "disk", "detail": ""}], self.transaction()["pending"])
+        # The next run goes on with it, then with the rest.
+        self.migration(SECOND, WORKS)
+        self.assertEqual(EXIT_OK, self.update())
+        self.assertEqual([SECOND, THIRD], self.ran())
+
+
+class LookMarkTests(RunnerTestCase):
+    """CaramOS Looks makes its copies of the system's applets again at the next login when look-sources-changed is
+    new. Up to 30 seconds for everybody with a look, so only when a migration may have changed those applets."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.mark = self.tmp / "look-sources-changed"
+        patcher = mock.patch.object(runner_module, "LOOK_SOURCES_CHANGED", self.mark)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def touched(self, desktop: str = "cinnamon", superseded: bool = False) -> bool:
+        """Whether an update of the migrations as they are now touches the mark."""
+
+        shutil.rmtree(self.tmp / "state", ignore_errors=True)
+        self.mark.write_text("", encoding="utf-8")
+        os.utime(self.mark, (1000, 1000))
+        with mock.patch.dict(os.environ, {"CARAMOS_OTA_DESKTOP": desktop}), \
+                mock.patch.object(runner_module, "superseded_here", return_value=superseded):
+            self.update()
+        shutil.rmtree(self.migrations)
+        return self.mark.stat().st_mtime != 1000
+
+    def test_the_look_mark_needs_a_change(self) -> None:
+        self.migration(FIRST, waits("rollout"))
+        self.assertFalse(self.touched(), "one that waits")
+        self.migration(FIRST, ends_the_plan("disk"))
+        self.assertFalse(self.touched(), "one that waits and ends the plan")
+        self.migration(FIRST, REFUSED)
+        self.assertFalse(self.touched(), "one that is refused")
+        self.migration(FIRST, FAILS)
+        self.assertFalse(self.touched(), "one that failed did not run to its end")
+        self.migration(FIRST, WORKS)
+        self.assertFalse(self.touched(superseded=True), "one that a package has done")
+        self.migration(FIRST, WORKS, desktops=["cinnamon"])
+        self.assertFalse(self.touched(desktop="xfce"), "one for the other edition")
+
+        self.migration(FIRST, WORKS)
+        self.assertTrue(self.touched(), "one that ran")
+        for other in (waits("rollout"), ends_the_plan("disk"), REFUSED, FAILS):
+            with self.subTest(other=other):
+                self.migration(FIRST, WORKS)
+                self.migration(SECOND, other)
+                self.assertTrue(self.touched())
+                self.migration(FIRST, other)
+                self.migration(SECOND, WORKS)
+                self.assertEqual(other not in (ends_the_plan("disk"), FAILS), self.touched())
+
+    def test_a_time_limit_after_a_change(self) -> None:
+        self.three()
+        with mock.patch.dict(os.environ, {DEADLINE_ENV: "100"}), \
+                mock.patch.object(runner_module.time, "time", side_effect=[50, 100]), \
+                mock.patch("caramos_ota_update.boot_guard.BootGuard"):
+            self.assertTrue(self.touched())
+
+
 # The real functions: EngineTests.setUp patches both.
 REAL_SELF_UPDATE = cli.self_update_ota_if_needed
 REAL_RUN = subprocess.run
@@ -360,7 +558,8 @@ class EngineTests(RunnerTestCase):
             return REAL_RUN(command, **options)
         self.calls.append(command)
         self.assertEqual("/usr/bin/caramos-ota-update", command[0])
-        return types.SimpleNamespace(returncode=self.update(command[command.index("--target") + 1]))
+        only = command[command.index("--only"):][:2] if "--only" in command else []
+        return types.SimpleNamespace(returncode=self.update(command[command.index("--target") + 1], *only))
 
     def engine(self, *arguments: str) -> int:
         """`caramos-ota <arguments>`: its exit code."""
@@ -416,6 +615,79 @@ class EngineTests(RunnerTestCase):
                 self.assertNotIn("Update complete", self.engine_output)
                 self.assertEqual([], self.errors)
                 self.assertEqual([SECOND], self.offer())
+
+    # What needs a network, or belongs to a check: a start with the handover's step alone does none of it.
+    REACHES_OUT = ("verify_repo", "apt_update", "self_update_ota_if_needed", "finish_outside_packages",
+                   "update_own_apps")
+
+    def offline(self, *arguments: str) -> int:
+        """`caramos-ota --upgrade --yes --unattended --offline` where nothing that reaches out may be called."""
+
+        with contextlib.ExitStack() as stack:
+            for name in self.REACHES_OUT:
+                stack.enter_context(mock.patch.object(cli, name, side_effect=AssertionError(name)))
+            stack.enter_context(mock.patch.object(cli.zalo_update, "resume_in_background",
+                                                  side_effect=AssertionError("zalo_update")))
+            stack.enter_context(mock.patch.object(cli.stats, "run_from_check", side_effect=AssertionError("stats")))
+            return self.engine(*(arguments or ("--upgrade", "--yes", "--unattended", "--offline")))
+
+    def test_offline_reaches_nothing(self) -> None:
+        self.three()
+        self.migration(HANDOVER, WORKS)
+        self.assertEqual(EXIT_OK, self.offline(), self.engine_output + self.output)
+        cli.repair_unfinished.assert_called_once_with(downloaded_only=True)
+        self.assertEqual([HANDOVER], self.ran())
+        self.assertEqual([["/usr/bin/caramos-ota-update", "--target", TARGET, "--unattended", "--lock-fd", "9",
+                           "--only", HANDOVER]], self.calls)
+        # The others are offered, not the step, and nobody reads of a version that is not installed.
+        self.assertEqual([FIRST, SECOND, THIRD], self.offer())
+        self.assertEqual(INSTALLED, self.version)
+        self.assertNotIn(f"now on version {TARGET}", self.engine_output)
+        # No check ran: the login trusts what the last one found (caramos_ota_notifier.auto_update).
+        self.assertIsNone(ota_state.load_state()["last_check"])
+
+    def test_offline_after_a_repair_that_never_ended(self) -> None:
+        # The start left its own repair out, or it ran out of time (auto_update.first_repair): the step does not start
+        # the same repair again, and configures what it needs itself.
+        self.migration(HANDOVER, WORKS)
+        with mock.patch.dict(os.environ, {auto_update.NO_REPAIR_ENV: "1"}):
+            self.assertEqual(EXIT_OK, self.offline(), self.engine_output + self.output)
+        cli.repair_unfinished.assert_not_called()
+        self.assertEqual([HANDOVER], self.ran())
+
+    def test_offline_with_nothing_else_left(self) -> None:
+        self.migration(HANDOVER, WORKS)
+        self.assertEqual(EXIT_OK, self.offline(), self.engine_output + self.output)
+        self.assertEqual(TARGET, self.version)
+        self.assertIsNone(self.offer())
+        self.assertIn(f"now on version {TARGET}", self.engine_output)
+
+    def test_offline_and_the_step_waits_or_fails(self) -> None:
+        for body, code in ((waits("disk", "/ 740"), EXIT_PENDING), (FAILS, EXIT_ERROR)):
+            with self.subTest(code=code):
+                shutil.rmtree(self.tmp / "state", ignore_errors=True)
+                self.migration(FIRST, WORKS)
+                self.migration(HANDOVER, body)
+                self.assertEqual(code, self.offline())
+                self.assertEqual([HANDOVER], self.ran())
+        self.assertEqual(INSTALLED, self.version)
+
+    def test_offline_is_for_the_step_at_a_start(self) -> None:
+        self.three()
+        self.migration(HANDOVER, WORKS)
+        whole = ("--upgrade", "--yes", "--unattended", "--offline")
+        for left_out in ("--upgrade", "--yes", "--unattended"):
+            with self.subTest(left_out=left_out):
+                self.assertEqual(EXIT_ERROR, self.offline(*(item for item in whole if item != left_out)))
+        for more in ("--dry-run", "--check"):
+            with self.subTest(more=more):
+                self.assertEqual(EXIT_ERROR, self.offline(*whole, more))
+        cli.acquire_lock.assert_not_called()
+        # Without the step in the plan.
+        shutil.rmtree(self.migrations / HANDOVER)
+        self.assertEqual(EXIT_ERROR, self.offline())
+        self.assertEqual([], self.ran())
+        self.assertNotIn("--offline", cli.build_parser().format_help())
 
     def window(self) -> tuple[str, list[str]]:
         """Update in the Update Center of this version: how the update ended for it, and its command."""

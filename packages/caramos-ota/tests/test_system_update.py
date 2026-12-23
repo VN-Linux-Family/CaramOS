@@ -1,5 +1,6 @@
 """Tests for caramos_ota.system_update: one run of the background system updates, with a fake command runner."""
 
+import fcntl
 import json
 import sys
 import tempfile
@@ -69,7 +70,9 @@ class RunTestCase(unittest.TestCase):
         self.snapshot = su.Snapshot([], set(), KERNEL)
         self.now = NOW
         self.logs = []
+        self.lock = root / "lock"
         self.enterContext(patch.object(auto_update, "SETTINGS_FILE", self.settings))
+        self.enterContext(patch.object(auto_update, "LOCK_FILE", self.lock))
         for name, value in (("STATE_FILE", self.state_file), ("NOTICE_FILE", self.notice),
                             ("POWER_SUPPLY", self.power), ("run_command", self.runner),
                             ("read_cache", lambda: self.snapshot), ("_now", lambda: self.now)):
@@ -502,6 +505,38 @@ class BusyTests(RunTestCase):
         self.runner.on(("dpkg", "--audit"), (0, "half configured\n"))
         self.runner.on(("--configure",), (2, "dpkg: error: dpkg frontend lock was locked by another process"))
         self.assertEqual(su.run(), 75)
+
+    def test_ota_lock_of_another_run_is_exit_75(self):
+        """An update that somebody started, or the conversion of a Linux Mint computer, installs packages between two of
+        its own steps."""
+        self.packages(pkg("curl"))
+        with self.lock.open("w", encoding="utf-8") as other:
+            fcntl.flock(other, fcntl.LOCK_EX)
+            self.assertEqual(su.run(), 75)
+            self.assertFalse([call for call in self.runner.calls if {"apt-get", "dpkg"} & set(call)])
+            self.assertFalse(self.state_file.exists())
+            self.assertTrue(self.logged("holds the CaramOS update lock"))
+        self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.installs(), [["curl"]])
+
+    def test_a_run_that_is_not_due_does_not_come_back_for_the_lock(self):
+        self.supply("AC", "Mains", 0)
+        with self.lock.open("w", encoding="utf-8") as other:
+            fcntl.flock(other, fcntl.LOCK_EX)
+            self.assertEqual(su.run(), 0)
+
+    def test_ota_lock_is_only_asked_for(self):
+        """Kept, it would shut the Update Center for as long as the run takes."""
+
+        def read_cache():
+            with self.lock.open("w", encoding="utf-8") as other:
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return su.Snapshot([pkg("curl")], set(), KERNEL)
+
+        self.lock.touch()
+        with patch.object(su, "read_cache", read_cache):
+            self.assertEqual(su.run(), 0)
+        self.assertEqual(self.runner.installs(), [["curl"]])
 
     def test_other_failure_is_not_75(self):
         self.packages(pkg("a", SECURITY))

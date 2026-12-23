@@ -571,7 +571,7 @@ make -C src check-asan   # như trên, với ASan/UBSan
 
 `debian/rules` chạy `make check` khi dựng gói, kể cả trên Launchpad (không màn hình, không mạng).
 
-Khi dựng ISO bản Xfce, `scripts/ota_bootstrap.sh` (`install_xfce_panel_plugins`) cài gói này sau caramos-ota:
+Khi dựng ISO bản Xfce, `scripts/packages.sh` cài gói này sau các gói của CaramOS:
 
 - có sẵn `build/*.deb` thì cài bản đó, để dựng thử trước khi đưa gói lên PPA;
 - không có thì cài từ PPA.

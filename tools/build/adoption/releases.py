@@ -14,7 +14,8 @@ which of the two was uploaded. An untagged version that HEAD itself has is no re
 which the replay runs anyway.
 
 From 1.7.0 on caramos-desktop can be built again alone, when Launchpad failed. Its tag, ota-<release>-<number>, is on a
-later commit with the same caramos-ota: that is no release of caramos-ota, and the earlier tag counts.
+later commit with the same caramos-ota: that is no release of caramos-ota, and the earlier tag counts. As the first
+tag of a version it is right only for caramos-ota built again (1.7.0-0caramos2) after its release's own tag.
 
 Nothing here runs on users' machines.
 """
@@ -95,15 +96,22 @@ def _is_ancestor(repo: Path, commit: str, later: str) -> bool:
     return _git(repo, "merge-base", commit, later).decode().strip() == commit
 
 
-def _released_at(repo: Path, version: str, tags: list[tuple[str, str]]) -> str:
+def _released_at(repo: Path, version: str, tags: list[tuple[str, str]], names: set[str]) -> str:
     """The commit of a version, from its (commit, tag)s in the order of history: the first. Every other tag has to be
-    that of a rebuild of caramos-desktop, on a commit after it; otherwise nobody knows which commit was uploaded."""
+    that of a rebuild of caramos-desktop, on a commit after it; otherwise nobody knows which commit was uploaded.
+    `names`: every release tag in this history."""
     first, name = tags[0]
     for commit, tag in tags[1:]:
         rebuild = REBUILD_TAG.match(tag)
         if commit != first and not (rebuild and rebuild["release"] == product_version(version)
                                     and _is_ancestor(repo, first, commit)):
             raise ValueError(f"{version} is tagged twice, {name} at {first} and {tag} at {commit}")
+    if rebuild := REBUILD_TAG.match(name):
+        release = rebuild["release"]
+        if (release != product_version(version) or version_key(version)[1] < 2
+                or not names & {f"v{release}", f"ota-{release}"}):
+            raise ValueError(f"{name} at {first} is the tag of a rebuild, but caramos-ota is {version} there: it needs "
+                             f"the release's own tag (v{release} or ota-{release}) before it, and that release's number")
     return first
 
 
@@ -129,7 +137,8 @@ def from_git(repo: Path) -> list[Release]:
     tags: dict[str, list[tuple[str, str]]] = {}
     for version, commit, tag in sorted(_tagged(repo, "--merged", "HEAD"), key=lambda entry: position[entry[1]]):
         tags.setdefault(version, []).append((commit, tag))
-    tagged = {version: _released_at(repo, version, named) for version, named in tags.items()}
+    names = {tag for named in tags.values() for _, tag in named}
+    tagged = {version: _released_at(repo, version, named, names) for version, named in tags.items()}
     found = []
     for version in sorted(history, key=version_key):
         kept = history[version]

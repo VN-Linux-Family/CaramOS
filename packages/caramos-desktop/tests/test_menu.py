@@ -96,7 +96,8 @@ EMPTY = hashlib.sha256(b"").hexdigest()
 # and of migration 20261215220000 (the Bluetooth wrapper).
 SAME_AS_1X = {
     f"{LIBEXEC}/caramos-blueman-applet": ("2a7cc26355790542", 0o755),
-    f"{LIBEXEC}/caramos-evolution-alarm-notify": ("7a5cfa1fac0b510b", 0o755),
+    # caramos-evolution-alarm-notify ends with its session since the first Xfce trial of 1.7.0 (M6), otherwise the same as
+    # 1.x's: tests/test_session_wrappers.py.
     PRIMER: ("1cedbf6b8185b1d5", 0o644),
     f"{ACTIONS}/{COPY_PATH}.nemo_action": ("3ac703f9a5d93f4c", 0o644),
     f"{ACTIONS}/{COPY_PATH}/copy-pah.sh": ("954086e099651fe6", 0o755),

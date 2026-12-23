@@ -8,6 +8,10 @@ In a test:
         landing.rows["1.7.0.2"] = 25
         landing.mode = "error"
 
+The upload command of a handover release makes the 5% row with a POST (tools/release/rollout_row.py, the contract of
+plan-phase-4a-release.md Task 5): set `landing.token`; `landing.created` lists the releases whose row it made, and
+`landing.lag` is how many GETs after that still miss the new row. The mode holds for the POST as for the GET.
+
 On a test VM (qa-rollout-sim and qa-report-sniff of qa.md), as a program of one file:
     python3 -I fake_landing.py --port 8017 --rows rows.json --log reports.jsonl
 rows.json is {"mode": "ok", "rows": {"1.7.0~test5": 5}}. It is read again at each request, so a test changes the
@@ -50,6 +54,7 @@ MODES = (
     "slow",             # a byte every 2 seconds
     "silent",           # takes the request and never answers
 )
+UPLOAD_PERCENT = 5    # the only row a POST may make
 BIG_BYTES = 5 * 1000 * 1000
 SLOW_SECONDS = 2
 
@@ -131,6 +136,8 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:    # noqa: N802 - http.server's name
         self._note()
         data = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if urlsplit(self.path).path == ROLLOUT and hasattr(self.server.landing, "create"):
+            return self._create(data)
         if urlsplit(self.path).path != ACTIVE:
             return self._send(404, ERROR_PAGE, "text/html")
         try:
@@ -139,6 +146,24 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(400, b"")
         self.server.landing.report(report)
         self._send(204, b"")
+
+    def _create(self, data: bytes) -> None:
+        """POST /api/rollout as server/rollout.js of the landing answers it: the token first, then the body."""
+
+        mode, _ = self.server.landing.now()
+        if mode == "silent":
+            self.server.closing.wait()
+        elif mode == "not-found":
+            self._send(404, ERROR_PAGE, "text/html")
+        elif mode == "html":
+            self._send(200, ERROR_PAGE, "text/html")
+        elif mode == "redirect":
+            self._send(307, b"", location=MOVED)
+        elif mode == "ok":
+            status, answer = self.server.landing.create(self.headers.get("Authorization", ""), data)
+            self._send(status, json.dumps(answer).encode("utf-8"))
+        else:
+            self._send(500, ERROR_PAGE, "text/html")
 
     def _note(self) -> None:
         self.server.landing.note(
@@ -177,12 +202,50 @@ class FakeLanding:
         self.mode = mode
         self.requests: list[Request] = []
         self.reports: list[Any] = []
+        self.token: str | None = None      # the one POST /api/rollout takes; None: every POST is 401
+        self.created: list[str] = []       # the releases whose row a POST made, in order
+        self.lag = 0                       # GETs after a POST that still miss the new row
+        self._late: dict[str, int] = {}
+        self._lock = threading.Lock()
 
     def now(self) -> tuple[str, dict[str, int]]:
         return self.mode, self.rows
 
     def note(self, request: Request) -> None:
         self.requests.append(request)
+        address = urlsplit(request.path)
+        release = parse_qs(address.query).get("release", [""])[0]
+        with self._lock:
+            if address.path == ROLLOUT and release in self._late:
+                if self._late[release] == 0:
+                    self.rows[release] = UPLOAD_PERCENT
+                    del self._late[release]
+                else:
+                    self._late[release] -= 1
+
+    def create(self, authorization: str, data: bytes) -> tuple[int, dict]:
+        """(status, answer) of a POST /api/rollout."""
+
+        if not self.token or authorization != f"Bearer {self.token}":
+            return 401, {"error": "unauthorized"}
+        try:
+            value = json.loads(data)
+        except ValueError:
+            return 400, {"error": "bad json"}
+        if (not isinstance(value, dict) or sorted(value) != ["percent", "release", "schema"] or value["schema"] != 1
+                or not isinstance(value["release"], str) or not RELEASE.fullmatch(value["release"])
+                or type(value["percent"]) is not int or value["percent"] != UPLOAD_PERCENT):
+            return 400, {"error": "bad request"}
+        release = value["release"]
+        with self._lock:
+            if release in self.rows or release in self._late:
+                return 409, {"schema": 1, "release": release, "percent": self.rows.get(release, UPLOAD_PERCENT)}
+            self.created.append(release)
+            if self.lag:
+                self._late[release] = self.lag
+            else:
+                self.rows[release] = UPLOAD_PERCENT
+        return 201, {"schema": 1, "release": release, "percent": UPLOAD_PERCENT}
 
     def report(self, report: Any) -> None:
         self.reports.append(report)

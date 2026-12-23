@@ -13,4 +13,7 @@ if [ "$1" = purge ]; then
     unit=caramos-fcitx5-lotus-system-enable.service
     rm -f -- "$DPKG_ROOT/etc/systemd/system/multi-user.target.wants/$unit.caramos-new" # after a kill
     deb-systemd-helper purge "$unit" > /dev/null || caramos_log "input method: deb-systemd-helper purge $unit failed"
+    # The boot program's record of the accounts whose Lotus server it enabled. The links stay, as Lotus' own do.
+    rm -f -- "$DPKG_ROOT/var/lib/caramos/lotus-server-accounts" "$DPKG_ROOT/var/lib/caramos/lotus-server-accounts.caramos-new"
+    rmdir --ignore-fail-on-non-empty -- "$DPKG_ROOT/var/lib/caramos" 2>/dev/null || true
 fi

@@ -146,9 +146,12 @@ class ComposeTests(SourceCase):
         }
         tree = self.install(self.source(areas, patch_files=patches))
         folder = tree / "usr/share/caramos/patches/p"
+        # The last column: the md5 of the name's patches, each with its path below patches/<name>/ and a 0 byte.
+        one = hashlib.md5(b"6.6/a.js.patch\0x\n\0").hexdigest()
+        two = hashlib.md5(f"6.6/b.js.1x-blocks\0{'0' * 64}  red\n\0".encode() + b"6.6/b.js.patch\0y\n\0").hexdigest()
         self.assertEqual(
             (folder / "manifest").read_text(encoding="utf-8"),
-            "one\t/usr/share/x/a.js\towner-a\t.real\t\ntwo\t/usr/share/x/b.js\towner-b\t.distrib\tlocal\n",
+            f"one\t/usr/share/x/a.js\towner-a\t.real\t\t{one}\ntwo\t/usr/share/x/b.js\towner-b\t.distrib\tlocal\t{two}\n",
         )
         self.assertEqual((folder / "one/6.6/a.js.patch").read_text(encoding="utf-8"), "x\n")
         self.assertEqual((folder / "two/6.6/b.js.patch").read_text(encoding="utf-8"), "y\n")
@@ -270,8 +273,12 @@ class ComposeTests(SourceCase):
             ],
             *[
                 ("postrm", args, [*after("postrm", *args), *adopt_postrm, *release, undivert])
-                for args in (("remove",), ("purge",), ("abort-install",), ("disappear", "other", "2"))
+                for args in (("remove",), ("purge",), ("abort-install",))
             ],
+            # The fragments then find the paths given back, as on a purge after the removal.
+            ("postrm", ("disappear", "other", "2"),
+             ["debhelper postrm disappear", *release, undivert, *fragments("postrm", "disappear", "other", "2"),
+              *adopt_postrm]),
             ("postrm", ("abort-upgrade", "2"), [*after("postrm", "abort-upgrade", "2"), *adopt_postrm]),
             *[("postrm", (event, "2"), after("postrm", event, "2")) for event in ("upgrade", "failed-upgrade")],
         ]
@@ -434,7 +441,7 @@ class ComposeTests(SourceCase):
                 result = run_script(script, "configure")
                 self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
 
-    def test_own_file_shipped_one_version_longer_than_its_line(self) -> None:
+    def test_own_file_shipped_as_long_as_its_row(self) -> None:
         # dpkg deletes the files that version 2 no longer has when it unpacks it; the link to one of them goes only when
         # version 2 is configured.
         line = {"20-a.replace": "/etc/issue base-files /usr/lib/p/issue\n"}
@@ -458,12 +465,11 @@ class ComposeTests(SourceCase):
         # The next version without the line: the table remembers it.
         said = mistakes(row("-"), areas={}, shipped=True, version="1.7.1~test2-0caramos1")
         self.assertRegex(said, rf"^{table}:2: no \.replace line puts /usr/lib/p/issue at /etc/issue.* write 1\.7\.1 in")
-        for version in ("1.7.1", "1.7.1~test2-0caramos1", "1.7.1-0caramos2"):
+        # Shipped as long as the row is there, also in later versions: a computer may skip 1.7.1.
+        for version in ("1.7.1", "1.7.1~test2-0caramos1", "1.7.1-0caramos2", "1.7.1.1", "1.7.2-0caramos1"):
             self.assertEqual(mistakes(row("1.7.1"), areas={}, shipped=True, version=version), "")
             said = mistakes(row("1.7.1"), areas={}, shipped=False, version=version)
-            self.assertRegex(said, rf"^{table}:2: ship /usr/lib/p/issue in 1\.7\.1 too: ")
-        for version in ("1.7.1.1", "1.7.2-0caramos1"):
-            self.assertEqual(mistakes(row("1.7.1"), areas={}, shipped=False, version=version), "")
+            self.assertRegex(said, rf"^{table}:2: ship /usr/lib/p/issue as long as this row is there: 1\.7\.1 was ")
         # A new line, another own file in a line, and rows that are not right.
         new = f"debian/p.d/20-a.replace:1: add this row to {table}, with tabs: p /etc/issue /usr/lib/p/issue -"
         self.assertEqual(mistakes("", areas=line, shipped=True), new)

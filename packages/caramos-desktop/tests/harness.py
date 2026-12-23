@@ -35,7 +35,8 @@ as needrestart's on GitHub's runners, while fakeroot ends its server (faked) as 
 starts after that finds no server, makes the server's message queues and semaphore anew (libfakeroot does, when it is
 loaded) and waits on them for ever; it held dpkg's stderr, so the call never ended either. So fakeroot runs dpkg below a
 shell that waits for all of them (WAIT_FOR_ALL). A call that still takes longer than CALL_LIMIT is ended, with all its
-processes and queues, and fails with the list of them.
+processes and queues, and fails with the list of them. So does a call after which a process of it runs on that closed
+all its descriptors, such as a daemon a script started: WAIT_FOR_ALL cannot see it (LEFT_GRACE).
 """
 
 from __future__ import annotations
@@ -83,8 +84,12 @@ UNATTENDED = ("--force-confdef", "--force-confold")
 # The exit status of a dpkg call that kill_at or fail_at="kill" ended: fakeroot's, for a child ended by SIGKILL.
 KILLED = 128 + 9
 # A call that takes longer hangs: in seconds, far above the slowest honest one (a traced install of an edition's four
-# packages, about a second on GitHub's runners).
-CALL_LIMIT = 300
+# packages, about a second on GitHub's runners). On a disk that other jobs keep busy every synced file can wait for
+# seconds, and a whole call far longer: run the tests with TMPDIR in memory, or raise the limit with this variable.
+CALL_LIMIT = int(os.environ.get("CARAMOS_CALL_LIMIT", "300"))
+# How long the processes of a call that has ended may take to end too (faked, after its command): in seconds. What
+# runs longer was left running by a script, with all its descriptors closed, so WAIT_FOR_ALL did not wait for it.
+LEFT_GRACE = 5
 # Runs its arguments and ends with their exit status, but not before every process they started has closed descriptor 8,
 # which each of them inherits: the shell reads the other end until then.
 WAIT_FOR_ALL = 'exec 3>&1; status=$("$@" 8>&1 >&3 3>&-; echo $?); exit "$status"'
@@ -794,6 +799,12 @@ class FakeRoot:
             ) from None
         finally:
             self._session = 0
+        left = self._left_running()
+        if left:
+            self._end_processes()
+            raise AssertionError(
+                f"{' '.join(command)}\nended, but left these processes running, now ended:\n" + "\n".join(left)
+            )
         if any(NEEDRESTART_PROGRAM in hook for hook in dpkg_hook_commands(self.home)):
             stderr = NEEDRESTART_LINE_RE.sub("", stderr)
         return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
@@ -837,6 +848,15 @@ class FakeRoot:
 
         tops = sorted({parent for parent, _ in rows.values() if parent not in rows})
         return [line for parent in tops for line in below(parent, 1)]
+
+    def _left_running(self) -> list[str]:
+        """What still runs of this root's calls LEFT_GRACE seconds after the last one ended."""
+        end = time.monotonic() + LEFT_GRACE
+        while True:
+            left = self.processes()
+            if not left or time.monotonic() > end:
+                return left
+            time.sleep(0.05)
 
     def _end_processes(self) -> None:
         """End every process of this root's calls, faked last, and remove the queues and semaphores of their fakeroots.

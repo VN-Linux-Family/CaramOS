@@ -11,12 +11,14 @@ HOME they would write into the settings of whoever runs the tests.
 from __future__ import annotations
 
 import errno
+import fcntl
 import hashlib
 import json
 import os
 import shutil
 import signal
 import stat
+import struct
 import subprocess
 import sys
 import textwrap
@@ -32,6 +34,7 @@ from test_user_steps import ID, LIBRARY, OLD_TIME, OTHER_ID, UID, USER
 from caramos_user_steps import convert as convert_module
 from caramos_user_steps import input_method
 from caramos_user_steps import main as main_module
+from caramos_user_steps import stamp as stamp_module
 from caramos_user_steps.convert import default_keys
 
 THIRD_ID = "11111111-2222-3333-4444-555555555555"
@@ -808,6 +811,133 @@ class FailureTests(ConvertCase):
                 self.assertIn(f"accounts {ID}\nconvert {ID} 3\n", self.stamp() or "")
                 self.assertTrue(any(str(config / relative) in line for line in self.log_lines()))
                 (config / relative).chmod(0o755)
+
+    def locked(self, path: Path, flag: int):
+        """As after `chattr +i` (0x10) or `+a` (0x20), which take root to set: the answer of the file system is made up."""
+        inode, real_ioctl = path.stat().st_ino, fcntl.ioctl
+
+        def ioctl(descriptor, request, *args):
+            if request != stamp_module.FS_IOC_GETFLAGS:
+                return real_ioctl(descriptor, request, *args)
+            # 0x80000: a flag that every file of ext4 has (extents).
+            return struct.pack("ii", 0x80000 | (flag if os.fstat(descriptor).st_ino == inode else 0), 0)
+
+        return mock.patch("fcntl.ioctl", ioctl)
+
+    def test_locked_file_of_the_input_method(self) -> None:
+        # Lotus takes over at the very end, so what it needs is asked for before the first reset too.
+        self.mint_account()
+        file = self.home_file(".xinputrc", "run_im ibus\n")
+        before = self.user_dconf()
+        with self.locked(file, 0x10):
+            self.login()
+        self.assertEqual((before, []), (self.user_dconf(), self.resets()))
+        self.assertFalse(self.saved.exists())
+        self.assertTrue(any(f"{file} is locked" in line for line in self.log_lines()))
+        self.login()
+        self.assert_converted()
+
+    def test_locked_file_is_found_before_anything_is_reset(self) -> None:
+        config = self.home / ".config"
+        for relative, flag in (("dconf/user", 0x10), ("xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml", 0x10),
+                               ("cinnamon/spices/menu@cinnamon.org/0.json", 0x20), ("cinnamon/spices", 0x20),
+                               ("xfce4/panel/launcher-3", 0x10), ("cinnamon", 0x20)):
+            with self.subTest(relative):
+                self.mint_values_again()
+                self.stamp_path.unlink(missing_ok=True)
+                before, calls = self.settings(), len(self.resets())
+                with self.locked(config / relative, flag):
+                    self.login()
+                self.assertEqual((before, calls), (self.settings(), len(self.resets())))
+                self.assertFalse(self.saved.exists())
+                self.assertTrue(any(f"{config / relative} is locked" in line for line in self.log_lines()))
+                # The person unlocks it.
+                self.login()
+                self.assert_converted()
+                shutil.rmtree(self.copies)
+
+    def test_lock_is_read_from_the_file_system(self) -> None:
+        # The number of the call and its answer are right: a flag that needs no root (`chattr +d`) is seen.
+        file = self.home_file("flags", "")
+        nodump, set_flags = 0x40, 0x40086602
+        with open(file, "rb") as opened:
+            try:
+                fcntl.ioctl(opened, set_flags, struct.pack("ii", nodump, 0))
+            except OSError as error:
+                self.skipTest(f"no such flags here: {error}")
+        self.assertFalse(stamp_module.locked(file))
+        with mock.patch.object(stamp_module, "LOCKED_FLAGS", nodump):
+            self.assertTrue(stamp_module.locked(file))
+
+    def test_channel_that_cannot_be_deleted_does_not_stop_the_others(self) -> None:
+        self.mint_account()
+        channels = self.home / ".config/xfce4/xfconf/xfce-perchannel-xml"
+        real_unlink = os.unlink
+
+        def unlink(path, *args, **kwargs):
+            if str(path).endswith("xfce4-panel.xml"):
+                raise PermissionError(errno.EPERM, os.strerror(errno.EPERM), str(path))
+            return real_unlink(path, *args, **kwargs)
+
+        with mock.patch("os.unlink", unlink):
+            self.login()
+        self.assertTrue((channels / "xfce4-panel.xml").exists())
+        self.assertFalse((channels / "xsettings.xml").exists())
+        self.assertTrue((self.home / ".config/cinnamon/spices").is_dir())
+        self.assertTrue(any("1 resets were refused: xfce4-panel" in line for line in self.log_lines()))
+        self.login()
+        self.assert_whole_copy()
+        self.assert_converted()
+
+    def test_info_that_cannot_be_read_ends_the_try(self) -> None:
+        # The first try saved and reset a part. A disk or a server that then does not give info.json says nothing about
+        # whose copy it is: it must not move aside for one of the half reset settings.
+        self.mint_account()
+        self.environ["FAKE_LOCKED"] = "/org/cinnamon/sounds/login-enabled"
+        self.login()
+        first, before, calls = tree(self.saved), self.settings(), len(self.resets())
+        info = self.saved / "info.json"
+        real_open = os.open
+        del self.environ["FAKE_LOCKED"]
+        for number in (errno.EIO, errno.ESTALE):
+            def failing(path, *args, **kwargs):
+                if str(path) == str(info):
+                    raise OSError(number, os.strerror(number), str(path))
+                return real_open(path, *args, **kwargs)
+
+            self.stamp_path.write_text(f"convert {ID} 1\n", encoding="ascii")
+            with self.subTest(errno.errorcode[number]), mock.patch("os.open", failing):
+                self.login()
+            self.assertEqual((before, calls), (self.settings(), len(self.resets())))
+            self.assertEqual(["before-caramos"], os.listdir(self.copies))
+            self.assertEqual(first, tree(self.saved))
+        self.login()
+        self.assertEqual(["before-caramos"], os.listdir(self.copies))
+        self.assert_whole_copy()
+        self.assert_converted()
+
+    def test_copy_that_brings_nothing_new_is_not_synced(self) -> None:
+        # On a slow disk the sync takes the time of a try. So the second one compares first, and gets to its resets.
+        self.mint_account()
+        self.home_file(".xinputrc", "run_im ibus\n")
+        self.home_file(".config/fcitx5/conf/x.conf", "a=1\n")
+        self.home_file(".config/autostart/ibus.desktop", "[Desktop Entry]\nExec=ibus-daemon -drx\n")
+        self.environ["FAKE_LOCKED"] = "/org/cinnamon/sounds/login-enabled"
+        self.login()
+        self.assertEqual(["autostart", "fcitx5", "xinputrc"], sorted(os.listdir(self.saved / "input-method")))
+        del self.environ["FAKE_LOCKED"]
+        synced = []
+        real_fsync = os.fsync
+
+        def fsync(descriptor: int) -> None:
+            synced.append(os.readlink(f"/proc/self/fd/{descriptor}"))
+            real_fsync(descriptor)
+
+        with mock.patch("os.fsync", fsync):
+            self.login()
+        self.assertEqual([], [path for path in synced if "before-caramos" in path])
+        self.assertIn(str(self.copies), synced)
+        self.assert_converted()
 
     def person_sets_theme(self, value: str) -> None:
         self.dconf_values(user={**self.user_dconf(), "/org/cinnamon/desktop/interface/gtk-theme": value})

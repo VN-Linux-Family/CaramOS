@@ -5,16 +5,17 @@
     upload.py FOLDER --ppa main|test [--n N] [--key KEY] [--check-only] [--known-patch-issue NUMBER]
 
 FOLDER is the package's folder below packages/ (`caramos-ota`, `veyon/4.11`). Exit 0: sent, every check passed (with
---check-only), or the package is already on the test PPA as it is; 1: refused, with every reason, or a step failed;
-2: no answer from Launchpad or GitHub, or the program broke; 130: Ctrl-C. The main PPA always asks to type the version,
-after the checks and before anything is built.
+--check-only), or the package is already on the test PPA as it is; 1: refused, with every reason, or a step failed, or
+the site did not confirm the 5% row of a handover release (also when it does not answer); 2: no answer from Launchpad or
+GitHub, or the program broke; 130: Ctrl-C. The main PPA always asks to type the version, after the checks and before
+anything is built.
 
 What is sent is HEAD, exported with `git archive` into a new folder below ~/.cache/caramos-release/ (Docker cannot see
 every /tmp), which is removed at the end. In that copy only, a test build of the two stamped packages gets its number
 (tools/build/stamp_test_build.py), and every build for the test PPA one line `* Commit: <sha>` in its newest changelog
 entry, from which check 9 later knows what was tested. Then `make source`, one .changes with the right source and
-version, debsign, and dput with the system's /etc/dput.cf only: a [ppa] stanza in a person's own ~/.dput.cf could send
-"ppa:" elsewhere.
+version, debsign, the 5% row when the release is a handover (main PPA, rollout_row.py), and dput with the system's
+/etc/dput.cf only: a [ppa] stanza in a person's own ~/.dput.cf could send "ppa:" elsewhere.
 
 What is checked is the commit HEAD of the repository this file is in, never the working tree: the job is read from
 git, and the commands of checks 5 and 6 run in a tree exported with `git archive`. `--n N` is needed for the two
@@ -74,6 +75,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves this folder out
 
 import ppa  # noqa: E402
+import rollout_row  # noqa: E402
 
 TOP = Path(__file__).resolve().parents[2]
 REPOSITORY = "VN-Linux-Family/CaramOS"
@@ -1249,6 +1251,36 @@ def send(job: Job, changes: Path, world: World) -> None:
           f"the upload of {job.source} {job.version} to {ppa.TARGET[job.ppa]}")
 
 
+def row_before_dput(job: Job, tree: Path, world: World) -> None:
+    """Task 5: before a package of a handover release goes to the main PPA, its 5% row is there (rollout_row.py).
+    Every time, whatever the folder: the row may have been stopped since the last dput. `tree` is job.commit's.
+    ppa.PpaError when Launchpad does not say whether the release is out already: nobody guesses, nothing is sent."""
+
+    if job.ppa != ppa.MAIN:
+        return
+    try:
+        handover = rollout_row.handover_release(tree)
+        if handover is None:
+            return
+        if "~" in handover:
+            raise rollout_row.RowError(f"HANDOVER_RELEASE is {handover}, left from the test PPA. It has to be the number "
+                                       "of the handover release: computers would ask for the row of that number, and "
+                                       "without a row a release is open to all")
+        ota = _first_entry((Path(tree) / OTA_CHANGELOG).read_text(encoding="utf-8"), OTA_CHANGELOG)["version"]
+        match = REVISION_RE.match(ota)
+        if not match or match["release"] != handover:  # another release, a hotfix after the handover too
+            print(f"no 5% row is made: the handover release is {handover}, this is caramos-ota {ota}")
+            return
+        # The release is out once the main PPA has had its caramos-ota, whatever became of it since. Until then the row
+        # is made, or is at 5%. The revision of this package says nothing: -0caramos1 may never have been sent.
+        had = ppa.sources(ppa.MAIN, "caramos-ota", _launchpad(dataclasses.replace(world, answers={})))
+        released = any((found := REVISION_RE.match(entry.version)) and found["release"] == handover for entry in had)
+        rollout_row.ensure_row(handover, rollout_row.TOKEN_FILE, rollout_row.landing_from_environment(),
+                               released=released)
+    except (rollout_row.RowError, OSError) as error:
+        raise Refused(f"{job.source} {job.version} is not sent: {error}") from None
+
+
 class SentFile:
     """`<ppa> <source> <version> <time>`, one line for each dput. Launchpad shows an upload some minutes later."""
 
@@ -1389,6 +1421,7 @@ def build_and_send(job: Job, world: World, key: str | None, cache: Path) -> None
             print(f"building {job.source} {job.version} from commit {job.commit}")
             changes = build(job, world, work, key=key)
             _still_free(job, world)
+            row_before_dput(job, work / "tree", world)  # a handover release: its 5% row first
             # The line comes first: after a Ctrl-C in the middle of a dput nobody knows whether it arrived.
             sent.add(job, world.now())
             try:

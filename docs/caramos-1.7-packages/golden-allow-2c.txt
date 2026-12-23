@@ -309,4 +309,7 @@ files:/usr/share/linuxmint/adjustments/20-caramos.overwrite  # 17: keeps CaramOS
 #  9. files:/usr/share/caramos/greeter/gtk.css: the names of the other accounts on the login screen
 # 14. files:/etc/skel/.config/mimeapps.list and files:*:~/.config/mimeapps.list: Firefox stays the browser when somebody
 #     installs Chrome
+#     files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux.nemo_action and
+#     files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux/copy-pah.sh: Copy path gives every file name whole, one
+#     or several files
 # Line 5 (Flameshot) is in golden-allow-2d.txt; what a copy of it uses more is no record.

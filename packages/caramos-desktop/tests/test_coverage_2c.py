@@ -124,6 +124,7 @@ KEPT_RECORDS = tuple(record for text in (
     # line 2
     "files:/usr/share/linuxmint/{mintchat/mintchat,mintdrivers/main,mintupdate/main,mintwelcome/mintwelcome}.ui",
     "files:/usr/share/linuxmint/{locale,mintreport/reports}/**",
+    # line 14: Copy path gives every file name whole, one or several files
     "files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux.nemo_action",
     "files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux/copy-pah.sh",
     "files:/usr/share/pixmaps/caramos-logo.png",

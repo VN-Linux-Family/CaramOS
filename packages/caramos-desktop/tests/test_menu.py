@@ -12,13 +12,16 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import stat
+import string
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import quote
 
 from fakepkg import make_deb
 from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_tools
@@ -99,8 +102,6 @@ SAME_AS_1X = {
     # caramos-evolution-alarm-notify ends with its session since the first Xfce trial of 1.7.0 (M6), otherwise the same as
     # 1.x's: tests/test_session_wrappers.py.
     PRIMER: ("1cedbf6b8185b1d5", 0o644),
-    f"{ACTIONS}/{COPY_PATH}.nemo_action": ("3ac703f9a5d93f4c", 0o644),
-    f"{ACTIONS}/{COPY_PATH}/copy-pah.sh": ("954086e099651fe6", 0o755),
     f"{ACTIONS}/{COPY_PATH}/icon.png": ("34ec31f99dce6b83", 0o644),
     f"{ACTIONS}/{COPY_PATH}/metadata.json": ("14667ed1269128d6", 0o644),
     f"{ACTIONS}/{SHORTCUT}.nemo_action": ("c4498c79565795ce", 0o644),
@@ -126,8 +127,19 @@ OLD_NAMES = {
     "io.github.celluloid_player.Celluloid.desktop": "celluloid.desktop",
     "org.x.editor.desktop": "xed.desktop",
 }
-# text.py is the one file of the actions that CaramOS changes: where its translations are.
-CHANGED = f"{ACTIONS}/{SHORTCUT}/text.py"
+# The files of the actions that CaramOS changes, with their modes: text.py, where its translations are, and the action
+# and the script of Copy path, which differ from 1.x so that every file name arrives whole, for one or several files.
+TEXT = f"{ACTIONS}/{SHORTCUT}/text.py"
+COPY_PATH_ACTION = f"{ACTIONS}/{COPY_PATH}.nemo_action"
+COPY_PATH_SCRIPT = f"{ACTIONS}/{COPY_PATH}/copy-pah.sh"
+CHANGED = {TEXT: 0o644, COPY_PATH_ACTION: 0o644, COPY_PATH_SCRIPT: 0o755}
+# 1.x's action (3ac703f9a5d93f4c, tests/data/forms-2c.tsv) without its Exec line: the rest is the same. Its script
+# (954086e099651fe6) is replaced.
+COPY_PATH_ACTION_WITHOUT_EXEC = "9b1e58aaf440d30f"
+COPY_PATH_SCRIPT_1X = "954086e099651fe6"
+COPY_PATH_EXEC = f"Exec=/{COPY_PATH_SCRIPT} %F %U"
+# The characters that GLib leaves as they are in a file's address (g_filename_to_uri), besides letters, digits and -._~
+URI_SAFE = "/!$&'()*+,=:@"
 LANGUAGES = (
     "bg_BG ca cs da de es eu fi fr hr hu it ja nl pt pt_BR ru tr uk vi zh_CN"  # the 21 that a 1.5.4 home has
 ).split()
@@ -322,9 +334,101 @@ class ProgramTests(DebCase):
 class FilesTests(DebCase):
     def test_nothing_else_in_the_folders(self) -> None:
         """No catalogs, no template and no second .nemo_action next to the scripts, as the ISO had them."""
-        expected = {path for path in SAME_AS_1X if path.startswith(f"{ACTIONS}/")} | {CHANGED}
+        expected = {path for path in SAME_AS_1X if path.startswith(f"{ACTIONS}/")} | set(CHANGED)
         self.assertEqual({f"{ACTIONS}/{name}" for name in self.files_below(ACTIONS)}, expected)
-        self.assertEqual(stat.S_IMODE((self.tree / CHANGED).stat().st_mode), 0o644)
+        for path, mode in CHANGED.items():
+            self.assertEqual(stat.S_IMODE((self.tree / path).stat().st_mode), mode, path)
+
+    def test_copy_path_differs_from_1x_in_one_line(self) -> None:
+        lines = (self.tree / COPY_PATH_ACTION).read_text(encoding="utf-8").splitlines(keepends=True)
+        self.assertEqual([line for line in lines if line.startswith("Exec=")], [f"{COPY_PATH_EXEC}\n"])
+        rest = "".join(line for line in lines if not line.startswith("Exec="))
+        self.assertEqual(hashlib.sha256(rest.encode()).hexdigest()[:16], COPY_PATH_ACTION_WITHOUT_EXEC)
+        self.assertNotEqual(sha256(self.tree / COPY_PATH_SCRIPT)[:16], COPY_PATH_SCRIPT_1X)
+        subprocess.run(["bash", "-n", str(self.tree / COPY_PATH_SCRIPT)], check=True)
+
+    def start(self, uuid: str, folder: Path, files: list[tuple[str | None, str]], programs: dict[str, str]) -> None:
+        """Starts the action for the selected files the way Nemo 6.6.3 does (nemo-action.c: get_path,
+        expand_action_string, then g_spawn_command_line_async, which splits the line as shlex does). Each file is
+        its path, None for one without a path of its own, and its address. `programs` stand in for those of the system,
+        by name; they and the script are kept in `folder`/bin."""
+        action = entry(self.tree / ACTIONS / f"{uuid}.nemo_action")
+
+        def inserted(text: str | None) -> str:
+            if action.get("Quote") == "double":
+                return '"' + (text or "").replace("\\", "\\\\").replace('"', '\\"') + '"'
+            return re.sub(r"([ \t'\"\\#])", r"\\\1", text or "")
+
+        def every(kind: str) -> str:
+            return " ".join(inserted(path if kind == "%F" else address) for path, address in files)
+
+        command = re.sub(r"^<(.*)>$", rf"/{ACTIONS}/\1", action["Exec"])
+        command = re.sub("%[FU]", lambda m: every(m[0]), command)
+        (folder / "bin").mkdir(exist_ok=True)
+        for name, text in programs.items():
+            (folder / "bin" / name).write_text(text, encoding="utf-8")
+            (folder / "bin" / name).chmod(0o755)
+        arguments = [arg.replace("/usr/share/nemo/", f"{self.tree}/usr/share/nemo/") for arg in shlex.split(command)]
+        # The script with the programs that it calls by their whole path taken from bin/ too.
+        script = next(index for index, arg in enumerate(arguments) if f"/{uuid}/" in arg)
+        if arguments[script].endswith(".sh"):
+            copy = folder / "bin/script"
+            text = Path(arguments[script]).read_text(encoding="utf-8")
+            for name in programs:
+                text = text.replace(f"/usr/bin/{name}", str(folder / "bin" / name))
+            copy.write_text(text, encoding="utf-8")
+            copy.chmod(0o755)
+            arguments[script] = str(copy)
+        env = {"PATH": f"{folder / 'bin'}:/usr/bin:/bin", "HOME": str(folder), "OUT": str(folder / "out"),
+               "XDG_SESSION_TYPE": "x11", "LANG": "C.UTF-8"}
+        subprocess.run(arguments, env=env, cwd=folder, check=True, capture_output=True)
+
+    def copy_path(self, folder: Path, files: list[tuple[str | None, str]]) -> bytes:
+        """What Copy path puts on the clipboard."""
+        self.start(COPY_PATH, folder, files, {"xclip": '#!/bin/sh\ncat > "$OUT"\n'})
+        return (folder / "out").read_bytes()
+
+    def local(self, *paths: str) -> list[tuple[str | None, str]]:
+        return [(path, "file://" + quote(os.fsencode(path), safe=URI_SAFE)) for path in paths]
+
+    def test_file_names_arrive_whole(self) -> None:
+        """Whatever a file is called, the action gets exactly that name."""
+        marks = string.punctuation.replace("/", "")
+        names = ("Báo cáo tháng 12.txt", "a  b", " a", "a\t", "-n", "a%Ub", os.fsdecode(b"\xff\xfe.txt"), marks,
+                 *(f"a{mark}b" for mark in marks))
+        kde_connect = {
+            "kdeconnect-cli": '#!/bin/sh\n[ "$1" = --id-name-only ] && echo "id1 Phone" || printf %s "$4" > "$OUT"\n',
+            "xenity": "#!/bin/sh\necho Phone\n",
+        }
+        for uuid, programs, more in ((COPY_PATH, {"xclip": '#!/bin/sh\ncat > "$OUT"\n'}, ("line\nbreak",)),
+                                     (KDE_CONNECT, kde_connect, ())):
+            for name in names + more:
+                with self.subTest(uuid=uuid, name=name), tempfile.TemporaryDirectory(prefix="caramos-names-") as tmp:
+                    path = f"{tmp}/{name}"
+                    self.start(uuid, Path(tmp), self.local(path), programs)
+                    self.assertEqual((Path(tmp) / "out").read_bytes(), os.fsencode(path))
+
+    def test_copy_path_gives_every_file(self) -> None:
+        """Several files give every path, one on each line, in the order of the selection."""
+        with tempfile.TemporaryDirectory(prefix="caramos-names-") as tmp:
+            paths = [f"{tmp}/{name}" for name in ("b.txt", "Báo cáo.txt", "c d.txt", "a  b")]
+            self.assertEqual(self.copy_path(Path(tmp), self.local(*paths)), "\n".join(paths).encode())
+
+    def test_copy_path_on_a_network_place(self) -> None:
+        """A file of a network place gives its local path when it has one, otherwise its address, decoded for reading."""
+        with tempfile.TemporaryDirectory(prefix="caramos-names-") as tmp:
+            share = f"{tmp}/run/user/1000/gvfs/smb-share:server=nas,share=chung"
+            os.makedirs(share)
+            for paths in ([f"{share}/Báo cáo.txt"], [f"{share}/Báo cáo.txt", f"{share}/b.txt"]):
+                with self.subTest(files=len(paths)):
+                    self.assertEqual(self.copy_path(Path(tmp), self.local(*paths)), "\n".join(paths).encode())
+            files = [(None, "sftp://nas/home/chung/B%C3%A1o%20c%C3%A1o%2025%25.txt"),
+                     (f"{tmp}/a.txt", f"file://{tmp}/a.txt"),
+                     (None, "trash:///x%5Cy%22z%0Aw"),
+                     (None, "smb://nas/chung/%FF.txt")]
+            wanted = [b"sftp://nas/home/chung/B\xc3\xa1o c\xc3\xa1o 25%.txt", f"{tmp}/a.txt".encode(), b'trash:///x\\y"z\nw',
+                      b"smb://nas/chung/\xff.txt"]
+            self.assertEqual(self.copy_path(Path(tmp), files), b"\n".join(wanted))
 
     def test_actions_name_only_files_that_are_there(self) -> None:
         """Every file that an Exec= or a Conditions= names is in this package or in caramos-ota."""

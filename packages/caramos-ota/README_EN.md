@@ -89,8 +89,8 @@ themselves.
 
 We can release a CaramOS version to 5% of all computers, watch the reports, then go to 25% and to everyone. The percentage
 is set on the CaramOS site's admin page (`/quan-tri`). On the computer's side, a hash of the machine-id and the network
-card's address puts it in one of 100 groups, 0 to 99, for good; cloned lab computers end up in different groups. A group
-below the percentage takes the release.
+card's address puts it in one of 100 groups, 0 to 99, for good. Cloned lab computers are spread over the groups like
+any others, because their cards differ. A group below the percentage takes the release.
 
 The computer asks "what is the percentage of 1.7.0.2?" and nothing more, then decides for itself. Its group is never
 sent, logged or saved.
@@ -107,9 +107,11 @@ A computer whose CaramOS packages are broken, and which only the new release can
 like any other.
 
 The question comes up twice in a check: for caramos-ota's own update, and for the packages that belong to the installed
-release. When the gate itself fails on a computer (a damaged state file, no way to work out the group), caramos-ota still
-updates itself and the other packages wait. `rollout.URL` holds the address; while it is empty, nobody is asked and every
-release installs at once.
+release. When the gate itself fails on a computer (no way to work out the group, no room on the disk to write),
+caramos-ota still updates itself and the other packages wait. The one exception is a release at 0%, which holds
+caramos-ota too. A damaged state file spoils a single question: the one about the packages, later in the same check,
+already has a new file and is decided as usual. `rollout.URL` holds the address; while it is empty, nobody is asked and
+every release installs at once.
 
 A rollout only holds back caramos-ota's own path. `apt upgrade` in a terminal and Linux Mint's Update Manager install
 whatever the PPA has.
@@ -143,11 +145,12 @@ stay as they are.
 ```json
 {
   "schema": 1,
-  "self_update_unanswered_since": 1766457600,
+  "self_update_unanswered_since": 1767776400,
   "releases": {
-    "1.7.0.2": {"asked": 1766371200, "percent": 5, "unanswered_since": 1766457600, "let_through": true}
+    "1.7.0.2": {"asked": 1767603600, "unanswered_since": 1766394000, "let_through": true},
+    "1.7.0.3": {"asked": 1767776400, "percent": 5, "unanswered_since": 1767776400}
   },
-  "waiting": {"release": "1.7.0.2", "reason": "rollout"}
+  "waiting": {"release": "1.7.0.3", "reason": "rollout"}
 }
 ```
 
@@ -161,7 +164,7 @@ stay as they are.
 | `waiting` | what the self-update waits for; `--status` and the daily count read it |
 
 Do not delete the file on a user's computer, or the computer forgets a stop it has heard. A file that cannot be read is
-renamed to `rollout.json.corrupt`, and the next check starts with an empty one.
+renamed to `rollout.json.corrupt`, and the next question starts with an empty one.
 
 ### Trying it out
 
@@ -356,7 +359,7 @@ Fast loop while editing Python/applet code, without building a `.deb`: `make vm-
 Expected behavior:
 
 - Non-CaramOS systems fail closed.
-- `--check` runs no migration and installs no new package. It does update caramos-ota and the CaramOS PPA packages that are already installed.
+- `--check` runs no migration and installs no new CaramOS package. It does update caramos-ota and the CaramOS PPA packages that are already installed.
 - `--dry-run` does not mutate the system and does not write the ledger.
 - The updater prints timestamp migrations it will run.
 - Migration failures fail closed and never guess a target.
@@ -428,7 +431,7 @@ If true rollback is required, each migration needs its own tested `rollback(cont
 - Avoid `shell=True` unless required.
 - Do not download `.deb` files manually from the Internet.
 - Do not auto-add PPAs.
-- The daily check only updates caramos-ota, the App Center and CaramOS PPA packages that are already installed. Migrations run by themselves only through `caramos-ota-auto-update.service`, when automatic updates are on.
+- The daily check only touches what is already on the computer: caramos-ota, the App Center, the CaramOS PPA packages, the sets of CaramOS Looks, a Zalo update that was waiting and a half-installed WPS Office. Migrations run by themselves only through `caramos-ota-auto-update.service`, when automatic updates are on.
 - Background system updates (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, once a day): only with the "Install system fixes automatically" switch on (`SYSTEM_UPDATES` in `/etc/caramos-ota/auto-update.conf`, on by default), on mains power and on a connection that is not metered. Security runs and the rest take turns, at most 150 packages a run. Never: removing packages (`--no-remove`), replacing configuration (`--force-confold`), touching caramos-ota, caramos-app-center, any other package from the CaramOS PPA (the daily check updates those), the NVIDIA driver or held packages. An Ubuntu upgrade that cannot go in unless a held package or an installed CaramOS PPA package changes too waits, and the log names that package. The kernel goes with the prebuilt NVIDIA modules; with `nvidia-dkms` and no modules for the new kernel, the old kernel stays. After a kernel, only a restart notice; never an automatic restart.
 - Log every migration step.
 - Keep migrations rerunnable as much as possible.
@@ -452,7 +455,7 @@ If true rollback is required, each migration needs its own tested `rollback(cont
 - [ ] `make build` passes.
 - [ ] The `.deb` contains CLI, notifier, updater, and migrations.
 - [ ] Local VM install passes.
-- [ ] `caramos-ota --check` runs no migration, installs no new package and takes no package beyond the release's list.
+- [ ] `caramos-ota --check` runs no migration, installs no new CaramOS package and takes no package beyond the release's list.
 - [ ] `caramos-ota-update --dry-run` does not mutate the system.
 - [ ] Migration failure fails closed and never guesses a target.
 - [ ] Real release uses `make release VERSION=x.y.z`.

@@ -45,13 +45,18 @@ class WorldTests(unittest.TestCase):
                 self.assertRaises(PermissionError, sock.connect, "/run/dbus/system_bus_socket")
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                 self.assertRaises(PermissionError, sock.sendto, b"", ("192.0.2.1", 53))
+                self.assertRaises(PermissionError, sock.sendmsg, [b""], [], 0, ("192.0.2.1", 53))
             self.assertRaises(PermissionError, socket.getaddrinfo, "caramos.example", 443)
+            self.assertRaises(PermissionError, socket.gethostbyaddr, "192.0.2.1")
             self.assertRaises(PermissionError, subprocess.run, ["true"])
+            self.assertRaises(PermissionError, os.system, "true")
+            self.assertRaises(PermissionError, os.posix_spawn, "/bin/true", ["true"], {})
             direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             self.assertRaises(OSError, direct.open, "http://192.0.2.1/api/active", timeout=1)
-            self.assertEqual(7, len(world.leaks))
+            self.assertEqual(11, len(world.leaks))
+            self.assertRaisesRegex(AssertionError, "wanted to leave this computer", world.check)
             self.assertEqual(EXIT_OK, world.check())
-            self.assertEqual(([], 1), (world.leaks, len(world.landing.reports)))
+            self.assertEqual(1, len(world.landing.reports))
             self.assertRaisesRegex(AssertionError, "one made-up computer", World().__enter__)
             # caramos-ota goes on when it cannot ask. The test does not: whoever moves an address must hear of it.
             for name, release in (("CARAMOS_OTA_STATS_URL", R2), (rollout.URL_ENV, R3)):
@@ -59,6 +64,35 @@ class WorldTests(unittest.TestCase):
                     world.release(release)
                     world.days(1)
                     self.assertRaisesRegex(AssertionError, "wanted to leave this computer", world.check)
+
+    def test_the_made_up_apt_refuses(self) -> None:
+        """What the real one refuses (each seen on Ubuntu 24.04, also with -s), and what caramos-ota must never ask it:
+        something with an unknown flag, or a question to whoever sits there."""
+
+        install = ["apt-get", "install", "--yes"]
+        with World(packages={"fcitx5": FCITX[R1]}, installed=("fcitx5",)) as world:
+            for wrong in ([*install, "--no-removes", "--", "fcitx5"], ["apt-get", "install", "--", "fcitx5"]):
+                self.assertRaises(NotImplementedError, world.apt.run, wrong)
+            self.assertRaisesRegex(AssertionError, "the made-up apt could not answer", world.check)
+            world.publish("fcitx5", FCITX[R2])
+            world.apt.read_repositories()
+            has, theirs = Installed(FCITX[R1]), Installed("1.0", (f"fcitx5 (= {FCITX[R1]})",))
+            for packages, flags, words in (
+                    ({"fcitx5": has, "theirs": theirs}, ["--no-remove"], "remove is disabled"),
+                    ({"fcitx5": has, "theirs": theirs._replace(state="hi")}, [], "Unmet dependencies"),
+                    ({"fcitx5": has._replace(state="hi")}, [], "Held packages were changed"),
+                    ({"fcitx5": Installed(FCITX[R3])}, [], "were downgraded")):
+                for simulated in ([], ["-s"]):
+                    with self.subTest(words, simulated=simulated):
+                        world.apt.dpkg = dict(packages)
+                        refused = world.apt.run([*install, *flags, *simulated, "--", f"fcitx5={FCITX[R2]}"],
+                                                capture=True, allow_fail=True)
+                        self.assertEqual(100, refused.returncode)
+                        self.assertIn(words, refused.stderr)
+                        self.assertEqual(packages, world.apt.dpkg)
+            world.apt.dpkg = {"fcitx5": has, "theirs": theirs}
+            world.apt.run([*install, "--", "fcitx5"])
+            self.assertEqual({"fcitx5": Installed(FCITX[R2])}, world.apt.dpkg)
 
     def test_the_world_hides_the_host(self) -> None:
         """The same check on a computer that has none of the files: the result is the same, and nothing was looked
@@ -96,9 +130,10 @@ class Chain(unittest.TestCase):
               asked: tuple[str, ...] = ()) -> None:
         """One check, and what is there after it: the releases of caramos-ota and of fcitx5 (the same one, when only one
         is given), what caramos-ota waits for, and the releases the site was asked about. A check that waits is as good
-        as any: it ends with 0."""
+        as any: it ends with 0, and at its end, not where caramos-ota's own update waits."""
 
         self.assertEqual(EXIT_OK, world.check(), world.log)
+        self.assertEqual(1, len(world.lines("Finished caramos-ota action=check")), world.log)
         self.assertEqual((deb(engine), FCITX[fcitx or engine]), (world.version(ENGINE), world.version("fcitx5")),
                          world.log)
         self.assertEqual(waits, rollout.waiting(), world.log)
@@ -144,6 +179,17 @@ class RolloutTests(Chain):
             world.days(1)
             self.check(world, R2)
             self.assertEqual([("update",)], world.did)
+
+    def test_what_this_release_brings_does_not_wait_for_the_next(self) -> None:
+        """caramos-ota waits, and its check goes on: what the installed release lists goes in when the PPA still has
+        that version. Its own percentage counts for that, not the one of the release on the PPA."""
+
+        with self.computer() as world:
+            world.apt.dpkg["fcitx5"] = world.apt.dpkg["fcitx5"]._replace(version="5.1.7-1build3")
+            world.release(R2, packages_of(R2) | {"fcitx5": FCITX[R1]})
+            world.landing.rows[R2] = 5
+            self.check(world, R1, waits=(R2, "rollout"), asked=(R2, R1))
+            self.assertEqual([("update",), ("install", {"fcitx5": FCITX[R1]})], world.did)
 
     def test_raising_five_to_twenty_five(self) -> None:
         """TC-ROL-04."""
@@ -201,6 +247,11 @@ class RolloutTests(Chain):
         """TC-ROL-11: the gate cannot read what it remembers. The next caramos-ota may bring the fix, so it goes in;
         the packages are not needed for that."""
 
+        with self.subTest("a stop (TC-ROL-07)"), self.computer() as world:
+            world.release(R2, packages_of(R2))
+            world.landing.rows[R2] = 0
+            rollout.STATE_FILE.write_text("{ garbage", encoding="utf-8")
+            self.check(world, R1, waits=(R2, "rollout"), asked=(R2,))
         with self.computer() as world:
             world.release(R2, packages_of(R2))
             world.landing.rows[R2] = 5
@@ -255,6 +306,27 @@ class RolloutTests(Chain):
             world.days(1)
             self.check(world, R2, asked=(R2, R2))
             self.assertEqual("0.5.1", world.version(business))
+
+    def test_what_someone_decided_stays(self) -> None:
+        """A held package is not updated, and neither is one whose update would remove a package that the release does
+        not name for that. The others go in."""
+
+        driver, theirs = "printer-driver-captdriver", Installed("1.0", (f"fcitx5 (= {FCITX[R1]})",))
+        for state, others, refused in (("hi", {}, 0), ("ii", {"theirs": theirs}, 1)):
+            with self.subTest(state), self.computer(installed=("fcitx5", driver)) as world:
+                world.apt.dpkg |= {"fcitx5": world.apt.dpkg["fcitx5"]._replace(state=state)} | others
+                world.release(R2, packages_of(R2))
+                self.check(world, R2, R1, asked=(R2, R2))
+                self.assertEqual(packages_of(R2)[driver], world.version(driver))
+                self.assertEqual({"theirs": theirs} if others else {},
+                                 {name: have for name, have in world.apt.dpkg.items() if name == "theirs"})
+                self.assertEqual(refused, len(world.lines("CaramOS package not updated: fcitx5")))
+        with self.subTest("caramos-ota"), self.computer() as world:
+            world.apt.dpkg[ENGINE] = world.apt.dpkg[ENGINE]._replace(state="hi")
+            world.release(R2, packages_of(R2))
+            self.assertEqual(EXIT_APT, world.check())
+            self.assertEqual({deb(R1)}, world.versions(ENGINE))
+            self.assertEqual(1, len(world.lines("caramos-ota is on hold")))
 
     def test_no_row_is_hundred(self) -> None:
         """TC-ROL-17: a hotfix that nobody made a row for."""
@@ -449,22 +521,25 @@ class BrokenPackagesTests(Chain):
                 world.landing.rows[R3] = 5
                 self.check(world, R2, R1, waits=(R3, "rollout"), asked=(R3,))
                 self.assertEqual({deb(R2)}, world.versions(*DESKTOP), "whole, so it waits for its turn as any other")
-            with self.subTest("the next release, without the files", **where), self.cut(**where) as world:
-                world.apt.files.clear()
-                world.release(R3, packages_of(R1))
-                world.landing.rows[R3] = 0
-                self.check(world, R2, R1, waits=(R3, "rollout"), asked=(R3,))
-                self.assertEqual([("configure",), ("update",)], world.did)
-                self.assertEqual(["Rollout 1.7.0.3: waits (rollout): the release is stopped (0%)"],
-                                 world.lines("Rollout 1.7.0.3: waits"))
-                self.assertTrue(world.lines("CaramOS packages are broken ("), world.log)
-                world.landing.rows[R3] = 5
-                world.days(1)
-                self.check(world, R3, R1, asked=(R3,))
-                self.assertEqual({deb(R3)}, world.versions(*DESKTOP))
-                self.assertEqual([("configure",), ("update",),
-                                  ("install", {name: deb(R3) for name in (ENGINE, *DESKTOP)}), RESTART, ("update",)],
-                                 world.did)
+            for stopped in (False, True):
+                with self.subTest("the next release, without the files", stopped=stopped, **where), \
+                        self.cut(**where) as world:
+                    world.apt.files.clear()
+                    world.release(R3, packages_of(R1))
+                    if stopped:
+                        world.landing.rows[R3] = 0
+                        self.check(world, R2, R1, waits=(R3, "rollout"), asked=(R3,))
+                        self.assertEqual([("configure",), ("update",)], world.did)
+                        self.assertEqual(["Rollout 1.7.0.3: waits (rollout): the release is stopped (0%)"],
+                                         world.lines("Rollout 1.7.0.3: waits"))
+                        self.assertTrue(world.lines("CaramOS packages are broken ("), world.log)
+                        world.days(1)
+                    world.landing.rows[R3] = 5
+                    self.check(world, R3, R1, asked=(R3,))
+                    self.assertEqual({deb(R3)}, world.versions(*DESKTOP))
+                    self.assertEqual([("configure",), ("update",),
+                                      ("install", {name: deb(R3) for name in (ENGINE, *DESKTOP)}), RESTART,
+                                      ("update",)], world.did)
 
     def test_a_package_alone_cut_in_the_middle(self) -> None:
         """fcitx5 depends on nothing of the PPA here. apt says nothing is wrong, though half of its files are new."""
@@ -508,20 +583,23 @@ def hidden_host(root: Path) -> Iterator[list[str]]:
             Path(os.__file__).parent)
     looked: list[str] = []
 
-    def guarded(real):
+    def guarded(real, paths):
         def call(path, *args, **options):
-            if not isinstance(path, int):
-                where = Path(os.path.abspath(os.fsdecode(path)))
-                if not any(folder == where or folder in where.parents for folder in ours):
-                    looked.append(str(where))
-                    raise FileNotFoundError(2, "No such file or directory", str(where))
+            for one in (path, *args[:paths - 1]):
+                if not isinstance(one, int):
+                    where = Path(os.path.abspath(os.fsdecode(one)))
+                    if not any(folder == where or folder in where.parents for folder in ours):
+                        looked.append(str(where))
+                        raise FileNotFoundError(2, "No such file or directory", str(where))
             return real(path, *args, **options)
         return call
 
     with contextlib.ExitStack() as stack:
         for module, name in ((builtins, "open"), (io, "open"), *((os, name) for name in (
-                "stat", "lstat", "open", "listdir", "scandir", "access", "readlink", "mkdir", "unlink", "chmod"))):
-            stack.enter_context(mock.patch.object(module, name, guarded(getattr(module, name))))
+                "stat", "lstat", "open", "listdir", "scandir", "access", "readlink", "mkdir", "unlink", "chmod",
+                "rmdir", "rename", "replace"))):
+            paths = 2 if name in ("rename", "replace") else 1
+            stack.enter_context(mock.patch.object(module, name, guarded(getattr(module, name), paths)))
         yield looked
 
 

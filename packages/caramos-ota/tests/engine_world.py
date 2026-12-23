@@ -15,8 +15,9 @@ Nothing else of this computer is read, changed or asked:
   `dpkg --compare-versions`.
 - every path that a module of caramos-ota names lies in a temporary folder.
 - a connection to anything but the made-up site, a question to a name server and any other process fail, and also fail
-  the check() in which they were tried: caramos-ota itself goes on without an answer, as it must, so an error alone
-  would not be seen. The real CaramOS site counts the computers that report to it, and a test must never be one of them.
+  the check() in which they were tried, or the next one: caramos-ota itself goes on without an answer, as it must, so an
+  error alone would not be seen. The real CaramOS site counts the computers that report to it, and a test must never be
+  one of them.
 
 One computer at a time. Standard library only, no root, no network, no python3-gi.
 """
@@ -27,7 +28,6 @@ import contextlib
 import functools
 import importlib
 import io
-import itertools
 import json
 import os
 import pkgutil
@@ -118,8 +118,14 @@ class PowerCut(BaseException):
 
 class Apt:
     """apt and dpkg as caramos-ota sees them. A repository has one version of a package, as a PPA does; apt knows what
-    it had at the last apt-get update. A command that the model does not know, or that it cannot answer, is in `errors`:
-    caramos-ota would go on after an exception alone."""
+    it had at the last apt-get update. A command or a flag that the model does not know, and what it cannot answer, is
+    in `errors`: caramos-ota would go on after an exception alone.
+
+    Kinder than apt here (the unit tests hold each command word for word, and test_apt_repair.py runs the real ones):
+    nobody looks at what an -o says, and what dpkg configures always works (_configure)."""
+
+    FLAGS = {"install": {"-s", "--yes", "--no-remove", "--reinstall", "--no-download", "--fix-broken"},
+             "download": set(), "check": set()}
 
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -221,7 +227,7 @@ class Apt:
         if program == "apt-cache" and rest[0] == "policy":
             return 0, self._policy(rest[1]), ""
         if program == "apt-mark" and rest == ["showhold"]:
-            return 0, "", ""
+            return 0, "".join(f"{name}\n" for name in sorted(self.dpkg) if self._held(name)), ""
         if program == "apt-mark" and rest[0] == "showauto":
             return 0, "".join(f"{name}\n" for name in rest[1:] if name in self.dpkg and self.dpkg[name].auto), ""
         if program == "apt-mark" and rest[0] == "auto":
@@ -267,23 +273,29 @@ class Apt:
         words, specs = (rest[:rest.index("--")], rest[rest.index("--") + 1:]) if "--" in rest else (rest, [])
         flags = {word for word in words if word.startswith("-") and word != "-o"}
         verb = next(word for word, before in zip(words, ["", *words]) if not word.startswith("-") and before != "-o")
+        if verb not in self.FLAGS or not flags <= self.FLAGS[verb]:
+            raise NotImplementedError(f"{verb} {sorted(flags)}")
         if verb == "download":
             return self._download(specs[0], cwd)
         if verb == "check":
             after, _goes, error = self._start()
             broken = self._unmet(after)
             return (100, self._words(broken), error or "E: Unmet dependencies.\n") if error or broken else (0, "", "")
-        if verb != "install":
-            raise NotImplementedError(verb)
-        goes, out, error = self._plan(specs, flags)
+        if not flags & {"-s", "--yes"}:
+            raise NotImplementedError("without --yes it asks, and nobody answers")
+        goes, removed, out, error = self._plan(specs, flags)
         if "-s" in flags:
             return (100, out, error) if error else (0, "".join(
-                f"Inst {name}{f' [{self.dpkg[name].version}]' if name in self.dpkg else ''} "
-                f"({offer.version} CaramOS Packages:24.04/noble [amd64])\n" for name, offer in goes.items()), "")
+                [f"Remv {name} [{self.dpkg[name].version}]\n" for name in removed]
+                + [f"Inst {name}{f' [{self.dpkg[name].version}]' if name in self.dpkg else ''} "
+                   f"({offer.version} CaramOS Packages:24.04/noble [amd64])\n" for name, offer in goes.items()]), "")
         error = self._interrupted() or error
         if error:
             return 100, out, error
-        return self._install(goes, {spec.partition("=")[0] for spec in specs}, "--no-download" in flags)
+        return self._install(goes, removed, {spec.partition("=")[0] for spec in specs}, "--no-download" in flags)
+
+    def _held(self, name: str) -> bool:
+        return name in self.dpkg and self.dpkg[name].state.startswith("h")
 
     def _interrupted(self) -> str:
         """What apt-get says while dpkg's journal is there. (A simulation does not look: test_apt_repair.py.)"""
@@ -323,19 +335,20 @@ class Apt:
             f" {name} : Depends: {relation} but another version is installed\n" for name, relation in broken) \
             if broken else ""
 
-    def _plan(self, specs: list[str], flags: set[str]) -> tuple[dict[str, Offer], str, str]:
-        """(what goes in, what is unmet, the error). Nothing is ever removed: such a plan is an error here."""
+    def _plan(self, specs: list[str], flags: set[str]) -> tuple[dict[str, Offer], list[str], str, str]:
+        """(what goes in, what is removed, what is unmet, the error)."""
 
         after, goes, error = self._start()
         if error:
-            return {}, "", error
-        # While something is broken, apt adds nothing that the command does not name.
-        may_add = "--fix-broken" in flags or not self._unmet(after)
+            return {}, [], "", error
+        # While something is broken, apt adds nothing that the command does not name (and here it removes nothing).
+        whole = not self._unmet(after)
+        may_add = "--fix-broken" in flags or whole
         for spec in specs:
             name, _, version = spec.partition("=")
             offer = self.offers(name).get(version) if version else self.candidate(name)
             if offer is None:
-                return {}, "", f"E: Version '{version}' for '{name}' was not found\n"
+                return {}, [], "", f"E: Version '{version}' for '{name}' was not found\n"
             have = self.dpkg.get(name)
             if have is None or have.version != offer.version or "--reinstall" in flags:
                 after[name] = goes[name] = offer
@@ -345,20 +358,32 @@ class Apt:
                 break
             name, offer = chosen
             after[name] = goes[name] = offer
+        removed: list[str] = []
+        while whole and (lost := sorted({name for name, _relation in self._unmet(after)
+                                         if name not in goes and not self._held(name)})):
+            removed += lost
+            after = {name: offer for name, offer in after.items() if name not in lost}
         broken = self._unmet(after)
         if broken:
-            return {}, self._words(broken), "E: Unmet dependencies. Try 'apt --fix-broken install'.\n"
-        return goes, "", ""
+            return {}, [], self._words(broken), "E: Unmet dependencies. Try 'apt --fix-broken install'.\n"
+        if removed and "--no-remove" in flags:
+            return {}, [], "", "E: Packages need to be removed but remove is disabled.\n"
+        if any(name in self.dpkg and compare(offer.version, "lt", self.dpkg[name].version)
+               for name, offer in goes.items()):
+            return {}, [], "", "E: Packages were downgraded and -y was used without --allow-downgrades.\n"
+        if any(self._held(name) for name in goes):
+            return {}, [], "", "E: Held packages were changed and -y was used without --allow-change-held-packages.\n"
+        return goes, removed, "", ""
 
     def _solve(self, after: dict[str, Offer], goes: dict[str, Offer]) -> tuple[str, Offer] | None:
         """A package whose newest version helps with the first dependency that can be helped: the one that is needed,
-        else the one that needs it."""
+        else the one that needs it. apt leaves a held one as it is."""
 
         for name, relation in self._unmet(after):
             needed = RELATION.fullmatch(relation)["name"]
             for other in (needed, name):
                 offer = self.candidate(other)
-                if other not in goes and offer is not None and offer != after.get(other) \
+                if other not in goes and not self._held(other) and offer is not None and offer != after.get(other) \
                         and (other == name or self._met(relation, {other: offer})):
                     return other, offer
         return None
@@ -387,11 +412,16 @@ class Apt:
         name, (version, depends) = json.loads(path.read_text(encoding="utf-8"))
         return name, Offer(version, tuple(depends))
 
-    def _install(self, goes: dict[str, Offer], named: set[str], only_files: bool) -> tuple[int, str, str]:
+    def _install(self, goes: dict[str, Offer], removed: list[str], named: set[str],
+                 only_files: bool) -> tuple[int, str, str]:
         missing = [name for name, offer in goes.items() if (name, offer.version) not in self.files
                    and (only_files or not self._fetch(name, offer.version))]
         if missing:
             return 100, "", f"E: Unable to fetch some archives ({', '.join(missing)})\n"
+        if removed:
+            self.did.append(("remove", *removed))
+            for name in removed:
+                del self.dpkg[name]
         if goes:
             self.did.append(("install", {name: offer.version for name, offer in goes.items()}))
         needed_first = sorted(goes, key=lambda name: (DESKTOP.index(name) if name in DESKTOP else -1, name))
@@ -409,13 +439,14 @@ class Apt:
         return code, "", "E: Sub-process /usr/bin/dpkg returned an error code (1)\n" if code else ""
 
     def _configure(self, names: list[str] | None) -> int:
-        """dpkg --configure: what is unpacked. A half-installed package stays so."""
+        """dpkg --configure: what is unpacked. A half-installed package stays so. Kinder than dpkg, which ends with 1
+        and leaves a package as it is while a dependency of it is not met, or half-configured when its script fails."""
 
         for entry in list(self.journal.iterdir()):
             entry.unlink()
         for name, have in list(self.dpkg.items()):
-            if have.state in ("iU", "iF") and (names is None or name in names):
-                self.dpkg[name] = have._replace(state="ii")
+            if have.state[1:] in ("U", "F") and (names is None or name in names):
+                self.dpkg[name] = have._replace(state=have.state[0] + "i")
         return 0
 
     def _power_off(self) -> None:
@@ -465,6 +496,8 @@ class World:
 
     def __exit__(self, *exc: object) -> None:
         self._stack.__exit__(*exc)
+        if exc[0] is None:
+            self._nothing_left()
 
     def _replaced(self) -> Iterator[tuple[Any, str, Any]]:
         yield from ((module, name, self.root / path.relative_to("/")) for module, name, path in host_paths())
@@ -503,12 +536,15 @@ class World:
         connect = socket.socket.connect
         yield socket.socket, "connect", lambda sock, address: connect(sock, self._site(address))
         yield socket.socket, "connect_ex", lambda sock, address: self._leak(f"a connection to {address}")
-        yield socket.socket, "sendto", lambda sock, *args: self._leak(f"a packet to {args[-1]}")
+        for name in ("sendto", "sendmsg"):
+            yield socket.socket, name, lambda sock, *args: self._leak(f"a packet to {args[-1]}")
         lookup = socket.getaddrinfo
         yield socket, "getaddrinfo", lambda host, *args, **options: lookup(self._name(host), *args, **options)
-        for name in ("gethostbyname", "gethostbyname_ex"):
+        for name in ("gethostbyname", "gethostbyname_ex", "gethostbyaddr"):
             yield socket, name, lambda host: self._leak(f"a question to a name server for {host}")
         yield subprocess, "Popen", self._popen
+        for name in ("system", "posix_spawn", "posix_spawnp"):
+            yield os, name, lambda program, *_args, **_options: self._leak(f"the program {program}")
 
     def _files(self) -> None:
         """What a check reads on the computer."""
@@ -523,8 +559,10 @@ class World:
             (self.root / path).write_text(text, encoding="utf-8")
         self.apt.journal.mkdir(parents=True)
         if self.bucket is not None:
-            self._machine_id = next(made_up for made_up in (f"{number:032x}" for number in itertools.count())
-                                    if rollout.bucket(made_up, MAC) == self.bucket)
+            # Of 5000 computers some are in each group, or the groups are wrong.
+            self._machine_id = next((made_up for made_up in (f"{number:032x}" for number in range(5000))
+                                     if rollout.bucket(made_up, MAC) == self.bucket), "")
+            assert self._machine_id, f"no computer of 5000 is in the group {self.bucket}"
             stats.MACHINE_ID.write_text(self._machine_id + "\n", encoding="ascii")
         ledger.save_ledger({"schema": 1, "applied_migrations": [
             {"id": item.migration_id, "applied_at": None, "source": "engine_world"}
@@ -589,7 +627,7 @@ class World:
         """`caramos-ota --check` and these arguments, with the restart after its self-update: the exit code. None: the
         power went."""
 
-        asked, self.leaks = len(self.landing.requests), []
+        asked = len(self.landing.requests)
         self.apt.did, self.apt.off = [], False
         self._checks += 1
         log = self.root / f"var/log/caramos-ota/{self._checks}.log"
@@ -618,7 +656,7 @@ class World:
         requests = self.landing.requests[asked:]
         self.asked = [request.path.partition("?release=")[2] for request in requests
                       if request.path.startswith("/api/rollout")]
-        assert not self.leaks, f"the check wanted to leave this computer: {self.leaks}"
+        self._nothing_left()
         assert not self.apt.errors, f"the made-up apt could not answer: {self.apt.errors}"
         self._told_nobody(requests)
         return code
@@ -635,7 +673,7 @@ class World:
         """The version that is fully installed; "" without one."""
 
         have = self.apt.dpkg.get(package)
-        return have.version if have and have.state == "ii" else ""
+        return have.version if have and have.state in ("ii", "hi") else ""
 
     def versions(self, *packages: str) -> set[str]:
         """The versions these packages have: one, when they belong together."""
@@ -665,6 +703,12 @@ class World:
     def _leak(self, what: str) -> Any:
         self.leaks.append(what)
         raise PermissionError(f"the made-up computer has no way to {what}")
+
+    def _nothing_left(self) -> None:
+        """Nor since the last check: a thread of it may be late."""
+
+        leaks, self.leaks = self.leaks, []
+        assert not leaks, f"the check wanted to leave this computer: {leaks}"
 
     def _site(self, address: Any) -> Any:
         """The address, when it is that of the made-up site or the one where nothing answers."""

@@ -14,6 +14,7 @@ tests run packages/caramos-ota/debian/postrm themselves, with DPKG_ROOT set and 
 from __future__ import annotations
 
 import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -57,6 +58,19 @@ NOT_PURGE = (
     ("abort-upgrade", "1.7.0-0caramos1"),
     ("disappear", "caramos-other", "1.0"),
 )
+
+# The states that a cut purge of a computer that runs on packages can leave: (a seeded ledger, cut after).
+CUTS = tuple((seeded, cut_after) for seeded in (True, False) for cut_after in ("release file", "ledger"))
+# Asks the caramos-ota of the fake root, as test_seed_in_fakeroot does.
+RUNS_ON_PACKAGES = """
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1] + "/usr/lib/python3/dist-packages")
+from caramos_ota_update.seed import runs_on_packages
+print(runs_on_packages(root=Path(sys.argv[1])))
+"""
+
+
 def deb_of(package: str, found: list[Path]) -> Path:
     matches = [deb for deb in found if deb.name.startswith(f"{package}_")]
     if len(matches) != 1:
@@ -94,15 +108,17 @@ class PurgeAndSeedTests(unittest.TestCase):
         target.write_text(content, encoding="utf-8")
 
     def postrm(self, *arguments: str) -> None:
-        """Run caramos-ota's postrm as dpkg would, with DPKG_ROOT pointing at the fake root."""
+        """Run caramos-ota's postrm as dpkg would; it must succeed."""
+        result = self.run_postrm(*arguments)
+        self.assertEqual(result.returncode, 0, f"postrm {' '.join(arguments)}:\n{result.stdout}{result.stderr}")
+
+    def run_postrm(self, *arguments: str) -> subprocess.CompletedProcess[str]:
+        """caramos-ota's postrm with DPKG_ROOT pointing at the fake root."""
         script = POSTRM.read_text(encoding="utf-8")
         # Checked before it runs: a path of the host would be this computer's own /etc/caramos-release.
         self.assertEqual(find_unrooted_paths(script), [], f"{POSTRM} names a path outside $DPKG_ROOT")
         env = self.root.env() | {"DPKG_ROOT": str(self.root.base), "PATH": f"{self.bin_dir}:{PATH}"}
-        result = subprocess.run(
-            ["sh", str(POSTRM), *arguments], env=env, capture_output=True, text=True, check=False
-        )
-        self.assertEqual(result.returncode, 0, f"postrm {' '.join(arguments)}:\n{result.stdout}{result.stderr}")
+        return subprocess.run(["sh", str(POSTRM), *arguments], env=env, capture_output=True, text=True, check=False)
 
     def runs_on_packages_state(self, *, seeded: bool, mark: bool) -> None:
         """A computer whose packages are gone already, with its ledger, release file, mark and accounts.json."""
@@ -217,21 +233,62 @@ class PurgeAndSeedTests(unittest.TestCase):
                 self.postrm(*arguments)
                 self.assertEqual({name: self.path(name).read_bytes() for name in before}, before)
 
+    def cut_purge(self, seeded: bool, cut_after: str) -> None:
+        """A new root as a cut purge leaves it: the release file goes first, then the ledger, then the mark. With
+        seeded=False, a computer handed over from 1.x, only the mark says that the packages look after it."""
+        self.setUp_again()
+        self.runs_on_packages_state(seeded=seeded, mark=True)
+        self.path(RELEASE_FILE).unlink()
+        if cut_after == "ledger":
+            shutil.rmtree(self.path("var/lib/caramos-ota"))
+
     def test_a_cut_purge_is_finished(self) -> None:
-        # The order is the release file, the mark, the folder, the ledger: the ledger, which says "seeded", goes last,
-        # so the next run still knows what this computer is.
-        for cut_after in ("release file", "mark"):
-            with self.subTest(cut_after=cut_after):
-                self.setUp_again()
-                self.runs_on_packages_state(seeded=True, mark=True)
-                self.path(RELEASE_FILE).unlink()
-                if cut_after == "mark":
-                    self.path(MARK).unlink()
+        for seeded, cut_after in CUTS:
+            with self.subTest(seeded=seeded, cut_after=cut_after):
+                self.cut_purge(seeded, cut_after)
                 self.postrm("purge")
                 self.assertFalse(self.path(RELEASE_FILE).exists())
                 self.assertFalse(self.path(MARK).exists())
                 self.assertFalse(self.path("var/lib/caramos-ota").exists())
                 self.assertEqual(self.path(ACCOUNTS).read_text(encoding="utf-8"), ACCOUNTS_JSON)
+
+    def test_an_installation_after_a_cut_purge_runs_on_packages(self) -> None:
+        # Installed again instead of purged again: caramos-ota must not take the computer for one that still runs 1.x.
+        for seeded, cut_after in CUTS:
+            with self.subTest(seeded=seeded, cut_after=cut_after):
+                self.cut_purge(seeded, cut_after)
+                self.root.extract(ota_deb())
+                self.install()
+                read = subprocess.run(
+                    ["python3", "-IB", "-c", RUNS_ON_PACKAGES, str(self.root.base)],
+                    env=self.root.env(), capture_output=True, text=True, check=False,
+                )
+                self.assertEqual((0, "True\n"), (read.returncode, read.stdout), read.stderr)
+
+    def test_the_mark_goes_last(self) -> None:
+        # The order itself, which cut_states only assumes: a purge that cannot delete the ledger's folder keeps the mark.
+        self.runs_on_packages_state(seeded=False, mark=True)
+        stub = self.bin_dir / "rm"
+        stub.write_text('#!/bin/sh\ncase "$*" in *caramos-ota*) exit 1 ;; esac\nexec /bin/rm "$@"\n', encoding="utf-8")
+        stub.chmod(0o755)
+        self.assertEqual(self.run_postrm("purge").returncode, 1)
+        self.assertFalse(self.path(RELEASE_FILE).exists())
+        self.assertTrue(self.path(LEDGER).exists())
+        self.assertTrue(self.path(MARK).exists())
+
+    def test_purge_does_not_follow_a_linked_state_folder(self) -> None:
+        # /var/lib/caramos as a link out of the root: the mark behind it is neither read nor deleted.
+        with tempfile.TemporaryDirectory(prefix="caramos-desktop-outside-") as outside:
+            mark = Path(outside) / "handover-done"
+            for seeded in (True, False):
+                with self.subTest(seeded=seeded):
+                    self.setUp_again()
+                    mark.write_text("", encoding="utf-8")
+                    self.runs_on_packages_state(seeded=seeded, mark=False)
+                    self.path(STATE).symlink_to(outside)
+                    self.postrm("purge")
+                    self.assertTrue(mark.exists())
+                    self.assertEqual(self.path(RELEASE_FILE).exists(), not seeded)
 
     def test_an_empty_state_folder_goes(self) -> None:
         self.runs_on_packages_state(seeded=True, mark=False)

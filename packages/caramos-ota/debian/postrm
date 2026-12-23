@@ -9,19 +9,30 @@ case "$1" in
         # every old migration over the packages' files. On a 1.x computer that was not handed over the release file
         # stays: caramos-ota installed again finds its version there. No Python: caramos-ota's own files are gone.
         # Only this script deletes the mark, whichever package is purged first; accounts.json of the handover stays.
-        # The ledger, which says "seeded", goes last, so a purge that was cut is finished by the next one.
+        # The mark goes after the ledger. On a computer handed over from 1.x only the mark says that the packages look
+        # after it: with it gone and the ledger still there, CaramOS installed again would be taken for 1.x. So a purge
+        # that was cut is finished by the next one, and an installation after a cut one is safe too.
         ledger=$DPKG_ROOT/var/lib/caramos-ota/migrations.json
-        if { [ -f "$ledger" ] && [ ! -L "$ledger" ] && grep -q '"seeded": {' "$ledger"; } ||
-            [ -e "$DPKG_ROOT/var/lib/caramos/handover-done" ]; then
+        state=$DPKG_ROOT/var/lib/caramos
+        packaged=no
+        if [ -f "$ledger" ] && [ ! -L "$ledger" ] && grep -q '"seeded": {' "$ledger"; then
+            packaged=yes
+        fi
+        # Never through a link: it can lead out of the root.
+        if [ ! -L "$state" ] && [ -e "$state/handover-done" ]; then
+            packaged=yes
+        fi
+        if [ "$packaged" = yes ]; then
             rm -f "$DPKG_ROOT/etc/caramos-release"
-            rm -f "$DPKG_ROOT/var/lib/caramos/handover-done"
-            if [ -d "$DPKG_ROOT/var/lib/caramos" ] && [ ! -L "$DPKG_ROOT/var/lib/caramos" ]; then
-                rmdir --ignore-fail-on-non-empty "$DPKG_ROOT/var/lib/caramos"
-            fi
         fi
 
         # The state directory, the ledger with it
         rm -rf "$DPKG_ROOT/var/lib/caramos-ota"
+
+        if [ ! -L "$state" ] && [ -d "$state" ]; then
+            rm -f "$state/handover-done"
+            rmdir --ignore-fail-on-non-empty "$state"
+        fi
 
         # Keep /var/log/caramos-ota for debug/audit purposes
         # Uncomment the next line to remove logs on purge:

@@ -22,7 +22,7 @@ import machines
 from computer import BRINGS, COMMON, INSTALLED, LOTUS_KEY, OTA, PARTS
 from engines import CACHE, CONVERTED, DESKTOP, START, EngineComputer, lock_held, name_of
 
-from caramos_convert import cli, engine, locks, texts
+from caramos_convert import checks, cli, engine, locks, mint_upgrade, texts
 from caramos_convert.checks import Problem
 
 HELD = "hold ok config-files"
@@ -131,17 +131,6 @@ class QuestionTests(EngineCase):
         self.assertEqual((result["ok"], result["code"]), (False, "mate"))
         self.assertIn("MATE", texts.refusal("vi", result["detail"]))
         self.assertNotIn("look", computer.story())
-
-    def test_below_22_3_ends_before_anything_changes(self) -> None:
-        """Until Task 5 brings Mint's own upgrade."""
-        for release in ("22", "22.1", "22.2"):
-            with self.subTest(release=release):
-                computer = self.computer({"offer": [START], "result:internal": ["close"]})
-                machines.mint(computer.root, release)
-                self.assertEqual(computer.run(), 4)
-                self.assertEqual([result["code"] for result in computer.results()], ["internal"])
-                self.assertNotIn("fetch", computer.story())
-                self.assertIsNone(computer.journal())
 
     def test_waits_while_another_program_installs(self) -> None:
         computer = self.computer({"offer": [{"answer": "later"}]})
@@ -312,6 +301,26 @@ class StartTests(EngineCase):
                                  leaves={"vlc": "install ok installed"})
         self.assertEqual(computer.run(), 4)
         self.assertEqual(computer.story().count("window offer"), 2)
+
+    def test_newer_version_since_the_download(self) -> None:
+        """What the second look finds is fetched too: after the journal nothing comes from the network."""
+        first = mint_upgrade.fetch
+        for fails, code in ((0, "converted"), (1, "fetch-failed")):
+            computer = self.computer({"offer": [START], "result": ["close"]})
+
+            def fetch(view: engine.View, *how: object) -> None:
+                again = "fetch" in computer.story()
+                first(view, *how)
+                if not again:
+                    (view.work / "archives/vlc.deb").unlink()
+                    computer.plan(fetch=fails)
+
+            with self.subTest(code=code), unittest.mock.patch.object(mint_upgrade, "fetch", fetch):
+                self.assertEqual(computer.run(), 4 if fails else 0)
+                self.assertEqual(computer.result()["code"], code)
+                story = [word for word in computer.story() if word in ("look", "fetch", "install")]
+                self.assertEqual(story, ["look", "fetch", "look", "fetch", *["install"] * (1 - fails)])
+                self.assertIsNone(computer.journal())
 
     def test_the_reason_is_in_the_detail(self) -> None:
         computer = self.computer({"offer": [START], "result": ["close"]})
@@ -686,8 +695,8 @@ class LookTests(EngineCase):
 
     def test_error_is_a_result(self) -> None:
         computer = self.computer()
-        machines.mint(computer.root, "22.1")
-        self.assertEqual(self.look(computer)["code"], "internal")
+        with unittest.mock.patch.object(checks, "look", side_effect=RuntimeError("no such thing")):
+            self.assertEqual(self.look(computer)["code"], "internal")
 
     def test_problems_can_be_written(self) -> None:
         computer = self.computer()

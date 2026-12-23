@@ -21,7 +21,7 @@ STATUS_COMMAND = "caramos-convert --status"
 # support.sh says these, once, in Vietnamese and then English on the next line.
 REFUSALS = ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate", "edition")
 STOPPING = ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk", "solver",
-            "mint-target")
+            "mint-target", "mint-mirror")
 NOT_STOPPING = ("foreign-source", "battery", "metered")
 TIMESHIFT = ("ready", "off", "missing")
 QUESTIONS = ("snapshot-failed",)
@@ -287,6 +287,8 @@ PROBLEMS = {
         "disk": "Ổ chứa {folder} chỉ còn trống {free}, mà cần ít nhất {needed}. Bạn dọn bớt rồi {again}.",
         "solver": "Chưa tính được cách cài CaramOS lên máy này. Lời báo của apt nằm trong phần Chi tiết.",
         "mint-target": "Mint đã có bản mới hơn 22.3, CaramOS 1.7 chưa chuyển được máy lên bản đó.",
+        "mint-mirror": "Kho phần mềm mà máy đang dùng chưa có Linux Mint 22.3. Bạn mở Nguồn phần mềm, chọn kho khác rồi "
+                       "{again}.",
         "foreign-source": "Kho {detail} mà bạn tự thêm đang không đọc được. Kho này vẫn để nguyên, việc chuyển "
                           "không cần đến nó.",
         "battery": "Pin còn {detail}%. Bạn cắm sạc trước khi bắt đầu thì hơn.",
@@ -307,6 +309,8 @@ PROBLEMS = {
                 "{again}.",
         "solver": "apt found no way to install CaramOS here. Its own words are under Details.",
         "mint-target": "Mint has a release newer than 22.3, and CaramOS 1.7 cannot take a computer there yet.",
+        "mint-mirror": "The mirror this computer downloads from does not have Linux Mint 22.3 yet. Choose another mirror "
+                       "in Software Sources, then {again}.",
         "foreign-source": "The repository {detail}, which you added, cannot be read. It is left as it is; the "
                           "conversion does not need it.",
         "battery": "The battery is at {detail}%. Better plug in the charger before you start.",

@@ -14,6 +14,14 @@ Comment: The public key that signs the package repository of the input method Lo
  (321E097BA44B5A53DB8BA81D55991878A14D5828), the same bytes as in caramos-settings-common. It has no notice of its own;
  holder and licence are those of the package fcitx5-lotus.
 
+Files: tests/data/mint-upgrade-info/*
+Copyright: 2015 Clement Lefebvre <root@linuxmint.com>
+License: GPL-3+
+Comment: What Linux Mint's upgrade from 22 to 22.3 brings and takes away, unchanged from Mint's package mint-upgrade-info
+ 1.3.0 (https://github.com/linuxmint/mint-upgrade-info), folder usr/share/mint-upgrade-info/wilma. For the tests only:
+ it is not in the package, which reads the newest one from Mint's repository. Holder and licence are those of its own
+ /usr/share/doc/mint-upgrade-info/copyright.
+
 License: GPL-3+
  This program is free software: you can redistribute it and/or modify it
  under the terms of the GNU General Public License as published by the Free

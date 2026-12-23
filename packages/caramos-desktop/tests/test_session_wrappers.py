@@ -58,10 +58,15 @@ class WrapperTests(unittest.TestCase):
         self.wrappers: list[int] = []
         self.addCleanup(self.end_all)
 
+    def written_down(self) -> int:
+        """The pid in the file, or 0. Read once: at every round the stub empties the file before it writes the number."""
+        text = self.pid.read_text(encoding="utf-8").strip() if self.pid.exists() else ""
+        return int(text or 0)
+
     def end_all(self) -> None:
         """Every wrapper started, also those that a failed test left waiting."""
-        if self.pid.exists() and self.pid.read_text().strip():
-            self.wrappers.append(int(self.pid.read_text()))
+        if waiting := self.written_down():
+            self.wrappers.append(waiting)
         for pid in self.wrappers:
             try:
                 os.kill(pid, 9)
@@ -77,9 +82,9 @@ class WrapperTests(unittest.TestCase):
         self.started.append(subprocess.Popen(["sh", "-c", f"exec {command}" if how == "parent stays" else command],
                                              env=env or self.env, stdin=subprocess.DEVNULL))
         for _ in range(200):
-            if self.pid.exists() and self.pid.read_text().strip():
-                self.wrappers.append(int(self.pid.read_text()))
-                return self.wrappers[-1]
+            if waiting := self.written_down():
+                self.wrappers.append(waiting)
+                return waiting
             time.sleep(0.02)
         self.fail("the wrapper never waited")
 

@@ -30,10 +30,10 @@ chuyển đổi đọc chính file đó ở `/usr/lib/caramos-convert/support.sh
 Gói từ chối trong `preinst`, trước khi giải nén, nên máy còn nguyên như cũ. Lý do được in bằng tiếng Việt và tiếng
 Anh. Trình cài gói có cửa sổ thường giấu phần chữ đó, nên người đang ngồi trước máy còn thấy một thông báo.
 
-Những gói mà `caramos-convert` cần thì Linux Mint 22 có sẵn. Hệ điều hành khác thiếu gói nào thì apt cài gói đó trước,
-rồi mới tới lượt từ chối, nên gói vừa cài thêm vẫn ở lại. Vì vậy chúng nằm trong `Pre-Depends`: nằm trong `Depends` thì
-lúc bị từ chối chúng còn cài dở. `policykit-1` là cho Mint 20, nơi `pkexec` chưa phải một gói riêng; thiếu tên này thì
-apt báo lỗi trước khi người dùng thấy lý do của CaramOS.
+Những gói mà `caramos-convert` cần đều có sẵn trên ISO của Linux Mint 22.3 (ISO của 22, 22.1 và 22.2 thì chưa xem). Máy
+nào thiếu thì apt cài gói thiếu trước, rồi mới tới lượt từ chối, nên gói vừa cài thêm vẫn ở lại. Vì vậy chúng nằm trong
+`Pre-Depends`: nằm trong `Depends` thì lúc bị từ chối chúng còn cài dở. `policykit-1` là cho Mint 20, nơi `pkexec` chưa
+phải một gói riêng; thiếu tên này thì apt báo lỗi trước khi người dùng thấy lý do của CaramOS.
 
 **Mint từng cài rồi gỡ `caramos-ota` 1.x** vẫn chuyển được. Bản 1.x ghi tên CaramOS vào `/etc/linuxmint/info` và
 `/etc/os-release`, gỡ ra cũng không trả lại. Gặp máy như vậy, `support.sh` xem phiên bản của gói `base-files` để biết là

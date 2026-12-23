@@ -30,6 +30,8 @@ STATUS_JSON = "/run/caramos-convert/status.json"
 ASKED_BY = "/run/caramos-convert/asked-by"
 # On Linux Mint 22.3's ISO; those of 22 to 22.2 are looked at on the first computer of each (plan-phase-3.md, Task 10).
 DEPENDS = ("gir1.2-gtk-3.0", "pkexec", "python3", "python3-apt", "python3-gi", "systemd")
+# Ubuntu 20.04 and older have pkexec in policykit-1. Without it apt would stop there before the preinst can say why.
+OLD_NAME = {"pkexec": "policykit-1"}
 LOTUS_KEY = "321E097BA44B5A53DB8BA81D55991878A14D5828"
 UNFINISHED = "Máy đang chuyển dở sang CaramOS. Bạn mở “Chuyển sang CaramOS” trong menu để làm nốt.\n"
 # dpkg notes that somebody wanted the package: every first install that a preinst refuses leaves this in its status file.
@@ -48,11 +50,11 @@ def built_deb() -> Path:
     return Path(value).resolve(strict=True)
 
 
-def installed(root: Path, name: str, state: str = "installed") -> None:
+def installed(root: Path, name: str, state: str = "installed", version: str = "1") -> None:
     """Add a package to dpkg's status file."""
     with (root / "var/lib/dpkg/status").open("a", encoding="utf-8") as status:
         status.write(f"Package: {name}\nStatus: install ok {state}\nMaintainer: x <x@example.org>\n"
-                     f"Architecture: all\nVersion: 1\nDescription: x\n\n")
+                     f"Architecture: all\nVersion: {version}\nDescription: x\n\n")
     (root / f"var/lib/dpkg/info/{name}.list").write_text("/.\n", encoding="utf-8")
 
 
@@ -232,15 +234,38 @@ class InstallTests(PackageCase):
             ]),
         )
         self.assertLess(self.deb.stat().st_size, 200_000)
+        listing = subprocess.run(["dpkg-deb", "-c", str(self.deb)], capture_output=True, text=True, check=True).stdout
+        self.assertEqual({line.split()[1] for line in listing.splitlines()}, {"root/root"})
 
-    def test_needs_nothing_that_mint_lacks(self) -> None:
-        """One more name here, and opening the file needs the network before it can say anything."""
+    def test_old_dpkg_can_read_the_file(self) -> None:
+        """Debian's dpkg reads zstd since 1.21.18 only: on LMDE 5 it would say so instead of our refusal."""
+        members = subprocess.run(["ar", "t", str(self.deb)], capture_output=True, text=True, check=True).stdout.split()
+        self.assertEqual(members, ["debian-binary", "control.tar.xz", "data.tar.xz"])
+
+    def test_computer_that_had_caramos_ota(self) -> None:
+        """Review Focus 3 of the plan: caramos-ota 1.x was installed on a Mint and removed, its names are still there."""
+        root = self.fake_root()
+        machines.mint(root.base, "22.1", "Xfce")
+        machines.caramos_1x(root.base, "xfce")
+        installed(root.base, "base-files", version=machines.BASE_FILES["22.1"])
+        installed(root.base, "mint-info-xfce", version="2024.11.20")
+        before = tree(root.base)
+        root.install(self.deb)
+        self.assertEqual(root.status(NAME), "ii")
+        after = tree(root.base)
+        self.assertEqual({path: after.get(path) for path in before}, before)
+
+    def test_dependencies_are_those_of_the_plan(self) -> None:
+        """One more name here, and opening the file needs the network before it can say anything. Whether each ISO of
+        Mint has them is looked at in Task 10. All are Pre-Depends: apt then configures one that is missing before our
+        preinst runs, and a refusal does not leave it half installed."""
         def field(name: str) -> str:
             return subprocess.run(["dpkg-deb", "-f", str(self.deb), name], capture_output=True, text=True,
                                   check=True).stdout.strip()
 
-        self.assertEqual(sorted(field("Depends").split(", ")), sorted(DEPENDS))
-        for name in ("Pre-Depends", "Recommends", "Suggests", "Conflicts", "Breaks", "Replaces", "Provides"):
+        self.assertEqual(sorted(field("Pre-Depends").split(", ")),
+                         sorted(f"{name} | {OLD_NAME[name]}" if name in OLD_NAME else name for name in DEPENDS))
+        for name in ("Depends", "Recommends", "Suggests", "Conflicts", "Breaks", "Replaces", "Provides"):
             self.assertEqual(field(name), "", name)
         self.assertEqual(field("Architecture"), "all")
 
@@ -311,7 +336,7 @@ class RemovalTests(PackageCase):
         root.install(self.deb)
         files = tree(root.base)
         for journal in ('{"schema": 1, "stage": "mint", "names": []}\n', '{\n "schema": 1,\n "stage": "caramos"\n}\n',
-                        '{"schema": 1, "stage": "caramos", "upgrade": {"stage": "finish"}}\n', '{"schema": 1, "sta', ""):
+                        '{"schema": 1, "stage": "finish"}\n', '{"schema": 1, "sta', ""):
             for action in ("--remove", "--purge"):
                 with self.subTest(journal=journal, action=action):
                     root.write(JOURNAL, journal)
@@ -322,10 +347,10 @@ class RemovalTests(PackageCase):
                     self.assertEqual(root.status(NAME)[1:], "i")
                     now = tree(root.base)
                     self.assertEqual({path: now.get(path) for path in files}, files)
-        root.write(JOURNAL, '{"schema": 1, "stage": "finish"}\n')
-        self.assertEqual(root.dpkg("--remove", NAME).returncode, 0)
-        self.assertEqual(root.status(NAME), "rc")
-        self.assertEqual(root.read(JOURNAL), '{"schema": 1, "stage": "finish"}\n')
+        # The engine removes the journal, then the package.
+        (root.base / JOURNAL.lstrip("/")).unlink()
+        self.assertEqual(root.dpkg("--purge", NAME).returncode, 0)
+        self.assertEqual(root.status(NAME), "")
 
     def test_purge_keeps_way_back(self) -> None:
         root = self.fake_root()
@@ -435,6 +460,11 @@ class ScriptTests(PackageCase):
             ({}, None),
             ({"PKEXEC_UID": "", "SUDO_UID": "1002"}, "1002\n"),
             ({"SUDO_UID": "10 $(touch x)"}, None),
+            # Root is nobody who sits in front of the computer: `sudo apt install` typed in a root shell.
+            ({"SUDO_UID": "0"}, None),
+            ({"SUDO_UID": "1001"}, "1001\n"),
+            ({"PKEXEC_UID": "0"}, None),
+            ({"PKEXEC_UID": "0", "SUDO_UID": "1002"}, "1002\n"),
         ):
             with self.subTest(env=env):
                 self.configure(**env)
@@ -490,24 +520,32 @@ class ScriptTests(PackageCase):
     *) echo "unknown: $*" >&2; exit 1 ;;
 esac""")
         self.program("runuser", 'shift 3; exec "$@"')
-        self.program("notify-send", f"""printf '%s\\n' "bus $DBUS_SESSION_BUS_ADDRESS $LC_ALL" >> '{self.calls_file}'""")
+        self.program("notify-send", f"env | sed 's/^/env /' >> '{self.calls_file}'")
 
-    def refused(self) -> tuple[list[str], str]:
+    def refused(self, **env: str) -> tuple[list[str], str]:
         """The calls of a refused install, and what it printed on stderr."""
         machines.mint(self.root, "27")
-        result = self.script("preinst", "install")
+        result = self.script("preinst", "install", **env)
         self.assertEqual((result.returncode, result.stdout), (1, ""))
         self.assertIn("Máy này đang chạy Linux Mint 27.", result.stderr)
         return self.calls(), result.stderr
 
     def test_person_at_the_computer_is_told(self) -> None:
         self.seat()
-        calls, text = self.refused()
-        shown = [call for call in calls if call.startswith(("runuser", "notify-send", "bus"))]
-        self.assertTrue(shown[0].startswith("runuser -u an -- env "), shown)
+        # The limit is the subject of test_notification_in_trouble_changes_nothing. Here a computer that has much else to
+        # do gets the time it needs.
+        self.program("timeout", 'shift 3; exec "$@"')
+        calls, text = self.refused(TOKEN_OF_ROOT="secret")
+        self.assertIn("timeout -k 1 2 sh -c ", calls)
+        self.assertTrue(any(call.startswith("runuser -u an -- env -i ") for call in calls), calls)
         self.assertIn(f"notify-send --icon=dialog-information CaramOS {text.splitlines()[0]}", calls)
         self.assertIn(text.splitlines()[1], calls)
-        self.assertEqual(shown[-1], "bus unix:path=/run/user/1000/bus C.UTF-8")
+        # The person's own process can be looked into by the person: nothing of root's environment goes there.
+        environment = dict(call.removeprefix("env ").split("=", 1) for call in calls if call.startswith("env "))
+        for name in ("PWD", "OLDPWD", "SHLVL", "_"):  # what a shell sets, here that of the stand-in
+            environment.pop(name, None)
+        self.assertEqual(environment, {"DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/user/1000/bus", "LC_ALL": "C.UTF-8",
+                                       "PATH": f"{self.bin}:{PATH}"})
 
     def test_nobody_at_the_computer(self) -> None:
         for session, kind in (("", "user"), ("c1", "greeter")):

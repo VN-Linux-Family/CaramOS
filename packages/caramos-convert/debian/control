@@ -9,13 +9,16 @@ Homepage: https://caramos.vietnamlinuxfamily.net
 
 Package: caramos-convert
 Architecture: all
-Depends: ${misc:Depends},
-         python3,
-         python3-gi,
-         gir1.2-gtk-3.0,
-         python3-apt,
-         pkexec,
-         systemd
+# All of them before the preinst: apt configures one that is missing first, and a refusal then leaves nothing half
+# installed. policykit-1 is for Linux Mint 20, where pkexec is no package of its own: it is refused by our text, not by apt.
+Pre-Depends: ${misc:Pre-Depends},
+             python3,
+             python3-gi,
+             gir1.2-gtk-3.0,
+             python3-apt,
+             pkexec | policykit-1,
+             systemd
+Depends: ${misc:Depends}
 Description: turn this Linux Mint computer into CaramOS
  CaramOS is a Linux Mint for people in Vietnam: Vietnamese typing that works
  from the first start, its own look, and an App Center with the software people

@@ -1,17 +1,21 @@
 """The files by which support.sh tells one computer from another, for the tests.
 
 The texts are those of the packages mint-info-<edition> (/etc/linuxmint/info) and base-files (/usr/lib/os-release, to
-which /etc/os-release is a link) of each release, read in Mint's repository on 23/12/2026. Those of 20.3 differ from the
-form below in ID_LIKE and two web addresses, which nobody here reads. Two releases are made up: 22.0, which is how Mint
-22 could write its own number, and 22.4, the next one.
+which /etc/os-release is a link) of each release, read in Mint's repository on 23/12/2026. Those of 19.3 and 20.3 differ
+from the form below in ID_LIKE and two web addresses, which nobody here reads. Two releases are made up: 22.0, which is
+how Mint 22 could write its own number, and 22.4, the next one.
 """
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
+
+CARAMOS_OTA = Path(__file__).resolve().parents[2] / "caramos-ota/usr/lib/python3/dist-packages"
 
 # Release -> its codename and the Ubuntu release below it.
 RELEASES = {
+    "19.3": ("tricia", "bionic"),
     "20.3": ("una", "focal"),
     "21.3": ("virginia", "jammy"),
     "22": ("wilma", "noble"),
@@ -22,6 +26,20 @@ RELEASES = {
     "22.4": ("zoe", "noble"),
     "27": ("adrien", "resolute"),
 }
+# The version of the package base-files of each release, read in Mint's repository on the same day. Mint's pool has one
+# for each release since 22, and the ISOs of 22.3 and of CaramOS 1.5.4 have 22.3's. That of 22.4 is made up.
+BASE_FILES = {
+    "19.3": "19.3.1",
+    "20.3": "20.3.1",
+    "21.3": "21.3.0",
+    "22": "13ubuntu10mint22.0.0+wilma",
+    "22.1": "13ubuntu10mint22.1.0+xia",
+    "22.2": "13ubuntu10mint22.2.0",
+    "22.3": "13ubuntu10mint22.3.0",
+    "22.4": "13ubuntu10mint22.4.0",
+    "27": "14ubuntu6mint27.0.2",
+}
+LMDE_BASE_FILES = "13.8+lmde1"
 # What CaramOS 1.7 converts (design 4.6).
 SUPPORTED = ("22", "22.0", "22.1", "22.2", "22.3")
 EDITIONS = ("Cinnamon", "Xfce")
@@ -123,3 +141,18 @@ def lmde(root: Path) -> None:
 
 def ubuntu(root: Path) -> None:
     _write(root, None, UBUNTU_OS_RELEASE)
+
+
+def caramos_1x(root: Path, desktop: str = "cinnamon", version: str = "1.5.4.12") -> None:
+    """What caramos-ota 1.x makes of the root's names, with its own identity writer. Neither a removal nor a purge of
+    caramos-ota undoes it. `desktop` is the one it finds: Cinnamon before Xfce, and "" is none that it knows."""
+    if str(CARAMOS_OTA) not in sys.path:
+        sys.path.insert(0, str(CARAMOS_OTA))
+    from caramos_ota_update.identity import DIRECT, write_identity
+
+    (root / "usr/bin").mkdir(parents=True, exist_ok=True)
+    for name, program in (("cinnamon", "cinnamon"), ("xfce", "xfce4-session")):
+        (root / "usr/bin" / program).unlink(missing_ok=True)
+        if name == desktop:
+            (root / "usr/bin" / program).touch()
+    write_identity(version, root=root, mode=DIRECT)

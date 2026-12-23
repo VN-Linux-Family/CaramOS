@@ -1,17 +1,12 @@
 #!/bin/sh
-# Keeps the package while a conversion is not finished: without it nothing could finish it. The unit is never stopped
-# here, because at the end it is the unit that removes this package.
+# Keeps the package while a conversion is not finished: without it nothing could finish it. It is finished when the
+# journal is gone. The unit is never stopped here, because at the end it is the unit that removes this package.
 set -e
 
 if [ "$1" = remove ] && [ -e "$DPKG_ROOT/var/lib/caramos/converting" ]; then
-    # The first "stage" is the journal's own. A journal that nobody can read has none, and the conversion is not finished.
-    stage=$(grep -o '"stage"[[:space:]]*:[[:space:]]*"[a-z]*"' "$DPKG_ROOT/var/lib/caramos/converting" 2>/dev/null |
-        head -n 1 | cut -d '"' -f 4)
-    if [ "$stage" != finish ]; then
-        echo 'Máy đang chuyển dở sang CaramOS. Bạn mở “Chuyển sang CaramOS” trong menu để làm nốt.' >&2
-        echo 'The conversion of this computer to CaramOS is not finished. Open “Convert to CaramOS” in the menu to finish it.' >&2
-        exit 1
-    fi
+    echo 'Máy đang chuyển dở sang CaramOS. Bạn mở “Chuyển sang CaramOS” trong menu để làm nốt.' >&2
+    echo 'The conversion of this computer to CaramOS is not finished. Open “Convert to CaramOS” in the menu to finish it.' >&2
+    exit 1
 fi
 
 #DEBHELPER#

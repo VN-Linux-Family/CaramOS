@@ -15,9 +15,10 @@ caramos_convert_notify() {
         [ "$(loginctl show-session "$session" -p Class --value)" = user ] || exit 0
         name=$(loginctl show-session "$session" -p Name --value)
         runtime=$(loginctl show-user "$name" -p RuntimePath --value)
-        # The text has letters that the C locale does not know. No option that notify-send of Linux Mint 21 lacks.
-        exec runuser -u "$name" -- env "DBUS_SESSION_BUS_ADDRESS=unix:path=$runtime/bus" LC_ALL=C.UTF-8 \
-            notify-send --icon=dialog-information CaramOS "$1"
+        # Nothing of the environment of root goes to the process of the person. The text has letters that the C locale
+        # does not know. No option that notify-send of Linux Mint 21 lacks.
+        exec runuser -u "$name" -- env -i "PATH=$PATH" "DBUS_SESSION_BUS_ADDRESS=unix:path=$runtime/bus" \
+            LC_ALL=C.UTF-8 notify-send --icon=dialog-information CaramOS "$1"
     ' notify "$1" >/dev/null 2>&1 </dev/null || true
 }
 

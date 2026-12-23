@@ -418,6 +418,8 @@ class BuiltPackagesTests(unittest.TestCase):
                     self.assertTrue(self.shippers(call[1]), f"no package ships {call[1]}")
         elif how == "put-back":
             self.call(rf"caramos_put_back {re.escape(path)} {re.escape(targets(row)[0])} ")
+            hidden = f"hidden at {posixpath.basename(path)}.distrib" in target
+            self.assertEqual(f"caramos_hide {path} " in self.scripts, hidden, "hidden or not: the row says otherwise")
         elif how == "line-back":
             self.call(rf"caramos_line_back {re.escape(path)} '{re.escape(targets(row)[0])}=")
         elif how == "override":
@@ -484,6 +486,7 @@ class BuiltPackagesTests(unittest.TestCase):
             ["/etc/issue.distrib", "replace", "/etc/caramos/identity/issue", "5"],
             ["/etc/debian_version", "replace", "/etc/caramos/identity/debian_version", "5"],
             ["/etc/default/grub.d/50_linuxmint.cfg", "put-back", "mint-artwork", "6"],
+            ["/etc/default/grub.d/50_linuxmint.cfg", "put-back", "ubuntu-system-adjustments", "6"],
             ["/etc/default/grub", "line-back", "GRUB_TIMEOUT", "6"],
             ["/x", "override", "{org.cinnamon,org.nemo.preferences}", "8"],
             ["/x", "alternative", "/usr/share/plymouth/themes/caramos/caramos.plymouth, priority 200", "6"],

@@ -412,6 +412,47 @@ class RestoreTests(RestoreCase):
         self.assertEqual(["nextcloud.desktop"], [name.rpartition("/")[2] for name in before if name not in after])
         self.assertEqual({name: entry for name, entry in before.items() if name in after}, after)
 
+    def test_synced_before_it_takes_its_place(self) -> None:
+        # A file that is renamed over another one before it is synced can be empty after a power cut, and nothing tries
+        # again: the request is gone by then.
+        self.ibus_person()
+        self.home_file(".config/fcitx5/profile", fcitx5_profile("keyboard-us", "unikey"))
+        self.login()
+        self.ask_for_mints_look()
+        real_fsync, real_rename = os.fsync, os.rename
+        synced, not_synced, back = set(), [], set()
+
+        def fsync(descriptor: int) -> None:
+            real_fsync(descriptor)
+            info = os.fstat(descriptor)
+            synced.add((info.st_dev, info.st_ino))
+
+        def rename(old, new, **kwargs) -> None:
+            if str(old).endswith(".caramos-new-0"):
+                for path in [Path(old), *Path(old).rglob("*")]:
+                    name = str(Path(new, path.relative_to(old)).relative_to(self.home))
+                    info = path.lstat()
+                    # A link has nothing to sync: it is in its folder.
+                    if not stat.S_ISLNK(info.st_mode) and (info.st_dev, info.st_ino) not in synced:
+                        not_synced.append(name)
+                    if stat.S_ISREG(info.st_mode):
+                        back.add(name)
+                # What is renamed over gives its number free, and a later file may get it.
+                synced.clear()
+            real_rename(old, new, **kwargs)
+
+        with mock.patch("os.fsync", fsync), mock.patch("os.rename", rename):
+            for argument in ("restore-input-method", "cinnamon"):
+                self.assertEqual(0, main_module.main([argument], root=self.root, environ=self.environ))
+        self.assert_done()
+        self.assertEqual([], not_synced)
+        # Nothing came back by another way: these are all the files of the copy.
+        places = {"xfconf": CHANNELS, "spices": ".config/cinnamon/spices/", "panel": ".config/xfce4/panel/",
+                  "input-method/fcitx5": ".config/fcitx5/", "input-method/autostart": ".config/autostart/"}
+        saved = {place + str(path.relative_to(self.saved / part)) for part, place in places.items()
+                 for path in (self.saved / part).rglob("*") if path.is_file() and not path.is_symlink()}
+        self.assertEqual(saved | {".xinputrc"}, back)
+
     def test_a_key_that_was_never_changed_gets_mints_default(self) -> None:
         own = {"/org/cinnamon/desktop/interface/gtk-theme": "'Mint-Y-Red'", "/org/gnome/gedit/font": "'Mono 14'"}
         self.mint_account()

@@ -125,6 +125,7 @@ struct _LnWindow
   char *preedit;
   guint search_id;
   guint warm_id;
+  GPtrArray *warm; /* GtkIconInfo: the home view's icons, read before the first opening (warm_up) */
   char **defaults; /* ln_default_apps: what fills "Mở gần đây" while fewer apps were opened than it shows */
 
   gboolean open;
@@ -1974,6 +1975,7 @@ gone (LnWindow *w)
   gtk_widget_hide (w->window);
   anim_apply (w, 1.0, 0);
   reset_content (w);
+  g_ptr_array_set_size (w->warm, 0); /* the images have their icons now */
 }
 
 void
@@ -2044,6 +2046,7 @@ ln_window_new (void)
   w->shown_alpha = 1.0;
   w->open_ms = -1;
   w->groups_shown = GROUP_NONE;
+  w->warm = g_ptr_array_new_with_free_func (g_object_unref);
   ln_settings_init (&w->settings);
   update_cells (w);
 
@@ -2225,6 +2228,7 @@ ln_window_free (LnWindow *w)
   g_clear_handle_id (&w->search_id, g_source_remove);
   g_clear_handle_id (&w->grab_retry, g_source_remove);
   g_clear_handle_id (&w->warm_id, g_source_remove);
+  g_ptr_array_unref (w->warm);
   if (w->looks != NULL)
     gtk_style_context_remove_provider_for_screen (gtk_widget_get_screen (w->window), GTK_STYLE_PROVIDER (w->looks));
   g_clear_object (&w->looks);
@@ -2258,31 +2262,37 @@ ln_window_free (LnWindow *w)
  * closed: the styles and sizes of every widget of the home view, and its icons in the icon theme's cache. It took the
  * first opening from about 280 ms to the 130 ms of the later ones on a 2-CPU VM without a graphics driver. */
 static void
-warm_icon (GtkWidget *image)
+warm_icon (LnWindow *w, GtkWidget *image)
 {
+  /* As GtkImage looks its icon up (gtkiconhelper.c), or GTK reads it again to draw it: its cache goes by size, flags and
+   * all the names of the GThemedIcon, which has the symbolic one too. */
+  int flags = GTK_ICON_LOOKUP_USE_BUILTIN | GTK_ICON_LOOKUP_FORCE_SIZE
+              | (gtk_widget_get_direction (image) == GTK_TEXT_DIR_RTL ? GTK_ICON_LOOKUP_DIR_RTL
+                                                                       : GTK_ICON_LOOKUP_DIR_LTR);
+  g_autoptr (GIcon) icon = NULL;
+  g_autoptr (GdkPixbuf) pixbuf = NULL;
   const char *name = NULL;
-  int size = gtk_image_get_pixel_size (GTK_IMAGE (image));
   GtkIconInfo *info;
 
-  if (gtk_image_get_storage_type (GTK_IMAGE (image)) != GTK_IMAGE_ICON_NAME)
+  if (gtk_image_get_storage_type (GTK_IMAGE (image)) == GTK_IMAGE_ICON_NAME)
+    gtk_image_get_icon_name (GTK_IMAGE (image), &name, NULL);
+  if (name == NULL)
     return;
-  gtk_image_get_icon_name (GTK_IMAGE (image), &name, NULL);
-  info = name != NULL ? gtk_icon_theme_lookup_icon_for_scale (gtk_icon_theme_get_default (), name, size,
-                                                               gtk_widget_get_scale_factor (image), 0)
-                      : NULL;
-  if (info != NULL)
-    {
-      g_autoptr (GdkPixbuf) pixbuf = gtk_icon_info_load_icon (info, NULL);
-
-      g_object_unref (info);
-    }
+  icon = g_themed_icon_new (name);
+  info = gtk_icon_theme_lookup_by_gicon_for_scale (gtk_icon_theme_get_default (), icon,
+                                                   gtk_image_get_pixel_size (GTK_IMAGE (image)),
+                                                   gtk_widget_get_scale_factor (image), flags);
+  if (info == NULL)
+    return;
+  pixbuf = gtk_icon_info_load_icon (info, NULL);
+  g_ptr_array_add (w->warm, info); /* held until an opening has drawn them: GTK itself keeps only the last 32 */
 }
 
 static void
 warm_icons (GtkWidget *widget, gpointer data)
 {
   if (GTK_IS_IMAGE (widget))
-    warm_icon (widget);
+    warm_icon (data, widget);
   else if (GTK_IS_CONTAINER (widget))
     gtk_container_forall (GTK_CONTAINER (widget), warm_icons, data);
 }
@@ -2296,6 +2306,7 @@ warm_up (gpointer data)
   if (w->open || w->model == NULL)
     return G_SOURCE_REMOVE;
   gtk_widget_get_preferred_size (w->card, NULL, NULL);
+  g_ptr_array_set_size (w->warm, 0);
   warm_icons (w->home, w);
   return G_SOURCE_REMOVE;
 }

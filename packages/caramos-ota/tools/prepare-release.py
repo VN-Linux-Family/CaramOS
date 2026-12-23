@@ -37,9 +37,10 @@ from pathlib import Path
 # No "~" anywhere: a ~testN version goes to the test PPA from a copy (make upload-test) and is never stamped or
 # committed (docs/caramos-1.7-packages/qa.md 2.7).
 VERSION_RE = re.compile(r"[0-9]{1,3}(\.[0-9]{1,3}){1,3}")
-# The first line of an entry of a release. The revision counts the builds of it: 1, and one more for each rebuild.
+# The first line of an entry of a release. The revision counts the builds of it: 1, and one more for each rebuild. Any
+# urgency: an urgent fix is written with urgency=high, and Launchpad builds it before the others (1.6.0.1).
 ENTRY_RE = re.compile(rf"(?P<package>\S+) \((?P<release>{VERSION_RE.pattern})-0caramos(?P<revision>[1-9][0-9]*)\) "
-                      "noble; urgency=medium")
+                      "noble; urgency=[a-z]+")
 CHANGELOG_WIDTH = 79  # as the Release notes (tools/release-history.py); lintian counts a line above 80
 
 PKG_DIR = Path(__file__).resolve().parents[1]

@@ -457,7 +457,7 @@ class IdentityTests(IdentityCase):
         self.ok(root.dpkg("--force-overwrite", "--install", str(usurper(self.branding, self.folder()))))
         self.assertNotIn(root.status(BRANDING), ("ii", "iU"))
         self.assert_whole(root, "disappeared")
-        shutil.rmtree(root.base / "etc/caramos")  # nothing deletes our own files then, and nothing leads to them
+        self.assertFalse((root.base / "etc/caramos").exists(), "our own files stay, and nothing leads to them")
         self.assert_given_back(root, self.mint_texts())
 
     def test_missing_identity_file(self) -> None:

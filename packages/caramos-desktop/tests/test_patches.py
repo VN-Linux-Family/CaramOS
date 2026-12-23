@@ -14,6 +14,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -97,6 +98,11 @@ def next_versions() -> dict[str, dict[str, object]]:
     alone = {"clock/6.6/c.js.patch": diff(c, c.replace(CALL, OWN_CALL))}
     icons = {path: text for path, text in patches().items() if path.startswith("big-icons/")}
     moon = {path.replace("clock/", "moon/"): text for path, text in patches().items()}
+    # The same lines, other patches: the callee has another function, and the caller calls that one.
+    other = {
+        "clock/6.6/b.js.patch": diff(b, patched_text("b", b, function=RENAMED_FUNCTION)),
+        "clock/6.6/c.js.patch": diff(c, c.replace(CALL, "label.text = lunarText();\n")),
+    }
     local = LINES.replace(f"{B} {OWNER}", f"{B} {OWNER} local:.distrib").replace(
         f"{C} {OWNER}", f"{C} {OWNER} local:.distrib"
     )
@@ -107,6 +113,7 @@ def next_versions() -> dict[str, dict[str, object]]:
         "changes the suffix": {"lines": local},
         "changes the name": {"lines": LINES.replace("clock", "moon"), "patch_files": moon},
         "has no patches": {"lines": ""},
+        "changes the patches": {"patch_files": icons | other},
     }
 
 
@@ -185,6 +192,14 @@ def watching_points(
     done
 """,
     )
+
+
+def without_patches_sums(record: str) -> str:
+    """The lines of a record without their last field, the md5 of the name's patches, which each line must have."""
+    lines = record.splitlines(True)
+    if not all(re.search(r" [0-9a-f]{32}\n$", line) for line in lines):
+        raise AssertionError(f"a line of the record lacks the md5 of its patches:\n{record}")
+    return "".join(line[:-34] + "\n" for line in lines)
 
 
 def recorded_points() -> str:
@@ -924,7 +939,7 @@ class RemovalTests(PatchCase):
                 (root.base / f"{path}.real".lstrip("/")).unlink()
                 root.write(f"{path}.real/notes.txt", "a file of Lan\n")
                 result = self.ok(root.dpkg("--purge", "ours"))
-                self.assertIn(f"patch: waiting for clock, {path}.real is damaged\n", result.stdout)
+                self.assertIn(f"patch: clock stays patched, {path}.real is a folder\n", result.stdout)
                 self.assertEqual(root.read(f"{path}.real/notes.txt"), "a file of Lan\n")
                 shutil.rmtree(root.base / f"{path}.real".lstrip("/"))
                 self.assertStayedPatched(root, before)
@@ -1055,7 +1070,8 @@ class NextVersionTests(PatchCase):
         ours = self.next("drops the name")
         updated, removed = self.root(self.owner_deb(), ours), self.root(self.owner_deb())
         whole_record = self.start.read(RECORD)
-        b, c = (f"clock patched {target} .real\n" for target in (B, C))
+        b, c = (re.search(rf"^clock patched {re.escape(target)} \.real [0-9a-f]{{32}}\n", whole_record, re.M)[0]
+                for target in (B, C))
         self.assertIn(b + c, whole_record)
         for name, text in (
             ("gone", None),
@@ -1141,8 +1157,10 @@ class NextVersionTests(PatchCase):
         self.assertRecord(root, f"big-icons patched {A} .real")
 
     def assertRecord(self, root: FakeRoot, *lines: str) -> None:
-        text = "".join(f"{line}\n" for line in lines)
-        self.assertEqual(root.read(RECORD), f"{md5(text)}\n{text}")
+        """The record holds these lines, each with the md5 of its name's patches at the end."""
+        sum_, _, text = root.read(RECORD).partition("\n")
+        self.assertEqual(sum_, md5(text))
+        self.assertEqual(without_patches_sums(text), "".join(f"{line}\n" for line in lines))
 
     def test_another_package_has_its_own_record(self) -> None:
         # caramos-settings-cinnamon and caramos-settings-common can both have patches.

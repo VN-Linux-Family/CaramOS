@@ -508,14 +508,14 @@ Chạy ngày 23/12/2026 trên một máy dựng có KVM. Bốn máy ảo cài t�
 | | Cinnamon | Xfce |
 |---|---|---|
 | `qa_golden.py diff` | mã thoát 0 | mã thoát 0 |
-| Chỗ khác, đều có luật | 1583 | 1149 |
+| Chỗ khác, đều có luật | 1581 | 1149 |
 | File và thư mục được ghi, 1.6.0 rồi ISO mới | 8997, 8208 | 7692, 7361 |
 | RAM đang dùng sau khi đăng nhập khoảng 110 giây, 1.6.0 rồi ISO mới | 899 MiB, 897 MiB | 695 MiB, 675 MiB |
 | Dịch vụ lỗi trên máy mới | 0 | 0 |
 | `apt-get -s autoremove` trên máy mới | không gỡ gì | không gỡ gì |
 | Giá trị mặc định đọc bằng `gsettings` ở tài khoản chưa chọn gì (TC-DEF-01) | 48, đúng cả 48 | 35, đúng cả 35 |
 
-**Luật dùng để so.** Gộp `golden-allow-2c.txt`, `golden-allow-2d.txt`, `golden-allow-2e.txt`, các danh sách riêng của từng bản, rồi luật của những gói mới hơn vì ISO dựng sau (`iso_image.py changes … --rules`, không lưu trong repo). 15 luật về khóa dconf của Cinnamon nằm trong `golden-allow-2d.txt` nhờ #455. Sau khi #455 merge đã so lại bằng đúng các danh sách trên nhánh, kết quả vẫn là 0.
+**Luật dùng để so.** Gộp `golden-allow-2c.txt`, `golden-allow-2d.txt`, `golden-allow-2e.txt`, các danh sách riêng của từng bản, rồi luật của những gói mới hơn vì ISO dựng sau (`iso_image.py changes … --rules`, không lưu trong repo). 15 luật về khóa dconf của Cinnamon nằm trong `golden-allow-2d.txt` nhờ #455. Sau khi #455 merge đã so lại bằng đúng các danh sách trên nhánh, kết quả vẫn là 0. Từ vòng sửa sau lần duyệt, `qa_golden.py diff` so `enabled-applets` của Cinnamon mà không tính số chỗ của từng applet: Cinnamon đánh số lại các chỗ ở bên phải cho liền nhau, còn mất một applet, đổi thứ tự hay đổi số instance thì vẫn báo. Luật cho khóa này ở danh sách chung bị bỏ, nên Cinnamon còn 1581 chỗ khác. Trên Xfce, 1.6.0 còn khóa này từ các file dconf cũ, máy mới không có: luật nằm trong `golden-allow-2e-xfce.txt`, cạnh `next-applet-id`.
 
 **Luật chỉ đúng cho cặp máy này,** không ghi vào danh sách. Lần so sau gặp lại thì xem theo cách dưới đây:
 
@@ -531,7 +531,7 @@ Chạy ngày 23/12/2026 trên một máy dựng có KVM. Bốn máy ảo cài t�
 - **Mở cửa sổ Tệp tin thì taskbar hiện đúng icon Tệp tin** trên cả hai bản. Không cần thêm `nemo.desktop` vào các thư mục của việc 12 trong 2c.
 - **Phiên `cinnamon2d`** lên được, Trình quản lý cập nhật không còn trong khay.
 
-**ISO của nhánh sau khi có #445 và #456.** Hai ISO được dựng lại từ `d8e9f12c` và so file với ISO đã cài ở trên: ngoài file của các PR đã merge, chỉ có số phiên bản và changelog khác. `iso_image.py changes` và `files` so với 1.6.0 đều ra mã 0, sau khi thêm năm dòng còn thiếu vào `expected-files.tsv`: `caramos-launcher` (#448) và số phiên bản ở bốn chỗ (#456). Luật cho các file mới đã có trong danh sách của 2e, đọc từ ISO chứ chưa thấy trên máy cài. Các PR sau đó (#455, #458, #461, #462) chưa có trong ISO nào của lần so này.
+**ISO của nhánh sau khi có #445 và #456.** Hai ISO được dựng lại từ `d8e9f12c` và so file với ISO đã cài ở trên: ngoài file của các PR đã merge, chỉ có số phiên bản và changelog khác. `iso_image.py changes` và `files` so với 1.6.0 đều ra mã 0, sau khi thêm dòng còn thiếu cho `caramos-launcher` (#448) vào `expected-files.tsv`. Số phiên bản ở bốn chỗ (#456: menu GRUB, menu isolinux, tên đĩa, `/etc/caramos-release`) không có dòng: từ vòng sửa sau lần duyệt, `iso_image.py files` thay số `VERSION` của mỗi ISO bằng một chữ giữ chỗ rồi mới so bốn chỗ đó, nên mất mục "CaramOS (English)", tên đĩa thành "Linux Mint" hay sai `NAME` vẫn bị báo. Luật cho các file mới đã có trong danh sách của 2e, đọc từ ISO chứ chưa thấy trên máy cài. Các PR sau đó (#455, #458, #461, #462) chưa có trong ISO nào của lần so này.
 
 **Thời gian khởi động của Cinnamon: chưa kết luận được bằng giây.** Bật xen kẽ phiên chạy thử của ISO 1.6.0 và ISO `d8e9f12c` (cùng nén `xz`, 4 GB, 4 CPU), sáu cặp, lấy giây thứ mấy thì Cinnamon bắt đầu chạy. Máy dựng lúc đó có tải từ 9 đến 57.
 

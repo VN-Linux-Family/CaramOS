@@ -35,3 +35,4 @@ dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom2/binding  # 
 dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom2/command  # from the old dconf keyfiles; shortcuts of Cinnamon, which this image does not have
 dconf:*:/org/cinnamon/desktop/keybindings/custom-keybindings/custom2/name  # from the old dconf keyfiles; shortcuts of Cinnamon, which this image does not have
 dconf:*:/org/cinnamon/next-applet-id  # from the old dconf keyfiles; a counter of Cinnamon, which this image does not have
+dconf:*:/org/cinnamon/enabled-applets  # from the old dconf keyfiles; the panel of Cinnamon, which this image does not have

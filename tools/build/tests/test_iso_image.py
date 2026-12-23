@@ -592,6 +592,13 @@ class CommittedExpectationTests(unittest.TestCase):
                 self.assertNotIn(key, seen, f"{key} is in expected-files.tsv twice")
                 seen.add(key)
 
+    def test_no_row_for_the_number_of_the_version(self) -> None:
+        """`files` takes the number out of these four records; a row would allow any content there, the loss of the
+        name of the system or of a title of the boot menu too."""
+        rows = self.rows("expected-files.tsv", 5)
+        numbered = {*iso_image.NUMBERED_MEDIUM, "volume-label", iso_image.RELEASE_FILE}
+        self.assertEqual(numbered & {path for _, _, kind, path, _ in rows if kind == "content"}, set())
+
 
 # ------------------------------------------------------------------------------------------ whole ISOs
 
@@ -699,6 +706,53 @@ class IsoTests(Tmp):
         self.assertIn("medium content volume-label: 'CaramOS Test' then 'CaramOS Other'", text)
         self.assertNotIn("md5sum.txt", text)
         self.assertNotIn("filesystem.manifest", text)
+
+    def numbered(self, name: str, version: str, title: str = "CaramOS {v} Cinnamon 64-bit",
+                 release: str = 'NAME="CaramOS"\nVERSION="{v}"\nCHANNEL="stable"\n',
+                 label: str = "CaramOS {v} Cinnamon") -> Path:
+        """An ISO whose boot menus, disc name and /etc/caramos-release carry the number of its version."""
+        grub = f'menuentry "{title.format(v=version)}" {{\n}}\nmenuentry "CaramOS (English)" {{\n}}\n'
+        live = f"label live\n  menu label {title.format(v=version)}\n"
+        root = self.tree(name, {"etc/caramos-release": release.format(v=version)})
+        return self.iso(name, root, label=label.format(v=version),
+                        medium={"boot/grub/grub.cfg": grub, "isolinux/live.cfg": live})
+
+    def test_another_version_number_alone_is_no_difference(self) -> None:
+        old = self.numbered("a", "1.6.0")
+        self.assertEqual(self.files(old, self.numbered("b", "1.7.0")), [NONE])
+        self.assertEqual(self.files(old, self.numbered("c", "1.6.0.1")), [NONE], "a number that starts like the other")
+
+    def test_a_boot_menu_that_lost_a_title_or_has_mint_again_fails(self) -> None:
+        old = self.numbered("a", "1.6.0")
+        lines = self.files(old, self.numbered("b", "1.7.0", title="Linux Mint {v} Cinnamon 64-bit"))
+        self.assertTrue(any("medium content boot/grub/grub.cfg" in line for line in lines), lines)
+        self.assertTrue(any("medium content isolinux/live.cfg" in line for line in lines), lines)
+        root = self.tree("c", {"etc/caramos-release": 'NAME="CaramOS"\nVERSION="1.7.0"\nCHANNEL="stable"\n'})
+        new = self.iso("c", root, label="CaramOS 1.7.0 Cinnamon", medium={
+            "boot/grub/grub.cfg": 'menuentry "CaramOS 1.7.0 Cinnamon 64-bit" {\n}\n',
+            "isolinux/live.cfg": "label live\n  menu label CaramOS 1.7.0 Cinnamon 64-bit\n"})
+        lines = self.files(old, new)
+        self.assertEqual([line for line in lines if line.startswith("FAIL")],
+                         [line for line in lines if "boot/grub/grub.cfg" in line], "the English entry is lost")
+        self.assertEqual(len([line for line in lines if line.startswith("FAIL")]), 1, lines)
+
+    def test_another_disc_name_or_system_name_fails(self) -> None:
+        old = self.numbered("a", "1.6.0")
+        lines = self.files(old, self.numbered("b", "1.7.0", label="Linux Mint {v} Cinnamon"))
+        self.assertEqual([line for line in lines if line.startswith("FAIL")],
+                         ["FAIL files: medium content volume-label: 'CaramOS 1.6.0 Cinnamon' then "
+                          "'Linux Mint 1.7.0 Cinnamon', and no row in expected-files.tsv"])
+        mint = 'NAME="Linux Mint"\nVERSION="{v}"\nCHANNEL="stable"\n'
+        lines = self.files(old, self.numbered("c", "1.7.0", release=mint))
+        fails = [line for line in lines if line.startswith("FAIL")]
+        self.assertEqual(len(fails), 1, lines)
+        self.assertTrue(fails[0].startswith("FAIL files: image content etc/caramos-release: "), fails)
+
+    def test_without_a_version_in_caramos_release_the_number_counts(self) -> None:
+        old = self.numbered("a", "1.6.0")
+        lines = self.files(old, self.numbered("b", "1.7.0", release='NAME="CaramOS"\n'))
+        for path in ("volume-label", "boot/grub/grub.cfg", "isolinux/live.cfg", "etc/caramos-release"):
+            self.assertTrue(any(f"content {path}" in line for line in lines if line.startswith("FAIL")), (path, lines))
 
     def test_package_files_are_explained(self) -> None:
         old = self.iso("a", self.tree("a", {"usr/lib/lib.so": "v1"}, [stanza("base", "1"), stanza("lib", "1")],

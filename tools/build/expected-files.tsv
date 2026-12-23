@@ -8,11 +8,8 @@
 # Files that a package lists and the image does not have
 both	image	missing	etc/apparmor.d/disable	an empty folder that apparmor lists and Mint's own image lacks too
 both	image	missing	lib64.usr-is-merged	the usrmerge marker that libc6 lists and Mint's own image lacks too
-# The number of the version, which is 1.6.0 on the reference; nothing else in these files is another (looked at on 23/12/2026)
-both	medium	content	boot/grub/grub.cfg	the number of the version in two titles of the start menu
-both	medium	content	isolinux/live.cfg	the number of the version in the title of the start menu
-both	medium	content	volume-label	the number of the version in the name of the disc
-both	image	content	etc/caramos-release	the number of the version
+# No row for the number of the version: `files` takes each ISO's own VERSION of etc/caramos-release out of the two boot
+# menus, the name of the disc and etc/caramos-release itself, so any other change there fails.
 # What a person sees; 2c's and 2d's lists have these lines for the owner (golden-allow-2c.txt and -2d.txt, at the end)
 both	image	-	etc/profile.d/caramos-fetch.sh	no neofetch command of our own any more; Fastfetch stays (2c, line 3)
 both	image	content	etc/skel/.config/mimeapps.list	the packages' list of default programs (2c, line 14)

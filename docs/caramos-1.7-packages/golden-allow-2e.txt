@@ -129,7 +129,6 @@ files:/etc/rc3.d/S01kerneloops  # the start link for a system without systemd; t
 files:/etc/rc4.d/S01kerneloops  # the start link for a system without systemd; the unit is off as before (services)
 files:/etc/rc5.d/S01kerneloops  # the start link for a system without systemd; the unit is off as before (services)
 files:/usr/share/package-data-downloads.disabled  # an empty folder that the old build left
-dconf:*:/org/cinnamon/enabled-applets  # the same applets in the same order; the places on the right are counted without gaps
 
 # 5. What a person sees. 2c, line 1: CaramOS's logo stays; the old system puts Mint's there at the first start.
 files:/usr/share/icons/hicolor/16x16/places/start-here.png  # 2c 1: CaramOS's logo stays

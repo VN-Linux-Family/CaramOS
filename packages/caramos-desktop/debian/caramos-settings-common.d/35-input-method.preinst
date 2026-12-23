@@ -57,7 +57,7 @@ caramos_input_method_traces() {
     [ "$target" = "../${unit##*/}" ] || [ "$target" = "/$unit" ]
 }
 
-# caramos_input_method_lotus_source: whether apt reads a source of Lotus from another file. In a .sources file every
+# caramos_input_method_lotus_source: whether another file names a source of Lotus.
 # stanza is a source of its own, and one with `Enabled: no` is none.
 caramos_input_method_lotus_source() {
     local file

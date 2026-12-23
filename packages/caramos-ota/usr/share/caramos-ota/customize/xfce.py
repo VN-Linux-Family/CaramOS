@@ -1347,9 +1347,10 @@ def over_bars(read=None):
 
 def middle_docks(windows):
     """Of xfce4-panel's windows, [(window id, x, y, width, height)], those that lie over a wider one (over_bars). Told
-    by the bar, not by the screen: with two monitors a bar is as wide as one of them (container, 23/12)."""
+    by the bar, not by the screen: with two monitors a bar is as wide as one of them (container, 23/12). A panel along
+    the side of the screen only touches the bar's end: half its height is not in the bar."""
     return [i for i, x, y, w, h in windows
-            if any(w < bw and bx <= x and x + w <= bx + bw and y < by + bh and by < y + h
+            if any(w < bw and bx <= x and x + w <= bx + bw and by <= y + h / 2 < by + bh
                    for _i, bx, by, bw, bh in windows)]
 
 

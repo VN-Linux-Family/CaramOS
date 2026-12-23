@@ -394,6 +394,19 @@ class KeepMiddleAboveTests(unittest.TestCase):
         self.assertEqual([0, 1, 0, 0, 0, 0], [window.asked for window in (whole, middle, *others)])
         self.assertLess(self.now, 2)
 
+    def test_a_panel_along_the_side_stays_as_it_is(self) -> None:
+        """Unity's launcher beside a top bar with the clock in its middle, or a panel of the person's own beside the
+        bar below: it touches the bar's end, and above it would cover the Start button there."""
+        for y, height in ((0, 26), (1032, 48)):
+            with self.subTest(bar=y):
+                self.windows.clear()
+                side = Window(90, (0, 0, 64, 1080))
+                whole = Window(91, (0, y, 1920, height))
+                middle = Window(92, (900, y, 120, height))
+                self.windows += [(self.now, side), (self.now, whole), (self.now + 3, middle)]
+                self.assertEqual(1, self.wait(1))
+                self.assertEqual([0, 0, 1], [window.asked for window in (side, whole, middle)])
+
     def test_one_that_is_above_already_is_left_alone(self) -> None:
         """The second of two that wait, after a repair or a look for every account."""
         _whole, middle = self.bar()

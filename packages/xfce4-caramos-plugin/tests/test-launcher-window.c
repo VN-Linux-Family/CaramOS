@@ -1307,6 +1307,95 @@ test_button (void)
   g_object_unref (box);
 }
 
+/* A square picture of one colour, written over the file that is there: the icon theme sees no change of its folder. */
+static void
+write_icon (const char *path, guint32 rgba)
+{
+  g_autoptr (GdkPixbuf) pixbuf = gdk_pixbuf_new (GDK_COLORSPACE_RGB, TRUE, 8, 64, 64);
+  g_autofree char *data = NULL;
+  gsize size;
+  FILE *file;
+
+  gdk_pixbuf_fill (pixbuf, rgba);
+  g_assert_true (gdk_pixbuf_save_to_buffer (pixbuf, &data, &size, "png", NULL, NULL));
+  file = g_fopen (path, "wb");
+  g_assert_nonnull (file);
+  g_assert_cmpuint (fwrite (data, 1, size, file), ==, size);
+  fclose (file);
+}
+
+/* Red minus blue in the middle of a tile's icon, as the tile draws it. */
+static int
+redness (GtkWidget *tile, GtkWidget *image)
+{
+  cairo_surface_t *surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, gtk_widget_get_allocated_width (tile),
+                                                         gtk_widget_get_allocated_height (tile));
+  cairo_t *cr = cairo_create (surface);
+  const guchar *pixel;
+  int x, y, red;
+
+  gtk_widget_draw (tile, cr);
+  cairo_surface_flush (surface);
+  g_assert_true (gtk_widget_translate_coordinates (image, tile, gtk_widget_get_allocated_width (image) / 2,
+                                                   gtk_widget_get_allocated_height (image) / 2, &x, &y));
+  pixel = cairo_image_surface_get_data (surface) + y * cairo_image_surface_get_stride (surface) + x * 4;
+  red = pixel[2] - pixel[0];
+  cairo_destroy (cr);
+  cairo_surface_destroy (surface);
+  return red;
+}
+
+static void
+find_image (GtkWidget *widget, gpointer data)
+{
+  GtkWidget **image = data;
+
+  if (GTK_IS_IMAGE (widget) && *image == NULL)
+    *image = widget;
+  else if (GTK_IS_CONTAINER (widget))
+    gtk_container_forall (GTK_CONTAINER (widget), find_image, data);
+}
+
+/* The icons are read a few seconds after the apps, not by the first opening, which held its first frame for all of
+ * them (23/12: 260 of 617 ms on a 2-CPU VM). The icon's file turns blue after that; the opening still shows red. */
+static void
+test_icons_before_opening (Fixture *f, gconstpointer data)
+{
+  GtkIconTheme *theme = gtk_icon_theme_get_default ();
+  g_autofree char *dir = g_dir_make_tmp ("ln-icons-XXXXXX", NULL);
+  g_autofree char *apps = g_build_filename (dir, "hicolor/48x48/apps", NULL);
+  g_autofree char *path = g_build_filename (apps, "calc.png", NULL);
+  gint64 end;
+  GtkWidget *image = NULL;
+
+  g_assert_cmpint (g_mkdir_with_parents (apps, 0700), ==, 0);
+  write_icon (path, 0xff0000ff);
+  gtk_icon_theme_append_search_path (theme, dir);
+  g_assert_true (gtk_icon_theme_has_icon (theme, "calc"));
+  ln_window_set_model (f->window, f->model);
+  for (end = g_get_monotonic_time () + 5 * G_USEC_PER_SEC; g_get_monotonic_time () < end; g_usleep (5000))
+    flush ();
+  write_icon (path, 0x0000ffff);
+  open_it (f);
+  for (end = g_get_monotonic_time () + 5 * G_USEC_PER_SEC;
+       ln_window_get_open_ms (f->window) < 0 && g_get_monotonic_time () < end; g_usleep (5000))
+    flush ();
+  g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
+  find_image (tile (f, 0), &image);
+  g_assert_nonnull (image);
+  g_assert_cmpint (redness (tile (f, 0), image), >, 200);
+  /* The folders are taken away from the inside out. */
+  g_remove (path);
+  for (int up = 0; up < 4; up++)
+    {
+      g_autofree char *parent = g_path_get_dirname (apps);
+
+      g_rmdir (apps);
+      g_free (apps);
+      apps = g_steal_pointer (&parent);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1356,6 +1445,7 @@ main (int argc, char **argv)
   ADD ("glass-frame", test_glass_frame);
   g_test_add_func ("/launcher-window/glass-css", test_glass_css);
   ADD ("looks", test_looks);
+  ADD ("icons-before-opening", test_icons_before_opening);
   g_test_add_func ("/launcher-window/button", test_button);
   return g_test_run ();
 }

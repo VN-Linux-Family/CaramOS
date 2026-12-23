@@ -828,8 +828,7 @@ def apply(look, orig):
     frames = next((t for t in (look["theme"], look.get("own-theme")) if t and has_frames(t)), None)
     import frames as frame_themes
     # "Viền cửa sổ", "Góc cửa sổ", "Thanh tiêu đề": a copy of the frames redrawn (frames.xfwm4); as they are otherwise.
-    drawn = frame_themes.xfwm4(frames, look["frame"], get("xfwm4", "/general/theme")) \
-        if frames and look.get("frame") else None
+    drawn = frame_themes.xfwm4(frames, look["frame"]) if frames and look.get("frame") else None
     if not drawn:
         frame_themes.prune()
     if frames:
@@ -864,9 +863,12 @@ def apply(look, orig):
         set_wallpaper(look["bg"])
     else:
         own = dict(orig.get("wallpapers", {}))
-        if not live() and own:  # the screens xfdesktop makes at its first start: the account's picture there too
-            first = next((v for v in own.values() if v), None)
-            own.update({p: first for p in first_backdrops() if p not in own})
+        first = next((v for v in own.values() if v), None)
+        if first:
+            # Screens that came after orig was kept get the account's picture too: those xfdesktop makes at its first
+            # start, and in a new account all of them (its orig is from before the desktop: the system's monitor0 to 2;
+            # Windows and back to CaramOS left the Windows picture, 23/12), a monitor plugged in later.
+            own.update({p: first for p in (wallpapers() if live() else first_backdrops()) if p not in own})
         for prop, picture in own.items():
             # CaramOS's own wallpaper in the look's half, as on Cinnamon (engine.own_half_uri): CaramOS cổ điển and
             # every look that keeps the account's wallpaper ("caramos"), the CaramOS look's dark half too.

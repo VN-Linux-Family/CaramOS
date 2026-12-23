@@ -3,6 +3,9 @@
 /var/lib/caramos/accounts.json is written by the handover and by the conversion, never here. The time of the
 handover's done marker, or of the seeding record of a system built from packages, tells an old home from a new one;
 without either (a handover that was cut before its marker), the time of accounts.json does.
+
+A computer that is being converted from Linux Mint says so with two files (CONVERTING): the conversion's journal, and
+the mark that stays until the restart. The conversion makes the mark before it removes the journal.
 """
 
 from __future__ import annotations
@@ -17,6 +20,8 @@ from pathlib import Path
 ACCOUNTS = Path("var/lib/caramos/accounts.json")
 HANDOVER_DONE = Path("var/lib/caramos/handover-done")
 LEDGER = Path("var/lib/caramos-ota/migrations.json")
+# In this order: read the other way round, the journal could go after the look at a mark that was not there yet.
+CONVERTING = (Path("var/lib/caramos/converting"), Path("run/caramos-convert/converted"))
 MODES = ("handover", "converted")
 # The id goes into the stamp's "accounts" line and is read there by the shell: one word, nothing that needs quoting.
 ID_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z-]{0,63}$")
@@ -144,6 +149,11 @@ def _file_time(path: Path) -> datetime | None:
         return datetime.fromtimestamp(os.stat(path).st_mtime, timezone.utc)
     except (OSError, ValueError, OverflowError):
         return None
+
+
+def converting(root: Path) -> bool:
+    """Whether a conversion is going on, or the computer still runs what it ran before one."""
+    return any(os.path.lexists(root / path) for path in CONVERTING)
 
 
 def system_ready(root: Path) -> bool:

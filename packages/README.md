@@ -365,6 +365,7 @@ Issue báo không qua sẽ ghi bước bị dừng và phần cuối nhật ký.
 Biến máy Linux Mint 22.x (Cinnamon hoặc Xfce) thành CaramOS mà không cần cài lại máy, từ CaramOS 1.7.0. Người dùng tải
 file `.deb` từ trang CaramOS; gói không lên PPA, vì máy Mint chưa có PPA của CaramOS. Máy không chuyển được thì gói từ
 chối trước khi ghi bất cứ thứ gì. Đang làm, chưa phát hành. Test: `make test`; dựng: `make deb`.
+Cách đưa file tới người dùng: [docs/release-process.md](../docs/release-process.md#caramos-convert-file-deb-cho-máy-linux-mint).
 
 Tài liệu chi tiết:
 

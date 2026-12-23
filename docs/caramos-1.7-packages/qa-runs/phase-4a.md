@@ -128,3 +128,10 @@ Những thứ chỉ PPA thật và trang thật mới cho thấy:
 - TC-ROL-15, TC-OTA-10, và TC-ROL-06 nếu có card USB.
 
 **Khi nào phải chạy lại các case ở trên:** theo Task 10b của [plan-phase-4a-release.md](../plan-phase-4a-release.md), khi một file quyết định case đó đổi sau commit `e7585444`. Tới `81a23ddf`, trong danh sách ấy chỉ `cli.py` và `runner.py` đổi (#446). Cả hai chỗ đổi đều nằm ở đường chạy riêng của bước bàn giao (`--offline`, `only=`), không case nào ở đây đi qua. `auto_update.py`, file quyết định TC-OTA-07, cũng chỉ đổi ở phần của bước bàn giao.
+
+## Cổng GĐ4a
+
+Ghi theo Task 10b của [plan-phase-4a-release.md](../plan-phase-4a-release.md), mỗi dòng ghi lúc case chạy xong. N=13 là `1.7.0~test13-0caramos1` trên PPA thử, dựng từ commit `3a4588e8`; số ghi ở mỗi dòng là số máy thật sự có lúc đó (`apt-cache policy`). Phần 10b-1 (máy đang dùng): máy `qa-b1-c` (Cinnamon) và `qa-b1-x` (Xfce) trong phòng thử, cài từ ISO 1.6.0 phát hành rồi tự cập nhật tới bản 1.6.x mới nhất của PPA chính như máy người dùng; đếm máy tắt (`STATS=no`) trước lần kiểm đầu tiên. Log ở [runs/10b-1/](runs/10b-1/), ảnh ở `plan-4a-release/shots-10b/` (controller tải lên).
+
+| Ca | Máy | N | Kết quả | Link |
+|---|---|---|---|---|

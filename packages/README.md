@@ -611,7 +611,7 @@ sudo caramos-ota-update --target 1.0.2 --dry-run
 
 Kỳ vọng:
 
-- `--check` không cài package.
+- `--check` không chạy migration, không cài gói CaramOS mới; caramos-ota và các gói CaramOS đã có trên máy thì có nâng.
 - `--dry-run` không sửa hệ thống.
 - Nếu không phải CaramOS, fail closed.
 - Nếu migration index lỗi, fail closed và log rõ lỗi.
@@ -704,7 +704,7 @@ gói. Vì vậy bản mới của một gói lẻ tới máy người dùng cùn
 - Không tự thêm PPA trong OTA; PPA/keyring phải đến từ ISO.
 - Không tải `.deb` thủ công từ manifest.
 - Không chạy script từ Internet.
-- Không auto-install từ systemd timer.
+- Lần kiểm hằng ngày chỉ động tới những gì đã có trên máy: caramos-ota, App Center, các gói CaramOS, bộ giao diện của CaramOS Looks, bản cập nhật Zalo đang chờ và WPS Office cài dở. Migration đi đường riêng (mục 2 của [caramos-ota/README.md](./caramos-ota/README.md)).
 - Luôn test trong VM/snapshot trước khi release.
 
 ---
@@ -718,7 +718,7 @@ gói. Vì vậy bản mới của một gói lẻ tới máy người dùng cùn
 - [ ] `dpkg-buildpackage -us -uc -b` pass.
 - [ ] `.deb` chứa `caramos-ota`, `caramos-ota-notifier`, `caramos-ota-update`.
 - [ ] Cài local `.deb` trong VM pass.
-- [ ] `caramos-ota --check` không tự cài package.
+- [ ] `caramos-ota --check` không chạy migration, không cài gói CaramOS mới, không nâng gói quá số trong danh sách của bản.
 - [ ] `caramos-ota-update --dry-run` không sửa hệ thống.
 - [ ] Migration metadata `release` trỏ tới version có migration tương ứng.
 - [ ] Offline/migration-local manifest vẫn parse được.

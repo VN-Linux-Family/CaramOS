@@ -58,6 +58,7 @@ class Computer(unittest.TestCase):
         self.configured = ""
         self.before_install = lambda: None     # what another program does while apt-get waits for dpkg's lock
         for target, name, new in (
+                (rollout, "URL", ""),          # a test that asks names its fake site in the environment
                 (rollout, "STATE_FILE", self.state_file),
                 (cli, "installed_version", lambda _name: self.installed),
                 (cli, "candidate_version", lambda _name: self.offered),
@@ -186,7 +187,7 @@ class SelfUpdateTests(Computer):
         self.assertEqual([[f"caramos-ota={NEW}", "fcitx5-lotus"]], self.commands)
 
     def test_not_connected_it_updates_as_before(self) -> None:
-        """rollout.URL is empty until the CaramOS site has the address: nobody is asked, nothing is written."""
+        """Without an address nobody is asked and nothing is written."""
 
         with mock.patch.object(rollout, "ask", side_effect=AssertionError("asked")):
             self.assertIsNone(self.update())
@@ -644,12 +645,18 @@ BROKEN = {
 }
 # A computer whose new modules are broken: a whole `caramos-ota --check` with a made-up APT.
 CHECK = r'''
-import importlib.abc, importlib.util, json, sys
+import importlib.abc, importlib.machinery, importlib.util, json, sys
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 names, text, folder = json.loads(sys.argv[1])
+
+
+class NotConnected(importlib.machinery.SourceFileLoader):
+    def exec_module(self, module):
+        super().exec_module(module)
+        module.URL = ""             # no test asks the real site
 
 
 class Broken(importlib.abc.MetaPathFinder, importlib.abc.Loader):
@@ -658,6 +665,9 @@ class Broken(importlib.abc.MetaPathFinder, importlib.abc.Loader):
             if text is None:
                 raise ModuleNotFoundError(name)
             return importlib.util.spec_from_loader(name, self)
+        if name == "caramos_ota.rollout":
+            file = str(Path(path[0], "rollout.py"))
+            return importlib.util.spec_from_file_location(name, file, loader=NotConnected(name, file))
 
     def exec_module(self, module):
         exec(compile(text, module.__name__, "exec"), module.__dict__)

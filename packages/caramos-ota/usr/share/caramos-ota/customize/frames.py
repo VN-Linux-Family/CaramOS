@@ -4,10 +4,10 @@ is applied, in ~/.local/share/themes (the window managers look for themes there)
 
 - Cinnamon: Muffin draws the frames with the GTK theme's CSS (.ssd decoration, .titlebar.default-decoration), not
   metacity-1 (VM 1.5.4, 16/12: Cinnamon-Delight has no metacity XML; org.cinnamon.desktop.wm.preferences theme changes
-  nothing; ~/.config/gtk-3.0/gtk.css is not read for the frames). gtk() makes "<theme>-CaramOS-Looks-<1 or 2>": its
+  nothing; ~/.config/gtk-3.0/gtk.css is not read for the frames). gtk() makes "<theme>-CaramOS-Looks-<stamp>": its
   gtk-3.0 CSS imports the theme's and adds the frame's; the rest are links to the theme's folders. Only server-side
   frames (.ssd) change: an app drawing its own title bar (GTK header bars, libadwaita) stays as it is.
-- Xfce: xfwm4 draws pictures. xfwm4() makes "<theme>-CaramOS-Looks-<1 or 2>" with the theme's xfwm4 pictures redrawn
+- Xfce: xfwm4 draws pictures. xfwm4() makes "<theme>-CaramOS-Looks-<stamp>" with the theme's xfwm4 pictures redrawn
   (paint_xfwm4).
 
 spec: {"width": px (0: the theme's border), "active": "#rrggbb", "inactive": "#rrggbb", "corner": None (the theme's),
@@ -22,7 +22,7 @@ import shutil
 import tempfile
 
 THEMES = pathlib.Path.home() / ".local/share/themes"
-MARK = "-CaramOS-Looks-"  # <theme>-CaramOS-Looks-1 and -2
+MARK = "-CaramOS-Looks-"  # <theme>-CaramOS-Looks-<the first 8 of its stamp>; 1.6.0 had only -1 and -2
 STAMP = ".caramos-frame"  # in a frame theme: what it was made from (_stamp)
 BASES = (THEMES, pathlib.Path.home() / ".themes", pathlib.Path("/usr/share/themes"))
 # A maximized or tiled window has no border nor round corners.
@@ -72,19 +72,18 @@ def _stamp(src, spec, kind):
     return hashlib.sha256(json.dumps([str(src), spec, kind], sort_keys=True).encode()).hexdigest()[:16]
 
 
-def _make(theme, stamp, fill, now):
-    """THEMES/<theme>-CaramOS-Looks-<1 or 2> made by fill(folder), in one rename -> its name. One with the same stamp
-    is used again; else the slot that is not now (the theme in use): the window manager reads a theme again only when
-    its name changes. The name says what it is in Cài đặt > Giao diện, and keeps the theme's (Control Center reads
-    "dark" and "Cinnamon-Delight" there)."""
-    names = [theme + MARK + n for n in ("1", "2")]
-    for name in names:
-        try:
-            if (THEMES / name / STAMP).read_text(encoding="utf-8") == stamp:
-                return name
-        except OSError:
-            pass
-    name = names[1] if now == names[0] else names[0]
+def _make(theme, stamp, fill):
+    """THEMES/<theme>-CaramOS-Looks-<stamp> made by fill(folder), in one rename -> its name. One with the same stamp is
+    used again. Every other frame has a name of its own: GTK reads a theme once per process and name
+    (gtk_css_provider_get_named), so Muffin drew the third frame of a session with the first one's CSS while there were
+    only two names (1.6.0, computer 23/12). The name keeps the theme's: it says what it is in Cài đặt > Giao diện, and
+    Control Center reads "dark" and "Cinnamon-Delight" there."""
+    name = theme + MARK + stamp[:8]
+    try:
+        if (THEMES / name / STAMP).read_text(encoding="utf-8") == stamp:
+            return name
+    except OSError:
+        pass
     THEMES.mkdir(parents=True, exist_ok=True)
     tmp = pathlib.Path(tempfile.mkdtemp(prefix=".frame-", dir=THEMES))
     try:
@@ -102,9 +101,8 @@ def _make(theme, stamp, fill, now):
     return name
 
 
-def gtk(theme, spec, now=None):
-    """The GTK theme with spec's frames (Cinnamon) -> its name; the other frame themes go. now: the GTK theme in
-    use."""
+def gtk(theme, spec):
+    """The GTK theme with spec's frames (Cinnamon) -> its name; the other frame themes go."""
     src = find(theme, "gtk-3.0")
     if src is None:
         return None
@@ -123,7 +121,7 @@ def gtk(theme, spec, now=None):
             if part.name not in ("gtk-3.0", "cinnamon", "index.theme") and part.is_dir() and not part.name.startswith("."):
                 (d / part.name).symlink_to(part)
     try:
-        made = _make(theme, _stamp(src, spec, "gtk"), fill, now)
+        made = _make(theme, _stamp(src, spec, "gtk"), fill)
     except OSError:
         return None
     prune(keep=made)
@@ -234,9 +232,8 @@ def paint_xfwm4(d, spec):
                     Image.new("RGBA", size(w, h), _rgb(spec[focus]) + (255,)).save(f)
 
 
-def xfwm4(theme, spec, now=None):
-    """The xfwm4 theme with spec's frame (Xfce) -> its name; the other frame themes go. now: the xfwm4 theme in
-    use."""
+def xfwm4(theme, spec):
+    """The xfwm4 theme with spec's frame (Xfce) -> its name; the other frame themes go."""
     src = find(theme, "xfwm4")
     if src is None:
         return None
@@ -245,7 +242,7 @@ def xfwm4(theme, spec, now=None):
         shutil.copytree(src / "xfwm4", d / "xfwm4", symlinks=True)
         paint_xfwm4(d / "xfwm4", spec)
     try:
-        made = _make(theme, _stamp(src, spec, "xfwm4"), fill, now)
+        made = _make(theme, _stamp(src, spec, "xfwm4"), fill)
     except (OSError, ImportError, ValueError):
         return None
     prune(keep=made)
@@ -254,11 +251,11 @@ def xfwm4(theme, spec, now=None):
 
 def is_copy_of(name, want):
     """Whether the GTK theme name is what engine.look_parts() wants: the theme, or with a frame ("<theme>" MARK "*")
-    one of its two copies; the theme itself too when no copy can be made of it (no gtk-3.0)."""
+    one of its copies; the theme itself too when no copy can be made of it (no gtk-3.0)."""
     if not want.endswith(MARK + "*"):
         return name == want
     theme = want[:-len(MARK + "*")]
-    return name in (theme + MARK + "1", theme + MARK + "2") or (name == theme and find(theme, "gtk-3.0") is None)
+    return name.startswith(theme + MARK) or (name == theme and find(theme, "gtk-3.0") is None)
 
 
 def unused(now):
@@ -272,6 +269,6 @@ def prune(keep=None):
     if not THEMES.is_dir():
         return
     old = list(THEMES.glob("*-caramos-frame-*"))  # the first names (16/12, before 1.6.0)
-    for d in list(THEMES.glob("*" + MARK + "1")) + list(THEMES.glob("*" + MARK + "2")) + old:
+    for d in list(THEMES.glob("*" + MARK + "*")) + old:
         if d.name != keep and d.is_dir() and not d.is_symlink():
             shutil.rmtree(d, ignore_errors=True)

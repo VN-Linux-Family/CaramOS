@@ -1125,8 +1125,12 @@ _PICTURES = "pictures whose source is not confirmed (Task 11, Before)"
 _ENTRY = "its entry is UNRELEASED until the release gives it its number (Task 11, Step 4)"
 OPEN: dict[tuple[str, str], str] = {
     ("number", "caramos-ota"): _NUMBER,
-    ("changed", "caramos-ota"): _NUMBER,
     ("list", "caramos-ota"): _NUMBER,
+    # 1.6.0.1-0caramos2 has no tag of its own, so caramos-ota counts as something to upload.
+    ("5", "caramos-ota"): _PICTURES,
+    ("8", "caramos-ota"): _NUMBER,
+    ("9", "caramos-ota"): _NUMBER,
+    ("12", "caramos-ota"): _NUMBER,
     ("8", "caramos-desktop"): _NUMBER + "; it writes the list, which has the plugin of before 1.6.0 today",
     ("check-release", "caramos-ota"): f"{_NUMBER}, and {_PICTURES}",
     ("5", "caramos-artwork"): _PICTURES,

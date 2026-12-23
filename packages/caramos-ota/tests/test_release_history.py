@@ -195,7 +195,7 @@ class ReleaseHistoryTests(unittest.TestCase):
 
     def test_stamped_tree_in_sync(self) -> None:
         # Every build from the branch is stamped (tools/build/README.md); its dh_auto_test runs this suite. The
-        # source package alone (Launchpad, ota-launchpad) has no tools/build: nothing to stamp a copy with.
+        # source package alone (Launchpad, the job launchpad) has no tools/build: nothing to stamp a copy with.
         if not STAMP_TOOL.is_file() or not DESKTOP_CHANGELOG.is_file():
             self.skipTest("no tools/build/stamp_test_build.py or caramos-desktop changelog: a source package tree")
         with tempfile.TemporaryDirectory() as tmp:

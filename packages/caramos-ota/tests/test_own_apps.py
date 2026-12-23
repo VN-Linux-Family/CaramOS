@@ -8,7 +8,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import cli, own_apps
+from caramos_ota import cli, own_apps, rollout
 from test_ppa_packages import Machine
 
 # The packages of the old fixed list (OWN_APPS up to 1.6.x), as the PPA's lists name them.
@@ -106,7 +106,8 @@ class OwnAppsTests(unittest.TestCase):
 
     def test_the_self_update_leaves_them_to_the_new_engine(self) -> None:
         order: list[str] = []
-        with mock.patch.object(cli, "installed_version", side_effect=["1.5.3.1-0caramos1", "1.5.4-0caramos1"]), \
+        with mock.patch.object(rollout, "URL", ""), \
+                mock.patch.object(cli, "installed_version", side_effect=["1.5.3.1-0caramos1", "1.5.4-0caramos1"]), \
                 mock.patch.object(cli, "candidate_version", return_value="1.5.4-0caramos1"), \
                 mock.patch.object(cli, "finish_interrupted_dpkg"), \
                 mock.patch.object(cli, "repairable_packages", return_value=[]), \

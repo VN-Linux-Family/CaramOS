@@ -704,7 +704,7 @@ gói. Vì vậy bản mới của một gói lẻ tới máy người dùng cùn
 - Không tự thêm PPA trong OTA; PPA/keyring phải đến từ ISO.
 - Không tải `.deb` thủ công từ manifest.
 - Không chạy script từ Internet.
-- Không auto-install từ systemd timer.
+- Lần kiểm hằng ngày chỉ nâng caramos-ota, App Center và các gói CaramOS đã có trên máy; migration đi đường riêng (mục 2 của [caramos-ota/README.md](./caramos-ota/README.md)).
 - Luôn test trong VM/snapshot trước khi release.
 
 ---
@@ -718,7 +718,7 @@ gói. Vì vậy bản mới của một gói lẻ tới máy người dùng cùn
 - [ ] `dpkg-buildpackage -us -uc -b` pass.
 - [ ] `.deb` chứa `caramos-ota`, `caramos-ota-notifier`, `caramos-ota-update`.
 - [ ] Cài local `.deb` trong VM pass.
-- [ ] `caramos-ota --check` không tự cài package.
+- [ ] `caramos-ota --check` không chạy migration, không cài gói mới, không nâng gói quá số trong danh sách của bản.
 - [ ] `caramos-ota-update --dry-run` không sửa hệ thống.
 - [ ] Migration metadata `release` trỏ tới version có migration tương ứng.
 - [ ] Offline/migration-local manifest vẫn parse được.

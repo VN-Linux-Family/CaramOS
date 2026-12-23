@@ -26,6 +26,7 @@ Những việc này chỉ làm khi bản phát hành có chúng, và làm giốn
 
 - **App Center.** Repo riêng, có version riêng, phát hành bằng `make -C packages/caramos-app-center release VERSION=y` rồi push tag (AGENTS.md, mục App Center). App Center tới mọi máy qua lần kiểm OTA hằng ngày, nên một bản App Center mới cũng đi kèm một số CaramOS `x.y.z.n` và ghi chú như một bản sửa nóng.
 - **Các gói khác trên PPA** (plugin Xfce, caramos-business, các gói dựng lại `+caramos`). Gói nào bản caramos-ota mới cần thì phải lên PPA và ở trạng thái Published trước caramos-ota. Từ GĐ4a, lệnh tăng số phiên bản ghi số của các gói này vào danh sách gói của bản phát hành (thiết kế 4.1.3).
+- **Không bao giờ đổi tên hiển thị của PPA trên Launchpad.** Máy ở bản cũ hơn 1.7.0 sẽ báo lỗi mỗi lần `apt-get update` và thôi nhận mọi bản cập nhật, kể cả bản sửa, cho tới khi có người gõ lệnh đồng ý trên từng máy. Lỡ đổi thì đặt lại đúng tên cũ.
 
 ## 1.6.x: hook cộng migration
 

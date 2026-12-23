@@ -13,12 +13,12 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import mint_upgrade
+from . import homes, mint_upgrade, texts
 from .offer import MINT, Offer, choose, input_methods
 from .view import Simulation, View, ViewError, whose
 
 # With one of these the person may go on. Every other code stops: the window has no "Bắt đầu" then.
-WARNINGS = ("foreign-source", "battery", "metered")
+WARNINGS = ("foreign-source", "battery", "metered", "home-unseen")
 MIB = 1024 * 1024
 # What the install needs beyond the files: dpkg's own data, logs, the copy of the old sources.
 SPARE = 1024 * MIB
@@ -47,6 +47,10 @@ class Problem:
     offline          empty, or `clock` when the reason is the clock of this computer, which is behind
     battery          the charge in percent
     live, metered, mint-target, mint-mirror  empty
+    home             what speaks against the conversion of an account (homes.py), `<user>:<code>:<path>` for each,
+                     what is locked in a tree after it (`:<path>` each, or `:*`), one space between them
+                     (texts.home_detail); one problem for all accounts
+    home-unseen      the accounts whose home nobody can read now, one space between them
     """
 
     code: str
@@ -140,12 +144,26 @@ def _examine(view: View, edition: str, codename: str = "") -> _Found:
         too_full = _too_full(root, found.simulation)
     for folder, needed, free in too_full:
         found.add("disk", f"{folder} {needed} {free}")
+    _homes(root, edition, found)
     charge = _battery(root)
     if charge is not None and charge < LOW_BATTERY:
         found.add("battery", str(charge))
     if _metered(root):
         found.add("metered")
     return found
+
+
+def _homes(root: Path, edition: str, found: _Found) -> None:
+    """Every account that the conversion converts, only read (Task 15). One that stops is named with the place; one
+    whose home is encrypted and closed now is named and checked at its first login."""
+    findings = homes.look(root, edition)
+    stopping = [(item.user, item.code, item.path, item.inside, item.many) for item in findings
+                if item.code != homes.UNSEEN]
+    unseen = [texts.printable(item.user) for item in findings if item.code == homes.UNSEEN]
+    if stopping:
+        found.add("home", texts.home_detail(stopping))
+    if unseen:
+        found.add("home-unseen", " ".join(dict.fromkeys(unseen)))
 
 
 def _packages(view: View, edition: str, codename: str, found: _Found) -> None:

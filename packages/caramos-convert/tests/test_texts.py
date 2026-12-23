@@ -16,7 +16,7 @@ from caramos_convert import texts  # noqa: E402
 # The plan's table of every code (Task 3), by kind. The refusals bring their words from support.sh.
 CODES = {
     "problem": ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk",
-                "solver", "mint-target", "mint-mirror", "foreign-source", "battery", "metered"),
+                "solver", "mint-target", "mint-mirror", "foreign-source", "battery", "metered", "home", "home-unseen"),
     "result": ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal"),
     "refusal": ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate",
                 "edition"),
@@ -26,7 +26,7 @@ DETAILS = {
     "dpkg-broken": "libfoo bar", "held": "firefox", "removes": "mint-meta-cinnamon", "no-meta": "mint-meta-xfce",
     "source-line": "/etc/apt/sources.list:7", "source": "https://ppa.launchpadcontent.net/x/y/ubuntu",
     "foreign-source": "https://example.org/apt", "disk": "/var 3000000000 1200000000", "solver": "E: broken\nmore",
-    "battery": "37",
+    "battery": "37", "home": "lan:locked:/home/lan/.config/dconf/user minh:no-room:", "home-unseen": "lan minh",
 }
 # The same codes with another kind of detail.
 VARIANTS = (("offline", "clock"), ("dpkg-broken", "dpkg"),

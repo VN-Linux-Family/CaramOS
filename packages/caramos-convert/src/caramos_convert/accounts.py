@@ -57,7 +57,12 @@ def _ident(root: Path) -> str | None:
 def _people(root: Path) -> dict[int, str]:
     """uid -> name of everybody in /etc/passwd with a home that exists. The file itself, and no question to a directory
     service, which could keep the start of the computer waiting: the runner knows such an account by its old home."""
-    found: dict[int, str] = {}
+    return {uid: user for uid, (user, _, _) in people_at_home(root).items()}
+
+
+def people_at_home(root: Path) -> dict[int, tuple[str, str, int | None]]:
+    """_people with the home of each, as /etc/passwd writes it, and the group (homes.py looks into the homes)."""
+    found: dict[int, tuple[str, str, int | None]] = {}
     # A full name typed in an old encoding must keep nobody out.
     for line in (root / "etc/passwd").read_bytes().decode("utf-8", "surrogateescape").split("\n"):
         fields = line.split(":")
@@ -67,7 +72,8 @@ def _people(root: Path) -> dict[int, str]:
         uid, home = int(fields[2]), fields[5]
         if FIRST_UID <= uid <= LAST_UID and home.startswith("/") and _is_there(root / home.lstrip("/")):
             # Of two names for one uid a login gets the first.
-            found.setdefault(uid, fields[0])
+            gid = int(fields[3]) if fields[3].isascii() and fields[3].isdigit() else None
+            found.setdefault(uid, (fields[0], home, gid))
     return found
 
 

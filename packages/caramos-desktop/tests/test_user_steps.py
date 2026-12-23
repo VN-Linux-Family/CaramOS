@@ -328,6 +328,23 @@ class DecisionTests(RunnerCase):
         self.assertEqual(["0005-all-fix.py"], self.ran())
         self.assertIn("user-steps: old home on a handover system", self.log_lines())
 
+    def test_old_home_not_listed_when_the_handover_was_cut(self) -> None:
+        # accounts.json is written and the done marker is not: a network account with state from before the file is not
+        # taken for a new one, whose stamp nothing looks at again. An account made in between is new.
+        for number in (3, 4, 5):
+            self.add_step(number)
+        self.write_accounts(baseline={"cinnamon": 4})
+        os.utime(self.root / "var/lib/caramos/accounts.json", (MARKER_TIME, MARKER_TIME))
+        self.home_file(".config/dconf/user", when=MARKER_TIME - 86400)
+        self.login()
+        self.assertEqual(["0005-all-fix.py"], self.ran())
+        self.assertIn("user-steps: old home on a handover system", self.log_lines())
+        self.stamp_path.unlink()
+        self.home_file(".config/dconf/user", when=MARKER_TIME + 60)
+        self.login()
+        self.assertEqual(["0005-all-fix.py"], self.ran())
+        self.assertEqual(f"cinnamon 5\naccounts {ID}\n", self.stamp())
+
     def test_old_login_actions_count_too(self) -> None:
         self.add_step(1)
         self.handover_done()
@@ -873,9 +890,15 @@ class StepTests(RunnerCase):
                 named = [line.removeprefix("# migration: ") for line in head if line.startswith("# migration:")]
                 self.assertEqual(1, len(named),
                                  "one of the first 20 lines is `# migration: <id>` or `# migration: none`")
-                if named != ["none"]:
-                    self.assertRegex(named[0], r"^[a-z0-9_]+$")
-                    self.assertTrue((migrations / named[0] / "manifest.json").is_file(), f"no migration {named[0]}")
+                if named == ["none"]:
+                    continue
+                self.assertRegex(named[0], r"^[a-z0-9_]+$")
+                manifest = migrations / named[0] / "manifest.json"
+                self.assertTrue(manifest.is_file(), f"no migration {named[0]}")
+                # A migration for the other desktop is recorded as done without running. A computer with both desktops
+                # counts as Cinnamon: its Xfce accounts would never get the step.
+                self.assertFalse(json.loads(manifest.read_text(encoding="utf-8")).get("desktops"),
+                                 f"{named[0]} is for one desktop only: the step says `# migration: none`")
 
     def test_no_step_touches_looks(self) -> None:
         # CaramOS Looks (plan 4b, H17): the switch of its extension and the look that a person or the administrator

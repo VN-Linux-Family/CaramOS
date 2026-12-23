@@ -5,7 +5,7 @@ caramos-settings-common brings steps that change a value in accounts that exist 
 need. The handover tells it in /var/lib/caramos/accounts.json: the accounts of /etc/passwd, and for each desktop the
 baseline, the last step whose change the migrations have already made in them. An account made later is not in the file
 and gets the new defaults anyway. An account of a directory server is not in it either: the runner knows it by its
-home, which is older than the marker.
+home, which is older than the done marker, or than accounts.json as long as the marker is not there.
 
 /var/lib/caramos/handover-done is written last, by a call of its own: from then on the packages look after the computer
 (seed.runs_on_packages). A handover that is cut before it writes accounts.json again, with a new id.
@@ -90,6 +90,8 @@ def baseline(steps: Path, ledger: dict[str, Any] | None) -> dict[str, int]:
     before the first step that names no migration, or one that did not run here.
 
     A migration that the handover made superseded has changed no account, so its step still has to run in all of them.
+    One for the other desktop is recorded as if it had run; so a step names only a migration without "desktops"
+    (test_every_step_names_its_migration_or_none in packages/caramos-desktop).
     """
 
     records = (ledger or {}).get("applied_migrations", [])

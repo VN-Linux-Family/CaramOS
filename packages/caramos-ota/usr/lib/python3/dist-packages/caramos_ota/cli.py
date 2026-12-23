@@ -45,6 +45,7 @@ from .manifest import validate_package_name
 from .models import Manifest, ReleaseInfo, UpdatePackage
 from .privilege import acquire_lock, current_lock_fd, require_root
 from .release import detect_caramos
+from . import repo
 from .repo import verify_repo
 from .stopping import finishing_before_stopping
 from .state import (
@@ -492,6 +493,26 @@ def do_upgrade(
     print(f"CaramOS is now on version {target_version}.")
 
 
+def note_missing_source(state: dict[str, Any]) -> None:
+    """H9 of plan 4b: with the CaramOS PPA's source gone, verify_repo() ends the check before any step could say why
+    the waiting update does not come. Record it as the wait ppa-disabled first, so that the Update Center shows it with
+    its button (caramos_ota.ppa_source). Not without the keyring: verify_repo() stops on that, and the button would not
+    help. A source switched off is still listed: the step says so itself (plan 4b Task 1)."""
+
+    update = state.get("available_update")
+    if not isinstance(update, dict) or not update.get("packages"):
+        return
+    try:
+        if not repo.keyring_present() or repo.ppa_listed():
+            return
+        auto_update.record(auto_update.SKIPPED, update, auto_update.PPA_DISABLED)
+    except Exception as error:   # a note before the check: it never changes how the check ends
+        log_warn(f"The wait for a missing CaramOS source was not recorded: {error}")
+        return
+    log_info(f"The update to {update.get('release')} waits: the source of the CaramOS PPA is gone "
+             f"({auto_update.PPA_DISABLED})")
+
+
 def do_status(release_info: ReleaseInfo, state: dict[str, Any]) -> None:
     """Print the current OTA status."""
 
@@ -775,6 +796,7 @@ def main(argv: list[str] | None = None) -> int:
         stats.run_from_check(release_info.version)
         # What a power cut left unfinished, with the files apt already has: apt_update needs the network.
         broken = repair_unfinished(downloaded_only=True)[0]
+        note_missing_source(state)
         verify_repo()
         apt_update()
         self_update_ota_if_needed(

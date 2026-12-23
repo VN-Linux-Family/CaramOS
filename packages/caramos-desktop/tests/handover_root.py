@@ -667,7 +667,7 @@ fi
             (apt, "APT_SOURCES_DIR", base / "etc/apt/sources.list.d"),
             (own_apps, "APT_LISTS_DIR", base / "var/lib/apt/lists"),
             (release_packages, "LIST_FILE", base / "usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json"),
-            (rollout, "STATE_FILE", state / "rollout.json"),
+            (rollout, "URL", ""), (rollout, "STATE_FILE", state / "rollout.json"),    # nobody is asked
             (logging_utils, "_log_file", log),
             (auto_update, "REBOOT_REQUIRED", self.bin / "reboot-required"),
             (auto_update, "PROC_CMDLINE", base / "proc/cmdline"), (auto_update, "PROC_MOUNTS", base / "proc/mounts"),

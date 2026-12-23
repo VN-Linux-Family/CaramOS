@@ -6,7 +6,7 @@
 # keeps the content out, for the files of packages too.
 # <package>TAB<licence>, for the files of a package: the licence that its /usr/share/doc/<package>/copyright gives for
 # the source as a whole, or all it gives when there is none for the whole; read on 22/12/2026 in the 1.5.4 and Mint
-# 22.3 images.
+# 22.3 images, on 23/12/2026 in the 1.6.0 ones.
 #
 # Looked at and left out: firefox and thunderbird (Mint's builds have no copyright file), ubiquity-slideshow-mint (its
 # file names no licence), amd64-microcode and intel-microcode (partly not free), the extension
@@ -58,14 +58,26 @@
 /etc/xdg/caramos-xfce/*	GPL-3+	CaramOS; the login entries are those of GPL packages (blueman, mintreport ...), changed
 /etc/xdg/fcitx5/conf/classicui.conf	GPL-3+	CaramOS
 /etc/xdg/xdg-cinnamon/autostart/*	GPL-2+	login entries of GPL and LGPL packages, changed by CaramOS
+/etc/xdg/xdg-cinnamon2d/autostart/*	GPL-2+	the same two entries (blueman, cinnamon), for the session without 3D
+/etc/xdg/xfce4/panel/whiskermenu-1.rc	GPL-3+	CaramOS
 /usr/bin/caramos-theme-apply	GPL-3+	CaramOS
+/usr/bin/mint-remove-application	GPL-3+	CaramOS: what starts Mint's program, which is mint-remove-application.distrib then
+/usr/lib/caramos/*	GPL-3+	CaramOS
+/usr/lib/systemd/system/caramos-*	GPL-3+	CaramOS
 /usr/lib/ubiquity/target-config/50caramos_root_label	GPL-3+	CaramOS
+/usr/lib/ubiquity/target-config/60caramos_language	GPL-3+	CaramOS
 /usr/local/bin/caramos-*	GPL-3+	CaramOS
 /usr/local/bin/neofetch	GPL-3+	CaramOS (hook 0200)
 /usr/local/libexec/caramos-*	GPL-3+	CaramOS
 /usr/local/sbin/caramos-*	GPL-3+	CaramOS
+/usr/local/share/applications/kbd-layout-viewer5.desktop	GPL-2+	the entry of fcitx5-config-qt, changed by CaramOS
+/usr/local/share/applications/mintinstall.desktop	GPL-2+	the entry of mintinstall, changed by CaramOS
+/usr/local/share/applications/mintupdate.desktop	GPL-3+	the entry of mintupdate, changed by CaramOS
+/usr/local/share/applications/org.fcitx.Fcitx5.desktop	LGPL-2.1+	the entry of fcitx5, changed by CaramOS
+/usr/local/share/applications/org.fcitx.fcitx5-migrator.desktop	GPL-2+	the entry of fcitx5-config-qt, changed by CaramOS
 /usr/local/share/applications/mimeinfo.cache	index	made by update-desktop-database from the entries beside it
 /usr/local/share/applications/thunar.desktop	GPL-2+	Thunar's entry, changed by CaramOS
+/usr/local/share/dbus-1/services/org.flameshot.Flameshot.service	GPL-3+	the service of flameshot, changed by CaramOS
 /usr/share/applications/mimeinfo.cache	index	made by update-desktop-database from the entries beside it
 /usr/share/caramos/*	GPL-3+	CaramOS
 /usr/share/cinnamon-background-properties/caramos.xml	GPL-3+	CaramOS
@@ -83,8 +95,11 @@
 /usr/share/pixmaps/.gitkeep	GPL-3+	CaramOS
 /usr/share/plymouth/themes/caramos/caramos.plymouth	GPL-2+	Red Hat, Inc., Ray Strode (spinner.plymouth of plymouth-theme-spinner), changed by CaramOS
 /usr/share/themes/Cinnamon-Delight/*	GPL-3	DrMcC0y (README.md of the theme), changed by CaramOS
+/usr/share/xfce4/panel/plugins/systray.desktop	GPL-2+	the entry of xfce4-panel, changed by CaramOS; the package's own is systray.desktop.distrib then
+/usr/share/xfce4/panel/plugins/whiskermenu.desktop	GPL-2+	the entry of xfce4-whiskermenu-plugin, changed by CaramOS; the same
 /usr/share/xfce4/helpers/nemo.desktop	GPL-3+	CaramOS
 /var/lib/caramos-ota/*	GPL-3+	CaramOS: caramos-ota's records
+/var/lib/lightdm/.config/gtk-3.0/gtk.css	GPL-3+	CaramOS
 
 anacron	GPL-2+
 at-spi2-core	LGPL-2+
@@ -311,6 +326,7 @@ xfce4-weather-plugin	GPL-2+
 xfce4-whiskermenu-plugin	GPL-2+
 xfce4-xapp-status-plugin	LGPL-3+
 xfce4-xkb-plugin	BSD-2-clause
+xfdashboard	GPL-2+
 xfdesktop4	GPL-2+
 xfwm4	GPL-2+, LGPL
 xiccd	GPL-3+

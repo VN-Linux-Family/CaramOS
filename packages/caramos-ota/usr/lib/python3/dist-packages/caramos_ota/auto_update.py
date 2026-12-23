@@ -1342,8 +1342,9 @@ def handover_unfinished() -> bool:
 
 
 def finish_ended_handover() -> bool:
-    """The handover's record is still there though its done marker is (a cut right after the marker): delete it, so
-    that the unit no longer starts for it. True when it did."""
+    """The handover's record is still there though its done marker is (a cut right after the marker): delete what the
+    preparation left, as the runner only records the step now (desktop.superseded_here), and then the record, so that
+    the unit no longer starts for it. True when it did."""
 
     try:
         handover = _load_handover()
@@ -1353,6 +1354,9 @@ def finish_ended_handover() -> bool:
 
         if not seed.runs_on_packages():
             return False
+        from . import handover_download
+
+        handover_download.forget()
         handover.finished()
     except Exception as error:  # noqa: BLE001
         log_warn(f"Handover: its record was not removed ({error or type(error).__name__})")

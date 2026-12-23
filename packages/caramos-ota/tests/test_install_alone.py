@@ -201,6 +201,7 @@ class SelfUpdateTests(Faked):
         self.held: set[str] = set()
         self.busy = False
         for target, name, value in (
+                (rollout, "URL", ""),
                 (cli, "installed_version", lambda _name: self.system.packages["caramos-ota"][1]),
                 (cli, "candidate_version", lambda _name: NEW),
                 (cli, "install_packages", lambda packages, **_options: self.done.append(packages) or False),

@@ -31,13 +31,14 @@ class WholeTests(unittest.TestCase):
         return said
 
     def test_all_is_well(self) -> None:
-        said = self.rehearse()
+        said = self.rehearse("/usr/lib/grub/grub-multi-install --target=x86_64-efi")
         log = "\n".join(said["log"])
         self.assertEqual([], said["lines"], log)
         self.assertEqual(100, said["bar"][1])
         self.assertGreater(said["numbers"]["written"], 0)
         self.assertIn("the copy stands: /", log)
         self.assertIn("the boot loader, in the copy only: /usr/sbin/update-grub", log)
+        self.assertIn("the boot loader, in the copy only: /usr/lib/grub/grub-multi-install --target=x86_64-efi", log)
         self.assertIn("the account lan: 1 settings, ", log)
 
     def test_what_a_package_can_do(self) -> None:

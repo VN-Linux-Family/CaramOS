@@ -69,6 +69,8 @@ def make_world(root: Path, postinst: str, _: bool) -> None:
             machine.installed(name)
             machine.write(f"/var/lib/dpkg/info/{name}.list", "".join(f"/{path}\n" for path in ("usr", "usr/bin", "usr/sbin", *paths)))
     machine.write("/usr/sbin/update-grub", "#!/bin/sh\necho written > /boot/grub.cfg\n", 0o755)
+    # The copy has no disk that it could find.
+    machine.write("/usr/lib/grub/grub-multi-install", "#!/bin/sh\nexit 1\n", 0o755)
     machine.write("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\n_apt:x:42:65534::/nonexistent:/usr/sbin/nologin\n"
                                  "nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\nlan:x:1000:1000:Lan:/home/lan:/bin/bash\n")
     machine.write("/usr/share/applications/firefox.desktop", "[Desktop Entry]\nType=Application\nName=x\nExec=x\n")

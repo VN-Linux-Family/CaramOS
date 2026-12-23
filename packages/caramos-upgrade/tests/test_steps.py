@@ -82,6 +82,27 @@ class StepsTests(unittest.TestCase):
                 if code in ("initrd", "grub"):
                     self.assertEqual(said["detail"], f"{fails} says no")
 
+    def test_the_disk_is_another_one(self) -> None:
+        """grub-multi-install and grub-pc end with 1 when the disk that they have written down is not there."""
+        for path in ("dev/vda", "dev/disk/by-id/ata-new-part1"):
+            self.machine.write(f"/{path}", "")
+        for name, there, afterwards in (("grub-efi", "/dev/disk/by-id/ata-old-part1", ""),
+                                        ("grub-efi", "/dev/disk/by-id/ata-new-part1, /dev/disk/by-id/ata-old-part1", ""),
+                                        ("grub-efi", "/dev/disk/by-id/ata-new-part1", None), ("grub-pc", "/dev/sda", ""),
+                                        ("grub-pc", "/dev/vda", None), ("grub-pc", "", None)):
+            with self.subTest(name=name, there=there):
+                file = self.machine.write(f"/var/cache/debconf/{name}", there)
+                with mock.patch.dict("os.environ", self.machine.environment()):
+                    steps.forget_lost_disks(self.machine.root)
+                self.assertEqual(file.read_text(encoding="utf-8"), there if afterwards is None else afterwards)
+
+    def test_the_disk_is_looked_at_first(self) -> None:
+        file = self.machine.write("/var/cache/debconf/grub-pc", "/dev/sda")
+        self.scripted("[ ! -s $DPKG_ROOT/var/cache/debconf/grub-pc ]")
+        said = self.machine.upgrade(self.machine.task())
+        self.assertEqual((said["code"], file.read_text(encoding="utf-8")), ("", ""), said["log"])
+        self.assertNotIn("repair", said["log"])
+
     def test_no_kernel(self) -> None:
         self.assertEqual(steps.new_kernel(self.machine.root), "")
         self.assertEqual(steps.boot(self.machine.root).code, "initrd")

@@ -42,6 +42,11 @@ PROGRAMS = {
 #!/bin/sh
 root=$1; shift
 case "$BOOT_FAILS" in "$1") echo "$1 says no"; exit 1;; "full") echo "No space left on device"; exit 1;; esac
+if [ "$1" = debconf-communicate ]; then
+    read -r order name; file="$root/var/cache/debconf/${name%/*}"
+    case $order in GET) [ -e "$file" ] && echo "0 $(cat "$file")" || echo "10 $name doesn't exist";; RESET) echo 0; : > "$file";; esac
+    exit
+fi
 [ "$1" = update-grub ] || { echo "usr/lib/modules/$4/kernel" > "$root/boot/initrd.img-$4"; }
 """,
     "lsinitramfs": '#!/bin/sh\ncat "$1"\n',

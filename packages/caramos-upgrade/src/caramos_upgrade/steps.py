@@ -35,6 +35,8 @@ CODES = ("room", "apt", "initrd", "grub")
 # How often the packages are begun. Between two times dpkg finishes what it can, and apt puts right what is half there.
 TRIES = 3
 KERNEL = re.compile(r"\blinux-image-(?:unsigned-)?(\d[\w.+~-]*)")
+# Where GRUB's packages have written down which disk and which partition the computer starts from.
+LOADER_PLACES = ("grub-pc/install_devices", "grub-efi/install_devices")
 # Of the words of apt, what the report has room for.
 LAST_LINES = 40
 
@@ -47,12 +49,33 @@ class Outcome:
 
 def run(view: UpgradeView, names: Sequence[str], off: Collection[str], bar: Callable[[int], None]) -> Outcome:
     """`names` and `off` are those of the look, and every file is in the cache. `bar` gets the percent."""
+    forget_lost_disks(view.root)
     outcome = packages(view, names, lambda percent: bar(percent * 9 // 10))
     if outcome.code:
         return outcome
     # After the packages: a file that is as its package brought it gets its new form from the package, and dpkg asks nothing.
     switch_sources(view.root, off)
     return boot(view.root)
+
+
+def forget_lost_disks(root: Path) -> None:
+    """A computer that got another disk, or whose disk is a clone, still has the name of the old one in debconf. With
+    nobody there to answer, GRUB's packages fail over it, and so would the whole upgrade. Without a name the one for UEFI
+    takes the partition at /boot/efi, and the one for BIOS leaves on the disk what starts the computer today."""
+    for question in LOADER_PLACES:
+        code, _, value = _debconf(root, f"GET {question}").partition(" ")
+        gone = [name for name in value.replace(",", " ").split() if code == "0" and not (root / name.lstrip("/")).exists()]
+        if gone:
+            log.warning("%s names %s, which is not there: it is asked anew", question, ", ".join(gone))
+            _debconf(root, f"RESET {question}")
+
+
+def _debconf(root: Path, order: str) -> str:
+    done = subprocess.run([*_in(root), "debconf-communicate"], input=f"{order}\n", env={**os.environ, **locks.UNATTENDED},
+                          capture_output=True, text=True, errors="replace", check=False)
+    if done.returncode:
+        log.warning("debconf, %s: %s", order, done.stderr.strip() or done.returncode)
+    return done.stdout.strip()
 
 
 def packages(view: UpgradeView, names: Sequence[str], bar: Callable[[int], None]) -> Outcome:

@@ -33,7 +33,7 @@ RUNNER = ("usr/lib/caramos", "usr/bin/caramos-restore-mint-look", "usr/share/car
 OWN_NAMES = ("os-release", "caramos-convert", "update-grub", "keyrings", "doc", "glib-2.0")
 # What a rehearsal or a package of CaramOS changes, and whose it is on a computer.
 OWNED = {"base-files": ("usr/lib/os-release",), "grub2-common": ("usr/sbin/update-grub", "usr/sbin/grub-install"),
-         "grub-common": ("usr/sbin/grub-probe",), "efibootmgr": ("usr/bin/efibootmgr",)}
+         "grub-common": ("usr/sbin/grub-probe", "usr/lib/grub/grub-multi-install"), "efibootmgr": ("usr/bin/efibootmgr",)}
 # One setting of the desktop, and CaramOS's default for it.
 SCHEMAS = "/usr/share/glib-2.0/schemas"
 SCHEMA = """\

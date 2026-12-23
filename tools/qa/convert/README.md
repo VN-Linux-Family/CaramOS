@@ -11,7 +11,7 @@ computer.
 | `guest.sh` | the steps `make-vm.sh` runs inside a machine (mark, seed, drive, package list) | in the machine |
 | `seed-person.sh` | qa.md 2.4's "đã chỉnh" for Mint, a PPA, a Flatpak, a second account, documents; `--input-method` | in the machine, root |
 | `drive.py` | opens the `.deb` with the machine's own program by AT-SPI and takes pictures; `depends` | in the machine's session; `depends` on the host |
-| `serve.py` | the test page, a made-up package `caramconv-late-unit`, the sources for a test machine | host, VM network only |
+| `serve.py` | the test page, a made-up package `caramconv-late-unit`, the sources for a test machine | host, VM network only (answers to its addresses only) |
 | `sums/` | Mint's `sha256sum.txt` and `.gpg` of every release used, as Mint published them | — |
 
 Tests: `python3 -m unittest discover -s tools/qa/tests -t tools/qa -p test_convert_tools.py` (part of the `qa-tools`
@@ -29,6 +29,12 @@ job; no machine, no network).
   first download. About 30 GB of ISOs pass through it, one at a time, each removed when its base disk is made; the base
   disks stay (13 to 14 GB each), the overlays grow with each run. libvirt (`qemu:///system`) must be able to read the
   folder: `namei -m "$CARAMCONV_DIR/disks"` shows `x` for others on every folder above it.
+- **Two runs at once** are kept apart by locks in `CARAMCONV_DIR` (`.lock-…`): one `make-vm.sh` at a time per machine
+  and per download, and a machine that one of them works on counts as running, also while it is off between two steps.
+  So `start`, `reset`, `create`, `base`, `fetch` and `delete` need `CARAMCONV_DIR`, the same absolute path for everyone.
+- **Only this computer's machines.** `REMOTE_HOST` and `vm.local.env` of `vm-dev.sh` do not reach these tools: the
+  address is the one that libvirt has for the machine. When it is not on this computer's `virbr…` bridge, or when
+  `VIRSH_URI` is another computer's libvirt, they refuse. When you call `vm-dev.sh` by hand, put `REMOTE_HOST=` in front.
 - Commands inside a machine go through script files (`make-vm.sh run`, `seed`, `drive`), never through an ssh command
   line (`packages/caramos-ota/VM_DEV_WORKFLOW.md`).
 - The machines' test account is `caram` / `caram123`, logged in automatically. It exists only in these machines.
@@ -75,15 +81,15 @@ Run from step 1 to 9 on 23/12/2026 for `m223c`, `m223x` and `m220c`, without a h
    a domain `caramconv-base-m223c`, boots the ISO, types the host's ssh key into the live session (vm-dev.sh
    `bootstrap`: the desktop must be there; keep the VM window closed), installs with `preseed.cfg`, then in the
    installed system again the key, passwordless sudo and the guest agent (`setup`), writes `/etc/caramconv-machine`,
-   shuts down, removes the domain and makes the disk read-only. If a step fails, look at the screen
-   (`virt-viewer -c qemu:///system caramconv-base-m223c`), then `make-vm.sh delete base-m223c`, remove
-   `disks/base-m223c.qcow2` and start again.
+   shuts down, removes the domain and makes the disk read-only. The disk is `base-m223c.qcow2.part` until all of that is
+   done, so `create` never takes half an install. If a step fails, look at the screen
+   (`virt-viewer -c qemu:///system caramconv-base-m223c`), then `make-vm.sh delete base-m223c` and start again.
    - Nothing tells the host when the desktop is there, so each `bootstrap` (and the snapshot of `create`) waits
      180 seconds after the start; `bootstrap` tries twice. On a slow disk: `CARAMCONV_BOOT_WAIT=300`; on the i9 the
      desktop is there after 30 to 60 seconds and 75 is enough.
    - Mint's first start shows the Welcome window over the desktop. The bootstrap opens a terminal with Ctrl+Alt+T,
      which works above it; if the key does not arrive, close the Welcome window in the viewer and run the step again with
-     `VM_DOMAIN=caramconv-base-m223c REMOTE_USER=caram VM_SUDO_PROMPT=1 packages/caramos-ota/tools/vm-dev.sh bootstrap`.
+     `REMOTE_HOST= REMOTE_PORT=22 VM_DOMAIN=caramconv-base-m223c REMOTE_USER=caram VM_SUDO_PROMPT=1 packages/caramos-ota/tools/vm-dev.sh bootstrap`.
    - On the first ISO of each release, write down how long it took and the size of the base disk in the report.
 4. **The ISO goes.** `make-vm.sh delete-iso m223c`.
 5. **The machine.** `make-vm.sh create m223c m223c`: `caramconv-m223c`, an overlay on the base disk, 4 GB, 2 CPUs,
@@ -97,14 +103,20 @@ Run from step 1 to 9 on 23/12/2026 for `m223c`, `m223x` and `m220c`, without a h
 7. **The page.** Build Task 1's package (`make -C packages/caramos-convert deb`, `build/*.deb`), then
    `python3 tools/qa/convert/serve.py build "$CARAMCONV_DIR/page" --deb packages/caramos-convert/build/caramos-convert_1.0.0_all.deb --host 192.168.122.1`
    and, in a terminal of its own, `python3 tools/qa/convert/serve.py serve "$CARAMCONV_DIR/page"`. It serves on
-   `virbr0`'s address only.
+   `virbr0`'s address and answers only to addresses of that network. Every machine on this libvirt network can read it,
+   also one that is not a `caramconv-*`; other computers cannot.
 8. **Open the package.** `make-vm.sh drive m223c open-deb http://192.168.122.1:8471/caramos-convert_1.0.0_all.deb
    --out /home/caram/shots --test-password` (the test account's password is typed only on a machine with
    `/etc/caramconv-machine`).
    drive.py downloads the file into `~/Downloads`, opens it with the machine's program, clicks the install button,
    types the password and takes a picture of each page until the end, never opening "details". Copy the pictures back
    with `make-vm.sh run m223c` and a script that tars them to stdout, as `tools/qa/README.md` does for captures.
-   The last line says `end` and whether the package is installed; `pages.json` has both, with the texts of each page.
+   `pages.json` has the pages, how it ended and what dpkg says about the package before and after (`dpkg_before`,
+   `dpkg_after`): a refusal and a success both end with `end`. "no window of …" means that AT-SPI does not show the
+   program under the name that drive.py knows; the names it shows are in `applications`.
+   - **By hand, once per edition:** drive.py fetches the file itself, into `~/Downloads`. A person opens
+     `http://192.168.122.1:8471/` in the machine's Firefox, clicks the link and opens the file from Firefox's list; on a
+     Vietnamese machine it lands in "Tải về". Do that in the viewer and keep the pictures.
    Mint 22 opens the package with gdebi, 22.1 to 22.3 with Captain (22.1's ISO has Captain already). Both work through
    aptkit: the same password window, the same progress window, the same error window. Captain ends on a page of its
    own, gdebi on its first page with "Reinstall Package".
@@ -113,7 +125,9 @@ Run from step 1 to 9 on 23/12/2026 for `m223c`, `m223x` and `m220c`, without a h
      bại.": the preinst's words are behind "Chi tiết". What a person reads is the preinst's notification, which leaves
      the screen after about five seconds. After the error window is closed, gdebi can be used again; Captain's window
      stays grey, its Close too.
-9. **Back to clean.** `make-vm.sh reset m223c clean` (it also sets the clock, which a snapshot turns back), or `make-vm.sh stop m223c` when you are done. Remove the VM lock.
+     (Ubuntu's own gdebi in a container opened its terminal by itself and showed them; Mint's does not.)
+9. **Back to clean.** `make-vm.sh reset m223c clean` (waits for ssh and sets the clock, because apt refuses repositories
+   "from the future"). `~/caramconv` is gone after it: `push` again before `drive` or `seed`. Or `make-vm.sh stop m223c` when you are done. Remove the VM lock.
 
 ## A person's machine (seed-person.sh)
 

@@ -14,8 +14,9 @@
   inline. The engine adds such a file to its private apt view, so the packages come from the test PPA. Never on a
   person's computer.
 
-`serve` serves OUT over HTTP on the host's address of the VM network (libvirt's `virbr0`) and on nothing else: no
-wildcard address, no loopback, no address that another computer could reach.
+`serve` serves OUT over HTTP on the host's address of the VM network (libvirt's `virbr0`), never on a wildcard address or
+loopback, and answers only to addresses of that network: Linux answers for virbr0's address on every network card, so a
+computer beside this one could otherwise ask with a route through it. Every machine on that libvirt network can.
 """
 
 from __future__ import annotations
@@ -80,8 +81,8 @@ def allowed_bind(address: str, bridge_addresses: list[str]) -> str:
     return address
 
 
-def bridge_addresses(bridge: str = BRIDGE) -> list[str]:
-    """The IPv4 addresses of the host on the VM bridge, as `ip -j addr` reports them."""
+def bridge_interfaces(bridge: str = BRIDGE) -> list[ipaddress.IPv4Interface]:
+    """The IPv4 addresses of the host on the VM bridge with their networks, as `ip -j addr` reports them."""
 
     try:
         out = subprocess.run(
@@ -89,7 +90,12 @@ def bridge_addresses(bridge: str = BRIDGE) -> list[str]:
         ).stdout
     except (OSError, subprocess.CalledProcessError):
         return []
-    return [a["local"] for item in json.loads(out or "[]") for a in item.get("addr_info", []) if "local" in a]
+    return [
+        ipaddress.ip_interface(f"{a['local']}/{a['prefixlen']}")
+        for item in json.loads(out or "[]")
+        for a in item.get("addr_info", [])
+        if "local" in a and "prefixlen" in a
+    ]
 
 
 def page(deb_name: str) -> str:
@@ -183,9 +189,24 @@ def build(out: Path, deb: Path, host: str, port: int, ppa_key: Path | None) -> N
         (out / "test.sources").write_text(test_sources(key_text))
 
 
-def serve(directory: Path, address: str, port: int) -> None:
+class PageServer(http.server.ThreadingHTTPServer):
+    """Closes the connection of a client that is not in `network`, before it reads a word of it."""
+
+    network: ipaddress.IPv4Network
+
+    def verify_request(self, request, client_address) -> bool:
+        return ipaddress.ip_address(client_address[0]) in self.network
+
+
+def page_server(directory: Path, address: str, port: int, network: ipaddress.IPv4Network) -> PageServer:
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(directory))
-    with http.server.ThreadingHTTPServer((address, port), handler) as server:
+    server = PageServer((address, port), handler)
+    server.network = network
+    return server
+
+
+def serve(directory: Path, address: str, port: int, network: ipaddress.IPv4Network) -> None:
+    with page_server(directory, address, port, network) as server:
         print(f"serving {directory} at http://{address}:{port}/ (Ctrl+C stops)", flush=True)
         try:
             server.serve_forever()
@@ -212,13 +233,14 @@ def main(argv: list[str] | None = None) -> int:
         build(args.out, args.deb, args.host, args.port, args.ppa_key)
         print(f"[OK] {args.out}")
         return 0
-    addresses = bridge_addresses()
+    interfaces = {str(interface.ip): interface for interface in bridge_interfaces()}
+    addresses = list(interfaces)
     try:
         address = allowed_bind(args.bind or (addresses[0] if addresses else ""), addresses)
     except Refused as error:
         print(f"serve.py: {error}", file=sys.stderr)
         return 1
-    serve(args.out, address, args.port)
+    serve(args.out, address, args.port, interfaces[address].network)
     return 0
 
 

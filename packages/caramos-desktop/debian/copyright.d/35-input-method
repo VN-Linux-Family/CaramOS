@@ -11,3 +11,9 @@ Copyright: 2015-2024 CSSlayer <wengxt@gmail.com>
            2026 Vietnam Linux Family
 License: LGPL-2.1+
 Comment: The entry of the package fcitx5, changed by CaramOS: it starts Fcitx at every login.
+
+Files: tests/data/im-config/*
+Copyright: 2010-2023 Osamu Aoki <osamu@debian.org>
+           2012 Aron Xu <aron@debian.org>
+License: GPL-2+
+Comment: Unchanged files of Ubuntu's package im-config 0.57-2, which the tests run a login with.

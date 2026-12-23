@@ -2,13 +2,14 @@
 
 1. Save the person's desktop settings into ~/.local/share/caramos/before-caramos/: `dconf.ini` (their own values only,
    for `dconf load /`), `dconf-user` (dconf's database as it is: dconf says nothing about a part it cannot read),
-   `xfconf/` (Xfce's channel files), `spices/` (Cinnamon's applet settings), `panel/` (Xfce's panel items) and
-   `info.json`. A part that the account does not have is not there. The copy is written next to its place, synced and
-   renamed, so `before-caramos/` is always a finished one. Folders 0700, files 0600. An account that never logged in has
-   nothing to save and gets no copy.
+   `xfconf/` (Xfce's channel files), `spices/` (Cinnamon's applet settings), `panel/` (Xfce's panel items),
+   `input-method/` (input_method.py) and `info.json`. A part that the account does not have is not there. The copy is
+   written next to its place, synced and renamed, so `before-caramos/` is always a finished one. Folders 0700, files
+   0600. An account that never logged in has nothing to save and gets no copy.
 2. Reset what CaramOS ships a default for, so that the default applies, and remove the two folders. What CaramOS says
    nothing about stays. Without a finished copy this part never starts, nor when something is in a folder that the
    account cannot write in: a conversion that cannot be finished changes nothing.
+3. Lotus takes the place of the person's own input method, unless they type another language (input_method.py).
 
 Whose copy it is, the id of accounts.json tells, never a time. A finished copy with this id is kept as it is: a second
 run, after a first one that was cut, finds settings that are half reset. A copy of an earlier conversion moves aside.
@@ -19,6 +20,11 @@ taken) before anything is reset. That is at most one more copy for each try afte
 Links: ~/.config may be a link to another folder of the home (dotfiles). When it leads out of the home, the account is
 not converted: its settings may belong to another system too, and nothing outside the home is ever changed. The copy
 itself is never written through a link. Links inside the saved folders are saved, and removed, as links.
+
+A home kept from an earlier CaramOS can show a look of CaramOS Looks; since 1.6.0 every new account has one. Such an
+account is saved, but nothing is reset: its panel, its theme and the stylesheet that Looks' extension loads belong
+together, and a reset would take away only the first two. The steps bring it up to date from the next login on. Like
+them, the conversion never writes in ~/.config/caramos/look.
 """
 
 from __future__ import annotations
@@ -34,7 +40,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from .session import USER_ONLY_PROFILE, XFCONF_FOLDER, Session
+from . import input_method
+from .session import LOOK_ACTIVE, USER_ONLY_PROFILE, XFCONF_FOLDER, Session
 from .stamp import ID_RE, read_regular, sync_folder, write_new
 
 SAVED = "before-caramos"
@@ -43,6 +50,9 @@ DUMP, DATABASE, INFO = "dconf.ini", "dconf-user", "info.json"
 DCONF_DATABASE = Path("dconf/user")
 SPICES = Path("cinnamon/spices")
 PANEL = Path("xfce4/panel")
+# What shows a look of CaramOS Looks: the extension that loads its stylesheet, on Xfce one of the two themes it writes.
+LOOK_EXTENSION = "caramos-look@caramos"
+LOOK_THEMES = ("caramos-look-a", "caramos-look-b")
 
 SCHEMAS = Path("usr/share/glib-2.0/schemas")
 KEYFILES = "/etc/dconf/db/local.d"
@@ -64,21 +74,47 @@ class DefaultKeys:
     channels: list[str]
 
 
-def convert(session: Session, accounts_id: str, *, root: Path = Path("/"), deadline: float | None = None) -> None:
-    """Save, then apply. After `deadline` (time.monotonic) nothing new is started."""
+def convert(session: Session, accounts_id: str, *, root: Path = Path("/"), deadline: float | None = None) -> bool:
+    """Save, then apply. After `deadline` (time.monotonic) nothing new is started. Returns whether the account has
+    CaramOS's new defaults now; False when it keeps the desktop of an earlier CaramOS."""
 
     def check_time() -> None:
         if deadline is not None and time.monotonic() >= deadline:
             raise ConversionError("no time left, the rest follows at the next login")
 
-    if not any(os.path.lexists(session.config_home / path) for path in (DCONF_DATABASE, XFCONF_FOLDER, SPICES, PANEL)):
+    places = (DCONF_DATABASE, XFCONF_FOLDER, SPICES, PANEL)
+    if (not any(os.path.lexists(session.config_home / path) for path in places)
+            and not input_method.has_settings(session)):
         session.log("convert: the account has no settings yet, it starts with the new ones")
-        return
+        input_method.check(session)
+        input_method.take_over(session)
+        return True
     _check_places(session)
-    keys = default_keys(root, run=session.run)
-    _check_removable(session, keys)
+    keys = None if _shows_a_look(session) else default_keys(root, run=session.run)
+    if keys is not None:
+        _check_removable(session, keys)
+    input_method.check(session)
     _save(session, accounts_id, root, check_time)
-    _apply(session, keys, root, check_time)
+    if keys is not None:
+        _apply(session, keys, root, check_time)
+    else:
+        session.log("convert: the desktop shows a look of CaramOS Looks, its settings stay")
+    input_method.take_over(session)
+    return keys is not None
+
+
+def _shows_a_look(session: Session) -> bool:
+    """active.json alone does not say so: it stays when the person set the desktop back on Linux Mint, or when the look
+    is that of the other desktop. With "restore" it stands for CaramOS's own look before 1.6.0, the defaults."""
+    try:
+        look = json.loads(read_regular(session.config_home / LOOK_ACTIVE, MAX_FILE_BYTES))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(look, dict) or not isinstance(look.get("modules"), dict) or look.get("restore") is True:
+        return False
+    if session.desktop == "xfce":
+        return session.xfconf_read("xsettings", "/Net/ThemeName") in [["string", name] for name in LOOK_THEMES]
+    return f"'{LOOK_EXTENSION}'" in session.dconf_read("/org/cinnamon/enabled-extensions")
 
 
 # --- what CaramOS ships --------------------------------------------------------------------------------------------
@@ -196,12 +232,14 @@ def _save(session: Session, accounts_id: str, root: Path, check_time: Callable[[
         for source, name in ((SPICES, "spices"), (PANEL, "panel")):
             if os.path.lexists(config / source):
                 _copy(config / source, temporary / name, check_time)
+        types_with = input_method.save(session, temporary, check_time)
         info = {
             "schema": 1,
             "id": accounts_id,
             "time": datetime.now().astimezone().isoformat(timespec="seconds"),
             "version": session.run(["dpkg-query", "-W", "-f", "${Version}", PACKAGES[0]]).stdout.strip(),
             "desktop": session.desktop,
+            "input_method": types_with,
         }
         write_new(temporary / INFO, (json.dumps(info, indent=1) + "\n").encode("utf-8"))
         # With everything made in it. The files and the folders in it are synced already.
@@ -226,8 +264,9 @@ def _save(session: Session, accounts_id: str, root: Path, check_time: Callable[[
 
 
 def _holds(copy: Path, new: Path) -> bool:
-    """Whether every setting in `new` is in `copy` too, with the same value. After a cut there are only fewer. The
-    database file is not compared: each reset changes it, and what dconf can read of it is in the dump."""
+    """Whether every setting in `new` is in `copy` too, with the same value. After a cut there are only fewer, and the
+    profile of Fcitx 5 may have Lotus in it already. The database file is not compared: each reset changes it, and what
+    dconf can read of it is in the dump."""
     try:
         if not _dumped(new) <= _dumped(copy):
             return False
@@ -252,7 +291,8 @@ def _same(old: Path, new: Path) -> bool:
         return os.readlink(old) == os.readlink(new)
     if kind == stat.S_IFDIR:
         return all(_same(old / name, new / name) for name in os.listdir(new))
-    return _content(old, follow=False) == _content(new, follow=False)
+    before, after = _content(old, follow=False), _content(new, follow=False)
+    return before == after or (new.name == input_method.PROFILE and input_method.is_taken_over(before, after))
 
 
 def _own_folder(home: Path) -> Path:

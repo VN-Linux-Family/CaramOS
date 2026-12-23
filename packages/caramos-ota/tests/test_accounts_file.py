@@ -393,6 +393,7 @@ class RunnerTests(AccountsCase):
             home_older=self.main.home_older(home, self.root, {}),
             accounts=self.reader.read_accounts(self.root / ACCOUNTS),
             ready=self.reader.system_ready(self.root),
+            converting=self.reader.converting(self.root),
         )
 
 

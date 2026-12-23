@@ -6,8 +6,8 @@
 #
 # What it does, the same way every time:
 # - the main account's look, as qa.md 2.4's "đã chỉnh" list for Mint: Cinnamon (own wallpaper, Mint-Y-Dark-Aqua,
-#   one applet less and Weather added, panel at the top, two more pinned programs, another screenshot key, interface
-#   font size 11) or Xfce (own wallpaper, theme, panel 36 px and at the top, clock plugin taken out, another
+#   one applet less (the corner bar) and Weather added, panel at the top, two more pinned programs, another screenshot
+#   key, interface font size 11) or Xfce (own wallpaper, theme, panel 36 px and at the top, clock plugin taken out, another
 #   screenshot key); on both, Firefox opens PDF files (mimeapps.list) and an autostart entry of the person's own.
 #   The CaramOS-only items of 2.4 (lunar calendar, CaramOS's clock plugin, Fcitx's order) have nothing to change on
 #   Mint and are left out;
@@ -21,6 +21,8 @@
 # - gobamboo: ibus-bamboo, ~/.xinputrc with "run_im ibus", and GTK_IM_MODULE=ibus with its companions in ~/.profile;
 # - gounikey: fcitx5 with fcitx5-unikey, chosen with im-config; Unikey itself is added afterwards through Fcitx's own
 #   settings window, in that account's session: make-vm.sh drive NAME fcitx5-add-unikey --out DIR.
+#
+# CARAMCONV_ROOT (tests) is another place for the mark and Mint's info file, with --dry-run only.
 #
 # It refuses on any computer without /etc/caramconv-machine, which only make-vm.sh base writes: never on the host,
 # never on a person's computer.
@@ -69,6 +71,8 @@ choice() {
 bamboo_files() {
   local home="$1"
   printf '%s\n' '# im-config(8) generated' 'run_im ibus' >"${home}/.xinputrc" || return 1
+  # Once, however often this runs.
+  grep -qsxF '# ibus-bamboo' "${home}/.profile" && return 0
   {
     printf '\n# ibus-bamboo\n'
     printf '%s\n' 'export GTK_IM_MODULE=ibus' 'export QT_IM_MODULE=ibus' 'export XMODIFIERS=@im=ibus'
@@ -137,6 +141,24 @@ open(sys.argv[1], "wb").write(png)
 ' "${file}"
 }
 
+# gsettings' list of applets on stdin, the person's on stdout: one of Mint's own less, the Weather applet more. Mint
+# 22.3's default list has both of the two named here; the first that is there goes. The list of a second run stays as it
+# is.
+person_applets() {
+  python3 -c '
+import ast, sys
+items = ast.literal_eval(sys.stdin.read().strip())
+def named(uuid):
+    return [a for a in items if a.split(":")[3:4] == [uuid]]
+if not named(sys.argv[1]):
+    gone = next(filter(None, map(named, ("cornerbar@cinnamon.org", "printers@cinnamon.org"))), None)
+    if gone is None:
+        sys.exit("no applet to take away: neither cornerbar nor printers is on the panel")
+    items = [a for a in items if a not in gone] + ["panel1:right:0:" + sys.argv[1] + ":90"]
+print(repr(items))
+' "${WEATHER_APPLET}"
+}
+
 cinnamon_look() {
   local user="$1" picture="$2" home font applets
   home="$(user_home "${user}")"
@@ -159,7 +181,7 @@ cinnamon_look() {
   fi
   as_user "${user}" gsettings set org.cinnamon.desktop.interface font-name "${font}"
   choice "${user}" org.cinnamon.desktop.interface/font-name "${font}"
-  # One applet less (the show-desktop applet), the Weather applet from Cinnamon Spices more.
+  # One applet less (the corner bar), the Weather applet from Cinnamon Spices more.
   act install -d -o "${user}" -g "${user}" "${home}/.local/share/cinnamon/applets"
   act runuser -u "${user}" -- python3 -c '
 import io, sys, urllib.request, zipfile
@@ -167,15 +189,10 @@ data = urllib.request.urlopen("https://cinnamon-spices.linuxmint.com/files/apple
 zipfile.ZipFile(io.BytesIO(data)).extractall(sys.argv[2])
 ' "${WEATHER_APPLET}" "${home}/.local/share/cinnamon/applets"
   if [[ "${DRY_RUN}" == 1 ]]; then
-    applets="<enabled-applets without show-desktop@cinnamon.org, with ${WEATHER_APPLET}>"
+    applets="<enabled-applets without cornerbar@cinnamon.org, with ${WEATHER_APPLET}>"
   else
     applets="$(runuser -u "${user}" -- dbus-run-session -- gsettings get org.cinnamon enabled-applets |
-      python3 -c '
-import ast, sys
-items = [a for a in ast.literal_eval(sys.stdin.read().strip()) if ":show-desktop@cinnamon.org:" not in a]
-items.append("panel1:right:0:" + sys.argv[1] + ":90")
-print(repr(items))
-' "${WEATHER_APPLET}")"
+      person_applets)"
   fi
   as_user "${user}" gsettings set org.cinnamon enabled-applets "${applets}"
   choice "${user}" org.cinnamon/enabled-applets "${applets}"
@@ -279,9 +296,21 @@ add_account() {
   act runuser -u "${user}" -- xdg-user-dirs-update
 }
 
+# Whether the installed version of a program is a PPA's: from_ppa git ppa:git-core/ppa. In the version table, "***" marks
+# the installed version, and the lines below it say where it can be had.
+from_ppa() {
+  LC_ALL=C apt-cache policy "$1" | awk -v want="/${2#ppa:}/ubuntu" '
+    /^ \*\*\* / { here = 1; next }
+    /^     [^ ]/ { here = 0 }
+    here && index($0, want) { found = 1 }
+    END { exit !found }'
+}
+
 input_method_accounts() {
   local home
   act add-apt-repository -y ppa:bamboo-engine/ibus-bamboo
+  # Mint's add-apt-repository writes the source and the key, and does not read the lists.
+  act apt-get update
   act apt-get install -y ibus ibus-bamboo fcitx5 fcitx5-unikey fcitx5-config-qt
   add_account gobamboo
   home="$(user_home gobamboo)"
@@ -322,6 +351,7 @@ main() {
     esac
     shift
   done
+  [[ -z "${ROOT}" || "${DRY_RUN}" == 1 ]] || die "CARAMCONV_ROOT moves the mark, not the changes: only with --dry-run"
   [[ -f "${MARK}" ]] || die "${MARK} is missing: this is not a caramconv-* machine made by make-vm.sh base. Nothing done."
   [[ "${DRY_RUN}" == 1 || "$(id -u)" == 0 ]] || die "run as root (make-vm.sh seed NAME)"
   id "${user}" >/dev/null 2>&1 || [[ "${DRY_RUN}" == 1 ]] || die "no account ${user}"
@@ -346,7 +376,9 @@ main() {
   act apt-get remove -y --no-auto-remove "${gone}"
   choice root removed "${gone}"
   act add-apt-repository -y "${PPA}"
+  act apt-get update
   act apt-get install -y git
+  [[ "${DRY_RUN}" == 1 ]] || from_ppa git "${PPA}" || die "git is installed, but not from ${PPA}: apt-cache policy git"
   choice root ppa "${PPA} (git installed from it)"
   act flatpak install -y --noninteractive flathub "${FLATPAK}"
   choice root flatpak "${FLATPAK}"

@@ -125,6 +125,8 @@ elif program == "apt-get" and "--fix-broken" not in options:
         for name in names[1:] if "--reinstall" in options else [*names[1:], *plan["brings"]]:
             if packages.get(name) != "install ok installed" or "--reinstall" in options:
                 put(name, "install ok installed")
+        for name, state in plan["again"].items() if "--reinstall" in options else ():
+            packages[name], code = state, 100
     if "APT::Status-Fd" in options:
         with open(int(options["APT::Status-Fd"]), "w") as file:
             file.writelines(f"pmstatus:vlc:{number:.4f}:Unpacking\\n" for number in percent)
@@ -139,10 +141,12 @@ sys.exit(code)
 
 class Computer:
     """`fail`: how many of the next installs fail. `leaves`: the packages that each of them leaves, with their status.
-    `stuck`: dpkg cannot configure them. `mark`: the exit status of apt-mark."""
+    `again`: the same for a --reinstall, which fails then. `stuck`: dpkg cannot configure them. `mark`: the exit status of
+    apt-mark."""
 
     def __init__(self, base: Path, *, person: bool = True, installed: dict[str, str] | None = None, fail: int = 0,
-                 leaves: dict[str, str] | None = None, stuck: bool = False, mark: int = 0) -> None:
+                 leaves: dict[str, str] | None = None, again: dict[str, str] | None = None, stuck: bool = False,
+                 mark: int = 0) -> None:
         self.base, self.root = base, base / "root"
         self.view = View(self.root, self.root / "var/cache/caramos-convert")
         self.progress: list[tuple[int, int]] = []
@@ -160,8 +164,8 @@ class Computer:
             self.write(path, text)
         self.packages({"mint-info-cinnamon": INSTALLED, "cinnamon": INSTALLED} | (installed or {}))
         self.watched = [*PERSONS, PPA_SOURCE, PPA_KEY, LOTUS_SOURCE, RELEASE, LEDGER]
-        self.plan(fail=fail, leaves=leaves or {}, stuck=stuck, mark=mark, files=FILES, brings=BRINGS, unmet=False,
-                  release=RELEASE, ledger=LEDGER, watched=self.watched)
+        self.plan(fail=fail, leaves=leaves or {}, again=again or {}, stuck=stuck, mark=mark, files=FILES, brings=BRINGS,
+                  unmet=False, release=RELEASE, ledger=LEDGER, watched=self.watched)
         (base / "bin").mkdir()
         for name in ("apt-get", "apt-mark", "dpkg"):
             program = base / "bin" / name

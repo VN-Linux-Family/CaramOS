@@ -102,14 +102,16 @@ class JournalTests(JournalCase):
         """The packages may be half there: "no journal" would leave the computer like that. install.stage_caramos makes a
         new one of it, which it tells by the missing names."""
         whole = json.dumps(FORM)
-        for content in ("", "{", whole[:-20], "[]", "null", b"\xff\xfe", *(
+        for content in ("", "{", whole[:-20], "[]", "null", b"\xff\xfe", "[" * 200_000, *(
                 json.dumps(FORM | change) for change in (
                     {"schema": 2}, {"id": ""}, {"id": 5}, {"stage": "look"}, {"edition": "mate"}, {"names": []},
                     {"names": "vlc"}, {"names": [1]}, {"starts": "2"}, {"starts": True}, {"upgrade": []}, {"moves": None},
                     {"moves": [{"from": "/etc/x", "kind": "own"}]}, {"moves": [{"from": "x", "to": "y", "kind": "other"}]},
                     {"moves": [FORM["moves"][0] | {"to": "../../etc/passwd"}]}, {"moves": [FORM["moves"][0] | {"from": "x"}]},
+                    {"moves": [FORM["moves"][0] | {"from": 5}]}, {"moves": [FORM["moves"][0] | {"kind": "other"}]},
+                    {"moves": [FORM["moves"][0] | {"kind": []}]}, {"moves": 5}, {"moves": ["x"]},
                 ))):
-            with self.subTest(content=content):
+            with self.subTest(content=content[:300]):
                 found = self.broken(content)
                 self.assertEqual((found.stage, found.names, found.moves), ("caramos", [], []))
                 found.starts += 1

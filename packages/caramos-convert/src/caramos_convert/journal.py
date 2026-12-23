@@ -70,14 +70,16 @@ def read(root: Path) -> Journal | None:
     try:
         data = json.loads(text)
         return _parse(data)
-    except (KeyError, TypeError, ValueError) as error:
+    except (AttributeError, KeyError, RecursionError, TypeError, ValueError) as error:
         log.error("%s cannot be used: %r", JOURNAL, error)
     starts = data.get("starts") if isinstance(data, dict) else 0
     return Journal("", CARAMOS_STAGE, "", [], starts=starts if type(starts) is int else 0)
 
 
 def _parse(data: dict) -> Journal:
-    """KeyError, TypeError or ValueError when it is not what write() makes of a journal with names."""
+    """AttributeError, KeyError, TypeError or ValueError when it is not what write() makes of a journal with names."""
+    from .sources import FOLDERS  # not above: that module needs this one
+
     moves = [Move(move["from"], move["to"], move["kind"]) for move in data["moves"]]
     found = Journal(data["id"], data["stage"], data["edition"], data["names"], data["starts"], data["upgrade"], moves)
     if not (
@@ -88,7 +90,8 @@ def _parse(data: dict) -> Journal:
         and isinstance(found.names, list) and found.names and all(isinstance(name, str) for name in found.names)
         and type(found.starts) is int
         and isinstance(found.upgrade, dict | None)
-        and all(move.source.startswith("/") and ASIDE.fullmatch(move.to) for move in moves)
+        # A file of a kind that nobody knows would never move, and nobody would say so.
+        and all(move.source.startswith("/") and ASIDE.fullmatch(move.to) and move.kind in FOLDERS for move in moves)
     ):
         raise ValueError("a field has no value that it can have")
     return found

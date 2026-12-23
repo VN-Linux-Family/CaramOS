@@ -74,6 +74,14 @@ class AccountsCase(unittest.TestCase):
                     b"lan:x:1000:1000:L\xe2n:/home/lan:/bin/bash\nalias:x:1000:1000::/home/lan:/bin/bash\n")
         self.assertEqual(self.listed(), {1000: "lan"})
 
+    def test_home_that_refuses_even_root_is_there(self) -> None:
+        """A file system of the person's own (gocryptfs, sshfs). Here a folder that lets nobody in does the same."""
+        folder = self.root / "home/private"
+        self.people(PASSWD.replace("/home/lan:", "/home/private/lan:"), "/home/private/lan")
+        folder.chmod(0)
+        self.addCleanup(folder.chmod, 0o700)
+        self.assertEqual(self.listed(), {1000: "lan", 1001: "minh"})
+
     def test_same_id_is_not_written_again(self) -> None:
         """After a cut the stage begins once more. An account that was made meanwhile gets the new defaults anyway."""
         accounts.write(self.root, IDENT)
@@ -83,8 +91,8 @@ class AccountsCase(unittest.TestCase):
         self.assertEqual((self.path.read_bytes(), self.path.stat().st_ino), before)
 
     def test_file_of_another_conversion_is_replaced(self) -> None:
-        for content in (json.dumps({"schema": 1, "id": OTHER, "system": "converted"}), "{", "[]", ""):
-            with self.subTest(content=content):
+        for content in (json.dumps({"schema": 1, "id": OTHER, "system": "converted"}), "{", "[]", "", "[" * 200_000):
+            with self.subTest(content=content[:80]):
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 self.path.write_text(content, encoding="utf-8")
                 accounts.write(self.root, IDENT)

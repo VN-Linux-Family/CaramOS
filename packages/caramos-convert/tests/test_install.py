@@ -7,6 +7,7 @@ from __future__ import annotations
 import functools
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -32,6 +33,15 @@ OFFICIAL = [f"{PARTS}/official-package-repositories.list", f"{PARTS}/official-so
 HALF_THERE = {OTA: "install ok half-configured", COMMON: "install ok unpacked"}
 
 
+def by_name(edition: str = "cinnamon") -> list[str]:
+    """CaramOS's packages that stay when the desktop package goes one day, in the order of the command."""
+    return [COMMON, f"caramos-settings-{edition}", "caramos-branding", OTA]
+
+
+# What apt gets for one try of the whole install.
+WHOLE = ["install", *NAMES, *by_name()]
+
+
 class InstallCase(unittest.TestCase):
     def setUp(self) -> None:
         cuts.quiet(self.addCleanup)
@@ -39,6 +49,8 @@ class InstallCase(unittest.TestCase):
         self.number = 0
         # accounts.json has the id in it.
         self.enterContext(unittest.mock.patch("uuid.uuid4", return_value=uuid.UUID(int=7, version=4)))
+        # It is for the whole computer that runs the tests, hundreds of times.
+        self.sync = self.enterContext(unittest.mock.patch("os.sync"))
 
     def computer(self, **how: object) -> Computer:
         self.number += 1
@@ -107,6 +119,21 @@ class BeginTests(InstallCase):
                          {Path(path): name for name, files in FILES.items() for path in files})
         self.assertEqual(set(install.OWNERS), set(OUR_FILES))
 
+    def test_view_is_on_the_disk_before_the_journal(self) -> None:
+        """After a cut the stage goes on with the lists, the packages and the sources of the view, and nobody has synced
+        them: with a journal and empty files the computer could not go on, nor back."""
+        computer = self.computer()
+        synced: list[dict] = []
+
+        def sync() -> None:
+            self.assertIsNone(journal.read(computer.root))
+            synced.append(cuts.tree(computer.view.work))
+
+        self.sync.side_effect = sync
+        install.begin(computer.view, NAMES, "cinnamon", computer.root)
+        self.assertEqual(synced, [cuts.tree(computer.view.work)])
+        self.assertIn("sources.list.d/caramos-ppa.sources", synced[0])
+
     def test_file_that_cannot_move_stops(self) -> None:
         """The checks have said so already; the person changed a source since."""
         computer = self.computer(person=False)
@@ -145,7 +172,7 @@ class StageTests(InstallCase):
         computer.convert()
         apt = computer.calls()[0]
         descriptor = apt["options"]["APT::Status-Fd"]
-        self.assertEqual(apt["command"], [*computer.view.install_command(NAMES), "--no-remove", "-o",
+        self.assertEqual(apt["command"], [*computer.view.install_command(NAMES + by_name()), "--no-remove", "-o",
                                           f"APT::Status-Fd={descriptor}"])
         self.assertEqual(apt["environment"], {"DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_SUSPEND": "1",
                                               "LC_ALL": "C.UTF-8"})
@@ -191,6 +218,17 @@ class StageTests(InstallCase):
         self.assertEqual(again["command"][-5:], [OTA, "--no-remove", "--reinstall", "-o",
                                                  "DPkg::Options::=--force-confmiss"])
 
+    def test_package_that_fails_while_it_brings_its_file_back(self) -> None:
+        """The file is there then, and caramos-ota is half-configured."""
+        for stuck, result in ((False, "converted"), (True, "half")):
+            computer = self.computer(installed={OTA: REMOVED}, again={OTA: "install ok half-configured"}, stuck=stuck)
+            self.assertEqual(computer.convert(), result)
+            self.assertIsNotNone(computer.read(PPA_SOURCE))
+            self.assertEqual(computer.states()[OTA], "half-configured" if stuck else "installed")
+            computer.plan(again={}, stuck=False)
+            self.assertEqual(computer.convert(), "converted")
+            self.assert_converted(computer)
+
     def test_file_that_never_comes_is_half(self) -> None:
         computer = self.computer()
         computer.plan(files={OTA: FILES[OTA], COMMON: {LOTUS_KEY: "key of Lotus\n"}})
@@ -198,13 +236,17 @@ class StageTests(InstallCase):
         self.assertIsNotNone(journal.read(computer.root))
 
     def test_marked_manual(self) -> None:
-        """Whoever removes the desktop package later keeps the settings: apt's autoremove would take them away."""
+        """Whoever removes the desktop package later keeps the settings: apt's autoremove would take them away. The
+        install itself has their names too, for a computer that stays half: apt marks at once what it gets by name. They
+        are no business of the journal."""
         for edition in ("cinnamon", "xfce"):
             computer = self.computer()
             computer.convert(edition)
-            self.assertEqual(computer.calls()[-1]["command"], [
-                "apt-mark", "-c", str(computer.view.work / "apt.conf"), "manual", "caramos-settings-common",
-                f"caramos-settings-{edition}", "caramos-branding", "caramos-ota"])
+            apt, mark = computer.calls()
+            self.assertEqual(apt["names"], ["install", *NAMES, *by_name(edition)])
+            self.assertEqual(mark["command"], ["apt-mark", "-c", str(computer.view.work / "apt.conf"), "manual",
+                                               *by_name(edition)])
+            self.assertEqual(journal.read(computer.root).names, NAMES)
         computer = self.computer(mark=100)
         self.assertEqual(computer.convert(), "half")
         self.assertIsNotNone(journal.read(computer.root))
@@ -222,7 +264,20 @@ class FailureTests(InstallCase):
                                                "--configure", "-a"])
         self.assertEqual(calls[2]["command"], [*computer.view.install_command([]), "--no-remove", "--fix-broken"])
         self.assertEqual(calls[3]["command"], [*computer.view.install_command(["vlc"]), "--no-remove", "--reinstall"])
-        self.assertEqual(calls[4]["names"], ["install", *NAMES])
+        self.assertEqual(calls[4]["names"], WHOLE)
+
+    def test_program_of_the_person_that_fails_after_the_install(self) -> None:
+        """DPkg::Post-Invoke (etckeeper): apt installs everything and ends with an error, each time."""
+        there = dict.fromkeys([*NAMES, *BRINGS, "fcitx5"], INSTALLED)
+        computer = self.computer(fail=9, leaves=there)
+        self.assertEqual(computer.convert(), "converted")
+        self.assert_converted(computer)
+        self.assertEqual([call["names"] for call in computer.calls()].count(WHOLE), 1)
+        for states in ({"vlc": "install ok half-configured"}, {"fcitx5": "install ok half-configured"},
+                       {"caramos-desktop-cinnamon": REMOVED}, {"vlc": REMOVED}):
+            computer = self.computer(fail=9, leaves=there | states, stuck=True)
+            self.assertEqual(computer.convert(), "half", states)
+            self.assertIsNotNone(journal.read(computer.root))
 
     def test_sources_back_after_refusal(self) -> None:
         """Review Focus 4: nothing of CaramOS came, so the computer is what it was, to the byte."""
@@ -231,8 +286,32 @@ class FailureTests(InstallCase):
             computer.write(path, "of 1.5\n")
         before = computer.tree()
         self.assertEqual(computer.convert(), "undone")
-        self.assertEqual(len([call for call in computer.calls() if call["names"] == ["install", *NAMES]]), 2)
+        self.assertEqual([call["names"] for call in computer.calls()].count(WHOLE), 2)
         self.assertEqual(computer.tree(), before)
+
+    def test_packages_of_ubuntu_stay_and_are_whole(self) -> None:
+        """Nobody takes a package away again. So the way back leaves none of them half there, and the log names them, also
+        those that came before the power went out."""
+        def went_wrong() -> Computer:
+            whole = dict.fromkeys(["earlyoom", "copyq", "fcitx5"], INSTALLED)
+            return self.computer(fail=9, leaves=whole | {"vlc": "install ok unpacked"},
+                                 installed={"earlyoom": INSTALLED, "copyq": REMOVED, "flameshot": REMOVED})
+
+        def end(computer: Computer) -> list[str]:
+            with self.assertLogs("caramos_convert") as log:
+                self.assertEqual(computer.convert(), "undone")
+            self.assertEqual({name for name, state in computer.states().items() if state != "installed"}, {"flameshot"})
+            return [record.getMessage() for record in log.records if " stay" in record.getMessage()]
+
+        self.assertEqual(end(went_wrong()), ["these packages came and stay: copyq fcitx5 vlc"])
+        computer = went_wrong()
+        self.assertTrue(cuts.killed("after-apt:2", computer.convert))
+        self.assertEqual(end(computer), ["these packages came and stay: copyq fcitx5 vlc"])
+        # Without the list, which is in the private cache, the files go back all the same.
+        computer = went_wrong()
+        self.assertTrue(cuts.killed("after-apt:2", computer.convert))
+        (computer.view.work / install.BEFORE).unlink()
+        self.assertEqual(end(computer), [])
 
     def test_undo_takes_our_lock_file_too(self) -> None:
         """The engine holds the lock around all of this."""
@@ -277,10 +356,21 @@ class FailureTests(InstallCase):
             self.assert_converted(computer)
 
     def test_package_that_was_there_before_is_no_half(self) -> None:
-        """A Mint can have the App Center by itself, or CaramOS Doanh nghiệp."""
-        there = {"caramos-convert": INSTALLED, "caramos-app-center": INSTALLED, "caramos-business": INSTALLED,
-                 "caramos-ky-so": INSTALLED, OTA: REMOVED}
-        self.assertEqual(self.computer(fail=9, installed=there).convert(), "undone")
+        """A Mint can have the App Center by itself, or CaramOS Doanh nghiệp. caramos-gtk-trim and caramos-artwork stay when
+        somebody removes a CaramOS and nothing else."""
+        there = dict.fromkeys(["caramos-convert", "caramos-app-center", "caramos-business", "caramos-ky-so",
+                               "caramos-gtk-trim", "caramos-artwork"], INSTALLED) | {OTA: REMOVED}
+        computer = self.computer(fail=9, installed=there)
+        before = computer.tree()
+        self.assertEqual(computer.convert(), "undone")
+        self.assertEqual(computer.tree(), before)
+
+    def test_each_package_that_makes_a_caramos_is_half(self) -> None:
+        """The same names as in support.sh, and the branding."""
+        for name in (OTA, COMMON, "caramos-settings-cinnamon", "caramos-settings-xfce", "caramos-branding",
+                     "caramos-desktop-cinnamon", "caramos-desktop-xfce"):
+            computer = self.computer(fail=9, leaves={name: "install ok unpacked"}, stuck=True)
+            self.assertEqual(computer.convert(), "half", name)
 
     def test_dpkg_that_cannot_be_read_is_half(self) -> None:
         computer = self.computer(fail=9)
@@ -300,7 +390,7 @@ class FailureTests(InstallCase):
             with unittest.mock.patch.object(module, name, side_effect=OSError(28, "No space left on device")):
                 self.assertEqual(computer.convert(), "undone")
             self.assertEqual(computer.tree(), before)
-            self.assertEqual([call for call in computer.calls() if call["names"] == ["install", *NAMES]], [])
+            self.assertNotIn(WHOLE, [call["names"] for call in computer.calls()])
 
     def test_full_disk_after_the_packages(self) -> None:
         computer = self.computer()
@@ -355,6 +445,19 @@ class BrokenJournalTests(InstallCase):
         self.assertEqual(install.packages.call_args.args, (computer.view, "cinnamon"))
         # The packages that are half there first: apt would answer every question about others with their names.
         self.assertEqual(computer.calls()[0]["command"][0], "dpkg")
+
+    def test_list_of_what_was_there_stays_the_first(self) -> None:
+        """By the time of the new journal fcitx5 has come."""
+        computer = self.broken(fail=9)
+        with unittest.mock.patch.dict(os.environ, computer.environment):
+            (computer.root / "var/lib/caramos/converting").rename(computer.base / "broken")
+            install.begin(computer.view, NAMES, "cinnamon", computer.root)
+        (computer.base / "broken").replace(computer.root / "var/lib/caramos/converting")
+        computer.packages({"mint-info-cinnamon": INSTALLED, "cinnamon": INSTALLED, "fcitx5": INSTALLED})
+        with self.assertLogs("caramos_convert") as log:
+            self.assertEqual(computer.convert(), "undone")
+        self.assertEqual([line for line in log.output if " stay" in line],
+                         ["INFO:caramos_convert:these packages came and stay: fcitx5"])
 
     def test_edition_that_nobody_knows(self) -> None:
         """/etc/linuxmint/info can be CaramOS's by then, so only Mint's package tells."""
@@ -411,16 +514,15 @@ class EveryCutTests(InstallCase):
 
 
 @functools.cache
-def real_package(name: str, version: str, depends: str = "", postinst: str = "") -> Path:
+def real_package(name: str, version: str, depends: str = "", **scripts: str) -> Path:
     """One with the files of CaramOS's own that count here."""
     files = {path: f"{text}of {version}\n" for path, text in FILES.get(name, {}).items()}
-    scripts = {"postinst": f"#!/bin/sh\nset -e\n{postinst}"} if postinst else {}
+    scripts = {script: f"#!/bin/sh\nset -e\n{text}" for script, text in scripts.items()}
     return make_deb(workshop() / "files", name, files, version=version, depends=depends, **scripts)
 
 
-class RealProgramsTests(unittest.TestCase):
-    """One conversion with the real apt and dpkg, of a Mint that had CaramOS 1.x once: caramos-ota was removed and not
-    purged, and left its ledger. Each test looks at another part of what came out."""
+class RealCase(unittest.TestCase):
+    """A Mint for the real apt and dpkg, one for each class."""
 
     @classmethod
     def setUpClass(cls) -> None:
@@ -438,28 +540,8 @@ class RealProgramsTests(unittest.TestCase):
         ppa = machine.repositories[PPA]
         ppa.add(OTA, "1.7.0", recommends="earlyoom", deb=real_package(OTA, "1.7.0"))
         ppa.add(COMMON, "1.7.0", depends="caramos-ota (>= 1.7.0~), dconf-cli",
-                deb=real_package(COMMON, "1.7.0", "caramos-ota (>= 1.7.0~), dconf-cli", seed))
+                deb=real_package(COMMON, "1.7.0", "caramos-ota (>= 1.7.0~), dconf-cli", postinst=seed))
         ppa.publish()
-        cls.dpkg("--install", str(real_package(OTA, "1.5.4.12")))
-        cls.dpkg("--remove", OTA)
-        assert cls.states()[OTA] == "config-files"
-        # As caramos-ota 1.x writes it: no `seeded`.
-        cls.ledger = '{"schema": 1, "applied_migrations": [{"id": "20261120100500", "applied_at": "x", "source": "ota"}]}\n'
-        machine.write(LEDGER, cls.ledger)
-        machine.write(RELEASE, "CARAMOS_VERSION=1.5.4.12\n")
-        for path, text in PERSONS.items():
-            machine.write(path, text)
-        cls.view = machine.view()
-        cls.view.prepare(release="22.3")
-        cls.view.update()
-        cls.names = ["caramos-desktop-cinnamon", "vlc"]
-        cls.view.fetch(cls.names, lambda done, whole: None)
-        shutil.rmtree(machine.net)
-        cls.bar: list[int] = []
-        made = install.begin(cls.view, cls.names, "cinnamon", cls.root)
-        cls.result = install.stage_caramos(cls.view, made, cls.root, lambda done, whole: cls.bar.append(done))
-        cls.after = cls.states()
-        cls.marks = (cls.root / "var/lib/apt/extended_states").read_text(encoding="utf-8")
 
     @classmethod
     def programs(cls) -> None:
@@ -473,12 +555,53 @@ class RealProgramsTests(unittest.TestCase):
         cls.enterClassContext(unittest.mock.patch.dict(os.environ, {"PATH": f"{folder}:{PATH}", "TMPDIR": str(cls.tmp)}))
 
     @classmethod
-    def dpkg(cls, *args: str) -> None:
-        subprocess.run(["dpkg", f"--root={cls.root}", *args], check=True, capture_output=True)
+    def begin(cls) -> journal.Journal:
+        """Everything is in the cache, and there is no network any more."""
+        cls.view = cls.machine.view()
+        cls.view.prepare(release="22.3")
+        cls.view.update()
+        cls.names = ["caramos-desktop-cinnamon", "vlc"]
+        cls.view.fetch(cls.names, lambda done, whole: None)
+        shutil.rmtree(cls.machine.net)
+        return install.begin(cls.view, cls.names, "cinnamon", cls.root)
 
     @classmethod
     def states(cls) -> dict[str, str]:
         return {name: state for name, (_, state) in cls.machine.view().states().items()}
+
+    @classmethod
+    def automatic(cls) -> set[str]:
+        """What apt's autoremove may take away when nobody needs it."""
+        marks = (cls.root / "var/lib/apt/extended_states").read_text(encoding="utf-8")
+        return {stanza.split("\n")[0].partition(": ")[2] for stanza in marks.split("\n\n") if "Auto-Installed: 1" in stanza}
+
+
+class RealProgramsTests(RealCase):
+    """One conversion with the real apt and dpkg, of a Mint that had CaramOS 1.x once: caramos-ota was removed and not
+    purged, and left its ledger. Each test looks at another part of what came out."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        super().setUpClass()
+        machine = cls.machine
+        cls.dpkg("--install", str(real_package(OTA, "1.5.4.12")))
+        cls.dpkg("--remove", OTA)
+        assert cls.states()[OTA] == "config-files"
+        # As caramos-ota 1.x writes it: no `seeded`.
+        cls.ledger = '{"schema": 1, "applied_migrations": [{"id": "20261120100500", "applied_at": "x", "source": "ota"}]}\n'
+        machine.write(LEDGER, cls.ledger)
+        machine.write(RELEASE, "CARAMOS_VERSION=1.5.4.12\n")
+        for path, text in PERSONS.items():
+            machine.write(path, text)
+        cls.bar: list[int] = []
+        made = cls.begin()
+        cls.result = install.stage_caramos(cls.view, made, cls.root, lambda done, whole: cls.bar.append(done))
+        cls.after = cls.states()
+        cls.marks = cls.automatic()
+
+    @classmethod
+    def dpkg(cls, *args: str) -> None:
+        subprocess.run(["dpkg", f"--root={cls.root}", *args], check=True, capture_output=True)
 
     def test_converted(self) -> None:
         self.assertEqual(self.result, "converted")
@@ -505,9 +628,7 @@ class RealProgramsTests(unittest.TestCase):
         self.assertEqual((self.root / f"{ASIDE[1:]}/caramos/migrations.json").read_text(encoding="utf-8"), self.ledger)
 
     def test_marks(self) -> None:
-        automatic = {stanza.split("\n")[0].partition(": ")[2] for stanza in self.marks.split("\n\n")
-                     if "Auto-Installed: 1" in stanza}
-        self.assertEqual(automatic, {"dconf-cli", "fcitx5", "fcitx5-lotus"})
+        self.assertEqual(self.marks, {"dconf-cli", "fcitx5", "fcitx5-lotus"})
 
     def test_repair(self) -> None:
         """A package that stopped in the middle of its unpacking, one that misses what it depends on, and one that waits
@@ -521,6 +642,33 @@ class RealProgramsTests(unittest.TestCase):
         self.assertTrue(install.repair(self.view, self.root))
         self.assertEqual({name: self.states()[name] for name in ("vlc", "caramos-branding", "dconf-cli")},
                          dict.fromkeys(("vlc", "caramos-branding", "dconf-cli"), "installed"))
+
+
+class RealFailureTests(RealCase):
+    """Two things that the stand-in only says of the real apt."""
+
+    def test_refused_desktop_then_a_program_that_fails(self) -> None:
+        """First only the desktop package refuses: an autoremove leaves CaramOS's other packages alone meanwhile. Then all
+        goes well but for the program that the person has set for the time after every install."""
+        ppa, desktop = self.machine.repositories[PPA], "caramos-desktop-cinnamon"
+        depends = re.search(r"^Depends: (.*)$", ppa.stanzas[desktop, "1.7.0"], re.MULTILINE)[1]
+        ppa.add(desktop, "1.7.0", depends=depends,
+                deb=real_package(desktop, "1.7.0", depends, preinst='test ! -e "$DPKG_ROOT/refuse"\n'))
+        ppa.publish()
+        made = self.begin()
+        refuse = self.machine.write("/refuse", "")
+        self.assertEqual(install.stage_caramos(self.view, made, self.root, lambda done, whole: None), "half")
+        self.assertNotIn(self.states().get(desktop), ("installed", "unpacked", "half-configured"))
+        self.assertEqual({name: self.states()[name] for name in by_name()}, dict.fromkeys(by_name(), "installed"))
+        self.assertEqual(self.automatic(), {"dconf-cli", "fcitx5", "fcitx5-lotus"})
+        refuse.unlink()
+        self.machine.write("/etc/apt/apt.conf.d/98person", 'DPkg::Post-Invoke { "echo x >> $PERSON; false"; };\n')
+        ran = self.tmp / "ran"
+        with unittest.mock.patch.dict(os.environ, PERSON=str(ran)):
+            self.assertEqual(install.stage_caramos(self.view, made, self.root, lambda done, whole: None), "converted")
+        # Once: there was no second try.
+        self.assertEqual(ran.read_text(encoding="utf-8"), "x\n")
+        self.assertEqual(set(self.states().values()), {"installed"})
 
 
 if __name__ == "__main__":

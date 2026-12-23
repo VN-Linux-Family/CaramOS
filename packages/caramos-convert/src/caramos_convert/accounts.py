@@ -49,7 +49,7 @@ def remove(root: Path, ident: str) -> None:
 def _ident(root: Path) -> str | None:
     try:
         data = json.loads((root / ACCOUNTS).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, RecursionError, ValueError):
         return None
     return data.get("id") if isinstance(data, dict) else None
 
@@ -65,7 +65,15 @@ def _people(root: Path) -> dict[int, str]:
         if len(fields) < 7 or not fields[0] or fields[0][0] in "#+-" or not (fields[2].isascii() and fields[2].isdigit()):
             continue
         uid, home = int(fields[2]), fields[5]
-        if FIRST_UID <= uid <= LAST_UID and home.startswith("/") and (root / home.lstrip("/")).is_dir():
+        if FIRST_UID <= uid <= LAST_UID and home.startswith("/") and _is_there(root / home.lstrip("/")):
             # Of two names for one uid a login gets the first.
             found.setdefault(uid, fields[0])
     return found
+
+
+def _is_there(home: Path) -> bool:
+    """A home that is a file system of the person's own (gocryptfs, sshfs) refuses even root, so it is there."""
+    try:
+        return home.is_dir()
+    except OSError:
+        return True

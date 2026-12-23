@@ -36,6 +36,7 @@ from caramos_ota.constants import EXIT_OK, EXIT_PENDING
 from caramos_ota_notifier import auto_update as notifier
 from caramos_ota_notifier.auto_update import LOGIN_SILENT, LOGIN_WINDOW
 from caramos_ota_update import accounts_file, deferred, handover_step, ledger, registry, runner, seed
+from computer_1x import on_noble as setUpModule  # noqa: F401
 from engine_world import DESKTOP, ENGINE, PPA_ADDRESS, Apt, Installed, Offer, World, compare_releases, deb
 
 R1, R2, R3, R4, R5 = "1.7.0.1", "1.7.0.2", "1.7.0.3", "1.7.0.4", "1.7.0.5"

@@ -28,6 +28,7 @@ from caramos_ota_update import ledger, registry
 from caramos_ota_update import runner as runner_module
 from caramos_ota_update.pending import MigrationPending
 from caramos_ota_update.runner import DEADLINE_ENV
+from computer_1x import on_noble as setUpModule  # noqa: F401
 
 INSTALLED = "1.6.0"
 TARGET = "1.7.0"

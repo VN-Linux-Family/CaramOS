@@ -66,6 +66,8 @@ Quy tắc:
   lần nâng Veyon của Phòng máy (`["libveyon-core"]`). Máy không có gói nào trong đó không coi nó là bản cập nhật, và
   Trung tâm cập nhật không liệt kê tên, ghi chú hay dung lượng của nó. Runner vẫn chạy nó cùng bản cập nhật kế tiếp,
   nên `migration.py` phải tự kiểm tra và không làm gì khi thiếu gói.
+- `codename`: dòng Ubuntu mà migration viết cho, luôn là `noble`. Máy CaramOS 2.x (`resolute`) không được mời migration
+  nào: gói đã mang sẵn mọi thay đổi. Sổ của máy lên từ 1.x giữ nguyên các dòng cũ (`caramos_ota/series.py`).
 - `superseded_by_package` (tên một gói của `caramos-desktop`, hoặc `null`): gói nào đã làm cùng thay đổi này, để máy
   chạy bằng gói không chạy migration nữa. Migration mới phải có trường này; cách chọn nằm ở mục
   [Hệ thống dựng từ gói](#hệ-thống-dựng-từ-gói-systems-built-from-packages).

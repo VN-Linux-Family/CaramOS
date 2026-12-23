@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 
 from caramos_ota_update.registry import MigrationDescriptor
 from caramos_ota_update.runner import MigrationRunner
+from computer_1x import on_noble as setUpModule  # noqa: F401
 
 
 class MigrationRunnerTests(unittest.TestCase):

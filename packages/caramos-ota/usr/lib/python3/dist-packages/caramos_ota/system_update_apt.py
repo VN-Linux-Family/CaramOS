@@ -11,6 +11,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any
 
+from . import series
 from .constants import PPA_PATTERN
 from .system_update_plan import Pkg, Plan
 
@@ -25,8 +26,8 @@ APT_GET = ("apt-get",
            "-o", "Dpkg::Options::=--force-confold",
            "-o", f"DPkg::Lock::Timeout={LOCK_TIMEOUT_SECONDS}")
 
-# The kernel the HWE meta package brings: linux-image-generic-hwe-24.04 depends on linux-image-<release>-generic.
-KERNEL_META = "linux-image-generic-hwe-24.04"
+# The kernel the meta package brings: linux-image-generic-hwe-24.04 depends on linux-image-<release>-generic.
+KERNEL_META = f"linux-image-{series.here().kernel}"
 KERNEL_IMAGE = re.compile(r"^linux-image-(?:unsigned-)?(\d+\.\d+\.\d+-\d+-generic)$")
 NVIDIA_DKMS = re.compile(r"^nvidia-dkms-(\d+)")
 NVIDIA_MODULES = "linux-modules-nvidia-"

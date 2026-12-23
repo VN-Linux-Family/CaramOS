@@ -10,8 +10,8 @@ symlinks at their paths to /etc/caramos/identity/<name>:
 - "diverted" (built from packages, converted, handed over): the five files in /etc/caramos/identity, each a
   temporary file renamed over the old one. No write follows a symlink, and neither the symlinks nor the diverted
   originals (*.distrib) are opened.
-/etc/caramos-release is replaced atomically in both modes. Mint's fields come from caramos-ota's own table
-(version_metadata.MINT_BASES), never from the diverted originals.
+/etc/caramos-release is replaced atomically in both modes. Mint's names come from caramos-ota's own table
+(caramos_ota.series); of the diverted originals only os-release is read, for the series that the computer is of.
 
 Every path is taken under `root` (/, or $DPKG_ROOT for caramos-package-helper), and nothing is written outside it: a
 symlink is resolved inside the root, and one that leaves it (or a folder that does) is refused before anything is
@@ -25,6 +25,7 @@ import os
 import stat
 from pathlib import Path
 
+from caramos_ota import series
 from caramos_ota.logging_utils import log_warn
 
 from .desktop import current_desktop
@@ -115,15 +116,15 @@ def identity_paths(root: Path = Path("/"), mode: str | None = None) -> list[Path
     return [root / RELEASE_PATH, *(root / name for name in names)]
 
 
-def identity_contents(version: str, edition: str) -> dict[str, str]:
-    """The content of each identity file (by identity name) for this release and edition."""
+def identity_contents(version: str, edition: str, on: series.Series) -> dict[str, str]:
+    """The content of each identity file (by identity name) for this release, edition and series."""
 
     return {
-        "os-release": os_release_content(version, edition),
-        "lsb-release": lsb_release_content(version, edition),
+        "os-release": os_release_content(version, edition, on),
+        "lsb-release": lsb_release_content(version, edition, on),
         "issue": issue_content(version),
         "issue.net": issue_net_content(version),
-        "info": linuxmint_info_content(version, edition),
+        "info": linuxmint_info_content(version, edition, on),
     }
 
 
@@ -153,7 +154,8 @@ def write_identity(
         raise ValueError(f"unknown identity mode: {mode!r}")
     if edition is None:
         edition = edition_name(current_desktop(root))
-    contents = identity_contents(version, edition)
+    on = series.here(root)
+    contents = identity_contents(version, edition, on)
     root_real = os.path.realpath(root)
 
     # Every path is checked, and every content read, before the first write: a refusal leaves the root as it was.
@@ -161,7 +163,7 @@ def write_identity(
     plan: list[tuple[Path, Path, bytes, bool]] = []
     release = root / RELEASE_PATH
     _refuse_folder_outside(root, root_real, release)
-    plan.append((release, release, caramos_release_content(version).encode("utf-8"), True))
+    plan.append((release, release, caramos_release_content(version, on).encode("utf-8"), True))
     if mode == DIRECT:
         for name, relative in DIRECT_FILES:
             shown = root / relative

@@ -41,6 +41,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from fnmatch import fnmatchcase
 
+from . import series
+
 PHASE_SECURITY = "security"
 PHASE_REST = "rest"
 PHASES = (PHASE_SECURITY, PHASE_REST)
@@ -64,8 +66,8 @@ PROTECTED_PATTERNS = ("nvidia-*", "libnvidia-*", "xserver-xorg-video-nvidia*")
 
 # The kernel group. linux-modules-nvidia-* is in linux-modules-*: it is no "nvidia-*" for PROTECTED_PATTERNS (those
 # match from the start of the name), so the prebuilt NVIDIA modules go with the kernel and never alone.
-KERNEL_NAMES = frozenset({"linux-generic-hwe-24.04", "linux-image-generic-hwe-24.04",
-                          "linux-headers-generic-hwe-24.04"})
+# The meta packages are those of the computer's series (series.kernel).
+KERNEL_NAMES = frozenset(f"{kind}-{series.here().kernel}" for kind in ("linux", "linux-image", "linux-headers"))
 KERNEL_PATTERNS = ("linux-image-*", "linux-modules-*", "linux-headers-*", "linux-hwe-*")
 
 

@@ -6,6 +6,7 @@ import json
 import re
 from typing import Any
 
+from caramos_ota import series
 from caramos_ota.constants import RELEASE_FILE
 from caramos_ota.i18n import _, localized, prefers_vietnamese
 from caramos_ota.manifest import manifest_for_plan, resolve_update_plan, version_entries, version_only_update
@@ -165,7 +166,7 @@ def _read_release_info() -> ReleaseInfo | None:
     return ReleaseInfo(
         name="CaramOS",
         version=format_value(values.get("VERSION")),
-        codename=format_value(values.get("UBUNTU_CODENAME"), "noble"),
+        codename=format_value(values.get("UBUNTU_CODENAME"), series.here().ubuntu),
         channel=format_value(values.get("CHANNEL"), "stable"),
     )
 

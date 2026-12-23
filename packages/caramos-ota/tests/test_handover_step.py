@@ -42,6 +42,7 @@ from caramos_ota_update import cli as update_cli
 from caramos_ota_update import accounts_file, deferred, handover_step, leftovers, ledger, registry, runner
 from caramos_ota_update.context import MigrationContext
 from caramos_ota_update.pending import MigrationPending, MigrationRefused
+from computer_1x import on_noble as setUpModule  # noqa: F401
 from test_handover_download import make_deb, manifest, table
 from test_unfinished import ADOPT, TYPING, login_finds
 

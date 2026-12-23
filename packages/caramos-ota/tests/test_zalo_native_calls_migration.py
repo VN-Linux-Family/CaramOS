@@ -276,7 +276,7 @@ class BackgroundTests(ZaloTestCase):
             self.assertTrue(zalo_update.start_background(MigrationContext()))
         self.assertEqual(["systemd-run", "--no-block"], calls[1][:2])
         self.assertIn("--unit=caramos-zalo-update", calls[1])
-        self.assertEqual(["/usr/bin/python3", "-I", "-m", "caramos_ota_update.zalo_update"], calls[1][-4:])
+        self.assertEqual(["/usr/bin/python3", "-IB", "-m", "caramos_ota_update.zalo_update"], calls[1][-4:])
 
     def test_a_running_unit_is_not_started_twice(self) -> None:
         with patch.object(zalo_update.subprocess, "run",

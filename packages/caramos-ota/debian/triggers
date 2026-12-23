@@ -17,3 +17,6 @@ interest-noawait /usr/lib/x86_64-linux-gnu/libnemo-extension.so.1
 # nemo-data's desktop action "Change Desktop Background": its Vietnamese name gets its space again
 # (migration 20261210120000_nemo_menu_spaces, through caramos_ota_update.cinnamon_patches).
 interest-noawait /usr/share/nemo/actions/change-background.nemo_action
+# CaramOS's Xfce defaults came back after a purge of caramos-settings-xfce: the mark makes the next login put the files
+# that the purge set aside back (etc/X11/Xsession.d/97caramos-look-refresh, customize/xfce.py put_back_set_aside()).
+interest-noawait /usr/share/caramos/xfce

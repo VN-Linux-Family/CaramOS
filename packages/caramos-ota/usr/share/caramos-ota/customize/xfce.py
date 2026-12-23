@@ -1793,6 +1793,10 @@ def config_home():
     return pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 
 
+def channel_file(folder, channel):
+    return pathlib.Path(folder) / "xfce4/xfconf/xfce-perchannel-xml" / f"{channel}.xml"
+
+
 def xml_values(folder, channel):
     """{property: value} of one file of a channel, in a folder of XDG_CONFIG_DIRS; arrays as lists of strings. What
     xfconfd writes as type="empty" has no value of its own. OSError or ParseError when it cannot be read."""
@@ -1837,7 +1841,8 @@ def xml_channel(channel):
 # A purge of CaramOS's Xfce settings (caramos-settings-xfce, debian/caramos-settings-xfce.d/50-accounts.postrm of
 # caramos-desktop) moves an account's panel file that needs CaramOS's files to <file>.caramos-removed: Xfce then starts
 # from Linux Mint's bars, and xfce4-panel writes a file of its own at the first login. When the packages come back, the
-# bars are CaramOS's defaults, not the look's, unless somebody changed Mint's.
+# files get their names back before the next desktop starts (put_back_set_aside), unless somebody changed Mint's bars.
+# Where that did not happen, the bars are CaramOS's defaults, and the session's start builds the look's (bars_broken).
 SET_ASIDE = "set aside when CaramOS was removed"
 MINT_XDG = "/usr/share/mint-artwork/xfce"  # what /etc/xdg/xdg-xfce leads to
 APPS = pathlib.Path("/usr/share/applications")
@@ -1849,7 +1854,10 @@ FAVOURITES = re.compile(r"/plugins/plugin-(\d+)/favorites")
 
 def set_aside_at_removal():
     """Whether the account's panel file was set aside after the look in use was put on (its active.json): the rename
-    changes the file's ctime, a look writes active.json again."""
+    changes the file's ctime, a look writes active.json again. Not while CaramOS's Xfce settings are away: who took
+    only them off the computer keeps Mint's bars."""
+    if not channel_file(CARAMOS_XDG[1], PANEL).is_file():
+        return False
     try:
         aside = [p.lstat().st_ctime for p in (config_home() / "xfce4/xfconf/xfce-perchannel-xml").glob(
             f"{PANEL}.xml.caramos-removed*")]
@@ -1857,6 +1865,57 @@ def set_aside_at_removal():
     except OSError:
         return False
     return bool(aside) and max(aside) >= active
+
+
+def put_back_set_aside():
+    """Before the desktop starts (engine.refresh, as the packages come back with a caramos-ota): the files that the purge
+    set aside are in use again, so the session opens in the look as it was. -> whether it was so."""
+    if not set_aside_at_removal():
+        return False
+    # An xfconfd of the session before may still be there: any program that outlives a logout keeps the account's
+    # systemd --user. It would hand Mint's settings of then to this session; what it still has to write it writes now.
+    uid, tries = str(os.getuid()), 50
+    subprocess.run(["pkill", "-u", uid, "-x", "xfconfd"], capture_output=True)
+    while tries and subprocess.run(["pgrep", "-u", uid, "-x", "xfconfd"], capture_output=True).returncode == 0:
+        time.sleep(0.1)
+        tries -= 1
+    if not bars_untouched():
+        return False
+
+    def aside(file):
+        return max(file.parent.glob(f"{file.name}.caramos-removed*"), key=lambda p: p.lstat().st_ctime, default=None)
+
+    panel, settings = channel_file(config_home(), PANEL), channel_file(config_home(), "xsettings")
+    then = aside(settings)
+    if then and not settings.exists():
+        then.replace(settings)
+    elif then:
+        text = theme_names_back(settings.read_text(encoding="utf-8"), then.read_text(encoding="utf-8"))
+        new = settings.with_name(f"{settings.name}.caramos-new")
+        new.write_text(text, encoding="utf-8")
+        new.replace(settings)
+    for css in (config_home() / "gtk-3.0/gtk.css", config_home() / "gtk-4.0/gtk.css"):
+        if aside(css) and not os.path.lexists(css):
+            aside(css).replace(css)
+    aside(panel).replace(panel)  # the last one: it is what says that there is something to put back
+    os.utime(config_home() / "caramos/look/active.json")  # a second copy, from the logout before, is not asked for later
+    return True
+
+
+def theme_names_back(now, then):
+    """The account's xsettings.xml as it is now, with the names of the look's theme, icons and pointer, which the purge
+    took out of it, from the file set aside; not those that somebody has picked since. Line by line, as xfconfd writes
+    it and the next purge reads it."""
+    for parent, name in (("Net", "IconThemeName"), ("Net", "ThemeName"), ("Gtk", "CursorThemeName")):
+        line = re.search(rf'^ *<property name="{name}" type="string" value="[^"]*"/>\n', then, re.MULTILINE)
+        if line is None or f'<property name="{name}" type="string"' in now:
+            continue
+        now = re.sub(rf'^ *<property name="{name}" type="empty"/>\n', "", now, flags=re.MULTILINE)
+        now = re.sub(rf'^  <property name="{parent}" type="empty">\n', lambda m: m[0] + line[0], now, count=1,
+                     flags=re.MULTILINE)
+        now = re.sub(rf'^  <property name="{parent}" type="empty"/>\n',
+                     lambda m: m[0].replace("/>", ">") + line[0] + "  </property>\n", now, count=1, flags=re.MULTILINE)
+    return now
 
 
 def only_missing(now, default, there):

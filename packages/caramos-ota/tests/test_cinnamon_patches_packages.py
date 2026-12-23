@@ -111,7 +111,7 @@ class MachineTestCase(unittest.TestCase):
             yield made
 
     def main(self, root: Path) -> tuple[list[str], str]:
-        """What `python3 -I -m caramos_ota_update.cinnamon_patches` changes on this machine, and what it prints."""
+        """What `python3 -IB -m caramos_ota_update.cinnamon_patches` changes on this machine, and what it prints."""
 
         with self.changes() as made, \
                 mock.patch.object(cinnamon_patches.os, "geteuid", return_value=0), \

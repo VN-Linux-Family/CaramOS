@@ -19,6 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # as root: usr/bin/caramos-ota says why
 CHECK_UNIT = "caramos-ota-check.service"
 SYSTEMCTL = "/usr/bin/systemctl"
 START_SECONDS = 60

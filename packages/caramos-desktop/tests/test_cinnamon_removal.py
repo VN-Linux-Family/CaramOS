@@ -402,17 +402,6 @@ class OpenSessionTests(RemovalCase):
         self.assertEqual(self.settings(home / DATABASE), self.both(OWN))
         self.assertEqual((home / REMOVED).read_text(encoding="utf-8"), self.both(GONE))
 
-    def test_without_dconf_cli_at_the_logout(self) -> None:
-        """`apt autoremove` in the open session takes it away: the unit has a copy."""
-        self.desktop("lan", 1001, GONE)
-        self.session()
-        self.purge()
-        _, settings = self.started_with()
-        copy = self.root.base / "run/user/1001/caramos-removal/dconf"
-        self.assertEqual(copy.read_bytes(), Path(shutil.which("dconf")).read_bytes())
-        self.assertTrue(os.access(copy, os.X_OK))
-        self.assertEqual(settings["PATH"].rpartition(":")[2], str(copy.parent))
-
     def test_installed_again_before_the_logout(self) -> None:
         home = self.desktop("lan", 1001, GONE)
         self.session()

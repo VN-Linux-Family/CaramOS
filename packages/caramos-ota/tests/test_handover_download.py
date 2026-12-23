@@ -1122,6 +1122,20 @@ class ArtworkTests(DownloadTestCase):
         shipped = f"css\n{part(1, 'a {}')}\n{part(2, 'b {}')}"
         cases = [(f"css\n{part(2, 'b {}')}", False), ("css\n", False), (f"css\n{part(2, 'mine {}')}", True),
                  (f"css, mine\n{part(2, 'b {}')}", True), (f"css\n{part(3, 'c {}')}", True)]
+        self.style_sheets(shipped, cases)
+
+    def test_a_style_sheet_that_lacks_a_file_of_ours(self) -> None:
+        # The GTK theme takes in two files of caramos-ota, each with a line that says so. The one for Xfce's panel is not
+        # on a computer that was installed with Cinnamon.
+        def taken(name: str, what: str) -> str:
+            return f'/* CaramOS{what} (caramos-ota). */\n@import url("file:///usr/share/caramos-ota/{name}.css");\n'
+
+        xfce, both = taken("xfce/panel-islands", " Xfce: the panel islands"), taken("gtk/round-menus", ": round menus, on both")
+        cases = [(f"css\n\n{both}", False), ("css\n", False), (f"css\n{xfce}", False), (f"css {{}}\n\n{both}", True),
+                 (f"css\n\n{both}@import url(\"mine.css\");\n", True)]
+        self.style_sheets(f"css\n\n{xfce}\n{both}", cases)
+
+    def style_sheets(self, shipped: str, cases: list[tuple[str, bool]]) -> None:
         with tempfile.TemporaryDirectory() as folder:
             deb = Path(folder) / apt.deb_file_name("caramos-artwork", ARTWORK)
             make_deb(Path(folder), "caramos-artwork", ARTWORK, {**PICTURES, THEME: shipped.encode()}, LINKS)

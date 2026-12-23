@@ -65,8 +65,10 @@ ARTWORK_LIMIT = 50 * 1024 * 1024
 # The version of caramos-artwork whose pictures were compared with this computer's.
 ARTWORK_SEEN = STATE_DIR / "handover-artwork"
 ARTWORK_FOLDERS = ("usr/share/icons/", "usr/share/themes/", "usr/share/fonts/")
-# A part of a style sheet that a migration of 1.x wrote, between its two marks.
-OUR_PART = re.compile(rb"/\* (CARAMOS_\d{14}_\w+)_START \*/.*?/\* \1_END \*/", re.DOTALL)
+# A part of a style sheet that a migration of 1.x wrote: between its two marks, or a line that takes in a file of ours.
+OUR_PART = re.compile(rb"/\* (CARAMOS_\d{14}_\w+)_START \*/.*?/\* \1_END \*/"
+                      rb'|/\* CaramOS[^*\n]*\(caramos-ota\)\. \*/\n@import url\("file:///usr/share/caramos-ota/[^"\n]*"\);',
+                      re.DOTALL)
 # In caramos-settings-common, and in each package with patches (packages/caramos-desktop/tools/maintscripts.py).
 CHECKSUMS = "usr/share/caramos/adoption/known-checksums.tsv"
 MANIFEST = "usr/share/caramos/patches/{package}/manifest"
@@ -730,8 +732,8 @@ def _leads_to(path: str, link: str) -> str:
 
 
 def _lacks_only_ours(here: bytes, shipped: bytes) -> bool:
-    """A style sheet on this computer differs from the package's only in the parts that migrations of 1.x added between
-    two marks of CaramOS, and lacks some of them (the one for Cinnamon's panel, on Xfce computers)."""
+    """A style sheet on this computer differs from the package's only in the parts that migrations of 1.x added, and
+    lacks some of them: the one for Cinnamon's panel on Xfce computers, the one for Xfce's panel on Cinnamon ones."""
 
     parts = [match[0] for match in OUR_PART.finditer(here)]
     return OUR_PART.sub(b"", here).split() == OUR_PART.sub(b"", shipped).split() and all(x in shipped for x in parts)

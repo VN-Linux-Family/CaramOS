@@ -33,6 +33,12 @@ CODES = {"rollout", "rollout-unreachable", "not-published", "not-downloaded", "p
 # to change in the guides too. The texts are msgids, with their Vietnamese in vi.po.
 MENU_ENTRIES = ("caramos-update-center", "caramos-help")
 TEXTS = ("Update", "Try again", "Ask for help", "CaramOS is up to date", "Could not check for updates")
+# The same for CaramOS Business, in the section about frozen drives. "%s" is a computer's name: "…" in the guides.
+BUSINESS = ROOT / "packages/caramos-business"
+BUSINESS_TEXTS = ("Shared machines", "Applies to", "One machine…", "Own settings for the machine %s",
+                  "Use the shared settings", "Freeze the machines", "Save and send", "Maintenance time",
+                  "Add machines", "Make an enrolment file…", "Prepare a disk image…", "Prepare", "Shut down",
+                  "Read the guide")
 
 
 def code_blocks(text: str, language: str) -> list[str]:
@@ -57,6 +63,17 @@ def translations(po: Path) -> dict[str, str]:
                 parts[key] += json.loads(line)
         found[parts["msgid"]] = parts["msgstr"]
     return found
+
+
+def section(text: str, number: int) -> str:
+    """Section `number` of a guide, without its heading."""
+    return re.search(rf"^## {number}\. .*?\n(.*?)(?=^## |\Z)", text, re.MULTILINE | re.DOTALL).group(1)
+
+
+def steps(text: str) -> list[str]:
+    """The numbered steps of the first list, each with its indented lines."""
+    lists = re.search(r"^1\. .*?(?=^[^ \d\n])", text + "\nend", re.MULTILINE | re.DOTALL).group(0)
+    return re.split(r"^\d+\. ", lists, flags=re.MULTILINE)[1:]
 
 
 class NoticeTests(unittest.TestCase):
@@ -147,11 +164,67 @@ class GuideTests(unittest.TestCase):
             names.optionxform = str
             names.read(OTA / f"usr/share/applications/{entry}.desktop", encoding="utf-8")
             words.append((names["Desktop Entry"]["Name"], names["Desktop Entry"]["Name[vi]"]))
+        business = translations(BUSINESS / "po/vi.po")
+        words += [(text.replace("%s", "…"), business.get(text, "").replace("%s", "…")) for text in BUSINESS_TEXTS]
         for english, own in words:
             with self.subTest(word=english):
                 self.assertTrue(own, "no Vietnamese text")
                 self.assertIn(f"**{english}**", self.guides["en"])
                 self.assertIn(f"**{own}**", self.guides["vi"])
+
+    def shown(self, language: str, text: str, po: Path = BUSINESS / "po/vi.po") -> str:
+        """A text of a program as the guide of this language writes it."""
+        return f"**{text if language == 'en' else translations(po)[text]}**".replace("%s", "…")
+
+    def assert_order(self, text: str, words: list[str]) -> None:
+        places = [text.find(word) for word in words]
+        self.assertNotIn(-1, places, words)
+        self.assertEqual(sorted(places), places, words)
+
+    def test_a_frozen_lab_is_sent_to_its_own_section(self) -> None:
+        # On a frozen drive the window does not look for updates when it opens (check_first), so it says that CaramOS
+        # is up to date; whatever section 1 makes people do there is gone after a restart.
+        for language, text in self.guides.items():
+            with self.subTest(language=language):
+                up_to_date = self.shown(language, "CaramOS is up to date", OTA / "po/caramos-ota/vi.po")
+                here = {"vi": "mục 5", "en": "section 5"}[language]
+                row = [line for line in text.splitlines() if line.startswith(f"| {up_to_date}") and "1.6" in line]
+                self.assertEqual(1, len(row))
+                self.assertIn(here, row[0].lower())
+                self.assertIn(here, section(text, 1).split("\n1. ")[0].lower())
+                self.assertIn(up_to_date, section(text, 5).split("\n\n")[0])
+
+    def test_freezing_is_turned_off_for_one_computer_and_sent(self) -> None:
+        # CaramOS Business: a switch is a draft until it is sent, and it counts for whatever "Applies to" shows. One
+        # machine has no switch before it gets settings of its own.
+        for language, text in self.guides.items():
+            with self.subTest(language=language):
+                todo = steps(section(text, 5))
+                self.assertEqual(5, len(todo))
+                self.assert_order(todo[0], [self.shown(language, word) for word in (
+                    "Shared machines", "Applies to", "One machine…", "Own settings for the machine %s",
+                    "Freeze the machines", "Save and send")])
+                self.assert_order(todo[4], [self.shown(language, word) for word in (
+                    "Use the shared settings", "Save and send")])
+
+    def test_a_disk_image_is_made_of_a_computer_that_is_not_frozen(self) -> None:
+        # "Prepare a disk image…" refuses a frozen computer, and a prepared one that starts again before its disk is
+        # copied joins the company: all copies then share its place.
+        until = {"vi": "bước 1 đến bước 4", "en": "steps 1 to 4"}
+        again = {"vi": "đừng bật", "en": "do not start"}
+        for language, text in self.guides.items():
+            with self.subTest(language=language):
+                self.assert_order(section(text, 5), [until[language]] + [self.shown(language, word) for word in (
+                    "Make an enrolment file…", "Prepare a disk image…", "Prepare", "Shut down")] + [again[language]])
+
+    def test_a_source_that_is_off_has_a_row(self) -> None:
+        said = {"vi": "Nguồn cập nhật của CaramOS đang tắt", "en": "The CaramOS update source is turned off"}
+        texts = translations(OTA / "po/caramos-ota/vi.po")
+        self.assertEqual([said["vi"]], [own[:len(said["vi"])] for text, own in texts.items()
+                                        if text.startswith(said["en"])])
+        for language, text in self.guides.items():
+            with self.subTest(language=language):
+                self.assertRegex(text, rf"(?m)^\| {said[language]} \| .*\b1\b")
 
     def test_the_pictures_are_there(self) -> None:
         for language, text in self.guides.items():

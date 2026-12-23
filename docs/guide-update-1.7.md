@@ -12,7 +12,8 @@ Open the Menu, type `Update Center` and start **CaramOS Update Center**. Give it
 |---|---|
 | A new version and an **Update** button | Click **Update**. That is all. |
 | **CaramOS is up to date**, version 1.7 or later | You already have it. Sections 7 and 8 explain what happened to system files you had changed or deleted. |
-| **CaramOS is up to date**, but the version is 1.6 or older | Section 1 |
+| **CaramOS is up to date**, but the version is 1.6 or older | Section 1, or section 5 for a lab computer that forgets every change when it restarts |
+| The CaramOS update source is turned off | Click **Turn the CaramOS update source on**. If there is no such button, section 1 |
 | **Could not check for updates** | Section 2 |
 | Some software is locked to its current version | Section 3 |
 | The disk is almost full | Section 4 |
@@ -26,7 +27,9 @@ Part of the new version installs the next time the computer starts, before the l
 
 **What you see:** the Update Center says **CaramOS is up to date** and shows version 1.6 or older.
 
-The CaramOS update source is probably turned off, so the computer never hears about new versions. If the window has a button named **Turn the CaramOS update source on**, click it and you are done. If not, turn the source on by hand; it takes about two minutes:
+Is this a lab computer that forgets every change when it restarts? Go straight to section 5: anything you do here would be gone after the next restart.
+
+On any other computer, the CaramOS update source is probably turned off, so the computer never hears about new versions. If the window has a button named **Turn the CaramOS update source on**, click it and you are done. If not, turn the source on by hand; it takes about two minutes:
 
 1. Open the Menu, type `Software Sources` and start it. Enter your login password when asked.
 2. Click **PPAs** on the left.
@@ -64,11 +67,17 @@ The terminal prints five lines, starting with `Types: deb`, and the source is ba
 
 Please do not use the **Add** button in Software Sources for this. It creates a second source that differs from the one CaramOS ships. If both ever end up on the same computer they contradict each other, and nothing on it can update any more.
 
+If you have already used **Add**, this command removes the extra source and leaves the one from CaramOS alone:
+
+```
+sudo rm -f /etc/apt/sources.list.d/vietnamlinuxfamily-caram-os-noble.list
+```
+
 **CaramOS itself is locked to an old version.** If the network and the source are fine, see section 3.
 
 ## 3. Something is locked to its current version
 
-**What you see:** the Update Center names software that is locked to its current version. Some computers say nothing and simply never get a new version: there, the updater itself, `caramos-ota`, is locked.
+**What you see:** the Update Center names software that is locked to its current version. If the updater itself, `caramos-ota`, is locked, all you get is **Could not check for updates**, and nothing at all unless you open the window.
 
 Somebody once did this on purpose with the command `apt-mark hold`. If another person looks after the computer, ask them before you change it.
 
@@ -104,19 +113,36 @@ If the message mentions `/boot`, that is a separate part of the disk that the co
 
 ## 5. A lab with frozen system drives
 
-**What you see:** the Update Center says the system drive is frozen, so the computer does not update by itself. Or the update worked, and the old version was back after a restart.
+**What you see:** the Update Center says **CaramOS is up to date** although the version is 1.6 or older, or it says the system drive is frozen. Or the update worked, and the old version was back after a restart.
 
-A frozen computer returns to the same state at every start, which also throws away any update. Try one computer first:
+A frozen computer returns to the same state at every start, which also throws away any update. It does not look for new versions either, which is why it believes it is up to date. Try one computer first:
 
-1. Turn freezing off. With CaramOS Business, do it on the admin machine: **Shared machines**, then switch off **Freeze the machines**. If the lab freezes its drives some other way, undo it the way it was set up.
+1. Turn freezing off for that computer, in whatever way your lab turned it on. With CaramOS Business:
+   - Switch on the computer you want to update. On the admin machine, open the **Shared machines** page.
+   - Under **Applies to**, pick **One machine…** and then that computer. If you leave a department or the whole company there, the entire lab stops being frozen.
+   - Choose **Own settings for the machine …**, switch off **Freeze the machines** and click **Save and send**. Until you click it, nothing reaches the other computer.
+   - Give it about a minute.
 2. Restart that computer.
 3. Open **CaramOS Update Center** and click **Update**. When it has finished, restart again and wait for the login screen.
-4. Open the Update Center once more. It should say **CaramOS is up to date**, with version 1.7 or later.
-5. Turn freezing back on and restart.
+4. Log in once with the student account, so that the update can finish its part for that account. Then open the Update Center: it should say **CaramOS is up to date**, with version 1.7 or later.
+5. Turn freezing back on. With CaramOS Business, stay with the same computer on the **Shared machines** page, choose **Use the shared settings** and click **Save and send**. If the computer had settings of its own before you started, switch **Freeze the machines** back on instead. Wait a minute or two, then restart it.
 
-Use it for a few days, then do the others.
+Use it for a few days, then do the others. With CaramOS Business, you can unfreeze the whole room at once. Have all its computers running. Under **Applies to**, pick the place where freezing was turned on for the room, usually the lab's department, switch off **Freeze the machines** and click **Save and send**. Then do steps 2 to 4 on each computer. When all are updated, switch **Freeze the machines** back on in the same place, click **Save and send**, wait a minute or two and restart them.
 
-For a room full of identical computers a new disk image is quicker: update one computer as above, make an image of it and copy that to the rest. With CaramOS Business, open it on the computer you copy from and choose **Prepare a disk image…** before you make the image.
+### A room full of identical computers
+
+Copying the disk of one computer to the others is quicker. Follow steps 1 to 4 on that computer and leave it unfrozen, then make the image. Turn freezing on once the disk has been copied.
+
+CaramOS Business needs a little more before you copy, so that the admin machine can tell the computers apart:
+
+1. On the admin machine, open the **Add machines** page, click **Make an enrolment file…**, choose the lab's department and allow enough machines. Put the file on the computer you will copy. It is what lets the copies connect to the admin machine by themselves.
+2. On that computer, open CaramOS Business, choose **Prepare a disk image…**, select the enrolment file and click **Prepare**.
+3. Click **Shut down** right away, and do not start the computer again until its disk has been copied. A single start is enough for it to connect to the admin machine, and then all the copies share its place.
+4. Start the copies while the admin machine is running. Each one connects by itself and gets the lab's freeze setting back; one more restart and it is frozen.
+
+There is more about this behind **Read the guide** on the **Add machines** page (in Vietnamese, section 4).
+
+### Do not wait for the maintenance time
 
 The **Maintenance time** of CaramOS Business takes care of security updates and apps, but you cannot count on it to install a new CaramOS version. Turning freezing off is the sure way.
 
@@ -158,7 +184,7 @@ sudo find /etc -name '*.dpkg-dist'
 sudo ls -R /var/lib/caramos/set-aside
 ```
 
-If the second command says there is no such folder, nothing had to be put away. When the changed icons, pointers, fonts and themes take up more than 50 MB, only their names are kept, in `artwork.txt`. Computers first installed with 1.3.3 or older can have these files even if you never changed anything, because CaramOS came with a different edition of the icons and the font then.
+If the second command says there is no such folder, nothing had to be put away. When the changed icons, pointers, fonts and themes are larger than 50 MB even after compression, only their names are kept, in `artwork.txt`. Computers first installed with 1.3.3 or older can have these files even if you never changed anything, because CaramOS came with a different edition of the icons and the font then.
 
 ## 8. A file you had deleted from `/etc` is back
 

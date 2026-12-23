@@ -12,7 +12,8 @@ Mở Menu, gõ `Trung tâm cập nhật` rồi mở **Trung tâm cập nhật Ca
 |---|---|
 | Có bản mới và nút **Cập nhật** | Bấm **Cập nhật** là xong. |
 | **CaramOS đã được cập nhật**, bản 1.7 trở lên | Máy có bản mới rồi. Nếu bạn thắc mắc về những file mình từng tự sửa hay tự xóa, xem mục 7 và mục 8. |
-| **CaramOS đã được cập nhật**, nhưng vẫn là bản 1.6 hay cũ hơn | Xem mục 1. |
+| **CaramOS đã được cập nhật**, nhưng vẫn là bản 1.6 hay cũ hơn | Xem mục 1. Máy trong phòng máy mà cứ khởi động lại là mất hết thay đổi thì xem mục 5. |
+| Nguồn cập nhật của CaramOS đang tắt | Bấm **Bật lại nguồn cập nhật CaramOS**. Không có nút đó thì xem mục 1. |
 | **Chưa kiểm tra được bản cập nhật** | Xem mục 2. |
 | Phiên bản của một phần mềm đang bị khóa | Xem mục 3. |
 | Ổ đĩa sắp đầy | Xem mục 4. |
@@ -26,7 +27,9 @@ Một phần của bản mới cài ở lần bật máy tiếp theo, trước m
 
 **Bạn thấy:** Trung tâm cập nhật ghi **CaramOS đã được cập nhật**, nhưng số bản vẫn là 1.6 hay cũ hơn.
 
-Nhiều khả năng nguồn cập nhật của CaramOS đang tắt, nên máy không biết là đã có bản mới. Nếu trong cửa sổ có nút **Bật lại nguồn cập nhật CaramOS** thì bạn chỉ cần bấm nút đó. Không có nút thì bạn bật lại như sau, chừng hai phút là xong:
+Máy trong phòng máy mà cứ khởi động lại là mất hết thay đổi thì bạn sang thẳng mục 5. Làm theo mục này trên máy đó thì khởi động lại cũng mất.
+
+Với các máy khác, nhiều khả năng nguồn cập nhật của CaramOS đang tắt, nên máy không biết là đã có bản mới. Nếu trong cửa sổ có nút **Bật lại nguồn cập nhật CaramOS** thì bạn chỉ cần bấm nút đó. Không có nút thì bạn bật lại như sau, chừng hai phút là xong:
 
 1. Mở Menu, gõ `Nguồn Phần mềm` rồi mở chương trình đó. Máy hỏi mật khẩu thì bạn nhập mật khẩu vẫn dùng để đăng nhập.
 2. Bấm **PPA** ở cột bên trái.
@@ -64,11 +67,17 @@ Terminal in ra năm dòng, dòng đầu là `Types: deb`, tức là nguồn đã
 
 Bạn đừng thêm nguồn này bằng nút **Thêm** trong Nguồn Phần mềm. Nút đó tạo ra một nguồn khác với nguồn có sẵn của CaramOS. Sau này nếu máy có cả hai, hai nguồn sẽ xung khắc và máy không cập nhật được gì nữa.
 
+Lỡ bấm **Thêm** rồi thì bạn chạy thêm lệnh này để gỡ nguồn thừa. Nguồn có sẵn của CaramOS vẫn còn nguyên:
+
+```
+sudo rm -f /etc/apt/sources.list.d/vietnamlinuxfamily-caram-os-noble.list
+```
+
 **CaramOS bị khóa ở bản cũ.** Mạng và nguồn đều ổn thì bạn xem mục 3.
 
 ## 3. Có phần mềm bị khóa phiên bản
 
-**Bạn thấy:** Trung tâm cập nhật nói phiên bản của một phần mềm đang bị khóa. Cũng có máy không nói gì, chỉ là mãi không có bản mới. Đó là khi chính chương trình cập nhật `caramos-ota` bị khóa.
+**Bạn thấy:** Trung tâm cập nhật nói phiên bản của một phần mềm đang bị khóa. Khi chính chương trình cập nhật `caramos-ota` bị khóa, máy chỉ ghi **Chưa kiểm tra được bản cập nhật**, và nếu bạn không mở cửa sổ này thì không thấy gì cả.
 
 Khóa phiên bản là việc có người từng làm bằng lệnh `apt-mark hold`. Nếu máy do người khác quản lý, bạn hỏi người đó trước khi mở khóa.
 
@@ -104,19 +113,36 @@ Nếu cửa sổ nhắc tới `/boot` thì đó là một phần riêng của �
 
 ## 5. Phòng máy đóng băng ổ hệ thống
 
-**Bạn thấy:** Trung tâm cập nhật nói ổ hệ thống đang được đóng băng nên máy không tự cập nhật. Hoặc bạn đã cập nhật xong, nhưng khởi động lại thì máy quay về bản cũ.
+**Bạn thấy:** Trung tâm cập nhật ghi **CaramOS đã được cập nhật** mà vẫn là bản 1.6 hay cũ hơn, hoặc nói ổ hệ thống đang được đóng băng. Cũng có khi bạn đã cập nhật xong, nhưng khởi động lại thì máy quay về bản cũ.
 
-Đóng băng nghĩa là mỗi lần khởi động lại, máy trở về đúng như lúc bật đóng băng, nên bản mới cài vào cũng mất theo. Bạn làm thử trên một máy trước:
+Đóng băng nghĩa là mỗi lần khởi động lại, máy trở về đúng như lúc bật đóng băng, nên bản mới cài vào cũng mất theo. Máy đóng băng cũng không tự tìm bản mới, vì vậy mới ghi là đã cập nhật. Bạn làm thử trên một máy trước:
 
-1. Tắt đóng băng. Nếu phòng dùng CaramOS Doanh nghiệp, bạn mở máy quản lý, vào **Máy dùng chung** rồi tắt **Đóng băng máy**. Nếu phòng đóng băng bằng cách khác, bạn tắt theo đúng cách đã bật.
+1. Tắt đóng băng cho máy đó. Phòng đóng băng bằng cách nào thì bạn tắt theo cách đó. Nếu phòng dùng CaramOS Doanh nghiệp:
+   - Bật máy cần cập nhật lên. Trên máy quản lý, mở trang **Máy dùng chung**.
+   - Ở ô **Áp dụng cho**, chọn **Một máy…** rồi chọn đúng máy đó. Nếu để nguyên phòng ban hay cả công ty thì cả phòng sẽ hết đóng băng.
+   - Chọn **Riêng cho máy …**, tắt **Đóng băng máy** rồi bấm **Lưu và gửi**. Chưa bấm nút này thì máy kia chưa nhận được gì.
+   - Chờ chừng một phút.
 2. Khởi động lại máy đó.
 3. Mở **Trung tâm cập nhật CaramOS**, bấm **Cập nhật**, xong thì khởi động lại lần nữa và chờ tới màn hình đăng nhập.
-4. Mở lại Trung tâm cập nhật. Máy ghi **CaramOS đã được cập nhật** với bản 1.7 trở lên là được.
-5. Bật lại đóng băng rồi khởi động lại.
+4. Đăng nhập một lần bằng tài khoản học sinh, để máy làm nốt phần việc của tài khoản đó. Sau đó mở lại Trung tâm cập nhật: máy ghi **CaramOS đã được cập nhật** với bản 1.7 trở lên là được.
+5. Bật lại đóng băng. Với CaramOS Doanh nghiệp, bạn vẫn chọn máy đó ở trang **Máy dùng chung**, chọn lại **Dùng thiết lập chung** rồi bấm **Lưu và gửi**. Máy nào từ trước đã có thiết lập riêng thì bạn bật lại **Đóng băng máy** thay vì chọn thiết lập chung. Chờ một hai phút rồi khởi động lại máy.
 
-Dùng thử vài ngày thấy ổn thì bạn làm tiếp các máy còn lại.
+Dùng thử vài ngày thấy ổn thì bạn làm tiếp các máy còn lại. Với CaramOS Doanh nghiệp, bạn tắt được cả phòng một lượt: bật hết các máy lên, ở ô **Áp dụng cho** chọn nơi đã bật đóng băng cho phòng (thường là phòng ban của phòng máy), tắt **Đóng băng máy** rồi bấm **Lưu và gửi**. Sau đó bạn làm bước 2 đến bước 4 trên từng máy. Xong cả phòng thì bật lại **Đóng băng máy** ở đúng chỗ đó, bấm **Lưu và gửi**, chờ một hai phút rồi khởi động lại các máy.
 
-Phòng có nhiều máy giống nhau thì tạo ảnh đĩa mới sẽ nhanh hơn: bạn cập nhật một máy mẫu theo các bước trên, tạo ảnh đĩa từ máy đó rồi chép sang các máy khác. Nếu dùng CaramOS Doanh nghiệp, bạn mở chương trình đó trên máy mẫu và chọn **Chuẩn bị tạo ảnh đĩa…** trước khi tạo ảnh.
+### Phòng có nhiều máy giống nhau
+
+Chép ổ đĩa của một máy mẫu sang các máy khác sẽ nhanh hơn. Bạn làm bước 1 đến bước 4 trên máy mẫu và để nguyên như vậy, chưa bật lại đóng băng, rồi mới tạo ảnh đĩa. Chép xong thì bạn bật đóng băng trên các máy.
+
+Phòng dùng CaramOS Doanh nghiệp thì trước khi chép cần thêm mấy việc, để máy quản lý nhận ra từng máy:
+
+1. Trên máy quản lý, mở trang **Thêm máy**, bấm **Tạo tệp ghép máy…** rồi chọn đúng phòng ban của phòng máy và đủ số máy. Chép tệp này sang máy mẫu. Có nó thì các máy được chép mới tự ghép với máy quản lý.
+2. Trên máy mẫu, mở CaramOS Doanh nghiệp, chọn **Chuẩn bị tạo ảnh đĩa…**, chọn tệp ghép máy rồi bấm **Chuẩn bị**.
+3. Bấm **Tắt máy** ngay, và đừng bật lại máy mẫu trước khi chép xong ổ đĩa. Chỉ cần bật lên một lần là nó tự ghép với máy quản lý, rồi mọi máy được chép sẽ dùng chung chỗ của nó.
+4. Chép xong thì bật từng máy, trong lúc máy quản lý đang chạy. Máy tự ghép với máy quản lý và nhận lại thiết lập đóng băng của phòng. Bạn khởi động lại thêm một lần là máy đóng băng.
+
+Muốn đọc kỹ hơn, bạn bấm **Xem hướng dẫn** ở trang **Thêm máy** và tìm phần "Phòng máy: nhân ổ đĩa cho nhiều máy".
+
+### Đừng chờ giờ bảo trì
 
 **Giờ bảo trì** của CaramOS Doanh nghiệp lo các bản vá bảo mật và ứng dụng, chưa chắc cài được bản CaramOS mới. Lần này bạn tắt đóng băng để cập nhật thì chắc hơn.
 
@@ -158,7 +184,7 @@ sudo find /etc -name '*.dpkg-dist'
 sudo ls -R /var/lib/caramos/set-aside
 ```
 
-Lệnh thứ hai báo không có thư mục đó nghĩa là máy bạn không có gì phải cất. Riêng biểu tượng, con trỏ, font chữ và giao diện, nếu những file đã sửa nặng hơn 50 MB thì máy chỉ ghi lại tên từng file trong `artwork.txt`, không cất file nữa. Máy cài từ bản 1.3.3 trở về trước có thể có những file này dù bạn chưa sửa gì, vì hồi đó CaramOS dùng một bản khác của bộ biểu tượng và font chữ.
+Lệnh thứ hai báo không có thư mục đó nghĩa là máy bạn không có gì phải cất. Riêng biểu tượng, con trỏ, font chữ và giao diện, nếu những file đã sửa nén lại vẫn nặng hơn 50 MB thì máy chỉ ghi lại tên từng file trong `artwork.txt`, không cất file nữa. Máy cài từ bản 1.3.3 trở về trước có thể có những file này dù bạn chưa sửa gì, vì hồi đó CaramOS dùng một bản khác của bộ biểu tượng và font chữ.
 
 ## 8. File bạn đã xóa trong `/etc` lại xuất hiện
 

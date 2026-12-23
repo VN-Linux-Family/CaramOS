@@ -66,7 +66,7 @@ Trước khi đăng:
 - **Trang hướng dẫn phải mở được trước.** Trang nằm ở repo của landing. Địa chỉ trên là đề xuất. Landing chọn địa chỉ khác thì sửa ở cả bảng và khối JSON. Máy chỉ nhận link `https` thuộc `vietnamlinuxfamily.net`, link khác thì máy bỏ qua cả thông báo.
 - **Một link cho cả hai thứ tiếng.** Thông báo chỉ có một địa chỉ, nên đầu trang hướng dẫn phải có nút đổi sang tiếng Anh dễ thấy.
 - **Bốn hình** trong `docs/images/huong-dan-cap-nhat-1.7/` đi cùng hai trang.
-- **Nên đặt ngày kết thúc,** chẳng hạn bốn tuần sau khi đăng. Máy nhớ thông báo đã xem trong thư mục cá nhân. Máy đóng băng ổ hệ thống và USB chạy thử quên mất điều đó khi tắt, nên lần nào bật lên cũng hiện lại. Các bản 1.x đang dùng không sửa được chỗ này.
+- **Đặt ngày kết thúc: bốn tuần sau khi đăng.** Khối JSON để trống vì chưa biết ngày đăng. Máy nhớ thông báo đã xem trong thư mục cá nhân. Máy đóng băng ổ hệ thống và USB chạy thử quên mất điều đó khi tắt, nên lần nào bật lên cũng hiện lại. Các bản 1.x đang dùng không sửa được chỗ này.
 
 Ai sẽ thấy thông báo:
 
@@ -89,10 +89,11 @@ Mã nằm trong ngoặc, ở một trong hai dòng:
 - `Next version: 1.7.0.2 waits (rollout)`: chính bản caramos-ota mới đang chờ;
 - `Last automatic try: … skipped (disk), CaramOS 1.7.0.2`: lần tự cập nhật gần nhất đang chờ.
 
-Hai trường hợp không có mã:
+Ba trường hợp không có mã:
 
 - **`Last automatic try: … failed` là lỗi, không phải chờ.** Đừng dùng các câu dưới đây. Nhờ người dùng bấm **Nhờ giúp đỡ** trong Trung tâm cập nhật để có nhật ký, rồi chuyển cho người làm caramos-ota.
-- **Máy ở 1.6.0 hay cũ hơn mà không thấy dòng nào nhắc tới bản mới.** Các bản đó chưa có mã cho nguồn bị tắt hay gói bị khóa. Hướng dẫn người dùng xem mục 1, rồi mục 3.
+- **Không có dòng nào nhắc tới bản mới.** Máy ở 1.6.0 hay cũ hơn chưa có mã cho nguồn bị tắt hay gói bị khóa. Máy ở 1.7.0 trở lên cũng không báo mã khi `caramos-ota` bị khóa, hoặc khi nguồn tắt từ lúc máy chưa biết có bản mới. Hướng dẫn người dùng xem mục 1, rồi mục 3.
+- **Máy đóng băng ổ hệ thống.** Máy không tự tìm bản mới nên thường không có mã, và Trung tâm cập nhật vẫn ghi "CaramOS đã được cập nhật". Hỏi xem có phải phòng máy, khởi động lại là mất hết thay đổi không. Đúng vậy thì dùng câu trả lời của `overlayroot`, đừng chỉ sang mục 1.
 
 Phần sau dấu `>` là để gửi cho người dùng. Câu tiếng Anh dành cho người dùng bản tiếng Anh.
 

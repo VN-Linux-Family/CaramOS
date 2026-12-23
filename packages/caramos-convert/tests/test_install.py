@@ -4,11 +4,13 @@ against the real apt and dpkg."""
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -22,7 +24,7 @@ from aptrepo import LOTUS, PPA, UBUNTU, Machine, workshop
 from computer import (ACCOUNT, BRINGS, COMMON, FILES, INSTALLED, LEDGER, LOTUS_KEY, NAMES, OTA, PARTS, PERSONS, PPA_KEY,
                       PPA_SOURCE, RELEASE, REMOVED, Computer)
 from fakepkg import make_deb
-from harness import PATH, require_tools
+from harness import PATH, UNDER_FAKEROOT, require_tools
 
 from caramos_convert import accounts, cut, install, journal, locks, view
 from caramos_convert.mint_upgrade import MintUpgrade
@@ -826,12 +828,14 @@ class RealCase(unittest.TestCase):
 
     @classmethod
     def programs(cls) -> None:
-        """dpkg asks for root. On some computers a process may open a million files, and fakeroot looks at each."""
+        """dpkg asks for root. On some computers a process may open a million files, and fakeroot looks at each. The tests
+        read what dpkg says up to the end, so that call waits for everything dpkg has started (harness.UNDER_FAKEROOT)."""
         folder = cls.tmp / "bin"
         folder.mkdir()
-        for name, options in (("apt-get", ""), ("dpkg", "--force-not-root --force-script-chrootless --path-include='*'")):
+        for name, how, options in (("apt-get", "exec fakeroot", ""),
+                                   ("dpkg", UNDER_FAKEROOT, "--force-not-root --force-script-chrootless --path-include='*'")):
             program = folder / name
-            program.write_text(f'#!/bin/sh\nulimit -n 1024\nexec fakeroot /usr/bin/{name} {options} "$@"\n', encoding="utf-8")
+            program.write_text(f'#!/bin/sh\nulimit -n 1024\n{how} /usr/bin/{name} {options} "$@"\n', encoding="utf-8")
             program.chmod(0o755)
         cls.enterClassContext(unittest.mock.patch.dict(os.environ, {"PATH": f"{folder}:{PATH}", "TMPDIR": str(cls.tmp)}))
 
@@ -1025,6 +1029,28 @@ class RealLeftOutTests(RealCase):
         self.assertEqual(lines, [f"{name} is left out: {why}" for name, why in made.left_out.items()])
         self.assertNotIn("\n", "".join(lines))
         self.assertFalse({*by_name(), "caramos-desktop-cinnamon"} & self.automatic())
+
+
+class RealHookTests(RealCase):
+    def test_a_hook_that_outlives_dpkg_is_waited_for(self) -> None:
+        """Every RealCase calls dpkg itself and reads what it says. A status-logger of the computer that runs the tests,
+        such as needrestart's on GitHub's runners, goes on after dpkg; what it starts after fakeroot has ended its server
+        waits for ever, and with it the test (test_whole.HostHookTests). Here is a hook that is always late."""
+        late = self.tmp / "late"
+        (self.tmp / ".dpkg.cfg").write_text(
+            "status-logger=exec python3 -c 'import sys, time, os; sys.stdin.buffer.read(); time.sleep(1); "
+            f'os.execv("/bin/sh", ["sh", "-c", "touch {late}"])\'\n', encoding="utf-8")
+        # A session of its own: whoever is left over goes with it.
+        with subprocess.Popen(["dpkg", f"--root={self.root}", "--configure", "-a"], stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE, env={**os.environ, "HOME": str(self.tmp)}, start_new_session=True) as dpkg:
+            try:
+                said = dpkg.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                self.fail("the call does not end")
+            finally:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(dpkg.pid, signal.SIGKILL)
+        self.assertEqual((dpkg.returncode, late.exists()), (0, True), said)
 
 
 class RealPersonsProgramTests(RealCase):

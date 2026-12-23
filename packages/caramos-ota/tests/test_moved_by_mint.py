@@ -160,8 +160,12 @@ class CommandTests(unittest.TestCase):
 
     def test_the_units_do_nothing_and_do_not_fail(self) -> None:
         for argv in (["--auto-upgrade"], ["--boot-update"]):
-            with self.subTest(argv):
+            with self.subTest(argv), tempfile.TemporaryDirectory() as folder, \
+                    mock.patch.object(auto_update, "BOOT_FLAG", Path(folder, "boot-update-pending")) as flag:
+                # Left from before Mint's tool: with it the unit of the start would run at every start, for nothing.
+                flag.write_text("{}", encoding="utf-8")
                 self.assertEqual(EXIT_OK, self.run_cli(*argv)[0])
+                self.assertFalse(flag.exists())
                 self.assertEqual("went on", self.run_cli(*argv, moved=False)[0])
 
     def test_the_runner_refuses(self) -> None:

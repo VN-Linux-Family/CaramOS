@@ -903,6 +903,8 @@ def main(argv: list[str] | None = None) -> int:
         log_info(f"Starting {TOOL_NAME} {TOOL_VERSION} action={action}")
         if moved_by_mint():
             log_info("Linux Mint's own tool moved this computer to Mint 27, or began to: CaramOS does not update here")
+            # Left from before: with it the unit of the start would run at every start, for nothing.
+            auto_update.clear_boot_flag()
             return EXIT_OK
         try:
             return auto_update.boot_run() if action == "boot_update" else auto_update.run()

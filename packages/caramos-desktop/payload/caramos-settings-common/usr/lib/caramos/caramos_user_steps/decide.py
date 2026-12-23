@@ -1,8 +1,12 @@
 """What the runner does with this account at this login (design 4.3): the first rule that fits.
 
-1. Listed with its name as `converted`, and the stamp's `accounts` line lacks this accounts.json's id: `convert`,
+0. The conversion of this computer is not finished, or the computer was not restarted since: `wait`. Maybe only half of
+   the packages are there, and an account that is converted now would be reset under the old desktop.
+1. Listed with its name as `converted`, and no `accounts` line of the stamp has this accounts.json's id: `convert`,
    whatever else the stamp says (a /home kept from an earlier CaramOS, or a conversion that was cut). Never a
    comparison of times: a clock that runs behind would convert the account, and reset its settings, at every login.
+   The stamp keeps every id: a /home that two systems share is converted once for each of them, not at every change
+   from one to the other.
 2. A stamp line for this desktop: `run` from it.
 3. The system cannot tell yet who is who (packages there, handover not finished), or accounts.json is broken: `wait`.
    Guessing would restart old accounts at step 0.
@@ -48,11 +52,14 @@ def decide(
     home_older: bool,
     accounts: Accounts | AccountsError | None,
     ready: bool,
+    converting: bool,
 ) -> Decision:
     """`accounts` is what read_accounts gave: the file, None without one, or the AccountsError it raised."""
+    if converting:
+        return Decision(WAIT, 0, "waiting: the conversion is not finished, or the computer was not restarted yet")
     valid = accounts if isinstance(accounts, Accounts) else None
     entry = valid.entry(account.uid, account.user) if valid is not None else None
-    if valid is not None and entry is not None and entry.mode == "converted" and stamp.accounts != valid.id:
+    if valid is not None and entry is not None and entry.mode == "converted" and valid.id not in stamp.accounts:
         return Decision(CONVERT, 0, "listed as converted")
     line = stamp.desktops.get(account.desktop)
     if line is not None:
@@ -67,7 +74,7 @@ def decide(
     if home_older:
         if valid is None:
             return Decision(RUN, 0, "old home, no accounts.json")
-        if valid.system == "converted" and stamp.accounts != valid.id:
+        if valid.system == "converted" and valid.id not in stamp.accounts:
             return Decision(CONVERT, 0, "old home on a converted system")
         return Decision(RUN, valid.baseline.get(account.desktop, 0), f"old home on a {valid.system} system")
     return Decision(STAMP, latest, "new account")

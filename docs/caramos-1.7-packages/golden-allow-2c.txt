@@ -272,6 +272,7 @@ files:/usr/share/caramos/.gitkeep  # 16: empty
 # 17. New in 1.7: what the packages bring for machines in use and for their own work.
 stamp:*:~/.local/state/caramos/user-steps  # 17: new: which user steps an account has had
 files:/etc/X11/Xsession.d/97caramos-user-steps  # 17: starts the user steps at login
+files:/etc/X11/Xsession.d/98caramos-input-method  # 17: the input method of an account converted from Linux Mint
 files:/usr/lib/caramos/caramos_user_steps  # 17: the runner of the user steps
 files:/usr/lib/caramos/caramos_user_steps/*  # 17: the runner of the user steps
 files:/usr/lib/caramos/user-steps  # 17: the runner of the user steps

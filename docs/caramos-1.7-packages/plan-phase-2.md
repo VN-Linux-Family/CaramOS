@@ -10,7 +10,7 @@
 - **2d, nội dung gói Cinnamon và Xfce** (đã viết đầy đủ, `plan-phase-2d.md`, 12 việc): bản vá Cinnamon dạng file vá, applet, mặc định từng desktop.
 - **2e, ISO dựng từ gói và ký giai đoạn 2:** script dựng ISO mới, so golden với ISO kiểu cũ, chạy đủ cổng GĐ2 trên VM.
 
-Không việc nào ở giai đoạn 2 tới máy người dùng: bản thử caramos-ota chỉ lên PPA thử, bản thử `caramos-desktop` lên PPA chính nhưng chưa máy nào có gói này, và ISO mới chỉ ra ở 1.7.0. Giai đoạn 2 chỉ ký sau khi merge vào nhánh một `main` có caramos-ota 1.6.0 (anh quyết 21/12).
+Không việc nào ở giai đoạn 2 tới máy người dùng: bản thử caramos-ota và `caramos-desktop` chỉ lên PPA thử (`caramos-desktop` từ 23/12; trước đó nó lên PPA chính, khi chưa máy nào có gói này), và ISO mới chỉ ra ở 1.7.0. Giai đoạn 2 chỉ ký sau khi merge vào nhánh một `main` có caramos-ota 1.6.0 (anh quyết 21/12).
 
 Các việc cần anh quyết nằm ở cuối từng kế hoạch con (2b, 2c, 2d), kèm phương án tôi đã chọn sẵn để không ai phải chờ. Việc nêu ở đây trước kia không còn: biểu tượng "Trình quản lý phần mềm" của Mint đã không có trên màn hình nền của tài khoản mới từ ISO 1.5.4 (kiểm ngày 22/12).
 
@@ -41,7 +41,7 @@ Phase 2 holds ten design items (section 6) and about a hundred test cases of the
 
 - No phase-2 change reaches a 1.x user machine. The only ways something could: a caramos-ota or a rebuilt package on the main PPA, or a change on `main`.
   - caramos-ota test builds go only to `ppa:vietnamlinuxfamily/caram-os-test` (`make -C packages/caramos-ota upload-test N=<n>`, PR #277; created 21/12); `make upload` refuses any `~` (PR #275); TC-PKG-13 keeps both in CI.
-  - `caramos-desktop` test builds go to the main PPA until 1.7.0: no machine has a caramos-desktop package, and `upload-test` refuses once a released one is there. From `plan-phase-2e.md` Task 5 on they go to the test PPA too.
+  - `caramos-desktop` test builds go only to `ppa:vietnamlinuxfamily/caram-os-test` too (`make -C packages/caramos-desktop upload-test N=<n>`, `plan-phase-2e.md` Task 5, 23/12), after the same check that the test PPA exists; TC-PKG-08 and TC-PKG-13. Until then they went to the main PPA (owner, 20/12, when there was no test PPA), which was safe because no machine has a caramos-desktop package.
   - No rebuilt third-party package is uploaded in phase 2.
   - PRs go into `caramos-1.7-packages`. The only PRs into `main` are scheduled workflows that change nothing on machines (2a Task 11, 2c's ID-08 workflow), as design 6 item 10 requires for schedules.
 - Every build from the branch is a test build (`<base>~test<N>-0caramos1`, never committed, design 4.8); from 2a Task 2 on, the tools do this by themselves.

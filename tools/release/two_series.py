@@ -29,6 +29,13 @@ def of_changelog(text: str | None) -> ppa.Series:
     return ppa.BY_UBUNTU.get(match["name"], ppa.OLDEST) if match else ppa.OLDEST
 
 
+def of_folder(changelog: str | None, makefile: str | None) -> ppa.Series:
+    """The series that a package is built for without a word: its changelog says it, or its Makefile where it has no
+    debian/ in git."""
+
+    return ppa._list_tool.own_series(makefile or "") if changelog is None else of_changelog(changelog)
+
+
 def named(name: str) -> ppa.Series:
     if name not in ppa.BY_UBUNTU:
         raise ValueError(f"CaramOS is not built for {name!r}, only for {', '.join(ppa.BY_UBUNTU)}")

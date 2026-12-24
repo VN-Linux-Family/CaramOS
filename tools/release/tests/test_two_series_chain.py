@@ -7,17 +7,17 @@ import json
 import unittest
 
 import ppa
+import release
 
 from tests.test_release import PLUGIN, Case, setUpModule, tearDownModule  # noqa: F401
-from tests.test_two_series import SERIES_MK
+from tests.test_two_series import FCITX5_FOR_BOTH, LOTUS_MAKEFILE, RESOLUTE, SERIES_MK
 from tests.test_upload import LIST, change, changelog, control
 
 SOURCES = ("caramos-ky-so", "caramos-artwork")
 MAKEFILE = """\
+PACKAGE := {source}
 include ../series.mk
 VERSION := $(shell dpkg-parsechangelog -S Version)$(SERIES_SUFFIX)
-print-version:
-\t@echo {source} $(VERSION)
 """
 
 
@@ -47,6 +47,32 @@ class OnTheTestPpa(Resolute):
                                         for _, source, _ in self.sent})
         self.assertEqual(self.upload_test("--series", "resolute")[0], 0)
         self.assertEqual(len(self.sent), 4, "a second run has nothing left to send")
+
+    def test_the_packages_without_a_debian_folder(self) -> None:
+        """No index of resolute has their names before the first chain. Lotus is made for resolute alone."""
+
+        self.launchpad.binaries.update({"fcitx5": ppa._list_tool.BINARIES["fcitx5"],
+                                        "fcitx5-lotus": ("fcitx5-lotus",)})
+        self.two_series({"packages/fcitx5/Makefile": FCITX5_FOR_BOTH,
+                         "packages/fcitx5-lotus/Makefile": LOTUS_MAKEFILE})
+        code, out = self.upload_test("--series", "resolute")
+        self.assertEqual(code, 0, out)
+        self.assertEqual([("caramos-ky-so", "0.1.1+26.04.1"), ("fcitx5", "5.1.7-1build3+caramos2+26.04.1"),
+                          ("fcitx5-lotus", "7.1.2-1+26.04.1"), ("caramos-artwork", "0.1+26.04.1")],
+                         [(source, version) for _, source, version in self.sent][:4])
+        self.sent.clear()
+        code, out = self.upload_test(n="5")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("fcitx5-lotus", self.sources())
+        self.assertIn("left out: fcitx5-lotus is built for resolute only, not for noble", out)
+
+    def test_the_names_come_from_its_own_index(self) -> None:
+        now = release.OnPpa(ppa.TEST, self.launchpad, RESOLUTE)
+        self.assertEqual({"unrelated": "unrelated"}, now.sources())   # noble's has had packages for years
+        for archive, source in ((ppa.MAIN, "fcitx5"), (ppa.TEST, "caramos-ky-so")):
+            self.launchpad.put(archive, source, "1+26.04.1", series="resolute")
+        self.assertEqual({"unrelated", "caramos-ky-so", *self.launchpad.binaries["fcitx5"]},
+                         set(release.OnPpa(ppa.TEST, self.launchpad, RESOLUTE).sources()))
 
     def test_never_on_the_main_ppa(self) -> None:
         code, out = self.upload("--series", "resolute")

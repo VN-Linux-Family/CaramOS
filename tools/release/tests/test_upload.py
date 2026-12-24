@@ -1710,6 +1710,18 @@ class Mark(unittest.TestCase):
         for text in ("  * The tray.\n    - more\n", "  * The tray.\n    - more", "  * The tray.\n    - more\n\n"):
             self.assertEqual(self.marked("changelog-entry.txt", text), "  * The tray.\n    - more\n" + line)
 
+    def test_a_source_of_its_own_for_another_series(self):
+        for noble in ("debian/changelog", "changelog-entry.txt"):
+            with self.subTest(noble), tempfile.TemporaryDirectory() as folder:
+                there = Path(folder) / "packages/x" / noble
+                own = Path(folder) / "packages/x/series/resolute/changelog-entry.txt"
+                for path in (there, own):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(BULLETS, encoding="utf-8")
+                upload.mark(Path(folder), "x", self.SHA, ppa.BY_UBUNTU["resolute"])
+                self.assertEqual((BULLETS, True), (there.read_text(encoding="utf-8"),
+                                                   self.SHA in own.read_text(encoding="utf-8")))
+
     def test_a_second_mark_is_refused(self):
         # ppa.py refuses a .changes with two such lines, so nobody could say what was tested.
         old = f"  * Commit: {'a' * 40}\n"

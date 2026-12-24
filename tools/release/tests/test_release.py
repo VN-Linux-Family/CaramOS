@@ -66,7 +66,8 @@ class Launchpad(base.Launchpad):
         def offered() -> None:
             if entry["build"] == "Successfully built":
                 for older in self.entries[(archive, source)][1:]:
-                    older.update(status="Superseded", offered=False)
+                    if older["series"] == series:   # Launchpad keeps the newest of each series
+                        older.update(status="Superseded", offered=False)
                 entry.update(offered=True, lacks=self.binaries[source][-1] if course == "one binary late" else None)
 
         self.after(3, appear)

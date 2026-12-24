@@ -9,7 +9,7 @@ FOLDER is the package's folder below packages/ (`caramos-ota`, `veyon/4.11`). Ex
 the site did not confirm the 5% row of a handover release (also when it does not answer); 2: no answer from Launchpad or
 GitHub, or the program broke; 130: Ctrl-C. The main PPA always asks to type the version, after the checks and before
 anything is built. --series is the Ubuntu series of the computers it is for (two_series.py: which versions go to
-which), that of the folder's changelog unless it is given.
+which), the folder's own unless it is given: that of its changelog, or of `SERIES ?=` in its Makefile.
 
 What is sent is HEAD, exported with `git archive` into a new folder below ~/.cache/caramos-release/ (Docker cannot see
 every /tmp), which is removed at the end. In that copy only, a test build of the two stamped packages gets its number
@@ -28,7 +28,8 @@ refused for every other upload. The checks, T: test PPA, M: main PPA (the table 
            ~test); a stamped T is ~test<N> of this run, N from 1 without a leading zero; the first changelog entry is
            not UNRELEASED
    2  T M  the version is higher than every version of this source that this PPA has had for the series, whatever its
-           status, and is none that it has had for another
+           status, and is none that it has had for another. A warning when noble's number of a package is above
+           resolute's: a computer that is upgraded would keep noble's build
    3  T M  HEAD is on GitHub: T on caramos-1.7-packages or main; M what the release's tag points to
    4  T M  every required check run on HEAD ended with success (the last run of a name counts); T: also every
            path-filtered one that ever ran on it. The runs of a pull request do not count: they checked its merge
@@ -417,12 +418,13 @@ def _untar(archive: Path, into: Path) -> None:
 
 def read_job(top: Path, folder: str, ppa_name: str, n: str | None, *, series: str | None = None,
              launchpad: ppa.Fetch = ppa.fetch) -> Job:
-    """The upload of packages/<folder> at HEAD, never the working tree, for the computers of `series` (that of its
-    changelog when none is named). Refused when it cannot be read.
+    """The upload of packages/<folder> at HEAD, never the working tree, for the computers of `series` (its own when none
+    is named, see two_series.of_folder). Refused when it cannot be read.
 
     A folder without debian/changelog (fcitx5, opensc, veyon) says its source and version with `make print-version`
-    (run in an export of the folder); its binaries are those the main PPA's index names for that source. An empty `n`
-    is none: a Makefile hands over --n '$(N)' whether N is set or not."""
+    (run in an export of the folder and of packages/*.mk); its binaries are those the main PPA's index names for that
+    source, or those of BINARIES (ppa-packages.py) where no index has it yet. An empty `n` is none: a Makefile hands
+    over --n '$(N)' whether N is set or not."""
 
     top = Path(top)
     n = n or None  # `make upload-test` without N hands on --n ''
@@ -438,8 +440,11 @@ def read_job(top: Path, folder: str, ppa_name: str, n: str | None, *, series: st
         raise Refused(f"packages/{folder} is a submodule: it is released from its own repository")
     base = f"packages/{folder}"
     changelog = _git_show(top, commit, f"{base}/debian/changelog")
-    ours = two_series.of_changelog(changelog)
+    makefile = _git_show(top, commit, f"{base}/Makefile")
+    ours = two_series.of_folder(changelog, makefile)
     target = two_series.named(series) if series else ours
+    if target != ours and ppa.is_first(target):
+        raise Refused(f"{base} is made for {ours.ubuntu}, not for {target.ubuntu}")
 
     def made() -> ppa._list_tool.Folder:
         with tempfile.TemporaryDirectory(prefix="caramos-upload-folder-") as tree:
@@ -462,13 +467,13 @@ def read_job(top: Path, folder: str, ppa_name: str, n: str | None, *, series: st
         if target != ours:
             version = version + target.version_suffix if folder in STAMPED else made().version
     else:
-        if _git_show(top, commit, f"{base}/Makefile") is None:
+        if makefile is None:
             raise Refused(f"{base} has neither debian/changelog nor a Makefile at HEAD")
         source, version = made()[1:3]
-        # A newer series has none of them on the main PPA before the first release for it.
-        binaries = next((names for archive in ((ppa.MAIN, ppa.TEST) if target != ppa.OLDEST else (ppa.MAIN,)) if (
+        archives = (ppa.MAIN, ppa.TEST) if ppa.may_have_nothing_yet(target) else (ppa.MAIN,)
+        binaries = next((names for archive in archives if (
             names := frozenset(name for name, (_, of) in ppa.index(archive, launchpad, target).items()
-                               if of == source))), frozenset())
+                               if of == source))), frozenset(ppa._list_tool.BINARIES.get(source, ())))
     if source in ppa._list_tool.NOT_ON_THE_PPA:
         raise Refused(f"{source} is never on a PPA: it is given to people as a file")
     if folder in STAMPED and ppa_name == ppa.TEST and n is not None and N_RE.fullmatch(n):
@@ -706,6 +711,26 @@ class _Checks:
             listed = ", ".join(f"{entry.version} ({entry.status})" for entry in higher)
             self.refuse(2, f"{job.source} {job.version} is not higher than what {self.where} has had: {listed}. "
                            "Launchpad never takes a number twice, also after a deletion")
+
+    def warn_of_a_lower_one(self) -> None:
+        """apt compares nothing but the numbers: a computer that goes from one series to the next keeps the older one's
+        build of a package while that has the higher number. caramos-ota and caramos-desktop are 1.x and 2.x."""
+
+        job = self.job
+        if self.stamped:
+            return
+        numbers = {job.series.ubuntu: job.version}
+        for entry in self.entries(job.ppa, job.source):
+            if entry.status in ppa.LIVE and entry.series in ppa.BY_UBUNTU and (
+                    entry.series not in numbers or ppa.compare_versions(entry.version, numbers[entry.series]) > 0):
+                numbers[entry.series] = entry.version
+        there = [name for name in ppa.BY_UBUNTU if name in numbers]   # from the oldest to the newest
+        for older, newer in zip(there, there[1:]):
+            if ppa.compare_versions(numbers[older], numbers[newer]) > 0:
+                self.warnings.append(
+                    f"check 2: {job.source} {numbers[older]} for {older} is higher than {numbers[newer]} for {newer} on "
+                    f"{self.where}: a computer that goes from {older} to {newer} keeps the build for {older}. Send this "
+                    f"package for {newer} with a higher number, too")
 
     def already(self) -> tuple[str | None, str | None]:
         """Check 10: (the "already there" text, a refusal text)."""
@@ -1145,6 +1170,7 @@ class _Checks:
         if refusal:
             self.refuse(10, refusal)
         self.check_higher()
+        self.warn_of_a_lower_one()
         self.check_on_github()
         self.check_runs()
         self.check_commands()
@@ -1201,20 +1227,22 @@ def _step(world: World, command: list[str], cwd: Path, what: str) -> None:
         raise Refused(f"{what} failed: {command[0]} ended with exit code {code}")
 
 
-def mark(tree: Path, folder: str, sha: str) -> None:
+def mark(tree: Path, folder: str, sha: str, series: ppa.Series = ppa.OLDEST) -> None:
     """Say in the exported copy which commit a test build is made from: `  * Commit: <sha>` after the last bullet of the
-    newest entry of debian/changelog, or at the end of changelog-entry.txt (fcitx5, opensc, veyon: no debian/)."""
+    newest entry of debian/changelog, or at the end of changelog-entry.txt (fcitx5, opensc, veyon: no debian/). A
+    package that is made of another source for `series` has its entry in series/<name>/changelog-entry.txt."""
 
     base = Path(tree) / "packages" / folder
     path, line = base / "debian/changelog", f"  * Commit: {sha}"
-    if path.is_file():
+    own = base / f"series/{series.ubuntu}/changelog-entry.txt"
+    if path.is_file() and not own.is_file():
         lines = path.read_text(encoding="utf-8").split("\n")
         end = next((number for number, text in enumerate(lines) if text.startswith(" -- ")), None)
         if end is None:
             raise Refused(f"packages/{folder}/debian/changelog: its first entry has no ' -- ' line")
         entry, rest = lines[:end], [""] + lines[end:]
     else:
-        path, rest = base / "changelog-entry.txt", [""]
+        path, rest = own if own.is_file() else base / "changelog-entry.txt", [""]
         if not path.is_file():
             raise Refused(f"packages/{folder} has neither debian/changelog nor changelog-entry.txt: nowhere to say "
                           "which commit was built")
@@ -1276,7 +1304,7 @@ def build(job: Job, world: World, work: Path, *, key: str | None) -> Path:
             _step(world, ["python3", "-I", "-B", str(tree / "tools/build/stamp_test_build.py"), "--tree", str(tree),
                           "--n", str(job.n), *([] if job.own else ["--series", job.series.ubuntu])], tree,
                   "the stamp of the test number")
-        mark(tree, job.folder, job.commit)
+        mark(tree, job.folder, job.commit, job.series)
     packages = tree / "packages"
     _step(world, ["make", "--no-print-directory", "-C", str(packages / job.folder), "source",
                   *([] if job.own else ppa._list_tool.make_arguments(job.series))], tree,
@@ -1349,7 +1377,7 @@ def _still_free(job: Job, world: World) -> None:
 
 def _look_command(job: Job) -> str:
     return (f"python3 -I tools/release/ppa.py {'main' if job.ppa == ppa.MAIN else 'test'} "
-            f"{job.source} {job.version}{'' if job.series == ppa.OLDEST else ' ' + job.series.ubuntu}")
+            f"{job.source} {job.version}{'' if ppa.is_first(job.series) else ' ' + job.series.ubuntu}")
 
 
 def program_as_committed(world: World, *, sends: bool) -> None:

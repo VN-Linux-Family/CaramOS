@@ -14,7 +14,8 @@ from pathlib import Path
 import ppa
 import two_series
 import upload
-from tests.test_upload import LIST, TOP, Case, Sending, change, changelog, setUpModule, tearDownModule  # noqa: F401
+from tests.test_upload import (LIST, OTA_LIB, STAMP_FILES, TOP, Case, Sending, change, changelog,  # noqa: F401
+                               setUpModule, tearDownModule, with_the_stamp)
 
 README = Path(__file__).resolve().parents[1] / "README.md"
 RESOLUTE = ppa.BY_UBUNTU["resolute"]
@@ -23,11 +24,25 @@ MAKEFILE = """\
 PACKAGE := caramos-ky-so
 include ../series.mk
 VERSION := $(shell dpkg-parsechangelog -S Version)$(SERIES_SUFFIX)
-
+"""
+SERIES_MK = """\
+SERIES ?= noble
+SERIES_SUFFIX := $(if $(filter resolute,$(SERIES)),+26.04.1)
+.PHONY: print-version
 print-version:
 \t@printf '%s %s\\n' '$(PACKAGE)' '$(VERSION)'
 """
-SERIES_MK = "SERIES ?= noble\nSERIES_SUFFIX := $(if $(filter resolute,$(SERIES)),+26.04.1)\n"
+LOTUS_MAKEFILE = """\
+PACKAGE := fcitx5-lotus
+SERIES ?= resolute
+include ../series.mk
+ifeq ($(SERIES),noble)
+$(error fcitx5-lotus is not built for noble)
+endif
+VERSION := 7.1.2-1$(SERIES_SUFFIX)
+"""
+FCITX5_FOR_BOTH = "PACKAGE := fcitx5\ninclude ../series.mk\nVERSION := 5.1.7-1build3+caramos2$(SERIES_SUFFIX)\n"
+OWN_ENTRY = "series/resolute/changelog-entry.txt"   # of a package that is made of another source for resolute
 
 
 def higher(left: str, right: str) -> bool:
@@ -96,8 +111,12 @@ class SingleForResolute(Sending, Case):
 
     def _do(self, command: list[str], cwd: Path, environment: dict[str, str]) -> int:
         if command[0] == "make" and "SERIES=resolute" in command:   # what packages/series.mk does in its copy
-            path = Path(command[command.index("-C") + 1]) / "debian/changelog"
+            folder = Path(command[command.index("-C") + 1])
+            path = folder / "debian/changelog"
             path.write_text(path.read_text().replace("(0.1.2) noble;", "(0.1.2+26.04.1) resolute;", 1))
+            if (folder / OWN_ENTRY).exists():
+                path.write_text(f"caramos-ky-so (0.1.2+26.04.1) resolute; urgency=medium\n\n"
+                                f"{(folder / OWN_ENTRY).read_text()}\n -- A <a@example.invalid>  now\n")
         return super()._do(command, cwd, environment)
 
     def test_it_has_its_own_version(self) -> None:
@@ -138,6 +157,32 @@ class SingleForResolute(Sending, Case):
         self.assertEqual((1, []), (code, self.sent))
         self.assertIn("0.1.2+26.04.1 noble, not caramos-ky-so 0.1.2+26.04.1 resolute: not signed", said.getvalue())
 
+    def test_a_source_of_its_own_for_resolute(self) -> None:
+        """Its .changes is made of the entry in series/resolute, so the tested commit has to stand there."""
+
+        self.head = change(self.repo, {KY_SO + OWN_ENTRY: "  * Another source.\n"})
+        self.set_up_world()
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = upload.main([self.folder, "--ppa", "test", "--series", "resolute", "--key", "x@example.invalid"],
+                               world=self.world, top=self.repo, cache=self.cache)
+        self.assertEqual(0, code, out.getvalue())
+        self.assertEqual([self.head], ppa.COMMIT_LINE.findall(self.sent[0]))
+
+    def warnings(self) -> list[str]:
+        self.assert_good()
+        return [line for line in self.printed.splitlines() if line.startswith("warning: ")]
+
+    def test_noble_has_a_higher_one(self) -> None:
+        """apt compares the numbers only: a computer that goes from noble to resolute would keep noble's build."""
+
+        self.assertEqual([], self.warnings())
+        self.launchpad.put(self.archive, "caramos-ky-so", "0.1.5")
+        found = self.warnings()
+        self.assertEqual(1, len(found), found)
+        self.assertIn("caramos-ky-so 0.1.5 for noble is higher than 0.1.2+26.04.1 for resolute", found[0])
+        self.launchpad.entries[self.archive, "caramos-ky-so"][0]["status"] = "Deleted"
+        self.assertEqual([], self.warnings())
+
     def test_a_package_of_noble_only(self) -> None:
         change(self.repo, {KY_SO + "Makefile": MAKEFILE.replace("include ../series.mk\n", "")})
         with self.assertRaisesRegex(upload.Refused, "does not read packages/series.mk"):
@@ -164,8 +209,116 @@ class SingleForResoluteOnMain(SingleForResolute):
         self.launchpad.put(ppa.TEST, "caramos-ky-so", "0.1.2", commit=self.head)
         self.assert_one(9, "0.1.2+26.04.1 is not PUBLISHED")
 
+    test_a_source_of_its_own_for_resolute = None
     test_it_is_built_and_sent_for_resolute = None
     test_a_makefile_that_builds_for_noble_all_the_same = None
+
+
+class SingleForNoble(Case):
+    """A new number for noble while resolute's build of the package has the one before."""
+
+    folder, n = "caramos-ky-so", None
+
+    def test_resolute_stays_below(self) -> None:
+        change(self.repo, {KY_SO + "debian/changelog": changelog("caramos-ky-so", "0.1.5")})
+        self.set_up_world()
+        self.assert_good()
+        self.assertNotIn("warning: ", self.printed)   # there is no resolute yet
+        self.launchpad.put(self.archive, "caramos-ky-so", "0.1.4+26.04.1", series="resolute")
+        self.assert_good()
+        self.assertIn("warning: check 2: caramos-ky-so 0.1.5 for noble is higher than 0.1.4+26.04.1 for resolute",
+                      self.printed)
+        self.launchpad.put(self.archive, "caramos-ky-so", "0.1.5+26.04.1", series="resolute")
+        self.assert_good()
+        self.assertNotIn("warning: ", self.printed)
+
+
+class LotusAlone(Case):
+    """fcitx5-lotus is made for resolute only, and has no debian/ in git: its Makefile says the series."""
+
+    folder, n = "fcitx5-lotus", None
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.launchpad.binaries["fcitx5-lotus"] = ("fcitx5-lotus",)
+        change(self.repo, {"packages/series.mk": SERIES_MK, "packages/fcitx5-lotus/Makefile": LOTUS_MAKEFILE,
+                           "packages/fcitx5-lotus/changelog-entry.txt": "  * For resolute.\n",
+                           "packages/fcitx5/Makefile": FCITX5_FOR_BOTH})
+        self.set_up_world()
+
+    def test_it_needs_no_word_about_the_series(self) -> None:
+        for series in (None, "resolute"):
+            job = upload.read_job(self.repo, self.folder, self.archive, None, series=series, launchpad=self.launchpad)
+            self.assertEqual(("7.1.2-1+26.04.1", RESOLUTE, True, frozenset({"fcitx5-lotus"})),
+                             (job.version, job.series, job.own, job.binaries))
+        self.assert_good()
+
+    def test_never_for_noble(self) -> None:
+        with self.assertRaisesRegex(upload.Refused, "packages/fcitx5-lotus is made for resolute, not for noble"):
+            upload.read_job(self.repo, self.folder, self.archive, None, series="noble", launchpad=self.launchpad)
+
+    def test_the_names_before_the_first_upload_for_resolute(self) -> None:
+        """Without them nobody could say when it has arrived. What an index has is asked first."""
+
+        def names() -> frozenset[str]:
+            return upload.read_job(self.repo, "fcitx5", self.archive, None, series="resolute",
+                                   launchpad=self.launchpad).binaries
+        self.assertEqual(frozenset(ppa._list_tool.BINARIES["fcitx5"]), names())
+        self.launchpad.put(ppa.TEST, "fcitx5", "5.1.7-1build3+caramos2+26.04.1", series="resolute")
+        self.assertEqual(frozenset(self.launchpad.binaries["fcitx5"]), names())
+
+
+STAMP = (TOP / STAMP_FILES[0]).read_text(encoding="utf-8")
+
+
+@unittest.skipUnless('"--series"' in STAMP, "tools/build/stamp_test_build.py has no --series in this tree")
+class TheRealStamp(Sending, Case):
+    """The stamp writes the version, the series and the list of a test build; upload.py says them before, by itself.
+    Sending runs the real stamp, and the .changes says what it wrote."""
+
+    folder = "caramos-desktop"
+
+    def tree(self, release: str) -> None:
+        series = ppa._list_tool.series_table.of_release(release)
+        listing = json.loads(with_the_stamp(self.repo)[LIST])
+        listing.update(release=release, packages={"caramos-ky-so": "0.1.1" + series.version_suffix})
+        change(self.repo, {
+            **with_the_stamp(self.repo), "packages/series.mk": SERIES_MK,
+            **{f"packages/{name}/debian/changelog": changelog(name, f"{release}-0caramos1", series.ubuntu)
+               for name in ("caramos-ota", "caramos-desktop")},
+            **{f"packages/{name}/Makefile": MAKEFILE.replace("caramos-ky-so", name)
+               for name in ("caramos-ky-so", "caramos-artwork")},
+            KY_SO + "debian/changelog": changelog("caramos-ky-so", "0.1.2"),
+            "packages/fcitx5/Makefile": FCITX5_FOR_BOTH, LIST: json.dumps(listing)})
+        self.set_up_world()
+        self.launchpad.binaries["fcitx5"] = ppa._list_tool.BINARIES["fcitx5"]
+        for name, version in (("caramos-ky-so", "0.1.2"), ("caramos-artwork", "0.1"),
+                              ("fcitx5", "5.1.7-1build3+caramos2")):
+            for row in ppa.BY_UBUNTU.values():
+                self.launchpad.put(ppa.TEST, name, version + row.version_suffix, series=row.ubuntu, commit=self.head)
+
+    def check(self, release: str, *args: str) -> tuple[str, str]:
+        """(version, series) of what is sent."""
+
+        self.tree(release)
+        job = upload.read_job(self.repo, self.folder, self.archive, self.n, series=args[-1] if args else None,
+                              launchpad=self.launchpad)
+        self.send_it(*args)
+        found = dict(re.findall(r"^(Version|Distribution): (.+)$", self.sent[0], re.MULTILINE))
+        self.assertEqual((job.version, job.series.ubuntu), (found["Version"], found["Distribution"]))
+        checks = upload._Checks(job, self.world, contextlib.ExitStack(), None)
+        checks._tree = self.repo
+        self.assertEqual(checks.listed(), json.loads(self.copy["list"])["packages"])
+        return job.version, job.series.ubuntu
+
+    def test_today_s_tree(self) -> None:
+        self.assertEqual(("1.7.0~test3-0caramos1", "noble"), self.check("1.7.0"))
+
+    def test_today_s_tree_for_resolute(self) -> None:
+        self.assertEqual(("1.7.0~test3-0caramos1+26.04.1", "resolute"), self.check("1.7.0", "--series", "resolute"))
+
+    def test_a_tree_of_two(self) -> None:
+        self.assertEqual(("2.0.0~test3-0caramos1", "resolute"), self.check("2.0.0"))
 
 
 class ReleaseTwo(Case):

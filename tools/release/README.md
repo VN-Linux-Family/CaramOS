@@ -79,8 +79,11 @@ once, whatever the series, and a computer that is upgraded from 1.x has to get t
 - **Every other package** has one version in git, which is noble's. The build for resolute has `+26.04.1` at the end:
   higher than the same number on noble, lower than the next one. `make SERIES=resolute` makes it (`packages/series.mk`).
   A second build for resolute alone is `+26.04.2`.
-- **A package that is Ubuntu's own with our patch** has a version made of that series' own: nothing is added when it is
-  another one than on noble.
+- **A package that is Ubuntu's own with our patch** has a version made of that series' own, `caramos1` right after
+  Ubuntu's number: a security update of Ubuntu (`ubuntu0.1`) stays higher and reaches the computers. `+caramos1` would hide
+  it. When its source for resolute is another one, `series/resolute/` in its folder has it, with a `changelog-entry.txt`.
+- **A package that is made for one series only** (`fcitx5-lotus`, for resolute) says so in its changelog, or with
+  `SERIES ?= resolute` in its Makefile when it has no `debian/` in git. The other series' chain and list pass over it.
 
 From the lowest to the highest:
 
@@ -88,16 +91,20 @@ From the lowest to the highest:
 - `4.11.7+repack1-0caramos1` < `4.11.7+repack1-0caramos1+26.04.1` < `4.11.7+repack1-0caramos2`
 - `1.7.0-0caramos1` < `1.7.0-0caramos2` < `1.7.0.1-0caramos1` < `1.7.9-0caramos1` < `2.0.0~test1-0caramos1` < `2.0.0-0caramos1`
 - `1.7.0~test3-0caramos1` < `1.7.0~test3-0caramos1+26.04.1` < `1.7.0~test4-0caramos1` < `1.7.0-0caramos1`
-- `5.1.7-1build3+caramos2` < `5.1.19-1` < `5.1.19-1+caramos1`
+- `5.1.7-1build3+caramos2` < `5.1.19-1` < `5.1.19-1caramos1` < `5.1.19-1ubuntu0.1` < `5.1.19-1+caramos1`
+- `7.1.2-1` < `7.1.2-1+26.04.1` < `7.1.3-1`
 
 Not `~26.04.1`: `0.1.4~26.04.1` < `0.1.4`, so a computer that comes from 1.x would keep noble's build.
 
 `upload.py <folder> --series resolute` and `make upload-test N=<n> SERIES=resolute` are for the computers of resolute; without
 it the changelog says the series. A test build of a tree that is still at 1.x gets the suffix too, `1.7.0~test3-0caramos1+26.04.1`;
 the main PPA has no such option for the whole chain. Checks 2, 7, 8 and 9 look at that series only, but for a number that the
-other one has had. A package whose Makefile does not include `packages/series.mk` is not built for resolute, and the
-package list says so when it is written. The first release for a new series needs a package in that suite before its list can
-be written: the single packages go up first.
+other one has had. Check 2 also warns, and refuses nothing, when noble's number of a package is above resolute's on that PPA: a
+computer that goes from 1.x to 2.x would keep noble's build, so a new number goes to both series. A package whose Makefile
+does not include `packages/series.mk` is not built for resolute. The chain and the package list say "left out" for every
+package that goes to the other series only. The first release for a new series needs a package in that suite before its list
+can be written: the single packages go up first. Until then `BINARIES` in `ppa-packages.py` names what fcitx5, opensc and
+Lotus make; a test compares it with the list in git.
 
 ## ppa.py: what a PPA really offers
 

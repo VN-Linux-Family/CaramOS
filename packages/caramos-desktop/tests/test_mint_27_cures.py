@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from fakepkg import PACKAGE_DIR
+from realfiles import PRISTINE_27, apply_patch
 
 sys.path.insert(0, str(PACKAGE_DIR / "tools"))
 import series  # noqa: E402
@@ -38,6 +39,39 @@ class FirstLoginTests(unittest.TestCase):
         groups.read_string(override.read_text(encoding="utf-8"))
         self.assertEqual(groups["org.gnome.nm-applet:XFCE"]["disable-connected-notifications"], "true")
         self.assertGreater(NM_OVERRIDE, "zz_caramos.gschema.override")  # read after the one of every series
+
+
+def in_use(path: str) -> str:
+    """A file of Mint 27 as a computer with CaramOS 2.0 has it."""
+    item = next(item for item in PRISTINE_27 if item.path == path)
+    if item.patch is None:
+        return item.file.read_text(encoding="utf-8")
+    content = apply_patch(item.patch_file, item.file.read_bytes())
+    assert content is not None, item.patch_file
+    return content.decode()
+
+
+class SystemInformationTests(unittest.TestCase):
+    """mintreport 1.6.10 draws CaramOS's symbolic logo, a disc with a star cut out, as one white disc on green; 1.7.0
+    shows the coloured logo on grey. Two of its rows are English: Mint has no Vietnamese for them yet."""
+
+    def test_the_logo_of_1_7_0(self) -> None:
+        self.assertIn('<property name="icon-name">caramos</property>', in_use("/usr/share/linuxmint/mintreport/mintreport.ui"))
+        self.assertIn("background-color: shade(@theme_bg_color, 0.96);", in_use("/usr/lib/linuxmint/mintreport/app.py"))
+
+    def test_every_row_in_vietnamese(self) -> None:
+        code = in_use("/usr/lib/linuxmint/mintreport/app.py")
+        start = code.index("# CARAMOS_VIETNAMESE_START")
+        block = code[start:code.index("# CARAMOS_VIETNAMESE_END")]
+        for language, mint, wanted in (("vi_VN.UTF-8", {}, {"Storage": "Ổ cứng", "Desktop Environment": "Môi trường đồ họa",
+                                                           "Memory": "Bộ nhớ"}),
+                                       ("vi_VN.UTF-8", {"Storage": "Dung lượng"}, {"Storage": "Dung lượng"}),
+                                       ("en_US.UTF-8", {}, {"Storage": "Storage"})):
+            names = {"_": lambda text, mint=mint: {"Memory": "Bộ nhớ", **mint}.get(text, text),
+                     "GLib": type("GLib", (), {"get_language_names": staticmethod(lambda language=language: [language])})}
+            exec(block, names)
+            with self.subTest(language=language, mint=mint):
+                self.assertEqual({text: names["_"](text) for text in wanted}, wanted)
 
 
 class PasswordWindowTests(unittest.TestCase):

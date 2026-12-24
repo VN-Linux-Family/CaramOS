@@ -9,6 +9,7 @@ payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchanne
 patches/driver-notice/6.8/main.js.patch	tests/data/mint-22.3/cinnamon-common/usr/share/cinnamon/js/ui/main.js	652cff7340132feaa8a3f36396b60b0aa4e564da01289c238c6b9554df50314d
 patches/hidden-password-fcitx/6.8/fcitxInputMethod.js.patch	patches/hidden-password/6.6/inputMethod.js.patch	4a980855c531cd962b1f515b697c1a47486a11741c60c39e108148a8d9b1acf8
 patches/mintreport-name/1.6/app.py.patch	patches/mintreport-look/1.6/app.py.patch	72d985367c78944de2e09e99ba38f01108365d2cab11c7fb8e97f1391bd19d96
+patches/mintreport-name/1.6/mintreport.ui.patch	patches/mintreport-look/1.6/mintreport.ui.patch	762525c66ad60ec70c46a84ea09bc851cd4e06013153836002cb958d20e6abbe
 patches/running-dot/6.8/appGroup.js.patch	patches/running-dot/6.6/appGroup.js.patch	4270deb364958137f0d95540a47f518031dc7d07750598911b9d7384fe3fd00b
 patches/taskbar-room/6.8/panel.js.patch	patches/taskbar-room/6.6/panel.js.patch	83a0a8f0bb2d4db8c8a1d4dd80d0e5e6ffc8d075b9aaba2e023687681e9f6034
 patches/vietnamese-calendar/2.0/org.x.clockenstein.Calendar.desktop.patch	tests/data/mint-27/clockenstein-calendar/usr/share/applications/org.x.clockenstein.Calendar.desktop	ee50007c2c139bf0a11b3ab36275b2afae835e1a51f947242d6473b733f58a69

@@ -13,7 +13,8 @@
 /usr/share/cinnamon/js/ui/panel.js	cinnamon-common	6.8.7+mint27	7f0351542cc5762e564ebc49fd6eb4af	taskbar-room	5de5468dcbd59f3d7139537429f04e1ffbe7301fb73f30114fcde6f09c72c5e8
 /usr/share/nemo/actions/change-background.nemo_action	nemo-data	6.8.7+mint27	760acd95008644afde1fa5f9c4c85b1d	nemo-menu-spaces	143ca80fc404a1e3671d464d608024716ea8ae40a75db5012267c0a66eb83ebe
 /usr/share/cinnamon/js/misc/fcitxInputMethod.js	cinnamon-common	6.8.7+mint27	16c420d8a11ed0be0fa799192bd3624f	hidden-password-fcitx	d717aabf061310198f576a5e4513545b71d9a48257e639c5ca616db6fbd7d0ad
-/usr/lib/linuxmint/mintreport/app.py	mintreport	1.6.10	a2b4d647b4ffb7e392c9ec877c46b9bd	mintreport-name	229718502b9ebb3e8e7a04fa266f14ed1492be356a6d1e01b290324128db5892
+/usr/lib/linuxmint/mintreport/app.py	mintreport	1.6.10	a2b4d647b4ffb7e392c9ec877c46b9bd	mintreport-name	631412b8e0c89ea93972d4c0affbf59d94ef942a7cbab3023280e98b258fa7e2
+/usr/share/linuxmint/mintreport/mintreport.ui	mintreport	1.6.10	70427398e3a2b05fb36fc7fb951ff8b0	mintreport-name	0fd2dfac51926480012caf9cd05e38d3d2aab01ff580be33945b5cf63ce564a3
 /usr/share/xfce4/panel/plugins/whiskermenu.desktop	xfce4-whiskermenu-plugin	2.10.1-1	c6086fe8b7fe031f16ef62221bead357	whiskermenu-in-panel	af0e10ce7787d520ba9990e1ecd1249eb26467ea93d7a8d8ab5c73a30fc0ccde
 /usr/share/xfce4/panel/plugins/docklike.desktop	xfce4-docklike-plugin	0.5.1-2	c137ebca63b4fa11271cf25f434ecb5a	docklike-in-panel	6f43c4e6f5db72a35d6846e4df451fe746a59562eebc378fedc2c3b3f1b01e11
 /usr/share/xfce4/panel/plugins/systray.desktop	xfce4-panel	4.20.7-1	1343c5e2e15d71aa7643021320f14835	systray-in-panel	e9e9a3d16540cea6aa82179eb638cc61159d9ec0980f093f86c1a8b4c29f036f

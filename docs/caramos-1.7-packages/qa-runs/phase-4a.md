@@ -244,8 +244,8 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | CIN-03 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | CIN-04 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | REL-02 | Launchpad thật | 14, 15 | đạt | [chi tiết](phase-4a-release.md#rel-02) |
-| REL-04, phần thử | Launchpad thật, `caram2a`, `caramxfce2a` | 13, 14, 15 | đạt | [chi tiết, có chặng chưa thấy](phase-4a-release.md#rel-04-phần-thử) |
-| ROL-08 | `caram2a`, `caramxfce2a` | 14 | đạt | [chi tiết, còn chờ bản kế tiếp](phase-4a-release.md#rol-08) |
+| REL-04, phần thử | Launchpad thật, `caram2a`, `caramxfce2a` | 13, 14, 15 | đạt | [chi tiết](phase-4a-release.md#rel-04-phần-thử) |
+| ROL-08 | `caram2a`, `caramxfce2a` | 14, 15 | đạt | [chi tiết](phase-4a-release.md#rol-08) |
 | Gói lẻ trước, bước (a) | qa-b1-x (Xfce) | 1.7.0~test13-0caramos1 (chỉ xfce4-caramos-plugin 2.21.0) | đạt | [runs/10b-1](runs/10b-1/README.md): gói lẻ duy nhất trên máy; màn đăng nhập, desktop, Start, chuột phải, Phòng máy, khay, lịch giống trước (dưới 0,03% điểm ảnh khác, là đồng hồ), gõ "tiếng việt" đúng; RAM 692 → 703 MiB |
 | Gói lẻ trước, bước (a) | qa-b1-c (Cinnamon, Doanh nghiệp) | caramos-business 0.4.3 | đạt | [runs/10b-1](runs/10b-1/README.md): gói lẻ duy nhất trên máy; Doanh nghiệp vẫn chạy (vai trò quản trị, máy chủ nội bộ); các màn giống trước; gõ "tiếng việt" đúng ở u16 và a13 (lần đầu ảnh hỏng vì phép thử để cửa sổ Doanh nghiệp mở, đã chụp lại) |
 | TC-OTA-11 | qa-b1-x (Xfce) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md): engine lên trong một lần kiểm không ai bấm, migration như cũ (0 chờ), không gói caramos-desktop nào, không bàn giao, `/etc/os-release` vẫn là symlink, qa-golden 0 khác biệt ngoài danh sách cho phép ([diff-x-u16-n13.txt](runs/10b-1/diff-x-u16-n13.txt)). Số 1.7.0 xem bằng bản giả một dòng `PRODUCT_VERSION` theo ghi chú controller 10:08 (bản thử không mang số): os-release vẫn symlink, mọi tệp ghi 1.7.0 ([diff-x-n13-num.txt](runs/10b-1/diff-x-n13-num.txt)). Xem lại với N đã đóng số (Task 12 bước 5) |

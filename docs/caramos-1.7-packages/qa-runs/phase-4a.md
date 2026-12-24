@@ -188,10 +188,10 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | MINT-06 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
 | APP-05 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
 | APP-05 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
-| REG-03 | máy cài từ ISO, Xfce | 13 | đạt một phần: trang Wi-Fi và Bluetooth cần máy có thiết bị | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-03 | máy cài từ ISO, Xfce | 13, trang Wi-Fi và Bluetooth 14 | đạt | [chi tiết](runs/4a-10b4.md#reg-03-trang-wi-fi-và-bluetooth), [các trang khác](runs/4a-10b2-iso.md#reg) |
 | REG-07 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
-| APP-02 | máy cài từ ISO, Cinnamon | 13 | đạt một phần: đã thử với VLC, app này không còn trong danh sách khuyên cài | [chi tiết](runs/4a-10b2-iso.md#app) |
-| APP-02 | máy cài từ ISO, Xfce | 13 | đạt một phần: đã thử với VLC, app này không còn trong danh sách khuyên cài | [chi tiết](runs/4a-10b2-iso.md#app) |
+| APP-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](runs/4a-10b4.md#app-02-cài-rồi-gỡ-flameshot-trong-app-center) |
+| APP-02 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](runs/4a-10b4.md#app-02-trên-xfce) |
 | APP-04 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
 | APP-04 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
 | LAB-01 | máy cài từ ISO, Cinnamon | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
@@ -384,3 +384,4 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-CONV-03 | Mint 22.0 Cinnamon, 22.1 Xfce, 22.2 Cinnamon, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-conv-03-mint-220-221-và-222), [lệnh](runs/4a-10b3-conv03-checks.txt) |
 | TC-CONV-15 | ba máy Mint 22.3: chưa có Lotus (Xfce), có `lotus.list`, có dòng Lotus trong `sources.list`; PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-conv-15-ba-máy), [lệnh](runs/4a-10b3-conv15.txt) |
 | TC-ISO-05 | ISO Cinnamon của N: phiên chạy thử, trình cài đặt, Thoát, mục "CaramOS (English)" và một lần cài bằng mục đó | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-iso-05-phiên-chạy-thử-và-trình-cài-đặt) |
+| PERF-02 | một máy Xfce 2 GB, trước và sau khi lên 1.7.0 | 13 | đạt | [chi tiết](runs/4a-10b4.md#perf-02-cùng-một-máy-trước-và-sau) |

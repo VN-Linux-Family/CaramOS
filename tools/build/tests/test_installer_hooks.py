@@ -33,5 +33,59 @@ class RootLabel(unittest.TestCase):
         self.assertEqual(run.stdout, "")
 
 
+class Target(unittest.TestCase):
+    """The hooks on a new system that is only a folder."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.target = Path(folder.name)
+
+    def write(self, place, text=""):
+        path = self.target / place
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def run_hook(self, name):
+        run = subprocess.run(["sh", str(HOOKS / name)], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                             env={"PATH": os.environ["PATH"], "CARAMOS_TARGET": str(self.target), "CARAMOS_CMDLINE": "/dev/null",
+                                  "CARAMOS_LIB": str(HOOKS.parents[1] / "caramos")})
+        self.assertEqual((run.returncode, run.stdout), (0, ""), run.stderr)
+
+    def test_vietnamese_names_its_encoding(self):
+        conf = self.write("etc/locale.conf", "LANG=vi_VN\nLANGUAGE=vi_VN:vi\n")
+        locale = self.write("etc/default/locale", 'LANG="vi_VN"\nLANGUAGE="vi_VN:vi"\nLC_TIME="vi_VN"\nLC_PAPER=en_GB.UTF-8\n')
+        for _ in range(2):
+            self.run_hook("60caramos_language")
+            self.assertEqual(locale.read_text(), 'LANG="vi_VN.UTF-8"\nLANGUAGE="vi_VN:vi"\nLC_TIME="vi_VN.UTF-8"\nLC_PAPER=en_GB.UTF-8\n')
+            self.assertEqual(conf.read_text(), "LANG=vi_VN.UTF-8\nLANGUAGE=vi_VN:vi\n")
+
+    def test_the_link_of_mint_stays_a_link(self):
+        conf = self.write("etc/locale.conf", "LANG=vi_VN\n")
+        (self.target / "etc/default").mkdir()
+        (self.target / "etc/default/locale").symlink_to("../locale.conf")
+        self.run_hook("60caramos_language")
+        self.assertTrue((self.target / "etc/default/locale").is_symlink())
+        self.assertEqual(conf.read_text(), "LANG=vi_VN.UTF-8\n")
+
+    def test_nothing_of_the_installer_is_left(self):
+        for place in ("usr/lib/ubiquity/target-config/90caramos_leftovers", "usr/share/ubiquity-slideshow/slides/vi/welcome.html",
+                      "usr/share/applications/firefox.desktop"):
+            self.write(place)
+        (self.target / "cdrom").mkdir()
+        self.run_hook("90caramos_leftovers")
+        self.assertEqual(sorted(str(p.relative_to(self.target)) for p in self.target.rglob("*") if p.is_file()),
+                         ["usr/share/applications/firefox.desktop"])
+        self.assertFalse((self.target / "cdrom").exists() or (self.target / "usr/lib/ubiquity").exists())
+
+    def test_a_folder_that_somebody_uses_stays(self):
+        self.write("usr/lib/ubiquity/target-config/of-another")
+        self.write("cdrom/README.diskdefines")
+        self.run_hook("90caramos_leftovers")
+        self.assertTrue((self.target / "usr/lib/ubiquity/target-config/of-another").exists())
+        self.assertTrue((self.target / "cdrom/README.diskdefines").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

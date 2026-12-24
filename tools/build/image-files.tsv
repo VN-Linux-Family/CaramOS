@@ -18,6 +18,7 @@ includes.chroot/usr/lib/caramos/typing-off.xsession	the same for the accounts th
 includes.chroot/usr/lib/systemd/system/caramos-live-english.service	runs live-english before the login screen, only with its word on the boot line
 includes.chroot/usr/lib/ubiquity/target-config/50caramos_root_label	the installer gives the system partition its name
 includes.chroot/usr/lib/ubiquity/target-config/60caramos_language	the installer finishes an installation in another language than Vietnamese, then deletes itself from the new system
+includes.chroot/usr/lib/ubiquity/target-config/90caramos_leftovers	the installer leaves none of its slides and folders on the new system, this file included
 includes.chroot/usr/share/applications/ubiquity.desktop	the live session's entry "Install CaramOS"
 includes.chroot/usr/share/icons/hicolor/*/apps/mintubiquity.png	the icon of the installer's window
 includes.chroot/usr/share/pixmaps/mintubiquity.png	the same icon, for programs that look here

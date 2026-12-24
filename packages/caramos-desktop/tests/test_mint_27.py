@@ -20,13 +20,13 @@ from test_seed_in_fakeroot import deb_of
 COMMON = "caramos-settings-common"
 NEW = ("unfold", "xepub", "clockenstein-calendar", "clockenstein-clocks")  # programs that Mint 22.3 does not have
 OWNERS = {
-    "Cinnamon": ("cinnamon-common", "nemo-data", "mint-artwork", "mintreport", *NEW, "velocitty", "superlight"),
-    "Xfce": ("xfce4-whiskermenu-plugin", "xfce4-docklike-plugin", "xfce4-panel", "gvfs-backends", "mintreport", "xfce4-terminal",
-             *NEW),
+    "Cinnamon": ("cinnamon-common", "nemo-data", "mint-artwork", "mintreport", "mintsysadm", *NEW, "velocitty", "superlight"),
+    "Xfce": ("xfce4-whiskermenu-plugin", "xfce4-docklike-plugin", "xfce4-panel", "gvfs-backends", "mintreport", "mintsysadm",
+             "xfce4-terminal", *NEW),
 }
 # Mint 27's own programs, whose names in the menu are in Vietnamese with the packages for resolute.
 VIETNAMESE = tuple(f"vietnamese-{name}" for name in ("calendar", "clocks", "unfold", "xepub", "velocitty", "superlight", "screenshot",
-                                                      "xfce4-terminal"))
+                                                      "xfce4-terminal", "mintsysadm"))
 SETTINGS = {"Cinnamon": "caramos-settings-cinnamon", "Xfce": "caramos-settings-xfce"}
 # Patches of 22.3's versions that do not fit any more, each with the one that does the same on Mint 27.
 FOLLOWED = {"mintreport-look": "mintreport-name"}

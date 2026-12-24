@@ -78,20 +78,21 @@ class CatalogTests(unittest.TestCase):
                     self.assertNotRegex(text, r"(?i)\bterminal\b")
 
     def test_the_menu_says_what_the_window_says(self) -> None:
-        self.assertEqual(len(NAMES), 11)
+        self.assertEqual(len(NAMES), 13)
         for item in NAMES:
             before = item.file.read_text("utf-8")
             after = apply_patch(item.patch_file, before.encode()).decode().splitlines()
             had = [line for line in before.splitlines() if "[vi]=" in line]
             added = [line for line in after if "[vi]=" in line and line not in had
                      and line.split("=")[0] not in {one.split("=")[0] for one in had}]
-            # nothing but Vietnamese changed
-            self.assertEqual([line for line in after if "[vi]=" not in line],
-                             [line for line in before.splitlines() if "[vi]=" not in line])
+            # nothing but Vietnamese changed, and the window class that the taskbar of Xfce looks for (test_mint_27_cures)
+            self.assertEqual([line for line in after if "[vi]=" not in line and not line.startswith("StartupWMClass=")],
+                             [line for line in before.splitlines() if "[vi]=" not in line
+                              and not line.startswith("StartupWMClass=")])
             english = [line for line in before.splitlines() if re.match(r"(Name|GenericName|Comment|Keywords)=", line)
                        and line.split("=")[0] + "[vi]" not in {one.split("=")[0] for one in had}]
             self.assertEqual([line.split("[")[0] for line in added], [line.split("=")[0] for line in english], item.path)
-            if item.package in ("cinnamon-common", "xfce4-terminal"):  # no catalog of ours: the programs have their own
+            if not (PO / item.package.split("-")[0]).is_dir():  # no catalog of ours: the program has its own
                 continue
             words = catalog(item.package.split("-")[0])
             for one, ours in zip(english, added):

@@ -6,3 +6,8 @@
 +Comment[vi]=Đọc sách EPUB
 +Keywords[vi]=ebook;book;reader;EPUB;đọc sách;sách;doc sach;sach;
  Icon=xepub
+@@ -145,3 +148,3 @@
+ Keywords=ebook;book;reader;EPUB;
+-StartupWMClass=org.x.Xepub
++StartupWMClass=Main.py
+ StartupNotify=true

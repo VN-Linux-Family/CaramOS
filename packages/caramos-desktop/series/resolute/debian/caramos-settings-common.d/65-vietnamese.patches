@@ -1,5 +1,6 @@
 # The names of Mint 27's own programs in the menu and in the right-click menu of Files: Mint has them in 40 languages and more, not in Vietnamese. What the
-# windows say is in series/resolute/po/.
+# windows say is in series/resolute/po/. The programs that Mint 27 wrote in Python call their windows after their script
+# (Calendar_app.py), not their id, so StartupWMClass says that name: the taskbar of Xfce finds their icon by it.
 vietnamese-calendar /usr/share/applications/org.x.clockenstein.Calendar.desktop clockenstein-calendar
 vietnamese-clocks /usr/share/applications/org.x.clockenstein.Clocks.desktop clockenstein-clocks
 vietnamese-unfold /usr/share/applications/org.x.unfold.desktop unfold
@@ -7,3 +8,5 @@ vietnamese-unfold /usr/share/nemo/actions/unfold-compress.nemo_action unfold
 vietnamese-unfold /usr/share/nemo/actions/unfold-extract-here.nemo_action unfold
 vietnamese-unfold /usr/share/nemo/actions/unfold-extract-to.nemo_action unfold
 vietnamese-xepub /usr/share/applications/org.x.Xepub.desktop xepub
+vietnamese-mintsysadm /usr/share/applications/mintsysadm-settings-user.desktop mintsysadm
+vietnamese-mintsysadm /usr/share/applications/mintsysadm-users.desktop mintsysadm

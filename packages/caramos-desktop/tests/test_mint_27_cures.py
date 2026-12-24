@@ -95,6 +95,30 @@ class TerminalTests(unittest.TestCase):
                             r"(?i)\bterminal\b")
 
 
+class TaskbarTests(unittest.TestCase):
+    # The window class each of Mint 27's new Python programs gives itself (the name of its script, not its id), as the
+    # use of 2.0 Xfce saw them (plan-m27/use-xfce-kit/shots/n-apps.jsonl).
+    CLASSES = {
+        "/usr/share/applications/org.x.clockenstein.Calendar.desktop": "Calendar_app.py",
+        "/usr/share/applications/org.x.clockenstein.Clocks.desktop": "Clocks_app.py",
+        "/usr/share/applications/org.x.Xepub.desktop": "Main.py",
+        "/usr/share/applications/mintsysadm-settings-user.desktop": "Settings_user.py",
+    }
+
+    def test_the_taskbar_of_xfce_finds_their_icons(self) -> None:
+        """xfce4-docklike-plugin finds a window's entry by its class, then by the entry's id, name or command; without
+        a match it draws application-x-executable, a blank sheet. StartupWMClass gives the match."""
+        for path, window_class in self.CLASSES.items():
+            with self.subTest(path=path):
+                entry = in_use(path)
+                self.assertEqual([line for line in entry.splitlines() if line.startswith("StartupWMClass=")],
+                                 [f"StartupWMClass={window_class}"])
+
+    def test_account_details_in_vietnamese(self) -> None:
+        entry = in_use("/usr/share/applications/mintsysadm-settings-user.desktop")
+        self.assertIn("\nName[vi]=Thông tin tài khoản\n", entry)
+
+
 class PasswordWindowTests(unittest.TestCase):
     def test_xfce_asks_for_the_password_as_1_7_0_did(self) -> None:
         """Mint 27 Xfce asks with xfce-polkit, in English and without a margin; 1.7.0 asked with polkit-gnome, whose

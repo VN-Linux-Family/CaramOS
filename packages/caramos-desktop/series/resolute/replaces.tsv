@@ -23,3 +23,5 @@ patches/vietnamese-velocitty/1.1/org.x.velocitty.desktop.patch	tests/data/mint-2
 patches/vietnamese-superlight/1.0/org.x.superlight.desktop.patch	tests/data/mint-27/superlight/usr/share/applications/org.x.superlight.desktop	a705f0eac06421dc3fd85bab562d8765a086ea52a748066afe691349de9639d9
 patches/vietnamese-screenshot/6.8/cinnamon-screenshot.desktop.patch	tests/data/mint-27/cinnamon-common/usr/share/applications/cinnamon-screenshot.desktop	2e89638d4d37f9d85e69165958ac6e942c2bf4a2ad4eba436aed412856a3c71c
 patches/vietnamese-xfce4-terminal/1.1/xfce4-terminal.desktop.patch	tests/data/mint-27/xfce4-terminal/usr/share/applications/xfce4-terminal.desktop	bc64b57ec722816d4e128a63f5e2af36a924fa3878f93572e05d5b6cb011ffe4
+patches/vietnamese-mintsysadm/1.1/mintsysadm-settings-user.desktop.patch	tests/data/mint-27/mintsysadm/usr/share/applications/mintsysadm-settings-user.desktop	85978c9954f4c5b4f8b24c4619ddcccd3bac578c543db64819fa69f7f1435af4
+patches/vietnamese-mintsysadm/1.1/mintsysadm-users.desktop.patch	tests/data/mint-27/mintsysadm/usr/share/applications/mintsysadm-users.desktop	9d005a04128c2489e9b63403d7b87df6ff2138c49fa96435c8267d17c2ae32b1

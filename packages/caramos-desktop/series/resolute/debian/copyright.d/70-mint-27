@@ -209,3 +209,12 @@ License: GPL-2+
 Comment: The menu entry of Ubuntu 26.04's package xfce4-terminal, which Linux Mint 27 Xfce has, unchanged in tests/data,
  and its Vietnamese lines, which are CaramOS's.
  https://gitlab.xfce.org/apps/xfce4-terminal
+
+Files: series/resolute/patches/vietnamese-mintsysadm/*
+       tests/data/mint-27/mintsysadm/*
+Copyright: 2026 Linux Mint <root@linuxmint.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: The menu entries of Linux Mint 27's package mintsysadm, unchanged in tests/data, and their Vietnamese lines,
+ which are CaramOS's.
+ https://github.com/linuxmint/mintsysadm

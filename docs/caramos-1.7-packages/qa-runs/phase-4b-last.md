@@ -41,4 +41,6 @@ Ngày 24/12/2026, giờ Việt Nam, từ 09:51. Đây là những phần của c
 ## Còn lại
 
 - **Lỗi S3 chưa sửa (HO-07a):** sau khi máy tự dọn mà ổ còn trống từ 1170 tới 1568 MiB, bàn giao đủ chỗ và các gói đã tải xong, nhưng cập nhật tự động vẫn ghi `waits: disk`. Trung tâm cập nhật lại nói chỉ cần xóa bớt đúng số còn thiếu của bước bàn giao rồi "lần kiểm tra sau máy sẽ tự cài", nên người làm theo vẫn phải tự bấm "Cập nhật". Đã thử với 1300 MiB trống: bấm thì xong sau 71 giây. Cách thấy lại: máy đang chờ bàn giao, chừa trống 1200 MiB, chạy một lần kiểm.
+  - **Đã sửa ngày 24/12, sau lần chạy này:** khi chỉ còn bước bàn giao, cập nhật tự động dùng đúng số chỗ mà bước đó cần. Người dùng xóa bớt đủ số được nói thì lần kiểm sau máy tự cài. Có test; chưa thấy lại trên máy.
+- **Ổ đầy hẳn giữa lúc bàn giao (HO-07b), sửa cùng ngày:** lúc chạy, Trung tâm cập nhật chỉ báo là chưa cập nhật được. Lý do: ổ hết sạch chỗ thì apt không trả lời câu nào, nên máy không biết mình thiếu chỗ. Nay máy ghi lý do là ổ đầy, và Trung tâm cập nhật nói cần xóa bớt bao nhiêu. Có test; chưa thấy lại trên máy.
 - Mọi kết quả ở đây là trên gói thử, nên [gates.md](gates.md) ghi "đạt, chạy lại".

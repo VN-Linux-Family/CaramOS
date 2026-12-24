@@ -21,6 +21,7 @@ override_dh_auto_install:
 	ln -s libicudata.so.74.2 $(LIBDIR)/libicudata.so.74
 	install -m 0644 debian/unpacked/usr/share/doc/libxml2/copyright $(DOCDIR)/copyright.libxml2
 	install -m 0644 debian/unpacked/usr/share/doc/libicu74/copyright $(DOCDIR)/copyright.icu
+	install -m 0644 debian/icu-LICENSE $(DOCDIR)/copyright.icu-LICENSE
 	install -D -m 0644 debian/10-libraries.conf \
 	  $(DEST)/usr/lib/systemd/system/caramos-canon-capt.service.d/10-libraries.conf
 	rm -rf debian/unpacked

@@ -9,6 +9,7 @@ keeps the next one away. dpkg itself compares here, and make says the numbers.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -110,6 +111,25 @@ class Numbers(unittest.TestCase):
         self.assertRegex(first, r"^caramos-canon-capt-libs \([^)+~]+\) resolute;")
         self.assertEqual(self.version(folder), first.split("(")[1].split(")")[0])
         self.assertIn("is not built for noble", make(folder, "print-version", "SERIES=noble").stderr)
+
+    def test_canon_libraries_only_come_with_canon_s_driver(self):
+        """The package answers for libxml2, which Ubuntu 26.04 no longer has. Without this dependency apt would bring it
+        for any old .deb that asks for libxml2: the program would install and then not start."""
+
+        control = (PACKAGES / "caramos-canon-capt-libs/debian/control").read_text(encoding="utf-8")
+        binary = control.partition("\nPackage: ")[2]
+        fields = dict(re.findall(r"^([A-Za-z-]+): (.*)$", binary, re.MULTILINE))
+        self.assertIn("libxml2 (=", fields["Provides"])
+        self.assertIn("cndrvcups-common", [name.strip() for name in fields["Depends"].split(",")])
+
+    def test_canon_libraries_bring_icu_s_whole_licence(self):
+        """Ubuntu's copyright file of ICU 74 leaves out the notices of the code that ICU took from others."""
+
+        debian = PACKAGES / "caramos-canon-capt-libs/debian"
+        licence = (debian / "icu-LICENSE").read_text(encoding="utf-8")
+        for owner in ("2016-2023 Unicode, Inc.", "Google Inc.", "Nara Institute of Science"):
+            self.assertIn(owner, licence)
+        self.assertIn("debian/icu-LICENSE $(DOCDIR)/", (debian / "rules").read_text(encoding="utf-8"))
 
     def test_lotus(self):
         lotus = self.version("fcitx5-lotus")

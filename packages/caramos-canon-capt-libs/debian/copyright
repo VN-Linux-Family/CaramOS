@@ -46,6 +46,7 @@ License: MIT-1
 
 Files: noble/libicu74_*.deb
 Copyright: 1991-2022 Unicode, Inc.
-License: MIT
- Ubuntu's package names the licence of ICU 74 "MIT"; its text is that of libxml2 above (MIT-1), with "Unicode, Inc."
- as the holder. The whole text, with the notices of the third-party code ICU contains, is in copyright.icu.
+License: Unicode-ICU
+ ICU 74.2's own licence file, with the notices of the third-party code ICU contains, is debian/icu-LICENSE here and
+ copyright.icu-LICENSE.gz beside this file on the computer (from https://github.com/unicode-org/icu, tag release-74-2,
+ unchanged). copyright.icu is the shorter file of Ubuntu's package.

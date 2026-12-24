@@ -23,6 +23,9 @@ Gói này mang `libxml2.so.2`, `libicuuc.so.74`, `libicudata.so.74` (i386) của
 - Tên tệp (`libxml2.so.2`, `.so.74`) khác hẳn tên của Ubuntu 26.04 (`libxml2.so.16`, ICU 78), nên không thể che thư viện
   của hệ thống, kể cả trong dịch vụ đó.
 - Gói chỉ có trên máy đã cài driver của Canon: Kiểm tra driver cài nó cùng driver (chỉ trên 2.x), và gỡ nó khi gỡ driver.
+- Gói đòi `cndrvcups-common` của Canon. Nếu không, vì nó đứng tên `libxml2`, apt sẽ tự lấy nó khi người dùng mở một tệp
+  `.deb` cũ nào đó cần `libxml2`: chương trình đó cài được mà không chạy được. `cndrvcups-common` không có trong kho nào,
+  nên apt báo thiếu `libxml2` như trên Ubuntu 26.04 (`packages/tests/test_series.py`).
 
 Hai công cụ đồ họa của Canon (`captstatusui`, `cngplp`) không chạy được với gói này: chúng cần GTK 2 và libglade. In không
 cần chúng, và CaramOS không mở chúng.
@@ -36,13 +39,14 @@ cần chúng, và CaramOS không mở chúng.
 2. Rủi ro còn lại nhỏ: chỉ `captmon*` nạp thư viện này, và chúng chỉ đọc tệp cấu hình của Canon và trạng thái máy in qua
    USB hay mạng nội bộ, không đọc XML từ Internet.
 
-Việc so bản trong `NOBLE_DEBS` với `noble-security` hiện làm bằng tay; nên thêm vào `tools/qa/rebuild_alerts.py` (chưa làm,
-ghi trong báo cáo của đợt việc).
+`tools/qa/rebuild_alerts.py` so bản trong `NOBLE_DEBS` với `noble-security` và `noble-updates` mỗi ngày
+(`.github/workflows/rebuild-alerts.yml`), và mở một issue khi có bản mới.
 
 ## Giấy phép
 
 `libxml2`: MIT (vài tệp ISC). ICU: giấy phép Unicode, kiểu MIT. Cả hai cho phép phát hành lại, kể cả trên PPA, miễn kèm
-thông báo bản quyền (`/usr/share/doc/caramos-canon-capt-libs/copyright.*`). Driver của Canon không bao giờ nằm trong gói
+thông báo bản quyền (`/usr/share/doc/caramos-canon-capt-libs/copyright.*`; `copyright.icu-LICENSE.gz` là tệp giấy phép đầy
+đủ của ICU 74.2, vì tệp của Ubuntu thiếu phần mã của bên khác). Driver của Canon không bao giờ nằm trong gói
 này, trong kho mã hay trong PPA: giấy phép của Canon không cho ai ngoài Canon phát hành nó.
 
 ## Dựng và thử

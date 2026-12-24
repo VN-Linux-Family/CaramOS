@@ -407,7 +407,6 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-CONV-13 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
 | TC-CONV-17 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
 | TC-CONV-18 | Mint 22.3 Cinnamon | 13 | chưa đạt: golden "sau" chụp sau khi đăng nhập, không so sạch được; phải chạy lại | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-ROL-06 | CI trên `3a4588e81` | 13 | chưa đạt: không có card USB Wi-Fi thật, CI xanh; P1, cần anh đồng ý bỏ qua | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
 | TC-CONV-19, trường hợp 1 (gói lỗi) | CI, chạy thử với mount và namespace thật | bộ chuyển của `b7754ce0` | đạt | [CI](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51509173029/job/159186173791), `test_trial_whole.test_a_package_that_fails`; [chi tiết](runs/4a-10b6.md#tc-conv-19-trường-hợp-1) |
 | TC-REP-03 | qa-b1-c | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#rep-03): nội dung gửi tới trang giả (id, version, edition, setting, role, org) đúng các trường `stats.conf` kể ra, `STATS=no` giữ. Chưa thấy các mã chờ mới: cần một caramos-ota mới hơn N chờ ở 5% (~test14 chưa có trên PPA thử) |
 | REG-02 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): mở, kiểm xong, "CaramOS đã được cập nhật"; thông báo bản mới chưa thấy |

@@ -281,7 +281,7 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-06 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): Start tìm "tep", "tế", "cài đặt" ra đúng |
 | REG-08 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): in thử 2 lệnh, giữ và thả hàng đợi, "Printing completed" |
 | REG-09 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): máy không có bộ văn phòng; LibreOffice đang thử |
-| REG-10 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): bộ công cụ phòng thử tắt khóa; đã trả về mặc định, đang đo |
+| REG-10 | qa-b1-c (Cinnamon 1.x, 1.5.4 → N) | 1.7.0~test14-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): khóa trả về mặc định (idle-delay 900 s, lock-delay 600 s), không ai chạm: phút 15 màn hình chờ bật, phút 26 bấm phím thì máy đòi mật khẩu (ảnh `qa-b1-c-now-idle26-key`); khóa ở phút 25 chứ không phải 20 như qa.md ghi, như máy cài từ ISO, [chỗ còn lại](runs/10b-1/README.md#lỗi-nhỏ-và-chỗ-chưa-xem-để-sau-170-anh-đồng-ý-2412) |
 | REG-11 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): âm lượng 35% giữ sau khởi động lại |
 | REG-12 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): Driver Check mở, quét được |
 | REG-13 | qa-b1-c (Cinnamon 1.x, 1.5.4 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): tài khoản mới "moi" (adduser) có mặc định theme Cinnamon-Delight, icon Tela-circle, con trỏ Bibata-Modern-Classic-CaramOS, font Be Vietnam Pro 10, hình nền CaramOS, panel dưới; đăng nhập lần đầu: hình nền, thanh tác vụ và giao diện CaramOS, cửa sổ chào lần đầu (ảnh `qa-b1-c-num-newacct-*`); [chỗ còn lại](runs/10b-1/README.md#lỗi-nhỏ-và-chỗ-chưa-xem-để-sau-170-anh-đồng-ý-2412) |
@@ -414,5 +414,11 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-05 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): CopyQ chạy; ảnh sau Super+V không thấy cửa sổ lịch sử, ở 1.6.0.1 cũng vậy |
 | REG-13 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): tài khoản mới: ảnh đã chụp trên máy lên từ 1.5.4, đang xem |
 | ROL-06 | máy cài từ ISO, Xfce, chỉ có card mạng cắm USB | 14 | đạt | [chi tiết](runs/4a-10b4.md#rol-06-máy-chỉ-có-card-mạng-cắm-usb) |
+| TC-OTA-03 | (QA-C-152, QA-X-152: từ 1.5.2) | | chưa chạy | [runs/10b-1](runs/10b-1/README.md#còn-mở): phòng thử không thấy ISO 1.5.2 (nằm ở `~/caramos17/iso/old` trên máy mạnh, ngoài thư mục của phòng thử) và không có đĩa gốc 1.5.2; cần controller chép ISO vào `$CARAMCONV_DIR/iso` |
+| TC-PERF-02 | (QA-X-2G) | | chuyển cho 10b-4 | [runs/10b-1](runs/10b-1/README.md): ghi chú controller 10:08 chuyển case này cho job 10b-4. Số một lần đo trên máy Xfce 4 GB của 10b-1: RAM 692 → 703-707 MiB sau N, phần lớn từ xfce4-caramos-plugin 2.21.0 (702-704 sau bước a) |
+| REG-16 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Cinnamon |
+| REG-17 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Cinnamon |
+| REG-03 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Xfce |
+| REG-07 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Xfce (Cinnamon ở REG-17) |
 
 Không áp dụng cho loại máy đó: REG-16 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-17 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-03 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N); REG-07 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N).

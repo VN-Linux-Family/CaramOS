@@ -1,6 +1,6 @@
 # Kết quả QA giai đoạn 4b, bàn giao thành 1.7.0.2 trên nền 1.7.0.1
 
-Đêm 24 sang 25/12/2026, giờ Việt Nam, từ 22:22. Đây là lần chạy đầu tiên của bản bàn giao mang số 1.7.0.2, dựng trên 1.7.0.1 đã đóng số: nhảy thẳng từ 1.6.0.1 và từ 1.7.0, đi qua 1.7.0.1 với những thứ người dùng tự chỉnh, chạy lại TC-HO-07b với lần khởi động thứ hai khi ổ vẫn đầy, và RAM cùng thời gian khởi động của máy 2 GB. Tất cả chạy trên máy ảo của phòng thử, mỗi lúc một máy.
+Đêm 24 sang 25/12/2026, giờ Việt Nam, từ 22:22. Lúc 04:36 phòng thử tự tắt, 04:49 chạy lại; những việc đang chạy lúc đó được làm lại từ đầu. Đây là lần chạy đầu tiên của bản bàn giao mang số 1.7.0.2, dựng trên 1.7.0.1 đã đóng số: nhảy thẳng từ 1.6.0.1 và từ 1.7.0, đi qua 1.7.0.1 với những thứ người dùng tự chỉnh, chạy lại TC-HO-07b với lần khởi động thứ hai khi ổ vẫn đầy, và RAM cùng thời gian khởi động của máy 2 GB. Tất cả chạy trên máy ảo của phòng thử, mỗi lúc một máy.
 
 ## Máy, gói, kho
 
@@ -24,6 +24,7 @@
 | 02:50 tới 03:08 | **1.7.0.1 lên 1.7.0.2, giữ những thứ tự chỉnh** (TC-HO-01) | Xfce, `~test190`, hai tài khoản | Như máy Cinnamon: `caram` có thanh ở trên, app ghim ở dưới, hình nền và bộ icon khác; `mac` có giao diện macOS với dock và hình nền tự chọn | **Đạt.** Ảnh trước và sau của cả hai tài khoản như nhau. Cấu hình Xfce không đổi dòng nào; các dòng dconf mất đi là mặc định cũ của CaramOS, nay gói giữ. Ở lần khởi động cuối, gõ thử không ra tiếng Việt vì Fcitx chưa lên: xem "Fcitx lên chậm" |
 | 03:10 tới 03:16 | **1.7.0 lên thẳng 1.7.0.2** (TC-HO-01, TC-OTA-03) | Xfce, `~test190` | Như máy Cinnamon | **Đạt.** Đủ gói, `dpkg --audit` trống, gõ "tiếng việt" đúng, desktop như nhau |
 | 03:17 tới 04:07 | **TC-PERF-02** | Xfce, máy 2 GB, `~test190` | Ba lần khởi động ở 1.7.0, bàn giao, ba lần khởi động nữa. Rồi mười lần khởi động ở mỗi bên với 4 GB, vì ba lần đầu bị ổ của phòng thử làm nhiễu | **Đạt.** RAM 90 giây sau khi vào desktop, máy 2 GB: 581, 583, 576 MiB trước, 550, 547, 553 MiB sau. Desktop bắt đầu lên, trung vị của mười lần: 7,5 giây trước, 5,5 giây sau. Ba lần của máy 2 GB dao động từ 7 tới 41 giây nên không dùng để kết luận |
+| 05:25 tới 05:37 | **1.5.2 chưa cập nhật lần nào lên thẳng 1.7.0.2** (TC-OTA-03, TC-HO-21) | Xfce, máy cài từ ISO 1.5.2, `~test190` | Một lần kiểm hằng ngày, một lần khởi động lại, gõ thử | **Đạt.** Một lần kiểm và một lần khởi động là xong: màn đăng nhập của lần đó lên ở giây 105. Đủ gói, 14 chỗ dời file, `dpkg --audit` trống, không file nào bị coi nhầm là người dùng sửa. Thanh, hình nền và giao diện cũ giữ nguyên, có bảng mời chọn giao diện mới. Gõ "tiếng việt" đúng. Icon App Center từ tròn thành vuông bo góc, do App Center mới có icon khác, không phải do bàn giao |
 
 ## Lỗi thấy trong lúc chạy
 

@@ -277,7 +277,7 @@ def system_waits_text(why: str) -> str:
     if shortage[0] == BOOT:
         return _("The boot partition (/boot) has no room for the new kernel. Other fixes still install as usual.")
     return _("System fixes need about %s MB more free space. Try emptying the Trash and your Downloads folder; they then "
-             "install by themselves.") % shortage[1]
+             "install by themselves.") % megabytes_to_free(shortage[1])
 
 
 # What a wait for the person carries in its detail (plan 4b, Task 1): "<mount> <MiB still needed>" or "/boot read-only"
@@ -303,6 +303,14 @@ def unhold_command(detail: str) -> str:
 
     names = held_packages(detail)
     return "sudo apt-mark unhold " + " ".join(names) if names else ""
+
+
+def megabytes_to_free(short: int) -> int:
+    """The MB that a person is asked to free for a shortage of so many: a round number with some to spare. The shortage
+    is measured right after apt's cache was emptied, and apt writes some 60 MB of it again: somebody who freed exactly
+    404 MB was asked for 49 more (TC-HO-07a, 25/12/2026)."""
+
+    return -(-(short + 100) // 50) * 50
 
 
 def disk_shortage(detail: str) -> tuple[str, int] | None:
@@ -413,7 +421,7 @@ def _disk_text(detail: str) -> str:
     if shortage is None:
         return ""
     return _("This update needs about %s MB more free space. Try emptying the Trash and your Downloads folder; the "
-             "update then installs by itself after the next check.") % shortage[1]
+             "update then installs by itself after the next check.") % megabytes_to_free(shortage[1])
 
 
 def waiting_text(reason: str, detail: str = "") -> str:

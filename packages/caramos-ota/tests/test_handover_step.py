@@ -1962,7 +1962,7 @@ class ReinstallTests(StepTestCase):
                 self.assert_not_done(computer, EXIT_PENDING, "disk")
                 pending = computer.transaction()["pending"][0]
                 self.assertEqual("/ 1536", pending["detail"])
-                self.assertIn("about 1536 MB more free space", ui.result_texts(
+                self.assertIn("about 1650 MB more free space", ui.result_texts(
                     PENDING, None, can_ask_for_help=True, reason=pending["reason"], detail=pending["detail"])[1])
                 computer.full = ""
                 self.assertEqual(EXIT_OK, computer.next_start(), computer.output)

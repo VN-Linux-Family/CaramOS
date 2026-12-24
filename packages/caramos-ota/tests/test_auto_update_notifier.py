@@ -847,10 +847,10 @@ class WaitingForYouTests(unittest.TestCase):
         self.assertIn("notes = [note] if note and not _waits_for_you(model) else []", builder_source("_auto_update_list"))
 
     def test_disk_says_how_much(self) -> None:
-        self.assertEqual("This update needs about 740 MB more free space. Try emptying the Trash and your Downloads "
+        self.assertEqual("This update needs about 850 MB more free space. Try emptying the Trash and your Downloads "
                          "folder; the update then installs by itself after the next check.",
                          ui.waiting_text(system.DISK, "/ 740"))
-        self.assertIn("about 1200 MB", ui.waiting_text(system.DISK, "/home 1200"))
+        self.assertIn("about 1300 MB", ui.waiting_text(system.DISK, "/home 1200"))
         general = "It did not update by itself this time: the disk is almost full."
         for detail in ("", "/", "/ 0", "/ -3", "/ many", "740", "/ 7.5"):
             with self.subTest(detail=detail):
@@ -1191,6 +1191,11 @@ class WaitingForYouTests(unittest.TestCase):
         page = builder_source("build_result_page")
         self.assertIn("_waiting_actions(Gtk, reason, wait_detail, on_enable_source=on_enable_source,", page)
 
+    def test_the_room_asked_for_is_round_and_has_some_to_spare(self) -> None:
+        for short, asked in ((1, 150), (49, 150), (50, 150), (51, 200), (404, 550), (1568, 1700)):
+            self.assertEqual(asked, ui.megabytes_to_free(short))
+            self.assertIn(f"about {asked} MB more", ui.waiting_text(system.DISK, f"/ {short}"))
+
     def test_the_vietnamese_words(self) -> None:
         """With the compiled catalog: the plan's sentences, word for word."""
 
@@ -1215,7 +1220,7 @@ class WaitingForYouTests(unittest.TestCase):
         self.assertEqual(0, run.returncode, run.stderr)
         texts = json.loads(run.stdout)
         self.assertEqual([
-            "Ổ đĩa sắp đầy nên bản cập nhật chưa cài được. Bạn xóa bớt khoảng 740 MB là được, chẳng hạn trong thư mục "
+            "Ổ đĩa sắp đầy nên bản cập nhật chưa cài được. Bạn xóa bớt khoảng 850 MB là được, chẳng hạn trong thư mục "
             "Tải về và Thùng rác. Lần kiểm tra sau máy sẽ tự cài.",
             # The button is called "Nhờ giúp đỡ" in the Update Center (the plan wrote "Nhờ hỗ trợ"): the words name
             # the button the person sees.

@@ -51,7 +51,7 @@ BootOrder: 0004,0002,0000,0003
 Boot0000* UiApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
 Boot0002* UEFI Misc Device	PciRoot(0x0)/Pci(0x4,0x0){auto_created_boot_option}
 Boot0003* EFI Internal Shell	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(7c04a583-9e3e-4f1c-ad65-e05268d0b4d1)
-Boot0004* CaramOS	HD(1,GPT,2673d7ff-81fc-421f-83b1-6f7e20c3ee27,0x800,0x100000)/File(\EFI\caramos\shimx64.efi)
+Boot0004* CaramOS	HD(1,GPT,<uuid>,0x800,0x100000)/File(\EFI\caramos\shimx64.efi)
 BOOT
 caramos
 == failed
@@ -70,7 +70,7 @@ Boot0000* UiApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614
 Boot0001* UEFI QEMU DVD-ROM QM00011 	PciRoot(0x0)/Pci(0x1f,0x2)/Sata(5,65535,0){auto_created_boot_option}
 Boot0002* UEFI Misc Device	PciRoot(0x0)/Pci(0x4,0x0){auto_created_boot_option}
 Boot0003* EFI Internal Shell	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(7c04a583-9e3e-4f1c-ad65-e05268d0b4d1)
-Boot0004* CaramOS	HD(1,GPT,2673d7ff-81fc-421f-83b1-6f7e20c3ee27,0x800,0x100000)/File(\EFI\caramos\shimx64.efi)
+Boot0004* CaramOS	HD(1,GPT,<uuid>,0x800,0x100000)/File(\EFI\caramos\shimx64.efi)
 debs: /mnt/cd/pool/main/g/grub2-signed/grub-efi-amd64-signed_1.202.5+2.12-1ubuntu7.3_amd64.deb /mnt/cd/pool/main/s/shim-signed/shim-signed_1.58+15.8-0ubuntu1_amd64.deb
 grub-efi-amd64-signed	1.202.5+2.12-1ubuntu7.3
 shim-signed	1.58+15.8-0ubuntu1
@@ -91,7 +91,7 @@ Boot0000* UiApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614
 Boot0001* UEFI QEMU DVD-ROM QM00011 	PciRoot(0x0)/Pci(0x1f,0x2)/Sata(5,65535,0){auto_created_boot_option}
 Boot0002* UEFI Misc Device	PciRoot(0x0)/Pci(0x4,0x0){auto_created_boot_option}
 Boot0003* EFI Internal Shell	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(7c04a583-9e3e-4f1c-ad65-e05268d0b4d1)
-Boot0004* CaramOS	HD(1,GPT,2673d7ff-81fc-421f-83b1-6f7e20c3ee27,0x800,0x100000)/File(\EFI\caramos\shimx64.efi)
+Boot0004* CaramOS	HD(1,GPT,<uuid>,0x800,0x100000)/File(\EFI\caramos\shimx64.efi)
 BOOT
 caramos
 menuentry 'CaramOS GNU/Linux' --class caramos --class gnu-linux --class gnu --cl

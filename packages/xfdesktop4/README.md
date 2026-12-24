@@ -26,13 +26,15 @@ khác: xfdesktop 4.18 để "Create Folder..." ngay trên menu, còn các loại
   `~/Templates`, rồi "Empty File"). "Create Launcher..." và "Create URL Link..." giữ nguyên. Menu của biểu tượng thư
   mục, tệp không có mục tạo thư mục nên không đổi. Chữ là hai chuỗi mới "_New", "_Folder"; bản vá thêm bản dịch tiếng
   Việt vào `po/vi.po` ("_Mới", "_Thư mục", như Nemo).
+- `debian/patches/caramos-trash-vietnamese.patch` (`po/vi.po`): thùng rác trên màn hình nền tên là "Thùng rác" trong
+  phiên tiếng Việt. Bản dịch của Xfce chỉ có một câu đoán sai, đánh dấu fuzzy, nên trước đó hiện chữ "Trash".
 
 ## CaramOS 2.x (resolute)
 
 xfdesktop 4.20 vẫn để "Create Folder..." ngay trên menu, nên bản vá vẫn cần. Nguồn gốc ở đây là gói của Mint 27
 (`4.20.1-1ubuntu3+mint27`), không phải của Ubuntu, vì máy 2.x dùng bản của Mint. `series/resolute/` có SHA-256, bản vá đã
 chuyển sang 4.20 và `caramos-wallpaper.patch`: ảnh nền dựng sẵn trong chương trình là ảnh của CaramOS thay cho ảnh của
-Mint. Dựng bằng `make source SERIES=resolute`, số `4.20.1-1ubuntu3+mint27+caramos1`. Mint ưu tiên kho của mình (700), nên
+Mint. Dựng bằng `make source SERIES=resolute`, số `4.20.1-1ubuntu3+mint27+caramos2`. Mint ưu tiên kho của mình (700), nên
 máy 2.x cần luật ưu tiên của `caramos-desktop` thì mới nhận gói từ PPA.
 
 ## Dùng

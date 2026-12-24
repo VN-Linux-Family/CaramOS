@@ -644,7 +644,22 @@ var WinStart = class WinStart {
     _connectPreedit() {
         this._preedit = '';
         const ctx = Main.inputMethod && Main.inputMethod._context;
-        if (!ctx) return;
+        if (!ctx) {
+            // Cinnamon 6.8 talks to Fcitx itself and has no IBus context: the box says when its preedit changes. The
+            // word is read a turn later, because the input method notes it after it has drawn it.
+            const text = this.search.clutter_text;
+            const read = () => {
+                if (this._preeditId) return;
+                this._preeditId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                    this._preeditId = 0;
+                    this._setPreedit(text.has_preedit() ? Main.inputMethod._preeditStr || '' : '');
+                    return GLib.SOURCE_REMOVE;
+                });
+            };
+            this._imContext = text;
+            this._imIds = [text.connect('cursor-changed', read), text.connect('text-changed', read)];
+            return;
+        }
         this._imContext = ctx;
         this._imIds = [
             ctx.connect('update-preedit-text', (c, text, pos, visible) => this._setPreedit(visible ? text.get_text() : '')),
@@ -656,6 +671,8 @@ var WinStart = class WinStart {
 
     _disconnectPreedit() {
         if (this._imContext) this._imIds.forEach(id => this._imContext.disconnect(id));
+        if (this._preeditId) GLib.source_remove(this._preeditId);
+        this._preeditId = 0;
         this._imContext = null;
         this._imIds = [];
         this._preedit = '';
@@ -688,6 +705,7 @@ var WinStart = class WinStart {
         const im = Main.inputMethod;
         if (this._preedit && im) {
             if (im._context) im._context.reset();
+            else if (im._icCall) im._icCall('Reset', null);
             im.set_preedit_text(null, 0);
             im._preeditStr = '';
         }

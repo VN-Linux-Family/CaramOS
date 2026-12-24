@@ -944,7 +944,9 @@ Sau ~test14, menu Start của CaramOS Looks đổi thêm ba chỗ: bấm một f
 
 - Ngay sau khi đổi từ giao diện macOS sang CaramOS, có một lần bấm phím Super mà menu Start không mở, bấm lần nữa thì mở. Năm lần đổi sang CaramOS thì gặp một lần (S4).
 - Khi menu còn đang tìm, danh sách xếp file mới nhất lên đầu nên file ở dòng đầu có thể đổi ngay trước lúc bấm. Bấm vào thì mở đúng file đang hiện (S4).
+- Khi danh sách dài hơn khung menu (gõ "ca" chẳng hạn), bấm vào chỗ ngay dưới khung thì có thể mở app đang bị cuộn khuất ở đó. Ví dụ bấm nút Start để đóng menu lại mở "Chụp màn hình". Có từ 1.6.0, đã có bản sửa thử chạy đúng (S3).
 - Trong menu cổ điển, nhóm file có tiêu đề "Files" chưa dịch (S4).
+- Tìm "ca" ra cả biểu tượng App Center trong thư mục Màn hình nền, và mở nó bằng trình soạn thảo văn bản (S4).
 
 ### Bản dựng cuối (~test14), Xfce
 

@@ -68,7 +68,7 @@ STOPS = (*finish.CODES, "room", "copy", "changed", "apt", "grub", "system", "pla
 LOST = ("app", "program", "look", "applet", "plugin", "setting", "session")
 NOTES = ("closed", "away", *(f"{LOST_BY}{what}" for what in LOST), "kept")
 # These editions get no "ready" before one whole rehearsal of theirs has ended well on a real installation.
-UNTRIED = ("cinnamon", "xfce")
+UNTRIED = ("xfce",)
 FOLDER = WORK.relative_to("/") / "rehearsal"
 SRC = Path(__file__).resolve().parents[1]
 # -I leaves the folder of this package out of the path.

@@ -464,7 +464,7 @@ class ValuesTests(SessionCase):
         if SERIES == "noble":
             keys += ["blank-on-ac", "blank-on-battery"]
         else:  # Xfce 4.20 has no such settings: SCREEN_BLANK sets the same 15 minutes at login
-            self.assertRegex(root.path(f"{OURS}/{SCREEN_BLANK}").read_text(encoding="utf-8"), r"\nExec=.*\b900\b")
+            self.assertRegex(root.read(f"{OURS}/{SCREEN_BLANK}"), r"\nExec=.*\b900\b")
         self.assert_holds(values, {f"/xfce4-power-manager/{key}": "15" for key in keys})
 
     def test_edited_values_keep_winning(self) -> None:

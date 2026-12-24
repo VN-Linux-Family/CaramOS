@@ -80,6 +80,11 @@ At the next start (boot_run)
     waited after the message; a daily check in between keeps the count. After BOOT_TRIES of them a start does
     first_repair() only; the daily check goes on trying.
 
+A computer that runs on packages
+    A version without a migration comes in as packages only. With automatic updates on, the daily check itself installs
+    them (own_apps) and tells the users as below (tell_after_check). With automatic updates off they wait, the Update
+    Center offers the version, and its Update installs them (cli.desktop_waits). Both from 1.7.0.1.
+
 Telling the users
     The result goes to RESULT_FILE, which everyone can read. Each user's caramos-ota-auto-update-notify.path (a
     systemd user unit of the session) then runs `caramos-ota-notifier --auto-update-result`: "CaramOS đã cập nhật lên
@@ -1138,6 +1143,31 @@ def install(update: dict[str, Any], plan, release_info, *, at_start: bool = Fals
     log_error(f"{who} to {result['to_version']} failed (exit code {code}); the Update Center shows the failure at the "
               "next login")
     return code if 0 < code < 256 and code != EXIT_RETRY else EXIT_ERROR
+
+
+def tell_after_check(before, started_at: str, restart_before: str | None) -> None:
+    """The daily check itself brought this computer from the version `before` (a ReleaseInfo) to this caramos-ota's,
+    with the desktop packages, and nothing of the update is left: the users are told as after every automatic update.
+    restart_before: reboot_marker() before the install. Never raises."""
+
+    from .apt import detect_updates
+
+    try:
+        found: dict[str, Any] = {}
+        # What the Update Center would have offered before the packages went in.
+        detect_updates(before, found, persist_ledger=False, persist_state=False)
+        update = found.get("available_update")
+        if not isinstance(update, dict):
+            return
+        restart = reboot_marker()
+        result = _result(DONE, EXIT_OK, "", update, None, before, started_at,
+                         restart=restart is not None and restart != restart_before)
+        write_result(result)
+        record(DONE, update)
+    except (Exception, SystemExit) as error:   # noqa: BLE001 - the update is in; only the notice is missing
+        log_warn(f"The users are not told about the update: {type(error).__name__}: {error}")
+        return
+    log_info(f"The check updated CaramOS from {result['from_version']} to {result['to_version']}; the users are told")
 
 
 # The handover's step in an update ----------------------------------------------------------------

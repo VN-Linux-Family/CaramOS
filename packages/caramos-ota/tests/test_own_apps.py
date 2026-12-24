@@ -163,7 +163,7 @@ class OwnAppsTests(unittest.TestCase):
                     os.environ.pop(name, None)
                 seen: list[dict[str, object]] = []
                 self.run_main(argv, own=lambda **options: seen.append(options))
-                self.assertEqual([{"by_hand": by_hand}], seen)
+                self.assertEqual([by_hand], [options["by_hand"] for options in seen])
 
     def test_the_agent_of_a_company_and_a_root_shell_ask_too(self) -> None:
         """The administrator of a company clicked Update: caramos-business's agent has neither variable (M5 of the review

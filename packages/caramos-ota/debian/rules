@@ -17,7 +17,8 @@ SUITE = $(shell python3 -IB usr/lib/python3/dist-packages/caramos_ota/series.py 
 	$(patsubst UNRELEASED,noble,$(shell dpkg-parsechangelog -S Distribution)))
 PPA_SOURCES := debian/caramos-ota/etc/apt/sources.list.d/caramos-ppa.sources \
 	debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources
-# series/<suite>/usr holds what only the package of that series carries (series/README.md).
+# series/<suite>/usr holds what only the package of that series carries, series/<suite>/po the words that only it
+# changes in other programs (series/README.md).
 # No bytecode in the package: a __pycache__ that something left in the source folders during the build (a tool or
 # test run with python3 -I, which ignores PYTHONDONTWRITEBYTECODE) stops the build instead of being shipped.
 override_dh_install:
@@ -26,6 +27,7 @@ override_dh_install:
 	install -D -m 0644 etc/apt/sources.list.d/caramos-ppa.sources debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources
 	suite='$(SUITE)'; test -n "$$suite" && sed -i "s/^Suites: .*/Suites: $$suite/" $(PPA_SOURCES)
 	if [ -d 'series/$(SUITE)' ]; then cp -r 'series/$(SUITE)/usr' debian/caramos-ota/; fi
+	./tools/series-translations.sh 'series/$(SUITE)' debian/caramos-ota
 	! find debian/caramos-ota \( -name __pycache__ -o -name '*.pyc' \) -print | grep .
 
 # Canon's printer daemon and its plug-in setup (Driver Check's canon_capt.py) run only on computers where the user

@@ -19,6 +19,8 @@ else still comes from Mint. An `en.po` does the same for English sessions (`en_U
 | `cinnamon-desktop` | Cinnamon's clock and lock screen | Dates: the day before the month, "10 tháng 12" |
 | `cinnamon` | Cinnamon's calendar applet | Dates: "ngày 10 tháng 12 năm 2026" |
 
+What only CaramOS 2.0 changes is in `series/resolute/po` (`series/README.md`).
+
 `xdg-desktop-portal-gtk` is the program that draws the Open and Save dialogs of Chrome, of GTK 4 apps (CaramOS Looks) and
 of Flatpak apps. Ubuntu has no Vietnamese catalog for it, and GLib then leaves out GTK's translations too in that
 program, so the whole dialog was English. Its `vi.po` is a whole catalog, merged against

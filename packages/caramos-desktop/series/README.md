@@ -37,4 +37,9 @@ is missing, for these files:
 The test knows nothing of two kinds. The rows of `data/own-files.tsv` are added to those outside. The copies of Mint's own
 files (`usr/share/caramos/originals/27*`) are compared with Mint's packages by `tools/qa/original_copies_check.py`.
 
+`<codename>/po/<gettext domain>/vi.po` holds only texts that have no Vietnamese in the program's own package, also for programs
+of which Mint or Xfce has a part. The program's own translation is read first, text by text. `tests/test_vietnamese_words.py`
+is red when a text of ours is lost, and names it for `mintsysadm`, where accounts are made (`tests/data/words/`). Words that
+Mint has wrong are corrected from `packages/caramos-ota/series/`.
+
 When the last computer has left noble, the files of `resolute/` move out and take their places, and this folder goes.

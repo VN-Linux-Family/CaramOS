@@ -1,0 +1,118 @@
+Files: series/resolute/patches/captain-buttons/*
+       series/resolute/po/captain/*
+Copyright: 2024 Linux Mint Project <root@linuxmint.com>
+           2026 Vietnam Linux Family (the added words)
+License: GPL-2+
+Comment: Texts of Linux Mint 27's package captain, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/linuxmint/captain
+
+Files: tests/data/mint-27/captain/*
+Copyright: 2024 Linux Mint Project <root@linuxmint.com>
+License: GPL-2+
+Comment: Unchanged files of Linux Mint 27's package captain, which the tests patch.
+
+Files: series/resolute/patches/mintsysadm-menu/*
+       series/resolute/po/mintsysadm/*
+       tests/data/words/mintsysadm.txt
+Copyright: 2026 Linux Mint <root@linuxmint.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: Texts of Linux Mint 27's package mintsysadm, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/linuxmint/mintsysadm
+
+Files: tests/data/mint-27/mintsysadm/usr/share/applications/mintsysadm.desktop
+Copyright: 2026 Linux Mint <root@linuxmint.com>
+License: GPL-3+
+Comment: Unchanged file of Linux Mint 27's package mintsysadm, which the tests patch.
+
+Files: series/resolute/po/mintreport/*
+Copyright: 2017 Linux Mint
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: Texts of Linux Mint 27's package mintreport, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/linuxmint/mintreport
+
+Files: series/resolute/po/thingy/*
+Copyright: 2021 Linux Mint <root@linuxmint.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: Texts of Linux Mint 27's package thingy, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/linuxmint/thingy
+
+Files: series/resolute/po/cinnamon/*
+       series/resolute/po/cinnamon-control-center/*
+       series/resolute/po/cinnamon-settings-daemon/*
+       series/resolute/po/nemo/*
+Copyright: 2013-2014 Clement Lefebvre
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Linux Mint 27's package cinnamon-l10n, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/linuxmint/cinnamon-translations
+
+Files: series/resolute/po/xfce4-settings/*
+Copyright: Xfce development team
+           2008-2012 Nick Schermer <nick@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfce4-settings, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/xfce4-settings
+
+Files: series/resolute/po/xfdesktop/*
+Copyright: 2004-2009 Brian Tarricone <bjt23@cornell.edu>
+           2006 Benedikt Meurer <benny@xfce.org>
+           2010-2011 Jannis Pohlmann <jannis@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfdesktop4, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/xfdesktop
+
+Files: series/resolute/po/xfce4-session/*
+Copyright: 2003-2006 Benedikt Meurer <benny@xfce.org>
+           2008 Brian Tarricone <kelnos@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfce4-session, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/xfce4-session
+
+Files: series/resolute/po/xfce4-notifyd/*
+Copyright: 2008 Brian Tarricone <bjt23@cornell.edu>
+           2010 Jérôme Guelfucci <jeromeg@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfce4-notifyd, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/apps/xfce4-notifyd
+
+Files: series/resolute/po/libxfce4ui/*
+Copyright: 2003-2019 The Xfce Development Team
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: LGPL-2.0+
+Comment: Texts of Ubuntu 26.04's package libxfce4ui-common, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/libxfce4ui
+
+Files: series/resolute/po/garcon/*
+Copyright: 2006-2010 Jannis Pohlmann <jannis@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: LGPL-2.0+
+Comment: Texts of Ubuntu 26.04's package libgarcon-common, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/garcon
+
+Files: series/resolute/po/celluloid/*
+Copyright: 2014-2025 celluloid (formerly gnome-mpv) contributors
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: Texts of Ubuntu 26.04's package celluloid, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/celluloid-player/celluloid
+
+Files: series/resolute/po/fcitx5/*
+Copyright: 2015-2025 CSSlayer <wengxt@gmail.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: LGPL-2.1+
+Comment: Texts of Ubuntu 26.04's package fcitx5-data, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/fcitx/fcitx5
+
+Files: series/resolute/po/fcitx5-configtool/*
+Copyright: 2011-2020 Xuetian Weng (CSSlayer) <wengxt@gmail.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package fcitx5-config-qt, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/fcitx/fcitx5-configtool

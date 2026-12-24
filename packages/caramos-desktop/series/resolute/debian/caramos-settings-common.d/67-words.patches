@@ -1,0 +1,7 @@
+# Two buttons of captain, which installs a .deb file or a package from an apt: link. "Cancel" and "Close" are the only
+# texts of its windows that are not marked for translation. Their Vietnamese is in series/resolute/po/captain.
+captain-buttons /usr/share/captain/apt_url.ui captain
+captain-buttons /usr/share/captain/deb_package.ui captain
+# The search words of "Quản Trị Hệ Thống", where accounts are made. Mint has its name in Vietnamese and not these, so
+# Start did not find "người dùng" or "tài khoản".
+mintsysadm-menu /usr/share/applications/mintsysadm.desktop mintsysadm

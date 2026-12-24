@@ -1,0 +1,143 @@
+# xfce4-session 4.20.4 of Ubuntu 26.04: the texts that Xfce leaves in English, in Vietnamese.
+# The English texts: Copyright 2003-2006 Benedikt Meurer, 2008 Brian Tarricone (https://gitlab.xfce.org/xfce/xfce4-session), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: xfce4-session 4.20.4\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "<b>Compatibility</b>"
+msgstr "<b>Tương thích</b>"
+
+msgid "<b>Logout Settings</b>"
+msgstr "<b>Khi đăng xuất</b>"
+
+msgid "<b>Security</b>"
+msgstr "<b>Bảo mật</b>"
+
+msgid "<b>Session Chooser</b>"
+msgstr "<b>Chọn phiên</b>"
+
+msgid "<b>Shutdown</b>"
+msgstr "<b>Tắt máy</b>"
+
+msgid "Always save the session when logging out"
+msgstr "Luôn lưu phiên khi đăng xuất"
+
+msgid "Authentication is required to shutdown, restart, suspend, or hibernate the system."
+msgstr "Cần xác thực để tắt máy, khởi động lại, tạm ngưng hoặc ngủ đông."
+
+msgid "Automatically save session on logo_ut"
+msgstr "_Tự lưu phiên khi đăng xuất"
+
+msgid "Clear Save_d Sessions"
+msgstr "_Xóa các phiên đã lưu"
+
+msgid "Current Sessio_n"
+msgstr "Phiên _hiện tại"
+
+msgid "Currently active session: <b>Default</b>"
+msgstr "Phiên đang dùng: <b>Mặc định</b>"
+
+msgid "Customize desktop startup"
+msgstr "Chỉnh những gì chạy khi đăng nhập"
+
+msgid "Delete the selected session"
+msgstr "Xóa phiên đang chọn"
+
+msgid "Display the session chooser every time Xfce starts"
+msgstr "Mỗi lần Xfce khởi động đều hỏi chọn phiên"
+
+msgid "H_ybrid Sleep"
+msgstr "Ngủ _kết hợp"
+
+msgid "Hybrid Sleep without displaying the logout dialog"
+msgstr "Ngủ kết hợp mà không hiện hộp thoại đăng xuất"
+
+msgid "Launch GN_OME services on startup"
+msgstr "Mở các dịch vụ _GNOME khi khởi động"
+
+msgid "Launch _KDE services on startup"
+msgstr "Mở các dịch vụ _KDE khi khởi động"
+
+msgid "Lock screen be_fore sleep"
+msgstr "_Khóa màn hình trước khi máy ngủ"
+
+msgid "Manage _remote applications"
+msgstr "Quản lý ứng dụng từ _xa"
+
+msgid "Manage remote applications over the network (this may be a security risk)"
+msgstr "Quản lý ứng dụng từ xa qua mạng (có thể kém an toàn)"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Pro_mpt on logout"
+msgstr "Hỏi _lại khi đăng xuất"
+
+msgid "Prompt for confirmation when logging out"
+msgstr "Hỏi lại trước khi đăng xuất"
+
+msgid "Save Sess_ion"
+msgstr "_Lưu phiên"
+
+msgid "Saved _Sessions"
+msgstr "Phiên đã lư_u"
+
+msgid "Saving Session"
+msgstr "Đang lưu phiên"
+
+msgid "Session manager must be in idle state when requesting a restart"
+msgstr "Chưa khởi động lại được vì trình quản lý phiên đang bận"
+
+msgid "Session manager must be in idle state when requesting a shutdown"
+msgstr "Chưa tắt máy được vì trình quản lý phiên đang bận"
+
+msgid "Session manager must be in idle state when requesting a sleep"
+msgstr "Chưa tạm ngưng được vì trình quản lý phiên đang bận"
+
+msgid "Session manager must be in idle state when requesting a user switch"
+msgstr "Chưa đổi người dùng được vì trình quản lý phiên đang bận"
+
+msgid "Shutdown, restart, suspend, or hibernate the system"
+msgstr "Tắt máy, khởi động lại, tạm ngưng hoặc ngủ đông"
+
+msgid "Start GNOME services, such as gnome-keyring"
+msgstr "Mở các dịch vụ của GNOME, ví dụ gnome-keyring"
+
+msgid "Start KDE services, such as kdeinit"
+msgstr "Mở các dịch vụ của KDE, ví dụ kdeinit"
+
+msgid "Switch _User"
+msgstr "Đổi _người dùng"
+
+msgid "Switch user without displaying the logout dialog"
+msgstr "Đổi người dùng mà không hiện hộp thoại đăng xuất"
+
+msgid ""
+"These applications are a part of the currently-running session,\n"
+"and can be saved now or when you log out.\n"
+"Changes below will only take effect when the session is saved."
+msgstr ""
+"Các ứng dụng này đang chạy trong phiên làm việc hiện tại.\n"
+"Bạn lưu chúng ngay bây giờ hoặc khi đăng xuất.\n"
+"Thay đổi dưới đây chỉ có tác dụng khi phiên được lưu."
+
+msgid "Update and Shut _Down"
+msgstr "Cập nhật rồi tắt _máy"
+
+msgid "_Display chooser on login"
+msgstr "_Hỏi chọn phiên khi đăng nhập"
+
+msgid "_Restart and update"
+msgstr "_Cập nhật rồi khởi động lại"
+
+msgid "None"
+msgstr "Không có"

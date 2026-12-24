@@ -1,0 +1,599 @@
+# cinnamon-l10n 6.8.3 of Linux Mint 27: the texts of cinnamon that Mint leaves in English, in Vietnamese.
+# The English texts: Copyright 2013-2014 Clement Lefebvre (https://github.com/linuxmint/cinnamon-translations), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: cinnamon 6.8.3\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, c-format
+msgid "%d print job"
+msgid_plural "%d print jobs"
+msgstr[0] "%d bản in"
+
+#, c-format
+msgid "%ds"
+msgstr "%d giây"
+
+#, c-format
+msgid "%s (not available)"
+msgstr "%s (không có)"
+
+msgid "(Expo) Show the workspace selector"
+msgstr "(Expo) Hiện mọi không gian làm việc"
+
+msgid "(Scale) Show the window selector"
+msgstr "(Scale) Hiện mọi cửa sổ"
+
+msgid "(none)"
+msgstr "(không có)"
+
+msgid "A device was unplugged before it was safely removed."
+msgstr "Một thiết bị bị rút ra khi chưa được ngắt an toàn."
+
+msgid "Account Details"
+msgstr "Thông tin tài khoản"
+
+msgid "Adjust automatically"
+msgstr "Tự điều chỉnh"
+
+msgctxt "event list time"
+msgid "All Day"
+msgstr "Cả ngày"
+
+msgid "All monitors"
+msgstr "Mọi màn hình"
+
+msgid "Always on top"
+msgstr "Luôn nằm trên cùng"
+
+#, c-format
+msgid "Always perform this action for type '%s'"
+msgstr "Luôn làm vậy với loại '%s'"
+
+msgid "Application notifications"
+msgstr "Thông báo của ứng dụng"
+
+msgid "At the prompt, type 'cinnamon-unlock-desktop' and press Enter."
+msgstr "Ở dấu nhắc, gõ 'cinnamon-unlock-desktop' rồi nhấn Enter."
+
+msgid "Attempt to restart"
+msgstr "Thử khởi động lại"
+
+msgid "Autosave to default folder"
+msgstr "Tự lưu vào thư mục mặc định"
+
+msgid "Background mode"
+msgstr "Hình nền trên nhiều màn hình"
+
+msgid "By default, this input method uses whichever keyboard layout was active before switching to it. You can override this to always use a specific layout."
+msgstr "Bình thường, bộ gõ này dùng bố cục bàn phím bạn đang dùng trước khi chuyển sang nó. Tại đây bạn có thể chọn một bố cục cố định cho nó."
+
+msgid "Cancel job"
+msgstr "Hủy bản in"
+
+msgid "Caps Lock cannot be used in a keyboard shortcut - pressing it always toggles the Caps Lock state. You can configure this key to switch keyboard layouts in the XKB Options tab."
+msgstr "Không dùng được Caps Lock trong phím tắt vì nhấn phím này luôn bật hoặc tắt chữ hoa. Bạn có thể dùng nó để chuyển bố cục bàn phím, trong thẻ Tùy chọn XKB."
+
+msgid "Capture a selected area"
+msgstr "Chụp một vùng tự chọn"
+
+msgid "Capture all monitors"
+msgstr "Chụp mọi màn hình"
+
+msgid "Capture options"
+msgstr "Tùy chọn chụp"
+
+msgid "Capture the active window"
+msgstr "Chụp cửa sổ đang dùng"
+
+msgid "Capture the current monitor"
+msgstr "Chụp màn hình này"
+
+msgid "Causes the screensaver to exit gracefully"
+msgstr "Yêu cầu màn hình khóa thoát đúng cách"
+
+msgid "Change framework or install language support."
+msgstr "Đổi bộ gõ hoặc cài thêm ngôn ngữ."
+
+msgid "Checking..."
+msgstr "Đang kiểm tra…"
+
+msgid "Cinnamon is not running."
+msgstr "Cinnamon không chạy."
+
+msgid "Click to assign or modify an accelerator key."
+msgstr "Bấm để đặt hoặc đổi phím tắt."
+
+msgid "Configure Input Method"
+msgstr "Thiết lập bộ gõ"
+
+msgid "Configure monitors individually"
+msgstr "Chỉnh riêng từng màn hình"
+
+msgid "Connecting..."
+msgstr "Đang kết nối…"
+
+msgid "Copy to clipboard when saving"
+msgstr "Khi lưu thì chép cả vào bộ nhớ tạm"
+
+msgid "Cover open"
+msgstr "Nắp đang mở"
+
+msgid "Crop to selection"
+msgstr "Cắt theo vùng chọn"
+
+msgid "Current monitor"
+msgstr "Màn hình này"
+
+msgid "Default"
+msgstr "Mặc định"
+
+msgid "Default file type"
+msgstr "Loại tệp mặc định"
+
+msgid "Default save folder"
+msgstr "Thư mục lưu mặc định"
+
+msgid "Delay (seconds)"
+msgstr "Chờ (giây)"
+
+msgid "Device removed unsafely"
+msgstr "Thiết bị bị rút ra khi chưa an toàn"
+
+msgid "Do Nothing"
+msgstr "Không làm gì"
+
+#, c-format
+msgid "Do you want to cancel printing of '%s'?"
+msgstr "Bạn muốn hủy in '%s'?"
+
+msgid "Easy Window Management Gestures"
+msgstr "Cử chỉ dễ dùng để quản lý cửa sổ"
+
+msgid "Easy Workspace Gestures"
+msgstr "Cử chỉ dễ dùng cho không gian làm việc"
+
+msgid "Enable click to slide when slide buttons are visible"
+msgstr "Bấm nút trượt để cuộn khi nút đang hiện"
+
+msgid "Engine Settings"
+msgstr "Cài đặt bộ gõ"
+
+msgid "Enter your password..."
+msgstr "Nhập mật khẩu của bạn…"
+
+msgid "Entire desktop"
+msgstr "Toàn màn hình"
+
+msgid "Failed to save screenshot"
+msgstr "Chưa lưu được ảnh chụp màn hình"
+
+msgid "Files you add to Favorites in your file manager will be shown here"
+msgstr "Tệp bạn đánh dấu yêu thích trong trình quản lý tệp sẽ hiện ở đây"
+
+msgid "Gestures marked with this icon can follow your fingers as they move"
+msgstr "Cử chỉ có biểu tượng này chạy theo ngón tay của bạn"
+
+msgid "Hidden Volume"
+msgstr "Ổ ẩn"
+
+msgid "Horizontal"
+msgstr "Ngang"
+
+msgid "Hybrid sleep"
+msgstr "Ngủ kết hợp"
+
+msgid "Icons and text"
+msgstr "Biểu tượng và chữ"
+
+msgid "If the screensaver is active then deactivate it (un-blank the screen)"
+msgstr "Nếu màn hình khóa đang bật thì tắt nó (hiện lại màn hình)"
+
+msgid "If you can reproduce this behavior, please file a report here:"
+msgstr "Nếu lỗi này lặp lại được, bạn hãy báo lỗi tại đây:"
+
+msgid "In Fcitx mode, input methods, additional layouts and their switching shortcuts are managed by Fcitx. Only the first layout configured here is used."
+msgstr "Ở chế độ Fcitx, bộ gõ, các bố cục thêm và phím tắt để chuyển đều do Fcitx quản lý. Chỉ bố cục đầu tiên đặt ở đây được dùng."
+
+msgid "Include pointer"
+msgstr "Chụp cả con trỏ chuột"
+
+msgid "Include window shadow"
+msgstr "Chụp cả bóng cửa sổ"
+
+msgid "Ink cartridge missing"
+msgstr "Thiếu hộp mực"
+
+msgid "Keyboard Layout"
+msgstr "Bố cục bàn phím"
+
+msgid "Keyboard Model"
+msgstr "Kiểu bàn phím"
+
+msgid "Launch file manager after saving"
+msgstr "Mở trình quản lý tệp sau khi lưu"
+
+msgid "Layout:"
+msgstr "Bố cục:"
+
+msgctxt "display rotation"
+msgid "Left"
+msgstr "Trái"
+
+msgctxt "gesture direction"
+msgid "Left"
+msgstr "Sang trái"
+
+msgctxt "sound balance"
+msgid "Left"
+msgstr "Trái"
+
+msgctxt "window buttons position"
+msgid "Left"
+msgstr "Trái"
+
+msgid "Lets a full-screen window send its frames straight to the display instead of having them composited, which lowers latency. On a graphics card with limited video memory, a demanding game may freeze. Not every application can use it."
+msgstr "Cho cửa sổ toàn màn hình gửi hình thẳng ra màn hình thay vì qua bước ghép hình, nhờ đó hình đến nhanh hơn. Với card đồ họa ít bộ nhớ, trò chơi nặng có thể bị treo. Không phải ứng dụng nào cũng dùng được."
+
+msgid "Lock"
+msgstr "Khóa"
+
+msgid "Lock the click type"
+msgstr "Giữ cố định kiểu bấm"
+
+msgid "Log in by typing your user name followed by your password."
+msgstr "Đăng nhập bằng cách gõ tên đăng nhập rồi gõ mật khẩu."
+
+msgid "Low on paper"
+msgstr "Sắp hết giấy"
+
+msgid "Low toner or ink"
+msgstr "Sắp hết mực"
+
+msgid "Manage Fcitx"
+msgstr "Quản lý Fcitx"
+
+msgid "Message to be displayed in lock screen"
+msgstr "Lời nhắn hiện trên màn hình khóa"
+
+msgid "Missing print filter"
+msgstr "Thiếu bộ lọc in"
+
+msgid "New media detected"
+msgstr "Có thiết bị lưu trữ mới"
+
+msgid "Next time, use “Safely Remove Drive” (or “Eject”) from the device menu, and unplug the device only once you are told that it can be removed."
+msgstr "Lần sau, bạn hãy chọn “Gỡ bỏ ổ đĩa an toàn” (hoặc “Đẩy ra”) trong menu của thiết bị, và chỉ rút khi máy báo đã tháo được."
+
+msgid "No Favorite Documents"
+msgstr "Chưa có tài liệu yêu thích"
+
+msgid "No Recent Documents"
+msgstr "Chưa có tài liệu gần đây"
+
+msgid "Offline"
+msgstr "Ngoại tuyến"
+
+#, c-format
+msgid "Open %s"
+msgstr "Mở %s"
+
+msgid "Open Folder"
+msgstr "Mở thư mục"
+
+msgid "Open containing folder"
+msgstr "Mở thư mục chứa tệp"
+
+msgid "Open save folder"
+msgstr "Mở thư mục lưu"
+
+msgid "Out of paper"
+msgstr "Hết giấy"
+
+msgid "Out of toner or ink"
+msgstr "Hết mực"
+
+msgid "PIM Number"
+msgstr "Số PIM"
+
+msgid "Paper jam"
+msgstr "Kẹt giấy"
+
+#, c-format
+msgid "Pinch with %d finger"
+msgid_plural "Pinch with %d fingers"
+msgstr[0] "Chụm %d ngón tay"
+
+msgid "Please try again"
+msgstr "Bạn hãy thử lại"
+
+msgid "Preferences,Settings"
+msgstr "Tùy chọn,Cài đặt,Preferences,Settings"
+
+msgid "Preferences,Settings,Users,Groups"
+msgstr "Tùy chọn,Cài đặt,Người dùng,Nhóm,Preferences,Settings,Users,Groups"
+
+msgid "Prevent applications from stealing focus"
+msgstr "Không cho ứng dụng tự nhảy lên trước"
+
+msgid "Printer error"
+msgstr "Máy in gặp lỗi"
+
+msgid "Query the length of time the screensaver has been active"
+msgstr "Hỏi màn hình khóa đã bật được bao lâu"
+
+msgid "Query the state of the screensaver"
+msgstr "Hỏi màn hình khóa đang bật hay tắt"
+
+msgid "Remember Password"
+msgstr "Nhớ mật khẩu"
+
+msgid "Reset"
+msgstr "Đặt lại"
+
+msgid "Reset All"
+msgstr "Đặt lại tất cả"
+
+msgid "Reset all gestures to their defaults?"
+msgstr "Đặt lại mọi cử chỉ về mặc định?"
+
+msgid "Reset gestures to defaults"
+msgstr "Đặt cử chỉ về mặc định"
+
+msgid "Restart not currently supported in Wayland sessions."
+msgstr "Phiên Wayland chưa khởi động lại theo cách này được."
+
+msgctxt "display rotation"
+msgid "Right"
+msgstr "Phải"
+
+msgctxt "gesture direction"
+msgid "Right"
+msgstr "Sang phải"
+
+msgctxt "sound balance"
+msgid "Right"
+msgstr "Phải"
+
+msgctxt "window buttons position"
+msgid "Right"
+msgstr "Phải"
+
+msgid "Save Screenshot"
+msgstr "Lưu ảnh chụp màn hình"
+
+msgid "Save images of your screen or individual windows"
+msgstr "Chụp cả màn hình, một cửa sổ hoặc một vùng"
+
+msgid "Saving"
+msgstr "Lưu ảnh"
+
+msgid "Screenshot"
+msgstr "Chụp màn hình"
+
+msgid "Select a window — press Esc to cancel"
+msgstr "Chọn một cửa sổ, nhấn Esc để hủy"
+
+#, c-format
+msgid "Select how to open '%s' and whether to perform this action in the future."
+msgstr "Chọn cách mở '%s' và có luôn làm vậy về sau không."
+
+msgid "Selection"
+msgstr "Vùng chọn"
+
+msgid "Send to the front"
+msgstr "Đưa lên đầu"
+
+msgid "Show a different layout"
+msgstr "Hiện bố cục khác"
+
+msgid "Show panels over a fullscreen window"
+msgstr "Hiện thanh tác vụ trên cả cửa sổ toàn màn hình"
+
+msgid "Show properties"
+msgstr "Hiện thuộc tính"
+
+msgid "Show the new layout at the text cursor when switching"
+msgstr "Khi chuyển, hiện bố cục mới ngay tại con trỏ gõ chữ"
+
+msgid "Slide app list"
+msgstr "Cuộn danh sách ứng dụng"
+
+msgid "Something went wrong with Cinnamon."
+msgstr "Cinnamon vừa gặp trục trặc."
+
+msgid "Span a single background across all monitors"
+msgstr "Trải một hình nền qua mọi màn hình"
+
+msgid "Suspend action"
+msgstr "Khi tạm ngưng"
+
+msgid "Suspend then hibernate"
+msgstr "Tạm ngưng rồi ngủ đông"
+
+#, c-format
+msgid "Swipe with %d finger"
+msgid_plural "Swipe with %d fingers"
+msgstr[0] "Vuốt %d ngón tay"
+
+#, c-format
+msgid "Switch back to your unlocked desktop using <Control-Alt-F%u>."
+msgstr "Quay lại màn hình đã mở khóa bằng <Control-Alt-F%u>."
+
+#, c-format
+msgid "Switch to a console using <Control-Alt-F%u>."
+msgstr "Chuyển sang dòng lệnh bằng <Control-Alt-F%u>."
+
+msgid "Switch windows"
+msgstr "Chuyển cửa sổ"
+
+msgid "Take Screenshot"
+msgstr "Chụp màn hình"
+
+msgid "Take a Screenshot of an Area"
+msgstr "Chụp một vùng"
+
+msgid "Take a Screenshot of the Current Window"
+msgstr "Chụp cửa sổ đang dùng"
+
+msgid "Take a Screenshot of the Whole Screen"
+msgstr "Chụp cả màn hình"
+
+msgid "Take a screenshot to begin"
+msgstr "Chụp màn hình để bắt đầu"
+
+#, c-format
+msgid "Tap with %d finger"
+msgid_plural "Tap with %d fingers"
+msgstr[0] "Chạm %d ngón tay"
+
+msgid "Tells the running screensaver process to lock the screen immediately"
+msgstr "Yêu cầu màn hình khóa đang chạy khóa máy ngay"
+
+msgid "The PIM must be a number or empty."
+msgstr "PIM phải là một số hoặc để trống."
+
+msgid "The data on it may be lost or damaged. Even when no file seems to be in use, the system can still have changes waiting to be written to the device."
+msgstr "Dữ liệu trên đó có thể bị mất hoặc hỏng. Kể cả khi không có tệp nào đang mở, máy vẫn có thể còn thay đổi chưa ghi xong vào thiết bị."
+
+msgid "The installed udisks version does not support the PIM setting"
+msgstr "Bản udisks trên máy chưa hỗ trợ PIM"
+
+#, c-format
+msgid "The screensaver has been active for %d second."
+msgid_plural "The screensaver has been active for %d seconds."
+msgstr[0] "Màn hình khóa đã bật được %d giây."
+
+msgid "The screensaver is active"
+msgstr "Màn hình khóa đang bật"
+
+msgid "The screensaver is inactive"
+msgstr "Màn hình khóa đang tắt"
+
+msgid "The screensaver is not currently active."
+msgstr "Màn hình khóa đang không bật."
+
+msgid "The slideshow is off"
+msgstr "Trình chiếu đang tắt"
+
+#, c-format
+msgid "This input method requires the \"%s\" keyboard layout to function correctly. The layout is set automatically when you switch to this input method."
+msgstr "Bộ gõ này cần bố cục bàn phím \"%s\" mới chạy đúng. Bố cục được đặt tự động khi bạn chuyển sang bộ gõ này."
+
+#, c-format
+msgid "To unlock a volume that uses keyfiles, use the <i>%s</i> utility instead."
+msgstr "Để mở khóa ổ dùng tệp khóa, bạn hãy dùng ứng dụng <i>%s</i>."
+
+msgid "Toggle modern gestures that smoothly follow your fingers"
+msgstr "Bật hoặc tắt cử chỉ kiểu mới, chuyển động mượt theo ngón tay"
+
+msgid "Turn hover click on or off"
+msgstr "Bật hoặc tắt tự bấm khi để yên chuột"
+
+msgid "Turn the screensaver on (blank the screen)"
+msgstr "Bật màn hình khóa (tắt hình)"
+
+msgid "Type an away message for the lock screen"
+msgstr "Gõ lời nhắn khi rời máy cho màn hình khóa"
+
+msgid "Unable to render layout"
+msgstr "Chưa vẽ được bố cục này"
+
+msgid "Unable to unlock volume"
+msgstr "Chưa mở khóa được ổ này"
+
+msgid "Undo last edit"
+msgstr "Hoàn tác lần sửa vừa rồi"
+
+msgid "Unlock"
+msgstr "Mở khóa"
+
+msgid "Unmount"
+msgstr "Ngắt kết nối"
+
+msgid "Use a flash"
+msgstr "Nháy sáng khi chụp"
+
+msgid "Use the same background on all monitors"
+msgstr "Dùng chung một hình nền trên mọi màn hình"
+
+msgid "Uses Keyfiles"
+msgstr "Có dùng tệp khóa"
+
+msgid "Version of this application"
+msgstr "Phiên bản của ứng dụng này"
+
+msgid "Vertical"
+msgstr "Dọc"
+
+msgid "We'll help you get your desktop back"
+msgstr "Bạn lấy lại màn hình làm việc theo các bước dưới đây"
+
+msgid "What happens when the computer is suspended. Suspend then hibernate first suspends the computer and hibernates it after a certain amount of time. Hybrid sleep saves the session to disk before suspending."
+msgstr "Máy làm gì khi tạm ngưng. \"Tạm ngưng rồi ngủ đông\" tạm ngưng máy trước, sau một thời gian thì cho máy ngủ đông. \"Ngủ kết hợp\" lưu phiên làm việc vào ổ đĩa rồi mới tạm ngưng."
+
+msgid "When enabled, clicking the slide buttons at either end of the app list will scroll the list in that direction. When disabled, the list will scroll when the mouse pointer hovers over the slide buttons."
+msgstr "Khi bật, bấm nút trượt ở hai đầu danh sách ứng dụng thì danh sách cuộn về phía đó. Khi tắt, danh sách cuộn khi bạn đưa chuột lên nút trượt."
+
+msgid "Window"
+msgstr "Cửa sổ"
+
+msgid "Window management"
+msgstr "Quản lý cửa sổ"
+
+msgid "Windows System Volume"
+msgstr "Ổ hệ thống Windows"
+
+msgid "XKB Options:"
+msgstr "Tùy chọn XKB:"
+
+msgid "You need an external utility like <i>Disks</i> to unlock a volume that uses keyfiles."
+msgstr "Để mở khóa ổ dùng tệp khóa, bạn cần một ứng dụng khác như <i>Ổ đĩa</i>."
+
+msgid "Zoom (default)"
+msgstr "Phóng to (mặc định)"
+
+msgid "administration, grub, boot, system"
+msgstr "quản trị, grub, khởi động, hệ thống, administration, boot, system"
+
+msgid "background, picture, slideshow, wallpaper"
+msgstr "hình nền, ảnh, trình chiếu, background, picture, slideshow, wallpaper"
+
+msgid "display, screen, monitor, layout, resolution, dual, lcd, hidpi"
+msgstr "màn hình, bố cục, độ phân giải, hai màn hình, display, screen, monitor, layout, resolution, dual, lcd, hidpi"
+
+msgid "mouse, touchpad, synaptic, double-click, pointer"
+msgstr "chuột, bàn di chuột, nhấp đúp, con trỏ, mouse, touchpad, synaptic, double-click, pointer"
+
+msgid "onboard,keyboard,caribou"
+msgstr "bàn phím ảo, onboard, keyboard, caribou"
+
+msgid "snapshot,capture,print,screenshot"
+msgstr "ảnh chụp, chụp màn hình, in, snapshot, capture, print, screenshot"
+
+msgid "snapshot;capture;print;screenshot;"
+msgstr "snapshot;capture;print;screenshot;chụp màn hình;ảnh màn hình;chup man hinh;anh man hinh;"
+
+msgid "themes, style, appearance"
+msgstr "giao diện, kiểu dáng, chủ đề, themes, style, appearance"
+
+msgid "user, account, password"
+msgstr "người dùng, tài khoản, mật khẩu, user, account, password"
+
+msgid "user, users, account, accounts, password"
+msgstr "người dùng, tài khoản, mật khẩu, nhóm, user, users, account, accounts, password"
+
+msgid "windows, titlebar, edge, switcher, window list, attention, focus, tile, tiling, snap, snapping, alttab"
+msgstr "cửa sổ, thanh tiêu đề, cạnh, chuyển cửa sổ, danh sách cửa sổ, chú ý, xếp, windows, titlebar, edge, switcher, window list, attention, focus, tile, tiling, snap, snapping, alttab"
+
+#, c-format
+msgid "“%s” was unplugged before it was safely removed."
+msgstr "“%s” bị rút ra khi chưa được ngắt an toàn."

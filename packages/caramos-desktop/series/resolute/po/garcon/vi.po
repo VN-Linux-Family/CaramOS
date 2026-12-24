@@ -1,0 +1,39 @@
+# garcon 4.20.0 of Ubuntu 26.04: its messages in Vietnamese.
+# The English texts: Copyright 2006-2010 Jannis Pohlmann (https://gitlab.xfce.org/xfce/garcon), LGPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: garcon 4.20.0\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, c-format
+msgid "Could not load menu file data from %s"
+msgstr "Chưa đọc được menu từ %s"
+
+#, c-format
+msgid "Could not load menu file data from %s: %s"
+msgstr "Chưa đọc được menu từ %s: %s"
+
+#, c-format
+msgid "Failed to execute command \"%s\"."
+msgstr "Chưa chạy được lệnh \"%s\"."
+
+msgid "Failed to load the applications menu"
+msgstr "Chưa mở được menu ứng dụng"
+
+#, c-format
+msgid "File \"%s\" not found"
+msgstr "Không tìm thấy tệp \"%s\""
+
+msgid "Launch Error"
+msgstr "Chưa mở được ứng dụng"
+
+msgid "_Close"
+msgstr "Đón_g"

@@ -1,0 +1,874 @@
+# xfdesktop4 4.20.1 of Ubuntu 26.04: the texts that Xfce leaves in English, in Vietnamese.
+# The English texts: Copyright 2004-2009 Brian Tarricone (https://gitlab.xfce.org/xfce/xfdesktop), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: xfdesktop 4.20.1\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, c-format
+msgid "%.*s %u%s"
+msgstr "%.*s %u%s"
+
+#, c-format
+msgid "%A at %X"
+msgstr "%A lúc %X"
+
+#, c-format
+msgid ""
+"%s\n"
+"Size: %s\n"
+"Last modified: %s"
+msgstr ""
+"%s\n"
+"Kích thước: %s\n"
+"Sửa lần cuối: %s"
+
+#, c-format
+msgid "%x at %X"
+msgstr "%x lúc %X"
+
+msgid "(not mounted)"
+msgstr "(chưa kết nối)"
+
+msgid "(unknown)"
+msgstr "(không rõ)"
+
+msgid "12"
+msgstr "12"
+
+msgid "48"
+msgstr "48"
+
+msgid "64"
+msgstr "64"
+
+#, c-format
+msgid ""
+"<b>%s</b>\n"
+"Type: %s\n"
+"Size: %s"
+msgstr ""
+"<b>%s</b>\n"
+"Loại: %s\n"
+"Kích thước: %s"
+
+msgid "<b>Appearance</b>"
+msgstr "<b>Hiển thị</b>"
+
+msgid "<b>Desktop Menu</b>"
+msgstr "<b>Menu màn hình nền</b>"
+
+msgid "<b>Window List Menu</b>"
+msgstr "<b>Menu danh sách cửa sổ</b>"
+
+msgid "A desktop file icon error occurred"
+msgstr "Biểu tượng tệp trên màn hình nền gặp lỗi"
+
+msgid "A normal file with the same name already exists. Please delete or rename it."
+msgstr "Đã có một tệp trùng tên. Bạn hãy xóa hoặc đổi tên tệp đó."
+
+msgid "A_rrange Icons"
+msgstr "_Sắp xếp biểu tượng"
+
+msgid "Activate _Primary Menu"
+msgstr "Mở menu _chính"
+
+msgid "Activate _Secondary Menu"
+msgstr "Mở menu _phụ"
+
+msgid "Advance to the next wallpaper on the current workspace"
+msgstr "Đổi sang hình nền tiếp theo ở không gian làm việc này"
+
+msgid "Alt"
+msgstr "Alt"
+
+msgid "Amount of time before a different background is selected."
+msgstr "Sau bao lâu thì đổi hình nền."
+
+msgid "Apply"
+msgstr "Áp dụng"
+
+msgid "Apply to all _workspaces"
+msgstr "Áp dụng cho _mọi không gian làm việc"
+
+msgid "Arrange Desktop _Icons"
+msgstr "Sắp xếp _biểu tượng"
+
+msgid "Arrange Icons"
+msgstr "Sắp xếp biểu tượng"
+
+msgid "Arrange icons"
+msgstr "Sắp xếp biểu tượng"
+
+msgid "Automatically arrange all the icons on the desktop"
+msgstr "Tự sắp xếp mọi biểu tượng trên màn hình nền"
+
+msgid "Automatically select a different background from the current directory."
+msgstr "Tự đổi hình nền bằng ảnh khác trong thư mục này."
+
+msgid "B_utton:"
+msgstr "Nút _chuột:"
+
+msgid "Behavior"
+msgstr "Cách hoạt động"
+
+msgid "Bottom Left Horizontal"
+msgstr "Từ góc dưới trái, xếp ngang"
+
+msgid "Bottom Left Vertical"
+msgstr "Từ góc dưới trái, xếp dọc"
+
+msgid "Bottom Right Horizontal"
+msgstr "Từ góc dưới phải, xếp ngang"
+
+msgid "Bottom Right Vertical"
+msgstr "Từ góc dưới phải, xếp dọc"
+
+msgid "C_olor:"
+msgstr "_Màu:"
+
+msgid "C_reate"
+msgstr "_Tạo"
+
+#, c-format
+msgid "Cannot convert filename \"%s\" to the local encoding"
+msgstr "Chưa đổi được tên tệp \"%s\" sang bảng mã của máy"
+
+msgid "Cause xfdesktop to quit"
+msgstr "Yêu cầu xfdesktop thoát"
+
+msgid "Change the _background "
+msgstr "Đổi _hình nền "
+
+msgid "Choose the folder to select wallpapers from."
+msgstr "Chọn thư mục chứa hình nền."
+
+msgid "Control"
+msgstr "Control"
+
+msgid "Copy _Here"
+msgstr "Sao _chép vào đây"
+
+msgid "Could not create a new file"
+msgstr "Chưa tạo được tệp mới"
+
+msgid "Could not create a new folder"
+msgstr "Chưa tạo được thư mục mới"
+
+#, c-format
+msgid "Could not create the desktop folder \"%s\""
+msgstr "Chưa tạo được thư mục màn hình nền \"%s\""
+
+msgid "Could not empty the trash"
+msgstr "Chưa làm trống được Thùng rác"
+
+#, c-format
+msgid "Create Document from template \"%s\""
+msgstr "Tạo tài liệu từ mẫu \"%s\""
+
+msgid "Create File Error"
+msgstr "Chưa tạo được tệp"
+
+msgid "Create New Folder"
+msgstr "Tạo thư mục mới"
+
+msgid "Create _Document"
+msgstr "Tạo _tài liệu"
+
+msgid "Create _Folder"
+msgstr "Tạo thư _mục"
+
+msgid "Cu_t"
+msgstr "Cắ_t"
+
+msgid "Cycle Next Background"
+msgstr "Đổi sang hình nền tiếp theo"
+
+msgid "Default Icons"
+msgstr "Biểu tượng mặc định"
+
+msgid "Delete Error"
+msgstr "Chưa xóa được"
+
+msgid "Desktop Folder Error"
+msgstr "Lỗi thư mục màn hình nền"
+
+msgid "Desktop _Icons"
+msgstr "_Biểu tượng"
+
+msgid "Devices"
+msgstr "Thiết bị"
+
+msgid "Disable debug messages"
+msgstr "Tắt thông báo gỡ lỗi"
+
+msgid "Display version information"
+msgstr "Hiện thông tin phiên bản"
+
+msgid "Do _not ask me again"
+msgstr "_Không hỏi lại"
+
+msgid "Do not wait for a window manager on startup"
+msgstr "Không chờ trình quản lý cửa sổ khi khởi động"
+
+msgid "Drop Failure"
+msgstr "Chưa thả được"
+
+msgid "Edit _Launcher"
+msgstr "_Sửa biểu tượng ứng dụng"
+
+msgid "Eject Finished"
+msgstr "Đã đẩy ra"
+
+msgid "Ejecting device"
+msgstr "Đang đẩy thiết bị ra"
+
+msgid "Enable debug messages"
+msgstr "Bật thông báo gỡ lỗi"
+
+msgid "Enter the name:"
+msgstr "Nhập tên:"
+
+msgid "Error"
+msgstr "Lỗi"
+
+#, c-format
+msgid "Failed to eject \"%s\""
+msgstr "Chưa đẩy được \"%s\" ra"
+
+msgid "Failed to load the desktop folder"
+msgstr "Chưa mở được thư mục màn hình nền"
+
+#, c-format
+msgid "Failed to mount \"%s\""
+msgstr "Chưa kết nối được \"%s\""
+
+#, c-format
+msgid "Failed to run \"%s\""
+msgstr "Chưa chạy được \"%s\""
+
+#, c-format
+msgid "Failed to save dropped file to '%s'"
+msgstr "Chưa lưu được tệp vừa thả vào '%s'"
+
+msgid "File Icons"
+msgstr "Biểu tượng tệp"
+
+msgid "File Properties Error"
+msgstr "Chưa xem được thuộc tính"
+
+msgid "File System"
+msgstr "Hệ thống tệp"
+
+msgid "File/Launcher icons are not enabled. You can enable them from the \"Desktop Icons\" tab."
+msgstr "Biểu tượng tệp đang tắt. Bạn bật trong thẻ \"Biểu tượng\"."
+
+msgid "Fixed Disks and Drives"
+msgstr "Ổ đĩa trong máy"
+
+msgid "Fo_nt size:"
+msgstr "Cỡ _chữ:"
+
+msgid "Font co_lor:"
+msgstr "_Màu chữ:"
+
+msgid "General"
+msgstr "Chung"
+
+msgid "Horizontal gradient"
+msgstr "Chuyển màu ngang"
+
+msgid "Icon _size:"
+msgstr "_Cỡ biểu tượng:"
+
+msgid "Icon _type:"
+msgstr "_Loại biểu tượng:"
+
+msgid "Icons"
+msgstr "Biểu tượng"
+
+msgid "Image selection is unavailable while the image style is set to None."
+msgstr "Kiểu ảnh đang là Không nên chưa chọn được ảnh."
+
+msgid "Include applications menu on _desktop right click"
+msgstr "Hiện menu ứng dụng khi bấm chuột _phải trên màn hình nền"
+
+msgid "Label bac_kground color:"
+msgstr "Màu _nền nhãn:"
+
+msgid "Left"
+msgstr "Trái"
+
+msgid "List windows on a_ll workspaces"
+msgstr "Hiện cửa sổ của mọi không gian _làm việc"
+
+msgid "Middle"
+msgstr "Giữa"
+
+msgid "Minimized application icons"
+msgstr "Biểu tượng ứng dụng đang thu nhỏ"
+
+msgid "Mo_difier:"
+msgstr "_Kèm phím:"
+
+msgid "Mo_ve to Trash"
+msgstr "Chuyển vào Thùng _rác"
+
+msgid "Modi_fier:"
+msgstr "Kèm _phím:"
+
+#, c-format
+msgid "Monitor %d"
+msgstr "Màn hình %d"
+
+msgid "Monitors"
+msgstr "Màn hình"
+
+msgid "Move this dialog to the display and workspace you want to edit the settings for."
+msgstr "Kéo cửa sổ này sang màn hình và không gian làm việc bạn muốn chỉnh."
+
+msgid "Move this dialog to the display you want to edit the settings for."
+msgstr "Kéo cửa sổ này sang màn hình bạn muốn chỉnh."
+
+msgid "Move this dialog to the workspace you want to edit the settings for."
+msgstr "Kéo cửa sổ này sang không gian làm việc bạn muốn chỉnh."
+
+#, c-format
+msgid ""
+"Name: %s\n"
+"Type: %s\n"
+"Mounted at: %s\n"
+"Size: %s\n"
+"Free Space: %s"
+msgstr ""
+"Tên: %s\n"
+"Loại: %s\n"
+"Kết nối tại: %s\n"
+"Kích thước: %s\n"
+"Còn trống: %s"
+
+#, c-format
+msgid ""
+"Name: %s\n"
+"Type: %s\n"
+"Size: %s\n"
+"Last modified: %s"
+msgstr ""
+"Tên: %s\n"
+"Loại: %s\n"
+"Kích thước: %s\n"
+"Sửa lần cuối: %s"
+
+msgid "Network Shares"
+msgstr "Thư mục chia sẻ trên mạng"
+
+msgid "New Empty File"
+msgstr "Tệp trống mới"
+
+msgid "New Folder"
+msgstr "Thư mục mới"
+
+msgid "No templates installed"
+msgstr "Chưa có mẫu nào"
+
+msgid "None of the icons selected support being renamed."
+msgstr "Không biểu tượng nào đang chọn đổi tên được."
+
+msgid "Ope_n With"
+msgstr "Mở _bằng"
+
+msgid "Ope_n With Other Application"
+msgstr "Mở bằng ứng dụng _khác"
+
+msgid "Ope_n With Other Application..."
+msgstr "Mở bằng ứng dụng _khác…"
+
+msgid "Open _Filesystem"
+msgstr "Mở _hệ thống tệp"
+
+msgid "Open _Home"
+msgstr "Mở thư mục _cá nhân"
+
+msgid "Open _Trash"
+msgstr "Mở Thùng _rác"
+
+msgid "Other Devices"
+msgstr "Thiết bị khác"
+
+msgid "Paste Into Folder"
+msgstr "Dán vào thư mục"
+
+msgid "Paste _Into Folder"
+msgstr "Dán _vào thư mục"
+
+msgid "Placement _direction:"
+msgstr "_Hướng xếp:"
+
+#, c-format
+msgid "Please report bugs to <%s>."
+msgstr "Bạn hãy báo lỗi tới <%s>."
+
+msgid "Pop up the menu (at the current mouse position)"
+msgstr "Mở menu (tại chỗ con trỏ chuột)"
+
+msgid "Pop up the window list (at the current mouse position)"
+msgstr "Mở danh sách cửa sổ (tại chỗ con trỏ chuột)"
+
+msgid "Quit"
+msgstr "Thoát"
+
+msgid "Randomly selects another image from the same directory when the wallpaper is to cycle."
+msgstr "Mỗi lần đổi, chọn ngẫu nhiên một ảnh khác trong thư mục này."
+
+msgid "Reload all settings"
+msgstr "Đọc lại mọi cài đặt"
+
+msgid "Removable Disks and Drives"
+msgstr "USB và ổ đĩa rời"
+
+msgid "Removable Volume"
+msgstr "Ổ rời"
+
+msgid "Rename Error"
+msgstr "Chưa đổi được tên"
+
+msgid "Right"
+msgstr "Phải"
+
+msgid "SOCKET ID"
+msgstr "SOCKET ID"
+
+msgid "Safely _Remove Volume"
+msgstr "_Tháo ổ an toàn"
+
+msgid "Select First Color"
+msgstr "Chọn màu thứ nhất"
+
+msgid "Select Second Color"
+msgstr "Chọn màu thứ hai"
+
+msgid "Select _All"
+msgstr "Chọn _tất cả"
+
+msgid "Select a Directory"
+msgstr "Chọn một thư mục"
+
+msgid "Select this option to display preview-able files on the desktop as automatically generated thumbnail icons."
+msgstr "Chọn để các tệp xem trước được hiện thành ảnh thu nhỏ trên màn hình nền."
+
+msgid "Set Defa_ult Application..."
+msgstr "Đặt ứng dụng _mặc định…"
+
+msgid "Set desktop background and menu and icon behavior"
+msgstr "Đặt hình nền, menu và biểu tượng trên màn hình nền"
+
+msgid "Settings manager socket"
+msgstr "Socket của trình quản lý cài đặt"
+
+msgid "Sh_ow application icons in menu"
+msgstr "Hiện biểu tượng ứng dụn_g trong menu"
+
+msgid "Shift"
+msgstr "Shift"
+
+msgid "Show \"Delete\" option in file context menu"
+msgstr "Hiện mục \"Xóa\" trong menu của tệp"
+
+msgid "Show _Hidden Files"
+msgstr "Hiện tệp ẩ_n"
+
+msgid "Show _application icons in menu"
+msgstr "Hiện _biểu tượng ứng dụng trong menu"
+
+msgid "Show _window list menu on desktop middle click"
+msgstr "Hiện _danh sách cửa sổ khi bấm nút chuột giữa trên màn hình nền"
+
+msgid "Show a section listing all _urgent windows on other workspaces"
+msgstr "Hiện riêng các cửa sổ đang cần chú _ý ở không gian làm việc khác"
+
+msgid "Show a_dd and remove workspace options in list"
+msgstr "Hiện mục thêm và _xóa không gian làm việc"
+
+msgid "Show confirmation dialog before arran_ging icons"
+msgstr "Hỏi lại trước khi _sắp xếp biểu tượng"
+
+msgid "Show hidden files on the desktop"
+msgstr "Hiện tệp ẩn trên màn hình nền"
+
+msgid "Show icon toolt_ips. Size:"
+msgstr "Hiện chú _giải của biểu tượng. Cỡ:"
+
+msgid "Show icons only on _primary display"
+msgstr "Chỉ hiện biểu tượng trên màn hình _chính"
+
+msgid "Show s_ticky windows only in active workspace"
+msgstr "Chỉ hiện cửa sổ gắ_n cố định ở không gian làm việc đang dùng"
+
+msgid "Show t_humbnails"
+msgstr "Hiện ảnh _thu nhỏ"
+
+msgid "Show workspace _names in list"
+msgstr "Hiện _tên không gian làm việc trong danh sách"
+
+msgid "Single click to _activate items"
+msgstr "Bấm một lần để _mở"
+
+msgid "Size of the tooltip preview image."
+msgstr "Cỡ ảnh xem trước trong chú giải."
+
+msgid "Solid color"
+msgstr "Một màu"
+
+msgid "Spanning Screens"
+msgstr "Trải qua các màn hình"
+
+msgid "Specifies the \"right\" or \"bottom\" color of the gradient."
+msgstr "Màu bên \"phải\" hay phía \"dưới\" khi chuyển màu."
+
+msgid "Specifies the solid color, or the \"left\" or \"top\" color of the gradient."
+msgstr "Màu nền, hoặc màu bên \"trái\" hay phía \"trên\" khi chuyển màu."
+
+msgid "Specify how often the background will change."
+msgstr "Bao lâu đổi hình nền một lần."
+
+msgid "Specify how the image will be resized to fit the screen."
+msgstr "Chỉnh cỡ ảnh cho vừa màn hình theo cách nào."
+
+msgid "Specify the style of the color drawn behind the backdrop image."
+msgstr "Kiểu màu vẽ phía sau hình nền."
+
+msgid "St_yle:"
+msgstr "_Kiểu:"
+
+msgid "Stop the _Multi-Disk Drive"
+msgstr "_Dừng ổ nhiều đĩa"
+
+msgid "The Xfce development team. All rights reserved."
+msgstr "Nhóm phát triển Xfce. Giữ mọi quyền."
+
+msgid "The application chooser could not be opened"
+msgstr "Chưa mở được phần chọn ứng dụng"
+
+#, c-format
+msgid "The device \"%s\" has been safely removed from the system. "
+msgstr "Đã tháo thiết bị \"%s\" an toàn. "
+
+#, c-format
+msgid "The device \"%s\" is being ejected. This may take some time"
+msgstr "Đang đẩy thiết bị \"%s\" ra. Việc này có thể mất một lúc"
+
+#, c-format
+msgid "The device \"%s\" is being unmounted by the system. Please do not remove the media or disconnect the drive"
+msgstr "Máy đang ngắt kết nối thiết bị \"%s\". Bạn chưa rút thiết bị vội nhé"
+
+msgid "The file could not be opened"
+msgstr "Chưa mở được tệp"
+
+msgid "The file could not be renamed"
+msgstr "Chưa đổi được tên tệp"
+
+msgid "The file properties dialog could not be opened"
+msgstr "Chưa mở được cửa sổ thuộc tính của tệp"
+
+msgid "The file transfer could not be performed"
+msgstr "Chưa chép hoặc chuyển được tệp"
+
+msgid "The files could not be renamed"
+msgstr "Chưa đổi được tên các tệp này"
+
+msgid "The folder could not be opened"
+msgstr "Chưa mở được thư mục"
+
+msgid "The requested operation could not be completed"
+msgstr "Chưa làm được việc vừa yêu cầu"
+
+msgid "The selected files could not be deleted"
+msgstr "Chưa xóa được các tệp đang chọn"
+
+msgid "The selected files could not be moved to the trash"
+msgstr "Chưa chuyển được các tệp đang chọn vào Thùng rác"
+
+#, c-format
+msgid "There is data that needs to be written to the device \"%s\" before it can be removed. Please do not remove the media or disconnect the drive"
+msgstr "Vẫn còn dữ liệu cần ghi vào thiết bị \"%s\" trước khi rút. Bạn chưa rút thiết bị vội nhé"
+
+msgid "This feature requires a file manager service to be present (such as the one supplied by Thunar)."
+msgstr "Việc này cần một trình quản lý tệp (ví dụ Thunar) đang chạy."
+
+msgid "This feature requires a trash service to be present (such as the one supplied by Thunar)."
+msgstr "Việc này cần dịch vụ Thùng rác (ví dụ của Thunar) đang chạy."
+
+msgid ""
+"This will reorder all desktop items and place them on different screen positions.\n"
+"Are you sure?"
+msgstr ""
+"Mọi mục trên màn hình nền sẽ được xếp lại, vị trí của chúng sẽ thay đổi.\n"
+"Bạn muốn làm vậy không?"
+
+#, c-format
+msgid "Today at %X"
+msgstr "Hôm nay lúc %X"
+
+msgid "Top Left Horizontal"
+msgstr "Từ góc trên trái, xếp ngang"
+
+msgid "Top Left Vertical"
+msgstr "Từ góc trên trái, xếp dọc"
+
+msgid "Top Right Horizontal"
+msgstr "Từ góc trên phải, xếp ngang"
+
+msgid "Top Right Vertical"
+msgstr "Từ góc trên phải, xếp dọc"
+
+msgid "Transfer Error"
+msgstr "Chưa chuyển được tệp"
+
+msgid "Transparent"
+msgstr "Trong suốt"
+
+msgid "Trash"
+msgstr "Thùng rác"
+
+msgid "Trash Error"
+msgstr "Lỗi Thùng rác"
+
+msgid "Trash is empty"
+msgstr "Thùng rác đang trống"
+
+#, c-format
+msgid "Type '%s --help' for usage."
+msgstr "Gõ '%s --help' để xem cách dùng."
+
+msgid "U_nselect All"
+msgstr "_Bỏ chọn tất cả"
+
+msgid "Un_minimize Window"
+msgstr "_Hiện lại cửa sổ"
+
+msgid "Unable to contact settings server"
+msgstr "Chưa kết nối được với dịch vụ cài đặt"
+
+#, c-format
+msgid "Unable to create new file \"%1$s\" from template file \"%2$s\": %3$s"
+msgstr "Chưa tạo được tệp \"%1$s\" từ mẫu \"%2$s\": %3$s"
+
+#, c-format
+msgid "Unable to create new folder \"%1$s\": %2$s"
+msgstr "Chưa tạo được thư mục \"%1$s\": %2$s"
+
+#, c-format
+msgid "Unable to load images from folder \"%s\""
+msgstr "Chưa mở được ảnh trong thư mục \"%s\""
+
+msgid "Unknown"
+msgstr "Không rõ"
+
+msgid "Unmount Finished"
+msgstr "Đã ngắt kết nối"
+
+msgid "Unmounting device"
+msgstr "Đang ngắt kết nối thiết bị"
+
+msgid "Use _submenus for the windows in each workspace"
+msgstr "Mỗi không gian làm việc một menu c_on"
+
+msgid "Version information"
+msgstr "Thông tin phiên bản"
+
+msgid "Vertical gradient"
+msgstr "Chuyển màu dọc"
+
+#, c-format
+msgid "Wallpaper for %s"
+msgstr "Hình nền cho %s"
+
+msgid "Wallpaper for my desktop"
+msgstr "Hình nền"
+
+msgid "Window Icons"
+msgstr "Biểu tượng cửa sổ"
+
+msgid "Window List"
+msgstr "Danh sách cửa sổ"
+
+msgid ""
+"Would you like to arrange all existing\n"
+"icons according to the selected orientation?"
+msgstr ""
+"Bạn muốn xếp lại các biểu tượng\n"
+"theo hướng vừa chọn?"
+
+#, c-format
+msgid "Would you like to assign an existing desktop icon layout to monitor <b>%s</b>?"
+msgstr "Bạn muốn dùng một cách xếp biểu tượng đã có cho màn hình <b>%s</b>?"
+
+msgid "Writing data to device"
+msgstr "Đang ghi dữ liệu vào thiết bị"
+
+#, c-format
+msgid "Yesterday at %X"
+msgstr "Hôm qua lúc %X"
+
+msgid "Zoomed"
+msgstr "Phóng kín màn hình"
+
+msgid "_Activate Icon"
+msgstr "_Mở biểu tượng"
+
+msgid "_Applications"
+msgstr "_Ứng dụng"
+
+msgid "_Arrange folders before files"
+msgstr "Xếp thư mục _trước tệp"
+
+msgid "_Background"
+msgstr "_Hình nền"
+
+msgid "_Button:"
+msgstr "_Nút chuột:"
+
+msgid "_Cancel"
+msgstr "_Hủy"
+
+msgid "_Close"
+msgstr "Đón_g"
+
+msgid "_Close Window"
+msgstr "Đó_ng cửa sổ"
+
+msgid "_Copy"
+msgstr "Sao _chép"
+
+msgid "_Delete"
+msgstr "_Xóa"
+
+msgid "_Disconnect Volume"
+msgstr "_Ngắt kết nối ổ"
+
+msgid "_Edit desktop menu"
+msgstr "_Sửa menu màn hình nền"
+
+msgid "_Eject Volume"
+msgstr "_Đẩy ổ ra"
+
+msgid "_File/Launcher Icons"
+msgstr "Biểu tượng _tệp"
+
+msgid "_Folder:"
+msgstr "_Thư mục:"
+
+msgid "_Help"
+msgstr "_Trợ giúp"
+
+msgid "_Keyboard Shortcuts"
+msgstr "_Phím tắt"
+
+msgid "_Link Here"
+msgstr "Tạo _liên kết tại đây"
+
+msgid "_Lock Volume"
+msgstr "_Khóa ổ"
+
+msgid "_Menus"
+msgstr "_Menu"
+
+msgid "_Move Here"
+msgstr "_Chuyển vào đây"
+
+msgid "_Next Background"
+msgstr "Hình nền tiếp th_eo"
+
+msgid "_OK"
+msgstr "_OK"
+
+msgid "_Open All"
+msgstr "_Mở tất cả"
+
+msgid "_Open in New Window"
+msgstr "_Mở trong cửa sổ mới"
+
+msgid "_Paste"
+msgstr "_Dán"
+
+msgid "_Properties"
+msgstr "Th_uộc tính"
+
+msgid "_Properties..."
+msgstr "Th_uộc tính…"
+
+msgid "_Random Order"
+msgstr "Thứ tự _ngẫu nhiên"
+
+msgid "_Reload"
+msgstr "_Tải lại"
+
+msgid "_Rename"
+msgstr "Đổi _tên"
+
+msgid "_Run Program..."
+msgstr "_Chạy chương trình…"
+
+msgid "_Toggle Cursor Icon"
+msgstr "Chọn hoặc _bỏ chọn biểu tượng"
+
+msgid "_Underline text on hover"
+msgstr "_Gạch chân chữ khi đưa chuột lên"
+
+msgid "_Unmount Volume"
+msgstr "N_gắt kết nối ổ"
+
+msgid "at start up"
+msgstr "khi khởi động"
+
+msgid "chronologically"
+msgstr "theo giờ trong ngày"
+
+msgid "every day"
+msgstr "mỗi ngày"
+
+msgid "every hour"
+msgstr "mỗi giờ"
+
+msgid "in hours:"
+msgstr "sau số giờ:"
+
+msgid "in minutes:"
+msgstr "sau số phút:"
+
+msgid "in seconds:"
+msgstr "sau số giây:"
+
+msgid "Spanning screens"
+msgstr "Trải qua các màn hình"
+
+#, c-format
+msgid "Trash contains %d items"
+msgstr "Thùng rác có %d mục"
+
+msgid "Trash contains one item"
+msgstr "Thùng rác có một mục"
+
+#, c-format
+msgid "Wallpaper for %s on Monitor %d"
+msgstr "Hình nền cho %s ở màn hình %d"
+
+#, c-format
+msgid "Wallpaper for %s on Monitor %d (%s)"
+msgstr "Hình nền cho %s ở màn hình %d (%s)"
+
+#, c-format
+msgid "Wallpaper for Monitor %d"
+msgstr "Hình nền cho màn hình %d"
+
+#, c-format
+msgid "Wallpaper for Monitor %d (%s)"
+msgstr "Hình nền cho màn hình %d (%s)"

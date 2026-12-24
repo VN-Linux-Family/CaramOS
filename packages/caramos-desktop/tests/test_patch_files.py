@@ -24,8 +24,9 @@ from realfiles import (
     form_bytes, run_patch,
 )
 
+WORDS = ("captain-buttons", "mintsysadm-menu")  # test_vietnamese_words.py has these
 PATCHED = [item for item in PRISTINE if item.patch is not None]
-PATCHED_27 = [item for item in PRISTINE_27 if item.patch is not None]
+PATCHED_27 = [item for item in PRISTINE_27 if item.patch is not None and item.patch not in WORDS]
 APPLETS = "/usr/share/cinnamon/applets"
 CALENDAR = f"{APPLETS}/calendar@cinnamon.org/calendar.js"
 # "<file name>.patch", or "<file name>.1x-<first 8 of the form's sha256>.patch".
@@ -117,6 +118,7 @@ class PatchFilesTest(unittest.TestCase):
         """A file under a name of the index that neither index lists would ship without a test."""
         every = [*PATCHED, *PATCHED_27, *(item for item in PRISTINE_XFCE if item.patch is not None)]
         known = {item.patch_file for item in every} | {form.diff for form in FORMS}
+        known |= {item.patch_file for item in PRISTINE_27 if item.patch in WORDS}
         on_disk = {path for folder in PATCH_FOLDERS for path in folder.glob("*/*/*")}
         self.assertEqual(on_disk, known)
 

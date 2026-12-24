@@ -1,0 +1,621 @@
+# mintsysadm 1.1.4 of Linux Mint 27 in Vietnamese.
+# The English texts: Copyright 2026 Linux Mint (https://github.com/linuxmint/mintsysadm), GPL-3+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: mintsysadm 1.1.4\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, python-format
+msgid "%d packages removed"
+msgstr "Đã gỡ %d gói"
+
+msgid "(manually tracked)"
+msgstr "(theo dõi thủ công)"
+
+#, python-format
+msgid ", %d skipped"
+msgstr ", bỏ qua %d"
+
+msgid "0"
+msgstr "0"
+
+msgid "A password is needed to encrypt the home directory. Make sure to communicate it to the user."
+msgstr "Phải có mật khẩu thì mới mã hóa được thư mục cá nhân. Nhớ báo mật khẩu này cho người dùng."
+
+msgid "Accessing the webcam..."
+msgstr "Đang mở webcam..."
+
+msgid "Account Details"
+msgstr "Thông tin tài khoản"
+
+msgid "Account details"
+msgstr "Thông tin tài khoản"
+
+msgid "Active"
+msgstr "Đang dùng"
+
+msgid "Active kernel:"
+msgstr "Kernel đang dùng:"
+
+msgid "Active, protected"
+msgstr "Đang dùng, được giữ lại"
+
+msgid "Add"
+msgstr "Thêm"
+
+msgid "Add a new user..."
+msgstr "Thêm người dùng mới..."
+
+msgid "Add an environment variable"
+msgstr "Thêm biến môi trường"
+
+msgid "Add or remove users"
+msgstr "Thêm hoặc xóa tài khoản trên máy"
+
+msgid "Administrator"
+msgstr "Quản trị viên"
+
+msgid "All"
+msgstr "Tất cả"
+
+msgid "All kernels"
+msgstr "Tất cả kernel"
+
+msgid "Allowed sleep modes"
+msgstr "Chế độ ngủ được phép dùng"
+
+msgid "An error occurred. The password was not changed."
+msgstr "Có lỗi xảy ra. Mật khẩu chưa được đổi."
+
+msgid "An error occurred. Your password was not changed."
+msgstr "Có lỗi xảy ra. Mật khẩu của bạn chưa được đổi."
+
+#, python-format
+msgid "Are you sure you want to permanently delete %s and all the files associated with this user?"
+msgstr "Bạn có chắc muốn xóa vĩnh viễn %s cùng toàn bộ tệp của người dùng này không?"
+
+msgid "Automatic cleanup"
+msgstr "Tự động dọn dẹp"
+
+msgid "Available"
+msgstr "Có thể cài"
+
+msgid "Available sleep modes"
+msgstr "Chế độ ngủ dùng được"
+
+msgid "Browse for more pictures..."
+msgstr "Chọn ảnh khác..."
+
+msgid "Bug reports"
+msgstr "Báo lỗi"
+
+msgid "Cancel"
+msgstr "Hủy"
+
+msgid "Capture"
+msgstr "Chụp"
+
+msgid "Change"
+msgstr "Đổi"
+
+msgid "Change Password"
+msgstr "Đổi mật khẩu"
+
+msgid "Changelog"
+msgstr "Nhật ký thay đổi"
+
+msgid "Choose the sleep modes you want to allow."
+msgstr "Chọn những chế độ ngủ bạn cho máy dùng."
+
+msgid "Clean up"
+msgstr "Dọn dẹp"
+
+msgid "Clean up now"
+msgstr "Dọn ngay"
+
+msgid "Cleaning up kernels"
+msgstr "Dọn kernel"
+
+msgid "Cleanup runs weekly."
+msgstr "Máy dọn mỗi tuần một lần."
+
+msgid "Confirm password"
+msgstr "Nhập lại mật khẩu"
+
+msgid "Current password"
+msgstr "Mật khẩu hiện tại"
+
+msgid "Current state"
+msgstr "Tình trạng hiện tại"
+
+msgid "Default"
+msgstr "Mặc định"
+
+#, python-format
+msgid "Default — %s"
+msgstr "Mặc định — %s"
+
+msgid "Edge"
+msgstr "Edge"
+
+msgid "Encrypted Home Directory"
+msgstr "Mã hóa thư mục cá nhân"
+
+msgid "Enter the variable in NAME=VALUE format."
+msgstr "Nhập biến theo dạng TÊN=GIÁ_TRỊ."
+
+msgid "Environment Variables"
+msgstr "Biến môi trường"
+
+msgid "Environment variables"
+msgstr "Biến môi trường"
+
+msgid "Environment variables must use the NAME=VALUE format."
+msgstr "Biến môi trường phải có dạng TÊN=GIÁ_TRỊ."
+
+msgid "Fair"
+msgstr "Tạm được"
+
+msgid "Fix any detected issues to make allowed sleep modes available."
+msgstr "Hãy xử lý các vấn đề nêu ở đây thì những chế độ ngủ đã cho phép mới dùng được."
+
+msgid "Flavor"
+msgstr "Loại"
+
+msgid "Full Name"
+msgstr "Họ và tên"
+
+msgid "Generate a password"
+msgstr "Tạo mật khẩu ngẫu nhiên"
+
+msgid "Good"
+msgstr "Tốt"
+
+msgid "Hardware Enablement"
+msgstr "Hỗ trợ phần cứng mới"
+
+msgid "Hibernate"
+msgstr "Ngủ đông"
+
+msgid "Hibernation method"
+msgstr "Cách ngủ đông"
+
+msgid "Hide password"
+msgstr "Ẩn mật khẩu"
+
+msgid "History"
+msgstr "Lịch sử"
+
+msgid "Hybrid sleep"
+msgstr "Ngủ kết hợp"
+
+msgid "Images"
+msgstr "Hình ảnh"
+
+msgid "Install"
+msgstr "Cài đặt"
+
+msgid "Installed"
+msgstr "Đã cài"
+
+#, python-format
+msgid "Installed kernels: %d"
+msgstr "Số kernel đã cài: %d"
+
+msgid "Installed, protected"
+msgstr "Đã cài, được giữ lại"
+
+msgid "Internal Error"
+msgstr "Chương trình gặp lỗi"
+
+msgid "Invalid username. Only lowercase letters, numbers, hyphens and underscores are allowed."
+msgstr "Tên đăng nhập không hợp lệ. Chỉ dùng chữ thường không dấu, chữ số, dấu gạch ngang và dấu gạch dưới."
+
+msgid "Keeps the session in memory (RAM). The computer is still running but uses only a bit of power."
+msgstr "Giữ mọi thứ đang mở trong bộ nhớ (RAM). Máy vẫn chạy nhưng chỉ tốn rất ít điện."
+
+msgid "Kernel cleanup history"
+msgstr "Lịch sử dọn kernel"
+
+msgid "Kernel series"
+msgstr "Dòng kernel"
+
+msgid "Kernel support"
+msgstr "Khả năng của kernel"
+
+msgid "Kernel version"
+msgstr "Phiên bản kernel"
+
+msgid "Kernels"
+msgstr "Kernel"
+
+msgid "LTS"
+msgstr "LTS"
+
+msgid "Last Login"
+msgstr "Đăng nhập lần cuối"
+
+msgid "Links"
+msgstr "Liên kết"
+
+msgid "Log out and log back in for changes to take effect."
+msgstr "Đăng xuất rồi đăng nhập lại để thay đổi có hiệu lực."
+
+msgid "Long Term Support"
+msgstr "Hỗ trợ dài hạn"
+
+msgid "Manually tracked"
+msgstr "Theo dõi thủ công"
+
+msgid "Mark as tracked"
+msgstr "Đánh dấu đang theo dõi"
+
+msgid "Mark as untracked"
+msgstr "Bỏ đánh dấu theo dõi"
+
+#, python-format
+msgid "Mark the %s series as tracked?"
+msgstr "Đánh dấu dòng %s là đang theo dõi?"
+
+msgid "Mirror Picture"
+msgstr "Lật ảnh như soi gương"
+
+msgid "Never"
+msgstr "Chưa bao giờ"
+
+msgid "New password"
+msgstr "Mật khẩu mới"
+
+msgid "No cleanup has run yet."
+msgstr "Máy chưa dọn lần nào."
+
+msgid "No kernel series are tracked. This computer may not receive kernel security updates.\n"
+msgstr "Chưa theo dõi dòng kernel nào. Máy có thể không nhận được bản cập nhật bảo mật cho kernel.\n"
+
+msgid "No password set"
+msgstr "Chưa đặt mật khẩu"
+
+msgid "No problems detected"
+msgstr "Không thấy vấn đề nào"
+
+msgid "No resume device is set."
+msgstr "Chưa đặt thiết bị khôi phục."
+
+msgid "No swap partition or swap file is in use."
+msgstr "Máy không dùng phân vùng swap hay tệp swap nào."
+
+msgid "None"
+msgstr "Không có"
+
+msgid "Number of installed kernels to keep in each tracked series"
+msgstr "Số kernel giữ lại trong mỗi dòng đang theo dõi"
+
+msgid "Open"
+msgstr "Mở"
+
+msgid "Package name"
+msgstr "Tên gói"
+
+msgid "Packages to keep"
+msgstr "Gói giữ lại"
+
+msgid "Packages to remove"
+msgstr "Gói sẽ gỡ"
+
+msgid "Password"
+msgstr "Mật khẩu"
+
+msgid "Passwords do not match"
+msgstr "Mật khẩu nhập lại không khớp"
+
+msgid "Platform (the firmware powers off)"
+msgstr "Platform (firmware tắt máy)"
+
+msgid "Protect"
+msgstr "Giữ lại"
+
+msgid "Protected kernels are never removed during cleanup."
+msgstr "Kernel được giữ lại sẽ không bị gỡ khi dọn dẹp."
+
+msgid "Remove"
+msgstr "Gỡ"
+
+#, python-format
+msgid "Remove kernel %s?"
+msgstr "Gỡ kernel %s?"
+
+msgid "Remove older kernels automatically"
+msgstr "Tự động gỡ các kernel cũ"
+
+msgid "Remove older kernels?"
+msgstr "Gỡ các kernel cũ?"
+
+msgid "Remove picture"
+msgstr "Bỏ ảnh"
+
+msgid "Remove this user..."
+msgstr "Xóa người dùng này..."
+
+msgid "Resume device"
+msgstr "Thiết bị khôi phục"
+
+msgid "Saves the session to disk (Swap). Shuts down the computer."
+msgstr "Lưu mọi thứ đang mở vào ổ đĩa (swap) rồi tắt máy."
+
+msgid "Secure Boot"
+msgstr "Secure Boot"
+
+msgid "Secure Boot is disabled."
+msgstr "Secure Boot đang tắt."
+
+msgid "Secure Boot is enabled and the kernel lockdown prevents hibernation."
+msgstr "Secure Boot đang bật và kernel bị khóa (lockdown) nên máy không ngủ đông được."
+
+msgid "Secure Boot is enabled but the kernel lockdown is not active."
+msgstr "Secure Boot đang bật nhưng kernel không bị khóa (lockdown)."
+
+msgid "Series"
+msgstr "Dòng"
+
+msgid "Set as resume device"
+msgstr "Đặt làm thiết bị khôi phục"
+
+msgid "Set at login"
+msgstr "Đặt khi đăng nhập"
+
+msgid "Set system-wide environment variables using the NAME=VALUE format."
+msgstr "Đặt biến môi trường cho cả máy theo dạng TÊN=GIÁ_TRỊ."
+
+msgid "Shallow (S1)"
+msgstr "Ngủ nông (S1)"
+
+msgid "Show password"
+msgstr "Hiện mật khẩu"
+
+msgid "Shutdown (the kernel powers off)"
+msgstr "Shutdown (kernel tắt máy)"
+
+msgid "Sleep Modes"
+msgstr "Chế độ ngủ"
+
+msgid ""
+"Starting kernel cleanup...\n"
+"\n"
+msgstr ""
+"Bắt đầu dọn kernel...\n"
+"\n"
+
+msgid "Status"
+msgstr "Trạng thái"
+
+#, python-format
+msgid "Stop tracking the %s series?"
+msgstr "Thôi theo dõi dòng %s?"
+
+msgid "Strong"
+msgstr "Mạnh"
+
+msgid "Suspend"
+msgstr "Tạm ngưng"
+
+msgid "Suspend method"
+msgstr "Cách tạm ngưng"
+
+msgid "Suspend then hibernate"
+msgstr "Tạm ngưng rồi ngủ đông"
+
+msgid "Suspend-to-RAM (S3)"
+msgstr "Tạm ngưng vào RAM (S3)"
+
+msgid "Suspend-to-idle (s2idle)"
+msgstr "Tạm ngưng ở chế độ chờ (s2idle)"
+
+msgid "Suspends but also saves the session to disk (Swap)."
+msgstr "Tạm ngưng, đồng thời lưu mọi thứ đang mở vào ổ đĩa (swap)."
+
+msgid "Suspends for a while (systemd decides how long, based on battery power), then hibernates."
+msgstr "Tạm ngưng một lúc (systemd tính bao lâu theo pin) rồi ngủ đông."
+
+msgid "Swap"
+msgstr "Bộ nhớ swap"
+
+#, python-format
+msgid "Swap area in %s"
+msgstr "Vùng swap trong %s"
+
+msgid "Take a Picture"
+msgstr "Chụp ảnh"
+
+msgid "Take a photo..."
+msgstr "Chụp ảnh..."
+
+msgid "The active kernel and tracked metapackages are always protected."
+msgstr "Kernel đang dùng và các gói tổng (metapackage) đang theo dõi luôn được giữ lại."
+
+#, python-format
+msgid "The boot arguments (%s) do not match any swap partition or swap file in use."
+msgstr "Đối số khởi động (%s) không khớp với phân vùng swap hay tệp swap nào đang dùng."
+
+msgid "The following packages will be removed. The active kernel and tracked metapackages are protected."
+msgstr "Các gói sau sẽ bị gỡ. Kernel đang dùng và các gói tổng (metapackage) đang theo dõi được giữ lại."
+
+#, python-format
+msgid ""
+"The following packages will be removed:\n"
+"%s"
+msgstr ""
+"Các gói sau sẽ bị gỡ:\n"
+"%s"
+
+msgid "The kernel does not support hibernation."
+msgstr "Kernel không hỗ trợ ngủ đông."
+
+msgid "The kernel does not support suspend."
+msgstr "Kernel không hỗ trợ tạm ngưng."
+
+msgid "The kernel supports hibernation."
+msgstr "Kernel có hỗ trợ ngủ đông."
+
+msgid "The kernel supports suspend."
+msgstr "Kernel có hỗ trợ tạm ngưng."
+
+#, python-format
+msgid "The kernel supports suspend. Method in use: %s."
+msgstr "Kernel có hỗ trợ tạm ngưng. Cách đang dùng: %s."
+
+msgid "The noresume kernel argument is set, which prevents hibernation."
+msgstr "Kernel đang chạy với đối số noresume nên máy không ngủ đông được."
+
+# CaramOS's own sentence (patches/mintsysadm-password), which the form of a new account shows below the password.
+msgid "The new account signs in with this password. Write it down and give it to the person who will use it; they can change it later."
+msgstr "Tài khoản mới đăng nhập bằng mật khẩu này. Hãy ghi lại và đưa cho người dùng tài khoản này; họ có thể đổi sau."
+
+msgid "The password must be at least 8 characters long."
+msgstr "Mật khẩu cần ít nhất 8 ký tự."
+
+#, python-format
+msgid "The resume device (%(major)d:%(minor)d) does not match any swap partition or swap file in use."
+msgstr "Thiết bị khôi phục (%(major)d:%(minor)d) không khớp với phân vùng swap hay tệp swap nào đang dùng."
+
+#, python-format
+msgid "The resume device is set to %s."
+msgstr "Thiết bị khôi phục là %s."
+
+#, python-format
+msgid "The resume device is set to the swap file %(path)s (offset %(offset)d)."
+msgstr "Thiết bị khôi phục là tệp swap %(path)s (vị trí %(offset)d)."
+
+#, python-format
+msgid "The resume device will be set to %s upon reboot."
+msgstr "Sau khi khởi động lại, thiết bị khôi phục sẽ là %s."
+
+#, python-format
+msgid "The resume offset (%(current)d) does not match the start of %(path)s (%(expected)d)."
+msgstr "Vị trí khôi phục (%(current)d) không khớp với điểm bắt đầu của %(path)s (%(expected)d)."
+
+#, python-format
+msgid "The swap area (%(swap)s) is at least as large as the memory (%(ram)s)."
+msgstr "Vùng swap (%(swap)s) lớn bằng hoặc hơn bộ nhớ RAM (%(ram)s)."
+
+#, python-format
+msgid "The swap area (%(swap)s) is smaller than the memory (%(ram)s)."
+msgstr "Vùng swap (%(swap)s) nhỏ hơn bộ nhớ RAM (%(ram)s)."
+
+msgid "The system could not be asked which sleep modes are available."
+msgstr "Không hỏi được hệ thống xem dùng được những chế độ ngủ nào."
+
+msgid "The user's home directory is encrypted. To preserve access to the encrypted directory, only the user should change this password."
+msgstr "Thư mục cá nhân của người dùng này đã được mã hóa. Hãy để chính họ tự đổi mật khẩu, nếu không họ có thể không mở được thư mục này nữa."
+
+msgid "The webcam couldn't be accessed."
+msgstr "Không mở được webcam."
+
+msgid "There are no older kernels to remove."
+msgstr "Không còn kernel cũ nào để gỡ."
+
+msgid "These sleep modes should work right now."
+msgstr "Những chế độ ngủ này có lẽ dùng được ngay."
+
+msgid "This computer looks ready for the sleep modes above."
+msgstr "Máy này có vẻ đã sẵn sàng cho các chế độ ngủ ở trên."
+
+msgid "This is method used to power off the computer during hibernation."
+msgstr "Cách tắt máy khi ngủ đông."
+
+msgid "This is the method used to suspend the computer. Only the methods offered by your BIOS/firmware can be chosen."
+msgstr "Cách máy tạm ngưng. Chỉ chọn được những cách mà BIOS/firmware của máy hỗ trợ."
+
+msgid "This is the most stable series. Recommended for most users."
+msgstr "Dòng ổn định nhất. Phù hợp với hầu hết mọi người."
+
+msgid "This kernel cannot be removed."
+msgstr "Không gỡ được kernel này."
+
+msgid "This series is not officially supported."
+msgstr "Dòng này không được hỗ trợ chính thức."
+
+msgid "This series is recommended for newer hardware."
+msgstr "Nên dùng dòng này cho phần cứng mới."
+
+msgid "This series sometimes provides newer kernels than the HWE series but without support for proprietary drivers."
+msgstr "Dòng này đôi khi có kernel mới hơn dòng HWE nhưng không hỗ trợ driver độc quyền."
+
+msgid "This series will be considered manually tracked. It is your responsibility to ensure that an appropriate metapackage is installed or that kernel updates are handled another way."
+msgstr "Dòng này sẽ được coi là theo dõi thủ công. Bạn phải tự bảo đảm đã cài gói tổng (metapackage) phù hợp, hoặc cập nhật kernel bằng cách khác."
+
+msgid "This user is currently logged in."
+msgstr "Người dùng này đang đăng nhập."
+
+msgid "This username is already taken."
+msgstr "Tên đăng nhập này đã có người dùng."
+
+msgid "Too short"
+msgstr "Quá ngắn"
+
+msgid "Track"
+msgstr "Theo dõi"
+
+msgid "Tracked"
+msgstr "Đang theo dõi"
+
+msgid "Tracked series:"
+msgstr "Dòng đang theo dõi:"
+
+msgid "Unknown"
+msgstr "Không rõ"
+
+msgid "Unknown date"
+msgstr "Không rõ ngày"
+
+msgid "Unprotect"
+msgstr "Thôi giữ lại"
+
+msgid "Untrack"
+msgstr "Thôi theo dõi"
+
+msgid "User account and password"
+msgstr "Tên, ảnh và mật khẩu của bạn"
+
+msgid "Username"
+msgstr "Tên đăng nhập"
+
+msgid "Users"
+msgstr "Người dùng"
+
+msgid "Version"
+msgstr "Phiên bản"
+
+msgid "Versions kept per tracked series:"
+msgstr "Số phiên bản giữ lại trong mỗi dòng:"
+
+msgid "View all kernels"
+msgstr "Xem tất cả kernel"
+
+msgid "Weak"
+msgstr "Yếu"
+
+msgid "Without tracking, this computer will no longer receive security updates for this kernel series."
+msgstr "Nếu thôi theo dõi, máy sẽ không nhận bản cập nhật bảo mật cho dòng kernel này nữa."
+
+msgid "Wrong password"
+msgstr "Sai mật khẩu"
+
+msgid "Zoom:"
+msgstr "Thu phóng:"
+
+msgid "system;administration;boot;grub;kernel;environment;variables;sleep;suspend;hibernate;hybrid;swap;resume;"
+msgstr "system;administration;boot;grub;kernel;environment;variables;sleep;suspend;hibernate;hybrid;swap;resume;quản trị;hệ thống;khởi động;biến môi trường;tạm ngưng;ngủ đông;người dùng;tài khoản;quan tri;he thong;khoi dong;bien moi truong;tam ngung;ngu dong;nguoi dung;tai khoan;"
+
+msgid "user;account;password;avatar;"
+msgstr "user;account;password;avatar;tài khoản;mật khẩu;ảnh đại diện;tai khoan;mat khau;"
+
+msgid "users;accounts;"
+msgstr "users;accounts;người dùng;tài khoản;nguoi dung;tai khoan;"

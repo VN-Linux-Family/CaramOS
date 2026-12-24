@@ -17,6 +17,7 @@ const MAX_FOLDERS = 4000;
 const KEEP = 200;           // names found before the walk stops
 const SHOW = 6;             // shown
 const BATCH = 64;           // names read at a time
+const HOLD = 50;            // ms between two looks at a mouse button that is down
 const SKIP = new Set(['node_modules', '__pycache__', 'snap', 'site-packages']);
 
 // Whether every word typed (folded: caramosSearch.fold) is in the file's folded name.
@@ -46,7 +47,7 @@ const pure = {matches, order, merge, sameFiles, DELAY, MIN_LENGTH, MAX_DEPTH, MA
 if (typeof module !== 'undefined' && typeof imports === 'undefined') {
     module.exports = pure;
 } else {
-    const {Gio, GLib, St} = imports.gi;
+    const {Clutter, Gio, GLib, St} = imports.gi;
     const Util = imports.misc.util;
     const {fold} = require('./caramosSearch');
     const ATTRS = 'standard::name,standard::display-name,standard::type,standard::is-hidden,standard::is-backup,' +
@@ -77,10 +78,12 @@ if (typeof module !== 'undefined' && typeof imports === 'undefined') {
 
     var HomeSearch = class HomeSearch {
         // onFound(items): the files to show for the search under way, each time they change. The menu draws these
-        // alone again: a tile drawn again between the press and the release of the button loses the click.
+        // alone again, never while a mouse button is down: a tile drawn again between the press and the release of
+        // the button loses the click.
         constructor(onFound) {
             this._onFound = onFound;
             this._timer = 0;
+            this._held = 0;
             this._cancel = null;
             this.query = '';
             this.found = [];
@@ -104,9 +107,30 @@ if (typeof module !== 'undefined' && typeof imports === 'undefined') {
         stop() {
             if (this._timer) GLib.source_remove(this._timer);
             this._timer = 0;
+            if (this._held) GLib.source_remove(this._held);
+            this._held = 0;
             if (this._cancel) this._cancel.cancel();
             this._cancel = null;
             this.query = '';
+        }
+
+        // Tells the menu, once the button is up and its release has reached the tile (one HOLD later).
+        _tell() {
+            if (this._held) return;
+            const down = () => (global.get_pointer()[2] & Clutter.ModifierType.BUTTON1_MASK) !== 0;
+            if (!down()) {
+                this._onFound(this.found);
+                return;
+            }
+            let up = false;
+            this._held = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HOLD, () => {
+                const was = up;
+                up = !down();
+                if (!up || !was) return GLib.SOURCE_CONTINUE;
+                this._held = 0;
+                this._onFound(this.found);
+                return GLib.SOURCE_REMOVE;
+            });
         }
 
         _walk(query) {
@@ -122,7 +146,7 @@ if (typeof module !== 'undefined' && typeof imports === 'undefined') {
                 shown = found.length;
                 const before = this.found;
                 this.found = order(found, words[0]).slice(0, SHOW);
-                if (!sameFiles(before, this.found)) this._onFound(this.found);
+                if (!sameFiles(before, this.found)) this._tell();
             };
             const next = () => {
                 if (cancel.is_cancelled()) return;

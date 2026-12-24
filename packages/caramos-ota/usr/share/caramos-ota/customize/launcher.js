@@ -714,6 +714,8 @@ var Launcher = class Launcher {
 
     _showGroup(i) {
         const entry = this._entries && this._entries[i];
+        if (this._files) this._files.stop();    // opened during a search: its files stay out of the group
+        if (this.view === 'search') this.view = 'group';
         this._chosen = i;
         (this._sideButtons || []).forEach((b, n) => (n === i ? b.add_style_pseudo_class('checked')
             : b.remove_style_pseudo_class('checked')));
@@ -877,6 +879,7 @@ var Launcher = class Launcher {
                 'No apps found.')});
             this.body.add(this._none, {x_fill: false, x_align: St.Align.MIDDLE});
         }
+        this._picked = false;   // the choice moved by the keys since: it follows its file (_drawFiles)
         this._fileParts = [];
         this._drawFiles();
     }
@@ -885,9 +888,9 @@ var Launcher = class Launcher {
     // the pointer, the choice and the scrolling where they were (Xfce: on_files_found, ln-window.c).
     _drawFiles() {
         const files = this._files.found, chosen = this.rows[this.selected];
-        const uri = chosen && chosen._app && chosen._app.caramosFile ? chosen._app.uri : null;
+        const file = chosen && chosen._app && chosen._app.caramosFile, uri = file && this._picked ? chosen._app.uri : null;
         this.rows = this.rows.filter(row => !(row._app && row._app.caramosFile));
-        if (uri) this.selected = -1;
+        if (file) this.selected = -1;
         this._fileParts.forEach(part => part.destroy());
         this._fileParts = [];
         if (files.length) {
@@ -1151,6 +1154,7 @@ var Launcher = class Launcher {
         if (move !== undefined && n && !typing) {
             // The first key only chooses the first tile; then the keys move through the grid.
             this._select(this.selected < 0 ? 0 : Math.max(0, Math.min(n - 1, this.selected + move)));
+            this._picked = true;
             return Clutter.EVENT_STOP;
         }
         const pick = this.selected >= 0 ? this.selected : this.view === 'search' ? 0 : -1;

@@ -275,8 +275,11 @@ FUNCTIONS: dict[str, Callable[[str], str | None]] = {
     "usr/share/cinnamon/js/ui/panel.js": _patched_of(cinnamon_patches.TASKBAR_ROOM_MIGRATION),
 }
 # Files whose patch does more than caramos-ota's function since the packages came -> the diff next to the patch that gives
-# the function's bytes. The calendar's UPower client (a crash of Cinnamon, 24/12/2026).
-FURTHER = {f"{APPLETS}/calendar@cinnamon.org/applet.js": "applet.js.1x-b5942de4.patch"}
+# the function's bytes: the size of the taskbar's icons at 200 %, and the calendar's UPower client (a crash of Cinnamon).
+FURTHER = {
+    f"{APPLETS}/grouped-window-list@cinnamon.org/appGroup.js": "appGroup.js.1x-413b18bf.patch",
+    f"{APPLETS}/calendar@cinnamon.org/applet.js": "applet.js.1x-b5942de4.patch",
+}
 
 
 def _newer(left: str, right: str) -> bool:

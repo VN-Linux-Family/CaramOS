@@ -723,7 +723,10 @@ MARK = "/* caramos-look-preview */"  # marks a gtk.css we wrote; kept as is so o
 
 GWL_SYS = pathlib.Path("/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org")
 GWL_USER = HOME / ".local/share/cinnamon/applets/grouped-window-list@cinnamon.org"
-GWL_FIXED = "this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;"
+# CaramOS's line of the stock taskbar, as caramos-settings-cinnamon writes it now, and as 1.x, 1.7.0 and 1.7.0.1 did (its
+# icons were cut off at 200 %).
+GWL_FIXED = ("this.iconSize = this.state.isHorizontal ? 32 : iconSize;",
+             "this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;")
 # The stock taskbar makes a button the icon and 16 px wide on a horizontal panel, and sets its padding to none itself:
 # the copy takes the width from the look's CSS (-caramos-gap, "Khoảng cách giữa icon"), 16 px without it.
 GWL_WIDTH = "alloc.natural_size = iconNaturalSize + 16 * global.ui_scale;"
@@ -753,9 +756,10 @@ def gwl_copy(on):
         f = GWL_USER / "appGroup.js"
         t = f.read_text()
         fixed_height = "this.actor.height = 40 * global.ui_scale;"
-        assert GWL_FIXED in t and fixed_height in t
+        fixed_size = next((line for line in GWL_FIXED if line in t), None)
+        assert fixed_size and fixed_height in t
         # Without the width line (a later Cinnamon), only the gap stays as it is.
-        t = t.replace(GWL_FIXED, "this.iconSize = iconSize;").replace(GWL_WIDTH, GWL_GAP)
+        t = t.replace(fixed_size, "this.iconSize = iconSize;").replace(GWL_WIDTH, GWL_GAP)
         f.write_text(t.replace(fixed_height, GWL_HEIGHT))
 
 

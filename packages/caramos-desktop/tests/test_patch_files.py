@@ -128,6 +128,13 @@ class PatchFilesTest(unittest.TestCase):
         calendar = patched(mint_file(f"{APPLETS}/calendar@cinnamon.org/calendar.js")).decode()
         self.assertIn("// CARAMOS_LUNAR_START", calendar)
 
+    def test_a_taskbar_icon_fits_its_button_at_any_scale(self) -> None:
+        """St.Icon multiplies its size by the scale itself, Clutter's heights are pixels of the screen. With the scale in
+        both, an icon at 200 % was 128 pixels in a button of 80: the classic layout lost its top and bottom."""
+        app_group = patched(mint_file(f"{APPLETS}/grouped-window-list@cinnamon.org/appGroup.js")).decode()
+        self.assertIn("this.iconSize = this.state.isHorizontal ? 32 : iconSize;", app_group)
+        self.assertIn("this.actor.height = 40 * global.ui_scale;", app_group)
+
     def test_one_line_patches_ignore_their_neighbours(self) -> None:
         """The three patches without context replace single lines (two in app.py), wherever Mint moves them."""
         without_context = [item for item in PATCHED if not re.search(r"^ ", item.patch_file.read_text("utf-8"), re.M)]

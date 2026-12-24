@@ -20,7 +20,7 @@
              iconSize = this.state.trigger('getPanelIconSize');
          }
 -        this.iconSize = iconSize;
-+        this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;
++        this.iconSize = this.state.isHorizontal ? 32 : iconSize;
  
          this.actor.style = null;
  

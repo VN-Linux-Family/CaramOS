@@ -123,7 +123,7 @@ Paths without a leading folder are under `packages/caramos-desktop/`.
 
 | Name | Target (package) | Function (`migrations/…`) | Mint's file → patched, sha256 | Patch file, sha256 |
 |---|---|---|---|---|
-| `running-dot` | `/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js` (cinnamon-common) | `20260803120000._build_app_group_with_running_dot` | `707ea08a…` → `413b18bfcd6f…` | `4270deb36495…` |
+| `running-dot` | `/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js` (cinnamon-common) | `20260803120000._build_app_group_with_running_dot` | `707ea08a…` → `618c871b61d2…` (since 24/12/2026 the icon's size without the scale; until then `413b18bfcd6f…`) | `123dc343d564…` |
 | `wallpaper-collection` | `/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py` (cinnamon-common) | `20260804223346._patched_cinnamon_source` | `da48ffa6…` → `556020217a19…` | `9a1b52100928…` |
 | `lunar` (1) | `/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js` (cinnamon-common) | `20261120100200.patched` | `e7f77d90…` → `35e8fbac8b9a…` (until 23/12/2026 `0364260d…`) | `05f1738bdd98…` |
 | `lunar` (2) | `/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js` (cinnamon-common) | same, and since 24/12/2026 the UPower client made with `Client.new()` | `1b2bff23…` → `bdab9cc05b42…` (until then `b5942de451e7…`) | `6974f16d47c8…` |

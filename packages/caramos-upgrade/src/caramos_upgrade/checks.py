@@ -28,6 +28,8 @@ def examine(view: UpgradeView, edition: str) -> Found:
         found.add("cgroup1", word)
     if (role := computer.lab(root)) is not None:
         found.add("veyon-lab", role)
+    if (role := computer.epoptes(root)) is not None:
+        found.add("epoptes-lab", role)
     if findings := [item for item in homes.look(root, edition) if item.code in computer.HOMES]:
         found.add("home", texts.home_detail([(item.user, item.code, item.path, item.inside, item.many) for item in findings]))
     if closed := computer.closed_homes(root):
@@ -50,6 +52,8 @@ def examine(view: UpgradeView, edition: str) -> Found:
         found.add("dpkg-broken", broken)
     if (series := computer.nvidia(root, states)) is not None:
         found.add("nvidia470", str(series))
+    if computer.old_veyon(root, states):
+        found.add("veyon-old")
     if there_is_room and states:
         packages.look(view, edition, states, found)
         copy = room.copy_bytes(root, found.timeshift == timeshift.READY, found.simulation)

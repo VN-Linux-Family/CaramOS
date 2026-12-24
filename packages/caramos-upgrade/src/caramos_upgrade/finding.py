@@ -53,7 +53,8 @@ class Found:
     cgroup1          the word on the kernel's command line, or empty when only its effect is seen
     untried          the name of the edition (rehearse.UNTRIED). It only stops what comes after the rehearsal, for a
                      rehearsal is the way to have it tried
-    veyon-lab        `teacher`, `student`, or empty when nobody can tell
+    veyon-lab, epoptes-lab   `teacher` or `student`
+    veyon-old        empty: Veyon 4.7, held by App Center's pin
     dkms             <module>/<version>, one space between them: kernel modules that nobody brings for the new kernel. One
                      that somebody has put there by hand has no version
     home             what homes.py found, as texts.home_detail of caramos-convert writes it

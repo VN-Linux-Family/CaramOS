@@ -74,6 +74,8 @@ trong `texts.py`.
 | `file-system` | thư mục hệ thống nằm trên phân vùng không chạy thử được | dừng |
 | `cgroup1` | máy khởi động với cgroup v1, systemd của Ubuntu 26.04 không chạy | dừng |
 | `veyon-lab` | máy giáo viên hay học sinh của phòng máy Veyon | dừng |
+| `epoptes-lab` | máy giáo viên hay học sinh của phòng máy Epoptes, Ubuntu 26.04 không còn: cả phòng chuyển sang Veyon trước | dừng |
+| `veyon-old` | máy giữ “Veyon 4.7 (bản cũ)” của App Center, bản này không cài được trên Ubuntu 26.04 | dừng |
 | `dpkg-broken` | có gói cài dở, hoặc danh sách gói bị hỏng | dừng |
 | `nvidia470` | driver NVIDIA 470 hoặc cũ hơn, Ubuntu 26.04 không còn | dừng |
 | `offline` | không có mạng, hoặc ngày giờ sai | dừng |
@@ -101,7 +103,8 @@ trong `texts.py`.
 | `battery`, `metered` | pin yếu, mạng tính tiền theo dung lượng | báo |
 | `metered-unknown` | không hỏi được mạng có tính tiền hay không; vẫn tải được | báo |
 
-Veyon có trên máy thì được gọi tên khi tính, để apt nâng chứ không gỡ.
+Veyon có trên máy thì được gọi tên khi tính, để apt nâng chứ không gỡ. File ghim “Veyon 4.7 (bản cũ)” của App Center không
+được chép vào chỗ xem trước: máy đã dừng vì `veyon-old`, còn những điều khác được tính như khi người dùng đã sang bản mới.
 
 Máy có phần mềm 32-bit (Wine, Steam) thì mỗi thư viện phải cùng số phiên bản ở cả hai loại. Mint 27 tự dựng GTK 3 chỉ cho
 64-bit, nên trên máy như vậy, `view.py` chọn bản GTK 3 của Ubuntu, bản có đủ cả hai. Không làm vậy thì cả bộ GTK 3 ở lại bản cũ.

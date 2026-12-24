@@ -537,6 +537,41 @@ class PackageTests(CheckCase):
         [(code, names)] = self.found()
         self.assertEqual((code, set(names.split())), ("behind", {"fcitx5", "fcitx5-lotus"}))
 
+    def mint_first(self, *names: str) -> None:
+        """Packages of ours that Mint has too, as Linux Mint sets apt up: its "upstream" comes before everybody else."""
+        self.machine.write("/etc/apt/preferences.d/official-package-repositories.pref",
+                           "Package: *\nPin: release o=linuxmint,c=upstream\nPin-Priority: 700\n")
+        self.machine.source("official-package-repositories.list", f"deb [trusted=yes] {MINT} zena main upstream\n\ndeb [trusted=yes] {UBUNTU} noble main\n")
+        for name in names:
+            self.machine.installed(name, "4.18")
+            self.machine.new[MINT].add(name, "4.20+mint27", component="upstream")
+            self.machine.new[PPA].add(name, "4.20+mint27+caramos1")
+        self.machine.publish()
+
+    def test_the_desktop_of_xfce_is_ours(self) -> None:
+        """The pin for it comes with the packages of the new release, too late for their own upgrade: a real computer got
+        Mint's xfdesktop4, and the rehearsal called it well."""
+        ours = ("xfdesktop4", "xfdesktop4-data")
+        self.mint_first(*ours)
+        self.assertEqual(self.found(), [])
+        known = self.machine.view().known(ours)
+        self.assertEqual({one.candidate for one in known.values()}, {"4.20+mint27+caramos1"})
+
+    def test_ours_is_passed_over(self) -> None:
+        """Nobody has thought of a pin for it."""
+        self.mint_first("nemo")
+        self.assertEqual(self.found(), [("behind", "nemo")])
+
+    def test_newer_at_mint_than_ours(self) -> None:
+        self.mint_first("nemo")
+        self.machine.new[MINT].add("nemo", "4.21+mint27", component="upstream")
+        self.assertEqual(self.found(), [])
+
+    def test_the_pins_of_the_person_count(self) -> None:
+        self.mint_first("xfdesktop4")
+        self.machine.write("/etc/apt/preferences.d/mine", "Package: xfdesktop4\nPin: version 4.18*\nPin-Priority: 1001\n")
+        self.assertEqual(self.found(), [("behind", "xfdesktop4")])
+
     def test_a_package_of_ours_that_is_not_there_yet(self) -> None:
         self.machine.installed("caramos-ky-so")
         for name in packages.FOR_THE_WAY:

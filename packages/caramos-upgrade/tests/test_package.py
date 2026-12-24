@@ -91,6 +91,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(outside, {"usr/bin/caramos-upgrade", "usr/share/caramos-upgrade/mint-27.json",
                                    "usr/lib/tmpfiles.d/caramos-upgrade.conf",
                                    "usr/share/caramos-upgrade/apt/caramos-ppa.sources",
+                                   "usr/share/caramos-upgrade/apt/caramos-xfdesktop4.pref",
                                    "usr/share/caramos-upgrade/apt/fcitx5-lotus.list"})
         self.assertEqual([name for name in self.files if (self.root / name).is_symlink()], [])
         self.assertEqual([name for name in self.files if "__pycache__" in name], [])

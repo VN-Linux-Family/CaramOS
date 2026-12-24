@@ -97,6 +97,11 @@ class Known:
         there = {offer.version for offer in self.offers if offer.addresses and offer.priority >= USUAL}
         return bool(there) and self.installed not in there
 
+    def passed_over(self) -> bool:
+        """Whether the newest version of all is a build of CaramOS's, and a pin puts another one before it."""
+        newest = next((offer for offer in self.offers if offer.addresses and offer.priority >= USUAL), None)
+        return newest is not None and "caramos" in newest.version and self.candidate != newest.version
+
 
 @dataclass
 class UpgradeView(View):
@@ -150,6 +155,20 @@ class UpgradeView(View):
         unexplained = self.answer.returncode != 0 and not result.failed
         self.trouble = convert_view._words(self.answer) if unexplained or any(map(UNREADABLE.match, words)) else ""
         return result
+
+    def _configure(self) -> None:
+        """With the pins that the packages of the new release bring: these packages come too late for their own upgrade. A
+        file of the same name on this computer comes before ours."""
+        super()._configure()
+        folder = self.work / "preferences.d"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(mode=0o755)
+        for place in (SHARE, "etc/apt/preferences.d"):
+            for path in sorted((self.root / place).glob("*")):
+                if path.is_file() and (path.suffix == ".pref" or place != SHARE):
+                    shutil.copyfile(path, folder / path.name)
+        with (self.work / "apt.conf").open("a", encoding="utf-8") as config:
+            config.write(f'Dir::Etc::PreferencesParts "{folder}";\n')
 
     def _left_out(self, uri: str) -> bool:
         return bool(whose(uri)) or without_credentials(uri).rstrip("/") in self.off

@@ -83,7 +83,7 @@ trong `texts.py`.
 | `held` | gói bị giữ ở bản cũ | dừng |
 | `missing` | kho chưa có gói mà việc nâng không thể thiếu | dừng |
 | `removes` | nâng thì mất gói quan trọng của Mint, bộ khởi động GRUB, gói của CaramOS, phần mềm người dùng tự cài, hoặc ứng dụng có trong menu | dừng |
-| `behind` | gói quan trọng của Mint, gói của CaramOS hoặc bộ gõ không lên được bản mới, ví dụ vì bị ghim | dừng |
+| `behind` | gói quan trọng của Mint, gói của CaramOS hoặc bộ gõ không lên được bản mới, ví dụ vì bị ghim; hoặc apt chọn bản của Mint dù bản CaramOS dựng mới hơn | dừng |
 | `mixed` | kho Mint hay Ubuntu trên máy đã trỏ sang bản mới, có người đang nâng dở bằng tay | dừng |
 | `solver` | apt không tìm được cách nâng | dừng |
 | `disk`, `boot` | thiếu chỗ | dừng |
@@ -114,7 +114,8 @@ Tên và địa chỉ kho của người dùng hiện trên màn hình, và nằ
 `sources.py` đổi `noble` thành `resolute` và `zena` thành `adrien`, chỉ ở chỗ ghi tên bản phát hành. `view.py` đưa kết quả
 cho apt đọc trong `/var/cache/caramos-upgrade`; `/etc/apt` không đổi. Chạy `--check` mà chưa tải gì thì thư mục đó mất đi
 khi lệnh chạy xong. Kho của
-CaramOS và Lotus lấy từ `apt/`. Máy thử dùng PPA thử thì đặt thêm file `.sources` vào `/etc/caramos-upgrade.d`, thư mục mà
+CaramOS và Lotus lấy từ `apt/`. Ở đó còn có `caramos-xfdesktop4.pref`, cùng nội dung với file của `caramos-settings-xfce` 2.0: thiếu nó
+thì apt lấy bản `xfdesktop4` của Mint, vì file của gói chỉ có mặt khi việc nâng đã xong. Máy thử dùng PPA thử thì đặt thêm file `.sources` vào `/etc/caramos-upgrade.d`, thư mục mà
 chỉ root ghi được.
 
 ## Tải về

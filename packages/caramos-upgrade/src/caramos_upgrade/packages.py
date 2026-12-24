@@ -88,10 +88,11 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
     old = [name for name in stay if then[name].left_behind()
            or OURS.fullmatch(name) and name != APP_CENTER and not then[name].addresses]
     behind = [name for name in old if OURS.fullmatch(name) or name in important]
+    behind += [name for name in here if name in then and name not in behind and name not in held and then[name].passed_over()]
     if behind:
         found.add("behind", " ".join(behind))
-    if len(old) > len(behind):
-        found.add("stays", " ".join(name for name in old if name not in behind))
+    if stays := [name for name in old if name not in behind]:
+        found.add("stays", " ".join(stays))
     if gone := [name for name in dropped if name in stay]:
         found.add("dropped", " ".join(gone))
 

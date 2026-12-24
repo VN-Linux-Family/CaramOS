@@ -67,7 +67,8 @@ class Caramos17(Machine):
         self.edition = edition
         self.with_caramos()
         self.new = {uri: self._new(uri, suite, origin) for uri, suite, origin in (
-            (MINT, "adrien", "linuxmint"), (UBUNTU, "resolute", "Ubuntu"), (PPA, "resolute", ""), (NEW_LOTUS, "resolute", ""))}
+            (MINT, "adrien", "linuxmint"), (UBUNTU, "resolute", "Ubuntu"), (PPA, "resolute", "LP-PPA-vietnamlinuxfamily-caram-os"),
+            (NEW_LOTUS, "resolute", ""))}
         mint, ubuntu, ppa, lotus = self.new.values()
         desktop = {"cinnamon": "cinnamon", "xfce": "xfce4-session"}
         for name, program in desktop.items():
@@ -111,6 +112,8 @@ class Caramos17(Machine):
                 text = (folder / name).read_text(encoding="utf-8")
                 text = text.replace("Types: deb\n", "Types: deb\nTrusted: yes\n").replace("deb [", "deb [trusted=yes ")
                 self.write(f"{share}/{name}", text)
+        for pref in (PACKAGE_DIR / "apt").glob("*.pref"):
+            self.write(f"/usr/share/caramos-upgrade/apt/{pref.name}", pref.read_text(encoding="utf-8"))
         for key in ("/usr/share/keyrings/caramos-archive-keyring.gpg", "/etc/apt/keyrings/fcitx5-lotus.gpg"):
             self.write(key, "")
 

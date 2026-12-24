@@ -40,7 +40,8 @@ package that does not install, or no answer from the session.
 - the sandbox of the picture loaders, which `bwrap-stand-in.sh` leaves out. The system bus is one of its own too, without
   systemd behind it.
 
-The session is in Vietnamese, as CaramOS is installed.
+The session is in Vietnamese, as CaramOS is installed, and it is the first one of a new user: CaramOS's look with its own
+Start menu, set while Xsession runs. The bus is therefore started before Xsession, as the login screen has it.
 
 The tests judge recorded answers, without a session: `python3 -m unittest discover -s tools/session/tests -t tools/session`.
 

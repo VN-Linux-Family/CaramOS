@@ -103,8 +103,9 @@ def tools(log: Path) -> None:
 
 
 def session(edition: str, out: Path) -> None:
-    """The session of a new user, begun as the login screen begins it: /etc/X11/Xsession, which sets the variables of the
-    desktop, then the bus, which gives them to the programs it starts."""
+    """The session of a new user, begun as the login screen begins it: the bus is there first, then /etc/X11/Xsession,
+    which gives it the variables of the desktop. Without the bus the look of a first login
+    (Xsession.d/97caramos-look-first-login) cannot be set on Xfce, and the session shows the classic desktop."""
     subprocess.run(["pkill", "-KILL", "-u", USER], capture_output=True, check=False)  # of a session before this one
     subprocess.run(["userdel", "-rf", USER], capture_output=True, check=False)
     subprocess.run(["useradd", "-m", "-s", "/bin/bash", USER], check=True)
@@ -144,8 +145,8 @@ def session(edition: str, out: Path) -> None:
         subprocess.run(
             ["timeout", "-k", "5", str(LONGEST), "setpriv", f"--reuid={user.pw_uid}", f"--regid={user.pw_gid}",
              "--init-groups", "env", "-i", *(f"{key}={value}" for key, value in environment.items()), "xvfb-run", "-a",
-             "-s", SCREEN, "/etc/X11/Xsession",
-             f"dbus-run-session -- python3 -B {programs}/inside.py {edition} {out}"],
+             "-s", SCREEN, "dbus-run-session", "--", "/etc/X11/Xsession",
+             f"python3 -B {programs}/inside.py {edition} {out}"],
             stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, cwd="/", check=False)
     errors = Path(user.pw_dir, ".xsession-errors")
     if errors.is_file():
@@ -157,6 +158,8 @@ def verdict(edition: str, facts: dict, log: str) -> list[str]:
     found = [] if facts.get("running") else ["the desktop ended by itself"]
     if not facts.get("ready"):
         found.append("the panel was not ready in time")
+    if not facts.get("first_look"):
+        found.append("the first login did not set CaramOS's look (xsession-errors.log says why)")
     if "error" in facts:
         return [*found, f"the session could not be looked at: {facts['error']}"]
     return found + importlib.import_module(edition).problems(facts, log)

@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+FIRST_LOOK = Path.home() / ".config/caramos/look/first-look"  # engine.py first-login wrote the look's name
 START, STEP = 60, 12  # seconds to wait for the desktop, and for each thing after it
 
 
@@ -53,6 +54,7 @@ def main(edition: str, out: Path) -> int:
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
             facts["error"] = f"{type(error).__name__}: {error}"
             picture("failed")
+        facts["first_look"] = FIRST_LOOK.is_file()
         facts["running"] = session.poll() is None
         (out / "facts.json").write_text(json.dumps(facts, ensure_ascii=False, indent=1), encoding="utf-8")
         session.terminate()

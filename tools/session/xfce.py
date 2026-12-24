@@ -2,7 +2,7 @@
 
 Xfce's panel answers no questions about its plugins, so this looks from the outside: which windows the panel has and how
 wide they are, before and after a program opens a window; which plugins run inside the panel's process (the three that
-CaramOS moved there: /proc/<pid>/maps); and whether the Start menu's window comes.
+CaramOS has there: /proc/<pid>/maps); and whether the Start menu's window comes.
 """
 
 from __future__ import annotations
@@ -13,8 +13,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 COMMAND = ("xfce4-session",)
-INSIDE = ("libwhiskermenu.so", "libdocklike.so", "libsystray.so")
-WALLPAPER = Path("/usr/share/backgrounds/CaramOS/03-sage-mist-2k.jpg")
+# The Start menu is the one of CaramOS's look, which a new user has from the first login on, not Whisker.
+INSIDE = ("libcaramos-launcher.so", "libdocklike.so", "libsystray.so")
+WALLPAPERS = "/usr/share/backgrounds/CaramOS/"
 WINDOW = re.compile(r'^\s+0x[0-9a-f]+ (?:"(?P<title>.*)"|\(has no name\)): \("[^"]*" "(?P<kind>[^"]*)"\)\s+'
                     r"(?P<width>\d+)x(?P<height>\d+)\+-?\d+\+-?\d+\s+\+(?P<x>-?\d+)\+(?P<y>-?\d+)")
 
@@ -44,19 +45,25 @@ def ready() -> bool:
     return bool(_panel()) and len(_plugins_inside()) == len(INSIDE)
 
 
+def _wallpaper() -> str:
+    """The picture that the desktop is set to: the look of the first login chooses it."""
+    set_to = re.findall(r"/last-image\s+(/.+)$", _out("xfconf-query", "-c", "xfce4-desktop", "-l", "-v"), re.MULTILINE)
+    return next((path for path in set_to if path.lower().startswith(WALLPAPERS.lower())), "")
+
+
 def look(wait: Callable[[Callable[[], object]], object], picture: Callable[[str], str],
          window: Callable[[], None]) -> dict:
     facts: dict = {"screen": [int(number) for number in
                               re.findall(r"^\s+(?:Width|Height): (\d+)", _out("xwininfo", "-root"), re.MULTILINE)]}
     facts["panel"] = _panel()
     facts["inside"] = _plugins_inside()
-    facts["wallpaper"] = [_mean(WALLPAPER), _mean(picture("wallpaper"))]
+    facts["wallpaper"] = [_mean(_wallpaper()), _mean(picture("wallpaper"))]
     facts["blank"] = [int(number) for number in re.findall(r"timeout:\s+(\d+)", _out("xset", "q"))[:1]]
     window()
     wait(lambda: _width(_panel()) > _width(facts["panel"]))
     facts["panel_with_a_window"] = _panel()
     picture("desktop")
-    subprocess.Popen(["xfce4-popup-whiskermenu"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.Popen(["caramos-launcher"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     wait(lambda: _menu(_panel()))
     facts["menu"] = _menu(_panel())
     picture("menu")
@@ -100,7 +107,7 @@ def problems(facts: dict, log: str) -> list[str]:
     if not facts["menu"]:
         found.append("the Start menu does not open")
     ours, screen = facts["wallpaper"]
-    if len(screen) != 3 or any(abs(a - b) > 12 for a, b in zip(ours, screen)):
+    if len(ours) != 3 or len(screen) != 3 or any(abs(a - b) > 12 for a, b in zip(ours, screen)):
         found.append(f"the wallpaper is not CaramOS's: mean colour {screen}, not {ours}")
     if facts["blank"] != [900]:
         found.append(f"the screen goes dark after {facts['blank']} seconds, not 900")

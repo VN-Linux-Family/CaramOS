@@ -17,6 +17,7 @@ SCREEN = [1366, 768]
 CINNAMON = {
     "ready": True,
     "running": True,
+    "first_look": True,
     "desktop": {
         "version": "6.8.7",
         "screen": SCREEN,
@@ -36,13 +37,14 @@ CINNAMON = {
 XFCE = {
     "ready": True,
     "running": True,
+    "first_look": True,
     "screen": SCREEN,
     "panel": [["xfce4-panel", 0, 720, 48, 48], ["xfce4-panel", 540, 720, 240, 48]],
     "panel_with_a_window": [["xfce4-panel", 0, 720, 48, 48], ["xfce4-panel", 520, 720, 288, 48]],
     "inside": list(xfce.INSIDE),
     "wallpaper": [[190, 200, 190], [191, 200, 188]],
     "blank": [900],
-    "menu": ["Whisker Menu", 0, 220, 460, 500],
+    "menu": ["CaramOS launcher", 8, 160, 640, 540],
 }
 NOT_LAID_OUT = None
 
@@ -108,7 +110,7 @@ class CinnamonTests(unittest.TestCase):
                 self.assertIn(text, found[0])
 
     def test_no_answer(self) -> None:
-        found = self.faults({"ready": False, "running": True, "error": "ValueError: Cinnamon does not answer"})
+        found = self.faults({"ready": False, "running": True, "first_look": True, "error": "ValueError: Cinnamon does not answer"})
         self.assertEqual(len(found), 2, found)
 
 
@@ -125,6 +127,9 @@ class XfceTests(unittest.TestCase):
             "libdocklike.so does not run inside": changed(XFCE, "inside", 1, to="x"),
             "no button in the taskbar": changed(XFCE, "panel_with_a_window", to=XFCE["panel"]),
             "Start menu does not open": changed(XFCE, "menu", to=None),
+            "libcaramos-launcher.so does not run inside": changed(XFCE, "inside", 0, to="libwhiskermenu.so"),
+            "did not set CaramOS's look": changed(XFCE, "first_look", to=False),
+            "the wallpaper is not": changed(XFCE, "wallpaper", 0, to=[]),
             "the wallpaper": changed(XFCE, "wallpaper", 1, to=[30, 60, 40]),
             "goes dark after [600]": changed(XFCE, "blank", to=[600]),
         }

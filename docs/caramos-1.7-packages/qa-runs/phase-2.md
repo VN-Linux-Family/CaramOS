@@ -907,9 +907,10 @@ Cinnamon: giảm 5 MiB ở giây 60, tăng 1 MiB ở giây 180. Giới hạn là
 | 2 | 8,5 | 624 | 621 | 2,8 | 601 | 601 |
 | 3 | 3,3 | 625 | 622 | 5,1 | 607 | 594 |
 | 4 | 5,1 | 633 | 628 | 4,3 | 608 | 605 |
-| **Trung vị** | | **624,5** | **622** | | **605** | **597,5** |
+| 5 | 3,7 | 623 | 625 | 5,6 | 608 | 603 |
+| **Trung vị** | | **624** | **622** | | **607** | **601** |
 
-Xfce đo bốn lần: giảm 19,5 MiB ở giây 60, giảm 24,5 MiB ở giây 180. **Đạt.** Lần nào của ~test14 cũng thấp hơn mọi lần của 1.6.0.
+Xfce: giảm 17 MiB ở giây 60, giảm 21 MiB ở giây 180. **Đạt.** Lần nào của ~test14 cũng thấp hơn mọi lần của 1.6.0.
 
 ### Bản dựng cuối (~test14), Xfce
 

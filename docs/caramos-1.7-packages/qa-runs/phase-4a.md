@@ -194,8 +194,8 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | APP-02 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](runs/4a-10b4.md#app-02-trên-xfce) |
 | APP-04 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
 | APP-04 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
-| LAB-01 | máy cài từ ISO, Cinnamon | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
-| LAB-01 | máy cài từ ISO, Xfce | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
+| LAB-01 | máy cài từ ISO, Cinnamon, giáo viên hai màn hình | 14 | đạt | [chi tiết](runs/4a-10b4.md#lab-01-demo-với-hai-màn-hình) |
+| LAB-01 | máy cài từ ISO, Xfce, học sinh | 14 | đạt | [chi tiết](runs/4a-10b4.md#lab-01-demo-với-hai-màn-hình) |
 | LAB-02 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | ISO-01 | máy dựng, Cinnamon và Xfce | 14 | đạt | [lần dựng](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467357987) |
 | ISO-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |

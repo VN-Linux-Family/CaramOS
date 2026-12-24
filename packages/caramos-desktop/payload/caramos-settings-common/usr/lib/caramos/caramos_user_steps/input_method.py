@@ -397,7 +397,11 @@ def keep_own(session: Session) -> None:
 def had(session: Session, saved: Path) -> str:
     """The input method that the account had in the copy `saved`, in im-config's words; "" when it had none. When no
     file names one, im-config takes IBus by itself. Linux Mint Cinnamon has IBus on every computer, with keyboard layouts
-    and nothing else, so it counts only with an engine that the person picked."""
+    and nothing else, so it counts only with an engine that the person picked.
+
+    A Vietnamese engine in IBus's own list is no such choice where Cinnamon has a list too (Cinnamon 6.6): IBus writes
+    ibus-bamboo there by itself, in every account of a computer that has it, and Cinnamon switches by its own list only.
+    An engine for another language counts in both: such an account kept its IBus at the conversion."""
     from .convert import DUMP, _content, _entries, _path
 
     name = _named(session, saved / SAVED / "xinputrc", saved / SAVED / FCITX5)
@@ -406,6 +410,9 @@ def had(session: Session, saved: Path) -> str:
     text = _content(saved / DUMP, follow=False).decode("utf-8", "surrogateescape")
     values = {_path(group, key): value for group, key, value in _entries(text)}
     engines = _ibus_engines(lambda path: values.get(path, ""))
+    if values.get(CINNAMON_SOURCES):
+        picked = _ibus_engines(lambda path: values.get(path, "") if path == CINNAMON_SOURCES else "")
+        engines = picked + [engine for engine in engines if not LAYOUT_OR_VIETNAMESE_RE.search(engine)]
     return "ibus" if any(not engine.startswith("xkb:") for engine in engines) else ""
 
 

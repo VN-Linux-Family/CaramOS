@@ -420,5 +420,9 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-17 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Cinnamon |
 | REG-03 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Xfce |
 | REG-07 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Xfce (Cinnamon ở REG-17) |
+| LAB-01 | máy cài từ ISO, Cinnamon | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
+| LAB-01 | máy cài từ ISO, Xfce | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
+| PERF-02 | máy cài từ ISO, Xfce | 13 | đạt một phần: so với một máy 1.6.0 khác, chưa đo cùng một máy trước và sau khi lên 1.7.0 | [chi tiết](runs/4a-10b2-iso.md#perf) |
+| TC-CONV-19, trường hợp 1 (gói lỗi) | CI, chạy thử với mount và namespace thật | bộ chuyển của `b7754ce0` | đạt | [CI](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51509173029/job/159186173791), `test_trial_whole.test_a_package_that_fails`; [chi tiết](runs/4a-10b6.md#tc-conv-19-trường-hợp-1) |
 
 Không áp dụng cho loại máy đó: REG-16 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-17 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-03 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N); REG-07 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N).

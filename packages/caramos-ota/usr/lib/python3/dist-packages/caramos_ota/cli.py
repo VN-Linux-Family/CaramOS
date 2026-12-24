@@ -491,14 +491,16 @@ def update_own_apps(*, repair: bool = False, by_hand: bool = False, desktop_wait
     installed: the one before 1.5.4 re-execs into it with --skip-self-update and has no such step, so the first check
     that brings 1.5.4 would otherwise leave the apps for the next day's check. repair: the repair at the start found
     CaramOS packages broken, or could not look; it runs again first, where this caramos-ota's list counts. by_hand:
-    started_by_hand(). desktop_waits: desktop_waits(). update: this run is the update, not a check; when the desktop
+    started_by_hand(). desktop_waits: desktop_waits(); never while the set needs its repair, which a newer version may
+    be (a set cut between two of its packages leaves all of them `ii`). update: this run is the update, not a check; when the desktop
     packages could not be installed it ends as failed, or the version would rise without them."""
 
     if repair:
         repair_unfinished(downloaded_only=False)
     with finishing_before_stopping("updating the CaramOS packages"):
         left_out: list[str] = []
-        update_installed_own_apps(by_hand=by_hand, desktop_waits=desktop_waits, left_out=left_out)
+        update_installed_own_apps(by_hand=by_hand, desktop_waits=desktop_waits and not repair,
+                                  left_out=left_out)
     update_look_sets(by_hand=by_hand)
     if update and left_out and on_packages():
         if auto_update.apt_busy():

@@ -298,6 +298,14 @@ class PackagesOnlyTests(unittest.TestCase):
                 self.assertEqual(NEW, self.version)
                 self.assertIsNone(auto_update.read_result())
 
+    def test_off_a_set_cut_between_two_of_its_packages_does_not_wait(self) -> None:
+        """All six are `ii`, but the repair at the start found them broken: a newer version may be its cure."""
+
+        self.switch(False)
+        with mock.patch.object(cli, "repair_unfinished", return_value=(True, {})):
+            self.run_ota("--check")
+        self.assertEqual(NEW, self.version)
+
     def test_off_a_computer_that_does_not_run_on_packages_is_as_before(self) -> None:
         """One of 1.x has none of them; one whose handover has begun ends it by itself."""
 

@@ -412,18 +412,12 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-OTA-05 | máy cài từ ISO, Xfce (máy N), lên ~test901, kho giả | 14 | đạt | [phase-2.md](phase-2.md#bản-dựng-cuối-test14-xfce), [chi tiết](runs/4a-10b5.md#ota-05-trên-máy-cài-từ-iso) |
 | TC-CONV-17 | Mint 22.3 Cinnamon có bốn tài khoản, chuyển bằng PPA thử | 13; 14 cùng bản sửa `c269701e` | đạt | [chi tiết](runs/4a-10b6.md#tc-conv-17); cần `c269701e` có trong bản phát hành |
 | TC-BOOT-04 | — | 13 | chưa chạy: lab không có Windows thật trên máy UEFI | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-CONV-13 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-CONV-18 | Mint 22.3 Cinnamon | 13 | chưa đạt: golden "sau" chụp sau khi đăng nhập, không so sạch được; phải chạy lại | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
+| TC-CONV-13 | Mint 22.3 Cinnamon | 13; phần tài khoản thường và máy bật lâu ở `~test71` | đạt | [chi tiết](runs/4a-10b3.md#tc-conv-13-và-tc-conv-18), [phase-3-rest.md](phase-3-rest.md) |
+| TC-CONV-18 | Mint 22.3 Cinnamon; phần USB, `apt` và so danh sách gói trên Mint 22.3 Xfce ở `~test71` | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-conv-13-và-tc-conv-18), [phase-3-rest.md](phase-3-rest.md) |
 | TC-CONV-19, trường hợp 1 (gói lỗi) | CI, chạy thử với mount và namespace thật | bộ chuyển của `b7754ce0` | đạt | [CI](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51509173029/job/159186173791), `test_trial_whole.test_a_package_that_fails`; [chi tiết](runs/4a-10b6.md#tc-conv-19-trường-hợp-1) |
-| TC-REP-03 | qa-b1-c | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#rep-03): nội dung gửi tới trang giả (id, version, edition, setting, role, org) đúng các trường `stats.conf` kể ra, `STATS=no` giữ. Chưa thấy các mã chờ mới: cần một caramos-ota mới hơn N chờ ở 5% (~test14 chưa có trên PPA thử) |
-| REG-02 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): mở, kiểm xong, "CaramOS đã được cập nhật"; thông báo bản mới chưa thấy |
-| REG-03 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): bảng ở khay mở (âm lượng, mạng, lịch); chưa mở từng trang |
-| REG-05 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): CopyQ chạy; ảnh sau Super+V không thấy cửa sổ lịch sử, ở 1.6.0.1 cũng vậy |
-| REG-13 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): tài khoản mới: ảnh đã chụp trên máy lên từ 1.5.4, đang xem |
 | ROL-06 | máy cài từ ISO, Xfce, chỉ có card mạng cắm USB | 14 | đạt | [chi tiết](runs/4a-10b4.md#rol-06-máy-chỉ-có-card-mạng-cắm-usb) |
 | REG-06 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | APP-03 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
-| REG-10 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): bộ công cụ phòng thử tắt khóa; đã trả về mặc định, đang đo |
 | TC-CONV-01 | Mint 22.3 Cinnamon đã chỉnh, bộ chuyển của `5c1317d6`, gói của PPA thử | 14 | đạt | [chi tiết](runs/4a-10b6.md#lần-chuyển-bằng-bộ-chuyển-của-nhánh-phát-hành) |
 | TC-CONV-05 | Mint 22.3 Cinnamon đã chỉnh, bộ chuyển của `5c1317d6`, gói của PPA thử | 14 | đạt | [chi tiết](runs/4a-10b6.md#lần-chuyển-bằng-bộ-chuyển-của-nhánh-phát-hành) |
 | TC-CONV-14 | Mint 22.3 Cinnamon đã chỉnh, bộ chuyển của `5c1317d6`, gói của PPA thử | 14 | đạt | [chi tiết](runs/4a-10b6.md#lần-chuyển-bằng-bộ-chuyển-của-nhánh-phát-hành) |

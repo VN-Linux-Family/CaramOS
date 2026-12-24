@@ -16,7 +16,7 @@ COMMAND = ("xfce4-session",)
 # The Start menu is the one of CaramOS's look, which a new user has from the first login on, not Whisker.
 INSIDE = ("libcaramos-launcher.so", "libdocklike.so", "libsystray.so")
 WALLPAPERS = "/usr/share/backgrounds/CaramOS/"
-WINDOW = re.compile(r'^\s+0x[0-9a-f]+ (?:"(?P<title>.*)"|\(has no name\)): \("[^"]*" "(?P<kind>[^"]*)"\)\s+'
+WINDOW = re.compile(r'^\s+(?P<id>0x[0-9a-f]+) (?:"(?P<title>.*)"|\(has no name\)): \("[^"]*" "(?P<kind>[^"]*)"\)\s+'
                     r"(?P<width>\d+)x(?P<height>\d+)\+-?\d+\+-?\d+\s+\+(?P<x>-?\d+)\+(?P<y>-?\d+)")
 
 
@@ -24,15 +24,17 @@ def _out(*command: str) -> str:
     return subprocess.run(command, capture_output=True, text=True, timeout=20, check=False).stdout
 
 
-def windows(tree: str, kind: str) -> list[list]:
-    """[title, x, y, width, height] of the windows of one program in the output of `xwininfo -root -tree`."""
+def windows(tree: str, kind: str, shown: Callable[[str], bool] = lambda window: True) -> list[list]:
+    """[title, x, y, width, height] of the windows of one program in the output of `xwininfo -root -tree`. The tree has
+    those too that are not on the screen, as a Start menu that waits to be opened: `shown` is asked with the id."""
     found = [match for match in map(WINDOW.match, tree.splitlines()) if match and match["kind"] == kind]
     return [[match["title"] or "", *(int(match[name]) for name in ("x", "y", "width", "height"))] for match in found
-            if int(match["width"]) > 10 and int(match["height"]) > 10]
+            if int(match["width"]) > 10 and int(match["height"]) > 10 and shown(match["id"])]
 
 
 def _panel() -> list[list]:
-    return windows(_out("xwininfo", "-root", "-tree"), "Xfce4-panel")
+    return windows(_out("xwininfo", "-root", "-tree"), "Xfce4-panel",
+                   lambda window: "IsViewable" in _out("xwininfo", "-id", window))
 
 
 def _plugins_inside() -> list[str]:
@@ -45,10 +47,11 @@ def ready() -> bool:
     return bool(_panel()) and len(_plugins_inside()) == len(INSIDE)
 
 
-def _wallpaper() -> str:
-    """The picture that the desktop is set to: the look of the first login chooses it."""
+def _wallpapers() -> list[str]:
+    """CaramOS's pictures that the desktop is set to: the look of the first login chooses one, and the screens that are
+    not there keep CaramOS's default."""
     set_to = re.findall(r"/last-image\s+(/.+)$", _out("xfconf-query", "-c", "xfce4-desktop", "-l", "-v"), re.MULTILINE)
-    return next((path for path in set_to if path.lower().startswith(WALLPAPERS.lower())), "")
+    return sorted({path for path in set_to if path.lower().startswith(WALLPAPERS.lower())})
 
 
 def look(wait: Callable[[Callable[[], object]], object], picture: Callable[[str], str],
@@ -57,7 +60,9 @@ def look(wait: Callable[[Callable[[], object]], object], picture: Callable[[str]
                               re.findall(r"^\s+(?:Width|Height): (\d+)", _out("xwininfo", "-root"), re.MULTILINE)]}
     facts["panel"] = _panel()
     facts["inside"] = _plugins_inside()
-    facts["wallpaper"] = [_mean(_wallpaper()), _mean(picture("wallpaper"))]
+    screen = _mean(picture("wallpaper"))
+    ours = sorted(map(_mean, _wallpapers()), key=lambda mean: sum(abs(a - b) for a, b in zip(mean, screen)))
+    facts["wallpaper"] = [ours[0] if ours else [], screen]
     facts["blank"] = [int(number) for number in re.findall(r"timeout:\s+(\d+)", _out("xset", "q"))[:1]]
     window()
     wait(lambda: _width(_panel()) > _width(facts["panel"]))

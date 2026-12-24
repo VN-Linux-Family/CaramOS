@@ -56,7 +56,7 @@ JSON.stringify({open: Boolean(menu), box: box(menu), labels: menu ? labels(menu,
 ERRORS = re.compile(r"JS ERROR|LookingGlass/error")
 # What a container has no part for, and says as an error: no logind, no polkit, no graphics card. The lock screen
 # (ScreenShield) is CaramOS's default: an error of its counts whatever it names.
-EXPECTED_ERRORS = re.compile(r"^(?!.*ScreenShield).*(?:logind|Software Rendering|[Pp]olkit)")
+EXPECTED_ERRORS = re.compile(r"^(?!.*ScreenShield).*(?:logind|ConsoleKit|unlocking from greeter|Software Rendering|[Pp]olkit)")
 
 
 def ask(script: str) -> object:

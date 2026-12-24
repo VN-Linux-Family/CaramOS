@@ -74,6 +74,7 @@ class CinnamonTests(unittest.TestCase):
         faults = [error + "ScreenShield: TypeError: this._lock is null", error + "ScreenShield: no answer from logind",
                   error + "BackgroundManager: cinnamon-background-daemon has no such method"]
         expected = [error + "LoginManager: Failed to connect to logind: Error",
+                    error + "LoginManager: Automatic unlocking from greeter will not work",
                     error + "Cinnamon Software Rendering mode enabled"]
         log = "\n".join([*faults, *expected, *expected, "cinnamon-background-daemon-Message: Starting up"])
         found = self.faults(CINNAMON, log)
@@ -145,6 +146,7 @@ class XfceTests(unittest.TestCase):
                 '        0xc00003 "xfce4-panel": ("xfce4-panel" "Xfce4-panel")  10x10+0+0  +0+720\n'
                 '        0x1000063 "Desktop": ("xfdesktop" "Xfdesktop")  1366x768+0+0  +0+0\n')
         self.assertEqual(xfce.windows(tree, "Xfce4-panel"), [["xfce4-panel", 537, 720, 292, 48]])
+        self.assertEqual(xfce.windows(tree, "Xfce4-panel", lambda window: window != "0xc0001d"), [])
 
 
 class PackagesTests(unittest.TestCase):

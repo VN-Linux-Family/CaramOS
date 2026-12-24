@@ -12,6 +12,8 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+from caramos_ota import series
+
 from .desktop import KNOWN as KNOWN_DESKTOPS
 
 MIGRATIONS_PACKAGE = "caramos_ota_update.migrations"
@@ -328,6 +330,18 @@ def discover_migrations(root: Path | None = None) -> list[MigrationDescriptor]:
     return descriptors
 
 
+def for_this_series(descriptors: list[MigrationDescriptor], root: Path = Path("/")) -> list[MigrationDescriptor]:
+    """The migrations that the computer under `root` may be offered: those whose manifest names its series.
+
+    The ones of CaramOS 1.x name noble, so a 2.0 computer is offered none of them: its packages carry what they did.
+    That holds for a computer that was upgraded from 1.x too. Its ledger stays as it is, a true record of what ran
+    there; what is not in it is neither run nor shown.
+    """
+
+    here = series.here(root).ubuntu
+    return [item for item in descriptors if item.codename == here]
+
+
 def _validate_registry(descriptors: list[MigrationDescriptor]) -> None:
     seen_ids: set[str] = set()
     legacy_starts: dict[str, str] = {}
@@ -375,7 +389,7 @@ def resolve_plan(
 ) -> MigrationPlan:
     """Resolve legacy bridge plus all pending timestamp migrations."""
 
-    catalog = descriptors or discover_migrations()
+    catalog = discover_migrations() if descriptors is None else descriptors
     if target_version is None:
         raise MigrationRegistryError("target_version is required for migration plan finalization")
     target = target_version

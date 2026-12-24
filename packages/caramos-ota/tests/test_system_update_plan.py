@@ -17,6 +17,7 @@ from caramos_ota.system_update_apt import (  # noqa: E402
 from caramos_ota.system_update_plan import (  # noqa: E402
     CARAMOS_PPA, DKMS_NO_PREBUILT, GROUP_BLOCKED, HELD, NEEDS_HELD, PROTECTED, WOULD_REMOVE, Pkg, Plan,
     is_kernel_package, plan)
+from computer_1x import on_noble as setUpModule  # noqa: F401
 
 RUNNING = "6.14.0-37-generic"
 SECURITY = ("noble-security",)

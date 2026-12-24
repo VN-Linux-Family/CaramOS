@@ -27,6 +27,7 @@ from caramos_ota_update import desktop, ledger, registry, seed
 from caramos_ota_update import runner as runner_module
 from caramos_ota_update.registry import ANYTIME, NOBODY_LOGGED_IN, MigrationDescriptor, MigrationRegistryError
 from caramos_ota_update.runner import DEADLINE_ENV
+from computer_1x import on_noble as setUpModule  # noqa: F401
 
 # The newest migration that the packages of 1.7.0 already carry, marked or not: a system built from them has it, and
 # all before it, in its seed. Every newer migration must have the field.

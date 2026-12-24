@@ -25,12 +25,10 @@ from pathlib import Path
 @dataclass(frozen=True)
 class Series:
     ubuntu: str           # the codename: UBUNTU_CODENAME, a manifest's "codename", the distribution of a changelog
-    ubuntu_release: str
     mint_name: str        # CARAMOS_BASE in os-release
     mint: str             # Mint's codename: its tools and its archive go by it, so it must be the real one
     caramos: str          # the first number of the CaramOS releases on this series
     ppa_suite: str
-    lotus_suite: str      # Lotus's archive has a folder for each: https://.../apt/<suite> <suite> main
     kernel: str           # the kernel's packages that an update follows: linux-<kernel>, linux-image-<kernel>, ...
     version_suffix: str   # what a build of one of our own packages has at the end of its number
     migrations: bool      # CaramOS 1.x is here: updated by migrations, then handed over to the packages
@@ -40,11 +38,10 @@ class Series:
 # power-profiles-daemon, and mintsources reads /usr/share/mintsources/<codename>/. version_suffix: README.md of
 # tools/release has the rule and its examples.
 ALL = (
-    Series(ubuntu="noble", ubuntu_release="24.04", mint_name="Linux Mint 22.3", mint="zena", caramos="1",
-           ppa_suite="noble", lotus_suite="noble", kernel="generic-hwe-24.04", version_suffix="", migrations=True),
-    Series(ubuntu="resolute", ubuntu_release="26.04", mint_name="Linux Mint 27", mint="adrien", caramos="2",
-           ppa_suite="resolute", lotus_suite="resolute", kernel="generic", version_suffix="+26.04.1",
-           migrations=False),
+    Series(ubuntu="noble", mint_name="Linux Mint 22.3", mint="zena", caramos="1", ppa_suite="noble",
+           kernel="generic-hwe-24.04", version_suffix="", migrations=True),
+    Series(ubuntu="resolute", mint_name="Linux Mint 27", mint="adrien", caramos="2", ppa_suite="resolute",
+           kernel="generic", version_suffix="+26.04.1", migrations=False),
 )
 BY_UBUNTU = {series.ubuntu: series for series in ALL}
 
@@ -77,6 +74,20 @@ def of_release(number: str) -> Series | None:
     """The series of a CaramOS release, by its first number: 1.7.0.1 is noble's, 2.0.0 resolute's."""
 
     return next((row for row in ALL if row.caramos == str(number).split(".")[0]), None)
+
+
+def is_first(series: Series) -> bool:
+    """The series that is meant where none is named: by a Makefile without SERIES=, a changelog that says UNRELEASED,
+    ppa.py without its last word. Nothing that is made for a newer one is built for it."""
+
+    return series == ALL[0]
+
+
+def may_have_nothing_yet(series: Series) -> bool:
+    """Launchpad makes the suite of a series with the first upload for it, and that of the first one has had packages
+    for years: no index there is no answer, never an empty one."""
+
+    return not is_first(series)
 
 
 def main(argv: list[str]) -> int:

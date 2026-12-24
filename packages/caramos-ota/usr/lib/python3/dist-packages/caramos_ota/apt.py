@@ -141,14 +141,20 @@ def _append_to_log(text: str) -> None:
 # /var/lib/apt/lists/lock. It is held by process 7603 (aptk)"). It now waits as long as apt waits for dpkg's lock.
 LISTS_LOCK_WAIT_SECONDS = DPKG_LOCK_TIMEOUT_SECONDS
 LISTS_LOCK_RETRY_SECONDS = 5
-LOCK_MESSAGES = ("Could not get lock", "Unable to lock directory", "Unable to acquire the dpkg frontend lock")
+# What apt and dpkg say when they give up, at the beginning of a line of their own. While apt waits, it says "Waiting for
+# cache lock: Could not get lock", which means nothing once it got the lock. dpkg 1.23 names the program that has it.
+LOCK_LINE = re.compile(r"^(?:E: Could not get lock |E: Unable to lock directory |E: Unable to acquire the dpkg frontend lock"
+                       r"|E: Unable to lock the administration directory .* is another process using it"
+                       r"|dpkg: error: dpkg (?:frontend|database) lock was locked by )", re.MULTILINE)
+PACKAGE_FAILED = re.compile(r"^dpkg: error processing ", re.MULTILINE)
 LOCK_HOLDER = re.compile(r"held by process (\d+) \(([^)]*)\)")
 
 
 def lock_held(output: str) -> bool:
-    """apt or dpkg stopped because another program held its lock."""
+    """apt or dpkg stopped because another program held its lock. When dpkg names a package that failed, it had the lock
+    itself: the same words are then those of an apt or dpkg that the package's script ran, and come at every try."""
 
-    return any(message in output for message in LOCK_MESSAGES)
+    return LOCK_LINE.search(output) is not None and not PACKAGE_FAILED.search(output)
 
 
 def apt_busy_exit(output: str = "") -> None:

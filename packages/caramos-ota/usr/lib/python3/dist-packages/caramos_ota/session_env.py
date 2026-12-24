@@ -10,7 +10,7 @@ window shows:
 
     session_env.remember()      # before gtk_renderer.apply()
     gtk_renderer.apply()
-    with gl_off.while_gtk_opens():   # GDK_DEBUG is back as it was when this ends,
+    with gl_off.while_gtk_opens():   # its switches are back as they were when this ends,
         from gi.repository import Gtk   # and GSK_RENDERER when the first widget is mapped
 
 The App Center does the same in caramos_app_center/session_env.py, with the launch contexts of its Open buttons.

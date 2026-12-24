@@ -196,19 +196,21 @@ class Launchpad:
         self.number = 1000
 
     def put(self, archive: str, source: str, version: str, *, status: str = "Published",
-            build: str = "Successfully built", commit: str | None = None, offered: bool = True) -> None:
+            build: str = "Successfully built", commit: str | None = None, offered: bool = True,
+            series: str = "noble") -> None:
         self.number += 1
         self.entries.setdefault((archive, source), []).insert(0, {
             "number": self.number, "version": version, "status": status, "build": build, "commit": commit,
+            "series": series,
             "offered": offered and status == "Published" and build == "Successfully built"})
 
-    def _index(self, archive: str) -> bytes:
+    def _index(self, archive: str, series: str) -> bytes:
         stanzas = []
         for (where, source), entries in self.entries.items():
             if where != archive:
                 continue
             for entry in entries:
-                if entry["offered"]:
+                if entry["offered"] and entry["series"] == series:
                     stanzas += [stanza(name, entry["version"], source) for name in self.binaries[source]]
         stanzas += [stanza(name, "1.0", name) for name in self.others]
         return gzip.compress("\n".join(stanzas).encode())
@@ -218,8 +220,9 @@ class Launchpad:
         if self.dead:
             raise ppa.PpaError(f"{url}: no answer after 2 tries (HTTP 503)")
         for archive in (ppa.MAIN, ppa.TEST):
-            if url == ppa.INDEX.format(ppa=archive):
-                return self._index(archive)
+            for series in ppa.BY_UBUNTU.values():
+                if url == ppa.index_url(archive, series):
+                    return self._index(archive, series.ubuntu)
             prefix = API + archive
             match = re.fullmatch(re.escape(prefix) + r"\?ws\.op=getPublishedSources&source_name=([^&]+)"
                                  r"&exact_match=true&ws\.size=300", url)
@@ -228,6 +231,7 @@ class Launchpad:
                 return json.dumps({"total_size": len(entries), "entries": [{
                     "self_link": f"{prefix}/+sourcepub/{entry['number']}", "status": entry["status"],
                     "source_package_name": match[1], "source_package_version": entry["version"],
+                    "distro_series_link": f"https://api.launchpad.net/1.0/ubuntu/{entry['series']}",
                 } for entry in entries]}).encode()
             for (where, source), entries in self.entries.items():
                 for entry in entries:
@@ -1235,12 +1239,13 @@ class Sending:
             if self.codes.get("make"):
                 return self.codes["make"]
             entry = text.split("\n -- ")[0]
-            source, version = re.match(r"(\S+) \((\S+)\)", entry).groups()
+            source, version, series = re.match(r"(\S+) \((\S+)\) (\S+);", entry).groups()
             urgency = self.fields.get("Urgency", "Urgency: medium\n")
             for number in range(self.how_many):
                 changes = out / f"{source}_{version}{'.' * number}_source.changes"
                 changes.write_text(f"Format: 1.8\nSource: {self.fields.get('Source', source)}\n"
-                                   f"Version: {self.fields.get('Version', version)}\n{urgency}Changes:\n"
+                                   f"Version: {self.fields.get('Version', version)}\n"
+                                   f"Distribution: {self.fields.get('Distribution', series)}\n{urgency}Changes:\n"
                                    + "".join(f" {line or '.'}\n" for line in entry.splitlines()))
             return 0
         if program == "dput":
@@ -1404,6 +1409,7 @@ class SendSingle(Sending, TestPpaSingle):
     def test_another_changes_file_is_not_signed(self):
         for name, fields, how_many, word in (
                 ("version", {"Version": "0.1.3"}, 1, "0.1.3"), ("source", {"Source": "caramos-ota"}, 1, "caramos-ota"),
+                ("series", {"Distribution": "resolute"}, 1, "0.1.2 resolute, not caramos-ky-so 0.1.2 noble"),
                 ("none", {}, 0, "no *_source.changes"), ("two", {}, 2, "2 *_source.changes")):
             with self.subTest(name):
                 self.did.clear()
@@ -1646,7 +1652,7 @@ class SendToMain(Sending, Case):
 
         self.answer = "0.1.2"
         committed = ("tools/release/upload.py", "packages/caramos-ota/tools/ppa-packages.py",
-                     OTA_LIB + "release_packages.py")  # ppa-packages.py loads it: the rules of check 8 and of versions
+                     OTA_LIB + "release_packages.py", OTA_LIB + "series.py")  # what ppa-packages.py loads
         change(self.repo, {name: "# a check\n" for name in (*committed, "tools/release/README.md")})
         self.set_up_world()
         for name in (*committed, "tools/release/new.py"):
@@ -1703,6 +1709,18 @@ class Mark(unittest.TestCase):
                          stamped.replace("  * A change.\n", "  * A change.\n" + line) + BULLETS)
         for text in ("  * The tray.\n    - more\n", "  * The tray.\n    - more", "  * The tray.\n    - more\n\n"):
             self.assertEqual(self.marked("changelog-entry.txt", text), "  * The tray.\n    - more\n" + line)
+
+    def test_a_source_of_its_own_for_another_series(self):
+        for noble in ("debian/changelog", "changelog-entry.txt"):
+            with self.subTest(noble), tempfile.TemporaryDirectory() as folder:
+                there = Path(folder) / "packages/x" / noble
+                own = Path(folder) / "packages/x/series/resolute/changelog-entry.txt"
+                for path in (there, own):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(BULLETS, encoding="utf-8")
+                upload.mark(Path(folder), "x", self.SHA, ppa.BY_UBUNTU["resolute"])
+                self.assertEqual((BULLETS, True), (there.read_text(encoding="utf-8"),
+                                                   self.SHA in own.read_text(encoding="utf-8")))
 
     def test_a_second_mark_is_refused(self):
         # ppa.py refuses a .changes with two such lines, so nobody could say what was tested.

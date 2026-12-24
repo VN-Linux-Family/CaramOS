@@ -2,7 +2,7 @@
 
 The handover step (a timestamp migration whose id ends with STEP, added with the release HANDOVER_RELEASE) moves a
 computer from the migrations to the caramos-desktop packages. Before anything changes, check() answers, in this order:
- 1. the edition, Cinnamon or Xfce on Ubuntu noble; anything else is a HandoverError;
+ 1. the edition, Cinnamon or Xfce on the series of CaramOS 1.x (series.migrations); anything else is a HandoverError;
  2. the CaramOS PPA's source: switched off or gone → Wait("ppa-disabled");
  3. the rollout row of HANDOVER_RELEASE, never of the release that carries the step; a handover that has begun
     (begun()) is finished whatever the row says (H13);
@@ -39,9 +39,8 @@ from typing import Any
 
 from caramos_ota_update import seed
 from caramos_ota_update.ledger import fsync_directory, replace_file
-from caramos_ota_update.version_metadata import ubuntu_codename
 
-from . import auto_update, diskspace, own_apps, release_packages, rollout
+from . import auto_update, diskspace, own_apps, release_packages, rollout, series
 from .apt import candidate_version, english_environment, run_command
 from .constants import PPA_PATTERN, STATE_DIR
 from .logging_utils import log_info, log_warn
@@ -221,9 +220,10 @@ def edition(root: Path = Path("/")) -> str:
     codenames = [value.lower() for value in _values(root, OS_RELEASE[0], "UBUNTU_CODENAME")] or \
         [value.lower() for value in _values(root, OS_RELEASE[1], "UBUNTU_CODENAME")]
     base = codenames[-1] if codenames else ""
-    if base != ubuntu_codename():
-        raise HandoverError(f"this computer is not based on Ubuntu {ubuntu_codename()} "
-                            f"(UBUNTU_CODENAME={base or 'none'}): CaramOS {ubuntu_codename()} cannot hand it over")
+    handed_over = [item.ubuntu for item in series.ALL if item.migrations]
+    if base not in handed_over:
+        raise HandoverError(f"this computer is not based on Ubuntu {' or '.join(handed_over)} "
+                            f"(UBUNTU_CODENAME={base or 'none'}): CaramOS cannot hand it over")
     named = _values(root, INFO, "EDITION")
     ours = [value.lower() for value in named if value.lower() in EDITIONS]
     if named and not ours:

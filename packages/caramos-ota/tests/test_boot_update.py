@@ -26,6 +26,7 @@ from caramos_ota_update import cli as update_cli
 from caramos_ota_update import runner as runner_module
 from caramos_ota_update.registry import ANYTIME, NOBODY_LOGGED_IN, MigrationDescriptor, MigrationPlan
 from caramos_ota_update.runner import DEADLINE_ENV, MigrationRunner, MigrationsLeftForLater
+from computer_1x import on_noble as setUpModule  # noqa: F401
 from test_unfinished import TYPING, cut_in_the_unpack, login_finds
 
 ROOT = Path(__file__).parents[1]

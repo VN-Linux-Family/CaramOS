@@ -26,6 +26,7 @@ from caramos_ota_update.ledger import applied_ids, load_ledger
 from caramos_ota_update.registry import discover_migrations, resolve_plan
 from caramos_ota_update.seed import SEED_SOURCE, SeedPathError, is_seeded, seed_ledger
 from caramos_ota_update.version_metadata import caramos_release_content
+from computer_1x import on_noble as setUpModule  # noqa: F401
 
 VERSION = "1.7.0~test0"
 NOW = "2026-12-21T10:00:00+07:00"

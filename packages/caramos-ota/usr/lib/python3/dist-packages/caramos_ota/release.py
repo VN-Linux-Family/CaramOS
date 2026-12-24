@@ -7,6 +7,7 @@ from pathlib import Path
 from .constants import EXIT_NOT_CARAMOS, RELEASE_FILE, TOOL_NAME
 from .logging_utils import log_error, log_info, print_ok
 from .models import ReleaseInfo
+from .series import BY_UBUNTU
 
 
 def parse_key_value_file(path: Path) -> dict[str, str]:
@@ -47,9 +48,9 @@ def detect_caramos() -> ReleaseInfo:
         print(f'Found NAME="{info.name}" in {RELEASE_FILE}')
         log_error(f"Wrong OS name: {info.name}")
         raise SystemExit(EXIT_NOT_CARAMOS)
-    if info.codename != "noble":
+    if info.codename not in BY_UBUNTU:
         print(f"Error: Unsupported CaramOS codename: {info.codename}")
-        print(f"This version of {TOOL_NAME} only supports codename 'noble'.")
+        print(f"This version of {TOOL_NAME} only supports codename {' and '.join(map(repr, BY_UBUNTU))}.")
         log_error(f"Unsupported codename: {info.codename}")
         raise SystemExit(EXIT_NOT_CARAMOS)
     if info.channel != "stable":

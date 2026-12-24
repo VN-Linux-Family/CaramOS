@@ -28,8 +28,8 @@ OTA_DIR = PACKAGE_DIR.parent / "caramos-ota"
 # PKG-12: paths that may name a Ubuntu release, as path prefixes inside a .deb (no leading slash): the per-Mint-release
 # reference copies of 2c. Empty today; 2c adds its folders here and nothing else.
 ALLOWED_RELEASE_PATHS: tuple[str, ...] = ()
-# PKG-12: the new caramos-ota code that must not read the Ubuntu codename (only version_metadata.ubuntu_codename and
-# MINT_BASES may). Older modules (release.py, repo.py) still name noble and are out of scope.
+# PKG-12: caramos-ota's code that names no Ubuntu release and does not read the computer's codename: only the table of
+# the series does, caramos_ota/series.py. caramos-ota's own test_series.py asks this of every one of its modules.
 OTA_NEW_CODE = (
     "usr/lib/python3/dist-packages/caramos_ota_update/seed.py",
     "usr/lib/python3/dist-packages/caramos_ota_update/identity.py",
@@ -295,7 +295,7 @@ def pkg12_codename_reads(files: list[Path], base: Path) -> list[str]:
 
 
 def pkg12_release_literals(files: list[Path], base: Path) -> list[str]:
-    """noble or 24.04 written in the new code: only version_metadata names the release."""
+    """noble or 24.04 written in the code: only caramos_ota/series.py names a release."""
     found = []
     for path in files:
         for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
@@ -305,35 +305,21 @@ def pkg12_release_literals(files: list[Path], base: Path) -> list[str]:
 
 
 def pkg12_version_metadata(source: str) -> list[str]:
-    """Inside version_metadata.py, a release literal (noble, 24.04) only in MINT_BASES or ubuntu_codename(), and a
-    read of the os-release or lsb codename only in ubuntu_codename(). Writing UBUNTU_CODENAME= or VERSION_CODENAME=
-    into the content it builds is allowed."""
+    """In version_metadata.py, which writes the identity files: a release literal (noble, 24.04), or a read of the
+    os-release or lsb codename. Both belong to caramos_ota/series.py. Writing UBUNTU_CODENAME= or VERSION_CODENAME= into
+    the content it builds is allowed, and so is a docstring."""
     tree = ast.parse(source)
-    mint_bases: list[tuple[int, int]] = []
-    reader: list[tuple[int, int]] = []
-    docstrings: set[int] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef) and node.name == "ubuntu_codename":
-            reader.append((node.lineno, node.end_lineno or node.lineno))
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
-        if any(isinstance(target, ast.Name) and target.id == "MINT_BASES" for target in targets):
-            mint_bases.append((node.lineno, node.end_lineno or node.lineno))
-        if isinstance(node, (ast.Module, ast.FunctionDef, ast.ClassDef)):
-            body = node.body
-            if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant):
-                docstrings.add(id(body[0].value))
-
-    def inside(line: int, spans: list[tuple[int, int]]) -> bool:
-        return any(start <= line <= end for start, end in spans)
-
+    docstrings = {id(node.body[0].value) for node in ast.walk(tree)
+                  if isinstance(node, (ast.Module, ast.FunctionDef, ast.ClassDef)) and node.body
+                  and isinstance(node.body[0], ast.Expr)}
     found = []
     for node in ast.walk(tree):
         if not (isinstance(node, ast.Constant) and isinstance(node.value, str)) or id(node) in docstrings:
             continue
-        if RELEASE_RE.search(node.value) and not inside(node.lineno, mint_bases + reader):
-            found.append(f"line {node.lineno}: release name {node.value!r} outside MINT_BASES and ubuntu_codename()")
-        if CODENAME_READ_RE.search(CODENAME_WRITE_RE.sub("", node.value)) and not inside(node.lineno, reader):
-            found.append(f"line {node.lineno}: codename read {node.value!r} outside ubuntu_codename()")
+        if RELEASE_RE.search(node.value):
+            found.append(f"line {node.lineno}: release name {node.value!r}, which only caramos_ota/series.py has")
+        if CODENAME_READ_RE.search(CODENAME_WRITE_RE.sub("", node.value)):
+            found.append(f"line {node.lineno}: codename read {node.value!r}: ask caramos_ota.series.here()")
     return found
 
 
@@ -661,37 +647,33 @@ class Pkg12LiteralTests(TempFolderCase):
         self.assertEqual(len(pkg12_release_literals([path], self.tmp)), 2)
 
     def test_pkg12_literals_leave_clean_code_alone(self) -> None:
-        path = self.write("seed.py", 'from .version_metadata import ubuntu_codename\nx = ubuntu_codename()\n')
+        path = self.write("seed.py", "from caramos_ota import series\nx = series.here().ubuntu\n")
         self.assertEqual(pkg12_release_literals([path], self.tmp), [])
 
 
 METADATA_OK = (
-    'MINT_BASES = {"noble": 1}\n'
-    "def ubuntu_codename():\n"
-    '    """The base."""\n'
-    '    return "noble"\n'
-    "def content():\n"
-    '    return f"VERSION_CODENAME={1}\\nUBUNTU_CODENAME={2}\\n"\n'
+    '"""The names of noble, say."""\n'
+    "NAME = series.ALL[0].mint_name\n"
+    "def content(on):\n"
+    '    """UBUNTU_CODENAME and the rest."""\n'
+    '    return f"VERSION_CODENAME={on.mint}\\nUBUNTU_CODENAME={on.ubuntu}\\n"\n'
 )
 
 
 class Pkg12VersionMetadataTests(unittest.TestCase):
-    def test_pkg12_metadata_accepts_the_two_places_and_writes(self) -> None:
+    def test_pkg12_metadata_accepts_the_table_and_writes(self) -> None:
         self.assertEqual(pkg12_version_metadata(METADATA_OK), [])
 
-    def test_pkg12_metadata_catches_a_literal_outside_the_places(self) -> None:
-        found = pkg12_version_metadata(METADATA_OK + 'def other():\n    return "noble"\n')
-        self.assertEqual(len(found), 1)
+    def test_pkg12_metadata_catches_a_literal(self) -> None:
+        for line in ('NAME = series.BY_UBUNTU["noble"].mint_name\n', 'def other():\n    return "24.04"\n'):
+            with self.subTest(line):
+                self.assertEqual(len(pkg12_version_metadata(METADATA_OK + line)), 1)
 
-    def test_pkg12_metadata_catches_a_read_outside_ubuntu_codename(self) -> None:
-        found = pkg12_version_metadata(METADATA_OK + 'def other(d):\n    return d["UBUNTU_CODENAME"]\n')
-        self.assertEqual(len(found), 1)
-        found = pkg12_version_metadata(METADATA_OK + 'def other():\n    return run("lsb_release -sc")\n')
-        self.assertEqual(len(found), 1)
-
-    def test_pkg12_metadata_allows_a_read_inside_ubuntu_codename(self) -> None:
-        source = 'def ubuntu_codename():\n    return os_release["VERSION_CODENAME"]\n'
-        self.assertEqual(pkg12_version_metadata(source), [])
+    def test_pkg12_metadata_catches_a_read(self) -> None:
+        for line in ('def other(d):\n    return d["UBUNTU_CODENAME"]\n',
+                     'def ubuntu_codename():\n    return run("lsb_release -sc")\n'):
+            with self.subTest(line):
+                self.assertEqual(len(pkg12_version_metadata(METADATA_OK + line)), 1)
 
 
 class Pkg12Tests(unittest.TestCase):
@@ -710,7 +692,7 @@ class Pkg12Tests(unittest.TestCase):
     def test_new_caramos_ota_code_names_no_release(self) -> None:
         self.assertEqual(pkg12_release_literals([OTA_DIR / name for name in OTA_NEW_CODE], OTA_DIR), [])
 
-    def test_version_metadata_is_the_only_place_naming_the_codename(self) -> None:
+    def test_version_metadata_takes_every_name_from_the_table(self) -> None:
         source = (OTA_DIR / OTA_VERSION_METADATA).read_text(encoding="utf-8")
         self.assertEqual(pkg12_version_metadata(source), [])
 

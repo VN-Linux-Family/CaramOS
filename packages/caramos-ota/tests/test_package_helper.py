@@ -22,6 +22,7 @@ from caramos_ota_update.ledger import load_ledger
 from caramos_ota_update.registry import discover_migrations
 from caramos_ota_update.seed import is_seeded
 from caramos_ota_update.version_metadata import caramos_release_content
+from computer_1x import on_noble as setUpModule  # noqa: F401
 
 PACKAGE = Path(__file__).resolve().parents[1]
 HELPER = PACKAGE / "usr/lib/caramos-ota/caramos-package-helper"

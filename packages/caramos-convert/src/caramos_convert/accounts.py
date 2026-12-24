@@ -7,7 +7,9 @@ logs in right then would be taken for a new one and never converted.
 
 from __future__ import annotations
 
+import errno
 import json
+import stat
 from datetime import datetime
 from pathlib import Path
 
@@ -17,6 +19,7 @@ from .journal import STATE, replace_file, sync_folder, temporary
 ACCOUNTS = STATE / "accounts.json"
 MODE = "converted"
 FIRST_UID, LAST_UID = 1000, 59999
+NOT_THERE = (errno.ENOENT, errno.ENOTDIR, errno.ELOOP)
 
 
 def write(root: Path, ident: str) -> None:
@@ -78,8 +81,9 @@ def people_at_home(root: Path) -> dict[int, tuple[str, str, int | None]]:
 
 
 def _is_there(home: Path) -> bool:
-    """A home that is a file system of the person's own (gocryptfs, sshfs) refuses even root, so it is there."""
+    """A home that is a file system of the person's own (gocryptfs, sshfs) refuses even root, so it is there.
+    Path.is_dir() says False for such a one since Python 3.14; before, it raised."""
     try:
-        return home.is_dir()
-    except OSError:
-        return True
+        return stat.S_ISDIR(home.stat().st_mode)
+    except OSError as error:
+        return error.errno not in NOT_THERE

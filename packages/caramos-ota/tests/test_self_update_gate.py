@@ -824,6 +824,9 @@ class StartTests(unittest.TestCase):
     AFTER_THE_START = ("caramos_ota.release_packages",)
     IN_THE_RUNNER = ("caramos_ota.release_history", "caramos_ota_update.pending")
     NEW = (*IN_A_THREAD, *AFTER_THE_START, *IN_THE_RUNNER)
+    # The one newer module that the start cannot do without: a table, by which the engine knows whether this is a
+    # CaramOS at all. Its only code that runs then, here(), has an answer for any computer (test_series.py).
+    NEEDED = {"caramos_ota.series"}
 
     def check(self, names: tuple[str, ...], how: str = "missing") -> list:
         """What a whole check did in a fresh Python where these modules are broken: the install commands, the restarts,
@@ -859,10 +862,11 @@ class StartTests(unittest.TestCase):
         inside, and what an install that fails needs."""
 
         loaded = set(self.check(())[3])
-        self.assertEqual(set(), loaded - self.OF_1_6 - set(self.NEW),
+        self.assertEqual(set(), loaded - self.OF_1_6 - self.NEEDED - set(self.NEW),
                          "a new module loads before caramos-ota can update itself. When it is broken, its fix cannot "
                          "come: import it where it is used and guard that, then add it to NEW, which breaks it here")
-        self.assertEqual(set(), self.OF_1_6 - loaded, "no longer loaded before the self-update: take it off the list")
+        self.assertEqual(set(), (self.OF_1_6 | self.NEEDED) - loaded,
+                         "no longer loaded before the self-update: take it off the list")
 
 
 if __name__ == "__main__":

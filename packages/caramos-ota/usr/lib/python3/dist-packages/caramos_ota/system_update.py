@@ -62,6 +62,7 @@ from pathlib import Path
 from typing import Any
 
 from . import auto_update, own_apps
+from .apt import lock_held
 from .constants import EXIT_APT, EXIT_ERROR, EXIT_OK, STATE_DIR
 from .logging_utils import log_error, log_info, log_warn
 from .system_update_apt import (APT_GET, auto_installed, build_packages, candidate_kernel_release, command,
@@ -78,10 +79,6 @@ EXIT_RETRY = 75
 APT_FAILED = 100   # apt-get's exit code for any error: a conflict, a broken package, a lock it could not take
 CLEANUP_DAYS = 7
 OUTPUT_LINES = 12   # lines of a failed command's output that go to the log
-
-# What apt and dpkg say when the lock timeout ran out.
-LOCK_MESSAGES = ("Could not get lock", "Unable to acquire the dpkg frontend lock", "Unable to lock directory",
-                 "frontend lock was locked by another process", "status database area is locked by another process")
 
 # Shutting down or sleeping waits while the packages install; nothing else is held.
 INHIBIT = ("systemd-inhibit", "--what=shutdown:sleep", "--who=CaramOS", "--why=Đang cài bản cập nhật hệ thống",
@@ -211,7 +208,7 @@ def _step(command_line: list[str], what: str) -> tuple[int, str]:
     """run_command for the steps that need dpkg's lock: AptBusy when the lock timeout ran out."""
 
     code, output = run_command(command_line)
-    if code != 0 and any(message in output for message in LOCK_MESSAGES):
+    if code != 0 and lock_held(output):
         raise AptBusy(what)
     return code, output
 

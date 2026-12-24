@@ -65,11 +65,52 @@ tag has (its ISOs are public hours before the PPA has the packages), when a pack
 `GET /api/rollout?release=x` as agreed. What 1.7.0 still lacks stands in `OPEN` in `tests/test_release.py`; the pull
 request that settles one takes it out there.
 
+## Two series
+
+CaramOS 1.x is Ubuntu 24.04 (noble), 2.x is Ubuntu 26.04 (resolute); `caramos_ota/series.py` has the names that go with
+each. One repository makes the packages of both, and each PPA has a suite for each. Launchpad takes a version of a source
+once, whatever the series, and a computer that is upgraded from 1.x has to get the build for 2.x. So:
+
+- **`caramos-ota` and `caramos-desktop`** carry the number of the release, which says the series: `1.7.0.1-0caramos1` goes to
+  noble only, `2.0.0-0caramos1` to resolute only. `prepare-release` writes the changelog entries and the package list for
+  it, and `upload.py` refuses the other one (check 1). A 2.x number is higher than every 1.x one, also than those of a
+  hotfix of 1.x that comes later. While 1.x still gets hotfixes, they come from a branch of their own, because a changelog
+  has one newest entry.
+- **Every other package** has one version in git, which is noble's. The build for resolute has `+26.04.1` at the end:
+  higher than the same number on noble, lower than the next one. `make SERIES=resolute` makes it (`packages/series.mk`).
+  A second build for resolute alone is `+26.04.2`.
+- **A package that is Ubuntu's own with our patch** has a version made of that series' own, `caramos1` right after
+  Ubuntu's number: a security update of Ubuntu (`ubuntu0.1`) stays higher and reaches the computers. `+caramos1` would hide
+  it. When its source for resolute is another one, `series/resolute/` in its folder has it, with a `changelog-entry.txt`.
+- **A package that is made for one series only** (`fcitx5-lotus`, for resolute) says so in its changelog, or with
+  `SERIES ?= resolute` in its Makefile when it has no `debian/` in git. The other series' chain and list pass over it.
+
+From the lowest to the highest:
+
+- `0.1.4` < `0.1.4+26.04.1` < `0.1.4+26.04.2` < `0.1.5` < `0.1.5+26.04.1`
+- `4.11.7+repack1-0caramos1` < `4.11.7+repack1-0caramos1+26.04.1` < `4.11.7+repack1-0caramos2`
+- `1.7.0-0caramos1` < `1.7.0-0caramos2` < `1.7.0.1-0caramos1` < `1.7.9-0caramos1` < `2.0.0~test1-0caramos1` < `2.0.0-0caramos1`
+- `1.7.0~test3-0caramos1` < `1.7.0~test3-0caramos1+26.04.1` < `1.7.0~test4-0caramos1` < `1.7.0-0caramos1`
+- `5.1.7-1build3+caramos2` < `5.1.19-1` < `5.1.19-1caramos1` < `5.1.19-1ubuntu0.1` < `5.1.19-1+caramos1`
+- `7.1.2-1` < `7.1.2-1+26.04.1` < `7.1.3-1`
+
+Not `~26.04.1`: `0.1.4~26.04.1` < `0.1.4`, so a computer that comes from 1.x would keep noble's build.
+
+`upload.py <folder> --series resolute` and `make upload-test N=<n> SERIES=resolute` are for the computers of resolute; without
+it the changelog says the series. A test build of a tree that is still at 1.x gets the suffix too, `1.7.0~test3-0caramos1+26.04.1`;
+the main PPA has no such option for the whole chain. Checks 2, 7, 8 and 9 look at that series only, but for a number that the
+other one has had. Check 2 also warns, and refuses nothing, when noble's number of a package is above resolute's on that PPA: a
+computer that goes from 1.x to 2.x would keep noble's build, so a new number goes to both series. A package whose Makefile
+does not include `packages/series.mk` is not built for resolute. The chain and the package list say "left out" for every
+package that goes to the other series only. The first release for a new series needs a package in that suite before its list
+can be written: the single packages go up first. Until then `BINARIES` in `ppa-packages.py` names what fcitx5, opensc and
+Lotus make; a test compares it with the list in git.
+
 ## ppa.py: what a PPA really offers
 
 ```bash
-python3 -I tools/release/ppa.py main|test SOURCE VERSION   # the state; exit 0 PUBLISHED, 1 another state, 2 no answer
-python3 -I tools/release/ppa.py offers main|test PACKAGE   # the version machines are offered now, or "nothing"; exit 0, 2 no answer
+python3 -I tools/release/ppa.py main|test SOURCE VERSION [SERIES]   # the state; exit 0 PUBLISHED, 1 another state, 2 no answer
+python3 -I tools/release/ppa.py offers main|test PACKAGE [SERIES]   # the version machines are offered now, or "nothing"; exit 0, 2 no answer
 ```
 
 `main` is `ppa:vietnamlinuxfamily/caram-os`, `test` is `ppa:vietnamlinuxfamily/caram-os-test`.
@@ -77,7 +118,7 @@ python3 -I tools/release/ppa.py offers main|test PACKAGE   # the version machine
 A source that Launchpad shows as "Published" is not yet on any computer: on 22/12/2026 `xfce4-caramos-plugin` 2.20.0
 was Published at 13:57 UTC, its only build was still "Needs building" hours later, and machines were offered 2.0.0.
 So `ppa.py` reads three things: the source's entries (every status, every page), the builds of the entry, and the
-PPA's `dists/noble/main/binary-amd64/Packages.gz`. The first rule that fits gives the state:
+PPA's `dists/<suite>/main/binary-amd64/Packages.gz` (noble's unless SERIES is given). The first rule that fits gives the state:
 
 | State | When |
 |---|---|

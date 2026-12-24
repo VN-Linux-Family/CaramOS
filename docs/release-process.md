@@ -2,7 +2,7 @@
 
 Tài liệu này dành cho người phát hành lần đầu. Mỗi bước có lệnh cần chạy và những điều bạn vẫn phải tự xem. Những gì lệnh tự kiểm thì nó in ra khi từ chối, nên không ghi lại ở đây. Ba lệnh lớn (`upload-test`, `tag-release`, `upload-release`) được giải thích trong [tools/release/README.md](../tools/release/README.md). Mọi lệnh chạy ở thư mục gốc của repo.
 
-Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` không có ISO và có tag `ota-x.y.z.n`; bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.n, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint).
+Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` không có ISO và có tag `ota-x.y.z.n`; bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.n, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint). Số của bản phát hành quyết định nó tới máy nào: 1.x cho Mint 22 (`noble`), 2.x cho Mint 27 (`resolute`). Các bước dưới đây dùng chung cho cả hai, và lệnh tự chọn đúng dòng theo số. Số phiên bản của gói lẻ ở mỗi dòng: [tools/release/README.md, mục "Two series"](../tools/release/README.md#two-series).
 
 ## Các bước (1.7.x)
 

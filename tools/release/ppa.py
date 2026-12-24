@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """What a CaramOS PPA really offers to a computer: the source, its builds and the index, not the source's status alone.
 
-    ppa.py main|test SOURCE VERSION      the state of that upload; exit 0 PUBLISHED, 1 any other state, 2 no answer
-    ppa.py offers main|test PACKAGE      the version that machines are offered now, or "nothing"; exit 0, 2 no answer
+    ppa.py main|test SOURCE VERSION [SERIES]      the state of that upload; exit 0 PUBLISHED, 1 any other state,
+                                                  2 no answer
+    ppa.py offers main|test PACKAGE [SERIES]      the version that machines are offered now, or "nothing"; exit 0,
+                                                  2 no answer
+
+SERIES: the Ubuntu series of the machines that are asked for, noble unless it is given (caramos_ota/series.py).
 
 On 22/12/2026 xfce4-caramos-plugin 2.20.0 was "Published" as a source at 13:57 UTC, while its only build was still
 "Needs building" hours later and machines were offered 2.0.0. "Published" here means what design 4.9 and TC-REL-02 say:
@@ -41,7 +45,7 @@ ON_COMMAND_LINE = {"main": MAIN, "test": TEST}
 
 API = "https://api.launchpad.net/1.0/~vietnamlinuxfamily/+archive/ubuntu/"
 WEB = "https://launchpad.net/~vietnamlinuxfamily/+archive/ubuntu/"
-INDEX = "https://ppa.launchpadcontent.net/vietnamlinuxfamily/{ppa}/ubuntu/dists/noble/main/binary-amd64/Packages.gz"
+INDEX = "https://ppa.launchpadcontent.net/vietnamlinuxfamily/{ppa}/ubuntu/dists/{suite}/main/binary-amd64/Packages.gz"
 HOSTS = frozenset({"api.launchpad.net", "launchpad.net", "launchpadlibrarian.net", "ppa.launchpadcontent.net"})
 USER_AGENT = "caramos-release-ppa/1"
 TIMEOUT = 30  # seconds for one request, the whole answer included
@@ -59,11 +63,16 @@ BUILT = "Successfully built"
 BUILD_FAILED = frozenset({"Failed to build", "Failed to upload", "Chroot problem", "Cancelled build"})
 COMMIT_LINE = re.compile(r"^[ \t]*\*[ \t]+Commit:[ \t]*(.*?)[ \t]*$", re.MULTILINE)
 COMMIT = re.compile(r"[0-9a-f]{40}")
+SERIES_LINK = re.compile(r"https://api\.launchpad\.net/1\.0/ubuntu/[a-z]+")
 SOURCE_FIELD = re.compile(r"([^ ()]+)(?: \(([^ ()]+)\))?")
 
 
 class PpaError(Exception):
     """No usable answer. Callers print it and exit 2: no answer never means "not there"."""
+
+
+class NotFound(PpaError):
+    """The server answered that it has no such file (HTTP 404)."""
 
 
 Fetch = Callable[[str], bytes]
@@ -73,6 +82,7 @@ class Entry(NamedTuple):
     version: str
     status: str
     link: str  # the entry on api.launchpad.net (…/+sourcepub/<n>)
+    series: str = ""  # the Ubuntu series it is for; "" when Launchpad did not say
 
 
 State = enum.Enum("State", "ABSENT WAITING FAILED PUBLISHED")
@@ -94,6 +104,10 @@ unpack = _list_tool.unpack
 compare_versions = _list_tool.compare_versions
 valid_name = _list_tool.rp.valid_name
 valid_version = _list_tool.rp.valid_version
+Series = _list_tool.Series
+OLDEST: Series = _list_tool.OLDEST
+BY_UBUNTU = _list_tool.series_table.BY_UBUNTU
+is_first, may_have_nothing_yet = _list_tool.series_table.is_first, _list_tool.series_table.may_have_nothing_yet
 
 
 # ---- The network -----------------------------------------------------------------------------------------------
@@ -156,6 +170,8 @@ def fetch(url: str, *, open_once: Callable[[str], tuple[int, str | None, bytes]]
                     continue
                 if status == 200:
                     return body
+                if status == 404:
+                    raise NotFound(f"{url}: HTTP {status}")
                 if status < 500 and status != 429:
                     raise PpaError(f"{url}: HTTP {status}")
                 problem = f"HTTP {status}"
@@ -263,7 +279,10 @@ def sources(ppa: str, source: str, get: Fetch = fetch) -> list[Entry]:
             raise PpaError(f"{url}: an entry with the status {status!r}")
         if not isinstance(self_link, str) or not link.fullmatch(self_link):
             raise PpaError(f"{url}: an entry that is not on this PPA: {self_link!r}")
-        result.append(Entry(version, status, self_link))
+        series = entry.get("distro_series_link")
+        if series is not None and not (isinstance(series, str) and SERIES_LINK.fullmatch(series)):
+            raise PpaError(f"{url}: an entry for the series {series!r}")
+        result.append(Entry(version, status, self_link, series.rpartition("/")[2] if series else ""))
     return result
 
 
@@ -284,12 +303,22 @@ def _builds(ppa: str, entry: Entry, get: Fetch) -> list[tuple[str, str, str]]:
 
 # ---- The index -------------------------------------------------------------------------------------------------
 
-def index(ppa: str, get: Fetch = fetch) -> dict[str, tuple[str, str]]:
-    """binary -> (version, source) of amd64 and all binaries in the PPA's noble Packages.gz; the newest of a name."""
-
+def index_url(ppa: str, series: Series = OLDEST) -> str:
     _archive(ppa)
-    url = INDEX.format(ppa=ppa)
-    raw = get(url)
+    return INDEX.format(ppa=ppa, suite=series.ppa_suite)
+
+
+def index(ppa: str, get: Fetch = fetch, series: Series = OLDEST) -> dict[str, tuple[str, str]]:
+    """binary -> (version, source) of amd64 and all binaries in the PPA's Packages.gz for that series; the newest of a
+    name. Nothing when Launchpad has no such file for a newer series: it makes one with the first package of it."""
+
+    url = index_url(ppa, series)
+    try:
+        raw = get(url)
+    except NotFound:
+        if may_have_nothing_yet(series):
+            return {}
+        raise
     try:
         text = unpack(raw).decode("utf-8")
     except _list_tool.ToolError as error:
@@ -335,8 +364,9 @@ def _entry_of(entries: list[Entry], version: str) -> Entry | None:
     return None
 
 
-def look(ppa: str, source: str, version: str, binaries: frozenset[str], get: Fetch = fetch) -> tuple[State, str]:
-    """The state of `source` `version` on that PPA, and what it waits for.
+def look(ppa: str, source: str, version: str, binaries: frozenset[str], get: Fetch = fetch,
+         series: Series = OLDEST) -> tuple[State, str]:
+    """The state of `source` `version` on that PPA for machines of `series`, and what it waits for.
 
     `binaries` are the names a machine must be offered at `version`. Empty (the command line knows no names): at least
     one binary of this source at `version`. In both cases no binary of this source may be offered at another version.
@@ -352,6 +382,9 @@ def look(ppa: str, source: str, version: str, binaries: frozenset[str], get: Fet
         return State.ABSENT, f"{source} {version} is not on {where}"
     if entry.status in GONE:
         return State.FAILED, f"{source} {version} is {entry.status}: taken off this PPA: this number is used up"
+    if entry.series not in ("", series.ubuntu):
+        return State.FAILED, (f"{source} {version} was sent for {entry.series}, not for {series.ubuntu}: a PPA takes a "
+                              "number once, whatever its series")
     builds = _builds(ppa, entry, get)
     for arch, state, page in builds:
         if state in BUILD_FAILED:
@@ -363,7 +396,7 @@ def look(ppa: str, source: str, version: str, binaries: frozenset[str], get: Fet
     for arch, state, page in builds:
         if state != BUILT:
             return State.WAITING, f"the {arch} build of {source} {version}: {state}, {page}"
-    offered = index(ppa, get)
+    offered = index(ppa, get, series)
     for name in sorted(binaries):
         if name not in offered:
             return State.WAITING, f"the index of {where} does not offer {name} yet"
@@ -408,20 +441,21 @@ def tested_commit(ppa: str, source: str, version: str, get: Fetch = fetch) -> st
 
 # ---- The command line ------------------------------------------------------------------------------------------
 
-USAGE = "usage: ppa.py main|test SOURCE VERSION | ppa.py offers main|test PACKAGE"
+USAGE = "usage: ppa.py main|test SOURCE VERSION [SERIES] | ppa.py offers main|test PACKAGE [SERIES]"
 
 
 def main(argv: list[str] | None = None, get: Fetch = fetch) -> int:
     args = sys.argv[1:] if argv is None else list(argv)
+    series = BY_UBUNTU[args.pop()] if len(args) == 4 and args[-1] in BY_UBUNTU else OLDEST
     try:
         if len(args) == 3 and args[0] == "offers" and args[1] in ON_COMMAND_LINE:
             ppa, package = ON_COMMAND_LINE[args[1]], args[2]
             _check_source(package)
-            offered = index(ppa, get).get(package)
+            offered = index(ppa, get, series).get(package)
             print(offered[0] if offered else "nothing")
             return 0
         if len(args) == 3 and args[0] in ON_COMMAND_LINE:
-            state, text = look(ON_COMMAND_LINE[args[0]], args[1], args[2], frozenset(), get)
+            state, text = look(ON_COMMAND_LINE[args[0]], args[1], args[2], frozenset(), get, series)
             print(f"{state.name}: {text}")
             return 0 if state is State.PUBLISHED else 1
         print(USAGE, file=sys.stderr)

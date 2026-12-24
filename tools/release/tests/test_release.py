@@ -46,11 +46,12 @@ class Launchpad(base.Launchpad):
         self.course: dict[str, str] = {}  # source -> what goes wrong with its next upload
         self.silent: tuple[datetime, datetime] | None = None
 
-    def upload(self, archive: str, source: str, version: str, commit: str | None = None) -> None:
+    def upload(self, archive: str, source: str, version: str, commit: str | None = None, series: str = "noble") -> None:
         course = self.course.get(source, "")
         if course == "never accepted":
             return
-        entry = {"version": version, "status": "Pending", "build": "Needs building", "commit": commit, "offered": False}
+        entry = {"version": version, "status": "Pending", "build": "Needs building", "commit": commit, "offered": False,
+                 "series": series}
 
         def appear() -> None:
             self.number += 1
@@ -65,7 +66,8 @@ class Launchpad(base.Launchpad):
         def offered() -> None:
             if entry["build"] == "Successfully built":
                 for older in self.entries[(archive, source)][1:]:
-                    older.update(status="Superseded", offered=False)
+                    if older["series"] == series:   # Launchpad keeps the newest of each series
+                        older.update(status="Superseded", offered=False)
                 entry.update(offered=True, lacks=self.binaries[source][-1] if course == "one binary late" else None)
 
         self.after(3, appear)
@@ -78,11 +80,11 @@ class Launchpad(base.Launchpad):
     def after(self, minutes: float, what: object) -> None:
         self.later.append((self.clock[0] + timedelta(minutes=minutes), what))
 
-    def _index(self, archive: str) -> bytes:
+    def _index(self, archive: str, series: str) -> bytes:
         stanzas = [base.stanza(name, "1.0", name) for name in self.others]
         for (where, source), entries in self.entries.items():
             for entry in entries if where == archive else ():
-                if entry["offered"]:
+                if entry["offered"] and entry["series"] == series:
                     stanzas += [base.stanza(name, entry["version"], source) for name in self.binaries[source]
                                 if name != entry.get("lacks")]
         return gzip.compress("\n".join(stanzas).encode())
@@ -171,7 +173,7 @@ class Case(base.Case):
     def _send(self, job: upload.Job, changes: Path, world: upload.World) -> None:
         self.assertEqual(changes.read_text(), job.version)
         self.sent.append((job.ppa, job.source, job.version))
-        self.launchpad.upload(job.ppa, job.source, job.version, job.commit)
+        self.launchpad.upload(job.ppa, job.source, job.version, job.commit, job.series.ubuntu)
         if job.source == self.cut_in_dput:
             self.cut_in_dput = None
             raise KeyboardInterrupt
@@ -235,7 +237,7 @@ class Case(base.Case):
 class Order(Case):
     def groups(self) -> list[list[str]]:
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            groups = release.chain(self.repo, release.OnPpa(ppa.MAIN, self.launchpad))
+            groups = release.chain(self.repo, release.OnPpa(ppa.MAIN, self.launchpad, ppa.OLDEST))
         self.printed = out.getvalue()
         return groups
 
@@ -1296,7 +1298,7 @@ class ThisRepository(unittest.TestCase):
             git = upload._git_in(clone)
             launchpad = self.recorded(clone, git, git("rev-parse", "HEAD").strip(), FIRST,
                                       Path(folder) / "recorded").world.launchpad
-            index.write_bytes(launchpad(ppa.INDEX.format(ppa=ppa.MAIN)))
+            index.write_bytes(launchpad(ppa.index_url(ppa.MAIN)))
             sources = {name: source for name, (_, source) in ppa.index(ppa.MAIN, launchpad).items()}
             known = {*RECORDED, *upload.STAMPED, *(entry.source for entry in ppa._list_tool.package_folders(clone))}
             self.assertEqual(set(sources.values()) - known, set(), "recorded, but not on the real PPA: no list of "

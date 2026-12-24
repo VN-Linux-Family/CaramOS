@@ -36,6 +36,7 @@ from caramos_ota_update.registry import (
     _descriptor,
     discover_migrations,
 )
+from computer_1x import on_noble as setUpModule  # noqa: F401
 
 ROOT = Path(__file__).parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"

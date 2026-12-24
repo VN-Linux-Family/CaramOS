@@ -4,13 +4,13 @@ On a 1.x machine (no diversions) it writes as caramos-ota always did: through ba
 /usr/lib/os-release, which stays a symlink, and in place into lsb-release, issue, issue.net and /etc/linuxmint/info.
 Once caramos-branding has diverted those files and shipped symlinks to /etc/caramos/identity/*, it writes the five
 files there, each a temporary file renamed over the old one, and never opens a symlink or a diverted original.
-Mint's fields come from caramos-ota's own table, and the Ubuntu base is named in one function only.
+Mint's names come from caramos-ota's own table (caramos_ota.series), by the Ubuntu series that Mint's os-release says.
 """
 
 from __future__ import annotations
 
-import ast
 import contextlib
+import dataclasses
 import errno
 import io
 import os
@@ -22,6 +22,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from caramos_ota import series
 from caramos_ota.release_metadata import PRODUCT_VERSION
 from caramos_ota_update import identity, version_metadata
 from caramos_ota_update.identity import (
@@ -33,7 +34,8 @@ from caramos_ota_update.identity import (
     identity_mode,
     write_identity,
 )
-from caramos_ota_update.version_metadata import MintBase, version_metadata_files
+from caramos_ota_update.version_metadata import version_metadata_files
+from computer_1x import on_noble as setUpModule  # noqa: F401
 
 PACKAGE = Path(__file__).resolve().parents[1]
 HELPER = PACKAGE / "usr/lib/caramos-ota/caramos-package-helper"
@@ -47,7 +49,7 @@ MINT_LSB = 'DISTRIB_ID=LinuxMint\nDISTRIB_RELEASE=22.3\nDISTRIB_CODENAME=zena\nD
 MINT_INFO = 'RELEASE=22.3\nCODENAME=zena\nEDITION="Cinnamon"\nDESCRIPTION="Linux Mint 22.3 Zena"\n'
 MINT_ISSUE = "Linux Mint 22.3 Zena \\n \\l\n"
 MINT_ISSUE_NET = "Linux Mint 22.3 Zena\n"
-POISON = "CODENAME=poison\nDISTRIB_CODENAME=poison\nVERSION_CODENAME=poison\n"
+POISON = "UBUNTU_CODENAME=poison\nCODENAME=poison\nDISTRIB_CODENAME=poison\nVERSION_CODENAME=poison\n"
 
 DIVERSIONS = "".join(
     f"/{path}\n/{path}.distrib\n{BRANDING}\n" for path in IDENTITY_FILES.values()
@@ -391,8 +393,9 @@ class DivertedModeTests(IdentityTestCase):
         self.assertEqual(sorted(IDENTITY_FILES), sorted(os.listdir(identity_dir)))
         self.assertEqual([], [name for name in os.listdir(self.root / "etc") if name.startswith(".")])
 
-    def test_diverted_mode_never_reads_distrib(self) -> None:
-        # ID-07's unit part: Mint's fields come from caramos-ota's table, never from the diverted originals.
+    def test_diverted_mode_takes_only_the_series_from_the_originals(self) -> None:
+        # ID-07's unit part: Mint's names come from caramos-ota's table, never from the diverted originals; os-release
+        # is read for the series alone, and one that names none of ours changes nothing.
         self.make_diverted_root(distrib=POISON)
         opened: list[str] = []
 
@@ -403,7 +406,8 @@ class DivertedModeTests(IdentityTestCase):
                 return real(path, *args, **kwargs)
             return tracking_open
 
-        with mock.patch.object(version_metadata, "MINT_BASES", {"noble": MintBase("Linux Mint 22.4", "zara")}), \
+        later = dataclasses.replace(series.ALL[0], mint_name="Linux Mint 22.4", mint="zara")
+        with mock.patch.object(series, "ALL", (later,)), \
                 mock.patch("os.open", tracking(os.open)), mock.patch("io.open", tracking(io.open)), \
                 mock.patch("builtins.open", tracking(open)):
             write_identity(VERSION, root=self.root, edition="Cinnamon")
@@ -417,7 +421,8 @@ class DivertedModeTests(IdentityTestCase):
         # Neither the symlinks nor the diverted originals were opened.
         for name, path in IDENTITY_FILES.items():
             self.assertNotIn(str(self.root / path), opened)
-            self.assertNotIn(str(self.root / f"{path}.distrib"), opened)
+            if name != "os-release":
+                self.assertNotIn(str(self.root / f"{path}.distrib"), opened)
             self.assertEqual(POISON, (self.root / f"{path}.distrib").read_text(encoding="utf-8"))
 
     def test_identity_file_that_is_a_symlink_is_replaced_not_followed(self) -> None:
@@ -488,71 +493,25 @@ class BothModesTests(IdentityTestCase):
         self.assertFalse((self.root / "etc/caramos-release").exists())
 
 
-def scanned_words(tree: ast.AST) -> list[str]:
-    """Every string constant and every name in the module, without its docstrings (comments never reach the tree)."""
+class SeriesOfTheRootTests(IdentityTestCase):
+    """The names follow Mint's own os-release under the root, not the computer that writes."""
 
-    docstrings: set[int] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
-            first = node.body[0]
-            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
-                docstrings.add(id(first.value))
-    words: list[str] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
-            words.append(node.value)
-        elif isinstance(node, ast.Name):
-            words.append(node.id)
-        elif isinstance(node, ast.Attribute):
-            words.append(node.attr)
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            words.append(node.name)
-        elif isinstance(node, ast.arg):
-            words.append(node.arg)
-        elif isinstance(node, ast.alias):
-            words.append(node.asname or node.name)
-    return words
+    def names(self) -> tuple[str, str, str]:
+        content = (self.root / IDENTITY_DIR / "os-release").read_text(encoding="utf-8")
+        return tuple(re.search(rf"^{key}=\"?([^\"\n]*)", content, re.MULTILINE)[1]
+                     for key in ("UBUNTU_CODENAME", "VERSION_CODENAME", "CARAMOS_BASE"))
 
-
-class OneCodenameFunctionTests(unittest.TestCase):
-    def test_one_codename_function(self) -> None:
-        words = scanned_words(ast.parse(VERSION_METADATA.read_text(encoding="utf-8")))
-
-        def count(pattern: str) -> int:
-            return sum(len(re.findall(pattern, word)) for word in words)
-
-        self.assertEqual(2, count(r"\bnoble\b"), "the MINT_BASES key and ubuntu_codename's return")
-        self.assertEqual(1, count(r"\bzena\b"), "the table")
-        self.assertEqual(1, count(r"\b22\.3\b"), "the table")
-
-    def test_the_names_are_in_the_table_and_the_function(self) -> None:
-        # The counts above, placed: "noble" only as the table's key and in ubuntu_codename, the Mint names only in the
-        # table, and nowhere else in the module.
-        tree = ast.parse(VERSION_METADATA.read_text(encoding="utf-8"))
-        table = [node for node in tree.body if isinstance(node, ast.AnnAssign)
-                 and isinstance(node.target, ast.Name) and node.target.id == "MINT_BASES"]
-        function = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "ubuntu_codename"]
-        self.assertEqual(1, len(table))
-        self.assertEqual(1, len(function))
-        self.assertIsInstance(table[0].value, ast.Dict)
-        self.assertEqual(["noble"], [key.value for key in table[0].value.keys])
-        returns = [node for node in ast.walk(function[0]) if isinstance(node, ast.Return)]
-        self.assertEqual(["noble"], [node.value.value for node in returns])
-        rest = ast.Module(body=[node for node in tree.body if node is not table[0] and node is not function[0]],
-                          type_ignores=[])
-        for pattern in (r"\bnoble\b", r"\bzena\b", r"\b22\.3\b"):
-            with self.subTest(pattern=pattern):
-                self.assertEqual([], [word for word in scanned_words(rest) if re.search(pattern, word)])
-
-    def test_table(self) -> None:
-        self.assertEqual("noble", version_metadata.ubuntu_codename())
-        self.assertEqual({"noble": MintBase("Linux Mint 22.3", "zena")}, version_metadata.MINT_BASES)
-        self.assertEqual(MintBase("Linux Mint 22.3", "zena"), version_metadata.mint_base())
-        self.assertEqual(
-            (version_metadata.MINT_BASE_NAME, version_metadata.MINT_BASE_CODENAME), ("Linux Mint 22.3", "zena")
-        )
-        with self.assertRaises(Exception):
-            version_metadata.mint_base().codename = "x"  # frozen
+    def test_a_computer_that_goes_from_22_to_27(self) -> None:
+        self.make_diverted_root(distrib=MINT_OS_RELEASE)
+        write_identity(VERSION, root=self.root, edition="Cinnamon")
+        self.assertEqual(("noble", "zena", "Linux Mint 22.3"), self.names())
+        # Mint's upgrade puts its new file at the diverted place; CaramOS's names are the old ones until this runs.
+        write(self.root / "usr/lib/os-release.distrib", MINT_OS_RELEASE.replace("noble", "resolute"))
+        write_identity("2.0.0", root=self.root, edition="Cinnamon")
+        self.assertEqual(("resolute", "adrien", "Linux Mint 27"), self.names())
+        self.assertIn('UBUNTU_CODENAME="resolute"', (self.root / "etc/caramos-release").read_text(encoding="utf-8"))
+        for name in ("lsb-release", "info"):
+            self.assertIn("CODENAME=adrien\n", (self.root / IDENTITY_DIR / name).read_text(encoding="utf-8"))
 
 
 class HelperIdentityTests(IdentityTestCase):

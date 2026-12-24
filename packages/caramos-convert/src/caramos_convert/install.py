@@ -57,7 +57,7 @@ BEFORE = "packages-before"
 TO_COME, END = "packages-to-come", "# end"
 # Nothing is wrong with the app, and another try can help: another program installs something, the file is not in the cache,
 # or the disk is full (FULL).
-PASSING = re.compile(rf"{locks.HELD.pattern}|E: Could not get lock |lock was locked by another process"
+PASSING = re.compile(rf"{locks.HELD.pattern}|E: Could not get lock |lock was locked by "
                      rf"|E: Unable to fetch some archives|{FULL.pattern}")
 # With each of these dpkg turns to a package: what follows is said by this one's scripts.
 TURNS = re.compile(r"\(Reading database |Selecting previously |Preparing to unpack |Unpacking |Setting up |Removing |Purging "

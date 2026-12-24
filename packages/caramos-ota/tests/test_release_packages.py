@@ -642,7 +642,7 @@ class ToolTests(unittest.TestCase):
 
 class ToolBytecodeTests(unittest.TestCase):
     def test_the_tool_writes_no_bytecode_into_the_package(self) -> None:
-        """`python3 -I` ignores PYTHONDONTWRITEBYTECODE, and the tool loads release_packages.py by path: its
+        """`python3 -I` ignores PYTHONDONTWRITEBYTECODE, and the tool loads two modules by path: their
         __pycache__ went into the package folder and from there into the .deb (dh_install copies the folder)."""
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -651,7 +651,8 @@ class ToolBytecodeTests(unittest.TestCase):
             folder.mkdir(parents=True)
             (copy / "tools").mkdir()
             shutil.copy2(TOOL, copy / "tools/ppa-packages.py")
-            shutil.copy2(ROOT / "usr/lib/python3/dist-packages/caramos_ota/release_packages.py", folder)
+            for name in ("release_packages.py", "series.py"):
+                shutil.copy2(ROOT / "usr/lib/python3/dist-packages/caramos_ota" / name, folder)
             done = subprocess.run(["python3", "-I", str(copy / "tools/ppa-packages.py"), "--help"],
                                   capture_output=True, text=True, check=False)
             self.assertEqual(0, done.returncode, done.stderr)

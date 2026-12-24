@@ -87,7 +87,10 @@ sys.exit(trial.enter(sys.argv[2], sys.argv[3:]))
 
 CALLS = Path("run/caramos-convert/stand-ins")
 # What each program of the boot loader answers in the copy.
-STAND_INS = {"/usr/sbin/update-grub": "", "/usr/sbin/grub-install": "", "/usr/sbin/grub-probe": "ext2", "/usr/bin/efibootmgr": ""}
+# grub-multi-install belongs to the signed GRUB of a computer with UEFI. It looks for the partition that the
+# computer starts from, and the copy has no disks: the package would fail on every such computer.
+STAND_INS = {"/usr/sbin/update-grub": "", "/usr/sbin/grub-install": "", "/usr/lib/grub/grub-multi-install": "",
+             "/usr/sbin/grub-probe": "ext2", "/usr/bin/efibootmgr": ""}
 STAND_IN = """\
 #!/bin/sh
 # A rehearsal of caramos-convert: the boot loader of the computer stays as it is.

@@ -852,7 +852,7 @@ ISO Cinnamon của lần dựng [51467357987](https://github.com/VN-Linux-Family
 
 | Case | Mức | Kết quả | Bằng chứng | Còn chờ, ghi chú |
 |---|---|---|---|---|
-| PKG-09 | P0 | đạt | gỡ mọi gói CaramOS: file, dịch vụ, logo, tên và màn hình khởi động của Mint trở lại, `dpkg --audit` trống, không dịch vụ nào lỗi. Lần đăng nhập sau vào desktop của Mint, có nút Start. Hình nền, cỡ chữ, đồng hồ có giây, file ẩn và file riêng của người dùng còn nguyên. Cài lại thì giao diện CaramOS trở lại, cả hai applet người dùng tự thêm | Thanh tác vụ có applet của CaramOS nên về hẳn mặc định của Mint; applet tự thêm chỉ hiện lại khi cài lại CaramOS. Biểu tượng "App Center CaramOS" trên màn hình nền còn lại, bấm không mở gì. Trong phiên đang mở lúc gỡ, đồng hồ hiện ô vuông tới lúc đăng xuất vì mất font (đều S4). Lúc gỡ ở ~test14 còn một điểm: khởi động lại `pipewire-pulse` trong đúng phiên đã gỡ thì dịch vụ mức âm lượng thử lại mỗi 5 giây tới lúc đăng xuất. Đã sửa ở `5b745df7` và xem lại trên máy Xfce, [chi tiết](runs/4a-pkg09.md); chưa xem riêng trên Cinnamon |
+| PKG-09 | P0 | đạt | gỡ mọi gói CaramOS: file, dịch vụ, logo, tên và màn hình khởi động của Mint trở lại, `dpkg --audit` trống, không dịch vụ nào lỗi. Lần đăng nhập sau vào desktop của Mint, có nút Start. Hình nền, cỡ chữ, đồng hồ có giây, file ẩn và file riêng của người dùng còn nguyên. Cài lại thì giao diện CaramOS trở lại, cả hai applet người dùng tự thêm | Thanh tác vụ có applet của CaramOS nên về hẳn mặc định của Mint; applet tự thêm chỉ hiện lại khi cài lại CaramOS. Biểu tượng "App Center CaramOS" trên màn hình nền còn lại, bấm không mở gì. Trong phiên đang mở lúc gỡ, đồng hồ hiện ô vuông tới lúc đăng xuất vì mất font (đều S4). Lúc gỡ ở ~test14 còn một điểm: khởi động lại `pipewire-pulse` trong đúng phiên đã gỡ thì dịch vụ mức âm lượng thử lại mỗi 5 giây tới lúc đăng xuất. Đã sửa ở `5b745df7` và xem lại trên cả hai máy, [chi tiết](runs/4a-pkg09.md) |
 | PKG-10 | P0 | đạt | gỡ gói gộp xong, `caramos-ota --check` vẫn chạy | – |
 | PKG-05 | P1 | đạt | CI trên đúng commit `e4613306`: `test_prepare_release.py` xanh ([lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057638622)) | – |
 | PKG-06 | P0 | đạt | CI trên `e4613306`: `test_order_and_apps.py` ([lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057640080)); `apt-get -s install` cả hai gói gộp trên hệ thống noble, đủ gói, không có vòng phụ thuộc ([cài thử](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276230/job/159047266819)) | – |
@@ -937,8 +937,14 @@ Sau ~test14, menu Start của CaramOS Looks đổi thêm ba chỗ: bấm một f
 |---|---|---|---|---|
 | APP-03 | P0 | đạt | lần lượt Windows, macOS, CaramOS, Unity, Hyprland, CaramOS cổ điển: đổi xong dùng được ngay, Cinnamon không khởi động lại lần nào, đăng nhập lại thì giao diện y nguyên, không chương trình nào sập, không dịch vụ nào lỗi | Trên cùng máy này, lúc còn ở ~test14, mở Lịch rồi đổi giao diện thì Cinnamon sập cả hai lần thử. Đó là lỗi của 1.6.0, bản cuối đã hết |
 | REG-06 | P0 | đạt | "bao cao" và "báo cáo" gõ Telex đều ra đúng file, "ca" ra app và cài đặt; Enter mở kết quả đầu; mũi tên giữ đúng chỗ khi file hiện thêm | Menu Hyprland và menu cổ điển cũng tìm ra |
-| REG-06, bấm khi menu còn đang tìm | P0 | đạt | menu CaramOS: 9 trên 9 lần bấm file và 8 trên 8 lần bấm app; menu macOS: 6 trên 6 và 5 trên 5; menu Windows: 5 trên 5 lần bấm file | Thư mục nhà có 4.121 thư mục và file để menu phải tìm lâu |
+| REG-06, bấm khi menu còn đang tìm | P0 | đạt | menu CaramOS: 9 trên 9 lần bấm file và 8 trên 8 lần bấm app; menu macOS: 6 trên 6 và 5 trên 5; menu Windows: 8 trên 8 và 4 trên 4 | Thư mục nhà có 4.121 thư mục và file để menu phải tìm lâu |
 | Chuột phải và nút nguồn | | đạt | CaramOS: "Bỏ ghim", "Đưa ra màn hình nền", "Gỡ cài đặt"; nút nguồn có Ngủ, Khởi động lại, Tắt máy, Đăng xuất. Hyprland: hai mục đầu của phần mới, không có nút nguồn, đúng như thiết kế | Từng mục được xem riêng ở job khác |
+
+**Lỗi nhỏ, để sau 1.7.0 (anh đồng ý 24/12):**
+
+- Ngay sau khi đổi từ giao diện macOS sang CaramOS, có một lần bấm phím Super mà menu Start không mở, bấm lần nữa thì mở. Năm lần đổi sang CaramOS thì gặp một lần (S4).
+- Khi menu còn đang tìm, danh sách xếp file mới nhất lên đầu nên file ở dòng đầu có thể đổi ngay trước lúc bấm. Bấm vào thì mở đúng file đang hiện (S4).
+- Trong menu cổ điển, nhóm file có tiêu đề "Files" chưa dịch (S4).
 
 ### Bản dựng cuối (~test14), Xfce
 

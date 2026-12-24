@@ -532,7 +532,8 @@ class WhatsNewNotesTests(unittest.TestCase):
         except subprocess.TimeoutExpired:
             self.skipTest("GTK did not answer")
         if "No module named 'gi'" in run.stderr or "not available" in run.stderr \
-                or run.stdout.strip() == "SKIP" or "cannot open display" in run.stderr.lower():
+                or run.stdout.strip() == "SKIP" or "cannot open display" in run.stderr.lower() \
+                or "GDK_IS_DISPLAY (display)" in run.stderr:   # GTK 4 without a display: init_check said yes
             self.skipTest("GTK 4 with a display is not available")
         self.assertEqual(0, run.returncode, run.stderr[-2000:])
         labels = json.loads(run.stdout.strip().splitlines()[-1])

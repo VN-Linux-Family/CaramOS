@@ -872,3 +872,52 @@ ISO Cinnamon của lần dựng [51467357987](https://github.com/VN-Linux-Family
 - Ở ô tên đăng nhập của trình cài đặt, bộ gõ đang bật nên `caram` gõ tay thành `cảm`. Tên tự sinh từ họ tên thì đúng.
 - Chữ báo lỗi của trình cài đặt màu đỏ sẫm trên nền tối, khó đọc.
 - Câu "Please remove the installation medium…" lúc tắt máy là tiếng Anh ở cả hai ngôn ngữ.
+
+### Bản dựng cuối (~test14), Xfce
+
+Chạy ngày 24/12/2026, trên ISO Xfce dựng từ `e4613306` ([lần dựng](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467357987)), sha256 `18d94547a2bb31363368eddbc991c218b922b42a4ed2b9da165b74817991e9c5`. Máy ảo 4 GB, màn hình 1920x1080. Mỗi màn hình người dùng thấy đều có ảnh và đã được mở ra xem.
+
+- **Máy N:** BIOS, có mạng, cài bằng tiếng Việt. **Máy O:** UEFI có Secure Boot, không có card mạng, cài bằng tiếng Việt. **Máy E:** UEFI, có mạng, cài từ mục "CaramOS (English)".
+- Trong ISO này gói mang số 1.7.0~test14, còn số phiên bản CaramOS vẫn là 1.6.0.1. Số 1.7.0 chỉ có ở bản dựng để phát hành.
+- **"Kho giả"** là kho gói trên chính máy ảo, có bản ~test901 của các gói CaramOS, cộng một bước đăng nhập mới để thử RUN-15.
+
+| Case | Mức | Kết quả | Bằng chứng | Ghi chú |
+|---|---|---|---|---|
+| ISO-02 | P0 | đạt | máy N (BIOS), E (UEFI), O (UEFI có Secure Boot): menu USB, logo CaramOS, desktop | – |
+| ISO-03 | P0 | đạt | máy O | – |
+| ISO-05, cài bằng tiếng Việt | P0 | đạt | máy N, O | Trang múi giờ chọn sẵn Hồ Chí Minh cả khi có mạng lẫn không. Cài xong: `Asia/Ho_Chi_Minh`, mọi mục định dạng là `vi_VN`. Gõ được "Nguyễn Văn Thử" vào ô tên. Mọi trang và slide ghi CaramOS |
+| ISO-05, "CaramOS (English)" | P0 | đạt | máy E | Desktop, slide và máy cài xong đều bằng tiếng Anh, bộ gõ tắt sẵn. Múi giờ ra Bangkok vì trang dò vị trí trả lời như vậy; chỗ sửa của 1.7.0 chỉ áp dụng khi cài bằng tiếng Việt |
+| ISO-05, nút "Thoát" | P0 | đạt, có lỗi cũ | máy O | Bấm "Thoát" ở trang bàn phím thì hiện cửa sổ báo trình cài đặt bị ngắt. Bấm "Đóng" là về desktop, mở lại cài bình thường, ổ đĩa chưa bị đụng tới. 1.5.2 cũng vậy. Sửa sau 1.7.0 |
+| ISO-06 | P1 | đạt | đọc từ file ISO: khối 128K, có `vi_VN`, danh sách gói và danh sách gỡ đúng | – |
+| ISO-07 | P1 | đạt | tăng 0,68% so với 1.6.0 | giới hạn 3% |
+| Firefox tiếng Việt từ lần mở đầu | P0 | đạt | máy N (có mạng), O (không mạng), phiên dùng thử | Phiên dùng thử của Xfce mặc định là tiếng Anh, như 1.6.0; Firefox đi theo ngôn ngữ của phiên |
+| REG-07 | P0 | đạt | máy O | "Mới ▸ Thư mục" tạo được thư mục, đặt được tên có dấu |
+| ISO-04 | P0 | đạt | gói: không gói nào cũ đi so với ISO 1.6.0; máy cài xong: 1176 chỗ khác đều có lý do trong danh sách | Còn 8 chỗ chưa có trong danh sách, đều giải thích được: số phiên bản 1.6.0 thành 1.6.0.1 (menu GRUB và hai dòng trong `/etc/caramos-release`), Firefox và gói ngôn ngữ của nó, fcitx5-lotus mới hơn, xfce4-panel và thư viện của nó là bản có `+caramos1` |
+| ISO-08 | P0 | đạt | máy N, tài khoản Hai: 99 migration đã có gói thay, năm gói được đánh dấu cài tay. Máy E tự kiểm tra lúc 09:16: 0 migration chờ | – |
+| DEF-01, DEF-07, DEF-08 | P0, P1 | đạt | máy N, tài khoản Hai | – |
+| DEF-06 | P0 | đạt | máy N, tài khoản Hai và Mai; máy E | File của quản trị viên đưa thông báo lên góc trên bên trái, các mặc định khác giữ nguyên. App tự hỏi mật khẩu mở được từ menu Start ("Nguồn Phần mềm") và từ biểu tượng ghim (Timeshift). Mở Tệp tin từ biểu tượng ghim, gỡ Docklike rồi đóng Tệp tin: thanh tác vụ vẫn chạy |
+| DEF-02, cài thêm Cinnamon cạnh Xfce | P0 | đạt ở phiên Xfce, có lỗi cũ ở phiên Cinnamon | máy E, `apt install cinnamon` | Phiên Xfce vẫn như trước. Phiên Cinnamon có thanh tác vụ của CaramOS nhưng không có menu Start, vì `Cinnamenu` chỉ nằm trong `caramos-settings-cinnamon`. 1.6.0 cũng vậy. Cài `caramos-desktop-cinnamon` thì có. S3, sửa sau 1.7.0 |
+| RUN-01, RUN-09, RUN-10 | P0, P1 | đạt | máy N, tài khoản Hai đăng nhập hai lần, Mai một lần: dấu mốc đúng, không có `dconf update`, 0 tới 2 mili giây | – |
+| PKG-09, gỡ hết | P0 | đạt | máy N, làm ba lần: đủ file, dịch vụ, logo, màn hình khởi động và tên của Mint; màn hình của Mint có nút Start và menu mở được; `dpkg` sạch, không dịch vụ nào lỗi | Hai tài khoản có đồ riêng (file, hình nền, phím tắt, cỡ chữ, app khởi động cùng máy, app mặc định, dấu trang) đều còn đủ. `caramos-xfce-after-removal` chờ tới lúc đăng xuất. Trong phiên đang mở, chữ trên thanh tác vụ thành ô vuông cho tới lúc đăng xuất (lỗi F4 đã biết) |
+| PKG-09, cài lại | P0 | đạt | máy N: lần đăng nhập sau, màn hình của tài khoản Thử giống hệt trước khi gỡ; tài khoản Hai có lại theme, biểu tượng, chiều cao thanh và hình nền riêng. ID-01, ID-02, DEF-09 đạt | Lần thử đầu kho giả thiếu `xfce4-caramos-plugin` bản 2.21 nên giao diện bị dựng lại từ đầu. Khi phát hành, gói đó phải có trên PPA trước `caramos-desktop` |
+| PKG-09, dịch vụ âm lượng | P0 | đạt, có một điểm nhỏ | máy N | Gỡ xong dịch vụ dừng và không chạy lại. Nếu PipeWire khởi động lại trong đúng phiên đó, nó thử lại 11 lần mỗi phút và ghi 55 dòng nhật ký mỗi phút, không có gì hiện ra, hết khi đăng xuất. S4 |
+| Biểu tượng khay kiểu cũ | P0 | đạt | máy E: biểu tượng GtkStatusIcon và biểu tượng X11 đều hiện, các phần khác của thanh ở đúng chỗ | Sau lần cập nhật hệ thống 150 gói, `xfce4-panel` vẫn là `4.18.4-1ubuntu0.1+caramos1` |
+| Sao chép đường dẫn trong Tệp tin | P0 | đạt | máy E: tám tên có dấu cách, dấu tiếng Việt, dấu nháy, `$( )`, `;`, `*`, và bắt đầu bằng dấu gạch ngang | Mỗi file một dòng, đúng thứ tự trong cửa sổ, đúng từng byte. Không tên nào bị chạy như lệnh |
+| OTA-05 | P0 | đạt | máy N lên ~test901 từ kho giả: caramos-ota tự cập nhật trước, rồi bốn gói còn lại, không hỏi gì, không gỡ gói nào, `dpkg --audit` trống, màn hình như trước | Mất 1050 giây vì ổ đĩa máy chủ đang quá tải |
+| RUN-15 | P0 | đạt | máy N, tài khoản Mai, gõ mật khẩu ở màn hình đăng nhập: bước mới chạy đúng một lần, trước khi màn hình nền hiện, lần đăng nhập sau không chạy lại | – |
+| REG-01 | P0 | đạt | máy N: gõ Telex trong Trình dòng lệnh, thanh địa chỉ Firefox và LibreOffice Writer đều ra "tiếng việt xin chào" | Máy E có một lần đăng nhập không có bộ gõ, xem ghi chú dưới bảng |
+| REG-02 | P0 | đạt | máy E: Update Center mở từ menu Start, kiểm tra xong báo CaramOS đang ở bản mới nhất | Bản mới chỉ gồm gói thì máy tự cài, không báo gì (ghi ở phần Cinnamon) |
+| REG-03 | P0 | đạt | máy E, màn hình 1920x1080 và 1366x768: mạng dây, VPN, chế độ nguồn, loa, micro, nút Nguồn, Cài đặt, lịch, trợ giúp | Phần mở ra luôn nằm trong màn hình. Máy ảo không có Wi-Fi và Bluetooth |
+| REG-04 | P0 | đạt | máy E: PrtSc chép ảnh 1920x1080 vào clipboard, Super+Shift+S mở Flameshot | – |
+| REG-05 | P0 | đạt | máy E: Super+V liệt kê hai đoạn đã chép, chọn đoạn cũ thì dán đúng | Lần bấm đầu tiên chỉ bật lịch sử và có thông báo nói rõ |
+| REG-06 | P0 | đạt | máy N: "may tinh" và "máy tính" đều ra Máy tính, "tep" ra Tệp tin; gõ "máy", dừng 3 giây, gõ tiếp " tính" không mất chữ nào; bấm Enter thì máy tính bỏ túi mở | Gõ liền "maytinh" thì không ra gì. S4 |
+| REG-10 | P0 | đạt | máy O để yên: tối sau 15 phút, khóa sau 30 phút, mở khóa thì cửa sổ còn nguyên | Màn hình khóa sáng lên lúc 30 phút và 7 phút sau vẫn sáng. S4 |
+| REG-13 | P0 | đạt | máy N, tài khoản Hai và Mai: hình nền, theme, biểu tượng, con trỏ, font đúng của CaramOS | – |
+
+**Lỗi thấy trong lượt này.** Không có S1, không có S2. Các lỗi dưới đây có từ trước 1.7.0. Riêng lỗi bộ gõ thì chưa rõ nguyên nhân, nên chưa nói chắc được.
+
+- **S3, một lần đăng nhập không có bộ gõ (máy E, 10:17).** Lần đăng nhập Xfce đầu tiên sau khi cài thêm Cinnamon, khay không có biểu tượng bộ gõ và gõ không ra dấu, vì fcitx5 không chạy. Lúc đó ổ đĩa máy chủ đang quá tải. Mười lần khởi động lại sau đó và khoảng 15 lần đăng nhập khác trong lượt này đều có bộ gõ. Chưa tìm ra nguyên nhân; các bước bật bộ gõ và bản fcitx5 vẫn như 1.6.0.1. Đăng xuất rồi đăng nhập lại là có. Hướng sửa sau 1.7.0: chương trình bật bộ gõ nhìn lại sau 10 giây, chưa thấy fcitx5 thì bật lại và ghi một dòng nhật ký.
+- **S3, Cinnamon cài thêm bằng tay không có menu Start.** Xem dòng DEF-02.
+- **S3, bấm "Thoát" trong trình cài đặt.** Xem dòng ISO-05.
+- **S3, cài bằng "CaramOS (English)" ở Việt Nam** thì trang múi giờ chọn sẵn Bangkok, ai bấm qua luôn sẽ có định dạng số và tiền của Thái Lan.
+- **S4:** bấm biểu tượng khay để tắt bộ gõ thì mất chữ đang gõ dở (dùng Ctrl+Shift thì không mất); đang bật bộ gõ mà tìm "term" trong menu Start thì thành "tẻm"; vài mục của desktop Xfce còn tiếng Anh (Trash, Paste, Open in New Window, Arrange Desktop Icons); thẻ đang mở trong Control Center có nền hơi nâu; Docklike không nhận ra cửa sổ "Nguồn Phần mềm" nên không ghim được từ đó.

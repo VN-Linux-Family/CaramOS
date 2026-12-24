@@ -11,6 +11,8 @@ import json
 import os
 import shutil
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -75,6 +77,26 @@ class WaitingSetTests(unittest.TestCase):
         left_out = []
         Machine(DESKTOP, packages=LIST, decision=Decision(False, auto_update.ROLLOUT)).update(left_out=left_out)
         self.assertEqual([], left_out, "the gate's wait is no failure")
+
+
+class OnPackagesTests(unittest.TestCase):
+    """cli.on_packages, which the check now asks: a module of the runner that is broken in any way means "no"."""
+
+    def test_a_broken_seed_is_no(self) -> None:
+        release = threading.Event()
+        self.addCleanup(release.set)
+        for how in (SystemExit(3), RuntimeError("x"), lambda *_a, **_k: release.wait(30)):
+            with self.subTest(how=how), mock.patch.object(seed, "runs_on_packages", side_effect=how), \
+                    mock.patch.object(cli, "GATE_SECONDS", 0.2), mock.patch.object(cli, "log_warn"):
+                started = time.monotonic()
+                self.assertFalse(cli.on_packages())
+                self.assertLess(time.monotonic() - started, 5)
+        with mock.patch.object(seed, "runs_on_packages", return_value=True), mock.patch.object(cli, "log_warn"):
+            self.assertFalse(cli.on_packages(), "while the one that hangs still runs, at once")
+        release.set()
+        time.sleep(0.1)
+        with mock.patch.object(seed, "runs_on_packages", return_value=True):
+            self.assertTrue(cli.on_packages())
 
 
 class PackagesOnlyTests(unittest.TestCase):

@@ -19,7 +19,8 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "xong, thanh không còn thỉnh thoảng biến mất tới lần đăng nhập sau.",
             "Đổi giao diện: thử giao diện khác rồi bấm Hoàn tác thì hình nền riêng của bạn vẫn còn như trước. Vừa đổi "
             "xong bấm phím Windows là menu Start mở được ngay. Giao diện CaramOS cổ điển giờ chọn được Tối ngay trong "
-            "CaramOS Looks. Tên biểu tượng trên hình nền sáng màu dễ đọc hơn.",
+            "CaramOS Looks. Tên biểu tượng trên hình nền sáng màu dễ đọc hơn. Trên bản Cinnamon, đổi giao diện không "
+            "còn thỉnh thoảng hiện thông báo \"Hệ thống vừa bị lỗi\".",
             "Máy có VirtualBox, màn hình cắm qua USB (DisplayLink) hay vài loại USB Wi-Fi Realtek: khi driver chưa "
             "chạy được với nhân Linux mới, máy giữ nhân đang dùng, các bản vá khác vẫn cài bình thường. Trung tâm cập "
             "nhật cho bạn biết máy đang chờ driver nào. Máy nào đã kẹt vì chuyện này, cài gì cũng báo lỗi, sẽ tự hết "
@@ -39,7 +40,8 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "taskbar no longer goes missing now and then after you change its settings.",
             "Changing the look: Undo brings your own wallpaper back just as it was. The Windows key opens the Start "
             "menu right after a change. The classic CaramOS look can be set to Dark in CaramOS Looks. Icon names are "
-            "easier to read on a pale wallpaper.",
+            "easier to read on a pale wallpaper. On Cinnamon, changing the look no longer crashes the desktop now and "
+            "then.",
             "Computers with VirtualBox, a DisplayLink USB display or certain Realtek USB Wi-Fi adapters: when the "
             "driver does not work with a new Linux kernel yet, the computer keeps the kernel it has and still gets all "
             "other fixes. The Update Center names the driver it is waiting for. A computer that got stuck this way, "

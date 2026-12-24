@@ -6,7 +6,7 @@ caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium
     a password box while its eye shows the text, so the Vietnamese input
     method no longer composes in it (new in the 1.7.0 Cinnamon ISO, older on
     Xfce; hook 0250 of the ISO build, no package changes).
-  * CaramOS Looks, from caramos-looks d084bc6:
+  * CaramOS Looks, from caramos-looks bfc4335:
     - The Windows key pressed while a look changes no longer ends Cinnamon;
       the classic look, whose menu is Cinnamon's own, still can.
     - A person's own wallpaper comes back as it was after a look was tried,
@@ -18,6 +18,10 @@ caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium
     - Cinnamon: on a low screen the Windows Start shows fewer recent files, and
       none on 1920 x 1080 at 200 %, where their rows pushed the power button onto
       the taskbar.
+    - Cinnamon: a change of look no longer ends Cinnamon now and then. The
+      clock of the calendar it puts away, freed while the theme was changing,
+      took Cinnamon with it (cinnamon-desktop's WallClock); such clocks are kept
+      and tick once a minute.
     - Xfce: a change does not wait for a taskbar that does not run, and ends one
       that hangs.
   * On a computer that runs on the packages, with "Automatic updates" off, a
@@ -47,7 +51,9 @@ caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium
     - Đổi giao diện: thử giao diện khác rồi bấm Hoàn tác thì hình nền riêng của
       bạn vẫn còn như trước. Vừa đổi xong bấm phím Windows là menu Start mở được
       ngay. Giao diện CaramOS cổ điển giờ chọn được Tối ngay trong CaramOS
-      Looks. Tên biểu tượng trên hình nền sáng màu dễ đọc hơn.
+      Looks. Tên biểu tượng trên hình nền sáng màu dễ đọc hơn. Trên bản
+      Cinnamon, đổi giao diện không còn thỉnh thoảng hiện thông báo "Hệ thống
+      vừa bị lỗi".
     - Máy có VirtualBox, màn hình cắm qua USB (DisplayLink) hay vài loại USB
       Wi-Fi Realtek: khi driver chưa chạy được với nhân Linux mới, máy giữ nhân
       đang dùng, các bản vá khác vẫn cài bình thường. Trung tâm cập nhật cho bạn
@@ -72,7 +78,8 @@ caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium
     - Changing the look: Undo brings your own wallpaper back just as it was.
       The Windows key opens the Start menu right after a change. The classic
       CaramOS look can be set to Dark in CaramOS Looks. Icon names are easier
-      to read on a pale wallpaper.
+      to read on a pale wallpaper. On Cinnamon, changing the look no longer
+      crashes the desktop now and then.
     - Computers with VirtualBox, a DisplayLink USB display or certain Realtek
       USB Wi-Fi adapters: when the driver does not work with a new Linux kernel
       yet, the computer keeps the kernel it has and still gets all other fixes.

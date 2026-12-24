@@ -1,0 +1,9 @@
+etc/xdg/autostart
+etc/xdg/menus
+etc/xdg/xfce4/xfconf
+usr/bin
+usr/share/applications
+usr/share/icons
+usr/share/locale
+usr/share/xfce4/settings
+usr/lib/*/gtk-3.0/modules

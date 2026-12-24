@@ -1,0 +1,95 @@
+Description: Display settings: a scale typed with a dot is read as such, and the countdown can put the old one back
+ The field "Scale" was a numeric GtkSpinButton. In a numeric spin button GTK 3 keeps only digits and the decimal
+ sign of the language; in Vietnamese that is ",", so "1.25" became "125", was cut to the upper end 10, and "Apply"
+ made the screen ten times larger. A spin button that is not numeric reads its text with g_strtod, which takes both
+ "1,25" and "1.25". The upper end is 3, which is enough for every screen and keeps a slip usable.
+ The countdown after "Apply" applies the profile "Default"; a computer that had never saved one got nothing back and
+ kept the wrong scale. The dialog now keeps what runs as "Default" when it opens and there is none.
+ display-dialog_ui.h is generated from display-dialog.glade with xdt-csource, as upstream's maintainer mode does.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-24
+---
+--- a/dialogs/display-settings/display-dialog.glade
++++ b/dialogs/display-settings/display-dialog.glade
+@@ -5,7 +5,7 @@
+   <requires lib="libxfce4ui-2" version="4.13"/>
+   <object class="GtkAdjustment" id="adjustment1">
+     <property name="lower">0.10</property>
+-    <property name="upper">10</property>
++    <property name="upper">3</property>
+     <property name="step-increment">0.25</property>
+     <property name="page-increment">1</property>
+   </object>
+@@ -644,7 +644,7 @@
+                             <property name="margin-bottom">3</property>
+                             <property name="adjustment">adjustment1</property>
+                             <property name="digits">2</property>
+-                            <property name="numeric">True</property>
++                            <property name="numeric">False</property>
+                             <property name="value">1.00</property>
+                           </object>
+                           <packing>
+--- a/dialogs/display-settings/display-dialog_ui.h
++++ b/dialogs/display-settings/display-dialog_ui.h
+@@ -11,12 +11,12 @@
+   "<?xml version=\"1.0\" encoding=\"UTF-8\"?><interface><requires lib=\"gt"
+   "k+\" version=\"3.20\"/><requires lib=\"libxfce4ui-2\" version=\"4.13\"/"
+   "><object class=\"GtkAdjustment\" id=\"adjustment1\"><property name=\"lo"
+-  "wer\">0.10</property><property name=\"upper\">10</property><property na"
+-  "me=\"step-increment\">0.25</property><property name=\"page-increment\">"
+-  "1</property></object><object class=\"GtkImage\" id=\"image1\"><property"
+-  " name=\"visible\">True</property><property name=\"can-focus\">False</pr"
+-  "operty><property name=\"icon-name\">edit-delete-symbolic</property></ob"
+-  "ject><object class=\"GtkImage\" id=\"image2\"><property name=\"visible\""
++  "wer\">0.10</property><property name=\"upper\">3</property><property nam"
++  "e=\"step-increment\">0.25</property><property name=\"page-increment\">1"
++  "</property></object><object class=\"GtkImage\" id=\"image1\"><property "
++  "name=\"visible\">True</property><property name=\"can-focus\">False</pro"
++  "perty><property name=\"icon-name\">edit-delete-symbolic</property></obj"
++  "ect><object class=\"GtkImage\" id=\"image2\"><property name=\"visible\""
+   ">True</property><property name=\"can-focus\">False</property><property "
+   "name=\"icon-name\">document-save-symbolic</property></object><object cl"
+   "ass=\"GtkImage\" id=\"image3\"><property name=\"visible\">True</propert"
+@@ -293,14 +293,14 @@
+   "property><property name=\"margin-left\">9</property><property name=\"ma"
+   "rgin-bottom\">3</property><property name=\"adjustment\">adjustment1</pr"
+   "operty><property name=\"digits\">2</property><property name=\"numeric\""
+-  ">True</property><property name=\"value\">1.00</property></object><packi"
+-  "ng><property name=\"left-attach\">2</property><property name=\"top-atta"
+-  "ch\">3</property></packing></child></object><packing><property name=\"e"
+-  "xpand\">False</property><property name=\"fill\">True</property><propert"
+-  "y name=\"pack-type\">end</property><property name=\"position\">1</prope"
+-  "rty></packing></child></object></child><child type=\"tab\"><object clas"
+-  "s=\"GtkLabel\"><property name=\"visible\">True</property><property name"
+-  "=\"can-focus\">False</property><property name=\"label\" translatable=\""
++  ">False</property><property name=\"value\">1.00</property></object><pack"
++  "ing><property name=\"left-attach\">2</property><property name=\"top-att"
++  "ach\">3</property></packing></child></object><packing><property name=\""
++  "expand\">False</property><property name=\"fill\">True</property><proper"
++  "ty name=\"pack-type\">end</property><property name=\"position\">1</prop"
++  "erty></packing></child></object></child><child type=\"tab\"><object cla"
++  "ss=\"GtkLabel\"><property name=\"visible\">True</property><property nam"
++  "e=\"can-focus\">False</property><property name=\"label\" translatable=\""
+   "yes\">_General</property><property name=\"use-underline\">True</propert"
+   "y></object><packing><property name=\"tab-fill\">False</property></packi"
+   "ng></child><child><object class=\"GtkGrid\"><property name=\"visible\">"
+--- a/dialogs/display-settings/main.c
++++ b/dialogs/display-settings/main.c
+@@ -3077,6 +3077,16 @@
+         gtk_container_add (GTK_CONTAINER (gui_container), scroll_area);
+         gtk_widget_show_all (gui_container);
+ 
++        /* The countdown after "Apply" puts the profile "Default" back; a computer that never saved one got nothing back
++         * and kept a wrong scale. Keep what runs now as "Default" when there is none. */
++        {
++            GHashTable *defaults = xfconf_channel_get_properties (channel, "/Default");
++            if (defaults == NULL || g_hash_table_size (defaults) == 0)
++                xfce_display_settings_save (settings, "Default");
++            if (defaults != NULL)
++                g_hash_table_destroy (defaults);
++        }
++
+         /* Keep track of the profile that was active when the dialog was launched */
+         initial_active_profile = xfconf_channel_get_string (channel, "/ActiveProfile", "Default");
+ 

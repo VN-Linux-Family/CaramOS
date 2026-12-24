@@ -81,6 +81,12 @@ def system_enabled() -> bool:
     return system_update.is_enabled()
 
 
+def system_waits() -> str:
+    """Why the kernel or all system fixes wait, as the last background run found it (system_update._note_waits)."""
+
+    return str(system_update.load_state().get("waits") or "")
+
+
 def change_system(wanted: bool) -> bool:
     """Turn background system updates on or off through pkexec; the setting afterwards."""
 

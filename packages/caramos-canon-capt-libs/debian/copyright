@@ -1,0 +1,51 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: caramos-canon-capt-libs
+Source: https://github.com/VN-Linux-Family/CaramOS
+Comment:
+ Passing it on. Everything this package installs may be passed on:
+ .
+ - libxml2 2.9.14 (MIT, a few files ISC) and ICU 74 (the Unicode licence, MIT style) allow copying and
+   distribution, with or without changes, when the copyright notice and the licence go with every copy. Both are in
+   /usr/share/doc/caramos-canon-capt-libs (copyright.libxml2, copyright.icu, copied from Ubuntu's packages), and in
+   noble/, the unchanged .deb files of Ubuntu 24.04 that the source package carries.
+ - Neither licence asks for the source code to go with the files. Ubuntu's source is at
+   https://launchpad.net/ubuntu/+source/libxml2/2.9.14+dfsg-1.3ubuntu3.10 and
+   https://launchpad.net/ubuntu/+source/icu/74.2-1ubuntu3.3.
+ .
+ Canon's CAPT driver itself is not in this package, nor in the CaramOS repository or PPA: Canon's licence lets nobody
+ but Canon hand it out, so each computer downloads it from Canon (caramos-ota, caramos_driver_check/canon_capt.py).
+
+Files: *
+Copyright: 2026 Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+License: GPL-3+
+ This package is free software; you can redistribute it and/or modify it under the terms of the GNU General Public
+ License as published by the Free Software Foundation; either version 3 of the License, or (at your option) any later
+ version.
+ .
+ On Debian systems, the complete text of the GNU General Public License version 3 can be found in
+ /usr/share/common-licenses/GPL-3.
+
+Files: noble/libxml2_*.deb
+Copyright: 1998-2017 Daniel Veillard <daniel@veillard.com>
+           1998-2001 Bjorn Reese, Daniel Stenberg (trio, hash.c, list.c)
+License: MIT-1
+ Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+ documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+ rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+ persons to whom the Software is furnished to do so, subject to the following conditions:
+ .
+ The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+ Software.
+ .
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+ WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ .
+ The files under ISC are listed in copyright.libxml2.
+
+Files: noble/libicu74_*.deb
+Copyright: 1991-2022 Unicode, Inc.
+License: MIT
+ Ubuntu's package names the licence of ICU 74 "MIT"; its text is that of libxml2 above (MIT-1), with "Unicode, Inc."
+ as the holder. The whole text, with the notices of the third-party code ICU contains, is in copyright.icu.

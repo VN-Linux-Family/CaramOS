@@ -134,6 +134,11 @@ ALERTED: tuple[tuple[str, tuple[str, ...], str], ...] = (
         ("veyon-master", "veyon-service", "veyon-configurator", "libveyon-core", "veyon-plugins"),
         "packages/veyon/4.11/Makefile",
     ),
+    # Resolute alone (packages/README.md, "Hai series"): Debian's newer revision, because Ubuntu 26.04's does not build
+    # for Linux 7.3. Ubuntu's next version wins by its number; for broadcom-sta it may lack the Modaliases field that
+    # lets Driver Check offer the driver (packages/broadcom-sta/README.md), so it is worth knowing the day it comes.
+    ("broadcom-sta", ("broadcom-sta-dkms", "broadcom-sta-common", "broadcom-sta-source"), "packages/broadcom-sta/Makefile"),
+    ("evdi", ("evdi-dkms", "libevdi1", "libevdi-dev", "libevdi0-dev"), "packages/evdi/Makefile"),
 )
 # The other packages of packages/ that CaramOS rebuilds or builds from upstream, for --probe. Neither noble nor Mint
 # carries fastfetch, captdriver or xfce4-docklike-plugin (21/12/2026), so they have no row.

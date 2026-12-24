@@ -72,7 +72,7 @@ WITH_THIS_RELEASE = [
     "caramos-settings-xfce",
 ]
 
-# The binaries of the packages that have no debian/ in git (Ubuntu's or Lotus's source, made into a source package by
+# The binaries of the packages that have no debian/ in git (Ubuntu's, Debian's or Lotus's source, made into a source package by
 # `make source`), as their .dsc names them, the same for noble and resolute. An index that has the source is asked first;
 # this is for where there is none: a series before its first upload, and a test build, which is stamped without a network.
 BINARIES = {
@@ -81,6 +81,9 @@ BINARIES = {
                "libfcitx5utils2"),
     "fcitx5-lotus": ("fcitx5-lotus",),
     "opensc": ("opensc", "opensc-pkcs11"),
+    # Debian's sources, for resolute alone.
+    "broadcom-sta": ("broadcom-sta-common", "broadcom-sta-dkms", "broadcom-sta-source"),
+    "evdi": ("evdi-dkms", "libevdi-dev", "libevdi0-dev", "libevdi1"),
 }
 
 # Never in a list, never on the PPA: phase 3 gives this package to people as a file (no chain, no `make upload`).

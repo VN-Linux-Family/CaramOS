@@ -28,6 +28,13 @@ REBUILT = {
     "xfdesktop4": ("4.18.1-1build3", "4.20.1-1ubuntu3+mint27", "4.20.1-1ubuntu3.1"),
 }
 
+# Debian's source built again for resolute alone, because resolute's own does not build for Linux 7.3: what resolute has
+# itself, and Debian's version the build is made of.
+RESOLUTE_ONLY = {
+    "broadcom-sta": ("6.30.223.271-29ubuntu1", "6.30.223.271-33"),
+    "evdi": ("1.14.15+dfsg-0ubuntu1", "1.15.1+dfsg-1"),
+}
+
 
 def make(folder: str, *arguments: str) -> subprocess.CompletedProcess[str]:
     environment = {name: value for name, value in os.environ.items()
@@ -82,6 +89,27 @@ class Numbers(unittest.TestCase):
                 with self.subTest(folder, patch=patch):
                     self.assertIn(f"/{patch}", recipe)
                     self.assertTrue((PACKAGES / folder / "series/resolute/patches" / patch).is_file())
+
+    def test_debian_sources_for_resolute_alone(self):
+        """Above resolute's own and an Ubuntu sync of Debian's (build1), below an Ubuntu change of it (ubuntu0.1,
+        ubuntu1) and Debian's next revision: with "+caramos1" an Ubuntu change would never arrive."""
+
+        for folder, (resolute_ubuntu, debian) in RESOLUTE_ONLY.items():
+            with self.subTest(folder):
+                ours = self.version(folder)
+                self.assertEqual(ours, self.version(folder, "SERIES=resolute"))
+                self.assertEqual(ours, f"{debian}caramos1")
+                head, revision = debian.rsplit("-", 1)
+                self.assert_rising(resolute_ubuntu, debian, f"{debian}build1", ours, f"{debian}ubuntu0.1",
+                                   f"{debian}ubuntu1", f"{head}-{int(revision) + 1}")
+                self.assertIn("is not built for noble", make(folder, "print-version", "SERIES=noble").stderr)
+
+    def test_canon_libraries_for_resolute_alone(self):
+        folder = "caramos-canon-capt-libs"
+        first = (PACKAGES / folder / "debian/changelog").read_text(encoding="utf-8").splitlines()[0]
+        self.assertRegex(first, r"^caramos-canon-capt-libs \([^)+~]+\) resolute;")
+        self.assertEqual(self.version(folder), first.split("(")[1].split(")")[0])
+        self.assertIn("is not built for noble", make(folder, "print-version", "SERIES=noble").stderr)
 
     def test_lotus(self):
         lotus = self.version("fcitx5-lotus")

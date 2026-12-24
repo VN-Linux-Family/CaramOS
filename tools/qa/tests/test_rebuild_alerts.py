@@ -330,11 +330,30 @@ class RowsTest(unittest.TestCase):
                 # What the alert stands for: apt takes the higher version, so such an update replaces the rebuild.
                 self.assertEqual(rebuild_alerts._newer(version, f"{row.base}+caramos1"), bool(alerts))
 
+    def test_an_ubuntu_change_of_the_drivers_alerts(self) -> None:
+        # broadcom-sta and evdi are Debian's newer revision for resolute, numbered <Debian's>caramos1: an Ubuntu sync of
+        # the same revision stays below it, an Ubuntu change of it or Debian's next revision is above (packages/README.md).
+        rows = {row.source: row for row in rebuild_alerts.alert_rows("resolute")}
+        for name, ubuntu_now in (("broadcom-sta", "6.30.223.271-29ubuntu1"), ("evdi", "1.14.15+dfsg-0ubuntu1")):
+            row = rows[name]
+            makefile = (REPO / row.makefile).read_text(encoding="utf-8")
+            ours = re.search(r"^VERSION := (\S+)$", makefile, re.MULTILINE).group(1)
+            self.assertEqual(ours, f"{row.base}caramos1")
+            for version, alerts in ((ubuntu_now, 0), (row.base, 0), (f"{row.base}build1", 1), (f"{row.base}ubuntu1", 1)):
+                with self.subTest(name, version=version):
+                    ubuntu = {name: [_source(version, "Release")]}
+                    found = rebuild_alerts.check([row], ubuntu=ubuntu, mint=_mint(), pins=PINS)
+                    self.assertEqual(len(found), alerts)
+            for version, wins in ((ubuntu_now, False), (row.base, False), (f"{row.base}build1", False),
+                                  (f"{row.base}ubuntu1", True)):
+                with self.subTest(name, apt=version):
+                    self.assertEqual(rebuild_alerts._newer(version, ours), wins)
+
     def test_veyon_row_follows_its_own_build(self) -> None:
         # The probe of 21/12/2026: noble carries veyon 4.7.5, below the 4.11 build CaramOS ships, so it gets a row whose
         # base is that build's version, not Ubuntu's (research/rebuild-alerts.md).
         rows = {row.source: row for row in rebuild_alerts.alert_rows()}
-        self.assertEqual(list(rows), ["opensc", "xfdesktop4", "xfce4-panel", "veyon"])
+        self.assertEqual(list(rows), ["opensc", "xfdesktop4", "xfce4-panel", "veyon", "broadcom-sta", "evdi"])
         veyon = rows["veyon"]
         self.assertEqual(veyon.makefile, "packages/veyon/4.11/Makefile")
         top = (REPO / "packages/veyon/4.11/debian/changelog").read_text(encoding="utf-8").splitlines()[0]

@@ -52,6 +52,19 @@ qa-b1-c từ u16 (1.6.0.1, caramos-business 0.4.2 đã cài, xfce4-caramos-plugi
 
 Sau đó: caramos-business 0.4.3, vai trò admin, máy chủ "serving … on UDP 47021 and HTTP 47022", xfce4-caramos-plugin không cài, audit 0. Lần kiểm 1 cũng nâng caramos-ota 1.6.0.1 → 1.7.0~test13: bản 1.6.0.1 chưa có cổng phát dần.
 
+## OTA-03
+
+Từ 1.6.0: hai máy đầu (`qa-b1-c`, `qa-b1-x` cài từ ISO 1.6.0), như ở trên.
+
+Từ 1.5.4 chưa cập nhật lần nào: `qa-b1-c` dựng lại lúc 10:56 từ đĩa gốc base-caramos154c, `qa-b1-x` lúc 11:27 từ base-caramos154x. Chỉ thêm PPA thử, giữ đếm máy tắt, rồi lần kiểm hằng ngày và lần cập nhật nền như timer chạy, tới khi không còn gói nào để nâng. Cinnamon ([ota03-c-154-log.txt](ota03-c-154-log.txt)):
+
+- 10:57 lần kiểm đầu: engine 1.5.4 tự lên N (log ghi "1.6.0.1-0caramos2" vì bản thử không mang số), 30 migration chờ, chạy hết, "Migration runner finished successfully", 0 lỗi; 110 migration trong sổ.
+- Bốn lần cập nhật nền tới hết gói, lần kiểm sau đó 0 migration chờ; audit 0.
+- Số 1.7.0 bằng bản giả một dòng (như ở trên): "target 1.7.0; available=True", "No pending migrations; finalizing release metadata for 1.7.0"; `/etc/os-release` vẫn symlink và ghi 1.7.0; không gói caramos-desktop nào; không crash.
+- Sau khởi động lại: RAM 935-938 MiB, desktop 34 s sau kernel. Màn đăng nhập, desktop (cửa sổ "CaramOS có giao diện mới" của Looks hiện ở lần đăng nhập đầu sau khi lên, như máy 1.5.4 lên 1.6), Start, Trung tâm cập nhật ("CaramOS đã được cập nhật", 1.7.0), Phòng máy, lịch, Cài đặt hệ thống, gõ "tiếng việt" đúng (ảnh `qa-b1-c-ota03-*`, `qa-b1-c-num-typing2-typing`).
+
+Từ 1.5.2 (QA-C-152, QA-X-152), và OTA-01 (1.0.12), OTA-02 (1.3.3): không chạy được, xem "Còn mở".
+
 ## REP-03
 
 Đếm máy chỉ bật khi cả bốn unit gửi tới trang giả trong máy, tắt ngay sau đó. Nội dung gửi (n13, máy Doanh nghiệp), mã máy và mã nhóm che đi:
@@ -100,4 +113,8 @@ Tắt máy giữa lần cập nhật nền đầu tiên của máy 1.6.0: preins
 
 ## Còn mở
 
-Từ 09:03 máy laptop không tới được máy mạnh (devp), nơi có phòng thử. Lúc đó đang chạy: REG-01..17 trên qa-b1-x (s11-regs, bắt đầu 09:01) và ảnh sau N của qa-b1-c. Chưa làm: so qa-golden của Cinnamon, gõ lại tiếng Việt trên Cinnamon, OTA-10, REP-03 phần nội dung gửi đi, PERF-02 trên máy 2 GB, máy đã tùy biến, OTA-03 từ 1.5.4 và 1.5.2, OTA-01, OTA-02, ~test14.
+- OTA-01, OTA-02 và phần 1.5.2 của OTA-03: ba ISO cũ (1.0.12, 1.3.3, 1.5.2) nằm ở `~/caramos17/iso/old` trên máy mạnh, nhưng phòng thử chỉ thấy thư mục của nó (`$CARAMCONV_DIR/iso` có hai ISO n14), không có đĩa gốc nào của các bản đó, và job này không được vào máy mạnh theo đường khác. Cần chép ba ISO vào `$CARAMCONV_DIR/iso` và thêm dòng cho make-vm.
+- REP-03 phần mã chờ mới: cần một caramos-ota mới hơn N đang chờ ở 5%; ~test14 chưa có trên PPA thử.
+- TC-ROL-15: cần bản thử caramos-business mới hơn 0.4.3 và bản caramos-ota ghi nó.
+- TC-PERF-02: chuyển cho job 10b-4 (ghi chú controller 10:08).
+- Từ 09:03 tới 09:14 máy laptop không tới được máy mạnh (NetBird hết hạn đăng nhập); máy trong phòng thử chạy tiếp, không mất gì.

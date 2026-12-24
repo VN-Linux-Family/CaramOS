@@ -50,15 +50,22 @@ mkdir -p "${HOME}/.config/fcitx5/conf" "${HOME}/.config/environment.d" || true
 # the user's own choices in these files, so a file that is there is never replaced, nor is a link that leads
 # nowhere now. A file gets its name when it is complete: on a full disk, the part that cp leaves would count as
 # the user's own at every later login.
+# An empty file of Fcitx is nobody's choice: Fcitx leaves one when it saves on a drive with no byte left, and reads it as
+# "English only" from then on. It counts as missing. While a default still finds no room, Fcitx reads it in /etc/skel.
 added=0
 install_default() {
     [ -f "$1" ] || return 0
+    case $2 in
+        */.config/fcitx5/*) if [ -f "$2" ] && [ ! -L "$2" ] && [ ! -s "$2" ]; then rm -f "$2" || true; fi ;;
+    esac
     if [ -e "$2" ] || [ -L "$2" ]; then return 0; fi
     part="${2%/*}/.${2##*/}.caramos-new-$$"
     if cp "$1" "$part" && mv "$part" "$2"; then
         added=1
     else
         rm -f "$part" || true
+        dirs=${XDG_CONFIG_DIRS:-/etc/xdg}
+        export XDG_CONFIG_DIRS="/etc/skel/.config:${dirs#/etc/skel/.config:}"
     fi
 }
 install_default /etc/skel/.config/fcitx5/config "${HOME}/.config/fcitx5/config"

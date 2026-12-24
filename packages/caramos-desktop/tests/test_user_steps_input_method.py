@@ -934,6 +934,33 @@ class LoginProgramTests(LoginCase):
                 self.assertEqual(["killall ibus-daemon", "fcitx5 -d --replace"], self.run_program())
                 self.assertEqual(self.ours(), self.there())
 
+    def test_the_empty_files_that_a_full_drive_leaves(self) -> None:
+        """TC-HO-07b, 24/12/2026: Fcitx saved its profile on a drive with no byte left, and the account typed no
+        Vietnamese any more, also once there was room."""
+        dirs = self.tmp / "dirs"
+        self.program(self.bin / "fcitx5", f'#!/bin/sh\necho "fcitx5 $*" >>"$DAEMONS"\nprintf %s "${{XDG_CONFIG_DIRS-}}" >"{dirs}"\n')
+        self.environ.pop("XDG_CONFIG_DIRS", None)
+        for name in self.FILES[:3]:
+            self.home_file(name, "")
+        self.home_file(self.FILES[3], "")  # who empties this one switches it off
+        # Still no room: the empty files go, and Fcitx reads the defaults where they are.
+        self.program(self.bin / "cp", "#!/bin/sh\nexit 1\n")
+        self.assertEqual(["killall ibus-daemon", "fcitx5 -d"], self.run_program())
+        self.assertEqual({self.FILES[3]: b""}, self.there())
+        self.assertEqual(f"{self.root}/etc/skel/.config:/etc/xdg", dirs.read_text())
+        # Room again.
+        (self.bin / "cp").unlink()
+        self.assertEqual(["killall ibus-daemon", "fcitx5 -d --replace"], self.run_program())
+        self.assertEqual(self.ours() | {self.FILES[3]: b""}, self.there())
+        self.assertEqual("", dirs.read_text())
+        # A link stays, also one to an empty file.
+        self.fresh_home()
+        self.home_file("dotfiles/profile", "")
+        (self.home / ".config/fcitx5").mkdir(parents=True)
+        (self.home / ".config/fcitx5/profile").symlink_to("../../dotfiles/profile")
+        self.run_program()
+        self.assertTrue((self.home / ".config/fcitx5/profile").is_symlink())
+
     def test_folder_that_cannot_be_written_in(self) -> None:
         for name, added in ((".config/fcitx5", 1), (".config/fcitx5/conf", 3), (".config/environment.d", 3),
                             (".config", 0)):

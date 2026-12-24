@@ -144,7 +144,7 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-01 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | REG-01 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | REG-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [thông báo bản mới](runs/4a-10b7.md#reg-02), [mở và kiểm tra](runs/4a-10b2-iso.md#reg) |
-| REG-02 | máy cài từ ISO, Xfce | 14 | đạt | [thông báo bản mới](runs/4a-10b7.md#reg-02), [mở và kiểm tra](runs/4a-10b2-iso.md#reg) |
+| REG-02 | máy cài từ ISO, Xfce | 14 | đạt | [thông báo bản mới](runs/4a-10b7.md#reg-02), [chỗ chưa xem](runs/4a-10b7.md#lỗi-nhỏ-và-chỗ-chưa-xem-để-sau-170-anh-đồng-ý-2412), [mở và kiểm tra](runs/4a-10b2-iso.md#reg) |
 | REG-04 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | REG-04 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | REG-08 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
@@ -391,6 +391,7 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-ROL-16 | `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
 | TC-ROL-17 | `caram2a`, phần trên máy | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
 | TC-REP-01 | `caram2a`, phần GĐ4a | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#báo-cáo-rep), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-REP-01 | máy cài từ ISO, Cinnamon và Xfce, `failed` do `preinst` thoát lỗi | 14 | đạt | [chi tiết](runs/4a-10b7.md#rep-01), [lỗi nhỏ để sau](runs/4a-10b7.md#lỗi-nhỏ-và-chỗ-chưa-xem-để-sau-170-anh-đồng-ý-2412) |
 | TC-REP-02 | `caram2a`, `caramxfce2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#báo-cáo-rep), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
 | TC-REP-04 | `caram2a`, `caramxfce2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#báo-cáo-rep), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
 | TC-REP-05 | hai bản sao của `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [hai máy nhân bản](#hai-máy-nhân-bản), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
@@ -437,5 +438,6 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-CONV-05 | Mint 22.3 Cinnamon đã chỉnh, bộ chuyển của `5c1317d6`, gói của PPA thử | 14 | đạt | [chi tiết](runs/4a-10b6.md#lần-chuyển-bằng-bộ-chuyển-của-nhánh-phát-hành) |
 | TC-CONV-14 | Mint 22.3 Cinnamon đã chỉnh, bộ chuyển của `5c1317d6`, gói của PPA thử | 14 | đạt | [chi tiết](runs/4a-10b6.md#lần-chuyển-bằng-bộ-chuyển-của-nhánh-phát-hành) |
 | TC-CONV-21, tệp bị khóa | Mint 22.3 Cinnamon đã chỉnh, bộ chuyển của `5c1317d6`, gói của PPA thử | 14 | đạt | [chi tiết](runs/4a-10b6.md#lần-chuyển-bằng-bộ-chuyển-của-nhánh-phát-hành) |
+| TC-ROL-06 | CI trên `3a4588e81` | 13 | chưa đạt: không có card USB Wi-Fi thật, CI xanh; P1, cần anh đồng ý bỏ qua | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
 
 Không áp dụng cho loại máy đó: REG-16 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-17 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-03 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N); REG-07 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N).

@@ -14,7 +14,9 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -105,7 +107,8 @@ class InstallerHookTests(unittest.TestCase):
     PLACES = {"misc.py": "usr/lib/ubiquity/ubiquity/misc.py", "gtkwidgets.py": "usr/lib/ubiquity/ubiquity/gtkwidgets.py",
               "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py",
               "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py", "tzsetup": "usr/lib/ubiquity/tzsetup/tzsetup",
-              "ubi-usersetup.py": "usr/lib/ubiquity/plugins/ubi-usersetup.py", "validation.py": "usr/lib/ubiquity/ubiquity/validation.py"}
+              "ubi-usersetup.py": "usr/lib/ubiquity/plugins/ubi-usersetup.py", "validation.py": "usr/lib/ubiquity/ubiquity/validation.py",
+              "i18n.py": "usr/lib/ubiquity/ubiquity/i18n.py"}
     # The installer's words, as the package has them and as debconf keeps them: these are what it shows.
     TEMPLATES = {
         "var/lib/dpkg/info/ubiquity.templates":
@@ -146,7 +149,8 @@ class InstallerHookTests(unittest.TestCase):
                              ("im_switch.py", "# CaramOS: the session's input method"),
                              ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
-                             ("validation.py", "# CaramOS: colours that can be read")):
+                             ("validation.py", "# CaramOS: colours that can be read"),
+                             ("i18n.py", "# CaramOS: the question whether to stop")):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
             if name.endswith(".py"):
@@ -252,6 +256,28 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                 high, low = sorted((light(colour) + 0.05, light(page) + 0.05), reverse=True)
                 self.assertGreater(high / low, 3.5, f"{colour} on {page}")
 
+    def test_the_two_answers_to_quitting_mean_two_things(self) -> None:
+        """"Thôi cài đặt?" had the answers "Thôi", which stayed, and "Thoát", which left. The same words stand on other pages,
+        where they are right: only this question changes, and only in Vietnamese."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        package = types.ModuleType("ubiquity")
+        package.im_switch = package.misc = types.ModuleType("module")
+        space: dict = {}
+        with mock.patch.dict(sys.modules, {"ubiquity": package}):
+            exec(compile(self.files()["i18n.py"], "i18n.py", "exec"), space)
+        space["get_translations"] = lambda: {
+            "ubiquity/imported/cancel": {"c": "_Cancel", "vi": "_Thôi"}, "ubiquity/imported/quit": {"c": "_Quit", "vi": "T_hoát"},
+            "ubiquity/text/warning_dialog": {"c": "Quit the installation?", "vi": "Thôi cài đặt?"},
+            "ubiquity/text/warning_dialog_label": {"c": "Do you really want to quit the installation now?", "vi": "Bạn thực sự…"}}
+        names = ("warning_dialog", "warning_dialog_label", "cancelbutton", "exitbutton", "cancelbutton1", "quit")
+        for language in ("vi", "vi_VN", "vi_VN.UTF-8"):
+            self.assertEqual([space["get_string"](name, language) for name in names],
+                             ["Dừng cài đặt?", "Bạn có chắc muốn dừng cài đặt không?", "_Cài tiếp", "_Dừng cài đặt", "_Thôi", "T_hoát"])
+        for language in ("en_US.UTF-8", "c", None):
+            self.assertEqual([space["get_string"](name, language) for name in names],
+                             ["Quit the installation?", "Do you really want to quit the installation now?", "_Cancel", "_Quit",
+                              "_Cancel", "_Quit"])
+
     def test_vietnamese_can_be_typed_in_the_installer(self) -> None:
         # Ubiquity sets the input method anew for each language it shows, and took the session's away when Ubuntu's old
         # configuration folder has nothing for that language. GTK then used what Cinnamon names, ibus, which nobody runs:
@@ -285,7 +311,8 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                            ("im_switch.py", "cfg = read_config()"),
                            ("tzsetup", "LC_ALL=C sed 's,.*<TimeZone>"),
                            ("validation.py", """'<span foreground="darkred"><b>%s</b></span>'"""),
-                           ("ubi-usersetup.py", """<span foreground="darkred"><b>%s</b></span>""")):
+                           ("ubi-usersetup.py", """<span foreground="darkred"><b>%s</b></span>"""),
+                           ("i18n.py", "    question = map_widget_name(prefix, name)")):
             for change in ("changed", "missing"):
                 with self.subTest(name=name, change=change):
                     self.setUp()

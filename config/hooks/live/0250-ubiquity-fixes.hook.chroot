@@ -279,3 +279,35 @@ for name, patches in PATCHES.items():
     print(f"[OK] {path.name}: chữ cảnh báo đọc được trên nền tối")
 PY
 python3 -m py_compile "$VALIDATION" "$USERSETUP"
+
+# Bấm "Thoát": hộp "Thôi cài đặt?" có hai nút "Thôi" (ở lại) và "Thoát" (ra), đọc lên thì như nhau. Ở những chỗ khác hai chữ đó vẫn đúng nên
+# chỉ đổi chữ của hộp này, và chỉ trong tiếng Việt.
+I18N=/usr/lib/ubiquity/ubiquity/i18n.py
+python3 - "$I18N" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: the question whether to stop"
+old = "    question = map_widget_name(prefix, name)\n    translations = get_translations()\n"
+new = f'''    {marker} has two answers that mean two things.
+    if lang is not None and lang.lower().startswith('vi'):
+        words = {{
+            'warning_dialog': 'Dừng cài đặt?',
+            'warning_dialog_label': 'Bạn có chắc muốn dừng cài đặt không?',
+            'cancelbutton': '_Cài tiếp',
+            'exitbutton': '_Dừng cài đặt',
+        }}
+        if name in words:
+            return words[name]
+{old}'''
+if marker in source:
+    print("[OK] i18n.py đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    print("[OK] i18n.py: hộp hỏi dừng cài đặt có hai nút khác nghĩa nhau")
+else:
+    sys.exit("[LỖI] i18n.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$I18N"

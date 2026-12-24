@@ -1,0 +1,7 @@
+# The whole point of the package: Ubuntu 24.04's libxml2.so.2 for Canon's 32-bit monitors, which Ubuntu 26.04 does not
+# have (its libxml2 is libxml2.so.16). It is Ubuntu's file, unchanged, in a folder only Canon's daemon reads; security
+# updates follow noble-security (README.md, "Bản vá bảo mật").
+embedded-library libxml2 [usr/lib/caramos-canon-capt/i386-linux-gnu/libxml2.so.2.9.14]
+# They are i386 files: the libraries they load, libc6:i386 among them, come with Canon's driver (canon_capt.py, LIBRARIES).
+# A dependency on the amd64 libc6 would say nothing true.
+missing-dependency-on-libc needed by usr/lib/caramos-canon-capt/*

@@ -567,7 +567,7 @@ msgstr "Đang đẩy thiết bị \"%s\" ra. Việc này có thể mất một l
 
 #, c-format
 msgid "The device \"%s\" is being unmounted by the system. Please do not remove the media or disconnect the drive"
-msgstr "Máy đang ngắt kết nối thiết bị \"%s\". Bạn chưa rút thiết bị vội nhé"
+msgstr "Máy đang ngắt kết nối thiết bị \"%s\". Bạn đừng rút thiết bị vội nhé"
 
 msgid "The file could not be opened"
 msgstr "Chưa mở được tệp"
@@ -598,7 +598,7 @@ msgstr "Chưa chuyển được các tệp đang chọn vào Thùng rác"
 
 #, c-format
 msgid "There is data that needs to be written to the device \"%s\" before it can be removed. Please do not remove the media or disconnect the drive"
-msgstr "Vẫn còn dữ liệu cần ghi vào thiết bị \"%s\" trước khi rút. Bạn chưa rút thiết bị vội nhé"
+msgstr "Vẫn còn dữ liệu cần ghi vào thiết bị \"%s\" trước khi rút. Bạn đừng rút thiết bị vội nhé"
 
 msgid "This feature requires a file manager service to be present (such as the one supplied by Thunar)."
 msgstr "Việc này cần một trình quản lý tệp (ví dụ Thunar) đang chạy."

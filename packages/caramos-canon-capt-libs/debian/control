@@ -1,0 +1,29 @@
+Source: caramos-canon-capt-libs
+Section: misc
+Priority: optional
+Maintainer: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://github.com/VN-Linux-Family/CaramOS
+Rules-Requires-Root: no
+
+Package: caramos-canon-capt-libs
+Architecture: amd64
+Depends: ${misc:Depends}, cndrvcups-common
+Provides: libglade2-0 (= 1:2.6.4-2.4build2), libxml2 (= 2.9.14+dfsg-1.3ubuntu3.10)
+Description: Ubuntu 24.04 libraries for Canon's CAPT printer driver 2.71
+ Canon's CAPT driver for Linux 2.71 (2017, the last one) was made for older
+ systems. Its 32-bit status monitors load libxml2.so.2, which Ubuntu 26.04 no
+ longer has, and its packages ask for libxml2 and libglade2-0 by name.
+ .
+ This package holds the 32-bit libxml2 2.9.14 and ICU 74 of Ubuntu 24.04,
+ unchanged, in /usr/lib/caramos-canon-capt, a folder that the dynamic linker
+ does not search by itself: only Canon's daemon, started by CaramOS Driver
+ Check's unit, is told to look there. No other program loads them.
+ .
+ It answers for libxml2 and libglade2-0 so that apt accepts Canon's packages.
+ It asks for Canon's package in turn, which is in no archive: apt can never
+ bring it for another program that wants the old libxml2 and would not start.
+ Canon's graphical tools (captstatusui, cngplp) do not run with it; printing
+ does not need them. CaramOS Driver Check installs this package with Canon's
+ driver on CaramOS 2.x and removes it with the driver.

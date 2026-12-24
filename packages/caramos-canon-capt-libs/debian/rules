@@ -1,0 +1,31 @@
+#!/usr/bin/make -f
+# The libraries are Ubuntu 24.04's own files, copied from its .deb files in noble/ (Makefile, `make fetch`), unchanged:
+# they are not built, stripped or scanned here. They are i386 files in an amd64 package, because Launchpad builds this
+# PPA for amd64 alone and Canon's monitors are 32-bit.
+
+DEST := debian/caramos-canon-capt-libs
+LIBDIR := $(DEST)/usr/lib/caramos-canon-capt/i386-linux-gnu
+DOCDIR := $(DEST)/usr/share/doc/caramos-canon-capt-libs
+
+%:
+	dh $@
+
+override_dh_auto_install:
+	rm -rf debian/unpacked
+	for deb in noble/*.deb; do dpkg-deb -x "$$deb" debian/unpacked; done
+	install -d $(LIBDIR) $(DOCDIR)
+	for lib in libxml2.so.2.9.14 libicuuc.so.74.2 libicudata.so.74.2; do \
+	  install -m 0644 debian/unpacked/usr/lib/i386-linux-gnu/$$lib $(LIBDIR)/; done
+	ln -s libxml2.so.2.9.14 $(LIBDIR)/libxml2.so.2
+	ln -s libicuuc.so.74.2 $(LIBDIR)/libicuuc.so.74
+	ln -s libicudata.so.74.2 $(LIBDIR)/libicudata.so.74
+	install -m 0644 debian/unpacked/usr/share/doc/libxml2/copyright $(DOCDIR)/copyright.libxml2
+	install -m 0644 debian/unpacked/usr/share/doc/libicu74/copyright $(DOCDIR)/copyright.icu
+	install -m 0644 debian/icu-LICENSE $(DOCDIR)/copyright.icu-LICENSE
+	install -D -m 0644 debian/10-libraries.conf \
+	  $(DEST)/usr/lib/systemd/system/caramos-canon-capt.service.d/10-libraries.conf
+	rm -rf debian/unpacked
+
+# Ubuntu's files as they are: no stripping, no dwz, no dependencies read from them (they are i386; the i386 libraries
+# they need are installed by Driver Check with Canon's driver: canon_capt.py, I386_LIBRARIES).
+override_dh_strip override_dh_dwz override_dh_shlibdeps override_dh_makeshlibs:

@@ -23,14 +23,14 @@ msgid "<b>Behavior</b>"
 msgstr "<b>Cách hoạt động</b>"
 
 msgid "<b>Currently only urgent notifications are shown.</b>"
-msgstr "<b>Hiện chỉ có thông báo khẩn cấp được hiện ra.</b>"
+msgstr "<b>Lúc này máy chỉ hiện thông báo khẩn cấp.</b>"
 
 #, c-format
 msgid ""
 "<b>Currently only urgent notifications are shown.</b>\n"
 "Notification logging is %s."
 msgstr ""
-"<b>Hiện chỉ có thông báo khẩn cấp được hiện ra.</b>\n"
+"<b>Lúc này máy chỉ hiện thông báo khẩn cấp.</b>\n"
 "Việc ghi nhật ký thông báo đang %s."
 
 msgid "<b>Per-application notification settings</b>"

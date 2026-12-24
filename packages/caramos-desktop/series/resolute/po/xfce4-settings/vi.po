@@ -223,10 +223,10 @@ msgid "Bounce keys"
 msgstr "Bỏ qua lần nhấn lặp"
 
 msgid "Bounce keys are disabled"
-msgstr "Đã thôi bỏ qua lần nhấn lặp"
+msgstr "Bỏ qua lần nhấn lặp đang tắt"
 
 msgid "Bounce keys are enabled"
-msgstr "Đang bỏ qua lần nhấn lặp"
+msgstr "Bỏ qua lần nhấn lặp đang bật"
 
 msgid "Browse the file system"
 msgstr "Xem các thư mục và tệp"

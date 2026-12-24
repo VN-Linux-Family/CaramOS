@@ -1,0 +1,5 @@
+  * Debian's 6.30.223.271-33 for Ubuntu 26.04 (CaramOS 2.x): it builds for Linux
+    7.0 and 7.3, Ubuntu 26.04's 6.30.223.271-29ubuntu1 does not build for 7.3.
+  * broadcom-sta-dkms: the Modaliases field of Ubuntu 24.04's package again, so
+    that ubuntu-drivers and Driver Check offer the driver for the cards it
+    drives (BCM4352, 4360, 43142, 43228 and the others of the list).

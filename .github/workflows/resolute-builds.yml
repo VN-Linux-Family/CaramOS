@@ -37,7 +37,7 @@ jobs:
       matrix:
         package: [fcitx5, fcitx5-lotus, opensc, caramos-ky-so, xfdesktop4, xfce4-docklike-plugin,
                   xfce4-caramos-plugin, "veyon/4.11", fastfetch, printer-driver-captdriver, caramos-gtk-trim,
-                  caramos-business, caramos-artwork]
+                  caramos-business, caramos-artwork, broadcom-sta, evdi, caramos-canon-capt-libs]
     steps:
       - name: Checkout
         uses: actions/checkout@v7

@@ -159,7 +159,8 @@ class _Archives:
     """A fake fetch(): Launchpad answers from ubuntu (source -> UbuntuSource list), Mint from a zena dist made of
     mint_packages (component -> Packages text) with a Release listing their hashes."""
 
-    def __init__(self, ubuntu=None, mint_packages=None, launchpad_error=None, mint_error=None, tamper=None):
+    def __init__(self, ubuntu=None, mint_packages=None, launchpad_error=None, mint_error=None, tamper=None,
+                 dist="zena"):
         self.ubuntu = ubuntu or {}
         self.launchpad_error = launchpad_error
         self.mint_error = mint_error
@@ -169,13 +170,13 @@ class _Archives:
         for component, text in packages.items():
             data = gzip.compress(text.encode())
             listed[f"{component}/binary-amd64/Packages.gz"] = data
-            self.files[f"{MIRROR}/dists/zena/{component}/binary-amd64/Packages.gz"] = data
-        lines = [f"{key}: {value}" for key, value in MINT_FIELDS.items()] + ["SHA256:"]
+            self.files[f"{MIRROR}/dists/{dist}/{component}/binary-amd64/Packages.gz"] = data
+        lines = [f"{key}: {value.replace('zena', dist)}" for key, value in MINT_FIELDS.items()] + ["SHA256:"]
         lines += [f" {hashlib.sha256(data).hexdigest()} {len(data)} {path}" for path, data in listed.items()]
-        self.files[f"{MIRROR}/dists/zena/Release"] = ("\n".join(lines) + "\n").encode()
-        self.files[f"{MIRROR}/dists/zena/Release.gpg"] = b"signature"
+        self.files[f"{MIRROR}/dists/{dist}/Release"] = ("\n".join(lines) + "\n").encode()
+        self.files[f"{MIRROR}/dists/{dist}/Release.gpg"] = b"signature"
         if tamper:
-            self.files[f"{MIRROR}/dists/zena/{tamper}/binary-amd64/Packages.gz"] = gzip.compress(b"Package: x\n")
+            self.files[f"{MIRROR}/dists/{dist}/{tamper}/binary-amd64/Packages.gz"] = gzip.compress(b"Package: x\n")
 
     def __call__(self, url: str) -> bytes:
         if url.startswith(rebuild_alerts.API):
@@ -290,6 +291,47 @@ class _NotJson(_Archives):
         return b"<html>maintenance</html>" if url.startswith(rebuild_alerts.API) else super().__call__(url)
 
 
+class BorrowedTest(unittest.TestCase):
+    """The files of Ubuntu 24.04 that caramos-canon-capt-libs carries to Ubuntu 26.04: nobody else updates them there."""
+
+    def test_the_versions_are_those_of_the_makefile(self) -> None:
+        found = {one.source: one.version for one in rebuild_alerts.borrowed()}
+        self.assertEqual(sorted(found), ["icu", "libxml2"])
+        makefile = (REPO / rebuild_alerts.BORROWING).read_text(encoding="utf-8")
+        self.assertIn(f"/libxml2_{found['libxml2']}_i386.deb", makefile)
+        self.assertIn(f"/libicu74_{found['icu']}_i386.deb", makefile)
+
+    def test_a_makefile_without_the_list_is_an_error(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            (Path(temp) / "Makefile").write_text("PACKAGE := x\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                rebuild_alerts.borrowed(Path(temp) / "Makefile")
+
+    def test_a_security_update_of_noble_alerts(self) -> None:
+        one = rebuild_alerts.Borrowed("libxml2", "2.9.14+dfsg-1.3ubuntu3.10")
+        for version, pocket, count in (("2.9.14+dfsg-1.3ubuntu3.10", "Security", 0), ("2.9.14+dfsg-1.3ubuntu3", "Release", 0),
+                                       ("2.9.14+dfsg-1.3ubuntu3.11", "Security", 1), ("2.9.14+dfsg-1.3ubuntu3.11", "Updates", 1),
+                                       ("2.9.14+dfsg-1.3ubuntu3.11", "Proposed", 0)):
+            with self.subTest(version=version, pocket=pocket):
+                lines = rebuild_alerts.behind([one], {"libxml2": [_source(version, pocket, "main")]})
+                self.assertEqual(len(lines), count, lines)
+        self.assertEqual(rebuild_alerts.behind([one], {"libxml2": [_source("2.9.14+dfsg-1.3ubuntu3.11", "Security", "main")]}), [
+            "libxml2: Ubuntu noble-security has 2.9.14+dfsg-1.3ubuntu3.11, newer than the 2.9.14+dfsg-1.3ubuntu3.10 that "
+            "packages/caramos-canon-capt-libs/Makefile carries to CaramOS 2.x"])
+
+    def test_the_daily_run_looks_at_it(self) -> None:
+        """Of the two runs of the workflow, the one for Mint 27: Ubuntu 24.04 has its own libxml2."""
+        def main(dist: str, version: str) -> tuple[int, str]:
+            archives = _Archives(ubuntu={"libxml2": [_source(version, "Security", "main")]}, dist=dist)
+            return _run_main(archives, argv=["--dist", dist])
+
+        status, output = main("adrien", "2.9.14+dfsg-1.3ubuntu3.99")
+        self.assertEqual(status, 1, output)
+        self.assertIn("libxml2: Ubuntu noble-security has 2.9.14+dfsg-1.3ubuntu3.99", output)
+        self.assertEqual(main("adrien", "2.9.14+dfsg-1.3ubuntu3")[0], 0)
+        self.assertEqual(main("zena", "2.9.14+dfsg-1.3ubuntu3.99")[0], 0)
+
+
 class RowsTest(unittest.TestCase):
     def test_base_read_from_makefile(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -321,6 +363,17 @@ class RowsTest(unittest.TestCase):
                 version = re.match(r"\S+ \((\S+)\)", top).group(1)
                 self.assertEqual(re.sub(r"\+caramos\d+$", "", version), rows[name].base)
 
+    def test_a_row_is_for_the_series_that_its_package_is_built_for(self) -> None:
+        """Ubuntu 26.04 has a newer xfce4-panel, which CaramOS 2.x uses as it is: an alert about it would never end."""
+
+        noble, resolute = ({row.source for row in rebuild_alerts.alert_rows(series)} for series in ("noble", "resolute"))
+        self.assertEqual(noble - resolute, {"xfce4-panel"})
+        self.assertEqual(resolute - noble, {"broadcom-sta", "evdi"})
+        for source, _, makefile in rebuild_alerts.ALERTED:
+            with self.subTest(source):
+                alone = "\nSERIES_DEFAULT := resolute\n" in (REPO / makefile).read_text(encoding="utf-8")
+                self.assertEqual(source not in noble, alone)
+
     def test_the_next_ubuntu_update_of_the_panel_alerts(self) -> None:
         row = {row.source: row for row in rebuild_alerts.alert_rows()}["xfce4-panel"]
         for version, alerts in (("4.18.4-1build2", 0), (row.base, 0), ("4.18.4-1ubuntu0.2", 1)):
@@ -329,6 +382,25 @@ class RowsTest(unittest.TestCase):
                 self.assertEqual(len(rebuild_alerts.check([row], ubuntu=ubuntu, mint=_mint(), pins=PINS)), alerts)
                 # What the alert stands for: apt takes the higher version, so such an update replaces the rebuild.
                 self.assertEqual(rebuild_alerts._newer(version, f"{row.base}+caramos1"), bool(alerts))
+
+    def test_an_ubuntu_change_of_the_drivers_alerts(self) -> None:
+        # broadcom-sta and evdi are Debian's newer revision for resolute, numbered <Debian's>caramos1: an Ubuntu sync of
+        # the same revision stays below it, an Ubuntu change of it or Debian's next revision is above (packages/README.md).
+        rows = {row.source: row for row in rebuild_alerts.alert_rows("resolute")}
+        for name, ubuntu_now in (("broadcom-sta", "6.30.223.271-29ubuntu1"), ("evdi", "1.14.15+dfsg-0ubuntu1")):
+            row = rows[name]
+            makefile = (REPO / row.makefile).read_text(encoding="utf-8")
+            ours = re.search(r"^VERSION := (\S+)$", makefile, re.MULTILINE).group(1)
+            self.assertEqual(ours, f"{row.base}caramos1")
+            for version, alerts in ((ubuntu_now, 0), (row.base, 0), (f"{row.base}build1", 1), (f"{row.base}ubuntu1", 1)):
+                with self.subTest(name, version=version):
+                    ubuntu = {name: [_source(version, "Release")]}
+                    found = rebuild_alerts.check([row], ubuntu=ubuntu, mint=_mint(), pins=PINS)
+                    self.assertEqual(len(found), alerts)
+            for version, wins in ((ubuntu_now, False), (row.base, False), (f"{row.base}build1", False),
+                                  (f"{row.base}ubuntu1", True)):
+                with self.subTest(name, apt=version):
+                    self.assertEqual(rebuild_alerts._newer(version, ours), wins)
 
     def test_veyon_row_follows_its_own_build(self) -> None:
         # The probe of 21/12/2026: noble carries veyon 4.7.5, below the 4.11 build CaramOS ships, so it gets a row whose

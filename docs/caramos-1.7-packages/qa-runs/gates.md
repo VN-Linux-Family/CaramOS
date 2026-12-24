@@ -298,7 +298,7 @@ Các biên bản khác nhau:
 | CONV-19 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai; [phase-3-task12a.md](phase-3-task12a.md), CONV-19 (1) tới (3); `test_rehearse.py` | `~test82` (`beabd57f`) | cả bốn trường hợp, trên Xfce |
 | CONV-20 | P1 | đạt, chạy lại | [phase-3-task12a.md](phase-3-task12a.md), CONV-20; [phase-3-cuts.md](phase-3-cuts.md), C5 | `~test31` | – |
 | CONV-21 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai; [phase-3-task12a.md](phase-3-task12a.md), CONV-21 (a), (b); `test_homes.py` | `~test82` (`beabd57f`) | lần này chạy trên Xfce; chưa thử tài khoản mã hóa đã dùng lâu trên Mint |
-| BOOT-04 | P0 | đạt một phần, chạy lại | [phase-3-task12a.md](phase-3-task12a.md), "UEFI có Secure Boot và hệ điều hành thứ hai" | `~test31` | Windows thật; hệ thứ hai mới là bản thế chỗ có đường dẫn của Windows |
+| BOOT-04 | P0 | đạt một phần, chạy lại | [phase-3-task12a.md](phase-3-task12a.md), "UEFI có Secure Boot và hệ điều hành thứ hai" | `~test31` | Windows thật; hệ thứ hai mới là bản thế chỗ có đường dẫn của Windows. Anh quyết 24/12/2026: chuyển sang điều kiện phát hành `caramos-convert`, 1.7.0 không chờ |
 
 ## GĐ4a: phát hành 1.7.0
 

@@ -67,6 +67,18 @@ class UbuntuTest(unittest.TestCase):
         self.assertIn("Ubuntu noble-security has 0.25.0~rc1-1ubuntu0.2.1", alerts[0] + alerts[1])
         self.assertIn("Ubuntu noble-backports has 0.26.0-1~bpo24.04", alerts[0] + alerts[1])
 
+    def test_a_package_of_our_pin(self) -> None:
+        """On Mint 27 caramos-settings-xfce puts the PPA's xfdesktop4 above Mint's component "upstream": Mint's build
+        does not win any more, and is still named once it is newer than the one CaramOS's was made of."""
+        mint = _mint(upstream=_packages(("xfdesktop4", "4.18.1-1build3")))
+        for series, count in (("noble", 1), ("resolute", 0)):
+            with self.subTest(series):
+                found = rebuild_alerts.check([XFDESKTOP], {}, mint, rebuild_alerts.committed_pins(series), series)
+                self.assertEqual(len(found), count, found)
+        newer = _mint(upstream=_packages(("xfdesktop4", "4.18.2-1")))
+        found = rebuild_alerts.check([XFDESKTOP], {}, newer, rebuild_alerts.committed_pins("resolute"), "resolute")
+        self.assertIn("newer than the base", " ".join(found))
+
     def test_ubuntu_same_or_older_silent(self) -> None:
         ubuntu = {"opensc": [_source("0.25.0~rc1-1build2", "Release"), _source("0.25.0~rc1-1ubuntu0.2", "Updates")]}
         self.assertEqual(rebuild_alerts.check([OPENSC], ubuntu=ubuntu, mint=_mint(), pins=PINS), [])
@@ -352,6 +364,9 @@ class CrashTest(unittest.TestCase):
         if with_repo:
             (temp / "packages").symlink_to(REPO / "packages")
             (temp / "tools/build").symlink_to(REPO / "tools/build")
+        else:
+            (temp / "packages").mkdir()
+            (temp / "packages/caramos-ota").symlink_to(REPO / "packages/caramos-ota")
         return subprocess.run(
             [sys.executable, "-I", "-B", str(qa / "rebuild_alerts.py")],
             capture_output=True, text=True, check=False, env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},

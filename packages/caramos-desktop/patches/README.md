@@ -4,17 +4,20 @@ One patch per file: `<name>/<major.minor of the package>/<file name>.patch`, a d
 CaramOS's. `<file name>.1x-<id>.patch` is a diff from the same file to an older form that CaramOS 1.x left on machines.
 `<file name>.1x-blocks` is for older forms of which nobody needs the text: it lists the SHA-256 of the lines that CaramOS
 had marked in the file, and the rest of the file is the package's own (`lib/patches.sh`, `caramos_patches_unblock`).
-`tests/data/mint-22.3/index.tsv` and, for the Xfce edition, `tests/data/noble-xfce/index.tsv` list the files, and
-`tests/data/forms-1.x/index.tsv` the older forms.
+`callers.tsv` says what has to call the changed code: a patch can apply and do nothing (`tools/qa/README.md`). The patches
+for Mint 27 alone are in `series/resolute/patches/`. `tests/data/mint-22.3/index.tsv`, `tests/data/mint-27/index.tsv` and,
+for the Xfce edition of 22.3, `tests/data/noble-xfce/index.tsv` list the files, and `tests/data/forms-1.x/index.tsv` the
+older forms.
 
 ## Licences
 
 The context lines and the removed lines come from the packages and keep their licence. The added lines are CaramOS's:
-2026 Vietnam Linux Family, GPL-3+. The unchanged files in `tests/data/mint-22.3/<package>/` and
-`tests/data/noble-xfce/<package>/` are the packages' alone.
+2026 Vietnam Linux Family, GPL-3+. The unchanged files in `tests/data/mint-22.3/<package>/`,
+`tests/data/mint-27/<package>/` and `tests/data/noble-xfce/<package>/` are the packages' alone.
 [`debian/copyright.d/60-cinnamon-code`](../debian/copyright.d/60-cinnamon-code) and
-[`60-xfce-plugins`](../debian/copyright.d/60-xfce-plugins) say the same in every package's copyright file; change them
-and this file together.
+[`60-xfce-plugins`](../debian/copyright.d/60-xfce-plugins), and for the packages of resolute
+[`70-mint-27`](../series/resolute/debian/copyright.d/70-mint-27), say the same in every package's copyright file; change
+them and this file together.
 
 | Package | Patches | Licence of its lines |
 | --- | --- | --- |

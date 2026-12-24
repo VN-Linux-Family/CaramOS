@@ -240,10 +240,18 @@ not-captured:boot:efibootmgr -v  # BIOS VMs: no EFI variables to read
 
 The allow file is committed with the PR. A difference people can see on screen also needs the owner's OK.
 
+# The three daily checks and the two series
+
+`cinnamon_patch_check.py`, `rebuild_alerts.py` and `original_copies_check.py` look at one Mint each time: `--dist zena`
+(Mint 22, on Ubuntu noble; the default) or `--dist adrien` (Mint 27, on resolute). The names come from caramos-ota's
+`caramos_ota/series.py`. With `adrien` each reads what the packages for resolute carry: the files of
+`packages/caramos-desktop` with those of its `series/resolute/` over them (`tools/series.py` there), and for a rebuilt
+package `packages/<name>/series/resolute/recipe.mk`. The workflows run both one after the other into one report.
+
 # cinnamon-patch-check: CaramOS's Cinnamon changes against Mint's newest Cinnamon
 
 `cinnamon_patch_check.py` downloads the newest `cinnamon-common`, `nemo-data` and `mintreport` of a Mint dist, unpacks
-them and checks two things on their files, so that a change that no longer fits shows up, as an issue from the daily
+them and checks three things on their files, so that a change that no longer fits shows up, as an issue from the daily
 run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
 
 - **The patch files** of `packages/caramos-desktop/patches/<name>/<series>/<file name>.patch`, which the packages
@@ -256,7 +264,12 @@ run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
   Whose file a patch changes is what the `.patches` line in `packages/caramos-desktop/debian/<binary>.d/` says; a patch
   that no line names is an error. One on a file of another package (the Xfce plugins, Ubuntu's packages) gets a line
   `not checked here: <name>`.
-- **caramos-ota's functions** (`FUNCTIONS`), for the eight files that `cinnamon_patches.restore()` still changes on
+- **What calls the changed code** (`packages/caramos-desktop/patches/callers.tsv`, read by `patch_callers.py`). A patch
+  that applies proves only that its lines are there. Cinnamon 6.8 kept `inputMethod.js` and gave Fcitx another class, so
+  the patch of the hidden password applied and did nothing. A row names a file, an expression and everything that the
+  expression finds there, in the files with the patches in: a second input method in `main.js` is a line of the report.
+  A new patch needs a row when its code can become idle without the patch failing.
+- **caramos-ota's functions** (`FUNCTIONS`), for `zena` only, as no 1.x runs on Mint 27: for the eight files that `cinnamon_patches.restore()` still changes on
   1.x machines after a Cinnamon update: each must still apply to Mint's new file, and give the same bytes as the
   patch. The two `mintreport` files have no function: the one-time migrations `v1_0_2` (the name) and `v1_0_4` (the
   logo and its background) made those changes. `FUNCTIONS` is written by hand; a test checks that it covers the files
@@ -292,6 +305,7 @@ Exit 0 when all of that holds. Exit 1 with one line per problem, and a count at 
 | Line | Means | What to do |
 | --- | --- | --- |
 | `<name>: <path>` | the patch does not apply to Mint's new file; every file of the group is named. Machines on the packages use Mint's files, without the change | a patch for the new series, see below |
+| `<name>: <path>: <A> is wanted, not <B>` | the patch applies, and what calls its code is not what it was | look whether the change still does its work on that version; then a patch for the new series, or a new row in `callers.tsv` |
 | `<name>: caramos-ota's change does not apply: <path>` | 1.x machines lose the change at their next Cinnamon update | fix the migration's function in caramos-ota |
 | `<name>: the patch and caramos-ota's change differ: <path>` | both apply, but a machine on the packages and a 1.x machine end up with different files | make the two the same again |
 
@@ -307,7 +321,8 @@ run exits 2 naming the new key id until the new key is committed, by the chain i
 
 **A patch for a new Cinnamon series.** When Mint's `cinnamon-common` moves to a new major.minor (say 6.8) and a patch
 no longer applies, add `patches/<name>/6.8/<file name>.patch` next to the `6.6` one, made as Task 1 of
-`docs/caramos-1.7-packages/plan-phase-2d.md` made it: `diff -u` with the labels `a/<path>` and `b/<path>` from Mint's
+`docs/caramos-1.7-packages/plan-phase-2d.md` made it (in `series/resolute/patches/` when only Mint 27 has that
+Cinnamon): `diff -u` with the labels `a/<path>` and `b/<path>` from Mint's
 new file to the changed one (`-U0` where the patch replaces single lines among translations). Keep the old series:
 machines that still have 6.6 use it, and a machine with 6.8 tries 6.8 first, then 6.6. Until phase 4b, change
 caramos-ota's function in the same PR so that both give the same file; the tests in `tests/test_cinnamon_patch_check.py`
@@ -315,10 +330,11 @@ run every patch on Mint 22.3's files in `packages/caramos-desktop/tests/data/min
 
 # rebuild-alerts: Ubuntu's and Mint's versions of the packages CaramOS rebuilds
 
-`rebuild_alerts.py` says when Ubuntu noble or Mint has a version of a package CaramOS rebuilds (opensc, xfdesktop4,
+`rebuild_alerts.py` says when Ubuntu or Mint has a version of a package CaramOS rebuilds (opensc, xfdesktop4,
 Veyon) that apt would take instead of CaramOS's build from the PPA (design 4.1.2). The rule follows Mint's pins
 (`tools/build/official-package-repositories.pref`): Mint's `upstream`, pinned at 700, alerts as soon as it carries
-one of the package's binaries, at any version; Ubuntu's `noble`, `-updates`, `-security`, `-backports` and Mint's
+one of the package's binaries, at any version, unless a pin of ours for it is higher (`caramos-xfdesktop4.pref`, for
+Mint 27); Ubuntu's `noble`, `-updates`, `-security`, `-backports` and Mint's
 `main`, `import`, `backport` alert on a version above the row's base. `noble-proposed` is printed on its own line,
 "proposed, machines never use it", and never alerts. Which packages have a row and why:
 `docs/caramos-1.7-packages/research/rebuild-alerts.md`. It needs the network; the tests do not.
@@ -336,7 +352,7 @@ python3 -I tools/qa/rebuild_alerts.py [--mirror http://packages.linuxmint.com] [
 Ubuntu comes from Launchpad's `getPublishedSources` (no login, user agent `rebuild-alerts/1`). Mint comes only from
 its signed index, read by `mint_archive.py`, which cinnamon-patch-check uses too: `Release` against `Release.gpg`
 with `gpgv` and `keys/linuxmint-archive.gpg`, each `Packages.gz` against `Release`. Both are parsed in memory. A row's
-base is read from its Makefile at each run: `UBUNTU_VERSION`, or else the top version of the `debian/changelog` next
+base is read from its Makefile (for resolute from its `recipe.mk`) at each run: `UBUNTU_VERSION`, or else the top version of the `debian/changelog` next
 to it.
 
 Exit 0 when nothing would replace a rebuild, 1 with one line per version that would, 2 with one `error: ...` line
@@ -365,7 +381,7 @@ workflow). A file without a copy opens an issue titled "Bản gốc của file M
 chiếu mới", or comments on the open one when the report is new; a read failure fails the run without an issue.
 
 ```bash
-python3 -I tools/qa/original_copies_check.py [--add] [--packages DIR] [--dist zena] [--series noble]
+python3 -I tools/qa/original_copies_check.py [--add] [--packages DIR] [--dist zena]
 ```
 
 **A new copy.** `--add` writes each file without a copy to its place, from the packages it has just checked. The folder
@@ -373,7 +389,8 @@ is the number in Mint's `os-release` (`22.3`), or the next free one of `22.3.1`,
 older copy of the file; `/etc/linuxmint/info`, which differs per edition, goes to `22.3-cinnamon` and `22.3-xfce`. Old
 copies stay: a machine that has not taken the update still needs them. Compare the new file with the old one
 (`git diff --no-index OLD NEW`) and commit it. When CaramOS moves machines to a new Mint release, which has a codename of
-its own, run `--dist <codename> --add` once and change the default of `--dist`.
+its own, run `--dist <codename> --add`
+once; the copies for a series of its own go to `packages/caramos-desktop/series/<codename>/payload/`.
 
 **Signatures.** Mint comes only from its signed index, read by `mint_archive.py` as for the two checks above, and each
 `.deb` is checked against the SHA256 in `Packages`. Ubuntu comes through `apt-get update` and `apt-get download`, run in

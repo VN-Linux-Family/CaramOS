@@ -1,0 +1,16 @@
+# What calls the code that a patch of Cinnamon changes: tools/qa/cinnamon_patch_check.py looks for it in Mint's newest
+# packages every day, and tools/qa/patch_callers.py says how. Not in the packages.
+# The first element of a row is the patch. All that the expression finds must be in the last column: a second input
+# method in main.js means that the patched one may no longer be the one that Fcitx uses.
+# patch	Cinnamon, or newer	file	expression	all that it finds
+running-dot	6.6	/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/workspace.js	\bnew (\w*AppGroup)\(	AppGroup
+running-dot	6.6	/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/applet.js	^\s*(isHorizontal): orientation === St\.Side\.TOP	isHorizontal
+wallpaper-collection	6.6	/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py	icon = \"(linuxmint-logo-[a-z-]+|caramos-logo-[a-z-]+)\"	caramos-logo-symbolic linuxmint-logo-badge-symbolic
+lunar	6.6	/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js	\bnew (\w*\.Calendar)\(	Calendar.Calendar
+hidden-password	6.6	/usr/share/cinnamon/js/ui/main.js	\bnew (\w+\.\w*InputMethod)\(	InputMethod.InputMethod
+hidden-password	6.8	/usr/share/cinnamon/js/ui/main.js	\bnew (\w+\.\w*InputMethod)\(	FcitxInputMethod.FcitxInputMethod InputMethod.InputMethod
+hidden-password-fcitx	6.8	/usr/share/cinnamon/js/ui/main.js	\bnew (\w+\.\w*InputMethod)\(	FcitxInputMethod.FcitxInputMethod InputMethod.InputMethod
+tray-order	6.6	/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js	\b(\w+)\.insert_child_at_index\(button, caramosIndex\)	button_box
+tray-order	6.6	/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js	'status-icon-added', this\.(\w+), this\)	_onTrayIconAdded
+taskbar-room	6.6	/usr/share/cinnamon/js/ui/panel.js	^\s*_calcBoxSizes: function\(allocWidth, allocHeight, (\w+)\)	vertical
+taskbar-room	6.8	/usr/share/cinnamon/js/ui/panel.js	^\s*const (\w+ertical) = this\.panelPosition	isVertical

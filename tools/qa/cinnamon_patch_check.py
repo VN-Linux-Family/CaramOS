@@ -15,6 +15,13 @@ Release.gpg with gpgv and Mint's repository key committed in keys/linuxmint-arch
 key was checked; Mint publishes no InRelease), each Packages.gz against the SHA256 and size in Release, and each .deb
 against the SHA256 in Packages.
 
+A patch that fits can still do nothing: Cinnamon 6.8 has a second input method, made in place of the patched one. So
+patches/callers.tsv says for the patches of Cinnamon what calls the code that they change, and the check looks for it in
+the same packages (patch_callers.py).
+
+The dist names the Ubuntu series whose patches are checked (caramos_ota/series.py): those of patches/ with those of
+series/<codename>/patches/. caramos-ota's changes are only compared for the series that has 1.x machines.
+
     PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages \\
         python3 tools/qa/cinnamon_patch_check.py [--mirror http://packages.linuxmint.com] [--dist zena]
 
@@ -28,6 +35,7 @@ mintreport <v>; 8 equal caramos-ota's changes" and exits 0. Otherwise it prints 
     <name>: <path>                                          the patch does not apply (each file of its group is named)
     <name>: caramos-ota's change does not apply: <path>     1.x machines would lose the change
     <name>: the patch and caramos-ota's change differ: <path>
+    <name>: <path>: <what the callers.tsv says> is wanted, not <what is there>
 
 It exits 2, with one "error: ..." line, when the packages cannot be fetched or are not the signed ones: a failed or
 broken download (each download is tried twice), a bad or missing signature, or one by a revoked or expired key
@@ -79,7 +87,9 @@ if __name__ == "__main__":
             sys.path.insert(0, str(_folder))
 
 import mint_archive  # noqa: E402
+import patch_callers  # noqa: E402
 from caramos_ota_update import cinnamon_patches  # noqa: E402
+from caramos_ota import series as series_table  # noqa: E402
 from mint_archive import BROKEN_DOWNLOAD, COMPONENTS, MINT_KEYRING, ReleaseError, gpgv, release_hashes  # noqa: E402, F401
 
 PACKAGES = ("cinnamon-common", "nemo-data", "mintreport")
@@ -106,11 +116,20 @@ class Patch(NamedTuple):
     files: dict[str, Path]  # series (major.minor of the owner's version) -> patch file
 
 
-def load_lines(debian: Path) -> list[Line]:
-    """The .patches lines of every package of the source folder with this debian/."""
+def layers(folder: Path, series: str | None) -> list[Path]:
+    """Where the source has this folder of its own: outside series/, and in the folder of the series
+    (packages/caramos-desktop/series/README.md)."""
+
+    return [folder] + ([folder.parent / "series" / series / folder.name] if series else [])
+
+
+def load_lines(debian: Path, series: str | None = None) -> list[Line]:
+    """The .patches lines of every package of the source folder with this debian/. A file of the series takes the place
+    of the one with the same name."""
 
     lines = []
-    for file in sorted(debian.glob("*.d/*.patches")):
+    found = {file.relative_to(layer): file for layer in layers(debian, series) for file in layer.glob("*.d/*.patches")}
+    for _, file in sorted(found.items()):
         for text in file.read_text(encoding="utf-8").splitlines():
             columns = text.split()
             if not columns or columns[0].startswith("#"):
@@ -141,14 +160,16 @@ def _is_patch(file: Path) -> bool:
     return file.name.endswith(".patch") and ".1x-" not in file.name and file.is_file()
 
 
-def load_patches(folder: Path) -> list[Patch]:
+def load_patches(folder: Path, series: str | None = None) -> list[Patch]:
     """Every patch of folder (<name>/<series>/<file name>.patch), one Patch per target, by name, then path. A folder
     that holds none, a name folder without a series folder and a series folder without a patch are refused: a check
     that looked at nothing must never pass. The owner of each target comes from the .patches lines of debian/ next to
-    folder, which the packages apply the patches by; a patch that no line names is refused as well."""
+    folder, which the packages apply the patches by; a patch that no line names is refused as well. With a series its own
+    folder counts too, and a patch that only the lines of the other series name is left out."""
 
-    names = sorted(entry for entry in folder.iterdir() if entry.is_dir()) if folder.is_dir() else []
-    if not names:
+    names = [entry for layer in layers(folder, series) if layer.is_dir()
+             for entry in sorted(layer.iterdir()) if entry.is_dir()]
+    if not any(entry.parent == folder for entry in names):
         raise ValueError(f"{folder}: no patch file")
     for name_folder in names:
         series_folders = sorted(entry for entry in name_folder.iterdir() if entry.is_dir())
@@ -159,23 +180,26 @@ def load_patches(folder: Path) -> list[Patch]:
                 raise ValueError(f"{series_folder}: no patch file")
 
     found: dict[tuple[str, str], dict[str, Path]] = {}
-    for file in sorted(folder.glob("*/*/*.patch")):
+    for file in (file for layer in layers(folder, series) for file in sorted(layer.glob("*/*/*.patch"))):
         if not _is_patch(file):
             continue
-        series = file.parent.name
-        if not SERIES.match(series):
-            raise ValueError(f"{file}: {series} is no series (major.minor)")
+        version = file.parent.name
+        if not SERIES.match(version):
+            raise ValueError(f"{file}: {version} is no series (major.minor)")
         name, target = file.parent.parent.name, _target(file)
         if file.name != f"{Path(target).name}.patch":  # machines pick the file by the target's name
             raise ValueError(f"{file}: the patch of {target} must be named {Path(target).name}.patch")
         files = found.setdefault((name, target), {})
-        if series in files:
-            raise ValueError(f"{file}: a second patch for the same target in series {series}")
-        files[series] = file
-    owners = {(line.name, line.path): line.owner for line in load_lines(folder.parent / "debian")}
+        if version in files and files[version].is_relative_to(file.parents[2]):
+            raise ValueError(f"{file}: a second patch for the same target in series {version}")
+        files[version] = file
+    owners = {(line.name, line.path): line.owner for line in load_lines(folder.parent / "debian", series)}
+    elsewhere = {(line.name, line.path) for line in load_lines(folder.parent / "debian")} if series else set()
     patches = []
     for (name, path), files in sorted(found.items()):
         package = owners.get((name, path))
+        if package is None and (name, path) in elsewhere:
+            continue
         if package is None:
             raise ValueError(f"{folder / name}: no .patches line names {path}, so no package applies its patch")
         patches.append(Patch(name, path, package, files))
@@ -315,6 +339,10 @@ def _packaged_file(root: Path, path: str) -> Path | None:
     return file if file.is_file() else None
 
 
+def _text(file: Path | None) -> str | None:
+    return None if file is None else file.read_bytes().decode("utf-8")
+
+
 class Result(NamedTuple):
     lines: list[str]  # one per problem, as check() returns them
     files: int  # patched files of the three packages
@@ -339,9 +367,11 @@ def _apply_group(group: list[Patch], texts: dict[str, str | None], version: str)
     return None
 
 
-def compare(roots: dict[str, Path], versions: dict[str, str], patches: list[Patch]) -> Result:
+def compare(roots: dict[str, Path], versions: dict[str, str], patches: list[Patch],
+            callers: list[patch_callers.Caller] | None = None, *, functions: bool = True) -> Result:
     """Every patch of the three packages on their unpacked files (package -> root), with the owner's version
-    (package -> version) choosing the series, and caramos-ota's function on the same file."""
+    (package -> version) choosing the series; what calls it (patch_callers.py), and, unless functions is false,
+    caramos-ota's function on the same file."""
 
     lines: list[str] = []
     files = applied = compared = equal = 0
@@ -356,15 +386,17 @@ def compare(roots: dict[str, Path], versions: dict[str, str], patches: list[Patc
             if patch.owner != package:
                 raise ValueError(f"{name}: one group, files of two packages")
             file = _packaged_file(roots[package], patch.path) if package in roots else None
-            texts[patch.path] = None if file is None else file.read_bytes().decode("utf-8")
+            texts[patch.path] = _text(file)
         patched = _apply_group(group, texts, versions.get(package, ""))
         files += len(group)
         if patched is None:
             lines += [f"{name}: {patch.path}" for patch in group]
         else:
             applied += len(group)
+            lines += patch_callers.problems(callers or [], name, versions[package], lambda path: patched.get(path)
+                                            or _text(_packaged_file(roots[package], path)))
         for patch in group:
-            function = FUNCTIONS.get(patch.path)
+            function = FUNCTIONS.get(patch.path) if functions else None
             if function is None:
                 continue
             compared += 1
@@ -387,21 +419,32 @@ def _require_functions(patches: list[Patch]) -> None:
         raise ValueError(f"no patch file for caramos-ota's change of {', '.join(missing)}")
 
 
-def patches_to_check(folder: Path) -> list[Patch]:
+def patches_to_check(folder: Path, series: str | None = None) -> list[Patch]:
     """load_patches(folder), refused (ValueError) when a file of FUNCTIONS has no patch in it."""
 
-    patches = load_patches(folder)
+    patches = load_patches(folder, series)
     _require_functions(patches)
     return patches
+
+
+def callers_to_check(folder: Path, patches: list[Patch]) -> list[patch_callers.Caller]:
+    """folder/callers.tsv, refused (ValueError) when a patch of a program of Cinnamon's has no row in it."""
+
+    callers = patch_callers.load(folder / "callers.tsv")
+    programs = {patch.name for patch in patches if patch.owner == "cinnamon-common"}
+    missing = sorted(programs - {caller.name for caller in callers})
+    if missing:
+        raise ValueError(f"{folder / 'callers.tsv'}: no row says what calls {', '.join(missing)}")
+    return callers
 
 
 def check(roots: dict[str, Path], versions: dict[str, str], patches: list[Patch] | None = None) -> list[str]:
     """One line per problem (see the module's text) of the patches, PATCHES by default, on the unpacked packages."""
 
     if patches is None:
-        return compare(roots, versions, patches_to_check(PATCHES)).lines
+        patches = load_patches(PATCHES)
     _require_functions(patches)
-    return compare(roots, versions, patches).lines
+    return compare(roots, versions, patches, patch_callers.load(PATCHES / "callers.tsv")).lines
 
 
 def _fetch(url: str) -> bytes:
@@ -444,12 +487,14 @@ def main(
 ) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--mirror", default="http://packages.linuxmint.com")
-    parser.add_argument("--dist", default="zena")
+    parser.add_argument("--dist", default="zena", choices=[series.mint for series in series_table.ALL])
     args = parser.parse_args(argv)
     mirror = args.mirror.rstrip("/")
+    series = next(series for series in series_table.ALL if series.mint == args.dist)
 
     # A broken, missing or empty patch folder is a bug of the checkout: a traceback naming it, exit 2, no download.
-    patches = patches_to_check(PATCHES)
+    patches = patches_to_check(PATCHES, series.ubuntu)
+    callers = callers_to_check(PATCHES, patches)
     with tempfile.TemporaryDirectory(prefix="cinnamon-patch-check-") as temp:
         try:
             signer, packages_files = _packages_files(mirror, args.dist, fetch, keyring, verify)
@@ -462,7 +507,8 @@ def main(
         except (*BROKEN_DOWNLOAD, ReleaseError, LookupError, ValueError, subprocess.CalledProcessError) as exc:
             print(f"error: {str(exc) or type(exc).__name__}", file=sys.stderr)
             return 2
-        result = compare(roots, {package: stanza["Version"] for package, stanza in stanzas.items()}, patches)
+        result = compare(roots, {package: stanza["Version"] for package, stanza in stanzas.items()}, patches, callers,
+                         functions=series.migrations)
     if result.files == 0:  # a check of nothing would pass every day
         raise RuntimeError(f"no patch of {', '.join(PACKAGES)} in {PATCHES}")
 

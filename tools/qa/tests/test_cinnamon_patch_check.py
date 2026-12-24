@@ -414,15 +414,65 @@ class SeriesTest(unittest.TestCase):
         older = (patches / "taskbar-room/6.6/panel.js.patch").read_text(encoding="utf-8")
         context = _first_context_line(patches / "taskbar-room/6.6/panel.js.patch")
         versions = dict(VERSIONS, **{"cinnamon-common": "6.10.1+zena"})
+
+        def problems() -> list[str]:  # without what calls the patched code: these are the files of 6.6
+            return cinnamon_patch_check.compare(roots, versions, cinnamon_patch_check.load_patches(patches)).lines
+
         # A 6.10 patch that does not fit Mint's file: 6.6's is tried next, and fits.
         newer.write_text(older.replace(f" {context}", f" {context.rstrip()} 6.10\n", 1), encoding="utf-8")
-        self.assertEqual(cinnamon_patch_check.check(roots, versions, cinnamon_patch_check.load_patches(patches)), [])
+        self.assertEqual(problems(), [])
         # A 6.10 patch that fits but gives other bytes wins over 6.6's: the newest that fits is the one used.
         newer.write_text(older.replace("caramosGap = Math.round(8", "caramosGap = Math.round(9"), encoding="utf-8")
-        self.assertEqual(
-            cinnamon_patch_check.check(roots, versions, cinnamon_patch_check.load_patches(patches)),
-            [f"taskbar-room: the patch and caramos-ota's change differ: {PANEL}"],
-        )
+        self.assertEqual(problems(), [f"taskbar-room: the patch and caramos-ota's change differ: {PANEL}"])
+
+
+MINT_27 = DESKTOP / "tests/data/mint-27"
+MAIN_JS = "usr/share/cinnamon/js/ui/main.js"
+
+
+class Mint27Test(unittest.TestCase):
+    """The patches of the series resolute on Mint 27's own files, and what calls the patched code (patch_callers.py)."""
+
+    def setUp(self) -> None:
+        require_tools("patch")
+        self.roots = {name: MINT_27 / name for name in cinnamon_patch_check.PACKAGES}
+        self.versions = {row[1]: row[2] for row in _mint_index(MINT_27)}
+        self.patches = cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES, "resolute")
+        self.callers = cinnamon_patch_check.callers_to_check(cinnamon_patch_check.PATCHES, self.patches)
+
+    def problems(self, patches=None, callers=None) -> list[str]:
+        return cinnamon_patch_check.compare(self.roots, self.versions, patches or self.patches,
+                                            callers or self.callers, functions=False).lines
+
+    def test_all_apply_and_are_called(self) -> None:
+        patched = {row[0].lstrip("/"): row[4] for row in _mint_index(MINT_27)
+                   if row[4] != "-" and row[1] in cinnamon_patch_check.PACKAGES}
+        self.assertEqual({patch.path: patch.name for patch in self.patches
+                          if patch.owner in cinnamon_patch_check.PACKAGES}, patched)
+        self.assertEqual(self.problems(), [])
+
+    def test_the_patches_of_noble_do_not_do(self) -> None:
+        """Without series/resolute/ four files lose their change. The hidden password fits, and does nothing, because
+        Cinnamon 6.8 makes another input method for Fcitx: with what was known of 6.6 the check says so."""
+        known = [caller for caller in self.callers if caller.since == (6, 6)]
+        lines = self.problems(cinnamon_patch_check.load_patches(cinnamon_patch_check.PATCHES), known)
+        self.assertEqual({line.split(":")[0] for line in lines},
+                         {"running-dot", "taskbar-room", "mintreport-look", "hidden-password"})
+        self.assertIn(f"hidden-password: {MAIN_JS}: InputMethod.InputMethod is wanted, not "
+                      "FcitxInputMethod.FcitxInputMethod InputMethod.InputMethod", lines)
+
+    def test_a_patch_without_a_caller_is_refused(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            patches = _copy_patches(Path(folder))
+            table = patches / "callers.tsv"
+            rows = table.read_text(encoding="utf-8").splitlines(keepends=True)
+            table.write_text("".join(row for row in rows if not row.startswith("lunar\t")), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "no row says what calls lunar"):
+                cinnamon_patch_check.callers_to_check(patches, self.patches)
+            for broken in ("a\tb\n", "a\t6.6\t/x\tno group\tx\n", "a\t6.6\t/x\t(x)\t\n"):
+                table.write_text(broken, encoding="utf-8")
+                with self.subTest(broken), self.assertRaisesRegex(ValueError, "callers.tsv:1: "):
+                    cinnamon_patch_check.patch_callers.load(table)
 
 
 class FunctionsMatchRestoreTest(unittest.TestCase):
@@ -881,6 +931,7 @@ class CrashTest(unittest.TestCase):
         if patches:
             _copy_patches(checkout / "packages/caramos-desktop")
         (temp / "cinnamon_patch_check.py").write_bytes(Path(cinnamon_patch_check.__file__).read_bytes())
+        (temp / "patch_callers.py").write_bytes(Path(cinnamon_patch_check.patch_callers.__file__).read_bytes())
         (temp / "mint_archive.py").write_text(mint_archive_text, encoding="utf-8")
         script = str(temp / "cinnamon_patch_check.py")
         return subprocess.run(

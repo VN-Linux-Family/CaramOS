@@ -31,8 +31,14 @@ jobs:
           PYTHONPATH: packages/caramos-ota/usr/lib/python3/dist-packages
         run: |
           set +e
-          python3 tools/qa/cinnamon_patch_check.py > report.txt 2>&1
-          status=$?
+          # Mint 22 (zena, on noble) and Mint 27 (adrien, on resolute) in one report; the worst exit code counts.
+          status=0
+          for dist in zena adrien; do
+            echo "== Mint's ${dist}"
+            python3 tools/qa/cinnamon_patch_check.py --dist "${dist}"
+            one=$?
+            [ "${one}" -le "${status}" ] || status=${one}
+          done > report.txt 2>&1
           cat report.txt
           echo "status=${status}" >> "${GITHUB_OUTPUT}"
           [ "${status}" -le 1 ]

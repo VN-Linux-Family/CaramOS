@@ -25,7 +25,7 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
-| GĐ2 | 88 | 79 | 1 | 8 | 1 | 0 | 7 trên 78 |
+| GĐ2 | 88 | 80 | 0 | 7 | 1 | 0 | 6 trên 78 |
 | GĐ3 | 25 | 23 | 10 | 2 | 0 | 0 | 2 trên 19 |
 | GĐ4a | 71 | 24 | 20 | 13 | 0 | 34 | 39 trên 61 |
 | GĐ4b | 91 | 62 | 62 | 26 | 0 | 3 | 24 trên 79 |
@@ -48,7 +48,6 @@ Thời gian là ước chừng công của một người trên một máy, khô
 | Case | Cách rẻ nhất | Mất | Cần bản cuối? |
 |---|---|---|---|
 | ISO-05 | Chỉ còn nút "Thoát" ở trang bàn phím của trình cài đặt, lỗi có từ 1.5.2. Bản sửa để sau 1.7.0 | – | – |
-| REG-01, REG-06 | Máy Xfce từ ISO `~test14`: gõ ở khay, Terminal, Firefox, LibreOffice; tìm trong menu Start | 30 phút | Không |
 | REG-02 | Báo cho người dùng khi bản mới chỉ gồm gói: sửa ở 1.7.0.1 | – | – |
 | PERF-01 | Máy ảo 2 GB, ba lần mỗi ISO, đang đo | 2 giờ | Có |
 | REL-01 | Bấm giờ lần tải lên PPA thử tới | Làm cùng lần tải | Có |
@@ -249,12 +248,12 @@ Các biên bản khác nhau:
 | PERF-04 | P1 | đạt một phần | [phase-4b-p1.md](phase-4b-p1.md) | 1.6.0.1 và bản thử `~test17` | Cinnamon đạt (trung vị 14,2 giây xuống 10,7). Xfce chưa kết luận được: 13,2 giây lên 18,1, đo lúc máy chủ đang bận; đo lại xen kẽ trên máy rảnh. Cả hai là máy đã bàn giao, chưa phải máy cài từ ISO |
 | REL-01 | P0 | đạt một phần | mục "Đếm bước phát hành" ở trên; [phase-4a-release.md](phase-4a-release.md); [phase-2.md](phase-2.md), "Tập một bản sửa nóng theo danh sách 1.7.x" | `3a4588e8` | danh sách đã ngắn hơn; còn bấm giờ lần tải lên PPA thử (dưới 30 phút công người) |
 | REL-05 | P0 | đạt | `packages/caramos-ota/tests/`: `test_release_history.py` và các test cùng tên | `3a4588e8` | – |
-| REG-01 | P0 | đạt, chạy lại | [phase-2.md](phase-2.md), "Bảng ký GĐ2": khay, Terminal, Firefox, LibreOffice; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` (Cinnamon) | Cinnamon đạt trên ISO này; Xfce chưa xong |
+| REG-01 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | REG-02 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1 |
 | REG-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | REG-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | REG-05 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
-| REG-06 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | máy 1.6.0 đổi sang gói (`vm-cin1`, `vm-xfce1`); `e4613306` (Cinnamon) | Cinnamon đạt trên ISO này; Xfce chưa xong |
+| REG-06 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | REG-07 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14), Xfce" | ISO `e4613306`, gói `~test14` | – |
 | REG-08 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
 | REG-09 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |

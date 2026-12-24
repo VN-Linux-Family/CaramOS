@@ -25,6 +25,9 @@ What belongs to the release, and when it may go in:
 - When there is something to upgrade and nobody started this run (the timer's check, the automatic update), it waits for
   the next check on a metered connection, on a low battery and with too little room on a disk (auto_update.conditions).
   Only this step does: the repair of what a power cut left (unfinished.py) and the self-update come before it.
+- With automatic updates off, the packages of caramos-desktop, which are the CaramOS version that the person sees, wait
+  until somebody clicks Update (cli.desktop_waits, from 1.7.0.1). The others go in as before, unless one would bring a
+  waiting package along.
 - Then the rollout gate is asked about the release of the installed caramos-ota
   (rollout.py). On "wait", or when the gate itself is broken, nothing is installed; the next check asks again.
 
@@ -49,7 +52,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -436,11 +439,15 @@ def update_installed_own_apps(install: Callable[..., bool] = install_packages,
                               went_in: Callable[[str, str], bool] = is_installed,
                               decide: Callable[[str], object] | None = None,
                               conditions: Callable[[], tuple[str, str] | None] = automatic_conditions,
-                              by_hand: bool = False) -> list[str]:
+                              status: Callable[[str], tuple[str, str]] = package_status,
+                              by_hand: bool = False, desktop_waits: bool = False,
+                              left_out: list[str] | None = None) -> list[str]:
     """Daily check: upgrade the installed PPA packages to the versions of this release, when the rollout gate says go,
     in one apt-get install, then one by one if that is refused or fails; the packages it upgraded. Never fails the OTA
     run: not even a module of it that ends the program (SystemExit). by_hand: somebody started this run and does not
-    wait for the conditions."""
+    wait for the conditions. desktop_waits: the packages of caramos-desktop wait for the person (cli.desktop_waits), but
+    not when dpkg has not finished one of them: a newer version is its repair. left_out gets the names of those that
+    were tried and did not go in."""
 
     if not is_root():
         return []
@@ -450,6 +457,12 @@ def update_installed_own_apps(install: Callable[..., bool] = install_packages,
         release = engine()
         packages = load()
         upgrades = find(allowed=lambda name: listed(packages, name, release))
+        desktop = {upgrade.name for upgrade in upgrades} & packages.with_this_release
+        if desktop and desktop_waits and all(status(name)[0].strip() == "ii" for name in desktop):
+            log_info(f"Automatic updates are off: {', '.join(sorted(desktop))} wait until somebody clicks Update")
+            upgrades = [upgrade for upgrade in upgrades if upgrade.name not in desktop]
+            # Not listed any more: refusal() then stops a package that would bring one of them along.
+            packages, desktop = replace(packages, with_this_release=frozenset()), set()
         if not upgrades:
             return []
         wait = None if by_hand else conditions()
@@ -482,7 +495,10 @@ def update_installed_own_apps(install: Callable[..., bool] = install_packages,
                 if not why:
                     return names
                 log_warn(f"CaramOS packages not updated together: {why}; trying each alone")
-            return install_one_by_one(upgrades, put_in)
+            done = install_one_by_one(upgrades, put_in)
+            if left_out is not None:
+                left_out.extend(sorted(desktop.difference(done)))
+            return done
         finally:
             if was_auto:
                 try:

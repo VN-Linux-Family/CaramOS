@@ -279,7 +279,7 @@ Các biên bản khác nhau:
 | CONV-14 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; nhật ký thử `caramos-convert`, 23/12, 17:03 | `~test17` | phần app ghim mới có trong nhật ký |
 | CONV-15 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả", lần 3 | `~test29` | – |
 | CONV-16 | P1 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả" | `~test29` | – |
-| CONV-17 | P0 | lỗi | [runs/4a-10b6.md](runs/4a-10b6.md#tc-conv-17); trước đó [phase-3.md](phase-3.md), lần 8 và Task 11b, [phase-3-rest.md](phase-3-rest.md) | N = 13 (`3a4588e81`) | tài khoản chưa có bộ gõ mất Lotus sau khi trả lại giao diện Mint, nếu tài khoản khác đã cài `ibus-bamboo` (F1); mọi bước khác đạt |
+| CONV-17 | P0 | **đạt** | [runs/4a-10b6.md](runs/4a-10b6.md#tc-conv-17); trước đó [phase-3.md](phase-3.md), lần 8 và Task 11b, [phase-3-rest.md](phase-3-rest.md) | N = 13 (`3a4588e81`); N = 14 cùng bản sửa `c269701e` | lỗi F1 (tài khoản chưa có bộ gõ mất Lotus khi lấy lại giao diện Mint) đã sửa trong `c269701e`; biểu tượng của IBus: F1, F4 trong phase-3-rest |
 | CONV-18 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md); [phase-3-task12a.md](phase-3-task12a.md) | `~test71` (`504a9733b`) | – |
 | CONV-19 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai; [phase-3-task12a.md](phase-3-task12a.md), CONV-19 (1) tới (3); `test_rehearse.py` | `~test82` (`beabd57f`) | cả bốn trường hợp, trên Xfce |
 | CONV-20 | P1 | đạt, chạy lại | [phase-3-task12a.md](phase-3-task12a.md), CONV-20; [phase-3-cuts.md](phase-3-cuts.md), C5 | `~test31` | – |

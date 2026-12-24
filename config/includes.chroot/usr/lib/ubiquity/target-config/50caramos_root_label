@@ -7,6 +7,8 @@
 # early in the last part of an install (plugininstall.py, run_target_config_hooks), with the new system mounted on
 # /target. It ignores the exit status. It runs hooks through `log-output -t ubiquity --pass-stdout`, so only what goes
 # to stderr reaches the installer's syslog (/var/log/installer/syslog on the new system): the messages go there.
+# Its stdout is debconf's: a line there that arrives together with the installer's next command makes both wait for ever
+# (seen on Mint 27, 24 December 2026, with the line sfdisk prints), so nothing may go to stdout.
 #
 # - ext4, what the installer makes by default: the file system label, only when it is empty (a label the user gave
 #   in "Something else" stays). Other file systems, btrfs among them, are left as they are.
@@ -36,6 +38,6 @@ disk=$(lsblk -dn -o PKNAME "$dev")
 partn=$(lsblk -dn -o PARTN "$dev")
 [ -n "$disk" ] && [ -n "$partn" ] || exit 0
 # The disk is in use, so the kernel is not asked to read the table again; it sees the name from the next boot.
-sfdisk --no-reread --no-tell-kernel --part-label "/dev/$disk" "$partn" "$NAME" \
+sfdisk --no-reread --no-tell-kernel --part-label "/dev/$disk" "$partn" "$NAME" >&2 \
     && echo "CaramOS: name of partition $partn of /dev/$disk set to $NAME" >&2
 exit 0

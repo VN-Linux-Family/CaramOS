@@ -16,7 +16,7 @@ standard library only; `--auto` also needs `dpkg` (`dpkg --compare-versions`).
 
 ```bash
 # Stamp a tree in place (an archive copy, as upload.py makes it):
-python3 -I tools/build/stamp_test_build.py --tree DIR (--n N | --auto)
+python3 -I tools/build/stamp_test_build.py --tree DIR (--n N | --auto) [--series resolute]
 # Make the stamped tree first, then stamp it:
 python3 -I tools/build/stamp_test_build.py --repo DIR --out DIR --package caramos-ota [--package caramos-desktop] (--n N | --auto)
 ```
@@ -25,6 +25,10 @@ python3 -I tools/build/stamp_test_build.py --repo DIR --out DIR --package caramo
 - `--auto` takes N from `CARAMOS_TEST_N` (default `0`) and stamps only while caramos-ota's newest real version is below
   `<base>~` (`dpkg --compare-versions`). Once 1.7.0 is released, caramos-ota is `1.7.0-0caramos1` or higher, nothing
   is stamped and the build is the release itself.
+- `--series` is the Ubuntu series the packages are built for; without it `$UBUNTU_SERIES`, which `scripts/config.sh` sets
+  from `MINT_VERSION`, and without that the series of the changelog. The entry names it and the version ends in what
+  caramos-ota's `series.py` has for it (`1.7.0~test0-0caramos1+26.04.1` for resolute, nothing for noble). For another
+  series than the changelog's, `--auto` always stamps.
 - It prints one line per stamped package, `caramos-ota 1.7.0~test0-0caramos1`, or
   `not stamped: caramos-ota 1.7.0-0caramos1 is not below 1.7.0~`. Exit 0; exit 2 on a bad N or a missing or bad
   changelog (a base with a `~`, or no `<v>-0caramos<R>` entry), and then no file has changed.
@@ -154,6 +158,7 @@ files, so an old `.deb` can never slip into the index.
 ```bash
 sudo tools/build/piuparts-base.sh OUT.tgz            # the plain base
 sudo tools/build/piuparts-base.sh OUT.tgz cinnamon   # or xfce: an edition base
+sudo SERIES=resolute tools/build/piuparts-base.sh OUT.tgz   # the same for Mint 27
 ```
 
 A `debootstrap --variant=minbase` noble chroot from `http://archive.ubuntu.com/ubuntu` (`main,universe`; minbase as
@@ -320,6 +325,11 @@ so a new line in any `.recommends` file needs no change here. `manifest` writes 
 order dpkg gives (by name, `:<arch>` only for `Multi-Arch: same`); `casper/filesystem.manifest` of Mint's ISO is Mint's
 and says nothing about the packages that the build added (up to 1.6.x, the hooks and migrations).
 
+- **`check-root`** takes the versions that an image must have from `image-versions.tsv`, the rows of the series that the
+  image's `etc/os-release` names. A new build of a package that every image needs is one new number there.
+- **An image of Mint 27** has no reference yet: `expected-packages.tsv` and `expected-files.tsv` compare two ISOs of
+  CaramOS on Mint 22.3. `changes` and `files` need lists of their own for 2.x (`--expected`), made from the first image of
+  2.0 that a person has accepted.
 - **`changes`** compares two manifests (a name is taken without its `:<arch>` when only one architecture of it is in the
   manifest, as the rows and `qa_golden.py` name packages) with `expected-packages.tsv`: `<both|cinnamon|xfce> TAB <+|-|<> TAB <package>
   TAB <reason>`. `+` must be new in the second ISO, `-` must be lost; a name that comes or goes without a row fails,

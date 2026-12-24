@@ -16,7 +16,7 @@ Commands (see `--help` of each):
   files OLD.iso NEW.iso --edition E      two whole ISOs, file by file (needs xorriso and unsquashfs)
 
 ROOT only needs the files each command reads. A path of ROOT is read without following a link out of it.
-The rule files are expected-packages.tsv and expected-files.tsv beside this script (README.md of this folder).
+The rule files are the .tsv files beside this script (README.md of this folder).
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 EXPECTED_PACKAGES = HERE / "expected-packages.tsv"
 EXPECTED_FILES = HERE / "expected-files.tsv"
+IMAGE_VERSIONS = HERE / "image-versions.tsv"
 EDITIONS = ("cinnamon", "xfce")
 
 # The installer removes these by its own code (plugininstall.py, remove_extras), besides filesystem.manifest-remove.
@@ -312,9 +313,9 @@ def manifest(root: Path) -> str:
 # ---------------------------------------------------------------------------------------------- check-root
 
 
-def plugin_version() -> str:
-    """The version on the first line of the Xfce plugin's changelog."""
-    path = REPO / "packages/xfce4-caramos-plugin/debian/changelog"
+def changelog_version(package: str) -> str:
+    """The version on the first line of the changelog of one of our packages."""
+    path = REPO / "packages" / package / "debian/changelog"
     first = path.read_text(encoding="utf-8").splitlines()[0]
     match = re.match(r"\S+ \(([^)]+)\)", first)
     if not match:
@@ -345,26 +346,25 @@ def _check_packages(root: Path, edition: str, pkgs: dict, stanzas: list[dict]) -
     return fails
 
 
-def _check_versions(edition: str, pkgs: dict) -> list[str]:
+def _check_versions(root: Path, edition: str, pkgs: dict) -> list[str]:
+    """The rows of image-versions.tsv for the Ubuntu series of ROOT."""
+    release = _read_text(root, "etc/os-release") or ""
+    series = dict(re.findall(r'(?m)^(\w+)="?([^"\n]*)"?$', release)).get("UBUNTU_CODENAME", "")
+    rows = [f for _, f in _tsv_rows(IMAGE_VERSIONS, 5, "<series> <edition> <package> <minimum> <reason>, with TABs")
+            if f[0] == series and f[1] in ("both", edition)]
+    if not rows:
+        return [f"FAIL versions: {IMAGE_VERSIONS.name} has no row for the series of etc/os-release, {series or 'which names none'}"]
     fails = []
-
-    def at_least(name: str, minimum: str) -> None:
-        if name not in pkgs:
+    for _, _, name, minimum, _ in rows:
+        version = pkgs[name]["Version"] if name in pkgs else None
+        if version is None:
             fails.append(f"FAIL versions: {name} is not installed")
-        elif compare_versions(pkgs[name]["Version"], minimum) < 0:
-            fails.append(f"FAIL versions: {name} is {pkgs[name]['Version']}, needs {minimum} or higher")
-
-    at_least("fcitx5-modules", "5.1.7-1build3+caramos2")
-    if "fastfetch" not in pkgs:
-        fails.append("FAIL versions: fastfetch is not installed")
-    elif "caramos" not in pkgs["fastfetch"]["Version"]:
-        fails.append(f"FAIL versions: fastfetch is {pkgs['fastfetch']['Version']}, not our build")
-    if edition == "xfce":
-        at_least("xfdesktop4", "4.18.1-1build3+caramos1")
-        at_least("xfdesktop4-data", "4.18.1-1build3+caramos1")
-        at_least("xfce4-caramos-plugin", plugin_version())
-        if "xfce4-docklike-plugin" not in pkgs:
-            fails.append("FAIL versions: xfce4-docklike-plugin is not installed")
+        elif "*" in minimum:
+            if not fnmatch.fnmatchcase(version, minimum):
+                fails.append(f"FAIL versions: {name} is {version}, not our build")
+        elif minimum != "any":
+            if compare_versions(version, lowest := changelog_version(name) if minimum == "changelog" else minimum) < 0:
+                fails.append(f"FAIL versions: {name} is {version}, needs {lowest} or higher")
     return fails
 
 
@@ -506,7 +506,7 @@ def check_root(root: Path, edition: str, version: str, manifest_remove: Path) ->
     pkgs = _installed_of(stanzas)
     return [
         *_check_packages(root, edition, pkgs, stanzas),
-        *_check_versions(edition, pkgs),
+        *_check_versions(root, edition, pkgs),
         *_check_removed(pkgs),
         *_check_installer(pkgs, manifest_remove),
         *_check_seed(root, version),

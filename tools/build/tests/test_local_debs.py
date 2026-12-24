@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parents[3]
 DESKTOP = ("caramos-desktop-cinnamon", "caramos-desktop-xfce", "caramos-settings-common", "caramos-settings-cinnamon",
            "caramos-settings-xfce", "caramos-branding")
 # What a person may set for a build. Every way into build.sh passes these on, and nothing else.
-VARIABLES = {"MINT_EDITION", "CARAMOS_TEST_N", "CARAMOS_ARTWORK_DEB", "CARAMOS_NOCHECK", "CARAMOS_ISO_ANY"}
+VARIABLES = {"MINT_VERSION", "MINT_EDITION", "CARAMOS_TEST_N", "CARAMOS_ARTWORK_DEB", "CARAMOS_NOCHECK", "CARAMOS_ISO_ANY"}
 # To build the packages, and to run their tests.
 BUILD_TOOLS = {"build-essential", "debhelper", "dpkg-dev", "fakeroot", "gettext", "patch", "strace", "python3-gi",
                "python3-pil", "python3-yaml"}
@@ -412,6 +412,22 @@ class LocalDebsTests(unittest.TestCase):
                 self.assertEqual(self.built(), self.COMMON)  # Cinnamon does not need it
                 self.deb(self.packages / name / "build", name, version)
         self.assertEqual(self.built("xfce", str(self.out)), sorted([*self.COMMON, *self.XFCE[:2]]))
+
+    def test_the_xfce_debs_of_mint_27_are_other_ones(self) -> None:
+        require_tools("make")
+        self.xfce_debs()  # noble's
+        mint_27 = {"MINT_VERSION": "27"}
+        for name in ("xfce4-caramos-plugin", "caramos-gtk-trim", "xfce4-docklike-plugin", "xfdesktop4"):
+            self.write(f"{name}/Makefile", f"print-version:\n\t@echo '{name} 9.0+26.04.1 '$(SERIES)\n")
+        self.assertIn("make -C packages/xfce4-caramos-plugin deb SERIES=resolute",
+                      self.refused("xfce", str(self.out), **mint_27))
+        for name in ("xfce4-caramos-plugin", "caramos-gtk-trim"):
+            self.deb(self.packages / name / "build/resolute", name, "9.0+26.04.1")
+        names = [name.partition("_")[0] for name in self.built("xfce", str(self.out), **mint_27)]
+        self.assertIn("caramos-gtk-trim", names)
+        self.assertNotIn("xfdesktop4", names)  # released: the PPA has it
+        versions = [name for name in self.built("xfce", str(self.out), **mint_27) if name.startswith("caramos-settings-common")]
+        self.assertEqual(versions, ["caramos-settings-common_1.7.0~test0-0caramos1+26.04.1_all.deb"])
 
     def test_ready_made_deb_is_named_with_version_and_date(self) -> None:
         # Its version stays the same while its sources change: the date tells an old one.

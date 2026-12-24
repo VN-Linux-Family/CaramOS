@@ -231,10 +231,16 @@ class CustomizeTests(ScriptTests):
     findmnt() {{ :; }}
     rsync() {{ call overlay; }}
     build_local_debs() {{
-      call "build_local_debs $*" && mkdir "$2" && touch "$2/Packages" "$2/caramos-ota_1_all.deb" || return
+      call "build_local_debs $*" && mkdir "$2" && touch "$2/Packages" "$2/caramos-ota_1_all.deb" "$2/caramos-settings-common_1_all.deb" || return
       [ "$1" != xfce ] || touch "$2/xfce4-caramos-plugin_1_amd64.deb"
     }}
-    dpkg-deb() {{ basename "$2" | cut -d_ -f1; }}
+    dpkg-deb() {{
+      case "$1 $2" in
+        "--fsys-tarfile "*/caramos-ota_*) tar -c --mode=u=rwX,go=rX -C "$SCRIPT_DIR/packages/caramos-ota" ./etc ./usr/share/keyrings ;;
+        "--fsys-tarfile "*) tar -c --mode=u=rwX,go=rX -C "$SCRIPT_DIR/packages/caramos-desktop/payload/caramos-settings-common" ./etc ;;
+        *) basename "$2" | cut -d_ -f1 ;;
+      esac
+    }}
     python3() {{
       case "$*" in
         *"iso_image.py recommended"*)
@@ -325,7 +331,7 @@ class CustomizeTests(ScriptTests):
                          "deb [trusted=yes] file:/tmp/caramos-local ./\n")
         self.assertIn("Pin-Priority: 1001", (root / "etc/apt/preferences.d/zz-caramos-local.pref").read_text("utf-8"))
         self.assertEqual(sorted(path.name for path in (root / "tmp/caramos-local").iterdir()),
-                         ["Packages", "caramos-ota_1_all.deb"])
+                         ["Packages", "caramos-ota_1_all.deb", "caramos-settings-common_1_all.deb"])
         for name in ("etc/apt/sources.list.d/caramos-ppa.sources", "usr/share/keyrings/caramos-archive-keyring.gpg",
                      "etc/apt/sources.list.d/fcitx5-lotus.list", "etc/apt/keyrings/fcitx5-lotus.gpg"):
             self.assertEqual((root / name).stat().st_mode & 0o777, 0o644, name)

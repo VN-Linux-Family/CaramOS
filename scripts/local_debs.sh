@@ -148,26 +148,31 @@ build_artwork_deb() {
 }
 
 # Bốn gói này của bản Xfce cần nhiều gói -dev nên không dựng ở đây: gói đã phát hành thì apt lấy từ PPA, gói đang sửa thì người
-# dựng tự chạy make deb. Kho cục bộ được ưu tiên hơn PPA, nên .deb của một bản khác trong build/ không được vào kho.
+# dựng tự chạy make deb. Bản dựng cho Ubuntu 26.04 (resolute) nằm trong build/resolute/ với số riêng (packages/series.mk),
+# nên .deb của Mint 22.3 không lọt vào ảnh Mint 27. Kho cục bộ được ưu tiên hơn PPA, nên .deb của một bản khác trong build/ không được vào kho.
 take_xfce_debs() {
-    local name source version distribution deb found
+    local name source version distribution deb found folder=build make_deb=deb
+    [ "$UBUNTU_SERIES" = noble ] || { folder="build/$UBUNTU_SERIES" make_deb="deb SERIES=$UBUNTU_SERIES"; }
     for name in xfce4-caramos-plugin caramos-gtk-trim xfce4-docklike-plugin xfdesktop4; do
         source="$SCRIPT_DIR/packages/$name"
-        version="$(dpkg-parsechangelog -l "$source/debian/changelog" -S Version)" &&
-            distribution="$(dpkg-parsechangelog -l "$source/debian/changelog" -S Distribution)" || return
+        if [ "$UBUNTU_SERIES" = noble ]; then
+            version="$(dpkg-parsechangelog -l "$source/debian/changelog" -S Version)"
+        else
+            version="$(set -o pipefail; make -s -C "$source" print-version SERIES="$UBUNTU_SERIES" | cut -d' ' -f2)"
+        fi && distribution="$(dpkg-parsechangelog -l "$source/debian/changelog" -S Distribution)" || return
         found=no
-        for deb in "$source"/build/*.deb; do
+        for deb in "$source/$folder"/*.deb; do
             [ -f "$deb" ] || continue
             if [ "$(dpkg-deb -f "$deb" Version)" = "$version" ]; then
                 info "  → Dùng $deb, bản $version, dựng lúc $(date -r "$deb" '+%H:%M %d/%m/%Y')"
                 cp "$deb" "$debs/" || return
                 found=yes
             else
-                warn "Bỏ qua $deb: không phải bản $version như trong changelog."
+                warn "Bỏ qua $deb: không phải bản $version của $name lúc này."
             fi
         done
         if [ "$found" = no ] && [ "$distribution" = UNRELEASED ]; then
-            error "$name $version chưa phát hành nên PPA không có. Dựng trước rồi chạy lại: make -C packages/$name deb"
+            error "$name $version chưa phát hành nên PPA không có. Dựng trước rồi chạy lại: make -C packages/$name $make_deb"
         fi
     done
 }

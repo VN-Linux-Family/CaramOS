@@ -1,8 +1,8 @@
 """The apt sources that an ISO build puts into the image (scripts/packages.sh, TC-ISO-01).
 
 apt in the image has to read the CaramOS PPA and the Lotus source before the packages that own their four files are
-installed. The build copies the files from the packages' own sources: the same bytes and mode, so dpkg takes them over
-without a question, which would stop the build.
+installed. The build takes the files out of the .deb files it has just made: the same bytes and mode, so dpkg takes them
+over without a question, which would stop the build.
 """
 
 from __future__ import annotations
@@ -34,6 +34,8 @@ class BuildSourcesTests(unittest.TestCase):
             (work / "squashfs").mkdir()
             (work / "debs").mkdir()
             (work / "debs/Packages").touch()
+            for package, deb in built.items():  # the build finds a package by its name
+                (work / f"debs/{package}_1.7.0_all.deb").symlink_to(Path(deb).resolve())
             script = """
             set -e
             cd "$1"; SCRIPT_DIR="$2" WORK_DIR="$3"

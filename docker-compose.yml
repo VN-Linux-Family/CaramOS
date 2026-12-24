@@ -11,6 +11,7 @@ services:
       APT_LOCK_TIMEOUT: "600"
       # Tên không có giá trị: container nhận đúng giá trị đang đặt ở máy ngoài, không đặt thì thôi. Cùng danh sách với
       # SUDO trong Makefile. CARAMOS_ARTWORK_DEB phải là đường dẫn tính từ thư mục này, vì container chỉ thấy /app.
+      MINT_VERSION:
       MINT_EDITION:
       CARAMOS_TEST_N:
       CARAMOS_ARTWORK_DEB:

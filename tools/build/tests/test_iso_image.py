@@ -63,8 +63,7 @@ def good_root(base: Path, edition: str = "cinnamon", version: str = "1.7.0") -> 
                f"caramos-settings-{edition} (= 1.0), caramos-branding (= 1.0), caramos-ota (>= 1.0~), fcitx5, fcitx5-lotus, "
                "gone | im-config"),
         stanza(f"mint-meta-{edition}"),
-        stanza("fcitx5"),
-        stanza("fcitx5-lotus"),
+        stanza("fcitx5"), stanza("fcitx5-lotus"),
         stanza("im-config"),
         stanza(f"caramos-settings-{edition}"),
         stanza("caramos-settings-common", Recommends="earlyoom"),
@@ -83,11 +82,12 @@ def good_root(base: Path, edition: str = "cinnamon", version: str = "1.7.0") -> 
         stanzas += [
             stanza("xfdesktop4", "4.18.1-1build3+caramos1"),
             stanza("xfdesktop4-data", "4.18.1-1build3+caramos1"),
-            stanza("xfce4-caramos-plugin", iso_image.plugin_version()),
+            stanza("xfce4-caramos-plugin", iso_image.changelog_version("xfce4-caramos-plugin")),
             stanza("xfce4-docklike-plugin"),
         ]
     write_status(root, stanzas)
     write(root, "var/lib/caramos-ota/migrations.json", '{"schema": 1, "seeded": {"by": "caramos-settings-common"}}')
+    write(root, "etc/os-release", 'NAME="CaramOS"\nUBUNTU_CODENAME=noble\n')
     write(root, "etc/caramos-release", f'NAME="CaramOS"\nVERSION="{version}"\n')
     for rel in ("etc/dconf/db/local", "usr/lib/locale/locale-archive", "etc/caramos-app-center/first-run",
                 "etc/apt/sources.list.d/caramos-ppa.sources", "etc/apt/sources.list.d/fcitx5-lotus.list",
@@ -210,7 +210,7 @@ class CheckRootTests(Tmp):
 
     def test_old_version_is_named(self) -> None:
         root = good_root(self.dir / "x", "xfce")
-        plugin = iso_image.plugin_version()
+        plugin = iso_image.changelog_version("xfce4-caramos-plugin")
         older = "1.0.0" if plugin != "1.0.0" else "0.1"
         text = (root / "var/lib/dpkg/status").read_text().replace(f"Version: {plugin}", f"Version: {older}")
         write(root, "var/lib/dpkg/status", text)

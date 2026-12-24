@@ -18,6 +18,8 @@ MINT_APPS=('libreoffice*' thunderbird hexchat drawing hypnotix rhythmbox)
 # tên ra đây thì ISO mang chứng chỉ gốc của năm 2024 và curl thiếu bản vá bảo mật, tới khi người dùng cập nhật hệ thống lần
 # đầu. Thiếu tên nào thì `iso_image.py changes` báo, vì gói đó có phiên bản thấp hơn ISO trước.
 NEWER_THAN_MINT=(ca-certificates curl wget xz-utils liblzma5 file unzip fontconfig power-profiles-daemon)
+# Mint 27 có fastfetch của Ubuntu, không biết CaramOS; Mint 22.3 không có, nên các gói của CaramOS tự kéo bản trên PPA về.
+[ "${UBUNTU_SERIES:-noble}" = noble ] || NEWER_THAN_MINT+=(fastfetch)
 
 # chroot_apt <apt-get|apt-mark|dpkg> <tham số…>: đường duy nhất để đổi gói trong ảnh.
 #
@@ -37,18 +39,26 @@ installed_packages() {
         sed -n 's/^installed //p'
 }
 
+# image_files_of <gói> <tệp…>: chép vào ảnh vài tệp nằm trong .deb vừa dựng của gói đó.
+image_files_of() (
+    set -o pipefail
+    umask 022
+    package="$1"
+    shift
+    dpkg-deb --fsys-tarfile "$WORK_DIR/debs/${package}"_*.deb | tar -x -C "$WORK_DIR/squashfs" -p "${@/#/./}"
+)
+
 # Kho vừa dựng, kho PPA của CaramOS và kho Lotus vào ảnh trước khi có gói nào của CaramOS. Bốn tệp của hai kho sau lấy từ
-# mã nguồn của chính các gói sẽ sở hữu chúng: nội dung giống hệt thì dpkg nhận luôn mà không hỏi.
+# chính các .deb sẽ sở hữu chúng, dựng cho đúng bản Ubuntu của ảnh: nội dung giống hệt thì dpkg nhận luôn mà không hỏi.
 add_apt_sources() {
     local root="$WORK_DIR/squashfs" repo_tool="$SCRIPT_DIR/tools/build/local_repo.py"
-    local ota="$SCRIPT_DIR/packages/caramos-ota" common="$SCRIPT_DIR/packages/caramos-desktop/payload/caramos-settings-common"
-    local file=etc/apt/sources.list.d/caramos-ppa.sources key=usr/share/keyrings/caramos-archive-keyring.gpg
-    local lotus=etc/apt/sources.list.d/fcitx5-lotus.list lotus_key=etc/apt/keyrings/fcitx5-lotus.gpg
 
     rm -rf "${root:?}$BUILD_REPO" && mkdir -p "$root$BUILD_REPO" "$root/etc/apt/preferences.d" &&
         cp "$WORK_DIR/debs"/* "$root$BUILD_REPO/" && chmod -R a+rX "$root$BUILD_REPO" &&
-        install -D -m 644 "$ota/$file" "$root/$file" && install -D -m 644 "$ota/$key" "$root/$key" &&
-        install -D -m 644 "$common/$lotus" "$root/$lotus" && install -D -m 644 "$common/$lotus_key" "$root/$lotus_key" &&
+        image_files_of caramos-ota etc/apt/sources.list.d/caramos-ppa.sources \
+            usr/share/keyrings/caramos-archive-keyring.gpg &&
+        image_files_of caramos-settings-common etc/apt/sources.list.d/fcitx5-lotus.list \
+            etc/apt/keyrings/fcitx5-lotus.gpg &&
         python3 -I -B "$repo_tool" sources "$BUILD_REPO" > "$root$BUILD_SOURCE" &&
         python3 -I -B "$repo_tool" pin > "$root$BUILD_PIN" && chmod 644 "$root$BUILD_SOURCE" "$root$BUILD_PIN" ||
         error "Không đặt được các kho apt vào ảnh"

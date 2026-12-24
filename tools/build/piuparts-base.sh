@@ -1,11 +1,11 @@
 #!/bin/bash
 # The base tarballs of the piuparts run and the dependency check of caramos-desktop (TC-MS-17, TC-PKG-06;
 # tools/build/README.md):
-#   tools/build/piuparts-base.sh OUT.tgz [EDITION]
-# A noble chroot (debootstrap, main and universe of archive.ubuntu.com) with what a Mint 22.3 machine reads on top of
-# Ubuntu: Mint's source with Mint's archive key (tools/qa/keys/linuxmint-archive.gpg), Lotus's source and key as
+#   [SERIES=resolute] tools/build/piuparts-base.sh OUT.tgz [EDITION]
+# A chroot of SERIES, noble without it (debootstrap, main and universe of archive.ubuntu.com), with what a machine of
+# that series, Mint 22.3 or Mint 27, reads on top of Ubuntu: Mint's source with Mint's archive key (tools/qa/keys/linuxmint-archive.gpg), Lotus's source and key as
 # caramos-settings-common ships them, and Mint's pins (official-package-repositories.pref, copied from the 1.5.4 ISO),
-# so Mint's `upstream` wins as on machines. Each source is its own file under /etc/apt/sources.list.d/: piuparts
+# the same file on Mint 27's, so Mint's `upstream` wins as on machines. Each source is its own file under /etc/apt/sources.list.d/: piuparts
 # writes /etc/apt/sources.list from its own --mirror and keeps those (review round 2 P27).
 # Without EDITION this is the plain base, where `apt-get -s install` resolves the whole dependency set. With EDITION
 # (cinnamon or xfce), mint-meta-<edition>, mint-info-<edition>, fcitx5 and fcitx5-lotus are installed in it too (review
@@ -36,9 +36,16 @@ repo="$(cd "${here}/../.." && pwd)"
 mint_key="${repo}/tools/qa/keys/linuxmint-archive.gpg"
 mint_pref="${here}/official-package-repositories.pref"
 mirror=http://archive.ubuntu.com/ubuntu
-mint_line='deb [signed-by=/etc/apt/keyrings/linuxmint-archive.gpg] http://packages.linuxmint.com zena main upstream import backport'
+series=${SERIES:-noble}
+# Mint's codename, from the one table of the series; it refuses a series we do not build for.
+mint=$(python3 -IB "${repo}/packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py" mint "${series}")
+mint_line="deb [signed-by=/etc/apt/keyrings/linuxmint-archive.gpg] http://packages.linuxmint.com ${mint} main upstream import backport"
 # What machines get, not what Lotus's site gives today: a day when Lotus signs with another key stops the base below.
-lotus="${repo}/packages/caramos-desktop/payload/caramos-settings-common/etc/apt"
+desktop="${repo}/packages/caramos-desktop"
+lotus=payload/caramos-settings-common/etc/apt
+lotus_key="${desktop}/${lotus}/keyrings/fcitx5-lotus.gpg"
+lotus_list="${desktop}/series/${series}/${lotus}/sources.list.d/fcitx5-lotus.list"
+[ -f "${lotus_list}" ] || lotus_list="${desktop}/${lotus}/sources.list.d/fcitx5-lotus.list"
 
 root="$(mktemp -d "${TMPDIR:-/tmp}/piuparts-base.XXXXXX")"
 mounted=()
@@ -57,22 +64,22 @@ in_root() {
 
 # minbase, as piuparts makes its own bases. mktemp made the folder 0700, where apt's _apt user cannot read.
 chmod 0755 "${root}"
-debootstrap --variant=minbase --components=main,universe noble "${root}" "${mirror}"
+debootstrap --variant=minbase --components=main,universe "${series}" "${root}" "${mirror}"
 
 cp /etc/resolv.conf "${root}/etc/resolv.conf"
 for fs in proc sys dev/pts; do
   mount --bind "/${fs}" "${root}/${fs}"
   mounted+=("${root}/${fs}")
 done
-# ca-certificates first, from noble alone: Lotus's source is https.
+# ca-certificates first, from Ubuntu alone: Lotus's source is https.
 in_root apt-get -q install -y --no-install-recommends ca-certificates
 
 mkdir -p "${root}/etc/apt/keyrings" "${root}/etc/apt/sources.list.d" "${root}/etc/apt/preferences.d"
 install -m 0644 "${mint_key}" "${root}/etc/apt/keyrings/linuxmint-archive.gpg"
-install -m 0644 "${lotus}/keyrings/fcitx5-lotus.gpg" "${root}/etc/apt/keyrings/fcitx5-lotus.gpg"
+install -m 0644 "${lotus_key}" "${root}/etc/apt/keyrings/fcitx5-lotus.gpg"
 gpg --show-keys --with-colons "${root}/etc/apt/keyrings/fcitx5-lotus.gpg" | awk -F: '$1 == "fpr" { print "Lotus key: " $10; exit }'
 printf '%s\n' "${mint_line}" > "${root}/etc/apt/sources.list.d/linuxmint.list"
-install -m 0644 "${lotus}/sources.list.d/fcitx5-lotus.list" "${root}/etc/apt/sources.list.d/fcitx5-lotus.list"
+install -m 0644 "${lotus_list}" "${root}/etc/apt/sources.list.d/fcitx5-lotus.list"
 install -m 0644 "${mint_pref}" "${root}/etc/apt/preferences.d/official-package-repositories.pref"
 
 # Every source must work: a key or a source that fails stops the base here, not in piuparts.

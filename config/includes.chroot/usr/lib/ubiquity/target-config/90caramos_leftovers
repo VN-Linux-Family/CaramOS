@@ -3,6 +3,9 @@
 # How Ubiquity runs this, and why the messages go to stderr: 50caramos_root_label. The slides that the window shows now are
 # those of the live system. The hooks before this one delete themselves; rmdir takes a folder only when it is empty.
 
+# Whatever a command below prints goes to the installer's syslog, never to the debconf channel (see there).
+exec >&2
+
 TARGET=${CARAMOS_TARGET:-/target}
 
 rm -f "$TARGET/usr/lib/ubiquity/target-config/90caramos_leftovers"
@@ -10,5 +13,5 @@ rm -rf "$TARGET/usr/share/ubiquity-slideshow"
 rmdir "$TARGET/usr/lib/ubiquity/target-config" "$TARGET/usr/lib/ubiquity" 2>/dev/null
 # The installer may still have the medium mounted there: then it stays, as on Ubuntu.
 rmdir "$TARGET/cdrom" 2>/dev/null
-echo "CaramOS: what only the installer needed is gone" >&2
+echo "CaramOS: what only the installer needed is gone"
 exit 0

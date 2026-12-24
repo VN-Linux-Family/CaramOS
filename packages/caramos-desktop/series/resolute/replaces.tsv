@@ -9,7 +9,9 @@ payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchanne
 patches/driver-notice/6.8/main.js.patch	tests/data/mint-22.3/cinnamon-common/usr/share/cinnamon/js/ui/main.js	652cff7340132feaa8a3f36396b60b0aa4e564da01289c238c6b9554df50314d
 patches/hidden-password-fcitx/6.8/fcitxInputMethod.js.patch	patches/hidden-password/6.6/inputMethod.js.patch	4a980855c531cd962b1f515b697c1a47486a11741c60c39e108148a8d9b1acf8
 patches/mintreport-name/1.6/app.py.patch	patches/mintreport-look/1.6/app.py.patch	72d985367c78944de2e09e99ba38f01108365d2cab11c7fb8e97f1391bd19d96
-patches/running-dot/6.8/appGroup.js.patch	patches/running-dot/6.6/appGroup.js.patch	4270deb364958137f0d95540a47f518031dc7d07750598911b9d7384fe3fd00b
+patches/lunar/6.8/applet.js.patch	patches/lunar/6.6/applet.js.patch	6974f16d47c84334c133f7f52374e38a5da5a9ffd23839af9c213259f328714f
+patches/lunar/6.8/calendar.js.patch	patches/lunar/6.6/calendar.js.patch	05f1738bdd980ab4c5e97276af9e08dde44a1090a7c495250f7a0a25e2f09602
+patches/running-dot/6.8/appGroup.js.patch	patches/running-dot/6.6/appGroup.js.patch	123dc343d56423f9da1973c107bbf6e243824461cfd2e4f3f367ee6fc7f47da9
 patches/taskbar-room/6.8/panel.js.patch	patches/taskbar-room/6.6/panel.js.patch	83a0a8f0bb2d4db8c8a1d4dd80d0e5e6ffc8d075b9aaba2e023687681e9f6034
 patches/vietnamese-calendar/2.0/org.x.clockenstein.Calendar.desktop.patch	tests/data/mint-27/clockenstein-calendar/usr/share/applications/org.x.clockenstein.Calendar.desktop	ee50007c2c139bf0a11b3ab36275b2afae835e1a51f947242d6473b733f58a69
 patches/vietnamese-clocks/2.0/org.x.clockenstein.Clocks.desktop.patch	tests/data/mint-27/clockenstein-clocks/usr/share/applications/org.x.clockenstein.Clocks.desktop	f5a7b902bef2e6decd3b4d2b9256875a199b968ebd93148b4c149f26d4b8df72

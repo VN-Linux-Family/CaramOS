@@ -48,7 +48,7 @@ class TargetConfigStdoutTests(unittest.TestCase):
 
     def hooks(self) -> list[Path]:
         found = sorted(path for path in HOOK_DIR.iterdir() if "." not in path.name and os.access(path, os.X_OK))
-        self.assertEqual(["50caramos_root_label", "60caramos_language"], [path.name for path in found])
+        self.assertEqual(["50caramos_root_label", "60caramos_language", "90caramos_leftovers"], [path.name for path in found])
         return found
 
     def test_the_first_command_of_every_hook_is_exec_to_stderr(self) -> None:
@@ -63,7 +63,7 @@ class TargetConfigStdoutTests(unittest.TestCase):
         self.addCleanup(shutil.rmtree, work)
         noisy = work / "bin"
         noisy.mkdir()
-        # rm comes first in both hooks: here it talks on stdout, as a command of a later change could.
+        # rm comes first in every hook: here it talks on stdout, as a command of a later change could.
         for name in ("rm", "findmnt"):
             (noisy / name).write_text(f"#!/bin/sh\necho '{name} says something'\nexit 1\n", encoding="utf-8")
             (noisy / name).chmod(0o755)

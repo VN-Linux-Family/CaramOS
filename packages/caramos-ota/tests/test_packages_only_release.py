@@ -26,6 +26,7 @@ from caramos_ota.models import ReleaseInfo
 from caramos_ota.rollout import Decision
 from caramos_ota_notifier import auto_update as notifier
 from caramos_ota_update import ledger, registry, seed
+from computer_1x import on_noble as setUpModule  # noqa: F401
 from test_ppa_packages import ENGINE, Machine, release
 
 OLD, NEW = "1.7.0", "1.7.0.1"

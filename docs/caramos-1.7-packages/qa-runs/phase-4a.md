@@ -409,3 +409,4 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-CONV-21 | Mint 22.3 Xfce, tệp khóa, thư mục mã hóa, ổ gần đầy | `~test82` (`beabd57f`), code của case như 13 và 14 | đạt | [phase-3-rest.md](phase-3-rest.md#lần-chạy-thứ-hai-24122026-máy-không-chuyển-được-và-lần-chuyển-bị-chặn), [code tới nay](runs/4a-10b5.md#ba-case-chuyển-máy-và-grub-từ-biên-bản-sẵn-có) |
 | TC-RUN-15 | máy cài từ ISO, Cinnamon, đăng nhập bằng mật khẩu | 14 | đạt | [phase-2.md, bản dựng cuối](phase-2.md#bản-dựng-cuối-test14) |
 | TC-RUN-15 | máy cài từ ISO, Xfce (máy N), tài khoản Mai gõ mật khẩu | 14 | đạt | [phase-2.md, bản dựng cuối, Xfce](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| TC-CONV-17 | Mint 22.3 Cinnamon có bốn tài khoản, chuyển bằng PPA thử | 13 | lỗi: tài khoản chưa có bộ gõ mất Lotus sau khi trả lại giao diện Mint, nếu máy có `ibus-bamboo`; mọi bước khác đạt | [chi tiết](runs/4a-10b6.md#tc-conv-17) |

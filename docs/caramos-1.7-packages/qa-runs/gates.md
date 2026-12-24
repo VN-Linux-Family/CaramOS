@@ -2,7 +2,7 @@
 
 Đọc lúc 24/12/2026, khoảng 05:30 giờ Việt Nam, ở commit `0ec335a4`. Các dòng CI là của `3a4588e8`, bản mới nhất của nhánh `caramos-1.7-packages` lúc đó, và ở đó CI xanh hết. `0ec335a4` có thêm vài bản sửa chưa vào nhánh chung và chưa qua CI: CaramOS Looks trên máy có hai desktop, giờ tắt màn hình của Xfce, `xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3 và hook 0250. Merge xong thì phải xem lại các dòng CI. Danh sách case lấy từ [qa.md](../qa.md), mục 6. Bảng này chỉ đọc lại bằng chứng đã có; case nào chạy sau lúc đó thì cột bản dựng ghi rõ.
 
-**Kết luận: chưa giai đoạn nào đủ điều kiện để ký.** Chỉ còn một case P0 trượt, ID-06 của GĐ2: đã sửa, chưa cài lại để xem. Mọi giai đoạn còn P0 đạt một phần, và GĐ4a còn nhiều P0 chưa chạy lần nào. Bản sửa của các lỗi tìm thấy ở GĐ3 và GĐ4b mà bảng cũ ghi là trượt đã merge (#476, #478, #479).
+**Kết luận: chưa giai đoạn nào đủ điều kiện để ký.** Không còn case nào trượt: ID-06 của GĐ2 đã cài lại cạnh Ubuntu và đạt. Mọi giai đoạn còn P0 đạt một phần, và GĐ4a còn nhiều P0 chưa chạy lần nào. Bản sửa của các lỗi tìm thấy ở GĐ3 và GĐ4b mà bảng cũ ghi là trượt đã merge (#476, #478, #479).
 
 ## Cách đọc
 
@@ -25,7 +25,7 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
-| GĐ2 | 88 | 70 | 12 | 15 | 1 | 2 | 16 trên 78 |
+| GĐ2 | 88 | 72 | 12 | 14 | 0 | 2 | 15 trên 78 |
 | GĐ3 | 25 | 23 | 10 | 2 | 0 | 0 | 2 trên 19 |
 | GĐ4a | 71 | 24 | 20 | 13 | 0 | 34 | 39 trên 61 |
 | GĐ4b | 91 | 62 | 62 | 26 | 0 | 3 | 24 trên 79 |
@@ -40,7 +40,6 @@ Thời gian là ước chừng công của một người trên một máy, khô
 
 | Case | Cách rẻ nhất | Mất | Cần bản cuối? |
 |---|---|---|---|
-| ID-06 (GĐ2), trượt | Cài cạnh Ubuntu trên máy ảo UEFI từ ISO có bản sửa #462. Chưa ai nhận việc này | 1 giờ | Không |
 | ID-08 (GĐ2) | Một PR nhỏ đưa `original-copies.yml` vào `main`, rồi chờ một lần chạy hằng ngày xanh | 15 phút, cộng một ngày chờ | Không |
 
 ### GĐ2
@@ -100,7 +99,6 @@ P1 được bỏ qua nếu chủ dự án đồng ý. GĐ3 không còn P1 nào �
 
 | Case | Giai đoạn | Cách rẻ nhất | Mất | Cần bản cuối? |
 |---|---|---|---|---|
-| PERF-04 | GĐ2 | Đo lại Xfce, xen kẽ hai bản, trên máy chủ đang rảnh | 1 giờ | Không |
 | ROL-06 | GĐ4a | Máy thật có USB Wi-Fi; hoặc chấp nhận CI | 30 phút | Không |
 | ROL-08 | GĐ4a | Bấm giờ khi thử dừng khẩn trên PPA thử | 15 phút | Có |
 | REP-06 | GĐ4a | Làm cùng REP-07 | | Không |
@@ -162,9 +160,9 @@ Bảng ký GĐ2 trong [phase-2.md](phase-2.md) và bảng ở đây:
 | REG-03, REG-06 | đạt, làm lại | đạt một phần | chạy trên máy 1.6.0 đổi sang gói; qa.md đòi máy cài từ ISO mới |
 | REG-04 | đạt | đạt một phần | như trên |
 | ISO-09 | đạt | đạt một phần | mới đo bản Xfce |
-| PERF-04 | chờ, chưa có số | đạt một phần | [phase-4b-p1.md](phase-4b-p1.md) đã có số của cả hai bản |
+| PERF-04 | chờ, chưa có số | đạt | [phase-4b-p1.md](phase-4b-p1.md) có số của cả hai bản, Xfce đã đo lại |
 
-Các case khác mà bảng ký ghi "chờ" thì ở đây ghi theo phần đã có: đạt một phần, trượt (ID-06) hay chưa chạy (REG-07, REG-13).
+Các case khác mà bảng ký ghi "chờ" thì ở đây ghi theo phần đã có: đạt, đạt một phần hay chưa chạy (REG-07, REG-13).
 
 Ba chỗ biên bản khác với qa.md, đã sửa trong qa.md ngày 24/12/2026:
 
@@ -227,7 +225,7 @@ Các biên bản khác nhau:
 | ID-02 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | máy có 6 chuyển hướng, thêm file GRUB của ID-06 |
 | ID-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | – |
 | ID-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | – |
-| ID-06 | P0 | **trượt**, chạy lại | [phase-2.md](phase-2.md), "Khởi động, phiên chạy thử và trình cài đặt"; [phase-2.md](phase-2.md), "Bảng ký GĐ2"; sửa ở #462, `test_boot_name.py` xanh | trượt ở `63398470` | cài lại cạnh Ubuntu, UEFI, từ ISO có bản sửa; chưa ai nhận việc này |
+| ID-06 | P0 | đạt | [phase-2.md](phase-2.md), "Cài cạnh Ubuntu, và Xfce cạnh Cinnamon" | `~test13` (`3a4588e81`) | – |
 | ID-07 | P1 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | – |
 | ID-08 | P0 | đạt một phần | [phase-2.md](phase-2.md), "So bản gốc mỗi ngày" | chạy tay 23/12 | `original-copies.yml` chưa có trên `main`, nên chưa từng chạy hằng ngày; cần một PR nhỏ |
 | CIN-01 | P0 | đạt | chạy hằng ngày trên `main`, [run 51427997479](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427997479) | 24/12/2026 | lúc ký phải có lần chạy không quá một ngày |
@@ -251,7 +249,7 @@ Các biên bản khác nhau:
 | ISO-09 | P2 | đạt một phần | [phase-2.md](phase-2.md), "Khởi động, phiên chạy thử và trình cài đặt" | `ee464db7` | mới đo bản Xfce |
 | APP-01 | P0 | đạt | job "caramos-app-center tests", [run 51427939905](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905) | `3a4588e8` | – |
 | PERF-01 | P0 | đạt một phần | [phase-2.md](phase-2.md), "So máy cài từ ISO mới…" | `f836d1c9` / `d1ce33e9` | mới đo một lần, máy 4 GB (899→897 và 695→675 MiB); case đòi máy 2 GB, ba lần |
-| PERF-04 | P1 | đạt một phần | [phase-4b-p1.md](phase-4b-p1.md) | 1.6.0.1 và bản thử `~test17` | Cinnamon đạt (trung vị 14,2 giây xuống 10,7). Xfce chưa kết luận được: 13,2 giây lên 18,1, đo lúc máy chủ đang bận; đo lại xen kẽ trên máy rảnh. Cả hai là máy đã bàn giao, chưa phải máy cài từ ISO |
+| PERF-04 | P1 | đạt | [phase-4b-p1.md](phase-4b-p1.md) | 1.6.0.1, bản thử `1.7.0.1~test17` và ISO `~test11` | – |
 | REL-01 | P0 | đạt một phần | mục "Đếm bước phát hành" ở trên; [phase-4a-release.md](phase-4a-release.md); [phase-2.md](phase-2.md), "Tập một bản sửa nóng theo danh sách 1.7.x" | `3a4588e8` | danh sách đã ngắn hơn; còn bấm giờ lần tải lên PPA thử (dưới 30 phút công người) |
 | REL-05 | P0 | đạt | `packages/caramos-ota/tests/`: `test_release_history.py` và các test cùng tên | `3a4588e8` | – |
 | REG-01 | P0 | đạt, chạy lại | [phase-2.md](phase-2.md), "Bảng ký GĐ2": khay, Terminal, Firefox, LibreOffice | `49ec0e42` | #469 sửa mục tự chạy của Fcitx |

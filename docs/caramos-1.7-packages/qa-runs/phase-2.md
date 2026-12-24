@@ -457,7 +457,7 @@ Chạy ngày 23/12/2026 bằng qemu trên một máy dựng có KVM, trong conta
 | TC-ISO-02 "compatibility mode", "OEM install" | Đạt, như 1.6.0 | Đạt, như 1.6.0 |
 | TC-ISO-05 trình cài đặt | Đạt, trừ ô tên không gõ được tiếng Việt (đã sửa ở PR này) | Đạt |
 | TC-ISO-03 cài không có mạng | Đạt (UEFI có Secure Boot) | Đạt (BIOS) |
-| TC-ID-06 GRUB trên máy cài UEFI | **Không đạt**, lỗi mới so với 1.6.0 | Không thử, cùng gói `caramos-branding` |
+| TC-ID-06 GRUB trên máy cài UEFI | Lần này **không đạt**, lỗi mới so với 1.6.0. Đã sửa, [chạy lại ngày 24/12: đạt](#cài-cạnh-ubuntu-và-xfce-cạnh-cinnamon-chạy-lại-ngày-2412) | Không thử, cùng gói `caramos-branding` |
 | TC-ISO-09 thời gian khởi động | Không thử | Đạt, chênh chưa tới 0,2 giây |
 
 **TC-ISO-02.**
@@ -497,6 +497,49 @@ Chạy ngày 23/12/2026 bằng qemu trên một máy dựng có KVM, trong conta
 ISO mới chậm hơn chưa tới 0,2 giây, giới hạn là chậm hơn 5 giây: đạt. Đồng hồ máy ảo có thể lệch khoảng 1 giây.
 
 Trước đó có ba lần bật xen kẽ, từng máy một: 1.6.0 46,3, 33,4, 48,2 giây; ISO mới 47,2, 40,2 giây, lần thứ ba của ISO mới không lấy được số. Các số này nhảy theo tải của máy (13 đến 31) nên không dùng để kết luận.
+
+### Cài cạnh Ubuntu, và Xfce cạnh Cinnamon: chạy lại ngày 24/12
+
+Giờ Việt Nam. ISO Cinnamon của lần chạy [51434560318](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51434560318): commit `3a4588e81`, bản thử 13, sha256 `5ad37612…8bde41`. Các gói bên trong là `1.7.0~test13`, menu ghi "CaramOS 1.6.0.1" vì nhánh còn mang số đó.
+
+**TC-ID-06: đạt.** Máy ảo UEFI bật Secure Boot, ổ 45 GB đã có Ubuntu 24.04.5. Cài bằng tay, tiếng Việt, có mạng, chọn "Cài CaramOS bên cạnh Ubuntu".
+
+| Phải thấy | Đã thấy |
+|---|---|
+| `60_caramos.cfg` | Có `GRUB_DISTRIBUTOR="CaramOS"` và `GRUB_DISABLE_OS_PROBER=false`. Không file `.cfg` nào khác trong thư mục đặt `GRUB_DISTRIBUTOR` |
+| File của Mint | Không còn `50_linuxmint.cfg`. `50_linuxmint.cfg.distrib` có md5 `3dacba81…ba05`, đúng md5 dpkg ghi |
+| `efibootmgr` | Đúng một mục "CaramOS" (`EFI/caramos/shimx64.efi`), đứng đầu. Mục "Ubuntu" còn nguyên |
+| `EFI/ubuntu` | Mọi file có cùng sha256 như trước khi cài, `EFI/BOOT` cũng vậy |
+| Sau `update-grub`, rồi cài lại `grub-efi-amd64-signed` | Danh sách `efibootmgr` không đổi, `EFI/ubuntu` không đổi |
+| Menu khởi động | "CaramOS 1.6.0.1 Cinnamon", "Ubuntu 24.04.5 LTS (24.04) (on /dev/vda1)", mỗi hệ thêm một mục "Advanced options" |
+| Cả hai hệ khởi động | CaramOS và Ubuntu đều vào được từ menu này. Ubuntu cũng vào được bằng mục riêng của nó trong firmware |
+| Logo | Có lúc bật máy và lúc tắt máy, rồi tới màn đăng nhập của CaramOS |
+
+- Từ `3a4588e81` tới nhánh hiện nay không có thay đổi nào về GRUB hay `caramos-branding`, nên kết quả này còn đúng cho nhánh.
+- **Trang chọn nơi ở tự chọn "Bangkok".** Để nguyên thì máy có `Asia/Bangkok` trong `/etc/timezone`, và `/etc/default/locale` có `LANG="vi_VN"` nhưng tám dòng `LC_*` là `th_TH.UTF-8`. `ec7e0827` sửa lỗi này, ISO ở trên chưa có nó.
+- Lần bấm "Cài đặt ngay" đầu tiên báo "Unable to satisfy all constraints on the partition". Lỗi của ổ thử: ảnh Ubuntu được nới rộng mà bảng phân vùng chưa nới theo. Chạy `sgdisk -e` rồi cài lại thì xong.
+- Lần bật máy thứ hai, menu chờ 30 giây. Đúng như CaramOS định: chưa ai đăng nhập đủ một phút thì lần trước chưa được tính là khởi động tốt. Đăng nhập xong thì trở lại 10 giây.
+
+**Xfce cạnh Cinnamon: đạt với gói của nhánh, trên cả hai loại máy.**
+
+| Máy | Trước khi có gói của nhánh | Với `~test95` dựng từ nhánh |
+|---|---|---|
+| CaramOS 1.6.0, tự cập nhật lên 1.6.0.1, rồi `apt install xfce4` | Thanh tác vụ của Xfce thiếu khay hệ thống và đồng hồ, cả ở tài khoản mới lẫn tài khoản đã dùng Cinnamon | Lần đăng nhập sau có lại thanh đủ món của Xfce. Tài khoản mới có ngay |
+| Cài từ ISO ở trên, rồi `apt install xfce4` | Hỏng y như vậy | Như trên |
+
+Cinnamon của các tài khoản đó giữ mọi cài đặt như trước khi cập nhật (thanh tác vụ, applet, theme, hình nền). Tài khoản vào Xfce trước rồi mới vào Cinnamon giống hệt tài khoản chưa từng vào Xfce.
+
+**Ứng dụng cần mật khẩu trên Xfce (F2): lỗi có từ 1.6.0.1, plugin của nhánh sửa được.** Chạy trên máy Xfce 1.6.0.1. Nguồn phần mềm, Màn hình đăng nhập và Quản trị hệ thống, mở từ menu Start và từ thanh tác vụ:
+
+| Plugin | Kết quả |
+|---|---|
+| `xfce4-caramos-plugin` 2.20.0, `xfce4-docklike-plugin` 0.4.2-0caramos2 (đã phát hành) | 0 trên 6 lần mở được. `pkexec` báo "Refusing to render service to dead parents" |
+| 2.21.1 và 0.4.2-0caramos3 (dựng từ nhánh) | 6 trên 6 lần hiện ô mật khẩu; gõ mật khẩu thì cả ba mở |
+
+- Máy tính bỏ túi, `htop` trong cửa sổ dòng lệnh, DOSBox Staging (Flatpak) và Firefox mở được từ cả hai chỗ, và vẫn mở khi thanh tác vụ khởi động lại.
+- Menu chuột phải của desktop không có danh sách ứng dụng. Mục cần mật khẩu ở đó, "Mở với tư cách Root", chạy được cả trước khi sửa.
+- **Chưa làm:** phần này trên máy cài từ ISO Xfce của lần chạy trên, vì ổ đĩa phòng thử hết chỗ.
+- **Lỗi cũ, thấy thêm:** `xfce4-panel --restart` đôi khi làm mất hẳn thanh tác vụ: 2 trên 60 lần với plugin đã phát hành, 4 trên 60 với plugin của nhánh. Tiến trình mới khởi động khi tiến trình cũ còn giữ tên trên D-Bus, nên tưởng đã có thanh tác vụ và tự thoát. Có bản vá thử cho `xfce4-panel`: 0 trên 40 lần. Bản vá chưa vào nhánh.
 
 ### So máy cài từ ISO mới với máy cài từ 1.6.0 (Task 11, TC-ISO-04)
 
@@ -575,7 +618,7 @@ Ngày 24/12/2026, giờ Việt Nam, trong một clone nháp của nhánh. Trư�
 
 ### Bảng ký GĐ2 (Task 16)
 
-Điền lúc 24/12/2026, 05:00 giờ Việt Nam. **Chưa ký được.** Trong 88 case của hàng GĐ2 ([qa.md](../qa.md), mục 6), 61 case đạt, 10 case đạt nhưng phải làm lại trên commit chốt, 17 case còn chờ. Commit chốt chưa có: controller điền số và lần chạy của nó.
+Điền lúc 24/12/2026, 05:00 giờ Việt Nam. **Chưa ký được.** Trong 88 case của hàng GĐ2 ([qa.md](../qa.md), mục 6), 62 case đạt, 10 case đạt nhưng phải làm lại trên commit chốt, 16 case còn chờ. Commit chốt chưa có: controller điền số và lần chạy của nó.
 
 - **Link CI** là của `3a4588e81`. Có commit chốt thì chạy `t16-links.py <commit> --refs` (ở `~/caramos-dev/caramos-1.7/plan-2e/`, ngoài repo) rồi thay cụm link ở cuối bảng.
 - **"Máy C", "máy X"** là máy Cinnamon và Xfce cài từ ISO dựng ở `49ec0e42` (~test11), do job 2e-13b chạy các Task 13 tới 15. Biên bản của job đó chưa vào repo. Các dòng này đọc từ báo cáo của job lúc 04:58, khi job còn đang chạy.
@@ -628,7 +671,7 @@ Ngày 24/12/2026, giờ Việt Nam, trong một clone nháp của nhánh. Trư�
 | ID-02 | P0 | đạt | máy C, X | đúng là 6 chuyển hướng, không phải 5: thêm file GRUB của ID-06 |
 | ID-03 | P0 | đạt | máy C, X | – |
 | ID-04 | P0 | đạt | máy C | – |
-| ID-06 | P0 | **chờ** | trượt ở `63398470` ([Task 12](#khởi-động-phiên-chạy-thử-và-trình-cài-đặt-task-12)), đã sửa ở #462 | cài lại cạnh Ubuntu, UEFI, từ ISO có bản sửa. Chưa job nào nhận việc này |
+| ID-06 | P0 | đạt | [chạy lại ngày 24/12](#cài-cạnh-ubuntu-và-xfce-cạnh-cinnamon-chạy-lại-ngày-2412), ISO của `3a4588e81` | trượt ở `63398470`, sửa ở #462 |
 | ID-07 | P1 | đạt | máy C, X | – |
 | ID-08 | P0 | **chờ** | chạy tay 23/12, mã 0 ([So bản gốc mỗi ngày](#so-bản-gốc-mỗi-ngày-tc-id-08)) | `original-copies.yml` chưa có trên `main` nên chưa từng chạy hằng ngày; cần một PR nhỏ vào `main` |
 | CIN-01 | P0 | đạt | [lần chạy 23/12][ngày-bản-vá] | lúc ký phải có lần chạy mới, không quá một ngày |
@@ -691,9 +734,8 @@ Ngày 24/12/2026, giờ Việt Nam, trong một clone nháp của nhánh. Trư�
 
 1. Chốt commit, dựng hai ISO nén `xz`, chạy lại `t16-links.py`.
 2. Làm lại ISO-04 và ISO-08 trên hai ISO đó, rồi các case "đạt, làm lại", REG-10 trên Xfce và trang múi giờ của ISO-05.
-3. ID-06: chưa job nào nhận. Cài cạnh Ubuntu trên máy ảo UEFI, khoảng một giờ.
-4. ID-08: đưa `original-copies.yml` lên `main` bằng một PR nhỏ, rồi có một lần chạy hằng ngày xanh.
-5. Đưa biên bản của job 2e-13b vào repo và sửa các dòng "chờ" ở trên theo nó.
+3. ID-08: đưa `original-copies.yml` lên `main` bằng một PR nhỏ, rồi có một lần chạy hằng ngày xanh.
+4. Đưa biên bản của job 2e-13b vào repo và sửa các dòng "chờ" ở trên theo nó.
 
 #### Cần anh quyết: P1 chưa đạt
 

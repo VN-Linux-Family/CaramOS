@@ -901,6 +901,16 @@ Máy chủ không có lúc nào rảnh trong ngày, nên đo năm lần thay vì
 
 Cinnamon: giảm 5 MiB ở giây 60, tăng 1 MiB ở giây 180. Giới hạn là tăng 5 MiB. **Đạt.**
 
+| Xfce, lần | 1.6.0: tải | giây 60 | giây 180 | ~test14: tải | giây 60 | giây 180 |
+|---|---|---|---|---|---|---|
+| 1 | 25,4 | 624 | 622 | 12,5 | 603 | 594 |
+| 2 | 8,5 | 624 | 621 | 2,8 | 601 | 601 |
+| 3 | 3,3 | 625 | 622 | 5,1 | 607 | 594 |
+| 4 | 5,1 | 633 | 628 | 4,3 | 608 | 605 |
+| **Trung vị** | | **624,5** | **622** | | **605** | **597,5** |
+
+Xfce đo bốn lần: giảm 19,5 MiB ở giây 60, giảm 24,5 MiB ở giây 180. **Đạt.** Lần nào của ~test14 cũng thấp hơn mọi lần của 1.6.0.
+
 ### Bản dựng cuối (~test14), Xfce
 
 Chạy ngày 24/12/2026, trên ISO Xfce dựng từ `e4613306` ([lần dựng](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467357987)), sha256 `18d94547a2bb31363368eddbc991c218b922b42a4ed2b9da165b74817991e9c5`. Máy ảo 4 GB, màn hình 1920x1080. Mỗi màn hình người dùng thấy đều có ảnh và đã được mở ra xem.

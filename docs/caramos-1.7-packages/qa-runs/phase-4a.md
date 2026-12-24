@@ -228,3 +228,7 @@ Các dòng ghi N = 14 là của máy cài từ ISO của N = 14, commit `e461330
 | RUN-09 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
 | RUN-15 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | RUN-15 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| REL-01 | máy của người phát hành | 13, 14 | đạt | [chi tiết](phase-4a-release.md#rel-01) |
+| REL-02 | Launchpad thật | 14, 15 | chưa đủ: còn lần từ chối vì mã nguồn khác bản đã thử | [chi tiết](phase-4a-release.md#rel-02) |
+| REL-04, phần thử | Launchpad thật, `caram2a`, `caramxfce2a` | 13, 14, 15 | chưa đủ: còn lần gửi `caramos-ota` ~test15 sau `caramos-desktop`, và dừng khẩn | [chi tiết](phase-4a-release.md#rel-04-phần-thử) |
+| ROL-08 | `caram2a`, `caramxfce2a` | 14 | chưa làm: chờ ~test14 | [chi tiết](phase-4a-release.md#rol-08) |

@@ -192,3 +192,25 @@ Bản thử N = 13, commit `3a4588e81`. Phần 10b-2: máy cài từ ISO của N
 | LAB-01 | máy cài từ ISO, Xfce | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | LAB-02 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | PERF-02 | máy cài từ ISO, Xfce | 13 | đạt một phần: so với một máy 1.6.0 khác, chưa đo cùng một máy trước và sau khi lên 1.7.0 | [chi tiết](runs/4a-10b2-iso.md#perf) |
+| TC-ROL-03 | hai bản sao của `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [hai máy nhân bản](#hai-máy-nhân-bản), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-ROL-04 | `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-ROL-05 | `caram2a`, `caramxfce2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-ROL-07 | `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-ROL-09 | `caram2a`, `caramxfce2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-ROL-10 | `caram2a`, `caramxfce2a`; máy cài từ ISO N = 13 | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [OTA-06 trên ISO](runs/4a-10b2-iso.md#ota-06), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-ROL-11 | `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-ROL-12 | `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-ROL-13 | `caramxfce2a`, nhóm 10 và 50 | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-ROL-14 | `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-ROL-16 | `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-ROL-17 | `caram2a`, phần trên máy | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-REP-01 | `caram2a`, phần GĐ4a | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#báo-cáo-rep), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-REP-02 | `caram2a`, `caramxfce2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#báo-cáo-rep), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-REP-04 | `caram2a`, `caramxfce2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#báo-cáo-rep), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-REP-05 | hai bản sao của `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [hai máy nhân bản](#hai-máy-nhân-bản), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-LAB-04 | hai bản sao của `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [hai máy nhân bản](#hai-máy-nhân-bản), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-OTA-07 | `caram2a`, migration thử trả "chờ" | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#cập-nhật-ota), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-ID-06 | UEFI + Secure Boot, cạnh Ubuntu 24.04.5, cài từ ISO | 13 | đạt | [phase-2.md](phase-2.md#cài-cạnh-ubuntu-và-xfce-cạnh-cinnamon-chạy-lại-ngày-2412), [code không đổi tới 14](runs/4a-10b5.md#ba-case-chuyển-máy-và-grub-từ-biên-bản-sẵn-có) |
+| TC-CONV-04 | MATE, LMDE 7, Mint 21.3, Mint 27, phiên chạy thử | `~test82` (`beabd57f`): bằng đầu nhánh, 13 và 14 chưa có bản sửa này | đạt | [phase-3-rest.md](phase-3-rest.md#lần-chạy-thứ-hai-24122026-máy-không-chuyển-được-và-lần-chuyển-bị-chặn), [code tới nay](runs/4a-10b5.md#ba-case-chuyển-máy-và-grub-từ-biên-bản-sẵn-có) |
+| TC-CONV-19 | Mint 22.3 Xfce, hai tài khoản, bốn trường hợp | `~test82` (`beabd57f`), code của case như 13 và 14 | đạt | [phase-3-rest.md](phase-3-rest.md#lần-chạy-thứ-hai-24122026-máy-không-chuyển-được-và-lần-chuyển-bị-chặn), [code tới nay](runs/4a-10b5.md#ba-case-chuyển-máy-và-grub-từ-biên-bản-sẵn-có) |
+| TC-CONV-21 | Mint 22.3 Xfce, tệp khóa, thư mục mã hóa, ổ gần đầy | `~test82` (`beabd57f`), code của case như 13 và 14 | đạt | [phase-3-rest.md](phase-3-rest.md#lần-chạy-thứ-hai-24122026-máy-không-chuyển-được-và-lần-chuyển-bị-chặn), [code tới nay](runs/4a-10b5.md#ba-case-chuyển-máy-và-grub-từ-biên-bản-sẵn-có) |

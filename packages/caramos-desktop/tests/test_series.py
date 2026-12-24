@@ -19,7 +19,7 @@ import series  # noqa: E402
 
 TOOL = PACKAGE_DIR / "tools/series.py"
 # The folders of the source that a series may have a part of its own of: the tools read these through tools/series.py.
-LAYERED = ("debian/", "payload/", "patches/", "vendor/spices/patches/", "data/own-files.tsv")
+LAYERED = ("debian/", "payload/", "patches/", "po/", "vendor/spices/patches/", "data/own-files.tsv")
 ROWS_ADDED = "data/own-files.tsv"  # its rows are added to the others, it takes nobody's place
 
 

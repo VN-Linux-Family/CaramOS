@@ -1747,7 +1747,9 @@ function spawnAllowed(command) {
         poweroff: 'cinnamon-session-quit --power-off',
         logout: 'cinnamon-session-quit --logout --no-prompt',
         switchUser: 'dm-tool switch-to-greeter',
-        screenshot: commandExists('flameshot') ? 'flameshot gui' : 'gnome-screenshot -i',
+        // cinnamon-screenshot: Linux Mint 27, which has no gnome-screenshot.
+        screenshot: commandExists('flameshot') ? 'flameshot gui'
+            : commandExists('gnome-screenshot') ? 'gnome-screenshot -i' : 'cinnamon-screenshot --interactive',
         accentPicker: ACCENT_PICKER,
     };
     if (allowed[command]) Util.spawnCommandLine(allowed[command]);

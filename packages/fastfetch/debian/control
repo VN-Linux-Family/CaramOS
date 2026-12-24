@@ -35,6 +35,9 @@ Multi-Arch: foreign
 Depends:
  ${shlibs:Depends},
  ${misc:Depends},
+Provides: ${caramos:Neofetch}
+Conflicts: ${caramos:Neofetch}
+Replaces: ${caramos:Neofetch}
 Description: neofetch-like tool for fetching system information
  Fastfetch is a neofetch-like tool for fetching system information and
  displaying them in a pretty way. It is written mainly in C, with

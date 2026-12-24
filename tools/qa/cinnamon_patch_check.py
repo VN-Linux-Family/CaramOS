@@ -443,10 +443,12 @@ def patches_to_check(folder: Path, series: str | None = None) -> list[Patch]:
 
 
 def callers_to_check(folder: Path, patches: list[Patch]) -> list[patch_callers.Caller]:
-    """folder/callers.tsv, refused (ValueError) when a patch of a program of Cinnamon's has no row in it."""
+    """folder/callers.tsv, refused (ValueError) when a patch of a program of Cinnamon's has no row in it. A
+    .desktop file is a menu entry, not a program: nothing calls it."""
 
     callers = patch_callers.load(folder / "callers.tsv")
-    programs = {patch.name for patch in patches if patch.owner == "cinnamon-common"}
+    programs = {patch.name for patch in patches
+                if patch.owner == "cinnamon-common" and not patch.path.endswith(".desktop")}
     missing = sorted(programs - {caller.name for caller in callers})
     if missing:
         raise ValueError(f"{folder / 'callers.tsv'}: no row says what calls {', '.join(missing)}")

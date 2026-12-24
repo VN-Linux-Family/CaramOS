@@ -1,0 +1,5 @@
+# The names of Mint 27's own programs in the menu: Mint has them in 40 languages and more, not in Vietnamese. What the
+# windows say is in series/resolute/po/.
+vietnamese-velocitty /usr/share/applications/org.x.velocitty.desktop velocitty
+vietnamese-superlight /usr/share/applications/org.x.superlight.desktop superlight
+vietnamese-screenshot /usr/share/applications/cinnamon-screenshot.desktop cinnamon-common

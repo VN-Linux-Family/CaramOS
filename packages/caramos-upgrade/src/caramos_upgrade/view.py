@@ -187,7 +187,11 @@ class UpgradeView(View):
         known = {name for name, one in self.known([*needed, *extras, "base-files", support.COMMON]).items() if one.offered()}
         if absent := [name for name in extras if name not in known]:
             log.warning("no source has these additions of Mint's: %s", " ".join(absent))
-        goes = [f"{name}-" for name in (*mint.removals(edition), *table["must_be_absent"]) if name in here]
+        # Mint takes programs away that CaramOS 2 still brings (baobab): those stay.
+        ours = self.candidates([f"caramos-desktop-{edition}"]).get(f"caramos-desktop-{edition}", {}).get("Recommends", "")
+        kept = {part.split()[0] for part in re.split("[,|]", ours) if part.strip()}
+        gone = [*(name for name in mint.removals(edition) if name not in kept), *table["must_be_absent"]]
+        goes = [f"{name}-" for name in gone if name in here]
         return ([name for name in [*needed, *extras] if name in known] + self._for_both(here) + goes,
                 [name for name in needed if name not in known] + self._too_old(edition))
 

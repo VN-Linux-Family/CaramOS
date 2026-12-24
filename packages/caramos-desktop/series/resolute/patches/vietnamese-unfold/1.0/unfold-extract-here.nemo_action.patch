@@ -1,0 +1,7 @@
+--- a/usr/share/nemo/actions/unfold-extract-here.nemo_action
++++ b/usr/share/nemo/actions/unfold-extract-here.nemo_action
+@@ -89,2 +89,4 @@
+ Exec=unfold --extract-here -- %F
++Name[vi]=Giải nén tại đây
++Comment[vi]=Giải nén tệp đang chọn ngay tại thư mục này
+ Icon-Name=xsi-extract-archive-symbolic

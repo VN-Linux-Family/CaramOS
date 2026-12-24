@@ -1,0 +1,265 @@
+# unfold 1.0.8 of Linux Mint 27 in Vietnamese.
+# The English texts: Copyright 2026 Unfold (https://github.com/xapp-project/unfold), GPL-3+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, GPL-3+.
+msgid ""
+msgstr ""
+"Project-Id-Version: unfold 1.0.8\n"
+"PO-Revision-Date: 2026-12-24 20:10+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, python-format
+msgid "%d file already exists"
+msgid_plural "%d files already exist"
+msgstr[0] "Đã có sẵn %d tệp"
+
+#, python-format
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] "%d mục"
+
+#, python-format
+msgid "%d item selected"
+msgid_plural "%d items selected"
+msgstr[0] "Đã chọn %d mục"
+
+msgid "About"
+msgstr "Giới thiệu"
+
+msgid "Add"
+msgstr "Thêm"
+
+msgid "Add Files"
+msgstr "Thêm tệp"
+
+msgid "Add Files…"
+msgstr "Thêm tệp…"
+
+msgid "Add Folder"
+msgstr "Thêm thư mục"
+
+msgid "Add Folder…"
+msgstr "Thêm thư mục…"
+
+msgid "All files"
+msgstr "Mọi tệp"
+
+msgid "Archive"
+msgstr "Tệp nén"
+
+msgid "Archive Manager"
+msgstr "Nén và giải nén"
+
+msgid "Archives"
+msgstr "Tệp nén"
+
+msgid "Audio"
+msgstr "Âm thanh"
+
+msgid "Binary"
+msgstr "Tệp nhị phân"
+
+msgid "Calendar"
+msgstr "Lịch"
+
+msgid "Cancel"
+msgstr "Hủy"
+
+msgid "Compress..."
+msgstr "Nén..."
+
+msgid "Contacts"
+msgstr "Danh bạ"
+
+msgid "Could not create the archive"
+msgstr "Không tạo được tệp nén"
+
+msgid "Could not extract"
+msgstr "Không giải nén được"
+
+msgid "Could not open the archive"
+msgstr "Không mở được tệp nén"
+
+msgid "Could not open the file"
+msgstr "Không mở được tệp"
+
+msgid "Could not open the folder"
+msgstr "Không mở được thư mục"
+
+msgid "Create"
+msgstr "Tạo"
+
+msgid "Create Archive"
+msgstr "Tạo tệp nén"
+
+msgid "Create a compressed archive with the selected objects"
+msgstr "Nén các mục đang chọn vào một tệp"
+
+msgid "Create, browse and extract archives"
+msgstr "Tạo, xem và giải nén tệp nén"
+
+msgid "Create…"
+msgstr "Tạo…"
+
+msgid "Creating"
+msgstr "Đang tạo"
+
+msgid "Do you want to replace it with the one from the archive?"
+msgstr "Bạn có muốn thay bằng tệp trong tệp nén không?"
+
+msgid "Do you want to replace it?"
+msgstr "Bạn có muốn thay không?"
+
+msgid "Do you want to replace them with the ones from the archive?"
+msgstr "Bạn có muốn thay bằng các tệp trong tệp nén không?"
+
+msgid "Document"
+msgstr "Văn bản"
+
+msgid "Extract"
+msgstr "Giải nén"
+
+msgid "Extract Here"
+msgstr "Giải nén tại đây"
+
+msgid "Extract To..."
+msgstr "Giải nén vào..."
+
+#, python-format
+msgid "Extract into a folder named “%s”"
+msgstr "Giải nén vào thư mục tên “%s”"
+
+msgid "Extract the selected archive"
+msgstr "Giải nén tệp đang chọn"
+
+msgid "Extract the selected archive to the current position"
+msgstr "Giải nén tệp đang chọn ngay tại thư mục này"
+
+msgid "Extract to"
+msgstr "Giải nén vào"
+
+msgid "Extracting"
+msgstr "Đang giải nén"
+
+msgid "Folder"
+msgstr "Thư mục"
+
+msgid "Font"
+msgstr "Phông chữ"
+
+msgid "Format"
+msgstr "Định dạng"
+
+msgid "Image"
+msgstr "Ảnh"
+
+msgid "Location"
+msgstr "Nơi lưu"
+
+msgid "Markup"
+msgstr "Tệp đánh dấu"
+
+msgid "Modified"
+msgstr "Ngày sửa"
+
+msgid "Name"
+msgstr "Tên"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Open"
+msgstr "Mở"
+
+msgid "Open Archive"
+msgstr "Mở tệp nén"
+
+msgid "Open an archive or create a new one"
+msgstr "Mở một tệp nén hoặc tạo tệp mới"
+
+msgid "Opening"
+msgstr "Đang mở"
+
+msgid "Open…"
+msgstr "Mở…"
+
+msgid "Optional"
+msgstr "Không bắt buộc"
+
+msgid "Password"
+msgstr "Mật khẩu"
+
+msgid "Password Required"
+msgstr "Cần mật khẩu"
+
+msgid "Presentation"
+msgstr "Bài trình chiếu"
+
+msgid "Program"
+msgstr "Chương trình"
+
+msgid "Quit"
+msgstr "Thoát"
+
+msgid "Remove"
+msgstr "Xóa"
+
+msgid "Replace"
+msgstr "Thay thế"
+
+msgid "Scroll left"
+msgstr "Cuộn sang trái"
+
+msgid "Scroll right"
+msgstr "Cuộn sang phải"
+
+msgid "Select a folder"
+msgstr "Chọn thư mục"
+
+msgid "Show"
+msgstr "Mở xem"
+
+msgid "Size"
+msgstr "Kích thước"
+
+msgid "Skip"
+msgstr "Bỏ qua"
+
+msgid "Spreadsheet"
+msgstr "Bảng tính"
+
+msgid "Text"
+msgstr "Văn bản thuần"
+
+msgid "The password was not accepted."
+msgstr "Mật khẩu không đúng."
+
+msgid "The password was not accepted. Try again."
+msgstr "Mật khẩu không đúng. Bạn thử lại nhé."
+
+msgid "This archive is protected by a password."
+msgstr "Tệp nén này có mật khẩu."
+
+msgid "This archive uses a compression method that 7-Zip cannot read.\nFor rar archives, install the 7zip-rar package."
+msgstr "7-Zip không đọc được kiểu nén của tệp này.\nNếu là tệp rar, bạn cài thêm gói 7zip-rar."
+
+msgid "Type"
+msgstr "Loại"
+
+msgid "Video"
+msgstr "Video"
+
+msgid "Wrong password"
+msgstr "Sai mật khẩu"
+
+msgid "unfold;archive;zip;tar;7z;rar;compress;extract;unzip;"
+msgstr "unfold;archive;zip;tar;7z;rar;compress;extract;unzip;nén;giải nén;tệp nén;nen;giai nen;"
+
+#, python-format
+msgid "“%s” already exists"
+msgstr "Đã có sẵn “%s”"

@@ -1,0 +1,19 @@
+#!/bin/sh
+# neofetch on CaramOS 2.x: Ubuntu 26.04 has no neofetch any more, and people still type its name. It is fastfetch, with
+# the CaramOS logo. Of neofetch's own options only these mean something to fastfetch; every other is left out, with what
+# follows it, so an old habit or script never ends in an error.
+#
+# --stdout is also what /usr/local/bin/neofetch asks for, the wrapper that computers installed from CaramOS 1.0 to 1.6
+# keep: it draws the logo itself and wants the plain lines.
+logo= plain=
+for option in "$@"; do
+    case $option in
+        --help|-h|--version|-v) exec /usr/bin/fastfetch "$option" ;;
+        --stdout) plain=yes logo=none ;;
+        --off) logo=none ;;
+    esac
+done
+set --
+[ -z "$logo" ] || set -- "$@" --logo "$logo"
+[ -z "$plain" ] || set -- "$@" --pipe true
+exec /usr/bin/fastfetch "$@"

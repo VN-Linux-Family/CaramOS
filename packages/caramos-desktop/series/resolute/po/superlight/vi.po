@@ -1,0 +1,762 @@
+# superlight 1.0.11 of Linux Mint 27 in Vietnamese.
+# The English texts: Copyright 2026 Superlight (https://github.com/xapp-project/superlight), GPL-3+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, GPL-3+.
+msgid ""
+msgstr ""
+"Project-Id-Version: superlight 1.0.11\n"
+"PO-Revision-Date: 2026-12-24 20:10+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, python-format
+msgid "%(count)d app, %(size)s"
+msgid_plural "%(count)d apps, %(size)s"
+msgstr[0] "%(count)d ứng dụng, %(size)s"
+
+#, python-format
+msgid "%(count)d game, %(size)s"
+msgid_plural "%(count)d games, %(size)s"
+msgstr[0] "%(count)d trò chơi, %(size)s"
+
+#, python-format
+msgid "%(count)d item, %(size)s"
+msgid_plural "%(count)d items, %(size)s"
+msgstr[0] "%(count)d mục, %(size)s"
+
+#, python-format
+msgid "%(count)d selected, %(size)s"
+msgid_plural "%(count)d selected, %(size)s"
+msgstr[0] "Đã chọn %(count)d, %(size)s"
+
+#, python-format
+msgid "%(state)s, %(time)s remaining"
+msgstr "%(state)s, còn %(time)s"
+
+#, python-format
+msgid "%(state)s, %(time)s until full"
+msgstr "%(state)s, %(time)s nữa thì đầy"
+
+#, python-format
+msgid "%d RPM"
+msgstr "%d vòng/phút"
+
+#, python-format
+msgid "%d d"
+msgstr "%d ngày"
+
+#, python-format
+msgid "%d hour"
+msgid_plural "%d hours"
+msgstr[0] "%d giờ"
+
+#, python-format
+msgid "%d min"
+msgstr "%d phút"
+
+#, python-format
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] "%d phút"
+
+#, python-format
+msgid "%d secs"
+msgstr "%d giây"
+
+#, python-format
+msgid "%d °C"
+msgstr "%d °C"
+
+#, python-format
+msgid "%s are kept by the file system for the system and can't be used."
+msgstr "%s được giữ riêng cho hệ thống nên bạn không dùng được."
+
+#, python-format
+msgid "%s free"
+msgstr "Trống %s"
+
+#, python-format
+msgid "%s h"
+msgstr "%s giờ"
+
+#, python-format
+msgid "%s of temporary files will be deleted. Programs can be slower the first time they start afterwards."
+msgstr "%s tệp tạm sẽ bị xóa. Lần mở đầu tiên sau đó, ứng dụng có thể chậm hơn."
+
+#, python-format
+msgid "%s will be deleted for good."
+msgstr "%s sẽ bị xóa hẳn."
+
+#, python-format
+msgid "%s will be freed when the trash is emptied."
+msgstr "Khi dọn thùng rác, ổ đĩa sẽ trống thêm %s."
+
+#, python-format
+msgid "%s will be freed. This can't be undone."
+msgstr "Ổ đĩa sẽ trống thêm %s. Bạn không lấy lại được các tệp này."
+
+#, python-format
+msgid "%s/s"
+msgstr "%s/s"
+
+msgid "1 day"
+msgstr "1 ngày"
+
+msgid "1 min"
+msgstr "1 phút"
+
+msgid "1 week"
+msgstr "1 tuần"
+
+msgid "3 hours"
+msgstr "3 giờ"
+
+msgid "30 minutes"
+msgstr "30 phút"
+
+msgid "8 hours"
+msgstr "8 giờ"
+
+msgid "< 1 kB/s"
+msgstr "< 1 kB/s"
+
+msgid "About"
+msgstr "Giới thiệu"
+
+msgid "Active Processes"
+msgstr "Tiến trình đang hoạt động"
+
+msgid "All Processes"
+msgstr "Mọi tiến trình"
+
+msgid "All its processes will be asked to quit. They may lose unsaved work."
+msgstr "Mọi tiến trình của ứng dụng sẽ được yêu cầu thoát. Việc chưa lưu có thể mất."
+
+msgid "All its processes will stop immediately. Unsaved work may be lost."
+msgstr "Mọi tiến trình của ứng dụng sẽ dừng ngay. Việc chưa lưu có thể mất."
+
+msgid "App"
+msgstr "Ứng dụng"
+
+msgid "Apps"
+msgstr "Ứng dụng"
+
+msgid "Back"
+msgstr "Quay lại"
+
+msgid "Back to the overview"
+msgstr "Về trang tổng quan"
+
+msgid "Battery"
+msgstr "Pin"
+
+msgid "CPU"
+msgstr "CPU"
+
+msgid "CPU Time"
+msgstr "Thời gian CPU"
+
+msgid "CPU cores"
+msgstr "Nhân CPU"
+
+msgid "Cache"
+msgstr "Bộ nhớ đệm"
+
+msgid "Can't be read"
+msgstr "Không đọc được"
+
+msgid "Cancel"
+msgstr "Hủy"
+
+msgid "Charge"
+msgstr "Mức pin"
+
+msgid "Charge cycles"
+msgstr "Số lần sạc"
+
+msgid "Charging"
+msgstr "Đang sạc"
+
+msgid "Clear Cache"
+msgstr "Xóa bộ nhớ đệm"
+
+msgid "Clear Cache…"
+msgstr "Xóa bộ nhớ đệm…"
+
+msgid "Clear the cache?"
+msgstr "Xóa bộ nhớ đệm?"
+
+msgid "Collecting data…"
+msgstr "Đang lấy số liệu…"
+
+msgid "Command Line"
+msgstr "Dòng lệnh"
+
+msgid "Computer"
+msgstr "Máy tính"
+
+msgid "Continue Application"
+msgstr "Cho ứng dụng chạy tiếp"
+
+msgid "Continue Process"
+msgstr "Cho tiến trình chạy tiếp"
+
+msgid "Could not continue the application"
+msgstr "Không cho ứng dụng chạy tiếp được"
+
+msgid "Could not continue the process"
+msgstr "Không cho tiến trình chạy tiếp được"
+
+msgid "Could not delete it"
+msgstr "Không xóa được"
+
+msgid "Could not end the application"
+msgstr "Không kết thúc được ứng dụng"
+
+msgid "Could not end the process"
+msgstr "Không kết thúc được tiến trình"
+
+msgid "Could not kill the application"
+msgstr "Không buộc dừng được ứng dụng"
+
+msgid "Could not kill the process"
+msgstr "Không buộc dừng được tiến trình"
+
+msgid "Could not move it to the trash"
+msgstr "Không bỏ vào thùng rác được"
+
+msgid "Could not stop the application"
+msgstr "Không tạm dừng được ứng dụng"
+
+msgid "Could not stop the process"
+msgstr "Không tạm dừng được tiến trình"
+
+msgid "Dead"
+msgstr "Đã chết"
+
+msgid "Delete"
+msgstr "Xóa"
+
+msgid "Details"
+msgstr "Chi tiết"
+
+msgid "Discharging"
+msgstr "Đang dùng pin"
+
+msgid "Disk"
+msgstr "Ổ đĩa"
+
+msgid "Disk Read"
+msgstr "Đọc ổ đĩa"
+
+msgid "Disk Read Total"
+msgstr "Tổng đã đọc ổ đĩa"
+
+msgid "Disk Sleep"
+msgstr "Chờ ổ đĩa"
+
+msgid "Disk Write"
+msgstr "Ghi ổ đĩa"
+
+msgid "Disk Write Total"
+msgstr "Tổng đã ghi ổ đĩa"
+
+msgid "Drive"
+msgstr "Ổ đĩa"
+
+msgid "Empty Trash"
+msgstr "Dọn thùng rác"
+
+msgid "Empty Trash…"
+msgstr "Dọn thùng rác…"
+
+msgid "Empty the trash?"
+msgstr "Dọn thùng rác?"
+
+#, python-format
+msgid "End \"%s\"?"
+msgstr "Kết thúc “%s”?"
+
+msgid "End Application"
+msgstr "Kết thúc ứng dụng"
+
+msgid "End Process"
+msgstr "Kết thúc tiến trình"
+
+msgid "Energy"
+msgstr "Điện năng"
+
+msgid "Energy when full"
+msgstr "Điện năng khi đầy"
+
+msgid "Explore File System…"
+msgstr "Xem hệ thống tệp…"
+
+msgid "Explore Folders…"
+msgstr "Xem các thư mục…"
+
+msgid "Explore Home Folder…"
+msgstr "Xem thư mục cá nhân…"
+
+#, python-format
+msgid "Fan %d"
+msgstr "Quạt %d"
+
+msgid "Fan Speed"
+msgstr "Tốc độ quạt"
+
+msgid "File System"
+msgstr "Hệ thống tệp"
+
+msgid "Flatpak"
+msgstr "Flatpak"
+
+msgid "Folders you can't read are left out of the sizes."
+msgstr "Dung lượng chưa tính những thư mục bạn không có quyền đọc."
+
+msgid "Fully charged"
+msgstr "Đã sạc đầy"
+
+msgid "GB"
+msgstr "GB"
+
+msgid "GPU"
+msgstr "GPU"
+
+msgid "Game Controller"
+msgstr "Tay cầm chơi game"
+
+msgid "Headphones"
+msgstr "Tai nghe"
+
+msgid "Headset"
+msgstr "Tai nghe có mic"
+
+msgid "Health"
+msgstr "Độ khỏe"
+
+msgid "Hidden files"
+msgstr "Tệp ẩn"
+
+msgid "High"
+msgstr "Cao"
+
+msgid "Home"
+msgstr "Thư mục cá nhân"
+
+msgid "Installation"
+msgstr "Cài đặt"
+
+msgid "Keyboard"
+msgstr "Bàn phím"
+
+#, python-format
+msgid "Kill \"%s\"?"
+msgstr "Buộc dừng “%s”?"
+
+msgid "Kill Application"
+msgstr "Buộc dừng ứng dụng"
+
+msgid "Kill Process"
+msgstr "Buộc dừng tiến trình"
+
+msgid "Last played"
+msgstr "Chơi lần cuối"
+
+msgid "Lead acid"
+msgstr "Chì axit"
+
+msgid "Left over from removed games"
+msgstr "Còn lại của trò chơi đã gỡ"
+
+msgid "Lithium Ion"
+msgstr "Lithium ion"
+
+msgid "Lithium Iron Phosphate"
+msgstr "Lithium sắt phosphate"
+
+msgid "Lithium Polymer"
+msgstr "Lithium polymer"
+
+msgid "Log files"
+msgstr "Tệp nhật ký"
+
+msgid "Low"
+msgstr "Thấp"
+
+msgid "MB"
+msgstr "MB"
+
+msgid "Measure again"
+msgstr "Đo lại"
+
+msgid "Measuring…"
+msgstr "Đang đo…"
+
+msgid "Media Player"
+msgstr "Máy nghe nhạc"
+
+msgid "Memory"
+msgstr "Bộ nhớ"
+
+msgid "Model"
+msgstr "Mẫu"
+
+msgid "Modified"
+msgstr "Ngày sửa"
+
+msgid "Monitor system resources and processes"
+msgstr "Xem máy đang chạy gì, còn bao nhiêu bộ nhớ"
+
+msgid "Mouse"
+msgstr "Chuột"
+
+#, python-format
+msgid "Move \"%s\" to the trash?"
+msgstr "Bỏ “%s” vào thùng rác?"
+
+#, python-format
+msgid "Move %d item to the trash?"
+msgid_plural "Move %d items to the trash?"
+msgstr[0] "Bỏ %d mục vào thùng rác?"
+
+msgid "Move to Trash"
+msgstr "Bỏ vào thùng rác"
+
+msgid "My Processes"
+msgstr "Tiến trình của tôi"
+
+msgid "Name"
+msgstr "Tên"
+
+msgid "Network"
+msgstr "Mạng"
+
+msgid "Never"
+msgstr "Chưa bao giờ"
+
+msgid "Nickel Cadmium"
+msgstr "Nickel cadmium"
+
+msgid "Nickel metal hydride"
+msgstr "Nickel hydride kim loại"
+
+msgid "No history is available for this device yet"
+msgstr "Thiết bị này chưa có lịch sử"
+
+msgid "Normal"
+msgstr "Bình thường"
+
+msgid "Not configured"
+msgstr "Chưa cấu hình"
+
+msgid "Offline"
+msgstr "Mất kết nối"
+
+msgid "Other"
+msgstr "Khác"
+
+msgid "Overall usage"
+msgstr "Tổng mức dùng"
+
+msgid "PB"
+msgstr "PB"
+
+msgid "PID"
+msgstr "PID"
+
+msgid "Pauses the application"
+msgstr "Tạm dừng ứng dụng"
+
+msgid "Pauses the process"
+msgstr "Tạm dừng tiến trình"
+
+msgid "Pen"
+msgstr "Bút"
+
+#, python-format
+msgid "Permanently delete \"%s\"?"
+msgstr "Xóa hẳn “%s”?"
+
+#, python-format
+msgid "Permanently delete %d item?"
+msgid_plural "Permanently delete %d items?"
+msgstr[0] "Xóa hẳn %d mục?"
+
+msgid "Personal Digital Assistant"
+msgstr "Thiết bị số cá nhân"
+
+msgid "Personal files"
+msgstr "Tệp cá nhân"
+
+msgid "Phone"
+msgstr "Điện thoại"
+
+msgid "Power"
+msgstr "Nguồn điện"
+
+msgid "Priority"
+msgstr "Độ ưu tiên"
+
+msgid "Process tree"
+msgstr "Cây tiến trình"
+
+msgid "Processes"
+msgstr "Tiến trình"
+
+msgid "Quit"
+msgstr "Thoát"
+
+msgid "Reading"
+msgstr "Đang đọc"
+
+msgid "Receiving"
+msgstr "Đang nhận"
+
+msgid "Remote Control"
+msgstr "Điều khiển từ xa"
+
+msgid "Resident Memory"
+msgstr "Bộ nhớ thường trú"
+
+msgid "Resources"
+msgstr "Tài nguyên"
+
+msgid "Running"
+msgstr "Đang chạy"
+
+msgid "Runtime"
+msgstr "Môi trường chạy"
+
+msgid "Search"
+msgstr "Tìm kiếm"
+
+msgid "Sending"
+msgstr "Đang gửi"
+
+msgid "Share"
+msgstr "Tỷ lệ"
+
+msgid "Shared Memory"
+msgstr "Bộ nhớ dùng chung"
+
+msgid "Show each process under the one that started it"
+msgstr "Xếp mỗi tiến trình dưới tiến trình đã mở nó"
+
+msgid "Show in File Manager"
+msgstr "Mở trong Tệp"
+
+msgid "Size"
+msgstr "Kích thước"
+
+msgid "Sleeping"
+msgstr "Đang ngủ"
+
+msgid "Some files could not be deleted"
+msgstr "Vài tệp không xóa được"
+
+msgid "Speakers"
+msgstr "Loa"
+
+msgid "Started"
+msgstr "Bắt đầu lúc"
+
+msgid "State"
+msgstr "Trạng thái"
+
+msgid "Steam"
+msgstr "Steam"
+
+msgid "Steam games"
+msgstr "Trò chơi Steam"
+
+msgid "Stop Application"
+msgstr "Tạm dừng ứng dụng"
+
+msgid "Stop Process"
+msgstr "Tạm dừng tiến trình"
+
+msgid "Stopped"
+msgstr "Đang tạm dừng"
+
+msgid "Storage"
+msgstr "Dung lượng"
+
+msgid "Swap"
+msgstr "Bộ nhớ tráo đổi"
+
+msgid "System"
+msgstr "Hệ thống"
+
+msgid "System Monitor"
+msgstr "Theo dõi hệ thống"
+
+msgid "System Snapshots"
+msgstr "Bản chụp hệ thống"
+
+msgid "System cache"
+msgstr "Bộ nhớ đệm hệ thống"
+
+msgid "System drive"
+msgstr "Ổ đĩa hệ thống"
+
+msgid "Systemd Unit"
+msgstr "Đơn vị systemd"
+
+msgid "TB"
+msgstr "TB"
+
+msgid "Tablet"
+msgstr "Máy tính bảng"
+
+msgid "Technology"
+msgstr "Công nghệ"
+
+msgid "Temp files"
+msgstr "Tệp tạm"
+
+msgid "Temperature"
+msgstr "Nhiệt độ"
+
+msgid "The process will be asked to quit. It may lose unsaved work."
+msgstr "Tiến trình sẽ được yêu cầu thoát. Việc chưa lưu có thể mất."
+
+msgid "The process will stop immediately. Unsaved work may be lost."
+msgstr "Tiến trình sẽ dừng ngay. Việc chưa lưu có thể mất."
+
+msgid "The selected process has already exited."
+msgstr "Tiến trình bạn chọn đã thoát rồi."
+
+msgid "There is nothing in this folder."
+msgstr "Thư mục này trống."
+
+msgid "There is nothing on this drive."
+msgstr "Ổ đĩa này trống."
+
+#, python-format
+msgid "Today, %s"
+msgstr "Hôm nay, %s"
+
+msgid "Total Read"
+msgstr "Tổng đã đọc"
+
+msgid "Total Received"
+msgstr "Tổng đã nhận"
+
+msgid "Total Sent"
+msgstr "Tổng đã gửi"
+
+msgid "Total Written"
+msgstr "Tổng đã ghi"
+
+msgid "Touchpad"
+msgstr "Bàn di chuột"
+
+msgid "Tracing Stop"
+msgstr "Dừng để theo dõi"
+
+msgid "Trash"
+msgstr "Thùng rác"
+
+msgid "Type"
+msgstr "Loại"
+
+msgid "Unavailable"
+msgstr "Không có"
+
+msgid "Uninterruptible Power Supply"
+msgstr "Bộ lưu điện (UPS)"
+
+msgid "Unknown GPU"
+msgstr "GPU không rõ tên"
+
+msgid "Usage unavailable from driver"
+msgstr "Driver không cho biết mức dùng"
+
+msgid "Use Default"
+msgstr "Dùng mặc định"
+
+msgid "User"
+msgstr "Người dùng"
+
+msgid "V"
+msgstr "V"
+
+msgid "Vendor"
+msgstr "Hãng"
+
+msgid "Very High"
+msgstr "Rất cao"
+
+msgid "Very Low"
+msgstr "Rất thấp"
+
+msgid "Video Decoder"
+msgstr "Giải mã video"
+
+msgid "Video Encoder"
+msgstr "Mã hóa video"
+
+msgid "Video Memory"
+msgstr "Bộ nhớ đồ họa"
+
+msgid "Virtual Memory"
+msgstr "Bộ nhớ ảo"
+
+msgid "Voltage"
+msgstr "Điện áp"
+
+msgid "W"
+msgstr "W"
+
+msgid "Waiting to charge"
+msgstr "Đang chờ sạc"
+
+msgid "Waiting to discharge"
+msgstr "Đang chờ dùng pin"
+
+msgid "Wh"
+msgstr "Wh"
+
+msgid "Writing"
+msgstr "Đang ghi"
+
+#, python-format
+msgid "Yesterday, %s"
+msgstr "Hôm qua, %s"
+
+msgid "Zombie"
+msgstr "Đã thoát, chờ dọn"
+
+msgctxt "battery history"
+msgid "Idle"
+msgstr "Nghỉ"
+
+msgctxt "battery state"
+msgid "Empty"
+msgstr "Hết pin"
+
+msgid "kB"
+msgstr "kB"
+
+msgctxt "process state"
+msgid "Idle"
+msgstr "Nghỉ"
+
+msgid "system;monitor;resources;processes;cpu;memory;task manager;"
+msgstr "system;monitor;resources;processes;cpu;memory;task manager;quản lý tác vụ;bộ nhớ;theo dõi;quan ly tac vu;bo nho;theo doi;"
+
+msgctxt "trash"
+msgid "Empty"
+msgstr "Trống"
+
+#, python-format
+msgid "used of %s"
+msgstr "đã dùng trên %s"
+
+msgid "°C"
+msgstr "°C"

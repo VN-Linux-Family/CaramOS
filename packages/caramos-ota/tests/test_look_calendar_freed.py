@@ -6,6 +6,8 @@ every change of look and crashed (1.6.0 in a virtual machine, 24/12)."""
 
 from __future__ import annotations
 
+import json
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -23,7 +25,7 @@ class CalendarFreedTests(unittest.TestCase):
         self.asked: list[object] = []  # what Cinnamon is asked to do, in order
 
         def cinnamon_eval(js: str) -> None:
-            self.asked.append("init" if "calendar@cinnamon.org" in js and "_upClient.init(null)" in js else js)
+            self.asked.append("init" if "calendar@cinnamon.org" in js and ".init(null)" in js else js)
 
         def run(command: list[str], **_kwargs: object) -> None:
             self.asked.append(tuple(command[2:4]))
@@ -47,6 +49,32 @@ class CalendarFreedTests(unittest.TestCase):
     def test_the_client_is_whole_before_the_applet_loads_again(self) -> None:
         self.apply.dbus("ReloadXlet", "(ss)", ("calendar@cinnamon.org", "APPLET"))
         self.assertEqual(["init", ("ReloadXlet", "calendar@cinnamon.org")], self.asked)
+
+    def test_a_client_is_made_whole_once(self) -> None:
+        """A second init() makes a second connection and loses the first, which still knows the client after it is
+        freed: Cinnamon crashed at the next word from UPower, the charger pulled out (VM, 24/12)."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        with mock.patch.object(self.apply, "cinnamon_eval", self.asked.append):
+            self.apply.calendar_can_go()
+        script = """const times = [];
+class Client {
+    constructor(n) { this.n = n; }
+    init() { times[this.n] = (times[this.n] || 0) + 1; if (this.n === 1) throw new Error('no UPower'); }
+    static new(n) { return new Client(n); }
+}
+const UPowerGlib = {Client};
+class Stock { constructor(n) { this._upClient = new UPowerGlib.Client(n); } }
+class Mended { constructor(n) { this._upClient = UPowerGlib.Client.new(n); } }
+const running = [new Stock(0), new Stock(1), new Mended(2), {}];
+const found = uuid => uuid === 'calendar@cinnamon.org' ? running : [];
+const imports = {ui: {appletManager: {getRunningInstancesForUuid: found}}};
+const js = %s;
+eval(js); eval(js); running.push(new Stock(3)); eval(js);
+console.log(JSON.stringify(times));""" % json.dumps(self.asked[0])
+        with subprocess.Popen([node, "-e", script], stdout=subprocess.PIPE, text=True) as done:  # run() is a mock here
+            self.assertEqual([1, 1, None, 1], json.loads(done.communicate()[0]))
 
     def test_other_settings_and_applets_ask_nothing_more(self) -> None:
         self.apply.gset("org.cinnamon", "panels-height", ["1:48"])

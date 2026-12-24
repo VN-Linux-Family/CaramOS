@@ -1786,12 +1786,17 @@ def cinnamon_eval(js):
 def calendar_can_go():
     """Before Cinnamon puts its calendar applet away: finish the applet's UPowerGlib.Client. The applet makes it with
     `new`, which leaves it without its connection to UPower, and libupower-glib 1.90 reads that when the client is
-    freed: once the Calendar app had been opened, every change of look crashed Cinnamon (CaramOS 1.6.0, VM 24/12)."""
+    freed: once the Calendar app had been opened, every change of look crashed Cinnamon (CaramOS 1.6.0, VM 24/12).
+    Once per client, and never one made whole already (an applet with Client.new()): a second init() makes a second
+    connection and loses the first, which outlives the client, and the next word from UPower (the charger pulled out,
+    the lid) crashed Cinnamon then. An init() that fails is enough too."""
     if not LIVE:
         return
     try:
-        cinnamon_eval(f"imports.ui.appletManager.getRunningInstancesForUuid({json.dumps(CAL[0])})"
-                      ".forEach(a => { try { a._upClient.init(null); } catch (e) {} }); 1")
+        cinnamon_eval(f"imports.ui.appletManager.getRunningInstancesForUuid({json.dumps(CAL[0])}).forEach(a => {{"
+                      " let c = a._upClient; if (!c || c._caramosWhole) return; c._caramosWhole = true;"
+                      " if (!String(a.constructor).includes('new UPowerGlib.Client(')) return;"
+                      " try { c.init(null); } catch (e) {} }); 1")
     except Exception as e:  # no Cinnamon, or it is starting again: the change goes on as before
         trace(f"calendar_can_go: {e}")
 

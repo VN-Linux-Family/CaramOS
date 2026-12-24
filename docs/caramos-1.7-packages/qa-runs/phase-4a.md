@@ -228,3 +228,10 @@ Các dòng ghi N = 14 là của máy cài từ ISO của N = 14, commit `e461330
 | RUN-09 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
 | RUN-15 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | RUN-15 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| PKG-05 | CI | 14 | đạt | [lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057638622) |
+| PKG-06 | CI | 14 | đạt | [luật gói](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057640080), [cài thử](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276230/job/159047266819) |
+| PKG-07 | CI | 14 | đạt | [luật gói](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057640080), [caramos-artwork](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51376068215) |
+| PKG-11 | CI | 14 | đạt | [lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057640080) |
+| PKG-13 | CI | 14 | đạt | [lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057639276) |
+| PKG-14 | CI | 14 | đạt | [lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057686925) |
+| CIN-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |

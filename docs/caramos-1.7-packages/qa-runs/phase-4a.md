@@ -423,5 +423,15 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-CONV-14 | Mint 22.3 Cinnamon đã chỉnh, bộ chuyển của `5c1317d6`, gói của PPA thử | 14 | đạt | [chi tiết](runs/4a-10b6.md#lần-chuyển-bằng-bộ-chuyển-của-nhánh-phát-hành) |
 | TC-CONV-21, tệp bị khóa | Mint 22.3 Cinnamon đã chỉnh, bộ chuyển của `5c1317d6`, gói của PPA thử | 14 | đạt | [chi tiết](runs/4a-10b6.md#lần-chuyển-bằng-bộ-chuyển-của-nhánh-phát-hành) |
 | APP-03 | máy cài từ ISO, Xfce, gói dựng từ `46ea3d33` | 14, cài đè nội dung cuối | đạt | [chi tiết](runs/4a-xfce-final.md#app-03); chỗ chưa xem ghi ở cuối trang đó. Ở N = 13: [đạt](runs/4a-10b2-iso.md#app) |
+| LAB-01 | máy cài từ ISO, Cinnamon | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
+| LAB-01 | máy cài từ ISO, Xfce | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
+| TC-OTA-03 | (QA-C-152, QA-X-152: từ 1.5.2) | | chưa chạy | [runs/10b-1](runs/10b-1/README.md#còn-mở): phòng thử không thấy ISO 1.5.2 (nằm ở `~/caramos17/iso/old` trên máy mạnh, ngoài thư mục của phòng thử) và không có đĩa gốc 1.5.2; cần controller chép ISO vào `$CARAMCONV_DIR/iso` |
+| TC-REP-03 | qa-b1-c | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#rep-03): nội dung gửi tới trang giả (id, version, edition, setting, role, org) đúng các trường `stats.conf` kể ra, `STATS=no` giữ. Chưa thấy các mã chờ mới: cần một caramos-ota mới hơn N chờ ở 5% (~test14 chưa có trên PPA thử) |
+| TC-PERF-02 | (QA-X-2G) | | chuyển cho 10b-4 | [runs/10b-1](runs/10b-1/README.md): ghi chú controller 10:08 chuyển case này cho job 10b-4. Số một lần đo trên máy Xfce 4 GB của 10b-1: RAM 692 → 703-707 MiB sau N, phần lớn từ xfce4-caramos-plugin 2.21.0 (702-704 sau bước a) |
+| REG-02 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): mở, kiểm xong, "CaramOS đã được cập nhật"; thông báo bản mới chưa thấy |
+| REG-03 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): bảng ở khay mở (âm lượng, mạng, lịch); chưa mở từng trang |
+| REG-05 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): CopyQ chạy; ảnh sau Super+V không thấy cửa sổ lịch sử, ở 1.6.0.1 cũng vậy |
+| REG-10 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): bộ công cụ phòng thử tắt khóa; đã trả về mặc định, đang đo |
+| REG-13 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): tài khoản mới: ảnh đã chụp trên máy lên từ 1.5.4, đang xem |
 
 Không áp dụng cho loại máy đó: REG-16 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-17 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-03 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N); REG-07 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N).

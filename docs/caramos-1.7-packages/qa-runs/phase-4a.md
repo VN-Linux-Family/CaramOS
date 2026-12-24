@@ -144,7 +144,7 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-01 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | REG-01 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | REG-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [thông báo bản mới](runs/4a-10b7.md#reg-02), [mở và kiểm tra](runs/4a-10b2-iso.md#reg) |
-| REG-02 | máy cài từ ISO, Xfce | 14 | đạt | [thông báo bản mới](runs/4a-10b7.md#reg-02), [mở và kiểm tra](runs/4a-10b2-iso.md#reg) |
+| REG-02 | máy cài từ ISO, Xfce | 14 | đạt | [thông báo bản mới](runs/4a-10b7.md#reg-02), [chỗ chưa xem](runs/4a-10b7.md#lỗi-nhỏ-và-chỗ-chưa-xem-để-sau-170-anh-đồng-ý-2412), [mở và kiểm tra](runs/4a-10b2-iso.md#reg) |
 | REG-04 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | REG-04 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | REG-08 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |

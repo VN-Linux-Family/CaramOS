@@ -18,8 +18,8 @@ xfce4-caramos-plugin (2.23.0) noble; urgency=medium
     notification instead of nothing.
   * Launcher: the first click in a menu opened with the Windows key starts
     the app also when the mouse has not moved. The button had seen no
-    pointer come in and took the release for one outside it. The same in
-    Windows 11 Start and Launchpad.
+    pointer come in and took the release for one outside it. The same for
+    the groups and the power button, and in Windows 11 Start and Launchpad.
   * Windows 11 Start and Launchpad: a right click on an app (or the Menu
     key) offers "Add to the desktop" and "Uninstall", as the CaramOS menu
     does since 2.22.0 and the old menu did. The menu stays open after the

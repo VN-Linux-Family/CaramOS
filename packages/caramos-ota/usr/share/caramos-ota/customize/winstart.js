@@ -316,8 +316,9 @@ var WinStart = class WinStart {
         const above = [this.body.get_n_children(), this.rows.length, this._fit.length];
         this.body.add(this._header(tr('Đề xuất', 'Recommended'), tr('Thêm', 'More'), () => this._more()), {x_fill: true});
         const recent = recentFiles(RECS);
+        let rec = null;
         if (recent.length) {
-            const rec = new St.BoxLayout({style_class: 'caramos-ws-recs', vertical: true});
+            rec = new St.BoxLayout({style_class: 'caramos-ws-recs', vertical: true});
             for (let r = 0; r * 2 < recent.length; r++) {
                 const row = new St.BoxLayout({});
                 recent.slice(r * 2, r * 2 + 2).forEach(info => row.add(this._recItem(info, px(WIDTH - 2 * PAD) / 2)));
@@ -329,9 +330,11 @@ var WinStart = class WinStart {
                 'Files you open will show up here.')}),
                           {x_fill: false, x_align: St.Align.START});
         }
-        // A low screen (1920 x 1080 at 200 %): without this part, or the foot with the power button would lie on the
-        // taskbar.
-        if (this.body.get_preferred_height(px(WIDTH))[1] > this._room()) {
+        // A low screen: fewer files (2560 x 1440 at 200 % has room for four), and none of this part where not even two
+        // fit (1920 x 1080 at 200 %), or the foot with the power button would lie on the taskbar.
+        const tooTall = () => this.body.get_preferred_height(px(WIDTH))[1] > this._room();
+        while (rec && rec.get_n_children() > 1 && tooTall()) rec.get_last_child().destroy();
+        if (tooTall()) {
             this.body.get_children().slice(above[0]).forEach(child => child.destroy());
             this.rows.length = above[1];
             this._fit.length = above[2];

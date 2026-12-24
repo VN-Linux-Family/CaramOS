@@ -810,6 +810,7 @@ sidebar_add (LnWindow *w, const char *name, const char *icon, int group)
       GtkWidget *box = styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10), "caramos-ln-group-box");
 
       button = styled (gtk_button_new (), "caramos-ln-group");
+      ln_button_first_click (button);
       label = gtk_label_new (name);
       gtk_box_pack_start (GTK_BOX (box), group_icon_new (icon), FALSE, FALSE, 0);
       gtk_box_pack_start (GTK_BOX (box), label, TRUE, TRUE, 0);
@@ -818,6 +819,7 @@ sidebar_add (LnWindow *w, const char *name, const char *icon, int group)
   else
     {
       button = styled (gtk_button_new_with_label (name), "caramos-ln-group");
+      ln_button_first_click (button);
       label = gtk_bin_get_child (GTK_BIN (button));
     }
   gtk_widget_set_can_focus (button, FALSE);
@@ -2436,6 +2438,7 @@ ln_window_new (void)
   gtk_box_pack_start (GTK_BOX (field), overlay, TRUE, TRUE, 0);
   gtk_box_pack_start (GTK_BOX (top), field, TRUE, TRUE, 0);
   w->power_button = styled (gtk_button_new (), "caramos-ln-power-corner");
+  ln_button_first_click (w->power_button);
   image = gtk_image_new_from_icon_name ("system-shutdown-symbolic", GTK_ICON_SIZE_MENU);
   gtk_image_set_pixel_size (GTK_IMAGE (image), 16);
   gtk_container_add (GTK_CONTAINER (w->power_button), image);

@@ -10,8 +10,9 @@
  * CaramOS Looks' "Start kiểu Windows 11" as Cinnamon draws it (caramos-looks look/winstart.js): 640 px wide in the
  * middle of the screen, above the bar. A search box across the top; "Pinned" (6 columns, pin-rows rows) with "All >"
  * and "Recommended" (recent files, 2 columns, recommended of them) with "More >"; the user and the power button along
- * the bottom, each opening a small menu, as a right click on an app does ("Add to the desktop", "Uninstall"). "All" lists every app in the menu's groups, "More" more recent files, and
- * typing searches apps, the App Center, settings and files (the recent ones, then the home folder's: ln-files.h).
+ * the bottom, each opening a small menu, as a right click on an app does ("Add to the desktop", "Uninstall"). "All"
+ * lists every app in the menu's groups, "More" more recent files, and typing searches apps, the App Center, settings
+ * and files (the recent ones, then the home folder's: ln-files.h).
  *
  * Its colours and sizes are CaramOS Looks' (start-menu/win11 xfce.css, in the theme): the plugin's own rules
  * (winstart.css) sit at the fallback priority, under the theme.
@@ -37,7 +38,7 @@ G_BEGIN_DECLS
 #define LN_WS_SEARCH_APPS 10
 #define LN_WS_SEARCH_OTHER 6
 #define LN_WS_MORE 40    /* recent files under "More" */
-/* The room round the menu for its shadow (box-shadow 0 8px 32px), with a compositor only. */
+/* The room round the menu for its shadow (0 8px 32px in CSS, 16px in GTK 3), with a compositor only. */
 #define LN_WS_SHADOW_X 32
 #define LN_WS_SHADOW_TOP 24
 #define LN_WS_SHADOW_BOTTOM 40

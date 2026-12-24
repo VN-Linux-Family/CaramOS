@@ -725,6 +725,37 @@ test_flyouts (Fixture *f, gconstpointer data)
   g_assert_cmpstr (f->command, ==, "xflock4");
 }
 
+/* The menu's shadow is gone where its window ends (24/12/2026: a faint straight edge 32 px from the menu). GTK 3 blurs
+ * twice as wide as CSS and Cinnamon for the same number, so the numbers here are half of Cinnamon's. */
+static void
+test_shadow (Fixture *f, gconstpointer data)
+{
+  GtkWidget *card = ln_winstart_get_card (f->ws);
+
+  open_it (f);
+  for (int dark = 0; dark < 2; dark++)
+    {
+      cairo_surface_t *surface = cairo_image_surface_create (CAIRO_FORMAT_ARGB32, 400, 400);
+      cairo_t *cr = cairo_create (surface);
+      const guint32 *pixels;
+      int stride = cairo_image_surface_get_stride (surface) / 4;
+
+      ln_winstart_set_look (f->ws, dark, FALSE);
+      gtk_render_background (gtk_widget_get_style_context (card), cr, 100, 100, 200, 200);
+      cairo_surface_flush (surface);
+      pixels = (const guint32 *) (gpointer) cairo_image_surface_get_data (surface);
+#define ALPHA(x, y) (pixels[(y) * stride + (x)] >> 24)
+      g_assert_cmpuint (ALPHA (98, 200), >, 8); /* there is one */
+      g_assert_cmpuint (ALPHA (100 - LN_WS_SHADOW_X, 200), <=, 2);
+      g_assert_cmpuint (ALPHA (299 + LN_WS_SHADOW_X, 200), <=, 2);
+      g_assert_cmpuint (ALPHA (200, 100 - LN_WS_SHADOW_TOP), <=, 2);
+      g_assert_cmpuint (ALPHA (200, 299 + LN_WS_SHADOW_BOTTOM), <=, 2);
+#undef ALPHA
+      cairo_destroy (cr);
+      cairo_surface_destroy (surface);
+    }
+}
+
 /* A right click (or the Menu key) on an app (a teacher, 24/12/2026: how to get an app onto the desktop here): its icon on
  * the desktop, offered once, and Mint's program to uninstall it. The Start stays open but for the latter; a press
  * beside the menu, Esc and a scrolled list only close the menu. */
@@ -858,6 +889,7 @@ main (int argc, char **argv)
       ADD ("keys", test_keys);
       ADD ("recommended", test_recommended);
       ADD ("flyouts", test_flyouts);
+      ADD ("shadow", test_shadow);
       ADD ("app-menu", test_app_menu);
       ADD ("commit", test_commit);
     }

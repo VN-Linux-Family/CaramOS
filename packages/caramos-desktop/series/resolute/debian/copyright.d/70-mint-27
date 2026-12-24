@@ -1,4 +1,5 @@
 Files: series/resolute/patches/hidden-password-fcitx/*
+       series/resolute/patches/driver-notice/*
 Copyright: 1989-1991 Free Software Foundation, Inc.
            1997-2000 The Free Software Foundation
            1999-2001 Eazel, Inc.

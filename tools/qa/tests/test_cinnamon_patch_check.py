@@ -621,7 +621,7 @@ class WholeRunTest(unittest.TestCase):
         shutil.copytree(DESKTOP / "series", self.temp / "series", symlinks=True)
         status, lines = self.run_main(patches)
         self.assertEqual(status, 0, lines)
-        self.assertRegex(lines[-1], "^10 patched files apply to ")
+        self.assertRegex(lines[-1], "^11 patched files apply to ")
         shutil.rmtree(patches / "taskbar-room/6.8")
         shutil.copytree(DESKTOP / "patches/taskbar-room/6.8", self.temp / "series/resolute/patches/taskbar-room/6.8")
         _fits_and_breaks(patches)

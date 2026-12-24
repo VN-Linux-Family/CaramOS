@@ -11,6 +11,7 @@ lunar	6.6	/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js	\bnew (\w*
 hidden-password	6.6	/usr/share/cinnamon/js/ui/main.js	\bnew (\w+\.\w*InputMethod)\(	InputMethod.InputMethod
 hidden-password	6.8	/usr/share/cinnamon/js/ui/main.js	\bnew (\w+\.\w*InputMethod)\(	FcitxInputMethod.FcitxInputMethod InputMethod.InputMethod
 hidden-password-fcitx	6.8	/usr/share/cinnamon/js/ui/main.js	\bnew (\w+\.\w*InputMethod)\(	FcitxInputMethod.FcitxInputMethod InputMethod.InputMethod
+driver-notice	6.8	/usr/share/cinnamon/js/ui/main.js	^\s*(\w*SoftwareRendering)\(\);  // CaramOS: Mint calls notifyCinnamon2d\(\) here	caramosTellSoftwareRendering
 tray-order	6.6	/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js	\b(\w+)\.insert_child_at_index\(button, caramosIndex\)	button_box
 tray-order	6.6	/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js	'status-icon-added', this\.(\w+), this\)	_onTrayIconAdded
 taskbar-room	6.6	/usr/share/cinnamon/js/ui/panel.js	^\s*_calcBoxSizes: function\(allocWidth, allocHeight, (\w+)\)	vertical

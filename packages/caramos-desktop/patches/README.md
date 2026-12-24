@@ -22,7 +22,7 @@ them and this file together.
 
 | Package | Patches | Licence of its lines |
 | --- | --- | --- |
-| `cinnamon-common` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room` | GPL-2+ |
+| `cinnamon-common` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room`; for Mint 27 alone `hidden-password-fcitx`, `driver-notice` | GPL-2+ |
 | `nemo-data` (source `nemo`) | `nemo-menu-spaces` | GPL-2+ |
 | `mintreport` | `mintreport-look` | GPL-3+ |
 | `mint-artwork` | none, only `linuxmint.xml` in the test data | GPL-3+ |

@@ -81,7 +81,7 @@ class MintFilesTest(unittest.TestCase):
 
 class PatchFilesTest(unittest.TestCase):
     def test_each_patch_gives_the_known_result(self) -> None:
-        self.assertEqual((len(PATCHED), len(PATCHED_27)), (10, 13))
+        self.assertEqual((len(PATCHED), len(PATCHED_27)), (10, 14))
         for item in (*PATCHED, *PATCHED_27):
             with self.subTest(patch=item.patch, path=item.path, version=item.version):
                 self.assertEqual(sha256(patched(item)), item.patched_sha256)

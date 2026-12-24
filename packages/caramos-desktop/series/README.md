@@ -29,6 +29,7 @@ is missing, for these files:
 - a file here at the path of one outside: `<path>TAB<checksum>`;
 - a patch here with a name or version of its own, and a patch in `patches/<name>/` for a newer version than another one
   there: `<path>TAB<path of the one it stands for>TAB<checksum>`.
+  When 1.x leaves that file as Mint has it, the other one is Mint's own in `tests/data/mint-22.3/` (`driver-notice`).
 
 The test knows nothing of two kinds. The rows of `data/own-files.tsv` are added to those outside. The copies of Mint's own
 files (`usr/share/caramos/originals/27*`) are compared with Mint's packages by `tools/qa/original_copies_check.py`.

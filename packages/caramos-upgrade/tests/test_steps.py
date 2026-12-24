@@ -4,6 +4,7 @@ afterwards. One computer is upgraded for all tests; each test has a copy of it."
 from __future__ import annotations
 
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -158,6 +159,15 @@ class StepsTests(unittest.TestCase):
     def test_no_kernel(self) -> None:
         self.assertEqual(steps.new_kernel(self.machine.root), "")
         self.assertEqual(steps.boot(self.machine.root).code, "initrd")
+
+    def test_the_newest_kernel_of_all_lists(self) -> None:
+        def answer(command, **_):
+            self.assertIn("linux-image-generic*", command)
+            return subprocess.CompletedProcess(command, 0, "linux-image-7.0.0-56-generic, linux-firmware\n\n"
+                                               "linux-image-7.10.0-3-generic, linux-firmware\nlinux-image-7.3.0-23-generic\n")
+
+        with mock.patch.object(steps.subprocess, "run", answer):
+            self.assertEqual(steps.new_kernel(self.machine.root), "7.10.0-3-generic")
 
     def test_sources(self) -> None:
         folder = self.machine.root / "etc/apt/sources.list.d"

@@ -167,12 +167,12 @@ def boot(root: Path) -> Outcome:
 
 
 def new_kernel(root: Path) -> str:
-    """The kernel of the new release, such as 7.0.0-56-generic, from what its package asks for: a computer that gets the
-    newer kernels can have had the very same one before."""
-    shown = subprocess.run(["dpkg-query", f"--admindir={root / 'var/lib/dpkg'}", "--show", "--showformat=${Depends}",
-                            "linux-image-generic"], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
-    match = KERNEL.search(shown.stdout)
-    return match[1] if match else ""
+    """The kernel that the computer starts next, such as 7.0.0-56-generic, from what its package asks for: a computer that
+    gets the newer kernels can have had the very same one before. Ubuntu has several lists of kernels, Mint asks for the
+    first and a computer of 1.x has another: GRUB starts the newest of all."""
+    shown = subprocess.run(["dpkg-query", f"--admindir={root / 'var/lib/dpkg'}", "--show", "--showformat=${Depends}\\n",
+                            "linux-image-generic*"], stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False)
+    return max(KERNEL.findall(shown.stdout), key=lambda release: [int(part) for part in re.findall(r"\d+", release)], default="")
 
 
 def _in(root: Path) -> list[str]:

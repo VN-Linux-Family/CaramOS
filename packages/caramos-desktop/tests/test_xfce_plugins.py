@@ -430,7 +430,9 @@ class LaterVersionTests(XfceCase):
         for path in (WHISKER, GOA):
             self.assertEqual(self.content(root, path), CONTENTS[path], path)
             self.assertMissing(root, f"{path}.distrib")
-        self.assertEqual(root.diversions(), {path: OURS[path] for path in (DOCKLIKE, TRAY)})
+        # On resolute the package diverts more files than these (the terminal's entry, the autostart of xfce-polkit).
+        mine = {path: by for path, by in root.diversions().items() if path in PATHS}
+        self.assertEqual(mine, {path: OURS[path] for path in (DOCKLIKE, TRAY)})
         self.assertEqual(self.recorded(root), [line for line in lines if WHISKER not in line])
         self.install(root)  # the downgrade
         self.assertInside(root)

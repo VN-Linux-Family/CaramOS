@@ -6,6 +6,8 @@ xfce4-settings (4.20.1-1ubuntu2+caramos1) resolute; urgency=medium
     3. The countdown after "Apply" puts the old setup back on a computer that
     had never saved a profile "Default".
     (debian/patches/caramos-display-scale.patch)
+  * debian/copyright names the LGPL of scrollarea.c "LGPL-2.0+", the name
+    CaramOS's copyright check knows; the licence is the same.
   * Everything else is as in Ubuntu's 4.20.1-1ubuntu2.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 23:00:00 +0700

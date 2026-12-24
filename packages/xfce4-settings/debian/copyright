@@ -81,7 +81,7 @@ License: GPL-2+
 Files: dialogs/display-settings/scrollarea.c
  dialogs/display-settings/scrollarea.h
 Copyright: 2006-2008, Soren Sandmann <sandmann@daimi.au.dk>
-License: LGPL-2+
+License: LGPL-2.0+
 
 Files: xfce4-settings-editor/main.c
 Copyright: 2008, Stephan Arts <stephan@xfce.org>
@@ -137,6 +137,6 @@ License: GPL-2+
  On Debian systems, the complete text of the GNU General Public License
  (version 2 or later) can be found in the file `/usr/share/common-licenses/GPL-2'.
 
-License: LGPL-2+
+License: LGPL-2.0+
  The complete text of the GNU Lesser General Public License (version 2
  or later) can be found in the file `/usr/share/common-licenses/LGPL-2'.

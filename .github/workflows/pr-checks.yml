@@ -16,9 +16,9 @@ name: PR checks
 # (tools/build/README.md), never the committed changelog.
 on:
   pull_request:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
   push:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths-ignore:
       - '**.md'
   workflow_dispatch:

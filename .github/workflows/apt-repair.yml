@@ -8,7 +8,7 @@ name: apt repair
 
 on:
   pull_request:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths:
       - .github/workflows/apt-repair.yml
       - packages/caramos-desktop/Makefile   # make test-debs
@@ -44,7 +44,7 @@ on:
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/unfinished.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/handover_step.py
   push:
-    branches: [main, caramos-1.7-packages]
+    branches: [main, caramos-1.7-packages, "caramos-2.0*"]
     paths:
       - .github/workflows/apt-repair.yml
       - packages/caramos-desktop/Makefile

@@ -671,6 +671,9 @@ class MakeTests(unittest.TestCase):
         missing = [tool for tool in ("make", "dpkg-parsechangelog") if not shutil.which(tool)]
         if missing:
             self.skipTest(f"not installed: {', '.join(missing)}")
+        rollout_row = ROOT.parents[1] / "tools/release/rollout_row.py"
+        if not rollout_row.is_file():
+            self.skipTest("the source package has no tools/release")
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
@@ -684,7 +687,7 @@ class MakeTests(unittest.TestCase):
             shutil.copy(ROOT / name, self.ota / name)
         (self.root / "tools/release").mkdir(parents=True)
         (self.root / "tools/unconfirmed_copyright.py").write_text("", encoding="utf-8")  # no picture stops
-        shutil.copy(ROOT.parents[1] / "tools/release/rollout_row.py", self.root / "tools/release/rollout_row.py")
+        shutil.copy(rollout_row, self.root / "tools/release/rollout_row.py")
         self.step = self.ota / ("usr/lib/python3/dist-packages/caramos_ota_update/migrations/"
                                 "20270105100000_hand_over_to_packages/migration.py")
         self.step.parent.mkdir(parents=True)

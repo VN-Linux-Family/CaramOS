@@ -1064,9 +1064,11 @@ def build_checking_page(on_close):
     """Build the page shown while the Update Center checks for new versions, a few seconds to a minute."""
 
     Gtk, Adw, _glib = import_gtk()
-    return _status_page(Gtk, Adw, "", _("Checking for updates…"),
-                        _("The Update Center is asking the CaramOS update server for new versions."),
-                        [_button(Gtk, _("Close"), on_close, pill=True)])
+    return _status_page(Gtk, Adw, "", _("Checking for updates…"), "\n".join((
+        _("The Update Center is asking the CaramOS update server for new versions."),
+        _("This usually takes a few seconds. If the Update Center itself has a new version, that is installed first, "
+          "which takes about a minute."),
+    )), [_button(Gtk, _("Close"), on_close, pill=True)])
 
 
 def build_still_installing_page(on_close):

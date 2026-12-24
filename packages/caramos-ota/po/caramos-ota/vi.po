@@ -591,6 +591,14 @@ msgstr ""
 "Trung tâm cập nhật đang hỏi máy chủ cập nhật của CaramOS xem có phiên bản "
 "mới không."
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1070
+msgid ""
+"This usually takes a few seconds. If the Update Center itself has a new "
+"version, that is installed first, which takes about a minute."
+msgstr ""
+"Thường chỉ mất vài giây. Nếu chính Trung tâm cập nhật có bản mới thì máy cài "
+"bản đó trước, mất khoảng một phút."
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1019
 msgid "CaramOS is up to date"
 msgstr "CaramOS đã được cập nhật"

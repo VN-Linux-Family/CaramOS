@@ -552,6 +552,12 @@ msgstr ""
 msgid "The Update Center is asking the CaramOS update server for new versions."
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1070
+msgid ""
+"This usually takes a few seconds. If the Update Center itself has a new "
+"version, that is installed first, which takes about a minute."
+msgstr ""
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1019
 msgid "CaramOS is up to date"
 msgstr ""

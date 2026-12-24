@@ -1,4 +1,4 @@
-xfce4-caramos-plugin (2.22.1) noble; urgency=medium
+xfce4-caramos-plugin (2.22.1) UNRELEASED; urgency=medium
 
   * One source for CaramOS 1.x and for CaramOS 2.x on Linux
     Mint 27 (Xfce 4.20). On CaramOS 1.x nothing changes.

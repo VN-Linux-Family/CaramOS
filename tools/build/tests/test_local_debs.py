@@ -422,7 +422,10 @@ class LocalDebsTests(unittest.TestCase):
         self.xfce_debs()  # noble's
         mint_27 = {"MINT_VERSION": "27"}
         for name in ("xfce4-caramos-plugin", "caramos-gtk-trim", "xfce4-docklike-plugin", "xfdesktop4"):
-            self.write(f"{name}/Makefile", f"print-version:\n\t@echo '{name} 9.0+26.04.1 '$(SERIES)\n")
+            self.write(f"{name}/Makefile", "include ../series.mk\n"
+                                           f"print-version:\n\t@echo '{name} 9.0+26.04.1'\n")
+        self.write("series.mk", "")
+        self.write("xfce4-panel/Makefile", "print-version:\n\t@false\n")  # without series.mk: Mint 22.3's alone
         self.assertIn("make -C packages/xfce4-caramos-plugin deb SERIES=resolute",
                       self.refused("xfce", str(self.out), **mint_27))
         for name in ("xfce4-caramos-plugin", "caramos-gtk-trim"):

@@ -283,7 +283,7 @@ class BranchWorkflowsTests(unittest.TestCase):
         """The small YAML reader above finds what the three tests need, on files whose triggers are known."""
 
         pr_checks = triggers(WORKFLOWS / "pr-checks.yml")
-        self.assertEqual(["main", BRANCH], pr_checks["push"]["branches"])
+        self.assertEqual(["main", BRANCH, "caramos-2.0*"], pr_checks["push"]["branches"])
         self.assertEqual(["**.md"], pr_checks["push"]["paths-ignore"])
         self.assertIn("workflow_dispatch", pr_checks)
         build = triggers(WORKFLOWS / "build.yml")

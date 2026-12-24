@@ -455,9 +455,12 @@ class BrokenBarTests(BesideCase):
         ran, engine = self.tmp / "ran", self.tmp / "engine.py"
         engine.write_text(f"import sys; open({str(ran)!r}, 'a').write(sys.argv[1])", encoding="utf-8")
         folders = [self.tmp / "1x", self.tmp / "package"]
+        # The mark of an update is this test's own too: one that a test before it left on the computer (as root) made
+        # the first login refresh.
         for real, copy in ((f"/etc/xdg/caramos-xfce/{CHANNELS}/xfce4-panel.xml", folders[0]),
                            (f"/usr/share/caramos/xfce/{CHANNELS}/xfce4-panel.xml", folders[1]),
-                           ("/usr/share/caramos-ota/customize/engine.py", engine)):
+                           ("/usr/share/caramos-ota/customize/engine.py", engine),
+                           ("/var/lib/caramos-ota/look-sources-changed", self.tmp / "look-sources-changed")):
             self.assertEqual(1, hook.count(real), real)
             hook = hook.replace(real, str(copy))
         script = self.tmp / "hook"

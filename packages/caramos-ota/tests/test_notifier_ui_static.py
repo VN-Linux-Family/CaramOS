@@ -103,6 +103,29 @@ class UpdatePageTextTests(unittest.TestCase):
         self.assertEqual("You are using the latest version.\nThe computer checks for new versions every day.",
                          ui.no_update_text({"current_version": "Unknown"}))
 
+    def test_the_check_page_says_how_long_it_takes_in_both_languages(self) -> None:
+        """A few seconds, and about a minute when the Update Center itself updates first (1.7.0.1)."""
+
+        from unittest import mock
+
+        said = []
+        with mock.patch.object(ui, "import_gtk", return_value=(None, None, None)), \
+                mock.patch.object(ui, "_button", return_value=None), \
+                mock.patch.object(ui, "_status_page", side_effect=lambda *args, **_k: said.append(args[3:5])):
+            ui.build_checking_page(lambda: None)
+        (title, text), = said
+        self.assertEqual("Checking for updates…", title)
+        lines = text.split("\n")
+        self.assertEqual(2, len(lines))
+        self.assertIn("a few seconds", lines[1])
+        self.assertIn("If the Update Center itself has a new version, that is installed first, which takes about a "
+                      "minute.", lines[1])
+        catalog = (ROOT / "po/caramos-ota/vi.po").read_text(encoding="utf-8")
+        entries = {re.sub(r'"\n"', "", match.group(1)): re.sub(r'"\n"', "", match.group(2))
+                   for match in re.finditer(r'msgid ((?:"[^\n]*"\n)+)msgstr ((?:"[^\n]*"\n)+)', catalog)}
+        vietnamese = {msgid.strip().strip('"'): msgstr.strip().strip('"') for msgid, msgstr in entries.items()}
+        self.assertIn("mất khoảng một phút", vietnamese.get(lines[1], ""))
+
     def test_no_technical_words_outside_details(self) -> None:
         # DESIGN.md: migration, systemd, timer, the stable channel, severity, package, PPA only under "Details".
         details_only = {"The pkexec command was not found."}

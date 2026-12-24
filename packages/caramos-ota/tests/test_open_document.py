@@ -165,7 +165,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual([], left)
 
     def test_archive_and_file_managers_do_not_count(self) -> None:
-        apps = [App("org.gnome.FileRoller.desktop"), App("nemo.desktop"), App(opener.DESKTOP_ID)]
+        apps = [App("org.gnome.FileRoller.desktop"), App("org.x.unfold.desktop"), App("nemo.desktop"), App(opener.DESKTOP_ID)]
         launches, left = opener.plan([("a.docx", "application/msword")], lambda _type: apps)
         self.assertEqual([], launches)
         self.assertEqual([("a.docx", "application/msword")], left)

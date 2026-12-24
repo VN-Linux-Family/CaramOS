@@ -54,7 +54,8 @@ const SLEEP_ICON = GLib.build_filenamev([GLib.get_home_dir(), '.local/share/cara
 const PINS = [
     'firefox.desktop', 'nemo.desktop', 'caramos-app-center.desktop', 'cinnamon-settings.desktop',
     'xviewer.desktop', 'io.github.celluloid_player.Celluloid.desktop',
-    'org.x.editor.desktop', 'org.gnome.Calculator.desktop', 'org.gnome.Calendar.desktop', 'sticky.desktop',
+    'org.x.editor.desktop', 'org.gnome.Calculator.desktop', 'org.gnome.Calendar.desktop',
+    'org.x.clockenstein.Calendar.desktop', 'sticky.desktop',
     'org.gnome.Screenshot.desktop', 'cinnamon-screenshot.desktop', 'org.gnome.Terminal.desktop', 'org.x.velocitty.desktop',
     'caramos-windows-transfer.desktop', 'caramos-update-center.desktop', 'org.x.Warpinator.desktop',
     'simple-scan.desktop', 'xreader.desktop', 'caramos-help.desktop',

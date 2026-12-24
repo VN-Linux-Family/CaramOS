@@ -470,7 +470,7 @@ def prepare(source: Path, folder: Path, name: str = "", on_progress: Callable[[f
 
 
 def screenshot_tool(which: Callable[[str], str | None] = shutil.which) -> str:
-    for tool in ("flameshot", "gnome-screenshot"):
+    for tool in ("flameshot", "gnome-screenshot", "cinnamon-screenshot"):  # the last one: Linux Mint 27
         if which(tool):
             return tool
     return ""
@@ -492,8 +492,8 @@ def take_screenshot(target: Path, tool: str | None = None,
                 return False
             target.write_bytes(result.stdout)
             return True
-        if tool == "gnome-screenshot":
-            run(["gnome-screenshot", "--area", "--file", str(target)], stdin=subprocess.DEVNULL,
+        if tool in ("gnome-screenshot", "cinnamon-screenshot"):
+            run([tool, "--area", "--file", str(target)], stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900, check=False)
             return target.is_file() and target.stat().st_size > 0
     except (OSError, subprocess.TimeoutExpired):

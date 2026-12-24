@@ -1,0 +1,9 @@
+# What CaramOS 1.7 has from Linux Mint 22.3 and Mint 27 no longer brings (tools/build/dropped-packages.tsv has the rest):
+# the disk usage window, the picture of one's account, the accounts that Files needs for OneDrive and Nextcloud, and the
+# icons that CaramOS Looks offers.
+baobab
+mugshot
+gnome-online-accounts-gtk
+papirus-icon-theme
+yaru-theme-icon
+humanity-icon-theme

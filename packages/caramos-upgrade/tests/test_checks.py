@@ -518,6 +518,17 @@ class PackageTests(CheckCase):
         result = self.examine()
         self.assertEqual((result.problems, result.simulation.removals), ([], (name,)))
 
+    def test_what_mint_takes_away_and_ours_brings(self) -> None:
+        """CaramOS 2 recommends programs that Mint's own upgrade takes away (baobab): those stay."""
+        self.machine.installed("baobab")
+        self.machine.installed("gnome-calendar")
+        for name in ("baobab", "gnome-calendar"):
+            self.machine.new[UBUNTU].add(name, "2")
+        self.machine.new[PPA].add("caramos-desktop-cinnamon", "2.0.1", recommends="flameshot, baobab (>= 1) | other",
+                                  depends="mint-meta-cinnamon (>= 27), caramos-settings-cinnamon, fcitx5-lotus")
+        result = self.examine()
+        self.assertEqual((result.problems, result.simulation.removals), ([], ("gnome-calendar",)))
+
     def test_ours_and_mint_s_have_to_stay(self) -> None:
         self.machine.installed("caramos-ky-so")
         self.machine.installed("nemo")

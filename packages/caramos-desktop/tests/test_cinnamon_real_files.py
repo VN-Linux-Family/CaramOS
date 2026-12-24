@@ -260,7 +260,9 @@ class CinnamonCase(unittest.TestCase):
             self.assertEqual(root.status(package), "ii", package)
 
     def install(self, root: FakeRoot, *packages: Path) -> str:
-        return root.install(*UNATTENDED, *packages).stdout
+        """What it printed, but for the line about the patch that waits for Cinnamon 6.8 (WAITING): Mint 22.3 has that file."""
+        output = root.install(*UNATTENDED, *packages).stdout
+        return output.replace("patch: skipped driver-notice, using upstream\n", "") if WAITING else output
 
     def lines(self, output: str) -> list[str]:
         return [line for line in output.splitlines() if line.startswith("patch: ")]

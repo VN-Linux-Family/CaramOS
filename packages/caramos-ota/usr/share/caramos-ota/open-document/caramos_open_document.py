@@ -75,7 +75,7 @@ DEFAULTS: dict[str, tuple[str, ...]] = {content_type: SUITES[kind] + (DESKTOP_ID
 NOT_FOR_DOCUMENTS = frozenset({
     DESKTOP_ID,
     "nemo.desktop", "thunar.desktop", "org.gnome.Nautilus.desktop", "caja.desktop", "pcmanfm.desktop",
-    "org.gnome.FileRoller.desktop", "file-roller.desktop", "engrampa.desktop", "xarchiver.desktop",
+    "org.gnome.FileRoller.desktop", "org.x.unfold.desktop", "file-roller.desktop", "engrampa.desktop", "xarchiver.desktop",
     "org.kde.ark.desktop", "mount-archive.desktop",
 })
 

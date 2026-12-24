@@ -1,0 +1,206 @@
+Description: Vietnamese for the menu entries
+ Xfce's settings have no Vietnamese at all, and a menu entry gets its languages
+ from po/ when the package is built, so a catalogue in another package cannot
+ help. po/vi.po has the names, descriptions and search words of the entries;
+ debian/rules does not install it, because the words of the windows come from
+ caramos-desktop's catalogue of the same name.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-25
+
+--- a/po/LINGUAS
++++ b/po/LINGUAS
+@@ -62,6 +62,7 @@
+ uk
+ ur_PK
+ ur
++vi
+ zh_CN
+ zh_HK
+ zh_TW
+--- a/po/vi.po
++++ b/po/vi.po
+@@ -0,0 +1,183 @@
++# The menu entries of xfce4-settings in Vietnamese; the words of its windows come from caramos-desktop
++# (packages/caramos-desktop/series/resolute/po/xfce4-settings).
++# The English texts: Copyright 2008-2015 Xfce development team (https://gitlab.xfce.org/xfce/xfce4-settings), GPL-2+.
++# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
++msgid ""
++msgstr ""
++"Project-Id-Version: xfce4-settings 4.20.1\n"
++"PO-Revision-Date: 2026-12-25 01:10+0700\n"
++"Last-Translator: Vietnam Linux Family\n"
++"Language-Team: Vietnamese\n"
++"Language: vi\n"
++"MIME-Version: 1.0\n"
++"Content-Type: text/plain; charset=UTF-8\n"
++"Content-Transfer-Encoding: 8bit\n"
++"Plural-Forms: nplurals=1; plural=0;\n"
++
++#: dialogs/accessibility-settings/xfce4-accessibility-settings.desktop.in
++msgid "Accessibility"
++msgstr "Trợ năng"
++
++#: dialogs/accessibility-settings/xfce4-accessibility-settings.desktop.in
++msgid "Improve keyboard and mouse accessibility"
++msgstr "Giúp dùng bàn phím và chuột dễ hơn"
++
++#: dialogs/accessibility-settings/xfce4-accessibility-settings.desktop.in
++msgid "assistive;technologies;keys;sticky;bounce;emulation;screen readers;magnifiers;a11y;i18n;l10n;AT-SPI;ATK;impairment;"
++msgstr "accessibility;a11y;trợ năng;hỗ trợ;phím dính;đọc màn hình;phóng to;khuyết tật;AT-SPI;ATK;"
++
++#: dialogs/appearance-settings/xfce-ui-settings.desktop.in
++msgid "Appearance"
++msgstr "Giao diện"
++
++#: dialogs/appearance-settings/xfce-ui-settings.desktop.in
++msgid "Customize the look of your desktop"
++msgstr "Chọn chủ đề, biểu tượng và phông chữ"
++
++#: dialogs/appearance-settings/xfce-ui-settings.desktop.in
++msgid "themes;user interface;styles;icons;fonts;anti-aliasing;hinting;sub-pixel;subpixel;rendering;ClearType;DPI;RGB;BGR;menu accelerators;keyboard shortcuts;event;sounds;window scaling;HiDPI;Retina display;"
++msgstr "theme;font;icon;giao diện;chủ đề;biểu tượng;phông chữ;cỡ chữ;âm thanh;phóng to;ClearType;DPI;RGB;BGR;HiDPI;"
++
++#: dialogs/color-settings/xfce4-color-settings.desktop.in
++msgid "Color Profiles"
++msgstr "Hồ sơ màu"
++
++#: dialogs/color-settings/xfce4-color-settings.desktop.in
++msgid "Set color profiles"
++msgstr "Chọn hồ sơ màu cho màn hình, máy in và máy quét"
++
++#: dialogs/color-settings/xfce4-color-settings.desktop.in
++msgid "color;settings;management;display;monitors;printers;webcams;scanners;"
++msgstr "color;màu;màu sắc;hồ sơ màu;màn hình;máy in;máy quét;webcam;"
++
++#: dialogs/display-settings/xfce-display-settings.desktop.in
++msgid "Display"
++msgstr "Màn hình"
++
++#: dialogs/display-settings/xfce-display-settings.desktop.in
++msgid "Configure screen settings and layout"
++msgstr "Chỉnh độ phân giải, tỉ lệ và cách xếp các màn hình"
++
++#: dialogs/display-settings/xfce-display-settings.desktop.in
++msgid "display;settings;screen;resolution;refresh;rate;rotation;external;projectors;monitors;LCD;CRT;HiDPI;"
++msgstr "display;màn hình;độ phân giải;tần số quét;xoay màn hình;màn hình phụ;máy chiếu;phóng to;LCD;HiDPI;"
++
++#: dialogs/keyboard-settings/xfce-keyboard-settings.desktop.in
++msgid "Keyboard"
++msgstr "Bàn phím"
++
++#: dialogs/keyboard-settings/xfce-keyboard-settings.desktop.in
++msgid "Edit keyboard settings and application shortcuts"
++msgstr "Chỉnh bàn phím và phím tắt mở ứng dụng"
++
++#: dialogs/keyboard-settings/xfce-keyboard-settings.desktop.in
++msgid "numlock;keyboard;layout;shortcuts;"
++msgstr "numlock;keyboard;bàn phím;phím tắt;kiểu gõ;bố cục;"
++
++#: dialogs/mime-settings/xfce4-file-manager.desktop.in
++msgid "file;manager;explorer;browse;filesystem;directory;folder;xfce;"
++msgstr "file;explorer;folder;tệp;thư mục;duyệt tệp;quản lý tệp;xfce;"
++
++#: dialogs/mime-settings/xfce4-file-manager.desktop.in
++msgid "File Manager"
++msgstr "Trình quản lý tệp"
++
++#: dialogs/mime-settings/xfce4-file-manager.desktop.in
++msgid "Browse the file system"
++msgstr "Xem và sắp xếp tệp, thư mục trên máy"
++
++#: dialogs/mime-settings/xfce4-mail-reader.desktop.in
++msgid "email;mail;inbox;message;communication;"
++msgstr "email;mail;thư;thư điện tử;hộp thư;tin nhắn;"
++
++#: dialogs/mime-settings/xfce4-mail-reader.desktop.in
++msgid "Mail Reader"
++msgstr "Trình đọc thư"
++
++#: dialogs/mime-settings/xfce4-mail-reader.desktop.in
++msgid "Read your email"
++msgstr "Đọc và gửi email"
++
++#: dialogs/mime-settings/xfce4-mime-settings.desktop.in
++msgid "Default Applications"
++msgstr "Ứng dụng mặc định"
++
++#: dialogs/mime-settings/xfce4-mime-settings.desktop.in
++msgid "Associate preferred applications with MIME types"
++msgstr "Chọn ứng dụng để mở từng loại tệp"
++
++#: dialogs/mime-settings/xfce4-mime-settings.desktop.in
++msgid "file;type;extension;association;open with;web browser;mail reader;file manager;terminal emulator;"
++msgstr "default;mặc định;mở bằng;loại tệp;đuôi tệp;trình duyệt;đọc thư;quản lý tệp;dòng lệnh;"
++
++#: dialogs/mime-settings/xfce4-terminal-emulator.desktop.in
++msgid "terminal;command line;shell;console;xfce;"
++msgstr "terminal;shell;console;dòng lệnh;gõ lệnh;xfce;"
++
++#: dialogs/mime-settings/xfce4-terminal-emulator.desktop.in
++msgid "Terminal Emulator"
++msgstr "Trình dòng lệnh"
++
++#: dialogs/mime-settings/xfce4-terminal-emulator.desktop.in
++msgid "Use the command line"
++msgstr "Gõ lệnh để điều khiển máy"
++
++#: dialogs/mime-settings/xfce4-web-browser.desktop.in
++msgid "internet;web;browser;surf;explore;xfce;"
++msgstr "internet;web;browser;trình duyệt;lướt web;xfce;"
++
++#: dialogs/mime-settings/xfce4-web-browser.desktop.in
++msgid "Web Browser"
++msgstr "Trình duyệt web"
++
++#: dialogs/mime-settings/xfce4-web-browser.desktop.in
++msgid "Browse the web"
++msgstr "Lướt web"
++
++#: dialogs/mouse-settings/xfce-mouse-settings.desktop.in
++msgid "Mouse and Touchpad"
++msgstr "Chuột và bàn di"
++
++#: dialogs/mouse-settings/xfce-mouse-settings.desktop.in
++msgid "Configure pointer device behavior and appearance"
++msgstr "Chỉnh tốc độ, nút bấm và kiểu con trỏ của chuột, bàn di"
++
++#: dialogs/mouse-settings/xfce-mouse-settings.desktop.in
++msgid "settings;buttons;scroll;direction;pointer;speed;double click;theme;wheel;"
++msgstr "mouse;touchpad;chuột;bàn di;con trỏ;cuộn;nút chuột;tốc độ;nhấp đúp;"
++
++#: xfce4-settings-editor/xfce4-settings-editor.desktop.in
++msgid "Settings Editor"
++msgstr "Cài đặt nâng cao"
++
++#: xfce4-settings-editor/xfce4-settings-editor.desktop.in
++msgid "Graphical settings editor for Xfconf"
++msgstr "Xem và sửa từng cài đặt của Xfce (Xfconf)"
++
++#: xfce4-settings-editor/xfce4-settings-editor.desktop.in
++msgid "registry;regedit;configuration file;"
++msgstr "registry;regedit;cài đặt nâng cao;cấu hình;tệp cấu hình;"
++
++#: xfce4-settings-manager/xfce-settings-manager.desktop.in
++msgid "Settings Manager"
++msgstr "Cài đặt hệ thống"
++
++#: xfce4-settings-manager/xfce-settings-manager.desktop.in
++msgid "Graphical Settings Manager for Xfce"
++msgstr "Mở mọi cài đặt của máy ở một chỗ"
++
++#: xfce4-settings-manager/xfce-settings-manager.desktop.in
++msgid "control;panel;center;system;settings;personalize;hardware;"
++msgstr "control;panel;settings;cài đặt;hệ thống;tùy chỉnh;phần cứng;bảng điều khiển;"
++
++#: xfsettingsd/xfsettingsd.desktop.in
++msgid "Xfce Settings Daemon"
++msgstr "Dịch vụ cài đặt Xfce"
++
++#: xfsettingsd/xfsettingsd.desktop.in
++msgid "The Xfce Settings Daemon"
++msgstr "Áp dụng các cài đặt của Xfce khi bạn đăng nhập"
++
++#: xfsettingsd/xfsettingsd.desktop.in
++msgid "settings;daemon;xfce;configuration;preferences;system;manage;"
++msgstr "settings;daemon;xfce;cài đặt;cấu hình;hệ thống;"

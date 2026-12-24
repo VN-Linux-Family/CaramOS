@@ -78,6 +78,19 @@ Files: xfsettingsd/keyboard-layout.c
 Copyright: 2008, Olivier Fourdan <olivier@xfce.org>
 License: GPL-2+
 
+Files: xfsettingsd/clipboard-manager.c
+Copyright: 2007, Matthias Clasen
+  2007, Anders Carlsson
+  2007, Rodrigo Moya
+  2007, William Jon McCann <mccann@jhu.edu>
+  2011, Nick Schermer <nick@xfce.org>
+  2024, Gaël Bonithon <gael@xfce.org>
+License: GPL-2+
+
+Files: xfsettingsd/clipboard-manager.h
+Copyright: 2024, Gaël Bonithon <gael@xfce.org>
+License: LGPL-2.0+
+
 Files: dialogs/display-settings/scrollarea.c
  dialogs/display-settings/scrollarea.h
 Copyright: 2006-2008, Soren Sandmann <sandmann@daimi.au.dk>
@@ -86,14 +99,6 @@ License: LGPL-2.0+
 Files: xfce4-settings-editor/main.c
 Copyright: 2008, Stephan Arts <stephan@xfce.org>
   2015, Ali Abdallah <ali@aliov.org>
-License: GPL-2+
-
-Files: xfsettingsd/clipboard-manager.c
-Copyright: 2007, Anders Carlsson
-  2007, Matthias Clasen
-  2007, Rodrigo Moya
-  2007, William Jon McCann <mccann@jhu.edu>
-  2011, Nick Schermer <nick@xfce.org>
 License: GPL-2+
 
 Files: ltmain.sh
@@ -123,10 +128,6 @@ License: GPL-2+
 
 Files: dialogs/accessibility-settings/find-cursor.c
 Copyright: 2018, Simon Steinbeiß <simon@xfce.org>
-License: GPL-2+
-
-Files: xfsettingsd/clipboard-manager.h
-Copyright: 2007, William Jon McCann <mccann@jhu.edu>
 License: GPL-2+
 
 Files: debian/*

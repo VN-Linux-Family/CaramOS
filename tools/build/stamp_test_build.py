@@ -173,8 +173,9 @@ def _load(name: str, path: Path):
     return module
 
 
-def raised_list(tree: Path, top: Path) -> bytes | None:
-    """The new text of the tree's package list with the single packages of `top` raised, or None to leave it.
+def raised_list(tree: Path, top: Path, series: str) -> bytes | None:
+    """The new text of the tree's package list with the single packages of `top` raised, or None to leave it. The
+    versions are those of `series`: tools/release/upload.py waits for the same ones (check 8).
 
     None when the tree has no real copy of the list (a build of caramos-desktop alone, whose caramos-ota folder holds
     links into the repository) or when no number goes up."""
@@ -186,7 +187,8 @@ def raised_list(tree: Path, top: Path) -> bytes | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         tool.rp.parse(data)
-        packages = tool.raised(data["packages"], tool.repository_versions(Path(top), {}))
+        packages = tool.list_of_a_test_build(data["release"], data["packages"], Path(top),
+                                             tool.series_table.BY_UBUNTU[series])
         if packages == data["packages"]:
             return None
         data["packages"] = packages
@@ -229,7 +231,7 @@ def stamp_tree(
         if named != package:
             raise ValueError(f"{_label(path)} is the changelog of {named}, not {package}")
         plan.append((package, path, _new_entry(package, version, series, _maintainer(path)).encode("utf-8")))
-    listing = raised_list(tree, tree if top is None else top)
+    listing = raised_list(tree, tree if top is None else top, series)
     stamped = {}
     for package, path, entry in plan:
         old = path.read_bytes()

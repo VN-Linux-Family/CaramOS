@@ -26,8 +26,8 @@ TREE := $(BUILD)/$(PACKAGE)-$(VERSION)
 
 .PHONY: help tree source deb upload upload-test
 
-# There is no line of our own for `print-version`: caramos-ota's tools/ppa-packages.py would then list this package for
-# the computers on noble. The target itself is in series.mk.
+# `print-version` is in series.mk. The line `SERIES ?= resolute` above says that this package is not noble's: caramos-ota's
+# tools/ppa-packages.py and tools/release/ read it.
 help:
 	@printf '%s\n' 'fcitx5-lotus: Lotus for resolute, with a number above that of the build for noble' '' \
 	  '  make source      Build the source package for the PPA (build/resolute/*.dsc, *_source.changes)' \

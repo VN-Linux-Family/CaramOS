@@ -1,3 +1,59 @@
+caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium
+
+  * CaramOS 1.7.0.1: small faults found on the way to 1.7.0, and the right
+    click in the Start menus of the Windows and macOS looks. No new migration.
+  * CaramOS Looks, from caramos-looks a34ffed:
+    - The Windows key pressed while a look changes no longer ends Cinnamon;
+      the classic look, whose menu is Cinnamon's own, still can.
+    - A person's own wallpaper comes back as it was after a look was tried,
+      also when a change stopped half way.
+    - "CaramOS cổ điển" has a dark mode; names of desktop icons can be read on
+      a pale picture; an app that is scrolled out of sight takes no click.
+    - Xfce: a change does not wait for a taskbar that does not run.
+  * With "Automatic updates" off, a release that brings packages only waits
+    for a click on Update, as the switch says. "Update complete" is shown only
+    when the version rose.
+  * "What's new" gives each note its own paragraph. A new account is not told
+    of an update that was done before it was made.
+  * The daily check and the system update leave the live USB alone. A failed
+    install of caramos-ota itself is in the daily count.
+  * The Print Queue speaks Vietnamese also on a computer without Ubuntu's
+    language pack. Mint's Software Sources shows the CaramOS PPA as on.
+  * Release notes (vi): Sửa lỗi nhỏ, chuột phải ở mọi menu Start
+    - Menu Start kiểu Windows và Launchpad kiểu macOS: bấm chuột phải vào một
+      app là có Đưa ra màn hình nền và Gỡ cài đặt, giống menu Start của
+      CaramOS.
+    - Bản Xfce: mở menu Start bằng phím Windows rồi bấm một lần là app mở ngay.
+      Gõ liền "maytinh" cũng tìm ra Máy tính. Chữ trên màn hình nền giờ là
+      tiếng Việt hết, như Thùng rác thay cho Trash. Chỉnh thanh tác vụ xong,
+      thanh không còn thỉnh thoảng biến mất tới lần đăng nhập sau.
+    - Đổi giao diện: thử giao diện khác rồi quay lại thì hình nền riêng của bạn
+      vẫn đúng như trước. Vừa đổi xong bấm phím Windows là menu Start mở được
+      ngay. Giao diện CaramOS cổ điển có thêm chế độ tối. Tên biểu tượng trên
+      hình nền sáng màu dễ đọc hơn.
+    - Khi bạn tắt Tự động cập nhật, bản CaramOS mới sẽ chờ bạn bấm rồi mới cài.
+      Trang Có gì mới tách từng ý thành đoạn riêng cho dễ đọc.
+    - Máy cài mới từ 1.7.0, bản Cinnamon: biểu tượng của LibreOffice rõ nét ở
+      cả chế độ sáng và tối, biểu tượng trên thanh tác vụ không còn bị cắt khi
+      phóng to 200 %.
+  * Release notes (en): Small fixes, and a right click in every Start menu
+    - The Windows-style Start and the macOS-style Launchpad: a right click on
+      an app offers Add to the desktop and Uninstall, as in the CaramOS menu.
+    - Xfce edition: after the Windows key, the first click in the Start menu
+      starts the app. A name typed without spaces is found. In a Vietnamese
+      session nothing on the desktop is in English any more. The taskbar no
+      longer goes missing now and then after you change its settings.
+    - Changing the look: your own wallpaper comes back just as it was. The
+      Windows key opens the Start menu right after a change. The classic
+      CaramOS look has a dark mode. Icon names are easier to read on a pale
+      wallpaper.
+    - With Automatic updates off, a new CaramOS release waits for your click.
+      What's new gives every note a paragraph of its own.
+    - New installs from 1.7.0, Cinnamon edition: LibreOffice's icons are clear
+      in light and dark mode, and taskbar icons are no longer cut off at 200 %.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 21:53:14 +0700
+
 caramos-ota (1.7.0-0caramos1) noble; urgency=medium
 
   * CaramOS 1.7.0: the look, the settings and the defaults of CaramOS are

@@ -274,7 +274,18 @@ NEMO_LOOK = (("org.nemo.preferences", "disable-menu-warning", "true"),
              ("org.nemo.window-state", "side-pane-view", "places"))
 
 
-def caramos(orig):
+def caramos(orig, own=None, dark=False, picture=None):
+    """CaramOS's own look, "CaramOS cổ điển". own: its themes, icons and pointer in light or dark (engine.own_set());
+    picture: the URI of CaramOS's own wallpaper of that half, in place of the other half's (engine.own_half_uri())."""
+    own = own or {"theme": "Cinnamon-Delight", "icons": "Tela-circle-light", "cursor": own_cursor()}
+    gs = dict(orig["gs"])
+    for key in ("org.x.apps.portal color-scheme", "org.gnome.desktop.interface color-scheme"):
+        if dark:
+            gs[key] = "'prefer-dark'"
+        elif "prefer-dark" in str(gs.get(key)):  # the account was dark before its first look
+            gs[key] = "'default'"
+    if picture:
+        gs["org.cinnamon.desktop.background picture-uri"] = f"'{picture}'"
     return {
         "panels-enabled": ["1:0:bottom"],
         "enabled-applets": ["panel1:left:0:Cinnamenu@json:0", "panel1:center:0:grouped-window-list@cinnamon.org:1"]
@@ -282,15 +293,15 @@ def caramos(orig):
         "panels-height": ["1:48"],
         "panels-autohide": ["1:false"],
         "zones": [(1, 32, 32, 18, 20, 20, 16)],
-        "theme": "Cinnamon-Delight",
-        "icons": "Tela-circle-light",
-        "cursor": own_cursor(),
+        "theme": own["theme"],
+        "icons": own["icons"],
+        "cursor": own["cursor"],
         "buttons": ":minimize,maximize,close",
         "menu": {"description-placement": 0, **orig["menu"]},
         "pins": orig["pins"],
         "calendar": orig["calendar"],
         "gwl": orig.get("gwl", {}),
-        "gs": orig["gs"],
+        "gs": gs,
         **({"shadows": orig["shadows"]} if "shadows" in orig else {}),
     }
 
@@ -673,6 +684,21 @@ def gwl_labels():
         return dict.fromkeys(GWL_KEYS)
 
 
+def write_whole(path, text):
+    """text into the file at path, all of it or none: a full disk or a crash in the middle leaves the file as it was.
+    For what the account cannot get back any other way (ORIG: its own wallpaper, menu and pinned apps)."""
+    new = path.with_name(path.name + ".new")
+    try:
+        with open(new, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(new, path)
+    except OSError:
+        new.unlink(missing_ok=True)
+        raise
+
+
 def save_orig():
     if ORIG.exists():
         orig = json.loads(ORIG.read_text())
@@ -692,7 +718,7 @@ def save_orig():
             orig["gs"].update(missing)
             orig["menu"].update(missing_menu)
             orig["calendar"].update(missing_cal)
-            ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
+            write_whole(ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
         return orig
     orig = {
         "menu": {k: applet_value(*MENU, k) for k in MENU_KEYS},
@@ -704,7 +730,7 @@ def save_orig():
         "gwl": gwl_labels(),
     }
     ORIG.parent.mkdir(parents=True, exist_ok=True)
-    ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1))
+    write_whole(ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
     return orig
 
 
@@ -890,6 +916,23 @@ LN_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{Launcher} =
              for a, b in LP_APPLET]
 
 
+# The Windows key stays with the menu while its applet loads again (menukey.js says why).
+KEY_KEPT = [
+    ("const {Display} = require('./display');",
+     "const {Display} = require('./display');\nconst {takeKey, leaveKey} = require('./menukey');"),
+    ("""            Main.keybindingManager.addHotKey(
+                'overlay-key-' + this.instance_id,
+                this.settings.overlayKey,
+                () => {
+""",
+     """            takeKey(
+                this,
+                () => {
+"""),
+    ("        Main.keybindingManager.removeHotKey('overlay-key-' + this.instance_id);", "        leaveKey(this);"),
+]
+
+
 def sleep_icon():
     """The moon of "Ngủ" (SLEEP_ICON of launcher.js and winstart.js, ln_sleep_icon of caramos-launcher on Xfce): the icon
     themes have none."""
@@ -963,6 +1006,8 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         sleep_icon()
         patch("applet.js", LN_APPLET)
         add_switch(LN_KEY, "CaramOS launcher (recently opened, all apps)")
+    copy_in(HERE / "menukey.js", d / "menukey.js")
+    patch("applet.js", KEY_KEPT)
     if launchpad or winstart or launcher:
         # Their folders are the classic menu's groups, CaramOS's own first (menugroups.js).
         copy_in(HERE / "menugroups.js", d / "menugroups.js")
@@ -970,6 +1015,8 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         copy_in(HERE / "caramosSearch.js", d / "caramosSearch.js")
         # and the files of the home folder (owner 20/12)
         copy_in(HERE / "homesearch.js", d / "homesearch.js")
+    if launchpad or winstart:
+        copy_in(HERE / "appmenu.js", d / "appmenu.js")  # a right click on an app; launcher.js has its own
     schema_file.write_text(json.dumps(schema, indent=4, ensure_ascii=False))
     return True
 

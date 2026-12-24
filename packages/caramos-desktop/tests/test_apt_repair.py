@@ -32,7 +32,7 @@ import apt_root
 import harness
 from apt_root import (APP_CENTER, BUSINESS, FCITX, OTA, PKEXEC, POLKIT, PPA_PATH, SET, UBUNTU_PATH,
                       AptRoot, Engine, Packages, Repo, business_version, fake_landing, fcitx_version, run, version)
-from fakepkg import make_deb
+from fakepkg import SERIES, make_deb
 
 BRANDING, COMMON, SETTINGS, META = SET
 BETWEEN = "between two packages"
@@ -61,6 +61,8 @@ NEW_DEPENDENCY = "libcaramos-new0"
 FROZEN_DEPENDS = ("dconf-gsettings-backend | gsettings-backend, init-system-helpers (>= 1.52), apt, dpkg, gpgv, systemd, "
                   "python3, python3-gi, gir1.2-gtk-3.0, gir1.2-notify-0.7, gir1.2-gtk-4.0, gir1.2-adw-1, python3-pil, "
                   "ffmpeg, kmod, pkexec")
+if SERIES == "resolute":  # debhelper 13.31 does not write it any more: every computer has a newer one
+    FROZEN_DEPENDS = FROZEN_DEPENDS.replace("init-system-helpers (>= 1.52), ", "")
 
 WORLD: World | None = None
 

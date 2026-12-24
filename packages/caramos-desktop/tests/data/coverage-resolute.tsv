@@ -1,0 +1,9 @@
+# The rows of coverage-2c.tsv and coverage-2d.tsv that are other ones for the packages of `resolute` (CaramOS 2.x, Mint
+# 27). A row counts instead of the one with the same path there, or in addition; `-` means that there is none. The two
+# tables themselves are those of the plans. Tab-separated, the columns are theirs; tests/coverage_tables.py (of_series)
+# reads this file.
+# 2c	how 1.7 does it	with what	task
+/etc/systemd/zram-generator.conf	nothing	systemd-zram-generator 1.2 has no such file; the drop-in 00-caramos.conf counts without it	10
+# 2d	how 1.7 does it	with what	task
+/usr/share/linuxmint/mintreport/mintreport.ui	-	nothing to change: mintreport 1.6.10 takes the logo and the background from the theme	4
+/etc/apt/preferences.d/caramos-xfdesktop4.pref	ship	same path	7+

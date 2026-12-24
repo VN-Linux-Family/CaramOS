@@ -20,7 +20,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from fakepkg import make_deb, recomposed, repacked, usurper
+from fakepkg import SERIES, make_deb, recomposed, repacked, usurper
 from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_strace
 from realfiles import FORMS, PRISTINE, STAND_IN_SHA256, apply_patch, form_bytes, with_blocks
 from test_divert import copy_of, frozen_points
@@ -49,6 +49,9 @@ CARAMOS_XML = "/usr/share/cinnamon-background-properties/caramos.xml"
 # The names in the order of the lines of 20-code.patches, which is the order of the log.
 NAMES = ["running-dot", "wallpaper-collection", "lunar", "hidden-password", "tray-order", "taskbar-room",
          "nemo-menu-spaces"]
+# The packages for resolute have one more line, for a file that only Cinnamon 6.8 has: here it waits for it, diverted and
+# without a patch. test_mint_27.py has the files of 6.8.
+WAITING = {"/usr/share/cinnamon/js/misc/fcitxInputMethod.js": "hidden-password-fcitx"} if SERIES == "resolute" else {}
 # The window list's settings as the overlay of the 1.5.4 ISO wrote them, a diff from Mint's file.
 OVERLAY_SCHEMA = REPOSITORY / "tools/build/adoption/forms" / f"{SCHEMA.strip('/').replace('/', '__')}/2c0ca9ce.patch"
 OVERLAY_SCHEMA_SHA256 = "2c0ca9ce7556a3e948ac5eba139f9237551d7651b180faf88cc4420500ece460"
@@ -248,7 +251,7 @@ class CinnamonCase(unittest.TestCase):
         return {path: renamed for path, (renamed, package) in root.diversions().items() if package == PACKAGE}
 
     def assertDiverts(self, root: FakeRoot) -> None:
-        expected = {path: f"{path}.real" for path in TARGETS}
+        expected = {path: f"{path}.real" for path in (*TARGETS, *WAITING)}
         self.assertEqual(self.diverted(root), expected | {MINT_XML: f"{MINT_XML}.distrib"})
 
     def assertBothInstalled(self, root: FakeRoot, *packages: str) -> None:
@@ -420,8 +423,8 @@ class LaterVersionTests(CinnamonCase):
             for name in sorted(NAMES)
             for path in (self.LUNAR if name == "lunar" else [path for path in TARGETS if TARGETS[path].patch == name])
             if path not in but
-        ]
-        self.assertEqual(text.splitlines(), expected)
+        ] + [f"{name} upstream {path} .real" for path, name in WAITING.items()]
+        self.assertEqual(text.splitlines(), sorted(expected, key=lambda line: line.split()[0]))
 
     def assertNeverBroken(self, root: FakeRoot) -> None:
         looks, broken = (root.base / "tmp" / name for name in ("caramos-qa-looks", "caramos-qa-broken"))
@@ -557,7 +560,7 @@ class OtaTests(CinnamonCase):
         # The one that the other calls comes first: written first, given back last.
         self.assertEqual([line[1] for line in manifest if line[0] == "lunar"], [CALENDAR, CALENDAR_APPLET])
         answer = self.restore(root)
-        self.assertEqual(sorted(line[1] for line in manifest), sorted(answer["targets"]))
+        self.assertEqual(sorted(line[1] for line in manifest if line[1] not in WAITING), sorted(answer["targets"]))
         self.assertEqual(answer["calls"], [])
         self.assertEqual(len(answer["lines"]), 1, answer)
         line = rf"^{PACKAGE} makes the CaramOS changes to Cinnamon \(/usr/share/.* is diverted\)$"

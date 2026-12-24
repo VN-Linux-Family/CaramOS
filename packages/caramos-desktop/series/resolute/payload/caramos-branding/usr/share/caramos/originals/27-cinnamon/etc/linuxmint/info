@@ -1,0 +1,10 @@
+RELEASE=27
+CODENAME=adrien
+EDITION="Cinnamon"
+DESCRIPTION="Linux Mint 27 Adrien"
+DESKTOP=Gnome
+TOOLKIT=GTK
+NEW_FEATURES_URL=https://www.linuxmint.com/rel_adrien_whatsnew.php
+RELEASE_NOTES_URL=https://www.linuxmint.com/rel_adrien.php
+USER_GUIDE_URL=https://www.linuxmint.com/documentation.php
+GRUB_TITLE=Linux Mint 27 Cinnamon

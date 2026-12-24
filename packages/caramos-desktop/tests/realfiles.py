@@ -8,9 +8,10 @@ form that the package knows by the checksum of its marked lines (<file name>.1x-
 makes a file of the same kind for the tests.
 
 tests/data/noble-xfce/ holds, in the same form, the files of the Xfce edition's packages that caramos-settings-xfce
-patches or hides.
+patches or hides. tests/data/mint-27/ holds the files of both editions of Linux Mint 27: the patches for it are in
+patches/ when they are the same, else in series/resolute/patches/.
 
-In all three indexes a path is the absolute path on an installed system, "-" stands for no patch, and lines that start
+In all four indexes a path is the absolute path on an installed system, "-" stands for no patch, and lines that start
 with "#" are comments.
 """
 
@@ -25,8 +26,10 @@ from typing import NamedTuple
 
 TESTS = Path(__file__).resolve().parent
 PATCHES = TESTS.parent / "patches"
+PATCH_FOLDERS = (PATCHES, *sorted(TESTS.parent.glob("series/*/patches")))
 MINT = TESTS / "data/mint-22.3"
 XFCE = TESTS / "data/noble-xfce"
+MINT_27 = TESTS / "data/mint-27"
 FORMS_INDEX = TESTS / "data/forms-1.x/index.tsv"
 # The options the packages call patch with, on a temporary copy. --batch alone would take a patch out again when the
 # file already has it, and exit 0; with --forward it exits 1. --fuzz=0: a patch applies exactly or not at all.
@@ -37,6 +40,12 @@ class PatchError(Exception):
     """patch could not work at all, for example with a file that is no patch."""
 
 
+def number(version: str) -> tuple[int, int]:
+    """The major.minor that names a folder of patches."""
+    major, minor = version.split(".")[:2]
+    return int(major), int(minor.split("-")[0])
+
+
 class MintFile(NamedTuple):
     path: str
     package: str
@@ -44,15 +53,17 @@ class MintFile(NamedTuple):
     md5: str  # as dpkg records it in the package's md5sums
     patch: str | None  # the name of the patch, a folder of patches/
     patched_sha256: str | None
-    file: Path  # the package's file in tests/data/mint-22.3 or tests/data/noble-xfce
+    file: Path  # the package's file below tests/data/
 
     @property
     def patch_file(self) -> Path:
-        """patches/<name>/<major.minor of the package>/<file name>.patch"""
+        """patches/<name>/<major.minor>/<file name>.patch, as lib/patches.sh takes it: the one of the package's own
+        version, or else the newest older one."""
         if self.patch is None:
             raise ValueError(f"no patch changes {self.path}")
-        series = ".".join(self.version.split(".")[:2])
-        return PATCHES / self.patch / series / f"{Path(self.path).name}.patch"
+        fit = {number(path.parent.name): path for folder in PATCH_FOLDERS
+               for path in folder.glob(f"{self.patch}/*/{Path(self.path).name}.patch")}
+        return fit[max(version for version in fit if version <= number(self.version))]
 
 
 class Form(NamedTuple):
@@ -86,6 +97,7 @@ def _form(path: str, sha256: str, where: str, diff: str) -> Form:
 
 PRISTINE: list[MintFile] = [_mint_file(MINT, *row) for row in _rows(MINT / "index.tsv")]
 PRISTINE_XFCE: list[MintFile] = [_mint_file(XFCE, *row) for row in _rows(XFCE / "index.tsv")]
+PRISTINE_27: list[MintFile] = [_mint_file(MINT_27, *row) for row in _rows(MINT_27 / "index.tsv")]
 FORMS: list[Form] = [_form(*row) for row in _rows(FORMS_INDEX)]
 
 

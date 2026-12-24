@@ -24,7 +24,9 @@ TOOL = PACKAGE_DIR / "tools/maintscripts.py"
 sys.path.insert(0, str(TOOL.parent))
 
 import maintscripts  # noqa: E402 (tools/ is on no path by itself)
+import series  # noqa: E402
 
+SERIES = series.of_changelog(PACKAGE_DIR)  # of the packages under test: noble or resolute
 Content = str | bytes | tuple[str] | tuple[str | bytes, int]
 # The commands that QA_KILL_AT counts, apart from dpkg-divert --add and --remove, and deb-systemd-helper (not its
 # questions, which all start with --quiet).
@@ -281,7 +283,7 @@ def recomposed(deb: Path, package: str, folder: Path, later: str, *without: str,
     these targets, and with `points`. For a package that debhelper adds nothing to."""
     source = folder / "source"
     (source / "debian").mkdir(parents=True)
-    for name in ("data", "lib", "debian/changelog", "debian/copyright.d"):
+    for name in ("data", "lib", "series", "debian/changelog", "debian/copyright.d"):
         (source / name).symlink_to(PACKAGE_DIR / name)
     shutil.copytree(PACKAGE_DIR / "patches", source / "patches")
     shutil.copytree(PACKAGE_DIR / f"debian/{package}.d", source / f"debian/{package}.d")

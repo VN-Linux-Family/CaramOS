@@ -39,7 +39,9 @@ OTA_NEW_CODE = (
 # PKG-12: this folder's own tests name the strings on purpose (fixtures, these checks), and dist/ holds build output.
 CODE_SCAN_SKIP_DIRS = ("tests", "dist", "__pycache__")
 # PKG-12: the reference copies are other packages' own files (Mint's os-release has UBUNTU_CODENAME=), not code.
-REFERENCE_COPIES = "payload/*/usr/share/caramos/originals/*"
+REFERENCE_COPIES = ("payload/*/usr/share/caramos/originals/*", "series/*/payload/*/usr/share/caramos/originals/*")
+# Asks for the series of the machine that runs the tests; nothing of it is in a package.
+TESTS_OWN_SERIES = "tools/series.py"
 # PKG-12: the code of others, as they published it: the Start menu's emoji.js has the word noble, and the drawings of
 # Weather's icons have the number 24.04. CaramOS's own files and patches next to it are read.
 OTHERS_CODE = ("vendor", "spices", "upstream")
@@ -340,8 +342,9 @@ def desktop_source_files(package_dir: Path) -> list[Path]:
     for path in sorted(package_dir.rglob("*")):
         relative = path.relative_to(package_dir)
         if (
-            relative.parts[0] in CODE_SCAN_SKIP_DIRS
-            or fnmatch.fnmatchcase(relative.as_posix(), REFERENCE_COPIES)
+            relative.parts[0] in CODE_SCAN_SKIP_DIRS or "__pycache__" in relative.parts
+            or any(fnmatch.fnmatchcase(relative.as_posix(), pattern) for pattern in REFERENCE_COPIES)
+            or relative.as_posix() == TESTS_OWN_SERIES
             or relative.parts[:3] == OTHERS_CODE
         ):
             continue

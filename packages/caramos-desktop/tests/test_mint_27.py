@@ -1,0 +1,104 @@
+"""The packages for Ubuntu resolute on the files of Linux Mint 27 (tests/data/mint-27), the real .deb files in fake
+roots: a new computer of each edition, and one that comes from Mint 22.3 with our packages of noble's Mint in place.
+
+What a cut, a failed call or somebody else's diversion leaves is tested on Mint 22.3's files (test_cinnamon_real_files.py,
+test_xfce_plugins.py): the scripts are the same.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import tempfile
+import unittest
+from pathlib import Path
+
+from fakepkg import SERIES, make_deb
+from harness import UNATTENDED, FakeRoot, debs, ota_deb
+from realfiles import PRISTINE, PRISTINE_27, PRISTINE_XFCE, MintFile
+from test_seed_in_fakeroot import deb_of
+
+COMMON = "caramos-settings-common"
+OWNERS = {
+    "Cinnamon": ("cinnamon-common", "nemo-data", "mint-artwork", "mintreport"),
+    "Xfce": ("xfce4-whiskermenu-plugin", "xfce4-docklike-plugin", "xfce4-panel", "gvfs-backends", "mintreport"),
+}
+SETTINGS = {"Cinnamon": "caramos-settings-cinnamon", "Xfce": "caramos-settings-xfce"}
+# Patches of 22.3's versions that do not fit any more, each with the one that does the same on Mint 27.
+FOLLOWED = {"mintreport-look": "mintreport-name"}
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+@unittest.skipUnless(SERIES == "resolute", "these are the packages for resolute")
+class Mint27Tests(unittest.TestCase):
+    maxDiff = None
+
+    def setUp(self) -> None:
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-mint-27-")))
+
+    def owners(self, edition: str, items: list[MintFile]) -> list[Path]:
+        """Mint's packages with the files of these items."""
+        made = []
+        for package in OWNERS[edition]:
+            files = {item.path: item.file.read_bytes() for item in items if item.package == package}
+            version = next(item.version for item in items if item.package == package)
+            made.append(make_deb(Path(tempfile.mkdtemp(dir=self.folder)), package, files, version=version))
+        return made
+
+    def computer(self, edition: str, items: list[MintFile]) -> tuple[FakeRoot, str]:
+        """A Mint with those files and our packages, and what the installation of ours printed."""
+        root = FakeRoot(Path(tempfile.mkdtemp(dir=self.folder)) / "root")
+        self.addCleanup(root.close)
+        root.mint(edition)
+        root.extract(ota_deb())
+        root.install(*self.owners(edition, items))
+        ours = [deb_of(package, debs()) for package in (COMMON, SETTINGS[edition])]
+        return root, root.install(*UNATTENDED, *ours).stdout
+
+    def assertPatched(self, root: FakeRoot, edition: str) -> None:
+        """Every file of Mint 27 that has a patch is the patched one, and Mint's own is kept beside it."""
+        items = [item for item in PRISTINE_27 if item.package in OWNERS[edition] and item.patch]
+        self.assertGreater(len(items), 3)
+        diversions = root.diversions()
+        for item in items:
+            with self.subTest(path=item.path):
+                self.assertEqual(sha256(root.base / item.path[1:]), item.patched_sha256)
+                kept, package = diversions[item.path]
+                self.assertEqual(sha256(root.base / kept[1:]), sha256(item.file))
+                self.assertIn(package, (COMMON, SETTINGS[edition]))
+        for package in (COMMON, SETTINGS[edition]):
+            self.assertEqual(root.status(package), "ii")
+
+    def test_a_new_computer(self) -> None:
+        for edition in OWNERS:
+            with self.subTest(edition=edition):
+                root, output = self.computer(edition, PRISTINE_27)
+                self.assertPatched(root, edition)
+                self.assertNotIn("skipped", output)
+                self.assertNotIn("failed", output)
+
+    def test_a_computer_that_comes_from_22_3(self) -> None:
+        """Our packages arrive first, or Mint's do: in the middle of the upgrade both happen."""
+        older = [*PRISTINE, *PRISTINE_XFCE]
+        for edition in OWNERS:
+            with self.subTest(edition=edition):
+                root, output = self.computer(edition, older)
+                for item in older:
+                    if item.package in OWNERS[edition] and item.patch and item.patch not in FOLLOWED:
+                        self.assertEqual(sha256(root.base / item.path[1:]), item.patched_sha256, item.path)
+                # A patch for a file that only Mint 27 has, or that fits only its form, waits without a harm.
+                self.assertNotIn("failed", output)
+                for package in self.owners(edition, PRISTINE_27):
+                    output = root.install(*UNATTENDED, package).stdout
+                    self.assertNotIn("skipped", output)
+                self.assertPatched(root, edition)
+                root.purge(SETTINGS[edition], COMMON)
+                for item in PRISTINE_27:
+                    if item.package in OWNERS[edition]:
+                        self.assertEqual(sha256(root.base / item.path[1:]), sha256(item.file), item.path)
+
+
+if __name__ == "__main__":
+    unittest.main()

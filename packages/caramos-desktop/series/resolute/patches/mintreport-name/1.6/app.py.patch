@@ -1,0 +1,5 @@
+--- a/usr/lib/linuxmint/mintreport/app.py
++++ b/usr/lib/linuxmint/mintreport/app.py
+@@ -366 +366 @@
+-        distribution = "Linux Mint"
++        distribution = "CaramOS"

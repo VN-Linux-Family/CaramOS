@@ -28,7 +28,7 @@ from pathlib import Path
 
 from coverage_tables import (AREA_2D, DOCS, Deb, PACKAGE_DIR, expand, explained_by, folder_of, golden_patterns,
                              golden_rule_fault, hidden_by, known_contents, known_paths, leftover_paths, matcher,
-                             rows_of_plan, takeover_paths, tsv_blocks, unchanged_records)
+                             of_series, rows_of_plan, takeover_paths, tsv_blocks, unchanged_records)
 from harness import debs, ota_deb, require_tools
 
 COVERAGE = PACKAGE_DIR / "tests/data/coverage-2c.tsv"
@@ -351,7 +351,7 @@ class BuiltPackagesTests(unittest.TestCase):
         cls.packages = {**cls.debs, "caramos-artwork": Artwork()}
         cls.scripts = "\n".join(cls.debs[name].scripts["postinst"].replace("\\\n", " ")
                                 for name in ("caramos-settings-common", "caramos-branding"))
-        cls.rows = table()
+        cls.rows = of_series("2c", table())
         cls.old = sorted({*takeover_paths(), *known_paths()})
         cls.leftovers = leftover_paths()
         # What the rows say that a package ships: a file that another row's pattern matches too is explained by these.

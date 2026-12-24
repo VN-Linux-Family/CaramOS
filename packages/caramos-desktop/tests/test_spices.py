@@ -139,12 +139,14 @@ gettext.install(domain, folder)
 print(json.dumps([__builtins__.__dict__["_"](text) for text in texts]))
 """
 
+# What a build is told by its changelog, a test by `make test` (tools/series.py).
+SERIES = {"CARAMOS_SERIES": os.environ["CARAMOS_SERIES"]} if os.environ.get("CARAMOS_SERIES") else {}
 BUILT: Path  # the tree built once for all tests that only read it
 
 
 def run_tool(out: Path, tool: Path = TOOL) -> subprocess.CompletedProcess[str]:
     """tools/spices.py as debian/build.d/20-spices runs it, in an environment like Launchpad's."""
-    env = {"PATH": "/usr/bin:/bin", "HOME": "/sbuild-nonexistent", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"}
+    env = {"PATH": "/usr/bin:/bin", "HOME": "/sbuild-nonexistent", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", **SERIES}
     command = [sys.executable, "-I", str(tool), "build", str(out)]
     return subprocess.run(command, capture_output=True, text=True, env=env, check=False)
 
@@ -598,6 +600,7 @@ class RefusalTest(unittest.TestCase):
         self.tool = self.folder / "tools/spices.py"
         self.tool.parent.mkdir()
         shutil.copy(TOOL, self.tool)
+        shutil.copy(TOOL.with_name("series.py"), self.tool.parent)
         self.write("sources.json", json.dumps([{"uuid": "a@b", "kind": "applet", "domain": None, "skel": []}]))
         self.write("upstream/a@b/applet.js", "one\ntwo\nthree\n")
         self.write("upstream/a@b/po/vi.po", 'msgid ""\nmsgstr "Content-Type: text/plain; charset=UTF-8\\n"\n')
@@ -654,11 +657,12 @@ class PackageFilesTest(unittest.TestCase):
         step = PACKAGE_DIR / "debian/build.d/20-spices"
         self.assertTrue(step.stat().st_mode & 0o100)
         with tempfile.TemporaryDirectory(prefix="caramos-spices-") as folder:
-            for name in ("tools", "vendor"):
+            for name in ("tools", "vendor", "series"):
                 Path(folder, name).symlink_to(PACKAGE_DIR / name)
             Path(folder, "debian/build.d").mkdir(parents=True)
             shutil.copy(step, Path(folder, "debian/build.d"))
-            env = {"PATH": "/usr/bin:/bin", "HOME": "/sbuild-nonexistent", "LC_ALL": "C.UTF-8"}
+            shutil.copy(PACKAGE_DIR / "debian/changelog", Path(folder, "debian"))
+            env = {"PATH": "/usr/bin:/bin", "HOME": "/sbuild-nonexistent", "LC_ALL": "C.UTF-8", **SERIES}
             subprocess.run(["debian/build.d/20-spices"], cwd=folder, env=env, check=True)
             self.assertEqual(snapshot(Path(folder, "debian", PACKAGE)), snapshot(BUILT))
 

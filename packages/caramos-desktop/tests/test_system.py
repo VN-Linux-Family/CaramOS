@@ -25,7 +25,7 @@ from pathlib import Path
 from unittest import mock
 
 import harness
-from fakepkg import PACKAGE_DIR, composed_deb, failpoints, make_deb
+from fakepkg import PACKAGE_DIR, SERIES, composed_deb, failpoints, make_deb
 from harness import KILLED, FakeRoot, debs, ota_deb, require_tools
 
 PACKAGE = "caramos-settings-common"
@@ -655,16 +655,21 @@ class RealPackageTests(unittest.TestCase):
         self.addCleanup(root.close)
         root.mint("Xfce")
         root.extract(ota_deb())
-        owner_files = {CONF: (PAYLOAD / COPY.lstrip("/")).read_bytes()}
+        # Resolute's systemd-zram-generator 1.2 has no main file, only the program.
+        has_conf = SERIES == "noble"
+        owner_files = {CONF: (PAYLOAD / COPY.lstrip("/")).read_bytes()} if has_conf else {str(GENERATOR): b""}
         root.install(
             *(owner_deb(folder, unit) for unit in OWNERS), make_deb(folder, "systemd-zram-generator", owner_files)
         )
-        root.write(CONF, text_of_1x())
+        if has_conf:
+            root.write(CONF, text_of_1x())
         root.install(found[0])
         self.assertEqual(root.read(STATE).splitlines(), [*OWNERS, "# done"])
         # The package's own unit is on (test_input_method); of those that CaramOS switches off, none.
         self.assertEqual([link for link in links_of(root) if os.path.basename(link) in OWNERS], [])
-        self.assertEqual(hashlib.md5(root.read(CONF).encode()).hexdigest(), MINT_MD5)
+        if has_conf:
+            self.assertEqual(hashlib.md5(root.read(CONF).encode()).hexdigest(), MINT_MD5)
+        self.assertEqual([os.path.lexists(root.base / path[1:]) for path in (CONF, ADMIN)], [has_conf, False])
         for path in (DROPIN, EARLYOOM):
             self.assertEqual(root.read(path), (PAYLOAD / path.lstrip("/")).read_text(encoding="utf-8"), path)
             self.assertEqual((root.base / path.lstrip("/")).stat().st_mode & 0o7777, 0o644)

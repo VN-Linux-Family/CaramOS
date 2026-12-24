@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from types import SimpleNamespace
 
-from fakepkg import make_deb
+from fakepkg import SERIES, make_deb
 from harness import UNATTENDED, FakeRoot, debs, ota_deb, require_strace
 from realfiles import FORMS, PRISTINE, apply_patch, form_bytes
 from test_seed_in_fakeroot import LEDGER, RELEASE_FILE, deb_of
@@ -98,6 +98,7 @@ def operating_system(root: FakeRoot) -> str:
     return value
 
 
+@unittest.skipIf(SERIES == "resolute", "its package has another patch, for Mint 27's mintreport: test_mint_27.py")
 class MintreportLookTests(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-mintreport-")))

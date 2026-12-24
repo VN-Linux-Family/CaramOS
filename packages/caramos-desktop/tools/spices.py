@@ -4,8 +4,9 @@
 
 OUT is the package's tree (debian/build.d/20-spices). Each spice of sources.json is its published files
 (upstream/<uuid>/), CaramOS's own files over them (files/<uuid>/) and then CaramOS's patches in the order of their
-names (patches/<uuid>/NN-<name>.patch). It goes to OUT/usr/share/cinnamon/<kind>s/<uuid>/, without po/ and the licence
-files, and its translations to OUT/usr/share/locale/<language>/LC_MESSAGES/<uuid>.mo.
+names (patches/<uuid>/NN-<name>.patch), those of the series being built among them (tools/series.py). It goes to
+OUT/usr/share/cinnamon/<kind>s/<uuid>/, without po/ and the licence files, and its translations to
+OUT/usr/share/locale/<language>/LC_MESSAGES/<uuid>.mo.
 
 The settings windows read <uuid>.mo there. A running applet cannot: Cinnamon points the domain of every applet's uuid
 at the home folder. So the patches give the applets a domain of their own, "domain" in sources.json, whose .mo files
@@ -28,6 +29,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves the script's own folder out
+
+import series  # noqa: E402
+
 SOURCE = Path(__file__).resolve().parents[1] / "vendor/spices"
 CINNAMON = "usr/share/cinnamon"
 LOCALE = "usr/share/locale"
@@ -47,7 +52,9 @@ def read_sources(source: Path) -> list[dict]:
 
 
 def patch_files(source: Path, uuid: str) -> list[Path]:
-    return sorted((source / "patches" / uuid).glob("*.patch"))
+    """source is <package folder>/vendor/spices."""
+    found = series.entries(source.parents[1], f"vendor/spices/patches/{uuid}")
+    return [found[name] for name in sorted(found) if name.endswith(".patch")]
 
 
 def unpack(source: Path, uuid: str, folder: Path) -> None:

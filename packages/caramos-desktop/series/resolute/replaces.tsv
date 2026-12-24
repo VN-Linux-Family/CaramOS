@@ -1,0 +1,6 @@
+# <path>TAB<sha256 of the file outside series/ that this series' file was last compared with> (series/README.md)
+debian/caramos-branding.d/20-boot.line-back	ce69c6eb2db41d7292b4eec704dee00ab899d241bd3f6e3c1c33317e3f175f0d
+debian/caramos-settings-common.d/40-system.originals	66ae390bb6c63e1ba140a9b9eb3caf937c43fc4bcd2a527ea51ba6234927db70
+debian/caramos-settings-common.d/60-mintreport.patches	a8af2cef2269979740751658e76347037bb1d136fb4acaf3c16ecdf981e9480d
+payload/caramos-settings-common/etc/apt/sources.list.d/fcitx5-lotus.list	4b95681019c827b0fa665e37db35e23fecd3caf52b043b2821eb316f1d4eac5d
+payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml	c587b9829d142be8620e65995cbcd38e8567f2e3551616342ae1c7e731fdb074

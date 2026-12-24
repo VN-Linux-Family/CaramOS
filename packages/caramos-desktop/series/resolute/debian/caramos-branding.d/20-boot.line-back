@@ -1,0 +1,1 @@
+/etc/default/grub	GRUB_DISTRIBUTOR="CaramOS"	GRUB_DISTRIBUTOR=`( . /etc/os-release && echo ${NAME} )`

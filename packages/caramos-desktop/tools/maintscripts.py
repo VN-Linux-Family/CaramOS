@@ -12,6 +12,8 @@ mistake as `<file>:<line>: <reason>`, with what to write instead.
 The maintainer scripts hold everything they need, because a preinst runs before its own package is unpacked: the files
 of lib/ whose functions they use, without comment lines and blank lines, then the calls for the declared lines, the
 fragments of the areas, each in a subshell of its own, and what debhelper put there.
+
+Of debian/<binary>.d/, payload/<binary>/ and patches/ the files of the series being built count too (tools/series.py).
 """
 
 from __future__ import annotations
@@ -28,6 +30,10 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from itertools import groupby
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves the script's own folder out
+
+import series  # noqa: E402
 
 # The Linux Mint editions each package may be installed on (caramos_edition_guard). A new binary package needs a line.
 EDITIONS: dict[str, str] = {
@@ -58,8 +64,6 @@ COLUMNS = {
     "line-back": "<target path>TAB<the line now>TAB<the line to write>",
 }
 KINDS = (*COLUMNS, "depends", "recommends", "triggers", "lintian-overrides", *SCRIPTS)
-# Folders debian/*.d/ that belong to no binary package.
-OTHER_FOLDERS = ("build.d", "copyright.d")
 LOCAL_COLUMN = "local:.distrib"
 
 AREA = r"[0-9]{2}-[a-z0-9-]+"
@@ -255,13 +259,12 @@ def _text(package_dir: Path, path: Path) -> str:
         ) from None
 
 
-def _area_files(folder: Path) -> list[Path]:
+def _area_files(package_dir: Path, folder: str) -> list[Path]:
     """The files of a folder with one file per area, in the byte order of their names; not README, nor what an editor
     hides there."""
-    if not folder.is_dir():
-        return []
-    files = (path for path in folder.iterdir() if path.name != "README" and not path.name.startswith("."))
-    return sorted(files, key=lambda path: os.fsencode(path.name))
+    found = series.entries(package_dir, folder)
+    names = (name for name in found if name != "README" and not name.startswith("."))
+    return [found[name] for name in sorted(names, key=os.fsencode)]
 
 
 def _write(path: Path, text: str, *, append: bool = False, mode: int = 0o644) -> None:
@@ -336,7 +339,7 @@ class _Package:
 
     def _read_areas(self) -> None:
         complete = True
-        for path in _area_files(self.package_dir / "debian" / f"{self.binary}.d"):
+        for path in _area_files(self.package_dir, f"debian/{self.binary}.d"):
             file = path.relative_to(self.package_dir).as_posix()
             match = AREA_FILE_RE.fullmatch(path.name)
             if match is None:
@@ -553,18 +556,18 @@ class _Package:
                     " called after the file: give one of the two lines another name",
                 )
             files.setdefault(file, line)
-        if not (self.package_dir / folder).is_dir():
+        folders = _area_files(self.package_dir, folder)
+        if not folders and not (self.package_dir / folder).is_dir():
             self.mistake(
                 lines[0].place,
                 f"there is no folder {folder}/: put the patch at {folder}/<series>/{next(iter(files))}.patch, with the"
                 " major.minor of the owner's version as <series>, such as 6.6",
             )
             return
-        series = _area_files(self.package_dir / folder)
-        if not series:
+        if not folders:
             first = next(iter(files))
             self.mistake(lines[0].place, f"{folder}/ is empty: put the patch at {folder}/<series>/{first}.patch")
-        for path in series:
+        for path in folders:
             if not path.is_dir() or SERIES_RE.fullmatch(path.name) is None:
                 self.mistake(
                     lines[0].place,
@@ -572,16 +575,16 @@ class _Package:
                     " owner's version, such as 6.6",
                 )
                 continue
-            present = {patch.name for patch in _area_files(path)}
+            patches = {patch.name: patch for patch in _area_files(self.package_dir, f"{folder}/{path.name}")}
             for file, line in files.items():
-                if f"{file}.patch" not in present:
+                if f"{file}.patch" not in patches:
                     self.mistake(
                         line.place,
                         f"there is no {folder}/{path.name}/{file}.patch: the lines with the name {name} are applied"
                         " together or not at all, so every series has a patch for each of them",
                     )
             older = "|".join(re.escape(file) for file in files)
-            for patch in sorted(present):
+            for patch in sorted(patches):
                 if re.fullmatch(rf"(?:{older})(?:(?:\.1x-[A-Za-z0-9-]+)?\.patch|\{BLOCKS})", patch) is None:
                     self.mistake(
                         lines[0].place,
@@ -590,7 +593,7 @@ class _Package:
                         f" <file name of the target>{BLOCKS} for the checksums of its marked lines",
                     )
                 elif patch.endswith(BLOCKS):
-                    self._check_blocks(path / patch)
+                    self._check_blocks(patches[patch])
 
     def _check_blocks(self, path: Path) -> None:
         """A list of the older forms of which only the checksum of the marked lines is kept."""
@@ -620,14 +623,18 @@ class _Package:
         def ships(own_file: str) -> bool:
             return os.path.lexists(self.tree / own_file.lstrip("/"))
 
-        if not (self.package_dir / OWN_FILES).is_file():
+        tables = [path for path in series.both(self.package_dir, OWN_FILES) if path.is_file()]
+        if not tables:
             if any(ships(line.own_file) for line in self.diversions["replace"]):
                 self.mistake(Place(OWN_FILES), "the table is missing: write a row for every .replace line")
             return
         lines = {(line.target, line.own_file): line for line in self.diversions["replace"]}
         rows = set()
-        for number, row in _lines(self._read(self.package_dir / OWN_FILES)):
-            place = Place(OWN_FILES, number)
+        for place, row in (
+            (Place(table.relative_to(self.package_dir).as_posix(), number), row)
+            for table in tables
+            for number, row in _lines(self._read(table))
+        ):
             columns = row.split("\t")
             if len(columns) != 4 or not columns[1].startswith("/") or not columns[2].startswith("/") or not columns[3]:
                 self.mistake(
@@ -691,7 +698,7 @@ class _Package:
     def _read_copyright(self) -> list[str]:
         """The DEP-5 stanzas of debian/copyright.d/, each file after a blank line."""
         stanzas = []
-        for path in _area_files(self.package_dir / "debian/copyright.d"):
+        for path in _area_files(self.package_dir, "debian/copyright.d"):
             if re.fullmatch(AREA, path.name) is None:
                 place = Place(path.relative_to(self.package_dir).as_posix())
                 self.mistake(place, "write the name as <NN>-<area>, such as 40-fonts, without an ending")
@@ -905,10 +912,9 @@ class _Package:
         folder = self.tree / PATCHES_DIR / self.binary
         sums = {}
         for group in dict.fromkeys(line.group for line in lines):
-            patches = self.package_dir / "patches" / group
             digest = hashlib.md5()
-            for patch in sorted((*patches.glob("*/*.patch"), *patches.glob(f"*/*{BLOCKS}"))):
-                digest.update(f"{patch.relative_to(patches).as_posix()}\0".encode() + patch.read_bytes() + b"\0")
+            for name, patch in self._patches(group).items():
+                digest.update(f"{name}\0".encode() + patch.read_bytes() + b"\0")
             sums[group] = digest.hexdigest()
         # The last column tells lib/patched.sh that a name whose lines stayed has other patches now.
         manifest = "".join(
@@ -917,12 +923,16 @@ class _Package:
         )
         _write(folder / "manifest", manifest)
         for group in sums:
-            patches = self.package_dir / "patches" / group
-            for patch in sorted((*patches.glob("*/*.patch"), *patches.glob(f"*/*{BLOCKS}"))):
-                target = folder / group / patch.parent.name / patch.name
+            for name, patch in self._patches(group).items():
+                target = folder / group / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(patch, target)
                 target.chmod(0o644)
+
+    def _patches(self, group: str) -> dict[str, Path]:
+        """<series>/<file name> -> the file, of every patch and list of older forms of a name."""
+        files = series.tree(self.package_dir, f"patches/{group}")
+        return {name: path for name, path in files.items() if name.count("/") == 1 and name.endswith((".patch", BLOCKS))}
 
     def _write_substvars(self) -> None:
         """Both always, empty or not: every stanza of debian/control holds them."""
@@ -943,7 +953,7 @@ def _leftovers(package_dir: Path) -> str:
     and its paths. Other comments and blank lines stay behind. caramos-ota's handover reads it
     (caramos_ota_update/leftovers.py)."""
     mistakes, lines = [], []
-    for path in _area_files(package_dir / LEFTOVERS):
+    for path in _area_files(package_dir, LEFTOVERS):
         file = path.relative_to(package_dir).as_posix()
         if re.fullmatch(rf"{AREA}\.txt", path.name) is None:
             mistakes.append(f"{Place(file)}: write the name as <NN>-<area>.txt, such as 40-menu.txt")
@@ -1025,9 +1035,8 @@ def payload(package_dir: Path, binary: str, tree: Path) -> None:
     the tables of data/."""
     umask = os.umask(0o022)
     try:
-        source = package_dir / "payload" / binary
-        for path in sorted(source.rglob("*")):
-            target = tree / path.relative_to(source)
+        for name, path in series.tree(package_dir, f"payload/{binary}").items():
+            target = tree / name
             if path.is_dir() and not path.is_symlink():
                 target.mkdir(parents=True, exist_ok=True)
                 continue
@@ -1041,21 +1050,6 @@ def payload(package_dir: Path, binary: str, tree: Path) -> None:
         os.umask(umask)
 
 
-def _folders_of_no_package(package_dir: Path) -> list[str]:
-    """A folder whose name is no binary package: nothing would read it, and nobody would notice."""
-    control = (package_dir / "debian/control").read_text(encoding="utf-8")
-    binaries = re.findall(r"^Package:\s*(\S+)", control, re.MULTILINE)
-    allowed = {f"debian/{name}" for name in (*OTHER_FOLDERS, *(f"{binary}.d" for binary in binaries))}
-    allowed |= {f"payload/{binary}" for binary in binaries}
-    folders = [path for pattern in ("debian/*.d", "payload/*") for path in sorted(package_dir.glob(pattern))]
-    names = [path.relative_to(package_dir).as_posix() for path in folders if path.is_dir()]
-    return [
-        f"{name}/: this is no package of debian/control; the packages are {', '.join(binaries)}"
-        for name in names
-        if name not in allowed
-    ]
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.partition("\n")[0])
     parser.add_argument("command", choices=("payload", "compose"))
@@ -1063,7 +1057,12 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
     package_dir = Path.cwd()
     step = payload if arguments.command == "payload" else install
-    mistakes = _folders_of_no_package(package_dir)
+    try:
+        series.own_folder(package_dir)
+    except series.SeriesError as error:
+        print(error, file=sys.stderr)
+        return 2
+    mistakes = series.folders_of_no_package(package_dir)
     for binary in arguments.binaries:
         try:
             step(package_dir, binary, package_dir / "debian" / binary)

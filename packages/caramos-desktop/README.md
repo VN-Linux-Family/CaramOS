@@ -66,6 +66,18 @@ of 1.x, and `tests/test_xfce_defaults.py` holds their checksums: a default chang
 there. A default reaches new accounts, the live session's among them; an account that exists keeps its own copy unless
 a per-user step changes it (the table below).
 
+## One source, two series
+
+This source is built for Ubuntu 24.04 `noble` (CaramOS 1.x, Linux Mint 22.3) and for 26.04 `resolute` (CaramOS 2.x, Mint
+27). The newest entry of `debian/changelog` names the series. A file is for both, unless it lies in
+`series/<codename>/`: that folder has the shape of this one, and its files are added to the build of its series or take
+the place of the file at the same path. The rules, and what `tests/test_series.py` checks, are in
+[series/README.md](series/README.md). Every path in the next section can be written below `series/resolute/` as well.
+
+`make test` tests the packages of the series of the machine it runs on, because their dependencies and Linux Mint's files
+are that series'. `make test-debs SERIES=resolute` builds the others. A file of Linux Mint 27 that the tests need is in
+`tests/data/mint-27/`, one of 22.3 in the folders next to it.
+
 ## How content gets into a package
 
 An area is one task's share of a package: input method, boot screen, Cinnamon session. Its files are
@@ -102,7 +114,8 @@ Four examples, all in the source today:
   `tray-order /usr/share/cinnamon/applets/systray@cinnamon.org/applet.js cinnamon-common` in
   `debian/caramos-settings-cinnamon.d/20-code.patches`, and `patches/tray-order/6.6/applet.js.patch`, a unified diff from
   the file of Cinnamon 6.6 to ours. Next to it `applet.js.1x-a0b92d13.patch` leads back from what 1.x left there. For
-  Cinnamon 6.8 add `patches/tray-order/6.8/applet.js.patch`, only when the one of 6.6 no longer fits.
+  Cinnamon 6.8 add `series/resolute/patches/tray-order/6.8/applet.js.patch`, only when the one of 6.6 no longer fits, as
+  `running-dot` has it.
 - **A `replace` line.** The Start menu's "Uninstall" asks first:
   `/usr/bin/mint-remove-application mint-common /usr/libexec/caramos/mint-remove-application local:.distrib` in
   `debian/caramos-settings-common.d/50-menu.replace`, the program at

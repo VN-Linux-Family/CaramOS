@@ -19,6 +19,8 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from types import ModuleType
 
+from fakepkg import SERIES
+
 PACKAGE_DIR = Path(__file__).resolve().parents[1]
 REPO = PACKAGE_DIR.parents[1]
 DOCS = REPO / "docs/caramos-1.7-packages"
@@ -95,6 +97,17 @@ def tsv_blocks(text: str, *headers: str) -> list[list[list[str]]]:
                 raise ValueError(f"line {number}: four fields after a header, tab-separated: {line!r}")
             blocks[current].append(fields)
     return list(blocks.values())
+
+
+def of_series(plan: str, rows: list[list[str]]) -> list[list[str]]:
+    """The rows of a plan's table (`2c` or `2d`) for the packages under test: tests/data/coverage-<series>.tsv has those
+    that differ from the table, which is noble's; `-` takes a row out."""
+    path = PACKAGE_DIR / f"tests/data/coverage-{SERIES}.tsv"
+    if not path.is_file():
+        return rows
+    own = dict(zip(("2c", "2d"), tsv_blocks(path.read_text(encoding="utf-8"), "2c", "2d")))[plan]
+    paths = {row[0] for row in own}
+    return [row for row in rows if row[0] not in paths] + [row for row in own if row[1] != "-"]
 
 
 def takeover_paths() -> list[str]:

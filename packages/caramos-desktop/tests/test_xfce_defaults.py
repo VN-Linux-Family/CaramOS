@@ -23,7 +23,7 @@ import unittest
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
-from fakepkg import make_deb
+from fakepkg import SERIES, make_deb
 from harness import FakeRoot, debs, require_tools
 from test_defaults import DATA, rows
 
@@ -61,6 +61,19 @@ FROM_MIGRATIONS = {
     "autostart/print-applet.desktop": "9f7bb7e169619e6bf6b6aec9b87679d73ed36eada56f22ac22a455bb4754fa79",
     "autostart/xiccd.desktop": "c0299212ba33817f79f6e56548402deb3962432c11e7714372f5e43e9fc6db8c",
 }
+# Xfce 4.20 (series/resolute/): the power manager's settings without the two of the blank screen, and the entry that
+# sets the time of the X server in their place, which has to run at login.
+SCREEN_BLANK = "autostart/caramos-screen-blank.desktop"
+INTO_ARTWORK: dict[str, str] = {}
+IN_ETC = {SNIPPET, FALLBACK}
+if SERIES == "resolute":
+    FROM_OVERLAY |= {
+        f"{CHANNELS}/xfce4-power-manager.xml": "23987bf621ed9850ebe9652c21de139a7e2121c16d0232f294301a6bdddc8a96",
+        SCREEN_BLANK: "18bd05b9c755db1c7d5d96302865fdde172f9a9a640814526b2e88dfb539d2ce",
+    }
+    # The picture of xfdesktop for a screen without a setting: caramos-artwork's.
+    INTO_ARTWORK["default-background.jpg"] = "../../backgrounds/CaramOS/03-sage-mist-2k.jpg"
+    IN_ETC |= {"/etc/apt/preferences.d/caramos-xfdesktop4.pref"}
 # The 1.x entry with only the wrapper's folder changed: entry -> (its wrapper, sha256 of the 1.x entry).
 OLD_WRAPPERS, WRAPPERS = "/usr/local/libexec/", "/usr/libexec/caramos/"
 WRAPPED = {
@@ -128,10 +141,15 @@ class FilesTests(XfceCase):
     def test_files_by_checksum(self) -> None:
         wanted = {**FROM_OVERLAY, **FROM_MIGRATIONS}
         found = files_below(self.tree / OURS[1:])
-        self.assertEqual(sorted(found), sorted([*wanted, *WRAPPED, *LINKS]))
+        self.assertEqual(sorted(found), sorted([*wanted, *WRAPPED, *LINKS, *INTO_ARTWORK]))
         for name, target in LINKS.items():
             self.assertEqual(os.readlink(found[name]), target)
             self.assertTrue(found[name].is_file())
+        for name, target in INTO_ARTWORK.items():
+            self.assertEqual(os.readlink(found[name]), target)
+            # caramos-artwork's file: the one that the channel gives a screen, too.
+            self.assertIn(f'value="{os.path.normpath(f"{OURS}/{target}")}"',
+                          found[f"{CHANNELS}/xfce4-desktop.xml"].read_text(encoding="utf-8"))
         for name, expected in wanted.items():
             with self.subTest(name):
                 self.assertEqual(sha256(found[name].read_bytes()), expected,
@@ -159,7 +177,7 @@ class FilesTests(XfceCase):
 
     def test_the_other_login_entries_are_off(self) -> None:
         entries = {name for name in files_below(self.tree / OURS[1:]) if name.startswith("autostart/")}
-        for name in sorted(entries - WRAPPED.keys()):
+        for name in sorted(entries - WRAPPED.keys() - {SCREEN_BLANK}):
             with self.subTest(name):
                 parser = configparser.RawConfigParser(strict=True, delimiters=("=",), comment_prefixes=("#",))
                 parser.optionxform = str
@@ -168,9 +186,9 @@ class FilesTests(XfceCase):
 
     def test_files_in_etc(self) -> None:
         # dpkg puts a conffile that somebody deleted on a 1.x machine back at the first installation. For these two that
-        # is right: the first is new, and nothing reads the second while a folder of CaramOS's is in front. A third
-        # one has to be thought about.
-        self.assertEqual(sorted(files_below(self.tree / "etc")), sorted([SNIPPET[5:], FALLBACK[5:]]))
+        # is right: the first is new, and nothing reads the second while a folder of CaramOS's is in front. The pin of
+        # Mint 27 is no file of 1.x. Another one has to be thought about.
+        self.assertEqual({f"/etc/{name}" for name in files_below(self.tree / "etc")}, IN_ETC)
 
     def test_no_old_folder_shipped(self) -> None:
         for package, tree in self.trees.items():

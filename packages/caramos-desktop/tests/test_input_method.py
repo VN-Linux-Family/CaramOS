@@ -27,7 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from fakepkg import PACKAGE_DIR, composed_deb, failpoints, make_deb
+from fakepkg import PACKAGE_DIR, composed_deb, failpoints, make_deb, series
 from harness import KILLED, UNATTENDED, FakeRoot, debs, ota_deb, require_tools
 
 PACKAGE = "caramos-settings-common"
@@ -1245,7 +1245,7 @@ class RealPackageTests(unittest.TestCase):
             for path in SHA256:
                 with self.subTest(path=path):
                     file = root.base / path.lstrip("/")
-                    self.assertEqual(file.read_bytes(), shipped(path))
+                    self.assertEqual(file.read_bytes(), series.source(PACKAGE_DIR, f"payload/{PACKAGE}{path}").read_bytes())
                     self.assertEqual(file.stat().st_mode & 0o7777, 0o755 if path in PROGRAMS else 0o644)
             self.assertEqual(InputMethodCase.link_of(root), UNIT_FILE)
             # What wants 0755 folders: useradd copies /etc/skel, and every program reads /etc/xdg.

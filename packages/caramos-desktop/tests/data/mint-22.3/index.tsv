@@ -16,3 +16,6 @@
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json	cinnamon-common	6.6.4+zena	3df0dfb46c743f29a6405292b645807a	-	-
 /usr/share/cinnamon/applets/sound@cinnamon.org/settings-schema.json	cinnamon-common	6.6.4+zena	ceea7709f6c96376c9f83b9b8ddce0b5	-	-
 /usr/share/cinnamon-background-properties/linuxmint.xml	mint-artwork	1.9.3	bff26f2e0981af54adaa4050f38cb153	-	-
+/usr/share/cinnamon/js/ui/main.js	cinnamon-common	6.6.4+zena	95deafcfdbaea642fcd2a254864f6ac7	-	-
+/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/workspace.js	cinnamon-common	6.6.4+zena	7050e8ebb5063a955e388ca72e5b525d	-	-
+/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/applet.js	cinnamon-common	6.6.4+zena	5d6e54c64907b940043864adf2159176	-	-

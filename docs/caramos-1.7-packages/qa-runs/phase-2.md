@@ -786,3 +786,47 @@ Phải xem lại trên ~test14 bằng chương trình thật (xed hoặc Firefox
 - REG-13: con trỏ của tài khoản mới.
 - PERF-01, PERF-04.
 - Các case "đạt, làm lại" của bảng ký ở trên.
+
+### Bản dựng cuối (~test14)
+
+ISO Cinnamon của lần dựng [51467357987](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467357987), commit `e4613306`, gói `~test14`, số bên trong 1.6.0.1. Chạy ngày 24/12/2026 trong máy ảo, màn hình 1920x1080. Bản Xfce ở phần riêng, do người khác chạy.
+
+| Case | Mức | Kết quả | Bằng chứng | Còn chờ, ghi chú |
+|---|---|---|---|---|
+| PKG-09 | P0 | đạt | gỡ mọi gói CaramOS: file, dịch vụ, logo, tên và màn hình khởi động của Mint trở lại, `dpkg --audit` trống, không dịch vụ nào lỗi. Lần đăng nhập sau vào desktop của Mint, có nút Start. Hình nền, cỡ chữ, đồng hồ có giây, file ẩn và file riêng của người dùng còn nguyên. Cài lại thì giao diện CaramOS trở lại, cả hai applet người dùng tự thêm | Thanh tác vụ có applet của CaramOS nên về hẳn mặc định của Mint; applet tự thêm chỉ hiện lại khi cài lại CaramOS. Biểu tượng "App Center CaramOS" trên màn hình nền còn lại, bấm không mở gì. Trong phiên đang mở lúc gỡ, đồng hồ hiện ô vuông tới lúc đăng xuất vì mất font (đều S4) |
+| PKG-10 | P0 | đạt | gỡ gói gộp xong, `caramos-ota --check` vẫn chạy | – |
+| DEF-01, 08, 09, 10, ID-01 tới 04, ID-07 | P0, P1 | đạt | máy vừa cài và sau khi khởi động lại: giá trị mặc định, logo, dịch vụ tắt sẵn, tên CaramOS ở mọi chỗ, màn hình khởi động và màn hình đăng nhập | – |
+| DEF-02 | P0 | đạt | cài thêm `xfce4`: phiên Xfce giữ nguyên dáng của Xfce, phiên Cinnamon giữ giao diện CaramOS | – |
+| DEF-05 | P0 | đạt | phiên Cinnamon: hai thư mục cấu hình đứng đầu, sáu mục menu ẩn đúng, Fcitx chạy một lần. Phiên Software Rendering: ba tài khoản mới, Fcitx chạy sau 4,0 tới 4,7 giây, desktop đứng sau 4,3 tới 5,1 giây | Lần đầu ở phiên Software Rendering bị trượt: máy chủ đang rất bận, Cinnamon mất 54,6 giây mới lên. Ba lần chạy lại lúc máy rảnh đều đạt |
+| DEF-07 | P1 | đạt | không file `.desktop` nào của gói khác bị đổi. "Sao chép đường dẫn": tên có dấu, khoảng trắng (cả ở đầu), nháy, `$( )`, `;`, `%20`, `-n`; một và nhiều file; trong Tệp tin, trên màn hình nền và trong Thùng rác | Đường dẫn ra đủ, theo thứ tự của cửa sổ; Thùng rác ra `trash:///` với tên đọc được |
+| RUN-01 | P0 | đạt | bốn tài khoản mới, cả phiên Software Rendering: ghi bước mới nhất, không bước nào chạy, giao diện CaramOS | – |
+| RUN-09 | P0 | đạt | hai lần đăng nhập, không có `dconf update` nào | – |
+| RUN-10 | P1 | đạt | 0 mili giây cả năm lần đo, không gọi Python | – |
+| RUN-15 | P0 | đạt | bước mới của `~test15` chạy một lần, trước khi desktop lên, lần đăng nhập sau không chạy lại | – |
+| OTA-05 | P0 | đạt | lần kiểm hằng ngày đưa năm gói từ `~test14` lên `~test15`, không hỏi gì, `dpkg --audit` trống | Kho gói là kho giả của phòng máy. Bản 1.7.0 trên PPA thử thì xem riêng |
+| ISO-02 | P0 | đạt | BIOS, UEFI, UEFI có Secure Boot (`mokutil`: "SecureBoot enabled") đều vào tới màn hình nền của phiên chạy thử; menu có "Start CaramOS 1.6.0.1" và "CaramOS (English)" | Có Secure Boot thì menu dùng chữ có sẵn của GRUB, như 1.6.0 |
+| ISO-03 | P0 | đạt | máy không có card mạng: cài xong, khởi động từ ổ, vào được desktop; danh sách gói bằng danh sách trên ISO, trừ công cụ của phiên chạy thử và các ngôn ngữ không dùng; `dpkg --audit` trống | – |
+| ISO-04 | P0 | đạt | so từng file của hai ISO, rồi so máy cài từ ISO này với máy cài từ 1.6.0, hai tài khoản: 1.621 chỗ khác đều có trong danh sách cho phép | Ngoài danh sách chỉ có số phiên bản (1.6.0 thành 1.6.0.1) và `mimeinfo.cache` của `/usr/share/cinnamon`, file tạm sinh ra khi cài bằng tay |
+| ISO-05 | P0 | đạt một phần | cài bằng tiếng Việt (có mạng, không mạng) và bằng tiếng Anh, tên gõ có dấu, tên CaramOS và slideshow đúng; máy tiếng Anh, cả tài khoản tạo sau: bộ gõ tắt sẵn | "Thoát" ở trang bàn phím hiện cửa sổ lỗi, xem ở dưới. Máy tiếng Anh: Ctrl+Shift chỉ bật cho phiên đang mở; muốn lần sau vẫn bật thì tick "Active By Default" trong cài đặt Fcitx |
+| ISO-06, ISO-07 | P1 | đạt | bước kiểm ảnh của lần dựng xanh; ISO nặng 2.941.562.880 byte, nhỏ hơn 1.6.0 (2.991.894.528) 1,7% | – |
+| ISO-08 | P0 | đạt | 99 migration đã có gói thay, năm gói ghi là cài tay, Trung tâm cập nhật báo "CaramOS đã được cập nhật", 1.6.0.1 | – |
+| REG-01 | P0 | đạt | chữ V trong khay; gõ đúng "tiếng việt" trong Terminal, "tiếng việt xin chào" trong Firefox và LibreOffice Writer | Lần đầu mở, Writer hiện cửa sổ "Mẹo của ngày"; chữ gõ lúc đó không vào trang |
+| REG-02 | P0 | đạt một phần | Trung tâm cập nhật mở được, kiểm được | Máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1 |
+| REG-04 | P0 | đạt | PrtSc chép ảnh vào clipboard và báo; Super+Shift+S mở Flameshot | – |
+| REG-05 | P0 | đạt | Super+V hiện danh sách, chọn mục thứ ba thì dán được | Danh sách bắt đầu từ lần bấm Super+V đầu tiên; lần đó có thông báo |
+| REG-06 | P0 | đạt | "maytinh", "may tinh" và "máy tính" gõ Telex đều ra Máy tính bỏ túi, không mất chữ | – |
+| REG-08, 09, 11, 12, 14, 15, 16, 17 | P0 | đạt | in ra PDF và hàng đợi in; mở file docx; âm lượng 37% còn nguyên sau khi khởi động lại; Kiểm tra driver; thông báo của CaramOS; không gói hay dịch vụ nào lỗi; hiệu ứng tự tắt khi không có card đồ họa; "Mới" và "Thư mục" trong menu chuột phải | Chữ dưới biểu tượng trên hình nền sáng đọc được nhưng nhạt, như đã ghi |
+| REG-10 | P0 | đạt | tài khoản mới, không chạm vào máy 34 phút: màn hình tối ở phút 15; chạm vào thì phải nhập mật khẩu, đúng mật khẩu là về desktop | Phút khóa lấy từ cài đặt (15 phút, rồi 10 phút nữa thì khóa), chưa thử đánh thức máy giữa phút 15 và phút 25 |
+| REG-13 | P0 | đạt | tài khoản mới: hình nền Indigo Night, giao diện `caramos-dark`, chữ Be Vietnam Pro, con trỏ `caramos-windows-cursors` nhìn thấy trong ảnh | – |
+
+**"Thoát" ở trang bàn phím của trình cài đặt.** Bấm "Thoát", đồng ý, thì hiện cửa sổ "Trình cài đặt đã bị ngắt" (`ValueError`, `ubi-console-setup.py` dòng 841). Ổ đĩa chưa bị đụng tới, mở lại trình cài đặt thì vẫn cài được. Lỗi của Ubuntu, có từ 1.5.2, cả trên Xfce (S3). Ở trang đầu thì "Thoát" sạch.
+
+**Firefox:** tiếng Việt ngay lần mở đầu ở ba nơi: phiên chạy thử, máy cài khi có mạng, máy cài khi không có mạng. Máy cài bằng tiếng Anh thì Firefox tiếng Anh.
+
+**Múi giờ khi cài bằng tiếng Anh, có mạng.** Trang múi giờ chọn sẵn Bangkok. Nếu cứ bấm tiếp, máy có `/etc/timezone` là Asia/Bangkok, tám dòng `LC_*` là `th_TH.UTF-8` và tiền tệ hiện ฿. Giờ vẫn đúng vì cùng UTC+7. Cài bằng tiếng Việt thì luôn là Asia/Ho_Chi_Minh, không có dòng `LC_*` nào, tiền tệ ₫. Lỗi đã biết, để cho bản nhỏ kế tiếp, không chặn bản này.
+
+**Nhỏ, có từ trước:**
+
+- Ở ô tên đăng nhập của trình cài đặt, bộ gõ đang bật nên `caram` gõ tay thành `cảm`. Tên tự sinh từ họ tên thì đúng.
+- Chữ báo lỗi của trình cài đặt màu đỏ sẫm trên nền tối, khó đọc.
+- Câu "Please remove the installation medium…" lúc tắt máy là tiếng Anh ở cả hai ngôn ngữ.

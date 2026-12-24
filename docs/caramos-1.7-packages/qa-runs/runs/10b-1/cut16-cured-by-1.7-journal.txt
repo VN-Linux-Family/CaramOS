@@ -1,0 +1,53 @@
+[    3.511563] mint-caramos160c systemd[1]: caramos-ota-boot-update.service - CaramOS: install the update that waited for nobody to be logged in was skipped because of an unmet condition check (ConditionPathExists=/var/lib/caramos-ota/boot-update-pending).
+[    3.511618] mint-caramos160c systemd[1]: caramos-ota-dconf-update.service - CaramOS: rebuild the system's dconf defaults left for this start was skipped because of an unmet condition check (ConditionPathExists=/var/lib/caramos-ota/dconf-update-pending).
+[    4.527681] mint-caramos160c systemd[909]: Started caramos-ota-auto-update-notify.path - CaramOS: watch for the end of an automatic update.
+[    4.527968] mint-caramos160c systemd[909]: Started caramos-ota-reboot-notice.path - CaramOS: watch for a system update that needs a restart.
+[    4.528140] mint-caramos160c systemd[909]: Started caramos-ota-notices.timer - CaramOS: notices from the CaramOS team.
+[    6.674064] mint-caramos160c cinnamon-screen[1403]: Adding GResources overlay '/org/nemo/nemo-directory-view-ui.xml=/var/lib/caramos-ota/nemo-menu/nemo-directory-view-ui.xml'
+[    6.674164] mint-caramos160c cinnamon-screen[1403]: Adding GResources overlay '/org/nemo/nemo-tree-sidebar-ui.xml=/var/lib/caramos-ota/nemo-menu/nemo-tree-sidebar-ui.xml'
+[    6.674204] mint-caramos160c cinnamon-screen[1403]: Adding GResources overlay '/org/nemo/nemo-style-application.css=/var/lib/caramos-ota/nemo-menu/nemo-style-application.css'
+[    9.232313] mint-caramos160c xdg-desktop-por[1581]: Adding GResources overlay '/org/nemo/nemo-directory-view-ui.xml=/var/lib/caramos-ota/nemo-menu/nemo-directory-view-ui.xml'
+[    9.232533] mint-caramos160c xdg-desktop-por[1581]: Adding GResources overlay '/org/nemo/nemo-tree-sidebar-ui.xml=/var/lib/caramos-ota/nemo-menu/nemo-tree-sidebar-ui.xml'
+[    9.232574] mint-caramos160c xdg-desktop-por[1581]: Adding GResources overlay '/org/nemo/nemo-style-application.css=/var/lib/caramos-ota/nemo-menu/nemo-style-application.css'
+[    9.290318] mint-caramos160c xdg-desktop-por[1590]: Adding GResources overlay '/org/nemo/nemo-directory-view-ui.xml=/var/lib/caramos-ota/nemo-menu/nemo-directory-view-ui.xml'
+[    9.290793] mint-caramos160c xdg-desktop-por[1590]: Adding GResources overlay '/org/nemo/nemo-tree-sidebar-ui.xml=/var/lib/caramos-ota/nemo-menu/nemo-tree-sidebar-ui.xml'
+[    9.290834] mint-caramos160c xdg-desktop-por[1590]: Adding GResources overlay '/org/nemo/nemo-style-application.css=/var/lib/caramos-ota/nemo-menu/nemo-style-application.css'
+[   38.608646] mint-caramos160c sudo[1934]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/ls -A /var/lib/caramos-ota
+[   85.729493] mint-caramos160c sudo[2108]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/ls -t /var/log/caramos-ota/2026-12-23.log /var/log/caramos-ota/2026-12-24.log
+[   85.733716] mint-caramos160c sudo[2111]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/grep -a 'System update\\|system update\\|apt\\|dpkg' /var/log/caramos-ota/2026-12-24.log
+[   85.741122] mint-caramos160c sudo[2115]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/journalctl -q --no-pager -u caramos-ota-system-update -n 40 -o cat
+[  208.440209] mint-caramos160c sudo[2332]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/systemctl mask --runtime --now caramos-ota-check.service
+[  208.692645] mint-caramos160c sudo[2411]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/systemctl stop caramos-ota-check.timer
+[  209.742720] mint-caramos160c sudo[2451]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/caramos-ota --stats off
+[  209.884047] mint-caramos160c sudo[2453]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/grep -qx STATS=no /etc/caramos-ota/stats.conf
+[  209.889048] mint-caramos160c sudo[2456]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/grep -h ^STATS /etc/caramos-ota/stats.conf
+[  210.818565] mint-caramos160c sudo[2500]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/caramos-ota --stats off
+[  210.883814] mint-caramos160c sudo[2502]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/grep -qx STATS=no /etc/caramos-ota/stats.conf
+[  210.889054] mint-caramos160c sudo[2504]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/systemctl stop caramos-ota-check.timer
+[  210.896513] mint-caramos160c sudo[2506]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/systemctl stop caramos-ota-system-update.timer
+[  210.904328] mint-caramos160c sudo[2508]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/systemctl mask caramos-ota-check.timer caramos-ota-system-update.timer
+[  211.087249] mint-caramos160c sudo[2588]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/grep -h ^STATS /etc/caramos-ota/stats.conf
+[  219.493277] mint-caramos160c sudo[3158]:    caram : PWD=/tmp ; USER=root ; COMMAND=/usr/bin/dpkg -i caramos-ota_1.7.0~test13-0caramos1_all.deb
+[  247.475812] mint-caramos160c sudo[3542]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/systemctl start --no-block caramos-ota-system-update.service
+[  247.486261] mint-caramos160c systemd[1]: Starting caramos-ota-system-update.service - CaramOS system updates...
+[  247.492207] mint-caramos160c systemd[1]: Started caramos-ota-system-update.service - CaramOS system updates.
+[  249.765928] mint-caramos160c caramos-ota[3546]: 2026-12-24T07:41:12.820159+07:00 [WARN] System update: dpkg is left half configured; running dpkg --configure -a first
+[  251.522866] mint-caramos160c caramos-ota[3546]: 2026-12-24T07:41:14.577073+07:00 [WARN] System update: packages are left half installed; running apt-get --fix-broken install first: libnm0 1.46.0-1ubuntu2.9, network-manager 1.46.0-1ubuntu2.9
+[  255.194968] mint-caramos160c systemd[1]: Reloading requested from client PID 4116 ('systemctl') (unit caramos-ota-system-update.service)...
+[  255.546164] mint-caramos160c systemd[1]: Reloading requested from client PID 4218 ('systemctl') (unit caramos-ota-system-update.service)...
+[  279.161143] mint-caramos160c systemd[909]: Starting caramos-ota-notices.service - CaramOS: show the notices from the CaramOS team...
+[  279.162240] mint-caramos160c systemd[909]: Started caramos-ota-notices.service - CaramOS: show the notices from the CaramOS team.
+[  285.177099] mint-caramos160c systemd[1]: Reloading requested from client PID 4801 ('systemctl') (unit caramos-ota-system-update.service)...
+[  363.431847] mint-caramos160c systemd[1]: Reloading requested from client PID 6910 ('systemctl') (unit caramos-ota-system-update.service)...
+[  382.733476] mint-caramos160c systemd[1]: caramos-ota-system-update.service: Deactivated successfully.
+[  382.733895] mint-caramos160c systemd[1]: caramos-ota-system-update.service: Consumed 44.579s CPU time, 1.1G memory peak, 0B memory swap peak.
+[  387.862451] mint-caramos160c sudo[12829]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/ls -t /var/log/caramos-ota/2026-12-23.log /var/log/caramos-ota/2026-12-24.log
+[  387.869135] mint-caramos160c sudo[12832]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/tail -n 6 /var/log/caramos-ota/2026-12-24.log
+[  397.003686] mint-caramos160c sudo[12887]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/ls -t /var/log/caramos-ota/2026-12-23.log /var/log/caramos-ota/2026-12-24.log
+[  397.011914] mint-caramos160c sudo[12890]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/grep -a 'System update\\|system update\\|apt\\|dpkg' /var/log/caramos-ota/2026-12-24.log
+[  397.021744] mint-caramos160c sudo[12894]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/journalctl -q --no-pager -u caramos-ota-system-update -n 40 -o cat
+[  399.709328] mint-caramos160c sudo[13006]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/ls -A /var/lib/caramos-ota
+[  422.105156] mint-caramos160c sudo[13054]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/cp -r /var/log/caramos-ota /var/lib/caramos-ota /tmp/tmp.K4G9q627be/
+[  422.123180] mint-caramos160c sudo[13056]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/mv /tmp/tmp.K4G9q627be/caramos-ota /tmp/tmp.K4G9q627be/log-or-lib
+[  422.138447] mint-caramos160c sudo[13060]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/cp /var/log/caramos-ota/2026-12-23.log /var/log/caramos-ota/2026-12-24.log /tmp/tmp.K4G9q627be/log/
+[  422.148475] mint-caramos160c sudo[13062]:    caram : PWD=/home/caram ; USER=root ; COMMAND=/usr/bin/cp /var/lib/caramos-ota/auto-update.json /var/lib/caramos-ota/migrations.json /var/lib/caramos-ota/state.json /var/lib/caramos-ota/system-update.json /var/lib/caramos-ota/handover-begun /tmp/tmp.K4G9q627be/lib/

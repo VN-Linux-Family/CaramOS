@@ -1343,6 +1343,29 @@ class InputMethodTests(RestoreCase):
                 self.assert_done("caramos")
                 self.assertEqual(values, self.user_dconf())
 
+    def test_ibus_filled_its_list_by_itself(self) -> None:
+        # Another account of the computer installed ibus-bamboo. IBus then writes it into the list of every account at the
+        # first start (seen on Mint 22.3, 24/12), and Cinnamon, which switches by its own list, never reaches it.
+        self.mint_account()
+        engines = "['xkb:us::eng', 'Bamboo', 'Bamboo::Candy', 'Bamboo::Us', 'Bamboo::Flag']"
+        self.dconf_values(user={**self.user_dconf(), ENGINES: engines, SOURCES: "[('xkb', 'us')]"})
+        self.assertEqual(CARAMOS, self.display_manager_login())
+        self.assertEqual("none", self.info()["input_method"])
+        self.ask_for_mints_look()
+        for _ in range(2):
+            self.assertEqual(CARAMOS, self.display_manager_login())
+            self.assert_lotus()
+        self.assert_done("caramos")
+
+    def test_a_chinese_engine_beside_cinnamons_list_stays_ibus(self) -> None:
+        # The conversion leaves such an account its IBus, and so does the way back.
+        self.mint_account()
+        self.dconf_values(user={**self.user_dconf(), ENGINES: "['xkb:us::eng', 'libpinyin']", SOURCES: "[('xkb', 'us')]"})
+        self.assertEqual(IBUS, self.display_manager_login())
+        self.ask_for_mints_look()
+        self.assertEqual(IBUS, self.display_manager_login())
+        self.assert_done()
+
     def test_ibus_in_cinnamons_list_comes_back(self) -> None:
         self.mint_account()
         self.dconf_values(user={**self.user_dconf(), SOURCES: "[('xkb', 'us'), ('ibus', 'Unikey')]"})

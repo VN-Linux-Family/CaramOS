@@ -1,0 +1,32 @@
+# qa-b1-x (1.5.4 Xfce, chưa cập nhật lần nào → N), 24/12 12:02-12:05: bản giả số 1.7.0 trên engine ~test14,
+# tự cập nhật tắt rồi bật. Trích những dòng script s27 in ra (log của caramos-ota, tên hệ thống, audit).
+PRETTY_NAME="CaramOS 1.6.0.1 Xfce"
+caramos-ota: ii 1.7.0~test14-0caramos1
+AUTO_UPDATE=no
+14:PRODUCT_VERSION = "1.7.0"
+2026-12-24T12:02:53.000589+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.7.0; available=True
+2026-12-24T12:02:53.202895+07:00 [INFO] Automatic update: off (/etc/caramos-ota/auto-update.conf); the Update Center asks first
+VERSION="1.6.0.1"
+(ảnh qa-b1-x-now-uc-new: Trung tâm cập nhật "CaramOS 1.7.0, Bạn đang dùng 1.6.0.1", nút "Cập nhật")
+AUTO_UPDATE=yes
+2026-12-24T12:03:43.316442+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.7.0; available=True
+2026-12-24T12:03:54.371095+07:00 [INFO] Running updater: /usr/bin/caramos-ota-update --target 1.7.0 --unattended --lock-fd 3
+2026-12-24T12:03:54.426180+07:00 [INFO] Automatic update: open desktops change from their next login
+2026-12-24T12:03:54.528224+07:00 [INFO] No pending migrations; finalizing release metadata for 1.7.0
+2026-12-24T12:03:54.738433+07:00 [INFO] Migration runner finished successfully
+2026-12-24T12:03:54.762939+07:00 [INFO] Automatic update to 1.7.0 finished
+(khởi động lại)
+lrwxrwxrwx /etc/os-release -> ../usr/lib/os-release
+base-files: /usr/lib/os-release
+VERSION="1.7.0"
+PRETTY_NAME="CaramOS 1.7.0 Xfce"
+VERSION_ID="1.7.0"
+DISTRIB_RELEASE=1.7.0
+DISTRIB_DESCRIPTION="CaramOS 1.7.0 Xfce"
+CaramOS 1.7.0 \n \l
+caramos-desktop packages: (không có)
+handover: ls: cannot access '/var/lib/caramos/handover-done': No such file or directory
+crashes: 0
+== 24/12 12:04:48 up 40s; PRETTY_NAME="CaramOS 1.7.0 Xfce"; caramos-release: VERSION="1.7.0"
+audit: 0 failed:
+(ảnh qa-b1-x-now-uc-170: "CaramOS đã được cập nhật", "Bạn đang dùng bản mới nhất, 1.7.0")

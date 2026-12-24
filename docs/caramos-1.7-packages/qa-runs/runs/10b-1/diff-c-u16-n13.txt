@@ -1,0 +1,199 @@
+u16-qa-b1-c: 13304 records, 1 account, 0 screenshots
+n13-qa-b1-c: 13302 records, 1 account, 0 screenshots
+Not allowed (0):
+Allowed (65):
+  files  /etc/X11/Xsession.d/97caramos-look-refresh  # caramos-ota's file, changed by aa42b4fa and 304303a5 (a removal on Cinnamon keeps the person's own sets)
+    before: 525d483dc7874f7608e927a70e6585bd5ec7228bc7878813496352231bfaf759	0644	root:root
+    after:  47e883c49409955fdd80d1b77e921a3757ae72315e3c16dc3b0f6a55c05c5d37	0644	root:root
+  files  /etc/apt/sources.list.d/caramos-test.sources  # the test PPA, added for the gate
+    before: (absent)
+    after:  655b8ea316365ba3a221201f04e41a0d6d6ec1a57ac0a7e6f0824de7d2716713	0644	root:root
+  files  /etc/caramos-ota/stats.conf  # caramos-ota writes the new text (the daily count's id, the new wait codes); STATS= stays as the person set it (TC-REP-03)
+    before: b48667dcf84113c95815571c504c3fc12be9fc59eac06e70d59d95b048b36ceb	0644	root:root
+    after:  f8958294bdafa8b6a3d83c718cd4daa286dd4678b56def36493d7c29c4979e3f	0644	root:root
+  files  /etc/cups/subscriptions.conf  # cupsd's own record of who listens (Cinnamon's printer applet subscribes at each login); not of a package
+    before: ba72ab2f13ac3fa00f2c3c59027400b8f770abdeac78f3ba83b1e88748bdaff7	0640	root:lp
+    after:  c992149098f077cde04438aa2057c36eaeb8b0c1383aae2734041fcd90a311a5	0640	root:lp
+  files  /etc/cups/subscriptions.conf.O  # cupsd's copy of the file before
+    before: 6d1d8f5767ac32fdbec8f3a5bd5b13fbf9e14e0fcf50baede5e2242d20efab14	0640	root:lp
+    after:  96489d9830949189d93989731ffda7fa47bb6b4348429a756e7035d7144b8ee4	0640	root:lp
+  files  /etc/systemd/system/caramos-ota-check.timer  # masked by the test until phase (b), so that no check ran early
+    before: -> /dev/null	0777	root:root
+    after:  (absent)
+  files  /etc/systemd/system/caramos-ota-system-update.timer  # the same
+    before: -> /dev/null	0777	root:root
+    after:  (absent)
+  files  /usr/bin/caramos-ota  # the engine of 1.7
+    before: f35afe0f057a88dd03169fa02b8eb6b90ce9e9fba3abc4942dc0db5677147f58	0755	root:root
+    after:  2e6c16fc53d49ad7df85398cc20027f61822fa8eb9e4a20fda6980b3672a6cb4	0755	root:root
+  files  /usr/bin/caramos-ota-update  # the same
+    before: 8b5227888e084dca714e276fd31dfbe61904d996011e2c7d5e99c6fdabf55a19	0755	root:root
+    after:  b31823ee0222de0547598ebcf8c6b3e8494f611305a460ed35bb2e845130edd6	0755	root:root
+  files  /usr/share/caramos-ota/auto-update/caramos-auto-update-helper  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 4e7a5e79ffe2d7a49bd1d1f03c57cb632a970e81f112b492e243a54a5119e229	0755	root:root
+    after:  c46e2e912c222d60382b9c1fa2b61fc5ef8b59bc049760137218e94bdb92dc9b	0755	root:root
+  files  /usr/share/caramos-ota/customize/SOURCE  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: d4c447150d02d43ed4720590cea9678e4f6b7cf71960730bf91a093e70091363	0644	root:root
+    after:  9aaf5541688ca813b551d1fb42e0b20605b066df82adbb58383b7691c6df2ed1	0644	root:root
+  files  /usr/share/caramos-ota/customize/__pycache__  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: dir	0755	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/customize/__pycache__/apply.cpython-312.pyc  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 979a7d4d2616a0d033a9c6f45def98f9b3b8a3b230be2c5670d930ed4de731d4	0644	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/customize/__pycache__/download.cpython-312.pyc  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: dd2101a061469aa77e19e3578a22e562903d2c14dccf04f63ded331314547221	0644	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/customize/__pycache__/words.cpython-312.pyc  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 386ba545cbd42a2cbfc0162310060c41459f867049887e4f12d5e91980ab1ef8	0644	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/customize/apply.py  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 563aa380962c822886e08164f2998a3e3ba6568aa1ea92dd2538e93e383c975c	0644	root:root
+    after:  786b88f364b783c562f5bc8cf4d244103faf94bd40f0c61424d4cc104df73d43	0644	root:root
+  files  /usr/share/caramos-ota/customize/engine.py  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 64d7be7da28771c7d9e83d7f4ded05fbf6ecc374465c398b6dcb7d2a3673b9e4	0644	root:root
+    after:  3e5f9e7e60f3ab5eb06eeb9dc90647e88b81b9023cfe582021948639666f0575	0644	root:root
+  files  /usr/share/caramos-ota/customize/session.py  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: ff5911a32d140f843a38d9cf7c0c31b0b9e23d254455b5c2de4e7f760abfea84	0755	root:root
+    after:  1e11d47181200f1d8719e69a7e53f296b0c45115c68afbc7ada1365813793162	0755	root:root
+  files  /usr/share/caramos-ota/customize/wallimg.py  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 261aa02c2e207a9f1bc248514c2d02b4f23a8d5e232b0e7ad72803f80937ce4b	0644	root:root
+    after:  53886fff55a6a324ccc8afb17b0cdad8e1d199e4263fbd31414b46144adace42	0644	root:root
+  files  /usr/share/caramos-ota/customize/xfce.py  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 0c001396d6c4b64d0c525bb59e03e90073a2f9b76e42351aab448048c9f04a3c	0644	root:root
+    after:  67de747a8bbf5e0495d1a528ba4721fd6a6a31754431edf17cbbf8a95bd6c0f2	0644	root:root
+  files  /usr/share/caramos-ota/desktop-shortcut/caramos-desktop-shortcut  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 6314eb5d9df8a999b3151c60a547c399790860d0238c5980ae501acf8f0a4e26	0755	root:root
+    after:  bfca856466c1d09789ba28e7fbf59650a988604bedbc3a1a89a319d9b9ca0d86	0755	root:root
+  files  /usr/share/caramos-ota/driver-check/caramos-driver-check-helper  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 69079d189cb92324d92a8fcb13843b3d9288c172a0beaa3a0f56fdaed0bbe97a	0755	root:root
+    after:  914454a617617c172097cdcb8df4e743ecd6e62b063157d4334931cc354e582f	0755	root:root
+  files  /usr/share/caramos-ota/driver-check/caramos_driver_check/app.py  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: b0a478c3ee8d2b2c2e62cabfdb3cfa7af7e7d6a83e5f2022f7f750969b1b4fc2	0644	root:root
+    after:  cd11e9d5a4c8815f19a942309ec8a7d63db87b8c58a4ca92331f2e3a9f8c06a8	0644	root:root
+  files  /usr/share/caramos-ota/lab/caramos-lab-helper  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: d82931aef295b649f189014b0f3b19cfcfdeba61877f31f760f167f0e072231d	0755	root:root
+    after:  e4917c4d5e35728cf18a0a1ee5c97e3034eee7a84f1e7a8bb3691ceba2960936	0755	root:root
+  files  /usr/share/caramos-ota/lab/caramos-lab-veyon-check  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: dbdba8c8913374ba0134396888e0527d8e63180f18eb53a1a443cd196cc17524	0755	root:root
+    after:  c5f0e5d1f0871eb0a762c5ea8580d7985190843284f577c278741cf52d492c49	0755	root:root
+  files  /usr/share/caramos-ota/look-system/caramos-look-login  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 381f499cae6d63a91c26b6b80ea085aa7ab4f33d31849efc7dcbc5cfd1ebb3e9	0755	root:root
+    after:  88ff5b1fa8ccda4fef79ba268ce31d556253f379075accdd2a424b6eb075d60f	0755	root:root
+  files  /usr/share/caramos-ota/look-system/caramos-look-system-helper  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: d007231b63c9d4181afb568a7167b4f9c3ace2f21835f9ff220d6e39e006b9ae	0755	root:root
+    after:  0180956f05228c635d804ac8e016ffc48c4258936e4fb94040a4a4ea72e4aaa7	0755	root:root
+  files  /usr/share/caramos-ota/remove-application/caramos_remove_application.py  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: eb71f6446d484326b33b791539ca88082bbb7230206c95c3b7a0745e7ad12b81	0644	root:root
+    after:  ceca318233b3094e1cb171c8cef2c415b03d3b4566715336d00d0c6c5cf615ce	0644	root:root
+  files  /usr/share/caramos-ota/slideshow/slides/apps.html  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 71f311ec89a83f0ca1ba9e9752fbd821cc1d33fd336101dcc5407a157cda6b58	0644	root:root
+    after:  1c2639eae2a9ac957234f5cecc70945bfbd24aa061237b7c82ff95006b92681f	0644	root:root
+  files  /usr/share/caramos-ota/slideshow/slides/community.html  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 42c226b49d13ac3a82951b493de171c0f886a0654eb8502495cb9476b4c81bf1	0644	root:root
+    after:  fb9ebfea9ec01cc1aae96c7ffc8fc2942d8687ca7c2de909724b45b8f01736d3	0644	root:root
+  files  /usr/share/caramos-ota/slideshow/slides/en/apps.html  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 02a7e38470b428b871f2b1dd2c63922776f4c9cd8ffd5453e81b328828a7efb7	0644	root:root
+    after:  d9ad1951c69705338d2739a8daf0a9a1ae297f6b2bab88f53d08d34cbd9d03d4	0644	root:root
+  files  /usr/share/caramos-ota/slideshow/slides/en/community.html  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 3148bfe57d343dbe13d3262956e5be2cae45af9f6de129f03f06b6daed02171e	0644	root:root
+    after:  b586eb49c16c3fffaf0b5c9415555bba432f63b551ad6539634f83301fcca5d6	0644	root:root
+  files  /usr/share/caramos-ota/slideshow/slides/icons-app/Facebook_Logo_(2019).png  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 23fb3d2841ef3cec7df3262866cb653f0d64cfe19c4a67ddbf9eadfa8b8e3f49	0644	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/slideshow/slides/icons-app/Icon_of_Zalo.svg.png  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 4b5d9cd9462139b5ae37fd8f66477bff97a15746628679b20a49d72bcf6eeeea	0644	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/slideshow/slides/icons-app/animation-0036.png  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 71007dfb8990e8e710122f4e0f78ab7b3f4bcc9a1231805fe317b4b78b5f2e14	0644	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/slideshow/slides/icons-app/github.png  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 746a99c72ea79104a3681e9876a434a26110be9db1294219d3e7b532d3c371fe	0644	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/slideshow/slides/icons-app/google-chrome-web-browser-logo-computer-icons-chrome.jpg  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: d91f291c2a6423717d3787b2b377268d976ea27dfd71ce3754ed9d2afd8f709b	0644	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/slideshow/slides/icons-app/onlyoffice.png  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 7795335ba160beae09743de6a53640c85b3a92bd7ecd3b2dfda2580b52805d58	0644	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/slideshow/slides/icons-app/splash.png  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 75ea983939b897ed2c466315fef2402bc92a8ec8f355b190860274083f86cdb6	0644	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/slideshow/slides/icons-app/wps.png  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: b4fcc3052b5a223444e66f019d5ae3e3aeea1b77d7931ec8a0c66b0869b8f635	0644	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/slideshow/slides/link/slideshow.css  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: df1c3c1f6d05f62f50035ce5a7339e79f11fcaa777327a0833948a1cd69eecbb	0644	root:root
+    after:  78f3057bf27a1ebabb7d57588f74824820578341462aa3e6b6feefb1e6e1fcdd	0644	root:root
+  files  /usr/share/caramos-ota/slideshow/slides/screenshots/splash.png  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 75ea983939b897ed2c466315fef2402bc92a8ec8f355b190860274083f86cdb6	0644	root:root
+    after:  (absent)
+  files  /usr/share/caramos-ota/source  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: (absent)
+    after:  dir	0755	root:root
+  files  /usr/share/caramos-ota/source/caramos-enable-source-helper  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: (absent)
+    after:  e085a361be3aa54a7d7fec2f056dd3954c629778d13f6489564ae3670a2f915d	0755	root:root
+  files  /usr/share/caramos-ota/source/caramos-ppa.sources  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: (absent)
+    after:  6e1fb316ac4129dbc55da4cdb2397f05dca00481d8eae95e4ec8cd3eed7e7af3	0644	root:root
+  files  /usr/share/caramos-ota/xfce/caramos-restore-look  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 47e1a6930b6d12000622bf9720d06cd0edbe8e21620dbc7b5f0fcaa57ab68a42	0755	root:root
+    after:  562895488526f6e9a176939a29afc73f72bcfa021351c5954562942097a3bc04	0755	root:root
+  files  /usr/share/caramos-ota/xfce/caramos-super-key  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 9f8a85d488e05675ab93793385e9f70a88018b2784700d9983b21609a482dbf7	0755	root:root
+    after:  e113e03bc3aa8aa7103f9c00383da74a8b5612c7297f5ede80cfb221783b818f	0755	root:root
+  files  /usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/calendar_popup.py  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: e0689bde5637a7ce7430044ab7383d0ce50cd46d3cf34ca7ac8ad2e34ba54763	0644	root:root
+    after:  65572cdd79bc38186862927169016b911826d912b5fd2940fb5ec7ff3e409a57	0644	root:root
+  files  /usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/clock.py  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 5ed6098610f3b117201531ed6eaca34bc4e48b7c6089f23e8c1b1b6d3b734c2a	0644	root:root
+    after:  c63f70402968e6984e1b614cef31c0d262f304ad06212428a452b78940af9b26	0644	root:root
+  files  /usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/lunar.py  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+    before: 6eb2bd67d08e493945a13278d670197be0d49741658ee7a9da80494b6fa3274c	0644	root:root
+    after:  337a4e04da23f614a5cc9e71c30761757731dc2c2d8089e477b9843d9cf73499	0644	root:root
+  files  /usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js  # caramos-ota 1.7's postinst writes its lunar calendar patch again (cinnamon_patches, ca99f0d8: the code is written out in the module); the calendar looks the same (pictures date2 before and after)
+    before: 0364260d50c9fb549fbcac6e22f09e422c098448c883c6d84ed7252e2003a03b	0644	root:root
+    after:  35e8fbac8b9a799e470f479836d648fd52cd7cd4ccad1197945f94f0f8c2cf52	0644	root:root
+  files  /usr/share/icons/hicolor/128x128/apps/caramos-business.png  # caramos-business 0.4.3 ships its icon as PNG in each size instead of one SVG
+    before: (absent)
+    after:  541e608c752c09f923c0fe5c1d8e776763a18133cb2633281c278ea2e4b6a9ff	0644	root:root
+  files  /usr/share/icons/hicolor/16x16/apps/caramos-business.png  # caramos-business 0.4.3 ships its icon as PNG in each size instead of one SVG
+    before: (absent)
+    after:  fa9fcb76bb4d31efc3383b217af34fb545b569fdd28cf7c2f0aad2702b2af7b4	0644	root:root
+  files  /usr/share/icons/hicolor/24x24/apps/caramos-business.png  # caramos-business 0.4.3 ships its icon as PNG in each size instead of one SVG
+    before: (absent)
+    after:  383264180a98891af8055dc49061527ec7f3f6fb9d2ed2e09ea681255b785b61	0644	root:root
+  files  /usr/share/icons/hicolor/256x256/apps/caramos-business.png  # caramos-business 0.4.3 ships its icon as PNG in each size instead of one SVG
+    before: (absent)
+    after:  6d644e9b652ac2e5841ab917ad415262beafc0595b8e87faf98d898ca3e95ca0	0644	root:root
+  files  /usr/share/icons/hicolor/32x32/apps/caramos-business.png  # caramos-business 0.4.3 ships its icon as PNG in each size instead of one SVG
+    before: (absent)
+    after:  db7b092255e087c10ba8564fd16cf3a8d93381a09899431e12f38fa2ee5a14e1	0644	root:root
+  files  /usr/share/icons/hicolor/48x48/apps/caramos-business.png  # caramos-business 0.4.3 ships its icon as PNG in each size instead of one SVG
+    before: (absent)
+    after:  3007f5a1274d2cd352d08a9273fa803d868bcdbfc84a4784ca516ae6e10fff84	0644	root:root
+  files  /usr/share/icons/hicolor/512x512/apps/caramos-business.png  # caramos-business 0.4.3 ships its icon as PNG in each size instead of one SVG
+    before: (absent)
+    after:  e53b2090ae0192c5aa62d50f71c281bb432ac8257e0254f0ccd614a1aed77109	0644	root:root
+  files  /usr/share/icons/hicolor/64x64/apps/caramos-business.png  # caramos-business 0.4.3 ships its icon as PNG in each size instead of one SVG
+    before: (absent)
+    after:  0cbf4e75a259d50eae1379ce44bb8294c9ad64a8fd3d8c9dee30b6d4be8e603f	0644	root:root
+  files  /usr/share/icons/hicolor/scalable/apps/caramos-business.svg  # caramos-business 0.4.3 ships its icon as PNG in each size instead of one SVG
+    before: 52b5ecadefc35ad174a960905af3d3ef56151e40352925451c8011412664e0c9	0644	root:root
+    after:  (absent)
+  not-captured  boot:efibootmgr -v  # the test machines start with BIOS: nothing to read, before and after
+    before: !error efibootmgr exited 2: EFI variables are not supported on this system. | error trace:
+    after:  !error efibootmgr exited 2: EFI variables are not supported on this system. | error trace:
+  packages  caramos-business  # 0.4.2 -> 0.4.3 (Cinnamon, where CaramOS Doanh nghiệp is set up)
+    before: 0.4.2 install ok installed
+    after:  0.4.3 install ok installed
+  packages  caramos-ota  # 1.6.0.1-0caramos2 -> 1.7.0~test<N>-0caramos1, the change under test
+    before: 1.6.0.1-0caramos2 install ok installed
+    after:  1.7.0~test13-0caramos1 install ok installed
+  services  caramos-ota-check.timer  # the same mask, seen as a unit
+    before: (absent)
+    after:  enabled enabled
+  services  caramos-ota-system-update.timer  # the same
+    before: (absent)
+    after:  enabled enabled

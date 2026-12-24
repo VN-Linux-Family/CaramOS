@@ -4,7 +4,7 @@ PACKAGES := libxfce4panel-2.0 gtk+-3.0 x11
 # Everything the Control Center will use; --as-needed (debian/rules) drops what stays unused.
 CC_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libnm libpulse libpulse-mainloop-glib xrandr x11 json-glib-1.0
 # The launcher (the CaramOS look's Start button) reads the system menu with garcon.
-LN_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 garcon-1 json-glib-1.0
+LN_PACKAGES := libxfce4panel-2.0 libxfce4util-1.0 gtk+-3.0 libxfconf-0 garcon-1 json-glib-1.0
 # The app name of the top bar (the macOS look) follows the active window with libwnck.
 AN_PACKAGES := libxfce4panel-2.0 gtk+-3.0 libxfconf-0 libwnck-3.0
 # The workspaces as dots (workspaces-1) follow them with libwnck too.

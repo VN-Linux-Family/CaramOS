@@ -91,6 +91,10 @@ msgstr "Tắt máy bây giờ?"
 msgid "Log out now?"
 msgstr "Đăng xuất bây giờ?"
 
+#. Translators: the question before the launcher's Restart button starts the computer again.
+msgid "Restart now?"
+msgstr "Khởi động lại bây giờ?"
+
 #: src/launcher/ln-window.c:1198
 msgid "Cancel"
 msgstr "Hủy"
@@ -126,6 +130,12 @@ msgstr "Bỏ ghim"
 
 msgid "Pin to the top"
 msgstr "Ghim lên đầu menu"
+
+msgid "Add to the desktop"
+msgstr "Đưa ra màn hình nền"
+
+msgid "Uninstall"
+msgstr "Gỡ cài đặt"
 
 msgid "All"
 msgstr "Tất cả"

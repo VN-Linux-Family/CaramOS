@@ -2686,6 +2686,14 @@ def launcher_options(sel):
     return pins | {k: v for k, v in out.items() if v != LN_DEFAULTS[k] or (k == "columns" and out["view"] == "list")}
 
 
+def launcher_js_options(sel):
+    """launcher_options for launcher.js, with "power" False in the square frame (the Hyprland look): a search box over
+    the apps, no power button. caramos-launcher on Xfce leaves it out by its own frame setting."""
+    sm = sel["start-menu"]
+    square = sm["use"] == "launcher" and sm.get("frame", "round") == "square"
+    return launcher_options(sel) | ({"power": False} if square else {})
+
+
 def launcher2_options(mods, sel, variant):
     """The launcher's "Mục đang chọn", "Viền bảng" and "Phông chữ" for caramos-launcher with launcher-2 on Xfce:
     {property: value} of those not at the plugin's defaults (select fill, border hairline, the theme's selection
@@ -3715,8 +3723,8 @@ def build_look(mods, sel, variant, orig, pins):
     elif "menu-label" not in orig["menu"]:
         menu.pop("menu-label", None)
     look["menu"] = menu
-    if launcher_options(sel):
-        look["launcher-options"] = launcher_options(sel)
+    if launcher_js_options(sel):
+        look["launcher-options"] = launcher_js_options(sel)
     if launchpad_options(sel):
         look["launchpad-options"] = launchpad_options(sel)
     if winstart_options(sel):
@@ -5492,6 +5500,9 @@ def refresh():
                     apply.USER_GTK.write_text(apply.MARK + "\n" + gtk + plain)
                 if desktop() == "xfce":
                     refresh_layer(mods, sel, a)
+                    apply.sleep_icon()  # the moon of "Ngủ" (caramos-launcher): before, only a change of look wrote it
+                else:
+                    apply.launcher_options(launcher_js_options(sel))  # launcher.js takes "power" from here
                 refresh_glass(sel, a)
         for name in lost:
             print(f"dropped {name}", file=sys.stderr)

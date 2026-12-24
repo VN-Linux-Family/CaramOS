@@ -383,6 +383,7 @@ var WinStart = class WinStart {
             this._none = new St.Label({style_class: 'caramos-ws-empty', text: tr('Không tìm thấy kết quả nào.', 'No results.')});
             list.add(this._none);
         }
+        this._picked = false;   // the choice moved by the keys since: it follows its file (_drawFiles)
         this._fileParts = [];
         this._drawFiles();
     }
@@ -403,9 +404,9 @@ var WinStart = class WinStart {
     // come: the rows above stay under the pointer, the choice and the scrolling where they were (as launcher.js).
     _drawFiles() {
         const files = homesearch.merge(this._recentFound, this._files.found), chosen = this.rows[this.selected];
-        const uri = chosen && chosen._uri;
+        const file = chosen && chosen._uri, uri = this._picked ? file : null;
         this.rows = this.rows.filter(row => !row._uri);
-        if (uri) this.selected = -1;
+        if (file) this.selected = -1;
         this._fileParts.forEach(part => part.destroy());
         this._fileParts = this._group(this._resultList, tr('Tệp', 'Files'), files, i => {
             const row = this._row(i.create_icon_texture(24), i.get_name(), () => {
@@ -763,6 +764,7 @@ var WinStart = class WinStart {
             const from = this.selected < 0 ? (move > 0 ? -1 : n) : this.selected;
             const to = from + move;
             if (to >= 0 && to < n) this._select(to);
+            this._picked = true;
             return Clutter.EVENT_STOP;
         }
         // Enter opens the selection, or the first result while searching (on Windows, Enter on the empty Start

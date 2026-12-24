@@ -1,0 +1,101 @@
+# m20: Mint 22.0 Cinnamon
+RELEASE=22.3
+CODENAME=zena
+EDITION="Cinnamon"
+Cinnamon 6.6.9
+caramos-ota:
+ *** 1.7.0~test13-0caramos1 500
+caramos-desktop-cinnamon:
+ *** 1.7.0~test13-0caramos1 500
+caramos-desktop-xfce:
+xfce4-caramos-plugin:
+114
+RELEASE=1.6.0.1 CODENAME=zena EDITION="Cinnamon" DESCRIPTION="CaramOS 1.6.0.1 Cinnamon" DESKTOP=Gnome TOOLKIT=GTK NEW_FEATURES_URL=https://caramos.org/ RELEASE_NOTES_URL=https://caramos.org/ USER_GUIDE_URL=https://caramos.org/ GRUB_TITLE=CaramOS 1.6.0.1 Cinnamon 
+deb http://packages.linuxmint.com zena main upstream import backport #id:linuxmint_main
+deb http://archive.ubuntu.com/ubuntu noble main restricted universe multiverse
+deb http://archive.ubuntu.com/ubuntu noble-updates main restricted universe multiverse
+deb http://archive.ubuntu.com/ubuntu noble-backports main restricted universe multiverse
+deb http://security.ubuntu.com/ubuntu/ noble-security main restricted universe multiverse
+Types: deb
+URIs: https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu
+Suites: noble
+Components: main
+deb [arch=amd64 signed-by=/etc/apt/keyrings/fcitx5-lotus.gpg] https://fcitx5-lotus.pages.dev/apt/noble noble main
+captain 1.1.2
+cinnamon 6.6.9+zena
+fcitx5 5.1.7-1build3+caramos2
+linux-image-generic 6.8.0-38.38
+mintupdate 7.1.4.1
+muffin 6.6.3+zena
+warpinator 2.0.4+zena
+6.8.0-38-generic
+failed: 
+audit: []
+apt-get check: 0
+dist-upgrade: 590 upgraded, 36 newly installed, 0 to remove and 0 not upgraded.
+0
+manual: caramos-branding caramos-desktop-cinnamon caramos-ota caramos-settings-cinnamon caramos-settings-common 
+mint-meta: mint-meta-cinnamon mint-meta-cinnamon-dvd mint-meta-core mint-meta-gnome mint-meta-main mint-meta-x64 
+caramos-ota: /etc/apt/sources.list.d/caramos-ppa.sources
+caramos-settings-common: /etc/apt/sources.list.d/fcitx5-lotus.list
+documents ok
+git version 2.56.1
+ *** 1:2.56.1-0ppa1~ubuntu24.04.1 500
+        500 https://ppa.launchpadcontent.net/git-core/ppa/ubuntu noble/main amd64 Packages
+com.github.tchx84.Flatseal
+dpkg-query: no packages found matching vlc
+dpkg-query: no packages found matching hypnotix
+libreoffice-writer ii 
+thunderbird ii 
+
+# m21: Mint 22.1 Xfce
+RELEASE=22.3
+CODENAME=zena
+EDITION="Xfce"
+caramos-gtk-trim:amd64	1.0.0
+xfce4-caramos-plugin:amd64	2.21.0
+xfce4-panel	4.18.4-1build2
+caramos-ota:
+ *** 1.7.0~test13-0caramos1 500
+caramos-desktop-cinnamon:
+caramos-desktop-xfce:
+ *** 1.7.0~test13-0caramos1 500
+xfce4-caramos-plugin:
+ *** 2.21.0 500
+98
+RELEASE=1.6.0.1 CODENAME=zena EDITION="Xfce" DESCRIPTION="CaramOS 1.6.0.1 Xfce" DESKTOP=Gnome TOOLKIT=GTK NEW_FEATURES_URL=https://caramos.org/ RELEASE_NOTES_URL=https://caramos.org/ USER_GUIDE_URL=https://caramos.org/ GRUB_TITLE=CaramOS 1.6.0.1 Xfce 
+deb http://packages.linuxmint.com zena main upstream import backport #id:linuxmint_main
+deb http://archive.ubuntu.com/ubuntu noble main restricted universe multiverse
+deb http://archive.ubuntu.com/ubuntu noble-updates main restricted universe multiverse
+deb http://archive.ubuntu.com/ubuntu noble-backports main restricted universe multiverse
+deb http://security.ubuntu.com/ubuntu/ noble-security main restricted universe multiverse
+Types: deb
+URIs: https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu
+Suites: noble
+Components: main
+deb [arch=amd64 signed-by=/etc/apt/keyrings/fcitx5-lotus.gpg] https://fcitx5-lotus.pages.dev/apt/noble noble main
+captain 1.1.2
+fcitx5 5.1.7-1build3+caramos2
+linux-image-generic 6.8.0-51.52
+mintupdate 7.1.4.1
+warpinator 2.0.4+zena
+xfce4-panel 4.18.4-1build2
+6.8.0-51-generic
+failed: ● casper-md5check.service loaded failed failed casper-md5check Verify Live ISO checksums;
+audit: []
+apt-get check: 0
+dist-upgrade: 569 upgraded, 30 newly installed, 0 to remove and 0 not upgraded.
+0
+manual: caramos-branding caramos-desktop-xfce caramos-gtk-trim caramos-ota caramos-settings-common caramos-settings-xfce 
+mint-meta: mint-meta-core mint-meta-xfce 
+caramos-ota: /etc/apt/sources.list.d/caramos-ppa.sources
+caramos-settings-common: /etc/apt/sources.list.d/fcitx5-lotus.list
+documents ok
+git version 2.56.1
+ *** 1:2.56.1-0ppa1~ubuntu24.04.1 500
+        500 https://ppa.launchpadcontent.net/git-core/ppa/ubuntu noble/main amd64 Packages
+com.github.tchx84.Flatseal
+dpkg-query: no packages found matching vlc
+dpkg-query: no packages found matching hypnotix
+libreoffice-writer ii 
+thunderbird ii 

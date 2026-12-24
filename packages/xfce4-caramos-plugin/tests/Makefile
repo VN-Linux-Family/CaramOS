@@ -23,7 +23,7 @@ CFLAGS ?= -O2 -g
 override CFLAGS += -Wall -Wextra -Wno-unused-parameter -ffp-contract=off -DFIXTURES_DIR='"$(CURDIR)/fixtures"' -DDATA_DIR='"$(abspath ../data)"' -DMULTIARCH='"$(shell $(CC) -print-multiarch)"' -I$(SRCDIR) $(SAN) $(shell $(PKG_CONFIG) --cflags $(PACKAGES))
 override LDLIBS += $(shell $(PKG_CONFIG) --libs $(PACKAGES)) -lm
 
-LN_PACKAGES := gtk+-3.0 garcon-1 libxfconf-0 json-glib-1.0
+LN_PACKAGES := gtk+-3.0 libxfce4util-1.0 garcon-1 libxfconf-0 json-glib-1.0
 LN_SRCDIR := ../src/launcher
 LN_SOURCES := $(filter-out $(LN_SRCDIR)/ln-plugin.c,$(sort $(wildcard $(LN_SRCDIR)/*.c)))
 

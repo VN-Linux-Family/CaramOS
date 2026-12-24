@@ -8,6 +8,63 @@ from __future__ import annotations
 
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     (
+        "1.7.0",
+        "Cập nhật yên tâm hơn, menu Start tiện hơn",
+        "Safer updates, and a handier Start menu",
+        (
+            "Màn hình của bạn vẫn như trước khi cập nhật, chỉ có menu Start thêm vài thứ nhiều bạn đã hỏi (xem bên "
+            "dưới). Những gì bạn đã tự chỉnh vẫn giữ nguyên.",
+            "Thay đổi nằm ở bên trong: giao diện và cài đặt có sẵn của CaramOS nay là các gói phần mềm, như mọi ứng "
+            "dụng khác, thay cho hơn một trăm bước chỉnh máy nối tiếp nhau. Máy cài mới từ 1.7.0 đã dùng cách này. Làm "
+            "vậy để kiểm tra từng bản cập nhật dễ hơn, và để máy cài mới với máy dùng đã lâu giống nhau.",
+            "Máy tắt ngang lúc đang cập nhật thì tới lần kiểm tra sau, máy tự cài nốt. Bản nào cài lỗi thì máy báo một "
+            "lần rồi chờ bạn bấm cập nhật lại, không tự cài đi cài lại.",
+            "Mỗi ngày khi kiểm tra cập nhật, máy nâng cấp luôn những phần mềm mà CaramOS có bản riêng, như bộ gõ Fcitx "
+            "5 và Veyon, kể cả khi bạn tắt Tự động cập nhật.",
+            "Mỗi ngày CaramOS đếm xem có bao nhiêu máy đang dùng. Mã số để đếm nay tính từ mã máy và địa chỉ card "
+            "mạng, nên phòng máy cài từ một ổ mẫu không còn bị đếm thành một máy. Máy không gửi hai thứ đó đi. Muốn "
+            "tắt thì chạy sudo caramos-ota --stats off.",
+            "Menu Start có nút nguồn cạnh ô tìm kiếm: Ngủ, Khởi động lại, Tắt máy, Đăng xuất. Bấm chuột phải vào một "
+            "app thì có thêm Đưa ra màn hình nền và Gỡ cài đặt.",
+            "Bản Cinnamon: gõ tìm trong menu Start rồi bấm vào kết quả thì app hay file mở ngay. Trước đây, lúc menu "
+            "còn đang tìm file, bấm hay bị trượt. Mở app Lịch rồi đổi giao diện cũng không còn làm màn hình rơi vào "
+            "chế độ dự phòng.",
+            "Bản Xfce: lần đầu bấm Start sau khi đăng nhập, menu hiện nhanh hơn gấp đôi. Menu mở được cả những app hỏi "
+            "mật khẩu quản trị, như Nguồn Phần mềm. Đổi độ phân giải hay đổi màn hình, thanh tác vụ vẫn vừa khít. Gõ "
+            "tìm một file rồi bấm vào là mở, kể cả khi menu còn đang tìm.",
+            "Cài mới từ ISO 1.7.0: trình cài đặt của bản Cinnamon gõ được tiếng Việt ở ô tên, và múi giờ chọn sẵn là "
+            "Việt Nam, không còn là Bangkok, cả khi cài bằng tiếng Anh. Muốn dừng cài đặt giữa chừng thì trình cài đặt "
+            "hỏi lại rõ ràng rồi thoát, không còn báo lỗi. Sao chép đường dẫn thì luôn đủ tên file, chọn nhiều file "
+            "cũng chép đủ.",
+        ),
+        (
+            "Your desktop looks the same after this update, apart from a few things in the Start menu that many of you "
+            "asked for (see below). Every setting you changed is kept.",
+            "The change is inside. The look, settings and defaults of CaramOS now come as ordinary Debian packages, "
+            "not as more than a hundred update steps run one after another. New installs of 1.7.0 work this way. It "
+            "makes each update easier to test, and the aim is that new and old computers are the same.",
+            "If the power goes out during an update, the next check finishes the job. An update that fails is reported "
+            "once and then waits for you, instead of trying again and again.",
+            "The daily check also updates the programs CaramOS builds itself, such as the Fcitx 5 input method and "
+            "Veyon, even with Automatic updates off.",
+            "CaramOS counts the computers in use each day. The number now comes from the computer's ID and a network "
+            "card's address, so a school lab cloned from one disk no longer counts as one computer. Neither is sent. "
+            "To opt out, run sudo caramos-ota --stats off.",
+            "The Start menu has a power button beside the search box: Sleep, Restart, Shut down and Log out. A right "
+            "click on an app also offers Add to the desktop and Uninstall.",
+            "Cinnamon edition: a click on a search result in the Start menu opens it at once. Before, clicks were "
+            "often lost while the menu was still looking for files. Changing the look after you have opened the "
+            "Calendar app no longer sends the desktop into fallback mode.",
+            "Xfce edition: the Start menu opens more than twice as fast the first time after you log in, and it starts "
+            "programs that ask for an administrator's password, such as Software Sources. The taskbar still fits when "
+            "you change the resolution or the screen. A click on a file it found opens it, even while it is still "
+            "looking.",
+            "New installs from the 1.7.0 ISO: on Cinnamon, the installer's name field takes Vietnamese. In Vietnam, it "
+            "picks Ho Chi Minh City and no longer Bangkok, in English too. Leaving the installer half way no longer "
+            "ends in an error message. Copy path gives every file name whole, for several files too.",
+        ),
+    ),
+    (
         "1.6.0.1",
         "Sửa lỗi thanh tác vụ và phím Windows trên bản Xfce",
         "Taskbar and Windows key fixes for the Xfce edition",

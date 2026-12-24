@@ -25,8 +25,8 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
-| GĐ2 | 88 | 82 | 0 | 6 | 0 | 0 | 5 trên 78 |
-| GĐ3 | 24 | 23 | 10 | 1 | 0 | 0 | 1 trên 18 |
+| GĐ2 | 88 | 83 | 0 | 5 | 0 | 0 | 4 trên 78 |
+| GĐ3 | 24 | 22 | 10 | 1 | 0 | 1 | 2 trên 18 |
 | GĐ4a | 71 | 36 | 20 | 31 | 0 | 4 | 31 trên 61 |
 | GĐ4b | 91 | 62 | 62 | 26 | 0 | 3 | 24 trên 79 |
 
@@ -48,7 +48,6 @@ Thời gian là ước chừng công của một người trên một máy, khô
 |---|---|---|---|
 | ISO-05 | Nút "Thoát" ở trang bàn phím của trình cài đặt, lỗi có từ 1.5.2: đã có bản sửa, chờ xem trên máy | 2 giờ | Có |
 | REG-02 | Báo cho người dùng khi bản mới chỉ gồm gói: sửa ở 1.7.0.1 | – | – |
-| PERF-01 | Máy ảo 2 GB, ba lần mỗi ISO, đang đo | 2 giờ | Có |
 | REL-01 | Bấm giờ lần tải lên PPA thử tới | Làm cùng lần tải | Có |
 
 ### GĐ3
@@ -173,7 +172,7 @@ Các biên bản khác nhau:
 | PKG-04 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_versions.py` | `3a4588e8` | – |
 | PKG-06 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_order_and_apps.py`; piuparts [run 51427940289](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427940289) | `3a4588e8` | – |
 | PKG-07 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_package_rules.py`; `test_artwork.py` của caramos-artwork | `3a4588e8` | – |
-| PKG-09 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
+| PKG-09 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce, [runs/4a-pkg09.md](runs/4a-pkg09.md) | ISO `e4613306`, gói `~test14`; bản sửa `5b745df7` | |
 | PKG-10 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_package_rules.py`; [phase-2.md](phase-2.md), "Cổng GĐ2 trên máy cài từ ISO"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `3a4588e8`; máy cài từ ISO `49ec0e42`; `e4613306` | – |
 | PKG-11 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_package_rules.py` | `3a4588e8` | – |
 | PKG-12 | P1 | đạt | `packages/caramos-desktop/tests/`: `test_package_rules.py` | `3a4588e8` | – |
@@ -216,9 +215,9 @@ Các biên bản khác nhau:
 | ID-07 | P1 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
 | ID-08 | P0 | đạt một phần | [phase-2.md](phase-2.md), "So bản gốc mỗi ngày" | chạy tay 23/12 | `original-copies.yml` chưa có trên `main`, nên chưa từng chạy hằng ngày; cần một PR nhỏ |
 | CIN-01 | P0 | đạt | chạy hằng ngày trên `main`, [run 51427997479](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427997479) | 24/12/2026 | lúc ký phải có lần chạy không quá một ngày |
-| CIN-02 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | icon trong khay là 16 px, giống 1.6.0 |
-| CIN-03 | P0 | đạt | [phase-2.md](phase-2.md), "Cổng GĐ2 trên máy cài từ ISO": cập nhật Cinnamon trên máy cài từ ISO, 10 file vá vẫn là của CaramOS | `49ec0e42` | – |
-| CIN-04 | P0 | đạt | `test_patches.py`; [phase-2.md](phase-2.md), "Cổng GĐ2 trên máy cài từ ISO": file khay đổi thì dùng bản Mint, nhật ký ghi lý do, desktop chạy | `49ec0e42` | – |
+| CIN-02 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | ISO `e4613306`, gói `~test14` | – |
+| CIN-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | ISO `e4613306`, gói `~test14` | – |
+| CIN-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | ISO `e4613306`, gói `~test14` | – |
 | CIN-05 | P1 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; Thời tiết: [phase-2.md](phase-2.md), "So máy cài từ ISO mới…" | `49ec0e42` | – |
 | RUN-01 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | RUN-09 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
@@ -235,12 +234,12 @@ Các biên bản khác nhau:
 | ISO-08 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | ISO-09 | P2 | đạt một phần | [phase-2.md](phase-2.md), "Khởi động, phiên chạy thử và trình cài đặt" | `ee464db7` | mới đo bản Xfce |
 | APP-01 | P0 | đạt | job "caramos-app-center tests", [run 51427939905](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905) | `3a4588e8` | – |
-| PERF-01 | P0 | đạt một phần | [phase-2.md](phase-2.md), "So máy cài từ ISO mới…" | `f836d1c9` / `d1ce33e9` | mới đo một lần, máy 4 GB (899→897 và 695→675 MiB); case đòi máy 2 GB, ba lần; nhóm g09 của job 2e-13b chưa chạy (máy dựng không rảnh) |
+| PERF-01 | P0 | đạt | [phase-2.md](phase-2.md), "RAM sau đăng nhập (PERF-01)" | ISO `e4613306`, gói `~test14` | – |
 | PERF-04 | P1 | đạt | [phase-4b-p1.md](phase-4b-p1.md) | 1.6.0.1, bản thử `1.7.0.1~test17` và ISO `~test11` | – |
 | REL-01 | P0 | đạt một phần | mục "Đếm bước phát hành" ở trên; [phase-4a-release.md](phase-4a-release.md); [phase-2.md](phase-2.md), "Tập một bản sửa nóng theo danh sách 1.7.x" | `3a4588e8` | danh sách đã ngắn hơn; còn bấm giờ lần tải lên PPA thử (dưới 30 phút công người) |
 | REL-05 | P0 | đạt | `packages/caramos-ota/tests/`: `test_release_history.py` và các test cùng tên | `3a4588e8` | – |
 | REG-01 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | một lần đăng nhập trên máy Xfce không có bộ gõ, lúc ổ đĩa máy chủ quá tải; chưa rõ vì sao (S3), khoảng 25 lần khác đều có |
-| REG-02 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1 |
+| REG-02 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1; chạy lại 24/12: máy cài từ ISO lên 1.7.0.1 có báo, chính 1.7.0.1 báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
 | REG-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | trang Wi-Fi và Bluetooth cần máy có thiết bị, tính ở GĐ4a |
 | REG-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | REG-05 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
@@ -280,7 +279,7 @@ Các biên bản khác nhau:
 | CONV-14 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả"; nhật ký thử `caramos-convert`, 23/12, 17:03 | `~test17` | phần app ghim mới có trong nhật ký |
 | CONV-15 | P0 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả", lần 3 | `~test29` | – |
 | CONV-16 | P1 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả" | `~test29` | – |
-| CONV-17 | P0 | **đạt** | [phase-3.md](phase-3.md), "Kết quả", lần 8 và Task 11b; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | biểu tượng của IBus: F1, F4 trong biên bản |
+| CONV-17 | P0 | lỗi | [runs/4a-10b6.md](runs/4a-10b6.md#tc-conv-17); trước đó [phase-3.md](phase-3.md), lần 8 và Task 11b, [phase-3-rest.md](phase-3-rest.md) | N = 13 (`3a4588e81`) | tài khoản chưa có bộ gõ mất Lotus sau khi trả lại giao diện Mint, nếu tài khoản khác đã cài `ibus-bamboo` (F1); mọi bước khác đạt |
 | CONV-18 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md); [phase-3-task12a.md](phase-3-task12a.md) | `~test71` (`504a9733b`) | – |
 | CONV-19 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai; [phase-3-task12a.md](phase-3-task12a.md), CONV-19 (1) tới (3); `test_rehearse.py` | `~test82` (`beabd57f`) | cả bốn trường hợp, trên Xfce |
 | CONV-20 | P1 | đạt, chạy lại | [phase-3-task12a.md](phase-3-task12a.md), CONV-20; [phase-3-cuts.md](phase-3-cuts.md), C5 | `~test31` | – |
@@ -347,7 +346,7 @@ Các biên bản khác nhau:
 | REL-02 | P0 | đạt một phần | nhật ký tải lên PPA thử, 20:58 tới 21:08; `test_half_release.py` | `c861c4db` | mới thấy lệnh từ chối; chưa có cả chuỗi lên xong |
 | REL-04 | P0 | đạt một phần | nhật ký tải lên PPA thử, 21:14 tới 22:14 | `c861c4db` | N=12 dừng giữa chừng; còn cả chuỗi N=13, cắt ngang rồi chạy lại, ISO cùng số, dừng khẩn |
 | REG-01 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1 |
-| REG-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1 |
+| REG-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1; chạy lại 24/12: máy cài từ ISO lên 1.7.0.1 có báo, chính 1.7.0.1 báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
 | REG-03 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | Xfce: trang Wi-Fi và Bluetooth trên máy có thiết bị; máy 1.x đã lên 1.7.0 và máy thật |
 | REG-04 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
 | REG-05 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |

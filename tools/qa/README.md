@@ -344,6 +344,9 @@ Mint 27); Ubuntu's `noble`, `-updates`, `-security`, `-backports` and Mint's
 "proposed, machines never use it", and never alerts. Which packages have a row and why:
 `docs/caramos-1.7-packages/research/rebuild-alerts.md`. It needs the network; the tests do not.
 
+For Mint 27 (`--dist adrien`) it also compares the files of Ubuntu 24.04 that `packages/caramos-canon-capt-libs` carries
+(`NOBLE_DEBS` in its Makefile) with noble's versions: nobody else brings their security fixes to CaramOS 2.x.
+
 It runs once a day (08:37 in Vietnam) from `.github/workflows/rebuild-alerts.yml` on `main`, which checks out
 `caramos-1.7-packages` (the same arrangement as cinnamon-patch-check above), and can be started by hand there (Run
 workflow). An alert opens an issue titled "Gói dựng lại có bản mới hơn từ Ubuntu hay Mint", or comments on the open

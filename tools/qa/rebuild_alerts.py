@@ -74,6 +74,9 @@ POCKETS = {"Release": "", "Updates": "-updates", "Security": "-security", "Backp
            "Proposed": "-proposed"}
 PROPOSED = "Proposed"
 DESKTOP = REPO / "packages/caramos-desktop"
+# caramos-canon-capt-libs carries unchanged files of Ubuntu 24.04 to the later series, where Ubuntu no longer has them and
+# apt never updates them: a security fix of noble reaches those computers only in a new version of that package.
+BORROWING = "packages/caramos-canon-capt-libs/Makefile"
 PPA_FIELDS = {"o": "LP-PPA-vietnamlinuxfamily-caram-os"}  # as Mint 22's and 27's apt see our PPA
 
 
@@ -94,6 +97,11 @@ class UbuntuSource(NamedTuple):
     version: str
     pocket: str  # Launchpad's: Release, Updates, Security, Backports, Proposed
     component: str
+
+
+class Borrowed(NamedTuple):
+    source: str  # Ubuntu's source package
+    version: str  # the version of the files CaramOS carries
 
 
 class LaunchpadError(Exception):
@@ -140,6 +148,9 @@ ALERTED: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("broadcom-sta", ("broadcom-sta-dkms", "broadcom-sta-common", "broadcom-sta-source"), "packages/broadcom-sta/Makefile"),
     ("evdi", ("evdi-dkms", "libevdi1", "libevdi-dev", "libevdi0-dev"), "packages/evdi/Makefile"),
 )
+# The rows of a package that is built for one series alone. In the other one computers have Ubuntu's or Mint's package as it
+# is, and a newer version of it replaces nothing. xfce4-panel: Xfce 4.20.4 and later have CaramOS's change themselves.
+ONE_SERIES = {"xfce4-panel": "noble", "broadcom-sta": "resolute", "evdi": "resolute"}
 # The other packages of packages/ that CaramOS rebuilds or builds from upstream, for --probe. Neither noble nor Mint
 # carries fastfetch, captdriver or xfce4-docklike-plugin (21/12/2026), so they have no row.
 PROBED_ONLY: tuple[tuple[str, tuple[str, ...], str], ...] = (
@@ -158,7 +169,7 @@ def _rows(packages: Iterable[tuple[str, tuple[str, ...], str]], series: str) -> 
 def alert_rows(series: str = FIRST) -> tuple[Row, ...]:
     """The rows that alert, each with its base read now (not at import, so that main() reports a missing one)."""
 
-    return _rows(ALERTED, series)
+    return _rows((row for row in ALERTED if ONE_SERIES.get(row[0], series) == series), series)
 
 
 def rebuilt_rows(series: str = FIRST) -> tuple[Row, ...]:
@@ -322,6 +333,26 @@ def ubuntu_sources(source: str, fetch: Callable[[str], bytes], series: str = FIR
     return found
 
 
+def borrowed(makefile: Path = REPO / BORROWING) -> tuple[Borrowed, ...]:
+    """The sources and versions of the .deb files of Ubuntu 24.04 that NOBLE_DEBS of makefile names."""
+
+    found = {Borrowed(source, version) for source, version in re.findall(
+        r"^\t[0-9a-f]{64}:pool/[^/\s]+/[^/\s]+/([^/\s]+)/[^_/\s]+_([^_/\s]+)_[a-z0-9]+\.deb",
+        makefile.read_text(encoding="utf-8"), re.MULTILINE)}
+    if not found:
+        raise ValueError(f"{makefile}: no .deb file of Ubuntu {FIRST} in NOBLE_DEBS")
+    return tuple(sorted(found))
+
+
+def behind(files: Iterable[Borrowed], ubuntu: dict[str, list[UbuntuSource]]) -> list[str]:
+    """One line per version in noble (without -proposed) above the one CaramOS carries to the later series."""
+
+    return [f"{one.source}: Ubuntu {FIRST}{POCKETS[entry.pocket]} has {entry.version}, newer than the {one.version} that "
+            f"{BORROWING} carries to CaramOS 2.x"
+            for one in files for entry in sorted(set(ubuntu.get(one.source, ())))
+            if entry.pocket != PROPOSED and _newer(entry.version, one.version)]
+
+
 def probe(
     rows: Iterable[Row], ubuntu: dict[str, list[UbuntuSource]], mint: mint_archive.Dist, pins: list[Pin],
     series: str = FIRST,
@@ -376,11 +407,16 @@ def main(
             if not ubuntu[row.source] and not args.probe:
                 # Every row is a package that Ubuntu has (research/rebuild-alerts.md); nothing at all is a broken answer.
                 raise LaunchpadError(f"Launchpad lists no published {row.source} for {series}")
+        carried = () if series == FIRST or args.probe else borrowed()
+        noble = {one.source: ubuntu_sources(one.source, fetch) for one in carried}
+        if missing := [source for source, entries in noble.items() if not entries]:
+            raise LaunchpadError(f"Launchpad lists no published {missing[0]} for {FIRST}")
         mint = mint_archive.dist(args.mirror.rstrip("/"), args.dist, fetch, keyring, verify)
         if args.probe:
             lines = probe(rows, ubuntu, mint, pinned, series)
         else:
-            alerts, informed = check(rows, ubuntu, mint, pinned, series), proposed(rows, ubuntu, series)
+            alerts = check(rows, ubuntu, mint, pinned, series) + behind(carried, noble)
+            informed = proposed(rows, ubuntu, series)
     except (*mint_archive.BROKEN_DOWNLOAD, mint_archive.ReleaseError, LaunchpadError, ValueError) as exc:
         print(f"error: {str(exc) or type(exc).__name__}", file=sys.stderr)
         return 2

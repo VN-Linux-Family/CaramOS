@@ -4860,9 +4860,11 @@ def repair_undo():
         xfce.put_bars_back(before)
         REPAIRED.unlink(missing_ok=True)
         return True
+    import apply
     for key in PANEL_KEYS:
         value = before.get(key) if isinstance(before, dict) else None
         if isinstance(value, str) and value:
+            apply.calendar_can_go()  # at each: the first change may have made the calendar anew
             subprocess.run(["gsettings", "set", "org.cinnamon", key, value], check=False)
     REPAIRED.unlink(missing_ok=True)
     return True

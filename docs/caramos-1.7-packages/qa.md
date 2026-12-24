@@ -909,7 +909,7 @@ Mỗi test chạy trên máy cài từ ISO 1.7.0 (GĐ4a) và trên máy đã bà
 ### 5.15 APP – App khác
 
 - **TC-APP-01** (P0 · CI · GĐ2) Bộ test App Center (chạy qua env-run.sh, không dùng màn hình thật). Mong đợi: qua.
-- **TC-APP-02** (P0 · VM · GĐ4a, 4b) App Center cài rồi gỡ một app nằm trong "khuyên cài" của meta (VLC). Mong đợi: không gỡ mất meta, A4 mục 1 qua.
+- **TC-APP-02** (P0 · VM · GĐ4a, 4b) App Center cài rồi gỡ một app nằm trong "khuyên cài" của meta (`flameshot`). Mong đợi: không gỡ mất meta, A4 mục 1 qua.
 - **TC-APP-03** (P0 · VM · GĐ4a, 4b) Tùy biến: đổi qua lại các giao diện. Mong đợi: chạy đúng, bộ chạy theo người dùng không đổi lại lựa chọn.
 - **TC-APP-04** (P1 · VM · GĐ4a, 4b) Góp ý & Trợ giúp gửi được báo lỗi có log máy.
 - **TC-APP-05** (P1 · VM · GĐ4a, 4b) Update Center: danh sách cập nhật, cập nhật hệ thống, dọn dẹp, nút "Cập nhật ngay" đều chạy.

@@ -128,3 +128,67 @@ Những thứ chỉ PPA thật và trang thật mới cho thấy:
 - TC-ROL-15, TC-OTA-10, và TC-ROL-06 nếu có card USB.
 
 **Khi nào phải chạy lại các case ở trên:** theo Task 10b của [plan-phase-4a-release.md](../plan-phase-4a-release.md), khi một file quyết định case đó đổi sau commit `e7585444`. Tới `81a23ddf`, trong danh sách ấy chỉ `cli.py` và `runner.py` đổi (#446). Cả hai chỗ đổi đều nằm ở đường chạy riêng của bước bàn giao (`--offline`, `only=`), không case nào ở đây đi qua. `auto_update.py`, file quyết định TC-OTA-07, cũng chỉ đổi ở phần của bước bàn giao.
+
+## Cổng GĐ4a
+
+Bản thử N = 13, commit `3a4588e81`. Phần 10b-2: máy cài từ ISO của N (lần dựng [51434560318](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51434560318)), cách làm và chi tiết từng case ở [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md).
+
+| Ca | Máy | N | Kết quả | Link |
+|---|---|---|---|---|
+| REG-01 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-01 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-02 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-02 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-04 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-04 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-08 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-08 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-11 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-11 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-12 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-12 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-14 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-14 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-15 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-15 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-16 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-06 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-05 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-05 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-09 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-09 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-13 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-13 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-06 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| OTA-12 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#ota-12) |
+| MINT-01 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
+| MINT-02 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
+| MINT-02 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
+| MINT-03 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
+| MINT-03 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
+| MINT-04 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
+| MINT-04 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
+| MINT-05 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
+| MINT-05 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
+| APP-03 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
+| APP-03 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
+| REG-10 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-10 | máy cài từ ISO, Xfce | 13 | lỗi | [chi tiết](runs/4a-10b2-iso.md#reg-10-trên-xfce) |
+| OTA-06 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#ota-06) |
+| OTA-06 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#ota-06) |
+| OTA-12 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#ota-12) |
+| REG-17 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| MINT-06 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
+| MINT-06 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
+| APP-05 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
+| APP-05 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
+| REG-03 | máy cài từ ISO, Xfce | 13 | đạt một phần: trang Wi-Fi và Bluetooth cần máy có thiết bị | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-07 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| APP-02 | máy cài từ ISO, Cinnamon | 13 | đạt một phần: đã thử với VLC, app này không còn trong danh sách khuyên cài | [chi tiết](runs/4a-10b2-iso.md#app) |
+| APP-02 | máy cài từ ISO, Xfce | 13 | đạt một phần: đã thử với VLC, app này không còn trong danh sách khuyên cài | [chi tiết](runs/4a-10b2-iso.md#app) |
+| APP-04 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
+| APP-04 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
+| LAB-01 | máy cài từ ISO, Cinnamon | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
+| LAB-01 | máy cài từ ISO, Xfce | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
+| LAB-02 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#lab) |
+| PERF-02 | máy cài từ ISO, Xfce | 13 | đạt một phần: so với một máy 1.6.0 khác, chưa đo cùng một máy trước và sau khi lên 1.7.0 | [chi tiết](runs/4a-10b2-iso.md#perf) |

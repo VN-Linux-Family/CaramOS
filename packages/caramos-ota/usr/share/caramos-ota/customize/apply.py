@@ -618,6 +618,8 @@ def gset(schema, key, value):
     if gs_same(schema, key, value):
         return
     trace(f"gset {schema} {key}")
+    if schema == "org.cinnamon" and key in ("enabled-applets", "panels-enabled"):
+        calendar_can_go()
     if SKIP_SAME and LIVE and gs_write(schema, key, value):
         return
     if not isinstance(value, str):
@@ -1769,6 +1771,8 @@ def cinnamon_call(method, sig, args):
 
 def dbus(method, sig, args):
     if LIVE:
+        if method == "ReloadXlet" and args[0] == CAL[0]:
+            calendar_can_go()
         cinnamon_call(method, sig, args)
 
 
@@ -1777,6 +1781,24 @@ def cinnamon_eval(js):
     if not ok:
         raise RuntimeError(out)
     return json.loads(out) if out else None
+
+
+def calendar_can_go():
+    """Before Cinnamon puts its calendar applet away: finish the applet's UPowerGlib.Client. The applet makes it with
+    `new`, which leaves it without its connection to UPower, and libupower-glib 1.90 reads that when the client is
+    freed: once the Calendar app had been opened, every change of look crashed Cinnamon (CaramOS 1.6.0, VM 24/12).
+    Once per client, and never one made whole already (an applet with Client.new()): a second init() makes a second
+    connection and loses the first, which outlives the client, and the next word from UPower (the charger pulled out,
+    the lid) crashed Cinnamon then. An init() that fails is enough too."""
+    if not LIVE:
+        return
+    try:
+        cinnamon_eval(f"imports.ui.appletManager.getRunningInstancesForUuid({json.dumps(CAL[0])}).forEach(a => {{"
+                      " let c = a._upClient; if (!c || c._caramosWhole) return; c._caramosWhole = true;"
+                      " if (!String(a.constructor).includes('new UPowerGlib.Client(')) return;"
+                      " try { c.init(null); } catch (e) {} }); 1")
+    except Exception as e:  # no Cinnamon, or it is starting again: the change goes on as before
+        trace(f"calendar_can_go: {e}")
 
 
 SHADOW_CLASSES = ["normal", "dialog", "modal_dialog"]

@@ -1674,11 +1674,11 @@ test_start (Fixture *f, gconstpointer data)
   g_autofree char *said = g_build_filename (dir, "parent", NULL);
   g_autofree char *entry = g_strdup_printf ("[Desktop Entry]\nType=Application\nName=Start\nExec=sh %s\n", script);
   /* A little later, so that a program in between has ended if there is one. */
-  g_autofree char *lines = g_strdup_printf ("sleep 0.3; cut -d' ' -f4 /proc/$$/stat > %s.new; mv %s.new %s\n",
+  g_autofree char *lines = g_strdup_printf ("sleep 0.3; cut -d' ' -f1,4 /proc/$$/stat > %s.new; mv %s.new %s\n",
                                             said, said, said);
   g_autofree char *parent = NULL;
   LnApp *app;
-  int left = -1;
+  int pid = 0, ppid = 0, left = -1;
 
   g_assert_true (g_file_set_contents (desktop, entry, -1, NULL));
   g_assert_true (g_file_set_contents (script, lines, -1, NULL));
@@ -1696,14 +1696,16 @@ test_start (Fixture *f, gconstpointer data)
       g_usleep (10000);
     }
   g_assert_nonnull (parent);
-  g_assert_cmpint (atoi (parent), ==, getpid ());
+  g_assert_cmpint (sscanf (parent, "%d %d", &pid, &ppid), ==, 2);
+  g_assert_cmpint (ppid, ==, getpid ());
+  /* This one only: GTK of Ubuntu 26.04 has a child of its own that stays, the program that reads pictures. */
   for (int i = 0; i < 300 && left != 0; i++)
     {
       siginfo_t info = { 0 };
 
       flush ();
       g_usleep (10000);
-      left = waitid (P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) == 0 ? 1 : 0;
+      left = waitid (P_PID, pid, &info, WEXITED | WNOHANG | WNOWAIT) == 0 ? 1 : 0;
     }
   g_assert_cmpint (left, ==, 0);
   g_remove (said);

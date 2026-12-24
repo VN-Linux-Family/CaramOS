@@ -24,3 +24,76 @@ Ngày 23/12/2026, giờ Việt Nam. Người đọc chưa từng phát hành the
 **Tìm và đọc phần dừng khẩn.** Từ AGENTS.md (mục Cấu hình Version, nay có câu chỉ tới "Dừng khẩn") sang release-process.md, rồi tới tiêu đề "Dừng khẩn": dưới nửa phút. Cả phần dài 652 chữ, khoảng 4 phút rưỡi đọc hết. Phần cần cho cách 1 (đặt 0%) là hai dòng, dưới một phút; bốn bước của cách 2 khoảng một phút rưỡi. Bảng và danh sách tám loại máy đọc sau, khi đã dừng xong. Chưa ai bấm thật trên `/quan-tri` hay Launchpad: việc 10 bấm giờ cách 2.
 
 **Đã sửa sau lần đọc:** vấp 1 (bước 1 chỉ tới `MIGRATIONS.md`, trường `superseded_by_package`), vấp 2 (bước 3: "tăng số khi PPA đã có số ấy"), và AGENTS.md có câu chỉ tới "Dừng khẩn". Vấp 3 thuộc test của `caramos-desktop`, không thuộc danh sách bước.
+
+## Cả chuỗi trên PPA thử (việc 10: TC-REL-01, TC-REL-02, TC-REL-04 "phần thử", TC-PKG-08)
+
+Ngày 23 và 24/12/2026, giờ Việt Nam. Mọi gói đi lên `ppa:vietnamlinuxfamily/caram-os-test`; PPA chính chỉ được hỏi với `--check-only`. Hai máy thử là `caram2a` (Cinnamon) và `caramxfce2a` (Xfce), cài từ ISO 1.5.4, đã cập nhật tới 1.5.4.12.
+
+**Kết luận tới lúc này:** lệnh `make upload-test` chạy được với Launchpad thật. Máy 1.6.0.1 nhận được bản thử qua lần kiểm hằng ngày, và các gói desktop cài được từ PPA thử. Còn mở: dừng khẩn trên máy (ROL-08) và lên từ N=13 tới N=14, xem bảng cuối phần này.
+
+### Các lượt gửi
+
+| N | Commit | Gửi gì | Giờ | Kết quả |
+|---|---|---|---|---|
+| 12 | c861c4db | chỉ `caramos-artwork` 0.1 | 23/12, 21:14 – 21:16 | Launchpad nhận, nhưng gói `medium` phải chờ tới 23:19 mới có máy dựng. Tôi dừng lượt này lúc 22:14 để sửa cho mọi gói đi với `urgency=high` (#474). Các gói sau của N=12 không gửi |
+| 13 | 3a4588e8 | `caramos-business` 0.4.3, `caramos-gtk-trim` 1.0.0, `xfce4-caramos-plugin` 2.21.0, `caramos-artwork` 0.2, `caramos-desktop`, `caramos-ota` | 24/12, 03:46:21 – 03:48:39 | Cả sáu gói dựng xong lúc 04:03, không gói nào lỗi. PPA có đủ lúc 06:20, máy thấy từ 06:23 tới 06:25 |
+| 14 | e4613306 | `xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3, `xfce4-panel` 4.18.4-1ubuntu0.1+caramos1, `caramos-desktop`, `caramos-ota` | 24/12, 07:26:40 – 07:32 | Cả năm gói đã gửi, dù bị cắt ngang một lần (xem dưới). Lúc ghi biên bản này Launchpad chưa dựng xong |
+
+N=13 và N=14 gửi bằng `TOGETHER=1` (mọi gói một lượt, chờ một lần), vì Launchpad ghi lại kho chậm.
+
+### Công người và thời gian chờ (TC-REL-01, M1 mục 4)
+
+Một người làm bước 5 mất khoảng **5 phút**: đọc bước 5, chuyển tới commit vừa merge, mở khóa chữ ký, chạy lần kiểm bản vá Cinnamon khi lệnh đòi, gõ `make upload-test`, rồi xem bảng cuối. Lệnh không hỏi gì trên PPA thử. Cộng với khoảng 5 phút của bước 1 tới 4 (phần trên), cả lượt phát hành thử vẫn dưới 30 phút công người. Con số 5 phút là ước theo việc phải làm, vì người chạy lần này là trợ lý chứ không phải một người mới.
+
+| Chờ gì | Bao lâu |
+|---|---|
+| Các kiểm tra trên commit vừa merge phải xanh | khoảng 35 phút |
+| Dựng và ký gói trên máy mình, rồi gửi | 2 phút (6 gói), 5 phút (5 gói, có một lần bị cắt) |
+| Launchpad hiện gói đã nhận | 1 tới 9 phút |
+| Launchpad dựng gói `high` (N=13) | bắt đầu sau 20 giây, xong hết sau 15 phút |
+| Launchpad dựng gói `medium` | 2 giờ (`caramos-artwork` 0.1 ở N=12); 12 tới 19 giờ (các bản trước đó) |
+| Từ lúc dựng xong tới lúc PPA có gói | 2 giờ 17 phút (N=13), 35 phút (`caramos-ota` 1.6.0.1 trên PPA chính) |
+
+### Từ chối và cắt ngang
+
+| Thử | Kết quả |
+|---|---|
+| `upload.py caramos-ota --ppa main --check-only` và `release.py upload --ppa main --version 1.7.0 --check-only` | Từ chối cả hai, không gửi gì. Lý do in ra gồm: chưa có tag, chưa qua PPA thử, còn thiếu gói |
+| Commit chưa merge | Từ chối (kiểm 3, 4) |
+| Commit mới hơn lần kiểm bản vá Cinnamon gần nhất | Từ chối (kiểm 11), kèm lệnh phải chạy |
+| `make -C packages/caramos-ota upload-test N=13` khi 13 đã lên | Từ chối (kiểm 2) |
+| `make upload-test N=13` chạy lại | Không gửi gì |
+| Ctrl-C lúc 03:53:10, khi N=13 đang chờ Launchpad | Thoát với mã 130, không để lại thư mục nào. Chạy lại đúng lệnh đó: chờ tiếp, không gửi lại gói nào |
+| Ctrl-C lúc 07:29:42, khi N=14 mới gửi được hai trong năm gói | Thoát với mã 130. Chạy lại đúng lệnh đó: nhận ra hai gói đã gửi, chỉ gửi ba gói còn lại |
+
+### Trên máy
+
+| Thử | Cinnamon (`caram2a`) | Xfce (`caramxfce2a`) |
+|---|---|---|
+| 1.5.4.12 (đủ bản vá của Mint) lên 1.6.0.1 từ PPA chính, qua lần kiểm hằng ngày | PASS, khoảng nửa phút | PASS, khoảng nửa phút |
+| 1.6.0.1 lên ~test13, có người đang đăng nhập, qua lần kiểm hằng ngày | PASS: `caramos-ota` ~test13 | PASS: `caramos-ota` ~test13 và `xfce4-caramos-plugin` 2.21.0 |
+| Cài các gói desktop ~test13 theo tên (TC-PKG-08) | PASS: 5 gói mới, 0 gói bị gỡ | PASS: 6 gói mới, 0 gói bị gỡ |
+| Sau mỗi bước: `dpkg --audit`, `apt-get check`, dịch vụ lỗi, khởi động lại | không báo gì, desktop lên bình thường | không báo gì, desktop lên bình thường |
+
+`apt-cache policy` cho thấy bản đang cài là `~test13`, lấy từ `caram-os-test`. Máy 1.6 chỉ nhận `caramos-ota` và gói lẻ; các gói desktop tới máy cũ ở bản bàn giao 1.7.0.n. Bản thử của `caramos-ota` vẫn tự xưng là 1.6.0.1 trong `caramos-ota --version` và trong log, vì đóng số thử chỉ đổi changelog ([tools/build/README.md](../../../tools/build/README.md)).
+
+### Lỗi tìm ra nhờ Launchpad thật, đã sửa
+
+| Lỗi | Hậu quả | Sửa |
+|---|---|---|
+| Gói gửi với `urgency=medium` | chờ máy dựng nhiều giờ | mọi gói đi với `high` (#474) |
+| `caramos-ota` 1.6.0.1-0caramos1 không dựng được trên Launchpad (test cần thư mục nhà) | bản 1.7 cũng sẽ lỗi như vậy | #459, vào nhánh 1.7 qua #473 |
+| Chờ PPA quá 2 giờ thì lệnh bỏ cuộc | N=13 đã phải chờ 2 giờ 17 phút | chờ tới 8 giờ (#477) |
+| Bốn nhóm chờ nhau trên PPA thử | mỗi lượt thử có thể mất cả ngày | `TOGETHER=1`, chỉ cho PPA thử (#477) |
+| Một câu trả lời "không có gói này" sau khi gói đã hiện | sau một giờ lệnh báo nhầm là Launchpad không nhận | gói đã thấy một lần thì không tính là thiếu (#481) |
+| Launchpad có hai máy giữ sẵn câu trả lời, cũ tới nửa giờ | N=13 chờ thêm hơn 20 phút sau khi mọi gói đã có; trên PPA chính có thể từ chối nhầm `caramos-ota` | hỏi Launchpad kèm yêu cầu không lấy bản lưu (PR sau) |
+
+### Còn mở
+
+| Việc | Vì sao còn mở |
+|---|---|
+| Dừng khẩn trên máy, rồi bản số mới thay bản bị dừng (ROL-08, bước 6 của việc 10) | Bốn lượt thử khác đang dùng N=13 trên PPA thử, chưa xóa được. Đã đo riêng việc xóa: `caramos-ota` ~test3 bị xóa lúc 23:17:10 ngày 23/12, Launchpad ghi "Deleted" ngay, nhưng PPA còn phát nó tới 00:43:47, **87 phút** |
+| Nửa bản phát hành trên máy (bước 5): `caramos-desktop` đã có, `caramos-ota` chưa có | Gửi cùng lúc thì hai gói cũng lên cùng lúc, không có quãng ở giữa. Sẽ thử ngay sau khi xóa `caramos-ota` ở phần dừng khẩn. `test_half_release.py` thử việc này bằng apt thật trong CI |
+| `caramos-desktop` cài được rồi mới tới `caramos-ota`, trên máy chủ thật | N=13 và N=14 đi bằng `TOGETHER=1`. PPA chính không nhận tùy chọn này nên luôn đi theo thứ tự |
+| Máy cài từ ISO của N (2e việc 15, bước 2 và 3) | Làm trong cổng, phần 10b-2, trên ISO dựng với `test_n=13` |
+| Từ ~test13 lên ~test14 trên hai máy, qua lần kiểm hằng ngày | Chờ N=14 lên PPA thử |

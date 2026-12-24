@@ -324,6 +324,15 @@ class PackagesOnlyTests(unittest.TestCase):
         self.assertEqual(NEW, self.offer())
         self.assertIsNone(auto_update.read_result())
 
+    def test_a_release_file_that_reads_otherwise_is_no_update(self) -> None:
+        """Two VERSION lines, or quotes: notices and detect_caramos read it differently. Nothing went in."""
+
+        self.version, self.offered = NEW, {}
+        with mock.patch.object(notices, "release_version", return_value=OLD):
+            self.assertEqual(EXIT_OK, self.run_ota("--upgrade", "--yes", "--knows-pending"))
+        self.assertNotIn("Update complete", self.output)
+        self.assertIn("No CaramOS OTA updates are available.", self.output)
+
     def test_a_begun_handover_goes_on_after_packages_that_fail(self) -> None:
         self.works = self.packages = False
         self.assertEqual(EXIT_OK, self.run_ota("--upgrade", "--yes"))

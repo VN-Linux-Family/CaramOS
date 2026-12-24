@@ -591,8 +591,8 @@ SHARED_INCLUDE_RE = re.compile(r"^-?s?include\s+\S*?packages/([A-Za-z0-9_.-]+\.m
 @dataclass(frozen=True)
 class Refactor:
     """A change of the recipes, from `start` (excluded) to `end` (included), that is known by its content to leave the
-    source of `series` as it was for `proven`: their files in that range do not count. That holds only while those files
-    have not changed again after `end`; then the whole change counts again. The source of the folders in `renumber` did
+    source of `series` as it was for `proven`: a file of theirs that went from what it was at `start` to what it was at
+    `end` does not count. One that changed again after `end` counts, and needs a proof of its own. The source of the folders in `renumber` did
     change in the range, under numbers that are out already: each needs at least the number beside it."""
 
     start: str
@@ -607,14 +607,19 @@ class Refactor:
 # plan-m27/rebuilds-review.md (I-1) and the fix round of plan-m27/rebuilds-report.md: `make source` for noble at both
 # ends gives the same .dsc, byte for byte (fcitx5 and opensc: but for the date of the changelog entry, which is the
 # moment of `make source`). The four in `renumber` had debian/control, debian/rules or a Makefile inside the source
-# changed; 1.7.0 ships them under their numbers, so the first release with this range gives them these.
+# changed; each needs the next number above what v1.7.0 ships, or above a later 1.7.0.x that has taken that one.
 REFACTORS = (
     Refactor(start="3a4588e8145e2de8e383bd88a1dcb5acc178145a", end="18f0c4f3c6d13bf56d5687c9f0b97b1435015936",
              series="noble",
              proven=("caramos-gtk-trim", "fastfetch", "fcitx5", "opensc", "printer-driver-captdriver", "veyon/4.11",
                      "xfce4-docklike-plugin", "xfdesktop4"),
              renumber=(("caramos-artwork", "0.2.1"), ("caramos-business", "0.4.4"), ("caramos-ky-so", "0.1.2"),
-                       ("xfce4-caramos-plugin", "2.21.2")),
+                       ("xfce4-caramos-plugin", "2.22.1")),
+             proof="noble's .dsc made at both ends is the same"),
+    # 1.7.0 made docklike's download try again, in the same Makefile: another start, so a proof of its own (24/12/2026,
+    # plan-m27/join-report.md).
+    Refactor(start="762649a01b423de82cf0e17858980e9a62ae4990", end="19c22d4d2dd9fd259718c3b0f651002aeb0e94aa",
+             series="noble", proven=("xfce4-docklike-plugin",), renumber=(),
              proof="noble's .dsc made at both ends is the same"),
 )
 
@@ -658,12 +663,24 @@ def _is_ancestor(world: World, older: str, newer: str) -> bool:
     return True
 
 
-def _refactor_of(world: World, folder: str, a: str, b: str, series: str) -> Refactor | None:
-    for refactor in REFACTORS:
-        if (refactor.series == series and folder in refactor.proven and _is_ancestor(world, a, refactor.start)
-                and _is_ancestor(world, refactor.end, b)):
-            return refactor
-    return None
+def _content(world: World, commit: str, path: str) -> list[str] | None:
+    """What counts of a file at that commit: of a package's Makefile the lines that make the source, of a shared .mk the
+    lines that are no comment, of any other file all of it. None when it is not there."""
+
+    text = _show(world, commit, path)
+    if text is not None and path.endswith("/Makefile"):
+        return source_lines(text)
+    return _make_lines(text) if re.fullmatch(r"packages/[^/]+\.mk", path) else text and [text]
+
+
+def _proven(world: World, folder: str, path: str, a: str, b: str, series: str) -> bool:
+    """Whether the change of this file between a and b is the one of a Refactor: at a it is what it was at the start, at
+    b what it was at the end. The commits' order says nothing: the releases of 1.x (v1.7.0 and its hotfixes) lie
+    beside the branch of 2.0 that has the range, and 2.0 merges them."""
+
+    return any(refactor.series == series and folder in refactor.proven and _is_ancestor(world, refactor.end, b)
+               and _content(world, a, path) == _content(world, refactor.start, path)
+               and _content(world, b, path) == _content(world, refactor.end, path) for refactor in REFACTORS)
 
 
 def number_needed(world: World, folder: str, head: str) -> tuple[str, Refactor] | None:
@@ -679,14 +696,10 @@ def number_needed(world: World, folder: str, head: str) -> tuple[str, Refactor] 
 def source_changed(world: World, folder: str, a: str, b: str, series: str = "noble") -> list[str]:
     """The files of packages/<folder> that differ between commits a and b and can change what machines of `series`
     get. Files below series/<other>/ belong to another series' source; a shared packages/*.mk that the Makefile includes
-    counts for it. A Refactor takes out what it proves."""
+    counts for it. What a Refactor proves is left out."""
 
-    changed = _source_changed(world, folder, a, b, series)
-    if changed:
-        refactor = _refactor_of(world, folder, a, b, series)
-        if refactor and not _source_changed(world, folder, refactor.end, b, series):
-            return _source_changed(world, folder, a, refactor.start, series)
-    return changed
+    return [path for path in _source_changed(world, folder, a, b, series)
+            if not _proven(world, folder, path, a, b, series)]
 
 
 def _source_changed(world: World, folder: str, a: str, b: str, series: str) -> list[str]:

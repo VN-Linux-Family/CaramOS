@@ -1915,10 +1915,27 @@ class RecordedRefactor(_Repository):
         self.assertEqual(upload.source_changed(self.world, "caramos-ky-so", self.start, head),
                          ["packages/caramos-ky-so/payload/ky.py"], "not proven")
 
-    def test_a_change_after_the_range_counts_the_range_again(self):
+    def test_a_change_after_the_range_counts(self):
         head = change(self.repo, {"packages/fcitx5/caramos-tray-icon-without-focus.patch": "patch 2\n"})
         self.assertEqual(upload.source_changed(self.world, "fcitx5", self.start, head),
-                         ["packages/fcitx5/Makefile", "packages/fcitx5/caramos-tray-icon-without-focus.patch"])
+                         ["packages/fcitx5/caramos-tray-icon-without-focus.patch"])
+        head = change(self.repo, {"packages/fcitx5/Makefile": FCITX5_MAKEFILE + "include x.mk\ninclude y.mk\n"})
+        self.assertIn("packages/fcitx5/Makefile", upload.source_changed(self.world, "fcitx5", self.start, head))
+
+    def test_a_release_beside_the_branch(self):
+        """1.7.0 and its hotfixes come from another line than the branch of 2.0, which merges them: their tag is no
+        ancestor of the range. What they changed is in both and does not count."""
+
+        git(self.repo, "checkout", "-q", "-b", "line-1x", self.start)
+        released = change(self.repo, {"packages/fcitx5/caramos-tray-icon-without-focus.patch": "patch 1.x\n"})
+        git(self.repo, "checkout", "-q", "-b", "line-2x", self.end)
+        git(self.repo, "merge", "-q", "--no-edit", "line-1x")
+        head = git(self.repo, "rev-parse", "HEAD")
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", released, head), [])
+        git(self.repo, "checkout", "-q", "line-1x")
+        other = change(self.repo, {"packages/fcitx5/Makefile": FCITX5_MAKEFILE + "include z.mk\n"})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", other, head), ["packages/fcitx5/Makefile"],
+                         "a release whose recipe is not the one of the range's start")
 
     def test_a_range_that_is_not_in_the_history(self):
         git(self.repo, "checkout", "-q", "-b", "other", self.start)

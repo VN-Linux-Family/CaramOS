@@ -1,0 +1,53 @@
+Description: xfce4-panel -r always leaves a panel
+ The old panel started the new one while it still had its name on the
+ session bus, and lost it only when its process had ended. A new panel that
+ asked for the name before that said "There is already a running instance"
+ and ended too: no taskbar until the next login. Seen in up to 4 of 20
+ restarts on CaramOS Xfce with 4.18, and in 1 of 30 with 4.20.7 on Linux Mint
+ 27: main.c has the same lines.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-25
+---
+--- a/panel/main.c
++++ b/panel/main.c
+@@ -226,6 +226,7 @@
+   guint i;
+   const gint signums[] = { SIGINT, SIGQUIT, SIGTERM, SIGABRT, SIGUSR1 };
+   const gchar *error_msg;
++  guint name_id;
+ #ifdef ENABLE_X11
+   XfceSMClient *sm_client = NULL;
+ #endif
+@@ -344,13 +345,13 @@
+       return EXIT_FAILURE;
+     }
+ 
+-  g_bus_own_name (G_BUS_TYPE_SESSION,
+-                  PANEL_DBUS_NAME,
+-                  G_BUS_NAME_OWNER_FLAGS_NONE,
+-                  NULL,
+-                  panel_dbus_name_acquired,
+-                  panel_dbus_name_lost,
+-                  NULL, NULL);
++  name_id = g_bus_own_name (G_BUS_TYPE_SESSION,
++                            PANEL_DBUS_NAME,
++                            G_BUS_NAME_OWNER_FLAGS_NONE,
++                            NULL,
++                            panel_dbus_name_acquired,
++                            panel_dbus_name_lost,
++                            NULL, NULL);
+ 
+   /* start dbus service */
+   dbus_service = panel_dbus_service_get ();
+@@ -404,6 +405,10 @@
+ 
+   if (panel_dbus_service_get_restart ())
+     {
++      /* give the name back first (this waits for the bus): a new panel that asks for it while this
++       * process still has it takes itself for a second one and ends, and no panel is left */
++      g_bus_unown_name (name_id);
++
+       /* spawn ourselfs again */
+       g_print ("%s: %s\n\n", G_LOG_DOMAIN, _("Restarting..."));
+       g_spawn_command_line_async (argv[0], NULL);

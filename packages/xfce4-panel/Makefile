@@ -4,7 +4,27 @@ SHELL := /usr/bin/env bash
 PACKAGE := xfce4-panel
 TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
-BUILD_IMAGE ?= ubuntu:24.04
+include $(TOP)/packages/series.mk
+
+.PHONY: help test upload upload-test clean
+
+help:
+	@printf '%s\n' 'xfce4-panel: the Xfce panel, with old tray icons (XEmbed) in their place, and always there after a restart' '' \
+	  '  make orig         Download the pinned upstream tarball from Launchpad (build/*.orig.tar.bz2)' \
+	  '  make ubuntu-diff  Show how debian/ differs from Ubuntu $(UBUNTU_VERSION)'"'"'s' \
+	  '  make source       Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
+	  '  make deb          Build the .debs in a container (build/*.deb)' \
+	  '  make test         Old tray icons and restarts on a screen without a graphics card: wrong with Ubuntu'"'"'s build, right with build/*.deb' \
+	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
+	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
+	  '  make clean        Remove build/'
+
+ifneq ($(SERIES),noble)
+# Resolute has the panel itself: its source, with our patch.
+include series/$(SERIES)/recipe.mk
+include $(TOP)/packages/ubuntu-source.mk
+DEBS := $(BUILD)/debs
+else
 
 # Ubuntu 24.04's source package xfce4-panel 4.18.4-1ubuntu0.1 (noble-updates) on Launchpad, pinned by the SHA-256s in its
 # .dsc. debian/ here is its debian/ (three patches of Debian's and Ubuntu's) plus two patches and the changelog entries of this
@@ -18,25 +38,15 @@ UBUNTU_DSC_SHA256 := a4cdbffea62a865b178364511bbb01068f3d580ec7189ac2fb5685ab692
 
 VERSION := $(shell dpkg-parsechangelog -S Version)
 UPSTREAM_VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/-[^-]*$$//')
-BUILD := build
+BUILD := $(SERIES_BUILD_DIR)
 ORIG := $(BUILD)/$(PACKAGE)_$(UPSTREAM_VERSION).orig.tar.bz2
 UBUNTU_DEBIAN := $(BUILD)/$(PACKAGE)_$(UBUNTU_VERSION).debian.tar.xz
 UBUNTU_DSC := $(BUILD)/$(PACKAGE)_$(UBUNTU_VERSION).dsc
 TREE := $(BUILD)/xfce4-panel-$(UPSTREAM_VERSION)
 UID_GID := $(shell id -u):$(shell id -g)
+DEBS := $(BUILD)
 
-.PHONY: help orig ubuntu-diff tree source deb test upload upload-test clean
-
-help:
-	@printf '%s\n' 'xfce4-panel: the Xfce panel, with old tray icons (XEmbed) in their place, and always there after a restart' '' \
-	  '  make orig         Download the pinned upstream tarball from Launchpad (build/*.orig.tar.bz2)' \
-	  '  make ubuntu-diff  Show how debian/ differs from Ubuntu $(UBUNTU_VERSION)'"'"'s' \
-	  '  make source       Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
-	  '  make deb          Build the .debs in an Ubuntu 24.04 container (build/*.deb)' \
-	  '  make test         Old tray icons and restarts on a screen without a graphics card: wrong with Ubuntu'"'"'s build, right with build/*.deb' \
-	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
-	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
-	  '  make clean        Remove build/'
+.PHONY: orig ubuntu-diff tree source deb
 
 # fetch(file, sha256)
 define fetch
@@ -84,9 +94,11 @@ deb: tree
 	  cd "/build/xfce4-panel-$(UPSTREAM_VERSION)" && dpkg-buildpackage -b -us -uc'
 	@ls -1 $(BUILD)/*_$(VERSION)_*.deb
 
+endif
+
 test:
-	printf '%s\n' '$(VERSION)' > '$(BUILD)/version'
-	docker run --rm --memory 2g -v '$(CURDIR)/tests:/tests:ro' -v '$(CURDIR)/$(BUILD):/debs:ro' $(BUILD_IMAGE) \
+	printf '%s\n' '$(VERSION)' > '$(DEBS)/version'
+	docker run --rm --memory 2g -v '$(CURDIR)/tests:/tests:ro' -v '$(CURDIR)/$(DEBS):/debs:ro' $(BUILD_IMAGE) \
 	  /tests/in-container.sh
 
 # HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).

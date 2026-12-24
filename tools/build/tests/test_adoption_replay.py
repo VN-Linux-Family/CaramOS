@@ -181,12 +181,14 @@ class Repository:
                               env=environment).stdout.strip()
 
     def tree(self, version: str, migrations: dict[str, str] | None = None, files: dict[str, str | bytes] | None = None,
-             install: str = "") -> None:
-        """Make the working tree a release: this version, these migrations, these other files."""
+             install: str = "", suite: str = "noble", older: str = "") -> None:
+        """Make the working tree a release: this version, these migrations, these other files. `suite`: the Ubuntu it is
+        for; `older`: the noble version below it in the changelog."""
         package = self.folder / PACKAGE
         shutil.rmtree(package, ignore_errors=True)
         write(package, {
-            **ENGINE, "debian/changelog": f"caramos-ota ({version}) noble; urgency=medium\n\n  * x\n",
+            **ENGINE, "debian/changelog": f"caramos-ota ({version}) {suite}; urgency=medium\n\n  * x\n"
+                                + (f"\ncaramos-ota ({older}) noble; urgency=medium\n\n  * y\n" if older else ""),
             "debian/install": f"{MODULES}/caramos_ota {MODULES}/\n{MODULES}/caramos_ota_update {MODULES}/\n{install}",
             f"{MODULES}/caramos_ota/release_metadata.py": f'PRODUCT_VERSION = "{version.split("-")[0]}"\n',
             **{f"{MIGRATIONS}/{name}/migration.py": code for name, code in (migrations or {}).items()},
@@ -333,6 +335,68 @@ class ReleasesTests(TempDirTestCase):
         self.assertEqual([entry["version"] for entry in json.loads(out.getvalue())], ["1.0", "1.0.1"])
         self.assertEqual(errors.getvalue(),
                          "releases: not in the history of HEAD, so not in the list: 1.1 (ota-1.1)\n")
+
+    def test_the_branch_of_2_0_beside_1_x(self) -> None:
+        """2.0's caramos-ota is for resolute and never runs on a computer of 1.x: neither its stamps nor its tag are in the
+        list, whoever merges whom."""
+
+        repository = self.repository
+        first = repository.commit("1.7.0-0caramos1", {"a": "x"}, tag="v1.7.0")
+        repository.git("checkout", "--quiet", "-b", "caramos-2.0")
+        for number, version in enumerate(("2.0.0-0caramos1", "2.0.1-0caramos1", "2.0.2-0caramos1")):
+            repository.commit(version, {"a": "x"}, {"README": str(number)}, suite="resolute", older="1.7.0-0caramos1",
+                              tag="v2.0.1" if number == 1 else "")
+        expected = [releases.Release("1.7.0", first)]
+        self.assertEqual(releases.from_git(repository.folder), expected)
+        repository.git("checkout", "--quiet", "main")
+        self.assertEqual(releases.not_merged(repository.folder, expected), [])  # 2.0.1 is nothing that 1.x lacks
+        second = repository.commit("1.7.0.1-0caramos1", {"a": "x"}, tag="ota-1.7.0.1")
+        repository.git("checkout", "--quiet", "caramos-2.0")
+        repository.git("merge", "--quiet", "--strategy=ours", "--no-edit", "main")
+        expected.append(releases.Release("1.7.0.1", second))
+        self.assertEqual(releases.from_git(repository.folder), expected)
+
+    def test_a_number_of_1_x_that_2_0_merged_before_its_tag(self) -> None:
+        self.repository.commit("1.7.0-0caramos1", {"a": "x"}, tag="v1.7.0")
+        self.repository.commit("1.7.0.1-0caramos1", {"a": "x"})
+        before = releases.from_git(self.repository.folder)
+        self.repository.commit("2.0.0-0caramos1", {"a": "x"}, suite="resolute", older="1.7.0.1-0caramos1")
+        self.assertEqual(releases.from_git(self.repository.folder), before)
+
+    def test_an_untagged_release_stays_what_the_list_says(self) -> None:
+        """A branch that began before a release and is merged after it brings more commits with the old number."""
+
+        repository = self.repository
+        first = repository.commit("1.6-0caramos1", {"a": "x"})
+        repository.git("checkout", "--quiet", "-b", "side")
+        repository.commit("1.6-0caramos1", {"a": "side"})
+        repository.git("checkout", "--quiet", "main")
+        repository.commit("1.7-0caramos1", {"a": "x"}, tag="v1.7")
+        found = releases.from_git(repository.folder)
+        self.assertEqual(found[0], releases.Release("1.6", first))
+        listed = repository.folder / "tools/build/adoption/releases.json"
+        listed.parent.mkdir(parents=True)
+        listed.write_text(releases.as_text(found), encoding="utf-8")
+        repository.git("merge", "--quiet", "--strategy=ours", "--no-edit", "side")
+        self.assertEqual(releases.from_git(repository.folder), found)
+        # What the list says of a commit that has another number, or that is not in this history, is not believed.
+        for wrong in (found[1].commit, "f" * 40):
+            listed.write_text(releases.as_text([releases.Release("1.6", wrong)]), encoding="utf-8")
+            self.assertEqual(releases.from_git(repository.folder)[0].commit, first)
+
+    def test_the_tree_of_2_0_is_replayed_as_1_x(self) -> None:
+        """The replay runs on the seeds of 1.x, and its results name the number: 2.0's stamp must change none of them."""
+
+        for name, version, options in (("one", "1.7.0-0caramos1", {}),
+                                       ("two", "2.0.0-0caramos1", {"suite": "resolute", "older": "1.7.0-0caramos1"})):
+            constants = {f"{MODULES}/caramos_ota/constants.py": f'TOOL_VERSION = "{version}"\n'}
+            self.repository.tree(version, {"a": "x"}, constants, **options)
+            releases.export_working_tree(self.repository.folder, self.work / name)
+        for name in ("one", "two"):
+            package = self.work / name
+            self.assertTrue((package / "debian/changelog").read_text().startswith("caramos-ota (1.7.0-0caramos1) noble;"))
+            self.assertEqual((package / MODULES / "caramos_ota/constants.py").read_text(), 'TOOL_VERSION = "1.7.0-0caramos1"\n')
+            self.assertEqual((package / MODULES / "caramos_ota/release_metadata.py").read_text(), 'PRODUCT_VERSION = "1.7.0"\n')
 
     def test_a_shallow_clone_is_refused(self) -> None:
         self.repository.commit("1.0-0caramos1")

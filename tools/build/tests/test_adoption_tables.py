@@ -527,6 +527,14 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(adoption_tables.stale_inputs(written, {**written, "branch": "1.7.0+"}),
                          ["new number of caramos-ota: 1.7.0+, the tables have 1.6.0.1+"])
 
+    def test_a_number_of_2_0_makes_no_input_stale(self) -> None:
+        changelog = self.work / adoption_tables.OTA / "debian/changelog"
+        changelog.parent.mkdir(parents=True)
+        noble = "caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium\n\n  * x\n"
+        for text in (noble, f"caramos-ota (2.0.0-0caramos1) resolute; urgency=medium\n\n  * y\n\n{noble}"):
+            changelog.write_text(text)
+            self.assertEqual(adoption_tables.branch_label(self.work), "1.7.0.1+")
+
     def test_the_message_names_what_is_enough(self) -> None:
         # In a repository of its own with one release: after a new number, its tag and a new migration, the command that
         # --check-inputs names makes it green, and --check reports a releases.json that is behind.

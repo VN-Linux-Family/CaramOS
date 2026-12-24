@@ -852,7 +852,7 @@ ISO Cinnamon của lần dựng [51467357987](https://github.com/VN-Linux-Family
 
 | Case | Mức | Kết quả | Bằng chứng | Còn chờ, ghi chú |
 |---|---|---|---|---|
-| PKG-09 | P0 | đạt một phần | gỡ mọi gói CaramOS: file, dịch vụ, logo, tên và màn hình khởi động của Mint trở lại, `dpkg --audit` trống, không dịch vụ nào lỗi. Lần đăng nhập sau vào desktop của Mint, có nút Start. Hình nền, cỡ chữ, đồng hồ có giây, file ẩn và file riêng của người dùng còn nguyên. Cài lại thì giao diện CaramOS trở lại, cả hai applet người dùng tự thêm | Thanh tác vụ có applet của CaramOS nên về hẳn mặc định của Mint; applet tự thêm chỉ hiện lại khi cài lại CaramOS. Biểu tượng "App Center CaramOS" trên màn hình nền còn lại, bấm không mở gì. Trong phiên đang mở lúc gỡ, đồng hồ hiện ô vuông tới lúc đăng xuất vì mất font (đều S4). Còn một điều chưa đạt: khởi động lại `pipewire-pulse` trong đúng phiên đã gỡ thì dịch vụ mức âm lượng thử lại mỗi 5 giây tới lúc đăng xuất (thấy ở máy Xfce, hai bản dùng chung dịch vụ này). Không có gì hiện ra, tiếng vẫn bình thường |
+| PKG-09 | P0 | đạt | gỡ mọi gói CaramOS: file, dịch vụ, logo, tên và màn hình khởi động của Mint trở lại, `dpkg --audit` trống, không dịch vụ nào lỗi. Lần đăng nhập sau vào desktop của Mint, có nút Start. Hình nền, cỡ chữ, đồng hồ có giây, file ẩn và file riêng của người dùng còn nguyên. Cài lại thì giao diện CaramOS trở lại, cả hai applet người dùng tự thêm | Thanh tác vụ có applet của CaramOS nên về hẳn mặc định của Mint; applet tự thêm chỉ hiện lại khi cài lại CaramOS. Biểu tượng "App Center CaramOS" trên màn hình nền còn lại, bấm không mở gì. Trong phiên đang mở lúc gỡ, đồng hồ hiện ô vuông tới lúc đăng xuất vì mất font (đều S4). Lúc gỡ ở ~test14 còn một điểm: khởi động lại `pipewire-pulse` trong đúng phiên đã gỡ thì dịch vụ mức âm lượng thử lại mỗi 5 giây tới lúc đăng xuất. Đã sửa ở `5b745df7` và xem lại trên máy Xfce, [chi tiết](runs/4a-pkg09.md); chưa xem riêng trên Cinnamon |
 | PKG-10 | P0 | đạt | gỡ gói gộp xong, `caramos-ota --check` vẫn chạy | – |
 | PKG-05 | P1 | đạt | CI trên đúng commit `e4613306`: `test_prepare_release.py` xanh ([lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057638622)) | – |
 | PKG-06 | P0 | đạt | CI trên `e4613306`: `test_order_and_apps.py` ([lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057640080)); `apt-get -s install` cả hai gói gộp trên hệ thống noble, đủ gói, không có vòng phụ thuộc ([cài thử](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276230/job/159047266819)) | – |
@@ -882,7 +882,7 @@ ISO Cinnamon của lần dựng [51467357987](https://github.com/VN-Linux-Family
 | REG-02 | P0 | đạt một phần | Trung tâm cập nhật mở được, kiểm được | Máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1; chạy lại 24/12: máy cài từ ISO lên 1.7.0.1 có báo, chính 1.7.0.1 báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
 | REG-04 | P0 | đạt | PrtSc chép ảnh vào clipboard và báo; Super+Shift+S mở Flameshot | – |
 | REG-05 | P0 | đạt | Super+V hiện danh sách, chọn mục thứ ba thì dán được | Danh sách bắt đầu từ lần bấm Super+V đầu tiên; lần đó có thông báo |
-| REG-06 | P0 | đạt | "maytinh", "may tinh" và "máy tính" gõ Telex đều ra Máy tính bỏ túi, không mất chữ | – |
+| REG-06 | P0 | đạt | "maytinh", "may tinh" và "máy tính" gõ Telex đều ra Máy tính bỏ túi, không mất chữ | Menu Start đã đổi sau bản này; xem lại ở [nội dung cuối](#menu-start-và-sáu-giao-diện-xem-lại-trên-nội-dung-cuối) |
 | REG-08, 09, 11, 12, 14, 15, 16, 17 | P0 | đạt | in ra PDF và hàng đợi in; mở file docx; âm lượng 37% còn nguyên sau khi khởi động lại; Kiểm tra driver; thông báo của CaramOS; không gói hay dịch vụ nào lỗi; hiệu ứng tự tắt khi không có card đồ họa; "Mới" và "Thư mục" trong menu chuột phải | Chữ dưới biểu tượng trên hình nền sáng đọc được nhưng nhạt, như đã ghi |
 | REG-10 | P0 | đạt | tài khoản mới, không chạm vào máy 34 phút: màn hình tối ở phút 15; chạm vào thì phải nhập mật khẩu, đúng mật khẩu là về desktop | Phút khóa lấy từ cài đặt (15 phút, rồi 10 phút nữa thì khóa), chưa thử đánh thức máy giữa phút 15 và phút 25 |
 | REG-13 | P0 | đạt | tài khoản mới: hình nền Indigo Night, giao diện `caramos-dark`, chữ Be Vietnam Pro, con trỏ `caramos-windows-cursors` nhìn thấy trong ảnh | – |
@@ -928,6 +928,17 @@ Cinnamon: giảm 5 MiB ở giây 60, tăng 1 MiB ở giây 180. Giới hạn là
 | **Trung vị** | | **624** | **622** | | **607** | **601** |
 
 Xfce: giảm 17 MiB ở giây 60, giảm 21 MiB ở giây 180. **Đạt.** Lần nào của ~test14 cũng thấp hơn mọi lần của 1.6.0.
+
+#### Menu Start và sáu giao diện, xem lại trên nội dung cuối
+
+Sau ~test14, menu Start của CaramOS Looks đổi thêm ba chỗ: bấm một file mở được ngay cả khi menu còn đang tìm, chuột phải có "Đưa ra màn hình nền" và "Gỡ cài đặt", và có nút nguồn cạnh ô tìm. Vì vậy máy cài từ ISO này nhận gói dựng từ `edb3f34c` bằng một lần cập nhật hằng ngày (kho giả, không hỏi gì, `dpkg --audit` trống), rồi xem lại ngày 24/12/2026. App Lịch đã được mở một lần trước khi đổi giao diện, vì đó là lúc 1.6.0 bị sập. Mọi lần gõ và bấm đều là phím và chuột thật của máy ảo. Mỗi màn hình đều có ảnh và đã được mở ra xem.
+
+| Case | Mức | Kết quả | Thấy gì | Ghi chú |
+|---|---|---|---|---|
+| APP-03 | P0 | đạt | lần lượt Windows, macOS, CaramOS, Unity, Hyprland, CaramOS cổ điển: đổi xong dùng được ngay, Cinnamon không khởi động lại lần nào, đăng nhập lại thì giao diện y nguyên, không chương trình nào sập, không dịch vụ nào lỗi | Trên cùng máy này, lúc còn ở ~test14, mở Lịch rồi đổi giao diện thì Cinnamon sập cả hai lần thử. Đó là lỗi của 1.6.0, bản cuối đã hết |
+| REG-06 | P0 | đạt | "bao cao" và "báo cáo" gõ Telex đều ra đúng file, "ca" ra app và cài đặt; Enter mở kết quả đầu; mũi tên giữ đúng chỗ khi file hiện thêm | Menu Hyprland và menu cổ điển cũng tìm ra |
+| REG-06, bấm khi menu còn đang tìm | P0 | đạt | menu CaramOS: 9 trên 9 lần bấm file và 8 trên 8 lần bấm app; menu macOS: 6 trên 6 và 5 trên 5; menu Windows: 5 trên 5 lần bấm file | Thư mục nhà có 4.121 thư mục và file để menu phải tìm lâu |
+| Chuột phải và nút nguồn | | đạt | CaramOS: "Bỏ ghim", "Đưa ra màn hình nền", "Gỡ cài đặt"; nút nguồn có Ngủ, Khởi động lại, Tắt máy, Đăng xuất. Hyprland: hai mục đầu của phần mới, không có nút nguồn, đúng như thiết kế | Từng mục được xem riêng ở job khác |
 
 ### Bản dựng cuối (~test14), Xfce
 

@@ -243,7 +243,7 @@ Các biên bản khác nhau:
 | REG-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | trang Wi-Fi và Bluetooth cần máy có thiết bị, tính ở GĐ4a |
 | REG-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | REG-05 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
-| REG-06 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
+| REG-06 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce; Cinnamon trên nội dung cuối: [phase-2.md](phase-2.md#menu-start-và-sáu-giao-diện-xem-lại-trên-nội-dung-cuối) | ISO `e4613306`, gói `~test14` | – |
 | REG-07 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14), Xfce" | ISO `e4613306`, gói `~test14` | – |
 | REG-08 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
 | REG-09 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
@@ -337,7 +337,7 @@ Các biên bản khác nhau:
 | LAB-02 | P0 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "LAB" | `3a4588e8`, ISO N = 13 | – |
 | LAB-04 | P0 | đạt, chạy lại | [phase-4a.md](phase-4a.md), "Hai máy nhân bản" | `e7585444` | code cổng phát dần đổi sau đó |
 | APP-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "APP" | `3a4588e8`, ISO N = 13 | một app mà meta còn khuyên cài (`flameshot`); VLC không còn trong danh sách đó |
-| APP-03 | P0 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "APP" | `3a4588e8`, ISO N = 13 | – |
+| APP-03 | P0 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "APP"; Cinnamon trên nội dung cuối: [phase-2.md](phase-2.md#menu-start-và-sáu-giao-diện-xem-lại-trên-nội-dung-cuối) | `3a4588e8`, ISO N = 13 | – |
 | APP-04 | P1 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "APP" | `3a4588e8`, ISO N = 13 | – |
 | APP-05 | P1 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "APP" | `3a4588e8`, ISO N = 13 | – |
 | PERF-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "PERF" | `3a4588e8`, ISO N = 13 | cùng một máy 2 GB trước và sau khi lên 1.7.0; mới so máy 1.6.0 với máy cài từ ISO |
@@ -350,7 +350,7 @@ Các biên bản khác nhau:
 | REG-03 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | Xfce: trang Wi-Fi và Bluetooth trên máy có thiết bị; máy 1.x đã lên 1.7.0 và máy thật |
 | REG-04 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
 | REG-05 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
-| REG-06 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
+| REG-06 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG; Cinnamon trên nội dung cuối: [phase-2.md](phase-2.md#menu-start-và-sáu-giao-diện-xem-lại-trên-nội-dung-cuối) | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
 | REG-07 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
 | REG-08 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
 | REG-09 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |

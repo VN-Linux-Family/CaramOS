@@ -34,10 +34,65 @@ Bản giả để xem phần ghi số (không phải đường thật): trên b�
 
 `/etc/os-release` vẫn là symlink và ghi 1.7.0; lsb-release, issue, issue.net, caramos-release, linuxmint/info và menu GRUB đều 1.7.0 ([diff-x-n13-num.txt](diff-x-n13-num.txt)).
 
+## OTA-10
+
+qa-b1-c từ u16 (1.6.0.1, caramos-business 0.4.2 đã cài, xfce4-caramos-plugin không cài), PPA thử thêm vào, trang giả chạy ngay trong máy (`fake_landing.py` ở 127.0.0.1:8017, drop-in `CARAMOS_OTA_ROLLOUT_URL` cho bốn unit), máy ở nhóm 50.
+
+```
+09:28:33 [INFO] Rollout 1.7.0~test13: 5%
+09:28:33 [INFO] Rollout 1.7.0~test13: waits (rollout): this computer's turn has not come (5%)
+09:28:33 [INFO] CaramOS packages wait: rollout (this computer's turn has not come (5%))
+09:28:50 [INFO] System update skipped: caramos-business (caramos-ppa)
+09:28:50 [INFO] System update: nothing to install
+09:29:11 [INFO] CaramOS packages wait: rollout (this computer's turn has not come (5%))
+(trang giả đổi sang 100%)
+09:29:31 [INFO] Rollout 1.7.0~test13: goes: it is out for every computer (100%), this computer's group is not looked at
+09:29:31 [INFO] Updating CaramOS packages: caramos-business 0.4.2 → 0.4.3
+```
+
+Sau đó: caramos-business 0.4.3, vai trò admin, máy chủ "serving … on UDP 47021 and HTTP 47022", xfce4-caramos-plugin không cài, audit 0. Lần kiểm 1 cũng nâng caramos-ota 1.6.0.1 → 1.7.0~test13: bản 1.6.0.1 chưa có cổng phát dần.
+
+## REP-03
+
+Đếm máy chỉ bật khi cả bốn unit gửi tới trang giả trong máy, tắt ngay sau đó. Nội dung gửi (n13, máy Doanh nghiệp), mã máy và mã nhóm che đi:
+
+```
+{"id": "<64 số hex>", "version": "1.6.0.1", "edition": "cinnamon", "setting": "business", "role": "admin", "org": "<16 số hex>"}
+```
+
+Đúng các trường `stats.conf` kể ra. Không có `wait`, vì không có bản CaramOS mới nào đang chờ. Mã chờ mới chỉ thấy được khi có caramos-ota mới hơn N đang chờ ở 5%.
+
 ## qa-golden
 
 - [diff-x-u16-n13.txt](diff-x-u16-n13.txt): qa-b1-x trước (a) → sau N, với [golden-allow-4a-in-use.txt](../../../golden-allow-4a-in-use.txt): 56 khác biệt được phép, 0 không được phép.
-- Cinnamon: bản chụp n13-qa-b1-c đã có trong phòng thử lúc 09:00, chưa so được (xem "Còn mở").
+- [diff-c-u16-n13.txt](diff-c-u16-n13.txt): qa-b1-c trước (a) → sau N: 65 khác biệt được phép, 0 không được phép (biểu tượng của caramos-business 0.4.3, `calendar.js` do postinst của caramos-ota 1.7 ghi lại bản vá âm lịch: lịch trước và sau giống hệt, `subscriptions.conf` của cupsd).
+- [diff-c-cust.txt](diff-c-cust.txt): máy đã tùy biến (qa.md 2.4) trước → sau N: 0 không được phép; mọi chỉnh sửa của người dùng còn nguyên.
+
+## REG-01..17 sau N
+
+Chạy trên `n13` của cả hai máy (s11-regs), rồi những ảnh chưa rõ chụp lại ở `u16` và `n13` để so trước và sau (ảnh `qa-b1-*-reg13-*`, `qa-b1-*-u16-*`, `qa-b1-*-n13-*`).
+
+| REG | Xfce | Cinnamon |
+|---|---|---|
+| 01 gõ tiếng Việt | Firefox, terminal, ô gõ thử đúng; Writer đúng sau khi cài LibreOffice | Firefox, terminal, ô gõ thử đúng (u16, a13, n13); máy không có bộ văn phòng |
+| 02 Update Center | mở, "CaramOS đã được cập nhật" | như Xfce |
+| 03 Control Center Xfce | bảng ở khay mở (âm lượng, mạng, lịch); chưa bấm từng trang | không áp dụng |
+| 04 PrtSc, Super+Shift+S | ảnh vào clipboard; flameshot mở | như Xfce |
+| 05 clipboard | CopyQ chạy; Super+V không thấy cửa sổ, ở u16 cũng vậy | Super+V hiện "Đã bật lịch sử clipboard", u16 cũng vậy |
+| 06 Start, tìm tiếng Việt | "tep", "tế", "cài đặt" ra đúng | như Xfce |
+| 07 New ▸ Folder | chuột phải desktop có "Mới ▸" (u16 và n13 như nhau); Thunar có "Tạo thư mục..." | không áp dụng (xem 17) |
+| 08 máy in ảo | in 2 lệnh, giữ và thả hàng đợi, Hàng đợi in mở | như Xfce, có thông báo "Printing completed" |
+| 09 file văn phòng | không có bộ văn phòng (phần chọn ứng dụng đã "Để sau"); cài LibreOffice thì docx mở bằng Writer, xlsx gắn với Calc | không có bộ văn phòng |
+| 10 khóa màn hình | khóa lúc khoảng 25 phút, ở u16 cũng vậy (REG-10 ghi 10 phút) | chưa đo được: bộ công cụ phòng thử tắt khóa, lần đặt lại mặc định bị dconf hết giờ |
+| 11 âm lượng sau khởi động | 35% giữ | 35% giữ |
+| 12 Driver Check | mở, quét được | mở, quét được |
+| 13 hình nền, theme ở tài khoản mới | chưa thử tài khoản mới | chưa thử tài khoản mới |
+| 14 thông báo | thông báo thử phục vụ trong máy hiện | như Xfce |
+| 15 tắt, khởi động lại | tắt 8 s, bật lại không lỗi, audit 0 | tắt 6 s, như Xfce |
+| 16 hiệu ứng trên llvmpipe | không áp dụng | `desktop-effects-workspace` false, `startup-animation` false |
+| 17 Nemo, chữ trên desktop | không áp dụng | chuột phải desktop có "Mới ▸"; chữ có viền tối nhưng mờ trên nền sáng, u16 cũng vậy |
+
+Thanh tác vụ Xfce: ở u16 có khe giữa thanh chính và cụm khay (tại x = 1280), ở n13 liền một dải. Lý do: máy cài ở 1280 px, phép thử đổi sang 1920; 1.6.0.1 giữ ảnh dải 1280 px, caramos-ota 1.7 làm lại ảnh theo bề rộng màn hình (74323b4a). Máy cài thẳng ở 1920 thì đã có dải 1920 từ trước.
 
 ## Lỗi cũ của 1.6.x thấy trên máy đầu tiên (S1)
 

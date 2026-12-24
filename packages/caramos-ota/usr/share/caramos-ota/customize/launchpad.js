@@ -66,18 +66,18 @@ function fold(s) {
         .toLowerCase();
 }
 
-// The picture the desktop shows. Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) forwards a picture-uri that a program
-// writes into picture-uri-list and empties picture-uri; the picture is then the first entry of that list. Cinnamon 6.6
-// (CaramOS 1.x) has no such key and reads picture-uri as before.
+// The picture the desktop shows. On Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) that is the first entry of
+// picture-uri-list: its Backgrounds page writes the list alone, and picture-uri keeps an older picture, or the default,
+// until a program writes it. Cinnamon 6.6 (CaramOS 1.x) has no such key and reads picture-uri as before.
 function shownWallpaperUri(settings) {
-    const uri = settings.get_string('picture-uri');
-    if (uri || !settings.settings_schema.has_key('picture-uri-list')) return uri;
-    for (const entry of settings.get_value('picture-uri-list').deepUnpack()) {
+    const listed = settings.settings_schema.has_key('picture-uri-list')
+        ? settings.get_value('picture-uri-list').deepUnpack() : [];
+    for (const entry of listed) {
         let value = entry['picture-uri'];
         if (value instanceof GLib.Variant) value = value.unpack();
         if (value) return value;
     }
-    return '';
+    return settings.get_string('picture-uri');
 }
 
 function blurredWallpaper() {

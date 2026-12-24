@@ -1,6 +1,13 @@
 --- a/usr/lib/linuxmint/mintsysadm/page_users.py
 +++ b/usr/lib/linuxmint/mintsysadm/page_users.py
-@@ -17,0 +18,14 @@
+@@ -12,9 +12,23 @@
+ gi.require_version("Gtk", "3.0")
+ from common.user import generate_password, get_password_strength, set_image_from_avatar, set_avatar, set_avatar_from_browsed_path, browse_avatar_dialog
+ from common.widgets import DimmedTable, EditableEntry
+-from gi.repository import Gtk, Gdk, AccountsService
++from gi.repository import Gtk, Gdk, AccountsService, GLib
+ 
+ _ = xapp.util.l10n("mintsysadm")
 +# CARAMOS_PASSWORD_START: every new account gets a password; Mint 27 asks for one only with an encrypted home, and an
 +# account without one is open to anybody at the login screen. The words of the form in Vietnamese while Mint has none.
 +_mint = _
@@ -11,24 +18,48 @@
 +                 "The new account signs in with this password. Write it down and give it to the person who will use it; they can change it later.":
 +                 "Tài khoản mới đăng nhập bằng mật khẩu này. Hãy ghi lại và đưa cho người dùng tài khoản này; họ có thể đổi sau."}):
 +    done = _mint(text)
-+    if done == text and text in _vi and os.environ.get("LANGUAGE", os.environ.get("LANG", "")).startswith("vi"):
++    if done == text and text in _vi and str(GLib.get_language_names()[0]).startswith("vi"):
 +        return _vi[text]
 +    return done
 +# CARAMOS_PASSWORD_END
-@@ -54 +68 @@
+ 
+ ICON_SIZE_DIALOG_PREVIEW = 128
+ ICON_SIZE_CHOOSE_BUTTON = 96
+@@ -51,7 +65,7 @@
+             self.password_entry.connect("changed", self._on_info_changed)
+ 
+             self.password_explanation = Gtk.Label()
 -            self.password_explanation.set_markup("<small>%s</small>" % _("A password is needed to encrypt the home directory. Make sure to communicate it to the user."))
 +            self.password_explanation.set_markup("<small>%s</small>" % _("The new account signs in with this password. Write it down and give it to the person who will use it; they can change it later."))
-@@ -77,6 +90,0 @@
+             self.password_explanation.set_alignment(0.0, 0.5)
+             self.password_explanation.set_line_wrap(True)
+             self.password_explanation.set_size_request(300, -1)
+@@ -74,12 +88,6 @@
+                     self.password_label = child
+                     break
+ 
 -            self.password_label.set_no_show_all(True)
 -            self.password_entry.set_no_show_all(True)
 -            self.password_explanation.set_no_show_all(True)
 -            self.password_label.hide()
 -            self.password_entry.hide()
 -            self.password_explanation.hide()
-@@ -122 +130 @@
+ 
+             self.set_border_width(6)
+ 
+@@ -119,7 +127,7 @@
+             self.username_entry.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, None)
+         if username == "" or fullname == "":
+             valid = False
 -        if self.encrypt_home_switch.get_active():
 +        if True:  # CaramOS: always
-@@ -134,9 +141,0 @@
+             password = self.password_entry.get_text()
+             if len(password) < 8:
+                 self.password_entry.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, "xsi-dialog-warning-symbolic")
+@@ -131,15 +139,6 @@
+         self.set_response_sensitive(Gtk.ResponseType.OK, valid)
+ 
+     def _on_encrypt_switch_changed(self, switch, state):
 -        if state:
 -            self.password_label.show()
 -            self.password_entry.show()
@@ -38,14 +69,29 @@
 -            self.password_entry.hide()
 -            self.password_explanation.hide()
 -            self.password_entry.set_text("")
-@@ -596,0 +596,3 @@
+         self._on_info_changed(None)
+         return False
+ 
+@@ -594,10 +593,10 @@
+             try:
+                 new_user = self.accountService.create_user(username, fullname, account_type)
+                 # Set password and encrypt home if requested
 +                password = dialog.password_entry.get_text()
 +                new_user.set_password(password, "")
 +                new_user.set_password_mode(AccountsService.UserPasswordMode.REGULAR)
-@@ -598,3 +599,0 @@
+                 if dialog.encrypt_home_switch.get_active():
 -                    password = dialog.password_entry.get_text()
 -                    new_user.set_password(password, "")
 -                    new_user.set_password_mode(AccountsService.UserPasswordMode.REGULAR)
-@@ -616,2 +614,0 @@
+                     # Encrypt home directory - pass password securely via stdin
+                     proc = subprocess.Popen(["ecryptfs-migrate-home", "-u", username],
+                                           stdin=subprocess.PIPE,
+@@ -613,8 +612,6 @@
+                             stat_info = os.stat(backup_dir)
+                             if stat_info.st_uid == new_user.get_uid():
+                                 shutil.rmtree(backup_dir)
 -                else:
 -                    new_user.set_password_mode(AccountsService.UserPasswordMode.NONE)
+ 
+                 # Add to sudo group if Administrator
+                 if dialog.administrator_switch.get_active():

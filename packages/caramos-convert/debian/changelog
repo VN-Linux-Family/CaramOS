@@ -6,10 +6,12 @@ caramos-convert (1.0.1) noble; urgency=medium
   * A window first tells you what stays, what changes, how much is downloaded
     and how to go back to Linux Mint. Nothing changes before you say yes.
   * After your yes, everything is tried on a copy of your system first, with
-    every account of the computer. If something is wrong there, your Linux
-    Mint stays as it is and you are told why.
-  * An account whose home folder is on a network drive cannot be tried on
-    that copy. It is converted all the same, when its person logs in.
+    every account that the copy can reach. If something is wrong there, your
+    Linux Mint stays as it is and you are told why.
+  * An account cannot be tried there when its home folder is on a network
+    drive, or encrypted and closed. The window names such accounts before you
+    say yes; each is checked and converted the next time its owner logs in.
+    When no account at all can be tried, nothing begins.
   * If the power goes out during the change, the computer finishes it by
     itself when you turn it on again.
   * On a computer that it cannot convert (Linux Mint 21 or older, Linux Mint

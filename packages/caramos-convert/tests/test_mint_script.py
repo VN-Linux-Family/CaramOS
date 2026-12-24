@@ -53,7 +53,13 @@ STANDINS = {
             shift
         done
         case "$(cat "$SCENE/download" 2>/dev/null || echo ok)" in
-            ok) cp "$SCENE/served.deb" "$out" ;;
+            ok) cp "$SCENE/served.deb" "$out"
+                # Files that the script is about to write, on a disk that is full by now.
+                for file in $(cat "$SCENE/no-room" 2>/dev/null); do
+                    # The script reads its logs, and /dev/full never ends.
+                    case "$file" in *.log) to=/nowhere/log ;; *) to=/dev/full ;; esac
+                    /bin/ln -s "$to" "$(dirname "$out")/$file"
+                done ;;
             offline) echo 'curl: (6) Could not resolve host: download.example' >&2; exit 6 ;;
             broken) head -c 3000 "$SCENE/served.deb" > "$out"; echo 'curl: (18) end of response' >&2; exit 18 ;;
             short) head -c 3000 "$SCENE/served.deb" > "$out" ;;
@@ -391,7 +397,10 @@ class FilledTests(ScriptCase):
     def test_a_download_that_stands_still_ends(self) -> None:
         """Without these two a curl whose cable is pulled out in the middle waits for ever (seen on 24/12/2026)."""
         self.run_script()
-        self.assertIn("--speed-limit 1 --speed-time 30", self.calls("curl")[0])
+        line = self.calls("curl")[0]
+        self.assertIn("--speed-limit 1 --speed-time 30", line)
+        # Without this one curl begins again three times, 154 seconds in all (measured in the review of 1.0.1).
+        self.assertIn("--retry-max-time 30", line)
 
     def test_vietnamese_alone_on_a_vietnamese_computer(self) -> None:
         self.run_script(LANG="vi_VN.UTF-8")
@@ -442,6 +451,42 @@ class DownloadTests(ScriptCase):
         self.assert_nothing_installed()
         self.assertIn("copy the line again", self.result.stderr)
         self.assertNotIn("Check the network", self.result.stderr)
+
+    def test_a_disk_that_fills_up_after_the_download(self) -> None:
+        """"Run it again in a few minutes" helps nobody then."""
+        self.set("no-room", "support.sh room")
+        self.run_script()
+        self.assertEqual(1, self.result.returncode)
+        self.assert_nothing_installed()
+        self.assertIn("The disk is full", self.result.stderr)
+        self.assertNotIn("cannot be read", self.result.stderr)
+
+    def test_an_install_whose_log_has_no_room(self) -> None:
+        """It worked, and says so."""
+        self.set("no-room", "update.log install.log room")
+        self.run_script()
+        self.assertEqual(0, self.result.returncode, self.result.stderr)
+        self.assertIn("Installed.", self.output())
+        self.assertNotIn("E:", self.result.stderr)
+
+    def test_a_failed_install_whose_log_has_no_room(self) -> None:
+        self.set("no-room", "update.log install.log room")
+        (self.scene / "words").write_text("E: Sub-process /usr/bin/dpkg returned an error code (1)\n")
+        self.set("apt-install", "words")
+        self.run_script()
+        self.assertEqual(1, self.result.returncode)
+        self.assertIn("The disk is full", self.result.stderr)
+
+    def test_no_private_folder(self) -> None:
+        """mktemp has only a line in English."""
+        for language, words in (("vi_VN.UTF-8", "Ổ đĩa hết chỗ hoặc không ghi được"), ("en_US.UTF-8", "The disk is full or cannot be written")):
+            with self.subTest(language=language):
+                self.tmp.chmod(0o500)
+                self.addCleanup(self.tmp.chmod, 0o700)
+                self.run_script(LANG=language)
+                self.assertEqual(1, self.result.returncode)
+                self.assertIn(words, self.result.stderr)
+                self.assertEqual([], self.calls("curl"))
 
     def test_a_disk_that_is_full_at_the_download(self) -> None:
         self.set("download", "full")

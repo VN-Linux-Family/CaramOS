@@ -104,7 +104,8 @@ Người dùng đồng ý rồi thì máy mới bắt đầu đổi. Mất đi�
   sách file được lập **một lần duy nhất**, lúc bắt đầu. Đừng lập lại sau khi mất điện: lúc đó file nằm ở chỗ cũ có thể đã
   là file của CaramOS.
 - `accounts.py` ghi `/var/lib/caramos/accounts.json`: những tài khoản có từ trước, để lần đăng nhập tới mỗi tài khoản được
-  đổi sang giao diện CaramOS. File phải có trước khi cài gói.
+  đổi sang giao diện CaramOS. File phải có trước khi cài gói. Tên các tài khoản nằm sẵn trong nhật ký chuyển đổi từ lúc bắt
+  đầu: mất điện rồi máy tự làm tiếp khi chưa có mạng thì ổ mạng chưa gắn, mà không tài khoản nào được phép sót.
 - `install.py` làm cả bước này: cất file, ghi tài khoản, cài gói. Lỗi thì sửa rồi thử thêm một lần. Vẫn không được mà máy
   chưa có `caramos-ota`, `caramos-branding`, `caramos-settings-…` hay `caramos-desktop-…` nào thì kết quả là `undone`: mọi
   file đã cất được trả về chỗ cũ, giống từng byte. Có một trong các gói đó rồi thì là `half`: giữ nhật ký để lần sau làm
@@ -166,7 +167,14 @@ này, rồi mới tới sao lưu Timeshift và chuyển thật. Lần nào cũng
 - Ngay trước khi chuyển thật, `engine.py` so `rehearse.state()` với lúc chạy thử bắt đầu. Có ai cài gói, thêm tài khoản hay
   sửa nguồn gói thì chạy thử lại.
 - Các bước trong bản sao là các bước của chính `engine.py`, không phải bản viết riêng. Xong phần gói, `login.py` đăng nhập
-  thử từng tài khoản bằng chính tài khoản đó: đổi sang giao diện CaramOS, rồi trả lại giao diện Mint.
+  thử từng tài khoản mà bản sao với tới được, bằng chính tài khoản đó: đổi sang giao diện CaramOS, rồi trả lại giao diện Mint.
+- **Tài khoản không thử được thì phải nói tên trước khi hỏi.** Thư mục riêng nằm trên ổ mạng, hay trên ổ mà bản sao không có,
+  là `home-untried`; đang mã hóa hoặc chỉ mở ra khi chủ tài khoản đăng nhập là `home-unseen`. Người dùng đồng ý rồi mới
+  chuyển, và lời đồng ý chỉ tính cho đúng những tên đó (`cli.offer_digest`): lúc chuyển mà có thêm tên thì hỏi lại. Không tài
+  khoản nào thử được thì là `home-none`, và không bắt đầu.
+- **Đừng xem thẳng một ổ mạng** (`drives.py`). Máy chủ mà tắt thì ai xem cũng bị treo trong nhân Linux, không có hạn. Ổ nào
+  không phải ổ của chính máy thì để một tiến trình riêng xem, 20 giây không thấy trả lời thì bỏ tiến trình đó. Biết thư mục
+  nằm trên ổ nào thì không cần chạm vào ổ: đọc bảng các ổ đang gắn và đi theo từng liên kết trên đường.
 - `changes.py` đọc những gì đã bị ghi trong bản sao. Trong thư mục người dùng, chỉ những chỗ mà `convert.places()` và
   `restore.places()` của `caramos-settings-common` khai mới được đổi: thêm một bước ghi vào chỗ mới thì khai thêm ở đó. Trong hệ thống, file không
   thuộc gói nào mà bị mất hay bị ghi đè là không đạt; những file do chương trình tự ghi lại nằm ở bảng
@@ -279,9 +287,9 @@ Script đó là `web/install-caramos-mint.sh`, điền bằng `make web URL=<đ�
 thiếu giá trị, địa chỉ không phải https hoặc không kết thúc bằng tên file. Bản mẫu chưa điền chỉ in một câu rồi dừng.
 
 Script làm theo thứ tự: kiểm quyền root, amd64 và Linux Mint; tải file `.deb` vào một thư mục riêng mới tạo và tự so mã
-SHA-256 ghi trong nó (mạng đứng quá 30 giây thì thôi, báo người dùng kiểm tra mạng); hỏi `support.sh` lấy từ chính file đó (chưa cài) xem máy chuyển được không, và in câu từ chối của
-nó; `apt-get update` rồi cài file, đợi khi Trình cập nhật của Mint đang giữ khóa của apt, và nói lỗi của apt bằng lời
-thường; cuối cùng mở cửa sổ cho người đã gõ `sudo` (`SUDO_UID`), hoặc chạy `caramos-convert` ngay trong terminal khi
+SHA-256 ghi trong nó (quá 30 giây không nhận thêm được gì thì dừng và nhắc người dùng kiểm tra mạng); hỏi `support.sh` lấy
+từ chính file đó (chưa cài) xem máy chuyển được không, và in câu từ chối của nó; `apt-get update` rồi cài file, đợi khi
+Trình cập nhật của Mint đang giữ khóa của apt, và nói lỗi của apt bằng lời thường; cuối cùng mở cửa sổ cho người đã gõ `sudo` (`SUDO_UID`), hoặc chạy `caramos-convert` ngay trong terminal khi
 người đó không ngồi trước màn hình (ssh). Nó không bao giờ tự chuyển, không thêm nguồn phần mềm, không ghi
 `/etc/caramos-release`, và luôn xóa thư mục riêng của mình.
 

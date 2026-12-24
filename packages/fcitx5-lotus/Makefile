@@ -5,7 +5,7 @@ PACKAGE := fcitx5-lotus
 TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
 # Only for resolute: a computer on noble keeps Lotus's own package, from Lotus's archive (README.md says why).
-SERIES ?= resolute
+SERIES_DEFAULT := resolute
 include $(TOP)/packages/series.mk
 ifeq ($(SERIES),noble)
 $(error fcitx5-lotus is not built for noble: README.md says why)

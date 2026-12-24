@@ -627,7 +627,11 @@ def cleanup(state: dict[str, Any]) -> None:
         except Exception as error:  # noqa: BLE001 - the rest of the cleanup goes on
             log_warn(f"System update: the old kernels cannot be removed ({error or type(error).__name__})")
     else:
-        code, output = _step([*APT_GET, "autoremove", "-y"], "apt-get autoremove")
+        # apt keeps the running kernel and the newest other one. The one that the boot menu starts because of a driver is
+        # neither, when the person has started a newer one this once.
+        kept = _old_kernel("kept", default="")
+        keep = ["-o", "APT::NeverAutoRemove::=^linux-.*-" + kept.replace(".", r"\.") + "$"] if kept else []
+        code, output = _step([*APT_GET, *keep, "autoremove", "-y"], "apt-get autoremove")
         if code != 0:
             log_warn(f"System update: apt-get autoremove failed (exit code {code}): {_tail(output)}")
             return
@@ -657,16 +661,18 @@ def _finish(state: dict[str, Any], failed: bool) -> int:
 
 def _note_waits(state: dict[str, Any], snapshot: Snapshot) -> None:
     """state["waits"]: why the kernel waits. A run of the other phase does not come to the kernel; what the last one
-    found stands then, as long as a new kernel is there."""
+    found stands then, as long as a new kernel is there. When no kernel waits, the one that is there can still be kept
+    back for a driver (old_kernel)."""
 
-    if snapshot.kernel_waits is not None:
-        state["waits"] = snapshot.kernel_waits
-        return
-    why = str(state.get("waits") or "")
-    kernel_there = any(is_kernel_package(pkg.name) and pkg.candidate != pkg.installed for pkg in snapshot.packages)
-    if not (kernel_there and why.startswith((f"{DKMS_FAILS}: ", f"{NO_ROOM_KERNEL}: "))):
-        kept_for = _old_kernel("waiting_for", default=[])
-        state["waits"] = f"{DKMS_FAILS}: {', '.join(kept_for)}" if kept_for else ""
+    why = snapshot.kernel_waits
+    if why is None:
+        why = str(state.get("waits") or "")
+        kernel_there = any(is_kernel_package(pkg.name) and pkg.candidate != pkg.installed for pkg in snapshot.packages)
+        if not (kernel_there and why.startswith((f"{DKMS_FAILS}: ", f"{NO_ROOM_KERNEL}: "))):
+            why = ""
+    if not why and (kept_for := _old_kernel("waiting_for", default=[])):
+        why = f"{DKMS_FAILS}: {', '.join(kept_for)}"
+    state["waits"] = why
 
 
 def _update() -> int:
@@ -707,6 +713,7 @@ def _update() -> int:
             restore_auto_marks(installed, snapshot.auto)
         if any(is_kernel_package(name) for name in installed):
             _old_kernel("look_again", run_command)     # the restart that the notice asks for starts this kernel then
+            _note_waits(state, snapshot)
         state["last_phase"] = phase
         write_reboot_notice(result, installed, snapshot.kernel_release)
         log_info(f"System update ({phase}): {len(installed)} package(s) installed"

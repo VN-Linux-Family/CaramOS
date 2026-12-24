@@ -878,6 +878,30 @@ class KernelWaitsTests(RunTestCase):
 
         self.assertTrue([call for call in self.runner.calls if "autoremove" in call])
 
+    def test_a_kept_kernel_is_said_also_when_the_next_one_is_skipped(self) -> None:
+        """An NVIDIA computer whose next kernel has no ready-made module yet, or a held one."""
+
+        waits = "dkms-does-not-build: evdi/1.14"
+        with patch.object(old_kernel, "waiting_for", return_value=["evdi/1.14"]) as kept_for:
+            state = {"waits": waits}
+            su._note_waits(state, su.Snapshot([], set(), None, ""))
+            self.assertEqual(waits, state["waits"])
+            su._note_waits(state, su.Snapshot([], set(), None, "no-room-for-kernel: /boot 9"))
+            self.assertEqual("no-room-for-kernel: /boot 9", state["waits"])
+            # The driver builds for the one that came: look_again() after the install takes the file away.
+            with patch.object(old_kernel, "look_again", side_effect=[None, None]) as look:
+                kept_for.side_effect = lambda: ["evdi/1.14"] if look.call_count < 2 else []
+                self.kernel_run()
+        self.assertEqual("", self.state()["waits"])
+
+    def test_the_cleanup_leaves_the_kept_kernel(self) -> None:
+        """Somebody starts the newest one once: for apt the kept one is then only the third."""
+
+        with patch.object(old_kernel, "kept", return_value="6.14.0-37-generic"):
+            su.cleanup({})
+        call = next(call for call in self.runner.calls if "autoremove" in call)
+        self.assertIn(r"APT::NeverAutoRemove::=^linux-.*-6\.14\.0-37-generic$", call)
+
     def test_the_kernel_that_really_comes_is_tried(self) -> None:
         """A computer on Ubuntu's first list gets 6.8, whatever the HWE list offers."""
 

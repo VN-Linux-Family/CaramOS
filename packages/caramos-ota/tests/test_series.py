@@ -22,19 +22,21 @@ OS_RELEASE = 'NAME="Linux Mint"\nVERSION_CODENAME={mint}\nUBUNTU_CODENAME={ubunt
 
 class TableTests(unittest.TestCase):
     def test_the_rows(self) -> None:
-        self.assertEqual([("noble", "24.04", "Linux Mint 22.3", "zena", "1"),
-                          ("resolute", "26.04", "Linux Mint 27", "adrien", "2")],
-                         [(row.ubuntu, row.ubuntu_release, row.mint_name, row.mint, row.caramos) for row in series.ALL])
+        self.assertEqual([("noble", "Linux Mint 22.3", "zena", "1"), ("resolute", "Linux Mint 27", "adrien", "2")],
+                         [(row.ubuntu, row.mint_name, row.mint, row.caramos) for row in series.ALL])
 
     def test_no_name_stands_for_two_series(self) -> None:
-        for field in ("ubuntu", "ubuntu_release", "mint_name", "mint", "caramos", "ppa_suite", "lotus_suite",
-                      "version_suffix"):
+        for field in ("ubuntu", "mint_name", "mint", "caramos", "ppa_suite", "version_suffix"):
             self.assertEqual(len(series.ALL), len({getattr(row, field) for row in series.ALL}), field)
 
     def test_the_kernel_that_an_update_follows(self) -> None:
         """Read on an installed Mint 22.3 and Mint 27: linux-generic-hwe-24.04, linux-generic."""
 
         self.assertEqual(["generic-hwe-24.04", "generic"], [row.kernel for row in series.ALL])
+
+    def test_the_first_series_is_the_one_that_is_meant_without_a_word(self) -> None:
+        self.assertEqual([True, False], [series.is_first(row) for row in series.ALL])
+        self.assertEqual([False, True], [series.may_have_nothing_yet(row) for row in series.ALL])
 
     def test_only_the_oldest_has_migrations(self) -> None:
         self.assertEqual([True, False], [row.migrations for row in series.ALL])

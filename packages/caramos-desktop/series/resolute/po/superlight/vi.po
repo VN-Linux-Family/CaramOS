@@ -337,7 +337,7 @@ msgid "Headset"
 msgstr "Tai nghe có mic"
 
 msgid "Health"
-msgstr "Độ khỏe"
+msgstr "Tình trạng pin"
 
 msgid "Hidden files"
 msgstr "Tệp ẩn"
@@ -349,7 +349,7 @@ msgid "Home"
 msgstr "Thư mục cá nhân"
 
 msgid "Installation"
-msgstr "Cài đặt"
+msgstr "Cài cho"
 
 msgid "Keyboard"
 msgstr "Bàn phím"
@@ -548,7 +548,7 @@ msgid "Show each process under the one that started it"
 msgstr "Xếp mỗi tiến trình dưới tiến trình đã mở nó"
 
 msgid "Show in File Manager"
-msgstr "Mở trong Tệp"
+msgstr "Mở trong Tệp tin"
 
 msgid "Size"
 msgstr "Kích thước"
@@ -587,7 +587,7 @@ msgid "Storage"
 msgstr "Dung lượng"
 
 msgid "Swap"
-msgstr "Bộ nhớ tráo đổi"
+msgstr "Bộ nhớ swap"
 
 msgid "System"
 msgstr "Hệ thống"

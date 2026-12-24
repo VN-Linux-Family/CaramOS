@@ -20,6 +20,27 @@ LANGPACK = "usr/share/locale-langpack/vi/LC_MESSAGES"
 # %d, %s, %(name)s, {text}, and %% as it is.
 PLACE_RE = re.compile(r"%(?:\(\w+\))?[ds%]|\{\w+\}")
 NAMES = [item for item in PRISTINE_27 if (item.patch or "").startswith("vietnamese-")]
+TERMINAL = "Trình dòng lệnh"  # the terminal's one name in 2.0, as 1.7.0 calls it
+# Words a review settled (plan-m27/gaps-review.md, I2, I3, M1, M2): the program, the English and the Vietnamese.
+SETTLED = (
+    ("unfold", "Show", "Hiện"),  # the checkbox beside a password, not "open and look"
+    ("unfold", "%d file already exists", "%d tệp đã có sẵn"),
+    ("clockenstein", "Online", "Đã kết nối"),  # a working account, not "connecting"
+    ("clockenstein", "Could not contact Online Accounts: %s", "Không liên lạc được với Tài khoản trực tuyến: %s"),
+    ("clockenstein", "Starts in %d minute", "Còn %d phút nữa là bắt đầu"),
+    ("clockenstein", "Sync range", "Khoảng đồng bộ"),
+    ("superlight", "Installation", "Cài cho"),
+    ("superlight", "Show in File Manager", "Mở trong Tệp tin"),
+    ("superlight", "Swap", "Bộ nhớ swap"),
+    ("superlight", "Health", "Tình trạng pin"),
+    ("velocitty", "Terminal", TERMINAL),
+    ("velocitty", "New Terminal Opens", "Mở trình dòng lệnh mới"),
+    ("velocitty", "Opens when the terminal launches", "Mở cùng lúc với trình dòng lệnh"),
+    ("velocitty", "Whole Word", "Nguyên từ"),
+    ("xepub", "Whole words only", "Chỉ tìm nguyên từ"),
+    ("xepub", "Highlight color", "Màu đánh dấu"),
+    ("xepub", "Open external link?", "Mở liên kết bên ngoài?"),
+)
 
 
 def catalog(program: str) -> gettext.GNUTranslations:
@@ -40,6 +61,21 @@ class CatalogTests(unittest.TestCase):
                     self.assertTrue(text.strip())
                     self.assertEqual(sorted(PLACE_RE.findall(text)), sorted(PLACE_RE.findall(english)))
                     self.assertEqual(text.count("\n"), english.count("\n"))
+
+    def test_the_settled_words(self) -> None:
+        for program, english, vietnamese in SETTLED:
+            with self.subTest(program=program, text=english):
+                self.assertEqual(catalog(program).gettext(english), vietnamese)
+
+    def test_the_terminal_has_one_name(self) -> None:
+        """The menu, the window title and the texts around them call it the same."""
+        for program in PROGRAMS:
+            for key, text in catalog(program)._catalog.items():
+                english = key[0] if isinstance(key, tuple) else key
+                if key == "" or ";" in text:  # search words may say terminal
+                    continue
+                with self.subTest(program=program, text=english):
+                    self.assertNotRegex(text, r"(?i)\bterminal\b")
 
     def test_the_menu_says_what_the_window_says(self) -> None:
         self.assertEqual(len(NAMES), 10)

@@ -31,7 +31,7 @@ once for all: Launchpad's publisher may take two hours for each group. The order
 machines of ours install from the test PPA; the main PPA refuses the option.
 
 **Two questions on the main PPA,** each answered by typing the number: at the start, and before `caramos-ota`, which goes
-to every computer. That one goes only from Monday to Thursday, 8:00 to 12:00 in Vietnam; `ANY_HOUR=1` lifts the hours for
+to every computer. That one goes on any day, but only from 8:00 to 12:00 in Vietnam; `ANY_HOUR=1` lifts the hours for
 a fix that must not wait, never the question. The hours limit when it is sent: a build that waits half a day arrives at
 night. A person looks at the calendar: not on the day before a holiday.
 

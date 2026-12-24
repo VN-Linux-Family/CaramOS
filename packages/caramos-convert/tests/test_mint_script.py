@@ -786,9 +786,13 @@ class FillTests(ScriptCase):
         self.refuse(other, URL, NAME)
 
     def test_the_make_target(self) -> None:
+        # The .deb that make builds has the changelog's number, whatever the one of the address.
+        built = subprocess.run(["dpkg-parsechangelog", "-l", str(PACKAGE / "debian/changelog"), "-S", "Version"],
+                               capture_output=True, text=True, check=True).stdout.strip()
         result = subprocess.run(["make", "-n", "-C", str(PACKAGE), "web", f"URL={URL}"], capture_output=True,
                                 text=True, check=True)
-        self.assertIn(f"web/fill.sh 'build/{NAME}' '{URL}' 'build/install-caramos-mint.sh'", result.stdout)
+        self.assertIn(f"web/fill.sh 'build/caramos-convert_{built}_all.deb' '{URL}' 'build/install-caramos-mint.sh'",
+                      result.stdout)
 
     def test_the_filled_file_is_readable_by_everybody(self) -> None:
         out = self.top / "filled.sh"

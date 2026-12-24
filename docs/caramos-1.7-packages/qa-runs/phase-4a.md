@@ -232,3 +232,10 @@ Các dòng ghi N = 14 là của máy cài từ ISO của N = 14, commit `e461330
 | REL-02 | Launchpad thật | 14, 15 | chưa đủ: còn lần từ chối vì mã nguồn khác bản đã thử | [chi tiết](phase-4a-release.md#rel-02) |
 | REL-04, phần thử | Launchpad thật, `caram2a`, `caramxfce2a` | 13, 14, 15 | chưa đủ: còn lần gửi `caramos-ota` ~test15 sau `caramos-desktop`, và dừng khẩn | [chi tiết](phase-4a-release.md#rel-04-phần-thử) |
 | ROL-08 | `caram2a`, `caramxfce2a` | 14 | chưa làm: chờ ~test14 | [chi tiết](phase-4a-release.md#rol-08) |
+| PKG-05 | CI | 14 | đạt | [lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057638622) |
+| PKG-06 | CI | 14 | đạt | [luật gói](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057640080), [cài thử](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276230/job/159047266819) |
+| PKG-07 | CI | 14 | đạt | [luật gói](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057640080), [caramos-artwork](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51376068215) |
+| PKG-11 | CI | 14 | đạt | [lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057640080) |
+| PKG-13 | CI | 14 | đạt | [lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057639276) |
+| PKG-14 | CI | 14 | đạt | [lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057686925) |
+| CIN-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |

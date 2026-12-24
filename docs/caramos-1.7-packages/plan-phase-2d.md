@@ -589,6 +589,7 @@ Two blocks, tab-separated, copied by Task 10 into `tests/data/coverage-2d.tsv`; 
 /etc/xdg/xdg-cinnamon/**	ship	/etc/xdg/xdg-cinnamon/autostart	6
 /etc/xdg/xdg-cinnamon2d/**	ship	/etc/xdg/xdg-cinnamon2d/autostart	6
 /etc/xdg/xfce4/panel/whiskermenu-1.rc	ship	/etc/xdg/xfce4/panel/whiskermenu-1.rc	7
+/usr/lib/libreoffice/program/ooenv	ship	same path	6+
 /usr/lib/linuxmint/mintreport/app.py	patch	/usr/lib/linuxmint/mintreport/app.py	4
 /usr/share/linuxmint/mintreport/mintreport.ui	patch	/usr/share/linuxmint/mintreport/mintreport.ui	4
 /usr/local/share/applications/thunar.desktop	moved	/usr/share/xfce4/applications/thunar.desktop	7

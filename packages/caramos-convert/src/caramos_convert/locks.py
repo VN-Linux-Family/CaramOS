@@ -22,7 +22,7 @@ from pathlib import Path
 
 from . import stopping
 from .journal import sync_folder
-from .view import without_credentials
+from .view import package_environment, without_credentials
 
 log = logging.getLogger("caramos_convert")
 
@@ -91,7 +91,7 @@ def dpkg(root: Path, args: list[str], timeout: float = 600) -> subprocess.Comple
     command = ["dpkg", *where, "--force-confdef", "--force-confold", *args]
     try:
         with frontend(root, timeout):
-            return run(command, {**os.environ, **UNATTENDED, "DPKG_FRONTEND_LOCKED": "1"})
+            return run(command, {**package_environment(root), **UNATTENDED, "DPKG_FRONTEND_LOCKED": "1"})
     except TimeoutError as error:
         log.error("%s: %s", " ".join(command), error)
         return subprocess.CompletedProcess(command, DPKG_TROUBLE, "", f"dpkg: error: {error}\n")

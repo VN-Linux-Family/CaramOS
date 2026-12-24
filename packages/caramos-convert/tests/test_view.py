@@ -147,8 +147,11 @@ class ComputerStaysTests(ViewCase):
         with unittest.mock.patch.dict("os.environ", {"LANG": "vi_VN.UTF-8", "LANGUAGE": "vi", "LC_MESSAGES": "vi_VN.UTF-8",
                                                      "https_proxy": "http://proxy.example.org:3128"}):
             env = view.environment()
-        self.assertEqual({name: env.get(name) for name in ("LANG", "LANGUAGE", "LC_MESSAGES", "LC_ALL")},
-                         {"LANG": None, "LANGUAGE": None, "LC_MESSAGES": None, "LC_ALL": "C.UTF-8"})
+            self.machine.write("/etc/default/locale", "LANG=en_US.UTF-8\nLANGUAGE=vi\nLC_TIME=vi_VN\n")
+            of_the_computer = view.environment()
+        for found, lang in ((env, None), (of_the_computer, "en_US.UTF-8")):
+            self.assertEqual({name: found.get(name) for name in ("LANG", "LANGUAGE", "LC_MESSAGES", "LC_TIME", "LC_ALL")},
+                             {"LANG": lang, "LANGUAGE": None, "LC_MESSAGES": None, "LC_TIME": None, "LC_ALL": "C.UTF-8"})
         self.assertEqual(env["https_proxy"], "http://proxy.example.org:3128")
 
     def test_no_credentials_in_log(self) -> None:

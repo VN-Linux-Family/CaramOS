@@ -74,7 +74,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    make upload-release VERSION=x.y.z.n
    ```
 
-   - Lệnh chờ từng nhóm gói như ở bước 5, và hỏi gõ số hai lần: lúc đầu, và trước caramos-ota, gói tới mọi máy. caramos-ota chỉ đi từ thứ Hai tới thứ Năm, 8:00 tới 12:00 giờ Việt Nam. Trước lần hỏi thứ hai, bạn xem ticket, và xem lịch: không phát hành vào ngày trước lễ.
+   - Lệnh chờ từng nhóm gói như ở bước 5, và hỏi gõ số hai lần: lúc đầu, và trước caramos-ota, gói tới mọi máy. caramos-ota đi được mọi ngày trong tuần, nhưng chỉ từ 8:00 tới 12:00 giờ Việt Nam. Trước lần hỏi thứ hai, bạn xem ticket, và xem lịch: không phát hành vào ngày trước lễ.
    - `ANY_HOUR=1` bỏ giới hạn giờ (không bỏ câu hỏi), chỉ cho bản sửa không chờ tới sáng được.
    - Một gói lẻ dựng hỏng trên PPA chính: số mới của nó đổi danh sách gói trong caramos-ota, nên cả bản cần số mới (1.7.0 thành 1.7.0.1). `caramos-desktop` hay caramos-ota dựng hỏng: xem "Chỉ dựng lại gói" bên dưới.
 
@@ -128,7 +128,7 @@ Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy khô
 6. Máy mà bộ gói CaramOS chỉ sửa được bằng bản sau: không cài được gì khác, kể cả bản vá bảo mật, tới khi có bản sửa.
 7. Máy nghe 0% rồi quên (`rollout.json` hỏng hay bị xóa, đĩa đầy đúng hôm đó): lấy bản đó khi trang CaramOS không trả lời; trang trả lời lại thì lệnh dừng lại có tác dụng.
 8. Máy có ổ đĩa đứng hơn 160 giây đúng lúc nghe số 0%.
-9. Máy Linux Mint đang chuyển sang CaramOS bằng `caramos-convert`: file này lấy thẳng bản mới nhất trên PPA và không hỏi tỷ lệ. Gỡ trang và file đó xuống ngay ([mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint)).
+9. Máy Linux Mint đang chuyển sang CaramOS bằng `caramos-convert`: file này lấy thẳng bản mới nhất trên PPA và không hỏi tỷ lệ. Gỡ trang, file và script một dòng xuống ngay ([mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint)).
 
 ## Khi bản mới có lỗi
 
@@ -176,11 +176,29 @@ Danh sách của 1.6.x có 15 bước, của 1.7.x có 14 bước ngày 21/12, n
 
    Chỉ phát đúng một file, `caramos-convert_<số phiên bản>_all.deb`; các file khác trong `build/` thì bỏ. Dựng một lần, thử trên máy Mint bằng file đó, rồi đưa chính file đó lên. Đừng dựng lại sau khi đã thử: công cụ dựng của Ubuntu có thể vừa đổi, và mã SHA-256 không còn khớp.
 
-3. **Đưa file và trang lên,** khi đã đủ năm điều ở trên. File nằm ở đâu là việc của trang CaramOS (R2, như ISO), nhưng địa chỉ ở dòng `wget` phải kết thúc bằng đúng tên file, `/caramos-convert_<số phiên bản>_all.deb`, không có gì đứng sau, kể cả khi địa chỉ đó chuyển hướng sang chỗ khác. `wget` đặt tên file theo địa chỉ được gõ vào: với địa chỉ kiểu `/tai/linux-mint` nó lưu thành `linux-mint`, và hai dòng sau không tìm thấy file. Xong thì chép đúng ba dòng trên trang ra một máy Mint, chạy từng dòng, và so mã với mã ở bước 2 và mã ghi trên trang. Cả ba phải giống nhau.
+   Cũng trong clone đó, điền script của dòng lệnh một dòng bằng chính file vừa dựng, với địa chỉ mà file sẽ nằm trên trang:
+
+   ```bash
+   make -C packages/caramos-convert web URL='<địa chỉ của file>'
+   ```
+
+   Lệnh ghi `packages/caramos-convert/build/install-caramos-mint.sh`: bản mẫu `web/install-caramos-mint.sh` với số phiên bản, địa chỉ và mã SHA-256 của file. Nó từ chối file còn `UNRELEASED`, thiếu giá trị nào, hay địa chỉ không phải `https://` hoặc không kết thúc bằng đúng tên file. Muốn điền từ file nằm chỗ khác thì đặt đường dẫn của nó vào biến `WEB_DEB` của lệnh. Ai chạy bản mẫu chưa điền thì nó chỉ in một câu rồi dừng.
+
+3. **Đưa file, script và trang lên,** khi đã đủ năm điều ở trên. Script vào `public/install-caramos-mint.sh` của repo landing, số phiên bản, địa chỉ và mã vào `convertFile` của `src/convert-content.js`: lúc dựng trang, ba giá trị trong script mà khác `convertFile` thì việc dựng dừng, và khi trang còn `'closed'` thì script không được đưa lên. File nằm ở đâu là việc của trang CaramOS (R2, như ISO), nhưng địa chỉ ở dòng `wget` phải kết thúc bằng đúng tên file, `/caramos-convert_<số phiên bản>_all.deb`, không có gì đứng sau, kể cả khi địa chỉ đó chuyển hướng sang chỗ khác. `wget` đặt tên file theo địa chỉ được gõ vào: với địa chỉ kiểu `/tai/linux-mint` nó lưu thành `linux-mint`, và hai dòng sau không tìm thấy file. Xong thì chép đúng ba dòng trên trang ra một máy Mint, chạy từng dòng, và so mã với mã ở bước 2 và mã ghi trên trang. Cả ba phải giống nhau. Rồi trên một máy Mint khác, dán dòng lệnh một dòng của trang: cửa sổ "Chuyển sang CaramOS" phải mở ra.
 
 ### Lệnh cho người dùng terminal
 
-Trang ghi đúng ba dòng, để người đọc thấy máy mình sắp làm gì:
+Trang ghi dòng này trước tiên, là cách nhanh nhất:
+
+```bash
+curl -fsSL https://caramos.vietnamlinuxfamily.net/install-caramos-mint.sh | sudo bash
+```
+
+Script tải file `.deb`, tự so mã SHA-256 với mã ghi trong chính nó, hỏi `support.sh` của file đó xem máy có chuyển được không, cài file bằng apt rồi mở cửa sổ "Chuyển sang CaramOS" (máy không có màn hình thì hỏi ngay trong terminal). Nó **không bao giờ tự chuyển**: chương trình chuyển đổi luôn xem máy và chạy thử trên một bản sao trước, máy chỉ đổi khi người dùng đồng ý. Script không thêm PPA, không đụng nguồn phần mềm nào, không ghi `/etc/caramos-release`. Chạy lại lần hai thì không hại gì.
+
+Trước đây tài liệu này cấm viết kiểu `curl … | sudo bash`. Chủ dự án đổi ngày 24/12/2026. Vì sao nay đủ an toàn: script tải qua https từ chính trang CaramOS, mã SHA-256 của gói nằm trong script nên máy tự so thay người dùng, không gì trên máy đổi trước khi người dùng đồng ý, và trang có đường dẫn để đọc script trước khi chạy. Phần còn lại vẫn là tin vào trang CaramOS, giống như khi tải file `.deb` về.
+
+Bên dưới, trang vẫn ghi đúng ba dòng cho người muốn tự làm từng bước:
 
 ```bash
 wget <địa chỉ của file>
@@ -189,8 +207,6 @@ sudo apt install ./caramos-convert_<số phiên bản>_all.deb
 ```
 
 Trang phải có một câu giữa dòng hai và dòng ba: chỉ làm tiếp khi mã hiện ra giống hệt mã trên trang. `sha256sum` chỉ in mã, không tự so, nên dán cả ba dòng một lượt là cài luôn mà chưa ai so.
-
-Không bao giờ viết kiểu `curl … | sudo bash`: người dùng không xem được thứ sắp chạy bằng quyền root, cũng không so được mã SHA-256.
 
 `install-caramos-ota.sh` ở đầu repo **không** dùng cho máy Mint, chỉ dành cho máy CaramOS cũ. Máy Mint đã chạy file đó thì `caramos-convert` từ chối.
 
@@ -202,9 +218,9 @@ Không bao giờ viết kiểu `curl … | sudo bash`: người dùng không xem
 
 CaramOS ra bản mới mà không có gì ở trên thì để nguyên file: nó luôn cài bản CaramOS mới nhất trên PPA.
 
-**Khi một bản CaramOS bị dừng khẩn thì gỡ trang và file này xuống ngay.** `caramos-convert` lấy thẳng bản mới nhất trên PPA và không hỏi tỷ lệ phát, nên đặt 0% không chặn được: máy Mint nào chuyển đúng lúc đó sẽ nhận bản lỗi. Đưa trang và file trở lại khi bản sửa đã Published. File mà ai đó đã tải về từ trước thì chỉ dừng được bằng cách gỡ gói khỏi PPA (cách 2 của [Dừng khẩn](#dừng-khẩn)).
+**Khi một bản CaramOS bị dừng khẩn thì gỡ trang, file này và script một dòng xuống ngay.** Đặt trang về `'closed'` rồi dựng lại landing là đủ cho trang và script, vì trang đóng thì script không được đưa lên. `caramos-convert` lấy thẳng bản mới nhất trên PPA và không hỏi tỷ lệ phát, nên đặt 0% không chặn được: máy Mint nào chuyển đúng lúc đó sẽ nhận bản lỗi. Đưa trang và file trở lại khi bản sửa đã Published. File mà ai đó đã tải về từ trước thì chỉ dừng được bằng cách gỡ gói khỏi PPA (cách 2 của [Dừng khẩn](#dừng-khẩn)).
 
-Bản mới có số riêng trong changelog của gói, dựng từ tag của bản CaramOS chứa nó, và đi lại đủ ba bước trên. Trang chỉ để một file, bản mới thay bản cũ.
+Bản mới có số riêng trong changelog của gói, dựng từ tag của bản CaramOS chứa nó, và đi lại đủ ba bước trên. Trang chỉ để một file, bản mới thay bản cũ. **Mỗi file mới thì điền lại script**: mã SHA-256 trong script cũ không khớp file mới, nên script cũ từ chối cài.
 
 ### Trang CaramOS phải có gì
 
@@ -212,7 +228,7 @@ Trang tên "Đang dùng Linux Mint?". Trang này làm ở repo landing, không l
 
 - **Máy nào chuyển được:** Linux Mint 22, 22.1, 22.2, 22.3, bản Cinnamon hoặc Xfce. Máy nào không và vì sao: theo bảng trong README của gói. Người đó nên làm gì: câu chữ hai thứ tiếng có sẵn trong hàm `caramos_convert_refusal` của `packages/caramos-convert/support/support.sh`. Phần này phải đủ, vì khi gói từ chối, thông báo nói lý do chỉ hiện khoảng 5 giây; sau đó người dùng phải tìm trong khay thông báo (mới thấy trên bản Cinnamon) hoặc bấm "Chi tiết" ở cửa sổ cài gói.
 - **Cần tải bao nhiêu, cần trống bao nhiêu:** lấy số đo trên máy thật ở GĐ3. Ghi riêng cho Mint 22, 22.1 và 22.2, vì các máy này phải lên 22.3 trước nên tải nhiều hơn hẳn. Kể luôn những gói của Mint mà ba bản đó mất khi lên 22.3 (như `synaptic`, `gdebi`, `apturl`): đó là việc của chính bản nâng cấp Mint, và chương trình cũng báo trước khi hỏi.
-- **File, mã SHA-256 của nó, và ba dòng lệnh ở trên.** Người mở file bằng chuột sẽ gặp Captain, riêng Mint 22 là GDebi. Người cài qua ssh thì gõ thêm `sudo caramos-convert` để được hỏi ngay trong terminal.
+- **Dòng lệnh một dòng, kèm đường dẫn đọc script trước khi chạy; rồi file, mã SHA-256 của nó, và ba dòng lệnh ở trên.** Người mở file bằng chuột sẽ gặp Captain, riêng Mint 22 là GDebi. Người cài qua ssh thì gõ thêm `sudo caramos-convert` để được hỏi ngay trong terminal.
 - **Nguyên văn hướng dẫn quay lại Linux Mint,** cả tiếng Việt lẫn tiếng Anh. Người có máy không lên màn hình chính, hay đã khôi phục bản sao Timeshift, không còn file nào trên máy để đọc. Đừng chép thẳng `data/cach-quay-lai.txt`, vì đó là bản mẫu, còn các dòng đánh dấu như `@MOVES@`. Lấy chữ bằng lệnh này, chạy trong clone ở bước 2:
 
   ```bash

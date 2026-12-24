@@ -788,12 +788,14 @@ class Questions(Case):
         vietnam = timezone(timedelta(hours=7))
         for when, goes, words in (
                 (datetime(2026, 12, 24, 11, 59, tzinfo=vietnam), True, ""),
-                (datetime(2026, 12, 24, 12, 1, tzinfo=vietnam), False, "Monday 28/12/2026 08:00"),
-                (datetime(2026, 12, 25, 9, 0, tzinfo=vietnam), False, "Monday 28/12/2026 08:00"),
+                (datetime(2026, 12, 25, 9, 0, tzinfo=vietnam), True, ""),        # Friday, Saturday, Sunday
+                (datetime(2026, 12, 26, 9, 0, tzinfo=vietnam), True, ""),
+                (datetime(2026, 12, 27, 9, 0, tzinfo=vietnam), True, ""),
                 (datetime(2026, 12, 23, 7, 59, tzinfo=vietnam), False, "Wednesday 23/12/2026 08:00"),
-                (datetime(2026, 12, 23, 13, 0, tzinfo=vietnam), False, "Thursday 24/12/2026 08:00"),
+                (datetime(2026, 12, 25, 12, 0, tzinfo=vietnam), False, "Saturday 26/12/2026 08:00"),
+                (datetime(2026, 12, 31, 13, 0, tzinfo=vietnam), False, "Friday 01/01/2027 08:00"),
                 (datetime(2026, 12, 24, 1, 0, tzinfo=timezone.utc), True, ""),   # 08:00 in Vietnam
-                (datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc), False, "Monday 28/12/2026 08:00")):
+                (datetime(2026, 12, 24, 9, 0, tzinfo=timezone.utc), False, "Friday 25/12/2026 08:00")):
             with self.subTest(when):
                 self.setUp()
                 self.only_ota_is_left()
@@ -805,6 +807,17 @@ class Questions(Case):
                     self.assertEqual((self.built, self.questions), ([], []))
                     code, out = self.upload("--any-hour")
                     self.assertEqual((code, self.sources(), len(self.questions)), (0, ["caramos-ota"], 1), out)
+
+    def test_the_hours_are_the_same_on_every_day(self):
+        vietnam = timezone(timedelta(hours=7))
+        for day in range(21, 28):  # Monday to Sunday
+            with self.subTest(day):
+                at = datetime(2026, 12, day, tzinfo=vietnam)
+                today, tomorrow = at.replace(hour=8), at.replace(hour=8) + timedelta(days=1)
+                self.assertEqual(release.next_opening(at.replace(hour=7, minute=59)), today)
+                self.assertIsNone(release.next_opening(today))
+                self.assertIsNone(release.next_opening(at.replace(hour=11, minute=59)))
+                self.assertEqual(release.next_opening(at.replace(hour=12)), tomorrow)
 
     def test_the_last_question_waits_for_what_comes_before(self):
         """caramos-ota is all that is left to send, and a computer cannot install caramos-desktop yet."""
@@ -844,7 +857,7 @@ class Questions(Case):
         self._build = late
         code, out = self.upload()
         self.assertEqual((code, self.sent), (1, []), out)
-        self.assertIn("Monday 28/12/2026 08:00", out)
+        self.assertIn("Friday 25/12/2026 08:00", out)
         code, out = self.upload("--any-hour")
         self.assertEqual((code, self.sources()), (0, ["caramos-ota"]), out)
 

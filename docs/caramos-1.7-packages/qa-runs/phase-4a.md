@@ -226,3 +226,5 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-ISO-03 | ISO Cinnamon của N, máy UEFI không card mạng, cài tự động | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-iso-03-tc-id-06-cài-không-mạng-máy-uefi) |
 | TC-ID-06 | máy UEFI cài từ ISO Cinnamon của N; phần CI trên `3a4588e81` | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-iso-03-tc-id-06-cài-không-mạng-máy-uefi), [CI](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905) |
 | TC-CONV-03 | Mint 22.0 Cinnamon, 22.1 Xfce, 22.2 Cinnamon, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-conv-03-mint-220-221-và-222), [lệnh](runs/4a-10b3-conv03-checks.txt) |
+| TC-CONV-15 | ba máy Mint 22.3: chưa có Lotus (Xfce), có `lotus.list`, có dòng Lotus trong `sources.list`; PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-conv-15-ba-máy), [lệnh](runs/4a-10b3-conv15.txt) |
+| TC-ISO-05 | ISO Cinnamon của N: phiên chạy thử, trình cài đặt, Thoát, mục "CaramOS (English)" và một lần cài bằng mục đó | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-iso-05-phiên-chạy-thử-và-trình-cài-đặt) |

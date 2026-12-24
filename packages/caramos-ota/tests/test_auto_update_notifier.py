@@ -282,6 +282,29 @@ class NotificationTests(unittest.TestCase):
             notifier.notify_result()
         wait.assert_not_called()
 
+    def test_what_is_shown_after_the_wait_is_read_after_it(self) -> None:
+        """The wait can last 15 minutes: a later try may have written another result by then, or another notifier
+        may have told this one."""
+
+        from caramos_ota import look_chooser
+
+        done = just_now()
+        later = dict(done, id=done["id"] + "-later", from_version="1.4.1", to_version="1.4.2")
+        for after, seen, expected in ((later, {}, later), (done, {"notified": done["id"]}, None)):
+            with self.subTest(after=after["to_version"], seen=seen), \
+                    mock.patch.object(look_chooser, "wait"), \
+                    mock.patch.object(notifier.auto_update, "read_result", side_effect=[done, after]), \
+                    mock.patch.object(notifier, "read_state", return_value={}), \
+                    mock.patch.object(notifier, "load_seen", side_effect=[{}, seen]), \
+                    mock.patch.object(notifier, "mark", return_value=True) as mark, \
+                    mock.patch.object(notifier, "show_notification") as show:
+                notifier.notify_result()
+                if expected is None:
+                    show.assert_not_called()
+                else:
+                    mark.assert_called_once_with(expected, "notified")
+                    self.assertEqual(notifier.notification_texts(expected)[0], show.call_args.args[0])
+
     def fake_notify(self, server: str):
         """A stand-in for gi.repository.Notify that records the notification."""
 

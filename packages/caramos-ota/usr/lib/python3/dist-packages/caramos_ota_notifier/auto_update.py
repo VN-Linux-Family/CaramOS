@@ -428,13 +428,18 @@ def after_first_login_windows() -> None:
 
 
 def notify_result(*, at_login: bool = False) -> int:
-    """`caramos-ota-notifier --auto-update-result`: the notification for the last automatic update, once."""
+    """`caramos-ota-notifier --auto-update-result`: the notification for the last automatic update, once. The result is
+    read again after the first login's windows: during that wait a later try may have written another one, or another
+    notifier may have shown it."""
 
     result = auto_update.read_result()
     decision = pending(result, read_state(), load_seen(), at_login=at_login)
     if decision not in (DONE_NOTIFICATION, FAILED_NOTIFICATION):
         return 0
     after_first_login_windows()
+    result = auto_update.read_result()
+    if pending(result, read_state(), load_seen(), at_login=at_login) not in (DONE_NOTIFICATION, FAILED_NOTIFICATION):
+        return 0
     if not mark(result, "notified"):
         return 0
     title, body, button = notification_texts(result)

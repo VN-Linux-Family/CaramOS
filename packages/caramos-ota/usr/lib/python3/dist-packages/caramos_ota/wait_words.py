@@ -72,3 +72,20 @@ def sentence(reason: str, detail: str = "") -> str:
         auto_update.LIVE: _("The computer runs from a USB stick, so it does not update by itself."),
         auto_update.OVERLAY: _("The system drive is frozen, so the computer does not update by itself."),
     }.get(reason, "")
+
+
+def until_a_click(reason: str) -> tuple[str, ...]:
+    """With automatic updates off, an Update that installed nothing because the rollout gate held the release: what
+    happened, then what comes next, a sentence each (the Update Center puts them on two lines, a terminal on one). ()
+    for another reason. Nothing installs it by itself here: the login offers it again once the gate lets it through
+    (auto_update.record_turn)."""
+
+    if reason == auto_update.ROLLOUT:
+        return (_("CaramOS is not sending this version to your computer right now, so nothing was installed."),
+                _("The Update Center will let you know when it is available again, and you can click Update then."))
+    if reason == auto_update.ROLLOUT_UNREACHABLE:
+        return (_("Your computer could not reach the CaramOS site to ask whether this version is ready for it, so "
+                  "nothing was installed."),
+                _("It asks again every day, and the Update Center will let you know when the version is ready, so "
+                  "you can click Update then."))
+    return ()

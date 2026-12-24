@@ -615,15 +615,19 @@ class UpdateWindowController:
             self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
                                                         update_info=self.update_info))
         else:
-            # Why it waits, from the newest transaction: its words, and Ask for help only where they say so.
-            reason, wait_detail = system_auto_update.pending_wait(auto_update_ui.read_state())
+            # Why it waits, from the newest transaction: its words, and Ask for help only where they say so. With
+            # automatic updates off, an Update that installed nothing waits for the next click (result_texts).
+            waited = auto_update_ui.read_state()
+            reason, wait_detail = system_auto_update.pending_wait(waited)
+            until_a_click = system_auto_update.whole_update_waits(waited) and not auto_update_ui.enabled()
             if needs_help(reason, wait_detail) and problem.help_available():
                 on_help = lambda: problem.ask_for_help(detail, self.update_info)   # noqa: E731
             self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
                                                         update_info=self.update_info, reason=reason,
                                                         wait_detail=wait_detail,
                                                         on_enable_source=self.enable_source,
-                                                        on_source_help=self.help_with_source()))
+                                                        on_source_help=self.help_with_source(),
+                                                        until_a_click=until_a_click))
         # The title stays the app's name, "Update Center": the page says how the update went.
         self.window.set_deletable(True)
         return False

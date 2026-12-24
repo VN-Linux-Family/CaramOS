@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 from caramos_ota_notifier import ui
-from caramos_ota_notifier.constants import BUSY, CANCELLED, DONE, FAILED
+from caramos_ota_notifier.constants import BUSY, CANCELLED, DONE, FAILED, PENDING
 
 ROOT = Path(__file__).parents[1]
 DIST = ROOT / "usr/lib/python3/dist-packages"
@@ -125,6 +125,39 @@ class UpdatePageTextTests(unittest.TestCase):
                    for match in re.finditer(r'msgid ((?:"[^\n]*"\n)+)msgstr ((?:"[^\n]*"\n)+)', catalog)}
         vietnamese = {msgid.strip().strip('"'): msgstr.strip().strip('"') for msgid, msgstr in entries.items()}
         self.assertIn("mất khoảng một phút", vietnamese.get(lines[1], ""))
+
+    def test_an_update_stopped_at_the_gate_says_nothing_went_in_in_both_languages(self) -> None:
+        """Automatic updates off, nothing of the update went in (1.7.0.1, review I1): "not updated yet", no "part of",
+        no promise that the computer updates by itself, and the window passes it on only then."""
+
+        from caramos_ota import auto_update as system
+
+        catalog = (ROOT / "po/caramos-ota/vi.po").read_text(encoding="utf-8")
+        entries = {re.sub(r'"\n"', "", match.group(1)): re.sub(r'"\n"', "", match.group(2))
+                   for match in re.finditer(r'msgid ((?:"[^\n]*"\n)+)msgstr ((?:"[^\n]*"\n)+)', catalog)}
+        vietnamese = {msgid.strip().strip('"'): msgstr.strip().strip('"') for msgid, msgstr in entries.items()}
+        for reason in (system.ROLLOUT, system.ROLLOUT_UNREACHABLE):
+            with self.subTest(reason=reason):
+                title, text = ui.result_texts(PENDING, UPDATE, can_ask_for_help=False, reason=reason,
+                                              until_a_click=True)
+                self.assertEqual("Not updated yet", title)
+                lines = text.split("\n")
+                self.assertEqual(2, len(lines))
+                self.assertTrue(lines[0].endswith("so nothing was installed."))
+                self.assertIn("the Update Center will let you know", lines[1].replace("The Update", "the Update"))
+                said = [vietnamese.get(line, "") for line in (title, *lines)]
+                self.assertEqual("Chưa cập nhật", said[0])
+                self.assertTrue(said[1].endswith("nên máy chưa cài gì cả."), said[1])
+                self.assertTrue(said[2].endswith("Trung tâm cập nhật sẽ báo để bạn bấm Cập nhật."), said[2])
+                for words in ("tự cập nhật", "Còn một phần", "by itself", "Part of"):
+                    self.assertNotIn(words, " ".join((title, text, *said)))
+                # The switch on, or a wait of a step of the runner: the words of the wait, as before.
+                self.assertEqual("Part of this update has to wait",
+                                 ui.result_texts(PENDING, UPDATE, can_ask_for_help=False, reason=reason)[0])
+        page = (DIST / "caramos_ota_notifier/app.py").read_text(encoding="utf-8").split("def on_upgrade_done", 1)[1]
+        page = page.split("\n    def ", 1)[0]
+        self.assertIn("whole_update_waits(waited) and not auto_update_ui.enabled()", page)
+        self.assertIn("until_a_click=until_a_click", page)
 
     def test_no_technical_words_outside_details(self) -> None:
         # DESIGN.md: migration, systemd, timer, the stable channel, severity, package, PPA only under "Details".

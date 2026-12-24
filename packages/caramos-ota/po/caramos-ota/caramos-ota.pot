@@ -4280,3 +4280,19 @@ msgstr ""
 #, python-format
 msgid "To see the error: %s."
 msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "CaramOS is not sending this version to your computer right now, so nothing was installed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "The Update Center will let you know when it is available again, and you can click Update then."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "Your computer could not reach the CaramOS site to ask whether this version is ready for it, so nothing was installed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "It asks again every day, and the Update Center will let you know when the version is ready, so you can click Update then."
+msgstr ""

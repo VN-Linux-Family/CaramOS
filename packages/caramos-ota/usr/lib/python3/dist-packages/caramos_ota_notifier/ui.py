@@ -187,12 +187,23 @@ def done_title(update_info: dict[str, Any] | None) -> str:
     return _("CaramOS was updated")
 
 
+def until_a_click_text(reason: str) -> str:
+    """The text of an Update that installed nothing and waits for a click (caramos_ota.wait_words.until_a_click), one
+    sentence a line; "" for a reason without such words."""
+
+    from caramos_ota.wait_words import until_a_click
+
+    return "\n".join(until_a_click(reason))
+
+
 def result_texts(outcome: str, update_info: dict[str, Any] | None, *, can_ask_for_help: bool, reason: str = "",
-                 detail: str = "") -> tuple[str, str]:
+                 detail: str = "", until_a_click: bool = False) -> tuple[str, str]:
     """Title and text of the page shown after an update run: what happened, then what to do, a line each.
 
     One sentence a line: the centred text then breaks where the sentences do, not before a last lone word.
     reason, detail: why a part waits (PENDING), from the newest transaction (caramos_ota.auto_update.pending_wait).
+    until_a_click: automatic updates are off and nothing of the update went in (auto_update.whole_update_waits): a
+    wait at the rollout gate is then "not updated", and only a click installs it later, never the computer by itself.
     """
 
     if outcome == DONE:
@@ -217,6 +228,8 @@ def result_texts(outcome: str, update_info: dict[str, Any] | None, *, can_ask_fo
             _("Another program, such as the App Center or Update Manager, is installing software on this computer."),
             _("When it has finished, click Try again."),
         ))
+    if outcome == PENDING and until_a_click and until_a_click_text(reason):
+        return _("Not updated yet"), until_a_click_text(reason)
     if outcome == PENDING:
         # What happens next depends on why: the reason's own words when the step said one, else only where to look.
         # A disk without its figure has only 4a's sentence, about an automatic try: here the person clicked Update.
@@ -1027,18 +1040,19 @@ def build_progress_page(update_info: dict[str, Any] | None = None):
 
 def build_result_page(outcome: str, detail: str, on_close, on_help=None, on_retry=None, *,
                       update_info: dict[str, Any] | None = None, reason: str = "", wait_detail: str = "",
-                      on_enable_source=None, on_source_help=None):
+                      on_enable_source=None, on_source_help=None, until_a_click: bool = False):
     """Build the status page shown after an update run (outcome: DONE, FAILED, CANCELLED, BUSY, APT_BUSY or PENDING).
 
     on_help: after a failure, ask VNLF for help with the log; after a wait whose words ask for it (needs_help).
     on_retry: run the update again, offered when no password was given or another update was running.
     reason, wait_detail: why a part waits (PENDING): its words, and under them what the person can do.
     on_enable_source, on_source_help: the button of ppa-disabled (AutoUpdateSwitch).
+    until_a_click: as for result_texts.
     """
 
     Gtk, Adw, _glib = import_gtk()
     title, text = result_texts(outcome, update_info, can_ask_for_help=on_help is not None, reason=reason,
-                               detail=wait_detail)
+                               detail=wait_detail, until_a_click=until_a_click)
     # Close first, the action last, as Later and Update on the update page.
     buttons = [_button(Gtk, _("Close"), on_close, pill=True)]
     if on_help is not None:

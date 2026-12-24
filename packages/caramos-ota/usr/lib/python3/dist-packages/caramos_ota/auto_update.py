@@ -713,6 +713,16 @@ def pending_wait(state: dict[str, Any]) -> tuple[str, str]:
     return reason, detail if isinstance(detail, str) else ""
 
 
+def whole_update_waits(state: dict[str, Any]) -> bool:
+    """The newest transaction is that of an Update which waits with nothing of it gone in: the packages of
+    caramos-desktop waited before any step ran (cli.desktop_waits_in_update writes it without migrations). A waiting
+    transaction of the runner has run or recorded steps."""
+
+    newest = _newest_transaction(state)
+    return newest.get("status") == "pending" and newest.get("planned_migrations") == [] and \
+        not newest.get("completed_migrations")
+
+
 def system_language(path: Path | None = None) -> str:
     """"vi" or "en": the language of LANG in /etc/default/locale (the system's, as the service has no session)."""
 
@@ -1266,10 +1276,15 @@ def _step_failed(update: dict[str, Any], plan, release_info, error: str) -> int:
     return EXIT_ERROR
 
 
-def record_turn() -> None:
+def record_turn(turn: str = "") -> None:
     """With automatic updates off: when only the handover's step is left and it waits for its turn (WAITS_ITS_TURN),
     record that, so that the login does not offer it yet. Nothing is downloaded. Any other answer records nothing: the
     login offers the update as every other.
+
+    turn: on a computer that runs on packages, what a click on Update meets at the rollout gate for the packages of
+    caramos-desktop (own_apps.turn_of), as the caller found it: a stopped release or a gate without an answer is
+    recorded the same way, so that the login does not open the Update Center at every login on an Update that would
+    install nothing; once the gate says go, nothing is recorded and the login offers it (1.7.0.1).
 
     Called by all that writes last_check: the automatic update after the daily check, `caramos-ota --check` itself,
     which the Update Center runs when somebody opens it, and an update by hand of which a part waits. Each writes a
@@ -1285,6 +1300,11 @@ def record_turn() -> None:
         if left is None:
             return
         _state, update, _release_info, plan = left
+        if turn in WAITS_ITS_TURN:
+            record(SKIPPED, update, turn)
+            log_info(f"Update to {update.get('release')}: not offered at the login yet, the CaramOS packages wait: "
+                     f"{turn}")
+            return
         step = _handover_step(plan)[0]
         if step is None or without(plan, step).migrations:
             return

@@ -4619,3 +4619,19 @@ msgstr "Phần cài đặt phần mềm của máy đang báo lỗi nên bản n
 #, python-format
 msgid "To see the error: %s."
 msgstr "Muốn xem lỗi gì: %s."
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "CaramOS is not sending this version to your computer right now, so nothing was installed."
+msgstr "Bản này đang tạm dừng gửi tới máy bạn, nên máy chưa cài gì cả."
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "The Update Center will let you know when it is available again, and you can click Update then."
+msgstr "Khi CaramOS gửi lại, Trung tâm cập nhật sẽ báo để bạn bấm Cập nhật."
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "Your computer could not reach the CaramOS site to ask whether this version is ready for it, so nothing was installed."
+msgstr "Máy bạn chưa hỏi được trang CaramOS xem đã tới lượt nhận bản này chưa, nên máy chưa cài gì cả."
+
+#: usr/lib/python3/dist-packages/caramos_ota/wait_words.py
+msgid "It asks again every day, and the Update Center will let you know when the version is ready, so you can click Update then."
+msgstr "Mỗi ngày máy sẽ hỏi lại, khi tới lượt thì Trung tâm cập nhật sẽ báo để bạn bấm Cập nhật."

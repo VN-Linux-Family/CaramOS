@@ -517,7 +517,7 @@ def release_now(before: ReleaseInfo) -> ReleaseInfo:
 
 def update_own_apps(*, repair: bool = False, by_hand: bool = False, desktop_waits: bool = False,
                     update: bool = False, unattended: bool = False, old_parent: bool = False,
-                    knows_pending: bool = False) -> None:
+                    knows_pending: bool = False) -> dict[str, Any]:
     """Every installed package whose newer version comes from the CaramOS PPA updates with CaramOS (own_apps.py); so do
     CaramOS Looks' sets installed for every account (look_sets.py).
 
@@ -530,7 +530,10 @@ def update_own_apps(*, repair: bool = False, by_hand: bool = False, desktop_wait
     when the desktop packages could not be installed it ends as failed, and when they wait (the rollout gate, its
     silence, the moment) it ends as waiting (desktop_waits_in_update), or the version would rise without them; except
     when caramos-branding went in and another of them did not: branding writes the version, and the next check
-    installs the rest. unattended, old_parent, knows_pending: as for run_migration_update."""
+    installs the rest. unattended, old_parent, knows_pending: as for run_migration_update.
+
+    Returns why the packages of caramos-desktop were not tried (own_apps' `held`): a check hands its "turn" to
+    auto_update.record_turn."""
 
     if repair:
         repair_unfinished(downloaded_only=False)
@@ -541,7 +544,7 @@ def update_own_apps(*, repair: bool = False, by_hand: bool = False, desktop_wait
                                   held=held)
     update_look_sets(by_hand=by_hand)
     if not update or not (left_out or held) or not on_packages():
-        return
+        return held
     if left_out or "error" in held:
         if auto_update.apt_busy():
             apt_busy_exit()
@@ -552,6 +555,7 @@ def update_own_apps(*, repair: bool = False, by_hand: bool = False, desktop_wait
         raise SystemExit(EXIT_APT)
     desktop_waits_in_update(str(held.get("reason") or ""), str(held.get("detail") or ""), held.get("names") or [],
                             unattended=unattended, old_parent=old_parent, knows_pending=knows_pending)
+    return held   # not reached: it ends the run
 
 
 def desktop_waits_in_update(reason: str, detail: str, names: list[str], *, unattended: bool, old_parent: bool,
@@ -559,7 +563,13 @@ def desktop_waits_in_update(reason: str, detail: str, names: list[str], *, unatt
     """An Update in which the packages of caramos-desktop wait (the rollout gate said wait, also at 0 %, or did not
     answer; the moment is not right): nothing of the version changed, so it ends as a migration that waits does, and the
     runner does not write the new version. The wait goes into state.json as the runner writes one
-    (mark_transaction_pending), where the Update Center and the automatic update read why (auto_update.pending_wait)."""
+    (mark_transaction_pending), where the Update Center and the automatic update read why (auto_update.pending_wait).
+    What the rest of an Update does after the packages is done here too: Zalo's resume and last_check.
+
+    With automatic updates off, a wait at the rollout gate (the release stopped, or the gate without an answer) is no
+    "part" of anything and nothing installs it by itself: the words say that nothing was installed and that the Update
+    Center tells when it comes (wait_words.until_a_click), and the wait is recorded for the login
+    (auto_update.record_turn), which then does not open the Update Center for it at every login."""
 
     log_info(f"The update waits: {', '.join(names) or 'the CaramOS packages'} ({reason or 'no reason known'}); "
              "the version stays")
@@ -571,18 +581,45 @@ def desktop_waits_in_update(reason: str, detail: str, names: list[str], *, unatt
             {"id": name, "reason": reason, "detail": detail} for name in names or ["caramos-desktop"]])
     except Exception as error:   # noqa: BLE001 - only the reason's words are lost; it still waits
         log_warn(f"Could not write why the update waits: {type(error).__name__}: {error}")
-    end_waiting(reason, detail, unattended=unattended, old_parent=old_parent, knows_pending=knows_pending)
+    zalo_update.resume_in_background()
+    try:
+        state = load_state()
+        state["last_check"] = now_iso()
+        save_state(state)
+    except Exception as error:   # noqa: BLE001 - the next check writes it
+        log_warn(f"Could not write the time of this check: {type(error).__name__}: {error}")
+    whole = reason in (auto_update.ROLLOUT, auto_update.ROLLOUT_UNREACHABLE) and not auto_update.is_enabled()
+    end_waiting(reason, detail, unattended=unattended, old_parent=old_parent, knows_pending=knows_pending,
+                turn=reason, whole=whole)
 
 
-def end_waiting(reason: str, detail: str, *, unattended: bool, old_parent: bool, knows_pending: bool) -> None:
+def until_a_click(reason: str) -> str:
+    """The words of an Update that installed nothing and waits for a click (wait_words.until_a_click); "" when they
+    cannot be said."""
+
+    try:
+        from .wait_words import until_a_click as words
+
+        return " ".join(words(reason))
+    except Exception as error:   # noqa: BLE001
+        log_warn(f"Could not word why the update waits ({reason}): {error}")
+        return ""
+
+
+def end_waiting(reason: str, detail: str, *, unattended: bool, old_parent: bool, knows_pending: bool,
+                turn: str = "", whole: bool = False) -> None:
     """End an update of which a part waits: its words, what is left offered, and EXIT_PENDING for a caller that knows
-    it (run_migration_update)."""
+    it (run_migration_update). whole: nothing of it went in, and only a click installs it (desktop_waits_in_update).
+    turn: as for offer_what_is_left."""
 
-    if reason:
+    words = until_a_click(reason) if whole else ""
+    if words:
+        print(words)
+    elif reason:
         print(f"{_('Part of this update waits.')} {why_it_waits(reason, detail)}".rstrip())
     else:
         print(_("Part of this update waits."))
-    offer_what_is_left(unattended=unattended)
+    offer_what_is_left(unattended=unattended, turn=turn)
     code = EXIT_PENDING
     if old_parent:
         code = EXIT_LOCK if unattended else EXIT_OK
@@ -602,12 +639,12 @@ def finish_outside_packages() -> None:
         mend_package_scripts()
 
 
-def offer_what_is_left(*, unattended: bool) -> None:
+def offer_what_is_left(*, unattended: bool, turn: str = "") -> None:
     """After a run in which part of the update waits or was left out: state.json offers only what is left, detected
     again from what the runner wrote there (this process holds an older copy). A run by hand also settles a failed
     automatic try, also one that a later check has only recorded as FAILED_BEFORE: it got past the failure, or the step
     that failed now waits, and the automatic update tries the rest again. An automatic run records its own try
-    (auto_update.install)."""
+    (auto_update.install). turn: why the packages of caramos-desktop wait at the rollout gate, for record_turn."""
 
     try:
         state = load_state()
@@ -616,7 +653,7 @@ def offer_what_is_left(*, unattended: bool) -> None:
         log_warn(f"Could not detect what is left of the update: {exc}")
         return
     if not unattended:
-        auto_update.record_turn()   # this run wrote last_check too, as a check does
+        auto_update.record_turn(turn)   # this run wrote last_check too, as a check does
     last = state.get(auto_update.STATUS_KEY)
     left = state.get("available_update")
     if unattended or not isinstance(last, dict) or not auto_update.has_failed(last):
@@ -1067,8 +1104,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         finish_outside_packages()
         started_at, restart_before = now_iso(), auto_update.reboot_marker()
-        update_own_apps(repair=broken, by_hand=started_by_hand(args),
-                        desktop_waits=desktop_waits(args, release_info.version))
+        held = update_own_apps(repair=broken, by_hand=started_by_hand(args),
+                               desktop_waits=desktop_waits(args, release_info.version))
         zalo_update.resume_in_background()
         state["last_check"] = now_iso()
         save_state(state)
@@ -1080,7 +1117,7 @@ def main(argv: list[str] | None = None) -> int:
             auto_update.tell_after_check(before, started_at, restart_before)
         if updates and not args.dry_run:
             # After last_check: a check that leaves the record of a wait for its turn as it was has ended the wait.
-            auto_update.record_turn()
+            auto_update.record_turn(str(held.get("turn") or "") if isinstance(held, dict) else "")
         print()
         if updates:
             print(f"{len(updates)} update(s) available. Run 'sudo {TOOL_NAME}' to install.")

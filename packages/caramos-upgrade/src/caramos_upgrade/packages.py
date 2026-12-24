@@ -17,6 +17,8 @@ from .view import Known, UpgradeView
 
 # What has to stay whatever apt thinks of it, beside Mint's own list.
 OURS = re.compile(r"caramos-.*|fcitx5|fcitx5-lotus|xfce4-caramos-plugin|veyon-.*|opensc(?:-pkcs11)?|printer-driver-captdriver|fastfetch")
+# No source has it: caramos-ota brings it from its own releases, the same for both CaramOS, and goes on doing so.
+APP_CENTER = "caramos-app-center"
 # These two are for the way itself: no CaramOS 2 has them.
 FOR_THE_WAY = ("caramos-upgrade", "caramos-convert")
 # What was on the computer when it was installed, as dpkg's status then.
@@ -83,7 +85,8 @@ def look(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]], fo
     # version from a source that is gone.
     stay = [name for name in here if name in then and name not in held and name not in FOR_THE_WAY
             and name not in found.simulation.upgrades and name not in found.simulation.removals]
-    old = [name for name in stay if then[name].left_behind() or OURS.fullmatch(name) and not then[name].addresses]
+    old = [name for name in stay if then[name].left_behind()
+           or OURS.fullmatch(name) and name != APP_CENTER and not then[name].addresses]
     behind = [name for name in old if OURS.fullmatch(name) or name in important]
     if behind:
         found.add("behind", " ".join(behind))

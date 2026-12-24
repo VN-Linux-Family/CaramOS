@@ -102,6 +102,8 @@ class Caramos17(Machine):
         self.installed("base-files", OLD_BASE)
         for name in OURS:
             self.installed(name.format(self.edition), "1.7.0")
+        # caramos-ota brings it from its own releases, and no source has it.
+        self.installed("caramos-app-center", "1.4.5")
         # As the two packages bring them; the key is not asked for (Trusted).
         for name in ("caramos-ppa.sources", "fcitx5-lotus.list"):
             for folder, share in ((PACKAGE_DIR.parent / "caramos-convert/apt", "/etc/apt/sources.list.d"),

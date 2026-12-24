@@ -917,10 +917,10 @@ def _status_page(Gtk, Adw, icon_name_: str | None, title: str, text, buttons: li
         icon = Gtk.Image(icon_name=icon_name_, pixel_size=STATUS_ICON_SIZE, margin_bottom=24)
         icon.add_css_class("dim-label")
     elif icon_name_ is not None:
-        # A smaller spinner in the icon's space, so the title does not move when the result replaces it.
-        margin = (STATUS_ICON_SIZE - SPINNER_SIZE) // 2
+        # A smaller spinner, closer to the title: the pages that wait have two sentences, and in the smallest window
+        # their Close was cut off at the bottom while the spinner kept the icon's 64 px (24/12/2026).
         icon = Gtk.Spinner(spinning=True, width_request=SPINNER_SIZE, height_request=SPINNER_SIZE,
-                           halign=Gtk.Align.CENTER, margin_top=margin, margin_bottom=24 + margin)
+                           halign=Gtk.Align.CENTER, margin_bottom=12)
     if icon_name_ is not None:
         status.append(icon)
     # title-2, as libadwaita's status page when it is small: title-1 pushed Try again under a 360 px window.

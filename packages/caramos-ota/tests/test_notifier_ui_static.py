@@ -199,6 +199,7 @@ LAYOUT_CHECK = textwrap.dedent(
         "none": ui.build_no_update_page({"current_version": "1.4.0"}, noop, auto_update=switch),
         "held": ui.build_no_update_page({"current_version": "1.4.0"}, noop, auto_update=switch, held="1.4.1"),
         "still-installing": ui.build_still_installing_page(noop),
+        "checking": ui.build_checking_page(noop),
         "busy-check": ui.build_busy_page(noop),
         "moved": ui.build_moved_page(noop),
         "auto-updated": ui.build_auto_updated_page({"update": info, "restart": True}, noop, auto_update=switch),
@@ -255,10 +256,11 @@ class SmallWindowLayoutTests(unittest.TestCase):
             self.skipTest("GTK 4 with a display is not available")
         self.assertEqual(0, run.returncode, run.stderr[-2000:])
         pages = json.loads(run.stdout.strip().splitlines()[-1])
-        self.assertEqual({"update", "progress", "none", "held", "still-installing", "busy-check", "moved", "auto-updated",
+        self.assertEqual({"update", "progress", "none", "held", "still-installing", "checking", "busy-check", "moved",
+                          "auto-updated",
                           "auto-restart", DONE, FAILED, CANCELLED, BUSY}, set(pages))
         expected = {"update": ["Later", "Update"], "none": ["Close"], "auto-updated": ["Close"],
-                    "still-installing": ["Close"], "busy-check": ["Close"], "moved": ["Close"], "held": ["Copy the command", "Close"],
+                    "still-installing": ["Close"], "checking": ["Close"], "busy-check": ["Close"], "moved": ["Close"], "held": ["Copy the command", "Close"],
                     "auto-restart": ["Later", "Restart"], DONE: ["Close"],
                     FAILED: ["Close", "Ask for help"], CANCELLED: ["Close", "Try again"], BUSY: ["Close", "Try again"],
                     "progress": []}

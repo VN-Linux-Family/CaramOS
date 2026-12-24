@@ -233,6 +233,17 @@ def uri_path(uri: str) -> Path | None:
     return Path(unquote(parsed.path))
 
 
+def first_listed_uri(text: str) -> str:
+    """The first picture-uri in `gsettings get org.cinnamon.desktop.background picture-uri-list`, or "".
+
+    Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) forwards a picture-uri that a program writes into this list, one entry
+    per monitor or one for all, and empties picture-uri. Cinnamon 6.6 (CaramOS 1.x) has no such key: gsettings prints
+    nothing and this gives ""."""
+
+    match = re.search(r"'picture-uri': <'((?:[^'\\]|\\.)*)'>", text)
+    return re.sub(r"\\(.)", r"\1", match.group(1)) if match else ""
+
+
 def file_uri(path: Path) -> str:
     return "file://" + quote(str(path))
 

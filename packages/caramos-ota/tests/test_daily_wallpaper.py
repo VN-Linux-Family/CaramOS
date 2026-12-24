@@ -188,6 +188,28 @@ class RunTests(unittest.TestCase):
         self.assertEqual("file:///home/caram/Pictures/mine.jpg", self.settings[key])
         self.assertEqual(3, len(list(self.folder.glob("2026-*"))), "the photos keep arriving in the folder")
 
+    def test_cinnamon_6_8_keeps_the_photo_in_its_list(self) -> None:
+        """Cinnamon 6.8 (CaramOS 2.x) moves a picture-uri into picture-uri-list and empties picture-uri: the photo
+        stood still there (tester of m20-use-c, 24/12)."""
+        self.run_day(DAY)
+        first = next(self.folder.glob("2026-*"))
+        key = ("org.cinnamon.desktop.background", "picture-uri")
+        listed = ("org.cinnamon.desktop.background", "picture-uri-list")
+        self.settings[key] = ""
+        self.settings[listed] = f"[{{'picture-uri': <'{core.file_uri(first)}'>, 'picture-options': <'zoom'>}}]"
+        self.run_day(DAY + dt.timedelta(days=1))
+        newest = sorted(self.folder.glob("2026-*"))[-1]
+        self.assertNotEqual(first, newest)
+        self.assertEqual(core.file_uri(newest), self.settings[key])
+
+    def test_the_first_picture_of_the_list(self) -> None:
+        self.assertEqual("file:///home/an/a%20b.jpg", core.first_listed_uri(
+            "[{'connector': <'Virtual-1'>, 'picture-uri': <'file:///home/an/a%20b.jpg'>}, "
+            "{'picture-uri': <'file:///other.png'>}]"))
+        self.assertEqual("file:///it's.png", core.first_listed_uri("[{'picture-uri': <'file:///it\\'s.png'>}]"))
+        self.assertEqual("", core.first_listed_uri("@aa{sv} []"))
+        self.assertEqual("", core.first_listed_uri(""))
+
     def test_caramos_looks_hears_of_each_new_photo_on_screen(self) -> None:
         """CaramOS Looks colours the see-through top bar's text by the picture: told when the day's photo comes, it
         takes the text the new photo needs (engine.py daily-photo)."""

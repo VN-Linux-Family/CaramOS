@@ -217,7 +217,9 @@ def run(home: Path, day: dt.date, manifest: Path, force: bool = False, list_url:
             tell_looks()
         shown = {Path(value) for value in images.values() if value and Path(value).parent == folder}
     else:
-        picture_uri = gsettings_get(BACKGROUND, "picture-uri")
+        # Cinnamon 6.8 keeps the picture in picture-uri-list and empties picture-uri (core.first_listed_uri).
+        picture_uri = gsettings_get(BACKGROUND, "picture-uri") or core.first_listed_uri(
+            gsettings_get(BACKGROUND, "picture-uri-list"))
         slideshow = gsettings_get(SLIDESHOW, "slideshow-enabled") == "true"
         image_source = gsettings_get(SLIDESHOW, "image-source")
         current = core.uri_path(picture_uri)

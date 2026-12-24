@@ -63,17 +63,35 @@ Từ 1.5.4 chưa cập nhật lần nào: `qa-b1-c` dựng lại lúc 10:56 từ
 - Số 1.7.0 bằng bản giả một dòng (như ở trên): "target 1.7.0; available=True", "No pending migrations; finalizing release metadata for 1.7.0"; `/etc/os-release` vẫn symlink và ghi 1.7.0; không gói caramos-desktop nào; không crash.
 - Sau khởi động lại: RAM 935-938 MiB, desktop 34 s sau kernel. Màn đăng nhập, desktop (cửa sổ "CaramOS có giao diện mới" của Looks hiện ở lần đăng nhập đầu sau khi lên, như máy 1.5.4 lên 1.6), Start, Trung tâm cập nhật ("CaramOS đã được cập nhật", 1.7.0), Phòng máy, lịch, Cài đặt hệ thống, gõ "tiếng việt" đúng (ảnh `qa-b1-c-ota03-*`, `qa-b1-c-num-typing2-typing`).
 
+Xfce (`qa-b1-x`): lần kiểm đầu lúc 11:28 đưa engine 1.5.4 lên N và chạy các migration như cũ, rồi các lần cập nhật nền tới hết gói. Lúc 11:45 ~test14 ra trên PPA thử, timer của máy tự lên caramos-ota ~test14 (trang thật chưa có dòng cho bản đó, nên 100%); gói mới ghi đè bản giả số lúc đó, nên lần đầu máy vẫn ghi 1.6.0.1 (ảnh `qa-b1-x-ota03-uc`). Đặt lại bản giả trên engine ~test14, lúc 12:02-12:05 ([ota03-x-154-log.txt](ota03-x-154-log.txt)):
+
+- Tự cập nhật tắt: lần kiểm "target 1.7.0; available=True", "Automatic update: off ... the Update Center asks first"; Trung tâm cập nhật báo "CaramOS 1.7.0, bạn đang dùng 1.6.0.1" với nút "Cập nhật" (REG-02, ảnh `qa-b1-x-now-uc-new`).
+- Bật tự cập nhật: "No pending migrations; finalizing release metadata for 1.7.0", "Automatic update to 1.7.0 finished". Sau khởi động lại: `/etc/os-release` vẫn symlink, os-release, lsb-release, issue, caramos-release ghi 1.7.0; không gói caramos-desktop, không bàn giao; không crash; audit 0; Trung tâm cập nhật "CaramOS đã được cập nhật, 1.7.0" (ảnh `qa-b1-x-now-uc-170`).
+- Màn đăng nhập, desktop, Start, chuột phải, Phòng máy, khay, lịch, gõ "tiếng việt" đúng (ảnh `qa-b1-x-ota03-*`, `qa-b1-x-num-typing2-typing`).
+
 Từ 1.5.2 (QA-C-152, QA-X-152), và OTA-01 (1.0.12), OTA-02 (1.3.3): không chạy được, xem "Còn mở".
 
 ## REP-03
 
-Đếm máy chỉ bật khi cả bốn unit gửi tới trang giả trong máy, tắt ngay sau đó. Nội dung gửi (n13, máy Doanh nghiệp), mã máy và mã nhóm che đi:
+Đếm máy chỉ bật khi cả bốn unit gửi tới trang giả trong máy, tắt ngay sau đó. Mã máy và mã nhóm che đi.
+
+| | Chữ trong `stats.conf` (1.7) | Đã thấy gửi |
+|---|---|---|
+| id | "a number that changes every day" | qa-b1-c, qa-b1-x: 64 số hex |
+| version | "the CaramOS version" | "1.6.0.1" (bản thử không mang số) |
+| edition | "the edition" | "cinnamon", "xfce" |
+| setting | "whether the computer is in a Computer Lab or in CaramOS Business" | "business" (qa-b1-c), "home" (qa-b1-x) |
+| role | "its role there" | "admin" (qa-b1-c); máy ở nhà không có |
+| org | "a group number that also changes every day" | 16 số hex (qa-b1-c); máy ở nhà không có |
+| wait | "why a newer version is not installed yet: rollout, rollout-unreachable, not-published, not-downloaded, ppa-disabled, held, disk, battery, metered, in-use, no-network, failed and the like" | không có ở hai máy này: không bản CaramOS mới nào đang chờ lúc gửi. TC-REP-01 (máy cài từ ISO, cùng engine) thấy rollout, rollout-unreachable, not-published, not-downloaded, ppa-disabled, held, failed; TC-REP-02 thấy báo cáo chỉ có id, version, edition, setting, wait |
+
+Nội dung gửi của qa-b1-c (n13, máy Doanh nghiệp):
 
 ```
 {"id": "<64 số hex>", "version": "1.6.0.1", "edition": "cinnamon", "setting": "business", "role": "admin", "org": "<16 số hex>"}
 ```
 
-Đúng các trường `stats.conf` kể ra. Không có `wait`, vì không có bản CaramOS mới nào đang chờ. Mã chờ mới chỉ thấy được khi có caramos-ota mới hơn N đang chờ ở 5%.
+Của qa-b1-x (1.5.4 → N, engine ~test14, ở nhà): `{"id": "<64 số hex>", "version": "1.6.0.1", "edition": "xfce", "setting": "home"}`.
 
 ## qa-golden
 
@@ -115,6 +133,8 @@ Tắt máy giữa lần cập nhật nền đầu tiên của máy 1.6.0: preins
 
 - REG-10 trên Xfce: máy 1.x tắt màn hình ở phút 10 và khóa ở khoảng phút 25 (light-locker đếm 15 phút sau khi màn hình tắt), không phải 10 phút như REG-10 ghi. Máy vẫn tự khóa và đòi mật khẩu. Ở 1.6.0.1 cũng vậy, N không đổi gì (S3, có từ 1.6.0).
 - REG-13: tài khoản mới mở ở 1280x800 vì màn hình của tài khoản đó chưa đặt 1920x1080 như tài khoản chính; ảnh chụp ở cỡ đó.
+- REG-03: trang Wi-Fi và Bluetooth không mở được trên máy ảo (không có thiết bị); TC-REG-03 của máy cài từ ISO (10b-4) đã xem hai trang đó với thiết bị giả.
+- REP-03: các mã chờ disk, battery, metered, in-use, no-network (có từ 1.5.4.2, không mới ở 1.7) không xem lại ở lượt này; mã chờ không thấy trên chính máy 1.x vì lúc gửi không có bản mới nào chờ.
 - Ô tìm nhanh của nemo-desktop (gõ khi không có cửa sổ nào) nhận Telex thành "tieengs việt": chữ đầu không thành tiếng Việt. Có từ trước N (S4).
 
 ## Còn mở

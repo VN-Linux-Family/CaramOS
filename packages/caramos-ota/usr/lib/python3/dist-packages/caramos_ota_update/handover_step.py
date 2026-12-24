@@ -396,6 +396,10 @@ def _from_apts_files(context, release: str, edition: str) -> _Work:
         held = handover._held_that_matter(list(asked))
         if held:
             raise MigrationPending(auto_update.HELD, " ".join(held))
+        full = handover.nearly_full()
+        if full:
+            log_warn(f"The handover waits, the drive is full: {change.words}")
+            raise MigrationPending(auto_update.DISK, full)
         half_installed = handover_download.others_half_installed()
         if half_installed:
             log_warn(f"The handover waits, other packages are not fully installed: {change.words}")
@@ -566,16 +570,17 @@ def _wait_while_apt_works() -> None:
 
 
 def _no_room(installs: Mapping[str, str]) -> None:
-    """A wait when the drives are too full for what is still missing: that is why the install failed."""
+    """A wait when the drives are too full for what is still missing: that is why the install failed. Not only when apt
+    can say what it takes: on a drive that is full to the end it says nothing."""
 
     from caramos_ota import diskspace, handover
 
     try:
-        shortages = handover.room(installs)
-    except (handover.HandoverError, OSError):     # the first error is the one to tell
-        return
-    if shortages:
-        raise MigrationPending(auto_update.DISK, diskspace.detail(shortages))
+        detail = diskspace.detail(handover.room(installs))
+    except (handover.HandoverError, OSError):     # without a full drive the first error is the one to tell
+        detail = handover.nearly_full()
+    if detail:
+        raise MigrationPending(auto_update.DISK, detail)
 
 
 def _copy_the_looks_again() -> None:

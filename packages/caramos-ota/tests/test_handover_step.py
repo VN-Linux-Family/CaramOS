@@ -38,6 +38,8 @@ from caramos_ota import (apt, auto_update, diskspace, handover, handover_downloa
 from caramos_ota import state as ota_state
 from caramos_ota.constants import EXIT_ERROR, EXIT_OK, EXIT_PENDING
 from caramos_ota.rollout import Decision
+from caramos_ota_notifier import ui
+from caramos_ota_notifier.constants import PENDING
 from caramos_ota_update import cli as update_cli
 from caramos_ota_update import accounts_file, deferred, handover_step, leftovers, ledger, registry, runner
 from caramos_ota_update.context import MigrationContext
@@ -172,6 +174,7 @@ class Computer:
         self.online = True
         self.ppa_answers = True
         self.shortages: list[diskspace.Shortage] = []
+        self.full = ""                                 # what handover.nearly_full() says; apt answers nothing then
         self.boot_read_only = False
         self.boot_without_links = False
         self.dpkg_cannot_tell = False
@@ -357,6 +360,8 @@ class Computer:
         if args[0] in ("glib-compile-schemas", "systemctl", "update-initramfs"):
             return 0, "", ""
         if args[0] == "apt-get":
+            if self.full:
+                return 100, "", "E: Write error - write (28: No space left on device)\n"
             return self.apt_get(args, named)
         raise NotAllowed(f"unexpected command {args}")
 
@@ -660,7 +665,8 @@ class Computer:
             mock.patch.object(handover, "begun", lambda _root=None: begun(root)),
             mock.patch.object(handover, "boot_read_only", lambda _root=None: self.boot_read_only),
             mock.patch.object(handover, "boot_without_links", lambda _root=None: self.boot_without_links),
-            mock.patch.object(handover, "room", lambda installs, **_: list(self.shortages)),
+            mock.patch.object(handover, "room", self.room),
+            mock.patch.object(handover, "nearly_full", lambda: self.full),
             mock.patch.object(handover_download, "ROOT", root),
             mock.patch.object(handover_download, "ARCHIVES", self.archives),
             mock.patch.object(handover_download, "STATE", state / "handover.json"),
@@ -679,6 +685,11 @@ class Computer:
             self.watched(accounts_file, "write_done", "handover-done"),
             self.watched(ledger, "save_ledger", "the ledger"),
         ]
+
+    def room(self, _installs: object, **_: object) -> list[diskspace.Shortage]:
+        if self.full:
+            raise handover.HandoverError("apt-cache show has no size of anything (exit code 100)")
+        return list(self.shortages)
 
     @contextlib.contextmanager
     def here(self, at_start: bool = False):
@@ -1496,6 +1507,19 @@ class WaitTests(StepTestCase):
         self.assertEqual([STEP], computer.ran())
         self.assertEqual([], computer.ledger())
 
+    def test_the_drive_filled_up_before_the_start(self) -> None:
+        """apt fails at the first question. A failure of the step would end the handover for this release."""
+
+        computer = self.prepared()
+        computer.full = "/ 1536"
+        self.assertEqual(EXIT_PENDING, computer.update(at_start=True), computer.output)
+        pending = computer.transaction()["pending"][0]
+        self.assertEqual(("disk", "/ 1536"), (pending["reason"], pending["detail"]))
+        self.assertFalse(computer.begun)
+        computer.full = ""
+        self.assertEqual(EXIT_OK, computer.update(), computer.output)
+        self.assert_done(computer)
+
     def test_begun_asks_no_row_and_no_room(self) -> None:
         computer = self.prepared()
         with computer.here():
@@ -1895,15 +1919,34 @@ class ReinstallTests(StepTestCase):
                     self.assert_done(computer)
                     self.assertEqual([STEP, HOTFIX], computer.ran())
 
+    def test_the_drive_is_full_to_the_end(self) -> None:
+        """TC-HO-07b, seen on a machine: apt can no longer say what the packages take, and the handover ended as a
+        failure without a word of the drive."""
+
+        for at_start in (True, False):
+            with self.subTest(at_start=at_start):
+                computer = self.prepared()
+                computer.breaks = [f"no room for {CINNAMON}", f"in the trigger of {SETTINGS}"]
+                computer.at_start = at_start
+                self.fill_up(computer, [], full="/ 1536")
+                self.assert_not_done(computer, EXIT_PENDING, "disk")
+                pending = computer.transaction()["pending"][0]
+                self.assertEqual("/ 1536", pending["detail"])
+                self.assertIn("about 1536 MB more free space", ui.result_texts(
+                    PENDING, None, can_ask_for_help=True, reason=pending["reason"], detail=pending["detail"])[1])
+                computer.full = ""
+                self.assertEqual(EXIT_OK, computer.next_start(), computer.output)
+                self.assert_done(computer)
+
     @staticmethod
-    def fill_up(computer: Computer, shortages: list[diskspace.Shortage]) -> None:
-        """The drive is full from the reinstall on."""
+    def fill_up(computer: Computer, shortages: list[diskspace.Shortage], full: str = "") -> None:
+        """The drive is full from the reinstall on; full: so full that apt answers nothing."""
 
         real = computer.unpack
 
         def unpack(name: str) -> None:
             if name == CINNAMON:
-                computer.shortages = list(shortages)
+                computer.shortages, computer.full = list(shortages), full
                 computer.unpack = real
             real(name)
 

@@ -21,7 +21,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import apt, diskspace, handover, own_apps, release_packages, rollout
+from caramos_ota import apt, auto_update, diskspace, handover, own_apps, release_packages, rollout
 from caramos_ota.release_metadata import PRODUCT_VERSION
 from caramos_ota.rollout import Decision
 from caramos_ota_update.registry import discover_migrations, version_le
@@ -136,8 +136,10 @@ class Computer:
         self.packages = release_list()
         self.run = run
         self.records = ""
+        self.unpacked: dict[str, str] = {}             # name → dpkg's Installed-Size
         self.decide = mock.Mock(return_value=Decision(True))
         self.shortages: list[diskspace.Shortage] = []
+        self.full = ""                                 # what nearly_full() says; apt answers nothing then
         self.boot_read_only = False
         self.boot_without_links = False
         self.dpkg_cannot_tell: set[str] = set()
@@ -168,6 +170,8 @@ class Computer:
             return (0 if newer(args[2], args[4]) else 1), "", ""
         if args[0] == "dpkg-query":
             return self.query(args)
+        if self.full and args[0].startswith("apt"):
+            return 100, "", APT_ON_A_FULL_DRIVE
         if args[:2] == ["apt-mark", "showhold"]:
             return 0, "".join(f"{name}\n" for name in sorted(self.held)), ""
         if args[:2] == ["apt-cache", "policy"]:
@@ -202,7 +206,8 @@ class Computer:
             status, version = self.dpkg[name]
             out += (form.replace("${binary:Package}", name).replace("${db:Status-Abbrev}", status)
                     .replace("${db:Status-Status}", "installed" if status.startswith("ii") else "unpacked")
-                    .replace("${Version}", version).replace("\\n", "\n"))
+                    .replace("${Version}", version).replace("${Installed-Size}", self.unpacked.get(name, ""))
+                    .replace("\\n", "\n"))
         return (1 if missing else 0), out, ("dpkg-query: no packages found\n" if missing else "")
 
     # The run ------------------------------------------------------------------------------------------------------
@@ -223,6 +228,7 @@ class Computer:
             mock.patch.object(handover, "boot_read_only", lambda root=root: self.boot_read_only),
             mock.patch.object(handover, "boot_without_links", lambda root=root: self.boot_without_links),
             mock.patch.object(handover, "room", lambda installs, **_: list(self.shortages)),
+            mock.patch.object(handover, "nearly_full", lambda: self.full),
             mock.patch.object(handover, "log_info", self.logged.append),
             mock.patch.object(handover, "log_warn", self.logged.append),
             mock.patch.object(own_apps, "log_info", self.logged.append),
@@ -261,6 +267,11 @@ def plain(edition: str, version: str = VERSION) -> tuple[str, ...]:
 
 def with_meta(edition: str, version: str = VERSION) -> tuple[str, ...]:
     return (f"caramos-desktop-{edition}={version}", *plain(edition, version))
+
+
+# apt 2.8.3 on a full drive, measured: apt-cache too has to write its cache first, and ends with 100.
+APT_ON_A_FULL_DRIVE = ("E: Write error - write (28: No space left on device)\n"
+                       "E: The package lists or status file could not be parsed or opened.\n")
 
 
 class HandoverTestCase(unittest.TestCase):
@@ -763,6 +774,57 @@ class RoomTests(HandoverTestCase):
         with self.assertRaisesRegex(handover.HandoverError, "caramos-branding"):
             self.room(boot_free=40 * MIB, root_free=10**12,
                       records=self.RECORDS.replace(f"Version: {VERSION}", "Version: 1.7.0.1-0caramos1"))
+
+    def test_a_drive_so_full_that_apt_says_nothing(self) -> None:
+        """What dpkg left half-installed there has its size in dpkg's own list."""
+
+        computer = self.computer()
+        computer.full = "/ 1568"
+        archives = self.tmp / "archives"
+        archives.mkdir()
+        computer.dpkg["cinnamon-common"] = ("iFR", "6.6.9+zena")
+        computer.unpacked = {"cinnamon-common": "20480"}
+
+        def room(version: str = "6.6.9+zena") -> list[diskspace.Shortage]:
+            return computer.call(handover.room, {"cinnamon-common": version}, archives=archives,
+                                 stat=lambda path: SimpleNamespace(st_dev=1),
+                                 statvfs=lambda path: SimpleNamespace(f_bavail=0, f_frsize=1))
+
+        with self.assertRaisesRegex(handover.HandoverError, "cinnamon-common"):
+            room()      # no file of it: how much would be downloaded, nobody knows
+        (archives / "cinnamon-common_6.6.9+zena_all.deb").write_bytes(b"x")
+        # / and /boot are one drive here: its reserve is in the number.
+        self.assertEqual(f"/ {1024 + 32 + 20}", diskspace.detail(room()))
+        with self.assertRaisesRegex(handover.HandoverError, "cinnamon-common"):
+            room("6.6.4+zena")
+
+    def test_a_full_drive_is_not_a_release_that_is_not_published(self) -> None:
+        computer = self.computer()
+        with mock.patch.object(Computer, "patches", lambda self, original=Computer.patches: [
+                *original(self), mock.patch.object(own_apps, "ppa_candidates", side_effect=OSError("no candidate"))]):
+            self.assertEqual("not-published", computer.check().reason)
+            computer.full = "/ 1568"
+            self.assertEqual(handover.Wait("disk", "/ 1568"), computer.check())
+
+    def test_nearly_full(self) -> None:
+        """Only below what every install keeps free. An error above that is an error of its own."""
+
+        real = diskspace.shortages
+
+        def said(free: int, boot_free: int = 100 * MIB) -> str:
+            def shortages(*args: object) -> list[diskspace.Shortage]:
+                return real(*args, stat=lambda path: SimpleNamespace(st_dev=2 if str(path) == "/boot" else 1),
+                            statvfs=lambda path: SimpleNamespace(
+                                f_bavail=boot_free if str(path) == "/boot" else free, f_frsize=1))
+
+            with mock.patch.object(diskspace, "shortages", shortages), \
+                    mock.patch.object(auto_update, "shortages", shortages):
+                return handover.nearly_full()
+
+        self.assertEqual("", said(1024 * MIB))
+        self.assertEqual("/ 1536", said(0))
+        self.assertEqual("/ 513", said(1023 * MIB))
+        self.assertEqual("", said(1024 * MIB, boot_free=0), "that is no reason for apt to say nothing")
 
     def test_the_wait_names_the_drive_and_the_mib(self) -> None:
         computer = self.computer()

@@ -294,15 +294,26 @@ def _short(answer: handover.Set | handover.Wait) -> bool:
 
 
 def _ask(step: Any, manual: bool) -> handover.Set | handover.Wait:
-    """handover.check(); when a disk is too full, room is made once and it is asked again."""
+    """handover.check(); when a disk is too full, room is made once and it is asked again. Also when it is so full that
+    apt answers nothing and the check ends in an error."""
 
-    answer = handover.check(step, manual=manual)
+    def ask() -> handover.Set | handover.Wait:
+        try:
+            return handover.check(step, manual=manual)
+        except handover.HandoverError as error:
+            detail = handover.nearly_full()
+            if not detail:
+                raise
+            log_warn(f"Handover waits, the drive is full: {error}")
+            return handover.Wait(auto_update.DISK, detail)
+
+    answer = ask()
     if not _short(answer):
         return answer
 
     def enough() -> bool:
         nonlocal answer
-        answer = handover.check(step, manual=manual)
+        answer = ask()
         return not _short(answer)
 
     make_room(enough)

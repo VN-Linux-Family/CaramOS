@@ -120,6 +120,7 @@ class World:
         self.installs = dict(INSTALLS)
         self.candidates = {**INSTALLS, "cinnamon-common": CINNAMON}
         self.begun = False
+        self.full = ""                                 # what handover.nearly_full() says
         # name → (${db:Status-Abbrev}, ${Version})
         self.dpkg = {"cinnamon-common": ("ii ", CINNAMON), "nemo-data": ("ii ", "6.6.3+zena"),
                      "mintreport": ("ii ", "1.6.1")}
@@ -250,6 +251,7 @@ class World:
             mock.patch.object(here, "run_command", self.command),
             mock.patch.object(here.handover, "check", self.check),
             mock.patch.object(here.handover, "begun", lambda: self.begun),
+            mock.patch.object(here.handover, "nearly_full", lambda: self.full),
             mock.patch.object(here.os, "uname", lambda: SimpleNamespace(release=self.kernel)),
             mock.patch.object(here, "ROOT", self.root),
             mock.patch.object(here, "ARCHIVES", self.archives),
@@ -879,6 +881,23 @@ class RoomTests(DownloadTestCase):
         world.answers = [handover.Wait("disk", "/boot read-only")]
         world.prepare()
         self.assertEqual([["check", "False"]], world.commands, "nothing can be deleted there")
+
+    def test_a_drive_so_full_that_apt_says_nothing(self) -> None:
+        """Up to 24/12 it was told as an error, or as other packages being half installed: nobody heard of the drive."""
+
+        error = handover.HandoverError("apt cannot install caramos-branding=1: E: Write error")
+        world = self.world()
+        world.full, world.answers = "/ 1536", [error]
+        self.assertEqual(handover_download.Readiness(False, "disk", "/ 1536"), world.prepare(), world.log())
+        self.assertEqual(1, len(world.real("clean")), "room is made there too")
+
+        world = self.world()
+        world.full, world.answers = "/ 1536", [error, CHOSEN]
+        self.assertEqual(READY, world.prepare(), "apt's packages were what filled it")
+
+        world = self.world()
+        world.full, world.answers = "/ 1536", [error, self.SHORT]
+        self.assertEqual(handover_download.Readiness(False, "disk", "/ 740"), world.prepare(), "the exact number")
 
     def test_a_handover_that_has_begun_keeps_its_files(self) -> None:
         # The next start is to finish from them, whatever the room says; freeing them frees nothing for long.

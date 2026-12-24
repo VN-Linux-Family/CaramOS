@@ -510,7 +510,8 @@ def choose_set(release: str, edition: str) -> Set | Wait:
         offered = own_apps.ppa_candidates([meta, *parts, ARTWORK])
     except OSError as error:
         log_warn(f"Handover {release} waits: {error}")
-        return Wait(auto_update.NOT_PUBLISHED, str(error))
+        full = nearly_full()
+        return Wait(auto_update.DISK, full) if full else Wait(auto_update.NOT_PUBLISHED, str(error))
 
     for name in (meta, *parts):
         version = offered.get(name)
@@ -638,12 +639,45 @@ def room(installs: Mapping[str, str], *, archives: Path = auto_update.APT_ARCHIV
         except OSError:
             pass
         sizes[key] = (unpacked, download)
+    if result.returncode != 0:
+        sizes |= _sizes_without_apt(wanted - set(sizes), Path(archives))
     missing = [f"{name}={version}" for name, version in sorted(wanted - set(sizes))]
     if missing:
         raise HandoverError(f"apt-cache show has no size of {' '.join(missing)} (exit code {result.returncode})")
     need = diskspace.Needs(download=sum(size[1] for size in sizes.values()),
                            installed=sum(size[0] for size in sizes.values()))
     return diskspace.shortages(need, str(archives), 0, stat=stat or os.stat, statvfs=statvfs or os.statvfs)
+
+
+def _sizes_without_apt(wanted: Iterable[tuple[str, str]], archives: Path) -> dict[tuple[str, str], tuple[int, int]]:
+    """(name, version) → (bytes unpacked, 0 to download) as dpkg knows them, for packages of that version that are on
+    this computer, finished or not, with their file in apt's folder. On a drive without any room apt answers no question
+    at all, as it cannot write its cache; dpkg-query only reads."""
+
+    sizes = {}
+    for name, version in sorted(wanted):
+        if not any(archives.glob(f"{name}_{version.replace(':', '%3a')}_*.deb")):
+            continue
+        result = run_command(["dpkg-query", "-W", "-f=${Version}|${Installed-Size}\\n", name], capture=True,
+                             allow_fail=True)
+        for line in (result.stdout or "").splitlines():
+            known, _, size = line.partition("|")
+            if known == version and size.isascii() and size.isdigit():
+                sizes[name, version] = (int(size) * 1024, 0)
+    return sizes
+
+
+def nearly_full() -> str:
+    """The detail of a wait for the disk when / has not even the reserve of every install (diskspace.ROOT_MARGIN), else
+    "". For an error of apt or dpkg: a drive that is full to the end makes apt fail at everything, and then the drive is
+    what the person has to hear of. What the handover takes cannot be asked there, so the number is that of
+    auto_update.OTA_NEEDS: enough for it. As soon as apt answers again, room() says the exact one."""
+
+    try:
+        short = diskspace.shortages(diskspace.Needs(download=0, installed=0), str(auto_update.APT_ARCHIVES), 0)
+    except OSError:
+        return ""
+    return diskspace.detail(auto_update.low_disk()) if any(item.path == "/" for item in short) else ""
 
 
 # All of it ------------------------------------------------------------------------------------------------------

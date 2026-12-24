@@ -104,7 +104,18 @@ class InstallerHookTests(unittest.TestCase):
 
     PLACES = {"misc.py": "usr/lib/ubiquity/ubiquity/misc.py", "gtkwidgets.py": "usr/lib/ubiquity/ubiquity/gtkwidgets.py",
               "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py",
-              "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py", "tzsetup": "usr/lib/ubiquity/tzsetup/tzsetup"}
+              "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py", "tzsetup": "usr/lib/ubiquity/tzsetup/tzsetup",
+              "ubi-usersetup.py": "usr/lib/ubiquity/plugins/ubi-usersetup.py", "validation.py": "usr/lib/ubiquity/ubiquity/validation.py"}
+    # The installer's words, as the package has them and as debconf keeps them: these are what it shows.
+    TEMPLATES = {
+        "var/lib/dpkg/info/ubiquity.templates":
+            "Template: ubiquity/text/label_using_rst\nDescription: Turn off RST to install Linux Mint\n\n"
+            "Template: ubiquity/text/other\nDescription: Linux Mint\n\n"
+            "Template: ubiquity/text/use_device_desc\nExtended_description-vi.UTF-8:\n"
+            ' <span foreground="darkred">Cảnh báo:</span> Việc này sẽ xoá mọi tập tin.\n',
+        "var/cache/debconf/templates.dat":
+            'Name: ubiquity/text/use_device_desc\nExtended_description: <span foreground="darkred">Warning:</span> This deletes all.\n'
+            'Extended_description-vi.utf-8: <span foreground="darkred">Cảnh báo:</span> Việc này sẽ xoá mọi tập tin.\n'}
 
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory(prefix="caramos-ubiquity-")
@@ -113,6 +124,9 @@ class InstallerHookTests(unittest.TestCase):
         for name, place in self.PLACES.items():
             (self.root / place).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(UBIQUITY / name, self.root / place)
+        for place, text in self.TEMPLATES.items():
+            (self.root / place).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / place).write_text(text, encoding="utf-8")
 
     def run_hook(self, number: str = "0250", **env: str) -> subprocess.CompletedProcess[str]:
         script = re.sub(r"(?<=[\s=])/(?=(usr|etc|var)/)", f"{self.root}/", hook(number))
@@ -131,7 +145,8 @@ class InstallerHookTests(unittest.TestCase):
                              ("ubi-partman.py", "# CaramOS: too little free space"),
                              ("im_switch.py", "# CaramOS: the session's input method"),
                              ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam"),
-                             ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam")):
+                             ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
+                             ("validation.py", "# CaramOS: colours that can be read")):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
             if name.endswith(".py"):
@@ -142,9 +157,6 @@ class InstallerHookTests(unittest.TestCase):
 
     def test_the_installer_says_caramos(self) -> None:
         templates = self.root / "var/lib/dpkg/info/ubiquity.templates"
-        templates.parent.mkdir(parents=True)
-        templates.write_text("Template: ubiquity/text/label_using_rst\nDescription: Turn off RST to install Linux Mint\n\n"
-                             "Template: ubiquity/text/other\nDescription: Linux Mint\n", encoding="utf-8")
         for _ in range(2):  # a tree that is customised again
             for number in ("0200", "0250"):
                 result = self.run_hook(number, CARAMOS_VERSION="1.7.0")
@@ -216,6 +228,30 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                 found = self.root / "zone"
                 self.assertEqual(expected or "", found.read_text(encoding="utf-8") if found.exists() else "")
 
+    def test_no_word_is_too_dark_to_read(self) -> None:
+        """Ubiquity writes its warnings in dark red and "Good password" in dark green, on any theme. On the dark theme of the
+        live session that is as good as invisible (contrast 1.5 and 2)."""
+        for _ in range(2):
+            self.assertEqual(self.run_hook().returncode, 0)
+        for text in [*self.files().values(), *((self.root / place).read_text(encoding="utf-8") for place in self.TEMPLATES)]:
+            self.assertNotRegex(text, r"""["']dark(red|green)["']""")
+        for place in self.TEMPLATES:  # the word itself, in the colour of the text around it
+            self.assertIn('<span weight="bold">Cảnh báo:</span> Việc này', (self.root / place).read_text(encoding="utf-8"))
+        self.assertEqual(self.files()["ubi-usersetup.py"].count("m = '<small><b>%s</b></small>' % msg"), 5)
+        self.assertIn("'<b>%s</b>'", self.files()["validation.py"])
+
+        def light(colour: str) -> float:
+            parts = [int(colour[place:place + 2], 16) / 255 for place in (1, 3, 5)]
+            red, green, blue = (part / 12.92 if part <= 0.03928 else ((part + 0.055) / 1.055) ** 2.4 for part in parts)
+            return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+        colours = re.findall(r"color = '(#\w{6})'", self.files()["validation.py"])
+        self.assertEqual(len(colours), 4)  # too short, weak, good, strong; "fair" keeps its orange
+        for colour in colours:
+            for page in ("#222622", "#f5f6f5"):  # the installer's page on caramos-dark and on caramos-light
+                high, low = sorted((light(colour) + 0.05, light(page) + 0.05), reverse=True)
+                self.assertGreater(high / low, 3.5, f"{colour} on {page}")
+
     def test_vietnamese_can_be_typed_in_the_installer(self) -> None:
         # Ubiquity sets the input method anew for each language it shows, and took the session's away when Ubuntu's old
         # configuration folder has nothing for that language. GTK then used what Cinnamon names, ibus, which nobody runs:
@@ -247,7 +283,9 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
         for name, line in (("misc.py", '"ActiveState"'), ("gtkwidgets.py", "self.max_size) / self.part_size)"),
                            ("ubi-partman.py", "self.part_auto_allocate_label.set_text(allocate)"),
                            ("im_switch.py", "cfg = read_config()"),
-                           ("tzsetup", "LC_ALL=C sed 's,.*<TimeZone>")):
+                           ("tzsetup", "LC_ALL=C sed 's,.*<TimeZone>"),
+                           ("validation.py", """'<span foreground="darkred"><b>%s</b></span>'"""),
+                           ("ubi-usersetup.py", """<span foreground="darkred"><b>%s</b></span>""")):
             for change in ("changed", "missing"):
                 with self.subTest(name=name, change=change):
                     self.setUp()

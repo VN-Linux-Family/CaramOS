@@ -238,3 +238,44 @@ else:
     sys.exit("[LỖI] tzsetup khác bản đã biết, không sửa được")
 PY
 sh -n "$TZSETUP"
+
+# Chữ khó đọc: ubiquity viết "Cảnh báo:" và các dòng báo lỗi bằng màu đỏ sẫm, "Mật khẩu tốt" bằng màu xanh sẫm, giao diện nào cũng vậy. Trên nền
+# tối của phiên chạy thử thì gần như không thấy (độ tương phản 1,5 và 2). Sửa: lời cảnh báo và dòng báo lỗi là chữ đậm theo màu chữ của giao
+# diện, còn mấy từ chấm điểm mật khẩu dùng màu đọc được trên cả nền tối lẫn nền sáng.
+VALIDATION=/usr/lib/ubiquity/ubiquity/validation.py
+USERSETUP=/usr/lib/ubiquity/plugins/ubi-usersetup.py
+python3 - "$VALIDATION" "$USERSETUP" /var/lib/dpkg/info/ubiquity.templates /var/cache/debconf/templates.dat <<'PY'
+import sys
+from pathlib import Path
+
+MARKER = "# CaramOS: colours that can be read on dark and on light"
+RED, BOLD = '<span foreground="darkred">', '<span weight="bold">'
+ERROR = "m = '<small>{}<b>%s</b>{}</small>' % msg\n"
+validation, usersetup, *templates = sys.argv[1:]
+PATCHES = {
+    validation: (
+        (2, "        color = 'darkred'\n", "        color = '#e5484d'\n"),
+        (2, "        color = 'darkgreen'\n", "        color = '#2a8f5c'\n"),
+        (1, f"                '{RED}<b>%s</b></span>'\n", f"                '<b>%s</b>'  {MARKER}\n"),
+    ),
+    usersetup: ((5, ERROR.format(RED, "</span>"), ERROR.format("", "")),),
+    **{path: ((None, RED, BOLD),) for path in templates},  # one in each language: hundreds
+}
+for name, patches in PATCHES.items():
+    path = Path(name)
+    source = path.read_text(encoding="utf-8", errors="surrogateescape")
+    text = source
+    for times, old, new in patches:
+        found = text.count(old)
+        if text.count(new) and not found:
+            continue
+        if not found or times not in (None, found):
+            sys.exit(f"[LỖI] {path.name} khác bản đã biết, không sửa được")
+        text = text.replace(old, new)
+    if text == source:
+        print(f"[OK] {path.name} đã được sửa từ trước")
+        continue
+    path.write_text(text, encoding="utf-8", errors="surrogateescape")
+    print(f"[OK] {path.name}: chữ cảnh báo đọc được trên nền tối")
+PY
+python3 -m py_compile "$VALIDATION" "$USERSETUP"

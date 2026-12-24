@@ -1,0 +1,5 @@
+--- a/usr/share/xfce4/panel/plugins/whiskermenu.desktop
++++ b/usr/share/xfce4/panel/plugins/whiskermenu.desktop
+@@ -115 +115 @@
+-X-XFCE-Internal=false
++X-XFCE-Internal=true

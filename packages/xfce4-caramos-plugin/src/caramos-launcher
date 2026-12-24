@@ -10,7 +10,7 @@
 #
 # --use changes the type of the panel's Start plugin (/plugins/plugin-N of xfce4-panel, whiskermenu or
 # caramos-launcher; the plugin keeps its number and its settings, button-icon included) while the panel is stopped,
-# starts the panel again, and points Alt+F1 at the right command when it runs one of the two. It changes nothing
+# starts it again if it ran, and points Alt+F1 at the right command when it runs one of the two. It changes nothing
 # when the Start button already is what is asked.
 set -u
 
@@ -34,11 +34,24 @@ panel_running() {
 
 start_panel() {
   # As CaramOS Looks starts it: with CaramOS's Xfce defaults first in XDG_CONFIG_DIRS, which a terminal may lack.
-  dirs=${XDG_CONFIG_DIRS:-/etc/xdg}
-  case ":$dirs:" in
-    *:/etc/xdg/caramos-xfce:*) ;;
-    *) [ -d /etc/xdg/caramos-xfce ] && dirs=/etc/xdg/caramos-xfce:$dirs ;;
-  esac
+  # The order is always: /etc/xdg/caramos-xfce (where it exists), /usr/share/caramos/xfce (where it exists), the rest.
+  # Both are taken out of the list wherever they stand (a trailing slash or an empty entry does not hide them).
+  rest=
+  todo=${XDG_CONFIG_DIRS:-/etc/xdg}:
+  while [ -n "$todo" ]; do
+    entry=${todo%%:*}
+    todo=${todo#*:}
+    bare=$entry
+    while [ "$bare" != "${bare%/}" ]; do bare=${bare%/}; done
+    case $bare in
+      "" | "/etc/xdg/caramos-xfce" | "/usr/share/caramos/xfce") ;;
+      *) rest=${rest:+$rest:}$entry ;;
+    esac
+  done
+  [ -n "$rest" ] || rest=/etc/xdg
+  dirs=$rest
+  [ -d "/usr/share/caramos/xfce" ] && dirs="/usr/share/caramos/xfce:$dirs"
+  [ -d "/etc/xdg/caramos-xfce" ] && dirs="/etc/xdg/caramos-xfce:$dirs"
   XDG_CONFIG_DIRS=$dirs setsid xfce4-panel </dev/null >/dev/null 2>&1 &
 }
 
@@ -59,21 +72,26 @@ use() {
   fi
   ids=$(echo "$all" | awk -v t="$type" '$2 != t { print $1 }')
   if [ -n "$ids" ]; then
-    # The panel saves its plugins when it quits: change them only once it is gone.
-    xfce4-panel --quit >/dev/null 2>&1
-    waited=0
-    while panel_running && [ "$waited" -lt 50 ]; do
-      sleep 0.1
-      waited=$((waited + 1))
-    done
+    ran=
     if panel_running; then
-      pkill -u "$(id -u)" -x xfce4-panel
-      sleep 0.5
+      ran=1
+      # The panel saves its plugins when it quits: change them only once it is gone. Not without a panel (before the
+      # desktop starts, or after a crash): --quit opens an error window of Xfce then, and waits until it is closed.
+      xfce4-panel --quit >/dev/null 2>&1
+      waited=0
+      while panel_running && [ "$waited" -lt 50 ]; do
+        sleep 0.1
+        waited=$((waited + 1))
+      done
+      if panel_running; then
+        pkill -u "$(id -u)" -x xfce4-panel
+        sleep 0.5
+      fi
     fi
     for id in $ids; do
       xfconf-query -c xfce4-panel -p "/plugins/plugin-$id" -s "$type"
     done
-    start_panel
+    [ -z "$ran" ] || start_panel
   fi
   current=$(xfconf-query -c xfce4-keyboard-shortcuts -p "$SHORTCUT" 2>/dev/null)
   case $current in

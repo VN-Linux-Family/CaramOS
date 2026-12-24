@@ -9,9 +9,15 @@ override_dh_auto_test:
 	./tools/caramos-ota-testkit.sh validate
 	./tools/caramos-ota-testkit.sh test
 
+# The Update Center's button "Turn the CaramOS update source on" (caramos_ota/ppa_source.py) writes this copy back
+# when the source is gone: the same bytes as the conffile, from the same file of the source tree.
+# No bytecode in the package: a __pycache__ that something left in the source folders during the build (a tool or
+# test run with python3 -I, which ignores PYTHONDONTWRITEBYTECODE) stops the build instead of being shipped.
 override_dh_install:
 	chmod 0644 debian/install
 	dh_install
+	install -D -m 0644 etc/apt/sources.list.d/caramos-ppa.sources debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources
+	! find debian/caramos-ota \( -name __pycache__ -o -name '*.pyc' \) -print | grep .
 
 # Canon's printer daemon and its plug-in setup (Driver Check's canon_capt.py) run only on computers where the user
 # installed Canon's driver, which adds the daemon to multi-user.target itself. Never start them from this package,

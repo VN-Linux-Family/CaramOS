@@ -27,6 +27,10 @@ def desktop_entry(path: Path) -> configparser.SectionProxy:
     return parser["Desktop Entry"]
 
 
+# caramos-look-login and 97caramos-look-refresh ask for it: CaramOS's own Xfce is on the computer (test_xfce_beside.py).
+CARAMOS_XFCE = "/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+
+
 def vendored(name: str):
     """A module of the shipped app, imported from usr/share (it reads no Cinnamon state on import), leaving no
     bytecode in the tree: dh_install would ship it."""
@@ -243,6 +247,23 @@ class CustomizePackagingTests(unittest.TestCase):
             self.assertTrue((conf / "motion.json").exists())
             self.assertEqual(mark, (conf / "motion-machine").read_text(encoding="utf-8"))
 
+    def test_nothing_before_the_restart_of_a_converted_computer(self) -> None:
+        """Seen on Mint 22.0: "CaramOS đã tắt hiệu ứng" at a login between the conversion and the restart."""
+        script = (ROOT / "usr/share/caramos-ota/look-system/caramos-look-login").read_text(encoding="utf-8")
+        for mark in ("/var/lib/caramos/converting", "/run/caramos-convert/converted"):
+            with self.subTest(mark=mark), tempfile.TemporaryDirectory() as home:
+                (Path(home) / "motion.py").write_text(f"open({str(Path(home) / 'ran')!r}, 'w')", encoding="utf-8")
+                file = Path(home) / "mark"
+                copy = Path(home) / "login"
+                self.assertIn(f" {mark} ", script)
+                copy.write_text(script.replace("look=/usr/share/caramos-ota/customize", f"look={home}", 1)
+                                .replace(mark, str(file)).replace("/usr/bin/python3", sys.executable), encoding="utf-8")
+                env = {"HOME": home, "PATH": "/usr/bin:/bin", "XDG_CURRENT_DESKTOP": ""}
+                for there in (True, False):
+                    file.touch() if there else file.unlink()
+                    subprocess.run(["sh", str(copy)], env=env, check=True)
+                    self.assertEqual(not there, (Path(home) / "ran").exists())
+
     def test_xfce_repairs_a_look_at_login(self) -> None:
         """On Xfce, session.py does what CaramOS Looks' extension does as Cinnamon starts (design 7.16), and only for an
         account with a look of CaramOS Looks or a change waiting for "Giữ"; the look for every account comes first."""
@@ -258,7 +279,7 @@ class CustomizePackagingTests(unittest.TestCase):
             (look / "motion.py").write_text("", encoding="utf-8")
             copy = Path(home) / "login"
             copy.write_text(script.replace("look=/usr/share/caramos-ota/customize", f"look={look}", 1)
-                            .replace("/usr/bin/python3", sys.executable), encoding="utf-8")
+                            .replace("/usr/bin/python3", sys.executable).replace(CARAMOS_XFCE, home), encoding="utf-8")
             conf = Path(home) / ".config/caramos/look"
             conf.mkdir(parents=True)
 
@@ -398,7 +419,8 @@ class LookRefreshTests(unittest.TestCase):
         # In the triggered part, after the CaramOS changes to Cinnamon's taskbar and calendar: the copies come from those.
         self.assertLess(triggered.index("cinnamon_patches"), triggered.index(self.MARK))
         triggers = (ROOT / "debian/triggers").read_text(encoding="utf-8")
-        for applet in ("grouped-window-list@cinnamon.org", "calendar@cinnamon.org"):
+        # Cinnamenu@json is caramos-settings-cinnamon's since 1.7.0: an update of that package brings a new Start menu.
+        for applet in ("grouped-window-list@cinnamon.org", "calendar@cinnamon.org", "Cinnamenu@json"):
             self.assertIn(f"interest-noawait /usr/share/cinnamon/applets/{applet}\n", triggers)
         self.assertIn("etc/X11/Xsession.d/97caramos-look-refresh etc/X11/Xsession.d/\n",
                       (ROOT / "debian/install").read_text(encoding="utf-8"))
@@ -435,6 +457,64 @@ class LookRefreshTests(unittest.TestCase):
         script.write_text(hook.replace(self.MARK, str(mark)).replace(self.ENGINE, str(engine)), encoding="utf-8")
         return subprocess.run(["sh", "-c", 'set -e; . "$1"; echo "login goes on"', "sh", str(script)],
                               capture_output=True, text=True, env={"HOME": str(home), "PATH": "/usr/bin:/bin"})
+
+    def refresh_with(self, wallpaper: str, start_menu: str = "launcher", had: tuple[str, ...] = ()) -> list[str]:
+        """engine.py refresh for a person whose look put `wallpaper` on the desktop ("": it left the picture that was
+        there, as "Xong" in the first-run window does), with a glass (the blurred wallpaper under the Start menu) of
+        the pictures `had` -> the names of the pictures whose glass it asks wallimg for."""
+        script = """
+import json, pathlib, sys
+sys.path.insert(0, sys.argv[1])
+import engine, wallimg
+walls = pathlib.Path.home() / "walls"
+walls.mkdir()
+for name in ("own.jpg", engine.OWN_DAY[0], engine.OWN_NIGHT):
+    (walls / name).touch()
+engine.OWN_WALLPAPER_DIRS = (str(walls),)
+asked = []
+wallimg.glass = lambda path: asked.append(pathlib.Path(path).name)
+glasses = engine.BUILD / "wall"
+glasses.mkdir(parents=True)
+for name in json.loads(sys.argv[4]):
+    (glasses / wallimg.glass_name(walls / name)).touch()
+modules = engine.load_preset("caramos-dark")["modules"]
+modules["start-menu"] = {"use": sys.argv[3]}
+engine.ACTIVE.write_text(json.dumps({"schema": 1, "restore": False, "variant": "dark", "modules": modules,
+                                     "set": {"wallpaper": (walls / sys.argv[2]).as_uri() if sys.argv[2] else None}}))
+engine.refresh()
+print(json.dumps(asked))
+"""
+        with tempfile.TemporaryDirectory() as home:
+            out = subprocess.run([sys.executable, "-B", "-c", script, str(APP), wallpaper, start_menu,
+                                  json.dumps(had)],
+                                 capture_output=True, text=True,
+                                 env={"HOME": home, "PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8", "TMPDIR": home,
+                                      "DBUS_SESSION_BUS_ADDRESS": "unix:path=/nonexistent",
+                                      "XDG_CURRENT_DESKTOP": "X-Cinnamon"})
+        self.assertEqual(0, out.returncode, out.stderr)
+        return json.loads(out.stdout.splitlines()[-1])
+
+    def test_the_start_menu_keeps_its_glass(self) -> None:
+        """The launchers take no blurred copy older than the picture, and a package brings CaramOS's wallpapers with a
+        new time: after the handover the Start menu was solid until the look was chosen again."""
+        night, day = "02-indigo-night-2k.jpg", "03-sage-mist-2k.jpg"
+        self.assertEqual([night, day], self.refresh_with(night), "both halves: the Control Center swaps them")
+        self.assertEqual(["own.jpg"], self.refresh_with("own.jpg"))
+        self.assertEqual([], self.refresh_with(night, "cinnamenu"), "no launcher, no glass")
+
+    def test_the_glass_of_a_look_that_left_the_wallpaper(self) -> None:
+        """"Xong" in the first-run window of 1.6.0 changes no wallpaper and notes none: the pictures of CaramOS that had
+        a glass get it again (seen on a handed-over 1.6.0 computer), the others cost the login nothing."""
+        night, day = "02-indigo-night-2k.jpg", "03-sage-mist-2k.jpg"
+        self.assertEqual([night, day], sorted(self.refresh_with("", had=(night, day))))
+        self.assertEqual([night], self.refresh_with("", had=(night,)))
+        self.assertEqual([], self.refresh_with(""))
+        self.assertEqual([], self.refresh_with("", "cinnamenu", had=(night, day)), "no launcher, no glass")
+
+    def test_new_wallpapers_leave_the_mark(self) -> None:
+        """caramos-branding can be upgraded after caramos-ota, and a login may come between the two."""
+        triggers = (ROOT / "debian/triggers").read_text(encoding="utf-8")
+        self.assertIn("interest-noawait /usr/share/backgrounds/CaramOS\n", triggers)
 
     def test_the_login_refreshes_only_after_an_update(self) -> None:
         import os
@@ -499,8 +579,6 @@ class LookFirstLoginTests(unittest.TestCase):
         self.assertGreater(int(self.HOOK.name[:2]), 95)
         self.assertLess(int(self.HOOK.name[:2]), 99)
         self.assertLess(self.HOOK.name, LookRefreshTests.HOOK.name)
-        if (ROOT.parent.parent / "config").is_dir():  # not in the package-only build (Launchpad)
-            self.assertTrue((ROOT.parent.parent / "config/includes.chroot/usr/bin/caramos-theme-apply").is_file())
 
     def login(self, home: Path, engine: Path, theme: Path, desktop: str, session: str = "") -> subprocess.CompletedProcess:
         hook = self.HOOK.read_text(encoding="utf-8")

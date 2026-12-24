@@ -1,0 +1,26 @@
+--- a/usr/share/cinnamon/js/ui/panel.js
++++ b/usr/share/cinnamon/js/ui/panel.js
+@@ -3438,6 +3438,23 @@
+         let leftWidth, rightWidth;
+ 
+         if (centerBoxOccupied) {
++            // CARAMOS_TASKBAR_ROOM_START (ticket H-1269): Cinnamon squeezed the middle to keep it exactly centred, and
++            // the window list's buttons then overlapped while the panel had room. The middle keeps its width and
++            // moves towards the smaller side, a gap away from the larger one; it narrows only when there is no room.
++            let caramosGap = Math.round(8 * global.ui_scale);
++            let caramosRoom = allocWidth - leftNaturalWidth - rightNaturalWidth - 2 * caramosGap;
++            if (!vertical && centerNaturalWidth + 2 * (sideNaturalWidth + caramosGap) > allocWidth &&
++                centerMinWidth < caramosRoom) {
++                let caramosMiddle = Math.min(centerNaturalWidth, caramosRoom);
++                if (leftNaturalWidth > rightNaturalWidth) {
++                    leftWidth = leftNaturalWidth + caramosGap;
++                    rightWidth = allocWidth - leftWidth - caramosMiddle;
++                } else {
++                    rightWidth = rightNaturalWidth + caramosGap;
++                    leftWidth = allocWidth - rightWidth - caramosMiddle;
++                }
++            } else
++            // CARAMOS_TASKBAR_ROOM_END
+             if (totalCenteredNaturalWidth < allocWidth) {
+                 /* center the central box and butt the left and right up to it. */
+                 leftWidth  = (allocWidth - centerNaturalWidth) / 2;

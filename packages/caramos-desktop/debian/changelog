@@ -1,0 +1,19 @@
+caramos-desktop (1.7.0-0caramos1) noble; urgency=medium
+
+  * First version: the look, the settings and the defaults of CaramOS as
+    Debian packages, in place of the files and scripts of the ISO build and
+    the update steps of 1.x. The ISOs of CaramOS 1.7.0 are built from them; a
+    computer that runs 1.x does not get them with 1.7.0.
+    - caramos-branding: the name, the logos, the wallpapers, the boot menu, the
+      boot screen and the look of the login screen.
+    - caramos-settings-common: the files of the system and the steps at login
+      that both editions share.
+    - caramos-settings-cinnamon and caramos-settings-xfce: the defaults of
+      each edition. CaramOS's changes to files of Cinnamon and Nemo are put in
+      again after an update from Linux Mint.
+    - caramos-desktop-cinnamon and caramos-desktop-xfce: each brings a whole
+      edition.
+  * A file that a person has changed is known by its checksum and stays; a
+    package that is removed gives the files of other packages back.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 09:00:00 +0700

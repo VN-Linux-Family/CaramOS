@@ -9,17 +9,14 @@
 # có ActiveState và ubiquity gọi .get_string() trên None. Cửa sổ lỗi còn mở thì ubiquity vẫn giữ khoá
 # debconf, nên cài phần mềm khác trong phiên live cũng hỏng: "config.dat is locked by another process"
 # (ticket H-1041). Sửa: không có ActiveState (hoặc không tạo được proxy) thì bỏ qua, chỉ mất tiếng báo.
-# Bản ubiquity khác (đã sửa hoặc đổi code) thì để nguyên, không làm hỏng build.
+# Gặp một bản ubiquity khác (đã sửa hoặc đổi code) thì dừng build: xem lại từng chỗ sửa dưới đây với bản mới, cập nhật
+# cả tools/build/tests/data/ubiquity-22.3.
 
 set -e
 
 MISC=/usr/lib/ubiquity/ubiquity/misc.py
 
 echo "[CaramOS] === SỬA LỖI TRÌNH CÀI ĐẶT ==="
-if [ ! -f "$MISC" ]; then
-    echo "[CaramOS] Không có $MISC, bỏ qua"
-    exit 0
-fi
 
 python3 - "$MISC" <<'PY'
 import sys
@@ -57,7 +54,7 @@ elif source.count(old) == 1:
     path.write_text(source.replace(old, new, 1), encoding="utf-8")
     print("[OK] ubiquity misc.py: không còn dừng khi thiếu ActiveState của sound.target")
 else:
-    print("[WARN] ubiquity misc.py khác bản đã biết, để nguyên")
+    sys.exit("[LỖI] ubiquity misc.py khác bản đã biết, không sửa được")
 PY
 python3 -m py_compile "$MISC"
 
@@ -70,7 +67,6 @@ python3 -m py_compile "$MISC"
 # khoá nút "Cài đặt ngay" cho tới khi người dùng bấm Lùi hoặc chọn ổ khác đủ chỗ.
 WIDGETS=/usr/lib/ubiquity/ubiquity/gtkwidgets.py
 PARTMAN=/usr/lib/ubiquity/plugins/ubi-partman.py
-if [ -f "$WIDGETS" ] && [ -f "$PARTMAN" ]; then
 python3 - "$WIDGETS" "$PARTMAN" <<'PY'
 import sys
 from pathlib import Path
@@ -154,7 +150,192 @@ for name, (old, new) in PATCHES.items():
         path.write_text(source.replace(old, new, 1), encoding="utf-8")
         print(f"[OK] {path.name}: trang cài bên cạnh báo rõ khi thiếu chỗ")
     else:
-        print(f"[WARN] {path.name} khác bản đã biết, để nguyên")
+        sys.exit(f"[LỖI] {path.name} khác bản đã biết, không sửa được")
 PY
 python3 -m py_compile "$WIDGETS" "$PARTMAN"
-fi
+
+# Gõ tiếng Việt trong trình cài đặt (ô "Tên của bạn"): mỗi lần đặt ngôn ngữ, im_switch.py tìm cấu hình bộ gõ kiểu cũ
+# của Ubuntu (/etc/X11/xinit/xinput.d/<ngôn ngữ>). Không có tệp đó thì nó xoá luôn GTK_IM_MODULE của phiên. GTK khi đó
+# dùng tên mà Cinnamon báo là "ibus", không ai chạy, nên gõ ra "Nguyeenx". Sửa: không có cấu hình thì giữ bộ gõ của
+# phiên. Ba biến đi qua sudo nhờ --preserve-env trong ubiquity.desktop.
+IM_SWITCH=/usr/lib/ubiquity/ubiquity/im_switch.py
+python3 - "$IM_SWITCH" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: the session's input method"
+old = '''    cfg = read_config()
+
+'''
+new = f'''    cfg = read_config()
+    {marker} stays when there is no configuration for this language.
+    if not cfg:
+        return
+
+'''
+if marker in source:
+    print("[OK] im_switch.py đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    print("[OK] im_switch.py: trình cài đặt giữ bộ gõ của phiên")
+else:
+    sys.exit("[LỖI] im_switch.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$IM_SWITCH"
+
+# Múi giờ: máy chủ định vị của Ubuntu trả "Asia/Bangkok" cho nhiều địa chỉ mạng ở Việt Nam (tzdata xếp miền Bắc chung với Bangkok). Ubiquity
+# tin theo, coi nước là Thái Lan, và máy cài xong viết tiền, số, địa chỉ theo kiểu Thái (LC_MONETARY=th_TH). Sửa: ai cài bằng tiếng Việt mà
+# máy chủ báo Bangkok thì chọn sẵn Thành phố Hồ Chí Minh, cùng giờ. Vẫn đổi được trên bản đồ.
+TIMEZONE=/usr/lib/ubiquity/plugins/ubi-timezone.py
+python3 - "$TIMEZONE" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: Bangkok for an address in Vietnam"
+old = """        if question == 'tzsetup/detected':
+            zone = self.db.get('time/zone')
+"""
+new = old + f"""            {marker}
+            if zone == 'Asia/Bangkok' and self.db.get('debian-installer/locale').startswith('vi'):
+                zone = 'Asia/Ho_Chi_Minh'
+"""
+if marker in source:
+    print("[OK] ubi-timezone.py đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    print("[OK] ubi-timezone.py: người Việt không bị xếp vào Bangkok")
+else:
+    sys.exit("[LỖI] ubi-timezone.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$TIMEZONE"
+
+# Cùng chuyện đó khi cài bằng ngôn ngữ khác, ví dụ từ mục khởi động "CaramOS (English)": máy chủ định vị vẫn ghi đúng nước là Việt Nam (VN)
+# ngay cạnh múi giờ Bangkok, nên cứ nước là VN thì lấy múi giờ Việt Nam. Người ở nước khác không đổi gì. Đoạn sửa phía trên vẫn cần: máy chủ
+# có khi ghi sai cả nước.
+TZSETUP=/usr/lib/ubiquity/tzsetup/tzsetup
+python3 - "$TZSETUP" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: Bangkok for an address in Vietnam"
+old = r"""				| LC_ALL=C sed 's,.*<TimeZone>\(.*\)</TimeZone>.*,\1,')
+"""
+new = rf"""				| LC_ALL=C sed -e '/<CountryCode>VN</s,>Asia/Bangkok<,>Asia/Ho_Chi_Minh<,' \
+				-e 's,.*<TimeZone>\(.*\)</TimeZone>.*,\1,')  {marker}
+"""
+if marker in source:
+    print("[OK] tzsetup đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    print("[OK] tzsetup: địa chỉ mạng ở Việt Nam không bị xếp vào Bangkok, ngôn ngữ nào cũng vậy")
+else:
+    sys.exit("[LỖI] tzsetup khác bản đã biết, không sửa được")
+PY
+sh -n "$TZSETUP"
+
+# Chữ khó đọc: ubiquity viết "Cảnh báo:" và các dòng báo lỗi bằng màu đỏ sẫm, "Mật khẩu tốt" bằng màu xanh sẫm, giao diện nào cũng vậy. Trên nền
+# tối của phiên chạy thử thì gần như không thấy (độ tương phản 1,5 và 2). Sửa: lời cảnh báo và dòng báo lỗi là chữ đậm theo màu chữ của giao
+# diện, còn mấy từ chấm điểm mật khẩu dùng màu đọc được trên cả nền tối lẫn nền sáng.
+VALIDATION=/usr/lib/ubiquity/ubiquity/validation.py
+USERSETUP=/usr/lib/ubiquity/plugins/ubi-usersetup.py
+python3 - "$VALIDATION" "$USERSETUP" /var/lib/dpkg/info/ubiquity.templates /var/cache/debconf/templates.dat <<'PY'
+import sys
+from pathlib import Path
+
+MARKER = "# CaramOS: colours that can be read on dark and on light"
+RED, BOLD = '<span foreground="darkred">', '<span weight="bold">'
+ERROR = "m = '<small>{}<b>%s</b>{}</small>' % msg\n"
+validation, usersetup, *templates = sys.argv[1:]
+PATCHES = {
+    validation: (
+        (2, "        color = 'darkred'\n", "        color = '#e5484d'\n"),
+        (2, "        color = 'darkgreen'\n", "        color = '#2a8f5c'\n"),
+        (1, f"                '{RED}<b>%s</b></span>'\n", f"                '<b>%s</b>'  {MARKER}\n"),
+    ),
+    usersetup: ((5, ERROR.format(RED, "</span>"), ERROR.format("", "")),),
+    **{path: ((None, RED, BOLD),) for path in templates},  # one in each language: hundreds
+}
+for name, patches in PATCHES.items():
+    path = Path(name)
+    source = path.read_text(encoding="utf-8", errors="surrogateescape")
+    text = source
+    for times, old, new in patches:
+        found = text.count(old)
+        if text.count(new) and not found:
+            continue
+        if not found or times not in (None, found):
+            sys.exit(f"[LỖI] {path.name} khác bản đã biết, không sửa được")
+        text = text.replace(old, new)
+    if text == source:
+        print(f"[OK] {path.name} đã được sửa từ trước")
+        continue
+    path.write_text(text, encoding="utf-8", errors="surrogateescape")
+    print(f"[OK] {path.name}: chữ cảnh báo đọc được trên nền tối")
+PY
+python3 -m py_compile "$VALIDATION" "$USERSETUP"
+
+# Bấm "Thoát": hộp "Thôi cài đặt?" có hai nút "Thôi" (ở lại) và "Thoát" (ra), đọc lên thì như nhau. Ở những chỗ khác hai chữ đó vẫn đúng nên
+# chỉ đổi chữ của hộp này, và chỉ trong tiếng Việt.
+I18N=/usr/lib/ubiquity/ubiquity/i18n.py
+python3 - "$I18N" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: the question whether to stop"
+old = "    question = map_widget_name(prefix, name)\n    translations = get_translations()\n"
+new = f'''    {marker} has two answers that mean two things.
+    if lang is not None and lang.lower().startswith('vi'):
+        words = {{
+            'warning_dialog': 'Dừng cài đặt?',
+            'warning_dialog_label': 'Bạn có chắc muốn dừng cài đặt không?',
+            'cancelbutton': '_Cài tiếp',
+            'exitbutton': '_Dừng cài đặt',
+        }}
+        if name in words:
+            return words[name]
+{old}'''
+if marker in source:
+    print("[OK] i18n.py đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    print("[OK] i18n.py: hộp hỏi dừng cài đặt có hai nút khác nghĩa nhau")
+else:
+    sys.exit("[LỖI] i18n.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$I18N"
+
+# Bấm "Thoát" ở trang bàn phím: trình cài đặt đóng debconf trước, rồi trang này mới hỏi debconf kiểu bàn phím để lưu, nên hiện cửa sổ "Trình cài
+# đặt đã bị ngắt" với một trang mã lỗi. Sửa: debconf đã đóng nghĩa là đang thoát, không còn gì để lưu.
+KEYBOARD=/usr/lib/ubiquity/plugins/ubi-console-setup.py
+python3 - "$KEYBOARD" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: Quit was pressed"
+before = "        # instead ...\n\n"
+old = "        model = self.db.get('keyboard-configuration/modelcode')\n"
+new = f"""        {marker}: debconf is closed and there is nothing to keep.
+        if self.db.write.closed:
+            plugin.Plugin.cleanup(self)
+            return
+
+{old}"""
+if marker in source:
+    print("[OK] ubi-console-setup.py đã được sửa từ trước")
+elif source.count(before + old) == 1:
+    path.write_text(source.replace(before + old, before + new, 1), encoding="utf-8")
+    print("[OK] ubi-console-setup.py: thoát ở trang bàn phím không còn báo lỗi")
+else:
+    sys.exit("[LỖI] ubi-console-setup.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$KEYBOARD"

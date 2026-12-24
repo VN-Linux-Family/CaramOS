@@ -63,7 +63,9 @@ cc_today_texts (GDateTime *now, const char *weekday, const char *language, char 
     month_name = g_strdup_printf ("Chạp%s", leap);
   else
     month_name = g_strdup_printf ("%d%s", moon.month, leap);
-  if (moon.day == 1)
+  if (moon.day == 0)
+    *lunar = g_strdup ("");
+  else if (moon.day == 1)
     *lunar = vi ? g_strdup_printf ("Mùng 1 tháng %s", month_name)
                 : g_strdup_printf ("Lunar month %s begins", month_name);
   else if (moon.day == 15)

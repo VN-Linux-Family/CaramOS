@@ -38,6 +38,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # A gh that fails must stop this step. Else no answer would read as "no open issue", and a second one is made.
+          set -o pipefail
           title="captdriver upstream có thay đổi"
           # The same report as last week (nothing looked at yet) adds nothing to the issue.
           marker="<!-- captdriver-upstream $(sha256sum report.txt | cut -c1-16) -->"
@@ -55,10 +57,14 @@ jobs:
             echo "${marker}"
           } > body.md
           number="$(gh issue list --state open --search "\"${title}\" in:title" --json number,title \
-            --jq ".[] | select(.title == \"${title}\") | .number" | head -n 1)"
+            --jq "[.[] | select(.title == \"${title}\") | .number][0] // empty")"
           if [ -z "${number}" ]; then
             gh issue create --title "${title}" --body-file body.md
-          elif gh issue view "${number}" --json body,comments --jq '.body, .comments[].body' | grep -qF "${marker}"; then
+            exit 0
+          fi
+          # Read whole before the search: grep -q stops at the first match, and gh would fail on the closed pipe.
+          reported="$(gh issue view "${number}" --json body,comments --jq '.body, .comments[].body')"
+          if grep -qF "${marker}" <<< "${reported}"; then
             echo "Issue #${number} already has this report"
           else
             gh issue comment "${number}" --body-file body.md

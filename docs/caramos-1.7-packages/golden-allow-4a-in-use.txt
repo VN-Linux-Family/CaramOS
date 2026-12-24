@@ -1,0 +1,32 @@
+# CaramOS 1.7, phase 4a gate (Task 10b-1, TC-OTA-11): a computer in use, released 1.6.0.1 with every update, before and
+# after the daily check brought caramos-ota N from the test PPA (and phase (a), the single packages of N, before it).
+# qa-golden diff BEFORE AFTER --allow this file. A difference that no line here names is a finding.
+
+# 1. What the test itself changes, never a user's computer.
+files:/etc/apt/sources.list.d/caramos-test.sources  # the test PPA, added for the gate
+files:/etc/systemd/system/caramos-ota-check.timer  # masked by the test until phase (b), so that no check ran early
+files:/etc/systemd/system/caramos-ota-system-update.timer  # the same
+services:caramos-ota-check.timer  # the same mask, seen as a unit
+services:caramos-ota-system-update.timer  # the same
+xfconf:caram:/xfce4-panel/panels/panel-1/background-image  # CaramOS Looks' strip follows the screen: the capture before ran at 1280 wide, the one after at 1920 (the test sets the size)
+not-captured:boot:efibootmgr -v  # the test machines start with BIOS: nothing to read, before and after
+
+# 2. caramos-ota 1.7.0~test<N> itself: its own files, changed since 1.6.0.1.
+packages:caramos-ota  # 1.6.0.1-0caramos2 -> 1.7.0~test<N>-0caramos1, the change under test
+files:/usr/bin/caramos-ota  # the engine of 1.7
+files:/usr/bin/caramos-ota-update  # the same
+files:/usr/share/caramos-ota/*  # the engine's programs and data; the slides lost their pictures of unknown source (92440efd), source/ is new (8894ca7b)
+files:/etc/X11/Xsession.d/97caramos-look-refresh  # caramos-ota's file, changed by aa42b4fa and 304303a5 (a removal on Cinnamon keeps the person's own sets)
+files:/etc/caramos-ota/stats.conf  # caramos-ota writes the new text (the daily count's id, the new wait codes); STATS= stays as the person set it (TC-REP-03)
+
+# 3. Phase (a): the single packages of N, by name.
+packages:xfce4-caramos-plugin  # 2.20.0 -> 2.21.0 (Xfce)
+files:/usr/bin/caramos-hot-corner  # of xfce4-caramos-plugin 2.21.0
+files:/usr/bin/caramos-launcher  # of xfce4-caramos-plugin 2.21.0 (#406, #393)
+packages:caramos-business  # 0.4.2 -> 0.4.3 (Cinnamon, where CaramOS Doanh nghiệp is set up)
+files:/usr/share/icons/hicolor/*/apps/caramos-business.*  # caramos-business 0.4.3 ships its icon as PNG in each size instead of one SVG
+
+# 4. Cinnamon only.
+files:/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js  # caramos-ota 1.7's postinst writes its lunar calendar patch again (cinnamon_patches, ca99f0d8: the code is written out in the module); the calendar looks the same (pictures date2 before and after)
+files:/etc/cups/subscriptions.conf  # cupsd's own record of who listens (Cinnamon's printer applet subscribes at each login); not of a package
+files:/etc/cups/subscriptions.conf.O  # cupsd's copy of the file before

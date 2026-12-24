@@ -1,0 +1,5 @@
+--- a/usr/share/xfce4/panel/plugins/docklike.desktop
++++ b/usr/share/xfce4/panel/plugins/docklike.desktop
+@@ -40 +40 @@
+-X-XFCE-Internal=false
++X-XFCE-Internal=true

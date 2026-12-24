@@ -1,0 +1,662 @@
+"""How the ISO is made from the packages (TC-ISO-01, TC-ISO-06): what config/ still has, the four hooks, and the order of
+the build's steps.
+
+No test needs root or the network. The scripts run in bash as build.sh sources them, with shell functions in place of
+chroot, mount and the package builds.
+"""
+
+from __future__ import annotations
+
+import ast
+import fnmatch
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import iso_image
+
+from .support import require_tools
+from .test_mint_iso import REPO, ScriptTests
+
+HOOKS = REPO / "config/hooks/live"
+# The installer of Linux Mint 22.3 (package ubiquity 24.04.3+mint19, GPL-2+, copyright beside them): both editions have the
+# same four files.
+UBIQUITY = Path(__file__).resolve().parent / "data/ubiquity-22.3"
+
+
+# What config/ has, one file or folder per line, and why: a new file there needs a line, or it belongs into a package.
+FILES = REPO / "tools/build/image-files.tsv"
+
+
+def hook(number: str) -> str:
+    """The text of the hook with this number."""
+    (path,) = HOOKS.glob(f"{number}-*.hook.chroot")
+    return path.read_text(encoding="utf-8")
+
+
+class ConfigTests(unittest.TestCase):
+    def test_every_config_file_has_a_reason(self) -> None:
+        # A file that comes with a merge of main and has no line here fails: on 1.7.0 it would only be in new ISOs, not on
+        # the computers that are updated or converted.
+        rows = [line.split("\t") for line in FILES.read_text(encoding="utf-8").splitlines()
+                if line.strip() and not line.startswith("#")]
+        self.assertEqual([row for row in rows if len(row) != 2 or not all(part.strip() for part in row)], [])
+        files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "config"], cwd=REPO,
+                               text=True, capture_output=True, check=True).stdout.split("\0")[:-1]
+        files = [name.removeprefix("config/") for name in files if os.path.lexists(REPO / name)]
+        used = []
+        for name in files:
+            matching = [path for path, _ in rows
+                        if (name.startswith(path[:-2]) if path.endswith("/**") else fnmatch.fnmatchcase(name, path))]
+            self.assertEqual(len(matching), 1, f"config/{name}: {matching or 'no line in ' + FILES.name}")
+            used += matching
+        self.assertEqual(sorted({path for path, _ in rows} - set(used)), [], "lines without a file")
+        self.assertEqual(len(rows), len({path for path, _ in rows}))
+
+    def test_the_overlay_of_one_edition_is_gone(self) -> None:
+        self.assertFalse((REPO / "config/includes.chroot.xfce").exists())
+
+    def test_the_live_system_is_called_caramos(self) -> None:
+        # hook 0200 used to write the name; the installer writes the one that the person chooses.
+        name = (REPO / "config/includes.chroot/etc/hostname").read_text(encoding="utf-8")
+        self.assertEqual(name, "caramos\n")
+
+
+class HookTests(unittest.TestCase):
+    def test_hooks_only_do_image_work(self) -> None:
+        # What CaramOS is comes from its packages, also on a computer that is updated or converted. A hook is for the live
+        # medium and the installer only.
+        self.assertEqual([path.name.partition("-")[0] for path in sorted(HOOKS.iterdir())], ["0100", "0200", "0250", "0900"])
+        for path in sorted(HOOKS.iterdir()):
+            text = path.read_text(encoding="utf-8")
+            for word in ("wget", "curl", "apt-get", "dpkg ", "os-release", "lsb-release", "linuxmint/info",
+                         "caramos-release", "migrations.json", "caramos-customized"):
+                self.assertNotIn(word, text, path.name)
+            self.assertRegex(text, r"(?m)^set -e$", path.name)
+        self.assertNotRegex(hook("0900"), r"(update-initramfs|lsinitramfs)[^\n]*\|\|\s*true")
+
+    def run_boot_hook(self, *listed: str, status: int = 0) -> subprocess.CompletedProcess[str]:
+        """Hook 0900 where each initramfs has the files LISTED for it."""
+        with tempfile.TemporaryDirectory(prefix="caramos-boot-") as temporary:
+            for number, names in enumerate(listed):
+                (Path(temporary) / f"initrd.img-6.{number}").write_text(names, encoding="utf-8")
+            tools = f"update-initramfs() {{ return {status}; }}\nlsinitramfs() {{ cat \"$1\"; }}\n"
+            return subprocess.run(["bash", "-c", tools + hook("0900").replace("/boot/", f"{temporary}/")], text=True,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, check=False)
+
+    def test_live_system_starts_with_the_boot_screen(self) -> None:
+        there = "usr/share/plymouth/themes/caramos-khe/caramos-khe.plymouth\n"
+        self.assertEqual(self.run_boot_hook(there, there).returncode, 0)
+        for listed, status in ((["usr/share/plymouth/themes/mint-logo/mint-logo.plymouth\n"], 0), ([there, ""], 0), ([], 0),
+                               ([there], 1)):
+            with self.subTest(listed=listed, status=status):
+                self.assertNotEqual(self.run_boot_hook(*listed, status=status).returncode, 0)
+
+
+class InstallerHookTests(unittest.TestCase):
+    """Hooks 0200 and 0250 on the installer of Mint, in a folder of its own."""
+
+    PLACES = {"misc.py": "usr/lib/ubiquity/ubiquity/misc.py", "gtkwidgets.py": "usr/lib/ubiquity/ubiquity/gtkwidgets.py",
+              "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py",
+              "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py", "tzsetup": "usr/lib/ubiquity/tzsetup/tzsetup",
+              "ubi-usersetup.py": "usr/lib/ubiquity/plugins/ubi-usersetup.py", "validation.py": "usr/lib/ubiquity/ubiquity/validation.py",
+              "i18n.py": "usr/lib/ubiquity/ubiquity/i18n.py", "ubi-console-setup.py": "usr/lib/ubiquity/plugins/ubi-console-setup.py"}
+    # The installer's words, as the package has them and as debconf keeps them: these are what it shows.
+    TEMPLATES = {
+        "var/lib/dpkg/info/ubiquity.templates":
+            "Template: ubiquity/text/label_using_rst\nDescription: Turn off RST to install Linux Mint\n\n"
+            "Template: ubiquity/text/other\nDescription: Linux Mint\n\n"
+            "Template: ubiquity/text/use_device_desc\nExtended_description-vi.UTF-8:\n"
+            ' <span foreground="darkred">Cảnh báo:</span> Việc này sẽ xoá mọi tập tin.\n',
+        "var/cache/debconf/templates.dat":
+            'Name: ubiquity/text/use_device_desc\nExtended_description: <span foreground="darkred">Warning:</span> This deletes all.\n'
+            'Extended_description-vi.utf-8: <span foreground="darkred">Cảnh báo:</span> Việc này sẽ xoá mọi tập tin.\n'}
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory(prefix="caramos-ubiquity-")
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        for name, place in self.PLACES.items():
+            (self.root / place).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(UBIQUITY / name, self.root / place)
+        for place, text in self.TEMPLATES.items():
+            (self.root / place).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / place).write_text(text, encoding="utf-8")
+
+    def run_hook(self, number: str = "0250", **env: str) -> subprocess.CompletedProcess[str]:
+        script = re.sub(r"(?<=[\s=])/(?=(usr|etc|var)/)", f"{self.root}/", hook(number))
+        return subprocess.run(["bash", "-c", script], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False,
+                              stdin=subprocess.DEVNULL, env={"PATH": os.environ["PATH"], "LC_ALL": "C.UTF-8", **env})
+
+    def files(self) -> dict[str, str]:
+        return {name: (self.root / place).read_text(encoding="utf-8") for name, place in self.PLACES.items()}
+
+    def test_every_patch_goes_in_once(self) -> None:
+        before = self.files()
+        result = self.run_hook()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        patched = self.files()
+        for name, marker in (("misc.py", "# CaramOS H-1040"), ("gtkwidgets.py", "# CaramOS: too little free space"),
+                             ("ubi-partman.py", "# CaramOS: too little free space"),
+                             ("im_switch.py", "# CaramOS: the session's input method"),
+                             ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam"),
+                             ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
+                             ("validation.py", "# CaramOS: colours that can be read"),
+                             ("i18n.py", "# CaramOS: the question whether to stop"),
+                             ("ubi-console-setup.py", "# CaramOS: Quit was pressed")):
+            self.assertNotIn("CaramOS", before[name])
+            self.assertEqual(patched[name].count(marker), 1)
+            if name.endswith(".py"):
+                compile(patched[name], name, "exec")
+        result = self.run_hook()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.files(), patched)
+
+    def test_the_installer_says_caramos(self) -> None:
+        templates = self.root / "var/lib/dpkg/info/ubiquity.templates"
+        for _ in range(2):  # a tree that is customised again
+            for number in ("0200", "0250"):
+                result = self.run_hook(number, CARAMOS_VERSION="1.7.0")
+                self.assertEqual(result.returncode, 0, result.stdout)
+        text = self.files()["misc.py"]
+        self.assertEqual(text.count("ReleaseInfo(name='CaramOS', version='1.7.0')"), 1)
+        self.assertEqual(iso_image._check_names(self.root, "1.7.0"), [])  # as check-root will look at it
+        self.assertEqual(templates.read_text("utf-8").count("install CaramOS"), 1)
+        self.assertEqual(templates.read_text("utf-8").count("Linux Mint"), 1)
+        self.assertNotEqual(self.run_hook("0200").returncode, 0)  # not without a version
+
+    def test_a_tree_of_an_older_version_gets_the_new_one(self) -> None:
+        trees = []
+        for versions in (["1.7.0"], ["1.6.0", "1.7.0"]):
+            self.setUp()
+            for version in versions:
+                for number in ("0200", "0250"):
+                    result = self.run_hook(number, CARAMOS_VERSION=version)
+                    self.assertEqual(result.returncode, 0, result.stdout)
+            trees.append(self.files())
+        self.assertEqual(iso_image._check_names(self.root, "1.7.0"), [])
+        self.assertEqual(trees[0], trees[1])  # nothing of 1.6.0 is left, not even an empty line
+
+    def test_who_installs_in_vietnamese_is_not_put_in_bangkok(self) -> None:
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-timezone.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Page")
+        page.body = [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name == "run"]
+        names = {"plugin": mock.MagicMock(Plugin=type("Plugin", (), {"run": lambda *a: True}))}
+        exec(compile(ast.Module([page], []), "ubi-timezone.py", "exec"), names)
+        for detected, locale, shown in (("Asia/Bangkok", "vi_VN", "Asia/Ho_Chi_Minh"), ("Asia/Bangkok", "en_US.UTF-8", "Asia/Bangkok"),
+                                        ("Asia/Bangkok", "th_TH.UTF-8", "Asia/Bangkok"), ("Europe/Paris", "vi_VN", "Europe/Paris")):
+            with self.subTest(detected=detected, locale=locale):
+                installer = names["Page"]()
+                installer.db = {"time/zone": detected, "debian-installer/locale": locale}
+                installer.ui, installer.automatic_page = mock.Mock(), False
+                installer.run("high", "tzsetup/detected")
+                installer.ui.set_timezone.assert_called_once_with(shown)
+
+    # The parts of debconf that tzsetup uses: what it has set is in the file `zone`.
+    CONFMODULE = """db_capb() { :; }; db_register() { :; }; db_subst() { :; }; db_input() { :; }; db_go() { :; }
+db_fget() { RET=false; }; db_metaget() { RET=; }
+db_get() { case $1 in tzsetup/geoip_server) RET=https://geoip.invalid/lookup;; tzsetup/detected) RET=true;; *) RET=;; esac; }
+db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
+"""
+
+    def test_the_place_of_an_address_in_vietnam_is_vietnam_in_every_language(self) -> None:
+        """Ubuntu's service names the country rightly (asked on 24/12/2026: CountryCode VN beside Asia/Bangkok). Who installs
+        in English in Vietnam got Thai formats, and everybody elsewhere keeps what the service says."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        (self.root / "confmodule").write_text(self.CONFMODULE, encoding="utf-8")
+        (self.root / "bin").mkdir()
+        wget = self.root / "bin/wget"
+        wget.write_text('#!/bin/sh\nprintf "%s" "$ANSWER"\n', encoding="utf-8")
+        wget.chmod(0o755)
+        script = self.files()["tzsetup"].replace("/usr/share/debconf/confmodule", str(self.root / "confmodule"))
+        answer = ('<?xml version="1.0" encoding="UTF-8"?><Response><Ip>192.0.2.1</Ip><Status>OK</Status><CountryCode>{}</CountryCode>'
+                  "<CountryName>x</CountryName><City>x</City><TimeZone>{}</TimeZone></Response>")
+        for country, zone, expected in (
+                ("VN", "Asia/Bangkok", "Asia/Ho_Chi_Minh"), ("VN", "Asia/Ho_Chi_Minh", "Asia/Ho_Chi_Minh"),
+                ("TH", "Asia/Bangkok", "Asia/Bangkok"), ("KH", "Asia/Bangkok", "Asia/Bangkok"), ("US", "America/Chicago", "America/Chicago"),
+                ("FR", "Europe/Paris", "Europe/Paris"), ("VN", "None", None), (None, "", None)):
+            with self.subTest(country=country, zone=zone):
+                (self.root / "zone").unlink(missing_ok=True)
+                done = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=False, timeout=30, env={
+                    "PATH": f"{wget.parent}:/usr/bin:/bin", "FOLDER": str(self.root),
+                    "ANSWER": answer.format(country, zone) if country else ""})
+                self.assertEqual((done.returncode, done.stderr), (0, ""))
+                found = self.root / "zone"
+                self.assertEqual(expected or "", found.read_text(encoding="utf-8") if found.exists() else "")
+
+    def test_no_word_is_too_dark_to_read(self) -> None:
+        """Ubiquity writes its warnings in dark red and "Good password" in dark green, on any theme. On the dark theme of the
+        live session that is as good as invisible (contrast 1.5 and 2)."""
+        for _ in range(2):
+            self.assertEqual(self.run_hook().returncode, 0)
+        for text in [*self.files().values(), *((self.root / place).read_text(encoding="utf-8") for place in self.TEMPLATES)]:
+            self.assertNotRegex(text, r"""["']dark(red|green)["']""")
+        for place in self.TEMPLATES:  # the word itself, in the colour of the text around it
+            self.assertIn('<span weight="bold">Cảnh báo:</span> Việc này', (self.root / place).read_text(encoding="utf-8"))
+        self.assertEqual(self.files()["ubi-usersetup.py"].count("m = '<small><b>%s</b></small>' % msg"), 5)
+        self.assertIn("'<b>%s</b>'", self.files()["validation.py"])
+
+        def light(colour: str) -> float:
+            parts = [int(colour[place:place + 2], 16) / 255 for place in (1, 3, 5)]
+            red, green, blue = (part / 12.92 if part <= 0.03928 else ((part + 0.055) / 1.055) ** 2.4 for part in parts)
+            return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+        colours = re.findall(r"color = '(#\w{6})'", self.files()["validation.py"])
+        self.assertEqual(len(colours), 4)  # too short, weak, good, strong; "fair" keeps its orange
+        for colour in colours:
+            for page in ("#222622", "#f5f6f5"):  # the installer's page on caramos-dark and on caramos-light
+                high, low = sorted((light(colour) + 0.05, light(page) + 0.05), reverse=True)
+                self.assertGreater(high / low, 3.5, f"{colour} on {page}")
+
+    def test_the_two_answers_to_quitting_mean_two_things(self) -> None:
+        """"Thôi cài đặt?" had the answers "Thôi", which stayed, and "Thoát", which left. The same words stand on other pages,
+        where they are right: only this question changes, and only in Vietnamese."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        package = types.ModuleType("ubiquity")
+        package.im_switch = package.misc = types.ModuleType("module")
+        space: dict = {}
+        with mock.patch.dict(sys.modules, {"ubiquity": package}):
+            exec(compile(self.files()["i18n.py"], "i18n.py", "exec"), space)
+        space["get_translations"] = lambda: {
+            "ubiquity/imported/cancel": {"c": "_Cancel", "vi": "_Thôi"}, "ubiquity/imported/quit": {"c": "_Quit", "vi": "T_hoát"},
+            "ubiquity/text/warning_dialog": {"c": "Quit the installation?", "vi": "Thôi cài đặt?"},
+            "ubiquity/text/warning_dialog_label": {"c": "Do you really want to quit the installation now?", "vi": "Bạn thực sự…"}}
+        names = ("warning_dialog", "warning_dialog_label", "cancelbutton", "exitbutton", "cancelbutton1", "quit")
+        for language in ("vi", "vi_VN", "vi_VN.UTF-8"):
+            self.assertEqual([space["get_string"](name, language) for name in names],
+                             ["Dừng cài đặt?", "Bạn có chắc muốn dừng cài đặt không?", "_Cài tiếp", "_Dừng cài đặt", "_Thôi", "T_hoát"])
+        for language in ("en_US.UTF-8", "c", None):
+            self.assertEqual([space["get_string"](name, language) for name in names],
+                             ["Quit the installation?", "Do you really want to quit the installation now?", "_Cancel", "_Quit",
+                              "_Cancel", "_Quit"])
+
+    def test_quitting_on_the_keyboard_page_is_no_crash(self) -> None:
+        """The keyboard page asked debconf for the layout after the installer had closed debconf: who pressed Quit there got the
+        window "Trình cài đặt đã bị ngắt" with a traceback."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-console-setup.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Page")
+        page.body = [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name == "cleanup"]
+        plugin = type("Plugin", (), {"cleanup": lambda self: self.done("base")})
+        names = {"plugin": mock.Mock(Plugin=plugin)}
+        exec(compile(ast.Module([page], []), "ubi-console-setup.py", "exec"), names)
+        for quitting in (False, True):
+            with self.subTest(quitting=quitting), open(os.devnull, "w", encoding="utf-8") as pipe:
+                if quitting:
+                    pipe.close()
+                page = names["Page"]()
+                page.db = mock.Mock(write=pipe)
+                page.db.get = lambda name: pipe.write(name) and name.rpartition("/")[2]
+                page.done = mock.Mock()
+                page.set_gnome_keyboard_layout = page.apply_real_keyboard = page.rewrite_xorg_conf = page.done
+                page.cleanup()
+                self.assertEqual(page.done.call_count, 1 if quitting else 4)
+                page.done.assert_any_call("base")
+
+    def test_vietnamese_can_be_typed_in_the_installer(self) -> None:
+        # Ubiquity sets the input method anew for each language it shows, and took the session's away when Ubuntu's old
+        # configuration folder has nothing for that language. GTK then used what Cinnamon names, ibus, which nobody runs:
+        # "Nguyeenx" in the field for the name.
+        entry = (REPO / "config/includes.chroot/usr/share/applications/ubiquity.desktop").read_text(encoding="utf-8")
+        kept = re.search(r"--preserve-env=(\S+)", entry)[1].split(",")
+        names = {"GTK_IM_MODULE": "fcitx", "QT_IM_MODULE": "fcitx", "XMODIFIERS": "@im=fcitx"}
+        self.assertEqual(sorted(names.keys() - set(kept)), [])
+        result = self.run_hook()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        # The rest of the installer is not here: only the one module that im_switch.py names.
+        probe = ("import os, sys, types; package = types.ModuleType('ubiquity'); package.misc = types.ModuleType('misc')\n"
+                 "sys.modules['ubiquity'] = package; space = {}\n"
+                 "exec(open(sys.argv[1], encoding='utf-8').read(), space)\n"
+                 "space['read_config'] = lambda: eval(sys.argv[2])\n"
+                 "space['start_im'](); space['start_im']()\n"
+                 "print({name: os.environ.get(name) for name in eval(sys.argv[3])})")
+        for config, expected in (({}, names), ({"GTK_IM_MODULE": "xim"}, {"GTK_IM_MODULE": "xim", "QT_IM_MODULE": None,
+                                                                          "XMODIFIERS": None})):
+            with self.subTest(config=config):
+                shown = subprocess.run(["python3", "-I", "-c", probe, str(self.root / self.PLACES["im_switch.py"]), repr(config),
+                                        repr(list(names))], capture_output=True, text=True, check=False,
+                                       env={"PATH": os.environ["PATH"], "DISPLAY": ":none", **names})
+                self.assertEqual((shown.returncode, shown.stdout.strip()), (0, str(expected)), shown.stderr)
+
+    def test_unknown_ubiquity_source_stops(self) -> None:
+        # An installer that a newer Mint changed there: without the patch it would close with an error on some computers
+        # (ticket H-1040), or let Windows shrink and then fail.
+        for name, line in (("misc.py", '"ActiveState"'), ("gtkwidgets.py", "self.max_size) / self.part_size)"),
+                           ("ubi-partman.py", "self.part_auto_allocate_label.set_text(allocate)"),
+                           ("im_switch.py", "cfg = read_config()"),
+                           ("tzsetup", "LC_ALL=C sed 's,.*<TimeZone>"),
+                           ("validation.py", """'<span foreground="darkred"><b>%s</b></span>'"""),
+                           ("ubi-usersetup.py", """<span foreground="darkred"><b>%s</b></span>"""),
+                           ("i18n.py", "    question = map_widget_name(prefix, name)"),
+                           ("ubi-console-setup.py", "self.db.get('keyboard-configuration/modelcode')")):
+            for change in ("changed", "missing"):
+                with self.subTest(name=name, change=change):
+                    self.setUp()
+                    path = self.root / self.PLACES[name]
+                    text = path.read_text(encoding="utf-8")
+                    self.assertIn(line, text)
+                    path.write_text(text.replace(line, f"{line}  # newer"), encoding="utf-8")
+                    if change == "missing":
+                        path.unlink()
+                    result = self.run_hook()
+                    self.assertEqual(result.returncode, 1, result.stdout)
+                    self.assertIn(name, result.stdout)
+                    if change == "changed":
+                        self.assertNotIn("CaramOS", path.read_text(encoding="utf-8"))
+
+
+def code(path: Path) -> str:
+    """A shell script without its comments."""
+    return re.sub(r"(?m)^\s*#.*$", "", path.read_text(encoding="utf-8"))
+
+
+class CustomizeTests(ScriptTests):
+    """step_customize, with every command that needs root or the network replaced by one that writes down its call."""
+
+    # `call` fails at the call number $FAIL_AT. Names in the file `recommends` are what iso_image.py still misses, one round
+    # a line, and - for nothing.
+    TOOLS = f"""
+    SCRIPT_DIR={REPO}
+    ISO_SHA256=its-hash
+    call() {{ printf '%s\\n' "$*" >> calls; [ "$(wc -l < calls)" != "${{FAIL_AT:-}}" ]; }}
+    chroot() {{ shift; call "chroot $*"; }}
+    mount() {{ call "mount ${{!#}}"; }}
+    umount() {{ :; }}
+    sync() {{ :; }}
+    mountpoint() {{ return 1; }}
+    findmnt() {{ :; }}
+    rsync() {{ call overlay; }}
+    build_local_debs() {{
+      call "build_local_debs $*" && mkdir "$2" && touch "$2/Packages" "$2/caramos-ota_1_all.deb" || return
+      # xfce4-panel builds two packages for programmers too: they never go into the image.
+      [ "$1" != xfce ] || touch "$2/xfce4-caramos-plugin_1_amd64.deb" "$2/libxfce4panel-2.0-dev_1_amd64.deb" \\
+        "$2/gir1.2-libxfce4panel-2.0_1_amd64.deb"
+    }}
+    dpkg-deb() {{ basename "$2" | cut -d_ -f1; }}
+    python3() {{
+      case "$*" in
+        *"iso_image.py recommended"*)
+          call recommended || return
+          [ -f recommends ] || return 0
+          sed -n '1{{s/^-$//;p}}' recommends; sed -i 1d recommends ;;
+        *"iso_image.py manual ./build/squashfs --edition"*) call manual && printf '%s\\n' caramos-ota fcitx5-lotus ;;
+        *"iso_image.py check-root"*) shift 3; call "$@" ;;
+        *) command python3 "$@" ;;
+      esac
+    }}
+    """
+    # What Mint has: two apps that go, one language package that stays, and a removed one.
+    PACKAGES = {"libreoffice-core": "installed", "rhythmbox": "installed", "thunderbird-locale-vi": "installed",
+                "libreoffice-math": "config-files", "bash": "installed"}
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        require_tools("dpkg-query")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.build = self.folder / "build"
+        self.new_tree()
+
+    def new_tree(self, edition: str = "cinnamon") -> None:
+        shutil.rmtree(self.build, ignore_errors=True)
+        for name in ("squashfs/etc/apt/apt.conf.d", "squashfs/etc/apt/sources.list.d", "squashfs/tmp",
+                     "squashfs/var/lib/dpkg", "squashfs/var/lib/apt/lists", "custom/casper"):
+            (self.build / name).mkdir(parents=True)
+        (self.build / "edition").write_text(f"{edition}\n", encoding="utf-8")
+        (self.build / "source-iso").write_text("its-hash\n", encoding="utf-8")
+        (self.build / "squashfs/var/lib/dpkg/status").write_text("\n".join(
+            f"Package: {name}\nStatus: {'install' if state == 'installed' else 'deinstall'} ok {state}\n"
+            f"Maintainer: Nobody <nobody@example.org>\nArchitecture: all\nVersion: 1\nDescription: a test\n"
+            for name, state in self.PACKAGES.items()), encoding="utf-8")
+
+    def customize(self, step: str = "step_customize", recommends: str = "", **env: str) -> subprocess.CompletedProcess[str]:
+        (self.folder / "calls").unlink(missing_ok=True)
+        (self.folder / "recommends").write_text(recommends, encoding="utf-8")
+        return self.bash(f"{self.TOOLS}\n{step}", **env)
+
+    def calls(self) -> list[str]:
+        """The calls, those of chroot_apt without what it adds to each."""
+        text = (self.folder / "calls").read_text(encoding="utf-8")
+        return text.replace("/usr/bin/env HOME=/root DEBIAN_FRONTEND=noninteractive ", "").replace("-o DPkg::Lock::Timeout=600 ", "")\
+            .splitlines()
+
+    def marker(self) -> bool:
+        return (self.build / "customized").exists()
+
+    def index(self, calls: list[str], pattern: str) -> int:
+        found = [number for number, call in enumerate(calls) if re.search(pattern, call)]
+        self.assertTrue(found, f"no call {pattern!r} in:\n" + "\n".join(calls))
+        return found[0]
+
+    def test_order_of_the_build(self) -> None:
+        result = self.customize()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(self.marker())
+        calls = self.calls()
+        hooks = sorted(path.name for path in HOOKS.iterdir())
+        order = [self.index(calls, pattern) for pattern in
+                 (r"^mount ", r"dpkg --configure -a$", r"^build_local_debs cinnamon ./build/debs$", r"apt-get update --error-on=any$",
+                  r"apt-get purge ", r"apt-get autoremove ", r"apt-get install .*--reinstall", r"apt-get install .*--only-upgrade",
+                  r"^recommended$", r"^manual$", r"apt-mark manual .* fcitx5-lotus$",
+                  r"apt-mark auto caramos-artwork$", r"^overlay$",
+                  *(rf"/tmp/{re.escape(name)}$" for name in hooks), r"dconf compile ", r"gtk-update-icon-cache ",
+                  r"check-root ", r"apt-get clean$")]
+        self.assertEqual(order, sorted(order), "\n".join(calls))
+        # Nothing of the build stays in the image, and the check has seen it so.
+        self.assertEqual([path.name for path in (self.build / "squashfs").rglob("*caramos-local*")], [])
+        self.assertFalse((self.build / "squashfs/etc/apt/apt.conf.d/99caramos-build-retries").exists())
+        self.assertFalse((self.build / "squashfs/etc/resolv.conf").exists())
+        # 1.x ran caramos-ota's migrations in the image.
+        for path in (REPO / "build.sh", *(REPO / "scripts").glob("*.sh"), *HOOKS.iterdir()):
+            self.assertNotIn("caramos-ota-update", path.read_text(encoding="utf-8"), path.name)
+
+    def test_sources_are_there_before_apt_reads_them(self) -> None:
+        # The image as it is at the first update, and no step after it.
+        result = self.customize(before := """
+        chroot() { shift; case "$*" in *"apt-get "*update*) exit 0 ;; esac; }
+        step_customize
+        """)
+        self.assertEqual(result.returncode, 0, before + result.stdout)
+        root = self.build / "squashfs"
+        self.assertEqual((root / "etc/apt/sources.list.d/zz-caramos-local.list").read_text("utf-8"),
+                         "deb [trusted=yes] file:/tmp/caramos-local ./\n")
+        self.assertIn("Pin-Priority: 1001", (root / "etc/apt/preferences.d/zz-caramos-local.pref").read_text("utf-8"))
+        self.assertEqual(sorted(path.name for path in (root / "tmp/caramos-local").iterdir()),
+                         ["Packages", "caramos-ota_1_all.deb"])
+        for name in ("etc/apt/sources.list.d/caramos-ppa.sources", "usr/share/keyrings/caramos-archive-keyring.gpg",
+                     "etc/apt/sources.list.d/fcitx5-lotus.list", "etc/apt/keyrings/fcitx5-lotus.gpg"):
+            self.assertEqual((root / name).stat().st_mode & 0o777, 0o644, name)
+        self.assertIn("Retries", (root / "etc/apt/apt.conf.d/99caramos-build-retries").read_text("utf-8"))
+
+    def test_customize_always_reinstalls(self) -> None:
+        runs = []
+        for marked in (False, True):
+            if marked:
+                self.assertTrue(self.marker())  # the first run left it
+            result = self.customize()
+            self.assertEqual(result.returncode, 0, result.stdout)
+            runs.append(self.calls())
+        self.assertEqual(runs[0], runs[1])
+        self.assertLess(self.index(runs[0], "^mount "), self.index(runs[0], "apt-get"))
+        ours = next(call for call in runs[0] if "--reinstall" in call)
+        self.assertEqual(ours, "chroot apt-get install -y --no-install-recommends --reinstall --allow-downgrades "
+                               "caramos-desktop-cinnamon caramos-settings-cinnamon caramos-settings-common caramos-branding "
+                               "caramos-artwork caramos-ota caramos-app-center")
+
+    def test_xfce_takes_its_plugins_and_its_desktop(self) -> None:
+        self.new_tree("xfce")
+        result = self.customize(edition="xfce")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        reinstalled = [call.partition("--allow-downgrades ")[2] for call in self.calls() if "--reinstall" in call]
+        self.assertEqual(len(reinstalled), 2)
+        self.assertIn("caramos-desktop-xfce caramos-settings-xfce ", reinstalled[0])
+        self.assertEqual(reinstalled[1], "libxfce4panel-2.0-4 xfce4-caramos-plugin xfce4-panel xfdesktop4 xfdesktop4-data")
+
+    def test_only_what_is_installed_is_purged(self) -> None:
+        self.assertEqual(self.customize().returncode, 0)
+        self.assertIn("chroot apt-get purge -y libreoffice-core rhythmbox", self.calls())
+        status = self.build / "squashfs/var/lib/dpkg/status"
+        status.write_text(status.read_text("utf-8").replace("Package: libreoffice-core", "Package: dash")
+                          .replace("Package: rhythmbox", "Package: sed"), encoding="utf-8")
+        self.assertEqual(self.customize().returncode, 0)
+        self.assertNotIn("purge", "\n".join(self.calls()))
+        status.write_text("", encoding="utf-8")  # an image that cannot be read is not one without packages
+        self.assertNotEqual(self.customize().returncode, 0)
+
+    def test_marker_goes_first(self) -> None:
+        # Each step fails in turn. In a condition `set -e` is off, so every command has to look after itself.
+        self.assertEqual(self.customize().returncode, 0)
+        calls = self.calls()
+        for number, call in enumerate(calls, start=1):
+            with self.subTest(step=call):
+                self.new_tree()
+                (self.build / "customized").touch()
+                (self.build / "custom/casper/filesystem.squashfs").touch()  # of the build before
+                result = self.customize("if step_customize; then echo went on; fi", FAIL_AT=str(number))
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("ERROR", result.stdout)
+                self.assertEqual(len(self.calls()), number)
+                self.assertFalse(self.marker())
+                result = self.customize("mksquashfs() { call mksquashfs; }\nstep_repack_squashfs")
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("make customize-only", result.stdout)
+                self.assertFalse((self.folder / "calls").exists())
+                self.assertFalse((self.build / "custom/casper/filesystem.squashfs").exists())  # for make iso-only
+
+    def test_newer_than_mint(self) -> None:
+        # The packages of Mint's image that are too old (plan-phase-2e, the facts table): without them a new computer has
+        # root certificates of 2024 and curl without its security fixes. Only a comparison of two ISOs finds a lost name.
+        self.assertEqual(self.customize().returncode, 0)
+        (call,) = [call for call in self.calls() if "--only-upgrade" in call]
+        self.assertLessEqual({"ca-certificates", "curl", "wget", "xz-utils", "power-profiles-daemon", "firefox"},
+                             set(call.partition(" --only-upgrade ")[2].split()))
+
+    def test_firefox_speaks_vietnamese(self) -> None:
+        # Firefox takes only a language pack with its own main version number: the newer Firefox first, then its pack.
+        self.assertEqual(self.customize().returncode, 0)
+        calls = self.calls()
+        (newer,) = [index for index, call in enumerate(calls) if "--only-upgrade" in call]
+        (pack,) = [index for index, call in enumerate(calls) if call.split()[-1:] == ["firefox-locale-vi"]]
+        self.assertLess(newer, pack)
+
+    def test_what_a_changed_package_no_longer_needs_goes(self) -> None:
+        # Only in a tree that had our packages already: a new tree never gets such a package.
+        self.assertEqual(self.customize().returncode, 0)
+        self.assertEqual(sum("autoremove" in call for call in self.calls()), 1)
+        with (self.build / "squashfs/var/lib/dpkg/status").open("a", encoding="utf-8") as status:
+            status.write("\nPackage: caramos-ota\nStatus: install ok installed\nMaintainer: Nobody <nobody@example.org>\n"
+                         "Architecture: all\nVersion: 1\nDescription: a test\n")
+        result = self.customize()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        calls = self.calls()
+        last = max(number for number, call in enumerate(calls) if "apt-get autoremove -y" in call)
+        self.assertGreater(last, self.index(calls, "apt-mark auto "))  # fcitx5 is marked by then, so it stays
+        self.assertNotEqual(self.customize(FAIL_AT=str(last + 1)).returncode, 0)
+        self.assertEqual(len(self.calls()), last + 1)
+        self.assertFalse(self.marker())
+
+    def test_overlay_alone_is_finished_and_checked(self) -> None:
+        """make overlay, then make repack: the short way after a change in config/includes.chroot."""
+        old = self.build / "custom/casper/filesystem.squashfs"
+        self.assertEqual(self.customize().returncode, 0)
+        old.touch()
+        result = self.customize("step_overlay_only")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(self.marker())
+        self.assertFalse(old.exists())  # make iso-only would pack it without the change
+        calls = self.calls()
+        order = [self.index(calls, pattern) for pattern in (r"^overlay$", r"gtk-update-icon-cache ", r"check-root ")]
+        self.assertEqual(order, sorted(order))
+        self.assertNotRegex("\n".join(calls), r"apt-get|build_local_debs|^mount|hook\.chroot")  # it stays short
+        for number, call in enumerate(calls, start=1):
+            with self.subTest(step=call):
+                (self.build / "customized").touch()
+                result = self.customize("if step_overlay_only; then echo went on; fi", FAIL_AT=str(number))
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("ERROR", result.stdout)
+                self.assertFalse(self.marker())
+
+    def test_overlay_alone_does_not_finish_a_tree(self) -> None:
+        # Mint's system, or one that a cut run left: the files go in, and make repack still refuses.
+        result = self.customize("step_overlay_only")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(self.calls(), ["overlay"])
+        self.assertFalse(self.marker())
+        self.assertRegex(result.stdout, "WARN.*make quick")
+
+    def test_make_overlay_takes_that_way(self) -> None:
+        self.assertRegex(code(REPO / "build.sh"), r"overlay-only\)\s+(ensure_work_tree\s+)?step_overlay_only\s+;;")
+
+    def test_recommended_until_nothing_is_left(self) -> None:
+        result = self.customize(recommends="flameshot\nxclip\n-\n")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual([call for call in self.calls() if call.endswith((" flameshot", " xclip"))],
+                         ["chroot apt-get install -y --no-install-recommends flameshot",
+                          "chroot apt-get install -y --no-install-recommends xclip"])
+        self.new_tree()
+        result = self.customize(recommends="one\ntwo\nthree\nfour\nfive\n")
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("four", result.stdout.splitlines()[-1])
+        installed = [call.split()[-1] for call in self.calls() if re.search(r"install-recommends \w+$", call)]
+        self.assertEqual(installed, ["one", "two", "three"])
+        self.assertFalse(self.marker())
+
+    def test_every_apt_call_is_chroot_apt(self) -> None:
+        for path in (REPO / "scripts/packages.sh", REPO / "scripts/customize.sh", *HOOKS.iterdir()):
+            for line in code(path).splitlines():
+                rest = re.sub(r'chroot_apt (apt-get|apt-mark|dpkg)\b|"\$tool" != apt-get|"[^"]*"', "", line)
+                self.assertNotRegex(rest, r"apt-get|apt-mark|dpkg --configure|force-conf", path.name)
+
+    def test_apt_asks_nobody_and_does_not_see_the_builders_home(self) -> None:
+        """Nothing of the computer that builds gets into the image: `sudo -E` keeps the builder's HOME."""
+        result = self.bash("""
+        chroot() { shift; "$@"; }
+        apt-get() { :; }
+        mkdir bin; printf '#!/bin/sh\\necho "$0 $*" "$DEBIAN_FRONTEND" "$HOME"; cat\\n' > bin/apt-get; chmod +x bin/apt-get
+        export PATH="$PWD/bin:$PATH"
+        echo "an answer" | chroot_apt apt-get install nemo
+        """, HOME="/home/somebody")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertRegex(result.stdout, r"^\S+/apt-get -o DPkg::Lock::Timeout=600 install nemo noninteractive /root\n$")
+        result = self.bash("""
+        chroot() { echo "$HOME $4" >&2; }
+        SCRIPT_DIR=$PWD; mkdir -p config/hooks/live build/squashfs/tmp; touch config/hooks/live/0100-one.hook.chroot
+        run_hooks
+        """, HOME="/home/somebody")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("\n/root ", result.stdout)
+
+    def test_ctrl_c_stops_the_build_also_while_apt_runs(self) -> None:
+        """apt and dpkg finish what they do and end with 0 after Ctrl+C. bash then goes on as if nobody had pressed it:
+        the first real run went on to the end and made an ISO."""
+        shutil.copy(REPO / "build.sh", self.folder)
+        (self.folder / "scripts").mkdir()
+        for name in re.findall(r'^source "\$SCRIPT_DIR/scripts/(\w+\.sh)"$', (REPO / "build.sh").read_text("utf-8"), re.M):
+            (self.folder / "scripts" / name).touch()
+        # Every function of the scripts that build.sh calls writes its name; step_customize gets the Ctrl+C.
+        (self.folder / "scripts/repack.sh").write_text("""
+        for name in info ok check_root install_deps install_gum resolve_iso print_header ensure_work_tree step_boot_config \\
+                    umount_chroot step_repack print_result; do eval "$name() { echo $name; }"; done
+        step_customize() { bash -c 'trap "" INT; kill -INT 0; sleep 0.3; echo apt has finished' || echo apt failed; }
+        """, encoding="utf-8")
+        result = subprocess.run(["bash", "build.sh", "--quick"], cwd=self.folder, text=True, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, check=False, start_new_session=True,
+                                preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+        self.assertIn("apt has finished\n", result.stdout)
+        self.assertIn("umount_chroot", result.stdout)
+        self.assertNotIn("step_repack", result.stdout)
+        self.assertEqual(result.returncode, 130, result.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

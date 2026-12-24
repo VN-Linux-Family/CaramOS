@@ -1,0 +1,5 @@
+# Linux Mint's System Reports does not start at login. Per account on purpose: with an entry in /etc/xdg the switch in
+# Startup Applications could not turn it on again. Accounts are made from this folder.
+package-contains-file-in-etc-skel [etc/skel/.config/]
+package-contains-file-in-etc-skel [etc/skel/.config/autostart/]
+package-contains-file-in-etc-skel [etc/skel/.config/autostart/mintreport.desktop]

@@ -1,0 +1,61 @@
+# CaramOS 1.7, phase 2e: the rules that are true for the Cinnamon image alone. The comparison of the two Cinnamon ISOs joins this file
+# with golden-allow-2e.txt and leaves it out for the other edition: there each of these records is the same on both ISOs, or on
+# neither, so a difference is a fault. Format and numbers as in golden-allow-2e.txt.
+
+# 1. Packages: the rows of tools/build/expected-packages.tsv, and the marks "installed by name" that follow from them.
+packages:caramos-settings-cinnamon  # new: the settings of this edition
+packages:caramos-desktop-cinnamon  # new: the metapackage that brings the apps of this edition
+manual:caramos-desktop-cinnamon  # new, installed by name
+manual:caramos-settings-cinnamon  # new, installed by name
+
+# 2. What is each computer's own.
+files:/etc/cups/subscriptions.conf  # numbers and times that CUPS writes while it runs
+files:/etc/cups/subscriptions.conf.O  # numbers and times that CUPS writes while it runs
+
+# 4. What the packages and the new way of building write in another way.
+files:/usr/local/share/applications/mimeinfo.cache  # written by the installation into the folder of 2c's line 10, which is gone
+files:/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py  # the same file, Mint's own mode again
+files:/usr/share/cinnamon/cinnamon-settings/modules/__pycache__/cs_backgrounds.cpython-312.pyc  # compiled from it anew
+files:*:~/.config/cinnamon/spices  # made by Cinnamon with the account's umask, no longer copied from /etc/skel
+files:*:~/.config/cinnamon/spices/sound@cinnamon.org  # the folder of 2d's line 8, which is no longer copied from /etc/skel
+
+# 2d, line 1: the icons of the tray.
+files:/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js  # 2d 1: Mint's size of the old kind of tray icons again; nobody sees it, CaramOS Looks holds them at 16 px
+
+# 2d, line 2: the taskbar's number of windows and its options.
+files:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-override.json  # 2d 2: the number of windows on an icon, Mint's whole list of options
+files:/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/settings-schema.json  # 2d 2: the number of windows on an icon, Mint's whole list of options
+files:*:~/.config/cinnamon/spices/grouped-window-list@cinnamon.org/1.json  # 2d 2: each account's settings, written anew by Cinnamon for that list
+
+# 2d, line 3: the extension "Cinnamon Dynamic Wallpaper".
+files:/usr/share/cinnamon/extensions/cinnamon-dynamic-wallpaper@TobiZog  # 2d 3: gone from the list of extensions
+files:/usr/share/cinnamon/extensions/cinnamon-dynamic-wallpaper@TobiZog/*  # 2d 3: gone from the list of extensions
+
+# 2d, line 5: the session "Cinnamon (Software Rendering)".
+files:/etc/xdg/xdg-cinnamon2d/autostart/mintupdate.desktop  # 2d 5: not started in this session either
+files:/etc/xdg/xdg-cinnamon2d/autostart/org.gnome.Evolution-alarm-notify.desktop  # 2d 5: not started in this session either
+files:/etc/xdg/xdg-cinnamon2d/autostart/print-applet.desktop  # 2d 5: not started in this session either
+
+# 2d, line 6: Weather.
+files:/usr/share/cinnamon/applets/weather@mockturtl/3.8/AlertsWindow.py  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/3.8/LogSaver.py  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/3.8/weather-applet.js  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/arrow-icons/east-arrow-weather-symbolic.svg  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/arrow-icons/licence.txt  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/arrow-icons/north-arrow-weather-symbolic.svg  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/arrow-icons/north-east-arrow-weather-symbolic.svg  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/arrow-icons/north-west-arrow-weather-symbolic.svg  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/arrow-icons/south-arrow-weather-symbolic.svg  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/arrow-icons/south-east-arrow-weather-symbolic.svg  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/arrow-icons/south-west-arrow-weather-symbolic.svg  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/arrow-icons/west-arrow-weather-symbolic.svg  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/icons/custom-down-arrow-symbolic.svg  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/icons/custom-left-arrow-symbolic.svg  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/icons/custom-right-arrow-symbolic.svg  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/icons/custom-up-arrow-symbolic.svg  # 2d 6: the language of its windows, its arrows
+files:/usr/share/cinnamon/applets/weather@mockturtl/icons/licence.txt  # 2d 6: the language of its windows, its arrows
+
+# 2d, line 7: the picture beside the web search in the Start menu.
+files:/usr/share/cinnamon/applets/Cinnamenu@json/5.8/applet.js  # 2d 7: a magnifier beside the web search
+files:/usr/share/cinnamon/applets/Cinnamenu@json/icons  # 2d 7: the logos of the search engines
+files:/usr/share/cinnamon/applets/Cinnamenu@json/icons/*  # 2d 7: the logos of the search engines

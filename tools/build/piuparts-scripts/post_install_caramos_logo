@@ -1,0 +1,33 @@
+#!/bin/sh
+# piuparts runs this in its chroot after the install, with Mint's real mint-adjust.py (TC-DEF-08, plan-phase-2c.md
+# Task 4). caramos-branding's 20-caramos.overwrite gives the places of Mint's 15-mint-logos.overwrite CaramOS's logo,
+# and its trigger on /usr/share/icons gives it back after an icon theme update, which brings Mint's logo with it.
+#
+# The edition base has mint-meta-<edition> without recommends, and no package there has a place of Mint's file:
+# Yaru comes onto Mint 22.3 and CaramOS 1.x from the ISO's own package list, not from a dependency. So the check
+# makes a theme of its own with Mint's logo in one of those places, as an update of an icon theme would bring it, and
+# removes it again; Yaru's icon is checked as well where Yaru is installed.
+set -e
+ours=/usr/share/icons/hicolor/48x48/apps/start-here.png
+ring=/usr/share/icons/hicolor/scalable/apps/linuxmint-logo-ring-symbolic.svg
+mint=/usr/share/mint-artwork/logos/48.png
+yaru=/usr/share/icons/Yaru/48x48/places/start-here.png
+theme=/usr/share/icons/CaramOS-piuparts-check
+for file in "${ours}" "${ring}" "${mint}"; do
+  [ -f "${file}" ] || { echo "FAIL: ${file} is missing" >&2; exit 1; }
+done
+cmp -s "${ring}" /usr/share/icons/hicolor/scalable/apps/caramos-logo-symbolic.svg ||
+  { echo "FAIL: ${ring} is not CaramOS's logo after the install" >&2; exit 1; }
+if [ -f "${yaru}" ]; then
+  cmp -s "${yaru}" "${ours}" || { echo "FAIL: ${yaru} is not CaramOS's logo after the install" >&2; exit 1; }
+fi
+cmp -s "${mint}" "${ours}" && { echo "FAIL: Mint's logo is CaramOS's: this test shows nothing" >&2; exit 1; }
+# What an icon theme's update does: Mint's logo in a place of 15-mint-logos.overwrite, and the trigger it fires.
+trap 'rm -rf /usr/share/icons/CaramOS-piuparts-check' EXIT
+mkdir -p "${theme}/48x48/places"
+cp "${mint}" "${theme}/48x48/places/start-here.png"
+dpkg-trigger --by-package=mint-artwork /usr/share/icons
+dpkg --triggers-only -a
+cmp -s "${theme}/48x48/places/start-here.png" "${ours}" ||
+  { echo "FAIL: Mint's logo stayed in ${theme}/48x48/places/start-here.png after an icon theme update" >&2; exit 1; }
+echo "CaramOS's logo in Mint's ring logo and in an icon theme, also after an icon theme update."

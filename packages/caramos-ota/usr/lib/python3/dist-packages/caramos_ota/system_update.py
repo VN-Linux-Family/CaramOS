@@ -18,8 +18,10 @@ Phases
     the rest a part at a time. When the phase of this run has nothing to install, the other one is tried.
 
 The run
-    apt-get update; dpkg --configure -a when dpkg --audit reports a package half configured; the plan; apt-get install
-    of the plan (the only step behind systemd-inhibit: shutdown and sleep wait, nothing else does). apt-get install
+    apt-get update; dpkg --configure -a when dpkg --audit reports a package half configured; apt-get --fix-broken
+    install when dpkg --audit still reports one or apt-get check finds one broken, within the limits of the daily
+    check's own repair (_fix_broken); the plan; apt-get install of the plan (behind systemd-inhibit, as that repair:
+    shutdown and sleep wait, nothing else does). apt-get install
     marks the packages it is given as manually installed, and an upgrade must not change that: the auto marks that
     the packages had are put back afterwards (apt-mark auto), or autoremove would never again find what they pulled
     in. When the install ends with exit code 100 (a conflict in the set, a package that does not unpack), the list is
@@ -27,14 +29,23 @@ The run
 
 Once a week (CLEANUP_DAYS)
     apt-get autoremove -y and flatpak uninstall --unused: what Mint Update's launcher did. Not after a failed install.
+    No autoremove while a handover to the CaramOS packages has begun and not ended (auto_update.handover_begun): a cut
+    before apt unpacked the metapackage leaves the others marked as automatically installed with nothing that needs
+    them, and autoremove would take CaramOS away. The Flatpak part runs then, and the old kernels that autoremove names
+    go when nothing else goes with them (handover_download._remove_old_kernels), as new ones keep coming; the cleanup
+    counts as not done, so the next day's run looks again.
+    They are marked as manually installed again instead (auto_update.keep_handover_packages): the start can have found
+    apt busy, and an apt-get that ran then writes its own marks over those of the start.
 
 The kernel
     When the kernel group was installed, NOTICE_FILE gets one line, the release of the new kernel, for the session's
     notifier. Nothing here restarts the computer.
 
 Busy
-    APT or dpkg kept its lock longer than the lock timeout: exit code 75 (EXIT_RETRY), and the unit tries again 15
-    minutes later, as it does for automatic updates.
+    APT or dpkg kept its lock longer than the lock timeout, or somebody holds the CaramOS update lock (an update of
+    CaramOS, or the conversion of a Linux Mint computer, which installs packages in several steps): exit code 75
+    (EXIT_RETRY), and the unit tries again 15 minutes later, as it does for automatic updates. This run only asks for
+    that lock: it takes up to two hours, and the Update Center would be shut for as long.
 """
 
 from __future__ import annotations
@@ -50,18 +61,19 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from . import auto_update
+from . import auto_update, own_apps
 from .constants import EXIT_APT, EXIT_ERROR, EXIT_OK, STATE_DIR
 from .logging_utils import log_error, log_info, log_warn
 from .system_update_apt import (APT_GET, auto_installed, build_packages, candidate_kernel_release, command,
                                 restore_auto_command)
-from .system_update_plan import PHASE_REST, PHASE_SECURITY, Pkg, Plan, is_kernel_package, plan as make_plan
+from .system_update_plan import (PHASE_REST, PHASE_SECURITY, WOULD_REMOVE, Pkg, Plan, is_kernel_package, is_security,
+                                 plan as make_plan)
 
 STATE_FILE = STATE_DIR / "system-update.json"
 NOTICE_FILE = STATE_DIR / "reboot-required-notice"
 POWER_SUPPLY = Path("/sys/class/power_supply")
 
-# The unit's RestartForceExitStatus (as in auto_update): APT or dpkg was busy, try again a little later.
+# The unit's RestartForceExitStatus (as in auto_update): APT, dpkg or another CaramOS update was busy, try again later.
 EXIT_RETRY = 75
 APT_FAILED = 100   # apt-get's exit code for any error: a conflict, a broken package, a lock it could not take
 CLEANUP_DAYS = 7
@@ -75,6 +87,10 @@ LOCK_MESSAGES = ("Could not get lock", "Unable to acquire the dpkg frontend lock
 INHIBIT = ("systemd-inhibit", "--what=shutdown:sleep", "--who=CaramOS", "--why=Đang cài bản cập nhật hệ thống",
            "--mode=block")
 DPKG_CONFIGURE = ("dpkg", "--configure", "-a", "--force-confdef", "--force-confold")
+# apt's repair of what a killed dpkg left. New recommended packages do not come along: the handover to the CaramOS
+# packages leaves them out on purpose, and this may finish a handover that was cut.
+NO_RECOMMENDS = ("--no-install-recommends",)
+REPAIR_OPTIONS = (*NO_RECOMMENDS, *own_apps.KEEP_UNNEEDED, *own_apps.DO_NOT_WAIT)
 FLATPAK_UNUSED = ("flatpak", "uninstall", "--unused", "-y", "--noninteractive")
 
 # The run without anyone to answer (as auto_update's UNATTENDED_ENV, without its APT_CONFIG: APT_GET has the options),
@@ -280,11 +296,23 @@ def read_cache() -> Snapshot:
     return Snapshot(build_packages(cache), auto_installed(cache), candidate_kernel_release(cache))
 
 
-def _log_plan(phase: str, result: Plan) -> None:
+def _skipped_text(pkg: Pkg, reason: str) -> str:
+    """A skipped package for the log: "openssl [security] (would-remove: needs opensc from the CaramOS PPA)"."""
+
+    if reason == WOULD_REMOVE:
+        # Pkg.removes has the packages that would go, or one sentence in brackets (system_update_apt).
+        sentence = pkg.removes[0].startswith("(")
+        reason += ": " + (pkg.removes[0].strip("()") if sentence else "removes " + ", ".join(pkg.removes))
+    return f"{pkg.name}{' [security]' if is_security(pkg) else ''} ({reason})"
+
+
+def _log_plan(phase: str, result: Plan, packages: list[Pkg]) -> None:
     log_info(f"System update ({phase}): {len(result.install)} to install, {len(result.deferred)} for a later run, "
              f"{len(result.skipped)} skipped")
     if result.skipped:
-        log_info("System update skipped: " + ", ".join(f"{name} ({why})" for name, why in sorted(result.skipped.items())))
+        by_name = {pkg.name: pkg for pkg in packages}
+        log_info("System update skipped: " + ", ".join(_skipped_text(by_name[name], reason)
+                                                       for name, reason in sorted(result.skipped.items())))
 
 
 def choose(snapshot: Snapshot, last_phase: Any) -> tuple[str, Plan] | None:
@@ -296,7 +324,7 @@ def choose(snapshot: Snapshot, last_phase: Any) -> tuple[str, Plan] | None:
     running = os.uname().release
     for phase in (first, other):
         result = make_plan(snapshot.packages, phase=phase, running_kernel=running)
-        _log_plan(phase, result)
+        _log_plan(phase, result, snapshot.packages)
         if result.install:
             return phase, result
     return None
@@ -377,9 +405,14 @@ def write_reboot_notice(plan: Plan, installed: list[str], release: str | None, p
 # Before the plan and after it --------------------------------------------------------------------
 
 
+def _unfinished() -> bool:
+    """dpkg --audit names a package that is not completely installed."""
+
+    return bool(run_command(["dpkg", "--audit"])[1].strip())
+
+
 def prepare() -> int | None:
-    """apt-get update, and dpkg --configure -a when dpkg is left half configured: None when both are fine, else
-    the exit code of the run."""
+    """apt-get update, and what puts right a dpkg that was cut off: None when the run can go on, else its exit code."""
 
     code, output = _step([*APT_GET, "update"], "apt-get update")
     if code != 0:
@@ -388,14 +421,73 @@ def prepare() -> int | None:
         # keeps its old list, so the run goes on, as unattended-upgrades does.
         log_warn(f"System update: apt-get update reported errors (exit code {code}); going on with the lists there "
                  f"are: {_tail(output)}")
-    code, output = run_command(["dpkg", "--audit"])
-    if output.strip():
+    unconfigured = False
+    if _unfinished():
         log_warn("System update: dpkg is left half configured; running dpkg --configure -a first")
         code, output = _step(list(DPKG_CONFIGURE), "dpkg --configure -a")
         if code != 0:
-            log_error(f"System update: dpkg --configure -a failed (exit code {code}): {_tail(output)}")
-            return EXIT_ERROR
+            # Also when a package was unpacked and what it needs is still old or half installed: apt's repair is the way
+            # out of that.
+            log_warn(f"System update: dpkg --configure -a failed (exit code {code}): {_tail(output)}")
+            unconfigured = True
+    why = _fix_broken()
+    if why:
+        # Not a failure: another part of CaramOS gets the computer out of it. The plan waits too, since any apt-get
+        # install would bring the refused packages along, or be refused itself.
+        log_warn(f"System update waits: packages are left half installed, and this run may not repair them: {why}. "
+                 "The daily check repairs those of CaramOS, together with caramos-ota's next version if they need it")
+        return EXIT_OK
+    if unconfigured and _unfinished():
+        log_error("System update: dpkg cannot finish the packages that are left half configured; nothing is installed")
+        return EXIT_ERROR
     return None
+
+
+def _fix_broken() -> str:
+    """Repair what a dpkg killed in the middle of a package left (a power cut, a shutdown that waited too long): that
+    package half installed, others in two versions. Until --fix-broken has run, apt refuses every install, those of
+    CaramOS too. "" when there is nothing to repair or it was tried, else why this run may not do it.
+
+    dpkg --audit and apt-get check are both asked: the first is silent about two versions side by side, the second
+    about a half-installed package that apt has an archive for.
+
+    What apt would do is simulated first, and has to be within the limits of the daily check's repair (unfinished.py):
+    no package removed, caramos-ota left to its self-update, and no package of the CaramOS PPA above the version that
+    the installed caramos-ota lists. The PPA may have a release already whose turn has not come here, or that was
+    stopped. Such a computer is repaired by the daily check, which takes caramos-ota's next version and those packages
+    together, or by this run once caramos-ota has gone up."""
+
+    if not _unfinished() and _step([*APT_GET, "check"], "apt-get check")[0] == 0:
+        return ""
+    simulation = own_apps.simulate([], fix_broken=True, options=NO_RECOMMENDS)
+    if not simulation.ok:
+        log_warn(f"System update: apt cannot repair the packages that are left half installed: {simulation.words}")
+        return ""
+    if not simulation.installs and not simulation.removes:
+        return ""
+    why = _refusal(simulation)
+    if why:
+        return why
+    log_warn("System update: packages are left half installed; running apt-get --fix-broken install first: "
+             + ", ".join(f"{name} {version}" for name, version in sorted(simulation.installs.items())))
+    code, output = _step([*INHIBIT, *APT_GET, *REPAIR_OPTIONS, "--fix-broken", "install", "--no-remove", "-y"],
+                         "apt-get --fix-broken install")
+    if code != 0:
+        log_error(f"System update: apt-get --fix-broken install failed (exit code {code}): {_tail(output)}")
+    return ""
+
+
+def _refusal(simulation: own_apps.Simulation) -> str:
+    """own_apps.refusal of a repair; also the reason why it cannot be asked."""
+
+    try:
+        from .release_packages import load   # as in own_apps: a broken list stops this step only
+
+        # Without a list of the PPA apt has nothing from there, and Ubuntu's packages can be repaired.
+        candidates = own_apps.ppa_candidates(simulation.installs) if own_apps.ppa_package_names() else {}
+        return own_apps.refusal(simulation, set(), load(), own_apps.installed_engine(), candidates)
+    except Exception as error:  # noqa: BLE001 - what cannot be judged is not installed
+        return str(error) or type(error).__name__
 
 
 def cleanup_due(state: dict[str, Any]) -> bool:
@@ -406,18 +498,36 @@ def cleanup_due(state: dict[str, Any]) -> bool:
 def cleanup(state: dict[str, Any]) -> None:
     """The weekly cleanup; last_cleanup is set when autoremove worked, else the next run tries again."""
 
-    code, output = _step([*APT_GET, "autoremove", "-y"], "apt-get autoremove")
-    if code != 0:
-        log_warn(f"System update: apt-get autoremove failed (exit code {code}): {_tail(output)}")
-        return
-    log_info("System update: apt-get autoremove done")
+    begun = auto_update.handover_begun()
+    if begun:
+        log_info("System update: no apt-get autoremove while the handover to the CaramOS packages has not ended: it "
+                 "could remove them")
+        auto_update.keep_handover_packages()
+        # Only the old kernels that autoremove names, when nothing else goes with them: this update goes on installing
+        # new ones, and a handover that never ends would fill a small /boot.
+        try:
+            from . import handover_download
+
+            handover_download._remove_old_kernels(who="System update")
+        except SystemExit:
+            # A shutdown asked meanwhile, and apt-get is done (stopping.py). This update finishes first, as in run().
+            log_warn("System update: asked to stop; finishing first")
+        except Exception as error:  # noqa: BLE001 - the rest of the cleanup goes on
+            log_warn(f"System update: the old kernels cannot be removed ({error or type(error).__name__})")
+    else:
+        code, output = _step([*APT_GET, "autoremove", "-y"], "apt-get autoremove")
+        if code != 0:
+            log_warn(f"System update: apt-get autoremove failed (exit code {code}): {_tail(output)}")
+            return
+        log_info("System update: apt-get autoremove done")
     if shutil.which("flatpak"):
         code, output = run_command(list(FLATPAK_UNUSED))
         if code != 0:
             log_warn(f"System update: flatpak uninstall --unused failed (exit code {code}): {_tail(output)}")
         else:
             log_info("System update: unused Flatpak runtimes removed")
-    state["last_cleanup"] = _stamp()
+    if not begun:
+        state["last_cleanup"] = _stamp()
 
 
 # The run -----------------------------------------------------------------------------------------
@@ -437,7 +547,7 @@ def _update() -> int:
     state = load_state()
     stopped = prepare()
     if stopped is not None:
-        _finish(state, True)
+        _finish(state, stopped != EXIT_OK)
         return stopped
     snapshot = read_cache()
     failed = False
@@ -471,6 +581,9 @@ def run() -> int:
         log_info(f"System update skipped: {why}")
         print(f"System update skipped: {why}")
         return EXIT_OK
+    if auto_update.ota_busy():
+        log_info("System update waits: another program holds the CaramOS update lock; trying again in 15 minutes")
+        return EXIT_RETRY
     # Shutting down now (systemctl sends SIGTERM to this process only, KillMode=mixed): the install finishes first,
     # within the unit's TimeoutStopSec, as an interrupted dpkg would break later updates.
     previous = signal.signal(signal.SIGTERM, lambda *_args: log_warn("System update: asked to stop; finishing first"))

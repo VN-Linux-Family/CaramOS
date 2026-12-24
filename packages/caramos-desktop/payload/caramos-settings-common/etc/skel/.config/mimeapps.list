@@ -1,0 +1,19 @@
+[Default Applications]
+text/html=firefox.desktop
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+x-scheme-handler/about=firefox.desktop
+x-scheme-handler/unknown=firefox.desktop
+
+application/pdf=xreader.desktop
+image/jpeg=xviewer.desktop
+image/png=xviewer.desktop
+image/gif=xviewer.desktop
+image/svg+xml=xviewer.desktop
+
+video/mp4=io.github.celluloid_player.Celluloid.desktop
+video/x-matroska=io.github.celluloid_player.Celluloid.desktop
+video/webm=io.github.celluloid_player.Celluloid.desktop
+audio/mpeg=io.github.celluloid_player.Celluloid.desktop
+
+text/plain=org.x.editor.desktop

@@ -29,6 +29,8 @@ NOBODY_LOGGED_IN = "nobody-logged-in"
 UNATTENDED_VALUES = (ANYTIME, NOBODY_LOGGED_IN)
 # A Debian package name, as in "if_installed".
 PACKAGE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]+$")
+# A package of CaramOS's own, as in "superseded_by_package".
+CARAMOS_PACKAGE_RE = re.compile(r"^caramos-[a-z0-9][a-z0-9+.-]*$")
 
 
 class MigrationRegistryError(RuntimeError):
@@ -67,6 +69,10 @@ class MigrationDescriptor:
     # máy's Veyon. Elsewhere the Update Center does not list it and it is no update by itself; the runner still runs
     # it, and its code finds nothing to do. Empty: every computer.
     if_installed: tuple[str, ...] = ()
+    # The caramos-desktop package that carries the same change, from "superseded_by_package": the migration does not run
+    # on a computer that runs on packages (desktop.superseded_here). Empty: it runs on every computer (null in the
+    # manifest, or an older migration without the field).
+    superseded_by: str = ""
 
     @property
     def legacy(self) -> bool:
@@ -254,6 +260,13 @@ def _descriptor(directory: Path) -> MigrationDescriptor:
     if not (isinstance(if_installed, list)
             and all(isinstance(item, str) and PACKAGE_NAME_RE.fullmatch(item) for item in if_installed)):
         raise MigrationRegistryError(f"if_installed in {manifest_path} must be a list of package names")
+    if schema == 1 and "superseded_by_package" in raw:
+        raise MigrationRegistryError(f"superseded_by_package in {manifest_path} is for timestamp migrations only")
+    superseded_by = raw.get("superseded_by_package")
+    if superseded_by is not None and not (
+            isinstance(superseded_by, str) and CARAMOS_PACKAGE_RE.fullmatch(superseded_by)):
+        raise MigrationRegistryError(
+            f"superseded_by_package in {manifest_path} must be the name of a caramos- package, or null")
     return MigrationDescriptor(
         migration_id=migration_id,
         release=release,
@@ -278,6 +291,7 @@ def _descriptor(directory: Path) -> MigrationDescriptor:
         desktops=tuple(desktops),
         unattended=unattended,
         if_installed=tuple(if_installed),
+        superseded_by=superseded_by or "",
     )
 
 

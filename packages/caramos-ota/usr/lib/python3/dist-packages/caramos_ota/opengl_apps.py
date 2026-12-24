@@ -9,7 +9,7 @@ The GTK 4 programs CaramOS installs show no OpenGL content (Celluloid and Hypnot
 which do not read GSK_RENDERER). The ones below come from Flathub (the App Center's Flathub search): a system
 override of Flatpak takes GSK_RENDERER away from them, so GTK picks its renderer as on any other computer. Flatpak reads
 it at each start, also for programs installed later. An override the administrator made for GSK_RENDERER stays.
-Run as root by caramos-ota's postinst: `python3 -I -m caramos_ota.opengl_apps`.
+Run as root by caramos-ota's postinst: `python3 -IB -m caramos_ota.opengl_apps`.
 """
 
 from __future__ import annotations

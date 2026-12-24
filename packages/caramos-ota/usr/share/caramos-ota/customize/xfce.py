@@ -11,7 +11,7 @@ The engine composes a look the same way on both desktops; this file writes it fo
   title font, the shadow; xfce4-desktop: the wallpaper of every monitor and workspace; Whisker (plugin 1 of the
   panel): the Start button's logo and the menu's view; Nemo, as on Cinnamon.
 - CaramOS's own look uses no layer: the theme of CaramOS's style (light or dark, as Control Center's dark mode
-  sets it) and the account's settings back to CaramOS's defaults (/etc/xdg/caramos-xfce), except the wallpaper,
+  sets it) and the account's settings back to CaramOS's defaults (CARAMOS_XDG), except the wallpaper,
   which goes back to the one from before the first look.
 
 Every value goes through xfconf-query, so the running desktop takes it at once, as Xfce's own settings do.
@@ -463,7 +463,7 @@ def save_orig():
     # Nemo's menu bar and side pane (apply.NEMO_LOOK): no look on Xfce changed them before this key came.
     import apply as cinnamon
     orig.setdefault("nemo-look", {f"{s} {k}": gget(s, k) for s, k, _v in cinnamon.NEMO_LOOK})
-    orig.setdefault("pins", (read_rc(DOCKLIKE) or read_rc(DOCKLIKE_DEFAULTS)).get("pinned"))
+    orig.setdefault("pins", (read_rc(DOCKLIKE) or docklike_defaults()).get("pinned"))
     ORIG.parent.mkdir(parents=True, exist_ok=True)
     ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1), encoding="utf-8")
     return orig
@@ -970,7 +970,6 @@ def caramos_look(own, dark):
 
 PANEL = "xfce4-panel"
 DOCKLIKE = HOME / ".config/xfce4/panel/docklike-2.rc"
-DOCKLIKE_DEFAULTS = pathlib.Path("/etc/xdg/caramos-xfce/xfce4/panel/docklike.rc")
 DOCKLIKE_KEYS = ("iconSize", "forceIconSize", "indicatorStyle", "inactiveIndicatorStyle", "indicatorOrientation",
                  "indicatorColorFromTheme", "indicatorColor", "inactiveColor")
 # docklike's indicatorStyle: 0 Bars (the button's width), 1 Dots, 2 Rectangles (a short bar), 3 Ciliora, 4 Circles, 5 None.
@@ -1203,7 +1202,10 @@ def write_start_spin(spin, start):
 def write_launcher(options, start):
     """The launcher's options (engine.launcher_options) on the Start plugin, while it is caramos-launcher with
     launcher-1: the plugin follows them while it runs. The others back to its defaults (unset)."""
+    import apply as cinnamon
     import engine
+    if start == LAUNCHER:
+        cinnamon.sleep_icon()
     on = start == LAUNCHER and "launcher-1" in engine.plugin_features()
     on2 = start == LAUNCHER and "launcher-2" in engine.plugin_features()
     pad = start == LAUNCHER and "launchpad-1" in engine.plugin_features()
@@ -1399,19 +1401,44 @@ def keep_middle_above(count=None, wait=ABOVE_WAIT):
     return 0
 
 
-CARAMOS_XDG = "/etc/xdg/caramos-xfce"  # CaramOS's Xfce defaults: the panels, the menu's favourites, the dock's pins
+# CaramOS's Xfce defaults: the panels, the menu's favourites, the dock's pins. CaramOS 1.x has them in the first folder,
+# the package caramos-settings-xfce (1.7.0) in the second. The first one goes first where it exists, file by file, as in
+# the session (/etc/X11/Xsession.d/62caramos-xfce-defaults): beside the package it holds what the administrator changed.
+CARAMOS_XDG = ("/etc/xdg/caramos-xfce", "/usr/share/caramos/xfce")
+
+
+def parts_here():
+    """Whether CaramOS's own Xfce is on this computer: its default bars, which every CaramOS Xfce has (1.x in /etc/xdg,
+    the package caramos-settings-xfce since 1.7.0). They give the plugins the numbers a look names them by
+    (CARAMOS_PANELS). In an Xfce installed beside CaramOS Cinnamon those numbers are other plugins of Linux Mint's bar,
+    or none: a look there took the Start button, the tray and the clock away (24/12). engine.xfce_beside()."""
+    return any(channel_file(folder, PANEL).is_file() for folder in CARAMOS_XDG)
 
 
 def panel_env(environ=None):
     """The environment xfce4-panel starts in: ours, with CaramOS's Xfce defaults first in XDG_CONFIG_DIRS when they
     are missing from it (engine.py run from a terminal, over ssh, by a service). Without them the Start menu reads
     Xfce's own favourites, which CaramOS hides, drops every one it cannot show and saves the empty list for good:
-    Favourites stays empty after every later login."""
+    Favourites stays empty after every later login. A session from before the package came has the first folder only:
+    the second goes right after it."""
     env = dict(os.environ if environ is None else environ)
-    dirs = [d for d in env.get("XDG_CONFIG_DIRS", "/etc/xdg").split(":") if d]
-    if CARAMOS_XDG not in dirs and os.path.isdir(CARAMOS_XDG):
-        env["XDG_CONFIG_DIRS"] = ":".join([CARAMOS_XDG] + dirs)
+    dirs = [d for d in (env.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]
+    at, missing = 0, False
+    for folder in CARAMOS_XDG:
+        if folder in dirs:
+            at = dirs.index(folder) + 1
+        elif os.path.isdir(folder):
+            dirs.insert(at, folder)
+            at, missing = at + 1, True
+    if missing:
+        env["XDG_CONFIG_DIRS"] = ":".join(dirs)
     return env
+
+
+def docklike_defaults():
+    """CaramOS's docklike.rc, as a new account's dock finds it: the first folder that has the file."""
+    files = (pathlib.Path(folder, "xfce4/panel/docklike.rc") for folder in CARAMOS_XDG)
+    return next((read_rc(f) for f in files if f.is_file()), {})
 
 
 def read_rc(path):
@@ -1435,9 +1462,9 @@ def write_rc(path, values):
 def docklike_values(dock):
     """The account's docklike settings with the look's on top (dock: {"icon", "indicator", "pins", "vertical", "top"}), or
     CaramOS's own (dock None) with the account's pins kept."""
-    mine = read_rc(DOCKLIKE) or read_rc(DOCKLIKE_DEFAULTS)
+    mine = read_rc(DOCKLIKE) or docklike_defaults()
     if dock is None:
-        ours = read_rc(DOCKLIKE_DEFAULTS)
+        ours = docklike_defaults()
         new = {k: v for k, v in mine.items() if k not in DOCKLIKE_KEYS}
         new.update({k: v for k, v in ours.items() if k in DOCKLIKE_KEYS})
         return new
@@ -1510,11 +1537,67 @@ def screen_width():
     return int(pick) if pick else None
 
 
+# The picture of a bar's strip (engine.xfce_strips, wallimg.strip): full<the screen's width when it was made>-<name>.
+STRIP_PICTURE = re.compile(r"full(?P<width>[0-9]+)-strip-[^/]+\.png")
+
+
+def strips_to_screen(values=None):
+    """A bar's strip is a picture as wide as the screen was when the look was put on (engine.xfce_strip_panels). When
+    the screen has another width now (screen_width(), as the engine asks it), the picture is made again at that
+    width and the bar gets it; the panel shows it at once. values: xml_channel("xfce4-panel") instead of asking
+    xfconfd. xrandr is asked only when a bar has such a picture. -> the numbers of the bars that got a new one."""
+    read = values.get if values is not None else (lambda prop: get(PANEL, prop))
+    found = {}
+    for n in read("/panels") or []:
+        at = f"/panels/panel-{n}"
+        image = read(f"{at}/background-image") if str(n).isdigit() else None
+        if str(read(f"{at}/background-style")) == "2" and image:
+            m = STRIP_PICTURE.fullmatch(pathlib.Path(image).name)
+            if m:
+                found[int(n)] = (image, int(m["width"]))
+    width = screen_width() if found else None
+    changed = []
+    for n, (image, made) in found.items() if width else ():
+        if made == width:
+            continue
+        import wallimg
+        new = wallimg.restretch(image, width)
+        if new:
+            try:
+                put(PANEL, f"/panels/panel-{n}/background-image", "string", str(new))
+            except OSError:
+                continue
+            changed.append(n)
+    return changed
+
+
 def live():
     """False while a look is set before the desktop starts (apply.LIVE, engine.first_login): xfce4-panel is not up
     yet and reads its settings when the session starts it."""
     import apply as cinnamon
     return cinnamon.LIVE
+
+
+def panel_settings(p):
+    """[(setting, xfconf type, value)] of a look's panel (engine.xfce_layout()), but for the plugins it holds."""
+    out = [("position", "string", f"p={p['position']};x=0;y=0"),
+           ("length", "uint", p["length"]),
+           ("length-adjust", "bool", p["length"] != 100),
+           ("position-locked", "bool", True),
+           ("mode", "uint", 1 if p["vertical"] else 0),
+           ("size", "uint", p["size"]),
+           ("icon-size", "uint", p["icon"]),
+           ("autohide-behavior", "uint", p["autohide"])]
+    if p.get("struts") is False:  # over another bar (the clock in the middle): it takes no room of its own
+        out.append(("disable-struts", "bool", True))
+    if p["background"] == "theme":  # the look's CSS paints the panel window
+        out.append(("background-style", "uint", 0))
+    elif isinstance(p["background"], dict):  # a picture: a bar's strip (engine.xfce_strips)
+        out += [("background-image", "string", p["background"]["image"]), ("background-style", "uint", 2)]
+    else:
+        out += [("background-style", "uint", 1),
+                ("background-rgba", "double", [round(float(v), 4) for v in p["background"]])]
+    return out
 
 
 def write_panels(panels, dock, start=None):
@@ -1539,26 +1622,10 @@ def write_panels(panels, dock, start=None):
             if restart:
                 reset(PANEL, f"/panels/panel-{n}", recursive=True)
             at = f"/panels/panel-{n}"
-            put(PANEL, f"{at}/position", "string", f"p={p['position']};x=0;y=0")
-            put(PANEL, f"{at}/length", "uint", p["length"])
-            put(PANEL, f"{at}/length-adjust", "bool", p["length"] != 100)
-            put(PANEL, f"{at}/position-locked", "bool", True)
-            put(PANEL, f"{at}/mode", "uint", 1 if p["vertical"] else 0)
-            put(PANEL, f"{at}/size", "uint", p["size"])
-            put(PANEL, f"{at}/icon-size", "uint", p["icon"])
-            put(PANEL, f"{at}/autohide-behavior", "uint", p["autohide"])
-            if p.get("struts") is False:  # over another bar (the clock in the middle): it takes no room of its own
-                put(PANEL, f"{at}/disable-struts", "bool", True)
+            for key, typ, value in panel_settings(p):
+                put(PANEL, f"{at}/{key}", typ, value)
             if n in speeds:
                 put(PANEL, f"{at}/popdown-speed", "uint", int(speeds[n]))
-            if p["background"] == "theme":  # the look's CSS paints the panel window
-                put(PANEL, f"{at}/background-style", "uint", 0)
-            elif isinstance(p["background"], dict):  # a picture: a bar's strip (engine.xfce_strips)
-                put(PANEL, f"{at}/background-image", "string", p["background"]["image"])
-                put(PANEL, f"{at}/background-style", "uint", 2)
-            else:
-                put(PANEL, f"{at}/background-style", "uint", 1)
-                put(PANEL, f"{at}/background-rgba", "double", [round(float(v), 4) for v in p["background"]])
             put(PANEL, f"{at}/plugin-ids", "int", p["plugins"])
             if TRAY in p["plugins"]:
                 # Owner (17/12): the tray's icons were 20 px (CaramOS Xfce's own), Cinnamon's 16 on the same bar
@@ -1739,13 +1806,18 @@ def compositing():
     return xml_channel("xfwm4").get("/general/use_compositing", "true") != "false"
 
 
-def xml_channel(channel):
-    """{property: value} of a channel as xfconfd reads it when a session starts: the account's file over the
-    system's (XDG_CONFIG_DIRS), each property on its own; arrays as lists of strings. Asks nothing of xfconfd: quick,
-    for the login step (design 7.16: 50 ms when there is nothing to do)."""
+def config_home():
+    return pathlib.Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+
+
+def channel_file(folder, channel):
+    return pathlib.Path(folder) / "xfce4/xfconf/xfce-perchannel-xml" / f"{channel}.xml"
+
+
+def xml_values(folder, channel):
+    """{property: value} of one file of a channel, in a folder of XDG_CONFIG_DIRS; arrays as lists of strings. What
+    xfconfd writes as type="empty" has no value of its own. OSError or ParseError when it cannot be read."""
     import xml.etree.ElementTree as ET
-    home = os.environ.get("XDG_CONFIG_HOME") or str(HOME / ".config")
-    dirs = [home] + [d for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]
     out = {}
 
     def walk(node, path):
@@ -1756,21 +1828,230 @@ def xml_channel(channel):
             elif prop.get("type") != "empty" and prop.get("value") is not None:
                 out[p] = prop.get("value")
             walk(prop, p)
-    for d in reversed(dirs):  # the account's file last: its properties win
-        try:
-            root = ET.parse(pathlib.Path(d) / "xfce4/xfconf/xfce-perchannel-xml" / f"{channel}.xml").getroot()
-        except (OSError, ET.ParseError):
-            continue
-        walk(root, "")
+    walk(ET.parse(pathlib.Path(folder) / "xfce4/xfconf/xfce-perchannel-xml" / f"{channel}.xml").getroot(), "")
     return out
 
 
+def xml_defaults(channel):
+    """{property: value} of the system's files of a channel (XDG_CONFIG_DIRS), the first folder's before the next's."""
+    out = {}
+    for d in reversed([d for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]):
+        try:
+            out.update(xml_values(d, channel))
+        except (OSError, SyntaxError):  # ElementTree.ParseError is a SyntaxError
+            continue
+    return out
+
+
+def xml_channel(channel):
+    """{property: value} of a channel as xfconfd reads it when a session starts: the account's file over the
+    system's (XDG_CONFIG_DIRS), each property on its own; arrays as lists of strings. Asks nothing of xfconfd: quick,
+    for the login step (design 7.16: 50 ms when there is nothing to do)."""
+    out = xml_defaults(channel)
+    try:
+        out.update(xml_values(config_home(), channel))
+    except (OSError, SyntaxError):
+        pass
+    return out
+
+
+# A purge of CaramOS's Xfce settings (caramos-settings-xfce, debian/caramos-settings-xfce.d/50-accounts.postrm of
+# caramos-desktop) moves an account's panel file that needs CaramOS's files to <file>.caramos-removed: Xfce then starts
+# from Linux Mint's bars, and xfce4-panel writes a file of its own at the first login. When the packages come back, the
+# files get their names back before the next desktop starts (put_back_set_aside), unless somebody changed Mint's bars.
+# Where that did not happen, the bars are CaramOS's defaults, and the session's start builds the look's (bars_broken).
+SET_ASIDE = "set aside when CaramOS was removed"
+MINT_XDG = "/usr/share/mint-artwork/xfce"  # what /etc/xdg/xdg-xfce leads to
+APPS = pathlib.Path("/usr/share/applications")
+# What Mint's plugins write by themselves: the icons the tray saw, the players, the programs opened last (Whisker).
+PLUGIN_NOTES = re.compile(r"/plugins/plugin-\d+/(?:known-items|known-legacy-items|known-players|recent)")
+LAUNCHER_ITEMS = re.compile(r"/plugins/plugin-(\d+)/items")
+FAVOURITES = re.compile(r"/plugins/plugin-(\d+)/favorites")
+
+
+def set_aside_at_removal():
+    """Whether the account's panel file was set aside after the look in use was put on (its active.json): the rename
+    changes the file's ctime, a look writes active.json again. Not while CaramOS's Xfce settings are away: who took
+    only them off the computer keeps Mint's bars."""
+    if not channel_file(CARAMOS_XDG[1], PANEL).is_file():
+        return False
+    try:
+        aside = [p.lstat().st_ctime for p in (config_home() / "xfce4/xfconf/xfce-perchannel-xml").glob(
+            f"{PANEL}.xml.caramos-removed*")]
+        active = (config_home() / "caramos/look/active.json").stat().st_mtime
+    except OSError:
+        return False
+    return bool(aside) and max(aside) >= active
+
+
+def put_back_set_aside():
+    """Before the desktop starts (engine.refresh, as the packages come back with a caramos-ota): the files that the purge
+    set aside are in use again, so the session opens in the look as it was. -> whether it was so."""
+    if not set_aside_at_removal():
+        return False
+    # An xfconfd of the session before may still be there: any program that outlives a logout keeps the account's
+    # systemd --user. It would hand Mint's settings of then to this session; what it still has to write it writes now.
+    uid, tries = str(os.getuid()), 50
+    subprocess.run(["pkill", "-u", uid, "-x", "xfconfd"], capture_output=True)
+    while tries and subprocess.run(["pgrep", "-u", uid, "-x", "xfconfd"], capture_output=True).returncode == 0:
+        time.sleep(0.1)
+        tries -= 1
+    if not bars_untouched():
+        return False
+
+    def aside(file):
+        return max(file.parent.glob(f"{file.name}.caramos-removed*"), key=lambda p: p.lstat().st_ctime, default=None)
+
+    panel, settings = channel_file(config_home(), PANEL), channel_file(config_home(), "xsettings")
+    then = aside(settings)
+    if then and not settings.exists():
+        then.replace(settings)
+    elif then:
+        text = theme_names_back(settings.read_text(encoding="utf-8"), then.read_text(encoding="utf-8"))
+        new = settings.with_name(f"{settings.name}.caramos-new")
+        new.write_text(text, encoding="utf-8")
+        new.replace(settings)
+    for css in (config_home() / "gtk-3.0/gtk.css", config_home() / "gtk-4.0/gtk.css"):
+        if aside(css) and not os.path.lexists(css):
+            aside(css).replace(css)
+    aside(panel).replace(panel)  # the last one: it is what says that there is something to put back
+    os.utime(config_home() / "caramos/look/active.json")  # a second copy, from the logout before, is not asked for later
+    return True
+
+
+def theme_names_back(now, then):
+    """The account's xsettings.xml as it is now, with the names of the look's theme, icons and pointer, which the purge
+    took out of it, from the file set aside; not those that somebody has picked since. Line by line, as xfconfd writes
+    it and the next purge reads it."""
+    for parent, name in (("Net", "IconThemeName"), ("Net", "ThemeName"), ("Gtk", "CursorThemeName")):
+        line = re.search(rf'^ *<property name="{name}" type="string" value="[^"]*"/>\n', then, re.MULTILINE)
+        if line is None or f'<property name="{name}" type="string"' in now:
+            continue
+        now = re.sub(rf'^ *<property name="{name}" type="empty"/>\n', "", now, flags=re.MULTILINE)
+        now = re.sub(rf'^  <property name="{parent}" type="empty">\n', lambda m: m[0] + line[0], now, count=1,
+                     flags=re.MULTILINE)
+        now = re.sub(rf'^  <property name="{parent}" type="empty"/>\n',
+                     lambda m: m[0].replace("/>", ">") + line[0] + "  </property>\n", now, count=1, flags=re.MULTILINE)
+    return now
+
+
+def only_missing(now, default, there):
+    """Whether a list is the default one but for things that are not installed (there(thing)): xfce4-panel leaves
+    those out by itself."""
+    return now is not None and now == [d for d in default if d in now] and not any(there(d) for d in default if d not in now)
+
+
+def launcher_sources(plugin, items):
+    """The programs behind a launcher's items: xfce4-panel makes a numbered copy of each entry and notes its source."""
+    out = []
+    for item in items:
+        try:
+            text = (config_home() / "xfce4/panel" / f"launcher-{plugin}" /
+                    pathlib.PurePath(item).name).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None
+        m = re.search(r"^X-XFCE-Source=file://(.+)$", text, re.MULTILINE)
+        out.append(pathlib.PurePath(m.group(1)).name if m else None)
+    return out
+
+
+def written_by_the_panel(prop, value, defaults):
+    """Whether a value of the account's panel file is what xfce4-panel writes by itself over these defaults: the same
+    value, or a list without what is not installed; a launcher's items are then copies of the default's programs."""
+    default = defaults.get(prop)
+    if value == default:
+        return True
+    if not isinstance(value, list) or not isinstance(default, list):
+        return False
+    launcher = LAUNCHER_ITEMS.fullmatch(prop)
+    if launcher:
+        # A path of its own (CaramOS's Feedback & Help) or the name of an entry in APPS.
+        programs = {pathlib.PurePath(d).name: APPS / d for d in default}
+        return only_missing(launcher_sources(launcher.group(1), value), list(programs), lambda d: programs[d].is_file())
+    return prop.endswith("/plugin-ids") and only_missing(
+        value, default, lambda i: (PLUGINS / f"{defaults.get(f'/plugins/plugin-{i}')}.desktop").is_file())
+
+
+def program_shown(entry):
+    """Whether the menus show a program: its first entry in XDG's folders counts, and CaramOS hides some of Mint's
+    programs with an entry of its own in an earlier folder."""
+    data = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    for folder in (HOME / ".local/share", *(pathlib.Path(d) for d in data.split(":") if d)):
+        try:
+            text = (folder / "applications" / entry).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        return not re.search(r"^(?:NoDisplay|Hidden)\s*=\s*true\s*$", text, re.MULTILINE | re.IGNORECASE)
+    return False
+
+
+def favourites_of_mint(prop, value):
+    """Whether these are the favourites of Mint's menu but for programs it cannot show: when Whisker opens, it writes
+    the list without those by itself. CaramOS's image has no Thunderbird and no Rhythmbox, so the first click on Mint's
+    Start button does it."""
+    m = FAVOURITES.fullmatch(prop)
+    if not m or not isinstance(value, list):
+        return False
+    try:
+        rc = (pathlib.Path(MINT_XDG) / f"xfce4/panel/whiskermenu-{m.group(1)}.rc").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    line = re.search(r"^favorites=(.*)$", rc, re.MULTILINE)
+    return bool(line) and only_missing(value, line.group(1).split(","), program_shown)
+
+
+def bars_untouched():
+    """Whether nobody changed the account's bars: no panel file, or one with nothing but what xfce4-panel wrote by
+    itself, on Linux Mint's bars or since then on CaramOS's. False when it cannot tell: a person's bars are never
+    written over."""
+    file = config_home() / "xfce4/xfconf/xfce-perchannel-xml" / f"{PANEL}.xml"
+    if not os.path.lexists(file):
+        return True
+    if file.is_symlink():
+        return False
+    try:
+        own, mint = xml_values(config_home(), PANEL), xml_values(MINT_XDG, PANEL)
+    except (OSError, SyntaxError):
+        return False
+    ours = xml_defaults(PANEL)
+    return all(PLUGIN_NOTES.fullmatch(prop) or favourites_of_mint(prop, value) or
+               written_by_the_panel(prop, value, mint) or written_by_the_panel(prop, value, ours)
+               for prop, value in own.items())
+
+
+def drop_favourites():
+    """The favourites that Whisker wrote on Mint's bars go before the look comes back (bars_untouched()): the look's
+    Start menu has CaramOS's again."""
+    try:
+        own = xml_values(config_home(), PANEL)
+    except (OSError, SyntaxError):
+        return
+    for prop in own:
+        if FAVOURITES.fullmatch(prop):
+            reset(PANEL, prop)
+
+
+def picked_since_removal():
+    """The parts (engine.HAND) that may be the person's own choice since the bars were set aside. The removal took the
+    names of the look's icons and pointer out of the account's settings, so one that is there again was picked; it left
+    the wallpaper, so another one than the look's was picked too."""
+    try:
+        own = xml_values(config_home(), "xsettings")
+    except (OSError, SyntaxError):
+        own = {}
+    return ("wallpaper", *(part for part, prop in (("icons", "/Net/IconThemeName"), ("cursor", "/Gtk/CursorThemeName"))
+                           if own.get(prop)))
+
+
 def bars_broken(values=None):
-    """Why the bars are broken, or None: no bar, no Start, no dock or window list, or a plugin that is not installed.
-    Anything else is the person's own change. values: xml_channel("xfce4-panel") instead of asking xfconfd.
-    -> (reason, the bars as they are, for put_bars_back())."""
+    """Why the bars are broken, or None: no bar, no Start, no dock or window list, or a plugin that is not installed,
+    or the bars set aside when CaramOS was removed (SET_ASIDE) and nobody changed Mint's since. Anything else is the
+    person's own change. values: xml_channel("xfce4-panel") instead of asking xfconfd. -> (reason, the bars as they
+    are, for put_bars_back())."""
     now = panels_now(values.get if values is not None else None)
     before = {"panels": {str(n): ids for n, ids in now.items()}}
+    if set_aside_at_removal() and bars_untouched():
+        return SET_ASIDE, before
     if not any(now.values()):
         return "no bar", before
     types = plugin_types(values)
@@ -1782,6 +2063,56 @@ def bars_broken(values=None):
     if not TASKS & set(held) and not NO_TASKS.exists():
         return "no dock", before
     return None, before
+
+
+# CaramOS 1.6.0 and 1.6.0.1 laid a look's bars out in an Xfce beside CaramOS Cinnamon too (parts_here()). The next login
+# gives such an account Xfce's own bars back, once (engine.mend_beside), when they are just what a look of the account's
+# wrote (left_by_look): a person's own change to them is never written over.
+STRUTS = ("enable-struts", "disable-struts")  # the panel turns the look's one into the other
+
+
+def left_by_look(panels, values):
+    """Whether the account's bars are exactly the look's panels (before a strip's picture, engine.xfce_strip_panels) as
+    xfce4-panel left them: without the plugins it does not find, and nothing more. values: xml_channel(PANEL)."""
+    if values.get("/panels") != [str(n) for n in range(1, len(panels) + 1)]:
+        return False
+    types, defaults, seen = plugin_types(values), xml_defaults(PANEL), {"/panels", "/panels/dark-mode"}
+    for n, p in enumerate(panels, start=1):
+        at = f"/panels/panel-{n}"
+        there = [str(i) for i in p["plugins"] if (PLUGINS / f"{types.get(i)}.desktop").is_file()]
+        if values.get(f"{at}/plugin-ids", []) != there:
+            return False
+        want = {key: value for key, _, value in panel_settings(p) if key not in STRUTS}
+        if p["length"] == 100 and STRIP_PICTURE.fullmatch(pathlib.PurePath(
+                str(values.get(f"{at}/background-image"))).name):  # only a look makes a picture of that name
+            want = {key: value for key, value in want.items() if not key.startswith("background-")}
+            want.update({"background-image": values[f"{at}/background-image"], "background-style": 2})
+        if any(not same_value(values.get(f"{at}/{key}"), value) for key, value in want.items()):
+            return False
+        seen.update(f"{at}/{key}" for key in (*want, *STRUTS, "plugin-ids", "popdown-speed"))
+    return all(prop in seen or value == defaults.get(prop) for prop, value in values.items()
+               if prop.startswith("/panels"))
+
+
+def same_value(now, value):
+    """Whether a value read from xfconf's files is this one."""
+    if isinstance(value, list):
+        return isinstance(now, list) and [float(v) for v in now] == value
+    return now == fmt(value)
+
+
+def bars_of_xfce():
+    """Xfce's own bars again, before xfce4-panel starts: the system's defaults, or its default.xml where there are none
+    (it asks for the version of the settings, configver). What else a look wrote into the plugins goes too."""
+    reset(PANEL, "/panels", recursive=True)
+    reset(PANEL, "/configver")
+    for i in own_plugins():
+        reset(PANEL, f"/plugins/plugin-{i}", recursive=True)
+    reset(PANEL, f"/plugins/plugin-{TRAY}/icon-size")
+    reset(PANEL, f"{WHISKER}/button-icon")
+    if not whisker_back():
+        reset(PANEL, f"{WHISKER}/view-mode")
+    menu_order(False)
 
 
 def put_bars_back(before):

@@ -9,6 +9,7 @@ usr/lib/python3/dist-packages/caramos_ota usr/lib/python3/dist-packages/
 usr/lib/python3/dist-packages/caramos_ota_audit usr/lib/python3/dist-packages/
 usr/lib/python3/dist-packages/caramos_ota_notifier usr/lib/python3/dist-packages/
 usr/lib/python3/dist-packages/caramos_ota_update usr/lib/python3/dist-packages/
+usr/lib/caramos-ota/caramos-package-helper usr/lib/caramos-ota/
 usr/share/caramos-ota/slideshow usr/share/caramos-ota/
 usr/share/caramos-ota/driver-check usr/share/caramos-ota/
 usr/share/caramos-ota/applets usr/share/caramos-ota/
@@ -117,6 +118,7 @@ usr/lib/systemd/user/caramos-ota-notices.service usr/lib/systemd/user/
 usr/lib/systemd/user/caramos-ota-notices.timer usr/lib/systemd/user/
 usr/share/caramos-ota/auto-update usr/share/caramos-ota/
 usr/share/caramos-ota/check usr/share/caramos-ota/
+usr/share/caramos-ota/source usr/share/caramos-ota/
 etc/xdg/autostart/caramos-ota-notifier.desktop etc/xdg/autostart/
 etc/xdg/autostart/caramos-driver-check.desktop etc/xdg/autostart/
 etc/xdg/autostart/caramos-xfce-trusted-launchers.desktop etc/xdg/autostart/

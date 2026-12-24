@@ -234,6 +234,17 @@ có mục này cho chuột phải vào ứng dụng (hay phím Menu) để "Bỏ
 dùng nằm ở `~/.config/caramos/menu-pins`, mỗi dòng một mã, dùng chung với bản Cinnamon. Mọi kiểu bảng nổi cao vừa trang
 đầu của nó, từ 320 px tới cỡ của `size`; tìm, mở thư mục hay chọn nhóm khác thì cuộn trong đó.
 
+### Chuột phải vào ứng dụng và nút nguồn
+
+Từ bản 2.22.0, giống `launcher.js` của CaramOS Looks trên Cinnamon.
+
+- Chuột phải vào ứng dụng (hay phím Menu): "Ghim lên đầu menu" hoặc "Bỏ ghim" khi bảng có `pins`; "Đưa ra màn hình
+  nền" khi ứng dụng chưa có biểu tượng ở đó (`src/launcher/ln-desktop.c`: chép tệp .desktop, cho quyền chạy, ghi dấu
+  tin cậy để Xfce không hỏi lại); "Gỡ cài đặt" khi máy có `mint-remove-application`. Menu nằm trọn trong bảng, cách
+  mép 8 px.
+- Nút nguồn ở cuối ô tìm: Ngủ, Khởi động lại, Tắt máy, Đăng xuất. Ba mục sau hỏi lại trước khi làm. Không có nút này
+  khi bảng đã có hàng nút nguồn (`power-buttons`) hay dùng khung vuông (`frame = square`).
+
 ### Tìm tệp trong thư mục nhà
 
 Từ bản 2.20.0, ô tìm của mọi kiểu (bảng ứng dụng, Launchpad, Start kiểu Windows 11) tìm cả tệp và thư mục trong thư mục
@@ -267,8 +278,8 @@ caramos-launcher --status        # in "launcher" hoặc "whisker"
 ```
 
 `--use` đổi kiểu plugin của nút Start (`/plugins/plugin-N` trong kênh `xfce4-panel`, giữ nguyên số và các thiết lập
-như `button-icon`) lúc thanh tác vụ đang tắt, rồi mở lại thanh tác vụ. Phím `<Alt>F1` (`xfce4-keyboard-shortcuts`)
-được trỏ sang lệnh tương ứng nếu nó đang chạy một trong hai lệnh. Whisker vẫn cài sẵn.
+như `button-icon`) lúc thanh tác vụ đang tắt, rồi mở lại thanh tác vụ nếu trước đó nó đang chạy. Phím `<Alt>F1`
+(`xfce4-keyboard-shortcuts`) được trỏ sang lệnh tương ứng nếu nó đang chạy một trong hai lệnh. Whisker vẫn cài sẵn.
 
 Bản dịch của bảng nằm trong gói này (`po/`, domain `caramos-launcher`), xem `po/README.md`.
 
@@ -554,10 +565,11 @@ theo dõi các không gian bằng `libwnck-3` (`src/workspaces/ws-watch.c`), kh�
 ```bash
 make deb      # dựng .deb trong container Ubuntu 24.04 (build/*.deb)
 make source   # gói nguồn cho PPA
-make upload   # ký và đưa lên ppa:vietnamlinuxfamily/caram-os
+make upload-test  # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/release/README.md)
+make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản
 ```
 
-Thư viện cần để dựng (đã ghi trong `debian/control`): `libgtk-3-dev libxfce4panel-2.0-dev libxfconf-0-dev libnm-dev
+Thư viện cần để dựng (đã ghi trong `debian/control`): `libgtk-3-dev libxfce4panel-2.0-dev libxfce4util-dev libxfconf-0-dev libnm-dev
 libpulse-dev libxrandr-dev libjson-glib-dev libx11-dev libgarcon-1-dev libwnck-3-dev gettext`. Test cần thêm `xvfb xauth dbus dbus-x11 xfconf
 python3`.
 
@@ -571,7 +583,7 @@ make -C src check-asan   # như trên, với ASan/UBSan
 
 `debian/rules` chạy `make check` khi dựng gói, kể cả trên Launchpad (không màn hình, không mạng).
 
-Khi dựng ISO bản Xfce, `scripts/ota_bootstrap.sh` (`install_xfce_panel_plugins`) cài gói này sau caramos-ota:
+Khi dựng ISO bản Xfce, `scripts/packages.sh` cài gói này sau các gói của CaramOS:
 
 - có sẵn `build/*.deb` thì cài bản đó, để dựng thử trước khi đưa gói lên PPA;
 - không có thì cài từ PPA.
@@ -581,14 +593,19 @@ Vì vậy, khi phát hành bản đầu tiên có Xfce, phải đưa gói lên P
 
 ## Cấu hình liên quan
 
-- Vị trí trên thanh tác vụ:
-  `config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml` (plugin-5).
+- Vị trí trên thanh tác vụ: `xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml` (plugin-5) trong
+  `/usr/share/caramos/xfce/`, thư mục mặc định Xfce của gói `caramos-settings-xfce` (trong repo:
+  `packages/caramos-desktop/payload/caramos-settings-xfce/usr/share/caramos/xfce/`). Máy cài từ ISO 1.x còn các tệp cũ
+  cùng cấu trúc ở `/etc/xdg/caramos-xfce/`.
+  `caramos-launcher --use` khởi động lại thanh tác vụ với cả hai thư mục ở đầu `XDG_CONFIG_DIRS`: `/etc/xdg/caramos-xfce`,
+  rồi `/usr/share/caramos/xfce`, rồi phần còn lại (mỗi thư mục chỉ khi nó có).
 - Hình dáng nút trong đảo phải: `#caramos-cc-indicator` trong
   `packages/caramos-ota/usr/share/caramos-ota/xfce/panel-islands.css`.
 - Phím âm lượng chạy `caramos-volume` (đổi âm lượng bằng `wpctl`, rồi nhờ Control Center hiện mức âm lượng):
   `xfce4-keyboard-shortcuts.xml` cùng thư mục với `xfce4-panel.xml`.
 - nm-applet vẫn chạy để hỏi mật khẩu Wi-Fi và VPN, nhưng ẩn biểu tượng, vì mạng đã hiện trên nút Control Center:
-  `config/includes.chroot.xfce/etc/dconf/db/local.d/03-caramos-xfce-nm-applet`.
+  `show-applet=false` trong phần `[org.gnome.nm-applet:XFCE]` của `packages/caramos-desktop/gschema/60-xfce.override`,
+  gộp vào gschema override của `caramos-settings-common`.
 
 Test: `tests/` của gói này (C), và `packages/caramos-ota/tests/test_xfce_panel_islands.py`.
 

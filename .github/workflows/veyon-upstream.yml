@@ -2,7 +2,7 @@
 # moved to it in the runner (tools/upstream.py bump), the packages are built from the source package as Launchpad
 # builds them, `make test` runs (fresh install, upgrade from Ubuntu's 4.7.5 and from the Veyon the CaramOS PPA has,
 # Phòng máy's veyon-cli steps), and an issue "Veyon x.y.z: …" reports the result; the packages and the logs are the
-# run's artifacts. Nothing is committed or uploaded: the lab test in VMs and `make source upload` (signed with the
+# run's artifacts. Nothing is committed or uploaded: the lab test in VMs and `make upload` (signed with the
 # maintainer's key) stay a person's steps (packages/README.md, "veyon/4.11").
 #
 # A version with an issue (open or closed) is not built again by the daily run. "Run workflow" builds a version again
@@ -75,8 +75,10 @@ jobs:
           VERSION: ${{ steps.check.outputs.version }}
           EVENT: ${{ github.event_name }}
         run: |
+          # A gh that fails must stop this step: no answer would read as "not reported", and a second issue is made.
+          set -o pipefail
           number="$(gh issue list --state all --search "\"Veyon ${VERSION}\" in:title" --json number,title \
-            --jq ".[] | select(.title | startswith(\"Veyon ${VERSION}:\")) | .number" | head -n 1)"
+            --jq "[.[] | select(.title | startswith(\"Veyon ${VERSION}:\")) | .number][0] // empty")"
           echo "number=${number}" >> "${GITHUB_OUTPUT}"
           if [ "${EVENT}" = schedule ] && [ -n "${number}" ]; then
             echo "Issue #${number} reports Veyon ${VERSION} already"

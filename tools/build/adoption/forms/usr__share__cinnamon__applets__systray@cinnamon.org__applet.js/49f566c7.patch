@@ -1,0 +1,30 @@
+--- a/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js
++++ b/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js
+@@ -26,7 +26,7 @@
+         this._scaleUpdateId = 0;
+ 
+         this.orientation = orientation;
+-        this.icon_size = this.getPanelIconSize(St.IconType.FULLCOLOR) * global.ui_scale;
++        this.icon_size = Math.min(this.getPanelIconSize(St.IconType.FULLCOLOR) * global.ui_scale, 16 * global.ui_scale);
+ 
+         this.button_box = new St.BoxLayout({ vertical: [St.Side.LEFT, St.Side.RIGHT].includes(this.orientation) });
+ 
+@@ -100,7 +100,7 @@
+     }
+ 
+     resizeIcons() {
+-        this.icon_size = this.getPanelIconSize() * global.ui_scale;
++        this.icon_size = Math.min(this.getPanelIconSize() * global.ui_scale, 16 * global.ui_scale);
+         Main.statusIconDispatcher.redisplay();
+     }
+ 
+@@ -151,7 +151,8 @@
+             })
+ 
+             icon.set_x_align(Clutter.ActorAlign.CENTER);
+-            icon.set_y_align(Clutter.ActorAlign.FILL);
++            icon.set_y_align(Clutter.ActorAlign.CENTER);
++            // CaramOS right-dock tray hover 20260803120000
+             button.set_y_align(Clutter.ActorAlign.FILL);
+ 
+             icon.visible = false;

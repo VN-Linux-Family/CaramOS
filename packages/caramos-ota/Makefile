@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 
 PACKAGE := caramos-ota
-PPA ?= ppa:vietnamlinuxfamily/caram-os
+TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
 GPG_TTY ?= $(shell tty 2>/dev/null || true)
 export GPG_TTY
@@ -24,7 +24,7 @@ VERSION ?=
 
 VM_E2E_ENV = TEST_RELEASE_FROM='$(TEST_RELEASE_FROM)' TEST_RELEASE_TARGET='$(TEST_RELEASE_TARGET)'
 
-.PHONY: help clean compile validate build release-deb source release-source ship sync test test-cli test-notifier smoke inspect status prepare-release check-release setup-gpg gpg-unlock upload release
+.PHONY: help clean compile validate build release-deb source release-source ship sync test test-cli test-notifier smoke inspect status prepare-release prepare-rebuild check-release release-history setup-gpg gpg-unlock upload upload-test
 .PHONY: vm-create vm-bootstrap vm-setup vm-snapshot vm-reset vm-status vm-ssh vm-logs vm-shot vm-e2e
 
 help:
@@ -40,9 +40,13 @@ help:
 	@printf '%s\n' '  make test            Run VM CLI E2E after ship'
 	@printf '%s\n' '  make test-notifier   Prepare state and launch notifier in VM desktop'
 	@printf '%s\n' '  make source          Build source package for PPA upload'
-	@printf '%s\n' '  make upload          Upload latest source changes to Launchpad PPA (refuses ~ test versions)'
+	@printf '%s\n' '  make upload          Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)'
+	@printf '%s\n' '  make upload-test N=<n>  The same as <1.7 version>~test<n>-0caramos1 to the test PPA (caram-os-test),'
+	@printf '%s\n' '                       after caramos-desktop with the same N. Uncommitted changes are left out'
+	@printf '%s\n' '  make release-history Regenerate RELEASE_HISTORY from the Release notes in debian/changelog'
 	@printf '%s\n' '  make setup-gpg       Configure local GPG agent/pinentry for release signing'
-	@printf '%s\n' '  make release VERSION=x  Stamp version, test, build, sign, and upload'
+	@printf '%s\n' "  make prepare-rebuild PACKAGE=caramos-ota|caramos-desktop REASON='why, one line'"
+	@printf '%s\n' '                       One more build of the same release (-0caramos2), when Launchpad could not build it'
 	@printf '%s\n' ''
 	@printf '%s\n' 'Dev VM (libvirt golden VM + snapshot, see VM_DEV_WORKFLOW.md):'
 	@printf '%s\n' '  make vm-create       One-time: create the libvirt VM from the CaramOS $(BASE) ISO'
@@ -57,7 +61,6 @@ help:
 	@printf '%s\n' '  make vm-ssh          Open a shell in the VM'
 	@printf '%s\n' ''
 	@printf '%s\n' 'Variables:'
-	@printf '%s\n' '  PPA=$(PPA)'
 	@printf '%s\n' '  GPG_KEY=$(GPG_KEY)'
 	@printf '%s\n' '  GPG_TTY=$(GPG_TTY)'
 	@printf '%s\n' '  BASE=$(BASE) VM_DOMAIN=$(VM_DOMAIN) VM_SNAPSHOT=$(VM_SNAPSHOT)'
@@ -76,7 +79,13 @@ validate:
 build release-deb: clean compile validate
 	./tools/caramos-ota-testkit.sh build-deb
 
+# A release (a version without ~) is not built while a picture's source is neither confirmed nor accepted
+# (TC-PKG-14, tools/unconfirmed_accepted.tsv). The version is read when the recipe is expanded, so
+# `make -n source` shows whether the check runs; a version that cannot be read counts as a release.
+CHANGELOG_VERSION = $(shell dpkg-parsechangelog -S Version 2>/dev/null)
+
 source release-source: clean compile validate
+	$(if $(findstring ~,$(CHANGELOG_VERSION)),,python3 -I '$(TOP)/tools/unconfirmed_copyright.py')
 	./tools/caramos-ota-testkit.sh build-source
 
 inspect: build
@@ -141,14 +150,37 @@ status:
 	@printf '\nLatest package changelog:\n'
 	@dpkg-parsechangelog -S Version
 
+# Stamps the release's files and writes its package list (tools/ppa-packages.py) from the main PPA's index and the
+# repository; PACKAGES_FILE=<Packages> reads that file instead, for tests.
 prepare-release:
 	@test -n '$(VERSION)' || { echo 'Usage: make prepare-release VERSION=1.0.17' >&2; exit 2; }
-	./tools/prepare-release.py '$(VERSION)'
+	./tools/prepare-release.py '$(VERSION)'$(if $(PACKAGES_FILE), --packages-file '$(PACKAGES_FILE)')
 
+# One more build of a package of the release, when Launchpad could not build it and nothing changes on computers
+# (docs/release-version-tracking.md): a changelog entry with the next revision and REASON as its line. PACKAGE is a
+# variable of this file too, so only the one of the command line counts. REASON goes through the environment, never
+# through make or the shell: it may hold quotes and $.
+REBUILD_PACKAGE = $(and $(filter line,$(origin PACKAGE)),$(filter caramos-ota caramos-desktop,$(PACKAGE)))
+
+prepare-rebuild: export REBUILD_REASON := $(value REASON)
+prepare-rebuild:
+	$(if $(and $(filter 1,$(words $(REBUILD_PACKAGE))),$(strip $(value REASON))),,$(error Usage: make prepare-rebuild PACKAGE=caramos-ota|caramos-desktop REASON='why, one line'))
+	./tools/prepare-release.py --rebuild '$(REBUILD_PACKAGE)' --reason="$$REBUILD_REASON"
+
+# The first command: no release while a picture's source is neither confirmed nor accepted (TC-PKG-14,
+# tools/unconfirmed_accepted.tsv), before any version is looked at.
+# The repository's `make release` and `make docker-release` run this target too. Any build of the release passes
+# (1.7.0-0caramos2 is one of 1.7.0), and prepare-release.py --check wants the same number in caramos-desktop.
 check-release:
+	python3 -I '$(TOP)/tools/unconfirmed_copyright.py'
 	@test -n '$(VERSION)' || { echo 'Usage: make check-release VERSION=1.0.17' >&2; exit 2; }
 	./tools/prepare-release.py --check '$(VERSION)'
-	@version="$$(dpkg-parsechangelog -S Version)"; test "$$version" = '$(VERSION)-0caramos1' || { echo "Error: changelog version $$version does not match $(VERSION)-0caramos1" >&2; exit 1; }
+	@version="$$(dpkg-parsechangelog -S Version)"; [[ "$${version%-0caramos*}" == '$(VERSION)' && "$$version" == *-0caramos[1-9]* ]] || { echo "Error: changelog version $$version is not a build of $(VERSION)" >&2; exit 1; }
+	python3 -I ./tools/ppa-packages.py --check --release '$(VERSION)'$(if $(PACKAGES_FILE), --packages-file '$(PACKAGES_FILE)')
+
+# caramos_ota/release_history.py from the "Release notes" blocks of debian/changelog (tools/release-history.py).
+release-history:
+	python3 -I ./tools/release-history.py --write
 
 setup-gpg:
 	@echo '== Installing release signing tools =='
@@ -179,7 +211,7 @@ setup-gpg:
 	  fi
 	@gpgconf --kill gpg-agent || true
 	@echo '[OK] GPG agent configured. Open a new terminal or run: source ~/.zshrc'
-	@echo 'Then run: make release'
+	@echo 'Before an upload: make gpg-unlock'
 
 # gpg asks for the passphrase itself in this terminal (loopback) instead of through a pinentry, which
 # never reaches the user in a VS Code / SSH terminal and times out. gpg-agent caches it for debsign.
@@ -192,37 +224,9 @@ gpg-unlock:
 	  echo '[OK] GPG signing key is unlocked: $(GPG_KEY)'; \
 	fi
 
+# HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
 upload:
-	@version="$$(dpkg-parsechangelog -S Version)"; \
-	  changes="../$(PACKAGE)_$${version}_source.changes"; \
-	  if [[ "$$version" == *'~'* ]]; then \
-	    echo "Error: caramos-ota $$version is a test build (it has a ~): test builds never go to $(PPA)." >&2; \
-	    exit 1; \
-	  fi; \
-	  if [[ ! -f "$$changes" ]]; then \
-	    echo "Error: source .changes not found for $$version. Run: make source"; \
-	    exit 1; \
-	  fi; \
-	  changes_version="$$(sed -n '/^Version: /{s///p;q}' "$$changes")"; \
-	  if [[ "$$changes_version" != "$$version" ]]; then \
-	    echo "Error: the .changes file says Version: $$changes_version, the changelog says $$version. Run: make source" >&2; \
-	    exit 1; \
-	  fi; \
-	  if ! gpg --verify "$$changes" >/dev/null 2>&1; then \
-	    echo "Signing $$changes with $(GPG_KEY)"; \
-	    debsign -k'$(GPG_KEY)' "$$changes"; \
-	  fi; \
-	  echo "Uploading $$changes to $(PPA)"; \
-	  dput '$(PPA)' "$$changes"
+	python3 -I '$(TOP)/tools/release/upload.py' caramos-ota --ppa main --key '$(GPG_KEY)'
 
-release:
-	@test -n '$(VERSION)' || { echo 'Usage: make release VERSION=1.0.17' >&2; exit 2; }
-	./tools/prepare-release.py '$(VERSION)'
-	./tools/prepare-release.py --check '$(VERSION)'
-	$(MAKE) compile
-	$(MAKE) validate
-	PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=usr/lib/python3/dist-packages python3 -m unittest discover -s tests -v
-	$(MAKE) build
-	$(MAKE) source
-	$(MAKE) gpg-unlock
-	$(MAKE) upload
+upload-test:
+	python3 -I '$(TOP)/tools/release/upload.py' caramos-ota --ppa test --n '$(N)' --key '$(GPG_KEY)'

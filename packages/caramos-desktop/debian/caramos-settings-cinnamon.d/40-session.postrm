@@ -1,0 +1,34 @@
+case "$1" in
+    remove | purge | abort-install)
+        # The list of 40-session.preinst, when no postinst came to read it. Once dpkg has a record of one of the
+        # package's files, it is one that stayed after a power cut (40-session.postinst): only a purge takes it, as it
+        # takes the records, and a package that is removed and installed again still finds it.
+        list=$DPKG_ROOT/var/lib/caramos/session-deleted
+        if [ -e "$list" ] || [ -e "$list.caramos-new" ]; then
+            configured=
+            if [ "$1" != purge ]; then
+                configured=$(
+                    dpkg-query -W -f '${Conffiles}\n' caramos-settings-cinnamon 2>/dev/null |
+                        awk 'length($2) == 32 { print "yes"; exit }'
+                )
+            fi
+            if [ -z "$configured" ]; then
+                rm -f -- "$list" "$list.caramos-new"
+                rmdir --ignore-fail-on-non-empty -- "$DPKG_ROOT/var/lib/caramos"
+            fi
+        fi
+        ;;
+esac
+# The compiled dconf database belongs to no package: it goes with the last keyfile. caramos-settings-common does that
+# when it is purged (30-defaults.postrm), but not while 01-caramos-shortcuts is there. So when it went first, which its
+# profile tells, the same is done here. Until then the database stays, even an empty one: without it every program that
+# reads settings would complain.
+if [ "$1" = purge ] && [ ! -e "$DPKG_ROOT/etc/dconf/profile/user" ]; then
+    if [ -z "$(find "$DPKG_ROOT/etc/dconf/db/local.d" ! -type d 2>/dev/null)" ]; then
+        rm -f -- "$DPKG_ROOT/etc/dconf/db/local"
+    fi
+    # With nothing left to compile `dconf update` fails, and caramos-ota's service would try it at every start.
+    if [ -z "$(find "$DPKG_ROOT/etc/dconf/db" ! -type d 2>/dev/null)" ]; then
+        rm -f -- "$DPKG_ROOT/var/lib/caramos-ota/dconf-update-pending"
+    fi
+fi

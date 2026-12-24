@@ -15,8 +15,9 @@ from unittest import mock
 from caramos_ota_update import cinnamon_patches
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).parents[1]
-REPO = ROOT.parents[1]
 migration = importlib.import_module("caramos_ota_update.migrations.20261018120000_restore_taskbar_after_cinnamon_update.migration")
 taskbar = importlib.import_module("caramos_ota_update.migrations.20260803120000_apply_three_dock_taskbar.migration")
 wallpaper = importlib.import_module("caramos_ota_update.migrations.20260804223346_change_default_wallpaper.migration")
@@ -74,14 +75,11 @@ class IconSizeTests(unittest.TestCase):
         self.assertIsNone(migration.updated_defaults(custom))
         self.assertIsNone(migration.updated_defaults(f"[org/other]\npanel-zone-icon-sizes={OLD}\n"))
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_new_installs_get_the_middle_size(self) -> None:
-        # The migration runs in ISO builds too, but the defaults the ISO writes already carry the size.
-        for path in ("config/includes.chroot/etc/dconf/db/local.d/00-caramos-theme",
-                     "config/includes.chroot/etc/dconf/db/local.d/01-caramos-task17-panel",
-                     "config/hooks/live/0170-cinnamon-task17-spices.hook.chroot"):
-            text = (REPO / path).read_text(encoding="utf-8")
-            self.assertIn(f"panel-zone-icon-sizes={NEW}\n", text, path)
+        # The migration ran in 1.x ISO builds too, but the defaults that ISO wrote already carry the size.
+        for name in ("00-caramos-theme", "01-caramos-task17-panel"):
+            text = (iso_1x.COMMON / "etc/dconf/db/local.d" / name).read_text(encoding="utf-8")
+            self.assertIn(f"panel-zone-icon-sizes={NEW}\n", text, name)
 
     def test_a_user_with_the_caramos_sizes_gets_the_middle_size(self) -> None:
         context = MigrationContext()
@@ -237,6 +235,7 @@ class CinnamonPatchTests(unittest.TestCase):
         with mock.patch.object(cinnamon_patches.os, "geteuid", return_value=0), \
                 mock.patch.object(cinnamon_patches, "init_log"), \
                 mock.patch.object(cinnamon_patches, "load_ledger", return_value=ledger), \
+                mock.patch.object(cinnamon_patches, "cinnamon_installed", return_value=True), \
                 mock.patch.object(cinnamon_patches, "restore") as restore:
             self.assertEqual(0, cinnamon_patches.main())
         self.assertEqual({cinnamon_patches.TASKBAR_MIGRATION}, restore.call_args.args[1])
@@ -267,7 +266,7 @@ class TriggerTests(unittest.TestCase):
 
     def test_postinst_restores_the_changes_without_failing_the_update(self) -> None:
         postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
-        self.assertRegex(postinst, r"(?s)    triggered\)\n.*python3 -I -m caramos_ota_update\.cinnamon_patches \|\| true\n")
+        self.assertRegex(postinst, r"(?s)    triggered\)\n.*python3 -IB -m caramos_ota_update\.cinnamon_patches \|\| true\n")
 
     def test_an_upgrade_together_with_cinnamon_restores_the_changes_too(self) -> None:
         """Ticket H-1268: Mint's Update Manager upgraded Cinnamon 6.6.4 -> 6.6.9 and caramos-ota in one run. dpkg then
@@ -275,7 +274,7 @@ class TriggerTests(unittest.TestCase):
 
         postinst = (ROOT / "debian/postinst").read_text(encoding="utf-8")
         configure = postinst.split("    configure)\n", 1)[1].split("        ;;\n", 1)[0]
-        self.assertIn("python3 -I -m caramos_ota_update.cinnamon_patches || true\n", configure)
+        self.assertIn("python3 -IB -m caramos_ota_update.cinnamon_patches || true\n", configure)
 
 
 if __name__ == "__main__":

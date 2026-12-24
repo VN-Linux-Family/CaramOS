@@ -22,9 +22,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        with:
-          # The check lives on caramos-1.7-packages until 1.7.0 merges into main; then drop `ref:` so it checks main.
-          ref: caramos-1.7-packages
 
       # Exit 0: every change applies, 1: one or more do not, 2: the packages could not be fetched (the run fails).
       # Plain python3, not -I: it imports caramos-ota from the checkout. It runs nothing from the download.
@@ -46,6 +43,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # A gh that fails must stop this step. Else no answer would read as "no open issue", and a second one is made.
+          set -o pipefail
           title="Bản vá Cinnamon không còn áp được lên Cinnamon mới của Mint"
           # The same report as yesterday (nothing done yet) adds nothing to the issue.
           marker="<!-- cinnamon-patches $(sha256sum report.txt | cut -c1-16) -->"
@@ -57,15 +56,19 @@ jobs:
             echo '```'
             echo
             echo "Mỗi dòng \`<tên>: <đường dẫn>\` là một thay đổi không còn áp được. Sau khi máy người dùng nhận bản Cinnamon này của Mint, thay đổi đó bị bỏ qua mà không báo gì."
-            echo "Cách đọc và cách chạy lại: mục \"cinnamon-patch-check\" trong \`tools/qa/README.md\` của nhánh \`caramos-1.7-packages\`. Sửa xong thì đóng issue này."
+            echo "Cách đọc và cách chạy lại: mục \"cinnamon-patch-check\" trong \`tools/qa/README.md\`. Sửa xong thì đóng issue này."
             echo
             echo "${marker}"
           } > body.md
           number="$(gh issue list --state open --search "\"${title}\" in:title" --json number,title \
-            --jq ".[] | select(.title == \"${title}\") | .number" | head -n 1)"
+            --jq "[.[] | select(.title == \"${title}\") | .number][0] // empty")"
           if [ -z "${number}" ]; then
             gh issue create --title "${title}" --body-file body.md
-          elif gh issue view "${number}" --json body,comments --jq '.body, .comments[].body' | grep -qF "${marker}"; then
+            exit 0
+          fi
+          # Read whole before the search: grep -q stops at the first match, and gh would fail on the closed pipe.
+          reported="$(gh issue view "${number}" --json body,comments --jq '.body, .comments[].body')"
+          if grep -qF "${marker}" <<< "${reported}"; then
             echo "Issue #${number} already has this report"
           else
             gh issue comment "${number}" --body-file body.md

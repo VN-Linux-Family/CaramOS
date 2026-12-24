@@ -1,0 +1,23 @@
+# Started by the postinst of caramos-convert and by its menu entry, never at boot. It works for as long as a download, an
+# upgrade of Linux Mint and an install take, so nothing limits its time. When it is stopped, only the engine gets the
+# signal (mixed) and has 15 minutes to let a running dpkg end.
+[Unit]
+Description=Convert this Linux Mint computer to CaramOS
+Documentation=https://caramos.vietnamlinuxfamily.net
+# The computer goes off while dpkg works, for a shutdown can be forced in spite of the inhibitor: nothing of it may wait for this
+# unit but its end. caramos-convert-resume.service says why these lines. Nothing to wait for before it begins: it is started on
+# a computer that is up.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+RequiresMountsFor=/var/lib/caramos /var/cache/caramos-convert /usr /etc /var/lib/dpkg /var/log /tmp
+After=boot.mount boot-efi.mount home.mount
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/caramos-convert/engine
+# "Để sau", a computer that is refused, a second start: the exit codes of caramos-convert, and no failure of the unit.
+SuccessExitStatus=3 4 5
+KillMode=mixed
+TimeoutStartSec=infinity
+TimeoutStopSec=15min

@@ -1,0 +1,38 @@
+#!/bin/sh
+# CaramOS (caramos-ota): Evolution's reminder daemon starts the Evolution data server (four processes,
+# ~55 MiB). Start it once the user has something to be reminded of: an event or task in a local calendar
+# (GNOME Calendar), or a calendar account or subscription. Until then, check once a minute.
+data="${XDG_DATA_HOME:-$HOME/.local/share}/evolution"
+config="${XDG_CONFIG_HOME:-$HOME/.config}/evolution"
+
+has_reminders() {
+    command -v evolution >/dev/null 2>&1 && return 0
+    grep -qs -e 'BEGIN:VEVENT' -e 'BEGIN:VTODO' "$data"/calendar/*/calendar.ics "$data"/tasks/*/tasks.ics && return 0
+    for source in "$config"/sources/*.source; do
+        case "${source##*/}" in
+            '*.source' | system-proxy.source) ;;
+            *) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+# Nothing ends this wait with the session: the program that started it may be gone at once (a launcher that forks
+# twice), so its parent says nothing. logind does: after the logout the session is "closing" while processes of it
+# still run, and then it is gone. Without a session of logind (no XDG_SESSION_ID) the wait goes on as before.
+session_ended() {
+    [ -n "${XDG_SESSION_ID:-}" ] || return 1
+    state=$(loginctl show-session "$XDG_SESSION_ID" --property=State --value 2>&1) || state="gone: $state"
+    case $state in
+        closing | "gone: "*"No session"*) return 0 ;;
+    esac
+    return 1
+}
+
+until has_reminders; do
+    sleep 60
+    if session_ended; then
+        exit 0
+    fi
+done
+exec /usr/libexec/evolution-data-server/evolution-alarm-notify "$@"

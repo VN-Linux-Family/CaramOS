@@ -1,0 +1,250 @@
+name: caramos-desktop piuparts
+
+# Installs and purges the caramos-desktop packages with piuparts (TC-MS-17) and resolves their whole dependency set with
+# `apt-get -s install` (TC-PKG-06), from a local repository of the packages this run builds, as an ISO build makes them
+# (scripts/local_debs.sh): caramos-ota and the six caramos-desktop .debs, stamped <base>~test0-0caramos1 (design 4.8), and
+# caramos-artwork, which caramos-branding depends on, with its own version (it is never stamped); never from a PPA.
+# Its own workflow, not a job of pr-checks.yml, so the few-minute PR checks stay as they are while every package pull
+# request still runs it (design 4.9 step 3). The paths below give the other pull requests no entry at all: a
+# skipped job would block the merge gate. tools/build/README.md describes the bases and the checks.
+on:
+  pull_request:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - 'packages/caramos-desktop/**'
+      - 'packages/caramos-ota/**'
+      - 'packages/caramos-artwork/**'
+      - 'tools/build/**'
+      - '.github/workflows/desktop-piuparts.yml'
+      - '.github/actions/artwork-deb/**'
+      # What the run reads besides: Mint's archive key (piuparts-base.sh) and the scripts the build steps call.
+      - 'tools/qa/keys/**'
+      - '.github/scripts/launchpad-like-build.sh'
+      - 'scripts/config.sh'
+      - 'scripts/utils.sh'
+      - 'scripts/ota_bootstrap.sh'
+      - 'scripts/local_debs.sh'
+  push:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - 'packages/caramos-desktop/**'
+      - 'packages/caramos-ota/**'
+      - 'packages/caramos-artwork/**'
+      - 'tools/build/**'
+      - '.github/workflows/desktop-piuparts.yml'
+      - '.github/actions/artwork-deb/**'
+      # What the run reads besides: Mint's archive key (piuparts-base.sh) and the scripts the build steps call.
+      - 'tools/qa/keys/**'
+      - '.github/scripts/launchpad-like-build.sh'
+      - 'scripts/config.sh'
+      - 'scripts/utils.sh'
+      - 'scripts/ota_bootstrap.sh'
+      - 'scripts/local_debs.sh'
+  # Started by hand on a release commit that no push of these paths reached (plan-phase-4a-release.md, Task 4).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request, or a newer merge into caramos-1.7-packages, takes the place of the run before.
+# Every other run (a push to main, one started by hand) has a group of its own.
+concurrency:
+  group: desktop-piuparts-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/caramos-1.7-packages' && github.ref) || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  piuparts:
+    name: caramos-desktop dependencies and piuparts install/purge (Cinnamon, Xfce)
+    runs-on: ubuntu-24.04
+    # In Docker on a workstation: about 14 minutes with the bases from the cache, 16 more to build them, and up to 20
+    # more to build caramos-artwork when its .deb is not in the cache (tools/build/README.md, Times). The limit fits a
+    # run with neither cache.
+    timeout-minutes: 100
+    steps:
+      - name: Paths of the local repository and the bases
+        # The runner context is not available in a job's env.
+        run: |
+          echo "REPO=${RUNNER_TEMP}/caramos-local" >> "${GITHUB_ENV}"
+          echo "BASES=${RUNNER_TEMP}/piuparts-bases" >> "${GITHUB_ENV}"
+      - uses: actions/checkout@v7
+      - name: Install build tools and debootstrap
+        # What the packages are built with, and debootstrap for the bases.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev gettext patch python3 \
+            debootstrap
+      - name: caramos-artwork .deb of this commit, from the cache or built (5 to 20 minutes)
+        id: artwork
+        uses: ./.github/actions/artwork-deb
+      - name: Local repository of caramos-ota, the six caramos-desktop packages and caramos-artwork
+        # The function that makes the packages of an ISO (scripts/local_debs.sh). Cinnamon's repository serves both bases:
+        # Xfce's has the panel plugins besides, and nothing here installs those, nor the App Center. The tests of
+        # caramos-ota run in the ota job of pr-checks.yml, as root and from a stamped copy too, so not a second time here.
+        env:
+          ARTWORK: ${{ steps.artwork.outputs.dir }}
+          CARAMOS_NOCHECK: '1'
+        run: |
+          artwork=("${ARTWORK}"/caramos-artwork_*_all.deb)
+          export CARAMOS_ARTWORK_DEB="${artwork[0]}"
+          . scripts/config.sh
+          . scripts/utils.sh
+          . scripts/ota_bootstrap.sh
+          . scripts/local_debs.sh
+          build_local_debs cinnamon "${REPO}" --without-app-center
+          cat "${REPO}/Release"
+          grep -E '^(Package|Version):' "${REPO}/Packages"
+          test "$(ls "${REPO}"/*.deb | wc -l)" = 8
+      - name: Week of the bases
+        id: week
+        run: echo "week=$(date -u +%G-W%V)" >> "${GITHUB_OUTPUT}"
+      - name: Restore this week's bases
+        id: bases
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/piuparts-bases
+          # A new week builds new bases (Ubuntu's, Mint's and Lotus's packages move); so does a change to what they hold.
+          key: piuparts-bases-${{ steps.week.outputs.week }}-${{ hashFiles('tools/build/piuparts-base.sh', 'tools/build/official-package-repositories.pref', 'tools/qa/keys/linuxmint-archive.gpg', 'packages/caramos-desktop/payload/caramos-settings-common/etc/apt/**') }}
+      - name: Build the plain base and the two edition bases
+        if: steps.bases.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${BASES}" "${RUNNER_TEMP}/base-logs"
+          # The three at once: each is mostly downloads and dpkg.
+          bases=(plain cinnamon xfce)
+          pids=()
+          for base in "${bases[@]}"; do
+            if [ "${base}" = plain ]; then edition=(); else edition=("${base}"); fi
+            # The log belongs to the runner user, not root (SC2024).
+            # shellcheck disable=SC2024
+            sudo tools/build/piuparts-base.sh "${BASES}/${base}.tgz" "${edition[@]}" \
+              > "${RUNNER_TEMP}/base-logs/${base}.log" 2>&1 &
+            pids+=("$!")
+          done
+          status=0
+          for i in "${!bases[@]}"; do
+            base=${bases[i]}
+            if wait "${pids[i]}"; then
+              echo "${base}: $(tail -n 1 "${RUNNER_TEMP}/base-logs/${base}.log")"
+            else
+              echo "::group::${base} base log"; cat "${RUNNER_TEMP}/base-logs/${base}.log"; echo "::endgroup::"
+              echo "::error::the ${base} base failed"
+              status=1
+            fi
+          done
+          ls -l "${BASES}"
+          exit "${status}"
+      - name: Save the bases for the week (pushes only)
+        # A pull request's cache is its own and 1.2 GB (tools/build/README.md): only a push's run saves, and every
+        # pull request reads that one.
+        if: github.event_name == 'push' && steps.bases.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/piuparts-bases
+          key: ${{ steps.bases.outputs.cache-primary-key }}
+      - name: Whole dependency set, in the plain base (TC-PKG-06)
+        # apt-get -s install of each metapackage in the plain base (noble, Mint and Lotus sources, Mint's pins), with the
+        # local repository and its pin added: exit 0, caramos-ota and caramos-artwork of this run from the local
+        # repository, and no loop.
+        run: |
+          version=$(dpkg-deb -f "${REPO}"/caramos-ota_*.deb Version)
+          artwork=$(dpkg-deb -f "${REPO}"/caramos-artwork_*.deb Version)
+          root="${RUNNER_TEMP}/plain-root"
+          sudo mkdir "${root}"
+          sudo tar -C "${root}" -xzf "${BASES}/plain.tgz"
+          sudo mkdir -p "${root}${REPO}"
+          sudo mount --bind "${REPO}" "${root}${REPO}"
+          trap 'sudo umount "${root}${REPO}"' EXIT
+          python3 -I tools/build/local_repo.py sources "${REPO}" | sudo tee "${root}/etc/apt/sources.list.d/caramos-local.list"
+          python3 -I tools/build/local_repo.py pin | sudo tee "${root}/etc/apt/preferences.d/caramos-local.pref"
+          sudo cp /etc/resolv.conf "${root}/etc/resolv.conf"
+          sudo chroot "${root}" apt-get -q update --error-on=any
+          status=0
+          for edition in cinnamon xfce; do
+            echo "== caramos-desktop-${edition}"
+            if ! plan=$(sudo chroot "${root}" env LC_ALL=C.UTF-8 apt-get -s install "caramos-desktop-${edition}" 2>&1); then
+              echo "${plan}"
+              echo "::error::apt-get -s install caramos-desktop-${edition} failed"
+              status=1
+              continue
+            fi
+            grep -E '^Inst (caramos|mint-meta|fcitx5 |fcitx5-lotus )' <<<"${plan}" || true
+            echo "$(grep -c '^Inst ' <<<"${plan}") packages to install"
+            grep -qF "Inst caramos-ota (${version} CaramOS-local:local [all])" <<<"${plan}" ||
+              { echo "::error::caramos-desktop-${edition}: caramos-ota ${version} not from the local repository"; status=1; }
+            grep -qF "Inst caramos-artwork (${artwork} CaramOS-local:local [all])" <<<"${plan}" ||
+              { echo "::error::caramos-desktop-${edition}: caramos-artwork ${artwork} not from the local repository"; status=1; }
+            # apt's own messages only: the Inst/Conf lines and the indented package lists hold names such as
+            # libpulse-mainloop-glib0 and libblockdev-loop3.
+            if grep -vE '^(Inst|Conf|Remv) |^  ' <<<"${plan}" | grep -iE 'loop|cycle'; then
+              echo "::error::caramos-desktop-${edition}: apt reports a dependency loop"
+              status=1
+            fi
+            if grep -E '^(E|W): ' <<<"${plan}"; then
+              echo "::error::caramos-desktop-${edition}: apt reports a problem"
+              status=1
+            fi
+          done
+          exit "${status}"
+      - name: piuparts install and purge, in each edition base (TC-MS-17)
+        # piuparts left Ubuntu in noble (removed in January 2024, it failed to build with Python 3.12), so it runs from
+        # Debian 13's package in a privileged container, against the noble chroot of the edition base. The local
+        # repository is bind-mounted at the same path inside the chroot. tools/build/README.md gives the reasons for
+        # each option.
+        run: |
+          docker build --quiet --tag caramos-piuparts - <<'EOF'
+          FROM debian:trixie
+          RUN export DEBIAN_FRONTEND=noninteractive \
+           && apt-get update -qq \
+           && apt-get install -y -qq --no-install-recommends piuparts >/dev/null \
+           && rm -rf /var/lib/apt/lists/*
+          EOF
+          docker run --rm caramos-piuparts piuparts --version
+          sources=$(python3 -I tools/build/local_repo.py sources "${REPO}")
+          mkdir -p "${RUNNER_TEMP}/piuparts-logs"
+          status=0
+          for edition in cinnamon xfce; do
+            echo "::group::piuparts caramos-desktop-${edition}"
+            # /etc/caramos-release is not ignored: caramos-ota's helper writes it when caramos-settings-common seeds, and
+            # caramos-ota's postrm purge takes it again on a computer that runs on packages, as this one (TC-PKG-09).
+            # --ignore=/var/log/caramos-ota/ and the files in it: caramos-ota's debian/postrm keeps its logs on purge on
+            # purpose, for support (TC-PKG-09).
+            # --ignore=/var/log/mintsystem.log: Mint's own log, which its mint-adjust.py writes anew at every run, and
+            # caramos-branding's trigger runs it (2c Task 4).
+            # --warn-on-debsums-errors: the edition base already holds files Mint changed after dpkg installed them, so
+            # piuparts' debsums check fails on every run; the pre_test_, post_install_ and post_purge_caramos_modified_files
+            # scripts fail instead on any file changed after the test began.
+            if docker run --rm --privileged \
+                -v "${RUNNER_TEMP}:${RUNNER_TEMP}" -v "${GITHUB_WORKSPACE}:${GITHUB_WORKSPACE}:ro" -w "${GITHUB_WORKSPACE}" \
+                caramos-piuparts piuparts \
+                --basetgz="${BASES}/${edition}.tgz" \
+                --distribution=noble \
+                --mirror "http://archive.ubuntu.com/ubuntu main universe" \
+                --bindmount="${REPO}" \
+                --extra-repo="${sources}" \
+                --no-upgrade-test \
+                --scriptsdir="${GITHUB_WORKSPACE}/tools/build/piuparts-scripts" \
+                --ignore=/var/log/caramos-ota/ \
+                --ignore-regex='/var/log/caramos-ota/.*' \
+                --ignore=/var/log/mintsystem.log \
+                --warn-on-debsums-errors \
+                --log-file="${RUNNER_TEMP}/piuparts-logs/${edition}.log" \
+                --apt "caramos-desktop-${edition}"; then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"
+              # Each failure and the indented lines under it; debsums' failure is only a warning here (above).
+              awk '/ERROR: FAIL/ { p = ($0 !~ /FAIL: debsums/) } p && (/ERROR: FAIL/ || /^  /)' \
+                "${RUNNER_TEMP}/piuparts-logs/${edition}.log"
+              echo "::error::piuparts failed for caramos-desktop-${edition}"
+              status=1
+            fi
+          done
+          exit "${status}"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: piuparts-logs
+          path: |
+            ${{ runner.temp }}/piuparts-logs/
+            ${{ runner.temp }}/base-logs/
+          if-no-files-found: ignore
+          retention-days: 7

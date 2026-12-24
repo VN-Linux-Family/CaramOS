@@ -1,0 +1,29 @@
+--- a/5.8/applet.js
++++ b/5.8/applet.js
+@@ -2020,6 +2020,9 @@
+ 
+         this._dirs.sort((a, b) => {
+             const prefCats = ['ADMINISTRATION', 'PREFERENCES'];
++            // CaramOS: its own folder first (caramos.menu), as in CaramOS Looks' menus.
++            const caramosA = a.dirId === 'CaramOS', caramosB = b.dirId === 'CaramOS';
++            if (caramosA !== caramosB) return caramosA ? -1 : 1;
+             const prefIdA = prefCats.indexOf(a.dirId.toUpperCase());
+             const prefIdB = prefCats.indexOf(b.dirId.toUpperCase());
+             if (prefIdA < 0 && prefIdB >= 0) return -1;
+--- a/5.8/categoriesview.js
++++ b/5.8/categoriesview.js
+@@ -365,7 +365,13 @@
+         // Normally, newButtons array contains the correct buttons in the right order. However, if the
+         // category order is customised, we need to add any new buttons to the end of the customised list
+         // and remove any deleted categories from the customised list.
+-        if (this._inSameOrder(this.applet.settings.categories, newButtons.map(button => button.id))) {
++        // CaramOS: its own folder first: a saved order that differs from the default only in where that folder and the
++        // groups CaramOS renamed are is still the default one, so accounts from before get it first too; an order
++        // changed in other ways stays.
++        const caramosMoved = ['CaramOS', 'Accessories', 'Preferences', 'Administration'];
++        const caramosOrder = ids => ids.filter(id => !caramosMoved.includes(id));
++        if (this._inSameOrder(caramosOrder(this.applet.settings.categories),
++                              caramosOrder(newButtons.map(button => button.id)))) {
+             this.buttons = newButtons;
+             this.applet.settings.categories = newButtons.map(button => button.id);
+         } else {

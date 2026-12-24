@@ -1,0 +1,14 @@
+--- a/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py
++++ b/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py
+@@ -337,6 +337,11 @@
+                         display_name = "Linux Mint"
+                         icon = "linuxmint-logo-badge-symbolic"
+                         order = 0
++                    # CaramOS OTA 20260804223346: branded wallpaper collection
++                    if display_name == "Caramos":
++                        display_name = "CaramOS"
++                        icon = "caramos-logo-symbolic"
++                        order = 0
+                     backgrounds.append([[False, icon, display_name, xml_path, BACKGROUND_COLLECTION_TYPE_XML], display_name, order])
+ 
+         backgrounds.sort(key=lambda x: (x[2], x[1]))

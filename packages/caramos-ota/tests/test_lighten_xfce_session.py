@@ -15,6 +15,8 @@ import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 from unittest import mock
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION_ID = "20261119100200_lighten_xfce_session"
 FOLDER = ROOT / "usr/lib/python3/dist-packages/caramos_ota_update/migrations" / MIGRATION_ID
@@ -48,7 +50,7 @@ Type=Application
 Categories=
 X-GNOME-Autostart-Delay=40
 """
-# /etc/skel/.config/autostart/flameshot.desktop of the ISO (config/includes.chroot), copied into every home.
+# /etc/skel/.config/autostart/flameshot.desktop of the ISO (tests/data/iso-1x/common), copied into every home.
 FLAMESHOT = """[Desktop Entry]
 Name=Flameshot
 Comment=Screenshot tool
@@ -58,8 +60,8 @@ Terminal=false
 Type=Application
 X-GNOME-Autostart-enabled=true
 """
-ISO_FLAMESHOT = ROOT.parents[1] / "config/includes.chroot/etc/skel/.config/autostart/flameshot.desktop"
-ISO_XFWM4 = ROOT.parents[1] / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
+ISO_FLAMESHOT = iso_1x.COMMON / "etc/skel/.config/autostart/flameshot.desktop"
+ISO_XFWM4 = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml"
 # /etc/xdg/autostart of Linux Mint 22 Xfce.
 PRINT_APPLET = """[Desktop Entry]
 Name=Print Queue Applet
@@ -294,7 +296,6 @@ class LightenXfceTests(unittest.TestCase):
         self.assertIn("xfwm4 of chi: vblank_mode glx; left alone", self.logged())
         self.assertIn("xfwm4 of dung: vblank_mode not set; left alone", self.logged())
 
-    @unittest.skipUnless(ISO_XFWM4.is_file(), "the repository's config/ (not in the source package)")
     def test_the_iso_already_uses_xpresent(self) -> None:
         text = ISO_XFWM4.read_text(encoding="utf-8")
         general = ElementTree.fromstring(text.encode("utf-8")).find("property[@name='general']")
@@ -389,7 +390,6 @@ class LightenXfceTests(unittest.TestCase):
         self.assertEqual("", migration.hidden("[Desktop Entry]\nExec=y\n", ("Exec=x",), ("why",)))
         self.assertEqual("", migration.hidden("[Desktop Entry]\nExec=x\nHidden = true\n", ("Exec=x",), ("why",)))
 
-    @unittest.skipUnless(ISO_FLAMESHOT.is_file(), "the repository's config/ (not in the source package)")
     def test_the_isos_entry_is_recognised(self) -> None:
         home = self.home("iso", ISO_FLAMESHOT.read_text(encoding="utf-8"))
         self.run_migration([(home, os.getuid())])

@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 
 PACKAGE := xfdesktop4
-PPA ?= ppa:vietnamlinuxfamily/caram-os
+TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
 BUILD_IMAGE ?= ubuntu:24.04
 
@@ -25,7 +25,7 @@ UBUNTU_DSC := $(BUILD)/$(PACKAGE)_$(UBUNTU_VERSION).dsc
 TREE := $(BUILD)/xfdesktop-$(UPSTREAM_VERSION)
 UID_GID := $(shell id -u):$(shell id -g)
 
-.PHONY: help orig ubuntu-diff tree source deb upload clean
+.PHONY: help orig ubuntu-diff tree source deb upload upload-test clean
 
 help:
 	@printf '%s\n' 'xfdesktop4: the Xfce desktop, with "New > Folder" and the documents in its right-click menu' '' \
@@ -33,7 +33,8 @@ help:
 	  '  make ubuntu-diff  Show how debian/ differs from Ubuntu $(UBUNTU_VERSION)'"'"'s' \
 	  '  make source       Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
 	  '  make deb          Build the .debs in an Ubuntu 24.04 container (build/*.deb)' \
-	  '  make upload       Sign and upload the source package to $(PPA)' \
+	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
+	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
 	  '  make clean        Remove build/'
 
 # fetch(file, sha256)
@@ -82,11 +83,12 @@ deb: tree
 	  cd "/build/xfdesktop-$(UPSTREAM_VERSION)" && dpkg-buildpackage -b -us -uc'
 	@ls -1 $(BUILD)/*_$(VERSION)_*.deb
 
+# HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
 upload:
-	changes='$(BUILD)/$(PACKAGE)_$(VERSION)_source.changes'; \
-	  test -f "$$changes" || { echo 'Run: make source' >&2; exit 1; }; \
-	  gpg --verify "$$changes" >/dev/null 2>&1 || debsign -k'$(GPG_KEY)' "$$changes"; \
-	  dput '$(PPA)' "$$changes"
+	python3 -I '$(TOP)/tools/release/upload.py' xfdesktop4 --ppa main --key '$(GPG_KEY)'
+
+upload-test:
+	python3 -I '$(TOP)/tools/release/upload.py' xfdesktop4 --ppa test --n '$(N)' --key '$(GPG_KEY)'
 
 clean:
 	rm -rf $(BUILD)

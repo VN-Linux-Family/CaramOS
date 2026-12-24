@@ -94,6 +94,10 @@ GtkWidget *ln_window_get_sidebar (LnWindow *window);
  * does. The account's list from then on (ln_pins_read). */
 gboolean ln_window_is_pinned (LnWindow *window, const char *id);
 void ln_window_toggle_pin (LnWindow *window, const char *id);
+/* The small menu of a right click on an app or of the power button, while it is open: the GtkBox of its entries
+ * (GtkButton); and the power button, NULL while it is hidden (power-buttons, frame = square). */
+GtkWidget *ln_window_get_menu (LnWindow *window);
+GtkWidget *ln_window_get_power_button (LnWindow *window);
 GtkWidget *ln_window_get_card (LnWindow *window);
 
 /* The CSS of the bubble's glass (owner, 20/12): a blurred picture (URI, WIDTH x HEIGHT; NULL for none) over MONITOR as a

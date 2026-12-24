@@ -38,16 +38,23 @@ and dpkg would refuse to install it over ours. Upstream's catalog is not taken o
 After changing user-visible strings, refresh the template and merge it into `vi.po`, then translate the new
 entries (no empty or fuzzy `msgstr`; the tests check this):
 
+Two entries of the template are kept by hand: `caramos_ota_notifier/reboot_notice.py` holds its title and body as plain
+constants (`TITLE`, `BODY`), which xgettext does not see. After the first `xgettext`, put "System updates installed"
+and "Restart the computer when convenient to use the new kernel." back into the `.pot` (references
+`reboot_notice.py:30` and `:31`), or `msgmerge` turns their translations into obsolete `#~` entries. After `msgmerge`,
+check `grep -c '^#~' po/caramos-ota/vi.po` is 0.
+
 ```bash
 cd packages/caramos-ota
 xgettext --language=Python --from-code=UTF-8 --keyword=_ --keyword=ngettext:1,2 \
   --package-name=caramos-ota -o po/caramos-ota/caramos-ota.pot \
-  usr/lib/python3/dist-packages/caramos_ota_notifier/{ui,app,state,problem,auto_update}.py \
+  usr/lib/python3/dist-packages/caramos_ota_notifier/{ui,app,state,problem,auto_update,reboot_notice}.py \
   usr/lib/python3/dist-packages/caramos_ota_audit/{ui,cli}.py \
-  usr/lib/python3/dist-packages/caramos_ota/notices_window.py \
+  usr/lib/python3/dist-packages/caramos_ota/{notices_window,welcome}.py \
   $(find usr/share/caramos-ota/driver-check/caramos_driver_check -name '*.py' | sort) \
   $(find usr/share/caramos-ota/lab/caramos_lab -name '*.py' | sort) \
   usr/share/caramos-ota/open-document/caramos_open_document.py \
+  usr/share/caramos-ota/remove-application/caramos_remove_application.py \
   usr/bin/caramos-clipboard usr/bin/caramos-print-screen usr/bin/caramos-print-queue \
   $(find usr/share/caramos-ota/unicode/caramos_unicode usr/share/caramos-ota/windows-transfer/caramos_transfer \
     -name '*.py' | sort)

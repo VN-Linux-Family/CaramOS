@@ -12,10 +12,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 OVERRIDE = ROOT / "usr/share/glib-2.0/schemas/60_caramos-ota.gschema.override"
-ISO_OVERRIDE = REPO / "config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override"
+ISO_OVERRIDE = iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override"
 SCHEMA = "org.cinnamon.desktop.default-applications.terminal"
 XFCE_GROUP = f"{SCHEMA}:XFCE"
 
@@ -43,7 +44,6 @@ class XfceTerminalTests(unittest.TestCase):
         self.assertEqual("'-x'", config[XFCE_GROUP]["exec-arg"])
         self.assertNotIn(SCHEMA, config)  # Cinnamon keeps the ISO's GNOME Terminal
 
-    @unittest.skipUnless(ISO_OVERRIDE.exists(), "the source package has no config/")
     def test_the_iso_does_not_take_it_back(self) -> None:
         config = parser(ISO_OVERRIDE)
         self.assertEqual("'gnome-terminal'", config[SCHEMA]["exec"])

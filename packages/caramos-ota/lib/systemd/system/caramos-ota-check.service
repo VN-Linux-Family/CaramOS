@@ -3,8 +3,8 @@ Description=CaramOS OTA check for updates
 After=network-online.target
 Wants=network-online.target
 # Automatic updates: when the check succeeds, install what it found unless they are off or something stops them
-# (caramos_ota.auto_update). The update needs the home folders this check cannot write (ProtectHome), so it is a unit
-# of its own.
+# (caramos_ota.auto_update). The update is a unit of its own: it comes back 15 minutes later when APT is busy, and runs at
+# a low priority.
 OnSuccess=caramos-ota-auto-update.service
 
 [Service]
@@ -22,8 +22,10 @@ RestartPreventExitStatus=2 3
 # refused every install with "dpkg was interrupted" (tickets H-1218, H-1221). The installs take a minute or two.
 KillMode=mixed
 TimeoutStopSec=15min
-PrivateTmp=true
-ProtectHome=true
-LockPersonality=true
-RestrictRealtime=true
-SystemCallArchitectures=native
+# A check that never ends (a hung disk, a program that waits for ever) would keep every later check from starting: a
+# oneshot unit has no time limit of its own. After 12 hours systemd stops it like a shutdown does, so apt and dpkg still
+# finish first (KillMode, TimeoutStopSec above); the repair of a power cut and the rollout gate have their own, shorter
+# limits inside (caramos_ota/cli.py).
+TimeoutStartSec=12h
+# No sandbox: this check installs CaramOS's packages, and dpkg runs 32-bit programs too (Steam, Wine), which
+# SystemCallArchitectures=native would kill.

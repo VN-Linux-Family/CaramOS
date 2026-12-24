@@ -3,13 +3,54 @@ set -e
 
 case "$1" in
     remove|deconfigure)
-        # Stop and disable the timer on removal
+        # Stop and disable the two timers that the postinst starts: one that runs on without its file is a failed unit.
+        # --no-block, as the postinst starts them: the stop of a timer waits for a stop of its service that is under way (a
+        # shutdown), and that service may be what runs dpkg.
         if command -v systemctl >/dev/null 2>&1; then
-            systemctl stop caramos-ota-check.timer || true
-            systemctl disable caramos-ota-check.timer || true
+            for timer in caramos-ota-check.timer caramos-ota-system-update.timer; do
+                systemctl --no-block stop "$timer" || true
+                systemctl disable "$timer" || true
+            done
         fi
         # Nemo goes back to its own menus (the Xsession.d file only points at menus that exist).
         /usr/share/caramos-ota/nemo-menu/caramos-nemo-menu --remove || true
+        # The user units that a login starts, in each session that is open: without their files the services that the
+        # timers and paths start fail until the logout, and caramos-sound-level.service tries again every five seconds
+        # once PipeWire has restarted. Each user manager that runs (user@<uid>.service) is told without waiting for the
+        # stop (--no-block), and none is given more than ten seconds: one that does not answer holds the removal up no
+        # longer. Nobody logged in, no systemd, a manager that has gone meanwhile: nothing, and no error. Not at
+        # `deconfigure`: the files stay then, and nothing would start the units again before the next login.
+        # The postrm then has each of these managers read its units again, so that none of them is left in memory.
+        # tests/test_prerm_user_units.py: every unit of usr/lib/systemd/user with an [Install] section is named here.
+        if [ "$1" = remove ] && [ -z "${DPKG_ROOT:-}" ] && command -v systemctl >/dev/null 2>&1; then
+            for uid in $(timeout 10 systemctl --no-legend --plain list-units --state=active 'user@*.service' \
+                2>/dev/null | sed -n 's/.*user@\([0-9][0-9]*\)\.service.*/\1/p'); do
+                timeout 10 systemctl --quiet --user --machine="$uid@" --no-block stop \
+                    caramos-daily-wallpaper.timer caramos-ota-auto-update-notify.path caramos-ota-notices.timer \
+                    caramos-ota-reboot-notice.path caramos-sound-level.service caramos-templates.timer || true
+            done
+        fi
+        ;;
+esac
+
+# Python byte code: Python writes __pycache__ next to caramos-ota's modules when root runs them without -B. The
+# package's own programs write none since 1.7.0 (usr/bin/caramos-ota says why); what is here comes from an older
+# caramos-ota or from a program that somebody ran with sudo. No package owns the byte code, so dpkg would leave it behind
+# on purge (piuparts, tools/build/README.md). Removed before each removal and upgrade, as dh_python3's py3clean would;
+# a missing folder or a symbolic link is skipped, and a failure here never stops either. One entry for each module
+# folder of debian/install under dist-packages, then caramos-ota's own folder, which holds every other one
+# (tests/test_prerm_pycache.py).
+remove_pycache() {
+    if [ -d "$1" ] && [ ! -L "$1" ]; then
+        find "$1" -depth -type d -name __pycache__ -exec rm -rf {} + || true
+    fi
+}
+case "$1" in
+    remove|upgrade|deconfigure)
+        for module in caramos_ota caramos_ota_audit caramos_ota_notifier caramos_ota_update caramos_daily_wallpaper; do
+            remove_pycache "$DPKG_ROOT/usr/lib/python3/dist-packages/$module"
+        done
+        remove_pycache "$DPKG_ROOT/usr/share/caramos-ota"
         ;;
 esac
 

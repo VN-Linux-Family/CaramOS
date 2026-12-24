@@ -3,8 +3,42 @@ set -e
 
 case "$1" in
     purge)
-        # Remove state directory on purge
-        rm -rf /var/lib/caramos-ota
+        # On a computer that runs on packages (seed.runs_on_packages: a seeded ledger, as save_ledger writes it, or the
+        # mark of the handover from 1.x) the seed's release file and the mark go too, so that CaramOS installed again is
+        # seeded again (design 4.1.2, TC-PKG-09). With either left, the seed writes nothing and caramos-ota would run
+        # every old migration over the packages' files. No Python: caramos-ota's own files are gone.
+        # On a 1.x computer that was not handed over the release file and the ledger stay, and stay together: what the
+        # migrations did is still there, and caramos-ota installed again reads its version from the one and what ran
+        # from the other. With the release file alone it refuses every check above the last legacy release.
+        # Only this script deletes the mark, whichever package is purged first; accounts.json of the handover stays.
+        # The mark goes after the ledger. On a computer handed over from 1.x only the mark says that the packages look
+        # after it: with it gone and the ledger still there, CaramOS installed again would be taken for 1.x. So a purge
+        # that was cut is finished by the next one, and an installation after a cut one is safe too.
+        ledger=$DPKG_ROOT/var/lib/caramos-ota/migrations.json
+        state=$DPKG_ROOT/var/lib/caramos
+        packaged=no
+        if [ -f "$ledger" ] && [ ! -L "$ledger" ] && grep -q '"seeded": {' "$ledger"; then
+            packaged=yes
+        fi
+        # Never through a link: it can lead out of the root.
+        if [ ! -L "$state" ] && [ -e "$state/handover-done" ]; then
+            packaged=yes
+        fi
+        if [ "$packaged" = yes ]; then
+            rm -f "$DPKG_ROOT/etc/caramos-release"
+        fi
+
+        # The state directory, the ledger with it
+        if [ "$packaged" = no ] && [ -f "$ledger" ] && [ ! -L "$ledger" ] && [ -f "$DPKG_ROOT/etc/caramos-release" ]; then
+            find "$DPKG_ROOT/var/lib/caramos-ota" -mindepth 1 -maxdepth 1 ! -name migrations.json -exec rm -rf {} +
+        else
+            rm -rf "$DPKG_ROOT/var/lib/caramos-ota"
+        fi
+
+        if [ ! -L "$state" ] && [ -d "$state" ]; then
+            rm -f "$state/handover-done"
+            rmdir --ignore-fail-on-non-empty "$state"
+        fi
 
         # Keep /var/log/caramos-ota for debug/audit purposes
         # Uncomment the next line to remove logs on purge:
@@ -20,6 +54,31 @@ case "$1" in
         # Reload systemd after file removal
         if command -v systemctl >/dev/null 2>&1; then
             systemctl daemon-reload || true
+        fi
+        ;;
+esac
+
+case "$1" in
+    remove|purge)
+        # The user managers of the sessions that are open read their units again, now that the files are gone. The
+        # prerm stopped the units, but each manager still held them in its memory, and when PipeWire's PulseAudio
+        # server started anew in the same session (an update of PipeWire, a crash, `systemctl --user restart
+        # pipewire-pulse`), caramos-sound-level.service started with it and failed every five seconds until the logout
+        # (TC-PKG-09, seen on the ISO of 24/12/2026). user@.service has a reload since systemd 255
+        # (Type=notify-reload: SIGHUP, the same as `systemctl --user daemon-reload`), asked of the system manager for
+        # every open session at once and without waiting (--no-block); ten seconds at most if it does not answer.
+        # A reload starts and stops nothing; a person's own unit is read as it is, as at each login and at each upgrade
+        # of systemd, which re-executes every user manager; transient units (caramos-xfce-after-removal) stay. Nobody
+        # logged in, systemd not running (a chroot, the ISO build, a container), a root of its own (DPKG_ROOT), an older
+        # systemd that cannot reload a user manager: nothing, and no error. Not at an upgrade: the files stay.
+        # tests/test_postrm_user_units.py
+        if [ -z "${DPKG_ROOT:-}" ] && [ -d "$DPKG_ROOT/run/systemd/system" ] && command -v systemctl >/dev/null 2>&1; then
+            managers=$(timeout 10 systemctl --no-legend --plain list-units --state=active 'user@*.service' \
+                2>/dev/null | sed -n 's/^.*\(user@[0-9][0-9]*\.service\).*$/\1/p') || managers=
+            if [ -n "$managers" ]; then
+                # shellcheck disable=SC2086 # one word per manager
+                timeout 10 systemctl --quiet --no-block reload $managers >/dev/null 2>&1 || true
+            fi
         fi
         ;;
 esac

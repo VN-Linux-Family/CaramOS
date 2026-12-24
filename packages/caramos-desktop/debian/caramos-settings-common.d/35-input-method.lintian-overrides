@@ -1,0 +1,10 @@
+# Lotus is in its author's own repository, not on the PPA: without this source the metapackages cannot be installed, and
+# Lotus gets no updates (design 4.1).
+package-installs-apt-sources [etc/apt/sources.list.d/fcitx5-lotus.list]
+# New accounts start with a working Vietnamese input method. Accounts are made from this folder; 50-menu has the line
+# for .config itself.
+package-contains-file-in-etc-skel [etc/skel/.config/environment.d/*]
+package-contains-file-in-etc-skel [etc/skel/.config/fcitx5/*]
+package-contains-file-in-etc-skel [etc/skel/.xinputrc]
+# Read by the login shell and the display manager, never run; it keeps the #! line that it has had since 1.x.
+script-not-executable [etc/profile.d/caramos-fcitx5.sh]

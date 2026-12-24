@@ -18,7 +18,8 @@ REPO = ROOT.parents[1]
 HOOK_DIR = REPO / "config/includes.chroot/usr/lib/ubiquity/target-config"
 HOOK = HOOK_DIR / "50caramos_root_label"
 
-# Each stand-in answers from T_* variables; e2label and sfdisk only write their arguments to $T_LOG.
+# Each stand-in answers from T_* variables; e2label and sfdisk write their arguments to $T_LOG, and sfdisk says on stdout
+# what the real one says (util-linux 2.39).
 STUBS = {
     "findmnt": '[ -n "${T_SRC:-}" ] || exit 1\necho "$T_SRC"\n',
     "blkid": 'case "$*" in\n'
@@ -33,7 +34,8 @@ STUBS = {
              '  *" PARTN "*) echo "${T_PARTN:-}" ;;\n'
              'esac\n',
     "e2label": 'echo "e2label $*" >> "$T_LOG"\n',
-    "sfdisk": 'echo "sfdisk $*" >> "$T_LOG"\n',
+    "sfdisk": 'echo "sfdisk $*" >> "$T_LOG"\n'
+              "printf \"Partition name changed from '' to 'CaramOS'.\\n\\nThe partition table has been altered.\\n\"\n",
 }
 SFDISK = "sfdisk --no-reread --no-tell-kernel --part-label"
 
@@ -61,6 +63,11 @@ class RootLabelHookTests(unittest.TestCase):
                **{f"T_{key.upper()}": value for key, value in scenario.items()}}
         result = subprocess.run(["sh", str(HOOK)], env=env, capture_output=True, text=True, check=False)
         self.assertEqual(0, result.returncode, result.stderr)
+        # Ubiquity runs the hook with log-output --pass-stdout: its stdout is plugininstall.py's, the debconf channel to
+        # the installer's window. The window reads one line each time something arrives, so a burst of extra lines
+        # leaves plugininstall's next question unanswered and the installation stands still at "Configuring target
+        # system" for good (seen on 24/12/2026, before GRUB was installed). Nothing may go there.
+        self.assertEqual("", result.stdout)
         self.assertFalse(installed_copy.exists(), "the hook removes its copy from the new system")
         self.stderr = result.stderr
         return log.read_text(encoding="utf-8").splitlines()

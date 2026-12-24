@@ -13,7 +13,28 @@ on:
     # filters to tag pushes).
     paths-ignore:
       - '**.md'
+  # The two inputs. A push has none and gets no defaults either, so the file reads them only as
+  # `inputs.<name> || '<default>'`. A release tag is always compressed with xz.
   workflow_dispatch:
+    inputs:
+      test_n:
+        description: "Test number N: the packages of this commit are built as <version>~testN, 0 when nothing was uploaded"
+        type: string
+        default: '0'
+      compression:
+        description: "lz4: fast, large ISO; xz: like a release (build.sh --release)"
+        type: choice
+        options: [lz4, xz]
+        default: lz4
+  # iso-branch.yml calls this file.
+  workflow_call:
+    inputs:
+      test_n:
+        type: string
+        default: '0'
+      compression:
+        type: string
+        default: lz4
 
 permissions:
   contents: write
@@ -22,6 +43,9 @@ jobs:
   build:
     name: Build ISO ${{ matrix.edition }} (${{ startsWith(github.ref, 'refs/tags/v') && 'release' || 'dev' }})
     runs-on: ubuntu-24.04
+    # A dev build takes 13 to 18 minutes and a release build up to 30, plus up to 20 when the caramos-artwork .deb is not
+    # in the cache; a mirror that hangs must not hold the job for 6 hours.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       # Release builds one edition after the other, so only one of them creates the GitHub Release.
@@ -31,15 +55,30 @@ jobs:
         edition: [cinnamon, xfce]
     env:
       MINT_EDITION: ${{ matrix.edition }}
+      CARAMOS_TEST_N: ${{ inputs.test_n || '0' }}
+      COMPRESSION: ${{ inputs.compression || 'lz4' }}
       # Cinnamon keeps the SHA256SUMS name that the README and the landing link to.
       CHECKSUMS: ${{ matrix.edition == 'cinnamon' && 'SHA256SUMS' || format('SHA256SUMS-{0}', matrix.edition) }}
 
     steps:
+      - name: Test number and compression are valid
+        run: |
+          [[ "${CARAMOS_TEST_N}" =~ ^(0|[1-9][0-9]*)$ ]] ||
+            { echo "::error::test_n must be a whole number without a leading zero"; exit 1; }
+          [[ "${COMPRESSION}" =~ ^(lz4|xz)$ ]] || { echo "::error::compression must be lz4 or xz"; exit 1; }
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
           # packages/caramos-app-center is the VN-Linux-Family/CaramOS-app-center repository.
           submodules: true
+
+      # A release tag builds no ISO, and so uploads nothing, while a picture's source is neither confirmed nor accepted
+      # (TC-PKG-14): for whoever left out `check-release` (docs/release-process.md). It fails as well when a file it
+      # reads is missing or unreadable (tools/unconfirmed_copyright.py).
+      - name: No release with a picture whose source is neither confirmed nor accepted
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python3 -I tools/unconfirmed_copyright.py
 
       - name: Free disk space
         run: |
@@ -49,15 +88,51 @@ jobs:
           df -h /
 
       - name: Install build tools
+        # strace: the caramos-ota tests that run while build.sh builds its .deb (sudo -E keeps CI=true) trace
+        # caramos-package-helper, and fail in CI without strace.
         run: |
           sudo apt-get update
-          sudo apt-get install -y squashfs-tools xorriso rsync wget isolinux syslinux-utils build-essential debhelper gettext
+          sudo apt-get install -y squashfs-tools xorriso rsync wget isolinux syslinux-utils build-essential debhelper \
+            gettext strace python3 dpkg-dev fakeroot patch
 
-      - name: Cache Mint ISO
-        uses: actions/cache@v5
+      # From scripts/config.sh: a new MINT_VERSION or a new hash changes nothing here.
+      - name: Name and hash of Mint's ISO
+        id: mint
+        run: |
+          source scripts/config.sh
+          {
+            echo "file=${MINT_ISO_NAME}"
+            echo "key=mint-iso-${MINT_VERSION}-${MINT_EDITION}"
+            echo "sha256=${MINT_ISO_SHA256:0:12}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Restore Mint's ISO
+        id: mint-iso
+        uses: actions/cache/restore@v5
         with:
-          path: linuxmint-22.3-${{ matrix.edition }}-64bit.iso
-          key: mint-iso-22.3-${{ matrix.edition }}
+          path: ${{ steps.mint.outputs.file }}
+          key: ${{ steps.mint.outputs.key }}-${{ steps.mint.outputs.sha256 }}
+          # The two copies that main saved before the key had a hash. They take 6 GB of the 10 GB that GitHub keeps for
+          # the repository: a second pair would push them out, and the bases of desktop-piuparts.yml with them. A prefix
+          # also finds a copy with another hash; the next step drops that one. This line can go once main's two are gone.
+          restore-keys: ${{ steps.mint.outputs.key }}
+
+      # build.sh would take the wrong file for somebody's own, stop, and keep it: every build would fail until the cache is
+      # deleted by hand. Without the file it downloads the right one, which is saved below.
+      - name: Drop a wrong ISO from the cache
+        id: mint-iso-check
+        run: |
+          source scripts/config.sh
+          kept=no
+          if [ -f "${MINT_ISO_NAME}" ]; then
+            if sha256sum --check --status <<<"${MINT_ISO_SHA256}  ${MINT_ISO_NAME}"; then
+              kept=yes
+            else
+              echo "::warning::the cached ${MINT_ISO_NAME} is not the one of scripts/config.sh: it is downloaded again"
+              rm -f "${MINT_ISO_NAME}"
+            fi
+          fi
+          echo "kept=${kept}" >> "${GITHUB_OUTPUT}"
 
       - name: Verify release tag matches source version
         if: startsWith(github.ref, 'refs/tags/v')
@@ -71,21 +146,47 @@ jobs:
             exit 1
           fi
 
-      # scripts/ota_bootstrap.sh takes this .deb instead of the PPA's. Launchpad can take hours to build a new version,
+      # scripts/local_debs.sh takes these .deb files instead of the PPA's. Launchpad can take hours to build a new version,
       # and the ISO must have the one of this commit (it stops on an older one).
-      - name: Build the Xfce panel plugin
+      - name: Build the packages of the Xfce edition that change with it
         if: matrix.edition == 'xfce'
-        run: make -C packages/xfce4-caramos-plugin deb
+        run: |
+          make -C packages/xfce4-caramos-plugin deb
+          make -C packages/caramos-gtk-trim deb
+          make -C packages/xfce4-panel deb
+
+      - name: The caramos-artwork .deb of this commit
+        id: artwork
+        uses: ./.github/actions/artwork-deb
 
       - name: Build CaramOS ISO
+        # sudo -E hands build.sh MINT_EDITION, CARAMOS_TEST_N and CARAMOS_ARTWORK_DEB.
+        env:
+          ARTWORK: ${{ steps.artwork.outputs.dir }}
         run: |
+          artwork=("${ARTWORK}"/caramos-artwork_*_all.deb)
+          export CARAMOS_ARTWORK_DEB="${artwork[0]}"
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             echo "Building release from tag ${GITHUB_REF_NAME}"
+            sudo -E ./build.sh --release
+            # An ISO of ~test packages has another name (scripts/repack.sh, name_output_iso). None is ever released.
+            test -f "CaramOS-${GITHUB_REF_NAME#v}-${MINT_EDITION}-amd64.iso" ||
+              { printf "%s\n" CaramOS-*.iso; echo "::error::this is not the ISO of release ${GITHUB_REF_NAME}"; exit 1; }
+          elif [ "${COMPRESSION}" = xz ]; then
+            echo "Building dev ISO, compressed like a release"
             sudo -E ./build.sh --release
           else
             echo "Building dev ISO"
             sudo -E ./build.sh
           fi
+
+      # Only one that build.sh downloaded, and checked. A copy with the old key is not saved a second time.
+      - name: Save Mint's ISO
+        if: steps.mint-iso-check.outputs.kept == 'no'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ steps.mint.outputs.file }}
+          key: ${{ steps.mint-iso.outputs.cache-primary-key }}
 
       - name: Generate checksums
         run: sha256sum CaramOS-*.iso > "${CHECKSUMS}"
@@ -100,9 +201,10 @@ jobs:
           retention-days: 7
 
       # Cloudflare R2 (download.caramos.vietnamlinuxfamily.net), where the landing page's download buttons point;
-      # SourceForge below stays as the backup link. Only the newest release is kept on R2 (r2-upload.yml does the
-      # same for a release that is already out).
+      # SourceForge below stays as the backup link. The last step deletes the ISOs that R2 no longer needs
+      # (r2-upload.yml does the same for a release that is already out).
       - name: Upload ISO to R2
+        id: r2
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -111,7 +213,6 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           AWS_DEFAULT_REGION: auto
-          EDITION: ${{ matrix.edition }}
         run: |
           set -euo pipefail
           if [ -z "${R2_ACCOUNT_ID}" ] || [ -z "${AWS_ACCESS_KEY_ID}" ] || [ -z "${AWS_SECRET_ACCESS_KEY}" ]; then
@@ -124,13 +225,7 @@ jobs:
             --content-type application/x-iso9660-image --content-disposition "attachment; filename=${ISO_FILE}"
           aws s3 cp "${CHECKSUMS}" "s3://caramos-iso/${CHECKSUMS}" --endpoint-url "${endpoint}" --only-show-errors \
             --content-type "text/plain; charset=utf-8"
-          aws s3api list-objects-v2 --bucket caramos-iso --endpoint-url "${endpoint}" \
-              --query 'Contents[].Key' --output text | tr '\t' '\n' \
-            | { grep -E "^CaramOS-.*-${EDITION}-amd64\.iso$" || true; } | { grep -vxF "${ISO_FILE}" || true; } \
-            | while read -r old; do
-                echo "Deleting ${old}"
-                aws s3 rm "s3://caramos-iso/${old}" --endpoint-url "${endpoint}" --only-show-errors
-              done
+          echo "iso=${ISO_FILE}" >> "${GITHUB_OUTPUT}"
 
       - name: Upload ISO to SourceForge
         if: startsWith(github.ref, 'refs/tags/v')
@@ -211,3 +306,35 @@ jobs:
           # append_body, action-gh-release adds a fresh "What's Changed" block on every run, so when both jobs asked
           # for it the release page listed the changes twice.
           generate_release_notes: ${{ matrix.edition == 'xfce' }}
+
+      # tools/release/r2_keep.py says which: the ISO just uploaded, those of the last two releases and the one that the
+      # site's download button leads to stay, because the button goes to a new release up to a day after its tag. Last,
+      # and without stopping the release: when the site does not answer, nothing is deleted, this step is red, and what
+      # is left over goes with the next release. Only after an upload to R2, so only for a release tag.
+      - name: Delete the ISOs that R2 no longer needs
+        if: steps.r2.outputs.iso != ''
+        continue-on-error: true
+        timeout-minutes: 5  # an answer that never comes must not use up the job's own time
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          AWS_DEFAULT_REGION: auto
+          BUCKET: caramos-iso
+          EDITION: ${{ matrix.edition }}
+          ISO: ${{ steps.r2.outputs.iso }}
+        run: |
+          set -euo pipefail
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          offered="$(curl -sI --retry 3 --max-time 20 -o /dev/null -w '%{redirect_url}' \
+            "https://caramos.vietnamlinuxfamily.net/tai/${EDITION}")" || offered=""
+          aws s3api list-objects-v2 --bucket "${BUCKET}" --endpoint-url "${endpoint}" \
+            --query 'Contents[].Key' --output text | tr '\t' '\n' > "${RUNNER_TEMP}/on-r2.txt"
+          python3 -I tools/release/r2_keep.py "${EDITION}" "${ISO}" --offered "${offered}" \
+            < "${RUNNER_TEMP}/on-r2.txt" > "${RUNNER_TEMP}/old.txt"
+          while read -r old; do
+            echo "Deleting ${old}"
+            aws s3 rm "s3://${BUCKET}/${old}" --endpoint-url "${endpoint}" --only-show-errors
+          done < "${RUNNER_TEMP}/old.txt"

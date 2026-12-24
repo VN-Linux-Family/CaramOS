@@ -30,8 +30,10 @@ from .constants import (
     OFFLINE,
     OTA_BUSY,
     OTA_COMMAND,
+    PENDING,
     PKEXEC_COMMAND,
     PKEXEC_REFUSED,
+    UPDATE_PENDING,
     UPGRADE_TIMEOUT_SECONDS,
 )
 from .state import read_available_update, read_no_update_status, resolve_available_update_now
@@ -46,6 +48,9 @@ from .ui import (
     build_update_page,
     build_update_window,
     import_gtk,
+    needs_help,
+    source_text,
+    waiting_text,
 )
 
 LOG_VIEW_LINES = 2000   # the progress view keeps the end of the output; the result page gets all of it
@@ -103,7 +108,7 @@ def no_agent_or(outcome: str, output: str) -> str:
 
 def upgrade_outcome(return_code: int, output: str = "") -> str:
     """DONE, CANCELLED (no password given), BUSY (another update holds the OTA lock), APT_BUSY (another program
-    holds APT's lock) or FAILED.
+    holds APT's lock), PENDING (part of the update has to wait) or FAILED.
 
     Up to 1.3.9 a closed password window and an update already running elsewhere showed "Update failed" and
     offered to send the log to VNLF, though nothing went wrong.
@@ -117,6 +122,8 @@ def upgrade_outcome(return_code: int, output: str = "") -> str:
         return BUSY
     if return_code == APT_LOCKED:
         return APT_BUSY
+    if return_code == UPDATE_PENDING:
+        return PENDING
     return FAILED
 
 
@@ -126,8 +133,9 @@ def run_upgrade_stream(on_line) -> tuple[str, str]:
     output: list[str] = []
     process: subprocess.Popen[str] | None = None
     try:
+        # --knows-pending: UPDATE_PENDING has a page here; without it the engine ends with 0 (caramos_ota.cli).
         process = subprocess.Popen(
-            [PKEXEC_COMMAND, OTA_COMMAND, "--upgrade", "--yes"],
+            [PKEXEC_COMMAND, OTA_COMMAND, "--upgrade", "--yes", "--knows-pending"],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -168,7 +176,8 @@ def check_outcome(return_code: int, output: str) -> str:
     holds APT's lock: up to 1.5.4.10 that was an error, ticket H-1272), OFFLINE (the CaramOS update server could not
     be reached) or FAILED."""
 
-    if return_code == 0:
+    if return_code in (0, UPDATE_PENDING):
+        # A step that waits is no problem of the check: the update page shows what is there to install.
         return CHECKED
     if return_code in PKEXEC_REFUSED:
         return no_agent_or(CANCELLED, output)
@@ -294,9 +303,9 @@ class UpdateWindowController:
 
     def _show_update(self, update_info: dict[str, Any]) -> None:
         self.update_info = update_info
-        note = auto_update_ui.waiting_reason(update_info)
+        note, note_detail = auto_update_ui.waiting(update_info)
         info_page = build_update_page(update_info, self.start_upgrade, self.close,
-                                      auto_update=self.auto_update_switch(note))
+                                      auto_update=self.auto_update_switch(note, note_detail))
         # The update page first, then the progress page that Update switches to (see _show_page).
         self._show_page("info", info_page)
         progress_page, self.progress_bar, self.stage_label, self.log_view = build_progress_page(update_info)
@@ -356,14 +365,47 @@ class UpdateWindowController:
         except OSError:
             pass
 
-    def auto_update_switch(self, note: str = "") -> AutoUpdateSwitch:
+    def auto_update_switch(self, note: str = "", note_detail: str = "") -> AutoUpdateSwitch:
         return AutoUpdateSwitch(
             enabled=auto_update_ui.enabled(),
             on_toggle=self.toggle_auto_update,
             note=note,
             system_enabled=auto_update_ui.system_enabled(),
             on_system_toggle=self.toggle_system_update,
+            note_detail=note_detail,
+            on_help=self.help_with_wait(note, note_detail),
+            on_enable_source=self.enable_source,
+            on_source_help=self.help_with_source(),
         )
+
+    def enable_source(self, finish) -> None:
+        """The person clicked Turn the CaramOS update source on: pkexec asks for an administrator's password in a
+        thread of its own, then finish(outcome) in the main loop (auto_update_ui.enable_source)."""
+
+        def work() -> None:
+            self.GLib.idle_add(finish, auto_update_ui.enable_source())
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def help_with_source(self):
+        """Ask for help when the update source could not be turned on; None where help is not available. The request
+        carries what the person read, and the OTA log, which has the helper's reason."""
+
+        if not problem.help_available():
+            return None
+        text = "\n".join((f"The update waits: {system_auto_update.PPA_DISABLED}",
+                          source_text(FAILED, can_ask_for_help=True)))
+        return lambda: problem.ask_for_help(text, self.update_info)
+
+    def help_with_wait(self, reason: str, detail: str):
+        """Ask for help about an update that waits, where its words say to (/boot full or read-only); else None. The
+        request carries the reason and the sentence the person read, besides the end of the OTA log; the detail stays
+        on the computer (plan 4b)."""
+
+        if not needs_help(reason, detail) or not problem.help_available():
+            return None
+        text = "\n".join((f"The update waits: {reason}", waiting_text(reason, detail)))
+        return lambda: problem.ask_for_help(text, self.update_info)
 
     def toggle_auto_update(self, wanted: bool, finish) -> None:
         """The person flipped Automatic updates: pkexec asks for an administrator's password in a thread of its own,
@@ -526,7 +568,8 @@ class UpdateWindowController:
             self.progress_bar.set_fraction(1.0)
         if self.stage_label is not None:
             stages = {DONE: _("Updated."), CANCELLED: _("Not updated."), NO_AGENT: _("Not updated."), BUSY: _("Another update is running."),
-                      APT_BUSY: _("Another program is installing software.")}
+                      APT_BUSY: _("Another program is installing software."),
+                      PENDING: _("Not everything could be installed yet.")}
             self.stage_label.set_text(stages.get(outcome, _("Could not update.")))
 
         # Only a real failure goes to VNLF; no password or a busy updater only needs another try.
@@ -534,8 +577,19 @@ class UpdateWindowController:
         if outcome == FAILED and problem.help_available():
             on_help = lambda: problem.ask_for_help(detail, self.update_info)   # noqa: E731
         on_retry = self.start_upgrade if outcome in (CANCELLED, NO_AGENT, BUSY, APT_BUSY) else None
-        self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
-                                                    update_info=self.update_info))
+        if outcome != PENDING:
+            self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
+                                                        update_info=self.update_info))
+        else:
+            # Why it waits, from the newest transaction: its words, and Ask for help only where they say so.
+            reason, wait_detail = system_auto_update.pending_wait(auto_update_ui.read_state())
+            if needs_help(reason, wait_detail) and problem.help_available():
+                on_help = lambda: problem.ask_for_help(detail, self.update_info)   # noqa: E731
+            self._show_page("result", build_result_page(outcome, detail, self.close, on_help, on_retry,
+                                                        update_info=self.update_info, reason=reason,
+                                                        wait_detail=wait_detail,
+                                                        on_enable_source=self.enable_source,
+                                                        on_source_help=self.help_with_source()))
         # The title stays the app's name, "Update Center": the page says how the update went.
         self.window.set_deletable(True)
         return False

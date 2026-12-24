@@ -1,6 +1,7 @@
-"""The installer's slides are in two places: the ISO overlay (config/includes.chroot) and this package. The ISO build
-copies the overlay first, then migration 1.0.6 copies the package's slides over it, so an older copy here wins: CaramOS
-1.6.0 showed the Vietnamese slides to people who installed in English (2026-12-23)."""
+"""The installer's slides are in two places: the ISO's own files (config/includes.chroot/usr/share/ubiquity-slideshow)
+and this package. The ISO build of 1.x copied the first ones, then migration 1.0.6 copied the package's slides over them,
+so an older copy here won: CaramOS 1.6.0 showed the Vietnamese slides to people who installed in English (2026-12-23).
+Since 1.7.0 no migration runs while the image is built, but the migration and its copy are still in this package."""
 
 import filecmp
 import unittest

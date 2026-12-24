@@ -1,0 +1,10 @@
+#!/bin/sh
+# piuparts runs this in its chroot once it has written its own /etc/apt/sources.list and run apt-get update
+# (tools/build/README.md). The base's own sources are files under /etc/apt/sources.list.d/, which piuparts leaves
+# (review round 2 P27): Mint's and Lotus's packages must still come from them, or the run would test against Ubuntu
+# alone.
+set -e
+policy=$(apt-cache policy mint-meta-core fcitx5-lotus)
+echo "${policy}"
+echo "${policy}" | grep -q ' http://packages\.linuxmint\.com zena/' || { echo "FAIL: Mint's source is gone" >&2; exit 1; }
+echo "${policy}" | grep -q ' https://fcitx5-lotus\.pages\.dev/apt/noble noble/' || { echo "FAIL: Lotus's source is gone" >&2; exit 1; }

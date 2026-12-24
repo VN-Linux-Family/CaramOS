@@ -1,0 +1,30 @@
+# The list of 35-input-method.preinst, when no postinst came to read it, and the unit's link and state
+# (35-input-method.postinst). Not at abort-upgrade: the version before may still have to be configured. Once dpkg has a
+# record of one of the package's files, the list is one that stayed after a power cut: only a purge takes it, as it takes
+# the records, and a package that is removed and installed again still finds it.
+case "$1" in
+    remove | purge | abort-install)
+        list=$DPKG_ROOT/var/lib/caramos/input-method-deleted
+        if [ -e "$list" ] || [ -e "$list.caramos-new" ]; then
+            configured=
+            if [ "$1" != purge ]; then
+                configured=$(
+                    dpkg-query -W -f '${Conffiles}\n' caramos-settings-common 2>/dev/null |
+                        awk 'length($2) == 32 { print "yes"; exit }'
+                )
+            fi
+            if [ -z "$configured" ]; then
+                rm -f -- "$list" "$list.caramos-new"
+                rmdir --ignore-fail-on-non-empty -- "$DPKG_ROOT/var/lib/caramos"
+            fi
+        fi
+        ;;
+esac
+if [ "$1" = purge ]; then
+    unit=caramos-fcitx5-lotus-system-enable.service
+    rm -f -- "$DPKG_ROOT/etc/systemd/system/multi-user.target.wants/$unit.caramos-new" # after a kill
+    deb-systemd-helper purge "$unit" > /dev/null || caramos_log "input method: deb-systemd-helper purge $unit failed"
+    # The boot program's record of the accounts whose Lotus server it enabled. The links stay, as Lotus' own do.
+    rm -f -- "$DPKG_ROOT/var/lib/caramos/lotus-server-accounts" "$DPKG_ROOT/var/lib/caramos/lotus-server-accounts.caramos-new"
+    rmdir --ignore-fail-on-non-empty -- "$DPKG_ROOT/var/lib/caramos" 2>/dev/null || true
+fi

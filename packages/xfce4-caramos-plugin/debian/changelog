@@ -1,3 +1,66 @@
+xfce4-caramos-plugin (2.22.0) noble; urgency=medium
+
+  * Launcher: a right click on an app (or the Menu key) offers "Add to the
+    desktop" and "Uninstall" again, as the old menu did, beside "Pin to the
+    top" (H-1290, H-1291). Uninstalling goes through Mint's own window, which
+    names the packages first and which CaramOS guards.
+  * Launcher: a power button at the right end of the search box: Sleep,
+    Restart, Shut down and Log out; the last three ask first, and the second
+    click of a double click on one of them is no answer. Not where the menu
+    has its own row of power buttons, and not in the square frame.
+  * Launcher: the menu of a right click also opens on the apps of the last
+    column. GTK did not show it where it had no room to its right. A press
+    beside it only closes it.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 12:30:00 +0700
+
+xfce4-caramos-plugin (2.21.2) noble; urgency=medium
+
+  * Launcher: a click on a file found by a search opens it, also while the
+    search still looks through the home folder. The menus drew the files'
+    tiles again each time more were found, and a tile drawn again between
+    the press and the release of the mouse button lost the click. What is
+    found meanwhile now waits for the release, and nothing is drawn again
+    when the files shown stay the same.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 11:45:00 +0700
+
+xfce4-caramos-plugin (2.21.1) noble; urgency=medium
+
+  * Launcher: Software Sources, the login window's settings and the other apps
+    that ask for the administrator's password themselves (Exec=pkexec) open.
+    Nothing happened when somebody pressed them: the launcher started them
+    through a process that ends at once, and pkexec refuses to work then.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 04:40:00 +0700
+
+xfce4-caramos-plugin (2.21.0) noble; urgency=medium
+
+  * Launcher: the icons of its home view are read in time before the first
+    opening after a login or a change of look, which is more than twice as
+    fast now. They were read before too, but in a way that GTK could not use
+    again, so the first opening read each of them once more.
+  * caramos-launcher --use: the panel it restarts finds CaramOS's Xfce defaults in
+    /usr/share/caramos/xfce too, in the order /etc/xdg/caramos-xfce,
+    /usr/share/caramos/xfce, the rest (each only where it exists); machines
+    with only the old folder get the order they had.
+  * caramos-launcher --use: without a panel that runs (before the desktop
+    starts, after a crash) it only changes the settings. It opened Xfce's
+    error window and waited until somebody closed it.
+  * The lunar calendar is written anew from the astronomy (the source of the
+    old calculation was not recorded): the dates come out of a table for the
+    lunar years 1800-2199, the same one as on Cinnamon. Every day before May
+    2054 is as before. A day outside the table shows no lunar date.
+  * Control Center: when the screen changes size, the bar of a CaramOS Looks
+    look gets its strip again at the new width (session.py strip-width of
+    CaramOS Looks), a second after the last change.
+  * Control Center: on a laptop's screen (768 or 800 lines) it keeps its top on
+    the screen when a part of it is open, or that part where not all of it fits.
+    "Suspend" and the heading of "Power", and the buttons above it, were beyond
+    the upper edge.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 21:00:00 +0700
+
 xfce4-caramos-plugin (2.20.0) noble; urgency=medium
 
   * Launcher (launcher-6): with pins from CaramOS Looks, two rows of pinned

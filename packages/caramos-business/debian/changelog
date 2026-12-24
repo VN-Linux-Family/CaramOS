@@ -1,3 +1,21 @@
+caramos-business (0.4.3) noble; urgency=medium
+
+  * Firefox: the agent changes only the settings the company manages in
+    /etc/firefox/policies/policies.json. Before, it wrote the whole file
+    again every 5 minutes from a copy of its first run, so whatever an
+    administrator or CaramOS put into the file later was lost. A setting
+    the company gives up gets its earlier value back; a file with a mistake
+    in it is left as it is and reported (#358).
+  * The earlier values are saved before the file is written, and leaving the
+    company says what could not be put back (#358).
+  * A dpkg trigger tells CaramOS's settings that this version is there: they
+    then add CaramOS's own links to Firefox, which waited for it (#365).
+  * A drive that was full once no longer stops the admin server and the
+    settings window's helper with "marshal data too short": both write no
+    Python byte code any more.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 21:00:00 +0700
+
 caramos-business (0.4.2) noble; urgency=medium
 
   * The look of the system: the system accent colour, libadwaita's buttons

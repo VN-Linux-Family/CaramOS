@@ -14,6 +14,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION_ID = "20261215210000_lighten_cinnamon_session"
 FOLDER = ROOT / "usr/lib/python3/dist-packages/caramos_ota_update/migrations" / MIGRATION_ID
@@ -45,7 +47,7 @@ Categories=
 X-GNOME-Autostart-Delay=40
 X-MATE-Autostart-Delay=40
 """
-# /etc/skel/.config/autostart/flameshot.desktop of the ISO (config/includes.chroot), copied into every home.
+# /etc/skel/.config/autostart/flameshot.desktop of the ISO (tests/data/iso-1x/common), copied into every home.
 FLAMESHOT = """[Desktop Entry]
 Name=Flameshot
 Comment=Screenshot tool
@@ -72,8 +74,8 @@ def parse(text: str) -> dict[str, str]:
     return dict(line.split("=", 1) for line in text.splitlines() if "=" in line and not line.startswith("#"))
 
 
-ISO_FLAMESHOT = ROOT.parents[1] / "config/includes.chroot/etc/skel/.config/autostart/flameshot.desktop"
-ISO_SCREENSHOT_KEYS = ROOT.parents[1] / "config/includes.chroot/etc/dconf/db/local.d/02-caramos-screenshot-keys"
+ISO_FLAMESHOT = iso_1x.COMMON / "etc/skel/.config/autostart/flameshot.desktop"
+ISO_SCREENSHOT_KEYS = iso_1x.COMMON / "etc/dconf/db/local.d/02-caramos-screenshot-keys"
 
 
 class LightenCinnamonTests(unittest.TestCase):
@@ -348,7 +350,6 @@ class LightenCinnamonTests(unittest.TestCase):
                                                     ("why",)))
         self.assertEqual("", migration.switched_off("Exec=x\n", ("Exec=x",), ("why",)))
 
-    @unittest.skipUnless(ISO_FLAMESHOT.is_file(), "the repository's config/ (not in the source package)")
     def test_the_isos_entry_is_already_off(self) -> None:
         # make overlay / make quick copy the overlay again after the migrations ran in the ISO build: the overlay's
         # entry must already be the switched-off one, not turn Flameshot on again in /etc/skel.
@@ -357,7 +358,6 @@ class LightenCinnamonTests(unittest.TestCase):
         self.run_migration([(home, os.getuid())])
         self.assertIn("already off, or the user's own; left alone", self.logged())
 
-    @unittest.skipUnless(ISO_SCREENSHOT_KEYS.is_file(), "the repository's config/ (not in the source package)")
     def test_super_shift_s_still_runs_flameshot_gui(self) -> None:
         # flameshot gui takes the screenshot without a Flameshot already running; Print Screen does not use it.
         text = ISO_SCREENSHOT_KEYS.read_text(encoding="utf-8")

@@ -1,5 +1,10 @@
 [Unit]
 Description=CaramOS system updates, daily
+# systemd orders this before the service, always, so at a shutdown it stops only after the service has ended. Nothing else
+# of the shutdown may wait for it then (the service says why): with the default dependencies sysinit.target would.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
 
 # About 20 minutes after each start and then once a day: a computer that is never on at night, as in an office or a
 # school, updates on the day it is used, a little after the daily check (10 minutes) and the desktop have come up. The

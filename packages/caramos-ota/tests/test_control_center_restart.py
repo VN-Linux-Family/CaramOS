@@ -236,7 +236,7 @@ class MaintainerScriptTests(unittest.TestCase):
     def test_postinst_asks_for_the_restart_after_an_upgrade_and_never_fails(self):
         result, calls = self.run_postinst("configure", "1.5.2.1-0caramos1", dpkg_root="")
         self.assertEqual(0, result.returncode, result.stderr)  # the stub fails with 3
-        self.assertEqual("-I -m caramos_ota.control_center_restart --old-version 1.5.2.1-0caramos1\n", calls)
+        self.assertEqual("-IB -m caramos_ota.control_center_restart --old-version 1.5.2.1-0caramos1\n", calls)
         self.assertFalse(self.before.exists())
 
     def test_postinst_does_not_ask_on_a_first_install_or_in_another_root(self):

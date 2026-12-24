@@ -6,6 +6,7 @@ See caramos_lab/watchdog.py. Only the standard library and the small lab modules
 
 import sys
 
+sys.dont_write_bytecode = True  # as root: usr/bin/caramos-ota says why
 sys.path.insert(0, "/usr/share/caramos-ota/lab")
 
 from caramos_lab.watchdog import main  # noqa: E402

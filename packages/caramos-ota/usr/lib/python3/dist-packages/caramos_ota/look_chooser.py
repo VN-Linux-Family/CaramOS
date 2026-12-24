@@ -17,6 +17,8 @@ OPEN_FILE = "caramos-look-first-run"
 MARK = Path(".config/caramos/look/first-run")
 WAIT = 15 * 60  # seconds, at most, for the chooser to close
 DESKTOPS = ("X-Cinnamon", "XFCE")  # where the chooser opens: OnlyShowIn of its autostart entry
+# A computer that is being converted from Linux Mint (the journal of caramos-convert), or was and has not been restarted.
+CONVERTING = (Path("var/lib/caramos/converting"), Path("run/caramos-convert/converted"))
 START_WAIT = 20  # seconds, at most, for a chooser that has its mark but is not up yet (a slow first login)
 
 
@@ -28,6 +30,11 @@ def is_open(runtime_dir: Path | None = None, proc: Path = Path("/proc")) -> bool
         return b"customize" in (proc / str(pid) / "cmdline").read_bytes()
     except (OSError, ValueError):
         return False
+
+
+def before_conversion(root: Path = Path("/")) -> bool:
+    """Whether this session is still the person's Linux Mint: nothing of a first login shows before the restart."""
+    return any((root / path).exists() for path in CONVERTING)
 
 
 def wait(

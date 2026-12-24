@@ -12,7 +12,7 @@ colours (its SVGs paint them at 80 % over the black disc), with Bibata's geometr
 16 to 96 pixels, so large and HiDPI cursors turn as smoothly.
 
 The theme holds only these two cursors (and the names that point to them); index.theme inherits every other cursor
-from Bibata-Modern-Classic, which the ISO installs (config/hooks/live/0100-caramos-setup.hook.chroot).
+from Bibata-Modern-Classic, which package caramos-artwork installs.
 
 Usage:
   ./tools/build-busy-cursor.py                  # download the pinned Bibata release (checked against its SHA-256)

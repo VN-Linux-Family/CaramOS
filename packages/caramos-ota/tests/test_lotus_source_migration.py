@@ -13,8 +13,6 @@ from unittest import mock
 from caramos_ota_update.context import MigrationContext
 
 ROOT = Path(__file__).parents[1]
-REPO = ROOT.parents[1]
-HOOK = REPO / "config/hooks/live/0150-fcitx5-lotus.hook.chroot"
 MIGRATION_DIR = ROOT / "usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261117100000_lotus_source_amd64_only"
 
 migration = importlib.import_module("caramos_ota_update.migrations.20261117100000_lotus_source_amd64_only.migration")
@@ -106,18 +104,6 @@ class LotusSourceTests(unittest.TestCase):
         for key in ("title", "summary", "title_en", "summary_en", "size", "size_en"):
             self.assertTrue(manifest[key].strip(), key)
         self.assertTrue(manifest["release_notes_vi"] and manifest["release_notes_en"])
-
-
-@unittest.skipUnless(HOOK.exists(), "the ISO hooks are not in the source package")
-class LotusHookTests(unittest.TestCase):
-    def test_the_iso_writes_the_fixed_line(self) -> None:
-        hook = HOOK.read_text(encoding="utf-8")
-        self.assertIn("deb [arch=amd64 signed-by=/etc/apt/keyrings/fcitx5-lotus.gpg] https://fcitx5-lotus.pages.dev",
-                      hook)
-        line = next(line for line in hook.splitlines() if line.startswith("printf 'deb "))
-        written = line.split("'")[1].replace("%s", "noble").replace("\\n", "\n")
-        self.assertEqual(FIXED, written)
-        self.assertEqual(FIXED, migration.fix_one_line(written))
 
 
 if __name__ == "__main__":

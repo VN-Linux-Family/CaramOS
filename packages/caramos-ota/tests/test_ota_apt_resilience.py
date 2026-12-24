@@ -9,14 +9,16 @@
 from __future__ import annotations
 
 import io
+import os
 import subprocess
+import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota import apt, cli
+from caramos_ota import apt, cli, logging_utils, rollout
 
 GITHUB_IO_FAILURE = """E: Failed to fetch https://github.io/./InRelease  Clearsigned file is not valid, got 'NOSPLIT' (does the network require authentication?)
 E: The repository 'https://github.io ./ InRelease' is not signed.
@@ -184,6 +186,48 @@ class ListsLockTests(unittest.TestCase):
         self.assertEqual(apt.DPKG_LOCK_TIMEOUT_SECONDS, apt.LISTS_LOCK_WAIT_SECONDS)
 
 
+class LogTests(unittest.TestCase):
+    """A log that cannot be written, on a full disk or in a folder that is read-only, never ends an update."""
+
+    def test_a_full_disk_and_a_folder_that_cannot_be_written(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        (Path(folder.name) / "file").write_text("", encoding="utf-8")
+        for log_dir, log_file in ((Path(folder.name) / "file/caramos-ota", None), (None, Path("/dev/full"))):
+            with self.subTest(log_dir=log_dir, log_file=log_file), \
+                    mock.patch.object(logging_utils, "_log_file", log_file), redirect_stderr(io.StringIO()) as err:
+                if log_dir:
+                    with mock.patch.object(logging_utils, "LOG_DIR", log_dir):
+                        logging_utils.init_log()
+                    self.assertIsNone(apt.current_log_file())
+                    self.assertIn("No log", err.getvalue())
+                logging_utils.log_info("installing")
+                logging_utils.log_warn("still in the journal")
+                apt._append_to_log("what apt-get said")
+                self.assertTrue(apt.run_command(["true"]))
+                self.assertIn("still in the journal", err.getvalue())
+
+    def test_a_command_can_always_say_what_is_wrong(self) -> None:
+        """What dpkg and apt-get say on stderr goes into the log. On a full disk the script of a package that wrote a
+        line there failed, and dpkg with it; and without a log apt's "E:" lines were thrown away. They go to the journal
+        then, where caramos-ota's own errors go."""
+
+        script = ("import sys\nfrom pathlib import Path\nfrom caramos_ota import apt, logging_utils\n"
+                  "logging_utils._log_file = Path(sys.argv[1]) if sys.argv[1] else None\n"
+                  "print(apt.run_command(['sh', '-c', 'echo E: said >&2'], allow_fail=True).returncode)\n"
+                  "print(logging_utils.current_log_file())\n")
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "ota.log"
+            for log_file, in_journal, kept in (("/dev/full", True, None), ("", True, None), (str(log), False, log)):
+                with self.subTest(log_file=log_file):
+                    result = subprocess.run([sys.executable, "-c", script, log_file], capture_output=True, text=True,
+                                            env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}, check=True)
+                    self.assertEqual(f"0\n{kept}\n", result.stdout)
+                    self.assertEqual(in_journal, "E: said" in result.stderr)
+                    self.assertEqual(log_file == "/dev/full", "No log: /dev/full cannot be written" in result.stderr)
+            self.assertIn("E: said", log.read_text(encoding="utf-8"))
+
+
 class CandidateVersionTests(unittest.TestCase):
     def test_apt_cache_runs_in_english_on_a_vietnamese_system(self) -> None:
         # What apt-cache policy prints with LANG=vi_VN and LANGUAGE=vi_VN:vi, as on CaramOS installs.
@@ -201,6 +245,17 @@ class CandidateVersionTests(unittest.TestCase):
 
 
 class SelfUpdateTests(unittest.TestCase):
+    """Without a rollout: tests/test_self_update_gate.py has the ones that wait."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        for patcher in (mock.patch.object(rollout, "URL", ""),
+                        mock.patch.object(rollout, "STATE_FILE", Path(folder.name) / "rollout.json"),
+                        mock.patch.dict(apt.os.environ, {rollout.URL_ENV: ""})):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def run_self_update(self, *, install_ok: bool, status: dict[str, tuple[str, str]], candidates: dict[str, str],
                         apt_busy: bool = False):
         installed = []
@@ -216,6 +271,9 @@ class SelfUpdateTests(unittest.TestCase):
                 mock.patch.object(cli.auto_update, "apt_busy", return_value=apt_busy), \
                 mock.patch.object(cli, "finish_interrupted_dpkg", side_effect=lambda: installed.append("repair")), \
                 mock.patch.object(apt, "package_status", side_effect=package_status), \
+                mock.patch.object(cli, "package_status", side_effect=package_status), \
+                mock.patch.object(cli, "held_packages", return_value=set()), \
+                mock.patch.object(cli, "install_alone", return_value=False), \
                 mock.patch.object(cli, "candidate_version", side_effect=lambda name: candidates.get(name, "")), \
                 mock.patch.object(apt, "candidate_version", side_effect=lambda name: candidates.get(name, "")), \
                 mock.patch.object(cli, "broken_packages", return_value=["nvidia-dkms-470"]), \
@@ -238,8 +296,9 @@ class SelfUpdateTests(unittest.TestCase):
         self.assertIn("nvidia-dkms-470", out)
 
     def test_not_installed_still_stops(self) -> None:
-        _installed, exit_code, out, _execv = self.run_self_update(
+        installed, exit_code, out, _execv = self.run_self_update(
             install_ok=False, status={"caramos-ota": ("ii", "1.3.3-0caramos1")}, candidates={"caramos-ota": "1.3.4-0caramos1"})
+        self.assertEqual(["repair", ["caramos-ota=1.3.4-0caramos1"]], installed)
         self.assertEqual(apt.EXIT_APT, exit_code)
         self.assertIn("Failed to update caramos-ota", out)
 
@@ -252,8 +311,9 @@ class SelfUpdateTests(unittest.TestCase):
         self.assertIn("Another program is installing or updating software", out)
 
     def test_without_a_known_candidate_a_failed_install_stops(self) -> None:
-        _installed, exit_code, _out, _execv = self.run_self_update(
+        installed, exit_code, _out, _execv = self.run_self_update(
             install_ok=False, status={"caramos-ota": ("ii", "1.3.3-0caramos1")}, candidates={})
+        self.assertEqual(["repair", ["caramos-ota"]], installed)
         self.assertEqual(apt.EXIT_APT, exit_code)
 
     def test_a_broken_lotus_is_upgraded_with_the_engine(self) -> None:

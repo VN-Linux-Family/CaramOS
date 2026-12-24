@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota import welcome
+from caramos_ota import look_chooser, welcome
 
 PACKAGE = Path(__file__).resolve().parents[1]
 WELCOME = PACKAGE / "usr/lib/python3/dist-packages/caramos_ota/welcome.py"
@@ -88,6 +88,40 @@ class DriverCheckDueTests(unittest.TestCase):
             state.parent.mkdir()
             state.write_text('{"first_check_done": true, "seen": []}', encoding="utf-8")
             self.assertFalse(welcome.driver_check_due(env))
+
+
+class BeforeConversionTests(unittest.TestCase):
+    """A login between the conversion of a Linux Mint computer and its restart (plan-phase-3.md, Task 11): the desktop is
+    still the person's own, and the welcome of CaramOS comes once, after the restart."""
+
+    def test_journal_and_mark(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.assertFalse(look_chooser.before_conversion(root))
+            for path in ("var/lib/caramos/converting", "run/caramos-convert/converted"):
+                with self.subTest(path=path):
+                    (root / path).parent.mkdir(parents=True)
+                    (root / path).touch()
+                    self.assertTrue(look_chooser.before_conversion(root))
+                    (root / path).unlink()
+
+    def test_nothing_shows_and_nothing_is_used_up(self) -> None:
+        sys.path.insert(0, str(PACKAGE / "usr/share/caramos-ota/driver-check"))
+        self.addCleanup(sys.path.remove, str(PACKAGE / "usr/share/caramos-ota/driver-check"))
+        from caramos_driver_check import app
+
+        for waits in (True, False):
+            with self.subTest(waits=waits), mock.patch.object(look_chooser, "before_conversion", lambda: waits), \
+                    mock.patch.object(welcome, "plan", return_value=[]) as plan, \
+                    mock.patch.object(app, "make_scanner", side_effect=InterruptedError) as scanner:
+                self.assertEqual(welcome.main(["caramos-customize", "--first-run"]), 0)
+                if waits:
+                    self.assertEqual(app.autostart(), 0)
+                else:
+                    self.assertRaises(InterruptedError, app.autostart)
+                self.assertEqual((plan.called, scanner.called), (not waits, not waits))
+                # A device that was plugged in just now is news in any session.
+                self.assertRaises(InterruptedError, app.autostart, hotplug=True)
 
 
 class WindowRuleTests(unittest.TestCase):

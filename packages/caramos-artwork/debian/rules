@@ -1,0 +1,14 @@
+#!/usr/bin/make -f
+# The Makefile next to debian/ is for developers, not for the package build.
+%:
+	dh $@ --buildsystem=none
+
+# The trees as upstream made them, then CaramOS's own changes on top. No network, no upstream code. -m: the tarballs
+# have every time at 0, which lintian takes for a mistake; the files get the changelog's date (SOURCE_DATE_EPOCH).
+override_dh_auto_install:
+	mkdir -p debian/caramos-artwork
+	for tarball in vendor/*.tar.xz; do tar -xmf "$$tarball" -C debian/caramos-artwork || exit 1; done
+	cp -a files/. debian/caramos-artwork/
+
+# It would rewrite the theme's PNG files: the package ships the bytes the machines in use have.
+override_dh_strip_nondeterminism:

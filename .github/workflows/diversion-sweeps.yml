@@ -1,0 +1,99 @@
+# Every way to cut a dpkg call short while CaramOS's packages divert files of other packages
+# (packages/caramos-desktop/lib/divert.sh), patch them (lib/patches.sh) and give them back (lib/patched.sh): dpkg killed
+# before each command, and each command failing, for every call that dpkg can make of the scripts, with what a person or
+# the next update may do after it. `make test` in pr-checks.yml runs ten of these sweeps for every pull request (seven
+# of test_divert, three of test_patches); all of them take too long for that, so they run only when something that they
+# test changes.
+# The same for the name of the system, which caramos-branding diverts (test_identity, with the built packages): three of
+# its sweeps run for every pull request.
+name: diversion sweeps
+
+on:
+  pull_request:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - .github/workflows/diversion-sweeps.yml
+      - packages/caramos-desktop/lib/common.sh
+      - packages/caramos-desktop/lib/divert.sh
+      - packages/caramos-desktop/lib/originals.sh   # the scripts of a .replace line call it
+      - packages/caramos-desktop/lib/patched.sh
+      - packages/caramos-desktop/lib/patches.sh
+      - packages/caramos-desktop/tools/maintscripts.py   # writes the calls that the sweeps' packages run
+      - packages/caramos-desktop/tests/fakepkg.py
+      - packages/caramos-desktop/tests/harness.py
+      - packages/caramos-desktop/tests/test_divert.py
+      - packages/caramos-desktop/tests/test_patches.py
+      - packages/caramos-desktop/tests/realfiles.py
+      # The name of the system (test_identity), written by caramos-ota.
+      - packages/caramos-desktop/debian/caramos-branding.d/10-identity.*
+      - packages/caramos-desktop/lib/identity.sh
+      - packages/caramos-desktop/tests/test_identity.py
+      - packages/caramos-ota/usr/lib/caramos-ota/caramos-package-helper
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/identity.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/ledger.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/version_metadata.py
+  push:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - .github/workflows/diversion-sweeps.yml
+      - packages/caramos-desktop/lib/common.sh
+      - packages/caramos-desktop/lib/divert.sh
+      - packages/caramos-desktop/lib/originals.sh
+      - packages/caramos-desktop/lib/patched.sh
+      - packages/caramos-desktop/lib/patches.sh
+      - packages/caramos-desktop/tools/maintscripts.py
+      - packages/caramos-desktop/tests/fakepkg.py
+      - packages/caramos-desktop/tests/harness.py
+      - packages/caramos-desktop/tests/test_divert.py
+      - packages/caramos-desktop/tests/test_patches.py
+      - packages/caramos-desktop/tests/realfiles.py
+      # The name of the system (test_identity), written by caramos-ota.
+      - packages/caramos-desktop/debian/caramos-branding.d/10-identity.*
+      - packages/caramos-desktop/lib/identity.sh
+      - packages/caramos-desktop/tests/test_identity.py
+      - packages/caramos-ota/usr/lib/caramos-ota/caramos-package-helper
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/identity.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/ledger.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/version_metadata.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the run of the previous one.
+concurrency:
+  group: diversion-sweeps-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  sweeps:
+    name: dpkg cut short at every command, all sweeps
+    runs-on: ubuntu-24.04
+    # 10 to 15 minutes, the build of the packages included; a call that hangs must not hold the job for 6 hours.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install fakeroot and the build tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot
+          sudo apt-get build-dep -y -qq --no-install-recommends ./packages/caramos-ota/
+      - name: Build caramos-branding and caramos-ota for test_identity (the others build their own small packages)
+        run: make -C packages/caramos-desktop test-debs
+      - name: All sweeps
+        working-directory: packages/caramos-desktop/tests
+        env:
+          CARAMOS_SWEEPS: all
+          CARAMOS_DESKTOP_DEBS: ../dist
+        shell: bash
+        # unittest is content with skipped tests. Here a skipped sweep is a mistake, for example in CARAMOS_SWEEPS.
+        run: |
+          CARAMOS_OTA_DEB=$(printf '%s\n' ../dist/ota/caramos-ota_*_all.deb)
+          export CARAMOS_OTA_DEB
+          python3 -B -m unittest -v test_divert.KilledAnywhereTests test_patches.KilledAnywhereTests \
+            test_identity.EveryMomentTests test_identity.IdentityTests.test_missing_identity_file_1x 2>&1 |
+            tee "$RUNNER_TEMP/sweeps.log"
+          if ! grep -qx OK "$RUNNER_TEMP/sweeps.log"; then
+            echo '::error::a sweep was skipped: all of them have to run here'
+            exit 1
+          fi

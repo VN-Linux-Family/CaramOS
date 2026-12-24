@@ -1,0 +1,68 @@
+# CaramOS: the look, the login screen and the few other defaults of a new account that Cinnamon and Xfce share. Somebody
+# who chose something else keeps it: these are only defaults.
+#
+# These are the values in force on CaramOS 1.5.4.12, not all that its 99_caramos.gschema.override named: Linux Mint's
+# mint-artwork.gschema.override sorts after that one and won over many of its values, and /etc/dconf/db/local.d/ over
+# others. This file sorts after Mint's, so every line here counts. The desktop's own keys (panel, shortcuts, lock,
+# power) are in the fragments of the two editions. What caramos-ota sets, the fonts of the lock and login screens among
+# it, stays in its own overrides.
+
+# Xfce: light-locker locks the screen 15 minutes after the power manager blanks it, which is after 15 minutes: half an
+# hour without use. Its own 5 seconds made people think CaramOS logged them out.
+[apps.light-locker]
+lock-after-screensaver=uint32 900
+
+# Bluetooth is in the Control Center, so Blueman shows no icon of its own.
+[org.blueman.general]
+plugin-list=['!ShowConnected', '!StatusIcon']
+
+[org.cinnamon]
+app-menu-icon-name='caramos-logo-symbolic'
+system-icon='caramos-logo-symbolic'
+
+[org.cinnamon.desktop.background]
+picture-uri='file:///usr/share/backgrounds/caramos/default.png'
+
+[org.cinnamon.desktop.interface]
+cursor-theme='Bibata-Modern-Classic-CaramOS'
+font-name='Be Vietnam Pro 10'
+gtk-theme='Cinnamon-Delight'
+icon-theme='Tela-circle-light'
+
+[org.cinnamon.desktop.wm.preferences]
+theme='Cinnamon-Delight'
+
+[org.cinnamon.theme]
+name='Cinnamon-Delight'
+
+[org.gnome.desktop.background]
+picture-uri='file:///usr/share/backgrounds/caramos/default.png'
+
+[org.gnome.desktop.interface]
+cursor-theme='Bibata-Modern-Classic-CaramOS'
+font-name='Be Vietnam Pro 10'
+gtk-theme='Cinnamon-Delight'
+icon-theme='Tela-circle-light'
+
+[org.gnome.desktop.wm.preferences]
+theme='Cinnamon-Delight'
+
+[org.mate.background]
+picture-filename='/usr/share/backgrounds/caramos/default.png'
+
+[org.mate.interface]
+gtk-theme='Cinnamon-Delight'
+icon-theme='Tela-circle-light'
+
+# The left pane of Files is a folder tree that opens out like Windows Explorer's (the Tin học lesson "cây thư mục").
+[org.nemo.window-state]
+side-pane-view='tree'
+
+# The login screen, on Xfce the lock screen too. /etc/lightdm/slick-greeter.conf, which Mint's Login Window settings
+# write, wins over these.
+[x.dm.slick-greeter]
+background='/usr/share/backgrounds/caramos/default.png'
+cursor-theme-name='Bibata-Modern-Classic-CaramOS'
+draw-user-backgrounds=false
+icon-theme-name='Tela-circle-light'
+theme-name='Cinnamon-Delight'

@@ -1,0 +1,14 @@
+#!/bin/sh
+# caramos-branding was purged with a full /boot: the boot menu was tried again, since the name goes with the settings,
+# and nothing stopped. Then the menu of post_setup_caramos_boot goes back, for piuparts' comparison.
+set -e
+calls=/tmp/caramos-boot-calls
+fail() { echo "FAIL: $*" >&2; cat "${calls}" >&2; exit 1; }
+grep -q '^update-grub \[\] ' "${calls}" || fail "the purge did not run update-grub"
+audit=$(dpkg --audit)
+[ -z "${audit}" ] || fail "dpkg --audit: ${audit}"
+unfinished=$(dpkg-query -W -f '${db:Status-Status} ${Package}\n' | grep -E '^(half|unpacked|triggers)' || true)
+[ -z "${unfinished}" ] || fail "not finished: ${unfinished}"
+echo '# a boot menu without a theme' > /boot/grub/grub.cfg
+rm -f "${calls}" /tmp/caramos-boot-fails
+echo "Purged with a full /boot: no package half done."

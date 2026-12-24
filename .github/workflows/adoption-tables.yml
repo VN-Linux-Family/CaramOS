@@ -1,0 +1,63 @@
+# The tables that decide on a 1.x machine whether a file or a setting is an old default of CaramOS's or the person's
+# own (packages/caramos-desktop/data/known-checksums.tsv, old-defaults.json, tools/build/adoption/forms/): they are
+# written by tools/build/adoption/adoption_tables.py from the replay of every released caramos-ota over the seeds of
+# the ISOs, and must be what that replay gives today (docs/caramos-1.7-packages/plan-phase-2b.md, Task 8, TC-MS-16).
+# A pull request that changes a migration, the lists of paths or the tool without writing the tables again is red here.
+name: adoption tables
+
+on:
+  pull_request:
+    branches: [main, caramos-1.7-packages]
+    # The whole package: a replay installs it by its debian/install, runs its postinst and names it by its changelog.
+    paths:
+      - "packages/caramos-ota/**"
+      - "!packages/caramos-ota/tests/**"
+      - "tools/qa/file_owners.py"
+      - "packages/caramos-desktop/data/**"
+      - "tools/build/adoption/**"
+      - "tools/build/tests/test_adoption_*.py"
+      - "docs/caramos-1.7-packages/research/takeover-paths.txt"
+      - ".github/workflows/adoption-tables.yml"
+  push:
+    branches: [main, caramos-1.7-packages]
+    paths:
+      - "packages/caramos-ota/**"
+      - "!packages/caramos-ota/tests/**"
+      - "tools/qa/file_owners.py"
+      - "packages/caramos-desktop/data/**"
+      - "tools/build/adoption/**"
+      - "tools/build/tests/test_adoption_*.py"
+      - "docs/caramos-1.7-packages/research/takeover-paths.txt"
+      - ".github/workflows/adoption-tables.yml"
+  # Started by hand on a release commit that no push of these paths reached (plan-phase-4a-release.md, Task 4).
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tables:
+    runs-on: ubuntu-24.04
+    # The replay of all 34 released ISOs is about 1,400 updates. Measured on 23/12/2026: 13 minutes with --jobs 6 on a
+    # busy laptop with 12 threads, and the adoption tests about 2. A runner has 4 threads, so expect 15 to 25 minutes;
+    # the limit is for a container that hangs.
+    timeout-minutes: 60
+    env:
+      # The Docker tests of the replay fail here instead of being skipped.
+      CARAMOS_REPLAY_TEST: "1"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The release tags and their commits: the replay runs every released caramos-ota, and --check-inputs reads
+          # the tags that HEAD has.
+          fetch-depth: 0
+      - name: Install the tools of the tests
+        # dconf-cli: test_account_and_system_apart. squashfs-tools, xorriso: the seed tests read a small ISO.
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends dconf-cli squashfs-tools xorriso dpkg-dev
+      - name: The committed tables are what the replay gives
+        run: python3 -I tools/build/adoption/adoption_tables.py --check --jobs 4
+      - name: The adoption tests
+        run: python3 -B -m unittest discover -s tools/build/tests -t tools/build -p 'test_adoption*' -v

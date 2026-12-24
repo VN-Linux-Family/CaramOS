@@ -156,6 +156,22 @@ class ComputerTests(unittest.TestCase):
         self.assertEqual((True, False), notices.update_state({**fresh, "available_update": {"to_version": "1.5.2"}}, NOW, long_up))
         failed = {**fresh, "auto_update": {"outcome": "failed"}}
         self.assertEqual((False, True), notices.update_state(failed, NOW, just_up))
+        # The checks after a failure skip it, for whatever reason, and it still fails (auto_update.failed_try); a
+        # record of a released version says so with the reason alone.
+        for last, failing in (({"outcome": "skipped", "reason": "battery", "failed": True}, True),
+                              ({"outcome": "skipped", "reason": "failed-before"}, True),
+                              ({"outcome": "skipped", "reason": "battery", "failed": False}, False),
+                              ({"outcome": "skipped", "reason": "battery"}, False)):
+            with self.subTest(last=last):
+                self.assertEqual((False, failing), notices.update_state({**fresh, "auto_update": last}, NOW, just_up))
+        # A failure of a version that this computer has since reached (an "Update now" got past it) fails no more; a
+        # record without a version, or a computer whose version is not known, keeps it.
+        for version, release, failing in (("1.7.0.1", "1.7.0.1", False), ("1.7.0.2", "1.7.0.1", False),
+                                          ("1.7.0", "1.7.0.1", True), ("1.7.0.1", None, True), ("", "1.7.0.1", True)):
+            last = {"outcome": "skipped", "reason": "failed-before", "failed": True, "release": release}
+            with self.subTest(version=version, release=release):
+                self.assertEqual((False, failing), notices.update_state({**fresh, "auto_update": last}, NOW, just_up,
+                                                                        version=version))
         old = {"last_check": "2026-11-20T08:00:00+07:00"}
         self.assertEqual((False, True), notices.update_state(old, NOW, long_up))
         self.assertEqual((False, False), notices.update_state(old, NOW, just_up), "just switched on: the check comes soon")
@@ -171,6 +187,12 @@ class ComputerTests(unittest.TestCase):
             with mock.patch.dict(os.environ, {"CARAMOS_OTA_DESKTOP": "xfce"}):
                 found = notices.this_computer(NOW, state, release, uptime=timedelta(hours=3))
             self.assertEqual(notices.Computer("1.0.16.1", "xfce", True, False), found)
+            # Its version is the one whose try failed: an "Update now" got past it since.
+            state.write_text(json.dumps({"last_check": "2026-11-27T01:00:00Z", "auto_update": {
+                "outcome": "skipped", "reason": "failed-before", "failed": True, "release": "1.0.16.1"}}),
+                encoding="utf-8")
+            with mock.patch.dict(os.environ, {"CARAMOS_OTA_DESKTOP": "xfce"}):
+                self.assertFalse(notices.this_computer(NOW, state, release, uptime=timedelta(hours=3)).update_failing)
             state.write_text("{broken", encoding="utf-8")
             with mock.patch.dict(os.environ, {"CARAMOS_OTA_DESKTOP": "cinnamon"}):
                 self.assertEqual(notices.Computer("", "cinnamon", False, False),

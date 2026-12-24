@@ -351,6 +351,21 @@ cc_look_variant_argv (CcLook *self, gboolean dark)
   return argv;
 }
 
+char **
+cc_look_strip_width_argv (CcLook *self)
+{
+  char **argv;
+
+  if (!self->active)
+    return NULL;
+  argv = g_new0 (char *, 5);
+  argv[0] = g_strdup ("python3");
+  argv[1] = g_strdup ("-I");
+  argv[2] = g_build_filename (self->looks_dir, "session.py", NULL);
+  argv[3] = g_strdup ("strip-width");
+  return argv;
+}
+
 static void
 child_setup (gpointer data)
 {
@@ -405,8 +420,10 @@ cc_look_date_pill_markup (GDateTime *now, const char *language, gboolean vertica
   CcLunarDate lunar = cc_lunar_date (g_date_time_get_day_of_month (now), g_date_time_get_month (now),
                                      g_date_time_get_year (now));
   g_autofree char *date = g_date_time_format (now, "%-d/%-m");
-  gboolean marked = lunar.day == 1 || lunar.day == 15;
+  gboolean marked = cc_lunar_marked (lunar);
 
+  if (lunar.day == 0)
+    return g_strdup (date != NULL ? date : "");
   return g_strdup_printf ("%s%s<span weight=\"normal\" %s=\"%s\">%d/%d%s</span>", date != NULL ? date : "",
                           vertical ? "\n" : "  ", marked ? "foreground" : "alpha", marked ? CC_LOOK_LUNAR_MARK : "62%",
                           lunar.day, lunar.month, cc_lunar_is_vietnamese (language) && !vertical ? " âm" : "");

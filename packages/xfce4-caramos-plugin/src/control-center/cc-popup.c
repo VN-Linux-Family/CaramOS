@@ -1782,6 +1782,7 @@ cc_popup_dispose (GObject *object)
   G_OBJECT_CLASS (cc_popup_parent_class)->dispose (object);
   /* After the window's own dispose: hiding it (GTK does on destroy) still asks the backends. */
   popup->b = NULL;
+  cc_card_popup_set_part (CC_CARD_POPUP (popup), NULL);
   g_clear_object (&popup->inline_card);
   g_clear_object (&popup->sound_module);
   g_clear_object (&popup->mic_module);
@@ -2252,6 +2253,7 @@ build (CcPopup *popup)
   popup->card = cc_card_popup_card (CC_CARD_POPUP (popup));
   gtk_widget_set_size_request (popup->card, CC_POPUP_CARD_WIDTH, -1);
   popup->inline_card = g_object_ref_sink (cc_inline_card_new (G_CALLBACK (on_inline_close), popup));
+  cc_card_popup_set_part (CC_CARD_POPUP (popup), popup->inline_card);
 
   /* Header: battery, then screenshot, settings, lock and the power menu. */
   popup->header = cc_styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 8), "caramos-cc-header", NULL);

@@ -1,0 +1,61 @@
+== caram, end of the welcome
+pressed push button Tiếp theo
+not found: Tiếp theo
+1
+pressed push button Xong
+active.json build engine history lock motion-machine motion.json 
+m21-05-type caram gtk: Tiếng Việt  
+m21-05-type caram term: Tiếng Việt  
+== caram, second login
+Warning: The unit file, source configuration file or drop-ins of lightdm.service changed on disk. Run 'systemctl daemon-reload' to reload units.
+caram - caram seat0 desktop 3907
+11:10:07 caram: cinnamon 1
+user-steps: login at 2026-12-24T11:07:51+07:00, xfce
+user-steps: listed as converted
+convert: reset 1 dconf keys in 1 calls, 7 channels
+convert: the account types with Lotus
+user-steps: converted
+first look: the account is asked as a new one
+user-steps: finished in 1089 ms
+welcome: 
+marks: 
+net: enp1s0:connected sound: Default Sink: alsa_output.pci-0000_00_1b.0.analog-stereo fcitx: 4012 fcitx5 -d; ibus: 
+'Cinnamon-Delight'
+caramos-look-a
+
+
+
+== ban2, first login
+Warning: The unit file, source configuration file or drop-ins of lightdm.service changed on disk. Run 'systemctl daemon-reload' to reload units.
+caram - ban2 seat0 desktop 4780
+11:11:03 ban2: cinnamon 1
+user-steps: login at 2026-12-24T11:06:06+07:00, xfce
+user-steps: listed as converted
+convert: reset 1 dconf keys in 1 calls, 6 channels
+convert: the account types with Lotus
+user-steps: converted
+first look: the account is asked as a new one
+user-steps: finished in 1062 ms
+welcome: 4825 python3 /usr/bin/caramos-customize --first-run;
+marks: first-look first-run 
+net: enp1s0:connected sound: Default Sink: alsa_output.pci-0000_00_1b.0.analog-stereo fcitx: 4918 fcitx5 -d; ibus: 
+'Cinnamon-Delight'
+caramos-look-a
+
+
+
+
+CaramOS Looks
+not found: Tiếp theo
+not found: Tiếp theo
+0
+not found: Xong
+active.json build engine first-look first-run history lock motion-machine motion.json 
+4825 python3 /usr/bin/caramos-customize --first-run
+m21-09-type ban2 gtk: Tiếng Việt  
+m21-09-type ban2 term: Tiếng Việt  
+== machine
+audit: []
+apt-get check: 0
+documents ok
+done

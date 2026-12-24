@@ -83,6 +83,11 @@ int cc_look_popup_gap (CcLook *self);
  * g_strfreev. */
 char **cc_look_variant_argv (CcLook *self, gboolean dark);
 
+/* The command that makes the strip of the look's bars again at the screen's width, when the screen has another one now:
+ * python3 -I <session.py> strip-width (CaramOS Looks' xfce.strips_to_screen). NULL without a look in use. Free with
+ * g_strfreev. */
+char **cc_look_strip_width_argv (CcLook *self);
+
 /* Runs that command in a session of its own (a look that moves the bars restarts xfce4-panel, and this plugin with
  * it). While it runs, cc_look_pending is TRUE and cc_look_dark answers the half asked for; when it ends the record is
  * read again and "changed" is emitted. FALSE, and nothing changes, when it could not start or one already runs. */
@@ -95,7 +100,7 @@ void cc_look_reload (CcLook *self);
 /* The date pill's text for NOW, as Pango markup: "16/12  <span weight="normal" alpha="62%">8/11 âm</span>" ("âm" only in
  * Vietnamese, LANGUAGE as in cc_lunar_is_vietnamese); on mùng 1 and rằm the lunar part is CC_LOOK_LUNAR_MARK. VERTICAL
  * (a taskbar down the side of the screen): the lunar date under the date, without "âm", so no line is wider than the
- * bar. Free with g_free. */
+ * bar. The date alone for a day without a lunar date (cc_lunar_date). Free with g_free. */
 char *cc_look_date_pill_markup (GDateTime *now, const char *language, gboolean vertical);
 
 G_END_DECLS

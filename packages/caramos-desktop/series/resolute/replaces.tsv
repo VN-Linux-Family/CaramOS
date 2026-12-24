@@ -22,3 +22,4 @@ patches/vietnamese-xepub/1.0/org.x.Xepub.desktop.patch	tests/data/mint-27/xepub/
 patches/vietnamese-velocitty/1.1/org.x.velocitty.desktop.patch	tests/data/mint-27/velocitty/usr/share/applications/org.x.velocitty.desktop	aa60fd5e4702b6dd7448fcaf471292e516998a16e5d866a5407d9aca6403fe21
 patches/vietnamese-superlight/1.0/org.x.superlight.desktop.patch	tests/data/mint-27/superlight/usr/share/applications/org.x.superlight.desktop	a705f0eac06421dc3fd85bab562d8765a086ea52a748066afe691349de9639d9
 patches/vietnamese-screenshot/6.8/cinnamon-screenshot.desktop.patch	tests/data/mint-27/cinnamon-common/usr/share/applications/cinnamon-screenshot.desktop	2e89638d4d37f9d85e69165958ac6e942c2bf4a2ad4eba436aed412856a3c71c
+patches/vietnamese-xfce4-terminal/1.1/xfce4-terminal.desktop.patch	tests/data/mint-27/xfce4-terminal/usr/share/applications/xfce4-terminal.desktop	bc64b57ec722816d4e128a63f5e2af36a924fa3878f93572e05d5b6cb011ffe4

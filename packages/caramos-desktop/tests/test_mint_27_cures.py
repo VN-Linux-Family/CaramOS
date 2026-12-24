@@ -85,6 +85,16 @@ class ArchivesTests(unittest.TestCase):
         self.assertNotIn("nemo-fileroller", lines("caramos-desktop-xfce", "recommends"))
 
 
+class TerminalTests(unittest.TestCase):
+    def test_xfce_calls_the_terminal_as_cinnamon_does(self) -> None:
+        """xfce4-terminal has no Vietnamese name of its own, so the Start menu took "Dòng lệnh" from xfce4-caramos-plugin,
+        which 1.x shares; on 2.0 both editions say "Trình dòng lệnh", and the plugin leaves a name of its own alone."""
+        entry = in_use("/usr/share/applications/xfce4-terminal.desktop")
+        self.assertIn("\nName[vi]=Trình dòng lệnh\n", entry)
+        self.assertNotRegex("\n".join(line for line in entry.splitlines() if "[vi]=" in line and "Keywords" not in line),
+                            r"(?i)\bterminal\b")
+
+
 class PasswordWindowTests(unittest.TestCase):
     def test_xfce_asks_for_the_password_as_1_7_0_did(self) -> None:
         """Mint 27 Xfce asks with xfce-polkit, in English and without a margin; 1.7.0 asked with polkit-gnome, whose

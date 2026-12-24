@@ -66,9 +66,23 @@ function fold(s) {
         .toLowerCase();
 }
 
+// The picture the desktop shows. Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) forwards a picture-uri that a program
+// writes into picture-uri-list and empties picture-uri; the picture is then the first entry of that list. Cinnamon 6.6
+// (CaramOS 1.x) has no such key and reads picture-uri as before.
+function shownWallpaperUri(settings) {
+    const uri = settings.get_string('picture-uri');
+    if (uri || !settings.settings_schema.has_key('picture-uri-list')) return uri;
+    for (const entry of settings.get_value('picture-uri-list').deepUnpack()) {
+        let value = entry['picture-uri'];
+        if (value instanceof GLib.Variant) value = value.unpack();
+        if (value) return value;
+    }
+    return '';
+}
+
 function blurredWallpaper() {
     try {
-        const uri = new Gio.Settings({schema_id: 'org.cinnamon.desktop.background'}).get_string('picture-uri');
+        const uri = shownWallpaperUri(new Gio.Settings({schema_id: 'org.cinnamon.desktop.background'}));
         const path = Gio.File.new_for_uri(uri).get_path();
         if (!path) return null;
         // The look's wallpapers come with theirs (same name, in blur/ of their set: apply.wallpapers(), the

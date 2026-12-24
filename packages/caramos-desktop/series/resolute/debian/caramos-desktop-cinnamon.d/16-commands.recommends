@@ -1,0 +1,7 @@
+# Commands that CaramOS 1.x had and that guides tell a person to type, in the packages Ubuntu 26.04 moved them to:
+# fdisk, cfdisk and sfdisk; dhclient; last; lsmem, newgrp, lslogins and the other tools util-linux no longer brings.
+# Gone from Ubuntu with no package left: iwconfig and iwlist (iw does it), lastb, write and mesg, pkcon, apt-key, gdialog.
+fdisk
+isc-dhcp-client
+wtmpdb
+util-linux-extra

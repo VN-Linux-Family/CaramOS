@@ -114,7 +114,7 @@ msgid "Green"
 msgstr "Xanh lá"
 
 msgid "Highlight color"
-msgstr "Màu tô"
+msgstr "Màu đánh dấu"
 
 msgid "Identifier"
 msgstr "Mã sách"
@@ -165,7 +165,7 @@ msgid "Open a Book…"
 msgstr "Mở sách…"
 
 msgid "Open external link?"
-msgstr "Mở liên kết ra ngoài?"
+msgstr "Mở liên kết bên ngoài?"
 
 msgid "Open in browser"
 msgstr "Mở bằng trình duyệt"
@@ -258,7 +258,7 @@ msgid "Use {text} where the selected text should appear."
 msgstr "Viết {text} vào chỗ sẽ thay bằng chữ bạn chọn."
 
 msgid "Whole words only"
-msgstr "Chỉ cả từ"
+msgstr "Chỉ tìm nguyên từ"
 
 msgid "Yellow"
 msgstr "Vàng"

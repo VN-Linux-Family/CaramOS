@@ -31,8 +31,13 @@ const GLib = {
 const Gio = { SubprocessFlags: { NONE: 0 }, Subprocess: { new: argv => {
     if (computer.no_tool) throw new Error('no such file');
     if (argv.join(' ') != 'systemd-detect-virt --vm --quiet') throw new Error(argv.join(' '));
-    const process = { get_successful: () => !!computer.virtual, wait_finish: () => true };
-    process.wait_async = (cancellable, done) => done(process, null);
+    // GIO's order: wait_finish() with the result, then get_successful() (plan-m27/gaps-review.md, M7).
+    let finished = false;
+    const process = {
+        get_successful: () => { if (!finished) throw new Error('get_successful before wait_finish'); return !!computer.virtual; },
+        wait_finish: result => { if (result !== 'result') throw new Error('wait_finish without the result'); finished = true; return true; },
+    };
+    process.wait_async = (cancellable, done) => done(process, 'result');
     return process;
 } } };
 class Icon { constructor(values) { Object.assign(this, values); } }

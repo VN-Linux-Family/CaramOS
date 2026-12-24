@@ -8,7 +8,8 @@ CaramOS 1.x is built on Ubuntu 24.04 `noble` (Linux Mint 22.3 "zena"), CaramOS 2
    a folder here stops the build.
 2. **A file outside this folder is for every series.** `series/<codename>/` has the shape of the package folder and
    adds files to one series' build; at a path that the package folder has too, its file takes the place of that one.
-   This holds for `debian/<binary>.d/`, `payload/<binary>/`, `patches/<name>/` and `vendor/spices/patches/<uuid>/`.
+   This holds for `debian/<binary>.d/`, `payload/<binary>/`, `patches/<name>/`, `vendor/spices/patches/<uuid>/` and
+   `gschema/` (its fragments join the one gschema override; each needs its table in `tests/data/effective-defaults/`).
    `resolute/po/` has the texts of Mint 27's own programs in Vietnamese; `debian/build.d/60-vietnamese` reads it.
 3. **`noble/` stays empty.** What a 1.x computer gets is the files outside, so a fix of 1.x merges without a conflict,
    and nothing done for 2.x can change a 1.x package.

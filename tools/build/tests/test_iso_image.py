@@ -243,6 +243,26 @@ class CheckRootTests(Tmp):
         write(root, "etc/os-release", "UBUNTU_CODENAME=resolute\n")
         self.assertRegex(only(check(root), "kernel")[0], r"linux-generic-hwe-26\.04\S* is not installed")
 
+    def test_the_programs_of_1_x_are_counted_on_every_series_but_noble(self) -> None:
+        """Mint's next series gets the check of lost programs too (plan-m27/gaps-review.md, M3)."""
+        root = good_root(self.dir)
+        self.assertEqual(only(check(root), "lost"), [])
+        for series in ("resolute", "stonking"):
+            write(root, "etc/os-release", f"UBUNTU_CODENAME={series}\n")
+            self.assertIn("FAIL lost: fdisk was in CaramOS 1.x, is not here, and has no row in dropped-packages.tsv",
+                          only(check(root), "lost"), series)
+
+    def test_what_the_installer_removes_is_lost_on_the_computer(self) -> None:
+        """The check holds the installed computer against an installed 1.x computer, not the live image (I1)."""
+        root = good_root(self.dir)
+        write(root, "etc/os-release", "UBUNTU_CODENAME=resolute\n")
+        text = (root / "var/lib/dpkg/status").read_text()
+        write(root, "var/lib/dpkg/status", text + "\n" + stanza("fdisk"))
+        self.assertNotIn("fdisk", " ".join(only(check(root), "lost")))
+        write(root.parent / "casper", "filesystem.manifest-remove", "ubiquity\nfdisk\n")
+        self.assertIn("FAIL lost: fdisk was in CaramOS 1.x, is not here, and has no row in dropped-packages.tsv",
+                      only(check(root), "lost"))
+
     def test_half_configured_is_named(self) -> None:
         root = good_root(self.dir)
         text = (root / "var/lib/dpkg/status").read_text()

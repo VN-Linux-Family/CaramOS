@@ -16,7 +16,7 @@ msgstr ""
 #, python-format
 msgid "%d file already exists"
 msgid_plural "%d files already exist"
-msgstr[0] "Đã có sẵn %d tệp"
+msgstr[0] "%d tệp đã có sẵn"
 
 #, python-format
 msgid "%d item"
@@ -222,7 +222,7 @@ msgid "Select a folder"
 msgstr "Chọn thư mục"
 
 msgid "Show"
-msgstr "Mở xem"
+msgstr "Hiện"
 
 msgid "Size"
 msgstr "Kích thước"

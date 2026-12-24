@@ -1,0 +1,18 @@
+--- a/usr/share/applications/mintsysadm-settings-user.desktop
++++ b/usr/share/applications/mintsysadm-settings-user.desktop
+@@ -2,2 +2,3 @@
+ Name=Account details
++Name[vi]=Thông tin tài khoản
+ Name[bg]=Данни за акаунта
+@@ -42,2 +43,3 @@
+ Comment=User account and password
++Comment[vi]=Tên, ảnh và mật khẩu của bạn
+ Comment[bg]=Потребителски акаунт и парола
+@@ -82,2 +84,3 @@
+ Keywords=user;account;password;avatar;
++Keywords[vi]=user;account;password;avatar;tài khoản;mật khẩu;ảnh đại diện;tai khoan;mat khau;
+ Keywords[bg]=потребител;акаунт;парола;аватар;
+@@ -127,2 +130,2 @@
+ NotShowIn=GNOME;KDE;
+-StartupWMClass=mintsysadm-settings-user
++StartupWMClass=Settings_user.py

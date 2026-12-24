@@ -1,4 +1,5 @@
-# CaramOS's name beside CaramOS's version in System Reports: "CaramOS 2.0.0". The logo and its background, which
-# mintreport-look changes in mintreport 1.6.0, follow the theme by themselves in 1.6.10. The version's folder is 1.6 for
-# both, so this is a name of its own.
+# System Reports as on 1.7.0: CaramOS's name beside CaramOS's version, "CaramOS 2.0.0"; the coloured logo on grey, as
+# mintreport 1.6.10 draws CaramOS's symbolic logo as one white disc on the colour of the theme; and the two rows Mint has
+# no Vietnamese for yet. The version's folder is 1.6 for 1.6.0 and 1.6.10, so this is a name of its own.
 mintreport-name /usr/lib/linuxmint/mintreport/app.py mintreport
+mintreport-name /usr/share/linuxmint/mintreport/mintreport.ui mintreport

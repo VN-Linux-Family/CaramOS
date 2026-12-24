@@ -67,6 +67,13 @@ def make_root(root: Path) -> None:
         for path in Path("/usr", name).iterdir():
             if path.name not in OWN_NAMES:
                 (root / "usr" / name / path.name).symlink_to(f"/{HOST}/{name}/{path.name}")
+    # A folder of its own: the stand-in for the program in it would go to where a link points, and count as a lost file.
+    grub = root / "usr/lib/grub"
+    if grub.is_symlink():
+        grub.unlink()
+        grub.mkdir()
+        for path in Path("/usr/lib/grub").iterdir():
+            (grub / path.name).symlink_to(f"/{HOST}/lib/grub/{path.name}")
     for name in ("bin", "sbin", "lib", "lib64"):
         (root / name).symlink_to(f"usr/{name}")
     for name in ("alternatives", "ld.so.conf", "ld.so.conf.d", "ld.so.cache", "nsswitch.conf", "group", "login.defs", "dbus-1",

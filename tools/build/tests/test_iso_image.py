@@ -150,6 +150,14 @@ class RecommendedTests(Tmp):
         )
         self.assertEqual(iso_image.recommended(root), ["curl", "earlyoom", "systemd-zram-generator", "xfdashboard"])
 
+    def test_the_installer_leaves_what_ours_ask_for(self) -> None:
+        root = self.status(stanza("caramos-desktop-xfce", Depends="sudo", Recommends="mta | postfix, fdisk (>= 2), libx"),
+                           stanza("live", Depends="casper"))
+        remove = self.dir / "filesystem.manifest-remove"
+        remove.write_text("casper\nfdisk\nlibx:amd64\npostfix\nwngerman\n", encoding="utf-8")
+        code, out = run_cli("removes", str(root), "--manifest-remove", str(remove))
+        self.assertEqual((code, out), (0, "casper\nwngerman\n"))
+
     def test_not_installed_packages_recommend_nothing(self) -> None:
         root = self.status(stanza("caramos-x", status="deinstall ok config-files", Recommends="a"))
         self.assertEqual(iso_image.recommended(root), [])

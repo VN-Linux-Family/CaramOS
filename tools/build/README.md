@@ -339,6 +339,7 @@ failed (one line `FAIL <check>: <what>` each), 2 a bad argument, a bad rule file
 ```bash
 python3 -I tools/build/iso_image.py recommended ROOT                  # what ours recommend and the image lacks
 python3 -I tools/build/iso_image.py manual ROOT --edition cinnamon    # what has to be marked as installed by hand
+python3 -I tools/build/iso_image.py removes ROOT --manifest-remove FILE   # FILE less what our packages ask for
 python3 -I tools/build/iso_image.py manifest ROOT > filesystem.manifest
 python3 -I tools/build/iso_image.py check-root ROOT --edition cinnamon --version 1.7.0 --manifest-remove FILE
 python3 -I tools/build/iso_image.py check-medium build/custom ROOT --edition cinnamon

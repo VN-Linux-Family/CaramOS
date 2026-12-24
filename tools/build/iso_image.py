@@ -9,6 +9,8 @@ Commands (see `--help` of each):
 
   recommended ROOT                       what the packages of ours recommend and the image lacks, one name a line
   manual ROOT --edition E                what has to be marked as installed by hand, one name a line
+  removes ROOT --manifest-remove FILE    the lines of FILE (what the installer takes away at the end), less what our
+                                         packages ask for
   manifest ROOT                          the packages of ROOT in the format of casper/filesystem.manifest
   check-root ROOT --edition E --version V --manifest-remove FILE
   check-medium DIR ROOT --edition E      DIR is the medium (build/custom), ROOT its unpacked image
@@ -300,6 +302,17 @@ def recommended(root: Path) -> list[str]:
                 if not any(_present(alt, pkgs, providers) for alt in alternatives):
                     wanted.add(alternatives[0])
     return sorted(wanted)
+
+
+def removes(root: Path, manifest_remove: Path) -> list[str]:
+    """The lines of filesystem.manifest-remove, less the packages that an installed package of ours depends on or
+    recommends. Mint 27's list has fdisk, which the live system needs: the image had it, and the installed computer did
+    not, although CaramOS recommends it."""
+    asked = {name for package, fields in installed(root).items() if is_ours(package)
+             for field in ("Pre-Depends", "Depends", "Recommends")
+             for alternatives in relations(fields.get(field, "")) for name in alternatives}
+    lines = [line.strip() for line in manifest_remove.read_text(encoding="utf-8").splitlines()]
+    return [line for line in lines if line and line.split(":")[0] not in asked]
 
 
 def stay_by_name(pkgs: dict[str, dict[str, str]], edition: str) -> list[str]:
@@ -1263,6 +1276,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("manual", help="what has to be marked as installed by hand")
     p.add_argument("root", type=Path)
     p.add_argument("--edition", required=True, choices=EDITIONS)
+    p = sub.add_parser("removes", help="what the installer may take away at the end, less what our packages ask for")
+    p.add_argument("root", type=Path)
+    p.add_argument("--manifest-remove", required=True, type=Path)
     p = sub.add_parser("manifest", help="the manifest of an unpacked image")
     p.add_argument("root", type=Path)
     p = sub.add_parser("check-root", help="the checks of an unpacked image")
@@ -1308,6 +1324,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "manual":
             for name in stay_by_name(installed(args.root), args.edition):
                 print(name)
+            return 0
+        if args.command == "removes":
+            for line in removes(args.root, args.manifest_remove):
+                print(line)
             return 0
         if args.command == "manifest":
             sys.stdout.write(manifest(args.root))

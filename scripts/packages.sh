@@ -134,16 +134,18 @@ install_recommended() {
 
 # Mint 27 đổi trình cài đặt sang live-installer (chưa cài được cạnh Windows). CaramOS 2.x giữ Ubiquity, có trong kho của Mint 27
 # và chạy được nhờ hook 0250. Ubiquity tự gỡ những gói có tên trong filesystem.manifest-remove khi cài xong; tệp của Mint 27
-# không có tên nó.
+# không có tên nó. Tệp đó lại có tên vài gói mà CaramOS cần trên máy đã cài (fdisk): chúng ra khỏi danh sách gỡ.
 step_installer() {
-    local remove="$WORK_DIR/custom/casper/filesystem.manifest-remove"
+    local remove="$WORK_DIR/custom/casper/filesystem.manifest-remove" names
     [ "${UBUNTU_SERIES:-noble}" != noble ] || return 0
     info "  → Đổi trình cài đặt sang Ubiquity..."
     chroot_apt apt-get install -y ubiquity ubiquity-frontend-gtk ubiquity-slideshow-mint &&
         chroot_apt apt-get purge -y live-installer || error "Không cài được Ubiquity vào ảnh"
+    names="$(python3 -I -B "$SCRIPT_DIR/tools/build/iso_image.py" removes "$WORK_DIR/squashfs" --manifest-remove "$remove")" ||
+        error "Không đọc được $remove"
     chmod u+w "$remove" &&
-        printf '%s\n' ubiquity ubiquity-casper ubiquity-frontend-gtk ubiquity-slideshow-mint ubiquity-ubuntu-artwork >> "$remove" &&
-        sort -u -o "$remove" "$remove" || error "Không ghi được $remove"
+        printf '%s\n' "$names" ubiquity ubiquity-casper ubiquity-frontend-gtk ubiquity-slideshow-mint ubiquity-ubuntu-artwork |
+            sort -u > "$remove" || error "Không ghi được $remove"
 }
 
 # Nhân Linux của Mint 27 là 7.0. CaramOS 2.x dùng nhân mới hơn trong kho của Ubuntu; tên danh sách gói của nó ghi ở một chỗ

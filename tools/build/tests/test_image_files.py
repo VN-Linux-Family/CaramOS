@@ -660,6 +660,21 @@ class CustomizeTests(ScriptTests):
         self.assertEqual(installed, ["one", "two", "three"])
         self.assertFalse(self.marker())
 
+    def test_the_installer_of_mint_27_takes_away_its_own_and_not_ours(self) -> None:
+        status = self.build / "squashfs/var/lib/dpkg/status"
+        status.write_text("Package: caramos-desktop-cinnamon\nStatus: install ok installed\nMaintainer: Nobody <nobody@example.org>\n"
+                          "Architecture: all\nVersion: 1\nRecommends: fdisk\nDescription: a test\n", encoding="utf-8")
+        remove = self.build / "custom/casper/filesystem.manifest-remove"
+        remove.parent.mkdir(parents=True, exist_ok=True)
+        remove.write_text("fdisk\ncasper\n", encoding="utf-8")
+        result = self.customize("step_installer", MINT_VERSION="27")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        names = remove.read_text(encoding="utf-8").split()
+        self.assertEqual(names, sorted(names))
+        self.assertIn("casper", names)
+        self.assertIn("ubiquity", names)
+        self.assertNotIn("fdisk", names)
+
     def test_mint_27_changes_its_kernel_and_keeps_no_second_one(self) -> None:
         """7.0 of Mint's ISO goes with its lists; what is not a kernel stays, and so does all of Mint 22.3."""
         def tree(kernel: str) -> None:

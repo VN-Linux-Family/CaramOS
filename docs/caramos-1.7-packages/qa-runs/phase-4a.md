@@ -206,3 +206,15 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-CIN-04 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
 | TC-PKG-09 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
 | TC-PKG-10 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-CONV-02 | Mint 22.3 Xfce đã chỉnh, hai tài khoản, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce) |
+| TC-CONV-15 | Mint 22.3 Xfce đã chỉnh, hai tài khoản, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce) |
+| TC-CONV-14 | Mint 22.3 Cinnamon và Mint 22.3 Xfce đã chỉnh, chuyển bằng PPA thử | 13 | đạt | [Cinnamon](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [Xfce](runs/4a-10b3.md#chuyển-máy-mint-xfce) |
+| TC-ID-01 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-ID-02 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-ID-03 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-DEF-01 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-DEF-06 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-DEF-09 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-DEF-10 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-RUN-01 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-RUN-09 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |

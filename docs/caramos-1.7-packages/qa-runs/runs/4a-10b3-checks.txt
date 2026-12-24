@@ -43,3 +43,21 @@ TC-ID-02	pass	five diversions of the identity files and Mint's 50_linuxmint.cfg 
 TC-CIN-03	pass	10 patched files are CaramOS's
 TC-DEF-09	FAIL	cups-browsed.service runs; kerneloops.service runs; fwupd-refresh.timer runs
 TC-ISO-08	FAIL	not marked manual: caramos-branding, caramos-ota, caramos-settings-cinnamon, caramos-settings-common
+
+# Mint 22.3 Xfce đã chuyển bằng gói của PPA thử
+
+## x-conv: sau khi chuyển và khởi động lại
+TC-ISO-08	pass	release 1.6.0.1, 99 migrations superseded, five packages manual
+TC-DEF-09	pass	off: cups-browsed.service, kerneloops.service, fwupd-refresh.timer, ModemManager.service; on: earlyoom.service, caramos-fcitx5-lotus-system-enable.service
+TC-ID-01	pass	CaramOS 1.6.0.1 Xfce, noble, zena
+TC-ID-02	pass	five diversions of the identity files and Mint's 50_linuxmint.cfg to /etc/default/grub.d/50_linuxmint.cfg.distrib, five links to /etc/caramos/identity, os-release as base-files has it; GRUB's name only in 60_caramos.cfg
+TC-ID-03	pass	five new inodes, links as before
+TC-DEF-10	pass	no slick-greeter.conf, gtk.css is the link (names and wallpaper: the picture)
+healthy	pass	audit empty, no failed unit
+
+## x-mai-sys: tài khoản mới mai, lần đăng nhập đầu, auditd theo dõi dconf, /etc/xdg/caramos-xfce có xfce4-notifyd.xml đã sửa
+TC-DEF-01	pass	21 of 27 defaults of the packages compared, all win; schemas that this computer lacks: org.cinnamon, org.cinnamon.theme, org.mate.background, org.mate.interface
+TC-DEF-06	pass	folders in order, Nemo opens folders, no Thunar in the menu
+TC-RUN-01	pass	stamp xfce 0, no step ran
+TC-RUN-09	pass	no dconf update during the login
+TC-RUN-10	pass	0 0 0 0 0 ms, no Python

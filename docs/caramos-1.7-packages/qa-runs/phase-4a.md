@@ -133,6 +133,8 @@ Những thứ chỉ PPA thật và trang thật mới cho thấy:
 
 Bản thử N = 13, commit `3a4588e81`. Phần 10b-2: máy cài từ ISO của N (lần dựng [51434560318](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51434560318)), cách làm và chi tiết từng case ở [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md).
 
+Các dòng ghi N = 14 là của máy cài từ ISO của N = 14, commit `e4613306` (lần dựng [51467357987](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467357987)). Biên bản ở [phase-2.md](phase-2.md#bản-dựng-cuối-test14).
+
 | Ca | Máy | N | Kết quả | Link |
 |---|---|---|---|---|
 | REG-01 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
@@ -173,7 +175,7 @@ Bản thử N = 13, commit `3a4588e81`. Phần 10b-2: máy cài từ ISO của N
 | APP-03 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
 | APP-03 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
 | REG-10 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
-| REG-10 | máy cài từ ISO, Xfce | 13 | lỗi | [chi tiết](runs/4a-10b2-iso.md#reg-10-trên-xfce) |
+| REG-10 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce); ở N = 13 còn khóa sai giờ, [xem ở đây](runs/4a-10b2-iso.md#reg-10-trên-xfce) |
 | OTA-06 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#ota-06) |
 | OTA-06 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#ota-06) |
 | OTA-12 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#ota-12) |
@@ -192,3 +194,37 @@ Bản thử N = 13, commit `3a4588e81`. Phần 10b-2: máy cài từ ISO của N
 | LAB-01 | máy cài từ ISO, Xfce | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | LAB-02 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | PERF-02 | máy cài từ ISO, Xfce | 13 | đạt một phần: so với một máy 1.6.0 khác, chưa đo cùng một máy trước và sau khi lên 1.7.0 | [chi tiết](runs/4a-10b2-iso.md#perf) |
+| ISO-01 | máy dựng, Cinnamon và Xfce | 14 | đạt | [lần dựng](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467357987) |
+| ISO-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| ISO-02 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| ISO-03 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| ISO-03 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| ISO-04 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| ISO-04 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| ISO-08 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| ISO-08 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| PERF-01 | máy cài từ ISO, Cinnamon, 2 GB | 14 | đạt | [số đo](phase-2.md#ram-sau-đăng-nhập-perf-01) |
+| DEF-01 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| DEF-01 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| DEF-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| DEF-02 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| DEF-05 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| DEF-06 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| DEF-09 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| DEF-09 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| DEF-10 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| ID-01 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| ID-01 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| ID-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| ID-02 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| ID-03 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| ID-04 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| PKG-09 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| PKG-09 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| PKG-10 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| RUN-01 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| RUN-01 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| RUN-09 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| RUN-09 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| RUN-15 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| RUN-15 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |

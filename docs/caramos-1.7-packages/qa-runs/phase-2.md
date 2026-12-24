@@ -839,7 +839,7 @@ ISO Cinnamon của lần dựng [51467357987](https://github.com/VN-Linux-Family
 | PKG-10 | P0 | đạt | gỡ gói gộp xong, `caramos-ota --check` vẫn chạy | – |
 | DEF-01, 08, 09, 10, ID-01 tới 04, ID-07 | P0, P1 | đạt | máy vừa cài và sau khi khởi động lại: giá trị mặc định, logo, dịch vụ tắt sẵn, tên CaramOS ở mọi chỗ, màn hình khởi động và màn hình đăng nhập | – |
 | DEF-02 | P0 | đạt | cài thêm `xfce4`: phiên Xfce giữ nguyên dáng của Xfce, phiên Cinnamon giữ giao diện CaramOS | – |
-| DEF-05 | P0 | đạt | phiên Cinnamon: hai thư mục cấu hình đứng đầu, sáu mục menu ẩn đúng, Fcitx chạy một lần. Phiên Software Rendering: ba tài khoản mới, Fcitx chạy sau 4,0 tới 4,7 giây, desktop đứng sau 4,3 tới 5,1 giây | Lần đầu ở phiên Software Rendering bị trượt: máy chủ đang rất bận, Cinnamon mất 54,6 giây mới lên. Ba lần chạy lại lúc máy rảnh đều đạt |
+| DEF-05 | P0 | đạt | phiên Cinnamon: hai thư mục cấu hình đứng đầu, sáu mục menu ẩn đúng, Fcitx chạy một lần. Phiên Software Rendering: ba tài khoản mới, Fcitx chạy sau 4,0 tới 4,7 giây, desktop đứng sau 4,3 tới 5,1 giây | Lần đầu ở phiên Software Rendering bị trượt, Fcitx không chạy: máy chủ đang rất bận, Cinnamon mất 54,6 giây mới lên. Ba lần chạy lại lúc máy rảnh đều đạt. Xem "Bộ gõ khi máy quá tải" ở dưới |
 | DEF-07 | P1 | đạt | không file `.desktop` nào của gói khác bị đổi. "Sao chép đường dẫn": tên có dấu, khoảng trắng (cả ở đầu) và ký tự đặc biệt; một và nhiều file; trong Tệp tin, trên màn hình nền và trong Thùng rác | Đường dẫn ra đủ, theo thứ tự của cửa sổ; Thùng rác ra `trash:///` với tên đọc được |
 | RUN-01 | P0 | đạt | bốn tài khoản mới, cả phiên Software Rendering: ghi bước mới nhất, không bước nào chạy, giao diện CaramOS | – |
 | RUN-09 | P0 | đạt | hai lần đăng nhập, không có `dconf update` nào | – |
@@ -872,6 +872,25 @@ ISO Cinnamon của lần dựng [51467357987](https://github.com/VN-Linux-Family
 - Ở ô tên đăng nhập của trình cài đặt, bộ gõ đang bật nên `caram` gõ tay thành `cảm`. Tên tự sinh từ họ tên thì đúng.
 - Chữ báo lỗi của trình cài đặt màu đỏ sẫm trên nền tối, khó đọc.
 - Câu "Please remove the installation medium…" lúc tắt máy là tiếng Anh ở cả hai ngôn ngữ.
+
+**Bộ gõ khi máy quá tải (S3).** Một lần đăng nhập trong lượt này không có bộ gõ, cùng kiểu với lần thấy ở phần Xfce. Cả hai lần đều vào lúc ổ đĩa máy chủ quá tải. Nhật ký của lần này cho thấy Fcitx có khởi động (lúc 08:53:47) và còn ghi file cấu hình tới 08:54:36, nhưng 8 giây sau thì không còn chạy, và không có gì bật nó lại. Cùng lúc đó nhiều chương trình khác báo D-Bus không trả lời kịp trong 25 giây. Đăng xuất rồi đăng nhập lại là có. Cách bật bộ gõ vẫn như 1.6.0.1. Hướng sửa: như ghi ở phần Xfce.
+
+#### RAM sau đăng nhập (PERF-01)
+
+Máy ảo 2 GB, 4 nhân, màn hình 1920x1080, một tài khoản mới đã đóng các trang chào. Bản cũ là máy cài từ ISO 1.6.0, bản mới là máy cài từ ISO của ~test14. Hai máy bật lần lượt, mỗi lúc một máy, khởi động lại trước mỗi lần đo. Số đo là `MemTotal − MemAvailable`, tính bằng MiB, 60 giây sau khi desktop bắt đầu chạy. Đo thêm ở giây 180, vì ổ đĩa máy chủ bận thì ở giây 60 desktop có thể chưa nạp xong.
+
+Máy chủ không có lúc nào rảnh trong ngày, nên đo năm lần thay vì ba. "Tải" là tải trung bình một phút của máy chủ (24 luồng) ngay trước lần đo.
+
+| Cinnamon, lần | 1.6.0: tải | giây 60 | giây 180 | ~test14: tải | giây 60 | giây 180 |
+|---|---|---|---|---|---|---|
+| 1 | 12,4 | 827 | 823 | 11,4 | 821 | 821 |
+| 2 | 9,9 | 829 | 830 | 13,1 | 830 | 832 |
+| 3 | 9,4 | 827 | 819 | 12,8 | 822 | 827 |
+| 4 | 10,4 | 830 | 824 | 5,0 | 826 | 824 |
+| 5 | 6,7 | 821 | 819 | 26,4 | 817 | 821 |
+| **Trung vị** | | **827** | **823** | | **822** | **824** |
+
+Cinnamon: giảm 5 MiB ở giây 60, tăng 1 MiB ở giây 180. Giới hạn là tăng 5 MiB. **Đạt.**
 
 ### Bản dựng cuối (~test14), Xfce
 

@@ -44,13 +44,13 @@ IMAGE_VERSIONS = HERE / "image-versions.tsv"
 EDITIONS = ("cinnamon", "xfce")
 
 # The installer removes these by its own code (plugininstall.py, remove_extras), besides filesystem.manifest-remove.
+# It asks for mokutil too, but leaves it when something that stays needs it: on Mint 27 that is ubuntu-drivers-common.
 UBIQUITY_REMOVES = (
     "grub",
     "grub-efi",
     "grub-efi-amd64",
     "grub-efi-amd64-signed",
     "shim-signed",
-    "mokutil",
     "lilo",
 )
 UNWANTED = ("rhythmbox", "thunderbird", "hexchat", "drawing", "hypnotix")

@@ -20,6 +20,17 @@ MINT_BASE_NAME = series.ALL[0].mint_name
 MINT_BASE_CODENAME = series.ALL[0].mint
 
 
+# What a person reads in place of "CaramOS 2.0.0 Cinnamon" on the image that the owner looks at. Only branch
+# caramos-2.0-demo has it: the release of 2.0.0 takes this name out again.
+PREVIEW = {"2.0.0": "CaramOS 2.0 (bản xem thử)"}
+
+
+def full_name(version: str, edition: str) -> str:
+    """The system's name in full, for people."""
+
+    return PREVIEW.get(version, f"CaramOS {version} {edition}")
+
+
 def edition_name(desktop: str | None = None) -> str:
     """The edition in CaramOS's names ("CaramOS 1.4.0 Xfce"): Xfce on the Xfce edition, Cinnamon otherwise."""
 
@@ -64,7 +75,7 @@ def os_release_content(version: str, edition: str | None = None, on: Series | No
         f'VERSION="{version}"\n'
         'ID=caramos\n'
         'ID_LIKE="ubuntu debian linuxmint"\n'
-        f'PRETTY_NAME="CaramOS {version} {edition}"\n'
+        f'PRETTY_NAME="{full_name(version, edition)}"\n'
         f'VERSION_ID="{version}"\n'
         'HOME_URL="https://github.com/VN-Linux-Family/CaramOS"\n'
         'SUPPORT_URL="https://github.com/VN-Linux-Family/CaramOS/issues"\n'
@@ -86,7 +97,7 @@ def lsb_release_content(version: str, edition: str | None = None, on: Series | N
         'DISTRIB_ID=CaramOS\n'
         f'DISTRIB_RELEASE={version}\n'
         f'DISTRIB_CODENAME={on.mint}\n'
-        f'DISTRIB_DESCRIPTION="CaramOS {version} {edition}"\n'
+        f'DISTRIB_DESCRIPTION="{full_name(version, edition)}"\n'
     )
 
 
@@ -100,7 +111,7 @@ def linuxmint_info_content(version: str, edition: str | None = None, on: Series 
         f'RELEASE={version}\n'
         f'CODENAME={on.mint}\n'
         f'EDITION="{edition}"\n'
-        f'DESCRIPTION="CaramOS {version} {edition}"\n'
+        f'DESCRIPTION="{full_name(version, edition)}"\n'
         'DESKTOP=Gnome\n'
         'TOOLKIT=GTK\n'
         'NEW_FEATURES_URL=https://caramos.org/\n'

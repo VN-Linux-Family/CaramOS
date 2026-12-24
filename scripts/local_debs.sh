@@ -31,6 +31,14 @@ build_local_debs() (
             *) error "build_local_debs: không có tùy chọn $option" ;;
         esac
     done
+    # CARAMOS_DEBS_DIR=<thư mục>: các gói đã dựng sẵn cho đúng bản Ubuntu của ảnh, không dựng gì ở đây. Dùng khi PPA chưa có gói
+    # nào cho bản Ubuntu đó (ISO xem thử của 2.0).
+    if [ -n "${CARAMOS_DEBS_DIR:-}" ]; then
+        python3 -I "$SCRIPT_DIR/tools/build/local_repo.py" write "$out" "$CARAMOS_DEBS_DIR"/*.deb >/dev/null ||
+            error "Không tạo được kho .deb ở $out từ $CARAMOS_DEBS_DIR"
+        ok "Kho .deb lấy từ $CARAMOS_DEBS_DIR"
+        exit 0
+    fi
     # Những gì có thể sai thì xem trước, đừng để dựng hơn chục phút rồi mới báo.
     out="$(realpath -m -- "$out")" || error "Không đọc được đường dẫn $out"
     if [ -e "$out" ] && [ -n "$(ls -A "$out")" ]; then

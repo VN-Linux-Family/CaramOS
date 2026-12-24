@@ -1,0 +1,45 @@
+# Phép kiểm của cổng GĐ2 (plan-2e/gate/lab/checks.py) trên máy Mint 22.3 Cinnamon đã chuyển bằng gói của PPA thử, N = 13, 24/12/2026
+# Mỗi khối: bộ dữ liệu và lúc lấy; mỗi dòng: case, kết quả, ghi chú. 'healthy' đỏ vì hai portal của phiên X đã đóng (xem runs/4a-10b3.md)
+
+## c-conv: sau khi chuyển và khởi động lại
+TC-ISO-08	pass	release 1.6.0.1, 99 migrations superseded, five packages manual
+TC-DEF-09	pass	off: cups-browsed.service, kerneloops.service, fwupd-refresh.timer; on: earlyoom.service, caramos-fcitx5-lotus-system-enable.service, ModemManager.service
+TC-ID-01	pass	CaramOS 1.6.0.1 Cinnamon, noble, zena
+TC-ID-02	pass	five diversions of the identity files and Mint's 50_linuxmint.cfg to /etc/default/grub.d/50_linuxmint.cfg.distrib, five links to /etc/caramos/identity, os-release as base-files has it; GRUB's name only in 60_caramos.cfg
+TC-ID-03	pass	five new inodes, links as before
+TC-DEF-10	pass	no slick-greeter.conf, gtk.css is the link (names and wallpaper: the picture)
+healthy	FAIL	failed: xdg-desktop-portal-gtk.service xdg-desktop-portal-xapp.service
+
+## c-hai-sys: tài khoản mới hai, lần đăng nhập đầu, auditd theo dõi dconf
+TC-DEF-01	pass	48 of 49 defaults of the packages compared, all win; schemas that this computer lacks: apps.light-locker
+TC-DEF-05	pass	cinnamon: both folders first, 6 entries hidden, Lotus once
+TC-RUN-01	pass	stamp cinnamon 1, no step ran
+TC-RUN-09	pass	no dconf update during the login
+TC-RUN-10	pass	1 1 0 1 1 ms, no Python
+TC-CIN-02	pass	4 buttons at 32 px, dots, badges, tray fcitx at 16 px, 1/1 right, all inside with 15 windows
+
+## c-id04: mintupgrade VersionCheck
+TC-ID-04	pass	VersionCheck passes
+
+## cin03: sau khi Mint nâng Cinnamon 6.6.4 lên 6.6.9
+TC-CIN-02	pass	3 buttons at 32 px, dots, badges, tray fcitx at 16 px, 1/1 right, all inside with 14 windows
+TC-CIN-03	pass	10 patched files are CaramOS's
+
+## cin04: cinnamon-common dựng lại với tệp khay đã đổi
+TC-CIN-04	pass	the changed file is Mint's own, the log says it, the others are patched
+
+## meta: gỡ caramos-desktop-cinnamon
+TC-PKG-10	pass	the metapackage is gone, caramos-ota --check answers
+
+## purged: purge mọi gói caramos
+TC-PKG-09	pass	Mint's files, services, logo, boot screen and name are back; only the log stays
+
+## mint: khởi động lại sau purge, đăng nhập như Mint
+TC-PKG-09	pass	Mint's files, services, logo, boot screen and name are back; only the log stays
+
+## again: cài lại caramos-desktop-cinnamon từ PPA thử
+TC-ID-01	pass	CaramOS 1.6.0.1 Cinnamon, noble, zena
+TC-ID-02	pass	five diversions of the identity files and Mint's 50_linuxmint.cfg to /etc/default/grub.d/50_linuxmint.cfg.distrib, five links to /etc/caramos/identity, os-release as base-files has it; GRUB's name only in 60_caramos.cfg
+TC-CIN-03	pass	10 patched files are CaramOS's
+TC-DEF-09	FAIL	cups-browsed.service runs; kerneloops.service runs; fwupd-refresh.timer runs
+TC-ISO-08	FAIL	not marked manual: caramos-branding, caramos-ota, caramos-settings-cinnamon, caramos-settings-common

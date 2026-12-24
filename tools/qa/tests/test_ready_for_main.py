@@ -54,8 +54,9 @@ FROZEN_COPIES = (
     "packages/caramos-ota/tests/data/release_history_hand_written.py",
 )
 
-# Cases of qa.md that can only happen after the gate, and are recorded after the release (Task 12).
-AFTER_THE_RELEASE = ("TC-REL-04, phần thật",)
+# Cases of qa.md that can only happen after the gate, and are recorded after the release (Task 12). BOOT-04 is about
+# caramos-convert, which has a release of its own after 1.7.0 (the owner's decision of 24/12/2026, in qa.md).
+AFTER_THE_RELEASE = ("TC-REL-04, phần thật", "TC-BOOT-04")
 # Asked for by the gate although its brackets do not say 4a: the gate runs it again (qa.md section 6).
 GATE_BY_NAME = ("TC-REL-01",)
 REGRESSIONS = tuple(f"REG-{number:02d}" for number in range(1, 18))

@@ -36,7 +36,12 @@ function merge(recent, found, limit = SHOW) {
     return recent.concat(found.filter(f => !seen.has(f.uri))).slice(0, limit);
 }
 
-const pure = {matches, order, merge, DELAY, MIN_LENGTH, MAX_DEPTH, MAX_FOLDERS, KEEP, SHOW, SKIP};
+// Whether the two lists show the same files in the same order.
+function sameFiles(a, b) {
+    return a.length === b.length && a.every((f, i) => f.uri === b[i].uri);
+}
+
+const pure = {matches, order, merge, sameFiles, DELAY, MIN_LENGTH, MAX_DEPTH, MAX_FOLDERS, KEEP, SHOW, SKIP};
 
 if (typeof module !== 'undefined' && typeof imports === 'undefined') {
     module.exports = pure;
@@ -71,7 +76,8 @@ if (typeof module !== 'undefined' && typeof imports === 'undefined') {
     }
 
     var HomeSearch = class HomeSearch {
-        // onFound(items, done): the files found so far for the search under way, in the order to show.
+        // onFound(items): the files to show for the search under way, each time they change. The menu draws these
+        // alone again: a tile drawn again between the press and the release of the button loses the click.
         constructor(onFound) {
             this._onFound = onFound;
             this._timer = 0;
@@ -113,11 +119,10 @@ if (typeof module !== 'undefined' && typeof imports === 'undefined') {
             const report = done => {
                 if (cancel.is_cancelled()) return;
                 if (done) this._cancel = null;
+                shown = found.length;
+                const before = this.found;
                 this.found = order(found, words[0]).slice(0, SHOW);
-                if (done || found.length !== shown) {
-                    shown = found.length;
-                    this._onFound(this.found, done);
-                }
+                if (!sameFiles(before, this.found)) this._onFound(this.found);
             };
             const next = () => {
                 if (cancel.is_cancelled()) return;

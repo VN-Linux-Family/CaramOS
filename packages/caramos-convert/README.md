@@ -193,6 +193,9 @@ Những điều dễ sai khi sửa phần này:
 - Lúc đó file của dịch vụ cũng mất theo, nên `postrm` không được gọi `systemctl daemon-reload` khi dịch vụ còn chạy: systemd
   sẽ quay về giới hạn 90 giây mặc định rồi ngắt luôn lệnh `dpkg` đang gỡ gói.
 - Từ lúc xóa nhật ký tới lúc gỡ xong gói, mất điện là không ai làm nốt. Việc gì có thể lâu thì làm trước khi xóa nhật ký.
+- Trong hai file dịch vụ, `After=` chỉ được có ổ đĩa. Tắt máy lúc `dpkg` đang chạy thì script của gói (`bluez` chẳng hạn) gọi
+  systemd nạp lại `dbus`, và lệnh đó đợi mọi dịch vụ đứng sau `sysinit.target`. Dịch vụ của mình mà cũng đứng sau thì hai bên
+  đợi nhau 15 phút, rồi `dpkg` bị ngắt giữa chừng. Cần đợi gì trước khi chạy thì đợi trong `ExecStartPre`.
 - `boot_guard.py` là bản sao của file cùng tên trong `caramos-ota`, chỉ khác tên dịch vụ. Sửa một bên thì sửa luôn bên kia.
 - Kết quả `undone` nghĩa là các file của người dùng đã về chỗ cũ, **không** có nghĩa là máy y như trước: vài gói của Ubuntu
   và của Lotus có thể đã được cài và ở lại. Nhật ký ghi tên các gói đó.

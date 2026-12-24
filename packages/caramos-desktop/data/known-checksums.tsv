@@ -1531,7 +1531,8 @@
 /usr/share/ubiquity-slideshow/slides/screenshots/caramos-logo.png	4e0997858dc4a700c4e6f2e00598fe966e98e673de5774f3a405335ffc46c926	ota:1.0.10,ota:1.7.0+
 /usr/share/ubiquity-slideshow/slides/screenshots/splash.png	75ea983939b897ed2c466315fef2402bc92a8ec8f355b190860274083f86cdb6	ota:1.0.10
 /usr/share/ubiquity-slideshow/slides/updates.html	ff6eee4509ad02bccf964fce3f3b9d092901760e6794963cb4d7a5bd974aa9ef	ota:1.0.10,ota:1.7.0+
-/usr/share/ubiquity-slideshow/slides/vietnamese.html	51d07d5a44b6fc42a20077c3f57788312244554f089f3df0ae28fd4cb9a5d9fb	ota:1.0.10,ota:1.7.0+
+/usr/share/ubiquity-slideshow/slides/vietnamese.html	51d07d5a44b6fc42a20077c3f57788312244554f089f3df0ae28fd4cb9a5d9fb	ota:1.0.10
+/usr/share/ubiquity-slideshow/slides/vietnamese.html	c0c861a56c6ccead2ff98bedf4a2037ccfbe1dedcbde11c57e4ecf414d3d765f	ota:1.7.0+
 /usr/share/ubiquity-slideshow/slides/welcome.html	e438f3205a6fd66e25879aa2bcd1bf7afb0952d8e15b03530c201ff7a7f3cf60	ota:1.0.10,ota:1.7.0+
 /usr/share/ubiquity-slideshow/slides/windows_apps.html	b60400ce0b8c2264f505b10c2cf3b772d093f9ec35c9f4fdf9c81fc96ba7522d	ota:1.0.10
 /usr/share/ubiquity-slideshow/slides/windows_apps.html	bcec3f051f78f38fd768771b248ccf09ac80c4f571e6370db11b8ff89a49d73d	ota:1.7.0+

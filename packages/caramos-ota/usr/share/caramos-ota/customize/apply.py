@@ -1788,6 +1788,44 @@ def cinnamon_eval(js):
     return json.loads(out) if out else None
 
 
+# Cinnamon 6.8 loads an applet through `imports[uuid]`, and that keeps the folder it found first. A look moves applets
+# between the package's copy and one in the user's folder, so the applet was looked for in the folder it had left
+# ("No JS module 'applet' found in search path"): a change of look ended without a clock, or without a taskbar. Before
+# each load the importer is pointed at the folder of today (forgetting it does not do: `delete` and clearCache leave it).
+# Once per start of Cinnamon; up to 6.6 there is no such function.
+FRESH_IMPORTS = """
+(function() {
+    const ext = imports.ui.extension;
+    if (!ext.installXletImporter || ext.caramosFreshImports) return false;
+    const point = (importer, dir) => {
+        if (importer.searchPath[0] === dir.get_path()) return;
+        importer.searchPath = [dir.get_path()];
+        Object.getOwnPropertyNames(importer).filter(name => !/^(__.*|searchPath|toString|clearCache)$/.test(name))
+            .forEach(name => importer.clearCache(name));
+    };
+    const install = ext.installXletImporter;
+    ext.installXletImporter = function(xlet) {
+        const top = /^[0-9]/.test(xlet.dir.get_basename()) ? xlet.dir.get_parent() : xlet.dir;
+        if (Object.getOwnPropertyNames(imports).includes(top.get_basename())) point(imports[top.get_basename()], top);
+        install(xlet);
+        point(xlet.imports, xlet.dir);
+    };
+    ext.caramosFreshImports = true;
+    return true;
+})()"""
+
+
+def fresh_imports():
+    """Before the applets of a look load; not a reason to stop the look when Cinnamon refuses it."""
+    if not LIVE:
+        return
+    from gi.repository import GLib
+    try:
+        cinnamon_eval(FRESH_IMPORTS)
+    except (GLib.Error, RuntimeError, ValueError) as e:
+        trace(f"fresh imports: {e}")
+
+
 SHADOW_CLASSES = ["normal", "dialog", "modal_dialog"]
 
 
@@ -2797,6 +2835,7 @@ def set_bars(look):
 def apply(look):
     zones = look["zones"]
     trace("apply")
+    fresh_imports()
     # Lotus draws its V once, from the icon theme and the mode it finds then: after a light/dark change it kept the
     # V of the other mode (black on the dark Windows bar) until fcitx5 started again.
     drawn_with = [run("gsettings", "get", *k.split(" ")) for k in LOTUS_DRAWN_WITH]

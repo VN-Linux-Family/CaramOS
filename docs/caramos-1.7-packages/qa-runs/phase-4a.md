@@ -221,3 +221,5 @@ Bản thử N = 13, commit `3a4588e81`. Phần 10b-2: máy cài từ ISO của N
 | REG-02 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
 | REG-13 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
 | REG-15 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
+| TC-OTA-05 | máy cài từ ISO, Cinnamon, ~test14 lên ~test15, kho giả | 14 | đạt | [phase-2.md](phase-2.md#bản-dựng-cuối-test14), [chi tiết](runs/4a-10b5.md#ota-05-trên-máy-cài-từ-iso) |
+| TC-OTA-05 | máy cài từ ISO, Xfce (máy N), lên ~test901, kho giả | 14 | đạt | [phase-2.md](phase-2.md#bản-dựng-cuối-test14-xfce), [chi tiết](runs/4a-10b5.md#ota-05-trên-máy-cài-từ-iso) |

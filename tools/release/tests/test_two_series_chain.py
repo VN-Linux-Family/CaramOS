@@ -42,7 +42,7 @@ class OnTheTestPpa(Resolute):
                          [("caramos-ky-so", "0.1.1+26.04.1"), ("caramos-artwork", "0.1+26.04.1"),
                           ("caramos-desktop", "1.7.0~test4-0caramos1+26.04.1"),
                           ("caramos-ota", "1.7.0~test4-0caramos1+26.04.1")])
-        self.assertIn(f"left out: {PLUGIN} is not built for resolute", out)
+        self.assertIn(f"left out: {PLUGIN} is built for noble only, not for resolute", out)
         self.assertEqual({"resolute"}, {self.launchpad.entries[ppa.TEST, source][0]["series"]
                                         for _, source, _ in self.sent})
         self.assertEqual(self.upload_test("--series", "resolute")[0], 0)

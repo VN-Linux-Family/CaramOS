@@ -72,6 +72,17 @@ WITH_THIS_RELEASE = [
     "caramos-settings-xfce",
 ]
 
+# The binaries of the packages that have no debian/ in git (Ubuntu's or Lotus's source, made into a source package by
+# `make source`), as their .dsc names them, the same for noble and resolute. An index that has the source is asked first;
+# this is for where there is none: a series before its first upload, and a test build, which is stamped without a network.
+BINARIES = {
+    "fcitx5": ("fcitx5", "fcitx5-data", "fcitx5-frontend-all", "fcitx5-modules", "fcitx5-modules-dev",
+               "libfcitx5config-dev", "libfcitx5config6", "libfcitx5core-dev", "libfcitx5core7", "libfcitx5utils-dev",
+               "libfcitx5utils2"),
+    "fcitx5-lotus": ("fcitx5-lotus",),
+    "opensc": ("opensc", "opensc-pkcs11"),
+}
+
 # Never in a list, never on the PPA: phase 3 gives this package to people as a file (no chain, no `make upload`).
 NOT_ON_THE_PPA = {"caramos-convert"}
 # Package folders that are released in their own way: caramos-ota is the list's own package, caramos-desktop follows
@@ -278,7 +289,7 @@ class Folder(NamedTuple):
     version: str
     released: bool       # the first changelog entry is not UNRELEASED
     binaries: tuple[str, ...] | None  # the Package: names of debian/control; None for a folder without debian/
-    distributions: tuple[str, ...] = (OLDEST.ubuntu,)   # of the first changelog entry
+    distributions: tuple[str, ...] = (OLDEST.ubuntu,)   # of the first changelog entry; without debian/, own_series
 
 
 def _submodules(top: Path) -> set[str]:
@@ -330,45 +341,56 @@ def _made_folder(top: Path, folder: Path, series: Series = OLDEST) -> Folder:
     if result.returncode != 0 or len(words) != 2 or not rp.valid_name(words[0]) or not rp.valid_version(words[1]):
         raise ToolError(f"make print-version in {label} did not print '<source> <version>': "
                         f"{(result.stdout + result.stderr).strip()[:300]!r}")
-    return Folder(label, words[0], words[1], True, None)
+    return Folder(label, words[0], words[1], True, None, (own_series(_read(folder / "Makefile", top)).ubuntu,))
+
+
+def own_series(makefile: str) -> Series:
+    """The series that a Makefile builds for without a word: that of its `SERIES ?=` (packages/fcitx5-lotus is made for
+    resolute alone), else the first one. For a folder without debian/, whose changelog would say it."""
+
+    match = re.search(r"^SERIES[ \t]*\?=[ \t]*(\S+)[ \t]*$", makefile, re.MULTILINE)
+    return series_table.BY_UBUNTU.get(match[1], OLDEST) if match else OLDEST
 
 
 def make_arguments(series: Series) -> list[str]:
-    """What the Makefile of a package is told: nothing for the oldest series, which it builds without a word."""
+    """What the Makefile of a package is told: nothing for the first series, which it builds without a word."""
 
-    return [] if series == OLDEST else [f"SERIES={series.ubuntu}"]
+    return [] if series_table.is_first(series) else [f"SERIES={series.ubuntu}"]
+
+
+def _reads_series_mk(makefile: str) -> bool:
+    return re.search(r"^include[ \t]+\S*/series\.mk[ \t]*$", makefile, re.MULTILINE) is not None
 
 
 def knows_series(folder: Path, top: Path) -> bool:
-    """Whether this package can be built for another series than its changelog's: its Makefile reads
-    packages/series.mk."""
+    """Whether this package can be built for a newer series than its own: its Makefile reads packages/series.mk."""
 
-    return (folder / "Makefile").exists() and bool(
-        re.search(r"^include[ \t]+\S*/series\.mk[ \t]*$", _read(folder / "Makefile", top), re.MULTILINE))
+    return (folder / "Makefile").exists() and _reads_series_mk(_read(folder / "Makefile", top))
+
+
+def _own_names(entry: Folder) -> list[str]:
+    return [name for name in entry.distributions if name in series_table.BY_UBUNTU]
 
 
 def in_series(top: Path, entry: Folder, series: Series) -> Folder | None:
     """That folder with its version for `series`; None when it is not built for it."""
 
-    if series.ubuntu in entry.distributions or (series == OLDEST and not entry.released):
+    if series.ubuntu in entry.distributions or (series_table.is_first(series) and not entry.released):
         return entry
-    named = [name for name in entry.distributions if name in series_table.BY_UBUNTU]
-    if series == OLDEST and named:
-        return None   # its changelog names a newer series only
+    if series_table.is_first(series) and _own_names(entry):
+        return None   # made for a newer series only
     if not knows_series(top / entry.path, top):
         return None
     return entry._replace(version=_made_folder(top, top / entry.path, series).version)
 
 
-def package_folders(top: Path, *, makefiles: bool = True, series: Series = OLDEST) -> list[Folder]:
-    """Every package folder of the repository that belongs in the list of `series`, released or not, with its version
-    there.
+def _own_folders(top: Path, makefiles: bool) -> list[Folder]:
+    """Every package folder of the repository, released or not, as it is without a word about the series.
 
     packages/*/debian/changelog and packages/*/*/debian/changelog, and (with `makefiles`) packages/*/Makefile with a
-    target print-version where packages/* has no debian/. Without caramos-ota, caramos-desktop, submodules and
-    NOT_ON_THE_PPA."""
+    target print-version, its own or that of packages/series.mk, where packages/* has no debian/. Without caramos-ota,
+    caramos-desktop, submodules and NOT_ON_THE_PPA."""
 
-    top = Path(top)
     left_out = {f"packages/{name}" for name in OWN_RELEASE} | _submodules(top)
     folders: list[Folder] = []
     patterns = ("packages/*/debian/changelog", "packages/*/*/debian/changelog")
@@ -382,27 +404,48 @@ def package_folders(top: Path, *, makefiles: bool = True, series: Series = OLDES
         folder = makefile.parent
         if (folder / "debian").exists() or str(folder.relative_to(top)) in left_out:
             continue
-        if not re.search(r"^print-version:", _read(makefile, top), re.MULTILINE):
-            continue
-        folders.append(_made_folder(top, folder))
-    ours = [folder for folder in folders if folder.source not in NOT_ON_THE_PPA]
-    return [there for folder in ours if (there := in_series(top, folder, series))]
+        text = _read(makefile, top)
+        if re.search(r"^print-version:", text, re.MULTILINE) or _reads_series_mk(text):
+            folders.append(_made_folder(top, folder))
+    return [folder for folder in folders if folder.source not in NOT_ON_THE_PPA]
 
 
-def not_built_for(top: Path, series: Series) -> list[str]:
-    """The folders of noble's list that a newer series gets nothing of."""
+def package_folders(top: Path, *, makefiles: bool = True, series: Series = OLDEST) -> list[Folder]:
+    """Every package folder of the repository (_own_folders) that belongs in the list of `series`, with its version
+    there."""
 
-    return sorted({folder.path for folder in package_folders(top)}
-                  - {folder.path for folder in package_folders(top, series=series)})
+    top = Path(top)
+    return [there for folder in _own_folders(top, makefiles) if (there := in_series(top, folder, series))]
+
+
+def not_built_for(top: Path, series: Series) -> list[tuple[str, str]]:
+    """(folder, what it is built for) of every package that the computers of `series` get nothing of, by accident or on
+    purpose: whoever makes a list or a chain reads it. Not a folder whose source another one makes (veyon, veyon/4.11)."""
+
+    top = Path(top)
+    there = package_folders(top, series=series)
+    paths, sources = {folder.path for folder in there}, {folder.source for folder in there}
+    return [(folder.path, " and ".join(folder.distributions) if folder.released else OLDEST.ubuntu)
+            for folder in _own_folders(top, True) if folder.path not in paths and folder.source not in sources]
+
+
+def binaries_of(folder: Folder, sources: Mapping[str, str]) -> tuple[str, ...]:
+    """The binaries of a package: those of its debian/control; without one those that the index has of its source
+    (`sources`: binary -> source), or BINARIES while it has none."""
+
+    return folder.binaries or tuple(name for name, source in sources.items() if source == folder.source) \
+        or BINARIES.get(folder.source, ())
 
 
 def repository_versions(top: Path, sources: Mapping[str, str], series: Series = OLDEST) -> dict[str, str]:
     """Binary -> the newest released version of its source in the repository.
 
-    `sources` (binary -> source, from the index) names the binaries of a folder without debian/; with {} those have
-    none (and make is not asked). Two folders of one source (veyon, veyon/4.11): the higher version."""
+    `sources` (binary -> source, from the index) names the binaries of a folder without debian/. With {} such a folder
+    is left out for the first series, whose list in git has it, and BINARIES names them for a newer one. Two folders of
+    one source (veyon, veyon/4.11): the higher version."""
 
-    return _versions(package_folders(top, makefiles=bool(sources), series=series), sources)
+    makefiles = bool(sources) or not series_table.is_first(series)
+    return _versions(package_folders(top, makefiles=makefiles, series=series), sources)
 
 
 def unreleased(top: Path, sources: Mapping[str, str], series: Series = OLDEST) -> list[str]:
@@ -421,11 +464,7 @@ def _versions(folders: list[Folder], sources: Mapping[str, str]) -> dict[str, st
             continue
         if folder.source not in newest or compare_versions(folder.version, newest[folder.source]) > 0:
             newest[folder.source] = folder.version
-        names = binaries.setdefault(folder.source, set())
-        if folder.binaries is None:
-            names.update(binary for binary, source in sources.items() if source == folder.source)
-        else:
-            names.update(folder.binaries)
+        binaries.setdefault(folder.source, set()).update(binaries_of(folder, sources))
     excluded = rp.NEVER_LISTED | set(WITH_THIS_RELEASE) | NOT_ON_THE_PPA
     return {binary: newest[source] for source, names in binaries.items() for binary in sorted(names)
             if binary not in excluded}
@@ -479,8 +518,8 @@ def build(release: str, index: Index, overrides: dict[str, str], list_file: Path
             raise ToolError(f"--set {name}: it is never in the list of single packages")
 
     folders = package_folders(top, series=series)
-    for path in not_built_for(top, series):
-        say(f"left out {path}: its Makefile builds it for {OLDEST.ubuntu} only, not for {series.ubuntu}")
+    for path, built_for in not_built_for(top, series):
+        say(f"left out {path}: it is built for {built_for} only, not for {series.ubuntu}")
     stopping = _unreleased(folders, index.sources)
     problems = [f"{path}: its changelog entry is UNRELEASED, but the PPA has the package: change UNRELEASED to "
                 f"{OLDEST.ubuntu}, and raise the number if the PPA has it already" for path in stopping]

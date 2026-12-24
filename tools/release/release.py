@@ -165,7 +165,7 @@ class OnPpa:
 
     def sources(self) -> dict[str, str]:
         """binary -> source, in the main PPA's index; for a newer series in this PPA's too, where they come first"""
-        archives = {ppa.MAIN} if self.series == ppa.OLDEST else {ppa.TEST, ppa.MAIN}
+        archives = {ppa.MAIN, ppa.TEST} if ppa.may_have_nothing_yet(self.series) else {ppa.MAIN}
         return {name: source for archive in sorted(archives)
                 for name, (_, source) in ppa.index(archive, self.get, self.series).items()}
 
@@ -190,8 +190,8 @@ def _single_packages(tree: Path, sources: dict[str, str],
         if not entry.released:
             print(f"left out: {folder} {entry.version} is UNRELEASED")
             continue
-        names = entry.binaries or [name for name, source in sources.items() if source == entry.source]
         if entry.source not in newest or ppa.compare_versions(entry.version, newest[entry.source][2]) > 0:
+            names = ppa._list_tool.binaries_of(entry, sources)
             newest[entry.source] = (folder, entry.source, entry.version, frozenset(names))
     return sorted(newest.values())
 
@@ -199,8 +199,9 @@ def _single_packages(tree: Path, sources: dict[str, str],
 def chain(tree: Path, on_ppa: OnPpa) -> list[list[str]]:
     """The folders below packages/ in the order in which they go to that PPA, in groups that go together."""
 
-    for path in ppa._list_tool.not_built_for(tree, on_ppa.series):
-        print(f"left out: {path.removeprefix('packages/')} is not built for {on_ppa.series.ubuntu}")
+    for path, built_for in ppa._list_tool.not_built_for(tree, on_ppa.series):
+        print(f"left out: {path.removeprefix('packages/')} is built for {built_for} only, not for "
+              f"{on_ppa.series.ubuntu}")
     singles = [folder for folder, *package in _single_packages(tree, on_ppa.sources(), on_ppa.series)
                if on_ppa.look(ppa.MAIN, *package)[0] is not State.PUBLISHED]
     artwork = _artwork(tree, on_ppa.series)

@@ -107,6 +107,7 @@ valid_version = _list_tool.rp.valid_version
 Series = _list_tool.Series
 OLDEST: Series = _list_tool.OLDEST
 BY_UBUNTU = _list_tool.series_table.BY_UBUNTU
+is_first, may_have_nothing_yet = _list_tool.series_table.is_first, _list_tool.series_table.may_have_nothing_yet
 
 
 # ---- The network -----------------------------------------------------------------------------------------------
@@ -315,9 +316,9 @@ def index(ppa: str, get: Fetch = fetch, series: Series = OLDEST) -> dict[str, tu
     try:
         raw = get(url)
     except NotFound:
-        if series == OLDEST:
-            raise
-        return {}
+        if may_have_nothing_yet(series):
+            return {}
+        raise
     try:
         text = unpack(raw).decode("utf-8")
     except _list_tool.ToolError as error:

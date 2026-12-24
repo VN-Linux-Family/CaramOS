@@ -72,7 +72,7 @@ case "$1" in
         # logged in, systemd not running (a chroot, the ISO build, a container), a root of its own (DPKG_ROOT), an older
         # systemd that cannot reload a user manager: nothing, and no error. Not at an upgrade: the files stay.
         # tests/test_postrm_user_units.py
-        if [ -z "${DPKG_ROOT:-}" ] && [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+        if [ -z "${DPKG_ROOT:-}" ] && [ -d "$DPKG_ROOT/run/systemd/system" ] && command -v systemctl >/dev/null 2>&1; then
             managers=$(timeout 10 systemctl --no-legend --plain list-units --state=active 'user@*.service' \
                 2>/dev/null | sed -n 's/^.*\(user@[0-9][0-9]*\.service\).*$/\1/p') || managers=
             if [ -n "$managers" ]; then

@@ -645,16 +645,18 @@ class SameBuildEverywhereTests(unittest.TestCase):
         dockerfile = (REPO / "Dockerfile").read_text(encoding="utf-8")
         self.assertLessEqual(BUILD_TOOLS, set(re.findall(r"^ {8}([a-z0-9.+-]+) \\$", dockerfile, re.MULTILINE)))
 
-    def test_workflow_builds_what_the_ppa_does_not_have(self) -> None:
-        # build_local_debs stops without a .deb of a package that is UNRELEASED, on GitHub as anywhere else.
+    def test_workflow_builds_every_package_of_the_xfce_iso(self) -> None:
+        # build_local_debs stops without a .deb of a package that is UNRELEASED, on GitHub as anywhere else. A released
+        # one would come from the PPA, whatever number Launchpad has built so far: the public 1.7.0 ISO got
+        # xfce4-docklike-plugin 0caramos2 from there instead of this commit's 0caramos3. So the workflow builds all of
+        # them, released or not.
         script = (REPO / "scripts/local_debs.sh").read_text(encoding="utf-8")
         names = re.search(r"^ +for name in (xfce4-caramos-plugin .*); do$", script, re.MULTILINE)[1].split()
         workflow = (REPO / ".github/workflows/build.yml").read_text(encoding="utf-8")
+        self.assertIn("xfce4-docklike-plugin", names)
         for name in names:
-            changelog = (REPO / "packages" / name / "debian/changelog").read_text(encoding="utf-8")
-            if changelog.splitlines()[0].split(";")[0].endswith(" UNRELEASED"):
-                with self.subTest(package=name):
-                    self.assertIn(f" make -C packages/{name} deb\n", workflow)
+            with self.subTest(package=name):
+                self.assertIn(f" make -C packages/{name} deb\n", workflow)
 
     def test_piuparts_runs_when_its_scripts_change(self) -> None:
         workflow = (REPO / ".github/workflows/desktop-piuparts.yml").read_text(encoding="utf-8")

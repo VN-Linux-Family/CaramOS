@@ -516,7 +516,8 @@ def release_now(before: ReleaseInfo) -> ReleaseInfo:
 
 
 def update_own_apps(*, repair: bool = False, by_hand: bool = False, desktop_waits: bool = False,
-                    update: bool = False) -> None:
+                    update: bool = False, unattended: bool = False, old_parent: bool = False,
+                    knows_pending: bool = False) -> None:
     """Every installed package whose newer version comes from the CaramOS PPA updates with CaramOS (own_apps.py); so do
     CaramOS Looks' sets installed for every account (look_sets.py).
 
@@ -525,23 +526,72 @@ def update_own_apps(*, repair: bool = False, by_hand: bool = False, desktop_wait
     that brings 1.5.4 would otherwise leave the apps for the next day's check. repair: the repair at the start found
     CaramOS packages broken, or could not look; it runs again first, where this caramos-ota's list counts. by_hand:
     started_by_hand(). desktop_waits: desktop_waits(); never while the set needs its repair, which a newer version may
-    be (a set cut between two of its packages leaves all of them `ii`). update: this run is the update, not a check; when the desktop
-    packages could not be installed it ends as failed, or the version would rise without them."""
+    be (a set cut between two of its packages leaves all of them `ii`). update: this run is the update, not a check;
+    when the desktop packages could not be installed it ends as failed, and when they wait (the rollout gate, its
+    silence, the moment) it ends as waiting (desktop_waits_in_update), or the version would rise without them; except
+    when caramos-branding went in and another of them did not: branding writes the version, and the next check
+    installs the rest. unattended, old_parent, knows_pending: as for run_migration_update."""
 
     if repair:
         repair_unfinished(downloaded_only=False)
     with finishing_before_stopping("updating the CaramOS packages"):
         left_out: list[str] = []
-        update_installed_own_apps(by_hand=by_hand, desktop_waits=desktop_waits and not repair,
-                                  left_out=left_out)
+        held: dict[str, Any] = {}
+        update_installed_own_apps(by_hand=by_hand, desktop_waits=desktop_waits and not repair, left_out=left_out,
+                                  held=held)
     update_look_sets(by_hand=by_hand)
-    if update and left_out and on_packages():
+    if not update or not (left_out or held) or not on_packages():
+        return
+    if left_out or "error" in held:
         if auto_update.apt_busy():
             apt_busy_exit()
-        log_error(f"The update failed: {', '.join(left_out)} could not be installed")
-        print(f"Error: could not install {', '.join(left_out)}.")
+        what = ", ".join(left_out) or "the CaramOS packages"
+        log_error(f"The update failed: {what} could not be installed{'' if left_out else ': ' + str(held['error'])}")
+        print(f"Error: could not install {what}.")
         print(f"Log: {current_log_file()}")
         raise SystemExit(EXIT_APT)
+    desktop_waits_in_update(str(held.get("reason") or ""), str(held.get("detail") or ""), held.get("names") or [],
+                            unattended=unattended, old_parent=old_parent, knows_pending=knows_pending)
+
+
+def desktop_waits_in_update(reason: str, detail: str, names: list[str], *, unattended: bool, old_parent: bool,
+                            knows_pending: bool) -> None:
+    """An Update in which the packages of caramos-desktop wait (the rollout gate said wait, also at 0 %, or did not
+    answer; the moment is not right): nothing of the version changed, so it ends as a migration that waits does, and the
+    runner does not write the new version. The wait goes into state.json as the runner writes one
+    (mark_transaction_pending), where the Update Center and the automatic update read why (auto_update.pending_wait)."""
+
+    log_info(f"The update waits: {', '.join(names) or 'the CaramOS packages'} ({reason or 'no reason known'}); "
+             "the version stays")
+    try:
+        from caramos_ota_update.state import mark_transaction_pending, start_transaction
+
+        transaction = start_transaction(target_version=PRODUCT_VERSION, migration_ids=[])
+        mark_transaction_pending(transaction_id=transaction, pending=[
+            {"id": name, "reason": reason, "detail": detail} for name in names or ["caramos-desktop"]])
+    except Exception as error:   # noqa: BLE001 - only the reason's words are lost; it still waits
+        log_warn(f"Could not write why the update waits: {type(error).__name__}: {error}")
+    end_waiting(reason, detail, unattended=unattended, old_parent=old_parent, knows_pending=knows_pending)
+
+
+def end_waiting(reason: str, detail: str, *, unattended: bool, old_parent: bool, knows_pending: bool) -> None:
+    """End an update of which a part waits: its words, what is left offered, and EXIT_PENDING for a caller that knows
+    it (run_migration_update)."""
+
+    if reason:
+        print(f"{_('Part of this update waits.')} {why_it_waits(reason, detail)}".rstrip())
+    else:
+        print(_("Part of this update waits."))
+    offer_what_is_left(unattended=unattended)
+    code = EXIT_PENDING
+    if old_parent:
+        code = EXIT_LOCK if unattended else EXIT_OK
+        log_info(f"Started by an engine before 1.7 ({PARENT_ENV} is not set): exit code {code} instead of "
+                 f"{EXIT_PENDING}")
+    elif not unattended and not knows_pending:
+        code = EXIT_OK
+        log_info(f"Started without {KNOWS_PENDING}: exit code {code} instead of {EXIT_PENDING}")
+    raise SystemExit(code)
 
 
 def finish_outside_packages() -> None:
@@ -616,20 +666,7 @@ def run_migration_update(target_version: str, *, dry_run: bool, unattended: bool
             reason = detail = ""
         log_info(f"caramos-ota-update: part of the update waits ({reason or 'no reason known'}); "
                  "the next check tries again")
-        if reason:
-            print(f"{_('Part of this update waits.')} {why_it_waits(reason, detail)}".rstrip())
-        else:
-            print(_("Part of this update waits."))
-        offer_what_is_left(unattended=unattended)
-        code = EXIT_PENDING
-        if old_parent:
-            code = EXIT_LOCK if unattended else EXIT_OK
-            log_info(f"Started by an engine before 1.7 ({PARENT_ENV} is not set): exit code {code} instead of "
-                     f"{EXIT_PENDING}")
-        elif not unattended and not knows_pending:
-            code = EXIT_OK
-            log_info(f"Started without {KNOWS_PENDING}: exit code {code} instead of {EXIT_PENDING}")
-        raise SystemExit(code)
+        end_waiting(reason, detail, unattended=unattended, old_parent=old_parent, knows_pending=knows_pending)
     if result.returncode != 0:
         log_error(f"caramos-ota-update failed with exit code {result.returncode}")
         print("Error: Migration update failed.")
@@ -1075,7 +1112,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             finish_outside_packages()
             update_own_apps(repair=broken, by_hand=started_by_hand(args), update=True,
-                            desktop_waits=desktop_waits(args, release_info.version))
+                            desktop_waits=desktop_waits(args, release_info.version), unattended=args.unattended,
+                            old_parent=args.skip_self_update and not os.environ.get(PARENT_ENV),
+                            knows_pending=args.knows_pending)
             zalo_update.resume_in_background()
             state["last_check"] = now_iso()
             save_state(state)

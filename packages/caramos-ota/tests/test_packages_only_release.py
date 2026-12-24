@@ -20,10 +20,12 @@ from unittest import mock
 from caramos_ota import auto_update, cli, manifest, notices, stats
 from caramos_ota import release as ota_release
 from caramos_ota import state as ota_state
-from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY, EXIT_OK
+from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY, EXIT_OK, EXIT_PENDING
 from caramos_ota.models import ReleaseInfo
 from caramos_ota.rollout import Decision
 from caramos_ota_notifier import auto_update as notifier
+from caramos_ota_notifier import ui as notifier_ui
+from caramos_ota_notifier.constants import FAILED, PENDING
 from caramos_ota_update import ledger, registry, seed
 from test_ppa_packages import ENGINE, Machine, release
 
@@ -77,6 +79,34 @@ class WaitingSetTests(unittest.TestCase):
         left_out = []
         Machine(DESKTOP, packages=LIST, decision=Decision(False, auto_update.ROLLOUT)).update(left_out=left_out)
         self.assertEqual([], left_out, "the gate's wait is no failure")
+
+    def test_why_the_set_was_not_tried_is_said(self) -> None:
+        stopped = Decision(False, auto_update.ROLLOUT, "the release is stopped (0%)")
+
+        def find_fails(allowed: object) -> list[object]:
+            raise OSError("apt cache")
+
+        for machine, options, expected in (
+                (Machine(DESKTOP, packages=LIST, decision=stopped), {}, {"reason": auto_update.ROLLOUT}),
+                (Machine(DESKTOP, packages=LIST), {"decide": lambda _release: None},
+                 {"reason": auto_update.ROLLOUT_UNREACHABLE}),
+                (Machine(DESKTOP, packages=LIST), {"conditions": lambda: (auto_update.METERED, "")},
+                 {"reason": auto_update.METERED}),
+                (Machine(DESKTOP, packages=LIST), {"desktop_waits": True, "status": lambda _name: ("ii ", OLD)},
+                 {"reason": ""})):
+            with self.subTest(expected=expected):
+                held: dict[str, object] = {}
+                machine.update(held=held, **options)
+                self.assertEqual({"names": sorted(SET), "detail": "", **expected}, held)
+        held = {}
+        Machine(DESKTOP, packages=LIST).update(held=held, find=find_fails)
+        self.assertEqual({"names": [], "error": "apt cache"}, held, "before it is known, the set may be there")
+        for upgrades in (SMALL, DESKTOP):
+            with self.subTest(upgrades=upgrades):
+                held = {}
+                Machine(upgrades, packages=LIST, decision=stopped if upgrades is SMALL else Decision(True)).update(
+                    held=held)
+                self.assertEqual({}, held, "the set was not to come, or went in")
 
 
 class OnPackagesTests(unittest.TestCase):
@@ -331,6 +361,56 @@ class PackagesOnlyTests(unittest.TestCase):
         self.assertEqual(EXIT_OK, self.run_ota("--check"))
         self.assertEqual(NEW, self.offer())
         self.assertIsNone(auto_update.read_result())
+
+    def test_an_update_whose_set_waits_keeps_the_version(self) -> None:
+        """The gate stops the release (0 %), or does not answer, or the moment is not right: nothing changed."""
+
+        self.switch(True)
+        stopped = Decision(False, auto_update.ROLLOUT, "the release is stopped (0%)")
+        automatic, by_hand = ("--upgrade", "--yes", "--unattended"), ("--upgrade", "--yes", "--knows-pending")
+        for decision, waits, reason, runs in ((stopped, None, auto_update.ROLLOUT, (automatic, by_hand)),
+                                              (None, None, auto_update.ROLLOUT_UNREACHABLE, (automatic, by_hand)),
+                                              # Somebody who clicks Update does not wait for the moment.
+                                              (Decision(True), (auto_update.METERED, ""), auto_update.METERED,
+                                               (automatic,))):
+            for argv in runs:
+                with self.subTest(reason=reason, argv=argv):
+                    self.decision, self.waits = decision, waits
+                    self.assertEqual(EXIT_PENDING, self.run_ota(*argv))
+                    self.assertEqual((OLD, []), (self.version, self.installed))
+                    cli.run_migration_update.assert_not_called()
+                    self.assertNotIn("Update complete", self.output)
+                    state = ota_state.load_state()
+                    self.assertEqual((reason, ""), auto_update.pending_wait(state))
+                    self.assertEqual(NEW, self.offer(), "offered again")
+                    self.assertIsNone(auto_update.read_result(), "nobody is told")
+        # The window's page says it waits, in words that exist, and not that it failed.
+        title, text = notifier_ui.result_texts(PENDING, None, can_ask_for_help=False, reason=auto_update.ROLLOUT)
+        self.assertNotEqual(notifier_ui.result_texts(FAILED, None, can_ask_for_help=False)[0], title)
+        self.assertIn(cli.why_it_waits(auto_update.ROLLOUT).split(".")[0], text)
+        self.decision, self.waits = Decision(True), None
+        self.assertEqual(EXIT_OK, self.run_ota("--upgrade", "--yes", "--knows-pending"))
+        self.assertEqual(NEW, self.version)
+
+    def test_an_update_of_an_old_window_that_waits_ends_without_a_failure(self) -> None:
+        self.decision = Decision(False, auto_update.ROLLOUT, "the release is stopped (0%)")
+        self.assertEqual(EXIT_OK, self.run_ota("--upgrade", "--yes"))
+        self.assertEqual(OLD, self.version)
+        cli.run_migration_update.assert_not_called()
+
+    def test_an_update_whose_step_breaks_before_the_install_fails(self) -> None:
+        original = self.own_apps
+
+        def breaks(**options: object) -> list[str]:
+            def find(allowed: object) -> list[object]:
+                raise OSError("apt cache")
+            return original(find=find, **options)
+
+        with mock.patch.object(cli, "update_installed_own_apps", side_effect=breaks):
+            self.assertEqual(EXIT_APT, self.run_ota("--upgrade", "--yes"))
+            self.assertEqual(OLD, self.version)
+            cli.run_migration_update.assert_not_called()
+            self.assertEqual(EXIT_OK, self.run_ota("--check"), "a check goes on")
 
     def test_a_release_file_that_reads_otherwise_is_no_update(self) -> None:
         """Two VERSION lines, or quotes: notices and detect_caramos read it differently. Nothing went in."""

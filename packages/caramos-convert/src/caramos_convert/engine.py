@@ -141,6 +141,8 @@ def _difference(old: Mapping, new: Mapping) -> str:
     """What the offer says now that it did not say when the person agreed to it, one line for each."""
     lines = [f"{problem['code']}: {problem['detail']}".rstrip(": ") for problem in new["problems"] if problem["stops"]]
     if old.get("type") == "offer":
+        lines += [f"{problem['code']}: {names}" for problem in new["problems"] if problem["code"] in texts.UNTRIED
+                  if (names := " ".join(name for name in problem["detail"].split() if name not in texts.untried(old)))]
         lines += [f"+ {name}" for name in new["adds"] if name not in old["adds"]]
         lines += [f"- {name}" for name in old["adds"] if name not in new["adds"]]
         if not any(problem["code"] == "removes" for problem in new["problems"]):

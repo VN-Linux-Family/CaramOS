@@ -24,12 +24,12 @@ UPGRADE = MintUpgrade("xia", "deb http://packages.linuxmint.com zena main\n", ("
 FORM = {"schema": 1, "id": IDENT, "stage": "mint", "edition": "cinnamon", "names": ["caramos-desktop-cinnamon", "vlc"],
         "starts": 2, "upgrade": UPGRADE,
         "moves": [{"from": "/etc/apt/sources.list.d/lotus.list", "to": "before-caramos/apt/lotus.list", "kind": "own"}],
-        "left_out": {"hw-probe": "why"}}
+        "left_out": {"hw-probe": "why"}, "accounts": {"1000": "lan"}}
 
 
 def example() -> Journal:
     return Journal(id=IDENT, stage="mint", edition="cinnamon", names=["caramos-desktop-cinnamon", "vlc"], starts=2,
-                   upgrade=UPGRADE, moves=[MOVE], left_out={"hw-probe": "why"})
+                   upgrade=UPGRADE, moves=[MOVE], left_out={"hw-probe": "why"}, accounts={1000: "lan"})
 
 
 class JournalCase(unittest.TestCase):
@@ -115,6 +115,7 @@ class JournalTests(JournalCase):
                     {"moves": [FORM["moves"][0] | {"from": 5}]}, {"moves": [FORM["moves"][0] | {"kind": "other"}]},
                     {"moves": [FORM["moves"][0] | {"kind": []}]}, {"moves": 5}, {"moves": ["x"]},
                     {"left_out": None}, {"left_out": ["hw-probe"]}, {"left_out": {"hw-probe": 5}},
+                    {"accounts": None}, {"accounts": {"x": "lan"}}, {"accounts": {"1000": 5}},
                 ))):
             with self.subTest(content=content[:300]):
                 found = self.broken(content)

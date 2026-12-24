@@ -52,6 +52,11 @@ PAGES: list[tuple[str, list[dict], str | None]] = [
                                "hs10:locked:/home/hs10/.config/cinnamon/spices/:*",
                                "hs03:link-out:/home/hs03/.config"])},
         {"code": "home-unseen", "detail": "thao", "stops": False}]}], None),
+    # Accounts that the rehearsal cannot try: some of them, and all (review of 1.0.1, I1).
+    ("offer-untried", [{**OFFER, "problems": [
+        {"code": "home-untried", "detail": "minh thao", "stops": False}]}], None),
+    ("offer-nobody", [{**OFFER, "problems": [
+        {"code": "home-none", "detail": "drive:lan drive:minh", "stops": True}]}], None),
     ("progress", [OFFER, {"type": "progress", "stage": "caramos", "done": 612, "total": 1000}], "start"),
     ("rehearse", [OFFER, {"type": "progress", "stage": "rehearse", "done": 412, "total": 1000}], "start"),
     ("ask", [OFFER, {"type": "ask", "code": "snapshot-failed"}], "start"),

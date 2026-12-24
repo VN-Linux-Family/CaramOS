@@ -24,8 +24,10 @@ STATUS_COMMAND = "caramos-convert --status"
 # support.sh says these, once, in Vietnamese and then English on the next line.
 REFUSALS = ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate", "edition")
 STOPPING = ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk", "solver",
-            "mint-target", "mint-mirror", "file-system", "home")
-NOT_STOPPING = ("foreign-source", "battery", "metered", "home-unseen")
+            "mint-target", "mint-mirror", "file-system", "home", "home-none")
+NOT_STOPPING = ("foreign-source", "battery", "metered", "home-unseen", "home-untried")
+# The problems whose detail names the accounts that the rehearsal cannot try.
+UNTRIED = ("home-unseen", "home-untried")
 TIMESHIFT = ("ready", "off", "missing")
 QUESTIONS = ("snapshot-failed",)
 RESULTS = ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal", "rehearsal")
@@ -69,8 +71,10 @@ WORDS: dict[str, dict[str, str]] = {
         "changes": " giao diện của mọi tài khoản trên máy (thanh tác vụ, menu, hình nền, phím tắt), bộ gõ tiếng Việt, "
                    "và cách máy nhận bản cập nhật. Cài đặt giao diện cũ được cất lại, sau này lấy ra được.",
         "trial-bold": "Chạy thử trước:",
-        "trial": " tải xong, máy làm thử cả việc chuyển trên một bản sao, với mọi tài khoản. Ổn thì máy tự chuyển "
+        "trial": " tải xong, máy làm thử cả việc chuyển trên một bản sao, với {who}. Ổn thì máy tự chuyển "
                  "thật, không hỏi lại. Chưa ổn thì máy dừng ở đó và vẫn là Linux Mint như cũ.",
+        "trial-all": "mọi tài khoản",
+        "trial-some": "mọi tài khoản, trừ những tài khoản có tên ở mục “Bạn nên biết”",
         "im-bold": "Bộ gõ:",
         # Not "every account": one that also types another language keeps its own input method (Task 7).
         "im": " máy đang có {names}. Sau khi chuyển, các tài khoản gõ tiếng Việt bằng Lotus thay cho {it}. Tài khoản "
@@ -182,8 +186,10 @@ WORDS: dict[str, dict[str, str]] = {
         "changes": " the look of every account here (panel, menu, wallpaper, keyboard shortcuts), Vietnamese typing, "
                    "and the way updates arrive. The old look settings are put aside, so you can bring them back.",
         "trial-bold": "A trial run comes first:",
-        "trial": " once everything is downloaded, the whole change is tried on a copy, for every account. If all is "
+        "trial": " once everything is downloaded, the whole change is tried on a copy, for {who}. If all is "
                  "well, the real one starts by itself. If not, it ends there and you keep Linux Mint as it is.",
+        "trial-all": "every account",
+        "trial-some": "every account except those named under “Good to know”",
         "im-bold": "Typing:",
         "im": " this computer has {names}. After the change, Vietnamese is typed with Lotus instead. An account that "
               "also types another language, such as Chinese, keeps the input method it has. Nothing of {names} is "
@@ -329,8 +335,16 @@ PROBLEMS = {
         # Task 15: the lead; a line for each account follows (HOME).
         "home": "Có tài khoản trên máy chưa chuyển được:",
         "home-unseen": "Chưa xem được thư mục riêng của {names}, vì thư mục được mã hóa hoặc chỉ mở ra khi chủ tài "
-                       "khoản đăng nhập. Các tài khoản này sẽ được kiểm ở lần đăng nhập đầu tiên sau khi chuyển. Nếu "
-                       "khi đó có gì vướng, CaramOS để nguyên cài đặt của tài khoản ấy.",
+                       "khoản đăng nhập, nên máy không chạy thử trước cho các tài khoản này được. Bạn đồng ý thì máy vẫn "
+                       "chuyển, và kiểm các tài khoản này ở lần đăng nhập đầu tiên sau đó. Nếu khi ấy có gì vướng, "
+                       "CaramOS để nguyên cài đặt của tài khoản.",
+        "home-untried": "Thư mục riêng của {names} nằm trên ổ mạng, hoặc trên một ổ mà bản chạy thử không dùng được, nên "
+                        "máy không chạy thử trước cho các tài khoản này được. Bạn đồng ý thì máy vẫn chuyển, và kiểm các "
+                        "tài khoản này ở lần đăng nhập đầu tiên sau đó. Nếu khi ấy có gì vướng, CaramOS để nguyên cài đặt "
+                        "của tài khoản.",
+        # The reasons and the way out follow (NOBODY).
+        "home-none": "Máy chưa chuyển được, vì không có tài khoản nào chạy thử trước được. CaramOS chỉ chuyển khi đã thử "
+                     "ổn với ít nhất một tài khoản.",
     },
     "en": {
         "live": "This computer runs from a USB stick or a disc. Install Linux Mint first, then convert it.",
@@ -356,9 +370,37 @@ PROBLEMS = {
         "battery": "The battery is at {detail}%. Better plug in the charger before you start.",
         "metered": "This network is metered, and the conversion downloads quite a lot.",
         "home": "Some accounts on this computer cannot be converted yet:",
-        "home-unseen": "The home folders of {names} cannot be looked into now: they are encrypted, or mounted only while "
-                       "their owner is logged in. They are checked at the first login after the change. If something "
-                       "is in the way then, those accounts keep their settings as they are.",
+        "home-unseen": "These accounts cannot be tried first: {names}. Their home folders are encrypted, or mounted only "
+                       "while their owner is logged in. If you say yes, the computer is converted all the same, and they "
+                       "are checked at their first login after that. If something is in the way then, their settings stay "
+                       "as they are.",
+        "home-untried": "These accounts cannot be tried first: {names}. Their home folders are on a network drive, or on "
+                        "another drive that the trial copy cannot use. If you say yes, the computer is converted all the "
+                        "same, and they are checked at their first login after that. If something is in the way then, "
+                        "their settings stay as they are.",
+        "home-none": "This computer cannot be converted yet, because none of its accounts can be tried first. CaramOS only "
+                     "goes ahead once the trial went well for at least one account.",
+    },
+}
+
+# What follows `home-none`: why, for the accounts of each kind, and what to do. An account that only has to be opened is
+# the easier way out; else COMMANDS has the line that makes a new one.
+NOBODY = {
+    "vi": {
+        "closed": "Thư mục riêng của {names} được mã hóa hoặc chỉ mở ra khi chủ tài khoản đăng nhập.",
+        "drive": "Thư mục riêng của {names} nằm trên ổ mạng, hoặc trên một ổ mà bản chạy thử không dùng được.",
+        "log-in": "Bạn nhờ {names} đăng nhập vào máy, cứ để nguyên phiên đó rồi {again}.",
+        "add": "Bạn tạo thêm một tài khoản có thư mục riêng ngay trên ổ của máy này bằng dòng lệnh dưới đây rồi {again}. "
+               "Chuyển xong thì xóa tài khoản đó đi cũng được.",
+        "or": " hoặc ",
+    },
+    "en": {
+        "closed": "The home folders of {names} are encrypted, or mounted only while their owner is logged in.",
+        "drive": "The home folders of {names} are on a network drive, or on another drive that the trial copy cannot use.",
+        "log-in": "Have {names} log in, leave that session open, then {again}.",
+        "add": "Add an account with its home folder on this computer's own disk, with the line below, then {again}. You can "
+               "delete that account after the conversion.",
+        "or": " or ",
     },
 }
 
@@ -424,6 +466,7 @@ VARIANTS = {
 COMMANDS = {
     "dpkg-broken": "sudo dpkg --configure -a && sudo apt --fix-broken install",
     "held": "sudo apt-mark unhold {detail}",
+    "home-none": "sudo adduser --home /srv/chay-thu chay-thu",
 }
 # The characters of a path or a name that stay as they are in the detail of `home`.
 HOME_SAFE = "/~._-+@,"
@@ -490,6 +533,25 @@ def _shell(path: str) -> str:
                           for char in path) + "'"
 
 
+def untried(offer: Mapping) -> list[str]:
+    """The accounts that the offer says cannot be tried."""
+    return [name for item in offer.get("problems") or () if item.get("code") in UNTRIED
+            for name in str(item.get("detail", "")).split()]
+
+
+def _nobody(lang: str, detail: str, again: str) -> tuple[str, str]:
+    """No account can be tried: why, and what helps."""
+    words, names = NOBODY[lang], {"closed": [], "drive": []}
+    for entry in detail.split():
+        kind, _, name = entry.partition(":")
+        names.get(kind, names["drive"]).append(name)
+    said = [PROBLEMS[lang]["home-none"]]
+    said += [words[kind].format(names=joined(lang, some)) for kind, some in names.items() if some]
+    if names["closed"]:
+        return " ".join([*said, words["log-in"].format(names=words["or"].join(names["closed"]), again=again)]), ""
+    return " ".join([*said, words["add"].format(again=again)]), COMMANDS["home-none"]
+
+
 def _home(lang: str, detail: str, again: str) -> tuple[str, str]:
     """The lead, a line for each finding, the findings of one account together, and the command that unlocks what is
     locked: never more than the look named. -R only for a tree with more locks in it than homes.FEW; a folder that is
@@ -552,6 +614,7 @@ REHEARSAL = {
         "package": "Phần mềm {name} cài không xong.",
         "account": "Tài khoản {name} chưa đổi được giao diện và bộ gõ.",
         "way-back": "Tài khoản {name} đổi được, nhưng chưa trả lại được giao diện Mint.",
+        "untried": "Lúc này máy không xem được thư mục riêng của {name} nên không chạy thử cho tài khoản này được.",
         "place": "Việc chuyển sẽ động vào {rest} của tài khoản {name}.",
         "system": "Việc chuyển sẽ làm mất hoặc đổi {name}, một file không thuộc phần mềm nào.",
         "copy": "Máy chưa tạo được bản sao để chạy thử.",
@@ -565,6 +628,7 @@ REHEARSAL = {
         "package": "The package {name} does not install.",
         "account": "The account {name} cannot get the new look and input method.",
         "way-back": "The account {name} can be converted, but not brought back to the Mint look.",
+        "untried": "The account {name} could not be tried: its home folder cannot be looked into now.",
         "place": "The conversion would touch {rest}, which belongs to the account {name}.",
         "system": "The conversion would lose or change {name}, a file that no package owns.",
         "copy": "The copy for the trial run could not be made.",
@@ -653,7 +717,9 @@ def problem(lang: str, code: str, detail: str, *, terminal: bool = False, again:
         return (detail or code, "")
     if code == "home":
         return _home(lang, detail, word(lang, again or ("again-terminal" if terminal else "again")))
-    if code == "home-unseen":
+    if code == "home-none":
+        return _nobody(lang, detail, word(lang, again or ("again-terminal" if terminal else "again")))
+    if code in UNTRIED:
         return (PROBLEMS[lang][code].format(names=joined(lang, detail.split())), "")
     variant = _variant(code, detail)
     sentence = VARIANTS[lang][variant] if variant else PROBLEMS[lang][code]
@@ -803,7 +869,8 @@ def offer_lines(lang: str, offer: Mapping) -> list[Line]:
             (word(lang, "space", space=size(lang, space)), False),
         ])
     if not stops(offer):
-        lines.append([(word(lang, "trial-bold"), True), (word(lang, "trial"), False)])
+        who = word(lang, "trial-some" if untried(offer) else "trial-all")
+        lines.append([(word(lang, "trial-bold"), True), (word(lang, "trial", who=who), False)])
     return lines
 
 

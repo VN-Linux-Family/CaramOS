@@ -198,6 +198,40 @@ class StartTests(EngineCase):
         self.assertIsNone(computer.journal())
         self.assertFalse((computer.root / CACHE.lstrip("/")).exists())
 
+    def with_a_drive(self, computer: EngineComputer) -> None:
+        """binh has their home on a network drive, and lan on the disk."""
+        computer.write("/etc/passwd", computer.read("/etc/passwd") + "binh:x:1077:1077::/nethome/binh:/bin/bash\n")
+        (computer.root / "nethome/binh").mkdir(parents=True)
+        computer.write("/proc/self/mountinfo", "20 1 8:1 / / rw - ext4 /dev/sda1 rw\n21 20 0:5 / /nethome rw - nfs4 server:/x rw\n")
+
+    def test_an_account_that_cannot_be_tried_is_named_first(self) -> None:
+        """Seen on 24/12/2026: the conversion went on, and nobody was told that one account had been left out."""
+        computer = self.computer({"offer": [START, {"answer": "later"}]})
+        look, looks = engine.checks.look, []
+
+        def looked(*args: object, **how: object) -> object:
+            # The drive comes while the packages are fetched.
+            looks.append(args)
+            if len(looks) == 2:
+                self.with_a_drive(computer)
+            return look(*args, **how)
+
+        with (unittest.mock.patch.object(engine.checks, "look", looked),
+              unittest.mock.patch.object(engine.checks.homes, "_from_afar", return_value={})):
+            self.assertEqual(computer.run(), 4)
+        first, second = (computer.note("window offer", number)["message"]["problems"] for number in (0, 1))
+        self.assertEqual(([], [("home-untried", "binh", False)]),
+                         (first, [(item["code"], item["detail"], item["stops"]) for item in second]))
+        self.assertNotIn("install", computer.story())
+        self.assertIsNone(computer.journal())
+
+    def test_what_is_new_about_the_accounts(self) -> None:
+        """For somebody who has said yes in a terminal."""
+        old = {"type": "offer", "adds": [], "removes": [], "problems": [{"code": "home-untried", "detail": "an", "stops": False}]}
+        new = old | {"problems": [{"code": "home-untried", "detail": "an binh", "stops": False}]}
+        self.assertEqual("home-untried: binh", engine._difference(old, new))
+        self.assertIn("binh", texts.changes("vi", engine._difference(old, new))[0])
+
     def test_another_program_installs_at_the_second_look(self) -> None:
         """The window gets its bar back as soon as that program is done, not with the install."""
         computer = self.computer()

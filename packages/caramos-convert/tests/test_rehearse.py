@@ -29,7 +29,7 @@ from fakepkg import make_deb
 from harness import PATH
 from test_engine import RETRY, SNAPSHOT, EngineCase
 
-from caramos_convert import checks, cli, cut, engine, homes, locks, rehearse, trial
+from caramos_convert import checks, cli, cut, engine, homes, locks, rehearse, texts, trial
 from caramos_convert.changes import ADDED, CHANGED, REMOVED, Change
 from caramos_convert.view import View
 
@@ -391,6 +391,7 @@ class LookTests(LookCase):
         self.does_too: Callable[[Path], object] = lambda _: None
         self.out_of_reach: tuple[Path, ...] = ()
         self.not_in_the_copy = ""
+        self.untried: list[str] = []
 
     def files(self) -> dict[str, dict[str, str]]:
         return json.loads((self.computer.base / "plan").read_text(encoding="utf-8"))["files"]
@@ -421,7 +422,7 @@ class LookTests(LookCase):
         copy.out_of_reach = self.out_of_reach
         if self.not_in_the_copy:
             shutil.rmtree(copy.root / self.not_in_the_copy)
-        spec = {"names": [DESKTOP, "vlc"], "edition": "cinnamon", "upgrade": None}
+        spec = {"names": [DESKTOP, "vlc"], "edition": "cinnamon", "upgrade": None, "untried": self.untried}
         everybody = rehearse.people(self.computer.root)
         with (unittest.mock.patch.object(rehearse, "_login", self.login), unittest.mock.patch.object(rehearse, "_packages", self.packages),
               unittest.mock.patch.dict(os.environ, self.computer.environment)):
@@ -503,6 +504,7 @@ class LookTests(LookCase):
 
     def test_a_closed_home_is_no_failure(self) -> None:
         """Row 68: the owner of an encrypted home is not logged in."""
+        self.untried = ["binh"]
         self.computer.write("/home/binh/Access-Your-Private-Data.desktop", "x")
         (self.computer.root / "home/binh/.ecryptfs").symlink_to("/home/.ecryptfs/binh/.ecryptfs")
         with self.assertLogs("caramos_convert", "WARNING") as logs:
@@ -535,8 +537,24 @@ class LookTests(LookCase):
 
     def test_a_home_that_is_not_in_the_copy(self) -> None:
         self.out_of_reach = (Path("/home/binh"),)
+        self.untried = ["binh"]
         self.assertEqual([], self.look())
         self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
+
+    def test_an_account_that_nobody_was_told_about(self) -> None:
+        """It could be tried when the person said yes, and now it cannot, such as an encrypted home whose owner has logged
+        out: the conversion never goes on by itself then."""
+        self.out_of_reach = (Path("/home/binh"),)
+        self.assertEqual(["untried binh"], self.look())
+        for lang in ("vi", "en"):
+            self.assertIn("binh", texts.rehearsal(lang, "untried binh"))
+            self.assertNotEqual("untried binh", texts.rehearsal(lang, "untried binh").partition(" ")[0])
+
+    def test_nobody_is_tried(self) -> None:
+        """Whatever the person was told: a trial of nobody is none."""
+        self.out_of_reach = (Path("/home/binh"), Path("/home/lan"))
+        self.untried = ["binh", "lan"]
+        self.assertEqual(["untried lan", "untried binh"], self.look())
 
     def test_a_home_that_cannot_be_read(self) -> None:
         home = self.computer.root / "home/binh"
@@ -549,12 +567,14 @@ class LookTests(LookCase):
                 raise refused
             return reads(path, **how)
 
+        self.untried = ["binh"]
         with unittest.mock.patch.object(homes, "_open", read):
             self.assertEqual([], self.look())
         self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
 
     def test_a_package_writes_in_a_closed_home(self) -> None:
         """Nobody has named a place there, so everything counts."""
+        self.untried = ["binh"]
         self.computer.write("/home/binh/Access-Your-Private-Data.desktop", "x")
         (self.computer.root / "home/binh/.ecryptfs").symlink_to("/home/.ecryptfs/binh/.ecryptfs")
         self.computer.plan(files=self.files() | {"vlc": {"/home/binh/.config/dconf/user": "from a package"}})
@@ -601,8 +621,20 @@ class LookTests(LookCase):
         self.computer.write("/nethome/binh/Documents/thesis.odt", "years")
         self.out_of_reach = (Path("/nethome/binh"),)
         self.not_in_the_copy = "nethome/binh"
+        self.untried = ["binh"]
         self.assertEqual([], self.look())
         self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
+
+    def test_the_list_of_accounts_cannot_be_read(self) -> None:
+        """Also when no home is in reach, so that nobody has to be in it."""
+        self.untried = ["binh", "lan"]
+        for reach in ((), (Path("/home/binh"), Path("/home/lan"))):
+            for text in (None, "garbage", "{}"):
+                with self.subTest(reach=reach, text=text):
+                    self.out_of_reach = reach
+                    path = "var/lib/caramos/accounts.json"
+                    self.does_too = lambda root, text=text: (root / path).unlink() if text is None else (root / path).write_text(text)
+                    self.assertIn("step accounts.json cannot be read", self.look())
 
     def test_dpkg_finds_something_wrong(self) -> None:
         with unittest.mock.patch.object(rehearse, "_audit", lambda root: ["old"] if root == self.computer.root else ["old", "new"]):
@@ -661,7 +693,7 @@ class RealPackageTests(LookCase):
         settings = self.tmp / "two/root/etc/apt/apt.conf.d/99test"
         settings.write_text(settings.read_text(encoding="utf-8").replace(str(self.tmp / "one"), str(self.tmp / "two")), encoding="utf-8")
         copy = FolderCopy(machine.root, self.tmp / "two/root", {"PATH": PATH, "TMPDIR": str(self.tmp), "LC_ALL": "C.UTF-8"}, ("fakeroot",))
-        self.assertEqual(["package caramos-branding"], rehearse.look(copy, {"names": names, "edition": "cinnamon", "upgrade": None}, [], self.tell))
+        self.assertEqual(["package caramos-branding"], rehearse.look(copy, {"names": names, "edition": "cinnamon", "upgrade": None, "untried": []}, [], self.tell))
         self.assertEqual(before, machine.snapshot())
         self.assertTrue(any("it says no" in message.get("log", "") for message in self.told))
 

@@ -16,6 +16,7 @@ What it has found is one line each, and the first word says what it is about (te
     package NAME            it does not come through its installation
     step WORDS              the stages ended with something else than `converted`
     account NAME WORDS      its conversion does not work
+    untried NAME            it cannot be tried, and the person was not told so before the yes, or nobody can be tried
     way-back NAME WORDS     its way back to Linux Mint's look does not work
     place NAME PATH         something of the person would be touched
     system PATH             a file that belongs to no package would be lost
@@ -43,7 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, TYPE_CHECKING
 
-from . import accounts, changes, cut, finish, homes, install, login, mint_upgrade, support, texts, trial
+from . import accounts, changes, cut, drives, finish, homes, install, login, mint_upgrade, support, texts, trial
 from .finish import result
 from .mint_upgrade import MintUpgrade
 from .view import View, ViewError, _source_files, without_credentials
@@ -133,7 +134,8 @@ def _once(view: View, found: Found, say: Callable[[int, int], None]) -> list[str
     folder = trial.make_folder(view.root)
     try:
         cut.point("rehearsal", view.root)
-        spec = {"folder": str(folder), "names": found.names, "edition": found.edition, "upgrade": found.upgrade}
+        spec = {"folder": str(folder), "names": found.names, "edition": found.edition, "upgrade": found.upgrade,
+                "untried": texts.untried(found.offer)}
         return _listen(spec, view.root, say)
     except OSError as error:
         log.exception("the rehearsal could not begin")
@@ -217,7 +219,8 @@ class Person:
 
 def people(root: Path) -> list[Person]:
     """Those of accounts.json, in the order of their numbers."""
-    return [Person(uid, name, Path("/") / os.path.relpath(os.path.realpath(root / home.lstrip("/")), root), home)
+    mounts = drives.mounted(root)
+    return [Person(uid, name, drives.resolve(root, mounts, home)[0], home)
             for uid, (name, home, _) in sorted(accounts.people_at_home(root).items())]
 
 
@@ -292,8 +295,9 @@ def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell) -> list[st
     listed = _listed(copy.root)
     # A home on a drive that the copy does not have (a network drive) may not be there in the copy at all, and
     # accounts.py leaves such an account out. On the computer itself it is in the list.
-    expected = {person.uid: person.name for person in everybody if person.uid in listed or copy.reaches(person.home)}
-    if listed != expected:
+    if listed is None:
+        found.append("step accounts.json cannot be read")
+    elif listed != {person.uid: person.name for person in everybody if person.uid in listed or copy.reaches(person.home)}:
         found.append("step accounts.json does not have every account")
     tell(done=PACKAGES_THERE)
     before, after = computer.versions(), converted.versions()
@@ -305,6 +309,10 @@ def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell) -> list[st
     found += lost
     tell(done=JUDGED)
     places: dict[int, list[str]] = {}
+    untried = [person.name for person in everybody if why_closed(copy, person)]
+    # With the names that somebody has agreed to it may go on, but not when nobody is left to be tried.
+    told = spec["untried"] if len(untried) < len(everybody) else []
+    found += [f"untried {texts.printable(name)}" for name in untried if texts.printable(name) not in told]
     for number, person in enumerate(everybody):
         lines, places[person.uid] = _account(copy, spec["edition"], person)
         found += lines
@@ -402,13 +410,13 @@ def _audit(root: Path) -> list[str]:
             for line in part.splitlines() if line.startswith(" ")]
 
 
-def _listed(root: Path) -> dict[int, str]:
-    """The accounts that will be converted at their login."""
+def _listed(root: Path) -> dict[int, str] | None:
+    """The accounts that will be converted at their login. None when the file is missing or damaged."""
     try:
         data = json.loads((root / accounts.ACCOUNTS).read_text(encoding="utf-8"))
         return {int(uid): entry["user"] for uid, entry in data["accounts"].items() if entry["mode"] == accounts.MODE}
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return {}
+        return None
 
 
 def _count(touched: Iterable[changes.Change]) -> dict[str, int]:

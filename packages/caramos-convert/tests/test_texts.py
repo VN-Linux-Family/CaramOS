@@ -17,7 +17,7 @@ from caramos_convert import texts  # noqa: E402
 CODES = {
     "problem": ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk",
                 "solver", "mint-target", "mint-mirror", "file-system", "foreign-source", "battery", "metered", "home",
-                "home-unseen"),
+                "home-unseen", "home-untried", "home-none"),
     "result": ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal", "rehearsal"),
     "refusal": ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate",
                 "edition"),
@@ -28,6 +28,7 @@ DETAILS = {
     "source-line": "/etc/apt/sources.list:7", "source": "https://ppa.launchpadcontent.net/x/y/ubuntu",
     "foreign-source": "https://example.org/apt", "disk": "/var 3000000000 1200000000", "solver": "E: broken\nmore",
     "file-system": "/boot vfat", "battery": "37", "home": "lan:locked:/home/lan/.config/dconf/user minh:no-room:", "home-unseen": "lan minh",
+    "home-untried": "lan minh", "home-none": "closed:lan drive:minh",
 }
 # The same codes with another kind of detail.
 VARIANTS = (("offline", "clock"), ("dpkg-broken", "dpkg"),
@@ -77,7 +78,7 @@ def every_text(lang: str) -> list[str]:
     offer = {"input_methods": ["Bamboo (IBus)", "Unikey (Fcitx 5)"], "upgrade_first": True,
              "removes": ["synaptic", "gdebi"], "download_bytes": 850_000_000, "disk_bytes": 2_900_000_000,
              "problems": [{"code": code, "detail": DETAILS.get(code, ""), "stops": True} for code in CODES["problem"]]}
-    found = [texts.word(lang, key, command="x", path="/p", reason="r", stage="s", percent="1", names="n", it="i", packages="p",
+    found = [texts.word(lang, key, command="x", who="w", path="/p", reason="r", stage="s", percent="1", names="n", it="i", packages="p",
                         download="d", space="s", size="z", release="22.1", name="n")
              for key in texts.WORDS[lang]]
     found += texts.changes(lang, "offline\nheld: firefox\n+ a\n- b\nremoves: c")

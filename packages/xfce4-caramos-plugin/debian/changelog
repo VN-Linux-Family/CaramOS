@@ -1,3 +1,14 @@
+xfce4-caramos-plugin (2.21.2) noble; urgency=medium
+
+  * Launcher: a click on a file found by a search opens it, also while the
+    search still looks through the home folder. The menus drew the files'
+    tiles again each time more were found, and a tile drawn again between
+    the press and the release of the mouse button lost the click. What is
+    found meanwhile now waits for the release, and nothing is drawn again
+    when the files shown stay the same.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 11:45:00 +0700
+
 xfce4-caramos-plugin (2.21.1) noble; urgency=medium
 
   * Launcher: Software Sources, the login window's settings and the other apps

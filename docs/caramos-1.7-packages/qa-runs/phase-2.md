@@ -578,7 +578,7 @@ Ngày 24/12/2026, giờ Việt Nam, trong một clone nháp của nhánh. Trư�
 Điền lúc 24/12/2026, 05:00 giờ Việt Nam. **Chưa ký được.** Trong 88 case của hàng GĐ2 ([qa.md](../qa.md), mục 6), 61 case đạt, 10 case đạt nhưng phải làm lại trên commit chốt, 17 case còn chờ. Commit chốt chưa có: controller điền số và lần chạy của nó.
 
 - **Link CI** là của `3a4588e81`. Có commit chốt thì chạy `t16-links.py <commit> --refs` (ở `~/caramos-dev/caramos-1.7/plan-2e/`, ngoài repo) rồi thay cụm link ở cuối bảng.
-- **"Máy C", "máy X"** là máy Cinnamon và Xfce cài từ ISO dựng ở `49ec0e42` (~test11), do job 2e-13b chạy các Task 13 tới 15. Biên bản của job đó chưa vào repo. Các dòng này đọc từ báo cáo của job lúc 04:58, khi job còn đang chạy.
+- **"Máy C", "máy X"** là máy Cinnamon và Xfce cài từ ISO dựng ở `49ec0e42` (~test11), do job 2e-13b chạy các Task 13 tới 15. Biên bản của job đó ở mục [Cổng GĐ2 trên máy cài từ ISO](#cổng-gđ2-trên-máy-cài-từ-iso-task-1315); các dòng PKG-09, PKG-10, CIN-03, CIN-04, ISO-05, ISO-09, PERF-01, PERF-04, REG-02, REG-05, REG-07, REG-10 và REG-13 đã sửa theo biên bản đó lúc 08:00.
 - **"Đạt, làm lại":** kết quả đã đạt, nhưng code liên quan đổi sau `49ec0e42`, nên theo bước 1 của Task 16 phải chạy lại trên commit chốt.
 - **"Chờ":** cột cuối ghi chờ gì.
 
@@ -589,8 +589,8 @@ Ngày 24/12/2026, giờ Việt Nam, trong một clone nháp của nhánh. Trư�
 | PKG-04 | P0 | đạt | [gói 2/2][ci-gói-2], `test_above_caramos_ota_1_6` báo `ok` | – |
 | PKG-06 | P0 | đạt | [gói 1/2][ci-gói-1], [piuparts][ci-piuparts] | – |
 | PKG-07 | P0 | đạt | [gói 2/2][ci-gói-2], [dựng như Launchpad][ci-nguồn] | – |
-| PKG-09 | P0 | **chờ** | lúc phiên đang mở: đạt ([phase-4b-rest.md](phase-4b-rest.md), mục b); F7 đã sửa và đã thử trên máy | nhóm g13 của job 2e-13b, trên máy cài từ ISO |
-| PKG-10 | P0 | **chờ** | phần CI đạt: [gói 2/2][ci-gói-2] | nhóm g13 của job 2e-13b: gỡ gói tổng rồi chạy `caramos-ota --check` trên máy cài từ ISO |
+| PKG-09 | P0 | **làm lại trên ~test14** | [biên bản 2e-13b](#cổng-gđ2-trên-máy-cài-từ-iso-task-1315): máy X đạt ở ~test11 (gỡ hết, khởi động như Mint, cài lại thành CaramOS); máy C trượt ở ~test11: sau khi gỡ, panel Cinnamon không có menu Start | lỗi của máy C đã sửa ở #479 (`50-accounts.postrm` của `caramos-settings-cinnamon`); xem lại cả hai bản trên ~test14 |
+| PKG-10 | P0 | đạt | [biên bản 2e-13b](#cổng-gđ2-trên-máy-cài-từ-iso-task-1315): máy C, X ở ~test11, gỡ gói tổng rồi `caramos-ota --check` chạy được | – |
 | PKG-11 | P0 | đạt | [gói 2/2][ci-gói-2] | – |
 | PKG-12 | P1 | đạt | [gói 2/2][ci-gói-2] | – |
 | PKG-13 | P0 | đạt | [tools/release][ci-tools] | – |
@@ -633,8 +633,8 @@ Ngày 24/12/2026, giờ Việt Nam, trong một clone nháp của nhánh. Trư�
 | ID-08 | P0 | **chờ** | chạy tay 23/12, mã 0 ([So bản gốc mỗi ngày](#so-bản-gốc-mỗi-ngày-tc-id-08)) | `original-copies.yml` chưa có trên `main` nên chưa từng chạy hằng ngày; cần một PR nhỏ vào `main` |
 | CIN-01 | P0 | đạt | [lần chạy 23/12][ngày-bản-vá] | lúc ký phải có lần chạy mới, không quá một ngày |
 | CIN-02 | P0 | đạt | máy C: nút, chấm, số cửa sổ, khay, tên hình nền; ô mật khẩu chỉ hiện dấu chấm (H-1200) | – |
-| CIN-03 | P0 | **chờ** | máy C: 10 file vá là của CaramOS | cập nhật Cinnamon rồi xem lại, nhóm g11 của job 2e-13b |
-| CIN-04 | P0 | **chờ** | mới có CI: [gói 1/2][ci-gói-1] | nhóm g11 của job 2e-13b |
+| CIN-03 | P0 | đạt | [biên bản 2e-13b](#cổng-gđ2-trên-máy-cài-từ-iso-task-1315): máy C, Cinnamon dựng lại cùng file, 10 file vá vẫn là của CaramOS (gói ~test11) | – |
+| CIN-04 | P0 | đạt | [biên bản 2e-13b](#cổng-gđ2-trên-máy-cài-từ-iso-task-1315): máy C, file khay đổi thì để bản Mint, nhật ký ghi lý do, desktop chạy (gói ~test11) | – |
 | CIN-05 | P1 | đạt | máy C: kính lúp trên nền sáng và nền tối, "Tất cả ứng dụng", ba link tiếng Việt; Thời tiết: [Task 11](#so-máy-cài-từ-iso-mới-với-máy-cài-từ-160-task-11-tc-iso-04) | – |
 | RUN-01 | P0 | đạt, làm lại | máy C, X, ba tài khoản mỗi máy | nhóm g03, vì #479 sửa bộ chạy theo tài khoản |
 | RUN-09 | P0 | đạt, làm lại | máy C, X | nhóm g03, cùng lý do |
@@ -645,29 +645,29 @@ Ngày 24/12/2026, giờ Việt Nam, trong một clone nháp của nhánh. Trư�
 | ISO-02 | P0 | đạt | [Task 12](#khởi-động-phiên-chạy-thử-và-trình-cài-đặt-task-12) | – |
 | ISO-03 | P0 | đạt | [Task 12](#khởi-động-phiên-chạy-thử-và-trình-cài-đặt-task-12) | – |
 | ISO-04 | P0 | **chờ** | đạt ở `f836d1c9` và `d1ce33e9`: [Task 11](#so-máy-cài-từ-iso-mới-với-máy-cài-từ-160-task-11-tc-iso-04) | làm lại trên ISO của commit chốt |
-| ISO-05 | P0 | **chờ** | [Task 12](#khởi-động-phiên-chạy-thử-và-trình-cài-đặt-task-12); ô "Tên của bạn" gõ được tiếng Việt trên cả hai bản (ISO ở `49ec0e42`) | bản cài bằng tiếng Anh, nhóm g05; và trang múi giờ có mạng trên ISO của commit chốt, vì hook 0250 vừa đổi |
+| ISO-05 | P0 | **chờ** | [Task 12](#khởi-động-phiên-chạy-thử-và-trình-cài-đặt-task-12); ô "Tên của bạn" gõ được tiếng Việt trên cả hai bản (ISO ở `49ec0e42`); bản cài bằng tiếng Anh ở ~test11: máy và các trang đầu bằng tiếng Anh, bộ gõ tắt sẵn ở cả hai tài khoản ([biên bản 2e-13b](#cổng-gđ2-trên-máy-cài-từ-iso-task-1315)) | Ctrl+Shift trong máy cài bằng tiếng Anh: cửa sổ thử của phòng thử không qua Fcitx, trong xed thì Ctrl+Shift bật và gõ được "tiếng việt"; xem lại trên ~test14 bằng chương trình thật. Trang múi giờ có mạng trên ISO của commit chốt |
 | ISO-06 | P1 | đạt | [Cinnamon][ci-iso-c], [Xfce][ci-iso-x], bước kiểm ảnh | – |
 | ISO-07 | P1 | đạt | Cinnamon 2.904.163.613 byte (nhỏ hơn 1.6.0 2,9 %), Xfce 2.857.047.154 byte (nhỏ hơn 0,7 %) | cỡ của file nén trên GitHub, gần bằng cỡ ISO |
 | ISO-08 | P0 | **chờ** | đạt ở `49ec0e42`: máy C, X, 99 migration đã có gói thay, không bước nào chạy | làm lại trên ISO của commit chốt |
-| ISO-09 | P2 | đạt | Xfce: [Task 12](#khởi-động-phiên-chạy-thử-và-trình-cài-đặt-task-12) | Cinnamon chờ job 2e-13b; P2, không chặn ký |
+| ISO-09 | P2 | đạt | Xfce: [Task 12](#khởi-động-phiên-chạy-thử-và-trình-cài-đặt-task-12) | Cinnamon chưa đo: máy dựng không lúc nào rảnh trong job 2e-13b; P2, không chặn ký |
 | APP-01 | P0 | đạt | [App Center][ci-app-center] | – |
-| PERF-01 | P0 | **chờ** | đo một lần trên máy 4 GB: không tăng (Task 11) | máy 2 GB, ba lần mỗi ISO, nhóm g09 của job 2e-13b |
-| PERF-04 | P1 | **chờ** | – | nhóm g09 của job 2e-13b |
+| PERF-01 | P0 | **chờ** | đo một lần trên máy 4 GB: không tăng (Task 11) | máy 2 GB, ba lần mỗi ISO: nhóm g09 chưa chạy trong job 2e-13b (phải chạy một mình, máy dựng luôn bận); làm trên ~test14 |
+| PERF-04 | P1 | **chờ** | – | nhóm g09 chưa chạy trong job 2e-13b; làm trên ~test14 |
 | REL-01 | P0 | **chờ** | danh sách ngắn hơn và lần tập bản sửa nóng ở trên | thời gian của người ở lần tải thật lên PPA thử, dưới 30 phút (GĐ4a, Task 10b) |
 | REL-05 | P0 | đạt | [caramos-ota][ci-ota], [tools][ci-tools] | – |
 | REG-01 | P0 | đạt, làm lại | máy C, X: khay, Terminal, Firefox, LibreOffice | nhóm g08, vì #469 sửa mục tự chạy của Fcitx |
-| REG-02 | P0 | **chờ** | máy C, X: mở được, kiểm được, báo đã mới nhất | thông báo có bản mới, nhóm g10 |
+| REG-02 | P0 | **chờ** | máy C, X: mở được, kiểm được, báo đã mới nhất; ~test11 lên ~test12 xong trong hai phút ([biên bản 2e-13b](#cổng-gđ2-trên-máy-cài-từ-iso-task-1315)) | thông báo có bản mới chưa thấy trong ảnh (ảnh chụp sau đó chỉ có câu hỏi giao diện); xem lại trên ~test14 |
 | REG-03 | P0 | đạt, làm lại | biên bản `vm-xfce1`, phần C (máy 1.6.0 đổi sang gói) | xem lại trên máy X, vì #479 sửa chiều cao của Control Center |
 | REG-04 | P0 | đạt | biên bản `vm-cin1` và `vm-xfce1`, phần C | – |
-| REG-05 | P0 | **chờ** | Cinnamon: biên bản `vm-cin1` | Xfce: lần bấm Super+V đầu tiên chỉ hiện thông báo bật lịch sử, chưa thấy danh sách |
+| REG-05 | P0 | **chờ** | Cinnamon: biên bản `vm-cin1` | Xfce ở ~test11: lần bấm Super+V đầu chỉ hiện thông báo "Đã bật lịch sử clipboard", chưa thấy danh sách; xem lại trên ~test14 |
 | REG-06 | P0 | đạt, làm lại | biên bản `vm-cin1` và `vm-xfce1`, phần C | xem lại trên máy X, vì `xfce4-caramos-plugin` 2.21.1 đổi cách menu Start mở ứng dụng |
-| REG-07 | P0 | **chờ** | – | đã chụp hai lần, chưa thấy menu chuột phải trong ảnh |
+| REG-07 | P0 | **chờ** | – | máy X ở ~test11: chụp hai lần, chưa thấy menu chuột phải trong ảnh (lỗi cách bấm của script, chưa sửa); xem lại trên ~test14 |
 | REG-08 | P0 | đạt | máy C, X | – |
 | REG-09 | P0 | đạt | máy C, X: mở bằng LibreOffice | – |
-| REG-10 | P0 | **chờ** | máy C: tối ở phút 15, khóa theo cài đặt ở phút 25; máy X: **trượt**, tối ở phút 10, khóa ở phút 25 | Xfce đã sửa (`72a91f03`), thử tay trên máy X ra đúng 15 và 30 phút. Làm lại trên ISO của commit chốt |
+| REG-10 | P0 | **làm lại trên ~test14** | máy C ở ~test11: tối ở phút 15, khóa ở phút 25: đạt; máy X ở ~test11: **trượt**, tối ở phút 10, khóa ở phút 25; cùng máy với bốn khóa `dpms` đặt 15: tối ở phút 15, khóa ở phút 30 ([biên bản 2e-13b](#cổng-gđ2-trên-máy-cài-từ-iso-task-1315)) | Xfce đã sửa (`72a91f03`, có trong ~test14); đo lại trên ISO ~test14 |
 | REG-11 | P0 | đạt | máy C, X | – |
 | REG-12 | P0 | đạt | máy C, X | – |
-| REG-13 | P0 | **chờ** | – | xem lại ảnh của tài khoản mới, cả hai bản |
+| REG-13 | P0 | đạt một phần | máy C, X ở ~test11, tài khoản mới hai: hình nền Indigo Night, panel, theme và chữ của CaramOS sau cửa sổ chào mừng ([biên bản 2e-13b](#cổng-gđ2-trên-máy-cài-từ-iso-task-1315)) | con trỏ không có trong ảnh; xem lại trên ~test14 |
 | REG-14 | P0 | đạt | máy C, X, từ trang giả của phòng thử | – |
 | REG-15 | P0 | đạt | máy C, X | – |
 | REG-16 | P0 | đạt | máy C | – |
@@ -702,3 +702,87 @@ P1 chưa đạt thì anh đồng ý mới được bỏ qua. Trong chín case P1
 | Câu hỏi | Các cách | Tôi khuyên | Nếu anh chọn khác |
 |---|---|---|---|
 | **PERF-04.** Lần đăng nhập đầu tiên của một tài khoản mới có chậm hơn 1.6.0 quá 1 giây không? Chưa đo xong. Nếu chậm hơn, người dùng thấy màn hình chờ lâu hơn một chút, đúng một lần cho mỗi tài khoản. Phần do CaramOS thêm vào đo được 0 tới 2 mili giây | a) đợi số đo rồi mới ký; b) ký luôn, đo sau | **a.** Máy ảo đang chạy sẵn, số đo có trong cùng đợt. Đo ra dưới 1 giây thì câu hỏi này bỏ. Đo ra quá 1 giây thì tôi hỏi lại, kèm con số | b: ký sớm hơn, nhưng nếu máy chậm đi thật thì tới 1.7.0 mới biết |
+
+### Cổng GĐ2 trên máy cài từ ISO (Task 13–15)
+
+Chạy từ tối 23/12 tới sáng 24/12/2026, giờ Việt Nam, trong phòng thử trên máy dựng. Job dừng lúc 07:40 theo lệnh của controller, để lấy máy cho lần chạy cuối trên ~test14, nên không phải nhóm nào cũng chạy xong. Mọi kết quả dưới đây là của **bản dựng ~test11** (hai ISO dựng ở `49ec0e42`), trừ chỗ ghi ~test12 (các gói bản thử 12 do phòng thử dựng, cài lên máy ~test11 qua PPA giả).
+
+- **Máy:** máy C (Cinnamon) và máy X (Xfce) cài từ hai ISO đó, máy E cài từ mục "CaramOS (English)" của ISO Cinnamon. Ba đĩa gốc cài không cần tay người, giữ lại sau job.
+- **Bản giả:** PPA của CaramOS và trang CaramOS là bản giả trong phòng thử (hai trạng thái, có và không có ~test12). Chưa tải lên PPA thử thật, chưa chạy trên máy thật hay phòng máy trường học: các việc này để lúc phát hành.
+- **Script của cổng** nằm ngoài repo (`plan-2e/gate/`). Lỗi của script đã sửa trong lúc chạy và ghi ở báo cáo của job; dòng nào trượt vì script thì đã chạy lại, hoặc chấm lại từ cùng dữ liệu sau khi sửa phép kiểm (có test trước).
+
+**Gói `caramos-*` trên máy vừa cài (~test11):**
+
+| Gói | Máy C | Máy X |
+|---|---|---|
+| caramos-app-center | 1.4.4 | 1.4.4 |
+| caramos-artwork | 0.1 | 0.1 |
+| caramos-branding | 1.7.0~test11-0caramos1 | 1.7.0~test11-0caramos1 |
+| caramos-desktop-cinnamon / -xfce | 1.7.0~test11-0caramos1 | 1.7.0~test11-0caramos1 |
+| caramos-ota | 1.7.0~test11-0caramos1 | 1.7.0~test11-0caramos1 |
+| caramos-settings-common | 1.7.0~test11-0caramos1 | 1.7.0~test11-0caramos1 |
+| caramos-settings-cinnamon / -xfce | 1.7.0~test11-0caramos1 | 1.7.0~test11-0caramos1 |
+| caramos-gtk-trim | – | 1.0.0 |
+| xfce4-caramos-plugin | – | 2.21.0 |
+| fcitx5 | 5.1.7-1build3+caramos2 | 5.1.7-1build3+caramos2 |
+| fcitx5-lotus | 7.1.1-1 | 7.1.1-1 |
+
+Sau nhóm g10, năm gói `caramos-branding`, `caramos-desktop-*`, `caramos-ota`, `caramos-settings-common`, `caramos-settings-*` lên `1.7.0~test12-0caramos1`.
+
+**Kết quả theo nhóm** (C / X; "đạt" là đạt trên ~test11 nếu không ghi khác):
+
+| Nhóm | Case | Kết quả |
+|---|---|---|
+| ISO, trước khi cài | so ISO mới với bản mốc | đạt cả hai: khác bản mốc chỉ ở số của caramos-ota, ở Xfce thêm `fcitx5` +caramos2; tên trong menu khởi động đọc từ file của ISO là "CaramOS 1.6.0.1" |
+| ISO, trước khi cài | ô "Tên của bạn" trong trình cài đặt (quyết định 70) | đạt cả hai: gõ ra "Nguyễn Văn Thử", Ctrl+Shift tắt được |
+| g02 máy mới | ISO-08, DEF-09, ID-01, ID-02 (6 chuyển hướng), ID-03, ID-04, ID-07, DEF-08, DEF-10 | đạt / đạt |
+| g03 tài khoản | DEF-01, DEF-05, DEF-06, DEF-07, DEF-08, RUN-01, RUN-09, RUN-10, màn đăng nhập | đạt / đạt |
+| g04 CaramOS Looks | chào mừng, câu hỏi giao diện, kiểu Windows, "CaramOS cổ điển", kiểu mặc định, giữ sau lần đăng nhập sau; góc nóng (X) | đạt / đạt |
+| g06 Cinnamon | CIN-02 (khay 16 px), CIN-02 ô mật khẩu (H-1200), CIN-03, CIN-05 | đạt / – |
+| g07 hai desktop | DEF-02 | đạt / – (Xfce cài thêm bằng `xfdesktop4` của Ubuntu) |
+| g08 hồi quy | REG-01, 08, 09, 11, 12, 14, 15, 16, 17 | đạt / đạt (REG-16, 17 chỉ ở C) |
+| g08 hồi quy | REG-05, REG-07 | – / chưa thấy (xem "Còn phải xem lại") |
+| g15 khóa màn hình | REG-10 | đạt (tối 15, khóa 25) / **trượt** (tối 10, khóa 25) |
+| g10 cập nhật | OTA-05, RUN-15, mô phỏng T15-1 (5 trên 5 gói) | đạt / đạt, ~test11 lên ~test12 |
+| g11 Cinnamon cập nhật | CIN-03, CIN-04 | đạt / – |
+| g12 từng gói một | T15-4, xuôi và ngược thứ tự, mỗi bước khởi động lại | đạt / đạt, gói ~test12 |
+| g13 gỡ và cài lại | PKG-10 | đạt / đạt |
+| g13 gỡ và cài lại | PKG-09 | **trượt** / đạt |
+| g05 tiếng Anh | máy và trang đầu bằng tiếng Anh, file, ngôn ngữ, bộ gõ tắt sẵn ở cả hai tài khoản | máy E: đạt |
+| g05 tiếng Anh | Ctrl+Shift bật bộ gõ; còn bật ở lần đăng nhập sau | máy E: chưa kết luận (xem dưới) |
+
+**Phát hiện:**
+
+1. **Xfce khóa màn hình sớm hơn lời hứa (REG-10, trượt trên ~test11).** Màn hình tối ở phút 10 và tắt ở phút 15, light-locker khóa ở phút 25. Migration `20261125130000` hứa tối 15 phút, khóa 30 phút. Nguyên nhân: `xfce4-power-manager.xml` của `caramos-settings-xfce` không đặt bốn khóa `dpms`, nên dùng số của Xfce. 1.6.0 cũng vậy. Thử trên máy X với bốn khóa đặt 15 thì tối ở phút 15, khóa ở phút 30. Đã sửa trên nhánh chung (`72a91f03`, có trong ~test14).
+2. **Gỡ hết gói trên Cinnamon thì panel không còn menu Start (PKG-09, trượt trên ~test12).** Mỗi tài khoản giữ `enabled-applets` của riêng mình, có `Cinnamenu@json` và `caramos-printers@caramos`, hai applet đi theo gói. Xfce không bị vì có `50-accounts.postrm`. Đã sửa ở #479 (`50-accounts.postrm` của `caramos-settings-cinnamon`). Xem lại trên ~test14.
+3. **Desktop Xfce còn tiếng Anh trong phiên tiếng Việt.** Biểu tượng "Trash" và cửa sổ cài đặt desktop bằng tiếng Anh. Bản dịch tiếng Việt trong `xfdesktop4` 4.18.1-1build3+caramos1 có "Home" nhưng không có "Trash" và "File System". Lỗi này đã có từ trước 1.7.0. Cách sửa nhỏ nhất: thêm các câu đó vào `vi.po` của `packages/xfdesktop4`. Chưa làm.
+4. **Trình chọn hình nền của Xfce (#465, M6).** Thư mục "CaramOS" hiện 5 hình nền, mỗi hình một lần. Hình mặc định chỉ hiện hai lần nếu người dùng tự chọn `/usr/share/backgrounds/caramos`. Cách sửa nhỏ nhất: đưa `default.png` ra `/usr/share/backgrounds/caramos-default.png`, như Task 11 đề xuất. Chưa làm.
+5. **Gỡ rồi cài lại bằng gói tổng (ghi lại, không phải lỗi của gói).** Bốn gói `caramos-branding`, `caramos-ota`, `caramos-settings-common`, `caramos-settings-*` được cài thành phụ thuộc tự động, không phải "manual" như trên ISO. Hướng dẫn quay lại CaramOS nên ghi tên các gói đó trong lệnh `apt install`.
+6. **Nhỏ:** chữ dưới biểu tượng desktop trên hình nền Sage Mist đọc được nhưng tương phản yếu (REG-17). "Document Scanner" còn tiếng Anh. Thông báo mạng của `network-manager-applet` có tiêu đề tiếng Việt nhưng thân tiếng Anh (bản dịch của Ubuntu).
+
+**Gõ tiếng Việt trong máy cài bằng tiếng Anh (máy E, ~test11), chưa kết luận.** Cấu hình Fcitx của cả hai tài khoản đúng: có `keyboard-us` và `lotus`, phím bật Ctrl+Shift trái và phải, biến môi trường của phiên trỏ tới Fcitx, Lotus chạy cho từng người. Bộ gõ tắt sẵn ở lần đăng nhập đầu: đạt.
+
+Trong cửa sổ thử của phòng thử (một ô nhập GTK3 viết bằng Python), Ctrl+Shift không bật được bộ gõ. Bật bằng `fcitx5-remote -o` thì khay hiện "V" nhưng chữ gõ vào vẫn là chữ thường. Vậy phím trong cửa sổ đó không đi qua Fcitx. Trong xed, mở cùng cách và cùng phút, gõ ra "tiếng việt", và Ctrl+Shift tắt được. Tôi đoán đây là lỗi của cửa sổ thử, không phải của CaramOS, nhưng chưa chứng minh.
+
+Phải xem lại trên ~test14 bằng chương trình thật (xed hoặc Firefox), lưu chữ ra file rồi đọc. Các bước:
+
+1. Mới đăng nhập: gõ ra chữ thường.
+2. Bấm Ctrl+Shift: gõ ra "tiếng việt".
+3. Tài khoản tạo sau: lần đăng nhập đầu tắt sẵn, Ctrl+Shift bật được.
+4. Đăng nhập lại: xem bộ gõ có còn bật không. Bản tóm tắt của Task 13 đòi "còn bật ở lần sau". Task 12 thì ghi Ctrl+Shift chỉ có tác dụng trong phiên, muốn bật hẳn phải đổi trong cài đặt Fcitx. Dòng này cần anh đọc lại.
+
+**Không làm được trong job này:**
+- PERF-01 và PERF-04 (nhóm g09): phải chạy một mình, mà máy dựng lúc nào cũng có việc khác.
+- Cặp khởi động phiên chạy thử Cinnamon (1.6.0 với ISO mới): máy dựng không lúc nào rảnh (tải 12 tới 16, cần dưới 4).
+- REG-03, 04, 06 trên máy cài từ ISO.
+- ID-06.
+
+**Còn phải xem lại trên ~test14:**
+- PKG-09 cả hai bản.
+- REG-10 trên Xfce.
+- ISO-05: Ctrl+Shift trong máy cài bằng tiếng Anh, theo các bước ở trên.
+- REG-02: thông báo có bản mới.
+- REG-05 (danh sách của Super+V trên Xfce) và REG-07 (menu chuột phải trên Xfce).
+- REG-13: con trỏ của tài khoản mới.
+- PERF-01, PERF-04.
+- Các case "đạt, làm lại" của bảng ký ở trên.

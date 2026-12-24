@@ -53,8 +53,10 @@ const labels = (actor, found) => {
 let menu = Main.modalCount > 0 ? global.stage.get_key_focus() : null;
 while (menu && menu.get_parent() && ![Main.uiGroup, global.stage].includes(menu.get_parent())) menu = menu.get_parent();
 JSON.stringify({open: Boolean(menu), box: box(menu), labels: menu ? labels(menu, []) : []})"""
-# What a container has no part for, and says as an error: no logind, no polkit, no graphics card.
-EXPECTED_ERRORS = re.compile(r"logind|Software Rendering|[Pp]olkit|ScreenShield|cinnamon-background-daemon")
+ERRORS = re.compile(r"JS ERROR|LookingGlass/error")
+# What a container has no part for, and says as an error: no logind, no polkit, no graphics card. The lock screen
+# (ScreenShield) is CaramOS's default: an error of its counts whatever it names.
+EXPECTED_ERRORS = re.compile(r"^(?!.*ScreenShield).*(?:logind|Software Rendering|[Pp]olkit)")
 
 
 def ask(script: str) -> object:
@@ -112,6 +114,16 @@ def shown(box: list | None, screen: list[int]) -> bool:
                 and 0 <= x + width / 2 < screen[0] and 0 <= y + height / 2 < screen[1])
 
 
+def errors(log: str) -> list[str]:
+    """Every error line of the log, once."""
+    return list(dict.fromkeys(line.strip() for line in log.splitlines() if ERRORS.search(line)))
+
+
+def expected(log: str) -> list[str]:
+    """The error lines that are no fault here. session_check.py prints them, so that nothing is dropped unseen."""
+    return [line for line in errors(log) if EXPECTED_ERRORS.search(line)]
+
+
 def problems(facts: dict, log: str) -> list[str]:
     desktop, found = facts["desktop"], []
     screen = desktop["screen"]
@@ -132,7 +144,4 @@ def problems(facts: dict, log: str) -> list[str]:
     method = desktop["input_method"]
     if not method or not method[1]:
         found.append(f"Cinnamon's input method is not one that CaramOS patched (hidden-password): {method}")
-    errors = [line for line in log.splitlines() if re.search(r"JS ERROR|LookingGlass/error", line)
-              and not EXPECTED_ERRORS.search(line)]
-    found += [f"Cinnamon's log: {line.strip()[:300]}" for line in dict.fromkeys(errors)]
-    return found
+    return found + [f"Cinnamon's log: {line[:300]}" for line in errors(log) if not EXPECTED_ERRORS.search(line)]

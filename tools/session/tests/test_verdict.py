@@ -65,6 +65,19 @@ class CinnamonTests(unittest.TestCase):
                "Gjs-Message: JS LOG: [LookingGlass/error] Cinnamon Software Rendering mode enabled\n")
         self.assertEqual(self.faults(CINNAMON, log), [])
 
+    def test_an_error_is_never_dropped_unseen(self) -> None:
+        """The lock screen is a default of CaramOS's: its errors count, also one that names logind. What a container
+        cannot have is no fault, and is printed."""
+        error = "Gjs-Message: JS LOG: [LookingGlass/error] "
+        faults = [error + "ScreenShield: TypeError: this._lock is null", error + "ScreenShield: no answer from logind",
+                  error + "BackgroundManager: cinnamon-background-daemon has no such method"]
+        expected = [error + "LoginManager: Failed to connect to logind: Error",
+                    error + "Cinnamon Software Rendering mode enabled"]
+        log = "\n".join([*faults, *expected, *expected, "cinnamon-background-daemon-Message: Starting up"])
+        found = self.faults(CINNAMON, log)
+        self.assertEqual([line.removeprefix("Cinnamon's log: ") for line in found], faults)
+        self.assertEqual(cinnamon.expected(log), expected)
+
     def test_the_first_run_of_the_trial(self) -> None:
         """An error while the panel was laid out: every applet is loaded, nothing has a place."""
         facts = changed(CINNAMON, "desktop", "panels", to=[NOT_LAID_OUT])

@@ -82,6 +82,11 @@ def _menu(panel: list[list]) -> list | None:
     return next((window for window in panel if window[4] > 200 and window[3] > 200), None)
 
 
+def expected(log: str) -> list[str]:
+    """Nothing is passed over: only a crash counts in this log."""
+    return []
+
+
 def problems(facts: dict, log: str) -> list[str]:
     found = []
     width, height = facts["screen"]

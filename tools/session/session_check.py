@@ -12,7 +12,8 @@ README.md says how.
 --replace   puts FILE in the place of PATH after the installation, to see that the check finds a fault.
 --out       gets facts.json, session.log, install.log and pictures of the screen.
 
-Exit 0: the panel, the Start menu and the taskbar are on the screen and work. 1: one line for each that is not. 2: the
+Exit 0: the panel, the Start menu and the taskbar are on the screen and work. 1: one line for each that is not. A line
+"note, ..." is an error of the log that every container gives. 2: the
 check itself could not run (packages that do not install, no answer at all).
 """
 
@@ -36,6 +37,7 @@ TOOLS = ("xvfb", "xauth", "xterm", "imagemagick", "x11-utils", "x11-xserver-util
 # Packages that the metapackage only recommends, or that Mint has in a build without CaramOS's changes.
 MORE = {"cinnamon": (), "xfce": ("xfdesktop4", "xfdesktop4-data", "xfce4-docklike-plugin", "xfce4-caramos-plugin")}
 SCREEN = "-screen 0 1366x768x24 +extension GLX"
+LANGUAGE = "vi_VN.UTF-8"  # as CaramOS is installed
 LONGEST = 240  # seconds for the whole session
 
 
@@ -116,6 +118,7 @@ def session(edition: str, out: Path) -> None:
     if not Path("/etc/machine-id").is_file() or not Path("/etc/machine-id").stat().st_size:
         Path("/etc/machine-id").unlink(missing_ok=True)
         subprocess.run(["dbus-uuidgen", "--ensure=/etc/machine-id"], check=True)
+    subprocess.run(["localedef", "-i", LANGUAGE.split(".")[0], "-f", "UTF-8", LANGUAGE], check=True)
     Path("/tmp/.X11-unix").mkdir(mode=0o1777, exist_ok=True)
     Path("/tmp/.X11-unix").chmod(0o1777)
     if not Path("/run/dbus/system_bus_socket").exists():
@@ -126,7 +129,7 @@ def session(edition: str, out: Path) -> None:
         Path(f"/usr/bin/{program}").chmod(0o755)
     name = {"cinnamon": "cinnamon", "xfce": "xfce"}[edition]
     environment = {
-        "HOME": user.pw_dir, "USER": USER, "LOGNAME": USER, "SHELL": "/bin/bash", "LANG": "C.UTF-8",
+        "HOME": user.pw_dir, "USER": USER, "LOGNAME": USER, "SHELL": "/bin/bash", "LANG": LANGUAGE,
         "PATH": "/usr/local/bin:/usr/bin:/bin", "XDG_RUNTIME_DIR": str(runtime), "XDG_SESSION_TYPE": "x11",
         "XDG_CURRENT_DESKTOP": {"cinnamon": "X-Cinnamon", "xfce": "XFCE"}[edition], "DESKTOP_SESSION": name,
         "XDG_SESSION_DESKTOP": name, "LIBGL_ALWAYS_SOFTWARE": "1", "XMODIFIERS": "@im=fcitx",
@@ -188,7 +191,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 2
     facts = json.loads((out / "facts.json").read_text(encoding="utf-8"))
-    found = verdict(args.edition, facts, (out / "session.log").read_text(encoding="utf-8", errors="replace"))
+    log_text = (out / "session.log").read_text(encoding="utf-8", errors="replace")
+    found = verdict(args.edition, facts, log_text)
+    for line in importlib.import_module(args.edition).expected(log_text):
+        print(f"note, no fault in a container: {line[:300]}")
     for line in found:
         print(f"FAIL {line}")
     if not found:

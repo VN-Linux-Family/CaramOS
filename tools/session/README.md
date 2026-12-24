@@ -21,7 +21,8 @@ Such an image is the `filesystem.squashfs` of the ISO, unpacked with `unsquashfs
 - `--out DIR` gets `facts.json` (what the session said), `session.log`, `xsession.log`, `install.log` and pictures of the
   screen: the desktop, the open Start menu, and a window on the taskbar. Look at them, too.
 
-Exit 0: all is there. Exit 1: a line `FAIL ...` for each thing that is not. Exit 2: the check itself could not run: a
+Exit 0: all is there. Exit 1: a line `FAIL ...` for each thing that is not. A line `note, no fault in a container: ...` is an
+error of Cinnamon's log that comes from the container: no logind, no polkit, no graphics card. Read it once. Exit 2: the check itself could not run: a
 package that does not install, or no answer from the session.
 
 | File | What it does |
@@ -30,6 +31,16 @@ package that does not install, or no answer from the session.
 | `inside.py` | runs in the session: waits for the desktop, asks it, takes the pictures |
 | `cinnamon.py`, `xfce.py` | what to ask that desktop (`look`), and what is wrong with the answers (`problems`) |
 | `bwrap-stand-in.sh`, `systemd-cat-stand-in.sh` | in the place of two programs that do nothing in a container |
+
+**What it does not see**, so that a green run is not taken for more than it is:
+
+- an upgrade: it installs on a fresh Mint, and without the packages that ours only recommend, which an ISO has;
+- the login screen, the lock screen, the first login's windows, sound, sleep, a real graphics card, a panel full of programs;
+- on Xfce the clock and the tray: the panel answers no questions, so the taskbar is judged by the panel growing;
+- the sandbox of the picture loaders, which `bwrap-stand-in.sh` leaves out. The system bus is one of its own too, without
+  systemd behind it.
+
+The session is in Vietnamese, as CaramOS is installed.
 
 The tests judge recorded answers, without a session: `python3 -m unittest discover -s tools/session/tests -t tools/session`.
 

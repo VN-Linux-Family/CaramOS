@@ -77,6 +77,18 @@ class ReportTests(unittest.TestCase):
         # Asked for a rehearsal, and it did not come to that.
         self.assertIn("chưa lên CaramOS 2 được", text("vi", stage="look", problems=[["held", "vlc", True]]))
 
+    def test_an_edition_that_nobody_has_tried(self) -> None:
+        """Nobody reads "can go", downloads gigabytes, and is told afterwards that there is no way yet."""
+        for lang in ("vi", "en"):
+            said = text(lang, problems=[["untried", "Xfce", False]])
+            self.assertIn("Xfce", said)
+            self.assertIn(texts.word(lang, "cannot"), said)
+            self.assertNotIn(texts.word(lang, "can"), said)
+            # After a rehearsal once, and not twice.
+            said = text(lang, stage="rehearse", problems=[["untried", "Xfce", False]], lines=["untried Xfce"])
+            self.assertEqual(said.count("Xfce"), 1, said)
+            self.assertNotIn(texts.word(lang, "ready"), said)
+
     def test_an_earlier_one(self) -> None:
         given = Report(stage="fetch", time=1_800_000_000)
         self.assertRegex(report.headed("vi", given)[0], r"^Lúc \d\d:\d\d \d\d/\d\d/2027$")

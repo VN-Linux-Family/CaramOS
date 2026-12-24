@@ -20,7 +20,7 @@ from unittest import mock
 from caramos17 import FOREIGN, PPA, Caramos17
 
 from caramos_convert.view import ViewError
-from caramos_upgrade import checks, cli, stages, support, texts
+from caramos_upgrade import checks, cli, rehearse, stages, support, texts
 
 
 class CliTests(unittest.TestCase):
@@ -29,6 +29,7 @@ class CliTests(unittest.TestCase):
         self.machine = Caramos17(self.tmp)
         self.enterContext(mock.patch.object(checks.convert_checks, "_file_system", lambda path: (1, 10**12)))
         self.enterContext(mock.patch.object(checks.convert_checks, "metered", return_value=False))
+        self.enterContext(mock.patch.object(rehearse, "UNTRIED", ()))
         self.enterContext(mock.patch.object(checks.convert_checks, "_battery", return_value=None))
 
     def snapshot(self) -> dict[str, tuple[int, int, str]]:
@@ -60,6 +61,18 @@ class CliTests(unittest.TestCase):
         self.assertIn(FOREIGN, text)
         self.assertNotIn("secret", text)
         self.assertIn("cannot go to CaramOS 2 yet.", text)
+
+    def test_an_edition_that_nobody_has_tried(self) -> None:
+        with mock.patch.object(rehearse, "UNTRIED", ("cinnamon",)):
+            code, text = self.check_changes_nothing()
+            self.assertEqual(code, cli.CANNOT, text)
+            self.assertIn("the upgrade of the Cinnamon edition", text)
+            self.assertIn("cannot go to CaramOS 2 yet.", text)
+            # Whoever goes on all the same reads it before the first file comes.
+            said, before = io.StringIO(), []
+            with mock.patch.object(stages.fetch, "run", side_effect=lambda *_, **__: before.append(said.getvalue()) or stages.fetch.End("fetch-offline")):
+                cli.main(["--rehearse"], root=self.machine.root, env={}, stdout=said, euid=0, arch="amd64")
+            self.assertIn("the upgrade of the Cinnamon edition", before[0])
 
     def test_the_ppa_of_today(self) -> None:
         shutil.rmtree(self.machine.new[PPA].folder / "dists/resolute")

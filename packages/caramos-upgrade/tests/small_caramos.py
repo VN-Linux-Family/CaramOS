@@ -99,6 +99,7 @@ def rehearse_it() -> dict:
         logging.getLogger(name).addHandler(handler)
         logging.getLogger(name).setLevel(logging.INFO)
     root = Path("/")
+    rehearse.UNTRIED = ()
     view = UpgradeView(root, root / CACHE)
     view.point_at_target()
     view.update()

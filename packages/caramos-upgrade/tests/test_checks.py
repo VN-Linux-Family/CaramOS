@@ -18,7 +18,7 @@ from caramos17 import FOREIGN, MINT, NEW_BASE, NEW_LOTUS, PPA, UBUNTU, Caramos17
 
 from caramos_convert.checks import MIB
 from caramos_convert.view import Simulation, ViewError
-from caramos_upgrade import checks, computer, finding, packages, room
+from caramos_upgrade import checks, computer, finding, packages, rehearse, room
 
 GIB = 1024 * MIB
 
@@ -28,6 +28,7 @@ class CheckCase(unittest.TestCase):
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-upgrade-checks-")))
         self.machine = Caramos17(self.tmp)
         self.disks(10**12)
+        self.enterContext(mock.patch.object(rehearse, "UNTRIED", ()))
         # The battery and the network of the computer that tests are no matter here.
         self.enterContext(mock.patch.object(checks.convert_checks, "metered", return_value=False))
         self.enterContext(mock.patch.object(checks.convert_checks, "_battery", return_value=None))
@@ -600,6 +601,15 @@ class PackageTests(CheckCase):
         with mock.patch.object(type(view), "states", side_effect=ViewError("dpkg-query: error")):
             found = checks.examine(view, "cinnamon")
         self.assertEqual([(one.code, one.detail) for one in found.problems], [("dpkg-broken", "dpkg-query: error")])
+
+
+class EditionTests(CheckCase):
+    def test_an_edition_that_nobody_has_tried(self) -> None:
+        """The person hears it before the download. It does not stop: a rehearsal is the only way to have it tried."""
+        with mock.patch.object(rehearse, "UNTRIED", ("cinnamon",)):
+            self.assertEqual(self.found(), [("untried", "Cinnamon")])
+        with mock.patch.object(rehearse, "UNTRIED", ("xfce",)):
+            self.assertEqual(self.found(), [])
 
 
 class HookTests(CheckCase):

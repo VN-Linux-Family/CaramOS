@@ -8,7 +8,7 @@ from caramos_convert.checks import Problem
 from caramos_convert.view import Simulation
 
 # With one of these the person may go on. Every other code stops.
-NOTES = ("foreign-src", "old-address", "local-pkg", "stays", "dropped", "encrypted-home", "unseen-home", "battery", "metered",
+NOTES = ("untried", "foreign-src", "old-address", "local-pkg", "stays", "dropped", "encrypted-home", "unseen-home", "battery", "metered",
          "metered-unknown")
 # What is about one account. Its name comes before the other words.
 OF_AN_ACCOUNT = ("place", "account", "closed", "away")
@@ -51,6 +51,8 @@ class Found:
     file-system      <folder> <kind>
     nvidia470        the series of the driver
     cgroup1          the word on the kernel's command line, or empty when only its effect is seen
+    untried          the name of the edition (rehearse.UNTRIED). It only stops what comes after the rehearsal, for a
+                     rehearsal is the way to have it tried
     veyon-lab        `teacher`, `student`, or empty when nobody can tell
     dkms             <module>/<version>, one space between them: kernel modules that nobody brings for the new kernel. One
                      that somebody has put there by hand has no version

@@ -229,6 +229,7 @@ class RunTests(unittest.TestCase):
         self.view = self.machine.view()
         self.view.work.mkdir(parents=True)
         self.enterContext(mock.patch.object(rehearse, "command", lambda: [sys.executable, "-c", STAND_IN]))
+        self.enterContext(mock.patch.object(rehearse, "UNTRIED", ()))
         self.before = self.snapshot()
 
     def snapshot(self) -> dict:
@@ -265,10 +266,9 @@ class RunTests(unittest.TestCase):
 
     def test_an_edition_that_nobody_has_tried(self) -> None:
         """All is well there, and still nothing is ready."""
-        task = rehearse.Task(["a"], [], rehearse.finish.Before("xfce"))
-        with mock.patch.dict(trial.ENVIRONMENT, {"FOUND": '["kept /etc/a"]'}):
-            result = rehearse.run(self.view, task, say=lambda *_: None)
-        self.assertEqual((result.lines, result.stops), (["kept /etc/a", "untried"], ["untried"]))
+        with mock.patch.object(rehearse, "UNTRIED", ("cinnamon",)):
+            result = self.run_it(["kept /etc/a"])
+        self.assertEqual((result.lines, result.stops), (["kept /etc/a", "untried Cinnamon"], ["untried Cinnamon"]))
 
     def test_it_ends_without_a_word(self) -> None:
         with mock.patch.object(rehearse, "command", lambda: [sys.executable, "-c", "raise SystemExit('unshare: no')"]):
@@ -328,6 +328,7 @@ class StageTests(unittest.TestCase):
     def setUp(self) -> None:
         killing.quiet(self.addCleanup)
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-upgrade-stages-")))
+        self.enterContext(mock.patch.object(rehearse, "UNTRIED", ()))
         self.machine = Caramos17(self.tmp / "one")
         self.view = self.machine.view()
         for name, value in (("_file_system", (1, 10**12)), ("metered", False), ("_battery", None)):

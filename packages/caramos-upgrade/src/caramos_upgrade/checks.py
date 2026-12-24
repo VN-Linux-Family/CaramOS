@@ -8,7 +8,7 @@ from caramos_convert import homes, texts, timeshift
 from caramos_convert.checks import LOW_BATTERY
 from caramos_convert.view import Simulation, ViewError
 
-from . import computer, packages, room
+from . import computer, packages, rehearse, room
 from .finding import Found
 from .view import UpgradeView
 
@@ -17,6 +17,8 @@ def examine(view: UpgradeView, edition: str) -> Found:
     """Look at the computer of the view. Reads the sources of the new release over the network, unless the disk is too
     full for that. dpkg must not be at work meanwhile (caramos_convert.checks.busy)."""
     root, found = view.root, Found(timeshift=timeshift.state(view.root))
+    if edition in rehearse.UNTRIED:
+        found.add("untried", edition.capitalize())
     if convert_checks._live(root):
         found.add("live")
     else:

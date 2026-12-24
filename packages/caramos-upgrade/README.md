@@ -69,6 +69,7 @@ trong `texts.py`.
 
 | Mã | Khi nào | |
 | --- | --- | --- |
+| `untried` | bản Cinnamon hay Xfce này chưa thử nâng xong lần nào. `--check` trả lời là chưa lên được; `--rehearse` vẫn chạy, vì chỉ có cách đó mới thử được | báo |
 | `live` | đang chạy từ USB hay đĩa cài | dừng |
 | `file-system` | thư mục hệ thống nằm trên phân vùng không chạy thử được | dừng |
 | `cgroup1` | máy khởi động với cgroup v1, systemd của Ubuntu 26.04 không chạy | dừng |
@@ -170,7 +171,7 @@ của panel.
 | `account` | cài đặt của một tài khoản không đọc được, hoặc bị đổi | dừng |
 | `room`, `copy`, `changed` | thiếu chỗ, không tạo được bản sao, máy cứ thay đổi trong lúc chạy thử | dừng |
 | `rewritten` | việc nâng ghi đè một file mà người dùng đã tạo hoặc đã sửa | dừng |
-| `untried` | bản Xfce: chưa có lần chạy thử trọn vẹn nào thành công, nên chưa máy nào được báo là lên được. Có rồi thì bỏ `xfce` khỏi `UNTRIED` trong `rehearse.py` | dừng |
+| `untried` | bản có tên trong `UNTRIED` của `rehearse.py`: chưa có lần chạy thử trọn vẹn nào thành công trên máy cài thật, nên chưa máy nào được báo là lên được. Có rồi thì bỏ tên bản đó đi | dừng |
 | `closed` | thư mục riêng đang khóa vì mã hóa | báo |
 | `away` | thư mục riêng nằm trên một ổ mà bản sao không đọc được | báo |
 | `lost-app`, `lost-program`, `lost-look`, `lost-applet`, `lost-plugin`, `lost-setting`, `lost-session` | thứ một tài khoản đang dùng mà bản mới không còn | báo |

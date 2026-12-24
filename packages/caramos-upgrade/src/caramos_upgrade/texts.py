@@ -133,6 +133,8 @@ REFUSALS = {
 # The problems of checks.py.
 PROBLEMS = {
     "vi": {
+        "untried": "Bọn mình chưa thử xong việc nâng cấp cho CaramOS bản {names}, nên máy dùng bản này chưa nâng được. Bạn chờ "
+                   "bản sau của công cụ này nhé.",
         "live": "Máy đang chạy từ USB hay đĩa cài. Bạn khởi động vào hệ thống đã cài trên ổ cứng rồi thử lại.",
         "file-system": "Thư mục {folder} nằm trên phân vùng {kind}, máy không chạy thử việc nâng cấp trên đó được. Bạn "
                        "chuyển {folder} sang phân vùng ext4 rồi {again}.",
@@ -191,6 +193,8 @@ PROBLEMS = {
                            "dùng 4G hay phát Wi-Fi từ điện thoại thì bạn đổi mạng khác trước khi tải.",
     },
     "en": {
+        "untried": "We have not finished testing the upgrade of the {names} edition, so this computer has to wait for a later "
+                   "version of this tool.",
         "live": "This computer runs from a USB stick or a disc. Start the system on its own drive, then try again.",
         "file-system": "{folder} is on a {kind} partition, where the upgrade cannot be tried out first. Move {folder} to an "
                        "ext4 partition, then {again}.",
@@ -304,8 +308,6 @@ FOUND = {
                      "chuyển sang thư mục khác rồi chạy lại.",
         "kept": "Các file cài đặt này đã khác với bản gốc nên được giữ nguyên: {names}. Bản mới của từng file nằm ngay bên "
                 "cạnh.",
-        "untried": "Bọn mình chưa thử xong việc nâng cấp cho CaramOS bản Xfce, nên máy dùng bản này chưa nâng được. Bạn chờ "
-                   "bản sau của công cụ này nhé.",
     },
     "en": {
         "package": "The new version of {names} does not install.",
@@ -333,10 +335,12 @@ FOUND = {
                      "that you made yourself to another folder, then run this again.",
         "kept": "These settings files are not the original ones any more, so they stay as they are: {names}. The new "
                 "version of each lies beside it.",
-        "untried": "We have not finished testing the upgrade of the Xfce edition, so this computer has to wait for a later "
-                   "version of this tool.",
     },
 }
+
+# The look says it before the download, and the rehearsal after it, in the same words.
+for _lang, _found in FOUND.items():
+    _found["untried"] = PROBLEMS[_lang]["untried"]
 
 # What an account loses, in one list.
 LOSSES = {

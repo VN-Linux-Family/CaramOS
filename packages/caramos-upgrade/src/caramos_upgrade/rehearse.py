@@ -22,7 +22,7 @@ What it has found is one line each. The first word is one of finish.CODES, or
     place NAME PATH   the upgrade would write in the home of an account
     account NAME WORDS   its settings cannot be read, or are not what they were
     rewritten PATH    a file that belongs to no package gets other content, and nobody keeps the old one
-    untried           no whole rehearsal of this edition has passed yet (UNTRIED)
+    untried EDITION   no whole rehearsal of this edition has passed yet (UNTRIED); the look says so before the download
 
 These stop the upgrade. The person only has to know of these (NOTES):
 
@@ -68,7 +68,7 @@ STOPS = (*finish.CODES, "room", "copy", "changed", "apt", "grub", "system", "pla
 LOST = ("app", "program", "look", "applet", "plugin", "setting", "session")
 NOTES = ("closed", "away", *(f"{LOST_BY}{what}" for what in LOST), "kept")
 # These editions get no "ready" before one whole rehearsal of theirs has ended well on a real installation.
-UNTRIED = ("xfce",)
+UNTRIED = ("cinnamon", "xfce")
 FOLDER = WORK.relative_to("/") / "rehearsal"
 SRC = Path(__file__).resolve().parents[1]
 # -I leaves the folder of this package out of the path.
@@ -137,7 +137,7 @@ def run(view: UpgradeView, task: Task, *, say: Callable[[int, int], None]) -> Re
             # The words of caramos-convert for an end without an answer.
             result.lines.append(str(Finding("apt", rest)) if word == "step" else line)
     if task.before.edition in UNTRIED:
-        result.lines.append("untried")
+        result.lines.append(str(Finding("untried", task.before.edition.capitalize())))
     log.info("the rehearsal took %.0f seconds, %s: %s", time.monotonic() - started, result.numbers, "; ".join(result.lines) or "all is well")
     return result
 

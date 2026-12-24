@@ -34,7 +34,7 @@ from caramos_convert.texts import language
 from caramos_convert.view import ViewError
 
 from . import report as written
-from . import stages, support, texts
+from . import rehearse, stages, support, texts
 from .view import WORK, UpgradeView
 
 CAN, CANNOT, NOT_DOWNLOADED, RUNNING, FOUND, STOPPED = 0, 3, 4, 5, 6, 130
@@ -82,6 +82,9 @@ def go(root: Path, lang: str, out: TextIO, arch: str, until: str, metered: bool)
     if answer.code:
         say(texts.REFUSALS[lang][answer.code])
         return CANNOT
+    if until != stages.LOOK and answer.edition in rehearse.UNTRIED:
+        # Before some gigabytes come, and not with the rest at the end.
+        say(texts.problem(lang, "untried", answer.edition.capitalize())[0], "")
     try:
         report = stages.run(view, answer.edition, until=until, metered=metered, say=Progress(lang, out))
         if until != stages.LOOK:
@@ -92,7 +95,7 @@ def go(root: Path, lang: str, out: TextIO, arch: str, until: str, metered: bool)
     finally:
         _tidy(view)
     say(*written.lines(lang, report))
-    if not report.looked_well:
+    if not report.looked_well or (report.stage == stages.LOOK and report.untried):
         return CANNOT
     if report.end:
         return NOT_DOWNLOADED

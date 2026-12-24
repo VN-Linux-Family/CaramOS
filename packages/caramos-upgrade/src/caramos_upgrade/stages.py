@@ -2,8 +2,9 @@
 rehearse. Each of them can end the way; what it has found is in the Report.
 
 When all is well there is an order (Order) in the folder of the view: what was looked at, downloaded and rehearsed. The
-next stage, which makes the way back and arms the real upgrade, belongs behind run(). It has to ask rehearsed() first: an
-order counts only for the computer as it was then. It cannot ask it to go on after a cut, for with the first new package
+next stage, which makes the way back and arms the real upgrade, belongs behind run(). It has to run the whole look again
+and stop at everything that stops there, for an order says nothing about what came up since: /boot/efi that is read only,
+a disk that is full. And it has to ask rehearsed(): an order counts only for the computer as it was then. It cannot ask it to go on after a cut, for with the first new package
 the computer is another one: what it needs then, its order and its journal, belongs outside of /var/cache.
 """
 
@@ -61,6 +62,11 @@ class Report:
     @property
     def looked_well(self) -> bool:
         return not any(stops for _, _, stops in self.problems)
+
+    @property
+    def untried(self) -> str:
+        """The name of the edition when nobody may upgrade it yet, whatever else was found."""
+        return next((detail for code, detail, _ in self.problems if code == "untried"), "")
 
     @property
     def failed(self) -> list[str]:
@@ -156,7 +162,8 @@ class _Changed(Exception):
 
 def rehearsed(view: UpgradeView) -> Order | None:
     """The order that was rehearsed, when the computer is still the one that it was made for and every file of the download
-    is here and whole. That reads all of them, some gigabytes."""
+    is here and whole. That reads all of them, some gigabytes. This alone is no leave for the real upgrade, which runs the
+    whole look again first."""
     order = _order(view)
     return order if order and not view.not_here({name: File(*words) for name, words in order.files.items()}) else None
 

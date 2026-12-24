@@ -14,7 +14,7 @@ from .stages import FETCH, LOOK, REHEARSE, Report
 
 # The names in these are for the sentence. The words of every other one are a program's own.
 NAMED = ("package", "removed", "missing", "unwanted", "identity", "source", "module", "system", "rewritten", "kept",
-         "place")
+         "place", "untried")
 
 
 def lines(lang: str, report: Report) -> list[str]:
@@ -24,10 +24,12 @@ def lines(lang: str, report: Report) -> list[str]:
                             report.timeshift)
         found.append("")
     for heading, stops in (("problems", True), ("notes", False)):
-        items = [(code, detail) for code, detail, one in report.problems if bool(one) == stops]
+        # After a rehearsal `untried` is among what it has found.
+        items = [(code, detail) for code, detail, one in report.problems
+                 if bool(one) == stops and (code != "untried" or report.stage != REHEARSE)]
         found += [*listed(lang, heading, items), ""] if items else []
     if report.stage == LOOK or not report.looked_well:
-        return found + [texts.word(lang, "can" if report.looked_well else "cannot"), texts.word(lang, "unchanged")]
+        return found + [texts.word(lang, "can" if report.looked_well and not report.untried else "cannot"), texts.word(lang, "unchanged")]
     if report.end:
         code, detail = report.end
         found += [texts.ENDS[lang][code], *_words(lang, [detail] if code == "fetch-failed" else []), ""]

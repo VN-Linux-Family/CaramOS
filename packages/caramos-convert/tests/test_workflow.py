@@ -99,9 +99,10 @@ def read_by_the_cuts() -> set[str]:
     found |= set(loaded(imports, OTA_PYTHON))
     found |= {name for name in tracked(OTA_PYTHON / "caramos_ota_update/migrations") if not NOT_READ.fullmatch(name)}
     # The stamp of `make test-debs`, and the list of the PPA that it carries into caramos-ota.
-    found |= set(loaded("import stamp_test_build\nsys.modules['ppa tool'] = stamp_test_build._ppa_packages()",
-                        TOP / "tools/build"))
+    found |= set(loaded("import stamp_test_build as stamp\nsys.modules['ppa tool'] = stamp._load('ppa tool', "
+                        "stamp.PPA_PACKAGES_TOOL)", TOP / "tools/build"))
     found |= {"tools/build/stamp_test_build.py", "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json",
+              "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py",
               ".github/workflows/convert-cuts.yml"}
     return found
 

@@ -1187,7 +1187,7 @@ caramos-ky-so (0.1.2) noble; urgency=medium
 
 
 STAMP_FILES = ("tools/build/stamp_test_build.py", "packages/caramos-ota/tools/ppa-packages.py",
-               OTA_LIB + "release_packages.py")
+               OTA_LIB + "release_packages.py", OTA_LIB + "series.py")
 
 
 def with_the_stamp(repo: Path) -> dict[str, str]:

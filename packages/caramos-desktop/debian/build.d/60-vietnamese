@@ -1,0 +1,5 @@
+#!/bin/sh
+# Mint's own programs in Vietnamese where Mint has no translation, from series/<codename>/po/, into the package's tree. Mint
+# 22.3 (noble) needs none.
+set -e
+exec python3 -IB tools/translations.py debian/caramos-settings-common

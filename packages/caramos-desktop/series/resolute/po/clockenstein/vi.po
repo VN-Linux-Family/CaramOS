@@ -1,0 +1,620 @@
+# clockenstein 2.0.9 of Linux Mint 27 in Vietnamese.
+# The English texts: Copyright 2026 Clockenstein contributors (https://github.com/xapp-project/clockenstein), GPL-3.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, GPL-3.
+msgid ""
+msgstr ""
+"Project-Id-Version: clockenstein 2.0.9\n"
+"PO-Revision-Date: 2026-12-24 20:10+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, python-format
+msgid "%d days ago"
+msgstr "%d ngày trước"
+
+#, python-format
+msgid "%d hour"
+msgid_plural "%d hours"
+msgstr[0] "%d giờ"
+
+#, python-format
+msgid "%d hours ago"
+msgstr "%d giờ trước"
+
+#, python-format
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] "%d phút"
+
+#, python-format
+msgid "%d minutes ago"
+msgstr "%d phút trước"
+
+#, python-format
+msgid "+%d more"
+msgstr "+%d nữa"
+
+msgid "1 day ago"
+msgstr "1 ngày trước"
+
+msgid "1 hour ago"
+msgstr "1 giờ trước"
+
+msgid "1 minute ago"
+msgstr "1 phút trước"
+
+msgid "1 year ahead"
+msgstr "1 năm tới"
+
+msgid "12-hour clock"
+msgstr "12 giờ"
+
+msgid "2 years ahead"
+msgstr "2 năm tới"
+
+msgid "24-hour clock"
+msgstr "24 giờ"
+
+msgid "3 months ahead"
+msgstr "3 tháng tới"
+
+msgid "A calendar application for Linux desktops"
+msgstr "Lịch cho máy tính Linux"
+
+msgid "A server URL is required"
+msgstr "Bạn chưa nhập địa chỉ máy chủ"
+
+msgid "A username and password are required"
+msgstr "Bạn chưa nhập tên đăng nhập và mật khẩu"
+
+msgid "AM"
+msgstr "SA"
+
+msgid "About"
+msgstr "Giới thiệu"
+
+msgid "Actions"
+msgstr "Thao tác"
+
+msgid "Add"
+msgstr "Thêm"
+
+msgid "Add a New Calendar…"
+msgstr "Thêm lịch mới…"
+
+msgid "Alarm"
+msgstr "Báo thức"
+
+#, python-format
+msgid "Alarm in %s"
+msgstr "Sẽ báo sau %s"
+
+msgid "Alarms"
+msgstr "Báo thức"
+
+msgid "Alarms will not ring."
+msgstr "Báo thức sẽ không kêu."
+
+msgid "All day"
+msgstr "Cả ngày"
+
+msgid "All the events from this calendar will be permanently removed."
+msgstr "Mọi sự kiện trong lịch này sẽ bị xóa hẳn."
+
+msgid "Already synchronized less than 5 minutes ago"
+msgstr "Vừa đồng bộ chưa đầy 5 phút trước"
+
+msgid "At least one local calendar is required"
+msgstr "Cần có ít nhất một lịch trên máy"
+
+msgid "Audio files"
+msgstr "Tệp âm thanh"
+
+msgid "Authorization received • Contacting Google Calendar…"
+msgstr "Đã được cho phép • Đang kết nối Google Calendar…"
+
+msgid "Birthday"
+msgstr "Sinh nhật"
+
+msgid "CalDAV (Nextcloud, Memotoo, etc.)"
+msgstr "CalDAV (Nextcloud, Memotoo…)"
+
+msgid "CalDAV server URLs must use HTTP or HTTPS"
+msgstr "Địa chỉ máy chủ CalDAV phải bắt đầu bằng http hoặc https"
+
+msgid "Calendar"
+msgstr "Lịch"
+
+#, python-format
+msgid "Calendar CalDAV password for %s"
+msgstr "Mật khẩu lịch CalDAV của %s"
+
+msgid "Calendar Event"
+msgstr "Sự kiện trong lịch"
+
+msgid "Calendars"
+msgstr "Các lịch"
+
+msgid "Cancel"
+msgstr "Hủy"
+
+msgid "Choose a date"
+msgstr "Chọn ngày"
+
+msgid "Choose a sound"
+msgstr "Chọn âm thanh"
+
+msgid "Choose an account"
+msgstr "Chọn tài khoản"
+
+msgid "Clear date"
+msgstr "Bỏ ngày"
+
+msgid "Clockenstein Calendar lets you manage multiple calendars. It supports local calendars, Google Calendars and CalDAV (Nextcloud, Memotoo etc.)."
+msgstr "Clockenstein Calendar giúp bạn dùng nhiều lịch một lúc: lịch trên máy, Google Calendar và CalDAV (Nextcloud, Memotoo…)."
+
+msgid "Clockenstein Clocks lets you create one-off and repeating alarms, each with its own label and sound. Alarms ring even when the application is closed, since they are handled by the Clockenstein background service."
+msgstr "Clockenstein Clocks giúp bạn đặt báo thức một lần hoặc lặp lại, mỗi báo thức có tên và âm thanh riêng. Đóng cửa sổ này thì báo thức vẫn kêu, vì có một dịch vụ chạy nền lo việc đó."
+
+msgid "Clocks"
+msgstr "Đồng hồ"
+
+msgid "Close"
+msgstr "Đóng"
+
+msgid "Color"
+msgstr "Màu"
+
+msgid "Coming Up"
+msgstr "Sắp tới"
+
+msgid "Connect"
+msgstr "Kết nối"
+
+msgid "Connecting to online calendars…"
+msgstr "Đang kết nối các lịch trên mạng…"
+
+msgid "Connecting…"
+msgstr "Đang kết nối…"
+
+msgid "Contacting CalDAV server…"
+msgstr "Đang kết nối máy chủ CalDAV…"
+
+msgid "Could not connect the Google account"
+msgstr "Không kết nối được tài khoản Google"
+
+msgid "Could not connect to the CalDAV server"
+msgstr "Không kết nối được máy chủ CalDAV"
+
+#, python-format
+msgid "Could not contact Online Accounts: %s"
+msgstr "Không mở được Tài khoản trực tuyến: %s"
+
+msgid "Could not delete alarm"
+msgstr "Không xóa được báo thức"
+
+#, python-format
+msgid "Could not load alarms: %s"
+msgstr "Không đọc được các báo thức: %s"
+
+#, python-format
+msgid "Could not obtain Google authorization: %s"
+msgstr "Google chưa cho phép: %s"
+
+msgid "Could not open alarm database"
+msgstr "Không mở được dữ liệu báo thức"
+
+#, python-format
+msgid "Could not request refresh: %s"
+msgstr "Không cập nhật được: %s"
+
+msgid "Could not save alarm"
+msgstr "Không lưu được báo thức"
+
+msgid "Could not save the password in the keyring"
+msgstr "Không lưu được mật khẩu vào chùm khóa"
+
+msgid "Could not update alarm"
+msgstr "Không sửa được báo thức"
+
+msgid "Create"
+msgstr "Tạo"
+
+msgid "Day"
+msgstr "Ngày"
+
+msgid "Delete"
+msgstr "Xóa"
+
+#, python-format
+msgid "Delete '%s'?"
+msgstr "Xóa “%s”?"
+
+#, python-format
+msgid "Disconnect %s"
+msgstr "Ngắt kết nối %s"
+
+#, python-format
+msgid "Disconnect %s?"
+msgstr "Ngắt kết nối %s?"
+
+msgid "Dismiss"
+msgstr "Tắt"
+
+msgid "Edit"
+msgstr "Sửa"
+
+msgid "Edit Calendar"
+msgstr "Sửa lịch"
+
+msgid "End"
+msgstr "Kết thúc"
+
+#, python-format
+msgid "Error: %s"
+msgstr "Lỗi: %s"
+
+msgid "Event Details"
+msgstr "Chi tiết sự kiện"
+
+#, python-format
+msgid "Every %s"
+msgstr "%s hằng tuần"
+
+msgid "Every day"
+msgstr "Hằng ngày"
+
+msgid "FRI"
+msgstr "T6"
+
+msgid "First day of the week"
+msgstr "Ngày đầu tuần"
+
+msgid "Focus time"
+msgstr "Giờ tập trung"
+
+msgid "From Gmail"
+msgstr "Từ Gmail"
+
+msgid "Google Account"
+msgstr "Tài khoản Google"
+
+msgid "Google calendar not found."
+msgstr "Không tìm thấy lịch Google."
+
+msgid "Google did not return a primary calendar"
+msgstr "Google không gửi về lịch chính"
+
+#, python-format
+msgid "Last sync: %s"
+msgstr "Đồng bộ lần cuối: %s"
+
+msgid "Loading your Google calendars…"
+msgstr "Đang tải các lịch Google của bạn…"
+
+msgid "Local"
+msgstr "Trên máy"
+
+msgid "Local calendars"
+msgstr "Lịch trên máy"
+
+msgid "Location"
+msgstr "Địa điểm"
+
+msgid "MON"
+msgstr "T2"
+
+msgid "Main menu"
+msgstr "Menu chính"
+
+msgid "Manage your events and appointments"
+msgstr "Xem lịch, ghi sự kiện và cuộc hẹn"
+
+msgid "Month"
+msgstr "Tháng"
+
+msgid "Mute"
+msgstr "Tắt tiếng"
+
+msgid "My Calendars"
+msgstr "Lịch của tôi"
+
+msgid "Name"
+msgstr "Tên"
+
+msgid "New Alarm"
+msgstr "Báo thức mới"
+
+msgid "New Calendar"
+msgstr "Lịch mới"
+
+msgid "New Event"
+msgstr "Sự kiện mới"
+
+msgid "New event (Ctrl+N)"
+msgstr "Sự kiện mới (Ctrl+N)"
+
+msgid "No Google accounts were found in Online Accounts."
+msgstr "Tài khoản trực tuyến chưa có tài khoản Google nào."
+
+msgid "No alarms are set"
+msgstr "Chưa có báo thức nào"
+
+msgid "No upcoming events"
+msgstr "Sắp tới không có sự kiện nào"
+
+msgid "Not synced yet"
+msgstr "Chưa đồng bộ"
+
+msgid "Not synchronized"
+msgstr "Chưa đồng bộ"
+
+msgid "Notes"
+msgstr "Ghi chú"
+
+msgid "Offline, read only"
+msgstr "Mất kết nối, chỉ xem được"
+
+msgid "Online"
+msgstr "Đang kết nối"
+
+msgid "Online Accounts returned no access token"
+msgstr "Tài khoản trực tuyến chưa cho phép truy cập"
+
+msgid "Open Alarms"
+msgstr "Mở Báo thức"
+
+msgid "Open Calendar"
+msgstr "Mở Lịch"
+
+msgid "Optional"
+msgstr "Không bắt buộc"
+
+msgid "Other Calendars"
+msgstr "Lịch khác"
+
+msgid "Out of office"
+msgstr "Vắng mặt"
+
+msgid "PM"
+msgstr "CH"
+
+msgid "Password"
+msgstr "Mật khẩu"
+
+msgid "Password not found in the keyring"
+msgstr "Không thấy mật khẩu trong chùm khóa"
+
+msgid "Personal"
+msgstr "Cá nhân"
+
+msgid "Play selected sound"
+msgstr "Nghe thử"
+
+msgid "Preferences"
+msgstr "Tùy chọn"
+
+msgid "Refresh requested"
+msgstr "Đang cập nhật"
+
+#, python-format
+msgid "Refresh requested for %s…"
+msgstr "Đang cập nhật %s…"
+
+msgid "Refresh this calendar"
+msgstr "Cập nhật lịch này"
+
+msgid "Remind me about events in this calendar"
+msgstr "Nhắc tôi về các sự kiện trong lịch này"
+
+msgid "Reminders"
+msgstr "Nhắc nhở"
+
+msgid "Reminders may be unavailable."
+msgstr "Có thể bạn sẽ không được nhắc."
+
+msgid "Remove"
+msgstr "Xóa"
+
+#, python-format
+msgid "Remove %s?"
+msgstr "Xóa %s?"
+
+msgid "Requesting authorization from Online Accounts…"
+msgstr "Đang xin phép Tài khoản trực tuyến…"
+
+msgid "Requesting initial synchronization…"
+msgstr "Đang đồng bộ lần đầu…"
+
+msgid "SAT"
+msgstr "T7"
+
+msgid "SUN"
+msgstr "CN"
+
+msgid "Save"
+msgstr "Lưu"
+
+msgid "Saving…"
+msgstr "Đang lưu…"
+
+msgid "Seconds between sounds"
+msgstr "Số giây giữa hai lần kêu"
+
+msgid "Select"
+msgstr "Chọn"
+
+msgid "Server URL"
+msgstr "Địa chỉ máy chủ"
+
+msgid "Set alarms"
+msgstr "Đặt báo thức"
+
+msgid "Show this calendar"
+msgstr "Hiện lịch này"
+
+msgid "Show week numbers"
+msgstr "Hiện số tuần"
+
+msgid "Snooze"
+msgstr "Báo lại sau"
+
+msgid "Some online calendars are disconnected (read-only)."
+msgstr "Vài lịch trên mạng đang mất kết nối (chỉ xem được)."
+
+msgid "Sound"
+msgstr "Âm thanh"
+
+msgid "Start"
+msgstr "Bắt đầu"
+
+#, python-format
+msgid "Starts in %d minute"
+msgid_plural "Starts in %d minutes"
+msgstr[0] "Bắt đầu sau %d phút nữa"
+
+msgid "Starts now"
+msgstr "Bắt đầu ngay bây giờ"
+
+msgid "Status"
+msgstr "Trạng thái"
+
+msgid "Sync every 15 minutes"
+msgstr "Đồng bộ mỗi 15 phút"
+
+msgid "Sync every 2 hours"
+msgstr "Đồng bộ mỗi 2 giờ"
+
+msgid "Sync range"
+msgstr "Đồng bộ đến"
+
+msgid "Synchronization and reminders may be unavailable."
+msgstr "Có thể lịch sẽ không được đồng bộ và bạn sẽ không được nhắc."
+
+msgid "Synchronization finished"
+msgstr "Đã đồng bộ xong"
+
+msgid "Synchronizing online calendars…"
+msgstr "Đang đồng bộ các lịch trên mạng…"
+
+msgid "THU"
+msgstr "T5"
+
+msgid "TUE"
+msgstr "T3"
+
+msgid "The daemon is not running."
+msgstr "Dịch vụ chạy nền chưa chạy."
+
+#, python-format
+msgid "The event dates are outside the sync range for %s."
+msgstr "Ngày của sự kiện nằm ngoài khoảng đồng bộ của %s."
+
+msgid "The event has no CalDAV resource URL"
+msgstr "Sự kiện không có địa chỉ CalDAV"
+
+msgid "The gir1.2-goa-1.0 package is missing"
+msgstr "Máy thiếu gói gir1.2-goa-1.0"
+
+msgid "The notification agent is not running."
+msgstr "Phần hiện thông báo chưa chạy."
+
+msgid "The selected Online Account is unavailable"
+msgstr "Không dùng được tài khoản đã chọn"
+
+msgid "This CalDAV account is offline. It is now read-only."
+msgstr "Tài khoản CalDAV này đang mất kết nối, bạn chỉ xem được."
+
+msgid "This Google account is offline."
+msgstr "Tài khoản Google này đang mất kết nối."
+
+#, python-format
+msgid "This date is outside the sync range for: %s. Events may be missing."
+msgstr "Ngày này nằm ngoài khoảng đồng bộ của: %s. Có thể thiếu sự kiện."
+
+#, python-format
+msgid "This event started %d minute ago"
+msgid_plural "This event started %d minutes ago"
+msgstr[0] "Sự kiện này đã bắt đầu %d phút trước"
+
+msgid "This event will be permanently deleted."
+msgstr "Sự kiện này sẽ bị xóa hẳn."
+
+msgid "This online calendar will be disconnected and removed from the application."
+msgstr "Lịch này sẽ bị ngắt kết nối và bỏ khỏi ứng dụng."
+
+#, python-format
+msgid "This type of event (%s) cannot be edited."
+msgstr "Không sửa được loại sự kiện này (%s)."
+
+msgid "Time"
+msgstr "Giờ"
+
+msgid "Time format"
+msgstr "Kiểu giờ"
+
+msgid "Title"
+msgstr "Tiêu đề"
+
+msgid "Today"
+msgstr "Hôm nay"
+
+msgid "Tomorrow"
+msgstr "Ngày mai"
+
+msgid "Too many events"
+msgstr "Quá nhiều sự kiện"
+
+#, python-format
+msgid "Unknown event %s"
+msgstr "Không rõ sự kiện %s"
+
+msgid "Untitled"
+msgstr "Chưa đặt tên"
+
+msgid "Use locale default"
+msgstr "Theo ngôn ngữ của máy"
+
+msgid "Username"
+msgstr "Tên đăng nhập"
+
+msgid "Visible"
+msgstr "Hiện"
+
+msgid "WED"
+msgstr "T4"
+
+msgid "Waiting for Google authorization…"
+msgstr "Đang đợi Google cho phép…"
+
+msgid "Week"
+msgstr "Tuần"
+
+msgid "Working location"
+msgstr "Nơi làm việc"
+
+msgid "Year"
+msgstr "Năm"
+
+msgid "authorization expired"
+msgstr "hết hạn cho phép"
+
+msgid "calendar;event;appointment;Google;CalDAV;Nextcloud;"
+msgstr "calendar;event;appointment;Google;CalDAV;Nextcloud;lịch;sự kiện;cuộc hẹn;lich;su kien;hen;"
+
+msgid "clock;alarm;wake;"
+msgstr "clock;alarm;wake;báo thức;đồng hồ;hẹn giờ;bao thuc;dong ho;hen gio;"
+
+msgid "just now"
+msgstr "vừa xong"
+
+msgid "seconds"
+msgstr "giây"
+
+msgid "this calendar"
+msgstr "lịch này"

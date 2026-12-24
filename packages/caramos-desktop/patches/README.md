@@ -22,9 +22,11 @@ them and this file together.
 
 | Package | Patches | Licence of its lines |
 | --- | --- | --- |
-| `cinnamon-common` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room`; for Mint 27 alone `hidden-password-fcitx`, `driver-notice` | GPL-2+ |
+| `cinnamon-common` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room`; for Mint 27 alone `hidden-password-fcitx`, `driver-notice`, `vietnamese-screenshot` | GPL-2+ |
 | `nemo-data` (source `nemo`) | `nemo-menu-spaces` | GPL-2+ |
 | `mintreport` | `mintreport-look` | GPL-3+ |
+| `clockenstein-calendar`, `clockenstein-clocks` (source `clockenstein`) | for Mint 27 alone `vietnamese-calendar`, `vietnamese-clocks` | GPL-3 |
+| `unfold`, `velocitty`, `superlight`, `xepub` | for Mint 27 alone `vietnamese-<package>` | GPL-3+ |
 | `mint-artwork` | none, only `linuxmint.xml` in the test data | GPL-3+ |
 | `xfce4-whiskermenu-plugin` | `whiskermenu-in-panel` | GPL-2+ |
 | `xfce4-docklike-plugin` | `docklike-in-panel` | GPL-3 |
@@ -49,6 +51,10 @@ Copyright holders, as each package's `/usr/share/doc/<package>/copyright` names 
   2001, Maciej Stachowiak; 2003-2004, Marco Pesenti Gritti; 2007, Martin Wehner; 2005, Mr Jamie McCracken; 2007, Novell,
   Inc; 2006, Paolo Borelli; 1999-2000 and 2004, Red Hat, Inc; 2002, Sun Microsystems, Inc; 2005, Vincent Untz.
 - **`mintreport`**, <https://github.com/linuxmint/mintreport>: 2017, Linux Mint.
+- **`clockenstein-calendar`**, **`clockenstein-clocks`**, <https://github.com/xapp-project/clockenstein>: 2026, Clockenstein
+  contributors; **`unfold`**, <https://github.com/xapp-project/unfold>: 2026, Unfold; **`velocitty`**,
+  <https://github.com/xapp-project/velocitty>: 2026, Velocitty; **`superlight`**, <https://github.com/xapp-project/superlight>:
+  2026, Superlight; **`xepub`**, <https://github.com/xapp-project/xepub>: 2026, Xepub.
 - **`mint-artwork`**, <http://packages.linuxmint.com/pool/main/m/mint-artwork/>: 2012-2018, Linux Mint.
 - **`xfce4-whiskermenu-plugin`**, <https://gitlab.xfce.org/panel-plugins/xfce4-whiskermenu-plugin>: 2013, Graeme Gott.
 - **`xfce4-docklike-plugin`**, <https://gitlab.xfce.org/panel-plugins/xfce4-docklike-plugin>: 2019-2023, Nicolas Szabo;

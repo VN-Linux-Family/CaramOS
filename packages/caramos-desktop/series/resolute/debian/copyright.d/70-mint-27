@@ -1,5 +1,6 @@
 Files: series/resolute/patches/hidden-password-fcitx/*
        series/resolute/patches/driver-notice/*
+       series/resolute/patches/vietnamese-screenshot/*
 Copyright: 1989-1991 Free Software Foundation, Inc.
            1997-2000 The Free Software Foundation
            1999-2001 Eazel, Inc.
@@ -132,3 +133,70 @@ Copyright: 2003-2023 The Xfce development team
            2020-2023 David Keogh <davidtkeogh@gmail.com>
 License: GPL-3
 Comment: Unchanged file of the package xfce4-docklike-plugin, which the tests patch.
+
+Files: series/resolute/patches/vietnamese-calendar/*
+       series/resolute/patches/vietnamese-clocks/*
+       series/resolute/po/clockenstein/*
+Copyright: 2026 Clockenstein contributors
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3
+Comment: The names and texts of Linux Mint 27's packages of clockenstein, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/xapp-project/clockenstein
+
+Files: tests/data/mint-27/clockenstein-calendar/*
+       tests/data/mint-27/clockenstein-clocks/*
+Copyright: 2026 Clockenstein contributors
+License: GPL-3
+Comment: Unchanged files of Linux Mint 27's packages of clockenstein, which the tests patch.
+
+Files: series/resolute/patches/vietnamese-unfold/*
+       series/resolute/po/unfold/*
+Copyright: 2026 Unfold
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: The names and texts of Linux Mint 27's package unfold, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/xapp-project/unfold
+
+Files: tests/data/mint-27/unfold/*
+Copyright: 2026 Unfold
+License: GPL-3+
+Comment: Unchanged files of Linux Mint 27's package unfold, which the tests patch.
+
+Files: series/resolute/patches/vietnamese-velocitty/*
+       series/resolute/po/velocitty/*
+Copyright: 2026 Velocitty
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: The names and texts of Linux Mint 27's package velocitty, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/xapp-project/velocitty
+
+Files: tests/data/mint-27/velocitty/*
+Copyright: 2026 Velocitty
+License: GPL-3+
+Comment: Unchanged files of Linux Mint 27's package velocitty, which the tests patch.
+
+Files: series/resolute/patches/vietnamese-superlight/*
+       series/resolute/po/superlight/*
+Copyright: 2026 Superlight
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: The names and texts of Linux Mint 27's package superlight, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/xapp-project/superlight
+
+Files: tests/data/mint-27/superlight/*
+Copyright: 2026 Superlight
+License: GPL-3+
+Comment: Unchanged files of Linux Mint 27's package superlight, which the tests patch.
+
+Files: series/resolute/patches/vietnamese-xepub/*
+       series/resolute/po/xepub/*
+Copyright: 2026 Xepub
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: The names and texts of Linux Mint 27's package xepub, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/xapp-project/xepub
+
+Files: tests/data/mint-27/xepub/*
+Copyright: 2026 Xepub
+License: GPL-3+
+Comment: Unchanged files of Linux Mint 27's package xepub, which the tests patch.

@@ -71,7 +71,7 @@ class PpaPackageListTests(unittest.TestCase):
         data = json.loads(LIST_FILE.read_text(encoding="utf-8"))
         listed, series = data["packages"], tool.release_series(data["release"])
         repository = tool.repository_versions(ROOT, {}, series)
-        self.assertIn("fastfetch", repository)
+        self.assertIn("caramos-gtk-trim", repository)
         if tool.compare_versions(newest_version(OTA_CHANGELOG), FIRST_WITH_A_WRITTEN_LIST) >= 0:
             for name, version in sorted(repository.items()):
                 with self.subTest(name):

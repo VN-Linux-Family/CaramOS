@@ -9,6 +9,7 @@ CaramOS 1.x is built on Ubuntu 24.04 `noble` (Linux Mint 22.3 "zena"), CaramOS 2
 2. **A file outside this folder is for every series.** `series/<codename>/` has the shape of the package folder and
    adds files to one series' build; at a path that the package folder has too, its file takes the place of that one.
    This holds for `debian/<binary>.d/`, `payload/<binary>/`, `patches/<name>/` and `vendor/spices/patches/<uuid>/`.
+   `resolute/po/` has the texts of Mint 27's own programs in Vietnamese; `debian/build.d/60-vietnamese` reads it.
 3. **`noble/` stays empty.** What a 1.x computer gets is the files outside, so a fix of 1.x merges without a conflict,
    and nothing done for 2.x can change a 1.x package.
 4. **On the computer the version of the other package counts, not the series.** `lib/patches.sh` takes the patch folder
@@ -29,7 +30,8 @@ is missing, for these files:
 - a file here at the path of one outside: `<path>TAB<checksum>`;
 - a patch here with a name or version of its own, and a patch in `patches/<name>/` for a newer version than another one
   there: `<path>TAB<path of the one it stands for>TAB<checksum>`.
-  When 1.x leaves that file as Mint has it, the other one is Mint's own in `tests/data/mint-22.3/` (`driver-notice`).
+  When 1.x leaves that file as Mint has it, the other one is Mint's own in `tests/data/mint-22.3/` (`driver-notice`), and for a
+  program that only Mint 27 has the file itself in `tests/data/mint-27/` (`vietnamese-*`).
 
 The test knows nothing of two kinds. The rows of `data/own-files.tsv` are added to those outside. The copies of Mint's own
 files (`usr/share/caramos/originals/27*`) are compared with Mint's packages by `tools/qa/original_copies_check.py`.

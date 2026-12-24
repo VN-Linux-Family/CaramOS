@@ -11,3 +11,13 @@ patches/hidden-password-fcitx/6.8/fcitxInputMethod.js.patch	patches/hidden-passw
 patches/mintreport-name/1.6/app.py.patch	patches/mintreport-look/1.6/app.py.patch	72d985367c78944de2e09e99ba38f01108365d2cab11c7fb8e97f1391bd19d96
 patches/running-dot/6.8/appGroup.js.patch	patches/running-dot/6.6/appGroup.js.patch	4270deb364958137f0d95540a47f518031dc7d07750598911b9d7384fe3fd00b
 patches/taskbar-room/6.8/panel.js.patch	patches/taskbar-room/6.6/panel.js.patch	83a0a8f0bb2d4db8c8a1d4dd80d0e5e6ffc8d075b9aaba2e023687681e9f6034
+patches/vietnamese-calendar/2.0/org.x.clockenstein.Calendar.desktop.patch	tests/data/mint-27/clockenstein-calendar/usr/share/applications/org.x.clockenstein.Calendar.desktop	ee50007c2c139bf0a11b3ab36275b2afae835e1a51f947242d6473b733f58a69
+patches/vietnamese-clocks/2.0/org.x.clockenstein.Clocks.desktop.patch	tests/data/mint-27/clockenstein-clocks/usr/share/applications/org.x.clockenstein.Clocks.desktop	f5a7b902bef2e6decd3b4d2b9256875a199b968ebd93148b4c149f26d4b8df72
+patches/vietnamese-unfold/1.0/org.x.unfold.desktop.patch	tests/data/mint-27/unfold/usr/share/applications/org.x.unfold.desktop	f774f40d1ea112ca3565e6d57a8c9eff97cf03a61635219b2fec52854757079b
+patches/vietnamese-unfold/1.0/unfold-compress.nemo_action.patch	tests/data/mint-27/unfold/usr/share/nemo/actions/unfold-compress.nemo_action	5003390967a5f1220518cc08523aba56feb6b664dd19597e5a042094040ca49f
+patches/vietnamese-unfold/1.0/unfold-extract-here.nemo_action.patch	tests/data/mint-27/unfold/usr/share/nemo/actions/unfold-extract-here.nemo_action	fce5a75478ce8ac683c90792de4b8c62642ac3c9296f0fad54bf51fabd49b957
+patches/vietnamese-unfold/1.0/unfold-extract-to.nemo_action.patch	tests/data/mint-27/unfold/usr/share/nemo/actions/unfold-extract-to.nemo_action	d562eb80fb548b57404a30f1221bcd3e2ecf3bfe23bf8706fdf6a9f69d5f70ef
+patches/vietnamese-xepub/1.0/org.x.Xepub.desktop.patch	tests/data/mint-27/xepub/usr/share/applications/org.x.Xepub.desktop	ff49f4844cb5b462772ee74ca4d734c92dab83421ee434b10d5aaed946e61320
+patches/vietnamese-velocitty/1.1/org.x.velocitty.desktop.patch	tests/data/mint-27/velocitty/usr/share/applications/org.x.velocitty.desktop	aa60fd5e4702b6dd7448fcaf471292e516998a16e5d866a5407d9aca6403fe21
+patches/vietnamese-superlight/1.0/org.x.superlight.desktop.patch	tests/data/mint-27/superlight/usr/share/applications/org.x.superlight.desktop	a705f0eac06421dc3fd85bab562d8765a086ea52a748066afe691349de9639d9
+patches/vietnamese-screenshot/6.8/cinnamon-screenshot.desktop.patch	tests/data/mint-27/cinnamon-common/usr/share/applications/cinnamon-screenshot.desktop	2e89638d4d37f9d85e69165958ac6e942c2bf4a2ad4eba436aed412856a3c71c

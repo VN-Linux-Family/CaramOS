@@ -1,0 +1,19 @@
+--- a/usr/share/applications/cinnamon-screenshot.desktop
++++ b/usr/share/applications/cinnamon-screenshot.desktop
+@@ -2,2 +2,5 @@
+ Exec=cinnamon-screenshot --interactive
++Name[vi]=Chụp màn hình
++Comment[vi]=Chụp cả màn hình, một cửa sổ hoặc một vùng
++Keywords[vi]=snapshot;capture;print;screenshot;chụp màn hình;ảnh màn hình;chup man hinh;anh man hinh;
+ Terminal=false
+@@ -133,2 +136,3 @@
+ Exec=cinnamon-screenshot
++Name[vi]=Chụp cả màn hình
+ 
+@@ -166,2 +170,3 @@
+ Exec=cinnamon-screenshot -w
++Name[vi]=Chụp cửa sổ đang dùng
+ 
+@@ -199,1 +204,2 @@
+ Exec=cinnamon-screenshot -a
++Name[vi]=Chụp một vùng

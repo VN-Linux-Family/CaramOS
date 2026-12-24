@@ -315,6 +315,7 @@ python3 -I tools/build/iso_image.py manual ROOT --edition cinnamon    # what has
 python3 -I tools/build/iso_image.py manifest ROOT > filesystem.manifest
 python3 -I tools/build/iso_image.py check-root ROOT --edition cinnamon --version 1.7.0 --manifest-remove FILE
 python3 -I tools/build/iso_image.py check-medium build/custom ROOT --edition cinnamon
+python3 -I tools/build/iso_image.py lost NEW.manifest --edition xfce   # what 1.x had, 2.x lacks, and no row explains
 python3 -I tools/build/iso_image.py changes OLD.manifest NEW.manifest --edition xfce [--rules]
 python3 -I tools/build/iso_image.py files OLD.iso NEW.iso --edition cinnamon
 ```
@@ -327,6 +328,12 @@ and says nothing about the packages that the build added (up to 1.6.x, the hooks
 
 - **`check-root`** takes the versions that an image must have from `image-versions.tsv`, the rows of the series that the
   image's `etc/os-release` names. A new build of a package that every image needs is one new number there.
+- **`lost`**, which `check-root` also runs on every image of Mint 27: each package of the last 1.x image (`last-1.x.tsv`) that
+  is not in the new one needs a row in `dropped-packages.tsv`, `<both|cinnamon|xfce> TAB <package or pattern> TAB <where it
+  went, or why nobody misses it>`. Without one it fails. A program that people used and that has nothing in its place gets
+  no row: it goes into `packages/caramos-desktop/series/resolute/debian/caramos-desktop-<edition>.d/`. On 24/12/2026 the first
+  preview of 2.0 lacked `neofetch`, `baobab`, `mugshot` and the icons of three choices in CaramOS Looks, and nothing said so.
+  After a new 1.x image: `iso_image.py last-1x CINNAMON.manifest XFCE.manifest`, below the lines at the top of the file.
 - **An image of Mint 27** has no reference yet: `expected-packages.tsv` and `expected-files.tsv` compare two ISOs of
   CaramOS on Mint 22.3. `changes` and `files` need lists of their own for 2.x (`--expected`), made from the first image of
   2.0 that a person has accepted.

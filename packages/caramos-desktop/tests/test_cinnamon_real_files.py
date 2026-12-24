@@ -49,10 +49,13 @@ CARAMOS_XML = "/usr/share/cinnamon-background-properties/caramos.xml"
 # The names in the order of the lines of 20-code.patches, which is the order of the log.
 NAMES = ["running-dot", "wallpaper-collection", "lunar", "hidden-password", "tray-order", "taskbar-room",
          "nemo-menu-spaces"]
-# The packages for resolute have two more lines, for files that only a patch for Cinnamon 6.8 changes: here they wait for
-# it, diverted and without a patch. test_mint_27.py has the files of 6.8.
+# The packages for resolute have more lines, for files that only a patch for Mint 27 changes: here they wait for it, diverted
+# and without a patch. The menu files are of programs that Mint 22.3 does not have. test_mint_27.py has the files of 6.8.
 WAITING = {"/usr/share/cinnamon/js/misc/fcitxInputMethod.js": "hidden-password-fcitx",
-           "/usr/share/cinnamon/js/ui/main.js": "driver-notice"} if SERIES == "resolute" else {}
+           "/usr/share/cinnamon/js/ui/main.js": "driver-notice",
+           "/usr/share/applications/cinnamon-screenshot.desktop": "vietnamese-screenshot",
+           "/usr/share/applications/org.x.superlight.desktop": "vietnamese-superlight",
+           "/usr/share/applications/org.x.velocitty.desktop": "vietnamese-velocitty"} if SERIES == "resolute" else {}
 # The window list's settings as the overlay of the 1.5.4 ISO wrote them, a diff from Mint's file.
 OVERLAY_SCHEMA = REPOSITORY / "tools/build/adoption/forms" / f"{SCHEMA.strip('/').replace('/', '__')}/2c0ca9ce.patch"
 OVERLAY_SCHEMA_SHA256 = "2c0ca9ce7556a3e948ac5eba139f9237551d7651b180faf88cc4420500ece460"

@@ -31,6 +31,7 @@ Bản 1.7.0 chỉ làm trên Mint 22 (noble), trên nhánh `caramos-1.7-packages
 3. Chỗ nào hai bên khác nhau thì lấy của `main`, trừ khi 2.0 có lý do viết sẵn.
 4. Một bản vá hay một tệp chỉ dành cho noble thì xem 2.0 có cần bản tương ứng trong `series/resolute/` không. Test `packages/tests/test_series.py` báo khi thiếu.
 5. Dựng ISO xong, cài một máy và xem các thay đổi vừa nhận có thật trên máy đó.
+   Bản dựng tự dừng khi ISO 2.0 thiếu một gói mà ISO 1.x cuối cùng có và chưa ai ghi lý do (`tools/build/dropped-packages.tsv`). Chương trình người dùng vẫn cần thì thêm vào danh sách gói của 2.0, đừng ghi lý do cho qua.
 
 ## Nhân Linux: đổi ở một chỗ
 

@@ -24,3 +24,13 @@
 /usr/share/gvfs/remote-volume-monitors/goa.monitor	gvfs-backends	1.60.0-1ubuntu0.2	f878e74becb7f55a923cf09b58108019	-	-
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/workspace.js	cinnamon-common	6.8.7+mint27	b9e11be29f450870576d7a4bbcf1e33c	-	-
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/applet.js	cinnamon-common	6.8.7+mint27	c7532e95af08c79048ab301dbda2784e	-	-
+/usr/share/applications/org.x.clockenstein.Calendar.desktop	clockenstein-calendar	2.0.9	9c1996c8173ae9940d5765153e0b8668	vietnamese-calendar	13e55098797974c29d25fe08e03f73e94c79606737a012caf71f0dc8446b40a5
+/usr/share/applications/org.x.clockenstein.Clocks.desktop	clockenstein-clocks	2.0.9	6c94048a67ac83661236ddb5e7c23191	vietnamese-clocks	c410cfb55612a51bf81b8ae570a7456f8cf9432263223755a9bc75884bb3f727
+/usr/share/applications/org.x.unfold.desktop	unfold	1.0.8	b42e8bc958ec48e801021e9919658d02	vietnamese-unfold	12749c9b808646c1abef98340fada15786729fd5f473b80ec110c9d83096b2f3
+/usr/share/nemo/actions/unfold-compress.nemo_action	unfold	1.0.8	3e27a5986162a1fafc4d7949821fd658	vietnamese-unfold	32e99c97d239c46edd68192308edb0bc88108e8b0aaf701743247bf12a02ce24
+/usr/share/nemo/actions/unfold-extract-here.nemo_action	unfold	1.0.8	79ddf0116a31904f1c80504783e7158e	vietnamese-unfold	4398f5411870ca5afbd53297748bf3f577c8f47744e64dcee3ec83443b2ef0ab
+/usr/share/nemo/actions/unfold-extract-to.nemo_action	unfold	1.0.8	2693e3ee9497a8577d401fa2b4da82fa	vietnamese-unfold	47cfae2fce2a26ef6d68be8d4a032ef9bbc8b7f8af02568fd2b309ba50597650
+/usr/share/applications/org.x.Xepub.desktop	xepub	1.0.9	14e824b1cd70c37761ee8083f803b038	vietnamese-xepub	efc6ce8f6f8e3f11d5a9bbaa80614348590d051b3620ec9e44eb1261429bc6db
+/usr/share/applications/org.x.velocitty.desktop	velocitty	1.1.3	b03c13546c622908c7ab2ab78bc71438	vietnamese-velocitty	0c607a2326d296e56197b6d35165bfee40206e91fc3d0005cf5ea8e23324be27
+/usr/share/applications/org.x.superlight.desktop	superlight	1.0.11	fd7401a832c6412b918e7c2c7d914695	vietnamese-superlight	183b1efb0cedc8f536af3d5bc75eb8f42fa3104d3ce3d58513ecc7b77e5fd1b4
+/usr/share/applications/cinnamon-screenshot.desktop	cinnamon-common	6.8.7+mint27	d9ebad4ec73fe806360d70f9c52ec60d	vietnamese-screenshot	538911989fc7572659377ff12e58ee3080c9e4f5e7625d75b4181df6fc04fbe7

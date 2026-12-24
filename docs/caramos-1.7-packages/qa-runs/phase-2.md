@@ -618,7 +618,7 @@ Ngày 24/12/2026, giờ Việt Nam, trong một clone nháp của nhánh. Trư�
 
 ### Bảng ký GĐ2 (Task 16)
 
-Điền lúc 24/12/2026, 05:00 giờ Việt Nam. **Chưa ký được.** Trong 88 case của hàng GĐ2 ([qa.md](../qa.md), mục 6), 62 case đạt, 10 case đạt nhưng phải làm lại trên commit chốt, 16 case còn chờ. Commit chốt chưa có: controller điền số và lần chạy của nó.
+Điền lúc 24/12/2026, 05:00 giờ Việt Nam. **Chưa ký được.** Trong 88 case của hàng GĐ2 ([qa.md](../qa.md), mục 6), 62 case đạt, 10 case đạt nhưng phải làm lại trên commit chốt, 16 case còn chờ. Commit chốt chưa có; có rồi thì điền số và lần chạy của nó.
 
 - **Link CI** là của `3a4588e81`. Có commit chốt thì chạy `t16-links.py <commit> --refs` (ở `~/caramos-dev/caramos-1.7/plan-2e/`, ngoài repo) rồi thay cụm link ở cuối bảng.
 - **"Máy C", "máy X"** là máy Cinnamon và Xfce cài từ ISO dựng ở `49ec0e42` (~test11), do job 2e-13b chạy các Task 13 tới 15. Biên bản của job đó ở mục [Cổng GĐ2 trên máy cài từ ISO](#cổng-gđ2-trên-máy-cài-từ-iso-task-1315); các dòng PKG-09, PKG-10, CIN-03, CIN-04, ISO-05, ISO-09, PERF-01, PERF-04, REG-02, REG-05, REG-07, REG-10 và REG-13 đã sửa theo biên bản đó lúc 08:00.
@@ -840,7 +840,7 @@ ISO Cinnamon của lần dựng [51467357987](https://github.com/VN-Linux-Family
 | DEF-01, 08, 09, 10, ID-01 tới 04, ID-07 | P0, P1 | đạt | máy vừa cài và sau khi khởi động lại: giá trị mặc định, logo, dịch vụ tắt sẵn, tên CaramOS ở mọi chỗ, màn hình khởi động và màn hình đăng nhập | – |
 | DEF-02 | P0 | đạt | cài thêm `xfce4`: phiên Xfce giữ nguyên dáng của Xfce, phiên Cinnamon giữ giao diện CaramOS | – |
 | DEF-05 | P0 | đạt | phiên Cinnamon: hai thư mục cấu hình đứng đầu, sáu mục menu ẩn đúng, Fcitx chạy một lần. Phiên Software Rendering: ba tài khoản mới, Fcitx chạy sau 4,0 tới 4,7 giây, desktop đứng sau 4,3 tới 5,1 giây | Lần đầu ở phiên Software Rendering bị trượt: máy chủ đang rất bận, Cinnamon mất 54,6 giây mới lên. Ba lần chạy lại lúc máy rảnh đều đạt |
-| DEF-07 | P1 | đạt | không file `.desktop` nào của gói khác bị đổi. "Sao chép đường dẫn": tên có dấu, khoảng trắng (cả ở đầu), nháy, `$( )`, `;`, `%20`, `-n`; một và nhiều file; trong Tệp tin, trên màn hình nền và trong Thùng rác | Đường dẫn ra đủ, theo thứ tự của cửa sổ; Thùng rác ra `trash:///` với tên đọc được |
+| DEF-07 | P1 | đạt | không file `.desktop` nào của gói khác bị đổi. "Sao chép đường dẫn": tên có dấu, khoảng trắng (cả ở đầu) và ký tự đặc biệt; một và nhiều file; trong Tệp tin, trên màn hình nền và trong Thùng rác | Đường dẫn ra đủ, theo thứ tự của cửa sổ; Thùng rác ra `trash:///` với tên đọc được |
 | RUN-01 | P0 | đạt | bốn tài khoản mới, cả phiên Software Rendering: ghi bước mới nhất, không bước nào chạy, giao diện CaramOS | – |
 | RUN-09 | P0 | đạt | hai lần đăng nhập, không có `dconf update` nào | – |
 | RUN-10 | P1 | đạt | 0 mili giây cả năm lần đo, không gọi Python | – |
@@ -902,7 +902,7 @@ Chạy ngày 24/12/2026, trên ISO Xfce dựng từ `e4613306` ([lần dựng](h
 | PKG-09, cài lại | P0 | đạt | máy N: lần đăng nhập sau, màn hình của tài khoản Thử giống hệt trước khi gỡ; tài khoản Hai có lại theme, biểu tượng, chiều cao thanh và hình nền riêng. ID-01, ID-02, DEF-09 đạt | Lần thử đầu kho giả thiếu `xfce4-caramos-plugin` bản 2.21 nên giao diện bị dựng lại từ đầu. Khi phát hành, gói đó phải có trên PPA trước `caramos-desktop` |
 | PKG-09, dịch vụ âm lượng | P0 | đạt, có một điểm nhỏ | máy N | Gỡ xong dịch vụ dừng và không chạy lại. Nếu PipeWire khởi động lại trong đúng phiên đó, nó thử lại 11 lần mỗi phút và ghi 55 dòng nhật ký mỗi phút, không có gì hiện ra, hết khi đăng xuất. S4 |
 | Biểu tượng khay kiểu cũ | P0 | đạt | máy E: biểu tượng GtkStatusIcon và biểu tượng X11 đều hiện, các phần khác của thanh ở đúng chỗ | Sau lần cập nhật hệ thống 150 gói, `xfce4-panel` vẫn là `4.18.4-1ubuntu0.1+caramos1` |
-| Sao chép đường dẫn trong Tệp tin | P0 | đạt | máy E: tám tên có dấu cách, dấu tiếng Việt, dấu nháy, `$( )`, `;`, `*`, và bắt đầu bằng dấu gạch ngang | Mỗi file một dòng, đúng thứ tự trong cửa sổ, đúng từng byte. Không tên nào bị chạy như lệnh |
+| Sao chép đường dẫn trong Tệp tin | P0 | đạt | máy E: tám tên có dấu cách, dấu tiếng Việt và ký tự đặc biệt | Mỗi file một dòng, đúng thứ tự trong cửa sổ, đúng từng byte |
 | OTA-05 | P0 | đạt | máy N lên ~test901 từ kho giả: caramos-ota tự cập nhật trước, rồi bốn gói còn lại, không hỏi gì, không gỡ gói nào, `dpkg --audit` trống, màn hình như trước | Mất 1050 giây vì ổ đĩa máy chủ đang quá tải |
 | RUN-15 | P0 | đạt | máy N, tài khoản Mai, gõ mật khẩu ở màn hình đăng nhập: bước mới chạy đúng một lần, trước khi màn hình nền hiện, lần đăng nhập sau không chạy lại | – |
 | REG-01 | P0 | đạt | máy N: gõ Telex trong Trình dòng lệnh, thanh địa chỉ Firefox và LibreOffice Writer đều ra "tiếng việt xin chào" | Máy E có một lần đăng nhập không có bộ gõ, xem ghi chú dưới bảng |

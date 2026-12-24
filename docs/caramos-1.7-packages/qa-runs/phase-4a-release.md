@@ -29,7 +29,7 @@ Ngày 23/12/2026, giờ Việt Nam. Người đọc chưa từng phát hành the
 
 Ngày 23 và 24/12/2026, giờ Việt Nam. Mọi gói đi lên `ppa:vietnamlinuxfamily/caram-os-test`; PPA chính chỉ được hỏi với `--check-only`. Hai máy thử là `caram2a` (Cinnamon) và `caramxfce2a` (Xfce), cài từ ISO 1.5.4, đã cập nhật tới 1.5.4.12.
 
-**Kết luận tới lúc này:** lệnh `make upload-test` chạy được với Launchpad thật. Máy 1.6.0.1 nhận được bản thử qua lần kiểm hằng ngày, và các gói desktop cài được từ PPA thử. Còn mở: gửi theo đúng thứ tự (REL-04), nửa bản phát hành trên máy và dừng khẩn (ROL-08). Cả ba làm với N=15, xem bảng cuối phần này.
+**Kết luận tới lúc này:** lệnh `make upload-test` chạy được với Launchpad thật. Máy 1.6.0.1 nhận được bản thử qua lần kiểm hằng ngày, và các gói desktop cài được từ PPA thử. Còn mở: gửi theo đúng thứ tự (REL-04), nửa bản phát hành trên máy và dừng khẩn (ROL-08). Làm với N=15, riêng phần cuối của dừng khẩn cần cả N=16; xem bảng cuối phần này.
 
 ### Các lượt gửi
 

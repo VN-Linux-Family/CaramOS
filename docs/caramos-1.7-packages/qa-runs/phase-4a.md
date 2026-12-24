@@ -241,3 +241,6 @@ Các dòng ghi N = 14 là của máy cài từ ISO của N = 14, commit `e461330
 | CIN-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | CIN-03 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | CIN-04 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| REL-02 | Launchpad thật | 14, 15 | đạt | [chi tiết](phase-4a-release.md#rel-02) |
+| REL-04, phần thử | Launchpad thật, `caram2a`, `caramxfce2a` | 13, 14, 15 | đạt | [chi tiết, có chặng chưa thấy](phase-4a-release.md#rel-04-phần-thử) |
+| ROL-08 | `caram2a`, `caramxfce2a` | 14 | chưa làm: chờ các lượt thử khác xong với ~test14 | [chi tiết](phase-4a-release.md#rol-08) |

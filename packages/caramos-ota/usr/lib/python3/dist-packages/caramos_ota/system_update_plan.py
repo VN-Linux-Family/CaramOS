@@ -59,7 +59,8 @@ WOULD_REMOVE = "would-remove"     # it would remove a package, upgrade one of th
 DKMS_NO_PREBUILT = "dkms-no-prebuilt"
 DKMS_FAILS = "dkms-does-not-build"   # with the modules: "dkms-does-not-build: evdi/1.14.2"
 DKMS_NOT_TRIED = "dkms-not-tried"    # the modules could not be tried (no network), with why: for the log
-NO_ROOM = "no-room"                  # with the place and the MiB that are missing: "no-room: /boot 120"
+NO_ROOM = "no-room"                  # nothing went in, with the place and the MiB that are missing: "no-room: / 740"
+NO_ROOM_KERNEL = "no-room-for-kernel"   # the same, but only the kernel waits: "no-room-for-kernel: /boot 120"
 GROUP_BLOCKED = "group-blocked"   # another package of the kernel group is held or would remove something
 
 # Never installed by this run: the OTA path and Driver Check look after them.
@@ -155,7 +156,7 @@ def plan(packages: Iterable[Pkg], *, phase: str, running_kernel: str, max_packag
     upgrade or not); only the upgrades (installed and candidate differ) are planned. phase: "security" or "rest".
     running_kernel: the release now running (uname -r); no rule uses it yet, as the kernel packages are named by
     release and the adapter has already compared the DKMS modules with the candidate kernel. kernel_waits_for: why the
-    kernel group stays out of this run, as the runner has found (DKMS_FAILS, NO_ROOM).
+    kernel group stays out of this run, as the runner has found (DKMS_FAILS, NO_ROOM_KERNEL).
     """
 
     if phase not in PHASES:

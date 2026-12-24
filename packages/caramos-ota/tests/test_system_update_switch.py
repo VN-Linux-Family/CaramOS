@@ -227,7 +227,10 @@ class UpdateCenterSwitchTests(unittest.TestCase):
         self.assertIn(": evdi, virtualbox.", said)
         self.assertNotIn("E: no", ui.system_waits_text("dkms-not-tried: no headers: E: no"))
         self.assertIn("have been tried", ui.system_waits_text("dkms-not-tried: no headers: E: no"))
-        self.assertIn("/boot", ui.system_waits_text("no-room: /boot 120"))
+        self.assertIn("/boot", ui.system_waits_text("no-room-for-kernel: /boot 120"))
+        only_kernel = ui.system_waits_text("no-room-for-kernel: / 1084")
+        self.assertIn("The new kernel needs about 1084 MB ", only_kernel)
+        self.assertIn("Other fixes still install", only_kernel)
         self.assertIn(" 740 MB ", ui.system_waits_text("no-room: / 740"))
         for nothing in ("", "held", "no-room: ", "dkms-does-not-build", "no-room: / x"):
             self.assertEqual("", ui.system_waits_text(nothing), nothing)

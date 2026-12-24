@@ -340,16 +340,22 @@ class AskTests(Gate):
         def needs_an_address(version: str) -> bool:
             return subprocess.run(["dpkg", "--compare-versions", version, "ge", "1.7.0-0caramos1"]).returncode == 0
 
+        def release_of_the_list(version: str) -> str:
+            """A test build has the list of the release that it tries, with the numbers raised (stamp_test_build.py)."""
+            return rollout.release_of(version).partition("~test")[0]
+
         self.assertEqual([False, False, False, True, True], [needs_an_address(version) for version in (
             "1.5.4.12-0caramos1", "1.7.0~test0-0caramos1", "1.7.0~test5-0caramos1", "1.7.0-0caramos1",
             "1.7.0.1-0caramos1")])
+        self.assertEqual(["1.7.0.1", "1.7.0.1", "2.0.0"], [release_of_the_list(version) for version in (
+            "1.7.0.1-0caramos2", "1.7.0.1~test1-0caramos1", "2.0.0~test12-0caramos1")])
         with (PACKAGE / "debian/changelog").open(encoding="utf-8") as changelog:
             version = re.fullmatch(r"caramos-ota \((.+)\) .*\n", changelog.readline())[1]
         if needs_an_address(version):
             self.assertTrue(rollout.URL, f"caramos-ota {version} asks nobody about a rollout: rollout.URL is empty")
             # Its package list was written for this release (prepare-release.py), not left from the one before; this
             # runs in Launchpad's build too, so a caramos-ota with an old list cannot be built (review R2).
-            self.assertEqual(release_packages.load().release, rollout.release_of(version),
+            self.assertEqual(release_packages.load().release, release_of_the_list(version),
                              f"caramos-ota {version} carries the package list of another release: make prepare-release")
 
 

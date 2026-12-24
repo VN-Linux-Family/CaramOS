@@ -19,6 +19,15 @@
 
 /* ---- text ---- */
 
+/* TEXT without its spaces and tabs, a new string ("" for NULL). */
+static char *
+no_spaces (const char *text)
+{
+  g_auto (GStrv) parts = g_strsplit_set (text != NULL ? text : "", " \t", -1);
+
+  return g_strjoinv ("", parts);
+}
+
 char *
 ln_fold (const char *text)
 {
@@ -56,6 +65,7 @@ app_free (gpointer data)
   g_free (app->icon);
   g_free (app->path);
   g_free (app->hay);
+  g_free (app->tight);
   g_free (app->folded);
   g_free (app->folded_own);
   g_free (app->sort_key);
@@ -151,6 +161,12 @@ intern (LnModel *model, GarconMenuItem *item)
   app->hay = ln_fold (hay->str);
   g_string_free (hay, TRUE);
   app->folded = ln_fold (app->name);
+  /* The names typed without their spaces ("maytinh" for "Máy tính"), each whole, one space between the two. */
+  {
+    g_autofree char *name = no_spaces (app->folded), *own = no_spaces (app->folded_own);
+
+    app->tight = g_strconcat (name, " ", own, NULL);
+  }
   app->sort_key = g_utf8_collate_key (app->name, -1);
 
   g_hash_table_insert (model->by_id, app->id, app);
@@ -344,11 +360,12 @@ ln_model_search (LnModel *model, const char *query)
       gboolean all = TRUE;
 
       for (guint w = 0; w < words->len && all; w++)
-        all = strstr (app->hay, words->pdata[w]) != NULL;
+        all = strstr (app->hay, words->pdata[w]) != NULL || strstr (app->tight, words->pdata[w]) != NULL;
       if (all)
         {
           gboolean named = g_str_has_prefix (app->folded, words->pdata[0])
-                           || (app->folded_own != NULL && g_str_has_prefix (app->folded_own, words->pdata[0]));
+                           || (app->folded_own != NULL && g_str_has_prefix (app->folded_own, words->pdata[0]))
+                           || g_str_has_prefix (app->tight, words->pdata[0]);
 
           g_ptr_array_add (rank[(named ? 0 : 2) + (app->settings ? 1 : 0)], app);
         }

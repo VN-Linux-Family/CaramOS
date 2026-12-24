@@ -258,7 +258,8 @@ run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
   `not checked here: <name>`.
 - **caramos-ota's functions** (`FUNCTIONS`), for the eight files that `cinnamon_patches.restore()` still changes on
   1.x machines after a Cinnamon update: each must still apply to Mint's new file, and give the same bytes as the
-  patch. The two `mintreport` files have no function: the one-time migrations `v1_0_2` (the name) and `v1_0_4` (the
+  patch; where the patch does more since the packages came (`FURTHER`), the same as the diff of the 1.x form next to it.
+  The two `mintreport` files have no function: the one-time migrations `v1_0_2` (the name) and `v1_0_4` (the
   logo and its background) made those changes. `FUNCTIONS` is written by hand; a test checks that it covers the files
   and migrations `restore()` covers, in the same order. The table and this comparison are deleted with
   `cinnamon_patches` when the handover has reached every machine (phase 4b); from then on only the patch files are

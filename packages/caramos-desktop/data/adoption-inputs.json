@@ -37,7 +37,7 @@
   {"release": "1.6.0", "edition": "xfce", "iso_bytes": 2877140992, "source": "local"},
   {"release": "mint22.3", "edition": "cinnamon", "iso_bytes": 3091660800, "source": "local"},
   {"release": "mint22.3", "edition": "xfce", "iso_bytes": 3033710592, "source": "local"}],
- "branch": "1.7.0+",
+ "branch": "1.7.0.1+",
  "releases": [
   {"version": "1.0.10", "commit": "df35c6d41bb89b53cfe81de875481bce974a0ab1"},
   {"version": "1.0.11", "commit": "0f170722ce9ad144caff4cbb82ef8deaa4833104"},

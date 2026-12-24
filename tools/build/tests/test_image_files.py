@@ -69,6 +69,16 @@ class ConfigTests(unittest.TestCase):
         name = (REPO / "config/includes.chroot/etc/hostname").read_text(encoding="utf-8")
         self.assertEqual(name, "caramos\n")
 
+    def test_the_slide_names_the_key_that_switches_typing(self) -> None:
+        # The slide said the ` key switches Vietnamese typing on and off: it only types a `. Fcitx switches on the keys
+        # of caramos-settings-common, Ctrl+Shift.
+        config = REPO / "packages/caramos-desktop/payload/caramos-settings-common/etc/skel/.config/fcitx5/config"
+        keys = re.search(r"^\[Hotkey/TriggerKeys\]\n((?:\d+=.*\n)+)", config.read_text(encoding="utf-8"), re.MULTILINE)[1]
+        self.assertEqual(keys, "0=Control+Shift_L\n1=Control+Shift_R\n")
+        slide = (REPO / "config/includes.chroot/usr/share/ubiquity-slideshow/slides/vietnamese.html").read_text(encoding="utf-8")
+        self.assertNotIn("phím `", slide)
+        self.assertIn("Ctrl+Shift", slide)
+
 
 class HookTests(unittest.TestCase):
     def test_hooks_only_do_image_work(self) -> None:

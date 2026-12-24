@@ -132,6 +132,9 @@ msgstr ""
 msgid "Pin to the top"
 msgstr ""
 
+msgid "The icon could not be put on the desktop"
+msgstr ""
+
 msgid "Add to the desktop"
 msgstr ""
 

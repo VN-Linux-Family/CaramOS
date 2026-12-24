@@ -849,6 +849,39 @@ test_commit (Fixture *f, gconstpointer data)
   account_clear (&a);
 }
 
+/* REVIEW: the menu the Menu key opened, used with the keys: Return should not start the app behind it. */
+static void
+test_review_menu_keys (Fixture *f, gconstpointer data)
+{
+  Account a;
+
+  account_init (&a);
+  open_it (f);
+  ln_winstart_key (f->ws, GDK_KEY_Right, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Menu, 0);
+  g_assert_nonnull (ln_winstart_get_flyout (f->ws));
+  ln_winstart_key (f->ws, GDK_KEY_Down, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Return, 0);
+  flush ();
+  g_test_message ("launched: %s", f->launched);
+  g_assert_null (f->launched);
+  account_clear (&a);
+}
+
+/* REVIEW: the Start freed with an app's menu open (the panel restarts, the plugin goes). */
+static void
+test_review_free_with_menu (Fixture *f, gconstpointer data)
+{
+  Account a;
+
+  account_init (&a);
+  open_it (f);
+  ln_winstart_key (f->ws, GDK_KEY_Right, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Menu, 0);
+  g_assert_nonnull (ln_winstart_get_flyout (f->ws));
+  account_clear (&a);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -892,6 +925,8 @@ main (int argc, char **argv)
       ADD ("shadow", test_shadow);
       ADD ("app-menu", test_app_menu);
       ADD ("commit", test_commit);
+      ADD ("review-menu-keys", test_review_menu_keys);
+      ADD ("review-free-with-menu", test_review_free_with_menu);
     }
   status = g_test_run ();
   return status;

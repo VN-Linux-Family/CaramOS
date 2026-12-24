@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: caramos-business\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 00:27+0700\n"
+"POT-Creation-Date: 2026-12-24 09:17+0700\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -100,7 +100,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/admin.py:710
 #: usr/lib/python3/dist-packages/caramos_business/assets.py:39
-#: usr/lib/python3/dist-packages/caramos_business/licences.py:159
+#: usr/lib/python3/dist-packages/caramos_business/licences.py:166
 #: usr/lib/python3/dist-packages/caramos_business/ui/assets_page.py:145
 msgid "Write dates as day/month/year, such as 15/3/2024."
 msgstr ""
@@ -174,7 +174,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/handover.py:44
 #: usr/lib/python3/dist-packages/caramos_business/handover.py:48
-msgid "The handover template is missing: reinstall CaramOS Doanh nghiệp."
+msgid "The handover template is missing: reinstall CaramOS Business."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:62
@@ -216,17 +216,17 @@ msgid "Apps"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:64
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:409
 msgid "USB storage"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:64
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:411
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:408
 msgid "Screen lock"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:64
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:398
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:395
 msgid "Firewall"
 msgstr ""
 
@@ -326,7 +326,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:140
 #, python-format
-msgid "Its CaramOS Doanh nghiệp cannot apply %s yet: update the machine."
+msgid "Its CaramOS Business cannot apply %s yet: update the machine."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/health.py:159
@@ -491,8 +491,8 @@ msgid "An enrolment file was made: %(uses)d machines, until %(until)s."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/helper.py:318
-#: usr/lib/python3/dist-packages/caramos_business/licences.py:138
-#: usr/lib/python3/dist-packages/caramos_business/licences.py:142
+#: usr/lib/python3/dist-packages/caramos_business/licences.py:145
+#: usr/lib/python3/dist-packages/caramos_business/licences.py:149
 msgid "The licence list could not be read."
 msgstr ""
 
@@ -670,7 +670,13 @@ msgstr ""
 msgid "Turn off freezing first."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/licences.py:154
+#: usr/lib/python3/dist-packages/caramos_business/licences.py:51
+msgid ""
+"This report lists the software found on the machines. It does not prove that "
+"every use is licensed."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_business/licences.py:161
 msgid "A licence needs a product name and a number of seats."
 msgstr ""
 
@@ -1048,6 +1054,15 @@ msgstr ""
 msgid "LibreOffice could not make the PDF: %s"
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_business/reports.py:178
+#, python-format
+msgid "a third party (%s)"
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_business/reports.py:180
+msgid "a .deb file installed by hand"
+msgstr ""
+
 #: usr/lib/python3/dist-packages/caramos_business/role_transfer.py:69
 msgid "Your machine has no admin key to hand over."
 msgstr ""
@@ -1106,6 +1121,12 @@ msgstr ""
 msgid ""
 "The old admin machine did not confirm the handover, so nothing changed: try "
 "again."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_business/security.py:23
+msgid ""
+"This report shows the technical state of the machines. It does not certify "
+"any level of information security."
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/server.py:174
@@ -1312,7 +1333,7 @@ msgid "no guest session"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/summaries.py:88
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:418
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:415
 msgid "frozen"
 msgstr ""
 
@@ -1387,7 +1408,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:59
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:299
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:428
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:408
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:405
 msgid "Restart"
 msgstr ""
 
@@ -2134,7 +2155,7 @@ msgstr ""
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:187
 #: usr/lib/python3/dist-packages/caramos_business/ui/assets_page.py:176
 #: usr/lib/python3/dist-packages/caramos_business/ui/assets_page.py:330
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:195
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:192
 msgid "Could not save."
 msgstr ""
 
@@ -2183,7 +2204,7 @@ msgid "Shared machines"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:54
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:271
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:268
 msgid "Security report"
 msgstr ""
 
@@ -2194,7 +2215,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/admin_window.py:56
 #: usr/lib/python3/dist-packages/caramos_business/ui/logbook.py:27
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:345
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:342
 msgid "Activity log"
 msgstr ""
 
@@ -2694,7 +2715,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/departments.py:47
 #: usr/lib/python3/dist-packages/caramos_business/ui/departments.py:99
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:183
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:180
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:177
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:269
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:319
@@ -2930,7 +2951,7 @@ msgid "on your machine"
 msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/employee.py:262
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:425
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:422
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:882
 msgid "Freezing"
 msgstr ""
@@ -3417,7 +3438,7 @@ msgstr ""
 
 #: usr/lib/python3/dist-packages/caramos_business/ui/machines.py:28
 #: usr/lib/python3/dist-packages/caramos_business/ui/overview.py:75
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:309
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:306
 msgid "Need a look"
 msgstr ""
 
@@ -4530,331 +4551,331 @@ msgstr[1] ""
 msgid "licence %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:160
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:157
 #, python-format
 msgid "from %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:164
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:161
 msgid "Licences the company bought"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:164
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:161
 msgid ""
 "Typed by you. Each one is compared with the number of machines that have its "
 "app."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:166
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:163
 msgid "Add a licence…"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:168
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:165
 msgid "None yet"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:168
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:165
 msgid ""
 "Add the licences on your invoices, such as office suites or accounting "
 "software."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:171
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:168
 #, python-format
 msgid "for %d machine"
 msgid_plural "for %d machines"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:172
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:169
 #, python-format
 msgid "found on %d machine"
 msgid_plural "found on %d machines"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:174
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:171
 #, python-format
 msgid "%d licence short"
 msgid_plural "%d licences short"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:177
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:174
 #, python-format
 msgid "ends on %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:179
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:176
 #, python-format
 msgid "invoice %s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:206
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:203
 msgid "Product, such as Microsoft Office 2021"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:208
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:205
 msgid "Machines it covers"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:210
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:207
 msgid "Ends on (empty if it does not end)"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:211
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:208
 msgid "Invoice"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:213
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:210
 msgid "App on the machines"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:214
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:211
 #: usr/lib/python3/dist-packages/caramos_business/ui/sections.py:504
 msgid "None"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:232
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:229
 msgid "Edit the licence"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:232
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:229
 msgid "Add a licence"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:233
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:230
 msgid ""
 "The report compares the machines it covers with the machines that have its "
 "app."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:234
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:231
 msgid "Save"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:238
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:235
 msgid "Export the licence report"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:256
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:253
 msgid "The last 7 days"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:256
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:253
 msgid "The last 30 days"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:256
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:253
 msgid "This month"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:257
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:254
 msgid "Last month"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:285
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:282
 msgid ""
 "Each machine's firewall, updates, screen lock, USB storage, disk encryption, "
 "freezing and snapshots, as it last reported."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:296
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:293
 msgid "The whole company"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:298
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:295
 msgid "No machine yet"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:301
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:298
 msgid "Firewall on"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:302
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:299
 msgid "Security updates waiting"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:303
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:300
 msgid "Security updates waiting for more than 7 days"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:304
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:301
 msgid "Need a restart"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:305
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:302
 msgid "Screen lock on"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:306
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:303
 msgid "USB storage blocked or read only"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:307
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:304
 msgid "Disk encrypted"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:308
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:305
 msgid "Frozen"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:313
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:310
 #, python-format
 msgid "%(count)d of %(total)d"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:319
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:316
 #, python-format
 msgid "%d machine has not reported its state yet."
 msgid_plural "%d machines have not reported their state yet."
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:325
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:322
 msgid "Each machine"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:331
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:328
 msgid "Nothing to look at."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:345
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:342
 msgid ""
 "What was done on the admin machine in the period: it goes into the exported "
 "report."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:347
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:344
 msgid "Period"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:350
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:347
 #, python-format
 msgid "%(count)d entry, from %(start)s to %(end)s"
 msgid_plural "%(count)d entries, from %(start)s to %(end)s"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:364
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:361
 msgid "For the internal labour rules"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:365
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:362
 msgid ""
 "Staff must know the technical measures used on their machines (Law 91/2025/"
 "QH15, article 25). This paragraph lists the ones you turned on: paste it "
 "into the internal labour rules."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:367
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:364
 msgid "Copy"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:377
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:374
 msgid "Copied."
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:384
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:381
 msgid "Export the security report"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:397
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:394
 msgid "not known yet"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:398
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:411
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:395
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:408
 msgid "on"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:398
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:411
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:395
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:408
 msgid "off"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:402
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:399
 #, python-format
 msgid "%d waiting"
 msgid_plural "%d waiting"
 msgstr[0] ""
 msgstr[1] ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:404
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:401
 #, python-format
 msgid "%(waiting)s, since %(day)s"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:406
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:403
 msgid "none waiting"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:407
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:404
 msgid "Security updates"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:408
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:405
 msgid "needed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:408
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:405
 msgid "not needed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:409
 msgid "allowed"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:409
 msgid "read only"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:409
 msgid "blocked"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:413
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:410
 msgid "allowed for a while"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:415
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
 msgid "Disk encryption"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:415
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
 msgid "encrypted"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:415
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:412
 msgid "not encrypted"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:420
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:417
 msgid "frozen from the next restart"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:422
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:419
 msgid "not frozen yet"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:424
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:421
 msgid "not frozen"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:428
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:425
 msgid "Last maintenance"
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:426
 #: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:429
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:432
 msgid "none yet"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:431
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:428
 msgid "Last system snapshot"
 msgstr ""
 
-#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:434
+#: usr/lib/python3/dist-packages/caramos_business/ui/reports_page.py:431
 msgid "Last seen"
 msgstr ""
 

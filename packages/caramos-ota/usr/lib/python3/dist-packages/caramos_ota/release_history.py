@@ -8,6 +8,39 @@ from __future__ import annotations
 
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     (
+        "1.7.0.1",
+        "Sửa lỗi nhỏ, chuột phải ở mọi menu Start",
+        "Small fixes, and a right click in every Start menu",
+        (
+            "Menu Start kiểu Windows và Launchpad kiểu macOS: bấm chuột phải vào một app là có Đưa ra màn hình nền và "
+            "Gỡ cài đặt, giống menu Start của CaramOS.",
+            "Bản Xfce: mở menu Start bằng phím Windows rồi bấm một lần là app mở ngay. Gõ liền \"maytinh\" cũng tìm ra "
+            "Máy tính. Chữ trên màn hình nền giờ là tiếng Việt hết, như Thùng rác thay cho Trash. Chỉnh thanh tác vụ "
+            "xong, thanh không còn thỉnh thoảng biến mất tới lần đăng nhập sau.",
+            "Đổi giao diện: thử giao diện khác rồi bấm Hoàn tác thì hình nền riêng của bạn vẫn còn như trước. Vừa đổi "
+            "xong bấm phím Windows là menu Start mở được ngay. Giao diện CaramOS cổ điển giờ chọn được Tối ngay trong "
+            "CaramOS Looks. Tên biểu tượng trên hình nền sáng màu dễ đọc hơn.",
+            "Trang Có gì mới tách từng ý thành đoạn riêng cho dễ đọc.",
+            "Máy cài mới từ 1.7.0: khi bạn tắt Tự động cập nhật, máy chờ bạn bấm Cập nhật rồi mới lên phiên bản "
+            "CaramOS mới. Trên bản Cinnamon, biểu tượng của LibreOffice rõ nét ở cả chế độ sáng và tối, biểu tượng "
+            "trên thanh tác vụ không còn bị cắt khi phóng to 200%.",
+        ),
+        (
+            "The Windows-style Start and the macOS-style Launchpad: a right click on an app offers Add to the desktop "
+            "and Uninstall, as in the CaramOS menu.",
+            "Xfce edition: after the Windows key, the first click in the Start menu starts the app. A name typed "
+            "without spaces is found. In a Vietnamese session nothing on the desktop is in English any more. The "
+            "taskbar no longer goes missing now and then after you change its settings.",
+            "Changing the look: Undo brings your own wallpaper back just as it was. The Windows key opens the Start "
+            "menu right after a change. The classic CaramOS look can be set to Dark in CaramOS Looks. Icon names are "
+            "easier to read on a pale wallpaper.",
+            "What's new gives every note a paragraph of its own.",
+            "New installs from 1.7.0: with Automatic updates off, a new CaramOS version waits until you click Update. "
+            "On the Cinnamon edition, LibreOffice's icons are clear in light and dark mode, and taskbar icons are no "
+            "longer cut off at 200%.",
+        ),
+    ),
+    (
         "1.7.0",
         "Cập nhật yên tâm hơn, menu Start tiện hơn",
         "Safer updates, and a handier Start menu",

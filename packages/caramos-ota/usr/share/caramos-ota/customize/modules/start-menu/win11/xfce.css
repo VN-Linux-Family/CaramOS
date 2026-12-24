@@ -1,10 +1,12 @@
 /* The Windows 11 Start on Xfce: xfce4-caramos-plugin's caramos-launcher with launcher-5 (layout=win11,
    engine.win11_xfce) draws winstart.js's menu with its own sizes (the plugin's winstart.css, the same as style.css
-   here); the colours are the look's, as in style.css. The plugin adds "selected" where St says :selected. */
+   here); the colours are the look's, as in style.css. The plugin adds "selected" where St says :selected.
+   The shadows have half of style.css's blur: GTK 3 blurs twice as wide as CSS and St do, and the shadow ended in a
+   straight edge where the menu's window does. */
 .caramos-ws-window .caramos-ws {
   background-color: @MENUBG@;
   border-color: @MENULINE@;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, @MENUSHADOW@);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, @MENUSHADOW@);
   color: @TEXT@;
 }
 
@@ -87,5 +89,5 @@
 .caramos-ws-window .caramos-ws-flyout {
   background-color: @MENUBG@;
   border-color: @MENULINE@;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, @MENUSHADOW@);
+  box-shadow: 0 8px 12px rgba(0, 0, 0, @MENUSHADOW@);
 }

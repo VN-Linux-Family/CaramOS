@@ -1,5 +1,7 @@
 [Unit]
 Description=CaramOS OTA daily check
+# Not on the live USB: its session forgets every update at shutdown (as caramos-boot-success.timer).
+ConditionKernelCommandLine=!boot=casper
 
 # Every day, and about 15 minutes after each start (CaramOS 1.5.2.3): a computer that is never on at midnight, as in
 # an office or a school, checks on the day it is used, and a computer installed from an older ISO gets the fixes

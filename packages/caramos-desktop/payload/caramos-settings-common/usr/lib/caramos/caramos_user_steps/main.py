@@ -29,11 +29,8 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import input_method
 from .accounts import ACCOUNTS, Accounts, AccountsError, converting, read_accounts, reference_date, system_ready
 from .decide import CONVERT, RUN, STAMP, WAIT, Account, decide
-from .old_defaults import PATH as OLD_DEFAULTS, OldDefaults
-from .session import Session
 from .stamp import (
     LOCK_NAME,
     LOG_NAME,
@@ -48,6 +45,13 @@ from .stamp import (
     write_stamp,
 )
 from .steps import Step, find_steps, latest, load
+
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    # The first login of a new account waits for this run, which only writes its stamp. So session.py, input_method.py,
+    # old_defaults.py and what they load of Python (and `typing` itself) are loaded where a step, a conversion or Linux
+    # Mint's look needs them.
+    from .session import Session
 
 DESKTOPS = ("cinnamon", "xfce")
 INPUT_METHOD_FIRST = "restore-input-method"
@@ -231,6 +235,9 @@ class _Run:
                 return None
 
     def _session(self, uid: int, home: Path) -> Session:
+        from .old_defaults import PATH as OLD_DEFAULTS, OldDefaults
+        from .session import Session
+
         return Session(
             desktop=self.desktop,
             home=home,
@@ -339,6 +346,9 @@ class _Run:
         if decision.action == WAIT:
             return
         valid = accounts if isinstance(accounts, Accounts) else None
+        if decision.action == STAMP and stamp.look is None:
+            self._stamp_new_account(stamp, valid, newest)
+            return
         session = self._session(uid, home)
         if stamp.look is not None and decision.action != CONVERT:
             # An earlier login ended between the stamp of its conversion and the mark.
@@ -354,9 +364,7 @@ class _Run:
         if valid is not None:
             stamp.add_accounts(valid.id)
         if decision.action == STAMP:
-            stamp.desktops[self.desktop] = Line(newest)
-            self._save(stamp)
-            self.log(f"user-steps: stamped at {newest}")
+            self._stamp_new_account(stamp, valid, newest)
             return
         assert decision.action == RUN
         if self.desktop not in stamp.desktops:
@@ -367,12 +375,21 @@ class _Run:
                     stamp.desktops[desktop] = Line(valid.baseline.get(desktop, 0) if valid is not None else 0)
         self._run_steps(session, stamp, decision.start, steps)
 
-    def _save(self, stamp: Stamp) -> None:
+    def _stamp_new_account(self, stamp: Stamp, accounts: Accounts | None, newest: int) -> None:
+        """Without waiting for the disk, which can take seconds when others keep it busy, and the desktop waits for
+        this run: an account whose stamp a power cut took is a new account again at its next login."""
+        if accounts is not None:
+            stamp.add_accounts(accounts.id)
+        stamp.desktops[self.desktop] = Line(newest)
+        self._save(stamp, sync=False)
+        self.log(f"user-steps: stamped at {newest}")
+
+    def _save(self, stamp: Stamp, *, sync: bool = True) -> None:
         assert self.stamp_path is not None
         text = stamp.text()
         if text == self.written:
             return
-        write_stamp(self.stamp_path, stamp)
+        write_stamp(self.stamp_path, stamp, sync=sync)
         self.written = text
 
     def _run_steps(self, session: Session, stamp: Stamp, start: int, steps: list[Step]) -> None:
@@ -482,6 +499,8 @@ class _Run:
             return True
 
     def _keep_input_method(self, session: Session) -> None:
+        from . import input_method
+
         try:
             input_method.not_converted(session)
         except Exception as error:  # noqa: BLE001 - the stamp must still say what the conversion did

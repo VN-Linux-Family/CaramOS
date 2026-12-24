@@ -17,9 +17,9 @@ from pathlib import Path
 
 from . import cut, locks, sources, stopping, way_back
 from . import journal as journal_file
-from .install import LEFTOVERS, changed_files, unclean
+from .install import changed_files, unclean
 from .journal import CARAMOS_STAGE, STATE, Journal
-from .view import OWN, View, ViewError
+from .view import LEFTOVERS, OWN, View, ViewError
 
 log = logging.getLogger("caramos_convert")
 

@@ -81,6 +81,38 @@ test_classic (void)
     }
 }
 
+/* The tile that opens CaramOS Looks (in the Taskbar tile's place, as on Cinnamon): there with the engine, named after
+ * the look in use in the session's language, as CaramOS Looks' sidebar says it (no "sáng"/"tối", "light"/"dark"). */
+static void
+test_name (void)
+{
+  CcLook *look = look_from ("quick-dark.json");
+  CcLook *classic = look_from ("restore.json");
+  char *path = fixture ("quick-dark.json");
+  CcLook *gone = cc_look_new_with_paths (path, "/nonexistent");
+  g_autofree char *vi = cc_look_name (look, "vi"), *en = cc_look_name (look, "en"), *other = cc_look_name (look, "fr");
+  g_autofree char *none = cc_look_name (classic, "vi");
+
+  g_assert_true (cc_look_installed (look));
+  g_assert_true (cc_look_installed (classic));
+  g_assert_false (cc_look_installed (gone));
+  g_assert_cmpstr (vi, ==, "CaramOS");
+  g_assert_cmpstr (en, ==, "CaramOS");
+  g_assert_cmpstr (other, ==, "CaramOS"); /* Vietnamese, as CaramOS Looks falls back */
+  g_assert_null (none);
+  {
+    CcLook *win = look_from ("win11.json"); /* no preset file: its id, as Cinnamon's Control Center says it */
+    g_autofree char *id = cc_look_name (win, "vi");
+
+    g_assert_cmpstr (id, ==, "win11");
+    g_object_unref (win);
+  }
+  g_object_unref (look);
+  g_object_unref (classic);
+  g_object_unref (gone);
+  g_free (path);
+}
+
 /* Without CaramOS Looks' engine a record counts for nothing (the package was removed). */
 static void
 test_no_engine (void)
@@ -92,6 +124,22 @@ test_no_engine (void)
   g_assert_false (cc_look_dark (look));
   g_object_unref (look);
   g_free (path);
+}
+
+/* "Kính kiểu macOS": the Tahoe layout, not the quick settings. */
+static void
+test_tahoe (void)
+{
+  CcLook *look = look_from ("tahoe-dark.json");
+
+  g_assert_true (cc_look_active (look));
+  g_assert_true (cc_look_tahoe (look));
+  g_assert_false (cc_look_quick (look));
+  g_assert_cmpstr (cc_look_control_center (look), ==, "tahoe");
+  g_object_unref (look);
+  look = look_from ("quick-dark.json");
+  g_assert_false (cc_look_tahoe (look));
+  g_object_unref (look);
 }
 
 static void
@@ -129,7 +177,7 @@ test_other_modules (void)
   g_assert_false (cc_look_date_lunar (look));
   g_assert_cmpstr (cc_look_control_center (look), ==, "win11");
   g_assert_cmpstr (cc_look_accent (look), ==, "blue");
-  g_assert_cmpint (cc_look_popup_edge (look), ==, 4);
+  g_assert_cmpint (cc_look_popup_edge (look), ==, 6); /* Cinnamon opens the Windows look's calendar 7 px from the edge: 6 + the card's border */
   g_assert_cmpint (cc_look_popup_gap (look), ==, 0);
   g_object_unref (look);
 
@@ -166,6 +214,24 @@ test_variant_argv (void)
   argv = cc_look_variant_argv (look, FALSE);
   g_assert_cmpstr (argv[4], ==, "light");
   g_strfreev (argv);
+  g_object_unref (look);
+}
+
+static void
+test_strip_width_argv (void)
+{
+  CcLook *look = look_from ("quick-dark.json");
+  char **argv = cc_look_strip_width_argv (look);
+
+  g_assert_cmpuint (g_strv_length (argv), ==, 4);
+  g_assert_cmpstr (argv[0], ==, "python3");
+  g_assert_cmpstr (argv[1], ==, "-I");
+  g_assert_cmpstr (argv[2], ==, LOOKS "/session.py");
+  g_assert_cmpstr (argv[3], ==, "strip-width");
+  g_strfreev (argv);
+  g_object_unref (look);
+  look = look_from ("restore.json"); /* CaramOS's classic look: no strip of a look */
+  g_assert_null (cc_look_strip_width_argv (look));
   g_object_unref (look);
 }
 
@@ -383,6 +449,13 @@ test_date_pill (void)
   g_free (text);
   g_date_time_unref (now);
 
+  /* Past the lunar table: the date alone. */
+  now = g_date_time_new_local (2300, 1, 1, 12, 0, 0);
+  text = cc_look_date_pill_markup (now, "vi", FALSE);
+  g_assert_cmpstr (text, ==, "1/1");
+  g_free (text);
+  g_date_time_unref (now);
+
   /* No leading zeros; mùng 1 and rằm are orange. */
   for (int day = 1; day <= 31; day++)
     {
@@ -416,9 +489,12 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
   g_test_add_func ("/look/classic", test_classic);
   g_test_add_func ("/look/no-engine", test_no_engine);
+  g_test_add_func ("/look/name", test_name);
   g_test_add_func ("/look/quick", test_quick);
+  g_test_add_func ("/look/tahoe", test_tahoe);
   g_test_add_func ("/look/other-modules", test_other_modules);
   g_test_add_func ("/look/variant-argv", test_variant_argv);
+  g_test_add_func ("/look/strip-width-argv", test_strip_width_argv);
   g_test_add_func ("/look/set-dark-runs-engine", test_set_dark_runs_engine);
   g_test_add_func ("/look/follows-file", test_follows_file);
   g_test_add_func ("/look/appearance-accent", test_appearance_accent);

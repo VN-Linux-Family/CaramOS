@@ -1,0 +1,8 @@
+# What a new account starts with: the two launchers on the Desktop, the programs that open pictures, videos and web
+# pages, and no welcome screen of Linux Mint. Accounts are made from this folder.
+package-contains-file-in-etc-skel [etc/skel/Desktop/*]
+package-contains-file-in-etc-skel [etc/skel/.config/]
+package-contains-file-in-etc-skel [etc/skel/.config/mimeapps.list]
+package-contains-file-in-etc-skel [etc/skel/.linuxmint/*]
+# Files starts a launcher on the Desktop only when it is executable.
+executable-not-elf-or-script [etc/skel/Desktop/*]

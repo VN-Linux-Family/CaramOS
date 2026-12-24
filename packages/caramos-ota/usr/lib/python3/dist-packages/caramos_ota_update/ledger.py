@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import errno
 import json
 import os
 from pathlib import Path
 from typing import Any
 
 from caramos_ota.constants import STATE_DIR
-from caramos_ota.logging_utils import now_iso
+from caramos_ota.logging_utils import log, now_iso
 
 from .registry import MigrationDescriptor, MigrationRegistryError, max_version, version_le
 
+# Read when a function below is called without a path, not when it is defined: tests move it.
 MIGRATION_LEDGER_FILE = STATE_DIR / "migrations.json"
 
 
@@ -23,9 +25,10 @@ def _default_ledger() -> dict[str, Any]:
     return {"schema": 1, "applied_migrations": []}
 
 
-def load_ledger(path: Path = MIGRATION_LEDGER_FILE) -> dict[str, Any] | None:
+def load_ledger(path: Path | None = None) -> dict[str, Any] | None:
     """Load an existing ledger; return None when no ledger exists yet."""
 
+    path = path or MIGRATION_LEDGER_FILE
     if not path.exists():
         return None
     try:
@@ -47,23 +50,91 @@ def load_ledger(path: Path = MIGRATION_LEDGER_FILE) -> dict[str, Any] | None:
     return raw
 
 
-def save_ledger(ledger: dict[str, Any], path: Path = MIGRATION_LEDGER_FILE) -> None:
-    """Atomically write migration history."""
+def save_ledger(ledger: dict[str, Any], path: Path | None = None) -> None:
+    """Atomically and durably write migration history.
 
+    The temporary file is synced before it is renamed, and the folder after: on ext4 a new name renamed into place
+    without them can come back from a power cut as an empty file, which load_ledger refuses. The seed
+    (caramos_ota_update.seed) relies on it: the ledger must be on disk before /etc/caramos-release is written.
+    """
+
+    path = path or MIGRATION_LEDGER_FILE
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_suffix(path.suffix + ".tmp")
-    with temp.open("w", encoding="utf-8") as handle:
+    with os.fdopen(open_temporary(temp), "w", encoding="utf-8") as handle:
         json.dump(ledger, handle, indent=2, ensure_ascii=False)
         handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
     os.replace(temp, path)
     os.chmod(path, 0o644)
+    fsync_directory(path.parent)
+
+
+# What fsync of a folder gives on filesystems that cannot sync one (some FUSE filesystems, 9p).
+FOLDER_FSYNC_UNSUPPORTED = frozenset((errno.EINVAL, errno.ENOTSUP, errno.EOPNOTSUPP))
+
+
+def open_temporary(path: Path) -> int:
+    """Open a temporary file for writing, never through a symlink: a leftover link there is removed first, and
+    O_NOFOLLOW refuses one planted in between. Created 0644 (less the umask; the callers chmod after the rename)."""
+
+    if path.is_symlink():
+        path.unlink()
+    return os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
+
+
+def fsync_directory(path: Path) -> None:
+    """Make the renames in a folder durable.
+
+    On a filesystem that cannot fsync a folder (EINVAL, ENOTSUP, EOPNOTSUPP) the file is already written, synced and
+    renamed, so that is no failure: only a debug line in the OTA log, when one is open. Any other error raises.
+    """
+
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        os.fsync(fd)
+    except OSError as exc:
+        if exc.errno not in FOLDER_FSYNC_UNSUPPORTED:
+            raise
+        log("DEBUG", f"cannot fsync folder {path} ({exc.strerror}); its files are written and renamed")
+    finally:
+        os.close(fd)
+
+
+def replace_file(path: Path, data: bytes, suffix: str, mtime: float | None = None) -> None:
+    """Replace `path` atomically and durably: a temporary file in the same folder (`.<name><suffix>`, opened by
+    open_temporary), mode 0644 and synced, renamed over `path` (a symlink there is replaced, never followed), then the
+    folder synced. On any failure the temporary file is removed and the old file stays. The folder must exist. mtime:
+    the time that the file gets, in seconds; without it, now.
+
+    The seed's /etc/caramos-release and the identity writer's files (caramos_ota_update.seed, .identity) use it."""
+
+    temp = path.with_name(f".{path.name}{suffix}")
+    fd = open_temporary(temp)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fchmod(handle.fileno(), 0o644)
+            if mtime is not None:
+                os.utime(handle.fileno(), (mtime, mtime))
+            os.fsync(handle.fileno())
+        os.replace(temp, path)
+        fsync_directory(path.parent)
+    except BaseException:
+        try:
+            os.unlink(temp)
+        except FileNotFoundError:
+            pass
+        raise
 
 
 def bootstrap_ledger(
     installed_version: str,
     descriptors: list[MigrationDescriptor],
     *,
-    path: Path = MIGRATION_LEDGER_FILE,
+    path: Path | None = None,
     persist: bool = True,
 ) -> dict[str, Any]:
     """Create initial history from legacy version metadata only."""
@@ -120,16 +191,18 @@ def mark_applied(
     ledger: dict[str, Any],
     descriptor: MigrationDescriptor,
     *,
-    path: Path = MIGRATION_LEDGER_FILE,
+    source: str | None = None,
+    path: Path | None = None,
 ) -> None:
-    """Record one migration only after successful execution."""
+    """Record one migration, only after it ran, or when this computer does not need it. source: what the record names
+    instead of the migration's manifest (seed.SEED_SOURCE, when a package has the change)."""
 
     if descriptor.migration_id in applied_ids(ledger):
         return
     record = {
         "id": descriptor.migration_id,
         "applied_at": now_iso(),
-        "source": descriptor.source,
+        "source": descriptor.source if source is None else source,
     }
     if descriptor.release is not None:
         record["release"] = descriptor.release

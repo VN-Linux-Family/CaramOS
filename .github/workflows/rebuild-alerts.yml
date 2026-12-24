@@ -1,0 +1,75 @@
+# Every day: has Ubuntu noble or Mint a version of a package CaramOS rebuilds (opensc, xfdesktop4, Veyon) that apt would
+# take instead of CaramOS's build (tools/qa/rebuild_alerts.py, design 4.1.2)? Mint's upstream component (pinned at 700)
+# wins at any version; elsewhere a version above the build's base wins. One opens an issue, or adds a comment to the
+# open one when the report is new. Nothing is rebuilt by itself. GitHub runs a schedule only from the default branch,
+# so until 1.7.0 a copy of this file lives on main and checks out caramos-1.7-packages; fcitx5 has its own weekly run.
+name: rebuild alerts
+
+on:
+  schedule:
+    - cron: "37 1 * * *"   # every day, 08:37 in Vietnam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    # A run takes seconds (a few Launchpad queries, one Mint index); a hung mirror must not hold the job for 6 hours.
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Exit 0: nothing would replace a rebuild, 1: alerts, 2: Launchpad or Mint could not be read (the run fails).
+      # python3 -I: standard library only; the downloads are parsed in memory and nothing from them runs.
+      - name: Ubuntu's and Mint's versions of the rebuilt packages
+        id: check
+        run: |
+          set +e
+          python3 -I tools/qa/rebuild_alerts.py > report.txt 2>&1
+          status=$?
+          cat report.txt
+          echo "status=${status}" >> "${GITHUB_OUTPUT}"
+          [ "${status}" -le 1 ]
+
+      - name: Open or update the issue
+        if: steps.check.outputs.status == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A gh that fails must stop this step. Else no answer would read as "no open issue", and a second one is made.
+          set -o pipefail
+          title="Gói dựng lại có bản mới hơn từ Ubuntu hay Mint"
+          # The same report as yesterday (nothing done yet) adds nothing to the issue.
+          marker="<!-- rebuild-alerts $(sha256sum report.txt | cut -c1-16) -->"
+          {
+            echo "Ubuntu hay Mint đã có bản của một gói CaramOS dựng lại mà apt sẽ chọn thay cho bản của mình (\`tools/qa/rebuild_alerts.py\`):"
+            echo
+            echo '```'
+            cat report.txt
+            echo '```'
+            echo
+            echo "Mỗi dòng là một bản sẽ đè bản vá của CaramOS trên máy. Dòng \"pinned at 700\" là bản trong \`upstream\` của Mint: bản đó thắng dù số bản thấp hơn."
+            echo "Dòng \"proposed, machines never use it\" chỉ để biết trước, máy không lấy từ đó."
+            echo "Dựng lại gói trên bản mới đó (hoặc bỏ gói), theo README của gói trong \`packages/\`, đưa lên PPA, rồi đóng issue này."
+            echo "Cách đọc và cách chạy lại: mục \"rebuild-alerts\" trong \`tools/qa/README.md\`."
+            echo
+            echo "${marker}"
+          } > body.md
+          number="$(gh issue list --state open --search "\"${title}\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"${title}\") | .number][0] // empty")"
+          if [ -z "${number}" ]; then
+            gh issue create --title "${title}" --body-file body.md
+            exit 0
+          fi
+          # Read whole before the search: grep -q stops at the first match, and gh would fail on the closed pipe.
+          reported="$(gh issue view "${number}" --json body,comments --jq '.body, .comments[].body')"
+          if grep -qF "${marker}" <<< "${reported}"; then
+            echo "Issue #${number} already has this report"
+          else
+            gh issue comment "${number}" --body-file body.md
+          fi

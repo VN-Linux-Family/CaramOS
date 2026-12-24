@@ -1,0 +1,97 @@
+#!/usr/bin/python3 -IB
+"""What the maintainer scripts of CaramOS's packages ask of caramos-ota (design 4.1.2).
+
+  caramos-package-helper seed [--root DIR] [--by PACKAGE]
+      Seed the migration ledger of a system built from packages, then write /etc/caramos-release
+      (caramos_ota_update.seed). caramos-settings-common's postinst runs it.
+
+  caramos-package-helper identity [--root DIR]
+      Write CaramOS's identity files at this caramos-ota's release: through /etc/os-release on a 1.x machine, into
+      /etc/caramos/identity once caramos-branding diverts them (caramos_ota_update.identity, design 4.1.1).
+      caramos-branding's postinst runs it.
+
+DIR must be an absolute folder (an empty --root is an error, never /); without --root it is $DPKG_ROOT, or /. The
+helper writes nothing but those files under DIR: no log (its output goes to the terminal of the dpkg run, and to
+/var/log/apt/term.log under apt), no apt. Nothing it does leads out of DIR, and it refuses before writing anything:
+- seed refuses the ledger or /etc/caramos-release when it is a symlink, or when a symlink leads its folder out of DIR;
+- identity follows a symlink only inside DIR, as on a 1.x machine where /etc/os-release is base-files' link into
+  /usr/lib (in the direct mode), and refuses one that leads a file or its folder out of DIR, and, in the diverted mode,
+  any symlink among the folders of /etc/caramos/identity. A symlink at /etc/caramos-release or at an identity file is
+  replaced by the new file, never followed.
+-I: no user site, PYTHONPATH or current folder on sys.path; -B: no __pycache__, so a fake root or a purge finds nothing
+extra. It imports the caramos-ota next to it (../python3/dist-packages), so inside a fake root it runs the copy under
+that root.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "python3/dist-packages"))
+
+DEFAULT_BY = "caramos-settings-common"
+
+
+def seed(root: Path, by: str) -> int:
+    from caramos_ota.logging_utils import now_iso
+    from caramos_ota.release_metadata import PRODUCT_VERSION
+    from caramos_ota_update.registry import discover_migrations
+    from caramos_ota_update.seed import LEDGER_EXISTS, RESUMED, SEEDED, seed_ledger
+
+    descriptors = discover_migrations()
+    result = seed_ledger(root=root, product_version=PRODUCT_VERSION, descriptors=descriptors, by=by, now=now_iso())
+    if result == SEEDED:
+        count = sum(1 for item in descriptors if not item.legacy)
+        print(f"seed: seeded {count} migrations at {PRODUCT_VERSION}")
+    elif result == RESUMED:
+        print("seed: resumed, release file written")
+    elif result == LEDGER_EXISTS:
+        print("seed: ledger exists, nothing to do")
+    else:
+        print("seed: /etc/caramos-release exists without a ledger, nothing to do")
+    return 0
+
+
+def identity(root: Path) -> int:
+    from caramos_ota.release_metadata import PRODUCT_VERSION
+    from caramos_ota_update.identity import identity_mode, write_identity
+
+    mode = identity_mode(root)
+    changed = write_identity(PRODUCT_VERSION, root=root, mode=mode)
+    print(f"identity: {mode}, {len(changed)} files written")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="caramos-package-helper")
+    commands = parser.add_subparsers(dest="command", required=True)
+    seed_parser = commands.add_parser("seed", help="seed the migration ledger of a system built from packages")
+    seed_parser.add_argument("--root", help="the system's root (default: $DPKG_ROOT, or /)")
+    seed_parser.add_argument("--by", default=DEFAULT_BY, help=f"the package that seeds (default: {DEFAULT_BY})")
+    identity_parser = commands.add_parser("identity", help="write CaramOS's identity files (os-release and the rest)")
+    identity_parser.add_argument("--root", help="the system's root (default: $DPKG_ROOT, or /)")
+    args = parser.parse_args(argv)
+
+    if args.root is not None:
+        # Given but empty (a postinst typo, an unset variable): an error, never a fall back to the host's /.
+        if not args.root or not os.path.isabs(args.root):
+            print(f"caramos-package-helper: {args.command}: --root must be an absolute folder, not {args.root!r}",
+                  file=sys.stderr)
+            return 1
+        root = Path(args.root)
+    else:
+        root = Path(os.environ.get("DPKG_ROOT") or "/")
+    try:
+        if args.command == "identity":
+            return identity(root)
+        return seed(root, args.by)
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"caramos-package-helper: {args.command}: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

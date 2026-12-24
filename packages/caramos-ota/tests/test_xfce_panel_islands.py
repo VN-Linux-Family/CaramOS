@@ -1,7 +1,7 @@
 """CaramOS Xfce: the taskbar is the three islands of CaramOS Cinnamon, one Xfce panel each.
 
-The look lives in CSS that the themes import (usr/share/caramos-ota/xfce), and it depends on the panel layout in the
-ISO (config/includes.chroot.xfce): the three panels are clear and 48 px high, every island is drawn by the plugins in
+The look lives in CSS that the themes import (usr/share/caramos-ota/xfce), and it depends on the panel layout that new
+machines get from caramos-settings-xfce: the three panels are clear and 48 px high, every island is drawn by the plugins in
 it, and the CSS names those plugins by their ids. In the right island, the CaramOS Control Center (the
 xfce4-caramos-plugin package, a socket for caramos-ota's Control Center) shows the clock, the network, the sound and
 the battery, as on Cinnamon: no clock, sound or battery plugin, and nm-applet keeps running without its icon. The
@@ -15,6 +15,8 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
 XFCE_SHARE = ROOT / "usr/share/caramos-ota/xfce"
@@ -24,13 +26,11 @@ HELP = XFCE_SHARE / "caramos-help-panel.desktop"
 CONTROL_CENTER = XFCE_SHARE / "caramos-control-center"
 CLOCK = XFCE_SHARE / "control-center/caramos_xfce_cc/clock.py"
 DARK_THEME = ROOT / "usr/share/themes/Cinnamon-Delight-Dark/gtk-3.0/gtk.css"
-XFCE = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4"
+XFCE = REPO / "packages/caramos-desktop/payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4"
 PANEL_XML = XFCE / "xfconf/xfce-perchannel-xml/xfce4-panel.xml"
 DOCKLIKE_RC = XFCE / "panel/docklike.rc"
-HOOK = REPO / "config/hooks/live/0170-cinnamon-task17-spices.hook.chroot"
-BOOTSTRAP = REPO / "scripts/ota_bootstrap.sh"
 PLUGIN = REPO / "packages/xfce4-caramos-plugin"
-NM_APPLET = REPO / "config/includes.chroot.xfce/etc/dconf/db/local.d/03-caramos-xfce-nm-applet"
+NM_APPLET = iso_1x.XFCE / "etc/dconf/db/local.d/03-caramos-xfce-nm-applet"
 
 
 def rules(css: str) -> str:
@@ -55,6 +55,19 @@ class CssTests(unittest.TestCase):
         names = lambda css: re.findall(r"^@define-color (\w+) ", css, re.M)
         self.assertEqual(names(light), names(dark))
         self.assertNotEqual(re.findall(r"^@define-color .*$", light, re.M), re.findall(r"^@define-color .*$", dark, re.M))
+
+    def test_the_feedback_plugin_ends_the_island_as_the_launcher_did(self) -> None:
+        # CaramOS Looks puts xfce4-caramos-plugin's Feedback & Help (caramos-feedback) at the launcher's id; on the
+        # CaramOS cổ điển look Looks writes no CSS of its own, so these files draw it: the island's round right end,
+        # the icon in the islands' text colour, a round patch round it when pointed at or open (owner 21/12).
+        for css in (LIGHT.read_text(encoding="utf-8"), DARK.read_text(encoding="utf-8")):
+            button = re.search(r"^#caramos-feedback-6 button \{(.*?)\}", css, re.M | re.S)
+            self.assertIsNotNone(button)
+            self.assertIn("border-radius: 0 20px 20px 0;", button.group(1))
+            self.assertIn("background-color: @caramos_island;", button.group(1))
+            self.assertIn("color: @caramos_island_fg;", button.group(1))
+            self.assertRegex(css, r"#caramos-feedback-6 button:hover image,\s*#caramos-feedback-6 button:checked image "
+                                  r"\{\s*background-color: @caramos_tray_hover;")
 
     def test_the_dark_theme_imports_the_dark_islands(self) -> None:
         theme = DARK_THEME.read_text(encoding="utf-8")
@@ -84,7 +97,7 @@ class HelpButtonTests(unittest.TestCase):
             self.assertEqual(app[key], entry[key], key)
 
 
-@unittest.skipUnless((REPO / "config").is_dir(), "the source package has no config/")
+@unittest.skipUnless(XFCE.is_dir(), "caramos-ota's source package alone has no caramos-desktop")
 class PanelLayoutTests(unittest.TestCase):
     def setUp(self) -> None:
         root = ET.parse(PANEL_XML).getroot()
@@ -172,18 +185,9 @@ class PanelLayoutTests(unittest.TestCase):
         shadow = xfwm4.find("property[@name='general']/property[@name='show_dock_shadow']")
         self.assertEqual("false", shadow.get("value"))
 
-    def test_the_light_theme_imports_the_islands_on_xfce(self) -> None:
-        hook = HOOK.read_text(encoding="utf-8")
-        self.assertIn('@import url("file:///usr/share/caramos-ota/xfce/panel-islands.css");', hook)
-
-    def test_the_iso_installs_the_control_center_plugin(self) -> None:
-        bootstrap = BOOTSTRAP.read_text(encoding="utf-8")
-        self.assertIn("xfce4-docklike-plugin:xfce4-docklike-plugin:amd64 xfce4-caramos-plugin:xfce4-caramos-plugin:amd64",
-                      bootstrap)
-        self.assertIn("/usr/share/xfce4/panel/plugins/caramos-control-center.desktop", bootstrap)
-        self.assertFalse((REPO / "packages/xfce4-pulseaudio-plugin").exists(), "the sound button is the Control Center")
-
+    @unittest.skipUnless(PLUGIN.is_dir(), "caramos-ota's source package alone has no xfce4-caramos-plugin")
     def test_the_plugin_is_the_control_center_in_the_panel(self) -> None:
+        self.assertFalse((REPO / "packages/xfce4-pulseaudio-plugin").exists(), "the sound button is the Control Center")
         entry = desktop_entry(PLUGIN / "src/caramos-control-center.desktop")
         control_center_id = self.panel(3)["ids"][1]
         self.assertEqual(self.plugin(control_center_id), entry["X-XFCE-Module"])
@@ -205,3 +209,57 @@ class PanelLayoutTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LikeCinnamonTests(unittest.TestCase):
+    """The right island as CaramOS Cinnamon's (owner 21/12: Xfce must look like Cinnamon). Cinnamon's comes from the
+    three-docks migration (light) and tools/delight-dark-dock.css (dark), over Cinnamon-Delight's applet text
+    (#534650; rgba(255, 255, 255, 0.87) in the dark theme): every applet is a pill as high as the island when pointed
+    at, 4 px either side of its content, the status icons in boxes 1 px wider than the icon."""
+
+    MIGRATION = ROOT / ("usr/lib/python3/dist-packages/caramos_ota_update/migrations/"
+                        "20260803120000_apply_three_dock_taskbar/migration.py")
+    DARK_DOCK = ROOT / "tools/delight-dark-dock.css"
+
+    @staticmethod
+    def colour(css: str, name: str) -> str:
+        return re.search(rf"^@define-color {name} (.*);$", css, re.M).group(1)
+
+    @staticmethod
+    def right(css: str) -> tuple[str, str]:
+        island = re.search(r"\.panelRight \{[^}]*background-color: ([^;]*);", css).group(1)
+        hover = re.search(r"\.panelRight > \.applet-box:hover,[^{]*\{[^}]*background-color: ([^;]*);", css).group(1)
+        return island, hover
+
+    def test_the_colours_of_cinnamon(self) -> None:
+        light, dark = LIGHT.read_text(encoding="utf-8"), DARK.read_text(encoding="utf-8")
+        for css, cinnamon, fg in ((light, self.MIGRATION.read_text(encoding="utf-8"), "#534650"),
+                                  (dark, self.DARK_DOCK.read_text(encoding="utf-8"), "rgba(255, 255, 255, 0.87)")):
+            island, hover = self.right(cinnamon)
+            self.assertEqual(island, self.colour(css, "caramos_island"))
+            self.assertEqual(hover, self.colour(css, "caramos_tray_hover"))
+            self.assertEqual(fg, self.colour(css, "caramos_island_fg"))
+
+    def test_every_applet_of_the_tray_is_lit_as_on_cinnamon(self) -> None:
+        css = LIGHT.read_text(encoding="utf-8")
+        for selector in ("#systray-3 button:checked {", "#launcher-6 button:active image {",
+                         "#caramos-cc-indicator:checked > box {"):
+            block = css[css.index(selector):]
+            self.assertIn("background-color: @caramos_tray_hover;", block[:block.index("}")], selector)
+
+    def test_the_patches_of_cinnamon(self) -> None:
+        css = LIGHT.read_text(encoding="utf-8")
+        block = lambda selector: css[css.index(selector + " {"):][:css[css.index(selector + " {"):].index("}")]
+        # Cinnamon's tray starts 4 px into the island (.panelRight padding), its cells as high as the island.
+        self.assertIn("padding-left: 4px;", block("#systray-3 > box > :first-child"))
+        self.assertIn("margin: 4px 0;", block("#systray-3 button"))
+        # The clock: 4 px either side of the text, the pill 40 px high (11 + 18 + 11), nothing more on the button.
+        self.assertIn("padding: 0;", block("#clock-button"))
+        self.assertIn("padding: 11px 4px;", block("#clock-button label"))
+        # The Control Center: 4 + (1 + 16 + 1) + 8 + (1 + 16 + 1) + 4 = 52 px, Cinnamon's applet.
+        self.assertIn("padding: 0;", block("#caramos-cc-indicator"))
+        self.assertIn("padding: 12px 4px;", block("#caramos-cc-indicator > box"))
+        self.assertIn("margin: 0 1px;", block("#caramos-cc-indicator image"))
+        # Feedback & Help: 4 + (1 + 16 + 1) + 4 = 26 px wide, 12 + 16 + 12 = 40 px high; the rest of the square
+        # launcher (1 + 26 + 21 = 48) stays the island's round end.
+        self.assertIn("padding: 12px 5px;", block("#launcher-6 button image"))

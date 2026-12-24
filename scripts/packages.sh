@@ -1,0 +1,184 @@
+#!/bin/bash
+# CaramOS trong ảnh ISO là các gói .deb: dựng gói, cho apt trong ảnh thấy chúng, gỡ ứng dụng của Mint mà CaramOS không
+# dùng, cài gói, rồi dọn những gì chỉ lúc dựng mới cần (docs/caramos-1.7-packages/design.md, mục 4.7).
+#
+# step_customize (customize.sh) gọi các hàm ở đây. Mọi hàm đều tự kiểm tra lỗi từng lệnh: `set -e` không có tác dụng khi
+# hàm được gọi trong if hay trước ||.
+
+# Những gì chỉ lúc dựng mới có trong ảnh. iso_image.py check-root báo lỗi khi còn sót.
+BUILD_REPO=/tmp/caramos-local
+BUILD_SOURCE=/etc/apt/sources.list.d/zz-caramos-local.list
+BUILD_PIN=/etc/apt/preferences.d/zz-caramos-local.pref
+BUILD_RETRIES=/etc/apt/apt.conf.d/99caramos-build-retries
+
+# Ứng dụng có sẵn trên ISO Mint mà CaramOS không có; App Center cài lại được khi người dùng cần.
+MINT_APPS=('libreoffice*' thunderbird hexchat drawing hypnotix rhythmbox)
+
+# Các gói Mint đã có sẵn mà bản trong ISO Mint cũ hơn kho của Ubuntu. Không gói nào của CaramOS đòi bản mới, nên không ghi
+# tên ra đây thì ISO mang chứng chỉ gốc của năm 2024 và curl thiếu bản vá bảo mật, tới khi người dùng cập nhật hệ thống lần
+# đầu. Thiếu tên nào thì `iso_image.py changes` báo, vì gói đó có phiên bản thấp hơn ISO trước.
+NEWER_THAN_MINT=(ca-certificates curl wget xz-utils liblzma5 file unzip fontconfig power-profiles-daemon)
+
+# chroot_apt <apt-get|apt-mark|dpkg> <tham số…>: đường duy nhất để đổi gói trong ảnh.
+#
+# Không ai ngồi trả lời: câu hỏi của debconf nhận giá trị mặc định, còn câu hỏi của dpkg về một tệp cấu hình gặp stdin đã hết
+# nên dpkg dừng. Đừng thêm --force-conf*: lúc dựng ISO, câu hỏi đó luôn là lỗi của một gói hay của overlay.
+# HOME là của root trong ảnh: `sudo -E` giữ HOME của người dựng, và đường dẫn đó đã từng nằm lại trong ảnh.
+chroot_apt() {
+    local tool="$1"
+    shift
+    [ "$tool" != apt-get ] || set -- -o DPkg::Lock::Timeout="${APT_LOCK_TIMEOUT:-600}" "$@"
+    chroot "$WORK_DIR/squashfs" /usr/bin/env HOME=/root DEBIAN_FRONTEND=noninteractive "$tool" "$@" </dev/null
+}
+
+# Tên các gói đang được cài trong ảnh, mỗi dòng một tên.
+installed_packages() {
+    dpkg-query --admindir="$WORK_DIR/squashfs/var/lib/dpkg" -W -f '${db:Status-Status} ${Package}\n' |
+        sed -n 's/^installed //p'
+}
+
+# Kho vừa dựng, kho PPA của CaramOS và kho Lotus vào ảnh trước khi có gói nào của CaramOS. Bốn tệp của hai kho sau lấy từ
+# mã nguồn của chính các gói sẽ sở hữu chúng: nội dung giống hệt thì dpkg nhận luôn mà không hỏi.
+add_apt_sources() {
+    local root="$WORK_DIR/squashfs" repo_tool="$SCRIPT_DIR/tools/build/local_repo.py"
+    local ota="$SCRIPT_DIR/packages/caramos-ota" common="$SCRIPT_DIR/packages/caramos-desktop/payload/caramos-settings-common"
+    local file=etc/apt/sources.list.d/caramos-ppa.sources key=usr/share/keyrings/caramos-archive-keyring.gpg
+    local lotus=etc/apt/sources.list.d/fcitx5-lotus.list lotus_key=etc/apt/keyrings/fcitx5-lotus.gpg
+
+    rm -rf "${root:?}$BUILD_REPO" && mkdir -p "$root$BUILD_REPO" "$root/etc/apt/preferences.d" &&
+        cp "$WORK_DIR/debs"/* "$root$BUILD_REPO/" && chmod -R a+rX "$root$BUILD_REPO" &&
+        install -D -m 644 "$ota/$file" "$root/$file" && install -D -m 644 "$ota/$key" "$root/$key" &&
+        install -D -m 644 "$common/$lotus" "$root/$lotus" && install -D -m 644 "$common/$lotus_key" "$root/$lotus_key" &&
+        python3 -I -B "$repo_tool" sources "$BUILD_REPO" > "$root$BUILD_SOURCE" &&
+        python3 -I -B "$repo_tool" pin > "$root$BUILD_PIN" && chmod 644 "$root$BUILD_SOURCE" "$root$BUILD_PIN" ||
+        error "Không đặt được các kho apt vào ảnh"
+    chroot_apt apt-get update --error-on=any ||
+        error "apt trong ảnh không đọc được một kho gói, xem lỗi ở trên. Kiểm tra mạng rồi chạy lại."
+}
+
+remove_build_sources() {
+    local root="$WORK_DIR/squashfs"
+    rm -rf "${root:?}$BUILD_REPO" "$root$BUILD_SOURCE" "$root$BUILD_PIN" "$root$BUILD_RETRIES" \
+        "$root"/var/lib/apt/lists/*caramos-local* || error "Không dọn được kho gói tạm trong ảnh"
+}
+
+remove_mint_apps() {
+    local installed name pattern
+    local -a names=()
+    installed="$(installed_packages)" && [ -n "$installed" ] || error "Không đọc được danh sách gói của ảnh"
+    while read -r name; do
+        for pattern in "${MINT_APPS[@]}"; do
+            # shellcheck disable=SC2053 # $pattern là mẫu, không phải chuỗi
+            [[ "$name" != $pattern ]] || names+=("$name")
+        done
+    done <<<"$installed"
+    if [ "${#names[@]}" -gt 0 ]; then
+        info "  → Gỡ ${#names[@]} gói của Mint mà CaramOS không dùng..."
+        chroot_apt apt-get purge -y "${names[@]}" || error "Không gỡ được ứng dụng của Mint"
+    fi
+    chroot_apt apt-get autoremove -y || error "apt-get autoremove lỗi"
+}
+
+# Gói của kho vừa dựng luôn được cài lại, kể cả khi ảnh đã có đúng phiên bản đó: bản thử giữ nguyên số ~test0 dù nội dung
+# gói đã đổi, và người vừa sửa gói rồi chạy make quick phải thấy nội dung mới.
+install_local() {
+    chroot_apt apt-get install -y --no-install-recommends --reinstall --allow-downgrades "$@"
+}
+
+# Những gói của kho vừa dựng không có tên trong lệnh cài đầu tiên: plugin thanh tác vụ và các gói dựng sẵn khác của bản Xfce.
+other_local_packages() {
+    local deb name
+    for deb in "$WORK_DIR/debs"/*.deb; do
+        name="$(dpkg-deb -f "$deb" Package)" || return
+        case "$name" in
+            caramos-desktop-*|caramos-settings-*|caramos-branding|caramos-artwork|caramos-ota|caramos-app-center) ;;
+            *) printf '%s\n' "$name" ;;
+        esac
+    done
+}
+
+# apt chỉ cài gói bắt buộc; gói mà các gói của CaramOS khuyên dùng thì cài theo tên. Một gói vừa cài có thể khuyên dùng thêm
+# gói khác, nên hỏi lại tới khi không còn tên nào.
+install_recommended() {
+    local names round
+    for round in 1 2 3 4; do
+        names="$(python3 -I -B "$SCRIPT_DIR/tools/build/iso_image.py" recommended "$WORK_DIR/squashfs")" ||
+            error "Không đọc được các gói mà CaramOS khuyên dùng (tools/build/iso_image.py)"
+        [ -n "$names" ] || return 0
+        [ "$round" -lt 4 ] || break
+        info "  → Cài các gói CaramOS khuyên dùng: ${names//$'\n'/ }"
+        # shellcheck disable=SC2086 # mỗi dòng một tên gói
+        chroot_apt apt-get install -y --no-install-recommends $names ||
+            error "Không cài được các gói CaramOS khuyên dùng: ${names//$'\n'/ }"
+    done
+    error "Cài ba lần mà ảnh vẫn thiếu các gói CaramOS khuyên dùng: ${names//$'\n'/ }"
+}
+
+step_install_packages() {
+    local edition="$MINT_EDITION" others before manual
+    local -a ours=("caramos-desktop-$edition" "caramos-settings-$edition" caramos-settings-common caramos-branding
+        caramos-artwork caramos-ota caramos-app-center)
+
+    info "  → Dựng các gói của CaramOS..."
+    rm -rf "$WORK_DIR/debs" || error "Không xóa được $WORK_DIR/debs"
+    build_local_debs "$edition" "$WORK_DIR/debs" || error "Chưa dựng được các gói của CaramOS, xem lỗi ở trên."
+
+    add_apt_sources
+    before="$(installed_packages)" || error "Không đọc được danh sách gói của ảnh"
+    remove_mint_apps
+
+    info "  → Cài CaramOS..."
+    install_local "${ours[@]}" || error "Không cài được các gói của CaramOS, xem lỗi của apt ở trên."
+    chroot_apt apt-get install -y --no-install-recommends --only-upgrade "${NEWER_THAN_MINT[@]}" ||
+        error "Không nâng cấp được các gói cũ của ISO Mint"
+    if [ "$edition" = xfce ]; then
+        # Hai gói này có sẵn trong ISO Mint, bản của Ubuntu: apt không tự đổi sang bản có "New ▸ Folder" của PPA CaramOS.
+        others="$(other_local_packages)" || error "Không đọc được các gói trong $WORK_DIR/debs"
+        others="$(printf '%s\n' xfdesktop4 xfdesktop4-data "$others" | sed '/^$/d' | sort -u)"
+        # shellcheck disable=SC2086 # mỗi dòng một tên gói
+        install_local $others || error "Không cài được các gói của bản Xfce: ${others//$'\n'/ }"
+    fi
+    install_recommended
+
+    # Gói cài theo tên thì apt không tự gỡ. Gỡ Lotus thì Fcitx không mất theo (H-1273). Gỡ một ứng dụng của Mint thì apt gỡ
+    # luôn mint-meta-<bản> và metapackage của CaramOS: những gì metapackage này cần, như bộ gõ, phải còn sau `apt autoremove`.
+    manual="$(python3 -I -B "$SCRIPT_DIR/tools/build/iso_image.py" manual "$WORK_DIR/squashfs" --edition "$edition")" ||
+        error "Không đọc được các gói mà caramos-desktop-$edition cần"
+    # shellcheck disable=SC2086 # mỗi dòng một tên gói
+    chroot_apt apt-mark manual "${ours[@]}" $manual && chroot_apt apt-mark auto caramos-artwork ||
+        error "apt-mark lỗi"
+
+    # Work tree đã có CaramOS từ lần dựng trước: gói mà bản cũ cần còn bản mới không cần thì gỡ, vì work tree mới không có nó.
+    if [[ $'\n'"$before"$'\n' == *$'\ncaramos-ota\n'* ]]; then
+        chroot_apt apt-get autoremove -y || error "apt-get autoremove lỗi"
+    fi
+    ok "Đã cài các gói của CaramOS."
+}
+
+# Những gì gói để lại cho lúc máy khởi động, vì trong chroot không có D-Bus: ảnh phải có sẵn. Schema và font thì trigger của
+# dpkg đã lo.
+step_image_finish() {
+    local root="$WORK_DIR/squashfs"
+    info "  → Hoàn tất ảnh..."
+    chroot "$root" dconf compile /etc/dconf/db/local /etc/dconf/db/local.d &&
+        rm -f "$root/var/lib/caramos-ota/dconf-update-pending" ||
+        error "Không dựng được cơ sở dữ liệu dconf của ảnh"
+    # hicolor nhận thêm icon của trình cài đặt từ overlay, không qua dpkg.
+    chroot "$root" gtk-update-icon-cache -f /usr/share/icons/hicolor || error "Không dựng được icon cache của hicolor"
+}
+
+# Phiên bản CaramOS mà gói caramos-ota của repo này mang theo.
+packaged_product_version() {
+    sed -n 's/^PRODUCT_VERSION = "\([^"]*\)"$/\1/p' \
+        "$SCRIPT_DIR/packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_metadata.py"
+}
+
+# Một dòng `FAIL <mục>: <điều sai>` cho mỗi lỗi của ảnh.
+check_image() {
+    local version
+    version="$(packaged_product_version)" && [ -n "$version" ] ||
+        error "Không đọc được PRODUCT_VERSION trong release_metadata.py của caramos-ota"
+    python3 -I -B "$SCRIPT_DIR/tools/build/iso_image.py" check-root "$WORK_DIR/squashfs" --edition "$MINT_EDITION" \
+        --version "$version" --manifest-remove "$WORK_DIR/custom/casper/filesystem.manifest-remove" ||
+        error "Ảnh chưa đúng là CaramOS $version, xem các dòng FAIL ở trên. Sửa đúng chỗ các dòng đó nêu rồi chạy lại make quick. Nếu lỗi do lần chạy trước để lại trong $WORK_DIR, chạy make clean-work trước."
+}

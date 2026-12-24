@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import tempfile
+import threading
 import unittest
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
@@ -19,12 +20,13 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext, MigrationContextError
 
+import iso_1x
+
 ROOT = Path(__file__).parents[1]
-REPO = ROOT.parents[1]
 MIGRATION_DIR = ROOT / "usr/lib/python3/dist-packages/caramos_ota_update/migrations/20261120100000_clipboard_history"
-ISO_DCONF = REPO / "config/includes.chroot/etc/dconf/db/local.d/03-caramos-clipboard-key"
-ISO_OVERRIDE = REPO / "config/includes.chroot/usr/share/glib-2.0/schemas/99_caramos.gschema.override"
-ISO_XFCE_SHORTCUTS = (REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml"
+ISO_DCONF = iso_1x.COMMON / "etc/dconf/db/local.d/03-caramos-clipboard-key"
+ISO_OVERRIDE = iso_1x.COMMON / "usr/share/glib-2.0/schemas/99_caramos.gschema.override"
+ISO_XFCE_SHORTCUTS = (iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml"
                       / "xfce4-keyboard-shortcuts.xml")
 CLIPBOARD = ROOT / "usr/bin/caramos-clipboard"
 SUPER_KEY = ROOT / "usr/share/caramos-ota/xfce/caramos-super-key"
@@ -107,7 +109,6 @@ def give_cinnamon_key(settings: FakeSettings) -> list[str]:
 
 
 class CinnamonDefaultsTests(unittest.TestCase):
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_new_installs_get_the_migrations_defaults(self) -> None:
         self.assertEqual(migration.dconf_defaults(), ISO_DCONF.read_text(encoding="utf-8"))
         parser = configparser.ConfigParser(interpolation=None)
@@ -116,7 +117,6 @@ class CinnamonDefaultsTests(unittest.TestCase):
                           {"name": "'CopyQ'", "command": "'caramos-clipboard'", "binding": "['<Super>v']"}},
                          {section: dict(parser[section]) for section in parser.sections()})
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_the_iso_lists_custom2(self) -> None:
         self.assertIn(f"\n{migration.LIST_AFTER}\n", ISO_OVERRIDE.read_text(encoding="utf-8"))
 
@@ -255,7 +255,6 @@ class XfceDefaultsTests(unittest.TestCase):
     def test_once(self) -> None:
         self.assertEqual("", migration.xfce_defaults_updated(migration.xfce_defaults_updated(XFCE_1_4_0)))
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_the_iso_has_them(self) -> None:
         iso = ISO_XFCE_SHORTCUTS.read_text(encoding="utf-8")
         self.assertEqual("", migration.xfce_defaults_updated(iso))
@@ -389,14 +388,10 @@ class PackagesAndRunTests(unittest.TestCase):
             self.assertTrue(manifest[key].strip(), key)
         self.assertEqual(len(manifest["release_notes_vi"]), len(manifest["release_notes_en"]))
 
-    @unittest.skipUnless((REPO / "config").is_dir(), "ISO tree is not in the source package")
     def test_iso_package_lists(self) -> None:
-        def packages(name: str) -> list[str]:
-            lines = (REPO / "config" / name).read_text(encoding="utf-8").splitlines()
-            return [line.strip() for line in lines if line.strip() and not line.startswith("#")]
-
-        self.assertIn("copyq", packages("packages.txt"), "both editions: packages-xfce.txt adds to packages.txt")
-        self.assertIn("xcape", packages("packages-xfce.txt"))
+        self.assertIn("copyq", iso_1x.packages("cinnamon"))
+        self.assertIn("copyq", iso_1x.packages("xfce"))
+        self.assertIn("xcape", iso_1x.packages("xfce"))
 
 
 def load_clipboard() -> object:
@@ -435,7 +430,7 @@ class ClipboardCommandTests(unittest.TestCase):
             notes.append(list(args))
             return mock.Mock()
 
-        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.state)}), \
+        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.state), "XDG_CONFIG_HOME": str(self.state)}), \
                 mock.patch.object(self.clipboard.shutil, "which", return_value="/usr/bin/copyq" if installed else None), \
                 mock.patch.object(self.clipboard.subprocess, "run", side_effect=run), \
                 mock.patch.object(self.clipboard.subprocess, "Popen", side_effect=popen):
@@ -458,6 +453,70 @@ class ClipboardCommandTests(unittest.TestCase):
         self.assertEqual(["copyq", "--start-server", "eval", "--", self.clipboard.STORE], runs[1],
                          "with the text copied before CopyQ started")
         self.assertEqual(self.menu, runs[2])
+
+    # CopyQ without its icon in the tray, as Flameshot (owner, 22/12/2026: "tốn diện tích dã man").
+
+    def settings(self, text: str | None = None) -> str:
+        path = self.state / "copyq/copyq.conf"
+        if text is not None:
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        return path.read_text(encoding="utf-8") if path.exists() else ""
+
+    def at_login(self) -> list[list[str]]:
+        runs: list[list[str]] = []
+        with mock.patch.dict(os.environ, {"XDG_STATE_HOME": str(self.state), "XDG_CONFIG_HOME": str(self.state)}), \
+                mock.patch.object(self.clipboard.subprocess, "run", side_effect=lambda args, **_: runs.append(list(args))
+                                  or subprocess.CompletedProcess(args, 1)):
+            self.assertEqual(0, self.clipboard.main(["--hide-icon"]))
+        return runs
+
+    def test_copyq_starts_without_its_icon(self) -> None:
+        self.press(running=False)
+        self.assertEqual("[Options]\ndisable_tray=true\nhide_main_window=true\n", self.settings())
+
+    def test_the_icon_of_a_copyq_the_user_runs_stays(self) -> None:
+        runs, _notes = self.press()
+        runs += self.press()[0]
+        self.assertFalse([run for run in runs if "disable_tray" in run])
+        self.assertEqual("", self.settings())
+
+    def test_the_icon_super_v_brought_before_goes_once(self) -> None:
+        (self.state / "caramos").mkdir()
+        (self.state / "caramos/clipboard-history").touch()
+        runs, _notes = self.press()
+        # The window first: without its icon CopyQ would leave it in the taskbar.
+        self.assertEqual([["copyq", "config", "hide_main_window", "true"], ["copyq", "config", "disable_tray", "true"]],
+                         [run for run in runs if "config" in run])
+        runs, _notes = self.press()
+        self.assertFalse([run for run in runs if "config" in run], "an icon the user turns on again stays")
+
+    def test_the_icon_goes_at_the_next_login(self) -> None:
+        self.settings("[Options]\nautostart=true\ntabs=&clipboard\n\n[Theme]\nbg=#fff\n")
+        self.at_login()
+        self.assertNotIn("disable_tray", self.settings(), "Super+V never used: CopyQ is the user's own")
+        (self.state / "caramos").mkdir()
+        (self.state / "caramos/clipboard-history").touch()
+        self.at_login()
+        self.assertEqual("[Options]\ndisable_tray=true\nhide_main_window=true\nautostart=true\ntabs=&clipboard\n\n"
+                         "[Theme]\nbg=#fff\n", self.settings())
+        self.settings("[Options]\nautostart=true\n")
+        self.at_login()
+        self.assertNotIn("disable_tray", self.settings(), "once")
+
+    def test_an_icon_the_user_chose_stays(self) -> None:
+        (self.state / "caramos").mkdir()
+        (self.state / "caramos/clipboard-history").touch()
+        self.settings("[Options]\ndisable_tray=false\n")
+        self.at_login()
+        self.assertEqual("[Options]\ndisable_tray=false\n", self.settings())
+
+    def test_the_login_step_is_shipped(self) -> None:
+        step = "etc/X11/Xsession.d/86caramos-clipboard-icon"
+        self.assertIn(f"{step} etc/X11/Xsession.d/", (ROOT / "debian/install").read_text(encoding="utf-8"))
+        text = (ROOT / step).read_text(encoding="utf-8")
+        self.assertIn("caramos-clipboard --hide-icon", text)
+        self.assertEqual(0, subprocess.run(["sh", "-n", str(ROOT / step)], check=False).returncode)
 
     def test_later_presses_only_show_the_list(self) -> None:
         self.press()
@@ -520,7 +579,10 @@ class ClipboardCommandTests(unittest.TestCase):
 class SuperKeyTests(unittest.TestCase):
     """caramos-super-key with xfconf-query, pkill and xcape replaced by fakes."""
 
-    def run_script(self, values: dict[str, str], xcape: bool = True) -> tuple[dict[str, str], list[list[str]]]:
+    def run_script(self, values: dict[str, str], xcape: bool = True, start: str | None = None,
+                   later: dict[str, str] | None = None, mint_look: bool = False) -> tuple[dict[str, str], list[list[str]]]:
+        """start: the Start button of the panel, as caramos-launcher --status says it (None: no such program). later: what
+        xfconf holds a moment after the script has started."""
         with tempfile.TemporaryDirectory() as tmp:
             bin_dir = Path(tmp) / "bin"
             bin_dir.mkdir()
@@ -539,10 +601,14 @@ elif "-s" in args:
     values[prop] = args[args.index("-s") + 1]
 elif prop in values:
     print(values[prop])
+    sys.exit()
 else:
     sys.exit(1)
 json.dump(values, open(store, "w"))
 """, encoding="utf-8")
+            if start:
+                (bin_dir / "caramos-launcher").write_text(f'#!/bin/sh\n[ "$*" = --status ] && echo {start}\n', encoding="utf-8")
+                (bin_dir / "caramos-launcher").chmod(0o755)
             record = ("#!/usr/bin/env python3\nimport json, os, sys\n"
                       "open(os.environ['CALLS'], 'a').write(json.dumps([os.path.basename(sys.argv[0])] + sys.argv[1:])"
                       " + '\\n')\n")
@@ -554,7 +620,15 @@ json.dump(values, open(store, "w"))
             # Only the fakes and the shell's basics: no real xcape from the host.
             path = f"{bin_dir}:/usr/bin:/bin" if xcape else f"{bin_dir}"
             env = {"PATH": path, "STORE": str(store), "CALLS": str(calls), "HOME": tmp}
+            if mint_look:
+                (Path(tmp) / ".config/caramos").mkdir(parents=True)
+                (Path(tmp) / ".config/caramos/mint-look").write_text("", encoding="utf-8")
             shell = "/bin/sh"
+            if later:
+                (Path(tmp) / "later.json").write_text(json.dumps(later), encoding="utf-8")
+                timer = threading.Timer(1.5, os.replace, (Path(tmp) / "later.json", store))
+                timer.start()
+                self.addCleanup(timer.join)
             result = subprocess.run([shell, str(SUPER_KEY)], env=env, text=True, capture_output=True, timeout=30)
             self.assertEqual(0, result.returncode, result.stderr)
             lines = calls.read_text(encoding="utf-8").splitlines() if calls.exists() else []
@@ -579,6 +653,15 @@ json.dump(values, open(store, "w"))
         self.assertEqual(before, values)
         self.assertEqual([], calls, "no xcape: the Super_L shortcut stays the way to the menu")
 
+    def test_a_super_key_of_the_users_own(self) -> None:
+        # Xfce runs it for both Super keys, and xcape would send Alt+F1 beside it: one press, the program and the menu.
+        for start, alt_f1 in (("launcher", "caramos-launcher"), ("whisker", "xfce4-popup-whiskermenu")):
+            before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-whiskermenu",
+                      "/commands/custom/Super_L": "xfce4-appfinder"}
+            values, calls = self.run_script(dict(before), start=start)
+            self.assertEqual({**before, "/commands/custom/<Alt>F1": alt_f1}, values)
+            self.assertEqual(["pkill"], [call[0] for call in calls], "xcape is stopped, and not started again")
+
     def test_system_defaults_in_use(self) -> None:
         new = {"/commands/default/<Alt>F1": "xfce4-popup-whiskermenu"}
         values, calls = self.run_script(dict(new))
@@ -589,12 +672,70 @@ json.dump(values, open(store, "w"))
         _values, calls = self.run_script(dict(old))
         self.assertEqual([], calls)
 
+    def test_no_caramos_launcher_on_the_computer(self) -> None:
+        # xfce4-caramos-plugin is only recommended. Without it the default of 1.7.0, copied to a new account, runs a
+        # command that is not there: xfsettingsd showed an error window at every press of Super.
+        account = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "caramos-launcher"}
+        healed = {**account, "/commands/custom/<Alt>F1": "xfce4-popup-whiskermenu"}
+        values, calls = self.run_script(dict(account))
+        self.assertEqual((healed, self.XCAPE), (values, calls[-1]))
+        # Super given to a program of the user's own: Alt+F1 is healed all the same.
+        values, calls = self.run_script({**account, "/commands/custom/Super_L": "xfce4-appfinder"})
+        self.assertEqual({**healed, "/commands/custom/Super_L": "xfce4-appfinder"}, values)
+        self.assertEqual(["pkill"], [call[0] for call in calls])
+        # The system's defaults in use: a write would start shortcuts of the account's own.
+        system = {"/commands/default/<Alt>F1": "caramos-launcher"}
+        values, calls = self.run_script(dict(system))
+        self.assertEqual((system, self.XCAPE), (values, calls[-1]))
+
+    def test_the_caramos_launcher_as_the_start_menu(self) -> None:
+        # CaramOS Looks put the launcher on the panel (caramos-launcher --use launcher points Alt+F1 at it): xcape still
+        # starts, or the Super key opens nothing (20/12).
+        before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "caramos-launcher"}
+        values, calls = self.run_script(dict(before), start="launcher")
+        self.assertEqual(before, values)
+        self.assertEqual(self.XCAPE, calls[-1])
+        values, calls = self.run_script({"/commands/custom/override": "true",
+                                         "/commands/custom/<Alt>F1": "caramos-launcher",
+                                         "/commands/custom/Super_L": "caramos-launcher"}, start="launcher")
+        self.assertNotIn("/commands/custom/Super_L", values, "next to xcape, the menu would open and close at once")
+        self.assertEqual(self.XCAPE, calls[-1])
+        values, calls = self.run_script({"/commands/default/<Alt>F1": "caramos-launcher"}, start="whisker")
+        self.assertEqual(self.XCAPE, calls[-1])
+
+    def test_a_new_account_with_the_launcher_on_its_panel(self) -> None:
+        # The look of a first login comes before the desktop: xfsettingsd copies the system's shortcuts, with Whisker's
+        # command, to the account after this script has started. Whisker is not on that panel (1.6.0: Super opened nothing).
+        copied = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-whiskermenu"}
+        system = {"/commands/default/<Alt>F1": "xfce4-popup-whiskermenu"}
+        launcher = {**copied, "/commands/custom/<Alt>F1": "caramos-launcher"}
+        values, calls = self.run_script(dict(system), start="launcher", later={**system, **copied})
+        self.assertEqual({**system, **launcher}, values)
+        self.assertEqual(self.XCAPE, calls[-1])
+        # An account that has had it since 1.6.0: healed at its next login.
+        values, calls = self.run_script(dict(copied), start="launcher")
+        self.assertEqual((launcher, self.XCAPE), (values, calls[-1]))
+
+    def test_whisker_on_the_panel_keeps_its_command(self) -> None:
+        before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-whiskermenu"}
+        values, calls = self.run_script(dict(before), start="whisker")
+        self.assertEqual((before, self.XCAPE), (values, calls[-1]))
+        own = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-appfinder"}
+        values, calls = self.run_script(dict(own), start="launcher")
+        self.assertEqual((own, []), (values, calls), "an Alt+F1 of the user's own")
+
     def test_without_xcape_nothing_changes(self) -> None:
         before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-applicationsmenu",
                   "/commands/custom/Super_L": "xfce4-popup-whiskermenu"}
         values, calls = self.run_script(dict(before), xcape=False)
         self.assertEqual(before, values)
         self.assertEqual([], calls)
+
+    def test_an_account_with_linux_mints_look(self) -> None:
+        # caramos-restore-mint-look: the shortcuts are Mint's again, where Super_L opens the menu itself.
+        before = {"/commands/custom/override": "true", "/commands/custom/<Alt>F1": "xfce4-popup-applicationsmenu",
+                  "/commands/custom/Super_L": "xfce4-popup-whiskermenu"}
+        self.assertEqual((before, []), self.run_script(dict(before), mint_look=True))
 
     def test_autostart_entry(self) -> None:
         entry = configparser.ConfigParser(interpolation=None)

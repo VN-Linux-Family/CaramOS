@@ -1,0 +1,16 @@
+--- a/usr/share/xfce4/panel/plugins/docklike.desktop
++++ b/usr/share/xfce4/panel/plugins/docklike.desktop
+@@ -1,3 +1,5 @@
++# CaramOS Xfce (caramos-ota): runs inside the panel instead of a wrapper-2.0 process of its own (about
++# 10 MiB each). Xfce's file is /usr/share/xfce4/panel/plugins/docklike.desktop.distrib, a local dpkg diversion.
+ [Xfce Panel]
+ Type=X-XFCE-PanelPlugin
+ Encoding=UTF-8
+@@ -37,6 +39,6 @@
+ Comment[zh_TW]=Xfce 的現代簡約工作列
+ Icon=preferences-system
+ X-XFCE-Module=docklike
+-X-XFCE-Internal=false
++X-XFCE-Internal=true
+ X-XFCE-Unique=false
+ X-XFCE-API=2.0

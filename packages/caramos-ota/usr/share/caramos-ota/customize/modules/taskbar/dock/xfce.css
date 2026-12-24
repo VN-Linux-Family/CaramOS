@@ -1,0 +1,152 @@
+/* Taskbar "Dock" on Xfce: a see-through panel as long as what it holds, in the middle of the bottom edge
+   (engine.xfce_layout); the dock plugin paints the glass shelf, like macOS. */
+#docklike-plugin {
+/*@if position == 'bottom'@*/
+  margin: 4px 0 @float@px;
+  padding: 0 8px 2px;
+/*@else@*/
+  margin: @float@px 0 4px;
+  padding: 2px 8px 0;
+/*@end@*/
+  /* the first and the last icon gap / 2 + 8 px from the shelf's ends, as on Cinnamon (its zone's 8 px and half the
+     gap): less the border, and the button's side and padding (below) */
+  padding-left: @{ 8 + gap // 2 - 2 - (gap - 2 - APPS_SPACING) // 2 }@px;
+  padding-right: @{ 8 + gap // 2 - 2 - ((gap - 2 - APPS_SPACING) - (gap - 2 - APPS_SPACING) // 2) }@px;
+  border: 1px solid @{ ('transparent' if APPS_LINE == 'none' else APPS_LINE) if APPS_LINE else rgba('#ffffff', 0.6 if VARIANT == 'light' else 0.14) }@;
+  border-radius: @radius@px;
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+  background-image: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, @{ 0.18 if VARIANT == 'light' else 0.35 }@);
+}
+
+/* docklike draws the dots under running apps at the bottom of the button, and nothing outside the button's margins:
+   the button takes the shelf's height, and a see-through border makes the tile. */
+#docklike-plugin button {
+  /* "Khoảng cách giữa icon" (gap): an app every icon + gap px, as on Cinnamon (QA 20/12: 80 px beside 76). docklike
+     puts APPS_SPACING between two buttons (engine.compose_xfce), the button's sides are 1 px: the rest here. */
+  margin: 0 @{ min(0, (gap - 2 - APPS_SPACING) - (gap - 2 - APPS_SPACING) // 2) }@px 0 @{ min(0, (gap - 2 - APPS_SPACING) // 2) }@px;
+  padding: 0 @{ max(0, (gap - 2 - APPS_SPACING) - (gap - 2 - APPS_SPACING) // 2) }@px 0 @{ max(0, (gap - 2 - APPS_SPACING) // 2) }@px;
+  min-width: 0;
+  min-height: 0;
+  border: 4px solid transparent;
+  border-left-width: 1px;
+  border-right-width: 1px;
+  border-radius: @{ min(radius, 14) + 4 }@px;
+  background-color: transparent;
+  background-clip: padding-box;
+  background-image: none;
+  box-shadow: none;
+}
+
+/* No plate under the icon the mouse is on, as macOS (owner, 17/12): the app in use keeps its own. */
+#docklike-plugin button:hover {
+  background-color: transparent;
+  transition: none;
+}
+
+#docklike-plugin button:hover image,
+#launcher-230 button:hover image {
+  -gtk-icon-effect: none;  /* as on Cinnamon: no brighter icon (the trash's lit up on Xfce, QA 20/12) */
+}
+
+#docklike-plugin button.active_group,
+#docklike-plugin button.active_group:hover {
+  background-color: @{ 'transparent' if active_color == 'auto' else rgba(active_color, 0.7) }@;
+}
+/*@if MARKS@*/
+/* The marks under running apps as Cinnamon's, at the bottom of the button, where Cinnamon's app ends (engine.xfce_css_marks, acceptance B26). */
+#docklike-plugin button.open_group,
+#docklike-plugin button.active_group {
+  background-image: url("file://@MARK_OPEN@"), none;
+  background-size: @MARK_OPEN_W@px @MARK_H@px, auto;
+  background-origin: border-box, padding-box;
+  background-clip: border-box, padding-box;
+  background-position: center bottom, center;
+  background-repeat: no-repeat;
+}
+#docklike-plugin button.active_group {
+  background-image: url("file://@MARK_ACTIVE@"), none;
+  background-size: @MARK_ACTIVE_W@px @MARK_H@px, auto;
+}
+/*@end@*/
+/*@if HAS_HELP@*/
+
+/* With no top bar the tray, the Control Center with its clock and Feedback & Help come down to a corner of the dock's
+   edge (engine.xfce_layout): in the text colour, as on Cinnamon. The theme gave them white on the top edge, not seen
+   on a light wallpaper. */
+#launcher-6,
+#launcher-6 button,
+#systray-3,
+#caramos-cc-indicator,
+#caramos-cc-indicator label,
+#caramos-cc-indicator image,
+#clock-button label {
+  color: @TEXT@;
+}
+/*@end@*/
+/*@if HAS_TRASH@*/
+
+/* "Thùng rác": a launcher after the apps (engine.XFCE_TRASH) beyond a thin line, as on Cinnamon. The line as far from the
+   last app as from the trash, gap / 2 + 10 px (Cinnamon: half the gap, its zone's 4 px between two applets, the
+   separator's 6 px), and the trash as far from the shelf's end as the first app from its start (QA 20/12: the line
+   21 px from the last app on Xfce, 18 on Cinnamon; the trash 3 px off).
+   xfce4-panel makes a launcher a square as wide as its panel is high (TRASH_W), whatever its CSS asks, and sets its
+   button's padding over any theme (libxfce4panel: ".xfce4-panel button { padding: 0 }", at the application's
+   priority): the trash's box reaches left of its square (the negative margin), and its icon sits in the middle of the
+   box less its borders. */
+/*@if HAS_TASKS@*/
+/* One shelf, as on Cinnamon: the dock plugin's box goes on under the trash, to the panel's end. Two boxes side by side
+   cast their shadows on each other: a grey band each side of the line (QA 20/12). */
+#docklike-plugin {
+  margin-right: -@TRASH_W@px;
+  padding-right: @{ gap // 2 + 10 - 1 - ((gap - 2 - APPS_SPACING) - (gap - 2 - APPS_SPACING) // 2) + (2 * (gap // 2) + 1 - float) + TRASH_W - 1 }@px;
+}
+
+#launcher-230 button {
+/*@if position == 'bottom'@*/
+  margin: 4px 0 @float@px @{ -(2 * (gap // 2) + 1 - float) }@px;
+/*@else@*/
+  margin: @float@px 0 4px @{ -(2 * (gap // 2) + 1 - float) }@px;
+/*@end@*/
+  min-width: 0;
+  min-height: 0;
+  /* the icon gap / 2 + 11 px after the line: the box is icon + 2 × (gap / 2) + 19 px, 3 px more on the left */
+  border: 0 solid transparent;
+  border-left-width: 3px;
+  border-radius: 0;
+  background-color: transparent;
+  background-image: linear-gradient(@{ rgba('#000000', 0.16) if VARIANT == 'light' else rgba('#ffffff', 0.22) }@,
+                                    @{ rgba('#000000', 0.16) if VARIANT == 'light' else rgba('#ffffff', 0.22) }@);
+  background-size: 1px 60%;
+  background-position: left center;
+  background-origin: border-box;
+  background-repeat: no-repeat;
+  box-shadow: none;
+}
+
+#launcher-230 button:hover {
+  background-color: transparent;  /* as on Cinnamon: no patch round the trash */
+}
+/*@else@*/
+/* "Ứng dụng trên thanh" off: the trash is the whole shelf, its square. Cinnamon's is 8 px wider (16 px from the icon to
+   each end, 12 here): a launcher is no wider than its panel is high. */
+#launcher-230 button {
+/*@if position == 'bottom'@*/
+  margin: 4px 0 @float@px;
+/*@else@*/
+  margin: @float@px 0 4px;
+/*@end@*/
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid @{ ('transparent' if APPS_LINE == 'none' else APPS_LINE) if APPS_LINE else rgba('#ffffff', 0.6 if VARIANT == 'light' else 0.14) }@;
+  border-radius: @radius@px;
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+  background-image: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, @{ 0.18 if VARIANT == 'light' else 0.35 }@);
+}
+
+#launcher-230 button:hover {
+  background-color: @{ rgba(color, 1 - transparency / 100) }@;
+}
+/*@end@*/
+/*@end@*/

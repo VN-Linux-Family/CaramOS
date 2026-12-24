@@ -1,0 +1,10 @@
+#!/usr/bin/python3 -IB
+"""What caramos-convert.service and caramos-convert-resume.service run (caramos_convert/engine.py). Without -B Python would
+leave compiled modules in dist-packages, which dpkg does not know and would not remove at the end."""
+
+import sys
+from pathlib import Path
+
+from caramos_convert import engine
+
+sys.exit(engine.main(sys.argv[1:], root=Path("/")))

@@ -18,6 +18,8 @@ from caramos_ota_update import desktop
 from caramos_ota_update.registry import MigrationRegistryError, _descriptor, discover_migrations
 from caramos_ota_update.runner import MigrationRunner
 
+import iso_1x
+
 CINNAMON_ONLY = {
     "20260715090258_install_control_center", "20260803120000_apply_three_dock_taskbar",
     "20260804223346_change_default_wallpaper", "20260805111120_update_taskbar_pins_cleanup_desktop",
@@ -30,10 +32,13 @@ CINNAMON_ONLY = {
     "20261124120000_desktop_icon_labels",
     "20261203100000_start_menu_search",
     "20261210120000_nemo_menu_spaces",
+    "20261211160000_look_extension_for_everyone",
+    "20261216100100_start_menu_caramos_first",
     "20261212160000_theme_setup_first_login_only",
     "20261215150000_cinnamon_no_firmware_refresh",
     "20261215100000_taskbar_apps_keep_their_room",
     "20261215210000_lighten_cinnamon_session",
+    "20261220120000_lunar_mark_orange",
     "v1_0_7", "v1_0_8", "v1_0_10",
 }
 XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_session",
@@ -42,9 +47,12 @@ XFCE_ONLY = {"20261118090100_xfce_wallpapers", "20261119100200_lighten_xfce_sess
              "20261124100300_xfce_event_sounds", "20261126200100_xfce_notifications_bottom_right",
              "20261203110000_xfce_panel_first_start", "20261205100200_xfce_timed_screenshot",
              "20261210200000_whisker_favourites_fallback", "20261211140000_xfce_file_dialogs_fit",
-             "20261213200000_xfce_windows_open_centred", "20261214100000_xfce_plugins_in_panel"}
+             "20261213200000_xfce_windows_open_centred", "20261214100000_xfce_plugins_in_panel",
+             "20261216100200_whisker_caramos_first"}
 # Migrations that run on both editions although their code talks about Cinnamon, and why that is right on Xfce.
 SHARED_ON_PURPOSE = {
+    "20261216100000_invite_to_new_look": "CaramOS Looks has the new look on both editions; it invites accounts on "
+                                         "Cinnamon and Xfce alike, and nowhere else",
     "20261213170000_hide_mint_update": "Update Manager starts on both; one autostart override per desktop's xdg folder",
     "20260808090000_restore_power_profiles_daemon": "power-profiles-daemon is a system service, not part of Cinnamon",
     "20261010120100_lighten_desktop_session": "its Cinnamon overrides go to /etc/xdg/xdg-cinnamon, which Xfce never reads",
@@ -97,7 +105,6 @@ SHARED_ON_PURPOSE = {
 }
 PACKAGE = Path(__file__).resolve().parents[1]
 MIGRATIONS = PACKAGE / "usr/lib/python3/dist-packages/caramos_ota_update/migrations"
-REPO_CONFIG = Path(__file__).resolve().parents[3] / "config"
 
 
 class DesktopDetectionTests(unittest.TestCase):
@@ -165,11 +172,11 @@ class EditionBoundaryTests(unittest.TestCase):
             self.assertTrue(reason)
 
     def autostarts(self) -> list[Path]:
-        # The package's own, which the source package built on Launchpad has without the repository's config/.
+        # The package's own, and those of the last 1.x ISO, on which the migrations still run.
         files = sorted((PACKAGE / "etc/xdg/autostart").glob("*.desktop"))
-        if REPO_CONFIG.is_dir():
-            files += sorted(REPO_CONFIG.glob("includes.chroot*/etc/xdg/autostart/*.desktop"))
-        return files
+        iso = sorted(iso_1x.COMMON.glob("etc/xdg/autostart/*.desktop"))
+        self.assertTrue(iso, "the 1.x ISO's own login programs are in tests/data/iso-1x")
+        return files + iso + sorted(iso_1x.XFCE.glob("etc/xdg/autostart/*.desktop"))
 
     def test_every_login_program_says_which_desktops(self) -> None:
         files = self.autostarts()
@@ -181,30 +188,25 @@ class EditionBoundaryTests(unittest.TestCase):
             desktops = set(filter(None, shown.group(1).split(";")))
             self.assertTrue(desktops & {"X-Cinnamon", "XFCE"}, path)
 
-    @unittest.skipUnless(REPO_CONFIG.is_dir(), "the source package has no config/")
     def test_the_xfce_overlay_only_starts_xfce_things(self) -> None:
-        for path in REPO_CONFIG.glob("includes.chroot.xfce/etc/xdg/autostart/*.desktop"):
+        for path in iso_1x.XFCE.glob("etc/xdg/autostart/*.desktop"):
             shown = re.search(r"^OnlyShowIn=(.*)$", path.read_text(encoding="utf-8"), re.M).group(1)
             self.assertNotIn("X-Cinnamon", shown.split(";"), path)
 
-    @unittest.skipUnless(REPO_CONFIG.is_dir(), "the source package has no config/")
     def test_fcitx_starts_once_on_xfce(self) -> None:
         # xfce4-session runs every autostart entry, even two that provide "inputmethod": with Fcitx's own entry and
         # the CaramOS helper both running "fcitx5 -d --replace", a login could end with no Fcitx at all.
-        override = REPO_CONFIG / "includes.chroot.xfce/etc/xdg/caramos-xfce/autostart/org.fcitx.Fcitx5.desktop"
+        override = iso_1x.XFCE / "etc/xdg/caramos-xfce/autostart/org.fcitx.Fcitx5.desktop"
         entry = override.read_text(encoding="utf-8")
         self.assertIn("\nHidden=true\n", entry)
         self.assertIn("\nOnlyShowIn=XFCE;\n", entry)
-        session = (REPO_CONFIG / "includes.chroot.xfce/etc/X11/Xsession.d/61caramos-xfce").read_text(encoding="utf-8")
+        session = (iso_1x.XFCE / "etc/X11/Xsession.d/61caramos-xfce").read_text(encoding="utf-8")
         self.assertIn('XDG_CONFIG_DIRS="/etc/xdg/caramos-xfce${XDG_CONFIG_DIRS:+:$XDG_CONFIG_DIRS}"', session)
-        hook = (REPO_CONFIG / "hooks/live/0150-fcitx5-lotus.hook.chroot").read_text(encoding="utf-8")
-        helper = hook[hook.index("cat > /etc/xdg/autostart/caramos-fcitx5-lotus-enable.desktop"):]
-        shown = re.search(r"^OnlyShowIn=(.*)$", helper, re.M).group(1).split(";")
-        self.assertIn("XFCE", shown, "the helper must still start Fcitx on Xfce")
+        # The helper that starts Fcitx on both desktops, caramos-fcitx5-lotus-enable.desktop, comes with
+        # caramos-settings-common since 1.7.0 and is tested there.
 
-    @unittest.skipUnless(REPO_CONFIG.is_dir(), "the source package has no config/")
     def test_the_cinnamon_theme_applier_stays_off_xfce(self) -> None:
-        entry = (REPO_CONFIG / "includes.chroot/etc/xdg/autostart/caramos-theme.desktop").read_text(encoding="utf-8")
+        entry = (iso_1x.COMMON / "etc/xdg/autostart/caramos-theme.desktop").read_text(encoding="utf-8")
         self.assertIn("OnlyShowIn=X-Cinnamon;\n", entry)
 
 
@@ -287,11 +289,10 @@ class XfceWallpaperTests(unittest.TestCase):
             migration.install(context, empty, other, other / "default.png")
             self.assertFalse(other.exists(), "no payload: nothing changes")
 
-    @unittest.skipUnless((Path(__file__).resolve().parents[3] / "config").is_dir(), "the source package has no config/")
     def test_new_xfce_users_start_on_sage_mist_in_that_folder(self) -> None:
         migration = self.migration()
-        desktop_xml = (Path(__file__).resolve().parents[3] / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4"
-                       / "xfconf/xfce-perchannel-xml/xfce4-desktop.xml").read_text(encoding="utf-8")
+        desktop_xml = (iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+                       ).read_text(encoding="utf-8")
         images = set(re.findall(r'name="(?:image-path|last-image|last-single-image)" type="string" value="([^"]+)"',
                                 desktop_xml))
         self.assertEqual({str(migration.WALLPAPER_DIR / migration.DEFAULT_NAME)}, images)

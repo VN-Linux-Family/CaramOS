@@ -1,0 +1,6 @@
+# The system's defaults (2c Task 8). Both folders stay: the packages ship files in them, and so do others.
+# After the deletion: glib-compile-schemas; dconf update at the next start, never in a session.
+
+# when: always
+/usr/share/glib-2.0/schemas/99_caramos.gschema.override  # its values are in zz_caramos.gschema.override
+/etc/dconf/db/local.d/00-caramos-theme  # its values are in zz_caramos.gschema.override; the file would beat them

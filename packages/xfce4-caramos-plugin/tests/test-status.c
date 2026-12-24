@@ -290,6 +290,7 @@ test_clock_lunar (void)
   GDateTime *first = g_date_time_new_local (2026, 12, 9, 9, 5, 0);  /* lunar 1/11 */
   GDateTime *full = g_date_time_new_local (2026, 12, 23, 9, 5, 0);  /* lunar 15/11 */
   GDateTime *chap = g_date_time_new_local (2027, 1, 22, 9, 5, 0);   /* lunar 15/12 (tháng Chạp) */
+  GDateTime *far = g_date_time_new_local (2300, 1, 1, 9, 5, 0);
   CcLunarDate check;
 
   check = cc_lunar_date (16, 12, 2026);
@@ -312,6 +313,10 @@ test_clock_lunar (void)
   check_clock (plain, "%H:%M", "short", "en_US.UTF-8", "09:05", "8/11", FALSE);
   check_clock (plain, "%H:%M", "long", "en_US.UTF-8", "09:05", "day 8 of month 11", FALSE);
   check_clock (full, "%H:%M", "long", "C", "09:05", "day 15 of month 11", TRUE);
+  /* Past the lunar table: the time alone. */
+  check_clock (far, "%H:%M", "short", "vi_VN.UTF-8", "09:05", NULL, FALSE);
+  check_clock (far, "%H:%M", "long", "C", "09:05", NULL, FALSE);
+  g_date_time_unref (far);
   g_date_time_unref (plain);
   g_date_time_unref (first);
   g_date_time_unref (full);

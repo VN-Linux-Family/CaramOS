@@ -1,0 +1,24 @@
+# The own files of the name of the system go when nothing leads to them any more: on purge, after the removal gave every
+# path back to its owner; when another package has taken all of our files (disappear: the composed part above has given
+# the paths back); and when an installation is refused before the postinst made any link (abort-install). Not on
+# remove: a package removed before it was configured has its links until the composed part below undoes them.
+# A link that still leads to one of them (a removal that was cut, then forced) keeps its file. The folders go only
+# when they are empty. A person's <path>.dpkg-old stays.
+case "$1" in
+    abort-install | disappear | purge)
+        folder=$DPKG_ROOT/etc/caramos/identity
+        for entry in os-release=usr/lib/os-release lsb-release=etc/lsb-release issue=etc/issue issue.net=etc/issue.net \
+            info=etc/linuxmint/info; do
+            name=${entry%%=*}
+            path=/${entry#*=}
+            rm -f -- "$folder/$name.caramos-new" "$folder/.$name.caramos-ota"
+            if [ -L "$DPKG_ROOT$path" ] && [ "$(caramos_real "$path")" = "$folder/$name" ]; then
+                caramos_log "identity: $path still leads to $folder/$name, which stays"
+                continue
+            fi
+            rm -f -- "$folder/$name"
+        done
+        rmdir -- "$folder" 2> /dev/null || true
+        rmdir -- "$DPKG_ROOT/etc/caramos" 2> /dev/null || true
+        ;;
+esac

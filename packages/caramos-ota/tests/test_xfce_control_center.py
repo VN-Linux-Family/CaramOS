@@ -23,14 +23,15 @@ import unittest.mock
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 XFCE_SHARE = ROOT / "usr/share/caramos-ota/xfce"
 CC_DIR = XFCE_SHARE / "control-center"
 PACKAGE = CC_DIR / "caramos_xfce_cc"
 LAUNCHER = XFCE_SHARE / "caramos-control-center"
 VOLUME = XFCE_SHARE / "caramos-volume"
-SHORTCUTS = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/" \
+SHORTCUTS = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/" \
     "xfce4-keyboard-shortcuts.xml"
 CINNAMON_APPLET = ROOT / "usr/share/caramos-ota/applets/caramos-control-center@caramos"
 STYLES = ROOT / "usr/share/cinnamon/styles.d/30_caramos.styles"
@@ -39,6 +40,25 @@ HAVE_GI = importlib.util.find_spec("gi") is not None
 if HAVE_GI:
     os.environ.setdefault("CARAMOS_CC_LOCALEDIR", "/nonexistent")  # the English strings, whatever the test's locale
     sys.path.insert(0, str(CC_DIR))
+
+
+def _have_gtk3() -> bool:
+    """Gtk and Gdk 3.0 typelibs: the ISO build's test run has PyGObject without them."""
+
+    if not HAVE_GI:
+        return False
+    try:
+        import gi
+
+        gi.require_version("Gdk", "3.0")
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import Gdk, Gtk  # noqa: F401
+    except (ImportError, ValueError):
+        return False
+    return True
+
+
+HAVE_GTK3 = _have_gtk3()
 
 
 def code_strings(path: Path) -> list[str]:
@@ -135,7 +155,7 @@ class StyleTests(unittest.TestCase):
     @unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")
     def test_the_slider_trough_follows_the_theme(self) -> None:
         """Cinnamon-Delight's mauve grey only with Cinnamon-Delight: under a look's theme (MacTahoe, Fluent...) the
-        part of the volume slider not filled was brownish (re-check of Tùy biến, 11/12)."""
+        part of the volume slider not filled was brownish (re-check of CaramOS Looks, 11/12)."""
         from caramos_xfce_cc.backends.appearance import DELIGHT_TROUGH, NEUTRAL_TROUGH, trough_for_theme
 
         self.assertEqual("#a39394", DELIGHT_TROUGH)
@@ -297,7 +317,6 @@ class SoundKeyTests(unittest.TestCase):
         self.assertIn('Gio.SimpleAction.new("osd", GLib.VariantType.new("s"))', app)
         self.assertIn('kind if kind in ("output", "input")', app)
 
-    @unittest.skipUnless(SHORTCUTS.is_file(), "the source package has no config/")
     def test_the_xfce_shortcuts_run_it(self) -> None:
         commands = ET.parse(SHORTCUTS).getroot().find("property[@name='commands']/property[@name='default']")
         values = {prop.get("name"): prop.get("value") for prop in commands}
@@ -535,6 +554,83 @@ class AppearanceTests(unittest.TestCase):
         square = switch("Mint-Y", True)
         self.assertEqual(("Cinnamon-Delight-Dark", "Mint-Y"), (square["/Net/ThemeName"], square["/Net/IconThemeName"]))
 
+    def test_a_look_of_tui_bien(self) -> None:
+        import json
+        import tempfile
+
+        from caramos_xfce_cc.backends import appearance
+
+        with tempfile.TemporaryDirectory() as tmp:
+            look_dir, config = Path(tmp, "customize"), Path(tmp, "config")
+            for path, data in (("presets/win-dark.json", {"name": {"vi": "Kiểu Windows tối", "en": "Windows style, dark"}}),
+                               ("presets/win-light.json", {"name": {"vi": "Kiểu Windows sáng", "en": "Windows style, light"}}),
+                               ("presets/mac-light.json", {"name": {"vi": "Kiểu macOS sáng", "en": "macOS style, light"}}),
+                               ("presets/mac-dark.json", {"name": {"vi": "Kiểu macOS tối", "en": "macOS style, dark"}}),
+                               ("presets/unity-dark.json", {"name": {"vi": "Kiểu Unity xưa tối"}}),
+                               ("presets/caramos.json", {"name": {"vi": "CaramOS", "en": "CaramOS"}}),
+                               ("modules/taskbar/bar/module.json", {"options": [{"key": "align", "default": "center"}]}),
+                               ("modules/taskbar/dock/module.json", {"options": [{"key": "icon", "default": 48}]}),
+                               ("modules/control-center/win11/module.json", {"accent": "blue"})):
+                (look_dir / path).parent.mkdir(parents=True, exist_ok=True)
+                (look_dir / path).write_text(json.dumps(data), encoding="utf-8")
+            (look_dir / "engine.py").write_text("", encoding="utf-8")
+            active = config / "caramos/look/active.json"
+            active.parent.mkdir(parents=True)
+
+            def look(data, language="vi_VN.UTF-8"):
+                active.write_text(json.dumps(data), encoding="utf-8")
+                with unittest.mock.patch.multiple(appearance, LOOK_DIR=str(look_dir),
+                                                  LOOK_ENGINE=str(look_dir / "engine.py")):
+                    return appearance.active_look(str(config), language)
+
+            self.assertEqual({"preset": "win-dark", "dark": True, "name": "Kiểu Windows", "accent": "blue"},
+                             look({"preset": "win-dark", "variant": "dark", "modules": {
+                                 "taskbar": {"use": "bar", "align": "left"}, "control-center": {"use": "win11"}}}))
+            self.assertEqual({"preset": "mac-light", "dark": False, "name": "Kiểu macOS", "accent": None},
+                             look({"preset": "mac-light", "variant": "light", "modules": {"taskbar": {"use": "dock"}}}))
+            # CaramOS Xfce installs in English: the tile says the look's English name.
+            self.assertEqual("Windows style", look({"preset": "win-dark", "variant": "dark"}, "en_US.UTF-8")["name"])
+            self.assertEqual("macOS style", look({"preset": "mac-light", "variant": "light"}, "C")["name"])
+            # Without its other half (unity-light is missing here) or without halves, the name stays whole.
+            self.assertEqual("Kiểu Unity xưa tối", look({"preset": "unity-dark", "variant": "dark"})["name"])
+            self.assertEqual("Kiểu Unity xưa tối", look({"preset": "unity-dark", "variant": "dark"}, "en_US")["name"])
+            self.assertEqual("CaramOS", look({"preset": "caramos", "variant": "dark"})["name"])
+            self.assertIsNone(look({"preset": "caramos", "restore": True, "variant": "dark"}))  # CaramOS's own
+            self.assertIsNone(look({"preset": "../../etc/x", "variant": "dark"}))
+            self.assertIsNone(look(["not", "a", "look"]))
+
+        # The looks CaramOS Looks ships: the tile names each as CaramOS Looks' own sidebar does (words.bare drops the half).
+        shipped = ROOT / "usr/share/caramos-ota/customize/presets"
+        with tempfile.TemporaryDirectory() as tmp:
+            active = Path(tmp, "caramos/look/active.json")
+            active.parent.mkdir(parents=True)
+            for preset in sorted(shipped.glob("*.json")):
+                names = json.loads(preset.read_text(encoding="utf-8"))["name"]
+                active.write_text(json.dumps({"preset": preset.stem}), encoding="utf-8")
+                for lang in ("vi", "en"):
+                    with unittest.mock.patch.multiple(appearance, LOOK_DIR=str(shipped.parent),
+                                                      LOOK_ENGINE=str(shipped.parent / "engine.py")):
+                        got = appearance.active_look(tmp, lang)["name"]
+                    self.assertEqual(re.sub(r"( (sáng|tối)|, (light|dark))$", "", names[lang]), got, preset.name)
+
+    def test_dark_mode_of_a_look_asks_its_engine(self) -> None:
+        from caramos_xfce_cc.backends import appearance
+
+        backend = appearance.Appearance()
+        ran = []
+        win = {"preset": "win-light", "dark": False, "name": "Kiểu Windows", "accent": "blue"}
+        with unittest.mock.patch.object(appearance, "active_look", return_value=win), \
+                unittest.mock.patch.object(appearance, "run_look_engine",
+                                           side_effect=lambda args, done: ran.append((args, done)) or True):
+            self.assertFalse(backend.is_dark())
+            self.assertEqual("#3584e4", backend.accent_for_mode())  # the look's blue
+            backend.set_dark(True)
+            backend.set_dark(True)  # once at a time
+            self.assertEqual([["variant", "dark"]], [args for args, _done in ran])
+            self.assertTrue(backend.is_dark())  # meanwhile
+            ran[0][1](True)
+            self.assertIsNone(backend.pending)
+
     def test_accent_colours(self) -> None:
         from caramos_xfce_cc.backends.appearance import accent_for_theme, mix
 
@@ -544,6 +640,51 @@ class AppearanceTests(unittest.TestCase):
         self.assertEqual("#3584e4", accent_for_theme("Adwaita"))
         self.assertEqual("#ffffff", mix("#000000", "#ffffff", 1.0))
         self.assertEqual("#808080", mix("#000000", "#ffffff", 0.5))
+
+
+@unittest.skipUnless(HAVE_GTK3, "Gtk/Gdk 3.0 are unavailable")
+class CardPlaceTests(unittest.TestCase):
+    """The popup and the calendar open above a bar at the bottom of the screen and below one at the top (CaramOS Looks'
+    macOS and Unity looks): placed above a top bar, they were off the screen."""
+
+    def place(self, anchor: tuple[int, int, int] | None) -> tuple[int, int]:
+        from types import SimpleNamespace
+
+        from caramos_xfce_cc import popupbase
+
+        area = SimpleNamespace(x=0, y=0, width=1280, height=800)
+        monitor = SimpleNamespace(get_geometry=lambda: area)
+        display = SimpleNamespace(get_monitor_at_point=lambda x, y: monitor, get_primary_monitor=lambda: monitor)
+        moved = []
+        card = SimpleNamespace(_anchor=anchor, get_size=lambda: (340, 450), move=lambda x, y: moved.append((x, y)))
+        card.left = lambda a, width: popupbase.CardPopup.left(card, a, width)
+        with unittest.mock.patch.object(popupbase, "Gdk", SimpleNamespace(
+                Display=SimpleNamespace(get_default=lambda: display))):
+            popupbase.CardPopup._place(card)
+        return moved[-1]
+
+    def test_above_a_bottom_bar_below_a_top_bar(self) -> None:
+        self.assertEqual((1280 - 4 - 340, 752 - 450), self.place((1276, 752, 800)))  # CaramOS, Windows: bottom bar
+        self.assertEqual((1280 - 4 - 340, 26), self.place((1276, 0, 26)))  # macOS, Unity: the top bar
+        self.assertEqual((1280 - 4 - 340, 800 - 48 + 4 - 450), self.place(None))  # --toggle without the button
+
+    def test_the_buttons_give_their_bottom(self) -> None:
+        for module in ("indicator.py", "clock.py"):
+            source = (PACKAGE / module).read_text(encoding="utf-8")
+            self.assertIn("y + allocation.y + allocation.height)", source, module)
+
+    def test_no_tooltip_on_top_of_an_open_card(self) -> None:
+        app = (PACKAGE / "app.py").read_text(encoding="utf-8")
+        self.assertIn('self.popup.connect("show", lambda *_: self.indicator.set_open(True))', app)
+        self.assertIn('self.popup.connect("hide", lambda *_: self.indicator.set_open(False))', app)
+        self.assertIn('self.calendar.connect("show", lambda *_: clock.set_open(True))', app)
+        indicator = (PACKAGE / "indicator.py").read_text(encoding="utf-8")
+        self.assertIn("        if not self.open:\n            self.set_tooltip_text(self.tooltip)", indicator)
+        clock = (PACKAGE / "clock.py").read_text(encoding="utf-8")
+        self.assertIn("            self.set_has_tooltip(False)  # not on top of the calendar", clock)
+        # Every tooltip text goes through self.tooltip: the first one, the guarded one, the one back after closing.
+        self.assertEqual(3, indicator.count("self.set_tooltip_text("))
+        self.assertEqual(2, clock.count("self.set_tooltip_text("))
 
 
 @unittest.skipUnless(HAVE_GI, "PyGObject is unavailable")

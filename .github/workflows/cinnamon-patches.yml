@@ -1,0 +1,75 @@
+# Every day: does every CaramOS change to Cinnamon's files still apply to Mint's newest cinnamon-common and nemo-data
+# (CIN-01, tools/qa/cinnamon_patch_check.py)? A change that no longer applies is skipped silently on users' machines
+# after that Mint update. One that does not apply opens an issue, or adds a comment to the open one when the report is
+# new. The check ran on every pull request into caramos-1.7-packages until the owner's decision of 21/12: a Mint mirror
+# outage turned every pull request red. GitHub runs a schedule only from the default branch, so this file lives on main.
+name: cinnamon patches
+
+on:
+  schedule:
+    - cron: "23 1 * * *"   # every day, 08:23 in Vietnam
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    # A run takes seconds (one download from the Mint mirror); a mirror that hangs must not hold the job for 6 hours.
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Exit 0: every change applies, 1: one or more do not, 2: the packages could not be fetched (the run fails).
+      # Plain python3, not -I: it imports caramos-ota from the checkout. It runs nothing from the download.
+      - name: Every Cinnamon patch against Mint's newest cinnamon-common and nemo-data
+        id: check
+        env:
+          PYTHONPATH: packages/caramos-ota/usr/lib/python3/dist-packages
+        run: |
+          set +e
+          python3 tools/qa/cinnamon_patch_check.py > report.txt 2>&1
+          status=$?
+          cat report.txt
+          echo "status=${status}" >> "${GITHUB_OUTPUT}"
+          [ "${status}" -le 1 ]
+
+      - name: Open or update the issue
+        if: steps.check.outputs.status == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A gh that fails must stop this step. Else no answer would read as "no open issue", and a second one is made.
+          set -o pipefail
+          title="Bản vá Cinnamon không còn áp được lên Cinnamon mới của Mint"
+          # The same report as yesterday (nothing done yet) adds nothing to the issue.
+          marker="<!-- cinnamon-patches $(sha256sum report.txt | cut -c1-16) -->"
+          {
+            echo "Có thay đổi của CaramOS trong file của Cinnamon không còn áp được lên Cinnamon mới nhất của Mint (\`tools/qa/cinnamon_patch_check.py\`):"
+            echo
+            echo '```'
+            cat report.txt
+            echo '```'
+            echo
+            echo "Mỗi dòng \`<tên>: <đường dẫn>\` là một thay đổi không còn áp được. Sau khi máy người dùng nhận bản Cinnamon này của Mint, thay đổi đó bị bỏ qua mà không báo gì."
+            echo "Cách đọc và cách chạy lại: mục \"cinnamon-patch-check\" trong \`tools/qa/README.md\`. Sửa xong thì đóng issue này."
+            echo
+            echo "${marker}"
+          } > body.md
+          number="$(gh issue list --state open --search "\"${title}\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"${title}\") | .number][0] // empty")"
+          if [ -z "${number}" ]; then
+            gh issue create --title "${title}" --body-file body.md
+            exit 0
+          fi
+          # Read whole before the search: grep -q stops at the first match, and gh would fail on the closed pipe.
+          reported="$(gh issue view "${number}" --json body,comments --jq '.body, .comments[].body')"
+          if grep -qF "${marker}" <<< "${reported}"; then
+            echo "Issue #${number} already has this report"
+          else
+            gh issue comment "${number}" --body-file body.md
+          fi

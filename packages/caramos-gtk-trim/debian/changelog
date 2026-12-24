@@ -1,0 +1,9 @@
+caramos-gtk-trim (1.0.0) noble; urgency=medium
+
+  * First version: a GTK 3 module that calls malloc_trim(0) 30 s after a
+    program starts and 5 s after the last change of its theme, icons,
+    cursor or font. Measured on the Xfce VM (2 GiB, 21/12): 25 MiB less
+    used RAM after login in the Windows look, and the 80 MiB an Xfce session
+    kept after a dozen looks given back.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 21:00:00 +0700

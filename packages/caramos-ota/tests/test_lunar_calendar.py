@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import csv
+import datetime
+import hashlib
 import importlib
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -79,6 +83,13 @@ KNOWN_DATES = (
 )
 
 
+def lunar_months() -> list[list]:
+    """(first Gregorian day, lunar year, month, 1 for a leap month, days) of every lunar month 1900-2199."""
+    with (ROOT / "tests/data/lunar-months.tsv").open(encoding="utf-8") as file:
+        rows = csv.reader((line for line in file if not line.startswith("#")), delimiter="\t")
+        return [[first, *map(int, numbers)] for first, *numbers in rows]
+
+
 class LunarAlgorithmTests(unittest.TestCase):
     def js(self, expression: str) -> object:
         node = shutil.which("node")
@@ -94,24 +105,65 @@ class LunarAlgorithmTests(unittest.TestCase):
             with self.subTest(date=date):
                 self.assertEqual({"day": day, "month": month, "year": year, "leap": leap}, lunar)
 
-    def test_a_month_is_29_or_30_days(self) -> None:
-        # Every lunar month of 2000-2030 ends on day 29 or 30.
-        lengths = self.js("""(() => {
-            const out = new Set();
-            let previous = null;
-            for (let t = Date.UTC(2000, 0, 1); t <= Date.UTC(2030, 11, 31); t += 86400000) {
-                const d = new Date(t);
-                const lunar = caramosLunar(d.getUTCDate(), d.getUTCMonth() + 1, d.getUTCFullYear());
-                if (lunar.day === 1 && previous) out.add(previous.day);
-                previous = lunar;
-            }
-            return [...out].sort();
-        })()""")
-        self.assertEqual([29, 30], lengths)
+    def test_every_day_of_the_list(self) -> None:
+        # Every day of the lunar months 1900-2199, against the list that tools/lunar wrote together with the table. The
+        # Xfce edition's two copies (Python, C) and the patch of caramos-settings-cinnamon are held to the same list.
+        months = lunar_months()
+        found = self.js(f"""(() => {{
+            const wrong = [];
+            for (const [first, year, month, leap, length] of {json.dumps(months)}) {{
+                for (let day = 1; day <= length; day++) {{
+                    const date = new Date(Date.parse(first + 'T00:00:00Z') + (day - 1) * 86400000);
+                    const l = caramosLunar(date.getUTCDate(), date.getUTCMonth() + 1, date.getUTCFullYear());
+                    if (!l || l.day !== day || l.month !== month || l.year !== year || l.leap !== (leap === 1))
+                        wrong.push([first, day, l]);
+                }}
+            }}
+            return wrong.slice(0, 5);
+        }})()""")
+        self.assertEqual([], found)
+
+    def test_the_list_leaves_no_day_out(self) -> None:
+        months = lunar_months()
+        self.assertEqual(3712, len(months))
+        for (first, *_, length), (after, *_rest) in zip(months, months[1:]):
+            self.assertIn(length, (29, 30))
+            self.assertEqual(datetime.date.fromisoformat(first) + datetime.timedelta(days=length),
+                             datetime.date.fromisoformat(after))
+
+    def test_outside_the_table(self) -> None:
+        # A person can page the calendar past it: no lunar date and no words, and nothing is thrown.
+        self.assertEqual({"day": 1, "month": 1, "year": 1800, "leap": False}, self.js("caramosLunar(25, 1, 1800)"))
+        outside = "[[24, 1, 1800], [31, 12, 1799], [1, 1, 1], [1, 1, 2201], [31, 12, 275760], [29, 2, 2023], [0, 1, 2026]," \
+                  " [1, 13, 2026], [1, 1, NaN]]"
+        self.assertEqual([None] * 9, self.js(f"{outside}.map(([d, m, y]) => caramosLunar(d, m, y))"))
+        self.assertEqual(["", ""], self.js("[caramosLunarText(new Date(2300, 0, 1), 'vi'),"
+                                           " caramosLunarText(new Date(1700, 0, 1), 'C')]"))
+
+    def test_the_cell_of_a_day(self) -> None:
+        # The block that draws a cell, run with stand-ins for Cinnamon's widgets.
+        cell = next(block for name, _anchor, block in migration.PATCHES if "caramosLunarLabel" in block)
+        found = self.js("""(() => {
+            const Clutter = { ActorAlign: { CENTER: 2 } };
+            const St = { Label: function (options) { Object.assign(this, options); },
+                         BoxLayout: function () { this.children = []; this.add_actor = a => this.children.push(a); } };
+            const draw = (iter, hover) => {
+                const button = { hover: hover, set_child(child) { this.child = child; }, connect() {} };
+                const dot_box = {};
+                (function () { %s }).call({ _selectedDate: iter });
+                const [day, lunar] = button.child.children;
+                return [day.text, lunar.text, lunar.style, lunar.opacity === undefined ? 255 : lunar.opacity];
+            };
+            return [new Date(2026, 10, 9), new Date(2026, 10, 20), new Date(2026, 10, 23), new Date(2300, 0, 1),
+                    new Date(1600, 0, 1)].map(date => draw(date, false));
+        })()""" % cell)
+        plain, orange = "font-size: 0.72em; font-weight: normal;", "font-size: 0.72em; font-weight: normal; color: #e8930c;"
+        self.assertEqual([["9", "1/10", orange, 255], ["20", "12", plain, 150], ["23", "15", orange, 255],
+                          ["1", "", plain, 150], ["1", "", plain, 150]], found)
 
     def test_year_names(self) -> None:
-        self.assertEqual(["Bính Ngọ", "Ất Tỵ", "Giáp Thìn", "Canh Tý", "Đinh Mùi"],
-                         self.js("[2026, 2025, 2024, 2020, 2027].map(caramosLunarYearName)"))
+        self.assertEqual(["Bính Ngọ", "Ất Tỵ", "Giáp Thìn", "Canh Tý", "Đinh Mùi", "Giáp Tý", "Quý Hợi"],
+                         self.js("[2026, 2025, 2024, 2020, 2027, 4, 3].map(caramosLunarYearName)"))
 
     def test_vietnamese_date(self) -> None:
         self.assertEqual(["20 tháng 11 năm 2026", "1 tháng 1 năm 2027"],
@@ -198,6 +250,108 @@ class RestoreTests(unittest.TestCase):
             migration.restore(MigrationContext(), directory)
         self.assertEqual(CALENDAR_JS, (directory / "calendar.js").read_text(encoding="utf-8"))
         self.assertTrue(any(line.startswith("warning:") for line in logged), logged)
+
+    # --- a block that an earlier release put in ---
+
+    def older(self, calendar: str = CALENDAR_JS, edit=lambda text: text) -> tuple[Path, Path, str]:
+        """An applet folder whose calendar.js has another calculation and another cell of ours, dpkg's folder that
+        records `calendar`, and what calendar.js holds. The blocks are made up: tools/build/tests checks the real
+        checksums."""
+        blocks = {f"const MSECS_IN_DAY = 24 * 60 * 60 * 1000;\n":
+                  f"\n{migration.START}: older\nfunction caramosLunar() {{ return 'lịch cũ'; }}\n{migration.END}\n",
+                  "            group.add_actor(dot_box);\n":
+                  f"            {migration.START}: older\n\n            old();\n            {migration.END}\n"}
+        text = calendar
+        for anchor, block in blocks.items():
+            text = text.replace(anchor, anchor + block)
+        known = "".join(block.lstrip("\n") for block in blocks.values())
+        patcher = mock.patch.object(migration, "OLDER_BLOCKS", {hashlib.sha256(known.encode()).hexdigest()})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        text = edit(text)
+        directory = self.applet(text, migration.patched("applet.js", APPLET_JS))
+        info = directory / "info"
+        info.mkdir()
+        md5 = hashlib.md5(calendar.encode(), usedforsecurity=False).hexdigest()
+        (info / "cinnamon-common.md5sums").write_text(
+            f"0123456789abcdef0123456789abcdef  usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js\n"
+            f"{md5}  usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js\n", encoding="utf-8")
+        return directory, info, text
+
+    def restored(self, directory: Path, info: Path, **options: bool) -> tuple[str, list[str]]:
+        logged: list[str] = []
+        with mock.patch.object(MigrationContext, "log", side_effect=logged.append):
+            migration.restore(MigrationContext(**options), directory, info)
+        return (directory / "calendar.js").read_text(encoding="utf-8"), logged
+
+    def test_an_older_block_becomes_the_new_one(self) -> None:
+        directory, info, _text = self.older()
+        applet = (directory / "applet.js").read_text(encoding="utf-8")
+        new, logged = self.restored(directory, info)
+        self.assertEqual(migration.patched("calendar.js", CALENDAR_JS), new)
+        self.assertEqual(applet, (directory / "applet.js").read_text(encoding="utf-8"))
+        self.assertEqual(0o644, (directory / "calendar.js").stat().st_mode & 0o777)
+        self.assertEqual([f"put the new lunar calendar into {directory / 'calendar.js'}"], logged)
+        self.assertEqual((new, ["the calendar shows lunar dates already"]), self.restored(directory, info))
+
+    def test_dry_run_of_the_older_block(self) -> None:
+        directory, info, text = self.older()
+        self.assertEqual(text, self.restored(directory, info, dry_run=True)[0])
+
+    def test_a_calendar_that_a_person_edited_stays(self) -> None:
+        edits = {"outside the blocks": lambda text: text.replace("WIDTH_DIGITS = 3", "WIDTH_DIGITS = 4"),
+                 "in a block": lambda text: text.replace("old();", "mine();"),
+                 "between the blocks and their marks": lambda text: text.replace(migration.END, "", 1),
+                 "an empty line more": lambda text: text.replace("class Calendar {", "\nclass Calendar {")}
+        for name, edit in edits.items():
+            with self.subTest(name):
+                directory, info, text = self.older(edit=edit)
+                stays, logged = self.restored(directory, info)
+                self.assertEqual(text, stays)
+                self.assertEqual(1, len(logged), logged)
+                self.assertTrue(logged[0].startswith("warning:"), logged)
+
+    def test_without_dpkgs_record_the_older_block_stays(self) -> None:
+        # Nobody can say then whether the rest of the file is Cinnamon's own.
+        directory, info, text = self.older()
+        (info / "cinnamon-common.md5sums").unlink()
+        stays, logged = self.restored(directory, info)
+        self.assertEqual(text, stays)
+        self.assertTrue(logged[0].startswith("warning:"), logged)
+
+    def test_both_or_neither_with_an_older_block(self) -> None:
+        directory, info, text = self.older()
+        (directory / "applet.js").write_text("another applet\n", encoding="utf-8")
+        stays, logged = self.restored(directory, info)
+        self.assertEqual(text, stays)
+        self.assertEqual(1, len(logged), logged)
+        self.assertTrue(logged[0].startswith("warning: the calendar applet in"), logged)
+
+    def test_a_write_that_is_cut_leaves_the_file_whole(self) -> None:
+        directory, info, text = self.older()
+        before = sorted(path.name for path in directory.iterdir())
+        with mock.patch.object(migration.os, "replace", side_effect=OSError("cut")), self.assertRaises(OSError):
+            self.restored(directory, info)
+        self.assertEqual(text, (directory / "calendar.js").read_text(encoding="utf-8"))
+        self.assertEqual(before, sorted(path.name for path in directory.iterdir()))
+        self.assertEqual(migration.patched("calendar.js", CALENDAR_JS), self.restored(directory, info)[0])
+
+    def test_the_content_is_on_the_disk_before_the_name_moves(self) -> None:
+        directory, info, _text = self.older()
+        calls = mock.Mock()
+        calls.fsync.side_effect = os.fsync
+        calls.replace.side_effect = os.replace
+        with mock.patch.object(migration.os, "fsync", calls.fsync), \
+                mock.patch.object(migration.os, "replace", calls.replace):
+            self.restored(directory, info)
+        self.assertEqual(["fsync", "replace"], [call[0] for call in calls.mock_calls])
+
+    def test_the_known_older_blocks(self) -> None:
+        # Three forms were on computers before 1.7.0 (tools/build/tests/test_lunar_forms.py makes them from the git
+        # history); today's block is not one of them.
+        self.assertEqual(3, len(migration.OLDER_BLOCKS))
+        _rest, blocks = migration.without_blocks(migration.patched("calendar.js", CALENDAR_JS))
+        self.assertNotIn(hashlib.sha256(blocks.encode()).hexdigest(), migration.OLDER_BLOCKS)
 
     def test_dry_run(self) -> None:
         directory = self.applet()

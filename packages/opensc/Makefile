@@ -2,7 +2,7 @@ SHELL := /usr/bin/env bash
 .SHELLFLAGS := -euo pipefail -c
 
 PACKAGE := opensc
-PPA ?= ppa:vietnamlinuxfamily/caram-os
+TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
 BUILD_IMAGE ?= ubuntu:24.04
 
@@ -33,15 +33,21 @@ UID_GID := $(shell id -u):$(shell id -g)
 # DEB_BUILD_EXTRA= (empty) runs upstream's tests too; Launchpad runs them anyway.
 DEB_BUILD_EXTRA ?= nocheck
 
-.PHONY: help fetch source deb upload clean
+.PHONY: help print-version fetch source deb upload upload-test clean
 
 help:
 	@printf '%s\n' 'opensc: Ubuntu 24.04 OpenSC that reads Vietnamese CA tokens (ePass2003 ENTERSAFE-ESPK) and reports PIN tries' '' \
 	  '  make fetch       Download Ubuntu'"'"'s $(UBUNTU_VERSION) source from Launchpad and check its SHA-256 (build/ubuntu/)' \
 	  '  make source      Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
 	  '  make deb         Build the .debs from that source package in an Ubuntu 24.04 container (build/debs/)' \
-	  '  make upload      Sign and upload the source package to $(PPA)' \
+	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
+	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
+	  '  make print-version  The source and its version, for the release'"'"'s package list (one line)' \
 	  '  make clean       Remove build/'
+
+# One line, `<source> <version>`: caramos-ota's tools/ppa-packages.py lists this version in a release.
+print-version:
+	@printf '%s %s\n' '$(PACKAGE)' '$(VERSION)'
 
 fetch:
 	mkdir -p $(UBUNTU)
@@ -89,12 +95,12 @@ deb:
 	  cp ../*.deb /build/debs/; cp ../*.ddeb /build/debs/ 2>/dev/null || true'
 	@ls -1 $(BUILD)/debs
 
+# HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
 upload:
-	test -f $(BUILD)/$(PACKAGE)_$(VERSION)_source.changes
-	if ! gpg --verify $(BUILD)/$(PACKAGE)_$(VERSION)_source.changes >/dev/null 2>&1; then \
-	  debsign -k'$(GPG_KEY)' $(BUILD)/$(PACKAGE)_$(VERSION)_source.changes; \
-	fi
-	dput '$(PPA)' $(BUILD)/$(PACKAGE)_$(VERSION)_source.changes
+	python3 -I '$(TOP)/tools/release/upload.py' opensc --ppa main --key '$(GPG_KEY)'
+
+upload-test:
+	python3 -I '$(TOP)/tools/release/upload.py' opensc --ppa test --n '$(N)' --key '$(GPG_KEY)'
 
 clean:
 	rm -rf $(BUILD)

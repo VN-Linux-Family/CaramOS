@@ -1,0 +1,96 @@
+# The input method (plan-phase-2c Task 9).
+#
+# What a person deleted on a 1.x computer is deleted again (35-input-method.preinst writes the list). Only the package's
+# own file, which dpkg has just put there: with any other content it is one that a person made meanwhile. dpkg takes that
+# for a person's wish once it has a record of the file. After a power cut between the file and its record it gets none
+# before the package's next version, and that one puts the file there again: until then the line stays in the list.
+#
+# The unit turns the Lotus server on for every account, at each start. Nothing is started, stopped or waited for here: a
+# start during the update at the boot has hung machines (fixed in 1.5.3.1), and every way that installs this package
+# ends in a restart. On a 1.x computer the unit is on when its link is there, and only then: `../<unit>` is the link of
+# the migrations and of the ISOs, the absolute one that of a person who switched it on by hand. It moves to the
+# package's unit, because the old unit file goes at the handover. A link to a unit file that somebody deleted goes, and
+# so does one to a unit whose program somebody deleted or closed (chmod -x): with ours behind it, it would switch the
+# unit on. update-state writes down how it is, so that debhelper's rule below, which every other computer gets, keeps it
+# that way at every later version.
+case "$1" in
+    configure)
+        list=$DPKG_ROOT/var/lib/caramos/input-method-deleted
+        old=
+        waiting=
+        if [ -f "$list" ]; then
+            while read -r word path why; do
+                file=$DPKG_ROOT/$path
+                if [ "$word" = old ]; then
+                    old=yes
+                fi
+                if [ "$word" = away ]; then
+                    recorded=$(caramos_recorded_md5 caramos-settings-common "/$path")
+                    if [ -z "$recorded" ]; then
+                        waiting="$waiting$word $path $why
+"
+                    fi
+                fi
+                if [ "$path" = - ] || [ ! -f "$file" ] || [ -L "$file" ]; then
+                    continue
+                fi
+                sha256=$(caramos_sha256 "$file")
+                shipped=$(caramos_adopt_shipped "/$path")
+                if [ "$sha256" != "$shipped" ]; then
+                    continue
+                fi
+                if [ "$word" = away ]; then
+                    rm -f -- "$file"
+                    caramos_log "input method: /$path stays away, $why"
+                else
+                    caramos_log "input method: /$path is back, $why"
+                fi
+            done < "$list"
+        fi
+
+        unit=caramos-fcitx5-lotus-system-enable.service
+        ours=usr/lib/systemd/system/$unit
+        former=etc/systemd/system/$unit
+        boot=usr/local/sbin/caramos-fcitx5-lotus-system-enable
+        link=$DPKG_ROOT/etc/systemd/system/multi-user.target.wants/$unit
+        target=$(readlink -- "$link") || target=
+        if [ "$target" = "../$unit" ] || [ "$target" = "/$former" ]; then
+            program=$(caramos_real "/$boot")
+            if grep -qsF -e "/$boot" -- "$DPKG_ROOT/$former" && { [ ! -f "$program" ] || [ ! -x "$program" ]; }; then
+                rm -f -- "$link"
+                why="its program was deleted or switched off on this computer"
+            elif [ ! -f "$DPKG_ROOT/$former" ]; then
+                rm -f -- "$link"
+                why="it was deleted on this computer"
+            fi
+            if [ -n "$old" ] && [ ! -L "$link" ]; then
+                caramos_log "input method: $unit stays off, $why"
+            fi
+        fi
+        if [ -z "$old" ] && deb-systemd-helper --quiet was-enabled "$unit"; then
+            verb=enable
+        else
+            verb=update-state
+        fi
+        # As debhelper does: a unit that cannot be switched on is no reason to stop an update.
+        deb-systemd-helper "$verb" "$unit" > /dev/null ||
+            caramos_log "input method: deb-systemd-helper $verb $unit failed"
+        # Only now: `enable` makes the link to a unit file in /etc too, when one is there.
+        target=$(readlink -- "$link") || target=
+        if [ "$target" = "../$unit" ] || [ "$target" = "/$former" ]; then
+            rm -f -- "$link.caramos-new" # after a kill
+            ln -s -T -- "/$ours" "$link.caramos-new"
+            caramos_settle "$link.caramos-new" "$link"
+        fi
+
+        # Last: after a kill all of the above needs it again.
+        if [ -n "$waiting" ]; then
+            rm -f -- "$list.caramos-new" # after a kill; never written through
+            printf '%s' "$waiting" > "$list.caramos-new"
+            caramos_settle "$list.caramos-new" "$list"
+        elif [ -e "$list" ]; then
+            rm -f -- "$list" "$list.caramos-new"
+            rmdir --ignore-fail-on-non-empty -- "$DPKG_ROOT/var/lib/caramos"
+        fi
+        ;;
+esac

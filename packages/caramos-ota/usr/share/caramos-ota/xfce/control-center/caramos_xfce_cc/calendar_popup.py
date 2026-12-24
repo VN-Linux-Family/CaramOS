@@ -71,7 +71,8 @@ class DayCell(Gtk.Button):
         w.set_class(self, "caramos-cc-cal-today", date == today)
         w.set_class(self.number, "caramos-cc-cal-weekend", month.weekend(month.weekday(date)))
         w.set_class(self.lunar, "caramos-cc-cal-mark", lunar.marked(day) and not other)
-        self.get_accessible().set_name(f"{local(date).format('%A %x')}, {lunar.lunar_text(date, language)}")
+        words = [local(date).format("%A %x"), lunar.lunar_text(date, language)]
+        self.get_accessible().set_name(", ".join(filter(None, words)))
 
 
 class CalendarPopup(CardPopup):
@@ -142,13 +143,13 @@ class CalendarPopup(CardPopup):
         self.connect("scroll-event", self._on_scroll)
 
     def left(self, area: Gdk.Rectangle, width: int) -> int:
-        """Above the clock, centred on it, as Cinnamon opens its calendar; inside the screen."""
+        """Above (or below) the clock, centred on it, as Cinnamon opens its calendar; inside the screen."""
 
         middle = self._anchor[0] if self._anchor else area.x + area.width - EDGE - width // 2
         return max(area.x + EDGE, min(middle - width // 2, area.x + area.width - EDGE - width))
 
-    def show_popup(self, anchor: tuple[int, int] | None, event_time: int = Gdk.CURRENT_TIME) -> None:
-        """anchor: (middle, top) of the clock on the screen."""
+    def show_popup(self, anchor: tuple[int, int, int] | None, event_time: int = Gdk.CURRENT_TIME) -> None:
+        """anchor: (middle, top, bottom) of the clock on the screen."""
 
         if self.first_day is None:
             self.first_day = month.locale_week_start(lunar.is_vietnamese(self.time_language))
@@ -174,8 +175,11 @@ class CalendarPopup(CardPopup):
         else:
             self.date.set_text(now.format("%-d %B %Y") or "")
         # The year's name on one line: "Bính Ngọ" is a name.
-        name = lunar.year_name(lunar.of(self.today).year)
-        self.lunar.set_text(lunar.lunar_text(self.today, self.language).replace(name, name.replace(" ", "\u00a0")))
+        text, today = lunar.lunar_text(self.today, self.language), lunar.of(self.today)
+        if today is not None:
+            name = lunar.year_name(today.year)
+            text = text.replace(name, name.replace(" ", "\u00a0"))
+        self.lunar.set_text(text)
 
     def show_month(self, year: int, month_number: int) -> None:
         self.shown = (year, month_number)

@@ -22,6 +22,7 @@
 G_BEGIN_DECLS
 
 #define CC_POPUP_CARD_WIDTH 362 /* the Cinnamon applet's card, border included */
+#define CC_POPUP_TAHOE_WIDTH 400 /* "Kính kiểu macOS": its 384 px column and 8 px either side (tahoe.css) */
 #define CC_POPUP_WIFI_LIST_LIMIT 7
 #define CC_POPUP_VPN_LIST_LIMIT 7
 

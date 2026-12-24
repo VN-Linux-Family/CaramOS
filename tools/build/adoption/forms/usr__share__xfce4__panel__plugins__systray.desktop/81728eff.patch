@@ -1,0 +1,15 @@
+--- a/usr/share/xfce4/panel/plugins/systray.desktop
++++ b/usr/share/xfce4/panel/plugins/systray.desktop
+@@ -1,3 +1,5 @@
++# CaramOS Xfce (caramos-ota): runs inside the panel instead of a wrapper-2.0 process of its own (about
++# 10 MiB each). Xfce's file is /usr/share/xfce4/panel/plugins/systray.desktop.distrib, a local dpkg diversion.
+ [Xfce Panel]
+ Type=X-XFCE-PanelPlugin
+ Encoding=UTF-8
+@@ -82,5 +84,5 @@
+ Icon=org.xfce.panel.systray
+ X-XFCE-Module=systray
+ X-XFCE-Unique=SCREEN
+-X-XFCE-Internal=FALSE
++X-XFCE-Internal=true
+ X-XFCE-API=2.0

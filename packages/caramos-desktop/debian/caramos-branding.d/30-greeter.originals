@@ -1,0 +1,3 @@
+# Hook 0100 wrote CaramOS's wallpaper into it. Only lightdm-gtk-greeter reads this folder, and neither edition has it:
+# nothing takes the edit's place.
+/etc/lightdm/lightdm-gtk-greeter.conf.d/99_linuxmint.conf mint-artwork

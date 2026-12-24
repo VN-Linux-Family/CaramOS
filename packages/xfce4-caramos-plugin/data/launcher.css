@@ -1,9 +1,10 @@
 /* The CaramOS launcher on Xfce (ln-window.c): the look of the CaramOS look's launcher on Cinnamon (caramos-looks
    look/modules/start-menu/launcher/style.css), in GTK 3 CSS. A bubble 624 x 656, radius 24, 8 px from the screen's
    edge and from the shelf; search 60 px high over a hairline; "Mở gần đây" and the folders in five columns, 48 px
-   icons in 117 x 112 cells. Nearly opaque (0.98) when xfwm4's compositor runs, opaque without it (.opaque): below
-   0.98 the desktop's words read through, so not Cinnamon's 0.94. No blur and no shadow. Colours: the CaramOS look's
-   palette, light, and dark under .dark (the GTK theme's background is dark).
+   icons in 117 x 112 cells. Its background is a glass (ln-window.c update_glass, owner 20/12): the blurred wallpaper
+   under it, the colour over it at "Độ trong suốt" as on Cinnamon; never the windows or the desktop's words behind.
+   The colours here are solid, for a bubble drawn before its glass. No shadow. Colours: the CaramOS look's palette,
+   light, and dark under .dark (the GTK theme's background is dark).
    Loaded once for the panel's screen, above the account's gtk.css: every rule is under .caramos-ln-window. */
 
 window.caramos-ln-window {
@@ -11,14 +12,14 @@ window.caramos-ln-window {
 }
 
 .caramos-ln-window .caramos-ln {
-  background-color: rgba(247, 249, 247, 0.98);
+  background-color: rgb(247, 249, 247);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 24px;
   color: #1a1f1b;
 }
 
 .caramos-ln-window.dark .caramos-ln {
-  background-color: rgba(30, 35, 32, 0.98);
+  background-color: rgb(30, 35, 32);
   border-color: rgba(255, 255, 255, 0.08);
   color: #e9eee9;
 }
@@ -65,11 +66,7 @@ window.caramos-ln-window {
   min-height: 40px;
   padding: 0 14px;
   border-radius: 20px;
-  background-color: #e7eee9;
-}
-
-.caramos-ln-window.dark .caramos-ln-search {
-  background-color: #2c332e;
+  background-color: transparent; /* as launcher.js draws it: the words on the glass, the line under them */
 }
 
 .caramos-ln-window .caramos-ln-search-icon {
@@ -215,6 +212,39 @@ window.caramos-ln-window {
 
 .caramos-ln-window .caramos-ln-groups .caramos-ln-title {
   padding-top: 8px;
+}
+
+/* A right click on an app: "Unpin" or "Pin to the top" (launcher-6), as .caramos-ln-menu of launcher.js. */
+.caramos-ln-window popover.caramos-ln-menu {
+  padding: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 12px;
+  background-color: #e7eee9;
+  box-shadow: none;
+}
+
+.caramos-ln-window.dark popover.caramos-ln-menu {
+  border-color: rgba(255, 255, 255, 0.08);
+  background-color: #2c332e;
+}
+
+.caramos-ln-window button.caramos-ln-menu-item {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 10pt;
+  color: #1a1f1b;
+}
+
+.caramos-ln-window.dark button.caramos-ln-menu-item {
+  color: #e9eee9;
+}
+
+.caramos-ln-window button.caramos-ln-menu-item:hover {
+  background-color: #d6eadc;
+}
+
+.caramos-ln-window.dark button.caramos-ln-menu-item:hover {
+  background-color: #244331;
 }
 
 /* groups = sidebar: the groups in a column on the left, the chosen one tinted as a chosen tile. */

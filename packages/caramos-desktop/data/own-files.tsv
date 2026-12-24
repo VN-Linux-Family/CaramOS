@@ -1,0 +1,9 @@
+# Every own file that a .replace line has put in the place of another package's file, also after the line has gone.
+# <package>TAB<target path>TAB<path of the own file>TAB<- while the line is there, else the first version without it>
+#
+# The own file is shipped as long as its row is here, also after its line has gone: dpkg deletes what a new version no
+# longer has when it unpacks it, and the link goes only when that version is configured, and a computer that was off for
+# weeks can skip versions. tools/maintscripts.py stops the build of a version that does not ship it. A row (and with it
+# the own file) can go when no computer has a version with the line any more.
+# An own file that a script makes, such as those in /etc/caramos/identity, needs no row: dpkg never deletes it.
+caramos-settings-common	/usr/bin/mint-remove-application	/usr/libexec/caramos/mint-remove-application	-

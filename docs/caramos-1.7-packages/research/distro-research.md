@@ -250,7 +250,7 @@ Source confirmation [src] `src/dpkg/configure.c` (guillemj/dpkg main): for a con
 - **xfce4-panel caveat** [src] `src/xfce4-panel/migrate-main.c`: when the panel channel has no layout it loads `xfce4/panel/default.xml` from the XDG config dirs and copies every property into the user's channel with `xfconf_channel_set_property` – frozen per user. With Mint's approach (layout as a system channel) properties stay system values until the panel or the user writes them, but the panel writes plugin ids/properties as soon as the user edits anything, so in practice a changed layout does not reach users who touched their panel. Changing an existing user's panel needs a per-user step (CaramOS's own note "Xfce Debian look": panel 4.18 loads Xfce's `default.xml` when `/panels` is missing – consistent with this code).
 - Xubuntu's `/etc/xdg/xdg-<session>/` pattern (1.2) puts all of this in a directory no other package owns.
 
-### 4.6 Applied to CaramOS's 97 migrations
+### 4.6 Applied to CaramOS's migrations (97 when this was written; 105 on 21/12)
 The migrations in `packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota_update/migrations/` mix: system files under `/etc` (58 mention `/etc/`), Cinnamon code under `/usr/share/cinnamon/` (14), gsettings/dconf (23), per-user home edits (19), package installs (5). Mapping in the final section.
 
 ---
@@ -338,7 +338,7 @@ The migrations in `packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ot
 - Same git branch; `debian/changelog` per series generated at upload time.
 - Version `X.Y.Z[.N]-0caramosK~24.04.1` for noble and `…~26.04.1` for resolute when the content differs; if the arch:all binary is identical, upload to noble only and **copy binaries** to resolute in the PPA (Launchpad's recommended path) with plain `X.Y.Z-0caramosK`. The CaramOS release number (`x.y.z.n`, AGENTS.md) maps to the upstream part; `-0caramosK` stays for "rebuild with no change on the machine".
 - Series differences: build-time `dpkg-parsechangelog -SDistribution` → substvars (`${caramos:Mint-Depends}`) and per-series payload dirs; runtime checks of `UBUNTU_CODENAME` in scripts.
-- Rebuilt third-party packages (fcitx5, muffin, cinnamon if ever) use `<upstream-version>+caramosN` and an APT pin for the PPA (Mint's `Pin-Priority: 700` pattern), with a CI check that alerts when Mint publishes a newer version.
+- Rebuilt third-party packages (fcitx5, muffin, cinnamon if ever) use `<upstream-version>+caramosN` and an APT pin for the PPA (Mint's `Pin-Priority: 700` pattern), with a CI check that alerts when Mint publishes a newer version. (Note, 21/12: the APT pin was not adopted; the owner chose to keep no pin, as today. See design.md 4.1.2.)
 
 ### What stays build-time (ISO only)
 GRUB/isolinux menus on the medium, `.disk/info`, volume label, casper options, live user, squashfs settings (128K blocks), `filesystem.manifest-remove`, installer branding that ubiquity (or live-installer, if Mint 27's ISO switches) reads from the medium, locale precompile, `apt` caches. The ISO build becomes: extract Mint ISO → `apt install caramos-desktop-<edition>` from the PPA (plus local .debs for unreleased changes) → image-only steps → repack. Hooks 0100/0200/0900 shrink to image-only work; 0150 (fcitx5-lotus) and 0170 (spices) become package dependencies.

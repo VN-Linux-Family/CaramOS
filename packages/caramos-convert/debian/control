@@ -1,0 +1,33 @@
+Source: caramos-convert
+Section: admin
+Priority: optional
+Maintainer: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Build-Depends: debhelper-compat (= 13)
+Rules-Requires-Root: no
+Standards-Version: 4.6.2
+Homepage: https://caramos.vietnamlinuxfamily.net
+
+Package: caramos-convert
+Architecture: all
+# All of them before the preinst: apt configures one that is missing first, and a refusal then leaves nothing half
+# installed. policykit-1 is for Linux Mint 20, where pkexec is no package of its own: it is refused by our text, not by apt.
+Pre-Depends: ${misc:Pre-Depends},
+             python3,
+             python3-gi,
+             gir1.2-gtk-3.0,
+             python3-apt,
+             pkexec | policykit-1,
+             systemd
+Depends: ${misc:Depends}
+Description: turn this Linux Mint computer into CaramOS
+ CaramOS is a Linux Mint for people in Vietnam: Vietnamese typing that works
+ from the first start, its own look, and an App Center with the software people
+ use there. This package turns a computer with Linux Mint 22, 22.1, 22.2 or
+ 22.3, Cinnamon or Xfce, into CaramOS. Documents, accounts and installed
+ programs stay.
+ .
+ Installing it changes nothing yet. It opens a window that says what changes,
+ what stays, how much is downloaded and how to go back, and starts when the
+ person says so. At the end the package removes itself.
+ .
+ On any other computer it refuses to be installed and says why.

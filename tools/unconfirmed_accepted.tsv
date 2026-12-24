@@ -1,0 +1,38 @@
+# Pictures without a source on record that do not stop a release.
+# Decided by the owner of the project, 23/12/2026: released as they are, to be replaced later.
+# One picture per line: <copyright file><TAB><path>, the exact names that tools/unconfirmed_copyright.py prints, no
+# patterns. Nobody writes down a source that is not known. Once a picture is replaced, renamed or gets a source, its
+# line goes: the tool says which one.
+packages/caramos-desktop/debian/copyright.d/40-pictures	usr/share/backgrounds/caramos/01-paper-dawn-2k.jpg
+packages/caramos-desktop/debian/copyright.d/40-pictures	usr/share/backgrounds/caramos/02-indigo-night-2k.jpg
+packages/caramos-desktop/debian/copyright.d/40-pictures	usr/share/backgrounds/caramos/03-sage-mist-2k.jpg
+packages/caramos-desktop/debian/copyright.d/40-pictures	usr/share/backgrounds/caramos/04-terracotta-cutout-2k.jpg
+packages/caramos-desktop/debian/copyright.d/40-pictures	usr/share/backgrounds/caramos/05-glass-aurora-2k.jpg
+packages/caramos-ota/debian/copyright	usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/01-paper-dawn-2k.jpg
+packages/caramos-ota/debian/copyright	usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/02-indigo-night-2k.jpg
+packages/caramos-ota/debian/copyright	usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/03-sage-mist-2k.jpg
+packages/caramos-ota/debian/copyright	usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/04-terracotta-cutout-2k.jpg
+packages/caramos-ota/debian/copyright	usr/lib/python3/dist-packages/caramos_ota_update/migrations/20260804223346_change_default_wallpaper/payload/05-glass-aurora-2k.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/start/glass-1.png
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/start/glass-2.png
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/start/glass-3.png
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/start/square-1.svg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/start/square-2.svg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/start/square-3.svg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/start/square-dark-1.svg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/start/square-dark-2.svg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/previews/caramos-dark.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/previews/caramos-light.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/previews/caramos-classic-dark.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/previews/caramos-classic-light.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/previews/mac-dark.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/previews/mac-light.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/previews/xfce/caramos-dark.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/previews/xfce/caramos-light.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/previews/xfce/caramos-classic-dark.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/previews/xfce/caramos-classic-light.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/previews/xfce/mac-dark.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/customize/previews/xfce/mac-light.jpg
+packages/caramos-ota/debian/copyright	usr/share/caramos-ota/slideshow/slides/screenshots/bg.png
+assets/grub/copyright	background.png
+config/copyright	screenshots/bg.png

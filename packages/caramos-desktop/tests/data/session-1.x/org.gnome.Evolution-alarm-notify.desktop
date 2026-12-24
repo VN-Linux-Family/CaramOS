@@ -1,0 +1,14 @@
+[Desktop Entry]
+# CaramOS (caramos-ota): copy of /etc/xdg/autostart/org.gnome.Evolution-alarm-notify.desktop started through
+# /usr/local/libexec/caramos-evolution-alarm-notify, which runs it once the user has calendar events or accounts.
+Type=Application
+Name=Events and Tasks Reminders
+Comment=Event and task notifications
+Icon=org.gnome.Evolution-alarm-notify
+Exec=/usr/local/libexec/caramos-evolution-alarm-notify
+Terminal=false
+Categories=
+NoDisplay=true
+X-Meego-Priority=Low
+X-GNOME-UsesNotifications=true
+X-Ubuntu-Gettext-Domain=evolution-data-server

@@ -434,8 +434,7 @@ class DarkModeAppletContractTests(unittest.TestCase):
         return match.group(1)
 
     def test_tile_toggles_and_has_icon_fallback(self) -> None:
-        self.assertIn("createSimpleTile('dark-mode-symbolic', _('Dark mode')", self.source)
-        self.assertIn("Gio.ThemedIcon.new_from_names(['dark-mode-symbolic', 'weather-clear-night-symbolic'])", self.source)
+        self.assertIn("createSimpleTile(['dark-mode-symbolic', 'weather-clear-night-symbolic'], _('Dark mode')", self.source)
         self.assertIn("() => this._toggleDarkMode()", self.source)
 
     def test_switch_writes_like_cinnamon_settings(self) -> None:
@@ -473,3 +472,50 @@ class DarkModeAppletContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+PLUGIN_POPUP = ROOT.parent / "xfce4-caramos-plugin/src/control-center/cc-popup.c"
+
+
+class TileIconFallbackTests(unittest.TestCase):
+    """Owner 20/12: Xfce must look like Cinnamon. Under a theme without a tile's first icon (Unity's Humanity has no
+    dark-mode-symbolic nor preferences-system-power-symbolic) the applet drew no icon on Dark mode and Power mode while
+    the Xfce plugin drew its fallback; and a tile that showed its loading spinner lost its fallback names."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.source = APPLET_JS.read_text(encoding="utf-8")
+        # The source package built on Launchpad holds caramos-ota only, not the plugin next to it.
+        cls.plugin = PLUGIN_POPUP.read_text(encoding="utf-8") if PLUGIN_POPUP.is_file() else None
+
+    def applet_names(self) -> dict[str, list[str]]:
+        tiles = {}
+        for names, title in re.findall(r"create(?:Simple|Split)Tile\(\s*(\[[^\]]*\]|'[^']*'),\s*_\('([^']+)'\)",
+                                       self.source):
+            tiles[title] = re.findall(r"'([^']+)'", names)
+        return tiles
+
+    def plugin_names(self) -> dict[str, list[str]]:
+        tiles = {}
+        for names, title in re.findall(r'cc_tile_new \((CC_ICON \("[^"]+"\)|\(const char \*const\[\]\)\{[^}]*\}),\s*'
+                                       r'_\("([^"]+)"\)', self.plugin):
+            tiles[title] = re.findall(r'"([^"]+)"', names)
+        return tiles
+
+    def test_each_tile_asks_for_the_same_icons_on_both_editions(self) -> None:
+        if self.plugin is None:
+            self.skipTest("the source package has no packages/xfce4-caramos-plugin")
+        applet, plugin = self.applet_names(), self.plugin_names()
+        for title in ("Dark mode", "Night Light", "Power mode", "Accent colour", "Do not disturb", "VPN", "Bluetooth"):
+            self.assertIn(title, applet)
+            self.assertEqual(applet[title], plugin.get(title), title)
+
+    def test_power_mode_falls_back_to_an_icon_adwaita_has(self) -> None:
+        self.assertEqual(self.applet_names()["Power mode"],
+                         ["preferences-system-power-symbolic", "power-profile-balanced-symbolic"])
+
+    def test_the_spinner_gives_the_tile_back_all_its_names(self) -> None:
+        match = re.search(r"\n    _setTileLoading\(tile, loading\) \{([\s\S]*?)\n    \}\n", self.source)
+        self.assertIsNotNone(match)
+        self.assertIn("setIconNames(tile.icon, tile.normalIconName)", match.group(1))
+        self.assertNotIn("set_icon_name(tile.normalIconName)", match.group(1))

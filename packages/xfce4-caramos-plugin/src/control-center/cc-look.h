@@ -49,6 +49,14 @@ CcLook *cc_look_new_with_paths (const char *active_file, const char *looks_dir);
 /* A look of CaramOS Looks is in use (not the classic one). */
 gboolean cc_look_active (CcLook *self);
 
+/* CaramOS Looks is installed (its engine is there): the Control Center's last tile opens it, as on Cinnamon. */
+gboolean cc_look_installed (CcLook *self);
+
+/* The look in use as CaramOS Looks' sidebar names it, in LANGUAGE ("vi", else English; Vietnamese when the preset has
+ * no name in it), without its light or dark: "CaramOS", "Kiểu Windows". Its id without a preset file; NULL with no
+ * look (CaramOS's classic one). Free it. */
+char *cc_look_name (CcLook *self, const char *language);
+
 /* Its dark half is on screen; FALSE without a look. */
 gboolean cc_look_dark (CcLook *self);
 
@@ -57,6 +65,9 @@ const char *cc_look_control_center (CcLook *self);
 
 /* The look's Control Center is the quick settings ("quick"). */
 gboolean cc_look_quick (CcLook *self);
+
+/* The look's Control Center is "Kính kiểu macOS" ("tahoe"): the Tahoe layout (cc-tahoe). */
+gboolean cc_look_tahoe (CcLook *self);
 
 /* The look's clock is the date pill with the lunar date ("date-lunar"). */
 gboolean cc_look_date_lunar (CcLook *self);
@@ -72,6 +83,11 @@ int cc_look_popup_gap (CcLook *self);
  * g_strfreev. */
 char **cc_look_variant_argv (CcLook *self, gboolean dark);
 
+/* The command that makes the strip of the look's bars again at the screen's width, when the screen has another one now:
+ * python3 -I <session.py> strip-width (CaramOS Looks' xfce.strips_to_screen). NULL without a look in use. Free with
+ * g_strfreev. */
+char **cc_look_strip_width_argv (CcLook *self);
+
 /* Runs that command in a session of its own (a look that moves the bars restarts xfce4-panel, and this plugin with
  * it). While it runs, cc_look_pending is TRUE and cc_look_dark answers the half asked for; when it ends the record is
  * read again and "changed" is emitted. FALSE, and nothing changes, when it could not start or one already runs. */
@@ -84,7 +100,7 @@ void cc_look_reload (CcLook *self);
 /* The date pill's text for NOW, as Pango markup: "16/12  <span weight="normal" alpha="62%">8/11 âm</span>" ("âm" only in
  * Vietnamese, LANGUAGE as in cc_lunar_is_vietnamese); on mùng 1 and rằm the lunar part is CC_LOOK_LUNAR_MARK. VERTICAL
  * (a taskbar down the side of the screen): the lunar date under the date, without "âm", so no line is wider than the
- * bar. Free with g_free. */
+ * bar. The date alone for a day without a lunar date (cc_lunar_date). Free with g_free. */
 char *cc_look_date_pill_markup (GDateTime *now, const char *language, gboolean vertical);
 
 G_END_DECLS

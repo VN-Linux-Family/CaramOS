@@ -46,9 +46,8 @@ Commands on CaramOS test machine:
   ./tools/caramos-ota-testkit.sh release-deb
   sudo ./tools/ship-ota-to-vm.sh
 
-  # PPA source upload build
-  ./tools/caramos-ota-testkit.sh build-source
-  dput ppa:vietnamlinuxfamily/caram-os ../caramos-ota_<version>_source.changes
+  # Upload to a PPA: checks, builds HEAD, signs and sends (tools/release/README.md)
+  make upload-test N=<n>
 
   # CaramOS VM
   cd /tmp && tar -xzf caramos-ota-source-testkit.tar.gz
@@ -82,8 +81,10 @@ compile_sources() {
     usr/share/caramos-ota/driver-check/caramos-driver-check-helper \
     usr/bin/caramos-unicode \
     usr/bin/caramos-windows-transfer \
+    usr/bin/caramos-customize \
     $(find usr/lib/python3/dist-packages usr/share/caramos-ota/driver-check -name '*.py' | sort) \
-    $(find usr/share/caramos-ota/unicode usr/share/caramos-ota/windows-transfer -name '*.py' | sort)
+    $(find usr/share/caramos-ota/unicode usr/share/caramos-ota/windows-transfer -name '*.py' | sort) \
+    $(find usr/share/caramos-ota/customize -name '*.py' | sort)
   rm -rf "${pycache_prefix}"
   trap - RETURN
   echo "[OK] Python compile passed"
@@ -91,21 +92,27 @@ compile_sources() {
 }
 
 # po/<domain>/<lang>.po -> usr/share/locale/<lang>/LC_MESSAGES/<domain>.mo (installed by debian/install).
+# po/copyq/<lang>.po    -> usr/share/caramos-ota/copyq/translations/copyq_<lang>.qm: CopyQ is a Qt program.
 compile_translations() {
   cd "${PKG_DIR}"
   command -v msgfmt >/dev/null 2>&1 || {
     echo "Error: msgfmt not found. Install: sudo apt install gettext" >&2
     exit 1
   }
-  rm -rf usr/share/locale
+  rm -rf usr/share/locale usr/share/caramos-ota/copyq/translations
   local po domain lang count=0
   for po in po/*/*.po; do
     [[ -f "${po}" ]] || continue
     domain="$(basename "$(dirname "${po}")")"
     lang="$(basename "${po}" .po)"
+    count=$((count + 1))
+    if [[ "${domain}" == copyq ]]; then
+      mkdir -p usr/share/caramos-ota/copyq/translations
+      msgfmt --check --qt --output-file="usr/share/caramos-ota/copyq/translations/copyq_${lang}.qm" "${po}"
+      continue
+    fi
     mkdir -p "usr/share/locale/${lang}/LC_MESSAGES"
     msgfmt --check --output-file="usr/share/locale/${lang}/LC_MESSAGES/${domain}.mo" "${po}"
-    count=$((count + 1))
   done
   echo "[OK] Compiled ${count} translation catalog(s)"
 }
@@ -127,8 +134,9 @@ clean_build() {
   find debian -maxdepth 1 \( -name '*.substvars' -o -name '*.debhelper.log' \) -delete
   find usr/lib/python3/dist-packages -name __pycache__ -type d -prune -exec rm -rf {} +
   find usr/share/caramos-ota/driver-check -name __pycache__ -type d -prune -exec rm -rf {} +
+  find usr/share/caramos-ota/customize -name __pycache__ -type d -prune -exec rm -rf {} +
   find usr/lib/python3/dist-packages -name '*.pyc' -delete
-  rm -rf usr/share/locale
+  rm -rf usr/share/locale usr/share/caramos-ota/copyq/translations
   rm -f "${PKG_DIR}/../caramos-ota_"*.buildinfo \
         "${PKG_DIR}/../caramos-ota_"*.changes \
         "${PKG_DIR}/../caramos-ota_"*.deb \

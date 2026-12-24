@@ -1,0 +1,5 @@
+--- a/usr/share/nemo/actions/change-background.nemo_action
++++ b/usr/share/nemo/actions/change-background.nemo_action
+@@ -87 +87 @@
+-Name[vi]=Thay đổi hình nền_màn hình chính
++Name[vi]=Thay đổi hình nền _màn hình chính

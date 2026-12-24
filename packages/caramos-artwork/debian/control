@@ -1,0 +1,18 @@
+Source: caramos-artwork
+Section: x11
+Priority: optional
+Maintainer: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Standards-Version: 4.6.2
+Build-Depends: debhelper-compat (= 13)
+Rules-Requires-Root: no
+
+Package: caramos-artwork
+Architecture: all
+Depends: ${misc:Depends}
+Description: Icons, font, pointer and theme of CaramOS
+ The pictures every edition of CaramOS uses: the Tela circle icons, the
+ font Be Vietnam Pro, the drawings behind the CaramOS pointer (Bibata
+ Modern Classic) and the GTK, window and Cinnamon theme Cinnamon-Delight.
+ .
+ The package changes no setting. Its version counts its content and is
+ not the version of CaramOS.

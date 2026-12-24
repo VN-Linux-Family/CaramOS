@@ -1,13 +1,21 @@
 """CaramOS's own apps on the PPA update with CaramOS (caramos_ota/own_apps.py): only those installed, only to a newer
-version, never one that is held or half-installed, and a failure never stops the check."""
+version, never one that is held or half-installed, and a failure never stops the check. Since 1.7.0 (design 4.1.3) the
+list is every package the CaramOS PPA carries; these tests keep the apps of the old fixed list covered."""
 
 from __future__ import annotations
 
+import os
 import unittest
+from collections.abc import Callable
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import cli, own_apps
+from caramos_ota import cli, own_apps, rollout
+from test_ppa_packages import Machine
+
+# The packages of the old fixed list (OWN_APPS up to 1.6.x), as the PPA's lists name them.
+FORMER_OWN_APPS = ("caramos-business", "caramos-ky-so", "xfce4-caramos-plugin", "xfdesktop4", "xfdesktop4-data")
+PPA_NAMES = {*FORMER_OWN_APPS, "caramos-ota", "caramos-app-center"}
 
 
 def finder(status: dict[str, tuple[str, str]], candidates: dict[str, str], holds: set[str] | None = None,
@@ -20,17 +28,19 @@ def finder(status: dict[str, tuple[str, str]], candidates: dict[str, str], holds
     def newer(left: str, right: str) -> bool:
         return tuple(int(part) for part in left.split(".")) > tuple(int(part) for part in right.split("."))
 
-    return lambda: own_apps.upgradable_own_apps(status=lambda name: status.get(name, ("", "")),
-                                                candidate=lambda name: candidates.get(name, ""),
-                                                newer=newer, held=held)
+    return lambda: [upgrade.name for upgrade in own_apps.upgradable_own_apps(
+        status=lambda name: status.get(name, ("", "")), candidate=candidates.get, newer=newer, held=held,
+        names=lambda: PPA_NAMES, allowed=candidates.get)]
 
 
 class OwnAppsTests(unittest.TestCase):
-    def test_the_list(self) -> None:
-        self.assertEqual(("caramos-business", "caramos-ky-so", "xfce4-caramos-plugin", "xfdesktop4", "xfdesktop4-data"),
-                         own_apps.OWN_APPS)
-        self.assertNotIn("caramos-ota", own_apps.OWN_APPS, "the self-update installs it")
-        self.assertNotIn("caramos-app-center", own_apps.OWN_APPS, "it comes from its GitHub Release")
+    def test_the_fixed_list_is_gone(self) -> None:
+        self.assertFalse(hasattr(own_apps, "OWN_APPS"), "design 4.1.3: every package of the PPA, no fixed list")
+
+    def test_every_former_own_app_is_still_upgraded(self) -> None:
+        find = finder({name: ("ii", "1.0.0") for name in FORMER_OWN_APPS},
+                      {name: "1.1.0" for name in [*FORMER_OWN_APPS, "caramos-ota", "caramos-app-center"]})
+        self.assertEqual(sorted(FORMER_OWN_APPS), find())
 
     def test_only_installed_apps_with_a_newer_version(self) -> None:
         find = finder({"caramos-business": ("ii", "0.3.1"), "caramos-ky-so": ("ii", "0.1.0")},
@@ -38,16 +48,16 @@ class OwnAppsTests(unittest.TestCase):
         self.assertEqual(["caramos-business"], find())
 
     def test_nothing_is_installed_that_was_not(self) -> None:
-        self.assertEqual([], finder({}, {name: "9.9.9" for name in own_apps.OWN_APPS})())
+        self.assertEqual([], finder({}, {name: "9.9.9" for name in PPA_NAMES})())
 
     def test_an_older_or_missing_candidate_does_nothing(self) -> None:
         find = finder({"caramos-business": ("ii", "0.4.0"), "caramos-ky-so": ("ii", "0.1.0")},
-                      {"caramos-business": "0.3.1", "caramos-ky-so": "(none)"})
+                      {"caramos-business": "0.3.1", "caramos-ky-so": None})
         self.assertEqual([], find())
 
     def test_held_and_half_installed_apps_stay(self) -> None:
         calls: list[int] = []
-        find = finder({"caramos-business": ("hi", "0.3.1"), "caramos-ky-so": ("iU", "0.1.0"),
+        find = finder({"caramos-business": ("hi", "0.3.1"), "caramos-ky-so": ("iHR", "0.1.0"),
                        "xfce4-caramos-plugin": ("ii", "1.0.0")},
                       {"caramos-business": "0.4.0", "caramos-ky-so": "0.2.0", "xfce4-caramos-plugin": "1.1.0"},
                       holds={"xfce4-caramos-plugin"}, held_calls=calls)
@@ -60,9 +70,10 @@ class OwnAppsTests(unittest.TestCase):
         rebuild = {"xfdesktop4": "4.18.1-1build3+caramos1", "xfdesktop4-data": "4.18.1-1build3+caramos1"}
 
         def find(status: dict[str, tuple[str, str]], candidates: dict[str, str]) -> list[str]:
-            return own_apps.upgradable_own_apps(
-                status=lambda name: status.get(name, ("", "")), candidate=lambda name: candidates.get(name, ""),
-                newer=lambda left, right: left != right and left.startswith(right + "+caramos"), held=set)
+            return [upgrade.name for upgrade in own_apps.upgradable_own_apps(
+                status=lambda name: status.get(name, ("", "")), candidate=candidates.get,
+                newer=lambda left, right: left != right and left.startswith(right + "+caramos"), held=set,
+                names=lambda: PPA_NAMES, allowed=candidates.get)]
 
         self.assertEqual(["xfdesktop4", "xfdesktop4-data"], find(installed, rebuild),
                          "both together: xfdesktop4 depends on xfdesktop4-data of the same version")
@@ -71,49 +82,46 @@ class OwnAppsTests(unittest.TestCase):
                          "nothing until the PPA has the rebuild")
 
     def test_xfdesktop_goes_to_apt_in_one_command(self) -> None:
-        install = mock.Mock(return_value=True)
-        own_apps.update_installed_own_apps(install=install, find=lambda: ["xfdesktop4", "xfdesktop4-data"],
-                                           is_root=lambda: True)
-        install.assert_called_once_with(["xfdesktop4", "xfdesktop4-data"])
+        machine = Machine({"xfdesktop4": "4.19", "xfdesktop4-data": "4.19"})
+        machine.update()
+        self.assertEqual([("install", "xfdesktop4=4.19", "xfdesktop4-data=4.19")], machine.ran("install"))
 
     def test_update_installs_what_it_found(self) -> None:
-        install = mock.Mock(return_value=True)
-        updated = own_apps.update_installed_own_apps(install=install, find=lambda: ["caramos-business"],
-                                                     is_root=lambda: True)
-        self.assertEqual(["caramos-business"], updated)
-        install.assert_called_once_with(["caramos-business"])
+        machine = Machine({"caramos-business": "0.4.3"})
+        self.assertEqual(["caramos-business"], machine.update())
+        self.assertEqual([("install", "caramos-business=0.4.3")], machine.ran("install"))
 
     def test_a_failure_never_stops_the_check(self) -> None:
-        self.assertEqual([], own_apps.update_installed_own_apps(install=lambda packages: False,
-                                                                find=lambda: ["caramos-business"],
-                                                                is_root=lambda: True))
+        self.assertEqual([], Machine({"caramos-business": "0.4.3"}, install=lambda names: False).update())
 
-        def broken() -> list[str]:
+        def broken(allowed: object) -> list[own_apps.Upgrade]:
             raise OSError("apt-cache is missing")
 
-        self.assertEqual([], own_apps.update_installed_own_apps(install=mock.Mock(), find=broken,
-                                                                is_root=lambda: True))
+        self.assertEqual([], Machine({}).update(find=broken))
 
     def test_not_root_does_nothing(self) -> None:
-        install, find = mock.Mock(), mock.Mock()
-        self.assertEqual([], own_apps.update_installed_own_apps(install=install, find=find, is_root=lambda: False))
+        machine, find = Machine({"caramos-business": "0.4.3"}), mock.Mock()
+        self.assertEqual([], machine.update(is_root=lambda: False, find=find))
         find.assert_not_called()
-        install.assert_not_called()
+        machine.decide.assert_not_called()
+        self.assertEqual([], machine.calls)
 
     def test_the_self_update_leaves_them_to_the_new_engine(self) -> None:
         order: list[str] = []
-        with mock.patch.object(cli, "installed_version", side_effect=["1.5.3.1-0caramos1", "1.5.4-0caramos1"]), \
+        with mock.patch.object(rollout, "URL", ""), \
+                mock.patch.object(cli, "installed_version", side_effect=["1.5.3.1-0caramos1", "1.5.4-0caramos1"]), \
+                mock.patch.object(cli, "candidate_version", return_value="1.5.4-0caramos1"), \
                 mock.patch.object(cli, "finish_interrupted_dpkg"), \
                 mock.patch.object(cli, "repairable_packages", return_value=[]), \
                 mock.patch.object(cli, "install_packages", side_effect=lambda packages: order.append("ota") or True), \
                 mock.patch.object(cli, "update_installed_app_center", side_effect=lambda: order.append("app-center")), \
-                mock.patch.object(cli, "update_installed_own_apps", side_effect=lambda: order.append("own")), \
+                mock.patch.object(cli, "update_installed_own_apps", side_effect=lambda **_options: order.append("own")), \
                 mock.patch.object(cli.os, "execv", side_effect=lambda *args: order.append("re-exec")), \
                 mock.patch("sys.stdout"):
             cli.self_update_ota_if_needed(skip_self_update=False, reexec_args=["caramos-ota", "--check"])
         self.assertEqual(["ota", "app-center", "re-exec"], order)
 
-    def run_main(self, argv: list[str]) -> list[str]:
+    def run_main(self, argv: list[str], own: Callable[..., None] | None = None) -> list[str]:
         order: list[str] = []
         with mock.patch.object(cli, "require_root"), mock.patch.object(cli, "init_log"), \
                 mock.patch.object(cli, "acquire_lock"), mock.patch.object(cli, "log_info"), \
@@ -123,7 +131,7 @@ class OwnAppsTests(unittest.TestCase):
                 mock.patch.object(cli, "verify_repo"), mock.patch.object(cli, "apt_update"), \
                 mock.patch.object(cli, "self_update_ota_if_needed",
                                   side_effect=lambda **kwargs: order.append("self-update")), \
-                mock.patch.object(cli, "update_installed_own_apps", side_effect=lambda: order.append("own")), \
+                mock.patch.object(cli, "update_installed_own_apps", side_effect=own or (lambda **_options: order.append("own"))), \
                 mock.patch.object(cli.zalo_update, "resume_in_background"), \
                 mock.patch.object(cli, "detect_updates", return_value=(None, [])), mock.patch("builtins.print"):
             cli.main(argv)
@@ -135,6 +143,24 @@ class OwnAppsTests(unittest.TestCase):
     def test_the_engine_a_self_update_restarted_runs_it(self) -> None:
         # What 1.5.3.1 runs after installing 1.5.4: the first check that brings 1.5.4 updates the apps too.
         self.assertEqual(["self-update", "own"], self.run_main(["--check", "--skip-self-update"]))
+
+    def test_who_started_the_run(self) -> None:
+        """Only a run that nobody started waits for a better moment (auto_update.conditions): the timer's check and the
+        automatic update. The Update Center checks through pkexec and updates with --upgrade --yes, a terminal has
+        sudo; the restart after a self-update keeps the environment."""
+
+        for argv, environment, by_hand in (
+                (["--check"], {}, False), (["--check", "--skip-self-update"], {}, False),
+                (["--check"], {"PKEXEC_UID": "1000"}, True), (["--check", "--skip-self-update"], {"PKEXEC_UID": "1000"}, True),
+                (["--check"], {"SUDO_UID": "1000"}, True), (["--upgrade", "--yes"], {}, True), ([], {}, True),
+                (["--upgrade", "--yes", "--unattended"], {}, False),
+                (["--upgrade", "--yes", "--unattended"], {"SUDO_UID": "1000"}, False)):
+            with self.subTest(argv=argv, environment=environment), mock.patch.dict(os.environ, environment):
+                for name in {"PKEXEC_UID", "SUDO_UID"} - set(environment):
+                    os.environ.pop(name, None)
+                seen: list[dict[str, object]] = []
+                self.run_main(argv, own=lambda **options: seen.append(options))
+                self.assertEqual([{"by_hand": by_hand}], seen)
 
     def test_the_update_runs_it_too(self) -> None:
         self.assertEqual(["self-update", "own"], self.run_main(["--upgrade", "--yes", "--skip-self-update"]))

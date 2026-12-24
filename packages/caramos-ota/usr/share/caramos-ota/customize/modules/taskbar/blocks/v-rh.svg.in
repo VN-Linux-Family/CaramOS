@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="@{ apps_icon + 2 * pad }@" height="@{ apps_icon + apps_gap }@">
+<!-- Drawn for a 10 px space between icons, moved to the middle of the button's height (apps_icon + apps_gap). -->
+<g transform="translate(0 @{ (apps_gap - 10) / 2 }@)">
+/*@if apps_tile@*/
+  <rect x="5.5" y="2.5" width="@{ apps_icon + 5 }@" height="@{ apps_icon + 5 }@" rx="@{ round((apps_icon + 6) * 0.2) }@" fill="#ffffff" fill-opacity="0.24" stroke="#ffffff" stroke-opacity="0.16"/>
+/*@if bar_glass != 'none'@*/
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="@{ 1.0 if bar_glass == 'strong' else 0.8 }@"/>
+      <stop offset="0.22" stop-color="#ffffff" stop-opacity="@{ 0.22 if bar_glass == 'strong' else 0.12 }@"/>
+      <stop offset="0.78" stop-color="#ffffff" stop-opacity="@{ 0.18 if bar_glass == 'strong' else 0.08 }@"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="@{ 0.8 if bar_glass == 'strong' else 0.55 }@"/>
+    </linearGradient>
+    <linearGradient id="rim-lens" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="@{ 0.5 if bar_glass == 'strong' else 0.3 }@"/>
+      <stop offset="0.35" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.7" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="@{ 0.14 if bar_glass == 'strong' else 0.08 }@"/>
+    </linearGradient>
+    <radialGradient id="rim-glint">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="@{ 0.55 if bar_glass == 'strong' else 0.3 }@"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="rim-glint2">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="@{ 0.35 if bar_glass == 'strong' else 0.18 }@"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+/*@end@*/
+/*@if bar_glass != 'none'@*/
+  <clipPath id="rim-clip"><rect x="@{ 5 }@" y="@{ 2 }@" width="@{ apps_icon + 6 }@" height="@{ apps_icon + 6 }@" rx="@{ round((apps_icon + 6) * 0.2) }@"/></clipPath>
+  <g clip-path="url(#rim-clip)">
+    <!-- Glints stay inside the corner slices, so a nine-slice stretch never smears them along an edge. -->
+    <ellipse cx="@{ 5 + max(round((apps_icon + 6) * 0.2), 6) * 0.45 }@" cy="@{ 2 + max(round((apps_icon + 6) * 0.2), 6) * 0.3 }@" rx="@{ max(round((apps_icon + 6) * 0.2), 6) * 0.5 }@" ry="@{ max(round((apps_icon + 6) * 0.2), 6) * 0.32 }@" fill="url(#rim-glint)"/>
+    <ellipse cx="@{ 5 + apps_icon + 6 - max(round((apps_icon + 6) * 0.2), 6) * 0.45 }@" cy="@{ 2 + apps_icon + 6 - max(round((apps_icon + 6) * 0.2), 6) * 0.3 }@" rx="@{ max(round((apps_icon + 6) * 0.2), 6) * 0.5 }@" ry="@{ max(round((apps_icon + 6) * 0.2), 6) * 0.32 }@" fill="url(#rim-glint2)"/>
+  </g>
+  <rect x="@{ 5 + 1 }@" y="@{ 2 + 1 }@" width="@{ apps_icon + 6 - 2 }@" height="@{ apps_icon + 6 - 2 }@" rx="@{ max(round((apps_icon + 6) * 0.2) - 1, 0) }@"
+        fill="none" stroke="url(#rim)" stroke-width="@{ 2 if bar_glass == 'strong' else 1.5 }@"/>
+  <rect x="@{ 5 + 3 }@" y="@{ 2 + 3 }@" width="@{ apps_icon + 6 - 6 }@" height="@{ apps_icon + 6 - 6 }@" rx="@{ max(round((apps_icon + 6) * 0.2) - 3, 0) }@"
+        fill="none" stroke="url(#rim-lens)" stroke-width="2"/>
+/*@end@*/
+
+/*@else@*/
+  <rect x="3" y="0" width="@{ apps_icon + 10 }@" height="@{ apps_icon + 10 }@" rx="6" fill="#ffffff" fill-opacity="0.14"/>
+/*@end@*/
+/*@if apps_indicator == 'arrow'@*/
+  <path d="M0 @{ (apps_icon + 10) / 2 - 4.5 }@ L4.5 @{ (apps_icon + 10) / 2 }@ L0 @{ (apps_icon + 10) / 2 + 4.5 }@ Z" fill="#ffffff"/>
+/*@end@*/
+</g>
+</svg>

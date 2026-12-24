@@ -1,0 +1,248 @@
+CÁCH QUAY LẠI LINUX MINT
+
+Bạn chép tệp này vào USB trước khi làm cách 2. Khôi phục bản sao lưu Timeshift sẽ xóa thư mục /var/lib/caramos, và tệp này nằm trong đó.
+
+Có ba cách. Cách 1 chỉ đổi giao diện của một tài khoản. Cách 2 và cách 3 đưa cả máy về Linux Mint.
+
+@IF_APPS@
+Lúc chuyển sang CaramOS, máy chưa cài được @APPS@. Lúc nào cần thì bạn mở Terminal rồi gõ:
+
+@INSTALL@
+
+@END_APPS@
+
+1. Chỉ lấy lại giao diện và bộ gõ cũ
+
+Mở Terminal trong tài khoản muốn đổi rồi gõ:
+
+    caramos-restore-mint-look
+
+Sau đó đăng xuất và đăng nhập lại. Giao diện Mint và bộ gõ bạn dùng trước đây sẽ trở lại. Các tài khoản khác vẫn giữ giao diện CaramOS.
+
+
+2. Đưa cả máy về như cũ bằng bản sao lưu Timeshift
+
+Cách này dùng được nếu lúc chuyển sang CaramOS bạn đã chọn tạo bản sao lưu Timeshift.
+
+Bình thường Timeshift không đụng tới thư mục nhà, nên tài liệu của bạn vẫn còn nguyên. Nhưng nếu trong cài đặt Timeshift bạn từng chọn sao lưu cả thư mục nhà, thì thư mục nhà cũng quay về lúc đó: mọi thứ bạn tạo hay sửa sau ngày chuyển sang CaramOS đều mất. Khi đó, hoặc khi bạn không nhớ rõ, hãy chép tài liệu ra USB trước.
+
+- Trước hết, làm cách 1 trong từng tài khoản của máy, nhớ đăng xuất rồi đăng nhập lại.
+- Mở Timeshift trong menu, chọn bản sao lưu có ghi chú "Trước khi chuyển sang CaramOS" rồi bấm Khôi phục. Khôi phục xong, máy khởi động lại vào Linux Mint. Nếu máy không tự khởi động lại thì bạn khởi động lại.
+
+Nếu màn hình chính không lên, bạn không làm được cách 1. Bạn bỏ qua nó và làm như sau:
+
+- Bấm Ctrl+Alt+F3 rồi đăng nhập ở màn hình chữ bằng tài khoản quản trị máy.
+- Gõ hai lệnh dưới đây. Lệnh đầu giúp chữ tiếng Việt hiện đủ dấu, có báo lỗi thì bạn cứ làm tiếp. Lệnh sau chép tệp này vào thư mục nhà:
+
+    setfont Vietnamese-Fixed16
+    cp /var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt ~/
+
+- Mở Timeshift:
+
+    sudo timeshift --restore
+
+- Trong danh sách hiện ra, tìm dòng có chữ CaramOS ở cuối, gõ số ở đầu dòng đó rồi nhấn Enter. Chưa thấy dòng đó thì gõ n rồi nhấn Enter để xem tiếp.
+- Với những câu hỏi sau đó, bạn chỉ cần nhấn Enter. Riêng câu cuối cùng, "Continue with restore? (y/n)", bạn phải gõ y rồi nhấn Enter, kể cả khi màn hình ghi câu này bằng tiếng Việt.
+- Mỗi câu chỉ chờ một phút. Quá một phút, Timeshift tự thoát mà chưa đổi gì, bạn chạy lại lệnh trên là được.
+- Khôi phục xong, máy tự khởi động lại. Nếu không, bạn gõ sudo reboot. Vào lại Linux Mint rồi, bạn làm phần cuối của tệp này trong từng tài khoản.
+
+
+3. Đưa cả máy về Linux Mint khi không có bản sao lưu
+
+- Trước hết, làm cách 1 trong từng tài khoản của máy, nhớ đăng xuất rồi đăng nhập lại. Nếu màn hình chính không lên, bạn bỏ qua bước này: bấm Ctrl+Alt+F3, đăng nhập ở màn hình chữ bằng tài khoản quản trị máy, làm các bước còn lại, rồi làm phần cuối của tệp này trong từng tài khoản.
+- Gỡ các gói của CaramOS:
+
+    sudo apt purge 'caramos-*'
+
+@IF_OWN@
+- Trả lại chỗ cũ những nguồn phần mềm của bạn mà CaramOS đã cất đi lúc chuyển:
+
+@MOVES@
+
+@END_OWN@
+- Tải lại danh sách phần mềm:
+
+    sudo apt update
+
+- Khởi động lại máy:
+
+    systemctl reboot
+
+Có hai điều bạn nên biết. Bộ gõ fcitx5 và vài gói khác do CaramOS dựng lại vẫn ở trên máy cho tới khi Mint có bản mới hơn, và vẫn dùng bình thường. Máy nào trước đây là Linux Mint 22, 22.1 hay 22.2 thì giờ ở lại Linux Mint 22.3. Bạn đừng đặt lại danh sách nguồn cũ của Mint, nếu không máy sẽ không nhận được bản cập nhật nào nữa.
+
+
+Phần cuối: khi đã làm cách 2 hay cách 3 mà chưa làm được cách 1
+
+Khi đó thư mục nhà vẫn giữ cài đặt của CaramOS. Bạn làm các bước dưới đây cho từng tài khoản. Tài khoản nào đã làm xong cách 1 thì bỏ qua.
+
+Trước hết, khởi động lại máy và đừng đăng nhập vào màn hình chính.
+
+Muốn vừa đọc tệp này vừa gõ lệnh, bạn mở hai màn hình chữ: Ctrl+Alt+F4 để đọc, Ctrl+Alt+F3 để gõ. Ở màn hình để đọc, bạn đăng nhập rồi gõ lệnh đầu cho chữ đủ dấu, sau đó mở tệp bằng lệnh thứ hai nếu đã làm cách 2 ở màn hình chữ, hoặc lệnh thứ ba nếu đã làm cách 3. Bấm q để đóng tệp:
+
+    setfont Vietnamese-Fixed16
+    less ~/CACH-QUAY-LAI.txt
+    less /var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt
+
+Bấm Ctrl+Alt+F3, đăng nhập bằng tài khoản cần làm rồi gõ:
+
+    cd ~/.local/share/caramos/before-caramos && mkdir -p ~/caramos-settings && ls
+
+Nếu trong danh sách hiện ra có dconf.ini, cài đặt cũ của tài khoản này vẫn còn và bạn làm tiếp được. Nếu máy báo không có thư mục đó, tài khoản này không có cài đặt cũ nào được cất lại. Bạn dừng ở đây, đừng gõ các lệnh bên dưới và để nguyên mọi thứ: tài khoản vẫn dùng được như đang có.
+
+Bạn gõ từng lệnh, theo đúng thứ tự. Lệnh nào báo "No such file or directory" ("Không có tập tin hoặc thư mục như vậy") nghĩa là tài khoản không có mục đó, bạn cứ gõ lệnh tiếp theo. Cài đặt đang dùng không bị xóa mà được cất vào thư mục caramos-settings trong thư mục nhà.
+
+Lấy lại cài đặt giao diện:
+
+    cp --backup=numbered -t ~/caramos-settings ~/.config/dconf/user && ls dconf.ini && dconf reset -f /
+    dconf load / < dconf.ini
+
+Nếu là máy Cinnamon:
+
+    mv --backup=numbered -t ~/caramos-settings ~/.config/cinnamon/spices
+    cp -a spices ~/.config/cinnamon/
+
+Nếu là máy Xfce:
+
+    mv --backup=numbered -t ~/caramos-settings ~/.config/xfce4/panel ~/.config/xfce4/xfconf
+    cp -a panel ~/.config/xfce4/
+    mkdir -p ~/.config/xfce4/xfconf
+    cp -a xfconf ~/.config/xfce4/xfconf/xfce-perchannel-xml
+
+Tắt Lotus, bộ gõ mà CaramOS đặt cho bạn, và lấy lại bộ gõ cũ:
+
+    mv --backup=numbered -t ~/caramos-settings ~/.config/environment.d/90-fcitx5-lotus.conf ~/.config/caramos/input-method
+    mv --backup=numbered -t ~/caramos-settings ~/.xinputrc ~/.config/fcitx5
+    cp -a input-method/xinputrc ~/.xinputrc
+    cp -a input-method/fcitx5 ~/.config/
+    cp -a --update=none input-method/autostart ~/.config/
+
+Còn tài khoản khác cần làm thì gõ exit, đăng nhập bằng tài khoản đó rồi làm lại từ lệnh cd. Xong tài khoản cuối cùng thì khởi động lại máy và dùng như mọi khi:
+
+    systemctl reboot
+
+Nếu cạnh thư mục before-caramos có thêm thư mục tên before-caramos kèm một dãy chữ số, đó là bản cất thêm. Bạn không cần dùng tới, cứ để nguyên.
+
+
+GOING BACK TO LINUX MINT
+
+Before you use way 2, copy this file to a USB stick. Restoring a Timeshift snapshot deletes /var/lib/caramos, and this file lives there.
+
+There are three ways back. Way 1 changes the look of a single account. Ways 2 and 3 take the whole computer back to Linux Mint.
+
+@IF_APPS@
+During the switch to CaramOS, @APPS@ could not be installed. To add what is missing, open a terminal and run:
+
+@INSTALL@
+
+@END_APPS@
+
+1. Just the old look and input method
+
+Open a terminal in the account you want to change and run:
+
+    caramos-restore-mint-look
+
+Then log out and log back in. You get the Mint look back, along with the input method you used before. Other accounts keep the CaramOS look.
+
+
+2. The whole computer, from your Timeshift snapshot
+
+This works if you chose to make a Timeshift snapshot when you switched to CaramOS.
+
+Timeshift normally leaves home folders alone, so your files stay as they are. The exception is a Timeshift that you set up to include home folders: then they go back in time as well, and everything you created or changed since the switch is lost. If that is your setup, or you are not sure, copy your files to a USB stick first.
+
+- Start with way 1 in every account on the computer, including the log out and log in.
+- Open Timeshift from the menu, select the snapshot whose comment is "Trước khi chuyển sang CaramOS" ("before switching to CaramOS") and click Restore. When it is done, the computer restarts into Linux Mint. If it does not restart by itself, restart it.
+
+If the desktop will not start, way 1 is not possible. Skip it and do this instead:
+
+- Press Ctrl+Alt+F3 and log in on the text screen with an administrator account.
+- Run these two commands. The first lets the screen show Vietnamese letters; if it reports an error, carry on. The second puts a copy of this file in your home folder:
+
+    setfont Vietnamese-Fixed16
+    cp /var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt ~/
+
+- Start Timeshift:
+
+    sudo timeshift --restore
+
+- In the list, find the line that ends in CaramOS, type the number at the start of that line and press Enter. If you do not see it, type n and press Enter for more.
+- Press Enter at each question after that, except the last one. At "Continue with restore? (y/n)" you have to type y and press Enter.
+- Each question waits one minute. After that Timeshift quits without having changed anything, and you can run the command again.
+- The computer restarts by itself when the restore is done. If it does not, type sudo reboot. Once you are back in Linux Mint, do the last part of this file in every account.
+
+
+3. The whole computer, without a snapshot
+
+- Start with way 1 in every account on the computer, including the log out and log in. If the desktop will not start, skip this step: press Ctrl+Alt+F3, log in on the text screen with an administrator account, do the remaining steps, and then do the last part of this file in every account.
+- Remove the CaramOS packages:
+
+    sudo apt purge 'caramos-*'
+
+@IF_OWN@
+- Move your own software sources, which CaramOS set aside during the switch, back where they were:
+
+@MOVES@
+
+@END_OWN@
+- Refresh the package lists:
+
+    sudo apt update
+
+- Restart the computer:
+
+    systemctl reboot
+
+Two things to keep in mind. fcitx5 and a few other packages that CaramOS rebuilt stay installed until Mint publishes newer versions, and they keep working. A computer that came from Linux Mint 22, 22.1 or 22.2 is now on Linux Mint 22.3 and stays there. Do not put the old Mint package list back: the computer would stop getting updates.
+
+
+The last part: after way 2 or 3, when way 1 was not done
+
+Your home folder still holds the CaramOS settings. Go through these steps for each account. Skip any account where you finished way 1.
+
+First restart the computer, and do not log in to the desktop.
+
+To read this file while you type, use two text screens: Ctrl+Alt+F4 to read, Ctrl+Alt+F3 to type. On the one for reading, log in and run the first command, which makes Vietnamese letters show. Then open the file with the second command if you used way 2 from the text screen, or with the third if you used way 3. Press q to close it:
+
+    setfont Vietnamese-Fixed16
+    less ~/CACH-QUAY-LAI.txt
+    less /var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt
+
+Press Ctrl+Alt+F3, log in as the account you want to fix and run:
+
+    cd ~/.local/share/caramos/before-caramos && mkdir -p ~/caramos-settings && ls
+
+If the list shows dconf.ini, the old settings of this account are there and you can go on. If you are told that the folder does not exist, no old settings were kept for this account. Stop here, run none of the commands below and leave everything alone: the account works as it is.
+
+Run the commands one at a time, in this order. "No such file or directory" only means that this account does not have that item, so go on with the next command. Nothing you use now is deleted: it is moved to a folder named caramos-settings in your home folder.
+
+Bring back the desktop settings:
+
+    cp --backup=numbered -t ~/caramos-settings ~/.config/dconf/user && ls dconf.ini && dconf reset -f /
+    dconf load / < dconf.ini
+
+On a Cinnamon computer:
+
+    mv --backup=numbered -t ~/caramos-settings ~/.config/cinnamon/spices
+    cp -a spices ~/.config/cinnamon/
+
+On an Xfce computer:
+
+    mv --backup=numbered -t ~/caramos-settings ~/.config/xfce4/panel ~/.config/xfce4/xfconf
+    cp -a panel ~/.config/xfce4/
+    mkdir -p ~/.config/xfce4/xfconf
+    cp -a xfconf ~/.config/xfce4/xfconf/xfce-perchannel-xml
+
+Turn off Lotus, the input method CaramOS set up for you, and bring your old one back:
+
+    mv --backup=numbered -t ~/caramos-settings ~/.config/environment.d/90-fcitx5-lotus.conf ~/.config/caramos/input-method
+    mv --backup=numbered -t ~/caramos-settings ~/.xinputrc ~/.config/fcitx5
+    cp -a input-method/xinputrc ~/.xinputrc
+    cp -a input-method/fcitx5 ~/.config/
+    cp -a --update=none input-method/autostart ~/.config/
+
+If there is another account to do, type exit, log in as that account and start again from the cd command. After the last one, restart the computer and use it as usual:
+
+    systemctl reboot
+
+You may see another folder beside before-caramos, with the same name followed by a string of digits and letters. It is an extra copy. You do not need it, so leave it where it is.

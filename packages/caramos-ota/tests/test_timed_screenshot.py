@@ -19,12 +19,13 @@ from unittest import mock
 
 from caramos_ota_update.context import MigrationContext
 
+import iso_1x
+
 ROOT = Path(__file__).resolve().parents[1]
-REPO = ROOT.parents[1]
 HELPER = ROOT / "usr/bin/caramos-print-screen"
 ENTRY = ROOT / "usr/share/applications/caramos-timed-screenshot.desktop"
 SHORTCUTS_1_5_0 = (ROOT / "tests/data/xfce4-keyboard-shortcuts.xml-1.5.0").read_text(encoding="utf-8")
-ISO_XFCE = REPO / "config/includes.chroot.xfce/etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
+ISO_XFCE = iso_1x.XFCE / "etc/xdg/caramos-xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
 migration = importlib.import_module("caramos_ota_update.migrations.20261205100200_xfce_timed_screenshot.migration")
 
 
@@ -143,18 +144,15 @@ class XfceDefaultsTests(unittest.TestCase):
         self.assertEqual("", migration.xfce_defaults_updated(new), "once")
 
     def test_after_print_screen(self) -> None:
-        # The shortcuts since Print runs caramos-print-screen, made from the file in tests/data: the source package
-        # that Launchpad builds and tests has no config/.
+        # The shortcuts since Print runs caramos-print-screen, made from 1.5.0's file in tests/data.
         flameshot = '<property name="Print" type="string" value="flameshot gui"/>'
         self.assertEqual(1, SHORTCUTS_1_5_0.count(flameshot))
         self.assert_after_print_screen(SHORTCUTS_1_5_0.replace(flameshot, migration.PRINT))
 
-    @unittest.skipUnless(ISO_XFCE.is_file(), "the source package has no config/")
     def test_after_print_screen_in_the_iso_file(self) -> None:
         self.assert_after_print_screen(
             ISO_XFCE.read_text(encoding="utf-8").replace(f"      {migration.XFCE_PROPERTY}\n", ""))
 
-    @unittest.skipUnless(ISO_XFCE.is_file(), "the source package has no config/")
     def test_new_installs_have_it(self) -> None:
         text = ISO_XFCE.read_text(encoding="utf-8")
         self.assertEqual(1, text.count(migration.XFCE_PROPERTY))

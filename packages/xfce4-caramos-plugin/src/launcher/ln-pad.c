@@ -19,6 +19,7 @@
 #include <xfconf/xfconf.h>
 
 #include "ln-appcenter.h"
+#include "ln-files.h"
 #include "ln-i18n.h"
 #include "ln-pad.h"
 
@@ -67,8 +68,10 @@ struct _LnPad
   LnFolder *folder; /* open (borrowed from groups) */
   int page;
   int selected;
+  gboolean picked; /* the selection moved by the keys since the query was typed: it follows its file (on_files_found) */
   char *preedit;
   guint search_id;
+  LnFiles *files; /* the files of the home folder for the search (ln-files.h) */
 
   gboolean open;
   gboolean grabbed;
@@ -161,6 +164,24 @@ ln_pad_blur_path (const char *wallpaper)
     g_free (blur);
   }
   return NULL;
+}
+
+char *
+ln_pad_glass_path (const char *wallpaper)
+{
+  g_autofree char *sum = NULL, *name = NULL, *made = NULL;
+  GStatBuf picture, copy;
+
+  if (wallpaper == NULL || wallpaper[0] == '\0')
+    return NULL;
+  /* CaramOS Looks' own copy, blurred a little (owner 20/12, "Mờ vừa"); Launchpad's (36 px) only without one. */
+  sum = g_compute_checksum_for_string (G_CHECKSUM_SHA256, wallpaper, -1);
+  name = g_strdup_printf ("glass-%.16s.jpg", sum);
+  made = g_build_filename (g_get_user_config_dir (), "caramos", "look", "build", "wall", name, NULL);
+  if (g_stat (made, &copy) == 0 && S_ISREG (copy.st_mode) && g_stat (wallpaper, &picture) == 0
+      && copy.st_mtime >= picture.st_mtime)
+    return g_steal_pointer (&made);
+  return ln_pad_blur_path (wallpaper);
 }
 
 int
@@ -297,14 +318,30 @@ view_clear (PadView *v)
   v->pages = 0;
 }
 
-/* LIST (LnFolder when FOLDERS, else LnApp) in pages of columns x rows. */
+/* A file of the home folder found by the search (ln-files.h): its type's icon and its name. */
+static GtkWidget *
+file_item_new (LnPad *p, LnFile *file)
+{
+  g_autoptr (GIcon) gicon = ln_file_icon (file);
+  GtkWidget *image = gtk_image_new_from_gicon (gicon, GTK_ICON_SIZE_DIALOG);
+  GtkWidget *item;
+
+  gtk_image_set_pixel_size (GTK_IMAGE (image), p->geometry.icon);
+  item = item_new (p, file->name, image);
+  gtk_widget_set_tooltip_text (item, file->name);
+  g_object_set_data_full (G_OBJECT (item), "ln-uri", g_strdup (file->uri), g_free);
+  return item;
+}
+
+/* LIST (LnFolder when FOLDERS, else LnApp), then FILES (LnFile, may be NULL), in pages of columns x rows. */
 static void
-view_fill (LnPad *p, PadView *v, GPtrArray *list, gboolean folders)
+view_fill (LnPad *p, PadView *v, GPtrArray *list, gboolean folders, GPtrArray *files)
 {
   int per = per_page (p);
+  int apps = list != NULL ? (int) list->len : 0, n = apps + (files != NULL ? (int) files->len : 0);
 
   view_clear (v);
-  v->pages = ln_pad_page_count (list != NULL ? list->len : 0, per);
+  v->pages = ln_pad_page_count (n, per);
   for (int page = 0; page < v->pages; page++)
     {
       GtkWidget *grid = gtk_grid_new ();
@@ -312,9 +349,11 @@ view_fill (LnPad *p, PadView *v, GPtrArray *list, gboolean folders)
 
       gtk_widget_set_halign (grid, GTK_ALIGN_START);
       gtk_widget_set_valign (grid, GTK_ALIGN_START);
-      for (int i = page * per; list != NULL && i < (int) list->len && i < (page + 1) * per; i++)
+      for (int i = page * per; i < n && i < (page + 1) * per; i++)
         {
-          GtkWidget *item = folders ? folder_item_new (p, list->pdata[i]) : app_item_new (p, list->pdata[i]);
+          GtkWidget *item = i >= apps ? file_item_new (p, files->pdata[i - apps])
+                            : folders ? folder_item_new (p, list->pdata[i])
+                                      : app_item_new (p, list->pdata[i]);
           int at = i - page * per;
 
           gtk_grid_attach (GTK_GRID (grid), item, at % p->geometry.columns, at / p->geometry.columns, 1, 1);
@@ -434,7 +473,7 @@ open_folder (LnPad *p, LnFolder *folder)
   gtk_label_set_text (GTK_LABEL (p->title), folder->name);
   gtk_widget_show (p->title_row);
   gtk_fixed_move (GTK_FIXED (p->fixed), p->other.stack, p->geometry.grid_x, p->geometry.grid_y + p->geometry.folder_dy);
-  view_fill (p, &p->other, folder->apps, FALSE);
+  view_fill (p, &p->other, folder->apps, FALSE, NULL);
   show_view (p, &p->other);
 }
 
@@ -505,10 +544,10 @@ build (LnPad *p, int width, int height)
           if (!app->settings)
             g_ptr_array_add (apps, app);
         }
-      view_fill (p, &p->root, apps, FALSE);
+      view_fill (p, &p->root, apps, FALSE, NULL);
     }
   else
-    view_fill (p, &p->root, p->groups, TRUE);
+    view_fill (p, &p->root, p->groups, TRUE, NULL);
   view_clear (&p->other);
   p->folder = NULL;
   p->view = NULL;
@@ -542,9 +581,8 @@ invalidate (LnPad *p)
 
 /* ---- the picture ---- */
 
-/* The wallpaper of xfdesktop (its first monitor's, workspace 0 when it keeps one per workspace), or CARAMOS_LN_WALLPAPER when set ("" for none). */
-static char *
-wallpaper (void)
+char *
+ln_pad_wallpaper (void)
 {
   const char *forced = g_getenv ("CARAMOS_LN_WALLPAPER");
   GHashTable *properties;
@@ -640,7 +678,7 @@ prepare_background (LnPad *p)
     }
   else
     {
-      g_autofree char *wall = wallpaper ();
+      g_autofree char *wall = ln_pad_wallpaper ();
 
       path = ln_pad_blur_path (wall);
     }
@@ -780,41 +818,77 @@ query_now (LnPad *p)
   return g_strstrip (g_strdup (text));
 }
 
+/* The search's view: the apps found, the App Center's, then the files of the home folder found so far (ln-files.h:
+ * none until typing pauses), as Launchpad on Cinnamon shows them. SELECT: the item chosen. */
+static void
+search_view (LnPad *p, const char *query, int select)
+{
+  gboolean strong = FALSE;
+  g_autoptr (GPtrArray) found = ln_model_search (p->model, query);
+  g_autoptr (GPtrArray) suggested = ln_appcenter_suggest (p->model, query, &strong);
+
+  /* Then the apps to get from the App Center, as Launchpad does on Cinnamon (CaramOS Looks). */
+  if (strong)
+    ln_appcenter_drop_weak (found, query);
+  g_ptr_array_extend (found, suggested, NULL, NULL);
+  ln_files_search (p->files, query);
+
+  /* The search looks through every app: an open folder closes. */
+  p->folder = NULL;
+  gtk_widget_hide (p->title_row);
+  gtk_fixed_move (GTK_FIXED (p->fixed), p->other.stack, p->geometry.grid_x, p->geometry.grid_y);
+  view_fill (p, &p->other, found, FALSE, ln_files_get_found (p->files));
+  show_view (p, &p->other);
+  if (p->other.items->len > 0)
+    select_item (p, MIN (select, (int) p->other.items->len - 1));
+}
+
 void
 ln_pad_flush_search (LnPad *p)
 {
   g_autofree char *query = query_now (p);
 
   g_clear_handle_id (&p->search_id, g_source_remove);
+  p->picked = FALSE;
   if (p->model == NULL || p->width == 0)
     return;
   if (query[0] == '\0')
     {
+      ln_files_stop (p->files);
       if (p->folder != NULL)
         open_folder (p, p->folder);
       else if (p->view != &p->root)
         show_root (p);
       return;
     }
-  {
-    gboolean strong = FALSE;
-    g_autoptr (GPtrArray) found = ln_model_search (p->model, query);
-    g_autoptr (GPtrArray) suggested = ln_appcenter_suggest (p->model, query, &strong);
+  search_view (p, query, 0);
+}
 
-    /* Then the apps to get from the App Center, as Launchpad does on Cinnamon (CaramOS Looks). */
-    if (strong)
-      ln_appcenter_drop_weak (found, query);
-    g_ptr_array_extend (found, suggested, NULL, NULL);
+/* Files found for the search shown: the view drawn again with them, the chosen item kept (files come last). A file
+ * chosen with the keys stays chosen where the newer list puts it (the files are sorted again as the walk goes), else
+ * the same place: the first item chosen by the search itself stays the first, the best match. */
+static void
+on_files_found (GPtrArray *items, gboolean done, gpointer data)
+{
+  LnPad *p = data;
+  g_autofree char *query = NULL;
+  g_autofree char *chosen = NULL;
+  GPtrArray *shown = p->other.items;
 
-    /* The search looks through every app: an open folder closes. */
-    p->folder = NULL;
-    gtk_widget_hide (p->title_row);
-    gtk_fixed_move (GTK_FIXED (p->fixed), p->other.stack, p->geometry.grid_x, p->geometry.grid_y);
-    view_fill (p, &p->other, found, FALSE);
-    show_view (p, &p->other);
-    if (found->len > 0)
-      select_item (p, 0);
-  }
+  if (!p->open || p->view != &p->other || p->folder != NULL || p->model == NULL || p->width == 0)
+    return;
+  query = query_now (p);
+  if (!ln_files_is_for (p->files, query))
+    return;
+  if (p->picked && p->selected >= 0 && p->selected < (int) shown->len)
+    chosen = g_strdup (g_object_get_data (G_OBJECT (shown->pdata[p->selected]), "ln-uri"));
+  search_view (p, query, MAX (p->selected, 0));
+  for (guint i = 0; chosen != NULL && i < shown->len; i++)
+    if (g_strcmp0 (g_object_get_data (G_OBJECT (shown->pdata[i]), "ln-uri"), chosen) == 0)
+      {
+        select_item (p, (int) i);
+        break;
+      }
 }
 
 static gboolean
@@ -879,6 +953,7 @@ activate (LnPad *p, GtkWidget *item)
 {
   LnApp *app = g_object_get_data (G_OBJECT (item), "ln-app");
   LnFolder *folder = g_object_get_data (G_OBJECT (item), "ln-folder");
+  const char *uri = g_object_get_data (G_OBJECT (item), "ln-uri");
 
   if (folder != NULL)
     open_folder (p, folder);
@@ -886,6 +961,13 @@ activate (LnPad *p, GtkWidget *item)
     {
       ln_pad_hide (p);
       p->launch (app, p->data);
+    }
+  else if (uri != NULL)
+    {
+      g_autofree char *keep = g_strdup (uri);
+
+      ln_pad_hide (p);
+      ln_files_open (p->window, keep);
     }
 }
 
@@ -1051,6 +1133,7 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
     int from = p->selected >= 0 ? p->selected : p->page * per_page (p) - (move > 0 ? 1 : 0);
 
     select_item (p, CLAMP (from + move, 0, n - 1));
+    p->picked = TRUE;
   }
   return TRUE;
 }
@@ -1153,6 +1236,7 @@ reset_content (LnPad *p)
       update_hint (p);
     }
   g_clear_handle_id (&p->search_id, g_source_remove);
+  p->picked = FALSE;
   if (p->width != 0 && (p->view != &p->root || p->folder != NULL || p->page != 0 || p->selected >= 0))
     show_root (p);
 }
@@ -1201,6 +1285,7 @@ ln_pad_show (LnPad *p, const GdkRectangle *geometry, guint32 time)
 void
 ln_pad_hide (LnPad *p)
 {
+  ln_files_stop (p->files);
   if (!p->open)
     return;
   p->open = FALSE;
@@ -1276,6 +1361,7 @@ ln_pad_new (void (*launch) (const LnApp *app, gpointer data), void (*open_change
   p->selected = -1;
   p->open_ms = -1;
   p->shown_alpha = 1.0;
+  p->files = ln_files_new (on_files_found, p);
   ln_settings_init (&p->settings);
 
   /* An opaque window: the picture covers it all, and the compositor blends nothing but the fade. */
@@ -1354,6 +1440,7 @@ ln_pad_free (LnPad *p)
   stop_anim (p);
   g_clear_handle_id (&p->search_id, g_source_remove);
   g_clear_handle_id (&p->grab_retry, g_source_remove);
+  ln_files_free (p->files);
   if (p->sizes != NULL)
     gtk_style_context_remove_provider_for_screen (gtk_widget_get_screen (p->window), GTK_STYLE_PROVIDER (p->sizes));
   g_clear_object (&p->sizes);

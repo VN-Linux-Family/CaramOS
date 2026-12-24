@@ -1,0 +1,4 @@
+# The name of the system (caramos-branding). /etc/os-release, /etc/lsb-release, /etc/issue, /etc/issue.net and
+# /etc/linuxmint/info are links to files here, and AppArmor checks the file at the end of a link: a profile that allows
+# only the old names needs this line to read them. abstractions/base includes this folder.
+/etc/caramos/identity/* r,

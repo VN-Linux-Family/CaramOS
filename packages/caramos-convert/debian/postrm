@@ -1,0 +1,25 @@
+#!/bin/sh
+# Leaves /var/lib/caramos/before-caramos (the way back) and /var/log/caramos-convert.log: they are for the time after
+# this package.
+set -e
+
+case "$1" in
+    remove | purge)
+        # The unit files are gone. Not in a fake root or an image, whose systemd would be this computer's. And not at the
+        # end of a conversion, where one of the units runs this very dpkg: without its file systemd would give it the time
+        # limit of every other unit, 90 seconds since its start, and end it together with dpkg. A restart comes anyway.
+        if [ -z "${DPKG_ROOT:-}" ] && [ -d "$DPKG_ROOT/run/systemd/system" ]; then
+            case "$(systemctl is-active caramos-convert.service caramos-convert-resume.service 2>/dev/null)" in
+                *activating*) ;; # deactivating too
+                *) systemctl daemon-reload || true ;;
+            esac
+        fi
+        ;;
+esac
+if [ "$1" = purge ]; then
+    rm -rf -- "$DPKG_ROOT/var/cache/caramos-convert"
+fi
+
+#DEBHELPER#
+
+exit 0

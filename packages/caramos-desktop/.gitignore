@@ -1,0 +1,12 @@
+/dist/
+/debian/.debhelper/
+/debian/caramos-desktop-cinnamon/
+/debian/caramos-desktop-xfce/
+/debian/caramos-settings-common/
+/debian/caramos-settings-cinnamon/
+/debian/caramos-settings-xfce/
+/debian/caramos-branding/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/*.substvars
+/debian/*.debhelper

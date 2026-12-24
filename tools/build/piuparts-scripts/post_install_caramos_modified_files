@@ -1,0 +1,17 @@
+#!/bin/sh
+# Fails when the CaramOS packages changed a file of an installed package (theirs or another's) behind dpkg: a file
+# `dpkg --verify` reports now and did not before the test (pre_test_caramos_modified_files).
+# Except one file: Mint's own tool (mint-adjust.py) copies CaramOS's logo over mint-artwork's ring logo, as
+# caramos-branding's 20-caramos.overwrite asks, the way Mint's 15-mint-logos.overwrite does with the start-here icons of
+# every theme. Its prerm puts Mint's logo back (post_purge_caramos_modified_files), and post_install_caramos_logo checks
+# that the content is CaramOS's.
+set -e
+dpkg --verify | LC_ALL=C sort > /tmp/caramos-modified-now || true
+new=$(LC_ALL=C comm -13 /tmp/caramos-modified-before /tmp/caramos-modified-now |
+  { grep -v ' /usr/share/icons/hicolor/scalable/apps/linuxmint-logo-ring-symbolic\.svg$' || true; })
+if [ -n "${new}" ]; then
+  echo "FAIL: files changed behind dpkg after install:" >&2
+  echo "${new}" >&2
+  exit 1
+fi
+echo "No file changed behind dpkg after install."

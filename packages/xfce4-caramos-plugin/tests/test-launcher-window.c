@@ -1854,6 +1854,26 @@ test_click_without_moving (Fixture *f, gconstpointer data)
   g_assert_cmpstr (f->launched, ==, "calc.desktop");
 }
 
+/* REVIEW: Shift or Ctrl alone (Ctrl+Shift switches Lotus) with the small menu open: the menu should stay. */
+static void
+test_review_modifier_keeps_menu (Fixture *f, gconstpointer data)
+{
+  g_autofree char *desktop = g_build_filename (g_get_user_config_dir (), "Desktop", NULL);
+  g_autofree char *dirs = g_build_filename (g_get_user_config_dir (), "user-dirs.dirs", NULL);
+  g_autofree char *line = g_strdup_printf ("XDG_DESKTOP_DIR=\"%s\"\n", desktop);
+
+  g_assert_cmpint (g_mkdir_with_parents (desktop, 0700), ==, 0);
+  g_assert_true (g_file_set_contents (dirs, line, -1, NULL));
+  g_reload_user_special_dirs_cache ();
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Menu, 0);
+  g_assert_nonnull (ln_window_get_menu (f->window));
+  key (f, GDK_KEY_Shift_L, 0);
+  g_test_message ("menu after Shift alone: %s", ln_window_get_menu (f->window) != NULL ? "open" : "closed");
+  g_assert_nonnull (ln_window_get_menu (f->window));
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1909,6 +1929,7 @@ main (int argc, char **argv)
   ADD ("icon-in-pixmaps", test_icon_in_pixmaps);
   ADD ("icons-before-opening", test_icons_before_opening);
   ADD ("click-without-moving", test_click_without_moving);
+  ADD ("review-modifier-keeps-menu", test_review_modifier_keeps_menu);
   g_test_add_func ("/launcher-window/button", test_button);
   return g_test_run ();
 }

@@ -1544,6 +1544,9 @@ menu_key (LnWindow *w, guint keyval)
   for (GList *l = children; l != NULL; l = l->next)
     if (GTK_IS_BUTTON (l->data) && gtk_widget_is_sensitive (l->data))
       g_ptr_array_add (items, l->data);
+  if ((keyval >= GDK_KEY_Shift_L && keyval <= GDK_KEY_Hyper_R) || keyval == GDK_KEY_ISO_Level3_Shift
+      || keyval == GDK_KEY_ISO_Next_Group || keyval == GDK_KEY_ISO_Prev_Group)
+    return TRUE; /* a modifier alone (Ctrl+Shift switches the input method) leaves the menu as it is */
   switch (keyval)
     {
     case GDK_KEY_Escape:

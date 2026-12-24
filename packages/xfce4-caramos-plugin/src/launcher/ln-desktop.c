@@ -2,7 +2,9 @@
  * CaramOS launcher for the Xfce panel: an app's icon on the desktop ("Add to the desktop" of a right click).
  */
 
+#include <gdk/gdkkeysyms.h>
 #include <glib/gstdio.h>
+#include <gtk/gtk.h>
 #include <libxfce4util/libxfce4util.h>
 
 #include "ln-desktop.h"
@@ -57,4 +59,43 @@ ln_desktop_add (const char *path, GError **error)
   if (!trust (to, &untrusted))
     g_info ("launcher: %s: %s", icon, untrusted->message);
   return TRUE;
+}
+
+LnMenuKey
+ln_menu_key (GPtrArray *items, int *chosen, guint keyval)
+{
+  int n = (int) items->len, step = 0;
+
+  if (keyval == GDK_KEY_Escape || (keyval >= GDK_KEY_Shift_L && keyval <= GDK_KEY_Hyper_R)
+      || keyval == GDK_KEY_ISO_Level3_Shift || keyval == GDK_KEY_ISO_Next_Group || keyval == GDK_KEY_ISO_Prev_Group)
+    return LN_MENU_KEY_NONE;
+  switch (keyval)
+    {
+    case GDK_KEY_Down:
+    case GDK_KEY_KP_Down:
+      step = 1;
+      break;
+    case GDK_KEY_Up:
+    case GDK_KEY_KP_Up:
+      step = -1;
+      break;
+    case GDK_KEY_Return:
+    case GDK_KEY_KP_Enter:
+    case GDK_KEY_ISO_Enter:
+      if (*chosen >= 0 && *chosen < n)
+        {
+          gtk_button_clicked (items->pdata[*chosen]); /* may close the menu: ITEMS is not looked at again */
+          return LN_MENU_KEY_DONE;
+        }
+      return LN_MENU_KEY_CLOSE;
+    default:
+      return LN_MENU_KEY_CLOSE;
+    }
+  if (n == 0)
+    return LN_MENU_KEY_DONE;
+  if (*chosen >= 0 && *chosen < n)
+    gtk_widget_unset_state_flags (items->pdata[*chosen], GTK_STATE_FLAG_PRELIGHT);
+  *chosen = *chosen < 0 || *chosen >= n ? (step > 0 ? 0 : n - 1) : (*chosen + step + n) % n;
+  gtk_widget_set_state_flags (items->pdata[*chosen], GTK_STATE_FLAG_PRELIGHT, FALSE);
+  return LN_MENU_KEY_DONE;
 }

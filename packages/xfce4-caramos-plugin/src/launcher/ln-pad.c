@@ -57,6 +57,7 @@ struct _LnPad
   GtkWidget *dots;
   GtkWidget *menu;       /* the open menu of an app, or NULL */
   GPtrArray *menu_items; /* its entries, borrowed */
+  int menu_chosen;       /* the entry chosen with Up and Down, -1 for none */
   GtkGesture *press_first; /* sees a press before the items do (on_press_first) */
   PadView root;  /* the groups as folders, or every app (groups = flat) */
   PadView other; /* an open folder, or a search */
@@ -1004,6 +1005,7 @@ close_menu (LnPad *p)
   if (p->menu != NULL)
     gtk_widget_destroy (p->menu);
   p->menu = NULL;
+  p->menu_chosen = -1;
   g_ptr_array_set_size (p->menu_items, 0);
   ln_files_hold (p->files, FALSE);
 }
@@ -1200,6 +1202,20 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
   guint mods = event->state & gtk_accelerator_get_default_mod_mask ();
   int n = p->view != NULL ? (int) p->view->items->len : 0, move = 0;
 
+  /* An app's menu takes the keys (as the launcher's small menu): Up, Down and Enter choose in it, another key closes it. */
+  if (p->menu != NULL)
+    switch (ln_menu_key (p->menu_items, &p->menu_chosen, event->keyval))
+      {
+      case LN_MENU_KEY_DONE:
+        return TRUE;
+      case LN_MENU_KEY_CLOSE:
+        close_menu (p);
+        return TRUE;
+      case LN_MENU_KEY_NONE:
+        if (event->keyval != GDK_KEY_Escape)
+          return FALSE;
+        break;
+      }
   switch (event->keyval)
     {
     case GDK_KEY_Menu:

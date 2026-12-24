@@ -329,7 +329,7 @@ class OlderMint(EngineComputer):
                   files=json.loads((base / "plan").read_text(encoding="utf-8"))["files"]
                   | {"mint-info-cinnamon": {"/etc/linuxmint/info": info}, "base-files": {"/usr/lib/os-release": system}})
         for path in mint_upgrade.GRUB:
-            self.write(str(path), f'#!/bin/sh\necho {path.name} >> "$QA_COMPUTER/grub"\n')
+            self.write(str(path), f'#!/bin/sh\necho {path.name} $LANG $LC_ALL >> "$QA_COMPUTER/grub"\n')
             (self.root / str(path).lstrip("/")).chmod(0o755)
 
 

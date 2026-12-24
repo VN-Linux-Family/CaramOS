@@ -389,11 +389,13 @@ class StageTests(StageCase):
         for release in ("22", "22.1", "22.2"):
             with self.subTest(release=release):
                 computer = self.computer(release)
+                computer.write("/etc/default/locale", 'LANG="vi_VN"\n')
                 self.assertEqual(computer.run(), 0)
                 self.assert_converted(computer)
                 self.assertTrue(computer.note("window offer")["message"]["upgrade_first"])
                 self.assertEqual(computer.read(ASIDE), computer.old_list)
-                self.assertEqual((computer.base / "grub").read_text(encoding="utf-8"), "update-grub\nadjust-grub-title\n")
+                self.assertEqual((computer.base / "grub").read_text(encoding="utf-8"),
+                                 "update-grub vi_VN C.UTF-8\nadjust-grub-title vi_VN C.UTF-8\n")
 
     def test_order(self) -> None:
         computer = self.computer()

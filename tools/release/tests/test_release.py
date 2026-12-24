@@ -1167,6 +1167,25 @@ class Tag(Case):
         self.assertIn("connection closed", out)
 
 
+class NumberAt(unittest.TestCase):
+    """The number of a package at the last tag, read in an export of that commit (I-2 of rebuilds-review.md)."""
+
+    def test_a_makefile_that_includes_the_shared_files(self):
+        with tempfile.TemporaryDirectory(prefix="caramos-release-test-") as folder:
+            repo = base.make_repo(Path(folder), "1.6.0-0caramos1")
+            commit = base.change(repo, {
+                "packages/series.mk": "print-version:\n\t@printf '%s %s\\n' '$(PACKAGE)' '$(VERSION)'\n",
+                "packages/ubuntu-source.mk": "source:\n\techo $(VERSION)\n",
+                "packages/fcitx5/Makefile": "PACKAGE := fcitx5\nVERSION := 5.1.7-1build3+caramos2\n"
+                                            "TOP := $(abspath $(CURDIR)/../..)\ninclude $(TOP)/packages/series.mk\n"
+                                            "print-version:\ninclude $(TOP)/packages/ubuntu-source.mk\n"})
+            base.change(repo, {"packages/fcitx5/Makefile": base.FCITX5_MAKEFILE})
+            world = upload.World(launchpad=None, github=None, git=upload._git_in(repo), run=None, now=None, ask=None)
+            run = mock.Mock(top=repo, world=world)
+            self.assertEqual(release._number_at(run, "fcitx5", commit), "5.1.7-1build3+caramos2")
+            self.assertEqual(release._number_at(run, "caramos-ky-so", commit), "0.1.1")
+
+
 class Makefile(unittest.TestCase):
     def run_make(self, *args: str) -> list[str]:
         result = subprocess.run(["make", "--no-print-directory", "-n", "-C", str(TOP), *args], capture_output=True,
@@ -1213,6 +1232,11 @@ RECORDED = {
     "xfdesktop4": ("4.18.1-1build3+caramos1", ("xfdesktop4", "xfdesktop4-data")),
 }
 
+# The source for noble of these four changed in the range of upload.REFACTORS, under the numbers that 1.7.0 ships: no
+# number can make this branch green before the release after 1.7.0, so the check has to ask for exactly these four.
+RENUMBERED: dict[tuple[str, str], str] = {
+    ("changed", folder): f"it needs {number} (upload.REFACTORS)" for folder, number in upload.REFACTORS[0].renumber}
+
 # What 1.7.0 still lacks in this repository, (check, folder) -> why. The pull request that settles one takes it out.
 _NUMBER = "the number is still below 1.7.0: prepare-release VERSION=1.7.0 (Task 11, Step 4)"
 OPEN: dict[tuple[str, str], str] = {
@@ -1224,6 +1248,7 @@ OPEN: dict[tuple[str, str], str] = {
     ("12", "caramos-ota"): _NUMBER,
     ("8", "caramos-desktop"): _NUMBER + "; it writes the list, which has the plugin of before 1.6.0 today",
     ("check-release", "caramos-ota"): _NUMBER,
+    **RENUMBERED,
 }
 
 
@@ -1313,7 +1338,9 @@ class ThisRepository(unittest.TestCase):
             run("git", "-C", str(clone), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-q",
                 "-a", "-m", "stamp")
             found = self.findings(clone, FIRST)
-        self.assertEqual([f"[{finding.check}] {finding.folder}: {finding.text}" for finding in found], [])
+        self.assertEqual([f"[{finding.check}] {finding.folder}: {finding.text}" for finding in found
+                          if (finding.check, finding.folder) not in RENUMBERED], [])
+        self.assertEqual({(finding.check, finding.folder) for finding in found} & set(RENUMBERED), set(RENUMBERED))
 
     def recorded(self, top: Path, git, head: str, target: str, folder: Path) -> release.Outside:
         """Every answer from outside is right: the PPA has what the last release had, the test PPA has HEAD's."""

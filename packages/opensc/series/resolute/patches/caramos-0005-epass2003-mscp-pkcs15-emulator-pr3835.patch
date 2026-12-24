@@ -3,13 +3,15 @@ Origin: other, https://github.com/OpenSC/OpenSC/pull/3835 (head c17ac3385925ad85
 Bug: https://github.com/OpenSC/OpenSC/issues/3834
 Applied-Upstream: no; the pull request is open (approved 2026-09-25, conflicts with master)
 Forwarded: not-needed
-Last-Update: 2026-11-29
+Last-Update: 2026-12-24
 
  Vietnamese CA tokens (Feitian ePass2003 with the CA's Windows middleware)
  carry no DF 5015 but DF 3F00/2003 (FCI name ENTERSAFE-ESPK) with an index
- EF 6F01 and raw PKCS#11 attribute files; OpenSC 0.25 reports them as
- "token not recognized". Adapted to 0.25: the src/libopensc/Makefile.am
- source lists and the pkcs15-syn.h declaration were edited by hand, the
+ EF 6F01 and raw PKCS#11 attribute files; OpenSC 0.27 reports them as
+ "token not recognized". Adapted to 0.27.0~rc1 from the patch for 0.25 of
+ the build for noble: the same added and removed lines; the
+ src/libopensc/Makefile.am source lists now have pkcs15-esteid2025.c
+ beside the new file. The pkcs15-syn.h declaration was edited by hand, the
  unit test and its build glue were left out.
 ---
 --- a/src/libopensc/cardctl.h

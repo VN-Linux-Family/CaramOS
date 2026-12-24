@@ -77,6 +77,37 @@ class Numbers(unittest.TestCase):
         self.assert_rising(theirs, lotus, f"{theirs[:-1]}{int(theirs[-1]) + 1}")
         self.assertIn("is not built for noble", make("fcitx5-lotus", "print-version", "SERIES=noble").stderr)
 
+    def test_the_environment_does_not_choose(self):
+        """A SERIES that another program exported (veyon-upstream.yml: same or new) is not make's."""
+
+        for folder, series in (("fcitx5", "noble"), ("caramos-ky-so", "noble"), ("fcitx5-lotus", "resolute")):
+            for value in ("new", "noble", "resolute"):
+                with self.subTest(folder=folder, value=value):
+                    result = subprocess.run(
+                        ["make", "-s", "--no-print-directory", "-C", str(PACKAGES / folder), "print-version"],
+                        capture_output=True, text=True, check=False,
+                        env={**{name: text for name, text in os.environ.items() if name not in ("MAKEFLAGS", "MAKELEVEL")},
+                             "SERIES": value})
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout, make(folder, "print-version").stdout)
+                    self.assertEqual("+26.04." in result.stdout, series == "resolute", result.stdout)
+        self.assertIn("is not built for noble", make("fcitx5-lotus", "print-version", "SERIES=noble").stderr)
+
+    def test_only_resolute_is_built_as_resolute(self):
+        """debian/rules: an UNRELEASED entry (a branch's build) gets noble's layout (rebuilds-review.md, Minor 3)."""
+
+        cases = (("caramos-business", "execute_after_dh_install", "usr/lib/systemd"),
+                 ("xfce4-caramos-plugin", "override_dh_gencontrol", "-UMulti-Arch"),
+                 ("caramos-ky-so", "override_dh_gencontrol", "caramos:opensc=0.27"))
+        for folder, target, resolute in cases:
+            for distribution in ("noble", "UNRELEASED", "resolute"):
+                with self.subTest(folder=folder, distribution=distribution):
+                    result = subprocess.run(["make", "-s", "-n", "-C", str(PACKAGES / folder), "-f", "debian/rules",
+                                             f"DEB_DISTRIBUTION={distribution}", target],
+                                            capture_output=True, text=True, check=False)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(resolute in result.stdout, distribution == "resolute", result.stdout)
+
     def test_another_series_is_refused(self):
         result = make("fcitx5", "print-version", "SERIES=jammy")
         self.assertNotEqual(result.returncode, 0)

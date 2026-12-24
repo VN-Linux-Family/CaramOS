@@ -9,6 +9,7 @@ checks 5 and 6, the clock and the terminal are fakes. No test reaches a server.
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import gzip
 import io
 import json
@@ -1766,7 +1767,9 @@ class SourceLines(unittest.TestCase):
             self.assertNotIn(unexpected, joined)
 
 
-class SourceChanged(unittest.TestCase):
+class _Repository(unittest.TestCase):
+    """A repository of its own for each test, and git in it as upload.World asks."""
+
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="caramos-upload-test-"))
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
@@ -1780,6 +1783,8 @@ class SourceChanged(unittest.TestCase):
             return result.stdout
         self.world = upload.World(launchpad=None, github=None, git=run_git, run=None, now=None, ask=None)
 
+
+class SourceChanged(_Repository):
     def changed(self, folder: str, files: dict[str, str | None]) -> list[str]:
         after = change(self.repo, files)
         return upload.source_changed(self.world, folder, self.before, after)
@@ -1828,6 +1833,106 @@ class SourceChanged(unittest.TestCase):
     def test_a_makefile_that_comes_or_goes(self):
         self.assertEqual(self.changed("caramos-ky-so", {"packages/caramos-ky-so/Makefile": "source:\n\techo\n"}),
                          ["packages/caramos-ky-so/Makefile"])
+
+
+SHARED_RECIPE = "# The recipe that more packages share.\nsource:\n\techo the shared recipe of $(VERSION)\n"
+SHARED_MAKEFILE = "PACKAGE := {0}\nVERSION := 1-1caramos1\nTOP := $(abspath $(CURDIR)/../..)\n" \
+                  "include $(TOP)/packages/series.mk\ninclude $(TOP)/packages/ubuntu-source.mk\n"
+
+
+class SharedMakefilesAndSeries(_Repository):
+    """packages/*.mk count for every package whose Makefile includes them (I-3 of rebuilds-review.md); a file below
+    series/<s>/ counts for that series only."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.before = change(self.repo, {
+            "packages/series.mk": "SERIES ?= noble\nprint-version:\n\t@printf '%s %s\\n' '$(PACKAGE)' '$(VERSION)'\n",
+            "packages/ubuntu-source.mk": SHARED_RECIPE,
+            "packages/fcitx5/Makefile": SHARED_MAKEFILE.format("fcitx5"),
+            "packages/opensc/Makefile": SHARED_MAKEFILE.format("opensc"),
+            "packages/xfdesktop4/Makefile": "PACKAGE := xfdesktop4\ninclude ../series.mk\nsource:\n\techo\n"})
+
+    def test_a_change_of_the_shared_recipe_counts_for_each_that_includes_it(self):
+        after = change(self.repo, {"packages/ubuntu-source.mk": SHARED_RECIPE.replace("echo", "echo -n")})
+        for folder in ("fcitx5", "opensc"):
+            self.assertEqual(upload.source_changed(self.world, folder, self.before, after),
+                             ["packages/ubuntu-source.mk"], folder)
+        self.assertEqual(upload.source_changed(self.world, "caramos-ky-so", self.before, after), [])
+
+    def test_through_another_shared_file(self):
+        after = change(self.repo, {"packages/series.mk": "include $(TOP)/packages/stamp.mk\n",
+                                   "packages/stamp.mk": "STAMP := 1\n"})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.before, after),
+                         ["packages/series.mk", "packages/stamp.mk"])
+        later = change(self.repo, {"packages/stamp.mk": "STAMP := 2\n"})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", after, later), ["packages/stamp.mk"])
+
+    def test_a_comment_of_the_shared_file_does_not_count(self):
+        after = change(self.repo, {"packages/ubuntu-source.mk": "# Said otherwise.\n\n" + SHARED_RECIPE})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.before, after), [])
+
+    def test_a_shared_file_that_a_makefile_begins_to_include(self):
+        text = SHARED_MAKEFILE.format("fcitx5") + "include $(TOP)/packages/other.mk\n"
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.before,
+                                               change(self.repo, {"packages/fcitx5/Makefile": text})),
+                         ["packages/fcitx5/Makefile"])
+
+    def test_a_file_of_another_series(self):
+        after = change(self.repo, {"packages/opensc/series/resolute/patches/one.patch": "x\n",
+                                   "packages/opensc/series/resolute/recipe.mk": "VERSION := 2-1caramos1\n"})
+        self.assertEqual(upload.source_changed(self.world, "opensc", self.before, after), [])
+        self.assertEqual(upload.source_changed(self.world, "opensc", self.before, after, "resolute"),
+                         ["packages/opensc/series/resolute/patches/one.patch",
+                          "packages/opensc/series/resolute/recipe.mk"])
+        noble = change(self.repo, {"packages/opensc/series/noble/recipe.mk": "VERSION := 1-1caramos2\n"})
+        self.assertEqual(upload.source_changed(self.world, "opensc", after, noble),
+                         ["packages/opensc/series/noble/recipe.mk"])
+        self.assertEqual(upload.source_changed(self.world, "opensc", after, noble, "resolute"), [])
+
+
+class RecordedRefactor(_Repository):
+    """upload.REFACTORS: a range proven by content does not count for its folders, until they change again."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.start = change(self.repo, {"packages/fcitx5/caramos-tray-icon-without-focus.patch": "patch 0\n"})
+        self.end = change(self.repo, {"packages/fcitx5/Makefile": FCITX5_MAKEFILE + "include x.mk\n",
+                                      "packages/caramos-ky-so/payload/ky.py": "print('ky 2')\n"})
+        self.refactor = upload.Refactor(start=self.start, end=self.end, series="noble", proven=("fcitx5",),
+                                        renumber=(("caramos-ky-so", "0.1.2"),), proof="the same .dsc")
+        patcher = mock.patch.object(upload, "REFACTORS", (self.refactor,))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_the_range_does_not_count(self):
+        head = change(self.repo, {"packages/fcitx5/README.md": "x\n"})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.start, head), [])
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.before, head),
+                         ["packages/fcitx5/caramos-tray-icon-without-focus.patch"], "what came before the range")
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.start, head, "resolute"),
+                         ["packages/fcitx5/Makefile"], "proven for noble only")
+        self.assertEqual(upload.source_changed(self.world, "caramos-ky-so", self.start, head),
+                         ["packages/caramos-ky-so/payload/ky.py"], "not proven")
+
+    def test_a_change_after_the_range_counts_the_range_again(self):
+        head = change(self.repo, {"packages/fcitx5/caramos-tray-icon-without-focus.patch": "patch 2\n"})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.start, head),
+                         ["packages/fcitx5/Makefile", "packages/fcitx5/caramos-tray-icon-without-focus.patch"])
+
+    def test_a_range_that_is_not_in_the_history(self):
+        git(self.repo, "checkout", "-q", "-b", "other", self.start)
+        other = change(self.repo, {"packages/fcitx5/Makefile": FCITX5_MAKEFILE + "include y.mk\n"})
+        self.assertEqual(upload.source_changed(self.world, "fcitx5", self.start, other), ["packages/fcitx5/Makefile"])
+        self.refactor = dataclasses.replace(self.refactor, end="f" * 40)
+        with mock.patch.object(upload, "REFACTORS", (self.refactor,)):
+            self.assertEqual(upload.source_changed(self.world, "fcitx5", self.start, self.end),
+                             ["packages/fcitx5/Makefile"], "an end that is not in this clone: fail closed")
+
+    def test_the_number_it_asks_for(self):
+        self.assertEqual(upload.number_needed(self.world, "caramos-ky-so", self.end), ("0.1.2", self.refactor))
+        self.assertIsNone(upload.number_needed(self.world, "caramos-ky-so", self.start))
+        self.assertIsNone(upload.number_needed(self.world, "fcitx5", self.end))
 
 
 class LocalGitSettings(unittest.TestCase):

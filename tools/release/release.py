@@ -733,10 +733,18 @@ def _changed_without_a_number(run: Chain) -> list[Finding]:
     get = upload._launchpad(run.world)
     found = []
     for folder in [*folders, DESKTOP, OTA]:
-        names = upload.source_changed(run.world, folder, last, run.head)
+        names = upload.source_changed(run.world, folder, last, run.head, series=run.series.ubuntu)
         if not names:
             continue
         job = upload.read_job(run.top, folder, ppa.MAIN, None, series=run.series.ubuntu, launchpad=get)
+        needed = upload.number_needed(run.world, folder, run.head)
+        if needed and ppa.compare_versions(job.version, needed[0]) < 0:
+            refactor = needed[1]
+            found.append(Finding("changed", folder, (
+                f"its source for {refactor.series} changed in {refactor.start[:12]}..{refactor.end[:12]} under "
+                f"{job.source} {job.version}, a number that is out already: it needs {needed[0]} or higher "
+                "(upload.REFACTORS)")))
+            continue
         if any(entry.version == job.version for entry in ppa.sources(ppa.MAIN, job.source, get)):
             who = "the main PPA has had"
         elif _number_at(run, folder, last) == job.version:

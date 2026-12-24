@@ -512,11 +512,16 @@ def _counts(name: str) -> bool:
             or "SHA256" in name)
 
 
-def source_lines(text: str) -> list[str]:
-    """The lines of a Makefile that make the source: the assignments of VERSION, PATCHES, UBUNTU_*, UPSTREAM_*, ORIG*
-    and of names with SHA256 in them, continuation lines included; and the rule `source` with every rule of this file
-    that it needs, their recipes included. Another `upload` or a new `print-version` changes nothing here."""
+INCLUDE_RE = re.compile(r"^-?s?include\s")
 
+
+def source_lines(text: str) -> list[str]:
+    """The lines of a Makefile that make the source: its includes (another file may hold the recipe); the assignments of
+    VERSION, PATCHES, UBUNTU_*, UPSTREAM_*, ORIG* and of names with SHA256 in them, continuation lines included; and the
+    rule `source` with every rule of this file that it needs, their recipes included. Another `upload` or a new
+    `print-version` changes nothing here."""
+
+    includes = [line.strip() for line in text.splitlines() if INCLUDE_RE.match(line)]
     assignments: list[str] = []
     rules: dict[str, tuple[list[str], list[str]]] = {}  # target -> (lines, prerequisites)
     order: list[str] = []
@@ -560,7 +565,7 @@ def source_lines(text: str) -> list[str]:
         if target in wanted and id(rules[target][0]) not in seen_blocks:
             seen_blocks.append(id(rules[target][0]))
             kept += rules[target][0]
-    return assignments + kept
+    return includes + assignments + kept
 
 
 def _second_packages(world: World, folder: str, commits: tuple[str, ...]) -> set[str]:
@@ -578,9 +583,112 @@ def _second_packages(world: World, folder: str, commits: tuple[str, ...]) -> set
     return found
 
 
-def source_changed(world: World, folder: str, a: str, b: str) -> list[str]:
-    """The files of packages/<folder> that differ between commits a and b and can change what machines get."""
+# A Makefile of a package that includes a file of packages/ that more packages share (series.mk, ubuntu-source.mk).
+SHARED_INCLUDE_RE = re.compile(r"^-?s?include\s+\S*?packages/([A-Za-z0-9_.-]+\.mk)\s*$", re.MULTILINE)
 
+
+@dataclass(frozen=True)
+class Refactor:
+    """A change of the recipes, from `start` (excluded) to `end` (included), that is known by its content to leave the
+    source of `series` as it was for `proven`: their files in that range do not count. That holds only while those files
+    have not changed again after `end`; then the whole change counts again. The source of the folders in `renumber` did
+    change in the range, under numbers that are out already: each needs at least the number beside it."""
+
+    start: str
+    end: str
+    series: str
+    proven: tuple[str, ...]
+    renumber: tuple[tuple[str, str], ...]
+    proof: str
+
+
+# The packages built for noble and resolute from one source (branch caramos-2.0-rebuilds). The proof is
+# plan-m27/rebuilds-review.md (I-1) and the fix round of plan-m27/rebuilds-report.md: `make source` for noble at both
+# ends gives the same .dsc, byte for byte (fcitx5 and opensc: but for the date of the changelog entry, which is the
+# moment of `make source`). The four in `renumber` had debian/control, debian/rules or a Makefile inside the source
+# changed; 1.7.0 ships them under their numbers, so the first release with this range gives them these.
+REFACTORS = (
+    Refactor(start="3a4588e8145e2de8e383bd88a1dcb5acc178145a", end="18f0c4f3c6d13bf56d5687c9f0b97b1435015936",
+             series="noble",
+             proven=("caramos-gtk-trim", "fastfetch", "fcitx5", "opensc", "printer-driver-captdriver", "veyon/4.11",
+                     "xfce4-docklike-plugin", "xfdesktop4"),
+             renumber=(("caramos-artwork", "0.2.1"), ("caramos-business", "0.4.4"), ("caramos-ky-so", "0.1.2"),
+                       ("xfce4-caramos-plugin", "2.21.2")),
+             proof="noble's .dsc made at both ends is the same"),
+)
+
+
+def _make_lines(text: str | None) -> list[str] | None:
+    """A makefile without its comments and empty lines; None when it is not there."""
+
+    if text is None:
+        return None
+    return [line.rstrip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+
+
+def _show(world: World, commit: str, path: str) -> str | None:
+    try:
+        return world.git("show", f"{commit}:{path}")
+    except GitFailed:
+        return None
+
+
+def _shared_makefiles(world: World, folder: str, commit: str) -> set[str]:
+    """The packages/*.mk that packages/<folder>/Makefile includes at that commit, also through one another."""
+
+    found: set[str] = set()
+    queue = [f"packages/{folder}/Makefile"]
+    while queue:
+        for name in SHARED_INCLUDE_RE.findall(_show(world, commit, queue.pop()) or ""):
+            path = f"packages/{name}"
+            if path not in found:
+                found.add(path)
+                queue.append(path)
+    return found
+
+
+def _is_ancestor(world: World, older: str, newer: str) -> bool:
+    """False also when either commit is not in this clone: then a Refactor does not apply (fail closed)."""
+
+    try:
+        world.git("merge-base", "--is-ancestor", older, newer)
+    except GitFailed:
+        return False
+    return True
+
+
+def _refactor_of(world: World, folder: str, a: str, b: str, series: str) -> Refactor | None:
+    for refactor in REFACTORS:
+        if (refactor.series == series and folder in refactor.proven and _is_ancestor(world, a, refactor.start)
+                and _is_ancestor(world, refactor.end, b)):
+            return refactor
+    return None
+
+
+def number_needed(world: World, folder: str, head: str) -> tuple[str, Refactor] | None:
+    """The number that packages/<folder> needs at least, by a Refactor in head's history; None when none asks."""
+
+    for refactor in REFACTORS:
+        needed = dict(refactor.renumber).get(folder)
+        if needed and _is_ancestor(world, refactor.end, head):
+            return needed, refactor
+    return None
+
+
+def source_changed(world: World, folder: str, a: str, b: str, series: str = "noble") -> list[str]:
+    """The files of packages/<folder> that differ between commits a and b and can change what machines of `series`
+    get. Files below series/<other>/ belong to another series' source; a shared packages/*.mk that the Makefile includes
+    counts for it. A Refactor takes out what it proves."""
+
+    changed = _source_changed(world, folder, a, b, series)
+    if changed:
+        refactor = _refactor_of(world, folder, a, b, series)
+        if refactor and not _source_changed(world, folder, refactor.end, b, series):
+            return _source_changed(world, folder, a, refactor.start, series)
+    return changed
+
+
+def _source_changed(world: World, folder: str, a: str, b: str, series: str) -> list[str]:
     base = f"packages/{folder}"
     names = [line for line in world.git("diff", "--name-only", "--no-renames", a, b, "--", base + "/").splitlines()
              if line]
@@ -592,6 +700,9 @@ def source_changed(world: World, folder: str, a: str, b: str) -> list[str]:
             continue
         if re.fullmatch(r"README[^/]*\.md", inside) or inside.startswith("tests/"):  # a README further down may ship
             continue
+        parts = inside.split("/")
+        if parts[0] == "series" and len(parts) > 2 and parts[1] != series:
+            continue
         if inside == "Makefile":
             try:
                 before = world.git("show", f"{a}:{path}")
@@ -602,6 +713,9 @@ def source_changed(world: World, folder: str, a: str, b: str) -> list[str]:
             if source_lines(before) == source_lines(after):
                 continue
         changed.append(path)
+    for path in sorted(_shared_makefiles(world, folder, a) | _shared_makefiles(world, folder, b)):
+        if _make_lines(_show(world, a, path)) != _make_lines(_show(world, b, path)):
+            changed.append(path)
     return changed
 
 
@@ -763,7 +877,7 @@ class _Checks:
             names = [line for line in self.world.git("diff", "--name-only", "--no-renames", tested, job.commit, "--",
                                                      f"packages/{job.folder}/").splitlines() if line]
         else:
-            names = source_changed(self.world, job.folder, tested, job.commit)
+            names = source_changed(self.world, job.folder, tested, job.commit, series=job.series.ubuntu)
         if names:
             return f"tested at {tested}, these files differ at HEAD: {', '.join(names)}"
         return None

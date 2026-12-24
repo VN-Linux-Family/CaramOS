@@ -8,7 +8,12 @@
 #
 # The table of all names that go with a series is caramos-ota's (caramos_ota/series.py).
 
-SERIES ?= noble
+# Only `make SERIES=...` (or a Makefile's SERIES_DEFAULT) chooses: a SERIES in the environment belongs to another
+# program (veyon-upstream.yml has one that says same or new), and make would take it.
+ifeq ($(origin SERIES),environment)
+undefine SERIES
+endif
+SERIES ?= $(or $(SERIES_DEFAULT),noble)
 SERIES_BUILD ?= 1
 
 ifeq ($(SERIES),noble)

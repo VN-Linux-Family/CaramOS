@@ -32,10 +32,11 @@ override_dh_auto_install:
 	mkdir -p debian/caramos-business/usr/share/locale
 	cp -r build/locale/. debian/caramos-business/usr/share/locale/
 
-# Noble's package has the units in /lib, as it always had. From resolute on no package may bring a file under /lib (it
-# is a link to usr/lib); dpkg takes the move as the same file.
+# Noble's package has the units in /lib, as it always had. On resolute no package may bring a file under /lib (it is a
+# link to usr/lib); dpkg takes the move as the same file. As in every package of ours, only an entry for resolute is
+# built as resolute: an UNRELEASED one is built as noble.
 execute_after_dh_install:
-ifneq ($(DEB_DISTRIBUTION),noble)
+ifeq ($(DEB_DISTRIBUTION),resolute)
 	mkdir -p debian/caramos-business/usr/lib/systemd
 	mv debian/caramos-business/lib/systemd/system debian/caramos-business/usr/lib/systemd/
 	rmdir debian/caramos-business/lib/systemd debian/caramos-business/lib

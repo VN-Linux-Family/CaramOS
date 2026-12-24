@@ -77,8 +77,9 @@ def forget_lost_disks(root: Path) -> None:
 def _without_the_loader(view: UpgradeView) -> None:
     """grub-install can fail on a disk that is there, too: no room before the first partition. The package ends with 1 then,
     each time, and the computer would stay half upgraded over it. Without a disk it comes through, and the loader that is
-    on the disk goes on starting the computer."""
-    if view.states().get("grub-pc", ("", "installed"))[1] != "installed":
+    on the disk goes on starting the computer. In any other state than the one that a failed script leaves, the package
+    only waits for another one, and its disk stays written down."""
+    if view.states().get("grub-pc", ("", ""))[1] == "half-configured":
         log.warning("GRUB cannot be written on its disk: the one that is there stays")
         _debconf(view.root, f"RESET {LOADER_PLACES[0]}")
 

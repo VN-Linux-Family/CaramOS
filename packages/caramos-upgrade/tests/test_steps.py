@@ -133,6 +133,22 @@ class StepsTests(unittest.TestCase):
         said = self.machine.upgrade(self.machine.task())
         self.assertEqual(said["code"], "", said["log"])
 
+    def test_a_disk_that_only_waits(self) -> None:
+        """grub-pc is not at fault when the script of a package fails that it needs: GRUB on the disk has to go on being
+        updated."""
+        self.machine.write("/dev/vda", "")
+        disk = self.machine.write("/var/cache/debconf/grub-pc", "/dev/vda")
+        self.scripted("[ -e $DPKG_ROOT/etc/once ] || { : > $DPKG_ROOT/etc/once; exit 3; }")
+        self.machine.installed("grub-pc")
+        self.machine.new[UBUNTU].add("grub-pc", "2", deb=make_deb(self.tmp, "grub-pc", version="2", depends="app (>= 2)"))
+        self.machine.publish()
+        said = self.machine.upgrade(self.machine.task())
+        self.assertEqual(said["code"], "", said["log"])
+        self.assertIn("repair number 1", said["log"])
+        self.assertEqual(self.machine.view().versions()["grub-pc"], "2")
+        self.assertEqual(disk.read_text(encoding="utf-8"), "/dev/vda")
+        self.assertNotIn("GRUB cannot be written", said["log"])
+
     def test_our_repository_in_another_file(self) -> None:
         """Nothing in it but the suite would be mapped, and the computer's own `apt update` would fail for ever."""
         mine = self.machine.source("mine.list", "deb [trusted=yes] https://fcitx5-lotus.pages.dev/apt/noble noble main\n")

@@ -311,3 +311,31 @@ else:
     sys.exit("[LỖI] i18n.py khác bản đã biết, không sửa được")
 PY
 python3 -m py_compile "$I18N"
+
+# Bấm "Thoát" ở trang bàn phím: trình cài đặt đóng debconf trước, rồi trang này mới hỏi debconf kiểu bàn phím để lưu, nên hiện cửa sổ "Trình cài
+# đặt đã bị ngắt" với một trang mã lỗi. Sửa: debconf đã đóng nghĩa là đang thoát, không còn gì để lưu.
+KEYBOARD=/usr/lib/ubiquity/plugins/ubi-console-setup.py
+python3 - "$KEYBOARD" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: Quit was pressed"
+before = "        # instead ...\n\n"
+old = "        model = self.db.get('keyboard-configuration/modelcode')\n"
+new = f"""        {marker}: debconf is closed and there is nothing to keep.
+        if self.db.write.closed:
+            plugin.Plugin.cleanup(self)
+            return
+
+{old}"""
+if marker in source:
+    print("[OK] ubi-console-setup.py đã được sửa từ trước")
+elif source.count(before + old) == 1:
+    path.write_text(source.replace(before + old, before + new, 1), encoding="utf-8")
+    print("[OK] ubi-console-setup.py: thoát ở trang bàn phím không còn báo lỗi")
+else:
+    sys.exit("[LỖI] ubi-console-setup.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$KEYBOARD"

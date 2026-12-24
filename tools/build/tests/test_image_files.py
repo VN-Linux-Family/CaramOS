@@ -108,7 +108,7 @@ class InstallerHookTests(unittest.TestCase):
               "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py",
               "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py", "tzsetup": "usr/lib/ubiquity/tzsetup/tzsetup",
               "ubi-usersetup.py": "usr/lib/ubiquity/plugins/ubi-usersetup.py", "validation.py": "usr/lib/ubiquity/ubiquity/validation.py",
-              "i18n.py": "usr/lib/ubiquity/ubiquity/i18n.py"}
+              "i18n.py": "usr/lib/ubiquity/ubiquity/i18n.py", "ubi-console-setup.py": "usr/lib/ubiquity/plugins/ubi-console-setup.py"}
     # The installer's words, as the package has them and as debconf keeps them: these are what it shows.
     TEMPLATES = {
         "var/lib/dpkg/info/ubiquity.templates":
@@ -150,7 +150,8 @@ class InstallerHookTests(unittest.TestCase):
                              ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam"),
                              ("validation.py", "# CaramOS: colours that can be read"),
-                             ("i18n.py", "# CaramOS: the question whether to stop")):
+                             ("i18n.py", "# CaramOS: the question whether to stop"),
+                             ("ubi-console-setup.py", "# CaramOS: Quit was pressed")):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
             if name.endswith(".py"):
@@ -278,6 +279,29 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                              ["Quit the installation?", "Do you really want to quit the installation now?", "_Cancel", "_Quit",
                               "_Cancel", "_Quit"])
 
+    def test_quitting_on_the_keyboard_page_is_no_crash(self) -> None:
+        """The keyboard page asked debconf for the layout after the installer had closed debconf: who pressed Quit there got the
+        window "Trình cài đặt đã bị ngắt" with a traceback."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        tree = ast.parse(self.files()["ubi-console-setup.py"])
+        page = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Page")
+        page.body = [n for n in page.body if isinstance(n, ast.FunctionDef) and n.name == "cleanup"]
+        plugin = type("Plugin", (), {"cleanup": lambda self: self.done("base")})
+        names = {"plugin": mock.Mock(Plugin=plugin)}
+        exec(compile(ast.Module([page], []), "ubi-console-setup.py", "exec"), names)
+        for quitting in (False, True):
+            with self.subTest(quitting=quitting), open(os.devnull, "w", encoding="utf-8") as pipe:
+                if quitting:
+                    pipe.close()
+                page = names["Page"]()
+                page.db = mock.Mock(write=pipe)
+                page.db.get = lambda name: pipe.write(name) and name.rpartition("/")[2]
+                page.done = mock.Mock()
+                page.set_gnome_keyboard_layout = page.apply_real_keyboard = page.rewrite_xorg_conf = page.done
+                page.cleanup()
+                self.assertEqual(page.done.call_count, 1 if quitting else 4)
+                page.done.assert_any_call("base")
+
     def test_vietnamese_can_be_typed_in_the_installer(self) -> None:
         # Ubiquity sets the input method anew for each language it shows, and took the session's away when Ubuntu's old
         # configuration folder has nothing for that language. GTK then used what Cinnamon names, ibus, which nobody runs:
@@ -312,7 +336,8 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
                            ("tzsetup", "LC_ALL=C sed 's,.*<TimeZone>"),
                            ("validation.py", """'<span foreground="darkred"><b>%s</b></span>'"""),
                            ("ubi-usersetup.py", """<span foreground="darkred"><b>%s</b></span>"""),
-                           ("i18n.py", "    question = map_widget_name(prefix, name)")):
+                           ("i18n.py", "    question = map_widget_name(prefix, name)"),
+                           ("ubi-console-setup.py", "self.db.get('keyboard-configuration/modelcode')")):
             for change in ("changed", "missing"):
                 with self.subTest(name=name, change=change):
                     self.setUp()

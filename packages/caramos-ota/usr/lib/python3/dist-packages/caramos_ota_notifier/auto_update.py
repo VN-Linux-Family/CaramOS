@@ -412,12 +412,30 @@ def show_notification(title: str, body: str, button: str, on_open: Callable[[], 
     return True
 
 
+def after_first_login_windows() -> None:
+    """Return once the first login's own windows are closed: CaramOS's welcome and CaramOS Looks' chooser, which share
+    their mark (caramos_ota.look_chooser). On a computer just installed from an ISO, the daily check 10 minutes after
+    the start can bring a newer version while the person is still in them. A service of the session may not know its
+    desktop (XDG_CURRENT_DESKTOP): then as on Cinnamon, which costs at most look_chooser.START_WAIT where no chooser
+    opens. Never raises."""
+
+    try:
+        from caramos_ota import look_chooser
+
+        look_chooser.wait(desktop=os.environ.get("XDG_CURRENT_DESKTOP") or look_chooser.DESKTOPS[0])
+    except Exception:   # noqa: BLE001 - the notice comes now, then
+        pass
+
+
 def notify_result(*, at_login: bool = False) -> int:
     """`caramos-ota-notifier --auto-update-result`: the notification for the last automatic update, once."""
 
     result = auto_update.read_result()
     decision = pending(result, read_state(), load_seen(), at_login=at_login)
-    if decision not in (DONE_NOTIFICATION, FAILED_NOTIFICATION) or not mark(result, "notified"):
+    if decision not in (DONE_NOTIFICATION, FAILED_NOTIFICATION):
+        return 0
+    after_first_login_windows()
+    if not mark(result, "notified"):
         return 0
     title, body, button = notification_texts(result)
     show_notification(title, body, button, open_update_center)

@@ -250,6 +250,38 @@ class NotificationTests(unittest.TestCase):
             notifier.notify_result()
         show.assert_not_called()
 
+    def test_the_notification_waits_for_the_first_login_windows(self) -> None:
+        """A fresh installation: the welcome and the chooser of CaramOS Looks first, also in a service that does not
+        know its desktop; a result that tells nothing does not wait."""
+
+        from caramos_ota import look_chooser
+
+        done, order = just_now(), []
+        for desktop, expected in (("XFCE", "XFCE"), ("", "X-Cinnamon")):
+            with self.subTest(desktop=desktop), \
+                    mock.patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": desktop}), \
+                    mock.patch.object(look_chooser, "wait", side_effect=lambda **k: order.append(("wait", k))), \
+                    mock.patch.object(notifier.auto_update, "read_result", return_value=done), \
+                    mock.patch.object(notifier, "read_state", return_value={}), \
+                    mock.patch.object(notifier, "load_seen", return_value={}), \
+                    mock.patch.object(notifier, "mark", side_effect=lambda *_a: order.append(("mark",)) or True), \
+                    mock.patch.object(notifier, "show_notification", side_effect=lambda *_a: order.append(("show",))):
+                order.clear()
+                notifier.notify_result()
+                self.assertEqual([("wait", {"desktop": expected}), ("mark",), ("show",)], order)
+        with mock.patch.object(look_chooser, "wait", side_effect=OSError), \
+                mock.patch.object(notifier.auto_update, "read_result", return_value=done), \
+                mock.patch.object(notifier, "read_state", return_value={}), \
+                mock.patch.object(notifier, "load_seen", return_value={}), \
+                mock.patch.object(notifier, "mark", return_value=True), \
+                mock.patch.object(notifier, "show_notification") as show:
+            notifier.notify_result()
+        show.assert_called_once()
+        with mock.patch.object(look_chooser, "wait") as wait, \
+                mock.patch.object(notifier.auto_update, "read_result", return_value=None):
+            notifier.notify_result()
+        wait.assert_not_called()
+
     def fake_notify(self, server: str):
         """A stand-in for gi.repository.Notify that records the notification."""
 

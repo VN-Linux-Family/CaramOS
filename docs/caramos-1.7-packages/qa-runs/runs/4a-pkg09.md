@@ -17,6 +17,13 @@ Máy Xfce cài từ ISO của N = 14, `caramos-ota` dựng từ bản sửa, 12:
 | Dịch vụ lỗi | không có, cả của phiên lẫn của hệ thống |
 | Dịch vụ CaramOS còn lại trong phiên | chỉ `caramos-xfce-after-removal`, chờ tới lúc đăng xuất như thiết kế |
 
-## Lỗi nhỏ và chỗ chưa xem, để sau 1.7.0 (anh đồng ý 24/12)
+## Xem trên máy Cinnamon
 
-- Trên Cinnamon chưa xem lại riêng điểm này. Đoạn mã là của `caramos-ota`, chung cho hai bản.
+Máy Cinnamon cài từ ISO của N = 14, lên gói dựng từ `51e8b476` bằng một lần cập nhật hằng ngày, 12:54 tới 12:56. Gỡ cả bảy gói CaramOS khi tài khoản Hai đang đăng nhập, dịch vụ mức âm lượng đang chạy.
+
+| Lúc | Thấy gì |
+|---|---|
+| Ngay sau khi gỡ | `caramos-sound-level.service` không còn (`not-found`), không lần nào chạy lại |
+| Khởi động lại dịch vụ âm thanh trong phiên, chờ 60 giây | dịch vụ âm thanh chạy lại bình thường; `caramos-sound-level.service` vẫn `not-found`, số lần chạy lại vẫn là 0 |
+| Dịch vụ lỗi trong phiên | không có |
+| Dịch vụ CaramOS còn lại trong phiên | chỉ `caramos-cinnamon-after-removal`, chờ tới lúc đăng xuất như thiết kế |

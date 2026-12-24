@@ -312,6 +312,8 @@ def install_ota(decided: str, *, second_look: bool, together: dict[str, str] | N
                      f"these packages are broken: {broken}")
             print(f"Warning: caramos-ota was updated, but these packages are not fully installed: {broken}")
             return ""
+    if candidate not in ("", "(none)"):
+        gate("remember_failed", gate("release_of", candidate, default=candidate), default=None)    # the daily count
     log_error("OTA self-update failed")
     print("Error: Failed to update caramos-ota before checking/running migrations.")
     print(f"Log: {current_log_file()}")

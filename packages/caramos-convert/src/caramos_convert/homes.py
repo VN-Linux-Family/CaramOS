@@ -14,8 +14,10 @@ ask it of an account at its login, is asked here of every home at once, by root:
   the account where it has one.
 
 A home that nobody can read now (ecryptfs or fscrypt of somebody who is logged out, a home that is mounted only at the
-login) is `unseen`: that does not stop the conversion; the runner asks the same at the first login after it, and an
-account where something is in the way keeps its settings (row 68).
+login) is `unseen`, and one on a drive that the copy of the rehearsal does not have, such as a network drive, is `untried`.
+Neither stops the conversion as long as another account can be tried (checks.py): the person is told their names before the
+yes, the runner asks the same at the first login after it, and an account where something is in the way keeps its settings
+(row 68). A drive that is not a disk of this computer is only looked at by another process, with a time limit (drives.py).
 
 Root reads the homes of other people here, so it only reads: every folder and file is opened below the home's own
 descriptor (`dir_fd`), never through a link (`O_NOFOLLOW`), with `O_NOATIME`; a link is read, and followed by hand only
@@ -35,22 +37,23 @@ import stat
 import struct
 import time
 from contextlib import closing
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from . import accounts, texts
+from . import accounts, drives, texts
 from .runner import convert as runner
 from .runner import input_method, session, stamp
 
 log = logging.getLogger("caramos_convert")
 
-# The codes of a finding. `unseen` does not stop; every other one does (checks.py: `home`, `home-unseen`).
+# The codes of a finding. Those of CANNOT_BE_TRIED do not stop by themselves; every other one does (checks.py).
 FOREIGN_OWNER, NOT_A_FOLDER, READ_ONLY = "foreign-owner", "not-a-folder", "read-only"
 LINK_OUT, LOCKED, NOT_WRITABLE, NOT_A_REAL_FOLDER = "link-out", "locked", "not-writable", "not-a-real-folder"
-NO_ROOM, QUOTA, UNREADABLE, UNSEEN = "no-room", "quota", "unreadable", "unseen"
+NO_ROOM, QUOTA, UNREADABLE, UNSEEN, UNTRIED = "no-room", "quota", "unreadable", "unseen", "untried"
+CANNOT_BE_TRIED = (UNSEEN, UNTRIED)
 CODES = (FOREIGN_OWNER, NOT_A_FOLDER, READ_ONLY, LINK_OUT, LOCKED, NOT_WRITABLE, NOT_A_REAL_FOLDER, NO_ROOM, QUOTA,
-         UNREADABLE, UNSEEN)
+         UNREADABLE, *CANNOT_BE_TRIED)
 
 CONFIG = PurePosixPath(".config")
 # The table, from the runner (relative to the home). TREES are removed with all they hold. WRITTEN are written at every
@@ -117,23 +120,39 @@ class Finding:
 def look(root: Path, edition: str = "") -> list[Finding]:
     """What speaks against the conversion of each account; nothing when all is well. `edition`: on `cinnamon` the
     conversion leaves Xfce's channel files alone."""
+    return examine(root, edition)[0]
+
+
+def examine(root: Path, edition: str = "") -> tuple[list[Finding], int]:
+    """What look() says, and how many accounts there are."""
+    silent: set[int] = set()
     try:
-        people = accounts.people_at_home(root)
+        people = accounts.people_at_home(root, silent=silent)
     except FileNotFoundError:
-        return []
-    groups = _groups(root)
-    mounts = _mounts(root)
+        return [], 0
+    drives_now = drives.mounted(root)
+    places = {uid: drives.resolve(root, drives_now, home) for uid, (_, home, _) in people.items()}
+    reached = drives.tried(drives_now, [place for place, _ in places.values()])
+    # Listed though it is not there: its drive is not mounted.
+    silent |= {uid for uid, (_, home, _) in people.items()
+               if not places[uid][1] and not accounts.is_there(root / home.lstrip("/"))}
+    afar = _from_afar(root, {uid: people[uid] for uid in people if places[uid][1] and uid not in silent}, edition)
+    groups, mounts = _groups(root), _mounts(root)
     found: list[Finding] = []
     needs: dict[int, list[tuple[str, int, int, int]]] = {}
     for uid, (user, home, gid) in sorted(people.items()):
-        account = _Account(root, uid, user, home, {gid, *groups.get(user, ())} - {None}, mounts,
-                           channels=edition != "cinnamon")
-        try:
-            mine = account.look()
-        finally:
-            account.close()
-        if account.room is not None and not mine:
-            needs.setdefault(account.room[0], []).append((user, *account.room[1:]))
+        room = None
+        if uid in silent or places[uid][1] and uid not in afar:
+            mine = []
+        elif places[uid][1]:
+            mine, room = afar[uid]
+        else:
+            mine, room = _look_at(root, uid, user, home, {gid, *groups.get(user, ())} - {None}, mounts, edition)
+        stopping = [item for item in mine if item.code not in CANNOT_BE_TRIED]
+        if not stopping and (uid in silent or places[uid][0] not in reached):
+            mine = [Finding(user, UNTRIED, None)]
+        if room is not None and not stopping:
+            needs.setdefault(room[0], []).append((user, *room[1:]))
         found += mine
         log.info("homes: %s: %s", texts.printable(user),
                  "; ".join(texts.printable(f"{item.code} {item.path or ''}".strip()) for item in mine) or "well")
@@ -147,7 +166,40 @@ def look(root: Path, edition: str = "") -> list[Finding]:
         if quota is not None and need > quota:
             found.append(Finding(user, QUOTA, None))
             log.info("homes: %s: %s", texts.printable(user), QUOTA)
-    return found
+    return found, len(people)
+
+
+# (file system, bytes the copy needs, bytes the quota leaves or None, bytes free)
+Room = tuple[int, int, int | None, int]
+
+
+def _look_at(root: Path, uid: int, user: str, home: str, groups: set[int], mounts: dict[str, str], edition: str
+             ) -> tuple[list[Finding], Room | None]:
+    account = _Account(root, uid, user, home, groups, mounts, channels=edition != "cinnamon")
+    try:
+        return account.look(), account.room
+    finally:
+        account.close()
+
+
+def _from_afar(root: Path, people: Mapping[int, tuple[str, str, int | None]], edition: str
+               ) -> dict[int, tuple[list[Finding], Room | None]]:
+    """_look_at by another process, for homes on drives that may not answer. Without an answer there is no entry."""
+    groups = _groups(root)
+    uids = list(people)
+    answers = drives.ask("look", [
+        [str(root), uid, user, home, sorted({gid, *groups.get(user, ())} - {None}), edition]
+        for uid, (user, home, gid) in people.items()])
+    return {uids[number]: ([Finding(user, code, path, tuple(inside), many) for user, code, path, inside, many in found],
+                           tuple(room) if room else None)
+            for number, (found, room) in answers.items()}
+
+
+def answer(question: Sequence) -> list:
+    """In that process (drives.main)."""
+    root, uid, user, home, groups, edition = question
+    found, room = _look_at(Path(root), uid, user, home, set(groups), _mounts(Path(root)), edition)
+    return [[[item.user, item.code, item.path, item.inside, item.many] for item in found], room]
 
 
 def closed(root: Path, user: str, home: str) -> bool:
@@ -198,8 +250,8 @@ class _Account:
         self.fd = -1
         self.real = ""
         self.found: list[Finding] = []
-        # (file system, bytes the copy needs, bytes the quota leaves or None, bytes free) when the home could be read.
-        self.room: tuple[int, int, int | None, int] | None = None
+        # When the home could be read.
+        self.room: Room | None = None
         self.size = 0
         # Whether the runner saves a copy of this account's settings (it has some).
         self.saves = True
@@ -282,7 +334,7 @@ class _Account:
         base = self.root / os.path.dirname(self.home.rstrip("/")).lstrip("/")
         if any(os.path.lexists(base / f"{name}{suffix}") for suffix in (".home", ".homedir")):
             return True
-        if self.home.rstrip("/") in _fstab(self.root):
+        if self.home.rstrip("/") in drives.fstab(self.root):
             return True
         return _pam_mounts(self.root, self.user, self.home)
 
@@ -779,27 +831,13 @@ def _device(root: Path, number: int) -> str | None:
 # --- what the computer says about the homes --------------------------------------------------------------------------
 
 
-def _unescape(field: str) -> str:
-    """The octal escapes of fstab and /proc/mounts (`\\040` for a space)."""
-    return re.sub(r"\\([0-7]{3})", lambda match: chr(int(match[1], 8)), field)
-
-
 def _mounts(root: Path) -> dict[str, str]:
     """Mount point -> type of file system, of what is mounted now."""
     try:
         lines = (root / "proc/self/mounts").read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return {}
-    return {_unescape(fields[1]).rstrip("/") or "/": fields[2] for fields in map(str.split, lines) if len(fields) > 2}
-
-
-def _fstab(root: Path) -> set[str]:
-    try:
-        lines = (root / "etc/fstab").read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
-        return set()
-    return {_unescape(fields[1]).rstrip("/") for fields in map(str.split, lines)
-            if len(fields) > 1 and not fields[0].startswith("#")}
+    return {drives.unescape(fields[1]).rstrip("/") or "/": fields[2] for fields in map(str.split, lines) if len(fields) > 2}
 
 
 def _pam_mounts(root: Path, user: str, home: str) -> bool:

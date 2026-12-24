@@ -25,3 +25,4 @@ patches/vietnamese-screenshot/6.8/cinnamon-screenshot.desktop.patch	tests/data/m
 patches/vietnamese-xfce4-terminal/1.1/xfce4-terminal.desktop.patch	tests/data/mint-27/xfce4-terminal/usr/share/applications/xfce4-terminal.desktop	bc64b57ec722816d4e128a63f5e2af36a924fa3878f93572e05d5b6cb011ffe4
 patches/vietnamese-mintsysadm/1.1/mintsysadm-settings-user.desktop.patch	tests/data/mint-27/mintsysadm/usr/share/applications/mintsysadm-settings-user.desktop	85978c9954f4c5b4f8b24c4619ddcccd3bac578c543db64819fa69f7f1435af4
 patches/vietnamese-mintsysadm/1.1/mintsysadm-users.desktop.patch	tests/data/mint-27/mintsysadm/usr/share/applications/mintsysadm-users.desktop	9d005a04128c2489e9b63403d7b87df6ff2138c49fa96435c8267d17c2ae32b1
+patches/mintsysadm-password/1.1/page_users.py.patch	tests/data/mint-27/mintsysadm/usr/lib/linuxmint/mintsysadm/page_users.py	ee8b9581dcfc86922aac084ae06d34a45be93bd284451c9de3f72375757b85a0

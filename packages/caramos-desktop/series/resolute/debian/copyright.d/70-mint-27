@@ -211,10 +211,11 @@ Comment: The menu entry of Ubuntu 26.04's package xfce4-terminal, which Linux Mi
  https://gitlab.xfce.org/apps/xfce4-terminal
 
 Files: series/resolute/patches/vietnamese-mintsysadm/*
+       series/resolute/patches/mintsysadm-password/*
        tests/data/mint-27/mintsysadm/*
 Copyright: 2026 Linux Mint <root@linuxmint.com>
            2026 Vietnam Linux Family (the Vietnamese lines)
 License: GPL-3+
-Comment: The menu entries of Linux Mint 27's package mintsysadm, unchanged in tests/data, and their Vietnamese lines,
- which are CaramOS's.
+Comment: The menu entries and the users page of Linux Mint 27's package mintsysadm, unchanged in tests/data, and
+ CaramOS's changes to them (Vietnamese lines, a password for every new account).
  https://github.com/linuxmint/mintsysadm

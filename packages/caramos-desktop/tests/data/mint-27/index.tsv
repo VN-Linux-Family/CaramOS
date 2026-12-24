@@ -39,3 +39,4 @@
 /usr/share/applications/xfce4-terminal.desktop	xfce4-terminal	1.1.5-1	b6764d5d0d6c44facf600d4acc420e05	vietnamese-xfce4-terminal	2873d75a86c89ea0ae12ee17d3779b07a6634a2b6bcf6bfab3df4a7a0f5dd147
 /usr/share/applications/mintsysadm-settings-user.desktop	mintsysadm	1.1.4	ada75e11976e6793b9af989c11eff8d7	vietnamese-mintsysadm	941528434b6132333233b4d2f9da3051d2906d95ec80b79b23af42b908408bce
 /usr/share/applications/mintsysadm-users.desktop	mintsysadm	1.1.4	272ec577310ea59f482ae82f9d526799	vietnamese-mintsysadm	d5b23aaf248f8abd7263aabd4397a614c4c70e7e79038d8b36fb1b2ee434fa6f
+/usr/lib/linuxmint/mintsysadm/page_users.py	mintsysadm	1.1.4	c28b0e50f7b2af1eccbd1de6b3593119	mintsysadm-password	4c6a3a381f2d2cdff169c3ed0030e551ab73f11772e7aaa1e4c40988db2ad2cb

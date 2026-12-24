@@ -7,7 +7,9 @@ import os
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
+import unittest.mock
 from pathlib import Path
 
 from fakepkg import PACKAGE_DIR
@@ -169,3 +171,104 @@ class VideoRendererTests(unittest.TestCase):
     def test_a_value_set_before_stays(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(self.session(Path(tmp), "GSK_RENDERER=gl; export GSK_RENDERER\n"), "gl")
+
+
+class _Stub(types.ModuleType):
+    """A module of stand-ins: a capitalised name is a class, anything else does nothing."""
+
+    def __getattr__(self, name: str):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        value = type(name, (), {"__init__": lambda self, *a, **k: None}) if name[:1].isupper() else (lambda *a, **k: (lambda f: f) if not a else a[0])
+        setattr(self, name, value)
+        return value
+
+
+class NewAccountTests(unittest.TestCase):
+    """Mint 27's users page (mintsysadm) made a new account without a password unless its home was encrypted, and said
+    nothing: anybody then got in from the login screen (tester of m20-use-c, picture new-user-no-password-20)."""
+
+    def page(self, language: str) -> types.ModuleType:
+        stubs = {name: _Stub(name) for name in ("gi", "gi.repository", "xapp", "xapp.SettingsWidgets", "xapp.threading",
+                                                 "xapp.util", "common", "common.user", "common.widgets")}
+        stubs["xapp.util"].l10n = lambda domain: (lambda text: text)
+        for name, stub in stubs.items():  # import a.b binds a, and reads b from it
+            if "." in name:
+                parent, _, child = name.rpartition(".")
+                setattr(stubs[parent], child, stub)
+        modes = types.SimpleNamespace(REGULAR="REGULAR", NONE="NONE")
+        stubs["gi.repository"].AccountsService = types.SimpleNamespace(
+            UserPasswordMode=modes, UserAccountType=types.SimpleNamespace(ADMINISTRATOR="admin", STANDARD="standard"),
+            UserManager=types.SimpleNamespace(get_default=lambda: None))
+        stubs["gi.repository"].Gtk, stubs["gi.repository"].Gdk = _Stub("Gtk"), _Stub("Gdk")
+        stubs["gi.repository"].Gtk.ResponseType = types.SimpleNamespace(OK="ok", CANCEL="cancel", NONE="none")
+        module = types.ModuleType("page_users")
+        saved = {name: sys.modules.get(name) for name in stubs}
+        sys.modules.update(stubs)
+        old = os.environ.get("LANGUAGE")
+        os.environ["LANGUAGE"] = language
+        try:
+            exec(compile(in_use("/usr/lib/linuxmint/mintsysadm/page_users.py"), "page_users.py", "exec"), module.__dict__)
+        finally:
+            for name, value in saved.items():
+                if value is None:
+                    sys.modules.pop(name, None)
+                else:
+                    sys.modules[name] = value
+            if old is None:
+                os.environ.pop("LANGUAGE", None)
+            else:
+                os.environ["LANGUAGE"] = old
+        return module
+
+    def add(self, encrypted: bool) -> list[tuple]:
+        """What the page asks of AccountsService when "Add" is pressed in its form."""
+        page, done = self.page("en"), []
+
+        class Entry:
+            def __init__(self, text): self.text = text
+            def get_text(self): return self.text
+
+        class Switch:
+            def __init__(self, on): self.on = on
+            def get_active(self): return self.on
+
+        class Form:
+            def __init__(self, parent):
+                self.administrator_switch, self.encrypt_home_switch = Switch(False), Switch(encrypted)
+                self.realname_entry, self.username_entry = Entry("An"), Entry("an")
+                self.password_entry = Entry("xin-chao-123")
+            def run(self): return "ok"
+            def destroy(self): pass
+
+        class User:
+            def set_password(self, password, hint): done.append(("password", password))
+            def set_password_mode(self, mode): done.append(("mode", mode))
+            def get_uid(self): return 1001
+
+        class Accounts:
+            def create_user(self, *args): done.append(("create",) + args); return User()
+
+        page.NewUserDialog = Form
+        widget = object.__new__(page.UsersWidget)
+        widget.window, widget.accountService, widget.load_users = None, Accounts(), lambda: None
+        with unittest.mock.patch.object(page.subprocess, "Popen"), unittest.mock.patch.object(page.subprocess, "call"):
+            widget.on_user_addition(None)
+        return done
+
+    def test_every_new_account_has_its_password(self) -> None:
+        for encrypted in (False, True):
+            with self.subTest(encrypted=encrypted):
+                done = self.add(encrypted)
+                self.assertIn(("password", "xin-chao-123"), done)
+                self.assertIn(("mode", "REGULAR"), done)
+                self.assertNotIn(("mode", "NONE"), done)
+
+    def test_the_form_says_it_in_vietnamese(self) -> None:
+        page = self.page("vi_VN:vi")
+        with unittest.mock.patch.dict(os.environ, {"LANGUAGE": "vi_VN:vi"}):
+            self.assertEqual(page._("Password"), "Mật khẩu")
+            self.assertTrue(page._("The new account signs in with this password. Write it down and give it to the person "
+                                   "who will use it; they can change it later.").startswith("Tài khoản mới đăng nhập"))
+        with unittest.mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
+            self.assertEqual(page._("Password"), "Password")

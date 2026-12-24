@@ -70,7 +70,7 @@ INTO_ARTWORK: dict[str, str] = {}
 IN_ETC = {SNIPPET, FALLBACK}
 if SERIES == "resolute":
     FROM_OVERLAY |= {
-        f"{CHANNELS}/xfce4-power-manager.xml": "23987bf621ed9850ebe9652c21de139a7e2121c16d0232f294301a6bdddc8a96",
+        f"{CHANNELS}/xfce4-power-manager.xml": "68d8cf8adcb8de783e02af8f84d6854b1bbf169af656c9e598e09b2a534a9306",
         SCREEN_BLANK: "18bd05b9c755db1c7d5d96302865fdde172f9a9a640814526b2e88dfb539d2ce",
     }
     # The picture of xfdesktop for a screen without a setting: caramos-artwork's.
@@ -460,10 +460,12 @@ class ValuesTests(SessionCase):
         root = self.fake_root()
         root.install(self.debs[PACKAGE])
         values = self.channel(root, "xfce4-power-manager")
-        wanted = {f"/xfce4-power-manager/{key}": "15" for key in (
-            "blank-on-ac", "blank-on-battery", "dpms-on-ac-sleep", "dpms-on-ac-off", "dpms-on-battery-sleep",
-            "dpms-on-battery-off")}
-        self.assert_holds(values, wanted)
+        keys = ["dpms-on-ac-sleep", "dpms-on-ac-off", "dpms-on-battery-sleep", "dpms-on-battery-off"]
+        if SERIES == "noble":
+            keys += ["blank-on-ac", "blank-on-battery"]
+        else:  # Xfce 4.20 has no such settings: SCREEN_BLANK sets the same 15 minutes at login
+            self.assertRegex(root.path(f"{OURS}/{SCREEN_BLANK}").read_text(encoding="utf-8"), r"\nExec=.*\b900\b")
+        self.assert_holds(values, {f"/xfce4-power-manager/{key}": "15" for key in keys})
 
     def test_edited_values_keep_winning(self) -> None:
         whole = (SESSION_DATA / "xfwm4-1.5.4.xml").read_text(encoding="utf-8")

@@ -212,6 +212,20 @@ set_class (GtkWidget *widget, const char *css_class, gboolean on)
     gtk_style_context_remove_class (context, css_class);
 }
 
+/* Whether GTK finds an icon of this name. gtk_icon_theme_has_icon() is quick and leaves out the icons that lie in
+ * /usr/share/pixmaps alone; only for a name it does not know the slower question is asked. */
+static gboolean
+has_icon (const char *name)
+{
+  GtkIconTheme *theme = gtk_icon_theme_get_default ();
+  g_autoptr (GtkIconInfo) found = NULL;
+
+  if (gtk_icon_theme_has_icon (theme, name))
+    return TRUE;
+  found = gtk_icon_theme_lookup_icon (theme, name, LN_ICON, 0);
+  return found != NULL;
+}
+
 /* An app's icon: a theme name, a name with a picture's extension, or a file; the generic one when the theme has
  * none. Loaded when it is drawn. Not a GThemedIcon with a fallback name: GTK looks for every name in the icon theme
  * before its parents, so Tela's generic icon would win over an app's own icon in hicolor. */
@@ -234,7 +248,7 @@ icon_new (const char *icon, int size)
 
       if (dot != NULL && (g_str_equal (dot, ".png") || g_str_equal (dot, ".svg") || g_str_equal (dot, ".xpm")))
         *dot = '\0';
-      if (name[0] == '\0' || !gtk_icon_theme_has_icon (gtk_icon_theme_get_default (), name))
+      if (name[0] == '\0' || !has_icon (name))
         {
           g_free (name);
           name = g_strdup ("application-x-executable");

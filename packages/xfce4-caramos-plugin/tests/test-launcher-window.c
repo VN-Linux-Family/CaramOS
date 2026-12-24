@@ -1662,6 +1662,31 @@ test_icons_before_opening (Fixture *f, gconstpointer data)
     }
 }
 
+/* An app whose icon lies in /usr/share/pixmaps alone, as programs from outside the archive often have it: a folder of
+ * the search path, no part of a theme. gtk_icon_theme_has_icon() does not look there, and the app had the generic
+ * icon. */
+static void
+test_icon_in_pixmaps (Fixture *f, gconstpointer data)
+{
+  GtkIconTheme *theme = gtk_icon_theme_get_default ();
+  g_autofree char *dir = g_dir_make_tmp ("ln-pixmaps-XXXXXX", NULL);
+  g_autofree char *path = g_build_filename (dir, "calc.png", NULL);
+  GtkWidget *image = NULL;
+  const char *name = NULL;
+
+  write_icon (path, 0xff0000ff);
+  gtk_icon_theme_append_search_path (theme, dir);
+  ln_window_set_model (f->window, f->model);
+  open_it (f);
+  g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
+  find_image (tile (f, 0), &image);
+  g_assert_nonnull (image);
+  gtk_image_get_icon_name (GTK_IMAGE (image), &name, NULL);
+  g_assert_cmpstr (name, ==, "calc");
+  g_remove (path);
+  g_rmdir (dir);
+}
+
 /* An app that is really started is a child of the panel for as long as it runs: pkexec asks nobody for a password and
  * ends with "Refusing to render service to dead parents" when the program that started it is gone, and so Software
  * Sources (Exec=pkexec mintsources) never opened from the launcher. A child that has ended is collected. */
@@ -1764,6 +1789,7 @@ main (int argc, char **argv)
   ADD ("glass-frame", test_glass_frame);
   g_test_add_func ("/launcher-window/glass-css", test_glass_css);
   ADD ("looks", test_looks);
+  ADD ("icon-in-pixmaps", test_icon_in_pixmaps);
   ADD ("icons-before-opening", test_icons_before_opening);
   g_test_add_func ("/launcher-window/button", test_button);
   return g_test_run ();

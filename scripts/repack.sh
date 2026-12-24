@@ -62,12 +62,18 @@ step_repack_squashfs() {
 
     # Live ISO boot dùng build/custom/casper/initrd.lz, KHÔNG tự dùng file
     # /boot/initrd.img-* trong squashfs. Hook Plymouth đã regenerate initramfs
-    # trong rootfs, nên phải copy file mới này ra casper/initrd.lz.
+    # trong rootfs, nên phải copy file mới này ra casper/initrd.lz. Nhân đi cùng nó: ảnh của Mint 27 có nhân khác nhân của
+    # ISO Mint, và initrd chỉ có module của đúng nhân mình.
     local latest_initrd
-    latest_initrd=$(ls -1t "$WORK_DIR"/squashfs/boot/initrd.img-* 2>/dev/null | head -1 || true)
+    latest_initrd=$(ls -1 "$WORK_DIR"/squashfs/boot/initrd.img-* 2>/dev/null | sort -V | tail -1 || true)
     if [ -n "$latest_initrd" ] && [ -f "$latest_initrd" ]; then
         cp "$latest_initrd" "$WORK_DIR/custom/casper/initrd.lz"
         ok "live initrd đã cập nhật: $(basename "$latest_initrd") → casper/initrd.lz"
+        local kernel="${latest_initrd/initrd.img-/vmlinuz-}"
+        if [ -f "$kernel" ]; then
+            install -m 644 "$kernel" "$WORK_DIR/custom/casper/vmlinuz" || error "Không chép được $kernel ra casper/vmlinuz"
+            ok "live kernel đã cập nhật: $(basename "$kernel") → casper/vmlinuz"
+        fi
     else
         warn "không tìm thấy initrd.img-* trong rootfs để cập nhật casper/initrd.lz"
     fi

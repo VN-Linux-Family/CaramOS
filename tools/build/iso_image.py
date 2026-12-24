@@ -41,6 +41,7 @@ REPO = HERE.parents[1]
 EXPECTED_PACKAGES = HERE / "expected-packages.tsv"
 EXPECTED_FILES = HERE / "expected-files.tsv"
 IMAGE_VERSIONS = HERE / "image-versions.tsv"
+SERIES = REPO / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py"
 EDITIONS = ("cinnamon", "xfce")
 
 # The installer removes these by its own code (plugininstall.py, remove_extras), besides filesystem.manifest-remove.
@@ -350,10 +351,14 @@ def _check_packages(root: Path, edition: str, pkgs: dict, stanzas: list[dict]) -
     return fails
 
 
+def _series_of(root: Path) -> str:
+    release = _read_text(root, "etc/os-release") or ""
+    return dict(re.findall(r'(?m)^(\w+)="?([^"\n]*)"?$', release)).get("UBUNTU_CODENAME", "")
+
+
 def _check_versions(root: Path, edition: str, pkgs: dict) -> list[str]:
     """The rows of image-versions.tsv for the Ubuntu series of ROOT."""
-    release = _read_text(root, "etc/os-release") or ""
-    series = dict(re.findall(r'(?m)^(\w+)="?([^"\n]*)"?$', release)).get("UBUNTU_CODENAME", "")
+    series = _series_of(root)
     rows = [f for _, f in _tsv_rows(IMAGE_VERSIONS, 5, "<series> <edition> <package> <minimum> <reason>, with TABs")
             if f[0] == series and f[1] in ("both", edition)]
     if not rows:
@@ -369,6 +374,17 @@ def _check_versions(root: Path, edition: str, pkgs: dict) -> list[str]:
         elif minimum != "any":
             if compare_versions(version, lowest := changelog_version(name) if minimum == "changelog" else minimum) < 0:
                 fails.append(f"FAIL versions: {name} is {version}, needs {lowest} or higher")
+    return fails
+
+
+def _check_kernel(root: Path, pkgs: dict) -> list[str]:
+    """The image has the kernel that the system update follows on its series, and no second one: the live session starts
+    from the newest, and the prebuilt NVIDIA modules are of one kernel."""
+    wanted = dict(re.findall(r'ubuntu="(\w+)".*?kernel="([^"]+)"', SERIES.read_text(encoding="utf-8"), re.S)).get(_series_of(root))
+    fails = [] if wanted is None or f"linux-{wanted}" in pkgs else [f"FAIL kernel: linux-{wanted} is not installed"]
+    images = sorted(name for name in pkgs if re.match(r"linux-image-\d", name))
+    if len(images) > 1:
+        fails.append(f"FAIL kernel: more than one: {', '.join(images)}")
     return fails
 
 
@@ -511,6 +527,7 @@ def check_root(root: Path, edition: str, version: str, manifest_remove: Path) ->
     return [
         *_check_packages(root, edition, pkgs, stanzas),
         *_check_versions(root, edition, pkgs),
+        *_check_kernel(root, pkgs),
         *_check_removed(pkgs),
         *_check_installer(pkgs, manifest_remove),
         *_check_seed(root, version),
@@ -584,6 +601,14 @@ def check_medium(medium: Path, root: Path, edition: str, kernel_block: int = 131
             fails.append(f"FAIL medium: casper/initrd.lz is not {initrd.name}")
     except OSError:
         fails.append("FAIL medium: casper/initrd.lz is not there")
+    # The initrd has the modules of its own kernel only.
+    kernel = initrd.with_name(initrd.name.replace("initrd.img-", "vmlinuz-", 1)) if initrd else None
+    if kernel and kernel.is_file():
+        try:
+            if (casper / "vmlinuz").read_bytes() != kernel.read_bytes():
+                fails.append(f"FAIL medium: casper/vmlinuz is not {kernel.name}")
+        except OSError:
+            fails.append("FAIL medium: casper/vmlinuz is not there")
     try:
         lines = (medium / "md5sum.txt").read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:

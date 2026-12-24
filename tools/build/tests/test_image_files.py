@@ -650,6 +650,37 @@ class CustomizeTests(ScriptTests):
         self.assertEqual(installed, ["one", "two", "three"])
         self.assertFalse(self.marker())
 
+    def test_mint_27_changes_its_kernel_and_keeps_no_second_one(self) -> None:
+        """7.0 of Mint's ISO goes with its lists; what is not a kernel stays, and so does all of Mint 22.3."""
+        def tree(kernel: str) -> None:
+            self.new_tree()
+            packages = {"linux-generic": "", "linux-image-generic": "", "linux-headers-generic": "", "linux-headers-7.0.0-48": "",
+                        "linux-image-7.0.0-48-generic": "", "linux-main-modules-zfs-7.0.0-48-generic": "", "linux-firmware": "",
+                        "linux-libc-dev": "", "linux-sound-base": "", f"linux-{kernel}": "",
+                        f"linux-image-{kernel}": "Depends: linux-image-7.3.0-23-generic, linux-firmware\n",
+                        f"linux-headers-{kernel}": "", "linux-hwe-7.3-headers-7.3.0-23": "", "linux-image-7.3.0-23-generic": "",
+                        "linux-headers-7.3.0-23-generic": "", "linux-modules-7.3.0-23-generic": ""}
+            (self.build / "squashfs/var/lib/dpkg/status").write_text("\n".join(
+                f"Package: {name}\nStatus: install ok installed\nMaintainer: Nobody <nobody@example.org>\n"
+                f"Architecture: all\nVersion: 1\n{more}Description: a test\n" for name, more in packages.items()), encoding="utf-8")
+
+        source = (REPO / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py").read_text(encoding="utf-8")
+        kernel = re.search(r'ubuntu="resolute".*?kernel="([^"]+)"', source, re.S)[1]
+        tree(kernel)
+        result = self.customize("step_kernel", MINT_VERSION="27")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        install, purge = self.calls()
+        self.assertEqual(install, f"chroot apt-get install -y --no-install-recommends linux-{kernel}")
+        self.assertEqual(sorted(purge.split()[4:]), sorted([
+            "linux-generic", "linux-image-generic", "linux-headers-generic", "linux-headers-7.0.0-48",
+            "linux-image-7.0.0-48-generic", "linux-main-modules-zfs-7.0.0-48-generic"]))
+        for number in ("1", "2"):
+            tree(kernel)
+            self.assertNotEqual(self.customize("step_kernel", MINT_VERSION="27", FAIL_AT=number).returncode, 0)
+        tree(kernel)
+        self.assertEqual(self.customize("step_kernel", MINT_VERSION="22.3").returncode, 0)
+        self.assertFalse((self.folder / "calls").exists())
+
     def test_every_apt_call_is_chroot_apt(self) -> None:
         for path in (REPO / "scripts/packages.sh", REPO / "scripts/customize.sh", *HOOKS.iterdir()):
             for line in code(path).splitlines():

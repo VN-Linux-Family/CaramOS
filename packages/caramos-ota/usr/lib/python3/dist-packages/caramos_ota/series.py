@@ -36,12 +36,14 @@ class Series:
 
 # Oldest first. mint: with "wilma" (22.0) instead of "zena" mintreport offered every computer an upgrade that removes
 # power-profiles-daemon, and mintsources reads /usr/share/mintsources/<codename>/. version_suffix: README.md of
-# tools/release has the rule and its examples.
+# tools/release has the rule and its examples. kernel: the one place that says which kernel of Ubuntu CaramOS follows. The
+# ISO's build puts that list into the image of Mint 27 (step_kernel in scripts/packages.sh), and the system update follows
+# it. Ubuntu 26.04 has 7.3 only in the -edge list so far; from the day generic-hwe-26.04 has it too, 2.x follows that one.
 ALL = (
     Series(ubuntu="noble", mint_name="Linux Mint 22.3", mint="zena", caramos="1", ppa_suite="noble",
            kernel="generic-hwe-24.04", version_suffix="", migrations=True),
     Series(ubuntu="resolute", mint_name="Linux Mint 27", mint="adrien", caramos="2", ppa_suite="resolute",
-           kernel="generic", version_suffix="+26.04.1", migrations=False),
+           kernel="generic-hwe-26.04-edge", version_suffix="+26.04.1", migrations=False),
 )
 BY_UBUNTU = {series.ubuntu: series for series in ALL}
 

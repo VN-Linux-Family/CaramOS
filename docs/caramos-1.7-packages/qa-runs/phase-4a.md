@@ -128,3 +128,116 @@ Những thứ chỉ PPA thật và trang thật mới cho thấy:
 - TC-ROL-15, TC-OTA-10, và TC-ROL-06 nếu có card USB.
 
 **Khi nào phải chạy lại các case ở trên:** theo Task 10b của [plan-phase-4a-release.md](../plan-phase-4a-release.md), khi một file quyết định case đó đổi sau commit `e7585444`. Tới `81a23ddf`, trong danh sách ấy chỉ `cli.py` và `runner.py` đổi (#446). Cả hai chỗ đổi đều nằm ở đường chạy riêng của bước bàn giao (`--offline`, `only=`), không case nào ở đây đi qua. `auto_update.py`, file quyết định TC-OTA-07, cũng chỉ đổi ở phần của bước bàn giao.
+
+## Cổng GĐ4a
+
+Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case chạy trong CI, các case lấy từ bản ghi đã có, máy thật `caramos-real` và máy Mint chuyển sang CaramOS bằng gói của PPA thử. Cách làm và chi tiết từng case ở [runs/4a-10b3.md](runs/4a-10b3.md).
+
+| Ca | Máy | N | Kết quả | Link |
+|---|---|---|---|---|
+| TC-APP-01 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-01 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-02 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-03 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-04 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-05 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-06 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-07 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-08 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-09 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-10 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-11 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-12 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-13 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-14 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-15 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-16 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-17 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-18 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-20 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-21 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-MS-22 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-PKG-05 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-PKG-06 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-PKG-07 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-PKG-11 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-PKG-13 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-PKG-14 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-REL-05 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-ROL-18 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-ISO-01 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-ID-08 | máy mạnh, chạy tay lệnh của workflow | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-id-08-chạy-tay) |
+| TC-REP-06 | landing chạy cục bộ với D1 riêng | 13 | đạt | [chi tiết](runs/4a-10b3.md#phía-landing) |
+| TC-REP-07 | landing cục bộ, rồi trang thật 23/12 21:27 | 13 | đạt | [chi tiết](runs/4a-10b3.md#phía-landing) |
+| TC-PERF-03 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-perf-03) |
+| REG-01 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-02 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-04 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-05 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-06 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-08 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-09 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-11 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-12 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-13 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-14 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-15 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-16 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-17 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg) |
+| REG-10 | caramos-real (1.6.0.1, caramos-ota N) | 13 | đạt | [chi tiết](runs/4a-10b3.md#reg-10) |
+| TC-CONV-01 | Mint 22.3 Cinnamon đã chỉnh, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon) |
+| TC-CONV-05 | Mint 22.3 Cinnamon đã chỉnh, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon) |
+| TC-CONV-07 | Mint 22.3 Cinnamon đã chỉnh, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon) |
+| TC-CONV-11 | Mint 22.3 Cinnamon đã chỉnh, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon) |
+| TC-CONV-12 | Mint 22.3 Cinnamon đã chỉnh, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon) |
+| TC-RUN-11 | Mint 22.3 Cinnamon đã chỉnh, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon) |
+| TC-ID-01 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-ID-02 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-ID-03 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-ID-04 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-DEF-01 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-DEF-05 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-DEF-09 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-DEF-10 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-RUN-01 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-RUN-09 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-CIN-02 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-CIN-03 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-CIN-04 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-PKG-09 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-PKG-10 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-CONV-14 | Mint 22.3 Cinnamon và Mint 22.3 Xfce đã chỉnh, chuyển bằng PPA thử | 13 | đạt | [Cinnamon](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [Xfce](runs/4a-10b3.md#chuyển-máy-mint-xfce) |
+| TC-ID-01 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-ID-02 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-ID-03 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-DEF-01 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-DEF-06 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-DEF-09 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-DEF-10 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-RUN-01 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-RUN-09 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-ROL-01 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-ROL-02 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-REL-01 | tay, theo biên bản việc 10 | 13 | đạt | [bản ghi việc 10](runs/4a-10b3.md#bản-ghi-của-việc-10-tc-rel-01-tc-rel-02-tc-rel-04-phần-thử), [phase-4a-release.md](../phase-4a-release.md) |
+| TC-REL-02 | tay, theo biên bản việc 10, và CI | 13 | đạt | [bản ghi việc 10](runs/4a-10b3.md#bản-ghi-của-việc-10-tc-rel-01-tc-rel-02-tc-rel-04-phần-thử), [tools/qa tests](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905/job/158913028263) |
+| TC-CONV-02 | Mint 22.3 Xfce đã chỉnh, hai tài khoản, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [log](runs/4a-10b3-x-first.txt) |
+| TC-DEF-02 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử, thêm xfce4, hai tài khoản | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-def-02-xfce-bên-cạnh-cinnamon) |
+| TC-ISO-02 | ISO Cinnamon và Xfce của N, qemu BIOS, UEFI; UEFI có Secure Boot ở máy cài của TC-ISO-03 | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-iso-02-khởi-động-iso-của-n) |
+| TC-ISO-03 | ISO Cinnamon của N, máy UEFI không card mạng, cài tự động | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-iso-03-tc-id-06-cài-không-mạng-máy-uefi) |
+| TC-ID-06 | máy UEFI cài từ ISO Cinnamon của N; phần CI trên `3a4588e81` | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-iso-03-tc-id-06-cài-không-mạng-máy-uefi), [CI](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905) |
+| TC-CONV-03 | Mint 22.0 Cinnamon, 22.1 Xfce, 22.2 Cinnamon, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-conv-03-mint-220-221-và-222), [lệnh](runs/4a-10b3-conv03-checks.txt) |
+| TC-CONV-15 | ba máy Mint 22.3: chưa có Lotus (Xfce), có `lotus.list`, có dòng Lotus trong `sources.list`; PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-conv-15-ba-máy), [lệnh](runs/4a-10b3-conv15.txt) |
+| TC-ISO-05 | ISO Cinnamon của N: phiên chạy thử, trình cài đặt, Thoát, mục "CaramOS (English)" và một lần cài bằng mục đó | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-iso-05-phiên-chạy-thử-và-trình-cài-đặt) |
+| TC-CONV-21 | Mint 22.3 Cinnamon (`qa-b3-l4`), PPA thử | 13 | chưa đạt: tệp khóa và nút "Bắt đầu" đúng; ổ gần đầy chỉ báo `/` thiếu chỗ, không nêu tên tài khoản (máy ảo không có `/home` riêng); chưa chạy tài khoản ecryptfs và `qa-golden diff` | [chi tiết](runs/4a-10b3.md#tc-conv-21-tài-khoản-được-kiểm-trước-khi-hỏi) |
+| TC-ISO-08 | máy cài từ ISO Cinnamon của N, không mạng | 13 | chưa đạt: `caramos-ota --check` thoát mã 5 vì không mạng, phần còn lại đúng; cần máy cài từ ISO có mạng | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
+| TC-ISO-04 | — | 13 | chưa chạy: không có ISO dựng kiểu cũ cùng bản | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
+| TC-PERF-01 | — | 13 | chưa chạy: cần ISO cũ và QA-X-2G | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
+| TC-RUN-15 | CI trên `3a4588e81` | 13 | chưa đạt: CI xanh, phần máy ảo cần bản dựng thử có bước mới | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
+| TC-BOOT-04 | — | 13 | chưa chạy: lab không có Windows thật trên máy UEFI | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
+| TC-CONV-04 | — | 13 | chưa chạy: lab không có các bản Mint này; bản ghi 3-t13q (`~test82`) có, cần anh quyết | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
+| TC-CONV-13 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
+| TC-CONV-17 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
+| TC-CONV-18 | Mint 22.3 Cinnamon | 13 | chưa đạt: golden "sau" chụp sau khi đăng nhập, không so sạch được; phải chạy lại | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
+| TC-CONV-19 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
+| TC-ROL-06 | CI trên `3a4588e81` | 13 | chưa đạt: không có card USB Wi-Fi thật, CI xanh; P1, cần anh đồng ý bỏ qua | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
+| TC-REL-04, phần thử | bản ghi của việc 10 | 13 | chưa ghi: bản ghi `8f167a5e` còn để ngỏ ROL-08 và thứ tự lên máy chủ thật | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |

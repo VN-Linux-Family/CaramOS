@@ -517,6 +517,28 @@ class Stops(Case):
         self.assertGreater(self.clock[0] - start, timedelta(hours=23))
         self.assertLess(out.count("not Published yet"), 3, "one line for one state")
 
+    def test_a_server_that_does_not_know_the_upload_yet(self):
+        """24 December 2026: seen once, then not there again, because the next answer came from a server that is behind."""
+
+        for upload_it, archive in ((self.upload_test, ppa.TEST), (self.upload, ppa.MAIN)):
+            with self.subTest(archive):
+                self.setUp()
+                self.launchpad.course["caramos-desktop"] = "no builder"
+                launchpad, asked = self.launchpad, [0]
+
+                def behind(url: str) -> bytes:
+                    if f"/{archive}?" in url and "getPublishedSources" in url and "source_name=caramos-desktop" in url:
+                        asked[0] += 1
+                        if asked[0] > 9 and asked[0] % 5 == 0:
+                            return json.dumps({"entries": [], "total_size": 0}).encode()
+                    return launchpad(url)
+                self.world = dataclasses.replace(self.world, launchpad=behind)
+                start = self.clock[0]
+                code, out = upload_it()
+                self.assertEqual(code, 1, out)
+                self.assertNotIn("did not take it", out)
+                self.assertGreater(self.clock[0] - start, timedelta(hours=23))
+
     def test_no_answer_while_waiting(self):
         self.launchpad.silent = (THURSDAY + timedelta(minutes=2), THURSDAY + timedelta(minutes=25))
         code, out = self.upload()
@@ -1238,18 +1260,7 @@ RENUMBERED: dict[tuple[str, str], str] = {
     ("changed", folder): f"it needs {number} (upload.REFACTORS)" for folder, number in upload.REFACTORS[0].renumber}
 
 # What 1.7.0 still lacks in this repository, (check, folder) -> why. The pull request that settles one takes it out.
-_NUMBER = "the number is still below 1.7.0: prepare-release VERSION=1.7.0 (Task 11, Step 4)"
-OPEN: dict[tuple[str, str], str] = {
-    ("number", "caramos-ota"): _NUMBER,
-    ("list", "caramos-ota"): _NUMBER,
-    # 1.6.0.1-0caramos2 has no tag of its own, so caramos-ota counts as something to upload.
-    ("8", "caramos-ota"): _NUMBER,
-    ("9", "caramos-ota"): _NUMBER,
-    ("12", "caramos-ota"): _NUMBER,
-    ("8", "caramos-desktop"): _NUMBER + "; it writes the list, which has the plugin of before 1.6.0 today",
-    ("check-release", "caramos-ota"): _NUMBER,
-    **RENUMBERED,
-}
+OPEN: dict[tuple[str, str], str] = {**RENUMBERED}
 
 
 def verdict(number: str, tagged: bool, found: set[tuple[str, str]], open_: set[tuple[str, str]]) -> str | None:

@@ -1,0 +1,103 @@
+# Máy 2: lotus.list tự thêm
+== sources with Lotus
+/etc/apt/sources.list.d/fcitx5-lotus.list
+caramos-settings-common: /etc/apt/sources.list.d/fcitx5-lotus.list
+caramos-settings-common: /etc/apt/keyrings/fcitx5-lotus.gpg
+caramos-ppa.sources
+fcitx5-lotus.list
+git-core-ppa-noble.list
+official-package-repositories.list
+fcitx5-lotus.gpg
+git-core-ppa-noble.gpg
+lotus-tu-them.gpg
+== before-caramos
+/var/lib/caramos/before-caramos
+/var/lib/caramos/before-caramos/CACH-QUAY-LAI.txt
+/var/lib/caramos/before-caramos/apt
+/var/lib/caramos/before-caramos/apt/lotus.list
+== fcitx5-lotus
+fcitx5-lotus:
+  Installed: 7.1.2-1
+  Candidate: 7.1.2-1
+  Version table:
+== apt update
+update exit 0
+
+# Máy 3: dòng Lotus trong /etc/apt/sources.list
+frame: Chuyển sang CaramOS
+push button: Thu nhỏ
+push button: Đóng
+radio button: Tiếng Việt
+radio button: English
+label: Chuyển sang CaramOS
+label: Chuyển máy này sang CaramOS
+label: Linux Mint trên máy sẽ thành CaramOS 1.7. Bạn không phải cài lại máy.
+label: Cần xử lý trước khi chuyển
+label: Dòng 8 của /etc/apt/sources.list thêm kho của CaramOS hay của Lotus. Bạn xóa dòng đó, hoặc thêm dấu # ở đầu dòng, rồi bấm Kiểm tra lại.
+label: Vẫn giữ nguyên: tài liệu, ảnh và mọi thứ trong thư mục của bạn; các ứng dụng đang có, kể cả Flatpak; kho phần mềm bạn tự thêm.
+label: Sẽ đổi: giao diện của mọi tài khoản trên máy (thanh tác vụ, menu, hình nền, phím tắt), bộ gõ tiếng Việt, và cách máy nhận bản cập nhật. Cài đặt giao diện cũ được cất lại, sau này lấy ra được.
+label: Cần tải khoảng 65 MB, cần trống khoảng 590 MB. Xong thì máy cần khởi động lại.
+label: Máy vẫn chưa đổi gì. Muốn bỏ hẳn gói này: sudo apt purge caramos-convert
+push button: Đóng
+push button: Kiểm tra lại
+
+/var/tmp/cap/before: 10061 records, 2 accounts, 0 screenshots
+/var/tmp/cap/after: 10073 records, 2 accounts, 0 screenshots
+Not allowed (13):
+  files  /etc/xdg/autostart/caramos-convert-autostart.desktop
+    before: (absent)
+    after:  8518c4894699da6a20626806ac2aa00dc46929f1cc8e2020184935b2ee8c8d45	0644	root:root
+  files  /usr/bin/caramos-convert
+    before: (absent)
+    after:  47fd814e6f0c510d905936a945495438d55c41200453175b7ebf59a3a4f1cf05	0755	root:root
+  files  /usr/share/applications/caramos-convert.desktop
+    before: (absent)
+    after:  f5f21ac71f2d24f6811c8b6e22f3feb04119fce46b27527d5f69071bee529b8d	0644	root:root
+  files  /usr/share/caramos-convert
+    before: (absent)
+    after:  dir	0755	root:root
+  files  /usr/share/caramos-convert/apt
+    before: (absent)
+    after:  dir	0755	root:root
+  files  /usr/share/caramos-convert/apt/caramos-archive-keyring.gpg
+    before: (absent)
+    after:  111200187783e2f544580b2ae0b583ed0f66322492dacf7071b134c86586aa98	0644	root:root
+  files  /usr/share/caramos-convert/apt/caramos-ppa.sources
+    before: (absent)
+    after:  6e1fb316ac4129dbc55da4cdb2397f05dca00481d8eae95e4ec8cd3eed7e7af3	0644	root:root
+  files  /usr/share/caramos-convert/apt/fcitx5-lotus.gpg
+    before: (absent)
+    after:  5920b30200a770e98260fd1b9dd7a7bcc9557f1fd8275fa630a4963ab5a0a9f2	0644	root:root
+  files  /usr/share/caramos-convert/apt/fcitx5-lotus.list
+    before: (absent)
+    after:  4b95681019c827b0fa665e37db35e23fecd3caf52b043b2821eb316f1d4eac5d	0644	root:root
+  files  /usr/share/caramos-convert/cach-quay-lai.txt
+    before: (absent)
+    after:  d95f120635cbb0f11ba7f82f6cb1652af23e4248133c4ffa753d9dae081d7e20	0644	root:root
+  manual  caramos-convert
+    before: (absent)
+    after:  listed
+  not-captured  boot:efibootmgr -v
+    before: !error efibootmgr exited 2: EFI variables are not supported on this system. | error trace:
+    after:  !error efibootmgr exited 2: EFI variables are not supported on this system. | error trace:
+  packages  caramos-convert
+    before: (absent)
+    after:  1.0.0 install ok installed
+Allowed (0):
+diff exit 1
+converting: ls: cannot access '/var/lib/caramos': No such file or directory
+RELEASE=22.3
+/var/tmp/cap/after/user-units.txt:23
+/var/tmp/cap/after/users:0
+documents ok
+total 308
+drwxrwsr-x 2 root  users   4096 Dec 24 11:31 .
+drwxr-xr-x 3 root  root    4096 Dec 24 11:31 ..
+-rw-r--r-- 1 caram users 300000 Dec 24 11:31 anh-cuoi.jpg
+-rw-r--r-- 1 caram users      9 Dec 24 11:31 ghi-chu.txt
+/home/ban2/Documents:
+Báo cáo tháng 12.txt
+Công việc
+du-lieu.bin
+
+/home/caram/Documents:

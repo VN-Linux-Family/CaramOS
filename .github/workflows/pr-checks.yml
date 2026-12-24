@@ -225,6 +225,9 @@ jobs:
         run: |
           cd build/${{ matrix.package }}-*/
           make -C src check-asan
+      - name: Old tray icons on a screen, with Ubuntu's panel and with this one
+        if: matrix.package == 'xfce4-panel'
+        run: make -C packages/xfce4-panel test
       - uses: actions/upload-artifact@v5
         if: matrix.package != 'caramos-app-center'
         with:

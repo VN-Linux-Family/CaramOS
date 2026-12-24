@@ -117,7 +117,7 @@ build_local_debs <cinnamon|xfce> OUT [--without-app-center]
 
 `OUT` (new or empty) becomes a repository of `local_repo.py write` with caramos-ota, the six of `caramos-desktop`,
 caramos-artwork, the App Center and, for `xfce`, the `.deb` files that lie in `build/` of `xfce4-caramos-plugin`,
-`caramos-gtk-trim`, `xfce4-docklike-plugin` and `xfdesktop4`. Nothing below `packages/` changes but two folders that git ignores,
+`caramos-gtk-trim`, `xfce4-docklike-plugin`, `xfce4-panel` and `xfdesktop4`. Nothing below `packages/` changes but two folders that git ignores,
 `caramos-ota/dist-testkit/` and `caramos-artwork/dist/`. When a build fails there is no `OUT` (an
 `OUT` that existed stays, empty). After `sudo` both folders belong to the person who owns the package's folder, and a
 folder that cannot be written stops the build: the `.deb` of an earlier build has the same name.

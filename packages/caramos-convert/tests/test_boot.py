@@ -290,6 +290,8 @@ class BootTests(unittest.TestCase):
 
 
 class UnitTests(unittest.TestCase):
+    RUN_DPKG = ("caramos-convert.service", RESUME)
+
     def unit(self, name: str) -> dict[str, list[str]]:
         found: dict[str, list[str]] = {}
         for line in (UNITS / name).read_text(encoding="utf-8").splitlines():
@@ -301,13 +303,61 @@ class UnitTests(unittest.TestCase):
     def test_resume_unit(self) -> None:
         unit = self.unit(RESUME)
         self.assertEqual(unit["ConditionPathExists"], ["/var/lib/caramos/converting"])
-        self.assertEqual(unit["After"], ["local-fs.target", "dbus.service", "console-setup.service"])
-        self.assertEqual(unit["Before"], ["display-manager.service", "systemd-user-sessions.service",
+        self.assertEqual(unit["Before"], ["shutdown.target", "display-manager.service", "systemd-user-sessions.service",
                                           "caramos-ota-boot-update.service"])
         self.assertEqual(unit["ExecStart"], ["/usr/lib/caramos-convert/engine", "--boot"])
         self.assertEqual((unit["Type"], unit["TimeoutStartSec"]), (["oneshot"], ["infinity"]))
         self.assertNotIn("network", (UNITS / RESUME).read_text(encoding="utf-8").partition("[Unit]")[2])
         self.assertNotIn("WantedBy", unit)
+
+    def test_a_shutdown_goes_on_beside_them(self) -> None:
+        """Many maintainer scripts call `invoke-rc.d dbus force-reload` (bluez, network-manager, avahi-daemon, ...) and wait for
+        it. Ubuntu's dbus.service comes after sysinit.target and basic.target, and at a shutdown those stop only after every unit
+        that comes after them. With systemd's default dependencies, or after a service that has them, that is this unit, which
+        waits for the script: 15 minutes, then dpkg is killed. packages/caramos-ota/tests/test_units_at_shutdown.py has the same
+        for the units of caramos-ota."""
+        self.assertEqual({path.name for path in UNITS.glob("*.service")}, set(self.RUN_DPKG))
+        for name in self.RUN_DPKG:
+            with self.subTest(name):
+                unit = self.unit(name)
+                self.assertEqual(unit["DefaultDependencies"], ["no"])
+                # What the default ones did besides: the shutdown asks the unit to stop, and ends after it.
+                self.assertIn("shutdown.target", unit["Conflicts"])
+                self.assertIn("shutdown.target", unit["Before"])
+                # Drives, and nothing else: whatever else is needed is waited for in ExecStartPre.
+                self.assertEqual(unit["After"], ["boot.mount", "boot-efi.mount", "home.mount"])
+                self.assertFalse({"Requires", "Requisite", "BindsTo", "PartOf", "Wants"} & {*unit})
+
+    def test_the_drives_stay_until_dpkg_has_ended(self) -> None:
+        for name in self.RUN_DPKG:
+            with self.subTest(name):
+                paths = self.unit(name)["RequiresMountsFor"]
+                # The first holds the journal, which is the condition of the unit too: without an order after local-fs.target
+                # nothing else brings a /var of its own before systemd looks.
+                self.assertLessEqual({"/var/lib/caramos", "/usr", "/etc", "/var/lib/dpkg", "/var/cache/caramos-convert", "/var/log",
+                                      "/tmp"}, {*paths})
+                # One that is broken, or `noauto`, must not keep a conversion from its end: only an order.
+                self.assertFalse([path for path in paths if path.startswith(("/boot", "/home"))])
+
+    def test_a_start_brings_all_before_the_conversion_goes_on(self) -> None:
+        """Files of tmpfiles.d, a / that can be written, Plymouth; dbus; the font of the console, which engine._boot_screen()
+        changes and console-setup would set back."""
+        self.assertEqual(self.unit(RESUME)["ExecStartPre"], [
+            "-/usr/bin/systemctl", "start", "sysinit.target", "basic.target", "dbus.service", "console-setup.service"])
+
+    def test_nothing_goes_on_in_emergency_mode(self) -> None:
+        """A drive of /etc/fstab that cannot be mounted ends in the emergency shell. The default dependencies kept the unit out
+        of it, together with sysinit.target; without them dpkg would install beside the person who repairs the drive."""
+        self.assertLessEqual({"emergency.service", "emergency.target"}, {*self.unit(RESUME)["Conflicts"]})
+
+    def test_right_beside_an_older_caramos_ota(self) -> None:
+        """The packages in the cache can be older than the same cure in caramos-ota. Its boot update then has the default
+        dependencies and comes after NetworkManager. It waits for this unit and has not begun, so nothing of a shutdown waits
+        for it. That holds as long as this unit is before it and never after one of its units."""
+        unit = self.unit(RESUME)
+        self.assertIn("caramos-ota-boot-update.service", unit["Before"])
+        others = {word for key, words in unit.items() if key != "Before" for word in words if "caramos-ota" in word}
+        self.assertEqual(others, set())
 
     def test_both_let_the_running_apt_end(self) -> None:
         """And "Để sau" is no failed unit."""

@@ -14,10 +14,17 @@ BUILD_RETRIES=/etc/apt/apt.conf.d/99caramos-build-retries
 # Ứng dụng có sẵn trên ISO Mint mà CaramOS không có; App Center cài lại được khi người dùng cần.
 MINT_APPS=('libreoffice*' thunderbird hexchat drawing hypnotix rhythmbox)
 
-# Các gói Mint đã có sẵn mà bản trong ISO Mint cũ hơn kho của Ubuntu. Không gói nào của CaramOS đòi bản mới, nên không ghi
-# tên ra đây thì ISO mang chứng chỉ gốc của năm 2024 và curl thiếu bản vá bảo mật, tới khi người dùng cập nhật hệ thống lần
-# đầu. Thiếu tên nào thì `iso_image.py changes` báo, vì gói đó có phiên bản thấp hơn ISO trước.
-NEWER_THAN_MINT=(ca-certificates curl wget xz-utils liblzma5 file unzip fontconfig power-profiles-daemon)
+# Các gói Mint đã có sẵn mà bản trong ISO Mint cũ hơn kho của Ubuntu (firefox: kho của Mint). Không gói nào của CaramOS đòi
+# bản mới, nên không ghi tên ra đây thì ISO mang chứng chỉ gốc của năm 2024 và curl thiếu bản vá bảo mật, tới khi người dùng
+# cập nhật hệ thống lần đầu. Thiếu tên nào thì `iso_image.py changes` báo, vì gói đó có phiên bản thấp hơn ISO trước; riêng
+# firefox thì chỉ test_image_files.py báo, vì ISO 1.6.0 cũng mang bản cũ của Mint. Tám gói tiếng khác của Firefox trong ISO
+# Mint (de, en, es, fr, it, nl, pt, ru) tự lên cùng firefox, vì apt nâng mọi gói của cùng một gói nguồn.
+NEWER_THAN_MINT=(ca-certificates curl wget xz-utils liblzma5 file unzip fontconfig power-profiles-daemon firefox)
+
+# Trình cài đặt tải gói tiếng Việt của Firefox từ kho Mint, và Firefox chỉ nhận gói cùng số phiên bản chính với mình (gói 162.0
+# cho 162.*). Firefox trong ISO Mint cũ hơn, nên máy cài mới có Firefox tiếng Anh tới lần cập nhật hệ thống đầu tiên. Cả hai
+# vào ảnh cùng một lúc: Firefox nói tiếng Việt từ lần mở đầu, ở phiên dùng thử tiếng Việt cũng vậy.
+FIREFOX_VIETNAMESE=firefox-locale-vi
 # Mint 27 có fastfetch của Ubuntu, không biết CaramOS; Mint 22.3 không có, nên các gói của CaramOS tự kéo bản trên PPA về.
 [ "${UBUNTU_SERIES:-noble}" = noble ] || NEWER_THAN_MINT+=(fastfetch)
 
@@ -102,6 +109,7 @@ other_local_packages() {
         name="$(dpkg-deb -f "$deb" Package)" || return
         case "$name" in
             caramos-desktop-*|caramos-settings-*|caramos-branding|caramos-artwork|caramos-ota|caramos-app-center) ;;
+            *-dev|gir1.2-*) ;;  # xfce4-panel dựng ra cả hai gói cho người lập trình: máy không cần
             *) printf '%s\n' "$name" ;;
         esac
     done
@@ -155,10 +163,13 @@ step_install_packages() {
     install_local "${ours[@]}" || error "Không cài được các gói của CaramOS, xem lỗi của apt ở trên."
     chroot_apt apt-get install -y --no-install-recommends --only-upgrade "${NEWER_THAN_MINT[@]}" ||
         error "Không nâng cấp được các gói cũ của ISO Mint"
+    chroot_apt apt-get install -y --no-install-recommends "$FIREFOX_VIETNAMESE" ||
+        error "Không cài được gói tiếng Việt của Firefox"
     if [ "$edition" = xfce ]; then
-        # Hai gói này có sẵn trong ISO Mint, bản của Ubuntu: apt không tự đổi sang bản có "New ▸ Folder" của PPA CaramOS.
+        # Bốn gói này có sẵn trong ISO Mint, bản của Ubuntu: apt không tự đổi sang bản vá của PPA CaramOS (menu
+        # "New ▸ Folder" của màn hình nền, biểu tượng khay kiểu cũ của thanh tác vụ).
         others="$(other_local_packages)" || error "Không đọc được các gói trong $WORK_DIR/debs"
-        others="$(printf '%s\n' xfdesktop4 xfdesktop4-data "$others" | sed '/^$/d' | sort -u)"
+        others="$(printf '%s\n' xfdesktop4 xfdesktop4-data xfce4-panel libxfce4panel-2.0-4 "$others" | sed '/^$/d' | sort -u)"
         # shellcheck disable=SC2086 # mỗi dòng một tên gói
         install_local $others || error "Không cài được các gói của bản Xfce: ${others//$'\n'/ }"
     fi

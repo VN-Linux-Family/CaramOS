@@ -7,8 +7,9 @@
 # early in the last part of an install (plugininstall.py, run_target_config_hooks), with the new system mounted on
 # /target. It ignores the exit status. It runs hooks through `log-output -t ubiquity --pass-stdout`, so only what goes
 # to stderr reaches the installer's syslog (/var/log/installer/syslog on the new system): the messages go there.
-# Its stdout is debconf's: a line there that arrives together with the installer's next command makes both wait for ever
-# (seen on Mint 27, 24 December 2026, with the line sfdisk prints), so nothing may go to stdout.
+# Nothing may go to stdout: it is plugininstall.py's debconf channel to the installer's window, which reads one line each
+# time something arrives. A few lines at once (sfdisk's "The partition table has been altered.") leave plugininstall's
+# next question unanswered, and the installation stands still at "Configuring target system", before GRUB is installed.
 #
 # - ext4, what the installer makes by default: the file system label, only when it is empty (a label the user gave
 #   in "Something else" stays). Other file systems, btrfs among them, are left as they are.
@@ -28,7 +29,7 @@ case "$dev" in /dev/*) ;; *) exit 0 ;; esac
 # -p: read the superblock itself, not blkid's cache, which may still describe the partition before the installer
 # formatted it.
 if [ "$(blkid -p -o value -s TYPE "$dev")" = ext4 ] && [ -z "$(blkid -p -o value -s LABEL "$dev")" ]; then
-    e2label "$dev" "$NAME" && echo "CaramOS: file system label of $dev set to $NAME" >&2
+    e2label "$dev" "$NAME" >/dev/null && echo "CaramOS: file system label of $dev set to $NAME" >&2
 fi
 
 [ "$(lsblk -dn -o TYPE "$dev")" = part ] || exit 0
@@ -38,6 +39,6 @@ disk=$(lsblk -dn -o PKNAME "$dev")
 partn=$(lsblk -dn -o PARTN "$dev")
 [ -n "$disk" ] && [ -n "$partn" ] || exit 0
 # The disk is in use, so the kernel is not asked to read the table again; it sees the name from the next boot.
-sfdisk --no-reread --no-tell-kernel --part-label "/dev/$disk" "$partn" "$NAME" >&2 \
+sfdisk --no-reread --no-tell-kernel --part-label "/dev/$disk" "$partn" "$NAME" >/dev/null \
     && echo "CaramOS: name of partition $partn of /dev/$disk set to $NAME" >&2
 exit 0

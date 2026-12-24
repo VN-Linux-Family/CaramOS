@@ -25,6 +25,9 @@ SYSTEM_WALLPAPERS = pathlib.Path("/usr/share/caramos/look/caramos-wallpapers")  
 # When the applet copies and stylesheets were last made. CaramOS (caramos-ota) leaves a mark when an update changes
 # what they are made from, and at the next login, if the mark is newer, runs `engine.py refresh` before Cinnamon starts.
 REFRESHED = STATE / "refreshed"
+# The heights of the look's bars on Cinnamon are the look's or the person's, not Cinnamon's own (engine.heights_again):
+# looked at once, or a look set since set_bars() writes them first.
+HEIGHTS_SEEN = STATE / "bar-heights-seen"
 # CaramOS's own pointer: Bibata black with a busy pointer that turns evenly (caramos-ota, H-1269). It holds only the
 # busy pointers and takes the rest from Bibata's own, which a CaramOS from before it still uses: there a look keeps
 # Bibata's own. Both are CaramOS's own pointer when CaramOS Looks reads what the desktop has.
@@ -615,6 +618,8 @@ def gset(schema, key, value):
     if gs_same(schema, key, value):
         return
     trace(f"gset {schema} {key}")
+    if schema == "org.cinnamon" and key in ("enabled-applets", "panels-enabled"):
+        calendar_can_go()
     if SKIP_SAME and LIVE and gs_write(schema, key, value):
         return
     if not isinstance(value, str):
@@ -866,6 +871,13 @@ LN_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{Launcher} =
              for a, b in LP_APPLET]
 
 
+def sleep_icon():
+    """The moon of "Ngủ" (SLEEP_ICON of launcher.js and winstart.js, ln_sleep_icon of caramos-launcher on Xfce): the icon
+    themes have none."""
+    STATE.mkdir(parents=True, exist_ok=True)
+    copy_in(HERE / "ws-sleep-symbolic.svg", STATE / "ws-sleep-symbolic.svg")
+
+
 def launcher_options(options, path=None):
     """LN_OPTIONS for launcher.js: the launcher's options not at their default, no file when there are none. The same
     for Launchpad's (LP_OPTIONS) and the Windows 11 Start's (WS_OPTIONS) with path."""
@@ -923,13 +935,13 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         add_switch(LP_KEY, "Full-screen app grid (Launchpad)")
     if winstart:
         copy_in(HERE / "winstart.js", d / "winstart.js")
-        STATE.mkdir(parents=True, exist_ok=True)
-        copy_in(HERE / "ws-sleep-symbolic.svg", STATE / "ws-sleep-symbolic.svg")  # winstart.js's SLEEP_ICON
+        sleep_icon()
         patch("applet.js", WS_APPLET)
         add_switch(WS_KEY, "Windows 11 Start menu (pinned, recommended, all apps)")
     if launcher:
         copy_in(HERE / "launcher.js", d / "launcher.js")
         copy_in(HERE / "recent.js", d / "recent.js")  # its "Mở gần đây" row
+        sleep_icon()
         patch("applet.js", LN_APPLET)
         add_switch(LN_KEY, "CaramOS launcher (recently opened, all apps)")
     if launchpad or winstart or launcher:
@@ -1778,6 +1790,8 @@ def cinnamon_call(method, sig, args):
 
 def dbus(method, sig, args):
     if LIVE:
+        if method == "ReloadXlet" and args[0] == CAL[0]:
+            calendar_can_go()
         cinnamon_call(method, sig, args)
 
 
@@ -1824,6 +1838,24 @@ def fresh_imports():
         cinnamon_eval(FRESH_IMPORTS)
     except (GLib.Error, RuntimeError, ValueError) as e:
         trace(f"fresh imports: {e}")
+
+
+def calendar_can_go():
+    """Before Cinnamon puts its calendar applet away: finish the applet's UPowerGlib.Client. The applet makes it with
+    `new`, which leaves it without its connection to UPower, and libupower-glib 1.90 reads that when the client is
+    freed: once the Calendar app had been opened, every change of look crashed Cinnamon (CaramOS 1.6.0, VM 24/12).
+    Once per client, and never one made whole already (an applet with Client.new()): a second init() makes a second
+    connection and loses the first, which outlives the client, and the next word from UPower (the charger pulled out,
+    the lid) crashed Cinnamon then. An init() that fails is enough too."""
+    if not LIVE:
+        return
+    try:
+        cinnamon_eval(f"imports.ui.appletManager.getRunningInstancesForUuid({json.dumps(CAL[0])}).forEach(a => {{"
+                      " let c = a._upClient; if (!c || c._caramosWhole) return; c._caramosWhole = true;"
+                      " if (!String(a.constructor).includes('new UPowerGlib.Client(')) return;"
+                      " try { c.init(null); } catch (e) {} }); 1")
+    except Exception as e:  # no Cinnamon, or it is starting again: the change goes on as before
+        trace(f"calendar_can_go: {e}")
 
 
 SHADOW_CLASSES = ["normal", "dialog", "modal_dialog"]

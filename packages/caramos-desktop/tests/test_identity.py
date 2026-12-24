@@ -406,12 +406,12 @@ class IdentityTests(IdentityCase):
         link = root.base / "etc/issue"
         distrib = root.base / "etc/issue.distrib"
         before = (own.stat().st_ino, os.readlink(link), distrib.stat().st_ino, distrib.stat().st_mtime_ns)
-        answer = run_ota(root.base, "write", "1.7.0.1", "Cinnamon")
+        answer = run_ota(root.base, "write", "99.0", "Cinnamon")
         self.assertEqual(answer["mode"], "diverted")
         self.assertNotEqual(own.stat().st_ino, before[0])
         self.assertEqual(os.readlink(link), before[1])
         self.assertEqual((distrib.stat().st_ino, distrib.stat().st_mtime_ns), before[2:])
-        self.assertEqual(root.read("/etc/issue"), "CaramOS 1.7.0.1 \\n \\l\n")
+        self.assertEqual(root.read("/etc/issue"), "CaramOS 99.0 \\n \\l\n")
         self.assertEqual(root.read("/etc/issue.distrib"), original("issue"))
 
     def test_removed_and_purged(self) -> None:
@@ -430,10 +430,10 @@ class IdentityTests(IdentityCase):
             self.assert_given_back(root, self.mint_texts(), machine)
             self.assertEqual(root.read("/etc/os-release"), original("os-release"))
             # caramos-ota's writer works as on 1.x again: through base-files' link, in place.
-            answer = run_ota(root.base, "write", "1.7.0.1", "Cinnamon")
+            answer = run_ota(root.base, "write", "99.0", "Cinnamon")
             self.assertEqual(answer["mode"], "direct")
             self.assertFalse((root.base / "usr/lib/os-release").is_symlink())
-            self.assertIn('PRETTY_NAME="CaramOS 1.7.0.1 Cinnamon"', root.read("/etc/os-release"))
+            self.assertIn('PRETTY_NAME="CaramOS 99.0 Cinnamon"', root.read("/etc/os-release"))
             self.assertFalse((root.base / "etc/caramos").exists())
 
     def test_removed_with_a_locked_original(self) -> None:

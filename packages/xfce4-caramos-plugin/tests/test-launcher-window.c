@@ -7,9 +7,9 @@
  * Public License as published by the Free Software Foundation; either version 2 of the License, or (at your
  * option) any later version.
  *
- * The apps are fixtures/launcher/test.menu (names in Vietnamese, see test-launcher-model.c); nothing is started (a launch hook records the app). Keys
- * are sent to the window as the X server would send them while the launcher holds the keyboard. A display is needed
- * (Xvfb in `make check`); without one the program exits 77.
+ * The apps are fixtures/launcher/test.menu (names in Vietnamese, see test-launcher-model.c); nothing is started (a
+ * launch hook records the app) but in test_start. Keys are sent to the window as the X server would send them while the
+ * launcher holds the keyboard. A display is needed (Xvfb in `make check`); without one the program exits 77.
  */
 
 #include <garcon/garcon.h>
@@ -17,9 +17,13 @@
 #include <glib/gstdio.h>
 #include <math.h>
 #include <gtk/gtk.h>
+#include <stdlib.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #include "ln-button.h"
+#include "ln-desktop.h"
 #include "ln-window.h"
 
 #ifndef FIXTURES_DIR
@@ -868,6 +872,268 @@ power_page (Fixture *f)
   return gtk_stack_get_visible_child_name (GTK_STACK (ln_window_get_power (f->window)));
 }
 
+/* The entries of the small menu, one a line. */
+static char *
+menu_text (Fixture *f)
+{
+  GString *text = g_string_new (NULL);
+  GtkWidget *menu = ln_window_get_menu (f->window);
+  g_autoptr (GList) items = menu != NULL ? gtk_container_get_children (GTK_CONTAINER (menu)) : NULL;
+
+  for (GList *l = items; l != NULL; l = l->next)
+    {
+      const char *label = GTK_IS_LABEL (l->data) ? gtk_label_get_text (l->data) : NULL;
+
+      if (label == NULL)
+        {
+          g_autoptr (GList) row = gtk_container_get_children (GTK_CONTAINER (gtk_bin_get_child (GTK_BIN (l->data))));
+
+          label = gtk_label_get_text (g_list_last (row)->data);
+        }
+      g_string_append_printf (text, "%s%s", text->len > 0 ? "\n" : "", label);
+    }
+  return g_string_free (text, FALSE);
+}
+
+static void
+check_menu (Fixture *f, const char *want)
+{
+  g_autofree char *text = menu_text (f);
+
+  g_assert_cmpstr (text, ==, want);
+}
+
+/* The menu is on screen, inside the bubble and 8 px from its sides at least, as launcher.js keeps it. */
+static void
+check_menu_inside (Fixture *f)
+{
+  GtkWidget *menu = ln_window_get_menu (f->window), *bubble = ln_window_get_card (f->window);
+  int x, y;
+
+  /* GTK gives it its place with the next frame. */
+  for (int i = 0; i < 200 && (!gtk_widget_get_mapped (menu) || gtk_widget_get_allocated_width (menu) <= 1); i++)
+    {
+      g_usleep (5000);
+      flush ();
+    }
+  g_assert_true (gtk_widget_get_mapped (menu));
+  g_assert_true (gtk_widget_get_child_visible (gtk_widget_get_parent (menu)));
+  gtk_widget_translate_coordinates (menu, bubble, 0, 0, &x, &y);
+  g_assert_cmpint (x, >=, 8);
+  g_assert_cmpint (y, >=, 8);
+  g_assert_cmpint (x + gtk_widget_get_allocated_width (menu), <=, gtk_widget_get_allocated_width (bubble) - 8);
+  g_assert_cmpint (y + gtk_widget_get_allocated_height (menu), <=, gtk_widget_get_allocated_height (bubble) - 8);
+}
+
+/* The mouse's BUTTON pressed and let go on the button ON at X, half way down, as X11 brings it: through GTK's main loop,
+ * so what the window catches before the button counts too. */
+static void
+mouse (GtkWidget *on, guint button, int x)
+{
+  for (int i = 0; i < 2; i++)
+    {
+      GdkEvent *event = gdk_event_new (i == 0 ? GDK_BUTTON_PRESS : GDK_BUTTON_RELEASE);
+
+      event->button.window = g_object_ref (gtk_button_get_event_window (GTK_BUTTON (on)));
+      event->button.button = button;
+      event->button.x = x;
+      event->button.y = gtk_widget_get_allocated_height (on) / 2;
+      gdk_event_set_device (event, gdk_seat_get_pointer (gdk_display_get_default_seat (gtk_widget_get_display (on))));
+      gtk_main_do_event (event);
+      gdk_event_free (event);
+      flush ();
+    }
+}
+
+/* A right click on the app ID, tile INDEX, 5 px from its right side: its menu is inside the bubble. */
+static void
+check_right_click (Fixture *f, const char *id, guint index)
+{
+  GtkWidget *on = tile (f, index);
+
+  g_assert_cmpstr (tile_id (f, index), ==, id);
+  mouse (on, GDK_BUTTON_SECONDARY, gtk_widget_get_allocated_width (on) - 5);
+  check_menu_inside (f);
+  key (f, GDK_KEY_Escape, 0);
+  g_assert_null (ln_window_get_menu (f->window));
+}
+
+/* A press beside the open menu only closes it, as on Cinnamon: on a folder it opened the folder too (VM 24/12). */
+static void
+check_press_beside_the_menu (Fixture *f)
+{
+  guint index = 0;
+  GtkWidget *folder;
+
+  while (g_object_get_data (G_OBJECT (tile (f, index)), "ln-folder") == NULL)
+    index++;
+  folder = tile (f, index);
+  mouse (tile (f, 0), GDK_BUTTON_SECONDARY, 5);
+  g_assert_nonnull (ln_window_get_menu (f->window));
+  mouse (folder, GDK_BUTTON_PRIMARY, 20);
+  g_assert_null (ln_window_get_menu (f->window));
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+  g_assert_true (ln_window_is_open (f->window));
+  mouse (folder, GDK_BUTTON_PRIMARY, 20); /* with no menu it opens */
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_FOLDER);
+  key (f, GDK_KEY_Escape, 0);
+  g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
+}
+
+/* Presses the menu's entry N. */
+static void
+menu_click (Fixture *f, int n)
+{
+  g_autoptr (GList) items = gtk_container_get_children (GTK_CONTAINER (ln_window_get_menu (f->window)));
+
+  gtk_button_clicked (GTK_BUTTON (g_list_nth_data (items, n)));
+  flush ();
+}
+
+/* A right click (the Menu key) on an app (H-1290, H-1291): the pin where the look has pins, its icon on the desktop
+ * (executable, offered once), and Mint's program to uninstall it, which CaramOS guards. */
+static void
+test_app_menu (Fixture *f, gconstpointer data)
+{
+  LnSettings s = *ln_window_get_settings (f->window);
+  g_autofree char *desktop = g_build_filename (g_get_user_config_dir (), "Desktop", NULL);
+  g_autofree char *bin = g_build_filename (g_get_user_config_dir (), "bin", NULL);
+  g_autofree char *program = g_build_filename (bin, "mint-remove-application", NULL);
+  g_autofree char *dirs = g_build_filename (g_get_user_config_dir (), "user-dirs.dirs", NULL);
+  g_autofree char *line = g_strdup_printf ("XDG_DESKTOP_DIR=\"%s\"\n", desktop);
+  g_autofree char *icon = g_build_filename (desktop, "calc.desktop", NULL);
+  g_autofree char *path = g_strdup (g_getenv ("PATH")), *with = g_strdup_printf ("%s:%s", bin, path);
+  g_autofree char *want = NULL;
+  LnApp *app;
+
+  g_assert_cmpint (g_mkdir_with_parents (desktop, 0700), ==, 0);
+  g_assert_cmpint (g_mkdir_with_parents (bin, 0700), ==, 0);
+  g_assert_true (g_file_set_contents (dirs, line, -1, NULL));
+  g_assert_true (g_file_set_contents (program, "#!/bin/sh\n", -1, NULL));
+  g_assert_cmpint (g_chmod (program, 0755), ==, 0);
+  g_reload_user_special_dirs_cache ();
+  ln_window_set_command_hook (f->window, on_command, f);
+  g_clear_pointer (&ran, g_free);
+
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  g_assert_cmpstr (tile_id (f, 0), ==, "calc.desktop");
+  key (f, GDK_KEY_Menu, 0);
+  check_menu (f, "Add to the desktop"); /* no pins in this look, no program to uninstall with */
+  key (f, GDK_KEY_Escape, 0);
+  g_assert_null (ln_window_get_menu (f->window));
+  g_assert_true (ln_window_is_open (f->window));
+
+  /* An app in the last column, where the menu has no room to its right: GTK showed none there (VM 24/12). */
+  check_right_click (f, "calc.desktop", 0);
+  check_right_click (f, "xfce-settings-manager.desktop", 4);
+  check_press_beside_the_menu (f);
+
+  g_setenv ("PATH", with, TRUE);
+  strcpy (s.pins, "nemo.desktop,calc.desktop");
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Right, 0);
+  g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop");
+  key (f, GDK_KEY_Menu, 0);
+  check_menu (f, "Unpin\nAdd to the desktop\nUninstall");
+  menu_click (f, 1);
+  g_assert_null (ln_window_get_menu (f->window));
+  g_assert_true (ln_window_is_open (f->window));
+  g_assert_true (g_file_test (icon, G_FILE_TEST_IS_EXECUTABLE));
+  key (f, GDK_KEY_Menu, 0);
+  check_menu (f, "Unpin\nUninstall");
+  app = ln_model_lookup (f->model, "calc.desktop");
+  want = g_strdup_printf ("mint-remove-application %s", app->path);
+  menu_click (f, 1);
+  g_assert_cmpstr (ran, ==, want);
+  g_assert_false (ln_window_is_open (f->window));
+
+  /* An account whose desktop is its home folder has none to put it on. */
+  g_assert_cmpint (g_unlink (icon), ==, 0);
+  g_free (line);
+  line = g_strdup_printf ("XDG_DESKTOP_DIR=\"%s\"\n", g_get_home_dir ());
+  g_assert_true (g_file_set_contents (dirs, line, -1, NULL));
+  g_reload_user_special_dirs_cache ();
+  g_assert_null (ln_desktop_icon (app->path));
+  g_setenv ("PATH", path, TRUE);
+}
+
+/* The power button at the search box's right end (H-1290): its menu, a question before the session ends, none beside
+ * the bottom row of "Menu CaramOS" or in the Hyprland look. */
+static void
+test_power_menu (Fixture *f, gconstpointer data)
+{
+  LnSettings s = *ln_window_get_settings (f->window);
+  GtkButton *power;
+
+  ln_window_set_command_hook (f->window, on_command, f);
+  g_clear_pointer (&ran, g_free);
+  open_it (f);
+  power = GTK_BUTTON (ln_window_get_power_button (f->window));
+  gtk_button_clicked (power);
+  flush ();
+  check_menu (f, "Sleep\nRestart\nShut down\nLog out");
+  {
+    GtkWidget *menu = ln_window_get_menu (f->window), *top = ln_window_get_widget (f->window);
+    int x, y, bx, by;
+
+    /* Its right side on the button's, 4 px under it, as on Cinnamon. */
+    gtk_widget_translate_coordinates (menu, top, gtk_widget_get_allocated_width (menu), 0, &x, &y);
+    gtk_widget_translate_coordinates (GTK_WIDGET (power), top, gtk_widget_get_allocated_width (GTK_WIDGET (power)),
+                                      gtk_widget_get_allocated_height (GTK_WIDGET (power)), &bx, &by);
+    g_assert_cmpint (ABS (x - bx), <=, 1);
+    g_assert_cmpint (ABS (y - by - 4), <=, 1);
+  }
+  gtk_button_clicked (power);
+  flush ();
+  g_assert_null (ln_window_get_menu (f->window));
+
+  for (int i = 1; i < 4; i++)
+    {
+      static const char *const asks[] = { NULL, "Restart now?\nRestart\nCancel", "Shut down now?\nShut down\nCancel",
+                                          "Log out now?\nLog out\nCancel" };
+      static const char *const runs[] = { NULL, "xfce4-session-logout --reboot", "xfce4-session-logout --halt",
+                                          "xfce4-session-logout --logout" };
+
+      gtk_button_clicked (power);
+      flush ();
+      menu_click (f, i);
+      check_menu (f, asks[i]);
+      g_assert_null (ran);
+      menu_click (f, 2);
+      g_assert_null (ln_window_get_menu (f->window));
+      g_assert_null (ran);
+      g_assert_true (ln_window_is_open (f->window));
+      gtk_button_clicked (power);
+      flush ();
+      menu_click (f, i);
+      menu_click (f, 1); /* a double click on "Restart" reaches the question's button too */
+      g_assert_null (ran);
+      g_usleep (450 * 1000);
+      menu_click (f, 1);
+      g_assert_cmpstr (ran, ==, runs[i]);
+      g_assert_false (ln_window_is_open (f->window));
+      g_clear_pointer (&ran, g_free);
+      open_it (f);
+    }
+  gtk_button_clicked (power);
+  flush ();
+  menu_click (f, 0);
+  g_assert_cmpstr (ran, ==, "xfce4-session-logout --suspend");
+
+  s.square = TRUE;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_null (ln_window_get_power_button (f->window));
+  s.square = FALSE;
+  s.power_buttons = TRUE;
+  ln_window_set_settings (f->window, &s);
+  open_it (f);
+  g_assert_null (ln_window_get_power_button (f->window));
+}
+
 /* Cinnamon's menu on Xfce (launcher-3): groups = sidebar, a grid of 4, the groups' icons, "Tất cả ứng dụng" first
  * and chosen at every opening, and Tắt máy, Đăng xuất, Khóa under the apps; the first two ask first. */
 static void
@@ -1396,6 +1662,56 @@ test_icons_before_opening (Fixture *f, gconstpointer data)
     }
 }
 
+/* An app that is really started is a child of the panel for as long as it runs: pkexec asks nobody for a password and
+ * ends with "Refusing to render service to dead parents" when the program that started it is gone, and so Software
+ * Sources (Exec=pkexec mintsources) never opened from the launcher. A child that has ended is collected. */
+static void
+test_start (Fixture *f, gconstpointer data)
+{
+  g_autofree char *dir = g_dir_make_tmp ("ln-start-XXXXXX", NULL);
+  g_autofree char *desktop = g_build_filename (dir, "start.desktop", NULL);
+  g_autofree char *script = g_build_filename (dir, "start.sh", NULL);
+  g_autofree char *said = g_build_filename (dir, "parent", NULL);
+  g_autofree char *entry = g_strdup_printf ("[Desktop Entry]\nType=Application\nName=Start\nExec=sh %s\n", script);
+  /* A little later, so that a program in between has ended if there is one. */
+  g_autofree char *lines = g_strdup_printf ("sleep 0.3; cut -d' ' -f4 /proc/$$/stat > %s.new; mv %s.new %s\n",
+                                            said, said, said);
+  g_autofree char *parent = NULL;
+  LnApp *app;
+  int left = -1;
+
+  g_assert_true (g_file_set_contents (desktop, entry, -1, NULL));
+  g_assert_true (g_file_set_contents (script, lines, -1, NULL));
+  ln_window_set_launch_hook (f->window, NULL, NULL);
+  ln_window_show (f->window, NULL, GDK_CURRENT_TIME);
+  flush ();
+  app = g_object_get_data (G_OBJECT (tile (f, 0)), "ln-app");
+  g_assert_nonnull (app);
+  g_free (app->path);
+  app->path = g_strdup (desktop);
+  gtk_button_clicked (GTK_BUTTON (tile (f, 0)));
+  for (int i = 0; i < 500 && !g_file_get_contents (said, &parent, NULL, NULL); i++)
+    {
+      flush ();
+      g_usleep (10000);
+    }
+  g_assert_nonnull (parent);
+  g_assert_cmpint (atoi (parent), ==, getpid ());
+  for (int i = 0; i < 300 && left != 0; i++)
+    {
+      siginfo_t info = { 0 };
+
+      flush ();
+      g_usleep (10000);
+      left = waitid (P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) == 0 ? 1 : 0;
+    }
+  g_assert_cmpint (left, ==, 0);
+  g_remove (said);
+  g_remove (script);
+  g_remove (desktop);
+  g_rmdir (dir);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1424,6 +1740,7 @@ main (int argc, char **argv)
   g_test_init (&argc, &argv, NULL);
 #define ADD(path, func) g_test_add ("/launcher-window/" path, Fixture, NULL, setup, func, teardown)
   ADD ("home", test_home);
+  ADD ("start", test_start);
   ADD ("keys-and-folders", test_keys_and_folders);
   ADD ("search", test_search);
   ADD ("app-center", test_app_center);
@@ -1439,6 +1756,8 @@ main (int argc, char **argv)
   ADD ("pin-menu", test_pin_menu);
   ADD ("list-one-column", test_list_one_column);
   ADD ("cinnamenu", test_cinnamenu);
+  ADD ("app-menu", test_app_menu);
+  ADD ("power-menu", test_power_menu);
   ADD ("flat", test_flat);
   ADD ("change-while-open", test_change_while_open);
   ADD ("glass", test_glass);

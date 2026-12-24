@@ -335,7 +335,7 @@ run every patch on Mint 22.3's files in `packages/caramos-desktop/tests/data/min
 # rebuild-alerts: Ubuntu's and Mint's versions of the packages CaramOS rebuilds
 
 `rebuild_alerts.py` says when Ubuntu or Mint has a version of a package CaramOS rebuilds (opensc, xfdesktop4,
-Veyon) that apt would take instead of CaramOS's build from the PPA (design 4.1.2). The rule follows Mint's pins
+xfce4-panel, Veyon) that apt would take instead of CaramOS's build from the PPA (design 4.1.2). The rule follows Mint's pins
 (`tools/build/official-package-repositories.pref`): Mint's `upstream`, pinned at 700, alerts as soon as it carries
 one of the package's binaries, at any version, unless a pin of ours for it is higher (`caramos-xfdesktop4.pref`, for
 Mint 27); Ubuntu's `noble`, `-updates`, `-security`, `-backports` and Mint's
@@ -448,3 +448,21 @@ the error shows the end of its own stderr.
 
 The list of paths the 1.7 packages take over and the results for the 1.5.4 ISOs are in
 `docs/caramos-1.7-packages/research/takeover-paths.txt` and `file-owners.md`.
+
+# mint-meta-conflicts: does a package of ours stand against what mint-meta needs
+
+A CaramOS machine keeps `mint-meta-cinnamon` or `mint-meta-xfce` and gets its updates from Mint, so no package of CaramOS
+may `Conflicts` with, or `Breaks`, one that these need (TC-CONV-12). `mint_meta_conflicts.py` says so from the package
+lists alone: no machine, no root, nothing installed.
+
+```bash
+python3 -I tools/qa/mint_meta_conflicts.py OURS... [--available FILE] [--mirror http://packages.linuxmint.com] [--dist zena]
+```
+
+OURS are `.deb` files, folders of them or `Packages` files of a repository, such as the test PPA's. By default the
+other side is Mint's signed index (`mint_archive.py`), where a package of Ubuntu is a name and no more. With the answer of
+`apt-cache dumpavail` on a Mint machine as `--available`, what Ubuntu's packages need is followed too (24/12/2026: 844
+packages for Cinnamon, 574 for Xfce). It looks in both directions, and at names that come from `Provides`. Exit 0: nothing
+stands against anything; exit 1: one line for each relation that does; exit 2: a list could not be read, or a metapackage
+is not in it. The output names every `Conflicts` and `Breaks` of ours, so an answer about nothing can be told apart.
+Run it again for each new test upload, and when a package gets a `Conflicts` or a `Breaks`.

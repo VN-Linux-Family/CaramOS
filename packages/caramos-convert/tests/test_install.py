@@ -476,6 +476,7 @@ class LeftOutTests(InstallCase):
         for said, why in (
             ("Setting up x\ndpkg: error processing package x (--configure):\n no\ndpkg: error processing package y:\n z\nE: s", "no"),
             ("E: first\nE: second\n", "E: first"), ("dpkg: error processing archive x:\n\nE: end", "E: end"),
+            ("Setting up x\nBuilding...dpkg: error processing package x (--configure):\n no\nE: end", "no"),
             ("E: https://lan:secret@example.org/x", "E: https://example.org/x"), ("", "apt does not say why"),
         ):
             self.assertEqual(install._reason(said), why)
@@ -493,6 +494,7 @@ class LeftOutTests(InstallCase):
                 "'./usr/bin/vlc' to '/usr/bin/vlc.dpkg-new': failed to write (No space left on device)\n"
                 f"dpkg-deb: error: paste subprocess was killed by signal (Broken pipe)\n{end}"),
             "a program in the postinst": f"cp: error writing '/var/lib/vlc': No space left on device\n{failed}{end}",
+            "a script that ends without a line break": f"cp: x: No space left on device{failed}{end}",
             "echo in the postinst": f"/var/lib/dpkg/info/vlc.postinst: 3: echo: echo: I/O error\n{failed}{end}",
             "dpkg's own notes": (
                 "dpkg: unrecoverable fatal error, aborting:\n unable to flush /var/lib/dpkg/updates/tmp.i after padding: "
@@ -1036,6 +1038,42 @@ class RealLeftOutTests(RealCase):
         self.assertEqual(lines, [f"{name} is left out: {why}" for name, why in made.left_out.items()])
         self.assertNotIn("\n", "".join(lines))
         self.assertFalse({*by_name(), "caramos-desktop-cinnamon"} & self.automatic())
+
+
+class RealBusyComputerTests(RealCase):
+    """What dpkg says on a computer that is so busy that apt gets no time meanwhile (GitHub, 24/12/2026)."""
+
+    # Holds apt until dpkg has ended, and fills more than apt reads of a terminal in one go (1024 bytes).
+    LATE_APT = """\
+read -r _ _ _ apt _ < "/proc/$PPID/stat"
+kill -STOP "$apt"
+( tries=0
+  while [ "$tries" -lt 600 ] && read -r _ _ state _ < "/proc/$PPID/stat" && [ "$state" != Z ]; do
+      sleep 0.05; tries=$((tries + 1))
+  done
+  kill -CONT "$apt" ) > /dev/null 2>&1 < /dev/null &
+i=0; while [ "$i" -lt 70 ]; do echo "a line of the script that is fifty letters long, $i"; i=$((i + 1)); done
+exit 3
+"""
+
+    def test_the_reason_is_dpkgs(self) -> None:
+        """apt gives dpkg a terminal of its own, unless it is told not to, and closes it as soon as dpkg has ended, whatever is
+        still in it. The end of what dpkg says was lost then, and with it the only lines that say why. With the bar and without
+        it: apt closes the descriptor of its status for dpkg, which without a terminal must never be the one that dpkg writes to."""
+        ubuntu = self.machine.repositories[UBUNTU]
+        ubuntu.add("vlc", "2", deb=real_package("vlc", "2", postinst=self.LATE_APT))
+        ubuntu.publish()
+        self.begin()
+        for bar in (None, lambda percent: None):
+            with self.subTest(bar=bar is not None):
+                with self.assertLogs("caramos_convert") as log:
+                    why = install.why_not(self.view, ["vlc"], bar=bar)
+                self.assertEqual(why, "installed vlc package post-installation script subprocess returned error exit status 3")
+                said = [line.strip() for line in "\n".join(log.output).splitlines()]
+                order = ["Setting up vlc (2) ...",
+                         *(f"a line of the script that is fifty letters long, {number}" for number in range(70)),
+                         "dpkg: error processing package vlc (--configure):", why, "Errors were encountered while processing:"]
+                self.assertEqual([line for line in said if line in order], order)
 
 
 class RealHookTests(RealCase):

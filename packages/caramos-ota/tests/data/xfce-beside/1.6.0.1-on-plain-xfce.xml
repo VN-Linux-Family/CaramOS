@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<channel name="xfce4-panel" version="1.0">
+  <property name="plugins" type="empty">
+    <property name="plugin-1" type="empty">
+      <property name="button-icon" type="string" value="/usr/share/caramos-ota/customize/start/khe-color.svg"/>
+      <property name="position-search-alternate" type="bool" value="false"/>
+      <property name="show-command-settings" type="bool" value="false"/>
+      <property name="show-command-lockscreen" type="bool" value="false"/>
+      <property name="show-command-logout" type="bool" value="false"/>
+      <property name="profile-shape" type="int" value="2"/>
+      <property name="default-category" type="int" value="1"/>
+      <property name="launcher-icon-size" type="int" value="4"/>
+      <property name="menu-width" type="int" value="624"/>
+      <property name="menu-height" type="int" value="656"/>
+      <property name="sort-categories" type="bool" value="false"/>
+      <property name="view-mode" type="int" value="0"/>
+      <property name="menu-opacity" type="int" value="99"/>
+    </property>
+    <property name="plugin-3" type="empty">
+      <property name="icon-size" type="uint" value="18"/>
+    </property>
+    <property name="plugin-100" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+      <property name="style" type="uint" value="0"/>
+    </property>
+  </property>
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <value type="int" value="2"/>
+    <property name="panel-1" type="empty">
+      <property name="position" type="string" value="p=12;x=0;y=0"/>
+      <property name="length" type="uint" value="100"/>
+      <property name="length-adjust" type="bool" value="false"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="mode" type="uint" value="0"/>
+      <property name="size" type="uint" value="56"/>
+      <property name="icon-size" type="uint" value="32"/>
+      <property name="autohide-behavior" type="uint" value="0"/>
+      <property name="background-image" type="string" value="/home/u/.config/caramos/look/build/wall/full1280-strip-d60384034b77-37422bcef404.png"/>
+      <property name="background-style" type="uint" value="2"/>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="100"/>
+      </property>
+    </property>
+    <property name="panel-2" type="empty">
+      <property name="position" type="string" value="p=10;x=0;y=0"/>
+      <property name="length" type="uint" value="1"/>
+      <property name="length-adjust" type="bool" value="true"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="mode" type="uint" value="0"/>
+      <property name="size" type="uint" value="56"/>
+      <property name="icon-size" type="uint" value="32"/>
+      <property name="autohide-behavior" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0"/>
+        <value type="double" value="0"/>
+        <value type="double" value="0"/>
+        <value type="double" value="0"/>
+      </property>
+      <property name="enable-struts" type="bool" value="false"/>
+    </property>
+  </property>
+  <property name="configver" type="int" value="2"/>
+</channel>

@@ -16,4 +16,4 @@ caramos-desktop (1.7.0-0caramos1) noble; urgency=medium
   * A file that a person has changed is known by its checksum and stays; a
     package that is removed gives the files of other packages back.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 22:20:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 09:00:00 +0700

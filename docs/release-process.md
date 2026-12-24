@@ -6,7 +6,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
 
 ## Các bước (1.7.x)
 
-1. **Sửa gói.** Cấu hình và giao diện nằm ở `packages/caramos-desktop/`. Icon, font, con trỏ và theme nằm ở `packages/caramos-artwork`. Gói lẻ (fcitx5, Veyon, plugin Xfce...) sửa trong thư mục của nó, mục changelog để `UNRELEASED`. Từ 1.7.0 tới khi bàn giao đạt 100%, mỗi thay đổi còn cần một migration có trường `superseded_by_package` ([MIGRATIONS.md](../packages/caramos-ota/MIGRATIONS.md)), vì máy 1.x vẫn chạy migration.
+1. **Sửa gói.** Cấu hình và giao diện nằm ở `packages/caramos-desktop/`. Icon, font, con trỏ và theme nằm ở `packages/caramos-artwork`. Gói lẻ (fcitx5, Veyon, plugin Xfce...) sửa trong thư mục của nó, mục changelog để `UNRELEASED`. Từ 1.7.0 tới khi bàn giao đạt 100%, mỗi thay đổi còn cần một migration có trường `superseded_by_package` ([MIGRATIONS.md](../packages/caramos-ota/MIGRATIONS.md)), vì máy 1.x vẫn chạy migration. Migration mới còn phải có tên trong ba test của caramos-ota và một dòng trong `inventory.md`, thiếu thì check của PR đỏ: xem "Checklist migration mới" ở cuối trang đó. Khóa `gsettings` mới hay đổi giá trị cần một dòng trong `packages/caramos-desktop/tests/data/effective-defaults/`.
 
 2. **Chạy test của gói bạn sửa.** caramos-ota: `cd packages/caramos-ota && PYTHONPATH=usr/lib/python3/dist-packages python3 -B -m unittest discover -s tests` (`make test` ở đó chạy trên VM). `caramos-desktop` còn dựng giống Launchpad bằng `lp-build`; lệnh này dựng HEAD, nên commit trước rồi mới chạy.
 
@@ -36,7 +36,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    - Ghi chú của 1.7.0 nói thêm: lần kiểm hằng ngày vẫn nâng các gói CaramOS dựng lại trên PPA, kể cả khi Tự động cập nhật đang tắt.
    - `prepare-release` dừng vì gói lẻ còn `UNRELEASED`: đổi chữ đó thành `noble`, và tăng số khi PPA đã có số ấy. `check-release` dừng vì hình chưa rõ nguồn: ghi nguồn vào `debian/copyright` của gói, hoặc thay hình (33 hình có tên trong `tools/unconfirmed_accepted.tsv` thì không dừng: chủ dự án đồng ý ngày 23/12/2026, sẽ thay sau; lệnh báo dòng nào trong đó đã thừa thì xóa dòng ấy). `make source` của caramos-ota và caramos-desktop cũng kiểm tra như vậy trước khi dựng gói nguồn của một bản phát hành.
 
-4. **Viết lại bảng adoption, rồi mở PR vào `main`, check xanh hết thì merge.** Bảng có ghi số của caramos-ota nên số mới là phải viết lại, nếu không PR sẽ đỏ. Commit số mới xong thì chạy `python3 -I tools/build/adoption/adoption_tables.py --write` (Docker, khoảng 15 tới 30 phút) và commit các file nó ghi. Gắn tag xong còn viết lại một lần nữa (bước 7).
+4. **Viết lại bảng adoption, rồi mở PR vào `main`, check xanh hết thì merge.** Bảng có ghi số của caramos-ota nên số mới là phải viết lại, nếu không PR sẽ đỏ. Muốn biết bảng còn đúng không: `python3 -I tools/build/adoption/adoption_tables.py --check-inputs` (vài giây, không cần Docker). Commit số mới xong thì chạy `python3 -I tools/build/adoption/adoption_tables.py --write` (Docker, khoảng 15 tới 35 phút) và commit các file nó ghi. Gắn tag xong còn viết lại một lần nữa (bước 7).
 
 5. **Đưa cả bộ lên PPA thử.** HEAD phải là commit vừa merge:
 
@@ -46,7 +46,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    make upload-test N=<n>
    ```
 
-   - Lệnh chờ tới khi máy cài được cả bộ, có khi vài giờ. Bị ngắt thì chạy lại đúng lệnh đó. Lệnh tự gửi mọi gói với `urgency=high`, vì Launchpad dựng loại này trước: ngày 23/12/2026 gói `medium` phải chờ 12 tới 19 giờ, gói `high` được dựng ngay.
+   - Lệnh chờ tới khi máy cài được cả bộ, có khi vài giờ. Bị ngắt thì chạy lại đúng lệnh đó. Ngày 24/12/2026, sáu gói gửi xong trong hơn 2 phút, dựng xong sau 15 phút, rồi phải đợi hơn 2 giờ nữa Launchpad mới ghi lại kho. Cần bản thử sớm thì thêm `TOGETHER=1`: lệnh gửi mọi gói một lượt rồi chờ một lần, thay vì chờ sau mỗi nhóm. Chỉ PPA thử nhận tùy chọn này. Lệnh tự gửi mọi gói với `urgency=high`, vì Launchpad dựng loại này trước: ngày 23/12/2026 gói `medium` phải chờ 12 tới 19 giờ. Gói `high` cũng có khi phải chờ: ngày 24/12, lượt gửi lúc 03:48 được dựng ngay, lượt gửi lúc 07:30 chờ hơn 3 giờ.
    - `N` lớn hơn mọi số thử đã dùng cho số gốc này. Với 1.7.0 là từ 4 trở lên: PPA chính còn `caramos-desktop 1.7.0~test3`.
    - Lệnh từ chối vì issue "Bản vá Cinnamon không còn áp được..." đang mở: sửa bản vá trước. Chỉ khi đã đọc issue và chắc nó không chạm tới bản này, mới chạy lại với `KNOWN_PATCH_ISSUE=<số issue>`.
 
@@ -98,7 +98,7 @@ Rồi làm bước 4 tới 8 với cùng số bản; `tag-release` tự đặt t
 
 ## Dừng khẩn
 
-Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy không khởi động, không đăng nhập được, mất dữ liệu, hay caramos-ota hỏng. Báo chủ dự án ngay. Mỗi cách dưới đây làm xong trong 5 phút; cách 2 còn cần khoảng 20 phút mới có tác dụng, và máy kiểm tra trong lúc đó vẫn nhận bản lỗi.
+Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy không khởi động, không đăng nhập được, mất dữ liệu, hay caramos-ota hỏng. Báo chủ dự án ngay. Mỗi cách dưới đây làm xong trong 5 phút. Cách 2 chậm có tác dụng: hai lần đo trên PPA thử (23 và 24/12/2026) mất 87 và 35 phút, và máy kiểm tra trong lúc đó vẫn nhận bản lỗi.
 
 **Cách 1: đặt 0%.** Làm cách này trước: máy có caramos-ota từ 1.7.0 trở lên nghe nó ngay ở lần kiểm kế tiếp. Máy dưới 1.7.0 không nghe số này. Khi phần lớn máy còn ở dưới 1.7.0 (lúc 1.7.0 vừa ra, và bản sửa ngay sau một lần gỡ 1.7.0), số 0% gần như không chặn được ai: báo chủ dự án để làm cách 2 ngay. Với 1.7.0 cũng đặt 0%, cho những máy đã hỏi.
 1. Mở `https://caramos.vietnamlinuxfamily.net/quan-tri`, đặt số của bản (dạng `1.7.0.2`, không có `-0caramos1`) về 0. Chưa có dòng của bản đó thì tạo dòng mới. Dừng bản bàn giao thì đặt 0 cho **đúng số của bản bàn giao**, kể cả khi đã có bản sửa nóng mới hơn.
@@ -107,7 +107,7 @@ Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy khô
 **Cách 2: gỡ caramos-ota khỏi PPA, chỉ khi chủ dự án bảo.** Cách này chặn mọi máy chưa nhận bản đó, ở bản nào cũng vậy, kể cả máy không nghe được số 0%. Đây là cách duy nhất chặn được máy dưới 1.7.0. Người làm đăng nhập Launchpad bằng tài khoản được phép tải lên PPA này:
 1. mở `https://launchpad.net/~vietnamlinuxfamily/+archive/ubuntu/caram-os/+delete-packages`;
 2. tìm `caramos-ota`, đánh dấu dòng của bản này và không dòng nào khác, ghi lý do, bấm "Request Deletion";
-3. cứ hai phút chạy `python3 -I tools/release/ppa.py offers main caramos-ota` một lần, tới khi nó không còn in số của bản bị gỡ. Theo Launchpad, việc này mất khoảng 20 phút;
+3. cứ hai phút chạy `python3 -I tools/release/ppa.py offers main caramos-ota` một lần, tới khi nó không còn in số của bản bị gỡ. Launchpad nói khoảng 20 phút, nhưng gói chỉ hết khi nó ghi lại kho: hai lần gỡ đo được mất 35 và 87 phút, còn gói mới hiện ra mất từ 31 phút tới 2 giờ 17 phút sau khi dựng xong;
 4. chỉ khi lỗi nằm ở gói khác của bản: gỡ gói đó theo cách trên, **sau khi** caramos-ota đã hết, vì caramos-ota là gói kéo các gói kia về. `caramos-desktop` trước, rồi tới gói lẻ. Gói không có lỗi thì để nguyên: máy bị ngắt giữa chừng cần file của nó để tự sửa.
 
 | Máy | Tới khi có bản sửa | Sau đó |
@@ -154,7 +154,7 @@ Danh sách của 1.6.x có 15 bước, của 1.7.x có 14 bước ngày 21/12, n
 `caramos-convert` biến máy đang chạy Linux Mint 22.x thành CaramOS mà không cần cài lại. Người dùng tải một file từ trang CaramOS rồi mở lên. Gói này **không bao giờ lên PPA**: máy Mint chưa có PPA của CaramOS, nên để ở đó không ai thấy. Gói làm gì trên máy: [README của gói](../packages/caramos-convert/README.md).
 
 **Khi nào được đưa ra.** Phải đủ cả năm điều, chưa đủ thì không đưa file hay trang nào lên:
-- cổng GĐ3 đã đạt và đã ghi lại ([qa.md](caramos-1.7-packages/qa.md), mục 6);
+- cổng GĐ3 đã đạt và đã ghi lại ([qa.md](caramos-1.7-packages/qa.md), mục 6), cùng ca TC-BOOT-04 với một Windows thật bên cạnh;
 - workflow "caramos-convert, every cut" xanh ở đúng commit của tag: cắt điện ở mọi điểm của lần chuyển máy. Workflow này chỉ tự chạy khi có thay đổi đụng tới gói, nên trước khi phát hành phải tự xem;
 - CaramOS 1.7.0 đã Published trên PPA chính, vì máy Mint tải các gói từ đó;
 - chính file sắp phát đã chuyển xong một máy Mint 22.3 Cinnamon, với PPA chính chứ không phải PPA thử;

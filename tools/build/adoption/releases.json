@@ -63,5 +63,8 @@
   {"version": "1.5.4.11", "commit": "64be5c1fdd05446606b8c1e6c1090435f5833a23"},
   {"version": "1.5.4.12", "commit": "f5e0838e511819ab3d4e925d4eb3f4ef4e6f248c"},
   {"version": "1.6.0", "commit": "aa7465f0da43530157df76b0124d03bd8220788e"},
-  {"version": "1.6.0.1", "commit": "cdba1d4f5cd48340a607d4f9e4c11ce59ace2e97"}
+  {"version": "1.6.0.1", "commit": "cdba1d4f5cd48340a607d4f9e4c11ce59ace2e97"},
+  {"version": "1.6.0.1-0caramos2", "commit": "6293388df081321c7efd108d22ee1f2cbdfce9dd"},
+  {"version": "1.6.0.1-0caramos2", "commit": "c446a1c21f115266fda27fbdb12e581c28f9024a"},
+  {"version": "1.7.0", "commit": "762649a01b423de82cf0e17858980e9a62ae4990"}
 ]

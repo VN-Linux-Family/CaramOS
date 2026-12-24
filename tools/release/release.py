@@ -525,6 +525,7 @@ class _Upload:
         since: dict[tuple[str, str], datetime] = {}
         silent: datetime | None = None
         waited = False
+        seen: set[str] = set()
         while True:
             now = self.world.now()
             try:
@@ -533,6 +534,7 @@ class _Upload:
                 for job, (state, _) in looks.items():
                     if state in (State.WAITING, State.PUBLISHED):
                         self.first_seen(job)
+                        seen.add(job.folder)
             except ppa.PpaError as error:
                 silent = silent or now
                 if now - silent >= SILENCE:
@@ -542,12 +544,12 @@ class _Upload:
             else:
                 silent = None
                 for job, (state, text) in looks.items():
-                    if (job.folder, text) not in said:  # a server that is behind says an older one again
+                    if (job.folder, text) not in said:  # a cache of Launchpad's may say an older one again
                         said.add((job.folder, text))
                         print(f"{_local(now)} {state.name}: {text}")
                     if state is State.FAILED:
                         raise Stopped(self.chain.failed(job, text))
-                    if state is State.ABSENT:
+                    if state is State.ABSENT and job.folder not in seen:
                         self.still_absent(job, now - (self.chain.sent.when(job) or start))
                     elif state is State.WAITING:
                         kind = _kind(text)

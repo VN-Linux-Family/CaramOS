@@ -509,6 +509,7 @@ APT::Get::AutomaticRemove "true";
 APT::Keep-Downloaded-Packages "false";
 Acquire::Retries "0";
 DPkg::Lock::Timeout "0";
+Dpkg::Use-Pty "true";
 """)
         view = self.view()
         command = view.install_command(WHOLE)
@@ -520,8 +521,8 @@ DPkg::Lock::Timeout "0";
                               check=True).stdout
         for option in ("--force-confdef", "--force-confold"):
             self.assertIn(f'DPkg::Options:: "{option}";', dump)
-        for line in ('DPkg::Lock::Timeout "600";', 'APT::Get::AutomaticRemove "false";', 'Acquire::Retries "3";',
-                     'APT::Keep-Downloaded-Packages "true";'):
+        for line in ('DPkg::Lock::Timeout "600";', 'DPkg::Use-Pty "false";', 'APT::Get::AutomaticRemove "false";',
+                     'Acquire::Retries "3";', 'APT::Keep-Downloaded-Packages "true";'):
             self.assertIn(line, dump)
         self.assertNotEqual(self.machine.install(view, WHOLE).returncode, 0)
         self.assertNotIn(META, view.states())

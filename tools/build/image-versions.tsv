@@ -6,6 +6,8 @@ noble	both	fcitx5-modules	5.1.7-1build3+caramos2	the second fix: changing the th
 noble	both	fastfetch	*caramos*	noble has no fastfetch: ours, with the logo
 noble	xfce	xfdesktop4	4.18.1-1build3+caramos1	New ▸ Folder and our wallpaper
 noble	xfce	xfdesktop4-data	4.18.1-1build3+caramos1	goes with xfdesktop4
+noble	xfce	xfce4-panel	4.18.4-1ubuntu0.1+caramos1	tray icons of the old kind; Xfce has the cure itself from 4.20.4, so resolute needs no row
+noble	xfce	libxfce4panel-2.0-4	4.18.4-1ubuntu0.1+caramos1	goes with xfce4-panel
 noble	xfce	xfce4-caramos-plugin	changelog	the panel is made of its plugins
 noble	xfce	xfce4-docklike-plugin	any	the taskbar
 resolute	both	fcitx5-modules	5.1.19-1caramos1	both faults are still in resolute's 5.1.19

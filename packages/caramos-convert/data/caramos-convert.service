@@ -4,6 +4,14 @@
 [Unit]
 Description=Convert this Linux Mint computer to CaramOS
 Documentation=https://caramos.vietnamlinuxfamily.net
+# The computer goes off while dpkg works, for a shutdown can be forced in spite of the inhibitor: nothing of it may wait for this
+# unit but its end. caramos-convert-resume.service says why these lines. Nothing to wait for before it begins: it is started on
+# a computer that is up.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+RequiresMountsFor=/var/lib/caramos /var/cache/caramos-convert /usr /etc /var/lib/dpkg /var/log /tmp
+After=boot.mount boot-efi.mount home.mount
 
 [Service]
 Type=oneshot

@@ -42,7 +42,7 @@ orig: $(ORIG)
 
 $(ORIG):
 	mkdir -p $(BUILD)
-	curl -fsSL -o '$@.part' '$(UPSTREAM_URL)'
+	curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o '$@.part' '$(UPSTREAM_URL)'
 	echo '$(ORIG_SHA256)  $@.part' | sha256sum -c --quiet
 	mv '$@.part' '$@'
 

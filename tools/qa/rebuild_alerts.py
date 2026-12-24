@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """Has Ubuntu or Mint a version of a package CaramOS rebuilds that would replace CaramOS's build? (design 4.1.2)
 
-CaramOS rebuilds a few packages with its own patches (opensc, xfdesktop4) and ships them from its PPA, at apt's
+CaramOS rebuilds a few packages with its own patches (opensc, xfdesktop4, xfce4-panel) and ships them from its PPA, at apt's
 default priority 500. Which version a machine gets then follows Mint's pins, /etc/apt/preferences.d/
 official-package-repositories.pref, committed byte for byte as tools/build/official-package-repositories.pref:
 
@@ -123,6 +123,11 @@ def base_of(makefile: Path, series: str = FIRST) -> str:
 ALERTED: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("opensc", ("opensc", "opensc-pkcs11"), "packages/opensc/Makefile"),
     ("xfdesktop4", ("xfdesktop4", "xfdesktop4-data"), "packages/xfdesktop4/Makefile"),
+    (
+        "xfce4-panel",
+        ("xfce4-panel", "libxfce4panel-2.0-4", "libxfce4panel-2.0-dev", "gir1.2-libxfce4panel-2.0"),
+        "packages/xfce4-panel/Makefile",
+    ),
     # noble has 4.7.5; machines have CaramOS's 4.11 build, so the base is that build's own version.
     (
         "veyon",

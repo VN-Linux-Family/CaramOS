@@ -1,5 +1,6 @@
 Files: */copy-path-to-clipboard@claudiux*
 Copyright: claudiux
+           2026 Vietnam Linux Family (copy-pah.sh and its Exec line: every file name whole, one or several files)
 License: GPL-2
 Comment: The three actions of Files are from https://github.com/linuxmint/cinnamon-spices-actions, commit
  aabb3f4337ad63078b080368e747f476a2c30399. The licence is the COPYING of that repository; the authors are those that

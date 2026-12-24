@@ -26,6 +26,10 @@ Ubuntu 24.04 không có gói này; nó chỉ có từ Ubuntu 25.04 và Debian 13
   `~/.local/share/icons/hicolor/48x48/apps`, bị coi là không có. Bản vá cho plugin lập lại danh sách thư mục mỗi
   khi ứng dụng thay đổi, và đọc lại bộ biểu tượng khi không thấy biểu tượng của một nút. Upstream (đến tháng
   12/2026) chưa sửa chỗ này.
+- `debian/patches/caramos-start-pkexec-apps.patch`: ứng dụng ghim mà tự hỏi mật khẩu quản trị viên (`Exec=pkexec` trong
+  tệp `.desktop`, ví dụ "Nguồn Phần mềm") bấm vào thì không mở, cũng không báo gì. Plugin mở ứng dụng qua một tiến
+  trình trung gian kết thúc ngay, mà `pkexec` không chạy cho chương trình đã mất tiến trình cha. Bản vá để ứng dụng là
+  con của thanh tác vụ, như menu của chính Xfce.
 
 ## CaramOS 2.x (resolute)
 

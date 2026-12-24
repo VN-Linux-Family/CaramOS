@@ -18,6 +18,7 @@
 packages:caramos-artwork  # new: wallpapers, themes, icons and fonts
 packages:caramos-branding  # new: the name of the system, the boot screen, the login screen
 packages:caramos-settings-common  # new: the settings of both editions
+packages:firefox-locale-vi  # new: Firefox speaks Vietnamese from the first start
 packages:grim  # gone: only recommended by a dependency; screenshots on Wayland
 packages:kwayland-data  # gone: only recommended by a dependency; Qt on Wayland
 packages:kwayland-integration  # gone: only recommended by a dependency; Qt on Wayland
@@ -34,6 +35,7 @@ packages:cabextract  # gone: a hook of the old build installed it for its own wo
 packages:libmspack0t64  # gone: a hook of the old build installed it for its own work
 manual:caramos-branding  # new, installed by name
 manual:caramos-settings-common  # new, installed by name
+manual:firefox-locale-vi  # new, installed by name
 manual:cabextract  # gone, see packages
 manual:copyq-plugins  # a CaramOS package recommends it, and the ISO's build installs those by name
 manual:earlyoom  # a CaramOS package recommends it, and the ISO's build installs those by name
@@ -116,6 +118,20 @@ files:/usr/share/caramos-ota/slideshow/slides/index.html  # #388 (CaramOS 1.6.0.
 files:/usr/share/caramos-ota/slideshow/slides/l10n  # #388 (CaramOS 1.6.0.1): caramos-ota's copy of the slides, with the English ones
 files:/usr/share/caramos-ota/slideshow/slides/l10n/vi  # #388 (CaramOS 1.6.0.1): caramos-ota's copy of the slides, with the English ones
 files:/usr/share/caramos-ota/slideshow/slides/l10n/vi/README  # #388 (CaramOS 1.6.0.1): caramos-ota's copy of the slides, with the English ones
+# Merged after the comparison of 23/12/2026: read from the source on 24/12/2026, not yet seen on an installed computer.
+files:/usr/bin/caramos-ota  # #478: root's program writes no Python byte code
+files:/usr/bin/caramos-ota-update  # #478: root's program writes no Python byte code
+files:/usr/share/caramos-ota/auto-update/caramos-auto-update-helper  # #478: root's program writes no Python byte code
+files:/usr/share/caramos-ota/driver-check/caramos-driver-check-helper  # #478: root's program writes no Python byte code
+files:/usr/share/caramos-ota/lab/caramos-lab-helper  # #478: root's program writes no Python byte code
+files:/usr/share/caramos-ota/lab/caramos-lab-veyon-check  # #478: root's program writes no Python byte code
+files:/usr/share/caramos-ota/look-system/caramos-look-system-helper  # #478: root's program writes no Python byte code
+files:/usr/share/caramos-ota/driver-check/caramos_driver_check/app.py  # #469: does not open between the conversion of a Mint computer and its restart
+files:/usr/share/caramos-ota/look-system/caramos-look-login  # #469: waits between the conversion of a Mint computer and its restart
+files:/usr/share/caramos-ota/customize/customize.py  # #480: CaramOS Looks leaves an Xfce installed beside Cinnamon alone
+files:/usr/share/caramos-ota/customize/en.json  # #480: CaramOS Looks leaves an Xfce installed beside Cinnamon alone
+files:/etc/X11/Xsession.d/97caramos-look-refresh  # #479: an account of CaramOS's look starts from Mint's desktop after a purge on Cinnamon
+files:/etc/xdg/autostart/org.fcitx.Fcitx5.desktop  # #469: starts Fcitx by CaramOS's program, as the other entry does
 
 # 4. What the packages and the new way of building write in another way.
 files:/etc/group  # the same groups with the same numbers and members; i2c stands after uinput_proxy instead of before it
@@ -349,9 +365,12 @@ files:/usr/share/backgrounds/caramos/wallpaper2.png  # 2c 6: an older wallpaper
 files:/usr/share/caramos/greeter/gtk.css  # 2c 9: the names of the other accounts are white in a dark box
 shots:greeter.png  # 2c 9: the picture of the login screen with the second account
 
-# 2c, line 14: Firefox stays the browser when somebody installs Chrome.
+# 2c, line 14: Firefox stays the browser when somebody installs Chrome, and Copy path gives every file name whole, one
+# or several files.
 files:/etc/skel/.config/mimeapps.list  # 2c 14: Firefox stays the browser when Chrome is installed
 files:*:~/.config/mimeapps.list  # 2c 14: Firefox stays the browser when Chrome is installed
+files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux.nemo_action  # 2c 14: Copy path gives every file name whole, one or several files
+files:/usr/share/nemo/actions/copy-path-to-clipboard@claudiux/copy-pah.sh  # 2c 14: Copy path gives every file name whole, one or several files
 
 # New in 2e (#399): two pictures of the installer show names instead of logos.
 files:/usr/share/ubiquity-slideshow/slides/apps.html  # the names of the apps and pages without their logos

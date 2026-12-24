@@ -65,6 +65,9 @@ void ln_winstart_break (const char *name, int max, int (*width) (const char *tex
 
 /* ---- the menu ---- */
 
+/* The icon of "Sleep": a file, or a theme's name while CaramOS Looks has not put its moon there. */
+const char *ln_sleep_icon (void);
+
 LnWinStart *ln_winstart_new (void (*launch) (const LnApp *app, gpointer data),
                              void (*open_changed) (gboolean open, gpointer data), gpointer data);
 void ln_winstart_free (LnWinStart *ws);

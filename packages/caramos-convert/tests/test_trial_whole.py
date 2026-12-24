@@ -54,6 +54,12 @@ class WholeTests(unittest.TestCase):
     def test_all_is_well(self) -> None:
         self.assertIn("the boot loader, in the copy only: /usr/sbin/update-grub", self.assert_well(self.rehearse()))
 
+    def test_the_signed_grub_of_a_computer_with_uefi(self) -> None:
+        """Its postinst calls this program, which looks for the partition that the computer starts from. The copy has none."""
+        call = "/usr/lib/grub/grub-multi-install --target=x86_64-efi"
+        self.assertTrue(os.path.exists(call.split()[0]), "this machine has no grub-common")
+        self.assertIn(f"the boot loader, in the copy only: {call}", self.assert_well(self.rehearse(call)))
+
     def test_caramos_s_own_packages(self) -> None:
         """The .deb files of this checkout with their real scripts, caramos-ota's too: no false alarm."""
         for variable in (whole.DESKTOP_DEBS, whole.OTA_DEB):

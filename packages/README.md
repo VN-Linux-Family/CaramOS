@@ -315,6 +315,11 @@ packages/
 │   ├── Makefile
 │   ├── debian/
 │   └── src/
+├── xfce4-panel/
+│   ├── README.md
+│   ├── Makefile
+│   ├── debian/
+│   └── tests/
 ├── xfdesktop4/
 │   ├── README.md
 │   ├── Makefile
@@ -415,6 +420,18 @@ Tài liệu chi tiết:
 
 - [xfce4-docklike-plugin/README.md](./xfce4-docklike-plugin/README.md)
 - [xfce4-caramos-plugin/README.md](./xfce4-caramos-plugin/README.md)
+
+### `xfce4-panel/`
+
+Thanh tác vụ của bản Xfce: xfce4-panel 4.18.4 của Ubuntu 24.04 (gói nguồn 4.18.4-1ubuntu0.1, SHA-256 ghim trong
+`Makefile`) thêm một bản vá của chính Xfce (có từ 4.20.4), để biểu tượng khay kiểu cũ (XEmbed: chương trình chạy bằng
+Wine như LINE, IBus, ứng dụng đời cũ) hiện ra khi khay chạy trong thanh tác vụ như trên CaramOS. Dựng ISO, phát hành và
+tới máy như `xfdesktop4/`. Khi Ubuntu ra bản xfce4-panel mới hơn, phải dựng lại gói trên bản đó; khi CaramOS dùng nền có
+xfce4-panel từ 4.20.4 thì bỏ gói. Test: `make deb`, rồi `make test` (cần Docker).
+
+Tài liệu chi tiết:
+
+- [xfce4-panel/README.md](./xfce4-panel/README.md)
 
 ### `xfdesktop4/`
 

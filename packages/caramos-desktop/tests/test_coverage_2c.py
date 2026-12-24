@@ -303,6 +303,16 @@ class TableTests(unittest.TestCase):
         seen += golden_patterns(*(DOCS / f"golden-{name}.txt" for name in ("allow-2d", "allow-2d-xfce", "in-use-2d")))
         self.assertEqual(sorted({pattern for pattern in seen if seen.count(pattern) > 1}), [], "rules in two lists")
 
+    def test_every_replaced_file_of_both_editions_has_its_diversion_rule(self) -> None:
+        # The old ISO diverts none of them, so a comparison reports each diversion (the lock on mintupgrade, 1.7.0.1).
+        rules = set(golden_patterns(GOLDEN_ALLOW, GOLDEN_ALLOW_IN_USE))
+        replaced = [line.split()[0] for area in ("caramos-branding", "caramos-settings-common")
+                    for path in sorted((PACKAGE_DIR / "debian" / f"{area}.d").glob("*.replace"))
+                    for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
+                    and not line.startswith("#")]
+        self.assertIn("/usr/bin/mintupgrade", replaced)
+        self.assertEqual([path for path in replaced if f"diversions:{path}" not in rules], [])
+
     def test_a_golden_rule_that_cannot_match_is_seen(self) -> None:
         for pattern in ("packages:caramos-ota", "files:/usr/lib/tmpfiles.d/caramos-branding.conf", "files:*:~/.bashrc",
                         "files:/usr/share/icons/Tela-circle/16/actions/phone.svg"):

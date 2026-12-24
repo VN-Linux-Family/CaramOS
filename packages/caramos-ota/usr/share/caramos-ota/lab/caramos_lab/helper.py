@@ -7,7 +7,7 @@
 
 Each step is reported on stdout as a JSON line ({"event": "step"|"log"|"added"|"done"|"error", …}) for the window.
 Veyon comes from the CaramOS PPA (4.11.5 with Qt 6, packages/veyon/4.11; Ubuntu 24.04 has 4.7.5), Epoptes from
-Ubuntu (23.08). Ubuntu's Veyon 4.7.5 needs the Qt 5 QCA RSA plugin, which is only a Recommends there: without it every
+Ubuntu (23.08; 26.04 has none, and the error then has "reason": "epoptes-gone"). Ubuntu's Veyon 4.7.5 needs the Qt 5 QCA RSA plugin, which is only a Recommends there: without it every
 key command fails with "RSA not supported". 4.11.5 depends on the Qt 6 one itself; the Qt 5 plugin stays in the list
 for a computer that gets Ubuntu's Veyon. Veyon's service is not enabled by its package.
 
@@ -70,6 +70,10 @@ class HelperError(Exception):
     pass
 
 
+class EpoptesGone(HelperError):
+    """The archive has no Epoptes (system.epoptes_gone). The window says what the room can do instead."""
+
+
 def emit(event: str, **fields) -> None:
     try:
         print(json.dumps({"event": event, **fields}, ensure_ascii=False), flush=True)
@@ -118,6 +122,19 @@ def apt_install(packages: list[str]) -> None:
             emit("step", text="apt-update")
             run(["apt-get", "-o", "DPkg::Lock::Timeout=300", "update"], check=False, env=env)
     raise HelperError("apt-get install " + " ".join(missing) + " failed")
+
+
+def install_software(backend: str, role: str) -> None:
+    """Asked again after a failure: a new computer has no lists of packages, and apt_install() has read them by then."""
+
+    if backend == EPOPTES and system.epoptes_gone():
+        raise EpoptesGone("the archive has no Epoptes")
+    try:
+        apt_install(PACKAGES[(backend, role)])
+    except HelperError as error:
+        if backend == EPOPTES and system.epoptes_gone():
+            raise EpoptesGone(str(error)) from error
+        raise
 
 
 def ufw_allow(ports: list[str]) -> None:
@@ -266,15 +283,32 @@ def epoptes_student(teacher_host: str, cert_file: Path) -> None:
     run(["systemctl", "restart", "epoptes-client.service"], check=False, quiet=True)
 
 
+def stop_epoptes(role: str | None) -> None:
+    if role == STUDENT:
+        run(["systemctl", "disable", "--now", "epoptes-client.service"], check=False, quiet=True)
+        EPOPTES_DEFAULT.unlink(missing_ok=True)
+    else:
+        run(["systemctl", "disable", "--now", "epoptes.service"], check=False, quiet=True)
+
+
+def stop_the_other(backend: str) -> None:
+    """A computer that changes from Epoptes to Veyon, once Veyon is set up: the room is never without both."""
+
+    before = system.read_state(STATE_FILE)
+    if backend == VEYON and before.get("backend") == EPOPTES:
+        stop_epoptes(before.get("role"))
+
+
 # ---- commands -------------------------------------------------------------------------------------------------
 
 
 def teacher(backend: str, room: str) -> None:
     user = system.login_user()
     emit("step", text="install")
-    apt_install(PACKAGES[(backend, TEACHER)])
+    install_software(backend, TEACHER)
     emit("step", text="configure")
     key = veyon_teacher(room, user) if backend == VEYON else epoptes_teacher(user)
+    stop_the_other(backend)
     ufw_allow(PORTS[(backend, TEACHER)])
     write_lab_defaults()
     write_state({"role": TEACHER, "backend": backend, "room": room, "user": user, "code": pairing_code(key)})
@@ -286,12 +320,13 @@ def student(backend: str, room: str, teacher_host: str, teacher_name: str, key_f
     if len(key) > 64 * 1024 or b"-----BEGIN " not in key:
         raise HelperError("the key file is not a PEM key or certificate")
     emit("step", text="install")
-    apt_install(PACKAGES[(backend, STUDENT)])
+    install_software(backend, STUDENT)
     emit("step", text="configure")
     if backend == VEYON:
         veyon_student(key_file)
     else:
         epoptes_student(teacher_host, key_file)
+    stop_the_other(backend)
     ufw_allow(PORTS[(backend, STUDENT)])
     write_lab_defaults()
     write_state({"role": STUDENT, "backend": backend, "room": room,
@@ -332,11 +367,7 @@ def leave() -> None:
         # which left Veyon Server starting at every boot of a computer that had left the lab.
         run(["systemctl", "disable", "--now", "veyon.service"], check=False, quiet=True)
     elif backend == EPOPTES:
-        if state.get("role") == STUDENT:
-            run(["systemctl", "disable", "--now", "epoptes-client.service"], check=False, quiet=True)
-            EPOPTES_DEFAULT.unlink(missing_ok=True)
-        else:
-            run(["systemctl", "disable", "--now", "epoptes.service"], check=False, quiet=True)
+        stop_epoptes(state.get("role"))
     remove_lab_defaults()
     STATE_FILE.unlink(missing_ok=True)
     emit("done")
@@ -373,6 +404,9 @@ def main(argv: list[str] | None = None) -> int:
             add_computers(args.room, sys.stdin)
         else:
             leave()
+    except EpoptesGone as error:
+        emit("error", text=str(error), reason="epoptes-gone")
+        return 1
     except (HelperError, OSError, KeyError) as error:
         emit("error", text=str(error))
         return 1

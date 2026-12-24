@@ -563,7 +563,9 @@ class InstallTests(unittest.TestCase):
                                      installed=mock.Mock(side_effect=[False, True]),
                                      download=mock.Mock(return_value=tarball),
                                      extract=mock.Mock(return_value=(debs, licence)), stop_daemon=mock.Mock(),
-                                     _ensure_i386=mock.Mock(return_value=True)):
+                                     _ensure_i386=mock.Mock(return_value=True)), \
+                    mock.patch.object(canon_capt.series_table, "here",
+                                      return_value=canon_capt.series_table.BY_UBUNTU["noble"]):
                 packages = canon_capt.install_driver(emit, run_apt)
             self.assertEqual("Canon's licence", (state / "LICENSE-EN.txt").read_text(encoding="utf-8"))
             self.assertFalse(tarball.exists())
@@ -575,6 +577,65 @@ class InstallTests(unittest.TestCase):
                          run_apt.call_args_list)
         self.assertEqual([*canon_capt.PACKAGES, *canon_capt.I386_LIBRARIES], packages)
         self.assertEqual(["canon-download", "install"], [fields["stage"] for fields in emit.of("stage")])
+
+
+class SeriesTests(unittest.TestCase):
+    """CaramOS 2.x (Ubuntu 26.04) has no libxml2.so.2 and no libglade2-0: caramos-canon-capt-libs stands in for them
+    (packages/caramos-canon-capt-libs). 1.x keeps Ubuntu's own libxml2:i386."""
+
+    def on(self, series: str):
+        return mock.patch.object(canon_capt.series_table, "here",
+                                 return_value=canon_capt.series_table.BY_UBUNTU[series])
+
+    def test_noble_keeps_its_list(self) -> None:
+        with self.on("noble"):
+            self.assertEqual(canon_capt.I386_LIBRARIES, canon_capt.libraries())
+            self.assertEqual((), canon_capt.companions())
+        self.assertIn("libxml2:i386", canon_capt.I386_LIBRARIES)
+
+    def test_resolute_takes_the_package_of_caramos(self) -> None:
+        with self.on("resolute"):
+            needed = canon_capt.libraries()
+            self.assertEqual(("caramos-canon-capt-libs",), canon_capt.companions())
+        self.assertIn("caramos-canon-capt-libs", needed)
+        self.assertNotIn("libxml2:i386", needed)   # not in Ubuntu 26.04
+        # What Ubuntu 24.04's libxml2.so.2 loads besides the ICU of the package.
+        self.assertIn("liblzma5:i386", needed)
+        self.assertIn("zlib1g:i386", needed)
+
+    def test_every_series_has_a_list(self) -> None:
+        for row in canon_capt.series_table.ALL:
+            with self.subTest(row.ubuntu):
+                self.assertIn(row.ubuntu, canon_capt.LIBRARIES)
+
+    def test_resolute_installs_and_removes_it(self) -> None:
+        emit = Events()
+        run_apt = mock.Mock(return_value=0)
+        with tempfile.TemporaryDirectory() as temp, self.on("resolute"):
+            cache, state = Path(temp) / "cache", Path(temp) / "state"
+            debs = [cache / "canon-capt" / Path(deb).name for deb in canon_capt.DEBS]
+            licence = cache / "canon-capt" / "LICENSE-EN.txt"
+            write(licence, "Canon's licence")
+            tarball = cache / "canon.tar.gz"
+            write(tarball, "")
+            with mock.patch.multiple(canon_capt, CACHE_DIR=cache, STATE_DIR=state,
+                                     installed=mock.Mock(side_effect=[False, True]),
+                                     download=mock.Mock(return_value=tarball),
+                                     extract=mock.Mock(return_value=(debs, licence)), stop_daemon=mock.Mock(),
+                                     _ensure_i386=mock.Mock(return_value=False)):
+                packages = canon_capt.install_driver(emit, run_apt)
+            install = run_apt.call_args_list[-1].args[0]
+            self.assertIn("caramos-canon-capt-libs", install)
+            self.assertNotIn("libxml2:i386", install)
+            self.assertIn("caramos-canon-capt-libs", packages)
+            remove = mock.Mock(return_value=0)
+            with mock.patch.multiple(canon_capt, BOOT_WANTS=Path(temp) / "wants", DROPIN=Path(temp) / "d/50.conf",
+                                     STATE_DIR=state, stop_daemon=mock.Mock(), installed=mock.Mock(return_value=True),
+                                     _systemctl=mock.Mock(), read_registered=mock.Mock(return_value={}),
+                                     queues=mock.Mock(return_value={}), _run=mock.Mock()):
+                self.assertEqual((True, ""), canon_capt.remove(Events(), remove))
+        purge = remove.call_args.args[0]
+        self.assertEqual(["cndrvcups-common", "cndrvcups-capt", "caramos-canon-capt-libs"], purge[-3:])
 
 
 class RemoveTests(TemporaryTestCase):
@@ -593,7 +654,9 @@ class RemoveTests(TemporaryTestCase):
                 installed=mock.Mock(return_value=True), _systemctl=mock.Mock(),
                 read_registered=mock.Mock(return_value={"LBP6300": "/dev/usb/x", "Office": "net:192.168.1.50"}),
                 queues=mock.Mock(return_value={"LBP6300": canon_capt.QUEUE_URI, "Office": "ipp://192.168.1.50/"}),
-                _run=mock.Mock(side_effect=lambda args, emit=None, check=True: commands.append(args))):
+                _run=mock.Mock(side_effect=lambda args, emit=None, check=True: commands.append(args))), \
+                mock.patch.object(canon_capt.series_table, "here",
+                                  return_value=canon_capt.series_table.BY_UBUNTU["noble"]):
             self.assertEqual((True, ""), canon_capt.remove(Events(), run_apt))
             systemctl = canon_capt._systemctl
 

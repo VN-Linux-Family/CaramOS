@@ -1,3 +1,10 @@
+caramos-ky-so (0.1.2) noble; urgency=medium
+
+  * One source for CaramOS 1.x and for CaramOS 2.x on Linux
+    Mint 27 (Ubuntu 26.04). On CaramOS 1.x nothing changes.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 17:45:00 +0700
+
 caramos-ky-so (0.1.1) noble; urgency=medium
 
   * The look of the system: the system accent colour and libadwaita's

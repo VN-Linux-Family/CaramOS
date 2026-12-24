@@ -1267,13 +1267,8 @@ RECORDED = {
     "xfdesktop4": ("4.18.1-1build3+caramos1", ("xfdesktop4", "xfdesktop4-data")),
 }
 
-# The source for noble of these four changed in the range of upload.REFACTORS, under the numbers that 1.7.0 ships: no
-# number can make this branch green before the release after 1.7.0, so the check has to ask for exactly these four.
-RENUMBERED: dict[tuple[str, str], str] = {
-    ("changed", folder): f"it needs {number} (upload.REFACTORS)" for folder, number in upload.REFACTORS[0].renumber}
-
 # What 1.7.0 still lacks in this repository, (check, folder) -> why. The pull request that settles one takes it out.
-OPEN: dict[tuple[str, str], str] = {**RENUMBERED}
+OPEN: dict[tuple[str, str], str] = {}
 
 
 def verdict(number: str, tagged: bool, found: set[tuple[str, str]], open_: set[tuple[str, str]]) -> str | None:
@@ -1362,9 +1357,7 @@ class ThisRepository(unittest.TestCase):
             run("git", "-C", str(clone), "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-q",
                 "-a", "-m", "stamp")
             found = self.findings(clone, FIRST)
-        self.assertEqual([f"[{finding.check}] {finding.folder}: {finding.text}" for finding in found
-                          if (finding.check, finding.folder) not in RENUMBERED], [])
-        self.assertEqual({(finding.check, finding.folder) for finding in found} & set(RENUMBERED), set(RENUMBERED))
+        self.assertEqual([f"[{finding.check}] {finding.folder}: {finding.text}" for finding in found], [])
 
     def recorded(self, top: Path, git, head: str, target: str, folder: Path) -> release.Outside:
         """Every answer from outside is right: the PPA has what the last release had, the test PPA has HEAD's."""

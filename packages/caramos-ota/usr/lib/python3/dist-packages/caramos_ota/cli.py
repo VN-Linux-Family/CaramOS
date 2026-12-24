@@ -482,8 +482,16 @@ def release_now(before: ReleaseInfo) -> ReleaseInfo:
     return detect_caramos() if changed else before
 
 
+def pending_code(*, unattended: bool, old_parent: bool, knows_pending: bool) -> int:
+    """The exit code of an update of which a part waits, for this caller (run_migration_update's rules)."""
+
+    if old_parent:
+        return EXIT_LOCK if unattended else EXIT_OK
+    return EXIT_PENDING if unattended or knows_pending else EXIT_OK
+
+
 def update_own_apps(*, repair: bool = False, by_hand: bool = False, desktop_waits: bool = False,
-                    update: bool = False) -> None:
+                    update: bool = False, waits_code: int = EXIT_PENDING) -> str:
     """Every installed package whose newer version comes from the CaramOS PPA updates with CaramOS (own_apps.py); so do
     CaramOS Looks' sets installed for every account (look_sets.py).
 
@@ -499,9 +507,16 @@ def update_own_apps(*, repair: bool = False, by_hand: bool = False, desktop_wait
         repair_unfinished(downloaded_only=False)
     with finishing_before_stopping("updating the CaramOS packages"):
         left_out: list[str] = []
+        waiting: list[str] = []
+        turn: list[str] = []
         update_installed_own_apps(by_hand=by_hand, desktop_waits=desktop_waits and not repair,
-                                  left_out=left_out)
+                                  left_out=left_out, waiting=waiting, turn=turn)
     update_look_sets(by_hand=by_hand)
+    if update and waiting and on_packages():
+        # The runner would write the new version without them (no migration left): the update has not happened.
+        log_info(f"The update waits: {', '.join(waiting)} were not installed this time; the next check tries again")
+        print("Part of this update waits.")
+        raise SystemExit(waits_code)
     if update and left_out and on_packages():
         if auto_update.apt_busy():
             apt_busy_exit()
@@ -509,6 +524,7 @@ def update_own_apps(*, repair: bool = False, by_hand: bool = False, desktop_wait
         print(f"Error: could not install {', '.join(left_out)}.")
         print(f"Log: {current_log_file()}")
         raise SystemExit(EXIT_APT)
+    return turn[0] if turn else ""
 
 
 def finish_outside_packages() -> None:
@@ -977,8 +993,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         finish_outside_packages()
         started_at, restart_before = now_iso(), auto_update.reboot_marker()
-        update_own_apps(repair=broken, by_hand=started_by_hand(args),
-                        desktop_waits=desktop_waits(args, release_info.version))
+        turn = update_own_apps(repair=broken, by_hand=started_by_hand(args),
+                               desktop_waits=desktop_waits(args, release_info.version))
         zalo_update.resume_in_background()
         state["last_check"] = now_iso()
         save_state(state)
@@ -990,7 +1006,7 @@ def main(argv: list[str] | None = None) -> int:
             auto_update.tell_after_check(before, started_at, restart_before)
         if updates and not args.dry_run:
             # After last_check: a check that leaves the record of a wait for its turn as it was has ended the wait.
-            auto_update.record_turn()
+            auto_update.record_turn(turn)
         print()
         if updates:
             print(f"{len(updates)} update(s) available. Run 'sudo {TOOL_NAME}' to install.")
@@ -1022,7 +1038,10 @@ def main(argv: list[str] | None = None) -> int:
             )
             finish_outside_packages()
             update_own_apps(repair=broken, by_hand=started_by_hand(args), update=True,
-                            desktop_waits=desktop_waits(args, release_info.version))
+                            desktop_waits=desktop_waits(args, release_info.version),
+                            waits_code=pending_code(unattended=args.unattended, knows_pending=args.knows_pending,
+                                                    old_parent=args.skip_self_update
+                                                    and not os.environ.get(PARENT_ENV)))
             zalo_update.resume_in_background()
             state["last_check"] = now_iso()
             save_state(state)

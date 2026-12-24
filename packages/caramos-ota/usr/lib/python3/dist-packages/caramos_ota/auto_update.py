@@ -1262,7 +1262,7 @@ def _step_failed(update: dict[str, Any], plan, release_info, error: str) -> int:
     return EXIT_ERROR
 
 
-def record_turn() -> None:
+def record_turn(turn: str = "") -> None:
     """With automatic updates off: when only the handover's step is left and it waits for its turn (WAITS_ITS_TURN),
     record that, so that the login does not offer it yet. Nothing is downloaded. Any other answer records nothing: the
     login offers the update as every other.
@@ -1281,6 +1281,12 @@ def record_turn() -> None:
         if left is None:
             return
         _state, update, _release_info, plan = left
+        if turn in WAITS_ITS_TURN and not plan.migrations:
+            # The packages of caramos-desktop wait for a click that the gate would stop (cli.update_own_apps's turn):
+            # the login does not open the Update Center for an Update that would install nothing.
+            record(SKIPPED, update, turn)
+            log_info(f"Update to {update.get('release')}: not offered at the login yet, its packages wait: {turn}")
+            return
         step = _handover_step(plan)[0]
         if step is None or without(plan, step).migrations:
             return

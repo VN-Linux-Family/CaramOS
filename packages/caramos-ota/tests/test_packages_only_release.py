@@ -14,13 +14,14 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import timedelta
 from pathlib import Path
 from unittest import mock
 
 from caramos_ota import auto_update, cli, manifest, notices, stats
 from caramos_ota import release as ota_release
 from caramos_ota import state as ota_state
-from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY, EXIT_OK
+from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY, EXIT_OK, EXIT_PENDING
 from caramos_ota.models import ReleaseInfo
 from caramos_ota.rollout import Decision
 from caramos_ota_notifier import auto_update as notifier
@@ -313,6 +314,49 @@ class PackagesOnlyTests(unittest.TestCase):
         self.packages = False
         self.run_ota("--check")
         self.assertLessEqual(set(SET), set(self.installed))
+
+    # The set waits in an Update (1.7.0.1 review) --------------------------------------------------
+
+    def runner_writes_the_version(self) -> None:
+        # The real runner writes the new version when no migration is left (runner.py, update_release_file).
+        cli.run_migration_update.side_effect = lambda target, **_k: setattr(self, "version", target)
+
+    def test_an_update_while_the_gate_waits_keeps_the_version(self) -> None:
+        self.runner_writes_the_version()
+        self.switch(False)
+        self.run_ota("--check")
+        for decision in (Decision(False, auto_update.ROLLOUT), Decision(False, auto_update.ROLLOUT_UNREACHABLE), None):
+            with self.subTest(decision=decision), mock.patch.dict(os.environ, {"PKEXEC_UID": "1000"}):
+                self.decision, self.version = decision, OLD
+                self.assertEqual(EXIT_PENDING, self.run_ota("--upgrade", "--yes", "--knows-pending"))
+                self.assertEqual(OLD, self.version, "the version rose without caramos-desktop's packages")
+                self.assertNotIn("Update complete", self.output)
+                self.assertEqual(NEW, self.offer())
+
+    def test_an_automatic_update_while_the_moment_waits_keeps_the_version(self) -> None:
+        self.runner_writes_the_version()
+        self.waits = (auto_update.BATTERY, "x")
+        self.run_ota("--check")
+        self.assertEqual(EXIT_PENDING, self.run_ota("--upgrade", "--yes", "--unattended"))
+        self.assertEqual(OLD, self.version)
+
+    def test_off_a_stopped_release_is_not_offered_at_every_login(self) -> None:
+        """With the switch off the check does not try the set, so it never met the gate: a stopped release opened the
+        Update Center at every login, for an Update that would install nothing."""
+
+        self.switch(False)
+        lag = mock.patch.object(notifier, "TURN_RECORD_LAG", timedelta(seconds=0.5))
+        lag.start()
+        self.addCleanup(lag.stop)
+        for decision, expected in ((Decision(False, auto_update.ROLLOUT), notifier.LOGIN_SILENT),
+                                   (None, notifier.LOGIN_SILENT), (Decision(True), notifier.LOGIN_WINDOW)):
+            with self.subTest(decision=decision):
+                self.decision = decision
+                time.sleep(1.1)   # the records are to the second
+                self.run_ota("--check")
+                state = ota_state.load_state()
+                self.assertEqual(NEW, self.offer())
+                self.assertEqual(expected, notifier.login_choice(state["available_update"], state))
 
     # An update that fails -------------------------------------------------------------------------
 

@@ -1,0 +1,9 @@
+# This file is sourced by Xsession(5), not executed.
+# CaramOS 2.x: Linux Mint 27's 01mint (package ubuntu-system-adjustments) sets GSK_RENDERER=ngl when the CPU draws
+# OpenGL, and caramos-ota's 90caramos-gtk4-renderer leaves a value that is already set, so its cairo never came: on a
+# computer without a graphics card driver an enlarged video got black lines and went almost black in full screen, and
+# every GTK 4 program used more processor time and memory than on 1.7.0. CaramOS's choice is made here, before 01mint,
+# by the same file; 01mint then leaves it alone, and so does the 90 file. A GSK_RENDERER set before still stays.
+if [ -r /etc/X11/Xsession.d/90caramos-gtk4-renderer ]; then
+  . /etc/X11/Xsession.d/90caramos-gtk4-renderer
+fi

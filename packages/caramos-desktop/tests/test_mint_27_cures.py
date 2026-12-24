@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -134,3 +135,37 @@ class PasswordWindowTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VideoRendererTests(unittest.TestCase):
+    """Mint 27's /etc/X11/Xsession.d/01mint (ubuntu-system-adjustments) sets GSK_RENDERER=ngl when the CPU draws OpenGL,
+    and caramos-ota's 90caramos-gtk4-renderer leaves a value that is already set: on a computer without a graphics
+    card driver an enlarged video got black lines and went almost black in full screen; 1.7.0 draws it with cairo."""
+
+    MINT = "export GSK_RENDERER\nif [ -z \"$GSK_RENDERER\" ]; then GSK_RENDERER=ngl; fi\n"  # 01mint where eglinfo says llvmpipe
+
+    def session(self, tmp: Path, before: str = "") -> str:
+        """GSK_RENDERER after the files of Xsession.d ran in run-parts order, on a computer without a graphics card."""
+        folder, cards = tmp / "Xsession.d", tmp / "drm"
+        folder.mkdir()
+        cards.mkdir()
+        (folder / "01mint").write_text(self.MINT, encoding="utf-8")
+        ours = (PACKAGE_DIR.parent / "caramos-ota/etc/X11/Xsession.d/90caramos-gtk4-renderer").read_text(encoding="utf-8")
+        (folder / "90caramos-gtk4-renderer").write_text(ours.replace("/sys/class/drm", str(cards)), encoding="utf-8")
+        for path in series.entries(PACKAGE_DIR, "payload/caramos-settings-common/etc/X11/Xsession.d", "resolute").values():
+            text = path.read_text(encoding="utf-8")
+            if "GSK_RENDERER" not in text:  # the others of the package have nothing to do with it
+                continue
+            text = text.replace("/etc/X11/Xsession.d", str(folder))
+            (folder / path.name).write_text(text, encoding="utf-8")
+        script = before + "".join(f". '{path}'\n" for path in sorted(folder.iterdir())) + 'printf %s "$GSK_RENDERER"'
+        env = {key: value for key, value in os.environ.items() if not key.startswith(("GSK_", "CARAMOS_GSK"))}
+        return subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=True, env=env).stdout
+
+    def test_cairo_comes_before_mint_s_choice(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.session(Path(tmp)), "cairo")
+
+    def test_a_value_set_before_stays(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self.session(Path(tmp), "GSK_RENDERER=gl; export GSK_RENDERER\n"), "gl")

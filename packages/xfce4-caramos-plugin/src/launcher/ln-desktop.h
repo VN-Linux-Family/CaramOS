@@ -9,6 +9,9 @@
 
 G_BEGIN_DECLS
 
+/* "Uninstall" of a right click: Mint's program, with the app's .desktop file. CaramOS guards it (caramos-ota). */
+#define LN_REMOVE_APPLICATION "mint-remove-application"
+
 /* Where the icon of the app in PATH (its .desktop file) goes on the desktop: a new string, or NULL when it is there
  * already, PATH is NULL or the account has no desktop folder. */
 char *ln_desktop_icon (const char *path);

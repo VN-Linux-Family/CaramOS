@@ -460,6 +460,19 @@ test_button (void)
   run_for (200);
   g_assert_cmpuint (w.calls->len, ==, 0);
   walker_clear (&w);
+
+  /* The same while an app's small menu is open (ln_files_hold): it would go with the tile drawn again under it. */
+  walker_init (&w, home);
+  ln_files_hold (w.files, TRUE);
+  search (&w, "2026");
+  g_assert_true (WAIT (ln_files_is_walking (w.files)));
+  g_assert_true (WAIT (!ln_files_is_walking (w.files)));
+  run_for (200);
+  g_assert_cmpuint (w.calls->len, ==, 0);
+  ln_files_hold (w.files, FALSE);
+  g_assert_true (WAIT (w.done));
+  g_assert_cmpuint (w.calls->len, ==, 1);
+  walker_clear (&w);
   ln_files_set_button_hook (NULL);
 }
 

@@ -15,7 +15,7 @@ from pathlib import Path
 from caramos_convert import view as convert_view
 from caramos_convert.view import Simulation, UpdateResult, View, ViewError, whose, without_credentials
 
-from . import mint, sources, support
+from . import computer, mint, sources, support
 
 log = logging.getLogger("caramos_upgrade")
 
@@ -158,14 +158,15 @@ class UpgradeView(View):
 
     def _configure(self) -> None:
         """With the pins that the packages of the new release bring: these packages come too late for their own upgrade. A
-        file of the same name on this computer comes before ours."""
+        file of the same name on this computer comes before ours. Without App Center's pin of the old Veyon: the look stops
+        for it (`veyon-old`), and says of everything else what it is once the person has taken the new one."""
         super()._configure()
         folder = self.work / "preferences.d"
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(mode=0o755)
         for place in (SHARE, "etc/apt/preferences.d"):
             for path in sorted((self.root / place).glob("*")):
-                if path.is_file() and (path.suffix == ".pref" or place != SHARE):
+                if path.is_file() and (path.suffix == ".pref" or place != SHARE) and path.name != computer.VEYON_PIN.name:
                     shutil.copyfile(path, folder / path.name)
         with (self.work / "apt.conf").open("a", encoding="utf-8") as config:
             config.write(f'Dir::Etc::PreferencesParts "{folder}";\n')

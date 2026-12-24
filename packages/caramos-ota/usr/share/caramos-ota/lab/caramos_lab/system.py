@@ -6,6 +6,7 @@ import grp
 import json
 import os
 import pwd
+import re
 import socket
 import subprocess
 from pathlib import Path
@@ -15,6 +16,8 @@ from . import STATE_DIR
 VEYON_PUBLIC_KEY = Path("/etc/veyon/keys/public/giaovien/key")
 EPOPTES_CERT = Path("/etc/epoptes/server.crt")
 STATE_FILE = Path(STATE_DIR) / "state.json"
+# A line of `apt-cache policy` with a source of packages. What dpkg has installed is no source.
+SOURCE = re.compile(r"\s+-?\d+ [a-z][a-z0-9+.-]*:\S+ ")
 
 
 def hostname() -> str:
@@ -49,6 +52,26 @@ def mac_of(ip: str, links: list[dict] | None = None) -> str | None:
                 mac = (link.get("address") or "").lower()
                 return mac if mac and mac != "00:00:00:00:00:00" else None
     return None
+
+
+def epoptes_gone() -> bool:
+    """Whether the archive of this computer has no Epoptes any more, as that of Ubuntu 26.04 (Debian bug 1121639): apt
+    knows x11vnc, which Epoptes needs and which comes from the same part of the archive, and it does not know Epoptes. A
+    computer that has not read its lists of packages yet says nothing. The packages of 24.04 can still be installed after
+    an upgrade, but the teacher's window does not open with the Python of 26.04."""
+
+    try:
+        answer = subprocess.run(["apt-cache", "policy", "epoptes", "x11vnc"], capture_output=True, text=True, check=False,
+                                timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    name, offered = "", set()
+    for line in answer.splitlines():
+        if line and not line[0].isspace():
+            name = line.rstrip(":")
+        elif SOURCE.match(line):
+            offered.add(name)
+    return "x11vnc" in offered and "epoptes" not in offered
 
 
 def primary_group(user: str) -> str:

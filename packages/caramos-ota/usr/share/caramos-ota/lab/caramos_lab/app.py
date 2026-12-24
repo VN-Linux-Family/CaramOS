@@ -163,8 +163,12 @@ def build_window(app):
             self.set_content(self.toasts)
             self.server: pairing.TeacherServer | None = None
             self.adder: Gio.Subprocess | None = None
+            self.software: Gtk.Widget | None = None
+            self.epoptes_gone = False
             self.connect("close-request", self.on_close)
             self.show_home()
+            # apt answers after a moment, on a slow computer after some seconds: the first page does not wait for it.
+            threading.Thread(target=lambda: GLib.idle_add(self.archive_read, system.epoptes_gone()), daemon=True).start()
 
         # ---- navigation -------------------------------------------------------------------------------------
 
@@ -213,6 +217,17 @@ def build_window(app):
         def toast(self, message: str) -> None:
             self.toasts.add_toast(Adw.Toast(title=GLib.markup_escape_text(message), timeout=6))
 
+        def archive_read(self, gone: bool) -> bool:
+            """Whether the archive still has Epoptes (system.epoptes_gone). Pages that are open already follow."""
+
+            self.epoptes_gone = gone
+            if gone and self.software is not None:
+                self.software.set_visible(False)
+            stack = list(self.nav.get_navigation_stack())
+            if gone and stack[0].get_tag() == "home" and system.read_state().get("backend") == EPOPTES:
+                self.nav.replace([self.home_page(), *stack[1:]])
+            return False
+
         def show_home(self) -> None:
             self.stop_pairing()
             self.nav.replace([self.home_page()])
@@ -253,12 +268,18 @@ def build_window(app):
             box = content_box()
             intro(box, _("This is the teacher's computer of “{room}”, with {software}.").format(
                 room=state.get("room", ""), software=software))
-            section(box, _("Students' computers"))
-            group = Adw.PreferencesGroup()
-            group.add(chevron_row(_("Pair students' computers"),
-                                  _("Shows the code that adds a student's computer to the room."),
-                                  lambda: self.start_pairing(state)))
-            box.append(group)
+            left_behind = backend == EPOPTES and self.epoptes_gone
+            if left_behind:
+                box.append(label(_("This version of CaramOS no longer has Epoptes, so your lab needs Veyon. Change this "
+                                   "computer first, then open Computer Lab on each student's computer and choose “Pair "
+                                   "again”.")))
+            else:
+                section(box, _("Students' computers"))
+                group = Adw.PreferencesGroup()
+                group.add(chevron_row(_("Pair students' computers"),
+                                      _("Shows the code that adds a student's computer to the room."),
+                                      lambda: self.start_pairing(state)))
+                box.append(group)
             section(box, _("This computer"))
             leave = Adw.PreferencesGroup()
             leave.add(chevron_row(_("Stop being the teacher's computer"),
@@ -266,6 +287,9 @@ def build_window(app):
                                       software=software),
                                   lambda: self.confirm_leave(state)))
             box.append(leave)
+            if left_behind:
+                change = button(_("Change to Veyon"), lambda: self.teacher_setup(state.get("room")), primary=True)
+                return self.page(_("Computer Lab"), scrolled(box), "home", bar=self.bar(label(""), [change]))
             hint = label(_("{console} shows the students' screens, locks them and shows yours.").format(
                 console=console_name(backend)), "dim-label")
             console = button(_("Open Veyon Master") if backend == VEYON else _("Open Epoptes"),
@@ -279,6 +303,9 @@ def build_window(app):
             intro(box, _("This is a student's computer of “{room}”, paired with the teacher's computer {name} "
                          "({host}).").format(room=state.get("room", ""), name=teacher.get("name", ""),
                                              host=teacher.get("host", "")))
+            if state.get("backend") == EPOPTES and self.epoptes_gone:
+                box.append(label(_("This version of CaramOS no longer has Epoptes, so your lab needs Veyon. Once the "
+                                   "teacher's computer has Veyon, choose “Pair again” here.")))
             note = label(_("While it is in the lab, your computer does not lock, sleep or turn its screen off by "
                            "itself, so that the teacher always sees it."), "dim-label")
             note.set_margin_top(8)
@@ -401,6 +428,13 @@ def build_window(app):
                     status.set_description(GLib.markup_escape_text(_("The password window was closed, so nothing "
                                                                       "was changed.")))
                     expander.set_visible(False)
+                elif result.get("reason") == "epoptes-gone":
+                    self.archive_read(True)
+                    status.set_icon_name("dialog-information-symbolic")
+                    status.set_title(_("Epoptes cannot be installed"))
+                    status.set_description(GLib.markup_escape_text(_(
+                        "This version of CaramOS no longer has it. Set up the teacher's computer with Veyon, then pair "
+                        "the students' computers.")))
                 else:
                     status.set_icon_name("dialog-error-symbolic")
                     status.set_title(_("The setup did not finish"))
@@ -414,18 +448,19 @@ def build_window(app):
 
         # ---- teacher ----------------------------------------------------------------------------------------
 
-        def teacher_setup(self) -> None:
+        def teacher_setup(self, room_name: str | None = None) -> None:
             box = content_box()
             box.append(label(_("Teacher's computer"), "page-title"))
             box.append(label(_("The students' computers find the teacher's computer by the room's name.")))
             name = Adw.PreferencesGroup(margin_top=16)
-            room = Adw.EntryRow(title=_("Room name"), text=default_room())
+            room = Adw.EntryRow(title=_("Room name"), text=room_name or default_room())
             name.add(room)
             box.append(name)
             wrong = label("", "error", visible=False)
             box.append(wrong)
             room.connect("changed", lambda *_a: (room.remove_css_class("error"), wrong.set_visible(False)))
-            section(box, _("Software"))
+            self.software = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, visible=not self.epoptes_gone)
+            section(self.software, _("Software"))
             choices = Adw.PreferencesGroup()
             veyon = Gtk.CheckButton(active=True, valign=Gtk.Align.CENTER)
             epoptes = Gtk.CheckButton(group=veyon, valign=Gtk.Align.CENTER)
@@ -441,7 +476,8 @@ def build_window(app):
                 row.set_subtitle_lines(4)
                 row.add_prefix(check)
                 choices.add(row)
-            box.append(choices)
+            self.software.append(choices)
+            box.append(self.software)
             hint = label(_("Setting up takes a few minutes and needs the administrator's password."), "dim-label")
 
             def start(*_args) -> None:
@@ -451,7 +487,7 @@ def build_window(app):
                     wrong.set_visible(True)
                     room.add_css_class("error")
                     return
-                backend = VEYON if veyon.get_active() else EPOPTES
+                backend = EPOPTES if epoptes.get_active() and not self.epoptes_gone else VEYON
                 self.run_helper(["teacher", "--backend", backend, "--room", name_text],
                                 _("Setting up the teacher's computer"),
                                 lambda _event: self.teacher_ready())
@@ -643,6 +679,14 @@ def build_window(app):
             self.push(self.page(_("Student's computer"), page, "student-find"))
 
         def student_code(self, teacher: pairing.Teacher) -> None:
+            if teacher.backend == EPOPTES and self.epoptes_gone:
+                status = status_page("dialog-information-symbolic", _("This lab still uses Epoptes"),
+                                     _("Your computer can only join a lab with Veyon. On the teacher's computer open "
+                                       "Computer Lab, choose “Stop being the teacher's computer”, then set it up again "
+                                       "with Veyon. After that, search again here."),
+                                     [button(_("Search again"), self.student_find, primary=True)])
+                self.push(self.page(_("Student's computer"), status, "student-find"))
+                return
             box = content_box()
             box.append(label(_("Pair with “{room}”").format(room=teacher.room), "page-title"))
             box.append(label(_("Type the 6-digit code shown on the teacher's computer.")))

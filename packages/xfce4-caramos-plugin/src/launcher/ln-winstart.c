@@ -36,7 +36,7 @@ static const char DEFAULT_PINS[] =
   "cinnamon-settings.desktop|xfce-settings-manager.desktop,xviewer.desktop|org.xfce.ristretto.desktop,"
   "io.github.celluloid_player.Celluloid.desktop|celluloid.desktop|parole.desktop,"
   "org.x.editor.desktop|org.xfce.mousepad.desktop,org.gnome.Calculator.desktop|galculator.desktop,"
-  "org.gnome.Calendar.desktop,sticky.desktop,"
+  "org.gnome.Calendar.desktop|org.x.clockenstein.Calendar.desktop,sticky.desktop,"
   "org.gnome.Screenshot.desktop|org.xfce.screenshooter.desktop|xfce4-screenshooter.desktop,"
   "org.gnome.Terminal.desktop|xfce4-terminal.desktop,"
   "caramos-windows-transfer.desktop,caramos-update-center.desktop,org.x.Warpinator.desktop,"

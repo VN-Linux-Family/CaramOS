@@ -506,6 +506,8 @@ activate (GDBusConnection *connection, const char *action, GVariant *parameter)
   g_dbus_connection_call (connection, CC_DBUS_NAME, CC_DBUS_PATH, "org.gtk.Actions", "Activate",
                           g_variant_new ("(sava{sv})", action, &parameters, NULL), NULL, G_DBUS_CALL_FLAGS_NONE, 2000,
                           NULL, activated, &done);
+  /* The call arrives while the panel's main loop stands still: GDBus's own thread says at once when there is no object. */
+  g_usleep (200 * 1000);
   g_assert_true (WAIT (done));
 }
 
@@ -2143,7 +2145,9 @@ waits_for_old_owner (gboolean with_pulse)
   pump (500);
   g_assert_false (owned_by_other (bus));
   g_assert_cmpuint (bus_name_call (bus, "ReleaseName", g_variant_new ("(s)", CC_DBUS_NAME)), ==, 1 /* released */);
-  g_assert_true (WAIT (owned_by_other (bus)));
+  /* The bus gave the name on at once. The main loop has not run since, so the plugin does not know it yet, and a call in
+   * this very moment has to be answered too. */
+  g_assert_true (owned_by_other (bus));
 
   if (with_pulse)
     {

@@ -912,6 +912,17 @@ check_menu (Fixture *f, const char *want)
   g_assert_cmpstr (text, ==, want);
 }
 
+/* GTK gives the menu its place with the next frame. */
+static void
+wait_for_menu (GtkWidget *menu)
+{
+  for (int i = 0; i < 200 && (!gtk_widget_get_mapped (menu) || gtk_widget_get_allocated_width (menu) <= 1); i++)
+    {
+      g_usleep (5000);
+      flush ();
+    }
+}
+
 /* The menu is on screen, inside the bubble and 8 px from its sides at least, as launcher.js keeps it. */
 static void
 check_menu_inside (Fixture *f)
@@ -919,12 +930,7 @@ check_menu_inside (Fixture *f)
   GtkWidget *menu = ln_window_get_menu (f->window), *bubble = ln_window_get_card (f->window);
   int x, y;
 
-  /* GTK gives it its place with the next frame. */
-  for (int i = 0; i < 200 && (!gtk_widget_get_mapped (menu) || gtk_widget_get_allocated_width (menu) <= 1); i++)
-    {
-      g_usleep (5000);
-      flush ();
-    }
+  wait_for_menu (menu);
   g_assert_true (gtk_widget_get_mapped (menu));
   g_assert_true (gtk_widget_get_child_visible (gtk_widget_get_parent (menu)));
   gtk_widget_translate_coordinates (menu, bubble, 0, 0, &x, &y);
@@ -1088,6 +1094,7 @@ test_power_menu (Fixture *f, gconstpointer data)
     GtkWidget *menu = ln_window_get_menu (f->window), *top = ln_window_get_widget (f->window);
     int x, y, bx, by;
 
+    wait_for_menu (menu);
     /* Its right side on the button's, 4 px under it, as on Cinnamon. */
     gtk_widget_translate_coordinates (menu, top, gtk_widget_get_allocated_width (menu), 0, &x, &y);
     gtk_widget_translate_coordinates (GTK_WIDGET (power), top, gtk_widget_get_allocated_width (GTK_WIDGET (power)),

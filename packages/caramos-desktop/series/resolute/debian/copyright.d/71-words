@@ -95,3 +95,24 @@ Copyright: 2006-2010 Jannis Pohlmann <jannis@xfce.org>
 License: LGPL-2.0+
 Comment: Texts of Ubuntu 26.04's package libgarcon-common, and their Vietnamese ones, which are CaramOS's.
  https://gitlab.xfce.org/xfce/garcon
+
+Files: series/resolute/po/celluloid/*
+Copyright: 2014-2025 celluloid (formerly gnome-mpv) contributors
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: Texts of Ubuntu 26.04's package celluloid, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/celluloid-player/celluloid
+
+Files: series/resolute/po/fcitx5/*
+Copyright: 2015-2025 CSSlayer <wengxt@gmail.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: LGPL-2.1+
+Comment: Texts of Ubuntu 26.04's package fcitx5-data, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/fcitx/fcitx5
+
+Files: series/resolute/po/fcitx5-configtool/*
+Copyright: 2011-2020 Xuetian Weng (CSSlayer) <wengxt@gmail.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package fcitx5-config-qt, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/fcitx/fcitx5-configtool

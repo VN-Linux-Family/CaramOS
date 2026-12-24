@@ -1,0 +1,618 @@
+# fcitx5 5.1.19 of Ubuntu 26.04: the texts that Fcitx leaves in English, in Vietnamese.
+# The English texts: Copyright 2015-2025 CSSlayer (https://github.com/fcitx/fcitx5), LGPL-2.1+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: fcitx5 5.1.19\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Accent Colors"
+msgstr "Màu nhấn"
+
+msgid "Candidate Comment Text Color"
+msgstr "Màu chữ của ghi chú gợi ý"
+
+msgid "Candidate Comment Text Size Factor"
+msgstr "Tỷ lệ cỡ chữ của ghi chú gợi ý"
+
+msgid "Candidate Label Text Color"
+msgstr "Màu chữ của nhãn gợi ý"
+
+msgid "Candidate Label Text Size Factor"
+msgstr "Tỷ lệ cỡ chữ của nhãn gợi ý"
+
+msgid "Custom XKB Option"
+msgstr "Tùy chọn XKB riêng"
+
+msgid "Detect GTK_IM_MODULE and QT_IM_MODULE being set and Wayland Input method frontend is working. It is recommended to unset GTK_IM_MODULE and QT_IM_MODULE and use Wayland input method frontend instead. For more details see https://fcitx-im.org/wiki/Using_Fcitx_5_on_Wayland#KDE_Plasma"
+msgstr "Máy đang đặt GTK_IM_MODULE và QT_IM_MODULE trong khi bộ gõ đã chạy qua Wayland. Bạn nên bỏ hai biến này và gõ qua Wayland. Xem thêm tại https://fcitx-im.org/wiki/Using_Fcitx_5_on_Wayland#KDE_Plasma"
+
+msgid "Detect GTK_IM_MODULE and QT_IM_MODULE being set and Wayland Input method frontend is working. It is recommended to use Wayland input method frontend. For more details see https://fcitx-im.org/wiki/Using_Fcitx_5_on_Wayland#KDE_Plasma"
+msgstr "Máy đang đặt GTK_IM_MODULE và QT_IM_MODULE trong khi bộ gõ đã chạy qua Wayland. Bạn nên gõ qua Wayland. Xem thêm tại https://fcitx-im.org/wiki/Using_Fcitx_5_on_Wayland#KDE_Plasma"
+
+msgid "Detect GTK_IM_MODULE being set and Wayland Input method frontend is working. It is recommended to unset GTK_IM_MODULE and use Wayland input method frontend instead."
+msgstr "Máy đang đặt GTK_IM_MODULE trong khi bộ gõ đã chạy qua Wayland. Bạn nên bỏ biến này và gõ qua Wayland."
+
+msgid "Enumerate when holding modifier of Toggle key"
+msgstr "Chuyển lần lượt khi giữ phím phụ của phím bật tắt"
+
+msgid "Fallback Next Candidate"
+msgstr "Gợi ý sau (dự phòng)"
+
+msgid "Fallback Next page"
+msgstr "Trang sau (dự phòng)"
+
+msgid "Fallback Previous Candidate"
+msgstr "Gợi ý trước (dự phòng)"
+
+msgid "Fallback Previous page"
+msgstr "Trang trước (dự phòng)"
+
+msgid "First Candidate"
+msgstr "Gợi ý đầu tiên"
+
+msgid "Forward key event instead of committing text if it is not handled"
+msgstr "Chuyển tiếp phím thay vì gõ chữ khi bộ gõ không dùng phím đó"
+
+msgid "Highlight Background"
+msgstr "Nền đang chọn"
+
+msgid "Highlight Background color"
+msgstr "Màu nền đang chọn"
+
+msgid "Highlight Candidate Comment Text Color"
+msgstr "Màu chữ của ghi chú gợi ý đang chọn"
+
+msgid "Highlight Candidate Label Text Color"
+msgstr "Màu chữ của nhãn gợi ý đang chọn"
+
+msgid "Highlight Candidate Text Color"
+msgstr "Màu chữ của gợi ý đang chọn"
+
+msgid "Highlight Click Margin"
+msgstr "Lề vùng bấm của mục đang chọn"
+
+msgid "Highlight text color"
+msgstr "Màu chữ đang chọn"
+
+msgctxt "Key name"
+msgid "Home"
+msgstr "Home"
+
+msgctxt "Key name"
+msgid "Home Page"
+msgstr "Trang chủ"
+
+msgid "Input Method Settings"
+msgstr "Cài đặt bộ gõ"
+
+msgid "Input Panel Background"
+msgstr "Nền khung gõ"
+
+msgid "Input Panel Border"
+msgstr "Viền khung gõ"
+
+msgid "Input Panel Highlight"
+msgstr "Phần đang chọn trong khung gõ"
+
+msgid "Input Panel Highlight Candidate Background"
+msgstr "Nền gợi ý đang chọn"
+
+msgid "Input Panel Highlight Candidate Border"
+msgstr "Viền gợi ý đang chọn"
+
+msgctxt "Key name"
+msgid "Keypad *"
+msgstr "* (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad +"
+msgstr "+ (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad ,"
+msgstr ", (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad -"
+msgstr "- (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad ."
+msgstr ". (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad /"
+msgstr "/ (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad 0"
+msgstr "0 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad 1"
+msgstr "1 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad 2"
+msgstr "2 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad 3"
+msgstr "3 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad 4"
+msgstr "4 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad 5"
+msgstr "5 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad 6"
+msgstr "6 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad 7"
+msgstr "7 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad 8"
+msgstr "8 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad 9"
+msgstr "9 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad ="
+msgstr "= (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad Begin"
+msgstr "Begin (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad Delete"
+msgstr "Delete (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad Down"
+msgstr "Mũi tên xuống (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad End"
+msgstr "End (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad F1"
+msgstr "F1 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad F2"
+msgstr "F2 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad F3"
+msgstr "F3 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad F4"
+msgstr "F4 (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad Home"
+msgstr "Home (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad Insert"
+msgstr "Insert (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad Left"
+msgstr "Mũi tên trái (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad Page Down"
+msgstr "Page Down (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad Page Up"
+msgstr "Page Up (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad Right"
+msgstr "Mũi tên phải (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad Space"
+msgstr "Phím cách (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad Tab"
+msgstr "Tab (phần phím số)"
+
+msgctxt "Key name"
+msgid "Keypad Up"
+msgstr "Mũi tên lên (phần phím số)"
+
+msgid "Last Candidate"
+msgstr "Gợi ý cuối cùng"
+
+msgctxt "Key name"
+msgid "Launch Mail"
+msgstr "Mở thư"
+
+msgctxt "Key name"
+msgid "Left"
+msgstr "Mũi tên trái"
+
+msgctxt "Key name"
+msgid "Left Alt"
+msgstr "Alt trái"
+
+msgctxt "Key name"
+msgid "Left Control"
+msgstr "Control trái"
+
+msgctxt "Key name"
+msgid "Left Hyper"
+msgstr "Hyper trái"
+
+msgctxt "Key name"
+msgid "Left Shift"
+msgstr "Shift trái"
+
+msgctxt "Key name"
+msgid "Left Super"
+msgstr "Super trái"
+
+msgctxt "Key name"
+msgid "Media Fast Forward"
+msgstr "Tua tới"
+
+msgctxt "Key name"
+msgid "Media Next"
+msgstr "Bài sau"
+
+msgctxt "Key name"
+msgid "Media Pause"
+msgstr "Tạm dừng nhạc"
+
+msgctxt "Key name"
+msgid "Media Play"
+msgstr "Phát nhạc"
+
+msgctxt "Key name"
+msgid "Media Previous"
+msgstr "Bài trước"
+
+msgctxt "Key name"
+msgid "Media Record"
+msgstr "Ghi âm"
+
+msgctxt "Key name"
+msgid "Media Rewind"
+msgstr "Tua lùi"
+
+msgctxt "Key name"
+msgid "Media Stop"
+msgstr "Dừng nhạc"
+
+msgctxt "Key name"
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Menu"
+msgstr "Menu"
+
+msgid "Menu Background"
+msgstr "Nền menu"
+
+msgid "Menu Border"
+msgstr "Viền menu"
+
+msgid "Menu Font"
+msgstr "Phông chữ menu"
+
+msgid "Menu Selected Item Background"
+msgstr "Nền mục đang chọn trong menu"
+
+msgid "Menu Selected Item Border"
+msgstr "Viền mục đang chọn trong menu"
+
+msgid "Menu Separator"
+msgstr "Đường ngăn trong menu"
+
+msgid "Metadata"
+msgstr "Thông tin"
+
+msgctxt "Key name"
+msgid "Microphone Mute"
+msgstr "Tắt micrô"
+
+msgctxt "Key name"
+msgid "Monitor Brightness Down"
+msgstr "Giảm độ sáng màn hình"
+
+msgctxt "Key name"
+msgid "Monitor Brightness Up"
+msgstr "Tăng độ sáng màn hình"
+
+msgid "Next Candidate"
+msgstr "Gợi ý sau"
+
+msgid "Next Page Button"
+msgstr "Nút trang sau"
+
+msgid "No"
+msgstr "Không"
+
+msgid "No clipboard history."
+msgstr "Chưa có gì trong lịch sử bộ nhớ tạm."
+
+msgid "None"
+msgstr "Không"
+
+msgid "Normal text color"
+msgstr "Màu chữ thường"
+
+msgid "Normally Wayland uses 96 as font DPI in combination with the screen scale factor. This option allows you to override the font DPI. If the value is 0, it means this option is disabled."
+msgstr "Bình thường, Wayland dùng DPI 96 cho phông chữ cùng với tỷ lệ của màn hình. Tại đây bạn đặt được DPI khác. Số 0 nghĩa là không dùng."
+
+msgid "Number of entries"
+msgstr "Số mục"
+
+msgid "Overlay Clip Margin"
+msgstr "Lề cắt ảnh phủ"
+
+msgid "Overlay Image"
+msgstr "Ảnh phủ"
+
+msgid "Overlay X offset"
+msgstr "Ảnh phủ lệch ngang"
+
+msgid "Overlay Y offset"
+msgstr "Ảnh phủ lệch dọc"
+
+msgid "Overlay position"
+msgstr "Vị trí ảnh phủ"
+
+msgid "Override XKB Option"
+msgstr "Đặt riêng tùy chọn XKB"
+
+msgctxt "Key name"
+msgid "Page Down"
+msgstr "Page Down"
+
+msgctxt "Key name"
+msgid "Page Up"
+msgstr "Page Up"
+
+msgid "Page button vertical alignment"
+msgstr "Vị trí dọc của nút chuyển trang"
+
+msgid "Page size"
+msgstr "Số gợi ý mỗi trang"
+
+msgid "Paste Primary"
+msgstr "Dán chữ đang bôi đen"
+
+msgctxt "Key name"
+msgid "Power Down"
+msgstr "Tắt máy"
+
+msgid "Preedit"
+msgstr "Hiện chữ đang gõ"
+
+msgid "Preedit disabled"
+msgstr "Đã tắt hiện chữ đang gõ"
+
+msgid "Preedit enabled"
+msgstr "Đã bật hiện chữ đang gõ"
+
+msgid "Prefer Text Icon"
+msgstr "Ưu tiên biểu tượng dạng chữ"
+
+msgid "Prev Candidate"
+msgstr "Gợi ý trước"
+
+msgid "Prev Page Button"
+msgstr "Nút trang trước"
+
+msgctxt "Key name"
+msgid "Print Screen"
+msgstr "Print Screen"
+
+msgid "Quick Phrase"
+msgstr "Cụm từ nhanh"
+
+msgid "Reset state on Focus In"
+msgstr "Đặt lại khi chuyển sang ô gõ khác"
+
+msgctxt "Key name"
+msgid "Right Alt"
+msgstr "Alt phải"
+
+msgctxt "Key name"
+msgid "Right Control"
+msgstr "Control phải"
+
+msgctxt "Key name"
+msgid "Right Hyper"
+msgstr "Hyper phải"
+
+msgctxt "Key name"
+msgid "Right Shift"
+msgstr "Shift phải"
+
+msgctxt "Key name"
+msgid "Right Super"
+msgstr "Super phải"
+
+msgid "Separator Background"
+msgstr "Nền đường ngăn"
+
+msgid "Set client disconnect mode to terminate (Need Restart)"
+msgstr "Tắt XWayland khi ứng dụng ngắt kết nối (cần khởi động lại)"
+
+msgid "Shadow Margin"
+msgstr "Lề bóng"
+
+msgid "Show preedit in application"
+msgstr "Hiện chữ đang gõ trong ứng dụng"
+
+msgid "Show preedit text when typing password"
+msgstr "Hiện chữ đang gõ khi nhập mật khẩu"
+
+msgid "Show preedit when composing, and commit dead key if there is no matching sequence."
+msgstr "Hiện chữ đang ghép và gõ luôn dấu nếu không ghép được với chữ nào."
+
+msgid "Spell"
+msgstr "Chính tả"
+
+msgid "Sub Menu"
+msgstr "Menu con"
+
+msgid "Switch group to {0}"
+msgstr "Chuyển sang nhóm {0}"
+
+msgid "Switched group to {0}"
+msgstr "Đã chuyển sang nhóm {0}"
+
+msgctxt "Key name"
+msgid "Tab"
+msgstr "Tab"
+
+msgid "Temporarily Toggle Input Method"
+msgstr "Tạm bật hoặc tắt bộ gõ"
+
+msgctxt "Key name"
+msgid "Terminal"
+msgstr "Trình dòng lệnh"
+
+msgid "The n-th hotkey in the list selects the n-th input method."
+msgstr "Phím tắt thứ n trong danh sách chọn bộ gõ thứ n."
+
+msgid "This allows XWayland to automatically terminate on compositors that launch XWayland on demand."
+msgstr "Cho phép XWayland tự tắt khi không còn cần, với trình ghép hình chỉ mở XWayland khi cần."
+
+msgid "Time limit in milliseconds for triggering modifier key shortcuts"
+msgstr "Thời gian tối đa cho phím tắt chỉ gồm phím phụ (mili giây)"
+
+msgid "Toggle Input Method"
+msgstr "Bật hoặc tắt bộ gõ"
+
+msgid "Toggle embedded preedit"
+msgstr "Bật hoặc tắt hiện chữ đang gõ trong ứng dụng"
+
+msgctxt "Key name"
+msgid "Tools"
+msgstr "Công cụ"
+
+msgid "Top"
+msgstr "Phía trên"
+
+msgid "Top Left"
+msgstr "Trên bên trái"
+
+msgid "Top Right"
+msgstr "Trên bên phải"
+
+msgctxt "Key name"
+msgid "Touchpad Off"
+msgstr "Tắt bàn di chuột"
+
+msgctxt "Key name"
+msgid "Touchpad On"
+msgstr "Bật bàn di chuột"
+
+msgctxt "Key name"
+msgid "Touchpad Toggle"
+msgstr "Bật hoặc tắt bàn di chuột"
+
+msgid "Tray Font"
+msgstr "Phông chữ biểu tượng khay"
+
+msgid "Tray Label Outline Color"
+msgstr "Màu viền chữ của biểu tượng khay"
+
+msgid "Tray Label Text Color"
+msgstr "Màu chữ của biểu tượng khay"
+
+msgid "Trigger Key for only current input context"
+msgstr "Phím chọn chỉ cho cửa sổ đang gõ"
+
+msgid "Trigger hint mode"
+msgstr "Bật chế độ gợi ý"
+
+msgid "Trigger hint mode for one time"
+msgstr "Bật chế độ gợi ý một lần"
+
+msgid "Type special characters with long press"
+msgstr "Giữ phím để gõ ký tự đặc biệt"
+
+msgid "Type unicode in Hex number"
+msgstr "Gõ Unicode bằng mã hex"
+
+msgctxt "Key name"
+msgid "Up"
+msgstr "Mũi tên lên"
+
+msgid "Use On The Spot Style (Needs restarting)"
+msgstr "Gõ ngay tại chỗ (cần khởi động lại)"
+
+msgid "Use Per Screen DPI on X11"
+msgstr "Dùng DPI riêng cho từng màn hình trên X11"
+
+msgid "Use new compose behavior"
+msgstr "Dùng cách ghép ký tự mới"
+
+msgid "Vertical Candidate List"
+msgstr "Xếp gợi ý theo chiều dọc"
+
+msgctxt "Key name"
+msgid "Video"
+msgstr "Video"
+
+msgctxt "Key name"
+msgid "Volume Down"
+msgstr "Giảm âm lượng"
+
+msgctxt "Key name"
+msgid "Volume Mute"
+msgstr "Tắt tiếng"
+
+msgctxt "Key name"
+msgid "Volume Up"
+msgstr "Tăng âm lượng"
+
+msgid "Wayland Diagnose"
+msgstr "Kiểm tra Wayland"
+
+msgid "Wayland Input method frontend"
+msgstr "Gõ qua Wayland"
+
+msgid "When using modifier only hotkey, the action may only be triggered if the modifier key is released within the timeout. -1 means there is no limit."
+msgstr "Với phím tắt chỉ gồm phím phụ (Ctrl, Shift…), bạn phải thả phím trong thời gian này thì mới có tác dụng. Số -1 nghĩa là không giới hạn."
+
+msgctxt "Key name"
+msgid "Wireless"
+msgstr "Mạng không dây"
+
+msgid "X Input Method Frontend"
+msgstr "Gõ qua X (XIM)"
+
+msgid "XCB"
+msgstr "XCB"
+
+msgid "Yes"
+msgstr "Có"

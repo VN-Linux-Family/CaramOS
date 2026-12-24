@@ -18,9 +18,9 @@ from test_vietnamese import PLACE_RE, PO, PROGRAMS, catalog
 MINTSYSADM = PACKAGE_DIR / "tests/data/words/mintsysadm.txt"
 # How many texts each catalog has. One less is a text that people see in English again.
 TEXTS = {
-    "captain": 2, "cinnamon": 185, "cinnamon-control-center": 3, "cinnamon-settings-daemon": 3, "garcon": 7,
-    "libxfce4ui": 143, "mintreport": 2, "mintsysadm": 193, "nemo": 55, "thingy": 40, "xfce4-notifyd": 121,
-    "xfce4-session": 41, "xfce4-settings": 534, "xfdesktop": 263,
+    "captain": 2, "celluloid": 208, "cinnamon": 185, "cinnamon-control-center": 3, "cinnamon-settings-daemon": 3,
+    "fcitx5": 176, "fcitx5-configtool": 97, "garcon": 7, "libxfce4ui": 143, "mintreport": 2, "mintsysadm": 193, "nemo": 55,
+    "thingy": 40, "xfce4-notifyd": 121, "xfce4-session": 41, "xfce4-settings": 534, "xfdesktop": 263,
 }
 # The same word in both languages.
 SAME = re.compile(r"""[\W\d]*                                                  # a number, a sign

@@ -2,6 +2,10 @@ xfce4-caramos-plugin (2.23.0) UNRELEASED; urgency=medium
 
   * Launcher: an app whose icon lies in /usr/share/pixmaps has its own icon,
     not the generic one. Programs from outside Ubuntu often put it there.
+  * Launcher: the files found by a search are drawn again at most every
+    200 ms, and still never between the press and the release of the mouse
+    button. Drawn more often, a tile could change just before a press and
+    the click on a found file was lost.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 14:30:00 +0700
 

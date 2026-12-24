@@ -193,6 +193,7 @@ typedef struct
   char *query; /* what was searched for when the report came */
   GPtrArray *items;
   gboolean done;
+  gint64 at; /* g_get_monotonic_time () */
 } Call;
 
 static void
@@ -216,6 +217,7 @@ on_found (GPtrArray *items, gboolean done, gpointer data)
   call->query = g_strdup (current_query);
   call->items = g_ptr_array_ref (items);
   call->done = done;
+  call->at = g_get_monotonic_time ();
   g_ptr_array_add (w->calls, call);
   if (done)
     w->done = TRUE;
@@ -459,6 +461,28 @@ test_button (void)
   g_assert_cmpuint (w.calls->len, ==, 0);
   walker_clear (&w);
   ln_files_set_button_hook (NULL);
+}
+
+/* The tiles are drawn again at most every LN_FILES_GAP ms (xfce-final-report, 1 click of 11 lost on a slow disk): a
+ * click that comes between two drawings finds its tile; what is found meanwhile comes together, the end too. */
+static void
+test_pace (void)
+{
+  Walker w;
+
+  walker_init (&w, home);
+  search (&w, "2026");
+  g_assert_true (WAIT (w.done));
+  run_for (LN_FILES_GAP + 50);
+  g_assert_cmpuint (w.calls->len, >=, 1);
+  for (guint i = 1; i < w.calls->len; i++)
+    g_assert_cmpint (((Call *) w.calls->pdata[i])->at - ((Call *) w.calls->pdata[i - 1])->at, >=,
+                     (LN_FILES_GAP - 5) * 1000);
+  g_assert_true (last_call (&w)->done);
+  g_assert_cmpuint (last_call (&w)->items->len, ==, 6);
+  for (guint i = 0; i + 1 < w.calls->len; i++)
+    g_assert_false (((Call *) w.calls->pdata[i])->done);
+  walker_clear (&w);
 }
 
 /* At most 200 kept, 6 shown, 4000 folders walked; a big folder is not read to its end once 200 are kept. */
@@ -950,6 +974,7 @@ main (int argc, char **argv)
   g_test_add_func ("/launcher-files/delay", test_delay);
   g_test_add_func ("/launcher-files/cancel", test_cancel);
   g_test_add_func ("/launcher-files/button", test_button);
+  g_test_add_func ("/launcher-files/pace", test_pace);
   g_test_add_func ("/launcher-files/caps", test_caps);
   if (have_display)
     {

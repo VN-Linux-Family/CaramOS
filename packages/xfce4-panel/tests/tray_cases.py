@@ -173,7 +173,8 @@ def press_arrow(d, windows):
 
 def run(number, name):
     case = CASES[name]
-    with tempfile.TemporaryDirectory(prefix="tray-") as folder:
+    # xfconfd may still write its settings when the case is over: then the folder stays, the container goes anyway.
+    with tempfile.TemporaryDirectory(prefix="tray-", ignore_cleanup_errors=True) as folder:
         session = Session(number, case, Path(folder))
         try:
             session.start("Xvfb", f":{number}", "-screen", "0", f"{WIDTH}x{HEIGHT}x24", "-nolisten", "tcp",

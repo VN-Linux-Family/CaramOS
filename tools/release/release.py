@@ -521,7 +521,7 @@ class _Upload:
             else:
                 silent = None
                 for job, (state, text) in looks.items():
-                    if (job.folder, text) not in said:  # a server that is behind says an older one again
+                    if (job.folder, text) not in said:  # a cache of Launchpad's may say an older one again
                         said.add((job.folder, text))
                         print(f"{_local(now)} {state.name}: {text}")
                     if state is State.FAILED:

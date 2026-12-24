@@ -59,6 +59,11 @@ class ReportTests(unittest.TestCase):
         self.assertIn("    lan: dconf: damaged\n", said)
         self.assertNotIn("The whole upgrade was tried out", said)
 
+    def test_how_long_the_real_one_takes(self) -> None:
+        """25 minutes on a computer whose rehearsal took 7: the copy does not wait for the disk (`volatile` in trial.py)."""
+        for lang, sentence in (("vi", "Nâng thật sẽ lâu hơn"), ("en", "The real upgrade takes longer")):
+            self.assertIn(sentence, text(lang, stage="rehearse", numbers=NUMBERS))
+
     def test_the_download(self) -> None:
         for lang in ("vi", "en"):
             for code, sentence in texts.ENDS[lang].items():

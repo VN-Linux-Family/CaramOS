@@ -36,7 +36,8 @@ WORDS = {
         "downloaded": "Đã tải đủ phần mềm của bản mới.",
         "not-downloaded": "Chưa tải đủ, nên máy chưa chạy thử được.",
         "kept": "Máy chưa đổi gì. Phần đã tải được giữ lại cho lần sau.",
-        "tried": "Đã chạy thử trọn việc nâng cấp trên một bản sao của máy: mất {minutes} phút, dùng tạm {written} trên ổ đĩa.",
+        "tried": "Đã chạy thử trọn việc nâng cấp trên một bản sao của máy: mất {minutes} phút, dùng tạm {written} trên ổ đĩa. "
+                 "Nâng thật sẽ lâu hơn, vì máy phải ghi chắc từng file xuống ổ đĩa.",
         "found": "Chạy thử thấy có chỗ chưa ổn:",
         "accounts": "Từng tài khoản:",
         "ready": "Chạy thử ổn. Máy này sẵn sàng lên CaramOS 2. Còn một bước chưa thử được là ghi lại chương trình khởi động "
@@ -79,7 +80,7 @@ WORDS = {
         "not-downloaded": "The download is not complete, so nothing could be tried out yet.",
         "kept": "Nothing has been changed. What was downloaded is kept for the next time.",
         "tried": "The whole upgrade was tried out on a copy of this computer. It took {minutes} min and {written} of disk space "
-                 "for that time.",
+                 "for that time. The real upgrade takes longer, because every file has to be safe on the disk first.",
         "found": "The trial run found this:",
         "accounts": "For each account:",
         "ready": "The trial run went well, and this computer is ready for CaramOS 2. One step could not be tried: writing "

@@ -10,6 +10,9 @@ xfce4-caramos-plugin (2.22.0) noble; urgency=medium
   * Launcher: the menu of a right click also opens on the apps of the last
     column. GTK did not show it where it had no room to its right. A press
     beside it only closes it.
+  * Launcher: a click on a file found by the search opens it while the search
+    still runs. The files were drawn again under the pointer, between the
+    press and the release of the button, and the click was lost.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 08:50:00 +0700
 

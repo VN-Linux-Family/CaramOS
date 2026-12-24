@@ -410,11 +410,12 @@ var Launchpad = class Launchpad {
             // Cinnamon 6.8 talks to Fcitx itself and has no IBus context: the box says when its preedit changes. The
             // word is read a turn later, because the input method notes it after it has drawn it.
             const text = this.search.clutter_text;
+            this._readPreedit = () => text.has_preedit() ? Main.inputMethod._preeditStr || '' : '';
             const read = () => {
                 if (this._preeditId) return;
                 this._preeditId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
                     this._preeditId = 0;
-                    this._setPreedit(text.has_preedit() ? Main.inputMethod._preeditStr || '' : '');
+                    this._setPreedit(this._readPreedit());
                     return GLib.SOURCE_REMOVE;
                 });
             };
@@ -435,6 +436,7 @@ var Launchpad = class Launchpad {
         if (this._imContext) this._imIds.forEach(id => this._imContext.disconnect(id));
         if (this._preeditId) GLib.source_remove(this._preeditId);
         this._preeditId = 0;
+        this._readPreedit = null;
         this._imContext = null;
         this._imIds = [];
         this._preedit = '';
@@ -442,10 +444,23 @@ var Launchpad = class Launchpad {
 
     _setPreedit(text) {
         if (!this.isOpen || text === this._preedit) return;
+        this._notePreedit(text);
+        this._queueSearch();
+    }
+
+    _notePreedit(text) {
         this._preedit = text;
         // The hint would sit under the word being typed.
         this.search.hint_text = text ? '' : tr('Tìm kiếm', 'Search');
-        this._queueSearch();
+    }
+
+    // What was typed last, searched now: a word Lotus has just put in the box must not count as preedit as well.
+    _searchNow() {
+        if (this._searchId) GLib.source_remove(this._searchId);
+        this._searchId = 0;
+        if (!this.isOpen) return;
+        if (this._readPreedit) this._notePreedit(this._readPreedit());
+        this._onSearch();
     }
 
     // One search per main-loop turn: a commit changes the text and clears the preedit in two steps.
@@ -453,7 +468,7 @@ var Launchpad = class Launchpad {
         if (this._searchId) return;
         this._searchId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
             this._searchId = 0;
-            if (this.isOpen) this._onSearch();
+            this._searchNow();
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -509,6 +524,8 @@ var Launchpad = class Launchpad {
 
     _onKey(event) {
         const sym = event.get_key_symbol();
+        // Enter while Lotus holds a word: the word goes into the box first, and Enter comes before its search.
+        if ((sym === Clutter.KEY_Return || sym === Clutter.KEY_KP_Enter) && this._searchId) this._searchNow();
         if (sym === Clutter.KEY_Escape) {
             if (this.search.get_text() || this._preedit) this._clearSearch();
             else if (this.folder) this._openFolder(null);

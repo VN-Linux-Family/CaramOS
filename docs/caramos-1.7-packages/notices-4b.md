@@ -171,7 +171,7 @@ Có người gắn phân vùng EFI vào `/boot`. dpkg không thay được file 
 
 ### `half-installed`: máy còn phần mềm khác cài dở
 
-Thường do mất điện giữa lúc cập nhật hệ thống. Khi đó apt không cài thêm được gì, kể cả bản mới của CaramOS (mã này có từ 1.7.0.1). Lần cập nhật hệ thống chạy ngầm sau đó thường tự sửa. Ba ngày vẫn còn, hoặc người dùng đã tắt cập nhật hệ thống chạy ngầm, thì Trung tâm cập nhật hiện nút **Nhờ giúp đỡ**. Không tiện gửi qua nút đó thì nhờ người dùng chạy `sudo apt --fix-broken install`. Dặn họ đọc kỹ danh sách, thấy apt đòi gỡ phần mềm nào thì trả lời không rồi gửi lại cả đoạn chữ đó.
+Thường do mất điện giữa lúc cập nhật hệ thống. Khi đó apt không cài thêm được gì, kể cả bản mới của CaramOS (mã này có từ 1.7.0.2). Lần cập nhật hệ thống chạy ngầm sau đó thường tự sửa. Ba ngày vẫn còn, hoặc người dùng đã tắt cập nhật hệ thống chạy ngầm, thì Trung tâm cập nhật hiện nút **Nhờ giúp đỡ**. Không tiện gửi qua nút đó thì nhờ người dùng chạy `sudo apt --fix-broken install`. Dặn họ đọc kỹ danh sách, thấy apt đòi gỡ phần mềm nào thì trả lời không rồi gửi lại cả đoạn chữ đó.
 
 > Trên máy bạn còn một phần mềm cài dở, hay gặp khi máy mất điện giữa lúc cập nhật. Bạn cứ cắm sạc, để máy chạy và có mạng chừng một tiếng, thường máy tự sửa rồi cài bản mới sau. Hai ngày nữa vẫn vậy thì bạn nhắn lại để bọn mình xem cùng nhé.
 >

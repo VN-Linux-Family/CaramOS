@@ -304,7 +304,7 @@ class TableTests(unittest.TestCase):
         self.assertEqual(sorted({pattern for pattern in seen if seen.count(pattern) > 1}), [], "rules in two lists")
 
     def test_every_replaced_file_of_both_editions_has_its_diversion_rule(self) -> None:
-        # The old ISO diverts none of them, so a comparison reports each diversion (the lock on mintupgrade, 1.7.0.1).
+        # The old ISO diverts none of them, so a comparison reports each diversion (the lock on mintupgrade).
         rules = set(golden_patterns(GOLDEN_ALLOW, GOLDEN_ALLOW_IN_USE))
         replaced = [line.split()[0] for area in ("caramos-branding", "caramos-settings-common")
                     for path in sorted((PACKAGE_DIR / "debian" / f"{area}.d").glob("*.replace"))

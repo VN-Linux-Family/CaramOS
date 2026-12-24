@@ -395,7 +395,7 @@ class UpdateWindowControllerTests(unittest.TestCase):
                          ui.result_texts(app.PENDING, {"release": "1.1"}, can_ask_for_help=True))
 
     def test_an_update_that_installed_nothing_waits_for_a_click_only_with_the_switch_off(self) -> None:
-        """A stopped release (1.7.0.1, review I1): the page says "not updated yet" only when nothing went in and
+        """A stopped release: the page says "not updated yet" only when nothing went in and
         automatic updates are off; with them on, or after steps of the runner, it keeps the words of the wait."""
 
         whole = {"status": "pending", "planned_migrations": [], "completed_migrations": [],

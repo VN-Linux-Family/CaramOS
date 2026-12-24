@@ -26,7 +26,7 @@ What belongs to the release, and when it may go in:
   the next check on a metered connection, on a low battery and with too little room on a disk (auto_update.conditions).
   Only this step does: the repair of what a power cut left (unfinished.py) and the self-update come before it.
 - With automatic updates off, the packages of caramos-desktop, which are the CaramOS version that the person sees, wait
-  until somebody clicks Update (cli.desktop_waits, from 1.7.0.1). The others go in as before, unless one would bring a
+  until somebody clicks Update (cli.desktop_waits). The others go in as before, unless one would bring a
   waiting package along.
 - Then the rollout gate is asked about the release of the installed caramos-ota
   (rollout.py). On "wait", or when the gate itself is broken, nothing is installed; the next check asks again.

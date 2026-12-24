@@ -2,7 +2,7 @@
 
 Tài liệu này dành cho người phát hành lần đầu. Mỗi bước có lệnh cần chạy và những điều bạn vẫn phải tự xem. Những gì lệnh tự kiểm thì nó in ra khi từ chối, nên không ghi lại ở đây. Ba lệnh lớn (`upload-test`, `tag-release`, `upload-release`) được giải thích trong [tools/release/README.md](../tools/release/README.md). Mọi lệnh chạy ở thư mục gốc của repo.
 
-Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` không có ISO và có tag `ota-x.y.z.n`; bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.n, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint).
+Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` không có ISO và có tag `ota-x.y.z.n`; bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.2, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint).
 
 ## Các bước (1.7.x)
 
@@ -54,7 +54,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    - `apt-cache policy caramos-desktop caramos-ota` ra đúng `~test<n>` của lần này, lấy từ `caram-os-test`, và `dpkg --audit`, `systemctl --failed` không báo gì;
    - chính thay đổi ở bước 1 đã có trên máy.
 
-7. **Gắn tag, rồi đưa bảng adoption vào `main`.** Bản sửa nóng cần ISO (như 1.7.0.1 sau một bản lỗi) thì thêm `ISO=1`. Lệnh hỏi bạn gõ lại số rồi mới gắn tag và push.
+7. **Gắn tag, rồi đưa bảng adoption vào `main`.** Bản sửa nóng cần ISO (như bản sửa ra sau một bản lỗi) thì thêm `ISO=1`. Lệnh hỏi bạn gõ lại số rồi mới gắn tag và push.
 
    ```bash
    git fetch origin && git switch --detach origin/main

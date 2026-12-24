@@ -83,7 +83,7 @@ At the next start (boot_run)
 A computer that runs on packages
     A version without a migration comes in as packages only. With automatic updates on, the daily check itself installs
     them (own_apps) and tells the users as below (tell_after_check). With automatic updates off they wait, the Update
-    Center offers the version, and its Update installs them (cli.desktop_waits). Both from 1.7.0.1.
+    Center offers the version, and its Update installs them (cli.desktop_waits).
 
 Telling the users
     The result goes to RESULT_FILE, which everyone can read. Each user's caramos-ota-auto-update-notify.path (a
@@ -1284,7 +1284,7 @@ def record_turn(turn: str = "") -> None:
     turn: on a computer that runs on packages, what a click on Update meets at the rollout gate for the packages of
     caramos-desktop (own_apps.turn_of), as the caller found it: a stopped release or a gate without an answer is
     recorded the same way, so that the login does not open the Update Center at every login on an Update that would
-    install nothing; once the gate says go, nothing is recorded and the login offers it (1.7.0.1).
+    install nothing; once the gate says go, nothing is recorded and the login offers it.
 
     Called by all that writes last_check: the automatic update after the daily check, `caramos-ota --check` itself,
     which the Update Center runs when somebody opens it, and an update by hand of which a part waits. Each writes a

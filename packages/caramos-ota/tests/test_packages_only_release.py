@@ -1,4 +1,4 @@
-"""A version of CaramOS without a migration, on a computer that runs on packages (from 1.7.0.1): the daily check itself
+"""A version of CaramOS without a migration, on a computer that runs on packages: the daily check itself
 installs it. With automatic updates on, the users are told as after every automatic update; with them off, the packages
 of caramos-desktop wait until somebody clicks Update. The real caramos_ota.cli, own_apps, state and result here; apt,
 the gate and the files under /etc are made up."""
@@ -142,7 +142,7 @@ class OnPackagesTests(unittest.TestCase):
 
 
 class PackagesOnlyTests(unittest.TestCase):
-    """`caramos-ota --check` and `--upgrade` on a computer from the 1.7.0 ISO whose caramos-ota is 1.7.0.1 already."""
+    """`caramos-ota --check` and `--upgrade` on a computer from the 1.7.0 ISO whose caramos-ota is the new one already."""
 
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp())

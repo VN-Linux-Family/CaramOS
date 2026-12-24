@@ -7,7 +7,7 @@ For the author of the landing, `VN-Linux-Family/caramos-landing` (caramos.vietna
 | Part | What | Needed |
 |---|---|---|
 | 1 | `GET /api/rollout`, the percentages on `/quan-tri`, seven new codes, the statistics page, one text | **live before 1.7.0.** 1.7.0 is not released without it |
-| 2 | `POST /api/rollout` for the upload command | live before the first handover release (1.7.0.n, which moves computers in use to packages). Not for 1.7.0 |
+| 2 | `POST /api/rollout` for the upload command | live before the first handover release (1.7.0.2, which moves computers in use to packages). Not for 1.7.0 |
 | 3 | How it is accepted, and what the landing does on the release day | with part 1; the release day later |
 
 **Going live needs the owner's OK, in the landing's repository.** A preview does not.
@@ -60,7 +60,7 @@ The table is a new migration (`percent INTEGER`, with a `CHECK` for 0 to 100). A
 
 The fields are the ones of today (`id`, `version`, `edition`, `setting`, `role`, `org`, `wait`); `stats.py` is caramos-ota's side of it.
 
-From 1.7.0.1 there are two more, `half-installed` and `up-byhand`. Proposed words: "Máy còn phần mềm khác cài dở" and "Máy tự lên Mint 27 bằng công cụ của Mint". Until the site knows them, they are stored as `other`.
+From 1.7.0.2 there are two more, `half-installed` and `up-byhand`. Proposed words: "Máy còn phần mềm khác cài dở" and "Máy tự lên Mint 27 bằng công cụ của Mint". Until the site knows them, they are stored as `other`.
 
 In the landing: the seven go into `WAITS` in `server/active.js`. The column `wait` takes them as it is (migration 0007), so no migration is needed. The comment at the top of that file says what the id is made of; from 1.7.0 that is `/etc/machine-id`, the permanent address of a network card, the UTC day and the fixed word.
 

@@ -279,8 +279,9 @@ class HandoverTestCase(unittest.TestCase):
 
 class ReleaseTests(HandoverTestCase):
     def test_no_handover_before_its_release(self) -> None:
-        # The migration reaches every computer at once with the release that carries it: Task 14 adds it after 1.7.0.
-        if not version_le(PRODUCT_VERSION, "1.7.0"):
+        # The migration reaches every computer at once with the release that carries it. That is 1.7.0.2 (design,
+        # H_handover): 1.7.0.1, the first patch after 1.7.0, hands nobody over. Task 14 adds the migration.
+        if version_le("1.7.0.2", PRODUCT_VERSION):
             self.skipTest(f"PRODUCT_VERSION is {PRODUCT_VERSION}: Task 14 replaces this test")
         steps = [item.migration_id for item in discover_migrations() if item.migration_id.endswith(handover.STEP)]
         self.assertEqual([], steps)

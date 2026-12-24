@@ -26,8 +26,8 @@ What is sent
       on 2026-12-04) can then be told apart by the reason, which the counts could not show. From 1.7.0 also "rollout",
       "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled" and "held": a step of the update waits,
       or caramos-ota itself does (its turn in the rollout has not come, or somebody holds it). "half-installed" (from
-      1.7.0.1): another package is, and apt installs nothing until it is repaired. "up-byhand" (from
-      1.7.0.1) is sent whether a newer version waits or not: Linux Mint's own tool has moved this computer to Mint 27,
+      1.7.0.2): another package is, and apt installs nothing until it is repaired. "up-byhand" (from
+      1.7.0.2) is sent whether a newer version waits or not: Linux Mint's own tool has moved this computer to Mint 27,
       and CaramOS does not update there (release.moved_by_mint).
     Nothing else: no host name, user, network address or hardware. The site answers 204 (or 200).
 

@@ -104,7 +104,7 @@ class UpdatePageTextTests(unittest.TestCase):
                          ui.no_update_text({"current_version": "Unknown"}))
 
     def test_the_check_page_says_how_long_it_takes_in_both_languages(self) -> None:
-        """A few seconds, and about a minute when the Update Center itself updates first (1.7.0.1)."""
+        """A few seconds, and about a minute when the Update Center itself updates first."""
 
         from unittest import mock
 
@@ -127,7 +127,7 @@ class UpdatePageTextTests(unittest.TestCase):
         self.assertIn("mất khoảng một phút", vietnamese.get(lines[1], ""))
 
     def test_an_update_stopped_at_the_gate_says_nothing_went_in_in_both_languages(self) -> None:
-        """Automatic updates off, nothing of the update went in (1.7.0.1, review I1): "not updated yet", no "part of",
+        """Automatic updates off, nothing of the update went in: "not updated yet", no "part of",
         no promise that the computer updates by itself, and the window passes it on only then."""
 
         from caramos_ota import auto_update as system

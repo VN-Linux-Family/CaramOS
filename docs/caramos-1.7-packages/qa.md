@@ -1,6 +1,6 @@
 # CaramOS thành gói .deb: tiêu chí nghiệm thu và bộ test QA
 
-Ngày 19/12/2026, cập nhật 20/12 sau vòng soát 4, lần soát lại sau đó (phần G của bài vòng 4) và các quyết định của anh ngày 20/12: 1.7.0 chỉ làm cho noble; 1.7.0 gộp nhánh, còn bàn giao máy 1.x ra ở bản 1.7.0.n; mọi bản dựng lên PPA thử trước, rồi đổi cùng ngày: tới 1.7.0 bản thử `caramos-desktop` lên PPA chính (2.7). Cập nhật tiếp ngày 21/12, sau rà soát vòng 5 và các quyết định của anh ngày 21/12. Cập nhật ngày 22/12, theo kế hoạch bộ máy của giai đoạn 4a (`plan-phase-4a-engine.md`): các chỗ sửa ghi 22/12/2026. Các test của Mint 27 đã chuyển sang nhánh `caramos-2.0` (cuối mục 6). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế: GĐ4a là phát hành 1.7.0, GĐ4b là bàn giao 1.7.0.n.
+Ngày 19/12/2026, cập nhật 20/12 sau vòng soát 4, lần soát lại sau đó (phần G của bài vòng 4) và các quyết định của anh ngày 20/12: 1.7.0 chỉ làm cho noble; 1.7.0 gộp nhánh, còn bàn giao máy 1.x ra ở bản 1.7.0.n (chốt 24/12: 1.7.0.2, vì 1.7.0.1 là bản vá đầu tiên); mọi bản dựng lên PPA thử trước, rồi đổi cùng ngày: tới 1.7.0 bản thử `caramos-desktop` lên PPA chính (2.7). Cập nhật tiếp ngày 21/12, sau rà soát vòng 5 và các quyết định của anh ngày 21/12. Cập nhật ngày 22/12, theo kế hoạch bộ máy của giai đoạn 4a (`plan-phase-4a-engine.md`): các chỗ sửa ghi 22/12/2026. Các test của Mint 27 đã chuyển sang nhánh `caramos-2.0` (cuối mục 6). Đi kèm bản thiết kế `design.md` (bản tiếng Việt: `design.vi.md`), cùng thư mục. Các mã M1–M5, A1–A14, các mục 4.x và "giai đoạn" (GĐ) đều theo bản thiết kế: GĐ4a là phát hành 1.7.0, GĐ4b là bàn giao 1.7.0.n.
 
 Tài liệu này gồm:
 1. quy ước;
@@ -499,7 +499,7 @@ Mỗi điều kiện chỉ đạt khi mọi tiêu chí bên dưới đều đún
 - **TC-ID-03** (P0 · VM · GĐ2) caramos-ota không ghi xuyên qua symlink (máy đã có chuyển hướng; máy 1.x chưa bàn giao được kiểm ở OTA-11).
   - Bước: chạy một lần ghi phiên bản.
   - Mong đợi: các file trong `/etc/caramos/identity/` được thay bằng cách ghi file tạm rồi đổi tên (kiểm inode đổi). Symlink giữ nguyên.
-- **TC-ID-04** (P0 · VM · GĐ2) mintupgrade bị khóa (sửa 24/12/2026, từ 1.7.0.1: công cụ này nâng máy lên Mint 27 và gỡ mất Lotus, `caramos-desktop-<bản>` cùng `caramos-ky-so`).
+- **TC-ID-04** (P0 · VM · GĐ2) mintupgrade bị khóa (sửa 24/12/2026, từ 1.7.0.2: công cụ này nâng máy lên Mint 27 và gỡ mất Lotus, `caramos-desktop-<bản>` cùng `caramos-ky-so`).
   - Bước: `sudo apt install mintupgrade`. Rồi cài tay file `.deb` của nó, chạy `sudo mintupgrade` khi máy để tiếng Việt, và lần nữa khi để tiếng Anh.
   - Mong đợi: apt báo không có bản nào để cài. Lệnh hiện lời nhắn đúng ngôn ngữ, nhắc tới Trung tâm cập nhật, và không đổi gì trên máy. Kiểm tự động: `packages/caramos-desktop/tests/test_mintupgrade.py`.
 - **TC-ID-04b** (P1 · tự động · GĐ4b) Máy đã lỡ lên Mint 27 bằng mintupgrade.

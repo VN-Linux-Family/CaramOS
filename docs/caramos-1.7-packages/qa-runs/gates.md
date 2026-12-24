@@ -13,6 +13,7 @@
 - **Trượt:** lần chạy gần nhất bị lỗi, và chưa ai thấy bản sửa chạy đúng.
 - **Chưa chạy:** không có biên bản nào, hoặc đã thử mà chưa có kết quả dùng được.
 - **Chạy lại:** kết quả có trước một lần đổi code liên quan, hoặc mới chạy trên bản thử, nên phải làm lại trên bản cuối.
+- **Số của bản bàn giao:** từ 24/12/2026 là 1.7.0.2, còn 1.7.0.1 là bản vá đầu tiên sau 1.7.0. Biên bản có trước đó gọi bản bàn giao, và các bản thử dựng từ nhánh của nó, là 1.7.0.1.
 
 Bằng chứng còn nằm ngoài repo:
 
@@ -49,10 +50,10 @@ Thời gian là ước chừng công của một người trên một máy, khô
 | Case | Cách rẻ nhất | Mất | Cần bản cuối? |
 |---|---|---|---|
 | ISO-05 | Nút "Thoát" ở trang bàn phím của trình cài đặt, lỗi có từ 1.5.2: đã có bản sửa, chờ xem trên máy | 2 giờ | Có |
-| REG-02 | Báo cho người dùng khi bản mới chỉ gồm gói: sửa ở 1.7.0.1 | – | – |
+| REG-02 | Báo cho người dùng khi bản mới chỉ gồm gói: sửa ở 1.7.0.2 | – | – |
 | REL-01 | Bấm giờ lần tải lên PPA thử tới | Làm cùng lần tải | Có |
 
-Ngoài ra, một case ghi "đạt, chạy lại": ID-04, vì từ 1.7.0.1 `mintupgrade` bị khóa (24/12). Kết quả "đạt" là của 1.7.0; lần chạy lại thuộc bản bàn giao, không thuộc cổng của 1.7.0.
+Ngoài ra, một case ghi "đạt, chạy lại": ID-04, vì từ 1.7.0.2 `mintupgrade` bị khóa (24/12). Kết quả "đạt" là của 1.7.0; lần chạy lại thuộc bản bàn giao, không thuộc cổng của 1.7.0.
 
 ### GĐ3
 
@@ -214,7 +215,7 @@ Các biên bản khác nhau:
 | ID-01 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
 | ID-02 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | máy có 6 chuyển hướng, thêm file GRUB của ID-06 |
 | ID-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
-| ID-04 | P0 | đạt, chạy lại | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | lần chạy đó xem Mint Upgrade vẫn chạy. Từ 1.7.0.1 apt không cài được `mintupgrade`, máy đã có thì lệnh chỉ hiện lời nhắn (TC-ID-04 mới), nên phải chạy lại |
+| ID-04 | P0 | đạt, chạy lại | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | lần chạy đó xem Mint Upgrade vẫn chạy. Từ 1.7.0.2 apt không cài được `mintupgrade`, máy đã có thì lệnh chỉ hiện lời nhắn (TC-ID-04 mới), nên phải chạy lại |
 | ID-06 | P0 | đạt | [phase-2.md](phase-2.md), "Cài cạnh Ubuntu, và Xfce cạnh Cinnamon" | `~test13` (`3a4588e81`) | – |
 | ID-07 | P1 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
 | ID-08 | P0 | đạt một phần | [phase-2.md](phase-2.md), "So bản gốc mỗi ngày" | chạy tay 23/12 | `original-copies.yml` chưa có trên `main`, nên chưa từng chạy hằng ngày; cần một PR nhỏ |
@@ -243,7 +244,7 @@ Các biên bản khác nhau:
 | REL-01 | P0 | đạt một phần | mục "Đếm bước phát hành" ở trên; [phase-4a-release.md](phase-4a-release.md); [phase-2.md](phase-2.md), "Tập một bản sửa nóng theo danh sách 1.7.x" | `3a4588e8` | danh sách đã ngắn hơn; còn bấm giờ lần tải lên PPA thử (dưới 30 phút công người) |
 | REL-05 | P0 | đạt | `packages/caramos-ota/tests/`: `test_release_history.py` và các test cùng tên | `3a4588e8` | – |
 | REG-01 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | một lần đăng nhập trên máy Xfce không có bộ gõ, lúc ổ đĩa máy chủ quá tải; chưa rõ vì sao (S3), khoảng 25 lần khác đều có |
-| REG-02 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1; chạy lại 24/12: máy cài từ ISO lên 1.7.0.1 có báo, chính 1.7.0.1 báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
+| REG-02 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.2; chạy lại 24/12 với bản thử của nhánh bàn giao, lúc đó còn mang số 1.7.0.1: máy cài từ ISO có báo, chính bản đó báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
 | REG-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | trang Wi-Fi và Bluetooth cần máy có thiết bị, tính ở GĐ4a |
 | REG-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | REG-05 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
@@ -350,7 +351,7 @@ Các biên bản khác nhau:
 | REL-02 | P0 | đạt một phần | nhật ký tải lên PPA thử, 20:58 tới 21:08; `test_half_release.py` | `c861c4db` | mới thấy lệnh từ chối; chưa có cả chuỗi lên xong |
 | REL-04 | P0 | đạt một phần | nhật ký tải lên PPA thử, 21:14 tới 22:14 | `c861c4db` | N=12 dừng giữa chừng; còn cả chuỗi N=13, cắt ngang rồi chạy lại, ISO cùng số, dừng khẩn |
 | REG-01 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1 |
-| REG-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1; chạy lại 24/12: máy cài từ ISO lên 1.7.0.1 có báo, chính 1.7.0.1 báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
+| REG-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1; chạy lại 24/12 với bản thử của nhánh bàn giao, lúc đó còn mang số 1.7.0.1: máy cài từ ISO có báo, chính bản đó báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
 | REG-03 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | Xfce: trang Wi-Fi và Bluetooth trên máy có thiết bị; máy 1.x đã lên 1.7.0 và máy thật |
 | REG-04 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
 | REG-05 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
@@ -407,7 +408,7 @@ Các biên bản khác nhau:
 | HO-20 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | máy từ 1.5.2, cả hai bản; máy 1.6.0 đã bàn giao so với máy cài từ ISO |
 | HO-21 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | máy từ 1.0.12, 1.3.3, 1.4.0, 1.5.2 |
 | HO-22 | P1 | đạt, chạy lại | [phase-4b-p1.md](phase-4b-p1.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test17` | – |
-| HO-23 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | mới xem trên Cinnamon, và khi đó `mintupgrade` còn chạy; từ 1.7.0.1 nó chỉ hiện lời nhắn, lần chạy cuối phải thấy đúng như vậy. Trên Xfce, "Nguồn Phần mềm" từng không mở được từ menu (F2 của [phase-3-rest.md](phase-3-rest.md)), đã sửa, nên mở lại ở lần chạy cuối |
+| HO-23 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | mới xem trên Cinnamon, và khi đó `mintupgrade` còn chạy; từ 1.7.0.2 nó chỉ hiện lời nhắn, lần chạy cuối phải thấy đúng như vậy. Trên Xfce, "Nguồn Phần mềm" từng không mở được từ menu (F2 của [phase-3-rest.md](phase-3-rest.md)), đã sửa, nên mở lại ở lần chạy cuối |
 | HO-24 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b-rest.md](phase-4b-rest.md), mục e | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-25 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-26 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |

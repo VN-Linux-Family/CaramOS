@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Which Ubuntu series this source is built for, and which of its files that build takes.
 
-The changelog says the series: the distribution of its newest entry, `noble` or `resolute`. debian/rules and the tools
-ask nothing else, so a build gives the same package on every machine. (The tests read the committed source, and install
+The changelog says the series: the distribution of its newest entry, `noble` or `resolute`. An entry that is UNRELEASED
+says none; the one before it counts then. debian/rules and the tools ask nothing else, so a build gives the same package
+on every machine. (The tests read the committed source, and install
 packages that were built from a stamped copy of it: `make test` names the copy's series in $CARAMOS_SERIES.)
 
   python3 -I tools/series.py here      the series to test on this machine: its own, or the changelog's when CaramOS
@@ -29,7 +30,8 @@ VARIABLE = "CARAMOS_SERIES"  # for the tests only
 # Folders debian/*.d/ that belong to no binary package.
 OTHER_FOLDERS = ("build.d", "copyright.d")
 # The first line of a changelog: <package> (<version>) <distribution>; <key>=<value>
-HEADER_RE = re.compile(r"\S+ \([^()\s]+\) (?P<distribution>[a-z0-9-]+); ")
+HEADER_RE = re.compile(r"^\S+ \([^()\s]+\) (?P<distribution>[A-Za-z0-9-]+); ", re.MULTILINE)
+UNRELEASED = "UNRELEASED"  # what `dch -i` writes until the release
 
 
 class SeriesError(ValueError):
@@ -37,14 +39,16 @@ class SeriesError(ValueError):
 
 
 def of_changelog(package_dir: Path) -> str:
-    """The distribution of the newest entry of debian/changelog, or what the tests say."""
+    """The distribution of the newest entry of debian/changelog that has one, or what the tests say."""
     if os.environ.get(VARIABLE):
         return os.environ[VARIABLE]
     path = package_dir / "debian/changelog"
-    match = HEADER_RE.match(path.read_text(encoding="utf-8")) if path.is_file() else None
-    if match is None:
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    names = [match["distribution"] for match in HEADER_RE.finditer(text)] if HEADER_RE.match(text) else []
+    name = next((name for name in names if name != UNRELEASED), None)
+    if name is None:
         raise SeriesError("debian/changelog:1: write <package> (<version>) <Ubuntu series>; urgency=medium")
-    return match["distribution"]
+    return name
 
 
 def known(package_dir: Path) -> list[str]:

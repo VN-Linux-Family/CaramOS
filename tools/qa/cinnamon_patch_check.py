@@ -22,6 +22,11 @@ the same packages (patch_callers.py).
 The dist names the Ubuntu series whose patches are checked (caramos_ota/series.py): those of patches/ with those of
 series/<codename>/patches/. caramos-ota's changes are only compared for the series that has 1.x machines.
 
+In the middle of an upgrade the new Mint's files meet our packages of the series before, and stay with them when the
+upgrade is cut there or was made without our update source. So the packages of every older series are checked on the same
+files as well: a patch of theirs that fits must do its work there. One that does not fit leaves Mint's file in use, and
+is no problem.
+
     PYTHONPATH=packages/caramos-ota/usr/lib/python3/dist-packages \\
         python3 tools/qa/cinnamon_patch_check.py [--mirror http://packages.linuxmint.com] [--dist zena]
 
@@ -36,6 +41,7 @@ mintreport <v>; 8 equal caramos-ota's changes" and exits 0. Otherwise it prints 
     <name>: caramos-ota's change does not apply: <path>     1.x machines would lose the change
     <name>: the patch and caramos-ota's change differ: <path>
     <name>: <path>: <what the callers.tsv says> is wanted, not <what is there>
+    with <series>'s packages: <the same line>               for a computer in the middle of the upgrade
 
 It exits 2, with one "error: ..." line, when the packages cannot be fetched or are not the signed ones: a failed or
 broken download (each download is tried twice), a bad or missing signature, or one by a revoked or expired key
@@ -411,6 +417,15 @@ def compare(roots: dict[str, Path], versions: dict[str, str], patches: list[Patc
     return Result(lines, files, applied, compared, equal)
 
 
+def halfway(roots: dict[str, Path], versions: dict[str, str], patches: list[Patch],
+            callers: list[patch_callers.Caller]) -> list[str]:
+    """The problems of the patches of an older series on these files: those that go in and do not do their work. One that
+    does not go in leaves the owner's file (lib/patches.sh)."""
+
+    left_out = {f"{patch.name}: {patch.path}" for patch in patches}
+    return [line for line in compare(roots, versions, patches, callers, functions=False).lines if line not in left_out]
+
+
 def _require_functions(patches: list[Patch]) -> None:
     """Refuse patches that leave a file of FUNCTIONS without a patch: its caramos-ota change would go unchecked."""
 
@@ -495,6 +510,7 @@ def main(
     # A broken, missing or empty patch folder is a bug of the checkout: a traceback naming it, exit 2, no download.
     patches = patches_to_check(PATCHES, series.ubuntu)
     callers = callers_to_check(PATCHES, patches)
+    older = {row.ubuntu: load_patches(PATCHES, row.ubuntu) for row in series_table.ALL[:series_table.ALL.index(series)]}
     with tempfile.TemporaryDirectory(prefix="cinnamon-patch-check-") as temp:
         try:
             signer, packages_files = _packages_files(mirror, args.dist, fetch, keyring, verify)
@@ -507,8 +523,10 @@ def main(
         except (*BROKEN_DOWNLOAD, ReleaseError, LookupError, ValueError, subprocess.CalledProcessError) as exc:
             print(f"error: {str(exc) or type(exc).__name__}", file=sys.stderr)
             return 2
-        result = compare(roots, {package: stanza["Version"] for package, stanza in stanzas.items()}, patches, callers,
-                         functions=series.migrations)
+        found = {package: stanza["Version"] for package, stanza in stanzas.items()}
+        result = compare(roots, found, patches, callers, functions=series.migrations)
+        for name, theirs in older.items():
+            result.lines.extend(f"with {name}'s packages: {line}" for line in halfway(roots, found, theirs, callers))
     if result.files == 0:  # a check of nothing would pass every day
         raise RuntimeError(f"no patch of {', '.join(PACKAGES)} in {PATCHES}")
 

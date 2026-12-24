@@ -1,6 +1,4 @@
-Files: series/resolute/patches/running-dot/*
-       series/resolute/patches/taskbar-room/*
-       series/resolute/patches/hidden-password-fcitx/*
+Files: series/resolute/patches/hidden-password-fcitx/*
 Copyright: 1989-1991 Free Software Foundation, Inc.
            1997-2000 The Free Software Foundation
            1999-2001 Eazel, Inc.
@@ -16,8 +14,8 @@ Copyright: 1989-1991 Free Software Foundation, Inc.
            2013-2014 Jonas Kümmerlin
            2026 Vietnam Linux Family (the added lines)
 License: GPL-2+ and GPL-3+
-Comment: CaramOS's changes to files of Linux Mint 27's package cinnamon-common. The lines of the files themselves are
- Cinnamon's, GPL-2+; the lines that a patch adds are CaramOS's, GPL-3+.
+Comment: CaramOS's change to a file of Linux Mint 27's package cinnamon-common. The lines of the file itself are
+ Cinnamon's, GPL-2+; the lines that the patch adds are CaramOS's, GPL-3+.
  https://github.com/linuxmint/cinnamon
 
 Files: series/resolute/patches/mintreport-name/*

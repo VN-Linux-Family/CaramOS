@@ -251,7 +251,7 @@ package `packages/<name>/series/resolute/recipe.mk`. The workflows run both one 
 # cinnamon-patch-check: CaramOS's Cinnamon changes against Mint's newest Cinnamon
 
 `cinnamon_patch_check.py` downloads the newest `cinnamon-common`, `nemo-data` and `mintreport` of a Mint dist, unpacks
-them and checks three things on their files, so that a change that no longer fits shows up, as an issue from the daily
+them and checks four things on their files, so that a change that no longer fits shows up, as an issue from the daily
 run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
 
 - **The patch files** of `packages/caramos-desktop/patches/<name>/<series>/<file name>.patch`, which the packages
@@ -268,7 +268,11 @@ run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
   that applies proves only that its lines are there. Cinnamon 6.8 kept `inputMethod.js` and gave Fcitx another class, so
   the patch of the hidden password applied and did nothing. A row names a file, an expression and everything that the
   expression finds there, in the files with the patches in: a second input method in `main.js` is a line of the report.
-  A new patch needs a row when its code can become idle without the patch failing.
+  A new patch needs a row when its code can become idle without the patch failing. A row can also say which variable of
+  Cinnamon's the added lines ask for: `taskbar-room` needs `vertical` on 6.6 and `isVertical` on 6.8.
+- **The packages of the series before**, for `adrien`. In the middle of an upgrade Mint 27's files meet our packages of
+  noble, and stay with them after a cut or an upgrade without our update source. A patch of theirs that goes in has to do
+  its work by the same `callers.tsv`; one that does not go in leaves Mint's file, which is no problem.
 - **caramos-ota's functions** (`FUNCTIONS`), for `zena` only, as no 1.x runs on Mint 27: for the eight files that `cinnamon_patches.restore()` still changes on
   1.x machines after a Cinnamon update: each must still apply to Mint's new file, and give the same bytes as the
   patch. The two `mintreport` files have no function: the one-time migrations `v1_0_2` (the name) and `v1_0_4` (the
@@ -306,6 +310,7 @@ Exit 0 when all of that holds. Exit 1 with one line per problem, and a count at 
 | --- | --- | --- |
 | `<name>: <path>` | the patch does not apply to Mint's new file; every file of the group is named. Machines on the packages use Mint's files, without the change | a patch for the new series, see below |
 | `<name>: <path>: <A> is wanted, not <B>` | the patch applies, and what calls its code is not what it was | look whether the change still does its work on that version; then a patch for the new series, or a new row in `callers.tsv` |
+| `with noble's packages: <the line above>` | the same on a computer whose packages of ours are still those of 1.x | a patch for the new series in `patches/`, not in `series/` |
 | `<name>: caramos-ota's change does not apply: <path>` | 1.x machines lose the change at their next Cinnamon update | fix the migration's function in caramos-ota |
 | `<name>: the patch and caramos-ota's change differ: <path>` | both apply, but a machine on the packages and a 1.x machine end up with different files | make the two the same again |
 
@@ -321,8 +326,7 @@ run exits 2 naming the new key id until the new key is committed, by the chain i
 
 **A patch for a new Cinnamon series.** When Mint's `cinnamon-common` moves to a new major.minor (say 6.8) and a patch
 no longer applies, add `patches/<name>/6.8/<file name>.patch` next to the `6.6` one, made as Task 1 of
-`docs/caramos-1.7-packages/plan-phase-2d.md` made it (in `series/resolute/patches/` when only Mint 27 has that
-Cinnamon): `diff -u` with the labels `a/<path>` and `b/<path>` from Mint's
+`docs/caramos-1.7-packages/plan-phase-2d.md` made it, and its row in `series/resolute/replaces.tsv`: `diff -u` with the labels `a/<path>` and `b/<path>` from Mint's
 new file to the changed one (`-U0` where the patch replaces single lines among translations). Keep the old series:
 machines that still have 6.6 use it, and a machine with 6.8 tries 6.8 first, then 6.6. Until phase 4b, change
 caramos-ota's function in the same PR so that both give the same file; the tests in `tests/test_cinnamon_patch_check.py`

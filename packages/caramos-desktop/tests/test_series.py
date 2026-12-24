@@ -27,6 +27,60 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def number(folder: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in folder.split("."))
+
+
+def stand_ins(package_dir: Path) -> dict[str, str]:
+    """Every patch in a folder of a newer version -> the one of the next older version, which does the same there."""
+    found = {}
+    for file in package_dir.glob("patches/*/*/*.patch"):
+        if ".1x-" in file.name:
+            continue
+        older = [path for path in file.parents[1].glob(f"*/{file.name}") if number(path.parent.name) < number(file.parent.name)]
+        if older:
+            found[file.relative_to(package_dir).as_posix()] = max(
+                older, key=lambda path: number(path.parent.name)).relative_to(package_dir).as_posix()
+    return found
+
+
+def forgotten(package_dir: Path) -> list[str]:
+    """A line for every file that stands for another one and has no row in a replaces.tsv, or whose other one has changed
+    since they were compared, and for every row about nothing. The three kinds: series/README.md."""
+    lines, rows, wanted = [], {}, dict(stand_ins(package_dir))
+    named = set()  # what a row names itself, because its path does not say it
+    for name in series.known(package_dir):
+        own = package_dir / "series" / name
+        for path in own.rglob("*"):
+            relative = path.relative_to(own).as_posix()
+            if path.is_dir() or relative == ROWS_ADDED:
+                continue
+            if os.path.lexists(package_dir / relative):
+                wanted[f"series/{name}/{relative}"] = relative
+            elif relative.startswith("patches/"):
+                named.add(f"series/{name}/{relative}")
+        table = own / "replaces.tsv"
+        for line in table.read_text(encoding="utf-8").splitlines() if table.is_file() else []:
+            if line.startswith("#"):
+                continue
+            file, *other, checksum = line.split("\t")
+            inside = os.path.lexists(own / file)
+            rows[f"series/{name}/{file}" if inside else file] = (other[0] if other else file, checksum)
+    for file in sorted({*wanted, *named} - set(rows)):
+        lines.append(f"{file}: no row in a replaces.tsv says which file it was compared with")
+    for file, (other, checksum) in sorted(rows.items()):
+        if file not in wanted and file not in named:
+            lines.append(f"{file}: a row about a file that stands for no other one")
+        elif other != wanted.get(file, other):
+            lines.append(f"{file}: stands for {wanted[file]}, not for {other}")
+        elif not (package_dir / other).is_file():
+            lines.append(f"{file}: there is no {other}")
+        elif sha256(package_dir / other) != checksum:
+            lines.append(f"{other} has changed since {file} was compared with it: does the change belong there too? "
+                         "Then write the new checksum")
+    return lines
+
+
 class SourceTests(unittest.TestCase):
     """The files of series/ in this source."""
 
@@ -47,26 +101,8 @@ class SourceTests(unittest.TestCase):
                 with self.subTest(file=f"{name}/{relative}"):
                     self.assertTrue(relative.startswith(LAYERED), f"no tool reads it; the folders: {LAYERED}")
 
-    def test_what_it_replaces_is_what_it_was_compared_with(self) -> None:
-        for name in series.known(PACKAGE_DIR):
-            own = PACKAGE_DIR / "series" / name
-            replaced = {
-                path.relative_to(own).as_posix()
-                for path in own.rglob("*")
-                if not path.is_dir() and os.path.lexists(PACKAGE_DIR / path.relative_to(own))
-            } - {ROWS_ADDED}
-            table = own / "replaces.tsv"
-            lines = table.read_text(encoding="utf-8").splitlines() if table.is_file() else []
-            rows = dict(line.split("\t") for line in lines if not line.startswith("#"))
-            self.assertEqual(set(rows), replaced, f"series/{name}/replaces.tsv: one row for each file that takes "
-                                                  "another one's place")
-            for relative, known in rows.items():
-                with self.subTest(file=relative):
-                    self.assertEqual(
-                        sha256(PACKAGE_DIR / relative), known,
-                        f"{relative} has changed since series/{name}/{relative} was compared with it: does the change "
-                        "belong there too? Then write the new checksum",
-                    )
+    def test_every_file_was_compared_with_the_one_it_stands_for(self) -> None:
+        self.assertEqual(forgotten(PACKAGE_DIR), [])
 
 
 class ToolTests(unittest.TestCase):
@@ -83,10 +119,13 @@ class ToolTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(file, encoding="utf-8")
 
-    def changelog(self, distribution: str) -> None:
+    def changelog(self, *distributions: str) -> None:
+        """The newest entry first."""
         path = self.folder / "debian/changelog"
         path.parent.mkdir(exist_ok=True)
-        path.write_text(f"p (1.0-0caramos1) {distribution}; urgency=medium\n\n  * x\n", encoding="utf-8")
+        path.write_text("\n".join(
+            f"p (1.{number}-0caramos1) {name}; urgency=medium\n\n  * x\n\n -- A <a@example.org>  Thu, 01 Jan 2026 00:00:00 +0000\n"
+            for number, name in reversed(list(enumerate(reversed(distributions))))), encoding="utf-8")
 
     def texts(self) -> dict[str, str]:
         return {name: path.read_text() for name, path in series.tree(self.folder, "payload/p").items() if path.is_file()}
@@ -105,6 +144,53 @@ class ToolTests(unittest.TestCase):
             self.changelog(distribution)
             with self.subTest(distribution=distribution), self.assertRaises(series.SeriesError):
                 series.tree(self.folder, "payload/p")
+
+    def test_an_unreleased_entry_is_for_the_series_of_the_one_before(self) -> None:
+        """`dch -i` writes such an entry, and the tools of a release leave it out: `make build` works all the same."""
+        for before, expected in (("new", True), ("noble", False)):
+            self.changelog("UNRELEASED", before)
+            with self.subTest(before=before):
+                self.assertEqual("etc/only-new" in self.texts(), expected)
+        self.changelog("UNRELEASED", "plucky", "new")  # not further back than the newest one that says something
+        with self.assertRaisesRegex(series.SeriesError, "plucky is no series"):
+            series.tree(self.folder, "payload/p")
+
+    def test_a_change_of_the_file_that_another_one_stands_for(self) -> None:
+        patch, newer = "patches/a/6.6/x.js.patch", "patches/a/6.10/x.js.patch"
+        renamed = "patches/a-new/6.8/y.js.patch"
+        for file in (patch, "patches/a/6.6/x.js.1x-1.patch", newer, f"series/new/{renamed}"):
+            path = self.folder / file
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(file, encoding="utf-8")
+        table = self.folder / "series/new/replaces.tsv"
+        self.assertEqual([line.split(": no row")[0] for line in forgotten(self.folder)],
+                         [newer, f"series/new/{renamed}", "series/new/payload/p/etc/a"])
+        sums = {file: sha256(self.folder / file) for file in (patch, "payload/p/etc/a")}
+        good = (f"# comment\npayload/p/etc/a\t{sums['payload/p/etc/a']}\n{newer}\t{patch}\t{sums[patch]}\n"
+                f"{renamed}\t{patch}\t{sums[patch]}\n")
+        table.write_text(good, encoding="utf-8")
+        self.assertEqual(forgotten(self.folder), [])
+        table.write_text(good + f"payload/p/etc/only-new\tpayload/p/etc/b\t{sums[patch]}\n", encoding="utf-8")
+        self.assertEqual(len(forgotten(self.folder)), 1)
+        table.write_text(good.replace(f"{newer}\t{patch}", f"{newer}\tpayload/p/etc/a"), encoding="utf-8")
+        self.assertEqual(forgotten(self.folder), [f"{newer}: stands for {patch}, not for payload/p/etc/a"])
+        table.write_text(good, encoding="utf-8")
+        (self.folder / patch).write_text("a fix for 1.x", encoding="utf-8")
+        found = forgotten(self.folder)
+        self.assertEqual(len(found), 2, found)
+        for line, file in zip(found, (newer, f"series/new/{renamed}")):
+            self.assertIn(f"{patch} has changed since {file} was compared with it", line)
+
+    def test_the_build_does_not_listen_to_the_variable_of_the_tests(self) -> None:
+        """Whoever has it in his shell would build a package of the one series that says it is for the other."""
+        makefile = self.folder / "Makefile"
+        rules = PACKAGE_DIR / "debian/rules"
+        # Without the second line make would run `dh` to make the two files themselves: the target of the rules is `%`.
+        makefile.write_text(f"include {rules}\n{rules} {makefile}: ;\nseen:\n\t@echo \"[$$CARAMOS_SERIES]\"\n",
+                            encoding="utf-8")
+        done = subprocess.run(["make", "--no-print-directory", "-f", str(makefile), "seen"], capture_output=True, text=True,
+                              check=False, env=dict(os.environ, CARAMOS_SERIES="resolute"))
+        self.assertEqual((done.returncode, done.stdout), (0, "[]\n"), done.stderr)
 
     def test_the_tests_can_name_the_series(self) -> None:
         with mock.patch.dict(os.environ, {series.VARIABLE: "new"}):

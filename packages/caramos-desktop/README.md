@@ -114,8 +114,8 @@ Four examples, all in the source today:
   `tray-order /usr/share/cinnamon/applets/systray@cinnamon.org/applet.js cinnamon-common` in
   `debian/caramos-settings-cinnamon.d/20-code.patches`, and `patches/tray-order/6.6/applet.js.patch`, a unified diff from
   the file of Cinnamon 6.6 to ours. Next to it `applet.js.1x-a0b92d13.patch` leads back from what 1.x left there. For
-  Cinnamon 6.8 add `series/resolute/patches/tray-order/6.8/applet.js.patch`, only when the one of 6.6 no longer fits, as
-  `running-dot` has it.
+  Cinnamon 6.8 add `patches/tray-order/6.8/applet.js.patch` and its row in `series/resolute/replaces.tsv`, only when the
+  one of 6.6 no longer fits, as `running-dot` has it.
 - **A `replace` line.** The Start menu's "Uninstall" asks first:
   `/usr/bin/mint-remove-application mint-common /usr/libexec/caramos/mint-remove-application local:.distrib` in
   `debian/caramos-settings-common.d/50-menu.replace`, the program at

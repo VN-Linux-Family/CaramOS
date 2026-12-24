@@ -31,8 +31,9 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-@unittest.skipUnless(SERIES == "resolute", "these are the packages for resolute")
-class Mint27Tests(unittest.TestCase):
+class Computers(unittest.TestCase):
+    """What both classes make their computers with."""
+
     maxDiff = None
 
     def setUp(self) -> None:
@@ -57,6 +58,9 @@ class Mint27Tests(unittest.TestCase):
         ours = [deb_of(package, debs()) for package in (COMMON, SETTINGS[edition])]
         return root, root.install(*UNATTENDED, *ours).stdout
 
+
+@unittest.skipUnless(SERIES == "resolute", "these are the packages for resolute")
+class Mint27Tests(Computers):
     def assertPatched(self, root: FakeRoot, edition: str) -> None:
         """Every file of Mint 27 that has a patch is the patched one, and Mint's own is kept beside it."""
         items = [item for item in PRISTINE_27 if item.package in OWNERS[edition] and item.patch]
@@ -98,6 +102,47 @@ class Mint27Tests(unittest.TestCase):
                 for item in PRISTINE_27:
                     if item.package in OWNERS[edition]:
                         self.assertEqual(sha256(root.base / item.path[1:]), sha256(item.file), item.path)
+
+
+@unittest.skipUnless(SERIES == "noble", "these are the packages of 1.x")
+class HalfwayTests(Computers):
+    """The packages of 1.x with Mint 27's files: in the middle of the upgrade, after a cut there, and for good on a
+    computer that somebody upgraded without our update source."""
+
+    # What only the packages for resolute change. Without them the file is Mint's own.
+    ONLY_LATER = ("hidden-password-fcitx", "mintreport-name")
+    PANEL = "/usr/share/cinnamon/js/ui/panel.js"
+
+    def assertGood(self, root: FakeRoot, edition: str) -> None:
+        """Every file is the one that Mint 27 needs, or Mint 27's own."""
+        items = [item for item in PRISTINE_27 if item.package in OWNERS[edition] and item.patch]
+        self.assertGreater(len(items), 3)
+        for item in items:
+            with self.subTest(path=item.path):
+                wanted = sha256(item.file) if item.patch in self.ONLY_LATER else item.patched_sha256
+                self.assertEqual(sha256(root.base / item.path[1:]), wanted)
+
+    def test_mints_packages_come_first(self) -> None:
+        for edition in OWNERS:
+            with self.subTest(edition=edition):
+                root, _ = self.computer(edition, [*PRISTINE, *PRISTINE_XFCE])
+                for package in self.owners(edition, PRISTINE_27):
+                    self.assertNotIn("failed", root.install(*UNATTENDED, package).stdout)
+                self.assertGood(root, edition)
+
+    def test_a_cut_before_our_triggers_ran(self) -> None:
+        """dpkg has unpacked Cinnamon 6.8, and the file in use is still the patched one of 6.6. `dpkg --configure -a`,
+        with which the upgrade has to go on, runs the triggers that wait."""
+        root, _ = self.computer("Cinnamon", PRISTINE)
+        panel = root.base / self.PANEL[1:]
+        before = sha256(panel)
+        for package in self.owners("Cinnamon", PRISTINE_27):
+            done = root.dpkg(*UNATTENDED, "--no-triggers", "--unpack", str(package))
+            self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(sha256(panel), before)
+        done = root.dpkg(*UNATTENDED, "--configure", "-a")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertGood(root, "Cinnamon")
 
 
 if __name__ == "__main__":

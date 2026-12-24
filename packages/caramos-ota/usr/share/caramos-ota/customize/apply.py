@@ -697,11 +697,14 @@ MARK = "/* caramos-look-preview */"  # marks a gtk.css we wrote; kept as is so o
 
 GWL_SYS = pathlib.Path("/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org")
 GWL_USER = HOME / ".local/share/cinnamon/applets/grouped-window-list@cinnamon.org"
-GWL_FIXED = "this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;"
+# caramos-desktop's patch running-dot writes these lines, one form for each Cinnamon: up to 6.6, then 6.8.
+GWL_FIXED = ("this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;",
+             "this.iconSize = this.state.isHorizontal ? 32 : iconSize;")
 # The stock taskbar makes a button the icon and 16 px wide on a horizontal panel, and sets its padding to none itself:
 # the copy takes the width from the look's CSS (-caramos-gap, "Khoảng cách giữa icon"), 16 px without it.
-GWL_WIDTH = "alloc.natural_size = iconNaturalSize + 16 * global.ui_scale;"
-GWL_GAP = "alloc.natural_size = iconNaturalSize + (this.actor.get_theme_node().get_length('-caramos-gap') || 16 * global.ui_scale);"
+# iconNaturalSize up to Cinnamon 6.6, iconWidth in 6.8.
+GWL_WIDTH = "alloc.natural_size = %s + 16 * global.ui_scale;"
+GWL_GAP = "alloc.natural_size = %s + (this.actor.get_theme_node().get_length('-caramos-gap') || 16 * global.ui_scale);"
 # A button the icon and 14 px tall, as the stock taskbar's 40 px for its 26 px icons; owner (17/12): with 40 px icons on
 # the Windows look's 52 px bar it was 54 px and the 4 px above and below the bars' CSS gives it, taller than the bar,
 # so the whole middle row (the Start button too) sat 6 px low. No taller than the bar less those 8 px and its 1 px
@@ -727,9 +730,12 @@ def gwl_copy(on):
         f = GWL_USER / "appGroup.js"
         t = f.read_text()
         fixed_height = "this.actor.height = 40 * global.ui_scale;"
-        assert GWL_FIXED in t and fixed_height in t
+        fixed = next((line for line in GWL_FIXED if line in t), None)
+        assert fixed and fixed_height in t
+        t = t.replace(fixed, "this.iconSize = iconSize;")
         # Without the width line (a later Cinnamon), only the gap stays as it is.
-        t = t.replace(GWL_FIXED, "this.iconSize = iconSize;").replace(GWL_WIDTH, GWL_GAP)
+        for icon in ("iconNaturalSize", "iconWidth"):
+            t = t.replace(GWL_WIDTH % icon, GWL_GAP % icon)
         f.write_text(t.replace(fixed_height, GWL_HEIGHT))
 
 
@@ -1452,19 +1458,15 @@ CAL_USER = HOME / ".local/share/cinnamon/applets/calendar@cinnamon.org"
 # The date pill of the new look (clock "date-lunar"): CaramOS's lunar calendar, its applet a pill (.caramos-pill, the
 # shelf's CSS) that shows the date and the lunar day after it, lighter; mùng 1 and rằm in orange there and in the
 # month grid. It needs CaramOS's lunar block (calendar.js, CARAMOS_LUNAR_START): without it no copy, the stock clock.
-CAL_APPLET = [
-    ("        this.setAllowedLayout(Applet.AllowedLayout.BOTH);\n",
-     "        this.setAllowedLayout(Applet.AllowedLayout.BOTH);\n"
-     "        this.actor.add_style_class_name('caramos-pill');  // CaramOS Looks: the date pill\n"),
-    ("        this.set_applet_label(label_string);\n",
-     """        this.set_applet_label(label_string);
-        // CaramOS Looks: the date pill, "15/12" and the lunar day after it, lighter ("7/11 âm"), mùng 1 and rằm in
+# The words of the clock, then the lunar day after them; %s is the label they stand in: CAL_LABELS says which one the
+# installed Cinnamon has, by the line that writes it.
+CAL_LUNAR = """        // CaramOS Looks: the date pill, "15/12" and the lunar day after it, lighter ("7/11 âm"), mùng 1 and rằm in
         // orange.
         if (typeof Calendar.caramosLunar === 'function') {
             let now = new Date();
             let l = Calendar.caramosLunar(now.getDate(), now.getMonth() + 1, now.getFullYear());
             let vi = String(GLib.get_language_names()[0]).startsWith('vi');
-            let mark = (l.day === 1 || l.day === 15) ? 'foreground="#e8930c"' : 'alpha="62%"';
+            let mark = (l.day === 1 || l.day === 15) ? 'foreground="#e8930c"' : 'alpha="62%%"';
             // On a bar down the side the lunar day goes under the date, without "âm": in one line it was wider than
             // the bar, cut at both ends ("8/12 10/1…", owner's machine, 18/12).
             let vertical = this.orientation == St.Side.LEFT || this.orientation == St.Side.RIGHT;
@@ -1472,10 +1474,18 @@ CAL_APPLET = [
             // Twice: the first, right after set_applet_label changed the words, draws them without the span's alpha
             // or colour (Cinnamon 6.6, VM 20/12: the lunar date as dark as the date every minute, mùng 1 and rằm not
             // orange); the same markup again keeps them.
-            this._applet_label.clutter_text.set_markup(markup);
-            this._applet_label.clutter_text.set_markup(markup);
+            %s.clutter_text.set_markup(markup);
+            %s.clutter_text.set_markup(markup);
         }
-"""),
+"""
+CAL_LABELS = [
+    ("        this.set_applet_label(label_string);\n", "this._applet_label"),    # up to Cinnamon 6.6
+    ("            this._clockLabel.set_text(label_string);\n", "this._clockLabel"),  # Cinnamon 6.8: a label of its own
+]
+CAL_APPLET = [
+    ("        this.setAllowedLayout(Applet.AllowedLayout.BOTH);\n",
+     "        this.setAllowedLayout(Applet.AllowedLayout.BOTH);\n"
+     "        this.actor.add_style_class_name('caramos-pill');  // CaramOS Looks: the date pill\n"),
     ("        this._calendar.setDate(new Date(), true);\n",
      """        // CaramOS Looks: the month grid is drawn again only when the day changed since it was drawn (or another day
         // is selected): drawing its 42 days with their lunar dates holds Cinnamon for about 100 ms on a 2016 laptop.
@@ -1548,13 +1558,15 @@ def cal_copy(on):
         return existed
     src = CAL_JS.parent
     texts = {name: (src / name).read_text() for name in ("applet.js", "calendar.js")}
-    fits = "// CARAMOS_LUNAR_START" in texts["calendar.js"] and \
+    label = [(a, a + CAL_LUNAR % (name, name)) for a, name in CAL_LABELS if texts["applet.js"].count(a) == 1]
+    applet = CAL_APPLET + label
+    fits = "// CARAMOS_LUNAR_START" in texts["calendar.js"] and len(label) == 1 and \
         all(texts["applet.js"].count(a) == 1 for a, _ in CAL_APPLET) and \
         all(texts["calendar.js"].count(a) == 1 or texts["calendar.js"].count(b) == 1 for a, b in CAL_CALENDAR)
     if not fits:
         return existed
     copy_in(src, CAL_USER)
-    for name, patches in (("applet.js", CAL_APPLET), ("calendar.js", CAL_CALENDAR)):
+    for name, patches in (("applet.js", applet), ("calendar.js", CAL_CALENDAR)):
         t = texts[name]
         for a, b in patches:
             t = t.replace(a, b)

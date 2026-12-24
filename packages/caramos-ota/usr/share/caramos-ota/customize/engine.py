@@ -3447,7 +3447,7 @@ WIN11_PINS = (
     "org.x.editor.desktop|org.xfce.mousepad.desktop", "org.gnome.Calculator.desktop|galculator.desktop",
     "org.gnome.Calendar.desktop", "sticky.desktop",
     "org.gnome.Screenshot.desktop|org.xfce.screenshooter.desktop|xfce4-screenshooter.desktop",
-    "org.gnome.Terminal.desktop|xfce4-terminal.desktop",
+    "cinnamon-screenshot.desktop", "org.gnome.Terminal.desktop|xfce4-terminal.desktop", "org.x.velocitty.desktop",
     "caramos-windows-transfer.desktop", "caramos-update-center.desktop", "org.x.Warpinator.desktop",
     "simple-scan.desktop", "xreader.desktop", "caramos-help.desktop",
 )
@@ -3791,7 +3791,7 @@ def build_look(mods, sel, variant, orig, pins):
     look.update(desktop_look(sel))
     look.update(status_look(sel))
     look.update(frame_look(mods, sel, variant))
-    look["pins"] = pins or orig["pins"]
+    look["pins"] = own_programs(pins) or orig["pins"]
     look["gwl"] = dict(apply.GWL_NAMES) if sel["taskbar"].get("apps_labels") else orig.get("gwl", {})
     if font_pick(sel):
         look["font"] = font_pick(sel)
@@ -4187,8 +4187,18 @@ XFCE_WHISKER = {"launcher": {"position-search-alternate": False, "show-command-s
 # Pins of the looks that are Cinnamon's own programs, and Xfce's for them; other pins stay if Xfce has them.
 XFCE_PINS = {"cinnamon-settings.desktop": "xfce-settings-manager.desktop",
              "org.gnome.Terminal.desktop": "xfce4-terminal.desktop"}
+# The same on Cinnamon: programs of Linux Mint 22 that Mint 27 has others for. Only where the old one is not installed.
+NEWER_PROGRAMS = {"org.gnome.Terminal.desktop": "org.x.velocitty.desktop"}
 APP_DIRS = (HOME / ".local/share/applications", pathlib.Path("/usr/local/share/applications"),
             pathlib.Path("/usr/share/applications"), pathlib.Path("/var/lib/flatpak/exports/share/applications"))
+
+
+def own_programs(pins):
+    """A look's pinned apps with the programs that this Linux Mint has in the place of older ones (NEWER_PROGRAMS)."""
+    def there(name):
+        return any((d / name).is_file() for d in APP_DIRS)
+    return [NEWER_PROGRAMS[p] if p in NEWER_PROGRAMS and not there(p) and there(NEWER_PROGRAMS[p]) else p
+            for p in pins or []]
 
 
 def xfce_fitted(panels, sel, pins):

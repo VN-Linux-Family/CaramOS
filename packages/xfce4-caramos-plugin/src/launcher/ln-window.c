@@ -51,7 +51,6 @@ typedef enum
 } Power;
 
 /* "Uninstall" of a right click: Mint's program, which CaramOS guards (caramos-ota: the input method stays). */
-#define REMOVE_APPLICATION "mint-remove-application"
 #define MENU_EDGE 8   /* the small menu keeps this far from the bubble's sides (as launcher.js, _openMenu) */
 #define MENU_ARROW 12 /* the height GTK 3 keeps for a popover's arrow (gtkpopover.c, TAIL_HEIGHT) */
 
@@ -1400,7 +1399,7 @@ static void
 on_remove_clicked (GtkButton *button, gpointer user_data)
 {
   g_autofree char *path = g_strdup (g_object_get_data (G_OBJECT (button), "ln-path"));
-  const char *argv[] = { REMOVE_APPLICATION, path, NULL };
+  const char *argv[] = { LN_REMOVE_APPLICATION, path, NULL };
 
   run_command (user_data, argv);
 }
@@ -1411,7 +1410,7 @@ static void
 open_app_menu (LnWindow *w, GtkWidget *tile, int x, int y)
 {
   LnApp *app = g_object_get_data (G_OBJECT (tile), "ln-app");
-  g_autofree char *icon = NULL, *remove = g_find_program_in_path (REMOVE_APPLICATION);
+  g_autofree char *icon = NULL, *remove = g_find_program_in_path (LN_REMOVE_APPLICATION);
   gboolean pins = w->settings.pins[0] != '\0';
   GtkWidget *menu, *item;
 
@@ -2972,6 +2971,7 @@ ln_window_set_command_hook (LnWindow *w, gboolean (*hook) (const char *const *ar
   w->command_hook = hook;
   w->command_hook_data = data;
   ln_winstart_set_command_hook (w->ws, hook, data);
+  ln_pad_set_command_hook (w->pad, hook, data);
 }
 
 LnWinStart *

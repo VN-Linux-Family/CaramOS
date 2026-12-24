@@ -171,6 +171,7 @@ struct _LnFiles
   guint held;         /* a report that waits for the mouse button (tell) */
   gboolean held_done;
   gboolean up;        /* the button was up at the last look */
+  gboolean hold;      /* the menu asked to wait (ln_files_hold) */
   Walk *walk;
   guint kept, folders, names; /* what the last walk did, for the tests */
 };
@@ -242,7 +243,7 @@ on_held (gpointer data)
   LnFiles *f = data;
   gboolean was_up = f->up;
 
-  f->up = !button_down ();
+  f->up = !f->hold && !button_down ();
   if (!f->up || !was_up)
     return G_SOURCE_CONTINUE;
   f->held = 0;
@@ -254,7 +255,7 @@ on_held (gpointer data)
 static void
 tell (LnFiles *f, gboolean done)
 {
-  if (f->held == 0 && !button_down ())
+  if (f->held == 0 && !f->hold && !button_down ())
     {
       report_now (f, done);
       return;
@@ -513,6 +514,12 @@ ln_files_search (LnFiles *f, const char *query)
   if (g_utf8_strlen (f->query, -1) < LN_FILES_MIN_LENGTH)
     return;
   f->timer = g_timeout_add (LN_FILES_DELAY, start_walk, f);
+}
+
+void
+ln_files_hold (LnFiles *f, gboolean hold)
+{
+  f->hold = hold;
 }
 
 void

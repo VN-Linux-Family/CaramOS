@@ -20,6 +20,7 @@
 
 #include "ln-pad.h"
 #include "ln-window.h"
+#include "test-app-menu.h"
 
 #ifndef FIXTURES_DIR
 #error "the tests Makefile passes -DFIXTURES_DIR"
@@ -586,6 +587,61 @@ test_change_while_open (Fixture *f, gconstpointer data)
   g_assert_cmpint (ln_pad_get_geometry (f->pad)->rows, ==, 5);
 }
 
+static char *ran;
+
+static gboolean
+on_command (const char *const *argv, gpointer data)
+{
+  g_free (ran);
+  ran = g_strjoinv (" ", (char **) argv);
+  return TRUE;
+}
+
+/* A right click (or the Menu key) on an app: its icon on the desktop, offered once, and Mint's program to uninstall it.
+ * None on a folder; a press beside the menu and Esc only close the menu. */
+static void
+test_app_menu (Fixture *f, gconstpointer data)
+{
+  GtkWidget *frame = gtk_bin_get_child (GTK_BIN (ln_pad_get_widget (f->pad)));
+  g_autofree char *want = g_strdup_printf ("mint-remove-application %s", ln_model_lookup (f->model, "calc.desktop")->path);
+  Account a;
+
+  account_init (&a);
+  ln_window_set_command_hook (f->window, on_command, f);
+  open_it (f);
+  mouse (item (f, 0), GDK_BUTTON_SECONDARY, 5);
+  g_assert_null (ln_pad_get_menu (f->pad)); /* a folder */
+  g_assert_true (ln_pad_is_open (f->pad));
+
+  gtk_entry_set_text (GTK_ENTRY (ln_pad_get_entry (f->pad)), "calc");
+  ln_pad_flush_search (f->pad);
+  flush ();
+  g_assert_cmpstr (((LnApp *) g_object_get_data (G_OBJECT (item (f, 0)), "ln-app"))->id, ==, "calc.desktop");
+  mouse (item (f, 0), GDK_BUTTON_SECONDARY, 5);
+  check_app_menu (ln_pad_get_menu (f->pad), "Add to the desktop\nUninstall", frame);
+  mouse (item (f, 0), GDK_BUTTON_PRIMARY, 5);
+  g_assert_null (ln_pad_get_menu (f->pad));
+  g_assert_null (f->launched);
+  g_assert_true (ln_pad_is_open (f->pad));
+  mouse (item (f, 0), GDK_BUTTON_SECONDARY, 5);
+  key (f, GDK_KEY_Escape, 0);
+  g_assert_null (ln_pad_get_menu (f->pad));
+  g_assert_cmpstr (gtk_entry_get_text (GTK_ENTRY (ln_pad_get_entry (f->pad))), ==, "calc");
+
+  key (f, GDK_KEY_Menu, 0); /* the search chose it */
+  gtk_button_clicked (GTK_BUTTON (ln_pad_get_menu (f->pad)->pdata[0]));
+  g_assert_null (ln_pad_get_menu (f->pad));
+  g_assert_true (ln_pad_is_open (f->pad));
+  key (f, GDK_KEY_Menu, 0);
+  check_app_menu (ln_pad_get_menu (f->pad), "Uninstall", frame);
+  account_take_icon (&a, "calc.desktop");
+  gtk_button_clicked (GTK_BUTTON (ln_pad_get_menu (f->pad)->pdata[0]));
+  g_assert_cmpstr (ran, ==, want);
+  g_assert_false (ln_pad_is_open (f->pad));
+  g_clear_pointer (&ran, g_free);
+  account_clear (&a);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -618,6 +674,7 @@ main (int argc, char **argv)
       ADD ("search", test_search);
       ADD ("background", test_background);
       ADD ("change-while-open", test_change_while_open);
+      ADD ("app-menu", test_app_menu);
     }
   status = g_test_run ();
   return status;

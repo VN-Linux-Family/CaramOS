@@ -495,3 +495,26 @@ window.caramos-ln-window {
   color: rgba(255, 255, 255, 0.80);
   font-size: 14pt;
 }
+
+/* A right click on an app: launchpad/style.css's .caramos-lp-menu, dark in light too. */
+.caramos-ln-window.caramos-lp .caramos-lp-menu {
+  min-width: 170px;
+  padding: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background-color: #2c2e30;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+
+.caramos-ln-window.caramos-lp button.caramos-lp-menu-item {
+  min-height: 0;
+  padding: 7px 12px;
+  border: none;
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 9.5pt;
+}
+
+.caramos-ln-window.caramos-lp button.caramos-lp-menu-item:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+}

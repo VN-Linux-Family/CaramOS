@@ -135,10 +135,6 @@ class PasswordWindowTests(unittest.TestCase):
         self.assertNotIn("policykit-1-gnome", lines("caramos-desktop-cinnamon", "recommends"))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class VideoRendererTests(unittest.TestCase):
     """Mint 27's /etc/X11/Xsession.d/01mint (ubuntu-system-adjustments) sets GSK_RENDERER=ngl when the CPU draws OpenGL,
     and caramos-ota's 90caramos-gtk4-renderer leaves a value that is already set: on a computer without a graphics
@@ -201,6 +197,8 @@ class NewAccountTests(unittest.TestCase):
             UserPasswordMode=modes, UserAccountType=types.SimpleNamespace(ADMINISTRATOR="admin", STANDARD="standard"),
             UserManager=types.SimpleNamespace(get_default=lambda: None))
         stubs["gi.repository"].Gtk, stubs["gi.repository"].Gdk = _Stub("Gtk"), _Stub("Gdk")
+        stubs["gi.repository"].GLib = types.SimpleNamespace(
+            get_language_names=lambda: [*os.environ.get("LANGUAGE", "").split(":"), "C"])
         stubs["gi.repository"].Gtk.ResponseType = types.SimpleNamespace(OK="ok", CANCEL="cancel", NONE="none")
         module = types.ModuleType("page_users")
         saved = {name: sys.modules.get(name) for name in stubs}
@@ -272,3 +270,30 @@ class NewAccountTests(unittest.TestCase):
                                    "who will use it; they can change it later.").startswith("Tài khoản mới đăng nhập"))
         with unittest.mock.patch.dict(os.environ, {"LANGUAGE": "en_US:en"}):
             self.assertEqual(page._("Password"), "Password")
+
+
+class MovedLinesTests(unittest.TestCase):
+    """An update of Mint's program moves its lines. A patch then fits where its lines went, or not at all and Mint's
+    file stays. An added block without a line around it lands on the old line number: with ten more lines above it, the
+    password was asked for in the form and never set, or the page did not start."""
+
+    PATHS = ("/usr/lib/linuxmint/mintsysadm/page_users.py", "/usr/lib/linuxmint/mintreport/app.py")
+
+    def test_the_patch_follows_or_stays_away(self) -> None:
+        for path in self.PATHS:
+            item = next(item for item in PRISTINE_27 if item.path == path)
+            old = item.file.read_text(encoding="utf-8").splitlines(keepends=True)
+            wanted = [line for line in in_use(path).splitlines(keepends=True)]
+            # Between two top-level lines, where a comment changes nothing.
+            places = [number for number, line in enumerate(old) if line.startswith(("import ", "class ", "def ", "_ = "))]
+            for number in places:
+                moved = "".join(old[:number] + ["# moved\n"] * 10 + old[number:])
+                with self.subTest(path=path, line=number + 1):
+                    result = apply_patch(item.patch_file, moved.encode())
+                    if result is not None:
+                        self.assertEqual([line for line in result.decode().splitlines(keepends=True) if line != "# moved\n"],
+                                         wanted)
+
+
+if __name__ == "__main__":
+    unittest.main()

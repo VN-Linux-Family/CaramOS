@@ -28,6 +28,7 @@ APT_GET = ("apt-get",
 
 # The kernel the meta package brings: linux-image-generic-hwe-24.04 depends on linux-image-<release>-generic.
 KERNEL_META = f"linux-image-{series.here().kernel}"
+KERNEL_LISTS = re.compile(r"^linux-image-generic(?:-hwe-\d+\.\d+(?:-edge)?)?$")
 KERNEL_IMAGE = re.compile(r"^linux-image-(?:unsigned-)?(\d+\.\d+\.\d+-\d+-generic)$")
 NVIDIA_DKMS = re.compile(r"^nvidia-dkms-(\d+)")
 NVIDIA_MODULES = "linux-modules-nvidia-"
@@ -82,13 +83,25 @@ def restore_auto_command(names: Iterable[str]) -> list[str]:
     return ["apt-mark", "auto", *sorted(names)]
 
 
+def kernel_meta(cache: Any) -> Any | None:
+    """The meta package of the kernel that this computer follows: that of its series, or, where that is not installed, the
+    newest one of Ubuntu's other lists that is. The NVIDIA modules must be of the kernel that really comes."""
+
+    try:
+        own = cache[KERNEL_META]
+    except KeyError:
+        own = None
+    if own is not None and own.installed is not None:
+        return own
+    others = [pkg for pkg in cache if KERNEL_LISTS.match(pkg.name) and pkg.installed is not None and pkg.candidate is not None]
+    return max(others, key=lambda pkg: pkg.candidate, default=own)
+
+
 def candidate_kernel_release(cache: Any) -> str | None:
     """The release (6.14.0-37-generic) of the kernel that the HWE meta package would install, or None."""
 
-    try:
-        candidate = cache[KERNEL_META].candidate
-    except KeyError:
-        return None
+    meta = kernel_meta(cache)
+    candidate = meta.candidate if meta is not None else None
     for group in (candidate.dependencies if candidate is not None else ()):
         for base in group:
             found = KERNEL_IMAGE.match(base.name)

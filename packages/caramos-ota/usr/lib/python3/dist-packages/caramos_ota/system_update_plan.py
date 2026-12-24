@@ -66,9 +66,11 @@ PROTECTED_PATTERNS = ("nvidia-*", "libnvidia-*", "xserver-xorg-video-nvidia*")
 
 # The kernel group. linux-modules-nvidia-* is in linux-modules-*: it is no "nvidia-*" for PROTECTED_PATTERNS (those
 # match from the start of the name), so the prebuilt NVIDIA modules go with the kernel and never alone.
-# The meta packages are those of the computer's series (series.kernel).
-KERNEL_NAMES = frozenset(f"{kind}-{series.here().kernel}" for kind in ("linux", "linux-image", "linux-headers"))
-KERNEL_PATTERNS = ("linux-image-*", "linux-modules-*", "linux-headers-*", "linux-hwe-*")
+# The meta packages are those of the computer's series (series.kernel), and those of Ubuntu's other lists: a computer that
+# came from CaramOS 1.x has linux-generic-hwe-26.04 where the ISO of 2.x may have the -edge one.
+KERNEL_NAMES = frozenset((*(f"{kind}-{series.here().kernel}" for kind in ("linux", "linux-image", "linux-headers")),
+                          "linux-generic"))
+KERNEL_PATTERNS = ("linux-generic-hwe-*", "linux-image-*", "linux-modules-*", "linux-headers-*", "linux-hwe-*")
 
 
 @dataclass(frozen=True)

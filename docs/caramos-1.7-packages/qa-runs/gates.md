@@ -2,7 +2,7 @@
 
 Đọc lúc 24/12/2026, khoảng 05:30 giờ Việt Nam, ở commit `0ec335a4`. Các dòng CI là của `3a4588e8`, bản mới nhất của nhánh `caramos-1.7-packages` lúc đó, và ở đó CI xanh hết. `0ec335a4` có thêm vài bản sửa chưa vào nhánh chung và chưa qua CI: CaramOS Looks trên máy có hai desktop, giờ tắt màn hình của Xfce, `xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3 và hook 0250. Merge xong thì phải xem lại các dòng CI. Danh sách case lấy từ [qa.md](../qa.md), mục 6. Bảng này chỉ đọc lại bằng chứng đã có; case nào chạy sau lúc đó thì cột bản dựng ghi rõ.
 
-**Kết luận: chưa giai đoạn nào đủ điều kiện để ký.** Không còn case nào trượt: ID-06 của GĐ2 đã cài lại cạnh Ubuntu và đạt. Mọi giai đoạn còn P0 đạt một phần, và GĐ4a còn nhiều P0 chưa chạy lần nào. Bản sửa của các lỗi tìm thấy ở GĐ3 và GĐ4b mà bảng cũ ghi là trượt đã merge (#476, #478, #479).
+**Kết luận: chưa giai đoạn nào đủ điều kiện để ký.** ID-06 của GĐ2 đã cài lại cạnh Ubuntu và đạt, nên không còn case nào ở mức trượt. REG-10 trên Xfce lỗi ở ISO N = 13 (máy khóa ở phút 25, không phải 30); bản sửa đã đo ở cổng GĐ2 nên case ghi là đạt một phần, còn phải xem lại trên ISO N = 14. Mọi giai đoạn còn P0 đạt một phần. GĐ4a đã chạy trên máy cài từ ISO N = 13; còn máy 1.x lên 1.7.0, máy thật và ba P0 chưa chạy lần nào. Bản sửa của các lỗi tìm thấy ở GĐ3 và GĐ4b mà bảng cũ ghi là trượt đã merge (#476, #478, #479).
 
 ## Cách đọc
 
@@ -27,7 +27,7 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 |---|---|---|---|---|---|---|---|
 | GĐ2 | 88 | 72 | 12 | 14 | 0 | 2 | 15 trên 78 |
 | GĐ3 | 25 | 23 | 10 | 2 | 0 | 0 | 2 trên 19 |
-| GĐ4a | 71 | 24 | 20 | 13 | 0 | 34 | 39 trên 61 |
+| GĐ4a | 71 | 36 | 20 | 31 | 0 | 4 | 31 trên 61 |
 | GĐ4b | 91 | 62 | 62 | 26 | 0 | 3 | 24 trên 79 |
 
 Mỗi case đếm một lần trong mỗi giai đoạn đòi nó, nên một case có thể nằm ở hai bảng. GĐ4a còn đòi chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử. Việc này chưa bắt đầu, vì chưa có biên bản nào cho thấy cả bộ gói đã lên PPA thử, và không tính vào số ở hàng GĐ4a.
@@ -71,7 +71,8 @@ Ngoài ra, 12 case ghi "đạt, chạy lại" phải làm lại trên bản cu�
 | REP-03 | Máy ảo: đọc `stats.conf`, so với báo cáo gửi đi | 30 phút | Không |
 | REP-07 | Gửi thử từng mã lên trang thật rồi xem trang thống kê. Việc này thêm số vào thống kê thật, nên cần chủ dự án đồng ý | 30 phút | Không |
 | REL-01, REL-02, REL-04 (phần thử) | Tải cả bộ lên PPA thử, cắt ngang một lần, thử dừng khẩn | Một ngày, phần lớn là chờ Launchpad | Có |
-| MINT-01..04, LAB-01, 02, APP-02, 03, PERF-02, OTA-05, 06, 12, REG-01..17 trên máy từ ISO | Hai máy ảo cài từ ISO cùng số với bản trên PPA thử; LAB cần hai máy, PERF-02 cần máy 2 GB | Một ngày | Có |
+| OTA-05 và REG-01, 02, 13, 15 sau khi lên N+1, REG-10 (Xfce) trên máy từ ISO | Hai máy ảo cài từ ISO N = 14, cập nhật từ PPA thử | Nửa ngày | Có |
+| LAB-01, APP-02, PERF-02, REG-03 (Xfce) | Máy giáo viên có hai màn hình; cài rồi gỡ `flameshot` trong App Center; một máy 2 GB trước và sau khi lên 1.7.0; máy có Wi-Fi và Bluetooth | 3 giờ | Có |
 | OTA-01, 02, 03, 11 và REG-01..17 trên máy 1.x | Máy ảo cài từ ISO cũ (1.0.12, 1.3.3, 1.5.2, 1.6.0), cập nhật từ PPA thử | Một ngày | Có |
 | REG-01..17 trên máy thật | Máy thật; phải có chủ dự án cho phép từng lần cài | 2 giờ | Có |
 | OTA-09 | Như GĐ3 | | Có |
@@ -102,7 +103,6 @@ P1 được bỏ qua nếu chủ dự án đồng ý. GĐ3 không còn P1 nào �
 | ROL-06 | GĐ4a | Máy thật có USB Wi-Fi; hoặc chấp nhận CI | 30 phút | Không |
 | ROL-08 | GĐ4a | Bấm giờ khi thử dừng khẩn trên PPA thử | 15 phút | Có |
 | REP-06 | GĐ4a | Làm cùng REP-07 | | Không |
-| MINT-05, 06, APP-04, 05 | GĐ4a | Làm cùng lượt máy từ ISO 1.7.0 | 2 giờ | Có |
 | PERF-03 | GĐ4a | Máy thật, làm cùng REG | 1 giờ | Có |
 | HO-08b | GĐ4b | Máy ảo ra được trang CaramOS thật, bấm link trong thông báo | 30 phút | Không |
 | BOOT-03 | GĐ4b | Chụp màn hình lúc khởi động và lúc tắt máy đã bàn giao | 15 phút | Không |
@@ -309,12 +309,12 @@ Các biên bản khác nhau:
 | OTA-02 | P0 | **chưa chạy** | không có | – | chuỗi từ 1.0.12 và 1.3.3 tới 1.7.0 |
 | OTA-03 | P0 | đạt một phần, chạy lại | [phase-4b.md](phase-4b.md), "Máy" và "Máy 1.5.4"; [phase-4b-p1.md](phase-4b-p1.md), "Máy, gói, kho" | kho phòng thử | máy từ 1.5.2, cả hai bản; dừng ở 1.7.0 rồi kiểm; từ PPA thử thật |
 | OTA-05 | P0 | đạt một phần | [phase-4a.md](phase-4a.md), "Cập nhật (OTA)"; [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | `e7585444`; kho phòng thử | theo tỷ lệ phát, trên máy cài từ ISO, từ PPA thử thật |
-| OTA-06 | P0 | đạt một phần, chạy lại | [phase-4a.md](phase-4a.md), "Cập nhật (OTA)"; [phase-4b.md](phase-4b.md), "Tắt máy, khởi động lại lúc đang cập nhật hệ thống ngầm" | `e7585444`; kho phòng thử | trên máy cài từ ISO. Lỗi dpkg bị ngắt khi khởi động lại đã sửa ở #479 và đã thấy hết trên máy 1.x |
+| OTA-06 | P0 | đạt | [phase-4a.md](phase-4a.md), "Cập nhật (OTA)"; [phase-4b.md](phase-4b.md), "Tắt máy, khởi động lại lúc đang cập nhật hệ thống ngầm"; [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "OTA-06" | `3a4588e8`, ISO N = 13 | – |
 | OTA-07 | P0 | đạt, chạy lại | [phase-4a.md](phase-4a.md), "Cập nhật (OTA)" | `e7585444` | code cổng phát dần đổi sau đó |
 | OTA-09 | P0 | đạt một phần | nhật ký thử `caramos-convert`, 23/12, 16:59 | `~test17` lên `~test18` | như ở GĐ3; phải chạy theo tỷ lệ phát, từ PPA thử |
 | OTA-10 | P0 | đạt, chạy lại | [phase-4b-rest.md](phase-4b-rest.md), mục d | bản thử của kho cục bộ | từ PPA thử thật |
 | OTA-11 | P0 | đạt một phần | [phase-4b-p1.md](phase-4b-p1.md), "Máy, gói, kho"; [phase-4b.md](phase-4b.md), "Máy" | kho phòng thử | so golden, REG, và từ 1.5.2 |
-| OTA-12 | P0 | đạt một phần, chạy lại | [phase-4a.md](phase-4a.md), "TC-OTA-12, mất điện lúc đang nâng"; `test_apt_repair.py` | `e7585444` | trường hợp 1 và 3 trên máy cài từ ISO |
+| OTA-12 | P0 | đạt | [phase-4a.md](phase-4a.md), "TC-OTA-12, mất điện lúc đang nâng"; `test_apt_repair.py`; [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "OTA-12" | `3a4588e8`, ISO N = 13 | – |
 | ROL-01 | P0 | đạt | `packages/caramos-ota/tests/`: `test_rollout.py` (`BucketTests`) | `3a4588e8` | – |
 | ROL-02 | P0 | đạt | `packages/caramos-ota/tests/`: `test_rollout.py` (`BucketTests`) | `3a4588e8` | – |
 | ROL-03 | P0 | đạt, chạy lại | [phase-4a.md](phase-4a.md), "Phát dần (ROL)" và "Hai máy nhân bản" | `e7585444` | code cổng phát dần đổi sau đó |
@@ -340,41 +340,41 @@ Các biên bản khác nhau:
 | REP-05 | P1 | đạt, chạy lại | [phase-4a.md](phase-4a.md), "Báo cáo (REP)" | `e7585444` | code cổng phát dần đổi sau đó |
 | REP-06 | P1 | đạt một phần | biên bản của trang CaramOS, bản xem trước | 23/12/2026 | chưa xem trên trang thật |
 | REP-07 | P0 | đạt một phần | biên bản của trang CaramOS; trang thật kiểm 23/12 lúc 21:27 (5, 25, 0, xóa thì 100) | 23/12/2026 | từng mã lý do trên trang thống kê thật; mới thấy ở bản xem trước |
-| MINT-01 | P0 | **chưa chạy** | không có | – | trên máy cài từ ISO 1.7.0 |
-| MINT-02 | P0 | **chưa chạy** | không có | – | trên máy cài từ ISO 1.7.0 |
-| MINT-03 | P0 | **chưa chạy** | không có | – | trên máy cài từ ISO 1.7.0 |
-| MINT-04 | P0 | **chưa chạy** | không có | – | trên máy cài từ ISO 1.7.0 |
-| MINT-05 | P1 | **chưa chạy** | không có | – | trên máy cài từ ISO 1.7.0 |
-| MINT-06 | P1 | **chưa chạy** | không có | – | trên máy cài từ ISO 1.7.0 |
-| LAB-01 | P0 | **chưa chạy** | không có | – | trên máy cài từ ISO 1.7.0 |
-| LAB-02 | P0 | **chưa chạy** | không có | – | trên máy cài từ ISO 1.7.0 |
+| MINT-01 | P0 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "MINT" | `3a4588e8`, ISO N = 13 | – |
+| MINT-02 | P0 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "MINT" | `3a4588e8`, ISO N = 13 | – |
+| MINT-03 | P0 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "MINT" | `3a4588e8`, ISO N = 13 | – |
+| MINT-04 | P0 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "MINT" | `3a4588e8`, ISO N = 13 | – |
+| MINT-05 | P1 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "MINT" | `3a4588e8`, ISO N = 13 | – |
+| MINT-06 | P1 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "MINT" | `3a4588e8`, ISO N = 13 | – |
+| LAB-01 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "LAB" | `3a4588e8`, ISO N = 13 | Demo "All screens" trên máy giáo viên có hai màn hình |
+| LAB-02 | P0 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "LAB" | `3a4588e8`, ISO N = 13 | – |
 | LAB-04 | P0 | đạt, chạy lại | [phase-4a.md](phase-4a.md), "Hai máy nhân bản" | `e7585444` | code cổng phát dần đổi sau đó |
-| APP-02 | P0 | **chưa chạy** | không có | – | trên máy cài từ ISO 1.7.0 |
-| APP-03 | P0 | **chưa chạy** | không có | – | trên máy cài từ ISO 1.7.0 |
-| APP-04 | P1 | **chưa chạy** | không có | – | trên máy cài từ ISO 1.7.0 |
-| APP-05 | P1 | **chưa chạy** | không có | – | trên máy cài từ ISO 1.7.0 |
-| PERF-02 | P0 | **chưa chạy** | không có | – | máy 2 GB, trước và sau khi lên caramos-ota 1.7.0, và máy cài từ ISO |
+| APP-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "APP" | `3a4588e8`, ISO N = 13 | một app mà meta còn khuyên cài (`flameshot`); VLC không còn trong danh sách đó |
+| APP-03 | P0 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "APP" | `3a4588e8`, ISO N = 13 | – |
+| APP-04 | P1 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "APP" | `3a4588e8`, ISO N = 13 | – |
+| APP-05 | P1 | đạt | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "APP" | `3a4588e8`, ISO N = 13 | – |
+| PERF-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "PERF" | `3a4588e8`, ISO N = 13 | cùng một máy 2 GB trước và sau khi lên 1.7.0; mới so máy 1.6.0 với máy cài từ ISO |
 | PERF-03 | P1 | **chưa chạy** | không có | – | máy thật |
 | REL-01 | P0 | đạt một phần | mục "Đếm bước phát hành" ở trên | `3a4588e8` | bấm giờ lần tải lên PPA thử |
 | REL-02 | P0 | đạt một phần | nhật ký tải lên PPA thử, 20:58 tới 21:08; `test_half_release.py` | `c861c4db` | mới thấy lệnh từ chối; chưa có cả chuỗi lên xong |
 | REL-04 | P0 | đạt một phần | nhật ký tải lên PPA thử, 21:14 tới 22:14 | `c861c4db` | N=12 dừng giữa chừng; còn cả chuỗi N=13, cắt ngang rồi chạy lại, ISO cùng số, dừng khẩn |
-| REG-01 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-02 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-03 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-04 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-05 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-06 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-07 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-08 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-09 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-10 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-11 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-12 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-13 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-14 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-15 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-16 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
-| REG-17 | P0 | **chưa chạy** | không có | – | cả ba loại máy: từ ISO 1.7.0, 1.x đã lên 1.7.0, và máy thật |
+| REG-01 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1 |
+| REG-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1 |
+| REG-03 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | Xfce: trang Wi-Fi và Bluetooth trên máy có thiết bị; máy 1.x đã lên 1.7.0 và máy thật |
+| REG-04 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
+| REG-05 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
+| REG-06 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
+| REG-07 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
+| REG-08 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
+| REG-09 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
+| REG-10 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), "REG-10 trên Xfce" | `3a4588e8`, ISO N = 13 | Xfce: ở N = 13 máy khóa ở phút 25, không phải 30; bản sửa `72a91f03` đã đo ở cổng GĐ2, còn phải xem trên ISO N = 14; máy 1.x đã lên 1.7.0 và máy thật |
+| REG-11 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
+| REG-12 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
+| REG-13 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1 |
+| REG-14 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
+| REG-15 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1 |
+| REG-16 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
+| REG-17 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
 
 ## GĐ4b: bàn giao, trước nấc 5%
 

@@ -109,7 +109,7 @@ Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy khô
 **Cách 2: gỡ caramos-ota khỏi PPA, chỉ khi chủ dự án bảo.** Cách này chặn mọi máy chưa nhận bản đó, ở bản nào cũng vậy, kể cả máy không nghe được số 0%. Đây là cách duy nhất chặn được máy dưới 1.7.0. Người làm đăng nhập Launchpad bằng tài khoản được phép tải lên PPA này:
 1. mở `https://launchpad.net/~vietnamlinuxfamily/+archive/ubuntu/caram-os/+delete-packages`;
 2. tìm `caramos-ota`, đánh dấu dòng của bản này và không dòng nào khác, ghi lý do, bấm "Request Deletion";
-3. cứ hai phút chạy `python3 -I tools/release/ppa.py offers main caramos-ota` một lần, tới khi nó không còn in số của bản bị gỡ. Launchpad nói khoảng 20 phút, nhưng gói chỉ hết khi nó ghi lại kho: bốn lần đo ngày 23 và 24/12/2026 mất từ 35 phút tới 2 giờ rưỡi;
+3. cứ hai phút chạy `python3 -I tools/release/ppa.py offers main caramos-ota` một lần, tới khi nó không còn in số của bản bị gỡ. Launchpad nói khoảng 20 phút, nhưng gói chỉ hết khi nó ghi lại kho: lần gỡ đo ngày 23/12/2026 mất 87 phút, còn gói mới hiện ra mất từ 1 giờ 45 phút tới 2 giờ 17 phút;
 4. chỉ khi lỗi nằm ở gói khác của bản: gỡ gói đó theo cách trên, **sau khi** caramos-ota đã hết, vì caramos-ota là gói kéo các gói kia về. `caramos-desktop` trước, rồi tới gói lẻ. Gói không có lỗi thì để nguyên: máy bị ngắt giữa chừng cần file của nó để tự sửa.
 
 | Máy | Tới khi có bản sửa | Sau đó |

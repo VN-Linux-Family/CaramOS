@@ -52,7 +52,7 @@ Một người làm bước 5 mất khoảng **5 phút**: đọc bước 5, chuy
 | Launchpad hiện gói đã nhận | 1 tới 9 phút |
 | Launchpad dựng gói `high` (N=13) | bắt đầu sau 20 giây, xong hết sau 15 phút |
 | Launchpad dựng gói `medium` | 2 giờ (`caramos-artwork` 0.1 ở N=12); 12 tới 19 giờ (các bản trước đó) |
-| Từ lúc dựng xong tới lúc PPA có gói | 2 giờ 17 phút (N=13), 35 phút (`caramos-ota` 1.6.0.1 trên PPA chính) |
+| Từ lúc dựng xong tới lúc PPA có gói | 2 giờ 17 phút (N=13), 1 giờ 45 phút (`caramos-ota` 1.6.0.1 trên PPA chính) |
 
 ### Từ chối và cắt ngang
 

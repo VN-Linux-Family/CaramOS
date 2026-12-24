@@ -51,7 +51,7 @@ Chạy từ snapshot chụp sau lần đăng nhập đầu, mỗi case có hình
 | REG-14 | Thông báo từ máy chủ giả trong máy thử hiện lên, đúng tiếng của máy. |
 | REG-15 | Khởi động lại rồi tắt máy đều xong, không service nào lỗi, không app nào sập. Từ lúc ra lệnh tắt tới lúc tắt hẳn: Cinnamon 5 giây, Xfce 32 giây. |
 | REG-16 | Máy vẽ bằng llvmpipe, `desktop-effects-workspace` là false. |
-| REG-03 | Xfce: mở từng trang của Control Center: mạng dây, VPN, chế độ nguồn, màu nhấn, loa, micro. Panel không sập. Máy ảo không có Wi-Fi và Bluetooth nên hai ô này báo "No device" và "Unavailable", không có trang để mở. |
+| REG-03 | Xfce: mở từng trang của Control Center: mạng dây, VPN, chế độ nguồn, màu nhấn, loa, micro. Panel không sập. Máy ảo không có Wi-Fi và Bluetooth nên hai ô này báo "No device" và "Unavailable", không có trang để mở: case mới đạt một phần. |
 | REG-07 | Xfce: chuột phải trên desktop, "New" có "Folder" đứng đầu, rồi tới mẫu văn bản Việt Nam, Excel, PowerPoint, Word. |
 | REG-17 | Cinnamon: chuột phải trên desktop có "Mới" rồi "Thư mục". Trên nền gần trắng, chữ dưới biểu tượng desktop vẫn có viền tối và đọc được. |
 
@@ -85,6 +85,8 @@ Hai kiểu ngắt: **giữa một gói** (preinst của `caramos-settings-common
 | Giữa hai gói, R' ở 0% | Như trên, với 0% | Đạt | Đạt |
 
 Sau mỗi lần sửa xong: `dpkg --audit` rỗng, `apt-get check` không báo lỗi, file trong `/etc` đủ (Cinnamon 36, Xfce 26), không còn file `*.caramos-adopt` hay `*.dpkg-new`, và `apt-get install` một gói khác chạy bình thường. Với R' ở 0%, máy đứng nguyên tình trạng dở, đúng như thiết kế.
+
+Trường hợp 2 và bước thêm với App Center không làm lại ở đây; hai phần này đã chạy ở bộ phát dần, xem [phase-4a.md](../phase-4a.md), "TC-OTA-12, mất điện lúc đang nâng".
 
 Dòng log khi máy được đi trước lượt: `Rollout 1.7.0~test902: goes: this computer does not wait for its turn this time, only for a stop`. Khi bị dừng: `waits (rollout): the release is stopped (0%)`.
 
@@ -124,7 +126,7 @@ Máy cài từ ISO không còn thay đổi nào chờ cài, nên ba thay đổi 
 
 ### APP-02, cài rồi gỡ VLC trong App Center
 
-Gói meta giờ không còn khuyên cài VLC, nên máy mới không có sẵn. Trong App Center: mở trang VLC, bấm "Cài đặt", gõ mật khẩu, VLC vào máy và nút đổi thành "Mở" và "Gỡ". Bấm "Gỡ", xác nhận, VLC ra khỏi máy. Gói `caramos-desktop-cinnamon` và `caramos-desktop-xfce` còn nguyên, `apt-get check` không báo gì, `apt autoremove` chỉ nhắc tới thư viện của VLC.
+Gói meta giờ không còn khuyên cài VLC, nên máy mới không có sẵn. Trong App Center: mở trang VLC, bấm "Cài đặt", gõ mật khẩu, VLC vào máy và nút đổi thành "Mở" và "Gỡ". Bấm "Gỡ", xác nhận, VLC ra khỏi máy. Gói `caramos-desktop-cinnamon` và `caramos-desktop-xfce` còn nguyên, `apt-get check` không báo gì, `apt autoremove` chỉ nhắc tới thư viện của VLC. Case này hỏi về app còn nằm trong danh sách khuyên cài, nên mới đạt một phần: còn phải làm lại với `flameshot`.
 
 ### APP-04, Góp ý và hỗ trợ
 
@@ -134,7 +136,7 @@ Gửi tới máy chủ giả nằm trong chính máy thử, không gửi gì lê
 
 Máy giáo viên là máy Cinnamon, máy học sinh là máy Xfce, ghép với nhau bằng ứng dụng Phòng máy, Veyon 4.11.7.
 
-- LAB-01: máy giáo viên thấy màn hình và tên học sinh. Bấm khóa thì máy học sinh hiện màn hình khóa, mở khóa thì trở lại như cũ. Demo toàn màn hình: máy học sinh thấy trọn màn hình của giáo viên, bấm dừng thì trở lại như cũ. Máy ảo chỉ có một màn hình, nên phần "All screens" với máy chiếu làm màn hình thứ hai chưa được xem ở đây.
+- LAB-01: máy giáo viên thấy màn hình và tên học sinh. Bấm khóa thì máy học sinh hiện màn hình khóa, mở khóa thì trở lại như cũ. Demo toàn màn hình: máy học sinh thấy trọn màn hình của giáo viên, bấm dừng thì trở lại như cũ. Máy ảo chỉ có một màn hình, nên phần "All screens" với máy chiếu làm màn hình thứ hai chưa được xem ở đây và case này mới đạt một phần.
 - LAB-02: tài khoản học sinh tự đăng nhập sau khi khởi động lại, không có hộp nào hỏi mật khẩu keyring.
 
 ## PERF

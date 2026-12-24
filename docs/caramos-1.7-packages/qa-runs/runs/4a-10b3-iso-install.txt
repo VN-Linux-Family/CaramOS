@@ -1,0 +1,99 @@
+== release
+NAME="CaramOS"
+VERSION="1.6.0.1"
+CHANNEL="stable"
+UBUNTU_CODENAME="noble"
+== ota check
+status 5
+[✓] Updating package index...
+Error: Could not reach the CaramOS update server (ppa.launchpadcontent.net).
+Check the internet connection; on a company network, that address must be allowed.
+Log: /var/log/caramos-ota/2026-12-24.log
+== ledger
+lock
+look-sources-changed
+migrations.json
+nemo-menu
+state.json
+== manual
+caramos-app-center caramos-branding caramos-desktop-cinnamon caramos-ota caramos-settings-cinnamon caramos-settings-common 
+== caramos packages
+caramos-app-center 1.4.4
+caramos-artwork 0.2
+caramos-branding 1.7.0~test13-0caramos1
+caramos-desktop-cinnamon 1.7.0~test13-0caramos1
+caramos-ota 1.7.0~test13-0caramos1
+caramos-settings-cinnamon 1.7.0~test13-0caramos1
+caramos-settings-common 1.7.0~test13-0caramos1
+ubiquity: un 
+== grub
+50_linuxmint.cfg.distrib
+60_caramos.cfg
+60_caramos-theme.cfg
+# CaramOS: the name in the boot menu, in the computer's own list of systems (UEFI), and of the folder on the EFI
+# partition (/EFI/caramos). To use another name, change it here, then run: sudo update-grub
+# Do not set it in a second file of this folder: grub-install reads the files in no fixed order and may take either name.
+GRUB_DISTRIBUTOR="CaramOS"
+
+# Show the other systems on this computer in the boot menu, as Linux Mint does.
+GRUB_DISABLE_OS_PROBER=false
+
+# These two lines take the place of Linux Mint's 50_linuxmint.cfg. That file is kept in this folder as
+# 50_linuxmint.cfg.distrib, where GRUB does not read it: what you change or have changed there does not count, so write it
+# here. When the package caramos-branding is removed, the file gets its old name back.
+3dacba813a3683e93835ec737e72ba05  /etc/default/grub.d/50_linuxmint.cfg.distrib
+/var/lib/dpkg/info/caramos-branding.md5sums:3dacba813a3683e93835ec737e72ba05  usr/share/caramos/originals/22.3/etc/default/grub.d/50_linuxmint.cfg
+/etc/default/grub.d/60_caramos.cfg
+== efi
+BootCurrent: 0004
+Timeout: 0 seconds
+BootOrder: 0004,0002,0000,0003
+Boot0000* UiApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+Boot0002* UEFI Misc Device	PciRoot(0x0)/Pci(0x4,0x0){auto_created_boot_option}
+Boot0003* EFI Internal Shell	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(7c04a583-9e3e-4f1c-ad65-e05268d0b4d1)
+Boot0004* CaramOS	HD(1,GPT,2673d7ff-81fc-421f-83b1-6f7e20c3ee27,0x800,0x100000)/File(\EFI\caramos\shimx64.efi)
+BOOT
+caramos
+== failed
+audit: []
+== session
+c1 1000 caram seat0 tty7 active no -
+LANG=vi_VN
+XDG_CURRENT_DESKTOP=X-Cinnamon
+shim-signed
+/mnt/cd/pool/main/g/grub2-signed/grub-efi-amd64-signed_1.202.5+2.12-1ubuntu7.3_amd64.deb
+/mnt/cd/pool/main/s/shim-signed/shim-signed_1.58+15.8-0ubuntu1_amd64.deb
+== before
+BootCurrent: 0004
+BootOrder: 0004,0002,0001,0000,0003
+Boot0000* UiApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+Boot0001* UEFI QEMU DVD-ROM QM00011 	PciRoot(0x0)/Pci(0x1f,0x2)/Sata(5,65535,0){auto_created_boot_option}
+Boot0002* UEFI Misc Device	PciRoot(0x0)/Pci(0x4,0x0){auto_created_boot_option}
+Boot0003* EFI Internal Shell	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(7c04a583-9e3e-4f1c-ad65-e05268d0b4d1)
+Boot0004* CaramOS	HD(1,GPT,2673d7ff-81fc-421f-83b1-6f7e20c3ee27,0x800,0x100000)/File(\EFI\caramos\shimx64.efi)
+debs: /mnt/cd/pool/main/g/grub2-signed/grub-efi-amd64-signed_1.202.5+2.12-1ubuntu7.3_amd64.deb /mnt/cd/pool/main/s/shim-signed/shim-signed_1.58+15.8-0ubuntu1_amd64.deb
+grub-efi-amd64-signed	1.202.5+2.12-1ubuntu7.3
+shim-signed	1.58+15.8-0ubuntu1
+Installing for x86_64-efi platform.
+Installation finished. No error reported.
+Đang cài đặt shim-signed (1.58+15.8-0ubuntu1) …
+Installing grub to /boot/efi.
+Installing for x86_64-efi platform.
+Installation finished. No error reported.
+Warning: os-prober will be executed to detect other bootable partitions.
+Its output will be used to detect bootable binaries on them and create new boot entries.
+Adding boot menu entry for UEFI Firmware Settings ...
+done
+== after
+BootCurrent: 0004
+BootOrder: 0004,0002,0001,0000,0003
+Boot0000* UiApp	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(462caa21-7614-4503-836e-8ab6f4662331)
+Boot0001* UEFI QEMU DVD-ROM QM00011 	PciRoot(0x0)/Pci(0x1f,0x2)/Sata(5,65535,0){auto_created_boot_option}
+Boot0002* UEFI Misc Device	PciRoot(0x0)/Pci(0x4,0x0){auto_created_boot_option}
+Boot0003* EFI Internal Shell	FvVol(7cb8bdc9-f8eb-4f34-aaea-3ee4af6516a1)/FvFile(7c04a583-9e3e-4f1c-ad65-e05268d0b4d1)
+Boot0004* CaramOS	HD(1,GPT,2673d7ff-81fc-421f-83b1-6f7e20c3ee27,0x800,0x100000)/File(\EFI\caramos\shimx64.efi)
+BOOT
+caramos
+menuentry 'CaramOS GNU/Linux' --class caramos --class gnu-linux --class gnu --cl
+	menuentry 'CaramOS GNU/Linux, with Linux 6.14.0-37-generic' --class caramos --c
+	menuentry 'CaramOS GNU/Linux, with Linux 6.14.0-37-generic (recovery mode)' --c

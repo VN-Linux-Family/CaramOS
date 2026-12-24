@@ -129,7 +129,7 @@ Lượt thêm 11:40-12:20, trên hai máy lên từ 1.5.4 (sau N; Xfce đã tự
 - REG-03 Xfce: bảng ở khay, từng trang: thiết bị phát, thiết bị thu, mạng dây (địa chỉ, cổng, DNS), VPN, chế độ nguồn, màu nhấn mở; Wi-Fi, Bluetooth không có thiết bị trên máy ảo.
 - REG-05 Xfce: Super+V lần đầu bật lịch sử; sau ba lần chép, Super+V có đủ ba mục.
 - REG-13 hai bản: tài khoản mới "moi" (adduser): theme, icon Tela-circle, con trỏ Bibata-Modern-Classic-CaramOS, font Be Vietnam Pro 10, hình nền CaramOS; đăng nhập lần đầu ra giao diện CaramOS và cửa sổ chào lần đầu.
-- REG-10 Cinnamon: khóa màn hình trả về mặc định (idle-delay 900 s, lock-enabled, lock-delay 600 s); ở phút 26 màn hình chờ đang chạy, bấm phím thì máy đòi mật khẩu của Caram (ảnh `qa-b1-c-num-idle`, `qa-b1-c-now-office-writer2`). Đo lại từng phút ở s31.
+- REG-10 Cinnamon: khóa màn hình trả về mặc định (idle-delay 900 s, lock-enabled, lock-delay 600 s); ở phút 26 màn hình chờ đang chạy, bấm phím thì máy đòi mật khẩu của Caram (ảnh `qa-b1-c-num-idle`, `qa-b1-c-now-office-writer2`). Đo lại từng phút: màn hình chờ bật ở phút 15, phút 26 bấm phím thì đòi mật khẩu (ảnh `qa-b1-c-now-idle26-key`).
 - REG-01, REG-09 Cinnamon: cài LibreOffice như khi chọn bộ văn phòng: docx mở bằng Writer (ảnh `qa-b1-c-num-office-docx`); xlsx gắn với Calc.
 
 Thanh tác vụ Xfce: ở u16 có khe giữa thanh chính và cụm khay (tại x = 1280), ở n13 liền một dải. Lý do: máy cài ở 1280 px, phép thử đổi sang 1920; 1.6.0.1 giữ ảnh dải 1280 px, caramos-ota 1.7 làm lại ảnh theo bề rộng màn hình (74323b4a). Máy cài thẳng ở 1920 thì đã có dải 1920 từ trước.
@@ -141,6 +141,7 @@ Tắt máy giữa lần cập nhật nền đầu tiên của máy 1.6.0: preins
 ## Lỗi nhỏ và chỗ chưa xem, để sau 1.7.0 (anh đồng ý 24/12)
 
 - REG-10 trên Xfce: máy 1.x tắt màn hình ở phút 10 và khóa ở khoảng phút 25 (light-locker đếm 15 phút sau khi màn hình tắt), không phải 10 phút như REG-10 ghi. Máy vẫn tự khóa và đòi mật khẩu. Ở 1.6.0.1 cũng vậy, N không đổi gì (S3, có từ 1.6.0).
+- REG-10 trên Cinnamon: mặc định là màn hình chờ ở phút 15 và khóa sau đó 10 phút (lock-delay 600 s), tức phút 25, không phải 15+5 như qa.md ghi; máy cài từ ISO cũng vậy. Trên máy phòng thử, bộ công cụ tắt khóa, đã trả về mặc định trước khi đo.
 - REG-13: tài khoản mới mở ở 1280x800 vì màn hình của tài khoản đó chưa đặt 1920x1080 như tài khoản chính; ảnh chụp ở cỡ đó.
 - REG-03: trang Wi-Fi và Bluetooth không mở được trên máy ảo (không có thiết bị); TC-REG-03 của máy cài từ ISO (10b-4) đã xem hai trang đó với thiết bị giả.
 - REP-03: các mã chờ disk, battery, metered, in-use, no-network (có từ 1.5.4.2, không mới ở 1.7) không xem lại ở lượt này; mã chờ không thấy trên chính máy 1.x vì lúc gửi không có bản mới nào chờ.

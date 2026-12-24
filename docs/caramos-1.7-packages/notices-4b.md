@@ -208,6 +208,9 @@ Máy 1.x còn đọc thêm mấy câu của chính bước bàn giao, trong `man
   * The move waits, and says why, while the drive is short of room, another
     package is half installed or the PPA is off; the Update Center names the
     room that is missing, also when the drive is full to the end.
+  * A drive that was full to the end costs nobody CaramOS's look or Vietnamese
+    typing any more: CaramOS Looks makes its applet copies again only with
+    room, and an empty profile of Fcitx counts as a missing one.
   * caramos-settings-common: Linux Mint's upgrade tool to Mint 27 stays shut.
   * Release notes (vi): CaramOS đổi cách cập nhật, màn hình vẫn như cũ
     - Bản này gần như không có gì mới để nhìn thấy. Giao diện, bộ gõ và những
@@ -221,7 +224,8 @@ Máy 1.x còn đọc thêm mấy câu của chính bước bàn giao, trong `man
     - Máy cài mới từ 1.7.0 đã dùng cách này rồi, nên bản này chỉ sửa vài lỗi
       nhỏ.
     - Ổ đĩa không đủ chỗ để cập nhật thì Trung tâm cập nhật nói rõ cần xóa bớt
-      khoảng bao nhiêu MB.
+      khoảng bao nhiêu MB. Lỡ để ổ đầy hẳn thì giao diện và gõ tiếng Việt cũng
+      không còn mất theo.
     - Linux Mint có công cụ riêng để lên Mint 27. Chạy công cụ đó trên CaramOS
       thì máy mất bộ gõ Lotus và nhiều phần của CaramOS, nên từ bản này nó bị
       khóa.
@@ -237,7 +241,8 @@ Máy 1.x còn đọc thêm mấy câu của chính bước bàn giao, trong `man
     - A computer installed from 1.7.0 works this way already and only gets a
       few small fixes.
     - When the drive is too full for an update, the Update Center says about
-      how many MB to free.
+      how many MB to free. A drive that did fill up no longer costs you your
+      desktop look or Vietnamese typing.
     - Linux Mint has its own tool for moving to Mint 27. On CaramOS it would
       remove the Lotus input method and many other parts, so it is now locked.
 ```

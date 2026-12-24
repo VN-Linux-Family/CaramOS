@@ -2,7 +2,7 @@
 
 Tài liệu này dành cho người phát hành lần đầu. Mỗi bước có lệnh cần chạy và những điều bạn vẫn phải tự xem. Những gì lệnh tự kiểm thì nó in ra khi từ chối, nên không ghi lại ở đây. Ba lệnh lớn (`upload-test`, `tag-release`, `upload-release`) được giải thích trong [tools/release/README.md](../tools/release/README.md). Mọi lệnh chạy ở thư mục gốc của repo.
 
-Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` không có ISO và có tag `ota-x.y.z.n`; bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.n, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint).
+Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` thường không có ISO và có tag `ota-x.y.z.n`; khi ISO đang phát có lỗi mà bản cập nhật không chữa được thì có ISO riêng và tag `vx.y.z.n` (bước 7, `ISO=1`); bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.n, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint).
 
 ## Các bước (1.7.x)
 
@@ -82,7 +82,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
 
 10. **(Chỉ bản có ISO) Sửa README:** số phiên bản và link tải trong `README.md` và `README_EN.md`. Danh sách đủ: [release-version-tracking.md](release-version-tracking.md), mục "Tài liệu chính cần kiểm tra khi release".
 
-11. **Landing** (repo `VN-Linux-Family/caramos-landing`): một mục `releaseNotes` trong `src/content.js`, cả tiếng Việt lẫn tiếng Anh. Bản có ISO: ảnh xem trước link với tên file mới, rồi `VERSION` trong `server/release.js` làm sau cùng, khi `python3 -I tools/release/ppa.py offers main caramos-ota` đã ra số mới. Bản sửa nóng không đổi `VERSION`. Mở PR, merge, rồi `yarn deploy`: landing không tự deploy.
+11. **Landing** (repo `VN-Linux-Family/caramos-landing`): một mục `releaseNotes` trong `src/content.js`, cả tiếng Việt lẫn tiếng Anh. Bản có ISO: ảnh xem trước link với tên file mới, rồi `VERSION` trong `server/release.js` làm sau cùng, khi `python3 -I tools/release/ppa.py offers main caramos-ota` đã ra số mới. Bản sửa nóng không đổi `VERSION`, trừ bản sửa nóng có ISO (`ISO=1`): bản đó đổi như bản có ISO. Mở PR, merge, rồi `yarn deploy`: landing không tự deploy.
 
 12. **Ghi chú ở nơi khác.** Bản sửa nóng: thêm một dòng vào "What's new" trên trang GitHub Release của bản `vx.y.z` đang có (`gh release edit <tag> --notes-file <file>`). Rồi đăng bài thông báo.
 

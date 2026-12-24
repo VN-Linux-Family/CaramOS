@@ -40,8 +40,9 @@ class TrialTests(unittest.TestCase):
             folder.mkdir(parents=True)
             (folder / "x.ko.zst").touch()
 
-    def run_(self, command, **_options):
+    def run_(self, command, **options):
         self.commands.append(command)
+        self.assertEqual("C", options["env"]["LC_ALL"])   # what apt says goes into the log
         if command[0] == "apt-get":
             return subprocess.CompletedProcess(command, self.download, "", "E: no")
         Path(command[command.index("-c") + 2]).write_text(self.answer)

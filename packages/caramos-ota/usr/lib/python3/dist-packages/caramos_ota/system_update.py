@@ -27,7 +27,7 @@ The run
     in. When the install ends with exit code 100 (a conflict in the set, a package that does not unpack), the list is
     split and each part tried once, so one bad package does not hold back the others; the part that fails is logged.
 
-Once a week (CLEANUP_DAYS)
+Once a week (CLEANUP_DAYS), and at each run while a kernel waits for a driver
     apt-get autoremove -y and flatpak uninstall --unused: what Mint Update's launcher did. Not after a failed install.
     No autoremove while a handover to the CaramOS packages has begun and not ended (auto_update.handover_begun): a cut
     before apt unpacked the metapackage leaves the others marked as automatically installed with nothing that needs
@@ -72,8 +72,8 @@ from .errors import Stopped
 from .logging_utils import log_error, log_info, log_warn
 from .system_update_apt import (APT_GET, auto_installed, build_packages, candidate_kernel_release, command,
                                 needs, restore_auto_command)
-from .system_update_plan import (DKMS_FAILS, DKMS_NOT_TRIED, NO_ROOM, PHASE_REST, PHASE_SECURITY, WOULD_REMOVE, Pkg, Plan,
-                                 is_kernel_package, is_security, plan as make_plan)
+from .system_update_plan import (DKMS_FAILS, DKMS_NOT_TRIED, NO_ROOM, NO_ROOM_KERNEL, PHASE_REST, PHASE_SECURITY,
+                                 WOULD_REMOVE, Pkg, Plan, is_kernel_package, is_security, plan as make_plan)
 
 STATE_FILE = STATE_DIR / "system-update.json"
 NOTICE_FILE = STATE_DIR / "reboot-required-notice"
@@ -401,9 +401,11 @@ def kernel_waits_for(snapshot: Snapshot, names: list[str]) -> str:
         return ""
     need = reckon(kernel)
     if lacking := shortage(need):   # before the trial, which needs room itself
-        return f"{NO_ROOM}: {diskspace.detail(lacking)}"
+        return f"{NO_ROOM_KERNEL}: {diskspace.detail(lacking)}"
     # The kernels that really come: a computer on Ubuntu's first list (6.8) does not get the one of the HWE list.
     releases = need.kernels if need else tuple(filter(None, [snapshot.kernel_release]))
+    if releases:
+        snapshot.kernel_release = releases[-1]   # what the log and the restart notice name
     try:
         failing = sorted({module for release in releases for module in _trial().failing(
             release, apt_get=APT_GET, stop_asked=lambda: _stop_asked)})
@@ -599,6 +601,8 @@ def _refusal(simulation: own_apps.Simulation) -> str:
 
 
 def cleanup_due(state: dict[str, Any]) -> bool:
+    if str(state.get("waits") or "").startswith(f"{DKMS_FAILS}: "):
+        return True   # the driver can be what an app left that was removed (VirtualBox): without it the kernel comes
     age = _age(state.get("last_cleanup"))
     return age is None or age > timedelta(days=CLEANUP_DAYS)
 
@@ -660,7 +664,7 @@ def _note_waits(state: dict[str, Any], snapshot: Snapshot) -> None:
         return
     why = str(state.get("waits") or "")
     kernel_there = any(is_kernel_package(pkg.name) and pkg.candidate != pkg.installed for pkg in snapshot.packages)
-    if not (kernel_there and why.startswith((f"{DKMS_FAILS}: ", f"{NO_ROOM}: /boot "))):
+    if not (kernel_there and why.startswith((f"{DKMS_FAILS}: ", f"{NO_ROOM_KERNEL}: "))):
         kept_for = _old_kernel("waiting_for", default=[])
         state["waits"] = f"{DKMS_FAILS}: {', '.join(kept_for)}" if kept_for else ""
 
@@ -684,7 +688,7 @@ def _update() -> int:
         lacking = shortage(reckon(result.install))
         if lacking and any(is_kernel_package(name) for name in result.install):
             # The kernel is the largest part of it: without it the security fixes may fit.
-            state["waits"] = f"{NO_ROOM}: {diskspace.detail(lacking)}"
+            state["waits"] = f"{NO_ROOM_KERNEL}: {diskspace.detail(lacking)}"
             result = make_plan(snapshot.packages, phase=phase, running_kernel=os.uname().release,
                                kernel_waits_for=state["waits"])
             _log_plan(phase, result, snapshot.packages)
@@ -701,6 +705,8 @@ def _update() -> int:
             failed = bool(install_all(result.install, installed))
         finally:
             restore_auto_marks(installed, snapshot.auto)
+        if any(is_kernel_package(name) for name in installed):
+            _old_kernel("look_again", run_command)     # the restart that the notice asks for starts this kernel then
         state["last_phase"] = phase
         write_reboot_notice(result, installed, snapshot.kernel_release)
         log_info(f"System update ({phase}): {len(installed)} package(s) installed"

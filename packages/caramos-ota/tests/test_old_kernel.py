@@ -22,6 +22,7 @@ submenu 'Advanced options for CaramOS' $menuentry_id_option 'gnulinux-advanced-{
 \tmenuentry 'CaramOS, with Linux {OLD} (recovery mode)' $menuentry_id_option 'gnulinux-{OLD}-recovery-{DISK}' {{
 }}
 """
+NEW_MENU = f"{MENU}# written again\n"
 STUCK = f"""bash ii 
 linux-generic-hwe-24.04 iU 
 linux-headers-{NEW} iF 
@@ -38,11 +39,13 @@ class OldKernelTests(unittest.TestCase):
             self.enterContext(patch.object(old_kernel, f"log_{level}", self.logs.append))
         self.enterContext(patch.object(old_kernel, "ROOT", self.root))
         self.listed, self.grub = STUCK, 0
+        self.new_menu = NEW_MENU
         self.commands: list[str] = []
         self.file("boot/grub/grub.cfg", MENU)
         self.file("etc/default/grub", "GRUB_DEFAULT=0\nGRUB_TIMEOUT=0\n")
         for release in (OLD, NEW):
             self.file(f"boot/vmlinuz-{release}", "")
+            self.file(f"boot/initrd.img-{release}", "")
         self.known("evdi/1.14", OLD)
 
     def file(self, path: str, text: str) -> None:
@@ -57,6 +60,9 @@ class OldKernelTests(unittest.TestCase):
 
     def run_(self, command):
         self.commands.append(command[0])
+        if command[0] == "update-grub":
+            self.assertEqual("-o", command[1])
+            Path(command[2]).write_text(self.new_menu)
         return (0, self.listed) if command[0] == "dpkg-query" else (self.grub, "")
 
     def free(self, running: str = OLD) -> bool:
@@ -130,6 +136,50 @@ class OldKernelTests(unittest.TestCase):
         self.grub = 1
         old_kernel.look_again(self.run_)
         self.assertEqual(OLD, old_kernel.kept())
+
+        self.assertEqual(MENU, (self.root / old_kernel.MENU).read_text())
+        self.grub, self.new_menu = 0, ""
+        old_kernel.look_again(self.run_)
+        self.assertEqual((OLD, MENU), (old_kernel.kept(), (self.root / old_kernel.MENU).read_text()))
+        self.new_menu = NEW_MENU
+        old_kernel.look_again(self.run_)
+        self.assertEqual(NEW_MENU, (self.root / old_kernel.MENU).read_text())
+        self.assertEqual(["grub.cfg"], [path.name for path in (self.root / "boot/grub").iterdir()])
+
+    def test_a_power_cut_before_the_new_menu_is_there(self) -> None:
+        """The old menu starts the old kernel still: the next run has to know that the menu is not written yet."""
+
+        self.free()
+        self.known("evdi/1.14", NEW)
+        with self.assertRaises(KeyboardInterrupt):
+            old_kernel.look_again(lambda command: (_ for _ in ()).throw(KeyboardInterrupt()))
+        self.assertFalse(self.there(old_kernel.DEFAULT), "GRUB would still read it")
+        self.commands.clear()
+        old_kernel.look_again(self.run_)
+        self.assertEqual(["update-grub"], self.commands)
+        self.assertEqual(NEW_MENU, (self.root / old_kernel.MENU).read_text())
+        self.assertFalse(any(self.there(path) for path in (old_kernel.DEFAULT, old_kernel.GOING, old_kernel.SKIP)))
+
+    def test_never_to_a_kernel_without_an_initrd(self) -> None:
+        self.free()
+        self.known("evdi/1.14", NEW)
+        (self.root / f"boot/initrd.img-{NEW}").unlink()
+        old_kernel.look_again(self.run_)
+        self.assertEqual(OLD, old_kernel.kept())
+        self.assertNotIn("update-grub", self.commands)
+
+    def test_the_file_is_the_last_one_that_grub_reads(self) -> None:
+        self.assertEqual("99-own.cfg", min("99-own.cfg", Path(old_kernel.DEFAULT).name))
+        self.assertFalse(old_kernel.GOING.endswith(".cfg"))
+
+    def test_an_entry_after_the_submenu_is_not_in_it(self) -> None:
+        """As grub-customizer writes them."""
+
+        name = f"gnulinux-{OLD}-advanced-{DISK}"
+        self.file("boot/grub/grub.cfg", f"submenu 'x' $menuentry_id_option 'gnulinux-advanced-{DISK}' {{\n\tmenuentry 'y' "
+                  f"$menuentry_id_option 'gnulinux-{NEW}-advanced-{DISK}' {{\n\t}}\n}}\n"
+                  f"menuentry 'z' $menuentry_id_option '{name}' {{\n}}\n")
+        self.assertEqual(name, old_kernel.menu_entry(OLD))
 
     def test_files_of_somebody_else_stay(self) -> None:
         self.file(old_kernel.SKIP, "")

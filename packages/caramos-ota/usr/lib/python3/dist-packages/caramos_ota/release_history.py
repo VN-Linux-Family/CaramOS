@@ -22,8 +22,8 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "CaramOS Looks. Tên biểu tượng trên hình nền sáng màu dễ đọc hơn.",
             "Máy có VirtualBox, màn hình cắm qua USB (DisplayLink) hay vài loại USB Wi-Fi Realtek: khi driver chưa "
             "chạy được với nhân Linux mới, máy giữ nhân đang dùng, các bản vá khác vẫn cài bình thường. Trung tâm cập "
-            "nhật cho bạn biết máy đang chờ driver nào. Máy nào đã kẹt vì chuyện này, cài gì cũng báo lỗi, thì tự hết "
-            "và vẫn giữ driver.",
+            "nhật cho bạn biết máy đang chờ driver nào. Máy nào đã kẹt vì chuyện này, cài gì cũng báo lỗi, sẽ tự hết "
+            "sau lần cập nhật hệ thống tới, driver vẫn dùng được.",
             "Trang Có gì mới tách từng ý thành đoạn riêng cho dễ đọc.",
             "Máy cài mới từ 1.7.0: khi bạn tắt Tự động cập nhật, máy chờ bạn bấm Cập nhật rồi mới lên phiên bản "
             "CaramOS mới. Trên bản Cinnamon, biểu tượng của LibreOffice rõ nét ở cả chế độ sáng và tối, biểu tượng "
@@ -41,7 +41,7 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "Computers with VirtualBox, a DisplayLink USB display or certain Realtek USB Wi-Fi adapters: when the "
             "driver does not work with a new Linux kernel yet, the computer keeps the kernel it has and still gets all "
             "other fixes. The Update Center names the driver it is waiting for. A computer that got stuck this way, "
-            "where every install fails, recovers by itself and keeps its driver.",
+            "where every install fails, recovers with its next system update and keeps its driver.",
             "What's new gives every note a paragraph of its own.",
             "New installs from 1.7.0: with Automatic updates off, a new CaramOS version waits until you click Update. "
             "On the Cinnamon edition, LibreOffice's icons are clear in light and dark mode, and taskbar icons are no "

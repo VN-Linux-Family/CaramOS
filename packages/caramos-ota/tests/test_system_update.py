@@ -746,6 +746,17 @@ class RebootNoticeTests(RunTestCase):
         self.assertEqual(su.run(), 0)
         self.assertEqual(self.notice.read_text(encoding="utf-8"), f"{KERNEL}\n")
 
+    def test_the_old_kernel_is_looked_at_before_the_plan_and_after_a_new_kernel(self):
+        """The driver builds for the one that just came: the restart that the notice asks for has to start it."""
+
+        self.packages(*self.kernel_group(SECURITY), pkg("a", SECURITY))
+        with patch.object(old_kernel, "look_again") as look:
+            su.run()
+            self.assertEqual(2, look.call_count)
+            self.packages(pkg("a", SECURITY))
+            su.run()
+        self.assertEqual(3, look.call_count)
+
     def test_no_kernel_no_notice(self):
         self.packages(pkg("a", SECURITY))
         su.run()
@@ -859,12 +870,21 @@ class KernelWaitsTests(RunTestCase):
         self.assertFalse(self.notice.exists())
         self.assertEqual("dkms-does-not-build: evdi/1.14.2+dfsg", self.state()["waits"])
 
+    def test_a_driver_that_nothing_needs_any_more_goes_the_same_day(self) -> None:
+        """App Center removes the app VirtualBox only: its driver stays, and the kernel would wait for the weekly cleanup."""
+
+        self.write_state(last_cleanup=su._stamp())
+        self.kernel_run(failing=["virtualbox/7.0.16"])
+
+        self.assertTrue([call for call in self.runner.calls if "autoremove" in call])
+
     def test_the_kernel_that_really_comes_is_tried(self) -> None:
         """A computer on Ubuntu's first list gets 6.8, whatever the HWE list offers."""
 
         _code, trial = self.kernel_run(kernels=("6.8.0-163-generic",))
 
         self.assertEqual(["6.8.0-163-generic"], [call.args[0] for call in trial.call_args_list])
+        self.assertEqual("6.8.0-163-generic\n", self.notice.read_text(encoding="utf-8"))
 
     def test_no_room_in_boot_keeps_the_kernel_out_and_builds_nothing(self) -> None:
         code, trial = self.kernel_run(lacking=[su.diskspace.Shortage("/boot", 300 * self.MIB, 100 * self.MIB)])
@@ -872,7 +892,7 @@ class KernelWaitsTests(RunTestCase):
         self.assertEqual(0, code)
         self.assertEqual([["bash"]], self.runner.installs())
         trial.assert_not_called()
-        self.assertEqual("no-room: /boot 200", self.state()["waits"])
+        self.assertEqual("no-room-for-kernel: /boot 200", self.state()["waits"])
 
     def test_everything_builds_and_there_is_room(self) -> None:
         self.write_state(waits="dkms-does-not-build: evdi/1")
@@ -941,7 +961,7 @@ class KernelWaitsTests(RunTestCase):
                 patch.object(su, "shortage", side_effect=lambda need: [full] if need.installed > 3 else []):
             self.assertEqual(0, su.run())
         self.assertEqual([["bash"]], self.runner.installs())
-        self.assertEqual("no-room: / 100", self.state()["waits"])
+        self.assertEqual("no-room-for-kernel: / 100", self.state()["waits"])
 
     def test_a_small_update_does_not_need_the_room_of_a_kernel(self) -> None:
         sizes = []

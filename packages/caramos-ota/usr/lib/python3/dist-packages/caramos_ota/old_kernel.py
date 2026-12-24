@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -27,7 +28,8 @@ from .logging_utils import log_info, log_warn
 
 ROOT = Path("/")
 SKIP = "etc/dkms/no-autoinstall-errors"
-DEFAULT = "etc/default/grub.d/90-caramos-old-kernel.cfg"
+DEFAULT = "etc/default/grub.d/zz-caramos-old-kernel.cfg"   # the last one: a GRUB_DEFAULT=0 in a 99-....cfg would win
+GOING = f"{DEFAULT}.going"   # DEFAULT while look_again() writes the menu without it: GRUB reads *.cfg only
 MENU = "boot/grub/grub.cfg"
 OURS = "# CaramOS: "
 SKIP_TEXT = (f"{OURS}a driver that does not build for the newest kernel does not stop the installation of software.\n"
@@ -61,11 +63,14 @@ def _write(path: str, text: str) -> None:
 def menu_entry(release: str) -> str:
     """What GRUB_DEFAULT has to say for that kernel, from the ids of the menu that is there; "" when it is not in it."""
 
-    ids = re.findall(r"^\s*(menuentry|submenu)\s.*?\$menuentry_id_option '([A-Za-z0-9._+-]+)'", _read(MENU),
+    # A bracket at the beginning of a line closes the submenu: what is in it is indented.
+    ids = re.findall(r"^(?:\s*(menuentry|submenu)\s.*?\$menuentry_id_option '([A-Za-z0-9._+-]+)'|\})", _read(MENU),
                      re.MULTILINE)
     submenu = ""
     for kind, name in ids:
-        if kind == "submenu":
+        if not kind:
+            submenu = ""
+        elif kind == "submenu":
             submenu = name
         elif name.startswith(f"gnulinux-{release}-advanced-"):
             return f"{submenu}>{name}" if submenu else name
@@ -141,24 +146,54 @@ def _newest() -> str:
     return newest
 
 
+def _write_menu(run: Run) -> tuple[int, str]:
+    """update-grub, but the menu changes with a rename: update-grub writes over the one in use, and a power cut or a
+    full /boot at that moment leaves half a menu, with which the computer stops at GRUB's prompt (as caramos-desktop's
+    lib/boot.sh)."""
+
+    menu = (ROOT / MENU).resolve()
+    new = menu.with_name(f"{menu.name}.caramos-new")
+    new.unlink(missing_ok=True)
+    try:
+        code, output = run(["update-grub", "-o", str(new)])
+        if code == 0 and new.exists():         # a person's own update-grub that takes no -o has written the menu itself
+            if not new.stat().st_size:
+                return 1, "the new menu is empty"
+            shutil.copymode(menu, new)
+            with new.open("rb") as handle:
+                os.fsync(handle.fileno())
+            os.replace(new, menu)
+        return code, output
+    except OSError as error:
+        return 1, str(error)
+    finally:
+        new.unlink(missing_ok=True)
+        new.with_name(f"{new.name}.new").unlink(missing_ok=True)
+
+
 def look_again(run: Run) -> None:
     """At each system update, with a whole dpkg: the files of free() go when no driver needs them any more. DEFAULT goes
     when each driver that the kept kernel uses is built for the newest one, or its package is gone. Files of the same
     name that somebody else wrote stay."""
 
+    if (ROOT / GOING).exists() and not (ROOT / DEFAULT).exists():
+        os.replace(ROOT / GOING, ROOT / DEFAULT)     # cut before the menu was written: it still has the old default
     release, skips = kept(), _read(SKIP).startswith(OURS)
     if not release and not skips:
         return
     newest = _newest()
     missing = dkms_trial.to_build(newest, release or os.uname().release, ROOT / "var/lib/dkms") if newest else {}
+    if release and newest and not (ROOT / f"boot/initrd.img-{newest}").exists():
+        log_warn(f"The boot menu keeps kernel {release}: {newest} has no initrd")   # it would not find its own disk
+        return
     if release and not any(missing.values()):
-        setting = _read(DEFAULT)
-        (ROOT / DEFAULT).unlink()
-        code, output = run(["update-grub"])
+        os.replace(ROOT / DEFAULT, ROOT / GOING)
+        code, output = _write_menu(run)
         if code != 0:
-            _write(DEFAULT, setting)       # the menu still has the old default: again at the next run
+            os.replace(ROOT / GOING, ROOT / DEFAULT)       # the menu still has the old default: again at the next run
             log_warn(f"The boot menu keeps kernel {release}: update-grub failed (exit code {code}): {output[-300:]}")
             return
+        (ROOT / GOING).unlink(missing_ok=True)
         log_info(f"Every driver works with kernel {newest}: the computer starts it from now on, not {release}")
     if skips and not missing:
         (ROOT / SKIP).unlink()

@@ -74,7 +74,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    make upload-release VERSION=x.y.z.n
    ```
 
-   - Lệnh chờ từng nhóm gói như ở bước 5, và hỏi gõ số hai lần: lúc đầu, và trước caramos-ota, gói tới mọi máy. caramos-ota chỉ đi từ thứ Hai tới thứ Năm, 8:00 tới 12:00 giờ Việt Nam. Trước lần hỏi thứ hai, bạn xem ticket, và xem lịch: không phát hành vào ngày trước lễ.
+   - Lệnh chờ từng nhóm gói như ở bước 5, và hỏi gõ số hai lần: lúc đầu, và trước caramos-ota, gói tới mọi máy. caramos-ota đi được mọi ngày trong tuần, nhưng chỉ từ 8:00 tới 12:00 giờ Việt Nam. Trước lần hỏi thứ hai, bạn xem ticket, và xem lịch: không phát hành vào ngày trước lễ.
    - `ANY_HOUR=1` bỏ giới hạn giờ (không bỏ câu hỏi), chỉ cho bản sửa không chờ tới sáng được.
    - Một gói lẻ dựng hỏng trên PPA chính: số mới của nó đổi danh sách gói trong caramos-ota, nên cả bản cần số mới (1.7.0 thành 1.7.0.1). `caramos-desktop` hay caramos-ota dựng hỏng: xem "Chỉ dựng lại gói" bên dưới.
 

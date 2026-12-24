@@ -418,6 +418,41 @@ class HelperInstallTests(unittest.TestCase):
             ["bcmwl-kernel-source"], online=True, detect=detect, apt_codes=(0, 100))
         self.assertEqual((False, "apt"), (ok, error))
 
+    def failed_install(self, states, series="resolute", apt_codes=(0, 100, 0)):
+        """Broadcom's driver does not install. states: dpkg's packages before it and after it, in turn."""
+
+        rows = ["".join(f"{name} {state}\n" for name, state in one.items()) for one in states]
+        with mock.patch.object(helper, "_dpkg_states", side_effect=rows), \
+                mock.patch.object(helper.series_table, "here", return_value=helper.series_table.BY_UBUNTU[series]):
+            return self.run_install(["broadcom-sta-dkms"], online=True, detect=FakeDetect({"broadcom-sta-dkms": {}}),
+                                    apt_codes=apt_codes)
+
+    BEFORE = {"dkms": "ii", "old-driver": "rc"}
+    BROKEN = {**BEFORE, "broadcom-sta-common": "ii", "broadcom-sta-dkms": "iF"}
+
+    def test_a_driver_that_does_not_build_is_taken_back(self) -> None:
+        """dpkg would fail at every later install, and the driver has put the open one's modules on a blacklist."""
+
+        (ok, _restart, _packages, error), calls, _events, _run = self.failed_install([self.BEFORE, self.BROKEN])
+        self.assertEqual((False, "apt"), (ok, error))
+        self.assertEqual(["apt-get", "purge", "-y", "--", "broadcom-sta-common", "broadcom-sta-dkms"], calls[-1])
+
+    def test_an_install_that_broke_nothing_new_takes_nothing_back(self) -> None:
+        for after in (self.BEFORE, {**self.BEFORE, "broadcom-sta-common": "ii"}, {**self.BEFORE, "dkms": "iF"}):
+            with self.subTest(after):
+                _result, calls, _events, _run = self.failed_install([self.BEFORE, after])
+                self.assertEqual("install", calls[-1][1])
+
+    def test_caramos_1_does_as_before(self) -> None:
+        _result, calls, _events, _run = self.failed_install([self.BEFORE, self.BROKEN], series="noble")
+        self.assertEqual("install", calls[-1][1])
+
+    def test_taking_back_that_fails_is_told(self) -> None:
+        (ok, _restart, _packages, error), _calls, events, _run = self.failed_install(
+            [self.BEFORE, self.BROKEN], apt_codes=(0, 100, 100))
+        self.assertEqual((False, "apt"), (ok, error))
+        self.assertIn("could not be removed again", events[-1]["line"])
+
     def test_main_needs_root(self) -> None:
         with mock.patch.object(helper.os, "geteuid", return_value=1000), redirect_stdout(io.StringIO()), \
                 mock.patch("sys.stderr", new=io.StringIO()):

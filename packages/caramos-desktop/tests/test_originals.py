@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 
 from fakepkg import LIB, composed_deb, failpoints, make_deb
-from harness import KILLED, FakeRoot
+from harness import FAKEROOT_INTERRUPTED, KILLED, FakeRoot
 
 CONF = "/etc/o.conf"
 GRUB = "/etc/default/grub"
@@ -372,7 +372,7 @@ class FunctionTests(RootCase):
         """Run the code after the two libraries, in a script of the package p; return what it printed. `command` runs
         the shell."""
         result = self.run_sh(code, *args, path=path, command=command)
-        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual((result.returncode, result.stderr.replace(FAKEROOT_INTERRUPTED, "")), (0, ""))
         return result.stdout
 
     def run_sh(

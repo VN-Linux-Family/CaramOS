@@ -71,6 +71,18 @@ class Numbers(unittest.TestCase):
                 if "ubuntu" not in resolute_ubuntu:
                     self.assert_rising(resolute_ubuntu, resolute_ubuntu + "build1", resolute)
 
+    def test_a_patch_of_noble_has_its_twin(self):
+        """1.7.0 gave docklike a second patch (apps with pkexec) and Mint 27's build did not have it: the two lists of
+        patches lie in two files, and nothing else compares them."""
+
+        for folder in ("xfce4-docklike-plugin", "xfdesktop4"):
+            noble = (PACKAGES / folder / "debian/patches/series").read_text(encoding="utf-8").split()
+            recipe = (PACKAGES / folder / "series/resolute/recipe.mk").read_text(encoding="utf-8")
+            for patch in (name for name in noble if name.startswith("caramos-")):
+                with self.subTest(folder, patch=patch):
+                    self.assertIn(f"/{patch}", recipe)
+                    self.assertTrue((PACKAGES / folder / "series/resolute/patches" / patch).is_file())
+
     def test_lotus(self):
         lotus = self.version("fcitx5-lotus")
         theirs = lotus.split("+")[0]

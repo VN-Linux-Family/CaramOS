@@ -4,7 +4,7 @@ debian/caramos-branding.d/20-boot.line-back	ce69c6eb2db41d7292b4eec704dee00ab899
 debian/caramos-settings-common.d/40-system.originals	66ae390bb6c63e1ba140a9b9eb3caf937c43fc4bcd2a527ea51ba6234927db70
 debian/caramos-settings-common.d/60-mintreport.patches	a8af2cef2269979740751658e76347037bb1d136fb4acaf3c16ecdf981e9480d
 payload/caramos-settings-common/etc/apt/sources.list.d/fcitx5-lotus.list	4b95681019c827b0fa665e37db35e23fecd3caf52b043b2821eb316f1d4eac5d
-payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml	c587b9829d142be8620e65995cbcd38e8567f2e3551616342ae1c7e731fdb074
+payload/caramos-settings-xfce/usr/share/caramos/xfce/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml	c41006a034aa979fca68f40319fbc0adc4de134bdbc5f15510aff3adc128bfc3
 patches/hidden-password-fcitx/6.8/fcitxInputMethod.js.patch	patches/hidden-password/6.6/inputMethod.js.patch	4a980855c531cd962b1f515b697c1a47486a11741c60c39e108148a8d9b1acf8
 patches/mintreport-name/1.6/app.py.patch	patches/mintreport-look/1.6/app.py.patch	72d985367c78944de2e09e99ba38f01108365d2cab11c7fb8e97f1391bd19d96
 patches/running-dot/6.8/appGroup.js.patch	patches/running-dot/6.6/appGroup.js.patch	4270deb364958137f0d95540a47f518031dc7d07750598911b9d7384fe3fd00b

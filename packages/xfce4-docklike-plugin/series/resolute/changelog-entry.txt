@@ -7,3 +7,6 @@
     - when a group's icon is not in the icon theme, the icon theme is read
       again: GtkIconTheme only notices new icons when a theme directory
       itself changes.
+  * Pinned apps that ask for the administrator's password themselves
+    (Exec=pkexec), such as Software Sources, open
+    (debian/patches/caramos-start-pkexec-apps.patch).

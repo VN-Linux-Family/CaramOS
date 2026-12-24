@@ -1,0 +1,40 @@
+Description: Pinned apps that ask for the password themselves open
+ A press on a pinned app whose desktop entry says "Exec=pkexec ..." did
+ nothing, without a word: g_app_info_launch() starts the app through a
+ process that ends at once, and pkexec refuses to work for a program that
+ has lost its parent ("Refusing to render service to dead parents."). On
+ Linux Mint these are Software Sources, the login window's settings and
+ System Administration. Start the app as a child of the panel, as Xfce's
+ own menu does, and collect it when it ends.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: no
+Last-Update: 2026-12-24
+---
+--- a/src/AppInfos.cpp
++++ b/src/AppInfos.cpp
+@@ -23,6 +23,12 @@
+ 
+ #include <unordered_set>
+ 
++// GLib's own function collects the app: the panel closes this library when the dock is removed, maybe before that
++static void onAppStarted(GDesktopAppInfo* info, GPid pid, gpointer data)
++{
++	g_child_watch_add(pid, (GChildWatchFunc)(void (*)(void))g_spawn_close_pid, nullptr);
++}
++
+ void AppInfo::launch()
+ {
+ 	if (mGAppInfo)
+@@ -30,7 +36,11 @@
+ 		GError* error = nullptr;
+ 		GdkAppLaunchContext* context = gdk_display_get_app_launch_context(Plugin::mDisplay);
+ 
+-		if (!g_app_info_launch(G_APP_INFO(mGAppInfo.get()), nullptr, G_APP_LAUNCH_CONTEXT(context), &error))
++		// The app stays a child of the panel, as with Xfce's own menu. g_app_info_launch() starts it through
++		// a process that ends at once, and pkexec refuses to work for a program that has lost its parent
++		if (!g_desktop_app_info_launch_uris_as_manager(mGAppInfo.get(), nullptr, G_APP_LAUNCH_CONTEXT(context),
++				(GSpawnFlags)(G_SPAWN_SEARCH_PATH | G_SPAWN_DO_NOT_REAP_CHILD), nullptr, nullptr,
++				onAppStarted, nullptr, &error))
+ 		{
+ 			g_warning("Failed to launch app '%s': %s", mName.c_str(), error->message);
+ 			g_error_free(error);

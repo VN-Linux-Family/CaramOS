@@ -2,12 +2,17 @@
 <!-- CaramOS Xfce: Mint's xfce4-power-manager.xml, with the power button asking what to do (log out, restart, shut
      down...) as on CaramOS Cinnamon. Xfce's power manager takes the button from logind, and its own default is to do
      nothing. When the screen goes blank is no setting of Xfce 4.20's power manager any more:
-     autostart/caramos-screen-blank.desktop. -->
+     autostart/caramos-screen-blank.desktop. The monitor's own sleep and off still are: at 15 minutes too, as in 1.7.0,
+     because light-locker counts from the monitor's sleep and Xfce's own 10 minutes come first. -->
 
 <channel name="xfce4-power-manager" version="1.0">
   <property name="xfce4-power-manager" type="empty">
     <property name="power-button-action" type="uint" value="3"/>
     <property name="lid-action-on-battery" type="uint" value="1"/>
     <property name="show-panel-label" type="int" value="0"/>
+    <property name="dpms-on-ac-sleep" type="uint" value="15"/>
+    <property name="dpms-on-ac-off" type="uint" value="15"/>
+    <property name="dpms-on-battery-sleep" type="uint" value="15"/>
+    <property name="dpms-on-battery-off" type="uint" value="15"/>
   </property>
 </channel>

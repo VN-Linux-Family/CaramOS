@@ -27,8 +27,6 @@ cinnamon	gnome-terminal	the terminal is Velocitty
 cinnamon	gnome-terminal-data	the terminal is Velocitty
 cinnamon	gnome-power-manager	the graphs of the battery, in English only; the battery itself is in System Settings
 cinnamon	gnome-settings-daemon-common	the settings of gnome-settings-daemon and mutter, which Cinnamon does not use; on 1.x gnome-power-manager pulled it in
-both	yelp	the help pages of GNOME programs, in English only; Mint 27 has none
-both	yelp-xsl	the help pages of GNOME programs, in English only; Mint 27 has none
 both	neofetch	gone from Ubuntu; our fastfetch brings the command
 # Parts that no person sees.
 both	aptdaemon	aptkit has its place in Mint's programs

@@ -17,7 +17,7 @@ COMMANDS = {"fdisk": "fdisk", "cfdisk": "fdisk", "sfdisk": "fdisk", "dhclient": 
             "lsmem": "util-linux-extra", "newgrp": "util-linux-extra", "lslogins": "util-linux-extra"}
 # Libraries that programs from outside the archive (App Center, pip, AppImages) expect, as they did on 1.x.
 LIBRARIES = ("gir1.2-ayatanaappindicator3-0.1",)
-PROGRAMS = ("baobab", "gnome-online-accounts-gtk", "papirus-icon-theme", "yaru-theme-icon", "humanity-icon-theme")
+PROGRAMS = ("baobab", "yelp", "gnome-online-accounts-gtk", "papirus-icon-theme", "yaru-theme-icon", "humanity-icon-theme")
 
 
 def had(edition: str) -> set[str]:

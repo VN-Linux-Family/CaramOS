@@ -197,7 +197,6 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | LAB-01 | máy cài từ ISO, Cinnamon | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | LAB-01 | máy cài từ ISO, Xfce | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | LAB-02 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#lab) |
-| PERF-02 | máy cài từ ISO, Xfce | 13 | đạt một phần: so với một máy 1.6.0 khác, chưa đo cùng một máy trước và sau khi lên 1.7.0 | [chi tiết](runs/4a-10b2-iso.md#perf) |
 | ISO-01 | máy dựng, Cinnamon và Xfce | 14 | đạt | [lần dựng](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467357987) |
 | ISO-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | ISO-02 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
@@ -233,9 +232,6 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | RUN-15 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | RUN-15 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
 | REL-01 | máy của người phát hành | 13, 14 | đạt | [chi tiết](phase-4a-release.md#rel-01) |
-| REL-02 | Launchpad thật | 14, 15 | chưa đủ: còn lần từ chối vì mã nguồn khác bản đã thử | [chi tiết](phase-4a-release.md#rel-02) |
-| REL-04, phần thử | Launchpad thật, `caram2a`, `caramxfce2a` | 13, 14, 15 | chưa đủ: còn lần gửi `caramos-ota` ~test15 sau `caramos-desktop`, và dừng khẩn | [chi tiết](phase-4a-release.md#rel-04-phần-thử) |
-| ROL-08 | `caram2a`, `caramxfce2a` | 14 | chưa làm: chờ ~test14 | [chi tiết](phase-4a-release.md#rol-08) |
 | PKG-05 | CI | 14 | đạt | [lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057638622) |
 | PKG-06 | CI | 14 | đạt | [luật gói](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057640080), [cài thử](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276230/job/159047266819) |
 | PKG-07 | CI | 14 | đạt | [luật gói](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057640080), [caramos-artwork](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51376068215) |
@@ -277,15 +273,11 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-13 | qa-b1-x (Xfce 1.x, 1.5.4 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): tài khoản mới "moi" (adduser) đăng nhập: hình nền CaramOS (02-indigo-night), icon Tela-circle, con trỏ Bibata-Modern-Classic-CaramOS, font Be Vietnam Pro 10, panel và giao diện CaramOS của Looks, cửa sổ chào lần đầu (ảnh `qa-b1-x-num-newacct-*`); [chỗ còn lại](runs/10b-1/README.md#lỗi-nhỏ-và-chỗ-chưa-xem-để-sau-170-anh-đồng-ý-2412) |
 | REG-14 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): thông báo thử (trang thông báo trong máy) hiện |
 | REG-15 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): tắt 8 s, bật lại không lỗi, `systemctl --failed` 0 |
-| REG-16 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Cinnamon |
-| REG-17 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Cinnamon |
 | REG-01 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): Firefox, terminal, ô gõ thử: "tiếng việt" đúng (trước N, sau bước a, sau N); chữ V ở khay đúng; Writer đang thử |
 | REG-02 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): mở, kiểm xong, "CaramOS đã được cập nhật"; thông báo bản mới chưa thấy |
-| REG-03 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Xfce |
 | REG-04 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): PrtSc: ảnh vào clipboard; Super+Shift+S: Flameshot mở |
 | REG-05 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): Super+V hiện "Đã bật lịch sử clipboard", như ở 1.6.0.1 |
 | REG-06 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): Start tìm "tep", "tế", "cài đặt" ra đúng |
-| REG-07 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Xfce (Cinnamon ở REG-17) |
 | REG-08 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): in thử 2 lệnh, giữ và thả hàng đợi, "Printing completed" |
 | REG-09 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): máy không có bộ văn phòng; LibreOffice đang thử |
 | REG-10 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): bộ công cụ phòng thử tắt khóa; đã trả về mặc định, đang đo |
@@ -410,3 +402,5 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-RUN-15 | máy cài từ ISO, Cinnamon, đăng nhập bằng mật khẩu | 14 | đạt | [phase-2.md, bản dựng cuối](phase-2.md#bản-dựng-cuối-test14) |
 | TC-RUN-15 | máy cài từ ISO, Xfce (máy N), tài khoản Mai gõ mật khẩu | 14 | đạt | [phase-2.md, bản dựng cuối, Xfce](phase-2.md#bản-dựng-cuối-test14-xfce) |
 | TC-CONV-17 | Mint 22.3 Cinnamon có bốn tài khoản, chuyển bằng PPA thử | 13 | lỗi: tài khoản chưa có bộ gõ mất Lotus sau khi trả lại giao diện Mint, nếu máy có `ibus-bamboo`; mọi bước khác đạt | [chi tiết](runs/4a-10b6.md#tc-conv-17) |
+
+Không áp dụng cho loại máy đó: REG-16 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-17 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-03 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N); REG-07 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N).

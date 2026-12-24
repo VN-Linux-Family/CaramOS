@@ -4860,6 +4860,8 @@ def repair_undo():
         xfce.put_bars_back(before)
         REPAIRED.unlink(missing_ok=True)
         return True
+    import apply
+    apply.calendar_can_go()
     for key in PANEL_KEYS:
         value = before.get(key) if isinstance(before, dict) else None
         if isinstance(value, str) and value:

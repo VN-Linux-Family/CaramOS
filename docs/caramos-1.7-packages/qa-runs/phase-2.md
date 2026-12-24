@@ -589,6 +589,23 @@ Chạy ngày 23/12/2026 trên một máy dựng có KVM. Bốn máy ảo cài t�
 
 **Thêm ngày 24/12/2026, cho lần so trên ISO của commit chốt (Task 16).** Đối chiếu code đã merge sau `f836d1c9` và `d1ce33e9` với bản ghi của hai máy ở trên: lần so sau sẽ báo thêm đúng 13 file, giống nhau ở hai bản. Cả 13 luật đã vào `golden-allow-2e.txt`. 11 luật ghi số PR (#469, #478, #479), hai luật của CaramOS Looks ghi số commit (`4e779c41`) vì thay đổi đó chưa có PR. `expected-files.tsv` thêm một dòng cho `ubi-timezone.py` của trình cài đặt (hook 0250 vừa sửa file này). File này bớt mười dòng của `xfce4-caramos-plugin`: gói lên 2.21.1 thì số phiên bản đã giải thích các file đó, giữ dòng lại thì lần so của bản Xfce báo lỗi. Các luật này đọc từ code, chưa thấy trên máy cài. Sửa thử bản ghi cũ theo code mới rồi so: mã 0 ở cả hai bản.
 
+### Trình cài đặt: Thoát, chữ cảnh báo và múi giờ
+
+Chạy ngày 24/12/2026 trên ISO N=14 (Cinnamon và Xfce), trong phiên chạy thử đã chạy đúng code của hook 0250 ở nhánh `caramos-1.7-iso-quit`. Bốn chỗ sửa được xem: cài tiếng Anh ở Việt Nam ra định dạng Việt Nam (`fa2c3c70`), chữ cảnh báo đọc được trên nền tối (`96b1b7d0`), câu hỏi dừng có hai nút khác nhau (`f9d83a73`), bấm "Thoát" ở trang bàn phím không hiện cửa sổ lỗi (`11b3a47e`). Cả bốn vào được 1.7.0. Báo cáo đầy đủ và hình nằm ngoài repo, ở `plan-small/iso-quit-report.md` và `plan-small/iso-quit-shots/`.
+
+- **Thoát.** Bản tiếng Việt hỏi "Dừng cài đặt?", hai nút "Cài tiếp" và "Dừng cài đặt". Bản tiếng Anh giữ nguyên. Đã bấm "Thoát" ở mọi trang có nút này (ngôn ngữ, bàn phím, codec, kiểu cài đặt, "Vài thứ khác", cài cạnh hệ điều hành có sẵn), bằng tiếng Việt và tiếng Anh trên Cinnamon, ở trang ngôn ngữ và bàn phím trên Xfce. Lần nào cũng về desktop, không có cửa sổ lỗi, mở lại cài bình thường. Sau khi thoát không còn ổ nào gắn vào `/target`. Trang múi giờ và trang tài khoản không có nút "Thoát", vì lúc đó máy đã bắt đầu chép file.
+- **Chữ cảnh báo.** Dòng "Cảnh báo:" ở trang kiểu cài đặt và các lỗi ở trang tài khoản đọc rõ trên nền tối (Cinnamon) lẫn nền sáng (Xfce).
+- **Múi giờ.** Khi trang dò vị trí trả lời "Việt Nam, Bangkok" (dùng câu trả lời giả, vì hôm nay dịch vụ thật đã trả lời Hồ Chí Minh), bản cài tiếng Anh chọn sẵn Hồ Chí Minh. Máy cài xong: `Asia/Ho_Chi_Minh`, tiếng Anh, định dạng `vi_VN`, giờ đúng. Khi trả lời là Thái Lan thì giữ Bangkok. Chọn tay Kamchatka trên bản đồ thì máy cài xong theo đúng Kamchatka.
+- **Lỗi tìm thấy và đã sửa: cài đặt đứng ở "Configuring target system".** Lần cài tiếng Anh đứng 9 phút và sẽ đứng mãi. Nguyên nhân là script `50caramos_root_label` của mình (có từ 1.5.1) để `sfdisk` in chữ vào kênh Ubiquity dùng để nói chuyện với debconf. Sửa ở `6f7a1b49`, có test. Sau khi sửa, cài một lần tiếng Việt (Xfce) và một lần tiếng Anh (Cinnamon), cả hai chạy hết không cần ai đụng tay, khởi động và đăng nhập được.
+
+**Lỗi nhỏ và chỗ chưa xem, để sau 1.7.0 (anh đồng ý 24/12):**
+
+- Cài tiếng Anh ở Việt Nam thì số viết dấu phẩy thập phân (định dạng `vi_VN`). Đây là luật của Ubiquity.
+- Mức mật khẩu "Tạm được" vẫn màu cam đậm của Ubiquity, trên nền sáng hơi khó đọc.
+- Cài bằng tiếng Việt từ Thái Lan thì chọn sẵn Hồ Chí Minh (chỗ sửa cũ của 1.7.0). Bản đồ đổi được.
+- Sau khi thoát ở trang ngôn ngữ, bàn phím, codec, log của trình cài đặt có một dòng lỗi đã được bắt. Người dùng không thấy gì.
+- Chưa chạy: "Thoát" ở trang codec, kiểu cài đặt, "Vài thứ khác" của Xfce, Xfce bằng tiếng Anh, câu trả lời Campuchia. Hai bản dùng cùng trình cài đặt và cùng hook.
+
 ### Tập một bản sửa nóng theo danh sách 1.7.x (TC-REL-01, Task 16 bước 3)
 
 Ngày 24/12/2026, giờ Việt Nam, trong một clone nháp của nhánh. Trước hết giả như 1.7.0 đã ra. Rồi làm bản sửa nóng 1.7.0.1: màn hình bản Xfce tối sau 20 phút thay vì 15, gồm một file mặc định, một migration có `superseded_by_package` và test của nó. Không push, không tải gì lên, không dùng khóa ký thật. Launchpad, GitHub, trang CaramOS, `dput`, `git push` và khóa ký là bản giả; `make source` và mọi phép kiểm khác là thật.

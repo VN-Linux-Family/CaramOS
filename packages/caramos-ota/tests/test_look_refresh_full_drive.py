@@ -51,6 +51,13 @@ class FullDriveTests(unittest.TestCase):
         self.copies.assert_called_once_with()
         self.assertTrue(self.apply.REFRESHED.exists())
 
+    def test_a_home_that_cannot_be_asked_is_refreshed_as_before(self) -> None:
+        """Launchpad builds without a home folder."""
+        with mock.patch.object(os, "statvfs", side_effect=FileNotFoundError):
+            self.engine.refresh()
+        self.copies.assert_called_once_with()
+        self.assertTrue(self.apply.REFRESHED.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

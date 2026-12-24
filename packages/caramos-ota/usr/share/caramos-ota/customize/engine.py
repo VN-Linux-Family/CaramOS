@@ -5601,8 +5601,12 @@ def refresh():
     nothing and leaves no mark, so the next login tries again: a copy that cannot be written whole is taken away
     (apply.refresh_copies()), and the look's Start menu was gone for good."""
     import apply
-    room = os.statvfs(apply.HOME)
-    if room.f_bavail * room.f_frsize < REFRESH_ROOM:
+    try:
+        room = os.statvfs(apply.HOME)
+        full = room.f_bavail * room.f_frsize < REFRESH_ROOM
+    except OSError:  # a home that cannot be asked: as before the question
+        full = False
+    if full:
         print("the drive is full: the look stays as it is, the next login makes it again", file=sys.stderr)
         return
     if xfce_beside():

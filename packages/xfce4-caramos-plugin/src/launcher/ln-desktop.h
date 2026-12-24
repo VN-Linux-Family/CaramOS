@@ -5,7 +5,7 @@
 #ifndef LN_DESKTOP_H
 #define LN_DESKTOP_H
 
-#include <glib.h>
+#include <gio/gio.h>
 
 G_BEGIN_DECLS
 
@@ -15,6 +15,9 @@ char *ln_desktop_icon (const char *path);
 
 /* Puts it there, as a launcher the desktop runs without asking. */
 gboolean ln_desktop_add (const char *path, GError **error);
+
+/* For the tests: what marks the icon as trusted (xfce_g_file_set_trusted, which needs gvfs); NULL: that again. */
+void ln_desktop_set_trust_hook (gboolean (*trust) (GFile *icon, GError **error));
 
 G_END_DECLS
 

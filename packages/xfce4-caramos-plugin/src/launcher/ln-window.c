@@ -68,6 +68,7 @@ struct _LnWindow
   GtkWidget *menu;         /* the small menu, while it is open: a right click on an app, or the power button's */
   GtkGesture *press_first; /* sees a press before the tiles do (on_press_first) */
   GtkWidget *menu_of;      /* what it is the menu of: a tile or the power button (only compared: a tile may be gone) */
+  int menu_chosen;         /* its entry chosen with Up and Down, -1 for none */
   gint64 asked_at;         /* when the menu asked "Restart now?" (on_menu_yes) */
   GtkWidget *power_button; /* at the search box's right end (as launcher.js); hidden with the bottom row or the square frame */
   GtkWidget *pinned_box; /* "Đã ghim" over the folders: title, grid, line (launcher-6) */
@@ -1323,6 +1324,7 @@ open_menu (LnWindow *w, GtkWidget *of)
   GtkWidget *box = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), "caramos-ln-menu-box");
 
   close_menu (w);
+  w->menu_chosen = -1;
   w->menu = g_object_ref_sink (styled (gtk_popover_new (w->card), "caramos-ln-menu"));
   w->menu_of = of;
   gtk_popover_set_position (GTK_POPOVER (w->menu), GTK_POS_BOTTOM);
@@ -1386,15 +1388,30 @@ show_menu (LnWindow *w, GtkWidget *of, int x, int y, gboolean right)
   gtk_widget_show (w->menu);
 }
 
+static void run_command (LnWindow *w, const char *const *argv);
+
+/* The launcher closes, so that the new icon on the desktop can be seen; one that could not be written (a full disk, a
+ * folder that cannot be written) is told in a notification. */
 static void
 on_desktop_clicked (GtkButton *button, gpointer user_data)
 {
+  LnWindow *w = user_data;
   g_autofree char *path = g_strdup (g_object_get_data (G_OBJECT (button), "ln-path"));
   g_autoptr (GError) error = NULL;
 
-  close_menu (user_data);
-  if (!ln_desktop_add (path, &error))
-    g_warning ("launcher: %s", error->message);
+  close_menu (w);
+  if (ln_desktop_add (path, &error))
+    {
+      ln_window_hide (w);
+      return;
+    }
+  g_message ("launcher: %s", error->message);
+  {
+    const char *argv[] = { "notify-send", "--icon=dialog-error", _("The icon could not be put on the desktop"),
+                           error->message, NULL };
+
+    run_command (w, argv);
+  }
 }
 
 /* The launcher closes, then ARGV runs. */
@@ -1480,6 +1497,52 @@ on_back (GtkButton *button, gpointer user_data)
 
 /* ---- keyboard ---- */
 
+/* The keys while the small menu is open (Minor 1 of start-menu-review): Up and Down choose one of its entries, Enter runs
+ * it; Esc is the window's. Any other key closes it first, so that the keys never act on the tiles behind it. */
+static gboolean
+menu_key (LnWindow *w, guint keyval)
+{
+  g_autoptr (GList) children = gtk_container_get_children (GTK_CONTAINER (gtk_bin_get_child (GTK_BIN (w->menu))));
+  g_autoptr (GPtrArray) items = g_ptr_array_new ();
+  int step = 0;
+
+  for (GList *l = children; l != NULL; l = l->next)
+    if (GTK_IS_BUTTON (l->data) && gtk_widget_is_sensitive (l->data))
+      g_ptr_array_add (items, l->data);
+  switch (keyval)
+    {
+    case GDK_KEY_Escape:
+      return FALSE;
+    case GDK_KEY_Down:
+    case GDK_KEY_KP_Down:
+      step = 1;
+      break;
+    case GDK_KEY_Up:
+    case GDK_KEY_KP_Up:
+      step = -1;
+      break;
+    case GDK_KEY_Return:
+    case GDK_KEY_KP_Enter:
+    case GDK_KEY_ISO_Enter:
+      if (w->menu_chosen >= 0 && w->menu_chosen < (int) items->len)
+        gtk_button_clicked (items->pdata[w->menu_chosen]);
+      else
+        close_menu (w);
+      return TRUE;
+    default:
+      close_menu (w);
+      return TRUE;
+    }
+  if (items->len == 0)
+    return TRUE;
+  if (w->menu_chosen >= 0 && w->menu_chosen < (int) items->len)
+    gtk_widget_unset_state_flags (items->pdata[w->menu_chosen], GTK_STATE_FLAG_PRELIGHT);
+  w->menu_chosen = w->menu_chosen < 0 ? (step > 0 ? 0 : (int) items->len - 1)
+                                      : (w->menu_chosen + step + (int) items->len) % (int) items->len;
+  gtk_widget_set_state_flags (items->pdata[w->menu_chosen], GTK_STATE_FLAG_PRELIGHT, FALSE);
+  return TRUE;
+}
+
 static gboolean
 on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
 {
@@ -1488,6 +1551,8 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
   int n = w->rows->len, move = 0;
   gboolean typing;
 
+  if (w->menu != NULL && menu_key (w, event->keyval))
+    return TRUE;
   switch (event->keyval)
     {
     case GDK_KEY_Menu:

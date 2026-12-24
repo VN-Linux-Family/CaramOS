@@ -22,6 +22,22 @@ ln_desktop_icon (const char *path)
   return g_file_test (icon, G_FILE_TEST_EXISTS) ? NULL : g_steal_pointer (&icon);
 }
 
+static gboolean (*trust_hook) (GFile *icon, GError **error);
+
+void
+ln_desktop_set_trust_hook (gboolean (*trust) (GFile *icon, GError **error))
+{
+  trust_hook = trust;
+}
+
+static gboolean
+trust (GFile *icon, GError **error)
+{
+  if (trust_hook != NULL)
+    return trust_hook (icon, error);
+  return xfce_g_file_set_trusted (icon, TRUE, NULL, error);
+}
+
 gboolean
 ln_desktop_add (const char *path, GError **error)
 {
@@ -38,7 +54,7 @@ ln_desktop_add (const char *path, GError **error)
   /* Xfce asks before it runs a launcher unless it is executable and carries its own checksum. Without the checksum
    * (no gvfs) the icon is there all the same, with that question. */
   g_chmod (icon, 0755);
-  if (!xfce_g_file_set_trusted (to, TRUE, NULL, &untrusted))
+  if (!trust (to, &untrusted))
     g_info ("launcher: %s: %s", icon, untrusted->message);
   return TRUE;
 }

@@ -8,6 +8,12 @@ xfce4-caramos-plugin (2.23.0) UNRELEASED; urgency=medium
     the click on a found file was lost.
   * Launcher: an app's name typed without its spaces finds it ("maytinh"
     finds "Máy tính", "giaodien" finds "Giao diện").
+  * Launcher: the small menu of a right click is used with the keys: Up and
+    Down choose an entry, Enter runs it, any other key closes it. Before,
+    the keys moved the choice among the apps behind it.
+  * Launcher: "Add to the desktop" closes the menu, so the new icon can be
+    seen, and an icon that could not be put on the desktop is told in a
+    notification instead of nothing.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 14:30:00 +0700
 

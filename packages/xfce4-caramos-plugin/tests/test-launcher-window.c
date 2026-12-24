@@ -21,6 +21,7 @@
 #include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <unistd.h>
 
 #include "ln-button.h"
 #include "ln-desktop.h"
@@ -980,6 +981,16 @@ check_press_beside_the_menu (Fixture *f)
   g_assert_cmpint (ln_window_get_view (f->window), ==, LN_VIEW_HOME);
 }
 
+static char *trusted;
+
+static gboolean
+on_trust (GFile *icon, GError **error)
+{
+  g_free (trusted);
+  trusted = g_file_get_path (icon);
+  return TRUE;
+}
+
 /* Presses the menu's entry N. */
 static void
 menu_click (Fixture *f, int n)
@@ -1038,20 +1049,53 @@ test_app_menu (Fixture *f, gconstpointer data)
   g_assert_cmpstr (tile_id (f, 1), ==, "calc.desktop");
   key (f, GDK_KEY_Menu, 0);
   check_menu (f, "Unpin\nAdd to the desktop\nUninstall");
-  menu_click (f, 1);
+  /* The keys choose in the menu (Minor 1 of start-menu-review): Down, Down, Up, Down is the second entry. */
+  ln_desktop_set_trust_hook (on_trust);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Up, 0);
+  key (f, GDK_KEY_Down, 0);
+  g_assert_nonnull (ln_window_get_menu (f->window));
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 1);
+  key (f, GDK_KEY_Return, 0);
   g_assert_null (ln_window_get_menu (f->window));
-  g_assert_true (ln_window_is_open (f->window));
+  g_assert_false (ln_window_is_open (f->window)); /* the new icon can be seen */
   g_assert_true (g_file_test (icon, G_FILE_TEST_IS_EXECUTABLE));
+  g_assert_cmpstr (trusted, ==, icon);            /* Xfce runs it without asking (Minor 2) */
+  ln_desktop_set_trust_hook (NULL);
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Right, 0);
   key (f, GDK_KEY_Menu, 0);
   check_menu (f, "Unpin\nUninstall");
+  /* Another key only closes the menu: the choice behind it stays. */
+  key (f, GDK_KEY_Left, 0);
+  g_assert_null (ln_window_get_menu (f->window));
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 1);
+  key (f, GDK_KEY_Menu, 0);
   app = ln_model_lookup (f->model, "calc.desktop");
   want = g_strdup_printf ("mint-remove-application %s", app->path);
   menu_click (f, 1);
   g_assert_cmpstr (ran, ==, want);
   g_assert_false (ln_window_is_open (f->window));
 
-  /* An account whose desktop is its home folder has none to put it on. */
+  /* An icon that cannot be written is told (Minor 4): a broken link has taken its name after the menu offered it (a
+   * link and not a folder without rights, which root could write all the same). */
   g_assert_cmpint (g_unlink (icon), ==, 0);
+  open_it (f);
+  key (f, GDK_KEY_Down, 0);
+  key (f, GDK_KEY_Right, 0);
+  key (f, GDK_KEY_Menu, 0);
+  check_menu (f, "Unpin\nAdd to the desktop\nUninstall");
+  g_assert_cmpint (symlink ("/nonexistent/caramos-test", icon), ==, 0);
+  g_clear_pointer (&ran, g_free);
+  menu_click (f, 1);
+  g_assert_nonnull (ran);
+  g_assert_true (g_str_has_prefix (ran, "notify-send --icon=dialog-error The icon could not be put on the desktop "));
+  g_assert_false (ln_window_is_open (f->window));
+  g_assert_cmpint (g_unlink (icon), ==, 0);
+
+  /* An account whose desktop is its home folder has none to put it on. */
   g_free (line);
   line = g_strdup_printf ("XDG_DESKTOP_DIR=\"%s\"\n", g_get_home_dir ());
   g_assert_true (g_file_set_contents (dirs, line, -1, NULL));

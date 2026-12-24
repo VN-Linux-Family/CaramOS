@@ -5,7 +5,7 @@
 #ifndef LN_DESKTOP_H
 #define LN_DESKTOP_H
 
-#include <gio/gio.h>
+#include <gtk/gtk.h>
 
 G_BEGIN_DECLS
 
@@ -30,6 +30,14 @@ typedef enum
   LN_MENU_KEY_CLOSE,
 } LnMenuKey;
 LnMenuKey ln_menu_key (GPtrArray *items, int *chosen, guint keyval);
+
+/* The first click on BUTTON of a menu opened with the Windows key counts, though the pointer has not moved since. */
+void ln_button_first_click (GtkWidget *button);
+
+/* The word the input method still holds (*PREEDIT, searched for already) becomes ENTRY's text and *PREEDIT is NULL: for
+ * a small menu opened by the mouse. Lotus would else drop the word at the next key, the search would be drawn again and
+ * the menu gone, and the key would act behind it. */
+void ln_entry_take_word (GtkEntry *entry, char **preedit);
 
 /* For the tests: what marks the icon as trusted (xfce_g_file_set_trusted, which needs gvfs); NULL: that again. */
 void ln_desktop_set_trust_hook (gboolean (*trust) (GFile *icon, GError **error));

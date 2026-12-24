@@ -2,7 +2,7 @@ caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium
 
   * CaramOS 1.7.0.1: small faults found on the way to 1.7.0, and the right
     click in the Start menus of the Windows and macOS looks. No new migration.
-  * CaramOS Looks, from caramos-looks 16c143b:
+  * CaramOS Looks, from caramos-looks 6cd116f:
     - The Windows key pressed while a look changes no longer ends Cinnamon;
       the classic look, whose menu is Cinnamon's own, still can.
     - A person's own wallpaper comes back as it was after a look was tried,
@@ -11,6 +11,8 @@ caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium
       a pale picture; an app that is scrolled out of sight takes no click.
     - Cinnamon: Up, Down and Enter act in the small menu of a right click, not
       behind it.
+    - Cinnamon: on a low screen (1920 x 1080 at 200 %) the Windows Start leaves
+      out "Recommended", whose rows pushed the power button onto the taskbar.
     - Xfce: a change does not wait for a taskbar that does not run, and ends one
       that hangs.
   * On a computer that runs on the packages, with "Automatic updates" off, a

@@ -320,6 +320,7 @@ flat_button (const char *css_class)
 
   gtk_widget_set_can_focus (button, FALSE);
   gtk_button_set_relief (GTK_BUTTON (button), GTK_RELIEF_NONE);
+  ln_button_first_click (button);
   return button;
 }
 
@@ -1146,6 +1147,7 @@ open_app_menu (LnWinStart *ws, GtkWidget *tile, int x, int y)
   icon = ln_desktop_icon (app->path);
   if (icon == NULL && remove == NULL)
     return;
+  ln_entry_take_word (GTK_ENTRY (ws->entry), &ws->preedit);
   fly = fly_new ();
   if (icon != NULL)
     {

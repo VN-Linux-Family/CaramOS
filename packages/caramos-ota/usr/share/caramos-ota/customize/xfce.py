@@ -446,6 +446,13 @@ def wallpapers():
     return {p: get("xfce4-desktop", p) for p in props("xfce4-desktop", "/backdrop") if p.endswith("/last-image")}
 
 
+def shown_first(pictures):
+    """The picture of the first monitor in {property: picture}: one named by its output (monitorHDMI-1), as xfdesktop
+    shows; monitor0 and the like, the system's defaults, only when there is no other."""
+    named = [v for p, v in pictures.items() if v and not re.search(r"/monitor\d+/", p)]
+    return next(iter(named or [v for v in pictures.values() if v]), None)
+
+
 def save_orig():
     """The account's own settings that looks change, kept once (before the first look): the wallpapers, the dock's
     pinned apps, Nemo's bars (NEMO_KEYS) and Lotus's icon colour."""
@@ -465,7 +472,7 @@ def save_orig():
     orig.setdefault("nemo-look", {f"{s} {k}": gget(s, k) for s, k, _v in cinnamon.NEMO_LOOK})
     orig.setdefault("pins", (read_rc(DOCKLIKE) or docklike_defaults()).get("pinned"))
     ORIG.parent.mkdir(parents=True, exist_ok=True)
-    ORIG.write_text(json.dumps(orig, ensure_ascii=False, indent=1), encoding="utf-8")
+    cinnamon.write_whole(ORIG, json.dumps(orig, ensure_ascii=False, indent=1))
     return orig
 
 
@@ -865,7 +872,7 @@ def apply(look, orig):
         set_wallpaper(look["bg"])
     else:
         own = dict(orig.get("wallpapers", {}))
-        first = next((v for v in own.values() if v), None)
+        first = shown_first(own)
         if first:
             # Screens that came after orig was kept get the account's picture too: those xfdesktop makes at its first
             # start, and in a new account all of them (its orig is from before the desktop: the system's monitor0 to 2;

@@ -1,0 +1,59 @@
+// CaramOS looks: the entries of a right click on an app in the Windows 11 Start (winstart.js) and in Launchpad
+// (launchpad.js), as the CaramOS look's launcher has them (launcher.js, _appItems): "Đưa ra màn hình nền", "Gỡ cài đặt".
+const Cinnamon = imports.gi.Cinnamon;
+const Gio = imports.gi.Gio;
+const GLib = imports.gi.GLib;
+const Util = imports.misc.util;
+
+const VI = GLib.get_language_names()[0].startsWith('vi');
+const tr = (vi, en) => (VI ? vi : en);
+
+const REMOVE = 'cinnamon-remove-application';   // Cinnamon's "Uninstall"; caramos-ota's guard keeps the input method
+const EDGE = 8;   // the small menu's room to the sides of what it lies in
+
+// Where the app's icon goes on the desktop; null when it is there already or the account has no desktop folder (GLib
+// gives the home folder then).
+function desktopIcon(path) {
+    const folder = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP);
+    if (!folder || folder === GLib.get_home_dir()) return null;
+    const file = Gio.File.new_for_path(GLib.build_filenamev([folder, GLib.path_get_basename(path)]));
+    return file.query_exists(null) ? null : file;
+}
+
+// Nemo runs a launcher on the desktop without asking only when it is executable.
+function toDesktop(path, icon) {
+    try {
+        Gio.File.new_for_path(path).copy(icon, Gio.FileCopyFlags.NONE, null, null);
+        icon.set_attribute_uint32('unix::mode', 0o755, Gio.FileQueryInfoFlags.NONE, null);
+    } catch (e) {
+        global.logError(`caramos app menu: ${e}`);
+    }
+}
+
+// The entries that work for this app, [{label, run}]: none for a folder, a file or an app still in the App Center.
+// close: closes the menu the app is in, before the uninstaller's window opens.
+function appItems(app, close) {
+    const id = app && app.get_id && app.get_id();
+    if (!id || !Cinnamon.AppSystem.get_default().lookup_app(id)) return [];
+    const info = app.get_app_info && app.get_app_info(), path = info && info.get_filename();
+    if (!path) return [];
+    const items = [], icon = desktopIcon(path);
+    if (icon) items.push({label: tr('Đưa ra màn hình nền', 'Add to the desktop'), run: () => toDesktop(path, icon)});
+    if (GLib.find_program_in_path(REMOVE)) {
+        items.push({label: tr('Gỡ cài đặt', 'Uninstall'), run: () => {
+            close();
+            Util.spawn([REMOVE, path]);
+        }});
+    }
+    return items;
+}
+
+// Where a menu of this width and height goes for a click at x, y: its corner at the click, moved in to stay whole in
+// `area` ({x, y, width, height}: the Start's frame, as on Xfce, or Launchpad's screen).
+function place(x, y, width, height, area, scale) {
+    const within = (at, size, from, all) =>
+        Math.round(Math.max(from + EDGE * scale, Math.min(at, from + all - EDGE * scale - size)));
+    return [within(x, width, area.x, area.width), within(y, height, area.y, area.height)];
+}
+
+module.exports = {appItems, place};

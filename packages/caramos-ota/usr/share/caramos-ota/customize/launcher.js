@@ -350,6 +350,7 @@ var Launcher = class Launcher {
         this.panel.add(new St.Widget({style_class: 'caramos-ln-line caramos-ln-top-line'}), {x_fill: true});
 
         const scroll = new St.ScrollView({style_class: 'caramos-ln-scroll vfade', x_fill: true, y_fill: true});
+        scroll.set_clip_to_allocation(true);   // a row scrolled away takes no press below the frame
         scroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
         this.body = new St.BoxLayout({style_class: 'caramos-ln-body', vertical: true});
         scroll.add_actor(this.body);
@@ -359,6 +360,7 @@ var Launcher = class Launcher {
             // "Cột nhóm bên trái": the groups in a column, the chosen one's apps beside it.
             const mid = new St.BoxLayout({style_class: 'caramos-ln-mid'});
             const sideScroll = new St.ScrollView({style_class: 'caramos-ln-side-scroll vfade', width: px(SIDE)});
+            sideScroll.set_clip_to_allocation(true);   // a row scrolled away takes no press below the frame
             sideScroll.set_policy(St.PolicyType.NEVER, St.PolicyType.AUTOMATIC);
             sideScroll.overlay_scrollbars = true;  // the names get the column's whole width
             this.side = new St.BoxLayout({style_class: 'caramos-ln-sidebar', vertical: true});

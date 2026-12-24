@@ -16,6 +16,7 @@ const St = imports.gi.St;
 const Main = imports.ui.main;
 const {menuGroups} = require('./menugroups');
 const caramosSearch = require('./caramosSearch');
+const appmenu = require('./appmenu');   // a right click on an app
 // Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
 const homesearch = require('./homesearch');
 
@@ -200,6 +201,15 @@ var Launchpad = class Launchpad {
         this.dots = new St.BoxLayout({style_class: 'caramos-lp-dots'});
         this.actor.add_child(this.dots);
 
+        // Anything but a click on it closes an app's menu, and only that.
+        this.actor.connect('captured-event', (a, e) => {
+            const type = e.type();
+            if (!this._menu || (type !== Clutter.EventType.BUTTON_PRESS && type !== Clutter.EventType.SCROLL)
+                || this._menu.contains(e.get_source())) return Clutter.EVENT_PROPAGATE;
+            this._pressed = false;
+            this._closeMenu();
+            return Clutter.EVENT_STOP;
+        });
         // A click on empty space closes it, as on a Mac; clicks on an app, a page dot or the search box do not.
         // Only a full click counts: the release of the click that opened it lands here too.
         this.actor.connect('button-press-event', (a, e) => {
@@ -257,6 +267,7 @@ var Launchpad = class Launchpad {
             actor.destroy();
         }
         this.items = null;
+        this._menu = null;   // goes with the actor
     }
 
     _pageCount() {
@@ -264,6 +275,7 @@ var Launchpad = class Launchpad {
     }
 
     _build() {
+        this._closeMenu();   // an app's menu does not outlive the app's tile
         this.pages.destroy_all_children();
         this.items = [];
         this.none = null;
@@ -341,8 +353,43 @@ var Launchpad = class Launchpad {
         box.add(label, {x_fill: true});
         button.set_child(box);
         button.connect('clicked', () => this._launch(app));
+        button.connect('button-press-event', (b, event) => {
+            if (event.get_button() !== 3 || app.apps) return Clutter.EVENT_PROPAGATE;
+            this._appMenu(app, ...event.get_coords());
+            return Clutter.EVENT_STOP;
+        });
         button._index = index;
         return button;
+    }
+
+    // An app's menu at x, y of the stage; none where nothing can be done with the app (appmenu.js). Adding an icon to
+    // the desktop leaves Launchpad open, for the next one.
+    _appMenu(app, x, y) {
+        this._closeMenu();
+        const items = appmenu.appItems(app, () => this.close());
+        if (!items.length) return;
+        const menu = new St.BoxLayout({style_class: 'caramos-lp-menu', vertical: true, reactive: true});
+        for (const {label, run} of items) {
+            const button = new St.Button({style_class: 'caramos-lp-menu-item', reactive: true, track_hover: true,
+                                          x_fill: true, x_align: St.Align.START, accessible_name: label,
+                                          child: new St.Label({text: label})});
+            button.connect('clicked', () => {
+                this._closeMenu();
+                run();
+            });
+            menu.add(button, {x_fill: true});
+        }
+        this.actor.add_child(menu);
+        this._menu = menu;
+        const [, w] = menu.get_preferred_width(-1);
+        const [, h] = menu.get_preferred_height(w);
+        menu.set_position(...appmenu.place(x - this.mon.x, y - this.mon.y, w, h,
+                                           {x: 0, y: 0, width: this.mon.width, height: this.mon.height}, px(1)));
+    }
+
+    _closeMenu() {
+        if (this._menu) this._menu.destroy();
+        this._menu = null;
     }
 
     _launch(app) {
@@ -522,13 +569,20 @@ var Launchpad = class Launchpad {
     _onKey(event) {
         const sym = event.get_key_symbol();
         if (sym === Clutter.KEY_Escape) {
-            if (this.search.get_text() || this._preedit) this._clearSearch();
+            if (this._menu) this._closeMenu();
+            else if (this.search.get_text() || this._preedit) this._clearSearch();
             else if (this.folder) this._openFolder(null);
             else this.close();
             return Clutter.EVENT_STOP;
         }
         if (sym === Clutter.KEY_Super_L || sym === Clutter.KEY_Super_R) return Clutter.EVENT_STOP;
         const n = this.shown.length;
+        const chosen = this.items && this.items[this.selected];
+        if (sym === Clutter.KEY_Menu && chosen && !this.shown[this.selected].apps) {
+            const [x, y] = chosen.get_transformed_position();
+            this._appMenu(this.shown[this.selected], x + chosen.width / 2, y + chosen.height / 2);
+            return Clutter.EVENT_STOP;
+        }
         const move = {[Clutter.KEY_Right]: 1, [Clutter.KEY_Left]: -1, [Clutter.KEY_Down]: COLS, [Clutter.KEY_Up]: -COLS}[sym];
         if (move !== undefined && n) {
             const from = this.selected < 0 ? this.page * PER_PAGE - (move > 0 ? 1 : 0) : this.selected;

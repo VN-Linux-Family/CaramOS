@@ -16,8 +16,8 @@ _VERSION_RE = re.compile(r"^\d+(?:\.\d+){1,3}(?:[-+~][A-Za-z0-9.+:~_-]+)?$")
 
 
 # The names of the Mint release that 1.x is built on, for the migration that wrote them (fix_mint_base_codename).
-MINT_BASE_NAME = series.BY_UBUNTU["noble"].mint_name
-MINT_BASE_CODENAME = series.BY_UBUNTU["noble"].mint
+MINT_BASE_NAME = series.ALL[0].mint_name
+MINT_BASE_CODENAME = series.ALL[0].mint
 
 
 def edition_name(desktop: str | None = None) -> str:

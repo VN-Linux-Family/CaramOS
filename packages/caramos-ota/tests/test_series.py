@@ -31,6 +31,11 @@ class TableTests(unittest.TestCase):
                       "version_suffix"):
             self.assertEqual(len(series.ALL), len({getattr(row, field) for row in series.ALL}), field)
 
+    def test_the_kernel_that_an_update_follows(self) -> None:
+        """Read on an installed Mint 22.3 and Mint 27: linux-generic-hwe-24.04, linux-generic."""
+
+        self.assertEqual(["generic-hwe-24.04", "generic"], [row.kernel for row in series.ALL])
+
     def test_only_the_oldest_has_migrations(self) -> None:
         self.assertEqual([True, False], [row.migrations for row in series.ALL])
 
@@ -48,8 +53,7 @@ class TableTests(unittest.TestCase):
                 found += [f"{path.relative_to(LIBRARY)}: {node.value}" for node in ast.walk(tree)
                           if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in texts
                           and word.search(node.value)]
-        # MINT_BASE_NAME and MINT_BASE_CODENAME, which a migration of 1.0.16.1 wrote.
-        self.assertEqual(["caramos_ota_update/version_metadata.py: noble"] * 2, found)
+        self.assertEqual([], found)
 
 
 class HereTests(unittest.TestCase):

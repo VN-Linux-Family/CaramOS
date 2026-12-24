@@ -1,0 +1,53 @@
+== caram, end of the welcome
+pressed push button Tiếp theo
+not found: Tiếp theo
+1
+pressed push button Xong
+active.json build cinnamon.css engine history launcher.json lock motion-machine motion.json start-spin 
+m22-05-type caram gtk: Tiếng Việt  
+m22-05-type caram term: Tiếng Việt  
+== caram, second login
+Warning: The unit file, source configuration file or drop-ins of lightdm.service changed on disk. Run 'systemctl daemon-reload' to reload units.
+caram - caram seat0 caram seat0 desktop 3129
+09:45:13 caram: cinnamon 1
+user-steps: login at 2026-12-24T09:42:04+07:00, cinnamon
+user-steps: listed as converted
+convert: reset 13 dconf keys in 13 calls, 0 channels
+convert: the account types with Lotus
+user-steps: converted
+first look: the account is asked as a new one
+user-steps: finished in 1284 ms
+welcome: 
+marks: 
+net: enp1s0:connected sound: Default Sink: alsa_output.pci-0000_00_1b.0.analog-stereo fcitx: 3217 fcitx5 -d; ibus: 
+'caramos-dark'
+Màn hình chính
+== ban2, first login
+Warning: The unit file, source configuration file or drop-ins of lightdm.service changed on disk. Run 'systemctl daemon-reload' to reload units.
+caram - caram seat0 caram seat0 ban2 seat0 desktop 4349
+09:46:05 ban2: cinnamon 1
+user-steps: login at 2026-12-24T09:45:31+07:00, cinnamon
+user-steps: listed as converted
+convert: reset 0 dconf keys in 0 calls, 0 channels
+convert: the account types with Lotus
+user-steps: converted
+first look: the account is asked as a new one
+user-steps: finished in 251 ms
+welcome: 4546 python3 /usr/bin/caramos-customize --first-run;
+marks: first-look first-run 
+net: enp1s0:connected sound: Default Sink: alsa_output.pci-0000_00_1b.0.analog-stereo fcitx: 4431 fcitx5 -d --replace; ibus: 
+'caramos-dark'
+
+Màn hình chính
+Chào mừng đến với CaramOS
+pressed push button Tiếp theo
+not found: Tiếp theo
+1
+pressed push button Xong
+active.json build cinnamon.css engine history launcher.json lock motion-machine motion.json start-spin 
+m22-09-type ban2 gtk: Tiếng Việt  
+m22-09-type ban2 term: Tiếng Việt  
+== machine
+audit: []
+apt-get check: 0
+documents ok

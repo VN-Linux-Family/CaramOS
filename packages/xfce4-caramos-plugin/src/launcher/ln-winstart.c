@@ -80,6 +80,7 @@ struct _LnWinStart
   int selected;
   gboolean picked; /* the selection moved by the keys since the query was typed: it follows its file (on_files_found) */
   char *preedit;
+  char *searched; /* what the search shown looks for */
   guint search_id;
   LnFiles *files;      /* the files of the home folder for the search (ln-files.h) */
   GPtrArray *recent;   /* LnFile: the recent files, read at the first search of an opening, not at each key */
@@ -831,6 +832,8 @@ go_search (LnWinStart *ws, const char *query, int select)
   GtkWidget *list;
 
   ws->view = VIEW_SEARCH;
+  g_free (ws->searched);
+  ws->searched = g_strdup (query);
   clear_body (ws);
   suggested = ln_appcenter_suggest (ws->model, query, &strong);
   if (strong)
@@ -899,6 +902,10 @@ ln_winstart_flush_search (LnWinStart *ws)
   g_autofree char *query = query_now (ws);
 
   g_clear_handle_id (&ws->search_id, g_source_remove);
+  /* Lotus gives the word it held (preedit) to the box: the same search. Drawn again, its list would lose the row the
+   * first arrow key chose, and the menu that the Menu key opened. */
+  if (ws->open && ws->view == VIEW_SEARCH && g_strcmp0 (query, ws->searched) == 0)
+    return;
   ws->picked = FALSE;
   if (!ws->open)
     return;
@@ -1010,7 +1017,10 @@ static void
 close_flyout (LnWinStart *ws)
 {
   if (ws->fly != NULL)
-    gtk_widget_destroy (ws->fly);
+    {
+      gtk_widget_destroy (ws->fly);
+      gtk_widget_queue_draw (ws->card); /* GTK draws only the menu's own place again: its shadow stayed on the card */
+    }
   ws->fly = NULL;
   ws->fly_anchor = NULL;
   g_ptr_array_set_size (ws->fly_items, 0);
@@ -1902,6 +1912,7 @@ ln_winstart_free (LnWinStart *ws)
   ln_files_free (ws->files);
   g_clear_pointer (&ws->recent, g_ptr_array_unref);
   g_free (ws->preedit);
+  g_free (ws->searched);
   g_free (ws);
 }
 

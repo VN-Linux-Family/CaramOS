@@ -82,6 +82,52 @@ mouse (GtkWidget *on, guint button, int x)
     }
 }
 
+static inline gboolean
+on_drawn (GtkWidget *widget, cairo_t *cr, gpointer user_data)
+{
+  GdkRectangle clip;
+
+  if (gdk_cairo_get_clip_rectangle (cr, &clip))
+    gdk_rectangle_union (user_data, &clip, user_data);
+  return FALSE;
+}
+
+/* A press on the tile ON beside the open menu, which closes it: all of FRAME is drawn again, or the menu's shadow, which
+ * lies outside its place, stays (VM 24/12). */
+static inline void
+press_beside (GtkWidget *on, GtkWidget *frame)
+{
+  GdkRectangle drawn = { 0 };
+  const int w = gtk_widget_get_allocated_width (frame), h = gtk_widget_get_allocated_height (frame);
+  gulong id;
+
+  for (int t = 0; t < 40; t++) /* what opening the menu draws is over */
+    {
+      g_usleep (5000);
+      while (gtk_events_pending ())
+        gtk_main_iteration ();
+    }
+  id = g_signal_connect (frame, "draw", G_CALLBACK (on_drawn), &drawn);
+  mouse (on, GDK_BUTTON_PRIMARY, 5);
+  for (int t = 0; t < 200 && (drawn.width < w || drawn.height < h); t++)
+    {
+      g_usleep (5000);
+      while (gtk_events_pending ())
+        gtk_main_iteration ();
+    }
+  g_signal_handler_disconnect (frame, id);
+  g_assert_cmpint (drawn.width, >=, w);
+  g_assert_cmpint (drawn.height, >=, h);
+}
+
+/* What Lotus does with the word it held as preedit when the next key is an arrow or Menu: into the text of ENTRY. */
+static inline void
+commit (GtkWidget *entry, const char *word)
+{
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  gtk_entry_set_text (GTK_ENTRY (entry), word);
+}
+
 static inline const char *
 label_of (GtkWidget *widget)
 {

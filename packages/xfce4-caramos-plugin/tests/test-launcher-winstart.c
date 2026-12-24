@@ -748,7 +748,7 @@ test_app_menu (Fixture *f, gconstpointer data)
   tile = ln_winstart_get_rows (f->ws)->pdata[0];
   mouse (tile, GDK_BUTTON_SECONDARY, 5);
   check_app_menu (ln_winstart_get_flyout (f->ws), "Add to the desktop\nUninstall", card);
-  mouse (tile, GDK_BUTTON_PRIMARY, 5); /* beside the menu: the app does not start */
+  press_beside (tile, card); /* the app does not start */
   g_assert_null (ln_winstart_get_flyout (f->ws));
   g_assert_null (f->launched);
   g_assert_true (ln_winstart_is_open (f->ws));
@@ -781,6 +781,40 @@ test_app_menu (Fixture *f, gconstpointer data)
   check_app_menu (ln_winstart_get_flyout (f->ws), "Add to the desktop\nUninstall", card);
   ln_winstart_hide (f->ws);
   g_assert_null (ln_winstart_get_flyout (f->ws));
+  account_clear (&a);
+}
+
+/* Lotus holds the word typed until the next key: the first arrow key and the Menu key count, though they also bring the
+ * word into the box. */
+static void
+test_commit (Fixture *f, gconstpointer data)
+{
+  GtkWidget *entry = ln_winstart_get_entry (f->ws);
+  Account a;
+
+  account_init (&a);
+  open_it (f);
+  g_signal_emit_by_name (entry, "preedit-changed", "te");
+  ln_winstart_flush_search (f->ws);
+  flush ();
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 0);
+  ln_winstart_key (f->ws, GDK_KEY_Down, 0);
+  commit (entry, "te");
+  ln_winstart_flush_search (f->ws);
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 1);
+
+  g_signal_emit_by_name (entry, "preedit-changed", "m"); /* "tem": another search */
+  ln_winstart_flush_search (f->ws);
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  ln_winstart_flush_search (f->ws);
+  flush ();
+  g_assert_cmpint (ln_winstart_get_selected (f->ws), ==, 0);
+  g_signal_emit_by_name (entry, "preedit-changed", " ");
+  ln_winstart_key (f->ws, GDK_KEY_Menu, 0);
+  g_assert_nonnull (ln_winstart_get_flyout (f->ws));
+  commit (entry, "te ");
+  ln_winstart_flush_search (f->ws);
+  g_assert_nonnull (ln_winstart_get_flyout (f->ws));
   account_clear (&a);
 }
 
@@ -825,6 +859,7 @@ main (int argc, char **argv)
       ADD ("recommended", test_recommended);
       ADD ("flyouts", test_flyouts);
       ADD ("app-menu", test_app_menu);
+      ADD ("commit", test_commit);
     }
   status = g_test_run ();
   return status;

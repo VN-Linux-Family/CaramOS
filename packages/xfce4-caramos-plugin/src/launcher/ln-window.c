@@ -134,6 +134,7 @@ struct _LnWindow
   int selected;
   gboolean picked; /* the selection moved by the keys since the query was typed: it follows its file (on_files_found) */
   char *preedit;
+  char *searched; /* what the search shown looks for */
   guint search_id;
   guint warm_id;
   GPtrArray *warm; /* GtkIconInfo: the home view's icons, read before the first opening (warm_up) */
@@ -963,6 +964,8 @@ set_view_search (LnWindow *w, const char *query)
   g_autoptr (GPtrArray) tiles = g_ptr_array_new ();
   g_autoptr (GPtrArray) suggest_tiles = g_ptr_array_new ();
 
+  g_free (w->searched);
+  w->searched = g_strdup (query);
   if (strong)
     ln_appcenter_drop_weak (found, query);
   for (guint i = 0; i < found->len; i++)
@@ -1049,10 +1052,14 @@ ln_window_flush_search (LnWindow *w)
   g_autofree char *query = NULL;
 
   g_clear_handle_id (&w->search_id, g_source_remove);
+  query = query_now (w);
+  /* Lotus gives the word it held (preedit) to the box: the same search. Drawn again, its list would lose the app the
+   * first arrow key chose, and the menu that the Menu key opened. */
+  if (w->view == LN_VIEW_SEARCH && g_strcmp0 (query, w->searched) == 0)
+    return;
   w->picked = FALSE;
   if (w->model == NULL)
     return;
-  query = query_now (w);
   if (query[0] != '\0')
     set_view_search (w, query);
   else
@@ -2517,6 +2524,7 @@ ln_window_free (LnWindow *w)
   ln_model_unref (w->model);
   g_free (w->recent_key);
   g_free (w->preedit);
+  g_free (w->searched);
   g_clear_pointer (&w->recent, g_ptr_array_unref);
   g_clear_pointer (&w->seed, g_ptr_array_unref);
   g_strfreev (w->defaults);

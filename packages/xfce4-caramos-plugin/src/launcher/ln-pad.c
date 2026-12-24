@@ -75,6 +75,7 @@ struct _LnPad
   int selected;
   gboolean picked; /* the selection moved by the keys since the query was typed: it follows its file (on_files_found) */
   char *preedit;
+  char *searched; /* what the search shown looks for */
   guint search_id;
   LnFiles *files; /* the files of the home folder for the search (ln-files.h) */
 
@@ -844,6 +845,8 @@ search_view (LnPad *p, const char *query, int select)
     ln_appcenter_drop_weak (found, query);
   g_ptr_array_extend (found, suggested, NULL, NULL);
   ln_files_search (p->files, query);
+  g_free (p->searched);
+  p->searched = g_strdup (query);
 
   /* The search looks through every app: an open folder closes. */
   p->folder = NULL;
@@ -861,6 +864,10 @@ ln_pad_flush_search (LnPad *p)
   g_autofree char *query = query_now (p);
 
   g_clear_handle_id (&p->search_id, g_source_remove);
+  /* Lotus gives the word it held (preedit) to the box: the same search. Drawn again, its list would lose the row the
+   * first arrow key chose, and the menu that the Menu key opened. */
+  if (p->open && p->view == &p->other && p->folder == NULL && g_strcmp0 (query, p->searched) == 0)
+    return;
   p->picked = FALSE;
   if (p->model == NULL || p->width == 0)
     return;
@@ -1603,6 +1610,7 @@ ln_pad_free (LnPad *p)
   g_free (p->background_key);
   g_free (p->background_path);
   g_free (p->preedit);
+  g_free (p->searched);
   g_free (p);
 }
 

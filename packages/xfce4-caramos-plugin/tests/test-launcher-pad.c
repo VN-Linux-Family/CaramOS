@@ -619,7 +619,7 @@ test_app_menu (Fixture *f, gconstpointer data)
   g_assert_cmpstr (((LnApp *) g_object_get_data (G_OBJECT (item (f, 0)), "ln-app"))->id, ==, "calc.desktop");
   mouse (item (f, 0), GDK_BUTTON_SECONDARY, 5);
   check_app_menu (ln_pad_get_menu (f->pad), "Add to the desktop\nUninstall", frame);
-  mouse (item (f, 0), GDK_BUTTON_PRIMARY, 5);
+  press_beside (item (f, 0), frame);
   g_assert_null (ln_pad_get_menu (f->pad));
   g_assert_null (f->launched);
   g_assert_true (ln_pad_is_open (f->pad));
@@ -639,6 +639,40 @@ test_app_menu (Fixture *f, gconstpointer data)
   g_assert_cmpstr (ran, ==, want);
   g_assert_false (ln_pad_is_open (f->pad));
   g_clear_pointer (&ran, g_free);
+  account_clear (&a);
+}
+
+/* Lotus holds the word typed until the next key: the first arrow key and the Menu key count, though they also bring the
+ * word into the box. */
+static void
+test_commit (Fixture *f, gconstpointer data)
+{
+  GtkWidget *entry = ln_pad_get_entry (f->pad);
+  Account a;
+
+  account_init (&a);
+  open_it (f);
+  g_signal_emit_by_name (entry, "preedit-changed", "te");
+  ln_pad_flush_search (f->pad);
+  flush ();
+  g_assert_cmpint (ln_pad_get_selected (f->pad), ==, 0);
+  key (f, GDK_KEY_Right, 0);
+  commit (entry, "te");
+  ln_pad_flush_search (f->pad);
+  g_assert_cmpint (ln_pad_get_selected (f->pad), ==, 1);
+
+  g_signal_emit_by_name (entry, "preedit-changed", "m"); /* "tem": another search */
+  ln_pad_flush_search (f->pad);
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  ln_pad_flush_search (f->pad);
+  flush ();
+  g_assert_cmpint (ln_pad_get_selected (f->pad), ==, 0);
+  g_signal_emit_by_name (entry, "preedit-changed", " ");
+  key (f, GDK_KEY_Menu, 0);
+  g_assert_nonnull (ln_pad_get_menu (f->pad));
+  commit (entry, "te ");
+  ln_pad_flush_search (f->pad);
+  g_assert_nonnull (ln_pad_get_menu (f->pad));
   account_clear (&a);
 }
 
@@ -675,6 +709,7 @@ main (int argc, char **argv)
       ADD ("background", test_background);
       ADD ("change-while-open", test_change_while_open);
       ADD ("app-menu", test_app_menu);
+      ADD ("commit", test_commit);
     }
   status = g_test_run ();
   return status;

@@ -438,7 +438,8 @@ def notify_result(*, at_login: bool = False) -> int:
         return 0
     after_first_login_windows()
     result = auto_update.read_result()
-    if pending(result, read_state(), load_seen(), at_login=at_login) not in (DONE_NOTIFICATION, FAILED_NOTIFICATION):
+    decision = pending(result, read_state(), load_seen(), at_login=at_login)
+    if decision not in (DONE_NOTIFICATION, FAILED_NOTIFICATION):
         return 0
     if not mark(result, "notified"):
         return 0

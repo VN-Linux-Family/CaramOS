@@ -1,11 +1,12 @@
 # Giai đoạn 4b: thông báo gửi tới máy, và câu trả lời cho đội hỗ trợ
 
-File này có hai phần:
+File này có ba phần:
 
 1. thông báo gửi tới những máy vẫn ở CaramOS 1.x sau khi bản bàn giao đã tới mọi máy;
-2. câu trả lời mẫu cho người hỗ trợ, mỗi mã lý do một câu.
+2. câu trả lời mẫu cho người hỗ trợ, mỗi mã lý do một câu;
+3. ghi chú của bản 1.7.0.2, để dán vào changelog lúc đóng số.
 
-Cả hai đều dẫn về trang hướng dẫn: [tiếng Việt](../huong-dan-cap-nhat-1.7.md), [tiếng Anh](../guide-update-1.7.md). Số mục nhắc trong file này là số mục của trang đó.
+Hai phần đầu đều dẫn về trang hướng dẫn: [tiếng Việt](../huong-dan-cap-nhat-1.7.md), [tiếng Anh](../guide-update-1.7.md). Số mục nhắc trong file này là số mục của trang đó.
 
 ## 1. Thông báo cho máy chưa nhận được bản mới
 
@@ -192,3 +193,51 @@ Một lượt caramos-ota khác đang chạy, do người dùng mở hoặc do m
 > Trên máy đang có một lượt cập nhật khác chạy, nên lượt này nhường. Bạn chờ lượt kia xong, đừng tắt máy giữa chừng nhé. Nếu vài tiếng nữa vẫn vậy, bạn khởi động lại máy rồi mở Trung tâm cập nhật CaramOS để kiểm tra lại.
 >
 > **English.** Another CaramOS update was already running, so this one stepped aside. Let the other one finish and please do not turn the computer off meanwhile. If nothing has changed after a few hours, restart the computer and check again in CaramOS Update Center.
+
+## 3. Ghi chú của bản 1.7.0.2
+
+Bước 3 của [release-process.md](../release-process.md) đặt ghi chú vào mục mới ở đầu `packages/caramos-ota/debian/changelog`. Mục đó chỉ có sau `prepare-release VERSION=1.7.0.2`, nên khối dưới đây chờ sẵn: thay dòng "Run all pending timestamp migrations…" của mục mới bằng cả khối, rồi chạy `release-history` và `check-release`. Người dùng gần như không thấy gì khác ở bản này, và ghi chú nói thẳng như vậy.
+
+Máy 1.x còn đọc thêm mấy câu của chính bước bàn giao, trong `manifest.json` của migration.
+
+```
+  * CaramOS 1.7.0.2: a computer that runs 1.x moves to the CaramOS packages
+    that 1.7.0 brought: downloaded by the daily check, installed at the next
+    start or by a click on Update. It goes out in stages. New migration
+    20270105100000_hand_over_to_packages (HANDOVER_RELEASE 1.7.0.2).
+  * The move waits, and says why, while the drive is short of room, another
+    package is half installed or the PPA is off; the Update Center names the
+    room that is missing, also when the drive is full to the end.
+  * caramos-settings-common: Linux Mint's upgrade tool to Mint 27 stays shut.
+  * Release notes (vi): CaramOS đổi cách cập nhật, màn hình vẫn như cũ
+    - Bản này gần như không có gì mới để nhìn thấy. Giao diện, bộ gõ và những
+      gì bạn đã tự chỉnh vẫn giữ nguyên.
+    - Máy dùng CaramOS từ trước 1.7.0 nay chuyển sang cách cập nhật mới, giống
+      máy cài mới từ 1.7.0. Máy tải sẵn, rồi thường làm nốt ở lần mở máy sau.
+      Lần đó màn hình đăng nhập lên chậm hơn mọi khi, bạn cứ để máy chạy, đừng
+      tắt ngang.
+    - Các máy chuyển dần theo từng đợt, không cùng một ngày. Máy chưa tới lượt
+      vẫn dùng bình thường, bạn không phải làm gì.
+    - Máy cài mới từ 1.7.0 đã dùng cách này rồi, nên bản này chỉ sửa vài lỗi
+      nhỏ.
+    - Ổ đĩa không đủ chỗ để cập nhật thì Trung tâm cập nhật nói rõ cần xóa bớt
+      khoảng bao nhiêu MB.
+    - Linux Mint có công cụ riêng để lên Mint 27. Chạy công cụ đó trên CaramOS
+      thì máy mất bộ gõ Lotus và nhiều phần của CaramOS, nên từ bản này nó bị
+      khóa.
+  * Release notes (en): A new way to update, the same desktop
+    - There is almost nothing new to see. Your desktop, Vietnamese typing and
+      everything you changed yourself stay as they are.
+    - If you had CaramOS before 1.7.0, your computer now moves to the way of
+      updating that new installs of 1.7.0 already use. It downloads what it
+      needs and usually finishes at the next start. The login screen takes
+      longer that one time: let it run and do not switch the computer off.
+    - Computers move in stages, not all on one day. Until yours has its turn it
+      works as before, and there is nothing for you to do.
+    - A computer installed from 1.7.0 works this way already and only gets a
+      few small fixes.
+    - When the drive is too full for an update, the Update Center says about
+      how many MB to free.
+    - Linux Mint has its own tool for moving to Mint 27. On CaramOS it would
+      remove the Lotus input method and many other parts, so it is now locked.
+```

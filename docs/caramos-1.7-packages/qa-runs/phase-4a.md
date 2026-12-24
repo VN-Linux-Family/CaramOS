@@ -219,8 +219,8 @@ Các dòng ghi N = 14 là của máy cài từ ISO của N = 14, commit `e461330
 | ID-02 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
 | ID-03 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | ID-04 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
-| PKG-09 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
-| PKG-09 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| PKG-09 | máy cài từ ISO, Cinnamon | 14 | đạt một phần: dịch vụ mức âm lượng thử lại sau khi khởi động lại pipewire-pulse | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| PKG-09 | máy cài từ ISO, Xfce | 14 | đạt một phần: dịch vụ mức âm lượng thử lại sau khi khởi động lại pipewire-pulse | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
 | PKG-10 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | RUN-01 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | RUN-01 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
@@ -239,3 +239,5 @@ Các dòng ghi N = 14 là của máy cài từ ISO của N = 14, commit `e461330
 | PKG-13 | CI | 14 | đạt | [lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057639276) |
 | PKG-14 | CI | 14 | đạt | [lần chạy](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51467276224/job/159057686925) |
 | CIN-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| CIN-03 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
+| CIN-04 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |

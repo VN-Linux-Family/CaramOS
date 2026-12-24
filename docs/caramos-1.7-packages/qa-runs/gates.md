@@ -25,7 +25,7 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
-| GĐ2 | 88 | 82 | 0 | 6 | 0 | 0 | 5 trên 78 |
+| GĐ2 | 88 | 81 | 0 | 7 | 0 | 0 | 6 trên 78 |
 | GĐ3 | 24 | 23 | 10 | 1 | 0 | 0 | 1 trên 18 |
 | GĐ4a | 71 | 36 | 20 | 31 | 0 | 4 | 31 trên 61 |
 | GĐ4b | 91 | 62 | 62 | 26 | 0 | 3 | 24 trên 79 |
@@ -173,7 +173,7 @@ Các biên bản khác nhau:
 | PKG-04 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_versions.py` | `3a4588e8` | – |
 | PKG-06 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_order_and_apps.py`; piuparts [run 51427940289](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427940289) | `3a4588e8` | – |
 | PKG-07 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_package_rules.py`; `test_artwork.py` của caramos-artwork | `3a4588e8` | – |
-| PKG-09 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
+| PKG-09 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | gỡ xong, khởi động lại pipewire-pulse trong cùng phiên thì dịch vụ mức âm lượng thử lại tới lúc đăng xuất; job postrm-reload đang sửa |
 | PKG-10 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_package_rules.py`; [phase-2.md](phase-2.md), "Cổng GĐ2 trên máy cài từ ISO"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `3a4588e8`; máy cài từ ISO `49ec0e42`; `e4613306` | – |
 | PKG-11 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_package_rules.py` | `3a4588e8` | – |
 | PKG-12 | P1 | đạt | `packages/caramos-desktop/tests/`: `test_package_rules.py` | `3a4588e8` | – |
@@ -216,9 +216,9 @@ Các biên bản khác nhau:
 | ID-07 | P1 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
 | ID-08 | P0 | đạt một phần | [phase-2.md](phase-2.md), "So bản gốc mỗi ngày" | chạy tay 23/12 | `original-copies.yml` chưa có trên `main`, nên chưa từng chạy hằng ngày; cần một PR nhỏ |
 | CIN-01 | P0 | đạt | chạy hằng ngày trên `main`, [run 51427997479](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427997479) | 24/12/2026 | lúc ký phải có lần chạy không quá một ngày |
-| CIN-02 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2" | `49ec0e42` | icon trong khay là 16 px, giống 1.6.0 |
-| CIN-03 | P0 | đạt | [phase-2.md](phase-2.md), "Cổng GĐ2 trên máy cài từ ISO": cập nhật Cinnamon trên máy cài từ ISO, 10 file vá vẫn là của CaramOS | `49ec0e42` | – |
-| CIN-04 | P0 | đạt | `test_patches.py`; [phase-2.md](phase-2.md), "Cổng GĐ2 trên máy cài từ ISO": file khay đổi thì dùng bản Mint, nhật ký ghi lý do, desktop chạy | `49ec0e42` | – |
+| CIN-02 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | ISO `e4613306`, gói `~test14` | – |
+| CIN-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | ISO `e4613306`, gói `~test14` | – |
+| CIN-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | ISO `e4613306`, gói `~test14` | – |
 | CIN-05 | P1 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; Thời tiết: [phase-2.md](phase-2.md), "So máy cài từ ISO mới…" | `49ec0e42` | – |
 | RUN-01 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | RUN-09 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |

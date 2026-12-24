@@ -192,5 +192,9 @@ Bản thử N = 13, commit `3a4588e81`. Phần 10b-2: máy cài từ ISO của N
 | LAB-01 | máy cài từ ISO, Xfce | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | LAB-02 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | PERF-02 | máy cài từ ISO, Xfce | 13 | đạt một phần: so với một máy 1.6.0 khác, chưa đo cùng một máy trước và sau khi lên 1.7.0 | [chi tiết](runs/4a-10b2-iso.md#perf) |
-| TC-CONV-17 | Mint 22.3 Cinnamon có bốn tài khoản, chuyển bằng PPA thử | 13 | lỗi: tài khoản chưa có bộ gõ mất Lotus sau khi trả lại giao diện Mint, nếu máy có `ibus-bamboo`; mọi bước khác đạt | [chi tiết](runs/4a-10b6.md#tc-conv-17) |
+| TC-CONV-17 | Mint 22.3 Cinnamon có bốn tài khoản, chuyển bằng PPA thử | 13; 14 cùng bản sửa `c269701e` | đạt | [chi tiết](runs/4a-10b6.md#tc-conv-17); cần `c269701e` có trong bản phát hành |
+| TC-CONV-01 | Mint 22.3 Cinnamon đã chỉnh, bộ chuyển của `5c1317d6`, gói của PPA thử | 14 | đạt | [chi tiết](runs/4a-10b6.md#lần-chuyển-bằng-bộ-chuyển-của-nhánh-phát-hành) |
+| TC-CONV-05 | Mint 22.3 Cinnamon đã chỉnh, bộ chuyển của `5c1317d6`, gói của PPA thử | 14 | đạt | [chi tiết](runs/4a-10b6.md#lần-chuyển-bằng-bộ-chuyển-của-nhánh-phát-hành) |
+| TC-CONV-14 | Mint 22.3 Cinnamon đã chỉnh, bộ chuyển của `5c1317d6`, gói của PPA thử | 14 | đạt | [chi tiết](runs/4a-10b6.md#lần-chuyển-bằng-bộ-chuyển-của-nhánh-phát-hành) |
+| TC-CONV-21, tệp bị khóa | Mint 22.3 Cinnamon đã chỉnh, bộ chuyển của `5c1317d6`, gói của PPA thử | 14 | đạt | [chi tiết](runs/4a-10b6.md#lần-chuyển-bằng-bộ-chuyển-của-nhánh-phát-hành) |
 | TC-CONV-19, trường hợp 1 (gói lỗi) | CI, chạy thử với mount và namespace thật | bộ chuyển của `b7754ce0` | đạt | [CI](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51509173029/job/159186173791), `test_trial_whole.test_a_package_that_fails`; [chi tiết](runs/4a-10b6.md#tc-conv-19-trường-hợp-1) |

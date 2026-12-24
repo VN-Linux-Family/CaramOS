@@ -1202,7 +1202,10 @@ def write_start_spin(spin, start):
 def write_launcher(options, start):
     """The launcher's options (engine.launcher_options) on the Start plugin, while it is caramos-launcher with
     launcher-1: the plugin follows them while it runs. The others back to its defaults (unset)."""
+    import apply as cinnamon
     import engine
+    if start == LAUNCHER:
+        cinnamon.sleep_icon()
     on = start == LAUNCHER and "launcher-1" in engine.plugin_features()
     on2 = start == LAUNCHER and "launcher-2" in engine.plugin_features()
     pad = start == LAUNCHER and "launchpad-1" in engine.plugin_features()

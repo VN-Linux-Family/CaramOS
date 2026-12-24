@@ -285,6 +285,13 @@ test_css_square (void)
                                     "{\n  background-color: #e6e9ef;\n}\n"));
   g_assert_nonnull (strstr (square, "  box-shadow: inset 0 0 0 2px #7287fd;\n"));
   g_assert_nonnull (strstr (square, ".caramos-ln-window .caramos-ln-folder {\n  border-radius: 0;\n}\n"));
+  /* The small menu of a right click is of the frame too: it was the CaramOS look's green box there (VM 24/12). */
+  g_assert_nonnull (strstr (square, ".caramos-ln-window .caramos-ln-menu-box {\n  background-color: #eff1f5;\n"
+                                    "  border: 2px solid #7287fd;\n  border-radius: 0;\n}\n"));
+  g_assert_nonnull (strstr (square, ".caramos-ln-window button.caramos-ln-menu-item {\n  border-radius: 0;\n"
+                                    "  color: #4c4f69;\n}\n"));
+  g_assert_nonnull (strstr (square, ".caramos-ln-window button.caramos-ln-menu-item:hover {\n"
+                                    "  background-color: #e6e9ef;\n}\n"));
   ln_settings_set (&s, "frame-colors", NULL); /* square, no colours: the corners only */
   g_clear_pointer (&square, g_free);
   square = ln_settings_css (&s);

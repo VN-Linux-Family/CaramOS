@@ -63,6 +63,12 @@ Từ 1.5.4 chưa cập nhật lần nào: `qa-b1-c` dựng lại lúc 10:56 từ
 - Số 1.7.0 bằng bản giả một dòng (như ở trên): "target 1.7.0; available=True", "No pending migrations; finalizing release metadata for 1.7.0"; `/etc/os-release` vẫn symlink và ghi 1.7.0; không gói caramos-desktop nào; không crash.
 - Sau khởi động lại: RAM 935-938 MiB, desktop 34 s sau kernel. Màn đăng nhập, desktop (cửa sổ "CaramOS có giao diện mới" của Looks hiện ở lần đăng nhập đầu sau khi lên, như máy 1.5.4 lên 1.6), Start, Trung tâm cập nhật ("CaramOS đã được cập nhật", 1.7.0), Phòng máy, lịch, Cài đặt hệ thống, gõ "tiếng việt" đúng (ảnh `qa-b1-c-ota03-*`, `qa-b1-c-num-typing2-typing`).
 
+Xfce (`qa-b1-x`): lần kiểm đầu lúc 11:28 đưa engine 1.5.4 lên N và chạy các migration như cũ, rồi các lần cập nhật nền tới hết gói. Lúc 11:45 ~test14 ra trên PPA thử, timer của máy tự lên caramos-ota ~test14 (trang thật chưa có dòng cho bản đó, nên 100%); gói mới ghi đè bản giả số lúc đó, nên lần đầu máy vẫn ghi 1.6.0.1 (ảnh `qa-b1-x-ota03-uc`). Đặt lại bản giả trên engine ~test14, lúc 12:02-12:05 ([ota03-x-154-log.txt](ota03-x-154-log.txt)):
+
+- Tự cập nhật tắt: lần kiểm "target 1.7.0; available=True", "Automatic update: off ... the Update Center asks first"; Trung tâm cập nhật báo "CaramOS 1.7.0, bạn đang dùng 1.6.0.1" với nút "Cập nhật" (REG-02, ảnh `qa-b1-x-now-uc-new`).
+- Bật tự cập nhật: "No pending migrations; finalizing release metadata for 1.7.0", "Automatic update to 1.7.0 finished". Sau khởi động lại: `/etc/os-release` vẫn symlink, os-release, lsb-release, issue, caramos-release ghi 1.7.0; không gói caramos-desktop, không bàn giao; không crash; audit 0; Trung tâm cập nhật "CaramOS đã được cập nhật, 1.7.0" (ảnh `qa-b1-x-now-uc-170`).
+- Màn đăng nhập, desktop, Start, chuột phải, Phòng máy, khay, lịch, gõ "tiếng việt" đúng (ảnh `qa-b1-x-ota03-*`, `qa-b1-x-num-typing2-typing`).
+
 Từ 1.5.2 (QA-C-152, QA-X-152), và OTA-01 (1.0.12), OTA-02 (1.3.3): không chạy được, xem "Còn mở".
 
 ## REP-03

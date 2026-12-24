@@ -220,3 +220,5 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-ROL-02 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
 | TC-REL-01 | tay, theo biên bản việc 10 | 13 | đạt | [bản ghi việc 10](runs/4a-10b3.md#bản-ghi-của-việc-10-tc-rel-01-tc-rel-02-tc-rel-04-phần-thử), [phase-4a-release.md](../phase-4a-release.md) |
 | TC-REL-02 | tay, theo biên bản việc 10, và CI | 13 | đạt | [bản ghi việc 10](runs/4a-10b3.md#bản-ghi-của-việc-10-tc-rel-01-tc-rel-02-tc-rel-04-phần-thử), [tools/qa tests](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905/job/158913028263) |
+| TC-CONV-02 | Mint 22.3 Xfce đã chỉnh, hai tài khoản, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [log](runs/4a-10b3-x-first.txt) |
+| TC-DEF-02 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử, thêm xfce4, hai tài khoản | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-def-02-xfce-bên-cạnh-cinnamon) |

@@ -320,3 +320,5 @@ jobs:
       - name: tools/release tests
         # What a PPA really offers (ppa.py) and the upload programs; recorded answers only, no server is asked.
         run: python3 -B -m unittest discover -s tools/release/tests -t tools/release -v
+      - name: The version numbers of the packages for noble and resolute
+        run: python3 -B -m unittest discover -s packages/tests -v

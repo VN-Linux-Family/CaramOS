@@ -1,0 +1,19 @@
+#!/bin/bash
+# For the tests only, and only where the real bwrap is refused (tests/Makefile, SANDBOX). GTK in Ubuntu 26.04 loads
+# pictures through glycin, which starts each loader in bubblewrap; a container without user namespaces refuses that, and
+# then no icon loads. This one starts the same loader without a sandbox: the pictures are the ones of this package.
+while [ $# -gt 0 ]; do
+  case $1 in
+    --setenv) export "$2=$3"; shift 3 ;;
+    --unsetenv) unset "$2"; shift 2 ;;
+    --chdir) cd "$2" 2>/dev/null; shift 2 ;;
+    --ro-bind | --ro-bind-try | --bind | --bind-try | --dev-bind | --dev-bind-try | --symlink | --file | --chmod | \
+      --bind-data | --ro-bind-data | --bind-fd | --ro-bind-fd) shift 3 ;;
+    --dev | --proc | --tmpfs | --dir | --seccomp | --add-seccomp-fd | --uid | --gid | --hostname | --sync-fd | \
+      --info-fd | --block-fd | --remount-ro | --perms | --size | --cap-add | --cap-drop | --lock-file | --args) shift 2 ;;
+    --) shift; break ;;
+    --*) shift ;;
+    *) break ;;
+  esac
+done
+exec "$@"

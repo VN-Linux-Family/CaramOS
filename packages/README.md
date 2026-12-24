@@ -389,6 +389,10 @@ Tài liệu chi tiết:
 
 - [caramos-ky-so/README.md](./caramos-ky-so/README.md)
 
+### `fcitx5-lotus/`
+
+Lotus dựng lại cho CaramOS 2.x, số cao hơn bản noble; không dựng cho 1.x. Chi tiết: [fcitx5-lotus/README.md](fcitx5-lotus/README.md).
+
 ### `opensc/`
 
 OpenSC 0.25 của Ubuntu 24.04 cộng năm bản vá lấy từ dự án OpenSC. Có các bản vá này thì OpenSC đọc được token Feitian ePass2003 mà phần lớn nhà cung cấp chữ ký số ở Việt Nam phát (kiểu dữ liệu ENTERSAFE-ESPK, PR #3835 chưa được nhận vào mã chính thức), báo được số lần thử mã PIN, và nối lại kết nối bảo mật với token khi bị lỗi. Repo chỉ giữ bản vá và công thức: `make source` tải đúng gói nguồn của Ubuntu theo SHA-256 rồi thêm bản vá. Khi OpenSC phát hành bản có đủ các sửa lỗi này thì bỏ gói. Khi Ubuntu ra bản opensc mới hơn, phải dựng lại công thức trên bản đó, vì bản của Ubuntu sẽ thay bản của CaramOS trên máy người dùng.
@@ -429,6 +433,40 @@ Tài liệu chi tiết:
 ### `caram-os-demo/`
 
 Package demo dùng để kiểm thử PPA/build/install flow. Không phải package vận hành chính của distro.
+
+### Hai series: noble (CaramOS 1.x) và resolute (CaramOS 2.x)
+
+Mỗi gói có một nguồn, dựng được cho cả hai: `make source` cho noble, `make source SERIES=resolute` cho resolute (ra
+`build/resolute/`). `series.mk` giữ phần chung. Gói là nguồn của Ubuntu hay Mint cộng bản vá thì dùng thêm
+`ubuntu-source.mk`, và phần riêng của resolute (phiên bản gốc, SHA-256, bản vá đã chuyển) nằm trong
+`series/resolute/` của gói. Changelog trong git luôn ghi noble; bản dựng cho resolute đóng số trong bản sao dưới `build/`.
+
+Một PPA chỉ nhận một số phiên bản của một nguồn một lần, dù là series nào, nên bản cho resolute phải có số riêng:
+
+| Loại gói | noble | resolute | Vì sao |
+| --- | --- | --- | --- |
+| Nguồn của mình | `2.21.0` | `2.21.0+26.04.1` | Cao hơn bản noble nên máy nâng cấp nhận nó; thấp hơn `2.21.1` |
+| Nguồn của mình, dựng lại riêng cho resolute | `2.21.0` | `2.21.0+26.04.2` | `SERIES_BUILD=2` |
+| Nguồn của Ubuntu cộng bản vá | `5.1.7-1build3+caramos2` | `5.1.19-1caramos1` | Cao hơn `5.1.19-1` và `5.1.19-1build1`; thấp hơn `5.1.19-1ubuntu0.1`, nên bản vá bảo mật của Ubuntu vẫn tới máy |
+| Nguồn của Mint cộng bản vá | `4.18.1-1build3+caramos1` | `4.20.1-1ubuntu3+mint27+caramos1` | Cao hơn bản của Mint |
+| Lotus | của Lotus: `7.1.2-1` | `7.1.2-1+26.04.1` | [fcitx5-lotus/README.md](fcitx5-lotus/README.md) |
+
+Đuôi `~...` thì sai: nó xếp thấp hơn bản noble, và máy nâng cấp giữ bản cũ. Hai bản của cùng một changelog đi lên PPA
+cùng một đợt: để noble đi trước một số thì máy nâng cấp lại có số cao hơn bản resolute. Máy 1.x không bao giờ nhận bản
+resolute, vì mỗi series có một mục riêng trong PPA. `tests/test_series.py` thử các số này bằng `dpkg --compare-versions`:
+
+```bash
+python3 -B -m unittest discover -s packages/tests
+```
+
+Dựng thử như Launchpad (không mạng, không HOME, chạy cả test, rồi lintian), series đọc từ gói nguồn:
+
+```bash
+make -C packages/opensc source SERIES=resolute
+LINTIAN=errors .github/scripts/launchpad-like-build.sh packages/opensc/build/resolute/opensc_*.dsc /tmp/opensc-debs
+```
+
+`veyon/` (4.7.5) và `caram-os-demo/` chỉ có cho noble: gói đầu đã được `veyon/4.11/` thay, gói sau chỉ để thử PPA.
 
 ### Output build
 

@@ -30,6 +30,14 @@ Applied in this order, from `debian/patches/series` after Ubuntu's own patches:
 0.25: the `src/libopensc/Makefile.am` source lists and the `pkcs15-syn.h` declaration were edited by hand, and the
 unit test and its build glue were left out.
 
+## CaramOS 2.x (Ubuntu 26.04, resolute)
+
+Resolute has 0.27.0~rc1-1, which has none of the five fixes, so all of them are kept: 0002 to 0004 are the same files,
+0001 and 0005 are in `series/resolute/patches/` in the form that fits 0.27 (0001 is upstream's commit almost as it is,
+because 0.27 has the newer `epass2003_pin_cmd()`). `make source SERIES=resolute` builds `0.27.0~rc1-1caramos1`: higher than
+Ubuntu's own, lower than a security update of Ubuntu (`0.27.0~rc1-1ubuntu0.1`), after which it has to be built again.
+It was built with upstream's tests, but not yet tried with an emulated token.
+
 ## How it was tested
 
 Only with emulated tokens, on CaramOS 1.5.2 VMs, with the emulator and the report in

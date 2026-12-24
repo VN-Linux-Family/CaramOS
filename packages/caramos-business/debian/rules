@@ -4,9 +4,9 @@ include /usr/share/dpkg/default.mk
 export DEB_BUILD_MAINT_OPTIONS = hardening=+all
 
 # The agent is Rust, built offline from the crates in agent/vendor (Launchpad builds have no network) with Ubuntu's
-# versioned toolchain.
-export CARGO = cargo-1.85
-export RUSTC = rustc-1.85
+# versioned toolchain 1.85 (noble, whose default is too old), or its default one (resolute has 1.93 and no 1.85).
+export CARGO = $(if $(wildcard /usr/bin/cargo-1.85),cargo-1.85,cargo)
+export RUSTC = $(if $(wildcard /usr/bin/rustc-1.85),rustc-1.85,rustc)
 export CARGO_HOME = $(CURDIR)/debian/cargo-home
 
 %:
@@ -31,6 +31,15 @@ override_dh_auto_install:
 	  debian/caramos-business/usr/lib/caramos-business/caramos-business-agent
 	mkdir -p debian/caramos-business/usr/share/locale
 	cp -r build/locale/. debian/caramos-business/usr/share/locale/
+
+# Noble's package has the units in /lib, as it always had. From resolute on no package may bring a file under /lib (it
+# is a link to usr/lib); dpkg takes the move as the same file.
+execute_after_dh_install:
+ifneq ($(DEB_DISTRIBUTION),noble)
+	mkdir -p debian/caramos-business/usr/lib/systemd
+	mv debian/caramos-business/lib/systemd/system debian/caramos-business/usr/lib/systemd/
+	rmdir debian/caramos-business/lib/systemd debian/caramos-business/lib
+endif
 
 # The services run only once the window gives the machine a role: the helper enables them then. Not --no-start:
 # deb-systemd-invoke starts no disabled unit anyway, and with it an upgrade would stop the running services in

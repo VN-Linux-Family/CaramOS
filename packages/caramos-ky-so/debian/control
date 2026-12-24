@@ -41,8 +41,8 @@ Depends: ${misc:Depends},
          fonts-dejavu-core,
          pcscd,
          libccid,
-         opensc (>= 0.25.0~rc1-1ubuntu0.2+caramos1),
-         opensc-pkcs11 (>= 0.25.0~rc1-1ubuntu0.2+caramos1),
+         opensc (>= ${caramos:opensc}),
+         opensc-pkcs11 (>= ${caramos:opensc}),
          libnss3-tools
 Description: CaramOS digital signatures: check and sign PDF files
  Two small apps for Vietnamese digital signatures (chữ ký số):

@@ -1,0 +1,9 @@
+  * Apps installed while the panel runs get their own icon on the dock, not
+    a grey one (debian/patches/caramos-new-app-icon.patch), as in our 0.4.2
+    for Ubuntu 24.04:
+    - the list of application directories is made again when the desktop
+      entries change, so a directory created after the panel started (the
+      first per-user Flatpak app) is read;
+    - when a group's icon is not in the icon theme, the icon theme is read
+      again: GtkIconTheme only notices new icons when a theme directory
+      itself changes.

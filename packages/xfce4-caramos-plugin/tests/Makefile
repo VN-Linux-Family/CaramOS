@@ -45,12 +45,15 @@ OUT ?= out
 # the parts that need it.
 XVFB := $(if $(DISPLAY),,$(if $(shell command -v xvfb-run 2>/dev/null),xvfb-run -a))
 
+# Where bwrap is there but refused, as in a container, no picture loads (Ubuntu 26.04): no-sandbox/bwrap says why.
+SANDBOX := $(if $(shell command -v bwrap),$(if $(shell bwrap --unshare-all --ro-bind / / true 2>/dev/null && echo works),,$(CURDIR)/no-sandbox:))
+
 check: $(C_TESTS:%=$(OUT)/test-%) $(LN_TESTS:%=$(OUT)/test-launcher-%) $(AN_TESTS:%=$(OUT)/test-%)
 	@set -e; \
 	for t in $(PY_TESTS); do echo "== $$t"; python3 $$t; done; \
 	for t in $(C_TESTS) $(LN_TESTS:%=launcher-%) $(AN_TESTS); do \
 	  echo "== test-$$t"; \
-	  status=0; $(XVFB) $(OUT)/test-$$t || status=$$?; \
+	  status=0; PATH='$(SANDBOX)'"$$PATH" $(XVFB) $(OUT)/test-$$t || status=$$?; \
 	  if [ $$status -eq 77 ]; then echo "SKIP test-$$t"; elif [ $$status -ne 0 ]; then exit $$status; fi; \
 	done
 

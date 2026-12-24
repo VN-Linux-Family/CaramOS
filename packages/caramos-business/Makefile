@@ -4,12 +4,12 @@ SHELL := /usr/bin/env bash
 PACKAGE := caramos-business
 TOP := $(abspath $(CURDIR)/../..)
 GPG_KEY ?= ledungb11@gmail.com
-BUILD_IMAGE ?= ubuntu:24.04
+include $(TOP)/packages/series.mk
 PY := PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=usr/lib/python3/dist-packages python3
 
 # A native package: its source is this folder. The build happens in a copy under build/, so this folder stays clean.
-VERSION := $(shell dpkg-parsechangelog -S Version)
-BUILD := build
+VERSION := $(shell dpkg-parsechangelog -S Version)$(SERIES_SUFFIX)
+BUILD := $(SERIES_BUILD_DIR)
 TREE := $(BUILD)/$(PACKAGE)-$(VERSION)
 UID_GID := $(shell id -u):$(shell id -g)
 
@@ -20,7 +20,7 @@ help:
 	  '  make test     Python tests (the agent: agent/build.sh, in a container)' \
 	  '  make pot      Refresh po/caramos-business.pot and merge it into po/vi.po' \
 	  '  make source   Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
-	  '  make deb      Build the .deb in an Ubuntu 24.04 container (build/*.deb)' \
+	  '  make deb      Build the .deb in a container (build/*.deb)' \
 	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
 	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
 	  '  make clean    Remove build/'
@@ -39,6 +39,7 @@ tree:
 	mkdir -p '$(TREE)'
 	tar --exclude=agent/target --exclude=__pycache__ -cf - debian agent etc lib po tests tools usr PROTOCOL.md README.md HUONG-DAN.md \
 	  | tar -C '$(TREE)' -xf -
+	$(call stamp-series,$(TREE))
 
 source: tree
 	cd '$(TREE)' && dpkg-buildpackage -S -d -us -uc

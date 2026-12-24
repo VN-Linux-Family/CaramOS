@@ -3,8 +3,8 @@ Section: admin
 Priority: optional
 Maintainer: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
 Build-Depends: debhelper-compat (= 13),
-               cargo-1.85,
-               rustc-1.85,
+               cargo-1.85 | cargo (>= 1.85),
+               rustc-1.85 | rustc (>= 1.85),
                gettext,
                python3,
                python3-cryptography,

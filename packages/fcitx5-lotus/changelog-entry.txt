@@ -1,0 +1,2 @@
+  * Lotus 7.1.2 as Lotus published it, built for Ubuntu 26.04 (CaramOS 2.x). The number is higher than that of
+    Lotus's build for Ubuntu 24.04, so an upgraded computer gets this one.

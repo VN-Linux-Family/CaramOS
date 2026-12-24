@@ -13,7 +13,8 @@ Hai ứng dụng nhỏ cho chữ ký số Việt Nam trên CaramOS, cài từ Ap
   file gốc không bao giờ bị ghi đè.
 
 Gói cũng cài phần mềm đọc thẻ thông minh (pcscd, libccid, OpenSC, opensc-pkcs11, libnss3-tools), thay cho mục
-"Hỗ trợ USB token" trước đây. Gói đòi bản OpenSC của CaramOS (`0.25.0~rc1-1ubuntu0.2+caramos1`, công thức ở
+"Hỗ trợ USB token" trước đây. Gói đòi bản OpenSC của CaramOS (`0.25.0~rc1-1ubuntu0.2+caramos1`; trên
+resolute là `0.27.0~rc1-1caramos1`, `debian/rules` chọn theo series; công thức ở
 `packages/opensc/`): bản OpenSC 0.25 gốc của Ubuntu 24.04 không đọc được token Feitian ePass2003 theo kiểu dữ liệu
 riêng của Feitian (ENTERSAFE-ESPK), loại mà phần lớn nhà cung cấp chữ ký số ở Việt Nam phát, và không báo số lần thử
 mã PIN của ePass2003. Chi tiết và kết quả giả lập: `reports/Ký số CaramOS - giả lập token USB.md` trong repo CaramOS.

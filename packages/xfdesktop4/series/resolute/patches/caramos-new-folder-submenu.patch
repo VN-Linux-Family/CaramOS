@@ -1,0 +1,110 @@
+Description: Desktop menu: "New" > "Folder" and the documents, as in Nemo
+ The Tin học textbooks that Vietnamese schools teach with say: right-click
+ the desktop, New, Folder. Files (Nemo) already has a "New" submenu with
+ "Folder" first, but the Xfce desktop has "Create Folder..." on the menu
+ itself and the documents in a "Create Document" submenu. This puts one
+ "New" submenu where "Create Folder..." was: "Folder" (the same name dialog
+ as before), a separator, then what "Create Document" had (the templates,
+ then "Empty File"). "Create Launcher..." and "Create URL Link..." stay.
+ The menus of icons have no Create Folder item, so they do not change.
+ .
+ The labels are new messages, "_New" and "_Folder", with a Vietnamese
+ translation in po/vi.po ("_Mới", "_Thư mục", as in Nemo). The patch also
+ frees the child lists it asks GTK for, which the old empty check leaked.
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: not-needed
+Last-Update: 2026-12-15
+---
+--- a/po/vi.po
++++ b/po/vi.po
+@@ -725,6 +725,13 @@
+ msgid "Create _Folder..."
+ msgstr "Tạo thư _mục..."
+ 
++#. CaramOS: the "New" submenu of the desktop menu, as in Nemo
++msgid "_New"
++msgstr "_Mới"
++
++msgid "_Folder"
++msgstr "_Thư mục"
++
+ #. create from template submenu
+ #: ../src/xfdesktop-file-icon-manager.c:1438
+ #, fuzzy
+@@ -1519,9 +1526,6 @@
+ #~ msgid "_File"
+ #~ msgstr "_Tập tin"
+ 
+-#~ msgid "_New"
+-#~ msgstr "_Mới"
+-
+ #~ msgid "Create a new empty menu"
+ #~ msgstr "Tạo trình đơn rỗng mới"
+ 
+--- a/src/xfdesktop-file-icon-manager.c
++++ b/src/xfdesktop-file-icon-manager.c
+@@ -1774,26 +1774,33 @@
+                     g_object_set_data(G_OBJECT(create_url_mi), DEST_ROW_KEY, GINT_TO_POINTER(dest_row));
+                     g_object_set_data(G_OBJECT(create_url_mi), DEST_COL_KEY, GINT_TO_POINTER(dest_col));
+ 
++                    /* "New" submenu, as in Nemo and the textbooks: "Folder", then the
++                     * documents (templates, "Empty File") */
++                    GtkWidget *new_mi = add_menu_item(menu,
++                                                      _("_New"),
++                                                      g_themed_icon_new("document-new"),
++                                                      NULL,
++                                                      NULL);
++                    GtkWidget *new_menu = gtk_menu_new();
++                    gtk_menu_set_reserve_toggle_size(GTK_MENU(new_menu), FALSE);
++                    gtk_menu_item_set_submenu(GTK_MENU_ITEM(new_mi), new_menu);
++
+                     /* create folder item */
+-                    GtkWidget *create_folder_mi = add_menu_item(menu,
+-                                                                _("Create _Folder..."),
++                    GtkWidget *create_folder_mi = add_menu_item(new_menu,
++                                                                _("_Folder"),
+                                                                 g_themed_icon_new("folder-new"),
+                                                                 G_CALLBACK(xfdesktop_file_icon_menu_create_folder),
+                                                                 mdata);
+                     g_object_set_data(G_OBJECT(create_folder_mi), DEST_ROW_KEY, GINT_TO_POINTER(dest_row));
+                     g_object_set_data(G_OBJECT(create_folder_mi), DEST_COL_KEY, GINT_TO_POINTER(dest_col));
+ 
+-                    /* create document submenu, 0 disables the sub-menu */
++                    /* the documents, 0 disables them */
+                     if(fmanager->max_templates > 0) {
+-                        GtkWidget *tmpl_mi = add_menu_item(menu,
+-                                                           _("Create _Document"),
+-                                                           g_themed_icon_new("document-new"),
+-                                                           NULL,
+-                                                           NULL);
+-
+-                        GtkWidget *tmpl_menu = gtk_menu_new();
+-                        gtk_menu_set_reserve_toggle_size(GTK_MENU(tmpl_menu), FALSE);
+-                        gtk_menu_item_set_submenu(GTK_MENU_ITEM(tmpl_mi), tmpl_menu);
++                        GtkWidget *tmpl_menu = new_menu;
++                        add_menu_separator(tmpl_menu);
++                        GList *before = gtk_container_get_children(GTK_CONTAINER(tmpl_menu));
++                        guint n_before = g_list_length(before);
++                        g_list_free(before);
+ 
+                         /* check if XDG_TEMPLATES_DIR="$HOME" and don't show
+                          * templates if so. */
+@@ -1815,16 +1822,15 @@
+                         }
+ 
+                         GList *children = gtk_container_get_children(GTK_CONTAINER(tmpl_menu));
+-                        if (children == NULL) {
++                        if (g_list_length(children) == n_before) {
+                             GtkWidget *no_tmpl_mi = add_menu_item(tmpl_menu,
+                                                                   _("No templates installed"),
+                                                                    NULL,
+                                                                    NULL,
+                                                                    NULL);
+                             gtk_widget_set_sensitive(no_tmpl_mi, FALSE);
+-                        } else {
+-                            g_list_free(children);
+                         }
++                        g_list_free(children);
+ 
+                         if (templates_dir) {
+                             g_object_unref(templates_dir);

@@ -4,8 +4,9 @@ Gói biến máy đang chạy Linux Mint 22.x thành CaramOS, không cần cài 
 CaramOS rồi mở lên, hoặc gõ một dòng lệnh (mục "Một dòng lệnh trên trang"). Thiết kế: mục 4.6 của [design.md](../../docs/caramos-1.7-packages/design.md); kế hoạch và thứ tự
 các việc: [plan-phase-3.md](../../docs/caramos-1.7-packages/plan-phase-3.md).
 
-**Chưa phát hành, và chưa chuyển thử máy thật hay máy ảo nào.** Trong test, gói đi hết đường từ lúc hỏi tới lúc máy là
-CaramOS, kể cả khi mất điện giữa chừng, và kể cả khi máy phải lên Linux Mint 22.3 trước.
+Trong test, gói đi hết đường từ lúc hỏi tới lúc máy là CaramOS, kể cả khi mất điện giữa chừng, và kể cả khi máy phải lên
+Linux Mint 22.3 trước. Các lần chuyển máy ảo thật được ghi trong
+[phase-3.md](../../docs/caramos-1.7-packages/qa-runs/phase-3.md).
 
 ## Máy nào chuyển được
 
@@ -278,7 +279,7 @@ Script đó là `web/install-caramos-mint.sh`, điền bằng `make web URL=<đ�
 thiếu giá trị, địa chỉ không phải https hoặc không kết thúc bằng tên file. Bản mẫu chưa điền chỉ in một câu rồi dừng.
 
 Script làm theo thứ tự: kiểm quyền root, amd64 và Linux Mint; tải file `.deb` vào một thư mục riêng mới tạo và tự so mã
-SHA-256 ghi trong nó; hỏi `support.sh` lấy từ chính file đó (chưa cài) xem máy chuyển được không, và in câu từ chối của
+SHA-256 ghi trong nó (mạng đứng quá 30 giây thì thôi, báo người dùng kiểm tra mạng); hỏi `support.sh` lấy từ chính file đó (chưa cài) xem máy chuyển được không, và in câu từ chối của
 nó; `apt-get update` rồi cài file, đợi khi Trình cập nhật của Mint đang giữ khóa của apt, và nói lỗi của apt bằng lời
 thường; cuối cùng mở cửa sổ cho người đã gõ `sudo` (`SUDO_UID`), hoặc chạy `caramos-convert` ngay trong terminal khi
 người đó không ngồi trước màn hình (ssh). Nó không bao giờ tự chuyển, không thêm nguồn phần mềm, không ghi

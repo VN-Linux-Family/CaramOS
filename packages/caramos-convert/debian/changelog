@@ -1,20 +1,17 @@
-caramos-convert (1.0.1) UNRELEASED; urgency=medium
+caramos-convert (1.0.1) noble; urgency=medium
 
-  * The hint lines of the boot menu are in the language of the computer right
-    after the conversion. They were in English until something else wrote the
-    menu again.
+  * First release. It turns a computer with Linux Mint 22, 22.1, 22.2 or 22.3
+    (Cinnamon or Xfce) into CaramOS without a reinstall. Your files, your
+    programs and the software sources you added stay.
+  * A window first tells you what stays, what changes, how much is downloaded
+    and how to go back to Linux Mint. Nothing changes before you say yes.
+  * After your yes, everything is tried on a copy of your system first, with
+    every account of the computer. If something is wrong there, your Linux
+    Mint stays as it is and you are told why.
+  * If the power goes out during the change, the computer finishes it by
+    itself when you turn it on again.
+  * On a computer that it cannot convert (Linux Mint 21 or older, Linux Mint
+    27, LMDE, the MATE edition, other systems, a computer that already is
+    CaramOS) it does not install, and it says what you can do instead.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 17:00:00 +0700
-
-caramos-convert (1.0.0) noble; urgency=medium
-
-  * First version: the package, and the check that refuses a computer which
-    CaramOS 1.7 cannot convert before anything is written (Linux Mint older
-    than 22, Linux Mint 27, LMDE, the MATE edition, other systems, a computer
-    that already is CaramOS).
-  * A window says what changes, what stays, how much is downloaded and how to
-    go back. The conversion then tries everything on a copy of the system
-    first, with the settings of every account, and starts only when nothing
-    is wrong there. After a power cut it goes on by itself.
-
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 09:00:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 10:00:00 +0700

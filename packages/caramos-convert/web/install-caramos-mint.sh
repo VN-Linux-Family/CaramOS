@@ -153,10 +153,12 @@ make_work() {
 }
 
 # fetch URL FILE. curl takes https only, also after a redirect. wget follows a redirect to http as well (its --https-only
-# is for recursive downloads): there the SHA-256 alone keeps a wrong file out.
+# is for recursive downloads): there the SHA-256 alone keeps a wrong file out. Both give up a download that stands still:
+# curl by --speed-time, without which it waits for ever, wget by --timeout.
 fetch() {
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 -o "$2" "$1" </dev/null
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 --speed-limit 1 --speed-time 30 \
+            -o "$2" "$1" </dev/null
     elif command -v wget >/dev/null 2>&1; then
         wget -q --tries=3 --timeout=20 -O "$2" "$1" </dev/null
     else

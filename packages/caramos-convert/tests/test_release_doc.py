@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 import subprocess
@@ -36,6 +37,35 @@ class ReleaseDocTest(unittest.TestCase):
         named = set(re.findall(r"caramos-convert_.*?\.deb", self.section))
         self.assertEqual({name.replace(VERSION, version) for name in named}, built)
         self.assertIn("make -C packages/caramos-convert deb", self.commands)
+
+    def test_the_tag_starts_no_build_and_is_no_release_tag(self) -> None:
+        """convert-<version>: no workflow runs for it, and the tools that read CaramOS's release tags pass over it."""
+        name = f"convert-{VERSION}"
+        self.assertIn(f"git push origin refs/tags/{name}", self.commands)
+        self.assertTrue(any(line.startswith(f"git clone --depth 1 --branch {name} ") for line in self.commands))
+        tag = "convert-1.0.1"
+        for workflow in sorted((TOP / ".github/workflows").glob("*.yml")):
+            with self.subTest(workflow=workflow.name):
+                text = workflow.read_text(encoding="utf-8")
+                self.assertNotRegex(text, r"(?m)^  (create|delete|release):")
+                push = re.search(r"(?m)^  push:\n((?:    .*\n|\s*\n)+)", text)
+                self.assertEqual(push is None, not re.search(r"(?m)^  push:", text))
+                if push is None:
+                    continue
+                # Without `branches` or `tags`, a push of any tag starts it.
+                self.assertRegex(push[1], r"(?m)^    (branches|tags):")
+                self.assertNotIn("tags-ignore:", push[1])
+                tags = re.search(r"(?m)^    tags:\n((?:      - .*\n)+)", push[1])
+                self.assertEqual(tags is None, "    tags:" not in push[1])
+                for pattern in re.findall(r"- ['\"]?([^'\"\n]+)", tags[1]) if tags else ():
+                    self.assertFalse(fnmatch.fnmatchcase(tag, pattern), pattern)
+        for tool, pattern in (("tools/build/adoption/releases.py", r'RELEASE_TAG = re.compile\(r"([^"]+)"\)'),
+                              ("tools/release/release.py", r'"--match", "([^"]+)"')):
+            found = re.findall(pattern, (TOP / tool).read_text(encoding="utf-8"))
+            self.assertTrue(found, tool)
+            for one in found:
+                fits = re.match(one, tag) if tool.endswith("releases.py") else fnmatch.fnmatchcase(tag, one)
+                self.assertFalse(fits, f"{tool}: {one}")
 
     def test_the_three_lines_for_a_terminal(self) -> None:
         name = f"caramos-convert_{VERSION}_all.deb"

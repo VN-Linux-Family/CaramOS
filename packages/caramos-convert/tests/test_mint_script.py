@@ -388,6 +388,11 @@ class FilledTests(ScriptCase):
         self.assertIn("--proto =https --proto-redir =https", line)
         self.assertTrue(line.endswith(URL))
 
+    def test_a_download_that_stands_still_ends(self) -> None:
+        """Without these two a curl whose cable is pulled out in the middle waits for ever (seen on 24/12/2026)."""
+        self.run_script()
+        self.assertIn("--speed-limit 1 --speed-time 30", self.calls("curl")[0])
+
     def test_vietnamese_alone_on_a_vietnamese_computer(self) -> None:
         self.run_script(LANG="vi_VN.UTF-8")
         self.assertIn("Tải chương trình", self.output())

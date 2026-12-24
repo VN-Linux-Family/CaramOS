@@ -74,6 +74,17 @@ class SystemInformationTests(unittest.TestCase):
                 self.assertEqual({text: names["_"](text) for text in wanted}, wanted)
 
 
+class ArchivesTests(unittest.TestCase):
+    def test_one_archive_manager(self) -> None:
+        """Mint 27's is Unfold. A computer from 1.x, or an image with nemo-fileroller, also has File Roller: two entries
+        in the menu ("Trình nén tập tin" and "Archive Manager") and two "Compress" in Files' right-click menu."""
+        self.assertEqual(hidden("caramos-settings-common"), {
+            "/usr/share/applications/org.gnome.FileRoller.desktop": "file-roller",
+            "/usr/lib/x86_64-linux-gnu/nemo/extensions-3.0/libnemo-fileroller.so": "nemo-fileroller",
+        } | {path: owner for path, owner in hidden("caramos-settings-common").items() if "roller" not in path})
+        self.assertNotIn("nemo-fileroller", lines("caramos-desktop-xfce", "recommends"))
+
+
 class PasswordWindowTests(unittest.TestCase):
     def test_xfce_asks_for_the_password_as_1_7_0_did(self) -> None:
         """Mint 27 Xfce asks with xfce-polkit, in English and without a margin; 1.7.0 asked with polkit-gnome, whose

@@ -6,6 +6,8 @@ xfce4-caramos-plugin (2.23.0) UNRELEASED; urgency=medium
     200 ms, and still never between the press and the release of the mouse
     button. Drawn more often, a tile could change just before a press and
     the click on a found file was lost.
+  * Launcher: an app's name typed without its spaces finds it ("maytinh"
+    finds "Máy tính", "giaodien" finds "Giao diện").
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 14:30:00 +0700
 

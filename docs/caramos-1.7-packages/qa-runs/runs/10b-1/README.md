@@ -133,6 +133,7 @@ Tắt máy giữa lần cập nhật nền đầu tiên của máy 1.6.0: preins
 
 - REG-10 trên Xfce: máy 1.x tắt màn hình ở phút 10 và khóa ở khoảng phút 25 (light-locker đếm 15 phút sau khi màn hình tắt), không phải 10 phút như REG-10 ghi. Máy vẫn tự khóa và đòi mật khẩu. Ở 1.6.0.1 cũng vậy, N không đổi gì (S3, có từ 1.6.0).
 - REG-13: tài khoản mới mở ở 1280x800 vì màn hình của tài khoản đó chưa đặt 1920x1080 như tài khoản chính; ảnh chụp ở cỡ đó.
+- REG-03: trang Wi-Fi và Bluetooth không mở được trên máy ảo (không có thiết bị); TC-REG-03 của máy cài từ ISO (10b-4) đã xem hai trang đó với thiết bị giả.
 - REP-03: các mã chờ disk, battery, metered, in-use, no-network (có từ 1.5.4.2, không mới ở 1.7) không xem lại ở lượt này; mã chờ không thấy trên chính máy 1.x vì lúc gửi không có bản mới nào chờ.
 - Ô tìm nhanh của nemo-desktop (gõ khi không có cửa sổ nào) nhận Telex thành "tieengs việt": chữ đầu không thành tiếng Việt. Có từ trước N (S4).
 

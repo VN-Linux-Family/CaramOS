@@ -48,3 +48,50 @@ Copyright: 2013-2014 Clement Lefebvre
 License: GPL-2+
 Comment: Texts of Linux Mint 27's package cinnamon-l10n, and their Vietnamese ones, which are CaramOS's.
  https://github.com/linuxmint/cinnamon-translations
+
+Files: series/resolute/po/xfce4-settings/*
+Copyright: Xfce development team
+           2008-2012 Nick Schermer <nick@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfce4-settings, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/xfce4-settings
+
+Files: series/resolute/po/xfdesktop/*
+Copyright: 2004-2009 Brian Tarricone <bjt23@cornell.edu>
+           2006 Benedikt Meurer <benny@xfce.org>
+           2010-2011 Jannis Pohlmann <jannis@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfdesktop4, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/xfdesktop
+
+Files: series/resolute/po/xfce4-session/*
+Copyright: 2003-2006 Benedikt Meurer <benny@xfce.org>
+           2008 Brian Tarricone <kelnos@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfce4-session, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/xfce4-session
+
+Files: series/resolute/po/xfce4-notifyd/*
+Copyright: 2008 Brian Tarricone <bjt23@cornell.edu>
+           2010 Jérôme Guelfucci <jeromeg@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Ubuntu 26.04's package xfce4-notifyd, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/apps/xfce4-notifyd
+
+Files: series/resolute/po/libxfce4ui/*
+Copyright: 2003-2019 The Xfce Development Team
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: LGPL-2.0+
+Comment: Texts of Ubuntu 26.04's package libxfce4ui-common, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/libxfce4ui
+
+Files: series/resolute/po/garcon/*
+Copyright: 2006-2010 Jannis Pohlmann <jannis@xfce.org>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: LGPL-2.0+
+Comment: Texts of Ubuntu 26.04's package libgarcon-common, and their Vietnamese ones, which are CaramOS's.
+ https://gitlab.xfce.org/xfce/garcon

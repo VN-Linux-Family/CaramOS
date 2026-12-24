@@ -1,0 +1,29 @@
+# Kết quả QA giai đoạn 4b, bàn giao thành 1.7.0.2 trên nền 1.7.0.1
+
+Đêm 24 sang 25/12/2026, giờ Việt Nam, từ 22:22. Đây là lần chạy đầu tiên của bản bàn giao mang số 1.7.0.2, dựng trên 1.7.0.1 đã đóng số: nhảy thẳng từ 1.6.0.1 và từ 1.7.0, đi qua 1.7.0.1 với những thứ người dùng tự chỉnh, chạy lại TC-HO-07b với lần khởi động thứ hai khi ổ vẫn đầy, và RAM cùng thời gian khởi động của máy 2 GB. Tất cả chạy trên máy ảo của phòng thử, mỗi lúc một máy.
+
+## Máy, gói, kho
+
+- Máy Cinnamon và máy Xfce là bản sao của máy cài từ ISO 1.6.0. Tài khoản `caram` tự đăng nhập. Các bảng của lần mở máy đầu tiên đã được trả lời: "Xong" ở bảng chọn giao diện và ở App Center.
+- Mỗi máy lên 1.6.0.1, rồi lên `caramos-ota` 1.7.0 bằng một lần kiểm hằng ngày và một lần khởi động lại. `caramos-ota` 1.7.0 dựng từ tag v1.7.0. Mỗi mốc có một bản chụp để quay lại.
+- Gói thử: 1.7.0.1 từ 066ce9c9, và 1.7.0.2 từ nhánh bàn giao cộng bước bàn giao cộng việc đóng số. `~test185` là aff90992. `~test187` là ee2cbbce, có thêm ba bản sửa ở mục "Lỗi thấy trong lúc chạy". Không gói nào được tải lên đâu.
+- Kho PPA và trang CaramOS là bản giả lập trong phòng thử, dưới đúng tên thật. Nguồn của Ubuntu và Mint là nguồn thật.
+
+## Kết quả
+
+| Giờ | Case | Máy | Đã làm | Kết quả |
+|---|---|---|---|---|
+| 22:37 tới 22:45 | **1.7.0 lên thẳng 1.7.0.2** (TC-HO-01, TC-OTA-03) | Cinnamon, `~test185` | Một lần kiểm hằng ngày, khởi động lại, gõ thử, rồi thêm một lần kiểm và một lần khởi động | **Đạt.** Lần kiểm tải 7,8 MiB rồi chờ lần khởi động sau. Lần khởi động đó màn đăng nhập lên ở giây 123 (phòng thử đang chạy chín máy). Sáu gói vào đủ, có `handover-done`, 19 chỗ dời file, `dpkg --audit` trống, không có gì bị chết. Desktop trước và sau như nhau, cả sau lần khởi động thêm. Gõ "tiếng việt" đúng |
+| 22:46 tới 23:00 | **1.7.0.1 lên 1.7.0.2, giữ những thứ tự chỉnh** (TC-HO-01) | Cinnamon, `~test185`, hai tài khoản | `caram`: thanh lên trên, ghim lại app, hình nền khác, bộ icon khác, thêm thời tiết. `mac`: giao diện macOS, dock và hình nền tự chọn. Chụp và ghi lại mọi thiết lập trước và sau bàn giao, đăng nhập cả hai | **Đạt.** Ảnh trước và sau của cả hai tài khoản như nhau: vị trí thanh, app ghim, hình nền, icon, dock. Những dòng dconf mất đi là mặc định cũ của CaramOS, nay gói giữ |
+| 23:01 tới 23:32 | **TC-HO-07b, thêm lần khởi động thứ hai khi ổ vẫn đầy** | Cinnamon, `~test185` | Như lần trước: Cinnamon 6.6.9, ổ đầy đúng lúc dpkg cài lại `cinnamon-common`; để nguyên 0 byte, khởi động lần hai; rồi trả chỗ | **Bàn giao đạt, thấy ba lỗi khác.** Cả hai lần khởi động đều đăng nhập được, chỉ `cinnamon-common` dở dang. Có chỗ lại thì một lần kiểm và một lần khởi động là lành. Ba lỗi nằm ở mục dưới, cả ba sửa ngay trong đêm |
+| 23:35 tới 23:41 | Đối chứng của TC-HO-07b | Cinnamon, 1.7.0, không có bản cập nhật nào | Làm đầy ổ, khởi động hai lần, trả chỗ, khởi động | Nút Start và giờ trên thanh cũng mất khi ổ còn 0 byte, vì Cinnamon ghi thiết lập của nó thành file rỗng. Gõ tiếng Việt cũng mất. Vậy hai việc này không do bàn giao |
+| 23:43 tới 00:02 | **TC-HO-07b, chạy lại cả ca** | Cinnamon, `~test187` | Như trên, có ba bản sửa | **Đạt.** Lần khởi động nào cũng đăng nhập được. Trung tâm cập nhật nói "Ổ đĩa sắp đầy nên bản cập nhật chưa cài được. Bạn xóa bớt khoảng 1568 MB là được". Ở lần khởi động thứ hai, còn 0 byte, vẫn gõ "tiếng việt" đúng. Trả chỗ, một lần kiểm và một lần khởi động là xong: `dpkg --audit` trống, có `handover-done`, 19 chỗ dời file |
+
+## Lỗi thấy trong lúc chạy
+
+Cả ba chỉ gặp khi ổ không còn byte nào, và cả ba có từ trước bàn giao. Đã sửa, có test, đã thấy bản sửa trên máy.
+
+1. **Giao diện của tài khoản mất hẳn.** Lần đăng nhập đầu tiên sau một bản cập nhật, CaramOS Looks làm lại các bản sao applet. Ổ đầy thì nó xóa bản cũ, không ghi được bản mới, rồi vẫn đánh dấu là đã làm xong, nên có chỗ lại cũng không làm nữa. Nay còn dưới 64 MiB thì nó không đụng gì và để lần đăng nhập sau làm (`refresh()` trong `customize/engine.py`). caramos-looks cần cùng thay đổi này.
+2. **Trung tâm cập nhật không nói ổ đầy.** Còn 0 byte thì lý do không ghi được vào `state.json`. Nay cửa sổ tự đo ổ.
+3. **Gõ tiếng Việt mất hẳn.** Fcitx ghi `profile` thành file rỗng, lần sau tự tạo một bản chỉ có tiếng Anh. Nay bước đăng nhập của CaramOS coi file rỗng là chưa có, và khi chưa có chỗ để chép thì cho Fcitx đọc mặc định ngay trong `/etc/skel`. Tài khoản đã bị trước bản sửa thì chưa tự lành: người dùng thêm Lotus lại trong phần cài đặt của Fcitx.
+

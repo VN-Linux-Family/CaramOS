@@ -40,4 +40,31 @@ make upload-test   # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/
 make upload        # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản
 ```
 
-Launchpad dựng gói không có mạng, nên mọi crate của Rust nằm sẵn trong `agent/vendor`.
+## Các crate Rust trong `agent/vendor`
+
+Launchpad dựng gói không có mạng, nên mọi crate của Rust nằm sẵn trong `agent/vendor`, đúng như `cargo vendor` ghi ra. Không sửa tay tệp nào ở đó: lần lấy lại sau sẽ mất.
+
+**Khi nào xem lại:** mỗi lần phát hành gói này, và ngay khi có cảnh báo bảo mật chạm tới một crate mà agent dùng. **Ai xem:** người phát hành gói, theo các bước dưới đây, trước `make upload-test`.
+
+1. Hỏi danh sách cảnh báo của RustSec (cần mạng, khoảng 5 phút vì phải dựng `cargo-audit`; 0.22.1 là bản mới nhất chạy được với Rust 1.85):
+
+   ```bash
+   agent/build.sh shell
+   # trong container:
+   export CARGO_HOME=/tmp/cargo   # ngoài agent/, nếu không cargo chỉ tìm trong agent/vendor
+   cargo-1.85 install --locked --root /tmp cargo-audit@0.22.1
+   /tmp/bin/cargo-audit audit --file /src/agent/Cargo.lock
+   ```
+
+2. Đọc từng cảnh báo: phần có lỗi có được dựng vào agent không, agent có gọi tới không. Không thì ghi lý do vào bảng dưới. Có thì nâng crate đó ngay, không đợi lần phát hành sau.
+3. Nâng một crate: làm theo mục "Dependencies" của `agent/README.md`. `agent/build.sh vendor` lấy các crate của `Cargo.lock` về `agent/vendor`, và dừng khi `Cargo.lock` không khớp với `Cargo.toml` hay với crates.io. Rồi chạy `agent/build.sh` để dựng và test.
+4. Kiểm lần cuối: commit, chạy lại `agent/build.sh vendor`, `git status` phải sạch.
+
+Cảnh báo đã xem và không chạm tới agent:
+
+| Cảnh báo | Crate | Vì sao không sao | Xem ngày |
+|---|---|---|---|
+| RUSTSEC-2026-0620 | curve25519-dalek 4.1.3 | chỉ phần AVX-512, phần này chỉ có khi dựng bằng Rust nightly; Launchpad dựng bằng Rust 1.85 bản ổn định | 24/12/2026 |
+| RUSTSEC-2026-0649, RUSTSEC-2026-0650 | serde_json 1.0.140 | chỉ khi bật tính năng `raw_value`; agent không bật | 24/12/2026 |
+| RUSTSEC-2026-0659 | serde_json 1.0.140 | chỉ khi đọc JSON vào bảng có khóa kiểu `bool`; agent không có bảng nào như vậy | 24/12/2026 |
+| RUSTSEC-2026-0592 | url 2.5.8 | chỉ hàm `Url::origin()`; agent và ureq không gọi | 24/12/2026 |

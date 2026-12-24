@@ -302,6 +302,33 @@ The caramos-artwork `.deb` (6 MB) comes from the composite action `.github/actio
 `desktop-piuparts.yml` and `build.yml`: from the cache when a `.deb` of exactly the same inputs is there, else built. Its
 output `dir` is a folder with that one `.deb`.
 
+## same_deb.py: are two builds of a package the same
+
+The proof for a change of the source tree that no computer may notice: build the package before and after it, with the
+same changelog, and compare.
+
+```bash
+python3 -I tools/build/same_deb.py OLD.deb NEW.deb [--allow PATH]... [--added PATH]...
+python3 -I tools/build/same_deb.py --union OLD.deb NEW1.deb NEW2.deb ... [--allow PATH]... [--added PATH]...
+```
+
+- **Compared:** each path with its type, mode, owner, link target and the sha256 of its content; the control fields;
+  `conffiles`, `triggers` and every other control file, the maintainer scripts among them. Not compared: times, the
+  compression, and `md5sums`, which repeats the files.
+- `--allow PATH` excuses the content of exactly that file, for example one whose comment names a moved file. When the
+  file is gone, or has another type, mode, owner or link target, that is still a difference.
+- `--added PATH` excuses a path that only the new packages have. Nothing excuses a path that is gone.
+- A slip of the pen is seen: a path for `--allow` that no package has, or one for `--added` that is not new, is an error.
+  `Installed-Size` may differ when one of them excuses something: `dpkg-deb` counts it from the files.
+- `--union` is for a package that was split: the files, `conffiles` and `triggers` of the new packages count together. A
+  file in two of them is a difference; a folder may be in several, with the same mode and owner. The fields and the
+  scripts of each package are printed for the reader and do not count. The documents of a new package
+  (`usr/share/doc/<package>`) are new files like any other: name each path, folders too, with `--added`.
+- One line for each difference. Exit 0 the same, 1 different, 2 a package that cannot be read or a bad argument.
+- For Python: `compare(old, new, allow, added)` takes lists of paths on both sides and returns those lines.
+
+When nothing at all may differ, `sha256sum` of both files says it already.
+
 ## iso_image.py: read an image, compare two ISOs
 
 One tool for everything that is looked at in an image before a VM is started (design 4.7; TC-ISO-04, 06, 08). Python

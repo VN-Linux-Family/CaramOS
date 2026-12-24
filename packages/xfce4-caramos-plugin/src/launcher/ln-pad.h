@@ -11,7 +11,8 @@
  * monitor under a blurred, darkened wallpaper; a search box at the top; the menu's groups as folders (CaramOS's
  * first), or every app by name (groups = flat), pad-columns x pad-rows a page (7 x 5), dots for the pages; a folder
  * opens in the grid under its name. A click on empty space closes it (from a folder, goes back first); the wheel
- * and Page Up/Down turn the pages; Esc clears the search, leaves the folder, closes.
+ * and Page Up/Down turn the pages; Esc clears the search, leaves the folder, closes. A right click on an app offers
+ * "Add to the desktop" and "Uninstall".
  *
  * Light for machines without a graphics driver: no blur is computed (the picture is CaramOS Looks' pad-background,
  * already blurred and dimmed, or a <wallpaper>-blur.jpg), it is scaled once for the monitor's size into a surface of
@@ -86,8 +87,13 @@ void ln_pad_hide (LnPad *pad);
 gboolean ln_pad_is_open (LnPad *pad);
 gboolean ln_pad_closed_just_now (LnPad *pad);
 
+/* Runs the uninstaller through HOOK first (the tests): TRUE from it, nothing is run. */
+void ln_pad_set_command_hook (LnPad *pad, gboolean (*hook) (const char *const *argv, gpointer data), gpointer data);
+
 /* For the tests. */
 GtkWidget *ln_pad_get_widget (LnPad *pad);
+/* The open app menu's entries, NULL when none is open. */
+GPtrArray *ln_pad_get_menu (LnPad *pad);
 GtkWidget *ln_pad_get_entry (LnPad *pad);
 /* The items shown (GtkButton, every page), the chosen one (-1: none), the page and the number of pages. */
 GPtrArray *ln_pad_get_items (LnPad *pad);

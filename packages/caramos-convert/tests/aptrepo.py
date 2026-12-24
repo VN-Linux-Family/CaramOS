@@ -228,6 +228,7 @@ class Machine:
         for name in ("http", "https"):
             (methods / name).write_text(METHOD.format(server=server, net=self.net, log=self.log), encoding="utf-8")
             (methods / name).chmod(0o755)
+        self.write("/etc/passwd", "root:x:0:0:root:/root:/bin/bash\n")
         # What a computer sets in /etc/apt/apt.conf.d, and what lets dpkg work in a folder without root.
         self.write("/etc/apt/apt.conf.d/99test", f"""\
 Dir::Bin::methods "{methods}";

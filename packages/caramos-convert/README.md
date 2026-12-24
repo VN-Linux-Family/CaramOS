@@ -286,12 +286,13 @@ Script đó là `web/install-caramos-mint.sh`, điền bằng `make web URL=<đ�
 (`WEB_DEB=…` nếu file nằm chỗ khác), ra `build/install-caramos-mint.sh`. `web/fill.sh` từ chối file còn `UNRELEASED`,
 thiếu giá trị, địa chỉ không phải https hoặc không kết thúc bằng tên file. Bản mẫu chưa điền chỉ in một câu rồi dừng.
 
-Script làm theo thứ tự: kiểm quyền root, amd64 và Linux Mint; tải file `.deb` vào một thư mục riêng mới tạo và tự so mã
-SHA-256 ghi trong nó (quá 30 giây không nhận thêm được gì thì dừng và nhắc người dùng kiểm tra mạng); hỏi `support.sh` lấy
-từ chính file đó (chưa cài) xem máy chuyển được không, và in câu từ chối của nó; `apt-get update` rồi cài file, đợi khi
-Trình cập nhật của Mint đang giữ khóa của apt, và nói lỗi của apt bằng lời thường; cuối cùng mở cửa sổ cho người đã gõ `sudo` (`SUDO_UID`), hoặc chạy `caramos-convert` ngay trong terminal khi
-người đó không ngồi trước màn hình (ssh). Nó không bao giờ tự chuyển, không thêm nguồn phần mềm, không ghi
-`/etc/caramos-release`, và luôn xóa thư mục riêng của mình.
+Script làm theo thứ tự: kiểm quyền root, amd64 và Linux Mint; tải file `.deb` vào một thư mục riêng mới tạo và tự so
+mã SHA-256 ghi trong nó (quá 30 giây không nhận thêm được gì thì dừng và nhắc người dùng kiểm tra mạng); hỏi
+`support.sh` lấy từ chính file đó (chưa cài) xem máy chuyển được không, và in câu từ chối của nó; `apt-get update` rồi
+cài file, đợi khi Trình cập nhật của Mint đang giữ khóa của apt, và nói lỗi của apt bằng lời thường; cuối cùng mở cửa
+sổ cho người đã gõ `sudo` (`SUDO_UID`), hoặc chạy `caramos-convert` ngay trong terminal khi người đó không ngồi trước
+màn hình (ssh). Nó không bao giờ tự chuyển, không thêm nguồn phần mềm, không ghi `/etc/caramos-release`, và luôn xóa
+thư mục riêng của mình.
 
 Những điều dễ sai khi sửa script:
 

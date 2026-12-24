@@ -690,7 +690,9 @@ def _number_at(run: Chain, folder: str, commit: str) -> str | None:
         return None
     with tempfile.TemporaryDirectory(prefix="caramos-release-last-") as name:
         tree = Path(name)
-        upload._export(run.top, commit, [path], tree)
+        beside = [entry for entry in run.world.git("ls-tree", "--name-only", commit, "packages/").splitlines()
+                  if entry.endswith(".mk")]
+        upload._export(run.top, commit, [path, *beside], tree)
         entries = ([ppa._list_tool._debian_folder(tree, tree / path)] if folder in upload.STAMPED
                    else ppa._list_tool.package_folders(tree))
     return next((entry.version for entry in entries if entry.path == path and entry.released), None)
@@ -710,6 +712,14 @@ def _changed_without_a_number(run: Chain) -> list[Finding]:
         if not names:
             continue
         job = upload.read_job(run.top, folder, ppa.MAIN, None, launchpad=get)
+        needed = upload.number_needed(run.world, folder, run.head)
+        if needed and ppa.compare_versions(job.version, needed[0]) < 0:
+            refactor = needed[1]
+            found.append(Finding("changed", folder, (
+                f"its source for {refactor.series} changed in {refactor.start[:12]}..{refactor.end[:12]} under "
+                f"{job.source} {job.version}, a number that is out already: it needs {needed[0]} or higher "
+                "(upload.REFACTORS)")))
+            continue
         if any(entry.version == job.version for entry in ppa.sources(ppa.MAIN, job.source, get)):
             who = "the main PPA has had"
         elif _number_at(run, folder, last) == job.version:

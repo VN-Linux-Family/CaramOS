@@ -4,7 +4,8 @@
 #   .github/scripts/launchpad-like-build.sh SOURCE.dsc [OUT]
 # TREE holds packages/PACKAGE from `git archive`; PACKAGE defaults to caramos-ota. It is built with the tools below and
 # nothing else, which is all that these packages need. SOURCE.dsc is what `make source` of any package made, with its
-# _source.changes beside it; its Build-Depends are installed first, into an image of its own.
+# _source.changes beside it; its Build-Depends are installed first, into an image of its own that starts from
+# build-essential and fakeroot alone, as Launchpad's chroot does: a Build-Depends that the .dsc lacks fails here too.
 # The changelog says for which series the package is, and the container is of that series. With OUT, the built .deb files
 # are copied there. With LINTIAN=1, lintian runs on the source package and the .deb files and fails on any error (E:) or
 # warning (W:) that no lintian-overrides file overrides (TC-PKG-03); with LINTIAN=errors on errors alone.
@@ -42,6 +43,11 @@ case "${series}" in
   *) echo "$0: the changelog says '${series}': only noble and resolute are known here" >&2; exit 2 ;;
 esac
 image="caramos-lp-${series}"
+tools="build-essential debhelper dpkg-dev fakeroot gettext gpg gpg-agent gpgv python3"
+if [ -n "${dsc}" ]; then
+  image="caramos-lp-${series}-bare"
+  tools="build-essential fakeroot"
+fi
 lintian_image="${image}-lintian"
 fail_on=error
 [ "${LINTIAN:-}" = errors ] || fail_on=error,warning
@@ -50,8 +56,7 @@ docker build --quiet --tag "${image}" - >/dev/null <<EOF
 FROM ${base}
 RUN export DEBIAN_FRONTEND=noninteractive \
  && apt-get update -qq \
- && apt-get install -y -qq --no-install-recommends build-essential debhelper dpkg-dev fakeroot gettext \
-      gpg gpg-agent gpgv python3 >/dev/null \
+ && apt-get install -y -qq --no-install-recommends ${tools} >/dev/null \
  && rm -rf /var/lib/apt/lists/*
 EOF
 if [ -n "${LINTIAN:-}" ]; then

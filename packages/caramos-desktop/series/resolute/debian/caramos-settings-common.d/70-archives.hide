@@ -1,5 +1,6 @@
 # One archive manager, Mint 27's own: Unfold, which opens archives and has its own entries in Files' right-click menu.
 # A computer that comes from 1.x keeps File Roller and nemo-fileroller, which would show a second program in the menu
-# and a second "Compress" and "Extract Here" in Files.
-/usr/share/applications/org.gnome.FileRoller.desktop file-roller
-/usr/lib/x86_64-linux-gnu/nemo/extensions-3.0/libnemo-fileroller.so nemo-fileroller
+# and a second "Compress" and "Extract Here" in Files. Only while Unfold is there: a person who removes it and goes on
+# with File Roller would find no program for archives at all.
+/usr/share/applications/org.gnome.FileRoller.desktop file-roller while:/usr/bin/unfold
+/usr/lib/x86_64-linux-gnu/nemo/extensions-3.0/libnemo-fileroller.so nemo-fileroller while:/usr/bin/unfold

@@ -12,7 +12,8 @@ import unittest
 import unittest.mock
 from pathlib import Path
 
-from fakepkg import PACKAGE_DIR
+from fakepkg import PACKAGE_DIR, composed_deb, make_deb
+from harness import FakeRoot
 from realfiles import PRISTINE_27, apply_patch
 
 sys.path.insert(0, str(PACKAGE_DIR / "tools"))
@@ -88,6 +89,46 @@ class ArchivesTests(unittest.TestCase):
             "/usr/lib/x86_64-linux-gnu/nemo/extensions-3.0/libnemo-fileroller.so": "nemo-fileroller",
         } | {path: owner for path, owner in hidden("caramos-settings-common").items() if "roller" not in path})
         self.assertNotIn("nemo-fileroller", lines("caramos-desktop-xfce", "recommends"))
+
+
+class HiddenWhileTests(unittest.TestCase):
+    """A program that CaramOS hides for another one is back when that one goes: else a person who removes Unfold, or a
+    computer without polkit-gnome (it is only recommended), has no program for it at all."""
+
+    CASES = (("caramos-settings-common", "70-archives.hide", "/usr/share/applications/org.gnome.FileRoller.desktop",
+              "file-roller", "/usr/bin/unfold"),
+             ("caramos-settings-common", "70-archives.hide",
+              "/usr/lib/x86_64-linux-gnu/nemo/extensions-3.0/libnemo-fileroller.so", "nemo-fileroller", "/usr/bin/unfold"),
+             ("caramos-settings-xfce", "30-password.hide", "/etc/xdg/autostart/xfce-polkit.desktop", "xfce-polkit",
+              "/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1"))
+
+    def test_hidden_only_while_the_other_one_is_there(self) -> None:
+        for binary, area, path, owner, instead in self.CASES:
+            with self.subTest(path), tempfile.TemporaryDirectory() as tmp:
+                folder = Path(tmp)
+                text = (PACKAGE_DIR / f"series/resolute/debian/{binary}.d/{area}").read_text(encoding="utf-8")
+                ours = composed_deb(folder, "ours", areas={area: text})
+                control = {"conffiles": f"{path}\n"} if path.startswith("/etc/") else {}
+                hidden_one = make_deb(folder, owner, {path: "one\n"}, **control)
+                newer = make_deb(folder, owner, {path: "two\n"}, version="2", **control)
+                other = make_deb(folder, "other", {instead: "x\n"})
+                root = FakeRoot(folder / "root")
+                self.addCleanup(root.close)
+                root.mint()
+                there, away = root.base / path.lstrip("/"), root.base / f"{path.lstrip('/')}.distrib"
+                root.install(hidden_one, ours)
+                self.assertTrue(there.exists(), "nothing does its work: it stays")
+                root.install(other)
+                self.assertEqual((there.exists(), away.exists()), (False, True))
+                root.install(newer)
+                self.assertFalse(there.exists(), "after an update of its package")
+                root.dpkg("--remove", "other")
+                self.assertEqual((there.read_text(), away.exists()), ("two\n", False))
+                root.install(other)
+                self.assertFalse(there.exists())
+                root.purge("ours")
+                self.assertEqual((there.read_text(), away.exists()), ("two\n", False))
+                self.assertEqual(root.diversions(), {})
 
 
 class TerminalTests(unittest.TestCase):

@@ -57,7 +57,7 @@ DCONF_DB = "/etc/dconf/db/"
 SCRIPTS = ("preinst", "postinst", "prerm", "postrm")
 # The kinds that name a file of another package, with their columns.
 COLUMNS = {
-    "hide": "<target path> <owner> [local:.distrib]",
+    "hide": "<target path> <owner> [while:<path>] [local:.distrib]",
     "replace": "<target path> <owner> <path of the own file> [local:.distrib]",
     "patches": "<name> <target path> <owner> [local:.distrib]",
     "originals": "<target path> <owner>",
@@ -65,6 +65,7 @@ COLUMNS = {
 }
 KINDS = (*COLUMNS, "depends", "recommends", "triggers", "lintian-overrides", *SCRIPTS)
 LOCAL_COLUMN = "local:.distrib"
+WHILE_COLUMN = "while:"
 
 AREA = r"[0-9]{2}-[a-z0-9-]+"
 AREA_FILE_RE = re.compile(rf"{AREA}\.(?P<kind>[a-z0-9-]+)")
@@ -180,6 +181,16 @@ class Diversion:
     place: Place
     group: str = ""  # patches: the lines with the same name are applied together or not at all
     own_file: str = ""  # replace
+    instead: str = ""  # hide: only while this file, of the program that does the work instead, is there
+
+    @property
+    def hide(self) -> str:
+        """The command of a .hide line."""
+        hide = f"caramos_hide {_words(self.target, self.owner, self.local_argument)}"
+        if not self.instead:
+            return hide
+        show = f"caramos_undivert {_words(self.target, self.ours)}"
+        return f'if [ -e "$DPKG_ROOT{self.instead}" ]; then {hide}; else {show}; fi'
 
     @property
     def suffix(self) -> str:
@@ -404,6 +415,11 @@ class _Package:
     def _read_diversion(self, kind: str, place: Place, line: str) -> None:
         columns = line.split()
         needed = 2 if kind == "hide" else 3
+        instead = ""
+        if kind == "hide" and len(columns) > 2 and columns[2].startswith(WHILE_COLUMN):
+            instead = columns.pop(2).removeprefix(WHILE_COLUMN)
+            if not self._is_path(place, instead):
+                return
         local = len(columns) == needed + 1
         if len(columns) not in (needed, needed + 1):
             self._malformed(kind, place, line)
@@ -443,7 +459,7 @@ class _Package:
                 self.mistake(place, f"write the name with [a-z0-9-] only, not {group!r}: it is a folder of patches/")
                 return
             self._relate("depends", "patch")
-        self.diversions[kind].append(Diversion(kind, target, owner, local, place, group, own_file))
+        self.diversions[kind].append(Diversion(kind, target, owner, local, place, group, own_file, instead))
 
     def _is_path(self, place: Place, path: str) -> bool:
         if PATH_RE.fullmatch(path) and not {".", ".."} & set(path.split("/")):
@@ -745,10 +761,7 @@ class _Package:
                 [
                     " ".join(["caramos_patched_changed", *(_words(line.target) for line in declared)]),
                     " ".join(["caramos_diversions_keep", *(_words(line.target) for line in declared)]),
-                    *_calls(
-                        (line.place, f"caramos_hide {_words(line.target, line.owner, line.local_argument)}")
-                        for line in self.diversions["hide"]
-                    ),
+                    *_calls((line.place, line.hide) for line in self.diversions["hide"]),
                     *_calls(
                         (
                             line.place,
@@ -762,6 +775,7 @@ class _Package:
                     ),
                 ],
             ),
+            *_on("triggered", _calls((line.place, line.hide) for line in self.diversions["hide"] if line.instead)),
             *_on(
                 "configure",
                 [
@@ -888,6 +902,8 @@ class _Package:
             _write(control / script, text, mode=0o755)
         # dpkg fires a file trigger for the name that a file is unpacked to: the diverted one, not the target.
         triggers = [f"interest-noawait {line.target}{line.suffix}" for line in self.diversions["patches"]]
+        # And when a program that does the work of a hidden one comes or goes.
+        triggers += sorted({f"interest-noawait {line.instead}" for line in self.diversions["hide"] if line.instead})
         triggers += self.triggers
         if triggers:
             _write(control / "triggers", "".join(f"{line}\n" for line in triggers), append=True)

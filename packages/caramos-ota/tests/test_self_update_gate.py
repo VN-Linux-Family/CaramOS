@@ -25,6 +25,9 @@ from unittest import mock
 from caramos_ota import apt, auto_update, cli, own_apps, rollout, stats, stopping
 from caramos_ota.constants import EXIT_APT, EXIT_APT_BUSY
 from fake_landing import FakeLanding
+from host_files import keep_host_files_out
+
+setUpModule = keep_host_files_out   # noqa: N816 - the engine never reads the host's /etc/caramos-release
 
 PACKAGE = Path(__file__).resolve().parents[1]
 LIBRARY = PACKAGE / "usr/lib/python3/dist-packages"

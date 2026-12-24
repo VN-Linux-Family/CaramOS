@@ -21,6 +21,9 @@ from types import SimpleNamespace
 from unittest import mock
 
 from caramos_ota import auto_update, cli, machine, stats
+from host_files import keep_host_files_out
+
+setUpModule = keep_host_files_out   # noqa: N816 - the engine never reads the host's /etc/caramos-release
 
 MACHINE = "0123456789abcdef0123456789abcdef"
 MAC = "52:54:00:00:00:01"

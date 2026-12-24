@@ -13,7 +13,10 @@ from types import SimpleNamespace
 from unittest import mock
 
 from caramos_ota import cli, own_apps, rollout
+from host_files import keep_host_files_out
 from test_ppa_packages import Machine
+
+setUpModule = keep_host_files_out   # noqa: N816 - the engine never reads the host's /etc/caramos-release
 
 # The packages of the old fixed list (OWN_APPS up to 1.6.x), as the PPA's lists name them.
 FORMER_OWN_APPS = ("caramos-business", "caramos-ky-so", "xfce4-caramos-plugin", "xfdesktop4", "xfdesktop4-data")

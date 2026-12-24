@@ -1,3 +1,12 @@
+caramos-business (0.4.4) UNRELEASED; urgency=medium
+
+  * In an English session the pages Software licences and Security report
+    say in English what the reports are not a proof of, and where an app
+    came from. The exported files stay Vietnamese documents.
+  * The app has its English name in every English sentence.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 09:20:00 +0700
+
 caramos-business (0.4.3) noble; urgency=medium
 
   * Firefox: the agent changes only the settings the company manages in

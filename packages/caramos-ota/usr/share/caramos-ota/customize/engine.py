@@ -4113,8 +4113,11 @@ def first_login():
     import apply
     apply.LIVE = False
     p = load_preset(FIRST_LOOK_PRESET)
-    locked(run)(json.loads(json.dumps(p["modules"])), p["variant"], p.get("pins"), False, preset_id=p["id"],
-                hand=(), partial=True)
+    try:
+        locked(run)(json.loads(json.dumps(p["modules"])), p["variant"], p.get("pins"), False, preset_id=p["id"],
+                    hand=(), partial=True)
+    finally:
+        apply.gs_settle()
     FIRST_LOOK.write_text(p["id"], encoding="utf-8")
     return True
 

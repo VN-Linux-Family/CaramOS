@@ -296,6 +296,8 @@ def caramos(orig):
 
 
 def run(*args, **kw):
+    if args[0] == "gsettings":
+        gs_settle()
     return subprocess.run(list(args), capture_output=True, text=True, **kw).stdout.strip()
 
 
@@ -588,9 +590,25 @@ def set_mono_font(family):
                 write, MONO_MARK)
 
 
+GS_ON_THE_WAY = False  # settings gs_write has handed to dconf without waiting for them
+
+
+def gs_settle():
+    """Wait until the settings written before the desktop starts are on the disk, once for all of them. dconf-service
+    makes two fsync calls for every change it is asked to finish. Eight changes of a first login on Xfce, one after
+    the other, held it for 0.2 s on a quiet disk and for up to 30 s on one that others kept busy (24/12)."""
+    global GS_ON_THE_WAY
+    if GS_ON_THE_WAY:
+        from gi.repository import Gio
+        Gio.Settings.sync()
+        GS_ON_THE_WAY = False
+
+
 def gs_write(schema, key, value):
     """gset in-process (engine.py's runs): no gsettings to start, ~60 ms each on a slow machine. False when the value
-    does not parse for the key's type: gsettings then, as before."""
+    does not parse for the key's type: gsettings then, as before. Before the desktop starts nobody but this run reads
+    the settings: they wait for the disk at its end, and before a gsettings that reads one (gs_settle)."""
+    global GS_ON_THE_WAY
     try:
         from gi.repository import Gio, GLib
         source = Gio.SettingsSchemaSource.get_default()
@@ -608,7 +626,10 @@ def gs_write(schema, key, value):
         settings = Gio.Settings.new(schema)
         if not settings.set_value(key, v):
             return False
-        Gio.Settings.sync()  # written before the next step, as gsettings would have
+        if LIVE:
+            Gio.Settings.sync()  # written before the next step, as gsettings would have
+        else:
+            GS_ON_THE_WAY = True
         return True
     except Exception:
         return False

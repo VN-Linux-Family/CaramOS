@@ -64,10 +64,10 @@ ORIGIN_RE = re.compile(r"(git@github\.com:|(ssh://git@|https://)github\.com/)" +
 LANDING = rollout_row.LANDING + rollout_row.ROLLOUT
 LANDING_TIMEOUT, LANDING_BYTES = 10, 4096  # as caramos-ota reads it
 
-# caramos-ota goes to the main PPA from Monday to Thursday, 8:00 to 12:00 in Vietnam. Computers take it 10 to 20 minutes
-# after they start and a build can take half a day: a fault then shows while people are there.
+# caramos-ota goes to the main PPA on any day of the week, 8:00 to 12:00 in Vietnam. Computers take it 10 to 20 minutes
+# after they start and a build can take half a day: a fault then shows while people are awake to see it.
 VIETNAM = timezone(timedelta(hours=7))
-HOURS = (range(0, 4), 8, 12)  # weekdays (Monday is 0), from, until
+HOURS = (8, 12)  # from, until
 
 LOOK = timedelta(minutes=2)       # between two looks at Launchpad
 # The index is read by its plain address; apt goes by InRelease and by-hash, and Launchpad's servers keep a copy of
@@ -255,14 +255,12 @@ def _local(when: datetime) -> str:
 def next_opening(now: datetime) -> datetime | None:
     """None within HOURS; else when they begin again."""
 
-    days, start, end = HOURS
+    start, end = HOURS
     here = now.astimezone(VIETNAM)
-    if here.weekday() in days and start <= here.hour < end:
+    if start <= here.hour < end:
         return None
     opening = here.replace(hour=start, minute=0, second=0, microsecond=0)
-    while opening <= here or opening.weekday() not in days:
-        opening += timedelta(days=1)
-    return opening
+    return opening if here < opening else opening + timedelta(days=1)
 
 
 class Chain:
@@ -459,8 +457,8 @@ class _Upload:
     def within_hours(self) -> None:
         opening = None if self.any_hour else next_opening(self.world.now())
         if opening:
-            raise Stopped(f"caramos-ota goes to the main PPA only from Monday to Thursday, {HOURS[1]:02}:00 to "
-                          f"{HOURS[2]}:00 in Vietnam, so that a fault shows while people are there. It may go on "
+            raise Stopped(f"caramos-ota goes to the main PPA only from {HOURS[0]:02}:00 to {HOURS[1]}:00 in Vietnam, "
+                          "on any day, so that a fault shows while people are awake to see it. It may go on "
                           f"{opening.strftime('%A %d/%m/%Y %H:%M')}. A fix that must not wait: ANY_HOUR=1 (--any-hour)")
 
     def build(self, job: upload.Job) -> None:

@@ -380,7 +380,7 @@ WIDE_CHECK = textwrap.dedent(
             where = [box.get_x(), box.get_x() + box.get_width(), box.get_y()]
             if isinstance(widget, Gtk.ListBox) and widget.has_css_class("boxed-list"):
                 lists.append(where)
-            if isinstance(widget, Adw.ActionRow) and widget.get_title().startswith("Thay"):
+            if isinstance(widget, Adw.PreferencesRow) and widget.get_title().startswith("Thay"):
                 rows.append(widget.get_title())
             if isinstance(widget, Gtk.Switch):
                 switches.append(where)
@@ -514,6 +514,78 @@ class GtkImportTests(unittest.TestCase):
         if "not available" in result.stderr or "No module named 'gi'" in result.stderr:
             self.skipTest("GTK 4 or libadwaita introspection is not installed")
         self.assertEqual("4 4.0 1", result.stdout.strip(), result.stderr)
+
+
+class WhatsNewNotesTests(unittest.TestCase):
+    """The notes of a release on "What's new": a paragraph each, the size of normal text (controller note l, 24/12)."""
+
+    def test_every_note_is_a_paragraph_of_normal_text(self):
+        # A row's subtitle drew them as one small, dense block.
+        self.assertNotIn("subtitle=", builder_source("_changes") + builder_source("_change_row"))
+        self.assertIn('description.split("\\n")', builder_source("_change_row"))
+
+    def test_the_notes_as_gtk_draws_them(self):
+        env = dict(os.environ, PYTHONPATH=str(DIST), NO_AT_BRIDGE="1", GSK_RENDERER="cairo")
+        try:
+            run = subprocess.run([sys.executable, "-c", NOTES_CHECK], env=env, capture_output=True, text=True,
+                                 timeout=60)
+        except subprocess.TimeoutExpired:
+            self.skipTest("GTK did not answer")
+        if "No module named 'gi'" in run.stderr or "not available" in run.stderr \
+                or run.stdout.strip() == "SKIP" or "cannot open display" in run.stderr.lower():
+            self.skipTest("GTK 4 with a display is not available")
+        self.assertEqual(0, run.returncode, run.stderr[-2000:])
+        labels = json.loads(run.stdout.strip().splitlines()[-1])
+        texts = [label["text"] for label in labels]
+        start = texts.index("Cập nhật yên tâm hơn")
+        self.assertEqual(["Cập nhật yên tâm hơn", "Một.", "Hai.", "Ba."], texts[start:start + 4])
+        notes = [label for label in labels if label["text"] in ("Một.", "Hai.", "Ba.")]
+        normal = [label for label in labels if label["text"] == "(normal)"][0]
+        for note, after in zip(notes, notes[1:]):
+            self.assertGreaterEqual(after["y"] - (note["y"] + note["h"]), 8)   # room between two notes
+        for note in notes:
+            self.assertEqual(normal["size"], note["size"])                     # the size of normal text
+            self.assertFalse(note["dim"])
+
+
+NOTES_CHECK = textwrap.dedent(
+    """
+    import json, sys, time
+    from caramos_ota_notifier import ui
+    Gtk, Adw, GLib = ui.import_gtk()
+    if not Gtk.init_check():
+        print("SKIP"); sys.exit(0)
+    ui.apply_theme(Gtk, Adw)
+    info = {"release": "1.7.0", "current_version": "1.6.0", "channel": "stable",
+            "version_entries": [{"title": "Cập nhật yên tâm hơn", "notes": ["Một.", "", "  Hai.  ", "Ba."]}]}
+    window, stack = ui.build_update_window()
+    stack.add_named(ui.build_update_page(info, lambda: None, lambda: None), "update")
+    window.set_default_size(1280, 800)
+    window.present()
+    context = GLib.MainContext.default()
+    deadline = time.time() + 0.8
+    while time.time() < deadline:
+        while context.pending():
+            context.iteration(False)
+        time.sleep(0.01)
+    labels = []
+    def walk(widget):
+        if not widget.get_mapped():
+            return
+        if isinstance(widget, Gtk.Label) and widget.get_label():
+            _found, box = widget.compute_bounds(window)
+            labels.append({"text": widget.get_label(), "y": box.get_y(), "h": box.get_height(),
+                           "size": widget.get_pango_context().get_font_description().get_size(),
+                           "dim": widget.has_css_class("dim-label") or widget.has_css_class("caption")})
+        child = widget.get_first_child()
+        while child is not None:
+            walk(child)
+            child = child.get_next_sibling()
+    walk(window.get_content())
+    labels.append({"text": "(normal)", "size": window.get_pango_context().get_font_description().get_size()})
+    print(json.dumps(labels))
+    """
+)
 
 
 if __name__ == "__main__":

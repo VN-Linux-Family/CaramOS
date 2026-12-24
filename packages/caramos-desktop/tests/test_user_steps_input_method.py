@@ -16,6 +16,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -84,6 +85,8 @@ case $1 in
 esac
 """,
     "pgrep": "#!/bin/sh\nexit 1\n",
+    # The login program's second look waits 20 s first: here it never comes, but where a test asks for it.
+    "sleep": "#!/bin/sh\nexit 1\n",
 }
 # im-config asks it for the language; that of the test need not be installed.
 LOCALE = "#!/bin/sh\necho \"LC_CTYPE=${LC_ALL:-${LC_CTYPE:-$LANG}}\"\n"
@@ -113,7 +116,7 @@ class LoginCase(ConvertCase):
             self.system_copy(path, str(path.relative_to(IM_CONFIG)))
         shutil.copytree(COMMON / "etc/skel", self.root / "etc/skel", dirs_exist_ok=True)
         self.system_file(SNIPPETS + "95dbus_update-activation-env", TELL_DBUS)
-        for name, text in {**STUBS, **{name: STARTED for name in ("ibus-daemon", "ibus", "fcitx5", "killall")}}.items():
+        for name, text in {**STUBS, **{name: STARTED for name in ("ibus-daemon", "ibus", "fcitx5", "killall", "logger")}}.items():
             self.program(self.bin / name, text)
         for name in ("ibus-daemon", "fcitx5"):
             self.program(self.root / "usr/bin" / name, STARTED)
@@ -942,6 +945,77 @@ class LoginProgramTests(LoginCase):
                                  self.run_program())
                 self.assertEqual(added, len(self.there()))
         self.fresh_home()
+
+    # The second look (gate 14x, 24/12/2026: one login in about 26 came up without Fcitx, cause not found). pgrep
+    # answers from FCITX_RUNS and IBUS_RUNS, 0 for "running".
+    LOOKING_PGREP = """#!/bin/sh
+for last; do :; done
+case $last in
+  fcitx5) exit "${FCITX_RUNS:-1}" ;;
+  ibus-daemon) exit "${IBUS_RUNS:-1}" ;;
+esac
+exit 1
+"""
+
+    def look_again(self, session: int | None = None, **running: str) -> list[str]:
+        """The second look by itself, as the login program starts it later; `session` is the session manager's pid."""
+        self.program(self.bin / "pgrep", self.LOOKING_PGREP)
+        Path(self.environ["DAEMONS"]).unlink(missing_ok=True)
+        done = subprocess.run([str(self.root / LOGIN_PROGRAM), "--look-again", str(session or os.getpid())],
+                              env=self.environ | running, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                              timeout=60)
+        self.assertEqual((0, "", ""), (done.returncode, done.stdout, done.stderr))
+        return self.daemons()
+
+    def test_second_look_starts_fcitx_once_when_it_is_gone(self) -> None:
+        shutil.copytree(COMMON / "etc/skel", self.home, dirs_exist_ok=True)
+        before = self.there()
+        self.assertEqual(["logger -t caramos-fcitx5-lotus-enable -- Fcitx 5 was not running 20 s after the login: "
+                          "started it again", "fcitx5 -d"], self.look_again())
+        self.assertEqual(before, self.there(), "it writes no file of the account")
+
+    def test_second_look_leaves_a_running_fcitx(self) -> None:
+        self.assertEqual([], self.look_again(FCITX_RUNS="0"))
+
+    def test_second_look_never_starts_a_second_engine(self) -> None:
+        # The person started IBus in the meantime: that is their choice.
+        self.assertEqual([], self.look_again(IBUS_RUNS="0"))
+
+    def test_second_look_after_the_session_ended(self) -> None:
+        gone = subprocess.run(["sh", "-c", "echo $$"], capture_output=True, text=True, check=True)
+        self.assertEqual([], self.look_again(int(gone.stdout)))
+
+    def test_second_look_while_the_computer_is_converted(self) -> None:
+        for mark in ("var/lib/caramos/converting", "run/caramos-convert/converted"):
+            with self.subTest(mark):
+                self.system_file(mark, "")
+                self.assertEqual([], self.look_again())
+                (self.root / mark).unlink()
+
+    def test_second_look_of_an_account_with_its_own_input_method(self) -> None:
+        # `own` went through Fcitx's own start above; this look is for CaramOS's Fcitx only.
+        self.home_file(".config/caramos/input-method", "own\n")
+        self.assertEqual([], self.look_again())
+
+    def test_login_arranges_one_second_look(self) -> None:
+        """A good login: the look finds Fcitx and does nothing more. A bad one: Fcitx starts once more."""
+        self.program(self.bin / "sleep", STARTED)
+        for runs, later in (("0", []), ("1", ["logger -t caramos-fcitx5-lotus-enable -- Fcitx 5 was not running 20 s "
+                                              "after the login: started it again", "fcitx5 -d"])):
+            with self.subTest(fcitx_runs_later=runs):
+                self.fresh_home()
+                shutil.copytree(COMMON / "etc/skel", self.home, dirs_exist_ok=True)
+                self.program(self.bin / "pgrep", self.LOOKING_PGREP)
+                Path(self.environ["DAEMONS"]).unlink(missing_ok=True)
+                subprocess.run([str(self.root / LOGIN_PROGRAM)], env=self.environ | {"FCITX_RUNS": runs},
+                               stdin=subprocess.DEVNULL, capture_output=True, check=True, timeout=60)
+                expected = ["killall ibus-daemon", *([] if runs == "0" else ["fcitx5 -d"]), "sleep 20", *later]
+                for _ in range(100):
+                    if len(self.daemons()) >= len(expected):
+                        break
+                    time.sleep(0.05)
+                time.sleep(0.2)
+                self.assertEqual(expected, self.daemons())
 
     def test_link_that_leads_nowhere_stays(self) -> None:
         # Dotfiles on a disk that is not there yet.

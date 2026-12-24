@@ -760,6 +760,8 @@ def set_menu_options(options):
 
 
 def gget(schema, key):
+    import apply as cinnamon
+    cinnamon.gs_settle()
     r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
     return r.stdout.strip() if r.returncode == 0 else None
 

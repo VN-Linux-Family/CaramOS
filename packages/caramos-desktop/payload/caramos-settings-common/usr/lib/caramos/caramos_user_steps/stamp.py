@@ -213,9 +213,10 @@ def _unlink(path: Path | str) -> None:
         pass
 
 
-def write_file(path: Path, data: bytes, mode: int = 0o600) -> None:
+def write_file(path: Path, data: bytes, mode: int = 0o600, *, sync: bool = True) -> None:
     """`data` at `path`: a temporary file next to it (write_new), renamed, and the folder synced. An OSError leaves the
-    old file as it was. A temporary file that an earlier run left behind (killed before its rename) goes first."""
+    old file as it was. A temporary file that an earlier run left behind (killed before its rename) goes first. With
+    `sync=False` nothing waits for the disk: only for a file whose loss in a power cut changes nothing."""
     prefix = f".{path.name}.caramos-new-"
     try:
         with os.scandir(path.parent) as entries:
@@ -226,13 +227,14 @@ def write_file(path: Path, data: bytes, mode: int = 0o600) -> None:
     for leftover in leftovers:
         _unlink(leftover)
     temporary = path.with_name(f"{prefix}{os.getpid()}")
-    write_new(temporary, data, mode)
+    write_new(temporary, data, mode, sync=sync)
     try:
         os.replace(temporary, path)
     except BaseException:
         _unlink(temporary)
         raise
-    sync_folder(path.parent)
+    if sync:
+        sync_folder(path.parent)
 
 
 def make_folder(folder: Path) -> None:
@@ -274,5 +276,5 @@ def swap(source: Path, target: Path, copy: Callable[[Path, Path], None]) -> None
     sync_folder(target.parent)
 
 
-def write_stamp(path: Path, stamp: Stamp) -> None:
-    write_file(path, stamp.text().encode("ascii"))
+def write_stamp(path: Path, stamp: Stamp, *, sync: bool = True) -> None:
+    write_file(path, stamp.text().encode("ascii"), sync=sync)

@@ -222,6 +222,22 @@ class SelfUpdateTests(Computer):
         self.assertTrue(self.restarted)
         self.assertNotIn("self_update_unanswered_since", self.state())
 
+    def test_a_failed_install_of_the_engine_is_in_the_daily_count(self) -> None:
+        """caramos-ota's own install fails (its preinst, say): the daily count says "failed" while that version is newer
+        than this computer's, as for a failed automatic update; not once a later try put it in (task 10b-7)."""
+
+        no_try = self.folder / "state.json"
+        self.apt_works = False
+        self.decide(GO, GO)
+        self.assertEqual(EXIT_APT, self.update())
+        self.assertEqual("failed", stats.waiting("1.7.0.1", no_try, self.state_file))
+        self.assertIsNone(rollout.waiting(), "it does not wait for its turn")
+        self.assertIsNone(stats.waiting(RELEASE, no_try, self.state_file), "the version itself is in")
+        self.apt_works = True
+        self.assertIsNone(self.update())
+        self.assertIsNone(stats.waiting("1.7.0.1", no_try, self.state_file))
+        self.assertNotIn("failed", self.state())
+
     def test_installed_though_another_package_is_unfinished(self) -> None:
         """apt-get fails for the other package, but caramos-ota is in: up to date, and the restart as ever."""
 

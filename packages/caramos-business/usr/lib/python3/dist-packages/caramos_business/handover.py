@@ -41,11 +41,11 @@ def fill(values: dict[str, str], rows: list[dict[str, str]], template: Path = TE
         with zipfile.ZipFile(template) as archive:
             parts = {info.filename: archive.read(info) for info in archive.infolist()}
     except (OSError, zipfile.BadZipFile) as exc:
-        raise HandoverError(_("The handover template is missing: reinstall CaramOS Doanh nghiệp.")) from exc
+        raise HandoverError(_("The handover template is missing: reinstall CaramOS Business.")) from exc
     xml = parts.get("word/document.xml", b"").decode("utf-8")
     match = re.search(r"<w:tr>(?:(?!<w:tr>).)*?\{\{STT\}\}.*?</w:tr>", xml, re.S)
     if match is None:
-        raise HandoverError(_("The handover template is missing: reinstall CaramOS Doanh nghiệp."))
+        raise HandoverError(_("The handover template is missing: reinstall CaramOS Business."))
     copies = []
     for row in rows or [{}]:
         copy = match.group(0)

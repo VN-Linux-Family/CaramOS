@@ -1,5 +1,7 @@
 [Unit]
 Description=CaramOS OTA daily check
+# Not on the live USB: its session forgets every update at shutdown (as caramos-boot-success.timer).
+ConditionKernelCommandLine=!boot=casper
 # As caramos-ota-system-update.timer: systemd stops a timer only after its service, and at a shutdown nothing else may
 # wait for it then. A timer with OnCalendar= has After=time-set.target by default as well, and the restart of
 # systemd-timesyncd.service in its postinst would wait behind that. Without it a computer whose clock starts in the past

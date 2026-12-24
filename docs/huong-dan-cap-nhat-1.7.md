@@ -71,7 +71,7 @@ Bạn xem lần lượt ba chỗ sau.
 **Nguồn cập nhật bị gỡ.** Mở **Nguồn Phần mềm** và bấm **PPA** như ở mục 1. Có dòng `vietnamlinuxfamily/caram-os` thì bạn sang phần tiếp theo. Không có dòng đó thì bạn đóng cửa sổ này lại, chép trọn dòng lệnh dưới đây, dán vào Terminal (cách mở ở mục 9) rồi nhấn Enter:
 
 ```
-printf 'Types: deb\nURIs: https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu\nSuites: noble\nComponents: main\nSigned-By: /usr/share/keyrings/caramos-archive-keyring.gpg\n' | sudo tee /etc/apt/sources.list.d/caramos-ppa.sources
+printf 'Types: deb\nURIs: https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu\nSuites: noble\nComponents: main\nSigned-By: /usr/share/keyrings/caramos-archive-keyring.gpg\nEnabled: yes\n' | sudo tee /etc/apt/sources.list.d/caramos-ppa.sources
 ```
 
 Terminal in ra năm dòng, dòng đầu là `Types: deb`, tức là nguồn đã trở lại. Bạn mở lại Trung tâm cập nhật rồi bấm **Cập nhật**.

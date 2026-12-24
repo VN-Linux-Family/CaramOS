@@ -2,7 +2,7 @@
 
 **Từ 24/12/2026, 13:45, cổng của GĐ4a đọc ở [phase-4a.md](phase-4a.md#cổng-gđ4a), không đọc ở đây.** Ở đó mọi case của cổng đều có dòng "đạt" kèm biên bản; chỗ chưa xem hết nằm trong mục "Lỗi nhỏ và chỗ chưa xem" của từng biên bản. Trang này là lần đọc lúc 05:30 cùng ngày: những dòng GĐ4a ghi "chưa chạy" hay "đạt một phần" bên dưới đã được làm sau đó.
 
-Đọc lúc 24/12/2026, khoảng 05:30 giờ Việt Nam, ở commit `0ec335a4`. Các dòng CI là của `3a4588e8`, bản mới nhất của nhánh `caramos-1.7-packages` lúc đó, và ở đó CI xanh hết. `0ec335a4` có thêm vài bản sửa chưa vào nhánh chung và chưa qua CI: CaramOS Looks trên máy có hai desktop, giờ tắt màn hình của Xfce, `xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3 và hook 0250. Merge xong thì phải xem lại các dòng CI. Danh sách case lấy từ [qa.md](../qa.md), mục 6. Bảng này chỉ đọc lại bằng chứng đã có; case nào chạy sau lúc đó thì cột bản dựng ghi rõ. Các dòng GĐ2 cập nhật lúc 11:10 ngày 24/12/2026, theo hai máy cài từ ISO dựng ở `e4613306`. Riêng các dòng dẫn [phase-4b-last.md](phase-4b-last.md) được cập nhật chiều 24/12/2026, sau lần chạy trên máy với gói dựng từ `6b527d9e`.
+Đọc lúc 24/12/2026, khoảng 05:30 giờ Việt Nam, ở commit `0ec335a4`. Các dòng CI là của `3a4588e8`, bản mới nhất của nhánh `caramos-1.7-packages` lúc đó, và ở đó CI xanh hết. `0ec335a4` có thêm vài bản sửa chưa vào nhánh chung và chưa qua CI: CaramOS Looks trên máy có hai desktop, giờ tắt màn hình của Xfce, `xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3 và hook 0250. Merge xong thì phải xem lại các dòng CI. Danh sách case lấy từ [qa.md](../qa.md), mục 6. Bảng này chỉ đọc lại bằng chứng đã có; case nào chạy sau lúc đó thì cột bản dựng ghi rõ. Các dòng GĐ2 cập nhật lúc 11:10 ngày 24/12/2026, theo hai máy cài từ ISO dựng ở `e4613306`. Riêng các dòng dẫn [phase-4b-last.md](phase-4b-last.md) được cập nhật chiều 24/12/2026, sau lần chạy trên máy với gói dựng từ `6b527d9e`; BOOT-04, BOOT-01 và BOOT-05 cũng cập nhật chiều hôm đó, theo máy cài cạnh Windows thật.
 
 **Kết luận: chưa giai đoạn nào đủ điều kiện để ký.** Không còn case nào ở mức trượt. Các dòng GĐ2 đã theo hai máy cài từ ISO dựng ở `e4613306` (gói `~test14`), chạy sáng 24/12/2026, biên bản ở [phase-2.md](phase-2.md); ID-06 đã cài lại cạnh Ubuntu và đạt. Mọi giai đoạn còn P0 đạt một phần. GĐ4a đã chạy trên máy cài từ ISO N = 13; còn máy 1.x lên 1.7.0, máy thật và vài P0 chưa chạy lần nào. Bản sửa của các lỗi tìm thấy ở GĐ3 và GĐ4b mà bảng cũ ghi là trượt đã merge (#476, #478, #479).
 
@@ -31,7 +31,7 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 | GĐ2 | 88 | 83 | 1 | 5 | 0 | 0 | 4 trên 78 |
 | GĐ3 | 24 | 23 | 10 | 1 | 0 | 0 | 1 trên 18 |
 | GĐ4a | 71 | 36 | 20 | 31 | 0 | 4 | 31 trên 61 |
-| GĐ4b | 91 | 76 | 76 | 12 | 0 | 3 | 11 trên 79 |
+| GĐ4b | 91 | 78 | 78 | 10 | 0 | 3 | 9 trên 79 |
 
 Mỗi case đếm một lần trong mỗi giai đoạn đòi nó, nên một case có thể nằm ở hai bảng. GĐ4a còn đòi chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử. Việc này chưa bắt đầu, vì chưa có biên bản nào cho thấy cả bộ gói đã lên PPA thử, và không tính vào số ở hàng GĐ4a.
 
@@ -50,7 +50,7 @@ Thời gian là ước chừng công của một người trên một máy, khô
 | Case | Cách rẻ nhất | Mất | Cần bản cuối? |
 |---|---|---|---|
 | ISO-05 | Nút "Thoát" ở trang bàn phím của trình cài đặt, lỗi có từ 1.5.2: đã có bản sửa, chờ xem trên máy | 2 giờ | Có |
-| REG-02 | Báo cho người dùng khi bản mới chỉ gồm gói: sửa ở 1.7.0.2 | – | – |
+| REG-02 | Báo cho người dùng khi bản mới chỉ gồm gói: sửa ở 1.7.0.1 | – | – |
 | REL-01 | Bấm giờ lần tải lên PPA thử tới | Làm cùng lần tải | Có |
 
 Ngoài ra, một case ghi "đạt, chạy lại": ID-04, vì từ 1.7.0.2 `mintupgrade` bị khóa (24/12). Kết quả "đạt" là của 1.7.0; lần chạy lại thuộc bản bàn giao, không thuộc cổng của 1.7.0.
@@ -80,7 +80,6 @@ Ngoài ra, một case ghi "đạt, chạy lại": ID-04, vì từ 1.7.0.2 `mintu
 |---|---|---|---|
 | HO-20, 21, 29, OTA-01, 02, 03 | Máy ảo cài từ các ISO cũ (1.0.12, 1.3.3, 1.4.0, 1.5.2), đi hết chuỗi tới bản bàn giao. Làm chung một lượt | Một ngày | Có |
 | HO-03 | Đọc log của bản dựng ISO có bước bàn giao | 15 phút | Có |
-| BOOT-01, BOOT-05 | Máy ảo UEFI có Windows thật, bắt đầu từ 1.5.4 | 3 giờ | Có |
 | PERF-02 | Máy ảo Xfce 2 GB, ba lần trước và ba lần sau bàn giao | 2 giờ | Có |
 | REL-02 | Khi tải bản bàn giao lên PPA thử | Làm cùng lần tải | Có |
 
@@ -236,7 +235,7 @@ Các biên bản khác nhau:
 | REL-01 | P0 | đạt một phần | mục "Đếm bước phát hành" ở trên; [phase-4a-release.md](phase-4a-release.md); [phase-2.md](phase-2.md), "Tập một bản sửa nóng theo danh sách 1.7.x" | `3a4588e8` | danh sách đã ngắn hơn; còn bấm giờ lần tải lên PPA thử (dưới 30 phút công người) |
 | REL-05 | P0 | đạt | `packages/caramos-ota/tests/`: `test_release_history.py` và các test cùng tên | `3a4588e8` | – |
 | REG-01 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | một lần đăng nhập trên máy Xfce không có bộ gõ, lúc ổ đĩa máy chủ quá tải; chưa rõ vì sao (S3), khoảng 25 lần khác đều có |
-| REG-02 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.2; chạy lại 24/12 với bản thử của nhánh bàn giao, lúc đó còn mang số 1.7.0.1: máy cài từ ISO có báo, chính bản đó báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
+| REG-02 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1; chạy lại 24/12 với bản thử của nhánh bàn giao, lúc đó còn mang số 1.7.0.1: máy cài từ ISO có báo, chính bản đó báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
 | REG-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | trang Wi-Fi và Bluetooth cần máy có thiết bị, tính ở GĐ4a |
 | REG-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | REG-05 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
@@ -282,7 +281,7 @@ Các biên bản khác nhau:
 | CONV-20 | P1 | đạt, chạy lại | [phase-3-task12a.md](phase-3-task12a.md), CONV-20; [phase-3-cuts.md](phase-3-cuts.md), C5 | `~test31` | – |
 | CONV-21 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai; [phase-3-task12a.md](phase-3-task12a.md), CONV-21 (a), (b); `test_homes.py` | `~test82` (`beabd57f`) | lần này chạy trên Xfce; chưa thử tài khoản mã hóa đã dùng lâu trên Mint |
 
-**Sau 1.7.0, khi phát hành `caramos-convert`:** BOOT-04 (cài cạnh Windows thật) là điều kiện của lần phát hành đó, không giữ 1.7.0 lại (chủ dự án quyết ngày 24/12/2026, [qa.md](../qa.md)). Đã có: [phase-3-task12a.md](phase-3-task12a.md), "UEFI có Secure Boot và hệ điều hành thứ hai", bản `~test31`, đạt một phần, vì hệ thứ hai mới là bản thế chỗ có đường dẫn của Windows. Còn thiếu: chạy cạnh một Windows thật.
+**Sau 1.7.0, khi phát hành `caramos-convert`:** BOOT-04 (cài cạnh Windows thật) là điều kiện của lần phát hành đó, không giữ 1.7.0 lại (chủ dự án quyết ngày 24/12/2026, [qa.md](../qa.md)). Kết quả lúc này: đạt, chạy lại. Biên bản: [win-boot.md](runs/win-boot.md), "BOOT-04", chạy cạnh Windows 11 thật ngày 24/12/2026, bản `~test191`; trước đó [phase-3-task12a.md](phase-3-task12a.md), "UEFI có Secure Boot và hệ điều hành thứ hai", bản `~test31`, cạnh một bản thế chỗ. Còn phải làm: chạy lại trên bản `caramos-convert` sẽ phát hành. Case này không đếm trong bảng GĐ3.
 
 ## GĐ4a: phát hành 1.7.0
 
@@ -433,10 +432,10 @@ Các biên bản khác nhau:
 | APP-04 | P1 | đạt một phần | nhật ký phòng thử GĐ4b, dòng 20:21 | bản thử test7 | mới mở cửa sổ, chưa gửi |
 | APP-05 | P1 | đạt một phần | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | danh sách cập nhật hệ thống và phần dọn dẹp chưa ghi |
 | PERF-02 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Thời gian, dung lượng, RAM" | kho phòng thử, `~test1` tới `~test17` | máy 2 GB, ba lần |
-| BOOT-01 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | Windows thật; máy từ 1.5.4 |
+| BOOT-01 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [win-boot.md](runs/win-boot.md), "BOOT-01" | kho phòng thử, `~test1` tới `~test17`, `~test191` | chạy từ 1.6.0 cạnh Windows 11; chưa chạy từ 1.5.4 cạnh Windows 10 như qa.md |
 | BOOT-02 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | – |
 | BOOT-03 | P1 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
-| BOOT-05 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | mục Windows với Windows thật |
+| BOOT-05 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [win-boot.md](runs/win-boot.md), "BOOT-05" | kho phòng thử, `~test1` tới `~test17`, `~test191` | – |
 | REL-02 | P0 | **chưa chạy** | không có | – | của bản bàn giao; làm khi tải bản đó lên PPA thử |
 | REG-01 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | bản thử ~test15 (kho phòng thử) | – |
 | REG-02 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | – |

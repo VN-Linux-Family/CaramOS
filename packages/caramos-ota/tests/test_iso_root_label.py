@@ -41,6 +41,44 @@ SFDISK = "sfdisk --no-reread --no-tell-kernel --part-label"
 
 
 @unittest.skipUnless(HOOK.is_file(), "the source package has no config/")
+class TargetConfigStdoutTests(unittest.TestCase):
+    """Every hook of ours in target-config sends all it says to stderr, whatever a command in it writes: its stdout is
+    plugininstall.py's debconf channel (see RootLabelHookTests.run_hook), and one stray line can stop the
+    installation."""
+
+    def hooks(self) -> list[Path]:
+        found = sorted(path for path in HOOK_DIR.iterdir() if "." not in path.name and os.access(path, os.X_OK))
+        self.assertEqual(["50caramos_root_label", "60caramos_language"], [path.name for path in found])
+        return found
+
+    def test_the_first_command_of_every_hook_is_exec_to_stderr(self) -> None:
+        for hook in self.hooks():
+            with self.subTest(hook=hook.name):
+                lines = hook.read_text(encoding="utf-8").splitlines()[1:]
+                commands = [line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")]
+                self.assertEqual("exec >&2", commands[0])
+
+    def test_what_any_command_of_a_hook_prints_stays_off_the_installer(self) -> None:
+        work = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, work)
+        noisy = work / "bin"
+        noisy.mkdir()
+        # rm comes first in both hooks: here it talks on stdout, as a command of a later change could.
+        for name in ("rm", "findmnt"):
+            (noisy / name).write_text(f"#!/bin/sh\necho '{name} says something'\nexit 1\n", encoding="utf-8")
+            (noisy / name).chmod(0o755)
+        (work / "cmdline").write_text("boot=casper quiet splash\n", encoding="utf-8")
+        env = {"PATH": f"{noisy}:/usr/bin:/bin", "CARAMOS_TARGET": str(work / "target"),
+               "CARAMOS_CMDLINE": str(work / "cmdline"), "CARAMOS_LIB": str(REPO / "config/includes.chroot/usr/lib/caramos")}
+        for hook in self.hooks():
+            with self.subTest(hook=hook.name):
+                result = subprocess.run(["sh", str(hook)], env=env, capture_output=True, text=True, check=False)
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertEqual("", result.stdout)
+                self.assertIn("rm says something", result.stderr)
+
+
+@unittest.skipUnless(HOOK.is_file(), "the source package has no config/")
 class RootLabelHookTests(unittest.TestCase):
     def setUp(self) -> None:
         self.work = Path(tempfile.mkdtemp())

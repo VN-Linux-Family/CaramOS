@@ -61,14 +61,15 @@ PLUGIN = "xfce4-caramos-plugin"
 TRIM, TRIM_VERSION = "caramos-gtk-trim", "1.0.0"
 PLUGIN_VERSION = re.match(r"\S+ \((\S+)\)", (REPOSITORY / f"packages/{PLUGIN}/debian/changelog").read_text(
     encoding="utf-8"))[1]
-# Its Depends as shlibs wrote them for 2.21.0 (built in ubuntu:24.04): a library that the ISO has in an older version
-# would come along in the handover, and test_a_1_5_4_computer would name it.
+# Its Depends as shlibs wrote them for 2.22.0 (built in ubuntu:24.04; libxfce4util7 is new in it): a library that the
+# ISO has in an older version would come along in the handover, and test_a_1_5_4_computer would name it.
 PLUGIN_DEPENDS = (
     "libatk1.0-0t64 (>= 1.12.4), libc6 (>= 2.38), libcairo2 (>= 1.10.0), libgarcon-1-0 (>= 0.6.2), "
     "libgdk-pixbuf-2.0-0 (>= 2.31.1), libglib2.0-0t64 (>= 2.79.0), libgtk-3-0t64 (>= 3.21.6), "
     "libjson-glib-1.0-0 (>= 1.5.2), libnm0 (>= 1.24.0), libpango-1.0-0 (>= 1.14.0), "
     "libpulse-mainloop-glib0 (>= 0.99.1), libpulse0 (>= 0.99.1), libwnck-3-0 (>= 43.0), libx11-6 (>= 2:1.2.99.901), "
-    "libxfce4panel-2.0-4 (>= 4.17.2), libxfconf-0-3 (>= 4.6.0), libxi6 (>= 2:1.2.99.4), libxrandr2 (>= 2:1.2.99.2), "
+    "libxfce4panel-2.0-4 (>= 4.17.2), libxfce4util7 (>= 4.17.1), libxfconf-0-3 (>= 4.6.0), libxi6 (>= 2:1.2.99.4), "
+    "libxrandr2 (>= 2:1.2.99.2), "
     "caramos-ota, xfce4-panel")
 RELEASE = "1.7.0.2"      # HANDOVER_RELEASE of the step here; apt_root.version(2) is its packages'
 VERSION = version(2)

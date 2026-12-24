@@ -296,6 +296,8 @@ def caramos(orig):
 
 
 def run(*args, **kw):
+    if args[0] == "gsettings":
+        gs_settle()
     return subprocess.run(list(args), capture_output=True, text=True, **kw).stdout.strip()
 
 
@@ -588,9 +590,25 @@ def set_mono_font(family):
                 write, MONO_MARK)
 
 
+GS_ON_THE_WAY = False  # settings gs_write has handed to dconf without waiting for them
+
+
+def gs_settle():
+    """Wait until the settings written before the desktop starts are on the disk, once for all of them. dconf-service
+    makes two fsync calls for every change it is asked to finish. Eight changes of a first login on Xfce, one after
+    the other, held it for 0.2 s on a quiet disk and for up to 30 s on one that others kept busy (24/12)."""
+    global GS_ON_THE_WAY
+    if GS_ON_THE_WAY:
+        from gi.repository import Gio
+        Gio.Settings.sync()
+        GS_ON_THE_WAY = False
+
+
 def gs_write(schema, key, value):
     """gset in-process (engine.py's runs): no gsettings to start, ~60 ms each on a slow machine. False when the value
-    does not parse for the key's type: gsettings then, as before."""
+    does not parse for the key's type: gsettings then, as before. Before the desktop starts nobody but this run reads
+    the settings: they wait for the disk at its end, and before a gsettings that reads one (gs_settle)."""
+    global GS_ON_THE_WAY
     try:
         from gi.repository import Gio, GLib
         source = Gio.SettingsSchemaSource.get_default()
@@ -608,7 +626,10 @@ def gs_write(schema, key, value):
         settings = Gio.Settings.new(schema)
         if not settings.set_value(key, v):
             return False
-        Gio.Settings.sync()  # written before the next step, as gsettings would have
+        if LIVE:
+            Gio.Settings.sync()  # written before the next step, as gsettings would have
+        else:
+            GS_ON_THE_WAY = True
         return True
     except Exception:
         return False
@@ -702,7 +723,10 @@ MARK = "/* caramos-look-preview */"  # marks a gtk.css we wrote; kept as is so o
 
 GWL_SYS = pathlib.Path("/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org")
 GWL_USER = HOME / ".local/share/cinnamon/applets/grouped-window-list@cinnamon.org"
-GWL_FIXED = "this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;"
+# CaramOS's line of the stock taskbar, as caramos-settings-cinnamon writes it now, and as 1.x, 1.7.0 and 1.7.0.1 did (its
+# icons were cut off at 200 %).
+GWL_FIXED = ("this.iconSize = this.state.isHorizontal ? 32 : iconSize;",
+             "this.iconSize = this.state.isHorizontal ? 32 * global.ui_scale : iconSize;")
 # The stock taskbar makes a button the icon and 16 px wide on a horizontal panel, and sets its padding to none itself:
 # the copy takes the width from the look's CSS (-caramos-gap, "Khoảng cách giữa icon"), 16 px without it.
 GWL_WIDTH = "alloc.natural_size = iconNaturalSize + 16 * global.ui_scale;"
@@ -732,9 +756,10 @@ def gwl_copy(on):
         f = GWL_USER / "appGroup.js"
         t = f.read_text()
         fixed_height = "this.actor.height = 40 * global.ui_scale;"
-        assert GWL_FIXED in t and fixed_height in t
+        fixed_size = next((line for line in GWL_FIXED if line in t), None)
+        assert fixed_size and fixed_height in t
         # Without the width line (a later Cinnamon), only the gap stays as it is.
-        t = t.replace(GWL_FIXED, "this.iconSize = iconSize;").replace(GWL_WIDTH, GWL_GAP)
+        t = t.replace(fixed_size, "this.iconSize = iconSize;").replace(GWL_WIDTH, GWL_GAP)
         f.write_text(t.replace(fixed_height, GWL_HEIGHT))
 
 

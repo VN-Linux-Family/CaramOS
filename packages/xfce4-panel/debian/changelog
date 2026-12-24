@@ -1,3 +1,13 @@
+xfce4-panel (4.18.4-1ubuntu0.1+caramos2) UNRELEASED; urgency=medium
+
+  * There is a taskbar after every restart of it. The new panel took itself
+    for a second one and ended when it was quicker than the old one's end,
+    about once in twenty restarts: no taskbar until the next login. Control
+    Center restarts it when somebody changes the taskbar.
+    (debian/patches/caramos-restart-keeps-a-panel.patch)
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 09:25:00 +0700
+
 xfce4-panel (4.18.4-1ubuntu0.1+caramos1) noble; urgency=medium
 
   * Tray icons of the old kind (XEmbed: programs under Wine such as LINE,

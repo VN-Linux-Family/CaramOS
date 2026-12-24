@@ -326,22 +326,25 @@ def _last_try(version: str, path: Path | None) -> str | None:
 
 
 def _turn(version: str, rollout_file: Path | None) -> str | None:
-    """What the rollout gate holds caramos-ota for, while that version is newer than this computer's. The gate is
-    imported here: a broken one hides neither the last automatic try nor the count."""
+    """What the rollout gate holds caramos-ota for, or "failed" when its own install failed, while that version is newer
+    than this computer's. The gate is imported here: a broken one hides neither the last automatic try nor the count."""
 
     from .auto_update import REASONS
     from .notices import version_key
 
     try:
-        from .rollout import waiting as held
+        from .rollout import failed, waiting as held
 
         release, reason = held(state_file=rollout_file) or ("", "")
+        if not release:
+            release = failed(state_file=rollout_file) or ""
+            reason = FAILED    # caramos-ota's own install failed: no automatic try notes that
     except Exception:   # noqa: BLE001 - nothing to report
         return None
     target, current = version_key(release.split("~")[0]), version_key(version)
     if target is None or current is None or target <= current:
         return None    # installed since
-    return reason if reason in REASONS else None
+    return reason if reason in REASONS or reason == FAILED else None
 
 
 def body(machine: str, day: str, version: str, edition: str,

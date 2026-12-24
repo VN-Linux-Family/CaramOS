@@ -7,6 +7,29 @@ if [ -e /var/lib/caramos/converting ] || [ -e /run/caramos-convert/converted ]; 
     exit 0
 fi
 
+# The second look (--look-again SESSION_PID), which this program arranges at the end of a login that starts CaramOS's
+# Fcitx: once a login in about 26 came up without it, with no trace of why (24/12/2026, an overloaded disk). 20 seconds
+# after the login, while the session that started this program still runs, Fcitx is started once more when it is not
+# running, with one line in the journal. Never beside another input method that runs by then (the person's IBus), and
+# never for an account that keeps its own input method: what that account chose is not CaramOS's to repeat. It writes
+# no file. At a good login it costs one pgrep.
+if [ "${1-}" = --look-again ]; then
+    [ -d "/proc/${2-}" ] && [ -n "${2-}" ] || exit 0
+    word=
+    if [ -f "${HOME}/.config/caramos/input-method" ] && [ -r "${HOME}/.config/caramos/input-method" ]; then
+        read -r word <"${HOME}/.config/caramos/input-method" || true
+    fi
+    [ "$word" != own ] || exit 0
+    command -v fcitx5 >/dev/null 2>&1 || exit 0
+    if pgrep -u "$(id -u)" -x fcitx5 >/dev/null 2>&1 || pgrep -u "$(id -u)" -x ibus-daemon >/dev/null 2>&1; then
+        exit 0
+    fi
+    logger -t caramos-fcitx5-lotus-enable -- "Fcitx 5 was not running 20 s after the login: started it again" \
+        >/dev/null 2>&1 || true
+    fcitx5 -d >/dev/null 2>&1 || true
+    exit 0
+fi
+
 # An account that keeps its own input method. Of these, only one that got its Fcitx back (caramos-restore-mint-look)
 # comes here, through Fcitx's own login entry: Fcitx starts as the person has it, with no default of CaramOS.
 word=
@@ -51,3 +74,6 @@ if [ "$added" = 1 ]; then
 elif ! pgrep -u "$(id -u)" -x fcitx5 >/dev/null 2>&1; then
     fcitx5 -d >/dev/null 2>&1 || true
 fi
+# The second look, apart from the session's start: the session manager does not wait for it.
+session=$PPID
+(sleep 20 && exec "$0" --look-again "$session") </dev/null >/dev/null 2>&1 &

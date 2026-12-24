@@ -1,3 +1,11 @@
+caramos-convert (1.0.1) UNRELEASED; urgency=medium
+
+  * The hint lines of the boot menu are in the language of the computer right
+    after the conversion. They were in English until something else wrote the
+    menu again.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 17:00:00 +0700
+
 caramos-convert (1.0.0) noble; urgency=medium
 
   * First version: the package, and the check that refuses a computer which

@@ -250,6 +250,25 @@ class NotificationTests(unittest.TestCase):
             notifier.notify_result()
         show.assert_not_called()
 
+    def test_a_failure_during_the_wait_is_told_to_a_new_account_too(self) -> None:
+        """The first login waits for the welcome with a result older than the account, which is not told; a later try
+        that failed meanwhile is."""
+
+        from caramos_ota import look_chooser
+
+        with tempfile.TemporaryDirectory() as home:   # made now
+            made = datetime.now().astimezone()
+            old, failure = result(now=made, age_days=1), result(system.FAILED, now=made)
+            with mock.patch.dict(os.environ, {"HOME": home}), mock.patch.object(look_chooser, "wait"), \
+                    mock.patch.object(notifier.auto_update, "read_result", side_effect=[old, failure]), \
+                    mock.patch.object(notifier, "read_state", return_value={"available_update": UPDATE}), \
+                    mock.patch.object(notifier, "home_made", return_value=(made + timedelta(hours=1)).timestamp()), \
+                    mock.patch.object(notifier, "load_seen", return_value={}), \
+                    mock.patch.object(notifier, "mark", return_value=True), \
+                    mock.patch.object(notifier, "show_notification") as show:
+                notifier.notify_result()
+        show.assert_called_once()
+
     def test_the_notification_waits_for_the_first_login_windows(self) -> None:
         """A fresh installation: the welcome and the chooser of CaramOS Looks first, also in a service that does not
         know its desktop; a result that tells nothing does not wait."""
@@ -304,6 +323,34 @@ class NotificationTests(unittest.TestCase):
                 else:
                     mark.assert_called_once_with(expected, "notified")
                     self.assertEqual(notifier.notification_texts(expected)[0], show.call_args.args[0])
+
+    def test_an_account_made_after_the_update_is_not_told_about_it(self) -> None:
+        """Its first login would say "CaramOS updated to 1.4.1" to a person who never saw another version. A failure is
+        still told: the computer needs somebody for it."""
+
+        with tempfile.TemporaryDirectory() as home:   # made now
+            made = datetime.now().astimezone()
+
+            def told(of: dict, state: dict | None = None, seen: dict | None = None) -> bool:
+                with mock.patch.dict(os.environ, {"HOME": home}), \
+                        mock.patch.object(notifier.auto_update, "read_result", return_value=of), \
+                        mock.patch.object(notifier, "read_state", return_value=state or {}), \
+                        mock.patch.object(notifier, "load_seen", return_value=seen or {}), \
+                        mock.patch.object(notifier, "mark", return_value=True) as mark, \
+                        mock.patch.object(notifier, "show_notification") as show:
+                    self.assertEqual(0, notifier.notify_result())
+                mark.assert_called_once_with(of, "notified")   # so the next logins do not ask again
+                return show.called
+
+            if notifier.home_made() is None:
+                self.skipTest("this file system does not keep when a folder was made")
+            self.assertFalse(told(result(now=made, age_days=1)))
+            self.assertTrue(told(result(now=made + timedelta(minutes=1))))
+            self.assertTrue(told(result(system.FAILED, now=made, age_days=1), {"available_update": UPDATE}))
+            with mock.patch.object(notifier, "home_made", return_value=None):   # nobody knows: as before
+                self.assertTrue(told(result(now=made, age_days=1)))
+        with mock.patch.dict(os.environ, {"HOME": "/nonexistent"}):
+            self.assertIsNone(notifier.home_made())
 
     def fake_notify(self, server: str):
         """A stand-in for gi.repository.Notify that records the notification."""

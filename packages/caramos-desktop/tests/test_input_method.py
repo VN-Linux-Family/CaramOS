@@ -66,7 +66,7 @@ SHA256 = {
     AUTOSTART_FCITX: "18822b0e1cdd336b15885266d0ae12fbfd5afe29dc61aad617c29f59010a85be",
     AUTOSTART_LOTUS: "29090da4e05d95b7",
     CLASSICUI: "0b8e5cb4528cec5b30f046fc5232edf907a5e3e46808f45427b30e208102d2fb",
-    LOGIN_PROGRAM: "62401e8bd27b256dd2517b800bf17153584fc41e55cdf164206ad14be87fb40c",
+    LOGIN_PROGRAM: "5f84c9d25ec5bebb77352d446932f63942bfc54b6f19c44404eaa2a90e2c4c54",
     BOOT_PROGRAM: "73394b4a320c4985",
     UNIT_FILE: "9d6af25d89ccbc11",
 }
@@ -321,15 +321,17 @@ class FilesTests(unittest.TestCase):
                 self.assertEqual(shipped(path).decode("utf-8"), text)
 
     def test_login_program_is_that_of_1x(self) -> None:
-        """But for four parts: it does nothing while the computer is being converted, it only starts Fcitx for an
-        account that keeps its own input method, a folder that cannot be made does not end it, and it copies a default
-        under another name first. That it does the same where nothing fails is tested in
+        """But for five parts: it does nothing while the computer is being converted, it only starts Fcitx for an
+        account that keeps its own input method, a folder that cannot be made does not end it, it copies a default
+        under another name first, and it looks once more 20 seconds later (LoginProgramTests, test_second_look_*). That it does the same where nothing fails is tested in
         test_user_steps_input_method.py (LoginProgramTests)."""
         today = shipped(LOGIN_PROGRAM).decode()
         defaults = r"^# The CaramOS defaults, .*?^\}\n"
         for part, instead in ((r"^# While the computer is .*?^fi\n\n", ""), (defaults, ""),
                               (r"^# An account that keeps its own .*?^fi\n\n", ""),
-                              (r"^# IBus is stopped, .*?\n(mkdir -p [^\n]*) \|\| true$", r"\1")):
+                              (r"^# IBus is stopped, .*?\n(mkdir -p [^\n]*) \|\| true$", r"\1"),
+                              (r"^# The second look \(--look-again.*?^fi\n\n", ""),
+                              (r"^# The second look, apart from .*", "")):
             today, count = re.subn(part, instead, today, flags=re.MULTILINE | re.DOTALL)
             self.assertEqual(count, 1, part)
         before = re.sub(defaults, "", written_by_1x(LOGIN_PROGRAM), flags=re.MULTILINE | re.DOTALL)

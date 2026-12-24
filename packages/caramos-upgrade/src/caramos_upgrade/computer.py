@@ -20,6 +20,9 @@ NVIDIA_LOADED = re.compile(r"Kernel Module.*?\s(\d+)\.\d")
 CGROUP = re.compile(r"(?<!\S)(systemd\.unified_cgroup_hierarchy=(?:0|no|n|false|f|off))(?!\S)", re.IGNORECASE)
 LAB = Path("var/lib/caramos-ota/lab/state.json")
 VEYON_KEYS = Path("etc/veyon/keys")
+# "Veyon 4.7 (bản cũ)" of App Center: this file holds Veyon at the build of Ubuntu 24.04.
+VEYON_PIN = Path("etc/apt/preferences.d/caramos-veyon-4-7.pref")
+UNITS, AT_THE_START = Path("usr/lib/systemd/system"), Path("etc/systemd/system/multi-user.target.wants")
 # What homes.py says of an account that stops here too: nobody could change a setting of such an account at its first login on
 # CaramOS 2, or its files cannot be read. The other codes are about the copy of the old look, which only caramos-convert makes.
 HOMES = (homes.FOREIGN_OWNER, homes.NOT_A_FOLDER, homes.READ_ONLY, homes.LOCKED, homes.NOT_WRITABLE, homes.UNREADABLE)
@@ -56,16 +59,43 @@ def nvidia(root: Path, states: dict[str, tuple[str, str]]) -> int | None:
 def lab(root: Path) -> str | None:
     """The part of this computer in a school lab with Veyon, or None. Set up by CaramOS's lab program, or by hand: then
     the keys tell."""
-    try:
-        state = json.loads((root / LAB).read_text(encoding="utf-8"))
-        if state.get("backend") == "veyon" and state.get("role") in ("teacher", "student"):
-            return state["role"]
-    except (OSError, ValueError, AttributeError):
-        pass
+    software, role = _lab_program(root)
+    if software == "veyon" and role:
+        return role
     for role, folder in (("teacher", "private"), ("student", "public")):
         if any((root / VEYON_KEYS / folder).glob("*/key")):
             return role
     return None
+
+
+def epoptes(root: Path) -> str | None:
+    """The part of this computer in a lab with Epoptes, or None: Ubuntu 26.04 does not have it, and the teacher's window of
+    the old one does not open there. By hand it is set up by its package alone, which starts it with the computer. That
+    counts and not the package, which stays when a lab has changed to Veyon. The teacher's package brings the students' and
+    starts it too, so where the teacher's is, the other says nothing."""
+    software, role = _lab_program(root)
+    if software:
+        return (role or None) if software == "epoptes" else None
+    for role, name in (("teacher", "epoptes.service"), ("student", "epoptes-client.service")):
+        if (root / UNITS / name).is_file():
+            return role if (root / AT_THE_START / name).is_symlink() else None
+    return None
+
+
+def _lab_program(root: Path) -> tuple[str, str]:
+    """What CaramOS's lab program has set up here: the software and the part of this computer, or two empty words."""
+    try:
+        state = json.loads((root / LAB).read_text(encoding="utf-8"))
+        software, role = state.get("backend"), state.get("role")
+    except (OSError, ValueError, AttributeError):
+        return "", ""
+    return software if isinstance(software, str) else "", role if role in ("teacher", "student") else ""
+
+
+def old_veyon(root: Path, states: dict[str, tuple[str, str]]) -> bool:
+    """Whether App Center's pin holds the Veyon of Ubuntu 24.04 here. 26.04 cannot install that build (it asks for the very Qt
+    of 24.04), so apt would leave it and its Qt as they are, on a system of another release."""
+    return (root / VEYON_PIN).is_file() and states.get("veyon-service", ("", ""))[1] == "installed"
 
 
 def closed_homes(root: Path) -> list[str]:

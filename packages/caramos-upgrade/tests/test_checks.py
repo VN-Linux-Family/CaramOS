@@ -109,6 +109,52 @@ class ComputerTests(CheckCase):
         self.machine.write("/etc/veyon/keys/private/room/key", "k")
         self.assertEqual(computer.lab(self.machine.root), "teacher")
 
+    def test_epoptes_lab(self) -> None:
+        """The archive of the new release does not have it, and the teacher would see no computer any more."""
+        path = f"/{computer.LAB}"
+        for role in ("teacher", "student"):
+            self.machine.write(path, f'{{"backend": "epoptes", "role": "{role}"}}')
+            self.assertEqual(self.found(), [("epoptes-lab", role)])
+        self.machine.write(path, '{"backend": "epoptes", "role": "visitor"}')
+        self.assertEqual(self.found(), [])
+
+    def test_epoptes_by_hand(self) -> None:
+        """Its service starts with the computer. The package alone says nothing: it stays when the lab has changed to Veyon
+        or the computer has left it, and its link stays when the package goes. That of the teacher brings the students' with
+        it, whose service still starts on a computer that is no teacher's any more."""
+        root = self.machine.root
+        units, wants = root / "usr/lib/systemd/system", root / "etc/systemd/system/multi-user.target.wants"
+        wants.mkdir(parents=True)
+        self.machine.write("/usr/lib/systemd/system/epoptes-client.service", "[Unit]\n")
+        self.assertEqual(self.found(), [])
+        (wants / "epoptes-client.service").symlink_to("/usr/lib/systemd/system/epoptes-client.service")
+        self.assertEqual(self.found(), [("epoptes-lab", "student")])
+        self.machine.write("/usr/lib/systemd/system/epoptes.service", "[Unit]\n")
+        self.assertEqual(self.found(), [], "a teacher's computer that has left the lab")
+        (wants / "epoptes.service").symlink_to("/usr/lib/systemd/system/epoptes.service")
+        self.assertEqual(self.found(), [("epoptes-lab", "teacher")])
+        self.machine.write(f"/{computer.LAB}", '{"backend": "veyon", "role": "teacher"}')
+        self.assertEqual(self.found(), [("veyon-lab", "teacher")], "changed to Veyon in the lab program")
+        (root / computer.LAB).unlink()
+        for name in ("epoptes", "epoptes-client"):
+            (units / f"{name}.service").unlink()
+        self.assertEqual(self.found(), [], "both packages are gone, and their links are not")
+
+    def test_the_old_veyon(self) -> None:
+        """App Center's "Veyon 4.7": Ubuntu 24.04's build, held by a pin. 26.04 cannot install it, and apt would leave the
+        libraries of 24.04 with it. What else is found is said as it will be once the person has taken the new one."""
+        pin = self.machine.write(f"/{computer.VEYON_PIN}", "Package: veyon-service\nPin: version 4.7.5\nPin-Priority: 1001\n")
+        self.assertEqual(self.found(), [], "Veyon itself is gone already")
+        self.machine.installed("veyon-service", "4.7.5")
+        self.machine.new[PPA].add("veyon-service", "4.11.7+caramos1")
+        self.assertEqual(self.found(), [("veyon-old", "")])
+        self.machine.write(f"/{computer.LAB}", '{"backend": "veyon", "role": "student"}')
+        self.assertEqual(self.found(), [("veyon-lab", "student"), ("veyon-old", "")])
+        pin.unlink()
+        result = self.examine()
+        self.assertEqual([problem.code for problem in result.problems], ["veyon-lab"])
+        self.assertIn("veyon-service", result.simulation.upgrades)
+
     def test_homes(self) -> None:
         """An account that its owner could not use after the upgrade either. What only the conversion asks for is no matter."""
         finding = checks.homes.Finding

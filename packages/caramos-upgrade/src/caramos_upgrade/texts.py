@@ -146,6 +146,13 @@ PROBLEMS = {
                      "CaramOS 1.7, bản này còn được cập nhật tới tháng 4/2029.",
         "veyon-lab": "Máy này thuộc một phòng máy dùng Veyon. Máy giáo viên và máy học sinh phải lên CaramOS 2 cùng nhau, "
                      "nên bạn đừng nâng riêng từng máy.",
+        "epoptes-lab": "Phòng máy này dùng Epoptes, mà CaramOS 2 không còn Epoptes: nâng xong, máy giáo viên không xem được máy "
+                       "học sinh nữa. Bạn cho cả phòng chuyển sang Veyon trước, ngay trên CaramOS 1.7. Trên máy giáo viên, mở "
+                       "Phòng máy, chọn “Thôi làm máy giáo viên” rồi thiết lập lại với Veyon. Trên từng máy học sinh, mở "
+                       "Phòng máy và chọn “Ghép nối lại”. Xong thì cả phòng cùng lên CaramOS 2.",
+        "veyon-old": "Máy này đang giữ Veyon 4.7 (bản cũ), mà CaramOS 2 không cài được bản đó. Bạn mở App Center và cài “Veyon "
+                     "4.11 (bản mới)”: tên phòng, mã phòng và các máy đã ghép nối vẫn giữ nguyên. Dạy thử vài buổi thấy ổn thì "
+                     "{again}.",
         "dkms": "Có driver được cài riêng cho máy này mà CaramOS 2 chưa biết lấy bản mới ở đâu: {names}. Nâng lúc này thì "
                 "thiết bị dùng driver đó (như Wi-Fi hay card màn hình) có thể ngừng chạy. Bạn gỡ driver này, hoặc tìm bản "
                 "hỗ trợ Linux 7.0, rồi {again}.",
@@ -206,6 +213,14 @@ PROBLEMS = {
                      "1.7; it gets updates until April 2029.",
         "veyon-lab": "This computer belongs to a lab with Veyon. The computers of the teacher and the students have to go "
                      "to CaramOS 2 together, so please do not upgrade a single one.",
+        "epoptes-lab": "This lab uses Epoptes, which CaramOS 2 no longer has: after the upgrade the teacher would not see the "
+                       "students' computers any more. Change the whole lab to Veyon first, still on CaramOS 1.7. On the "
+                       "teacher's computer open Computer Lab, choose “Stop being the teacher's computer”, then set it up again "
+                       "with Veyon. On each student's computer open Computer Lab and choose “Pair again”. After that the whole "
+                       "lab goes to CaramOS 2 together.",
+        "veyon-old": "This computer keeps Veyon 4.7, the older version, which cannot be installed on CaramOS 2. Open App Center "
+                     "and install “Veyon 4.11 (new)”: the room, its code and the paired computers stay as they are. Use it for "
+                     "a few lessons, and if it goes well, {again}.",
         "dkms": "These drivers were added to this computer separately, and CaramOS 2 has no new version of them: {names}. "
                 "What needs them, such as Wi-Fi or the graphics card, could stop working. Remove them, or get versions that "
                 "support Linux 7.0, then {again}.",

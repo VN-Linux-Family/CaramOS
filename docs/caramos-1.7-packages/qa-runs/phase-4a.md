@@ -424,8 +424,5 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-02 | qa-b1-c (Cinnamon 1.x, 1.5.4 → N) | 1.7.0~test14-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): tự cập nhật tắt, một số mới chờ (bản giả 1.7.1 trên máy đã 1.7.0): Trung tâm cập nhật mở, kiểm, báo "CaramOS 1.7.1, bạn đang dùng 1.7.0" với nút "Cập nhật" (ảnh `qa-b1-c-now-uc-new3`); trả số về 1.7.0, không cài gì. Lúc thường: "CaramOS đã được cập nhật, 1.7.0" (ảnh `qa-b1-c-ota03-uc`) |
 | REG-09 | qa-b1-c (Cinnamon 1.x, 1.5.4 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): cài LibreOffice như khi chọn bộ văn phòng: bấm đúp thu.docx mở bằng Writer (ảnh `qa-b1-c-num-office-docx`); xlsx gắn với Calc (`xdg-mime`), ảnh mở xlsx bị hộp khôi phục của lần đóng trước che; [chỗ còn lại](runs/10b-1/README.md#lỗi-nhỏ-và-chỗ-chưa-xem-để-sau-170-anh-đồng-ý-2412) |
 | REG-06 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
-| LAB-01 | máy cài từ ISO, Cinnamon | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
-| LAB-01 | máy cài từ ISO, Xfce | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
-| PERF-02 | máy cài từ ISO, Xfce | 13 | đạt một phần: so với một máy 1.6.0 khác, chưa đo cùng một máy trước và sau khi lên 1.7.0 | [chi tiết](runs/4a-10b2-iso.md#perf) |
 
 Không áp dụng cho loại máy đó: REG-16 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-17 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-03 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N); REG-07 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N).

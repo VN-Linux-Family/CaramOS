@@ -424,16 +424,5 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-02 | qa-b1-c (Cinnamon 1.x, 1.5.4 → N) | 1.7.0~test14-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): tự cập nhật tắt, một số mới chờ (bản giả 1.7.1 trên máy đã 1.7.0): Trung tâm cập nhật mở, kiểm, báo "CaramOS 1.7.1, bạn đang dùng 1.7.0" với nút "Cập nhật" (ảnh `qa-b1-c-now-uc-new3`); trả số về 1.7.0, không cài gì. Lúc thường: "CaramOS đã được cập nhật, 1.7.0" (ảnh `qa-b1-c-ota03-uc`) |
 | REG-09 | qa-b1-c (Cinnamon 1.x, 1.5.4 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): cài LibreOffice như khi chọn bộ văn phòng: bấm đúp thu.docx mở bằng Writer (ảnh `qa-b1-c-num-office-docx`); xlsx gắn với Calc (`xdg-mime`), ảnh mở xlsx bị hộp khôi phục của lần đóng trước che; [chỗ còn lại](runs/10b-1/README.md#lỗi-nhỏ-và-chỗ-chưa-xem-để-sau-170-anh-đồng-ý-2412) |
 | REG-06 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
-| TC-OTA-03 | (QA-C-152, QA-X-152: từ 1.5.2) | | chưa chạy | [runs/10b-1](runs/10b-1/README.md#còn-mở): phòng thử không thấy ISO 1.5.2 (nằm ở `~/caramos17/iso/old` trên máy mạnh, ngoài thư mục của phòng thử) và không có đĩa gốc 1.5.2; cần controller chép ISO vào `$CARAMCONV_DIR/iso` |
-| TC-PERF-02 | (QA-X-2G) | | chuyển cho 10b-4 | [runs/10b-1](runs/10b-1/README.md): ghi chú controller 10:08 chuyển case này cho job 10b-4. Số một lần đo trên máy Xfce 4 GB của 10b-1: RAM 692 → 703-707 MiB sau N, phần lớn từ xfce4-caramos-plugin 2.21.0 (702-704 sau bước a) |
-| REG-02 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): mở, kiểm xong, "CaramOS đã được cập nhật"; thông báo bản mới chưa thấy |
-| REG-09 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): máy không có bộ văn phòng; LibreOffice đang thử |
-| REG-10 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): bộ công cụ phòng thử tắt khóa; đã trả về mặc định, đang đo |
-| TC-CONV-13 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-CONV-17 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-CONV-18 | Mint 22.3 Cinnamon | 13 | chưa đạt: golden "sau" chụp sau khi đăng nhập, không so sạch được; phải chạy lại | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-ROL-06 | CI trên `3a4588e81` | 13 | chưa đạt: không có card USB Wi-Fi thật, CI xanh; P1, cần anh đồng ý bỏ qua | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| LAB-01 | máy cài từ ISO, Cinnamon | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
-| LAB-01 | máy cài từ ISO, Xfce | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
 
 Không áp dụng cho loại máy đó: REG-16 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-17 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-03 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N); REG-07 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N).

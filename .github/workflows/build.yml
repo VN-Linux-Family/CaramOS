@@ -6,7 +6,7 @@ name: Build CaramOS ISO
 # Run workflow, on the pull request's branch.
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, caramos-1.6]
     tags:
       - 'v*'
     # A commit that only changes documentation builds no ISO (tags always build: GitHub does not apply path

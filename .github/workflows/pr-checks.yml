@@ -7,9 +7,9 @@ name: PR checks
 # a release tag, the latest ISO builds of main must be green (AGENTS.md, CI/CD).
 on:
   pull_request:
-    branches: [main]
+    branches: [main, caramos-1.6]
   push:
-    branches: [main]
+    branches: [main, caramos-1.6]
     paths-ignore:
       - '**.md'
   workflow_dispatch:

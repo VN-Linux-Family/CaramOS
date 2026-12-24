@@ -225,3 +225,4 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-ISO-02 | ISO Cinnamon và Xfce của N, qemu BIOS, UEFI; UEFI có Secure Boot ở máy cài của TC-ISO-03 | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-iso-02-khởi-động-iso-của-n) |
 | TC-ISO-03 | ISO Cinnamon của N, máy UEFI không card mạng, cài tự động | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-iso-03-tc-id-06-cài-không-mạng-máy-uefi) |
 | TC-ID-06 | máy UEFI cài từ ISO Cinnamon của N; phần CI trên `3a4588e81` | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-iso-03-tc-id-06-cài-không-mạng-máy-uefi), [CI](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905) |
+| TC-CONV-03 | Mint 22.0 Cinnamon, 22.1 Xfce, 22.2 Cinnamon, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#tc-conv-03-mint-220-221-và-222), [lệnh](runs/4a-10b3-conv03-checks.txt) |

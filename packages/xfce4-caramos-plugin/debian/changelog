@@ -1,5 +1,33 @@
-xfce4-caramos-plugin (2.23.0) UNRELEASED; urgency=medium
+xfce4-caramos-plugin (2.23.1) UNRELEASED; urgency=medium
 
+  * Control Center: a sound key pressed in the very moment when the
+    Control Center takes the place of an older one shows its bar too.
+  * One source for CaramOS 1.x and for CaramOS 2.x on Linux
+    Mint 27 (Xfce 4.20). On CaramOS 1.x this changes nothing.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 23:20:00 +0700
+
+xfce4-caramos-plugin (2.23.0) noble; urgency=medium
+
+  * Launcher: an app whose icon lies in /usr/share/pixmaps has its own icon,
+    not the generic one. Programs from outside Ubuntu often put it there.
+  * Launcher: the files found by a search are drawn again at most every
+    200 ms, and still never between the press and the release of the mouse
+    button. Drawn more often, a tile could change just before a press and
+    the click on a found file was lost.
+  * Launcher: an app's name typed without its spaces finds it ("maytinh"
+    finds "Máy tính", "giaodien" finds "Giao diện").
+  * Launcher: the small menu of a right click is used with the keys: Up and
+    Down choose an entry, Enter runs it, any other key closes it. Before,
+    the keys moved the choice among the apps behind it. The same in the
+    small menus of Windows 11 Start and Launchpad. Shift or Ctrl alone, as
+    in the Ctrl+Shift that switches the input method, leaves it open.
+  * Launcher: "Add to the desktop" closes the menu, so the new icon can be
+    seen, and an icon that could not be put on the desktop is told in a
+    notification instead of nothing.
+  * Launcher: the first click in a menu opened with the Windows key starts
+    the app also when the mouse has not moved. The button had seen no
+    pointer come in and took the release for one outside it.
   * Windows 11 Start and Launchpad: a right click on an app (or the Menu
     key) offers "Add to the desktop" and "Uninstall", as the CaramOS menu
     does since 2.22.0 and the old menu did. The menu stays open after the
@@ -14,10 +42,6 @@ xfce4-caramos-plugin (2.23.0) UNRELEASED; urgency=medium
     stays on the card after they close.
   * Windows 11 Start: its shadow is as wide as on Cinnamon and fades out;
     it ended in a faint straight edge. GTK 3 blurs twice as wide as CSS.
-  * Control Center: a sound key pressed in the very moment when the
-    Control Center takes the place of an older one shows its bar too.
-  * One source for CaramOS 1.x and for CaramOS 2.x on Linux
-    Mint 27 (Xfce 4.20). On CaramOS 1.x this changes nothing.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 16:30:00 +0700
 

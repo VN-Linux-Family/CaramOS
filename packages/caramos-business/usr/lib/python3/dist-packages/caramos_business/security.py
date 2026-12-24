@@ -2,7 +2,8 @@
 totals, an extract of the audit log for a period, and the paragraph for the internal labour rules that tells
 employees which technical measures the company uses (Personal Data Protection Law 91/2025/QH15, article 25(3)(a)).
 
-The report and its paragraph are Vietnamese documents, like the stocktaking record: their words are not translated.
+The report and its paragraph are Vietnamese documents, like the stocktaking record: their words are not translated. What
+the window says about them is.
 Apart from GTK so that it can be tested."""
 
 from __future__ import annotations
@@ -11,8 +12,17 @@ import datetime
 from typing import Any
 
 from . import admin, health, protocol, text
+from .i18n import _
 
 DISCLAIMER = "Báo cáo hiện trạng kỹ thuật; không phải chứng nhận đạt cấp độ an toàn thông tin nào."
+
+
+def not_a_certificate() -> str:
+    """DISCLAIMER in the language of the window."""
+
+    return _("This report shows the technical state of the machines. It does not certify any level of information "
+             "security.")
+
 
 COLUMNS = (
     ("name", "Máy", 18),

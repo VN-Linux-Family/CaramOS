@@ -87,8 +87,9 @@ def states() -> dict[str, dict[str, bytes | None]]:
     schema = apply_patch(OVERLAY_SCHEMA, CONTENTS[SCHEMA])
     if schema is None or sha256(schema) != OVERLAY_SCHEMA_SHA256:
         raise AssertionError(f"{OVERLAY_SCHEMA} does not give the overlay's file")
-    iso: dict[str, bytes | None] = {path: patched(path) for path in (WINDOWS, BACKGROUNDS, CALENDAR_APPLET, PASSWORD)}
-    iso |= {TRAY: form["a0b92d13"], CALENDAR: calendar, SCHEMA: schema, MINT_XML: None}
+    iso: dict[str, bytes | None] = {path: patched(path) for path in (BACKGROUNDS, PASSWORD)}
+    iso |= {WINDOWS: form["413b18bf"], TRAY: form["a0b92d13"], CALENDAR: calendar, CALENDAR_APPLET: form["b5942de4"]}
+    iso |= {SCHEMA: schema, MINT_XML: None}
     ota = iso | {path: patched(path) for path in (PANEL, NEMO)}
     lines = calendar.splitlines(True)
     lines[2] = lines[2].rstrip(b"\n") + b" // by hand\n"

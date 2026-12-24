@@ -13,7 +13,7 @@ The end of an automatic update, for the user of this session
     - after a failure, a notification whose button opens the Update Center's failure page, with Ask for help; and at the
       next login that page itself, while the user has not opened it and the update still waits.
     What the user saw is kept in seen_file() (~/.local/state/caramos/auto-update.json). Results older than MAX_AGE_DAYS
-    are not shown.
+    are not shown, nor is an update from before the account was made (before_this_account()).
 
 Why an update waited
     The last automatic try is in state.json: waiting_reason() tells the update page why this update did not install by
@@ -256,6 +256,28 @@ def relevant(result: dict[str, Any] | None, state: dict[str, Any], now: datetime
     return result.get("outcome") == auto_update.DONE
 
 
+def home_made() -> float | None:
+    """When this account's home folder was made (seconds since 1970); None when the file system does not say."""
+
+    try:
+        done = subprocess.run(["stat", "--format=%W", os.path.expanduser("~")], stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=10, check=False)
+        return float(done.stdout) or None
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def before_this_account(result: dict[str, Any]) -> bool:
+    """The update ended before this account was made: its owner never knew the older version, so "CaramOS updated to …"
+    at the first login would only puzzle them."""
+
+    made = home_made()
+    try:
+        return made is not None and datetime.fromisoformat(str(result.get("finished_at"))).timestamp() < made
+    except ValueError:
+        return False
+
+
 def pending(result: dict[str, Any] | None, state: dict[str, Any], seen: dict[str, str], *, at_login: bool,
             now: datetime | None = None) -> str | None:
     """What this user is shown now: DONE_NOTIFICATION, FAILED_NOTIFICATION, FAILED_PAGE (at login only) or None."""
@@ -410,6 +432,8 @@ def notify_result(*, at_login: bool = False) -> int:
     result = auto_update.read_result()
     decision = pending(result, read_state(), load_seen(), at_login=at_login)
     if decision not in (DONE_NOTIFICATION, FAILED_NOTIFICATION) or not mark(result, "notified"):
+        return 0
+    if decision == DONE_NOTIFICATION and before_this_account(result):
         return 0
     title, body, button = notification_texts(result)
     show_notification(title, body, button, open_update_center)

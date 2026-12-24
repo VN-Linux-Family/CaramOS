@@ -34,6 +34,7 @@ G_BEGIN_DECLS
 #define LN_FILES_SHOW 6          /* shown */
 #define LN_FILES_BATCH 64        /* names read at a time */
 #define LN_FILES_HOLD 50         /* ms between two looks at a mouse button that is down */
+#define LN_FILES_GAP 200         /* ms at least between two reports: the tiles are drawn again at each */
 
 /* A file found (or a recent file): what the menus draw and open. Reference counted. */
 typedef struct

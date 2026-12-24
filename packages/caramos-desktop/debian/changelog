@@ -1,3 +1,18 @@
+caramos-desktop (1.7.0.1-0caramos1) noble; urgency=medium
+
+  * Typing: twenty seconds after a login caramos-settings-common looks once
+    more whether Fcitx runs, and starts it when it does not.
+  * LibreOffice takes its light or dark icons as Cinnamon's mode wants.
+  * Cinnamon: the calendar can go off the bar without a crash; the taskbar's
+    icons are whole at 200 %; a computer that asks for caramos-desktop-xfce is
+    told what to do.
+  * What the way back to Mint's look gives back has the usual rights.
+  * The installer's own steps write to its log only; its slide about typing
+    names Ctrl+Shift.
+  * The first login of a new account does less and does not wait for the disk.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 09:00:00 +0700
+
 caramos-desktop (1.7.0-0caramos1) noble; urgency=medium
 
   * First version: the look, the settings and the defaults of CaramOS as

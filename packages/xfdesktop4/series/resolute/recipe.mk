@@ -8,6 +8,6 @@ UBUNTU_FILES := \
 	d166006d807f7d1db54cb6150710601b4c3feb6351823488a8c9b2c499e10d6b:xfdesktop4_4.20.1-1ubuntu3+mint27.dsc \
 	8a5cdb4f3f4546493d690f525c1c301ef8ac717701871e5007d9036b55198bcd:xfdesktop4_4.20.1-1ubuntu3+mint27.tar.xz
 PATCHES := series/resolute/patches/caramos-new-folder-submenu.patch series/resolute/patches/caramos-wallpaper.patch \
-	series/resolute/patches/caramos-trash-vietnamese.patch \
+	series/resolute/patches/caramos-vietnamese.patch \
 	series/resolute/patches/caramos-compile-vietnamese.patch
 CHANGELOG_ENTRY := series/resolute/changelog-entry.txt

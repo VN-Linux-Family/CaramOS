@@ -131,6 +131,9 @@ msgstr "Bỏ ghim"
 msgid "Pin to the top"
 msgstr "Ghim lên đầu menu"
 
+msgid "The icon could not be put on the desktop"
+msgstr "Chưa đưa được biểu tượng ra màn hình nền"
+
 msgid "Add to the desktop"
 msgstr "Đưa ra màn hình nền"
 

@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import threading
+from pathlib import Path
 from typing import Any
 
 from .apt import (
@@ -33,6 +34,7 @@ from .apt import (
 )
 from caramos_ota_update import zalo_update
 from caramos_ota_update.desktop import applies
+from caramos_ota_update.registry import version_lt
 
 from . import auto_update, stats, system_update
 from .app_center import update_installed_app_center
@@ -46,6 +48,7 @@ from .manifest import resolve_update_plan, validate_package_name
 from .models import Manifest, ReleaseInfo, UpdatePackage
 from .privilege import acquire_lock, current_lock_fd, require_root
 from .release import detect_caramos
+from .release_metadata import PRODUCT_VERSION
 from . import repo
 from .repo import verify_repo
 from .stopping import finishing_before_stopping
@@ -58,6 +61,9 @@ from .state import (
     update_transaction_status,
 )
 
+# Where Linux says which service a process belongs to, and the one of CaramOS Business's agent.
+OWN_CGROUP = Path("/proc/self/cgroup")
+AGENT_SERVICE = "caramos-business-agent.service"
 # Set by this engine for the engine it restarts into after its self-update (self_update_ota_if_needed): the version it
 # was. An engine before 1.7 does not set it, and neither its automatic update nor its Update Center knows exit code 11.
 PARENT_ENV = "CARAMOS_OTA_PARENT"
@@ -312,6 +318,8 @@ def install_ota(decided: str, *, second_look: bool, together: dict[str, str] | N
                      f"these packages are broken: {broken}")
             print(f"Warning: caramos-ota was updated, but these packages are not fully installed: {broken}")
             return ""
+    if candidate not in ("", "(none)"):
+        gate("remember_failed", gate("release_of", candidate, default=candidate), default=None)    # the daily count
     log_error("OTA self-update failed")
     print("Error: Failed to update caramos-ota before checking/running migrations.")
     print(f"Log: {current_log_file()}")
@@ -383,16 +391,107 @@ def self_update_ota_if_needed(*, skip_self_update: bool, reexec_args: list[str],
     os.execv("/usr/bin/caramos-ota", reexec_args)
 
 
+def in_terminal() -> bool:
+    try:
+        return sys.stdin.isatty()
+    except (AttributeError, ValueError):   # no stdin, or a closed one
+        return False
+
+
+def from_the_agent() -> bool:
+    """Whether this process runs in the service of caramos-business's agent."""
+
+    try:
+        return f"/{AGENT_SERVICE}" in OWN_CGROUP.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
 def started_by_hand(args: argparse.Namespace) -> bool:
     """Whether somebody started this check or update, and not the timer or the automatic update. The Update Center
-    checks through pkexec, a terminal has sudo; the restart after a self-update keeps the environment."""
+    checks through pkexec, a terminal has sudo; the restart after a self-update keeps the environment. A root shell has
+    its terminal, and the agent of CaramOS Business, which updates when the company's administrator says so, its
+    service."""
 
     if selected_action(args) == "check":
-        return bool(os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID"))
+        return bool(os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID") or in_terminal() or from_the_agent())
     return not args.unattended
 
 
-def update_own_apps(*, repair: bool = False, by_hand: bool = False) -> None:
+ON_PACKAGES_THREAD = "caramos-ota-on-packages"
+
+
+def on_packages() -> bool:
+    """Whether this computer runs on the CaramOS packages (seed.runs_on_packages): not one of 1.x, nor one whose
+    handover has begun and not ended. False when that cannot be told: its module is missing, raises, ends the program or
+    does not answer within GATE_SECONDS (as gate(): a module that hangs must not keep later checks from starting).
+    Never raises."""
+
+    said: list[Any] = []
+
+    def ask() -> None:
+        try:
+            from caramos_ota_update.seed import runs_on_packages   # not above: the engine starts without it
+
+            said.append(bool(runs_on_packages()))
+        except BaseException as error:   # noqa: BLE001 - SystemExit too
+            said.append(error)
+
+    if any(thread.name == ON_PACKAGES_THREAD for thread in threading.enumerate()):
+        log_warn("Cannot tell whether this computer runs on packages: an earlier question has no answer yet")
+        return False
+    try:
+        thread = threading.Thread(target=ask, name=ON_PACKAGES_THREAD, daemon=True)
+        thread.start()
+        thread.join(GATE_SECONDS)
+    except RuntimeError as error:   # no thread can be started
+        said.append(error)
+    if said and isinstance(said[0], bool):
+        return said[0]
+    # Then everything goes as up to 1.7.0.
+    why = f"{type(said[0]).__name__}: {said[0]}" if said else "no answer in time"
+    log_warn(f"Cannot tell whether this computer runs on packages: {why}")
+    return False
+
+
+def desktop_waits(args: argparse.Namespace, version: str) -> bool:
+    """Whether the packages of caramos-desktop wait until somebody clicks Update: automatic updates are off, and this
+    run is the timer's check or that of an Update Center, which looks for a version and then offers it. An
+    administrator's own `caramos-ota --check` in a terminal and that of CaramOS Business's agent install as before.
+
+    Only while the computer's version (`version`, /etc/caramos-release, which caramos-branding writes) is older than
+    this caramos-ota's: that is when the Update Center has something to offer. A rebuild of the same version, or what an
+    Update left out, would wait unseen for good. And only on a computer that runs on packages: a handover that has begun
+    ends by itself."""
+
+    if auto_update.is_enabled():
+        return False
+    from_window = selected_action(args) == "check" and bool(os.environ.get("PKEXEC_UID")) and not in_terminal()
+    if started_by_hand(args) and not from_window:
+        return False
+    return on_packages() and version_lt(version, PRODUCT_VERSION)
+
+
+def release_now(before: ReleaseInfo) -> ReleaseInfo:
+    """The release after the packages went in: caramos-branding writes the new number. With the one from the start of
+    this run, the update that just went in would be offered again. Only on a computer that runs on packages."""
+
+    from . import notices
+
+    changed = notices.release_version(notices.RELEASE_FILE) not in ("", before.version) and on_packages()
+    return detect_caramos() if changed else before
+
+
+def pending_code(*, unattended: bool, old_parent: bool, knows_pending: bool) -> int:
+    """The exit code of an update of which a part waits, for this caller (run_migration_update's rules)."""
+
+    if old_parent:
+        return EXIT_LOCK if unattended else EXIT_OK
+    return EXIT_PENDING if unattended or knows_pending else EXIT_OK
+
+
+def update_own_apps(*, repair: bool = False, by_hand: bool = False, desktop_waits: bool = False,
+                    update: bool = False, waits_code: int = EXIT_PENDING) -> str:
     """Every installed package whose newer version comes from the CaramOS PPA updates with CaramOS (own_apps.py); so do
     CaramOS Looks' sets installed for every account (look_sets.py).
 
@@ -400,13 +499,32 @@ def update_own_apps(*, repair: bool = False, by_hand: bool = False) -> None:
     installed: the one before 1.5.4 re-execs into it with --skip-self-update and has no such step, so the first check
     that brings 1.5.4 would otherwise leave the apps for the next day's check. repair: the repair at the start found
     CaramOS packages broken, or could not look; it runs again first, where this caramos-ota's list counts. by_hand:
-    started_by_hand()."""
+    started_by_hand(). desktop_waits: desktop_waits(); never while the set needs its repair, which a newer version may
+    be (a set cut between two of its packages leaves all of them `ii`). update: this run is the update, not a check; when the desktop
+    packages could not be installed it ends as failed, or the version would rise without them."""
 
     if repair:
         repair_unfinished(downloaded_only=False)
     with finishing_before_stopping("updating the CaramOS packages"):
-        update_installed_own_apps(by_hand=by_hand)
-    update_look_sets()
+        left_out: list[str] = []
+        waiting: list[str] = []
+        turn: list[str] = []
+        update_installed_own_apps(by_hand=by_hand, desktop_waits=desktop_waits and not repair,
+                                  left_out=left_out, waiting=waiting, turn=turn)
+    update_look_sets(by_hand=by_hand)
+    if update and waiting and on_packages():
+        # The runner would write the new version without them (no migration left): the update has not happened.
+        log_info(f"The update waits: {', '.join(waiting)} were not installed this time; the next check tries again")
+        print("Part of this update waits.")
+        raise SystemExit(waits_code)
+    if update and left_out and on_packages():
+        if auto_update.apt_busy():
+            apt_busy_exit()
+        log_error(f"The update failed: {', '.join(left_out)} could not be installed")
+        print(f"Error: could not install {', '.join(left_out)}.")
+        print(f"Log: {current_log_file()}")
+        raise SystemExit(EXIT_APT)
+    return turn[0] if turn else ""
 
 
 def finish_outside_packages() -> None:
@@ -874,14 +992,21 @@ def main(argv: list[str] | None = None) -> int:
             repair=broken,
         )
         finish_outside_packages()
-        update_own_apps(repair=broken, by_hand=started_by_hand(args))
+        started_at, restart_before = now_iso(), auto_update.reboot_marker()
+        turn = update_own_apps(repair=broken, by_hand=started_by_hand(args),
+                               desktop_waits=desktop_waits(args, release_info.version))
         zalo_update.resume_in_background()
         state["last_check"] = now_iso()
         save_state(state)
+        before, release_info = release_info, release_now(release_info)
         _, updates = detect_updates(release_info, state)
+        if (version_lt(before.version, release_info.version) and not updates
+                and not args.dry_run and auto_update.is_enabled()):
+            # When something is left, the automatic update after this check installs it and tells of all.
+            auto_update.tell_after_check(before, started_at, restart_before)
         if updates and not args.dry_run:
             # After last_check: a check that leaves the record of a wait for its turn as it was has ended the wait.
-            auto_update.record_turn()
+            auto_update.record_turn(turn)
         print()
         if updates:
             print(f"{len(updates)} update(s) available. Run 'sudo {TOOL_NAME}' to install.")
@@ -912,10 +1037,15 @@ def main(argv: list[str] | None = None) -> int:
                 repair=broken,
             )
             finish_outside_packages()
-            update_own_apps(repair=broken, by_hand=started_by_hand(args))
+            update_own_apps(repair=broken, by_hand=started_by_hand(args), update=True,
+                            desktop_waits=desktop_waits(args, release_info.version),
+                            waits_code=pending_code(unattended=args.unattended, knows_pending=args.knows_pending,
+                                                    old_parent=args.skip_self_update
+                                                    and not os.environ.get(PARENT_ENV)))
             zalo_update.resume_in_background()
             state["last_check"] = now_iso()
             save_state(state)
+            before, release_info = release_info, release_now(release_info)
         manifest, updates = detect_updates(
             release_info,
             state,
@@ -931,6 +1061,9 @@ def main(argv: list[str] | None = None) -> int:
             do_upgrade(manifest, updates, args.yes, unattended=args.unattended,
                        old_parent=args.skip_self_update and not os.environ.get(PARENT_ENV),
                        knows_pending=args.knows_pending)
+        elif version_lt(before.version, release_info.version):
+            print("Update complete.")   # the packages were all of it
+            print(f"CaramOS is now on version {release_info.version}.")
         else:
             print("No CaramOS OTA updates are available.")
 

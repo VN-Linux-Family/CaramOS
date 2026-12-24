@@ -71,7 +71,7 @@ There are three things to look at, in this order.
 **The update source was removed.** Open **Software Sources** and click **PPAs**, as in section 1. If `vietnamlinuxfamily/caram-os` is listed, go on to the next point. If it is missing, close the window, copy the whole command below, paste it into a terminal (section 9 shows how) and press Enter:
 
 ```
-printf 'Types: deb\nURIs: https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu\nSuites: noble\nComponents: main\nSigned-By: /usr/share/keyrings/caramos-archive-keyring.gpg\n' | sudo tee /etc/apt/sources.list.d/caramos-ppa.sources
+printf 'Types: deb\nURIs: https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu\nSuites: noble\nComponents: main\nSigned-By: /usr/share/keyrings/caramos-archive-keyring.gpg\nEnabled: yes\n' | sudo tee /etc/apt/sources.list.d/caramos-ppa.sources
 ```
 
 The terminal prints five lines, starting with `Types: deb`, and the source is back. Open the Update Center again and click **Update**.

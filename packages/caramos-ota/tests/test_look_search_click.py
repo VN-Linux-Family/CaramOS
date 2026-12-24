@@ -32,6 +32,7 @@ class Widget {
     add_style_pseudo_class(c) { this.live(); this.marks.add(c); }
     remove_style_pseudo_class(c) { this.live(); this.marks.delete(c); }
     get_vscroll_bar() { return null; }
+    set_clip_to_allocation(on) { this.clipped = on; }
     get_preferred_width() { return [0, 0]; }
     connect() {} ease() {} set_position() {} set_width() {} set_policy() {} ensure_style() {} hide() {} show() {}
     get clutter_text() { return {set_line_alignment: () => {}}; }

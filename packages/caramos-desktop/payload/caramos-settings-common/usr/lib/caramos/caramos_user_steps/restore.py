@@ -165,7 +165,8 @@ def restore(session: Session, saved: Path, *, ident: str, again: bool = False, r
     _load(session, text, set(values), mints, root, check_time)
     _bring_channels(session, saved / "xfconf", check_time)
     for name, place in (("spices", convert.SPICES), ("panel", convert.PANEL)):
-        swap(saved / name, session.config_home / place, lambda old, new: convert._copy(old, new, check_time))
+        swap(saved / name, session.config_home / place,
+             lambda old, new: convert._copy(old, new, check_time, private=False))
     input_method.give_back(session, saved, _typed_with(saved))
     input_method.write(session.home / convert.MINT_LOOK, MINT_LOOK_TEXT)
 
@@ -226,7 +227,7 @@ def _bring_channels(session: Session, source: Path, check_time: Callable[[], Non
     _stop_xfconfd(session)
     for name in sorted(old | new):
         check_time()
-        swap(source / name, folder / name, lambda file, place: convert._copy(file, place, check_time))
+        swap(source / name, folder / name, lambda file, place: convert._copy(file, place, check_time, private=False))
 
 
 def _stop_xfconfd(session: Session) -> None:

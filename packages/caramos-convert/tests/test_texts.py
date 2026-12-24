@@ -63,7 +63,8 @@ EXACT = {
     ("word", "progress-close"): "Bạn đóng cửa sổ này cũng được, máy vẫn làm tiếp. Xong thì cửa sổ mở lại.",
     ("word", "working"): "Máy đang chuyển sang CaramOS. Xong thì màn hình sẽ báo.",
     ("word", "open-elsewhere"): "Chương trình này đang mở ở chỗ khác rồi. Bạn làm tiếp ở đó nhé.",
-    ("word", "terminal-go-on"): "Mất kết nối cũng không sao, máy vẫn làm tiếp. Xem tới đâu: {command}",
+    ("word", "terminal-go-on"): "Mất kết nối cũng không sao, máy vẫn làm tiếp. Xem tới đâu: {command}\n"
+        "Khi nào máy không còn lệnh này nữa là đã chuyển xong, bạn khởi động lại máy nhé.",
     ("word", "later-note"): "Chọn “Để sau” thì máy không đổi gì. Muốn bỏ hẳn gói này: {command}",
     ("problem", "mint-target"): "Mint đã có bản mới hơn 22.3, CaramOS 1.7 chưa chuyển được máy lên bản đó.",
     ("problem", "mint-mirror"): "Kho phần mềm mà máy đang dùng chưa có Linux Mint 22.3. Bạn mở Nguồn phần mềm, chọn kho "

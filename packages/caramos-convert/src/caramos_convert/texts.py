@@ -154,7 +154,8 @@ WORDS: dict[str, dict[str, str]] = {
         "again-terminal": "chạy lại sudo caramos-convert",
         "again-open": "mở lại Chuyển sang CaramOS trong menu",
         "goes-on": "Lần chuyển trước còn dở, giờ máy làm nốt.",
-        "terminal-go-on": "Mất kết nối cũng không sao, máy vẫn làm tiếp. Xem tới đâu: {command}",
+        "terminal-go-on": "Mất kết nối cũng không sao, máy vẫn làm tiếp. Xem tới đâu: {command}\n"
+                          "Khi nào máy không còn lệnh này nữa là đã chuyển xong, bạn khởi động lại máy nhé.",
         "ask-snapshot": "Tạo bản sao lưu bằng Timeshift trước khi đổi? [C/k] ",
         "ask-start": "Bắt đầu chuyển máy sang CaramOS? [c/K] ",
         "ask-continue": "Làm tiếp không cần bản sao lưu? [c/K] ",
@@ -264,7 +265,8 @@ WORDS: dict[str, dict[str, str]] = {
         "again-terminal": "run sudo caramos-convert again",
         "again-open": "open Convert to CaramOS from the menu again",
         "goes-on": "An earlier conversion was not finished. It goes on now.",
-        "terminal-go-on": "If the connection drops, the conversion goes on. To see how far it is: {command}",
+        "terminal-go-on": "If the connection drops, the conversion goes on. To see how far it is: {command}\n"
+                          "Once that command is gone, the computer has been converted: restart it.",
         "ask-snapshot": "Make a Timeshift backup before the change? [Y/n] ",
         "ask-start": "Convert this computer to CaramOS now? [y/N] ",
         "ask-continue": "Go on without a backup? [y/N] ",

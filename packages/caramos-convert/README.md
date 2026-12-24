@@ -219,8 +219,8 @@ Những điều dễ sai khi sửa phần này:
 - `window.py` là cửa sổ, chạy bằng tài khoản của người đang ngồi trước máy. Nó nhận tin và gửi câu trả lời qua một ống,
   mỗi dòng một JSON. Mọi thứ nó cần được nạp trước dòng `ready`, vì lúc chuyển xong thì gói đã bị gỡ mà trang cuối vẫn
   phải hiện ra.
-- `person.py` tìm người đang ngồi trước máy và mở cửa sổ trong một scope riêng của systemd, để cửa sổ còn lại khi dịch vụ
-  kết thúc.
+- `person.py` tìm người đang ngồi trước máy, hoặc người tự mở chương trình trong một phiên làm việc từ xa (xrdp), và mở
+  cửa sổ trong một scope riêng của systemd, để cửa sổ còn lại khi dịch vụ kết thúc.
 - `cli.py` là lệnh `caramos-convert`: hỏi trong terminal, `--check`, `--yes`, `--status`, mục trong menu (`--window`) và
   lời nhắc lúc đăng nhập (`--reminder`). Trả lời đồng ý trong terminal thì việc chuyển vẫn do dịch vụ làm, nên mất kết
   nối ssh không làm hỏng máy.

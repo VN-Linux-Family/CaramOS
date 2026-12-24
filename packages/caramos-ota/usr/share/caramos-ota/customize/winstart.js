@@ -167,7 +167,7 @@ var WinStart = class WinStart {
         this.pool = this._pool();
         this._recentFiles = null;  // read at the first search of this opening, not at each key
         if (!this._files) this._files = new homesearch.HomeSearch(() => {
-            if (this.isOpen && this.view === 'search') this._onSearch();
+            if (this.isOpen && this.view === 'search') this._drawFiles();
         });
         this.rows = [];
         this.selected = -1;
@@ -371,27 +371,58 @@ var WinStart = class WinStart {
         // Files: the recent ones that match at once, then those of the home folder (homesearch.js) when typing pauses.
         if (!this._recentFiles) this._recentFiles = recentFiles(60);
         this._files.search(q);
-        const files = homesearch.merge(homesearch.recentItems(this._recentFiles, words), this._files.found);
-        const list = this._list();
-        if (!apps.length && !more.length && !settings.length && !files.length) {
-            list.add(new St.Label({style_class: 'caramos-ws-empty', text: tr('Không tìm thấy kết quả nào.', 'No results.')}));
-            return;
-        }
-        const group = (title, items, make) => {
-            if (!items.length) return;
-            list.add(new St.Label({style_class: 'caramos-ws-group', text: title}), {x_fill: false, x_align: St.Align.START});
-            items.forEach(i => list.add(make(i), {x_fill: true}));
-        };
+        this._recentFound = homesearch.recentItems(this._recentFiles, words);
+        const list = this._resultList = this._list();
         const app = e => this._row(e.app.create_icon_texture(24), e.name, () => this._launchApp(e.app));
-        group(tr('Ứng dụng', 'Apps'), apps, app);
-        group(caramosSearch.appCenterTitle(more), more, a => this._row(a.create_icon_texture(24), a.get_name(),
-                                                                       () => this._launchApp(a)));
-        group(tr('Cài đặt', 'Settings'), settings, app);
-        group(tr('Tệp', 'Files'), files, i => this._row(i.create_icon_texture(24), i.get_name(), () => {
-            this.close();
-            i.activate();
-        }, ago(i.modified)));
-        this._select(0);
+        this._group(list, tr('Ứng dụng', 'Apps'), apps, app);
+        this._group(list, caramosSearch.appCenterTitle(more), more,
+                    a => this._row(a.create_icon_texture(24), a.get_name(), () => this._launchApp(a)));
+        this._group(list, tr('Cài đặt', 'Settings'), settings, app);
+        this._none = null;
+        if (!this.rows.length) {
+            this._none = new St.Label({style_class: 'caramos-ws-empty', text: tr('Không tìm thấy kết quả nào.', 'No results.')});
+            list.add(this._none);
+        }
+        this._fileParts = [];
+        this._drawFiles();
+    }
+
+    // A title and its rows at the end of the list; returns them.
+    _group(list, title, items, make) {
+        if (!items.length) return [];
+        const label = new St.Label({style_class: 'caramos-ws-group', text: title});
+        list.add(label, {x_fill: false, x_align: St.Align.START});
+        return [label].concat(items.map(item => {
+            const row = make(item);
+            list.add(row, {x_fill: true});
+            return row;
+        }));
+    }
+
+    // The files at the end of the list, the recent ones and those found so far. They alone are drawn again as more
+    // come: the rows above stay under the pointer, the choice and the scrolling where they were (as launcher.js).
+    _drawFiles() {
+        const files = homesearch.merge(this._recentFound, this._files.found), chosen = this.rows[this.selected];
+        const uri = chosen && chosen._uri;
+        this.rows = this.rows.filter(row => !row._uri);
+        if (uri) this.selected = -1;
+        this._fileParts.forEach(part => part.destroy());
+        this._fileParts = this._group(this._resultList, tr('Tệp', 'Files'), files, i => {
+            const row = this._row(i.create_icon_texture(24), i.get_name(), () => {
+                this.close();
+                i.activate();
+            }, ago(i.modified));
+            row._uri = i.uri;
+            return row;
+        });
+        if (this._none) this._none.visible = !files.length;
+        const again = uri ? this.rows.findIndex(row => row._uri === uri) : -1;
+        if (again >= 0) {  // the file chosen with the keys, wherever it is now
+            this.selected = again;
+            this.rows[again].add_style_pseudo_class('selected');
+        } else if (this.selected < 0 && this.rows.length) {
+            this._select(0);
+        }
     }
 
     // ----- Parts -----

@@ -145,7 +145,7 @@ var Launchpad = class Launchpad {
         this.mon = mon;
         this.page = 0;
         if (!this._files) this._files = new homesearch.HomeSearch(() => {
-            if (this.isOpen) this._onSearch();
+            if (this.isOpen && this._found) this._drawFiles();
         });
         this.selected = -1;
         // The grid holds the classic menu's groups as folders, CaramOS's first, a group of one app too;
@@ -153,6 +153,7 @@ var Launchpad = class Launchpad {
         this.allApps = this._apps();
         this.root = FLAT ? this.allApps.filter(listed) : menuGroups(listed);
         this.folder = null;
+        this._found = null;  // the apps of the search shown
         this.shown = this.root;
 
         this.actor = new St.Widget({style_class: 'caramos-lp', reactive: true, x: mon.x, y: mon.y,
@@ -264,27 +265,38 @@ var Launchpad = class Launchpad {
 
     _build() {
         this.pages.destroy_all_children();
-        this.dots.destroy_all_children();
         this.items = [];
-        const pageCount = this._pageCount();
+        this.none = null;
+        this._place(0);
+        this.page = Math.min(this.page, this._pageCount() - 1);
+        this.pages.translation_x = -this.page * this.mon.width;
+        this._updateDots();
+    }
+
+    // The items from the first-th on, on their pages, and the dots.
+    _place(first) {
+        this.items.splice(first).forEach(item => item.destroy());
+        if (this.none) this.none.destroy();
+        this.none = null;
+        const pageCount = this._pageCount(), pages = this.pages.get_children();
+        for (let p = pages.length; p < pageCount; p++) {
+            pages.push(new Clutter.Actor({x: p * this.mon.width, y: 0, width: this.mon.width, height: this.mon.height}));
+            this.pages.add_child(pages[p]);
+        }
         // An open folder's apps sit lower, under its name.
         const top = this.gridY + (this.folder ? Math.round(this.mon.height * 0.05) : 0);
-        for (let p = 0; p < pageCount; p++) {
-            const page = new Clutter.Actor({x: p * this.mon.width, y: 0, width: this.mon.width, height: this.mon.height});
-            this.pages.add_child(page);
-            const slice = this.shown.slice(p * PER_PAGE, (p + 1) * PER_PAGE);
-            slice.forEach((app, i) => {
-                const item = this._item(app, p * PER_PAGE + i);
-                item.set_position(this.gridX + (i % COLS) * this.cellW, top + Math.floor(i / COLS) * this.cellH);
-                page.add_child(item);
-                this.items.push(item);
-            });
+        for (let i = first; i < this.shown.length; i++) {
+            const item = this._item(this.shown[i], i), at = i % PER_PAGE;
+            item.set_position(this.gridX + (at % COLS) * this.cellW, top + Math.floor(at / COLS) * this.cellH);
+            pages[Math.floor(i / PER_PAGE)].add_child(item);
+            this.items.push(item);
         }
         if (this.shown.length === 0) {
-            const none = new St.Label({style_class: 'caramos-lp-empty', text: tr('Không tìm thấy ứng dụng', 'No apps found')});
-            this.pages.add_child(none);
-            none.set_position(Math.round(this.mon.width / 2 - px(120)), Math.round(this.mon.height * 0.4));
+            this.none = new St.Label({style_class: 'caramos-lp-empty', text: tr('Không tìm thấy ứng dụng', 'No apps found')});
+            this.pages.add_child(this.none);
+            this.none.set_position(Math.round(this.mon.width / 2 - px(120)), Math.round(this.mon.height * 0.4));
         }
+        this.dots.destroy_all_children();
         if (pageCount > 1) {
             for (let p = 0; p < pageCount; p++) {
                 const dot = new St.Button({style_class: 'caramos-lp-dot', reactive: true});
@@ -292,8 +304,6 @@ var Launchpad = class Launchpad {
                 this.dots.add_child(dot);
             }
         }
-        this.page = Math.min(this.page, pageCount - 1);
-        this.pages.translation_x = -this.page * this.mon.width;
         this._updateDots();
         // Dots sit under the grid, centred.
         const [, dotsW] = this.dots.get_preferred_width(-1);
@@ -449,6 +459,7 @@ var Launchpad = class Launchpad {
             this.title.visible = false;
         }
         if (!q) {
+            this._found = null;
             this.shown = this.folder ? this.folder.apps : this.root;
         } else {
             // As CaramOS's classic Start Menu finds them (caramosSearch.js), then up to three apps to get from the
@@ -460,11 +471,29 @@ var Launchpad = class Launchpad {
                 found = found.filter(e => e.score >= caramosSearch.WEAK_APP);
             // and the files of the home folder after them, once typing pauses (homesearch.js)
             this._files.search(q);
-            this.shown = found.map(e => e.app).concat(more, this._files.found);
+            this._found = found.map(e => e.app).concat(more);
+            this.shown = this._found.concat(this._files.found);
         }
         this.page = 0;
         this._build();
         this._select(q && this.shown.length ? 0 : -1);
+    }
+
+    // The files found so far after the apps. They alone are drawn again as more come: the apps stay under the pointer,
+    // the page and the choice where they were (as launcher.js).
+    _drawFiles() {
+        const chosen = this.shown[this.selected], first = this._found.length;
+        const uri = this.selected >= first && chosen ? chosen.uri : null;
+        this.shown = this._found.concat(this._files.found);
+        if (uri) this.selected = -1;
+        this._place(first);
+        const again = uri ? this.shown.findIndex(app => app.uri === uri) : -1;
+        if (again >= 0) {  // the file chosen with the keys, wherever it is now
+            this.selected = again;
+            this.items[again].add_style_pseudo_class('selected');
+        } else if (this.selected < 0 && this.shown.length) {
+            this._select(0);
+        }
     }
 
     _clearSearch() {

@@ -46,7 +46,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    make upload-test N=<n>
    ```
 
-   - Lệnh chờ tới khi máy cài được cả bộ, có khi vài giờ. Bị ngắt thì chạy lại đúng lệnh đó. Ngày 24/12/2026, sáu gói gửi xong trong hơn 2 phút, dựng xong sau 15 phút, rồi phải đợi hơn 2 giờ nữa Launchpad mới ghi lại kho. Cần bản thử sớm thì thêm `TOGETHER=1`: lệnh gửi mọi gói một lượt rồi chờ một lần, thay vì chờ sau mỗi nhóm. Chỉ PPA thử nhận tùy chọn này. Lệnh tự gửi mọi gói với `urgency=high`, vì Launchpad dựng loại này trước: ngày 23/12/2026 gói `medium` phải chờ 12 tới 19 giờ, gói `high` được dựng ngay.
+   - Lệnh chờ tới khi máy cài được cả bộ, có khi vài giờ. Bị ngắt thì chạy lại đúng lệnh đó. Ngày 24/12/2026, sáu gói gửi xong trong hơn 2 phút, dựng xong sau 15 phút, rồi phải đợi hơn 2 giờ nữa Launchpad mới ghi lại kho. Cần bản thử sớm thì thêm `TOGETHER=1`: lệnh gửi mọi gói một lượt rồi chờ một lần, thay vì chờ sau mỗi nhóm. Chỉ PPA thử nhận tùy chọn này. Lệnh tự gửi mọi gói với `urgency=high`, vì Launchpad dựng loại này trước: ngày 23/12/2026 gói `medium` phải chờ 12 tới 19 giờ. Gói `high` cũng có khi phải chờ: ngày 24/12, lượt gửi lúc 03:48 được dựng ngay, lượt gửi lúc 07:30 chờ hơn 3 giờ.
    - `N` lớn hơn mọi số thử đã dùng cho số gốc này. Với 1.7.0 là từ 4 trở lên: PPA chính còn `caramos-desktop 1.7.0~test3`.
    - Lệnh từ chối vì issue "Bản vá Cinnamon không còn áp được..." đang mở: sửa bản vá trước. Chỉ khi đã đọc issue và chắc nó không chạm tới bản này, mới chạy lại với `KNOWN_PATCH_ISSUE=<số issue>`.
 
@@ -154,7 +154,7 @@ Danh sách của 1.6.x có 15 bước, của 1.7.x có 14 bước ngày 21/12, n
 `caramos-convert` biến máy đang chạy Linux Mint 22.x thành CaramOS mà không cần cài lại. Người dùng tải một file từ trang CaramOS rồi mở lên. Gói này **không bao giờ lên PPA**: máy Mint chưa có PPA của CaramOS, nên để ở đó không ai thấy. Gói làm gì trên máy: [README của gói](../packages/caramos-convert/README.md).
 
 **Khi nào được đưa ra.** Phải đủ cả năm điều, chưa đủ thì không đưa file hay trang nào lên:
-- cổng GĐ3 đã đạt và đã ghi lại ([qa.md](caramos-1.7-packages/qa.md), mục 6);
+- cổng GĐ3 đã đạt và đã ghi lại ([qa.md](caramos-1.7-packages/qa.md), mục 6), cùng ca TC-BOOT-04 với một Windows thật bên cạnh;
 - workflow "caramos-convert, every cut" xanh ở đúng commit của tag: cắt điện ở mọi điểm của lần chuyển máy. Workflow này chỉ tự chạy khi có thay đổi đụng tới gói, nên trước khi phát hành phải tự xem;
 - CaramOS 1.7.0 đã Published trên PPA chính, vì máy Mint tải các gói từ đó;
 - chính file sắp phát đã chuyển xong một máy Mint 22.3 Cinnamon, với PPA chính chứ không phải PPA thử;

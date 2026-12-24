@@ -29,7 +29,7 @@ Ngày 23/12/2026, giờ Việt Nam. Người đọc chưa từng phát hành the
 
 Ngày 23 và 24/12/2026, giờ Việt Nam. Mọi gói đi lên `ppa:vietnamlinuxfamily/caram-os-test`; PPA chính chỉ được hỏi với `--check-only`. Hai máy thử là `caram2a` (Cinnamon) và `caramxfce2a` (Xfce), cài từ ISO 1.5.4, đã cập nhật tới 1.5.4.12.
 
-**Kết luận tới lúc này:** lệnh `make upload-test` chạy được với Launchpad thật. Máy 1.6.0.1 nhận được bản thử qua lần kiểm hằng ngày, và các gói desktop cài được từ PPA thử. Còn mở: dừng khẩn trên máy (ROL-08) và lên từ N=13 tới N=14, xem bảng cuối phần này.
+**Kết luận tới lúc này:** lệnh `make upload-test` chạy được với Launchpad thật. Máy 1.6.0.1 nhận được bản thử qua lần kiểm hằng ngày, và các gói desktop cài được từ PPA thử. Còn mở: gửi theo đúng thứ tự (REL-04), nửa bản phát hành trên máy và dừng khẩn (ROL-08). Làm với N=15, riêng phần cuối của dừng khẩn cần cả N=16; xem bảng cuối phần này.
 
 ### Các lượt gửi
 
@@ -37,7 +37,7 @@ Ngày 23 và 24/12/2026, giờ Việt Nam. Mọi gói đi lên `ppa:vietnamlinux
 |---|---|---|---|---|
 | 12 | c861c4db | chỉ `caramos-artwork` 0.1 | 23/12, 21:14 – 21:16 | Launchpad nhận, nhưng gói `medium` phải chờ tới 23:19 mới có máy dựng. Tôi dừng lượt này lúc 22:14 để sửa cho mọi gói đi với `urgency=high` (#474). Các gói sau của N=12 không gửi |
 | 13 | 3a4588e8 | `caramos-business` 0.4.3, `caramos-gtk-trim` 1.0.0, `xfce4-caramos-plugin` 2.21.0, `caramos-artwork` 0.2, `caramos-desktop`, `caramos-ota` | 24/12, 03:46:21 – 03:48:39 | Cả sáu gói dựng xong lúc 04:03, không gói nào lỗi. PPA có đủ lúc 06:20, máy thấy từ 06:23 tới 06:25 |
-| 14 | e4613306 | `xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3, `xfce4-panel` 4.18.4-1ubuntu0.1+caramos1, `caramos-desktop`, `caramos-ota` | 24/12, 07:26:40 – 07:32 | Cả năm gói đã gửi, dù bị cắt ngang một lần (xem dưới). Lúc ghi biên bản này Launchpad chưa dựng xong |
+| 14 | e4613306 | `xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3, `xfce4-panel` 4.18.4-1ubuntu0.1+caramos1, `caramos-desktop`, `caramos-ota` | 24/12, 07:26:40 – 07:32 | Cả năm gói đã gửi, dù bị cắt ngang một lần (xem dưới). Launchpad nhận hết lúc 07:33. Tới 10:36 chưa gói nào có máy dựng |
 
 N=13 và N=14 gửi bằng `TOGETHER=1` (mọi gói một lượt, chờ một lần), vì Launchpad ghi lại kho chậm.
 
@@ -50,7 +50,7 @@ Một người làm bước 5 mất khoảng **5 phút**: đọc bước 5, chuy
 | Các kiểm tra trên commit vừa merge phải xanh | khoảng 35 phút |
 | Dựng và ký gói trên máy mình, rồi gửi | 2 phút (6 gói), 5 phút (5 gói, có một lần bị cắt) |
 | Launchpad hiện gói đã nhận | 1 tới 9 phút |
-| Launchpad dựng gói `high` (N=13) | bắt đầu sau 20 giây, xong hết sau 15 phút |
+| Launchpad dựng gói `high` | N=13, gửi lúc 03:48: bắt đầu sau 20 giây, xong hết sau 15 phút. N=14, gửi lúc 07:30: sau hơn 3 giờ vẫn chưa bắt đầu |
 | Launchpad dựng gói `medium` | 2 giờ (`caramos-artwork` 0.1 ở N=12); 12 tới 19 giờ (các bản trước đó) |
 | Từ lúc dựng xong tới lúc PPA có gói | 2 giờ 17 phút (N=13), 1 giờ 45 phút (`caramos-ota` 1.6.0.1 trên PPA chính) |
 
@@ -73,6 +73,7 @@ Một người làm bước 5 mất khoảng **5 phút**: đọc bước 5, chuy
 | 1.5.4.12 (đủ bản vá của Mint) lên 1.6.0.1 từ PPA chính, qua lần kiểm hằng ngày | PASS, khoảng nửa phút | PASS, khoảng nửa phút |
 | 1.6.0.1 lên ~test13, có người đang đăng nhập, qua lần kiểm hằng ngày | PASS: `caramos-ota` ~test13 | PASS: `caramos-ota` ~test13 và `xfce4-caramos-plugin` 2.21.0 |
 | Cài các gói desktop ~test13 theo tên (TC-PKG-08) | PASS: 5 gói mới, 0 gói bị gỡ | PASS: 6 gói mới, 0 gói bị gỡ |
+| 1.6.0.1 lên bản đóng số 1.7.0 dựng trên máy mình (không gửi đi đâu), chủ dự án tự bấm trong Trung tâm cập nhật | PASS: báo có 1 bản cập nhật, bấm cập nhật xong thì `/etc/caramos-release` ghi 1.7.0 | PASS, dùng ổn định, không thấy lỗi |
 | Sau mỗi bước: `dpkg --audit`, `apt-get check`, dịch vụ lỗi, khởi động lại | không báo gì, desktop lên bình thường | không báo gì, desktop lên bình thường |
 
 `apt-cache policy` cho thấy bản đang cài là `~test13`, lấy từ `caram-os-test`. Máy 1.6 chỉ nhận `caramos-ota` và gói lẻ; các gói desktop tới máy cũ ở bản bàn giao 1.7.0.n. Bản thử của `caramos-ota` vẫn tự xưng là 1.6.0.1 trong `caramos-ota --version` và trong log, vì đóng số thử chỉ đổi changelog ([tools/build/README.md](../../../tools/build/README.md)).
@@ -86,14 +87,14 @@ Một người làm bước 5 mất khoảng **5 phút**: đọc bước 5, chuy
 | Chờ PPA quá 2 giờ thì lệnh bỏ cuộc | N=13 đã phải chờ 2 giờ 17 phút | chờ tới 8 giờ (#477) |
 | Bốn nhóm chờ nhau trên PPA thử | mỗi lượt thử có thể mất cả ngày | `TOGETHER=1`, chỉ cho PPA thử (#477) |
 | Một câu trả lời "không có gói này" sau khi gói đã hiện | sau một giờ lệnh báo nhầm là Launchpad không nhận | gói đã thấy một lần thì không tính là thiếu (#481) |
-| Launchpad có hai máy giữ sẵn câu trả lời, cũ tới nửa giờ | N=13 chờ thêm hơn 20 phút sau khi mọi gói đã có; trên PPA chính có thể từ chối nhầm `caramos-ota` | hỏi Launchpad kèm yêu cầu không lấy bản lưu (PR sau) |
+| Launchpad có hai máy giữ sẵn câu trả lời, cũ tới nửa giờ | N=13 chờ thêm hơn 20 phút sau khi mọi gói đã có; trên PPA chính có thể từ chối nhầm `caramos-ota` | hỏi Launchpad kèm yêu cầu không lấy bản lưu (#483) |
 
 ### Còn mở
 
 | Việc | Vì sao còn mở |
 |---|---|
-| Dừng khẩn trên máy, rồi bản số mới thay bản bị dừng (ROL-08, bước 6 của việc 10) | Bốn lượt thử khác đang dùng N=13 trên PPA thử, chưa xóa được. Đã đo riêng việc xóa: `caramos-ota` ~test3 bị xóa lúc 23:17:10 ngày 23/12, Launchpad ghi "Deleted" ngay, nhưng PPA còn phát nó tới 00:43:47, **87 phút** |
-| Nửa bản phát hành trên máy (bước 5): `caramos-desktop` đã có, `caramos-ota` chưa có | Gửi cùng lúc thì hai gói cũng lên cùng lúc, không có quãng ở giữa. Sẽ thử ngay sau khi xóa `caramos-ota` ở phần dừng khẩn. `test_half_release.py` thử việc này bằng apt thật trong CI |
-| `caramos-desktop` cài được rồi mới tới `caramos-ota`, trên máy chủ thật | N=13 và N=14 đi bằng `TOGETHER=1`. PPA chính không nhận tùy chọn này nên luôn đi theo thứ tự |
+| `caramos-desktop` cài được rồi mới tới `caramos-ota`, trên máy chủ thật (REL-04, REL-02) | N=13 và N=14 đi bằng `TOGETHER=1`. N=15 đi theo thứ tự thường, như PPA chính |
+| Nửa bản phát hành trên máy (bước 5): `caramos-desktop` đã có, `caramos-ota` chưa có | Gửi cùng lúc thì hai gói cũng lên cùng lúc, không có quãng ở giữa. N=15 có quãng đó. `test_half_release.py` thử việc này bằng apt thật trong CI |
+| Dừng khẩn trên máy, rồi bản số mới thay bản bị dừng (ROL-08, bước 6 của việc 10) | Làm với `caramos-ota` ~test15 và N=16, khi các lượt thử khác không còn cần bản đó. Đã đo riêng việc xóa: `caramos-ota` ~test3 bị xóa lúc 23:17:10 ngày 23/12, Launchpad ghi "Deleted" ngay, nhưng PPA còn phát nó tới 00:43:47, **87 phút** |
+| Từ ~test13 hoặc ~test14 lên ~test15 trên hai máy, qua lần kiểm hằng ngày | Chờ N=15 lên PPA thử |
 | Máy cài từ ISO của N (2e việc 15, bước 2 và 3) | Làm trong cổng, phần 10b-2, trên ISO dựng với `test_n=13` |
-| Từ ~test13 lên ~test14 trên hai máy, qua lần kiểm hằng ngày | Chờ N=14 lên PPA thử |

@@ -417,5 +417,9 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-03 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): bảng ở khay mở (âm lượng, mạng, lịch); chưa mở từng trang |
 | REG-05 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): CopyQ chạy; ảnh sau Super+V không thấy cửa sổ lịch sử, ở 1.6.0.1 cũng vậy |
 | REG-13 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): tài khoản mới: ảnh đã chụp trên máy lên từ 1.5.4, đang xem |
+| REG-16 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Cinnamon |
+| REG-17 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Cinnamon |
+| REG-03 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Xfce |
+| REG-07 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Xfce (Cinnamon ở REG-17) |
 
 Không áp dụng cho loại máy đó: REG-16 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-17 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-03 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N); REG-07 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N).

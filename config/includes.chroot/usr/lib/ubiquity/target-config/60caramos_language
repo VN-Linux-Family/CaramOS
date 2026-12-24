@@ -9,6 +9,9 @@
 #   chosen, or when neither the language nor the time zone is Vietnamese. English in Vietnam keeps it on: the Xfce edition
 #   is in English for school labs, and pupils type Vietnamese.
 
+# Whatever a command below prints goes to the installer's syslog, never to the debconf channel (see above).
+exec >&2
+
 TARGET=${CARAMOS_TARGET:-/target}
 CMDLINE=${CARAMOS_CMDLINE:-/proc/cmdline}
 . "${CARAMOS_LIB:-/usr/lib/caramos}/typing-off.sh"

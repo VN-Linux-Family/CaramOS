@@ -16,6 +16,9 @@
 # - GPT: the partition name too, only when it is empty and the root file system is on a partition of its own (not
 #   with LVM, encryption or RAID). MBR partition tables have no names.
 
+# Whatever a command below prints goes to the installer's syslog, never to the debconf channel (see above).
+exec >&2
+
 TARGET=${CARAMOS_TARGET:-/target}
 NAME=CaramOS
 

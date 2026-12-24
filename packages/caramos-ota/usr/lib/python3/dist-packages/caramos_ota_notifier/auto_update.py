@@ -151,12 +151,24 @@ def waiting(update_info: dict[str, Any] | None, state: dict[str, Any] | None = N
     ("", "") when they did not try, and for ppa-disabled once the source is on again: the record stays until a later try
     writes another. With automatic updates off only a wait for its turn (WAITS_ITS_TURN) is answered,
     while its record stands (_turn_record_stands): the check records it there so that the login opens nothing for it
-    (H14 of plan 4b)."""
+    (H14 of plan 4b). On a drive that is full to the end no try can write down why it waits: then the drive itself is
+    asked."""
 
     if not update_info:
         return "", ""
     switched_on = enabled()
-    state = read_state() if state is None else state
+    reason, detail = _recorded_wait(update_info, read_state() if state is None else state, switched_on, now)
+    if switched_on and not reason:
+        full = auto_update._nearly_full()
+        if full and not service_running():
+            return auto_update.DISK, full
+    return reason, detail
+
+
+def _recorded_wait(update_info: dict[str, Any], state: dict[str, Any], switched_on: bool,
+                   now: datetime | None) -> tuple[str, str]:
+    """waiting() as the last try left it in state.json."""
+
     last = state.get(auto_update.STATUS_KEY)
     if not isinstance(last, dict) or last.get("update") != auto_update.update_key(update_info):
         return "", ""

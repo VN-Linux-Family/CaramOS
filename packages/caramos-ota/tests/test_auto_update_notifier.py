@@ -943,6 +943,27 @@ class WaitingForYouTests(unittest.TestCase):
         self.assertEqual((system.DISK, ""), notifier.waiting(UPDATE, self.state(system.DISK)))
         self.assertEqual((system.DISK, ""), notifier.waiting(UPDATE, self.state(system.DISK, ["/ 740"])))
         self.assertEqual(("", ""), notifier.waiting(UPDATE, self.state("cosmic rays", "/ 740")))
+
+    def test_a_full_drive_is_told_though_nothing_could_be_written_down(self) -> None:
+        """TC-HO-07b on 24/12/2026: with 0 bytes left the try stayed "running" in state.json, and the Update Center
+        offered the update without a word about the drive."""
+
+        cut = {system.STATUS_KEY: {"outcome": system.RUNNING, "reason": "", "detail": "", "update": system.update_key(UPDATE)}}
+        with mock.patch.object(notifier.auto_update, "_nearly_full", return_value="/ 612") as full, \
+                mock.patch.object(notifier, "service_running", return_value=False) as service:
+            for state in (cut, {}):
+                self.assertEqual((system.DISK, "/ 612"), notifier.waiting(UPDATE, state))
+            # What a try did write down stays, and one that runs now is not waiting.
+            self.assertEqual((system.HELD, self.WHISKER), notifier.waiting(UPDATE, self.state(system.HELD, self.WHISKER)))
+            service.return_value = True
+            self.assertEqual(("", ""), notifier.waiting(UPDATE, cut))
+            service.return_value = False
+            full.return_value = ""
+            self.assertEqual(("", ""), notifier.waiting(UPDATE, cut))
+            full.return_value = "/ 612"
+            with mock.patch.object(notifier, "enabled", return_value=False):
+                self.assertEqual(("", ""), notifier.waiting(UPDATE, cut))
+            self.assertEqual(("", ""), notifier.waiting(None, cut))
         self.assertEqual(system.HELD, notifier.waiting_reason(UPDATE, self.state(system.HELD, self.WHISKER)))
 
     def test_a_notice_a_week(self) -> None:

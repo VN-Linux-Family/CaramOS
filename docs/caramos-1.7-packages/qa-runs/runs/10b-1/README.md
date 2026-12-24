@@ -123,6 +123,15 @@ Chạy trên `n13` của cả hai máy (s11-regs), rồi những ảnh chưa rõ
 | 16 hiệu ứng trên llvmpipe | không áp dụng | `desktop-effects-workspace` false, `startup-animation` false |
 | 17 Nemo, chữ trên desktop | không áp dụng | chuột phải desktop có "Mới ▸"; chữ có viền tối nhưng mờ trên nền sáng, u16 cũng vậy |
 
+Lượt thêm 11:40-12:20, trên hai máy lên từ 1.5.4 (sau N; Xfce đã tự lên engine ~test14). Phòng thử chạy 9 máy nên make-vm không cho quay về snapshot; các lượt này chạy trên máy như nó đang là, không qua snapshot:
+
+- REG-02 Xfce: tự cập nhật tắt, bản 1.7.0 chờ (số bằng bản giả): Trung tâm cập nhật báo "CaramOS 1.7.0, bạn đang dùng 1.6.0.1", nút "Cập nhật" (xem OTA-03).
+- REG-03 Xfce: bảng ở khay, từng trang: thiết bị phát, thiết bị thu, mạng dây (địa chỉ, cổng, DNS), VPN, chế độ nguồn, màu nhấn mở; Wi-Fi, Bluetooth không có thiết bị trên máy ảo.
+- REG-05 Xfce: Super+V lần đầu bật lịch sử; sau ba lần chép, Super+V có đủ ba mục.
+- REG-13 hai bản: tài khoản mới "moi" (adduser): theme, icon Tela-circle, con trỏ Bibata-Modern-Classic-CaramOS, font Be Vietnam Pro 10, hình nền CaramOS; đăng nhập lần đầu ra giao diện CaramOS và cửa sổ chào lần đầu.
+- REG-10 Cinnamon: khóa màn hình trả về mặc định (idle-delay 900 s, lock-enabled, lock-delay 600 s); ở phút 26 màn hình chờ đang chạy, bấm phím thì máy đòi mật khẩu của Caram (ảnh `qa-b1-c-num-idle`, `qa-b1-c-now-office-writer2`). Đo lại từng phút ở s31.
+- REG-01, REG-09 Cinnamon: cài LibreOffice như khi chọn bộ văn phòng: docx mở bằng Writer (ảnh `qa-b1-c-num-office-docx`); xlsx gắn với Calc.
+
 Thanh tác vụ Xfce: ở u16 có khe giữa thanh chính và cụm khay (tại x = 1280), ở n13 liền một dải. Lý do: máy cài ở 1280 px, phép thử đổi sang 1920; 1.6.0.1 giữ ảnh dải 1280 px, caramos-ota 1.7 làm lại ảnh theo bề rộng màn hình (74323b4a). Máy cài thẳng ở 1920 thì đã có dải 1920 từ trước.
 
 ## Lỗi cũ của 1.6.x thấy trên máy đầu tiên (S1)

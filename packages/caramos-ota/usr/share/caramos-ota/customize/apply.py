@@ -1191,6 +1191,9 @@ CC_QUICK = [
      """    on_applet_removed_from_panel() {
         if (this._caramosWallClockId) {
             this._caramosWallClock.disconnect(this._caramosWallClockId);
+            // Kept for good, once a minute: freed while a setting changes, it ends Cinnamon (apply.calendar_can_go).
+            (global._caramosClocks = global._caramosClocks || new Set()).add(this._caramosWallClock);
+            try { this._caramosWallClock.set_format_string('%H:%M'); } catch (e) {}
             this._caramosWallClockId = 0;
         }
 """),
@@ -1868,11 +1871,20 @@ def calendar_can_go():
     freed: once the Calendar app had been opened, every change of look crashed Cinnamon (CaramOS 1.6.0, VM 24/12).
     Once per client, and never one made whole already (an applet with Client.new()): a second init() makes a second
     connection and loses the first, which outlives the client, and the next word from UPower (the charger pulled out,
-    the lid) crashed Cinnamon then. An init() that fails is enough too."""
+    the lid) crashed Cinnamon then. An init() that fails is enough too.
+    Its clock is kept for good (global._caramosClocks): cinnamon-desktop's WallClock (6.6.2) does not leave its settings
+    when it is freed, and a change of org.cinnamon.desktop.interface on its way to it then, as the theme's right after
+    the bars, ended Cinnamon in update_clock (1.7.0.1, VM 25/12). A kept clock still wakes up, once a second when the
+    clock shows seconds: once its applet is gone it is set to a format without seconds, once a minute."""
     if not LIVE:
         return
     try:
-        cinnamon_eval(f"imports.ui.appletManager.getRunningInstancesForUuid({json.dumps(CAL[0])}).forEach(a => {{"
+        cinnamon_eval(f"const running = imports.ui.appletManager.getRunningInstancesForUuid({json.dumps(CAL[0])}),"
+                      " kept = global._caramosClocks = global._caramosClocks || new Set(),"
+                      " on = new Set(running.map(a => a.clock));"
+                      " kept.forEach(k => { if (!on.has(k) && k.format_string !== '%H:%M')"
+                      " try { k.set_format_string('%H:%M'); } catch (e) {} });"
+                      " running.forEach(a => { if (a.clock) kept.add(a.clock);"
                       " let c = a._upClient; if (!c || c._caramosWhole) return; c._caramosWhole = true;"
                       " if (!String(a.constructor).includes('new UPowerGlib.Client(')) return;"
                       " try { c.init(null); } catch (e) {} }); 1")

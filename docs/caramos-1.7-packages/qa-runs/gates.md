@@ -240,7 +240,7 @@ Các biên bản khác nhau:
 | REL-01 | P0 | đạt một phần | mục "Đếm bước phát hành" ở trên; [phase-4a-release.md](phase-4a-release.md); [phase-2.md](phase-2.md), "Tập một bản sửa nóng theo danh sách 1.7.x" | `3a4588e8` | danh sách đã ngắn hơn; còn bấm giờ lần tải lên PPA thử (dưới 30 phút công người) |
 | REL-05 | P0 | đạt | `packages/caramos-ota/tests/`: `test_release_history.py` và các test cùng tên | `3a4588e8` | – |
 | REG-01 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | một lần đăng nhập trên máy Xfce không có bộ gõ, lúc ổ đĩa máy chủ quá tải; chưa rõ vì sao (S3), khoảng 25 lần khác đều có |
-| REG-02 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1 |
+| REG-02 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1; chạy lại 24/12: máy cài từ ISO lên 1.7.0.1 có báo, chính 1.7.0.1 báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
 | REG-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | trang Wi-Fi và Bluetooth cần máy có thiết bị, tính ở GĐ4a |
 | REG-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | REG-05 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
@@ -347,7 +347,7 @@ Các biên bản khác nhau:
 | REL-02 | P0 | đạt một phần | nhật ký tải lên PPA thử, 20:58 tới 21:08; `test_half_release.py` | `c861c4db` | mới thấy lệnh từ chối; chưa có cả chuỗi lên xong |
 | REL-04 | P0 | đạt một phần | nhật ký tải lên PPA thử, 21:14 tới 22:14 | `c861c4db` | N=12 dừng giữa chừng; còn cả chuỗi N=13, cắt ngang rồi chạy lại, ISO cùng số, dừng khẩn |
 | REG-01 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1 |
-| REG-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1 |
+| REG-02 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật; lượt sau khi lên N+1; chạy lại 24/12: máy cài từ ISO lên 1.7.0.1 có báo, chính 1.7.0.1 báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
 | REG-03 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | Xfce: trang Wi-Fi và Bluetooth trên máy có thiết bị; máy 1.x đã lên 1.7.0 và máy thật |
 | REG-04 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |
 | REG-05 | P0 | đạt một phần | [runs/4a-10b2-iso.md](runs/4a-10b2-iso.md), bảng REG | `3a4588e8`, ISO N = 13 | máy 1.x đã lên 1.7.0 và máy thật |

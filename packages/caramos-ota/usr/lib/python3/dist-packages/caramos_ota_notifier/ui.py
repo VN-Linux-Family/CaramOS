@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from caramos_ota import auto_update as system_auto_update
-from caramos_ota import ppa_source
+from caramos_ota import ppa_source, system_update_plan
 from caramos_ota.i18n import _, localized, ngettext
 
 from .constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, NO_AGENT, OFFLINE, PENDING
@@ -242,6 +242,23 @@ def system_update_texts() -> tuple[str, str]:
         _("Security and bug fixes for Ubuntu, Firefox and the kernel, installed in the background while the computer "
           "is plugged in."),
     )
+
+
+def system_waits_text(why: str) -> str:
+    """Why system fixes wait, under the switches ("" for none): the "waits" of caramos_ota.system_update's state."""
+
+    reason, _colon, detail = str(why or "").partition(": ")
+    if reason == system_update_plan.DKMS_FAILS and detail:
+        drivers = ", ".join(module.split("/")[0] for module in detail.split(", "))
+        return _("The new kernel waits until this computer's own drivers work with it: %s. Other fixes still install as "
+                 "usual.") % drivers
+    shortage = disk_shortage(detail) if reason == system_update_plan.NO_ROOM else None
+    if shortage is None:
+        return ""
+    if shortage[0] == BOOT:
+        return _("The boot partition (/boot) has no room for the new kernel. Other fixes still install as usual.")
+    return _("System fixes need about %s MB more free space. Try emptying the Trash and your Downloads folder; they then "
+             "install by themselves.") % shortage[1]
 
 
 # What a wait for the person carries in its detail (plan 4b, Task 1): "<mount> <MiB still needed>" or "/boot read-only"
@@ -669,7 +686,8 @@ class AutoUpdateSwitch:
     on_toggle(wanted, finish) and on_system_toggle(wanted, finish) run when the person flips a switch; each changes its
     setting (an administrator's password) and then calls finish(actual) with the setting as it is, which puts the switch
     there. note: why the last automatic try waited (caramos_ota.auto_update.REASONS), said under the switches, with
-    note_detail (the wait's detail) and what the person can do there (_waiting_actions); on_help: Ask for help, for a
+    note_detail (the wait's detail) and what the person can do there (_waiting_actions); system_waits: why system fixes
+    wait (system_waits_text), said there too; on_help: Ask for help, for a
     wait whose words ask for it (needs_help); on_enable_source(finish): the button of ppa-disabled, which turns the
     CaramOS update source on (an administrator's password) and then calls finish(outcome) (auto_update.enable_source);
     on_source_help: Ask for help, beside that button when it failed.
@@ -684,6 +702,7 @@ class AutoUpdateSwitch:
     on_help: Callable[[], Any] | None = None
     on_enable_source: Callable[[Callable[[str], Any]], Any] | None = None
     on_source_help: Callable[[], Any] | None = None
+    system_waits: str = ""
 
 
 def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
@@ -721,11 +740,15 @@ def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
     add_row(*auto_update_texts(), "enabled", model.on_toggle)
     add_row(*system_update_texts(), "system_enabled", model.on_system_toggle)
     note = waiting_text(model.note, model.note_detail) if model.enabled else ""
-    if not note or _waits_for_you(model):
+    notes = [note] if note and not _waits_for_you(model) else []
+    if model.system_enabled and (system_note := system_waits_text(model.system_waits)):
+        notes.append(system_note)
+    if not notes:
         return group
     section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     section.append(group)
-    section.append(_label(Gtk, note, "dim-label"))
+    for text in notes:
+        section.append(_label(Gtk, text, "dim-label"))
     return section
 
 

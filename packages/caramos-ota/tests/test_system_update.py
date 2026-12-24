@@ -81,6 +81,9 @@ class RunTestCase(unittest.TestCase):
         for level in ("info", "warn", "error"):
             self.enterContext(patch.object(su, f"log_{level}", lambda message, level=level: self.logs.append(
                 f"{level}: {message}")))
+        # Neither the packages nor the DKMS modules of the computer that runs the tests (KernelWaitsTests has its own).
+        self.enterContext(patch.object(su, "reckon", return_value=None))
+        self.enterContext(patch.object(su.dkms_trial, "failing", return_value=[]))
         self.enterContext(patch.object(su.shutil, "which", lambda name: f"/usr/bin/{name}"))
         # No handover to the CaramOS packages has begun (HandoverCleanupTests asks the real one).
         self.begun = patch.object(auto_update, "handover_begun", return_value=False)
@@ -807,6 +810,73 @@ class BusyTests(RunTestCase):
         self.packages(pkg("a", SECURITY))
         self.runner.on(("install",), (1, "E: Unable to locate package"))
         self.assertEqual(su.run(), 1)
+
+
+class KernelWaitsTests(RunTestCase):
+    """A kernel that this computer could not start, or not use, is no part of the run; everything else is."""
+
+    MIB = su.diskspace.MIB
+
+    def kernel_run(self, *, failing=(), lacking=(), kernels=(KERNEL,)):
+        self.packages(pkg("bash"), *(pkg(name) for name in KERNEL_MEMBERS))
+        need = su.diskspace.Needs(1, 1, kernels)
+        with patch.object(su.dkms_trial, "failing", return_value=list(failing)) as trial, \
+                patch.object(su, "reckon", side_effect=lambda names: None if "bash" in names else need), \
+                patch.object(su.diskspace, "shortages", return_value=list(lacking)):
+            code = su.run()
+        return code, trial
+
+    def test_a_module_that_does_not_build_keeps_the_kernel_out(self) -> None:
+        code, trial = self.kernel_run(failing=["evdi/1.14.2+dfsg"])
+
+        self.assertEqual(0, code)
+        self.assertEqual([["bash"]], self.runner.installs())
+        self.assertEqual(KERNEL, trial.call_args.args[0])
+        self.assertFalse(self.notice.exists())
+        self.assertEqual("dkms-does-not-build: evdi/1.14.2+dfsg", self.state()["waits"])
+
+    def test_the_kernel_that_really_comes_is_tried(self) -> None:
+        """A computer on Ubuntu's first list gets 6.8, whatever the HWE list offers."""
+
+        _code, trial = self.kernel_run(kernels=("6.8.0-163-generic",))
+
+        self.assertEqual(["6.8.0-163-generic"], [call.args[0] for call in trial.call_args_list])
+
+    def test_no_room_in_boot_keeps_the_kernel_out_and_builds_nothing(self) -> None:
+        code, trial = self.kernel_run(lacking=[su.diskspace.Shortage("/boot", 300 * self.MIB, 100 * self.MIB)])
+
+        self.assertEqual(0, code)
+        self.assertEqual([["bash"]], self.runner.installs())
+        trial.assert_not_called()
+        self.assertEqual("no-room: /boot 200", self.state()["waits"])
+
+    def test_everything_builds_and_there_is_room(self) -> None:
+        self.write_state(waits="dkms-does-not-build: evdi/1")
+        self.kernel_run()
+
+        self.assertEqual([sorted(["bash", *KERNEL_MEMBERS])], self.runner.installs())
+        self.assertEqual("", self.state()["waits"])
+
+    def test_a_run_of_the_other_phase_leaves_the_reason(self) -> None:
+        self.write_state(last_phase="rest", waits="dkms-does-not-build: evdi/1")
+        self.packages(pkg("curl", SECURITY), *(pkg(name) for name in KERNEL_MEMBERS))
+        su.run()
+        self.assertEqual("dkms-does-not-build: evdi/1", self.state()["waits"])
+
+        self.packages(pkg("curl", SECURITY))
+        su.run()
+        self.assertEqual("", self.state()["waits"])
+
+    def test_a_full_system_disk_installs_nothing(self) -> None:
+        self.packages(pkg("bash"))
+        full = su.diskspace.Shortage("/", 900 * self.MIB, 100 * self.MIB)
+        with patch.object(su, "reckon", return_value=su.diskspace.Needs(1, 1)), \
+                patch.object(su.diskspace, "shortages", return_value=[full]):
+            code = su.run()
+
+        self.assertNotEqual(0, code)
+        self.assertEqual([], self.runner.installs())
+        self.assertEqual("no-room: / 800", self.state()["waits"])
 
 
 class PlanArgumentTests(unittest.TestCase):

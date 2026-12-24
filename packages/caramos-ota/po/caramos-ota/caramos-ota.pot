@@ -185,6 +185,26 @@ msgid ""
 "background while the computer is plugged in."
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:253
+#, python-format
+msgid ""
+"The new kernel waits until this computer's own drivers work with it: %s. "
+"Other fixes still install as usual."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:259
+msgid ""
+"The boot partition (/boot) has no room for the new kernel. Other fixes still "
+"install as usual."
+msgstr ""
+
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:260
+#, python-format
+msgid ""
+"System fixes need about %s MB more free space. Try emptying the Trash and "
+"your Downloads folder; they then install by themselves."
+msgstr ""
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:295
 msgid ""
 "The CaramOS update source is on again. The computer is checking for updates "

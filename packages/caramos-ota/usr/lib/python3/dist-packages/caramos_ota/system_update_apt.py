@@ -12,6 +12,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from .constants import PPA_PATTERN
+from .diskspace import Needs
 from .system_update_plan import Pkg, Plan
 
 # apt waits up to this long for dpkg's lock instead of failing at once (the unit also runs after the computer starts,
@@ -59,6 +60,20 @@ def command(plan: Plan) -> list[str]:
     if not plan.install:
         raise ValueError("nothing to install")
     return [*APT_GET, "install", "--no-remove", "-y", *plan.install]
+
+
+def needs(cache: Any, names: Iterable[str]) -> Needs:
+    """What the install of these packages takes, as APT reckons it, with the kernels that come with them."""
+
+    try:
+        with cache.actiongroup():
+            for name in names:
+                cache[name].mark_install(auto_fix=False, from_user=False)
+        kernels = tuple(sorted(found.group(1) for pkg in cache.get_changes()
+                               if pkg.marked_install and (found := KERNEL_IMAGE.match(pkg.name))))
+        return Needs(int(cache.required_download), int(cache.required_space), kernels)
+    finally:
+        cache.clear()
 
 
 def auto_installed(cache: Any) -> set[str]:

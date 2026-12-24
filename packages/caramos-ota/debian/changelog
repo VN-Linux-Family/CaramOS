@@ -20,6 +20,10 @@ caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium
     of an update that was done before it was made.
   * The daily check and the system update leave the live USB alone. A failed
     install of caramos-ota itself is in the daily count.
+  * The background system update no longer takes a new kernel for which a DKMS
+    driver of the computer (VirtualBox, DisplayLink, Realtek Wi-Fi) does not
+    build: dpkg stayed broken and the kernel had no initrd. It also looks at
+    the room on the disk and in /boot first. The Update Center says what waits.
   * The Print Queue speaks Vietnamese also on a computer without Ubuntu's
     language pack. Mint's Software Sources shows the CaramOS PPA as on.
   * Release notes (vi): Sửa lỗi nhỏ, chuột phải ở mọi menu Start

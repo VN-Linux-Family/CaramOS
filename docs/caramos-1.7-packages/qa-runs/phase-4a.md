@@ -224,8 +224,8 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | ID-02 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
 | ID-03 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | ID-04 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
-| PKG-09 | máy cài từ ISO, Cinnamon | 14 | đạt một phần: dịch vụ mức âm lượng thử lại sau khi khởi động lại pipewire-pulse | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
-| PKG-09 | máy cài từ ISO, Xfce | 14 | đạt một phần: dịch vụ mức âm lượng thử lại sau khi khởi động lại pipewire-pulse | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| PKG-09 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14), [dịch vụ mức âm lượng](runs/4a-pkg09.md) |
+| PKG-09 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce), [dịch vụ mức âm lượng](runs/4a-pkg09.md) |
 | PKG-10 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | RUN-01 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | RUN-01 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |

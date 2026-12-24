@@ -25,7 +25,7 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
-| GĐ2 | 88 | 82 | 0 | 6 | 0 | 0 | 5 trên 78 |
+| GĐ2 | 88 | 83 | 0 | 5 | 0 | 0 | 4 trên 78 |
 | GĐ3 | 24 | 22 | 10 | 1 | 0 | 1 | 2 trên 18 |
 | GĐ4a | 71 | 36 | 20 | 31 | 0 | 4 | 31 trên 61 |
 | GĐ4b | 91 | 62 | 62 | 26 | 0 | 3 | 24 trên 79 |
@@ -172,7 +172,7 @@ Các biên bản khác nhau:
 | PKG-04 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_versions.py` | `3a4588e8` | – |
 | PKG-06 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_order_and_apps.py`; piuparts [run 51427940289](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427940289) | `3a4588e8` | – |
 | PKG-07 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_package_rules.py`; `test_artwork.py` của caramos-artwork | `3a4588e8` | – |
-| PKG-09 | P0 | đạt một phần | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | gỡ xong, khởi động lại pipewire-pulse trong cùng phiên thì dịch vụ mức âm lượng thử lại tới lúc đăng xuất; job postrm-reload đang sửa |
+| PKG-09 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce, [runs/4a-pkg09.md](runs/4a-pkg09.md) | ISO `e4613306`, gói `~test14`; bản sửa `5b745df7` | |
 | PKG-10 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_package_rules.py`; [phase-2.md](phase-2.md), "Cổng GĐ2 trên máy cài từ ISO"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `3a4588e8`; máy cài từ ISO `49ec0e42`; `e4613306` | – |
 | PKG-11 | P0 | đạt | `packages/caramos-desktop/tests/`: `test_package_rules.py` | `3a4588e8` | – |
 | PKG-12 | P1 | đạt | `packages/caramos-desktop/tests/`: `test_package_rules.py` | `3a4588e8` | – |

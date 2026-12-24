@@ -271,11 +271,15 @@ def system_waits_text(why: str) -> str:
     if reason == system_update_plan.DKMS_NOT_TRIED:
         return _("The new kernel waits until this computer's own drivers have been tried with it. Other fixes still "
                  "install as usual.")
-    shortage = disk_shortage(detail) if reason == system_update_plan.NO_ROOM else None
+    only_kernel = reason == system_update_plan.NO_ROOM_KERNEL
+    shortage = disk_shortage(detail) if only_kernel or reason == system_update_plan.NO_ROOM else None
     if shortage is None:
         return ""
-    if shortage[0] == BOOT:
+    if only_kernel and shortage[0] == BOOT:
         return _("The boot partition (/boot) has no room for the new kernel. Other fixes still install as usual.")
+    if only_kernel:
+        return _("The new kernel needs about %s MB more free space. Try emptying the Trash and your Downloads folder. Other "
+                 "fixes still install as usual.") % megabytes_to_free(shortage[1])
     return _("System fixes need about %s MB more free space. Try emptying the Trash and your Downloads folder; they then "
              "install by themselves.") % megabytes_to_free(shortage[1])
 

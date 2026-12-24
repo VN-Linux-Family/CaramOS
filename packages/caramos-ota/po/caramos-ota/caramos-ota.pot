@@ -204,6 +204,13 @@ msgid ""
 "install as usual."
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:263
+#, python-format
+msgid ""
+"The new kernel needs about %s MB more free space. Try emptying the Trash and "
+"your Downloads folder. Other fixes still install as usual."
+msgstr ""
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:260
 #, python-format
 msgid ""

@@ -882,6 +882,44 @@ test_review_free_with_menu (Fixture *f, gconstpointer data)
   account_clear (&a);
 }
 
+/* Opened with the Windows key while the pointer rests where an app comes: the first click counts. */
+static void
+test_first_click (Fixture *f, gconstpointer data)
+{
+  set (f, "pins", "calc.desktop,firefox.desktop", 0);
+  open_it (f);
+  rest_on (ln_winstart_get_rows (f->ws)->pdata[0]);
+  ln_window_hide (f->window);
+  wait_a_little (200);
+  open_it (f);
+  wait_a_little (400);
+  if (!x_click ())
+    {
+      g_test_skip ("no XTest");
+      return;
+    }
+  g_assert_cmpstr (f->launched, ==, "calc.desktop");
+}
+
+/* A right click by mouse while Lotus still holds the word: the box has the word, and the menu stays. */
+static void
+test_menu_takes_word (Fixture *f, gconstpointer data)
+{
+  Account a;
+
+  account_init (&a);
+  open_it (f);
+  g_signal_emit_by_name (ln_winstart_get_entry (f->ws), "preedit-changed", "calc");
+  ln_winstart_flush_search (f->ws);
+  flush ();
+  mouse (ln_winstart_get_rows (f->ws)->pdata[0], GDK_BUTTON_SECONDARY, 5);
+  g_assert_nonnull (ln_winstart_get_flyout (f->ws));
+  g_assert_cmpstr (gtk_entry_get_text (GTK_ENTRY (ln_winstart_get_entry (f->ws))), ==, "calc");
+  wait_a_little (400);
+  g_assert_nonnull (ln_winstart_get_flyout (f->ws));
+  account_clear (&a);
+}
+
 int
 main (int argc, char **argv)
 {
@@ -927,6 +965,8 @@ main (int argc, char **argv)
       ADD ("commit", test_commit);
       ADD ("review-menu-keys", test_review_menu_keys);
       ADD ("review-free-with-menu", test_review_free_with_menu);
+      ADD ("first-click", test_first_click);
+      ADD ("menu-takes-word", test_menu_takes_word);
     }
   status = g_test_run ();
   return status;

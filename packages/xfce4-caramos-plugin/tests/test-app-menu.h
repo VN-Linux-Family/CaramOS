@@ -12,6 +12,8 @@
 #ifndef TEST_APP_MENU_H
 #define TEST_APP_MENU_H
 
+#include <dlfcn.h>
+#include <gdk/gdkx.h>
 #include <glib/gstdio.h>
 #include <gtk/gtk.h>
 
@@ -167,6 +169,52 @@ check_app_menu (GPtrArray *items, const char *want, GtkWidget *frame)
       g_assert_cmpint (y + gtk_widget_get_allocated_height (item), <=, gtk_widget_get_allocated_height (frame) - 8);
     }
   g_assert_cmpstr (text->str, ==, want);
+}
+
+/* For a menu opened with the Windows key under a pointer that rests: the pointer put on ON, and the first mouse button
+ * pressed and let go through the X server (XTest, loaded at run time), with no move before. */
+static inline void
+wait_a_little (int ms)
+{
+  for (int t = 0; t < ms; t += 10)
+    {
+      while (gtk_events_pending ())
+        gtk_main_iteration ();
+      g_usleep (10000);
+    }
+}
+
+static inline void
+rest_on (GtkWidget *on)
+{
+  GtkWidget *top = gtk_widget_get_toplevel (on);
+  GdkDisplay *display = gtk_widget_get_display (on);
+  int x, y, wx, wy;
+
+  gtk_widget_translate_coordinates (on, top, 20, 20, &x, &y);
+  gdk_window_get_origin (gtk_widget_get_window (top), &wx, &wy);
+  gdk_device_warp (gdk_seat_get_pointer (gdk_display_get_default_seat (display)), gtk_widget_get_screen (on), wx + x,
+                   wy + y);
+}
+
+static inline gboolean
+x_click (void)
+{
+  int (*fake) (Display *, unsigned int, int, unsigned long) = NULL;
+  GdkDisplay *display = gdk_display_get_default ();
+  void *library = dlopen ("libXtst.so.6", RTLD_NOW);
+
+  if (library != NULL)
+    fake = (int (*) (Display *, unsigned int, int, unsigned long)) dlsym (library, "XTestFakeButtonEvent");
+  if (fake == NULL)
+    return FALSE;
+  for (int down = 1; down >= 0; down--)
+    {
+      fake (GDK_DISPLAY_XDISPLAY (display), 1, down, 0);
+      gdk_display_flush (display);
+      wait_a_little (100);
+    }
+  return TRUE;
 }
 
 #endif

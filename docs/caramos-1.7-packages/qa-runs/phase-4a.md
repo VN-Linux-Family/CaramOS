@@ -206,8 +206,6 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-CIN-04 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
 | TC-PKG-09 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
 | TC-PKG-10 | Mint 22.3 Cinnamon đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [phép kiểm](runs/4a-10b3-checks.txt) |
-| TC-CONV-02 | Mint 22.3 Xfce đã chỉnh, hai tài khoản, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce) |
-| TC-CONV-15 | Mint 22.3 Xfce đã chỉnh, hai tài khoản, chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce) |
 | TC-CONV-14 | Mint 22.3 Cinnamon và Mint 22.3 Xfce đã chỉnh, chuyển bằng PPA thử | 13 | đạt | [Cinnamon](runs/4a-10b3.md#chuyển-máy-mint-cinnamon), [Xfce](runs/4a-10b3.md#chuyển-máy-mint-xfce) |
 | TC-ID-01 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
 | TC-ID-02 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
@@ -218,3 +216,7 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-DEF-10 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
 | TC-RUN-01 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
 | TC-RUN-09 | Mint 22.3 Xfce đã chuyển bằng PPA thử | 13 | đạt | [chi tiết](runs/4a-10b3.md#chuyển-máy-mint-xfce), [phép kiểm](runs/4a-10b3-checks.txt) |
+| TC-ROL-01 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-ROL-02 | CI | 13 | đạt | [CI trên `3a4588e81`](runs/4a-10b3.md#ci-trên-commit-của-n) |
+| TC-REL-01 | tay, theo biên bản việc 10 | 13 | đạt | [bản ghi việc 10](runs/4a-10b3.md#bản-ghi-của-việc-10-tc-rel-01-tc-rel-02-tc-rel-04-phần-thử), [phase-4a-release.md](../phase-4a-release.md) |
+| TC-REL-02 | tay, theo biên bản việc 10, và CI | 13 | đạt | [bản ghi việc 10](runs/4a-10b3.md#bản-ghi-của-việc-10-tc-rel-01-tc-rel-02-tc-rel-04-phần-thử), [tools/qa tests](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905/job/158913028263) |

@@ -630,7 +630,9 @@ def skip_reason(update: dict[str, Any], plan, state: dict[str, Any], *, at_start
     if begun and at_start:
         return (BATTERY, f"on battery under {REPAIR_BATTERY}%") if battery_low(minimum=REPAIR_BATTERY) else None
     wait = conditions(offline=offline)
-    if wait:
+    # The handover's step measures what its packages take (handover.room), makes room, and asks again at a start:
+    # alone it does not wait for OTA_NEEDS, which is an estimate for updates of any kind and asks for more.
+    if wait and not (wait[0] == DISK and step is not None and _alone_in(plan, step)):
         return wait
     waiting = [] if at_start else changes_open_desktops(plan)
     if waiting:

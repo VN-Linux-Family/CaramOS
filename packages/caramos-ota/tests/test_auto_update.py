@@ -339,6 +339,25 @@ class SkipReasonTests(unittest.TestCase):
         self.assertEqual((auto_update.DISK, "/: 512 MiB free, 1536 MiB needed"),
                          auto_update.skip_reason(UPDATE, self.plan, {}))
 
+    def test_the_handover_alone_does_not_wait_for_the_estimate(self) -> None:
+        """A 1.5.4 computer with 1198 MiB free after its old kernels were removed: the packages were on the disk and
+        had room (handover.room), and the update waited for 1568 MiB at every check."""
+
+        self.low_disk.return_value = [Shortage("/", 1568 * MIB, 1198 * MIB)]
+        step, other = migration("20270105100000_hand_over_to_packages", NOBODY_LOGGED_IN), migration("20270106_other")
+
+        def code(*migrations, **asked):
+            update = MigrationPlan("1.7.0", "1.7.0.2", list(migrations))
+            answer = auto_update.skip_reason(UPDATE, update, {}, **asked)
+            return answer and answer[0]
+
+        self.assertIsNone(code(step, step=step, at_start=True, offline=True))
+        self.assertEqual(auto_update.IN_USE, code(step, step=step))
+        self.assertEqual(auto_update.DISK, code(step, other, step=step, at_start=True))
+        self.assertEqual(auto_update.DISK, code(step, at_start=True))
+        self.battery_low.return_value = True
+        self.assertEqual(auto_update.BATTERY, code(step, step=step, at_start=True, offline=True))
+
     def test_changes_to_open_desktops_wait_until_nobody_is_logged_in(self) -> None:
         pending = plan(migration("20261105120000_keep_lotus_settings", NOBODY_LOGGED_IN))
         self.assertEqual(auto_update.IN_USE, self.reason(pending=pending))
@@ -851,28 +870,25 @@ class HandoverRunTests(unittest.TestCase):
         self.conditions["low_disk"] = [Shortage("/", need=2000 * MIB, free=1260 * MIB)]
 
     def test_a_full_disk_when_it_is_its_turn(self) -> None:
-        # Room was made: it installs.
+        """The step alone asks for its own room: before, the estimate for updates of any kind came after that, and a
+        drive that had room for the handover waited for 400 MiB more than the Update Center had told to free."""
+
         self.full()
-
-        def make_room(_step):
-            self.conditions["low_disk"] = []
-            return READY
-
-        self.prepare.side_effect = make_room
         self.installs()
         self.assertEqual(0, auto_update.run())
+        self.prepare.assert_called_once()
         self.upgrade.assert_called_once_with()
 
-        # It was not enough: how much is missing is told.
+        # It is not enough for the step: its own number is told.
         self.offer(STEP)
-        self.full()
-        self.prepare.side_effect = None
-        for answer in (READY, error()):
-            with self.subTest(answer=answer):
-                self.prepare.return_value = answer
-                self.state.pop(auto_update.STATUS_KEY)
-                self.assertEqual(0, auto_update.run())
-                self.assertEqual((auto_update.SKIPPED, auto_update.DISK, "/ 740"), self.last_try())
+        self.state.pop(auto_update.STATUS_KEY)
+        self.prepare.return_value = waits(auto_update.DISK, "/ 342")
+        self.assertEqual(0, auto_update.run())
+        self.assertEqual((auto_update.SKIPPED, auto_update.DISK, "/ 342"), self.last_try())
+        # An error is one of its own: prepare() has looked at the drive (test_a_drive_so_full_that_apt_says_nothing).
+        self.prepare.return_value = error()
+        self.assertEqual(1, auto_update.run())
+        self.assertEqual(auto_update.FAILED, self.last_try()[0])
         self.assertEqual(1, self.upgrade.call_count)
 
     def test_a_full_disk_before_its_turn(self) -> None:

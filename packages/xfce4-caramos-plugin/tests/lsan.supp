@@ -4,3 +4,5 @@ leak:libfontconfig
 leak:garcon_menu_load
 # GTK's accessibility bridge keeps its D-Bus connection to the end.
 leak:atk_bridge_adaptor_init
+# GTK 3 forgets the list node of a popover's window, 24 bytes each time one opens (destroyed or taken off alike).
+leak:gtk_widget_register_window

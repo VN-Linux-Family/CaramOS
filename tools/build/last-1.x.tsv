@@ -1,6 +1,8 @@
 # <both|cinnamon|xfce> TAB <package>
-# Every package of the last public images of CaramOS 1.x (1.7.0): the names of casper/filesystem.manifest. The images of 2.x are
-# held against it (dropped-packages.tsv). A newer 1.x image takes this one's place: `iso_image.py last-1x CINNAMON XFCE`.
+# Every package that a computer installed from the last public images of CaramOS 1.x (1.7.0) keeps: the names of
+# casper/filesystem.manifest less those of casper/filesystem.manifest-remove. The images of 2.x are held against it, less
+# their own filesystem.manifest-remove (dropped-packages.tsv). A newer 1.x image takes this one's place:
+# `iso_image.py last-1x CINNAMON XFCE CINNAMON-REMOVE XFCE-REMOVE`.
 both	7zip
 both	accountsservice
 both	acl
@@ -50,9 +52,6 @@ both	bluez
 both	bluez-cups
 both	bluez-obexd
 both	bolt
-both	boot-repair
-both	boot-sav
-both	boot-sav-extra
 both	brasero-common
 both	brltty
 both	bsdextrautils
@@ -213,14 +212,6 @@ both	finalrd
 both	findutils
 both	fingwit
 both	firefox
-both	firefox-locale-de
-both	firefox-locale-en
-both	firefox-locale-es
-both	firefox-locale-fr
-both	firefox-locale-it
-both	firefox-locale-nl
-both	firefox-locale-pt
-both	firefox-locale-ru
 both	firefox-locale-vi
 both	firmware-sof-signed
 both	flameshot
@@ -348,8 +339,6 @@ both	gir1.2-xmlb-2.0
 cinnamon	gir1.2-xreader
 both	gir1.2-xviewer-3.0
 both	gkbd-capplet
-both	glade2script
-both	glade2script-python3
 both	glib-networking
 both	glib-networking-common
 both	glib-networking-services
@@ -376,8 +365,6 @@ both	gnome-themes-extra
 both	gnome-themes-extra-data
 both	gnupg
 both	gnupg-utils
-both	gparted
-both	gparted-common
 both	gpg
 both	gpg-agent
 both	gpgconf
@@ -386,8 +373,6 @@ both	gpgv
 both	grep
 both	groff-base
 both	grub-common
-both	grub-efi-amd64-bin
-both	grub-efi-amd64-signed
 both	grub-gfxpayload-lists
 both	grub-pc
 both	grub-pc-bin
@@ -426,35 +411,10 @@ both	hplip
 both	hplip-data
 both	html2text
 both	humanity-icon-theme
-both	hunspell-de-at-frami
-both	hunspell-de-ch-frami
-both	hunspell-de-de-frami
-both	hunspell-en-au
-both	hunspell-en-ca
-both	hunspell-en-gb
 both	hunspell-en-us
-both	hunspell-en-za
-both	hunspell-es
-both	hunspell-fr
-both	hunspell-fr-classical
-both	hunspell-it
-both	hunspell-nl
-both	hunspell-pt-br
-both	hunspell-ru
 both	hw-probe
 both	hwdata
 both	hwinfo
-both	hyphen-de
-both	hyphen-en-ca
-both	hyphen-en-gb
-both	hyphen-en-us
-both	hyphen-es
-both	hyphen-fr
-both	hyphen-it
-both	hyphen-nl
-both	hyphen-pt-br
-both	hyphen-pt-pt
-both	hyphen-ru
 both	i2c-tools
 both	i965-va-driver
 cinnamon	ibus
@@ -504,39 +464,10 @@ both	kmod
 both	kpartx
 both	kpartx-boot
 both	krb5-locales
-both	language-pack-de
-both	language-pack-de-base
 both	language-pack-en
 both	language-pack-en-base
-both	language-pack-es
-both	language-pack-es-base
-both	language-pack-fr
-both	language-pack-fr-base
-both	language-pack-gnome-de
-both	language-pack-gnome-de-base
 both	language-pack-gnome-en
 both	language-pack-gnome-en-base
-both	language-pack-gnome-es
-both	language-pack-gnome-es-base
-both	language-pack-gnome-fr
-both	language-pack-gnome-fr-base
-both	language-pack-gnome-it
-both	language-pack-gnome-it-base
-both	language-pack-gnome-nl
-both	language-pack-gnome-nl-base
-both	language-pack-gnome-pt
-both	language-pack-gnome-pt-base
-both	language-pack-gnome-ru
-both	language-pack-gnome-ru-base
-both	language-pack-it
-both	language-pack-it-base
-both	language-pack-nl
-both	language-pack-nl-base
-both	language-pack-pt
-both	language-pack-pt-base
-both	language-pack-ru
-both	language-pack-ru-base
-both	language-selector-common
 both	laptop-detect
 both	less
 both	libaa1
@@ -710,7 +641,6 @@ both	libdc1394-25
 both	libdconf1
 both	libde265-0
 both	libdebconfclient0
-both	libdebian-installer4
 both	libdebuginfod-common
 both	libdebuginfod1t64
 both	libdecor-0-0
@@ -1159,7 +1089,6 @@ cinnamon	libpangomm-2.48-1t64
 both	libpangoxft-1.0-0
 both	libpaper-utils
 both	libpaper1
-both	libparted-fs-resize0t64
 both	libparted2t64
 both	libpcap0.8t64
 both	libpcaudio0
@@ -1616,7 +1545,6 @@ cinnamon	mint-info-cinnamon
 xfce	mint-info-xfce
 both	mint-l-icons
 both	mint-l-theme
-both	mint-live-session
 cinnamon	mint-meta-cinnamon
 both	mint-meta-core
 xfce	mint-meta-xfce
@@ -1652,15 +1580,6 @@ cinnamon	muffin
 cinnamon	muffin-common
 cinnamon	muffin-dbg
 xfce	mugshot
-both	mythes-de
-both	mythes-de-ch
-both	mythes-en-au
-both	mythes-en-us
-both	mythes-es
-both	mythes-fr
-both	mythes-it
-both	mythes-pt-pt
-both	mythes-ru
 both	nano
 both	nautilus-data
 both	ncurses-base
@@ -1707,7 +1626,6 @@ both	packagekit-tools
 both	papirus-icon-theme
 both	parted
 both	passwd
-both	pastebinit
 both	patch
 both	patchutils
 xfce	pavucontrol
@@ -1794,7 +1712,6 @@ both	python3-cryptography
 both	python3-cups
 both	python3-cupshelpers
 both	python3-dbus
-both	python3-debconf
 both	python3-debian
 both	python3-defer
 both	python3-deprecation
@@ -1923,7 +1840,6 @@ both	session-migration
 both	sgml-base
 both	sgml-data
 both	shared-mime-info
-both	shim-signed
 both	simple-scan
 both	slick-greeter
 both	smartmontools
@@ -1968,14 +1884,6 @@ xfce	thunar-archive-plugin
 xfce	thunar-data
 xfce	thunar-media-tags-plugin
 xfce	thunar-volman
-both	thunderbird-locale-de
-both	thunderbird-locale-en
-both	thunderbird-locale-es
-both	thunderbird-locale-fr
-both	thunderbird-locale-it
-both	thunderbird-locale-nl
-both	thunderbird-locale-pt
-both	thunderbird-locale-ru
 both	time
 both	timeshift
 both	tnftp
@@ -1987,11 +1895,6 @@ xfce	tumbler
 xfce	tumbler-common
 both	tzdata
 both	tzdata-legacy
-both	ubiquity
-both	ubiquity-casper
-both	ubiquity-frontend-gtk
-both	ubiquity-slideshow-mint
-both	ubiquity-ubuntu-artwork
 both	ubuntu-dbgsym-keyring
 both	ubuntu-drivers-common
 both	ubuntu-keyring
@@ -2021,24 +1924,15 @@ both	vim-tiny
 both	vulkan-tools
 both	wamerican
 both	warpinator
-both	wbrazilian
-both	wbritish
 both	webapp-manager
 both	webp-pixbuf-loader
-both	wfrench
 both	wget
 both	whiptail
 both	wireless-regdb
 both	wireless-tools
 both	wireplumber
-both	witalian
 both	wmctrl
-both	wngerman
-both	wogerman
 both	wpasupplicant
-both	wportuguese
-both	wspanish
-both	wswiss
 both	x11-apps
 both	x11-common
 both	x11-session-utils

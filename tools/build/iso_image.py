@@ -12,8 +12,11 @@ Commands (see `--help` of each):
   manifest ROOT                          the packages of ROOT in the format of casper/filesystem.manifest
   check-root ROOT --edition E --version V --manifest-remove FILE
   check-medium DIR ROOT --edition E      DIR is the medium (build/custom), ROOT its unpacked image
-  lost NEW --edition E                   a manifest of 2.x against the packages of the last 1.x image
-  last-1x CINNAMON XFCE                  the two manifests of a newer 1.x image as last-1.x.tsv, on the output
+  lost NEW --edition E [--manifest-remove FILE]
+                                         a manifest of 2.x, or the list of an installed computer, against the
+                                         packages that a computer installed from the last 1.x image keeps
+  last-1x CINNAMON XFCE CINNAMON-REMOVE XFCE-REMOVE
+                                         the manifests and manifest-removes of a newer 1.x image as last-1.x.tsv
   changes OLD NEW --edition E [--rules]  two manifests; `--rules` prints the newer packages as rules for qa_golden.py
   files OLD.iso NEW.iso --edition E      two whole ISOs, file by file (needs xorriso and unsquashfs)
 
@@ -524,8 +527,10 @@ def _check_names(root: Path, version: str) -> list[str]:
     return []
 
 
-def lost_since_1x(names: Iterable[str], edition: str, last: Path = LAST_1X, dropped: Path = DROPPED_PACKAGES) -> list[str]:
-    """One FAIL line for each package that the last image of 1.x had, that is not in `names`, and that no row of
+def lost_since_1x(names: Iterable[str], edition: str, last: Path = LAST_1X, dropped: Path = DROPPED_PACKAGES,
+                  removed: Iterable[str] = ()) -> list[str]:
+    """One FAIL line for each package that a computer installed from the last image of 1.x has, that is not in `names`
+    less `removed` (what the installer of the new image takes away: its filesystem.manifest-remove), and that no row of
     dropped-packages.tsv explains. Names without `:<arch>`."""
     def of_edition(path: Path, width: int, shape: str) -> list[str]:
         rows = _tsv_rows(path, width, shape)
@@ -536,12 +541,14 @@ def lost_since_1x(names: Iterable[str], edition: str, last: Path = LAST_1X, drop
     had = of_edition(last, 2, "<both|cinnamon|xfce> TAB <package>")
     known = of_edition(dropped, 3, "<both|cinnamon|xfce> TAB <package or pattern> TAB <reason>")
     return [f"FAIL lost: {name} was in CaramOS 1.x, is not here, and has no row in {dropped.name}"
-            for name in sorted(set(had) - set(names)) if not any(fnmatch.fnmatchcase(name, one) for one in known)]
+            for name in sorted(set(had) - (set(names) - set(removed)))
+            if not any(fnmatch.fnmatchcase(name, one) for one in known)]
 
 
-def last_1x(cinnamon: str, xfce: str) -> str:
-    """last-1.x.tsv of two manifests, without the lines at its top."""
-    first, second = _names_in(cinnamon), _names_in(xfce)
+def last_1x(cinnamon: str, xfce: str, cinnamon_remove: str, xfce_remove: str) -> str:
+    """last-1.x.tsv of two manifests, each without the names of its filesystem.manifest-remove (what the installer
+    removes, so what a computer installed from that image keeps), without the lines at its top."""
+    first, second = _names_in(cinnamon) - _names_in(cinnamon_remove), _names_in(xfce) - _names_in(xfce_remove)
     where = {name: "both" if name in first & second else "cinnamon" if name in first else "xfce" for name in first | second}
     return "".join(f"{edition}\t{name}\n" for name, edition in sorted(where.items()))
 
@@ -557,7 +564,7 @@ def check_root(root: Path, edition: str, version: str, manifest_remove: Path) ->
     return [
         *_check_packages(root, edition, pkgs, stanzas),
         *_check_versions(root, edition, pkgs),
-        *(lost_since_1x(pkgs, edition) if _series_of(root) == "resolute" else []),
+        *(lost_since_1x(pkgs, edition, removed=_names_of(manifest_remove)) if _series_of(root) != "noble" else []),
         *_check_kernel(root, pkgs),
         *_check_removed(pkgs),
         *_check_installer(pkgs, manifest_remove),
@@ -1267,12 +1274,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("medium", type=Path)
     p.add_argument("root", type=Path)
     p.add_argument("--edition", required=True, choices=EDITIONS)
-    p = sub.add_parser("lost", help="what the last 1.x image had and a manifest of 2.x lacks")
+    p = sub.add_parser("lost", help="what a computer of the last 1.x image keeps and a manifest of 2.x lacks")
     p.add_argument("new", type=Path)
     p.add_argument("--edition", required=True, choices=EDITIONS)
-    p = sub.add_parser("last-1x", help="last-1.x.tsv of the two manifests of a 1.x image")
+    p.add_argument("--manifest-remove", type=Path, help="of the 2.x image; not for the list of an installed computer")
+    p = sub.add_parser("last-1x", help="last-1.x.tsv of the manifests and manifest-removes of a 1.x image")
     p.add_argument("cinnamon", type=Path)
     p.add_argument("xfce", type=Path)
+    p.add_argument("cinnamon_remove", type=Path)
+    p.add_argument("xfce_remove", type=Path)
     p = sub.add_parser("changes", help="the packages two manifests differ in")
     p.add_argument("old", type=Path)
     p.add_argument("new", type=Path)
@@ -1307,9 +1317,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "check-medium":
             return _emit(check_medium(args.medium, args.root, args.edition))
         if args.command == "lost":
-            return _emit(lost_since_1x(_names_in(args.new.read_text(encoding="utf-8")), args.edition))
+            removed = _names_of(args.manifest_remove) if args.manifest_remove else set()
+            return _emit(lost_since_1x(_names_in(args.new.read_text(encoding="utf-8")), args.edition, removed=removed))
         if args.command == "last-1x":
-            sys.stdout.write(last_1x(args.cinnamon.read_text(encoding="utf-8"), args.xfce.read_text(encoding="utf-8")))
+            sys.stdout.write(last_1x(*(path.read_text(encoding="utf-8")
+                                       for path in (args.cinnamon, args.xfce, args.cinnamon_remove, args.xfce_remove))))
             return 0
         if args.command == "changes":
             lines = package_changes(args.old.read_text(encoding="utf-8"), args.new.read_text(encoding="utf-8"),

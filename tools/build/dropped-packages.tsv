@@ -26,7 +26,7 @@ cinnamon	gnome-system-monitor	the system monitor is Superlight
 cinnamon	gnome-terminal	the terminal is Velocitty
 cinnamon	gnome-terminal-data	the terminal is Velocitty
 cinnamon	gnome-power-manager	the graphs of the battery, in English only; the battery itself is in System Settings
-cinnamon	gnome-settings-daemon-common	only for gnome-power-manager
+cinnamon	gnome-settings-daemon-common	the settings of gnome-settings-daemon and mutter, which Cinnamon does not use; on 1.x gnome-power-manager pulled it in
 both	yelp	the help pages of GNOME programs, in English only; Mint 27 has none
 both	yelp-xsl	the help pages of GNOME programs, in English only; Mint 27 has none
 both	neofetch	gone from Ubuntu; our fastfetch brings the command
@@ -38,7 +38,6 @@ both	python3-aptdaemon.gtk3widgets	aptkit has its place in Mint's programs
 both	policykit-1	an empty package that only named polkitd and pkexec, which are there
 both	policykit-1-gnome	the window that asks for the password is mate-polkit's, or xfce-polkit's on Xfce
 both	grub-common	its files are in grub2-common
-both	isc-dhcp-client	NetworkManager asks for the address by itself
 both	isc-dhcp-common	NetworkManager asks for the address by itself
 both	wireless-tools	gone from Ubuntu; iw has its place
 both	xserver-xorg-video-vmware	the kernel and the driver of the X server itself draw in VMware
@@ -53,7 +52,7 @@ both	packagekit-tools	gone from Ubuntu; a command that nothing of ours calls
 both	p7zip	empty packages that only named 7zip, which is there
 both	p7zip-full	empty packages that only named 7zip, which is there
 both	pinentry-curses	the password of a key is asked for in a window (pinentry-gnome3)
-both	keyboxd	GnuPG only suggests it now
+both	keyboxd	the package gpg of Ubuntu 26.04 has it
 both	cpdb-backend-cups	for the print window of GTK 4 programs, which talks to CUPS itself
 both	evolution-data-server	the calendars of gnome-calendar and of the panel; Clockenstein has a store of its own
 both	geoclue-2.0	the weather and the place of gnome-calendar
@@ -66,14 +65,13 @@ both	qt5-style-plugin-*	gone from Ubuntu; qt5-gtk-platformtheme draws Qt 5 progr
 both	qt5-style-plugins	gone from Ubuntu; qt5-gtk-platformtheme draws Qt 5 programs like the others
 both	fonts-mathjax	only for the EPUB pages of Xreader; EPUB opens in Xepub
 both	libjs-mathjax	only for the EPUB pages of Xreader; EPUB opens in Xepub
-cinnamon	gir1.2-camel-1.2	only for Cinnamon 6.6 and its lock screen
+cinnamon	gir1.2-camel-1.2	only for the event server of the panel calendar in Cinnamon 6.6
 cinnamon	gir1.2-caribou-1.0	only for Cinnamon 6.6 and its lock screen
-cinnamon	gir1.2-ecal-2.0	only for Cinnamon 6.6 and its lock screen
-cinnamon	gir1.2-edataserver-1.2	only for Cinnamon 6.6 and its lock screen
+cinnamon	gir1.2-ecal-2.0	only for the event server of the panel calendar in Cinnamon 6.6
+cinnamon	gir1.2-edataserver-1.2	only for the event server of the panel calendar in Cinnamon 6.6
 cinnamon	gir1.2-gkbd-3.0	only for Cinnamon 6.6 and its lock screen
 cinnamon	libcaribou-common	only for Cinnamon 6.6 and its lock screen
-both	gir1.2-ayatanaappindicator3-0.1	another version of the same is there under another name
-both	gir1.2-girepository-2.0	another version of the same is there under another name
+both	gir1.2-girepository-2.0	nothing in the image pulls it in; a program from the archive that needs it brings it along
 both	libkf5*-data	only for libraries of KDE 5 that nothing here needs any more
 both	libproxy1-plugin-gsettings	a library under its old name; the new name is there, or nothing needs it
 both	libproxy1-plugin-networkmanager	a library under its old name; the new name is there, or nothing needs it
@@ -93,3 +91,5 @@ cinnamon	python3-pyasyncore	nothing in the image needs this Python library any m
 cinnamon	python3-pyinotify	nothing in the image needs this Python library any more
 cinnamon	python3-tz	nothing in the image needs this Python library any more
 both	systemd-dev	files for building packages
+both	casper	only for the live session: the installer of 2.0 removes it (filesystem.manifest-remove)
+both	finalrd	only for the live session: the installer of 2.0 removes it (filesystem.manifest-remove)

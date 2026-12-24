@@ -26,11 +26,16 @@ khác: xfdesktop 4.18 để "Create Folder..." ngay trên menu, còn các loại
   `~/Templates`, rồi "Empty File"). "Create Launcher..." và "Create URL Link..." giữ nguyên. Menu của biểu tượng thư
   mục, tệp không có mục tạo thư mục nên không đổi. Chữ là hai chuỗi mới "_New", "_Folder"; bản vá thêm bản dịch tiếng
   Việt vào `po/vi.po` ("_Mới", "_Thư mục", như Nemo).
+- `debian/patches/caramos-vietnamese.patch` (`po/vi.po`): bản dịch gốc là của xfdesktop 4.4 (2006), nên phiên tiếng Việt
+  có "Trash", "File System" trên màn hình nền, "Copy", "Paste", "Move to Trash" trong menu chuột phải, và gần hết cửa sổ
+  cài đặt màn hình nền là tiếng Anh. Bản vá thêm đủ chữ tiếng Việt cho những gì người dùng nhìn thấy. Chữ của dòng lệnh
+  (`xfdesktop --help`) để nguyên. `make test` báo đỏ khi một chữ mới của xfdesktop chưa có tiếng Việt.
 
 ## Dùng
 
 ```bash
 make deb          # dựng .deb trong container Ubuntu 24.04 (build/*.deb)
+make test         # phiên tiếng Việt không còn chữ tiếng Anh nào (cần gettext, dpkg-dev)
 make source       # gói nguồn cho PPA
 make upload-test  # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/release/README.md)
 make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản

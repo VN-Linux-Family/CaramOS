@@ -25,7 +25,7 @@ UBUNTU_DSC := $(BUILD)/$(PACKAGE)_$(UBUNTU_VERSION).dsc
 TREE := $(BUILD)/xfdesktop-$(UPSTREAM_VERSION)
 UID_GID := $(shell id -u):$(shell id -g)
 
-.PHONY: help orig ubuntu-diff tree source deb upload upload-test clean
+.PHONY: help orig ubuntu-diff tree source deb test upload upload-test clean
 
 help:
 	@printf '%s\n' 'xfdesktop4: the Xfce desktop, with "New > Folder" and the documents in its right-click menu' '' \
@@ -33,6 +33,7 @@ help:
 	  '  make ubuntu-diff  Show how debian/ differs from Ubuntu $(UBUNTU_VERSION)'"'"'s' \
 	  '  make source       Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
 	  '  make deb          Build the .debs in an Ubuntu 24.04 container (build/*.deb)' \
+	  '  make test         Check that a Vietnamese session has no English words left (needs gettext, dpkg-dev)' \
 	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
 	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
 	  '  make clean        Remove build/'
@@ -40,7 +41,7 @@ help:
 # fetch(file, sha256)
 define fetch
 mkdir -p $(BUILD)
-curl -fsSL -o '$(1).part' '$(LP_FILES)/$(notdir $(1))'
+curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 -o '$(1).part' '$(LP_FILES)/$(notdir $(1))'
 echo '$(2)  $(1).part' | sha256sum -c --quiet
 mv '$(1).part' '$(1)'
 endef
@@ -82,6 +83,10 @@ deb: tree
 	    "/build/xfdesktop-$(UPSTREAM_VERSION)/debian/control" >/dev/null; \
 	  cd "/build/xfdesktop-$(UPSTREAM_VERSION)" && dpkg-buildpackage -b -us -uc'
 	@ls -1 $(BUILD)/*_$(VERSION)_*.deb
+
+test: tree
+	cd '$(TREE)' && dpkg-source --before-build .
+	python3 -B tests/test_vietnamese.py '$(TREE)'
 
 # HEAD, never the working tree: tools/release/upload.py checks, builds, signs and sends (tools/release/README.md).
 upload:

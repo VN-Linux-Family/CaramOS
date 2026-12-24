@@ -15,7 +15,7 @@ from harness import debs
 from realfiles import PRISTINE_27, apply_patch
 
 PO = PACKAGE_DIR / "series/resolute/po"
-PROGRAMS = ("clockenstein", "superlight", "unfold", "velocitty", "xepub")
+PROGRAMS = ("clockenstein", "superlight", "unfold", "velocitty", "xepub")  # the others: test_vietnamese_words.py
 LANGPACK = "usr/share/locale-langpack/vi/LC_MESSAGES"
 # %d, %s, %(name)s, {text}, and %% as it is.
 PLACE_RE = re.compile(r"%(?:\(\w+\))?[ds%]|\{\w+\}")
@@ -30,7 +30,6 @@ def catalog(program: str) -> gettext.GNUTranslations:
 class CatalogTests(unittest.TestCase):
     def test_every_text_has_its_places(self) -> None:
         """A lost %s is an error in the program, in Vietnamese only."""
-        self.assertEqual(sorted(path.name for path in PO.iterdir()), sorted(PROGRAMS))
         for program in PROGRAMS:
             texts = {key: text for key, text in catalog(program)._catalog.items() if key != ""}
             self.assertGreater(len(texts), 80)
@@ -64,7 +63,8 @@ class PackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             subprocess.run(["dpkg-deb", "-x", str(common), folder], check=True)
             found = sorted(path.stem for path in Path(folder, LANGPACK).glob("*.mo"))
-        self.assertEqual(found, sorted(PROGRAMS) if SERIES == "resolute" else [])
+        every = sorted(path.name for path in PO.iterdir())
+        self.assertEqual(found, every if SERIES == "resolute" else [])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,6 @@
+--- a/usr/share/applications/mintsysadm.desktop
++++ b/usr/share/applications/mintsysadm.desktop
+@@ -159,2 +159,3 @@
+ Exec=pkexec mintsysadm
++Keywords[vi]=system;administration;boot;grub;kernel;environment;variables;sleep;suspend;hibernate;hybrid;swap;resume;quản trị;hệ thống;khởi động;biến môi trường;tạm ngưng;ngủ đông;người dùng;tài khoản;quan tri;he thong;khoi dong;bien moi truong;tam ngung;ngu dong;nguoi dung;tai khoan;
+ Icon=mintsysadm

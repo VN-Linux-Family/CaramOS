@@ -1,0 +1,40 @@
+Files: series/resolute/patches/captain-buttons/*
+       series/resolute/po/captain/*
+Copyright: 2024 Linux Mint Project <root@linuxmint.com>
+           2026 Vietnam Linux Family (the added words)
+License: GPL-2+
+Comment: Texts of Linux Mint 27's package captain, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/linuxmint/captain
+
+Files: tests/data/mint-27/captain/*
+Copyright: 2024 Linux Mint Project <root@linuxmint.com>
+License: GPL-2+
+Comment: Unchanged files of Linux Mint 27's package captain, which the tests patch.
+
+Files: series/resolute/patches/mintsysadm-menu/*
+       series/resolute/po/mintsysadm/*
+       tests/data/words/mintsysadm.txt
+Copyright: 2026 Linux Mint <root@linuxmint.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: Texts of Linux Mint 27's package mintsysadm, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/linuxmint/mintsysadm
+
+Files: tests/data/mint-27/mintsysadm/usr/share/applications/mintsysadm.desktop
+Copyright: 2026 Linux Mint <root@linuxmint.com>
+License: GPL-3+
+Comment: Unchanged file of Linux Mint 27's package mintsysadm, which the tests patch.
+
+Files: series/resolute/po/mintreport/*
+Copyright: 2017 Linux Mint
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: Texts of Linux Mint 27's package mintreport, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/linuxmint/mintreport
+
+Files: series/resolute/po/thingy/*
+Copyright: 2021 Linux Mint <root@linuxmint.com>
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-3+
+Comment: Texts of Linux Mint 27's package thingy, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/linuxmint/thingy

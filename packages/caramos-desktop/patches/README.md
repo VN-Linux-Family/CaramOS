@@ -17,7 +17,8 @@ The context lines and the removed lines come from the packages and keep their li
 `tests/data/mint-27/<package>/` and `tests/data/noble-xfce/<package>/` are the packages' alone.
 [`debian/copyright.d/60-cinnamon-code`](../debian/copyright.d/60-cinnamon-code) and
 [`60-xfce-plugins`](../debian/copyright.d/60-xfce-plugins), and for the packages of resolute
-[`70-mint-27`](../series/resolute/debian/copyright.d/70-mint-27), say the same in every package's copyright file; change
+[`70-mint-27`](../series/resolute/debian/copyright.d/70-mint-27) and
+[`71-words`](../series/resolute/debian/copyright.d/71-words), say the same in every package's copyright file; change
 them and this file together.
 
 | Package | Patches | Licence of its lines |
@@ -27,6 +28,8 @@ them and this file together.
 | `mintreport` | `mintreport-look` | GPL-3+ |
 | `clockenstein-calendar`, `clockenstein-clocks` (source `clockenstein`) | for Mint 27 alone `vietnamese-calendar`, `vietnamese-clocks` | GPL-3 |
 | `unfold`, `velocitty`, `superlight`, `xepub` | for Mint 27 alone `vietnamese-<package>` | GPL-3+ |
+| `captain` | for Mint 27 alone `captain-buttons` | GPL-2+ |
+| `mintsysadm` | for Mint 27 alone `mintsysadm-menu` | GPL-3+ |
 | `mint-artwork` | none, only `linuxmint.xml` in the test data | GPL-3+ |
 | `xfce4-whiskermenu-plugin` | `whiskermenu-in-panel` | GPL-2+ |
 | `xfce4-docklike-plugin` | `docklike-in-panel` | GPL-3 |

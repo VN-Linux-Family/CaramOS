@@ -1318,7 +1318,14 @@ def panel_pid():
 
 
 def stop_panel():
-    subprocess.run([PANEL, "--quit"], capture_output=True)
+    """xfce4-panel --quit with no panel running does not end (seen on 1.7.0 after a change killed halfway): the engine
+    held its lock and every later change waited. So only a running panel is asked, and not for longer than QUIT_WAIT."""
+    if not panel_running():
+        return
+    try:
+        subprocess.run([PANEL, "--quit"], capture_output=True, timeout=QUIT_WAIT)
+    except subprocess.TimeoutExpired:
+        pass
     waited = 0.0
     while panel_running() and waited < QUIT_WAIT:
         time.sleep(0.2)

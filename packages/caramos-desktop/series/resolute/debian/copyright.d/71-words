@@ -38,3 +38,13 @@ Copyright: 2021 Linux Mint <root@linuxmint.com>
 License: GPL-3+
 Comment: Texts of Linux Mint 27's package thingy, and their Vietnamese ones, which are CaramOS's.
  https://github.com/linuxmint/thingy
+
+Files: series/resolute/po/cinnamon/*
+       series/resolute/po/cinnamon-control-center/*
+       series/resolute/po/cinnamon-settings-daemon/*
+       series/resolute/po/nemo/*
+Copyright: 2013-2014 Clement Lefebvre
+           2026 Vietnam Linux Family (the Vietnamese lines)
+License: GPL-2+
+Comment: Texts of Linux Mint 27's package cinnamon-l10n, and their Vietnamese ones, which are CaramOS's.
+ https://github.com/linuxmint/cinnamon-translations

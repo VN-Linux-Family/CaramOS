@@ -18,7 +18,8 @@ from test_vietnamese import PLACE_RE, PO, PROGRAMS, catalog
 MINTSYSADM = PACKAGE_DIR / "tests/data/words/mintsysadm.txt"
 # How many texts each catalog has. One less is a text that people see in English again.
 TEXTS = {
-    "captain": 2, "mintreport": 2, "mintsysadm": 193, "thingy": 40,
+    "captain": 2, "cinnamon": 185, "cinnamon-control-center": 3, "cinnamon-settings-daemon": 3, "mintreport": 2,
+    "mintsysadm": 193, "nemo": 55, "thingy": 40,
 }
 # The same word in both languages.
 SAME = re.compile(r"""[\W\d]*                                                  # a number, a sign
@@ -132,6 +133,14 @@ class MenuTests(unittest.TestCase):
         self.assertEqual([line for line in after if line not in added], before)
         [english] = [line for line in before if line.startswith("Keywords=")]
         self.assertEqual(added, ["Keywords[vi]=" + catalog("mintsysadm").gettext(english.partition("=")[2])])
+
+
+    def test_the_menu_and_cinnamon_call_the_screenshots_the_same(self) -> None:
+        [item] = [item for item in PRISTINE_27 if item.patch == "vietnamese-screenshot"]
+        before, after = item.file.read_text("utf-8").splitlines(), patched(item).decode().splitlines()
+        english = [line.partition("=")[2] for line in before if re.match(r"(Name|Comment|Keywords)=", line)]
+        ours = [line.partition("=")[2] for line in after if line not in before]
+        self.assertEqual(ours, [catalog("cinnamon").gettext(text) for text in english])
 
 
 class CaptainTests(unittest.TestCase):

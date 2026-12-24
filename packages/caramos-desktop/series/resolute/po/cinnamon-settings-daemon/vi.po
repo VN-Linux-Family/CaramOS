@@ -1,0 +1,24 @@
+# cinnamon-l10n 6.8.3 of Linux Mint 27: the texts of cinnamon-settings-daemon that Mint leaves in English, in Vietnamese.
+# The English texts: Copyright 2013-2014 Clement Lefebvre (https://github.com/linuxmint/cinnamon-translations), GPL-2+.
+# The Vietnamese ones: Copyright 2026 Vietnam Linux Family, the same licence.
+msgid ""
+msgstr ""
+"Project-Id-Version: cinnamon-settings-daemon 6.8.3\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#, c-format
+msgid "%s Stopped"
+msgstr "Đã đóng %s"
+
+msgid "System memory is nearly full and the program was forced to stop."
+msgstr "Máy gần hết bộ nhớ nên hệ thống đã phải đóng ứng dụng này."
+
+msgid "Virtual Terminal Stopped"
+msgstr "Đã đóng một phiên dòng lệnh"

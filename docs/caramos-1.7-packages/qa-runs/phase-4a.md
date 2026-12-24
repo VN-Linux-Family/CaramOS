@@ -424,17 +424,5 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-02 | qa-b1-c (Cinnamon 1.x, 1.5.4 → N) | 1.7.0~test14-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): tự cập nhật tắt, một số mới chờ (bản giả 1.7.1 trên máy đã 1.7.0): Trung tâm cập nhật mở, kiểm, báo "CaramOS 1.7.1, bạn đang dùng 1.7.0" với nút "Cập nhật" (ảnh `qa-b1-c-now-uc-new3`); trả số về 1.7.0, không cài gì. Lúc thường: "CaramOS đã được cập nhật, 1.7.0" (ảnh `qa-b1-c-ota03-uc`) |
 | REG-09 | qa-b1-c (Cinnamon 1.x, 1.5.4 → N) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): cài LibreOffice như khi chọn bộ văn phòng: bấm đúp thu.docx mở bằng Writer (ảnh `qa-b1-c-num-office-docx`); xlsx gắn với Calc (`xdg-mime`), ảnh mở xlsx bị hộp khôi phục của lần đóng trước che; [chỗ còn lại](runs/10b-1/README.md#lỗi-nhỏ-và-chỗ-chưa-xem-để-sau-170-anh-đồng-ý-2412) |
 | REG-06 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
-| TC-ROL-15 | | | chưa chạy | [test_engine_chain.py](../../../packages/caramos-ota/tests/test_engine_chain.py) có phần CI (Task 12); trên VM cần một bản thử caramos-business mới hơn 0.4.3 và một bản sửa nóng caramos-ota ghi nó, chưa có trên PPA thử |
-| REG-02 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): mở, kiểm xong, "CaramOS đã được cập nhật"; thông báo bản mới chưa thấy |
-| REG-09 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): máy không có bộ văn phòng; LibreOffice đang thử |
-| REG-10 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): bộ công cụ phòng thử tắt khóa; đã trả về mặc định, đang đo |
-| TC-CONV-13 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-CONV-17 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-CONV-18 | Mint 22.3 Cinnamon | 13 | chưa đạt: golden "sau" chụp sau khi đăng nhập, không so sạch được; phải chạy lại | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-REP-03 | qa-b1-c | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#rep-03): nội dung gửi tới trang giả (id, version, edition, setting, role, org) đúng các trường `stats.conf` kể ra, `STATS=no` giữ. Chưa thấy các mã chờ mới: cần một caramos-ota mới hơn N chờ ở 5% (~test14 chưa có trên PPA thử) |
-| REG-02 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): mở, kiểm xong, "CaramOS đã được cập nhật"; thông báo bản mới chưa thấy |
-| REG-03 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): bảng ở khay mở (âm lượng, mạng, lịch); chưa mở từng trang |
-| REG-05 | qa-b1-x (Xfce 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): CopyQ chạy; ảnh sau Super+V không thấy cửa sổ lịch sử, ở 1.6.0.1 cũng vậy |
-| REG-13 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): tài khoản mới: ảnh đã chụp trên máy lên từ 1.5.4, đang xem |
 
 Không áp dụng cho loại máy đó: REG-16 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-17 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-03 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N); REG-07 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N).

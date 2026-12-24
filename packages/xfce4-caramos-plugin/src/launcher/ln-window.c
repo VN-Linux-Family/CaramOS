@@ -285,34 +285,6 @@ static void on_tile_clicked (GtkButton *button, gpointer user_data);
 
 /* A tile: in a grid, a button of the cell's size (117 x 112) with the icon above a name of two lines at most,
  * ellipsized on the second; in a list (view = list), the icon (TOP, may be NULL) before a name of one line. */
-/* A button counts a release as a click only while it knows the pointer is in. The menu opened with the Windows key
- * under a pointer that rests gives it no crossing, and the menu's grab, which GDK turns on at the press, tells it the
- * pointer left: the first click was lost (for-1.7.md, "cú bấm đầu không ăn"). A release inside the button tells it the
- * pointer is in, just before the button looks. */
-static gboolean
-on_release_enter (GtkWidget *button, GdkEventButton *event, gpointer user_data)
-{
-  GdkEvent *enter;
-
-  if (event->button != GDK_BUTTON_PRIMARY || event->x < 0 || event->y < 0
-      || event->x >= gdk_window_get_width (event->window) || event->y >= gdk_window_get_height (event->window))
-    return FALSE;
-  enter = gdk_event_new (GDK_ENTER_NOTIFY);
-  enter->crossing.window = g_object_ref (event->window);
-  enter->crossing.send_event = TRUE;
-  enter->crossing.time = event->time;
-  enter->crossing.x = event->x;
-  enter->crossing.y = event->y;
-  enter->crossing.x_root = event->x_root;
-  enter->crossing.y_root = event->y_root;
-  enter->crossing.mode = GDK_CROSSING_NORMAL;
-  enter->crossing.detail = GDK_NOTIFY_ANCESTOR;
-  gdk_event_set_device (enter, gdk_event_get_device ((GdkEvent *) event));
-  gtk_widget_event (button, enter);
-  gdk_event_free (enter);
-  return FALSE;
-}
-
 static GtkWidget *
 tile_new (LnWindow *w, GtkWidget *top, const char *name)
 {
@@ -357,7 +329,7 @@ tile_new (LnWindow *w, GtkWidget *top, const char *name)
   gtk_widget_set_tooltip_text (button, NULL);
   gtk_widget_show_all (button);
   g_signal_connect (button, "clicked", G_CALLBACK (on_tile_clicked), w);
-  g_signal_connect (button, "button-release-event", G_CALLBACK (on_release_enter), NULL);
+  ln_button_first_click (button);
   return g_object_ref_sink (button);
 }
 
@@ -838,6 +810,7 @@ sidebar_add (LnWindow *w, const char *name, const char *icon, int group)
       GtkWidget *box = styled (gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10), "caramos-ln-group-box");
 
       button = styled (gtk_button_new (), "caramos-ln-group");
+      ln_button_first_click (button);
       label = gtk_label_new (name);
       gtk_box_pack_start (GTK_BOX (box), group_icon_new (icon), FALSE, FALSE, 0);
       gtk_box_pack_start (GTK_BOX (box), label, TRUE, TRUE, 0);
@@ -846,6 +819,7 @@ sidebar_add (LnWindow *w, const char *name, const char *icon, int group)
   else
     {
       button = styled (gtk_button_new_with_label (name), "caramos-ln-group");
+      ln_button_first_click (button);
       label = gtk_bin_get_child (GTK_BIN (button));
     }
   gtk_widget_set_can_focus (button, FALSE);
@@ -1487,6 +1461,7 @@ open_app_menu (LnWindow *w, GtkWidget *tile, int x, int y)
   icon = ln_desktop_icon (app->path);
   if (!pins && icon == NULL && (remove == NULL || app->path == NULL))
     return;
+  ln_entry_take_word (GTK_ENTRY (w->entry), &w->preedit);
   menu = open_menu (w, tile);
   if (pins)
     {
@@ -2463,6 +2438,7 @@ ln_window_new (void)
   gtk_box_pack_start (GTK_BOX (field), overlay, TRUE, TRUE, 0);
   gtk_box_pack_start (GTK_BOX (top), field, TRUE, TRUE, 0);
   w->power_button = styled (gtk_button_new (), "caramos-ln-power-corner");
+  ln_button_first_click (w->power_button);
   image = gtk_image_new_from_icon_name ("system-shutdown-symbolic", GTK_ICON_SIZE_MENU);
   gtk_image_set_pixel_size (GTK_IMAGE (image), 16);
   gtk_container_add (GTK_CONTAINER (w->power_button), image);

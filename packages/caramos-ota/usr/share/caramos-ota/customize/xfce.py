@@ -1333,6 +1333,11 @@ def stop_panel():
     if panel_running():
         subprocess.run(["pkill", "-u", str(os.getuid()), "-x", PANEL], capture_output=True)
         time.sleep(0.5)
+    if panel_running():
+        # One that hangs: its handler of SIGTERM only tells the session not to start it again and asks the main loop to
+        # end. Left alone, the new panel took itself for a second one and ended, and so did this one once it went on.
+        subprocess.run(["pkill", "-KILL", "-u", str(os.getuid()), "-x", PANEL], capture_output=True)
+        time.sleep(0.2)
 
 
 def start_panel():

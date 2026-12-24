@@ -21,6 +21,7 @@ const Util = imports.misc.util;
 const {menuGroups} = require('./menugroups');
 const {everyday, recentRow, parsePins, togglePin} = require('./recent');
 const caramosSearch = require('./caramosSearch');
+const appmenu = require('./appmenu');   // the keys in the small menu
 // Files of the home folder for the search, found while typing pauses (owner 20/12: "2026" found no picture).
 const homesearch = require('./homesearch');
 
@@ -1222,6 +1223,9 @@ var Launcher = class Launcher {
 
     _onKey(event) {
         const sym = event.get_key_symbol();
+        const inMenu = this._menu ? appmenu.menuKey(this._menu, sym) : '';
+        if (inMenu === 'close') this._closePinMenu();
+        if (inMenu) return Clutter.EVENT_STOP;
         if (sym === Clutter.KEY_Escape && this._menu) {
             this._closePinMenu();
             return Clutter.EVENT_STOP;

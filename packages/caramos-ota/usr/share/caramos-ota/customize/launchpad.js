@@ -568,6 +568,9 @@ var Launchpad = class Launchpad {
 
     _onKey(event) {
         const sym = event.get_key_symbol();
+        const inMenu = this._menu ? appmenu.menuKey(this._menu, sym) : '';
+        if (inMenu === 'close') this._closeMenu();
+        if (inMenu) return Clutter.EVENT_STOP;
         if (sym === Clutter.KEY_Escape) {
             if (this._menu) this._closeMenu();
             else if (this.search.get_text() || this._preedit) this._clearSearch();

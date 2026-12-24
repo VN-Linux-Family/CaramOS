@@ -795,6 +795,9 @@ var WinStart = class WinStart {
 
     _onKey(event) {
         const sym = event.get_key_symbol();
+        const inMenu = this._fly ? appmenu.menuKey(this._fly, sym) : '';
+        if (inMenu === 'close') this._closeFlyout();
+        if (inMenu) return Clutter.EVENT_STOP;
         if (sym === Clutter.KEY_Escape) {
             if (this._fly) this._closeFlyout();
             else if (this.search.get_text() || this._preedit) this._clearSearch();

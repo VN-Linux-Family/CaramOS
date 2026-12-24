@@ -1,6 +1,7 @@
 // CaramOS looks: the entries of a right click on an app in the Windows 11 Start (winstart.js) and in Launchpad
 // (launchpad.js), as the CaramOS look's launcher has them (launcher.js, _appItems): "Đưa ra màn hình nền", "Gỡ cài đặt".
 const Cinnamon = imports.gi.Cinnamon;
+const Clutter = imports.gi.Clutter;
 const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const Util = imports.misc.util;
@@ -56,4 +57,24 @@ function place(x, y, width, height, area, scale) {
     return [within(x, width, area.x, area.width), within(y, height, area.y, area.height)];
 }
 
-module.exports = {appItems, place};
+// A key while a small menu is open, as ln_menu_key() on Xfce: Up and Down choose an entry, Enter runs it, any other key
+// closes the menu. menu: its children are the entries' buttons. Returns 'done', 'close', or '' for Escape and a modifier
+// alone (Ctrl+Shift switches the input method), which go on as without a menu.
+function menuKey(menu, sym) {
+    if (sym === Clutter.KEY_Escape || (sym >= 0xffe1 && sym <= 0xffee) || [0xfe03, 0xfe08, 0xfe0a].includes(sym)) return '';
+    const items = menu.get_children(), n = items.length;
+    const chosen = menu._chosen === undefined ? -1 : menu._chosen;
+    if (sym === Clutter.KEY_Return || sym === Clutter.KEY_KP_Enter) {
+        if (chosen < 0) return 'close';
+        items[chosen].emit('clicked', 0);   // may close the menu: it is not looked at again
+        return 'done';
+    }
+    const step = {[Clutter.KEY_Down]: 1, [Clutter.KEY_Up]: -1}[sym];
+    if (!step) return 'close';
+    if (chosen >= 0) items[chosen].remove_style_pseudo_class('hover');
+    menu._chosen = chosen < 0 ? (step > 0 ? 0 : n - 1) : (chosen + step + n) % n;
+    items[menu._chosen].add_style_pseudo_class('hover');
+    return 'done';
+}
+
+module.exports = {appItems, menuKey, place};

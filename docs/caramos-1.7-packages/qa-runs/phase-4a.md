@@ -244,8 +244,8 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | CIN-03 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | CIN-04 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | REL-02 | Launchpad thật | 14, 15 | đạt | [chi tiết](phase-4a-release.md#rel-02) |
-| REL-04, phần thử | Launchpad thật, `caram2a`, `caramxfce2a` | 13, 14, 15 | đạt | [chi tiết, có chặng chưa thấy](phase-4a-release.md#rel-04-phần-thử) |
-| ROL-08 | `caram2a`, `caramxfce2a` | 14 | đạt | [chi tiết, còn chờ bản kế tiếp](phase-4a-release.md#rol-08) |
+| REL-04, phần thử | Launchpad thật, `caram2a`, `caramxfce2a` | 13, 14, 15 | đạt | [chi tiết](phase-4a-release.md#rel-04-phần-thử) |
+| ROL-08 | `caram2a`, `caramxfce2a` | 14, 15 | đạt | [chi tiết](phase-4a-release.md#rol-08) |
 | Gói lẻ trước, bước (a) | qa-b1-x (Xfce) | 1.7.0~test13-0caramos1 (chỉ xfce4-caramos-plugin 2.21.0) | đạt | [runs/10b-1](runs/10b-1/README.md): gói lẻ duy nhất trên máy; màn đăng nhập, desktop, Start, chuột phải, Phòng máy, khay, lịch giống trước (dưới 0,03% điểm ảnh khác, là đồng hồ), gõ "tiếng việt" đúng; RAM 692 → 703 MiB |
 | Gói lẻ trước, bước (a) | qa-b1-c (Cinnamon, Doanh nghiệp) | caramos-business 0.4.3 | đạt | [runs/10b-1](runs/10b-1/README.md): gói lẻ duy nhất trên máy; Doanh nghiệp vẫn chạy (vai trò quản trị, máy chủ nội bộ); các màn giống trước; gõ "tiếng việt" đúng ở u16 và a13 (lần đầu ảnh hỏng vì phép thử để cửa sổ Doanh nghiệp mở, đã chụp lại) |
 | TC-OTA-11 | qa-b1-x (Xfce) | 1.7.0~test13-0caramos1 | đạt | [runs/10b-1](runs/10b-1/README.md): engine lên trong một lần kiểm không ai bấm, migration như cũ (0 chờ), không gói caramos-desktop nào, không bàn giao, `/etc/os-release` vẫn là symlink, qa-golden 0 khác biệt ngoài danh sách cho phép ([diff-x-u16-n13.txt](runs/10b-1/diff-x-u16-n13.txt)). Số 1.7.0 xem bằng bản giả một dòng `PRODUCT_VERSION` theo ghi chú controller 10:08 (bản thử không mang số): os-release vẫn symlink, mọi tệp ghi 1.7.0 ([diff-x-n13-num.txt](runs/10b-1/diff-x-n13-num.txt)). Xem lại với N đã đóng số (Task 12 bước 5) |
@@ -407,6 +407,11 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-13 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
 | REG-15 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
 | TC-OTA-05 | máy cài từ ISO, Cinnamon, ~test14 lên ~test15, kho giả | 14 | đạt | [phase-2.md](phase-2.md#bản-dựng-cuối-test14), [chi tiết](runs/4a-10b5.md#ota-05-trên-máy-cài-từ-iso) |
+| TC-OTA-05 | máy cài từ ISO N = 14, Cinnamon, ~test14 lên ~test16 của PPA thử | 16 | đạt | [chi tiết](phase-2.md#bản-170-lên-máy-cinnamon-đã-cài-từ-iso-n--16) |
+| REG-01 | máy cài từ ISO N = 14, Cinnamon, ~test14 lên ~test16 của PPA thử | 16 | đạt | [chi tiết](phase-2.md#bản-170-lên-máy-cinnamon-đã-cài-từ-iso-n--16) |
+| REG-02 | máy cài từ ISO N = 14, Cinnamon, ~test14 lên ~test16 của PPA thử | 16 | đạt | [chi tiết](phase-2.md#bản-170-lên-máy-cinnamon-đã-cài-từ-iso-n--16) |
+| REG-13 | máy cài từ ISO N = 14, Cinnamon, ~test14 lên ~test16 của PPA thử | 16 | đạt | [chi tiết](phase-2.md#bản-170-lên-máy-cinnamon-đã-cài-từ-iso-n--16) |
+| REG-15 | máy cài từ ISO N = 14, Cinnamon, ~test14 lên ~test16 của PPA thử | 16 | đạt | [chi tiết](phase-2.md#bản-170-lên-máy-cinnamon-đã-cài-từ-iso-n--16) |
 | TC-OTA-05 | máy cài từ ISO, Xfce (máy N), lên ~test901, kho giả | 14 | đạt | [phase-2.md](phase-2.md#bản-dựng-cuối-test14-xfce), [chi tiết](runs/4a-10b5.md#ota-05-trên-máy-cài-từ-iso) |
 | TC-CONV-17 | Mint 22.3 Cinnamon có bốn tài khoản, chuyển bằng PPA thử | 13; 14 cùng bản sửa `c269701e` | đạt | [chi tiết](runs/4a-10b6.md#tc-conv-17); cần `c269701e` có trong bản phát hành |
 | TC-BOOT-04 | — | 13 | chưa chạy: lab không có Windows thật trên máy UEFI | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |

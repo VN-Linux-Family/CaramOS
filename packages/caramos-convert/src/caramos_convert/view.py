@@ -58,7 +58,11 @@ EXTRA = "etc/caramos-convert.d"
 # to download than the lists themselves, and a mirror that has a broken one would stop the conversion for nothing. With
 # `quiet` at 2 apt would not say how much room the packages take. A list whose source is not there any more stays: below
 # 22.3 every look reads two sets of sources, those of the computer and Mint's new ones, and somebody with a mirror of Ubuntu
-# would download all of both lists each time.
+# would download all of both lists each time. Without Use-Pty apt gives dpkg a terminal of its own, and closes it when dpkg
+# has ended, with whatever it has not read yet: on a busy computer the lines that say why it failed. So dpkg writes straight
+# to where apt itself writes, line by line. Never together with APT::Status-Fd=1: apt closes that descriptor for dpkg, and
+# every script would fail at its first echo (locks.run() has a pipe for the status). The price: /var/log/apt/term.log stays
+# empty for these installs, and /var/log/caramos-convert.log has it all.
 CONFIG = """\
 Dir::Etc::SourceList "/dev/null";
 Dir::Etc::SourceParts "{work}/sources.list.d";
@@ -90,6 +94,7 @@ Acquire::Languages "none";
 Acquire::Retries "3";
 DPkg::Lock::Timeout "600";
 DPkg::Options {{ "--force-confdef"; "--force-confold"; }};
+DPkg::Use-Pty "false";
 """
 # Read after CONFIG by every call but the install itself: before the yes no program of the person runs, not even one that
 # is meant for the time before an install.

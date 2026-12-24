@@ -185,7 +185,7 @@ Bản thử N = 13, commit `3a4588e81`. Phần 10b-2: máy cài từ ISO của N
 | REG-03 | máy cài từ ISO, Xfce | 13, trang Wi-Fi và Bluetooth 14 | đạt | [chi tiết](runs/4a-10b4.md#reg-03-trang-wi-fi-và-bluetooth), [các trang khác](runs/4a-10b2-iso.md#reg) |
 | REG-07 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | APP-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](runs/4a-10b4.md#app-02-cài-rồi-gỡ-flameshot-trong-app-center) |
-| APP-02 | máy cài từ ISO, Xfce | 13 | đạt một phần: đã thử với VLC, app này không còn trong danh sách khuyên cài | [chi tiết](runs/4a-10b2-iso.md#app) |
+| APP-02 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](runs/4a-10b4.md#app-02-trên-xfce) |
 | APP-04 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
 | APP-04 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
 | LAB-01 | máy cài từ ISO, Cinnamon | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |

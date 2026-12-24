@@ -2008,6 +2008,20 @@ function wallpaperMarkerPath() {
     return GLib.build_filenamev([GLib.get_user_state_dir(), 'caramos-control-center', 'wallpaper-before-dark']);
 }
 
+// The picture the desktop shows. Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) forwards a picture-uri that a program
+// writes into picture-uri-list and empties picture-uri (and GNOME's); the picture is then the first entry of that
+// list. Cinnamon 6.6 (CaramOS 1.x) has no such key and reads picture-uri as before.
+function shownWallpaperUri(settings) {
+    const uri = settings.get_string('picture-uri');
+    if (uri || !settings.settings_schema.has_key('picture-uri-list')) return uri;
+    for (const entry of settings.get_value('picture-uri-list').deepUnpack()) {
+        let value = entry['picture-uri'];
+        if (value instanceof GLib.Variant) value = value.unpack();
+        if (value) return value;
+    }
+    return '';
+}
+
 function uriPathExists(uri) {
     try {
         const path = Gio.File.new_for_uri(uri).get_path();
@@ -4395,7 +4409,7 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
             const [ok, bytes] = GLib.file_get_contents(marker);
             if (ok) savedUri = new TextDecoder('utf-8').decode(bytes).trim();
         } catch (e) { /* nothing remembered */ }
-        const uri = this._backgroundSettings.get_string('picture-uri');
+        const uri = shownWallpaperUri(this._backgroundSettings);
         let slideshow = false;
         try { slideshow = !!this._slideshowSettings && this._slideshowSettings.get_boolean('slideshow-enabled'); } catch (e) { /* schema variation */ }
         // A remembered wallpaper that no longer exists falls back to the light default.

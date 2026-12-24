@@ -299,6 +299,21 @@ def run(*args, **kw):
     return subprocess.run(list(args), capture_output=True, text=True, **kw).stdout.strip()
 
 
+BACKGROUND = "org.cinnamon.desktop.background"
+
+
+def gs_shown(schema, key):
+    """`gsettings get`, as the desktop shows it. Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) forwards a picture-uri that
+    a program writes into picture-uri-list and empties picture-uri: the picture shown is then the first one of that
+    list. Cinnamon 6.6 (CaramOS 1.x) has no such key, and picture-uri reads as before."""
+    value = run("gsettings", "get", schema, key)
+    if (schema, key) == (BACKGROUND, "picture-uri") and value in ("", "''"):
+        listed = re.search(r"'picture-uri': <('(?:[^'\\]|\\.)*')>", run("gsettings", "get", schema, "picture-uri-list"))
+        if listed and listed.group(1) != "''":
+            return listed.group(1)
+    return value
+
+
 WM = "org.cinnamon.desktop.wm.preferences"
 FONT_MARK = STATE / "font.json"  # the font a look's pick replaced, and the one it wrote (follow_font)
 MONO_MARK = STATE / "mono-font.json"  # the same for the monospace font (set_mono_font)
@@ -539,7 +554,7 @@ def set_desktop(look):
     every = look.get("slideshow")
     folder = None
     if every:
-        uri = run("gsettings", "get", bg, "picture-uri").strip("'")
+        uri = gs_shown(bg, "picture-uri").strip("'")
         folder = "directory://" + uri[len("file://"):].rsplit("/", 1)[0] if uri.startswith("file://") else None
     for key, want in (("image-source", folder), ("delay", str(every) if folder else None),
                       ("slideshow-enabled", "true" if folder else None)):
@@ -656,7 +671,7 @@ def save_orig():
     if ORIG.exists():
         orig = json.loads(ORIG.read_text())
         # Keys added to GS later: their current value is still the user's own (no look has changed them yet).
-        missing = {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS if f"{s} {k}" not in orig["gs"]}
+        missing = {f"{s} {k}": gs_shown(s, k) for s, k in GS if f"{s} {k}" not in orig["gs"]}
         missing_menu = {k: applet_value(*MENU, k) for k in MENU_KEYS if k not in orig["menu"]}
         missing_cal = {k: applet_value(*CAL, k) for k in CAL_KEYS if k not in orig["calendar"]}
         new_shadows = "shadows" not in orig and LIVE  # no look had touched the shadows before this key came
@@ -677,7 +692,7 @@ def save_orig():
         "menu": {k: applet_value(*MENU, k) for k in MENU_KEYS},
         "pins": applet_value(*GWL, "pinned-apps"),
         "calendar": {k: applet_value(*CAL, k) for k in CAL_KEYS},
-        "gs": {f"{s} {k}": run("gsettings", "get", s, k) for s, k in GS},
+        "gs": {f"{s} {k}": gs_shown(s, k) for s, k in GS},
         **({"shadows": get_shadows()} if LIVE else {}),
         "lotus-icons": lotus_icons(),
         "gwl": gwl_labels(),

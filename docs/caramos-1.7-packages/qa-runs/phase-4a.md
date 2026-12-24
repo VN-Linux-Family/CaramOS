@@ -192,3 +192,7 @@ Bản thử N = 13, commit `3a4588e81`. Phần 10b-2: máy cài từ ISO của N
 | LAB-01 | máy cài từ ISO, Xfce | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | LAB-02 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | PERF-02 | máy cài từ ISO, Xfce | 13 | đạt một phần: so với một máy 1.6.0 khác, chưa đo cùng một máy trước và sau khi lên 1.7.0 | [chi tiết](runs/4a-10b2-iso.md#perf) |
+| REL-01 | máy của người phát hành | 13, 14 | đạt | [chi tiết](phase-4a-release.md#rel-01) |
+| REL-02 | Launchpad thật | 14, 15 | chưa đủ: còn lần từ chối vì mã nguồn khác bản đã thử | [chi tiết](phase-4a-release.md#rel-02) |
+| REL-04, phần thử | Launchpad thật, `caram2a`, `caramxfce2a` | 13, 14, 15 | chưa đủ: còn lần gửi `caramos-ota` ~test15 sau `caramos-desktop`, và dừng khẩn | [chi tiết](phase-4a-release.md#rel-04-phần-thử) |
+| ROL-08 | `caram2a`, `caramxfce2a` | 14 | chưa làm: chờ ~test14 | [chi tiết](phase-4a-release.md#rol-08) |

@@ -39,15 +39,8 @@ impl Desktop {
 pub fn shows(desktop: Desktop, image: &Path) -> Result<bool, String> {
     match desktop {
         Desktop::Cinnamon => {
-            let mut shown = gsettings_get(CINNAMON_BACKGROUND, "picture-uri")?;
-            if shown.is_empty() {
-                // Cinnamon 6.8 (CaramOS 2.x) keeps the picture in picture-uri-list and empties picture-uri; 6.6 has
-                // no such key.
-                shown = gsettings_get(CINNAMON_BACKGROUND, "picture-uri-list")
-                    .map(|text| first_listed_uri(&text))
-                    .unwrap_or_default();
-            }
-            Ok(shown == file_uri(image))
+            let shown = gsettings_get(CINNAMON_BACKGROUND, "picture-uri")?;
+            Ok(cinnamon_shows(&shown, &cinnamon_list(), &file_uri(image)))
         }
         Desktop::Xfce => {
             let wanted = image.to_string_lossy();
@@ -65,7 +58,13 @@ pub fn set(desktop: Desktop, image: &Path) -> Result<(), String> {
             if gsettings_get(CINNAMON_SLIDESHOW, "slideshow-enabled").is_ok_and(|value| value == "true") {
                 gsettings_set(CINNAMON_SLIDESHOW, "slideshow-enabled", "false")?;
             }
-            gsettings_set(CINNAMON_BACKGROUND, "picture-uri", &gvariant_string(&file_uri(image)))?;
+            let uri = file_uri(image);
+            if !cinnamon_list().is_empty() && gsettings_get(CINNAMON_BACKGROUND, "picture-uri")? == uri {
+                // Cinnamon 6.8 can show another picture while the key holds this one: the same value again would be no
+                // change, and Cinnamon would not hear of it.
+                gsettings_set(CINNAMON_BACKGROUND, "picture-uri", "''")?;
+            }
+            gsettings_set(CINNAMON_BACKGROUND, "picture-uri", &gvariant_string(&uri))?;
             gsettings_set(CINNAMON_BACKGROUND, "picture-options", "'zoom'")
         }
         Desktop::Xfce => {
@@ -82,6 +81,21 @@ pub fn set(desktop: Desktop, image: &Path) -> Result<(), String> {
             Ok(())
         }
         Desktop::Other => Err("this desktop is neither Cinnamon nor Xfce".to_string()),
+    }
+}
+
+/// The pictures of Cinnamon 6.8's picture-uri-list (CaramOS 2.x), one per entry; none on 6.6, which has no such key.
+fn cinnamon_list() -> Vec<String> {
+    gsettings_get(CINNAMON_BACKGROUND, "picture-uri-list").map(|text| listed_uris(&text)).unwrap_or_default()
+}
+
+/// Whether Cinnamon shows `wanted`. 6.8 shows its list, on every monitor: its Backgrounds page writes the list alone, and
+/// picture-uri keeps an older picture. 6.6 shows picture-uri.
+fn cinnamon_shows(picture_uri: &str, listed: &[String], wanted: &str) -> bool {
+    if listed.is_empty() {
+        picture_uri == wanted
+    } else {
+        listed.iter().all(|uri| uri == wanted)
     }
 }
 
@@ -124,26 +138,30 @@ pub fn parse_gvariant_string(text: &str) -> String {
     value
 }
 
-/// The first picture-uri in `gsettings get org.cinnamon.desktop.background picture-uri-list`
-/// (`[{'picture-uri': <'file:///…'>, …}]`), or "" when there is none.
-pub fn first_listed_uri(text: &str) -> String {
-    let Some(start) = text.find("'picture-uri': <'") else {
-        return String::new();
-    };
-    let mut value = String::new();
-    let mut chars = text[start + "'picture-uri': <'".len()..].chars();
-    while let Some(c) = chars.next() {
-        match c {
-            '\\' => {
-                if let Some(next) = chars.next() {
-                    value.push(next);
-                }
-            }
-            '\'' => return value,
-            _ => value.push(c),
-        }
+/// Every picture-uri in `gsettings get org.cinnamon.desktop.background picture-uri-list`
+/// (`[{'picture-uri': <'file:///…'>, …}]`; a text with an apostrophe is printed in double quotes).
+pub fn listed_uris(text: &str) -> Vec<String> {
+    const KEY: &str = "'picture-uri': <";
+    let mut uris = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find(KEY) {
+        rest = &rest[start + KEY.len()..];
+        let Some(quote) = rest.chars().next().filter(|c| *c == '\'' || *c == '"') else {
+            continue;
+        };
+        let mut escaped = false;
+        let end = rest[1..].find(|c| {
+            let closes = c == quote && !escaped;
+            escaped = c == '\\' && !escaped;
+            closes
+        });
+        let Some(end) = end else {
+            break;
+        };
+        uris.push(parse_gvariant_string(&rest[..end + 2]));
+        rest = &rest[end + 2..];
     }
-    String::new()
+    uris
 }
 
 /// A GVariant string literal of `value`, for `gsettings set`.
@@ -224,14 +242,27 @@ mod tests {
     use super::*;
 
     #[test]
-    fn first_picture_of_cinnamon_6_8() {
+    fn pictures_of_cinnamon_6_8() {
         assert_eq!(
-            first_listed_uri("[{'connector': <'Virtual-1'>, 'picture-uri': <'file:///var/a%20b.png'>}, {'picture-uri': <'file:///b.png'>}]"),
-            "file:///var/a%20b.png"
+            listed_uris("[{'connector': <'Virtual-1'>, 'picture-uri': <'file:///var/a%20b.png'>}, {'picture-uri': <'file:///b.png'>}]"),
+            ["file:///var/a%20b.png", "file:///b.png"]
         );
-        assert_eq!(first_listed_uri("[{'picture-uri': <'file:///it\\'s.png'>}]"), "file:///it's.png");
-        assert_eq!(first_listed_uri("@aa{sv} []"), "");
-        assert_eq!(first_listed_uri(""), "");
+        assert_eq!(listed_uris("[{'picture-uri': <\"file:///it's.png\">, 'slideshow': <false>}]"), ["file:///it's.png"]);
+        assert_eq!(listed_uris("[{'picture-uri': <'file:///it\\'s \"b\".png'>}]"), ["file:///it's \"b\".png"]);
+        assert!(listed_uris("@aa{sv} []").is_empty());
+        assert!(listed_uris("").is_empty());
+        assert!(listed_uris("[{'picture-uri': <'cut").is_empty());
+    }
+
+    /// Cinnamon 6.8's Backgrounds page writes the list alone: picture-uri still names the company wallpaper of 1.7.
+    #[test]
+    fn a_picture_of_ones_own_on_cinnamon_6_8_is_seen() {
+        let (company, own) = ("file:///company.png", "file:///own.png".to_string());
+        assert!(!cinnamon_shows(company, &[own.clone()], company));
+        assert!(!cinnamon_shows("", &[company.to_string(), own], company), "one monitor of two");
+        assert!(cinnamon_shows("", &[company.to_string()], company));
+        assert!(cinnamon_shows(company, &[], company), "Cinnamon 6.6");
+        assert!(!cinnamon_shows("", &[], company));
     }
 
     #[test]

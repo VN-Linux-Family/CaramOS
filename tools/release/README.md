@@ -83,7 +83,7 @@ once, whatever the series, and a computer that is upgraded from 1.x has to get t
   Ubuntu's number: a security update of Ubuntu (`ubuntu0.1`) stays higher and reaches the computers. `+caramos1` would hide
   it. When its source for resolute is another one, `series/resolute/` in its folder has it, with a `changelog-entry.txt`.
 - **A package that is made for one series only** (`fcitx5-lotus`, for resolute) says so in its changelog, or with
-  `SERIES ?= resolute` in its Makefile when it has no `debian/` in git. The other series' chain and list pass over it.
+  `SERIES_DEFAULT := resolute` in its Makefile when it has no `debian/` in git. The other series' chain and list pass over it.
 
 From the lowest to the highest:
 

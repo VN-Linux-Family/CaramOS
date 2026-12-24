@@ -345,10 +345,11 @@ def _made_folder(top: Path, folder: Path, series: Series = OLDEST) -> Folder:
 
 
 def own_series(makefile: str) -> Series:
-    """The series that a Makefile builds for without a word: that of its `SERIES ?=` (packages/fcitx5-lotus is made for
-    resolute alone), else the first one. For a folder without debian/, whose changelog would say it."""
+    """The series that a Makefile builds for without a word: that of its `SERIES_DEFAULT :=` (packages/series.mk;
+    packages/fcitx5-lotus is made for resolute alone) or `SERIES ?=`, else the first one. For a folder without
+    debian/, whose changelog would say it."""
 
-    match = re.search(r"^SERIES[ \t]*\?=[ \t]*(\S+)[ \t]*$", makefile, re.MULTILINE)
+    match = re.search(r"^SERIES(?:_DEFAULT[ \t]*:=|[ \t]*\?=)[ \t]*(\S+)[ \t]*$", makefile, re.MULTILINE)
     return series_table.BY_UBUNTU.get(match[1], OLDEST) if match else OLDEST
 
 

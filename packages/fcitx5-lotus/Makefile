@@ -26,7 +26,7 @@ TREE := $(BUILD)/$(PACKAGE)-$(VERSION)
 
 .PHONY: help tree source deb upload upload-test
 
-# `print-version` is in series.mk. The line `SERIES ?= resolute` above says that this package is not noble's: caramos-ota's
+# `print-version` is in series.mk. The line `SERIES_DEFAULT := resolute` above says that this package is not noble's: caramos-ota's
 # tools/ppa-packages.py and tools/release/ read it.
 help:
 	@printf '%s\n' 'fcitx5-lotus: Lotus for resolute, with a number above that of the build for noble' '' \

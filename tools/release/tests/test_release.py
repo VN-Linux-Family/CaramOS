@@ -1181,7 +1181,7 @@ class NumberAt(unittest.TestCase):
                                             "print-version:\ninclude $(TOP)/packages/ubuntu-source.mk\n"})
             base.change(repo, {"packages/fcitx5/Makefile": base.FCITX5_MAKEFILE})
             world = upload.World(launchpad=None, github=None, git=upload._git_in(repo), run=None, now=None, ask=None)
-            run = mock.Mock(top=repo, world=world)
+            run = mock.Mock(top=repo, world=world, series=ppa.OLDEST)
             self.assertEqual(release._number_at(run, "fcitx5", commit), "5.1.7-1build3+caramos2")
             self.assertEqual(release._number_at(run, "caramos-ky-so", commit), "0.1.1")
 

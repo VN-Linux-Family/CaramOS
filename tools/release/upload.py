@@ -9,7 +9,7 @@ FOLDER is the package's folder below packages/ (`caramos-ota`, `veyon/4.11`). Ex
 the site did not confirm the 5% row of a handover release (also when it does not answer); 2: no answer from Launchpad or
 GitHub, or the program broke; 130: Ctrl-C. The main PPA always asks to type the version, after the checks and before
 anything is built. --series is the Ubuntu series of the computers it is for (two_series.py: which versions go to
-which), the folder's own unless it is given: that of its changelog, or of `SERIES ?=` in its Makefile.
+which), the folder's own unless it is given: that of its changelog, or of `SERIES_DEFAULT :=` in its Makefile.
 
 What is sent is HEAD, exported with `git archive` into a new folder below ~/.cache/caramos-release/ (Docker cannot see
 every /tmp), which is removed at the end. In that copy only, a test build of the two stamped packages gets its number

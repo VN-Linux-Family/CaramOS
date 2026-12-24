@@ -18,7 +18,7 @@ from test_release_packages import ROOT, Tree, index, load_tool
 
 tool = load_tool()
 NOBLE, RESOLUTE = tool.series_table.ALL
-SERIES_MK = "SERIES ?= noble\nSERIES_SUFFIX := $(if $(filter resolute,$(SERIES)),+26.04.1)\n"
+SERIES_MK = "SERIES ?= $(or $(SERIES_DEFAULT),noble)\nSERIES_SUFFIX := $(if $(filter resolute,$(SERIES)),+26.04.1)\n"
 MAKEFILE = """\
 include {up}/series.mk
 VERSION := $(shell dpkg-parsechangelog -S Version)$(SERIES_SUFFIX)
@@ -27,7 +27,7 @@ print-version:
 """
 # packages/fcitx5-lotus: no debian/, made for resolute alone, and its print-version is that of series.mk.
 LOTUS = """\
-SERIES ?= resolute
+SERIES_DEFAULT := resolute
 include ../series.mk
 ifeq ($(SERIES),noble)
 $(error fcitx5-lotus is not built for noble)

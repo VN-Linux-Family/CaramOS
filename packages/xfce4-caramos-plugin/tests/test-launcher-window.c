@@ -12,7 +12,9 @@
  * launcher holds the keyboard. A display is needed (Xvfb in `make check`); without one the program exits 77.
  */
 
+#include <dlfcn.h>
 #include <garcon/garcon.h>
+#include <gdk/gdkx.h>
 #include <gdk/gdkkeysyms.h>
 #include <glib/gstdio.h>
 #include <math.h>
@@ -1781,6 +1783,68 @@ test_start (Fixture *f, gconstpointer data)
   g_rmdir (dir);
 }
 
+/* A press and a release of the first mouse button through the X server (XTest, loaded at run time: the tests need no
+ * library for it at build time); FALSE where the server or the library has none. */
+static gboolean
+x_click (void)
+{
+  static int (*fake) (Display *, unsigned int, int, unsigned long);
+  Display *display = GDK_DISPLAY_XDISPLAY (gdk_display_get_default ());
+  void *library;
+
+  if (fake == NULL && (library = dlopen ("libXtst.so.6", RTLD_NOW)) != NULL)
+    fake = (int (*) (Display *, unsigned int, int, unsigned long)) dlsym (library, "XTestFakeButtonEvent");
+  if (fake == NULL)
+    return FALSE;
+  fake (display, 1, True, 0);
+  gdk_display_flush (gdk_display_get_default ());
+  for (int i = 0; i < 10; i++)
+    {
+      flush ();
+      g_usleep (10000);
+    }
+  fake (display, 1, False, 0);
+  gdk_display_flush (gdk_display_get_default ());
+  return TRUE;
+}
+
+/* The menu opened with the Windows key while the pointer rests where a tile comes: the first click starts it, with no
+ * move of the mouse before (for-1.7.md: "cú bấm đầu không ăn"). */
+static void
+test_click_without_moving (Fixture *f, gconstpointer data)
+{
+  GdkSeat *seat = gdk_display_get_default_seat (gdk_display_get_default ());
+  int x, y, wx, wy;
+
+  open_it (f);
+  gtk_widget_translate_coordinates (tile (f, 0), ln_window_get_widget (f->window), 20, 20, &x, &y);
+  gdk_window_get_origin (gtk_widget_get_window (ln_window_get_widget (f->window)), &wx, &wy);
+  ln_window_hide (f->window);
+  flush ();
+  gdk_device_warp (gdk_seat_get_pointer (seat), gdk_display_get_default_screen (gdk_display_get_default ()), wx + x,
+                   wy + y);
+  flush ();
+  g_usleep (100000);
+  open_it (f);
+  for (int i = 0; i < 20; i++)
+    {
+      flush ();
+      g_usleep (10000);
+    }
+  g_clear_pointer (&f->launched, g_free);
+  if (!x_click ())
+    {
+      g_test_skip ("no XTest");
+      return;
+    }
+  for (int i = 0; i < 50 && f->launched == NULL; i++)
+    {
+      flush ();
+      g_usleep (10000);
+    }
+  g_assert_cmpstr (f->launched, ==, "calc.desktop");
+}
+
 int
 main (int argc, char **argv)
 {
@@ -1835,6 +1899,7 @@ main (int argc, char **argv)
   ADD ("looks", test_looks);
   ADD ("icon-in-pixmaps", test_icon_in_pixmaps);
   ADD ("icons-before-opening", test_icons_before_opening);
+  ADD ("click-without-moving", test_click_without_moving);
   g_test_add_func ("/launcher-window/button", test_button);
   return g_test_run ();
 }

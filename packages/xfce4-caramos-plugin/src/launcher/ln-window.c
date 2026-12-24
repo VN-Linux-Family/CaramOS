@@ -285,6 +285,34 @@ static void on_tile_clicked (GtkButton *button, gpointer user_data);
 
 /* A tile: in a grid, a button of the cell's size (117 x 112) with the icon above a name of two lines at most,
  * ellipsized on the second; in a list (view = list), the icon (TOP, may be NULL) before a name of one line. */
+/* A button counts a release as a click only while it knows the pointer is in. The menu opened with the Windows key
+ * under a pointer that rests gives it no crossing, and the menu's grab, which GDK turns on at the press, tells it the
+ * pointer left: the first click was lost (for-1.7.md, "cú bấm đầu không ăn"). A release inside the button tells it the
+ * pointer is in, just before the button looks. */
+static gboolean
+on_release_enter (GtkWidget *button, GdkEventButton *event, gpointer user_data)
+{
+  GdkEvent *enter;
+
+  if (event->button != GDK_BUTTON_PRIMARY || event->x < 0 || event->y < 0
+      || event->x >= gdk_window_get_width (event->window) || event->y >= gdk_window_get_height (event->window))
+    return FALSE;
+  enter = gdk_event_new (GDK_ENTER_NOTIFY);
+  enter->crossing.window = g_object_ref (event->window);
+  enter->crossing.send_event = TRUE;
+  enter->crossing.time = event->time;
+  enter->crossing.x = event->x;
+  enter->crossing.y = event->y;
+  enter->crossing.x_root = event->x_root;
+  enter->crossing.y_root = event->y_root;
+  enter->crossing.mode = GDK_CROSSING_NORMAL;
+  enter->crossing.detail = GDK_NOTIFY_ANCESTOR;
+  gdk_event_set_device (enter, gdk_event_get_device ((GdkEvent *) event));
+  gtk_widget_event (button, enter);
+  gdk_event_free (enter);
+  return FALSE;
+}
+
 static GtkWidget *
 tile_new (LnWindow *w, GtkWidget *top, const char *name)
 {
@@ -329,6 +357,7 @@ tile_new (LnWindow *w, GtkWidget *top, const char *name)
   gtk_widget_set_tooltip_text (button, NULL);
   gtk_widget_show_all (button);
   g_signal_connect (button, "clicked", G_CALLBACK (on_tile_clicked), w);
+  g_signal_connect (button, "button-release-event", G_CALLBACK (on_release_enter), NULL);
   return g_object_ref_sink (button);
 }
 

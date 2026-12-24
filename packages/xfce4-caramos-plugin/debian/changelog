@@ -14,6 +14,9 @@ xfce4-caramos-plugin (2.23.0) UNRELEASED; urgency=medium
   * Launcher: "Add to the desktop" closes the menu, so the new icon can be
     seen, and an icon that could not be put on the desktop is told in a
     notification instead of nothing.
+  * Launcher: the first click in a menu opened with the Windows key starts
+    the app also when the mouse has not moved. The button had seen no
+    pointer come in and took the release for one outside it.
 
  -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 14:30:00 +0700
 

@@ -4638,7 +4638,7 @@ def live_keys():
     for schema, key in SYSTEM_KEYS:
         r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
         out[f"{schema} {key}"] = r.stdout.strip() if r.returncode == 0 else None
-        if (schema, key) == (apply.BACKGROUND, "picture-uri") and r.returncode == 0 and r.stdout.strip() == "''":
+        if (schema, key) == (apply.BACKGROUND, "picture-uri") and r.returncode == 0:
             out[f"{schema} {key}"] = apply.gs_shown(schema, key)  # Cinnamon 6.8: the first of picture-uri-list
     return out
 
@@ -5012,10 +5012,11 @@ def live_parts():
         r = subprocess.run(["gsettings", "get", schema, key], capture_output=True, text=True)
         return r.stdout.strip().strip("'") if r.returncode == 0 else None
 
-    def wallpaper_now():  # Cinnamon 6.8: the first of picture-uri-list when picture-uri is empty (apply.gs_shown)
+    def wallpaper_now():  # Cinnamon 6.8: the first of picture-uri-list (apply.gs_shown)
         import apply
-        value = get(apply.BACKGROUND, "picture-uri")
-        return apply.gs_shown(apply.BACKGROUND, "picture-uri").strip("'") if value == "" else value
+        if get(apply.BACKGROUND, "picture-uri") is None:
+            return None
+        return apply.gs_shown(apply.BACKGROUND, "picture-uri").strip("'")
     i = "org.cinnamon.desktop.interface"
     return {"icons": get(i, "icon-theme"), "cursor": get(i, "cursor-theme"),
             "wallpaper": wallpaper_now(), "windows": get(i, "gtk-theme")}

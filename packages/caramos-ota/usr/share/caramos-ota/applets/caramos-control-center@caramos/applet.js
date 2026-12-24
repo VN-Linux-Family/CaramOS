@@ -2008,18 +2008,32 @@ function wallpaperMarkerPath() {
     return GLib.build_filenamev([GLib.get_user_state_dir(), 'caramos-control-center', 'wallpaper-before-dark']);
 }
 
-// The picture the desktop shows. Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) forwards a picture-uri that a program
-// writes into picture-uri-list and empties picture-uri (and GNOME's); the picture is then the first entry of that
-// list. Cinnamon 6.6 (CaramOS 1.x) has no such key and reads picture-uri as before.
+// The picture the desktop shows. On Cinnamon 6.8 (Linux Mint 27, CaramOS 2.x) that is the first entry of
+// picture-uri-list: its Backgrounds page writes the list alone, and picture-uri keeps an older picture, or the default,
+// until a program writes it. Cinnamon 6.6 (CaramOS 1.x) has no such key and reads picture-uri as before.
 function shownWallpaperUri(settings) {
-    const uri = settings.get_string('picture-uri');
-    if (uri || !settings.settings_schema.has_key('picture-uri-list')) return uri;
-    for (const entry of settings.get_value('picture-uri-list').deepUnpack()) {
+    const listed = settings.settings_schema.has_key('picture-uri-list')
+        ? settings.get_value('picture-uri-list').deepUnpack() : [];
+    for (const entry of listed) {
         let value = entry['picture-uri'];
         if (value instanceof GLib.Variant) value = value.unpack();
         if (value) return value;
     }
-    return '';
+    return settings.get_string('picture-uri');
+}
+
+// Cinnamon 6.8 (picture-uri-list): what the switch of light and dark has to leave alone. A slideshow is marked in its
+// entry there (the slideshow schema of Cinnamon 6.6 is no longer written), and a program that sets one picture sets it
+// on every monitor, so monitors with pictures of their own keep them. null on Cinnamon 6.6.
+function listedWallpaperState(settings) {
+    if (!settings.settings_schema.has_key('picture-uri-list')) return null;
+    const plain = value => (value instanceof GLib.Variant ? value.unpack() : value);
+    const listed = settings.get_value('picture-uri-list').deepUnpack();
+    if (!listed.length) return null;
+    return {
+        slideshow: listed.some(entry => plain(entry['slideshow']) === true),
+        several: listed.some(entry => plain(entry['picture-uri']) !== plain(listed[0]['picture-uri'])),
+    };
 }
 
 function uriPathExists(uri) {
@@ -4412,6 +4426,8 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
         const uri = shownWallpaperUri(this._backgroundSettings);
         let slideshow = false;
         try { slideshow = !!this._slideshowSettings && this._slideshowSettings.get_boolean('slideshow-enabled'); } catch (e) { /* schema variation */ }
+        const listed = listedWallpaperState(this._backgroundSettings);
+        if (listed) slideshow = listed.slideshow || listed.several;
         // A remembered wallpaper that no longer exists falls back to the light default.
         const remembered = savedUri && !uriPathExists(savedUri) ? LIGHT_DEFAULT_WALLPAPERS[0] : savedUri;
         const plan = planWallpaperSwitch(dark, {
@@ -4428,6 +4444,11 @@ class CaramOSControlCenterApplet extends Applet.IconApplet {
                 Gio.File.new_for_path(marker).delete(null);
             }
             if (plan.uri) {
+                // On Cinnamon 6.8 the key can still hold this very picture while another is shown: the same value again
+                // would be no change, and Cinnamon would not hear of it.
+                if (listed && this._backgroundSettings.get_string('picture-uri') === plan.uri) {
+                    this._backgroundSettings.set_string('picture-uri', '');
+                }
                 this._backgroundSettings.set_string('picture-uri', plan.uri);
                 // Keep the GNOME key in step when it mirrored the Cinnamon one (as CaramOS sets it up).
                 if (this._gnomeBackgroundSettings && this._gnomeBackgroundSettings.get_string('picture-uri') === uri) {

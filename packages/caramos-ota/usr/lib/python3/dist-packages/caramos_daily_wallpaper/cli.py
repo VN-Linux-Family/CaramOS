@@ -72,7 +72,10 @@ def gsettings_get(schema: str, key: str) -> str:
 
 
 def gsettings_set_string(schema: str, key: str, value: str) -> bool:
-    literal = "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    return gsettings_set(schema, key, "'" + value.replace("\\", "\\\\").replace("'", "\\'") + "'")
+
+
+def gsettings_set(schema: str, key: str, literal: str) -> bool:
     return subprocess.run(["gsettings", "set", schema, key, literal], check=False,
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
 
@@ -216,10 +219,17 @@ def run(home: Path, day: dt.date, manifest: Path, force: bool = False, list_url:
         if changed:
             tell_looks()
         shown = {Path(value) for value in images.values() if value and Path(value).parent == folder}
+    elif listed := core.listed_uris(text := gsettings_get(BACKGROUND, "picture-uri-list")):
+        # Cinnamon 6.8 shows what this list says, monitor by monitor; picture-uri may be an older picture.
+        uri = core.file_uri(target)
+        following = core.follow_in_list(text, folder, uri)
+        if following != text and gsettings_set(BACKGROUND, "picture-uri-list", following):
+            listed = core.listed_uris(following)
+            print("the wallpaper is today's photo")
+            tell_looks()
+        shown = {path for path in map(core.uri_path, listed) if path is not None and path.parent == folder}
     else:
-        # Cinnamon 6.8 keeps the picture in picture-uri-list and empties picture-uri (core.first_listed_uri).
-        picture_uri = gsettings_get(BACKGROUND, "picture-uri") or core.first_listed_uri(
-            gsettings_get(BACKGROUND, "picture-uri-list"))
+        picture_uri = gsettings_get(BACKGROUND, "picture-uri")
         slideshow = gsettings_get(SLIDESHOW, "slideshow-enabled") == "true"
         image_source = gsettings_get(SLIDESHOW, "image-source")
         current = core.uri_path(picture_uri)

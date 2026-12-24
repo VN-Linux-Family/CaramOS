@@ -40,7 +40,7 @@ case "$url" in
     *) fail "$url: the address must begin with https://" ;;
 esac
 case "$url" in
-    *[[:space:]\'\"\\\$\`?#\|\&]*) fail "$url: the address must not have spaces, quotes, ?, #, | or &" ;;
+    *[[:space:]\'\"\\\$\`?#\|\&]* | *'['* | *']'* | *'{'* | *'}'*) fail "$url: the address must not have spaces, quotes, brackets, ?, #, | or &" ;;
 esac
 case "$url" in
     https://?*/"$name") ;;

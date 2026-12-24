@@ -58,6 +58,8 @@ STANDINS = {
             broken) head -c 3000 "$SCENE/served.deb" > "$out"; echo 'curl: (18) end of response' >&2; exit 18 ;;
             short) head -c 3000 "$SCENE/served.deb" > "$out" ;;
             other) printf 'not the package\\n' > "$out" ;;
+            gone) echo 'curl: (22) The requested URL returned error: 404' >&2; exit 22 ;;
+            full) echo 'curl: (23) Failure writing output to destination' >&2; exit 23 ;;
         esac
         """,
     "dpkg": """\
@@ -69,8 +71,15 @@ STANDINS = {
     "dpkg-query": """\
         [ -e "$SCENE/installed" ] && printf 'install ok installed'
         """,
-    # Each call takes the next line of $SCENE/apt-<update|install>: ok, lock, or a file of apt's words to print.
+    # Each call takes the next line of $SCENE/apt-<update|install>: ok, lock, or a file of apt's words to print. As the
+    # real one it speaks the language of its surroundings.
     "apt-get": """\
+        if [ "${LC_ALL:-}" != C.UTF-8 ]; then
+            echo 'E: Không thể sửa trục trặc này, bạn đã giữ lại một số gói bị hỏng.' >&2
+            exit 100
+        fi
+        for file; do :; done
+        case "$file" in */*.deb) ls -ld "$(dirname "$file")" "$file" | cut -c 1-10 > "$SCENE/modes" ;; esac
         case " $* " in *' update '*) what=update ;; *' install '*) what=install ;; *) exit 2 ;; esac
         plan="$SCENE/apt-$what"
         line=$(head -n 1 "$plan" 2>/dev/null || true)
@@ -91,7 +100,10 @@ STANDINS = {
     "sleep": "",
     "systemctl": """\
         case "$1" in
-            is-active) cat "$SCENE/unit" 2>/dev/null || echo inactive ;;
+            is-active)
+                # The next line of $SCENE/unit; the last one stays.
+                head -n 1 "$SCENE/unit" 2>/dev/null || echo inactive
+                if [ "$(grep -c . "$SCENE/unit" 2>/dev/null)" -gt 1 ]; then sed -i 1d "$SCENE/unit"; fi ;;
             list-jobs) ;;
         esac
         """,
@@ -104,7 +116,8 @@ STANDINS = {
         """,
     "caramos-convert": """\
         echo 'the text form asks here'
-        exit "$(cat "$SCENE/convert-status" 2>/dev/null || echo 4)"
+        case "$*" in --window) status=0 ;; *) status=4 ;; esac
+        exit "$(cat "$SCENE/convert-status" 2>/dev/null || echo "$status")"
         """,
 }
 SEAT = "User=1000\nType=x11\nClass=user\nActive=yes\nRemote=no\n"
@@ -186,7 +199,7 @@ class ScriptCase(unittest.TestCase):
     def set(self, name: str, text: str) -> None:
         (self.scene / name).write_text(text, encoding="utf-8")
 
-    def run_script(self, script: str | None = None, **env: str) -> subprocess.CompletedProcess:
+    def run_script(self, script: str | None = None, umask: int = -1, **env: str) -> subprocess.CompletedProcess:
         """`curl … | sudo bash`: the script on bash's stdin, as root after sudo, with a person behind it."""
         environment = {"PATH": str(self.bin), "SCENE": str(self.scene), "TMPDIR": str(self.tmp), "SUDO_UID": PERSON,
                        "SUDO_USER": "an", "LANG": "en_US.UTF-8", "HOME": "/root", **env}
@@ -195,7 +208,8 @@ class ScriptCase(unittest.TestCase):
         # A line after the end, as a pipe may still hold: a program that reads its stdin would eat it.
         text = (self.script if script is None else script) + "# the pipe goes on\n"
         result = subprocess.run([str(self.bin / "bash")], input=text,
-                                capture_output=True, text=True, env=environment, timeout=60, check=False)
+                                capture_output=True, text=True, env=environment, timeout=60, check=False,
+                                umask=umask)
         # Whatever happened: its own folder is gone, the computer's files are as they were, nothing ate the script.
         self.assertEqual(list(self.tmp.iterdir()), [], result.stdout + result.stderr)
         self.assertEqual(self.tree(self.root), before)
@@ -290,6 +304,33 @@ class FilledTests(ScriptCase):
         self.run_script(SUDO_UID=None)
         self.assertEqual(self.calls("caramos-convert"), ["caramos-convert "])
 
+    def test_root_itself_is_nobody_at_the_screen(self) -> None:
+        """sudo in a shell of root sets SUDO_UID=0."""
+        self.set("seat", SEAT.replace("User=1000", "User=0"))
+        self.run_script(SUDO_UID="0")
+        self.assertEqual(self.calls("caramos-convert"), ["caramos-convert "])
+
+    def test_the_terminal_form_waits_for_the_unit_of_the_postinst(self) -> None:
+        self.set("unit", "activating\nactivating\ninactive\n")
+        self.run_script()
+        calls = [line for line in self.calls() if line.split(" ")[0] in ("sleep", "caramos-convert")]
+        self.assertEqual(calls, ["sleep 1", "sleep 1", "caramos-convert "])
+
+    def test_a_window_that_cannot_start_is_not_called_open(self) -> None:
+        self.set("seat", SEAT)
+        self.set("convert-status", "1\n")
+        self.run_script()
+        self.assertEqual(self.calls("caramos-convert"), ["caramos-convert --window"])
+        self.assertNotIn("is opening on the screen", self.output())
+        self.assertIn("sudo caramos-convert", self.output())
+
+    def test_nobody_else_can_change_the_file_before_the_install(self) -> None:
+        for umask in (0o000, 0o022, 0o077):
+            with self.subTest(umask=oct(umask)):
+                self.run_script(umask=umask)
+                self.assert_installed()
+                self.assertEqual(self.read("modes").split(), ["drwxr-xr-x", "-rw-r--r--"])
+
     def test_without_any_terminal_it_says_the_command(self) -> None:
         self.tty.unlink()
         self.run_script()
@@ -322,7 +363,18 @@ class FilledTests(ScriptCase):
         write_executable(self.bin / "wget", curl.replace("-o)", "-O)"))
         self.run_script()
         self.assert_installed()
-        self.assertIn("--https-only", self.calls("wget")[0])
+        self.assertTrue(self.calls("wget")[0].endswith(URL))
+
+    def test_with_wget_a_wrong_file_is_refused_by_its_checksum(self) -> None:
+        """wget follows a redirect to http (--https-only is for recursive downloads): the checksum is the guard."""
+        curl = (self.bin / "curl").read_text()
+        self.without("curl")
+        write_executable(self.bin / "wget", curl.replace("-o)", "-O)"))
+        self.set("download", "other")
+        self.run_script()
+        self.assert_nothing_installed()
+        self.assertIn("SHA-256", self.result.stderr)
+        self.assertNotIn("--https-only", self.calls("wget")[0])
 
     def test_without_curl_and_wget(self) -> None:
         self.without("curl")
@@ -378,6 +430,20 @@ class DownloadTests(ScriptCase):
         self.run_script()
         self.assert_nothing_installed()
         self.assertIn("Không tải được file", self.result.stderr)
+
+    def test_a_file_that_is_no_longer_on_the_server(self) -> None:
+        self.set("download", "gone")
+        self.run_script()
+        self.assert_nothing_installed()
+        self.assertIn("copy the line again", self.result.stderr)
+        self.assertNotIn("Check the network", self.result.stderr)
+
+    def test_a_disk_that_is_full_at_the_download(self) -> None:
+        self.set("download", "full")
+        self.run_script()
+        self.assert_nothing_installed()
+        self.assertIn("The disk is full", self.result.stderr)
+        self.assertNotIn("Check the network", self.result.stderr)
 
     def test_another_package_with_the_same_checksum_cannot_be(self) -> None:
         """The checksum is the one written into the script: a new .deb on the server is refused too."""
@@ -488,6 +554,7 @@ class AptTests(ScriptCase):
             "E: Unable to correct problems, you have held broken packages.": "Update Manager",
             "E: Failed to fetch http://archive.ubuntu.com/ubuntu/pool/main/p/python3/x.deb  Temporary failure resolving":
                 "Check the network",
+            "E: Packages were downgraded and -y was used without --allow-downgrades.": "a newer version",
             "E: Sub-process /usr/bin/dpkg returned an error code (1)": "lines that begin with E:",
         }
         for said, told in words.items():
@@ -500,6 +567,23 @@ class AptTests(ScriptCase):
                 self.assertIn(told, self.result.stderr)
                 self.assertIn("has not been converted", self.result.stderr)
                 self.assertEqual(self.calls("caramos-convert"), [])
+
+    def test_apt_speaks_english_to_the_script_on_a_vietnamese_computer(self) -> None:
+        """The reasons are found by apt's words, and Vietnamese is the language of most people this is made for."""
+        vietnamese = {"LANG": "vi_VN.UTF-8", "LANGUAGE": "vi:en", "LC_ALL": "vi_VN.UTF-8"}
+        for said, told in (("E: You don't have enough free space in /var/cache/apt/archives/.", "Ổ đĩa hết chỗ"),
+                           ("E: Unable to correct problems, you have held broken packages.", "gói phần mềm hỏng"),
+                           ("E: Failed to fetch http://x/y.deb  Could not connect to x:80", "kiểm tra mạng")):
+            with self.subTest(said=said):
+                self.set("said", said + "\n")
+                self.set("apt-install", "said\n")
+                self.run_script(**vietnamese)
+                self.assertEqual(self.result.returncode, 1)
+                self.assertIn(told, self.result.stderr)
+        self.set("apt-install", "lock\nok\n")
+        self.run_script(**vietnamese)
+        self.assert_installed()
+        self.assertIn("Trình cập nhật của Linux Mint", self.output())
 
     def test_an_update_that_fails_does_not_stop_it(self) -> None:
         self.set("said", "E: The repository 'http://ppa.example/x noble Release' does not have a Release file.\n")
@@ -515,25 +599,136 @@ class AptTests(ScriptCase):
         self.assertEqual(self.calls("caramos-convert"), [])
 
 
-class CutScriptTests(ScriptCase):
-    def test_a_script_cut_anywhere_runs_nothing(self) -> None:
-        """Every end of a line, and every 97th byte between them."""
-        data = self.script.encode("utf-8")
-        ends = {i + 1 for i, byte in enumerate(data) if byte == 0x0A} | set(range(1, len(data), 97))
-        ends.discard(len(data))
-        script = "\n".join(f"head -c {end} \"$1\" | bash >/dev/null 2>&1" for end in sorted(ends))
-        whole = self.top / "whole.sh"
-        whole.write_bytes(data)
-        self.set("seat", SEAT)
-        subprocess.run([str(self.bin / "bash"), "-c", script, "cuts", str(whole)], check=False, timeout=600,
-                       env={"PATH": str(self.bin), "SCENE": str(self.scene), "TMPDIR": str(self.tmp),
-                            "SUDO_UID": PERSON})
-        self.assertEqual(self.read("log"), "")
-        self.assertEqual(list(self.tmp.iterdir()), [])
-        self.assertGreater(len(ends), 300)
+class CutConversionTests(ScriptCase):
+    """The power went off in the middle of a conversion: the converter is there and repairs what apt stumbles over."""
 
-    def test_main_is_called_last_in_braces(self) -> None:
-        self.assertTrue(TEMPLATE.read_text(encoding="utf-8").endswith('\n{\n    main "$@"\n}\n'))
+    INTERRUPTED = "E: dpkg was interrupted, you must manually run 'sudo dpkg --configure -a' to correct the problem."
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.script = self.script.replace("\nWAIT_TRIES=90\n", "\nWAIT_TRIES=3\n")
+        (self.root / "var/lib/caramos").mkdir(parents=True)
+        (self.root / "var/lib/caramos/converting").write_text("{}\n")
+        (self.scene / "installed").touch()
+
+    def assert_goes_on(self, *arguments: str) -> None:
+        self.assertEqual(self.result.returncode, 0, self.output())
+        self.assertEqual(self.calls("caramos-convert"), [" ".join(["caramos-convert", *arguments]) if arguments
+                                                         else "caramos-convert "])
+        for wrong in ("dpkg --configure -a\n", "has not been converted", "install all updates", "has changed",
+                      "leaves everything as it is", "asks you"):
+            self.assertNotIn(wrong, self.output().replace(self.INTERRUPTED, ""))
+        self.assertIn("goes on", self.output())
+
+    def test_an_install_that_apt_refuses(self) -> None:
+        for said in (self.INTERRUPTED, "E: Unmet dependencies. Try 'apt --fix-broken install' with no packages."):
+            for seat in (True, False):
+                with self.subTest(said=said, seat=seat):
+                    (self.scene / "log").unlink(missing_ok=True)
+                    (self.scene / "seat").unlink(missing_ok=True)
+                    if seat:
+                        self.set("seat", SEAT)
+                    self.set("said", said + "\n")
+                    self.set("apt-update", "said\n")
+                    self.set("apt-install", "said\n")
+                    self.run_script()
+                    self.assert_goes_on(*(["--window"] if seat else []))
+
+    def test_a_lock_that_stays(self) -> None:
+        for what in ("update", "install"):
+            with self.subTest(what=what):
+                (self.scene / "log").unlink(missing_ok=True)
+                (self.scene / "apt-update").unlink(missing_ok=True)
+                self.set(f"apt-{what}", "lock\n" * 3)
+                self.run_script()
+                self.assert_goes_on()
+
+    def test_an_install_that_works(self) -> None:
+        """A newer package with a repair in it still arrives, and no sentence speaks of an untouched computer."""
+        self.run_script()
+        self.assert_installed()
+        self.assert_goes_on()
+
+    def test_without_any_terminal(self) -> None:
+        self.tty.unlink()
+        self.run_script()
+        self.assertEqual(self.result.returncode, 0)
+        self.assertIn("sudo caramos-convert", self.output())
+        self.assertNotIn("has changed", self.output())
+
+    def test_a_download_that_fails_does_not_call_the_computer_unchanged(self) -> None:
+        for download in ("offline", "other"):
+            with self.subTest(download=download):
+                self.set("download", download)
+                self.run_script()
+                self.assert_nothing_installed()
+                self.assertNotIn("has changed", self.output())
+
+    def test_without_the_converter_it_stops(self) -> None:
+        (self.scene / "installed").unlink()
+        self.set("said", self.INTERRUPTED + "\n")
+        self.set("apt-install", "said\n")
+        self.run_script()
+        self.assertEqual(self.result.returncode, 1)
+        self.assertEqual(self.calls("caramos-convert"), [])
+        self.assertIn("Run sudo dpkg --configure -a", self.result.stderr)
+
+    def test_without_a_conversion_it_stops_though_the_converter_is_there(self) -> None:
+        (self.root / "var/lib/caramos/converting").unlink()
+        self.set("said", self.INTERRUPTED + "\n")
+        self.set("apt-install", "said\n")
+        self.run_script()
+        self.assertEqual(self.result.returncode, 1)
+        self.assertEqual(self.calls("caramos-convert"), [])
+
+
+class CutScriptTests(ScriptCase):
+    # Runs each beginning of the script. No program can be found there, and bash gives every name that it does not find
+    # to command_not_found_handle: that stands in for all of them, also for one that only a cut makes ("make" of
+    # make_work, "w" of wget). What a builtin such as `set` prints would be on stdout.
+    CUTS = """\
+        LC_ALL=C
+        IFS= read -r -d '' text < "$1"
+        command_not_found_handle() { printf '%s\\n' "$*" >> "$LOG"; }
+        export -f command_not_found_handle
+        export PATH="$2"
+        for ((end = $3; end < ${#text}; end += $4)); do
+            printf '%s' "${text:0:end}" | "$BASH" 2>/dev/null
+        done
+        exit 0
+        """
+
+    def cuts(self, text: str, first: int = 1) -> tuple[str, str]:
+        """(what was called, what was printed) by all the beginnings of `text` from `first` bytes on."""
+        whole, empty, log = self.top / "whole.sh", self.top / "empty", self.top / "called"
+        whole.write_text(text, encoding="utf-8")
+        empty.mkdir(exist_ok=True)
+        log.write_text("")
+        workers = os.cpu_count() or 1
+        runs = [subprocess.Popen([shutil.which("bash"), "-c", textwrap.dedent(self.CUTS), "cuts", str(whole), str(empty),
+                                  str(first + worker), str(workers)], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                 text=True, env={"LOG": str(log), "TMPDIR": str(self.tmp), "SUDO_UID": PERSON})
+                for worker in range(workers)]
+        printed = "".join(run.communicate(timeout=800)[0] for run in runs)
+        self.assertEqual([run.returncode for run in runs], [0] * workers)
+        return log.read_text(), printed
+
+    def test_a_script_cut_at_any_byte_runs_nothing(self) -> None:
+        # Up to the byte before the closing brace; with the brace the script is whole.
+        self.assertEqual(self.cuts(self.script.rstrip("\n")), ("", ""))
+
+    def test_the_cuts_would_be_seen(self) -> None:
+        """The same with a script without braces around it, and with the whole one: the stand-ins are called."""
+        called, _ = self.cuts("f() { :; }\nmake_work x\n")
+        self.assertIn("make\n", called)
+        called, _ = self.cuts(self.script + "#", len(self.script.encode()))
+        self.assertIn("id -u", called)
+
+    def test_everything_is_in_braces(self) -> None:
+        lines = TEMPLATE.read_text(encoding="utf-8").splitlines()
+        code = [line for line in lines if line and not line.startswith("#")]
+        self.assertEqual((code[0], code[-2:]), ("{", ['main "$@"', "}"]))
+        self.assertEqual(lines[-1], "}")
 
 
 class TemplateTests(ScriptCase):
@@ -578,6 +773,8 @@ class FillTests(ScriptCase):
                           ("https://download.example/tai/linux-mint", f"/{NAME}"),
                           (f"https://download.example/{NAME}?x=1", "?"),
                           (f"https://download.example/a b/{NAME}", "spaces"),
+                          (f"https://download.example/[1-2]/{NAME}", "brackets"),
+                          (f"https://download.example/{{a,b}}/{NAME}", "brackets"),
                           (f"https://{NAME}", f"/{NAME}"),
                           (f"https://download.example/caramos-convert_0.9.0_all.deb", f"/{NAME}")):
             with self.subTest(url=url):

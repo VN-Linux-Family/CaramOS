@@ -15,7 +15,9 @@
 #   4. apt-get update, then apt-get install of the file, without questions; waits while another installer runs
 #   5. opens the window "Chuyển sang CaramOS" for the person who typed sudo, or asks in this terminal without a screen
 # It never converts by itself, never adds a software source and never writes into /etc/apt or /etc/caramos-release.
-# Everything is in functions, and the call of `main` at the end is in braces: a download that was cut runs nothing.
+# Everything from here to the last line is in braces: bash runs nothing before it has read the closing one, so a download
+# that was cut runs nothing, wherever the cut is.
+{
 set -euo pipefail
 
 # Filled by `make -C packages/caramos-convert web` from the published .deb. The unfilled file stops at once.
@@ -36,6 +38,11 @@ UNIT='caramos-convert.service'
 WORK=''
 VI_ONLY=''
 COLOUR=''
+# Set while a conversion that was cut waits to be finished: the person said yes to it before.
+GOES_ON=''
+# True as long as no conversion has begun; empty when one was cut (check_computer).
+UNCHANGED_VI=' Máy chưa đổi gì.'
+UNCHANGED_EN=' Nothing on the computer has changed.'
 
 # -- what the person reads -------------------------------------------------------------------------------------------
 setup_language() {
@@ -120,6 +127,7 @@ check_computer() {
     local arch
     # A conversion that was cut may always go on, whatever the computer looks like in the middle (support.sh).
     if [ -e "$ROOT/var/lib/caramos/converting" ]; then
+        GOES_ON=1 UNCHANGED_VI='' UNCHANGED_EN=''
         return 0
     fi
     if ! command -v dpkg >/dev/null 2>&1 || ! command -v apt-get >/dev/null 2>&1; then
@@ -144,12 +152,13 @@ make_work() {
     chmod 0755 "$WORK"
 }
 
-# fetch URL FILE: https only, also after a redirect.
+# fetch URL FILE. curl takes https only, also after a redirect. wget follows a redirect to http as well (its --https-only
+# is for recursive downloads): there the SHA-256 alone keeps a wrong file out.
 fetch() {
     if command -v curl >/dev/null 2>&1; then
         curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 -o "$2" "$1" </dev/null
     elif command -v wget >/dev/null 2>&1; then
-        wget -q --https-only --tries=3 --timeout=20 -O "$2" "$1" </dev/null
+        wget -q --tries=3 --timeout=20 -O "$2" "$1" </dev/null
     else
         stop 'Máy không có curl hay wget để tải file. Bạn cài một trong hai (sudo apt install curl) rồi chạy lại.' \
             'Neither curl nor wget is here to download the file. Install one of them (sudo apt install curl), then run this again.'
@@ -157,17 +166,29 @@ fetch() {
 }
 
 download() {
-    local got
+    local got status=0
     DEB="$WORK/caramos-convert_${DEB_VERSION}_all.deb"
     step "Tải chương trình Chuyển sang CaramOS ${DEB_VERSION}…" "Downloading Convert to CaramOS ${DEB_VERSION}…"
-    if ! fetch "$DEB_URL" "$DEB"; then
-        stop 'Không tải được file. Bạn kiểm tra mạng rồi chạy lại dòng lệnh. Máy chưa đổi gì.' \
-            'The file could not be downloaded. Check the network and run the line again. Nothing on the computer has changed.'
-    fi
+    fetch "$DEB_URL" "$DEB" || status=$?
+    case "$status" in
+        0) ;;
+        22 | 8) # the server answered with an error: curl, wget
+            stop "Máy chủ không có file này, có thể vì đã có bản mới hơn. Bạn mở trang $PAGE_URL, chép lại dòng lệnh rồi chạy.$UNCHANGED_VI" \
+                "The server does not have this file, maybe because there is a newer version. Open $PAGE_URL, copy the line again and run it.$UNCHANGED_EN"
+            ;;
+        23 | 3) # the file could not be written: curl, wget
+            disk_full >&2
+            exit 1
+            ;;
+        *)
+            stop "Không tải được file. Bạn kiểm tra mạng rồi chạy lại dòng lệnh.$UNCHANGED_VI" \
+                "The file could not be downloaded. Check the network and run the line again.$UNCHANGED_EN"
+            ;;
+    esac
     got=$(sha256sum "$DEB" | cut -d ' ' -f 1)
     if [ "$got" != "$DEB_SHA256" ]; then
-        stop "File tải về không đúng mã kiểm tra (SHA-256), có thể vì tải bị đứt giữa chừng, nên không cài. Bạn chạy lại dòng lệnh sau ít phút. Máy chưa đổi gì. Mã cần có: $DEB_SHA256, mã của file: $got" \
-            "The downloaded file does not have the right SHA-256 sum, maybe because the download broke off, so it is not installed. Run the line again in a few minutes. Nothing on the computer has changed. Expected $DEB_SHA256, got $got"
+        stop "File tải về không đúng mã kiểm tra (SHA-256), có thể vì tải bị đứt giữa chừng, nên không cài. Bạn chạy lại dòng lệnh sau ít phút.$UNCHANGED_VI Mã cần có: $DEB_SHA256, mã của file: $got" \
+            "The downloaded file does not have the right SHA-256 sum, maybe because the download broke off, so it is not installed. Run the line again in a few minutes.$UNCHANGED_EN Expected $DEB_SHA256, got $got"
     fi
     say 'File đúng mã kiểm tra SHA-256.' 'The SHA-256 sum of the file is right.'
 }
@@ -199,11 +220,12 @@ check_support() {
 }
 
 # -- 4. apt ----------------------------------------------------------------------------------------------------------
-# apt_once LOG ARGS: one apt-get, its words on the screen and in LOG.
+# apt_once LOG ARGS: one apt-get, its words on the screen and in LOG. In English, because `locked` and `why` look for
+# English words: sudo keeps the language, so apt would speak Vietnamese on a Vietnamese computer.
 apt_once() {
     local log=$1 status=0
     shift
-    DEBIAN_FRONTEND=noninteractive apt-get -q "$@" </dev/null 2>&1 | tee "$log" || status=$?
+    LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive apt-get -q "$@" </dev/null 2>&1 | tee "$log" || status=$?
     return "$status"
 }
 
@@ -234,6 +256,11 @@ apt_run() {
     done
 }
 
+disk_full() {
+    say 'Ổ đĩa hết chỗ. Bạn dọn bớt file (ví dụ trong Thùng rác và thư mục Tải về) rồi chạy lại dòng lệnh.' \
+        'The disk is full. Free some space (the Trash and the Downloads folder, for example), then run the line again.'
+}
+
 # why LOG: what went wrong in apt's words, said in plain ones, and what to do.
 why() {
     if locked "$1"; then
@@ -243,8 +270,10 @@ why() {
         say 'Lần cài phần mềm trước trên máy bị ngắt giữa chừng. Bạn chạy lệnh sudo dpkg --configure -a, đợi xong rồi chạy lại dòng lệnh.' \
             'An earlier install on this computer was cut off. Run sudo dpkg --configure -a, wait until it ends, then run the line again.'
     elif grep -qE 'No space left on device|You don.t have enough free space' "$1"; then
-        say 'Ổ đĩa hết chỗ. Bạn dọn bớt file (ví dụ trong Thùng rác và thư mục Tải về) rồi chạy lại dòng lệnh.' \
-            'The disk is full. Free some space (the Trash and the Downloads folder, for example), then run the line again.'
+        disk_full
+    elif grep -q 'without --allow-downgrades' "$1"; then
+        say 'Máy đã có bản mới hơn của chương trình này. Bạn mở "Chuyển sang CaramOS" trong menu, hoặc gõ sudo caramos-convert.' \
+            'This computer already has a newer version of the program. Open "Convert to CaramOS" in the menu, or type sudo caramos-convert.'
     elif grep -qE 'Unmet dependencies|held broken packages|unmet dependencies' "$1"; then
         say 'Máy đang có gói phần mềm hỏng hoặc thiếu, nên apt không cài được. Bạn mở Trình quản lý cập nhật, cài hết bản cập nhật, rồi chạy lại dòng lệnh.' \
             'Some packages on this computer are broken or missing, so apt cannot install. Open the Update Manager, install all updates, then run the line again.'
@@ -257,11 +286,16 @@ why() {
     fi
 }
 
+installed() {
+    [ "$(dpkg-query -W -f='${Status}' caramos-convert 2>/dev/null || true)" = 'install ok installed' ]
+}
+
 install_package() {
     step 'Cập nhật danh sách phần mềm của máy…' 'Updating the list of software…'
     if ! apt_run "$WORK/update.log" update; then
         if locked "$WORK/update.log"; then
             stop_after "$WORK/update.log"
+            return 0
         fi
         # A source that does not answer must not stop it here: what the package needs is mostly there already, and the
         # program names every such source before it asks.
@@ -272,14 +306,23 @@ install_package() {
     if ! apt_run "$WORK/install.log" install -y --no-install-recommends \
             -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$DEB"; then
         stop_after "$WORK/install.log"
+        return 0
     fi
-    if [ "$(dpkg-query -W -f='${Status}' caramos-convert 2>/dev/null || true)" != 'install ok installed' ]; then
+    if ! installed; then
         stop_after "$WORK/install.log"
     fi
-    say 'Đã cài xong. Máy vẫn chưa đổi gì.' 'Installed. Nothing on the computer has changed yet.'
+    say "Đã cài xong.$UNCHANGED_VI" "Installed.$UNCHANGED_EN"
 }
 
+# stop_after LOG: the reason, and the end. Only a conversion that was cut goes on with the program that is there already:
+# it repairs what the cut left behind, which apt may refuse to touch.
 stop_after() {
+    if [ -n "$GOES_ON" ] && installed; then
+        printf '\n'
+        say 'apt chưa cài được bản vừa tải, có thể vì lần chuyển trước bị ngắt giữa chừng. Chương trình có sẵn trên máy sẽ sửa và làm tiếp.' \
+            'apt could not install the file, maybe because the conversion was cut off. The program that is here already repairs that and goes on.'
+        return 0
+    fi
     printf '\n' >&2
     why "$1" >&2
     say 'Máy chưa chuyển sang CaramOS.' 'The computer has not been converted.' >&2
@@ -325,13 +368,38 @@ unit_busy() {
     [ -n "$(systemctl list-jobs --no-legend "$UNIT" 2>/dev/null || true)" ]
 }
 
+menu_hint() {
+    say 'Bạn gõ sudo caramos-convert hoặc mở "Chuyển sang CaramOS" trong menu.' \
+        'Type sudo caramos-convert or open "Convert to CaramOS" in the menu.'
+}
+
+goes_on() {
+    say 'Lần chuyển trước bị ngắt giữa chừng. Bạn đã đồng ý từ trước nên chương trình làm tiếp, không hỏi lại.' \
+        'The conversion was cut off before its end. You said yes to it then, so the program goes on without another question.'
+}
+
 open_window() {
+    local status=0
     step 'Mở cửa sổ Chuyển sang CaramOS…' 'Opening the window Convert to CaramOS…'
     # The postinst started it for the person who typed sudo (SUDO_UID): a second start would replace that window.
     if ! unit_busy; then
-        caramos-convert --window </dev/null >/dev/null 2>&1 || true
+        caramos-convert --window </dev/null >/dev/null 2>&1 || status=$?
     fi
     printf '\n'
+    case "$status" in
+        0 | 5) ;; # 5: it works already
+        *)
+            say 'Chưa mở được cửa sổ.' 'The window could not be opened.'
+            menu_hint
+            return 0
+            ;;
+    esac
+    if [ -n "$GOES_ON" ]; then
+        goes_on
+        say 'Cửa sổ không hiện thì bạn mở "Chuyển sang CaramOS" trong menu.' \
+            'If no window comes up, open "Convert to CaramOS" in the menu.'
+        return 0
+    fi
     say 'Cửa sổ "Chuyển sang CaramOS" đang mở trên màn hình. Chương trình xem máy, nói rõ cái gì giữ nguyên, cái gì sẽ đổi, rồi hỏi bạn.' \
         'The window "Convert to CaramOS" is opening on the screen. It looks at the computer, tells you what stays and what changes, and asks you.'
     say 'Bạn bấm đồng ý thì chương trình chạy thử trọn việc chuyển trên một bản sao của máy trước, ổn rồi mới chuyển thật. Bấm "Để sau" thì máy giữ nguyên.' \
@@ -350,14 +418,18 @@ in_terminal() {
     done
     if ! { : <"$TTY"; } 2>/dev/null; then
         printf '\n'
-        say 'Không có màn hình nào để mở cửa sổ. Bạn gõ lệnh sudo caramos-convert để chương trình hỏi bạn ngay trong terminal. Máy chưa đổi gì.' \
-            'There is no screen for the window. Type sudo caramos-convert and the program asks you in the terminal. Nothing on the computer has changed.'
+        say 'Không có màn hình nào để mở cửa sổ. Bạn gõ lệnh sudo caramos-convert để chương trình chạy ngay trong terminal.'"$UNCHANGED_VI" \
+            'There is no screen for the window. Type sudo caramos-convert and the program runs in the terminal.'"$UNCHANGED_EN"
         return 0
     fi
-    step 'Không có màn hình nào để mở cửa sổ, nên chương trình hỏi bạn ngay trong terminal này.' \
-        'There is no screen for the window, so the program asks you in this terminal.'
-    say 'Chương trình xem máy rồi hỏi. Bạn đồng ý thì nó chạy thử trên một bản sao của máy trước, ổn rồi mới chuyển thật. Trả lời không thì máy giữ nguyên.' \
-        'It looks at the computer, then asks. After your yes it first tries everything on a copy of the computer, and only then does the real one. No leaves everything as it is.'
+    step 'Không có màn hình nào để mở cửa sổ, nên chương trình chạy ngay trong terminal này.' \
+        'There is no screen for the window, so the program runs in this terminal.'
+    if [ -n "$GOES_ON" ]; then
+        goes_on
+    else
+        say 'Chương trình xem máy rồi hỏi. Bạn đồng ý thì nó chạy thử trên một bản sao của máy trước, ổn rồi mới chuyển thật. Trả lời không thì máy giữ nguyên.' \
+            'It looks at the computer, then asks. After your yes it first tries everything on a copy of the computer, and only then does the real one. No leaves everything as it is.'
+    fi
     printf '\n'
     # shellcheck disable=SC2094 # a terminal, not a file
     caramos-convert <"$TTY" >"$TTY" 2>&1 || status=$?
@@ -375,6 +447,8 @@ main() {
     # stdin is the pipe from curl, which may still hold text after the end: no program here may read it. Questions
     # come from the terminal ($TTY).
     exec </dev/null
+    # The .deb must be readable for apt's user _apt and writable for root only, whatever the shell had before.
+    umask 022
     trap cleanup EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
@@ -396,7 +470,5 @@ main() {
     fi
 }
 
-# In braces: bash runs nothing of a file that was cut before the closing one, not even a cut that ends in "main".
-{
-    main "$@"
+main "$@"
 }

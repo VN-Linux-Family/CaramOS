@@ -283,8 +283,12 @@ người đó không ngồi trước màn hình (ssh). Nó không bao giờ tự
 
 Những điều dễ sai khi sửa script:
 
-- Mọi thứ nằm trong hàm, lời gọi `main` ở cuối nằm trong `{ … }`: file bị cắt ở bất cứ chỗ nào khi tải thì không chạy gì.
-  `tests/test_mint_script.py` cắt thử ở mọi cuối dòng.
+- Cả file, từ `set -euo pipefail` tới dòng cuối, nằm trong một cặp `{ … }`: file bị cắt ở bất cứ chỗ nào khi tải thì
+  không chạy gì. `tests/test_mint_script.py` cắt thử ở từng byte. Đừng để lệnh nào ra ngoài cặp ngoặc đó.
+- Script nhận ra lỗi của apt bằng câu tiếng Anh, nên luôn gọi apt với `LC_ALL=C.UTF-8`.
+- Máy đang chuyển dở (`/var/lib/caramos/converting`) mà apt không cài được thì script vẫn chạy tiếp với chương trình có sẵn
+  trên máy, vì chính chương trình đó sửa được chỗ dở.
+- `curl` chỉ nhận https, kể cả sau chuyển hướng. `wget` thì theo cả chuyển hướng sang http: lúc đó chỉ mã SHA-256 giữ an toàn.
 - stdin là ống từ `curl`. `main` bỏ nó ngay từ đầu (`exec </dev/null`), câu hỏi đi qua `/dev/tty`.
 - postinst đã khởi động dịch vụ cho `SUDO_UID`, nên cửa sổ có thể đang mở: script chỉ gọi `caramos-convert --window`
   khi dịch vụ không chạy, nếu không thì cửa sổ vừa mở bị thay.

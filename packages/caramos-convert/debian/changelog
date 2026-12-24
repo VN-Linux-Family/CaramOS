@@ -1,4 +1,4 @@
-caramos-convert (1.0.0) UNRELEASED; urgency=medium
+caramos-convert (1.0.0) noble; urgency=medium
 
   * First version: the package, and the check that refuses a computer which
     CaramOS 1.7 cannot convert before anything is written (Linux Mint older
@@ -9,4 +9,4 @@ caramos-convert (1.0.0) UNRELEASED; urgency=medium
     first, with the settings of every account, and starts only when nothing
     is wrong there. After a power cut it goes on by itself.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Wed, 23 Dec 2026 07:30:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 09:00:00 +0700

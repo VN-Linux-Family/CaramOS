@@ -417,6 +417,50 @@ test_cancel (void)
   g_ptr_array_unref (w.calls);
 }
 
+static gboolean button;
+
+static gboolean
+button_down (void)
+{
+  return button;
+}
+
+/* The menus draw the files' tiles again at each report, and a tile drawn again between the press and the release of
+ * the mouse button loses the click: what comes meanwhile is told once, after the release, and never when the click
+ * closed the menu. */
+static void
+test_button (void)
+{
+  Walker w;
+
+  ln_files_set_button_hook (button_down);
+  button = TRUE;
+  walker_init (&w, home);
+  search (&w, "2026");
+  g_assert_true (WAIT (ln_files_is_walking (w.files)));
+  g_assert_true (WAIT (!ln_files_is_walking (w.files)));
+  run_for (200);
+  g_assert_cmpuint (w.calls->len, ==, 0);
+  button = FALSE;
+  g_assert_true (WAIT (w.done));
+  run_for (200);
+  g_assert_cmpuint (w.calls->len, ==, 1);
+  g_assert_cmpuint (last_call (&w)->items->len, ==, 6);
+  walker_clear (&w);
+
+  button = TRUE;
+  walker_init (&w, home);
+  search (&w, "2026");
+  g_assert_true (WAIT (ln_files_is_walking (w.files)));
+  g_assert_true (WAIT (!ln_files_is_walking (w.files)));
+  ln_files_stop (w.files); /* the click opened a file: the menu closes */
+  button = FALSE;
+  run_for (200);
+  g_assert_cmpuint (w.calls->len, ==, 0);
+  walker_clear (&w);
+  ln_files_set_button_hook (NULL);
+}
+
 /* At most 200 kept, 6 shown, 4000 folders walked; a big folder is not read to its end once 200 are kept. */
 static void
 test_caps (void)
@@ -905,6 +949,7 @@ main (int argc, char **argv)
   g_test_add_func ("/launcher-files/words", test_words);
   g_test_add_func ("/launcher-files/delay", test_delay);
   g_test_add_func ("/launcher-files/cancel", test_cancel);
+  g_test_add_func ("/launcher-files/button", test_button);
   g_test_add_func ("/launcher-files/caps", test_caps);
   if (have_display)
     {

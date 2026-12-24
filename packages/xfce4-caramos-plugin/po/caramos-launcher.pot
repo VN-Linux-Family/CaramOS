@@ -92,6 +92,10 @@ msgstr ""
 msgid "Log out now?"
 msgstr ""
 
+#. Translators: the question before the launcher's Restart button starts the computer again.
+msgid "Restart now?"
+msgstr ""
+
 #: src/launcher/ln-window.c:1198
 msgid "Cancel"
 msgstr ""
@@ -126,6 +130,12 @@ msgid "Unpin"
 msgstr ""
 
 msgid "Pin to the top"
+msgstr ""
+
+msgid "Add to the desktop"
+msgstr ""
+
+msgid "Uninstall"
 msgstr ""
 
 msgid "All"

@@ -59,6 +59,31 @@ case "$1" in
 esac
 
 case "$1" in
+    remove|purge)
+        # The user managers of the sessions that are open read their units again, now that the files are gone. The
+        # prerm stopped the units, but each manager still held them in its memory, and when PipeWire's PulseAudio
+        # server started anew in the same session (an update of PipeWire, a crash, `systemctl --user restart
+        # pipewire-pulse`), caramos-sound-level.service started with it and failed every five seconds until the logout
+        # (TC-PKG-09, seen on the ISO of 24/12/2026). user@.service has a reload since systemd 255
+        # (Type=notify-reload: SIGHUP, the same as `systemctl --user daemon-reload`), asked of the system manager for
+        # every open session at once and without waiting (--no-block); ten seconds at most if it does not answer.
+        # A reload starts and stops nothing; a person's own unit is read as it is, as at each login and at each upgrade
+        # of systemd, which re-executes every user manager; transient units (caramos-xfce-after-removal) stay. Nobody
+        # logged in, systemd not running (a chroot, the ISO build, a container), a root of its own (DPKG_ROOT), an older
+        # systemd that cannot reload a user manager: nothing, and no error. Not at an upgrade: the files stay.
+        # tests/test_postrm_user_units.py
+        if [ -z "${DPKG_ROOT:-}" ] && [ -d "$DPKG_ROOT/run/systemd/system" ] && command -v systemctl >/dev/null 2>&1; then
+            managers=$(timeout 10 systemctl --no-legend --plain list-units --state=active 'user@*.service' \
+                2>/dev/null | sed -n 's/^.*\(user@[0-9][0-9]*\.service\).*$/\1/p') || managers=
+            if [ -n "$managers" ]; then
+                # shellcheck disable=SC2086 # one word per manager
+                timeout 10 systemctl --quiet --no-block reload $managers >/dev/null 2>&1 || true
+            fi
+        fi
+        ;;
+esac
+
+case "$1" in
     abort-install|abort-upgrade)
         # The install failed after preinst moved the unchanged /etc/xdg/mimeapps.list aside: put it back.
         old="$DPKG_ROOT/etc/xdg/mimeapps.list"

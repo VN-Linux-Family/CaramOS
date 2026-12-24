@@ -3,7 +3,8 @@
 The files of the home folder come into a search one folder at a time (homesearch.js), while the apps are on the screen
 already. Drawing all of it again for each lost the tile under the pointer between the press and the release of the
 button: the click started nothing, the choice made with the arrows went back to the first app (1.6.0 and 1.6.0.1, all
-three menus, VM 24/12). Only the files are drawn again, as on Xfce (caramos-looks 79082c6, tests/test_search_files.py)."""
+three menus, VM 24/12). Only the files are drawn again, as on Xfce (caramos-looks 79082c6 and 12cd28c,
+tests/test_search_files.py); a file chosen with the arrow keys keeps its place, otherwise the best match is chosen."""
 
 from __future__ import annotations
 
@@ -43,14 +44,21 @@ const GLib = {PRIORITY_DEFAULT: 0, SOURCE_REMOVE: false, SOURCE_CONTINUE: true, 
               build_filenamev: a => a.join('/'), get_user_config_dir: () => '/none', get_home_dir: () => '/none',
               file_get_contents: () => { throw new Error('no file'); }};
 const St = new Proxy({}, {get: (t, k) => /^(Widget|Button|BoxLayout|Bin|Label|Icon|ScrollView)$/.test(k) ? Widget : any()});
-const gi = new Proxy({GLib, St, Clutter: new Proxy({Actor: Widget}, {get: (t, k) => t[k] || any()})}, {get: (t, k) => t[k] || any()});
+const gi = new Proxy({GLib, St, Clutter: new Proxy({Actor: Widget}, {get: (t, k) => t[k] || (/^KEY_/.test(k) ? k : any())})}, {get: (t, k) => t[k] || any()});
 const item = (name, uri) => ({get_name: () => name, get_id: () => name, get_app_info: () => null, uri,
                               caramosFile: !!uri, create_icon_texture: () => new Widget(), activate: () => {}});
 const apps = Array.from({length: 60}, (x, i) => item('app ' + i));
 const homesearch = require(process.argv[2]);
 const search = {fold: s => s, entryFor: app => ({app}), rank: (q, all) => (q === 'none' ? [] : all).map(entry => ({entry, score: 9})),
                 appCenterApps: () => [], appCenterTitle: () => '', WEAK_APP: 0, STRONG_SUGGESTION: 1};
-const need = name => name.endsWith('homesearch') ? {...homesearch, recentItems: () => []}
+const told = [];
+let stopped = 0;
+class HomeSearch {
+    constructor(onFound) { this.found = []; told.push(uris => { this.found = uris.map(u => item(u, u)); onFound(); }); }
+    search() {}
+    stop() { stopped++; }
+}
+const need = name => name.endsWith('homesearch') ? {...homesearch, recentItems: () => [], HomeSearch}
     : name.endsWith('caramosSearch') ? search : any();
 const [file, , name] = process.argv.slice(1);
 const Menu = new Function('imports', 'require', 'global', fs.readFileSync(file, 'utf8') + `\nreturn ${name};`)(
@@ -67,6 +75,14 @@ const tiles = () => m.items || m.rows;
 const names = () => (m.items ? m.shown : tiles()).map(t => t.uri || t._uri || (t._app && t._app.uri) || 'app');
 const picked = () => tiles().map((t, i) => t.marks.has('selected') ? i : -1).filter(i => i >= 0);
 const found = (...uris) => { m._files.found = uris.map(u => item(u, u)); m._drawFiles(); };
+const walk = w => [w].concat(...w.kids.map(walk));
+const shown = () => {       // file tiles, "Tệp" titles and "nothing found" lines on the screen
+    const all = walk(m.items ? m.pages : m.body);
+    const files = m.items ? m.items.slice(m._found.length).filter(i => all.includes(i)).length
+        : all.filter(w => w._uri || (w._app && w._app.uri)).length;
+    return [files, all.filter(w => w.text === 'Tệp').length,
+            all.filter(w => /^Không tìm thấy/.test(w.text || '') && w.visible !== false).length];
+};
 const settle = () => { while (idles.length) { const [id, fn] = idles[0]; if (!fn()) idles = idles.filter(i => i[0] !== id); } };
 const out = {};
 m._onSearch();
@@ -80,16 +96,28 @@ out.last = names().slice(count - 1);
 out.choice = picked();
 found('b', 'a');
 out.more = names().slice(count - 1);
-m._select(count + 1);                                      // the file "a"
+out.screen = shown();
+m._select(count);
+m._onKey({get_key_symbol: () => file.endsWith('winstart.js') ? 'KEY_Down' : 'KEY_Right'});     // to the file "a"
 found('c', 'b', 'a');
 out.file = picked().map(i => names()[i]);
 found('c', 'b');
 out.lost = picked();                                       // no longer among those shown: the first
 text = 'none'; m._files.found = []; m._onSearch();
-out.none = [tiles().length, picked()];
+out.none = [tiles().length, picked(), shown()];
 found('z');
-out.only = [names(), picked()];
+out.only = [names(), picked(), shown()];
+found('y', 'z');                                           // nobody chose "z": the best match is chosen, as on Xfce
+out.best = picked().map(i => names()[i]);
 text = ''; m._home = () => { m.view = 'home'; }; m._onSearch();
+if (process.argv[4]) {      // "Cột nhóm bên trái": a group of the column opened while the files are still being found
+    text = 'app'; m._files = null; m._onSearch();
+    m._entries = [{name: 'Nhóm', apps: apps.slice(0, 3)}];
+    m._showGroup(0);
+    told[told.length - 1](['a']);
+    settle();
+    out.group = [tiles().length, shown(), stopped];
+}
 console.log(JSON.stringify(out));
 """
 
@@ -108,13 +136,13 @@ class SearchFilesTests(unittest.TestCase):
                 r = subprocess.run([self.node, "-e", RUN, str(APP / file), str(APP / "homesearch.js"), name],
                                    capture_output=True, text=True, check=False)
                 self.assertEqual(0, r.returncode, r.stderr)
+                titles = 0 if name == "Launchpad" else 1    # the macOS one has the files right after the apps
                 self.assertEqual({"apps": True, "last": ["app", "a"], "choice": [1], "more": ["app", "b", "a"],
-                                  "file": ["a"], "lost": [0], "none": [0, []], "only": [["z"], [0]]},
+                                  "file": ["a"], "lost": [0], "screen": [2, titles, 0], "none": [0, [], [0, 0, 1]],
+                                  "only": [["z"], [0], [1, titles, 0]], "best": ["y"]},
                                  json.loads(r.stdout))
 
     def test_the_menu_is_told_only_when_the_files_shown_change(self) -> None:
-        js = (APP / "homesearch.js").read_text(encoding="utf-8")
-        self.assertIn("if (!sameFiles(before, this.found)) this._onFound(this.found);", js)
         check = """const h = require(process.argv[1]), f = (...u) => u.map(uri => ({uri}));
 console.log(JSON.stringify([h.sameFiles(f(), f()), h.sameFiles(f('a', 'b'), f('a', 'b')), h.sameFiles(f('a'), f('a', 'b')),
                             h.sameFiles(f('a', 'b'), f('b', 'a'))]));"""

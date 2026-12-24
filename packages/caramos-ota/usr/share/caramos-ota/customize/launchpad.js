@@ -475,6 +475,7 @@ var Launchpad = class Launchpad {
             this.shown = this._found.concat(this._files.found);
         }
         this.page = 0;
+        this._picked = false;   // the choice moved by the keys since: it follows its file (_drawFiles)
         this._build();
         this._select(q && this.shown.length ? 0 : -1);
     }
@@ -483,9 +484,9 @@ var Launchpad = class Launchpad {
     // the page and the choice where they were (as launcher.js).
     _drawFiles() {
         const chosen = this.shown[this.selected], first = this._found.length;
-        const uri = this.selected >= first && chosen ? chosen.uri : null;
+        const file = this.selected >= first && chosen, uri = file && this._picked ? chosen.uri : null;
         this.shown = this._found.concat(this._files.found);
-        if (uri) this.selected = -1;
+        if (file) this.selected = -1;
         this._place(first);
         const again = uri ? this.shown.findIndex(app => app.uri === uri) : -1;
         if (again >= 0) {  // the file chosen with the keys, wherever it is now
@@ -532,6 +533,7 @@ var Launchpad = class Launchpad {
         if (move !== undefined && n) {
             const from = this.selected < 0 ? this.page * PER_PAGE - (move > 0 ? 1 : 0) : this.selected;
             this._select(Math.max(0, Math.min(n - 1, from + move)));
+            this._picked = true;
             return Clutter.EVENT_STOP;
         }
         if (sym === Clutter.KEY_Page_Down) {

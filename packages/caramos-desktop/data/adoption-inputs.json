@@ -37,7 +37,7 @@
   {"release": "1.6.0", "edition": "xfce", "iso_bytes": 2877140992, "source": "local"},
   {"release": "mint22.3", "edition": "cinnamon", "iso_bytes": 3091660800, "source": "local"},
   {"release": "mint22.3", "edition": "xfce", "iso_bytes": 3033710592, "source": "local"}],
- "branch": "1.6.0.1+",
+ "branch": "1.7.0+",
  "releases": [
   {"version": "1.0.10", "commit": "df35c6d41bb89b53cfe81de875481bce974a0ab1"},
   {"version": "1.0.11", "commit": "0f170722ce9ad144caff4cbb82ef8deaa4833104"},
@@ -103,7 +103,9 @@
   {"version": "1.5.4.11", "commit": "64be5c1fdd05446606b8c1e6c1090435f5833a23"},
   {"version": "1.5.4.12", "commit": "f5e0838e511819ab3d4e925d4eb3f4ef4e6f248c"},
   {"version": "1.6.0", "commit": "aa7465f0da43530157df76b0124d03bd8220788e"},
-  {"version": "1.6.0.1", "commit": "cdba1d4f5cd48340a607d4f9e4c11ce59ace2e97"}],
+  {"version": "1.6.0.1", "commit": "cdba1d4f5cd48340a607d4f9e4c11ce59ace2e97"},
+  {"version": "1.6.0.1-0caramos2", "commit": "6293388df081321c7efd108d22ee1f2cbdfce9dd"},
+  {"version": "1.6.0.1-0caramos2", "commit": "c446a1c21f115266fda27fbdb12e581c28f9024a"}],
  "migrations": {
   "20260715090258_install_control_center": "35759562dbdc9a750a1c6f63b560fe7aca838c5fad9f4f4f451fbb9ed8430222",
   "20260803120000_apply_three_dock_taskbar": "b733ebb23884ed9659349931597586e0943775e4fbd87ccda171f1d7a4e50301",

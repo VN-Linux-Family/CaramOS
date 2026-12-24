@@ -312,6 +312,12 @@ square_css (const LnSettings *s, GString *css)
                                "  color: %s;\n}\n", sub);
   g_string_append_printf (css, ".caramos-ln-window .caramos-ln-line {\n  background-color: %s;\n}\n", search);
   g_string_append (css, ".caramos-ln-window .caramos-ln-top-line {\n  background-color: transparent;\n}\n");
+  g_string_append_printf (css, ".caramos-ln-window .caramos-ln-menu-box {\n  background-color: %s;\n"
+                               "  border: 2px solid %s;\n  border-radius: 0;\n}\n", bg, line);
+  g_string_append_printf (css, ".caramos-ln-window button.caramos-ln-menu-item {\n  border-radius: 0;\n"
+                               "  color: %s;\n}\n", text);
+  g_string_append_printf (css, ".caramos-ln-window button.caramos-ln-menu-item:hover {\n  background-color: %s;\n}\n",
+                          hover);
   g_string_append (css, ".caramos-ln-window .caramos-ln-body {\n  padding: 12px 12px 20px 12px;\n}\n");
   g_string_append_printf (css, ".caramos-ln-window button.caramos-ln-tile:hover,\n"
                                ".caramos-ln-window button.caramos-ln-group:hover {\n  background-color: %s;\n}\n",

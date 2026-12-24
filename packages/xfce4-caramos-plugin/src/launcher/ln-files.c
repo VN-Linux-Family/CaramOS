@@ -168,6 +168,9 @@ struct _LnFiles
   char *query; /* folded; "" when none */
   GPtrArray *found;
   guint timer;
+  guint held;         /* a report that waits for the mouse button (tell) */
+  gboolean held_done;
+  gboolean up;        /* the button was up at the last look */
   Walk *walk;
   guint kept, folders, names; /* what the last walk did, for the tests */
 };
@@ -201,7 +204,80 @@ walk_over (Walk *w)
   return w->owner == NULL || g_cancellable_is_cancelled (w->cancel);
 }
 
-/* What was found so far, in the order shown, to the menu: when there is more, and once at the end. */
+static gboolean (*button_hook) (void);
+
+void
+ln_files_set_button_hook (gboolean (*down) (void))
+{
+  button_hook = down;
+}
+
+static gboolean
+button_down (void)
+{
+  GdkDisplay *display = gdk_display_get_default ();
+  GdkModifierType state = 0;
+
+  if (button_hook != NULL)
+    return button_hook ();
+  if (display == NULL)
+    return FALSE;
+  gdk_window_get_device_position (gdk_screen_get_root_window (gdk_display_get_default_screen (display)),
+                                  gdk_seat_get_pointer (gdk_display_get_default_seat (display)), NULL, NULL, &state);
+  return (state & GDK_BUTTON1_MASK) != 0;
+}
+
+/* What was found, to the menu. It may search again from here: the array stays alive while it looks at it. */
+static void
+report_now (LnFiles *f, gboolean done)
+{
+  g_autoptr (GPtrArray) items = g_ptr_array_ref (f->found);
+
+  f->func (items, done, f->data);
+}
+
+static gboolean
+on_held (gpointer data)
+{
+  LnFiles *f = data;
+  gboolean was_up = f->up;
+
+  f->up = !button_down ();
+  if (!f->up || !was_up)
+    return G_SOURCE_CONTINUE;
+  f->held = 0;
+  report_now (f, f->held_done);
+  return G_SOURCE_REMOVE;
+}
+
+/* Tells the menu, once the button is up and its release has reached the tile (one LN_FILES_HOLD later). */
+static void
+tell (LnFiles *f, gboolean done)
+{
+  if (f->held == 0 && !button_down ())
+    {
+      report_now (f, done);
+      return;
+    }
+  f->held_done = done;
+  if (f->held != 0)
+    return;
+  f->up = FALSE;
+  f->held = g_timeout_add (LN_FILES_HOLD, on_held, f);
+}
+
+static gboolean
+same_files (GPtrArray *a, GPtrArray *b)
+{
+  if (a->len != b->len)
+    return FALSE;
+  for (guint i = 0; i < a->len; i++)
+    if (!g_str_equal (((LnFile *) a->pdata[i])->uri, ((LnFile *) b->pdata[i])->uri))
+      return FALSE;
+  return TRUE;
+}
+
+/* What was found so far, in the order shown, to the menu: when the files shown change, and once at the end. */
 static void
 walk_report (Walk *w, gboolean done)
 {
@@ -227,12 +303,14 @@ walk_report (Walk *w, gboolean done)
   ln_files_order (items, w->words[0]);
   if (items->len > LN_FILES_SHOW)
     g_ptr_array_set_size (items, LN_FILES_SHOW);
+  if (!done && same_files (items, f->found))
+    {
+      g_ptr_array_unref (items);
+      return;
+    }
   g_ptr_array_unref (f->found);
   f->found = items;
-  /* The menu may search again from here: the array stays alive while it looks at it. */
-  g_ptr_array_ref (items);
-  f->func (items, done, f->data);
-  g_ptr_array_unref (items);
+  tell (f, done);
 }
 
 static void walk_next (Walk *w);
@@ -443,6 +521,7 @@ ln_files_stop (LnFiles *f)
   if (f == NULL)
     return;
   g_clear_handle_id (&f->timer, g_source_remove);
+  g_clear_handle_id (&f->held, g_source_remove);
   if (f->walk != NULL)
     {
       g_cancellable_cancel (f->walk->cancel);

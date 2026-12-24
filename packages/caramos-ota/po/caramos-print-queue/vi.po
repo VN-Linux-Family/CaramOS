@@ -1,0 +1,487 @@
+# Vietnamese words of the Print Queue window (caramos-print-queue). The window is system-config-printer's job list, and its
+# Vietnamese is in Ubuntu's language-pack-gnome-vi, which a computer installed without a network does not have: there the
+# columns were Job, User, Document. These words come first; what is missing here comes from that pack.
+msgid ""
+msgstr ""
+"Project-Id-Version: caramos-ota (caramos-print-queue)\n"
+"PO-Revision-Date: 2026-12-24 09:30+0700\n"
+"Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: jobviewer.py:246
+msgid "Delete Jobs"
+msgstr "Xóa lệnh in"
+
+#: jobviewer.py:247
+msgid "Do you really want to delete these jobs?"
+msgstr "Bạn có chắc muốn xóa các lệnh in này không?"
+
+#: jobviewer.py:249
+msgid "Delete Job"
+msgstr "Xóa lệnh in"
+
+#: jobviewer.py:250
+msgid "Do you really want to delete this job?"
+msgstr "Bạn có chắc muốn xóa lệnh in này không?"
+
+#: jobviewer.py:253
+msgid "Cancel Jobs"
+msgstr "Hủy lệnh in"
+
+#: jobviewer.py:254
+msgid "Do you really want to cancel these jobs?"
+msgstr "Bạn có chắc muốn hủy các lệnh in này không?"
+
+#: jobviewer.py:256
+msgid "Cancel Job"
+msgstr "Hủy lệnh in"
+
+#: jobviewer.py:257
+msgid "Do you really want to cancel this job?"
+msgstr "Bạn có chắc muốn hủy lệnh in này không?"
+
+#: jobviewer.py:261
+msgid "Keep Printing"
+msgstr "Vẫn in"
+
+#: jobviewer.py:328
+msgid "deleting job"
+msgstr "đang xóa lệnh in"
+
+#: jobviewer.py:330
+msgid "canceling job"
+msgstr "đang hủy lệnh in"
+
+#: jobviewer.py:428
+msgid "_Cancel"
+msgstr "_Hủy"
+
+#: jobviewer.py:429
+msgid "Cancel selected jobs"
+msgstr "Hủy các lệnh in đang chọn"
+
+#: jobviewer.py:430
+msgid "_Delete"
+msgstr "_Xóa"
+
+#: jobviewer.py:431
+msgid "Delete selected jobs"
+msgstr "Xóa các lệnh in đang chọn"
+
+#: jobviewer.py:432
+msgid "_Hold"
+msgstr "_Tạm giữ"
+
+#: jobviewer.py:433
+msgid "Hold selected jobs"
+msgstr "Tạm giữ các lệnh in đang chọn"
+
+#: jobviewer.py:434
+msgid "_Release"
+msgstr "In _tiếp"
+
+#: jobviewer.py:435
+msgid "Release selected jobs"
+msgstr "In tiếp các lệnh đang giữ"
+
+#: jobviewer.py:436
+msgid "Re_print"
+msgstr "In _lại"
+
+#: jobviewer.py:437
+msgid "Reprint selected jobs"
+msgstr "In lại các lệnh in đang chọn"
+
+#: jobviewer.py:438
+msgid "Re_trieve"
+msgstr "Lấy lại tệ_p"
+
+#: jobviewer.py:439
+msgid "Retrieve selected jobs"
+msgstr "Lấy lại tệp của các lệnh in đang chọn"
+
+#: jobviewer.py:440
+msgid "_Move To"
+msgstr "_Chuyển sang máy in"
+
+#: jobviewer.py:441
+msgid "_Authenticate"
+msgstr "_Nhập mật khẩu"
+
+#: jobviewer.py:443
+msgid "_View Attributes"
+msgstr "Xem _chi tiết"
+
+#: jobviewer.py:446 jobviewer.py:656
+msgid "Close this window"
+msgstr "Đóng cửa sổ này"
+
+#: jobviewer.py:509
+msgid "Job"
+msgstr "Số"
+
+#: jobviewer.py:510
+msgid "User"
+msgstr "Người in"
+
+#: jobviewer.py:511
+msgid "Document"
+msgstr "Tài liệu"
+
+#: jobviewer.py:512
+msgid "Printer"
+msgstr "Máy in"
+
+#: jobviewer.py:513
+msgid "Size"
+msgstr "Kích thước"
+
+#: jobviewer.py:529
+msgid "Time submitted"
+msgstr "Lúc gửi"
+
+#: jobviewer.py:533
+msgid "Status"
+msgstr "Trạng thái"
+
+#: jobviewer.py:563
+#, python-format
+msgid "my jobs on %s"
+msgstr "lệnh in của tôi trên %s"
+
+#: jobviewer.py:565
+msgid "my jobs"
+msgstr "lệnh in của tôi"
+
+#: jobviewer.py:570
+msgid "all jobs"
+msgstr "mọi lệnh in"
+
+#: jobviewer.py:571
+#, python-format
+msgid "Document Print Status (%s)"
+msgstr "Hàng đợi in (%s)"
+
+#: jobviewer.py:646
+msgid "Job attributes"
+msgstr "Chi tiết lệnh in"
+
+#: jobviewer.py:781 jobviewer.py:1128 jobviewer.py:1907 jobviewer.py:1937
+#: jobviewer.py:2330 jobviewer.py:2339 jobviewer.py:2361 jobviewer.py:2445
+msgid "Unknown"
+msgstr "Không rõ"
+
+#: jobviewer.py:787
+msgid "a minute ago"
+msgstr "một phút trước"
+
+#: jobviewer.py:790
+#, python-format
+msgid "%d minutes ago"
+msgstr "%d phút trước"
+
+#: jobviewer.py:794
+msgid "an hour ago"
+msgstr "một giờ trước"
+
+#: jobviewer.py:796
+#, python-format
+msgid "%d hours ago"
+msgstr "%d giờ trước"
+
+#: jobviewer.py:800
+msgid "yesterday"
+msgstr "hôm qua"
+
+#: jobviewer.py:802
+#, python-format
+msgid "%d days ago"
+msgstr "%d ngày trước"
+
+#: jobviewer.py:806
+msgid "last week"
+msgstr "tuần trước"
+
+#: jobviewer.py:808
+#, python-format
+msgid "%d weeks ago"
+msgstr "%d tuần trước"
+
+#: jobviewer.py:1071 jobviewer.py:1160
+msgid "authenticating job"
+msgstr "đang kiểm tra mật khẩu"
+
+#: jobviewer.py:1126
+#, python-format
+msgid "Authentication required for printing document `%s' (job %d)"
+msgstr "Cần mật khẩu để in tài liệu “%s” (lệnh in số %d)"
+
+#: jobviewer.py:1420
+msgid "holding job"
+msgstr "đang tạm giữ lệnh in"
+
+#: jobviewer.py:1446
+msgid "releasing job"
+msgstr "đang cho lệnh in chạy tiếp"
+
+#: jobviewer.py:1508
+msgid "retrieved"
+msgstr "lấy lại "
+
+#: jobviewer.py:1518
+msgid "Save File"
+msgstr "Lưu tệp"
+
+#: jobviewer.py:1633
+msgid "Name"
+msgstr "Tên"
+
+#: jobviewer.py:1636
+msgid "Value"
+msgstr "Giá trị"
+
+#: jobviewer.py:1760
+msgid "No documents queued"
+msgstr "Không có tài liệu nào chờ in"
+
+#: jobviewer.py:1762
+msgid "1 document queued"
+msgstr "1 tài liệu đang chờ in"
+
+#: jobviewer.py:1764
+#, python-format
+msgid "%d documents queued"
+msgstr "%d tài liệu đang chờ in"
+
+#: jobviewer.py:1820
+#, python-format
+msgid "processing / pending:   %d / %d"
+msgstr "đang in / đang chờ:   %d / %d"
+
+#: jobviewer.py:1938
+msgid "Document printed"
+msgstr "Đã in xong"
+
+#: jobviewer.py:1939
+#, python-format
+msgid "Document `%s' has been sent to `%s' for printing."
+msgstr "Đã gửi tài liệu “%s” tới máy in “%s”."
+
+#: jobviewer.py:2101
+#, python-format
+msgid "There was a problem sending document `%s' (job %d) to the printer."
+msgstr "Không gửi được tài liệu “%s” (lệnh in số %d) tới máy in."
+
+#: jobviewer.py:2105
+#, python-format
+msgid "There was a problem processing document `%s' (job %d)."
+msgstr "Không xử lý được tài liệu “%s” (lệnh in số %d)."
+
+#: jobviewer.py:2112
+#, python-format
+msgid "There was a problem printing document `%s' (job %d): `%s'."
+msgstr "Không in được tài liệu “%s” (lệnh in số %d): “%s”."
+
+#: jobviewer.py:2119 jobviewer.py:2136
+msgid "Print Error"
+msgstr "Lỗi in"
+
+#: jobviewer.py:2121
+msgid "_Diagnose"
+msgstr "_Tìm nguyên nhân"
+
+#: jobviewer.py:2142
+#, python-format
+msgid "The printer called `%s' has been disabled."
+msgstr "Máy in “%s” đã bị tắt."
+
+#: jobviewer.py:2349
+msgid "disabled"
+msgstr "đã tắt"
+
+#: jobviewer.py:2379
+msgid "Held for authentication"
+msgstr "Đang chờ mật khẩu"
+
+#: jobviewer.py:2381
+msgid "Held"
+msgstr "Đang tạm giữ"
+
+#: jobviewer.py:2417
+#, python-format
+msgid "Held until %s"
+msgstr "Tạm giữ tới %s"
+
+#: jobviewer.py:2422
+msgid "Held until day-time"
+msgstr "Tạm giữ tới ban ngày"
+
+#: jobviewer.py:2424
+msgid "Held until evening"
+msgstr "Tạm giữ tới buổi tối"
+
+#: jobviewer.py:2426
+msgid "Held until night-time"
+msgstr "Tạm giữ tới ban đêm"
+
+#: jobviewer.py:2428
+msgid "Held until second shift"
+msgstr "Tạm giữ tới ca hai"
+
+#: jobviewer.py:2430
+msgid "Held until third shift"
+msgstr "Tạm giữ tới ca ba"
+
+#: jobviewer.py:2432
+msgid "Held until weekend"
+msgstr "Tạm giữ tới cuối tuần"
+
+#: jobviewer.py:2435
+msgid "Pending"
+msgstr "Đang chờ"
+
+#: jobviewer.py:2436
+msgid "Processing"
+msgstr "Đang in"
+
+#: jobviewer.py:2437
+msgid "Stopped"
+msgstr "Đang dừng"
+
+#: jobviewer.py:2438
+msgid "Canceled"
+msgstr "Đã hủy"
+
+#: jobviewer.py:2439
+msgid "Aborted"
+msgstr "Bị lỗi, đã dừng"
+
+#: jobviewer.py:2440
+msgid "Completed"
+msgstr "Đã in xong"
+
+#: statereason.py:109
+msgid "Toner low"
+msgstr "Sắp hết mực"
+
+#: statereason.py:110
+#, python-format
+msgid "Printer '%s' is low on toner."
+msgstr "Máy in “%s” sắp hết mực."
+
+#: statereason.py:111
+msgid "Toner empty"
+msgstr "Hết mực"
+
+#: statereason.py:112
+#, python-format
+msgid "Printer '%s' has no toner left."
+msgstr "Máy in “%s” đã hết mực."
+
+#: statereason.py:113
+msgid "Cover open"
+msgstr "Nắp đang mở"
+
+#: statereason.py:114
+#, python-format
+msgid "The cover is open on printer '%s'."
+msgstr "Nắp máy in “%s” đang mở."
+
+#: statereason.py:115
+msgid "Door open"
+msgstr "Cửa đang mở"
+
+#: statereason.py:116
+#, python-format
+msgid "The door is open on printer '%s'."
+msgstr "Cửa máy in “%s” đang mở."
+
+#: statereason.py:117
+msgid "Paper low"
+msgstr "Sắp hết giấy"
+
+#: statereason.py:118
+#, python-format
+msgid "Printer '%s' is low on paper."
+msgstr "Máy in “%s” sắp hết giấy."
+
+#: statereason.py:119
+msgid "Out of paper"
+msgstr "Hết giấy"
+
+#: statereason.py:120
+#, python-format
+msgid "Printer '%s' is out of paper."
+msgstr "Máy in “%s” đã hết giấy."
+
+#: statereason.py:121
+msgid "Ink low"
+msgstr "Sắp hết mực"
+
+#: statereason.py:122
+#, python-format
+msgid "Printer '%s' is low on ink."
+msgstr "Máy in “%s” sắp hết mực."
+
+#: statereason.py:123
+msgid "Ink empty"
+msgstr "Hết mực"
+
+#: statereason.py:124
+#, python-format
+msgid "Printer '%s' has no ink left."
+msgstr "Máy in “%s” đã hết mực."
+
+#: statereason.py:125
+msgid "Printer off-line"
+msgstr "Máy in đang tắt"
+
+#: statereason.py:126
+#, python-format
+msgid "Printer '%s' is currently off-line."
+msgstr "Máy in “%s” đang tắt hoặc mất kết nối."
+
+#: statereason.py:127
+msgid "Not connected?"
+msgstr "Chưa cắm máy in?"
+
+#: statereason.py:128
+#, python-format
+msgid "Printer '%s' may not be connected."
+msgstr "Có thể máy in “%s” chưa được cắm."
+
+#: statereason.py:129 statereason.py:149
+msgid "Printer error"
+msgstr "Máy in báo lỗi"
+
+#: statereason.py:130
+#, python-format
+msgid "There is a problem on printer '%s'."
+msgstr "Máy in “%s” đang gặp lỗi."
+
+#: statereason.py:132
+msgid "Printer configuration error"
+msgstr "Lỗi cài đặt máy in"
+
+#: statereason.py:133
+#, python-format
+msgid "There is a missing print filter for printer '%s'."
+msgstr "Máy in “%s” thiếu một phần của driver."
+
+#: statereason.py:145
+msgid "Printer report"
+msgstr "Máy in báo"
+
+#: statereason.py:147
+msgid "Printer warning"
+msgstr "Máy in cảnh báo"
+
+#: statereason.py:166
+#, python-format
+msgid "Printer '%s': '%s'."
+msgstr "Máy in “%s”: “%s”."

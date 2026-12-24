@@ -12,7 +12,7 @@ noble	xfce	xfce4-caramos-plugin	changelog	the panel is made of its plugins
 noble	xfce	xfce4-docklike-plugin	any	the taskbar
 resolute	both	fcitx5-modules	5.1.19-1caramos1	both faults are still in resolute's 5.1.19
 resolute	both	fastfetch	*caramos*	Mint 27's own does not know CaramOS
-resolute	xfce	xfdesktop4	4.20.1-1ubuntu3+mint27+caramos1	New ▸ Folder and our wallpaper; Mint pins its own at 700
-resolute	xfce	xfdesktop4-data	4.20.1-1ubuntu3+mint27+caramos1	goes with xfdesktop4
+resolute	xfce	xfdesktop4	4.20.1-1ubuntu3+mint27+caramos2	New ▸ Folder and our wallpaper; Mint pins its own at 700
+resolute	xfce	xfdesktop4-data	4.20.1-1ubuntu3+mint27+caramos2	goes with xfdesktop4
 resolute	xfce	xfce4-caramos-plugin	changelog	the panel is made of its plugins
 resolute	xfce	xfce4-docklike-plugin	0.5.1-2caramos1	an app installed while the panel runs gets its own icon

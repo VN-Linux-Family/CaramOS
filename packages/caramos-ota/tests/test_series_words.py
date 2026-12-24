@@ -48,7 +48,6 @@ class SeriesWordsTests(unittest.TestCase):
                 "Move to _Trash": "Chuyển vào Thùng _rác"}
         self.assertEqual(nemo, {key: self.catalog("nemo").get(key) for key in nemo})
         self.assertEqual("_Cài đặt", self.catalog("captain")["_Install"])
-        self.assertEqual("Vừa màn hình", self.catalog("xfdesktop")["Scaled"])
         self.assertEqual("Đăng _xuất…", self.catalog("xfce4-panel")["Log _Out..."])
         self.assertEqual("Thu _nhỏ", self.catalog("cinnamon")["Mi_nimize"])
 

@@ -23,5 +23,4 @@ at all belongs into `packages/caramos-desktop/series/resolute/po`, where the pro
 | `nemo-extensions` | Files (Nemo) | The same in "Share this folder", "Resize", "Rename by tags" |
 | `cinnamon` | Cinnamon | The same in the menu of a window: Minimize, Maximize, Move, Resize |
 | `captain` | The installer behind apt: links | Its button "Install" |
-| `xfdesktop` | The Xfce desktop | Wrong words of its old catalog: "Vảy" (a fish's scale) for a scaled picture, "sọt rác" and others |
 | `xfce4-panel` | The Xfce panel | "Đăng nhập" (log in) for "Log Out...", and English words |

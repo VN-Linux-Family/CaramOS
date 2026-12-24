@@ -36,7 +36,7 @@ both	aptdaemon-data	aptkit has its place in Mint's programs
 both	python3-aptdaemon	aptkit has its place in Mint's programs
 both	python3-aptdaemon.gtk3widgets	aptkit has its place in Mint's programs
 both	policykit-1	an empty package that only named polkitd and pkexec, which are there
-both	policykit-1-gnome	the window that asks for the password is mate-polkit's, or xfce-polkit's on Xfce
+cinnamon	policykit-1-gnome	the window that asks for the password is mate-polkit's, as on Mint 27; the Xfce edition keeps polkit-gnome
 both	grub-common	its files are in grub2-common
 both	isc-dhcp-common	NetworkManager asks for the address by itself
 both	wireless-tools	gone from Ubuntu; iw has its place

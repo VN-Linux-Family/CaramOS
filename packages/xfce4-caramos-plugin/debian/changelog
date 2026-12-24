@@ -1,4 +1,4 @@
-xfce4-caramos-plugin (2.23.0) noble; urgency=medium
+xfce4-caramos-plugin (2.23.0) UNRELEASED; urgency=medium
 
   * Windows 11 Start and Launchpad: a right click on an app (or the Menu
     key) offers "Add to the desktop" and "Uninstall", as the CaramOS menu

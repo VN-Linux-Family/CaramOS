@@ -27,7 +27,7 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
-| GĐ2 | 88 | 83 | 0 | 5 | 0 | 0 | 4 trên 78 |
+| GĐ2 | 88 | 83 | 1 | 5 | 0 | 0 | 4 trên 78 |
 | GĐ3 | 24 | 22 | 10 | 1 | 0 | 1 | 2 trên 18 |
 | GĐ4a | 71 | 36 | 20 | 31 | 0 | 4 | 31 trên 61 |
 | GĐ4b | 91 | 62 | 62 | 26 | 0 | 3 | 24 trên 79 |
@@ -51,6 +51,8 @@ Thời gian là ước chừng công của một người trên một máy, khô
 | ISO-05 | Nút "Thoát" ở trang bàn phím của trình cài đặt, lỗi có từ 1.5.2: đã có bản sửa, chờ xem trên máy | 2 giờ | Có |
 | REG-02 | Báo cho người dùng khi bản mới chỉ gồm gói: sửa ở 1.7.0.1 | – | – |
 | REL-01 | Bấm giờ lần tải lên PPA thử tới | Làm cùng lần tải | Có |
+
+Ngoài ra, một case ghi "đạt, chạy lại": ID-04, vì từ 1.7.0.1 `mintupgrade` bị khóa (24/12). Kết quả "đạt" là của 1.7.0; lần chạy lại thuộc bản bàn giao, không thuộc cổng của 1.7.0.
 
 ### GĐ3
 
@@ -212,7 +214,7 @@ Các biên bản khác nhau:
 | ID-01 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
 | ID-02 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | máy có 6 chuyển hướng, thêm file GRUB của ID-06 |
 | ID-03 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
-| ID-04 | P0 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
+| ID-04 | P0 | đạt, chạy lại | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | lần chạy đó xem Mint Upgrade vẫn chạy. Từ 1.7.0.1 apt không cài được `mintupgrade`, máy đã có thì lệnh chỉ hiện lời nhắn (TC-ID-04 mới), nên phải chạy lại |
 | ID-06 | P0 | đạt | [phase-2.md](phase-2.md), "Cài cạnh Ubuntu, và Xfce cạnh Cinnamon" | `~test13` (`3a4588e81`) | – |
 | ID-07 | P1 | đạt | [phase-2.md](phase-2.md), "Bảng ký GĐ2"; [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" | `49ec0e42`; `e4613306` | – |
 | ID-08 | P0 | đạt một phần | [phase-2.md](phase-2.md), "So bản gốc mỗi ngày" | chạy tay 23/12 | `original-copies.yml` chưa có trên `main`, nên chưa từng chạy hằng ngày; cần một PR nhỏ |
@@ -405,7 +407,7 @@ Các biên bản khác nhau:
 | HO-20 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | máy từ 1.5.2, cả hai bản; máy 1.6.0 đã bàn giao so với máy cài từ ISO |
 | HO-21 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | máy từ 1.0.12, 1.3.3, 1.4.0, 1.5.2 |
 | HO-22 | P1 | đạt, chạy lại | [phase-4b-p1.md](phase-4b-p1.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test17` | – |
-| HO-23 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | mới xem trên Cinnamon. Trên Xfce, "Nguồn Phần mềm" từng không mở được từ menu (F2 của [phase-3-rest.md](phase-3-rest.md)), đã sửa, nên mở lại ở lần chạy cuối |
+| HO-23 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | mới xem trên Cinnamon, và khi đó `mintupgrade` còn chạy; từ 1.7.0.1 nó chỉ hiện lời nhắn, lần chạy cuối phải thấy đúng như vậy. Trên Xfce, "Nguồn Phần mềm" từng không mở được từ menu (F2 của [phase-3-rest.md](phase-3-rest.md)), đã sửa, nên mở lại ở lần chạy cuối |
 | HO-24 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b-rest.md](phase-4b-rest.md), mục e | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-25 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-26 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |

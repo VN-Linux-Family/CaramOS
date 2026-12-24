@@ -5,7 +5,7 @@
 copyright	who made the pictures of the installer's slides, and under which licence they are shared
 hooks/live/0100-caramos-setup.hook.chroot	the languages of the image, and the one the live system starts in
 hooks/live/0200-caramos-debrand.hook.chroot	the installer says CaramOS, on the desktop and in its own window
-hooks/live/0250-ubiquity-fixes.hook.chroot	four corrections to the installer's own files
+hooks/live/0250-ubiquity-fixes.hook.chroot	seven corrections to the installer's own files
 hooks/live/0900-caramos-plymouth.hook.chroot	the initramfs of the image, with the boot screen of caramos-branding in it
 includes.chroot/etc/caramos-app-center/first-run	opens the App Center's choice of apps at the first login; in a package it would come up on every computer that is updated or converted
 includes.chroot/etc/hostname	the name of the live system; the installer writes the one that the person chooses
@@ -22,3 +22,4 @@ includes.chroot/usr/share/applications/ubiquity.desktop	the live session's entry
 includes.chroot/usr/share/icons/hicolor/*/apps/mintubiquity.png	the icon of the installer's window
 includes.chroot/usr/share/pixmaps/mintubiquity.png	the same icon, for programs that look here
 includes.chroot/usr/share/ubiquity-slideshow/**	the slides that the installer shows while it copies
+includes.chroot/usr/lib/ubiquity/caramos-bin/bwrap	lets the installer draw pictures on Ubuntu 26.04, where each is read inside bubblewrap; 50caramos_root_label deletes it from the new system

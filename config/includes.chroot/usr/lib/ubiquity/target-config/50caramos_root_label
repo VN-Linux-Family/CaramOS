@@ -18,6 +18,7 @@ NAME=CaramOS
 
 # The live image is copied to the new system, this file with it, but no package owns it there.
 rm -f "$TARGET/usr/lib/ubiquity/target-config/50caramos_root_label"
+rm -rf "$TARGET/usr/lib/ubiquity/caramos-bin"
 
 dev=$(findmnt -n -o SOURCE --mountpoint "$TARGET") || exit 0
 case "$dev" in /dev/*) ;; *) exit 0 ;; esac

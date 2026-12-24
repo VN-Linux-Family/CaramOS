@@ -101,7 +101,8 @@ class InstallerHookTests(unittest.TestCase):
     """Hooks 0200 and 0250 on the installer of Mint, in a folder of its own."""
 
     PLACES = {"misc.py": "usr/lib/ubiquity/ubiquity/misc.py", "gtkwidgets.py": "usr/lib/ubiquity/ubiquity/gtkwidgets.py",
-              "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py"}
+              "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py",
+              "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py"}
 
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory(prefix="caramos-ubiquity-")
@@ -126,7 +127,8 @@ class InstallerHookTests(unittest.TestCase):
         patched = self.files()
         for name, marker in (("misc.py", "# CaramOS H-1040"), ("gtkwidgets.py", "# CaramOS: too little free space"),
                              ("ubi-partman.py", "# CaramOS: too little free space"),
-                             ("im_switch.py", "# CaramOS: the session's input method")):
+                             ("im_switch.py", "# CaramOS: the session's input method"),
+                             ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam")):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
             compile(patched[name], name, "exec")
@@ -161,6 +163,40 @@ class InstallerHookTests(unittest.TestCase):
             trees.append(self.files())
         self.assertEqual(iso_image._check_names(self.root, "1.7.0"), [])
         self.assertEqual(trees[0], trees[1])  # nothing of 1.6.0 is left, not even an empty line
+
+    def test_the_installer_on_ubuntu_26_04(self) -> None:
+        # Pictures go through bubblewrap there, and grub-common is an empty package that no computer has. Only the lines of the
+        # installer that the hook changes are here.
+        def put(place: str, text: str) -> Path:
+            path = self.root / place
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            return path
+
+        start = put("usr/lib/ubiquity/bin/ubiquity", "import os\nimport sys\n\nsys.path.insert(0, '/usr/lib/ubiquity')\n")
+        grub = put("usr/share/grub-installer/grub-installer", "grub_probe () {\n\tif [ \"$is_grub_common_installed\" != true ]; then\n"
+                   "\t\tapt-install grub-common\n\t\tis_grub_common_installed=true\n\tfi\n\techo /dev/vda3\n}\nrootfs=$(grub_probe)\n")
+        install = put("usr/lib/ubiquity/compat/apt-install", "\t\tchroot /target apt-get $apt_get_args install $toinstall </dev/null\n")
+        self.assertEqual(self.run_hook().returncode, 0)  # Mint 22: nothing of this is needed
+        self.assertNotIn("CaramOS", start.read_text("utf-8"))
+        self.assertIn("apt-install grub-common\n", grub.read_text("utf-8"))
+        (self.root / "usr/libexec/glycin-loaders").mkdir(parents=True)
+        put("var/lib/dpkg/info/grub2-common.list", "/.\n/usr/sbin/grub-probe\n")
+        self.assertNotEqual(self.run_hook().returncode, 0)  # the hook changes PATH only when our bwrap is there
+        ours = REPO / "config/includes.chroot/usr/lib/ubiquity/caramos-bin/bwrap"
+        (self.root / "usr/lib/ubiquity/caramos-bin").mkdir()
+        shutil.copy(ours, self.root / "usr/lib/ubiquity/caramos-bin/bwrap")
+        for _ in range(2):
+            result = self.run_hook()
+            self.assertEqual(result.returncode, 0, result.stdout)
+        text = start.read_text("utf-8")
+        compile(text, "ubiquity", "exec")
+        self.assertEqual(text.count("caramos-bin:"), 1)
+        self.assertTrue(install.read_text("utf-8").endswith("$toinstall </dev/null >&2\n"))
+        # what apt says stays out of the answer to "which device holds /"
+        script = "apt-install() { echo Reading package lists; }\n" + grub.read_text("utf-8") + "echo \"$rootfs\""
+        answer = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=True)
+        self.assertEqual(answer.stdout, "/dev/vda3\n")
 
     def test_vietnamese_can_be_typed_in_the_installer(self) -> None:
         # Ubiquity sets the input method anew for each language it shows, and took the session's away when Ubuntu's old

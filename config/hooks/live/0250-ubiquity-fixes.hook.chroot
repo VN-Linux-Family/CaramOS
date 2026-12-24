@@ -184,3 +184,86 @@ else:
     sys.exit("[LỖI] im_switch.py khác bản đã biết, không sửa được")
 PY
 python3 -m py_compile "$IM_SWITCH"
+
+# Mint 27 (Ubuntu 26.04): GTK đọc mọi hình qua glycin, mỗi hình một tiến trình trong bubblewrap. Ubiquity chạy bằng root và chỉ hạ người
+# dùng hiệu lực xuống người dùng của phiên; bubblewrap từ chối kiểu đó nên không hình nào mở được và trình cài đặt tắt ngay khi vừa mở.
+# Sửa: trình cài đặt gọi bwrap qua /usr/lib/ubiquity/caramos-bin/bwrap (trong includes.chroot), nơi hạ hẳn quyền trước.
+UBIQUITY_BIN=/usr/lib/ubiquity/bin/ubiquity
+if [ -d /usr/libexec/glycin-loaders ]; then
+    [ -x /usr/lib/ubiquity/caramos-bin/bwrap ] || { echo "[LỖI] thiếu /usr/lib/ubiquity/caramos-bin/bwrap" >&2; exit 1; }
+    python3 - "$UBIQUITY_BIN" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: pictures under Ubuntu 26.04"
+old = "sys.path.insert(0, '/usr/lib/ubiquity')\n"
+new = old + f"""
+{marker}: glycin finds our bwrap first.
+os.environ['PATH'] = '/usr/lib/ubiquity/caramos-bin:' + os.environ.get('PATH', '/usr/sbin:/usr/bin:/sbin:/bin')
+"""
+if marker in source:
+    print("[OK] bin/ubiquity đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    print("[OK] bin/ubiquity: hình mở được trên Ubuntu 26.04")
+else:
+    sys.exit("[LỖI] bin/ubiquity khác bản đã biết, không sửa được")
+PY
+fi
+
+# GRUB 2.14 (Ubuntu 26.04) dời mọi thứ của grub-common sang grub2-common; grub-common chỉ còn là gói rỗng, không máy nào có sẵn. grub-installer
+# vẫn đòi cài gói đó ngay trong lúc hỏi "/ nằm ở đĩa nào", và chữ apt in ra lẫn vào câu trả lời, nên bước cài bộ nạp khởi động luôn báo lỗi.
+# Sửa: hỏi đúng gói grub2-common (đã có sẵn), và apt-install in vào nhật ký chứ không vào câu trả lời.
+if grep -qsx '/usr/sbin/grub-probe' /var/lib/dpkg/info/grub2-common.list; then
+    python3 - /usr/share/grub-installer/grub-installer /usr/lib/ubiquity/compat/apt-install <<'PY'
+import sys
+from pathlib import Path
+
+PATCHES = (
+    ("\t\tapt-install grub-common\n\t\tis_grub_common_installed=true\n",
+     "\t\tapt-install grub2-common >&2\n\t\tis_grub_common_installed=true\n"),
+    ("install $toinstall </dev/null\n",
+     "install $toinstall </dev/null >&2\n"),
+)
+for name, (old, new) in zip(sys.argv[1:], PATCHES):
+    path = Path(name)
+    source = path.read_text(encoding="utf-8")
+    if new in source:
+        print(f"[OK] {path.name} đã được sửa từ trước")
+    elif source.count(old) == 1:
+        path.write_text(source.replace(old, new, 1), encoding="utf-8")
+        print(f"[OK] {path.name}: đúng với GRUB 2.14")
+    else:
+        sys.exit(f"[LỖI] {path.name} khác bản đã biết, không sửa được")
+PY
+fi
+
+# Múi giờ: máy chủ định vị của Ubuntu trả "Asia/Bangkok" cho nhiều địa chỉ mạng ở Việt Nam (tzdata xếp miền Bắc chung với Bangkok). Ubiquity
+# tin theo, coi nước là Thái Lan, và máy cài xong viết tiền, số, địa chỉ theo kiểu Thái (LC_MONETARY=th_TH). Sửa: ai cài bằng tiếng Việt mà
+# máy chủ báo Bangkok thì chọn sẵn Thành phố Hồ Chí Minh, cùng giờ. Vẫn đổi được trên bản đồ.
+TIMEZONE=/usr/lib/ubiquity/plugins/ubi-timezone.py
+python3 - "$TIMEZONE" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: Bangkok for an address in Vietnam"
+old = """        if question == 'tzsetup/detected':
+            zone = self.db.get('time/zone')
+"""
+new = old + f"""            {marker}
+            if zone == 'Asia/Bangkok' and self.db.get('debian-installer/locale').startswith('vi'):
+                zone = 'Asia/Ho_Chi_Minh'
+"""
+if marker in source:
+    print("[OK] ubi-timezone.py đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    print("[OK] ubi-timezone.py: người Việt không bị xếp vào Bangkok")
+else:
+    sys.exit("[LỖI] ubi-timezone.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$TIMEZONE"

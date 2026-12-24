@@ -19,6 +19,7 @@
 #include <xfconf/xfconf.h>
 
 #include "ln-appcenter.h"
+#include "ln-desktop.h"
 #include "ln-files.h"
 #include "ln-i18n.h"
 #include "ln-pad.h"
@@ -27,6 +28,7 @@
 #define FADE_OUT_MS 100
 #define SLIDE_MS 260
 #define SCROLL_GAP_US (350 * 1000)
+#define MENU_EDGE 8 /* an app's menu keeps this far from the screen's sides, as appmenu.js */
 /* No picture: launchpad.js's plain backdrop under its 30 % dim. */
 #define PLAIN_R (0x24 / 255.0)
 #define PLAIN_G (0x30 / 255.0)
@@ -53,6 +55,9 @@ struct _LnPad
   GtkWidget *empty_row;
   GtkWidget *dots_row;
   GtkWidget *dots;
+  GtkWidget *menu;       /* the open menu of an app, or NULL */
+  GPtrArray *menu_items; /* its entries, borrowed */
+  GtkGesture *press_first; /* sees a press before the items do (on_press_first) */
   PadView root;  /* the groups as folders, or every app (groups = flat) */
   PadView other; /* an open folder, or a search */
   PadView *view; /* the one shown */
@@ -70,6 +75,7 @@ struct _LnPad
   int selected;
   gboolean picked; /* the selection moved by the keys since the query was typed: it follows its file (on_files_found) */
   char *preedit;
+  char *searched; /* what the search shown looks for */
   guint search_id;
   LnFiles *files; /* the files of the home folder for the search (ln-files.h) */
 
@@ -97,9 +103,13 @@ struct _LnPad
   void (*launch) (const LnApp *app, gpointer data);
   void (*open_changed) (gboolean open, gpointer data);
   gpointer data;
+  gboolean (*command_hook) (const char *const *argv, gpointer data);
+  gpointer command_hook_data;
 };
 
 static void show_root (LnPad *p);
+static void close_menu (LnPad *p);
+static gboolean on_app_press (GtkWidget *item, GdkEventButton *event, gpointer user_data);
 
 /* ---- rules ---- */
 
@@ -279,6 +289,7 @@ app_item_new (LnPad *p, LnApp *app)
   GtkWidget *item = item_new (p, app->name, icon_new (app->icon, p->geometry.icon));
 
   g_object_set_data (G_OBJECT (item), "ln-app", app);
+  g_signal_connect (item, "button-press-event", G_CALLBACK (on_app_press), p);
   return item;
 }
 
@@ -415,6 +426,7 @@ go_to (LnPad *p, int page)
   page = CLAMP (page, 0, MAX (p->view->pages - 1, 0));
   if (page == p->page)
     return;
+  close_menu (p);
   gtk_stack_set_transition_type (GTK_STACK (p->view->stack), page > p->page ? GTK_STACK_TRANSITION_TYPE_SLIDE_LEFT
                                                                             : GTK_STACK_TRANSITION_TYPE_SLIDE_RIGHT);
   p->page = page;
@@ -447,6 +459,7 @@ select_item (LnPad *p, int index)
 static void
 show_view (LnPad *p, PadView *v)
 {
+  close_menu (p);
   if (p->view != NULL && p->selected >= 0 && p->selected < (int) p->view->items->len)
     set_class (p->view->items->pdata[p->selected], "selected", FALSE);
   p->selected = -1;
@@ -832,6 +845,8 @@ search_view (LnPad *p, const char *query, int select)
     ln_appcenter_drop_weak (found, query);
   g_ptr_array_extend (found, suggested, NULL, NULL);
   ln_files_search (p->files, query);
+  g_free (p->searched);
+  p->searched = g_strdup (query);
 
   /* The search looks through every app: an open folder closes. */
   p->folder = NULL;
@@ -849,6 +864,10 @@ ln_pad_flush_search (LnPad *p)
   g_autofree char *query = query_now (p);
 
   g_clear_handle_id (&p->search_id, g_source_remove);
+  /* Lotus gives the word it held (preedit) to the box: the same search. Drawn again, its list would lose the row the
+   * first arrow key chose, and the menu that the Menu key opened. */
+  if (p->open && p->view == &p->other && p->folder == NULL && g_strcmp0 (query, p->searched) == 0)
+    return;
   p->picked = FALSE;
   if (p->model == NULL || p->width == 0)
     return;
@@ -977,6 +996,120 @@ on_item_clicked (GtkButton *button, gpointer user_data)
   activate (user_data, GTK_WIDGET (button));
 }
 
+/* ---- a right click on an app ---- */
+
+static void
+close_menu (LnPad *p)
+{
+  if (p->menu != NULL)
+    gtk_widget_destroy (p->menu);
+  p->menu = NULL;
+  g_ptr_array_set_size (p->menu_items, 0);
+  ln_files_hold (p->files, FALSE);
+}
+
+static void
+menu_add (LnPad *p, GtkWidget *box, const char *text, const char *path, GCallback clicked)
+{
+  GtkWidget *button = styled (gtk_button_new (), "caramos-lp-menu-item");
+  GtkWidget *label = gtk_label_new (text);
+
+  gtk_label_set_xalign (GTK_LABEL (label), 0);
+  gtk_container_add (GTK_CONTAINER (button), label);
+  gtk_button_set_relief (GTK_BUTTON (button), GTK_RELIEF_NONE);
+  gtk_widget_set_can_focus (button, FALSE);
+  g_object_set_data_full (G_OBJECT (button), "ln-path", g_strdup (path), g_free);
+  g_signal_connect (button, "clicked", clicked, p);
+  gtk_box_pack_start (GTK_BOX (box), button, FALSE, FALSE, 0);
+  g_ptr_array_add (p->menu_items, button);
+}
+
+/* Launchpad stays open, for the next app. */
+static void
+on_menu_desktop (GtkButton *button, gpointer user_data)
+{
+  g_autofree char *path = g_strdup (g_object_get_data (G_OBJECT (button), "ln-path"));
+  g_autoptr (GError) error = NULL;
+
+  close_menu (user_data);
+  if (!ln_desktop_add (path, &error))
+    g_warning ("launcher: %s", error->message);
+}
+
+static void
+on_menu_remove (GtkButton *button, gpointer user_data)
+{
+  LnPad *p = user_data;
+  g_autofree char *path = g_strdup (g_object_get_data (G_OBJECT (button), "ln-path"));
+  g_autoptr (GError) error = NULL;
+  const char *argv[] = { LN_REMOVE_APPLICATION, path, NULL };
+
+  ln_pad_hide (p);
+  if (p->command_hook != NULL && p->command_hook (argv, p->command_hook_data))
+    return;
+  if (!g_spawn_async (NULL, (char **) argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error))
+    g_warning ("launcher: %s: %s", argv[0], error->message);
+}
+
+/* A right click on ITEM's app at X, Y of it: "Add to the desktop" unless its icon is there, and "Uninstall" (as
+ * appmenu.js); nothing for an app still in the App Center. */
+static void
+open_app_menu (LnPad *p, GtkWidget *item, int x, int y)
+{
+  LnApp *app = g_object_get_data (G_OBJECT (item), "ln-app");
+  g_autofree char *icon = NULL, *remove = g_find_program_in_path (LN_REMOVE_APPLICATION);
+  GtkWidget *box;
+  int width, height;
+
+  close_menu (p);
+  if (app == NULL || app->path == NULL || ln_model_lookup (p->model, app->id) == NULL)
+    return;
+  icon = ln_desktop_icon (app->path);
+  if (icon == NULL && remove == NULL)
+    return;
+  /* A window of its own, or a press between the entries would be on the item below. */
+  p->menu = gtk_event_box_new ();
+  gtk_event_box_set_visible_window (GTK_EVENT_BOX (p->menu), FALSE);
+  box = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), "caramos-lp-menu");
+  gtk_container_add (GTK_CONTAINER (p->menu), box);
+  if (icon != NULL)
+    menu_add (p, box, _("Add to the desktop"), app->path, G_CALLBACK (on_menu_desktop));
+  if (remove != NULL)
+    menu_add (p, box, _("Uninstall"), app->path, G_CALLBACK (on_menu_remove));
+  gtk_fixed_put (GTK_FIXED (p->fixed), p->menu, 0, 0);
+  gtk_widget_show_all (p->menu);
+  gtk_widget_get_preferred_width (p->menu, NULL, &width);
+  gtk_widget_get_preferred_height (p->menu, NULL, &height);
+  gtk_widget_translate_coordinates (item, p->fixed, x, y, &x, &y);
+  gtk_fixed_move (GTK_FIXED (p->fixed), p->menu, MAX (MENU_EDGE, MIN (x, p->width - MENU_EDGE - width)),
+                  MAX (MENU_EDGE, MIN (y, p->height - MENU_EDGE - height)));
+  ln_files_hold (p->files, TRUE);
+}
+
+static gboolean
+on_app_press (GtkWidget *item, GdkEventButton *event, gpointer user_data)
+{
+  if (event->type != GDK_BUTTON_PRESS || event->button != GDK_BUTTON_SECONDARY)
+    return FALSE;
+  open_app_menu (user_data, item, (int) event->x, (int) event->y);
+  return TRUE;
+}
+
+/* An app's menu is open: a press anywhere else only closes it, before what is under it gets the press (as
+ * launchpad.js). */
+static void
+on_press_first (GtkGestureMultiPress *gesture, int n_press, double x, double y, gpointer user_data)
+{
+  LnPad *p = user_data;
+  g_autoptr (GdkEvent) event = gtk_get_current_event ();
+  GtkWidget *on = event != NULL ? gtk_get_event_widget (event) : NULL;
+
+  if (p->menu == NULL || (on != NULL && (on == p->menu || gtk_widget_is_ancestor (on, p->menu))))
+    return;
+  gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+  close_menu (p);
+}
+
 void
 ln_pad_click_empty (LnPad *p)
 {
@@ -1003,6 +1136,11 @@ on_scroll (GtkWidget *widget, GdkEventScroll *event, gpointer user_data)
   LnPad *p = user_data;
   double dx = 0, dy = 0;
 
+  if (p->menu != NULL)
+    {
+      close_menu (p);
+      return TRUE;
+    }
   switch (event->direction)
     {
     case GDK_SCROLL_UP:
@@ -1064,8 +1202,19 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
 
   switch (event->keyval)
     {
+    case GDK_KEY_Menu:
+      if (p->selected >= 0 && p->selected < n)
+        {
+          GtkWidget *item = p->view->items->pdata[p->selected];
+
+          open_app_menu (p, item, gtk_widget_get_allocated_width (item) / 2,
+                         gtk_widget_get_allocated_height (item) / 2);
+        }
+      return TRUE;
     case GDK_KEY_Escape:
-      if (has_query (p))
+      if (p->menu != NULL)
+        close_menu (p);
+      else if (has_query (p))
         clear_search (p);
       else if (p->folder != NULL)
         open_folder (p, NULL);
@@ -1289,6 +1438,7 @@ ln_pad_hide (LnPad *p)
   if (!p->open)
     return;
   p->open = FALSE;
+  close_menu (p);
   ungrab (p);
   send_focus (p, FALSE);
   p->hidden_at = g_get_monotonic_time ();
@@ -1362,6 +1512,7 @@ ln_pad_new (void (*launch) (const LnApp *app, gpointer data), void (*open_change
   p->open_ms = -1;
   p->shown_alpha = 1.0;
   p->files = ln_files_new (on_files_found, p);
+  p->menu_items = g_ptr_array_new ();
   ln_settings_init (&p->settings);
 
   /* An opaque window: the picture covers it all, and the compositor blends nothing but the fade. */
@@ -1381,6 +1532,10 @@ ln_pad_new (void (*launch) (const LnApp *app, gpointer data), void (*open_change
   g_signal_connect (p->window, "scroll-event", G_CALLBACK (on_scroll), p);
   g_signal_connect (p->window, "key-press-event", G_CALLBACK (on_key_press), p);
   g_signal_connect (p->window, "grab-broken-event", G_CALLBACK (on_grab_broken), p);
+  p->press_first = gtk_gesture_multi_press_new (p->window);
+  gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (p->press_first), 0);
+  gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (p->press_first), GTK_PHASE_CAPTURE);
+  g_signal_connect (p->press_first, "pressed", G_CALLBACK (on_press_first), p);
 
   p->fixed = gtk_fixed_new ();
   gtk_container_add (GTK_CONTAINER (p->window), p->fixed);
@@ -1441,18 +1596,21 @@ ln_pad_free (LnPad *p)
   g_clear_handle_id (&p->search_id, g_source_remove);
   g_clear_handle_id (&p->grab_retry, g_source_remove);
   ln_files_free (p->files);
+  g_clear_object (&p->press_first);
   if (p->sizes != NULL)
     gtk_style_context_remove_provider_for_screen (gtk_widget_get_screen (p->window), GTK_STYLE_PROVIDER (p->sizes));
   g_clear_object (&p->sizes);
   gtk_widget_destroy (p->window);
   g_ptr_array_unref (p->root.items);
   g_ptr_array_unref (p->other.items);
+  g_ptr_array_unref (p->menu_items);
   g_clear_pointer (&p->groups, g_ptr_array_unref);
   ln_model_unref (p->model);
   g_clear_pointer (&p->background, cairo_surface_destroy);
   g_free (p->background_key);
   g_free (p->background_path);
   g_free (p->preedit);
+  g_free (p->searched);
   g_free (p);
 }
 
@@ -1495,7 +1653,20 @@ ln_pad_set_opaque (LnPad *p, gboolean opaque)
   p->opaque = opaque;
 }
 
+void
+ln_pad_set_command_hook (LnPad *p, gboolean (*hook) (const char *const *argv, gpointer data), gpointer data)
+{
+  p->command_hook = hook;
+  p->command_hook_data = data;
+}
+
 /* ---- for the tests ---- */
+
+GPtrArray *
+ln_pad_get_menu (LnPad *p)
+{
+  return p->menu != NULL ? p->menu_items : NULL;
+}
 
 GtkWidget *
 ln_pad_get_widget (LnPad *p)

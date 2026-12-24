@@ -359,6 +359,15 @@ test_preedit (Fixture *f, gconstpointer data)
   gtk_entry_set_text (GTK_ENTRY (entry), "tệp");
   ln_window_flush_search (f->window);
   g_assert_cmpuint (ln_window_get_tiles (f->window)->len, ==, 3);
+  /* The same word committed by the arrow key that chose the next app: that app stays chosen. */
+  gtk_entry_set_text (GTK_ENTRY (entry), "");
+  g_signal_emit_by_name (entry, "preedit-changed", "tệ");
+  ln_window_flush_search (f->window);
+  key (f, GDK_KEY_Right, 0);
+  g_signal_emit_by_name (entry, "preedit-changed", "");
+  gtk_entry_set_text (GTK_ENTRY (entry), "tệ");
+  ln_window_flush_search (f->window);
+  g_assert_cmpint (ln_window_get_selected (f->window), ==, 1);
   /* Text and preedit together: "bảng" then "tí" being typed. */
   gtk_entry_set_text (GTK_ENTRY (entry), "bảng ");
   g_signal_emit_by_name (entry, "preedit-changed", "tí");

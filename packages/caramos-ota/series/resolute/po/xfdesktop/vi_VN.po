@@ -1,0 +1,62 @@
+# The Xfce desktop (xfdesktop4 of Ubuntu 26.04), where its Vietnamese catalog has the English
+# text itself or a wrong word. Read before /usr/share/locale/vi, message by message (series/README.md).
+# The English texts: https://gitlab.xfce.org/xfce/xfdesktop. The Vietnamese ones are CaramOS's.
+msgid ""
+msgstr ""
+"Project-Id-Version: caramos-ota (xfdesktop)\n"
+"PO-Revision-Date: 2026-12-24 23:30+0700\n"
+"Last-Translator: Vietnam Linux Family <developer@vietnamlinuxfamily.net>\n"
+"Language-Team: Vietnamese\n"
+"Language: vi\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Desktop"
+msgstr "Màn hình nền"
+
+msgid "Desktop Settings"
+msgstr "Cài đặt màn hình nền"
+
+msgid "Desktop _Settings..."
+msgstr "_Cài đặt màn hình nền…"
+
+msgid "Create _Launcher..."
+msgstr "Tạo biểu tượng _ứng dụng…"
+
+msgid "_Edit Launcher"
+msgstr "_Sửa biểu tượng ứng dụng"
+
+msgid "Create _URL Link..."
+msgstr "Tạo liên kết _web…"
+
+msgid "_Empty File"
+msgstr "Tệp _trống"
+
+msgid "_Empty Trash"
+msgstr "_Làm trống Thùng rác"
+
+msgid "File/launcher icons"
+msgstr "Biểu tượng tệp"
+
+msgid "Image files"
+msgstr "Tệp ảnh"
+
+msgid "Centered"
+msgstr "Chính giữa"
+
+msgid "Scaled"
+msgstr "Vừa màn hình"
+
+msgid "Stretched"
+msgstr "Kéo giãn"
+
+msgid "Tiled"
+msgstr "Lặp lại"
+
+msgid "_Mount Volume"
+msgstr "_Kết nối ổ"
+
+msgid "E_ject Volume"
+msgstr "Đẩy ổ _ra"

@@ -274,6 +274,9 @@ FUNCTIONS: dict[str, Callable[[str], str | None]] = {
     "usr/share/nemo/actions/change-background.nemo_action": _patched_of(cinnamon_patches.NEMO_SPACES_MIGRATION),
     "usr/share/cinnamon/js/ui/panel.js": _patched_of(cinnamon_patches.TASKBAR_ROOM_MIGRATION),
 }
+# Files whose patch does more than caramos-ota's function since the packages came -> the diff next to the patch that gives
+# the function's bytes. The calendar's UPower client (a crash of Cinnamon, 24/12/2026).
+FURTHER = {f"{APPLETS}/calendar@cinnamon.org/applet.js": "applet.js.1x-b5942de4.patch"}
 
 
 def _newer(left: str, right: str) -> bool:
@@ -370,6 +373,9 @@ def compare(roots: dict[str, Path], versions: dict[str, str], patches: list[Patc
             compared += 1
             text = texts[patch.path]
             changed = None if text is None else function(text)
+            if text is not None and patched is not None and patch.path in FURTHER:
+                older = [file.with_name(FURTHER[patch.path]) for file in patch.files.values()]
+                patched[patch.path] = apply(next(file for file in older if file.is_file()), text) or ""
             if changed is None:
                 lines.append(f"{name}: caramos-ota's change does not apply: {patch.path}")
             elif patched is not None and changed != patched[patch.path]:

@@ -126,7 +126,7 @@ Paths without a leading folder are under `packages/caramos-desktop/`.
 | `running-dot` | `/usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js` (cinnamon-common) | `20260803120000._build_app_group_with_running_dot` | `707ea08a…` → `413b18bfcd6f…` | `4270deb36495…` |
 | `wallpaper-collection` | `/usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py` (cinnamon-common) | `20260804223346._patched_cinnamon_source` | `da48ffa6…` → `556020217a19…` | `9a1b52100928…` |
 | `lunar` (1) | `/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js` (cinnamon-common) | `20261120100200.patched` | `e7f77d90…` → `35e8fbac8b9a…` (until 23/12/2026 `0364260d…`) | `05f1738bdd98…` |
-| `lunar` (2) | `/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js` (cinnamon-common) | same | `1b2bff23…` → `b5942de451e7…` | `dbb4c4ebfae5…` |
+| `lunar` (2) | `/usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js` (cinnamon-common) | same, and since 24/12/2026 the UPower client made with `Client.new()` | `1b2bff23…` → `bdab9cc05b42…` (until then `b5942de451e7…`) | `6974f16d47c8…` |
 | `hidden-password` | `/usr/share/cinnamon/js/misc/inputMethod.js` (cinnamon-common) | `20261123120000.patched` | `4b830bca…` → `04875ca0aa40…` | `4a980855c531…` |
 | `tray-order` | `/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js` (cinnamon-common) | `20261124180000.patched` | `35978e3b…` → `093dcc0e…` | `0512eaeaeb33…` |
 | `taskbar-room` | `/usr/share/cinnamon/js/ui/panel.js` (cinnamon-common) | `20261215100000.patched` | `4e916ffa30d0…` → `2c2d49ddf5ee…` | `83a0a8f0bb2d…` |

@@ -181,6 +181,43 @@ class FormsTest(unittest.TestCase):
         self.assertNotIn(realfiles.STAND_IN_SHA256, listed)
 
 
+class CalendarClientTest(unittest.TestCase):
+    """The calendar applet's watch over the computer waking up. Cinnamon makes its UPower client with `new`, which leaves
+    it without its connection: libupower-glib 1.90 crashed Cinnamon when the client was freed, as the applet went off the
+    bar (24/12; `gjs` alone does the same)."""
+
+    def run_js(self, client: str) -> str:
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        applet = patched(mint_file(f"{APPLETS}/calendar@cinnamon.org/applet.js")).decode("utf-8")
+        begin = applet.index("// https://bugzilla.gnome.org/show_bug.cgi?id=655129")
+        lines = applet[begin:applet.index("// Change the format string if the mouse is over the calender")]
+        script = f"""
+            const Lang = {{ bind: (self, f) => f.bind(self) }};
+            const said = [];
+            class Client {{
+                constructor() {{ said.push('new Client()'); }}
+                static new() {{ return {client}; }}
+                connect(signal) {{ if (signal === 'notify-resume') throw new Error('no such signal'); said.push(signal); }}
+            }}
+            Client.whole = () => Object.create(Client.prototype);
+            const UPowerGlib = {{ Client }};
+            (function () {{ {lines} }}).call({{ _updateClockAndDate() {{}} }});
+            process.stdout.write(said.join(' '));
+        """
+        done = subprocess.run([node, "-"], input=script, capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def test_the_client_has_its_connection(self) -> None:
+        self.assertEqual(self.run_js("Client.whole()"), "notify::resume")
+
+    def test_without_upower_the_calendar_still_loads(self) -> None:
+        """UPowerGlib.Client.new() gives null when UPower does not answer."""
+        self.assertEqual(self.run_js("null"), "")
+
+
 class LunarCalendarTest(unittest.TestCase):
     """The calculation that the patch of calendar.js adds, one of four copies that tools/lunar/lunar_table.py writes."""
 

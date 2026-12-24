@@ -216,3 +216,8 @@ Bản thử N = 13, commit `3a4588e81`. Phần 10b-2: máy cài từ ISO của N
 | TC-CONV-21 | Mint 22.3 Xfce, tệp khóa, thư mục mã hóa, ổ gần đầy | `~test82` (`beabd57f`), code của case như 13 và 14 | đạt | [phase-3-rest.md](phase-3-rest.md#lần-chạy-thứ-hai-24122026-máy-không-chuyển-được-và-lần-chuyển-bị-chặn), [code tới nay](runs/4a-10b5.md#ba-case-chuyển-máy-và-grub-từ-biên-bản-sẵn-có) |
 | TC-RUN-15 | máy cài từ ISO, Cinnamon, đăng nhập bằng mật khẩu | 14 | đạt | [phase-2.md, bản dựng cuối](phase-2.md#bản-dựng-cuối-test14) |
 | TC-RUN-15 | máy cài từ ISO, Xfce (máy N), tài khoản Mai gõ mật khẩu | 14 | đạt | [phase-2.md, bản dựng cuối, Xfce](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| TC-OTA-09 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
+| REG-01 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
+| REG-02 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
+| REG-13 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
+| REG-15 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |

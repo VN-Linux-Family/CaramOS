@@ -242,6 +242,9 @@ Từ bản 2.22.0, giống `launcher.js` của CaramOS Looks trên Cinnamon.
   nền" khi ứng dụng chưa có biểu tượng ở đó (`src/launcher/ln-desktop.c`: chép tệp .desktop, cho quyền chạy, ghi dấu
   tin cậy để Xfce không hỏi lại); "Gỡ cài đặt" khi máy có `mint-remove-application`. Menu nằm trọn trong bảng, cách
   mép 8 px.
+- Từ bản 2.23.0, Launchpad và Start kiểu Windows 11 cũng có menu này, với "Đưa ra màn hình nền" và "Gỡ cài đặt", như
+  `winstart.js` và `launchpad.js`. Thư mục, tệp và gợi ý của App Center thì không có. Bấm chỗ khác hay Esc chỉ đóng
+  menu nhỏ. Đang mở menu thì tệp vừa tìm thấy chờ tới khi đóng mới hiện, để không dời ứng dụng dưới menu.
 - Nút nguồn ở cuối ô tìm: Ngủ, Khởi động lại, Tắt máy, Đăng xuất. Ba mục sau hỏi lại trước khi làm. Không có nút này
   khi bảng đã có hàng nút nguồn (`power-buttons`) hay dùng khung vuông (`frame = square`).
 

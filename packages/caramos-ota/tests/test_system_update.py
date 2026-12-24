@@ -776,6 +776,17 @@ class BusyTests(RunTestCase):
             with self.subTest(each):
                 self.assertEqual(su.run(), 75)
 
+    def test_a_script_that_runs_dpkg_is_an_error(self):
+        """At every try, so nobody would ever hear of it if it meant "busy"."""
+
+        self.packages(pkg("a", SECURITY))
+        self.runner.on(("dpkg", "--audit"), (0, "half configured\n"))
+        self.runner.on(("--configure",), (1, "Setting up outer (1) ...\ndpkg: error: dpkg frontend lock was locked by "
+                                             "another process with pid 55\ndpkg: error processing package outer "
+                                             "(--configure):\n"))
+        self.assertEqual(su.run(), su.EXIT_ERROR)
+        self.assertFalse(self.logged("busy"))
+
     def test_ota_lock_of_another_run_is_exit_75(self):
         """An update that somebody started, or the conversion of a Linux Mint computer, installs packages between two of
         its own steps."""

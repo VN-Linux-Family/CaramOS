@@ -29,6 +29,35 @@ PPA_FAILURE = """E: Failed to fetch https://ppa.launchpadcontent.net/vietnamlinu
 LISTS_LOCKED = """E: Could not get lock /var/lib/apt/lists/lock. It is held by process 7603 (aptk)
 E: Unable to lock directory /var/lib/apt/lists/
 """
+# What apt says while it waits, and what it says when that was too long. All words here were taken down from apt 2.8 with
+# dpkg 1.22 (noble) and apt 3.2 with dpkg 1.23 (resolute).
+APT_WAITS = "Waiting for cache lock: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 61 (aptk)...\n"
+BUSY = {
+    "apt, its lists": LISTS_LOCKED,
+    "apt, its files": "E: Could not get lock /var/cache/apt/archives/lock. It is held by process 87 (apt-get)\n"
+                      "E: Unable to lock directory /var/cache/apt/archives/\n",
+    "apt, the frontend": APT_WAITS * 2 + "E: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), is "
+                                         "another process using it?\n",
+    "apt, the database": APT_WAITS.replace("lock-frontend", "lock") * 2 + "E: Unable to lock the administration "
+                         "directory (/var/lib/dpkg/), is another process using it?\n",
+    **{f"dpkg, the {lock}, {holder}": f"dpkg: error: dpkg {lock} lock was locked by {holder} process with pid 7\n"
+                                      "Note: removing the lock file is always wrong, can damage the locked area\n"
+       for lock in ("frontend", "database") for holder in ("another", "/usr/bin/apt-get")},
+}
+THE_SCRIPT_FAILED = """dpkg: error processing package outer (--configure):
+ installed outer package post-installation script subprocess returned error exit status 2
+Errors were encountered while processing:
+ outer
+E: Sub-process /usr/bin/dpkg returned an error code (1)
+"""
+NOT_BUSY = {
+    # The package's script ran dpkg or apt, whose words are the same, while the lock was ours: so at every try.
+    **{f"a script: {name}": f"Setting up outer (1) ...\n{words}{THE_SCRIPT_FAILED}" for name, words in BUSY.items()},
+    "apt waited and got the lock": f"{APT_WAITS}Setting up outer (1) ...\nno such user\n{THE_SCRIPT_FAILED}",
+    "words of another program": "Setting up outer (1) ...\nouter: Could not get lock /run/outer\n"
+                                "outer: the frontend lock was locked by me\nE: The package outer needs to be reinstalled\n",
+    "another error": GITHUB_IO_FAILURE,
+}
 PPA_SOURCES = """Types: deb
 URIs: https://ppa.launchpadcontent.net/vietnamlinuxfamily/caram-os/ubuntu
 Suites: noble
@@ -49,6 +78,16 @@ class FailedSourcesTests(unittest.TestCase):
         self.assertEqual(["http://archive.example.org/ubuntu"], apt.failed_sources(
             "W: Failed to fetch http://archive.example.org/ubuntu/dists/noble/main/binary-amd64/Packages  404\n"))
         self.assertEqual([], apt.failed_sources("E: Could not get lock /var/lib/apt/lists/lock\n"))
+
+
+class LockHeldTests(unittest.TestCase):
+    """Busy is no error: the run comes back later and nobody is told. So it has to be apt or dpkg that says it."""
+
+    def test_the_words_of_both_series(self) -> None:
+        for answer, outputs in ((True, BUSY), (False, NOT_BUSY)):
+            for name, output in outputs.items():
+                with self.subTest(name):
+                    self.assertIs(answer, apt.lock_held(output))
 
 
 class AptUpdateTests(unittest.TestCase):

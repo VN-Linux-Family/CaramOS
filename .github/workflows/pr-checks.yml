@@ -92,6 +92,13 @@ jobs:
         run: |
           sudo apt-get install -y -qq --no-install-recommends gir1.2-gtk-3.0 python3-gi x11-xserver-utils xsettingsd xvfb
           CARAMOS_TEST_NEEDS_X=1 /usr/bin/python3 -m unittest -v tests.test_print_screen_scale
+      - name: Update Center pages in the smallest window, on an X server
+        # The suite above skips this too (no GTK 4, no display). Noto Sans, as the measurements in the test.
+        working-directory: packages/caramos-ota
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends gir1.2-gtk-4.0 gir1.2-adw-1 python3-gi fonts-noto-core xvfb xauth
+          CARAMOS_TEST_NEEDS_X=1 PYTHONPATH=usr/lib/python3/dist-packages:tests xvfb-run -a -s "-screen 0 1920x1080x24" \
+            /usr/bin/python3 -m unittest -v tests.test_notifier_ui_static.SmallWindowLayoutTests
       - uses: actions/upload-artifact@v5
         with:
           name: caramos-ota-deb

@@ -46,8 +46,8 @@ class PatchedXfdesktopTests(unittest.TestCase):
         return first.split("(", 1)[1].split(")", 1)[0]
 
     def test_the_patch_builds_the_new_submenu(self) -> None:
-        self.assertEqual("caramos-new-folder-submenu.patch\n",
-                         (XFDESKTOP / "debian/patches/series").read_text(encoding="utf-8"))
+        self.assertEqual(["caramos-new-folder-submenu.patch", "caramos-vietnamese.patch"],
+                         (XFDESKTOP / "debian/patches/series").read_text(encoding="utf-8").split())
         patch = (XFDESKTOP / "debian/patches/caramos-new-folder-submenu.patch").read_text(encoding="utf-8")
         for line in ('+                    mi = xfdesktop_menu_create_menu_item_with_mnemonic(_("_New"), img);',
                      '+                    mi = xfdesktop_menu_create_menu_item_with_mnemonic(_("_Folder"), img);',

@@ -680,7 +680,8 @@ class PackagingTests(unittest.TestCase):
         for line in ("usr/bin/caramos-lab usr/bin/", "usr/share/caramos-ota/lab usr/share/caramos-ota/",
                      "usr/share/applications/caramos-lab.desktop usr/share/applications/"):
             self.assertIn(line, install)
-        for path in (ROOT / "usr/bin/caramos-lab", LAB / "caramos-lab-helper", LAB / "caramos-lab-veyon-check"):
+        for path in (ROOT / "usr/bin/caramos-lab", LAB / "caramos-lab-helper", LAB / "caramos-lab-login",
+                     LAB / "caramos-lab-veyon-check"):
             self.assertTrue(path.stat().st_mode & 0o111, path)
         for line in ("etc/xdg/autostart/caramos-lab-session.desktop etc/xdg/autostart/",
                      "usr/lib/systemd/system/caramos-lab-veyon-check.service usr/lib/systemd/system/",
@@ -703,7 +704,7 @@ class PackagingTests(unittest.TestCase):
         entry.optionxform = str
         entry.read(ROOT / "etc/xdg/autostart/caramos-lab-session.desktop", encoding="utf-8")
         desktop = entry["Desktop Entry"]
-        self.assertEqual("/usr/bin/caramos-lab --session", desktop["Exec"])
+        self.assertEqual("/usr/share/caramos-ota/lab/caramos-lab-login", desktop["Exec"])  # test_login_steps.py
         self.assertEqual("X-Cinnamon;XFCE;", desktop["OnlyShowIn"])
         self.assertEqual("true", desktop["NoDisplay"])
 

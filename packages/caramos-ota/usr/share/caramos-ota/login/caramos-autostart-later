@@ -1,0 +1,16 @@
+#!/bin/sh
+# caramos-autostart-later SECONDS PROGRAM [ARGUMENT...]: an entry of etc/xdg/autostart that waits until the desktop is
+# there. cinnamon-session keeps the entry's X-GNOME-Autostart-Delay by itself; xfce4-session does not know that key and
+# starts every entry at once. There the Update Center's notice and Driver Check, a Python program each, took the
+# processor from the panel and the desktop icons that were just being drawn. So on Xfce the shell waits here.
+# A session that ended meanwhile (its xfce4-session started this) gets nothing any more.
+seconds=$1
+shift
+case ":${XDG_CURRENT_DESKTOP-}:" in
+*:XFCE:*)
+    session=$PPID
+    sleep "$seconds"
+    [ -d "/proc/$session" ] || exit 0
+    ;;
+esac
+exec "$@"

@@ -3,7 +3,8 @@
 A machine of 1.x gets the changes to Cinnamon and Nemo from cinnamon_patches.restore(), a machine on packages from the
 patch files. Until the last machine is handed over the two must be the same, so this runs the real restore() on a copy
 of Mint's files (packages/caramos-desktop/tests/data/mint-22.3) and compares every file. The two patches of mintreport
-are not in restore(): the one-time migrations v1_0_2 (the name) and v1_0_4 (the logo) made those changes.
+are not in restore(): the one-time migrations v1_0_2 (the name) and v1_0_4 (the logo) made those changes. A patch that
+does more since the packages came (cinnamon_patch_check.FURTHER) has the form of 1.x next to it; that one is compared.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from caramos_ota_update.context import MigrationContext
 DESKTOP_TESTS = Path(__file__).resolve().parents[3] / "packages/caramos-desktop/tests"
 sys.path.append(str(DESKTOP_TESTS))  # last, so that no name of that folder hides one of tools/qa
 
+import cinnamon_patch_check  # noqa: E402
 import realfiles  # noqa: E402
 
 PACKAGES = ("cinnamon-common", "nemo-data")  # the packages whose files restore() changes
@@ -86,7 +88,9 @@ class PatchesMatchFunctionsTest(unittest.TestCase):
                 continue
             with self.subTest(patch=item.patch, path=item.path):
                 self.assertIn(item.path, self.restored, self.log)
-                patched = realfiles.apply_patch(item.patch_file, item.file.read_bytes())
+                further = cinnamon_patch_check.FURTHER.get(item.path.lstrip("/"))
+                file = item.patch_file.with_name(further) if further else item.patch_file
+                patched = realfiles.apply_patch(file, item.file.read_bytes())
                 self.assertEqual(self.restored[item.path], patched)
 
     def test_every_restored_file_has_a_patch(self) -> None:

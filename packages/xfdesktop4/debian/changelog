@@ -1,3 +1,11 @@
+xfdesktop4 (4.18.1-1build3+caramos2) noble; urgency=medium
+
+  * A Vietnamese session has no English words left on the desktop, in its
+    right-click menu, its messages and its settings window: "Thùng rác",
+    not "Trash". (debian/patches/caramos-vietnamese.patch)
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 08:40:47 +0700
+
 xfdesktop4 (4.18.1-1build3+caramos1) noble; urgency=medium
 
   * The desktop's right-click menu has one "New" submenu where "Create

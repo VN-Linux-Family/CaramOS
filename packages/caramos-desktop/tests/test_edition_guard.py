@@ -379,6 +379,36 @@ class FailedStepTests(unittest.TestCase):
                 result = self.run_guard(Path(tmp), broken)
                 self.assertEqual(result.stdout.strip(), expected, result.stderr)
 
+    def test_a_cinnamon_computer_that_wants_xfce_is_told_what_to_do(self) -> None:
+        """`apt install caramos-desktop-xfce` on the Cinnamon edition: after what the package found, a sentence for the
+        person, in the language of the terminal. Nothing of it where Xfce is not the question."""
+        def said(wanted: str, edition: str, locale: dict[str, str]) -> str:
+            with tempfile.TemporaryDirectory(prefix="caramos-edition-sh-") as tmp:
+                file = Path(tmp, "etc/linuxmint/info")
+                file.parent.mkdir(parents=True)
+                file.write_text(f'EDITION="{edition}"\n', encoding="utf-8")
+                Path(tmp, "dpkg-query").write_text("#!/bin/sh\nexit 1\n")
+                Path(tmp, "dpkg-query").chmod(0o755)
+                script = f'. "{LIB}/common.sh"; . "{LIB}/edition.sh"\nset -eu\ncaramos_edition_guard "{wanted}"\n'
+                env = {"PATH": f"{tmp}:{os.environ['PATH']}", "DPKG_ROOT": tmp, **locale}
+                result = subprocess.run(["sh", "-c", script], env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                                        encoding="utf-8", check=False)
+            self.assertEqual((result.returncode, result.stdout), (1, ""), result.stderr)
+            first, _, rest = result.stderr.partition("\n")
+            self.assertTrue(first.endswith("Nothing was changed."), result.stderr)
+            return rest
+
+        vietnamese = said("Xfce", "Cinnamon", {"LANG": "vi_VN"})
+        self.assertIn("chưa có cách thêm Xfce của CaramOS vào máy bản Cinnamon", vietnamese)
+        self.assertIn("cài lại máy bằng bộ cài CaramOS Xfce", vietnamese)
+        english = said("Xfce", "cinnamon", {"LANG": "en_US.UTF-8"})
+        self.assertIn("install the computer again from the CaramOS Xfce image", english)
+        self.assertEqual(english, said("Xfce", "Cinnamon", {}))   # no language set, as in a service
+        self.assertEqual(english, said("Xfce", "Cinnamon", {"LANG": "vi_VN", "LC_ALL": "C"}))
+        self.assertEqual(vietnamese, said("Xfce", "Cinnamon", {"LANG": "en_US.UTF-8", "LC_MESSAGES": "vi_VN"}))
+        for wanted, edition in (("Cinnamon", "Xfce"), ("Xfce", "MATE"), ("Cinnamon Xfce", "MATE")):
+            self.assertEqual("", said(wanted, edition, {"LANG": "vi_VN"}), (wanted, edition))
+
     def test_message_step(self) -> None:
         # Nothing tells, so the guard refuses; a failing sed must not turn that into a pass, nor print half a message.
         with tempfile.TemporaryDirectory(prefix="caramos-edition-sh-") as tmp:

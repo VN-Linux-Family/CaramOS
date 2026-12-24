@@ -1,0 +1,14 @@
+# LibreOffice's icons on Cinnamon. Ubuntu's `soffice`, beside this file, reads it before LibreOffice starts; no package of
+# Ubuntu or Linux Mint has a file of this name (24/12/2026).
+#
+# cinnamon-session sets GNOME_DESKTOP_SESSION_ID, so LibreOffice takes the session for GNOME and wants GNOME's icon sets.
+# Ubuntu does not install them with it, and LibreOffice then takes whichever set the file system lists first: black
+# letters on a dark bar on one computer, white ones on a light bar on another. In an Xfce session it takes its usual set,
+# for a light or a dark background, and follows when the mode changes. Nothing but LibreOffice reads this variable. An
+# icon set that somebody chose in LibreOffice's options stays, and so does a value of their own.
+case ":${XDG_CURRENT_DESKTOP-}:" in
+*:X-Cinnamon:*)
+    OOO_FORCE_DESKTOP=${OOO_FORCE_DESKTOP:-xfce}
+    export OOO_FORCE_DESKTOP
+    ;;
+esac

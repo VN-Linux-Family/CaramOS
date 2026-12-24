@@ -1,0 +1,1064 @@
+Description: Vietnamese words for the desktop, its menu and its settings window
+ xfdesktop's Vietnamese translation is from xfdesktop 4.4 (2006). Of the
+ messages a person sees in 4.18, three quarters had no translation or one
+ marked "fuzzy", which msgfmt leaves out: a Vietnamese session had "Trash" and
+ "File System" on the desktop, "Copy", "Paste" and "Move to Trash" in the menu
+ of an icon, and most of "Desktop Settings" in English. Now each of them has
+ one. A few old ones were wrong ("Scaled" said fish scales) or used another
+ word than the rest of CaramOS ("sọt rác" beside the "Thùng rác" of Files), and
+ the header's plural rule had a typing mistake.
+ .
+ The words of the command line (xfdesktop --help) stay English.
+ tests/test_vietnamese.py checks the whole list (`make test`).
+Author: Vietnam Linux Family <developer@vietnamlinuxfamily.net>
+Forwarded: not-needed
+Last-Update: 2026-12-24
+---
+--- a/po/vi.po
++++ b/po/vi.po
+@@ -18,7 +18,7 @@
+ "Content-Type: text/plain; charset=UTF-8\n"
+ "Content-Transfer-Encoding: 8bit\n"
+ "X-Generator: KBabel 1.11.2\n"
+-"Plural-Forms: nplurals=1; nplural=0\n"
++"Plural-Forms: nplurals=1; plural=0;\n"
+ 
+ #: ../common/xfdesktop-common.c:96 ../common/xfdesktop-common.c:200
+ #, fuzzy, c-format
+@@ -44,13 +44,12 @@
+ msgstr "hệ thống"
+ 
+ #: ../settings/main.c:276
+-#, fuzzy
+ msgid "Trash"
+-msgstr "Lỗi chạy"
++msgstr "Thùng rác"
+ 
+ #: ../settings/main.c:278
+ msgid "Removable Devices"
+-msgstr ""
++msgstr "Thiết bị rời"
+ 
+ #: ../settings/main.c:458
+ #, fuzzy, c-format
+@@ -160,7 +159,7 @@
+ 
+ #: ../settings/main.c:1518
+ msgid "Desktop Settings"
+-msgstr "Các thiết lập desktop"
++msgstr "Cài đặt màn hình nền"
+ 
+ #: ../settings/main.c:1520
+ #, fuzzy
+@@ -228,9 +227,8 @@
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:12
+ #: ../settings/xfdesktop-settings-ui.glade.h:12
+-#, fuzzy
+ msgid "Horizontal gradient"
+-msgstr "Độ lệch ngang"
++msgstr "Chuyển màu ngang"
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:13
+ #, fuzzy
+@@ -256,17 +254,15 @@
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:18
+ #: ../settings/xfdesktop-settings-ui.glade.h:23
+ msgid "Scaled"
+-msgstr "Vảy"
++msgstr "Vừa màn hình"
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:19
+-#, fuzzy
+ msgid "Select First Color"
+-msgstr "Màu thứ _nhất:"
++msgstr "Chọn màu thứ nhất"
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:20
+-#, fuzzy
+ msgid "Select Second Color"
+-msgstr "Màu thứ _hai:"
++msgstr "Chọn màu thứ hai"
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:21
+ msgid "Select a single image as the backdrop"
+@@ -274,9 +270,8 @@
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:22
+ #: ../settings/xfdesktop-settings-ui.glade.h:32
+-#, fuzzy
+ msgid "Solid color"
+-msgstr "Màu đặc"
++msgstr "Một màu"
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:23
+ msgid "Specifies the \"right\" or \"bottom\" color of the gradient"
+@@ -296,36 +291,33 @@
+ msgstr ""
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:27
+-#, fuzzy
+ msgid "St_yle:"
+-msgstr "Phong cách:"
++msgstr "_Kiểu:"
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:28
+ #: ../settings/xfdesktop-settings-ui.glade.h:34
+ msgid "Stretched"
+-msgstr "Trải"
++msgstr "Kéo giãn"
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:29
+ #: ../settings/xfdesktop-settings-ui.glade.h:35
+ msgid "Tiled"
+-msgstr "Lợp"
++msgstr "Xếp lặp lại"
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:30
+ #: ../settings/xfdesktop-settings-ui.glade.h:36
+ msgid "Transparent"
+-msgstr ""
++msgstr "Trong suốt"
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:31
+ #: ../settings/xfdesktop-settings-ui.glade.h:39
+-#, fuzzy
+ msgid "Vertical gradient"
+-msgstr "Độ lệch dọc"
++msgstr "Chuyển màu dọc"
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:32
+ #: ../settings/xfdesktop-settings-ui.glade.h:40
+-#, fuzzy
+ msgid "Zoomed"
+-msgstr "Cá nhân"
++msgstr "Phủ kín màn hình"
+ 
+ #: ../settings/xfdesktop-settings-appearance-frame-ui.glade.h:33
+ #, fuzzy
+@@ -337,54 +329,48 @@
+ msgstr ""
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:1
+-#, fuzzy
+ msgid "<b>Appearance</b>"
+-msgstr "_Vẻ ngoài"
++msgstr "<b>Hiển thị</b>"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:2
+-#, fuzzy
+ msgid "<b>Default Icons</b>"
+-msgstr "<b>Vùng làm việc %d</b>"
++msgstr "<b>Biểu tượng có sẵn</b>"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:3
+ msgid "<b>Desktop Menu</b>"
+-msgstr ""
++msgstr "<b>Menu của màn hình nền</b>"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:4
+ msgid "<b>Window List Menu</b>"
+-msgstr ""
++msgstr "<b>Menu danh sách cửa sổ</b>"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:5
+ msgid "Alt"
+-msgstr ""
++msgstr "Alt"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:7
+-#, fuzzy
+ msgid "B_utton:"
+-msgstr "Nút"
++msgstr "N_út chuột:"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:9
+-#, fuzzy
+ msgid "Control"
+-msgstr "Người đóng góp"
++msgstr "Ctrl"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:10 ../src/xfce-desktop.c:729
+ msgid "Desktop"
+-msgstr "Desktop"
++msgstr "Màn hình nền"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:11
+ msgid "File/launcher icons"
+-msgstr "Biểu tượng tập tin/trình gọi"
++msgstr "Tệp và ứng dụng"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:13
+-#, fuzzy
+ msgid "Icon _size:"
+-msgstr "_Kích thước biểu tượng"
++msgstr "_Cỡ biểu tượng:"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:14
+-#, fuzzy
+ msgid "Icon _type:"
+-msgstr "_Kích thước biểu tượng"
++msgstr "_Loại biểu tượng:"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:15
+ msgid "Label trans_parency:"
+@@ -392,26 +378,23 @@
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:16
+ msgid "Left"
+-msgstr ""
++msgstr "Trái"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:17
+ msgid "Middle"
+-msgstr ""
++msgstr "Giữa"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:18
+-#, fuzzy
+ msgid "Minimized application icons"
+-msgstr "Biểu tượng ứng dụng đã thu nhỏ"
++msgstr "Cửa sổ đang thu nhỏ"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:19
+-#, fuzzy
+ msgid "Mo_difier:"
+-msgstr "Đã sửa:"
++msgstr "_Phím giữ kèm:"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:20
+-#, fuzzy
+ msgid "Modi_fier:"
+-msgstr "Đã sửa:"
++msgstr "P_hím giữ kèm:"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:21
+ msgid "None"
+@@ -419,43 +402,39 @@
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:22
+ msgid "Right"
+-msgstr ""
++msgstr "Phải"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:24
+ msgid "Set desktop background and menu and icon behavior"
+-msgstr ""
++msgstr "Đổi hình nền, menu và biểu tượng trên màn hình nền"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:25
+-#, fuzzy
+ msgid "Sh_ow application icons in menu"
+-msgstr "Hiển thị _biểu tượng trong trình đơn"
++msgstr "Hiện biểu tượn_g ứng dụng trong menu"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:26
+ msgid "Shift"
+-msgstr ""
++msgstr "Shift"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:27
+-#, fuzzy
+ msgid "Show _application icons in menu"
+-msgstr "Hiển thị _biểu tượng trong trình đơn"
++msgstr "Hiện _biểu tượng ứng dụng trong menu"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:28
+-#, fuzzy
+ msgid "Show _window list menu on desktop middle click"
+-msgstr "Hiện _danh sách cửa sổ khi nhấn chuột giữa"
++msgstr "Hiện _danh sách cửa sổ khi bấm chuột giữa lên màn hình nền"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:29
+-#, fuzzy
+ msgid "Include applications menu on _desktop right click"
+-msgstr "Hiển thị thự_c đơn màn hình khi nhấn chuột phải"
++msgstr "Kèm menu ứng dụng khi bấm chuột phải lên _màn hình nền"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:30
+ msgid "Show s_ticky windows only in active workspace"
+-msgstr ""
++msgstr "Cửa sổ có ở _mọi vùng làm việc chỉ hiện trong vùng đang dùng"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:31
+ msgid "Show workspace _names in list"
+-msgstr ""
++msgstr "Hiện _tên vùng làm việc trong danh sách"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:33
+ msgid ""
+@@ -465,36 +444,31 @@
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:37
+ msgid "Use _submenus for the windows in each workspace"
+-msgstr ""
++msgstr "Xếp cửa sổ của mỗi _vùng làm việc vào một menu con"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:38
+-#, fuzzy
+ msgid "Use custom _font size:"
+-msgstr "Chọn cỡ _phông:"
++msgstr "Dùng cỡ _chữ riêng:"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:41
+ msgid "_Background"
+-msgstr ""
++msgstr "_Hình nền"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:42
+-#, fuzzy
+ msgid "_Button:"
+-msgstr "Nút"
++msgstr "_Nút chuột:"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:43
+-#, fuzzy
+ msgid "_Edit desktop menu"
+-msgstr "_Sửa trình đơn"
++msgstr "_Sửa menu này"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:44
+-#, fuzzy
+ msgid "_Icons"
+-msgstr "Biểu tượng"
++msgstr "_Biểu tượng"
+ 
+ #: ../settings/xfdesktop-settings-ui.glade.h:45
+-#, fuzzy
+ msgid "_Menus"
+-msgstr "Thực đơn"
++msgstr "_Menu"
+ 
+ #: ../src/main.c:238
+ #, fuzzy
+@@ -572,11 +546,11 @@
+ 
+ #: ../src/menu.c:106
+ msgid "_Applications"
+-msgstr ""
++msgstr "Ứng _dụng"
+ 
+ #: ../src/windowlist.c:235
+ msgid "Window List"
+-msgstr ""
++msgstr "Danh sách cửa sổ"
+ 
+ #: ../src/windowlist.c:261
+ #, c-format
+@@ -619,27 +593,24 @@
+ 
+ #: ../src/xfdesktop-file-icon-manager.c:465
+ #: ../src/xfdesktop-file-icon-manager.c:482
+-#, fuzzy, c-format
++#, c-format
+ msgid "Could not create the desktop folder \"%s\""
+-msgstr "Tạo danh sách phông nền"
++msgstr "Không tạo được thư mục màn hình nền “%s”"
+ 
+ #: ../src/xfdesktop-file-icon-manager.c:470
+ #: ../src/xfdesktop-file-icon-manager.c:487
+-#, fuzzy
+ msgid "Desktop Folder Error"
+-msgstr "Desktop"
++msgstr "Lỗi thư mục màn hình nền"
+ 
+ #: ../src/xfdesktop-file-icon-manager.c:489
+-msgid ""
+-"A normal file with the same name already exists. Please delete or rename it."
+-msgstr ""
++msgid "A normal file with the same name already exists. Please delete or rename it."
++msgstr "Đã có một tệp trùng tên. Bạn xóa hoặc đổi tên tệp đó rồi thử lại."
+ 
+ #: ../src/xfdesktop-file-icon-manager.c:592
+ #: ../src/xfdesktop-file-icon-manager.c:636 ../src/xfdesktop-file-utils.c:803
+ #: ../src/xfdesktop-file-utils.c:818 ../src/xfdesktop-special-file-icon.c:447
+-#, fuzzy
+ msgid "Trash Error"
+-msgstr "Lỗi chạy"
++msgstr "Lỗi thùng rác"
+ 
+ #: ../src/xfdesktop-file-icon-manager.c:593
+ #: ../src/xfdesktop-file-icon-manager.c:637
+@@ -654,13 +625,8 @@
+ #: ../src/xfdesktop-file-utils.c:979 ../src/xfdesktop-file-utils.c:1029
+ #: ../src/xfdesktop-file-utils.c:1106 ../src/xfdesktop-file-utils.c:1167
+ #: ../src/xfdesktop-file-utils.c:1240 ../src/xfdesktop-file-utils.c:1318
+-#, fuzzy
+-msgid ""
+-"This feature requires a file manager service to be present (such as the one "
+-"supplied by Thunar)."
+-msgstr ""
+-"Tính năng này cần dịch vụ của một trình quản lý tập tin (Thunar có một dịch "
+-"vụ như vậy)."
++msgid "This feature requires a file manager service to be present (such as the one supplied by Thunar)."
++msgstr "Việc này cần một trình quản lý tệp đang chạy, chẳng hạn Thunar."
+ 
+ #. printf is to be translator-friendly
+ #: ../src/xfdesktop-file-icon-manager.c:738
+@@ -703,7 +669,7 @@
+ 
+ #: ../src/xfdesktop-file-icon-manager.c:1370
+ msgid "_Open in New Window"
+-msgstr ""
++msgstr "Mở trong cửa sổ mớ_i"
+ 
+ #: ../src/xfdesktop-file-icon-manager.c:1372
+ #: ../src/xfdesktop-special-file-icon.c:570 ../src/xfdesktop-volume-icon.c:653
+@@ -764,7 +730,7 @@
+ 
+ #: ../src/xfdesktop-file-icon-manager.c:1667
+ msgid "Desktop _Settings..."
+-msgstr "_Thiết lập desktop..."
++msgstr "_Cài đặt màn hình nền..."
+ 
+ #: ../src/xfdesktop-file-icon-manager.c:1677
+ #: ../src/xfdesktop-volume-icon.c:701
+@@ -772,179 +738,149 @@
+ msgstr "_Thuộc tính..."
+ 
+ #: ../src/xfdesktop-file-icon-manager.c:2231
+-#, fuzzy
+ msgid "Load Error"
+-msgstr "Lỗi chạy"
++msgstr "Lỗi mở"
+ 
+ #: ../src/xfdesktop-file-icon-manager.c:2233
+-#, fuzzy
+ msgid "Failed to load the desktop folder"
+-msgstr "Tạo danh sách phông nền"
++msgstr "Không mở được thư mục màn hình nền"
+ 
+ #. TRANSLATORS: file was modified less than one day ago
+ #: ../src/xfdesktop-file-utils.c:137
+ #, c-format
+ msgid "Today at %X"
+-msgstr ""
++msgstr "Hôm nay lúc %X"
+ 
+ #. TRANSLATORS: file was modified less than two days ago
+ #: ../src/xfdesktop-file-utils.c:141
+ #, c-format
+ msgid "Yesterday at %X"
+-msgstr ""
++msgstr "Hôm qua lúc %X"
+ 
+ #. Days from last week
+ #: ../src/xfdesktop-file-utils.c:146
+ #, c-format
+ msgid "%A at %X"
+-msgstr ""
++msgstr "%A lúc %X"
+ 
+ #. Any other date
+ #: ../src/xfdesktop-file-utils.c:149
+ #, c-format
+ msgid "%x at %X"
+-msgstr ""
++msgstr "%x lúc %X"
+ 
+ #. the file_time is invalid
+ #: ../src/xfdesktop-file-utils.c:159
+-#, fuzzy
+ msgid "Unknown"
+-msgstr "(không rõ)"
++msgstr "Không rõ"
+ 
+ #: ../src/xfdesktop-file-utils.c:636 ../src/xfdesktop-file-utils.c:651
+-#, fuzzy
+ msgid "The folder could not be opened"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không mở được thư mục"
+ 
+ #: ../src/xfdesktop-file-utils.c:685 ../src/xfdesktop-file-utils.c:700
+-#, fuzzy
+ msgid "Rename Error"
+-msgstr "Lỗi chạy"
++msgstr "Lỗi đổi tên"
+ 
+ #: ../src/xfdesktop-file-utils.c:686 ../src/xfdesktop-file-utils.c:701
+-#, fuzzy
+ msgid "The file could not be renamed"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không đổi được tên tệp"
+ 
+ #: ../src/xfdesktop-file-utils.c:744 ../src/xfdesktop-file-utils.c:759
+-#, fuzzy
+ msgid "Delete Error"
+-msgstr "Lỗi tạo"
++msgstr "Lỗi xóa"
+ 
+ #: ../src/xfdesktop-file-utils.c:745 ../src/xfdesktop-file-utils.c:760
+-#, fuzzy
+ msgid "The selected files could not be deleted"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không xóa được các tệp đang chọn"
+ 
+ #: ../src/xfdesktop-file-utils.c:804 ../src/xfdesktop-file-utils.c:819
+-#, fuzzy
+ msgid "The selected files could not be moved to the trash"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không bỏ được các tệp đang chọn vào thùng rác"
+ 
+ #: ../src/xfdesktop-file-utils.c:820
+-#, fuzzy
+-msgid ""
+-"This feature requires a trash service to be present (such as the one "
+-"supplied by Thunar)."
+-msgstr ""
+-"Tính năng này cần dịch vụ của một trình quản lý tập tin (Thunar có một dịch "
+-"vụ như vậy)."
++msgid "This feature requires a trash service to be present (such as the one supplied by Thunar)."
++msgstr "Việc này cần một trình quản lý tệp có thùng rác đang chạy, chẳng hạn Thunar."
+ 
+ #: ../src/xfdesktop-file-utils.c:856 ../src/xfdesktop-file-utils.c:871
+-#, fuzzy
+ msgid "Create File Error"
+-msgstr "Lỗi tạo"
++msgstr "Lỗi tạo tệp"
+ 
+ #: ../src/xfdesktop-file-utils.c:857 ../src/xfdesktop-file-utils.c:872
+-#, fuzzy
+ msgid "Could not create a new file"
+-msgstr "Tạo danh sách phông nền"
++msgstr "Không tạo được tệp mới"
+ 
+ #: ../src/xfdesktop-file-utils.c:912 ../src/xfdesktop-file-utils.c:927
+-#, fuzzy
+ msgid "Create Document Error"
+-msgstr "Lỗi tạo"
++msgstr "Lỗi tạo tài liệu"
+ 
+ #: ../src/xfdesktop-file-utils.c:913 ../src/xfdesktop-file-utils.c:928
+-#, fuzzy
+ msgid "Could not create a new document from the template"
+-msgstr "Tạo thư mục từ mẫu \"%s\""
++msgstr "Không tạo được tài liệu từ mẫu"
+ 
+ #: ../src/xfdesktop-file-utils.c:962 ../src/xfdesktop-file-utils.c:977
+-#, fuzzy
+ msgid "File Properties Error"
+-msgstr "Lỗi thuộc tính"
++msgstr "Lỗi xem thuộc tính"
+ 
+ #: ../src/xfdesktop-file-utils.c:963 ../src/xfdesktop-file-utils.c:978
+-#, fuzzy
+ msgid "The file properties dialog could not be opened"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không mở được cửa sổ thuộc tính của tệp"
+ 
+ #: ../src/xfdesktop-file-utils.c:1013 ../src/xfdesktop-file-utils.c:1028
+-#, fuzzy
+ msgid "The file could not be opened"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không mở được tệp"
+ 
+ #: ../src/xfdesktop-file-utils.c:1076 ../src/xfdesktop-file-utils.c:1101
+-#, fuzzy, c-format
++#, c-format
+ msgid "Failed to run \"%s\""
+-msgstr "Lỗi chạy \"%s\":"
++msgstr "Không chạy được “%s”"
+ 
+ #: ../src/xfdesktop-file-utils.c:1151 ../src/xfdesktop-file-utils.c:1166
+-#, fuzzy
+ msgid "The application chooser could not be opened"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không mở được cửa sổ chọn ứng dụng"
+ 
+ #: ../src/xfdesktop-file-utils.c:1224 ../src/xfdesktop-file-utils.c:1238
+ #: ../src/xfdesktop-file-utils.c:1300 ../src/xfdesktop-file-utils.c:1316
+-#, fuzzy
+ msgid "Transfer Error"
+-msgstr "Lỗi chạy"
++msgstr "Lỗi chép tệp"
+ 
+ #: ../src/xfdesktop-file-utils.c:1225 ../src/xfdesktop-file-utils.c:1239
+ #: ../src/xfdesktop-file-utils.c:1301 ../src/xfdesktop-file-utils.c:1317
+-#, fuzzy
+ msgid "The file transfer could not be performed"
+-msgstr "Không tìm thấy hoặc không chạy được ứng dụng để mở tập tin."
++msgstr "Không chép hay chuyển được tệp"
+ 
+ #. TRANSLATORS: Please use the same translation here as in Thunar
+ #: ../src/xfdesktop-notify.c:128
+-#, fuzzy
+ msgid "Unmounting device"
+-msgstr "Lỗi khi bỏ gắn"
++msgstr "Đang ngắt thiết bị"
+ 
+ #. TRANSLATORS: Please use the same translation here as in Thunar
+ #: ../src/xfdesktop-notify.c:131
+ #, c-format
+-msgid ""
+-"The device \"%s\" is being unmounted by the system. Please do not remove the "
+-"media or disconnect the drive"
+-msgstr ""
++msgid "The device \"%s\" is being unmounted by the system. Please do not remove the media or disconnect the drive"
++msgstr "Máy đang ngắt thiết bị “%s”. Bạn đừng rút thiết bị ra lúc này"
+ 
+ #. TRANSLATORS: Please use the same translation here as in Thunar
+ #: ../src/xfdesktop-notify.c:138 ../src/xfdesktop-notify.c:262
+ msgid "Writing data to device"
+-msgstr ""
++msgstr "Đang ghi dữ liệu vào thiết bị"
+ 
+ #. TRANSLATORS: Please use the same translation here as in Thunar
+ #: ../src/xfdesktop-notify.c:141 ../src/xfdesktop-notify.c:265
+ #, c-format
+-msgid ""
+-"There is data that needs to be written to the device \"%s\" before it can be "
+-"removed. Please do not remove the media or disconnect the drive"
+-msgstr ""
++msgid "There is data that needs to be written to the device \"%s\" before it can be removed. Please do not remove the media or disconnect the drive"
++msgstr "Máy còn đang ghi dữ liệu vào thiết bị “%s”. Bạn đừng rút thiết bị ra lúc này"
+ 
+ #. TRANSLATORS: Please use the same translation here as in Thunar
+ #: ../src/xfdesktop-notify.c:253
+-#, fuzzy
+ msgid "Ejecting device"
+-msgstr "Lỗi khi bỏ gắn"
++msgstr "Đang đẩy thiết bị ra"
+ 
+ #. TRANSLATORS: Please use the same translation here as in Thunar
+ #: ../src/xfdesktop-notify.c:256
+ #, c-format
+ msgid "The device \"%s\" is being ejected. This may take some time"
+-msgstr ""
++msgstr "Máy đang đẩy thiết bị “%s” ra. Bạn chờ một lúc nhé"
+ 
+ #: ../src/xfdesktop-regular-file-icon.c:468
+ #, c-format
+@@ -956,22 +892,21 @@
+ 
+ #: ../src/xfdesktop-special-file-icon.c:249
+ #: ../src/xfdesktop-special-file-icon.c:411
+-#, fuzzy
+ msgid "File System"
+-msgstr "hệ thống"
++msgstr "Hệ thống tệp"
+ 
+ #: ../src/xfdesktop-special-file-icon.c:396
+ msgid "Trash is empty"
+-msgstr ""
++msgstr "Thùng rác đang trống"
+ 
+ #: ../src/xfdesktop-special-file-icon.c:399
+ msgid "Trash contains one item"
+-msgstr ""
++msgstr "Thùng rác có một mục"
+ 
+ #: ../src/xfdesktop-special-file-icon.c:400
+ #, c-format
+ msgid "Trash contains %d items"
+-msgstr ""
++msgstr "Thùng rác có %d mục"
+ 
+ #: ../src/xfdesktop-special-file-icon.c:428
+ #, c-format
+@@ -980,6 +915,9 @@
+ "Size: %s\n"
+ "Last modified: %s"
+ msgstr ""
++"%s\n"
++"Kích thước: %s\n"
++"Sửa lần cuối: %s"
+ 
+ #: ../src/xfdesktop-special-file-icon.c:449
+ #, fuzzy
+@@ -997,7 +935,7 @@
+ 
+ #: ../src/xfdesktop-special-file-icon.c:588
+ msgid "_Empty Trash"
+-msgstr "_Dọn sạch sọt rác"
++msgstr "_Dọn sạch thùng rác"
+ 
+ #: ../src/xfdesktop-volume-icon.c:413
+ #, c-format
+@@ -1014,18 +952,18 @@
+ msgstr ""
+ 
+ #: ../src/xfdesktop-volume-icon.c:446 ../src/xfdesktop-volume-icon.c:488
+-#, fuzzy, c-format
++#, c-format
+ msgid "Failed to eject \"%s\""
+-msgstr "Không đẩy ra được \"%s\":"
++msgstr "Không đẩy được “%s” ra"
+ 
+ #: ../src/xfdesktop-volume-icon.c:451 ../src/xfdesktop-volume-icon.c:493
+ msgid "Eject Failed"
+ msgstr "Đẩy ra không thành công"
+ 
+ #: ../src/xfdesktop-volume-icon.c:525
+-#, fuzzy, c-format
++#, c-format
+ msgid "Failed to mount \"%s\""
+-msgstr "Lỗi chạy \"%s\":"
++msgstr "Không gắn được “%s”"
+ 
+ #: ../src/xfdesktop-volume-icon.c:528
+ msgid "Mount Failed"
+@@ -1039,6 +977,364 @@
+ msgid "_Mount Volume"
+ msgstr "_Gắn ổ"
+ 
++# CaramOS: words of xfdesktop 4.18 that this file (written for 4.4) does not have
++#, c-format
++msgid "Remove Workspace %d"
++msgstr "Bỏ vùng làm việc %d"
++
++#, c-format
++msgid ""
++"Do you really want to remove workspace %d?\n"
++"Note: You are currently on workspace %d."
++msgstr ""
++"Bạn có chắc muốn bỏ vùng làm việc %d không?\n"
++"Bạn đang ở vùng làm việc %d."
++
++#, c-format
++msgid "Remove Workspace '%s'"
++msgstr "Bỏ vùng làm việc “%s”"
++
++#, c-format
++msgid ""
++"Do you really want to remove workspace '%s'?\n"
++"Note: You are currently on workspace '%s'."
++msgstr ""
++"Bạn có chắc muốn bỏ vùng làm việc “%s” không?\n"
++"Bạn đang ở vùng làm việc “%s”."
++
++msgid "Remove"
++msgstr "Bỏ"
++
++msgid "The files could not be renamed"
++msgstr "Không đổi được tên các tệp"
++
++msgid "None of the icons selected support being renamed."
++msgstr "Các biểu tượng đang chọn đều không đổi tên được."
++
++msgid ""
++"This will reorder all desktop items and place them on different screen positions.\n"
++"Are you sure?"
++msgstr ""
++"Mọi biểu tượng trên màn hình nền sẽ được xếp lại sang chỗ khác.\n"
++"Bạn có chắc không?"
++
++msgid "_OK"
++msgstr "Đồ_ng ý"
++
++msgid "No templates installed"
++msgstr "Chưa có mẫu nào"
++
++msgid "Set _Default Application..."
++msgstr "Chọn ứng dụng _mặc định..."
++
++msgid "_Paste"
++msgstr "_Dán"
++
++msgid "Cu_t"
++msgstr "_Cắt"
++
++msgid "_Copy"
++msgstr "_Sao chép"
++
++msgid "Paste Into Folder"
++msgstr "Dán vào thư mục"
++
++msgid "Mo_ve to Trash"
++msgstr "Bỏ vào thùng _rác"
++
++msgid "_Delete"
++msgstr "_Xóa"
++
++msgid "Arrange Desktop _Icons"
++msgstr "Xếp lại _biểu tượng"
++
++msgid "_Next Background"
++msgstr "Đổi _hình nền tiếp theo"
++
++msgid "Copy _Here"
++msgstr "_Chép vào đây"
++
++msgid "_Move Here"
++msgstr "_Chuyển vào đây"
++
++msgid "_Link Here"
++msgstr "Tạo _liên kết ở đây"
++
++msgid "_Cancel"
++msgstr "_Hủy"
++
++msgid "Untitled document"
++msgstr "Tài liệu chưa đặt tên"
++
++#, c-format
++msgid "%.*s (copy %u)%s"
++msgstr "%.*s (bản sao %u)%s"
++
++msgid "The requested operation could not be completed"
++msgstr "Không làm được việc này"
++
++msgid "Could not empty the trash"
++msgstr "Không dọn sạch được thùng rác"
++
++msgid "Unmount Finished"
++msgstr "Đã ngắt thiết bị"
++
++#, c-format
++msgid "The device \"%s\" has been safely removed from the system. "
++msgstr "Giờ bạn rút thiết bị “%s” ra được rồi. "
++
++msgid "Eject Finished"
++msgstr "Đã đẩy thiết bị ra"
++
++#, c-format
++msgid ""
++"Name: %s\n"
++"Type: %s\n"
++"Size: %s\n"
++"Last modified: %s"
++msgstr ""
++"Tên: %s\n"
++"Loại: %s\n"
++"Kích thước: %s\n"
++"Sửa lần cuối: %s"
++
++msgid "(not mounted)"
++msgstr "(chưa gắn)"
++
++#, c-format
++msgid ""
++"Name: %s\n"
++"Type: %s\n"
++"Mounted at: %s\n"
++"Size: %s\n"
++"Free Space: %s"
++msgstr ""
++"Tên: %s\n"
++"Loại: %s\n"
++"Thư mục: %s\n"
++"Dung lượng: %s\n"
++"Còn trống: %s"
++
++msgid "Removable Volume"
++msgstr "Ổ đĩa rời"
++
++msgid "_Safely Remove Volume"
++msgstr "Rút ổ _an toàn"
++
++msgid "_Disconnect Volume"
++msgstr "_Ngắt kết nối ổ"
++
++msgid "_Stop the Multi-Disk Drive"
++msgstr "_Dừng cụm ổ đĩa"
++
++msgid "_Lock Volume"
++msgstr "_Khóa ổ"
++
++msgid "_Window Actions"
++msgstr "_Cửa sổ"
++
++msgid "Network Shares"
++msgstr "Thư mục chia sẻ trên mạng"
++
++msgid "Disks and Drives"
++msgstr "Ổ đĩa"
++
++msgid "Other Devices"
++msgstr "Thiết bị khác"
++
++#, c-format
++msgid ""
++"<b>%s</b>\n"
++"Type: %s\n"
++"Size: %s"
++msgstr ""
++"<b>%s</b>\n"
++"Loại: %s\n"
++"Kích thước: %s"
++
++#, c-format
++msgid "Wallpaper for Monitor %d (%s)"
++msgstr "Hình nền của màn hình %d (%s)"
++
++#, c-format
++msgid "Wallpaper for Monitor %d"
++msgstr "Hình nền của màn hình %d"
++
++msgid "Move this dialog to the display you want to edit the settings for."
++msgstr "Muốn chỉnh màn hình nào thì kéo cửa sổ này sang màn hình đó."
++
++#, c-format
++msgid "Wallpaper for %s on Monitor %d (%s)"
++msgstr "Hình nền của %s trên màn hình %d (%s)"
++
++#, c-format
++msgid "Wallpaper for %s on Monitor %d"
++msgstr "Hình nền của %s trên màn hình %d"
++
++msgid "Move this dialog to the display and workspace you want to edit the settings for."
++msgstr "Muốn chỉnh màn hình và vùng làm việc nào thì kéo cửa sổ này sang đó."
++
++msgid "Wallpaper for my desktop"
++msgstr "Hình nền của tôi"
++
++#, c-format
++msgid "Wallpaper for %s"
++msgstr "Hình nền của %s"
++
++msgid "Move this dialog to the workspace you want to edit the settings for."
++msgstr "Muốn chỉnh vùng làm việc nào thì kéo cửa sổ này sang vùng đó."
++
++msgid "Image selection is unavailable while the image style is set to None."
++msgstr "Kiểu ảnh đang là “Không” nên chưa chọn được ảnh."
++
++msgid "Spanning screens"
++msgstr "Trải qua mọi màn hình"
++
++msgid ""
++"Would you like to arrange all existing\n"
++"icons according to the selected orientation?"
++msgstr ""
++"Bạn có muốn xếp lại các biểu tượng đang có\n"
++"theo hướng vừa chọn không?"
++
++msgid "Arrange icons"
++msgstr "Xếp lại biểu tượng"
++
++msgid "Select a Directory"
++msgstr "Chọn thư mục"
++
++msgid "Choose the folder to select wallpapers from."
++msgstr "Chọn thư mục chứa hình nền."
++
++msgid "Apply"
++msgstr "Áp dụng"
++
++msgid "Specify how the image will be resized to fit the screen."
++msgstr "Cách đặt ảnh cho vừa màn hình."
++
++msgid "Spanning Screens"
++msgstr "Trải qua mọi màn hình"
++
++msgid "Specify the style of the color drawn behind the backdrop image."
++msgstr "Kiểu tô màu phía sau ảnh."
++
++msgid "Specifies the solid color, or the \"left\" or \"top\" color of the gradient."
++msgstr "Màu nền, hoặc màu bên trái hay phía trên khi chuyển màu."
++
++msgid "Specifies the \"right\" or \"bottom\" color of the gradient."
++msgstr "Màu bên phải hay phía dưới khi chuyển màu."
++
++msgid "Apply to all _workspaces"
++msgstr "Dùng cho mọi _vùng làm việc"
++
++msgid "_Folder:"
++msgstr "_Thư mục:"
++
++msgid "C_olor:"
++msgstr "_Màu:"
++
++msgid "Change the _background "
++msgstr "Đổi _hình nền "
++
++msgid "Automatically select a different background from the current directory."
++msgstr "Tự đổi sang ảnh khác trong thư mục đang chọn."
++
++msgid "Specify how often the background will change."
++msgstr "Bao lâu thì đổi hình nền một lần."
++
++msgid "in seconds:"
++msgstr "theo giây:"
++
++msgid "in minutes:"
++msgstr "theo phút:"
++
++msgid "in hours:"
++msgstr "theo giờ:"
++
++msgid "at start up"
++msgstr "mỗi lần đăng nhập"
++
++msgid "every hour"
++msgstr "mỗi giờ"
++
++msgid "every day"
++msgstr "mỗi ngày"
++
++msgid "chronologically"
++msgstr "lần lượt trong ngày"
++
++msgid "Amount of time before a different background is selected."
++msgstr "Bao lâu thì sang ảnh khác."
++
++msgid "_Random Order"
++msgstr "Thứ tự _ngẫu nhiên"
++
++msgid "Randomly selects another image from the same directory when the wallpaper is to cycle."
++msgstr "Mỗi lần đổi thì lấy ngẫu nhiên một ảnh trong cùng thư mục."
++
++msgid "Top Left Vertical"
++msgstr "Từ góc trên bên trái, xếp dọc"
++
++msgid "Top Left Horizontal"
++msgstr "Từ góc trên bên trái, xếp ngang"
++
++msgid "Top Right Vertical"
++msgstr "Từ góc trên bên phải, xếp dọc"
++
++msgid "Top Right Horizontal"
++msgstr "Từ góc trên bên phải, xếp ngang"
++
++msgid "Bottom Left Vertical"
++msgstr "Từ góc dưới bên trái, xếp dọc"
++
++msgid "Bottom Left Horizontal"
++msgstr "Từ góc dưới bên trái, xếp ngang"
++
++msgid "Bottom Right Vertical"
++msgstr "Từ góc dưới bên phải, xếp dọc"
++
++msgid "Bottom Right Horizontal"
++msgstr "Từ góc dưới bên phải, xếp ngang"
++
++msgid "Enable \"Delete\" option in file context menu"
++msgstr "Có mục “Xóa” khi bấm chuột phải lên tệp"
++
++msgid "Show a_dd and remove workspace options in list"
++msgstr "Có mục thêm và _bớt vùng làm việc trong danh sách"
++
++msgid "48"
++msgstr "48"
++
++msgid "Icons _orientation:"
++msgstr "_Hướng xếp biểu tượng:"
++
++msgid "Show icons on primary display"
++msgstr "Chỉ hiện biểu tượng trên màn hình chính"
++
++msgid "12"
++msgstr "12"
++
++msgid "Show icon tooltips. Size:"
++msgstr "Hiện chú thích khi trỏ chuột vào biểu tượng. Cỡ:"
++
++msgid "Size of the tooltip preview image."
++msgstr "Cỡ ảnh xem trước trong chú thích."
++
++msgid "64"
++msgstr "64"
++
++msgid "Show t_humbnails"
++msgstr "Hiện ảnh _thu nhỏ"
++
++msgid "Select this option to display preview-able files on the desktop as automatically generated thumbnail icons."
++msgstr "Tệp nào xem trước được thì hiện ảnh thu nhỏ thay cho biểu tượng."
++
++msgid "Show hidden files on the desktop"
++msgstr "Hiện tệp ẩn trên màn hình nền"
++
++msgid "Single _click to activate items"
++msgstr "_Bấm một lần là mở"
++
+ #, fuzzy
+ #~ msgid "Needs terminal"
+ #~ msgstr "Trạm cuối"

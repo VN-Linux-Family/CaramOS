@@ -7,7 +7,7 @@ GPG_KEY ?= ledungb11@gmail.com
 BUILD_IMAGE ?= ubuntu:24.04
 
 # Ubuntu 24.04's source package xfce4-panel 4.18.4-1ubuntu0.1 (noble-updates) on Launchpad, pinned by the SHA-256s in its
-# .dsc. debian/ here is its debian/ (three patches of Debian's and Ubuntu's) plus one patch and the changelog entry of this
+# .dsc. debian/ here is its debian/ (three patches of Debian's and Ubuntu's) plus two patches and the changelog entries of this
 # package; `make ubuntu-diff` shows the difference. An Ubuntu update of xfce4-panel (4.18.4-1ubuntu0.2) sorts higher than
 # 4.18.4-1ubuntu0.1+caramosN and replaces this package; then it has to be made again on top of that update.
 UBUNTU_VERSION := 4.18.4-1ubuntu0.1
@@ -28,12 +28,12 @@ UID_GID := $(shell id -u):$(shell id -g)
 .PHONY: help orig ubuntu-diff tree source deb test upload upload-test clean
 
 help:
-	@printf '%s\n' 'xfce4-panel: the Xfce panel, with tray icons of the old kind (XEmbed) drawn in their place' '' \
+	@printf '%s\n' 'xfce4-panel: the Xfce panel, with old tray icons (XEmbed) in their place, and always there after a restart' '' \
 	  '  make orig         Download the pinned upstream tarball from Launchpad (build/*.orig.tar.bz2)' \
 	  '  make ubuntu-diff  Show how debian/ differs from Ubuntu $(UBUNTU_VERSION)'"'"'s' \
 	  '  make source       Build the source package for the PPA (build/*.dsc, build/*_source.changes)' \
 	  '  make deb          Build the .debs in an Ubuntu 24.04 container (build/*.deb)' \
-	  '  make test         Old tray icons on a screen without a graphics card: wrong with Ubuntu'"'"'s build, right with build/*.deb' \
+	  '  make test         Old tray icons and restarts on a screen without a graphics card: wrong with Ubuntu'"'"'s build, right with build/*.deb' \
 	  '  make upload       Check HEAD, build it, sign it and send it to the main PPA (asks to type the version)' \
 	  '  make upload-test  The same to the test PPA, for a try (caram-os-test); goes first' \
 	  '  make clean        Remove build/'

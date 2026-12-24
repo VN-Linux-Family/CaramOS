@@ -497,8 +497,18 @@ def _intro(Gtk, headline: str, sentence: str):
     return intro
 
 
-def _row(Adw, title: str, description: str = "", *classes: str):
-    row = Adw.ActionRow(title=_escape(title), subtitle=_escape(description), title_lines=0, subtitle_lines=0)
+def _change_row(Gtk, Adw, title: str, description: str = "", *classes: str):
+    """A change of "What's new": its title over its notes, one paragraph per line of the description, each the size
+    of normal text with room between them (up to 1.7.0 they were a row's subtitle: one small, dense block)."""
+
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=12, margin_bottom=12, margin_start=12,
+                  margin_end=12)
+    box.append(_label(Gtk, title, "heading"))
+    for note in description.split("\n"):
+        if note.strip():
+            box.append(_label(Gtk, note.strip()))   # the window's own font: libadwaita's .body is larger
+    row = Adw.PreferencesRow(title=_escape(title), activatable=False)
+    row.set_child(box)
     for css_class in classes:
         row.add_css_class(css_class)
     return row
@@ -621,7 +631,7 @@ def _changes(Gtk, Adw, heading: str, changes: list[tuple[str, str, tuple[str, ..
     changes: (title, description, CSS classes) of each row.
     """
 
-    narrow = _section(Adw, heading, [_row(Adw, title, text, *classes) for title, text, classes in changes])
+    narrow = _section(Adw, heading, [_change_row(Gtk, Adw, title, text, *classes) for title, text, classes in changes])
     half = (len(changes) + 1) // 2
     columns = Gtk.Box(spacing=24, homogeneous=True)
     for part in (changes[:half], changes[half:]):
@@ -629,7 +639,7 @@ def _changes(Gtk, Adw, heading: str, changes: list[tuple[str, str, tuple[str, ..
             listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, valign=Gtk.Align.START)
             listbox.add_css_class("boxed-list")
             for title, text, classes in part:
-                listbox.append(_row(Adw, title, text, *classes))
+                listbox.append(_change_row(Gtk, Adw, title, text, *classes))
             columns.append(listbox)
         else:
             columns.append(Gtk.Box())   # an empty right column: a single change stays half as wide, its lines short

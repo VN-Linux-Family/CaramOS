@@ -348,8 +348,24 @@ stop_after() {
 }
 
 # -- 5. the window, or this terminal ---------------------------------------------------------------------------------
-# Whether the person who typed sudo sits at this computer's screen, as the engine finds them (person.py): the active
-# local graphical session of seat0 is theirs. Not over ssh, even when they are logged in at the screen as well.
+# is_mine SESSION SEAT: an active graphical session of the person who typed sudo, on this seat (empty: on none).
+is_mine() {
+    local values
+    values=$(loginctl show-session "$1" -p User -p Type -p Class -p Active -p Remote -p Seat 2>/dev/null || true)
+    if [ -n "$2" ]; then
+        case "$values" in
+            *Remote=yes*) return 1 ;;
+        esac
+    elif grep -q '^Seat=.' <<<"$values"; then
+        return 1
+    fi
+    grep -qx "User=$SUDO_UID" <<<"$values" && grep -qx 'Class=user' <<<"$values" && grep -qx 'Active=yes' <<<"$values" &&
+        grep -qxE 'Type=(x11|wayland)' <<<"$values"
+}
+
+# Whether the person who typed sudo has a screen for the window, as the engine finds them (person.py): the active local
+# graphical session of seat0 is theirs, or they work from afar (xrdp) in a desktop without a seat. Not over ssh, even
+# when they are logged in at the screen as well.
 has_screen() {
     local uid=${SUDO_UID:-} own session values
     case "$uid" in
@@ -369,13 +385,15 @@ has_screen() {
         esac
     fi
     session=$(loginctl show-seat seat0 -p ActiveSession --value 2>/dev/null || true)
-    [ -n "$session" ] || return 1
-    values=$(loginctl show-session "$session" -p User -p Type -p Class -p Active -p Remote 2>/dev/null || true)
-    case "$values" in
-        *Remote=yes*) return 1 ;;
-    esac
-    grep -qx "User=$uid" <<<"$values" && grep -qx 'Class=user' <<<"$values" && grep -qx 'Active=yes' <<<"$values" &&
-        grep -qxE 'Type=(x11|wayland)' <<<"$values"
+    if [ -n "$session" ] && is_mine "$session" seat0; then
+        return 0
+    fi
+    for session in $(loginctl show-user "$uid" -p Sessions --value 2>/dev/null || true); do
+        if is_mine "$session" ''; then
+            return 0
+        fi
+    done
+    return 1
 }
 
 # Whether caramos-convert.service runs or is about to: the postinst has just started it.

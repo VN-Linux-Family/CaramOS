@@ -392,13 +392,21 @@ class LookTests(LookCase):
         self.out_of_reach: tuple[Path, ...] = ()
         self.not_in_the_copy = ""
         self.untried: list[str] = []
+        # The mounts as the copy has them, when they are not those of the computer.
+        self.packages_see = ""
 
     def files(self) -> dict[str, dict[str, str]]:
         return json.loads((self.computer.base / "plan").read_text(encoding="utf-8"))["files"]
 
     def packages(self, copy: FolderCopy, *how: object) -> dict:
         """The stand-in for dpkg keeps no lists of files, and the real one asks for them."""
+        mounts = copy.root / "proc/self/mountinfo"
+        if self.packages_see:
+            before = mounts.read_text(encoding="utf-8")
+            mounts.write_text(self.packages_see, encoding="utf-8")
         said = PACKAGES(copy, *how)
+        if self.packages_see:
+            mounts.write_text(before, encoding="utf-8")
         self.does_too(copy.root)
         info = copy.root / "var/lib/dpkg/info"
         info.mkdir(exist_ok=True)
@@ -622,6 +630,29 @@ class LookTests(LookCase):
         self.out_of_reach = (Path("/nethome/binh"),)
         self.not_in_the_copy = "nethome/binh"
         self.untried = ["binh"]
+        self.assertEqual([], self.look())
+        self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
+
+    def test_a_home_whose_drive_is_not_mounted(self) -> None:
+        """/etc/fstab knows the drive, and its server was off when the computer started: the person was told that binh
+        cannot be tried, so nobody logs in as binh in the copy, where there is no such folder."""
+        self.computer.write("/etc/passwd", self.computer.read("/etc/passwd").replace("/home/binh", "/nethome/binh"))
+        self.computer.write("/etc/fstab", "server:/x /nethome nfs nofail 0 0\n")
+        self.computer.write("/proc/self/mountinfo", "20 1 8:1 / / rw - ext4 /dev/sda1 rw\n")
+        self.untried = ["binh"]
+        self.assertEqual([], self.look())
+        self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
+        self.untried = []
+        self.assertEqual(["untried binh"], self.look())
+
+    def test_an_account_without_a_home_on_a_drive_that_the_copy_does_not_have(self) -> None:
+        """The drive is mounted and has no such folder, so the computer's own list has nobody there. In the copy it is not
+        mounted, and /etc/fstab says that it could be."""
+        self.computer.write("/etc/passwd", self.computer.read("/etc/passwd").replace("/home/binh", "/nethome/binh"))
+        self.computer.write("/etc/fstab", "server:/x /nethome nfs nofail 0 0\n")
+        self.computer.write("/proc/self/mountinfo", "20 1 8:1 / / rw - ext4 /dev/sda1 rw\n21 20 0:5 / /nethome rw - nfs4 server:/x rw\n")
+        self.out_of_reach = (Path("/nethome/binh"),)
+        self.packages_see = "20 1 8:1 / / rw - overlay overlay rw\n"
         self.assertEqual([], self.look())
         self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
 

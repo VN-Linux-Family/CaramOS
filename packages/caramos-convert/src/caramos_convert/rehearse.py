@@ -297,7 +297,7 @@ def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell) -> list[st
     # accounts.py leaves such an account out. On the computer itself it is in the list.
     if listed is None:
         found.append("step accounts.json cannot be read")
-    elif listed != {person.uid: person.name for person in everybody if person.uid in listed or copy.reaches(person.home)}:
+    elif _without_strangers(copy, listed, everybody) != {person.uid: person.name for person in everybody if person.uid in listed or copy.reaches(person.home)}:
         found.append("step accounts.json does not have every account")
     tell(done=PACKAGES_THERE)
     before, after = computer.versions(), converted.versions()
@@ -323,6 +323,15 @@ def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell) -> list[st
     for person in everybody:
         found += _of_the_home(copy, person, places[person.uid])[0]
     return list(dict.fromkeys(found))
+
+
+def _without_strangers(copy: Copy, listed: dict[int, str], everybody: list[Person]) -> dict[int, str]:
+    """The list without those who are in it only because the copy does not have a drive of /etc/fstab: accounts.py takes
+    every home there for one that is away. On the computer the drive is mounted, and they have no home on it."""
+    mounts, known = drives.mounted(copy.real), {person.uid for person in everybody}
+    strangers = {uid for uid, _, home, _ in accounts.written(copy.real)
+                 if uid not in known and not copy.reaches(drives.resolve(copy.real, mounts, home)[0])}
+    return {uid: name for uid, name in listed.items() if uid not in strangers}
 
 
 def _of_the_system(copy: Copy, everybody: list[Person], known: changes.Owners, moved: list[str]) -> tuple[list[str], dict[str, int]]:
@@ -397,6 +406,9 @@ def why_closed(copy: Copy, person: Person) -> str:
     """Why this account cannot be tried now, or empty. An encrypted home is closed until its owner logs in."""
     if not copy.reaches(person.home):
         return "the home is on a drive that the copy does not have"
+    # It is in the list all the same (accounts.py): /etc/fstab knows its drive.
+    if not accounts.is_there(copy.real / person.written.lstrip("/")):
+        return "the drive of the home is not mounted now"
     if homes.closed(copy.real, person.name, person.written):
         return "nobody but its owner, logged in, can read the home"
     return ""

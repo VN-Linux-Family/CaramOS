@@ -52,6 +52,14 @@ class JournalTests(JournalCase):
         self.assertEqual(json.loads(self.path.read_text(encoding="utf-8")), FORM)
         self.assertEqual(journal.read(self.root), example())
 
+    def test_one_of_1_0_0(self) -> None:
+        """It knows no accounts, and all the rest of it counts: only it has the old places of the files that moved aside."""
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(json.dumps({name: value for name, value in FORM.items() if name != "accounts"}), encoding="utf-8")
+        old = example()
+        old.accounts = {}
+        self.assertEqual(old, journal.read(self.root))
+
     def test_exists_only_while_converting(self) -> None:
         """support.sh, the prerm and the runner ask whether the file is there, and nothing else."""
         self.assertIsNone(journal.read(self.root))

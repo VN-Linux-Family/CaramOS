@@ -233,7 +233,7 @@ Trang phải có một câu giữa dòng hai và dòng ba: chỉ làm tiếp khi
 
 CaramOS ra bản mới mà không có gì ở trên thì để nguyên file: nó luôn cài bản CaramOS mới nhất trên PPA.
 
-**Khi một bản CaramOS bị dừng khẩn thì gỡ trang, file này và script một dòng xuống ngay.** Trong repo landing, đặt `CONVERT` trong `src/convert-content.js` về `'closed'`, rồi chạy:
+**Khi một bản CaramOS bị dừng khẩn thì gỡ trang, file này và script một dòng xuống ngay.** Trong repo landing, đặt `CONVERT` trong `src/convert-content.js` về `'closed'` (đứng ở `main` mới nhất: `git switch main && git pull`, vì lệnh dưới đưa lên đúng những gì đang mở), rồi chạy:
 
 ```bash
 yarn build && npx wrangler pages deploy dist --project-name caramos-landing --branch main

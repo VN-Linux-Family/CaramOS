@@ -321,8 +321,8 @@ PROBLEMS = {
         "source-line": "Dòng {line} của {file} thêm kho của CaramOS hay của Lotus. Bạn xóa dòng đó, hoặc thêm dấu # ở "
                        "đầu dòng, rồi {again}.",
         "offline": "Máy chưa vào được mạng nên chưa tải được gì. Bạn kết nối mạng rồi {again}.",
-        "source": "Chưa đọc được kho phần mềm {detail}. Có thể mạng đang chập chờn, hoặc giờ trên máy bị "
-                  "sai. Bạn xem lại rồi {again}.",
+        "source": "Chưa đọc được kho phần mềm {detail}. Có thể máy chủ đang bận, mạng đang chập chờn, "
+                  "hoặc giờ trên máy bị sai. Bạn đợi vài phút rồi {again}.",
         "disk": "Ổ chứa {folder} chỉ còn trống {free}, mà cần ít nhất {needed}. Bạn dọn bớt rồi {again}.",
         "solver": "Chưa tính được cách cài CaramOS lên máy này. Lời báo của apt nằm trong phần Chi tiết.",
         "mint-target": "Mint đã có bản mới hơn 22.3, CaramOS 1.7 chưa chuyển được máy lên bản đó.",
@@ -340,10 +340,10 @@ PROBLEMS = {
                        "khoản đăng nhập, nên máy không chạy thử trước cho các tài khoản này được. Bạn đồng ý thì máy vẫn "
                        "chuyển, và kiểm các tài khoản này ở lần đăng nhập đầu tiên sau đó. Nếu khi ấy có gì vướng, "
                        "CaramOS để nguyên cài đặt của tài khoản.",
-        "home-untried": "Thư mục riêng của {names} nằm trên ổ mạng, hoặc trên một ổ mà bản chạy thử không dùng được, nên "
-                        "máy không chạy thử trước cho các tài khoản này được. Bạn đồng ý thì máy vẫn chuyển, và kiểm các "
-                        "tài khoản này ở lần đăng nhập đầu tiên sau đó. Nếu khi ấy có gì vướng, CaramOS để nguyên cài đặt "
-                        "của tài khoản.",
+        "home-untried": "Thư mục riêng của {names} nằm trên ổ mạng, hoặc trên một ổ chưa gắn hay bản chạy thử không "
+                        "dùng được, nên máy không chạy thử trước cho các tài khoản này được. Bạn đồng ý thì máy "
+                        "vẫn chuyển, và kiểm các tài khoản này ở lần đăng nhập đầu tiên sau đó. Nếu khi ấy có gì "
+                        "vướng, CaramOS để nguyên cài đặt của tài khoản.",
         # The reasons and the way out follow (NOBODY).
         "home-none": "Máy chưa chuyển được, vì không có tài khoản nào chạy thử trước được. CaramOS chỉ chuyển khi đã thử "
                      "ổn với ít nhất một tài khoản.",
@@ -357,8 +357,8 @@ PROBLEMS = {
         "source-line": "Line {line} of {file} adds CaramOS's or Lotus's repository. Delete that line, or put a # in "
                        "front of it, then {again}.",
         "offline": "There is no network, so nothing can be downloaded. Connect, then {again}.",
-        "source": "The repository {detail} could not be read. The network may be unsteady, or the clock "
-                  "of this computer wrong. Have a look, then {again}.",
+        "source": "The repository {detail} could not be read. Its server may be busy, the network "
+                  "unsteady, or the clock of this computer wrong. Wait a few minutes, then {again}.",
         "disk": "The drive of {folder} has {free} free, and at least {needed} is needed. Make room, then "
                 "{again}.",
         "solver": "apt found no way to install CaramOS here. Its own words are under Details.",
@@ -377,9 +377,9 @@ PROBLEMS = {
                        "are checked at their first login after that. If something is in the way then, their settings stay "
                        "as they are.",
         "home-untried": "These accounts cannot be tried first: {names}. Their home folders are on a network drive, or on "
-                        "another drive that the trial copy cannot use. If you say yes, the computer is converted all the "
-                        "same, and they are checked at their first login after that. If something is in the way then, "
-                        "their settings stay as they are.",
+                        "a drive that is not mounted or that the trial copy cannot use. If you say yes, the computer "
+                        "is converted all the same, and they are checked at their first login after that. If something "
+                        "is in the way then, their settings stay as they are.",
         "home-none": "This computer cannot be converted yet, because none of its accounts can be tried first. CaramOS only "
                      "goes ahead once the trial went well for at least one account.",
     },

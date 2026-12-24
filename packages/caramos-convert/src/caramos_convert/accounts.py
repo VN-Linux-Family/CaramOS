@@ -70,17 +70,7 @@ def people_at_home(root: Path, known: Mapping[int, str] | None = None, silent: s
 
     A home is there too when its drive does not answer (`silent` gets the number of the account then), when /etc/fstab
     knows its drive and that is not mounted now, and when it was there before (`known`)."""
-    lines: list[tuple[int, str, str, int | None]] = []
-    # A full name typed in an old encoding must keep nobody out.
-    for line in (root / "etc/passwd").read_bytes().decode("utf-8", "surrogateescape").split("\n"):
-        fields = line.split(":")
-        # The lines of NIS begin with + or -.
-        if len(fields) < 7 or not fields[0] or fields[0][0] in "#+-" or not (fields[2].isascii() and fields[2].isdigit()):
-            continue
-        uid, home = int(fields[2]), fields[5]
-        if FIRST_UID <= uid <= LAST_UID and home.startswith("/"):
-            gid = int(fields[3]) if fields[3].isascii() and fields[3].isdigit() else None
-            lines.append((uid, fields[0], home, gid))
+    lines = written(root)
     mounts = drives.mounted(root)
     places = [drives.resolve(root, mounts, home) for _, _, home, _ in lines]
     far = [number for number, (uid, user, _, _) in enumerate(lines) if places[number][1] and (known or {}).get(uid) != user]
@@ -95,6 +85,22 @@ def people_at_home(root: Path, known: Mapping[int, str] | None = None, silent: s
             if there is None and silent is not None:
                 silent.add(uid)
     return found
+
+
+def written(root: Path) -> list[tuple[int, str, str, int | None]]:
+    """uid, name, home and group of everybody in /etc/passwd who is a person, whether the home is there or not."""
+    lines: list[tuple[int, str, str, int | None]] = []
+    # A full name typed in an old encoding must keep nobody out.
+    for line in (root / "etc/passwd").read_bytes().decode("utf-8", "surrogateescape").split("\n"):
+        fields = line.split(":")
+        # The lines of NIS begin with + or -.
+        if len(fields) < 7 or not fields[0] or fields[0][0] in "#+-" or not (fields[2].isascii() and fields[2].isdigit()):
+            continue
+        uid, home = int(fields[2]), fields[5]
+        if FIRST_UID <= uid <= LAST_UID and home.startswith("/"):
+            gid = int(fields[3]) if fields[3].isascii() and fields[3].isdigit() else None
+            lines.append((uid, fields[0], home, gid))
+    return lines
 
 
 def is_there(home: Path | str) -> bool:

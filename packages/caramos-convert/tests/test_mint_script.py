@@ -118,6 +118,8 @@ STANDINS = {
             'show-seat seat0') [ -e "$SCENE/seat" ] && echo c2 ;;
             'show-session c2') cat "$SCENE/seat" ;;
             'show-session 7') cat "$SCENE/own" ;;
+            'show-user 1000') [ -e "$SCENE/afar" ] && echo c9 ;;
+            'show-session c9') cat "$SCENE/afar" ;;
         esac
         """,
     "caramos-convert": """\
@@ -297,6 +299,21 @@ class FilledTests(ScriptCase):
         self.set("seat", SEAT)
         (self.root / "proc/self/cgroup").write_text("0::/user.slice/user-1000.slice/session-7.scope\n")
         self.set("own", "Type=tty\nRemote=yes\n")
+        self.run_script()
+        self.assertEqual(self.calls("caramos-convert"), ["caramos-convert "])
+
+    def test_a_desktop_from_afar_has_the_window(self) -> None:
+        """xrdp: its session has no seat, and the postinst opens the window there."""
+        self.set("afar", SEAT + "Seat=\n")
+        self.set("unit", "active\n")
+        self.run_script()
+        self.assert_installed()
+        self.assertEqual(self.calls("caramos-convert") + self.calls("sleep"), [])
+        self.assertIn("is opening on the screen", self.output())
+
+    def test_a_desktop_that_another_person_has_covered_is_no_screen(self) -> None:
+        """Two people are logged in at the screen: only the one in front has the seat now."""
+        self.set("afar", SEAT + "Seat=seat0\n")
         self.run_script()
         self.assertEqual(self.calls("caramos-convert"), ["caramos-convert "])
 

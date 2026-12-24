@@ -81,13 +81,14 @@ def read(root: Path) -> Journal | None:
 
 
 def _parse(data: dict) -> Journal:
-    """AttributeError, KeyError, TypeError or ValueError when it is not what write() makes of a journal with names."""
+    """AttributeError, KeyError, TypeError or ValueError when it is not what write() makes of a journal with names. One of
+    1.0.0 has no `accounts`: the list is made of who is there now, as that version did."""
     from .mint_upgrade import MintUpgrade  # not above: these modules need this one
     from .sources import FOLDERS
 
     moves = [Move(move["from"], move["to"], move["kind"]) for move in data["moves"]]
     found = Journal(data["id"], data["stage"], data["edition"], data["names"], data["starts"], data["upgrade"], moves,
-                    data["left_out"], {int(uid): user for uid, user in data["accounts"].items()})
+                    data["left_out"], {int(uid): user for uid, user in data.get("accounts", {}).items()})
     if not (
         data["schema"] == SCHEMA
         and IDENT.fullmatch(found.id)

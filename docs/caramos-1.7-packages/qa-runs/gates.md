@@ -321,7 +321,7 @@ Các biên bản khác nhau:
 | ROL-16 | P0 | đạt, chạy lại | [phase-4a.md](phase-4a.md), "Phát dần (ROL)" | `e7585444` | code cổng phát dần đổi sau đó |
 | ROL-17 | P0 | đạt, chạy lại | [phase-4a.md](phase-4a.md), "Phát dần (ROL)" | `e7585444` | code cổng phát dần đổi sau đó |
 | ROL-18 | P0 | đạt | `tools/release/tests/test_rollout_row.py` | `3a4588e8` | – |
-| REP-01 | P0 | đạt, chạy lại | [phase-4a.md](phase-4a.md), "Báo cáo (REP)" (phần GĐ4a) | `e7585444` | code cổng phát dần đổi sau đó |
+| REP-01 | P0 | đạt, chạy lại | [phase-4a.md](phase-4a.md), "Báo cáo (REP)" (phần GĐ4a) | `e7585444` | code cổng phát dần đổi sau đó; `failed` do `preinst` thoát lỗi: [runs/4a-10b7.md](runs/4a-10b7.md#rep-01) |
 | REP-02 | P0 | đạt, chạy lại | [phase-4a.md](phase-4a.md), "Báo cáo (REP)" | `e7585444` | code cổng phát dần đổi sau đó |
 | REP-03 | P0 | **chưa chạy** | không có | – | đọc dòng chữ trong `stats.conf` trên máy, so với báo cáo thật gửi đi |
 | REP-04 | P0 | đạt, chạy lại | [phase-4a.md](phase-4a.md), "Báo cáo (REP)" | `e7585444` | code cổng phát dần đổi sau đó |

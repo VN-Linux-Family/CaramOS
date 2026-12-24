@@ -392,6 +392,7 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-ROL-16 | `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
 | TC-ROL-17 | `caram2a`, phần trên máy | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#phát-dần-rol), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
 | TC-REP-01 | `caram2a`, phần GĐ4a | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#báo-cáo-rep), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
+| TC-REP-01 | máy cài từ ISO, Cinnamon và Xfce, `failed` do `preinst` thoát lỗi | 14 | đạt | [chi tiết](runs/4a-10b7.md#rep-01), [lỗi nhỏ để sau](runs/4a-10b7.md#lỗi-nhỏ-và-chỗ-chưa-xem-để-sau-170-anh-đồng-ý-2412) |
 | TC-REP-02 | `caram2a`, `caramxfce2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#báo-cáo-rep), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
 | TC-REP-04 | `caram2a`, `caramxfce2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [bộ phát dần](#báo-cáo-rep), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |
 | TC-REP-05 | hai bản sao của `caram2a` | `e7585444`, code của case không đổi tới 13 và 14 | đạt | [hai máy nhân bản](#hai-máy-nhân-bản), [vì sao vẫn tính](runs/4a-10b5.md#các-case-của-bộ-phát-dần) |

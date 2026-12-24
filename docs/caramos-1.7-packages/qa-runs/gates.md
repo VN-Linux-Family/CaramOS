@@ -17,7 +17,7 @@
 
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
-| GĐ2 | 88 | 41 | 5 | 26 | 2 | 19 | 40 trên 78 |
+| GĐ2 | 88 | 42 | 5 | 26 | 1 | 19 | 39 trên 78 |
 | GĐ3 | 25 | 19 | 10 | 5 | 1 | 0 | 5 trên 19 |
 | GĐ4a | 71 | 24 | 20 | 13 | 0 | 34 | 39 trên 61 |
 | GĐ4b | 91 | 57 | 57 | 23 | 1 | 10 | 27 trên 79 |
@@ -34,7 +34,6 @@ Thời gian là ước chừng công của một người trên một máy, khô
 |---|---|---|---|
 | HO-32 (GĐ4b) | Merge #476, chạy lại trường hợp ổ đầy, cộng hai phần còn thiếu, trên máy ảo | 2 giờ | Không, chỉ cần có #476 |
 | PKG-09 (GĐ2) | Merge #476. Riêng màn hình đen trên Cinnamon (F7): sửa, hoặc chủ dự án đồng ý và sửa dòng trong qa.md | 1 giờ, chưa kể sửa F7 | Không |
-| ID-06 (GĐ2) | Cài cạnh Ubuntu trên máy ảo UEFI từ ISO mới | 1 giờ | Không |
 
 OTA-06 và ID-08 không trượt hẳn nhưng cũng cần sửa trước:
 
@@ -199,7 +198,7 @@ Bảng dưới đây theo nội dung từng dòng, không theo nhãn. Các dòng
 | ID-02 | P0 | đạt một phần | `packages/caramos-desktop/tests/`: `test_identity.py`; [phase-2.md](phase-2.md), "So máy cài từ ISO mới…" | `e25c0f46` | phần trên máy đã chụp file nhưng chưa ai đối chiếu từng dòng với qa.md |
 | ID-03 | P0 | đạt một phần | `packages/caramos-desktop/tests/`: `test_identity.py`; [phase-2.md](phase-2.md), "So máy cài từ ISO mới…" | `e25c0f46` | phần trên máy đã chụp file nhưng chưa ai đối chiếu từng dòng với qa.md |
 | ID-04 | P0 | **chưa chạy** | không có | – | mintupgrade trên máy cài từ ISO |
-| ID-06 | P0 | **trượt**, chạy lại | [phase-2.md](phase-2.md), "Khởi động, phiên chạy thử và trình cài đặt"; sửa ở #462, `test_boot_name.py` xanh | trượt ở `63398470` | cài lại cạnh Ubuntu, UEFI, từ ISO có bản sửa |
+| ID-06 | P0 | đạt | [phase-2.md](phase-2.md), "Cài cạnh Ubuntu, và Xfce cạnh Cinnamon" | `~test13` (`3a4588e81`) | – |
 | ID-07 | P1 | đạt một phần | `packages/caramos-ota/tests/`: `test_identity.py` | `e25c0f46` | mới có CI, chưa xem trên máy |
 | ID-08 | P0 | đạt một phần | [phase-2.md](phase-2.md), "So bản gốc mỗi ngày" | chạy tay 23/12 | `original-copies.yml` chưa có trên `main`, nên chưa từng chạy hằng ngày |
 | CIN-01 | P0 | đạt | chạy hằng ngày trên `main`, [run 51275274279](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51275274279) | 23/12/2026 | – |

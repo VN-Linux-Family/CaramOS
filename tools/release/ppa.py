@@ -105,7 +105,8 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def _headers(url: str) -> dict[str, str]:
     """Launchpad's API stands behind two caches that keep an answer for half an hour: a package was Published and Pending
-    in turn (24/12/2026). no-cache gets the state of now. The index is asked for as a computer's apt asks for it."""
+    in turn (24/12/2026). no-cache gets the state of now. The index is read without it: it is at most 270 seconds old,
+    and SETTLE in release.py waits for that."""
 
     headers = {"User-Agent": USER_AGENT}
     if urllib.parse.urlsplit(url).hostname != urllib.parse.urlsplit(INDEX).hostname:

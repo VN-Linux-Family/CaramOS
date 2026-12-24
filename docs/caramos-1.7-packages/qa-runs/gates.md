@@ -1,6 +1,6 @@
 # Bảng nghiệm thu các giai đoạn của CaramOS 1.7.0
 
-Đọc lúc 24/12/2026, khoảng 05:30 giờ Việt Nam, ở commit `0ec335a4`. Các dòng CI là của `3a4588e8`, bản mới nhất của nhánh `caramos-1.7-packages` lúc đó, và ở đó CI xanh hết. `0ec335a4` có thêm vài bản sửa chưa vào nhánh chung và chưa qua CI: CaramOS Looks trên máy có hai desktop, giờ tắt màn hình của Xfce, `xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3 và hook 0250. Merge xong thì phải xem lại các dòng CI. Danh sách case lấy từ [qa.md](../qa.md), mục 6. Bảng này chỉ đọc lại bằng chứng đã có, không chạy thêm case nào trên máy.
+Đọc lúc 24/12/2026, khoảng 05:30 giờ Việt Nam, ở commit `0ec335a4`. Các dòng CI là của `3a4588e8`, bản mới nhất của nhánh `caramos-1.7-packages` lúc đó, và ở đó CI xanh hết. `0ec335a4` có thêm vài bản sửa chưa vào nhánh chung và chưa qua CI: CaramOS Looks trên máy có hai desktop, giờ tắt màn hình của Xfce, `xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3 và hook 0250. Merge xong thì phải xem lại các dòng CI. Danh sách case lấy từ [qa.md](../qa.md), mục 6. Bảng này chỉ đọc lại bằng chứng đã có; case nào chạy sau lúc đó thì cột bản dựng ghi rõ.
 
 **Kết luận: chưa giai đoạn nào đủ điều kiện để ký.** Chỉ còn một case P0 trượt, ID-06 của GĐ2: đã sửa, chưa cài lại để xem. Mọi giai đoạn còn P0 đạt một phần, và GĐ4a còn nhiều P0 chưa chạy lần nào. Bản sửa của các lỗi tìm thấy ở GĐ3 và GĐ4b mà bảng cũ ghi là trượt đã merge (#476, #478, #479).
 
@@ -288,7 +288,7 @@ Các biên bản khác nhau:
 | CONV-06 | P1 | đạt, chạy lại | nhật ký thử `caramos-convert`, 23/12, 15:52, 16:53, 17:07 | `~test12`, `~test17` | – |
 | CONV-07 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | trên Xfce chỉ đạt với bản sửa F2 (`xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3) |
 | CONV-08 | P1 | đạt, chạy lại | [phase-3.md](phase-3.md), "Kết quả" | `~test17` | – |
-| CONV-09 | P1 | **đạt** | [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai; [phase-3-cuts.md](phase-3-cuts.md), D và D2, X9 | `~test82` (`beabd57f`) | lần này chạy trên Xfce |
+| CONV-09 | P1 | **đạt** | [phase-3-rest.md](phase-3-rest.md), lần chạy thứ hai; [phase-3-cuts.md](phase-3-cuts.md), D và D2, X9 | `~test82` (`beabd57f`) | lần này chạy trên Xfce, chỉ rút mạng; lần cúp điện gần nhất là trên bản dựng của #479 |
 | CONV-11 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md); `test_user_steps_convert.py` | `~test71` (`504a9733b`) | – |
 | CONV-12 | P0 | **đạt** | [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | – |
 | CONV-13 | P0 | **đạt** | [phase-3.md](phase-3.md), "Kết quả"; [phase-3-rest.md](phase-3-rest.md) | `~test71` (`504a9733b`) | mới xem trên Cinnamon |

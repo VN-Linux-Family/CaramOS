@@ -466,7 +466,7 @@ class OneRequest(unittest.TestCase):
         self.ask(b"HTTP/1.0 200 OK\r\n\r\n")
         self.assertIn(b"\r\nCache-Control: no-cache\r\n", self.asked)
         self.assertEqual(ppa._headers(ppa._sources_url(ppa.TEST, "caramos-ota"))["Cache-Control"], "no-cache")
-        self.assertNotIn("Cache-Control", ppa._headers(INDEX.format(ppa=ppa.TEST)), "as apt sees it")
+        self.assertNotIn("Cache-Control", ppa._headers(INDEX.format(ppa=ppa.TEST)), "SETTLE waits for the index")
 
     def test_an_answer_that_trickles_ends_in_time(self):
         # Each piece comes well inside the socket's own time limit: only the limit for the whole answer ends this.

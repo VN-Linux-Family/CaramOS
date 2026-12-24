@@ -1,6 +1,6 @@
 # Kết quả QA giai đoạn 3: những ca còn lại
 
-Ghi lại các ca của giai đoạn 3 trong [qa.md](../qa.md) mà tới ngày 24/12/2026 chưa ai nhìn thấy trên máy: công cụ của Mint sau khi chuyển (TC-CONV-07), bản sao cài đặt (TC-CONV-11), `mint-meta` (TC-CONV-12), khởi động lại bằng tài khoản thường và máy đã bật lâu (TC-CONV-13), người gõ tiếng Trung (TC-CONV-17), phần còn thiếu của chạy thử (TC-CONV-18), đồng hồ chạy chậm và thư mục riêng đã chuyển ở máy khác (TC-RUN-11). Các ca khác nằm ở [phase-3.md](phase-3.md), [phase-3-task12a.md](phase-3-task12a.md) và [phase-3-cuts.md](phase-3-cuts.md).
+Ghi lại các ca của giai đoạn 3 trong [qa.md](../qa.md) mà tới ngày 24/12/2026 chưa ai nhìn thấy trên máy: công cụ của Mint sau khi chuyển (TC-CONV-07), bản sao cài đặt (TC-CONV-11), `mint-meta` (TC-CONV-12), khởi động lại bằng tài khoản thường và máy đã bật lâu (TC-CONV-13), người gõ tiếng Trung (TC-CONV-17), phần còn thiếu của chạy thử (TC-CONV-18), đồng hồ chạy chậm và thư mục riêng đã chuyển ở máy khác (TC-RUN-11); và các máy bị từ chối, mất mạng giữa chừng, chạy thử hỏng, tài khoản gây vướng (TC-CONV-04, 09, 19, 21). Các ca khác nằm ở [phase-3.md](phase-3.md), [phase-3-task12a.md](phase-3-task12a.md) và [phase-3-cuts.md](phase-3-cuts.md).
 
 ## Lần chạy 24/12/2026
 
@@ -83,7 +83,7 @@ Bốn ca cuối của giai đoạn 3: gói mở trên hệ chưa hỗ trợ (TC-
 
 ### Chạy bằng gì
 
-- Nhánh gộp tại `246a4472`, bản dựng thử `1.7.0~test81`; sau khi sửa F5 thì dựng lại thành `~test82` từ `beabd57f`. Lượt MATE đầu tiên chạy với `~test81`, mọi lượt khác với `~test82`. Gói lấy từ kho có ký đặt trong phòng máy.
+- Nhánh gộp tại `246a4472`, bản dựng thử `1.7.0~test81`; sau khi sửa F5 thì dựng lại thành `~test82` từ `beabd57f`. Lượt MATE đầu tiên và một lượt TC-CONV-19 bỏ dở (đã chạy lại từ đầu) dùng `~test81`, mọi lượt khác dùng `~test82`. Gói lấy từ kho có ký đặt trong phòng máy.
 - TC-CONV-04: phiên chạy thử, không cài. ISO tải từ máy chủ chính thức của Mint, `sha256sum.txt` có chữ ký đúng của Linux Mint ISO Signing Key, và tệp ISO khớp mã.
 - Ba ca còn lại: một máy ảo Linux Mint 22.3 Xfce có hai tài khoản `caram` (quản trị viên) và `ban2`, mỗi trường hợp bắt đầu lại từ cùng một bản lưu. Ổ đĩa phòng máy không đủ chỗ cho thêm một máy Cinnamon. Trên Cinnamon đã có lượt trước cho TC-CONV-19 (ba trường hợp đầu) và TC-CONV-21, trong [phase-3-task12a.md](phase-3-task12a.md).
 - So máy trước và sau bằng `qa_golden.py`.

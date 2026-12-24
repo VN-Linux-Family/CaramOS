@@ -674,6 +674,15 @@ class RoomTests(CheckCase):
         self.assertLess(room.copy_bytes(root, False, plan) - size, MIB)
         self.assertEqual((room.copy_bytes(root, True, plan) - size) // MIB, 3 + 5)
 
+    def test_the_next_copy_of_timeshift(self) -> None:
+        """It takes only what is new, and the files that were downloaded are that each time."""
+        root, plan = self.machine.root, Simulation(download_bytes=5 * MIB)
+        self.machine.write("/timeshift/snapshots/2026-12-01_10-00-01/info.json", "{}")
+        for uuid, more, size in (("cccc", {}, 5 * MIB), ("aaaa", {}, 0), ("cccc", {"btrfs_mode": "true"}, 0)):
+            with self.subTest(uuid=uuid, more=more):
+                self.timeshift(uuid, **more)
+                self.assertEqual(room.copy_bytes(root, True, plan), size)
+
     def test_nobody_knows_how_much_room_the_copy_takes(self) -> None:
         self.machine.program("du", "#!/bin/sh\nexit 1\n")
         with mock.patch.dict("os.environ", {"PATH": f"{self.tmp}/bin:{os.environ['PATH']}"}):

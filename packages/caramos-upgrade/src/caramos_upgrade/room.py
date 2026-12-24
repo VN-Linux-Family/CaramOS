@@ -58,26 +58,21 @@ def copy_bytes(root: Path, with_timeshift: bool, simulation: Simulation) -> int 
     """What the copy of the system before the upgrade takes on the disk of the system. None when nobody can tell."""
     if not with_timeshift:
         return system_bytes(root)
-    if _timeshift_has_room(root):
-        return 0
-    size = system_bytes(root, TIMESHIFT_LEAVES_OUT)
-    # The files that are still to come lie on the disk by then, and it copies them too.
-    return None if size is None else size + simulation.download_bytes
-
-
-def _timeshift_has_room(root: Path) -> bool:
-    """Whether Timeshift's copy needs no room on the disk of the system: it goes to another disk that is here, there is one
-    already and the next takes only what is new, or the copies are btrfs's own."""
     settings = json.loads((root / timeshift.SETTINGS).read_text(encoding="utf-8"))
     if str(settings.get("btrfs_mode")).lower() == "true":
-        return True
+        # A copy of btrfs's own takes no room when it is made.
+        return 0
     device = root / "dev/disk/by-uuid" / os.path.basename(settings["backup_device_uuid"].strip())
-    if not device.exists():
-        return False
-    if device.resolve().name not in _system_disks(root):
-        return True
+    if device.exists() and device.resolve().name not in _system_disks(root):
+        return 0
     snapshots = root / "timeshift/snapshots"
-    return snapshots.is_dir() and any(path.is_dir() for path in snapshots.iterdir())
+    if device.exists() and snapshots.is_dir() and any(path.is_dir() for path in snapshots.iterdir()):
+        # The next copy takes only what is new since the last one.
+        size: int | None = 0
+    else:
+        size = system_bytes(root, TIMESHIFT_LEAVES_OUT)
+    # The files that are still to come lie on the disk by then. They are new for Timeshift each time, and it copies them.
+    return None if size is None else size + simulation.download_bytes
 
 
 def _system_disks(root: Path) -> set[str]:

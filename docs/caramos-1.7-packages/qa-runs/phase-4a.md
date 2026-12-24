@@ -403,19 +403,11 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-RUN-15 | máy cài từ ISO, Cinnamon, đăng nhập bằng mật khẩu | 14 | đạt | [phase-2.md, bản dựng cuối](phase-2.md#bản-dựng-cuối-test14) |
 | TC-RUN-15 | máy cài từ ISO, Xfce (máy N), tài khoản Mai gõ mật khẩu | 14 | đạt | [phase-2.md, bản dựng cuối, Xfce](phase-2.md#bản-dựng-cuối-test14-xfce) |
 | TC-CONV-17 | Mint 22.3 Cinnamon có bốn tài khoản, chuyển bằng PPA thử | 13 | lỗi: tài khoản chưa có bộ gõ mất Lotus sau khi trả lại giao diện Mint, nếu máy có `ibus-bamboo`; mọi bước khác đạt | [chi tiết](runs/4a-10b6.md#tc-conv-17) |
-| TC-CONV-21 | Mint 22.3 Cinnamon (`qa-b3-l4`), PPA thử | 13 | chưa đạt: tệp khóa và nút "Bắt đầu" đúng; ổ gần đầy chỉ báo `/` thiếu chỗ, không nêu tên tài khoản (máy ảo không có `/home` riêng); chưa chạy tài khoản ecryptfs và `qa-golden diff` | [chi tiết](runs/4a-10b3.md#tc-conv-21-tài-khoản-được-kiểm-trước-khi-hỏi) |
-| TC-ISO-08 | máy cài từ ISO Cinnamon của N, không mạng | 13 | chưa đạt: `caramos-ota --check` thoát mã 5 vì không mạng, phần còn lại đúng; cần máy cài từ ISO có mạng | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-ISO-04 | — | 13 | chưa chạy: không có ISO dựng kiểu cũ cùng bản | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-PERF-01 | — | 13 | chưa chạy: cần ISO cũ và QA-X-2G | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-RUN-15 | CI trên `3a4588e81` | 13 | chưa đạt: CI xanh, phần máy ảo cần bản dựng thử có bước mới | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
 | TC-BOOT-04 | — | 13 | chưa chạy: lab không có Windows thật trên máy UEFI | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-CONV-04 | — | 13 | chưa chạy: lab không có các bản Mint này; bản ghi 3-t13q (`~test82`) có, cần anh quyết | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
 | TC-CONV-13 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
 | TC-CONV-17 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
 | TC-CONV-18 | Mint 22.3 Cinnamon | 13 | chưa đạt: golden "sau" chụp sau khi đăng nhập, không so sạch được; phải chạy lại | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-CONV-19 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
 | TC-ROL-06 | CI trên `3a4588e81` | 13 | chưa đạt: không có card USB Wi-Fi thật, CI xanh; P1, cần anh đồng ý bỏ qua | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
-| TC-REL-04, phần thử | bản ghi của việc 10 | 13 | chưa ghi: bản ghi `8f167a5e` còn để ngỏ ROL-08 và thứ tự lên máy chủ thật | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
 | LAB-01 | máy cài từ ISO, Cinnamon | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | LAB-01 | máy cài từ ISO, Xfce | 13 | đạt một phần: chưa xem Demo "All screens" với màn hình thứ hai | [chi tiết](runs/4a-10b2-iso.md#lab) |
 | TC-CONV-19, trường hợp 1 (gói lỗi) | CI, chạy thử với mount và namespace thật | bộ chuyển của `b7754ce0` | đạt | [CI](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51509173029/job/159186173791), `test_trial_whole.test_a_package_that_fails`; [chi tiết](runs/4a-10b6.md#tc-conv-19-trường-hợp-1) |

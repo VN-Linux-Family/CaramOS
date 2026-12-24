@@ -832,8 +832,18 @@ var Launcher = class Launcher {
     // The rows _gridSoon keeps for later, once the launcher has risen.
     _startRest() {
         if (!this._rest || this._restId) return;
+        this._restRun = this._rest;
         this._restId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, this._rest);
         this._rest = null;
+    }
+
+    // All of them now, so that what is added next lies under them.
+    _restNow() {
+        const rest = this._restId ? this._restRun : this._rest;
+        if (this._restId) GLib.source_remove(this._restId);
+        this._restId = 0;
+        this._rest = null;
+        if (rest) while (rest() === GLib.SOURCE_CONTINUE);
     }
 
     // The apps found the way CaramOS's classic Start Menu finds them (caramosSearch.js: words from their start,
@@ -850,31 +860,51 @@ var Launcher = class Launcher {
             found = found.filter(e => e.score >= caramosSearch.WEAK_APP);
         // The files of the home folder, once typing pauses (homesearch.js): drawn again when they come.
         if (!this._files) this._files = new homesearch.HomeSearch(() => {
-            if (this.isOpen && this.view === 'search') this._onSearch();
+            if (this.isOpen && this.view === 'search') this._drawFiles();
         });
         this._files.search(q);
-        const files = this._files.found;
-        if (!found.length && !more.length && !files.length) {
-            this.body.add(new St.Label({style_class: 'caramos-ln-empty', text: tr('Không tìm thấy ứng dụng nào.',
-                'No apps found.')}), {x_fill: false, x_align: St.Align.MIDDLE});
-            return;
-        }
-        if (!more.length && !files.length) {
-            this._gridSoon(found.map(e => e.app));
-        } else {  // a short list: all at once, so the titles stay under the apps
+        this._none = null;
+        if (more.length) {  // a short list: all at once, so the title stays under the apps
             if (found.length) this._grid(found.map(e => e.app));
-            if (more.length) {
-                this.body.add(new St.Label({style_class: 'caramos-ln-title', text: caramosSearch.appCenterTitle(more)}),
-                              {x_fill: true});
-                this._grid(more);
-            }
-            if (files.length) {
-                this.body.add(new St.Label({style_class: 'caramos-ln-title', text: tr('Tệp', 'Files')}), {x_fill: true});
-                this._grid(files);
-            }
+            this.body.add(new St.Label({style_class: 'caramos-ln-title', text: caramosSearch.appCenterTitle(more)}),
+                          {x_fill: true});
+            this._grid(more);
+            this._fitLabels();
+        } else if (found.length) {
+            this._gridSoon(found.map(e => e.app));
+        } else {
+            this._none = new St.Label({style_class: 'caramos-ln-empty', text: tr('Không tìm thấy ứng dụng nào.',
+                'No apps found.')});
+            this.body.add(this._none, {x_fill: false, x_align: St.Align.MIDDLE});
+        }
+        this._fileParts = [];
+        this._drawFiles();
+    }
+
+    // The files found so far under "Tệp", after the apps. They alone are drawn again as more come: the apps stay under
+    // the pointer, the choice and the scrolling where they were (Xfce: on_files_found, ln-window.c).
+    _drawFiles() {
+        const files = this._files.found, chosen = this.rows[this.selected];
+        const uri = chosen && chosen._app && chosen._app.caramosFile ? chosen._app.uri : null;
+        this.rows = this.rows.filter(row => !(row._app && row._app.caramosFile));
+        if (uri) this.selected = -1;
+        this._fileParts.forEach(part => part.destroy());
+        this._fileParts = [];
+        if (files.length) {
+            this._restNow();
+            const title = new St.Label({style_class: 'caramos-ln-title', text: tr('Tệp', 'Files')});
+            this.body.add(title, {x_fill: true});
+            this._fileParts = [title, this._grid(files)];
             this._fitLabels();
         }
-        this._select(0);
+        if (this._none) this._none.visible = !files.length;
+        const again = uri ? this.rows.findIndex(row => row._app && row._app.uri === uri) : -1;
+        if (again >= 0) {  // the file chosen with the keys, wherever it is now
+            this.selected = again;
+            this.rows[again].add_style_pseudo_class('selected');
+        } else if (this.selected < 0 && this.rows.length) {
+            this._select(0);
+        }
     }
 
     _grid(apps, parent = this.body) {
@@ -887,6 +917,7 @@ var Launcher = class Launcher {
             grid.add(row);
         }
         parent.add(grid, {x_fill: false, x_align: St.Align.START});
+        return grid;
     }
 
     _tile(app) {

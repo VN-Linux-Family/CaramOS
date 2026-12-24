@@ -29,7 +29,7 @@ dependencies = [
 
 [[package]]
 name = "caramos-business-agent"
-version = "0.4.4"
+version = "0.4.5"
 dependencies = [
  "base64",
  "chacha20poly1305",

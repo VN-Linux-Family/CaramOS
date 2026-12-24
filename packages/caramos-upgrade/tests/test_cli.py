@@ -27,9 +27,9 @@ class CliTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-upgrade-cli-")))
         self.machine = Caramos17(self.tmp)
-        self.enterContext(mock.patch.object(checks.base, "_file_system", lambda path: (1, 10**12)))
-        self.enterContext(mock.patch.object(checks.base, "metered", return_value=False))
-        self.enterContext(mock.patch.object(checks.base, "_battery", return_value=None))
+        self.enterContext(mock.patch.object(checks.convert_checks, "_file_system", lambda path: (1, 10**12)))
+        self.enterContext(mock.patch.object(checks.convert_checks, "metered", return_value=False))
+        self.enterContext(mock.patch.object(checks.convert_checks, "_battery", return_value=None))
 
     def snapshot(self) -> dict[str, tuple[int, int, str]]:
         """All of it but the lock, which every program of this kind has in /run, and the folder that held the cache."""
@@ -111,7 +111,7 @@ class CliTests(unittest.TestCase):
             self.assertEqual(self.check_changes_nothing()[0], cli.RUNNING)
 
     def test_the_folder_goes_after_a_fault_too(self) -> None:
-        with mock.patch.object(checks, "_packages", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+        with mock.patch.object(checks.packages, "look", side_effect=RuntimeError), self.assertRaises(RuntimeError):
             self.machine.check()
         self.assertFalse(self.machine.view().work.exists())
 

@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from caramos_convert import locks
-from caramos_convert import view as base
+from caramos_convert import view as convert_view
 from caramos_convert.journal import sync_folder
 from caramos_convert.texts import FULL
 from caramos_convert.view import without_credentials
@@ -117,15 +117,15 @@ def switch_sources(root: Path, off: Collection[str]) -> None:
     """The person's sources go to the new release as well, and those that have nothing for it are switched off. Ours are
     those of CaramOS 2 afterwards, also when somebody had changed the file."""
     folder = root / "etc/apt/sources.list.d"
-    for path in (root / "etc/apt/sources.list", *base._source_files(folder)):
+    for path in (root / "etc/apt/sources.list", *convert_view._source_files(folder)):
         if path.is_file() and path.name not in OUR_FILES:
-            _write(path, sources.switched(base._read(path), path.suffix == ".sources", off))
+            _write(path, sources.switched(convert_view._read(path), path.suffix == ".sources", off))
     for name in OUR_FILES:
-        path, wanted = folder / name, base._read(root / SHARE / name)
+        path, wanted = folder / name, convert_view._read(root / SHARE / name)
         modern = path.suffix == ".sources"
-        there = base._entries(base._read(path), modern) if path.is_file() else []
-        if not {entry.uri for entry in base._entries(wanted, modern)} <= {entry.uri for entry in there} \
-                or sources.of_the_old_release(base._read(path), modern):
+        there = convert_view._entries(convert_view._read(path), modern) if path.is_file() else []
+        if not {entry.uri for entry in convert_view._entries(wanted, modern)} <= {entry.uri for entry in there} \
+                or sources.of_the_old_release(convert_view._read(path), modern):
             _write(path, wanted)
 
 

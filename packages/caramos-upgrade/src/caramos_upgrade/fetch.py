@@ -24,7 +24,7 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from caramos_convert import checks as base
+from caramos_convert import checks as convert_checks
 from caramos_convert.checks import MIB
 from caramos_convert.texts import FULL
 from caramos_convert.view import ViewError
@@ -71,7 +71,7 @@ def run(view: UpgradeView, names: Sequence[str], files: dict[str, File], *, mete
         say(whole - total + done, whole)
 
     while missing:
-        if not metered and base.metered(view.root):
+        if not metered and convert_checks.metered(view.root):
             return End("fetch-metered")
         rest = sum(files[name].size for name in missing)
         before = _bytes(view)

@@ -1,11 +1,11 @@
 """Every word that caramos-upgrade shows, in Vietnamese and in English. Each language is written on its own, the
-Vietnamese first. The codes are those of support.py and checks.py; sizes and lists are written as caramos-convert does."""
+Vietnamese first. The codes are those of support.py and of the look (checks.py); sizes and lists are written as caramos-convert does."""
 
 from __future__ import annotations
 
 import re
 
-from caramos_convert import texts as shared
+from caramos_convert import texts as convert_texts
 from caramos_convert.texts import joined, plain_size, size
 
 WORDS = {
@@ -396,7 +396,7 @@ def problem(lang: str, code: str, detail: str) -> tuple[str, str, str]:
         return VARIANTS[lang][f"efi-{detail}"].format(again=word(lang, "again")), "", ""
     if code == "home":
         # The lines for each account are those of caramos-convert, which says above them what it is about.
-        lines, command = shared._home(lang, detail, word(lang, "again"))
+        lines, command = convert_texts._home(lang, detail, word(lang, "again"))
         return "\n".join([sentence, *lines.split("\n")[1:]]), command, ""
     values = {"detail": detail, "again": word(lang, "again")}
     if code == "foreign-pkg":

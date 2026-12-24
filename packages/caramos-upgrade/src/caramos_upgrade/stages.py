@@ -19,7 +19,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from caramos_convert import rehearse as shared
+from caramos_convert import rehearse as convert_rehearse
 from caramos_convert.journal import sync_folder
 from caramos_convert.timeshift import READY
 from caramos_convert.view import ViewError
@@ -179,7 +179,7 @@ def _state(view: UpgradeView) -> str:
     for path in sorted(path for name in APT for path in view.root.glob(name)):
         with contextlib.suppress(OSError):
             settings[str(path.relative_to(view.root))] = hashlib.sha256(path.read_bytes()).hexdigest()
-    return json.dumps([shared.state(view.root), settings], sort_keys=True)
+    return json.dumps([convert_rehearse.state(view.root), settings], sort_keys=True)
 
 
 # -- the files ---------------------------------------------------------------------------------------------------------

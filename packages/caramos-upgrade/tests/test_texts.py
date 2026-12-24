@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from string import Formatter
 
-from caramos_upgrade import checks, texts
+from caramos_upgrade import computer, finding, texts
 
 SOURCE = Path(texts.__file__).parent
 DETAILS = {"disk": "/ 2000000000 1000000000", "boot": "400000000 100000000", "foreign-pkg": "https://a.example.org x y",
@@ -31,10 +31,10 @@ class TextTests(unittest.TestCase):
                     self.assertEqual(*fields)
 
     def test_every_code_has_its_sentence(self) -> None:
-        code = (SOURCE / "checks.py").read_text(encoding="utf-8")
+        code = "".join((SOURCE / name).read_text(encoding="utf-8") for name in ("checks.py", "packages.py"))
         used = set(re.findall(r'found\.add\(\s*"([a-z0-9-]+)"', code)) | {"disk", "boot"}
         self.assertEqual(used, set(texts.PROBLEMS["vi"]))
-        self.assertLessEqual(set(checks.NOTES), used)
+        self.assertLessEqual(set(finding.NOTES), used)
         code = (SOURCE / "support.py").read_text(encoding="utf-8")
         for name in texts.REFUSALS["vi"]:
             self.assertIn(f'"{name}"', code)
@@ -65,7 +65,7 @@ class TextTests(unittest.TestCase):
         self.assertIn("minh", minh)
         self.assertIn("caramos-upgrade --check", lan)
         self.assertEqual(command, "sudo chattr -i -a /home/minh/.config/dconf/user")
-        for code in checks.HOMES:
+        for code in computer.HOMES:
             for lang in ("vi", "en"):
                 self.assertNotRegex(texts.problem(lang, "home", f"lan:{code}:/home/lan/x")[0], "Mint|convert|chuyển sang")
 

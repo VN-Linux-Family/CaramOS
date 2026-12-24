@@ -63,8 +63,9 @@ tên đó.
 
 ## Những phép kiểm
 
-`checks.py` tìm hết trong một lượt, chỉ nói ra chứ không tự sửa. Mỗi mã có một câu tiếng Việt và một câu tiếng Anh trong
-`texts.py`.
+`checks.py` tìm hết trong một lượt, chỉ nói ra chứ không tự sửa. Từng phép kiểm nằm trong `packages.py` (gói và kho),
+`computer.py` (máy, driver, thư mục riêng) và `room.py` (chỗ trống). Mỗi mã có một câu tiếng Việt và một câu tiếng Anh
+trong `texts.py`.
 
 | Mã | Khi nào | |
 | --- | --- | --- |

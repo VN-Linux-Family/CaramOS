@@ -68,7 +68,7 @@ class LookTests(unittest.TestCase):
         spec = {"folder": str(self.tmp), "names": task.names, "off": task.off, "before": task.before.words()}
         said = iter(self.accounts)
         with mock.patch.object(rehearse, "_account", lambda *_: next(said)):
-            found = rehearse.look(copy, spec, rehearse.shared.people(self.machine.root), lambda **message: self.told.append(message))
+            found = rehearse.look(copy, spec, rehearse.convert_rehearse.people(self.machine.root), lambda **message: self.told.append(message))
         self.assertEqual(self.machine.snapshot(), before, "the computer itself")
         for line in found:
             self.assertIn(line.split()[0], (*rehearse.STOPS, *rehearse.NOTES, "measure"))
@@ -193,12 +193,12 @@ class ProcessTests(unittest.TestCase):
 
     def test_the_reader_of_an_account_dies(self) -> None:
         said = rehearse._account(self.copy("echo no >&2; exit 3"), self.person, "cinnamon")
-        self.assertEqual(rehearse._compared(self.person, said, said), ["account lan no"])
+        self.assertEqual([*map(str, rehearse._compared(self.person, said, said))], ["account lan no"])
 
     def test_the_reader_of_an_account_hangs(self) -> None:
         with mock.patch.object(rehearse, "LOGIN_SECONDS", 0.2):
             said = rehearse._account(self.copy("exec sleep 5"), self.person, "cinnamon")
-        self.assertEqual(rehearse._compared(self.person, said, said), ["account lan it took longer than 0.2 seconds"])
+        self.assertEqual([*map(str, rehearse._compared(self.person, said, said))], ["account lan it took longer than 0.2 seconds"])
 
     def test_a_home_is_not_as_it_was(self) -> None:
         locked = mock.Mock(user="lan", code=rehearse.HOMES[0])
@@ -276,11 +276,11 @@ class RunTests(unittest.TestCase):
         self.assertFalse(self.folder.exists())
 
     def test_nearly_full(self) -> None:
-        with mock.patch.object(rehearse.shared, "_free", return_value=1):
+        with mock.patch.object(rehearse.convert_rehearse, "_free", return_value=1):
             self.assertEqual(self.run_it([]).lines, ["room"])
 
     def test_silence(self) -> None:
-        with mock.patch.object(rehearse, "command", lambda: ["sleep", "60"]), mock.patch.object(rehearse.shared, "SILENT_SECONDS", 0):
+        with mock.patch.object(rehearse, "command", lambda: ["sleep", "60"]), mock.patch.object(rehearse.convert_rehearse, "SILENT_SECONDS", 0):
             [line] = self.run_it([]).lines
         self.assertRegex(line, "^apt nothing has happened")
 
@@ -316,7 +316,7 @@ class SuperviseTests(unittest.TestCase):
         killing.quiet(self.addCleanup)
         for error, line in ((trial.TrialError("no overlay"), "copy no overlay"), (OSError(errno.ENOSPC, "full"), "room"),
                             (RuntimeError("x"), "copy RuntimeError: x")):
-            with (self.subTest(line=line), mock.patch.object(rehearse.shared, "people", return_value=[]),
+            with (self.subTest(line=line), mock.patch.object(rehearse.convert_rehearse, "people", return_value=[]),
                   mock.patch.object(trial, "build", side_effect=error), self.assertLogs("caramos_upgrade") as _):
                 rehearse.log.info("begin")
                 self.assertEqual(rehearse.supervise({"folder": "/x"}, lambda **_: None), [line])
@@ -331,7 +331,7 @@ class StageTests(unittest.TestCase):
         self.machine = Caramos17(self.tmp / "one")
         self.view = self.machine.view()
         for name, value in (("_file_system", (1, 10**12)), ("metered", False), ("_battery", None)):
-            self.enterContext(mock.patch.object(stages.checks.base, name, return_value=value))
+            self.enterContext(mock.patch.object(stages.checks.convert_checks, name, return_value=value))
         self.results = [rehearse.Result(["kept /etc/a"], {"upgrade": 60})]
         self.tasks: list[rehearse.Task] = []
         self.meanwhile: Callable[[], object] = lambda: None
@@ -409,7 +409,7 @@ class StageTests(unittest.TestCase):
         self.assertEqual((report.stage, report.looked_well, stages.has_download(self.view)), ("look", False, False))
 
     def test_metered(self) -> None:
-        with mock.patch.object(stages.checks.base, "metered", return_value=True):
+        with mock.patch.object(stages.checks.convert_checks, "metered", return_value=True):
             report = self.go()
             self.assertEqual((report.end[0], stages.has_download(self.view)), ("fetch-metered", False))
             report = self.go(metered=True)

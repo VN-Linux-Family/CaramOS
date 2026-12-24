@@ -258,7 +258,7 @@ class FinishTests(unittest.TestCase):
         self.assertEqual(self.look(), [])
 
     def test_dpkg(self) -> None:
-        with mock.patch.object(finish.judge, "_audit", return_value=["old", "new"]):
+        with mock.patch.object(finish.convert_rehearse, "_audit", return_value=["old", "new"]):
             self.task.before.audit = ["old"]
             self.addCleanup(setattr, self.task.before, "audit", [])
             self.assertEqual(self.look(), ["dpkg new"])

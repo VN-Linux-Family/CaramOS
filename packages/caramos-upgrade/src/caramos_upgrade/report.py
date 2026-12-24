@@ -8,11 +8,13 @@ import time
 from caramos_convert.texts import joined, printable, size
 
 from . import texts
+from .finding import LOST_BY, Finding
 from .rehearse import LOST
 from .stages import FETCH, LOOK, REHEARSE, Report
 
-# The names in these lines are for the sentence. The rest of every other one is a program's own words.
-NAMED = ("package", "removed", "missing", "unwanted", "identity", "source", "module", "system", "rewritten", "kept")
+# The names in these are for the sentence. The words of every other one are a program's own.
+NAMED = ("package", "removed", "missing", "unwanted", "identity", "source", "module", "system", "rewritten", "kept",
+         "place")
 
 
 def lines(lang: str, report: Report) -> list[str]:
@@ -59,29 +61,27 @@ def _words(lang: str, words: list[str]) -> list[str]:
 
 
 def _trial(lang: str, report: Report) -> list[str]:
-    kinds: dict[str, list[str]] = {}
+    kinds: dict[str, list[Finding]] = {}
     losses: dict[str, dict[str, list[str]]] = {}
     unseen = []
-    for line in report.lines:
-        code, _, rest = line.partition(" ")
-        if code in ("closed", "away"):
-            unseen.append((code, rest))
-        elif code.removeprefix("lost-") in LOST and code.startswith("lost-"):
-            name, _, what = rest.partition(" ")
-            losses.setdefault(name, {}).setdefault(code.removeprefix("lost-"), []).append(what)
+    for one in map(Finding.read, report.lines):
+        if one.code in ("closed", "away"):
+            unseen.append(one)
+        elif one.code.startswith(LOST_BY):
+            losses.setdefault(one.account, {}).setdefault(one.code.removeprefix(LOST_BY), []).append(one.words)
         else:
-            kinds.setdefault(code, []).append(rest)
+            kinds.setdefault(one.code, []).append(one)
     found = []
     numbers = report.numbers
     if "written" in numbers and "upgrade" in numbers:
         minutes = max(1, round(sum(numbers.get(part, 0) for part in ("before", "upgrade", "finish", "accounts")) / 60))
         found += [texts.word(lang, "tried", minutes=minutes, written=size(lang, numbers["written"])), ""]
-    failed = [line.partition(" ")[0] for line in report.failed]
+    failed = [Finding.read(line).code for line in report.failed]
     for heading, wanted in (("found", True), ("notes", False)):
         codes = [code for code in kinds if (code in failed) == wanted]
         if codes:
             found += [texts.word(lang, heading), *(line for code in codes for line in _kind(lang, code, kinds[code])), ""]
-    people = [texts.word(lang, code, name=printable(name)) for code, name in unseen]
+    people = [texts.word(lang, one.code, name=printable(one.account)) for one in unseen]
     for name, lost in losses.items():
         things = [texts.LOSSES[lang][kind].format(names=joined(lang, lost[kind]), count=len(lost[kind])) for kind in LOST if kind in lost]
         people.append(texts.word(lang, "losing", name=printable(name), things="; ".join(things)))
@@ -92,11 +92,9 @@ def _trial(lang: str, report: Report) -> list[str]:
     return [*found, texts.word(lang, "ready"), texts.word(lang, "kept"), texts.word(lang, "later")]
 
 
-def _kind(lang: str, code: str, given: list[str]) -> list[str]:
-    sentence = texts.FOUND[lang][code].format(names=", ".join(given))
+def _kind(lang: str, code: str, given: list[Finding]) -> list[str]:
+    words = [one.words for one in given if one.words]
+    sentence = texts.FOUND[lang][code].format(names=", ".join(words))
     if code == "account":
-        # <name> <words>
-        return [f"- {sentence}", *(f"    {line.replace(' ', ': ', 1)}" for line in given)]
-    if code == "place":
-        sentence = texts.FOUND[lang][code].format(names=", ".join(line.partition(" ")[2] for line in given))
-    return [f"- {sentence}", *(_words(lang, [line for line in given if line]) if code not in (*NAMED, "place") else [])]
+        return [f"- {sentence}", *(f"    {one.account}: {one.words}" for one in given)]
+    return [f"- {sentence}", *(_words(lang, words) if code not in NAMED else [])]

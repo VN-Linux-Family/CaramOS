@@ -12,7 +12,7 @@ from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from caramos_convert import view as base
+from caramos_convert import view as convert_view
 from caramos_convert.view import Simulation, UpdateResult, View, ViewError, whose, without_credentials
 
 from . import mint, sources, support
@@ -113,19 +113,19 @@ class UpgradeView(View):
         for old in self.sources.iterdir():
             old.unlink()
         main = self.root / "etc/apt/sources.list"
-        for path in [main, *base._source_files(self.root / "etc/apt/sources.list.d")]:
+        for path in [main, *convert_view._source_files(self.root / "etc/apt/sources.list.d")]:
             if path.is_file():
                 modern = path.suffix == ".sources"
-                text = base._without_ours(base._read(path), modern, self._left_out)
+                text = convert_view._without_ours(convert_view._read(path), modern, self._left_out)
                 self._add("00-sources.list" if path == main else path.name, sources.mapped(text, modern))
         for name in OUR_FILES:
-            text = base._read(self.root / SHARE / name)
+            text = convert_view._read(self.root / SHARE / name)
             for key in KEYS:
                 text = text.replace(key, str(self.root / key.lstrip("/")))
             self._add(name, text)
-        for path in base._source_files(self.root / EXTRA):
-            if path.suffix == ".sources" and base._only_root_writes(path) and base._only_root_writes(path.parent):
-                self._add(path.name, base._read(path))
+        for path in convert_view._source_files(self.root / EXTRA):
+            if path.suffix == ".sources" and convert_view._only_root_writes(path) and convert_view._only_root_writes(path.parent):
+                self._add(path.name, convert_view._read(path))
 
     # apt reads the packages of a source on a disk of this computer (`file:`) where they are, and gives up over them when it may
     # not download. With `copy:` they come into the cache like all others. Outside of apt they keep their own address.
@@ -148,7 +148,7 @@ class UpgradeView(View):
         result = super().update()
         words = [line for line in self.answer.stderr.splitlines() if line.startswith("E: ")]
         unexplained = self.answer.returncode != 0 and not result.failed
-        self.trouble = base._words(self.answer) if unexplained or any(map(UNREADABLE.match, words)) else ""
+        self.trouble = convert_view._words(self.answer) if unexplained or any(map(UNREADABLE.match, words)) else ""
         return result
 
     def _left_out(self, uri: str) -> bool:
@@ -199,11 +199,11 @@ class UpgradeView(View):
 
     def plan(self, names: Sequence[str]) -> Simulation:
         """What the whole upgrade would do. The sizes are what is still to come and what the disk loses."""
-        result = self._apt("-s", *UPGRADE, *base.NO_LOCK, *names)
+        result = self._apt("-s", *UPGRADE, *convert_view.NO_LOCK, *names)
         errors = [line for line in result.stderr.splitlines() if line.startswith("E: ")]
         if result.returncode != 0 and not (errors and all(map(HARMLESS.fullmatch, errors))):
-            return Simulation(error=base._words(result))
-        return self.with_sizes(base._changes(result.stdout), list(names), UPGRADE)
+            return Simulation(error=convert_view._words(result))
+        return self.with_sizes(convert_view._changes(result.stdout), list(names), UPGRADE)
 
     # -- the files
     @property
@@ -218,7 +218,7 @@ class UpgradeView(View):
         result = self._apt(*UPGRADE, "--print-uris", "-o", f"Dir::Cache::Archives={empty}", "-o",
                            "Acquire::ForceHash=SHA256", *names)
         if result.returncode != 0:
-            raise ViewError(base._words(result))
+            raise ViewError(convert_view._words(result))
         return {match[1]: File(int(match[2]), (match[3] or "").lower(), match[4] or "")
                 for match in WANTED.finditer(result.stdout)}
 
@@ -261,12 +261,12 @@ class UpgradeView(View):
 
     def repair_takes(self) -> tuple[str, ...]:
         """The packages that this repair would take away."""
-        return base._changes(self._run([*self.repair_command(), "-s", *base.NO_LOCK]).stdout).removals
+        return convert_view._changes(self._run([*self.repair_command(), "-s", *convert_view.NO_LOCK]).stdout).removals
 
     def own_faults(self) -> list[str]:
         """What the computer's own apt, with its own sources and settings, cannot live with. Every later `apt update` would
         end with it."""
-        done = self._run(["apt-get", *NO_CACHE, *base.NO_LOCK, "-s", "check"])
+        done = self._run(["apt-get", *NO_CACHE, *convert_view.NO_LOCK, "-s", "check"])
         return [without_credentials(line) for line in done.stderr.splitlines() if line.startswith("E: ")]
 
     def forget(self) -> None:

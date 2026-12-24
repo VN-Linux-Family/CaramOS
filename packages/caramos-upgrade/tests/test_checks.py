@@ -18,7 +18,7 @@ from caramos17 import FOREIGN, MINT, NEW_BASE, NEW_LOTUS, PPA, UBUNTU, Caramos17
 
 from caramos_convert.checks import MIB
 from caramos_convert.view import Simulation, ViewError
-from caramos_upgrade import checks
+from caramos_upgrade import checks, computer, finding, packages, room
 
 GIB = 1024 * MIB
 
@@ -29,12 +29,12 @@ class CheckCase(unittest.TestCase):
         self.machine = Caramos17(self.tmp)
         self.disks(10**12)
         # The battery and the network of the computer that tests are no matter here.
-        self.enterContext(mock.patch.object(checks.base, "metered", return_value=False))
-        self.enterContext(mock.patch.object(checks.base, "_battery", return_value=None))
+        self.enterContext(mock.patch.object(checks.convert_checks, "metered", return_value=False))
+        self.enterContext(mock.patch.object(checks.convert_checks, "_battery", return_value=None))
 
     def disks(self, room: int, boot: int | None = None) -> None:
         """The free bytes of the one disk, and of a /boot of its own."""
-        self.enterContext(mock.patch.object(checks.base, "_file_system", lambda path: (
+        self.enterContext(mock.patch.object(checks.convert_checks, "_file_system", lambda path: (
             (2, boot) if boot is not None and path.name == "boot" else (1, room))))
 
     def examine(self) -> checks.Found:
@@ -44,7 +44,7 @@ class CheckCase(unittest.TestCase):
     def found(self) -> list[tuple[str, str]]:
         result = self.examine()
         for problem in result.problems:
-            self.assertEqual(problem.stops, problem.code not in checks.NOTES, problem)
+            self.assertEqual(problem.stops, problem.code not in finding.NOTES, problem)
         self.assertEqual(result.stops, any(problem.stops for problem in result.problems))
         return [(problem.code, problem.detail) for problem in result.problems]
 
@@ -66,11 +66,11 @@ class PlainTests(CheckCase):
 
 class ComputerTests(CheckCase):
     def test_live(self) -> None:
-        with mock.patch.object(checks.base, "_live", return_value=True):
+        with mock.patch.object(checks.convert_checks, "_live", return_value=True):
             self.assertEqual(self.found(), [("live", "")])
 
     def test_file_system(self) -> None:
-        with mock.patch.object(checks.base, "_not_copied", return_value=["/var zfs"]):
+        with mock.patch.object(checks.convert_checks, "_not_copied", return_value=["/var zfs"]):
             self.assertEqual(self.found(), [("file-system", "/var zfs")])
 
     def test_cgroup1(self) -> None:
@@ -89,24 +89,24 @@ class ComputerTests(CheckCase):
 
     def test_cgroup1_seen_only_by_its_effect(self) -> None:
         with mock.patch.object(checks.homes, "_mounts", return_value={"/sys/fs/cgroup": "tmpfs"}):
-            self.assertEqual(checks._cgroup1(self.machine.root), "")
+            self.assertEqual(computer.cgroup1(self.machine.root), "")
         with mock.patch.object(checks.homes, "_mounts", return_value={"/sys/fs/cgroup": "cgroup2"}):
-            self.assertIsNone(checks._cgroup1(self.machine.root))
+            self.assertIsNone(computer.cgroup1(self.machine.root))
 
     def test_veyon_lab(self) -> None:
         for role in ("teacher", "student"):
-            path = self.machine.write(f"/{checks.LAB}", f'{{"backend": "veyon", "role": "{role}"}}')
-            self.assertEqual(checks._lab(self.machine.root), role)
+            path = self.machine.write(f"/{computer.LAB}", f'{{"backend": "veyon", "role": "{role}"}}')
+            self.assertEqual(computer.lab(self.machine.root), role)
         self.assertEqual(self.found(), [("veyon-lab", "student")])
         for text in ('{"backend": "epoptes", "role": "teacher"}', "[]", "{"):
             path.write_text(text, encoding="utf-8")
-            self.assertIsNone(checks._lab(self.machine.root), text)
+            self.assertIsNone(computer.lab(self.machine.root), text)
 
     def test_veyon_by_hand(self) -> None:
         self.machine.write("/etc/veyon/keys/public/room/key", "k")
-        self.assertEqual(checks._lab(self.machine.root), "student")
+        self.assertEqual(computer.lab(self.machine.root), "student")
         self.machine.write("/etc/veyon/keys/private/room/key", "k")
-        self.assertEqual(checks._lab(self.machine.root), "teacher")
+        self.assertEqual(computer.lab(self.machine.root), "teacher")
 
     def test_homes(self) -> None:
         """An account that its owner could not use after the upgrade either. What only the conversion asks for is no matter."""
@@ -131,7 +131,7 @@ class ComputerTests(CheckCase):
 
     def test_encrypted_home(self) -> None:
         people = {1000: ("lan", "/home/lan", 1000), 1001: ("minh", "/home/minh", 1001)}
-        with mock.patch.object(checks.accounts, "people_at_home", return_value=people), \
+        with mock.patch.object(computer.accounts, "people_at_home", return_value=people), \
                 mock.patch.object(checks.homes, "look", return_value=[]), \
                 mock.patch.object(checks.homes, "closed", lambda root, user, home: user == "minh"):
             self.assertEqual(self.found(), [("encrypted-home", "minh")])
@@ -143,19 +143,19 @@ class ComputerTests(CheckCase):
                             ("nvidia-driver-535", False), ("libnvidia-gl-470", False), ("nvidia-settings", False)):
             with self.subTest(name=name):
                 states = {name: ("install", "installed")}
-                self.assertEqual(checks._nvidia(self.machine.root, states) is not None, there)
-                self.assertIsNone(checks._nvidia(self.machine.root, {name: ("deinstall", "config-files")}))
+                self.assertEqual(computer.nvidia(self.machine.root, states) is not None, there)
+                self.assertIsNone(computer.nvidia(self.machine.root, {name: ("deinstall", "config-files")}))
         self.machine.write("/proc/driver/nvidia/version",
                            "NVRM version: NVIDIA UNIX x86_64 Kernel Module  470.256.02  Thu May  2 14:37:44 UTC 2024\n")
         self.assertEqual(self.found(), [("nvidia470", "470")])
         card.write_text("0x8086\n", encoding="utf-8")
         old = {"nvidia-dkms-470": ("install", "installed")}
-        self.assertEqual(checks._nvidia(self.machine.root, old), 470)
+        self.assertEqual(computer.nvidia(self.machine.root, old), 470)
         # A package that was left over: another driver is at work, or the card is gone.
         self.machine.write("/proc/driver/nvidia/version", "NVRM version: NVIDIA UNIX x86_64 Kernel Module  580.95.05  Tue\n")
-        self.assertIsNone(checks._nvidia(self.machine.root, old))
+        self.assertIsNone(computer.nvidia(self.machine.root, old))
         self.machine.write("/proc/driver/nvidia/version", "")
-        self.assertIsNone(checks._nvidia(self.machine.root, old))
+        self.assertIsNone(computer.nvidia(self.machine.root, old))
 
     def test_homes_that_nobody_can_look_at(self) -> None:
         """One on a drive that is away, and one of an account that the server of a school knows."""
@@ -168,16 +168,16 @@ class ComputerTests(CheckCase):
         with mock.patch.object(checks.homes, "look", return_value=[]):
             self.assertEqual(self.found(), [("unseen-home", "away minh@school.edu")])
         # /home/SCHOOL/binh, in a folder of root's.
-        with mock.patch.object(checks, "_owner", lambda path: {"minh@school.edu": 0, "binh": 4000}.get(path.name, me + 1)):
+        with mock.patch.object(computer, "_owner", lambda path: {"minh@school.edu": 0, "binh": 4000}.get(path.name, me + 1)):
             (self.machine.root / "home/minh@school.edu/binh").mkdir()
-            self.assertEqual(checks._unseen_homes(self.machine.root), ["away", "binh"])
+            self.assertEqual(computer.unseen_homes(self.machine.root), ["away", "binh"])
 
     def test_the_partition_that_uefi_starts_from(self) -> None:
         """The rehearsal has no disk, so nobody else would notice before the upgrade stops halfway."""
         root = self.machine.root
         line = "31 20 8:1 / /boot/efi {} shared:2 - {} /dev/sda1 {}\n"
         self.assertEqual(self.found(), [], "a computer with BIOS")
-        (root / checks.UEFI).mkdir(parents=True)
+        (root / computer.UEFI).mkdir(parents=True)
         self.assertEqual(self.found(), [("efi", "missing")])
         good = line.format("rw,relatime", "vfat", "rw,fmask=0077,errors=remount-ro")
         for text, expected in ((good, []), (line.format("rw", "autofs", "rw") + good, []),
@@ -185,20 +185,20 @@ class ComputerTests(CheckCase):
                                (line.format("ro,relatime", "vfat", "rw"), [("efi", "read-only")]),
                                (line.format("rw,relatime", "vfat", "ro,errors=remount-ro"), [("efi", "read-only")])):
             self.machine.write("/proc/self/mountinfo", text)
-            with self.subTest(text=text), mock.patch.object(checks.base, "_not_copied", return_value=[]):
+            with self.subTest(text=text), mock.patch.object(checks.convert_checks, "_not_copied", return_value=[]):
                 self.assertEqual(self.found(), expected)
         for free, expected in ((20 * MIB - 1, f"{20 * MIB} {20 * MIB - 1}"), (20 * MIB, None)):
             self.machine.write("/proc/self/mountinfo", good)
-            with mock.patch.object(checks.base, "_file_system", lambda path, free=free: (3, free if path.name == "efi" else 10**12)):
-                self.assertEqual(checks._efi(root), expected)
+            with mock.patch.object(checks.convert_checks, "_file_system", lambda path, free=free: (3, free if path.name == "efi" else 10**12)):
+                self.assertEqual(computer.efi(root), expected)
 
     def test_nobody_knows_what_the_network_costs(self) -> None:
-        with mock.patch.object(checks.base, "metered", return_value=None):
+        with mock.patch.object(checks.convert_checks, "metered", return_value=None):
             self.assertEqual(self.found(), [("metered-unknown", "")])
 
     def test_battery_and_metered(self) -> None:
-        with mock.patch.object(checks.base, "_battery", return_value=checks.LOW_BATTERY - 1), \
-                mock.patch.object(checks.base, "metered", return_value=True):
+        with mock.patch.object(checks.convert_checks, "_battery", return_value=checks.LOW_BATTERY - 1), \
+                mock.patch.object(checks.convert_checks, "metered", return_value=True):
             self.assertEqual(self.found(), [("battery", str(checks.LOW_BATTERY - 1)), ("metered", "")])
 
 
@@ -512,7 +512,7 @@ class PackageTests(CheckCase):
 
     def test_what_mint_takes_away(self) -> None:
         """Its own lists are no surprise, whoever has asked for the package."""
-        name = checks.mint.removals("cinnamon")[0]
+        name = packages.mint.removals("cinnamon")[0]
         self.machine.installed(name)
         result = self.examine()
         self.assertEqual((result.problems, result.simulation.removals), ([], (name,)))
@@ -538,7 +538,7 @@ class PackageTests(CheckCase):
 
     def test_a_package_of_ours_that_is_not_there_yet(self) -> None:
         self.machine.installed("caramos-ky-so")
-        for name in checks.FOR_THE_WAY:
+        for name in packages.FOR_THE_WAY:
             self.machine.installed(name)
         self.assertEqual(self.found(), [("behind", "caramos-ky-so")])
 
@@ -626,7 +626,7 @@ class RoomTests(CheckCase):
     def test_room_for_the_copy(self) -> None:
         """Without Timeshift the copy of the system has to fit; with it Timeshift sees to its own."""
         self.disks(40 * GIB)
-        with mock.patch.object(checks, "_system_bytes", return_value=50 * GIB):
+        with mock.patch.object(room, "system_bytes", return_value=50 * GIB):
             [(code, detail)] = self.found()
             self.assertEqual((code, detail.split()[0], detail.split()[2]), ("disk", "/", str(40 * GIB)))
             self.assertGreater(int(detail.split()[1]), 50 * GIB)
@@ -651,7 +651,7 @@ class RoomTests(CheckCase):
 
     def test_timeshift_on_the_disk_of_the_system(self) -> None:
         self.disks(40 * GIB)
-        with mock.patch.object(checks, "_system_bytes", return_value=50 * GIB):
+        with mock.patch.object(room, "system_bytes", return_value=50 * GIB):
             for uuid, more, codes in (("cccc", {}, ["disk"]), ("bbbb", {}, ["disk"]), ("not-here", {}, ["disk"]), ("aaaa", {}, []),
                                       ("cccc", {"btrfs_mode": "true"}, []), ("cccc", {"btrfs_mode": "false"}, ["disk"])):
                 with self.subTest(uuid=uuid, more=more):
@@ -666,13 +666,13 @@ class RoomTests(CheckCase):
         """It takes more than ours: Flatpak and snap programs, and all that the upgrade has downloaded."""
         root = self.machine.root
         self.timeshift("cccc")
-        size = checks._system_bytes(root)
+        size = room.system_bytes(root)
         for name in ("var/lib/flatpak/a", "var/lib/snapd/b", "var/cache/caramos-upgrade/archives/c.deb", "var/lib/docker/d", "home/e"):
             self.machine.write(f"/{name}", "")
             (root / name).write_bytes(b"x" * MIB)
         plan = Simulation(download_bytes=5 * MIB)
-        self.assertLess(checks._copy_bytes(root, False, plan) - size, MIB)
-        self.assertEqual((checks._copy_bytes(root, True, plan) - size) // MIB, 3 + 5)
+        self.assertLess(room.copy_bytes(root, False, plan) - size, MIB)
+        self.assertEqual((room.copy_bytes(root, True, plan) - size) // MIB, 3 + 5)
 
     def test_nobody_knows_how_much_room_the_copy_takes(self) -> None:
         self.machine.program("du", "#!/bin/sh\nexit 1\n")
@@ -684,20 +684,20 @@ class RoomTests(CheckCase):
         boot = (30 + 2 * 175 * 12 // 10) * MIB
         every = {"root": 1, "usr": 2, "var": 3, "boot": 4}
         for rehearsal, copy, var in ((5 * GIB, 0, 8 * GIB), (GIB, 7 * GIB, 10 * GIB)):
-            for free, expected in ((0, [("/", checks.SPARE, 0), ("/usr", 2 * GIB, 0), ("/var", var, 0), ("/boot", boot, 0)]),
+            for free, expected in ((0, [("/", room.SPARE, 0), ("/usr", 2 * GIB, 0), ("/var", var, 0), ("/boot", boot, 0)]),
                                    (10**12, [])):
                 with self.subTest(copy=copy, free=free), mock.patch.object(
-                        checks.base, "_file_system", lambda path, free=free: (every[path.name], free)):
-                    self.assertEqual(checks._too_full(self.machine.root, plan, rehearsal, copy), expected)
+                        checks.convert_checks, "_file_system", lambda path, free=free: (every[path.name], free)):
+                    self.assertEqual(room.too_full(self.machine.root, plan, rehearsal, copy), expected)
         # On one disk: the greater of the two, and not their sum.
         self.disks(0)
-        self.assertEqual(checks._too_full(self.machine.root, plan, 20 * GIB, 0), [("/", checks.SPARE + 23 * GIB, 0)])
-        self.assertEqual(checks._too_full(self.machine.root, plan, GIB, 7 * GIB), [("/", checks.SPARE + 12 * GIB + boot, 0)])
+        self.assertEqual(room.too_full(self.machine.root, plan, 20 * GIB, 0), [("/", room.SPARE + 23 * GIB, 0)])
+        self.assertEqual(room.too_full(self.machine.root, plan, GIB, 7 * GIB), [("/", room.SPARE + 12 * GIB + boot, 0)])
 
     def test_more_than_the_packages_say(self) -> None:
         """A whole upgrade took 8.4 GB on a real computer where its packages say 7.6 GB."""
-        with mock.patch.object(checks.rehearse, "room", return_value=7587792813), \
-                mock.patch.object(checks, "_too_full", return_value=[]) as asked:
+        with mock.patch.object(room.rehearse, "room", return_value=7587792813), \
+                mock.patch.object(room, "too_full", return_value=[]) as asked:
             self.found()
         self.assertGreater(asked.call_args.args[2], 8417841152)
 
@@ -718,7 +718,7 @@ class RoomTests(CheckCase):
         for name in ("usr/a", "home/b", "var/lib/docker/c", "var/lib/dpkg/d"):
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_bytes(b"x" * MIB)
-        self.assertEqual(checks._system_bytes(root) // MIB, 2)
+        self.assertEqual(room.system_bytes(root) // MIB, 2)
 
 
 if __name__ == "__main__":

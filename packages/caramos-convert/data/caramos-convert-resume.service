@@ -6,11 +6,25 @@
 Description=Finish converting this Linux Mint computer to CaramOS
 Documentation=https://caramos.vietnamlinuxfamily.net
 ConditionPathExists=/var/lib/caramos/converting
-After=local-fs.target dbus.service console-setup.service
+# The computer goes off while dpkg works: dpkg goes on (KillMode below), and nothing that its scripts ask systemd for may wait
+# for this unit. Many of them reload dbus.service, which comes after sysinit.target and basic.target. With the default
+# dependencies, or After= a service, those would stop only after this unit: the first such script (bluez) would stand still
+# until dpkg is killed. So only drives are in the order, and ExecStartPre waits for the rest. What is kept of the default
+# dependencies: the shutdown asks this unit to stop and ends after it, and in emergency mode (a drive of /etc/fstab that cannot
+# be mounted) it does not run beside the person who repairs the drive.
+DefaultDependencies=no
+Conflicts=shutdown.target emergency.service emergency.target
+Before=shutdown.target
+# They stay until dpkg has ended, and the condition above is looked at when /var is there. For /boot and /home only an order:
+# one that is broken, or `noauto`, must not keep the conversion from its end.
+RequiresMountsFor=/var/lib/caramos /var/cache/caramos-convert /usr /etc /var/lib/dpkg /var/log /tmp
+After=boot.mount boot-efi.mount home.mount
 Before=display-manager.service systemd-user-sessions.service caramos-ota-boot-update.service
 
 [Service]
 Type=oneshot
+# console-setup: it would set the font back that the engine needs for its line.
+ExecStartPre=-/usr/bin/systemctl start sysinit.target basic.target dbus.service console-setup.service
 ExecStart=/usr/lib/caramos-convert/engine --boot
 # The line for the boot screen, also where there is no Plymouth. The log goes to the journal alone.
 StandardOutput=journal+console

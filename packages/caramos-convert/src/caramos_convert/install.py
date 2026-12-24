@@ -62,6 +62,8 @@ PASSING = re.compile(rf"{locks.HELD.pattern}|E: Could not get lock |lock was loc
 # With each of these dpkg turns to a package: what follows is said by this one's scripts.
 TURNS = re.compile(r"\(Reading database |Selecting previously |Preparing to unpack |Unpacking |Setting up |Removing |Purging "
                    r"|Processing triggers ")
+# dpkg's line about a package behind the unfinished one of a script, which ended without a line break.
+GLUED = re.compile(r"(?<=[^\n])(?=dpkg: error processing (?:archive|package) \S+ \(--[a-z-]+\):$)", re.MULTILINE)
 # What `dpkg --verify` says of a file with other bytes: `??5?????? c /etc/x`. The letter stands for a configuration file.
 OTHER_BYTES = re.compile(r"^\S{9} +(?:[a-z] )?(/\S+)", re.MULTILINE)
 
@@ -308,7 +310,7 @@ def _reason(said: str) -> str:
 
     A line counts as passing only when it is apt's or dpkg's own, or of the package that failed. Every program that a script
     or the person's settings of apt start can say the same, and an apt in there gets no lock at any try."""
-    lines = [line.strip() for line in said.splitlines()]
+    lines = [line.strip() for line in GLUED.sub("\n", said).splitlines()]
     passing, after, errors = [], [], []
     # The lines since dpkg has turned to this package. apt's own trouble with a lock or a file comes before the first one.
     block: list[str] = []

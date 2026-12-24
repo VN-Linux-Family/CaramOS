@@ -17,7 +17,7 @@ from caramos_convert import texts  # noqa: E402
 CODES = {
     "problem": ("live", "dpkg-broken", "held", "removes", "no-meta", "source-line", "offline", "source", "disk",
                 "solver", "mint-target", "mint-mirror", "file-system", "foreign-source", "battery", "metered", "home",
-                "home-unseen"),
+                "home-unseen", "home-untried", "home-none"),
     "result": ("converted", "stopped", "fetch-failed", "undone", "half", "upgraded-only", "internal", "rehearsal"),
     "refusal": ("arch", "caramos", "caramos-ota", "not-mint", "lmde", "mint-old", "mint-27", "mint-new", "mate",
                 "edition"),
@@ -28,6 +28,7 @@ DETAILS = {
     "source-line": "/etc/apt/sources.list:7", "source": "https://ppa.launchpadcontent.net/x/y/ubuntu",
     "foreign-source": "https://example.org/apt", "disk": "/var 3000000000 1200000000", "solver": "E: broken\nmore",
     "file-system": "/boot vfat", "battery": "37", "home": "lan:locked:/home/lan/.config/dconf/user minh:no-room:", "home-unseen": "lan minh",
+    "home-untried": "lan minh", "home-none": "closed:lan drive:minh",
 }
 # The same codes with another kind of detail.
 VARIANTS = (("solver", " caramos-branding : Depends: caramos-ota (>= 1.7.0.1~) but 1.7.0-0caramos1 is to be installed"),
@@ -63,7 +64,8 @@ EXACT = {
     ("word", "progress-close"): "Bạn đóng cửa sổ này cũng được, máy vẫn làm tiếp. Xong thì cửa sổ mở lại.",
     ("word", "working"): "Máy đang chuyển sang CaramOS. Xong thì màn hình sẽ báo.",
     ("word", "open-elsewhere"): "Chương trình này đang mở ở chỗ khác rồi. Bạn làm tiếp ở đó nhé.",
-    ("word", "terminal-go-on"): "Mất kết nối cũng không sao, máy vẫn làm tiếp. Xem tới đâu: {command}",
+    ("word", "terminal-go-on"): "Mất kết nối cũng không sao, máy vẫn làm tiếp. Xem tới đâu: {command}\n"
+        "Khi nào máy không còn lệnh này nữa là đã chuyển xong, bạn khởi động lại máy nhé.",
     ("word", "later-note"): "Chọn “Để sau” thì máy không đổi gì. Muốn bỏ hẳn gói này: {command}",
     ("problem", "mint-target"): "Mint đã có bản mới hơn 22.3, CaramOS 1.7 chưa chuyển được máy lên bản đó.",
     ("problem", "mint-mirror"): "Kho phần mềm mà máy đang dùng chưa có Linux Mint 22.3. Bạn mở Nguồn phần mềm, chọn kho "
@@ -78,7 +80,7 @@ def every_text(lang: str) -> list[str]:
     offer = {"input_methods": ["Bamboo (IBus)", "Unikey (Fcitx 5)"], "upgrade_first": True,
              "removes": ["synaptic", "gdebi"], "download_bytes": 850_000_000, "disk_bytes": 2_900_000_000,
              "problems": [{"code": code, "detail": DETAILS.get(code, ""), "stops": True} for code in CODES["problem"]]}
-    found = [texts.word(lang, key, command="x", path="/p", reason="r", stage="s", percent="1", names="n", it="i", packages="p",
+    found = [texts.word(lang, key, command="x", who="w", path="/p", reason="r", stage="s", percent="1", names="n", it="i", packages="p",
                         download="d", space="s", size="z", release="22.1", name="n")
              for key in texts.WORDS[lang]]
     found += texts.changes(lang, "offline\nheld: firefox\n+ a\n- b\nremoves: c")

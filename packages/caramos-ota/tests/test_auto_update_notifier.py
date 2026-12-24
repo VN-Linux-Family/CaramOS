@@ -844,7 +844,7 @@ class WaitingForYouTests(unittest.TestCase):
                 self.assertEqual(expected, ui._waits_for_you(model))
         self.assertFalse(ui._waits_for_you(ui.AutoUpdateSwitch(False, lambda wanted, finish: None, note=system.HELD)))
         self.assertFalse(ui._waits_for_you(None))
-        self.assertIn("if not note or _waits_for_you(model):", builder_source("_auto_update_list"))
+        self.assertIn("notes = [note] if note and not _waits_for_you(model) else []", builder_source("_auto_update_list"))
 
     def test_disk_says_how_much(self) -> None:
         self.assertEqual("This update needs about 740 MB more free space. Try emptying the Trash and your Downloads "

@@ -692,7 +692,7 @@ CASES = {
 
 class TextTests(unittest.TestCase):
     def test_texts_both_languages(self) -> None:
-        findings = [("lan", code, "/home/lan/.config/dconf/user") for code in homes.CODES if code != homes.UNSEEN]
+        findings = [("lan", code, "/home/lan/.config/dconf/user") for code in homes.CODES if code not in homes.CANNOT_BE_TRIED]
         findings.append(("minh", "locked", "/home/minh/.config/cinnamon/spices/"))
         detail = texts.home_detail(findings)
         self.assertNotIn("\n", detail)
@@ -700,7 +700,7 @@ class TextTests(unittest.TestCase):
                          [("bình an", "locked", "/home/b:a/x y")])
         for lang in texts.LANGUAGES:
             with self.subTest(lang=lang):
-                self.assertEqual(set(texts.HOME[lang]), {*homes.CODES, "locked-folder", "locked-inside"} - {homes.UNSEEN})
+                self.assertEqual(set(texts.HOME[lang]), {*homes.CODES, "locked-folder", "locked-inside"} - {*homes.CANNOT_BE_TRIED})
                 sentence, command = texts.problem(lang, "home", detail)
                 lines = sentence.split("\n")
                 self.assertEqual(lines[0], texts.PROBLEMS[lang]["home"])

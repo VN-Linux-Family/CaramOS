@@ -406,6 +406,7 @@ class UpdateWindowController:
             note=note,
             system_enabled=auto_update_ui.system_enabled(),
             on_system_toggle=self.toggle_system_update,
+            system_waits=auto_update_ui.system_waits(),
             note_detail=note_detail,
             on_help=self.help_with_wait(note, note_detail),
             on_enable_source=self.enable_source,

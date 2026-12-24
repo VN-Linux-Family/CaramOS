@@ -54,16 +54,16 @@ def mount_point(path: str, stat: Callable = os.stat) -> str:
 
 
 def shortages(need: Needs, archives: str, initramfs: int, *, stat: Callable = os.stat,
-              statvfs: Callable = os.statvfs) -> list[Shortage]:
+              statvfs: Callable = os.statvfs, margin: int = ROOT_MARGIN) -> list[Shortage]:
     """The file systems that lack room for the install.
 
     / takes the unpacked files, the archive cache the download, and /boot an initramfs for each new kernel plus
     the rebuilt one of the running kernel (the NVIDIA and DKMS packages rebuild it). When they share a file
-    system, their needs add up there.
+    system, their needs add up there. margin: the room to keep on / beyond that.
     """
 
     wanted = (
-        ("/", max(need.installed, 0) + ROOT_MARGIN),
+        ("/", max(need.installed, 0) + margin),
         ("/boot", len(need.kernels) * (initramfs + KERNEL_FILES) + initramfs + BOOT_MARGIN),
         (archives, need.download),
     )

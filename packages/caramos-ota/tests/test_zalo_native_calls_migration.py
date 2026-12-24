@@ -300,7 +300,8 @@ class BackgroundTests(ZaloTestCase):
 
     def test_the_check_and_the_upgrade_resume_it(self) -> None:
         cli = (ROOT / "usr/lib/python3/dist-packages/caramos_ota/cli.py").read_text(encoding="utf-8")
-        self.assertEqual(2, cli.count("zalo_update.resume_in_background()"))
+        # The daily check, the upgrade, and an Update whose desktop packages wait: it ends before the upgrade's own line.
+        self.assertEqual(3, cli.count("zalo_update.resume_in_background()"))
 
 
 if __name__ == "__main__":

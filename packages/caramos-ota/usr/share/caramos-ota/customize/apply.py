@@ -865,6 +865,13 @@ LN_APPLET = [(a, b.replace("{Launchpad} = require('./launchpad')", "{Launcher} =
              for a, b in LP_APPLET]
 
 
+def sleep_icon():
+    """The moon of "Ngủ" (SLEEP_ICON of launcher.js and winstart.js, ln_sleep_icon of caramos-launcher on Xfce): the icon
+    themes have none."""
+    STATE.mkdir(parents=True, exist_ok=True)
+    copy_in(HERE / "ws-sleep-symbolic.svg", STATE / "ws-sleep-symbolic.svg")
+
+
 def launcher_options(options, path=None):
     """LN_OPTIONS for launcher.js: the launcher's options not at their default, no file when there are none. The same
     for Launchpad's (LP_OPTIONS) and the Windows 11 Start's (WS_OPTIONS) with path."""
@@ -922,13 +929,13 @@ def start_copy(start, launchpad, winstart=False, launcher=False):
         add_switch(LP_KEY, "Full-screen app grid (Launchpad)")
     if winstart:
         copy_in(HERE / "winstart.js", d / "winstart.js")
-        STATE.mkdir(parents=True, exist_ok=True)
-        copy_in(HERE / "ws-sleep-symbolic.svg", STATE / "ws-sleep-symbolic.svg")  # winstart.js's SLEEP_ICON
+        sleep_icon()
         patch("applet.js", WS_APPLET)
         add_switch(WS_KEY, "Windows 11 Start menu (pinned, recommended, all apps)")
     if launcher:
         copy_in(HERE / "launcher.js", d / "launcher.js")
         copy_in(HERE / "recent.js", d / "recent.js")  # its "Mở gần đây" row
+        sleep_icon()
         patch("applet.js", LN_APPLET)
         add_switch(LN_KEY, "CaramOS launcher (recently opened, all apps)")
     if launchpad or winstart or launcher:

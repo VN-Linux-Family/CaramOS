@@ -2,6 +2,10 @@ caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium
 
   * CaramOS 1.7.0.1: small faults found on the way to 1.7.0, and the right
     click in the Start menus of the Windows and macOS looks. No new migration.
+  * New ISOs with 1.7.0.1 (tag v1.7.0.1): the installer keeps a password box
+    a password box while its eye shows the text, so the Vietnamese input
+    method no longer composes in it (new in the 1.7.0 Cinnamon ISO, older on
+    Xfce; hook 0250 of the ISO build, no package changes).
   * CaramOS Looks, from caramos-looks d084bc6:
     - The Windows key pressed while a look changes no longer ends Cinnamon;
       the classic look, whose menu is Cinnamon's own, still can.
@@ -51,6 +55,9 @@ caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium
       cũng báo lỗi, sẽ tự hết sau lần cập nhật hệ thống tới, driver vẫn dùng
       được.
     - Trang Có gì mới tách từng ý thành đoạn riêng cho dễ đọc.
+    - ISO mới 1.7.0.1: trong trình cài đặt, bấm hình con mắt để xem mật khẩu
+      thì chữ bạn gõ vẫn giữ nguyên, bộ gõ tiếng Việt không đổi thành chữ có
+      dấu nữa.
     - Máy cài mới từ 1.7.0: khi bạn tắt Tự động cập nhật, máy chờ bạn bấm Cập
       nhật rồi mới lên phiên bản CaramOS mới. Trên bản Cinnamon, biểu tượng của
       LibreOffice rõ nét ở cả chế độ sáng và tối, biểu tượng trên thanh tác vụ
@@ -73,6 +80,9 @@ caramos-ota (1.7.0.1-0caramos1) noble; urgency=medium
       stuck this way, where every install fails, recovers with its next system
       update and keeps its driver.
     - What's new gives every note a paragraph of its own.
+    - New 1.7.0.1 ISOs: in the installer, a password shown with the eye button
+      stays exactly as you type it. The Vietnamese input method no longer turns
+      it into accented letters.
     - New installs from 1.7.0: with Automatic updates off, a new CaramOS
       version waits until you click Update. On the Cinnamon edition,
       LibreOffice's icons are clear in light and dark mode, and taskbar icons

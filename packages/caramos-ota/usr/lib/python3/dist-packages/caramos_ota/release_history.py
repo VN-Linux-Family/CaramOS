@@ -25,6 +25,8 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "nhật cho bạn biết máy đang chờ driver nào. Máy nào đã kẹt vì chuyện này, cài gì cũng báo lỗi, sẽ tự hết "
             "sau lần cập nhật hệ thống tới, driver vẫn dùng được.",
             "Trang Có gì mới tách từng ý thành đoạn riêng cho dễ đọc.",
+            "ISO mới 1.7.0.1: trong trình cài đặt, bấm hình con mắt để xem mật khẩu thì chữ bạn gõ vẫn giữ nguyên, bộ "
+            "gõ tiếng Việt không đổi thành chữ có dấu nữa.",
             "Máy cài mới từ 1.7.0: khi bạn tắt Tự động cập nhật, máy chờ bạn bấm Cập nhật rồi mới lên phiên bản "
             "CaramOS mới. Trên bản Cinnamon, biểu tượng của LibreOffice rõ nét ở cả chế độ sáng và tối, biểu tượng "
             "trên thanh tác vụ không còn bị cắt khi phóng to 200%.",
@@ -43,6 +45,8 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "other fixes. The Update Center names the driver it is waiting for. A computer that got stuck this way, "
             "where every install fails, recovers with its next system update and keeps its driver.",
             "What's new gives every note a paragraph of its own.",
+            "New 1.7.0.1 ISOs: in the installer, a password shown with the eye button stays exactly as you type it. "
+            "The Vietnamese input method no longer turns it into accented letters.",
             "New installs from 1.7.0: with Automatic updates off, a new CaramOS version waits until you click Update. "
             "On the Cinnamon edition, LibreOffice's icons are clear in light and dark mode, and taskbar icons are no "
             "longer cut off at 200%.",

@@ -11,7 +11,7 @@ caramos-desktop (1.7.0.1-0caramos1) noble; urgency=medium
     names Ctrl+Shift.
   * The first login of a new account does less and does not wait for the disk.
 
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Sat, 26 Dec 2026 09:00:00 +0700
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Fri, 25 Dec 2026 09:30:00 +0700
 
 caramos-desktop (1.7.0-0caramos1) noble; urgency=medium
 

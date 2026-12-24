@@ -1035,7 +1035,7 @@ def main(argv: list[str] | None = None) -> int:
         save_state(state)
         before, release_info = release_info, release_now(release_info)
         _, updates = detect_updates(release_info, state)
-        if (release_info is not before and version_lt(before.version, release_info.version) and not updates
+        if (version_lt(before.version, release_info.version) and not updates
                 and not args.dry_run and auto_update.is_enabled()):
             # When something is left, the automatic update after this check installs it and tells of all.
             auto_update.tell_after_check(before, started_at, restart_before)
@@ -1093,7 +1093,7 @@ def main(argv: list[str] | None = None) -> int:
             do_upgrade(manifest, updates, args.yes, unattended=args.unattended,
                        old_parent=args.skip_self_update and not os.environ.get(PARENT_ENV),
                        knows_pending=args.knows_pending)
-        elif release_info is not before:
+        elif version_lt(before.version, release_info.version):
             print("Update complete.")   # the packages were all of it
             print(f"CaramOS is now on version {release_info.version}.")
         else:

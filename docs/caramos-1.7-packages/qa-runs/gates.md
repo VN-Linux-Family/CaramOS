@@ -431,7 +431,7 @@ Các biên bản khác nhau:
 | APP-03 | P0 | đạt, chạy lại | [phase-4b-accounts.md](phase-4b-accounts.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | bản thử ~test15 (kho phòng thử) | – |
 | APP-04 | P1 | đạt một phần | nhật ký phòng thử GĐ4b, dòng 20:21 | bản thử test7 | mới mở cửa sổ, chưa gửi |
 | APP-05 | P1 | đạt một phần | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | danh sách cập nhật hệ thống và phần dọn dẹp chưa ghi |
-| PERF-02 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Thời gian, dung lượng, RAM" | kho phòng thử, `~test1` tới `~test17` | máy 2 GB, ba lần |
+| PERF-02 | P0 | đạt | [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test190` | – |
 | BOOT-01 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [win-boot.md](runs/win-boot.md), "BOOT-01" | kho phòng thử, `~test1` tới `~test17`, `~test191` | chạy từ 1.6.0 cạnh Windows 11; chưa chạy từ 1.5.4 cạnh Windows 10 như qa.md |
 | BOOT-02 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói" | kho phòng thử, `~test1` tới `~test17` | – |
 | BOOT-03 | P1 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |

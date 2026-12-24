@@ -290,7 +290,7 @@ class BootTests(unittest.TestCase):
 
 
 class UnitTests(unittest.TestCase):
-    RUN_DPKG = (RESUME,)
+    RUN_DPKG = ("caramos-convert.service", RESUME)
 
     def unit(self, name: str) -> dict[str, list[str]]:
         found: dict[str, list[str]] = {}
@@ -316,6 +316,7 @@ class UnitTests(unittest.TestCase):
         that comes after them. With systemd's default dependencies, or after a service that has them, that is this unit, which
         waits for the script: 15 minutes, then dpkg is killed. packages/caramos-ota/tests/test_units_at_shutdown.py has the same
         for the units of caramos-ota."""
+        self.assertEqual({path.name for path in UNITS.glob("*.service")}, set(self.RUN_DPKG))
         for name in self.RUN_DPKG:
             with self.subTest(name):
                 unit = self.unit(name)

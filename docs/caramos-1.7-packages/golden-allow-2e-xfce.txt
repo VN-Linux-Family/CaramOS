@@ -14,8 +14,8 @@ manual:xfdashboard  # a CaramOS package recommends it, and the ISO's build insta
 
 # 3. What changed in caramos-ota, in the files of the ISO and in the App Center after 1.6.0, with the pull request.
 files:/etc/X11/Xsession.d/91caramos-trim  # of the package caramos-gtk-trim: GTK 3 programs give back the memory they freed
-files:/usr/bin/caramos-hot-corner  # #470: xfce4-caramos-plugin 2.21.1, built anew from the same source
-files:/usr/bin/caramos-launcher  # #406 and #393: xfce4-caramos-plugin 2.21.1, the first opening of the Start menu is faster
+files:/usr/bin/caramos-hot-corner  # #470: xfce4-caramos-plugin 2.21.1 and 2.21.2, built anew from the same source
+files:/usr/bin/caramos-launcher  # #406 and #393: xfce4-caramos-plugin 2.21.1, the first opening of the Start menu is faster; 2.21.2, a click on a file opens it while the search still runs
 xfconf:*:/xfce4-keyboard-shortcuts/commands/custom/<Alt>F1  # #448: Alt+F1 opens the Start menu that the bar has
 
 # 4. What the packages and the new way of building write in another way.

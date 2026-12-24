@@ -111,6 +111,12 @@ Thanh tác vụ Xfce: ở u16 có khe giữa thanh chính và cụm khay (tại 
 
 Tắt máy giữa lần cập nhật nền đầu tiên của máy 1.6.0: preinst của network-manager treo lúc tắt máy, 15 phút, rồi systemd giết cả dpkg ([cut16-shutdown-journal.txt](cut16-shutdown-journal.txt)). Sau đó 1.6.0.1 không sửa được, và lần kiểm hằng ngày báo "Failed to update caramos-ota before checking/running migrations": máy đó không tự lên 1.7.0. Máy đã có caramos-ota 1.7 thì lần cập nhật nền tự chạy `apt-get --fix-broken install` ([cut16-cured-by-1.7-journal.txt](cut16-cured-by-1.7-journal.txt)). Chi tiết trong báo cáo của Task 10b-1.
 
+## Lỗi nhỏ và chỗ chưa xem, để sau 1.7.0 (anh đồng ý 24/12)
+
+- REG-10 trên Xfce: máy 1.x tắt màn hình ở phút 10 và khóa ở khoảng phút 25 (light-locker đếm 15 phút sau khi màn hình tắt), không phải 10 phút như REG-10 ghi. Máy vẫn tự khóa và đòi mật khẩu. Ở 1.6.0.1 cũng vậy, N không đổi gì (S3, có từ 1.6.0).
+- REG-13: tài khoản mới mở ở 1280x800 vì màn hình của tài khoản đó chưa đặt 1920x1080 như tài khoản chính; ảnh chụp ở cỡ đó.
+- Ô tìm nhanh của nemo-desktop (gõ khi không có cửa sổ nào) nhận Telex thành "tieengs việt": chữ đầu không thành tiếng Việt. Có từ trước N (S4).
+
 ## Còn mở
 
 - OTA-01, OTA-02 và phần 1.5.2 của OTA-03: ba ISO cũ (1.0.12, 1.3.3, 1.5.2) nằm ở `~/caramos17/iso/old` trên máy mạnh, nhưng phòng thử chỉ thấy thư mục của nó (`$CARAMCONV_DIR/iso` có hai ISO n14), không có đĩa gốc nào của các bản đó, và job này không được vào máy mạnh theo đường khác. Cần chép ba ISO vào `$CARAMCONV_DIR/iso` và thêm dòng cho make-vm.

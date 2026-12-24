@@ -359,6 +359,9 @@ class FolderCopy:
             there = [os.path.lexists(path) for path in (old, new)]
             folder = (new if there[1] else old).is_dir()
             change = Change(Path("/") / name, CHANGED if all(there) else REMOVED if there[0] else ADDED, folder, old, new)
+            # A layer that is not there has no changes.
+            if any(change.path.is_relative_to(home) for home in self.out_of_reach):
+                continue
             if change.is_one() and change.path.is_relative_to(below):
                 yield change
 
@@ -387,6 +390,7 @@ class LookTests(LookCase):
         self.called: list[tuple[str, str]] = []
         self.does_too: Callable[[Path], object] = lambda _: None
         self.out_of_reach: tuple[Path, ...] = ()
+        self.not_in_the_copy = ""
 
     def files(self) -> dict[str, dict[str, str]]:
         return json.loads((self.computer.base / "plan").read_text(encoding="utf-8"))["files"]
@@ -415,6 +419,8 @@ class LookTests(LookCase):
         twin = self.computer.copy()
         copy = FolderCopy(self.computer.root, twin.root, twin.environment)
         copy.out_of_reach = self.out_of_reach
+        if self.not_in_the_copy:
+            shutil.rmtree(copy.root / self.not_in_the_copy)
         spec = {"names": [DESKTOP, "vlc"], "edition": "cinnamon", "upgrade": None}
         everybody = rehearse.people(self.computer.root)
         with (unittest.mock.patch.object(rehearse, "_login", self.login), unittest.mock.patch.object(rehearse, "_packages", self.packages),
@@ -587,6 +593,16 @@ class LookTests(LookCase):
 
         self.does_too = forget
         self.assertEqual(["step accounts.json does not have every account"], self.look())
+
+    def test_a_home_below_a_drive_that_the_copy_does_not_have(self) -> None:
+        """Such as /nethome/binh on a network drive: the copy has an empty /nethome, so its list has nobody there. The
+        computer's own list will: it is no reason to refuse the whole computer."""
+        self.computer.write("/etc/passwd", self.computer.read("/etc/passwd").replace("/home/binh", "/nethome/binh"))
+        self.computer.write("/nethome/binh/Documents/thesis.odt", "years")
+        self.out_of_reach = (Path("/nethome/binh"),)
+        self.not_in_the_copy = "nethome/binh"
+        self.assertEqual([], self.look())
+        self.assertEqual([("convert", "lan"), ("back", "lan")], self.called)
 
     def test_dpkg_finds_something_wrong(self) -> None:
         with unittest.mock.patch.object(rehearse, "_audit", lambda root: ["old"] if root == self.computer.root else ["old", "new"]):

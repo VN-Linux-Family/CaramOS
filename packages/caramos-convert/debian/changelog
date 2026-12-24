@@ -8,6 +8,8 @@ caramos-convert (1.0.1) noble; urgency=medium
   * After your yes, everything is tried on a copy of your system first, with
     every account of the computer. If something is wrong there, your Linux
     Mint stays as it is and you are told why.
+  * An account whose home folder is on a network drive cannot be tried on
+    that copy. It is converted all the same, when its person logs in.
   * If the power goes out during the change, the computer finishes it by
     itself when you turn it on again.
   * On a computer that it cannot convert (Linux Mint 21 or older, Linux Mint

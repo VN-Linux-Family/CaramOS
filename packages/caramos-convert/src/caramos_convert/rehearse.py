@@ -290,7 +290,10 @@ def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell) -> list[st
     usual = _audit(copy.real)
     found += [f"step dpkg --audit: {line}" for line in _audit(copy.root) if line not in usual]
     listed = _listed(copy.root)
-    if listed != {person.uid: person.name for person in everybody}:
+    # A home on a drive that the copy does not have (a network drive) may not be there in the copy at all, and
+    # accounts.py leaves such an account out. On the computer itself it is in the list.
+    expected = {person.uid: person.name for person in everybody if person.uid in listed or copy.reaches(person.home)}
+    if listed != expected:
         found.append("step accounts.json does not have every account")
     tell(done=PACKAGES_THERE)
     before, after = computer.versions(), converted.versions()

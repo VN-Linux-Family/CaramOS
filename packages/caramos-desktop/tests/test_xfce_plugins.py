@@ -415,9 +415,11 @@ class LaterVersionTests(XfceCase):
         return recomposed(self.ours_deb, PACKAGE, self.folder("next"), later, *without, points=points)
 
     def recorded(self, root: FakeRoot) -> list[str]:
+        """The recorded lines of these files; on resolute the package patches the terminal's entry too, which this
+        machine does not have."""
         sum_, _, text = root.read(f"/var/lib/caramos/patches/{PACKAGE}").partition("\n")
         self.assertEqual(sum_, md5(text.encode()))
-        return without_patches_sums(text).splitlines()
+        return [line for line in without_patches_sums(text).splitlines() if line.split(" ")[2] in PATHS]
 
     def test_lines_dropped_and_back(self) -> None:
         # Every name in alphabetical order.

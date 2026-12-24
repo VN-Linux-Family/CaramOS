@@ -3,7 +3,8 @@
 
 from __future__ import annotations
 
-import configparser
+import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -13,9 +14,6 @@ from realfiles import PRISTINE_27, apply_patch
 
 sys.path.insert(0, str(PACKAGE_DIR / "tools"))
 import series  # noqa: E402
-
-
-NM_OVERRIDE = "zz_caramos_27.gschema.override"
 
 
 def lines(binary: str, kind: str) -> list[str]:
@@ -33,12 +31,16 @@ def hidden(binary: str) -> dict[str, str]:
 class FirstLoginTests(unittest.TestCase):
     def test_no_network_notice_over_the_welcome_window(self) -> None:
         """nm-applet of Mint 27 says "You are now connected" at the first login, over the welcome window's button;
-        1.7.0 said nothing. Xfce only: Cinnamon tells it with its own applet, and nm-applet stays there for passwords."""
-        override = PACKAGE_DIR / "series/resolute/payload/caramos-settings-xfce/usr/share/glib-2.0/schemas" / NM_OVERRIDE
-        groups = configparser.ConfigParser()
-        groups.read_string(override.read_text(encoding="utf-8"))
-        self.assertEqual(groups["org.gnome.nm-applet:XFCE"]["disable-connected-notifications"], "true")
-        self.assertGreater(NM_OVERRIDE, "zz_caramos.gschema.override")  # read after the one of every series
+        1.7.0 said nothing. Xfce only: Cinnamon tells it with its own applet, and nm-applet stays there for passwords.
+        The fragment is joined into zz_caramos.gschema.override of the build for resolute only."""
+        joined = subprocess.run([sys.executable, "-I", str(PACKAGE_DIR / "tools/join_schemas.py"), str(PACKAGE_DIR / "gschema"),
+                                 "/dev/stdout"], capture_output=True, text=True, check=True,
+                                env=dict(os.environ, CARAMOS_SERIES="resolute")).stdout
+        self.assertIn("[org.gnome.nm-applet:XFCE]\ndisable-connected-notifications=true\n", joined)
+        noble = subprocess.run([sys.executable, "-I", str(PACKAGE_DIR / "tools/join_schemas.py"), str(PACKAGE_DIR / "gschema"),
+                                "/dev/stdout"], capture_output=True, text=True, check=True,
+                               env=dict(os.environ, CARAMOS_SERIES="noble")).stdout
+        self.assertNotIn("disable-connected-notifications", noble)
 
 
 def in_use(path: str) -> str:

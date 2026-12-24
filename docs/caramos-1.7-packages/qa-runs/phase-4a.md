@@ -165,7 +165,7 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-09 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | REG-13 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | REG-13 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
-| REG-06 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
+| REG-06 | máy cài từ ISO, Xfce, gói dựng từ `46ea3d33` | 14, cài đè nội dung cuối | đạt | [chi tiết](runs/4a-xfce-final.md#reg-06); lỗi nhỏ để sau 1.7.0 ghi ở cuối trang đó. Ở N = 13: [đạt](runs/4a-10b2-iso.md#reg) |
 | OTA-12 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#ota-12) |
 | MINT-01 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
 | MINT-02 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
@@ -177,7 +177,7 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | MINT-05 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
 | MINT-05 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#mint) |
 | APP-03 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
-| APP-03 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
+| APP-03 | máy cài từ ISO, Xfce, gói dựng từ `46ea3d33` | 14, cài đè nội dung cuối | đạt | [chi tiết](runs/4a-xfce-final.md#app-03); chỗ chưa xem ghi ở cuối trang đó. Ở N = 13: [đạt](runs/4a-10b2-iso.md#app) |
 | REG-10 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | REG-10 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce); ở N = 13 còn khóa sai giờ, [xem ở đây](runs/4a-10b2-iso.md#reg-10-trên-xfce) |
 | OTA-06 | máy cài từ ISO, Xfce | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#ota-06) |

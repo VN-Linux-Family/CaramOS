@@ -43,6 +43,7 @@ PERSONS = {
     LOTUS_KEY: "an older key of Lotus\n",
     f"{PARTS}/caram-os.list": "deb http://ppa.launchpad.net/vietnamlinuxfamily/caram-os/ubuntu noble main\n",
 }
+LOCALE, MENU = "/etc/default/locale", "/boot/grub/grub.cfg"
 INSTALLED, REMOVED = "install ok installed", "deinstall ok config-files"
 
 STAND_IN = """\
@@ -112,6 +113,10 @@ def put(name, state):
         if not there(plan["release"]):
             write(plan["ledger"], plan["seeded"])
             write(plan["release"], "1.7.0")
+    if name == "caramos-branding" and state == "install ok installed":
+        # Its postinst calls update-grub. GRUB's 00_header has the language of the menu from LANG alone.
+        lang = os.environ.get("LANG", "").split(".")[0]
+        write("/boot/grub/grub.cfg", "" if lang in ("", "C", "POSIX") else f"set lang={lang}\\n")
 
 try:
     with open(f"{root}/var/lib/caramos/converting") as file:

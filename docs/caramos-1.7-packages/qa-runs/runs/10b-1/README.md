@@ -148,8 +148,7 @@ Tắt máy giữa lần cập nhật nền đầu tiên của máy 1.6.0: preins
 
 ## Còn mở
 
-- OTA-01, OTA-02 và phần 1.5.2 của OTA-03: ba ISO cũ (1.0.12, 1.3.3, 1.5.2) nằm ở `~/caramos17/iso/old` trên máy mạnh, nhưng phòng thử chỉ thấy thư mục của nó (`$CARAMCONV_DIR/iso` có hai ISO n14), không có đĩa gốc nào của các bản đó, và job này không được vào máy mạnh theo đường khác. Cần chép ba ISO vào `$CARAMCONV_DIR/iso` và thêm dòng cho make-vm.
-- REP-03 phần mã chờ mới: cần một caramos-ota mới hơn N đang chờ ở 5%; ~test14 chưa có trên PPA thử.
-- TC-ROL-15: cần bản thử caramos-business mới hơn 0.4.3 và bản caramos-ota ghi nó.
-- TC-PERF-02: chuyển cho job 10b-4 (ghi chú controller 10:08).
-- Từ 09:03 tới 09:14 máy laptop không tới được máy mạnh (NetBird hết hạn đăng nhập); máy trong phòng thử chạy tiếp, không mất gì.
+- OTA-01 (1.0.12), OTA-02 (1.3.3) và phần 1.5.2 của OTA-03: ba ISO tới phòng thử lúc 11:43 (`$CARAMCONV_DIR/iso/old-*.iso`, sha256 khớp). Phòng thử chạy 9 máy của các job khác, make-vm không cho dựng đĩa gốc; cài ISO và lên N mất hơn một giờ mỗi máy, không kịp giờ đóng số 13:15. Bộ công cụ đã sẵn (`old1012c`, `old133c`, `old152c` trong make-vm của job, kịch bản s25).
+- TC-ROL-15: cần một bản thử caramos-business mới hơn 0.4.3 và một bản caramos-ota ghi nó.
+- TC-PERF-02: đã chuyển cho job 10b-4 (ghi chú controller 10:08).
+- Số 1.7.0 ở mọi dòng xem bằng bản giả một dòng; xem lại một lần với N đã đóng số.

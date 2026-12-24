@@ -1,0 +1,89 @@
+# TC-OTA-01/02 (job 4ar-ota-old, 24/12/2026): the lines of caramos-ota's own log that tell the way up (/var/log/caramos-ota/2026-12-24.log)
+
+## qa-old-133
+2026-12-24T13:00:14.599611+07:00 [INFO] Starting caramos-ota 1.3.3-0caramos1 action=check
+2026-12-24T13:01:19.096714+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+2026-12-24T13:01:22.583278+07:00 [INFO] Migration update detection complete: 78 pending migration(s); target 1.6.0.1; available=True
+2026-12-24T13:01:22.645356+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+2026-12-24T13:01:22.785760+07:00 [INFO] Automatic update: installing CaramOS 1.6.0.1 (78 change(s), from 1.3.3)
+2026-12-24T13:01:27.393528+07:00 [INFO] Migration update detection complete: 78 pending migration(s); target 1.6.0.1; available=True
+2026-12-24T13:01:27.428261+07:00 [INFO] Automatic update: open desktops change from their next login
+2026-12-24T13:02:30.009234+07:00 [INFO] Migration runner finished successfully
+2026-12-24T13:02:30.037193+07:00 [INFO] Automatic update to 1.6.0.1 finished
+2026-12-24T13:02:36.195016+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=system_update
+2026-12-24T13:06:20.950097+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+2026-12-24T13:06:25.476880+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.6.0.1; available=False
+2026-12-24T13:06:25.544802+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+2026-12-24T13:06:25.544981+07:00 [INFO] Automatic update: no update is waiting
+2026-12-24T13:06:31.049319+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=system_update
+2026-12-24T13:15:45.839444+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+2026-12-24T13:17:47.961157+07:00 [WARN] caramos-ota is up to date, but dpkg could not finish these packages: ?
+2026-12-24T13:17:50.021222+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.6.0.1; available=False
+2026-12-24T13:17:50.088755+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+2026-12-24T13:17:50.088911+07:00 [INFO] Automatic update: no update is waiting
+2026-12-24T13:32:28.524497+07:00 [WARN] System update: asked to stop; finishing first
+2026-12-24T13:34:35.923566+07:00 [WARN] System update: apt-get install of 150 package(s) failed (exit code 1): Get:83 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-firmware all 20240
+2026-12-24T13:34:35.923854+07:00 [ERROR] System update: the install failed (exit code 1); no retry
+2026-12-24T13:35:01.370464+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+2026-12-24T13:35:20.638328+07:00 [INFO] Starting caramos-ota 1.7.0-0caramos1 action=check
+2026-12-24T13:35:26.591493+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.7.0; available=True
+2026-12-24T13:35:26.709357+07:00 [INFO] Starting caramos-ota 1.7.0-0caramos1 action=auto_upgrade
+2026-12-24T13:35:26.826247+07:00 [INFO] Automatic update: installing CaramOS 1.7.0 (0 change(s), from 1.6.0.1)
+2026-12-24T13:35:32.170728+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.7.0; available=True
+2026-12-24T13:35:32.219509+07:00 [INFO] Automatic update: open desktops change from their next login
+2026-12-24T13:35:32.304623+07:00 [INFO] No pending migrations; finalizing release metadata for 1.7.0
+2026-12-24T13:35:33.874896+07:00 [INFO] Migration runner finished successfully
+2026-12-24T13:35:33.893487+07:00 [INFO] Automatic update to 1.7.0 finished
+2026-12-24T13:36:30.195408+07:00 [INFO] Starting caramos-ota 1.7.0-0caramos1 action=check
+2026-12-24T13:36:35.755101+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.7.0; available=False
+2026-12-24T13:36:35.862159+07:00 [INFO] Starting caramos-ota 1.7.0-0caramos1 action=auto_upgrade
+2026-12-24T13:36:35.862281+07:00 [INFO] Automatic update: no update is waiting
+
+## qa-old-1012
+2026-12-24T13:03:23.945217+07:00 [INFO] Starting caramos-ota 1.0.12-0caramos1 action=check
+2026-12-24T13:04:09.836633+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+2026-12-24T13:04:14.628188+07:00 [INFO] Migration update detection complete: 99 pending migration(s); target 1.6.0.1; available=True
+2026-12-24T13:04:14.696210+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+2026-12-24T13:04:14.833580+07:00 [INFO] Automatic update: installing CaramOS 1.6.0.1 (99 change(s), from 1.0.12)
+2026-12-24T13:04:18.762440+07:00 [INFO] Migration update detection complete: 99 pending migration(s); target 1.6.0.1; available=True
+2026-12-24T13:04:18.798870+07:00 [INFO] Automatic update: open desktops change from their next login
+2026-12-24T13:06:16.228540+07:00 [INFO] Migration runner finished successfully
+2026-12-24T13:06:16.250692+07:00 [INFO] Automatic update to 1.6.0.1 finished
+2026-12-24T13:06:22.035684+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=system_update
+2026-12-24T13:09:54.925930+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+2026-12-24T13:09:59.576896+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.6.0.1; available=False
+2026-12-24T13:09:59.638098+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+2026-12-24T13:09:59.638245+07:00 [INFO] Automatic update: no update is waiting
+2026-12-24T13:10:04.730610+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=system_update
+2026-12-24T13:14:29.715573+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+2026-12-24T13:14:36.449321+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.6.0.1; available=False
+2026-12-24T13:14:36.509133+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+2026-12-24T13:14:36.509276+07:00 [INFO] Automatic update: no update is waiting
+2026-12-24T13:14:42.186041+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=system_update
+2026-12-24T13:16:54.193597+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+2026-12-24T13:16:59.007396+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.6.0.1; available=False
+2026-12-24T13:16:59.068557+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+2026-12-24T13:16:59.068723+07:00 [INFO] Automatic update: no update is waiting
+2026-12-24T13:17:04.495653+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=system_update
+2026-12-24T13:29:08.094240+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+2026-12-24T13:31:10.401196+07:00 [WARN] caramos-ota is up to date, but dpkg could not finish these packages: ?
+2026-12-24T13:31:14.705348+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.6.0.1; available=False
+2026-12-24T13:31:14.773032+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=auto_upgrade
+2026-12-24T13:31:14.773203+07:00 [INFO] Automatic update: no update is waiting
+2026-12-24T13:32:23.372921+07:00 [WARN] System update: asked to stop; finishing first
+2026-12-24T13:34:48.687633+07:00 [WARN] System update: apt-get install of 24 package(s) failed (exit code 1): Get:17 http://archive.ubuntu.com/ubuntu noble-updates/main amd64 linux-main-modules-zfs-7.
+2026-12-24T13:34:48.687701+07:00 [ERROR] System update: the install failed (exit code 1); no retry
+2026-12-24T13:35:09.136030+07:00 [INFO] Starting caramos-ota 1.6.0.1-0caramos2 action=check
+2026-12-24T13:35:28.840192+07:00 [INFO] Starting caramos-ota 1.7.0-0caramos1 action=check
+2026-12-24T13:35:33.812100+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.7.0; available=True
+2026-12-24T13:35:33.926412+07:00 [INFO] Starting caramos-ota 1.7.0-0caramos1 action=auto_upgrade
+2026-12-24T13:35:34.052761+07:00 [INFO] Automatic update: installing CaramOS 1.7.0 (0 change(s), from 1.6.0.1)
+2026-12-24T13:35:40.225706+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.7.0; available=True
+2026-12-24T13:35:40.273016+07:00 [INFO] Automatic update: open desktops change from their next login
+2026-12-24T13:35:40.364464+07:00 [INFO] No pending migrations; finalizing release metadata for 1.7.0
+2026-12-24T13:35:41.444521+07:00 [INFO] Migration runner finished successfully
+2026-12-24T13:35:41.465251+07:00 [INFO] Automatic update to 1.7.0 finished
+2026-12-24T13:36:36.261017+07:00 [INFO] Starting caramos-ota 1.7.0-0caramos1 action=check
+2026-12-24T13:36:42.043692+07:00 [INFO] Migration update detection complete: 0 pending migration(s); target 1.7.0; available=False
+2026-12-24T13:36:42.147163+07:00 [INFO] Starting caramos-ota 1.7.0-0caramos1 action=auto_upgrade
+2026-12-24T13:36:42.147278+07:00 [INFO] Automatic update: no update is waiting

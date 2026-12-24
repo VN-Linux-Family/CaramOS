@@ -55,8 +55,8 @@ add_apt_sources() {
 
     rm -rf "${root:?}$BUILD_REPO" && mkdir -p "$root$BUILD_REPO" "$root/etc/apt/preferences.d" &&
         cp "$WORK_DIR/debs"/* "$root$BUILD_REPO/" && chmod -R a+rX "$root$BUILD_REPO" &&
-        { [ "${CARAMOS_NO_PPA:-}" = 1 ] || image_files_of caramos-ota etc/apt/sources.list.d/caramos-ppa.sources \
-            usr/share/keyrings/caramos-archive-keyring.gpg; } &&
+        image_files_of caramos-ota etc/apt/sources.list.d/caramos-ppa.sources \
+            usr/share/keyrings/caramos-archive-keyring.gpg &&
         image_files_of caramos-settings-common etc/apt/sources.list.d/fcitx5-lotus.list \
             etc/apt/keyrings/fcitx5-lotus.gpg &&
         python3 -I -B "$repo_tool" sources "$BUILD_REPO" > "$root$BUILD_SOURCE" &&
@@ -136,15 +136,6 @@ step_installer() {
     chmod u+w "$remove" &&
         printf '%s\n' ubiquity ubiquity-casper ubiquity-frontend-gtk ubiquity-slideshow-mint ubiquity-ubuntu-artwork >> "$remove" &&
         sort -u -o "$remove" "$remove" || error "Không ghi được $remove"
-}
-
-# ISO xem thử (CARAMOS_NO_PPA=1): PPA chưa có gói nào cho bản Ubuntu này, nên nguồn đó tắt, nếu không mỗi lần apt update đều
-# báo lỗi. qemu-guest-agent để máy ảo thử được lái từ ngoài.
-step_preview() {
-    local sources="$WORK_DIR/squashfs/etc/apt/sources.list.d/caramos-ppa.sources"
-    [ "${CARAMOS_NO_PPA:-}" = 1 ] || return 0
-    grep -q '^Enabled: no$' "$sources" || printf 'Enabled: no\n' >> "$sources" || error "Không tắt được $sources"
-    chroot_apt apt-get install -y --no-install-recommends qemu-guest-agent || error "Không cài được qemu-guest-agent"
 }
 
 step_install_packages() {

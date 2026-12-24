@@ -32,7 +32,7 @@ build_local_debs() (
         esac
     done
     # CARAMOS_DEBS_DIR=<thư mục>: các gói đã dựng sẵn cho đúng bản Ubuntu của ảnh, không dựng gì ở đây. Dùng khi PPA chưa có gói
-    # nào cho bản Ubuntu đó (ISO xem thử của 2.0).
+    # nào cho bản Ubuntu đó (ISO thử của 2.0 trước lần tải lên đầu tiên).
     if [ -n "${CARAMOS_DEBS_DIR:-}" ]; then
         python3 -I "$SCRIPT_DIR/tools/build/local_repo.py" write "$out" "$CARAMOS_DEBS_DIR"/*.deb >/dev/null ||
             error "Không tạo được kho .deb ở $out từ $CARAMOS_DEBS_DIR"

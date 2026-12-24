@@ -1,9 +1,3 @@
-caramos-desktop (2.0.0-0caramos1) resolute; urgency=medium
-
-  * Release CaramOS 2.0.0.
-
- -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 11:10:10 +0700
-
 caramos-desktop (1.7.0-0caramos1) noble; urgency=medium
 
   * First version: the look, the settings and the defaults of CaramOS as

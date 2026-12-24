@@ -418,17 +418,40 @@ def started_by_hand(args: argparse.Namespace) -> bool:
     return not args.unattended
 
 
+ON_PACKAGES_THREAD = "caramos-ota-on-packages"
+
+
 def on_packages() -> bool:
     """Whether this computer runs on the CaramOS packages (seed.runs_on_packages): not one of 1.x, nor one whose
-    handover has begun and not ended. False when that cannot be told. Never raises."""
+    handover has begun and not ended. False when that cannot be told: its module is missing, raises, ends the program or
+    does not answer within GATE_SECONDS (as gate(): a module that hangs must not keep later checks from starting).
+    Never raises."""
 
-    try:
-        from caramos_ota_update.seed import runs_on_packages   # not above: the engine starts without it
+    said: list[Any] = []
 
-        return runs_on_packages()
-    except Exception as error:   # noqa: BLE001 - then everything goes as up to 1.7.0
-        log_warn(f"Cannot tell whether this computer runs on packages: {type(error).__name__}: {error}")
+    def ask() -> None:
+        try:
+            from caramos_ota_update.seed import runs_on_packages   # not above: the engine starts without it
+
+            said.append(bool(runs_on_packages()))
+        except BaseException as error:   # noqa: BLE001 - SystemExit too
+            said.append(error)
+
+    if any(thread.name == ON_PACKAGES_THREAD for thread in threading.enumerate()):
+        log_warn("Cannot tell whether this computer runs on packages: an earlier question has no answer yet")
         return False
+    try:
+        thread = threading.Thread(target=ask, name=ON_PACKAGES_THREAD, daemon=True)
+        thread.start()
+        thread.join(GATE_SECONDS)
+    except RuntimeError as error:   # no thread can be started
+        said.append(error)
+    if said and isinstance(said[0], bool):
+        return said[0]
+    # Then everything goes as up to 1.7.0.
+    why = f"{type(said[0]).__name__}: {said[0]}" if said else "no answer in time"
+    log_warn(f"Cannot tell whether this computer runs on packages: {why}")
+    return False
 
 
 def desktop_waits(args: argparse.Namespace, version: str) -> bool:

@@ -89,6 +89,7 @@ class Actor {
     contains(a) { return a === this || this.kids.some(k => k.contains(a)); }
     set_position(x, y) { this.at = [x, y]; } get_transformed_position() { return [300, 200]; }
     get_preferred_width() { return [170, 170]; } get_preferred_height() { return [0, 30 * this.kids.length]; }
+    get_children() { return this.kids; } emit(name, ...a) { this.on[name](this, ...a); }
     destroy() { this.gone = true; } destroy_all_children() { this.kids = []; } set_width() {}
     set_line_alignment() {} get clutter_text() { return new Actor(); }
     add_style_class_name() {} add_style_pseudo_class() {} remove_style_pseudo_class() {}
@@ -97,7 +98,7 @@ class Actor {
 const St = {BoxLayout: Actor, Button: Actor, Label: Actor, Icon: Actor, Widget: Actor, Align: {}};
 const Clutter = {EVENT_STOP: 'stop', EVENT_PROPAGATE: 'on', EventType: {BUTTON_PRESS: 1, SCROLL: 2, MOTION: 3},
                  KEY_Escape: 'Esc', KEY_Menu: 'Menu', KEY_Super_L: 'S', KEY_Super_R: 'R', KEY_Right: '>', KEY_Left: '<',
-                 KEY_Down: 'v', KEY_Up: '^', ActorAlign: {}};
+                 KEY_Down: 'v', KEY_Up: '^', KEY_Return: 'Enter', ActorAlign: {}};
 const shell = {ui_scale: 1, logError: e => errors.push(String(e))};
 const imports = {gi: {GLib, Gio, Clutter, St, GdkPixbuf: {}, Pango: {EllipsizeMode: {}, Alignment: {}}, Gtk: {},
                        Cinnamon: {AppSystem: {get_default: () => ({lookup_app: id => known[id] || null})}}},
@@ -105,7 +106,7 @@ const imports = {gi: {GLib, Gio, Clutter, St, GdkPixbuf: {}, Pango: {EllipsizeMo
 const load = (name, what) => new Function('imports', 'require', 'global', 'module',
     fs.readFileSync(path.join(process.argv[1], name), 'utf8') + `\nreturn ${what};`)(
     imports, n => (n === './appmenu' ? appmenu : {}), shell, {});
-const appmenu = load('appmenu.js', '{appItems, place}');
+const appmenu = load('appmenu.js', '{appItems, menuKey, place}');
 const labels = items => items.map(i => i.label);
 const press = (button, x = 100, y = 100, source = null) => ({get_button: () => button, get_coords: () => [x, y],
     type: () => Clutter.EventType.BUTTON_PRESS, get_source: () => source});
@@ -234,6 +235,28 @@ class StartMenuTests(unittest.TestCase):
         self.assertEqual(engine.LABEL_SHADOW, engine.XFCE_LABEL_COLOURS["light"]["shadow"])
 
 
+class StopPanelTests(unittest.TestCase):
+    def stop(self, ends_with: str | None) -> list[str]:
+        """The steps of stop_panel() with a panel that ends at this step only; None: no panel runs."""
+        xfce, steps = vendored("xfce"), []
+
+        def run(args: list[str], **options: object) -> subprocess.CompletedProcess:
+            steps.append(" ".join(a for a in args if a in ("--quit", "pkill", "-KILL")))
+            if args[1] == "--quit" and ends_with != "--quit":
+                raise subprocess.TimeoutExpired(args, options["timeout"])
+            return subprocess.CompletedProcess(args, 0)
+        with mock.patch.object(xfce.subprocess, "run", run), mock.patch.object(xfce.time, "sleep"), \
+                mock.patch.object(xfce, "panel_running", lambda: ends_with is not None and ends_with not in steps):
+            xfce.stop_panel()
+        return steps
+
+    def test_no_panel_is_left_whatever_it_answers(self) -> None:
+        self.assertEqual([], self.stop(None))
+        self.assertEqual(["--quit"], self.stop("--quit"))
+        self.assertEqual(["--quit", "pkill"], self.stop("pkill"))
+        self.assertEqual(["--quit", "pkill", "pkill -KILL"], self.stop("pkill -KILL"))
+
+
 @unittest.skipUnless(shutil.which("node"), "node is unavailable")
 class RightClickTests(unittest.TestCase):
     def run_js(self, steps: str) -> dict:
@@ -262,6 +285,23 @@ programs = []; out.noRemover = labels(appmenu.appItems(app, () => {}));
                 self.assertEqual(["Gỡ cài đặt"], out["then"])
                 self.assertEqual(["stop", None, []], out["esc"])
                 self.assertEqual([["Gỡ cài đặt"], [320, 210]], out["key"])
+
+    def test_the_keys_act_in_the_open_menu(self) -> None:
+        """Up, Down and Enter moved and started the apps behind it, as on Xfce before xfce4-caramos-plugin 2.23.0."""
+        for name, cls, make in (("winstart.js", "WinStart", "const button = m._tile(app);"),
+                                ("launchpad.js", "Launchpad", "const button = m._item(app, 0); m.items = [button];")):
+            with self.subTest(name):
+                out = self.run_js(f"const m = menuOf('{name}', '{cls}'); {make}" + """
+const small = () => m._fly || m._menu || null;
+m.selected = 0; m._onKey(key('Menu')); m._onKey(key('Enter')); out.closed = [small(), ran.slice()];
+m._onKey(key('Menu')); m._onKey(key(0xffe1)); out.shift = !!small();
+m._onKey(key('v')); m._onKey(key('v')); out.behind = m.selected; m._onKey(key('Enter')); out.ran = ran;
+""")
+                self.assertEqual([None, []], out["closed"])
+                self.assertTrue(out["shift"])
+                self.assertEqual(0, out["behind"])
+                self.assertEqual(["close", ["cinnamon-remove-application", "/usr/share/applications/org.x.Zoom.desktop"]],
+                                 out["ran"])
 
 
 if __name__ == "__main__":

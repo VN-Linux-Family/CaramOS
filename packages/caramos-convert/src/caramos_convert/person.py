@@ -57,28 +57,40 @@ def find(asked_by: int | None) -> Person | None:
     """The active graphical session of a person on seat0, or None.
 
     None also when `asked_by` names somebody else: a package installed over ssh must not put a window on the screen of
-    whoever happens to sit at the computer.
+    whoever happens to sit at the computer. Somebody who asked and works from afar (xrdp) has a graphical session without
+    a seat: the window belongs there then.
     """
-    session = (_run(["loginctl", "show-seat", "seat0", "--property=ActiveSession", "--value"]) or "").strip()
-    if not session:
+    seat = (_run(["loginctl", "show-seat", "seat0", "--property=ActiveSession", "--value"]) or "").strip()
+    found = _in_session(seat, "seat0") if seat else None
+    if found is not None and (asked_by is None or asked_by == found.uid):
+        return found
+    if asked_by is None:
         return None
+    listed = _run(["loginctl", "show-user", str(asked_by), "--property=Sessions", "--value"]) or ""
+    for session in listed.split():
+        found = _in_session(session, "")
+        if found is not None and found.uid == asked_by:
+            return found
+    return None
+
+
+def _in_session(session: str, seat: str) -> Person | None:
+    """The person of this session when it is an active graphical one on `seat` (empty: on no seat)."""
     text = _run(["loginctl", "show-session", session, "--property=Name", "--property=User", "--property=Class",
                  "--property=Type", "--property=Active", "--property=Seat", "--property=Remote",
                  "--property=Display"])
     if text is None:
         return None
     values = _properties(text)
-    if (values.get("Seat") != "seat0" or values.get("Active") != "yes" or values.get("Class") != "user"
-            or values.get("Type") not in GRAPHICAL or values.get("Remote") == "yes"):
+    if (values.get("Seat", "") != seat or values.get("Active") != "yes" or values.get("Class") != "user"
+            or values.get("Type") not in GRAPHICAL or (seat and values.get("Remote") == "yes")):
         return None
     try:
         uid = int(values.get("User", ""))
     except ValueError:
         return None
-    if uid == 0 or (asked_by is not None and asked_by != uid):
-        return None
     name = values.get("Name", "")
-    if not name:
+    if uid == 0 or not name:
         return None
     return Person(uid, name, environment(uid, name, display=values.get("Display", "")))
 

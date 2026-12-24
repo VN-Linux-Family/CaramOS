@@ -20,9 +20,8 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from .install import LEFTOVERS
 from .journal import STATE
-from .view import MINT_LISTS, OUR_FILES
+from .view import LEFTOVERS, MINT_LISTS, OUR_FILES
 
 ADDED, CHANGED, REMOVED, REPLACED = "added", "changed", "removed", "replaced"
 # The kernel keeps its notes for root under the first name, and in a namespace of a user under the second.

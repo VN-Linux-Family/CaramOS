@@ -85,6 +85,15 @@ class BeginTests(InstallCase):
         self.assertEqual(after.keys() - before.keys(), {"var/lib/caramos", "var/lib/caramos/converting"})
         self.assertEqual({name: after[name] for name in before}, before)
 
+    def test_an_account_whose_drive_is_away_later(self) -> None:
+        """A power cut, and the computer goes on before its network is up: whoever was there at the beginning is in the list."""
+        computer = self.computer()
+        install.begin(computer.view, NAMES, "cinnamon", computer.root)
+        (computer.root / "home/lan").rmdir()
+        self.assertEqual("converted", computer.convert())
+        listed = json.loads(computer.read(f"{STATE}/accounts.json"))["accounts"]
+        self.assertEqual(["lan"], [entry["user"] for entry in listed.values()])
+
     def test_plain_mint_has_nothing_to_move(self) -> None:
         self.assertEqual(self.moves(self.computer(person=False)), {})
 

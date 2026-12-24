@@ -147,16 +147,23 @@ check_computer() {
 
 # -- 2. the file -----------------------------------------------------------------------------------------------------
 make_work() {
-    WORK=$(mktemp -d "${TMPDIR:-/tmp}/caramos-mint.XXXXXXXX")
+    if ! WORK=$(mktemp -d "${TMPDIR:-/tmp}/caramos-mint.XXXXXXXX" 2>/dev/null); then
+        WORK=''
+        stop "Ổ đĩa hết chỗ hoặc không ghi được, nên chưa tải được gì. Bạn dọn bớt file (ví dụ trong Thùng rác và thư mục Tải về) rồi chạy lại dòng lệnh.$UNCHANGED_VI" \
+            "The disk is full or cannot be written, so nothing was downloaded. Free some space (the Trash and the Downloads folder, for example), then run the line again.$UNCHANGED_EN"
+    fi
     # apt reads the file as the user _apt. Nobody but root can write here.
     chmod 0755 "$WORK"
 }
 
 # fetch URL FILE. curl takes https only, also after a redirect. wget follows a redirect to http as well (its --https-only
-# is for recursive downloads): there the SHA-256 alone keeps a wrong file out.
+# is for recursive downloads): there the SHA-256 alone keeps a wrong file out. Both give up a download that stands still:
+# curl by --speed-time, without which it waits for ever, wget by --timeout. --retry-max-time: no new try after that, or
+# four of them would take two and a half minutes.
 fetch() {
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 -o "$2" "$1" </dev/null
+        curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 20 --speed-limit 1 --speed-time 30 \
+            --retry-max-time 30 -o "$2" "$1" </dev/null
     elif command -v wget >/dev/null 2>&1; then
         wget -q --tries=3 --timeout=20 -O "$2" "$1" </dev/null
     else
@@ -197,6 +204,11 @@ download() {
 check_support() {
     local answer code text
     if ! dpkg-deb --fsys-tarfile "$DEB" | tar -xOf - ./usr/lib/caramos-convert/support.sh >"$WORK/support.sh"; then
+        if no_room; then
+            printf '\n' >&2
+            disk_full >&2
+            exit 1
+        fi
         stop 'File tải về không đọc được, nên không cài. Bạn chạy lại dòng lệnh sau ít phút.' \
             'The downloaded file cannot be read, so it is not installed. Run the line again in a few minutes.'
     fi
@@ -220,12 +232,13 @@ check_support() {
 }
 
 # -- 4. apt ----------------------------------------------------------------------------------------------------------
-# apt_once LOG ARGS: one apt-get, its words on the screen and in LOG. In English, because `locked` and `why` look for
+# apt_once LOG ARGS: one apt-get, its words on the screen and in LOG. Its own status counts: on a full disk tee fails, also
+# when the install worked. In English, because `locked` and `why` look for
 # English words: sudo keeps the language, so apt would speak Vietnamese on a Vietnamese computer.
 apt_once() {
     local log=$1 status=0
     shift
-    LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive apt-get -q "$@" </dev/null 2>&1 | tee "$log" || status=$?
+    LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive apt-get -q "$@" </dev/null 2>&1 | tee "$log" || status=${PIPESTATUS[0]}
     return "$status"
 }
 
@@ -256,6 +269,11 @@ apt_run() {
     done
 }
 
+# Whether not even a small file can be written any more.
+no_room() {
+    ! { head -c 65536 /dev/zero >"$WORK/room"; } 2>/dev/null
+}
+
 disk_full() {
     say 'Ổ đĩa hết chỗ. Bạn dọn bớt file (ví dụ trong Thùng rác và thư mục Tải về) rồi chạy lại dòng lệnh.' \
         'The disk is full. Free some space (the Trash and the Downloads folder, for example), then run the line again.'
@@ -269,7 +287,7 @@ why() {
     elif grep -qE "dpkg was interrupted|dpkg --configure -a" "$1"; then
         say 'Lần cài phần mềm trước trên máy bị ngắt giữa chừng. Bạn chạy lệnh sudo dpkg --configure -a, đợi xong rồi chạy lại dòng lệnh.' \
             'An earlier install on this computer was cut off. Run sudo dpkg --configure -a, wait until it ends, then run the line again.'
-    elif grep -qE 'No space left on device|You don.t have enough free space' "$1"; then
+    elif grep -qE 'No space left on device|You don.t have enough free space' "$1" || no_room; then
         disk_full
     elif grep -q 'without --allow-downgrades' "$1"; then
         say 'Máy đã có bản mới hơn của chương trình này. Bạn mở "Chuyển sang CaramOS" trong menu, hoặc gõ sudo caramos-convert.' \
@@ -330,8 +348,24 @@ stop_after() {
 }
 
 # -- 5. the window, or this terminal ---------------------------------------------------------------------------------
-# Whether the person who typed sudo sits at this computer's screen, as the engine finds them (person.py): the active
-# local graphical session of seat0 is theirs. Not over ssh, even when they are logged in at the screen as well.
+# is_mine SESSION SEAT: an active graphical session of the person who typed sudo, on this seat (empty: on none).
+is_mine() {
+    local values
+    values=$(loginctl show-session "$1" -p User -p Type -p Class -p Active -p Remote -p Seat 2>/dev/null || true)
+    if [ -n "$2" ]; then
+        case "$values" in
+            *Remote=yes*) return 1 ;;
+        esac
+    elif grep -q '^Seat=.' <<<"$values"; then
+        return 1
+    fi
+    grep -qx "User=$SUDO_UID" <<<"$values" && grep -qx 'Class=user' <<<"$values" && grep -qx 'Active=yes' <<<"$values" &&
+        grep -qxE 'Type=(x11|wayland)' <<<"$values"
+}
+
+# Whether the person who typed sudo has a screen for the window, as the engine finds them (person.py): the active local
+# graphical session of seat0 is theirs, or they work from afar (xrdp) in a desktop without a seat. Not over ssh, even
+# when they are logged in at the screen as well.
 has_screen() {
     local uid=${SUDO_UID:-} own session values
     case "$uid" in
@@ -351,13 +385,15 @@ has_screen() {
         esac
     fi
     session=$(loginctl show-seat seat0 -p ActiveSession --value 2>/dev/null || true)
-    [ -n "$session" ] || return 1
-    values=$(loginctl show-session "$session" -p User -p Type -p Class -p Active -p Remote 2>/dev/null || true)
-    case "$values" in
-        *Remote=yes*) return 1 ;;
-    esac
-    grep -qx "User=$uid" <<<"$values" && grep -qx 'Class=user' <<<"$values" && grep -qx 'Active=yes' <<<"$values" &&
-        grep -qxE 'Type=(x11|wayland)' <<<"$values"
+    if [ -n "$session" ] && is_mine "$session" seat0; then
+        return 0
+    fi
+    for session in $(loginctl show-user "$uid" -p Sessions --value 2>/dev/null || true); do
+        if is_mine "$session" ''; then
+            return 0
+        fi
+    done
+    return 1
 }
 
 # Whether caramos-convert.service runs or is about to: the postinst has just started it.

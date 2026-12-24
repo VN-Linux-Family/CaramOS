@@ -50,6 +50,22 @@ class DkmsTests(unittest.TestCase):
         self.module("card")
         self.assertEqual(self.look(), ["card"])
 
+    def test_its_sources_are_gone(self) -> None:
+        """It is loaded today, and nothing could build it for the new kernel."""
+        self.module("card", OLD)
+        (self.root / "usr/src/card-1.0/dkms.conf").unlink()
+        (self.root / "usr/src/card-1.0").rmdir()
+        self.assertEqual(self.look(), ["card"])
+
+    def test_put_there_by_hand(self) -> None:
+        self.write("proc/sys/kernel/osrelease", f"{OLD}\n")
+        for path in (f"{OLD}/extra/net/card-x.ko", f"{OLD}/updates/of-a-package.ko.zst", f"{OLD}/updates/dkms/other.ko.zst",
+                     f"{OLD}/kernel/net/wifi.ko.zst", "6.8.0-1-generic/extra/older.ko"):
+            self.write(f"usr/lib/modules/{path}")
+        self.write("var/lib/dpkg/info/driver.list", f"/lib/modules/{OLD}/updates/of-a-package.ko.zst\n")
+        self.assertEqual([(one.name, one.version, one.files) for one in dkms.look(self.root, [], "7.0.0-56.56")],
+                         [("card_x", "", frozenset({"card_x"}))])
+
     def test_built_for_a_kernel_of_the_same_series(self) -> None:
         """A computer with the newer kernels of 24.04 (HWE) runs 7.0 already."""
         self.module("card", OLD, "7.0.0-40-generic")

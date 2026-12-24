@@ -22,7 +22,8 @@ from . import dkms, mint, sources
 from .view import Known, UpgradeView
 
 # With one of these the person may go on. Every other code stops.
-NOTES = ("foreign-src", "old-address", "local-pkg", "stays", "encrypted-home", "battery", "metered")
+NOTES = ("foreign-src", "old-address", "local-pkg", "stays", "dropped", "encrypted-home", "unseen-home", "battery", "metered",
+         "metered-unknown")
 # The last series of NVIDIA's driver that 26.04 does not have any more; 535 and newer are there.
 NVIDIA_GONE = 470
 # The packages that bring the driver itself. Its libraries alone can be left over from an older one.
@@ -46,32 +47,41 @@ FOR_THE_WAY = ("caramos-upgrade", "caramos-convert")
 # What homes.py says of an account that stops here too: nobody could change a setting of such an account at its first login on
 # CaramOS 2, or its files cannot be read. The other codes are about the copy of the old look, which only caramos-convert makes.
 HOMES = (homes.FOREIGN_OWNER, homes.NOT_A_FOLDER, homes.READ_ONLY, homes.LOCKED, homes.NOT_WRITABLE, homes.UNREADABLE)
-# What starts the computer. Not grub-common: in 26.04 grub2-common has its files, and Mint takes the empty one away.
 # What was on the computer when it was installed, as dpkg's status then.
 MEDIUM = Path("var/log/installer/initial-status.gz")
+# What starts the computer. Not grub-common: in 26.04 grub2-common has its files, and Mint takes the empty one away.
 BOOT = re.compile(r"grub-pc|grub-efi-amd64(?:-signed)?|grub2-common|shim-signed")
 # What the copy of the system before the upgrade leaves out. It can be made again, no package has files in it, or it is a
 # world of its own that the upgrade does not touch.
 COPY_LEAVES_OUT = ("home", "swapfile", "swap.img", "timeshift", "tmp", "lost+found", "var/tmp", "var/cache", "var/lib/caramos-upgrade",
                    "var/lib/flatpak", "var/lib/docker", "var/lib/libvirt/images", "var/lib/snapd")
+# What Timeshift leaves out of its copies, unless the person has said otherwise: much less than we do. It copies Flatpak and
+# snap programs, and the files that the upgrade has downloaded.
+TIMESHIFT_LEAVES_OUT = ("home", "swapfile", "timeshift", "tmp", "lost+found", "var/lib/docker", "var/cache/apt/archives", "var/crash")
+# A computer that starts by UEFI. GRUB writes some 5 MB on its small partition, the new files beside the old ones.
+UEFI, EFI, EFI_BYTES = Path("sys/firmware/efi"), Path("boot/efi"), 20 * MIB
+NO_LOGIN = ("/usr/sbin/nologin", "/sbin/nologin", "/bin/false", "/usr/bin/false")
 
 
 @dataclass
 class Found:
     """`detail` of a problem, by code, is what its text needs:
 
-    dpkg-broken, held, removes, missing, behind, local-pkg, stays   names of packages, one space between them
+    dpkg-broken, held, removes, missing, behind, local-pkg, stays, dropped   names of packages, one space between them
     foreign-pkg      <address> <names>, one problem for each source
     source, foreign-src, old-address, mixed   the address, without user name and password, one problem for each
     disk             <folder> <bytes needed> <bytes free>, one for each file system
     boot             <bytes needed> <bytes free>
+    efi              <bytes needed> <bytes free>, `missing` when nothing is mounted there, or `read-only`
+    unmeasured       empty: nobody knows how much room a copy of the system takes
     file-system      <folder> <kind>
     nvidia470        the series of the driver
     cgroup1          the word on the kernel's command line, or empty when only its effect is seen
     veyon-lab        `teacher`, `student`, or empty when nobody can tell
-    dkms             <module>/<version>, one space between them: kernel modules that nobody brings for the new kernel
+    dkms             <module>/<version>, one space between them: kernel modules that nobody brings for the new kernel. One
+                     that somebody has put there by hand has no version
     home             what homes.py found, as texts.home_detail of caramos-convert writes it
-    encrypted-home   accounts, one space between them
+    encrypted-home, unseen-home   accounts, one space between them
     battery          percent
     offline          empty, or `clock`
     lists            apt's own words
@@ -112,6 +122,10 @@ def examine(view: UpgradeView, edition: str) -> Found:
         found.add("home", texts.home_detail([(item.user, item.code, item.path, item.inside, item.many) for item in findings]))
     if closed := _closed_homes(root):
         found.add("encrypted-home", " ".join(closed))
+    if unseen := _unseen_homes(root):
+        found.add("unseen-home", " ".join(unseen))
+    if (efi := _efi(root)) is not None:
+        found.add("efi", efi)
     # The lists of the new release alone take some 300 MB: where there is no room in any case they are not read.
     too_full = _too_full(root, Simulation(), 0, 0)
     room = not any(folder != "/boot" for folder, _, _ in too_full)
@@ -128,15 +142,20 @@ def examine(view: UpgradeView, edition: str) -> Found:
         found.add("nvidia470", str(series))
     if room and states:
         _packages(view, edition, states, found)
-        copy = 0 if found.timeshift == timeshift.READY and _timeshift_has_room(root) else _system_bytes(root)
-        too_full = _too_full(root, found.simulation, _rehearsal_bytes(view, found.simulation), copy)
+        copy = _copy_bytes(root, found.timeshift == timeshift.READY, found.simulation)
+        if copy is None:
+            found.add("unmeasured")
+        too_full = _too_full(root, found.simulation, _rehearsal_bytes(view, found.simulation), copy or 0)
     for folder, needed, free in too_full:
         found.add(*(("boot", f"{needed} {free}") if folder == "/boot" else ("disk", f"{folder} {needed} {free}")))
     charge = base._battery(root)
     if charge is not None and charge < LOW_BATTERY:
         found.add("battery", str(charge))
-    if base._metered(root):
+    metered = base.metered(root)
+    if metered:
         found.add("metered")
+    elif metered is None:
+        found.add("metered-unknown")
     return found
 
 
@@ -172,7 +191,7 @@ def _packages(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]
             and then[name].candidate not in ("(none)", then[name].installed)]
     if held:
         found.add("held", " ".join(held))
-    left = _without_target(view, here, then, found)
+    left, dropped = _without_target(view, here, then, found)
     _modules(view, then, found)
     names, missing = view.wanted(edition)
     if missing:
@@ -188,10 +207,11 @@ def _packages(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]
         found.add("solver")
         return
     important = {*mint.table()["important"], f"mint-meta-{edition}"}
-    chosen = _chosen(view.root, found.simulation.removals) - _replaced(view, found.simulation)
+    used = _chosen(view.root, found.simulation.removals) | _in_the_menu(view.root, found.simulation.removals)
+    used -= _replaced(view, found.simulation)
     unwanted = {*mint.removals(edition), *mint.table()["must_be_absent"]}
     lost = [name for name in found.simulation.removals if name not in unwanted and (name in important or OURS.fullmatch(name)
-            or BOOT.fullmatch(name) or name in left or name in chosen)]
+            or BOOT.fullmatch(name) or name in left or name in used)]
     if lost:
         found.add("removes", " ".join(lost))
     # What apt leaves at the version of the old release although there is another one: a pin of the person's, or a newer
@@ -204,6 +224,8 @@ def _packages(view: UpgradeView, edition: str, states: dict[str, tuple[str, str]
         found.add("behind", " ".join(behind))
     if len(old) > len(behind):
         found.add("stays", " ".join(name for name in old if name not in behind))
+    if gone := [name for name in dropped if name in stay]:
+        found.add("dropped", " ".join(gone))
 
 
 def _new_already(root: Path) -> list[str]:
@@ -232,6 +254,16 @@ def _chosen(root: Path, names: Iterable[str]) -> set[str]:
     return {name for name in names if name not in brought | with_the_system and not name.startswith("lib")}
 
 
+def _in_the_menu(root: Path, names: Iterable[str]) -> set[str]:
+    """Those that have a program in the menu. Firefox and LibreOffice came with the system, and people work with them."""
+    found = set()
+    for name in names:
+        for form in (name, f"{name}:amd64"):
+            if re.search(r"^/usr/share/applications/.+\.desktop$", base._word(root / f"var/lib/dpkg/info/{form}.list"), re.MULTILINE):
+                found.add(name)
+    return found
+
+
 def _of_the_medium(root: Path) -> set[str]:
     try:
         with gzip.open(root / MEDIUM, "rt", encoding="utf-8", errors="replace") as text:
@@ -249,29 +281,31 @@ def _replaced(view: UpgradeView, simulation: Simulation) -> set[str]:
             and word in fields.get("Provides", "")}
 
 
-def _without_target(view: UpgradeView, here: Iterable[str], then: dict[str, Known], found: Found) -> set[str]:
+def _without_target(view: UpgradeView, here: Iterable[str], then: dict[str, Known], found: Found) -> tuple[set[str], set[str]]:
     """The packages of the person that no source of the new release has. One that came from a source stops, because its
     next version would never come, or only for the old release. One that somebody installed from a file stays as it is:
-    these are the names that come back. What Mint or Ubuntu had and dropped is no matter of the person's."""
+    these are the first names that come back. The others are what Mint or Ubuntu had and dropped, and the person has asked
+    for."""
     alone = [name for name in here if name in then and not then[name].addresses
              and not OURS.fullmatch(name) and not name.startswith("linux-")]
     if not alone:
-        return set()
+        return set(), set()
     now = view.known(here, here=True)
-    files, foreign = [], {}
+    files, official, foreign = [], [], {}
     for name in alone:
         addresses = now[name].addresses if name in now else frozenset()
         if not addresses:
             files.append(name)
-        elif not any(whose(address) or base.OFFICIAL_HOST.match(address) or address in _official(view)
-                     for address in addresses):
+        elif any(whose(address) or base.OFFICIAL_HOST.match(address) or address in _official(view) for address in addresses):
+            official.append(name)
+        else:
             foreign.setdefault(min(addresses), []).append(name)
     for address, names in sorted(foreign.items()):
         found.add("foreign-pkg", f"{address} {' '.join(names)}")
     # A computer whose own lists were never read, or were cleared, has no source for anything: that says nothing.
     if files and any(one.addresses for one in now.values()):
         found.add("local-pkg", " ".join(files))
-    return set(files)
+    return set(files), _chosen(view.root, official)
 
 
 def _modules(view: UpgradeView, then: dict[str, Known], found: Found) -> None:
@@ -282,7 +316,7 @@ def _modules(view: UpgradeView, then: dict[str, Known], found: Found) -> None:
     version = min((fields.get("Version", "") for fields in kernel.values()), default="")
     alone = dkms.look(view.root, coming, version)
     if alone:
-        found.add("dkms", " ".join(f"{module.name}/{module.version}" for module in alone))
+        found.add("dkms", " ".join(f"{module.name}/{module.version}".rstrip("/") for module in alone))
 
 
 def _official(view: UpgradeView) -> set[str]:
@@ -340,6 +374,63 @@ def _closed_homes(root: Path) -> list[str]:
     return [texts.printable(user) for _, (user, home, _) in sorted(people.items()) if homes.closed(root, user, home)]
 
 
+def _unseen_homes(root: Path) -> list[str]:
+    """Who has a home that nobody can look at: an account whose home is not there now, such as on a drive that is away, and
+    a home without an account in this computer's list, because a server of an office or a school knows it."""
+    try:
+        lines = (root / "etc/passwd").read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        return []
+    people = [fields for fields in (line.split(":") for line in lines)
+              if len(fields) > 6 and fields[2].isascii() and fields[2].isdigit()]
+    there = {home for _, home, _ in accounts.people_at_home(root).values()}
+    away = [name for name, _, uid, _, _, home, shell in (fields[:7] for fields in people)
+            if accounts.FIRST_UID <= int(uid) <= accounts.LAST_UID and shell not in NO_LOGIN and home not in there]
+    numbers, homes_here = {int(fields[2]) for fields in people}, {root / fields[5].lstrip("/") for fields in people}
+    strangers = []
+    # /home/lan@school.edu, or /home/SCHOOL/lan in a folder that belongs to root.
+    for folder in [*_folders(root / "home"), *(one for top in _folders(root / "home") if _owner(top) == 0 for one in _folders(top))]:
+        uid = _owner(folder)
+        if uid >= accounts.FIRST_UID and uid not in numbers and folder not in homes_here:
+            strangers.append(folder.name)
+    return [texts.printable(name).replace(" ", "_") for name in dict.fromkeys(away + strangers)]
+
+
+def _folders(folder: Path) -> list[Path]:
+    try:
+        with os.scandir(folder) as listed:
+            return sorted(Path(entry.path) for entry in listed if entry.name[0] != "." and entry.is_dir(follow_symlinks=False))
+    except OSError:
+        return []
+
+
+def _owner(folder: Path) -> int:
+    """A file system of an account's own (sshfs) says nothing, not even to root."""
+    try:
+        return folder.stat().st_uid
+    except OSError:
+        return -1
+
+
+def _efi(root: Path) -> str | None:
+    """What is wrong with the partition that a computer with UEFI starts from. The rehearsal has no disks, and there GRUB is
+    not written. On the computer its packages fail when it cannot be, and the upgrade would stop halfway."""
+    if not (root / UEFI).is_dir():
+        return None
+    # The first question also mounts one that is mounted when somebody asks for it.
+    _, free = base._file_system(root / EFI)
+    options = None
+    for line in base._word(root / "proc/self/mountinfo").splitlines():
+        before, _, after = line.partition(" - ")
+        if before.split()[4] == f"/{EFI}" and after.split()[0] != "autofs":
+            options = {*before.split()[5].split(","), *after.split()[2].split(",")}
+    if options is None:
+        return "missing"
+    if "ro" in options:
+        return "read-only"
+    return f"{EFI_BYTES} {free}" if free < EFI_BYTES else None
+
+
 # -- the room -----------------------------------------------------------------------------------------------------------
 def _rehearsal_bytes(view: UpgradeView, simulation: Simulation) -> int:
     return rehearse.room(view, simulation) * (100 + MORE) // 100
@@ -364,10 +455,20 @@ def _too_full(root: Path, simulation: Simulation, rehearsal: int, copy: int) -> 
     return [(name, max(before, after), free) for name, before, after, free in systems.values() if free < max(before, after)]
 
 
+def _copy_bytes(root: Path, with_timeshift: bool, simulation: Simulation) -> int | None:
+    """What the copy of the system before the upgrade takes on the disk of the system. None when nobody can tell."""
+    if not with_timeshift:
+        return _system_bytes(root)
+    if _timeshift_has_room(root):
+        return 0
+    size = _system_bytes(root, TIMESHIFT_LEAVES_OUT)
+    # The files that are still to come lie on the disk by then, and it copies them too.
+    return None if size is None else size + simulation.download_bytes
+
+
 def _timeshift_has_room(root: Path) -> bool:
     """Whether Timeshift's copy needs no room on the disk of the system: it goes to another disk that is here, there is one
-    already and the next takes only what is new, or the copies are btrfs's own. Its first copy on the disk of the system
-    takes as much as ours would."""
+    already and the next takes only what is new, or the copies are btrfs's own."""
     settings = json.loads((root / timeshift.SETTINGS).read_text(encoding="utf-8"))
     if str(settings.get("btrfs_mode")).lower() == "true":
         return True
@@ -398,12 +499,12 @@ def _system_disks(root: Path) -> set[str]:
     return names
 
 
-def _system_bytes(root: Path) -> int:
-    """What a copy of the system takes. `du` stays on the file system of /, as the copy does."""
+def _system_bytes(root: Path, without: Iterable[str] = COPY_LEAVES_OUT) -> int | None:
+    """What a copy of the system takes, or None when nobody can tell. `du` stays on the file system of /, as the copy does."""
     command = ["du", "--summarize", "--one-file-system", "--block-size=1",
-               *(f"--exclude={root / name}" for name in COPY_LEAVES_OUT), str(root)]
+               *(f"--exclude={root / name}" for name in without), str(root)]
     # A file that goes away meanwhile is an error for du, and the sum is there all the same.
     done = subprocess.run(command, env={**os.environ, "LC_ALL": "C.UTF-8"}, stdin=subprocess.DEVNULL, capture_output=True,
                           text=True, errors="replace", check=False)
     size = done.stdout.split("\t")[0]
-    return int(size) if size.isdigit() else 0
+    return int(size) if size.isdigit() else None

@@ -14,7 +14,8 @@ What is wrong is one line each. The first word says what it is about, the rest i
     typing WORDS       the Vietnamese input method is not the one that was made for the new release
     login WORDS        nobody could log in
     identity FILE      it still has the name of the old release
-    source ADDRESS     a source is still for the old release, or one of ours is not there
+    source ADDRESS     a source is still for the old release, one of ours is not there, or one is there twice in two forms
+    source WORDS       the computer's own apt cannot read its sources (its words begin with E:)
     initrd WORDS       the new kernel has nothing to start with
     module NAME        a kernel module of this computer was not built for the new kernel
 """
@@ -74,7 +75,7 @@ class Before:
         lotus = view.candidates([LOTUS]).get(LOTUS, {})
         return cls(edition=edition, packages=sorted(name for name, (_, state) in view.states().items() if state == "installed"),
                    removals=sorted(simulation.removals),
-                   modules={module.name: sorted(module.files) for module in dkms.modules(view.root)},
+                   modules={module.name: sorted(module.files) for module in [*dkms.modules(view.root), *dkms.by_hand(view.root)]},
                    audit=judge._audit(view.root), typing=[lotus.get("Version", ""), lotus.get("Depends", "")])
 
     def words(self) -> dict:
@@ -109,6 +110,9 @@ def look(view: UpgradeView, before: Before) -> list[str]:
     found += _login(root, before.edition)
     found += identity(root)
     found += _sources(root)
+    # The program's view has sources of its own. With packages that miss something apt would speak of those.
+    if not words:
+        found += _some("source", view.own_faults())
     kernel = steps.new_kernel(root)
     found += _initrd(root, kernel)
     found += _some("module", dkms.without_build(root, before.modules, kernel))
@@ -188,7 +192,9 @@ def _sources(root: Path) -> list[str]:
             here |= {base.without_credentials(entry.uri).rstrip("/") for entry in base._entries(text, modern)}
     ours = {base.without_credentials(entry.uri).rstrip("/") for name in OUR_FILES
             for entry in base._entries(base._read(root / SHARE / name), name.endswith(".sources"))}
-    return _some("source", {*old, *(ours - here)})
+    # The address of the old release with the suite of the new one: `apt update` would fail for ever.
+    other = {address for address in here - ours if base.whose(address)}
+    return _some("source", {*old, *(ours - here), *other})
 
 
 def _initrd(root: Path, kernel: str) -> list[str]:

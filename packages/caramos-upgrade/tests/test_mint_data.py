@@ -112,6 +112,14 @@ class ReadTests(MintDataCase):
                 self.assertEqual(code, 2, said)
                 self.assertIn(words, said)
 
+    def test_a_list_that_nobody_acts_on(self) -> None:
+        for name in ("PACKAGES_PRE_REMOVALS", "NEW_ORPHANS_TO_KEEP"):
+            for action in ("write", "check"):
+                with self.subTest(name=name, action=action):
+                    code, said = self.run_tool(action, self.deb(TEXT.replace(f"{name} = []", f'{name} = ["cups"]')))
+                    self.assertEqual(code, 2)
+                    self.assertIn(f"{name} is not empty any more", said)
+
     def test_more_than_any_mintupgrade_has(self) -> None:
         """A small file that unpacks to a lot: read as a stream, and only so far."""
         with mock.patch.object(mint_data, "MOST_UNPACKED", 100_000):

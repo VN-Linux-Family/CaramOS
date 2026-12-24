@@ -136,10 +136,13 @@ def main(argv: list[str], *, root: Path = Path("/"), env: Mapping[str, str] | No
         print(texts.word(lang, "need-root"), file=out)
         return CANNOT
     if args.report:
-        report = stages.last_report(UpgradeView(root, root / WORK.relative_to("/")))
-        print(*(written.headed(lang, report) if report else [texts.word(lang, "no-report")]), sep="\n", file=out)
+        view = UpgradeView(root, root / WORK.relative_to("/"))
+        report = stages.last_report(view)
+        lines = written.headed(lang, report, stages.is_the_same(view)) if report else [texts.word(lang, "no-report")]
+        print(*lines, sep="\n", file=out)
         return CAN if report else CANNOT
-    # The names of a person's sources are for the screen only: no file keeps them.
+    # The names of a person's sources go to the screen, and into report.json and order.json, which only root reads. No
+    # log keeps them.
     logging.basicConfig(level=logging.INFO if args.verbose else logging.CRITICAL, format="%(message)s")
     (root / LOCK).parent.mkdir(parents=True, exist_ok=True)
     with open(os.open(root / LOCK, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600), "w") as lock:

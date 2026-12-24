@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 from collections.abc import Collection
 
-from caramos_convert.view import _stanzas, _switched_on, _uris, without_credentials
+from caramos_convert.view import _stanzas, _switched_on, _uris, whose, without_credentials
 
 from . import mint
 
@@ -60,13 +60,13 @@ def switched(text: str, modern: bool, off: Collection[str]) -> str:
     lines = mapped(text, modern).split("\n")
     if not modern:
         for number, line in enumerate(lines):
-            if ONE_LINE.match(line) and _address(line) in off:
+            if ONE_LINE.match(line) and _is_off(_address(line), off):
                 lines[number] = f"# {line.lstrip()}"
         return "\n".join(lines)
     # From the end, for a line more moves those that follow.
     for stanza in reversed(_stanzas("\n".join(lines))):
         entries = _uris(stanza)
-        kept = [entry.uri for entry in entries if without_credentials(entry.uri).rstrip("/") not in off]
+        kept = [entry.uri for entry in entries if not _is_off(without_credentials(entry.uri).rstrip("/"), off)]
         if len(kept) == len(entries) or not _switched_on(stanza):
             continue
         if kept:
@@ -79,6 +79,11 @@ def switched(text: str, modern: bool, off: Collection[str]) -> str:
             else:
                 lines.insert(stanza["uris"][0][0] - 1, "Enabled: no")
     return "\n".join(lines)
+
+
+def _is_off(address: str, off: Collection[str]) -> bool:
+    """Ours too: CaramOS has files of its own for them, and in another file the address would be that of the old release."""
+    return bool(whose(address)) or address in off
 
 
 def of_the_old_release(text: str, modern: bool) -> list[str]:

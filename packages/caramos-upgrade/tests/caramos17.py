@@ -43,8 +43,9 @@ PROGRAMS = {
 root=$1; shift
 case "$BOOT_FAILS" in "$1") echo "$1 says no"; exit 1;; "full") echo "No space left on device"; exit 1;; esac
 if [ "$1" = debconf-communicate ]; then
-    read -r order name; file="$root/var/cache/debconf/${name%/*}"
-    case $order in GET) [ -e "$file" ] && echo "0 $(cat "$file")" || echo "10 $name doesn't exist";; RESET) echo 0; : > "$file";; esac
+    read -r order name value; file="$root/var/cache/debconf/${name%/*}"
+    case $order in GET) [ -e "$file" ] && echo "0 $(cat "$file")" || echo "10 $name doesn't exist";; RESET) echo 0; : > "$file";;
+        SET) echo "0 value set"; echo "$value" > "$file";; esac
     exit
 fi
 [ "$1" = update-grub ] || { echo "usr/lib/modules/$4/kernel" > "$root/boot/initrd.img-$4"; }

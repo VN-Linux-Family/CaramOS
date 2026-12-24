@@ -259,6 +259,16 @@ class UpgradeView(View):
         """What is half there after a failed upgrade is made whole, from the same files."""
         return ["apt-get", "-c", str(self.work / "apt.conf"), "-f", "install", "--no-download", "-y"]
 
+    def repair_takes(self) -> tuple[str, ...]:
+        """The packages that this repair would take away."""
+        return base._changes(self._run([*self.repair_command(), "-s", *base.NO_LOCK]).stdout).removals
+
+    def own_faults(self) -> list[str]:
+        """What the computer's own apt, with its own sources and settings, cannot live with. Every later `apt update` would
+        end with it."""
+        done = self._run(["apt-get", *NO_CACHE, *base.NO_LOCK, "-s", "check"])
+        return [without_credentials(line) for line in done.stderr.splitlines() if line.startswith("E: ")]
+
     def forget(self) -> None:
         """All of it goes: the lists, the settings and the downloads."""
         shutil.rmtree(self.work, ignore_errors=True)

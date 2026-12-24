@@ -28,7 +28,7 @@ class CliTests(unittest.TestCase):
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-upgrade-cli-")))
         self.machine = Caramos17(self.tmp)
         self.enterContext(mock.patch.object(checks.base, "_file_system", lambda path: (1, 10**12)))
-        self.enterContext(mock.patch.object(checks.base, "_metered", return_value=False))
+        self.enterContext(mock.patch.object(checks.base, "metered", return_value=False))
         self.enterContext(mock.patch.object(checks.base, "_battery", return_value=None))
 
     def snapshot(self) -> dict[str, tuple[int, int, str]]:
@@ -143,7 +143,8 @@ class CliTests(unittest.TestCase):
                 code, text = self.run_with(report)
                 self.assertEqual(code, wanted, text)
                 self.assertEqual(self.report()[0], cli.CAN)
-                self.assertEqual(self.report()[1].split("\n", 1)[1], text)
+                late = f"\n{texts.word('vi', 'outdated')}\n" if code == cli.CAN else ""
+                self.assertEqual(self.report()[1].split("\n", 1)[1], text + late, "without an order it is not that computer")
         path = self.machine.view().work / "report.json"
         self.assertEqual(path.stat().st_mode & 0o777, 0o600)
         # A look afterwards leaves it there.
@@ -187,10 +188,17 @@ class CliTests(unittest.TestCase):
                 self.assertIn(b"apt-get", (apt / "cmdline").read_bytes())
                 process.send_signal(number)
                 process.wait(20)
-                self.wait_for(lambda: not apt.exists() or b"apt-get" not in (apt / "cmdline").read_bytes())
+                self.wait_for(lambda: b"apt-get" not in self.command_of(apt))
                 self.assertEqual(self.machine.view().work.exists(), not folder_goes)
         self.assertEqual(self.machine.check(arch="arm64")[0], cli.CANNOT)
         self.assertFalse(self.machine.view().work.exists())
+
+    def command_of(self, process: Path) -> bytes:
+        try:
+            return (process / "cmdline").read_bytes()
+        except OSError:
+            # It has ended, perhaps between the opening and the reading.
+            return b""
 
     def wait_for(self, what: Callable[[], object]) -> None:
         end = time.monotonic() + 20

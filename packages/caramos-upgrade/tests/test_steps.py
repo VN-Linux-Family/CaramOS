@@ -60,11 +60,28 @@ class StepsTests(unittest.TestCase):
         self.assertIn("repair number 1", said["log"])
 
     def test_a_script_that_never_works(self) -> None:
+        """The sources stay those of the packages that are there: they are switched after the packages, and not before."""
+        mine = self.machine.source("mine.list", f"deb [trusted=yes] {FOREIGN} noble main\n")
         self.scripted("echo it says no >&2; exit 3")
         said = self.machine.upgrade(self.machine.task())
         self.assertEqual(said["code"], "apt")
+        self.assertIn("noble", mine.read_text(encoding="utf-8"))
+        self.assertIn("noble", (self.machine.root / "etc/apt/sources.list.d/fcitx5-lotus.list").read_text(encoding="utf-8"))
         self.assertIn("app", said["detail"])
         self.assertIn("it says no", said["log"])
+
+    def test_a_repair_takes_nothing_else_away(self) -> None:
+        """apt would put things right by removing a program that the person has read nothing about."""
+        task = self.machine.task()
+        self.machine.installed("tool", depends="nowhere")
+        said = self.machine.upgrade(task)
+        self.assertEqual(said["code"], "apt")
+        self.assertIn("it would take away tool", said["log"])
+        self.assertIn("tool", self.machine.view().versions())
+        task.before.removals = ["tool"]
+        said = self.machine.upgrade(task)
+        self.assertEqual(said["code"], "", said["log"])
+        self.assertNotIn("tool", self.machine.view().versions())
 
     def test_full(self) -> None:
         self.scripted("echo 'cannot write: No space left on device' >&2; exit 3")
@@ -83,11 +100,13 @@ class StepsTests(unittest.TestCase):
                     self.assertEqual(said["detail"], f"{fails} says no")
 
     def test_the_disk_is_another_one(self) -> None:
-        """grub-multi-install and grub-pc end with 1 when the disk that they have written down is not there."""
+        """grub-multi-install and grub-pc end with 1 when the disk that they have written down is not there. Those that are
+        there stay."""
         for path in ("dev/vda", "dev/disk/by-id/ata-new-part1"):
             self.machine.write(f"/{path}", "")
         for name, there, afterwards in (("grub-efi", "/dev/disk/by-id/ata-old-part1", ""),
-                                        ("grub-efi", "/dev/disk/by-id/ata-new-part1, /dev/disk/by-id/ata-old-part1", ""),
+                                        ("grub-efi", "/dev/disk/by-id/ata-new-part1, /dev/disk/by-id/ata-old-part1",
+                                         "/dev/disk/by-id/ata-new-part1\n"),
                                         ("grub-efi", "/dev/disk/by-id/ata-new-part1", None), ("grub-pc", "/dev/sda", ""),
                                         ("grub-pc", "/dev/vda", None), ("grub-pc", "", None)):
             with self.subTest(name=name, there=there):
@@ -102,6 +121,23 @@ class StepsTests(unittest.TestCase):
         said = self.machine.upgrade(self.machine.task())
         self.assertEqual((said["code"], file.read_text(encoding="utf-8")), ("", ""), said["log"])
         self.assertNotIn("repair", said["log"])
+
+    def test_a_disk_that_takes_no_loader(self) -> None:
+        """It is there, and grub-install fails on it: the package ends with 1 each time while it has the name of the disk."""
+        self.machine.write("/dev/vda", "")
+        self.machine.write("/var/cache/debconf/grub-pc", "/dev/vda")
+        deb = make_deb(self.tmp, "grub-pc", version="2", postinst="#!/bin/sh\n[ ! -s $DPKG_ROOT/var/cache/debconf/grub-pc ]\n")
+        self.machine.installed("grub-pc")
+        self.machine.new[UBUNTU].add("grub-pc", "2", deb=deb)
+        self.machine.publish()
+        said = self.machine.upgrade(self.machine.task())
+        self.assertEqual(said["code"], "", said["log"])
+
+    def test_our_repository_in_another_file(self) -> None:
+        """Nothing in it but the suite would be mapped, and the computer's own `apt update` would fail for ever."""
+        mine = self.machine.source("mine.list", "deb [trusted=yes] https://fcitx5-lotus.pages.dev/apt/noble noble main\n")
+        steps.switch_sources(self.machine.root, [])
+        self.assertRegex(mine.read_text(encoding="utf-8"), "^# deb ")
 
     def test_no_kernel(self) -> None:
         self.assertEqual(steps.new_kernel(self.machine.root), "")
@@ -195,6 +231,18 @@ class FinishTests(unittest.TestCase):
         self.machine.source("mine.list", "deb [trusted=yes] file:/nowhere noble main\n")
         (self.root / "etc/apt/sources.list.d/caramos-ppa.sources").unlink()
         self.assertEqual([line for line in self.look() if line.startswith("source ")], ["source file:/nowhere", f"source {PPA}"])
+
+    def test_the_computers_own_apt(self) -> None:
+        """The view has sources of its own, so its apt has nothing to say about these."""
+        self.machine.source("mine.list", f"deb [trusted=yes signed-by=/a.gpg] {UBUNTU} resolute main\n"
+                                         f"deb [trusted=yes signed-by=/b.gpg] {UBUNTU} resolute main\n")
+        found = self.look()
+        self.assertTrue(found)
+        self.assertEqual({" ".join(line.split()[:2]) for line in found}, {"source E:"}, found)
+        self.assertIn("Conflicting values", found[0] + found[-1])
+        address = "https://fcitx5-lotus.pages.dev/apt/noble"
+        self.machine.source("mine.list", f"deb [trusted=yes] {address} resolute main\n")
+        self.assertEqual(self.look(), [f"source {address}"])
 
     def test_kernel(self) -> None:
         (self.root / f"boot/initrd.img-{KERNEL}").write_text("nothing of use", encoding="utf-8")

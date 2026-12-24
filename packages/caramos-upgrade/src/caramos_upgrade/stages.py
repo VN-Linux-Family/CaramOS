@@ -3,13 +3,15 @@ rehearse. Each of them can end the way; what it has found is in the Report.
 
 When all is well there is an order (Order) in the folder of the view: what was looked at, downloaded and rehearsed. The
 next stage, which makes the way back and arms the real upgrade, belongs behind run(). It has to ask rehearsed() first: an
-order counts only for the computer as it was then.
+order counts only for the computer as it was then. It cannot ask it to go on after a cut, for with the first new package
+the computer is another one: what it needs then, its order and its journal, belongs outside of /var/cache.
 """
 
 from __future__ import annotations
 
 import contextlib
 import dataclasses
+import hashlib
 import json
 import logging
 import os
@@ -23,7 +25,7 @@ from caramos_convert.timeshift import READY
 from caramos_convert.view import ViewError
 
 from . import checks, cuts, fetch, finish, rehearse
-from .view import UpgradeView
+from .view import EXTRA, File, UpgradeView
 
 log = logging.getLogger("caramos_upgrade")
 
@@ -31,6 +33,8 @@ LOOK, FETCH, REHEARSE = STAGES = ("look", "fetch", "rehearse")
 ORDER, REPORT = "order.json", "report.json"
 # How often all of it is begun anew, because a source or the computer has changed meanwhile.
 ROUNDS = 3
+# What decides beside the packages and the sources which version apt takes.
+APT = ("etc/apt/preferences", "etc/apt/preferences.d/*", "etc/apt/apt.conf", "etc/apt/apt.conf.d/*", f"{EXTRA}/*")
 
 Say = Callable[[str, int, int], None]
 
@@ -68,9 +72,11 @@ class Order:
     edition: str
     names: list[str]
     off: list[str]
-    # The packages, accounts and sources of the computer, as rehearse.state() has them.
+    # The packages, accounts, sources and settings of apt of the computer (_state).
     state: str
     before: dict
+    # What was downloaded: name -> size, kind of sum, sum.
+    files: dict[str, list]
     rehearsed: bool = False
 
 
@@ -91,7 +97,10 @@ def run(view: UpgradeView, edition: str, *, until: str = REHEARSE, metered: bool
 
 
 def _round(view: UpgradeView, edition: str, until: str, metered: bool, say: Say) -> Report:
-    _forget(view, ORDER)
+    # A look alone says nothing about a rehearsal. All that goes further makes a report of its own (keep_report), and the
+    # order has to be the one of that report.
+    if until != LOOK or not is_the_same(view):
+        _forget(view, ORDER)
     say(LOOK, 0, 1)
     found = checks.examine(view, edition)
     plan = found.simulation
@@ -100,7 +109,7 @@ def _round(view: UpgradeView, edition: str, until: str, metered: bool, say: Say)
                     timeshift=found.timeshift == READY, problems=[list(dataclasses.astuple(one)) for one in found.problems])
     # Asked for once more below, with the network that is there then.
     if metered:
-        report.problems = [one for one in report.problems if one[0] != "metered"]
+        report.problems = [one for one in report.problems if one[0] not in ("metered", "metered-unknown")]
     if found.stops or until == LOOK:
         return report
     state = _state(view)
@@ -116,13 +125,23 @@ def _round(view: UpgradeView, edition: str, until: str, metered: bool, say: Say)
     if end.code:
         report.end = [end.code, end.detail]
         return report
-    order = Order(edition, names, list(found.off), state, before.words())
+    order = Order(edition, names, list(found.off), state, before.words(),
+                  {name: list(dataclasses.astuple(file)) for name, file in files.items()})
     if until == FETCH:
         return report
     report.stage = REHEARSE
-    result = rehearse.run(view, rehearse.Task(order.names, order.off, before), say=lambda done, whole: say(REHEARSE, done, whole))
-    # With another computer below it, neither a good end nor a bad one says anything.
-    if _state(view) != state:
+
+    def go_on(done: int, whole: int) -> None:
+        """With another computer below it, neither a good end nor a bad one says anything, and a rehearsal is long."""
+        if _state(view) != state:
+            raise _Changed
+        say(REHEARSE, done, whole)
+
+    try:
+        go_on(0, 100)
+        result = rehearse.run(view, rehearse.Task(order.names, order.off, before), say=go_on)
+        go_on(100, 100)
+    except _Changed:
         report.lines = ["changed"]
         return report
     report.lines, report.numbers = result.lines, result.numbers
@@ -131,8 +150,23 @@ def _round(view: UpgradeView, edition: str, until: str, metered: bool, say: Say)
     return report
 
 
+class _Changed(Exception):
+    """The computer is not the one of the look any more."""
+
+
 def rehearsed(view: UpgradeView) -> Order | None:
-    """The order that was rehearsed, when the computer is still the one that it was made for."""
+    """The order that was rehearsed, when the computer is still the one that it was made for and every file of the download
+    is here and whole. That reads all of them, some gigabytes."""
+    order = _order(view)
+    return order if order and not view.not_here({name: File(*words) for name, words in order.files.items()}) else None
+
+
+def is_the_same(view: UpgradeView) -> bool:
+    """Whether there is an order, and the computer is still the one that it was made for."""
+    return _order(view) is not None
+
+
+def _order(view: UpgradeView) -> Order | None:
     try:
         order = Order(**json.loads((view.work / ORDER).read_text(encoding="utf-8")))
     except (OSError, ValueError, TypeError):
@@ -141,7 +175,11 @@ def rehearsed(view: UpgradeView) -> Order | None:
 
 
 def _state(view: UpgradeView) -> str:
-    return json.dumps(shared.state(view.root), sort_keys=True)
+    settings = {}
+    for path in sorted(path for name in APT for path in view.root.glob(name)):
+        with contextlib.suppress(OSError):
+            settings[str(path.relative_to(view.root))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return json.dumps([shared.state(view.root), settings], sort_keys=True)
 
 
 # -- the files ---------------------------------------------------------------------------------------------------------
@@ -179,5 +217,3 @@ def _forget(view: UpgradeView, name: str) -> None:
 def has_download(view: UpgradeView) -> bool:
     """Whether something of a download is here, whole or in part: a mere look leaves it for the next stage."""
     return any(view.archives.rglob("*.deb*"))
-
-

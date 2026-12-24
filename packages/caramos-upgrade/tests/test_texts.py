@@ -12,6 +12,7 @@ from caramos_upgrade import checks, texts
 SOURCE = Path(texts.__file__).parent
 DETAILS = {"disk": "/ 2000000000 1000000000", "boot": "400000000 100000000", "foreign-pkg": "https://a.example.org x y",
            "file-system": "/var zfs", "battery": "20", "nvidia470": "470", "encrypted-home": "lan minh",
+           "efi": "20971520 1000000",
            "home": "lan:foreign-owner:/home/lan/ minh:locked:/home/minh/.config/dconf/user"}
 VIETNAMESE = re.compile("[ăâđêôơưàáảãạèéẻẽẹìíỉĩịòóỏõọùúủũụỳýỷỹỵ]")
 
@@ -41,12 +42,16 @@ class TextTests(unittest.TestCase):
     def test_every_problem_can_be_said(self) -> None:
         for lang in ("vi", "en"):
             for code in texts.PROBLEMS[lang]:
-                for detail in {DETAILS.get(code, "one two"), *({"", "clock"} if code in ("offline", "cgroup1") else ())}:
+                for detail in {DETAILS.get(code, "one two"), *({"", "clock"} if code in ("offline", "cgroup1") else ()),
+                               *({"missing", "read-only"} if code == "efi" else ())}:
                     with self.subTest(lang=lang, code=code, detail=detail):
                         sentence, command, words = texts.problem(lang, code, detail)
                         self.assertNotRegex(sentence + command, r"[{}]|  | [.,]")
                         self.assertRegex(sentence, r"[.!?]$")
                         self.assertEqual(words, detail if code in ("solver", "lists") else "")
+
+    def test_drivers(self) -> None:
+        self.assertIn(": v4l2loopback (0.12.7), card.", texts.problem("en", "dkms", "v4l2loopback/0.12.7 card")[0])
 
     def test_commands_and_words(self) -> None:
         self.assertEqual(texts.problem("en", "held", "a b")[1], "sudo apt-mark unhold a b")

@@ -26,14 +26,18 @@ class ReportTests(unittest.TestCase):
         self.assertIn("mất 16 phút, dùng tạm khoảng 9,0 GB", said)
         self.assertTrue(said.endswith("Phần nâng thật chưa có trong bản này."), said)
         self.assertNotIn("Từng tài khoản", said)
+        # The one step that the copy cannot show.
+        self.assertRegex(said, r"chưa thử được .*\(GRUB\)")
+        self.assertRegex(text("en", stage="rehearse", numbers=NUMBERS), "could not be tried: writing GRUB")
 
     def test_what_accounts_lose(self) -> None:
-        lines = ["closed binh", "lost-app lan a.desktop", "lost-app lan b.desktop", "lost-setting lan /x", "lost-setting lan /y",
+        lines = ["closed binh", "away chi", "lost-plugin lan whiskermenu", "lost-app lan a.desktop", "lost-app lan b.desktop", "lost-setting lan /x", "lost-setting lan /y",
                  "lost-look an Old Theme"]
         said = text("vi", stage="rehearse", numbers=NUMBERS, lines=lines)
-        self.assertIn("- lan sẽ không còn: ứng dụng a.desktop và b.desktop; 2 cài đặt mà bản mới không dùng nữa.\n", said)
+        self.assertIn("- lan sẽ không còn: ứng dụng a.desktop và b.desktop; phần whiskermenu trên thanh của Xfce; 2 cài đặt mà bản mới không dùng nữa.\n", said)
         self.assertIn("- an sẽ không còn: giao diện Old Theme.\n", said)
         self.assertIn("- binh: thư mục riêng đang khóa", said)
+        self.assertRegex(said, "- chi: thư mục riêng nằm trên một ổ")
         self.assertIn("Chạy thử ổn.", said)
 
     def test_every_code(self) -> None:
@@ -50,7 +54,7 @@ class ReportTests(unittest.TestCase):
 
     def test_the_words_of_a_program(self) -> None:
         said = text("en", stage="rehearse", lines=["apt E: it broke", "package vlc", "package mpv", "account lan dconf: damaged"])
-        self.assertIn("- The new packages stopped installing halfway.\n    In apt's own words:\n    E: it broke\n", said)
+        self.assertIn("- The new packages stopped installing halfway.\n    In the words of the program:\n    E: it broke\n", said)
         self.assertIn("- The new version of vlc, mpv does not install.\n", said)
         self.assertIn("    lan: dconf: damaged\n", said)
         self.assertNotIn("The whole upgrade was tried out", said)
@@ -77,6 +81,13 @@ class ReportTests(unittest.TestCase):
         given = Report(stage="fetch", time=1_800_000_000)
         self.assertRegex(report.headed("vi", given)[0], r"^Lúc \d\d:\d\d \d\d/\d\d/2027$")
         self.assertRegex(report.headed("en", given)[0], r"^On 2027-\d\d-\d\d \d\d:\d\d$")
+
+    def test_the_computer_is_another_one_since(self) -> None:
+        """A report that says "ready" has to say when that is over."""
+        for values, late in (({"stage": "rehearse"}, True), ({"stage": "rehearse", "lines": ["room"]}, False), ({"stage": "fetch"}, False)):
+            for same in (True, False):
+                said = "\n".join(report.headed("vi", Report(**values), same))
+                self.assertEqual(texts.word("vi", "outdated") in said, late and not same)
 
     def test_nothing_of_a_name_makes_a_line(self) -> None:
         said = text("vi", stage="rehearse", lines=["closed a\x1b[2Jb"])

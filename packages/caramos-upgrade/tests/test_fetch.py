@@ -23,7 +23,7 @@ class FetchCase(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-upgrade-fetch-")))
         self.machine = Caramos17(self.tmp)
-        self.enterContext(mock.patch.object(fetch.base, "_metered", return_value=False))
+        self.enterContext(mock.patch.object(fetch.base, "metered", return_value=False))
         self.enterContext(mock.patch.object(fetch, "WAITS", (0.01, 0.01)))
         self.view, self.names, self.files = self.planned()
         self.before = self.snapshot()
@@ -173,7 +173,7 @@ class FetchTests(FetchCase):
         self.assertEqual(list((self.view.archives / "partial").iterdir()), [])
 
     def test_metered(self) -> None:
-        with mock.patch.object(fetch.base, "_metered", return_value=True):
+        with mock.patch.object(fetch.base, "metered", return_value=True):
             self.assertEqual(self.fetch(), fetch.End("fetch-metered"))
             self.assertEqual(self.came(), [])
             self.assertEqual(self.fetch(metered=True), fetch.End())

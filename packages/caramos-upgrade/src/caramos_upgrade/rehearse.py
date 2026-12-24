@@ -21,14 +21,17 @@ What it has found is one line each. The first word is one of finish.CODES, or
     system PATH       a file that belongs to no package would be lost
     place NAME PATH   the upgrade would write in the home of an account
     account NAME WORDS   its settings cannot be read, or are not what they were
+    rewritten PATH    a file that belongs to no package gets other content, and nobody keeps the old one
+    untried           no whole rehearsal of this edition has passed yet (UNTRIED)
 
 These stop the upgrade. The person only has to know of these (NOTES):
 
     closed NAME       nobody can look into this home before its owner logs in
-    lost-app NAME WORD, lost-program, lost-look, lost-applet, lost-setting, lost-session
+    away NAME         this home is on a drive that the copy does not have
+    lost-app NAME WORD, lost-program, lost-look, lost-applet, lost-plugin, lost-setting, lost-session
                       what this account has used, and will not find any more
-    rewritten PATH    a file that belongs to no package gets other content
-    kept PATH         a settings file of the system stays as the person has made it, and the new one lies beside it
+    kept PATH         a settings file of the system stays as it is, because it is not the one of its package any more, and the
+                      new one lies beside it
 """
 
 from __future__ import annotations
@@ -40,6 +43,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -59,9 +63,11 @@ from .view import WORK, UpgradeView
 
 log = logging.getLogger("caramos_upgrade")
 
-STOPS = (*finish.CODES, "room", "copy", "changed", "apt", "grub", "system", "place", "account")
-LOST = ("app", "program", "look", "applet", "setting", "session")
-NOTES = ("closed", *(f"lost-{what}" for what in LOST), "rewritten", "kept")
+STOPS = (*finish.CODES, "room", "copy", "changed", "apt", "grub", "system", "place", "account", "rewritten", "untried")
+LOST = ("app", "program", "look", "applet", "plugin", "setting", "session")
+NOTES = ("closed", "away", *(f"lost-{what}" for what in LOST), "kept")
+# These editions get no "ready" before one whole rehearsal of theirs has ended well on a real installation.
+UNTRIED = ("xfce",)
 FOLDER = WORK.relative_to("/") / "rehearsal"
 SRC = Path(__file__).resolve().parents[1]
 # -I leaves the folder of this package out of the path.
@@ -129,6 +135,8 @@ def run(view: UpgradeView, task: Task, *, say: Callable[[int, int], None]) -> Re
         else:
             # The words of caramos-convert for an end without an answer.
             result.lines.append(f"apt {rest}" if word == "step" else line)
+    if task.before.edition in UNTRIED:
+        result.lines.append("untried")
     log.info("the rehearsal took %.0f seconds, %s: %s", time.monotonic() - started, result.numbers, "; ".join(result.lines) or "all is well")
     return result
 
@@ -250,7 +258,7 @@ def look(copy: Copy, spec: dict, everybody: list[Person], tell: Tell, started: f
         found += _session(copy, person)
         if person.uid in closed:
             log.warning("the account %s could not be read: %s", person.name, closed[person.uid])
-            found.append(f"closed {person.name}")
+            found.append(f"{'closed' if copy.reaches(person.home) else 'away'} {person.name}")
     meter.part("accounts")
     return [*dict.fromkeys(found), *meter.end(_written(copy))]
 
@@ -310,8 +318,13 @@ MADE_ANEW = re.compile(r"/etc/caramos/identity/.+|/etc/console-setup/[^/]+\.gz|/
 
 
 def _as_it_came(root: Path, path: Path, known: dict[str, str]) -> bool:
-    """Whether a settings file is the one that its package wrote, by ucf's notes: nobody has changed anything in it."""
-    return known.get(str(path)) == hashlib.md5((root / path.relative_to("/")).read_bytes(), usedforsecurity=False).hexdigest()
+    """Whether a settings file is the one that its package wrote, by ucf's notes: nobody has changed anything in it. One
+    that has gone from the computer meanwhile is nobody's loss."""
+    try:
+        content = (root / path.relative_to("/")).read_bytes()
+    except FileNotFoundError:
+        return True
+    return known.get(str(path)) == hashlib.md5(content, usedforsecurity=False).hexdigest()
 
 
 def _notes_of_ucf(root: Path) -> dict[str, str]:
@@ -348,13 +361,21 @@ def _session(copy: Copy, person: Person) -> list[str]:
     """The kind of session that the account chose at its last login."""
     for path in (copy.real / "var/lib/AccountsService/users" / person.name, copy.real / person.home.relative_to("/") / ".dmrc"):
         try:
-            match = SESSION.search(path.read_text(encoding="utf-8", errors="replace"))
+            match = SESSION.search(_of_somebody(path))
         except OSError:
             continue
         if match:
             there = [any((root / folder / f"{match[1]}.desktop").exists() for folder in SESSIONS) for root in (copy.real, copy.root)]
             return [f"lost-session {person.name} {texts.printable(match[1])}"] if there == [True, False] else []
     return []
+
+
+def _of_somebody(path: Path) -> str:
+    """The beginning of a file that an account can put there, for root: no link, no pipe that nobody writes into, no device."""
+    with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC), "rb") as file:
+        if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+            return ""
+        return file.read(1 << 16).decode("utf-8", "replace")
 
 
 def _written(copy: Copy) -> int:
@@ -377,7 +398,7 @@ def _view(root: Path) -> UpgradeView:
 
 def packages(root: Path, spec: dict, tell: Tell) -> dict:
     """The upgrade itself, as the computer will do it."""
-    outcome = steps.run(_view(root), spec["names"], spec["off"], lambda percent: tell(done=percent))
+    outcome = steps.run(_view(root), spec["names"], spec["off"], spec["before"]["removals"], lambda percent: tell(done=percent))
     return {"code": outcome.code, "detail": outcome.detail}
 
 

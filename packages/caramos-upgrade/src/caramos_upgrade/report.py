@@ -9,7 +9,7 @@ from caramos_convert.texts import joined, printable, size
 
 from . import texts
 from .rehearse import LOST
-from .stages import FETCH, LOOK, Report
+from .stages import FETCH, LOOK, REHEARSE, Report
 
 # The names in these lines are for the sentence. The rest of every other one is a program's own words.
 NAMED = ("package", "removed", "missing", "unwanted", "identity", "source", "module", "system", "rewritten", "kept")
@@ -35,10 +35,11 @@ def lines(lang: str, report: Report) -> list[str]:
     return found + _trial(lang, report)
 
 
-def headed(lang: str, report: Report) -> list[str]:
-    """A report of an earlier time, with its time."""
+def headed(lang: str, report: Report, same: bool = True) -> list[str]:
+    """A report of an earlier time, with its time. `same`: whether the computer is still the one that was rehearsed."""
     when = time.strftime("%H:%M %d/%m/%Y" if lang == "vi" else "%Y-%m-%d %H:%M", time.localtime(report.time))
-    return [texts.word(lang, "when", time=when), *lines(lang, report)]
+    late = [] if same or report.stage != REHEARSE or report.end or report.failed else ["", texts.word(lang, "outdated")]
+    return [texts.word(lang, "when", time=when), *lines(lang, report), *late]
 
 
 def listed(lang: str, heading: str, items: list[tuple[str, str]]) -> list[str]:
@@ -60,11 +61,11 @@ def _words(lang: str, words: list[str]) -> list[str]:
 def _trial(lang: str, report: Report) -> list[str]:
     kinds: dict[str, list[str]] = {}
     losses: dict[str, dict[str, list[str]]] = {}
-    closed = []
+    unseen = []
     for line in report.lines:
         code, _, rest = line.partition(" ")
-        if code == "closed":
-            closed.append(rest)
+        if code in ("closed", "away"):
+            unseen.append((code, rest))
         elif code.removeprefix("lost-") in LOST and code.startswith("lost-"):
             name, _, what = rest.partition(" ")
             losses.setdefault(name, {}).setdefault(code.removeprefix("lost-"), []).append(what)
@@ -80,7 +81,7 @@ def _trial(lang: str, report: Report) -> list[str]:
         codes = [code for code in kinds if (code in failed) == wanted]
         if codes:
             found += [texts.word(lang, heading), *(line for code in codes for line in _kind(lang, code, kinds[code])), ""]
-    people = [texts.word(lang, "closed", name=printable(name)) for name in closed]
+    people = [texts.word(lang, code, name=printable(name)) for code, name in unseen]
     for name, lost in losses.items():
         things = [texts.LOSSES[lang][kind].format(names=joined(lang, lost[kind]), count=len(lost[kind])) for kind in LOST if kind in lost]
         people.append(texts.word(lang, "losing", name=printable(name), things="; ".join(things)))

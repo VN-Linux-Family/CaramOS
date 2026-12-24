@@ -12,6 +12,7 @@ import re
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from collections.abc import Callable
 from pathlib import Path
@@ -98,14 +99,19 @@ class LookTests(unittest.TestCase):
         self.assertEqual(self.look(), ["login /usr/sbin/lightdm", "system /usr/sbin/lightdm"])
 
     def test_files_of_nobody(self) -> None:
-        """One that goes stops the upgrade. One with new content, and a settings file that stays, the person hears of."""
+        """One that goes stops the upgrade, and so does one with new content: the old one is gone then. Of a settings file that
+        stays the person hears."""
         self.scripted("rm $DPKG_ROOT/etc/mine.conf")
         self.assertEqual(self.look(), ["system /etc/mine.conf"])
         shutil.rmtree(self.tmp / "two")
         self.scripted("echo new > $DPKG_ROOT/etc/mine.conf; : > $DPKG_ROOT/etc/app.conf.dpkg-dist")
         found = self.look()
         self.assertEqual(found, ["rewritten /etc/mine.conf", "kept /etc/app.conf"])
-        self.assertEqual(rehearse.Result(found).stops, [])
+        self.assertEqual(rehearse.Result(found).stops, ["rewritten /etc/mine.conf"])
+
+    def test_a_file_that_goes_meanwhile(self) -> None:
+        """From the computer itself, while the rehearsal looks at the copy."""
+        self.assertTrue(rehearse._as_it_came(self.tmp, Path("/etc/gone"), {"/etc/gone": "0"}))
 
     def test_files_that_packages_see_to(self) -> None:
         """Seen on a fresh CaramOS 1.7: two files that go on every computer, and settings that nobody had changed."""
@@ -144,11 +150,61 @@ class LookTests(unittest.TestCase):
         (self.machine.root / "home/lan/.ecryptfs").symlink_to("/home/.ecryptfs/lan/.ecryptfs")
         self.assertEqual(self.look(), ["closed lan"])
 
+    def test_a_home_on_a_drive_that_the_copy_does_not_have(self) -> None:
+        """Nothing about it is encrypted."""
+        self.enterContext(mock.patch.object(FolderCopy, "out_of_reach", (Path("/home/lan"),)))
+        self.assertEqual(self.look(), ["away lan"])
+
     def test_a_session_that_goes(self) -> None:
         self.machine.write("/usr/share/xsessions/gnome.desktop", "x")
         self.machine.write("/var/lib/AccountsService/users/lan", "[User]\nSession=gnome\n")
         self.scripted("rm $DPKG_ROOT/usr/share/xsessions/gnome.desktop")
         self.assertIn("lost-session lan gnome", self.look())
+
+
+class SessionTests(unittest.TestCase):
+    def test_what_is_no_file_of_settings(self) -> None:
+        """An account can put anything into its home, and root reads it on the computer itself."""
+        root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-upgrade-session-")))
+        (root / "home/lan").mkdir(parents=True)
+        copy, person = mock.Mock(real=root, root=root), rehearse.Person(LAN, "lan", Path("/home/lan"), "/home/lan")
+        os.mkfifo(root / "home/lan/.dmrc")
+        self.assertEqual(rehearse._session(copy, person), [])
+        (root / "home/lan/.dmrc").unlink()
+        (root / "home/lan/.dmrc").symlink_to("/dev/zero")
+        self.assertEqual(rehearse._session(copy, person), [])
+
+
+class ProcessTests(unittest.TestCase):
+    """What becomes of the two processes in the copy that look: one that dies or hangs has not said that all is well."""
+
+    def setUp(self) -> None:
+        self.person = rehearse.Person(LAN, "lan", Path("/home/lan"), "/home/lan")
+
+    def copy(self, script: str) -> mock.Mock:
+        return mock.Mock(command=lambda *_: ["sh", "-c", script], environment=dict(os.environ), inside=Path("/"))
+
+    def test_the_checks_die(self) -> None:
+        self.assertEqual(rehearse._finished(self.copy("exit 3"), {}), ["dpkg the checks ended with 3"])
+
+    def test_the_checks_hang(self) -> None:
+        with mock.patch.object(rehearse, "FINISH_SECONDS", 0.2):
+            self.assertEqual(rehearse._finished(self.copy("exec sleep 5"), {}), ["dpkg the checks took longer than 0.2 seconds"])
+
+    def test_the_reader_of_an_account_dies(self) -> None:
+        said = rehearse._account(self.copy("echo no >&2; exit 3"), self.person, "cinnamon")
+        self.assertEqual(rehearse._compared(self.person, said, said), ["account lan no"])
+
+    def test_the_reader_of_an_account_hangs(self) -> None:
+        with mock.patch.object(rehearse, "LOGIN_SECONDS", 0.2):
+            said = rehearse._account(self.copy("exec sleep 5"), self.person, "cinnamon")
+        self.assertEqual(rehearse._compared(self.person, said, said), ["account lan it took longer than 0.2 seconds"])
+
+    def test_a_home_is_not_as_it_was(self) -> None:
+        locked = mock.Mock(user="lan", code=rehearse.HOMES[0])
+        with mock.patch.object(rehearse.finish, "look", return_value=[]), mock.patch.object(rehearse.homes, "look", return_value=[locked]):
+            found = rehearse.checked(Path("/nowhere"), {"before": rehearse.finish.Before("cinnamon").words()})
+        self.assertEqual(found, [f"account lan {rehearse.HOMES[0]}"])
 
 
 STAND_IN = """\
@@ -206,6 +262,13 @@ class RunTests(unittest.TestCase):
         self.assertEqual([done for done, _ in said], [1, 30, 60])
         self.assertFalse(self.folder.exists())
         self.assertEqual(self.run_it(["package vlc"]).stops, ["package vlc"])
+
+    def test_an_edition_that_nobody_has_tried(self) -> None:
+        """All is well there, and still nothing is ready."""
+        task = rehearse.Task(["a"], [], rehearse.finish.Before("xfce"))
+        with mock.patch.dict(trial.ENVIRONMENT, {"FOUND": '["kept /etc/a"]'}):
+            result = rehearse.run(self.view, task, say=lambda *_: None)
+        self.assertEqual((result.lines, result.stops), (["kept /etc/a", "untried"], ["untried"]))
 
     def test_it_ends_without_a_word(self) -> None:
         with mock.patch.object(rehearse, "command", lambda: [sys.executable, "-c", "raise SystemExit('unshare: no')"]):
@@ -267,7 +330,7 @@ class StageTests(unittest.TestCase):
         self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="caramos-upgrade-stages-")))
         self.machine = Caramos17(self.tmp / "one")
         self.view = self.machine.view()
-        for name, value in (("_file_system", (1, 10**12)), ("_metered", False), ("_battery", None)):
+        for name, value in (("_file_system", (1, 10**12)), ("metered", False), ("_battery", None)):
             self.enterContext(mock.patch.object(stages.checks.base, name, return_value=value))
         self.results = [rehearse.Result(["kept /etc/a"], {"upgrade": 60})]
         self.tasks: list[rehearse.Task] = []
@@ -304,6 +367,35 @@ class StageTests(unittest.TestCase):
         self.machine.installed("vlc")
         self.assertIsNone(stages.rehearsed(self.view))
 
+    def test_what_makes_an_order_worthless(self) -> None:
+        """apt would take another version, or a file of the download is gone or damaged."""
+        self.go()
+        for name in ("preferences.d/mine", "preferences", "apt.conf.d/99mine"):
+            with self.subTest(name=name):
+                path = self.machine.write(f"/etc/apt/{name}", "")
+                self.assertIsNone(stages.rehearsed(self.view))
+                path.unlink()
+                self.assertIsNotNone(stages.rehearsed(self.view))
+        file = next(self.view.archives.glob("*.deb"))
+        data = file.read_bytes()
+        for damaged in (b"\0" * len(data), None):
+            file.write_bytes(damaged) if damaged else file.unlink()
+            self.assertIsNone(stages.rehearsed(self.view))
+        file.write_bytes(data)
+        self.assertIsNotNone(stages.rehearsed(self.view))
+
+    def test_a_look_leaves_the_order(self) -> None:
+        """The last report still says that all is well. Only when the computer is another one the order goes."""
+        self.go()
+        self.go(until="look")
+        self.assertIsNotNone(stages.rehearsed(self.view))
+        self.machine.installed("vlc")
+        self.go(until="look")
+        self.assertFalse((self.view.work / stages.ORDER).exists())
+        self.go()
+        self.go(until="fetch")
+        self.assertFalse((self.view.work / stages.ORDER).exists())
+
     def test_as_far_as_asked(self) -> None:
         report = self.go(until="look")
         self.assertEqual((report.stage, self.tasks, stages.has_download(self.view)), ("look", [], False))
@@ -317,7 +409,7 @@ class StageTests(unittest.TestCase):
         self.assertEqual((report.stage, report.looked_well, stages.has_download(self.view)), ("look", False, False))
 
     def test_metered(self) -> None:
-        with mock.patch.object(stages.checks.base, "_metered", return_value=True):
+        with mock.patch.object(stages.checks.base, "metered", return_value=True):
             report = self.go()
             self.assertEqual((report.end[0], stages.has_download(self.view)), ("fetch-metered", False))
             report = self.go(metered=True)
@@ -342,6 +434,27 @@ class StageTests(unittest.TestCase):
         self.meanwhile = lambda: self.machine.installed("other", str(len(self.tasks)))
         self.assertEqual((self.go().lines, len(self.tasks)), (["changed"], stages.ROUNDS))
         self.assertIsNone(stages.rehearsed(self.view))
+
+    def test_a_change_is_noticed_at_once(self) -> None:
+        """Before the rehearsal begins, and in the middle of it: it takes a quarter of an hour."""
+        fetch = stages.fetch.run
+
+        def changing(*args: object, **how: object) -> object:
+            self.machine.installed("other", str(time.monotonic_ns()))
+            return fetch(*args, **how)
+
+        with mock.patch.object(stages.fetch, "run", changing):
+            self.assertEqual((self.go().lines, self.tasks), (["changed"], []))
+        reached = []
+
+        def long(_: object, task: rehearse.Task, *, say: Callable[[int, int], None]) -> rehearse.Result:
+            self.machine.installed("other", str(time.monotonic_ns()))
+            say(50, 100)
+            reached.append(task)
+            return rehearse.Result()
+
+        with mock.patch.object(rehearse, "run", long):
+            self.assertEqual((self.go().lines, reached), (["changed"], []))
 
     def test_a_source_is_renewed_meanwhile(self) -> None:
         ends = [stages.fetch.End("fetch-renewed", "404"), stages.fetch.End()]
@@ -379,7 +492,7 @@ class StageTests(unittest.TestCase):
 
 class CodeTests(unittest.TestCase):
     def test_every_code_has_its_sentence(self) -> None:
-        plain = {code for code in (*rehearse.STOPS, *rehearse.NOTES) if not code.startswith("lost-") and code != "closed"}
+        plain = {code for code in (*rehearse.STOPS, *rehearse.NOTES) if not code.startswith("lost-") and code not in ("closed", "away")}
         self.assertEqual(plain, set(texts.FOUND["vi"]))
         self.assertEqual(set(rehearse.LOST), set(texts.LOSSES["vi"]))
         self.assertEqual(set(stages.fetch.ENDS), set(texts.ENDS["vi"]))

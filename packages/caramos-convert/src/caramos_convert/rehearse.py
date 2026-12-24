@@ -121,7 +121,8 @@ def room(view: View, simulation: Simulation) -> int:
     if not names:
         return 0
     known = view.candidates(names)
-    kib = sum(int(size) for name in names if (size := known.get(name, {}).get("Installed-Size", "")).isdigit())
+    # apt names a package of another architecture `wine32:i386`, and its fields are under the name alone.
+    kib = sum(int(size) for name in names if (size := known.get(name.partition(":")[0], {}).get("Installed-Size", "")).isdigit())
     initrds = sum(path.stat().st_size for path in (view.root / "boot").glob("initrd.img-*") if not path.is_symlink())
     return kib * 1024 + initrds + STATE_BYTES
 

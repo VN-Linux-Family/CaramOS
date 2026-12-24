@@ -47,6 +47,8 @@ MOST, MOST_UNPACKED = 4 * 1024 * 1024, 64 * 1024 * 1024
 # A name with - or + at its end is good for dpkg, and an order for apt: take it away, put it in.
 PACKAGE = re.compile(r"[a-z0-9][a-z0-9+.-]*[a-z0-9.]")
 
+# Mint's lists that nothing here acts on. That is right as long as they are empty.
+UNUSED = ("PACKAGES_PRE_REMOVALS", "NEW_ORPHANS_TO_KEEP")
 TEXTS = {"ORIGIN_CODENAME": ("from", "mint"), "ORIGIN_BASE_CODENAME": ("from", "ubuntu"),
          "DESTINATION_CODENAME": ("to", "mint"), "DESTINATION_BASE_CODENAME": ("to", "ubuntu"),
          "KEYRING_MINT": ("keyrings", "mint"), "KEYRING_BASE": ("keyrings", "ubuntu"),
@@ -91,6 +93,8 @@ def constants(text: str) -> dict:
         raise DataError(f"constants_mint.py has something new: {', '.join(unknown)}")
     if missing := sorted(known - set(values)):
         raise DataError(f"constants_mint.py does not have {', '.join(missing)}")
+    if used := [name for name in UNUSED if values[name]]:
+        raise DataError(f"constants_mint.py: {', '.join(used)} is not empty any more, and caramos-upgrade does not act on it yet")
     table: dict = {}
     for name, place in (TEXTS | LISTS).items():
         value = values[name]

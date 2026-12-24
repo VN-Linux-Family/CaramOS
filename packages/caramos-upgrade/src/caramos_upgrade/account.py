@@ -9,7 +9,10 @@ long ago says nothing about the upgrade. What is counted, by its first word:
     program    the program of a menu entry that the person made
     look       a theme, a set of icons or a mouse pointer
     applet     a part of Cinnamon that is switched on: applet, desklet, extension
+    plugin     a part of Xfce's panel
     setting    a setting of the person's that no program knows any more
+
+The settings are those of dconf and those of Xfce (xfconf), whose keys begin with xfconf/ here.
 
 The steps that CaramOS 2 itself will do for each account at its first login do not exist yet. Their trial belongs between
 the two looks of the rehearsal (rehearse.py).
@@ -24,17 +27,27 @@ import os
 import re
 import shlex
 import subprocess
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from pathlib import Path
+from xml.etree import ElementTree
 
 DESKTOP = re.compile(r"[\w.+@-]+\.desktop")
 UUID = re.compile(r"[\w.+-]+@[\w.+-]+")
 APPLETS = re.compile(r"/org/cinnamon/enabled-(applets|desklets|extensions)")
-LOOKS = {"gtk-theme": "themes", "icon-theme": "icons", "cursor-theme": "icons"}
+CHANNELS = Path(".config/xfce4/xfconf/xfce-perchannel-xml")
+PLUGIN = re.compile(r"xfconf/xfce4-panel/plugins/plugin-\d+")
+# The end of a key -> the folder that has it. Beside the programs there is Cinnamon's own look, and in both desktops the
+# frames of the windows.
+LOOKS = {"interface/gtk-theme": "themes", "interface/icon-theme": "icons", "interface/cursor-theme": "icons",
+         "/org/cinnamon/theme/name": "themes", "/org/cinnamon/desktop/wm/preferences/theme": "themes",
+         "xfconf/xsettings/Net/ThemeName": "themes", "xfconf/xsettings/Net/IconThemeName": "icons",
+         "xfconf/xsettings/Gtk/CursorThemeName": "icons", "xfconf/xfwm4/general/theme": "themes"}
 DATA = "/usr/local/share:/usr/share"
 FLATPAK = "/var/lib/flatpak/exports/share"
 SNAP = "/var/lib/snapd/desktop"
 SECONDS = 60
+# A database without a single value is smaller.
+EMPTY = 100
 
 
 class Unreadable(Exception):
@@ -44,7 +57,8 @@ class Unreadable(Exception):
 def look(home: Path, environ: Mapping[str, str], root: Path = Path("/")) -> dict:
     """`settings`: each value that the account has set, by its key, as a sum. `there`: everything named, and whether it is
     there."""
-    values = dump(home, environ)
+    of_dconf = dump(home, environ)
+    values = of_dconf | channels(home)
     data = [home / ".local/share", home / ".local/share/flatpak/exports/share",
             *(root / place.lstrip("/") for place in (*DATA.split(":"), FLATPAK, SNAP))]
     there: dict[str, bool] = {}
@@ -55,14 +69,15 @@ def look(home: Path, environ: Mapping[str, str], root: Path = Path("/")) -> dict
         if program := _program(path):
             there[f"program {program}"] = _runs(program, environ, root)
     for key, value in values.items():
-        folder, _, last = key.rpartition("/")
-        if last in LOOKS and (name := value.strip("'")):
-            old = home / f".{LOOKS[last]}"
-            there[f"look {name}"] = any((place / name).is_dir() for place in (old, *(one / LOOKS[last] for one in data)))
+        kind = next((kind for end, kind in LOOKS.items() if key.endswith(end)), "")
+        if kind and (name := value.strip("'")):
+            there[f"look {name}"] = any((place / name).is_dir() for place in (home / f".{kind}", *(one / kind for one in data)))
         if match := APPLETS.fullmatch(key):
             for uuid in UUID.findall(value):
                 there[f"applet {uuid}"] = any((one / "cinnamon" / match[1] / uuid).is_dir() for one in data)
-    for key, known in _known(values).items():
+        if PLUGIN.fullmatch(key) and value:
+            there[f"plugin {value}"] = any((one / "xfce4/panel/plugins" / f"{value}.desktop").exists() for one in data)
+    for key, known in _known(of_dconf).items():
         there[f"setting {key}"] = known
     return {"settings": {key: hashlib.sha256(value.encode()).hexdigest()[:16] for key, value in values.items()}, "there": there}
 
@@ -86,7 +101,11 @@ def dump(home: Path, environ: Mapping[str, str]) -> dict[str, str]:
                           capture_output=True, text=True, errors="replace", timeout=SECONDS, check=False)
     if done.returncode:
         raise Unreadable(f"dconf: {done.stderr.strip() or done.returncode}")
-    return parse(done.stdout)
+    values = parse(done.stdout)
+    # Of a file that was cut or has zeros in it dconf says nothing either, and ends with 0.
+    if not values and database.stat().st_size > EMPTY:
+        raise Unreadable("dconf: the database is damaged")
+    return values
 
 
 def parse(text: str) -> dict[str, str]:
@@ -99,6 +118,29 @@ def parse(text: str) -> dict[str, str]:
             key, _, value = line.partition("=")
             values[f"/{folder}/{key}" if folder else f"/{key}"] = value
     return values
+
+
+def channels(home: Path) -> dict[str, str]:
+    """What the account has set in Xfce, as xfconf/xsettings/Net/ThemeName -> its value."""
+    values = {}
+    for path in sorted((home / CHANNELS).glob("*.xml")):
+        try:
+            text = path.read_bytes() if path.is_file() else b""
+            values |= dict(_properties(ElementTree.fromstring(text), f"xfconf/{path.stem}")) if text else {}
+        except OSError as error:
+            raise Unreadable(f"xfconf, {path.name}: {error.strerror}") from None
+        except (ElementTree.ParseError, ValueError, LookupError):
+            raise Unreadable(f"xfconf: {path.name} is damaged") from None
+    return values
+
+
+def _properties(node: ElementTree.Element, key: str) -> Iterator[tuple[str, str]]:
+    """A property can have a value, a list of values, and others below it."""
+    for one in node.findall("property"):
+        name = f"{key}/{one.get('name', '')}"
+        if "value" in one.attrib or one.get("type") == "array":
+            yield name, one.get("value", " ".join(value.get("value", "") for value in one.findall("value")))
+        yield from _properties(one, name)
 
 
 def compare(before: dict, after: dict) -> tuple[list[str], list[str]]:
@@ -164,8 +206,9 @@ def _known(values: Iterable[str]) -> dict[str, bool]:
 
 
 def _read(path: Path) -> str:
+    """Nothing of a pipe or a device, which would keep the rehearsal waiting or never end."""
     try:
-        return path.read_text(encoding="utf-8", errors="replace")
+        return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
     except OSError:
         return ""
 

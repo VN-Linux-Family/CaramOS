@@ -3,6 +3,8 @@ Vietnamese first. The codes are those of support.py and checks.py; sizes and lis
 
 from __future__ import annotations
 
+import re
+
 from caramos_convert import texts as shared
 from caramos_convert.texts import joined, plain_size, size
 
@@ -21,7 +23,7 @@ WORDS = {
         "way-back-timeshift": "Đường quay về: máy tạo một bản sao lưu bằng Timeshift trước khi nâng.",
         "problems": "Cần xử lý trước khi nâng:",
         "notes": "Bạn nên biết:",
-        "details": "Lời báo của apt:",
+        "details": "Máy báo:",
         "can": "Máy này lên CaramOS 2 được.",
         "cannot": "Máy này chưa lên CaramOS 2 được.",
         "unchanged": "Đây mới là xem thử, máy chưa đổi gì.",
@@ -37,11 +39,17 @@ WORDS = {
         "tried": "Đã chạy thử trọn việc nâng cấp trên một bản sao của máy: mất {minutes} phút, dùng tạm {written} trên ổ đĩa.",
         "found": "Chạy thử thấy có chỗ chưa ổn:",
         "accounts": "Từng tài khoản:",
-        "ready": "Chạy thử ổn. Máy này sẵn sàng lên CaramOS 2.",
-        "not-ready": "Chạy thử chưa ổn, nên máy chưa nâng.",
+        "ready": "Chạy thử ổn. Máy này sẵn sàng lên CaramOS 2. Còn một bước chưa thử được là ghi lại chương trình khởi động "
+                 "(GRUB), vì bản sao không có ổ đĩa thật.",
+        "outdated": "Từ lần chạy thử đó, phần mềm hoặc tài khoản trên máy đã đổi, nên kết quả trên không còn đúng nữa. Bạn "
+                    "chạy lại sudo caramos-upgrade --rehearse.",
+        "not-ready": "Chạy thử chưa ổn, nên máy chưa nâng. Bạn chưa rõ phải làm gì thì mở Góp ý & hỗ trợ, gửi các dòng ở "
+                     "trên cho bọn mình.",
         "later": "Phần nâng thật chưa có trong bản này.",
         "losing": "{name} sẽ không còn: {things}.",
         "closed": "{name}: thư mục riêng đang khóa vì được mã hóa, nên chưa xem được. Dữ liệu vẫn để nguyên.",
+        "away": "{name}: thư mục riêng nằm trên một ổ mà bản chạy thử không đọc được, nên chưa xem được. Dữ liệu vẫn để "
+                "nguyên.",
     },
     "en": {
         "title": "Upgrade this computer to CaramOS 2",
@@ -57,7 +65,7 @@ WORDS = {
         "way-back-timeshift": "The way back: a Timeshift snapshot is made before the upgrade.",
         "problems": "To fix before the upgrade:",
         "notes": "Good to know:",
-        "details": "In apt's own words:",
+        "details": "In the words of the program:",
         "can": "This computer can go to CaramOS 2.",
         "cannot": "This computer cannot go to CaramOS 2 yet.",
         "unchanged": "This was only a look; nothing has been changed.",
@@ -74,11 +82,17 @@ WORDS = {
                  "for that time.",
         "found": "The trial run found this:",
         "accounts": "For each account:",
-        "ready": "The trial run went well. This computer is ready for CaramOS 2.",
-        "not-ready": "The trial run did not go well, so the upgrade does not start.",
+        "ready": "The trial run went well, and this computer is ready for CaramOS 2. One step could not be tried: writing "
+                 "GRUB, the program that starts the computer. A copy has no real drive to write it to.",
+        "outdated": "The software or the accounts here have changed since then, so this result no longer counts. Run sudo "
+                    "caramos-upgrade --rehearse again.",
+        "not-ready": "The trial run did not go well, so the upgrade does not start. If you are not sure what to do, open "
+                     "Feedback & Help and send us the lines above.",
         "later": "This version cannot do the real upgrade yet.",
         "losing": "{name} will no longer have: {things}.",
         "closed": "{name}: the home folder is encrypted and closed now, so nobody could look at it. The data stays as it is.",
+        "away": "{name}: the home folder is on a drive that the trial run cannot read, so nobody could look at it. The data "
+                "stays as it is.",
     },
 }
 
@@ -123,17 +137,20 @@ PROBLEMS = {
         "file-system": "Thư mục {folder} nằm trên phân vùng {kind}, máy không chạy thử việc nâng cấp trên đó được. Bạn "
                        "chuyển {folder} sang phân vùng ext4 rồi {again}.",
         "cgroup1": "Máy đang được đặt để khởi động theo kiểu cũ của Linux (cgroup v1), CaramOS 2 không chạy được kiểu này. "
-                   "Bạn bỏ {detail} trong cài đặt của GRUB, khởi động lại rồi {again}.",
+                   "Bạn bỏ {detail} trong cài đặt của GRUB (chương trình khởi động máy, file /etc/default/grub), chạy sudo "
+                   "update-grub, khởi động lại rồi {again}.",
         "nvidia470": "Card NVIDIA của máy cần driver {detail}, mà CaramOS 2 không còn driver này. Bạn cứ dùng tiếp "
                      "CaramOS 1.7, bản này còn được cập nhật tới tháng 4/2029.",
         "veyon-lab": "Máy này thuộc một phòng máy dùng Veyon. Máy giáo viên và máy học sinh phải lên CaramOS 2 cùng nhau, "
                      "nên bạn đừng nâng riêng từng máy.",
-        "dkms": "Có driver được cài riêng cho máy này mà CaramOS 2 chưa biết lấy ở đâu cho nhân Linux mới: {names}. Nâng lúc này "
-                "thì thiết bị dùng driver đó (như Wi-Fi hay card màn hình) có thể ngừng chạy. Bạn gỡ driver này, hoặc tìm bản hỗ "
-                "trợ Linux 7.0, rồi {again}.",
+        "dkms": "Có driver được cài riêng cho máy này mà CaramOS 2 chưa biết lấy bản mới ở đâu: {names}. Nâng lúc này thì "
+                "thiết bị dùng driver đó (như Wi-Fi hay card màn hình) có thể ngừng chạy. Bạn gỡ driver này, hoặc tìm bản "
+                "hỗ trợ Linux 7.0, rồi {again}.",
         "home": "Có tài khoản trên máy đang vướng ở thư mục riêng:",
         "encrypted-home": "Thư mục riêng của {names} đang khóa vì được mã hóa. Dữ liệu vẫn để nguyên, còn cài đặt của tài "
                           "khoản sẽ được xem ở lần đăng nhập đầu tiên sau khi nâng.",
+        "unseen-home": "Chưa xem được cài đặt của {names}: thư mục riêng lúc này không có trên máy, hoặc tài khoản do máy "
+                       "chủ của cơ quan, trường học quản lý. Dữ liệu vẫn để nguyên.",
         "dpkg-broken": "Lần cài phần mềm trước còn dở: {names}. Bạn chạy dòng lệnh dưới đây rồi {again}.",
         "offline": "Máy chưa vào được mạng. Bạn kết nối mạng rồi {again}.",
         "source": "Kho phần mềm {detail} chưa đọc được cho CaramOS 2. Có thể mạng đang chập chờn, hoặc kho chưa có bản "
@@ -145,9 +162,11 @@ PROBLEMS = {
                        "hướng dẫn trên trang của họ.",
         "mixed": "Kho {detail} trên máy đã trỏ sang bản mới, tức là có người đang nâng dở bằng tay. Bạn mở Góp ý & hỗ trợ và nhắn "
                  "cho bọn mình để được giúp.",
-        "behind": "Các gói này không lên được bản cho CaramOS 2: {names}. Thường là do máy đang ghim bản cũ trong "
-                  "/etc/apt/preferences.d, hoặc kho chưa có bản mới. Bạn xem lại rồi {again}.",
-        "stays": "Các gói này ở lại bản đang có, vì bản trong kho mới thấp hơn hoặc đang bị ghim: {names}.",
+        "behind": "Các gói này không lên được bản cho CaramOS 2: {names}. Thường là do kho chưa có bản mới, hoặc có người "
+                  "đã đặt cho máy giữ bản cũ (trong thư mục /etc/apt/preferences.d). Bạn xem lại rồi {again}.",
+        "stays": "Các gói này ở lại bản đang có, vì bản trong kho mới thấp hơn, hoặc có người đã đặt cho máy giữ bản cũ: "
+                 "{names}.",
+        "dropped": "CaramOS 2 không còn các gói này: {names}. Gói bạn đang có vẫn ở lại, nhưng sẽ không được cập nhật nữa.",
         "foreign-pkg": "Các gói lấy từ kho {address} chưa có bản cho CaramOS 2: {names}. Bạn gỡ các gói này, hoặc chờ kho "
                        "ra bản mới rồi {again}.",
         "local-pkg": "Không kho nào có các gói này, thường là gói bạn tự cài từ file: {names}. Khi nâng, các gói này vẫn ở lại "
@@ -160,26 +179,36 @@ PROBLEMS = {
         "solver": "Chưa tính được cách nâng máy này.",
         "disk": "Ổ chứa {folder} còn trống {free}, mà cần {needed} để tải về, chạy thử và cất bản sao hệ thống. Bạn dọn bớt "
                 "rồi {again}.",
-        "boot": "Phân vùng /boot còn trống {free}, mà cần {needed} cho nhân Linux mới. Bạn gỡ bớt nhân cũ rồi {again}.",
+        "boot": "Phân vùng /boot còn trống {free}, mà cần {needed} để chứa nhân Linux mới (phần lõi của hệ thống). Bạn gỡ "
+                "bớt nhân cũ rồi {again}.",
+        "efi": "Phân vùng khởi động /boot/efi còn trống {free}, mà cần {needed}. Trong đó có file khởi động của máy, có khi "
+               "của cả Windows, nên bạn đừng tự xóa. Mở Góp ý & hỗ trợ và nhắn cho bọn mình.",
+        "unmeasured": "Chưa đo được hệ thống trên máy chiếm bao nhiêu chỗ, nên chưa biết ổ đĩa có đủ chỗ cất bản sao không. "
+                      "Bạn {again}. Vẫn vậy thì mở Góp ý & hỗ trợ và nhắn cho bọn mình.",
         "battery": "Pin còn {detail}%. Bạn cắm sạc trước khi nâng nhé.",
         "metered": "Máy đang dùng mạng tính tiền theo dung lượng, mà nâng cấp phải tải nhiều.",
+        "metered-unknown": "Chưa rõ mạng đang dùng có tính tiền theo dung lượng không, mà nâng cấp phải tải nhiều. Đang "
+                           "dùng 4G hay phát Wi-Fi từ điện thoại thì bạn đổi mạng khác trước khi tải.",
     },
     "en": {
         "live": "This computer runs from a USB stick or a disc. Start the system on its own drive, then try again.",
         "file-system": "{folder} is on a {kind} partition, where the upgrade cannot be tried out first. Move {folder} to an "
                        "ext4 partition, then {again}.",
         "cgroup1": "This computer is set to start with the old control groups (cgroup v1), which CaramOS 2 does not "
-                   "support. Take {detail} out of the settings of GRUB, restart, then {again}.",
+                   "support. Take {detail} out of the settings of GRUB, the program that starts the computer "
+                   "(/etc/default/grub), run sudo update-grub, restart, then {again}.",
         "nvidia470": "The NVIDIA card needs the driver {detail}, which CaramOS 2 no longer has. Please stay on CaramOS "
                      "1.7; it gets updates until April 2029.",
         "veyon-lab": "This computer belongs to a lab with Veyon. The computers of the teacher and the students have to go "
                      "to CaramOS 2 together, so please do not upgrade a single one.",
-        "dkms": "These kernel modules were built for this computer, and nothing brings them for the new Linux kernel: {names}. "
+        "dkms": "These drivers were added to this computer separately, and CaramOS 2 has no new version of them: {names}. "
                 "What needs them, such as Wi-Fi or the graphics card, could stop working. Remove them, or get versions that "
                 "support Linux 7.0, then {again}.",
         "home": "Some accounts have trouble with their home folder:",
         "encrypted-home": "The home folders of {names} are encrypted and closed now. The data stays as it is; the settings "
                           "are looked at when the owner first logs in after the upgrade.",
+        "unseen-home": "Nobody could look at the settings of {names}: the home folder is not on this computer now, or a "
+                       "server of an office or a school keeps the account. The data stays as it is.",
         "dpkg-broken": "An earlier install did not finish: {names}. Run the line below, then {again}.",
         "offline": "There is no network. Connect, then {again}.",
         "source": "The repository {detail} cannot be read for CaramOS 2. The network may be unsteady, or the repository "
@@ -191,10 +220,12 @@ PROBLEMS = {
                        "look at the instructions on their site.",
         "mixed": "The repository {detail} on this computer is that of the new release already: somebody has begun the upgrade by "
                  "hand. Open Feedback & Help and write to us, and we will help you.",
-        "behind": "These packages do not get their version for CaramOS 2: {names}. Either this computer pins the old one in "
-                  "/etc/apt/preferences.d, or the repository does not have the new one yet. Look into that, then {again}.",
-        "stays": "These packages stay at the version that is here, because the new repositories have an older one or because "
-                 "they are pinned: {names}.",
+        "behind": "These packages do not get their version for CaramOS 2: {names}. Either the repository does not have it "
+                  "yet, or somebody has told this computer to keep the old one (in the folder /etc/apt/preferences.d). Look "
+                  "into that, then {again}.",
+        "stays": "These packages stay at the version that is here, because the new repositories have an older one, or "
+                 "because somebody has told this computer to keep them: {names}.",
+        "dropped": "CaramOS 2 no longer has these packages: {names}. What is installed stays, and gets no more updates.",
         "foreign-pkg": "These packages from {address} do not exist for CaramOS 2 yet: {names}. Remove them, or wait for "
                        "the repository, then {again}.",
         "local-pkg": "No repository has these packages, which were installed from a file: {names}. They are not upgraded, "
@@ -207,10 +238,18 @@ PROBLEMS = {
         "solver": "No way to upgrade this computer was found.",
         "disk": "The drive of {folder} has {free} free. {needed} is needed for the download, the trial run and the copy of "
                 "the system. Make room, then {again}.",
-        "boot": "The partition /boot has {free} free, and the new Linux kernel needs {needed}. Remove old kernels, then "
-                "{again}.",
+        "boot": "The partition /boot has {free} free, and the new Linux kernel, the core of the system, needs {needed}. "
+                "Remove old kernels, then {again}.",
+        "efi": "The start partition /boot/efi has {free} free, and {needed} is needed. It has the files that start this "
+               "computer, and often those of Windows, so please do not delete anything there. Open Feedback & Help and "
+               "write to us.",
+        "unmeasured": "The size of the system could not be measured, so nobody knows whether a copy of it fits on the disk. "
+                      "Please {again}. If that does not help, open Feedback & Help and write to us.",
         "battery": "The battery is at {detail}%. Please plug in the charger before the upgrade.",
         "metered": "This network is metered, and the upgrade downloads a lot.",
+        "metered-unknown": "This computer cannot tell whether you pay for this network by the megabyte, and the upgrade "
+                           "downloads a lot. If it is mobile data or the hotspot of a phone, use another network for the "
+                           "download.",
     },
 }
 
@@ -251,9 +290,9 @@ FOUND = {
         "typing": "Bộ gõ tiếng Việt chưa lên bản dành cho CaramOS 2, nâng lúc này có thể không gõ được tiếng Việt.",
         "login": "Nâng xong có thể không đăng nhập được.",
         "identity": "Nâng xong, hệ thống vẫn ghi tên bản cũ trong {names}.",
-        "source": "Nâng xong, có kho phần mềm vẫn là của bản cũ: {names}.",
-        "initrd": "Nhân Linux mới chưa khởi động được.",
-        "module": "Driver {names} không chạy được với nhân Linux mới, thiết bị dùng driver này sẽ ngừng chạy.",
+        "source": "Nâng xong, có kho phần mềm không dùng được với bản mới: {names}.",
+        "initrd": "Nhân Linux mới (phần lõi của hệ thống) chưa khởi động được.",
+        "module": "Driver {names} không chạy được trên CaramOS 2, thiết bị dùng driver này sẽ ngừng chạy.",
         "grub": "Chưa ghi được menu khởi động.",
         "room": "Ổ đĩa gần đầy giữa lúc chạy thử. Bạn dọn bớt rồi chạy lại.",
         "copy": "Chưa tạo được bản sao của máy để chạy thử.",
@@ -261,8 +300,12 @@ FOUND = {
         "system": "Nâng cấp sẽ làm mất file không thuộc phần mềm nào: {names}.",
         "place": "Nâng cấp sẽ động vào thư mục riêng của tài khoản: {names}.",
         "account": "Có tài khoản không giữ được cài đặt:",
-        "rewritten": "Các file này sẽ có nội dung mới: {names}.",
-        "kept": "Các file cài đặt mà bạn đã sửa được giữ nguyên: {names}. Bản mới của từng file nằm ngay bên cạnh.",
+        "rewritten": "Nâng cấp sẽ ghi đè các file này, nội dung đang có trong đó sẽ mất: {names}. File nào bạn tự tạo thì "
+                     "chuyển sang thư mục khác rồi chạy lại.",
+        "kept": "Các file cài đặt này đã khác với bản gốc nên được giữ nguyên: {names}. Bản mới của từng file nằm ngay bên "
+                "cạnh.",
+        "untried": "Bọn mình chưa thử xong việc nâng cấp cho CaramOS bản Xfce, nên máy dùng bản này chưa nâng được. Bạn chờ "
+                   "bản sau của công cụ này nhé.",
     },
     "en": {
         "package": "The new version of {names} does not install.",
@@ -276,9 +319,9 @@ FOUND = {
         "typing": "The Vietnamese input method did not get its version for CaramOS 2, so typing Vietnamese could fail.",
         "login": "After the upgrade nobody might be able to log in.",
         "identity": "After the upgrade the system would still carry the old name in {names}.",
-        "source": "After the upgrade these repositories would still be those of the old release: {names}.",
-        "initrd": "The new Linux kernel could not start.",
-        "module": "{names} did not build for the new Linux kernel. The devices that need it would stop working.",
+        "source": "After the upgrade these repositories would not work with the new release: {names}.",
+        "initrd": "The new Linux kernel, the core of the system, could not start.",
+        "module": "The driver {names} does not work with CaramOS 2. The devices that need it would stop working.",
         "grub": "The boot menu could not be written.",
         "room": "The disk was nearly full during the trial run. Make room, then run this again.",
         "copy": "No copy of this computer could be made for the trial run.",
@@ -286,19 +329,23 @@ FOUND = {
         "system": "The upgrade would lose files that belong to no package: {names}.",
         "place": "The upgrade would write in somebody's home folder: {names}.",
         "account": "Some accounts would not keep their settings:",
-        "rewritten": "These files get new content: {names}.",
-        "kept": "The settings files that you changed stay as they are: {names}. The new version of each lies beside it.",
+        "rewritten": "The upgrade would overwrite these files, and what is in them now would be lost: {names}. Move those "
+                     "that you made yourself to another folder, then run this again.",
+        "kept": "These settings files are not the original ones any more, so they stay as they are: {names}. The new "
+                "version of each lies beside it.",
+        "untried": "We have not finished testing the upgrade of the Xfce edition, so this computer has to wait for a later "
+                   "version of this tool.",
     },
 }
 
 # What an account loses, in one list.
 LOSSES = {
     "vi": {"app": "ứng dụng {names}", "program": "chương trình {names}", "look": "giao diện {names}",
-           "applet": "tiện ích {names} của Cinnamon", "setting": "{count} cài đặt mà bản mới không dùng nữa",
-           "session": "kiểu đăng nhập {names}"},
+           "applet": "tiện ích {names} của Cinnamon", "plugin": "phần {names} trên thanh của Xfce",
+           "setting": "{count} cài đặt mà bản mới không dùng nữa", "session": "kiểu đăng nhập {names}"},
     "en": {"app": "the apps {names}", "program": "the programs {names}", "look": "the themes {names}",
-           "applet": "the Cinnamon add-ons {names}", "setting": "{count} settings that the new release does not use",
-           "session": "the session {names}"},
+           "applet": "the Cinnamon add-ons {names}", "plugin": "the parts {names} of the Xfce panel",
+           "setting": "{count} settings that the new release does not use", "session": "the session {names}"},
 }
 
 # The same codes when `detail` is another than usual.
@@ -306,15 +353,23 @@ VARIANTS = {
     "vi": {
         "clock": "Ngày giờ trên máy đang bị chậm nên chưa đọc được kho phần mềm. Bạn chỉnh lại ngày giờ rồi {again}.",
         "unreadable": "Danh sách phần mềm của máy đang bị lỗi, dpkg không đọc được.",
-        "cgroup": "Máy đang chạy theo kiểu cũ của Linux (cgroup v1), CaramOS 2 không chạy được kiểu này. Bạn xem lại các tham "
-                  "số khởi động trong GRUB rồi {again}.",
+        "cgroup": "Máy đang chạy theo kiểu cũ của Linux (cgroup v1), CaramOS 2 không chạy được kiểu này. Bạn xem lại các "
+                  "tham số khởi động trong GRUB (chương trình khởi động máy) rồi {again}.",
+        "efi-missing": "Máy khởi động từ phân vùng /boot/efi, mà lúc này hệ thống không thấy phân vùng đó. Bạn khởi động "
+                       "lại rồi {again}. Vẫn vậy thì mở Góp ý & hỗ trợ và nhắn cho bọn mình.",
+        "efi-read-only": "Phân vùng khởi động /boot/efi đang chỉ cho đọc, không ghi được. Bạn khởi động lại rồi {again}. "
+                         "Vẫn vậy thì phân vùng này có thể đang lỗi, bạn mở Góp ý & hỗ trợ và nhắn cho bọn mình.",
     },
     "en": {
         "clock": "The date and time of this computer are behind, so the repositories cannot be read. Set them right, then "
                  "{again}.",
         "unreadable": "The list of installed software is damaged, and dpkg cannot read it.",
-        "cgroup": "This computer runs with the old control groups (cgroup v1), which CaramOS 2 does not support. Have a look "
-                  "at the kernel's parameters in GRUB, then {again}.",
+        "cgroup": "This computer runs with the old control groups (cgroup v1), which CaramOS 2 does not support. Have a "
+                  "look at the start options in GRUB, the program that starts the computer, then {again}.",
+        "efi-missing": "This computer starts from the partition /boot/efi, and the system does not see it now. Restart, "
+                       "then {again}. If that does not help, open Feedback & Help and write to us.",
+        "efi-read-only": "Nothing can be written on the start partition /boot/efi. Restart, then {again}. If that does not "
+                         "help, the partition may be damaged: open Feedback & Help and write to us.",
     },
 }
 
@@ -337,6 +392,8 @@ def problem(lang: str, code: str, detail: str) -> tuple[str, str, str]:
         sentence = VARIANTS[lang]["clock"]
     elif code == "cgroup1" and not detail:
         sentence = VARIANTS[lang]["cgroup"]
+    elif code == "efi" and detail in ("missing", "read-only"):
+        return VARIANTS[lang][f"efi-{detail}"].format(again=word(lang, "again")), "", ""
     if code == "home":
         # The lines for each account are those of caramos-convert, which says above them what it is about.
         lines, command = shared._home(lang, detail, word(lang, "again"))
@@ -346,11 +403,14 @@ def problem(lang: str, code: str, detail: str) -> tuple[str, str, str]:
         values |= {"address": words[0], "names": ", ".join(words[1:])}
     elif code == "file-system":
         values |= {"folder": words[0], "kind": words[1]}
-    elif code in ("disk", "boot"):
+    elif code in ("disk", "boot", "efi"):
         needed, free = map(int, words[-2:])
         values |= {"folder": words[0], "needed": plain_size(lang, needed), "free": plain_size(lang, free)}
-    elif code == "encrypted-home":
+    elif code in ("encrypted-home", "unseen-home"):
         values["names"] = joined(lang, words)
+    elif code == "dkms":
+        # card/1.0
+        values["names"] = ", ".join(re.sub("/(.+)", r" (\1)", one) for one in words)
     else:
         values["names"] = ", ".join(words)
     return sentence.format(**values), COMMANDS.get(code, "").format(detail=detail), detail if code in ("solver", "lists") else ""

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -74,6 +76,74 @@ class AccountTests(unittest.TestCase):
             "app editor.desktop", "app firefox.desktop", "applet menu@cinnamon.org", "look Mint-Y", "program /opt/my app/run",
             "program tool", "setting /top"]))
 
+    def test_the_look_of_cinnamon_itself(self) -> None:
+        """The desktop and the frames of its windows have a theme each, beside that of the programs."""
+        self.values = account.parse("[org/cinnamon/theme]\nname='Desk'\n[org/cinnamon/desktop/wm/preferences]\ntheme='Frame'\n")
+        for name in ("Desk", "Frame"):
+            (self.root / "usr/share/themes" / name).mkdir()
+        before = self.look()
+        for name in ("Desk", "Frame"):
+            (self.root / "usr/share/themes" / name).rmdir()
+        self.assertEqual(account.compare(before, self.look())[1], ["look Desk", "look Frame"])
+
+    def channel(self, name: str, text: str) -> Path:
+        return self.write(f"home/lan/{account.CHANNELS}/{name}.xml",
+                          f'<?xml version="1.0" encoding="UTF-8"?>\n\n<channel name="{name}" version="1.0">\n{text}</channel>\n')
+
+    def test_xfce(self) -> None:
+        self.values = self.known = {}
+        self.channel("xsettings", """
+            <property name="Net" type="empty">
+              <property name="ThemeName" type="string" value="Mint-Y"/><property name="IconThemeName" type="string" value="Mine"/>
+            </property>
+            <property name="Gtk" type="empty"><property name="CursorThemeName" type="string" value="Pointer"/></property>""")
+        frames = self.channel("xfwm4", """
+            <property name="general" type="empty"><property name="theme" type="string" value="Frame"/></property>""")
+        self.channel("xfce4-panel", """
+            <property name="plugins" type="empty">
+              <property name="plugin-1" type="string" value="whiskermenu">
+                <property name="favorites" type="array">
+                  <value type="string" value="firefox.desktop"/><value type="string" value="gone-long-ago.desktop"/>
+                </property>
+              </property>
+              <property name="plugin-2" type="string" value="old-plugin"/>
+            </property>""")
+        for path in ("usr/share/themes/Frame", "usr/share/icons/Pointer"):
+            (self.root / path).mkdir(parents=True)
+        plugin = self.write("usr/share/xfce4/panel/plugins/whiskermenu.desktop")
+        before = self.look()
+        self.assertEqual(before["there"], {
+            "app firefox.desktop": True, "app gone-long-ago.desktop": False, "look Mint-Y": True, "look Mine": True,
+            "look Pointer": True, "look Frame": True, "plugin whiskermenu": True, "plugin old-plugin": False})
+        self.assertIn("xfconf/xfce4-panel/plugins/plugin-1/favorites", before["settings"])
+        self.assertEqual(account.compare(before, self.look()), ([], []))
+        plugin.unlink()
+        for path in ("usr/share/themes/Frame", "usr/share/icons/Pointer"):
+            (self.root / path).rmdir()
+        frames.write_text(frames.read_text(encoding="utf-8").replace("Frame", "Default"), encoding="utf-8")
+        self.assertEqual(account.compare(before, self.look()),
+                         (["xfconf/xfwm4/general/theme"], ["look Frame", "look Pointer", "plugin whiskermenu"]))
+
+    def test_xfce_damaged(self) -> None:
+        """As a file of dconf's that nobody can read. An empty one has no settings."""
+        path = self.channel("xsettings", "")
+        path.write_text("", encoding="utf-8")
+        self.assertEqual(account.channels(self.home), {})
+        for text in ("<channel><property", "\0" * 400):
+            path.write_text(text, encoding="utf-8")
+            with self.assertRaisesRegex(account.Unreadable, "xsettings.xml is damaged"):
+                self.look()
+
+    def test_a_pipe_among_the_files(self) -> None:
+        """Nobody writes into it: whoever read it would wait for ever."""
+        path = self.write("home/lan/.config/mimeapps.list")
+        path.unlink()
+        os.mkfifo(path)
+        reader = threading.Thread(target=self.look, daemon=True)
+        reader.start()
+        reader.join(5)
+        self.assertFalse(reader.is_alive())
+
     def test_settings_that_change(self) -> None:
         before = self.look()
         self.values = self.values | {"/top": "2", "/new": "1"}
@@ -93,6 +163,14 @@ class DumpTests(unittest.TestCase):
         path = self.home / ".config/dconf/user"
         path.parent.mkdir(parents=True)
         path.write_text("no database", encoding="utf-8")
+        with self.assertRaisesRegex(account.Unreadable, "damaged"):
+            account.dump(self.home, self.environ)
+
+    def test_cut_after_its_head(self) -> None:
+        """dconf prints nothing then, and ends with 0."""
+        path = self.home / ".config/dconf/user"
+        path.parent.mkdir(parents=True)
+        path.write_bytes(b"GVariant" + bytes(4000))
         with self.assertRaisesRegex(account.Unreadable, "damaged"):
             account.dump(self.home, self.environ)
 

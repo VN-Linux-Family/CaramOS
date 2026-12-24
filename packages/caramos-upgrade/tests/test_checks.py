@@ -29,7 +29,7 @@ class CheckCase(unittest.TestCase):
         self.machine = Caramos17(self.tmp)
         self.disks(10**12)
         # The battery and the network of the computer that tests are no matter here.
-        self.enterContext(mock.patch.object(checks.base, "_metered", return_value=False))
+        self.enterContext(mock.patch.object(checks.base, "metered", return_value=False))
         self.enterContext(mock.patch.object(checks.base, "_battery", return_value=None))
 
     def disks(self, room: int, boot: int | None = None) -> None:
@@ -157,9 +157,48 @@ class ComputerTests(CheckCase):
         self.machine.write("/proc/driver/nvidia/version", "")
         self.assertIsNone(checks._nvidia(self.machine.root, old))
 
+    def test_homes_that_nobody_can_look_at(self) -> None:
+        """One on a drive that is away, and one of an account that the server of a school knows."""
+        me = os.getuid() or 1000
+        self.machine.write("/etc/passwd", f"here:x:{me + 1}:1::/home/here:/bin/bash\naway:x:{me + 2}:1::/media/disk/away:/bin/bash\n"
+                                          f"scanner:x:{me + 3}:1::/nowhere:/usr/sbin/nologin\nsystem:x:100:1::/nowhere:/bin/sh\n")
+        for name in ("here", "minh@school.edu", ".hidden"):
+            (self.machine.root / "home" / name).mkdir(parents=True)
+            os.chown(self.machine.root / "home" / name, me, -1)
+        with mock.patch.object(checks.homes, "look", return_value=[]):
+            self.assertEqual(self.found(), [("unseen-home", "away minh@school.edu")])
+        # /home/SCHOOL/binh, in a folder of root's.
+        with mock.patch.object(checks, "_owner", lambda path: {"minh@school.edu": 0, "binh": 4000}.get(path.name, me + 1)):
+            (self.machine.root / "home/minh@school.edu/binh").mkdir()
+            self.assertEqual(checks._unseen_homes(self.machine.root), ["away", "binh"])
+
+    def test_the_partition_that_uefi_starts_from(self) -> None:
+        """The rehearsal has no disk, so nobody else would notice before the upgrade stops halfway."""
+        root = self.machine.root
+        line = "31 20 8:1 / /boot/efi {} shared:2 - {} /dev/sda1 {}\n"
+        self.assertEqual(self.found(), [], "a computer with BIOS")
+        (root / checks.UEFI).mkdir(parents=True)
+        self.assertEqual(self.found(), [("efi", "missing")])
+        good = line.format("rw,relatime", "vfat", "rw,fmask=0077,errors=remount-ro")
+        for text, expected in ((good, []), (line.format("rw", "autofs", "rw") + good, []),
+                               (line.format("rw", "autofs", "rw"), [("efi", "missing")]),
+                               (line.format("ro,relatime", "vfat", "rw"), [("efi", "read-only")]),
+                               (line.format("rw,relatime", "vfat", "ro,errors=remount-ro"), [("efi", "read-only")])):
+            self.machine.write("/proc/self/mountinfo", text)
+            with self.subTest(text=text), mock.patch.object(checks.base, "_not_copied", return_value=[]):
+                self.assertEqual(self.found(), expected)
+        for free, expected in ((20 * MIB - 1, f"{20 * MIB} {20 * MIB - 1}"), (20 * MIB, None)):
+            self.machine.write("/proc/self/mountinfo", good)
+            with mock.patch.object(checks.base, "_file_system", lambda path, free=free: (3, free if path.name == "efi" else 10**12)):
+                self.assertEqual(checks._efi(root), expected)
+
+    def test_nobody_knows_what_the_network_costs(self) -> None:
+        with mock.patch.object(checks.base, "metered", return_value=None):
+            self.assertEqual(self.found(), [("metered-unknown", "")])
+
     def test_battery_and_metered(self) -> None:
         with mock.patch.object(checks.base, "_battery", return_value=checks.LOW_BATTERY - 1), \
-                mock.patch.object(checks.base, "_metered", return_value=True):
+                mock.patch.object(checks.base, "metered", return_value=True):
             self.assertEqual(self.found(), [("battery", str(checks.LOW_BATTERY - 1)), ("metered", "")])
 
 
@@ -248,7 +287,7 @@ class SourceTests(CheckCase):
         self.machine.installed("old-tool")
         self.mirror("noble", "resolute")
         self.machine.read_own_lists()
-        self.assertEqual(self.found(), [])
+        self.assertEqual(self.found(), [("dropped", "old-tool")])
 
     def test_the_old_release_in_the_address(self) -> None:
         for name, suite in (("24.04/prod", "noble"), ("xUbuntu_24.04", "stable")):
@@ -293,11 +332,17 @@ class PackageTests(CheckCase):
         self.assertEqual(self.found(), [("local-pkg", "from-a-file")])
 
     def test_dropped_by_ubuntu(self) -> None:
-        self.machine.repositories[UBUNTU].add("old-tool")
-        self.machine.installed("old-tool")
+        """A program that the person has asked for gets no more updates. What came with something else goes without a word."""
+        for name in ("old-tool", "old-helper"):
+            self.machine.repositories[UBUNTU].add(name)
+            self.machine.installed(name)
+        self.machine.write("/var/lib/apt/extended_states", "Package: old-helper\nArchitecture: amd64\nAuto-Installed: 1\n")
         self.machine.publish()
         self.machine.read_own_lists()
-        self.assertEqual(self.found(), [])
+        self.assertEqual(self.found(), [("dropped", "old-tool")])
+        # One that goes is named once.
+        self.machine.new[MINT].add("cinnamon", "28", fields="Conflicts: old-tool\n")
+        self.assertEqual(self.found(), [("removes", "old-tool")])
 
     def test_held(self) -> None:
         self.machine.installed("fcitx5", status="hold ok installed")
@@ -456,6 +501,15 @@ class PackageTests(CheckCase):
             with self.subTest(left=left):
                 self.assertEqual({word for code, names in self.found() if code == "removes" for word in names.split()}, set(left.split()))
 
+    def test_removes_a_program_of_the_menu(self) -> None:
+        """It came with the system, and people work with it: Firefox, LibreOffice."""
+        self.machine.installed("firefox")
+        self.machine.write("/var/lib/dpkg/info/firefox.list", "/usr/share/applications/firefox.desktop\n")
+        self.machine.new[UBUNTU].add("firefox")
+        self.machine.new[MINT].add("cinnamon", "28", fields="Conflicts: firefox\n")
+        self.machine.write("/var/log/installer/initial-status.gz", gzip.compress(b"Package: firefox\n"))
+        self.assertEqual(self.found(), [("removes", "firefox")])
+
     def test_what_mint_takes_away(self) -> None:
         """Its own lists are no surprise, whoever has asked for the package."""
         name = checks.mint.removals("cinnamon")[0]
@@ -607,6 +661,23 @@ class RoomTests(CheckCase):
             self.assertEqual([code for code, _ in self.found()], ["disk"])
             self.machine.write("/timeshift/snapshots/2026-12-01_10-00-01/info.json", "{}")
             self.assertEqual(self.found(), [])
+
+    def test_the_first_copy_of_timeshift(self) -> None:
+        """It takes more than ours: Flatpak and snap programs, and all that the upgrade has downloaded."""
+        root = self.machine.root
+        self.timeshift("cccc")
+        size = checks._system_bytes(root)
+        for name in ("var/lib/flatpak/a", "var/lib/snapd/b", "var/cache/caramos-upgrade/archives/c.deb", "var/lib/docker/d", "home/e"):
+            self.machine.write(f"/{name}", "")
+            (root / name).write_bytes(b"x" * MIB)
+        plan = Simulation(download_bytes=5 * MIB)
+        self.assertLess(checks._copy_bytes(root, False, plan) - size, MIB)
+        self.assertEqual((checks._copy_bytes(root, True, plan) - size) // MIB, 3 + 5)
+
+    def test_nobody_knows_how_much_room_the_copy_takes(self) -> None:
+        self.machine.program("du", "#!/bin/sh\nexit 1\n")
+        with mock.patch.dict("os.environ", {"PATH": f"{self.tmp}/bin:{os.environ['PATH']}"}):
+            self.assertEqual(self.found(), [("unmeasured", "")])
 
     def test_what_needs_room(self) -> None:
         plan = Simulation(download_bytes=3 * GIB, disk_bytes=2 * GIB)

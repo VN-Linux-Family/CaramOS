@@ -47,10 +47,12 @@ class Outcome:
     detail: str = ""
 
 
-def run(view: UpgradeView, names: Sequence[str], off: Collection[str], bar: Callable[[int], None]) -> Outcome:
-    """`names` and `off` are those of the look, and every file is in the cache. `bar` gets the percent."""
+def run(view: UpgradeView, names: Sequence[str], off: Collection[str], removals: Collection[str],
+        bar: Callable[[int], None]) -> Outcome:
+    """`names`, `off` and `removals` (what the plan takes away) are those of the look, and every file is in the cache. `bar`
+    gets the percent."""
     forget_lost_disks(view.root)
-    outcome = packages(view, names, lambda percent: bar(percent * 9 // 10))
+    outcome = packages(view, names, removals, lambda percent: bar(percent * 9 // 10))
     if outcome.code:
         return outcome
     # After the packages: a file that is as its package brought it gets its new form from the package, and dpkg asks nothing.
@@ -61,13 +63,24 @@ def run(view: UpgradeView, names: Sequence[str], off: Collection[str], bar: Call
 def forget_lost_disks(root: Path) -> None:
     """A computer that got another disk, or whose disk is a clone, still has the name of the old one in debconf. With
     nobody there to answer, GRUB's packages fail over it, and so would the whole upgrade. Without a name the one for UEFI
-    takes the partition at /boot/efi, and the one for BIOS leaves on the disk what starts the computer today."""
+    takes the partition at /boot/efi, and the one for BIOS leaves on the disk what starts the computer today. Of several
+    disks those that are there stay written down."""
     for question in LOADER_PLACES:
         code, _, value = _debconf(root, f"GET {question}").partition(" ")
-        gone = [name for name in value.replace(",", " ").split() if code == "0" and not (root / name.lstrip("/")).exists()]
-        if gone:
-            log.warning("%s names %s, which is not there: it is asked anew", question, ", ".join(gone))
-            _debconf(root, f"RESET {question}")
+        names = value.replace(",", " ").split() if code == "0" else []
+        there = [name for name in names if (root / name.lstrip("/")).exists()]
+        if there != names:
+            log.warning("%s names %s, which is not there", question, ", ".join(name for name in names if name not in there))
+            _debconf(root, f"SET {question} {', '.join(there)}" if there else f"RESET {question}")
+
+
+def _without_the_loader(view: UpgradeView) -> None:
+    """grub-install can fail on a disk that is there, too: no room before the first partition. The package ends with 1 then,
+    each time, and the computer would stay half upgraded over it. Without a disk it comes through, and the loader that is
+    on the disk goes on starting the computer."""
+    if view.states().get("grub-pc", ("", "installed"))[1] != "installed":
+        log.warning("GRUB cannot be written on its disk: the one that is there stays")
+        _debconf(view.root, f"RESET {LOADER_PLACES[0]}")
 
 
 def _debconf(root: Path, order: str) -> str:
@@ -78,14 +91,19 @@ def _debconf(root: Path, order: str) -> str:
     return done.stdout.strip()
 
 
-def packages(view: UpgradeView, names: Sequence[str], bar: Callable[[int], None]) -> Outcome:
+def packages(view: UpgradeView, names: Sequence[str], removals: Collection[str], bar: Callable[[int], None]) -> Outcome:
     environment = {**view.environment(), **locks.UNATTENDED}
     words = ""
     for number in range(TRIES):
         if number:
             log.warning("the packages did not come through; repair number %s", number)
+            _without_the_loader(view)
             locks.dpkg(view.root, ["--configure", "-a"])
-            locks.run(view.repair_command(), environment, together=True)
+            # Only what the person has read about may go. Without the repair the next try says what is wrong.
+            if more := sorted(set(view.repair_takes()) - set(removals)):
+                log.error("no repair by apt: it would take away %s", ", ".join(more))
+            else:
+                locks.run(view.repair_command(), environment, together=True)
         done = locks.run(view.upgrade_command(names), environment, bar, together=True)
         if done.returncode == 0:
             return Outcome()

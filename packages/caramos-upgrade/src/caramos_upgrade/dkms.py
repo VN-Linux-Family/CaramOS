@@ -2,7 +2,8 @@
 kernel, and a module that does not build for it is a device that no longer works.
 
 look() is for the time before the download: which modules have nobody who would bring them for the new kernel. The rehearsal
-builds them all, and without_build() says for which that did not work."""
+builds them all, and without_build() says for which that did not work. A module that somebody has put into the folders of the
+kernel by hand has nobody either (by_hand)."""
 
 from __future__ import annotations
 
@@ -16,11 +17,15 @@ MODULES = Path("usr/lib/modules")
 SOURCE = re.compile(r"/usr/src/([^/]+)/dkms\.conf")
 ONLY_FOR = re.compile(r"""^\s*BUILD_EXCLUSIVE_KERNEL=["']?([^"'\n]*)""", re.MULTILINE)
 SERIES = re.compile(r"\d+\.\d+")
+RUNNING = Path("proc/sys/kernel/osrelease")
+# Where modules lie that did not come with the kernel. DKMS has its own folder in the second.
+BY_HAND, OF_DKMS = ("extra", "updates"), "dkms"
 
 
 @dataclass(frozen=True)
 class Module:
-    """`kernels`: those that it is built for here. `files`: the names of its kernel objects, without their ends."""
+    """`version` is empty for one that was put there by hand. `kernels`: those that it is built for here. `files`: the names of
+    its kernel objects, without their ends."""
 
     name: str
     version: str
@@ -39,6 +44,23 @@ def modules(root: Path) -> list[Module]:
     return found
 
 
+def by_hand(root: Path) -> list[Module]:
+    """The modules of the kernel that runs which neither DKMS nor a package has brought. Of an older kernel they say nothing:
+    nobody has needed them since."""
+    try:
+        kernel = (root / RUNNING).read_text(encoding="utf-8").strip()
+    except OSError:
+        return []
+    top = root / MODULES / kernel
+    files = sorted(path for name in BY_HAND for path in (top / name).rglob("*.ko*") if path.relative_to(top).parts[1] != OF_DKMS)
+    if not files:
+        return []
+    owned = {line.partition("/modules/")[2] for listed in (root / "var/lib/dpkg/info").glob("*.list")
+             for line in listed.read_text(encoding="utf-8", errors="replace").splitlines() if f"/modules/{kernel}/" in line}
+    return [Module(_plain(path), "", (kernel,), frozenset({_plain(path)})) for path in files
+            if str(path.relative_to(root / MODULES)) not in owned]
+
+
 def look(root: Path, coming: Collection[str], kernel: str) -> list[Module]:
     """The modules that nobody brings for the new kernel. `coming`: the installed packages that some source of the new
     release has; `kernel`: the version of the new one. A module stays out of the list when its package comes in a new
@@ -52,7 +74,7 @@ def look(root: Path, coming: Collection[str], kernel: str) -> list[Module]:
         same = series and any((match := SERIES.match(one)) and match[0] == series[0] for one in module.kernels)
         if not (same and _allows(root, module, kernel)):
             alone.append(module)
-    return alone
+    return alone + by_hand(root)
 
 
 def without_build(root: Path, before: Mapping[str, Collection[str]], kernel: str) -> list[str]:

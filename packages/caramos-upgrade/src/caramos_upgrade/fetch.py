@@ -71,7 +71,7 @@ def run(view: UpgradeView, names: Sequence[str], files: dict[str, File], *, mete
         say(whole - total + done, whole)
 
     while missing:
-        if not metered and base._metered(view.root):
+        if not metered and base.metered(view.root):
             return End("fetch-metered")
         rest = sum(files[name].size for name in missing)
         before = _bytes(view)

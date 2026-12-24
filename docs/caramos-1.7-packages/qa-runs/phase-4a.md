@@ -207,6 +207,7 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | ISO-08 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | ISO-08 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
 | PERF-01 | máy cài từ ISO, Cinnamon, 2 GB | 14 | đạt | [số đo](phase-2.md#ram-sau-đăng-nhập-perf-01) |
+| PERF-01 | máy cài từ ISO, Xfce, 2 GB | 14 | đạt | [số đo](phase-2.md#ram-sau-đăng-nhập-perf-01) |
 | DEF-01 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |
 | DEF-01 | máy cài từ ISO, Xfce | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14-xfce) |
 | DEF-02 | máy cài từ ISO, Cinnamon | 14 | đạt | [chi tiết](phase-2.md#bản-dựng-cuối-test14) |

@@ -25,8 +25,8 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 
 | Giai đoạn | Số case | Đạt | trong đó phải chạy lại | Đạt một phần | Trượt | Chưa chạy | P0 chưa đủ bằng chứng |
 |---|---|---|---|---|---|---|---|
-| GĐ2 | 88 | 81 | 0 | 7 | 0 | 0 | 6 trên 78 |
-| GĐ3 | 24 | 23 | 10 | 1 | 0 | 0 | 1 trên 18 |
+| GĐ2 | 88 | 82 | 0 | 6 | 0 | 0 | 5 trên 78 |
+| GĐ3 | 24 | 22 | 10 | 1 | 0 | 1 | 2 trên 18 |
 | GĐ4a | 71 | 36 | 20 | 31 | 0 | 4 | 31 trên 61 |
 | GĐ4b | 91 | 62 | 62 | 26 | 0 | 3 | 24 trên 79 |
 
@@ -48,7 +48,6 @@ Thời gian là ước chừng công của một người trên một máy, khô
 |---|---|---|---|
 | ISO-05 | Nút "Thoát" ở trang bàn phím của trình cài đặt, lỗi có từ 1.5.2: đã có bản sửa, chờ xem trên máy | 2 giờ | Có |
 | REG-02 | Báo cho người dùng khi bản mới chỉ gồm gói: sửa ở 1.7.0.1 | – | – |
-| PERF-01 | Máy ảo 2 GB, ba lần mỗi ISO, đang đo | 2 giờ | Có |
 | REL-01 | Bấm giờ lần tải lên PPA thử tới | Làm cùng lần tải | Có |
 
 ### GĐ3
@@ -235,7 +234,7 @@ Các biên bản khác nhau:
 | ISO-08 | P0 | đạt | [phase-2.md](phase-2.md), "Bản dựng cuối (~test14)" và phần Xfce | ISO `e4613306`, gói `~test14` | – |
 | ISO-09 | P2 | đạt một phần | [phase-2.md](phase-2.md), "Khởi động, phiên chạy thử và trình cài đặt" | `ee464db7` | mới đo bản Xfce |
 | APP-01 | P0 | đạt | job "caramos-app-center tests", [run 51427939905](https://github.com/VN-Linux-Family/CaramOS/actions/runs/51427939905) | `3a4588e8` | – |
-| PERF-01 | P0 | đạt một phần | [phase-2.md](phase-2.md), "So máy cài từ ISO mới…" | `f836d1c9` / `d1ce33e9` | mới đo một lần, máy 4 GB (899→897 và 695→675 MiB); case đòi máy 2 GB, ba lần; nhóm g09 của job 2e-13b chưa chạy (máy dựng không rảnh) |
+| PERF-01 | P0 | đạt | [phase-2.md](phase-2.md), "RAM sau đăng nhập (PERF-01)" | ISO `e4613306`, gói `~test14` | – |
 | PERF-04 | P1 | đạt | [phase-4b-p1.md](phase-4b-p1.md) | 1.6.0.1, bản thử `1.7.0.1~test17` và ISO `~test11` | – |
 | REL-01 | P0 | đạt một phần | mục "Đếm bước phát hành" ở trên; [phase-4a-release.md](phase-4a-release.md); [phase-2.md](phase-2.md), "Tập một bản sửa nóng theo danh sách 1.7.x" | `3a4588e8` | danh sách đã ngắn hơn; còn bấm giờ lần tải lên PPA thử (dưới 30 phút công người) |
 | REL-05 | P0 | đạt | `packages/caramos-ota/tests/`: `test_release_history.py` và các test cùng tên | `3a4588e8` | – |

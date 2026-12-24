@@ -195,4 +195,4 @@ Bản thử N = 13, commit `3a4588e81`. Phần 10b-2: máy cài từ ISO của N
 | REL-01 | máy của người phát hành | 13, 14 | đạt | [chi tiết](phase-4a-release.md#rel-01) |
 | REL-02 | Launchpad thật | 14, 15 | đạt | [chi tiết](phase-4a-release.md#rel-02) |
 | REL-04, phần thử | Launchpad thật, `caram2a`, `caramxfce2a` | 13, 14, 15 | đạt | [chi tiết, có chặng chưa thấy](phase-4a-release.md#rel-04-phần-thử) |
-| ROL-08 | `caram2a`, `caramxfce2a` | 14 | chưa làm: chờ các lượt thử khác xong với ~test14 | [chi tiết](phase-4a-release.md#rol-08) |
+| ROL-08 | `caram2a`, `caramxfce2a` | 14 | đạt | [chi tiết, còn chờ bản kế tiếp](phase-4a-release.md#rol-08) |

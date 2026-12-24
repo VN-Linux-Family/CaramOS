@@ -192,6 +192,12 @@ msgid ""
 "Other fixes still install as usual."
 msgstr ""
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:256
+msgid ""
+"The new kernel waits until this computer's own drivers have been tried with "
+"it. Other fixes still install as usual."
+msgstr ""
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:259
 msgid ""
 "The boot partition (/boot) has no room for the new kernel. Other fixes still "

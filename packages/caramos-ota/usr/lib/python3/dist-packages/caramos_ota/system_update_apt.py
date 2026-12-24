@@ -28,7 +28,7 @@ APT_GET = ("apt-get",
 
 # The kernel the HWE meta package brings: linux-image-generic-hwe-24.04 depends on linux-image-<release>-generic.
 KERNEL_META = "linux-image-generic-hwe-24.04"
-KERNEL_IMAGE = re.compile(r"^linux-image-(?:unsigned-)?(\d+\.\d+\.\d+-\d+-generic)$")
+KERNEL_IMAGE = re.compile(r"^linux-image-(?:unsigned-)?(\d+\.\d+\.\d+-\d+-[a-z][a-z0-9]*)$")
 NVIDIA_DKMS = re.compile(r"^nvidia-dkms-(\d+)")
 NVIDIA_MODULES = "linux-modules-nvidia-"
 

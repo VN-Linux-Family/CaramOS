@@ -225,6 +225,8 @@ class UpdateCenterSwitchTests(unittest.TestCase):
     def test_what_waits_is_said_in_words(self) -> None:
         said = ui.system_waits_text("dkms-does-not-build: evdi/1.14.2+dfsg, virtualbox/7.0.16")
         self.assertIn(": evdi, virtualbox.", said)
+        self.assertNotIn("E: no", ui.system_waits_text("dkms-not-tried: no headers: E: no"))
+        self.assertIn("have been tried", ui.system_waits_text("dkms-not-tried: no headers: E: no"))
         self.assertIn("/boot", ui.system_waits_text("no-room: /boot 120"))
         self.assertIn(" 740 MB ", ui.system_waits_text("no-room: / 740"))
         for nothing in ("", "held", "no-room: ", "dkms-does-not-build", "no-room: / x"):
@@ -236,7 +238,8 @@ class UpdateCenterSwitchTests(unittest.TestCase):
         for enabled in (True, False):
             model = ui.AutoUpdateSwitch(True, lambda wanted, finish: None, system_enabled=enabled,
                                         system_waits="dkms-does-not-build: evdi/1")
-            with mock.patch.object(ui, "_label", side_effect=lambda _gtk, text, *_classes: texts.append(text)):
+            with mock.patch.object(ui, "_escape", side_effect=lambda text: text), \
+                    mock.patch.object(ui, "_label", side_effect=lambda _gtk, text, *_classes: texts.append(text)):
                 ui._auto_update_list(gtk, mock.MagicMock(), model)
         self.assertEqual([ui.system_waits_text("dkms-does-not-build: evdi/1")], texts)
 

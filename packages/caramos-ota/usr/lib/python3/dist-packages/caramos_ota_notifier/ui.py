@@ -252,6 +252,9 @@ def system_waits_text(why: str) -> str:
         drivers = ", ".join(module.split("/")[0] for module in detail.split(", "))
         return _("The new kernel waits until this computer's own drivers work with it: %s. Other fixes still install as "
                  "usual.") % drivers
+    if reason == system_update_plan.DKMS_NOT_TRIED:
+        return _("The new kernel waits until this computer's own drivers have been tried with it. Other fixes still "
+                 "install as usual.")
     shortage = disk_shortage(detail) if reason == system_update_plan.NO_ROOM else None
     if shortage is None:
         return ""

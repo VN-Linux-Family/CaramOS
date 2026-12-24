@@ -195,6 +195,14 @@ msgstr ""
 "Kernel mới chưa cài vì driver %s trên máy này chưa chạy được với nó. Các bản "
 "vá khác vẫn cài bình thường."
 
+#: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:256
+msgid ""
+"The new kernel waits until this computer's own drivers have been tried with "
+"it. Other fixes still install as usual."
+msgstr ""
+"Kernel mới chưa cài vì chưa thử được driver trên máy này với nó. Các bản vá "
+"khác vẫn cài bình thường."
+
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:259
 msgid ""
 "The boot partition (/boot) has no room for the new kernel. Other fixes still "

@@ -39,8 +39,8 @@ Once a week (CLEANUP_DAYS)
 
 The kernel
     It waits, and the other packages go in, while a module that DKMS builds on this computer does not build for the new
-    kernel (dkms_trial), and while /boot has no room for it (shortage). An install that lacks room on the system disk is
-    not begun at all: dpkg would stay broken. Why something waits is in STATE_FILE ("waits"), for the Update Center.
+    kernel (dkms_trial) or could not be tried with it, and while / or /boot has no room for it (shortage). What lacks room
+    on the system disk without the kernel too is not begun at all: dpkg would stay broken. Why something waits is in STATE_FILE ("waits"), for the Update Center.
     When the kernel group was installed, NOTICE_FILE gets one line, the release of the new kernel, for the session's
     notifier. Nothing here restarts the computer.
 
@@ -64,12 +64,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from . import auto_update, diskspace, dkms_trial, own_apps
+from . import auto_update, diskspace, own_apps
 from .constants import EXIT_APT, EXIT_ERROR, EXIT_OK, STATE_DIR
+from .errors import Stopped
 from .logging_utils import log_error, log_info, log_warn
 from .system_update_apt import (APT_GET, auto_installed, build_packages, candidate_kernel_release, command,
                                 needs, restore_auto_command)
-from .system_update_plan import (DKMS_FAILS, NO_ROOM, PHASE_REST, PHASE_SECURITY, WOULD_REMOVE, Pkg, Plan,
+from .system_update_plan import (DKMS_FAILS, DKMS_NOT_TRIED, NO_ROOM, PHASE_REST, PHASE_SECURITY, WOULD_REMOVE, Pkg, Plan,
                                  is_kernel_package, is_security, plan as make_plan)
 
 STATE_FILE = STATE_DIR / "system-update.json"
@@ -81,6 +82,10 @@ EXIT_RETRY = 75
 APT_FAILED = 100   # apt-get's exit code for any error: a conflict, a broken package, a lock it could not take
 CLEANUP_DAYS = 7
 DEFAULT_INITRAMFS = 128 * diskspace.MIB   # when that of the running kernel cannot be read
+# Room kept on / without a new kernel. diskspace's own margin (1 GiB) is for a driver or a kernel: it would keep a security
+# fix of 5 MB away from a computer with 900 MB free.
+MARGIN = 256 * diskspace.MIB
+_stop_asked = False   # SIGTERM came in this run
 OUTPUT_LINES = 12   # lines of a failed command's output that go to the log
 
 # What apt and dpkg say when the lock timeout ran out.
@@ -347,10 +352,30 @@ def shortage(need: diskspace.Needs | None) -> list[diskspace.Shortage]:
         except OSError:
             initramfs = DEFAULT_INITRAMFS
         # diskspace always counts the rebuilt initramfs of the running kernel in /boot; only a new kernel brings it here.
-        return [one for one in diskspace.shortages(need, archives, initramfs) if need.kernels or one.path != "/boot"]
+        margin = diskspace.ROOT_MARGIN if need.kernels else MARGIN
+        return [one for one in diskspace.shortages(need, archives, initramfs, margin=margin)
+                if need.kernels or one.path != "/boot"]
     except Exception as exc:  # noqa: BLE001
         log_warn(f"System update: could not look at the free space ({type(exc).__name__}: {exc})")
         return []
+
+
+def _trial() -> Any:
+    """dkms_trial, loaded only here: this module loads before caramos-ota updates itself, and a fault in a new file must
+    not keep that update away (test_self_update_gate)."""
+
+    from . import dkms_trial
+
+    return dkms_trial
+
+
+def _sweep() -> None:
+    """What a trial left that was killed."""
+
+    try:
+        _trial().sweep()
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"System update: old trials of DKMS modules cannot be removed ({type(exc).__name__}: {exc})")
 
 
 def kernel_waits_for(snapshot: Snapshot, names: list[str]) -> str:
@@ -360,11 +385,17 @@ def kernel_waits_for(snapshot: Snapshot, names: list[str]) -> str:
     if not kernel:
         return ""
     need = reckon(kernel)
-    if lacking := [one for one in shortage(need) if one.path == "/boot"]:
+    if lacking := shortage(need):   # before the trial, which needs room itself
         return f"{NO_ROOM}: {diskspace.detail(lacking)}"
     # The kernels that really come: a computer on Ubuntu's first list (6.8) does not get the one of the HWE list.
     releases = need.kernels if need else tuple(filter(None, [snapshot.kernel_release]))
-    failing = sorted({module for release in releases for module in dkms_trial.failing(release, apt_get=APT_GET)})
+    try:
+        failing = sorted({module for release in releases for module in _trial().failing(
+            release, apt_get=APT_GET, stop_asked=lambda: _stop_asked)})
+    except Stopped:
+        raise
+    except Exception as why:  # noqa: BLE001 - dkms_trial.NotTried, or that module is broken itself
+        return f"{DKMS_NOT_TRIED}: {why or type(why).__name__}"
     return f"{DKMS_FAILS}: {', '.join(failing)}" if failing else ""
 
 
@@ -382,6 +413,8 @@ def choose(snapshot: Snapshot, last_phase: Any) -> tuple[str, Plan] | None:
             if snapshot.kernel_waits:
                 result = make_plan(snapshot.packages, phase=phase, running_kernel=running,
                                    kernel_waits_for=snapshot.kernel_waits)
+        elif any(is_kernel_package(name) for name in result.skipped):
+            snapshot.kernel_waits = ""   # for a reason of the packages (held, NVIDIA): what an earlier run found is over
         _log_plan(phase, result, snapshot.packages)
         if result.install:
             return phase, result
@@ -616,6 +649,7 @@ def _note_waits(state: dict[str, Any], snapshot: Snapshot) -> None:
 
 def _update() -> int:
     state = load_state()
+    _sweep()
     stopped = prepare()
     if stopped is not None:
         _finish(state, stopped != EXIT_OK)
@@ -628,7 +662,15 @@ def _update() -> int:
         log_info("System update: nothing to install")
     else:
         phase, result = chosen
-        if lacking := shortage(reckon(result.install)):
+        lacking = shortage(reckon(result.install))
+        if lacking and any(is_kernel_package(name) for name in result.install):
+            # The kernel is the largest part of it: without it the security fixes may fit.
+            state["waits"] = f"{NO_ROOM}: {diskspace.detail(lacking)}"
+            result = make_plan(snapshot.packages, phase=phase, running_kernel=os.uname().release,
+                               kernel_waits_for=state["waits"])
+            _log_plan(phase, result, snapshot.packages)
+            lacking = shortage(reckon(result.install)) if result.install else []
+        if lacking:
             state["waits"] = f"{NO_ROOM}: {diskspace.detail(lacking)}"
             log_error(f"System update: no room for {len(result.install)} package(s) ({diskspace.detail(lacking)} MiB "
                       "missing); nothing is installed")
@@ -665,9 +707,21 @@ def run() -> int:
         return EXIT_RETRY
     # Shutting down now (systemctl sends SIGTERM to this process only, KillMode=mixed): the install finishes first,
     # within the unit's TimeoutStopSec, as an interrupted dpkg would break later updates.
-    previous = signal.signal(signal.SIGTERM, lambda *_args: log_warn("System update: asked to stop; finishing first"))
+    global _stop_asked
+
+    def asked_to_stop(*_args: Any) -> None:
+        global _stop_asked
+        _stop_asked = True   # no trial begins any more
+        log_warn("System update: asked to stop; finishing first")
+
+    _stop_asked = False
+    previous = signal.signal(signal.SIGTERM, asked_to_stop)
     try:
         return _update()
+    except Stopped:
+        log_info("System update: the computer goes off while the drivers are tried with the new kernel; nothing is "
+                 "installed, the next run tries again")
+        return EXIT_OK
     except AptBusy as exc:
         log_info(f"System update waits: APT or dpkg is busy ({exc}); trying again in 15 minutes")
         return EXIT_RETRY

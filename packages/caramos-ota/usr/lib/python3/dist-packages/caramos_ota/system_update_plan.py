@@ -58,6 +58,7 @@ CARAMOS_PPA = "caramos-ppa"       # the OTA path upgrades it
 WOULD_REMOVE = "would-remove"     # it would remove a package, upgrade one of the CaramOS PPA's, or break (Pkg.removes)
 DKMS_NO_PREBUILT = "dkms-no-prebuilt"
 DKMS_FAILS = "dkms-does-not-build"   # with the modules: "dkms-does-not-build: evdi/1.14.2"
+DKMS_NOT_TRIED = "dkms-not-tried"    # the modules could not be tried (no network), with why: for the log
 NO_ROOM = "no-room"                  # with the place and the MiB that are missing: "no-room: /boot 120"
 GROUP_BLOCKED = "group-blocked"   # another package of the kernel group is held or would remove something
 
@@ -69,7 +70,10 @@ PROTECTED_PATTERNS = ("nvidia-*", "libnvidia-*", "xserver-xorg-video-nvidia*")
 # match from the start of the name), so the prebuilt NVIDIA modules go with the kernel and never alone.
 KERNEL_NAMES = frozenset({"linux-generic-hwe-24.04", "linux-image-generic-hwe-24.04",
                           "linux-headers-generic-hwe-24.04"})
-KERNEL_PATTERNS = ("linux-image-*", "linux-modules-*", "linux-headers-*", "linux-hwe-*")
+# Every metapackage that needs a kernel's image, of Ubuntu's first list (6.8), OEM and lowlatency too: one that went in as
+# an ordinary package would bring the kernel along although the group waits.
+KERNEL_PATTERNS = ("linux-image-*", "linux-modules-*", "linux-headers-*", "linux-hwe-*", "linux-generic*",
+                   "linux-lowlatency*", "linux-oem-*", "linux-virtual*")
 
 
 @dataclass(frozen=True)

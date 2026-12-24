@@ -31,13 +31,21 @@ WHOLE_DEBS = export CARAMOS_CONVERT_DEB='$(CURDIR)/$(DEB)' PYTHONPATH='$(CURDIR)
 # `convert` in pr-checks.yml, which would end it from outside, with a log that names nothing.
 TEST_FILE_TIMEOUT ?= 900
 
-.PHONY: help tree test-deb test test-cuts deb clean
+# The script of the one line on the website (web/install-caramos-mint.sh, filled): from the very file that is published.
+# URL is the address of that file; WEB_DEB the file, by default the one `make deb` built here.
+WEB_DEB ?= $(DEB)
+URL ?=
+WEB_SCRIPT := $(BUILD)/install-caramos-mint.sh
+
+.PHONY: help tree test-deb test test-cuts deb web clean
 
 help:
 	@printf '%s\n' 'caramos-convert: turns a Linux Mint 22.x computer into CaramOS' '' \
 	  '  make test     Build the .deb on this machine, then run tests/ (needs packages/caramos-desktop beside it)' \
 	  '  make test-cuts  Build the same, then cut the power at every point of a whole conversion (PART=1/4: a quarter of them)' \
 	  '  make deb      Build the .deb in an Ubuntu 24.04 container and check it with lintian (build/*.deb)' \
+	  '  make web URL=https://…/caramos-convert_<version>_all.deb' \
+	  '               Fill the script of the website from that .deb (WEB_DEB=…), into $(WEB_SCRIPT)' \
 	  '  make clean    Remove build/' '' \
 	  'It never goes to the PPA: a Linux Mint computer does not have the PPA yet (README.md).'
 
@@ -73,6 +81,9 @@ deb: tree
 	  cd "/build/$(PACKAGE)-$(VERSION)" && dpkg-buildpackage -b -us -uc; \
 	  lintian --allow-root --display-info --fail-on error,warning "/$(DEB)"'
 	@ls -l '$(DEB)'
+
+web:
+	web/fill.sh '$(WEB_DEB)' '$(URL)' '$(WEB_SCRIPT)'
 
 clean:
 	rm -rf $(BUILD)

@@ -82,7 +82,7 @@ msgstr "Thời lượng:"
 
 #, c-format
 msgid "Ejecting %s. Do not unplug it yet."
-msgstr "Đang đẩy %s ra. Bạn chưa rút vội nhé."
+msgstr "Đang đẩy %s ra. Bạn đừng rút vội nhé."
 
 msgid "Exposure:"
 msgstr "Phơi sáng:"

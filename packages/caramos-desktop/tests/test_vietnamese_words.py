@@ -114,6 +114,27 @@ class CatalogTests(unittest.TestCase):
                         self.assertNotRegex(text, r"(?i)\bterminal\b|sọt rác|thư mục rác")
 
 
+    def test_a_workspace_has_one_name(self) -> None:
+        """Xfce's window manager and panel have their own Vietnamese, "không gian làm việc": ours says the same."""
+        for program in TEXTS:
+            for key, vietnamese in texts(program).items():
+                for text in vietnamese:
+                    with self.subTest(program=program, text=key):
+                        self.assertNotRegex(text, r"(?i)vùng làm việc")
+
+    def test_the_warnings_before_unplugging_say_do_not(self) -> None:
+        """"Bạn chưa rút" tells what the person has not done yet; the warning asks not to do it."""
+        found = 0
+        for program in TEXTS:
+            for key, vietnamese in texts(program).items():
+                if re.search(r"(?i)do not (unplug|remove|disconnect)", key):
+                    for text in vietnamese:
+                        found += 1
+                        with self.subTest(program=program, text=key):
+                            self.assertIn("đừng rút", text)
+        self.assertGreaterEqual(found, 3)
+
+
 class MenuTests(unittest.TestCase):
     def test_start_finds_them_by_their_vietnamese_words(self) -> None:
         entries = {}

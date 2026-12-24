@@ -862,7 +862,7 @@ ISO Cinnamon của lần dựng [51467357987](https://github.com/VN-Linux-Family
 | ISO-06, ISO-07 | P1 | đạt | bước kiểm ảnh của lần dựng xanh; ISO nặng 2.941.562.880 byte, nhỏ hơn 1.6.0 (2.991.894.528) 1,7% | – |
 | ISO-08 | P0 | đạt | 99 migration đã có gói thay, năm gói ghi là cài tay, Trung tâm cập nhật báo "CaramOS đã được cập nhật", 1.6.0.1 | – |
 | REG-01 | P0 | đạt | chữ V trong khay; gõ đúng "tiếng việt" trong Terminal, "tiếng việt xin chào" trong Firefox và LibreOffice Writer | Lần đầu mở, Writer hiện cửa sổ "Mẹo của ngày"; chữ gõ lúc đó không vào trang |
-| REG-02 | P0 | đạt một phần | Trung tâm cập nhật mở được, kiểm được | Máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1 |
+| REG-02 | P0 | đạt một phần | Trung tâm cập nhật mở được, kiểm được | Máy cài từ ISO: bản chỉ gồm gói cài im lặng, sửa ở 1.7.0.1; chạy lại 24/12: máy cài từ ISO lên 1.7.0.1 có báo, chính 1.7.0.1 báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
 | REG-04 | P0 | đạt | PrtSc chép ảnh vào clipboard và báo; Super+Shift+S mở Flameshot | – |
 | REG-05 | P0 | đạt | Super+V hiện danh sách, chọn mục thứ ba thì dán được | Danh sách bắt đầu từ lần bấm Super+V đầu tiên; lần đó có thông báo |
 | REG-06 | P0 | đạt | "maytinh", "may tinh" và "máy tính" gõ Telex đều ra Máy tính bỏ túi, không mất chữ | – |
@@ -945,7 +945,7 @@ Chạy ngày 24/12/2026, trên ISO Xfce dựng từ `e4613306` ([lần dựng](h
 | OTA-05 | P0 | đạt | máy N lên ~test901 từ kho giả: caramos-ota tự cập nhật trước, rồi bốn gói còn lại, không hỏi gì, không gỡ gói nào, `dpkg --audit` trống, màn hình như trước | Mất 1050 giây vì ổ đĩa máy chủ đang quá tải |
 | RUN-15 | P0 | đạt | máy N, tài khoản Mai, gõ mật khẩu ở màn hình đăng nhập: bước mới chạy đúng một lần, trước khi màn hình nền hiện, lần đăng nhập sau không chạy lại | – |
 | REG-01 | P0 | đạt | máy N: gõ Telex trong Trình dòng lệnh, thanh địa chỉ Firefox và LibreOffice Writer đều ra "tiếng việt xin chào" | Máy E có một lần đăng nhập không có bộ gõ, xem ghi chú dưới bảng |
-| REG-02 | P0 | đạt | máy E: Update Center mở từ menu Start, kiểm tra xong báo CaramOS đang ở bản mới nhất | Bản mới chỉ gồm gói thì máy tự cài, không báo gì (ghi ở phần Cinnamon) |
+| REG-02 | P0 | đạt | máy E: Update Center mở từ menu Start, kiểm tra xong báo CaramOS đang ở bản mới nhất | Bản mới chỉ gồm gói thì máy tự cài, không báo gì (ghi ở phần Cinnamon); chạy lại 24/12: máy cài từ ISO lên 1.7.0.1 có báo, chính 1.7.0.1 báo ([runs/4a-10b7.md](runs/4a-10b7.md#reg-02)) |
 | REG-03 | P0 | đạt | máy E, màn hình 1920x1080 và 1366x768: mạng dây, VPN, chế độ nguồn, loa, micro, nút Nguồn, Cài đặt, lịch, trợ giúp | Phần mở ra luôn nằm trong màn hình. Máy ảo không có Wi-Fi và Bluetooth |
 | REG-04 | P0 | đạt | máy E: PrtSc chép ảnh 1920x1080 vào clipboard, Super+Shift+S mở Flameshot | – |
 | REG-05 | P0 | đạt | máy E: Super+V liệt kê hai đoạn đã chép, chọn đoạn cũ thì dán đúng | Lần bấm đầu tiên chỉ bật lịch sử và có thông báo nói rõ |

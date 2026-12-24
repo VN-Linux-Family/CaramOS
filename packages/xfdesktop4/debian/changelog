@@ -1,4 +1,4 @@
-xfdesktop4 (4.18.1-1build3+caramos2) UNRELEASED; urgency=medium
+xfdesktop4 (4.18.1-1build3+caramos2) noble; urgency=medium
 
   * A Vietnamese session has no English words left on the desktop, in its
     right-click menu, its messages and its settings window: "Thùng rác",

@@ -1,4 +1,4 @@
-xfce4-caramos-plugin (2.23.0) UNRELEASED; urgency=medium
+xfce4-caramos-plugin (2.23.0) noble; urgency=medium
 
   * Launcher: an app whose icon lies in /usr/share/pixmaps has its own icon,
     not the generic one. Programs from outside Ubuntu often put it there.

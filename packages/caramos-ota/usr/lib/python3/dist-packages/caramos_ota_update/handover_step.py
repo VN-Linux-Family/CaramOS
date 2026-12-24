@@ -378,6 +378,10 @@ def _from_apts_files(context, release: str, edition: str) -> _Work:
     else:
         asked, without_meta = _recorded_set(edition) if begun else ((), False)
         if not asked:
+            # On a drive that is full to the end apt-cache names no version either: the files may well be there.
+            full = handover.nearly_full()
+            if full:
+                raise MigrationPending(auto_update.DISK, full)
             raise MigrationPending(auto_update.NOT_DOWNLOADED, "nothing is prepared for a start")
     if not begun:
         decision = rollout.decide(release, asker=rollout.HANDOVER, manual=not context.unattended)

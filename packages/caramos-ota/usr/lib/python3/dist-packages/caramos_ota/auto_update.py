@@ -1711,9 +1711,11 @@ def _start_with_step(state: dict[str, Any], update: dict[str, Any], release_info
         return EXIT_OK
     if not begun and not _is_ready(step):
         # Before anything shows on the screen: the login comes as at every start.
-        record(SKIPPED, update, NOT_DOWNLOADED)
+        full = _nearly_full()
+        record(SKIPPED, update, DISK if full else NOT_DOWNLOADED, full)
         clear_boot_flag()
-        log_info("Update at start-up: the handover's packages are not all on the disk; the next check downloads them")
+        log_info("Update at start-up: the drive is full; the handover waits" if full else
+                 "Update at start-up: the handover's packages are not all on the disk; the next check downloads them")
         return EXIT_OK
     boot_message(boot_screen(system_language(), "handover"))
     if not _count_start(update, tries):
@@ -1733,6 +1735,16 @@ def _is_ready(step: Any) -> bool:
     except Exception as error:  # noqa: BLE001 - the login screen comes next
         log_warn(f"Handover: cannot tell whether its packages are on the disk ({error or type(error).__name__})")
         return False
+
+
+def _nearly_full() -> str:
+    """handover.nearly_full(): on a drive that is full to the end apt cannot say what is downloaded. Never raises."""
+
+    try:
+        return _load_handover().nearly_full()
+    except Exception as error:  # noqa: BLE001 - the login screen comes next
+        log_warn(f"Handover: cannot tell whether the drive is full ({error or type(error).__name__})")
+        return ""
 
 
 def status_lines(state: dict[str, Any]) -> list[str]:

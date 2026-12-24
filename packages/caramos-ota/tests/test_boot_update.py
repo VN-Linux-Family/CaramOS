@@ -1055,6 +1055,7 @@ class HandoverStartTests(StateCase):
                 mock.patch.object(auto_update, "desktop_sessions", return_value=["caram"]),
                 mock.patch.object(auto_update, "run_upgrade", side_effect=self.upgrade),
                 mock.patch.object(handover, "begun", side_effect=lambda: self.begun),
+                mock.patch.object(handover, "nearly_full", return_value=""),
                 mock.patch("caramos_ota_update.seed.runs_on_packages", side_effect=lambda *_a, **_k: self.done),
                 mock.patch.object(handover_download, "ready_files",
                                   side_effect=lambda _step: object() if self.ready else None),
@@ -1169,6 +1170,16 @@ class HandoverStartTests(StateCase):
         with mock.patch.object(handover_download, "ready_files", side_effect=OSError("Input/output error")):
             self.assertEqual([], self.start())
         self.assertEqual(auto_update.NOT_DOWNLOADED, self.reason())
+
+    def test_a_drive_so_full_that_apt_says_nothing(self) -> None:
+        """apt-cache cannot name the versions then, so ready_files() is None although every file is there."""
+
+        self.prepared()
+        self.ready = False
+        with mock.patch.object(handover, "nearly_full", return_value="/ 1536"):
+            self.assertEqual([], self.start())
+        self.assertEqual((auto_update.DISK, "/ 1536"), (self.reason(), self.last_try()["detail"]))
+        self.assertIsNone(self.flag())
 
     def test_not_begun_on_battery_waits(self) -> None:
         self.prepared()

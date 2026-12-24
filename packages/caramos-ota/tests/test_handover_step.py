@@ -27,6 +27,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -345,6 +346,8 @@ class Computer:
             return self.finish(configure)
         if args[:2] == ["dpkg-divert", "--list"]:
             return 0, self.diversions, ""
+        if self.full and args[0] == "apt-cache":
+            return 100, "", "E: Write error - write (28: No space left on device)\n"
         if args[:2] == ["apt-cache", "policy"]:
             # What no source offers any more has its own installed version as the candidate.
             known = {**{name: version for name, (_status, version) in self.dpkg.items()}, **self.offered}
@@ -650,8 +653,7 @@ class Computer:
             mock.patch.object(auto_update, "wait_for_network", lambda seconds=30: self.online),
             mock.patch.object(auto_update, "battery_low", lambda minimum=50: False),
             mock.patch.object(auto_update, "boot_message"),
-            mock.patch.object(own_apps, "ppa_candidates", lambda names: {
-                name: self.offered[name] for name in sorted(set(names)) if name in OFFERED and name in self.offered}),
+            mock.patch.object(own_apps, "ppa_candidates", self.ppa_candidates),
             mock.patch.object(own_apps, "ppa_package_names", lambda: set(OFFERED)),
             mock.patch.object(release_packages, "load", lambda path=None: LIST),
             mock.patch.object(rollout, "decide", decide),
@@ -685,6 +687,11 @@ class Computer:
             self.watched(accounts_file, "write_done", "handover-done"),
             self.watched(ledger, "save_ledger", "the ledger"),
         ]
+
+    def ppa_candidates(self, names: Iterable[str]) -> dict[str, str]:
+        if self.full:
+            raise OSError("apt-cache policy gave no candidate (exit code 100)")
+        return {name: self.offered[name] for name in sorted(set(names)) if name in OFFERED and name in self.offered}
 
     def room(self, _installs: object, **_: object) -> list[diskspace.Shortage]:
         if self.full:
@@ -1518,6 +1525,29 @@ class WaitTests(StepTestCase):
         self.assertFalse(computer.begun)
         computer.full = ""
         self.assertEqual(EXIT_OK, computer.update(), computer.output)
+        self.assert_done(computer)
+
+    def test_the_drive_is_still_full_at_the_next_start(self) -> None:
+        """The install stopped in the middle for want of room, and nobody has made any since."""
+
+        computer = self.prepared()
+        real = computer.unpack
+
+        def unpack(name: str) -> None:
+            if name == SETTINGS and not hasattr(computer, "room_again"):
+                computer.full = "/ 1536"
+                computer.dpkg[name] = ("iHR", computer.offered[name])
+                raise DpkgFailed("failed to write (No space left on device)")
+            real(name)
+
+        computer.unpack = unpack
+        for _start in range(2):
+            self.assertEqual(EXIT_PENDING, computer.next_start(), computer.output)
+            pending = computer.transaction()["pending"][0]
+            self.assertEqual(("disk", "/ 1536"), (pending["reason"], pending["detail"]))
+            self.assertTrue(computer.begun)
+        computer.full, computer.room_again = "", True
+        self.assertEqual(EXIT_OK, computer.next_start(), computer.output)
         self.assert_done(computer)
 
     def test_begun_asks_no_row_and_no_room(self) -> None:

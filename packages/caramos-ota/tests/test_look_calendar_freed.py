@@ -147,6 +147,47 @@ console.log(JSON.stringify([clock.off, a._caramosWallClockId, global._caramosClo
         with subprocess.Popen([node, "-e", script], stdout=subprocess.PIPE, text=True) as done:  # run() is a mock here
             self.assertEqual([7, 0, 1, True, "%H:%M"], json.loads(done.communicate()[0]))
 
+    def test_the_clock_of_an_older_control_centre_is_kept(self) -> None:
+        """At the first change after an update the quick settings that run are 1.7.0's, which keep nothing themselves:
+        their clock is kept before the bars change and before the new copy is loaded over them."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        self.apply.dbus("ReloadXlet", "(ss)", ("caramos-control-center@caramos", "APPLET"))
+        self.assertEqual(["init", ("ReloadXlet", "caramos-control-center@caramos")], self.asked)
+        with mock.patch.object(self.apply, "cinnamon_eval", self.asked.append):
+            self.apply.calendar_can_go()
+        script = """const clock = {format_string: null, set_format_string(f) { this.format_string = f; }};
+const centre = [{_caramosWallClock: clock}];
+const found = uuid => uuid === 'caramos-control-center@caramos' ? centre : [];
+const imports = {ui: {appletManager: {getRunningInstancesForUuid: found}}};
+const js = %s, seen = [];
+eval(js); seen.push([global._caramosClocks.has(clock), clock.format_string]);
+centre[0] = {}; eval(js); seen.push([global._caramosClocks.size, clock.format_string]);
+console.log(JSON.stringify(seen));
+""" % json.dumps(self.asked[-1])
+        with subprocess.Popen([node, "-e", script], stdout=subprocess.PIPE, text=True) as done:  # run() is a mock here
+            self.assertEqual([[True, None], [1, "%H:%M"]], json.loads(done.communicate()[0]))
+
+    def test_clocks_that_cannot_be_kept_leave_the_client_its_init(self) -> None:
+        """The clocks come first; the cure of 1.6.0's crash (the UPower client) must not hang on them."""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node is unavailable")
+        with mock.patch.object(self.apply, "cinnamon_eval", self.asked.append):
+            self.apply.calendar_can_go()
+        script = """let times = 0;
+const UPowerGlib = {Client: class { init() { times++; } }};
+class Stock { constructor() { this._upClient = new UPowerGlib.Client(); this.clock = '12:00'; } }
+const running = [new Stock()];
+const imports = {ui: {appletManager: {getRunningInstancesForUuid: () => running}}};
+global._caramosClocks = {};
+const js = %s;
+console.log(JSON.stringify([eval(js), times]));
+""" % json.dumps(self.asked[0])
+        with subprocess.Popen([node, "-e", script], stdout=subprocess.PIPE, text=True) as done:  # run() is a mock here
+            self.assertEqual([1, 1], json.loads(done.communicate()[0]))
+
     def test_other_settings_and_applets_ask_nothing_more(self) -> None:
         self.apply.gset("org.cinnamon", "panels-height", ["1:48"])
         self.apply.dbus("ReloadXlet", "(ss)", ("notifications@cinnamon.org", "APPLET"))

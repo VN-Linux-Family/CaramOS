@@ -186,6 +186,9 @@ lần không xong thì nó thôi tự làm, người dùng đăng nhập vào s�
 
 Những điều dễ sai khi sửa phần này:
 
+- apt, dpkg và script của các gói chạy với `view.package_environment()`: `LC_ALL=C.UTF-8` để apt và dpkg nói tiếng Anh, vì
+  chương trình đọc lời của chúng, và `LANG` lấy từ `/etc/default/locale`. Đừng bỏ `LANG`: `update-grub` lấy ngôn ngữ của menu
+  khởi động từ biến đó, và menu ghi lúc chuyển là menu người dùng thấy cho tới lần `update-grub` sau.
 - Chữ hiện trên màn hình khởi động (`BOOT_WORDS`) không được có dấu hỏi: Plymouth vẽ những chữ đó thành ô vuông.
 - Không có Plymouth thì câu đó chỉ có console. Font console của Mint thiếu phần lớn chữ Việt, nên engine đổi sang `Vietnamese-Fixed16` trước khi in.
 - Tin gửi cho cửa sổ không được quá 64 KB, cửa sổ bỏ cả tin dài hơn. "Chi tiết" vì vậy chỉ giữ 40 dòng, mỗi dòng 250 ký tự (`engine.short`).

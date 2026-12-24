@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import pwd
+import re
 import secrets
 import subprocess
 from collections.abc import Mapping
@@ -24,6 +25,7 @@ DEFAULT_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 GRAPHICAL = ("x11", "wayland")
 # The computer's language, for a person whose user manager does not answer (Debian's place; systemd reads it too).
 SYSTEM_LOCALE = Path("/etc/default/locale")
+LOCALE_NAME = re.compile(r"[A-Za-z0-9_.@-]+")
 LANGUAGE_NAMES = ("LANG", "LANGUAGE", "LC_ALL")
 
 
@@ -118,14 +120,15 @@ def environment(uid: int, name: str, *, display: str = "") -> dict[str, str]:
     return values
 
 
-def system_lang() -> str:
-    """LANG of /etc/default/locale, or an empty string."""
+def system_lang(root: Path = Path("/")) -> str:
+    """LANG of /etc/default/locale, or an empty string: also when a power cut has left something else there, which no
+    program could be started with."""
     try:
-        text = SYSTEM_LOCALE.read_text(encoding="utf-8", errors="replace")
+        text = (root / SYSTEM_LOCALE.relative_to("/")).read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
-    value = _properties(text).get("LANG", "").strip()
-    return value.strip('"\'')
+    value = _properties(text).get("LANG", "").strip().strip('"\'')
+    return value if LOCALE_NAME.fullmatch(value) else ""
 
 
 def scope_command(argv: list[str], *, user: bool = False) -> list[str]:

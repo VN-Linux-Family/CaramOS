@@ -34,7 +34,7 @@ from . import cut, install, locks, sources, support
 from .journal import CARAMOS_STAGE, STATE, Journal, replace_file, sync_folder, temporary
 from .journal import write as write_journal
 from .offer import MINT
-from .view import MINT_LISTS, View, ViewError, without_credentials
+from .view import MINT_LISTS, View, ViewError, package_environment, without_credentials
 
 log = logging.getLogger("caramos_convert")
 
@@ -366,7 +366,7 @@ def _title(root: Path) -> None:
     for program in GRUB:
         if _place(root, program).exists():
             try:
-                locks.run([str(_place(root, program))], {**os.environ, "LC_ALL": "C.UTF-8"})
+                locks.run([str(_place(root, program))], package_environment(root))
             except OSError as error:
                 log.warning("%s: %s", program, error)
 

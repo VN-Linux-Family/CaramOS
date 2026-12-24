@@ -1234,17 +1234,7 @@ RECORDED = {
 }
 
 # What 1.7.0 still lacks in this repository, (check, folder) -> why. The pull request that settles one takes it out.
-_NUMBER = "the number is still below 1.7.0: prepare-release VERSION=1.7.0 (Task 11, Step 4)"
-OPEN: dict[tuple[str, str], str] = {
-    ("number", "caramos-ota"): _NUMBER,
-    ("list", "caramos-ota"): _NUMBER,
-    # 1.6.0.1-0caramos2 has no tag of its own, so caramos-ota counts as something to upload.
-    ("8", "caramos-ota"): _NUMBER,
-    ("9", "caramos-ota"): _NUMBER,
-    ("12", "caramos-ota"): _NUMBER,
-    ("8", "caramos-desktop"): _NUMBER + "; it writes the list, which has the plugin of before 1.6.0 today",
-    ("check-release", "caramos-ota"): _NUMBER,
-}
+OPEN: dict[tuple[str, str], str] = {}
 
 
 def verdict(number: str, tagged: bool, found: set[tuple[str, str]], open_: set[tuple[str, str]]) -> str | None:

@@ -104,7 +104,7 @@ class InstallerHookTests(unittest.TestCase):
 
     PLACES = {"misc.py": "usr/lib/ubiquity/ubiquity/misc.py", "gtkwidgets.py": "usr/lib/ubiquity/ubiquity/gtkwidgets.py",
               "ubi-partman.py": "usr/lib/ubiquity/plugins/ubi-partman.py", "im_switch.py": "usr/lib/ubiquity/ubiquity/im_switch.py",
-              "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py"}
+              "ubi-timezone.py": "usr/lib/ubiquity/plugins/ubi-timezone.py", "tzsetup": "usr/lib/ubiquity/tzsetup/tzsetup"}
 
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory(prefix="caramos-ubiquity-")
@@ -130,10 +130,12 @@ class InstallerHookTests(unittest.TestCase):
         for name, marker in (("misc.py", "# CaramOS H-1040"), ("gtkwidgets.py", "# CaramOS: too little free space"),
                              ("ubi-partman.py", "# CaramOS: too little free space"),
                              ("im_switch.py", "# CaramOS: the session's input method"),
-                             ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam")):
+                             ("ubi-timezone.py", "# CaramOS: Bangkok for an address in Vietnam"),
+                             ("tzsetup", "# CaramOS: Bangkok for an address in Vietnam")):
             self.assertNotIn("CaramOS", before[name])
             self.assertEqual(patched[name].count(marker), 1)
-            compile(patched[name], name, "exec")
+            if name.endswith(".py"):
+                compile(patched[name], name, "exec")
         result = self.run_hook()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(self.files(), patched)
@@ -182,6 +184,38 @@ class InstallerHookTests(unittest.TestCase):
                 installer.run("high", "tzsetup/detected")
                 installer.ui.set_timezone.assert_called_once_with(shown)
 
+    # The parts of debconf that tzsetup uses: what it has set is in the file `zone`.
+    CONFMODULE = """db_capb() { :; }; db_register() { :; }; db_subst() { :; }; db_input() { :; }; db_go() { :; }
+db_fget() { RET=false; }; db_metaget() { RET=; }
+db_get() { case $1 in tzsetup/geoip_server) RET=https://geoip.invalid/lookup;; tzsetup/detected) RET=true;; *) RET=;; esac; }
+db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
+"""
+
+    def test_the_place_of_an_address_in_vietnam_is_vietnam_in_every_language(self) -> None:
+        """Ubuntu's service names the country rightly (asked on 24/12/2026: CountryCode VN beside Asia/Bangkok). Who installs
+        in English in Vietnam got Thai formats, and everybody elsewhere keeps what the service says."""
+        self.assertEqual(self.run_hook().returncode, 0)
+        (self.root / "confmodule").write_text(self.CONFMODULE, encoding="utf-8")
+        (self.root / "bin").mkdir()
+        wget = self.root / "bin/wget"
+        wget.write_text('#!/bin/sh\nprintf "%s" "$ANSWER"\n', encoding="utf-8")
+        wget.chmod(0o755)
+        script = self.files()["tzsetup"].replace("/usr/share/debconf/confmodule", str(self.root / "confmodule"))
+        answer = ('<?xml version="1.0" encoding="UTF-8"?><Response><Ip>192.0.2.1</Ip><Status>OK</Status><CountryCode>{}</CountryCode>'
+                  "<CountryName>x</CountryName><City>x</City><TimeZone>{}</TimeZone></Response>")
+        for country, zone, expected in (
+                ("VN", "Asia/Bangkok", "Asia/Ho_Chi_Minh"), ("VN", "Asia/Ho_Chi_Minh", "Asia/Ho_Chi_Minh"),
+                ("TH", "Asia/Bangkok", "Asia/Bangkok"), ("KH", "Asia/Bangkok", "Asia/Bangkok"), ("US", "America/Chicago", "America/Chicago"),
+                ("FR", "Europe/Paris", "Europe/Paris"), ("VN", "None", None), (None, "", None)):
+            with self.subTest(country=country, zone=zone):
+                (self.root / "zone").unlink(missing_ok=True)
+                done = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=False, timeout=30, env={
+                    "PATH": f"{wget.parent}:/usr/bin:/bin", "FOLDER": str(self.root),
+                    "ANSWER": answer.format(country, zone) if country else ""})
+                self.assertEqual((done.returncode, done.stderr), (0, ""))
+                found = self.root / "zone"
+                self.assertEqual(expected or "", found.read_text(encoding="utf-8") if found.exists() else "")
+
     def test_vietnamese_can_be_typed_in_the_installer(self) -> None:
         # Ubiquity sets the input method anew for each language it shows, and took the session's away when Ubuntu's old
         # configuration folder has nothing for that language. GTK then used what Cinnamon names, ibus, which nobody runs:
@@ -212,7 +246,8 @@ class InstallerHookTests(unittest.TestCase):
         # (ticket H-1040), or let Windows shrink and then fail.
         for name, line in (("misc.py", '"ActiveState"'), ("gtkwidgets.py", "self.max_size) / self.part_size)"),
                            ("ubi-partman.py", "self.part_auto_allocate_label.set_text(allocate)"),
-                           ("im_switch.py", "cfg = read_config()")):
+                           ("im_switch.py", "cfg = read_config()"),
+                           ("tzsetup", "LC_ALL=C sed 's,.*<TimeZone>")):
             for change in ("changed", "missing"):
                 with self.subTest(name=name, change=change):
                     self.setUp()

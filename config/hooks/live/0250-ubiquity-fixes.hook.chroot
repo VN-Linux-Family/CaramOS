@@ -212,3 +212,29 @@ else:
     sys.exit("[LỖI] ubi-timezone.py khác bản đã biết, không sửa được")
 PY
 python3 -m py_compile "$TIMEZONE"
+
+# Cùng chuyện đó khi cài bằng ngôn ngữ khác, ví dụ từ mục khởi động "CaramOS (English)": máy chủ định vị vẫn ghi đúng nước là Việt Nam (VN)
+# ngay cạnh múi giờ Bangkok, nên cứ nước là VN thì lấy múi giờ Việt Nam. Người ở nước khác không đổi gì. Đoạn sửa phía trên vẫn cần: máy chủ
+# có khi ghi sai cả nước.
+TZSETUP=/usr/lib/ubiquity/tzsetup/tzsetup
+python3 - "$TZSETUP" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: Bangkok for an address in Vietnam"
+old = r"""				| LC_ALL=C sed 's,.*<TimeZone>\(.*\)</TimeZone>.*,\1,')
+"""
+new = rf"""				| LC_ALL=C sed -e '/<CountryCode>VN</s,>Asia/Bangkok<,>Asia/Ho_Chi_Minh<,' \
+				-e 's,.*<TimeZone>\(.*\)</TimeZone>.*,\1,')  {marker}
+"""
+if marker in source:
+    print("[OK] tzsetup đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    print("[OK] tzsetup: địa chỉ mạng ở Việt Nam không bị xếp vào Bangkok, ngôn ngữ nào cũng vậy")
+else:
+    sys.exit("[LỖI] tzsetup khác bản đã biết, không sửa được")
+PY
+sh -n "$TZSETUP"

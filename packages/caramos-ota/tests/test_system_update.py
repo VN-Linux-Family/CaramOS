@@ -13,7 +13,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from caramos_ota import auto_update  # noqa: E402
-from caramos_ota import dkms_trial, own_apps, release_packages  # noqa: E402
+from caramos_ota import dkms_trial, old_kernel, own_apps, release_packages  # noqa: E402
 from caramos_ota import system_update as su  # noqa: E402
 from caramos_ota.system_update_plan import Pkg, Plan  # noqa: E402
 
@@ -89,6 +89,7 @@ class RunTestCase(unittest.TestCase):
         self.enterContext(patch.object(su, "reckon", return_value=None))
         self.enterContext(patch.object(dkms_trial, "failing", return_value=[]))
         self.enterContext(patch.object(dkms_trial, "sweep"))
+        self.enterContext(patch.object(old_kernel, "ROOT", root))
         self.enterContext(patch.object(su.shutil, "which", lambda name: f"/usr/bin/{name}"))
         # No handover to the CaramOS packages has begun (HandoverCleanupTests asks the real one).
         self.begun = patch.object(auto_update, "handover_begun", return_value=False)
@@ -385,6 +386,24 @@ class DpkgRepairTests(RunTestCase):
         self.assertEqual(self.runner.installs(), [])
         self.assertEqual(self.state()["failures"], 1)
         self.assertTrue(self.logged("error: "))
+
+    def test_a_kernel_without_its_driver_is_finished_and_the_run_goes_on(self):
+        """Stuck since an earlier version took the kernel: dpkg is asked again once old_kernel has prepared it."""
+
+        self.audits(AUDIT, "")
+        self.runner.on(("--configure",), (1, "dpkg: error"), (0, ""))
+        with patch.object(old_kernel, "free", return_value=True), \
+                patch.object(old_kernel, "waiting_for", return_value=["evdi/1.14"]):
+            self.assertEqual(su.run(), 0)
+        self.assertEqual(2, len(self.runner.with_arg("--configure")))
+        self.assertEqual([["a"]], self.runner.installs())
+        self.assertEqual("dkms-does-not-build: evdi/1.14", self.state()["waits"])
+
+    def test_a_fault_in_old_kernel_leaves_the_run_as_it_was(self):
+        with patch.object(old_kernel, "look_again", side_effect=ValueError("x")):
+            self.assertEqual(su.run(), 0)
+        self.assertEqual([["a"]], self.runner.installs())
+        self.assertTrue(self.logged("old_kernel.look_again failed"))
 
     def test_a_package_that_a_killed_dpkg_left_half_installed_is_put_right_before_the_plan(self):
         # dpkg --configure -a ends well and leaves it; apt then refuses every install, those of CaramOS too.

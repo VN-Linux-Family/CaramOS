@@ -41,6 +41,8 @@ The kernel
     It waits, and the other packages go in, while a module that DKMS builds on this computer does not build for the new
     kernel (dkms_trial) or could not be tried with it, and while / or /boot has no room for it (shortage). What lacks room
     on the system disk without the kernel too is not begun at all: dpkg would stay broken. Why something waits is in STATE_FILE ("waits"), for the Update Center.
+    A kernel that an earlier version took all the same, and that such a module keeps from being finished, is finished
+    without it, and the computer goes on starting the kernel it runs (old_kernel).
     When the kernel group was installed, NOTICE_FILE gets one line, the release of the new kernel, for the session's
     notifier. Nothing here restarts the computer.
 
@@ -369,6 +371,19 @@ def _trial() -> Any:
     return dkms_trial
 
 
+def _old_kernel(step: str, *args: Any, default: Any = None) -> Any:
+    """A function of old_kernel, loaded only here for the same reason as dkms_trial. When it fails, the run goes on as
+    without it."""
+
+    try:
+        from . import old_kernel
+
+        return getattr(old_kernel, step)(*args)
+    except Exception as exc:  # noqa: BLE001
+        log_warn(f"System update: old_kernel.{step} failed ({type(exc).__name__}: {exc})")
+        return default
+
+
 def _sweep() -> None:
     """What a trial left that was killed."""
 
@@ -516,6 +531,8 @@ def prepare() -> int | None:
     if _unfinished():
         log_warn("System update: dpkg is left half configured; running dpkg --configure -a first")
         code, output = _step(list(DPKG_CONFIGURE), "dpkg --configure -a")
+        if code != 0 and _old_kernel("free", run_command):
+            code, output = _step([*INHIBIT, *DPKG_CONFIGURE], "dpkg --configure -a")
         if code != 0:
             # Also when a package was unpacked and what it needs is still old or half installed: apt's repair is the way
             # out of that.
@@ -644,7 +661,8 @@ def _note_waits(state: dict[str, Any], snapshot: Snapshot) -> None:
     why = str(state.get("waits") or "")
     kernel_there = any(is_kernel_package(pkg.name) and pkg.candidate != pkg.installed for pkg in snapshot.packages)
     if not (kernel_there and why.startswith((f"{DKMS_FAILS}: ", f"{NO_ROOM}: /boot "))):
-        state["waits"] = ""
+        kept_for = _old_kernel("waiting_for", default=[])
+        state["waits"] = f"{DKMS_FAILS}: {', '.join(kept_for)}" if kept_for else ""
 
 
 def _update() -> int:
@@ -654,6 +672,7 @@ def _update() -> int:
     if stopped is not None:
         _finish(state, stopped != EXIT_OK)
         return stopped
+    _old_kernel("look_again", run_command)
     snapshot = read_cache()
     failed = False
     chosen = choose(snapshot, state.get("last_phase"))

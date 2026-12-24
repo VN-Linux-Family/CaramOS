@@ -192,8 +192,8 @@ msgid ""
 "The new kernel waits until this computer's own drivers work with it: %s. "
 "Other fixes still install as usual."
 msgstr ""
-"Kernel mới chưa cài vì driver %s trên máy này chưa chạy được với nó. Các bản "
-"vá khác vẫn cài bình thường."
+"Máy vẫn dùng kernel cũ vì driver %s chưa chạy được với kernel mới. Các bản vá "
+"khác vẫn cài bình thường."
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:256
 msgid ""

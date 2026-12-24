@@ -402,6 +402,13 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | TC-CONV-21 | Mint 22.3 Xfce, tệp khóa, thư mục mã hóa, ổ gần đầy | `~test82` (`beabd57f`), code của case như 13 và 14 | đạt | [phase-3-rest.md](phase-3-rest.md#lần-chạy-thứ-hai-24122026-máy-không-chuyển-được-và-lần-chuyển-bị-chặn), [code tới nay](runs/4a-10b5.md#ba-case-chuyển-máy-và-grub-từ-biên-bản-sẵn-có) |
 | TC-RUN-15 | máy cài từ ISO, Cinnamon, đăng nhập bằng mật khẩu | 14 | đạt | [phase-2.md, bản dựng cuối](phase-2.md#bản-dựng-cuối-test14) |
 | TC-RUN-15 | máy cài từ ISO, Xfce (máy N), tài khoản Mai gõ mật khẩu | 14 | đạt | [phase-2.md, bản dựng cuối, Xfce](phase-2.md#bản-dựng-cuối-test14-xfce) |
+| TC-OTA-09 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
+| REG-01 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
+| REG-02 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
+| REG-13 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
+| REG-15 | Mint 22.3 Cinnamon đã chuyển, từ ~test13 lên qua PPA thử | 14 | đạt | [chi tiết](runs/4a-10b5.md#máy-mint-đã-chuyển-nhận-test14-ota-09-24122026) |
+| TC-OTA-05 | máy cài từ ISO, Cinnamon, ~test14 lên ~test15, kho giả | 14 | đạt | [phase-2.md](phase-2.md#bản-dựng-cuối-test14), [chi tiết](runs/4a-10b5.md#ota-05-trên-máy-cài-từ-iso) |
+| TC-OTA-05 | máy cài từ ISO, Xfce (máy N), lên ~test901, kho giả | 14 | đạt | [phase-2.md](phase-2.md#bản-dựng-cuối-test14-xfce), [chi tiết](runs/4a-10b5.md#ota-05-trên-máy-cài-từ-iso) |
 | TC-CONV-17 | Mint 22.3 Cinnamon có bốn tài khoản, chuyển bằng PPA thử | 13 | lỗi: tài khoản chưa có bộ gõ mất Lotus sau khi trả lại giao diện Mint, nếu máy có `ibus-bamboo`; mọi bước khác đạt | [chi tiết](runs/4a-10b6.md#tc-conv-17) |
 | TC-BOOT-04 | — | 13 | chưa chạy: lab không có Windows thật trên máy UEFI | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
 | TC-CONV-13 | — | 13 | chưa chạy: hết giờ | [chi tiết](runs/4a-10b3.md#các-ca-chưa-xong) |
@@ -422,5 +429,6 @@ Bản thử N = 13 trên PPA thử, commit `3a4588e81`. Phần 10b-3: các case 
 | REG-07 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | không áp dụng | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): chỉ Xfce (Cinnamon ở REG-17) |
 | REG-06 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#reg) |
 | APP-03 | máy cài từ ISO, Cinnamon | 13 | đạt | [chi tiết](runs/4a-10b2-iso.md#app) |
+| REG-10 | qa-b1-c (Cinnamon 1.x, 1.6.0 → N) | 1.7.0~test13-0caramos1 | chưa xong | [runs/10b-1](runs/10b-1/README.md#reg-0117-sau-n): bộ công cụ phòng thử tắt khóa; đã trả về mặc định, đang đo |
 
 Không áp dụng cho loại máy đó: REG-16 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-17 trên qa-b1-x (Xfce 1.x, 1.6.0 → N); REG-03 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N); REG-07 trên qa-b1-c (Cinnamon 1.x, 1.6.0 → N).

@@ -24,3 +24,9 @@ packages:xfce4-caramos-plugin  # 2.20.0 -> 2.21.0 (Xfce)
 files:/usr/bin/caramos-hot-corner  # of xfce4-caramos-plugin 2.21.0
 files:/usr/bin/caramos-launcher  # of xfce4-caramos-plugin 2.21.0 (#406, #393)
 packages:caramos-business  # 0.4.2 -> 0.4.3 (Cinnamon, where CaramOS Doanh nghiệp is set up)
+files:/usr/share/icons/hicolor/*/apps/caramos-business.*  # caramos-business 0.4.3 ships its icon as PNG in each size instead of one SVG
+
+# 4. Cinnamon only.
+files:/usr/share/cinnamon/applets/calendar@cinnamon.org/calendar.js  # caramos-ota 1.7's postinst writes its lunar calendar patch again (cinnamon_patches, ca99f0d8: the code is written out in the module); the calendar looks the same (pictures date2 before and after)
+files:/etc/cups/subscriptions.conf  # cupsd's own record of who listens (Cinnamon's printer applet subscribes at each login); not of a package
+files:/etc/cups/subscriptions.conf.O  # cupsd's copy of the file before

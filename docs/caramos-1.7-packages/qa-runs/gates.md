@@ -1,5 +1,7 @@
 # Bảng nghiệm thu các giai đoạn của CaramOS 1.7.0
 
+**Từ 24/12/2026, 13:45, cổng của GĐ4a đọc ở [phase-4a.md](phase-4a.md#cổng-gđ4a), không đọc ở đây.** Ở đó mọi case của cổng đều có dòng "đạt" kèm biên bản; chỗ chưa xem hết nằm trong mục "Lỗi nhỏ và chỗ chưa xem" của từng biên bản. Trang này là lần đọc lúc 05:30 cùng ngày: những dòng GĐ4a ghi "chưa chạy" hay "đạt một phần" bên dưới đã được làm sau đó.
+
 Đọc lúc 24/12/2026, khoảng 05:30 giờ Việt Nam, ở commit `0ec335a4`. Các dòng CI là của `3a4588e8`, bản mới nhất của nhánh `caramos-1.7-packages` lúc đó, và ở đó CI xanh hết. `0ec335a4` có thêm vài bản sửa chưa vào nhánh chung và chưa qua CI: CaramOS Looks trên máy có hai desktop, giờ tắt màn hình của Xfce, `xfce4-caramos-plugin` 2.21.1, `xfce4-docklike-plugin` 0.4.2-0caramos3 và hook 0250. Merge xong thì phải xem lại các dòng CI. Danh sách case lấy từ [qa.md](../qa.md), mục 6. Bảng này chỉ đọc lại bằng chứng đã có; case nào chạy sau lúc đó thì cột bản dựng ghi rõ. Các dòng GĐ2 cập nhật lúc 11:10 ngày 24/12/2026, theo hai máy cài từ ISO dựng ở `e4613306`.
 
 **Kết luận: chưa giai đoạn nào đủ điều kiện để ký.** Không còn case nào ở mức trượt. Các dòng GĐ2 đã theo hai máy cài từ ISO dựng ở `e4613306` (gói `~test14`), chạy sáng 24/12/2026, biên bản ở [phase-2.md](phase-2.md); ID-06 đã cài lại cạnh Ubuntu và đạt. Mọi giai đoạn còn P0 đạt một phần. GĐ4a đã chạy trên máy cài từ ISO N = 13; còn máy 1.x lên 1.7.0, máy thật và vài P0 chưa chạy lần nào. Bản sửa của các lỗi tìm thấy ở GĐ3 và GĐ4b mà bảng cũ ghi là trượt đã merge (#476, #478, #479).

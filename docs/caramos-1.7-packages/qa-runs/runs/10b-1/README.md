@@ -73,13 +73,25 @@ Từ 1.5.2 (QA-C-152, QA-X-152), và OTA-01 (1.0.12), OTA-02 (1.3.3): không ch�
 
 ## REP-03
 
-Đếm máy chỉ bật khi cả bốn unit gửi tới trang giả trong máy, tắt ngay sau đó. Nội dung gửi (n13, máy Doanh nghiệp), mã máy và mã nhóm che đi:
+Đếm máy chỉ bật khi cả bốn unit gửi tới trang giả trong máy, tắt ngay sau đó. Mã máy và mã nhóm che đi.
+
+| | Chữ trong `stats.conf` (1.7) | Đã thấy gửi |
+|---|---|---|
+| id | "a number that changes every day" | qa-b1-c, qa-b1-x: 64 số hex |
+| version | "the CaramOS version" | "1.6.0.1" (bản thử không mang số) |
+| edition | "the edition" | "cinnamon", "xfce" |
+| setting | "whether the computer is in a Computer Lab or in CaramOS Business" | "business" (qa-b1-c), "home" (qa-b1-x) |
+| role | "its role there" | "admin" (qa-b1-c); máy ở nhà không có |
+| org | "a group number that also changes every day" | 16 số hex (qa-b1-c); máy ở nhà không có |
+| wait | "why a newer version is not installed yet: rollout, rollout-unreachable, not-published, not-downloaded, ppa-disabled, held, disk, battery, metered, in-use, no-network, failed and the like" | không có ở hai máy này: không bản CaramOS mới nào đang chờ lúc gửi. TC-REP-01 (máy cài từ ISO, cùng engine) thấy rollout, rollout-unreachable, not-published, not-downloaded, ppa-disabled, held, failed; TC-REP-02 thấy báo cáo chỉ có id, version, edition, setting, wait |
+
+Nội dung gửi của qa-b1-c (n13, máy Doanh nghiệp):
 
 ```
 {"id": "<64 số hex>", "version": "1.6.0.1", "edition": "cinnamon", "setting": "business", "role": "admin", "org": "<16 số hex>"}
 ```
 
-Đúng các trường `stats.conf` kể ra. Không có `wait`, vì không có bản CaramOS mới nào đang chờ. Mã chờ mới chỉ thấy được khi có caramos-ota mới hơn N đang chờ ở 5%.
+Của qa-b1-x (1.5.4 → N, engine ~test14, ở nhà): `{"id": "<64 số hex>", "version": "1.6.0.1", "edition": "xfce", "setting": "home"}`.
 
 ## qa-golden
 
@@ -121,6 +133,7 @@ Tắt máy giữa lần cập nhật nền đầu tiên của máy 1.6.0: preins
 
 - REG-10 trên Xfce: máy 1.x tắt màn hình ở phút 10 và khóa ở khoảng phút 25 (light-locker đếm 15 phút sau khi màn hình tắt), không phải 10 phút như REG-10 ghi. Máy vẫn tự khóa và đòi mật khẩu. Ở 1.6.0.1 cũng vậy, N không đổi gì (S3, có từ 1.6.0).
 - REG-13: tài khoản mới mở ở 1280x800 vì màn hình của tài khoản đó chưa đặt 1920x1080 như tài khoản chính; ảnh chụp ở cỡ đó.
+- REP-03: các mã chờ disk, battery, metered, in-use, no-network (có từ 1.5.4.2, không mới ở 1.7) không xem lại ở lượt này; mã chờ không thấy trên chính máy 1.x vì lúc gửi không có bản mới nào chờ.
 - Ô tìm nhanh của nemo-desktop (gõ khi không có cửa sổ nào) nhận Telex thành "tieengs việt": chữ đầu không thành tiếng Việt. Có từ trước N (S4).
 
 ## Còn mở

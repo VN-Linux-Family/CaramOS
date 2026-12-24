@@ -376,6 +376,16 @@ Tài liệu chi tiết:
 
 - [caramos-convert/README.md](./caramos-convert/README.md)
 
+### `caramos-upgrade/`
+
+Đưa máy CaramOS 1.x (Linux Mint 22.3) lên CaramOS 2.x (Linux Mint 27) mà không cần cài lại máy. Mới có phần xem trước:
+`caramos-upgrade --check` nói máy có lên được không, tải bao nhiêu, gói nào tới, gói nào đi và điều gì đang cản. Đang
+làm, chưa phát hành. Test: `make test`; dựng: `make deb`.
+
+Tài liệu chi tiết:
+
+- [caramos-upgrade/README.md](./caramos-upgrade/README.md)
+
 ### `caramos-gtk-trim/`
 
 Một module GTK 3 viết bằng C. Mọi chương trình GTK 3 của phiên làm việc nạp nó qua `GTK_MODULES`

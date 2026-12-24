@@ -1,0 +1,18 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+# The modules of caramos-convert have to be files here. A checkout has a link in their place, or a small text file where git
+# makes no links, and a package built from that would be green and never start: `make tree` makes the right source.
+.PHONY: with-the-modules
+with-the-modules:
+	@test -d src/caramos_convert && test ! -L src/caramos_convert \
+	  && test -f src/caramos_convert/__init__.py && test ! -L src/caramos_convert/__init__.py \
+	  && test -z "$$(find src -type l)" \
+	  || { echo 'src/caramos_convert has to be a folder of files: build from the tree that "make tree" makes' >&2; exit 1; }
+
+override_dh_auto_clean override_dh_auto_configure: with-the-modules
+
+# Every test needs the packages beside this one, which this source tree does not have: `make test` runs them in a
+# checkout, against the built package.
+override_dh_auto_test:

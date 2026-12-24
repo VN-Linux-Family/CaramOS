@@ -387,21 +387,22 @@ def enter(stage: str, command: list[str]) -> int:
 
 
 # -- the end -----------------------------------------------------------------------------------------------------------
-def make_folder(root: Path) -> Path:
-    """The empty folder of a new rehearsal: nobody but root looks into it, for the settings of every account are in there."""
-    folder = root / FOLDER
+def make_folder(root: Path, name: Path = FOLDER) -> Path:
+    """The empty folder of a new rehearsal: nobody but root looks into it, for the settings of every account are in there.
+    `name`: caramos-upgrade has one of its own."""
+    folder = root / name
     folder.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     folder.mkdir(mode=0o700)
     return folder
 
 
-def clean(root: Path, seconds: float = GONE_SECONDS) -> bool:
+def clean(root: Path, seconds: float = GONE_SECONDS, name: Path = FOLDER) -> bool:
     """Delete what a rehearsal has left, whenever and however it ended. False when its namespace still stands after
     `seconds`: nothing is deleted then, and the next start does it.
 
     rm follows no link and goes into no other file system. In here nothing of the copy is mounted in any case: its mounts
     were in a namespace that is gone."""
-    folder = root / FOLDER
+    folder = root / name
     if not os.path.lexists(folder):
         return True
     end = time.monotonic() + seconds

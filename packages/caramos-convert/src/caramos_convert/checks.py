@@ -29,8 +29,8 @@ OFFICIAL_HOST = re.compile(
     r"\w+://(?:packages\.linuxmint\.com|security\.ubuntu\.com|(?:[\w.-]+\.)?archive\.ubuntu\.com)(?:[:/]|$)"
 )
 LOW_BATTERY = 50
-# NetworkManager's answers "yes" and "guess yes".
-METERED = ("u 1", "u 3")
+# NetworkManager's answers "yes" and "guess yes", "no" and "guess no". 0 is "unknown".
+METERED, NOT_METERED = ("u 1", "u 3"), ("u 2", "u 4")
 
 
 @dataclass(frozen=True)
@@ -333,14 +333,20 @@ def _word(path: Path) -> str:
 
 def _metered(root: Path) -> bool:
     """Whether NetworkManager says that somebody pays for this connection by the megabyte."""
+    return bool(metered(root))
+
+
+def metered(root: Path) -> bool | None:
+    """The same, and None when nobody could say so: caramos-upgrade tells the person."""
     socket = root / "run/dbus/system_bus_socket"
     if not socket.exists():
-        return False
+        return None
     name = "org.freedesktop.NetworkManager"
     command = ["busctl", f"--address=unix:path={socket}", "--timeout=5", "get-property", name, f"/{name.replace('.', '/')}",
                name, "Metered"]
     try:
         result = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False, timeout=10)
     except (OSError, subprocess.TimeoutExpired):
-        return False
-    return result.stdout.strip() in METERED
+        return None
+    answer = result.stdout.strip()
+    return True if answer in METERED else False if answer in NOT_METERED else None

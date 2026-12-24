@@ -1,0 +1,6 @@
+# The same as in caramos-settings-xfce of CaramOS 2, which comes too late for its own upgrade. CaramOS builds the desktop of
+# Xfce again, with "New > Folder" in its menu. Linux Mint 27 has this package in its component "upstream", which Mint
+# prefers to every other source (700): without this file apt would take Mint's build at any version of ours.
+Package: xfdesktop4 xfdesktop4-data
+Pin: release o=LP-PPA-vietnamlinuxfamily-caram-os
+Pin-Priority: 701

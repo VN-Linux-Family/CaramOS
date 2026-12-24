@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "ln-appcenter.h"
+#include "ln-desktop.h"
 #include "ln-files.h"
 #include "ln-i18n.h"
 #include "ln-pad.h"
@@ -39,13 +40,20 @@
 #define GROUP_ICON 20   /* group-icons: the groups' icons */
 #define GROUP_NONE -100 /* groups_box shows no group (groups_shown) */
 
-/* power-buttons (launcher-3): what the buttons of the bottom row run, as Whisker runs them. */
+/* What the bottom row's buttons (power-buttons, launcher-3) and the power button's menu run, as Whisker runs them. */
 typedef enum
 {
   POWER_SHUT_DOWN,
   POWER_LOG_OUT,
   POWER_LOCK,
+  POWER_RESTART,
+  POWER_SLEEP,
 } Power;
+
+/* "Uninstall" of a right click: Mint's program, which CaramOS guards (caramos-ota: the input method stays). */
+#define REMOVE_APPLICATION "mint-remove-application"
+#define MENU_EDGE 8   /* the small menu keeps this far from the bubble's sides (as launcher.js, _openMenu) */
+#define MENU_ARROW 12 /* the height GTK 3 keeps for a popover's arrow (gtkpopover.c, TAIL_HEIGHT) */
 
 struct _LnWindow
 {
@@ -57,7 +65,10 @@ struct _LnWindow
   GtkWidget *body;
 
   GtkWidget *home;
-  GtkWidget *pin_menu;   /* "Unpin" or "Pin to the top", while it is open */
+  GtkWidget *menu;         /* the small menu, while it is open: a right click on an app, or the power button's */
+  GtkGesture *press_first; /* sees a press before the tiles do (on_press_first) */
+  GtkWidget *menu_of;      /* what it is the menu of: a tile or the power button (only compared: a tile may be gone) */
+  GtkWidget *power_button; /* at the search box's right end (as launcher.js); hidden with the bottom row or the square frame */
   GtkWidget *pinned_box; /* "Đã ghim" over the folders: title, grid, line (launcher-6) */
   GtkWidget *pinned_grid;
   GtkWidget *recent_box; /* title, grid, line: hidden while there is no app to show */
@@ -306,7 +317,7 @@ tile_new (LnWindow *w, GtkWidget *top, const char *name)
 }
 
 static gboolean on_tile_press (GtkWidget *tile, GdkEventButton *event, gpointer user_data);
-static void close_pin_menu (LnWindow *w);
+static void close_menu (LnWindow *w);
 
 static GtkWidget *
 app_tile_new (LnWindow *w, LnApp *app)
@@ -433,7 +444,7 @@ scroll_top (LnWindow *w)
 static void
 show_only (LnWindow *w, GtkWidget *view)
 {
-  close_pin_menu (w);
+  close_menu (w);
   gtk_widget_set_visible (w->home, view == w->home);
   gtk_widget_set_visible (w->folder, view == w->folder);
   gtk_widget_set_visible (w->search, view == w->search);
@@ -1269,63 +1280,175 @@ on_pin_clicked (GtkButton *button, gpointer user_data)
   LnWindow *w = user_data;
   g_autofree char *id = g_strdup (g_object_get_data (G_OBJECT (button), "ln-id"));
 
-  close_pin_menu (w);
+  close_menu (w);
   ln_window_toggle_pin (w, id);
 }
 
-/* The pin menu goes, with the click on it still under way (its button is kept until that is over). */
+/* The small menu goes, with the click on it still under way (its button is kept until that is over). */
 static void
-close_pin_menu (LnWindow *w)
+close_menu (LnWindow *w)
 {
-  GtkWidget *menu = w->pin_menu;
+  GtkWidget *menu = w->menu;
 
   if (menu == NULL)
     return;
-  w->pin_menu = NULL;
+  w->menu = NULL;
   gtk_widget_hide (menu);
   gtk_popover_set_relative_to (GTK_POPOVER (menu), NULL);
   g_object_unref (menu);
 }
 
-/* "Unpin" or "Pin to the top" by TILE's app, over the bubble (as launcher.js, _pinMenu); only where CaramOS Looks
- * gives pins. A press anywhere else closes it. */
-static void
-open_pin_menu (LnWindow *w, GtkWidget *tile, const GdkRectangle *at)
+/* An empty menu of the tile or button OF, over the bubble (as launcher.js, _openMenu); show_menu puts it in its place.
+ * A press anywhere else closes it. It belongs to the bubble: GTK hides a popover of a tile in the scrolled list whose
+ * middle lies outside the list, so an app in the last column had none (VM 24/12). */
+static GtkWidget *
+open_menu (LnWindow *w, GtkWidget *of)
 {
-  LnApp *app = g_object_get_data (G_OBJECT (tile), "ln-app");
-  GtkWidget *button;
+  /* The box is what one sees: the popover around it, with its arrow, has no colour (launcher.css). */
+  GtkWidget *box = styled (gtk_box_new (GTK_ORIENTATION_VERTICAL, 0), "caramos-ln-menu-box");
 
-  close_pin_menu (w);
-  if (app == NULL || w->settings.pins[0] == '\0' || ln_model_lookup (w->model, app->id) == NULL)
-    return;
-  button = styled (gtk_button_new_with_label (ln_window_is_pinned (w, app->id) ? _("Unpin") : _("Pin to the top")),
-                   "caramos-ln-menu-item");
+  close_menu (w);
+  w->menu = g_object_ref_sink (styled (gtk_popover_new (w->card), "caramos-ln-menu"));
+  w->menu_of = of;
+  gtk_popover_set_position (GTK_POPOVER (w->menu), GTK_POS_BOTTOM);
+  gtk_popover_set_modal (GTK_POPOVER (w->menu), FALSE); /* the search box keeps the keyboard */
+  gtk_container_add (GTK_CONTAINER (w->menu), box);
+  return box;
+}
+
+/* An entry at the end of MENU: ICON (a theme's name, a file, or NULL) and LABEL. */
+static GtkWidget *
+menu_item (LnWindow *w, GtkWidget *menu, const char *icon, const char *label, GCallback clicked)
+{
+  GtkWidget *button = styled (gtk_button_new (), "caramos-ln-menu-item");
+  GtkWidget *row = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 10);
+
+  if (icon != NULL)
+    {
+      GtkWidget *image;
+
+      if (g_path_is_absolute (icon))
+        {
+          g_autoptr (GFile) file = g_file_new_for_path (icon);
+          g_autoptr (GIcon) gicon = g_file_icon_new (file);
+
+          image = gtk_image_new_from_gicon (gicon, GTK_ICON_SIZE_MENU);
+        }
+      else
+        image = gtk_image_new_from_icon_name (icon, GTK_ICON_SIZE_MENU);
+      gtk_image_set_pixel_size (GTK_IMAGE (image), 16);
+      gtk_box_pack_start (GTK_BOX (row), image, FALSE, FALSE, 0);
+    }
+  gtk_box_pack_start (GTK_BOX (row), gtk_label_new (label), FALSE, FALSE, 0);
+  gtk_container_add (GTK_CONTAINER (button), row);
   gtk_button_set_relief (GTK_BUTTON (button), GTK_RELIEF_NONE);
   gtk_widget_set_can_focus (button, FALSE);
-  g_object_set_data_full (G_OBJECT (button), "ln-id", g_strdup (app->id), g_free);
-  g_signal_connect (button, "clicked", G_CALLBACK (on_pin_clicked), w);
-  w->pin_menu = g_object_ref_sink (styled (gtk_popover_new (tile), "caramos-ln-menu"));
-  if (at != NULL)
-    gtk_popover_set_pointing_to (GTK_POPOVER (w->pin_menu), at);
-  gtk_popover_set_modal (GTK_POPOVER (w->pin_menu), FALSE); /* the search box keeps the keyboard */
-  gtk_container_add (GTK_CONTAINER (w->pin_menu), button);
-  gtk_widget_show_all (w->pin_menu);
+  g_signal_connect (button, "clicked", clicked, w);
+  gtk_box_pack_start (GTK_BOX (menu), button, FALSE, FALSE, 0);
+  return button;
+}
+
+/* Shows the menu with its top left corner at X, Y of its tile or button OF (RIGHT: the top right one), kept MENU_EDGE
+ * inside the bubble. GTK centres a popover under the spot it points to, an arrow's height below it. */
+static void
+show_menu (LnWindow *w, GtkWidget *of, int x, int y, gboolean right)
+{
+  GtkWidget *box = gtk_bin_get_child (GTK_BIN (w->menu));
+  GdkRectangle at = { 0, 0, 1, 1 };
+  int width, height;
+
+  gtk_widget_show_all (box);
+  gtk_widget_get_preferred_width (box, NULL, &width); /* the popover, still hidden, has none */
+  gtk_widget_get_preferred_height (box, NULL, &height);
+  gtk_widget_translate_coordinates (of, w->card, x, y, &x, &y);
+  if (right)
+    x -= width;
+  x = MAX (MENU_EDGE, MIN (x, gtk_widget_get_allocated_width (w->card) - MENU_EDGE - width));
+  y = MAX (MENU_EDGE, MIN (y, gtk_widget_get_allocated_height (w->card) - MENU_EDGE - height));
+  at.x = x + width / 2;
+  at.y = y - MENU_ARROW;
+  gtk_popover_set_pointing_to (GTK_POPOVER (w->menu), &at);
+  gtk_widget_show (w->menu);
+}
+
+static void
+on_desktop_clicked (GtkButton *button, gpointer user_data)
+{
+  g_autofree char *path = g_strdup (g_object_get_data (G_OBJECT (button), "ln-path"));
+  g_autoptr (GError) error = NULL;
+
+  close_menu (user_data);
+  if (!ln_desktop_add (path, &error))
+    g_warning ("launcher: %s", error->message);
+}
+
+/* The launcher closes, then ARGV runs. */
+static void
+run_command (LnWindow *w, const char *const *argv)
+{
+  g_autoptr (GError) error = NULL;
+
+  ln_window_hide (w);
+  if (w->command_hook != NULL && w->command_hook (argv, w->command_hook_data))
+    return;
+  if (!g_spawn_async (NULL, (char **) argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error))
+    g_warning ("launcher: %s: %s", argv[0], error->message);
+}
+
+static void
+on_remove_clicked (GtkButton *button, gpointer user_data)
+{
+  g_autofree char *path = g_strdup (g_object_get_data (G_OBJECT (button), "ln-path"));
+  const char *argv[] = { REMOVE_APPLICATION, path, NULL };
+
+  run_command (user_data, argv);
+}
+
+/* A right click on TILE's app: "Unpin" or "Pin to the top" where CaramOS Looks gives pins, "Add to the desktop" unless
+ * its icon is there, and "Uninstall" (as launcher.js, _appItems). */
+static void
+open_app_menu (LnWindow *w, GtkWidget *tile, int x, int y)
+{
+  LnApp *app = g_object_get_data (G_OBJECT (tile), "ln-app");
+  g_autofree char *icon = NULL, *remove = g_find_program_in_path (REMOVE_APPLICATION);
+  gboolean pins = w->settings.pins[0] != '\0';
+  GtkWidget *menu, *item;
+
+  close_menu (w);
+  if (app == NULL || ln_model_lookup (w->model, app->id) == NULL)
+    return;
+  icon = ln_desktop_icon (app->path);
+  if (!pins && icon == NULL && (remove == NULL || app->path == NULL))
+    return;
+  menu = open_menu (w, tile);
+  if (pins)
+    {
+      item = menu_item (w, menu, NULL, ln_window_is_pinned (w, app->id) ? _("Unpin") : _("Pin to the top"),
+                        G_CALLBACK (on_pin_clicked));
+      g_object_set_data_full (G_OBJECT (item), "ln-id", g_strdup (app->id), g_free);
+    }
+  if (icon != NULL)
+    {
+      item = menu_item (w, menu, NULL, _("Add to the desktop"), G_CALLBACK (on_desktop_clicked));
+      g_object_set_data_full (G_OBJECT (item), "ln-path", g_strdup (app->path), g_free);
+    }
+  if (remove != NULL && app->path != NULL)
+    {
+      item = menu_item (w, menu, NULL, _("Uninstall"), G_CALLBACK (on_remove_clicked));
+      g_object_set_data_full (G_OBJECT (item), "ln-path", g_strdup (app->path), g_free);
+    }
+  show_menu (w, tile, x, y, FALSE);
 }
 
 static gboolean
 on_tile_press (GtkWidget *tile, GdkEventButton *event, gpointer user_data)
 {
-  GdkRectangle at = { (int) event->x, (int) event->y, 1, 1 };
-
   if (event->type == GDK_BUTTON_PRESS && event->button == GDK_BUTTON_SECONDARY)
     {
-      open_pin_menu (user_data, tile, &at);
+      open_app_menu (user_data, tile, (int) event->x, (int) event->y);
       return TRUE;
     }
-  if (((LnWindow *) user_data)->pin_menu == NULL)
-    return FALSE;
-  close_pin_menu (user_data);
-  return TRUE;
+  return FALSE;
 }
 
 static void
@@ -1354,11 +1477,15 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
     {
     case GDK_KEY_Menu:
       if (w->selected >= 0 && w->selected < n)
-        open_pin_menu (w, w->rows->pdata[w->selected], NULL);
+        {
+          GtkWidget *tile = w->rows->pdata[w->selected];
+
+          open_app_menu (w, tile, gtk_widget_get_allocated_width (tile) / 2, gtk_widget_get_allocated_height (tile) / 2);
+        }
       return TRUE;
     case GDK_KEY_Escape:
-      if (w->pin_menu != NULL)
-        close_pin_menu (w);
+      if (w->menu != NULL)
+        close_menu (w);
       else if (power_asking (w))
         power_ask (w, -1);
       else if (gtk_entry_get_text (GTK_ENTRY (w->entry))[0] != '\0' || (w->preedit != NULL && w->preedit[0] != '\0'))
@@ -1450,30 +1577,48 @@ on_key_press (GtkWidget *widget, GdkEventKey *event, gpointer user_data)
 
 /* ---- power-buttons (launcher-3) ---- */
 
-/* What POWER runs: Whisker's commands for them. Shutting down and logging out ask first (power_ask), as
- * Cinnamon's menu does with its own dialog; locking does not. */
+/* What POWER runs: Whisker's commands for them. Shutting down, restarting and logging out ask first, as Cinnamon's
+ * menu does with its own dialog (xfce4-session-logout asks nothing when it is told what to do); the rest does not. */
 static const char *const *
 power_argv (Power power)
 {
   static const char *const shut_down[] = { "xfce4-session-logout", "--halt", NULL };
   static const char *const log_out[] = { "xfce4-session-logout", "--logout", NULL };
   static const char *const lock[] = { "xflock4", NULL };
+  static const char *const restart[] = { "xfce4-session-logout", "--reboot", NULL };
+  static const char *const sleep[] = { "xfce4-session-logout", "--suspend", NULL };
 
-  return power == POWER_SHUT_DOWN ? shut_down : power == POWER_LOG_OUT ? log_out : lock;
+  switch (power)
+    {
+    case POWER_SHUT_DOWN:
+      return shut_down;
+    case POWER_LOG_OUT:
+      return log_out;
+    case POWER_RESTART:
+      return restart;
+    case POWER_SLEEP:
+      return sleep;
+    default:
+      return lock;
+    }
 }
 
-/* The launcher closes, then POWER runs. */
 static void
 power_run (LnWindow *w, Power power)
 {
-  const char *const *argv = power_argv (power);
-  g_autoptr (GError) error = NULL;
+  run_command (w, power_argv (power));
+}
 
-  ln_window_hide (w);
-  if (w->command_hook != NULL && w->command_hook (argv, w->command_hook_data))
-    return;
-  if (!g_spawn_async (NULL, (char **) argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error))
-    g_warning ("launcher: %s: %s", argv[0], error->message);
+static const char *
+power_question (Power power)
+{
+  return power == POWER_SHUT_DOWN ? _("Shut down now?") : power == POWER_RESTART ? _("Restart now?") : _("Log out now?");
+}
+
+static const char *
+power_name (Power power)
+{
+  return power == POWER_SHUT_DOWN ? _("Shut down") : power == POWER_RESTART ? _("Restart") : _("Log out");
 }
 
 /* The row asks "Tắt máy?" or "Đăng xuất?" for POWER (shut down or log out), or shows its buttons again (-1). */
@@ -1486,9 +1631,8 @@ power_ask (LnWindow *w, int power)
       return;
     }
   w->power_asked = power;
-  gtk_label_set_text (GTK_LABEL (w->power_question),
-                      power == POWER_SHUT_DOWN ? _("Shut down now?") : _("Log out now?"));
-  gtk_button_set_label (GTK_BUTTON (w->power_yes), power == POWER_SHUT_DOWN ? _("Shut down") : _("Log out"));
+  gtk_label_set_text (GTK_LABEL (w->power_question), power_question (power));
+  gtk_button_set_label (GTK_BUTTON (w->power_yes), power_name (power));
   gtk_stack_set_visible_child_name (GTK_STACK (w->power_stack), "question");
 }
 
@@ -1588,6 +1732,75 @@ power_row_new (LnWindow *w)
   return row;
 }
 
+/* ---- the power button (as launcher.js, _powerMenu) ---- */
+
+static void
+on_menu_yes (GtkButton *button, gpointer user_data)
+{
+  power_run (user_data, GPOINTER_TO_INT (g_object_get_data (G_OBJECT (button), "ln-power")));
+}
+
+static void
+on_menu_no (GtkButton *button, gpointer user_data)
+{
+  close_menu (user_data);
+}
+
+/* Under the power button, its right side on the button's. */
+static void
+show_power_menu (LnWindow *w)
+{
+  show_menu (w, w->power_button, gtk_widget_get_allocated_width (w->power_button),
+             gtk_widget_get_allocated_height (w->power_button) + 4, TRUE);
+}
+
+/* An entry of the power menu: to sleep at once, the rest after a question in the menu's place. */
+static void
+on_menu_power (GtkButton *button, gpointer user_data)
+{
+  LnWindow *w = user_data;
+  Power power = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (button), "ln-power"));
+  GtkWidget *menu, *question, *yes;
+
+  if (power == POWER_SLEEP)
+    {
+      power_run (w, power);
+      return;
+    }
+  menu = open_menu (w, w->power_button);
+  question = styled (gtk_label_new (power_question (power)), "caramos-ln-menu-question");
+  gtk_label_set_xalign (GTK_LABEL (question), 0);
+  gtk_box_pack_start (GTK_BOX (menu), question, FALSE, FALSE, 0);
+  yes = menu_item (w, menu, NULL, power_name (power), G_CALLBACK (on_menu_yes));
+  g_object_set_data (G_OBJECT (yes), "ln-power", GINT_TO_POINTER (power));
+  menu_item (w, menu, NULL, _("Cancel"), G_CALLBACK (on_menu_no));
+  show_power_menu (w);
+}
+
+static void
+on_power_button (GtkButton *button, gpointer user_data)
+{
+  LnWindow *w = user_data;
+  const struct { const char *icon, *label; Power power; } items[] = {
+    { ln_sleep_icon (), _("Sleep"), POWER_SLEEP },
+    { "system-reboot-symbolic", _("Restart"), POWER_RESTART },
+    { "system-shutdown-symbolic", _("Shut down"), POWER_SHUT_DOWN },
+    { "system-log-out-symbolic", _("Log out"), POWER_LOG_OUT },
+  };
+  GtkWidget *menu;
+
+  if (w->menu != NULL && w->menu_of == GTK_WIDGET (button))
+    {
+      close_menu (w);
+      return;
+    }
+  menu = open_menu (w, GTK_WIDGET (button));
+  for (guint i = 0; i < G_N_ELEMENTS (items); i++)
+    g_object_set_data (G_OBJECT (menu_item (w, menu, items[i].icon, items[i].label, G_CALLBACK (on_menu_power))),
+                       "ln-power", GINT_TO_POINTER (items[i].power));
+  show_power_menu (w);
+}
+
 /* ---- opening and closing ---- */
 
 static void grab (LnWindow *w);
@@ -1677,12 +1890,24 @@ on_button_press (GtkWidget *widget, GdkEventButton *event, gpointer user_data)
   width = gdk_window_get_width (window);
   height = gdk_window_get_height (window);
   if (event->x_root >= x && event->x_root < x + width && event->y_root >= y && event->y_root < y + height)
-    {
-      close_pin_menu (w);
-      return FALSE;
-    }
+    return FALSE;
   ln_window_hide (w);
   return TRUE;
+}
+
+/* The small menu is open: a press anywhere else only closes it, as on Cinnamon (launcher.js, _onCaptured), before the
+ * tile, the folder or the button under it gets the press. */
+static void
+on_press_first (GtkGestureMultiPress *gesture, int n_press, double x, double y, gpointer user_data)
+{
+  LnWindow *w = user_data;
+  g_autoptr (GdkEvent) event = gtk_get_current_event ();
+  GtkWidget *on = event != NULL ? gtk_get_event_widget (event) : NULL;
+
+  if (w->menu == NULL || (on != NULL && (on == w->menu || gtk_widget_is_ancestor (on, w->menu))))
+    return;
+  gtk_gesture_set_state (GTK_GESTURE (gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+  close_menu (w);
 }
 
 static gboolean
@@ -2001,7 +2226,7 @@ ln_window_hide (LnWindow *w)
   ln_pad_hide (w->pad);
   ln_winstart_hide (w->ws);
   ln_files_stop (w->files);
-  close_pin_menu (w);
+  close_menu (w);
   if (!w->open)
     return;
   w->open = FALSE;
@@ -2057,7 +2282,7 @@ LnWindow *
 ln_window_new (void)
 {
   LnWindow *w = g_new0 (LnWindow, 1);
-  GtkWidget *top, *field, *icon, *overlay, *title, *head, *back;
+  GtkWidget *top, *field, *icon, *image, *overlay, *title, *head, *back;
   GdkVisual *visual;
 
   w->shown_alpha = 1.0;
@@ -2080,6 +2305,10 @@ ln_window_new (void)
   g_signal_connect (w->window, "map-event", G_CALLBACK (on_map), w);
   g_signal_connect_after (w->window, "draw", G_CALLBACK (on_drawn), w);
   g_signal_connect (w->window, "button-press-event", G_CALLBACK (on_button_press), w);
+  w->press_first = gtk_gesture_multi_press_new (w->window);
+  gtk_gesture_single_set_button (GTK_GESTURE_SINGLE (w->press_first), 0);
+  gtk_event_controller_set_propagation_phase (GTK_EVENT_CONTROLLER (w->press_first), GTK_PHASE_CAPTURE);
+  g_signal_connect (w->press_first, "pressed", G_CALLBACK (on_press_first), w);
   g_signal_connect (w->window, "key-press-event", G_CALLBACK (on_key_press), w);
   g_signal_connect (w->window, "grab-broken-event", G_CALLBACK (on_grab_broken), w);
   g_signal_connect (w->window, "size-allocate", G_CALLBACK (on_size_allocate), w);
@@ -2107,6 +2336,16 @@ ln_window_new (void)
   gtk_box_pack_start (GTK_BOX (field), icon, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (field), overlay, TRUE, TRUE, 0);
   gtk_box_pack_start (GTK_BOX (top), field, TRUE, TRUE, 0);
+  w->power_button = styled (gtk_button_new (), "caramos-ln-power-corner");
+  image = gtk_image_new_from_icon_name ("system-shutdown-symbolic", GTK_ICON_SIZE_MENU);
+  gtk_image_set_pixel_size (GTK_IMAGE (image), 16);
+  gtk_container_add (GTK_CONTAINER (w->power_button), image);
+  gtk_button_set_relief (GTK_BUTTON (w->power_button), GTK_RELIEF_NONE);
+  gtk_widget_set_can_focus (w->power_button, FALSE);
+  gtk_widget_set_valign (w->power_button, GTK_ALIGN_CENTER);
+  atk_object_set_name (gtk_widget_get_accessible (w->power_button), _("Power"));
+  g_signal_connect (w->power_button, "clicked", G_CALLBACK (on_power_button), w);
+  gtk_box_pack_start (GTK_BOX (top), w->power_button, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->card), top, FALSE, FALSE, 0);
   gtk_box_pack_start (GTK_BOX (w->card), line_new ("caramos-ln-top-line"), FALSE, FALSE, 0);
   g_signal_connect (w->entry, "changed", G_CALLBACK (on_changed), w);
@@ -2249,6 +2488,7 @@ ln_window_free (LnWindow *w)
   if (w->looks != NULL)
     gtk_style_context_remove_provider_for_screen (gtk_widget_get_screen (w->window), GTK_STYLE_PROVIDER (w->looks));
   g_clear_object (&w->looks);
+  g_clear_object (&w->press_first);
   gtk_widget_destroy (w->window);
   g_hash_table_unref (w->app_tiles);
   g_hash_table_unref (w->pinned_tiles);
@@ -2333,7 +2573,7 @@ static void
 rebuild (LnWindow *w)
 {
   /* The tiles belong to the old apps and settings. */
-  close_pin_menu (w);
+  close_menu (w);
   clear_container (w->pinned_grid);
   clear_container (w->recent_grid);
   clear_container (w->folder_grid);
@@ -2362,6 +2602,8 @@ rebuild (LnWindow *w)
   set_class (w->card, "caramos-ln-list", w->settings.style == LN_STYLE_LIST);
   gtk_widget_set_visible (w->sidebar_scroll, w->settings.groups == LN_GROUPS_SIDEBAR);
   gtk_widget_set_visible (w->power, w->settings.power_buttons);
+  /* Not beside the bottom row, nor in the Hyprland look: a search box over the apps, nothing else. */
+  gtk_widget_set_visible (w->power_button, !w->settings.power_buttons && !w->settings.square);
   power_ask (w, -1);
   gtk_widget_set_visible (w->folder_grid, folder_tiles_mode (w));
   gtk_widget_set_visible (w->groups_box, !folder_tiles_mode (w));
@@ -2695,6 +2937,18 @@ int
 ln_window_get_open_ms (LnWindow *w)
 {
   return w->open_ms;
+}
+
+GtkWidget *
+ln_window_get_menu (LnWindow *w)
+{
+  return w->menu != NULL ? gtk_bin_get_child (GTK_BIN (w->menu)) : NULL;
+}
+
+GtkWidget *
+ln_window_get_power_button (LnWindow *w)
+{
+  return gtk_widget_get_visible (w->power_button) ? w->power_button : NULL;
 }
 
 GtkWidget *

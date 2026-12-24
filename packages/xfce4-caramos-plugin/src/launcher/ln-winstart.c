@@ -1020,7 +1020,7 @@ flyout (LnWinStart *ws, GtkWidget *anchor, const FlyItem *items, gboolean align_
         {
           GtkWidget *image;
 
-          if (g_path_is_absolute (it->icon) && g_file_test (it->icon, G_FILE_TEST_EXISTS))
+          if (g_path_is_absolute (it->icon))
             {
               g_autoptr (GFile) file = g_file_new_for_path (it->icon);
               g_autoptr (GIcon) gicon = g_file_icon_new (file);
@@ -1028,9 +1028,7 @@ flyout (LnWinStart *ws, GtkWidget *anchor, const FlyItem *items, gboolean align_
               image = gicon_new (gicon, NULL, 16);
             }
           else
-            image = gtk_image_new_from_icon_name (g_path_is_absolute (it->icon) ? "weather-clear-night-symbolic"
-                                                                                : it->icon,
-                                                  GTK_ICON_SIZE_MENU);
+            image = gtk_image_new_from_icon_name (it->icon, GTK_ICON_SIZE_MENU);
           gtk_image_set_pixel_size (GTK_IMAGE (image), 16);
           gtk_box_pack_start (GTK_BOX (row), image, FALSE, FALSE, 0);
         }
@@ -1062,15 +1060,15 @@ flyout (LnWinStart *ws, GtkWidget *anchor, const FlyItem *items, gboolean align_
   ws->fly_anchor = anchor;
 }
 
-static const char *
-sleep_icon (void)
+const char *
+ln_sleep_icon (void)
 {
   static char *path;
 
   /* The theme has no moon for "Ngủ": CaramOS Looks ships one with its other files, as for Cinnamon. */
   if (path == NULL)
     path = g_build_filename (g_get_home_dir (), ".local", "share", "caramos", "look", "ws-sleep-symbolic.svg", NULL);
-  return path;
+  return g_file_test (path, G_FILE_TEST_EXISTS) ? path : "weather-clear-night-symbolic";
 }
 
 static void
@@ -1102,7 +1100,7 @@ on_power_clicked (GtkButton *button, gpointer user_data)
   static const char *const reboot[] = { "xfce4-session-logout", "--reboot", NULL };
   LnWinStart *ws = user_data;
   FlyItem items[] = {
-    { sleep_icon (), _("Sleep"), suspend },
+    { ln_sleep_icon (), _("Sleep"), suspend },
     { "system-shutdown-symbolic", _("Shut down"), halt },
     { "system-reboot-symbolic", _("Restart"), reboot },
     { NULL, NULL, NULL },

@@ -1,3 +1,18 @@
+xfce4-caramos-plugin (2.22.0) noble; urgency=medium
+
+  * Launcher: a right click on an app (or the Menu key) offers "Add to the
+    desktop" and "Uninstall" again, as the old menu did, beside "Pin to the
+    top" (H-1290, H-1291). Uninstalling goes through Mint's own window, which
+    names the packages first and which CaramOS guards.
+  * Launcher: a power button at the right end of the search box: Sleep,
+    Restart, Shut down and Log out; the last three ask first. Not where the
+    menu has its own row of power buttons, and not in the square frame.
+  * Launcher: the menu of a right click also opens on the apps of the last
+    column. GTK did not show it where it had no room to its right. A press
+    beside it only closes it.
+
+ -- Vietnam Linux Family <developer@vietnamlinuxfamily.net>  Thu, 24 Dec 2026 08:50:00 +0700
+
 xfce4-caramos-plugin (2.21.1) noble; urgency=medium
 
   * Launcher: Software Sources, the login window's settings and the other apps

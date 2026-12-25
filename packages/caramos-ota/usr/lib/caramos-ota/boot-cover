@@ -24,11 +24,13 @@ import zlib
 SIZE = 240  # the frames are SIZE x SIZE, 32 bits, blue first, on black (tools/khe-frames.py --cover)
 FPS = 30
 # What a frame costs the X server is measured (drawing it and two round trips after it), and the frames take at most
-# SHARE of its time: 30 a second on a quick computer, fewer on a slow one, at least one every SLOWEST seconds. On
-# 26.04 without a graphics card a frame made the server wait 5 to 10 ms for the screen, and 30 a second sent without
-# waiting kept the login screen 4 to 7 s away (cover-20; on 24.04 a frame costs 0.2 ms).
+# SHARE of its time: 30 a second on a quick computer, fewer on a slow one. On 26.04 without a graphics card a frame
+# made the server wait 5 to 10 ms for the screen, and 30 a second sent without waiting kept the login screen 4 to 7 s
+# away (cover-20; on 24.04 a frame costs 0.2 ms). The middle one of the last five costs counts: one frame that waited
+# for a busy start does not slow the logo down for seconds. No least number of frames: where one frame costs more
+# than a second, frames one after the other would take all of the server's time, and the logo stands still instead.
 SHARE = 0.05
-SLOWEST = 1.0
+RAISE = 0.1  # another program that raises its window whenever one moves: at most this often, not a raise for a raise
 LIMIT = 60.0
 WM_LIMIT = 25.0  # a weak computer needs 15 s from its window manager to its desktop
 BAR_LIMIT = 8.0
@@ -71,7 +73,8 @@ def finished(now, started, wm_since, bar_since, ready_since, greeter):
 
 def pace(costs):
     """Seconds from one frame to the next, by what the last frames cost the X server."""
-    return min(SLOWEST, max(1 / FPS, sum(costs) / len(costs) / SHARE)) if costs else 1 / FPS
+    gap = max(1 / FPS, sorted(costs)[len(costs) // 2] / SHARE) if costs else 1 / FPS
+    return gap if len(costs) > 2 else min(gap, 1.0)  # the first frames, in a busy start, say little yet
 
 
 def desktop_ready(types, wm_name):
@@ -249,9 +252,9 @@ class Cover:
         x, event = self.x, (L * 24)()
         started = asked = due = time.monotonic()
         wm_since = drawing_since = bar_since = open_since = ready_since = None
-        again, costs = list(REOPEN), []
+        again, costs, above, raised = list(REOPEN), [], False, started - RAISE
         while True:
-            above = exposed = False
+            exposed = False
             while x.XPending(self.d):
                 x.XNextEvent(self.d, event)
                 kind = C.cast(event, C.POINTER(I))[0] & 0x7F
@@ -261,9 +264,10 @@ class Cover:
                     exposed = True
                 elif kind in (19, 22, 26) and event[5] not in (self.w, self.root):  # Map-, Configure-, CirculateNotify
                     above = True
-            if above:  # only then, not five times a second
-                x.XRaiseWindow(self.d, self.w)
             now = time.monotonic()
+            if above and now - raised >= RAISE:  # only then, not five times a second
+                x.XRaiseWindow(self.d, self.w)  # the server sends Expose for what was hidden: drawn below
+                above, raised = False, now
             if now - asked >= 0.2:
                 asked = now
                 if self.root_size() != self.size:
@@ -296,9 +300,11 @@ class Cover:
                 x.XSync(self.d, 0)  # the server puts the picture on the screen after its answer to the first
                 costs = (costs + [time.monotonic() - begun])[-5:]
                 due = begun + pace(costs)
-            elif exposed or above:
+            elif exposed:
                 self.draw(self.last)
-            wait = min(due, asked + 0.2) - time.monotonic()
+            if x.XPending(self.d):  # read already, by a round trip above: the socket has nothing more to wake select
+                continue
+            wait = min(due, asked + 0.2, raised + RAISE if above else due) - time.monotonic()
             select.select([x.XConnectionNumber(self.d)], [], [], max(0.0, wait))
 
 

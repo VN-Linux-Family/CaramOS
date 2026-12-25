@@ -61,15 +61,26 @@ class CoverTests(unittest.TestCase):
         """cover-20: on 26.04 without a graphics card, 30 frames a second kept the login screen 4.7 s away."""
         self.assertEqual(cover.pace([]), 1 / cover.FPS)
         self.assertEqual(cover.pace([0.0005, 0.0005]), 1 / cover.FPS)  # a quick computer: 30 a second
-        self.assertAlmostEqual(cover.pace([0.004, 0.006]), 0.005 / cover.SHARE)  # a slow one: fewer
-        self.assertEqual(cover.pace([0.5]), cover.SLOWEST)  # a very slow one: still one a second
+        self.assertAlmostEqual(cover.pace([0.004, 0.006]), 0.006 / cover.SHARE)  # a slow one: fewer
         self.assertLessEqual(cover.SHARE, 0.1)
-        self.assertLessEqual(cover.SLOWEST, 1.0)
+
+    def test_the_share_holds_on_a_very_slow_computer_and_one_slow_frame_does_not_count(self):
+        """rev-cover: with a floor of a frame a second, a frame of 2 s came right after the one before (all the
+        server's time), and one frame of 2 s among quick ones kept the logo at one frame a second for five frames."""
+        for cost in (0.1, 0.5, 2.0):
+            self.assertGreaterEqual(cover.pace([cost] * 5) * cover.SHARE, cost - 1e-9)
+        self.assertAlmostEqual(cover.pace([0.004, 0.004, 2.0, 0.004, 0.004]), 0.004 / cover.SHARE)
+        for first in ([0.3], [0.3, 0.004]):  # a slow first frame does not stop the logo for 6 s
+            self.assertLessEqual(cover.pace(first), 1.0)
+        self.assertAlmostEqual(cover.pace([0.3, 0.004, 0.004]), 0.004 / cover.SHARE)
 
     def test_it_waits_for_the_server_after_a_frame_and_raises_only_when_covered(self):
         run = COVER.read_text(encoding="utf-8").split("    def run(self):")[1].split("\ndef main")[0]
         self.assertEqual(run.count("XRaiseWindow"), 1)
-        self.assertLess(run.index("if above:"), run.index("XRaiseWindow"))
+        self.assertLess(run.index("if above and now - raised >= RAISE:"), run.index("XRaiseWindow"))
+        self.assertLessEqual(cover.RAISE, 0.2)  # never later than the old raise five times a second
+        # events that a round trip read already wake no select: look at Xlib's queue first
+        self.assertLess(run.index("if x.XPending(self.d):  # read already"), run.index("select.select"))
         self.assertIn("kind in (19, 22, 26) and event[5] not in (self.w, self.root)", run)  # Map-, Configure-, CirculateNotify
         draw = run.index("self.draw(int(")
         self.assertLess(draw, run.index("XSync", draw))

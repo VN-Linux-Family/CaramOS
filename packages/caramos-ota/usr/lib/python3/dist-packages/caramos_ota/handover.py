@@ -42,8 +42,9 @@ from caramos_ota_update.ledger import fsync_directory, replace_file
 
 from . import auto_update, diskspace, own_apps, release_packages, rollout, series
 from .apt import candidate_version, english_environment, run_command
-from .constants import PPA_PATTERN, STATE_DIR
+from .constants import PPA_PATTERN, RELEASE_FILE, STATE_DIR
 from .logging_utils import log_info, log_warn
+from .notices import version_key
 from .ppa_source import READ_BY_APT
 
 # The end of the handover migration's id; its migration.py holds HANDOVER_RELEASE.
@@ -61,11 +62,16 @@ ADDRESS = re.compile(re.escape(PPA_PATTERN) + r"(?=/|\s|$)")
 NO = frozenset({"no", "false", "without", "off", "disable", "0"})
 ON, OFF, MISSING = "on", "off", "missing"
 
+ENGINE = "caramos-ota"
 ARTWORK = "caramos-artwork"
 COMMON = "caramos-settings-common"
 BRANDING = "caramos-branding"
 # caramos-settings-xfce breaks an old one, so the handover upgrades it; no package needs it.
 PLUGIN = "xfce4-caramos-plugin"
+# GTK 3 programs give back the memory they freed. The ISO of 1.7.0 installs it by name on Xfce, the edition for 2 GB
+# computers; 1.x did not have it, and no package needs it.
+TRIM = "caramos-gtk-trim"
+NEW_ON_THE_ISO = {"xfce": (TRIM,)}
 NO_RECOMMENDS = ("--no-install-recommends",)
 ALLOW_HELD = ("--allow-change-held-packages",)
 BOOT_READ_ONLY = "/boot read-only"
@@ -97,9 +103,9 @@ class Wait:
 
 @dataclass(frozen=True)
 class Set:
-    """What the handover installs. asked: name=version for apt-get, of every package of set_names(); installs: what apt
-    would put in or change, by name, only what is still missing; without_meta: the set without
-    caramos-desktop-<edition>."""
+    """What the handover installs. asked: name=version for apt-get, of every package of set_names(), and of those that
+    are new on the edition's ISO (NEW_ON_THE_ISO); installs: what apt would put in or change, by name, only what is
+    still missing; without_meta: the set without caramos-desktop-<edition>."""
 
     edition: str
     asked: tuple[str, ...]
@@ -335,17 +341,30 @@ def _under(root: Path, path: Path) -> Path:
 def begin(release: str, *, asked: Iterable[str], reinstall: Iterable[str], without_meta: bool) -> None:
     """Write BEGUN (0644, schema 1) before apt starts: a temporary file, fsync, rename, fsync of the folder."""
 
-    record = {"schema": BEGUN_SCHEMA, "release": release, "asked": list(asked), "reinstall": list(reinstall),
-              "without_meta": bool(without_meta)}
+    record = {"schema": BEGUN_SCHEMA, "release": release, "from": _version_before(release),
+              "asked": list(asked), "reinstall": list(reinstall), "without_meta": bool(without_meta)}
     BEGUN.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     replace_file(BEGUN, (json.dumps(record, sort_keys=True) + "\n").encode("utf-8"), ".tmp")
 
 
-def begun_record() -> dict[str, Any] | None:
+def _version_before(release: str) -> str:
+    """The CaramOS version that this computer was at before its handover began, for the daily count (stats.py): from
+    the middle of the install on, /etc/caramos-release says the new one. "" when nobody knows it any more."""
+
+    record = begun_record()
+    if record is not None:
+        before = record.get("from")
+        return before if isinstance(before, str) else ""
+    version = (_values(Path("/"), RELEASE_FILE.relative_to("/"), "VERSION") or [""])[-1]
+    key, new = version_key(version), version_key(release.partition("~")[0])
+    return version if key is not None and new is not None and key < new else ""
+
+
+def begun_record(root: Path = Path("/")) -> dict[str, Any] | None:
     """What begin() wrote; None when BEGUN is not there or cannot be read."""
 
     try:
-        record = json.loads(BEGUN.read_text(encoding="utf-8"))
+        record = json.loads(_under(root, BEGUN).read_text(encoding="utf-8"))
     except (OSError, ValueError, RecursionError):
         return None
     if not isinstance(record, dict) or record.get("schema") != BEGUN_SCHEMA:
@@ -414,6 +433,22 @@ def _not_published(release: str, name: str, why: str) -> Wait:
     return Wait(auto_update.NOT_PUBLISHED, name)
 
 
+def _not_listed(release: str, name: str, why: str, engine: str) -> Wait:
+    """The PPA has a version that this caramos-ota does not list: a newer caramos-ota does. Where somebody holds
+    caramos-ota, that one never comes by itself, so the wait is theirs to end and not the next check's."""
+
+    newer = candidate_version(ENGINE)
+    if newer not in ("", "(none)") and own_apps.version_gt(newer, engine):
+        try:
+            on_hold = ENGINE in own_apps.held_packages() or _states([ENGINE])[ENGINE][0].startswith("h")
+        except (OSError, KeyError):
+            on_hold = False
+        if on_hold:
+            log_info(f"Handover {release} waits: {name} {why}, and {ENGINE} is on hold")
+            return Wait(auto_update.HELD, ENGINE)
+    return _not_published(release, name, why)
+
+
 def _held_that_matter(specs: list[str]) -> list[str] | None:
     """The held packages without which the set cannot go in, sorted; None when no hold explains the refusal.
 
@@ -475,7 +510,8 @@ def choose_set(release: str, edition: str) -> Set | Wait:
         offered = own_apps.ppa_candidates([meta, *parts, ARTWORK])
     except OSError as error:
         log_warn(f"Handover {release} waits: {error}")
-        return Wait(auto_update.NOT_PUBLISHED, str(error))
+        full = nearly_full()
+        return Wait(auto_update.DISK, full) if full else Wait(auto_update.NOT_PUBLISHED, str(error))
 
     for name in (meta, *parts):
         version = offered.get(name)
@@ -485,13 +521,13 @@ def choose_set(release: str, edition: str) -> Set | Wait:
         if own_apps.version_gt(release, _release_of(version)):
             return _not_published(release, name, f"{version} is on the PPA, older than {release}")
         if limit is None or own_apps.version_gt(version, limit):
-            return _not_published(release, name, f"{version} is on the PPA; this caramos-ota lists {limit}")
+            return _not_listed(release, name, f"{version} is on the PPA; this caramos-ota lists {limit}", engine)
     artwork = offered.get(ARTWORK)
     artwork_limit = release_packages.listed(packages, ARTWORK, engine)
     if not artwork:
         return _not_published(release, ARTWORK, "is not on the PPA")
     if artwork_limit is None or own_apps.version_gt(artwork, artwork_limit):
-        return _not_published(release, ARTWORK, f"{artwork} is on the PPA; this caramos-ota lists {artwork_limit}")
+        return _not_listed(release, ARTWORK, f"{artwork} is on the PPA; this caramos-ota lists {artwork_limit}", engine)
 
     with_meta = [f"{name}={offered[name]}" for name in set_names(edition, without_meta=False)]
     alone = [f"{name}={offered[name]}" for name in set_names(edition, without_meta=True)]
@@ -528,7 +564,37 @@ def choose_set(release: str, edition: str) -> Set | Wait:
     why = own_apps.refusal(chosen, {spec.partition("=")[0] for spec in specs}, packages, engine, ppa)
     if why:
         raise HandoverError(f"the handover may not install {' '.join(specs)}: {why}")
+    for name in NEW_ON_THE_ISO.get(edition, ()):
+        specs, chosen = _with_the_new_one(name, specs, chosen, packages, engine)
     return Set(edition, tuple(specs), MappingProxyType(dict(chosen.installs)), without_meta)
+
+
+def _with_the_new_one(name: str, specs: list[str], chosen: own_apps.Simulation,
+                      packages: release_packages.ReleasePackages, engine: str) -> tuple[list[str], own_apps.Simulation]:
+    """The set and one more package, so that the computer ends as one from the ISO. The set as it was when that one is
+    there already, or cannot come, whatever the reason: nothing needs it, and the handover does not wait for it."""
+
+    try:
+        if _present(_states([name]).get(name)):
+            return specs, chosen
+        version = own_apps.ppa_candidates([name]).get(name)
+        if not version:
+            why = "it is not on the PPA"
+        elif name in own_apps.held_packages():
+            why = "it is on hold"
+        else:
+            spec = f"{name}={version}"
+            both = own_apps.simulate([*specs, spec], options=NO_RECOMMENDS)
+            why = own_apps.refusal(both, {each.partition("=")[0] for each in (*specs, spec)}, packages, engine,
+                                   own_apps.ppa_candidates(both.installs))
+            if not why and dict(both.installs) != {**chosen.installs, name: version}:
+                why = "it would bring in more than itself"
+            if not why:
+                return [*specs, spec], both
+    except OSError as error:
+        why = str(error)
+    log_info(f"Handover: without {name}: {why}")
+    return specs, chosen
 
 
 # Room -----------------------------------------------------------------------------------------------------------
@@ -573,12 +639,45 @@ def room(installs: Mapping[str, str], *, archives: Path = auto_update.APT_ARCHIV
         except OSError:
             pass
         sizes[key] = (unpacked, download)
+    if result.returncode != 0:
+        sizes |= _sizes_without_apt(wanted - set(sizes), Path(archives))
     missing = [f"{name}={version}" for name, version in sorted(wanted - set(sizes))]
     if missing:
         raise HandoverError(f"apt-cache show has no size of {' '.join(missing)} (exit code {result.returncode})")
     need = diskspace.Needs(download=sum(size[1] for size in sizes.values()),
                            installed=sum(size[0] for size in sizes.values()))
     return diskspace.shortages(need, str(archives), 0, stat=stat or os.stat, statvfs=statvfs or os.statvfs)
+
+
+def _sizes_without_apt(wanted: Iterable[tuple[str, str]], archives: Path) -> dict[tuple[str, str], tuple[int, int]]:
+    """(name, version) → (bytes unpacked, 0 to download) as dpkg knows them, for packages of that version that are on
+    this computer, finished or not, with their file in apt's folder. On a drive without any room apt answers no question
+    at all, as it cannot write its cache; dpkg-query only reads."""
+
+    sizes = {}
+    for name, version in sorted(wanted):
+        if not any(archives.glob(f"{name}_{version.replace(':', '%3a')}_*.deb")):
+            continue
+        result = run_command(["dpkg-query", "-W", "-f=${Version}|${Installed-Size}\\n", name], capture=True,
+                             allow_fail=True)
+        for line in (result.stdout or "").splitlines():
+            known, _, size = line.partition("|")
+            if known == version and size.isascii() and size.isdigit():
+                sizes[name, version] = (int(size) * 1024, 0)
+    return sizes
+
+
+def nearly_full() -> str:
+    """The detail of a wait for the disk when / has not even the reserve of every install (diskspace.ROOT_MARGIN), else
+    "". For an error of apt or dpkg: a drive that is full to the end makes apt fail at everything, and then the drive is
+    what the person has to hear of. What the handover takes cannot be asked there, so the number is that of
+    auto_update.OTA_NEEDS: enough for it. As soon as apt answers again, room() says the exact one."""
+
+    try:
+        short = diskspace.shortages(diskspace.Needs(download=0, installed=0), str(auto_update.APT_ARCHIVES), 0)
+    except OSError:
+        return ""
+    return diskspace.detail(auto_update.low_disk()) if any(item.path == "/" for item in short) else ""
 
 
 # All of it ------------------------------------------------------------------------------------------------------

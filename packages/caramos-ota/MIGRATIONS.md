@@ -99,7 +99,8 @@ Mỗi migration phải nói nó có được chạy lúc đó không, bằng tr�
 **Migration mới luôn là `"anytime"`.** Danh sách `nobody-logged-in` đã đóng ở `20261105120000_keep_lotus_settings`
 (CaramOS 1.3.4): việc cập nhật lúc khởi động chỉ diễn ra một lần, với máy từ 1.3.3 trở về trước, và màn hình khởi
 động hứa với người dùng như vậy (owner, 2026-11-27). Migration mới đổi cái người dùng đang nhìn thì để phần đó lại
-cho lần đăng nhập sau như dưới đây.
+cho lần đăng nhập sau như dưới đây. Ngoại lệ duy nhất là bước bàn giao sang gói
+(`20270105100000_hand_over_to_packages`): cả bộ gói CaramOS không tự cài vào lúc có người đang dùng máy.
 
 Từ 1.5.4.2, mười migration timestamp từng là `nobody-logged-in` (`20260715090258_install_control_center` đến
 `20261105120000_keep_lotus_settings`) cũng đổi sang `"anytime"` theo cách dưới đây. Lý do: máy 1.0.x chỉ cài được
@@ -226,6 +227,11 @@ trên máy này (của bản kia, hoặc của gói không được cài) thì k
 ghi luôn là đã xong. Nếu bước đó đã bắt đầu thì các migration khác chỉ chạy sau khi nó xong. Không migration nào khác dùng
 `--offline`.
 
+`HANDOVER_RELEASE` trong `migration.py` của bước này là số của bản đầu tiên mang nó. Máy xét tỷ lệ phát theo số đó, kể cả
+khi đang ở bản mới hơn. Bàn giao bị dừng ở 0% thì bản sửa đổi cả code lẫn `HANDOVER_RELEASE` thành số của chính nó, trong
+cùng một PR. Bản sửa nóng cho việc khác không động tới số này. Test `test_the_number` báo đỏ khi số này lớn hơn số của
+caramos-ota (từ 1.7.0), nên bước chỉ vào được `main` cùng lúc với `prepare-release` của bản mang nó.
+
 Hai trường hợp riêng, hiện chỉ bước bàn giao sang gói (`caramos_ota_update/handover_step.py`) dùng:
 
 - **Từ chối.** Máy này không làm được bước đó và chưa có gì bị đổi: raise `MigrationRefused` cùng lý do. Các migration
@@ -322,9 +328,10 @@ Migration ra sau lúc seed thì có chạy hay không là do trường `supersed
   Runner ghi nó vào ledger với `"source": "superseded-by-package"`, kể cả khi đã hết giờ của lần cập nhật lúc khởi
   động, và ghi nhật ký `Skipping migration <ID>: <gói> does it`. Ở đó nó không phải là bản cập nhật: Trung tâm cập nhật
   không liệt kê nó, Tự động cập nhật không chờ mọi người đăng xuất vì nó. Migration và thay đổi trong gói đi cùng một
-  PR.
-- `null`: máy nào cũng phải chạy, vì không gói nào làm thay được, như bước bàn giao hoặc một lần sửa lỗi mà gói không
-  sửa được. Nó chạy trên mọi máy đang có vào lúc nó ra. Máy cài mới hay chuyển đổi sau đó thì seed ghi nó là đã xong,
+  PR. Bước bàn giao cũng ghi tên gói, `caramos-settings-common`: máy đã chạy bằng gói thì không còn gì để chuyển, nên
+  Trung tâm cập nhật không mời nữa.
+- `null`: máy nào cũng phải chạy, vì không gói nào làm thay được, ví dụ một lần sửa lỗi trong dữ liệu mà gói không đụng
+  tới. Nó chạy trên mọi máy đang có vào lúc nó ra. Máy cài mới hay chuyển đổi sau đó thì seed ghi nó là đã xong,
   như mọi migration khác: hệ thống mới không có gì phải sửa.
 
 Máy 1.x chưa bàn giao chạy cả hai loại như trước, kể cả khi bước bàn giao đang chờ. Runner xét lại trước từng

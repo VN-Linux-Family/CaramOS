@@ -13,7 +13,7 @@ import unittest
 from collections.abc import Collection, Iterable
 from pathlib import Path, PurePosixPath
 
-from cinnamon_patch_check import PATCHES, REPOSITORY, Line, load_lines
+from cinnamon_patch_check import PACKAGES_ONLY, PATCHES, REPOSITORY, Line, load_lines
 
 FORMS = REPOSITORY / "tools/build/adoption/forms"
 NO_ORIGINAL, CHECKSUM_ONLY = "no original here", "checksum only"
@@ -66,8 +66,9 @@ def without_a_diff(forms: Iterable[list[str]], lines: Iterable[Line], today: dic
 class KnownFormsTest(unittest.TestCase):
     def test_every_known_form_has_a_diff(self) -> None:
         forms, lines, today = rows(FORMS / "index.tsv"), load_lines(PATCHES.parent / "debian"), forms_today()
-        # It looked at something: each file patched in place has a form in the replay, or 1.x never changed it.
-        self.assertEqual({f"/{line.path}" for line in lines if not line.local} - {row[0] for row in forms}, set())
+        # It looked at something: each file patched in place has a form in the replay, but those that 1.x never changed.
+        patched = {f"/{line.path}" for line in lines if not line.local and line.name not in PACKAGES_ONLY}
+        self.assertEqual(patched - {row[0] for row in forms}, set())
         self.assertEqual(without_a_diff(forms, lines, today, forms_by_blocks()), [])
 
     def test_a_missing_form_is_named(self) -> None:

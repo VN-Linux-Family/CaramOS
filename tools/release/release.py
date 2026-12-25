@@ -771,7 +771,7 @@ def _release_tool(run: Chain, version: str) -> list[Finding]:
         found = []
         for name, command in (
                 ("check-release", ["make", "--no-print-directory", "-C", "packages/caramos-ota", "check-release",
-                                   f"VERSION={version}", f"PACKAGES_FILE={index}"]),
+                                   f"VERSION={version}", f"PACKAGES_FILE={index}", f"REPOSITORY={run.top}"]),
                 ("list", ["python3", "-I", "packages/caramos-ota/tools/ppa-packages.py", "--check", "--release", version,
                           "--packages-file", str(index)])):
             code, output = run.world.run(command, run.tree)

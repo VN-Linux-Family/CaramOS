@@ -1,0 +1,3 @@
+# Linux Mint's upgrade tool to Mint 27: it would take CaramOS apart. A pin in /etc/apt/preferences.d keeps apt from
+# installing it, and the command says why not to use it: also where it is not installed, to a person with a guide.
+/usr/bin/mintupgrade mintupgrade /usr/libexec/caramos/mintupgrade

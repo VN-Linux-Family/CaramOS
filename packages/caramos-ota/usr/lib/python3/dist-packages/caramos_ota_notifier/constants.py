@@ -9,6 +9,8 @@ UPGRADE_TIMEOUT_SECONDS = 600
 # net.vietnamlinuxfamily.caramos-ota.check). Up to 1.5.0 it only read the updater already installed, so a computer whose
 # daily check kept failing was told it was up to date (CaramOS 1.3.3 computers, 2026-11).
 CHECK_HELPER = "/usr/share/caramos-ota/check/caramos-ota-check-helper"
+# After this long the window says that the computer is still installing, and goes on waiting for the end: a slow
+# connection or the packages of a new release take longer (up to 1.7.0 it said the check had failed).
 CHECK_TIMEOUT_SECONDS = 300
 
 # How an update run ended (app.run_upgrade_stream).

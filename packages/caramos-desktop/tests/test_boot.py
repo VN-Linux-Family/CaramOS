@@ -619,6 +619,22 @@ class CommandTests(BootCase):
     # grub-mkconfig's own way with -o FILE: it writes FILE.new, then copies that over FILE.
     MKCONFIG = 'while [ $# -gt 1 ]; do shift; done\necho "# new" > "$1.new"\n'
 
+    def test_no_menu_while_a_kernel_is_not_finished(self) -> None:
+        """A driver did not build for it: no initrd yet, and update-grub would make it the first entry."""
+
+        states = {
+            "unpacked": True, "half-installed": True, "half-configured": True,
+            # what dpkg says in the handover's own call of apt, seen on a computer with evdi and the 7.0 kernel
+            "triggers-pending": True, "triggers-awaited": True,
+            "installed": False, "config-files": False, "not-installed": False,
+        }
+        for state, waits in states.items():
+            self.stand_in("dpkg-query", f"case \"$*\" in *linux-image-*) printf 'installed\\n{state}\\n' ;; esac")
+            with self.subTest(state=state):
+                result = self.sh(f'caramos_real() {{ echo "{self.menu}"; }}; caramos_boot_menu')
+                self.assertEqual("a kernel is not finished" in result.stdout, waits, result.stdout)
+                self.assertIn("exit 0\n", result.stdout)
+
     def test_menu_is_replaced_whole(self) -> None:
         self.stand_in("update-grub", f'{self.MKCONFIG}cat "$1.new" > "$1"; rm "$1.new"; cat "{self.menu}"')
         inode = self.menu.stat().st_ino

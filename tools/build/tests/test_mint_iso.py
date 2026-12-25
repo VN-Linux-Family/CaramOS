@@ -227,6 +227,10 @@ class IsoNameTests(ScriptTests):
             path = self.folder / "build" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("x\n", encoding="utf-8")
+        # Mint's image has its own device files, of which these are three.
+        (self.folder / "build/squashfs/dev").mkdir()
+        for name in ("null", "random", "urandom"):
+            (self.folder / "build/squashfs/dev" / name).symlink_to(f"/dev/{name}")
         (self.folder / "build/edition").write_text("cinnamon\n", encoding="utf-8")
         (self.folder / "build/source-iso").write_text("its-hash\n", encoding="utf-8")
         (self.folder / "build/custom/casper/filesystem.manifest-remove").write_text("ubiquity\n", encoding="utf-8")
@@ -272,6 +276,29 @@ class IsoNameTests(ScriptTests):
                 self.assertEqual(arguments[arguments.index("-volid") + 1], "CaramOS 1.7.0 Cinnamon")
                 self.assertEqual(arguments[arguments.index("-isohybrid-mbr") + 1], str(self.folder / "isohdpfx.bin"))
                 (self.folder / "xorriso.args").unlink()
+
+    def test_the_device_files_of_mint_stay_in_the_image(self) -> None:
+        """Without /dev/random in the new system the installer stood still for ever when the home folder was to be encrypted,
+        with the disk erased already (seen on the public 1.7.0 ISO, 25 December 2026)."""
+        root = self.folder / "build/squashfs"
+        for name in ("proc", "sys", "run"):
+            (root / name).mkdir()
+            (root / name / "left").touch()
+        self.assertEqual(self.bash(f"{self.TOOLS}\nstep_repack").returncode, 0)
+        self.assertEqual(sorted(path.name for path in (root / "dev").iterdir()), ["null", "random", "urandom"])
+        for name in ("proc", "sys", "run"):
+            self.assertEqual(list((root / name).iterdir()), [], name)
+        # A work tree that an older repack.sh emptied, and one where a program wrote a file in its place.
+        for change in ("gone", "a file"):
+            with self.subTest(change=change):
+                (root / "dev/random").unlink(missing_ok=True)
+                if change == "a file":
+                    (root / "dev/random").touch()
+                (self.folder / "mksquashfs.args").unlink(missing_ok=True)
+                result = self.bash(f"{self.TOOLS}\nstep_repack")
+                self.assertNotEqual(result.returncode, 0, result.stdout)
+                self.assertIn("make clean-work", result.stdout)
+                self.assertFalse((self.folder / "mksquashfs.args").exists())
 
     def test_image_without_caramos_ota_stops(self) -> None:
         # What `make boot-only` leaves of a fresh tree. `make quick` customises it and packs the ISO.

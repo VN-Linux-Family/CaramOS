@@ -9,7 +9,7 @@ from pathlib import Path
 from caramos_ota.constants import EXIT_ERROR, EXIT_LATER, EXIT_OK, EXIT_PENDING
 from caramos_ota.logging_utils import init_log, log_error, log_info
 from caramos_ota.privilege import acquire_lock
-from caramos_ota.release import detect_caramos, parse_key_value_file
+from caramos_ota.release import detect_caramos, moved_by_mint, parse_key_value_file
 from caramos_ota.release_metadata import PRODUCT_VERSION
 
 from .context import MigrationContext
@@ -89,6 +89,11 @@ def main(argv: list[str] | None = None) -> int:
     if not args.dry_run:
         init_log()
         acquire_lock(args.lock_fd)
+    if moved_by_mint():
+        # caramos-ota does not come this far there: a person ran this, or an older caramos-ota.
+        log_error("Linux Mint's own tool moved this computer to Mint 27, or began to: no migration runs here")
+        print("Error: this CaramOS does not support Linux Mint 27; nothing was changed.", file=sys.stderr)
+        return EXIT_ERROR
 
     try:
         target_version = args.to_version or args.target

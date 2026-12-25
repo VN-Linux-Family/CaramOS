@@ -14,7 +14,7 @@ from unittest import mock
 
 from aptrepo import APT_3, FOREIGN, LOTUS, MINT, OFFICIAL, PPA, UBUNTU, Machine
 
-from caramos_convert import checks, rehearse
+from caramos_convert import checks, rehearse, texts
 from caramos_convert.checks import MIB, Problem, busy, run_checks
 from caramos_convert.view import Simulation
 
@@ -208,6 +208,19 @@ class PackageTests(CheckCase):
         # apt 2 of Ubuntu 24.04, and apt 3 of 26.04.
         self.assertRegex(found[0][1], r" fcitx5-lotus : Depends: fcitx5 \(>= 9\) but 1 is to be installed"
                                       r"|fcitx5-lotus:amd64=2 Depends fcitx5 \(>= 9\)")
+
+    def test_a_release_that_is_not_out_yet(self) -> None:
+        """For some hours the PPA has the set of the next release and still the caramos-ota before it. apt's words name
+        the version that is missing; the sentence says to wait."""
+        ppa = self.machine.repositories[PPA]
+        ppa.add("caramos-ota", "1.7.0-0caramos1")
+        for name in ("caramos-settings-common", META):
+            ppa.add(name, "1.7.0.1-0caramos1", depends="caramos-ota (>= 1.7.0.1~)")
+        found = self.found()
+        self.assertEqual([code for code, _ in found], ["solver"])
+        self.assertIn("vài tiếng", texts.problem("vi", *found[0])[0], found)
+        self.assertIn("a few hours", texts.problem("en", *found[0])[0])
+        self.assertEqual(texts.problem_details(*found[0]), found[0][1])
 
     def test_everything_at_once(self) -> None:
         self.machine.source("old.list", f"deb {FOREIGN} stable main\n")

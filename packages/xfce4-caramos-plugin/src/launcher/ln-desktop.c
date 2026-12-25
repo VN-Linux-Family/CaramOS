@@ -99,3 +99,51 @@ ln_menu_key (GPtrArray *items, int *chosen, guint keyval)
   gtk_widget_set_state_flags (items->pdata[*chosen], GTK_STATE_FLAG_PRELIGHT, FALSE);
   return LN_MENU_KEY_DONE;
 }
+
+/* A button counts a release as a click only while it knows the pointer is in. The menu opened with the Windows key
+ * under a pointer that rests gives it no crossing, and the menu's grab, which GDK turns on at the press, tells it the
+ * pointer left: the first click was lost (for-1.7.md, "cú bấm đầu không ăn"). A release inside the button tells it the
+ * pointer is in, just before the button looks. */
+static gboolean
+on_release_enter (GtkWidget *button, GdkEventButton *event, gpointer user_data)
+{
+  GdkEvent *enter;
+
+  if (event->button != GDK_BUTTON_PRIMARY || event->x < 0 || event->y < 0
+      || event->x >= gdk_window_get_width (event->window) || event->y >= gdk_window_get_height (event->window))
+    return FALSE;
+  enter = gdk_event_new (GDK_ENTER_NOTIFY);
+  enter->crossing.window = g_object_ref (event->window);
+  enter->crossing.send_event = TRUE;
+  enter->crossing.time = event->time;
+  enter->crossing.x = event->x;
+  enter->crossing.y = event->y;
+  enter->crossing.x_root = event->x_root;
+  enter->crossing.y_root = event->y_root;
+  enter->crossing.mode = GDK_CROSSING_NORMAL;
+  enter->crossing.detail = GDK_NOTIFY_ANCESTOR;
+  gdk_event_set_device (enter, gdk_event_get_device ((GdkEvent *) event));
+  gtk_widget_event (button, enter);
+  gdk_event_free (enter);
+  return FALSE;
+}
+
+void
+ln_button_first_click (GtkWidget *button)
+{
+  g_signal_connect (button, "button-release-event", G_CALLBACK (on_release_enter), NULL);
+}
+
+void
+ln_entry_take_word (GtkEntry *entry, char **preedit)
+{
+  g_autofree char *text = NULL;
+
+  if (*preedit == NULL || (*preedit)[0] == '\0')
+    return;
+  text = g_strconcat (gtk_entry_get_text (entry), *preedit, NULL);
+  gtk_entry_reset_im_context (entry);
+  g_clear_pointer (preedit, g_free);
+  gtk_entry_set_text (entry, text);
+  gtk_editable_set_position (GTK_EDITABLE (entry), -1);
+}

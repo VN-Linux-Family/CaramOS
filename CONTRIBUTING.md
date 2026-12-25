@@ -36,7 +36,7 @@ ISO Linux Mint (kiểm SHA-256)
   → giải nén rootfs
   → dựng các gói .deb của CaramOS thành một kho apt cục bộ
   → trong chroot: gỡ ứng dụng Mint không dùng, cài caramos-desktop-<bản> và mọi gói nó khuyên dùng
-  → chép các tệp chỉ ISO cần (config/includes.chroot/), chạy 4 hook
+  → chép các tệp chỉ ISO cần (config/includes.chroot/), chạy 5 hook
   → kiểm ảnh (tools/build/iso_image.py check-root): sai thì dừng
   → nén squashfs + xorriso → ISO CaramOS
 ```
@@ -109,7 +109,7 @@ CaramOS/
 │   └── utils.sh                     # Log, công cụ dựng, tải và kiểm ISO
 ├── config/                          # Chỉ những gì ISO cần mà máy đã cài không cần
 │   ├── includes.chroot/             # Tệp của phiên chạy thử và trình cài đặt
-│   ├── hooks/live/                  # 4 hook: ngôn ngữ, tên trình cài đặt, sửa Ubiquity, initramfs
+│   ├── hooks/live/                  # 5 hook: ngôn ngữ, tên trình cài đặt, sửa Ubiquity, câu hỏi cuối phiên chạy thử, initramfs
 │   └── copyright                    # Nguồn và giấy phép của hình trong trình cài đặt
 ├── packages/
 │   ├── caramos-desktop/             # Sáu gói của CaramOS, cùng một số phiên bản
@@ -130,6 +130,7 @@ Tài liệu chi tiết:
 - [packages/caramos-ota/README.md](packages/caramos-ota/README.md): Trung tâm cập nhật và OTA
 - [tools/build/README.md](tools/build/README.md): các công cụ mà bản dựng ISO dùng
 - [docs/release-process.md](docs/release-process.md): các bước phát hành
+- [docs/cach-kiem-tra.md](docs/cach-kiem-tra.md): kiểm tra sao cho đủ mà không phí, lỗi nào thử tới đâu
 
 ---
 

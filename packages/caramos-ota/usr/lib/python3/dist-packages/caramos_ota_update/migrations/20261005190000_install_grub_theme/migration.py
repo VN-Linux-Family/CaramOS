@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -29,6 +30,8 @@ THEME_FILES = ("theme.txt", "background.png")
 DEFAULTS_FILE = Path("/etc/default/grub.d/60_caramos-theme.cfg")
 GRUB_CFG = Path("/boot/grub/grub.cfg")
 UPDATE_GRUB = "update-grub"
+# What dpkg says of a kernel that is not finished, as one for which a driver does not build.
+UNFINISHED = frozenset({"unpacked", "half-installed", "half-configured", "triggers-awaited", "triggers-pending"})
 
 # Sourced by grub-mkconfig after /etc/default/grub, so ${GRUB_THEME-...} keeps a theme the user set
 # there, and GRUB_THEME="" in /etc/default/grub turns the theme off.
@@ -82,6 +85,15 @@ def _install_defaults(context: MigrationContext) -> bool:
     return True
 
 
+def _kernel_unfinished() -> bool:
+    try:
+        states = subprocess.run(["dpkg-query", "-W", "-f", "${db:Status-Status}\\n", "linux-image-*"],
+                                check=False, text=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+    except OSError:
+        return False
+    return bool(UNFINISHED.intersection(states.split()))
+
+
 def run(context: MigrationContext) -> None:
     theme_changed = _install_theme(context)
     defaults_changed = _install_defaults(context)
@@ -94,6 +106,11 @@ def run(context: MigrationContext) -> None:
         return
     if shutil.which(UPDATE_GRUB) is None:
         context.log(f"skip update-grub: {UPDATE_GRUB} not found; the next GRUB update applies the theme")
+        return
+
+    if _kernel_unfinished():
+        # It has no initrd yet, and the new menu would start it first: a computer that does not start.
+        context.log("skip update-grub: a kernel is not finished; it writes the boot menu when it is")
         return
 
     result = context.run_command([UPDATE_GRUB], allow_fail=True)

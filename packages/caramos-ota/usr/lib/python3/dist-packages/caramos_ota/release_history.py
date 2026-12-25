@@ -8,6 +8,49 @@ from __future__ import annotations
 
 RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], ...] = (
     (
+        "1.7.0.2",
+        "CaramOS đổi cách cập nhật, màn hình vẫn như cũ",
+        "A new way to update, the same desktop",
+        (
+            "Bản này gần như không có gì mới để nhìn thấy. Giao diện, bộ gõ và những gì bạn đã tự chỉnh vẫn giữ "
+            "nguyên.",
+            "Máy dùng CaramOS từ trước 1.7.0 nay chuyển sang cách cập nhật mới, giống máy cài mới từ 1.7.0. Máy tải "
+            "sẵn, rồi thường làm nốt ở lần mở máy sau. Lần đó màn hình đăng nhập lên chậm hơn mọi khi, bạn cứ để máy "
+            "chạy, đừng tắt ngang.",
+            "Các máy chuyển dần theo từng đợt, không cùng một ngày. Máy chưa tới lượt vẫn dùng bình thường, bạn không "
+            "phải làm gì.",
+            "Máy cài mới từ 1.7.0 đã dùng cách này rồi, nên bản này chỉ sửa vài lỗi nhỏ.",
+            "Ổ đĩa không đủ chỗ để cập nhật thì Trung tâm cập nhật nói rõ cần xóa bớt khoảng bao nhiêu MB. Lỡ để ổ đầy "
+            "hẳn thì giao diện và gõ tiếng Việt cũng không còn mất theo.",
+            "Đổi mật khẩu mà chọn hiện mật khẩu, hay bấm con mắt ở màn hình khóa, thì bộ gõ không còn tự bỏ dấu vào "
+            "mật khẩu. Trước đây có người vì vậy mà không đăng nhập được.",
+            "Mật khẩu của bạn đang có chữ tiếng Việt, như \"đương\"? Bạn đổi sang mật khẩu không dấu trước khi khóa "
+            "màn hình nhé. Tắt bộ gõ, mở Terminal, gõ passwd rồi nhấn Enter. Bật bộ gõ để gõ mật khẩu cũ, xong tắt đi "
+            "rồi mới gõ mật khẩu mới hai lần.",
+            "Linux Mint có công cụ riêng để lên Mint 27. Chạy công cụ đó trên CaramOS thì máy mất bộ gõ Lotus và nhiều "
+            "phần của CaramOS, nên từ bản này nó bị khóa.",
+        ),
+        (
+            "There is almost nothing new to see. Your desktop, Vietnamese typing and everything you changed yourself "
+            "stay as they are.",
+            "If you had CaramOS before 1.7.0, your computer now moves to the way of updating that new installs of "
+            "1.7.0 already use. It downloads what it needs and usually finishes at the next start. The login screen "
+            "takes longer that one time: let it run and do not switch the computer off.",
+            "Computers move in stages, not all on one day. Until yours has its turn it works as before, and there is "
+            "nothing for you to do.",
+            "A computer installed from 1.7.0 works this way already and only gets a few small fixes.",
+            "When the drive is too full for an update, the Update Center says about how many MB to free. A drive that "
+            "did fill up no longer costs you your desktop look or Vietnamese typing.",
+            "Vietnamese typing no longer changes a password while it is shown, neither when you set a new one nor on "
+            "the lock screen. That could leave people unable to log in.",
+            "Does your password contain Vietnamese letters, such as \"đương\"? Change it before you lock the screen. "
+            "Turn Vietnamese typing off, open a terminal, type passwd and press Enter. Turn typing on for the old "
+            "password, then off again for the new one, which it asks for twice.",
+            "Linux Mint has its own tool for moving to Mint 27. On CaramOS it would remove the Lotus input method and "
+            "many other parts, so it is now locked.",
+        ),
+    ),
+    (
         "1.7.0.1",
         "Sửa lỗi nhỏ, chuột phải ở mọi menu Start",
         "Small fixes, and a right click in every Start menu",
@@ -19,11 +62,15 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "xong, thanh không còn thỉnh thoảng biến mất tới lần đăng nhập sau.",
             "Đổi giao diện: thử giao diện khác rồi bấm Hoàn tác thì hình nền riêng của bạn vẫn còn như trước. Vừa đổi "
             "xong bấm phím Windows là menu Start mở được ngay. Giao diện CaramOS cổ điển giờ chọn được Tối ngay trong "
-            "CaramOS Looks. Tên biểu tượng trên hình nền sáng màu dễ đọc hơn.",
+            "CaramOS Looks. Tên biểu tượng trên hình nền sáng màu dễ đọc hơn. Trên bản Cinnamon, đổi giao diện không "
+            "còn thỉnh thoảng hiện thông báo \"Hệ thống vừa bị lỗi\".",
             "Máy có VirtualBox, màn hình cắm qua USB (DisplayLink) hay vài loại USB Wi-Fi Realtek: khi driver chưa "
             "chạy được với nhân Linux mới, máy giữ nhân đang dùng, các bản vá khác vẫn cài bình thường. Trung tâm cập "
-            "nhật cho bạn biết máy đang chờ driver nào.",
+            "nhật cho bạn biết máy đang chờ driver nào. Máy nào đã kẹt vì chuyện này, cài gì cũng báo lỗi, sẽ tự hết "
+            "sau lần cập nhật hệ thống tới, driver vẫn dùng được.",
             "Trang Có gì mới tách từng ý thành đoạn riêng cho dễ đọc.",
+            "ISO mới 1.7.0.1: trong trình cài đặt, bấm hình con mắt để xem mật khẩu thì chữ bạn gõ vẫn giữ nguyên, bộ "
+            "gõ tiếng Việt không đổi thành chữ có dấu nữa.",
             "Máy cài mới từ 1.7.0: khi bạn tắt Tự động cập nhật, máy chờ bạn bấm Cập nhật rồi mới lên phiên bản "
             "CaramOS mới. Trên bản Cinnamon, biểu tượng của LibreOffice rõ nét ở cả chế độ sáng và tối, biểu tượng "
             "trên thanh tác vụ không còn bị cắt khi phóng to 200%.",
@@ -36,11 +83,15 @@ RELEASE_HISTORY: tuple[tuple[str, str, str, tuple[str, ...], tuple[str, ...]], .
             "taskbar no longer goes missing now and then after you change its settings.",
             "Changing the look: Undo brings your own wallpaper back just as it was. The Windows key opens the Start "
             "menu right after a change. The classic CaramOS look can be set to Dark in CaramOS Looks. Icon names are "
-            "easier to read on a pale wallpaper.",
+            "easier to read on a pale wallpaper. On Cinnamon, changing the look no longer crashes the desktop now and "
+            "then.",
             "Computers with VirtualBox, a DisplayLink USB display or certain Realtek USB Wi-Fi adapters: when the "
             "driver does not work with a new Linux kernel yet, the computer keeps the kernel it has and still gets all "
-            "other fixes. The Update Center names the driver it is waiting for.",
+            "other fixes. The Update Center names the driver it is waiting for. A computer that got stuck this way, "
+            "where every install fails, recovers with its next system update and keeps its driver.",
             "What's new gives every note a paragraph of its own.",
+            "New 1.7.0.1 ISOs: in the installer, a password shown with the eye button stays exactly as you type it. "
+            "The Vietnamese input method no longer turns it into accented letters.",
             "New installs from 1.7.0: with Automatic updates off, a new CaramOS version waits until you click Update. "
             "On the Cinnamon edition, LibreOffice's icons are clear in light and dark mode, and taskbar icons are no "
             "longer cut off at 200%.",

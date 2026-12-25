@@ -3,8 +3,13 @@
 # anyone to answer; otherwise it ends at once. Nothing enables it, and package upgrades never start it.
 [Unit]
 Description=CaramOS automatic update
-After=network-online.target caramos-ota-check.service
-Wants=network-online.target
+# The computer goes off while it installs: as in caramos-ota-system-update.service, which says why these lines and no
+# After=network-online.target. The migrations also write into the home folders, so /home stays mounted as well.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+RequiresMountsFor=/usr /etc /var/lib/dpkg /var/cache/apt/archives /var/log /tmp
+After=boot.mount boot-efi.mount home.mount caramos-ota-check.service
 # APT, dpkg or another CaramOS update busy (exit code 75): tried again 15 minutes later, at most 4 more times; then the
 # next daily check tries again.
 StartLimitIntervalSec=2h
@@ -13,6 +18,9 @@ StartLimitBurst=5
 [Service]
 # Not oneshot: systemd allows RestartForceExitStatus only for the other types, and nothing waits for this unit.
 Type=exec
+ExecStartPre=-/usr/bin/systemctl start network-online.target
+# That wait counts as the start, for which systemd's default is 90 seconds.
+TimeoutStartSec=5min
 ExecStart=/usr/bin/caramos-ota --auto-upgrade
 RestartForceExitStatus=75
 RestartSec=15min

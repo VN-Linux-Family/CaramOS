@@ -122,14 +122,14 @@ def _mint_index(folder: Path = MINT) -> list[list[str]]:
     return [line.split("\t") for line in lines if line and not line.startswith("#")]
 
 
-# Mint 22.3's versions of the three packages, as tests/data/mint-22.3/index.tsv records them.
+# Mint 22.3's versions of the four packages, as tests/data/mint-22.3/index.tsv records them.
 VERSIONS = {row[1]: row[2] for row in _mint_index() if row[1] in cinnamon_patch_check.PACKAGES}
-# path -> patch name for every patched file of the three packages: ten, eight of them in caramos-ota's restore().
+# path -> patch name for every patched file of the four packages: twelve, eight of them in caramos-ota's restore().
 PATCHED = {row[0].lstrip("/"): row[4] for row in _mint_index() if row[4] != "-" and row[1] in VERSIONS}
 
 
 def _mint_roots(folder: Path) -> dict[str, Path]:
-    """A copy of Mint's files of the three packages, as unpacked packages: package -> root."""
+    """A copy of Mint's files of the four packages, as unpacked packages: package -> root."""
 
     roots = {}
     for package in cinnamon_patch_check.PACKAGES:
@@ -237,7 +237,7 @@ class PatchFilesTest(unittest.TestCase):
         # lunar/ gone: the two calendar files would leave the comparison, and the run would stay green.
         patches = _copy_patches(self.temp)
         shutil.rmtree(patches / "lunar")
-        self.assertEqual(len(cinnamon_patch_check.load_patches(patches)), 8 + len(NOT_CHECKED))
+        self.assertEqual(len(cinnamon_patch_check.load_patches(patches)), 10 + len(NOT_CHECKED))
         message = f"no patch file for caramos-ota's change of {CALENDAR_APPLET}, {CALENDAR}"
         with self.assertRaisesRegex(ValueError, f"^{re.escape(message)}$"):
             cinnamon_patch_check.patches_to_check(patches)
@@ -291,7 +291,7 @@ class PatchFilesTest(unittest.TestCase):
             cinnamon_patch_check.load_patches(patches)
 
     def test_all_apply_to_mints_files(self) -> None:
-        self.assertEqual(len(PATCHED), 10)
+        self.assertEqual(len(PATCHED), 12)
         self.assertEqual(self.check(), [])
 
     def test_a_patched_file_is_refused(self) -> None:
@@ -606,7 +606,7 @@ class WholeRunTest(unittest.TestCase):
                 [
                     "Release signed by FINGERPRINT",
                     *NOT_CHECKED,
-                    f"10 patched files apply to {versions}; 8 equal caramos-ota's changes",
+                    f"12 patched files apply to {versions}; 8 equal caramos-ota's changes",
                 ],
             ),
         )
@@ -638,7 +638,7 @@ class WholeRunTest(unittest.TestCase):
         self.assertEqual(lines[0], "Release signed by FINGERPRINT")
         self.assertIn(f"taskbar-room: {PANEL}", lines)
         self.assertEqual(
-            lines[-1], f"1 of 10 patched files do not apply to {versions}; 7 of 8 equal caramos-ota's changes"
+            lines[-1], f"1 of 12 patched files do not apply to {versions}; 7 of 8 equal caramos-ota's changes"
         )
 
     def test_each_kind_of_line_exits_1(self) -> None:
@@ -665,7 +665,7 @@ class WholeRunTest(unittest.TestCase):
                 status, lines = self.run_main(patches)
                 self.assertEqual(status, 1, lines)
                 self.assertEqual(lines[1:-1], [*NOT_CHECKED, expected])
-                self.assertRegex(lines[-1], r"^0 of 10 patched files do not apply to .*; 7 of 8 equal caramos-ota's")
+                self.assertRegex(lines[-1], r"^0 of 12 patched files do not apply to .*; 7 of 8 equal caramos-ota's")
 
     def test_a_mirror_that_is_down_exits_2_without_an_issue(self) -> None:
         # The workflow opens an issue only for exit 1; exit 2 turns the run red.

@@ -15,7 +15,10 @@ clean_virtual_dirs() {
     # này sẽ KHÔNG TỒN TẠI trong squashfs, casper sẽ không có chỗ để mount
     # devtmpfs/proc/sysfs vào → /dev/null không tồn tại → boot crash.
     # Các dir phải có mặt nhưng TRỐNG; chúng đã được umount ở step_customize.
-    for dir in proc sys dev run; do
+    # /dev thì khác: ảnh của Mint có sẵn vài tệp thiết bị trong đó (null, random, urandom...), phải để nguyên. Trình cài đặt có
+    # lúc chạy lệnh trong hệ thống mới khi /dev chưa được gắn. Thiếu /dev/random thì ai chọn "Mã hóa thư mục chính của tôi" sẽ
+    # đứng mãi ở "Đang tạo tài khoản người dùng", lúc đó ổ đĩa đã bị xóa (mọi ISO trước 1.7.0.2).
+    for dir in proc sys run; do
         if [ -d "$SFS/$dir" ]; then
             # Xoá nội dung bên trong nhưng giữ thư mục gốc
             find "$SFS/$dir" -mindepth 1 -delete 2>/dev/null || true
@@ -24,6 +27,8 @@ clean_virtual_dirs() {
             mkdir -p "$SFS/$dir"
         fi
     done
+    [ -c "$SFS/dev/null" ] && [ -c "$SFS/dev/random" ] && [ -c "$SFS/dev/urandom" ] ||
+        error "Ảnh thiếu các tệp thiết bị của Mint trong $SFS/dev (bản dựng cũ đã xóa chúng), nên trình cài đặt sẽ đứng khi mã hóa thư mục chính. Chạy make clean-work rồi dựng lại."
 }
 
 # Chỉ đóng gói một ảnh mà step_customize (customize.sh) đã làm xong mọi bước, kể cả bước kiểm tra.

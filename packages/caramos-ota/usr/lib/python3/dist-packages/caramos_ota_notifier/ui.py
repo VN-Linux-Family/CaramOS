@@ -18,11 +18,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 from caramos_ota import auto_update as system_auto_update
-from caramos_ota import ppa_source, system_update_plan
+from caramos_ota import ppa_source, system_update, system_update_plan
+from caramos_ota.diskspace import megabytes_to_free
 from caramos_ota.i18n import _, localized, ngettext
+from caramos_ota.release import upgrade_unfinished
 
 from .constants import APT_BUSY, BUSY, CANCELLED, DONE, FAILED, NO_AGENT, OFFLINE, PENDING
 from .state import RELEASE_METADATA_NAME, change_rows, format_value, size_parts, update_versions, version_text
@@ -53,6 +56,7 @@ STATUS_ICONS = {
     FAILED: "dialog-warning-symbolic",
 }
 UP_TO_DATE_ICON = "emblem-ok-symbolic"
+ENGINE = "caramos-ota"   # the package that brings every new version
 
 # Only what libadwaita does not do: the log's font. caramos_ota.adw_style has the rest.
 CSS = """
@@ -184,12 +188,23 @@ def done_title(update_info: dict[str, Any] | None) -> str:
     return _("CaramOS was updated")
 
 
+def until_a_click_text(reason: str) -> str:
+    """The text of an Update that installed nothing and waits for a click (caramos_ota.wait_words.until_a_click), one
+    sentence a line; "" for a reason without such words."""
+
+    from caramos_ota.wait_words import until_a_click
+
+    return "\n".join(until_a_click(reason))
+
+
 def result_texts(outcome: str, update_info: dict[str, Any] | None, *, can_ask_for_help: bool, reason: str = "",
-                 detail: str = "") -> tuple[str, str]:
+                 detail: str = "", until_a_click: bool = False) -> tuple[str, str]:
     """Title and text of the page shown after an update run: what happened, then what to do, a line each.
 
     One sentence a line: the centred text then breaks where the sentences do, not before a last lone word.
     reason, detail: why a part waits (PENDING), from the newest transaction (caramos_ota.auto_update.pending_wait).
+    until_a_click: automatic updates are off and nothing of the update went in (auto_update.whole_update_waits): a
+    wait at the rollout gate is then "not updated", and only a click installs it later, never the computer by itself.
     """
 
     if outcome == DONE:
@@ -214,6 +229,8 @@ def result_texts(outcome: str, update_info: dict[str, Any] | None, *, can_ask_fo
             _("Another program, such as the App Center or Update Manager, is installing software on this computer."),
             _("When it has finished, click Try again."),
         ))
+    if outcome == PENDING and until_a_click and until_a_click_text(reason):
+        return _("Not updated yet"), until_a_click_text(reason)
     if outcome == PENDING:
         # What happens next depends on why: the reason's own words when the step said one, else only where to look.
         # A disk without its figure has only 4a's sentence, about an automatic try: here the person clicked Update.
@@ -255,13 +272,17 @@ def system_waits_text(why: str) -> str:
     if reason == system_update_plan.DKMS_NOT_TRIED:
         return _("The new kernel waits until this computer's own drivers have been tried with it. Other fixes still "
                  "install as usual.")
-    shortage = disk_shortage(detail) if reason == system_update_plan.NO_ROOM else None
+    only_kernel = reason == system_update_plan.NO_ROOM_KERNEL
+    shortage = disk_shortage(detail) if only_kernel or reason == system_update_plan.NO_ROOM else None
     if shortage is None:
         return ""
-    if shortage[0] == BOOT:
+    if only_kernel and shortage[0] == BOOT:
         return _("The boot partition (/boot) has no room for the new kernel. Other fixes still install as usual.")
+    if only_kernel:
+        return _("The new kernel needs about %s MB more free space. Try emptying the Trash and your Downloads folder. Other "
+                 "fixes still install as usual.") % megabytes_to_free(shortage[1])
     return _("System fixes need about %s MB more free space. Try emptying the Trash and your Downloads folder; they then "
-             "install by themselves.") % shortage[1]
+             "install by themselves.") % megabytes_to_free(shortage[1])
 
 
 # What a wait for the person carries in its detail (plan 4b, Task 1): "<mount> <MiB still needed>" or "/boot read-only"
@@ -269,6 +290,8 @@ def system_waits_text(why: str) -> str:
 # the general sentence of 4a, and never a command.
 BOOT = "/boot"
 BOOT_READ_ONLY = "/boot read-only"
+# So many days the background system update has to finish what is half installed before the person is offered help.
+HALF_INSTALLED_DAYS = 3
 
 
 def held_packages(detail: str) -> list[str]:
@@ -328,7 +351,49 @@ def source_text(outcome: str, *, can_ask_for_help: bool) -> str:
 def needs_help(reason: str, detail: str) -> bool:
     """The words of this wait ask the person to click Ask for help."""
 
-    return reason == system_auto_update.BOOT_FAT or bool(boot_problem(reason, detail))
+    return reason == system_auto_update.BOOT_FAT or bool(boot_problem(reason, detail)) or \
+        reason == system_auto_update.HALF_INSTALLED and _stays_half_installed(detail)
+
+
+def _half_installed(detail: str) -> tuple[date | None, list[str]]:
+    """(the day since when, the packages that dpkg --audit names) of a half-installed wait's detail, "2026-12-24 bluez
+    cups" (handover_download.others_half_installed); (None, []) for any other form."""
+
+    day, _space, names = str(detail or "").partition(" ")
+    try:
+        return date.fromisoformat(day), held_packages(names)
+    except ValueError:
+        return None, []
+
+
+def _stays_half_installed(detail: str) -> bool:
+    """Nothing on this computer will finish what is half installed: the background system update, which usually does, is
+    off, or it had HALF_INSTALLED_DAYS and did not (it installs nothing when the repair would remove something). A day
+    in the future is that of a clock that was wrong: it counts as long ago."""
+
+    if not system_update.is_enabled():
+        return True
+    since = _half_installed(detail)[0]
+    return since is not None and not 0 <= (date.today() - since).days < HALF_INSTALLED_DAYS
+
+
+def half_installed_sentence(detail: str) -> str:
+    """The first sentence of a half-installed wait that needs help: of a program only when dpkg names one."""
+
+    if _half_installed(detail)[1]:
+        return _("Another program on this computer is only partly installed, so this update cannot install.")
+    return _("The software installer of this computer reports an error, so this update cannot install.")
+
+
+def _half_installed_text(detail: str) -> str:
+    if _stays_half_installed(detail):
+        return " ".join((half_installed_sentence(detail),
+                         _("Click Ask for help and we will sort it out with you.")))
+    if _half_installed(detail)[1]:
+        return _("Another program on this computer is only partly installed, so this update cannot install yet. The "
+                 "background system update usually finishes it, and the next check tries again.")
+    return _("The software installer of this computer reports an error, so this update cannot install yet. The next check "
+             "tries again.")
 
 
 def _held_text(detail: str) -> str:
@@ -353,7 +418,7 @@ def _disk_text(detail: str) -> str:
     if shortage is None:
         return ""
     return _("This update needs about %s MB more free space. Try emptying the Trash and your Downloads folder; the "
-             "update then installs by itself after the next check.") % shortage[1]
+             "update then installs by itself after the next check.") % megabytes_to_free(shortage[1])
 
 
 def waiting_text(reason: str, detail: str = "") -> str:
@@ -365,6 +430,8 @@ def waiting_text(reason: str, detail: str = "") -> str:
         return _disk_text(detail)
     if reason == system_auto_update.HELD and _held_text(detail):
         return _held_text(detail)
+    if reason == system_auto_update.HALF_INSTALLED:
+        return _half_installed_text(detail)
     texts = {
         system_auto_update.METERED: _("It did not update by itself this time: the connection is metered."),
         system_auto_update.BATTERY: _("It did not update by itself this time: the battery is low and the charger is "
@@ -430,11 +497,6 @@ def check_failed_texts(outcome: str, *, can_ask_for_help: bool) -> tuple[str, st
     Up to 1.5.0 the Update Center said CaramOS was up to date instead: it never asked the CaramOS PPA itself.
     """
 
-    if outcome == BUSY:
-        return _("Another update is running"), "\n".join((
-            _("CaramOS is already checking or updating, in another window or in the background."),
-            _("Wait a moment, then click Try again."),
-        ))
     if outcome == APT_BUSY:
         # Up to 1.5.4.10 this said the check had stopped because of an error, and offered to ask VNLF (ticket H-1272).
         return _("Another program is installing software"), "\n".join((
@@ -461,6 +523,27 @@ def check_failed_texts(outcome: str, *, can_ask_for_help: bool) -> tuple[str, st
     advice = (_("Click Ask for help to ask VNLF, with the check's log attached.") if can_ask_for_help
               else _("Open the Update Center again later to try once more."))
     return _("Could not check for updates"), "\n".join((_("Checking stopped because of an error."), advice))
+
+
+def held_texts(release: str) -> tuple[str, str]:
+    """Title and sentence for a computer where somebody locked caramos-ota itself, so that this newer one waits; the
+    command follows (_waiting_actions)."""
+
+    return _("CaramOS %s cannot install yet") % release, _held_text(ENGINE)
+
+
+def moved_texts() -> tuple[str, str]:
+    """Title and sentence for a computer that Linux Mint's own tool moved to Mint 27, or began to
+    (caramos_ota.release.moved_by_mint); the sentence is that of the command line."""
+
+    if upgrade_unfinished():
+        return (_("The upgrade to Linux Mint 27 has not finished"),
+                _("Linux Mint's own tool began to move this computer to Mint 27 and has not finished, so CaramOS does "
+                  "not update here for now. To go back, open Timeshift and restore a snapshot from before the "
+                  "upgrade. If there is none, write to us in Feedback & Help."))
+    return (_("This computer was upgraded to Linux Mint 27"),
+            _("This CaramOS does not support Linux Mint 27. This computer needs the fix that comes with CaramOS 2.0; "
+              "until then, CaramOS does not update here."))
 
 
 def no_update_text(status: dict[str, str] | None) -> str:
@@ -756,13 +839,14 @@ def _auto_update_list(Gtk, Adw, model: AutoUpdateSwitch):
 
 
 def _waits_for_you(model: AutoUpdateSwitch | None) -> bool:
-    """The update waits for the person (disk, ppa-disabled, held): its words and what to do stand at the top of the
-    update page, under the version, where the notification's "See what to do" brings them; the other waits end by
-    themselves and are said dimly under the switches."""
+    """The update waits for the person (disk, ppa-disabled, held, or a wait that needs help): its words and what to do
+    stand at the top of the update page, under the version, where the notification's "See what to do" brings them; the
+    other waits end by themselves and are said dimly under the switches."""
 
     from .auto_update import WAITS_FOR_YOU
 
-    return model is not None and model.enabled and model.note in WAITS_FOR_YOU and bool(waiting_text(model.note))
+    return model is not None and model.enabled and bool(waiting_text(model.note, model.note_detail)) and \
+        (model.note in WAITS_FOR_YOU or needs_help(model.note, model.note_detail))
 
 
 def _waiting_block(Gtk, Adw, model: AutoUpdateSwitch):
@@ -784,7 +868,8 @@ def _waiting_actions(Gtk, reason: str, detail: str, *, on_help=None, on_enable_s
                      sentence=None, centred: bool = False) -> list:
     """What the person can do about a wait, under its words (the update page and, centred, the page after Update):
     - held: the command, selectable, on a line of its own, and under it a button that copies it;
-    - /boot full or read-only: Ask for help (on_help; the page after Update has it among its buttons instead);
+    - /boot full or read-only, a program that stays half installed: Ask for help (on_help; the page after Update has it
+      among its buttons instead);
     - ppa-disabled: Turn the CaramOS update source on (on_enable_source, on_source_help, _enable_source_action).
     sentence: the label with the wait's words, which ppa-disabled changes once the source is on."""
 
@@ -869,7 +954,7 @@ def _enable_source_action(Gtk, on_enable_source, on_source_help, sentence, align
     return box
 
 
-def _status_page(Gtk, Adw, icon_name_: str, title: str, text, buttons: list, detail: str = "", extra=None,
+def _status_page(Gtk, Adw, icon_name_: str | None, title: str, text, buttons: list, detail: str = "", extra=None,
                  under_text=None):
     """text: a string, or the label with it when the caller changes it later (the button of ppa-disabled).
 
@@ -878,19 +963,20 @@ def _status_page(Gtk, Adw, icon_name_: str, title: str, text, buttons: list, det
     extra: a widget under the buttons (the switch of the page that says CaramOS is up to date), where it does not
     push them off a small window. under_text: a widget between the text and the buttons, which the text speaks of
     (the command that lifts a hold). icon_name_ "": a spinner instead of the icon, while the window waits for
-    something."""
+    something; None: neither."""
 
     scroll, body, _clamp = _scrolled_body(Gtk, Adw)
     status = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, vexpand=True)
     if icon_name_:
         icon = Gtk.Image(icon_name=icon_name_, pixel_size=STATUS_ICON_SIZE, margin_bottom=24)
         icon.add_css_class("dim-label")
-    else:
-        # A smaller spinner in the icon's space, so the title does not move when the result replaces it.
-        margin = (STATUS_ICON_SIZE - SPINNER_SIZE) // 2
+    elif icon_name_ is not None:
+        # A smaller spinner, closer to the title: the pages that wait have two sentences, and in the smallest window
+        # their Close was cut off at the bottom while the spinner kept the icon's 64 px (24/12/2026).
         icon = Gtk.Spinner(spinning=True, width_request=SPINNER_SIZE, height_request=SPINNER_SIZE,
-                           halign=Gtk.Align.CENTER, margin_top=margin, margin_bottom=24 + margin)
-    status.append(icon)
+                           halign=Gtk.Align.CENTER, margin_bottom=12)
+    if icon_name_ is not None:
+        status.append(icon)
     # title-2, as libadwaita's status page when it is small: title-1 pushed Try again under a 360 px window.
     status.append(_label(Gtk, title, "title-2", center=True))
     sentence = _label(Gtk, text, "body", center=True) if isinstance(text, str) else text
@@ -995,18 +1081,19 @@ def build_progress_page(update_info: dict[str, Any] | None = None):
 
 def build_result_page(outcome: str, detail: str, on_close, on_help=None, on_retry=None, *,
                       update_info: dict[str, Any] | None = None, reason: str = "", wait_detail: str = "",
-                      on_enable_source=None, on_source_help=None):
+                      on_enable_source=None, on_source_help=None, until_a_click: bool = False):
     """Build the status page shown after an update run (outcome: DONE, FAILED, CANCELLED, BUSY, APT_BUSY or PENDING).
 
     on_help: after a failure, ask VNLF for help with the log; after a wait whose words ask for it (needs_help).
     on_retry: run the update again, offered when no password was given or another update was running.
     reason, wait_detail: why a part waits (PENDING): its words, and under them what the person can do.
     on_enable_source, on_source_help: the button of ppa-disabled (AutoUpdateSwitch).
+    until_a_click: as for result_texts.
     """
 
     Gtk, Adw, _glib = import_gtk()
     title, text = result_texts(outcome, update_info, can_ask_for_help=on_help is not None, reason=reason,
-                               detail=wait_detail)
+                               detail=wait_detail, until_a_click=until_a_click)
     # Close first, the action last, as Later and Update on the update page.
     buttons = [_button(Gtk, _("Close"), on_close, pill=True)]
     if on_help is not None:
@@ -1032,13 +1119,36 @@ def build_checking_page(on_close):
     """Build the page shown while the Update Center checks for new versions, a few seconds to a minute."""
 
     Gtk, Adw, _glib = import_gtk()
-    return _status_page(Gtk, Adw, "", _("Checking for updates…"),
-                        _("The Update Center is asking the CaramOS update server for new versions."),
-                        [_button(Gtk, _("Close"), on_close, pill=True)])
+    return _status_page(Gtk, Adw, "", _("Checking for updates…"), "\n".join((
+        _("The Update Center is asking the CaramOS update server for new versions."),
+        _("This usually takes a few seconds. If the Update Center itself has a new version, that is installed first, "
+          "which takes about a minute."),
+    )), [_button(Gtk, _("Close"), on_close, pill=True)])
+
+
+def build_still_installing_page(on_close):
+    """Build the page that takes the place of the one above after CHECK_TIMEOUT_SECONDS; the check goes on."""
+
+    Gtk, Adw, _glib = import_gtk()
+    return _status_page(Gtk, Adw, "", _("Still installing"), "\n".join((
+        _("There is more to download and install than usual, so this takes a while."),
+        _("This page shows the result as soon as it is done. If you close the window, the work goes on."),
+        _("Please leave the computer on."),
+    )), [_button(Gtk, _("Close"), on_close, pill=True)])
+
+
+def build_busy_page(on_close):
+    """Build the page shown while another check or update is at work; the check of this window follows it by itself."""
+
+    Gtk, Adw, _glib = import_gtk()
+    return _status_page(Gtk, Adw, "", _("Another update is running"), "\n".join((
+        _("CaramOS is already checking or updating, in another window or in the background."),
+        _("This page shows the result as soon as it is done. If you close the window, the work goes on."),
+    )), [_button(Gtk, _("Close"), on_close, pill=True)])
 
 
 def build_check_failed_page(outcome: str, detail: str, on_close, on_help=None, on_retry=None):
-    """Build the page shown when the check for new versions did not work (outcome: OFFLINE, BUSY, APT_BUSY, CANCELLED or
+    """Build the page shown when the check for new versions did not work (outcome: OFFLINE, APT_BUSY, CANCELLED or
     FAILED), with the check's output under Details."""
 
     Gtk, Adw, _glib = import_gtk()
@@ -1048,17 +1158,36 @@ def build_check_failed_page(outcome: str, detail: str, on_close, on_help=None, o
         buttons.append(_button(Gtk, _("Ask for help"), on_help, pill=True))
     if on_retry is not None:
         buttons.append(_button(Gtk, _("Try again"), on_retry, suggested=True, pill=True))
-    icon = STATUS_ICONS[BUSY] if outcome in (BUSY, APT_BUSY) else STATUS_ICONS[FAILED]
+    icon = STATUS_ICONS[BUSY] if outcome == APT_BUSY else STATUS_ICONS[FAILED]
     return _status_page(Gtk, Adw, icon, title, text, buttons, detail=detail or "")
 
 
-def build_no_update_page(status: dict[str, str] | None, on_close, auto_update: AutoUpdateSwitch | None = None):
-    """Build the page shown after a manual check finds no update, with the Automatic updates switch."""
+def build_no_update_page(status: dict[str, str] | None, on_close, auto_update: AutoUpdateSwitch | None = None,
+                         held: str = ""):
+    """Build the page shown after a manual check finds no update, with the Automatic updates switch. held: the newer
+    release that waits because caramos-ota is locked here; the page then says that, and how to unlock it."""
 
     Gtk, Adw, _glib = import_gtk()
     extra = _auto_update_list(Gtk, Adw, auto_update) if auto_update is not None else None
-    return _status_page(Gtk, Adw, UP_TO_DATE_ICON, _("CaramOS is up to date"), no_update_text(status),
-                        [_button(Gtk, _("Close"), on_close, pill=True)], extra=extra)
+    close = _button(Gtk, _("Close"), on_close, pill=True)
+    if held:
+        title, text = held_texts(held)
+        command = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        for action in _waiting_actions(Gtk, system_auto_update.HELD, ENGINE, centred=True):
+            command.append(action)
+        # Close takes the focus, not the command (build_result_page).
+        close.connect("map", lambda button: button.grab_focus())
+        # No icon: with it, the command pushes Close out of the smallest window.
+        return _status_page(Gtk, Adw, None, title, text, [close], extra=extra, under_text=command)
+    return _status_page(Gtk, Adw, UP_TO_DATE_ICON, _("CaramOS is up to date"), no_update_text(status), [close],
+                        extra=extra)
+
+
+def build_moved_page(on_close):
+    """Build the only page of a computer that Linux Mint's own tool moved to Mint 27: nothing here updates it."""
+
+    Gtk, Adw, _glib = import_gtk()
+    return _status_page(Gtk, Adw, STATUS_ICONS[FAILED], *moved_texts(), [_button(Gtk, _("Close"), on_close, pill=True)])
 
 
 def build_auto_updated_page(result: dict[str, Any], on_close, auto_update: AutoUpdateSwitch | None = None,

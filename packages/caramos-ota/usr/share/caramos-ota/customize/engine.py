@@ -5607,13 +5607,28 @@ def mend_beside():
         xfce.PANELS_MARK.unlink(missing_ok=True)
 
 
+# Below this a home folder has no room for the applet copies and stylesheets of a look (some 10 MB), and Cinnamon itself
+# soon has none for its settings.
+REFRESH_ROOM = 64 * 1024 * 1024
+
+
 def refresh():
     """At login, after an update changed what the look is made from (caramos-ota, before Cinnamon starts): the applet
     copies and the stylesheets again, from the code installed now, so fixes reach looks applied before. Changes no
     setting, but for those that a purge set aside and, once, the heights of a look's bars that Cinnamon wrote over
     (heights_again()), and talks to no running desktop. Prints what it had to drop. In an Xfce that is not CaramOS's own
-    it only mends (mend_beside()): the rest waits for the account's next Cinnamon login."""
+    it only mends (mend_beside()): the rest waits for the account's next Cinnamon login. On a full drive it changes
+    nothing and leaves no mark, so the next login tries again: a copy that cannot be written whole is taken away
+    (apply.refresh_copies()), and the look's Start menu was gone for good."""
     import apply
+    try:
+        room = os.statvfs(apply.HOME)
+        full = room.f_bavail * room.f_frsize < REFRESH_ROOM
+    except OSError:  # a home that cannot be asked: as before the question
+        full = False
+    if full:
+        print("the drive is full: the look stays as it is, the next login makes it again", file=sys.stderr)
+        return
     if xfce_beside():
         mend_beside()
         return

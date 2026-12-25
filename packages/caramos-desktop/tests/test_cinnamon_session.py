@@ -35,6 +35,7 @@ PAYLOAD = PACKAGE_DIR / "payload" / PACKAGE
 AREAS = PACKAGE_DIR / "debian" / f"{PACKAGE}.d"
 OLD = PACKAGE_DIR / "tests/data/session-1.x"
 STEP = PACKAGE_DIR / "payload" / COMMON / "usr/share/caramos/user-steps/0001-cinnamon-wallpaper-collection.py"
+BAR_STEP = STEP.with_name("0002-cinnamon-bar-height.py")
 
 SESSIONS = ("/etc/xdg/xdg-cinnamon/autostart", "/etc/xdg/xdg-cinnamon2d/autostart")
 ALARM, BLUEMAN = "org.gnome.Evolution-alarm-notify.desktop", "blueman.desktop"
@@ -443,6 +444,54 @@ class WallpaperCollectionTests(RunnerCase):
         hidden = (AREAS / "20-code.hide").read_text(encoding="utf-8")
         self.assertRegex(hidden, rf"(?m)^/{self.LISTS}/linuxmint\.xml ")
         self.assertTrue((PAYLOAD / self.LISTS / "caramos.xml").is_file())
+
+
+class BarHeightTests(RunnerCase):
+    """0002-cinnamon-bar-height: the islands are cut off on the bar of CaramOS 1.0.12 (32 pixels)."""
+
+    HEIGHT, SIZES = "/org/cinnamon/panels-height", "/org/cinnamon/panel-zone-icon-sizes"
+    THEME = "/org/cinnamon/theme/name"
+    # The account that had logged in on 1.0.12 and was not logged in when the update came (a machine of the lab).
+    OLD = {HEIGHT: "['1:32']", SIZES: """'[{"panelId": 1, "right": 18}]'""", THEME: "'Cinnamon-Delight'"}
+
+    def setUp(self) -> None:
+        super().setUp()
+        shutil.copy2(BAR_STEP, self.steps / BAR_STEP.name)
+        table = self.root / "usr/share/caramos/adoption/old-defaults.json"
+        table.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(PACKAGE_DIR / "data/old-defaults.json", table)
+        self.write_accounts(baseline={"cinnamon": 0, "xfce": 0},
+                            listed={str(UID): {"user": USER, "mode": "handover"}})
+        self.handover_done()
+
+    def after_login(self, user: dict[str, str]) -> dict[str, str]:
+        self.dconf_values(user)
+        self.login("cinnamon")
+        return self.user_dconf()
+
+    def test_the_old_height_goes(self) -> None:
+        other = {"/org/cinnamon/panels-enabled": "['1:0:bottom']"}
+        self.assertEqual(self.after_login(self.OLD | other), {self.THEME: self.OLD[self.THEME], **other})
+        # Once: whoever chooses that height afterwards keeps it.
+        self.assertEqual(self.after_login(self.OLD), self.OLD)
+
+    def test_without_a_theme_of_its_own(self) -> None:
+        self.assertEqual(self.after_login({self.HEIGHT: "['1:32']"}), {})
+
+    def test_every_other_bar_stays(self) -> None:
+        own_sizes = """'[{"panelId": 1, "left": 24, "right": 24}]'"""
+        for user in (self.OLD | {self.HEIGHT: "['1:40']"}, self.OLD | {self.HEIGHT: "['1:32', '2:32']"},
+                     self.OLD | {self.THEME: "'Mint-Y-Dark-Aqua'"}):
+            with self.subTest(user):
+                self.stamp_path.unlink(missing_ok=True)
+                self.assertEqual(self.after_login(user), user)
+        self.stamp_path.unlink(missing_ok=True)
+        self.assertEqual(self.after_login(self.OLD | {self.SIZES: own_sizes}),
+                         {self.THEME: self.OLD[self.THEME], self.SIZES: own_sizes})
+
+    def test_the_new_height_is_the_default(self) -> None:
+        defaults = (PACKAGE_DIR / "gschema/50-cinnamon.override").read_text(encoding="utf-8")
+        self.assertRegex(defaults, r"(?m)^panels-height=\['1:48'\]$")
 
 
 # --- dpkg --------------------------------------------------------------------------------------------------------

@@ -228,8 +228,10 @@ class UninstallTests(DebCase):
         return root
 
     def diversions(self, root: FakeRoot) -> dict[str, tuple[str, str]]:
-        """Every diversion but those of the two patched files of mintreport, which test_mintreport_look looks at."""
-        return {path: by for path, by in root.diversions().items() if "/linuxmint/mintreport/" not in path}
+        """Every diversion but those of the two patched files of mintreport, which test_mintreport_look looks at, and of
+        mintupgrade (test_mintupgrade)."""
+        return {path: by for path, by in root.diversions().items()
+                if "/linuxmint/mintreport/" not in path and path != "/usr/bin/mintupgrade"}
 
     def uninstall(self, root: FakeRoot, *args: str) -> str:
         """What the Start menu's command prints. The programs it names are those of the fake root."""

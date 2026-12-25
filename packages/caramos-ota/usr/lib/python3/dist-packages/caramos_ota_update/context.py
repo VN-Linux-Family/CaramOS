@@ -79,9 +79,18 @@ class MigrationContext:
         return completed
 
     def apt_update(self) -> None:
-        """Refresh APT metadata."""
+        """Refresh APT metadata.
 
-        self.run_command(["apt-get", "update"])
+        apt-get update fails as a whole when any one source fails, for example a third-party repository that has
+        moved, though the other lists are fresh. The migration goes on, as caramos_ota.apt and system_update do: when
+        a package it needs is not to be had, the installation after this says so.
+        """
+
+        completed = self.run_command(["apt-get", "update"], allow_fail=True)
+        if completed is not None and completed.returncode != 0:
+            errors = [line for line in (completed.stderr or "").splitlines() if line.startswith("E:")]
+            self.log(f"apt-get update reported errors (exit code {completed.returncode}); going on with the lists "
+                     f"there are: {' '.join(errors)[:500]}")
 
     def apt_install(self, packages: Sequence[str], *, recommends: bool = True, only_upgrade: bool = False) -> None:
         """Install packages through APT after validating package names.

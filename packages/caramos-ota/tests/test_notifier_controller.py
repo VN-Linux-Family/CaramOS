@@ -386,12 +386,31 @@ class UpdateWindowControllerTests(unittest.TestCase):
         build_result.assert_called_once_with(app.PENDING, "Part of this update waits: held.", controller.close,
                                              None, None, update_info={"release": "1.1"}, reason="held",
                                              wait_detail="xfce4-whiskermenu-plugin",
-                                             on_enable_source=controller.enable_source, on_source_help=mock.ANY)
+                                             on_enable_source=controller.enable_source, on_source_help=mock.ANY,
+                                             until_a_click=False)
         self.assertEqual("Not everything could be installed yet.", self.stage.text)
         self.assertEqual("emblem-synchronizing-symbolic", ui.STATUS_ICONS[app.PENDING])
         self.assertEqual(("Part of this update has to wait",
                           "The rest cannot install right now.\nOpen Details to see why."),
                          ui.result_texts(app.PENDING, {"release": "1.1"}, can_ask_for_help=True))
+
+    def test_an_update_that_installed_nothing_waits_for_a_click_only_with_the_switch_off(self) -> None:
+        """A stopped release: the page says "not updated yet" only when nothing went in and
+        automatic updates are off; with them on, or after steps of the runner, it keeps the words of the wait."""
+
+        whole = {"status": "pending", "planned_migrations": [], "completed_migrations": [],
+                 "pending": [{"id": "caramos-branding", "reason": "rollout", "detail": ""}]}
+        steps = dict(whole, planned_migrations=["20270101100000_x"])
+        for transaction, switched_on, expected in ((whole, False, True), (whole, True, False), (steps, False, False)):
+            with self.subTest(transaction=transaction["planned_migrations"], switched_on=switched_on):
+                controller = self.make_controller({"release": "1.1"})
+                controller.start_upgrade()
+                with mock.patch.object(app, "build_result_page", return_value=FakePage("result")) as build_result, \
+                        mock.patch.object(app.auto_update_ui, "read_state", return_value={"transactions": [transaction]}), \
+                        mock.patch.object(app.auto_update_ui, "enabled", return_value=switched_on):
+                    controller.on_upgrade_done(app.PENDING, "")
+                self.assertEqual(expected, build_result.call_args.kwargs["until_a_click"])
+                self.assertEqual("rollout", build_result.call_args.kwargs["reason"])
 
     def test_a_boot_partition_that_waits_offers_help(self) -> None:
         controller = self.make_controller({"release": "1.1"})

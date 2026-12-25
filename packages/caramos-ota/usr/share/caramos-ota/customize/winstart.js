@@ -194,7 +194,10 @@ var WinStart = class WinStart {
         this.panel.add(top, {x_fill: true});
         this.body = new St.BoxLayout({style_class: 'caramos-ws-body', vertical: true});
         this.panel.add(this.body, {expand: true, x_fill: true, y_fill: true});
-        this.panel.add(this._footer(), {x_fill: true});
+        const foot = this._footer();
+        this.panel.add(foot, {x_fill: true});
+        // What the body may take: all of the Start but the search above and the foot below.
+        this._room = () => [top, foot].reduce((h, a) => h - a.get_preferred_height(px(WIDTH))[1], height);
 
         this.search.clutter_text.connect('text-changed', () => this._queueSearch());
         this._connectPreedit();
@@ -311,10 +314,12 @@ var WinStart = class WinStart {
             this._fitLabels();
             return;
         }
+        const above = [this.body.get_n_children(), this.rows.length, this._fit.length];
         this.body.add(this._header(tr('Đề xuất', 'Recommended'), tr('Thêm', 'More'), () => this._more()), {x_fill: true});
         const recent = recentFiles(RECS);
+        let rec = null;
         if (recent.length) {
-            const rec = new St.BoxLayout({style_class: 'caramos-ws-recs', vertical: true});
+            rec = new St.BoxLayout({style_class: 'caramos-ws-recs', vertical: true});
             for (let r = 0; r * 2 < recent.length; r++) {
                 const row = new St.BoxLayout({});
                 recent.slice(r * 2, r * 2 + 2).forEach(info => row.add(this._recItem(info, px(WIDTH - 2 * PAD) / 2)));
@@ -325,6 +330,15 @@ var WinStart = class WinStart {
             this.body.add(new St.Label({style_class: 'caramos-ws-empty', text: tr('Tệp bạn mở gần đây sẽ hiện ở đây.',
                 'Files you open will show up here.')}),
                           {x_fill: false, x_align: St.Align.START});
+        }
+        // A low screen: fewer files (2560 x 1440 at 200 % has room for four), and none of this part where not even two
+        // fit (1920 x 1080 at 200 %), or the foot with the power button would lie on the taskbar.
+        const tooTall = () => this.body.get_preferred_height(px(WIDTH))[1] > this._room();
+        while (rec && rec.get_n_children() > 1 && tooTall()) rec.get_last_child().destroy();
+        if (tooTall()) {
+            this.body.get_children().slice(above[0]).forEach(child => child.destroy());
+            this.rows.length = above[1];
+            this._fit.length = above[2];
         }
         this._fitLabels();
     }

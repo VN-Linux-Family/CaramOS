@@ -94,3 +94,11 @@ def detail(shortages: list[Shortage]) -> str:
         return ""
     first = shortages[0]
     return f"{first.path} {math.ceil(max(first.need - first.free, 0) / MIB)}"
+
+
+def megabytes_to_free(short: int) -> int:
+    """The MB that a person is asked to free for a shortage of so many: a round number with some to spare. The shortage
+    is measured right after apt's cache was emptied, and apt writes some 60 MB of it again: somebody who freed exactly
+    404 MB was asked for 49 more (TC-HO-07a, 25/12/2026)."""
+
+    return -(-(short + 100) // 50) * 50

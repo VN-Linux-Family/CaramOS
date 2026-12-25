@@ -1,0 +1,3 @@
+# On purpose, and for one package only: apt must not install Linux Mint's upgrade tool, which takes CaramOS apart. A pin
+# is the only way to say so that also holds for a person who runs apt.
+package-installs-apt-preferences [etc/apt/preferences.d/caramos-mintupgrade]

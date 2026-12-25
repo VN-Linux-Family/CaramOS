@@ -161,7 +161,7 @@ def failing(release: str, *, running: str | None = None, apt_get: tuple[str, ...
     if not dkms.exists():
         return []   # DKMS was removed and left its folder: nothing builds, so nothing fails
     options = {"stdin": subprocess.DEVNULL, "capture_output": True, "text": True, "errors": "replace",
-               "timeout": BUILD_TIMEOUT, "check": False}
+               "timeout": BUILD_TIMEOUT, "check": False, "env": {**os.environ, "LC_ALL": "C"}}   # words for the log
     try:
         modules = to_build(release, running or os.uname().release, tree)
         if not modules:

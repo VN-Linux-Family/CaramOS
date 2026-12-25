@@ -1646,7 +1646,9 @@ REAL_LINES = {
         ("hidden-password", "/usr/share/cinnamon/js/misc/inputMethod.js"),
         ("tray-order", "/usr/share/cinnamon/applets/systray@cinnamon.org/applet.js"),
         ("taskbar-room", "/usr/share/cinnamon/js/ui/panel.js"),
+        ("shown-password", "/usr/share/cinnamon/cinnamon-settings/modules/cs_user.py"),
     ],
+    "cinnamon-screensaver": [("lock-screen-password", "/usr/share/cinnamon-screensaver/passwordEntry.py")],
     "nemo-data": [("nemo-menu-spaces", "/usr/share/nemo/actions/change-background.nemo_action")],
     "mintreport": [
         ("mintreport-look", "/usr/lib/linuxmint/mintreport/app.py"),
@@ -1687,7 +1689,7 @@ class RealFilesTests(PatchCase):
         def form(*ids: str) -> dict[str, bytes]:
             return {forms[i].path: realfiles.form_bytes(forms[i]) for i in ids}
 
-        window, backgrounds, calendar, applet, password, tray, panel, nemo, ui, app = today
+        window, backgrounds, calendar, applet, password, tray, panel, _account, _lock_screen, nemo, ui, app = today
         older_calendar = {calendar: realfiles.with_blocks(today[calendar].file.read_bytes())}
         iso = patched(window, backgrounds, applet, password) | form("a0b92d13", "d0557a7f") | older_calendar
         machines: dict[str, dict[str, bytes]] = {
@@ -1707,7 +1709,7 @@ class RealFilesTests(PatchCase):
                 result = root.install(ours)
                 self.assertNotIn("waiting", result.stdout)
                 self.assertNotIn("skipped", result.stdout)
-                self.assertEqual(result.stdout.count("patch: applied"), 8)
+                self.assertEqual(result.stdout.count("patch: applied"), 10)
                 for path, item in today.items():
                     data = (root.base / path.lstrip("/")).read_bytes()
                     self.assertEqual(hashlib.sha256(data).hexdigest(), item.patched_sha256, path)

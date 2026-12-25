@@ -271,6 +271,18 @@ Rules:
 - Do not edit legacy migrations unless a required migration-fix exists.
 - New migrations must use timestamp IDs and schema 2 manifests.
 
+### 4.4 The move to packages
+
+`20270105100000_hand_over_to_packages` installs the packages of `caramos-desktop` on a CaramOS 1.x computer. From then on
+they carry the configuration, and migrations that a package replaces no longer run there.
+
+- `caramos_ota/handover.py` decides whether the computer can move now, and names what it waits for.
+- `caramos_ota/handover_download.py` fetches the packages ahead of time, while there is a network.
+- `caramos_ota_update/handover_step.py` installs them, removes old files and writes the done marker.
+
+`HANDOVER_RELEASE` names the release whose rollout percentage applies. `MIGRATIONS.md` (in Vietnamese) says when that
+number changes.
+
 ---
 
 ## 5. Migration runner and ledger
@@ -447,7 +459,7 @@ If true rollback is required, each migration needs its own tested `rollback(cont
 - Do not download `.deb` files manually from the Internet.
 - Do not auto-add PPAs.
 - The daily check only touches what is already on the computer: caramos-ota, the App Center, the CaramOS PPA packages, the sets of CaramOS Looks, a Zalo update that was waiting and a half-installed WPS Office. Migrations run by themselves only through `caramos-ota-auto-update.service`, when automatic updates are on.
-- Background system updates (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, once a day): only with the "Install system fixes automatically" switch on (`SYSTEM_UPDATES` in `/etc/caramos-ota/auto-update.conf`, on by default), on mains power and on a connection that is not metered. Security runs and the rest take turns, at most 150 packages a run. Never: removing packages (`--no-remove`), replacing configuration (`--force-confold`), touching caramos-ota, caramos-app-center, any other package from the CaramOS PPA (the daily check updates those), the NVIDIA driver or held packages. An Ubuntu upgrade that cannot go in unless a held package or an installed CaramOS PPA package changes too waits, and the log names that package. The kernel goes with the prebuilt NVIDIA modules; with `nvidia-dkms` and no modules for the new kernel, the old kernel stays. Other drivers that the computer builds itself (DKMS: VirtualBox, DisplayLink, Realtek Wi-Fi...) are first tried with the new kernel (`caramos_ota/dkms_trial.py`): when one does not build, the kernel waits, the other packages go in, and the Update Center names the driver. The kernel also waits while `/boot` has no room for it; without room on the system disk nothing is installed that time. After a kernel, only a restart notice; never an automatic restart.
+- Background system updates (`caramos_ota/system_update.py`, `caramos-ota-system-update.timer`, once a day): only with the "Install system fixes automatically" switch on (`SYSTEM_UPDATES` in `/etc/caramos-ota/auto-update.conf`, on by default), on mains power and on a connection that is not metered. Security runs and the rest take turns, at most 150 packages a run. Never: removing packages (`--no-remove`), replacing configuration (`--force-confold`), touching caramos-ota, caramos-app-center, any other package from the CaramOS PPA (the daily check updates those), the NVIDIA driver or held packages. An Ubuntu upgrade that cannot go in unless a held package or an installed CaramOS PPA package changes too waits, and the log names that package. The kernel goes with the prebuilt NVIDIA modules; with `nvidia-dkms` and no modules for the new kernel, the old kernel stays. Other drivers that the computer builds itself (DKMS: VirtualBox, DisplayLink, Realtek Wi-Fi...) are first tried with the new kernel (`caramos_ota/dkms_trial.py`): when one does not build, the kernel waits, the other packages go in, and the Update Center names the driver. A computer that such a kernel has left stuck already (`dpkg` unfinished, `apt` always failing) is freed in the same run (`caramos_ota/old_kernel.py`): the new kernel is finished without that driver, the computer goes on starting the kernel it runs, no driver is removed; once the driver works with the new kernel, the computer moves to it. The kernel also waits while `/boot` has no room for it; without room on the system disk nothing is installed that time. After a kernel, only a restart notice; never an automatic restart.
 - Log every migration step.
 - Keep migrations rerunnable as much as possible.
 - Package installation must go through APT/PPA.

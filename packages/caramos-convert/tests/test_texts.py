@@ -31,7 +31,8 @@ DETAILS = {
     "home-untried": "lan minh", "home-none": "closed:lan drive:minh",
 }
 # The same codes with another kind of detail.
-VARIANTS = (("offline", "clock"), ("dpkg-broken", "dpkg"),
+VARIANTS = (("solver", " caramos-branding : Depends: caramos-ota (>= 1.7.0.1~) but 1.7.0-0caramos1 is to be installed"),
+            ("offline", "clock"), ("dpkg-broken", "dpkg"),
             ("dpkg-broken", "dpkg-query: error: parsing file '/var/lib/dpkg/status' near line 7:\n duplicate value"))
 # Exact Vietnamese words of the plan.
 EXACT = {
@@ -232,7 +233,7 @@ class CodeTests(unittest.TestCase):
         unnamed, command = texts.problem("vi", "dpkg-broken", "dpkg")
         self.assertNotIn(":", unnamed)
         self.assertTrue(command)
-        words = VARIANTS[2][1]
+        words = VARIANTS[3][1]
         unreadable, command = texts.problem("vi", "dpkg-broken", words)
         self.assertNotIn("parsing", unreadable)
         self.assertEqual(command, "")

@@ -394,3 +394,64 @@ else:
     sys.exit("[LỖI] ubi-console-setup.py khác bản đã biết, không sửa được")
 PY
 python3 -m py_compile "$KEYBOARD"
+
+# Bấm hình con mắt cạnh ô mật khẩu (trang tài khoản, trang mã khoá ổ đĩa) để xem chữ: bộ gõ biết ô là ô mật khẩu chỉ nhờ chữ đang bị
+# che, nên chữ hiện ra là Lotus gõ tiếng Việt vào ô, "dduongw" thành "đương". Hai ô giống nhau nên trình cài đặt nhận, mà lúc khởi động
+# và ở màn hình đăng nhập không có bộ gõ: máy không mở được ổ, người dùng không vào được tài khoản. Sửa: ghi rõ từng ô là ô mật khẩu
+# (GTK input-purpose), bộ gõ đứng ngoài cả khi chữ hiện ra.
+# Tên máy và tên đăng nhập cũng vậy: hai ô này chỉ nhận chữ không dấu, mà gõ "mayj2" thì Lotus viết "mạy2" và trình cài đặt không cho đi tiếp.
+# Ô điểm gắn ở trang tự chia ổ đĩa thì tệ hơn: "/boot" thành "/bôt", trình cài đặt nhận luôn và phân vùng nằm sai chỗ.
+PARTMAN=/usr/lib/ubiquity/plugins/ubi-partman.py
+python3 - "$USERSETUP" "$PARTMAN" <<'PY'
+import sys
+from pathlib import Path
+
+MARKER = "# CaramOS: a password box stays one when its text is shown"
+LOOP = f'''        {MARKER}, so the input method keeps out of it.
+        for entry in ({{}}):
+            entry.set_input_purpose(Gtk.InputPurpose.PASSWORD)
+'''
+PATCHES = {
+    sys.argv[1]: "        self.domain_passwd = builder.get_object('domain_passwd')\n",
+    sys.argv[2]: "        self.verified_recovery_key.set_visibility(False)\n",
+}
+BOXES = {
+    sys.argv[1]: "self.password, self.verified_password, self.domain_passwd, self.username, self.hostname",
+    sys.argv[2]: "self.password, self.verified_password, self.recovery_key, self.verified_recovery_key, "
+                 "self.partition_mount_combo.get_child()",
+}
+for name, old in PATCHES.items():
+    path = Path(name)
+    source = path.read_text(encoding="utf-8")
+    if MARKER in source:
+        print(f"[OK] {path.name} đã được sửa từ trước")
+    elif source.count(old) == 1:
+        path.write_text(source.replace(old, old + LOOP.format(BOXES[name]), 1), encoding="utf-8")
+        print(f"[OK] {path.name}: ô mật khẩu vẫn là ô mật khẩu khi bấm con mắt")
+    else:
+        sys.exit(f"[LỖI] {path.name} khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$USERSETUP" "$PARTMAN"
+
+# Bấm "Cài đặt ngay", đọc hộp hỏi lần cuối rồi bấm "Quay lại": nút "Tiếp tục" mờ hẳn, như bị kẹt, phải bấm "Lùi" một lần mới đi tiếp được. Lúc bấm
+# "Cài đặt ngay", ubiquity hỏi mật khẩu mở ổ đĩa kể cả khi không mã hóa, ô trống nên nó tắt nút đi tiếp mà không bật lại. Sửa: bật lại ngay sau đó
+# (nút vẫn mờ trong lúc máy đang làm việc).
+python3 - "$PARTMAN" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: the empty password of a disk without encryption"
+old = "            keystore_key = self.ui.get_crypto_keys()\n"
+if marker in source:
+    print("[OK] ubi-partman.py đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, old + f"            {marker} switched the button off for good\n"
+                                              "            if hasattr(self.frontend, 'allow_go_forward'):\n"
+                                              "                self.frontend.allow_go_forward(True)\n"), encoding="utf-8")
+    print("[OK] ubi-partman.py: quay lại từ hộp hỏi lần cuối vẫn đi tiếp được")
+else:
+    sys.exit("[LỖI] ubi-partman.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$PARTMAN"

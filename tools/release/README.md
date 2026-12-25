@@ -198,7 +198,13 @@ A handover release (its number is `HANDOVER_RELEASE` in caramos-ota's handover m
 first. Before each `dput` of it to the main PPA, from `upload` and from `make upload-release` alike, the command makes its
 5% row on the site, or finds it there at 5%. It stops, and sends nothing, when the row says 0% (stopped: the fix needs a
 new number), more than 5%, or when the site cannot be asked. Other releases, hotfixes after a handover too, get no row;
-1.7.0 has none. A `HANDOVER_RELEASE` with a `~test<N>` left from a trial stops the upload.
+1.7.0 has none.
+
+A release with the handover's step has to say its own number in `HANDOVER_RELEASE`: with another one it would go to every
+computer at once, without a row. `make check-release` and every `dput` to the main PPA refuse it, also when a `~test<N>` of
+a trial is left. A hotfix after the handover keeps the number of the handover, and passes when the tag `ota-<number>` or
+`v<number>` in this repository shows that this release shipped the step (`git fetch --tags`). The check alone:
+`python3 -I tools/release/rollout_row.py --check VERSION`.
 
 Once the release is out, no row is made: a rebuild or a single package must not narrow a release that is open to all. The
 command then only asks the site, and stops at 0%. Out means that caramos-ota of this release was ever on the main PPA,

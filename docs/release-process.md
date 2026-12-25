@@ -2,7 +2,7 @@
 
 Tài liệu này dành cho người phát hành lần đầu. Mỗi bước có lệnh cần chạy và những điều bạn vẫn phải tự xem. Những gì lệnh tự kiểm thì nó in ra khi từ chối, nên không ghi lại ở đây. Ba lệnh lớn (`upload-test`, `tag-release`, `upload-release`) được giải thích trong [tools/release/README.md](../tools/release/README.md). Mọi lệnh chạy ở thư mục gốc của repo.
 
-Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` không có ISO và có tag `ota-x.y.z.n`; bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.n, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint). Số của bản phát hành quyết định nó tới máy nào: 1.x cho Mint 22 (`noble`), 2.x cho Mint 27 (`resolute`). Các bước dưới đây dùng chung cho cả hai, và lệnh tự chọn đúng dòng theo số. Số phiên bản của gói lẻ ở mỗi dòng: [tools/release/README.md, mục "Two series"](../tools/release/README.md#two-series).
+Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGENTS.md). Bản sửa nóng `x.y.z.n` thường không có ISO và có tag `ota-x.y.z.n`. Nó có ISO riêng và tag `vx.y.z.n` (bước 7, `ISO=1`) trong hai trường hợp: ISO đã ra có lỗi mà bản cập nhật không chữa được, hay nó thay một bản có ISO vừa ra đã lỗi nặng (mục "Khi bản mới có lỗi"). Bản có ISO `x.y.z` có tag `vx.y.z`; bản bàn giao (1.7.0.2, chuyển máy 1.x sang gói) có tỷ lệ phát riêng trên `/quan-tri`. Nếu submodule App Center đã đổi, phát hành App Center trước, từ repo của nó (AGENTS.md, mục App Center). `caramos-convert`, gói cho máy Linux Mint, phát thành một file trên trang CaramOS, không qua PPA: xem [mục cuối](#caramos-convert-file-deb-cho-máy-linux-mint). Số của bản phát hành quyết định nó tới máy nào: 1.x cho Mint 22 (`noble`), 2.x cho Mint 27 (`resolute`). Các bước dưới đây dùng chung cho cả hai, và lệnh tự chọn đúng dòng theo số. Số phiên bản của gói lẻ ở mỗi dòng: [tools/release/README.md, mục "Two series"](../tools/release/README.md#two-series). PPA chính chỉ nhận bản 2.x khi lệnh có thêm `MAIN_TAKES=resolute` (cả `make tag-release` lẫn `make upload-release`): gõ đúng số phiên bản thôi chưa đủ.
 
 ## Các bước (1.7.x)
 
@@ -34,7 +34,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
      ```
 
    - Ghi chú của 1.7.0 nói thêm: lần kiểm hằng ngày vẫn nâng các gói CaramOS dựng lại trên PPA, kể cả khi Tự động cập nhật đang tắt.
-   - `prepare-release` dừng vì gói lẻ còn `UNRELEASED`: đổi chữ đó thành `noble`, và tăng số khi PPA đã có số ấy. `check-release` dừng vì hình chưa rõ nguồn: ghi nguồn vào `debian/copyright` của gói, hoặc thay hình (33 hình có tên trong `tools/unconfirmed_accepted.tsv` thì không dừng: chủ dự án đồng ý ngày 23/12/2026, sẽ thay sau; lệnh báo dòng nào trong đó đã thừa thì xóa dòng ấy). `make source` của caramos-ota và caramos-desktop cũng kiểm tra như vậy trước khi dựng gói nguồn của một bản phát hành.
+   - `prepare-release` dừng vì gói lẻ còn `UNRELEASED`: đổi chữ đó thành `noble`, và tăng số khi PPA đã có số ấy. `check-release` dừng vì hình chưa rõ nguồn: ghi nguồn vào `debian/copyright` của gói, hoặc thay hình (33 hình có tên trong `tools/unconfirmed_accepted.tsv` thì không dừng: chủ dự án đồng ý ngày 23/12/2026, sẽ thay sau; lệnh báo dòng nào trong đó đã thừa thì xóa dòng ấy). `make source` của caramos-ota và caramos-desktop cũng kiểm tra như vậy trước khi dựng gói nguồn của một bản phát hành. `check-release` dừng vì `HANDOVER_RELEASE` (chỉ bản bàn giao): đổi hằng số này trong migration bàn giao thành đúng số của bản đang làm. Để sai số thì mọi máy nhận bản bàn giao cùng lúc, không có nấc 5%. Bản sửa nóng ra sau bản bàn giao thì giữ nguyên số cũ; lệnh vẫn dừng thì chạy `git fetch --tags`.
 
 4. **Viết lại bảng adoption, rồi mở PR vào `main`, check xanh hết thì merge.** Bảng có ghi số của caramos-ota nên số mới là phải viết lại, nếu không PR sẽ đỏ. Muốn biết bảng còn đúng không: `python3 -I tools/build/adoption/adoption_tables.py --check-inputs` (vài giây, không cần Docker). Commit số mới xong thì chạy `python3 -I tools/build/adoption/adoption_tables.py --write` (Docker, khoảng 15 tới 35 phút) và commit các file nó ghi. Gắn tag xong còn viết lại một lần nữa (bước 7).
 
@@ -54,7 +54,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    - `apt-cache policy caramos-desktop caramos-ota` ra đúng `~test<n>` của lần này, lấy từ `caram-os-test`, và `dpkg --audit`, `systemctl --failed` không báo gì;
    - chính thay đổi ở bước 1 đã có trên máy.
 
-7. **Gắn tag, rồi đưa bảng adoption vào `main`.** Bản sửa nóng cần ISO (như 1.7.0.1 sau một bản lỗi) thì thêm `ISO=1`. Lệnh hỏi bạn gõ lại số rồi mới gắn tag và push.
+7. **Gắn tag, rồi đưa bảng adoption vào `main`.** Bản sửa nóng cần ISO (như 1.7.0.1 sau một bản lỗi) thì thêm `ISO=1`. Quyết trước khi gắn tag: đã có `ota-x.y.z.n` thì lệnh không nhận `vx.y.z.n` nữa, muốn có ISO phải ra số mới. Lệnh hỏi bạn gõ lại số rồi mới gắn tag và push.
 
    ```bash
    git fetch origin && git switch --detach origin/main
@@ -69,7 +69,7 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
 8. **Đưa cả bộ lên PPA chính,** từ commit của tag, không cần đợi PR bảng adoption:
 
    ```bash
-   git fetch origin --tags && git switch --detach vx.y.z    # hay ota-x.y.z.n
+   git fetch origin --tags && git switch --detach vx.y.z    # hay ota-x.y.z.n; bản sửa nóng có ISO: vx.y.z.n
    make -C packages/caramos-ota gpg-unlock
    make upload-release VERSION=x.y.z.n
    ```
@@ -78,13 +78,13 @@ Tag, PPA chính, ISO và GitHub Release chỉ làm khi chủ dự án bảo (AGE
    - `ANY_HOUR=1` bỏ giới hạn giờ (không bỏ câu hỏi), chỉ cho bản sửa không chờ tới sáng được.
    - Một gói lẻ dựng hỏng trên PPA chính: số mới của nó đổi danh sách gói trong caramos-ota, nên cả bản cần số mới (1.7.0 thành 1.7.0.1). `caramos-desktop` hay caramos-ota dựng hỏng: xem "Chỉ dựng lại gói" bên dưới.
 
-9. **(Chỉ bản bàn giao) Tăng tỷ lệ phát 5% → 25% → 100%** trên `/quan-tri`. Dòng 5% do lệnh ở bước 8 tạo trước khi tải lên. Mỗi nấc ít nhất 3 ngày, và chỉ lên khi trang thống kê không có báo cáo `failed` nào chưa rõ nguyên nhân.
+9. **(Chỉ bản bàn giao) Tăng tỷ lệ phát 5% → 25% → 100%** trên `/quan-tri`. Dòng 5% do lệnh ở bước 8 tạo trước khi tải lên. Mỗi nấc ít nhất 3 ngày, và chỉ lên khi trang thống kê không có báo cáo `failed` nào chưa rõ nguyên nhân. Xem cả `gave-up`: đó là máy đã ba lần khởi động mà không cài xong. Máy tự thử lại mỗi tuần một lần, nên con số này phải giảm dần; nó cứ tăng thì tìm nguyên nhân trước khi lên nấc.
 
 10. **(Chỉ bản có ISO) Sửa README:** số phiên bản và link tải trong `README.md` và `README_EN.md`. Danh sách đủ: [release-version-tracking.md](release-version-tracking.md), mục "Tài liệu chính cần kiểm tra khi release".
 
-11. **Landing** (repo `VN-Linux-Family/caramos-landing`): một mục `releaseNotes` trong `src/content.js`, cả tiếng Việt lẫn tiếng Anh. Bản có ISO: ảnh xem trước link với tên file mới, rồi `VERSION` trong `server/release.js` làm sau cùng, khi `python3 -I tools/release/ppa.py offers main caramos-ota` đã ra số mới. Bản sửa nóng không đổi `VERSION`. Mở PR, merge, rồi `yarn deploy`: landing không tự deploy.
+11. **Landing** (repo `VN-Linux-Family/caramos-landing`): một mục `releaseNotes` trong `src/content.js`, cả tiếng Việt lẫn tiếng Anh. Bản có ISO: ảnh xem trước link với tên file mới, rồi `VERSION` trong `server/release.js` làm sau cùng, khi `python3 -I tools/release/ppa.py offers main caramos-ota` đã ra số mới. Bản sửa nóng không đổi `VERSION`, trừ bản sửa nóng có ISO (`ISO=1`): bản đó đổi như bản có ISO. Mở PR, merge, rồi `yarn deploy`: landing không tự deploy.
 
-12. **Ghi chú ở nơi khác.** Bản sửa nóng: thêm một dòng vào "What's new" trên trang GitHub Release của bản `vx.y.z` đang có (`gh release edit <tag> --notes-file <file>`). Rồi đăng bài thông báo.
+12. **Ghi chú ở nơi khác.** Bản sửa nóng không có ISO: thêm một dòng vào "What's new" trên trang GitHub Release của bản có ISO mới nhất. Bản có ISO, kể cả bản sửa nóng `ISO=1`: trang của tag `v…` mới chỉ có link tải và danh sách PR, nên thêm ghi chú phát hành vào đó. Cả hai đều dùng `gh release edit <tag> --notes-file <file>`; lệnh thay cả trang, nên file phải có cả phần đang có. Rồi đăng bài thông báo.
 
 ## Chỉ dựng lại gói
 
@@ -135,7 +135,7 @@ Dùng khi có lỗi S1 ([qa.md](caramos-1.7-packages/qa.md), mục 1): máy khô
 | Thấy lỗi lúc | Máy đang có | Làm gì |
 |---|---|---|
 | Trước khi gắn tag | chưa máy nào | Sửa bằng PR vào `main`, rồi làm lại bước 5 và 6 |
-| Sau tag, trước khi caramos-ota lên PPA chính | ISO mới (bản có ISO); máy đang dùng có nhiều nhất là các gói lẻ | Số này đã mất: sửa ở số kế tiếp, kèm `ISO=1` nếu bản có ISO. Landing đã đổi `VERSION` thì đặt lại bản cũ; trang GitHub Release đánh dấu pre-release. Gói đã lên PPA để nguyên; gói lẻ có lỗi S1 của chính nó thì gỡ như caramos-ota |
+| Sau tag, trước khi caramos-ota lên PPA chính | ISO mới (bản có ISO); máy đang dùng có nhiều nhất là các gói lẻ | Số này đã mất: sửa ở số kế tiếp, kèm `ISO=1` nếu bản có ISO. Số đã mất là bản bàn giao thì đổi `HANDOVER_RELEASE` thành số kế tiếp. Landing đã đổi `VERSION` thì đặt lại bản cũ; trang GitHub Release đánh dấu pre-release. Gói đã lên PPA để nguyên; gói lẻ có lỗi S1 của chính nó thì gỡ như caramos-ota |
 | caramos-ota đã lên PPA chính, lỗi S1 | máy bật lên từ lúc đó; máy còn lại trong khoảng một ngày | Dừng khẩn (ở trên). `VERSION` của landing về bản cũ ngay, để không ai cài bản lỗi và ISO cũ ở lại R2. Rồi bản sửa số mới: `git revert` đúng thay đổi gây lỗi, không revert commit merge; qua PPA thử, `ANY_HOUR=1`, `ISO=1` nếu bản lỗi có ISO |
 | Như trên, lỗi S2 hay nhẹ hơn | như trên | Không gỡ gì: bản sửa số mới, qua PPA thử |
 

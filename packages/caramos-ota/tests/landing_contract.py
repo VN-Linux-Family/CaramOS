@@ -37,7 +37,8 @@ MAX_BYTES = 4096
 SECONDS = 3                                   # the whole answer, by the contract
 NO_ROW = "999.999.999.999~test9999"           # nobody makes a row for this one
 BAD_RELEASES = ("", "1", "x", "1.7.0.2.1", "1.7.0.2-0caramos1", "1.7.0~beta1")
-CODES = ("rollout", "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled", "held", "boot-fat")
+CODES = ("rollout", "rollout-unreachable", "not-published", "not-downloaded", "ppa-disabled", "held", "boot-fat",
+         "half-installed", "up-byhand")
 ACCEPTED = (200, 201, 202, 204)
 ONLY_THE_PAGE = ("Look at the statistics page for each of these codes: a site that does not know one takes it too and "
                  "stores it as \"other\". " + ", ".join(CODES))

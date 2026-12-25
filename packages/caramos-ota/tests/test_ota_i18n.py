@@ -28,6 +28,8 @@ UI_SOURCES = [
     DIST / "caramos_ota_audit/ui.py",
     DIST / "caramos_ota_audit/cli.py",
     DIST / "caramos_ota/welcome.py",
+    DIST / "caramos_ota/wait_words.py",
+    DIST / "caramos_ota/cli.py",
 ] + sorted((ROOT / "usr/share/caramos-ota/driver-check/caramos_driver_check").rglob("*.py")) + [
     ROOT / "usr/share/caramos-ota/open-document/caramos_open_document.py",
     ROOT / "usr/share/caramos-ota/remove-application/caramos_remove_application.py",

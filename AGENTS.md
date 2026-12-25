@@ -32,7 +32,7 @@ Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, pa
 │   ├── xfce4-caramos-plugin/  # Các plugin Xfce của CaramOS (bản Xfce)
 │   └── caramos-app-center/  # Git submodule VN-Linux-Family/CaramOS-app-center (App Center)
 ├── config/               # Chỉ những gì ISO cần mà máy đã cài không cần
-│   ├── hooks/live/       # 4 hook: ngôn ngữ, tên trình cài đặt, sửa Ubiquity, initramfs
+│   ├── hooks/live/       # 5 hook: ngôn ngữ, tên trình cài đặt, sửa Ubiquity, câu hỏi cuối phiên chạy thử, initramfs
 │   │   └── NNNN-ten.hook.chroot  # Đặt tên theo thứ tự ưu tiên (0100, 0200...)
 │   ├── includes.chroot/  # Tệp của phiên chạy thử và trình cài đặt, copy vào rootfs
 │   └── copyright         # Nguồn và giấy phép của hình trong trình cài đặt
@@ -117,7 +117,7 @@ Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, pa
 
 - Chỉnh sửa `scripts/config.sh` để thay đổi: MINT_VERSION (kèm MINT_ISO_SHA256 của từng ISO), CARAMOS_VERSION, MIRROR
 - Nén mặc định: lz4 (dev nhanh), xz cho release
-- Bản sửa nóng tới máy người dùng có số CaramOS mới dạng `x.y.z.n`, ví dụ `make -C packages/caramos-ota prepare-release VERSION=1.5.2.1`, và không dựng ISO. Không chỉ tăng đuôi `-0caramosN`: đuôi này chỉ dành cho lần dựng lại gói mà trên máy không đổi gì. Chi tiết trong [docs/release-version-tracking.md](docs/release-version-tracking.md).
+- Bản sửa nóng tới máy người dùng có số CaramOS mới dạng `x.y.z.n`, ví dụ `make -C packages/caramos-ota prepare-release VERSION=1.5.2.1`, và thường không dựng ISO (tag `ota-x.y.z.n`). Khi ISO đã ra có lỗi mà bản cập nhật không chữa được, hay khi thay một bản có ISO vừa ra đã lỗi nặng, bản sửa nóng có ISO riêng: `make tag-release VERSION=x.y.z.n ISO=1` gắn tag `vx.y.z.n`, như 1.7.0.1. Không chỉ tăng đuôi `-0caramosN`: đuôi này chỉ dành cho lần dựng lại gói mà trên máy không đổi gì. Chi tiết trong [docs/release-version-tracking.md](docs/release-version-tracking.md).
   - Mọi bản, sửa nóng hay có ISO, đi theo 12 bước trong [docs/release-process.md](docs/release-process.md): đóng số bằng `prepare-release`, rồi ba lệnh ở thư mục gốc `make upload-test N=<n>` (PPA thử), `make tag-release VERSION=x` (gắn tag) và `make upload-release VERSION=x` (PPA chính). Lần dựng lại gói mà trên máy không đổi gì: `make -C packages/caramos-ota prepare-rebuild`. Bản vừa ra có lỗi nặng: mục "Dừng khẩn" của cùng tài liệu.
 
 ### Câu chữ: tiếng Việt viết trước, tiếng Anh viết riêng
@@ -164,6 +164,10 @@ GitHub Actions chạy trên Ubuntu 24.04 runners:
   `gh run list -R VN-Linux-Family/CaramOS --workflow build.yml --branch main --event push -L 1 --json headSha,status,conclusion`
   `headSha` phải bằng commit sẽ gắn tag, `conclusion` phải là `success`. Đỏ thì đọc log trước: lỗi hạ tầng (Launchpad 503, mirror) thì `gh run rerun <id> --failed`; lỗi thật thì sửa bằng PR rồi đợi bản dựng mới của `main`.
   Tag chỉ gắn bằng `make tag-release VERSION=x` (bước 7 của [docs/release-process.md](docs/release-process.md)). Lệnh kiểm việc trên cùng mọi check khác của commit đó, hỏi gõ lại số, rồi mới gắn và push tag. Lệnh `gh` ở trên để bạn tự xem lý do khi nó từ chối.
+
+### Kiểm tra sao cho đủ mà không phí
+
+Đọc [docs/cach-kiem-tra.md](docs/cach-kiem-tra.md) trước khi sửa lỗi hay thử một bản. Tóm tắt: rà hết một lượt và ghi 20 đến 30 lỗi, sửa hết theo khu vực, dựng đúng một cặp ISO, rồi rà lại toàn bộ đúng **một** lần. Sửa lỗi nào thì chạy test của lỗi đó, không thử lại tất cả. Chỉ lỗi chặn người dùng (mất dữ liệu, không vào được máy, không cài hay cập nhật được, không gõ được tiếng Việt) mới giữ bản phát hành lại. Lỗi nhỏ sửa quá một giờ chưa xong thì ghi lại rồi chuyển sang đợt sau. Một lỗi phải thử tới vòng thứ ba là dấu hiệu hỏng ở cách làm: dừng và đem ra bàn với cả nhóm.
 
 ### App Center (submodule)
 

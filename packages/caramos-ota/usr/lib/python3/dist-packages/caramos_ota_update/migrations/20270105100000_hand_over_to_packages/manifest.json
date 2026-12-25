@@ -1,0 +1,22 @@
+{
+  "schema": 2,
+  "unattended": "nobody-logged-in",
+  "superseded_by_package": "caramos-settings-common",
+  "codename": "noble",
+  "channel": "stable",
+  "severity": "normal",
+  "size": "Các gói CaramOS (khoảng 8 MB)",
+  "size_en": "CaramOS packages (about 8 MB)",
+  "title": "CaramOS chuyển sang dạng gói",
+  "summary": "Giao diện và các cài đặt CaramOS giữ như bạn đang dùng. Từ nay các bản cập nhật sẽ gọn hơn.",
+  "title_en": "CaramOS moves to packages",
+  "summary_en": "Your desktop and settings stay as they are. Future updates will be smaller.",
+  "release_notes_vi": [
+    "Giao diện, bộ gõ và các cài đặt CaramOS giữ như bạn đang dùng.",
+    "Từ nay phần nào của CaramOS có bản mới thì máy chỉ tải phần đó."
+  ],
+  "release_notes_en": [
+    "Your desktop, Vietnamese typing and settings stay as they are.",
+    "From now on, an update downloads only the parts of CaramOS that changed."
+  ]
+}

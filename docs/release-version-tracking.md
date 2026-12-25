@@ -61,7 +61,7 @@ Owner chốt ngày 2026-11-27: **mọi thay đổi tới máy người dùng đ�
 | Loại | Số CaramOS | Gói caramos-ota | Cách làm | ISO |
 |---|---|---|---|---|
 | Bản phát hành | `x.y.z`, ví dụ `1.5.2` | `1.5.2-0caramos1` | `make -C packages/caramos-ota prepare-release VERSION=1.5.2` | tag `v1.5.2`; bản dựng của tag làm ISO |
-| Bản sửa nóng | `x.y.z.n`, ví dụ `1.5.2.1`, `1.5.2.2` | `1.5.2.1-0caramos1` | `make -C packages/caramos-ota prepare-release VERSION=1.5.2.1` | không dựng ISO, tag `ota-1.5.2.1` |
+| Bản sửa nóng | `x.y.z.n`, ví dụ `1.5.2.1`, `1.5.2.2` | `1.5.2.1-0caramos1` | `make -C packages/caramos-ota prepare-release VERSION=1.5.2.1` | không dựng ISO, tag `ota-1.5.2.1`. Có ISO riêng khi ISO đã ra có lỗi mà bản cập nhật không chữa được, hay khi thay một bản có ISO vừa ra đã lỗi nặng: `make tag-release VERSION=1.7.0.1 ISO=1`, tag `v1.7.0.1`, bản dựng của tag làm ISO |
 | Sửa lỗi dựng gói, trên máy không đổi gì | giữ nguyên | tăng đuôi, ví dụ `1.5.2.1-0caramos2` | `make -C packages/caramos-ota prepare-rebuild PACKAGE=caramos-ota REASON='...'` (hay `PACKAGE=caramos-desktop`) | không, tag `ota-1.5.2.1-2` |
 
 Sau khi đóng số, bản nào cũng đi theo 12 bước của [release-process.md](release-process.md). `make release` ở thư mục gốc đóng số vào cây rồi dựng ISO trên máy này, không đưa gì lên đâu.
@@ -78,7 +78,7 @@ Quy tắc:
 - **Phía máy người dùng:**
   - Máy cập nhật xong thì `/etc/caramos-release` ghi `VERSION=1.5.2.1`, và thông báo hiện "CaramOS đã cập nhật lên 1.5.2.1".
   - dpkg xếp `1.5.2.1-0caramos1` sau mọi bản `1.5.2-0caramosN`.
-- **Tag của bản sửa nóng là `ota-x.y.z.n`, không bắt đầu bằng `v`.** Tag `v*` chạy `.github/workflows/build.yml` và dựng ISO mới. Bản sửa nóng tới máy qua OTA; ISO được dựng lại ở bản phát hành tiếp theo.
+- **Tag của bản sửa nóng là `ota-x.y.z.n`, không bắt đầu bằng `v`.** Tag `v*` chạy `.github/workflows/build.yml` và dựng ISO mới. Bản sửa nóng tới máy qua OTA; ISO được dựng lại ở bản phát hành tiếp theo. Ngoại lệ: ISO đã ra có lỗi mà bản cập nhật không chữa được (lỗi của trình cài đặt hay phiên chạy thử), hay bản sửa nóng thay một bản có ISO vừa ra đã lỗi nặng. Khi đó bản sửa nóng có ISO riêng: `make tag-release VERSION=x.y.z.n ISO=1` gắn tag `vx.y.z.n`, file `CaramOS-x.y.z.n-<bản>-amd64.iso`, và landing, README, trang GitHub Release làm như bản có ISO.
 - **Mỗi bản sửa nóng có một mục trong `releaseNotes` của landing** (bảng ở mục Landing page bên dưới), để người dùng và owner tra được nó sửa gì.
 - **Quy trình như bản phát hành:** cùng 12 bước của [release-process.md](release-process.md): PPA thử và VM trước, rồi tag, rồi PPA chính. Các lệnh tải lên tự dựng gói từ commit đã kiểm, không bao giờ từ cây làm việc.
 
@@ -117,10 +117,10 @@ yarn build
 
 | File/vị trí | Bản phát hành (có ISO) | Bản sửa nóng |
 |---|---|---|
-| `server/release.js` | `VERSION` mới. Link ISO trên GitHub Release và R2 dùng số này | **không đổi**: bản sửa nóng không có ISO, đổi số này là gãy link tải |
-| `src/content.js` | mục mới trong `releaseNotes`, cả tiếng Việt và tiếng Anh; `whatsNew` khi có tính năng lớn | mục mới trong `releaseNotes`, cả tiếng Việt và tiếng Anh, ví dụ `['1.5.2.1', 'tiêu đề', ['điểm 1', ...]]` |
-| `scripts/prerender.mjs` | `ogImage` trỏ tới ảnh xem trước link của bản mới | không đổi |
-| `public/assets/` | ảnh mới phải có **tên mới**, ví dụ `og-caramos-1.5.2.jpg`: `_headers` cache `/assets/*` một năm (`immutable`), ghi đè tên cũ thì trình duyệt vẫn hiện ảnh cũ | không đổi |
+| `server/release.js` | `VERSION` mới. Link ISO trên GitHub Release và R2 dùng số này | **không đổi**: bản sửa nóng không có ISO, đổi số này là gãy link tải. Bản sửa nóng có ISO (`ISO=1`) thì đổi như bản phát hành |
+| `src/content.js` | mục mới trong `releaseNotes`, cả tiếng Việt và tiếng Anh; `whatsNew` khi có tính năng lớn; `RELEASE_DATE` đổi cùng lúc với `VERSION` | mục mới trong `releaseNotes`, cả tiếng Việt và tiếng Anh, ví dụ `['1.5.2.1', 'tiêu đề', ['điểm 1', ...]]`; `RELEASE_DATE` chỉ đổi khi `VERSION` đổi |
+| `scripts/prerender.mjs` | `ogImage` trỏ tới ảnh xem trước link của bản mới | không đổi; có ISO (`ISO=1`) thì như bản phát hành. Ảnh đang dùng chỉ ghi "1.7" và vẫn đúng thì giữ |
+| `public/assets/` | ảnh mới phải có **tên mới**, ví dụ `og-caramos-1.5.2.jpg`: `_headers` cache `/assets/*` một năm (`immutable`), ghi đè tên cũ thì trình duyệt vẫn hiện ảnh cũ | không đổi; có ISO (`ISO=1`) và cần ảnh mới thì như bản phát hành |
 
 Chỉ cập nhật nội dung release/user-facing. Không dùng landing page để mô tả migration internals.
 
@@ -132,4 +132,4 @@ Link tải ISO trên trang GitHub Release đi qua link đếm lượt tải củ
 - dự phòng (SourceForge): `https://caramos.vietnamlinuxfamily.net/tai/<cinnamon|xfce>?mirror=sourceforge&from=github-release`;
 - thư mục SourceForge của đúng bản đó, để ai cần đúng số phiên bản.
 
-`.github/workflows/build.yml` ghi các link này khi tag `v*` tạo trang Release. `/tai` luôn đưa tới bản mà landing đang ghi trong `server/release.js`, nên sau một bản phát hành mới, link trên trang Release cũ đưa tới bản mới; bản cũ thì lấy trong thư mục SourceForge. Bản sửa nóng không có trang Release (tag `ota-x.y.z.n`). Sửa trang Release đã có bằng `gh release edit <tag> --notes-file <file>`.
+`.github/workflows/build.yml` ghi các link này khi tag `v*` tạo trang Release. `/tai` luôn đưa tới bản mà landing đang ghi trong `server/release.js`, nên sau một bản phát hành mới, link trên trang Release cũ đưa tới bản mới; bản cũ thì lấy trong thư mục SourceForge. Bản sửa nóng không có trang Release (tag `ota-x.y.z.n`), trừ bản có ISO (tag `vx.y.z.n`). Sửa trang Release đã có bằng `gh release edit <tag> --notes-file <file>`.

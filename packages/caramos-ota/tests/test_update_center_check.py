@@ -116,13 +116,15 @@ class CheckOutcomeTests(unittest.TestCase):
             self.assertEqual((CHECKED, "No CaramOS OTA updates are available."), app.run_check())
         self.assertEqual(["pkexec", CHECK_HELPER], popen.call_args.args[0])
 
-    def test_a_check_that_takes_too_long_is_left_to_finish(self) -> None:
-        process = mock.Mock(returncode=None)
-        process.communicate.side_effect = subprocess.TimeoutExpired(["pkexec"], 300)
+    def test_a_check_that_takes_long_is_waited_for(self) -> None:
+        """It goes on as root, whatever this window does (R12): say so once, then find its end."""
+
+        process, slow = mock.Mock(returncode=0), mock.Mock()
+        process.communicate.side_effect = [subprocess.TimeoutExpired(["pkexec"], 300), ("All done.\n", None)]
         with mock.patch.object(app.subprocess, "Popen", return_value=process):
-            outcome, detail = app.run_check()
-        self.assertEqual(FAILED, outcome)
-        self.assertIn("took too long", detail)
+            self.assertEqual((CHECKED, "All done."), app.run_check(slow))
+        slow.assert_called_once_with()
+        self.assertEqual([mock.call(timeout=app.CHECK_TIMEOUT_SECONDS), mock.call()], process.communicate.mock_calls)
         process.kill.assert_not_called()   # root's process: stopping it halfway could leave a package half installed
 
     def test_no_check_on_a_live_usb_or_a_frozen_system_drive(self) -> None:
@@ -151,6 +153,9 @@ class CheckingControllerTests(unittest.TestCase):
                               side_effect=lambda *a, **k: (FakePage("progress"), mock.Mock(), mock.Mock(), mock.Mock())),
             mock.patch.object(app, "build_no_update_page", side_effect=lambda *a, **k: FakePage("no-update")),
             mock.patch.object(app, "build_checking_page", side_effect=lambda *a, **k: FakePage("checking")),
+            mock.patch.object(app, "build_still_installing_page",
+                              side_effect=lambda *a, **k: FakePage("still-installing")),
+            mock.patch.object(app, "build_busy_page", side_effect=lambda *a, **k: FakePage("busy")),
             mock.patch.object(app, "build_check_failed_page", side_effect=self.failed_page),
             mock.patch.object(app.threading, "Thread", FakeThread),
             mock.patch.object(app.auto_update_ui, "enabled", return_value=True),
@@ -183,12 +188,68 @@ class CheckingControllerTests(unittest.TestCase):
             controller._do_check()
         self.assertEqual([(controller.on_check_done, (CHECKED, "", False))], self.glib.idle)
 
+    def test_a_long_check_says_it_is_still_installing_and_then_how_it_ended(self) -> None:
+        controller = self.controller()
+
+        def run_check(on_slow):
+            on_slow()
+            return CHECKED, ""
+
+        with mock.patch.object(app, "run_check", side_effect=run_check), \
+                mock.patch.object(app, "engine_version", return_value="1.7.0.1-0caramos1"):
+            controller._do_check()
+        (slow, nothing), (done, result) = self.glib.idle
+        self.assertFalse(slow(*nothing))
+        self.assertEqual("still-installing", self.stack.visible)
+        self.assertTrue(controller.checking)
+        with mock.patch.object(app, "resolve_available_update_now", return_value=(None, {})):
+            done(*result)
+        self.assertEqual("no-update", self.stack.visible)
+
+    def test_another_update_is_waited_for(self) -> None:
+        """The window opened again, or by a second person, while the check of the first one goes on as root: it says so,
+        and finds the end by itself."""
+
+        controller = self.controller()
+        lock = iter((True, True, False, False))
+        with mock.patch.object(app, "run_check", side_effect=[(BUSY, ""), (BUSY, ""), (CHECKED, "")]) as run_check, \
+                mock.patch.object(app.time, "sleep") as sleep, \
+                mock.patch.object(app.system_auto_update, "ota_busy", side_effect=lambda: next(lock)), \
+                mock.patch.object(app, "engine_version", side_effect=["1.7.0-0caramos1", "1.7.0.1-0caramos1"]):
+            controller._do_check()
+        self.assertEqual(3, run_check.call_count, "only when the lock was free")
+        self.assertEqual([mock.call(app.BUSY_SECONDS)] * 4, sleep.mock_calls)
+        (busy, nothing), (done, result) = self.glib.idle
+        self.assertFalse(busy(*nothing))
+        self.assertEqual("busy", self.stack.visible)
+        self.assertTrue(controller.checking)
+        self.assertEqual((CHECKED, "", True), result, "the other one may have brought a newer updater")
+        self.assertEqual(controller.on_check_done, done)
+
     def test_nothing_new_after_the_check_says_up_to_date(self) -> None:
         controller = self.controller()
         with mock.patch.object(app, "resolve_available_update_now", return_value=(None, {"current_version": "1.5.1"})):
             controller.on_check_done(CHECKED, "No CaramOS OTA updates are available.")
         self.assertEqual("no-update", self.stack.visible)
         self.assertFalse(controller.checking)
+
+    def test_a_held_caramos_ota_is_not_up_to_date(self) -> None:
+        """Somebody held caramos-ota (a school lab before its exams) and a newer one is there: the window says so."""
+
+        for waits, held in ((("1.7.0.2", "held"), "1.7.0.2"), (("1.7.0.2", "rollout"), ""), (None, "")):
+            with self.subTest(waits=waits):
+                controller = self.controller()
+                with mock.patch.object(app, "resolve_available_update_now", return_value=(None, {})), \
+                        mock.patch.object(app.auto_update_ui.rollout, "waiting", return_value=waits):
+                    controller.on_check_done(CHECKED, "")
+                self.assertEqual("no-update", self.stack.visible)
+                self.assertEqual(held, app.build_no_update_page.call_args.kwargs["held"])
+
+    def test_the_words_of_a_held_caramos_ota(self) -> None:
+        title, text = ui.held_texts("1.7.0.2")
+        self.assertEqual("CaramOS 1.7.0.2 cannot install yet", title)
+        self.assertIn("caramos-ota is locked to its current version", text)
+        self.assertEqual("sudo apt-mark unhold caramos-ota", ui.unhold_command("caramos-ota"))
 
     def test_an_update_found_by_the_check_is_offered(self) -> None:
         controller = self.controller()
@@ -220,8 +281,7 @@ class CheckingControllerTests(unittest.TestCase):
 
     def test_try_again_checks_again_in_the_same_window(self) -> None:
         controller = self.controller()
-        controller.on_check_done(BUSY, "")
-        self.assertIsNone(self.failed_calls[-1][2])   # a busy updater needs no help from VNLF
+        controller.on_check_done(APT_BUSY, "")
         controller.start_check()
         self.assertEqual("checking", self.stack.visible)
         self.assertEqual(2, len(FakeThread.started))
@@ -295,7 +355,6 @@ class TextTests(unittest.TestCase):
         self.assertIn("could not reach the CaramOS update server", text)
         self.assertIn("Try again", text)
         self.assertIn("company network", text)
-        self.assertIn("Try again", ui.check_failed_texts(BUSY, can_ask_for_help=False)[1])
         title, text = ui.check_failed_texts(APT_BUSY, can_ask_for_help=False)
         self.assertEqual("Another program is installing software", title)
         self.assertIn("Try again", text)
@@ -307,7 +366,7 @@ class TextTests(unittest.TestCase):
         self.assertIn("Ask for help", ui.check_failed_texts(FAILED, can_ask_for_help=True)[1])
         self.assertNotIn("Ask for help", ui.check_failed_texts(FAILED, can_ask_for_help=False)[1])
         # Never "up to date" when it could not check.
-        for outcome in (OFFLINE, BUSY, APT_BUSY, CANCELLED, FAILED):
+        for outcome in (OFFLINE, APT_BUSY, CANCELLED, FAILED):
             self.assertNotIn("up to date", " ".join(ui.check_failed_texts(outcome, can_ask_for_help=True)))
 
 

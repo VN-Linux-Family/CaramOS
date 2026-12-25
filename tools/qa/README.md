@@ -250,8 +250,9 @@ package `packages/<name>/series/resolute/recipe.mk`. The workflows run both one 
 
 # cinnamon-patch-check: CaramOS's Cinnamon changes against Mint's newest Cinnamon
 
-`cinnamon_patch_check.py` downloads the newest `cinnamon-common`, `nemo-data` and `mintreport` of a Mint dist, unpacks
-them and checks four things on their files, so that a change that no longer fits shows up, as an issue from the daily
+`cinnamon_patch_check.py` downloads the newest `cinnamon-common`, `cinnamon-screensaver`, `nemo-data` and `mintreport` of a Mint dist, for
+`adrien` also the programs that only Mint 27 has and that we patch (`MINT_27`: `mintsysadm`, `unfold`, ...), unpacks them
+and checks four things on their files, so that a change that no longer fits shows up, as an issue from the daily
 run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
 
 - **The patch files** of `packages/caramos-desktop/patches/<name>/<series>/<file name>.patch`, which the packages
@@ -262,8 +263,9 @@ run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
   series are never tried), and the files of one name together or not at all. The diffs to older forms,
   `<file name>.1x-<id>.patch`, are not checked here.
   Whose file a patch changes is what the `.patches` line in `packages/caramos-desktop/debian/<binary>.d/` says; a patch
-  that no line names is an error. One on a file of another package (the Xfce plugins, Ubuntu's packages) gets a line
-  `not checked here: <name>`.
+  that no line names is an error. One on a file of a package of Ubuntu's (`NOT_MINTS`: Xfce's) gets a line
+  `not checked here: <name>`; one of a package in neither table is an error, so a patch for one more program of Mint
+  needs that program in `MINT_27`.
 - **What calls the changed code** (`packages/caramos-desktop/patches/callers.tsv`, read by `patch_callers.py`). A patch
   that applies proves only that its lines are there. Cinnamon 6.8 kept `inputMethod.js` and gave Fcitx another class, so
   the patch of the hidden password applied and did nothing. A row names a file, an expression and everything that the
@@ -276,7 +278,8 @@ run, before users' machines lose it (CIN-01, TC-CIN-01). It needs the network.
 - **caramos-ota's functions** (`FUNCTIONS`), for `zena` only, as no 1.x runs on Mint 27: for the eight files that `cinnamon_patches.restore()` still changes on
   1.x machines after a Cinnamon update: each must still apply to Mint's new file, and give the same bytes as the
   patch; where the patch does more since the packages came (`FURTHER`), the same as the diff of the 1.x form next to it.
-  The two `mintreport` files have no function: the one-time migrations `v1_0_2` (the name) and `v1_0_4` (the
+  The patches that came after 1.x (`PACKAGES_ONLY`: the password boxes of Account details and of the lock screen, in
+  1.7.0.2) have no function. The two `mintreport` files have none either: the one-time migrations `v1_0_2` (the name) and `v1_0_4` (the
   logo and its background) made those changes. `FUNCTIONS` is written by hand; a test checks that it covers the files
   and migrations `restore()` covers, in the same order. The table and this comparison are deleted with
   `cinnamon_patches` when the handover has reached every machine (phase 4b); from then on only the patch files are
@@ -303,7 +306,8 @@ It reads only signed data. The dist's `Release` is checked against its detached 
 repository key committed in `keys/linuxmint-archive.gpg` (Mint publishes no `InRelease`; `keys/README.md` gives the
 key's fingerprint and how it was checked), each `Packages.gz` against the SHA256 and size in `Release`, and each `.deb`
 against the SHA256 in `Packages`. A good run prints `Release signed by <fingerprint>` first, and last
-`10 patched files apply to cinnamon-common <v>, nemo-data <v>, mintreport <v>; 8 equal caramos-ota's changes`.
+`12 patched files apply to cinnamon-common <v>, cinnamon-screensaver <v>, nemo-data <v>, mintreport <v>; 8 equal
+caramos-ota's changes`.
 
 Exit 0 when all of that holds. Exit 1 with one line per problem, and a count at the end:
 
@@ -336,7 +340,7 @@ run every patch on Mint 22.3's files in `packages/caramos-desktop/tests/data/min
 # rebuild-alerts: Ubuntu's and Mint's versions of the packages CaramOS rebuilds
 
 `rebuild_alerts.py` says when Ubuntu or Mint has a version of a package CaramOS rebuilds (opensc, xfdesktop4,
-xfce4-panel, Veyon) that apt would take instead of CaramOS's build from the PPA (design 4.1.2). The rule follows Mint's pins
+xfce4-panel, Veyon; on Mint 27 also xfce4-settings and xfce4-taskmanager) that apt would take instead of CaramOS's build from the PPA (design 4.1.2). The rule follows Mint's pins
 (`tools/build/official-package-repositories.pref`): Mint's `upstream`, pinned at 700, alerts as soon as it carries
 one of the package's binaries, at any version, unless a pin of ours for it is higher (`caramos-xfdesktop4.pref`, for
 Mint 27); Ubuntu's `noble`, `-updates`, `-security`, `-backports` and Mint's

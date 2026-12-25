@@ -25,18 +25,28 @@ superseded or deleted now. upload.py asks Launchpad each time, and stops when it
 the package does not say it: when the first run stopped at the row, -0caramos2 is the first upload. Nor does GET, which
 answers 100 for a release without a row.
 
+A release that carries the step under a number that is not its own is refused (check_number), unless an earlier release
+with that number shipped the step: a hotfix after the handover keeps the constant of the handover (design 4.1.3). The tag
+ota-<number> or v<number> has to say so. Without that, a forgotten constant would send the handover to every computer at
+once: no computer finds a row for it. `make check-release` runs the same check:
+
+    python3 -I tools/release/rollout_row.py --check VERSION [--tree FOLDER] [--repository FOLDER]
+
 CARAMOS_RELEASE_LANDING may name a made-up site for tests, only as http://127.0.0.1:<port>. No redirect is followed.
 Standard library only; run with python3 -I.
 """
 
 from __future__ import annotations
 
+import argparse
 import ast
 import http.client
 import json
 import os
 import re
 import stat
+import subprocess
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -75,6 +85,10 @@ def _constant(path: Path) -> tuple[bool, object]:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
         raise RowError(f"{path}: cannot be read ({error})") from error
+    return _constant_in(text, path)
+
+
+def _constant_in(text: str, path: Path | str) -> tuple[bool, object]:
     if NAME not in text:
         return False, None
     try:
@@ -98,6 +112,13 @@ def _constant(path: Path) -> tuple[bool, object]:
 def handover_release(tree: Path) -> str | None:
     """HANDOVER_RELEASE of the one migration.py of caramos-ota that sets it at its top level; None when none does."""
 
+    found = _handover_step(tree)
+    return found[1] if found else None
+
+
+def _handover_step(tree: Path) -> tuple[str, str] | None:
+    """(the migration's path below the tree, its HANDOVER_RELEASE)."""
+
     found = []
     paths = sorted((Path(tree) / MIGRATIONS).glob("*/migration.py"))
     if not paths:  # the folder has moved: no release would ever be a handover again
@@ -115,7 +136,40 @@ def handover_release(tree: Path) -> str | None:
     if not isinstance(value, str) or not RELEASE.fullmatch(value):
         shown = repr(value) if isinstance(value, (str, int, float)) else "an expression"
         raise RowError(f"{path.relative_to(tree)}: {NAME} is no release number ({shown})")
-    return value
+    return str(path.relative_to(tree)), value
+
+
+def _numbers(release: str) -> list[int]:
+    numbers = [int(part) for part in release.split(".")]
+    return numbers + [0] * (4 - len(numbers))
+
+
+def check_number(tree: Path, release: str, show: Callable[[str, str], str | None]) -> str | None:
+    """HANDOVER_RELEASE of the tree when `release` may go out with it, None when the tree has no handover; else RowError.
+    show(tag, path): the file as it was in that tag, None when there is no such tag or file."""
+
+    step = _handover_step(tree)
+    if step is None:
+        return None
+    path, handover = step
+    if "~" in handover:
+        raise RowError(f"{NAME} is {handover}, left from the test PPA. It has to be the number of the handover "
+                       "release: computers would ask for the row of that number, and without a row a release is open to "
+                       "all")
+    if handover == release:
+        return handover
+    if not RELEASE.fullmatch(release) or "~" in release:
+        raise RowError(f"{release!r} is no release number of the main PPA")
+    own = f"when {release} is the release that hands over, {NAME} in {path} has to be {release}"
+    if _numbers(handover) > _numbers(release):
+        raise RowError(f"{NAME} is {handover}, a later release than this one, {release}: {own}")
+    for tag in (f"ota-{handover}", f"v{handover}"):
+        text = show(tag, path)
+        if text is not None and _constant_in(text, f"{tag}:{path}") == (True, handover):
+            return handover
+    raise RowError(f"{NAME} is {handover}, this is {release}, and no tag ota-{handover} or v{handover} here shows that "
+                   f"{handover} shipped the step, so it would go to every computer at once, without its {PERCENT}% row: "
+                   f"{own}. After {handover} it stays as it is: get the tags (git fetch --tags)")
 
 
 # ---- The site -------------------------------------------------------------------------------------------------------
@@ -286,3 +340,41 @@ def ensure_row(release: str, token_file: Path, landing: str = LANDING, *, releas
             raise RowError(f"the row of {release} was made, but after {WAIT} s the site does not give {PERCENT}% "
                            f"yet ({last}). Run the same command again")
         sleep(POLL)
+
+
+# ---- The command line -----------------------------------------------------------------------------------------------
+
+def show_in(repository: Path) -> Callable[[str, str], str | None]:
+    """check_number's `show`, from the tags of this repository."""
+
+    environment = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    environment["GIT_NO_REPLACE_OBJECTS"] = "1"
+
+    def show(tag: str, path: str) -> str | None:
+        try:
+            result = subprocess.run(["git", "-C", str(repository), "show", f"refs/tags/{tag}:{path}"], check=False,
+                                    capture_output=True, text=True, env=environment)
+        except OSError:
+            return None
+        return result.stdout if result.returncode == 0 else None
+    return show
+
+
+def main(argv: list[str] | None = None) -> int:
+    top = Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser(prog="rollout_row.py", description="Whether this release may go out with the "
+                                     f"{NAME} that is in its handover migration. Asks no site and makes no row.")
+    parser.add_argument("--check", required=True, metavar="VERSION")
+    parser.add_argument("--tree", type=Path, default=top, help="the release's files")
+    parser.add_argument("--repository", type=Path, default=None, help="where the tags are, when --tree has none")
+    args = parser.parse_args(argv)
+    try:
+        check_number(args.tree, args.check, show_in(args.repository or args.tree))
+    except RowError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

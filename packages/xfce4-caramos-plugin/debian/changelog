@@ -27,7 +27,8 @@ xfce4-caramos-plugin (2.23.0) noble; urgency=medium
     notification instead of nothing.
   * Launcher: the first click in a menu opened with the Windows key starts
     the app also when the mouse has not moved. The button had seen no
-    pointer come in and took the release for one outside it.
+    pointer come in and took the release for one outside it. The same for
+    the groups and the power button, and in Windows 11 Start and Launchpad.
   * Windows 11 Start and Launchpad: a right click on an app (or the Menu
     key) offers "Add to the desktop" and "Uninstall", as the CaramOS menu
     does since 2.22.0 and the old menu did. The menu stays open after the
@@ -38,6 +39,9 @@ xfce4-caramos-plugin (2.23.0) noble; urgency=medium
     press of an arrow key moves the choice, and the first press of the Menu
     key opens its menu. That press also hands the word to the search box,
     which searched for it again and forgot the press.
+  * All three menus: a right click with the mouse while a word is still
+    being typed hands the word to the search box first; the word was lost
+    at the next key and the small menu closed with it.
   * Windows 11 Start: the shadow of the account and power menus no longer
     stays on the card after they close.
   * Windows 11 Start: its shadow is as wide as on Cinnamon and fades out;

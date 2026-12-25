@@ -147,6 +147,8 @@ class Packages:
         old = re.search(r"^Version: (.*)$", text, re.MULTILINE)[1]
         text = re.sub(r"^Version: .*$", f"Version: {new}", text, flags=re.MULTILINE)
         text = text.replace(f"(= {old})", f"(= {new})")
+        # The floor on caramos-ota, which debian/control writes with the version (${source:Upstream-Version}).
+        text = text.replace(f"{OTA} (>= {old.rpartition('-')[0]}~)", f"{OTA} (>= {new.rpartition('-')[0]}~)")
         if needs:
             text = re.sub(r"^(Depends: .*)$", rf"\1, {needs}", text, count=1, flags=re.MULTILINE)
         control.write_text(text, encoding="utf-8")

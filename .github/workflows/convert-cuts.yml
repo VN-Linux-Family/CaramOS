@@ -23,6 +23,8 @@ on:
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/__init__.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/logging_utils.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/models.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_*.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/state.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json
@@ -52,6 +54,8 @@ on:
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/__init__.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/constants.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/logging_utils.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/models.py
+      - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/release_*.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/state.py
       - packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/ppa_packages.json

@@ -6,13 +6,21 @@ noble	both	fcitx5-modules	5.1.7-1build3+caramos2	the second fix: changing the th
 noble	both	fastfetch	*caramos*	noble has no fastfetch: ours, with the logo
 noble	xfce	xfdesktop4	4.18.1-1build3+caramos1	New ▸ Folder and our wallpaper
 noble	xfce	xfdesktop4-data	4.18.1-1build3+caramos1	goes with xfdesktop4
-noble	xfce	xfce4-panel	4.18.4-1ubuntu0.1+caramos1	tray icons of the old kind; Xfce has the cure itself from 4.20.4, so resolute needs no row
+noble	xfce	xfce4-panel	4.18.4-1ubuntu0.1+caramos1	tray icons of the old kind, and a taskbar after every restart
 noble	xfce	libxfce4panel-2.0-4	4.18.4-1ubuntu0.1+caramos1	goes with xfce4-panel
 noble	xfce	xfce4-caramos-plugin	changelog	the panel is made of its plugins
 noble	xfce	xfce4-docklike-plugin	any	the taskbar
 resolute	both	fcitx5-modules	5.1.19-1caramos1	both faults are still in resolute's 5.1.19
+resolute	both	language-pack-vi	any	Mint 27's image has no Vietnamese pack: without it an installation without a network is half in English
+resolute	both	language-pack-gnome-vi	any	the same, for the programs of GNOME
+resolute	both	hunspell-vi	any	the same: the spelling of Vietnamese text
 resolute	both	fastfetch	*caramos*	Mint 27's own does not know CaramOS
 resolute	xfce	xfdesktop4	4.20.1-1ubuntu3+mint27+caramos2	New ▸ Folder and our wallpaper; Mint pins its own at 700
 resolute	xfce	xfdesktop4-data	4.20.1-1ubuntu3+mint27+caramos2	goes with xfdesktop4
+resolute	xfce	xfce4-panel	4.20.7-1caramos1	a taskbar after every restart; Xfce cured the tray icons itself in 4.20.4
+resolute	xfce	libxfce4panel-2.0-4	4.20.7-1caramos1	goes with xfce4-panel
+resolute	xfce	xfce4-settings	4.20.1-1ubuntu2+caramos1	a display scale typed in Vietnamese, and screenshots that stay on the clipboard
+resolute	xfce	xfce4-helpers	4.20.1-1ubuntu2+caramos1	goes with xfce4-settings
+resolute	xfce	xfce4-taskmanager	1.5.8-1build1+caramos1	Vietnamese, and a list without the loaders of pictures
 resolute	xfce	xfce4-caramos-plugin	changelog	the panel is made of its plugins
 resolute	xfce	xfce4-docklike-plugin	0.5.1-2caramos1	an app installed while the panel runs gets its own icon

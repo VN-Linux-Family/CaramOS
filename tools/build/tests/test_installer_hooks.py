@@ -4,6 +4,7 @@ import os
 import subprocess
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HOOKS = Path(__file__).resolve().parents[3] / "config/includes.chroot/usr/lib/ubiquity/target-config"
@@ -68,6 +69,41 @@ class Target(unittest.TestCase):
         self.run_hook("60caramos_language")
         self.assertTrue((self.target / "etc/default/locale").is_symlink())
         self.assertEqual(conf.read_text(), "LANG=vi_VN.UTF-8\n")
+
+    def boot(self, *versions):
+        for version in versions:
+            for name in ("vmlinuz", "initrd.img", "System.map", "config"):
+                self.write(f"boot/{name}-{version}")
+
+    def kernels(self):
+        return sorted(p.name.partition("-")[2] for p in (self.target / "boot").glob("vmlinuz-*"))
+
+    def test_kernels_of_the_system_before_go(self):
+        # Without its modules a kernel ends in the emergency mode, and GRUB starts the newest number.
+        self.boot("6.14.0-37-generic", "7.3.0-23-generic", "7.3.0-99-generic")
+        self.write("boot/vmlinuz-7.3.0-23-generic.efi.signed")
+        self.write("boot/grub/grubenv")
+        self.write("usr/lib/modules/7.3.0-23-generic/kernel/fs/ext4.ko")
+        (self.target / "boot/vmlinuz").symlink_to("vmlinuz-7.3.0-23-generic")
+        (self.target / "boot/vmlinuz.old").symlink_to("vmlinuz-6.14.0-37-generic")
+        self.run_hook("70caramos_old_kernels")
+        self.assertEqual(sorted(p.name for p in (self.target / "boot").iterdir()),
+                         ["System.map-7.3.0-23-generic", "config-7.3.0-23-generic", "grub", "initrd.img-7.3.0-23-generic", "vmlinuz",
+                          "vmlinuz-7.3.0-23-generic", "vmlinuz-7.3.0-23-generic.efi.signed"])
+
+    def test_the_only_kernels_stay(self):
+        self.boot("6.14.0-37-generic")
+        self.run_hook("70caramos_old_kernels")
+        self.assertEqual(self.kernels(), ["6.14.0-37-generic"])
+
+    def test_a_boot_partition_of_its_own_is_left_alone(self):
+        self.boot("6.14.0-37-generic", "7.3.0-23-generic")
+        self.write("usr/lib/modules/7.3.0-23-generic/kernel/fs/ext4.ko")
+        findmnt = self.write("bin/findmnt", '#!/bin/sh\ncase "$*" in */boot) echo /dev/vda2 ;; *) exit 1 ;; esac\n')
+        findmnt.chmod(0o755)
+        with unittest.mock.patch.dict(os.environ, PATH=f"{findmnt.parent}:{os.environ['PATH']}"):
+            self.run_hook("70caramos_old_kernels")
+        self.assertEqual(self.kernels(), ["6.14.0-37-generic", "7.3.0-23-generic"])
 
     def test_nothing_of_the_installer_is_left(self):
         for place in ("usr/lib/ubiquity/target-config/90caramos_leftovers", "usr/share/ubiquity-slideshow/slides/vi/welcome.html",

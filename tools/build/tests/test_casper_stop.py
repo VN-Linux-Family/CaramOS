@@ -1,6 +1,7 @@
 """Hook 0260: the question at the end of the live session, "remove the medium, then press Enter".
 
-data/casper/casper-stop is the file of casper 1.498 (Ubuntu 24.04, GPL-3+, Canonical), as it is in the image."""
+data/casper/casper-stop is the file of casper 1.498 (Ubuntu 24.04, GPL-3+, Canonical), as it is in the image; casper 26.04.2 of
+Ubuntu 26.04 has the same one."""
 
 import os
 import shutil

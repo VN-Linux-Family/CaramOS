@@ -1,0 +1,240 @@
+Template: ubiquity/text/finished_label
+Type: text
+Description:
+ Installation has finished.  You can continue testing ${RELEASE} now, but until
+ you restart the computer, any changes you make or documents you save will
+ not be preserved.
+Description-vi.UTF-8:
+ Việc cài đặt đã hoàn tất. Bạn có thể tiếp tục dùng thử ${RELEASE} nhưng khi bạn khởi động lại máy tính thì bất cứ thay đổi nào bạn đã thực hiện hay bất cứ tài liệu nào bạn đã lưu đều không được bảo toàn.
+
+Template: ubiquity/install/fetch_remove
+Type: text
+Description: Downloading packages (${TIME} remaining)...
+Description-vi.UTF-8: Đang tả về các gói (còn ${TIME})...
+
+Template: ubiquity/text/rst_header
+Type: text
+Description: Turn off RST
+Description-vi.UTF-8: Đã tắt RST
+
+Template: ubiquity/text/label_using_bitlocker
+Type: text
+Description: This computer uses Windows BitLocker encryption. You need to turn off BitLocker in Windows before installing Linux Mint. For instructions, open this page on a phone or other device: <a href="https://help.ubuntu.com/bitlocker">help.ubuntu.com/bitlocker</a>
+Description-vi.UTF-8: Máy tính này đang dùng Windows BitLocker encryption. Bạn cần tắt BitLocker trong Windows trước khi ;uốn cài đặt Linux Mint. Bạn có thể tham khảo các chỉ dẫn trên trang web sau đây: <a href="https://help.ubuntu.com/bitlocker">help.ubuntu.com/bitlocker</a>
+
+Template: ubiquity/text/free_space
+Type: text
+Description: This computer has only ${SIZE}.
+Description-vi.UTF-8: Máy tính chỉ còn ${SIZE}.
+
+Template: ubiquity/text/secureboot_label
+Type: text
+Description:
+ Installing third-party drivers requires configuring Secure Boot. To do this, you need to choose a security key now, and enter it when the system restarts.
+Description-vi.UTF-8:
+ Bạn cần cấu hình lại Secure Boot nếu muốn cài đặt các third-party driver. Để được làm như vậy, bạn cần chọn một khóa mật để dùng nó khi hệ thống khởi động lại.
+
+Template: ubiquity/partitioner/advanced
+Type: text
+Description: Something else
+ You can create or resize partitions yourself, or choose multiple partitions
+ for ${DISTRO}.
+Description-vi.UTF-8: Vài thứ khác
+ Bạn có thể tự tạo và chỉnh kích thước phân vùng hoặc chọn nhiều phân vùng cho ${DISTRO}.
+
+Template: ubiquity/text/use_crypto_desc
+Type: text
+Description:
+ You will choose a security key in the next step.
+Description-vi.UTF-8:
+ Ở bước tiếp theo bạn sẽ phải chọn một khóa bảo mật
+
+Template: ubiquity/text/use_lvm_desc
+Type: text
+Description:
+ This will set up Logical Volume Management. It allows taking snapshots and easier partition resizing.
+Description-vi.UTF-8:
+ Sắp thiết đặt trình Quản Lí Vùng Vật Lí.  Trình này sẽ cho phép chụp ảnh ghi chú, và giúp thay đổi kích cỡ phân vùng một cách dễ dàng.
+
+Template: ubiquity/text/advanced_features_desc
+Type: text
+Description: None selected
+Description-vi.UTF-8: Không chọn gì
+
+Template: ubiquity/text/advanced_features_none_selected
+Type: text
+Description: None selected
+Description-vi.UTF-8: Không chọn gì
+
+Template: ubiquity/text/verified_crypto_label
+Type: text
+Description:
+ Confirm the security key:
+Description-vi.UTF-8:
+ Xác nhận khóa bảo mật:
+
+Template:ubiquity/text/crypto_label
+Type: text
+Description:
+ Choose a security key:
+Description-vi.UTF-8:
+ Chọn một khóa bảo mật:
+
+Template:ubiquity/text/crypto_description
+Type: text
+Description:
+ Disk encryption protects your files in case you lose your computer. It requires you to enter a security key each time the computer starts up.
+Description-vi.UTF-8:
+ Mã hóa ổ đĩa giúp bảo vệ tập tin của bạn phòng khi bạn làm mất máy tính của mình. Nó đòi hỏi bạn phải nhập một khóa bảo mật mỗi khi máy tính khởi động.
+
+Template:ubiquity/text/crypto_warning
+Type: text
+Description:
+ <span foreground="darkred">Warning:</span> If you lose this security key, all data will be lost. If you need to, write down your key and keep it in a safe place elsewhere.
+Description-vi.UTF-8:
+ <span foreground="darkred">Cảnh báo:</span> Nếu bạn để mất khóa bảo mật này, toàn bộ dữ liệu sẽ bị mất. Vì vậy, nếu cần bạn nên ghi lại khóa của mình và để nó ở một nơi kín đáo.
+
+Template: partman/confirm_nochanges
+Type: boolean
+Description: Continue with the installation?
+ No partition table changes and no creation of file systems have been planned.
+ .
+ If you plan on using already created file systems, be aware that existing
+ files may prevent the successful installation of the base system.
+Description-vi.UTF-8: Tiếp tục lại cài đặt chứ ?
+ Chưa định thay đổi bảng phân vùng hoặc tạo hệ thống tập tin.
+ .
+ Nếu bạn định sử dụng hệ thống tập tin đã được tạo, hãy ghi chú rằng tập tin tồn tại có thể ngăn cản sự cài đặt hệ thống cơ bản thành công.
+
+Template: partman/confirm
+Type: boolean
+Description: Write the changes to disks?
+ If you continue, the changes listed below will be written to the disks.
+ Otherwise, you will be able to make further changes manually.
+ .
+ WARNING: This will destroy all data on any partitions you have
+ removed as well as on the partitions that are going to be formatted.
+ .
+ ${ITEMS}
+Description-vi.UTF-8: Ghi các thay đổi vào đĩa chứ?
+ Nếu bạn tiếp tục, các thay đổi bên dưới sẽ được ghi vào đĩa. Không thì bạn sẽ có thể sửa đổi thêm nữa bằng tay.
+ .
+ CẢNH BÁO: Thao tác này sẽ phá hủy hoàn toàn mọi dữ liệu trên mọi phân vùng bị gỡ bỏ, cũng như các phân vùng sẽ được định dạng.
+ .
+ ${ITEMS}
+
+Template: partman/confirm_nooverwrite
+Type: boolean
+Description: Write the changes to disks?
+ If you continue, the changes listed below will be written to the disks.
+ Otherwise, you will be able to make further changes manually.
+ .
+ ${ITEMS}
+Description-vi.UTF-8: Ghi các thay đổi vào đĩa chứ?
+ Nếu bạn tiếp tục, các thay đổi bên dưới sẽ được ghi vào đĩa. Không thì bạn sẽ có thể sửa đổi thêm nữa bằng tay.
+ .
+ ${ITEMS}
+
+Template: partman-basicfilesystems/text/specify_mountpoint
+Type: text
+Description: Mount point:
+Description-vi.UTF-8: Điểm lắp:
+
+Template: partman/method_long/crypto
+Type: text
+Description: physical volume for encryption
+Description-vi.UTF-8: khối tin vật lý cần mật mã
+
+Template: partman-partitioning/confirm_new_label
+Type: boolean
+Description: Create new empty partition table on this device?
+ You have selected an entire device to partition. If you proceed with
+ creating a new partition table on the device, then all current partitions
+ will be removed.
+ .
+ Note that you will be able to undo this operation later if you wish.
+Description-vi.UTF-8: Tạo bảng phân vùng trống mới trên thiết bị này không?
+ Bạn đã chọn toàn bộ thiết bị cần phân vung. Nếu bạn tiếp tục tạo bảng phân vùng mới trên thiết bị này, tất cả các phân vùng hiện thời sẽ bị gỡ bỏ.
+ .
+ Lưu ý là bạn có thể hoàn lại thao tác này lần sau nếu muốn.
+
+Template: partman-target/no_root
+Type: error
+Description: No root file system
+ No root file system is defined.
+ .
+ Please correct this from the partitioning menu.
+Description-vi.UTF-8: Không có hê thống tập tin gốc
+ Chưa xác định hệ thống tập tin gốc.
+ .
+ Hãy sửa chữa lỗi này từ trình đơn phân vùng.
+
+Template: partman-target/must_be_on_root
+Type: error
+Description: Separate file system not allowed here
+ You assigned a separate file system to ${MOUNTPOINT}, but in order for
+ the system to start correctly this directory must be on the root file
+ system.
+ .
+ Please correct this from the partitioning menu.
+Description-vi.UTF-8: Ở đây thì không cho phép hệ thống tập tin riêng
+ Bạn đã gán cho điểm lắp ${MOUNTPOINT} một hệ thống tập tin riêng, nhưng để khởi động đúng hệ thống thư mục này phải nằm trên hệ thống tập tin gốc.
+ .
+ Hãy sửa chữa lỗi này từ trình đơn phân vùng.
+
+Template: ubiquity/partman-system-unformatted
+Type: boolean
+Description: Do you want to return to the partitioner?
+ The file system on ${PARTITION} assigned to ${MOUNTPOINT} has not been marked
+ for formatting.  Directories containing system files (/etc, /lib, /usr, /var,
+ ...) that already exist under any defined mountpoint will be deleted during the
+ install.
+ .
+ Please ensure that you have backed up any critical data before installing.
+Description-vi.UTF-8: Bạn có muốn quay lại trình phân vùng đĩa?
+ Phân vùng ${PARTITION} dùng để làm ${MOUNTPOINT} chưa được đánh dấu để format. Những thư mục đã tồn tại có tên như /etc, /lib, /usr, /var, ... sẽ bị xóa trong quá trình cài đặt.
+ .
+ Đừng quên sao lưu tất cả các dữ liệu quan trọng trước khi cài đặt.
+
+Template: ubiquity/partitioner/single_os_replace
+Type: text
+Description: Replace ${OS} with ${DISTRO}
+ <span foreground="darkred">Warning:</span> This will delete all of your ${OS}
+ programs, documents, photos, music, and any other files.
+Description-vi.UTF-8: Thay thế ${OS} bằng ${DISTRO}
+ <span foreground="darkred">Cảnh báo:</span> Việc này sẽ làm xóa toàn bộ chương trình trên ${OS}, tài liệu, ảnh, nhạc và các dữ liệu khác.
+
+Template: ubiquity/partitioner/multiple_os_format
+Type: text
+Description: Erase disk and install ${DISTRO}
+ <span foreground="darkred">Warning:</span> This will delete all your programs,
+ documents, photos, music, and any other files in all operating systems.
+Description-vi.UTF-8: Xóa sạch đĩa và cài đặt ${DISTRO}
+ <span foreground="darkred">Cảnh báo:</span> Việc này sẽ làm xóa toàn bộ chương trình, tài liệu, ảnh, nhạc và các dữ liệu khác trong tất cả các hệ điều hành của bạn.
+
+Template: partman-partitioning/confirm_resize
+Type: boolean
+Description: Write previous changes to disk and continue?
+ Before you can select a new partition size, any previous changes have to be
+ written to disk.
+ .
+ You cannot undo this operation.
+ .
+ Please note that the resize operation may take a long time.
+Description-vi.UTF-8: Ghi các thay đổi trước vào đĩa và tiếp tục không?
+ Trước khi bạn có khả năng chọn kích cỡ phân vùng mới, thay đổi trước nào phải được ghi vào đĩa.
+ .
+ Không thể hủy bước này.
+ .
+ Hãy ghi chú rằng việc thay đổi kích cỡ có thể mất thời gian dài.
+
+Template: grub-installer/grub-install-failed
+Type: error
+Description: Unable to install GRUB in ${BOOTDEV}
+ Executing 'grub-install ${BOOTDEV}' failed.
+ .
+ This is a fatal error.
+Description-vi.UTF-8: Không thể cài đặt GRUB vào ${BOOTDEV}
+ Việc thực thi lệnh « grub-install ${BOOTDEV} » (cài đặt GRUB) bị lỗi.
+ .
+ Đây là lỗi trầm trọng.

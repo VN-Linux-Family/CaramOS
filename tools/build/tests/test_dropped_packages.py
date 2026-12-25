@@ -68,7 +68,7 @@ class DroppedPackagesTests(unittest.TestCase):
             self.assertTrue(any(fnmatch.filter(had(e), one) for e in editions), f"{edition} {one}")
 
     def test_the_list_of_1_x_is_made_from_two_manifests(self) -> None:
-        """What a 1.x computer keeps: each manifest without what its installer removes (plan-m27/gaps-review.md, I1)."""
+        """What a 1.x computer keeps: each manifest without what its installer removes."""
         self.assertEqual(iso_image.last_1x("a\t1\nb:amd64\t2\n", "b:amd64\t2\nc\t3\n", "", ""),
                          "cinnamon\ta\nboth\tb\nxfce\tc\n")
         self.assertEqual(iso_image.last_1x("a\t1\nb:amd64\t2\nd\t1\n", "b:amd64\t2\nc\t3\nd\t1\n", "a\nd\n", "c\n"),
@@ -88,7 +88,7 @@ class DroppedPackagesTests(unittest.TestCase):
                 self.assertTrue(line.startswith("FAIL lost: fdisk was in CaramOS 1.x"), line)
 
     def test_the_commands_people_type_are_there(self) -> None:
-        """What a Vietnamese guide tells a person to type, where Ubuntu 26.04 still has it (plan-m27/use-xfce-report.md)."""
+        """What a Vietnamese guide tells a person to type, where Ubuntu 26.04 still has it."""
         for edition in iso_image.EDITIONS:
             with self.subTest(edition):
                 self.assertLessEqual(set(COMMANDS.values()), recommended(edition))

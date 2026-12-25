@@ -33,6 +33,7 @@ import ast
 import fnmatch
 import functools
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -51,6 +52,7 @@ DROPPED_PACKAGES = HERE / "dropped-packages.tsv"
 EXPECTED_FILES = HERE / "expected-files.tsv"
 IMAGE_VERSIONS = HERE / "image-versions.tsv"
 SERIES = REPO / "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/series.py"
+PPA_PACKAGES = REPO / "packages/caramos-ota/tools/ppa-packages.py"
 EDITIONS = ("cinnamon", "xfce")
 
 # The installer removes these by its own code (plugininstall.py, remove_extras), besides filesystem.manifest-remove.
@@ -397,6 +399,30 @@ def _check_versions(root: Path, edition: str, pkgs: dict) -> list[str]:
     return fails
 
 
+def _check_sent(root: Path, pkgs: dict) -> list[str]:
+    """Every package of ours in the image is one that goes to our PPA for its series: else no update of it ever comes."""
+    tool = _ppa_packages()
+    series = tool.series_table.BY_UBUNTU.get(_series_of(root))
+    if series is None:
+        return []   # _check_versions says it
+    return [f"FAIL sent: {name} {pkgs[name]['Version']} is ours, and nothing in packages/ sends it to the PPA for "
+            f"{series.ubuntu} (tools/release/series_list.py)"
+            for name in tool.not_sent(REPO, series, {name: fields.get("Version", "") for name, fields in pkgs.items()})]
+
+
+@functools.cache
+def _ppa_packages():
+    spec = importlib.util.spec_from_file_location("caramos_iso_ppa_packages", PPA_PACKAGES)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module   # dataclasses looks the module up here
+    writes, sys.dont_write_bytecode = sys.dont_write_bytecode, True
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = writes
+    return module
+
+
 def _check_kernel(root: Path, pkgs: dict) -> list[str]:
     """The image has the kernel that the system update follows on its series, and no second one: the live session starts
     from the newest, and the prebuilt NVIDIA modules are of one kernel."""
@@ -577,6 +603,7 @@ def check_root(root: Path, edition: str, version: str, manifest_remove: Path) ->
     return [
         *_check_packages(root, edition, pkgs, stanzas),
         *_check_versions(root, edition, pkgs),
+        *_check_sent(root, pkgs),
         *(lost_since_1x(pkgs, edition, removed=_names_of(manifest_remove)) if _series_of(root) != "noble" else []),
         *_check_kernel(root, pkgs),
         *_check_removed(pkgs),

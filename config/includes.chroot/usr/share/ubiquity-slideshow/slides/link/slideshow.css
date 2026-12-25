@@ -49,28 +49,6 @@ body::before {
     cursor: pointer;
 }
 
-/* Subtle premium gold top line indicator */
-.slide::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 50%;
-    height: 3px;
-    background: linear-gradient(90deg, transparent, #ffd700, transparent);
-    animation: scanline 3s linear infinite;
-}
-
-@keyframes scanline {
-    0% {
-        left: -100%;
-    }
-
-    100% {
-        left: 200%;
-    }
-}
-
 /* Slide Left - Text Content */
 .slide-left {
     width: 55%;

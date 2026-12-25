@@ -122,6 +122,8 @@ step_repack_iso() {
     # Cập nhật md5sum. Bỏ isolinux.bin và boot.cat như Mint: xorriso sửa
     # isolinux.bin (-boot-info-table) và tạo lại boot.cat sau khi hash.
     cd "$WORK_DIR/custom"
+    # Trang đầu của trình cài đặt có liên kết "ghi chú phát hành", lấy địa chỉ từ tệp này. Trong ISO Mint đó là trang của Linux Mint.
+    [ ! -e .disk/release_notes_url ] || echo "https://caramos.vietnamlinuxfamily.net/" > .disk/release_notes_url
     find . -type f ! -name 'md5sum.txt' \
         ! -path './isolinux/isolinux.bin' ! -path './isolinux/boot.cat' -print0 \
         | sort -z | xargs -0 md5sum > md5sum.txt 2>/dev/null || true

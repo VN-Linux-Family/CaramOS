@@ -59,6 +59,7 @@
 /etc/systemd/user/pipewire-pulse.service.wants/caramos-sound-level.service	enables a unit of caramos-ota
 /etc/systemd/user/timers.target.wants/caramos-daily-wallpaper.timer	enables a unit of caramos-ota
 /etc/systemd/user/timers.target.wants/caramos-ota-notices.timer	enables a unit of caramos-ota
+/etc/systemd/user/timers.target.wants/caramos-session-log-limit.timer	enables a unit of caramos-ota
 /etc/systemd/user/timers.target.wants/caramos-templates.timer	enables a unit of caramos-ota
 /var/lib/flatpak/overrides/	caramos-ota's postinst (caramos_ota/opengl_apps.py), one file for each video app, and what the person sets there
 

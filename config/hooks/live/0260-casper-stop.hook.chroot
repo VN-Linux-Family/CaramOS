@@ -9,8 +9,8 @@
 #   đang được dùng vào RAM trước khi hỏi.
 # - Câu hỏi luôn là tiếng Anh. Sửa: phiên tiếng Việt thì hỏi bằng tiếng Việt. Màn hình chữ (không có Plymouth) giữ tiếng Anh, vì
 #   phông của nó không đủ dấu.
-# Chỉ sửa đúng tệp đã xem (casper 1.498 của Ubuntu 24.04). Tệp khác thì dừng build: xem lại chỗ sửa với bản mới, rồi cập nhật
-# KNOWN và tools/build/tests/data/casper.
+# Chỉ sửa đúng tệp đã xem (casper 1.498 của Ubuntu 24.04; casper 26.04.2 của Ubuntu 26.04 giống hệt). Tệp khác thì dừng
+# build: xem lại chỗ sửa với bản mới, rồi cập nhật KNOWN và tools/build/tests/data/casper.
 set -e
 
 python3 - "${CASPER_STOP:-/usr/sbin/casper-stop}" <<'PY'

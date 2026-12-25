@@ -111,14 +111,14 @@ PATCHES = {
                 text = (
                     'Phân vùng %s quá nhỏ để cài CaramOS bên cạnh: CaramOS cần khoảng %s, '
                     'phân vùng này chỉ nhường được %s, và xoá bớt dữ liệu trên đó cũng không '
-                    'thêm được chỗ. Bấm "Lùi" và chọn "Vài thứ khác" để tự chia ổ, hoặc cài '
+                    'thêm được chỗ. Bấm "Lùi" và chọn "Tự chia ổ đĩa" để tự chia ổ, hoặc cài '
                     'CaramOS lên ổ khác.' % (resize_path, wanted, spare))
             elif lang.startswith('vi'):
                 text = (
                     'Phân vùng %s còn quá ít chỗ trống để cài CaramOS bên cạnh: cần dọn '
                     'thêm khoảng %s. Bạn xoá bớt dữ liệu trên phân vùng này (trong Windows: '
                     'xoá tệp không cần và dọn Thùng rác) rồi mở lại trình cài đặt. Hoặc bấm '
-                    '"Lùi" và chọn "Vài thứ khác" để tự chia ổ.' % (resize_path, need))
+                    '"Lùi" và chọn "Tự chia ổ đĩa" để tự chia ổ.' % (resize_path, need))
             elif too_small:
                 text = (
                     '%s is too small to install CaramOS alongside it: CaramOS needs about %s '
@@ -243,6 +243,8 @@ fi
 # Múi giờ: máy chủ định vị của Ubuntu trả "Asia/Bangkok" cho nhiều địa chỉ mạng ở Việt Nam (tzdata xếp miền Bắc chung với Bangkok). Ubiquity
 # tin theo, coi nước là Thái Lan, và máy cài xong viết tiền, số, địa chỉ theo kiểu Thái (LC_MONETARY=th_TH). Sửa: ai cài bằng tiếng Việt mà
 # máy chủ báo Bangkok thì chọn sẵn Thành phố Hồ Chí Minh, cùng giờ. Vẫn đổi được trên bản đồ.
+# Ô tên thành phố trên trang bản đồ: đang gõ dở một chữ (chữ còn gạch chân) mà bấm vào bản đồ hay một gợi ý thì bộ gõ trả chữ đó ra sau khi trang đã điền tên
+# thành phố, nên ô hiện "Ho Chi MinhMinh". Sửa: nhớ chữ đang gõ dở; nếu nó hiện thêm ngay sau tên vừa điền thì bỏ nó đi.
 TIMEZONE=/usr/lib/ubiquity/plugins/ubi-timezone.py
 python3 - "$TIMEZONE" <<'PY'
 import sys
@@ -250,21 +252,67 @@ from pathlib import Path
 
 path = Path(sys.argv[1])
 source = path.read_text(encoding="utf-8")
-marker = "# CaramOS: Bangkok for an address in Vietnam"
-old = """        if question == 'tzsetup/detected':
+bangkok = "# CaramOS: Bangkok for an address in Vietnam"
+word = "# CaramOS: a word still being typed"
+question = """        if question == 'tzsetup/detected':
             zone = self.db.get('time/zone')
 """
-new = old + f"""            {marker}
+fixes = {bangkok: ((question, question + f"""            {bangkok}
             if zone == 'Asia/Bangkok' and self.db.get('debian-installer/locale').startswith('vi'):
                 zone = 'Asia/Ho_Chi_Minh'
-"""
-if marker in source:
-    print("[OK] ubi-timezone.py đã được sửa từ trước")
-elif source.count(old) == 1:
-    path.write_text(source.replace(old, new, 1), encoding="utf-8")
-    print("[OK] ubi-timezone.py: người Việt không bị xếp vào Bangkok")
-else:
-    sys.exit("[LỖI] ubi-timezone.py khác bản đã biết, không sửa được")
+"""),), word: (
+    ("""            self.city_entry.set_text(loc.human_zone)
+            self.city_entry.set_position(-1)
+            self.timezone = city
+""", f"""            {word} comes in after the city's name
+            word, self.half_typed = self.half_typed, ''
+            self.city_entry.set_text(loc.human_zone)
+            self.city_entry.set_position(-1)
+            if word:
+                GLib.timeout_add(200, self.only_the_city, loc.human_zone, word)
+            self.timezone = city
+"""),
+    ("""    def changed(self, entry):
+        text = misc.utf8(self.city_entry.get_text())
+""", """    def only_the_city(self, name, word):
+        if self.city_entry.get_text() == name + word:
+            self.city_entry.set_text(name)
+            self.city_entry.set_position(-1)
+        return False
+
+    def note_half_typed(self, unused_entry, word):
+        self.half_typed = word
+
+    def changed(self, entry):
+        text = misc.utf8(self.city_entry.get_text())
+"""),
+    ("""        self.city_entry.connect('changed', queue_entry_changed)
+""", """        self.half_typed = ''
+        self.city_entry.connect('preedit-changed', self.note_half_typed)
+        self.city_entry.connect('changed', queue_entry_changed)
+"""),
+    ("""            self.tzmap.set_coords(lon, lat)
+
+            self.city_entry.set_text(model[iterator][0])
+            self.city_entry.set_position(-1)
+""", """            word = self.half_typed
+            self.tzmap.set_coords(lon, lat)
+
+            self.city_entry.set_text(model[iterator][0])
+            self.city_entry.set_position(-1)
+            if word:
+                GLib.timeout_add(200, self.only_the_city, model[iterator][0], word)
+"""),
+)}
+for marker, changes in fixes.items():
+    if marker in source:
+        continue
+    for old, new in changes:
+        if source.count(old) != 1:
+            sys.exit("[LỖI] ubi-timezone.py khác bản đã biết, không sửa được")
+        source = source.replace(old, new, 1)
+path.write_text(source, encoding="utf-8")
+print("[OK] ubi-timezone.py: người Việt không bị xếp vào Bangkok, bấm vào bản đồ thì ô chỉ còn tên thành phố")
 PY
 python3 -m py_compile "$TIMEZONE"
 
@@ -337,6 +385,8 @@ python3 -m py_compile "$VALIDATION" "$USERSETUP"
 
 # Bấm "Thoát": hộp "Thôi cài đặt?" có hai nút "Thôi" (ở lại) và "Thoát" (ra), đọc lên thì như nhau. Ở những chỗ khác hai chữ đó vẫn đúng nên
 # chỉ đổi chữ của hộp này, và chỉ trong tiếng Việt.
+# Cùng chỗ đó: những câu ubiquity chưa dịch, nên người cài bằng tiếng Việt vẫn thấy tiếng Anh. Đó là trang Wi-Fi (laptop nào chưa cắm dây mạng
+# cũng gặp), phần khóa khôi phục khi mã hóa ổ đĩa, và lời giải thích về Secure Boot.
 I18N=/usr/lib/ubiquity/ubiquity/i18n.py
 python3 - "$I18N" <<'PY'
 import sys
@@ -353,15 +403,45 @@ new = f'''    {marker} has two answers that mean two things.
             'warning_dialog_label': 'Bạn có chắc muốn dừng cài đặt không?',
             'cancelbutton': '_Cài tiếp',
             'exitbutton': '_Dừng cài đặt',
+            'wireless_section_label': 'Có mạng thì máy tự nhận múi giờ và tải thêm những phần còn thiếu trong lúc cài. '
+                                      'Không có mạng vẫn cài được.',
+            'no_wireless': 'Chưa kết nối Wi-Fi lúc này',
+            'preparing_ud_label': 'Đang chuẩn bị driver...',
+            'efi_secureboot_info':
+                'Phần mềm của bên thứ ba mà bạn chọn cài có cả driver cho card màn hình hoặc Wi-Fi của máy này. Máy đang '
+                'bật Secure Boot, nên các driver đó chỉ chạy khi bạn xác nhận.\\n\\n'
+                'Bạn đặt một mật khẩu ở đây. Cài xong, máy khởi động lại và hỏi đúng mật khẩu đó một lần, để biết chắc '
+                'chính bạn đồng ý.\\n\\n'
+                'Nếu không xác nhận, CaramOS vẫn chạy bình thường, chỉ là không dùng được các driver đó.',
+            'recovery_key_enable': 'Tạo khóa khôi phục',
+            'recovery_key_warning': 'Khóa này mở được ổ đĩa khi bạn quên mật khẩu mở ổ đĩa. Máy tạo sẵn cho bạn, nhưng tệp chỉ '
+                                    'được lưu tạm. Bạn nhớ chép tệp sang USB hoặc một nơi an toàn khác trước khi khởi động '
+                                    'lại máy.',
+            'recovery_key_label': 'Khóa khôi phục:',
+            'verified_recovery_key_label': 'Nhập lại khóa khôi phục:',
+            'show_recovery_key': 'Hiện khóa khôi phục:',
+            'recovery_key_location_label': 'Lưu vào:',
+            'recovery_key_location_warning': 'Nên lưu khóa vào USB, đừng lưu vào ổ gắn trong máy.',
+            'recovery_key_filename': 'Chọn nơi lưu khóa khôi phục',
+            'save_recovery_key_info': 'Chưa lưu được khóa khôi phục:\\n\\n${{ERRORMSG}}',
+            'recovery_too_short': 'Khóa ngắn',
+            'recovery_weak': 'Khóa yếu',
+            'recovery_fair': 'Khóa khá tốt',
+            'recovery_good': 'Khóa tốt',
+            'recovery_strong': 'Khóa mạnh',
+            'recovery_mismatch': 'Hai khóa không giống nhau',
+            'disable_secureboot': 'Thiết lập Secure Boot',
+            'secureboot_more_label': '<u>Xem thêm</u>',
         }}
-        if name in words:
-            return words[name]
+        word = words.get(name.removeprefix('ubiquity/text/'))
+        if word is not None:
+            return word
 {old}'''
 if marker in source:
     print("[OK] i18n.py đã được sửa từ trước")
 elif source.count(old) == 1:
     path.write_text(source.replace(old, new, 1), encoding="utf-8")
-    print("[OK] i18n.py: hộp hỏi dừng cài đặt có hai nút khác nghĩa nhau")
+    print("[OK] i18n.py: hộp hỏi dừng cài đặt có hai nút khác nghĩa nhau, trang Wi-Fi và khóa khôi phục có tiếng Việt")
 else:
     sys.exit("[LỖI] i18n.py khác bản đã biết, không sửa được")
 PY
@@ -435,7 +515,7 @@ python3 -m py_compile "$USERSETUP" "$PARTMAN"
 
 # Bấm "Cài đặt ngay", đọc hộp hỏi lần cuối rồi bấm "Quay lại": nút "Tiếp tục" mờ hẳn, như bị kẹt, phải bấm "Lùi" một lần mới đi tiếp được. Lúc bấm
 # "Cài đặt ngay", ubiquity hỏi mật khẩu mở ổ đĩa kể cả khi không mã hóa, ô trống nên nó tắt nút đi tiếp mà không bật lại. Sửa: bật lại ngay sau đó
-# (nút vẫn mờ trong lúc máy đang làm việc).
+# (nút vẫn mờ trong lúc máy đang làm việc). Không thấy chỗ này thì dừng bản dựng.
 python3 - "$PARTMAN" <<'PY'
 import sys
 from pathlib import Path
@@ -452,6 +532,339 @@ elif source.count(old) == 1:
                                               "                self.frontend.allow_go_forward(True)\n"), encoding="utf-8")
     print("[OK] ubi-partman.py: quay lại từ hộp hỏi lần cuối vẫn đi tiếp được")
 else:
+    sys.exit("[LỖI] ubi-partman.py khác bản đã biết, không sửa được: không thấy đoạn hỏi mật khẩu ổ đĩa")
+PY
+python3 -m py_compile "$PARTMAN"
+
+# Trang tự chia ổ đĩa, hộp "Sửa phân vùng": cỡ thật là 42408,6 MB, ô cỡ làm tròn thành 42409 ngay khi rời khỏi ô. Ubiquity tưởng người dùng đổi cỡ nên
+# hỏi "Ghi các thay đổi trước vào đĩa... Không thể hủy bước này", dù chỉ mới chọn điểm gắn để giữ /home. Sửa: số nhìn thấy có khác mới là đổi cỡ.
+python3 - "$PARTMAN" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+old = "                    current_size == size):\n                size = None\n"
+new = "                    round(float(current_size)) == round(float(size))):\n                size = None\n"
+if new in source:
+    print("[OK] ubi-partman.py đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, new), encoding="utf-8")
+    print("[OK] ubi-partman.py: không đổi cỡ phân vùng thì không bị hỏi về việc đổi cỡ")
+else:
     sys.exit("[LỖI] ubi-partman.py khác bản đã biết, không sửa được")
 PY
 python3 -m py_compile "$PARTMAN"
+
+# Máy BIOS có hai ổ, ổ đầu còn trống trơn, CaramOS cài vào ổ thứ hai: ô "Thiết bị cài đặt bộ nạp khởi động" vẫn chọn sẵn ổ đầu. Ổ trống không giữ
+# được bộ nạp khởi động, nên tới cuối mới báo lỗi. Sửa: ổ được chọn sẵn chưa có bảng phân vùng, hoặc có bảng GPT mà không có phân vùng nào, thì
+# chọn sẵn ổ chứa /boot (không có thì ổ chứa /). Chỉ đổi khi người dùng chưa tự chọn, và chỉ trên máy BIOS: ở đó ổ trống chắc chắn hỏng, ổ có Windows
+# hay hệ khác thì vẫn như cũ. Không thấy chỗ này thì dừng bản dựng.
+python3 - "$PARTMAN" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: an empty disk cannot hold the boot loader"
+old = '''        else:
+            grub_bootdev = self.ui.get_grub_choice()
+        if grub_bootdev and grub_bootdev in paths:
+'''
+new = f'''        else:
+            grub_bootdev = self.ui.get_grub_choice()
+            {marker}. On a BIOS computer grub-install fails at
+            # the very end on a disk without a partition table, or with an empty GPT one, and ubiquity proposes the first
+            # disk also when CaramOS goes on another one. Propose the disk of /boot or / then, until the person chooses.
+            if (not os.path.isdir('/sys/firmware/efi') and
+                    grub_bootdev == getattr(self, 'caramos_offered_bootdev', grub_bootdev)):
+                labels = dict((disk.get('device'), disk.get('label')) for disk in self.disk_cache.values())
+                used, system = set(), {{}}
+                for partition in self.partition_cache.values():
+                    if partition.get('parted', {{}}).get('fs', 'free') != 'free':
+                        used.add(partition.get('parent'))
+                    mountpoint = self.get_current_mountpoint(partition)
+                    if mountpoint in ('/', '/boot'):
+                        system[mountpoint] = partition.get('parent')
+                disk = system.get('/boot', system.get('/'))
+                proposed = grub_bootdev or ''
+                if proposed.startswith('/'):
+                    proposed = os.path.realpath(proposed)
+                empty = (labels.get(proposed) == 'unknown' or
+                         (labels.get(proposed) == 'gpt' and proposed not in used))
+                if empty and disk != proposed and labels.get(disk) in ('msdos', 'gpt'):
+                    grub_bootdev = disk
+        if grub_bootdev and grub_bootdev in paths:
+'''
+call = "        self.ui.set_grub_options(default, grub_installable)\n"
+if marker in source:
+    print("[OK] ubi-partman.py đã được sửa từ trước")
+elif source.count(old) == 1 and source.count(call) == 1:
+    source = source.replace(old, new).replace(call, "        self.caramos_offered_bootdev = default\n" + call)
+    path.write_text(source, encoding="utf-8")
+    print("[OK] ubi-partman.py: ổ trống không được chọn sẵn cho bộ nạp khởi động")
+else:
+    sys.exit("[LỖI] ubi-partman.py khác bản đã biết: không thấy chỗ chọn sẵn ổ cho bộ nạp khởi động")
+PY
+python3 -m py_compile "$PARTMAN"
+
+# Trang tự chia ổ đĩa, cột "Đã dùng": ubiquity ghi ở đó cỡ nhỏ nhất mà phân vùng thu lại được, không phải dung lượng đã dùng. Với ext4 và NTFS,
+# cỡ đó là dung lượng đã dùng cộng chỗ dư (2 GiB, hoặc một phần tư nếu lớn hơn), và không vượt cỡ phân vùng: phân vùng gần trống mà nhỏ thì cột
+# ghi đủ cỡ của nó. Sửa: trừ chỗ dư ra; khi cỡ đó đã chạm cỡ phân vùng thì ghi "không rõ". Chỉ sửa chữ hiện ra, không đổi việc thu nhỏ phân vùng.
+# Hộp "Tạo phân vùng" mở lần thứ hai thì không ô nào có con trỏ: hộp được dùng lại, con trỏ còn ở nút vừa bấm. Sửa: con trỏ về ô cỡ, hay ô điểm
+# gắn khi không đổi được cỡ. Không thấy hai chỗ này trong ubi-partman.py thì dừng bản dựng; partman không thêm chỗ dư thì không sửa cột.
+python3 - "$PARTMAN" /usr/lib/partman/lib/resize.sh <<'PY'
+import sys
+from pathlib import Path
+
+path, resize = Path(sys.argv[1]), Path(sys.argv[2])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: what is used, without partman's margin"
+used_old = '''            size_mb = int(partition['resize_min_size']) / 1000000
+            cell.set_property('text', '%d MB' % size_mb)
+'''
+used_new = f'''            {marker}: it adds max(2 GiB, a quarter) and
+            # stops at the size of the partition.
+            used = int(partition['resize_min_size'])
+            if partition['parted']['fs'] in ('ext2', 'ext3', 'ext4', 'ntfs'):
+                if used >= int(partition['parted']['size']):
+                    used = None
+                elif used <= 10 * 1024 ** 3:
+                    used = max(used - 2 * 1024 ** 3, 0)
+                else:
+                    used = used * 100 // 125
+            if used is None:
+                cell.set_property('text', self.controller.get_string('partition_used_unknown'))
+                return
+            size_mb = used / 1000000
+            cell.set_property('text', '%d MB' % size_mb)
+'''
+focus_marker = "# CaramOS: the dialog is made once"
+focus_old = "        self.partition_mount_combo.get_child().set_text(current_mountpoint)\n        self.partition_dialog.show()\n"
+focus_new = focus_old + f'''        {focus_marker}, and the focus stayed on the button pressed last time
+        if self.partition_size_grid.get_visible():
+            self.partition_size_spinbutton.grab_focus()
+        else:
+            self.partition_mount_combo.get_child().grab_focus()
+'''
+margin = "add_margin_to_minsize" in (resize.read_text(encoding="utf-8") if resize.exists() else "")
+if focus_marker in source:
+    print("[OK] ubi-partman.py đã được sửa từ trước: cột Đã dùng, con trỏ của hộp Tạo phân vùng")
+elif source.count(focus_old) == 1 and source.count(used_old) == 1:
+    source = source.replace(focus_old, focus_new)
+    if margin:
+        source = source.replace(used_old, used_new)
+        print("[OK] ubi-partman.py: cột Đã dùng ghi dung lượng đã dùng")
+    else:
+        print("[BỎ QUA] partman không thêm chỗ dư vào cỡ nhỏ nhất: cột Đã dùng để nguyên")
+    path.write_text(source, encoding="utf-8")
+    print("[OK] ubi-partman.py: hộp Tạo phân vùng mở lại có con trỏ ở ô đầu")
+else:
+    sys.exit("[LỖI] ubi-partman.py khác bản đã biết: không thấy cột Đã dùng hay hộp Tạo phân vùng")
+PY
+python3 -m py_compile "$PARTMAN"
+
+# Lỗi ở bước cuối (thường gặp: ổ đĩa đầu tiên còn trống trơn nên không ghi được bộ nạp khởi động vào đó): ubiquity báo lỗi, rồi quay về trang
+# chia ổ đĩa và tháo /target trong khi bước cài còn chờ câu trả lời. Hộp "Không thể cài đặt bộ nạp khởi động" hiện ra, chọn ổ khác rồi bấm OK thì
+# không có gì xảy ra nữa. Ubiquity có sẵn biến installing_no_return để chặn việc quay về này nhưng không chỗ nào bật nó lên. Sửa: bật lên khi
+# bắt đầu chép hệ thống vào ổ đĩa. Không thấy đoạn này thì dừng bản dựng.
+GTK_UI=/usr/lib/ubiquity/ubiquity/frontend/gtk_ui.py
+python3 - "$GTK_UI" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8") if path.exists() else ""
+marker = "# CaramOS: no way back to the partitions from here"
+old = "        # Start the actual install\n        dbfilter = install.Install(self, db=self.parallel_db)\n"
+if marker in source:
+    print("[OK] gtk_ui.py đã được sửa từ trước")
+elif source.count(old) == 1 and "not self.installing_no_return:" in source:
+    path.write_text(source.replace(old, f"        {marker}\n        self.installing_no_return = True\n{old}"), encoding="utf-8")
+    print("[OK] gtk_ui.py: lỗi ở bước cuối thì chọn lại được ổ đĩa cho bộ nạp khởi động")
+elif not path.exists():
+    print("[BỎ QUA] không có gtk_ui.py")
+else:
+    sys.exit("[LỖI] gtk_ui.py khác bản đã biết, không sửa được: không thấy đoạn bắt đầu chép hệ thống")
+PY
+[ ! -e "$GTK_UI" ] || python3 -m py_compile "$GTK_UI"
+
+# Có mạng thì ubiquity tải và cài adcli, realmd, sssd (hơn 20 gói, để đăng nhập bằng tài khoản công ty) rồi gỡ ngay vì không ai chọn: trang
+# người dùng của Mint không có ô chọn đó. Mỗi lần cài mất thêm vài phút. Sửa: không cài nữa.
+INSTALL=/usr/share/ubiquity/install.py
+python3 - "$INSTALL" <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8")
+marker = "# CaramOS: nobody can choose a company login here"
+old = "        install_misc.record_installed(['adcli', 'realmd', 'sssd'])\n"
+if marker in source:
+    print("[OK] install.py đã được sửa từ trước")
+elif source.count(old) == 1:
+    path.write_text(source.replace(old, f"        {marker}\n        return\n"), encoding="utf-8")
+    print("[OK] install.py: không cài rồi gỡ gói đăng nhập công ty")
+else:
+    sys.exit("[LỖI] install.py khác bản đã biết, không sửa được")
+PY
+python3 -m py_compile "$INSTALL"
+
+# Câu tiếng Việt của ubiquity dịch sai hoặc khó hiểu ở những trang ai cũng đi qua: "Something else" thành "Vài thứ khác", "Turn off RST" (hãy
+# tắt RST) thành "Đã tắt RST", lời giải thích LVM không ai hiểu. "Khóa bảo mật" của ổ đĩa mã hoá thì lúc khởi động máy gọi là mật khẩu, nên ở
+# đây cũng gọi là mật khẩu. Sửa: viết lại các câu đó. Có câu không còn thấy thì dừng build: bản dịch mới đã khác, xem lại câu đó.
+python3 - /var/lib/dpkg/info/ubiquity.templates /var/cache/debconf/templates.dat <<'PY'
+import re
+import sys
+from pathlib import Path
+from unicodedata import normalize
+
+WORDS = {
+    # Trang chọn cách cài, và hộp "Các tính năng nâng cao"
+    "Vài thứ khác": "Tự chia ổ đĩa",
+    "Không chọn gì": "Chưa chọn",
+    "Việc này sẽ làm xóa toàn bộ": "Việc này sẽ xóa toàn bộ",
+    "Sắp thiết đặt trình Quản Lí Vùng Vật Lí.  Trình này sẽ cho phép chụp ảnh ghi chú, và giúp thay đổi kích cỡ phân vùng một cách dễ dàng.":
+        "Có LVM thì sau này đổi cỡ phân vùng dễ hơn, và lưu được trạng thái ổ đĩa để quay lại khi cần.",
+    "Ở bước tiếp theo bạn sẽ phải chọn một khóa bảo mật": "Bạn sẽ đặt mật khẩu mở ổ đĩa ở bước sau.",
+    # Trang mã hoá ổ đĩa
+    "Chọn một khóa bảo mật:": "Đặt mật khẩu mở ổ đĩa:",
+    "Xác nhận khóa bảo mật:": "Nhập lại mật khẩu:",
+    "Mã hóa ổ đĩa giúp bảo vệ tập tin của bạn phòng khi bạn làm mất máy tính của mình. Nó đòi hỏi bạn phải nhập một khóa bảo mật mỗi khi "
+    "máy tính khởi động.": "Ổ đĩa được mã hóa thì người khác lấy được máy cũng không đọc được tập tin của bạn. Mỗi lần bật máy, bạn sẽ nhập "
+                           "mật khẩu này.",
+    "Nếu bạn để mất khóa bảo mật này, toàn bộ dữ liệu sẽ bị mất. Vì vậy, nếu cần bạn nên ghi lại khóa của mình và để nó ở một nơi kín đáo.":
+        "Quên mật khẩu này là mất toàn bộ dữ liệu. Bạn nên ghi lại và cất ở nơi an toàn.",
+    # Trang codec, khi máy bật Secure Boot
+    "Bạn cần cấu hình lại Secure Boot nếu muốn cài đặt các third-party driver. Để được làm như vậy, bạn cần chọn một khóa mật để dùng nó khi "
+    "hệ thống khởi động lại.": "Máy đang bật Secure Boot, nên driver cài thêm cần một mật khẩu. Bạn đặt mật khẩu ở đây, lúc khởi động lại máy sẽ "
+                               "hỏi đúng mật khẩu đó.",
+    # Hộp hỏi lần cuối trước khi ghi ổ đĩa
+    "Nếu bạn tiếp tục, các thay đổi bên dưới sẽ được ghi vào đĩa. Không thì bạn sẽ có thể sửa đổi thêm nữa bằng tay.":
+        "Bấm Tiếp tục thì các thay đổi dưới đây được ghi vào ổ đĩa. Còn muốn sửa thì bấm Quay lại.",
+    # Trang tự chia ổ đĩa
+    "Phân vùng ${PARTITION} dùng để làm ${MOUNTPOINT} chưa được đánh dấu để format. Những thư mục đã tồn tại có tên như /etc, /lib, /usr, /var, ... "
+    "sẽ bị xóa trong quá trình cài đặt.": "Phân vùng ${PARTITION} (${MOUNTPOINT}) sẽ không bị định dạng. Các thư mục hệ thống cũ trong đó như /etc, "
+                                          "/lib, /usr, /var bị xóa để cài mới, còn tài liệu trong /home vẫn giữ nguyên.",
+    "Tiếp tục lại cài đặt chứ ?": "Cài tiếp chứ?",
+    "Chưa định thay đổi bảng phân vùng hoặc tạo hệ thống tập tin.": "Các phân vùng được giữ nguyên, không phân vùng nào bị định dạng.",
+    "Nếu bạn định sử dụng hệ thống tập tin đã được tạo, hãy ghi chú rằng tập tin tồn tại có thể ngăn cản sự cài đặt hệ thống cơ bản thành công.":
+        "Tập tin cũ còn trong phân vùng có thể làm việc cài đặt gặp lỗi. Bạn nên sao lưu những gì quan trọng trước.",
+    "Trước khi bạn có khả năng chọn kích cỡ phân vùng mới, thay đổi trước nào phải được ghi vào đĩa.":
+        "Muốn đổi cỡ phân vùng này thì phải ghi các thay đổi bạn đã chọn trước đó vào ổ đĩa ngay bây giờ.",
+    "Hãy ghi chú rằng việc thay đổi kích cỡ có thể mất thời gian dài.": "Đổi cỡ có thể mất nhiều thời gian.",
+    "khối tin vật lý cần mật mã": "phân vùng được mã hóa",
+    "Điểm lắp:": "Điểm gắn:",
+    "Không có hê thống tập tin gốc": "Chưa chọn chỗ cài CaramOS",
+    "Chưa xác định hệ thống tập tin gốc.": "Chưa có phân vùng nào mang điểm gắn “/”, là chỗ chứa CaramOS.",
+    "Hãy sửa chữa lỗi này từ trình đơn phân vùng.": "Hãy chọn một phân vùng, bấm Đổi, rồi đặt điểm gắn là “/”.",
+    "Bạn đã chọn toàn bộ thiết bị cần phân vung. Nếu bạn tiếp tục tạo bảng phân vùng mới trên thiết bị này, tất cả các phân vùng hiện thời sẽ bị "
+    "gỡ bỏ.": "Bạn đang chọn cả ổ đĩa. Tạo bảng phân vùng mới thì mọi phân vùng đang có trên ổ này bị xóa.",
+    "Lưu ý là bạn có thể hoàn lại thao tác này lần sau nếu muốn.": "Khi chưa bấm Cài đặt ngay, bạn vẫn có thể bấm Hoàn nguyên để quay lại như cũ.",
+    # Hộp cuối cùng, ai cài xong cũng thấy
+    "Việc cài đặt đã hoàn tất. Bạn có thể tiếp tục dùng thử ${RELEASE} nhưng khi bạn khởi động lại máy tính thì bất cứ thay đổi nào bạn đã thực "
+    "hiện hay bất cứ tài liệu nào bạn đã lưu đều không được bảo toàn.":
+        "Đã cài xong ${RELEASE}. Bạn có thể dùng thử tiếp, nhưng những gì bạn đổi hay lưu trong phiên dùng thử này sẽ mất khi khởi động lại.",
+    # Những trang chỉ hiện trên vài máy
+    "Đã tắt RST": "Hãy tắt RST",
+    "trước khi ;uốn cài đặt": "trước khi cài đặt",
+    "Máy tính chỉ còn ${SIZE}.": "Máy này chỉ có ${SIZE}.",
+    "Đang tả về các gói": "Đang tải các gói",
+    # Không ghi được bộ nạp khởi động: trên máy BIOS hộp tiếp theo cho chọn ổ khác, nên "lỗi trầm trọng" làm người ta tưởng hết cách
+    "Đây là lỗi trầm trọng.": "Chưa xong bước này thì máy chưa vào được CaramOS.",
+}
+
+
+def spelled(letter):
+    """The letter as one character, or with its marks behind it: the translators wrote both."""
+    bare, *marks = normalize("NFD", letter)
+    ways = {letter, "".join([bare, *marks]), *(normalize("NFC", bare + "".join(m for m in marks if m != mark)) + mark for mark in marks)}
+    return "(?:" + "|".join(map(re.escape, sorted(ways))) + ")"
+
+
+for name in sys.argv[1:]:
+    path = Path(name)
+    text = path.read_text(encoding="utf-8", errors="surrogateescape")
+    done = 0
+    for old, new in WORDS.items():
+        text, found = re.subn("".join(map(spelled, old)), lambda _match, new=new: new, text)
+        if found:
+            done += 1
+        elif new not in text:
+            sys.exit(f"[LỖI] {path.name} không có câu: {old}")
+    if done:
+        path.write_text(text, encoding="utf-8", errors="surrogateescape")
+    print(f"[OK] {path.name}: viết lại {done} câu tiếng Việt")
+PY
+
+# Tự chia ổ đĩa trên máy BIOS: thiếu phân vùng EFI thì ubiquity báo "máy có thể không khởi động được", mà máy BIOS không dùng phân vùng đó.
+# Sửa: chỉ hỏi khi máy đang chạy bằng UEFI.
+EFI_CHECK=/usr/lib/partman/check.d/07efi
+if grep -qs '^if \[ -d /sys/firmware/efi \]' "$EFI_CHECK"; then
+    echo "[OK] 07efi đã được sửa từ trước"
+elif grep -qs '^if \[ -e [^ ]*/partman/efi \] && ' "$EFI_CHECK"; then
+    sed -i -E 's#^if (\[ -e [^ ]*/partman/efi \] && )#if [ -d /sys/firmware/efi ] \&\& \1#' "$EFI_CHECK"
+    echo "[OK] 07efi: máy BIOS không còn bị báo thiếu phân vùng EFI"
+else
+    echo "[LỖI] 07efi khác bản đã biết, không sửa được" >&2
+    exit 1
+fi
+
+# Trang codec trên máy bật Secure Boot: câu giải thích là một dòng dài, kéo cửa sổ rộng ra (1247 điểm ảnh, hay kín cả màn hình 1024) rồi không thu lại ở
+# các trang sau. Sửa: câu đó xuống dòng. Chữ "Learn more..." có tên riêng để i18n.py (ở trên) dịch được.
+python3 - /usr/share/ubiquity/gtk/stepPrepare.ui <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8") if path.exists() else ""
+label = '<object class="GtkLabel" id="secureboot_label">\n'
+more = '<object class="GtkLabel" id="label1">'
+if 'id="secureboot_more_label"' in source:
+    print("[OK] stepPrepare.ui đã được sửa từ trước")
+elif source.count(label) == 1 and source.count(more) == 1 and 'Learn more' in source.split(more)[1][:400]:
+    source = source.replace(label, label + '                                <property name="max_width_chars">70</property>\n')
+    path.write_text(source.replace(more, more.replace("label1", "secureboot_more_label")), encoding="utf-8")
+    print("[OK] stepPrepare.ui: câu về Secure Boot xuống dòng")
+else:
+    sys.exit("[LỖI] stepPrepare.ui khác bản đã biết, không sửa được")
+PY
+
+# Trang khóa ổ đĩa và trang codec ghi "Mật khẩu mạnh", "Mật khẩu quá ngắn" bằng màu riêng trong tệp giao diện, cũng xanh sẫm và đỏ sẫm trên nền tối.
+# Đổi sang đúng hai màu của validation.py ở trên.
+for page in stepPartCrypto stepPrepare; do
+    file=/usr/share/ubiquity/gtk/$page.ui
+    [ -f "$file" ] &&
+        sed -i -e 's/span foreground="darkred"/span weight="bold"/' -e '/name="foreground"/s/"#8b8b00000000"/"#e5484d"/' \
+            -e '/name="foreground"/s/"#000064640000"/"#2a8f5c"/' "$file" &&
+        grep -q 'name="foreground".*"#e5484d"' "$file" && grep -q 'name="foreground".*"#2a8f5c"' "$file" ||
+        { echo "[LỖI] $page.ui khác bản đã biết, không sửa được" >&2; exit 1; }
+    echo "[OK] $page.ui: chữ chấm điểm mật khẩu đọc được trên nền tối"
+done
+
+# Đánh dấu "Mã hóa thư mục chính của tôi" thì máy đứng mãi ở "Đang tạo tài khoản người dùng": user-setup-apply gỡ /dev khỏi hệ thống mới ngay trước khi
+# tạo tài khoản, ecryptfs không có /dev/random để tạo khóa nên hỏi khóa ở chỗ không ai thấy rồi chờ. Sửa: tạo xong tài khoản mới gỡ /dev.
+# Đánh dấu "private" để /dev/shm gắn trong đó không che /dev/shm của phiên đang chạy. Tệp khác bản đã biết thì dừng bản dựng: bỏ qua thì máy
+# lại đứng mãi, sau khi ổ đĩa đã bị xóa.
+python3 - /usr/lib/ubiquity/user-setup/user-setup-apply <<'PY'
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding="utf-8") if path.exists() else ""
+marker = "# CaramOS: /dev stays until the account is made"
+bind = "\t\t\tmount --bind /dev $ROOT/dev\n"
+early = "\t\tif $umountdev; then\n\t\t\tumount $ROOT/dev\n\t\tfi\n"
+after = '\tif [ "$HOME_EXISTED" ]; then\n'
+if marker in source:
+    print("[OK] user-setup-apply đã được sửa từ trước")
+elif all(source.count(part) == 1 for part in (bind, early, after)) and source.index(early) < source.index(after):
+    source = source.replace(bind, bind + "\t\t\tmount --make-private $ROOT/dev\n").replace(early, "")
+    late = f'\t{marker}\n\tif [ "${{umountdev:-false}}" = : ]; then\n\t\tumount $ROOT/dev\n\tfi\n\n'
+    path.write_text(source.replace(after, late + after), encoding="utf-8")
+    print("[OK] user-setup-apply: mã hóa thư mục chính không làm việc cài đặt đứng lại")
+elif not path.exists():
+    print("[BỎ QUA] không có user-setup-apply")
+else:
+    sys.exit("[LỖI] user-setup-apply khác bản đã biết, không sửa được")
+PY

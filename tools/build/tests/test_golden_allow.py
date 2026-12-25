@@ -41,6 +41,15 @@ def rows(table: str) -> list[list[str]]:
     return [line.split("\t") for line in lines if line.strip() and not line.startswith("#")]
 
 
+class UserSteps(unittest.TestCase):
+    def test_every_step_has_a_rule_for_the_handover(self) -> None:
+        """A computer before and after the handover differs in every step of the package: the second one had no rule."""
+        steps = (REPO / "packages/caramos-desktop/payload/caramos-settings-common/usr/share/caramos/user-steps").iterdir()
+        known = [*rules("2c"), *rules("2d"), *(rule.pattern for rule in qa_golden.load_allow(REPO / "tools/qa/golden-allow-4b.txt"))]
+        self.assertEqual([], [step.name for step in steps if step.name != "__pycache__" and not any(
+            fnmatch.fnmatchcase(f"files:/usr/share/caramos/user-steps/{step.name}", rule) for rule in known)])
+
+
 class GoldenAllow2e(unittest.TestCase):
     def setUp(self) -> None:
         self.common = rules("2e")

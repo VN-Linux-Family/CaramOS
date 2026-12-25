@@ -17,6 +17,7 @@ services:
       CARAMOS_ARTWORK_DEB:
       CARAMOS_NOCHECK:
       CARAMOS_ISO_ANY:
+      CARAMOS_NO_PPA:
     volumes:
       - .:/app
       - /dev:/dev

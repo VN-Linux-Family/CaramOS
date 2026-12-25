@@ -35,7 +35,7 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 PACKAGES = ("caramos-ota", "caramos-desktop")
@@ -55,7 +55,7 @@ ENV_SERIES = "UBUNTU_SERIES"
 
 HEADER_RE = re.compile(r"^(?P<package>[a-z0-9][a-z0-9.+-]*) \((?P<version>[^()\s]+)\)( |$)", re.MULTILINE)
 DISTRIBUTION_RE = re.compile(r"\S+ \([^()\s]+\) (?P<name>[a-z0-9-]+);")
-TRAILER_RE = re.compile(r"^ -- (?P<maintainer>.+?>)  \S", re.MULTILINE)
+TRAILER_RE = re.compile(r"^ -- (?P<maintainer>.+?>)  (?P<date>\S.*?)\s*$", re.MULTILINE)
 # caramos-desktop may have been built again (-0caramos2, docs/release-version-tracking.md): the base stays.
 BASE_RE = re.compile(r"^(?P<base>\d+(?:\.\d+)+)-0caramos[1-9][0-9]*$")
 N_RE = re.compile(r"^(0|[1-9][0-9]*)$")
@@ -150,16 +150,30 @@ def version_suffix(series: str, release: str) -> str:
     return "" if table.of_release(release) == known[series] else known[series].version_suffix
 
 
-def _new_entry(package: str, version: str, series: str, maintainer: str) -> str:
-    date = email.utils.format_datetime(datetime.now(timezone.utc).replace(microsecond=0))
+def _new_entry(package: str, version: str, series: str, maintainer: str, after: datetime) -> str:
+    """The stamped entry, dated now, or a minute after the entry below it when that one is dated later: prepare-release
+    dates a release for the morning it goes out, and a test build of the evening before would otherwise be older than
+    the entry it comes before (lintian's latest-debian-changelog-entry-without-new-date)."""
+
+    when = max(datetime.now(timezone.utc).replace(microsecond=0), after + timedelta(minutes=1))
+    date = email.utils.format_datetime(when)
     return f"{package} ({version}) {series}; urgency=medium\n\n  * {BULLET}\n\n -- {maintainer}  {date}\n\n"
 
 
-def _maintainer(changelog: Path) -> str:
+def _maintainer(changelog: Path) -> tuple[str, datetime]:
+    """The maintainer and the date of the newest entry."""
+
     match = TRAILER_RE.search(changelog.read_text(encoding="utf-8"))
     if not match:
         raise ValueError(f"{_label(changelog)} has no ' -- Name <email>  date' line")
-    return match["maintainer"]
+    try:
+        date = email.utils.parsedate_to_datetime(match["date"])
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{_label(changelog)}: the date {match['date']!r} of the newest entry cannot be read") \
+            from error
+    if date.tzinfo is None:
+        raise ValueError(f"{_label(changelog)}: the date {match['date']!r} of the newest entry has no time zone")
+    return match["maintainer"], date
 
 
 def _load(name: str, path: Path):
@@ -230,7 +244,7 @@ def stamp_tree(
         named = _entries(path)[0][0]
         if named != package:
             raise ValueError(f"{_label(path)} is the changelog of {named}, not {package}")
-        plan.append((package, path, _new_entry(package, version, series, _maintainer(path)).encode("utf-8")))
+        plan.append((package, path, _new_entry(package, version, series, *_maintainer(path)).encode("utf-8")))
     listing = raised_list(tree, tree if top is None else top, series)
     stamped = {}
     for package, path, entry in plan:

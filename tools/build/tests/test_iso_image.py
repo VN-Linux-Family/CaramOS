@@ -198,6 +198,26 @@ class ManifestTests(Tmp):
         self.assertEqual(run_cli("manifest", str(root)), (0, "a\t1\n"))
 
 
+class SentTests(Tmp):
+    """A package of ours in an image that nobody sends to the PPA would never get an update."""
+
+    def sent(self, series: str, **packages: str) -> list[str]:
+        root = write(self.dir, "etc/os-release", f"UBUNTU_CODENAME={series}\n").parents[1]
+        return iso_image._check_sent(root, {name.replace("_", "-"): {"Version": version}
+                                            for name, version in packages.items()})
+
+    def test_a_package_that_no_folder_makes(self) -> None:
+        self.assertEqual([], self.sent("resolute", fcitx5="5.1.19-1caramos1", bash="5.3-1", caramos_app_center="1.4.4"))
+        found = self.sent("resolute", fcitx5="5.1.19-1caramos1", xfce4_foo="1.0-1+caramos1")
+        self.assertEqual(1, len(found), found)
+        self.assertIn("FAIL sent: xfce4-foo 1.0-1+caramos1 is ours", found[0])
+
+    def test_a_package_of_the_other_series(self) -> None:
+        noble = {"caramos_upgrade": "0.1.0"}
+        self.assertEqual([], self.sent("noble", **noble))
+        self.assertEqual(1, len(self.sent("resolute", **noble)))
+
+
 class CheckRootTests(Tmp):
     def test_a_good_root_passes_on_both_editions(self) -> None:
         for edition in ("cinnamon", "xfce"):
@@ -252,7 +272,7 @@ class CheckRootTests(Tmp):
         self.assertRegex(only(check(root), "kernel")[0], r"linux-generic-hwe-26\.04\S* is not installed")
 
     def test_the_programs_of_1_x_are_counted_on_every_series_but_noble(self) -> None:
-        """Mint's next series gets the check of lost programs too (plan-m27/gaps-review.md, M3)."""
+        """Mint's next series gets the check of lost programs too."""
         root = good_root(self.dir)
         self.assertEqual(only(check(root), "lost"), [])
         for series in ("resolute", "stonking"):

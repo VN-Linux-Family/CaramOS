@@ -383,6 +383,17 @@ class IsoNameTests(ScriptTests):
         self.assertRegex(result.stdout, r"FAIL medium: .*filesystem\.manifest(.|\n)*make repack")
         self.assertFalse((self.folder / "xorriso.args").exists())
 
+    def test_the_release_notes_of_the_installer_are_ours(self) -> None:
+        # The first page of the installer has a link to them: on Mint's medium it leads to linuxmint.com.
+        notes = self.folder / "build/custom/.disk/release_notes_url"
+        notes.parent.mkdir(exist_ok=True)
+        notes.write_text("https://www.linuxmint.com/rel_adrien.php\n", encoding="utf-8")
+        result = self.bash(f"{self.TOOLS}\nstep_repack")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(notes.read_text(encoding="utf-8"), "https://caramos.vietnamlinuxfamily.net/\n")
+        self.assertIn(f"{hashlib.md5(notes.read_bytes()).hexdigest()}  ./.disk/release_notes_url\n",
+                      (self.folder / "build/custom/md5sum.txt").read_text(encoding="utf-8"))
+
     def test_block_size_is_128k(self) -> None:
         result = self.bash(f"{self.TOOLS}\nstep_repack")
         self.assertEqual(result.returncode, 0, result.stdout)

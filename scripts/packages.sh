@@ -57,13 +57,15 @@ image_files_of() (
 
 # Kho vừa dựng, kho PPA của CaramOS và kho Lotus vào ảnh trước khi có gói nào của CaramOS. Bốn tệp của hai kho sau lấy từ
 # chính các .deb sẽ sở hữu chúng, dựng cho đúng bản Ubuntu của ảnh: nội dung giống hệt thì dpkg nhận luôn mà không hỏi.
+# CARAMOS_NO_PPA=1: PPA chưa có gói nào cho bản Ubuntu của ảnh (resolute trước lần tải lên đầu tiên), Launchpad trả 404 và
+# `apt-get update --error-on=any` dừng bản dựng. apt lúc dựng khi đó không đọc PPA; tệp nguồn vẫn vào ảnh cùng caramos-ota.
 add_apt_sources() {
     local root="$WORK_DIR/squashfs" repo_tool="$SCRIPT_DIR/tools/build/local_repo.py"
 
     rm -rf "${root:?}$BUILD_REPO" && mkdir -p "$root$BUILD_REPO" "$root/etc/apt/preferences.d" &&
         cp "$WORK_DIR/debs"/* "$root$BUILD_REPO/" && chmod -R a+rX "$root$BUILD_REPO" &&
-        image_files_of caramos-ota etc/apt/sources.list.d/caramos-ppa.sources \
-            usr/share/keyrings/caramos-archive-keyring.gpg &&
+        { [ "${CARAMOS_NO_PPA:-}" = 1 ] || image_files_of caramos-ota etc/apt/sources.list.d/caramos-ppa.sources \
+            usr/share/keyrings/caramos-archive-keyring.gpg; } &&
         image_files_of caramos-settings-common etc/apt/sources.list.d/fcitx5-lotus.list \
             etc/apt/keyrings/fcitx5-lotus.gpg &&
         python3 -I -B "$repo_tool" sources "$BUILD_REPO" > "$root$BUILD_SOURCE" &&
@@ -148,6 +150,15 @@ step_installer() {
             sort -u > "$remove" || error "Không ghi được $remove"
 }
 
+# ISO Mint có gói ngôn ngữ của tám thứ tiếng, không có tiếng Việt. Trình cài đặt tải gói đó từ mạng, nên cài lúc không có mạng thì nhiều
+# chỗ trên máy mới là tiếng Anh, phiên chạy thử cũng vậy. hunspell-vi là từ điển kiểm tra chính tả, có mạng thì trình cài đặt cũng tải.
+# Mấy gói này (kéo theo hai gói -base) chỉ thêm khoảng 2 MB.
+step_language_packs() {
+    [ "${UBUNTU_SERIES:-noble}" != noble ] || return 0
+    chroot_apt apt-get install -y --no-install-recommends language-pack-vi language-pack-gnome-vi hunspell-vi ||
+        error "Không cài được gói ngôn ngữ tiếng Việt vào ảnh"
+}
+
 # Nhân Linux của Mint 27 là 7.0. CaramOS 2.x dùng nhân mới hơn trong kho của Ubuntu; tên danh sách gói của nó ghi ở một chỗ
 # duy nhất, caramos_ota/series.py, để máy đã cài cập nhật đúng nhân mà ISO mang theo. Nhân cũ ra khỏi ảnh: còn hai nhân thì
 # ISO nặng thêm và phiên chạy thử có thể nhận nhầm initrd. Mint 22.3 giữ nguyên nhân của nó.
@@ -195,9 +206,11 @@ step_install_packages() {
     chroot_apt apt-get install -y --no-install-recommends "$FIREFOX_VIETNAMESE" ||
         error "Không cài được gói tiếng Việt của Firefox"
     if [ "$edition" = xfce ]; then
-        # Bốn gói này có sẵn trong ISO Mint, bản của Ubuntu: apt không tự đổi sang bản vá của PPA CaramOS (menu
-        # "New ▸ Folder" của màn hình nền, biểu tượng khay kiểu cũ của thanh tác vụ).
+        # Các gói này có sẵn trong ISO Mint, bản của Ubuntu: apt không tự đổi sang bản vá của PPA CaramOS (menu
+        # "New ▸ Folder" của màn hình nền, biểu tượng khay kiểu cũ của thanh tác vụ; với Mint 27 thêm ô tỷ lệ của trang
+        # Hiển thị và ảnh chụp không mất khỏi bảng nhớ tạm, và Quản lý tác vụ tiếng Việt).
         others="$(other_local_packages)" || error "Không đọc được các gói trong $WORK_DIR/debs"
+        [ "${UBUNTU_SERIES:-noble}" = noble ] || others+=$'\n'"xfce4-settings"$'\n'"xfce4-helpers"$'\n'"xfce4-taskmanager"
         others="$(printf '%s\n' xfdesktop4 xfdesktop4-data xfce4-panel libxfce4panel-2.0-4 "$others" | sed '/^$/d' | sort -u)"
         # shellcheck disable=SC2086 # mỗi dòng một tên gói
         install_local $others || error "Không cài được các gói của bản Xfce: ${others//$'\n'/ }"

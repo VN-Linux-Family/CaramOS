@@ -1,6 +1,7 @@
 # Files of Linux Mint 22.3's packages, unchanged: read from the root file system of linuxmint-22.3-cinnamon-64bit.iso.
 # Their licences, as each package's /usr/share/doc/<package>/copyright gives them for these files ("Files: *"):
-# cinnamon-common and nemo-data GPL-2+, mintreport and mint-artwork GPL-3+.
+# cinnamon-common, cinnamon-screensaver and nemo-data GPL-2+, mintreport and mint-artwork GPL-3+.
+# cs_user.py and passwordEntry.py were read from CaramOS-1.6.0-cinnamon-amd64.iso, which has the same package versions.
 # The path of a file here is <package>/<path>. md5: from the package's md5sums in dpkg's database on that ISO.
 # path	package	version	md5	patch	sha256 after the patch
 /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js	cinnamon-common	6.6.4+zena	dd3203496b4d0edac4a39ada118b83a8	running-dot	618c871b61d275b6d690883e283ead2bd3174c608a0c17d10a653480824bbd69
@@ -10,6 +11,8 @@
 /usr/share/cinnamon/js/misc/inputMethod.js	cinnamon-common	6.6.4+zena	f487670bb38cbe8601e988bbc20ca1c1	hidden-password	04875ca0aa40141b67f64867dcd9319537a69077fa10ba2efdd45530900f7651
 /usr/share/cinnamon/applets/systray@cinnamon.org/applet.js	cinnamon-common	6.6.4+zena	4159a55a3012a908d8098d3f40729327	tray-order	093dcc0e902d2f1fb5ecf1a2f358c2d185b02fbc138d79aefaf91c5733581581
 /usr/share/cinnamon/js/ui/panel.js	cinnamon-common	6.6.4+zena	919959ce53f020d868309ccd08110c56	taskbar-room	2c2d49ddf5ee5e1409f04ed5016782a288b9bd68f5b460cc73438f064342bbbd
+/usr/share/cinnamon/cinnamon-settings/modules/cs_user.py	cinnamon-common	6.6.4+zena	af152f5732c9c3eff463bec77322a552	shown-password	b09a0a5fe4f8c558e53de2f0789d842c775c919c7642fcead82ec0f77cb97a03
+/usr/share/cinnamon-screensaver/passwordEntry.py	cinnamon-screensaver	6.6.1+zena	ab452e3d4c7ad13c08de640d924fda07	lock-screen-password	94166379777f4d04b910201582ac21564d84be9cdf8d88f28ee1bd6df1401ab1
 /usr/share/nemo/actions/change-background.nemo_action	nemo-data	6.6.3+zena	ace58b3570a85bce472537fb41a1a860	nemo-menu-spaces	92e949c6790e054b5489f8a6f5363bbd25a63046e48040a8166a0817e9212b2e
 /usr/share/linuxmint/mintreport/mintreport.ui	mintreport	1.6.0	79274dc80f9cfc6dd396a47a75822ce2	mintreport-look	0fd2dfac51926480012caf9cd05e38d3d2aab01ff580be33945b5cf63ce564a3
 /usr/lib/linuxmint/mintreport/app.py	mintreport	1.6.0	54b60e1107ef1b611d69fdf016dae60d	mintreport-look	95e8881b5b9808c688a2907d72f8aeea8694aec9794e1231c20d984127caece1

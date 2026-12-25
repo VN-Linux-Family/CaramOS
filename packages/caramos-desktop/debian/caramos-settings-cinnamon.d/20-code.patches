@@ -1,6 +1,7 @@
 # CaramOS's changes to Cinnamon and Nemo (design 4.4). Migrations of 1.x made them in the files themselves, so there is
 # no old diversion to take over. The same eight files as caramos_ota_update.cinnamon_patches.TARGETS of caramos-ota,
-# which stops changing them as soon as this package diverts one.
+# which stops changing them as soon as this package diverts one, and two that only this package changes (1.7.0.3:
+# shown-password, lock-screen-password).
 running-dot /usr/share/cinnamon/applets/grouped-window-list@cinnamon.org/appGroup.js cinnamon-common
 wallpaper-collection /usr/share/cinnamon/cinnamon-settings/modules/cs_backgrounds.py cinnamon-common
 # calendar.js first: applet.js calls what its patch adds.
@@ -9,4 +10,6 @@ lunar /usr/share/cinnamon/applets/calendar@cinnamon.org/applet.js cinnamon-commo
 hidden-password /usr/share/cinnamon/js/misc/inputMethod.js cinnamon-common
 tray-order /usr/share/cinnamon/applets/systray@cinnamon.org/applet.js cinnamon-common
 taskbar-room /usr/share/cinnamon/js/ui/panel.js cinnamon-common
+shown-password /usr/share/cinnamon/cinnamon-settings/modules/cs_user.py cinnamon-common
+lock-screen-password /usr/share/cinnamon-screensaver/passwordEntry.py cinnamon-screensaver
 nemo-menu-spaces /usr/share/nemo/actions/change-background.nemo_action nemo-data

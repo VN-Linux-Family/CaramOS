@@ -18,7 +18,8 @@ and this file together.
 
 | Package | Patches | Licence of its lines |
 | --- | --- | --- |
-| `cinnamon-common` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room` | GPL-2+ |
+| `cinnamon-common` (source `cinnamon`) | `running-dot`, `wallpaper-collection`, `lunar`, `hidden-password`, `tray-order`, `taskbar-room`, `shown-password` | GPL-2+ |
+| `cinnamon-screensaver` | `lock-screen-password` | GPL-2+ |
 | `nemo-data` (source `nemo`) | `nemo-menu-spaces` | GPL-2+ |
 | `mintreport` | `mintreport-look` | GPL-3+ |
 | `mint-artwork` | none, only `linuxmint.xml` in the test data | GPL-3+ |
@@ -39,6 +40,9 @@ Copyright holders, as each package's `/usr/share/doc/<package>/copyright` names 
   Giovanni Campagna; 2008, Intel Corp; 2013-2014, Jonas Kümmerlin; 2009, Marcelo Jorge Vieira (metal); 2008-2011, Red
   Hat, Inc; 1999-2001, Eazel, Inc; 2001, George Lebl; 2000, Helix Code, Inc; 2006-2008, OpenedHand Ltd; 2007-2011, Red
   Hat, Inc; 2002, Sun Microsystems Inc; 1997-2000, The Free Software Foundation.
+- **`cinnamon-screensaver`**, <https://github.com/linuxmint/cinnamon-screensaver>: 1989-1991, Free Software Foundation,
+  Inc; 1991-2004, Jamie Zawinski; 2002, Sun Microsystems; 2003, Bill Nottingham; 2004-2006, William Jon McCann; 2006, Ray
+  Strode; 2016, Michael Webster.
 - **`nemo-data`**, <https://github.com/linuxmint/nemo>: 2009, Alexander Larsson; 2007-2011, Amos Brocco; 2002, Anders
   Carlsson; 2002, Bent Spoon Software; 2003-2005, Christian Persch; 2002, Christophe Fergeau; 2008-2010, Cosimo Cecchi;
   2002, Darin Adler; 1999-2001, Eazel, Inc; 1999-2000 and 2008, Free Software Foundation, Inc; 2004, James Willcox;

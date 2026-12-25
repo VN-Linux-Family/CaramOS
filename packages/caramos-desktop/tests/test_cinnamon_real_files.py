@@ -29,10 +29,10 @@ from test_seed_in_fakeroot import deb_of
 
 PACKAGE = "caramos-settings-cinnamon"
 REPOSITORY = Path(__file__).resolve().parents[3]
-OWNERS = ("cinnamon-common", "nemo-data", "mint-artwork")
+OWNERS = ("cinnamon-common", "cinnamon-screensaver", "nemo-data", "mint-artwork")
 CONTENTS = {item.path: item.file.read_bytes() for item in PRISTINE if item.package in OWNERS}
 MODES = {item.path: item.file.stat().st_mode & 0o777 for item in PRISTINE}
-# The eight files that the package patches, by a short name.
+# The ten files that the package patches, by a short name.
 TARGETS = {item.path: item for item in PRISTINE if item.patch and item.package in OWNERS}
 APPLETS = "/usr/share/cinnamon/applets"
 CALENDAR = f"{APPLETS}/calendar@cinnamon.org/calendar.js"
@@ -48,13 +48,15 @@ MINT_XML = "/usr/share/cinnamon-background-properties/linuxmint.xml"
 CARAMOS_XML = "/usr/share/cinnamon-background-properties/caramos.xml"
 # The names in the order of the lines of 20-code.patches, which is the order of the log.
 NAMES = ["running-dot", "wallpaper-collection", "lunar", "hidden-password", "tray-order", "taskbar-room",
-         "nemo-menu-spaces"]
+         "shown-password", "lock-screen-password", "nemo-menu-spaces"]
+# The names that came after 1.x (1.7.0.3): caramos-ota never changed their files.
+ONLY_HERE = ("shown-password", "lock-screen-password")
 # The window list's settings as the overlay of the 1.5.4 ISO wrote them, a diff from Mint's file.
 OVERLAY_SCHEMA = REPOSITORY / "tools/build/adoption/forms" / f"{SCHEMA.strip('/').replace('/', '__')}/2c0ca9ce.patch"
 OVERLAY_SCHEMA_SHA256 = "2c0ca9ce7556a3e948ac5eba139f9237551d7651b180faf88cc4420500ece460"
 # The lines that a new version of each owner adds at the top of its files.
 NEW_TOP = b"// a line of the new version\n"
-NEXT = {"cinnamon-common": "6.6.9+zena", "nemo-data": "6.6.4+zena"}
+NEXT = {"cinnamon-common": "6.6.9+zena", "cinnamon-screensaver": "6.6.2+zena", "nemo-data": "6.6.4+zena"}
 
 
 def sha256(content: bytes) -> str:
@@ -558,7 +560,7 @@ class OtaTests(CinnamonCase):
         # The one that the other calls comes first: written first, given back last.
         self.assertEqual([line[1] for line in manifest if line[0] == "lunar"], [CALENDAR, CALENDAR_APPLET])
         answer = self.restore(root)
-        self.assertEqual(sorted(line[1] for line in manifest), sorted(answer["targets"]))
+        self.assertEqual(sorted(line[1] for line in manifest if line[0] not in ONLY_HERE), sorted(answer["targets"]))
         self.assertEqual(answer["calls"], [])
         self.assertEqual(len(answer["lines"]), 1, answer)
         line = rf"^{PACKAGE} makes the CaramOS changes to Cinnamon \(/usr/share/.* is diverted\)$"

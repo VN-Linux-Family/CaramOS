@@ -31,6 +31,7 @@
 | 04:15 tới 04:28, 06:45 tới 06:51 | **TC-HO-21, TC-HO-29**, từ 1.6.0.1 | Xfce và Cinnamon, `~test190` | Bàn giao thêm một lần từ 1.6.0.1, ghi lại toàn bộ trạng thái máy để so | **Đạt.** Không file nào bị coi nhầm là người dùng sửa. Trên Cinnamon, `/etc/xdg/xdg-cinnamon/autostart` và `/etc/xdg/xdg-cinnamon2d/autostart` vẫn là thư mục, cả mười file trong đó nay thuộc `caramos-settings-cinnamon`, và những gì tự chạy trong phiên y như trước. Gõ "tiếng việt" đúng |
 | 06:15 | TC-HO-20, so hai máy đã bàn giao | Xfce, máy từ 1.5.2 với máy từ 1.6.0 | So toàn bộ trạng thái, bỏ các khác biệt đã có trong danh sách cho phép | **Đạt phần này.** Phần hệ thống chỉ khác những gì [phase-4b.md](phase-4b.md) đã ghi cho máy 1.5.4: bản cập nhật Ubuntu, gói tiếng Việt và slide của bộ cài, thư mục `.git` còn sót trong hai theme, tên máy. Phần tài khoản khác vì mỗi máy giữ một giao diện. |
 | 10:18 tới 10:48 | **TC-HO-20, so với máy cài từ ISO**, và 1.7.0 cài từ ISO lên thẳng 1.7.0.2 (TC-HO-03) | Xfce, máy cài từ ISO 1.7.0 đã phát hành, `~test194` | Năm lần kiểm và khởi động lại, gõ thử, rồi so toàn bộ trạng thái với máy 1.6.0 đã bàn giao | **Đạt.** Máy từ ISO không có gì để bàn giao: lên 1.7.0.2 ngay ở lần kiểm đầu, `dpkg --audit` trống, gõ "tiếng việt" đúng. Phần hệ thống khác nhau ở những chỗ giải thích được: bản cập nhật Ubuntu và Firefox; file mà ISO cũ chép thêm (72 file của các mục chuột phải Nemo, `caramos-fetch.sh`, `.gitkeep`); chữ "Linux Mint" mà 1.x đã đổi thành "CaramOS" ngay trong chương trình của Mint, và sẽ về bản gốc khi Mint cập nhật gói đó; phần "CaramOS (English)" chỉ ISO mới có; tên máy và khóa riêng của từng máy |
+| 11:24 tới 11:36 | **TC-HO-20, so với máy cài từ ISO** (TC-HO-03) | Cinnamon, máy cài từ ISO 1.7.0 đã phát hành, `~test195` | Như máy Xfce | **Đạt.** Lên 1.7.0.2 ngay ở lần kiểm đầu, không có gì để bàn giao, desktop lên ở giây 5 tới 8, gõ "tiếng việt" đúng, không có gì bị chết. Khác máy 1.6.0 ở đúng những chỗ của bản Xfce, thêm: các applet, extension và theme cũ mà ISO 1.6.0 chép thêm, con trỏ Bibata của Mint mà 1.x đã chép đè, và những thiết lập tài khoản đã lưu từ 1.6.0 |
 
 ## Lỗi thấy trong lúc chạy
 
@@ -57,3 +58,21 @@ Một phiên khác đọc lại cả nhánh và thấy bốn chỗ. Cả bốn �
 4. Máy có thể làm lại menu khởi động lúc một nhân Linux còn cài dở.
 
 Không máy nào trong bản ghi này có nhân được giữ vì driver. Phiên field-1702 chạy máy đó.
+
+## Máy từ 1.0.12, 1.3.3 và 1.4.0 (TC-HO-21, TC-OTA-01, TC-OTA-02)
+
+Phiên ho-old chạy sáng 25/12, 08:05 tới 11:36, trên máy cài từ các ISO đã phát hành, gói `~test191` (8ef59bc8). Mỗi máy đi hai đường: qua 1.7.0 và 1.7.0.1, và lên thẳng 1.7.0.2.
+
+| Máy | Qua 1.7.0 và 1.7.0.1 | Lên thẳng 1.7.0.2 |
+|---|---|---|
+| 1.0.12 Cinnamon | Đạt, mỗi bước một lần kiểm và một lần khởi động | Tới nơi, nhưng thanh bị cắt ở dưới: lỗi 1 |
+| 1.3.3 Cinnamon | Đạt | Đạt |
+| 1.4.0 Cinnamon | Đạt | Đạt, một file cất nhầm: lỗi 4 |
+| 1.4.0 Xfce | Đạt | Đạt |
+
+Gõ tiếng Việt, tìm app, âm thanh và mạng đều chạy. File người dùng sửa tay vẫn giữ dòng của họ. Phiên đó thấy bốn lỗi, cả bốn đã sửa trong nhánh:
+
+1. **Nặng: thanh 32 điểm của 1.0.12 nằm dưới các đảo cao 48 điểm,** nên icon bị cắt ở dưới. Migration cũ chỉ sửa cho tài khoản đang đăng nhập. Nay một bước đăng nhập sửa cho từng tài khoản (fbd38851). Đã thấy trên máy trước và sau bản sửa.
+2. **Nặng: một nguồn phần mềm bên ngoài báo lỗi thì máy cũ hơn 1.0.18 đứng lại mãi** (d6f88cb7). Bản sửa đã chạy trên chính máy bị đứng.
+3. **Nhẹ: máy từ ISO trước 10/10/2026 không nhận gói `caramos-desktop-<bản>`,** vì ISO đó thiếu `fcitx5-frontend-gtk2` và bàn giao tưởng người dùng đã gỡ (d931d4a3). @GTK2@
+4. **Nhẹ: một file giao diện do 1.4.0 ghi bị cất riêng như của người dùng** (33e0a00d). Chỉ có test, chưa thấy lại trên máy.

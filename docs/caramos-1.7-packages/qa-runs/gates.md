@@ -31,7 +31,7 @@ Muốn ký giai đoạn nào thì phải đưa biên bản của giai đoạn đ
 | GĐ2 | 88 | 83 | 1 | 5 | 0 | 0 | 4 trên 78 |
 | GĐ3 | 24 | 23 | 10 | 1 | 0 | 0 | 1 trên 18 |
 | GĐ4a | 71 | 36 | 20 | 31 | 0 | 4 | 31 trên 61 |
-| GĐ4b | 91 | 81 | 80 | 7 | 0 | 3 | 6 trên 79 |
+| GĐ4b | 91 | 85 | 84 | 5 | 0 | 1 | 2 trên 79 |
 
 Mỗi case đếm một lần trong mỗi giai đoạn đòi nó, nên một case có thể nằm ở hai bảng. GĐ4a còn đòi chạy lại mọi P0 của GĐ2 và GĐ3 trên bản dựng từ PPA thử. Việc này chưa bắt đầu, vì chưa có biên bản nào cho thấy cả bộ gói đã lên PPA thử, và không tính vào số ở hàng GĐ4a.
 
@@ -78,8 +78,6 @@ Ngoài ra, một case ghi "đạt, chạy lại": ID-04, vì từ 1.7.0.2 `mintu
 
 | Case | Cách rẻ nhất | Mất | Cần bản cuối? |
 |---|---|---|---|
-| HO-21, OTA-01, 02 | Máy ảo cài từ ISO 1.0.12, 1.3.3, 1.4.0, đi hết chuỗi tới bản bàn giao. Phiên ho-old đang chạy | Một buổi | Không |
-| HO-20 | Máy ảo Cinnamon cài từ ISO 1.7.0, so với máy 1.6.0 đã bàn giao | 1 giờ | Không |
 | HO-03 | Đọc log của bản dựng ISO đầu tiên của main sau khi bước bàn giao được nhập | 15 phút | Có |
 | REL-02 | Khi tải bản bàn giao lên PPA thử | Làm cùng lần tải | Có |
 
@@ -396,8 +394,8 @@ Các biên bản khác nhau:
 | HO-17 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
 | HO-18 | P1 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-19 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
-| HO-20 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; `~test190`, `~test194` | Cinnamon: so máy 1.6.0 đã bàn giao với máy cài từ ISO 1.7.0 |
-| HO-21 | P0 | đạt một phần | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; `~test190`, `~test194` | biên bản của máy từ 1.0.12, 1.3.3, 1.4.0: phiên ho-old đang chạy |
+| HO-20 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; `~test190` tới `~test195` | – |
+| HO-21 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; `~test190` tới `~test195` | – |
 | HO-22 | P1 | đạt, chạy lại | [phase-4b-p1.md](phase-4b-p1.md); [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test17` | – |
 | HO-23 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | mới xem trên Cinnamon, và khi đó `mintupgrade` còn chạy; từ 1.7.0.2 nó chỉ hiện lời nhắn, lần chạy cuối phải thấy đúng như vậy. Trên Xfce, "Nguồn Phần mềm" từng không mở được từ menu (F2 của [phase-3-rest.md](phase-3-rest.md)), đã sửa, nên mở lại ở lần chạy cuối |
 | HO-24 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b-rest.md](phase-4b-rest.md), mục e | kho phòng thử, `~test1` tới `~test17` | – |
@@ -409,8 +407,8 @@ Các biên bản khác nhau:
 | HO-30 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | HO-31 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
 | HO-32 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Bàn giao lúc khởi động"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-rest.md](phase-4b-rest.md), mục c; [phase-4b-last.md](phase-4b-last.md) | kho phòng thử, `~test1` tới `~test17`; bản thử từ `6b527d9e` | – |
-| OTA-01 | P0 | **chưa chạy** | không có | – | biên bản của chuỗi từ 1.0.12 và 1.3.3 tới bản bàn giao: phiên ho-old đang chạy |
-| OTA-02 | P0 | **chưa chạy** | không có | – | biên bản của chuỗi từ 1.0.12 và 1.3.3 tới bản bàn giao: phiên ho-old đang chạy |
+| OTA-01 | P0 | đạt, chạy lại | [phase-4b-1702.md](phase-4b-1702.md), "Máy từ 1.0.12, 1.3.3 và 1.4.0" | kho phòng thử, `~test191` | – |
+| OTA-02 | P0 | đạt, chạy lại | [phase-4b-1702.md](phase-4b-1702.md), "Máy từ 1.0.12, 1.3.3 và 1.4.0" | kho phòng thử, `~test191` | – |
 | OTA-03 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Máy 1.5.4"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau"; [phase-4b-1702.md](phase-4b-1702.md) | kho phòng thử, `~test1` tới `~test17`; `~test190`, `~test194` | – |
 | OTA-04 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "UEFI, Secure Boot, máy cài từ ISO dựng bằng gói"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | – |
 | OTA-06 | P0 | đạt, chạy lại | [phase-4b.md](phase-4b.md), "Tắt máy, khởi động lại lúc đang cập nhật hệ thống ngầm"; [phase-4b.md](phase-4b.md), "Khi chưa bàn giao được, khi lỗi và khi có bản sau" | kho phòng thử, `~test1` tới `~test17` | bản sửa ở #479 đã thấy trên máy |

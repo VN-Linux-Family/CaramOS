@@ -54,7 +54,7 @@ from unittest import mock
 import caramos_ota
 import caramos_ota_update
 from caramos_ota import (apt, auto_update, cli, constants, handover, logging_utils, machine, manifest, own_apps,
-                         release_packages, rollout, state, stats, unfinished)
+                         release_packages, rollout, state, stats, trial, unfinished)
 from caramos_ota.constants import EXIT_OK
 from caramos_ota_update import boot_guard, context, deferred, desktop, ledger, registry, seed
 from caramos_ota_update import cli as update_cli
@@ -575,6 +575,8 @@ class World:
         today, place, on_packages = stats.today, stats.place, seed.runs_on_packages
         upgrade = stats.about_the_upgrade
         yield stats, "today", lambda now=None: today(now or datetime.fromtimestamp(self.now, timezone.utc))
+        number = trial.number
+        yield trial, "number", lambda _root=None: number(self.root)
         yield stats, "place", lambda root=None: place(root or self.root)
         yield stats, "about_the_upgrade", lambda _root, now=None, look=None: upgrade(self.root, now, look)
         # The daily check asks for the edition whose packages to mark. A made-up computer without a base has none.

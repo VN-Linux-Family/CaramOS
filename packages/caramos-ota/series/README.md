@@ -8,6 +8,23 @@
   `preferences-system-power`. They are in hicolor, where a theme looks last, so a theme that has the icon (CaramOS's own
   does) shows its own. Drawn for CaramOS, under the package's licence.
 
+## The trial version
+
+While `series/<Ubuntu's code name>/TRIAL` is here, a test build (`2.0.0~test2-0caramos1`) for that series is the trial version that people
+install. Such a build of caramos-ota differs in three things, all from `debian/rules`:
+
+- its update source is the test PPA (`caram-os-test`), so later test builds arrive by themselves;
+- the file `usr/share/caramos-ota/trial` holds its number, and the system's information says "CaramOS 2.0.0 Cinnamon (bản dùng thử)";
+- the daily count sends that number, so the site shows trial computers apart from the release without a change of its own.
+
+`stamp_test_build.py --auto` then stamps every ISO, also when the changelog has the release's number already: without `~test` in it an
+installed computer would take no later test build.
+
+**From the trial version to the release**, without a new installation: the commit of the release deletes `TRIAL`. Its last test build
+(`make upload-test` with the next number, which comes before the release anyway) brings the usual source, the main PPA, to every trial
+computer, and from there it takes the release. `tools/release/upload.py` sends caramos-ota to the main PPA only when the file is gone.
+That last test build has to stay on the test PPA for as long as trial computers that were switched off may come back.
+
 ## Lines
 
 `series/<Ubuntu's code name>/append/` has the path of a file of the package with the lines that only that series' package

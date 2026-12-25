@@ -15,6 +15,9 @@ override_dh_auto_test:
 # caramos_ota/series.py knows its suite. In git the file says noble.
 SUITE = $(shell python3 -IB usr/lib/python3/dist-packages/caramos_ota/series.py ppa_suite \
 	$(patsubst UNRELEASED,noble,$(shell dpkg-parsechangelog -S Distribution)))
+# series/<suite>/TRIAL makes a test build for that series a trial version (series/README.md): its number without the revision, such as
+# 2.0.0~test2; empty for every other build. It reads the test PPA, and a release always reads the PPA that git names.
+TRIAL = $(if $(wildcard series/$(SUITE)/TRIAL),$(shell dpkg-parsechangelog -S Version | sed -nE 's/^([0-9.]+~test[0-9]+)-.*/\1/p'))
 PPA_SOURCES := debian/caramos-ota/etc/apt/sources.list.d/caramos-ppa.sources \
 	debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources
 # series/<suite>/usr holds what only the package of that series carries, series/<suite>/append the lines that only it has
@@ -26,6 +29,8 @@ override_dh_install:
 	dh_install
 	install -D -m 0644 etc/apt/sources.list.d/caramos-ppa.sources debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources
 	suite='$(SUITE)'; test -n "$$suite" && sed -i "s/^Suites: .*/Suites: $$suite/" $(PPA_SOURCES)
+	trial='$(TRIAL)'; if [ -n "$$trial" ]; then sed -i 's|/caram-os/ubuntu$$|/caram-os-test/ubuntu|' $(PPA_SOURCES); \
+		grep -q '/caram-os-test/ubuntu$$' $(PPA_SOURCES) && echo "$$trial" > debian/caramos-ota/usr/share/caramos-ota/trial; fi
 	if [ -d 'series/$(SUITE)' ]; then cp -r 'series/$(SUITE)/usr' debian/caramos-ota/; fi
 	if [ -d 'series/$(SUITE)/append' ]; then cd 'series/$(SUITE)/append' && find . -type f -exec sh -c 'cat "$$1" >> "$(CURDIR)/debian/caramos-ota/$$1"' - {} \;; fi
 	./tools/series-translations.sh 'series/$(SUITE)' debian/caramos-ota

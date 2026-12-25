@@ -26,7 +26,7 @@ import os
 import stat
 from pathlib import Path
 
-from caramos_ota import series
+from caramos_ota import series, trial
 from caramos_ota.logging_utils import log_warn
 from caramos_ota.release import moved_by_mint
 
@@ -118,15 +118,15 @@ def identity_paths(root: Path = Path("/"), mode: str | None = None) -> list[Path
     return [root / RELEASE_PATH, *(root / name for name in names)]
 
 
-def identity_contents(version: str, edition: str, on: series.Series) -> dict[str, str]:
-    """The content of each identity file (by identity name) for this release, edition and series."""
+def identity_contents(version: str, edition: str, on: series.Series, on_trial: bool = False) -> dict[str, str]:
+    """The content of each identity file (by identity name) for this release, edition and series; on_trial: caramos_ota.trial."""
 
     return {
-        "os-release": os_release_content(version, edition, on),
-        "lsb-release": lsb_release_content(version, edition, on),
+        "os-release": os_release_content(version, edition, on, on_trial),
+        "lsb-release": lsb_release_content(version, edition, on, on_trial),
         "issue": issue_content(version),
         "issue.net": issue_net_content(version),
-        "info": linuxmint_info_content(version, edition, on),
+        "info": linuxmint_info_content(version, edition, on, on_trial),
     }
 
 
@@ -163,7 +163,7 @@ def write_identity(
     if edition is None:
         edition = edition_name(current_desktop(root))
     on = series.here(root)
-    contents = identity_contents(version, edition, on)
+    contents = identity_contents(version, edition, on, bool(trial.number(root)))
     root_real = os.path.realpath(root)
 
     # Every path is checked, and every content read, before the first write: a refusal leaves the root as it was.

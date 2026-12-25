@@ -28,6 +28,12 @@ def edition_name(desktop: str | None = None) -> str:
     return "Xfce" if (current_desktop() if desktop is None else desktop) == XFCE else "Cinnamon"
 
 
+def full_name(version: str, edition: str, trial: bool = False) -> str:
+    """What a person reads in the system's information: "CaramOS 2.0.0 Cinnamon", with a word more on a trial version."""
+
+    return f"CaramOS {version} {edition}" + (" (bản dùng thử)" if trial else "")
+
+
 class VersionMetadataError(ValueError):
     """Raised when version metadata input is unsafe or invalid."""
 
@@ -53,7 +59,7 @@ def caramos_release_content(version: str, on: Series | None = None) -> str:
     )
 
 
-def os_release_content(version: str, edition: str | None = None, on: Series | None = None) -> str:
+def os_release_content(version: str, edition: str | None = None, on: Series | None = None, trial: bool = False) -> str:
     """Return /etc/os-release content for CaramOS (Cinnamon or Xfce edition)."""
 
     version = validate_version(version)
@@ -64,7 +70,7 @@ def os_release_content(version: str, edition: str | None = None, on: Series | No
         f'VERSION="{version}"\n'
         'ID=caramos\n'
         'ID_LIKE="ubuntu debian linuxmint"\n'
-        f'PRETTY_NAME="CaramOS {version} {edition}"\n'
+        f'PRETTY_NAME="{full_name(version, edition, trial)}"\n'
         f'VERSION_ID="{version}"\n'
         'HOME_URL="https://github.com/VN-Linux-Family/CaramOS"\n'
         'SUPPORT_URL="https://github.com/VN-Linux-Family/CaramOS/issues"\n'
@@ -76,7 +82,7 @@ def os_release_content(version: str, edition: str | None = None, on: Series | No
     )
 
 
-def lsb_release_content(version: str, edition: str | None = None, on: Series | None = None) -> str:
+def lsb_release_content(version: str, edition: str | None = None, on: Series | None = None, trial: bool = False) -> str:
     """Return /etc/lsb-release content for CaramOS."""
 
     version = validate_version(version)
@@ -86,11 +92,11 @@ def lsb_release_content(version: str, edition: str | None = None, on: Series | N
         'DISTRIB_ID=CaramOS\n'
         f'DISTRIB_RELEASE={version}\n'
         f'DISTRIB_CODENAME={on.mint}\n'
-        f'DISTRIB_DESCRIPTION="CaramOS {version} {edition}"\n'
+        f'DISTRIB_DESCRIPTION="{full_name(version, edition, trial)}"\n'
     )
 
 
-def linuxmint_info_content(version: str, edition: str | None = None, on: Series | None = None) -> str:
+def linuxmint_info_content(version: str, edition: str | None = None, on: Series | None = None, trial: bool = False) -> str:
     """Return /etc/linuxmint/info content expected by Mint tools."""
 
     version = validate_version(version)
@@ -100,7 +106,7 @@ def linuxmint_info_content(version: str, edition: str | None = None, on: Series 
         f'RELEASE={version}\n'
         f'CODENAME={on.mint}\n'
         f'EDITION="{edition}"\n'
-        f'DESCRIPTION="CaramOS {version} {edition}"\n'
+        f'DESCRIPTION="{full_name(version, edition, trial)}"\n'
         'DESKTOP=Gnome\n'
         'TOOLKIT=GTK\n'
         'NEW_FEATURES_URL=https://caramos.org/\n'

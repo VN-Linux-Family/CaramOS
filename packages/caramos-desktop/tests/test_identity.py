@@ -74,13 +74,13 @@ import json, sys
 from pathlib import Path
 root = Path(sys.argv[1])
 sys.path.insert(0, str(root / "usr/lib/python3/dist-packages"))
-from caramos_ota import series
+from caramos_ota import series, trial
 from caramos_ota.release_metadata import PRODUCT_VERSION
 from caramos_ota_update import identity
 command = sys.argv[2]
 if command == "contents":
     version = sys.argv[3] if len(sys.argv) > 3 else PRODUCT_VERSION
-    contents = {edition: identity.identity_contents(version, edition, series.here(root))
+    contents = {edition: identity.identity_contents(version, edition, series.here(root), bool(trial.number(root)))
                 for edition in ("Cinnamon", "Xfce")}
     print(json.dumps({"version": version, "contents": contents}))
 elif command == "write":
@@ -433,7 +433,7 @@ class IdentityTests(IdentityCase):
             answer = run_ota(root.base, "write", "99.0", "Cinnamon")
             self.assertEqual(answer["mode"], "direct")
             self.assertFalse((root.base / "usr/lib/os-release").is_symlink())
-            self.assertIn('PRETTY_NAME="CaramOS 99.0 Cinnamon"', root.read("/etc/os-release"))
+            self.assertIn('PRETTY_NAME="CaramOS 99.0 Cinnamon', root.read("/etc/os-release"))
             self.assertFalse((root.base / "etc/caramos").exists())
 
     def test_removed_with_a_locked_original(self) -> None:

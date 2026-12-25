@@ -20,7 +20,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from caramos_ota import auto_update, cli, machine, stats
+from caramos_ota import auto_update, cli, machine, stats, trial
 from host_files import keep_host_files_out
 
 setUpModule = keep_host_files_out   # noqa: N816 - the engine never reads the host's /etc/caramos-release
@@ -89,6 +89,17 @@ class CountTests(Folder):
                           "series": "noble"}, data)
         self.assertLessEqual(timeout, 10)
         self.assertEqual({"last_sent": "2026-11-25"}, json.loads(self.last.read_text(encoding="utf-8")))
+
+    def test_a_trial_version_counts_under_its_own_number(self) -> None:
+        file = self.root / trial.FILE
+        file.parent.mkdir(parents=True)
+        for text, counted in (("2.0.0~test2\n", "2.0.0~test2"), ("", "2.0.0"), ("2.0.0", "2.0.0"), ("2.0.0~test2\nx", "2.0.0")):
+            with self.subTest(text):
+                file.write_text(text, encoding="utf-8")
+                self.last.unlink(missing_ok=True)
+                sender = Sender()
+                self.assertEqual(stats.SENT, self.daily(sender, self.NOW, version="2.0.0"))
+                self.assertEqual(counted, sender.calls[0][1]["version"])
 
     def test_two_clones_send_two_ids(self) -> None:
         """A lab installed from one disk image has one machine-id: the network card tells its computers apart, on every

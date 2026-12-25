@@ -849,6 +849,8 @@ class StartTests(unittest.TestCase):
     IN_A_THREAD = ("caramos_ota.rollout", "caramos_ota.machine", "caramos_ota.unfinished",
                    # The daily count asks whether a handover has begun (stats.version_to_count).
                    "caramos_ota.handover", "caramos_ota.ppa_source", "caramos_ota_update.seed",
+                   # The number of a trial version, for the count.
+                   "caramos_ota.trial",
                    # After the count, and only when the site asks: what stands in the way of the next CaramOS.
                    "caramos_ota.upgrade_look", "caramos_ota.upgrade_offer")
     AFTER_THE_START = ("caramos_ota.release_packages",)

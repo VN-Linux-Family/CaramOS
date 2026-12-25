@@ -67,6 +67,10 @@ class NotifierPackagingTests(unittest.TestCase):
                           "debian/caramos-ota/usr/share/caramos-ota/source/caramos-ppa.sources",
                           "\tsuite='$(SUITE)'; test -n \"$$suite\" && "
                           "sed -i \"s/^Suites: .*/Suites: $$suite/\" $(PPA_SOURCES)",
+                          "\ttrial='$(TRIAL)'; if [ -n \"$$trial\" ]; then "
+                          "sed -i 's|/caram-os/ubuntu$$|/caram-os-test/ubuntu|' $(PPA_SOURCES); \\",
+                          "\t\tgrep -q '/caram-os-test/ubuntu$$' $(PPA_SOURCES) && "
+                          "echo \"$$trial\" > debian/caramos-ota/usr/share/caramos-ota/trial; fi",
                           "\tif [ -d 'series/$(SUITE)' ]; then cp -r 'series/$(SUITE)/usr' debian/caramos-ota/; fi",
                           "\tif [ -d 'series/$(SUITE)/append' ]; then cd 'series/$(SUITE)/append' && find . -type f -exec "
                           "sh -c 'cat \"$$1\" >> \"$(CURDIR)/debian/caramos-ota/$$1\"' - {} \\;; fi",

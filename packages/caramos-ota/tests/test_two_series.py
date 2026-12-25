@@ -237,23 +237,41 @@ class PrepareTests(unittest.TestCase):
 
 
 class UpdateSourceTests(unittest.TestCase):
-    def suite(self, distribution: str) -> str:
+    def variable(self, name: str, distribution: str, version: str = "1.0", trial: str = "") -> str:
         with tempfile.TemporaryDirectory(prefix="caramos-rules-") as folder:
             tree = Path(folder)
             (tree / "debian").mkdir()
             (tree / "usr").symlink_to(ROOT / "usr")
             shutil.copy(ROOT / "debian/rules", tree / "debian/rules")
+            if trial:
+                (tree / f"series/{trial}").mkdir(parents=True)
+                (tree / f"series/{trial}/TRIAL").touch()
             (tree / "debian/changelog").write_text(
-                f"caramos-ota (1.0) {distribution}; urgency=medium\n\n  * Entry.\n\n"
+                f"caramos-ota ({version}) {distribution}; urgency=medium\n\n  * Entry.\n\n"
                 " -- Someone <someone@example.invalid>  Sun, 20 Dec 2026 10:00:00 +0700\n", encoding="utf-8")
-            return subprocess.run(["make", "-s", "--no-print-directory", "-f", "debian/rules", "--eval", "show:;@echo '$(SUITE)'", "show"],
+            return subprocess.run(["make", "-s", "--no-print-directory", "-f", "debian/rules", "--eval", f"show:;@echo '$({name})'", "show"],
                                   cwd=tree, capture_output=True, text=True, check=True).stdout.strip()
 
     def test_the_package_names_the_suite_of_its_series(self) -> None:
         for distribution, suite in (("noble", "noble"), ("resolute", "resolute"), ("UNRELEASED", "noble"),
                                     ("jammy", "")):   # an empty one stops the build
             with self.subTest(distribution):
-                self.assertEqual(suite, self.suite(distribution))
+                self.assertEqual(suite, self.variable("SUITE", distribution))
+
+    def test_only_a_test_build_of_a_series_on_trial_is_a_trial_version(self) -> None:
+        for version, distribution, trial, number in (
+                ("2.0.0~test2-0caramos1", "resolute", "resolute", "2.0.0~test2"),
+                ("2.0.0-0caramos1", "resolute", "resolute", ""),
+                ("2.0.0~test2-0caramos1", "resolute", "", ""),
+                ("1.7.1~test2-0caramos1", "noble", "resolute", "")):
+            with self.subTest(version=version, trial=trial):
+                self.assertEqual(number, self.variable("TRIAL", distribution, version, trial))
+
+    def test_the_address_that_a_trial_version_changes(self) -> None:
+        """debian/rules looks for this end of the line; the build stops when it is not there."""
+
+        source = (ROOT / "etc/apt/sources.list.d/caramos-ppa.sources").read_text(encoding="utf-8")
+        self.assertRegex(source, r"(?m)^URIs: https://\S+/caram-os/ubuntu$")
 
 
 class IconTests(unittest.TestCase):

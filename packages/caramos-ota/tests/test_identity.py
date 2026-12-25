@@ -22,7 +22,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from caramos_ota import release, series
+from caramos_ota import release, series, trial
 from caramos_ota.release_metadata import PRODUCT_VERSION
 from caramos_ota_update import identity, version_metadata
 from caramos_ota_update.identity import (
@@ -515,6 +515,27 @@ class SeriesOfTheRootTests(IdentityTestCase):
         self.assertIn('UBUNTU_CODENAME="resolute"', (self.root / "etc/caramos-release").read_text(encoding="utf-8"))
         for name in ("lsb-release", "info"):
             self.assertIn("CODENAME=adrien\n", (self.root / IDENTITY_DIR / name).read_text(encoding="utf-8"))
+
+
+class TrialVersionTests(IdentityTestCase):
+    """What a person reads says that it is a trial version, until the update that takes the package's file away."""
+
+    def test_the_names_with_and_without_the_file(self) -> None:
+        self.make_diverted_root(distrib=MINT_OS_RELEASE)
+        file = self.root / trial.FILE
+        plain = "CaramOS 2.0.0 Cinnamon"
+        for there, name in ((True, plain + " (bản dùng thử)"), (False, plain)):
+            with self.subTest(there):
+                if there:
+                    write(file, "2.0.0~test2\n")
+                else:
+                    file.unlink()
+                write_identity("2.0.0", root=self.root, edition="Cinnamon")
+                for identity, key in (("os-release", "PRETTY_NAME"), ("lsb-release", "DISTRIB_DESCRIPTION"), ("info", "DESCRIPTION")):
+                    content = (self.root / IDENTITY_DIR / identity).read_text(encoding="utf-8")
+                    self.assertIn(f'{key}="{name}"\n', content)
+                # Programs compare this one.
+                self.assertIn('VERSION_ID="2.0.0"\n', (self.root / IDENTITY_DIR / "os-release").read_text(encoding="utf-8"))
 
 
 class HelperIdentityTests(IdentityTestCase):

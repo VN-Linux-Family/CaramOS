@@ -494,8 +494,13 @@ def daily(version: str, edition: str, *, now: datetime | None = None, sender: Po
         wait = UP_BYHAND if moved_by_mint(root or Path("/")) else waiting(version, update_state, rollout_file)
     except Exception:   # noqa: BLE001 - the reason is a detail: the count goes without it
         wait = None
+    try:   # a trial version counts under its own number, 2.0.0~test2, and so apart from the release
+        from .trial import number
+        counted = number(root or Path("/")) or version
+    except Exception:   # noqa: BLE001 - a broken module does not take the computer out of the count
+        counted = version
     try:
-        report = functools.partial(body, computer, day, version, edition, where, wait)
+        report = functools.partial(body, computer, day, counted, edition, where, wait)
         status = (sender or post)(url(), report(about_the_upgrade(root or Path("/"), now, look)), TIMEOUT_SECONDS)
         if status == REFUSED:
             # The site refuses a whole report for one field that it does not know: this caramos-ota came before it, or

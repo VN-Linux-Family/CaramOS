@@ -492,7 +492,7 @@ msgstr "Đang xử lý…"
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3515
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:654
 msgid "Suspend"
-msgstr "Tạm ngưng"
+msgstr "Ngủ"
 
 #: usr/share/caramos-ota/applets/caramos-control-center@caramos/applet.js:3516
 #: usr/share/caramos-ota/xfce/control-center/caramos_xfce_cc/popup.py:655

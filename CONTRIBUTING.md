@@ -130,6 +130,7 @@ Tài liệu chi tiết:
 - [packages/caramos-ota/README.md](packages/caramos-ota/README.md): Trung tâm cập nhật và OTA
 - [tools/build/README.md](tools/build/README.md): các công cụ mà bản dựng ISO dùng
 - [docs/release-process.md](docs/release-process.md): các bước phát hành
+- [docs/cach-kiem-tra.md](docs/cach-kiem-tra.md): kiểm tra sao cho đủ mà không phí, lỗi nào thử tới đâu
 
 ---
 

@@ -163,6 +163,10 @@ GitHub Actions chạy trên Ubuntu 24.04 runners:
   `headSha` phải bằng commit sẽ gắn tag, `conclusion` phải là `success`. Đỏ thì đọc log trước: lỗi hạ tầng (Launchpad 503, mirror) thì `gh run rerun <id> --failed`; lỗi thật thì sửa bằng PR rồi đợi bản dựng mới của `main`.
   Tag chỉ gắn bằng `make tag-release VERSION=x` (bước 7 của [docs/release-process.md](docs/release-process.md)). Lệnh kiểm việc trên cùng mọi check khác của commit đó, hỏi gõ lại số, rồi mới gắn và push tag. Lệnh `gh` ở trên để bạn tự xem lý do khi nó từ chối.
 
+### Kiểm tra sao cho đủ mà không phí
+
+Đọc [docs/cach-kiem-tra.md](docs/cach-kiem-tra.md) trước khi sửa lỗi hay thử một bản. Tóm tắt: rà hết một lượt và ghi 20 đến 30 lỗi, sửa hết theo khu vực, dựng đúng một cặp ISO, rồi rà lại toàn bộ đúng **một** lần. Sửa lỗi nào thì chạy test của lỗi đó, không thử lại tất cả. Chỉ lỗi chặn người dùng (mất dữ liệu, không vào được máy, không cài hay cập nhật được, không gõ được tiếng Việt) mới giữ bản phát hành lại. Lỗi nhỏ quá một giờ chưa xong, hay phải thử tới vòng thứ ba, thì ghi lại rồi chuyển sang đợt sau.
+
 ### App Center (submodule)
 
 - `packages/caramos-app-center` là git submodule của repo riêng `VN-Linux-Family/CaramOS-app-center`, có version riêng và phát hành bằng GitHub Release, không qua PPA (`make -C packages/caramos-app-center release VERSION=x`, rồi push tag; workflow ký `latest.json` bằng chìa App Center).

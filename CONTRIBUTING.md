@@ -117,7 +117,7 @@ CaramOS/
 │   ├── caramos-ota/                 # Trung tâm cập nhật và các công cụ, migration cho máy 1.x
 │   ├── xfce4-caramos-plugin/        # Plugin Xfce
 │   ├── caramos-app-center/          # App Center (git submodule: VN-Linux-Family/CaramOS-app-center)
-│   └── ...                          # Các gói khác CaramOS dựng lại (fcitx5, xfdesktop4, xfce4-panel, fastfetch...)
+│   └── ...                          # Các gói khác CaramOS dựng lại (fcitx5, xfdesktop4, xfce4-panel, xfce4-settings, xfce4-taskmanager, fastfetch...)
 ├── tools/build/                     # Kiểm ảnh ISO, kho cục bộ, đóng số bản thử, image-files.tsv
 ├── docs/                            # Tài liệu phát hành; docs/caramos-1.7-packages/ là thiết kế của 1.7
 ├── assets/                          # Logo, banner, ảnh chụp màn hình

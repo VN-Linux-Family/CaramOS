@@ -117,7 +117,7 @@ CaramOS/
 │   ├── caramos-ota/                 # Update Center and tools; migrations for 1.x computers
 │   ├── xfce4-caramos-plugin/        # Xfce panel plugins
 │   ├── caramos-app-center/          # App Center (git submodule: VN-Linux-Family/CaramOS-app-center)
-│   └── ...                          # Other packages CaramOS rebuilds (fcitx5, xfdesktop4, xfce4-panel, fastfetch...)
+│   └── ...                          # Other packages CaramOS rebuilds (fcitx5, xfdesktop4, xfce4-panel, xfce4-settings, xfce4-taskmanager, fastfetch...)
 ├── tools/build/                     # Image checks, local repository, test-build stamping, image-files.tsv
 ├── docs/                            # Release docs; docs/caramos-1.7-packages/ is the design of 1.7
 ├── assets/                          # Logo, banner, screenshots

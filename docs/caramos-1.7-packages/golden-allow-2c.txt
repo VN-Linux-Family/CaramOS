@@ -281,6 +281,7 @@ files:/usr/lib/caramos/caramos_user_steps/*  # 17: the runner of the user steps
 files:/usr/lib/caramos/user-steps  # 17: the runner of the user steps
 files:/etc/X11/Xsession.d/69caramos-restore-input-method  # 17: Linux Mint's look back for a converted account
 files:/etc/X11/Xsession.d/55caramos-desktop-session  # 17: the desktop of a session without its name (xrdp)
+files:/usr/bin/caramos-screenshot-area  # 17: Super+Shift+S, also with the Flameshot from Flathub
 files:/usr/bin/caramos-restore-mint-look  # 17: Linux Mint's look back for a converted account
 files:/usr/share/caramos/adoption  # 17: what the packages know of CaramOS 1.x's files
 files:/usr/share/caramos/adoption/*  # 17: what the packages know of CaramOS 1.x's files

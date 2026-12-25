@@ -1321,7 +1321,11 @@ class ThisRepository(unittest.TestCase):
         number = self.number()
         tagged = bool(upload._git_in(TOP)("tag", "--list", f"v{number}", f"ota-{number}").split())
         target = max(number, FIRST, key=lambda text: tuple(map(int, text.split("."))))
-        found = {(finding.check, finding.folder) for finding in self.findings(TOP, target)}
+        # While the file TRIAL is there, the number is out as a trial version only: `tag` refuses it, as it should, and
+        # the release commit deletes the file (docs of the trial version). Every other lack still counts.
+        trial = any((TOP / "packages/caramos-ota/series" / series / "TRIAL").exists() for series in ("noble", "resolute"))
+        found = {(finding.check, finding.folder) for finding in self.findings(TOP, target)
+                 if not (trial and "/TRIAL is still there" in finding.text)}
         problem = verdict(number, tagged, found, set(OPEN))
         self.assertIsNone(problem, problem)
 

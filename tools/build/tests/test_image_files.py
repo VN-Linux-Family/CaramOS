@@ -340,6 +340,20 @@ db_set() { [ "$1" != time/zone ] || printf '%s' "$2" > "$FOLDER/zone"; }
 
     SHOWN = "# CaramOS: a password box stays one when its text is shown"
 
+    def test_a_name_is_filled_in_where_the_translation_has_a_space_too_many(self) -> None:
+        """Seen on the page of the encrypted disk, 25 December 2026: "ngoài $ {RELEASE} sẽ không được mã hóa"."""
+        script = hook("0200").split("/var/cache/debconf/templates.dat << 'PY'\n", 1)[1].split("\nPY\n", 1)[0]
+        templates = self.root / "templates.dat"
+        templates.write_text("Name: ubiquity/text/crypto_description\nExtended_description-vi.utf-8: Ngoài $ {RELEASE}, còn $5 {x}.\n\n"
+                             "Name: ubiquity/text/label_using_rst\nDescription: Linux Mint ${DEV}\n", encoding="utf-8")
+        for said in ("1 mẫu cảnh báo, 1 chỗ điền tên", "0 mẫu cảnh báo, 0 chỗ điền tên"):
+            run = subprocess.run(["python3", "-", str(templates)], input=script, capture_output=True, text=True, check=False)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            self.assertIn(said, run.stdout)
+            self.assertEqual(templates.read_text(encoding="utf-8"),
+                             "Name: ubiquity/text/crypto_description\nExtended_description-vi.utf-8: Ngoài ${RELEASE}, còn $5 {x}.\n\n"
+                             "Name: ubiquity/text/label_using_rst\nDescription: CaramOS ${DEV}\n")
+
     def test_a_shown_password_is_not_typed_in_vietnamese(self) -> None:
         """The eye beside a password box shows its text, and the input method took the box for an ordinary one: Lotus made
         "dduongw" into "đương" in both boxes, which the computer's start and its login screen, without Vietnamese typing,

@@ -1,5 +1,6 @@
 #!/bin/sh
-# `make test`: runs as root in a new Ubuntu 24.04 container, with this folder at /tests and the built packages at /debs.
+# `make test`: runs as root in a new container of the package's series, with this folder at /tests and the built packages
+# at /debs.
 # First Ubuntu's panel, where the fault has to show (else the test sees nothing), then ours, where every case passes.
 set -eu
 export DEBIAN_FRONTEND=noninteractive
@@ -16,7 +17,9 @@ in_panel() {
 
 echo "== Ubuntu's $(dpkg-query -W xfce4-panel)"
 in_panel
-if python3 -B /tests/tray_cases.py bottom; then
+# Xfce cured the tray icons itself in 4.20.4: only 4.18 has to show that fault.
+if dpkg --compare-versions "$(dpkg-query -W -f='${Version}' xfce4-panel)" lt 4.20.4 &&
+    python3 -B /tests/tray_cases.py bottom; then
   echo "The icons show with Ubuntu's panel too: is the patch still needed?" >&2
   exit 1
 fi

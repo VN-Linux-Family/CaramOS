@@ -32,6 +32,9 @@ execute_after_dh_auto_install:
 
 	find debian/tmp -name '*.la' -delete
 
+	# po/vi.po is only for the menu entries; the words of the windows are caramos-desktop's, in one catalogue
+	rm -r debian/tmp/usr/share/locale/vi
+
 override_dh_installchangelogs:
 	DEB_BUILD_OPTIONS=notrimdch dh_installchangelogs NEWS
 

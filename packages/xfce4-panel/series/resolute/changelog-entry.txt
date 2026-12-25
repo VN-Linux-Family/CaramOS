@@ -1,0 +1,5 @@
+  * There is a taskbar after every restart of it. The new panel took itself
+    for a second one and ended when it was quicker than the old one's end: no
+    taskbar until the next login. Control Center restarts it when somebody
+    changes the taskbar. The same patch as in CaramOS 1.7.0.1.
+    (debian/patches/caramos-restart-keeps-a-panel.patch)

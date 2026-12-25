@@ -4,6 +4,10 @@ Thanh tác vụ của bản Xfce (xfce4-panel 4.18.4 của Ubuntu 24.04), đóng
 kiểu cũ (XEmbed)** hiện ra: chương trình chạy bằng Wine như LINE, IBus, và các ứng dụng đời cũ; và để **thanh tác vụ
 không biến mất khi khởi động lại**.
 
+CaramOS 2.x (Mint 27) dùng xfce4-panel 4.20.7 của Ubuntu 26.04 với một bản vá, `series/resolute/patches/caramos-restart-keeps-a-panel.patch`:
+Xfce đã tự sửa biểu tượng khay từ 4.20.4, còn lỗi khởi động lại thì `panel/main.c` vẫn y nguyên. Trên máy thử Mint 27, bản của
+Ubuntu mất thanh tác vụ một lần trong 30 lần khởi động lại.
+
 ## Vì sao cần gói này
 
 Khay của Xfce tự vẽ các biểu tượng kiểu cũ có nền trong suốt. Bản 4.18 lấy vị trí của biểu tượng tính từ mép cửa sổ,
@@ -47,6 +51,9 @@ make source       # gói nguồn cho PPA
 make upload-test  # HEAD lên PPA thử (kiểm tra, dựng, ký, gửi: tools/release/README.md)
 make upload       # như trên, lên PPA chính, sau khi đã thử; hỏi gõ lại số phiên bản
 make ubuntu-diff  # so debian/ với của Ubuntu
+
+# Cho Ubuntu 26.04 (CaramOS 2.x): gói nguồn trước, rồi .deb trong build/resolute/debs/
+make source SERIES=resolute && make deb SERIES=resolute && make test SERIES=resolute
 ```
 
 `make test` mở thanh tác vụ thật trên một màn hình ảo (Xvfb), cho ba biểu tượng một màu vào khay rồi tìm màu đó trên màn
@@ -73,5 +80,7 @@ tượng kiểu cũ lại mất cho tới khi gói được dựng lại. Mỗi 
 có bản như thế chưa và mở issue. Khi đó: đổi `UBUNTU_VERSION` và các SHA-256 trong `Makefile`, chép `debian/` mới của
 Ubuntu (trừ `copyright`), thêm lại hai bản vá và mục changelog, rồi `make deb test`.
 
-Bỏ gói khi CaramOS chuyển sang nền có xfce4-panel từ 4.20.4, hoặc khi khay không còn chạy trong thanh tác vụ.
-`make test` cũng báo đỏ khi bản của Ubuntu không còn lỗi này.
+Bản cho Ubuntu 26.04 là `4.20.7-1caramosN`, không có dấu `+`, để bản vá bảo mật của Ubuntu (4.20.7-1ubuntu0.1) thắng nó; khi đó
+đổi `UBUNTU_VERSION` và các SHA-256 trong `series/resolute/recipe.mk` rồi dựng lại.
+
+Bỏ gói khi Xfce tự sửa lỗi khởi động lại. `make test` báo đỏ khi bản của Ubuntu không còn lỗi này.

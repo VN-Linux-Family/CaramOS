@@ -70,6 +70,7 @@
 /usr/lib/ubiquity/target-config/50caramos_root_label	GPL-3+	CaramOS
 /usr/lib/ubiquity/target-config/60caramos_language	GPL-3+	CaramOS
 /usr/lib/ubiquity/target-config/70caramos_old_kernels	GPL-3+	CaramOS
+/usr/lib/ubiquity/target-config/90caramos_leftovers	GPL-3+	CaramOS
 /usr/local/bin/caramos-*	GPL-3+	CaramOS
 /usr/local/bin/neofetch	GPL-3+	CaramOS (hook 0200)
 /usr/local/libexec/caramos-*	GPL-3+	CaramOS

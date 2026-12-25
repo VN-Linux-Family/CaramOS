@@ -6,7 +6,8 @@ enable(root) looks at the files apt reads, /etc/apt/sources.list and sources.lis
 2. Else one entry that is switched off comes on → ENABLED. In a deb822 file, `Enabled: no` (any of apt's words for no)
    becomes `Enabled: yes` in a stanza of type deb whose only address is the PPA's. In a one-line file, `#deb <the
    PPA> ...` becomes `deb <the PPA> ...`. The address is compared as a whole, up to the next `/`, space or end: the
-   test PPA's (caram-os-test) begins with it and stays as it is (handover.source_state() has the same rule). Only an
+   test PPA's (caram-os-test) begins with it and stays as it is, except on a trial version, whose source the test PPA
+   is (handover.source_state() has the same rule). Only an
    entry that can work comes on: with the suite and the components of the package's own source, a key (Signed-By)
    that is there, and amd64 among its architectures when it names some. Every other byte of the file stays; deb-src,
    other archives and a stanza that names another archive besides the PPA are left alone. The file keeps its mode and
@@ -39,6 +40,7 @@ import tempfile
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
 
+from . import trial
 from .constants import PPA_PATTERN
 
 HELPER = "/usr/share/caramos-ota/source/caramos-enable-source-helper"
@@ -66,6 +68,9 @@ APT_SECONDS = 30
 NO = frozenset({"no", "false", "without", "off", "disable", "0"})
 # The PPA's address as a whole, after the scheme: the test PPA's begins with it.
 ADDRESS = re.compile(re.escape(PPA_PATTERN) + r"(?=/|$)")
+# On a trial version (caramos_ota.trial) the test PPA is the computer's source, and the PPA too, as in
+# handover.source_state(): the button turns on what the Update Center counts.
+TRIAL_ADDRESS = re.compile(re.escape(PPA_PATTERN) + r"(?:-test)?(?=/|$)")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
 URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s\]]+")
 # The names apt reads in sources.list.d: it skips any other, such as "caramos-ppa (copy).sources". apt 2.8 takes a colon
@@ -87,11 +92,17 @@ class SourceError(Exception):
     """The source cannot be turned on without touching what is not ours; nothing was written."""
 
 
-def ours(uri: str) -> bool:
-    """The address is the CaramOS PPA's, as a whole."""
+def ours(uri: str, address: re.Pattern[str] = ADDRESS) -> bool:
+    """The address is the CaramOS PPA's, as a whole (address: TRIAL_ADDRESS on a trial version)."""
 
     match = SCHEME.match(uri)
-    return match is not None and ADDRESS.match(uri, match.end()) is not None
+    return match is not None and address.match(uri, match.end()) is not None
+
+
+def address_of(root: Path) -> re.Pattern[str]:
+    """The addresses that count as the CaramOS source on the computer under root."""
+
+    return TRIAL_ADDRESS if trial.number(root) else ADDRESS
 
 
 def _lines(text: str) -> list[str]:
@@ -100,9 +111,9 @@ def _lines(text: str) -> list[str]:
     return re.findall(r"[^\n]*\n|[^\n]+", text)
 
 
-def _list_line_on(line: str) -> bool:
+def _list_line_on(line: str, address: re.Pattern[str]) -> bool:
     match = LINE.match(line)
-    return match is not None and ours(match.group("uri"))
+    return match is not None and ours(match.group("uri"), address)
 
 
 def _stanzas(lines: list[str]) -> list[list[int]]:
@@ -161,10 +172,11 @@ def _enabled(fields: Fields) -> bool:
     return fields.get("enabled", ("yes", []))[0].lower() not in NO
 
 
-def _stanza_on(fields: Fields) -> bool:
+def _stanza_on(fields: Fields, address: re.Pattern[str]) -> bool:
     """apt reads the PPA from this stanza, whatever other address it names."""
 
-    return "deb" in _words(fields, "types") and any(map(ours, _words(fields, "uris"))) and _enabled(fields)
+    return "deb" in _words(fields, "types") and any(ours(uri, address) for uri in _words(fields, "uris")) and \
+        _enabled(fields)
 
 
 class _Shipped:
@@ -172,6 +184,7 @@ class _Shipped:
 
     def __init__(self, root: Path) -> None:
         self.root = root
+        self.address = address_of(root)
         try:
             self.data = (root / SHIPPED).read_bytes()
         except OSError as error:
@@ -202,7 +215,7 @@ def _line_works(line: str, shipped: _Shipped) -> bool:
     """A one-line source (not commented out) of the PPA that can work."""
 
     match = LINE.match(line)
-    if match is None or not ours(match.group("uri")):
+    if match is None or not ours(match.group("uri"), shipped.address):
         return False
     signed_by, architectures, removed = "", [], []
     for option in (match.group("options") or "").split():
@@ -226,7 +239,8 @@ def _switched_on(path: Path, text: str, shipped: _Shipped) -> Iterator[str]:
         for stanza in _stanzas(lines):
             fields = _fields(lines, stanza)
             uris = _words(fields, "uris")
-            if "deb" not in _words(fields, "types") or not uris or not all(map(ours, uris)) or _enabled(fields) or \
+            if "deb" not in _words(fields, "types") or not uris or \
+                    not all(ours(uri, shipped.address) for uri in uris) or _enabled(fields) or \
                     not shipped.works(_words(fields, "suites"), _words(fields, "components"),
                                       fields.get("signed-by", ("", []))[0], _architectures(fields, "architectures"),
                                       _architectures(fields, "architectures-remove")):
@@ -262,11 +276,11 @@ def _files(root: Path) -> list[Path]:
     return files
 
 
-def _on(path: Path, text: str) -> bool:
+def _on(path: Path, text: str, address: re.Pattern[str] = ADDRESS) -> bool:
     if path.name.endswith(".sources"):
         lines = _lines(text)
-        return any(_stanza_on(_fields(lines, stanza)) for stanza in _stanzas(lines))
-    return any(_list_line_on(line) for line in _lines(text))
+        return any(_stanza_on(_fields(lines, stanza), address) for stanza in _stanzas(lines))
+    return any(_list_line_on(line, address) for line in _lines(text))
 
 
 def _write(path: Path, data: bytes, like: os.stat_result | None = None) -> None:
@@ -295,7 +309,7 @@ def _write(path: Path, data: bytes, like: os.stat_result | None = None) -> None:
         raise
 
 
-def _names_another(text: str) -> bool:
+def _names_another(text: str, address: re.Pattern[str] = ADDRESS) -> bool:
     """The text names an archive that is not the PPA: in a URIs field, in a one-line source, commented out or not, or
     with any address outside the comments."""
 
@@ -315,12 +329,12 @@ def _names_another(text: str) -> bool:
             reading, words = False, [one_line.group(1)] if one_line is not None else []
         if not commented:
             words += URL.findall(line)
-        if any(":" in word and not ours(word) for word in words):
+        if any(":" in word and not ours(word, address) for word in words):
             return True
     return False
 
 
-def _check_replaceable(target: Path) -> None:
+def _check_replaceable(target: Path, address: re.Pattern[str] = ADDRESS) -> None:
     """SourceError unless TARGET may be written over: nothing there, or a file or a link to one that names no archive
     but the PPA; a link to anything else. The other address is not in the message (see the module)."""
 
@@ -328,7 +342,7 @@ def _check_replaceable(target: Path) -> None:
         return
     if target.is_symlink():
         # Only read through: a link to a file that names another archive would take that archive away from apt.
-        if target.is_file() and (text := _read(target)) is not None and _names_another(text):
+        if target.is_file() and (text := _read(target)) is not None and _names_another(text, address):
             raise SourceError(f"{target} is a link to a file that also names another archive; left as it is")
         return
     if not target.is_file():
@@ -336,7 +350,7 @@ def _check_replaceable(target: Path) -> None:
     text = _read(target)
     if text is None:
         raise SourceError(f"{target} cannot be read; left as it is")
-    if _names_another(text):
+    if _names_another(text, address):
         raise SourceError(f"{target} also names another archive; left as it is")
 
 
@@ -387,7 +401,8 @@ def enable(root: Path = Path("/")) -> str:
     could not; a file is then either as it was or whole."""
 
     texts = _texts(root)
-    if any(_on(path, text) for path, text in texts.items()):
+    address = address_of(root)
+    if any(_on(path, text, address) for path, text in texts.items()):
         return NOTHING
     shipped, target = _Shipped(root), root / TARGET
 
@@ -396,10 +411,10 @@ def enable(root: Path = Path("/")) -> str:
     for path in sorted(texts, key=lambda path: (path != target, path.suffix != ".sources")):
         if not path.is_symlink():
             changes += [(path, new.encode("utf-8", "surrogateescape"), ENABLED)
-                        for new in _switched_on(path, texts[path], shipped) if _on(path, new)]
+                        for new in _switched_on(path, texts[path], shipped) if _on(path, new, address)]
     refusal = SourceError("apt would not be able to read its sources any more; nothing was changed")
     try:
-        _check_replaceable(target)
+        _check_replaceable(target, address)
         changes.append((target, shipped.data, WRITTEN))
     except SourceError as error:
         refusal = error

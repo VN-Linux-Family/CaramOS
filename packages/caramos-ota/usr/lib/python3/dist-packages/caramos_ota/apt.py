@@ -303,6 +303,33 @@ def drop_damaged_lists(lists: Path | None = None) -> list[str]:
     return dropped
 
 
+# The PPA answered and has nothing for this series: "E: The repository '<PPA> resolute Release' does not have a Release
+# file.", or a fetch of its index that the server answered with 404. That is a trial version before the first upload of
+# its series, or the hours between the last test build and the release (caramos_ota/trial.py).
+NO_RELEASE_RE = re.compile(r"^[EW]: The repository '\S+ \S+ Release' does not have a Release file")
+NOT_FOUND_RE = re.compile(r"^[EW]: Failed to fetch \S+\s+404\b")
+
+
+def nothing_for_this_series(output: str) -> bool:
+    """Every line of apt-get update that names the CaramOS PPA says that it has nothing for this series, and some
+    such line is there: the server was reached. The CaramOS PPA only: when other archives say the same, the network in
+    between answers for all of them (a proxy, a portal), and it stays a failure."""
+
+    ours = others = 0
+    for line in output.splitlines():
+        line = line.strip()
+        if not (REPOSITORY_RE.match(line) or FAILED_FETCH_RE.match(line)):
+            continue
+        answered = NO_RELEASE_RE.match(line) or NOT_FOUND_RE.match(line)
+        if PPA_PATTERN in line:
+            if not answered:
+                return False
+            ours += 1
+        elif answered:
+            others += 1
+    return ours > 0 and others == 0
+
+
 def apt_update() -> None:
     print_ok("Updating package index...")
     disable_cdrom_sources()
@@ -318,6 +345,14 @@ def apt_update() -> None:
         say_drive_full()
         print(f"Log: {current_log_file()}")
         raise SystemExit(EXIT_APT)
+    if ppa_failed and nothing_for_this_series(result.stderr or ""):
+        # Not a computer without a connection: the update server answered. The check goes on, and finds nothing new.
+        print("Warning: The CaramOS update server has no updates for this version yet.")
+        log_warn("The CaramOS PPA has nothing for this series yet; the check goes on without it")
+        for uri in failed:
+            if PPA_PATTERN not in uri:
+                log_warn(f"Skipped a software source that could not be updated: {uri}")
+        return
     if ppa_failed:
         # apt-get update ends with 0 when a source cannot be reached at all (no network, a name that does not
         # resolve, a firewall), with only a warning; it then keeps the old CaramOS list. Up to 1.5.0 the check

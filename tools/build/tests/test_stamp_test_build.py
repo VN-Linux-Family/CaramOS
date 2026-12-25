@@ -230,6 +230,16 @@ class StampTests(TreeTestCase):
                                                                   "caramos-desktop": "1.7.0~test2-0caramos1"},
                                  stamp.stamp_tree(self.tree, 2, auto=True))
 
+    def test_the_launchpad_job_gives_both_steps_the_trial(self) -> None:
+        """pr-checks.yml stamps caramos-ota and caramos-desktop from archives of their own; the step of caramos-desktop
+        built 2.0.0 unstamped while caramos-ota's was a trial build, as its archive had no caramos-ota/series (ci-517)."""
+        workflow = (REPO / ".github/workflows/pr-checks.yml").read_text(encoding="utf-8")
+        archives = [line.strip() for line in workflow.splitlines() if "git archive HEAD" in line]
+        self.assertEqual(2, len(archives), archives)
+        for line in archives:
+            with self.subTest(line):
+                self.assertTrue("packages/caramos-ota " in line or "packages/caramos-ota/series" in line, line)
+
     def test_auto_needs_the_caramos_ota_changelog(self) -> None:
         self.ota.unlink()
         with self.assertRaises(ValueError):

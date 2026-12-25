@@ -89,7 +89,7 @@ class Row(NamedTuple):
 
 class Pin(NamedTuple):
     packages: tuple[str, ...]  # the Package field's names or globs
-    release: dict[str, str]  # the "Pin: release" fields (o, l, a, n, c, ...); a value may be a glob
+    release: dict[str, str]  # the "Pin: release" fields (o, l, a, n, c, ...); a value may be a glob or /a regex/
     priority: int
 
 
@@ -233,9 +233,17 @@ def priority(pins: Iterable[Pin], fields: dict[str, str], package: str) -> int:
     for pin in pins:
         if not any(fnmatch.fnmatchcase(package, name) for name in pin.packages):
             continue
-        if all(key in fields and fnmatch.fnmatchcase(fields[key], value) for key, value in pin.release.items()):
+        if all(key in fields and _value_matches(fields[key], value) for key, value in pin.release.items()):
             return pin.priority
     return DEFAULT_PRIORITY
+
+
+def _value_matches(text: str, value: str) -> bool:
+    """A value of "Pin: release" as apt reads it: a regular expression between slashes, else a glob."""
+
+    if len(value) > 1 and value.startswith("/") and value.endswith("/"):
+        return re.search(value[1:-1], text) is not None
+    return fnmatch.fnmatchcase(text, value)
 
 
 def _newer(left: str, right: str) -> bool:

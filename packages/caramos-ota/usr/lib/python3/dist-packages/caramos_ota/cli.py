@@ -75,10 +75,20 @@ PARENT_ENV = "CARAMOS_OTA_PARENT"
 KNOWS_PENDING = "--knows-pending"
 
 
+def tool_version() -> str:
+    """TOOL_VERSION, or on a trial version its own number beside it: the source's number is the release's, which a
+    test build (2.0.0~test1) does not change."""
+
+    from . import trial
+
+    number = trial.number()
+    return f"{TOOL_VERSION} (trial version {number})" if number else TOOL_VERSION
+
+
 def banner() -> None:
     """Print the CLI banner."""
 
-    title = f"CaramOS OTA Updater v{TOOL_VERSION}"
+    title = f"CaramOS OTA Updater v{tool_version()}"
     border = "═" * (len(title) + 8)
     print(f"╔{border}╗")
     print(f"║    {title}    ║")
@@ -853,7 +863,7 @@ def do_status(release_info: ReleaseInfo, state: dict[str, Any]) -> None:
     print("CaramOS OTA Status")
     print("──────────────────")
     print(f"CaramOS version:      {release_info.version}")
-    print(f"OTA tool version:     {TOOL_VERSION}")
+    print(f"OTA tool version:     {tool_version()}")
     if moved_by_mint():
         print(moved_sentence())
     if waits_for_the_upgrade():
@@ -1225,7 +1235,7 @@ def main(argv: list[str] | None = None) -> int:
     if action in ("auto_upgrade", "boot_update"):
         # The update it starts (caramos-ota --upgrade --yes --unattended) takes the lock itself.
         init_log()
-        log_info(f"Starting {TOOL_NAME} {TOOL_VERSION} action={action}")
+        log_info(f"Starting {TOOL_NAME} {tool_version()} action={action}")
         if moved_by_mint():
             log_info("Linux Mint's own tool moved this computer to Mint 27, or began to: CaramOS does not update here")
             # Left from before: with it the unit of the start would run at every start, for nothing.
@@ -1242,12 +1252,13 @@ def main(argv: list[str] | None = None) -> int:
             return exc.exit_code
     if action == "system_update":
         init_log()
-        log_info(f"Starting {TOOL_NAME} {TOOL_VERSION} action={action}")
+        log_info(f"Starting {TOOL_NAME} {tool_version()} action={action}")
         return system_update.run()
     if not args.dry_run:
         init_log()
         acquire_lock()
-    log_info(f"Starting {TOOL_NAME} {TOOL_VERSION} action={action}" + (" (automatic update)" if args.unattended else ""))
+    log_info(f"Starting {TOOL_NAME} {tool_version()} action={action}"
+             + (" (automatic update)" if args.unattended else ""))
     state = default_state() if args.dry_run else load_state()
     release_info = detect_caramos()
 

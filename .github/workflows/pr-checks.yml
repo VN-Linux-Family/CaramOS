@@ -126,9 +126,10 @@ jobs:
         if: ${{ !cancelled() }}   # also when caramos-ota's build failed, so one run shows both
         run: |
           d=$(mktemp -d)
-          # The archive takes caramos-ota's changelog too, which decides whether to stamp (--auto); the build sees
+          # The archive takes caramos-ota's changelog and series/ too, which decide whether to stamp (--auto): a series
+          # with a trial version (series/<name>/TRIAL) is always stamped, as caramos-ota's step above is. The build sees
           # packages/caramos-desktop only, as on Launchpad.
-          git archive HEAD packages/caramos-desktop packages/caramos-ota/debian/changelog | tar -x -C "$d"
+          git archive HEAD packages/caramos-desktop packages/caramos-ota/debian/changelog packages/caramos-ota/series | tar -x -C "$d"
           # One command per line: bash -e does not stop on a failure inside an && list.
           stamp=$(python3 -I tools/build/stamp_test_build.py --tree "$d" --auto)
           echo "${stamp}"

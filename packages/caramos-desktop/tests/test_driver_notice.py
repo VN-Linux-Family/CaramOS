@@ -21,9 +21,13 @@ HARNESS = """
 const _ = text => text;
 const CHECKED = '/home/a/.config/caramos-driver-check/state.json';  // Driver Check has looked at this computer once
 const files = new Set(['/usr/bin/cinnamon-driver-manager', '/usr/bin/caramos-driver-check', CHECKED]);
+// The programs that start at login: Driver Check's, and a person's own copy of it in ~/.config/autostart.
+const AUTOSTART = '/etc/xdg/autostart/caramos-driver-check.desktop', OWN = '/home/a/.config/autostart/caramos-driver-check.desktop';
+const texts = { [AUTOSTART]: '[Desktop Entry]\\nType=Application\\nExec=caramos-driver-check --autostart\\n' };
 let computer, shown, buttons, started;
 const GLib = {
-    FileTest: { EXISTS: 0 }, file_test: path => files.has(path), unlink: path => files.delete(path) ? 0 : -1,
+    FileTest: { EXISTS: 0 }, file_test: path => files.has(path) || path in texts, unlink: path => files.delete(path) ? 0 : -1,
+    file_get_contents: path => { if (!(path in texts)) throw new Error('no such file'); return [true, new TextEncoder().encode(texts[path])]; },
     getenv: name => name == 'XDG_SEAT' ? 'seat0' : null, get_user_state_dir: () => '/home/a/.local/state',
     get_user_config_dir: () => '/home/a/.config',
     build_filenamev: parts => parts.join('/'), path_get_dirname: path => path.replace(/[/][^/]*$/, ''),
@@ -63,6 +67,7 @@ console.log(JSON.stringify(logins.map(row => {
     computer = row; shown = []; buttons = []; started = [];
     if (row.without) files.delete(row.without);
     if (row.first) files.delete(CHECKED); else files.add(CHECKED);
+    if (row.own) texts[OWN] = row.own; else delete texts[OWN];
     login.call(globalThis, !row.accelerated, !!row.chosen, !!row.live);
     return { shown, buttons, started };
 })));
@@ -117,6 +122,16 @@ class DriverNoticeTests(unittest.TestCase):
     def test_nothing_at_the_first_login_where_driver_check_comes_by_itself(self) -> None:
         told = [len(login["shown"]) for login in self.logins({"first": True}, REAL, ACCELERATED, REAL)]
         self.assertEqual(told, [0, 0, 0, 1])
+
+    def test_the_first_login_with_driver_check_switched_off_at_login(self) -> None:
+        """rev-batch-20: Cinnamon left the first login to Driver Check, which did not come, so nobody told the person."""
+        off = "[Desktop Entry]\nType=Application\nExec=caramos-driver-check --autostart\n"
+        for own in (off + "X-GNOME-Autostart-enabled=false\n", off + "Hidden=true\n"):
+            with self.subTest(own=own):
+                told = [len(login["shown"]) for login in self.logins({"first": True, "own": own}, REAL)]
+                self.assertEqual(told, [1, 0])
+        told = [len(login["shown"]) for login in self.logins({"first": True, "own": off + "X-GNOME-Autostart-enabled=true\n"})]
+        self.assertEqual(told, [0], "a copy that starts it is no reason")
 
     def test_who_asks_for_software_rendering_or_tries_the_live_system_is_told_nothing(self) -> None:
         for row in ({"chosen": True}, {"live": True, "accelerated": True}):

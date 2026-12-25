@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import cuts
 from engines import CACHE, EngineComputer
@@ -84,6 +87,32 @@ class AgainTests(unittest.TestCase):
         self.assertNotIn("once more", computer.read("/var/log/caramos-convert.log"))
         self.assertNotIn(["dpkg", "--triggers-only"], [json.loads(line)["command"][:2] for line in
                                                          (computer.base / "calls").read_text(encoding="utf-8").splitlines()])
+
+    def test_a_script_that_never_ends(self) -> None:
+        """rev-batch-1x: it held the start of the computer for ever. It is ended, with what it started, and the others still
+        run; both programs, through `inside` too (caramos-upgrade's again.py is this one)."""
+        root, work = self.tmp / "root", self.tmp / "work"
+        (root / "var/lib/dpkg/info").mkdir(parents=True)
+        work.mkdir()
+        for name, text in (("stuck", "sleep 300 &\nsleep 300\n"), ("next", f'echo "$1 $2" > "{self.tmp}/next"\n')):
+            script = root / f"var/lib/dpkg/info/{name}.postinst"
+            script.write_text(f"#!/bin/sh\n{text}", encoding="utf-8")
+            script.chmod(0o755)
+        (work / again.LIST).write_text("stuck\nnext\n", encoding="utf-8")
+        installed = {name: ("install", "installed") for name in ("stuck", "next")}
+        view = SimpleNamespace(root=root, work=work, states=lambda: installed, sync=lambda: None,
+                               _query=lambda _format: {name: ("all", "1.0") for name in installed})
+        bar: list[int] = []
+        with mock.patch.object(again, "LIMIT", ("timeout", "-k", "1", "1")), \
+                mock.patch.object(again.locks, "dpkg") as dpkg, self.assertLogs("caramos_convert", "WARNING"):
+            began = time.monotonic()
+            again.run(view, bar=bar.append)
+        self.assertLess(time.monotonic() - began, 30)
+        self.assertEqual((self.tmp / "next").read_text(encoding="utf-8"), "configure 1.0\n")
+        self.assertEqual(bar, [50, 100])
+        dpkg.assert_called_once()
+        self.assertFalse((work / again.LIST).exists())
+        self.assertEqual(again._script(root, "next", "all", inside=True), "/var/lib/dpkg/info/next.postinst")
 
 
 if __name__ == "__main__":

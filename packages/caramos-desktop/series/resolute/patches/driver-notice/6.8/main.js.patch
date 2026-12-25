@@ -11,7 +11,7 @@
          }
  
          if (xlet_startup_error)
-@@ -727,6 +729,69 @@
+@@ -727,6 +729,84 @@
      notification.source.notify(notification);
  }
  
@@ -21,11 +21,13 @@
 +const CARAMOS_TOLD = GLib.build_filenamev([GLib.get_user_state_dir(), 'caramos', 'graphics-card-not-in-use']);
 +const CARAMOS_CHECKED = GLib.build_filenamev([GLib.get_user_config_dir(), 'caramos-driver-check', 'state.json']);
 +const CARAMOS_DRIVER_CHECK = '/usr/bin/caramos-driver-check';
++const CARAMOS_AUTOSTART = 'caramos-driver-check.desktop';
 +
 +function caramosTellSoftwareRendering() {
 +    if (GLib.file_test(CARAMOS_TOLD, GLib.FileTest.EXISTS)) return;
 +    // The first login: Driver Check comes by itself and shows the graphics card among the rest.
-+    if (GLib.file_test(CARAMOS_DRIVER_CHECK, GLib.FileTest.EXISTS) && !GLib.file_test(CARAMOS_CHECKED, GLib.FileTest.EXISTS)) {
++    if (GLib.file_test(CARAMOS_DRIVER_CHECK, GLib.FileTest.EXISTS) && !GLib.file_test(CARAMOS_CHECKED, GLib.FileTest.EXISTS) &&
++        caramosDriverCheckStarts()) {
 +        caramosRememberTold();
 +        return;
 +    }
@@ -66,6 +68,19 @@
 +    notification.connect('action-invoked', () => Util.spawnCommandLineAsync('caramos-driver-check', null, null));
 +    notification.source.notify(notification);
 +    caramosRememberTold();
++}
++
++// Driver Check starts by itself at a login, unless somebody switched that off in the programs that start at login.
++function caramosDriverCheckStarts() {
++    let own = GLib.build_filenamev([GLib.get_user_config_dir(), 'autostart', CARAMOS_AUTOSTART]);
++    let path = GLib.file_test(own, GLib.FileTest.EXISTS) ? own : '/etc/xdg/autostart/' + CARAMOS_AUTOSTART;
++    try {
++        let [ok, bytes] = GLib.file_get_contents(path);
++        let text = ok ? new TextDecoder().decode(bytes) : '';
++        return text != '' && !/^[ \t]*(Hidden[ \t]*=[ \t]*true|X-GNOME-Autostart-enabled[ \t]*=[ \t]*false)[ \t]*$/mi.test(text);
++    } catch (e) {
++        return false;
++    }
 +}
 +
 +function caramosRememberTold() {

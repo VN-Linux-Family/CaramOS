@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 from . import series
@@ -19,6 +20,10 @@ OWN_SOURCE = Path(__file__).parents[4] / "share/caramos-ota/source/caramos-ppa.s
 # this computer is then CaramOS's own upgrade, not Mint's tool, and every update waits for it.
 UPGRADING = Path("/var/lib/caramos/upgrading")
 UPGRADE_PROGRAM = Path("/usr/bin/caramos-upgrade")
+# The number of a trial version, written by debian/rules (trial.py). It is read here and not there: the engine names it
+# at its start, before it can update itself, and may need no newer module for that (test_self_update_gate.py).
+TRIAL_FILE = Path("usr/share/caramos-ota/trial")
+TRIAL_NUMBER = re.compile(r"[0-9]{1,3}(?:\.[0-9]{1,3}){1,3}~test[0-9]{1,4}")
 
 
 def parse_key_value_file(path: Path) -> dict[str, str]:
@@ -46,6 +51,16 @@ def made_for() -> series.Series:
         suites = []
     built = [row for row in series.ALL if any(row.ppa_suite in names for names in suites)]
     return max(series.of_release(TOOL_VERSION) or series.ALL[0], *built, series.ALL[0], key=series.ALL.index)
+
+
+def trial_number(root: Path = Path("/")) -> str:
+    """The number of the trial version under `root`, such as 2.0.0~test2; "" when it is none. Never raises."""
+
+    try:
+        text = (Path(root) / TRIAL_FILE).read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return ""
+    return text if TRIAL_NUMBER.fullmatch(text) else ""
 
 
 def upgrading(root: Path = Path("/")) -> bool:

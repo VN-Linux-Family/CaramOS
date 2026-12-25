@@ -98,8 +98,9 @@ class LogTests(unittest.TestCase):
 
     def said(self, number: str) -> str:
         out = io.StringIO()
-        with mock.patch.object(trial, "number", return_value=number), mock.patch.object(repo, "keyring_present",
-                                                                                         return_value=True), \
+        with mock.patch.object(cli, "trial_number", return_value=number), \
+                mock.patch.object(repo, "trial_number", return_value=number), \
+                mock.patch.object(repo, "keyring_present", return_value=True), \
                 mock.patch.object(repo, "ppa_listed", return_value=True), mock.patch.object(repo, "log_info"), \
                 redirect_stdout(out):
             cli.banner()

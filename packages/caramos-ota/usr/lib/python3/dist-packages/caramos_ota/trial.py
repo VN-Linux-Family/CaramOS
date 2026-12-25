@@ -10,19 +10,7 @@ import os
 import re
 from pathlib import Path
 
-FILE = Path("usr/share/caramos-ota/trial")
-NUMBER = re.compile(r"[0-9]{1,3}(?:\.[0-9]{1,3}){1,3}~test[0-9]{1,4}")
-
-
-def number(root: Path = Path("/")) -> str:
-    """The number of the trial version under `root`, such as 2.0.0~test2; "" when it is none. Never raises."""
-
-    try:
-        text = (Path(root) / FILE).read_text(encoding="utf-8").strip()
-    except (OSError, UnicodeDecodeError):
-        return ""
-    return text if NUMBER.fullmatch(text) else ""
-
+from .release import TRIAL_FILE as FILE, trial_number as number
 
 # The package's own source, a configuration file: dpkg keeps it as it is when somebody changed it, so the update that
 # ends the trial would leave such a computer on the test PPA for good (series/README.md, "From the trial version to

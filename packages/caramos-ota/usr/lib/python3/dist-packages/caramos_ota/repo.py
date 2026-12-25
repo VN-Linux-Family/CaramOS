@@ -5,9 +5,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from . import series, trial
+from . import series
 from .constants import EXIT_REPO, KEYRING_FILE, PPA_PATTERN
 from .logging_utils import log_error, log_info, print_ok
+from .release import trial_number
 
 SOURCES_LIST = Path("/etc/apt/sources.list")
 SOURCES_DIR = Path("/etc/apt/sources.list.d")
@@ -53,5 +54,5 @@ def verify_repo() -> None:
         raise SystemExit(EXIT_REPO)
 
     # A trial version reads the test PPA (trial.py); its log names that one.
-    print_ok(f"Repository: ppa:vietnamlinuxfamily/{'caram-os-test' if trial.number() else 'caram-os'}")
+    print_ok(f"Repository: ppa:vietnamlinuxfamily/{'caram-os-test' if trial_number() else 'caram-os'}")
     log_info("Repository verified")

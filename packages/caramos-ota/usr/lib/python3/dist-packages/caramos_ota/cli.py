@@ -49,7 +49,7 @@ from .logging_utils import current_log_file, init_log, log_error, log_info, log_
 from .manifest import resolve_update_plan, validate_package_name
 from .models import Manifest, ReleaseInfo, UpdatePackage
 from .privilege import acquire_lock, current_lock_fd, require_root
-from .release import detect_caramos, moved_by_mint, upgrade_unfinished, waits_for_the_upgrade
+from .release import detect_caramos, moved_by_mint, trial_number, upgrade_unfinished, waits_for_the_upgrade
 from .release_metadata import PRODUCT_VERSION
 from . import repo
 from .repo import verify_repo
@@ -79,9 +79,7 @@ def tool_version() -> str:
     """TOOL_VERSION, or on a trial version its own number beside it: the source's number is the release's, which a
     test build (2.0.0~test1) does not change."""
 
-    from . import trial
-
-    number = trial.number()
+    number = trial_number()
     return f"{TOOL_VERSION} (trial version {number})" if number else TOOL_VERSION
 
 

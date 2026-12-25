@@ -32,7 +32,7 @@ Từ 1.7.0, mọi thứ của CaramOS trên máy (mặc định, giao diện, pa
 │   ├── xfce4-caramos-plugin/  # Các plugin Xfce của CaramOS (bản Xfce)
 │   └── caramos-app-center/  # Git submodule VN-Linux-Family/CaramOS-app-center (App Center)
 ├── config/               # Chỉ những gì ISO cần mà máy đã cài không cần
-│   ├── hooks/live/       # 4 hook: ngôn ngữ, tên trình cài đặt, sửa Ubiquity, initramfs
+│   ├── hooks/live/       # 5 hook: ngôn ngữ, tên trình cài đặt, sửa Ubiquity, câu hỏi cuối phiên chạy thử, initramfs
 │   │   └── NNNN-ten.hook.chroot  # Đặt tên theo thứ tự ưu tiên (0100, 0200...)
 │   ├── includes.chroot/  # Tệp của phiên chạy thử và trình cài đặt, copy vào rootfs
 │   └── copyright         # Nguồn và giấy phép của hình trong trình cài đặt

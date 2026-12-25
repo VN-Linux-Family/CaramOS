@@ -84,7 +84,7 @@ class HookTests(unittest.TestCase):
     def test_hooks_only_do_image_work(self) -> None:
         # What CaramOS is comes from its packages, also on a computer that is updated or converted. A hook is for the live
         # medium and the installer only.
-        self.assertEqual([path.name.partition("-")[0] for path in sorted(HOOKS.iterdir())], ["0100", "0200", "0250", "0900"])
+        self.assertEqual([path.name.partition("-")[0] for path in sorted(HOOKS.iterdir())], ["0100", "0200", "0250", "0260", "0900"])
         for path in sorted(HOOKS.iterdir()):
             text = path.read_text(encoding="utf-8")
             for word in ("wget", "curl", "apt-get", "dpkg ", "os-release", "lsb-release", "linuxmint/info",

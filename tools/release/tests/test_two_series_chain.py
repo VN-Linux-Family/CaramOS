@@ -5,13 +5,15 @@ from __future__ import annotations
 
 import json
 import unittest
+from unittest import mock
 
 import ppa
 import release
+import upload
 
 from tests.test_release import PLUGIN, Case, setUpModule, tearDownModule  # noqa: F401
 from tests.test_two_series import FCITX5_FOR_BOTH, LOTUS_MAKEFILE, RESOLUTE, SERIES_MK
-from tests.test_upload import LIST, change, changelog, control
+from tests.test_upload import LIST, change, changelog, control, git
 
 SOURCES = ("caramos-ky-so", "caramos-artwork")
 MAKEFILE = """\
@@ -66,6 +68,19 @@ class OnTheTestPpa(Resolute):
         self.assertNotIn("fcitx5-lotus", self.sources())
         self.assertIn("left out: fcitx5-lotus is built for resolute only, not for noble", out)
 
+    def test_without_a_package_that_waits_for_the_owner(self) -> None:
+        """Broadcom's licence: the evening goes on without that package, and nobody can send it alone."""
+
+        self.two_series({})
+        with mock.patch.dict(ppa._list_tool.WAITING, {"caramos-ky-so": "its licence is not agreed to"}):
+            code, out = self.upload_test("--series", "resolute")
+            self.assertEqual(code, 0, out)
+            self.assertEqual(["caramos-artwork", "caramos-desktop", "caramos-ota"], self.sources())
+            self.assertIn("left out: caramos-ky-so: its licence is not agreed to", out)
+            for archive in (ppa.MAIN, ppa.TEST):
+                with self.assertRaisesRegex(upload.Refused, "caramos-ky-so goes to no PPA yet: its licence"):
+                    upload.read_job(self.repo, "caramos-ky-so", archive, None, launchpad=self.launchpad)
+
     def test_the_names_come_from_its_own_index(self) -> None:
         now = release.OnPpa(ppa.TEST, self.launchpad, RESOLUTE)
         self.assertEqual({"unrelated": "unrelated"}, now.sources())   # noble's has had packages for years
@@ -101,12 +116,25 @@ class ReleaseTwo(Resolute):
             self.launchpad.put(ppa.TEST, source, version, series="resolute", commit=self.head)
 
     def test_the_number_says_the_series(self) -> None:
-        code, out = self.run_release("upload", "--ppa", "main", "--version", "2.0.0")
+        code, out = self.run_release("upload", "--ppa", "main", "--version", "2.0.0", "--main-takes", "resolute")
         self.assertEqual(code, 0, out)
         self.assertEqual(self.sent, [(ppa.MAIN, "caramos-ky-so", "0.1.1+26.04.1"),
                                      (ppa.MAIN, "caramos-artwork", "0.1+26.04.1"),
                                      (ppa.MAIN, "caramos-desktop", "2.0.0-0caramos1"),
                                      (ppa.MAIN, "caramos-ota", "2.0.0-0caramos1")])
+
+    def test_the_tag_needs_the_word_too(self) -> None:
+        git(self.repo, "remote", "add", "origin", "git@github.com:VN-Linux-Family/CaramOS.git")
+        git(self.repo, "tag", "v1.6.0")
+        for words, said in (((), True), (("--main-takes", "resolute"), False)):
+            code, out = self.run_release("tag", "2.0.0", *words)
+            self.assertEqual(1, code, out)   # this repository of the tests lacks a lot for a tag
+            self.assertEqual(said, "the main PPA takes nothing for resolute" in out, out)
+
+    def test_not_without_a_word_of_its_own(self) -> None:
+        code, out = self.run_release("upload", "--ppa", "main", "--version", "2.0.0")
+        self.assertEqual((code, self.sent), (1, []), out)
+        self.assertIn("the main PPA takes nothing for resolute (CaramOS 2.x) without a word of its own", out)
 
 
 if __name__ == "__main__":

@@ -210,21 +210,22 @@ jobs:
         if: matrix.package == 'caramos-app-center'
         run: sudo -E make -C packages/caramos-app-center test
       - name: Install build dependencies
-        if: matrix.package != 'caramos-app-center'
+        # These two are for Ubuntu 26.04 alone, and this runner is 24.04: their own step below builds them in a container.
+        if: ${{ !contains(fromJSON('["caramos-app-center", "xfce4-settings", "xfce4-taskmanager"]'), matrix.package) }}
         working-directory: packages/${{ matrix.package }}
         run: |
           make tree
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends build-essential dpkg-dev fakeroot
-          sudo apt-get build-dep -y -qq --no-install-recommends ./build/${{ matrix.package }}-*/
+          sudo apt-get build-dep -y -qq --no-install-recommends ./build/*/   # the only folder there; xfdesktop4's is xfdesktop-<version>
       - name: Install pulseaudio for the plugin's sound tests (not a build dependency)
         if: matrix.package == 'xfce4-caramos-plugin'
         run: sudo apt-get install -y -qq --no-install-recommends pulseaudio pulseaudio-utils
       - name: Build the .deb (runs its tests)
-        if: matrix.package != 'caramos-app-center'
+        if: ${{ !contains(fromJSON('["caramos-app-center", "xfce4-settings", "xfce4-taskmanager"]'), matrix.package) }}
         working-directory: packages/${{ matrix.package }}
         run: |
-          cd build/${{ matrix.package }}-*/
+          cd build/*/
           dpkg-buildpackage -us -uc -b
       - name: Run the plugin's tests again under AddressSanitizer
         if: matrix.package == 'xfce4-caramos-plugin'
@@ -235,11 +236,34 @@ jobs:
       - name: Old tray icons on a screen, with Ubuntu's panel and with this one
         if: matrix.package == 'xfce4-panel'
         run: make -C packages/xfce4-panel test
+      - name: The panel of Ubuntu 26.04, a taskbar after every restart
+        if: matrix.package == 'xfce4-panel'
+        run: |
+          make -C packages/xfce4-panel source SERIES=resolute
+          make -C packages/xfce4-panel deb SERIES=resolute
+          make -C packages/xfce4-panel test SERIES=resolute
+      - name: Build xfce4-settings or xfce4-taskmanager in Ubuntu 26.04
+        if: ${{ contains(fromJSON('["xfce4-settings", "xfce4-taskmanager"]'), matrix.package) }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends dpkg-dev
+          make -C "packages/${{ matrix.package }}" deb
+      - name: The display scale and the kept screenshots, with Ubuntu's xfce4-settings and with this one
+        if: matrix.package == 'xfce4-settings'
+        run: make -C packages/xfce4-settings test
+      - name: The list and the words of the task manager, with Ubuntu's xfce4-taskmanager and with this one
+        if: matrix.package == 'xfce4-taskmanager'
+        run: make -C packages/xfce4-taskmanager test
+      - name: Every word of the desktop is there in Vietnamese
+        if: matrix.package == 'xfdesktop4'
+        run: make -C packages/xfdesktop4 test
       - uses: actions/upload-artifact@v5
         if: matrix.package != 'caramos-app-center'
         with:
           name: ${{ matrix.package }}-deb
-          path: packages/${{ matrix.package }}/build/${{ matrix.package }}_*.deb
+          path: |
+            packages/${{ matrix.package }}/build/${{ matrix.package }}_*.deb
+            packages/${{ matrix.package }}/build/resolute/${{ matrix.package }}_*.deb
           retention-days: 7
 
   convert:

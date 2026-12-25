@@ -95,9 +95,10 @@ class PpaPackageListTests(unittest.TestCase):
                     continue
                 with self.subTest(folder.path):
                     # fcitx5, opensc, veyon: only the index names their binaries. Their number is one of the list's,
-                    # or below another folder of the same source (veyon below veyon/4.11).
+                    # or below another folder of the same source (veyon below veyon/4.11), also while that one's entry is
+                    # still open.
                     newer = [other for other in folders if other.source == folder.source and other.binaries is not None
-                             and other.released and tool.compare_versions(folder.version, other.version) < 0]
+                             and tool.compare_versions(folder.version, other.version) < 0]
                     self.assertTrue(folder.version in listed.values() or newer,
                                     f"{folder.path} {folder.version} is not in the list: make prepare-release")
         else:

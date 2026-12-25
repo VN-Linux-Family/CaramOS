@@ -12,7 +12,8 @@
 set -euo pipefail
 
 ALWAYS=(caramos-app-center)
-WHEN_CHANGED=(caramos-business caramos-gtk-trim caramos-ky-so xfce4-caramos-plugin xfce4-panel)
+WHEN_CHANGED=(caramos-business caramos-gtk-trim caramos-ky-so xfce4-caramos-plugin xfce4-panel xfce4-settings
+  xfce4-taskmanager xfdesktop4)
 
 build=("${ALWAYS[@]}") left_out=()
 for package in "${WHEN_CHANGED[@]}"; do

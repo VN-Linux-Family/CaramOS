@@ -362,6 +362,7 @@ class Case(unittest.TestCase):
         gh, lp = self.github, self.launchpad
         self.head = git(self.repo, "rev-parse", "HEAD")
         gh.answers[f"compare/caramos-1.7-packages...{self.head}"] = {"status": "identical"}
+        gh.answers[f"compare/caramos-2.0...{self.head}"] = {"status": "diverged"}
         gh.answers[f"compare/main...{self.head}"] = {"status": "diverged"}
         self.set_check_runs([check_run(name, number=index + 1) for index, name in enumerate(self.required())])
         gh.answers["actions/workflows/cinnamon-patches.yml/runs?status=completed&per_page=100&page=1"] = {

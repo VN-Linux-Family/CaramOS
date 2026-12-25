@@ -19,8 +19,8 @@ the working tree; a line names what is not committed. `python3 -I tools/release/
 | Command | What it does |
 |---|---|
 | `make upload-test N=<n> [TOGETHER=1]` | the whole chain to the test PPA, caramos-ota and caramos-desktop as `<x>~test<n>` |
-| `make tag-release VERSION=x [ISO=1]` | checks, asks, then tags `main`'s newest commit and pushes the tag: `v1.7.0`; `ota-1.7.0.1`, or `v1.7.0.1` with `ISO=1`; `ota-1.7.0-2` for a rebuild |
-| `make upload-release VERSION=x [ANY_HOUR=1]` | the whole chain to the main PPA, from the tag's commit (`git switch --detach v1.7.0`) |
+| `make tag-release VERSION=x [ISO=1] [MAIN_TAKES=resolute]` | checks, asks, then tags `main`'s newest commit and pushes the tag: `v1.7.0`; `ota-1.7.0.1`, or `v1.7.0.1` with `ISO=1`; `ota-1.7.0-2` for a rebuild |
+| `make upload-release VERSION=x [ANY_HOUR=1] [MAIN_TAKES=resolute]` | the whole chain to the main PPA, from the tag's commit (`git switch --detach v1.7.0`) |
 
 **The chain:** single packages whose number is not on the main PPA yet, all together; `caramos-artwork`, when its number
 is not on this PPA; `caramos-desktop`; `caramos-ota`. A group is sent only when a computer could install the one before
@@ -102,9 +102,34 @@ the main PPA has no such option for the whole chain. Checks 2, 7, 8 and 9 look a
 other one has had. Check 2 also warns, and refuses nothing, when noble's number of a package is above resolute's on that PPA: a
 computer that goes from 1.x to 2.x would keep noble's build, so a new number goes to both series. A package whose Makefile
 does not include `packages/series.mk` is not built for resolute. The chain and the package list say "left out" for every
-package that goes to the other series only. The first release for a new series needs a package in that suite before its list
-can be written: the single packages go up first. Until then `BINARIES` in `ppa-packages.py` names what fcitx5, opensc and
-Lotus make; a test compares it with the list in git.
+package that goes to the other series only. Before the first package of a series, a PPA has no index for it (HTTP 404):
+`prepare-release` then makes the list of the repository alone, and stops for every changelog of the series that is still
+`UNRELEASED`. `BINARIES` in `ppa-packages.py` names what fcitx5, opensc, Lotus, Broadcom and evdi make until an index does;
+a test compares it with the list in git.
+
+**What a wrong command cannot do.** Launchpad keeps the suites apart: a package for resolute never reaches a computer of
+1.x. And `upload.py` refuses, before anything is built and again before `dput`:
+
+- a `.changes` for noble when resolute is asked for, and the other way round; a package that is made for the other series;
+- noble's packages from the branch `caramos-2.0`: they have changes that no release of 1.x has (check 3). For resolute the
+  test PPA takes that branch, `caramos-1.7-packages` and `main`;
+- anything for resolute on the main PPA without a word of its own: `MAIN_TAKES=resolute` after `make tag-release` and
+  `make upload-release`, or `--main-takes resolute` (check 1). Typing the version is not enough;
+- a package that waits for the owner: `WAITING` in `ppa-packages.py`, now `broadcom-sta` for its licence. The chain and the
+  lists go on without it. When the owner has said yes, delete the line.
+
+`make -C packages/<folder> upload-test SERIES=resolute` sends resolute's build too; `upload.py` reads what make was told.
+
+## series_list.py: what a series gets from us
+
+```bash
+python3 -I tools/release/series_list.py [--series resolute] [--image xfce=filesystem.manifest] [--sizes build.log]
+```
+
+Every source package of ours for that series, in the order of the chain: version, folder, the images that hold it, what has
+to be there before it, the size. It comes from `packages/`, so a new package is in it by itself. With `--image` it exits 1
+when that image has a package of ours that the list lacks: its computers would never get an update of it.
+`iso_image.py check-root` asks the same of every ISO that is built.
 
 ## ppa.py: what a PPA really offers
 

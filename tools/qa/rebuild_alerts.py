@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """Has Ubuntu or Mint a version of a package CaramOS rebuilds that would replace CaramOS's build? (design 4.1.2)
 
-CaramOS rebuilds a few packages with its own patches (opensc, xfdesktop4, xfce4-panel) and ships them from its PPA, at apt's
+CaramOS rebuilds a few packages with its own patches (opensc, xfdesktop4, xfce4-panel, xfce4-settings, xfce4-taskmanager) and ships them from its PPA, at apt's
 default priority 500. Which version a machine gets then follows Mint's pins, /etc/apt/preferences.d/
 official-package-repositories.pref, committed byte for byte as tools/build/official-package-repositories.pref:
 
@@ -149,8 +149,8 @@ ALERTED: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("evdi", ("evdi-dkms", "libevdi1", "libevdi-dev", "libevdi0-dev"), "packages/evdi/Makefile"),
 )
 # The rows of a package that is built for one series alone. In the other one computers have Ubuntu's or Mint's package as it
-# is, and a newer version of it replaces nothing. xfce4-panel: Xfce 4.20.4 and later have CaramOS's change themselves.
-ONE_SERIES = {"xfce4-panel": "noble", "broadcom-sta": "resolute", "evdi": "resolute"}
+# is, and a newer version of it replaces nothing.
+ONE_SERIES = {"broadcom-sta": "resolute", "evdi": "resolute"}
 # The other packages of packages/ that CaramOS rebuilds or builds from upstream, for --probe. Neither noble nor Mint
 # carries fastfetch, captdriver or xfce4-docklike-plugin (21/12/2026), so they have no row.
 PROBED_ONLY: tuple[tuple[str, tuple[str, ...], str], ...] = (
@@ -162,6 +162,18 @@ PROBED_ONLY: tuple[tuple[str, tuple[str, ...], str], ...] = (
 )
 
 
+# Alerted in one series alone. The Xfce ones are rebuilt for it only: noble has older ones, without the faults that these cure.
+# fcitx5 and xfce4-docklike-plugin: resolute has both (5.1.19-1 and 0.5.1-2 on 25/12/2026) and ours sort just above them, so
+# Ubuntu's next revision replaces our build on every 2.x computer. noble's fcitx5 has its own weekly workflow
+# (.github/workflows/fcitx5-ubuntu.yml), and noble has no xfce4-docklike-plugin.
+SERIES_ALERTED: dict[str, tuple[tuple[str, tuple[str, ...], str], ...]] = {
+    "resolute": (("xfce4-settings", ("xfce4-settings", "xfce4-helpers"), "packages/xfce4-settings/Makefile"),
+                 ("xfce4-taskmanager", ("xfce4-taskmanager",), "packages/xfce4-taskmanager/Makefile"),
+                 ("fcitx5", ("fcitx5", "fcitx5-modules", "fcitx5-data", "libfcitx5core7"), "packages/fcitx5/Makefile"),
+                 ("xfce4-docklike-plugin", ("xfce4-docklike-plugin",), "packages/xfce4-docklike-plugin/Makefile")),
+}
+
+
 def _rows(packages: Iterable[tuple[str, tuple[str, ...], str]], series: str) -> tuple[Row, ...]:
     return tuple(Row(source, names, base_of(REPO / makefile, series), makefile) for source, names, makefile in packages)
 
@@ -169,13 +181,16 @@ def _rows(packages: Iterable[tuple[str, tuple[str, ...], str]], series: str) -> 
 def alert_rows(series: str = FIRST) -> tuple[Row, ...]:
     """The rows that alert, each with its base read now (not at import, so that main() reports a missing one)."""
 
-    return _rows((row for row in ALERTED if ONE_SERIES.get(row[0], series) == series), series)
+    rows = ALERTED + SERIES_ALERTED.get(series, ())
+    return _rows((row for row in rows if ONE_SERIES.get(row[0], series) == series), series)
 
 
 def rebuilt_rows(series: str = FIRST) -> tuple[Row, ...]:
     """Every package CaramOS rebuilds, for --probe: the rows, then the others."""
 
-    return _rows(ALERTED + PROBED_ONLY, series)
+    alerted = ALERTED + SERIES_ALERTED.get(series, ())
+    known = {source for source, _, _ in alerted}
+    return _rows(alerted + tuple(row for row in PROBED_ONLY if row[0] not in known), series)
 
 
 def pins(pref_text: str) -> list[Pin]:

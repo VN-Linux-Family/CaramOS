@@ -64,3 +64,5 @@ files:/etc/profile.d/caramos-fcitx5.sh.dpkg-dist  # dpkg keeps the edited file a
 files:/etc/systemd/zram-generator.conf.d  # 40-system.postinst: an edited zram-generator.conf stays the one that counts
 files:/etc/systemd/zram-generator.conf.d/00-caramos.conf  # the same: a link to /dev/null over CaramOS's drop-in
 files:/usr/lib/caramos  # 17: the folder of the user steps
+files:/usr/share/caramos/user-steps/0002-cinnamon-bar-height.py  # 1.7.0.3: the user step that raises a bar of 32 pixels (1.0.12) to 48
+files:/usr/share/caramos/user-steps/0003-xfce-screenshot-area.py  # 1.7.0.3: the user step that points Super+Shift+S of an Xfce account at caramos-screenshot-area

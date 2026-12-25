@@ -3,6 +3,7 @@
 (plan-phase-4a-release.md, Tasks 4 and 15). `make upload` and `make upload-test` of every package run it.
 
     upload.py FOLDER --ppa main|test [--n N] [--series S] [--key KEY] [--check-only] [--known-patch-issue NUMBER]
+              [--main-takes S]
 
 FOLDER is the package's folder below packages/ (`caramos-ota`, `veyon/4.11`). Exit 0: sent, every check passed (with
 --check-only), or the package is already on the test PPA as it is; 1: refused, with every reason, or a step failed, or
@@ -10,6 +11,9 @@ the site did not confirm the 5% row of a handover release (also when it does not
 GitHub, or the program broke; 130: Ctrl-C. The main PPA always asks to type the version, after the checks and before
 anything is built. --series is the Ubuntu series of the computers it is for (two_series.py: which versions go to
 which), the folder's own unless it is given: that of its changelog, or of `SERIES_DEFAULT :=` in its Makefile.
+`make upload-test SERIES=resolute` in a package's folder says it too. The main PPA takes a package for a newer series
+than the first one only with --main-takes and the name of that series (MAIN_TAKES=resolute for make): until a release of
+2.x is to go out, nothing of it belongs there (check 1).
 
 What is sent is HEAD, exported with `git archive` into a new folder below ~/.cache/caramos-release/ (Docker cannot see
 every /tmp), which is removed at the end. In that copy only, a test build of the two stamped packages gets its number
@@ -23,14 +27,16 @@ git, and the commands of checks 5 and 6 run in a tree exported with `git archive
 stamped packages, caramos-ota and caramos-desktop, on the test PPA (their version is `<base>~test<N>-0caramos1`) and
 refused for every other upload. The checks, T: test PPA, M: main PPA (the table of the plan, Task 4):
 
-   1  T M  the series: caramos-ota and caramos-desktop 1.x go to noble's computers only, 2.x to resolute's; and
+   1  T M  the series: caramos-ota and caramos-desktop 1.x go to noble's computers only, 2.x to resolute's; M nothing
+           at all for resolute without --main-takes resolute; and
            the version: no ~ on M (only opensc and captdriver may carry the one of their upstream number, never a
            ~test); a stamped T is ~test<N> of this run, N from 1 without a leading zero; the first changelog entry is
            not UNRELEASED
    2  T M  the version is higher than every version of this source that this PPA has had for the series, whatever its
            status, and is none that it has had for another. A warning when noble's number of a package is above
            resolute's: a computer that is upgraded would keep noble's build
-   3  T M  HEAD is on GitHub: T on caramos-1.7-packages or main; M what the release's tag points to
+   3  T M  HEAD is on GitHub: T on caramos-1.7-packages or main, for resolute also on caramos-2.0; M what the release's
+           tag points to
    4  T M  every required check run on HEAD ended with success (the last run of a name counts); T: also every
            path-filtered one that ever ran on it. The runs of a pull request do not count: they checked its merge
    5    M  tools/unconfirmed_copyright.py exits 0 in the exported tree
@@ -42,7 +48,8 @@ refused for every other upload. The checks, T: test PPA, M: main PPA (the table 
    9    M  the test PPA has this source PUBLISHED, and its tested commit has the same source as HEAD
   10  T    an unstamped package already on the test PPA at this version: "already there" when unchanged, else refused
   11  T M  caramos-desktop: the daily check of the Cinnamon patches is green, younger than 24 hours and newer than
-           HEAD, and no issue of it is open; --known-patch-issue is the one way round, for an issue typed by its number
+           HEAD, and no issue of it is open; from caramos-2.0 the run of that branch, which has Mint 27;
+           --known-patch-issue is the one way round, for an issue typed by its number
   12    M  a rebuild (-0caramos2 and up) of caramos-desktop or caramos-ota: the folder is that of the release's tag but
            for debian/changelog, TOOL_VERSION in caramos-ota's constants.py, and caramos-desktop's adoption tables.
            Machines take it without a new number
@@ -68,7 +75,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -120,6 +127,10 @@ OTA_CONSTANTS = "packages/caramos-ota/usr/lib/python3/dist-packages/caramos_ota/
 TABLES = frozenset(f"packages/caramos-desktop/data/{name}"
                    for name in ("adoption-inputs.json", "known-checksums.tsv", "old-defaults.json"))
 TEST_BRANCHES = ("caramos-1.7-packages", "main")
+# 2.x is made on a branch of its own until it comes into main. What is there goes to the computers of resolute only:
+# noble's packages on that branch are those of 1.x with changes that no release of 1.x has.
+NEWER_BRANCH = "caramos-2.0"
+NEWER_TEST_BRANCHES = (NEWER_BRANCH, *TEST_BRANCHES)
 MAIN_BRANCH = "main"
 
 # The check runs that must be green, by the names GitHub gives them (test_required_names_are_in_the_workflows reads
@@ -137,6 +148,9 @@ PR_CHECKS = (
     "caramos-ky-so tests",
     "xfce4-caramos-plugin tests",
     "xfce4-panel tests",
+    "xfce4-settings tests",
+    "xfce4-taskmanager tests",
+    "xfdesktop4 tests",
     "caramos-convert .deb, and in a fake root without root",
     "caramos-upgrade .deb, and its tests against a made-up computer",
     "tools/qa tests",
@@ -194,6 +208,7 @@ class World:
     # (command, folder, environment) -> exit code, in the person's terminal: make, debsign, dput
     do: Callable[[list[str], Path, dict[str, str]], int] | None = None
     answers: dict = field(default_factory=dict, repr=False)  # each address once per run
+    main_takes: str = ""   # --main-takes: the newer series that the person lets onto the main PPA
 
 
 class Job(NamedTuple):
@@ -330,6 +345,31 @@ def _launchpad(world: World) -> ppa.Fetch:
             world.answers[key] = world.launchpad(url)
         return world.answers[key]
     return get
+
+
+def test_branches(series: ppa.Series) -> tuple[str, ...]:
+    """The branches on GitHub from which a package for `series` goes to the test PPA."""
+
+    return TEST_BRANCHES if ppa.is_first(series) else NEWER_TEST_BRANCHES
+
+
+def not_for_main(archive: str, series: ppa.Series, word: str) -> str | None:
+    """Why the main PPA does not take a package for `series`, or None. `word`: what --main-takes says."""
+
+    if archive != ppa.MAIN or ppa.is_first(series) or word == series.ubuntu:
+        return None
+    return (f"the main PPA takes nothing for {series.ubuntu} (CaramOS {series.caramos}.x) without a word of its own: every "
+            f"computer of {series.caramos}.x gets it. When {series.caramos}.x is to be released: MAIN_TAKES={series.ubuntu} "
+            f"after the make command (--main-takes {series.ubuntu})")
+
+
+def told_to_make(environment: Mapping[str, str], name: str) -> str | None:
+    """SERIES or MAIN_TAKES as `make upload-test SERIES=resolute` was told them. The Makefiles of the packages do not hand
+    them on, and without the series noble's package would be sent. Only what make was told: a variable of that name in the
+    environment is another program's."""
+
+    words = environment.get("MAKEFLAGS", "").split()
+    return next((word.partition("=")[2] for word in reversed(words) if word.startswith(name + "=")), None)
 
 
 def _pages(world: World, path: str, key: str | None = None) -> list[dict] | None:
@@ -478,6 +518,8 @@ def read_job(top: Path, folder: str, ppa_name: str, n: str | None, *, series: st
                                if of == source))), frozenset(ppa._list_tool.BINARIES.get(source, ())))
     if source in ppa._list_tool.NOT_ON_THE_PPA:
         raise Refused(f"{source} is never on a PPA: it is given to people as a file")
+    if why := ppa._list_tool.WAITING.get(source):
+        raise Refused(f"{source} goes to no PPA yet: {why} (WAITING in packages/caramos-ota/tools/ppa-packages.py)")
     if folder in STAMPED and ppa_name == ppa.TEST and n is not None and N_RE.fullmatch(n):
         desktop = _git_show(top, commit, DESKTOP_CHANGELOG)
         real = _real_version(desktop or "", DESKTOP_CHANGELOG)
@@ -604,8 +646,8 @@ class Refactor:
     proof: str
 
 
-# The packages built for noble and resolute from one source (branch caramos-2.0-rebuilds). The proof is
-# plan-m27/rebuilds-review.md (I-1) and the fix round of plan-m27/rebuilds-report.md: `make source` for noble at both
+# The packages built for noble and resolute from one source (branch caramos-2.0-rebuilds). The proof, from its review
+# and its fix round: `make source` for noble at both
 # ends gives the same .dsc, byte for byte (fcitx5 and opensc: but for the date of the changelog entry, which is the
 # moment of `make source`). The four in `renumber` had debian/control, debian/rules or a Makefile inside the source
 # changed; each needs the next number above what v1.7.0 ships, or above a later 1.7.0.x that has taken that one.
@@ -617,10 +659,14 @@ REFACTORS = (
              renumber=(("caramos-artwork", "0.2.1"), ("caramos-business", "0.4.4"), ("caramos-ky-so", "0.1.2"),
                        ("xfce4-caramos-plugin", "2.22.1")),
              proof="noble's .dsc made at both ends is the same"),
-    # 1.7.0 made docklike's download try again, in the same Makefile: another start, so a proof of its own (24/12/2026,
-    # plan-m27/join-report.md).
+    # 1.7.0 made docklike's download try again, in the same Makefile: another start, so a proof of its own (24/12/2026).
     Refactor(start="762649a01b423de82cf0e17858980e9a62ae4990", end="19c22d4d2dd9fd259718c3b0f651002aeb0e94aa",
              series="noble", proven=("xfce4-docklike-plugin",), renumber=(),
+             proof="noble's .dsc made at both ends is the same"),
+    # xfce4-panel got a recipe for resolute of its own (series/resolute), and noble's part of the Makefile moved into an
+    # `else` (25/12/2026).
+    Refactor(start="413fbbe560ddeeffe67f7658cc835bc13fd3e7cb", end="6da5afb8430aa843032c39cdbb4b3dd9fd773a44",
+             series="noble", proven=("xfce4-panel",), renumber=(),
              proof="noble's .dsc made at both ends is the same"),
 )
 
@@ -760,7 +806,7 @@ class _Checks:
         self.refusals: list[Refusal] = []
         self.warnings: list[str] = []
         self._tree: Path | None = None
-        self.branch = MAIN_BRANCH if self.main else TEST_BRANCHES[0]
+        self.branch = MAIN_BRANCH if self.main else test_branches(job.series)[0]
 
     def refuse(self, check: int, text: str) -> None:
         self.refusals.append(Refusal(check, text))
@@ -812,6 +858,8 @@ class _Checks:
         elif self.main and "~" in (job.version.rpartition("-")[2] if job.source in UPSTREAM_TILDE else job.version):
             self.refuse(1, f"{job.version} has a ~: no such number of {job.source} goes to the main PPA (only the "
                            f"upstream number of {' and '.join(UPSTREAM_TILDE)} may have one)")
+        if early := not_for_main(job.ppa, job.series, self.world.main_takes):
+            self.refuse(1, early)
         if self.stamped and self.main and (wrong := two_series.wrong_release(job.version, job.series)):
             self.refuse(1, wrong)
         paths = [f"packages/{job.folder}/debian/changelog"]
@@ -934,14 +982,15 @@ class _Checks:
     def check_on_github(self) -> None:
         job = self.job
         if not self.main:
-            for branch in TEST_BRANCHES:
+            branches = test_branches(job.series)
+            for branch in branches:
                 answer = _github(self.world, f"compare/{branch}...{job.commit}")
                 if answer is not None and not isinstance(answer, dict):
                     raise NoAnswer(f"compare/{branch}...{job.commit}: not a comparison")
                 if answer is not None and answer.get("status") in ("identical", "behind"):
                     self.branch = branch
                     return
-            self.refuse(3, f"HEAD {job.commit} is on neither {' nor '.join(TEST_BRANCHES)} on GitHub: push it "
+            self.refuse(3, f"HEAD {job.commit} is on neither {' nor '.join(branches)} on GitHub: push it "
                            "through a pull request first")
             return
         try:
@@ -1175,20 +1224,24 @@ class _Checks:
         job = self.job
         if job.source != "caramos-desktop":
             return
-        command = f"gh workflow run {PATCH_WORKFLOW} -R {REPOSITORY} --ref {MAIN_BRANCH}"
+        # A run tries the patches of its own branch: main's says nothing of those on caramos-2.0, nor of Mint 27, and the
+        # other way round.
+        newer = self.branch == NEWER_BRANCH
+        command = f"gh workflow run {PATCH_WORKFLOW} -R {REPOSITORY} --ref {NEWER_BRANCH if newer else MAIN_BRANCH}"
         answer = _github(self.world, f"actions/workflows/{PATCH_WORKFLOW}/runs?status=completed&per_page=100&page=1")
         runs = answer.get("workflow_runs") if isinstance(answer, dict) else None
         if not isinstance(runs, list) or not all(isinstance(run, dict) for run in runs):
             raise NoAnswer(f"the runs of {PATCH_WORKFLOW}: not a list")
         if len(runs) != min(_total_count(PATCH_WORKFLOW, answer), PER_PAGE):  # the newest page is enough, but whole
             raise NoAnswer(f"the runs of {PATCH_WORKFLOW}: {len(runs)} read, total_count is {answer['total_count']}")
+        runs = [run for run in runs if (run.get("head_branch") == NEWER_BRANCH) == newer]
         newest = max(runs, key=lambda run: (str(run.get("run_started_at")), run.get("id") or 0), default=None)
         now = self.world.now()
         committed = datetime.fromisoformat(self.world.git("show", "-s", "--format=%cI", job.commit).strip())
         problems = []
         started = None
         if newest is None:
-            problems.append(f"{PATCH_WORKFLOW} has no finished run")
+            problems.append(f"{PATCH_WORKFLOW} has no finished run" + (f" on {NEWER_BRANCH}" if newer else ""))
         else:
             try:
                 started = datetime.fromisoformat(str(newest.get("run_started_at")).replace("Z", "+00:00"))
@@ -1447,6 +1500,8 @@ def build(job: Job, world: World, work: Path, *, key: str | None) -> Path:
 def send(job: Job, changes: Path, world: World) -> None:
     """dput to the job's PPA; Refused when it did not go through."""
 
+    if early := not_for_main(job.ppa, job.series, world.main_takes):   # whoever calls this, and whatever was checked
+        raise Refused(early)
     _step(world, ["dput", "-c", DPUT_CONFIG, ppa.TARGET[job.ppa], str(changes)], Path(changes).parent,
           f"the upload of {job.source} {job.version} to {ppa.TARGET[job.ppa]}")
 
@@ -1578,15 +1633,21 @@ def main(argv: list[str] | None = None, *, world: World | None = None, top: Path
     parser.add_argument("--ppa", required=True, choices=sorted(ppa.ON_COMMAND_LINE))
     parser.add_argument("--n", help="the test number: caramos-ota and caramos-desktop on the test PPA only")
     parser.add_argument("--series", choices=sorted(ppa.BY_UBUNTU), help="the Ubuntu series of the computers it is for")
+    parser.add_argument("--main-takes", choices=[name for name, row in ppa.BY_UBUNTU.items() if not ppa.is_first(row)],
+                        default="", help="the main PPA takes packages for this newer series: 2.x is to be released")
     parser.add_argument("--key", help="the key debsign signs with; needed unless --check-only")
     parser.add_argument("--check-only", action="store_true", help="the checks only; nothing is built or sent")
     parser.add_argument("--known-patch-issue", metavar="NUMBER",
                         help="caramos-desktop: go on although this issue of the Cinnamon patches is open")
     args = parser.parse_args(argv)
-    world = world or real_world(top)
+    world = dataclasses.replace(world or real_world(top), main_takes=args.main_takes
+                                or told_to_make(os.environ, "MAIN_TAKES") or "")
     archive = ppa.ON_COMMAND_LINE[args.ppa]
     try:
-        job = read_job(top, args.folder, archive, args.n, series=args.series, launchpad=_launchpad(world))
+        series = args.series or told_to_make(os.environ, "SERIES") or None
+        if series and series not in ppa.BY_UBUNTU:
+            raise Refused(f"SERIES={series}: CaramOS is built for {' and '.join(ppa.BY_UBUNTU)}")
+        job = read_job(top, args.folder, archive, args.n, series=series, launchpad=_launchpad(world))
         program_as_committed(world, sends=not args.check_only)
         text = already_there(job, world)
         if text:

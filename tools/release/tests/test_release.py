@@ -153,6 +153,7 @@ class Case(base.Case):
         gh.answers["git/ref/tags/v1.7.0"] = {"object": {"type": "commit", "sha": self.head}}
         gh.answers["git/ref/tags/ota-1.7.0"] = None
         gh.answers[f"compare/caramos-1.7-packages...{self.head}"] = {"status": "identical"}
+        gh.answers[f"compare/caramos-2.0...{self.head}"] = {"status": "diverged"}
 
     # ---- the fakes ----
 
@@ -1374,9 +1375,10 @@ class ThisRepository(unittest.TestCase):
                     entry.version, main[entry.source][0]) > 0):
                 main[entry.source] = (entry.version, entry.binaries)
         binaries = {source: names for source, (_, names) in main.items()}
-        for entry in packages(folder / "head"):
-            if entry.binaries:
-                binaries[entry.source] = entry.binaries
+        series = ppa._list_tool.release_series(target)
+        for entry in packages(folder / "head", series=series):
+            if names := entry.binaries or (binaries.get(entry.source) or ppa._list_tool.BINARIES.get(entry.source)):
+                binaries[entry.source] = names
         for name in upload.STAMPED:
             control = git("show", f"HEAD:packages/{name}/debian/control")
             binaries[name] = tuple(re.findall(r"^Package:\s*(\S+)", control, re.MULTILINE))
@@ -1384,12 +1386,12 @@ class ThisRepository(unittest.TestCase):
         for source, (version, _) in main.items():
             launchpad.put(ppa.MAIN, source, version)
         for name in upload.STAMPED:
-            launchpad.put(ppa.TEST, name, f"{target}~test1-0caramos1", commit=head)
+            launchpad.put(ppa.TEST, name, f"{target}~test1-0caramos1", series=series.ubuntu, commit=head)
             shown = upload._git_show(top, last, f"packages/{name}/debian/changelog")
             if shown is not None:
                 launchpad.put(ppa.MAIN, name, upload._first_entry(shown, name)["version"])
-        for entry in packages(folder / "head"):
-            launchpad.put(ppa.TEST, entry.source, entry.version, commit=head)
+        for entry in packages(folder / "head", series=series):
+            launchpad.put(ppa.TEST, entry.source, entry.version, series=series.ubuntu, commit=head)
         committed = datetime.fromisoformat(git("show", "-s", "--format=%cI", head).strip())
         now = committed + timedelta(hours=1)  # the run of the patches began after HEAD, and before now
         names = [*upload.PR_CHECKS, *upload.ISO_BUILDS, *upload.PATH_FILTERED.values()]
@@ -1423,7 +1425,8 @@ class ThisRepository(unittest.TestCase):
             raise AssertionError("nothing is built, sent or asked")
         return release.Outside(
             world=upload.World(launchpad=launchpad, github=github, git=git, run=upload._run_command,
-                               now=lambda: now, ask=never),
+                               now=lambda: now, ask=never,
+                               main_takes="" if ppa.is_first(series) else series.ubuntu),
             app_center=app_center, build=never, send=never, sleep=never, cache=folder / "cache",
             landing=lambda url: (200, "no-store", json.dumps(
                 {"schema": 1, "release": target, "percent": 100}).encode()))

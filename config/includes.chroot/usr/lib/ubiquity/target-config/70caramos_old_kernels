@@ -1,0 +1,42 @@
+#!/bin/sh
+# Installing over an older system without formatting its partition ("Something else", as somebody does who keeps /home):
+# the installer takes away the old /usr with the kernels' modules, but leaves the old kernels in /boot. Such a kernel ends
+# in the emergency mode (seen 2026-12-25), and GRUB starts the newest number: over a system that had a newer
+# kernel than this medium, that is already the first start. GRUB's menu is made after this hook (plugininstall.py,
+# configure_bootloader).
+# How Ubiquity runs this, and why the messages go to stderr: 50caramos_root_label.
+#
+# A /boot on a partition of its own is left alone: another Linux on the same computer may start from it.
+
+# Whatever a command below prints goes to the installer's syslog, never to the debconf channel (see there).
+exec >&2
+
+TARGET=${CARAMOS_TARGET:-/target}
+
+rm -f "$TARGET/usr/lib/ubiquity/target-config/70caramos_old_kernels"
+
+findmnt -n --mountpoint "$TARGET/boot" >/dev/null && exit 0
+
+has_modules() { [ -d "$TARGET/usr/lib/modules/$1/kernel" ]; }
+
+# Without a kernel of the new system there, nothing is taken away.
+new=
+for kernel in "$TARGET"/boot/vmlinuz-*; do
+    [ -f "$kernel" ] && has_modules "${kernel##*/vmlinuz-}" && new=yes
+done
+[ -n "$new" ] || exit 0
+
+for kernel in "$TARGET"/boot/vmlinuz-*; do
+    [ -f "$kernel" ] || continue
+    version=${kernel##*/vmlinuz-}
+    version=${version%.efi.signed}
+    has_modules "$version" && continue
+    for file in vmlinuz initrd.img System.map config; do rm -f "$TARGET/boot/$file-$version"; done
+    rm -f "$TARGET/boot/vmlinuz-$version.efi.signed"
+    echo "CaramOS: kernel $version of the system that was here before is gone"
+done
+# The links to the previous kernel, when they lead nowhere now.
+for link in "$TARGET/boot/vmlinuz.old" "$TARGET/boot/initrd.img.old"; do
+    [ ! -L "$link" ] || [ -e "$link" ] || rm -f "$link"
+done
+exit 0

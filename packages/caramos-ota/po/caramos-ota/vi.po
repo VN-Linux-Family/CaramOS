@@ -784,12 +784,13 @@ msgstr "Đã có CaramOS 2"
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1209
 msgid ""
-"The lab keeps working once the teacher's computer runs CaramOS 2, with the "
-"students' computers on CaramOS 1.7. Have a look first: nothing changes until "
-"you agree."
+"Computers on CaramOS 2 and on 1.7 work together in the lab, so the students' "
+"computers can follow one by one, or stay on 1.7. Have a look first: nothing "
+"changes until you agree."
 msgstr ""
-"Máy giáo viên lên CaramOS 2 rồi thì phòng máy vẫn dạy học như thường, các máy "
-"học sinh ở lại CaramOS 1.7. Bạn cứ xem trước, chưa đồng ý thì máy chưa đổi gì."
+"Máy CaramOS 2 và máy CaramOS 1.7 dùng chung một phòng được, nên máy học sinh có "
+"thể lên sau từng máy một, hoặc ở lại 1.7. Bạn cứ xem trước, chưa đồng ý thì máy "
+"chưa đổi gì."
 
 #: usr/lib/python3/dist-packages/caramos_ota_notifier/ui.py:1211
 msgid ""

@@ -102,6 +102,7 @@ class WhoTests(Site):
         self.assertEqual("", self.invited())
 
     def test_a_pupil_never(self) -> None:
+        """Never invited, and the site is not even asked for that."""
         self.landing.offer = {**OPEN, "volunteers": True}
         upgrade_offer.set_volunteer(True)
         for path, text in ((upgrade_offer.LAB_STATE, '{"role": "student"}'), (upgrade_offer.LAB_STATE, "half of a fi"),
@@ -109,9 +110,22 @@ class WhoTests(Site):
             with self.subTest(path=path, text=text):
                 self.write(path, text)
                 self.assertEqual("", self.invited())
-                self.assertFalse(upgrade_offer.is_open(root=self.root))
                 (self.root / path).unlink()
         self.assertEqual([], self.landing.requests, "it does not even ask")
+
+    def test_a_pupils_computer_by_its_administrator(self) -> None:
+        """A lab with Veyon 4.11 goes one computer at a time. A pupil's computer goes as the teacher's does: the site takes
+        volunteers and the administrator of this computer has put it on the list. A percentage alone never opens it."""
+        self.write(upgrade_offer.LAB_STATE, '{"role": "student", "backend": "veyon"}')
+        self.landing.offer = OPEN
+        upgrade_offer.set_volunteer(True)
+        self.assertFalse(upgrade_offer.is_open(root=self.root), "the percentage invites no lab")
+        self.landing.offer = {"volunteers": True}
+        upgrade_offer.set_volunteer(False)
+        self.assertFalse(upgrade_offer.is_open(root=self.root), "nobody has put it on the list")
+        upgrade_offer.set_volunteer(True)
+        self.assertTrue(upgrade_offer.is_open(root=self.root))
+        self.assertEqual("", self.invited(), "and still no invitation")
 
     def test_a_lab_only_through_the_teacher_who_asked_for_it(self) -> None:
         self.landing.offer = {**OPEN, "volunteers": True}
